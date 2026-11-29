@@ -3,7 +3,7 @@
 
     pip install numpy scipy soundfile        (and ffmpeg with libmp3lame on the PATH)
     python3 tools/make-sounds.py             (all of them)
-    python3 tools/make-sounds.py chest coins (some: coins coinLand pop reward chest reveal buy present unwrap streak ready alarms)
+    python3 tools/make-sounds.py chest coins (some: coins coinLand reward chest reveal buy present unwrap streak ready alarms)
 
 The recordings (sounds/CREDITS.md) are downloaded once into .sound-sources/ (not committed): BigSoundBank's OGG files (the ones its
 player serves) and three OpenGameArt packs. Each sound is cut, tuned against the measured pitch of its notes, layered, EQ'd, given
@@ -16,10 +16,9 @@ from scipy import signal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = os.path.join(ROOT, ".sound-sources")
 SOUNDS = os.path.join(ROOT, "sounds")
-BSB_IDS = ["0193", "1866", "1867", "1869", "1870", "1871", "1874", "3067", "1399", "0920", "2079", "2086", "2087", "3205", "2531", "0585", "3533",
-           "0018", "3239", "1074", "2553", "2554", "2881", "1923", "2811", "2687", "0195"]
+BSB_IDS = ["0193", "1866", "1867", "1869", "1870", "1871", "1874", "3067", "1399", "0920", "2079", "2086", "2087", "0802", "2531", "0585", "3533",
+           "0018", "3239", "2553", "2554", "2881", "1923", "2811", "2687", "0195"]
 OGA = {"fantasy-accessory-sfx-library": "https://opengameart.org/sites/default/files/accessory.zip",
-       "100-cc0-sfx": "https://opengameart.org/sites/default/files/100-CC0-SFX_0.zip",
        "sack-of-gold": "https://opengameart.org/sites/default/files/gold_sack.wav"}
 def fetch_sources():
     os.makedirs(os.path.join(D, "ogg"), exist_ok=True)
@@ -199,10 +198,6 @@ def coin_land():
     m.add(jingle(5, 0.2), 0.0, -12, 0.2)
     m.add(met(103, 1.2), 0.05, -9, 0.1); m.add(met(108, 0.9), 0.13, -12, -0.1)  # G7 then C8 ding-ding
     finish("coinLand", verb(m.st(), -16, 0.8, 7000), -18)
-def pop():
-    x = clip(B("1074"), 0.17, 0.32, fi=0.0005, fo=0.05); x = rate(x, 1.12); x = filt(x, "highpass", 250)
-    m = Mix(0.8).add(x / np.abs(x).max(), 0.0, 0).add(coin(3, 0.28, 1.08), 0.045, -7, 0.15).add(met(108, 0.5), 0.05, -19, 0)
-    finish("pop", verb(m.st(), -18, 0.6), -21)
 def arp(m, notes, t0, step, gain=-6, ring=0.9, inst=None, spread=0.5):
     inst = inst or mbox
     for k, n in enumerate(notes):
@@ -224,31 +219,31 @@ def reward(level):
         finish("reward3", verb(m.st(), -12, 1.4), -15.5)
 RARE = ["common", "uncommon", "rare", "exotic", "legendary"]
 def chest(r):
-    m = Mix(3.2)
-    # the latch: a lockbox clicking open (OpenGameArt, CC0)
-    lk = clip(f"{FA}/keyhole-lockbox-unlock-02.wav", 1.10, 1.42, fi=0.002, fo=0.12); lk = filt(lk, "highpass", 300)
-    m.add(lk / np.abs(lk).max(), 0.0, -6, -0.1)
-    # the lid: a wooden creak, quick and a little higher (a small chest, not a door)
-    cr = clip(B("3205"), 0.24, 1.05, fi=0.02, fo=0.18); cr = rate(cr, 1.35); cr = filt(cr, "highpass", 200); cr = peak(cr, 2500, 2)
-    m.add(cr / np.abs(cr).max(), 0.06, -9, 0.1)
-    # wooden thump as it falls open
-    th = clip(f"{D}/dl/100-cc0-sfx/100-CC0-SFX_0_x/wooded_box_open.ogg", 0.0, 0.2, fi=0.001, fo=0.1); th = filt(th, "lowpass", 3000)
-    m.add(th / np.abs(th).max(), 0.48, -12 + r, 0)
-    # the shine, growing with rarity
-    t = 0.5
-    m.add(chimes(0.1, 0.9 + r * 0.25), t - 0.04, -22 + r * 1.5, 0.4)
-    if r == 0: arp(m, [84, 88], t, 0.07, -11, 0.7)
-    if r == 1: arp(m, [79, 84, 88], t, 0.065, -10, 0.8)
-    if r == 2: arp(m, [79, 84, 88, 91], t, 0.06, -9, 0.9); m.add(met(100, 1.2), t + 0.22, -15, 0.3)
-    if r == 3:
-        m.add(gliss(1, 1.3), t - 0.05, -11, -0.3); arp(m, [76, 79, 84, 88, 91], t + 0.05, 0.06, -9, 1.0)
-        for n in [76, 79, 84]: m.add(mbox(n, 1.3), t + 0.36, -14, 0)
+    m = Mix(3.4)
+    # two brass latches snapping open (BigSoundBank 0802, a suitcase's catches), close together
+    a = clip(B("0802"), 3.165, 3.34, fi=0.001, fo=0.06); a = filt(a, "highpass", 250)
+    b = clip(B("0802"), 3.695, 3.87, fi=0.001, fo=0.07); b = filt(b, "highpass", 250)
+    m.add(a / np.abs(a).max(), 0.0, -5, -0.25).add(b / np.abs(b).max(), 0.11, -4, 0.25)
+    # the heavy lid lifting (the same case's lid, quickened)
+    lid = clip(B("0802"), 5.05, 5.85, fi=0.04, fo=0.2); lid = rate(lid, 1.35); lid = filt(lid, "highpass", 180); lid = filt(lid, "lowpass", 9000)
+    m.add(lid / np.abs(lid).max(), 0.2, -11, 0)
+    # light swelling up out of the chest: wind chimes played backwards, rising into the burst
+    t = 0.62
+    sw = chimes(0.1, 1.0, "2086", fo=0.02)[::-1].copy()[-int((0.4 + r * 0.04) * SR):]; n = len(sw); sw *= np.linspace(0, 1, n) ** 2
+    m.add(sw / np.abs(sw).max(), t - n / SR, -15 + r, 0.2)
+    # the treasure: a bell chord, coins spilling out and a shimmer, all growing with rarity
+    m.add(met(96, 0.4), t, -10, -0.3); m.add(met(100, 1.0 + r * 0.25), t + 0.01, -10, 0.3)
+    if r >= 1: m.add(met(103, 1.0 + r * 0.25), t + 0.02, -12, 0)
+    m.add(jingle(5, 0.2 + r * 0.05), t + 0.02, -13 + r, -0.3)
+    for k in range(2 + r * 2): m.add(coin(k * 2 + 1, None, 1.0 + 0.03 * (k % 4)), t + 0.05 + k * 0.055, -12 - k * 0.6, (k % 3 - 1) * 0.4)
+    m.add(chimes(0.1, 0.9 + r * 0.3), t + 0.04, -20 + r * 1.5, 0.4)
+    if r >= 2:
+        for nt in [84, 88, 91]: m.add(mbox(nt, 1.2 + r * 0.2), t + 0.05, -13, 0)
+    if r >= 3: m.add(gliss(1 if r == 3 else 2, 1.3 + (r - 3) * 0.3), t + 0.08, -12 + (r - 3) * 2, -0.3)
     if r == 4:
-        m.add(gliss(2, 1.6), t - 0.05, -9, -0.3); arp(m, [72, 76, 79, 84, 88, 91, 96], t + 0.05, 0.055, -8, 1.0)
-        for n in [72, 76, 79, 84]: m.add(mbox(n, 1.8), t + 0.42, -12, 0)
-        m.add(met(96, 0.4), t + 0.4, -13, -0.3); m.add(met(100, 1.8), t + 0.45, -13, 0.3); m.add(met(103, 1.8), t + 0.5, -14, 0)
-        m.add(chimes(0.1, 2.2, "2086"), t + 0.3, -17, -0.4)
-    finish(f"chest-{RARE[r]}", verb(m.st(), -13 + r * 0.6, 1.0 + r * 0.15), -17 + r * 0.6)
+        for nt in [72, 79, 84]: m.add(mbox(nt, 1.8), t + 0.4, -12, 0)
+        m.add(chimes(0.1, 2.2, "2087"), t + 0.35, -17, -0.4)
+    finish(f"chest-{RARE[r]}", verb(m.st(), -14 + r * 0.6, 1.0 + r * 0.15), -17 + r * 0.6)
 def reveal(tier):
     m = Mix(3.2); m.add(gliss(3, 1.4 + tier * 0.2), 0.0, -8, -0.2)
     m.add(chimes(0.1, 1.2 + tier * 0.4), 0.15, -18 + tier, 0.4)
@@ -335,7 +330,7 @@ def alarms():
 if __name__ == "__main__":
     fetch_sources()
     only = sys.argv[1:]
-    jobs = {"coins": coins, "coinLand": coin_land, "pop": pop, "reward": lambda: [reward(i) for i in (1, 2, 3)],
+    jobs = {"coins": coins, "coinLand": coin_land, "reward": lambda: [reward(i) for i in (1, 2, 3)],
             "chest": lambda: [chest(r) for r in range(5)], "reveal": lambda: [reveal(t) for t in range(3)], "buy": buy,
             "present": present, "unwrap": unwrap, "streak": streak, "ready": ready, "alarms": alarms}
     for k, f in jobs.items():

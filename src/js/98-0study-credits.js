@@ -703,7 +703,7 @@ var SBSC = (() => {
     mount(o);
     requestAnimationFrame(() => o.classList.add("show"));
     try { if (typeof sbHaptic === "function") sbHaptic("success"); } catch (e) {}
-    sfx("pop");
+    // (no sound for this small screen: a task done is quiet)
     // (focus time kept from a skipped or reset session: a coin lands when the count finishes, so the credits are heard as well as seen)
     setTimeout(() => countUp(o.querySelector("[data-n]"), 0, r.gained, 600, r.kind === "focus" ? () => sfx("coinLand") : null), still ? 0 : 250);
     if (r.ready && r.ready.length) setTimeout(chime, still ? 0 : 450);

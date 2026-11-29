@@ -13868,8 +13868,8 @@ function section(title, ts, cls = "", opts){
 }
 /* ===== module: 01-sfx.js ===== */
 /* Sound effects for rewarding moments: coins counting up, chests opening, the prize wheel, buying and unlocking accessories, holiday
-   presents, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered, a streak milestone and a task
-   checked off. They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
+   presents, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
+   a task is quiet). They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
    metallophone, a glockenspiel, a shop's counter bell), cut, tuned and mixed into short files in sounds/ (all public domain, CC0:
    sounds/CREDITS.md says where each came from, and tools/make-sounds.py rebuilds them). They load once, a few seconds after the app
    opens, and are kept for offline use. The prize wheel's whoosh and ticks are still made here with Web Audio, and the Web Audio
@@ -13924,8 +13924,6 @@ const SFX = (() => {
       if (lv >= 3) { arp(c, o, t, [60, 64, 67, 72, 76], 0.07, {dur: 0.4}); chord(c, o, t + 0.36, [60, 64, 67, 72], 1.2, 0.08); sparkle(c, o, t + 0.4, 8, 0.05); return 1.6; }
       if (lv === 2) { arp(c, o, t, [67, 71, 74, 79], 0.075, {dur: 0.45}); chord(c, o, t + 0.3, [67, 71, 74], 0.8, 0.06); return 1.1; }
       arp(c, o, t, [72, 76, 79], 0.07, {dur: 0.35, gain: 0.12}); return 0.6; },
-    // a small reward (a task done): a soft pop and one coin
-    pop: (c, o, t) => { tone(c, o, t, 660, 0.09, {to: 1180, glide: 0.06, gain: 0.16}); bell(c, o, t + 0.05, N(96), 0.25, 0.07); return 0.3; },
     // a chest opening: a wooden thunk, the lid's whoosh, then a sparkle that grows with its rarity
     chest: (c, o, t, x) => { const r = RANK[x.rarity] || 0;
       tone(c, o, t, 140, 0.18, {to: 70, gain: 0.3}); noise(c, o, t, 0.12, {type: "lowpass", f: 500, gain: 0.18});
@@ -14011,7 +14009,6 @@ const SFX = (() => {
     coin: x => { const i = Math.abs(Math.round(x.i || 0)); return [["coin" + (1 + (i * 5 + (lastCoin = (lastCoin + 3) % 8)) % 8), 0, 1, 1 + ((i * 7) % 5 - 2) * 0.018]]; },
     coinLand: () => [["coinLand"]],
     reward: x => [["reward" + Math.max(1, Math.min(3, Math.round(x.level || 1)))]],
-    pop: () => [["pop"]],
     chest: x => [["chest-" + rarity(x)]],
     win: x => x.coins ? [["coinLand", 0], ["coin2", 0.14, 0.8], ["coin5", 0.21, 0.75, 1.03], ["coin7", 0.29, 0.7], ["coin3", 0.38, 0.6, 1.05]] : [["reveal" + tier(x)]],
     buy: () => [["buy"]],
@@ -14021,7 +14018,7 @@ const SFX = (() => {
     streak: () => [["streak"]]
   };
   let lastCoin = 0;
-  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "pop", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
+  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
     "reveal1", "reveal2", "reveal3", "ready"].concat(RARE.map(r => "chest-" + r));
   let warmed = false;
   const warm = () => { if (warmed) return; warmed = true; FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
@@ -14047,7 +14044,7 @@ const SFX = (() => {
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03, pop: 0.25};
+  const GAP = {coin: 0.045, tick: 0.03};
   function play(name, opts){
     try {
       if (!(S[name] || REC[name]) || !on() || document.hidden) return false;
@@ -62890,7 +62887,7 @@ var SBSC = (() => {
     mount(o);
     requestAnimationFrame(() => o.classList.add("show"));
     try { if (typeof sbHaptic === "function") sbHaptic("success"); } catch (e) {}
-    sfx("pop");
+    // (no sound for this small screen: a task done is quiet)
     // (focus time kept from a skipped or reset session: a coin lands when the count finishes, so the credits are heard as well as seen)
     setTimeout(() => countUp(o.querySelector("[data-n]"), 0, r.gained, 600, r.kind === "focus" ? () => sfx("coinLand") : null), still ? 0 : 250);
     if (r.ready && r.ready.length) setTimeout(chime, still ? 0 : 450);

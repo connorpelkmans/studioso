@@ -24,7 +24,7 @@ OPTIONAL.push("./vendor/citeproc-2.4.63/citeproc.js", "./vendor/citeproc-2.4.63/
 OPTIONAL.push("./vendor/katex-0.18.11/katex.min.js", "./vendor/katex-0.18.11/contrib/mhchem.min.js", "./vendor/katex-0.18.11/katex.min.css",
   ...["Main-Regular", "Main-Bold", "Main-Italic", "Math-Italic", "Size1-Regular", "Size2-Regular", "Size3-Regular", "Size4-Regular", "AMS-Regular"].map(f => `./vendor/katex-0.18.11/fonts/KaTeX_${f}.woff2`));
 // Sound effects and Focus timer alarms (sounds/), so they play offline
-OPTIONAL.push(...["alarm-bell", "alarm-bowl", "alarm-chime", "alarm-clock", "alarm-gentle", "alarm-musicbox", "alarm-windchimes", "buy", "chest-common", "chest-exotic", "chest-legendary", "chest-rare", "chest-uncommon", "coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "pop", "present", "ready", "reveal1", "reveal2", "reveal3", "reward1", "reward2", "reward3", "streak", "unwrap"].map(n => `./sounds/${n}.mp3`));
+OPTIONAL.push(...["alarm-bell", "alarm-bowl", "alarm-chime", "alarm-clock", "alarm-gentle", "alarm-musicbox", "alarm-windchimes", "buy", "chest-common", "chest-exotic", "chest-legendary", "chest-rare", "chest-uncommon", "coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "present", "ready", "reveal1", "reveal2", "reveal3", "reward1", "reward2", "reward3", "streak", "unwrap"].map(n => `./sounds/${n}.mp3`));
 // Same-origin vendored libraries and fonts are precached
 const LIB_HOSTS = ["cdn.jsdelivr.net"];
 
