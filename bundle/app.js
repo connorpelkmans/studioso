@@ -13881,6 +13881,12 @@ function section(title, ts, cls = "", opts){
 const SFX = (() => {
   const KEY = "studyboard:sfx";
   const on = () => { try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; } };
+  // the volume slider (Settings, Appearance): 0 to 1 on this device, 0.5 (the middle) by default; the middle is the level set below,
+  // and the top is twice that
+  const VKEY = "studyboard:sfxvol";
+  const level = () => { try { const r = localStorage.getItem(VKEY), v = Number(r); return r != null && r !== "" && isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5; } catch (e) { return 0.5; } };
+  const gainOf = () => level() * 2;
+  let masterG = null;
   let AC = null, bus = null, lastAt = {};
   // overall level (the Web Audio ones: the wheel's whoosh and ticks, and stand-ins): about 17 dB under the first level (1.7), like the recordings
   const VOL = 0.24;
@@ -13978,7 +13984,7 @@ const SFX = (() => {
   // one gentle compressor and a short room reverb shared by every sound
   function chain(c){
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
-    const master = c.createGain(); master.gain.value = VOL;
+    const master = c.createGain(); master.gain.value = VOL * gainOf(); masterG = master;
     const wet = c.createGain(); wet.gain.value = 0.16; const conv = c.createConvolver(); const n = Math.round(c.sampleRate * 0.9), ir = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let s = 777 + ch; for (let i = 0; i < n; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d[i] = ((s / 0x3fffffff) - 1) * Math.pow(1 - i / n, 3); } }
     conv.buffer = ir; const inp = c.createGain();
@@ -14036,7 +14042,7 @@ const SFX = (() => {
     if (sbus && sbus.context === c) return sbus;
     // the recordings' level: about 17 dB under the first level (0.9) so rewards sit softly under whatever the student is listening to
     // (the Focus timer's alarms don't go through here and stay as loud as they were)
-    const g = c.createGain(); g.gain.value = 0.125;
+    const g = c.createGain(); g.gain.value = 0.125 * gainOf();
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
     g.connect(lim); lim.connect(c.destination); return (sbus = g);
   }
@@ -14050,7 +14056,7 @@ const SFX = (() => {
   const GAP = {coin: 0.045, tick: 0.03};
   function play(name, opts){
     try {
-      if (!(S[name] || REC[name]) || !on() || document.hidden) return false;
+      if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;
       const now = performance.now() / 1000, gap = GAP[name] == null ? 0.12 : GAP[name];
       if (lastAt[name] && now - lastAt[name] < gap) return false; lastAt[name] = now;
       if (window.__SB_TEST) { (window.__sfxLog = window.__sfxLog || []).push(name + (opts && (opts.rarity || opts.level || opts.coins) ? ":" + (opts.rarity || opts.level || "coins") : "")); }
@@ -14094,7 +14100,13 @@ const SFX = (() => {
     for (let i = 0; i < end; i++) { dv.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
     return new Blob([dv.buffer], {type: "audio/wav"});
   }
-  return {play, playFile, render, load, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
+  // the slider moved: what's playing and what plays next follow at once
+  function setVolume(v){
+    v = Math.max(0, Math.min(1, Number(v) || 0));
+    try { localStorage.setItem(VKEY, String(Math.round(v * 100) / 100)); } catch (e) {}
+    try { if (sbus) sbus.gain.value = 0.125 * gainOf(); if (masterG) masterG.gain.value = VOL * gainOf(); } catch (e) {}
+  }
+  return {play, playFile, render, load, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
 })();
 window.SBSFX = SFX;
 // A day-plan card's time: it only breaks after its dash (never between a time and its AM or PM), and only when it doesn't fit
@@ -134275,11 +134287,19 @@ const AUTOPILOT = (() => {
     return `<div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Animations<span class="sub" data-anim-status>${esc(statusText())}</span></span>${seg("anim-mode", [["full", "On"], ["off", "Off"]], effPref(), "Animations")}</div>
     <div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Text Size</span>${seg("text-size", TS, tsNow(), "Text size")}</div>
     <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">High Contrast and Calm Backgrounds<span class="sub">Dims and blurs theme scenery and makes cards and text stronger. Turns on by itself if your device asks for more contrast.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-contrast" ${hcPref() ? "checked" : ""}> On</label></div>
-    <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">Sound Effects<span class="sub">Short, happy sounds when you earn credits, open a chest, spin the prize wheel, unlock an accessory, pass a quiz and a few other big moments. Never while you type or scroll. <button type="button" class="link-btn" data-act="sfx-try">Try It</button></span></span><label class="anim-tog"><input type="checkbox" data-act="sfx" ${window.SBSFX && SBSFX.on() ? "checked" : ""}> On</label></div>
+    <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">Sound Effects<span class="sub">Short, happy sounds when you earn credits, open a chest, spin the prize wheel, unlock an accessory, pass a quiz and a few other big moments. Never while you type or scroll. <button type="button" class="link-btn" data-act="sfx-try">Try It</button></span></span><label class="anim-tog"><input type="checkbox" data-act="sfx" ${window.SBSFX && SBSFX.on() ? "checked" : ""}> On</label></div>${(() => { const v = window.SBSFX && SBSFX.volume ? Math.round(SBSFX.volume() * 100) : 50, off = !(window.SBSFX && SBSFX.on()); return `
+    <div class="cap-row sfx-vol-row" data-group="appearance"><label for="sfxVol" style="flex:1;font-weight:600">Sound Effects Volume<span class="sub">How loud the sound effects are. The Focus timer's alarm has its own volume in Timer Settings.</span></label><span class="sfx-vol"><input type="range" id="sfxVol" data-sfx-vol min="0" max="100" step="5" value="${v}" aria-valuetext="${v}%"${off ? " disabled" : ""}><output for="sfxVol" data-sfx-vol-out>${v}%</output></span></div>`; })()}
     ${hapticDevice() ? `<div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">Haptic Feedback<span class="sub">A light tap you can feel when you check off a task, drag a card, finish a Focus and a few other moments. Nothing while you type or scroll. <button type="button" class="link-btn" data-act="haptic-try">Try It</button></span></span><label class="anim-tog"><input type="checkbox" data-act="haptics" ${hapticOn() ? "checked" : ""}> On</label></div>` : ""}
     <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">Reward Sounds<span class="sub">A soft chime when a study session makes you more ready for an exam. <button type="button" class="link-btn" data-act="fx-try">Play It</button></span></span><label class="anim-tog"><input type="checkbox" data-act="fx-sounds" ${(() => { try { return localStorage.getItem("studyboard:fx") !== "off"; } catch (e) { return true; } })() ? "checked" : ""}> On</label></div>
     <div class="cap-row sb-wide" data-group="app" data-us-key="tz-shift"><span style="flex:1;font-weight:600;min-width:12rem">Time Zone<span class="sub">Due dates and times stay as you set them when you travel or the clocks change. Home zone for school sites: <b>${esc(tzr || cur || "this device")}</b>.${differs ? ` This device is on ${esc(cur)} now.` : ""}</span></span>${differs ? `<button type="button" class="btn small" data-act="tz-shift">Use ${esc(city(cur))}</button>` : ""}</div>`;
   });
+  // the Sound Effects volume slider: the level follows as it moves, and a coin lands at the new level when it's let go
+  document.addEventListener("input", e => {
+    const r = e.target; if (!r || !r.matches || !r.matches("input[data-sfx-vol]") || !window.SBSFX || !SBSFX.setVolume) return;
+    SBSFX.setVolume(Number(r.value) / 100); r.setAttribute("aria-valuetext", r.value + "%");
+    const o = r.parentNode && r.parentNode.querySelector("[data-sfx-vol-out]"); if (o) o.textContent = r.value + "%";
+  });
+  document.addEventListener("change", e => { const r = e.target; if (r && r.matches && r.matches("input[data-sfx-vol]") && window.SBSFX && Number(r.value) > 0) SBSFX.play("coinLand"); });
   hook("act", (act, el, id) => {
     if (act === "anim-mode") { setPref(id); dlg.querySelectorAll('[data-act="anim-mode"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.id === id)); return true; }
     if (act === "text-size") { ls("studyboard:textsize", id === "d" ? null : id); applyTextSize(); dlg.querySelectorAll('[data-act="text-size"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.id === id)); try { queueArt(); } catch (e) {} return true; }
@@ -134287,7 +134307,7 @@ const AUTOPILOT = (() => {
     if (act === "fx-sounds") { ls("studyboard:fx", el.checked ? null : "off"); if (el.checked && window.SBSC_FX) window.SBSC_FX(); return true; }
     if (act === "fx-try") { if (window.SBSC_FX) window.SBSC_FX(true); return true; }
     if (act === "sfx-try") { if (window.SBSFX) { if (!SBSFX.on()) toast("Turn Sound Effects on to hear them."); else { SBSFX.play("chest", {rarity: "rare"}); setTimeout(() => SBSFX.play("coinLand"), 1300); } } return true; }
-    if (act === "sfx") { if (window.SBSFX) { SBSFX.set(el.checked); if (el.checked) SBSFX.play("coinLand"); } return true; }
+    if (act === "sfx") { if (window.SBSFX) { SBSFX.set(el.checked); if (el.checked) SBSFX.play("coinLand"); } const r = document.getElementById("sfxVol"); if (r) r.disabled = !el.checked; return true; }
     if (act === "haptics") { ls(HAPTIC_KEY, el.checked ? null : "off"); if (el.checked) sbHaptic("tap", {force: true}); return true; }
     if (act === "a11y-contrast") { ls("studyboard:contrast", el.checked ? "1" : null); applyContrast(); try { artSig = ""; renderSkinArt(); } catch (e) {} return true; }
     if (act === "tz-keep") { ls(ACK_KEY, deviceZone()); closeNote(); refreshAfterZone(); return true; }

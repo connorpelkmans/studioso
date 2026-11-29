@@ -13,6 +13,12 @@
 const SFX = (() => {
   const KEY = "studyboard:sfx";
   const on = () => { try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; } };
+  // the volume slider (Settings, Appearance): 0 to 1 on this device, 0.5 (the middle) by default; the middle is the level set below,
+  // and the top is twice that
+  const VKEY = "studyboard:sfxvol";
+  const level = () => { try { const r = localStorage.getItem(VKEY), v = Number(r); return r != null && r !== "" && isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5; } catch (e) { return 0.5; } };
+  const gainOf = () => level() * 2;
+  let masterG = null;
   let AC = null, bus = null, lastAt = {};
   // overall level (the Web Audio ones: the wheel's whoosh and ticks, and stand-ins): about 17 dB under the first level (1.7), like the recordings
   const VOL = 0.24;
@@ -110,7 +116,7 @@ const SFX = (() => {
   // one gentle compressor and a short room reverb shared by every sound
   function chain(c){
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
-    const master = c.createGain(); master.gain.value = VOL;
+    const master = c.createGain(); master.gain.value = VOL * gainOf(); masterG = master;
     const wet = c.createGain(); wet.gain.value = 0.16; const conv = c.createConvolver(); const n = Math.round(c.sampleRate * 0.9), ir = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let s = 777 + ch; for (let i = 0; i < n; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d[i] = ((s / 0x3fffffff) - 1) * Math.pow(1 - i / n, 3); } }
     conv.buffer = ir; const inp = c.createGain();
@@ -168,7 +174,7 @@ const SFX = (() => {
     if (sbus && sbus.context === c) return sbus;
     // the recordings' level: about 17 dB under the first level (0.9) so rewards sit softly under whatever the student is listening to
     // (the Focus timer's alarms don't go through here and stay as loud as they were)
-    const g = c.createGain(); g.gain.value = 0.125;
+    const g = c.createGain(); g.gain.value = 0.125 * gainOf();
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
     g.connect(lim); lim.connect(c.destination); return (sbus = g);
   }
@@ -182,7 +188,7 @@ const SFX = (() => {
   const GAP = {coin: 0.045, tick: 0.03};
   function play(name, opts){
     try {
-      if (!(S[name] || REC[name]) || !on() || document.hidden) return false;
+      if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;
       const now = performance.now() / 1000, gap = GAP[name] == null ? 0.12 : GAP[name];
       if (lastAt[name] && now - lastAt[name] < gap) return false; lastAt[name] = now;
       if (window.__SB_TEST) { (window.__sfxLog = window.__sfxLog || []).push(name + (opts && (opts.rarity || opts.level || opts.coins) ? ":" + (opts.rarity || opts.level || "coins") : "")); }
@@ -226,6 +232,12 @@ const SFX = (() => {
     for (let i = 0; i < end; i++) { dv.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
     return new Blob([dv.buffer], {type: "audio/wav"});
   }
-  return {play, playFile, render, load, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
+  // the slider moved: what's playing and what plays next follow at once
+  function setVolume(v){
+    v = Math.max(0, Math.min(1, Number(v) || 0));
+    try { localStorage.setItem(VKEY, String(Math.round(v * 100) / 100)); } catch (e) {}
+    try { if (sbus) sbus.gain.value = 0.125 * gainOf(); if (masterG) masterG.gain.value = VOL * gainOf(); } catch (e) {}
+  }
+  return {play, playFile, render, load, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
 })();
 window.SBSFX = SFX;
