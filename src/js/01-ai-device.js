@@ -45,7 +45,8 @@ async function devProbe(){
       await null;
       if (!devAllowed()) { DEVAI.status = ""; return; }
       // Gemma 4 E4B, once it's downloaded on a computer that runs it, is used ahead of the rest
-      if (!e4bOff && devLs.get(E4B_READY) === "1" && devLs.get(E4B_FAIL) !== "1" && await e4bFits() && await e4bReadyNow(false)) return;
+      // (found by its files, not this device's notes, which a new account or cleared site data can lose)
+      if (!e4bOff && devLs.get(E4B_FAIL) !== "1" && await e4bFits() && await e4bReadyNow(false)) return;
       const N = devNative();
       if (N) {
         const r = await N.availability();
@@ -293,16 +294,25 @@ async function webProbe(){
     const phone = devPhone(), tablet = devTablet();
     if (phone && (!told || told < 6)) return false;
     const fitsBig = !phone && !tablet && mem >= 8 && (lim.maxBufferSize || 0) >= 201326592 && (lim.maxStorageBufferBindingSize || 0) >= 134217728 && devLs.get(WEB_SMALL) !== "1";
-    const m = fitsBig ? (f16 ? WEB_MODELS.big16 : WEB_MODELS.big32) : f16 ? WEB_MODELS.small : null;
+    let m = fitsBig ? (f16 ? WEB_MODELS.big16 : WEB_MODELS.big32) : f16 ? WEB_MODELS.small : null;
     if (!m) return false;
+    // Already downloaded is found by looking at the files themselves, not at this device's notes: a new account (or cleared site
+    // data) loses the notes but keeps the browser's cache, and the student shouldn't be offered a 3 GB download they already have.
+    // The model this computer would pick, or else another one it can run that's already here (the small one, or the other big one)
+    let ready = await webCached(m);
+    if (!ready) {
+      const alt = [fitsBig && WEB_MODELS.big16 !== m && f16 ? WEB_MODELS.big16 : null, fitsBig && WEB_MODELS.big32 !== m ? WEB_MODELS.big32 : null, f16 && WEB_MODELS.small !== m ? WEB_MODELS.small : null].filter(Boolean);
+      for (const x of alt) if (await webCached(x)) { m = x; ready = true; if (x.small) devLs.set(WEB_SMALL, "1"); break; }
+    }
+    if (ready) devLs.set(WEB_READY, m.id);
     DEVAI.kind = "webllm"; DEVAI.web = m; DEVAI.ctx = 4096; DEVAI.images = false; DEVAI.why = "";
-    DEVAI.status = devLs.get(WEB_READY) === m.id && await webCached(m) ? "available" : devLs.get(WEB_DECLINED) === "1" ? "declined" : "downloadable";
+    DEVAI.status = ready ? "available" : devLs.get(WEB_DECLINED) === "1" ? "declined" : "downloadable";
     return true;
   } catch (e) { return false; }
 }
 // Whether the model's files are already in the browser's cache (WebLLM keeps them in Cache Storage)
 async function webCached(m){
-  try { if (window.__SB_TEST && window.__SB_WEBLLM_STUB) return !!window.__SB_WEBLLM_STUB.cached; const c = await caches.open("webllm/model"); return !!(await c.match(`${webHf(m)}${m.id}/resolve/main/mlc-chat-config.json`)); } catch (e) { return false; }
+  try { if (window.__SB_TEST && window.__SB_WEBLLM_STUB) return !!window.__SB_WEBLLM_STUB.cached; if (!(await caches.has("webllm/model"))) return false; const c = await caches.open("webllm/model"); return !!(await c.match(`${webHf(m)}${m.id}/resolve/main/mlc-chat-config.json`)); } catch (e) { return false; }
 }
 // Asked once, before anything is downloaded: download it, use a key instead, or not now (remembered; AI Features offers it again)
 function webAsk(m){
@@ -450,7 +460,8 @@ DEVAI.settled.catch(() => {}).then(() => { DEVAI.settledAt = DEVAI.settledAt || 
 async function e4bHave(){
   const D = e4bDesk();
   if (D) { try { const i = await D.info(); return i && i.size ? Math.min(1, (i.have || 0) / i.size) : 0; } catch (e) { return 0; } }
-  try { const c = await caches.open(E4B.cache), keys = await c.keys(); return Math.min(1, keys.filter(r => r.url.startsWith(E4B.url + "?studyboard-part=")).length / e4bParts()); } catch (e) { return 0; }
+  // (looked at without opening: caches.open would make an empty cache where there's none, e.g. just after Remove)
+  try { if (!(await caches.has(E4B.cache))) return 0; const c = await caches.open(E4B.cache), keys = await c.keys(); return Math.min(1, keys.filter(r => r.url.startsWith(E4B.url + "?studyboard-part=")).length / e4bParts()); } catch (e) { return 0; }
 }
 const e4bNetOk = () => { const c = navigator.connection; if (!c) return true; return !c.saveData && c.type !== "cellular" && !/(^|-)2g$/.test(c.effectiveType || "") ; };
 let e4bRunning = null;
@@ -714,8 +725,9 @@ function aiReadyWhich(){
     // (not with a key or Studyboard AI Pro: those don't need anything downloaded)
     const c = aiCfg(); if (c.provider !== "device" && c.key) return null;
   } catch (e) { return null; }
-  if (DEVAI.e4b === "eligible" && devLs.get(E4B_ON) !== "0") return {kind: "e4b", gb: E4B.gb};
+  // (an AI already on this computer, found by its files: nothing to get ready here; the stronger one stays on offer in AI Features)
   if (DEVAI.status === "available" || DEVAI.e4b === "ready" || DEVAI.e4b === "downloading") return null;
+  if (DEVAI.e4b === "eligible" && devLs.get(E4B_ON) !== "0") return {kind: "e4b", gb: E4B.gb};
   if (DEVAI.kind === "chrome" && ["downloadable", "downloading"].includes(DEVAI.status)) return {kind: "chrome"};
   if (DEVAI.kind === "webllm" && ["downloadable", "declined"].includes(DEVAI.status) && DEVAI.web) return {kind: "webllm", gb: DEVAI.web.gb};
   return null;
