@@ -46,3 +46,5 @@ build-resources/ios-listing/screenshots/raw/
 build-resources/ios-listing/ipad/raw/
 build-resources/ios-listing/art/check-*.png
 /ios-wrapper/ios-safari-extension/
+# Recordings tools/make-sounds.py downloads to build sounds/
+/.sound-sources/

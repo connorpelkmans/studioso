@@ -536,13 +536,15 @@ var SBSC = (() => {
       return {id, title: t.title || "Exam", from: before[id], to: now[id], days};
     }).sort((a, b) => (b.to - b.from) - (a.to - a.from) || a.days - b.days).slice(0, 2);
   }
-  // A soft, short rising chime (two bell-like notes), quiet, only when Reward Sounds is on (Settings, Appearance)
+  // A soft, short rising chime (two music box notes), quiet, only when Reward Sounds is on (Settings, Appearance)
   const FX_KEY = "studyboard:fx";
   const fxOn = () => { try { return localStorage.getItem(FX_KEY) !== "off"; } catch (e) { return true; } };
   let fxAc = null;
   function chime(force){
     try {
       if ((!fxOn() && !force) || document.hidden || (window.__SB_TEST && !window.__SB_FX)) return;
+      // the recording (sounds/ready.mp3: two music box notes); the tones below only when it can't be played
+      if (window.SBSFX && SBSFX.playFile && SBSFX.playFile("ready", 1)) return;
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
       fxAc = fxAc || new C(); if (fxAc.state === "suspended") fxAc.resume();
       const t0 = fxAc.currentTime + 0.02, out = fxAc.createGain(); out.gain.value = 0.11; out.connect(fxAc.destination);
@@ -701,7 +703,7 @@ var SBSC = (() => {
     mount(o);
     requestAnimationFrame(() => o.classList.add("show"));
     try { if (typeof sbHaptic === "function") sbHaptic("success"); } catch (e) {}
-    sfx("pop");
+    // (no sound for this small screen: a task done is quiet)
     // (focus time kept from a skipped or reset session: a coin lands when the count finishes, so the credits are heard as well as seen)
     setTimeout(() => countUp(o.querySelector("[data-n]"), 0, r.gained, 600, r.kind === "focus" ? () => sfx("coinLand") : null), still ? 0 : 250);
     if (r.ready && r.ready.length) setTimeout(chime, still ? 0 : 450);
