@@ -60,6 +60,10 @@
 .sd-credits{display:inline-flex;align-items:center;gap:8px;margin:0;padding:6px 14px 6px 8px;border-radius:999px;border:1px solid color-mix(in srgb,#E2A82A 50%,var(--line));background:color-mix(in srgb,#F6C34A 14%,var(--surface))}
 .sd-credits b{font:800 1rem var(--display);color:#8A5A00}
 :root[data-theme="dark"] .sd-credits b{color:#FFD36B}
+/* "newly mastered" in dark mode: a dark, faintly gold tile with bright gold digits (the light tile's cream turned muddy on a dark surface) */
+:root[data-theme="dark"] .sd-tile.gold{border-color:color-mix(in srgb,#E9C46A 70%,var(--line));background:color-mix(in srgb,#F5B700 12%,var(--surface))}
+:root[data-theme="dark"] .sd-tile.gold b{color:#FFD36B}
+:root[data-theme="dark"] .sd-tile.gold span{color:color-mix(in srgb,#FFE7A8 55%,var(--muted))}
 .sd-next-t{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .sd-bar{height:10px;border-radius:5px;background:color-mix(in srgb,var(--line) 80%,var(--surface));overflow:hidden}
 .sd-bar i{display:block;height:100%;border-radius:5px;background:var(--accent)}
@@ -98,4 +102,7 @@
 /* dark mode from the system setting (no data-theme set) */
 @media (prefers-color-scheme:dark){
 :root:not([data-theme="light"]) .sd-credits b{color:#FFD36B}
+:root:not([data-theme="light"]) .sd-tile.gold{border-color:color-mix(in srgb,#E9C46A 70%,var(--line));background:color-mix(in srgb,#F5B700 12%,var(--surface))}
+:root:not([data-theme="light"]) .sd-tile.gold b{color:#FFD36B}
+:root:not([data-theme="light"]) .sd-tile.gold span{color:color-mix(in srgb,#FFE7A8 55%,var(--muted))}
 }
