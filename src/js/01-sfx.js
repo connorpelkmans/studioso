@@ -1,11 +1,15 @@
 /* ===== module: 01-sfx.js ===== */
 /* Sound effects for rewarding moments: coins counting up, chests opening, the prize wheel, buying and unlocking accessories, holiday
    presents, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered, a streak milestone and a task
-   checked off. Each is made in the browser with Web Audio (no files, works offline), short and soft, through one gentle compressor
-   and a little room reverb so they sit together.
+   checked off. They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
+   metallophone, a glockenspiel, a shop's counter bell), cut, tuned and mixed into short files in sounds/ (all public domain, CC0:
+   sounds/CREDITS.md says where each came from, and tools/make-sounds.py rebuilds them). They load once, a few seconds after the app
+   opens, and are kept for offline use. The prize wheel's whoosh and ticks are still made here with Web Audio, and the Web Audio
+   versions of the others stand in when a recording can't be loaded (offline before it was ever saved).
    SFX.play(name, opts) plays one now; SFX.render(name, opts) makes it as a WAV (for previews). Off in Settings (Sound Effects), and
-   never while the app is in the background. Places that call it: 98-0study-credits.js (rewards, chests, the wheel), 98-companion.js
-   (buying, reveals, presents), 99-review-streaks.js (milestones), 01-flashcards.js (a good session), 01-style-shop.js (a task) */
+   never while the app is in the background. SFX.load(file) and SFX.buffer(file) also give the Focus timer its alarm recordings.
+   Places that call it: 98-0study-credits.js (rewards, chests, the wheel, the readiness chime), 98-companion.js (buying, reveals,
+   presents), 99-review-streaks.js (milestones), 97-learn.js (a good session), 01-focus.js (alarms) */
 const SFX = (() => {
   const KEY = "studyboard:sfx";
   const on = () => { try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; } };
@@ -114,31 +118,113 @@ const SFX = (() => {
     inp.connect(comp); inp.connect(conv); conv.connect(wet); wet.connect(comp); comp.connect(master); master.connect(c.destination);
     return inp;
   }
+  /* ---- the recordings (sounds/*.mp3) ---- */
+  const DIR = "sounds/", BUF = new Map(), LOADING = new Map();
+  let DEC = null;
+  // decoded with an offline context: it needs no sound output, so loading never wakes the device's audio
+  const decoder = () => { if (DEC) return DEC; try { const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; DEC = C ? new C(1, 1, 44100) : null; } catch (e) { DEC = null; } return DEC; };
+  function load(file){
+    if (BUF.has(file)) return Promise.resolve(BUF.get(file));
+    if (LOADING.has(file)) return LOADING.get(file);
+    const d = decoder(); if (!d || typeof fetch !== "function") return Promise.resolve(null);
+    const p = fetch(DIR + file + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error("sfx " + r.status)))
+      .then(ab => new Promise((res, rej) => { const q = d.decodeAudioData(ab, res, rej); if (q && typeof q.then === "function") q.then(res, rej); }))
+      .then(b => { BUF.set(file, b); LOADING.delete(file); return b; }, () => { LOADING.delete(file); return null; });
+    LOADING.set(file, p); return p;
+  }
+  const RARE = ["common", "uncommon", "rare", "exotic", "legendary"];
+  const rarity = x => RANK[x.rarity] != null ? x.rarity : "common";
+  // reveals have three sizes: Common and Uncommon, Rare, Epic and Legendary
+  const tier = x => { const r = RANK[x.rarity] || 0; return r >= 3 ? 3 : r >= 2 ? 2 : 1; };
+  // what each sound plays: [file, delay (s), gain, playback rate]
+  const REC = {
+    // eight different coins, each a little detuned, so a run of them never sounds like one sample repeating
+    coin: x => { const i = Math.abs(Math.round(x.i || 0)); return [["coin" + (1 + (i * 5 + (lastCoin = (lastCoin + 3) % 8)) % 8), 0, 1, 1 + ((i * 7) % 5 - 2) * 0.018]]; },
+    coinLand: () => [["coinLand"]],
+    reward: x => [["reward" + Math.max(1, Math.min(3, Math.round(x.level || 1)))]],
+    pop: () => [["pop"]],
+    chest: x => [["chest-" + rarity(x)]],
+    win: x => x.coins ? [["coinLand", 0], ["coin2", 0.14, 0.8], ["coin5", 0.21, 0.75, 1.03], ["coin7", 0.29, 0.7], ["coin3", 0.38, 0.6, 1.05]] : [["reveal" + tier(x)]],
+    buy: () => [["buy"]],
+    reveal: x => [["reveal" + tier(x)]],
+    present: () => [["present"]],
+    unwrap: () => [["unwrap"]],
+    streak: () => [["streak"]]
+  };
+  let lastCoin = 0;
+  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "pop", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
+    "reveal1", "reveal2", "reveal3", "ready"].concat(RARE.map(r => "chest-" + r));
+  let warmed = false;
+  const warm = () => { if (warmed) return; warmed = true; FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
+  // the recordings come in a few seconds after the app opens (and are kept offline from then on); tests load them only when used
+  try {
+    if (!window.__SB_TEST) {
+      const go = () => { if (on()) (window.requestIdleCallback || (f => setTimeout(f, 1)))(warm, {timeout: 6000}); };
+      if (document.readyState === "complete") setTimeout(go, 3500); else window.addEventListener("load", () => setTimeout(go, 3500), {once: true});
+    }
+  } catch (e) {}
+  // the recordings' own path: a soft safety limiter only (they're already mixed and levelled)
+  let sbus = null;
+  function sampleBus(c){
+    if (sbus && sbus.context === c) return sbus;
+    const g = c.createGain(); g.gain.value = 0.9;
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
+    g.connect(lim); lim.connect(c.destination); return (sbus = g);
+  }
+  function voice(c, out, p, t){
+    const src = c.createBufferSource(); src.buffer = BUF.get(p[0]); if (p[3]) src.playbackRate.value = p[3];
+    let node = src; if (p[2] != null && p[2] !== 1) { const g = c.createGain(); g.gain.value = p[2]; src.connect(g); node = g; }
+    node.connect(out); src.start(t + (p[1] || 0));
+  }
+  function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
   const GAP = {coin: 0.045, tick: 0.03, pop: 0.25};
   function play(name, opts){
     try {
-      if (!S[name] || !on() || document.hidden) return false;
+      if (!(S[name] || REC[name]) || !on() || document.hidden) return false;
       const now = performance.now() / 1000, gap = GAP[name] == null ? 0.12 : GAP[name];
       if (lastAt[name] && now - lastAt[name] < gap) return false; lastAt[name] = now;
       if (window.__SB_TEST) { (window.__sfxLog = window.__sfxLog || []).push(name + (opts && (opts.rarity || opts.level || opts.coins) ? ":" + (opts.rarity || opts.level || "coins") : "")); }
       const c = ctx(); if (!c) return false;
-      if (!bus || bus.context !== c) bus = chain(c);
-      S[name](c, bus, c.currentTime + 0.02, opts || {});
+      const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
+      if (!parts) return synth(c, name, o);
+      const go = () => { const t = c.currentTime + 0.02; parts.forEach(p => voice(c, sampleBus(c), p, t)); };
+      if (parts.every(p => BUF.has(p[0]))) { go(); return true; }
+      // not loaded yet: it plays as soon as it is (if that's quick enough to still belong to the moment), or the Web Audio
+      // version plays when it can't be loaded at all
+      warm(); const asked = performance.now();
+      Promise.all(parts.map(p => load(p[0]))).then(bs => {
+        if (bs.some(b => !b)) { if (performance.now() - asked < 1500) synth(c, name, o); return; }
+        if (performance.now() - asked < 700 && !document.hidden) go();
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+  // Plays a recording at a volume whatever the Sound Effects setting (the readiness chime has its own setting); false when it can't
+  function playFile(file, vol){
+    try {
+      if (document.hidden) return false;
+      const c = ctx(); if (!c) return false;
+      const go = () => voice(c, sampleBus(c), [file, 0, vol == null ? 1 : vol], c.currentTime + 0.02);
+      if (BUF.has(file)) { go(); return true; }
+      const asked = performance.now(); load(file).then(b => { if (b && performance.now() - asked < 700) go(); });
       return true;
     } catch (e) { return false; }
   }
   // a sound as a 16-bit WAV (Blob), for previews and the settings row's sample
   async function render(name, opts){
-    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!C || !S[name]) return null;
-    const sr = 44100, len = Math.ceil(sr * 3), c = new C(2, len, sr), inp = chain(c);
-    S[name](c, inp, 0.05, opts || {}); const buf = await c.startRendering();
+    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!C || !(S[name] || REC[name])) return null;
+    const o = opts || {}, parts = REC[name] ? REC[name](o) : null, bufs = parts ? await Promise.all(parts.map(p => load(p[0]))) : [];
+    const recorded = parts && bufs.every(Boolean), longest = recorded ? Math.max(...parts.map((p, i) => (p[1] || 0) + bufs[i].duration)) : 3;
+    const sr = 44100, len = Math.ceil(sr * Math.min(8, longest + 0.2)), c = new C(2, len, sr);
+    if (recorded) parts.forEach(p => voice(c, c.destination, p, 0.05)); else S[name](c, chain(c), 0.05, o);
+    const buf = await c.startRendering();
     const L = buf.getChannelData(0), R = buf.getChannelData(1); let end = len; while (end > sr * 0.3 && Math.abs(L[end - 1]) < 1e-4) end--; end = Math.min(len, end + sr * 0.15);
     const dv = new DataView(new ArrayBuffer(44 + end * 4)), w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
     w(0, "RIFF"); dv.setUint32(4, 36 + end * 4, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 2, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, end * 4, true);
     for (let i = 0; i < end; i++) { dv.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
     return new Blob([dv.buffer], {type: "audio/wav"});
   }
-  return {play, render, on, KEY, names: () => Object.keys(S), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
+  return {play, playFile, render, load, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
 })();
 window.SBSFX = SFX;

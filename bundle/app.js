@@ -13869,11 +13869,15 @@ function section(title, ts, cls = "", opts){
 /* ===== module: 01-sfx.js ===== */
 /* Sound effects for rewarding moments: coins counting up, chests opening, the prize wheel, buying and unlocking accessories, holiday
    presents, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered, a streak milestone and a task
-   checked off. Each is made in the browser with Web Audio (no files, works offline), short and soft, through one gentle compressor
-   and a little room reverb so they sit together.
+   checked off. They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
+   metallophone, a glockenspiel, a shop's counter bell), cut, tuned and mixed into short files in sounds/ (all public domain, CC0:
+   sounds/CREDITS.md says where each came from, and tools/make-sounds.py rebuilds them). They load once, a few seconds after the app
+   opens, and are kept for offline use. The prize wheel's whoosh and ticks are still made here with Web Audio, and the Web Audio
+   versions of the others stand in when a recording can't be loaded (offline before it was ever saved).
    SFX.play(name, opts) plays one now; SFX.render(name, opts) makes it as a WAV (for previews). Off in Settings (Sound Effects), and
-   never while the app is in the background. Places that call it: 98-0study-credits.js (rewards, chests, the wheel), 98-companion.js
-   (buying, reveals, presents), 99-review-streaks.js (milestones), 01-flashcards.js (a good session), 01-style-shop.js (a task) */
+   never while the app is in the background. SFX.load(file) and SFX.buffer(file) also give the Focus timer its alarm recordings.
+   Places that call it: 98-0study-credits.js (rewards, chests, the wheel, the readiness chime), 98-companion.js (buying, reveals,
+   presents), 99-review-streaks.js (milestones), 97-learn.js (a good session), 01-focus.js (alarms) */
 const SFX = (() => {
   const KEY = "studyboard:sfx";
   const on = () => { try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; } };
@@ -13982,32 +13986,114 @@ const SFX = (() => {
     inp.connect(comp); inp.connect(conv); conv.connect(wet); wet.connect(comp); comp.connect(master); master.connect(c.destination);
     return inp;
   }
+  /* ---- the recordings (sounds/*.mp3) ---- */
+  const DIR = "sounds/", BUF = new Map(), LOADING = new Map();
+  let DEC = null;
+  // decoded with an offline context: it needs no sound output, so loading never wakes the device's audio
+  const decoder = () => { if (DEC) return DEC; try { const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; DEC = C ? new C(1, 1, 44100) : null; } catch (e) { DEC = null; } return DEC; };
+  function load(file){
+    if (BUF.has(file)) return Promise.resolve(BUF.get(file));
+    if (LOADING.has(file)) return LOADING.get(file);
+    const d = decoder(); if (!d || typeof fetch !== "function") return Promise.resolve(null);
+    const p = fetch(DIR + file + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error("sfx " + r.status)))
+      .then(ab => new Promise((res, rej) => { const q = d.decodeAudioData(ab, res, rej); if (q && typeof q.then === "function") q.then(res, rej); }))
+      .then(b => { BUF.set(file, b); LOADING.delete(file); return b; }, () => { LOADING.delete(file); return null; });
+    LOADING.set(file, p); return p;
+  }
+  const RARE = ["common", "uncommon", "rare", "exotic", "legendary"];
+  const rarity = x => RANK[x.rarity] != null ? x.rarity : "common";
+  // reveals have three sizes: Common and Uncommon, Rare, Epic and Legendary
+  const tier = x => { const r = RANK[x.rarity] || 0; return r >= 3 ? 3 : r >= 2 ? 2 : 1; };
+  // what each sound plays: [file, delay (s), gain, playback rate]
+  const REC = {
+    // eight different coins, each a little detuned, so a run of them never sounds like one sample repeating
+    coin: x => { const i = Math.abs(Math.round(x.i || 0)); return [["coin" + (1 + (i * 5 + (lastCoin = (lastCoin + 3) % 8)) % 8), 0, 1, 1 + ((i * 7) % 5 - 2) * 0.018]]; },
+    coinLand: () => [["coinLand"]],
+    reward: x => [["reward" + Math.max(1, Math.min(3, Math.round(x.level || 1)))]],
+    pop: () => [["pop"]],
+    chest: x => [["chest-" + rarity(x)]],
+    win: x => x.coins ? [["coinLand", 0], ["coin2", 0.14, 0.8], ["coin5", 0.21, 0.75, 1.03], ["coin7", 0.29, 0.7], ["coin3", 0.38, 0.6, 1.05]] : [["reveal" + tier(x)]],
+    buy: () => [["buy"]],
+    reveal: x => [["reveal" + tier(x)]],
+    present: () => [["present"]],
+    unwrap: () => [["unwrap"]],
+    streak: () => [["streak"]]
+  };
+  let lastCoin = 0;
+  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "pop", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
+    "reveal1", "reveal2", "reveal3", "ready"].concat(RARE.map(r => "chest-" + r));
+  let warmed = false;
+  const warm = () => { if (warmed) return; warmed = true; FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
+  // the recordings come in a few seconds after the app opens (and are kept offline from then on); tests load them only when used
+  try {
+    if (!window.__SB_TEST) {
+      const go = () => { if (on()) (window.requestIdleCallback || (f => setTimeout(f, 1)))(warm, {timeout: 6000}); };
+      if (document.readyState === "complete") setTimeout(go, 3500); else window.addEventListener("load", () => setTimeout(go, 3500), {once: true});
+    }
+  } catch (e) {}
+  // the recordings' own path: a soft safety limiter only (they're already mixed and levelled)
+  let sbus = null;
+  function sampleBus(c){
+    if (sbus && sbus.context === c) return sbus;
+    const g = c.createGain(); g.gain.value = 0.9;
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
+    g.connect(lim); lim.connect(c.destination); return (sbus = g);
+  }
+  function voice(c, out, p, t){
+    const src = c.createBufferSource(); src.buffer = BUF.get(p[0]); if (p[3]) src.playbackRate.value = p[3];
+    let node = src; if (p[2] != null && p[2] !== 1) { const g = c.createGain(); g.gain.value = p[2]; src.connect(g); node = g; }
+    node.connect(out); src.start(t + (p[1] || 0));
+  }
+  function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
   const GAP = {coin: 0.045, tick: 0.03, pop: 0.25};
   function play(name, opts){
     try {
-      if (!S[name] || !on() || document.hidden) return false;
+      if (!(S[name] || REC[name]) || !on() || document.hidden) return false;
       const now = performance.now() / 1000, gap = GAP[name] == null ? 0.12 : GAP[name];
       if (lastAt[name] && now - lastAt[name] < gap) return false; lastAt[name] = now;
       if (window.__SB_TEST) { (window.__sfxLog = window.__sfxLog || []).push(name + (opts && (opts.rarity || opts.level || opts.coins) ? ":" + (opts.rarity || opts.level || "coins") : "")); }
       const c = ctx(); if (!c) return false;
-      if (!bus || bus.context !== c) bus = chain(c);
-      S[name](c, bus, c.currentTime + 0.02, opts || {});
+      const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
+      if (!parts) return synth(c, name, o);
+      const go = () => { const t = c.currentTime + 0.02; parts.forEach(p => voice(c, sampleBus(c), p, t)); };
+      if (parts.every(p => BUF.has(p[0]))) { go(); return true; }
+      // not loaded yet: it plays as soon as it is (if that's quick enough to still belong to the moment), or the Web Audio
+      // version plays when it can't be loaded at all
+      warm(); const asked = performance.now();
+      Promise.all(parts.map(p => load(p[0]))).then(bs => {
+        if (bs.some(b => !b)) { if (performance.now() - asked < 1500) synth(c, name, o); return; }
+        if (performance.now() - asked < 700 && !document.hidden) go();
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+  // Plays a recording at a volume whatever the Sound Effects setting (the readiness chime has its own setting); false when it can't
+  function playFile(file, vol){
+    try {
+      if (document.hidden) return false;
+      const c = ctx(); if (!c) return false;
+      const go = () => voice(c, sampleBus(c), [file, 0, vol == null ? 1 : vol], c.currentTime + 0.02);
+      if (BUF.has(file)) { go(); return true; }
+      const asked = performance.now(); load(file).then(b => { if (b && performance.now() - asked < 700) go(); });
       return true;
     } catch (e) { return false; }
   }
   // a sound as a 16-bit WAV (Blob), for previews and the settings row's sample
   async function render(name, opts){
-    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!C || !S[name]) return null;
-    const sr = 44100, len = Math.ceil(sr * 3), c = new C(2, len, sr), inp = chain(c);
-    S[name](c, inp, 0.05, opts || {}); const buf = await c.startRendering();
+    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!C || !(S[name] || REC[name])) return null;
+    const o = opts || {}, parts = REC[name] ? REC[name](o) : null, bufs = parts ? await Promise.all(parts.map(p => load(p[0]))) : [];
+    const recorded = parts && bufs.every(Boolean), longest = recorded ? Math.max(...parts.map((p, i) => (p[1] || 0) + bufs[i].duration)) : 3;
+    const sr = 44100, len = Math.ceil(sr * Math.min(8, longest + 0.2)), c = new C(2, len, sr);
+    if (recorded) parts.forEach(p => voice(c, c.destination, p, 0.05)); else S[name](c, chain(c), 0.05, o);
+    const buf = await c.startRendering();
     const L = buf.getChannelData(0), R = buf.getChannelData(1); let end = len; while (end > sr * 0.3 && Math.abs(L[end - 1]) < 1e-4) end--; end = Math.min(len, end + sr * 0.15);
     const dv = new DataView(new ArrayBuffer(44 + end * 4)), w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
     w(0, "RIFF"); dv.setUint32(4, 36 + end * 4, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 2, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, end * 4, true);
     for (let i = 0; i < end; i++) { dv.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
     return new Blob([dv.buffer], {type: "audio/wav"});
   }
-  return {play, render, on, KEY, names: () => Object.keys(S), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
+  return {play, playFile, render, load, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
 })();
 window.SBSFX = SFX;
 // A day-plan card's time: it only breaks after its dash (never between a time and its AM or PM), and only when it doesn't fit
@@ -24559,7 +24645,7 @@ function pomoToday(){ if (pomo.day !== todayISO()) { pomo.day = todayISO(); pomo
 const inFrame = (() => { try { return window.self !== window.top; } catch(e) { return true; } })();
 const notifySupported = () => "Notification" in window && !inFrame;
 
-/* Sound: generated in the browser, so it works offline and needs no files */
+/* Sound: the alarm recordings (or tones) played through Web Audio */
 let AC = null, alarmOsc = [], alarmGain = null, flashT = null;
 function audio(){
   try {
@@ -24576,12 +24662,31 @@ function tone(ac, dest, t, freq, dur, type, gain){
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05); alarmOsc.push(o);
 }
-const SOUNDS = {
-  chime:   {label: "Chime",        play: (ac, d, t, v) => { [[1318.5, 0], [1046.5, .24], [1568, .48]].forEach(([f, o]) => { tone(ac, d, t + o, f, 1.3, "sine", .55 * v); tone(ac, d, t + o, f * 2, .7, "sine", .12 * v); }); return 2.0; }},
-  bell:    {label: "School bell",  play: (ac, d, t, v) => { for (let i = 0; i < 10; i++) { tone(ac, d, t + i * .09, 1250, .08, "square", .12 * v); tone(ac, d, t + i * .09, 1870, .06, "triangle", .08 * v); } return 1.2; }},
-  digital: {label: "Alarm clock",  play: (ac, d, t, v) => { for (let i = 0; i < 4; i++) tone(ac, d, t + i * .17, 988, .1, "square", .2 * v); return 1.3; }},
-  gentle:  {label: "Gentle rise",  play: (ac, d, t, v) => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ac, d, t + i * .26, f, 1.5, "triangle", .38 * v)); return 2.6; }}
+// The alarms are recordings (sounds/alarm-*.mp3, public domain: sounds/CREDITS.md), loaded when the timer is opened or started and
+// kept for offline use; the tones here stand in only when one can't be loaded
+const synChime = (ac, d, t, v) => { [[1318.5, 0], [1046.5, .24], [1568, .48]].forEach(([f, o]) => { tone(ac, d, t + o, f, 1.3, "sine", .55 * v); tone(ac, d, t + o, f * 2, .7, "sine", .12 * v); }); return 2.0; };
+const synGentle = (ac, d, t, v) => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ac, d, t + i * .26, f, 1.5, "triangle", .38 * v)); return 2.6; };
+const recAlarm = (file, syn) => (ac, d, t, v) => {
+  const b = window.SBSFX && SBSFX.buffer ? SBSFX.buffer(file) : null;
+  if (!b) return syn(ac, d, t, v);
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = v; s.connect(g); g.connect(d); s.start(t); alarmOsc.push(s);
+  return b.duration;
 };
+const SOUNDS = {
+  chime:      {label: "Chime",        file: "alarm-chime",      play: null, syn: synChime},
+  bell:       {label: "School bell",  file: "alarm-bell",       play: null, syn: (ac, d, t, v) => { for (let i = 0; i < 10; i++) { tone(ac, d, t + i * .09, 1250, .08, "square", .12 * v); tone(ac, d, t + i * .09, 1870, .06, "triangle", .08 * v); } return 1.2; }},
+  digital:    {label: "Alarm clock",  file: "alarm-clock",      play: null, syn: (ac, d, t, v) => { for (let i = 0; i < 4; i++) tone(ac, d, t + i * .17, 988, .1, "square", .2 * v); return 1.3; }},
+  gentle:     {label: "Gentle rise",  file: "alarm-gentle",     play: null, syn: synGentle},
+  bowl:       {label: "Singing bowl", file: "alarm-bowl",       play: null, syn: synGentle},
+  windchimes: {label: "Wind chimes",  file: "alarm-windchimes", play: null, syn: synChime},
+  musicbox:   {label: "Music box",    file: "alarm-musicbox",   play: null, syn: synGentle}
+};
+Object.values(SOUNDS).forEach(s => { s.play = recAlarm(s.file, s.syn); });
+// Loads an alarm's recording (the one picked, by default); resolves when it's ready (or can't be had)
+function alarmLoad(name){
+  const s = SOUNDS[name || pomoCfg().sound]; if (!s || !window.SBSFX || !SBSFX.load) return Promise.resolve(null);
+  return SBSFX.load(s.file);
+}
 function playAlarm(name, vol, repeats){
   stopAlarm();
   if (name === "none") return true;   // "No Sound": the on-screen alert and notification only
@@ -24589,7 +24694,7 @@ function playAlarm(name, vol, repeats){
   alarmGain = ac.createGain(); alarmGain.gain.value = 1; alarmGain.connect(ac.destination);
   let t = ac.currentTime + 0.05; const s = SOUNDS[name] || SOUNDS.chime;
   for (let r = 0; r < repeats; r++) t += s.play(ac, alarmGain, t, Math.max(0.05, Math.min(1, vol))) + 0.6;
-  audioIdle((t - ac.currentTime) * 1000 + 300);
+  audioIdle((t - 0.6 - ac.currentTime) * 1000 + 300);   // (no wait for the gap after the last ring)
   return true;
 }
 // The sound system is switched off once a sound has played: left running, iOS counts the app as playing audio (a speaker
@@ -24614,7 +24719,7 @@ function pomoSchedule(){
   if (pomo.running) pomoTimer = setTimeout(() => pomoDue(() => { if (pomo.running && Date.now() >= pomo.endAt) pomoEnd(); }), Math.max(0, pomo.endAt - Date.now()) + 30);
 }
 function pomoStart(){
-  audio(); audioIdle(400);   // switched on with the tap, so the alarm can play later, then off again
+  audio(); audioIdle(400); alarmLoad();   // switched on with the tap, so the alarm can play later, then off again
   const cfg = pomoCfg();
   if (cfg.notify && notifySupported() && Notification.permission === "default") { try { Notification.requestPermission().then(() => renderPomo()); } catch(e) {} }
   pomoToday();
@@ -24870,9 +24975,12 @@ function pomoTakeLock(){
 // iPhone app: the alarm at the end of a session is rung by iOS (so it sounds with the app closed or the phone locked), with
 // the sound and volume you picked, made here once as a short recording and saved in the app
 function wavB64(name, vol, reps){
+  return alarmLoad(SOUNDS[name] ? name : "chime").then(() => wavB64Now(name, vol, reps), () => wavB64Now(name, vol, reps));
+}
+function wavB64Now(name, vol, reps){
   const SR = 22050, s = SOUNDS[name] || SOUNDS.chime, C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!C) return Promise.resolve("");
-  const ac = new C(1, SR * 10, SR), keep = alarmOsc; alarmOsc = [];
+  const ac = new C(1, SR * 24, SR), keep = alarmOsc; alarmOsc = [];   // the longest recording three times (iOS rings at most 30 s)
   let t = 0.05; for (let r = 0; r < (reps || 3); r++) t += s.play(ac, ac.destination, t, Math.max(0.05, Math.min(1, vol))) + 0.6;
   alarmOsc = keep;
   return ac.startRendering().then(buf => {
@@ -24892,12 +25000,13 @@ function nativeAlarm(){
   const cfg0 = pomoCfg();
   // No Sound: iOS shows the notification quietly and sets no alarm
   if (cfg0.sound === "none") { FA.alarm({name: "none"}).then(ok => { ISLAND.ring = !!ok; }, () => {}); return; }
-  const cfg = cfg0, snd = SOUNDS[cfg.sound] ? cfg.sound : "chime", name = `sb-${snd}-${Math.round(Math.max(0.05, Math.min(1, Number(cfg.volume) || 0.8)) * 100)}.wav`;
+  const cfg = cfg0, snd = SOUNDS[cfg.sound] ? cfg.sound : "chime", name = `sb2-${snd}-${Math.round(Math.max(0.05, Math.min(1, Number(cfg.volume) || 0.8)) * 100)}.wav`;
   FA.hasSound(name).then(has => has ? FA.alarm({name}) : wavB64(snd, Number(cfg.volume) || 0.8).then(wav => FA.alarm({name, wav}), () => FA.alarm({name})))
     .then(ok => { ISLAND.ring = !!ok; }, () => {});
 }
 function islandOn(on){ ISLAND.on = on; document.documentElement.classList.toggle("sb-island", on); }
 function openPomo(taskId){
+  alarmLoad();
   if (taskId === undefined && window.SBEXAM) SBEXAM.pomoDefault();
   if (taskId !== undefined) { pomoRetask(taskId); if (!pomo.running && pomo.mode !== "focus") { pomo.mode = "focus"; pomo.left = 0; } pomoSave(); }
   const d = $("#pomoDlg");
@@ -25042,7 +25151,7 @@ function pomoAction(act, el){
     case "pomo-test": {
       const cfg = pomoCfg(), snd = $("#psSound") ? $("#psSound").value : cfg.sound, vol = $("#psVol") ? Number($("#psVol").value) : cfg.volume;
       if (snd === "none") { toast("The alarm is set to No Sound"); return true; }
-      const web = () => { if (!playAlarm(snd, vol, 1)) toast("Sound isn't available in this browser"); };
+      const web = () => { alarmLoad(snd).then(() => { if (!playAlarm(snd, vol, 1)) toast("Sound isn't available in this browser"); }); };
       // iPhone app: the page's own sound is muted while the phone is on silent, so the test plays through iOS, the way the real alarm rings
       const FA = window.StudyboardNative && window.StudyboardNative.focusActivity;
       if (FA && typeof FA.preview === "function") wavB64(SOUNDS[snd] ? snd : "chime", Number(vol) || 0.8, 1).then(w => w ? FA.preview(w) : false).then(ok => { if (!ok) web(); }, web);
@@ -62596,13 +62705,15 @@ var SBSC = (() => {
       return {id, title: t.title || "Exam", from: before[id], to: now[id], days};
     }).sort((a, b) => (b.to - b.from) - (a.to - a.from) || a.days - b.days).slice(0, 2);
   }
-  // A soft, short rising chime (two bell-like notes), quiet, only when Reward Sounds is on (Settings, Appearance)
+  // A soft, short rising chime (two music box notes), quiet, only when Reward Sounds is on (Settings, Appearance)
   const FX_KEY = "studyboard:fx";
   const fxOn = () => { try { return localStorage.getItem(FX_KEY) !== "off"; } catch (e) { return true; } };
   let fxAc = null;
   function chime(force){
     try {
       if ((!fxOn() && !force) || document.hidden || (window.__SB_TEST && !window.__SB_FX)) return;
+      // the recording (sounds/ready.mp3: two music box notes); the tones below only when it can't be played
+      if (window.SBSFX && SBSFX.playFile && SBSFX.playFile("ready", 1)) return;
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
       fxAc = fxAc || new C(); if (fxAc.state === "suspended") fxAc.resume();
       const t0 = fxAc.currentTime + 0.02, out = fxAc.createGain(); out.gain.value = 0.11; out.connect(fxAc.destination);
