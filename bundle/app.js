@@ -76599,6 +76599,7 @@ var COMP_ACC_MORE = K => {
   // A sheet open over the page covers the companion, so nothing can be under its tap area until it closes
   // (closing checks again). Skipping it keeps a long list in a sheet, like the Style Shop's companions, smooth.
   const sheetOver = () => { try { return !!document.querySelector("dialog:modal"); } catch (e) { return !!(dlg && dlg.open); } };
+  let userSpot = null;
   function fitHit(){
     try {
       if (!box || box.hidden || sheetOver()) return;
@@ -76609,6 +76610,8 @@ var COMP_ACC_MORE = K => {
       const hits = controlRects().filter(c => c.left < base.r && c.right > base.l && c.top < base.b && c.bottom > base.t);
       box.dataset.over = hits.length ? "1" : "";
       if (!hits.length) return;
+      // where the student dropped it by hand, all of it can be tapped and picked up again, even in front of a button
+      if (userSpot && +box.dataset.x === userSpot.x && +box.dataset.y === userSpot.y) return;
       let free = [base];
       hits.forEach(c => {
         const next = [];
@@ -78403,7 +78406,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     box.style.left = x + "px"; box.style.top = y + "px"; box.dataset.x = x; box.dataset.y = y; box.dataset.spot = "ground"; spotKind = "ground";
     homeSig = [x, y, px].join(",");
     // once it has landed: the usual placement (it steps aside if where it landed covers something)
-    const settle = () => { if (!box || press) return; passCacheReset(); place(false); };
+    const settle = () => { if (!box || press) return; passCacheReset(); place(false); userSpot = +box.dataset.x === x && +box.dataset.y === y ? {x, y} : null; fitHitSoon(); };
     if (!still() && !document.hidden && box.animate) {
       box.classList.add("cp-plop");
       const o = "50% 93%", up = -(y - y0) - 14, land = ms / (ms + 380);

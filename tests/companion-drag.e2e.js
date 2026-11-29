@@ -64,6 +64,19 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
     await page.mouse.up(); await page.waitForTimeout(900);
     const art2 = await page.evaluate(() => SBCOMP.bounds().visual);
     ok(art2.left >= nav.right - 10, "and it lands beside the menu, not on it");
+    // 4b. dropped by hand with a button under it: the companion is still the one tapped and picked up
+    await drag(760, 400); await page.mouse.up(); await page.waitForTimeout(1600);
+    const spot = await page.evaluate(() => SBCOMP.el().getBoundingClientRect().toJSON());
+    await page.evaluate(r => { const b = document.createElement("button"); b.id = "under"; b.className = "btn"; b.textContent = "Behind"; b.style.cssText = `position:fixed;left:${r.x + r.width * 0.2}px;top:${r.y + r.height * 0.3}px;width:${r.width * 0.6}px;height:${r.height * 0.5}px;z-index:2`; b.onclick = () => { window.__under = (window.__under || 0) + 1; }; document.getElementById("view").appendChild(b); }, spot);
+    await page.waitForTimeout(2600);
+    const hit2 = await page.evaluate(() => { const h = SBCOMP.el().querySelector(".cp-hit"); return {off: h.classList.contains("cp-hit-off"), r: h.getBoundingClientRect().toJSON()}; });
+    ok(!hit2.off && hit2.r.width > spot.width * 0.6, "where it was dropped, a button under it doesn't take away its tap area");
+    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height * 0.55); await page.waitForTimeout(600);
+    ok(!(await page.evaluate(() => window.__under)) && await page.evaluate(() => !!document.querySelector(".cp-bubble.on")), "a tap on it says hi; the button behind isn't pressed");
+    await page.evaluate(() => { const b = document.querySelector(".cp-bubble.on"); if (b) b.classList.remove("on"); });
+    const before4 = await boxR(); await drag(500, 300); const mid4 = await boxR(); await page.mouse.up(); await page.waitForTimeout(1600);
+    ok(Math.abs(mid4.x - before4.x) > 100 && !(await page.evaluate(() => window.__under)), "and it can be picked up again from in front of the button");
+    await page.evaluate(() => document.getElementById("under").remove());
     // 5. a tap still says hi
     await page.waitForTimeout(400);
     const h = await hitBox(); await page.mouse.click(h.x + h.width / 2, h.y + h.height / 2);
