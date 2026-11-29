@@ -13,7 +13,7 @@ be used, changed and shipped in a commercial app with no attribution or permissi
 | 0193 | Coins #1 (13 coins dropped one by one) | coin1–8, coinLand, buy, chest-* (coins spilling out) |
 | 1866, 1867, 1869, 1870, 1871, 1874 | Music box, single notes | reward1–3, chest-*, reveal*, unwrap, streak, ready, alarm-gentle |
 | 3067 | Metallophone (C, G, E) | coinLand, reward*, chest-*, reveal*, unwrap, present |
-| 1399 | Idea #2 (metallophone G) | coinLand, reward*, chest-*, ready |
+| 1399 | Idea #2 (metallophone G) | coinLand, correct, reward*, chest-*, ready |
 | 0920 | Glockenspiel (glissandos) | reward3, chest-exotic, chest-legendary, reveal* |
 | 2079, 2086, 2087 | Wind chimes "Dream" / "Butterfly" | reward*, chest-* (also played backwards, the light swelling up), reveal*, unwrap, streak |
 | 0802 | Suitcase (its two catches and lid) | chest-* (the latches snapping open and the lid lifting) |
@@ -21,6 +21,7 @@ be used, changed and shipped in a commercial app with no attribution or permissi
 | 0585 | Bells of Santa Claus #1 | present |
 | 3533 | Gift Package, Opening #1 | unwrap |
 | 0018, 3239 | Torn Paper #1, #2 | unwrap |
+| 2286, 2287, 2289 | Mbira (kalimba), single notes | correct (a quiz question right) |
 | 2553 | Tibetan bowl struck #2 | streak, alarm-gentle |
 | 2554 | Tibetan bowl struck #3 | alarm-bowl |
 | 2881 | Doorbell #9 | alarm-chime |

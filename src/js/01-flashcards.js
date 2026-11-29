@@ -965,6 +965,8 @@ function answerQuiz(given, pre){
   f.ans[f.i] = r; goalBump(1);
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (r && r.correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
+  // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
+  if (r && r.correct) { try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {} }
   sbHaptic(r.correct ? "tap" : "error", {force: !!pre});
   const d = state.decks[q.deckId] && clone(state.decks[q.deckId]);
   if (d) { const c = d.cards.find(x => x.id === q.cardId); if (c) { if (r.correct) c.right++; else { r.prev = {box: c.box, due: c.due, seen: c.seen}; c.wrong++; c.box = Math.max(0, c.box - 1); c.due = todayISO(); c.seen = Math.max(1, c.seen); } saveDeck(d, null); } }

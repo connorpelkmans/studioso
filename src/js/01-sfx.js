@@ -1,6 +1,6 @@
 /* ===== module: 01-sfx.js ===== */
 /* Sound effects for rewarding moments: coins counting up, chests opening, the prize wheel, buying and unlocking accessories, holiday
-   presents, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
+   presents, a quiz question right, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
    a task is quiet). They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
    metallophone, a glockenspiel, a shop's counter bell), cut, tuned and mixed into short files in sounds/ (all public domain, CC0:
    sounds/CREDITS.md says where each came from, and tools/make-sounds.py rebuilds them). They load once, a few seconds after the app
@@ -101,6 +101,8 @@ const SFX = (() => {
     present: (c, o, t) => { for (let i = 0; i < 8; i++) bell(c, o, t + i * 0.07 + (i % 2) * 0.02, N(98 + (i % 3) * 2), 0.18, 0.07); return 0.8; },
     // a present opened: paper tearing, then ta-da
     unwrap: (c, o, t) => { for (let i = 0; i < 7; i++) noise(c, o, t + i * 0.035, 0.06, {f: 1800 + i * 400, q: 1.5, gain: 0.1, a: 0.003}); arp(c, o, t + 0.3, [67, 72, 76], 0.06, {dur: 0.3}); chord(c, o, t + 0.5, [67, 72, 76, 79], 1.1, 0.075); return 1.6; },
+    // a quiz question right (stand-in for the recording): two quick rising bell notes
+    correct: (c, o, t) => { chime(c, o, t, N(84), 0.45, 0.12); chime(c, o, t + 0.075, N(91), 0.6, 0.12); return 0.7; },
     // a study-streak milestone: a warm rising chord
     streak: (c, o, t) => { arp(c, o, t, [65, 69, 72, 76], 0.09, {dur: 0.7, gain: 0.11}); chord(c, o, t + 0.36, [65, 69, 72, 76], 1.4, 0.06); return 1.8; }
   };
@@ -154,10 +156,12 @@ const SFX = (() => {
     reveal: x => [["reveal" + tier(x)]],
     present: () => [["present"]],
     unwrap: () => [["unwrap"]],
-    streak: () => [["streak"]]
+    streak: () => [["streak"]],
+    // a quiz question right: two quick rising kalimba notes
+    correct: () => [["correct"]]
   };
   let lastCoin = 0;
-  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
+  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
     "reveal1", "reveal2", "reveal3", "ready"].concat(RARE.map(r => "chest-" + r));
   let warmed = false;
   const warm = () => { if (warmed) return; warmed = true; FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
@@ -185,7 +189,7 @@ const SFX = (() => {
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03};
+  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3};
   function play(name, opts){
     try {
       if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;
