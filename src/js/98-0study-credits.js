@@ -170,16 +170,19 @@ var SBSC = (() => {
      answered right, a focus session finished, a presentation slide practiced. It's found quietly (a small note, and a chest by the
      credits chip) and opened at the end of the session, just before the credits screen. Bigger work finds one more often.
      How rare a chest is follows the accessories' rarities and colours. At most CHESTS_A_DAY a day.
-     A steady study day (20 cards, about 8 right quiz answers, a focus session) finds about one: a Common about every 1.3 days,
-     a Rare every 4 days, an Epic every 2 weeks and a Legendary about every 2 months. */
+     A steady study day (20 cards, about 8 right quiz answers, a focus session) finds about one: a Common about every 2 days,
+     an Uncommon every 4, a Rare a week, an Epic every 3 weeks and a Legendary about every 2 months.
+     What's inside grows with the rarity, roughly in step with the prices (Common 100 up to Legendary 1,000), a little better
+     for the rarer ones; on average a chest holds about 36 credits. */
   const CHEST = {
-    common: {name: "Common", min: 5, max: 20, p: 0.70},
-    rare: {name: "Rare", min: 20, max: 50, p: 0.22},
-    exotic: {name: "Epic", min: 50, max: 100, p: 0.065},
-    legendary: {name: "Legendary", min: 100, max: 200, p: 0.015}
+    common: {name: "Common", min: 12, max: 23, p: 0.54},
+    uncommon: {name: "Uncommon", min: 27, max: 45, p: 0.25},
+    rare: {name: "Rare", min: 45, max: 75, p: 0.145},
+    exotic: {name: "Epic", min: 83, max: 135, p: 0.05},
+    legendary: {name: "Legendary", min: 180, max: 300, p: 0.015}
   };
   const CHEST_CHANCE = {cards: 0.025, quiz: 0.04, focus: 0.25, pres: 0.04}, CHESTS_A_DAY = 4;
-  const RIM = {common: "#8A93A3", rare: "#2563EB", exotic: "#7C3AED", legendary: "#FACC15"};
+  const RIM = {common: "#8A93A3", uncommon: "#15803D", rare: "#2563EB", exotic: "#7C3AED", legendary: "#FACC15"};
   const pending = () => (Array.isArray(sc().chq) ? sc().chq : []).filter(c => c && CHEST[c.t]);
   function rollChest(kind){
     try {
@@ -189,7 +192,7 @@ var SBSC = (() => {
       if (Math.random() >= chance) return null;
       const day = todayISO(), found = Number((sc().chd || {})[day]) || 0; if (found >= CHESTS_A_DAY) return null;
       let r = Math.random(), t = "common"; try { const f = window.__SB_TEST && localStorage.getItem("studyboard:chest-test"); if (f && CHEST[f]) { t = f; r = -1; } } catch (e) {}
-      if (r >= 0) for (const k of ["legendary", "exotic", "rare", "common"]) { if (r < CHEST[k].p) { t = k; break; } r -= CHEST[k].p; }
+      if (r >= 0) for (const k of ["legendary", "exotic", "rare", "uncommon", "common"]) { if (r < CHEST[k].p) { t = k; break; } r -= CHEST[k].p; }
       const c = {id: uid(), t, c: CHEST[t].min + Math.floor(Math.random() * (CHEST[t].max - CHEST[t].min + 1)), k: kind, at: Date.now()};
       const old = Object.fromEntries(Object.entries(sc().chd || {}).filter(([d]) => d >= addDays(day, -7)));
       setSc({chq: pending().concat(c), chd: Object.assign(old, {[day]: found + 1})});
@@ -317,6 +320,8 @@ var SBSC = (() => {
   const WHEEL_COINS = [[25, 0.18], [50, 0.16], [75, 0.14], [100, 0.10], [150, 0.08], [200, 0.06]];
   // Pro: every spin (exam ones too) has double the accessory chances (4%, 8% each, 12% each: 56%), and the coins share the other 44%
   const WHEEL_COINS_PRO = [[25, 0.11], [50, 0.10], [75, 0.08], [100, 0.06], [150, 0.05], [200, 0.04]];
+  // 1 wheel in 100 has a Mythical in place of its Legendary; tests can force it (window.__SB_TEST, studyboard:wheel-only = 1)
+  const WHEEL_ONLY_P = (() => { try { if (window.__SB_TEST && localStorage.getItem("studyboard:wheel-only")) return 1; } catch (e) {} return 0.01; })();
   const SPINS_A_WEEK = 3, ITEM_FALLBACK = {legendary: 500, exotic: 250, rare: 150};
   const gradePct = t => t && t.mark && !t.mark.ex && Number(t.mark.outOf) > 0 && t.mark.got !== "" && t.mark.got != null && !isNaN(Number(t.mark.got)) ? Number(t.mark.got) / Number(t.mark.outOf) * 100 : null;
   const weekKey = () => mondayOf(todayISO());
@@ -378,20 +383,24 @@ var SBSC = (() => {
     const out = [], used = new Set();
     const x2 = proNow();
     WHEEL_ITEMS.forEach(([r, count, p0]) => { const p = x2 ? p0 * 2 : p0;
-      const pool = list.filter(a => a.rarity === r && !a.owned && !a.festive && !used.has(a.id));
+      const pool = list.filter(a => a.rarity === r && !a.owned && !a.festive && !a.wheel && !used.has(a.id));
       for (let i = 0; i < count; i++) {
         const a = pool.length ? pool.splice(Math.floor(Math.random() * pool.length), 1)[0] : null;
         if (a) { used.add(a.id); out.push({k: "item", r, id: a.id, name: a.name, p}); }
         else out.push({k: "coins", r, n: ITEM_FALLBACK[r], p});
       }
     });
+    // 1 wheel in 100: a Mythical (one not yet won) takes the Legendary's place, at the Legendary's odds (2%, 4% with Pro)
+    const myth = list.filter(a => a.rarity === "mythic" && !a.owned);
+    const li = out.findIndex(x => x.r === "legendary");
+    if (myth.length && li >= 0 && Math.random() < WHEEL_ONLY_P) { const a = myth[Math.floor(Math.random() * myth.length)]; out[li] = {k: "item", r: "mythic", id: a.id, name: a.name, p: out[li].p}; }
     (x2 ? WHEEL_COINS_PRO : WHEEL_COINS).forEach(([n, p]) => out.push({k: "coins", r: "", n, p}));
     // items spread between the coins, so the small slices aren't all bunched together
     const mixed = []; const c2 = out.filter(x => !x.r), i2 = out.filter(x => x.r);
     while (c2.length || i2.length) { if (c2.length) mixed.push(c2.shift()); if (i2.length) mixed.push(i2.shift()); }
     return mixed;
   }
-  const RCOL = {legendary: ["#FFE680", "#F5B700"], exotic: ["#B794FF", "#6D28D9"], rare: ["#7FB0FF", "#1D4ED8"]};
+  const RCOL = {mythic: ["#FF8A8A", "#C8102E"], legendary: ["#FFE680", "#F5B700"], exotic: ["#B794FF", "#6D28D9"], rare: ["#7FB0FF", "#1D4ED8"]};
   // The wheel: 12 equal slices, so every prize shows (each accessory's own picture on a badge in its rarity's colour, each coin
   // prize a coin and its number). Which one it lands on follows the odds (the prize list under it says them); the slice sizes don't.
   function wheelSvg(prizes){
@@ -410,8 +419,8 @@ var SBSC = (() => {
       let art;
       if (pz.k === "item") {
         const ic = (window.SBCOMP && SBCOMP.propIcon ? SBCOMP.propIcon(pz.id) : "").replace("<svg ", `<svg x="${C - 19}" y="${C - R + 21}" width="38" height="38" `);
-        const ring = {legendary: "#F5B700", exotic: "#7C3AED", rare: "#2563EB"}[pz.r] || "#2B2233";
-        art = `<circle cx="${C}" cy="${C - R + 40}" r="25" fill="${ring}" stroke="#2B2233" stroke-width="2.5" class="wh-badge"/><circle cx="${C}" cy="${C - R + 40}" r="20" fill="#fff"/>${ic}${pz.r === "legendary" ? `<path d="M${C + 19} ${C - R + 14}l2.2 5 5 2.2-5 2.2-2.2 5-2.2-5-5-2.2 5-2.2z" fill="#fff" stroke="#F5B700" stroke-width="1.2"/>` : ""}`;
+        const ring = {mythic: "#DC2626", legendary: "#F5B700", exotic: "#7C3AED", rare: "#2563EB"}[pz.r] || "#2B2233";
+        art = `<circle cx="${C}" cy="${C - R + 40}" r="25" fill="${ring}" stroke="#2B2233" stroke-width="2.5" class="wh-badge"/><circle cx="${C}" cy="${C - R + 40}" r="20" fill="#fff"/>${ic}${pz.r === "legendary" || pz.r === "mythic" ? `<path d="M${C + 19} ${C - R + 14}l2.2 5 5 2.2-5 2.2-2.2 5-2.2-5-5-2.2 5-2.2z" fill="#fff" stroke="${ring}" stroke-width="1.2"/>` : ""}`;
       } else {
         art = `<image href="${COIN_SRC}" x="${C - 15}" y="${C - R + 18}" width="30" height="30"/><text x="${C}" y="${C - R + 66}" text-anchor="middle" class="wh-n${pz.r ? " on-dark" : ""}">${pz.n}</text>`;
       }
@@ -428,7 +437,7 @@ var SBSC = (() => {
   }
   const prizeName = pz => pz.k === "item" ? pz.name : `${pz.n} credits`;
   const prizeIcon = pz => pz.k === "item" ? (window.SBCOMP && SBCOMP.propIcon ? SBCOMP.propIcon(pz.id) : "") : `<img src="${COIN_SRC}" alt="" width="28" height="28">`;
-  const RNAME = {legendary: "Legendary", exotic: "Epic", rare: "Rare"};
+  const RNAME = {mythic: "Mythical", legendary: "Legendary", exotic: "Epic", rare: "Rare"};
   function spinSoon(){
     if (!spinQueue().length || screensOff()) return;
     const ae = document.activeElement;
@@ -527,13 +536,15 @@ var SBSC = (() => {
       return {id, title: t.title || "Exam", from: before[id], to: now[id], days};
     }).sort((a, b) => (b.to - b.from) - (a.to - a.from) || a.days - b.days).slice(0, 2);
   }
-  // A soft, short rising chime (two bell-like notes), quiet, only when Reward Sounds is on (Settings, Appearance)
+  // A soft, short rising chime (two music box notes), quiet, only when Reward Sounds is on (Settings, Appearance)
   const FX_KEY = "studyboard:fx";
   const fxOn = () => { try { return localStorage.getItem(FX_KEY) !== "off"; } catch (e) { return true; } };
   let fxAc = null;
   function chime(force){
     try {
       if ((!fxOn() && !force) || document.hidden || (window.__SB_TEST && !window.__SB_FX)) return;
+      // the recording (sounds/ready.mp3: two music box notes); the tones below only when it can't be played
+      if (window.SBSFX && SBSFX.playFile && SBSFX.playFile("ready", 1)) return;
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
       fxAc = fxAc || new C(); if (fxAc.state === "suspended") fxAc.resume();
       const t0 = fxAc.currentTime + 0.02, out = fxAc.createGain(); out.gain.value = 0.11; out.connect(fxAc.destination);
@@ -692,7 +703,7 @@ var SBSC = (() => {
     mount(o);
     requestAnimationFrame(() => o.classList.add("show"));
     try { if (typeof sbHaptic === "function") sbHaptic("success"); } catch (e) {}
-    sfx("pop");
+    // (no sound for this small screen: a task done is quiet)
     // (focus time kept from a skipped or reset session: a coin lands when the count finishes, so the credits are heard as well as seen)
     setTimeout(() => countUp(o.querySelector("[data-n]"), 0, r.gained, 600, r.kind === "focus" ? () => sfx("coinLand") : null), still ? 0 : 250);
     if (r.ready && r.ready.length) setTimeout(chime, still ? 0 : 450);

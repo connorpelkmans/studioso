@@ -422,6 +422,8 @@ label.f .lh .req{margin-left:0}
 input[type=text],input[type=search],input[type=date],input[type=time],input[type=number],input[type=url],select,textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:max(16px,1rem);font-weight:400}
 textarea{min-height:84px;resize:vertical}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+/* Focus: Studying For, then Working On (stacked on a phone, where task names need the width) */
+@media (max-width:600px){.pomo-for{grid-template-columns:minmax(0,1fr);gap:10px}}
 .two>*,label.f{min-width:0}
 label.f select,label.f input:not([type=checkbox]):not([type=radio]){max-width:100%;min-width:0}
 fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}
@@ -1312,6 +1314,12 @@ canvas.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:n
 .note.rotating::after{content:attr(data-deg);position:absolute;left:50%;bottom:-30px;transform:translateX(-50%) rotate(calc(-1 * var(--rot)));background:#10254A;color:#fff;font:700 .75rem var(--display);padding:3px 8px;border-radius:6px;white-space:nowrap}
 .note-task-tag{display:inline-flex;align-items:center;gap:2px;max-width:100%;border:0;border-radius:5px;background:rgba(255,255,255,.6);color:#1F3F9A;font:700 .72rem/1.3 var(--display);padding:2px 7px;margin:0 0 6px 4px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note-task-tag:hover{background:#fff}
+/* A note's course tag and task tag: the same shape, one under the other, flush on the left with their text lined up (both have
+   the 3px edge), and a long task name ends in … instead of being cut off */
+.note > :is(.note-tag,.note-task-tag){display:flex;align-items:center;gap:3px;width:fit-content;max-width:100%;box-sizing:border-box;margin:0 0 5px;padding:2px 7px 2px 6px;border-radius:5px;font:700 .72rem/1.3 var(--display);text-align:left}
+.note > .note-task-tag{border-left:3px solid color-mix(in srgb,#1F3F9A 45%,transparent)}
+.note > .note-task-tag svg{flex:none;margin:0!important;vertical-align:0!important}
+.note-task-tag .ntt-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note-task{padding:6px 8px;font-size:.875rem;background:rgba(255,255,255,.55)!important;border:1px solid rgba(42,36,24,.2)!important;border-radius:8px;color:#2A2418!important}
 .tf-notes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .tf-note{position:relative;width:150px;min-height:70px;background:var(--nc);color:#2A2418;border-radius:3px 3px 8px 3px;padding:8px 26px 8px 9px;font-size:.84rem;line-height:1.35;box-shadow:0 3px 8px rgba(0,0,0,.15);white-space:pre-wrap;overflow-wrap:anywhere}
@@ -1956,6 +1964,8 @@ li.task .pp-row-btn:last-child{margin-right:12px}
 .pr-chip{flex:none;display:inline-flex;align-items:center;gap:5px;font:700 .68rem/1 var(--body);letter-spacing:.03em;color:color-mix(in srgb,var(--c) 55%,var(--ink));background:color-mix(in srgb,var(--c) 13%,transparent);border:0;border-radius:999px;padding:3px 8px 3px 7px;white-space:nowrap;font-variant-numeric:normal}
 .pr-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
 .pr-chip.gt-chip::before{display:none}
+/* the course pill on Also Today rows is the same size as the one beside Do This Next (103-phone-design.css) */
+.plan-row .pr-chip:not(.gt-chip){box-sizing:border-box;height:22px;padding:0 9px 0 8px}
 .pr-why{grid-area:why;justify-self:end;display:inline-flex;align-items:center;gap:6px;max-width:21em;min-width:0;border:0;background:none;padding:4px 6px;border-radius:8px;font-size:.82rem;color:var(--muted);text-align:right}
 button.pr-why{cursor:pointer}
 button.pr-why:hover{background:var(--soft);color:var(--ink)}

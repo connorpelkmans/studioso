@@ -12647,8 +12647,8 @@ function kitFollow(kind, list, cur, auto){
 function animRows(){
   const c = styleCfg(), row = (key, icon, title, sub) => `<div class="cap-row"><span style="flex:1;font-weight:600">${icon} ${title}<span class="sub">${sub}</span></span><label class="anim-tog"><input type="checkbox" data-act="anim-toggle" data-key="${key}" ${c[key] !== false ? "checked" : ""}> On</label></div>`;
   return row("motion", "✨", "Background Animations", "Moving artwork and little scene details in artwork themes.") + row("celebrate", "🎉", "Completion Animations", "Confetti, fireworks or the theme's own animation when you finish a task.")
-    + row("quotes", "💬", "Daily Quote", "A short motivational quote the first time you open Studyboard each day.")
-    + `<button data-act="daily-quote"><span>${STREAK_HIDDEN ? "Today's Quote" : "Today's Quote and Streak"}<span class="sub">${esc(STREAK_HIDDEN ? "See today's quote again" : streakLine())}</span></span></button>`;
+    + (!DAILY_QUOTE_ON ? "" : row("quotes", "💬", "Daily Quote", "A short motivational quote the first time you open Studyboard each day.")
+    + `<button data-act="daily-quote"><span>${STREAK_HIDDEN ? "Today's Quote" : "Today's Quote and Streak"}<span class="sub">${esc(STREAK_HIDDEN ? "See today's quote again" : streakLine())}</span></span></button>`);
 }
 function styleShop(tab){
   if (typeof PLAN !== "undefined" && PLAN && PLAN.endStyleGrace && PLAN.endStyleGrace()) { try { applySkin(); } catch (e) {} render(); }
@@ -13868,12 +13868,16 @@ function section(title, ts, cls = "", opts){
 }
 /* ===== module: 01-sfx.js ===== */
 /* Sound effects for rewarding moments: coins counting up, chests opening, the prize wheel, buying and unlocking accessories, holiday
-   presents, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered, a streak milestone and a task
-   checked off. Each is made in the browser with Web Audio (no files, works offline), short and soft, through one gentle compressor
-   and a little room reverb so they sit together.
+   presents, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
+   a task is quiet). They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
+   metallophone, a glockenspiel, a shop's counter bell), cut, tuned and mixed into short files in sounds/ (all public domain, CC0:
+   sounds/CREDITS.md says where each came from, and tools/make-sounds.py rebuilds them). They load once, a few seconds after the app
+   opens, and are kept for offline use. The prize wheel's whoosh and ticks are still made here with Web Audio, and the Web Audio
+   versions of the others stand in when a recording can't be loaded (offline before it was ever saved).
    SFX.play(name, opts) plays one now; SFX.render(name, opts) makes it as a WAV (for previews). Off in Settings (Sound Effects), and
-   never while the app is in the background. Places that call it: 98-0study-credits.js (rewards, chests, the wheel), 98-companion.js
-   (buying, reveals, presents), 99-review-streaks.js (milestones), 01-flashcards.js (a good session), 01-style-shop.js (a task) */
+   never while the app is in the background. SFX.load(file) and SFX.buffer(file) also give the Focus timer its alarm recordings.
+   Places that call it: 98-0study-credits.js (rewards, chests, the wheel, the readiness chime), 98-companion.js (buying, reveals,
+   presents), 99-review-streaks.js (milestones), 97-learn.js (a good session), 01-focus.js (alarms) */
 const SFX = (() => {
   const KEY = "studyboard:sfx";
   const on = () => { try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; } };
@@ -13903,8 +13907,11 @@ const SFX = (() => {
   const N = n => 440 * Math.pow(2, (n - 69) / 12);  // a MIDI note
   const arp = (ctx, out, t, notes, step, o) => notes.forEach((n, i) => { tone(ctx, out, t + i * step, N(n), (o && o.dur) || 0.5, Object.assign({type: "triangle", gain: 0.16}, o)); tone(ctx, out, t + i * step, N(n + 12), ((o && o.dur) || 0.5) * 0.6, {gain: 0.05}); });
   const chord = (ctx, out, t, notes, dur, gain) => notes.forEach((n, i) => { tone(ctx, out, t, N(n), dur, {type: "triangle", gain: gain || 0.09, a: 0.02, detune: (i % 2 ? 4 : -4)}); tone(ctx, out, t, N(n), dur, {type: "sawtooth", gain: (gain || 0.09) * 0.25, a: 0.03, lp: 1800}); });
+  // a clean chime: in-tune partials (1, 2, 3) that fade at different rates; softer than bell()
+  function chime(ctx, out, t, f, dur, gain){ [[1, 1], [2, .32], [3, .12]].forEach(([m, a], k) => tone(ctx, out, t, f * m, dur / (1 + k * 0.8), {gain: gain * a, a: 0.003})); tone(ctx, out, t, f * 1.003, dur, {gain: gain * .35, a: 0.003}); }
+  const BUY_STYLE = "sparkle";
   const sparkle = (ctx, out, t, n, gain) => { const P = [84, 86, 88, 91, 93, 96, 98, 100, 103]; for (let i = 0; i < n; i++) bell(ctx, out, t + i * 0.055, N(P[i % P.length]), 0.35, (gain || 0.06) * (1 - i / (n * 1.6))); };
-  const RANK = {common: 0, uncommon: 1, rare: 2, exotic: 3, legendary: 4};
+  const RANK = {common: 0, uncommon: 1, rare: 2, exotic: 3, legendary: 4, mythic: 5};
 
   // ---- the sounds: each returns how long it lasts ----
   const S = {
@@ -13917,8 +13924,6 @@ const SFX = (() => {
       if (lv >= 3) { arp(c, o, t, [60, 64, 67, 72, 76], 0.07, {dur: 0.4}); chord(c, o, t + 0.36, [60, 64, 67, 72], 1.2, 0.08); sparkle(c, o, t + 0.4, 8, 0.05); return 1.6; }
       if (lv === 2) { arp(c, o, t, [67, 71, 74, 79], 0.075, {dur: 0.45}); chord(c, o, t + 0.3, [67, 71, 74], 0.8, 0.06); return 1.1; }
       arp(c, o, t, [72, 76, 79], 0.07, {dur: 0.35, gain: 0.12}); return 0.6; },
-    // a small reward (a task done): a soft pop and one coin
-    pop: (c, o, t) => { tone(c, o, t, 660, 0.09, {to: 1180, glide: 0.06, gain: 0.16}); bell(c, o, t + 0.05, N(96), 0.25, 0.07); return 0.3; },
     // a chest opening: a wooden thunk, the lid's whoosh, then a sparkle that grows with its rarity
     chest: (c, o, t, x) => { const r = RANK[x.rarity] || 0;
       tone(c, o, t, 140, 0.18, {to: 70, gain: 0.3}); noise(c, o, t, 0.12, {type: "lowpass", f: 500, gain: 0.18});
@@ -13934,8 +13939,21 @@ const SFX = (() => {
     win: (c, o, t, x) => { if (x.coins) { S.coinLand(c, o, t); for (let i = 0; i < 6; i++) S.coin(c, o, t + 0.15 + i * 0.06, {i}); return 1; }
       const r = RANK[x.rarity] || 0; S.reward(c, o, t, {level: r >= 3 ? 3 : 2}); if (r >= 2) sparkle(c, o, t + 0.5, 3 + r * 2, 0.05); return 1.7; },
     // buying an accessory: a cash register's ka-ching
-    buy: (c, o, t) => { noise(c, o, t, 0.06, {type: "lowpass", f: 900, gain: 0.2, a: 0.002}); tone(c, o, t, 200, 0.07, {to: 120, gain: 0.15});
-      bell(c, o, t + 0.07, N(98), 0.7, 0.1); bell(c, o, t + 0.14, N(103), 1.0, 0.1); for (let i = 0; i < 5; i++) S.coin(c, o, t + 0.22 + i * 0.05, {i: i + 2}); return 1.1; },
+    // buying an accessory. Three takes (x.v): "register" a clean cha-ching, "sparkle" a happy rising purchase jingle, "pouch" coins
+    // poured into a pouch then a confirming ding. Bells here use in-tune partials (no clanky overtones) and sit an octave lower
+    buy: (c, o, t, x) => { const v = x.v || BUY_STYLE;
+      if (v === "register") {
+        noise(c, o, t, 0.03, {f: 3800, q: 2, gain: 0.12, a: 0.001}); noise(c, o, t + 0.05, 0.035, {f: 3000, q: 2, gain: 0.1, a: 0.001});
+        chime(c, o, t + 0.1, N(88), 1.1, 0.16); chime(c, o, t + 0.1, N(95), 0.9, 0.08);
+        [0, 1, 2].forEach(i => S.coin(c, o, t + 0.32 + i * 0.07, {i: i + 1})); return 1.3; }
+      if (v === "pouch") {
+        for (let i = 0; i < 7; i++) bell(c, o, t + i * 0.045 + (i % 2) * 0.012, N(91 - i), 0.16, 0.06);
+        tone(c, o, t + 0.34, 180, 0.12, {to: 110, gain: 0.12, lp: 600}); noise(c, o, t + 0.34, 0.08, {type: "lowpass", f: 700, gain: 0.08});
+        chime(c, o, t + 0.45, N(84), 0.9, 0.13); chime(c, o, t + 0.53, N(88), 1.0, 0.11); return 1.5; }
+      // sparkle: coins, then a bright major arpeggio that lands on a soft chord
+      [0, 1, 2].forEach(i => S.coin(c, o, t + i * 0.05, {i: i + 2}));
+      [76, 80, 83, 88].forEach((n, i) => { chime(c, o, t + 0.12 + i * 0.075, N(n), 0.55, 0.11); });
+      chord(c, o, t + 0.42, [64, 68, 71, 76], 0.9, 0.05); sparkle(c, o, t + 0.45, 4, 0.035); return 1.4; },
     // a new accessory: a magical rise, more sparkle the rarer it is
     reveal: (c, o, t, x) => { const r = RANK[x.rarity] || 0;
       tone(c, o, t, 500, 0.6, {to: 1600, glide: 0.5, type: "sine", gain: 0.06, a: 0.1}); arp(c, o, t + 0.15, [72, 79, 84, 88, 91].slice(0, 3 + Math.min(2, r)), 0.08, {dur: 0.5, gain: 0.1});
@@ -13966,32 +13984,114 @@ const SFX = (() => {
     inp.connect(comp); inp.connect(conv); conv.connect(wet); wet.connect(comp); comp.connect(master); master.connect(c.destination);
     return inp;
   }
+  /* ---- the recordings (sounds/*.mp3) ---- */
+  const DIR = "sounds/", BUF = new Map(), LOADING = new Map();
+  let DEC = null;
+  // decoded with an offline context: it needs no sound output, so loading never wakes the device's audio
+  const decoder = () => { if (DEC) return DEC; try { const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; DEC = C ? new C(1, 1, 44100) : null; } catch (e) { DEC = null; } return DEC; };
+  function load(file){
+    if (BUF.has(file)) return Promise.resolve(BUF.get(file));
+    if (LOADING.has(file)) return LOADING.get(file);
+    const d = decoder(); if (!d || typeof fetch !== "function") return Promise.resolve(null);
+    const p = fetch(DIR + file + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error("sfx " + r.status)))
+      .then(ab => new Promise((res, rej) => { const q = d.decodeAudioData(ab, res, rej); if (q && typeof q.then === "function") q.then(res, rej); }))
+      .then(b => { BUF.set(file, b); LOADING.delete(file); return b; }, () => { LOADING.delete(file); return null; });
+    LOADING.set(file, p); return p;
+  }
+  const RARE = ["common", "uncommon", "rare", "exotic", "legendary"];
+  // (there are chest recordings up to Legendary; anything rarer, like Mythical, gets the Legendary one)
+  const rarity = x => RANK[x.rarity] == null ? "common" : RANK[x.rarity] > 4 ? "legendary" : x.rarity;
+  // reveals have three sizes: Common and Uncommon, Rare, Epic and up (Legendary, Mythical)
+  const tier = x => { const r = RANK[x.rarity] || 0; return r >= 3 ? 3 : r >= 2 ? 2 : 1; };
+  // what each sound plays: [file, delay (s), gain, playback rate]
+  const REC = {
+    // eight different coins, each a little detuned, so a run of them never sounds like one sample repeating
+    coin: x => { const i = Math.abs(Math.round(x.i || 0)); return [["coin" + (1 + (i * 5 + (lastCoin = (lastCoin + 3) % 8)) % 8), 0, 1, 1 + ((i * 7) % 5 - 2) * 0.018]]; },
+    coinLand: () => [["coinLand"]],
+    reward: x => [["reward" + Math.max(1, Math.min(3, Math.round(x.level || 1)))]],
+    chest: x => [["chest-" + rarity(x)]],
+    win: x => x.coins ? [["coinLand", 0], ["coin2", 0.14, 0.8], ["coin5", 0.21, 0.75, 1.03], ["coin7", 0.29, 0.7], ["coin3", 0.38, 0.6, 1.05]] : [["reveal" + tier(x)]],
+    buy: () => [["buy"]],
+    reveal: x => [["reveal" + tier(x)]],
+    present: () => [["present"]],
+    unwrap: () => [["unwrap"]],
+    streak: () => [["streak"]]
+  };
+  let lastCoin = 0;
+  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
+    "reveal1", "reveal2", "reveal3", "ready"].concat(RARE.map(r => "chest-" + r));
+  let warmed = false;
+  const warm = () => { if (warmed) return; warmed = true; FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
+  // the recordings come in a few seconds after the app opens (and are kept offline from then on); tests load them only when used
+  try {
+    if (!window.__SB_TEST) {
+      const go = () => { if (on()) (window.requestIdleCallback || (f => setTimeout(f, 1)))(warm, {timeout: 6000}); };
+      if (document.readyState === "complete") setTimeout(go, 3500); else window.addEventListener("load", () => setTimeout(go, 3500), {once: true});
+    }
+  } catch (e) {}
+  // the recordings' own path: a soft safety limiter only (they're already mixed and levelled)
+  let sbus = null;
+  function sampleBus(c){
+    if (sbus && sbus.context === c) return sbus;
+    const g = c.createGain(); g.gain.value = 0.9;
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
+    g.connect(lim); lim.connect(c.destination); return (sbus = g);
+  }
+  function voice(c, out, p, t){
+    const src = c.createBufferSource(); src.buffer = BUF.get(p[0]); if (p[3]) src.playbackRate.value = p[3];
+    let node = src; if (p[2] != null && p[2] !== 1) { const g = c.createGain(); g.gain.value = p[2]; src.connect(g); node = g; }
+    node.connect(out); src.start(t + (p[1] || 0));
+  }
+  function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03, pop: 0.25};
+  const GAP = {coin: 0.045, tick: 0.03};
   function play(name, opts){
     try {
-      if (!S[name] || !on() || document.hidden) return false;
+      if (!(S[name] || REC[name]) || !on() || document.hidden) return false;
       const now = performance.now() / 1000, gap = GAP[name] == null ? 0.12 : GAP[name];
       if (lastAt[name] && now - lastAt[name] < gap) return false; lastAt[name] = now;
       if (window.__SB_TEST) { (window.__sfxLog = window.__sfxLog || []).push(name + (opts && (opts.rarity || opts.level || opts.coins) ? ":" + (opts.rarity || opts.level || "coins") : "")); }
       const c = ctx(); if (!c) return false;
-      if (!bus || bus.context !== c) bus = chain(c);
-      S[name](c, bus, c.currentTime + 0.02, opts || {});
+      const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
+      if (!parts) return synth(c, name, o);
+      const go = () => { const t = c.currentTime + 0.02; parts.forEach(p => voice(c, sampleBus(c), p, t)); };
+      if (parts.every(p => BUF.has(p[0]))) { go(); return true; }
+      // not loaded yet: it plays as soon as it is (if that's quick enough to still belong to the moment), or the Web Audio
+      // version plays when it can't be loaded at all
+      warm(); const asked = performance.now();
+      Promise.all(parts.map(p => load(p[0]))).then(bs => {
+        if (bs.some(b => !b)) { if (performance.now() - asked < 1500) synth(c, name, o); return; }
+        if (performance.now() - asked < 700 && !document.hidden) go();
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+  // Plays a recording at a volume whatever the Sound Effects setting (the readiness chime has its own setting); false when it can't
+  function playFile(file, vol){
+    try {
+      if (document.hidden) return false;
+      const c = ctx(); if (!c) return false;
+      const go = () => voice(c, sampleBus(c), [file, 0, vol == null ? 1 : vol], c.currentTime + 0.02);
+      if (BUF.has(file)) { go(); return true; }
+      const asked = performance.now(); load(file).then(b => { if (b && performance.now() - asked < 700) go(); });
       return true;
     } catch (e) { return false; }
   }
   // a sound as a 16-bit WAV (Blob), for previews and the settings row's sample
   async function render(name, opts){
-    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!C || !S[name]) return null;
-    const sr = 44100, len = Math.ceil(sr * 3), c = new C(2, len, sr), inp = chain(c);
-    S[name](c, inp, 0.05, opts || {}); const buf = await c.startRendering();
+    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!C || !(S[name] || REC[name])) return null;
+    const o = opts || {}, parts = REC[name] ? REC[name](o) : null, bufs = parts ? await Promise.all(parts.map(p => load(p[0]))) : [];
+    const recorded = parts && bufs.every(Boolean), longest = recorded ? Math.max(...parts.map((p, i) => (p[1] || 0) + bufs[i].duration)) : 3;
+    const sr = 44100, len = Math.ceil(sr * Math.min(8, longest + 0.2)), c = new C(2, len, sr);
+    if (recorded) parts.forEach(p => voice(c, c.destination, p, 0.05)); else S[name](c, chain(c), 0.05, o);
+    const buf = await c.startRendering();
     const L = buf.getChannelData(0), R = buf.getChannelData(1); let end = len; while (end > sr * 0.3 && Math.abs(L[end - 1]) < 1e-4) end--; end = Math.min(len, end + sr * 0.15);
     const dv = new DataView(new ArrayBuffer(44 + end * 4)), w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
     w(0, "RIFF"); dv.setUint32(4, 36 + end * 4, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 2, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, end * 4, true);
     for (let i = 0; i < end; i++) { dv.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
     return new Blob([dv.buffer], {type: "audio/wav"});
   }
-  return {play, render, on, KEY, names: () => Object.keys(S), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
+  return {play, playFile, render, load, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
 })();
 window.SBSFX = SFX;
 // A day-plan card's time: it only breaks after its dash (never between a time and its AM or PM), and only when it doesn't fit
@@ -15263,7 +15363,7 @@ const COURSE_ICONS = {
   code: ["Computer Science", '<rect class="a" x="2.5" y="4" width="19" height="16" rx="3"/><path class="ws" d="M9 9l-3 3 3 3M15 9l3 3-3 3M13 7.5l-2 9"/>'],
   eng: ["Engineering", '<path class="a" d="M12 2.8l1.6 2.4 2.8-.6.6 2.8 2.4 1.6-1.2 2.6 1.2 2.6-2.4 1.6-.6 2.8-2.8-.6L12 21.2l-1.6-2.4-2.8.6-.6-2.8-2.4-1.6L5.8 12 4.6 9.4 7 7.8l.6-2.8 2.8.6z"/><circle class="w" cx="12" cy="12" r="3.4"/>'],
   geo: ["Geography", '<circle class="b" cx="12" cy="12" r="9"/><path class="a" d="M7.5 6.5c2 0 3 1.5 2.5 3s-2.5 2-3.5 4c-1-1-2-3-1.5-5s1.5-2 2.5-2zM14 12.5c1.5-.5 3.5.5 3.5 2s-1.5 3-3.5 3.5c-.5-1.5-1-4 0-5.5zM13 5c1.5 0 3 .7 3.5 2-1.2.4-2.6.2-3.5-.5z"/><circle cx="12" cy="12" r="9"/>'],
-  hist: ["History", '<path class="b" d="M7 3c0 5 10 5 10 9s-10 4-10 9h10c0-5-10-5-10-9s10-4 10-9z"/><path class="a" d="M9 6.5h6L12 9.5zM8.2 19.8c1-2 2.6-3.2 3.8-3.2s2.8 1.2 3.8 3.2z"/><path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>'],
+  hist: ["History", '<path class="b" d="M7 3h10c0 3.2-1.2 5.3-2.9 6.8-.9.8-1.5 1.4-1.5 2.2s.6 1.4 1.5 2.2C15.8 15.7 17 17.8 17 21H7c0-3.2 1.2-5.3 2.9-6.8.9-.8 1.5-1.4 1.5-2.2s-.6-1.4-1.5-2.2C8.2 8.3 7 6.2 7 3z"/><path class="a" d="M8.9 7.2h6.2c-.6 1.1-1.5 2-2.3 2.7-.4.3-.7.6-.8.9-.1-.3-.4-.6-.8-.9-.8-.7-1.7-1.6-2.3-2.7zM8.2 20.2c.5-2 2-3.6 3.8-3.6s3.3 1.6 3.8 3.6z"/><path d="M6 3h12M6 21h12M7 3c0 3.2 1.2 5.3 2.9 6.8.9.8 1.5 1.4 1.5 2.2s-.6 1.4-1.5 2.2C8.2 15.7 7 17.8 7 21M17 3c0 3.2-1.2 5.3-2.9 6.8-.9.8-1.5 1.4-1.5 2.2s.6 1.4 1.5 2.2c1.7 1.5 2.9 3.6 2.9 6.8"/>'],
   pol: ["Politics", '<path class="a" d="M3 9l9-5 9 5z"/><rect class="b" x="4.5" y="9" width="15" height="8.5"/><path d="M3 9l9-5 9 5zM6.5 9v8.5M10 9v8.5M14 9v8.5M17.5 9v8.5M3 20h18"/>'],
   lang: ["Languages", '<path class="a" d="M3.5 4.5h12v8.5H8l-4.5 3.5z"/><path class="y" d="M15.5 9h5v8.5l-3-2.2h-6V13h4z"/><path class="ws" d="M7 8.5h5"/>'],
   lit: ["Literature", '<path class="b" d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5c-3-.5-6 0-8 1.5z"/><path class="a" d="M12 6c2-1.5 5-2 8-1.5V19c-3-.5-6 0-8 1.5z"/><path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5c-3-.5-6 0-8 1.5zM12 6v14.5"/>'],
@@ -17875,7 +17975,10 @@ function qodPop(html, cls){
   requestAnimationFrame(() => w.classList.add("in"));
   const b = w.querySelector("[data-qod-close]"); if (b) b.focus();
 }
+// The daily quote pop-up is switched off for now (the code stays). Set to true to bring back the pop-up and its Settings rows.
+const DAILY_QUOTE_ON = false;
 function dailyQuote(force){
+  if (!force && !DAILY_QUOTE_ON) return;
   if (!force && styleCfg().quotes === false) return;
   if (!force && navigator.webdriver && !window.__qodTest) return;
   const d = todayISO();
@@ -18129,7 +18232,8 @@ function viewSchedule(){
     items.forEach(it => { if (it.s >= groupEnd) { flush(); groupEnd = it.e; } else groupEnd = Math.max(groupEnd, it.e); group.push(it); });
     flush();
     const blocks = items.map(it => {
-      const pos = `top:${top(it.s)}px;height:${Math.max(22, top(it.e) - top(it.s) - 2)}px;left:calc(${it.lane} * 100% / ${it.lanes} + 2px);width:calc(100% / ${it.lanes} - 4px)`;
+      const bh = Math.max(22, top(it.e) - top(it.s) - 2), slim = bh >= 38 && bh <= 46 ? " sch-slim" : bh < 38 ? " sch-tiny" : "";
+      const pos = `top:${top(it.s)}px;height:${bh}px;left:calc(${it.lane} * 100% / ${it.lanes} + 2px);width:calc(100% / ${it.lanes} - 4px)`;
       if (it.mk) return `<button class="sch-b sch-exam sch-mk" style="top:${Math.min(top(it.s), H - 24)}px;height:22px;left:calc(${it.lane} * 100% / ${it.lanes} + 2px);width:calc(100% / ${it.lanes} - 4px);--c:${esc(colorOf(it.t.courseId))}" data-act="edit-task" data-id="${esc(it.t.id)}" title="${esc(it.t.title)}, due ${esc(fmtTime(it.t.time))}"><span><b>${esc(fmtTime(it.t.time))}</b> Due: ${esc(it.t.title)}</span></button>`;
       if (it.t) { const c = courseOf(it.t.courseId); return `<button class="sch-b sch-exam" style="${pos};--c:${esc(colorOf(it.t.courseId))}" data-act="edit-task" data-id="${esc(it.t.id)}" data-drag="1" data-type="task" data-dur="60"><b>${esc(it.t.title)}</b><span>${esc(fmtTime(it.t.time))}${c ? " · " + esc(courseLabel(c)) : ""}${it.t.location ? " · " + esc(it.t.location) : ""}</span></button>`; }
       const o = it.o;
@@ -18137,7 +18241,7 @@ function viewSchedule(){
       if (o.type === "avail" && !o.skipped) availMinSum += Math.max(0, it.e - it.s) * (o.avail.kind === "work" || o.avail.kind === "shift" ? 1 : 0);
       const sub = o.skipped ? (o.type === "avail" ? "Skipped this day" : "Skipped this week") : o.type === "avail" ? `${esc(o.label)} · ${esc(o.rangeText)}` : `${o.type === "meet" ? esc(o.label) + " · " : o.label ? esc(o.label) + " · " : o.course ? esc(courseLabel(o.course)) + " · " : ""}${esc(fmtTime(o.ds || o.start))}–${esc(fmtTime(o.de || o.end))}`;
       const tip = o.type === "avail" ? `${o.title}, ${o.label}, ${o.rangeText}${o.moved ? " (changed this day only)" : ""}. Tap to change or skip this day.` : `${o.title}${o.label ? ", " + o.label : ""}, ${fmtTime(o.start)}–${fmtTime(o.end)}${o.where ? ", " + o.where : ""}${o.moved ? " (moved this week only)" : ""}. Drag to move${o.type === "meet" || (o.ev && o.ev.repeat) ? " just this week" : ""}.`;
-      return `<button class="sch-b ${esc(o.cls)}${o.skipped ? " skipped" : ""}${o.moved ? " moved" : ""}" style="${pos};--c:${esc(o.color)}" data-act="sch-occ" data-type="${o.type}" data-id="${esc(o.id)}" data-key="${esc(o.key)}" data-dur="${tToMin(o.end) - tToMin(o.start)}" ${o.skipped || o.type === "avail" || o.ovn === "tail" ? "" : `data-drag="1"`} title="${esc(tip)}">${o.type === "meet" && o.c && !o.skipped && o.label !== "Office Hours" ? `<span class="sch-band"><span class="cc-ic" aria-hidden="true">${courseRingHtml(o.c)}</span><b>${esc(o.title)}</b></span><span class="sch-bd"><b class="sch-tc">${esc(o.title)}</b><span>${sub}</span>${o.where ? `<span>${esc(o.where)}</span>` : ""}</span>`
+      return `<button class="sch-b ${esc(o.cls)}${o.skipped ? " skipped" : ""}${o.moved ? " moved" : ""}${slim}" style="${pos};--c:${esc(o.color)}" data-act="sch-occ" data-type="${o.type}" data-id="${esc(o.id)}" data-key="${esc(o.key)}" data-dur="${tToMin(o.end) - tToMin(o.start)}" ${o.skipped || o.type === "avail" || o.ovn === "tail" ? "" : `data-drag="1"`} title="${esc(tip)}">${o.type === "meet" && o.c && !o.skipped && o.label !== "Office Hours" ? `<span class="sch-band"><span class="cc-ic" aria-hidden="true">${courseRingHtml(o.c)}</span><b>${esc(o.title)}</b></span><span class="sch-bd"><b class="sch-tc">${esc(o.title)}</b><span>${sub}</span>${o.where ? `<span>${esc(o.where)}</span>` : ""}</span>`
         : o.type === "event" && o.course && !o.skipped ? `<span class="sch-band"><span class="cc-ic" aria-hidden="true">${courseRingHtml(o.course)}</span><b>${esc(courseLabel(o.course))}</b></span><span class="sch-bd"><span class="sch-t">${esc(o.title)}</span><span>${o.label ? esc(o.label) + " · " : ""}${esc(fmtTime(o.ds || o.start))}–${esc(fmtTime(o.de || o.end))}</span>${o.where ? `<span>${esc(o.where)}</span>` : ""}</span>` : `<b>${esc(o.title)}</b><span>${sub}</span>${o.where && !o.skipped ? `<span>${esc(o.where)}</span>` : ""}`}${o.moved ? `<i class="sch-mv">${o.type === "avail" ? "This day only" : "This week only"}</i>` : ""}</button>`;
     }).join("");
     const allDay = occ.filter(o => o.allDay && o.date === d.iso);
@@ -21652,7 +21756,7 @@ function noteHtml(n){
     ${noteStickersHtml(n, editing)}
     ${c ? `<span class="note-tag" style="--c:${esc(c.color)};--ci:${esc(noteTagInk(c.color, noteColor(n.color)))}">${esc(courseLabel(c))}</span>` : ""}
     ${n.conflict ? `<button type="button" class="note-conflict" data-act="note-resolve" data-id="${esc(n.id)}">Edited on two devices. Tap to review.</button>` : ""}
-    ${tk ? `<button type="button" class="note-task-tag" data-act="edit-task" data-id="${esc(tk.id)}" title="Open ${esc(tk.title)}">${CLIP}${esc(tk.title)}</button>` : ""}
+    ${tk ? `<button type="button" class="note-task-tag" data-act="edit-task" data-id="${esc(tk.id)}" title="Open ${esc(tk.title)}">${CLIP}<span class="ntt-t">${esc(tk.title)}</span></button>` : ""}
     ${body}
     ${!editing && n.photos && window.SBPRO && SBPRO.notePhotos ? SBPRO.notePhotos(n) : ""}
     ${!editing && n.ink && window.SBINK ? SBINK.noteThumb(n) : ""}
@@ -24172,8 +24276,8 @@ function studyDoneHtml(f, cards, total, again){
   const missed = Object.keys(f.missed || {}).length, known = Math.max(0, cards - missed), pct = cards ? known / cards : 0;
   const R = 84, C = 2 * Math.PI * R, gain = Math.max(0, masteredIn(f.deckIds || []) - (f.m0 || 0));
   const t = goalCfg()[1], g = goalToday();
-  // Studyboard Credits earned in this session (98-0study-credits.js), and the next accessory they're saving up for
-  let next = null, got = 0; try { next = window.SBCOMP && SBCOMP.nextFor ? SBCOMP.nextFor() : null; got = typeof SBSC !== "undefined" && SBSC && f.cr0 != null ? Math.max(0, SBSC.earned(true) - f.cr0) : 0; } catch (e) {}
+  // Studyboard Credits earned in this session (98-0study-credits.js)
+  let got = 0; try { got = typeof SBSC !== "undefined" && SBSC && f.cr0 != null ? Math.max(0, SBSC.earned(true) - f.cr0) : 0; } catch (e) {}
   return `<section class="done-card sd">
       <div class="sd-ring"><svg width="200" height="200" viewBox="0 0 200 200" role="img" aria-label="${known} of ${cards} known">
         <circle cx="100" cy="100" r="${R}" fill="none" stroke-width="14" class="gr-track"></circle>
@@ -24185,7 +24289,6 @@ function studyDoneHtml(f, cards, total, again){
         <div class="sd-tile"><b>${Math.min(g, t)}/${t}</b><span>${g >= t ? "goal done" : "today's goal"}</span></div>
       </div>
       ${got ? `<p class="sd-credits">${SBSC.coin(22)}<b>+${got} Credit${got === 1 ? "" : "s"}</b><span class="mini">earned this session</span></p>` : ""}
-      ${next ? `<div class="sd-next"><div class="sd-next-t"><b>${esc(buddyName())}'s ${esc(next.name)}</b><span class="mini">${next.left === 0 ? "You can buy it now" : `${next.left.toLocaleString()} credit${next.left === 1 ? "" : "s"} to go`}</span></div><div class="sd-bar"><i style="width:${Math.round(next.have / next.price * 100)}%"></i></div></div>` : ""}
       ${again ? `<p class="mini">${total} reviews in all: ${again} ${again === 1 ? "was a card" : "were cards"} you missed and saw again.</p>` : ""}
       <p class="mini">Cards you knew come back in a few days. Cards marked Again come back today.${f.hinted ? ` You used ${f.hinted} hint${f.hinted === 1 ? "" : "s"}.` : ""}</p>
       ${keepSafeHtml()}
@@ -24522,10 +24625,17 @@ function focusMinsFor(taskId){
 }
 const pomoCfg = () => Object.assign({}, POMO_DEF, (state.settings && state.settings.pomo) || {});
 function pomoLoad(){
-  const base = {mode: "focus", running: false, endAt: 0, left: 0, cycle: 0, taskId: "", day: "", sessions: 0, minutes: 0};
+  const base = {mode: "focus", running: false, endAt: 0, left: 0, cycle: 0, taskId: "", courseId: "", day: "", sessions: 0, minutes: 0};
   try { return Object.assign(base, JSON.parse(localStorage.getItem(POMO_LS) || "{}")); } catch(e) { return base; }
 }
 let pomo = pomoLoad(), pomoTimer = null;
+// The course this focus time counts for: the task's course, or the course picked with No particular task (studying for the
+// course in general). Focus events carry it, so Insights' focus log and the Study Days heatmap count the time for that course
+function pomoCourse(){
+  const t = pomo.taskId && state.tasks[pomo.taskId];
+  if (t) return t.courseId || "";
+  return pomo.courseId && courseOf(pomo.courseId) ? pomo.courseId : "";
+}
 const modeMs = m => m === "focus" && Number(pomo.preset) > 0 ? Number(pomo.preset) * 60000 : Math.max(1, Number(pomoCfg()[m === "focus" ? "focus" : m === "short" ? "short" : "long"]) || 1) * 60000;
 // The length of the session under way, kept from when it started (new timer settings apply to the next one)
 const pomoLen = () => (pomo.running || pomo.left > 0) && Number(pomo.len) > 0 ? Number(pomo.len) : modeMs(pomo.mode);
@@ -24536,7 +24646,7 @@ function pomoToday(){ if (pomo.day !== todayISO()) { pomo.day = todayISO(); pomo
 const inFrame = (() => { try { return window.self !== window.top; } catch(e) { return true; } })();
 const notifySupported = () => "Notification" in window && !inFrame;
 
-/* Sound: generated in the browser, so it works offline and needs no files */
+/* Sound: the alarm recordings (or tones) played through Web Audio */
 let AC = null, alarmOsc = [], alarmGain = null, flashT = null;
 function audio(){
   try {
@@ -24553,12 +24663,31 @@ function tone(ac, dest, t, freq, dur, type, gain){
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05); alarmOsc.push(o);
 }
-const SOUNDS = {
-  chime:   {label: "Chime",        play: (ac, d, t, v) => { [[1318.5, 0], [1046.5, .24], [1568, .48]].forEach(([f, o]) => { tone(ac, d, t + o, f, 1.3, "sine", .55 * v); tone(ac, d, t + o, f * 2, .7, "sine", .12 * v); }); return 2.0; }},
-  bell:    {label: "School bell",  play: (ac, d, t, v) => { for (let i = 0; i < 10; i++) { tone(ac, d, t + i * .09, 1250, .08, "square", .12 * v); tone(ac, d, t + i * .09, 1870, .06, "triangle", .08 * v); } return 1.2; }},
-  digital: {label: "Alarm clock",  play: (ac, d, t, v) => { for (let i = 0; i < 4; i++) tone(ac, d, t + i * .17, 988, .1, "square", .2 * v); return 1.3; }},
-  gentle:  {label: "Gentle rise",  play: (ac, d, t, v) => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ac, d, t + i * .26, f, 1.5, "triangle", .38 * v)); return 2.6; }}
+// The alarms are recordings (sounds/alarm-*.mp3, public domain: sounds/CREDITS.md), loaded when the timer is opened or started and
+// kept for offline use; the tones here stand in only when one can't be loaded
+const synChime = (ac, d, t, v) => { [[1318.5, 0], [1046.5, .24], [1568, .48]].forEach(([f, o]) => { tone(ac, d, t + o, f, 1.3, "sine", .55 * v); tone(ac, d, t + o, f * 2, .7, "sine", .12 * v); }); return 2.0; };
+const synGentle = (ac, d, t, v) => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ac, d, t + i * .26, f, 1.5, "triangle", .38 * v)); return 2.6; };
+const recAlarm = (file, syn) => (ac, d, t, v) => {
+  const b = window.SBSFX && SBSFX.buffer ? SBSFX.buffer(file) : null;
+  if (!b) return syn(ac, d, t, v);
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = v; s.connect(g); g.connect(d); s.start(t); alarmOsc.push(s);
+  return b.duration;
 };
+const SOUNDS = {
+  chime:      {label: "Chime",        file: "alarm-chime",      play: null, syn: synChime},
+  bell:       {label: "School bell",  file: "alarm-bell",       play: null, syn: (ac, d, t, v) => { for (let i = 0; i < 10; i++) { tone(ac, d, t + i * .09, 1250, .08, "square", .12 * v); tone(ac, d, t + i * .09, 1870, .06, "triangle", .08 * v); } return 1.2; }},
+  digital:    {label: "Alarm clock",  file: "alarm-clock",      play: null, syn: (ac, d, t, v) => { for (let i = 0; i < 4; i++) tone(ac, d, t + i * .17, 988, .1, "square", .2 * v); return 1.3; }},
+  gentle:     {label: "Gentle rise",  file: "alarm-gentle",     play: null, syn: synGentle},
+  bowl:       {label: "Singing bowl", file: "alarm-bowl",       play: null, syn: synGentle},
+  windchimes: {label: "Wind chimes",  file: "alarm-windchimes", play: null, syn: synChime},
+  musicbox:   {label: "Music box",    file: "alarm-musicbox",   play: null, syn: synGentle}
+};
+Object.values(SOUNDS).forEach(s => { s.play = recAlarm(s.file, s.syn); });
+// Loads an alarm's recording (the one picked, by default); resolves when it's ready (or can't be had)
+function alarmLoad(name){
+  const s = SOUNDS[name || pomoCfg().sound]; if (!s || !window.SBSFX || !SBSFX.load) return Promise.resolve(null);
+  return SBSFX.load(s.file);
+}
 function playAlarm(name, vol, repeats){
   stopAlarm();
   if (name === "none") return true;   // "No Sound": the on-screen alert and notification only
@@ -24566,7 +24695,7 @@ function playAlarm(name, vol, repeats){
   alarmGain = ac.createGain(); alarmGain.gain.value = 1; alarmGain.connect(ac.destination);
   let t = ac.currentTime + 0.05; const s = SOUNDS[name] || SOUNDS.chime;
   for (let r = 0; r < repeats; r++) t += s.play(ac, alarmGain, t, Math.max(0.05, Math.min(1, vol))) + 0.6;
-  audioIdle((t - ac.currentTime) * 1000 + 300);
+  audioIdle((t - 0.6 - ac.currentTime) * 1000 + 300);   // (no wait for the gap after the last ring)
   return true;
 }
 // The sound system is switched off once a sound has played: left running, iOS counts the app as playing audio (a speaker
@@ -24591,7 +24720,7 @@ function pomoSchedule(){
   if (pomo.running) pomoTimer = setTimeout(() => pomoDue(() => { if (pomo.running && Date.now() >= pomo.endAt) pomoEnd(); }), Math.max(0, pomo.endAt - Date.now()) + 30);
 }
 function pomoStart(){
-  audio(); audioIdle(400);   // switched on with the tap, so the alarm can play later, then off again
+  audio(); audioIdle(400); alarmLoad();   // switched on with the tap, so the alarm can play later, then off again
   const cfg = pomoCfg();
   if (cfg.notify && notifySupported() && Notification.permission === "default") { try { Notification.requestPermission().then(() => renderPomo()); } catch(e) {} }
   pomoToday();
@@ -24604,7 +24733,7 @@ function pomoStart(){
     const t = pomo.mode === "focus" && pomo.taskId && state.tasks[pomo.taskId];
     if (t && t.status === "todo" && !MILESTONE(t.type)) applyChanges([{kind: "task", id: t.id, after: Object.assign(clone(t), {status: "doing", order: nextOrder("doing")})}], `${t.title} moved to ${STATUS_LABEL.doing}`);
   } catch (e) { console.warn(e); }
-  fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId});
+  fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId, courseId: pomoCourse()});
 }
 function pomoPause(){ if (!pomo.running) return; pomo.left = Math.max(1000, pomo.endAt - Date.now()); pomo.pausedAt = Date.now(); pomo.running = false; clearTimeout(pomoTimer); pomoSave(); pomoUI(true); fire("focus", {type: "pause", mode: pomo.mode}); }
 // Minutes of a running or paused focus session already done
@@ -24617,19 +24746,33 @@ function pomoElapsedMin(){
 const pomoEarly = (min, why) => {
   const m = Math.min(180, Math.round(Number(min) || 0)); if (m < 1) return 0;
   const A = accOf();
-  if (A) { try { A.early(m, pomo.taskId, why); } catch(e) { console.warn(e); } }
+  if (A) { try { A.early(m, pomo.taskId, why, pomoCourse()); } catch(e) { console.warn(e); } }
   else { try { if (typeof SBSTATS !== "undefined") SBSTATS.addFocus(m, "timer"); pomoToday(); pomo.minutes += m; pomoSave(); } catch(e) { console.warn(e); } }
-  fire("focus", {type: "early", mode: "focus", minutes: m, taskId: pomo.taskId, why});
+  fire("focus", {type: "early", mode: "focus", minutes: m, taskId: pomo.taskId, courseId: pomoCourse(), why});
   return m;
 };
-// A focus session moved to another task part way: the minutes so far go to the task they were spent on, the rest to the new one
+// A focus session moved to another task part way: the minutes so far go to the task they were spent on, the rest to the new one.
+// A task brings its course with it
 function pomoRetask(id){
   id = id || "";
   if (id === (pomo.taskId || "")) return;
-  if (pomo.mode === "focus" && (pomo.running || pomo.left > 0)) { const m = pomoEarly(pomoElapsedMin(), "switch"); if (m) pomo.done = (Number(pomo.done) || 0) + m; }
-  pomo.taskId = id; pomoSave();
+  pomoSplit();
+  pomo.taskId = id;
+  const t = id && state.tasks[id]; if (t && t.courseId) pomo.courseId = t.courseId;
+  pomoSave();
 }
-function pomoReset(){ const was = pomo.running, el = pomoElapsedMin(); pomo.preset = 0; pomo.len = 0; pomo.done = 0; pomo.running = false; pomo.left = 0; clearTimeout(pomoTimer); pomoSave(); pomoUI(true); pomoEarly(el, "reset"); if (was) fire("focus", {type: "stop", mode: pomo.mode, taskId: pomo.taskId}); }
+// The same for the course: the minutes so far count for the course they were spent on. A task from another course is let go
+// (No particular task), so the session is for the new course in general
+function pomoRecourse(cid){
+  cid = cid || "";
+  if (cid === pomoCourse() && cid === (pomo.courseId || "")) return;
+  const t = pomo.taskId && state.tasks[pomo.taskId], keepTask = !!t && !!cid && t.courseId === cid;
+  if (cid !== pomoCourse()) pomoSplit();
+  pomo.courseId = cid; if (!keepTask) pomo.taskId = "";
+  pomoSave();
+}
+function pomoSplit(){ if (pomo.mode === "focus" && (pomo.running || pomo.left > 0)) { const m = pomoEarly(pomoElapsedMin(), "switch"); if (m) pomo.done = (Number(pomo.done) || 0) + m; } }
+function pomoReset(){ const was = pomo.running, el = pomoElapsedMin(); pomo.preset = 0; pomo.len = 0; pomo.done = 0; pomo.running = false; pomo.left = 0; clearTimeout(pomoTimer); pomoSave(); pomoUI(true); pomoEarly(el, "reset"); if (was) fire("focus", {type: "stop", mode: pomo.mode, taskId: pomo.taskId, courseId: pomoCourse()}); }
 function pomoSetMode(m){ const el = pomoElapsedMin(); if (el > 0) pomoEarly(el, m === pomo.mode ? "reset" : "skip"); pomo.mode = m; pomo.preset = 0; pomo.len = 0; pomo.done = 0; pomo.running = false; pomo.left = 0; clearTimeout(pomoTimer); pomoSave(); pomoUI(true); }
 // Tapping a mode button: ending a focus session for a break asks first
 function pomoPickMode(m){
@@ -24686,7 +24829,7 @@ function pomoFinish(missed, quiet){
   if (auto) { pomo.len = modeMs(next); pomo.endAt = Date.now() + pomo.len; pomo.running = true; pomoSave(); pomoSchedule(); }
   if (!quiet) pomoAlarm(done, next, auto, missed);
   pomoUI(true);
-  fire("focus", {type: "end", mode: done, minutes: done === "focus" ? fm : 0, next: pomo.mode, auto, missed: !!missed, day: endDay, taskId: done === "focus" ? pomo.taskId : ""});
+  fire("focus", {type: "end", mode: done, minutes: done === "focus" ? fm : 0, next: pomo.mode, auto, missed: !!missed, day: endDay, taskId: done === "focus" ? pomo.taskId : "", courseId: done === "focus" ? pomoCourse() : ""});
 }
 function pomoAlarm(done, next, auto, missed){
   const cfg = pomoCfg();
@@ -24821,9 +24964,9 @@ function pomoTakeLock(){
         }
         if (pomo.running && pomo.endAt <= t) return; // the timer had already run out by then
         if (a === "pause" && pomo.running) { pomo.left = left > 0 ? left * 1000 : Math.max(1000, pomo.endAt - t); pomo.pausedAt = t; pomo.running = false; clearTimeout(pomoTimer); fire("focus", {type: "pause", mode: pomo.mode}); }
-        else if (a === "play" && !pomo.running && pomo.left > 0) { pomo.endAt = end > t ? end : t + pomo.left; pomo.left = 0; pomo.running = true; fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId}); }
+        else if (a === "play" && !pomo.running && pomo.left > 0) { pomo.endAt = end > t ? end : t + pomo.left; pomo.left = 0; pomo.running = true; fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId, courseId: pomoCourse()}); }
         else if (a === "reset" && (pomo.running || pomo.left > 0)) { if (pomo.running) { pomo.left = Math.max(1000, pomo.endAt - t); pomo.running = false; } pomoReset(); }
-        else if (a === "skip" && (pomo.running || pomo.left > 0)) { pomoSkip(); pomo.len = modeMs(pomo.mode); pomo.endAt = t + pomo.len; pomo.left = 0; pomo.running = true; fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId}); }
+        else if (a === "skip" && (pomo.running || pomo.left > 0)) { pomoSkip(); pomo.len = modeMs(pomo.mode); pomo.endAt = t + pomo.len; pomo.left = 0; pomo.running = true; fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId, courseId: pomoCourse()}); }
       });
       pomoSave(); pomoSchedule();
     } finally { ISLAND.hold = false; }
@@ -24833,9 +24976,12 @@ function pomoTakeLock(){
 // iPhone app: the alarm at the end of a session is rung by iOS (so it sounds with the app closed or the phone locked), with
 // the sound and volume you picked, made here once as a short recording and saved in the app
 function wavB64(name, vol, reps){
+  return alarmLoad(SOUNDS[name] ? name : "chime").then(() => wavB64Now(name, vol, reps), () => wavB64Now(name, vol, reps));
+}
+function wavB64Now(name, vol, reps){
   const SR = 22050, s = SOUNDS[name] || SOUNDS.chime, C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!C) return Promise.resolve("");
-  const ac = new C(1, SR * 10, SR), keep = alarmOsc; alarmOsc = [];
+  const ac = new C(1, SR * 24, SR), keep = alarmOsc; alarmOsc = [];   // the longest recording three times (iOS rings at most 30 s)
   let t = 0.05; for (let r = 0; r < (reps || 3); r++) t += s.play(ac, ac.destination, t, Math.max(0.05, Math.min(1, vol))) + 0.6;
   alarmOsc = keep;
   return ac.startRendering().then(buf => {
@@ -24855,12 +25001,13 @@ function nativeAlarm(){
   const cfg0 = pomoCfg();
   // No Sound: iOS shows the notification quietly and sets no alarm
   if (cfg0.sound === "none") { FA.alarm({name: "none"}).then(ok => { ISLAND.ring = !!ok; }, () => {}); return; }
-  const cfg = cfg0, snd = SOUNDS[cfg.sound] ? cfg.sound : "chime", name = `sb-${snd}-${Math.round(Math.max(0.05, Math.min(1, Number(cfg.volume) || 0.8)) * 100)}.wav`;
+  const cfg = cfg0, snd = SOUNDS[cfg.sound] ? cfg.sound : "chime", name = `sb2-${snd}-${Math.round(Math.max(0.05, Math.min(1, Number(cfg.volume) || 0.8)) * 100)}.wav`;
   FA.hasSound(name).then(has => has ? FA.alarm({name}) : wavB64(snd, Number(cfg.volume) || 0.8).then(wav => FA.alarm({name, wav}), () => FA.alarm({name})))
     .then(ok => { ISLAND.ring = !!ok; }, () => {});
 }
 function islandOn(on){ ISLAND.on = on; document.documentElement.classList.toggle("sb-island", on); }
 function openPomo(taskId){
+  alarmLoad();
   if (taskId === undefined && window.SBEXAM) SBEXAM.pomoDefault();
   if (taskId !== undefined) { pomoRetask(taskId); if (!pomo.running && pomo.mode !== "focus") { pomo.mode = "focus"; pomo.left = 0; } pomoSave(); }
   const d = $("#pomoDlg");
@@ -24894,6 +25041,9 @@ function renderPomo(){
   pomoToday();
   const R = 92, C = 2 * Math.PI * R;
   const openTasks = (FOCUS ? FOCUS.ranked.map(x => x.t).filter(t => !t.xs) : []).concat(tasksArr().filter(t => t.status !== "done").sort(sortTasks)).filter((t, i, a) => a.indexOf(t) === i && t.status !== "done" && (canDoNow(t) || t.id === pomo.taskId));
+  // first the course, then that course's tasks (No particular task logs the time for the course in general)
+  const curCourse = pomoCourse(), pomoTasks = curCourse ? openTasks.filter(t => t.courseId === curCourse) : openTasks;
+  const pomoCourses = allCourses().filter(c => !c.archived || c.id === curCourse);
   const every = Number(cfg.every) || 4, inCycle = pomo.cycle % every;
   const fa = d.contains(document.activeElement) ? document.activeElement : null;
   const keep = !fa ? "" : fa.closest(".pomo-ctl .big") ? ".pomo-ctl .big" : fa.id ? "#" + fa.id : fa.dataset.act ? `[data-act="${fa.dataset.act}"]${fa.dataset.id ? `[data-id="${fa.dataset.id}"]` : ""}` : "";
@@ -24914,7 +25064,10 @@ function renderPomo(){
         <button class="btn pomo-rd" data-act="pomo-skip" title="Skip">${POMO_IC.skip}<span class="sr">Skip</span></button>
       </div>
       ${window.SBPRO && SBPRO.pomoHtml ? SBPRO.pomoHtml() : ""}${window.SBEXAM ? SBEXAM.pomoHtml() : ""}
-      <label class="f">Working On<select id="pomoTask"><option value="">No particular task</option>${openTasks.slice(0, 40).map(t => { const c = courseOf(t.courseId); return `<option value="${esc(t.id)}" ${t.id === pomo.taskId ? "selected" : ""}>${esc(t.title)}${c ? " · " + esc(courseLabel(c)) : ""}</option>`; }).join("")}</select></label>
+      <div class="two pomo-for">
+        <label class="f">Studying For<select id="pomoCourse"><option value="">No particular course</option>${pomoCourses.map(c => `<option value="${esc(c.id)}" ${c.id === curCourse ? "selected" : ""}>${esc(courseLabel(c))}</option>`).join("")}</select></label>
+        <label class="f">Working On<select id="pomoTask"><option value="">No particular task</option>${pomoTasks.slice(0, 40).map(t => { const c = courseOf(t.courseId); return `<option value="${esc(t.id)}" ${t.id === pomo.taskId ? "selected" : ""}>${esc(t.title)}${c && !curCourse ? " · " + esc(courseLabel(c)) : ""}</option>`; }).join("")}</select></label>
+      </div>
       <p class="pomo-today">${pomoTodayHtml()}</p><p class="mini pomo-island" hidden></p>${typeof SBSPROUT !== "undefined" ? SBSPROUT.gardenHtml() : ""}
       <details class="adv" ${ui.pomoSet ? "open" : ""} id="pomoSetD"><summary>Timer Settings</summary>
         <div class="adv-body">
@@ -24939,7 +25092,8 @@ function renderPomo(){
       <details class="adv pomo-how"><summary>How the Pomodoro Method Works</summary><div class="pomo-how-b">${POMO_HOW}</div></details>
     </div></div>`;
   pomoIslandNote();
-  $("#pomoTask").addEventListener("change", e => { pomoRetask(e.target.value); });
+  $("#pomoTask").addEventListener("change", e => { pomoRetask(e.target.value); pomoUI(true); });
+  $("#pomoCourse").addEventListener("change", e => { pomoRecourse(e.target.value); pomoUI(true); });
   $("#pomoSetD").addEventListener("toggle", e => { ui.pomoSet = e.target.open; });
   const num = (id, lo, hi, def) => { const v = Math.round(Number($(id).value)); return isFinite(v) && v >= lo && v <= hi ? v : def; };
   const saveCfg = () => {
@@ -24998,7 +25152,7 @@ function pomoAction(act, el){
     case "pomo-test": {
       const cfg = pomoCfg(), snd = $("#psSound") ? $("#psSound").value : cfg.sound, vol = $("#psVol") ? Number($("#psVol").value) : cfg.volume;
       if (snd === "none") { toast("The alarm is set to No Sound"); return true; }
-      const web = () => { if (!playAlarm(snd, vol, 1)) toast("Sound isn't available in this browser"); };
+      const web = () => { alarmLoad(snd).then(() => { if (!playAlarm(snd, vol, 1)) toast("Sound isn't available in this browser"); }); };
       // iPhone app: the page's own sound is muted while the phone is on silent, so the test plays through iOS, the way the real alarm rings
       const FA = window.StudyboardNative && window.StudyboardNative.focusActivity;
       if (FA && typeof FA.preview === "function") wavB64(SOUNDS[snd] ? snd : "chime", Number(vol) || 0.8, 1).then(w => w ? FA.preview(w) : false).then(ok => { if (!ok) web(); }, web);
@@ -40369,8 +40523,9 @@ hook("boot", boot);
   /*GK-START*/
   const GK = (() => {
     const TABS = {
-      study: [["study", "Study"], ["sessions", "Sessions"], ["challenge", "Challenge"], ["boards", "Shared"], ["chat", "Chat"], ["members", "Members"]],
-      project: [["overview", "Overview"], ["tasks", "Tasks"], ["files", "Files"], ["meetings", "Meetings"], ["boards", "Shared"], ["chat", "Chat"], ["members", "Members"]]
+      // Most-used first: what you come for, then the chat, then the occasional tabs, Members last
+      study: [["study", "Study"], ["chat", "Chat"], ["sessions", "Sessions"], ["challenge", "Challenge"], ["boards", "Shared"], ["members", "Members"]],
+      project: [["overview", "Overview"], ["tasks", "Tasks"], ["chat", "Chat"], ["files", "Files"], ["meetings", "Meetings"], ["boards", "Shared"], ["members", "Members"]]
     };
     const ROLES = [["lead", "Lead"], ["researcher", "Researcher"], ["editor", "Editor"], ["presenter", "Presenter"], ["designer", "Designer"]];
     const LIM = {question: 300, detail: 1000, answer: 1000, linkTitle: 120, linkNote: 200, minutes: 2000, actions: 12, peerNote: 300};
@@ -41327,9 +41482,9 @@ hook("boot", boot);
   }
   // Each kind of group has its own sections, one tab at a time
   const GFEAT = {
-    study: [["decks", "Shared Decks"], ["quizzes", "Practice Quizzes"], ["qa", "Questions and Answers"], ["deadlines", "Deadlines"],
-            ["sessions", "Sessions"], ["together", "Study Together"], ["findtime", "Find a Time"], ["boards", "Shared Whiteboards and Maps"], ["chat", "Chat"]],
-    project: [["tasks", "Tasks"], ["files", "Files and Links"], ["uploads", "File Uploads"], ["meetings", "Meetings"], ["findtime", "Find a Time"], ["boards", "Shared Whiteboards and Maps"], ["chat", "Chat"]]
+    study: [["decks", "Shared Decks"], ["quizzes", "Practice Quizzes"], ["qa", "Questions and Answers"], ["deadlines", "Deadlines"], ["chat", "Chat"],
+            ["sessions", "Sessions"], ["together", "Study Together"], ["findtime", "Find a Time"], ["boards", "Shared Whiteboards and Maps"]],
+    project: [["tasks", "Tasks"], ["chat", "Chat"], ["files", "Files and Links"], ["uploads", "File Uploads"], ["meetings", "Meetings"], ["findtime", "Find a Time"], ["boards", "Shared Whiteboards and Maps"]]
   };
   // Pro group features, in the same list with a PRO badge
   const GXFEAT = {
@@ -41341,6 +41496,37 @@ hook("boot", boot);
   const PROSEC = new Set(["weak", "challenge"]);
   const proSecOk = g => { try { return gxOn(g); } catch (e) { return true; } };
   const featOn = (g, k) => !hiddenOf(g).has(k) && (!PROSEC.has(k) || proSecOk(g));
+  // A new group starts with the core of its kind turned on. The rest waits in Edit > Features.
+  // Study: decks, quizzes, sessions, Study Together and chat (and deadlines when it's for a course). Project: everything free is on
+  // (if Meetings is turned off, Find a Time moves to Overview).
+  const GDEF_OFF = {study: ["qa", "deadlines", "findtime", "boards"], project: []};
+  const defaultHidden = (kind, course) => GDEF_OFF[kind === "project" ? "project" : "study"].filter(k => !(k === "deadlines" && course));
+  // A week after a lean new group gets its second member, the owner's next action there shows what else it can turn on (once)
+  const LEANK = () => "studyboard:grpLean:" + myId();
+  const leanAll = () => { try { return JSON.parse(localStorage.getItem(LEANK()) || "{}") || {}; } catch (e) { return {}; } };
+  const leanSet = (gid, v) => { const x = leanAll(); if (v) x[gid] = v; else delete x[gid]; try { localStorage.setItem(LEANK(), JSON.stringify(x)); } catch (e) {} };
+  function moreTipDue(g){
+    const mark = g && leanAll()[g.id];
+    if (!mark || mark.shown || !isOwner(g)) return null;
+    const off = GFEAT[isProj(g) ? "project" : "study"].filter(([k]) => hiddenOf(g).has(k));
+    if (!off.length) { leanSet(g.id, null); return null; }
+    const second = (S.members[g.id] || []).map(m => ts(m.joined_at)).filter(Boolean).sort((a, b) => a - b)[1];
+    return second && Date.now() - second >= 7 * 864e5 ? off : null;
+  }
+  function moreTipSheet(g, off){
+    leanSet(g.id, Object.assign({}, leanAll()[g.id], {shown: Date.now()}));
+    const proj = isProj(g);
+    openSheet(`<div class="sheet grp-more-tip">${head(proj ? "Add More to Your Project" : "Add More to Your Group")}<div class="sheet-body">
+      <p style="margin:0 0 8px">${esc(g.name)} started with just the basics. Now that your ${proj ? "team" : "group"} is up and running, you can turn on more:</p>
+      <ul class="gk-kind-feats">${off.map(([, l]) => `<li>${esc(l)}</li>`).join("")}</ul>
+      <p class="mini" style="margin:8px 0 0">Only you can change this, in Edit under Features. You can turn anything off again later.</p></div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" data-act="grp-more-feats" data-id="${esc(g.id)}">Choose Features</button></div></div>`);
+  }
+  document.addEventListener("click", e => {
+    const el = e.target.closest && e.target.closest("#grpDetail [data-act]"), gid = ui.grp;
+    if (!el || !gid) return;
+    setTimeout(() => { if (dlg.open || ui.grp !== gid) return; const g = groupOf(gid), off = moreTipDue(g); if (off) moreTipSheet(g, off); }, 500);
+  });
   // Shared tab: whiteboards and concept maps, and how many more the group can share (3, or 10 in a Pro group: the server's count)
   const ROOM = {};
   function roomLine(g){
@@ -42190,7 +42376,7 @@ hook("boot", boot);
 </li>`; };
     const DOT = {todo: "#8A94A6", doing: "#2C55D6", done: "#1E9E74"};
     const col = (k, label, list, empty) => `<section class="kb-col k-${k}" data-kbcol="${k}" aria-label="${label}, ${list.length}" style="--sc:${DOT[k]}"><h4><span class="sd" aria-hidden="true"></span>${label}<small>${list.length}</small></h4><ul>${list.map(card).join("") || `<li class="kb-none">${empty}</li>`}</ul></section>`;
-    return `<div class="kb" role="group" aria-label="Task board. Drag a card to another column to change its status.">${col("todo", "To Do", cols.todo, "Nothing waiting")}${col("doing", "In Progress", cols.doing, "Nobody is working on anything")}${col("done", "Done", cols.done, "Nothing finished yet")}</div>`;
+    return `<div class="kb" role="group" aria-label="Task board. Drag a card to another column to change its status.">${col("todo", "To Do", cols.todo, "Nothing waiting")}${col("doing", "In Progress", cols.doing, "Nobody is working on anything")}${col("done", "Complete", cols.done, "Nothing finished yet")}</div>`;
   }
 
   /* Q&A board (study groups) */
@@ -42410,10 +42596,10 @@ hook("boot", boot);
 
   /* Project Tasks (groups.sql 1.13) */
   const PT_ICON = gi('<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M7.5 9.5l1.5 1.5 2.5-3M7.5 15.5l1.5 1.5 2.5-3M14 10h3.5M14 16h3.5"/>');
-  const PT_FILTERS = [["all", "All"], ["mine", "Mine"], ["unassigned", "Unassigned"], ["overdue", "Overdue"], ["done", "Done"]];
+  const PT_FILTERS = [["all", "All"], ["mine", "Mine"], ["unassigned", "Unassigned"], ["overdue", "Overdue"], ["done", "Complete"]];
   const PT_BFILTERS = [["all", "All"], ["mine", "Mine"], ["unassigned", "Unassigned"]];
   const PT_PRIO = [["", "None"], ["low", "Low"], ["med", "Medium"], ["high", "High"], ["urgent", "Urgent"]];
-  const PT_STATUS = [["todo", "To Do"], ["doing", "In Progress"], ["review", "In Review"], ["done", "Done"]];
+  const PT_STATUS = [["todo", "To Do"], ["doing", "In Progress"], ["review", "In Review"], ["done", "Complete"]];
   const ptInit = gid => (S.pt[gid] = S.pt[gid] || {ok: false, lists: [], tasks: [], filter: "all", list: "", arch: false, draft: {title: "", who: "", due: ""}, view: "list", busy: false, err: "", setup: false});
   const ptX = gid => { const x = S.pt[gid]; return x && x.ok ? x : null; };
   const ptTaskOf = id => { for (const k in S.pt) { const t = (S.pt[k].tasks || []).find(x => x.id === id); if (t) return t; } return null; };
@@ -42433,7 +42619,7 @@ hook("boot", boot);
     const me = myId(), done = t.status === "done", late = !done && GTL.due(t.due_at, today).late, ms = S.members[g.id] || [];
     const who = t.assignee_id && ms.some(m => m.user_id === t.assignee_id) ? t.assignee_id : "";
     const chip = who ? `<span class="pt-who">${av(mName(g.id, who), who)}<span>${esc(who === me ? "You" : mName(g.id, who))}</span></span>` : `<span class="pt-who none">Unassigned</span>`;
-    const mini = done ? `Done${t.completed_by ? " by " + esc(ptWho(g.id, t.completed_by)) : ""}` : "";
+    const mini = done ? `Completed${t.completed_by ? " by " + esc(ptWho(g.id, t.completed_by)) : ""}` : "";
     const btns = (!done && !who ? `<button type="button" class="btn small" data-act="grp-pt-claim" data-id="${esc(t.id)}">Claim This</button>` : "");
     const pend = t._out || outPend(g.id, o => o.task === t.id);
     return `<li class="pt-task${done ? " is-done" : ""}${late ? " is-late" : ""}${t._tmp ? " is-saving" : ""}${pend ? " is-pending" : ""}" data-id="${esc(t.id)}"${t._tmp ? ' aria-busy="true"' : ""}>
@@ -42886,19 +43072,22 @@ hook("boot", boot);
     d.started = true;
     sbHaptic("lift");
     const r = d.el.getBoundingClientRect(), gh = d.el.cloneNode(true);
-    d.dx = d.x - r.left; d.dy = d.y - r.top;
+    d.dx = d.x - r.left; d.dy = d.y - r.top; d.gl = r.left; d.gt = r.top;
     gh.className += " kb-ghost"; gh.removeAttribute("data-id"); gh.setAttribute("aria-hidden", "true"); gh.style.width = r.width + "px"; gh.style.minWidth = r.width + "px"; gh.style.boxSizing = "border-box"; gh.style.left = r.left + "px"; gh.style.top = r.top + "px";
-    document.body.appendChild(gh); d.ghost = gh; d.el.classList.add("kb-lifted");
+    document.body.appendChild(gh); d.ghost = gh;
+    // as on the Task Board: the card leaves a gap where it will land, which moves as it's carried and the other cards make room
+    const ph = document.createElement("li"); ph.className = "kb-ph sm-skip"; ph.setAttribute("aria-hidden", "true"); ph.style.height = r.height + "px";
+    d.el.after(ph); d.el.classList.add("kb-lifted"); d.ph = ph; d.hCol = d.el.closest(".kb-col");
     const kb = d.el.closest(".kb"); if (kb) kb.classList.add("kb-dragging");
     kbTick();
   }
   function kbCol(x, y){ const u = document.elementFromPoint(x, y), c = u && u.closest && u.closest("#grpPT .kb-col"); return c || null; }
   function kbTick(){
     const d = kbDrag; if (!d || !d.started) return;
-    d.ghost.style.transform = `translate(${d.x - d.dx - parseFloat(d.ghost.style.left)}px, ${d.y - d.dy - parseFloat(d.ghost.style.top)}px) rotate(2deg)`;
+    d.ghost.style.translate = (d.x - d.dx - d.gl) + "px " + (d.y - d.dy - d.gt) + "px";
     const c = kbCol(d.x, d.y);
     $$("#grpPT .kb-col.over").forEach(k => { if (k !== c) k.classList.remove("over"); });
-    if (c) c.classList.add("over");
+    if (c) { c.classList.add("over"); if (d.hCol && d.hCol !== c) sbHaptic("tick"); d.hCol = c; kbPlace(d, c); }
     kbEdge(d, c);
     d.raf = requestAnimationFrame(kbTick);
   }
@@ -42918,17 +43107,68 @@ hook("boot", boot);
     const j = Math.max(0, Math.min(xs.length - 1, i + dir)); d.edgeAt = now;
     if (j !== i) { b._goTo = xs[j]; boardGo(b, xs[j]); d.edgeN++; }
   }
+  /* Motion, the same as the Task Board's (01-events.js bfPlay, bfLanded): cards that change places slide there, and on a drop the
+     card glides from the finger into its slot */
+  const KB_EASE = "cubic-bezier(.2,.8,.2,1)";
+  const kbStill = () => (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) || (window.SBMotion && SBMotion.noParticles && SBMotion.noParticles());
+  const kbCards = () => [...document.querySelectorAll("#grpPT .kb-card[data-id]:not(.kb-lifted)")];
+  function kbRects(){ const m = new Map(); if (kbStill()) return m; kbCards().forEach(c => { const r = c.getBoundingClientRect(); if (r.width) m.set(c.dataset.id, r); }); return m; }
+  function kbSlide(before, skip){
+    if (!before.size) return;
+    kbCards().forEach(c => {
+      const a = before.get(c.dataset.id); if (!a || c.dataset.id === skip || !c.animate) return;
+      const b = c.getBoundingClientRect(); if (!b.width) return;
+      const dx = a.left - b.left, dy = a.top - b.top; if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      c.animate([{transform: `translate(${dx}px,${dy}px)`}, {transform: "none"}], {duration: 260, easing: KB_EASE});
+    });
+  }
+  // The column's own order (GTL.order) decides where a card goes, so the gap opens where the card will really land
+  const kbTo = (d, col) => col === "doing" ? (d.from === "doing" || d.from === "review" ? d.from : "doing") : col;
+  function kbPlace(d, c){
+    const x = ptX(ui.grp), list = c.querySelector("ul"); if (!x || !list || !d.ph) return;
+    const col = c.dataset.kbcol, moved = x.tasks.map(t => t.id === d.id ? Object.assign({}, t, {status: kbTo(d, col)}) : t);
+    const order = (GK.board(moved)[col] || []).map(t => t.id), at = order.indexOf(d.id); if (at < 0) return;
+    const others = [...list.querySelectorAll(":scope > .kb-card[data-id]")].filter(n => n !== d.el), before = others[at] || null;
+    const next = n => { let m = n.nextElementSibling; while (m && m === d.el) m = m.nextElementSibling; return m; };
+    if (d.ph.parentNode === list && (before ? next(d.ph) === before : !next(d.ph) || !next(d.ph).matches(".kb-card[data-id]"))) return;
+    const was = kbRects();
+    if (before) list.insertBefore(d.ph, before); else list.appendChild(d.ph);
+    list.querySelectorAll(":scope > .kb-none").forEach(n => { n.hidden = true; });
+    if (d.lastList && d.lastList !== list && !d.lastList.querySelector(".kb-card[data-id]:not(.kb-lifted)")) d.lastList.querySelectorAll(":scope > .kb-none").forEach(n => { n.hidden = false; });
+    d.lastList = list;
+    kbSlide(was);
+    if (d.ph.animate && was.size) d.ph.animate([{opacity: 0, transform: "scaleY(.6)"}, {opacity: 1, transform: "none"}], {duration: 180, easing: KB_EASE});
+  }
+  function kbLand(id, ghost, before){
+    const gr = ghost && ghost.isConnected ? ghost.getBoundingClientRect() : null;
+    kbSlide(before, id);
+    if (ghost) ghost.remove();
+    const el = document.querySelector(`#grpPT .kb-card[data-id="${CSS.escape(id)}"]`);
+    if (!el || !gr || !el.animate || kbStill()) return;
+    const f = el.getBoundingClientRect(); if (!f.width) return;
+    const dx = gr.left + gr.width / 2 - (f.left + f.width / 2), dy = gr.top + gr.height / 2 - (f.top + f.height / 2);
+    el.style.zIndex = 5; el.style.position = el.style.position || "relative";
+    const a = el.animate([{transform: `translate(${dx}px,${dy}px) rotate(2deg) scale(1.03)`, boxShadow: "0 14px 30px rgba(0,0,0,.28)"}, {transform: "none", boxShadow: getComputedStyle(el).boxShadow}],
+      {duration: Math.round(Math.min(420, 220 + Math.hypot(dx, dy) * 0.35)), easing: "cubic-bezier(.22,.9,.25,1)"});
+    a.onfinish = a.oncancel = () => { el.style.zIndex = ""; if (el.style.position === "relative") el.style.position = ""; };
+  }
   function kbEnd(ok){
     const d = kbDrag; if (!d) return; clearTimeout(d.timer); cancelAnimationFrame(d.raf);
     if (!d.started) { kbDrag = null; return; }
-    const c = ok ? kbCol(d.x, d.y) : null, to = c ? c.dataset.kbcol : "";
-    if (d.ghost) d.ghost.remove(); d.el.classList.remove("kb-lifted");
+    // it lands where its gap is (as on the Task Board), so a drop between columns or just past one still goes where it showed
+    const c = ok ? ((d.ph && d.ph.closest("#grpPT .kb-col")) || kbCol(d.x, d.y)) : null, col = c ? c.dataset.kbcol : "", to = col ? kbTo(d, col) : "";
+    if (ok) sbHaptic("drop", {force: true});
+    const before = kbRects();
+    if (d.ph) d.ph.remove(); d.el.classList.remove("kb-lifted");
+    if (d.lastList) d.lastList.querySelectorAll(":scope > .kb-none").forEach(n => { n.hidden = false; });
     $$("#grpPT .kb-col.over").forEach(k => k.classList.remove("over")); const kb = d.el.closest(".kb"); if (kb) kb.classList.remove("kb-dragging");
     d.justDragged = true; kbDrag = d; setTimeout(() => { if (kbDrag === d) kbDrag = null; }, 350);
     d.started = false;
     const g = groupOf(ui.grp);
+    // the board redraws at once (ptMutate, then swapPT), then the card glides from where it was let go into its new slot
     if (g && to && to !== d.from && PT_STATUS.some(k => k[0] === to)) ptMutate(g.id, d.id, {status: to});
     else if (g && d.dirty) ptRefresh(g.id);
+    kbLand(d.id, d.ghost, before);
   }
   document.addEventListener("pointermove", e => {
     const d = kbDrag; if (!d || d.justDragged || e.pointerId !== d.pid) return;
@@ -43411,12 +43651,12 @@ hook("boot", boot);
 
   // What each kind of group comes with, shown when you choose one so the difference is clear
   const KIND_INFO = {
-    study: {lead: "Learn together. Share what you study and keep each other going.", feats: ["Share decks and quizzes, and see who scores highest in a Quiz Battle", "Propose study sessions and see who is coming", "A weekly challenge with daily check-ins", "Ask questions and mark the answer that helped", "Share the cards you keep missing and see which ones trip up the group"]},
-    project: {lead: "Get a piece of work finished as a team, on time, with a fair split.", feats: ["A countdown to the due date, a progress bar and what is behind", "A task board with owners and due dates, or a plan worked back from the due date", "Pick your part: Lead, Researcher, Editor, Presenter, Designer or a role of your own", "Shared files and links, and meeting notes whose action items become tasks"]}
+    study: {lead: "Learn together. Share what you study and keep each other going.", feats: ["Share decks and practice quizzes so everyone can study them", "Propose study sessions and see who is coming, or study together right now", "Chat with the group", "Your course's deadlines, when the group is for a course"], more: "Add questions and answers, whiteboards and more any time in Edit."},
+    project: {lead: "Get a piece of work finished as a team, on time, with a fair split.", feats: ["A countdown to the due date, a progress bar and what is behind", "A task board with owners and due dates, or a plan worked back from the due date", "Pick your part: Lead, Researcher, Editor, Presenter, Designer or a role of your own", "Shared files and links, and a team chat", "Meetings with notes, and Find a Time to pick a time that works for everyone", "Shared whiteboards, concept maps and presentations"], more: "Turn off anything your team doesn't need any time in Edit."}
   };
   const kindPreview = k => `<div class="gk-kind-note grp-kind-note" data-for="${k}"${k === "study" ? "" : " hidden"}><p class="gk-kind-lead">${esc(KIND_INFO[k].lead)}</p>
-      <div class="gk-kind-tabs" aria-label="Tabs you get">${GK.tabsFor(k).map(t => `<span>${esc(t[1])}</span>`).join("")}</div>
-      <ul class="gk-kind-feats">${KIND_INFO[k].feats.map(f => `<li>${esc(f)}</li>`).join("")}</ul></div>`;
+      <div class="gk-kind-tabs" aria-label="Tabs you start with">${GK.tabsFor(k).filter(([t]) => !GDEF_OFF[k].includes(t) && !PROSEC.has(t)).map(t => `<span>${esc(t[1])}</span>`).join("")}</div>
+      <ul class="gk-kind-feats">${KIND_INFO[k].feats.map(f => `<li>${esc(f)}</li>`).join("")}</ul><p class="mini" style="margin:6px 0 0">${esc(KIND_INFO[k].more)}</p></div>`;
   function newGroupSheet(g){
     const edit = !!g, proj = edit && isProj(g);
     const opts = coursesArr().map(c => `<option value="${esc(courseLabel(c))}">${esc(c.name)}</option>`).join("");
@@ -43485,7 +43725,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
           } else if (goal) { try { await api.updateGroup(gid, {weekly_goal: goal}); } catch(e) {} }
           if (gcolor) { try { await api.updateGroup(gid, {color: gcolor}); } catch(e) {} }
           if (icon) { try { await setGroupIcon({id: gid}, icon); } catch(e) { note = ` The icon couldn't be saved. ${e.message}`; } }
-          if (tpl && tpl.kind === kind && (tpl.hidden || []).length) { try { await api.updateGroup(gid, {hidden_features: tpl.hidden.filter(k => GFEAT[kind].some(x => x[0] === k))}); } catch(e) {} }
+          const fromTpl = !!tpl && tpl.kind === kind, hid = fromTpl ? (tpl.hidden || []).filter(k => GFEAT[kind].some(x => x[0] === k)) : defaultHidden(kind, course);
+          if (hid.length) { try { await api.updateGroup(gid, {hidden_features: hid}); if (!fromTpl) leanSet(gid, {at: Date.now()}); } catch(e) {} }
           if (dlg.open) dlg.close(); S.groups = null; ui.tab = "groups"; ui.grp = gid; render(); await loadGroups();
           if (tpl && tpl.kind === "project" && kind === "project" && (tpl.tasks || []).length) tplTasksWhenReady(gid, tpl.id);
           askColorSoon(gid); toast(`${name} is ready. Invite your ${kind === "project" ? "team" : "classmates"}.${note}`, null, {label: "Invite", fn: () => inviteSheet(groupOf(gid))});
@@ -43721,6 +43962,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
       case "grp-signup": if (dlg.open) dlg.close(); setTimeout(() => { if (typeof sb !== "undefined" && sb) sbSignInSheet("signup"); else sbAsk(); }, 30); return true;
       case "grp-new": if (needOnline("Study Groups Need a Free Account")) newGroupSheet(null); return true;
       case "grp-edit": if (g && isOwner(g)) newGroupSheet(g); return true;
+      case "grp-more-feats": { const gg = groupOf(id); if (!gg || !isOwner(gg)) return true; newGroupSheet(gg); setTimeout(() => { const f = dlg.querySelector(".grp-feats"); if (f) f.scrollIntoView({block: "start", behavior: "smooth"}); }, 60); return true; }
       case "grp-invite": inviteSheet(groupOf(id) || g); return true;
       case "grp-leave": if (g) confirmSheet(`Leave ${g.name}?`, `You'll stop seeing its decks, quizzes, sessions and messages. Anything you added to your own board or flashcards stays. ${isHub(g) ? "You can join again from the course's page." : "You can rejoin with the invite code."}`, "Leave Group", async () => {
         try { await api.removeMember(g.id, myId()); S.groups = (S.groups || []).filter(x => x.id !== g.id); ui.grp = null; unsubscribe(); render(); toast(`You left ${g.name}`); } catch(e) { toast(e.message); } }); return true;
@@ -44606,12 +44848,12 @@ ${kindPreview("study")}${kindPreview("project")}`;
   /* Where it all shows */
   function gxPane(g, k){
     const proj0 = isProj(g);
-    const ftSec = (k === "meetings" || (!proj0 && k === "sessions")) ? (() => { const proj = proj0; return featOn(g, "findtime") ? `<section class="grp-sec" id="gxFind">${secHead(gi('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M12 13v3l2 1"/>'), "Find a Time", null, `<button type="button" class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>`)}<p class="grp-none">${proj ? "See when every teammate is free and pick a meeting time that works for all of you." : "See when everyone is free and pick a time to study together."}</p></section>` : ""; })() : "";
+    const ftSec = (k === "meetings" || (!proj0 && k === "sessions") || (proj0 && k === "overview" && !featOn(g, "meetings"))) ? (() => { const proj = proj0; return featOn(g, "findtime") ? `<section class="grp-sec" id="gxFind">${secHead(gi('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M12 13v3l2 1"/>'), "Find a Time", null, `<button type="button" class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>`)}<p class="grp-none">${proj ? "See when every teammate is free and pick a meeting time that works for all of you." : "See when everyone is free and pick a time to study together."}</p></section>` : ""; })() : "";
     // Group Uploads work in every group project: each file counts in its uploader's own storage
     if (!gxOn(g)) return k === "members" ? `<div id="gxPro">${gxProBox(g)}</div>` : proj0 && k === "files" ? (featOn(g, "uploads") ? gxUploadsHtml(g) : "") : ftSec;
     const proj = isProj(g);
     if (k === "members") return `<div id="gxPro">${gxProBox(g)}</div>`;
-    if (proj && k === "overview") return `<div id="gxOver" class="gx-over">${gxTeamCard(g)}<div class="gx-tools">${featOn(g, "split") ? `<button type="button" class="btn small" data-act="gx-split" data-id="${esc(g.id)}">Split the Work</button>` : ""}${featOn(g, "report") ? `<button type="button" class="btn small" data-act="gx-report" data-id="${esc(g.id)}">Contribution Report</button>` : ""}<button type="button" class="btn small" data-act="gx-tpl-save" data-id="${esc(g.id)}">Save as Template</button></div></div>`;
+    if (proj && k === "overview") return ftSec + `<div id="gxOver" class="gx-over">${gxTeamCard(g)}<div class="gx-tools">${featOn(g, "split") ? `<button type="button" class="btn small" data-act="gx-split" data-id="${esc(g.id)}">Split the Work</button>` : ""}${featOn(g, "report") ? `<button type="button" class="btn small" data-act="gx-report" data-id="${esc(g.id)}">Contribution Report</button>` : ""}<button type="button" class="btn small" data-act="gx-tpl-save" data-id="${esc(g.id)}">Save as Template</button></div></div>`;
     if (proj && k === "tasks") return `<div id="gxTasks" class="gx-tools">${featOn(g, "rubric") ? `<button type="button" class="btn small" data-act="gx-rubric" data-id="${esc(g.id)}">Rubric Checklist</button>` : ""}${featOn(g, "split") ? `<button type="button" class="btn small" data-act="gx-split" data-id="${esc(g.id)}">Split the Work</button>` : ""}<button type="button" class="btn small" data-act="gx-tpl" data-id="${esc(g.id)}">Start From a Template</button></div>`;
     if (proj && k === "files") return featOn(g, "uploads") ? gxUploadsHtml(g) : "";
     if (k === "meetings" || (!proj && k === "sessions")) return ftSec + (proj || !featOn(g, "livequiz") ? "" : lqHtml(g));
@@ -44939,10 +45181,11 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       <div class="sheet-foot"><button type="button" class="btn" id="bdLater">Sign Out</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit id="bdSave">Continue</button></div></form>`, fd => {
       const iso = bdayOf(fd); if (!iso) { $("#bdMsg").textContent = "Enter your birthday."; return false; }
       answered = true;
-      if (refused() || yearsOld(iso) < 13) { closeUnderage(); return false; }
+      // (the check that asked is told no: left waiting, it held every later check, so publishing again showed nothing)
+      if (refused() || yearsOld(iso) < 13) { if (then) then(0); closeUnderage(); return false; }
       const b = $("#bdSave"); if (b) b.disabled = true;
       call("set_birthdate", {p_date: iso}).then(age => { ageKeep("ok"); if (dlg.open) dlg.close(); if (then) setTimeout(() => then(Number(age)), 0); })
-        .catch(e => { if (isUnder13(e)) { closeUnderage(); return; } answered = false; if (b) b.disabled = false; $("#bdMsg").textContent = rpcErr(e); });
+        .catch(e => { if (isUnder13(e)) { if (then) then(0); closeUnderage(); return; } answered = false; if (b) b.disabled = false; $("#bdMsg").textContent = rpcErr(e); });
       return false;
     });
     const form = dlg.querySelector("#ageAsk");
@@ -44993,7 +45236,10 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     if (ageCached() === "ok") return Promise.resolve(true);
     if (gateRun && gateFor === u.id) return gateRun;
     gateFor = u.id;
-    return (gateRun = new Promise(r => gate(r)));
+    // (only while it runs: kept after, an answer of "can't tell now" was never asked again, nor a birthday that went missing)
+    const run = gateRun = new Promise(r => gate(r));
+    run.then(() => { if (gateRun === run) gateRun = null; });
+    return run;
   }
   // Publishing needs it too (an account that hasn't been asked yet, say it was offline when it signed in)
   function ensureAge(then){ ageReady().then(ok => { if (ok) then(); }); }
@@ -45067,10 +45313,10 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // What the Add box holds: a friend link or code, a username, or neither (usernames never have a dash, codes always do)
     function parseAdd(s){
       const v = String(s || "").trim();
-      if (!v) return {kind: "bad", msg: "Type a friend's @username, or paste their friend link."};
+      if (!v) return {kind: "bad", msg: "Type a friend's @username or their friend code."};
       const code = codeOf(v);
       if (code) return {kind: "code", code};
-      if (/[?&/]/.test(v)) return {kind: "bad", msg: "That link isn't a friend link. Ask them to send it again."};
+      if (/[?&/]/.test(v)) return {kind: "bad", msg: "That isn't a friend code. Ask them for the code in their Friends, like ABCD-1234."};
       const name = v.replace(/^@/, "");
       if (!/^[A-Za-z][A-Za-z0-9_.]{2,19}$/.test(name)) return {kind: "bad", msg: "Type their whole username, like @sam.lee."};
       return {kind: "name", name};
@@ -45216,20 +45462,20 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   function bodyHtml(){
     if (S.setup) return `<p class="frd-msg bad" role="alert">${esc(S.err)}</p>`;
     const L = S.lists, link = linkOf(S.code);
-    const incoming = L.incoming.map(r => row(r, esc(r.via === "link" ? "Used your friend link · " + FRIENDS.ago(r.since) : "Asked " + FRIENDS.ago(r.since)),
+    const incoming = L.incoming.map(r => row(r, esc(r.via === "link" ? "Used your friend code · " + FRIENDS.ago(r.since) : "Asked " + FRIENDS.ago(r.since)),
       `<button type="button" class="btn small primary" data-act="frd-accept" data-id="${esc(r.user_id)}">Accept</button><button type="button" class="btn small" data-act="frd-decline" data-id="${esc(r.user_id)}">Decline</button>`)).join("");
     const friends = L.friends.map(r => row(r, "", `<details class="grp-more g2-mm frd-more"><summary class="g2-dots" aria-label="More for ${esc(r.display_name || "this friend")}">⋯</summary><div class="grp-menu">
       <button type="button" class="btn" data-act="frd-remove" data-id="${esc(r.user_id)}">Remove Friend</button><button type="button" class="btn" data-act="frd-block" data-id="${esc(r.user_id)}">Block</button></div></details>`)).join("");
     const sent = L.sent.map(r => row(r, esc("Waiting · asked " + FRIENDS.ago(r.since)), `<button type="button" class="btn small" data-act="frd-cancel" data-id="${esc(r.user_id)}">Cancel</button>`)).join("");
     return `${S.err ? `<p class="frd-msg bad" role="alert">${esc(S.err)}</p>` : ""}
-      <section class="frd-link" aria-labelledby="frdLinkT"><h3 class="fsec" id="frdLinkT">Your Friend Link</h3>
-        <p class="mini">Send it to someone you study with. They'll ask to be your friend, and you choose whether to accept.</p>
-        ${S.code ? `<div class="frd-link-row"><code class="frd-code">${esc(link || S.code)}</code></div>
-        <div class="row-actions"><button type="button" class="btn small primary" data-act="frd-share">${!link ? "Copy Code" : navigator.share ? "Share Link" : "Copy Link"}</button><button type="button" class="btn small" data-act="frd-qr" aria-expanded="${S.qr}">${S.qr ? "Hide QR Code" : "Show QR Code"}</button><button type="button" class="link-btn" data-act="frd-newlink">Make a New Link</button></div>
-        ${S.qr && link && typeof QR !== "undefined" ? `<div class="frd-qr">${QR.svg(link, "QR code for your friend link")}<p class="mini">Scan it with a phone camera.</p></div>` : ""}`
-        : `<p class="mini"><span class="ai-spin" aria-hidden="true"></span> Getting your link…</p>`}</section>
+      <section class="frd-link" aria-labelledby="frdLinkT"><h3 class="fsec" id="frdLinkT">Your Friend Code</h3>
+        <p class="mini">Give it to someone you study with. They type it in Add a Friend, then you choose whether to accept.</p>
+        ${S.code ? `<div class="frd-link-row"><code class="frd-code frd-code-big" aria-label="Your friend code: ${esc(S.code.split("").join(" "))}">${esc(S.code)}</code></div>
+        <div class="row-actions"><button type="button" class="btn small primary" data-act="frd-copy">Copy Code</button>${link && (navigator.share || (window.SBGROUPS && SBGROUPS.share && SBGROUPS.share.sendText)) ? `<button type="button" class="btn small" data-act="frd-share">Share</button>` : ""}<button type="button" class="btn small" data-act="frd-qr" aria-expanded="${S.qr}">${S.qr ? "Hide QR Code" : "Show QR Code"}</button><button type="button" class="link-btn" data-act="frd-newlink">Make a New Code</button></div>
+        ${S.qr && link && typeof QR !== "undefined" ? `<div class="frd-qr">${QR.svg(link, "QR code with your friend code")}<p class="mini">Scan it with a phone camera.</p></div>` : ""}`
+        : `<p class="mini"><span class="ai-spin" aria-hidden="true"></span> Getting your code…</p>`}</section>
       ${L.incoming.length ? sec("Requests", L.incoming.length, incoming) : ""}
-      ${sec("Friends", L.friends.length, friends || `<li class="frd-empty mini">${S.rows == null ? "Loading…" : "No friends yet. Add someone by their @username, or send them your friend link."}</li>`)}
+      ${sec("Friends", L.friends.length, friends || `<li class="frd-empty mini">${S.rows == null ? "Loading…" : "No friends yet. Add someone by their @username or friend code, or give them yours."}</li>`)}
       ${L.sent.length ? sec("Sent", L.sent.length, sent) : ""}
       <p class="hint-line">Friends see your display name and @username. Nobody can search for you: they need your exact username or your link.</p>`;
   }
@@ -45246,14 +45492,14 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     if (!live()) { toast(inPreview() ? "Friends work on the Studyboard website and in the app." : "Sign in to your free Studyboard account to add friends."); return; }
     S.msg = ""; S.msgBad = false;
     openSheet(`<form class="sheet frd-sheet" id="frdSheet">${head("Friends")}<div class="sheet-body">
-      <label class="f"><span class="lh">Add a Friend</span><span class="frd-add"><input type="text" name="who" id="frdWho" maxlength="300" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@username or friend link" value="${esc(prefill || "")}" data-noenter><button type="submit" class="btn primary" data-submit id="frdGo">Add</button></span></label>
+      <label class="f"><span class="lh">Add a Friend</span><span class="frd-add"><input type="text" name="who" id="frdWho" maxlength="300" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@username or friend code" value="${esc(prefill || "")}" data-noenter><button type="submit" class="btn primary" data-submit id="frdGo">Add</button></span></label>
       <p class="frd-msg" id="frdMsg" role="status" aria-live="polite"></p>
       <div id="frdBody">${bodyHtml()}</div></div></form>`, fd => { add(String(fd.get("who") || "")); return false; });
     load(true);
     if (!S.code) ensureCode();
   }
   async function ensureCode(fresh){
-    try { if (!(await ready())) return; S.code = String(await api.code(fresh) || ""); drawSheet(); if (fresh) toast("Your old friend link no longer works."); }
+    try { if (!(await ready())) return; S.code = String(await api.code(fresh) || ""); drawSheet(); if (fresh) toast("Your old friend code no longer works."); }
     catch (e) { if (e.setup) { S.setup = true; S.err = e.message; } else say(e.message, true); drawSheet(); }
   }
   async function add(raw){
@@ -45281,12 +45527,12 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     try { pv = await api.preview(code); } catch (e) { err = e.message; }
     if (!dlg.open || !dlg.querySelector("#frdLinkSheet")) return;
     if (!pv) {
-      openSheet(`<div class="sheet" id="frdLinkSheet">${head("Add a Friend")}<div class="sheet-body"><p style="margin:0" role="alert">${esc(err || "That friend link isn't working anymore. Ask them to send you a new one.")}</p></div>
+      openSheet(`<div class="sheet" id="frdLinkSheet">${head("Add a Friend")}<div class="sheet-body"><p style="margin:0" role="alert">${esc(err || "That friend code isn't working anymore. Ask them for their current code.")}</p></div>
         <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">OK</button></div></div>`);
       return;
     }
     const name = esc(pv.display_name || "Classmate"), un = pv.username ? `<span class="mini">@${esc(pv.username)}</span>` : "";
-    const say2 = {self: "This is your own friend link. Send it to someone you study with.", friends: `You and ${name} are already friends.`,
+    const say2 = {self: "This is your own friend code. Give it to someone you study with.", friends: `You and ${name} are already friends.`,
       asked: `You've asked ${name} to be friends. They'll see it in their Friends.`, asked_you: `${name} asked to be your friend.`}[pv.state];
     const can = pv.state === "none" || pv.state === "asked_you";
     openSheet(`<div class="sheet" id="frdLinkSheet">${head("Add a Friend")}<div class="sheet-body">
@@ -45330,15 +45576,20 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
           api.block(id).then(() => { toast(`Blocked ${nm}.`); S.at = 0; setTimeout(() => openFriends(), 60); }, e => toast(e.message));
         });
         return true;
+      // the code itself, to paste or read out; Share sends it in a message (with a link that opens it, for whoever's on a phone)
+      case "frd-copy": {
+        const G = window.SBGROUPS && SBGROUPS.share;
+        if (G && G.copyText) G.copyText(S.code, "Code copied. They type it in Friends, Add a Friend."); else navigator.clipboard.writeText(S.code).then(() => toast("Code copied"), () => {});
+        return true;
+      }
       case "frd-share": {
-        const link = linkOf(S.code), G = window.SBGROUPS && SBGROUPS.share, txt = "Add me as a friend on Studyboard";
-        if (!link) { if (G && G.copyText) G.copyText(S.code, "Code copied. They can type it in Friends > Add a Friend."); return true; }
-        if (G && G.sendText) G.sendText("Studyboard Friend Link", txt, link); else navigator.clipboard.writeText(link).then(() => toast("Copied"), () => {});
+        const link = linkOf(S.code), G = window.SBGROUPS && SBGROUPS.share, txt = `Add me as a friend on Studyboard. My friend code is ${S.code}`;
+        if (G && G.sendText) G.sendText("Studyboard Friend Code", txt, link); else navigator.clipboard.writeText(`${txt}`).then(() => toast("Copied"), () => {});
         return true;
       }
       case "frd-qr": S.qr = !S.qr; drawSheet(); return true;
       case "frd-newlink":
-        confirmSheet("Make a New Link?", "Your current friend link and QR code stop working. Friends you already have stay your friends.", "Make a New Link", () => { setTimeout(() => { openFriends(); ensureCode(true); }, 60); });
+        confirmSheet("Make a New Code?", "Your current friend code and QR code stop working. Friends you already have stay your friends.", "Make a New Code", () => { setTimeout(() => { openFriends(); ensureCode(true); }, 60); });
         return true;
       case "frd-link-ask": busy(async () => {
         const r = await api.askCode(id);
@@ -45361,7 +45612,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     if (!live()) return "";
     const L = S.lists;
     if (!FRIENDS.showCard({live: true, loaded: S.rows != null && !S.err, hidden: cardHidden(), friends: L.friends.length, incoming: L.incoming.length, sent: L.sent.length})) return "";
-    return `<section class="frd-card" aria-labelledby="frdCardT"><div><b id="frdCardT">Studying With Someone?</b><span>Send them your friend link. Once you're friends, you'll find each other here.</span></div>
+    return `<section class="frd-card" aria-labelledby="frdCardT"><div><b id="frdCardT">Studying With Someone?</b><span>Give them your friend code. Once you're friends, you'll find each other here.</span></div>
       <div class="row-actions"><button type="button" class="btn primary small" data-act="frd-open">Add a Friend</button><button type="button" class="link-btn" data-act="frd-card-hide">Not Now</button></div></section>`;
   }
   hook("groupsHead", groupsHead);
@@ -45431,6 +45682,19 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     return r ? r.data : null;
   }
   const S = {uid: "", seen: new Set(), chan: null, busy: false, setup: false, at: 0, rows: []};
+  /* What's already been offered is kept on this device (per account), so a send shows once: put off with Later, closed with ✕,
+     Esc or a tap outside, it waits in Sent to You instead of popping up again on every reload. A send drops off once it's
+     gone from the waiting list (added, declined or past its 30 days) */
+  const seenKey = id => "studyboard:fsSeen:" + id;
+  function seenLoad(id){ try { const o = JSON.parse(localStorage.getItem(seenKey(id)) || "{}"); return new Set(Object.keys(o && typeof o === "object" ? o : {})); } catch (e) { return new Set(); } }
+  function seenSave(){
+    if (!S.uid) return;
+    try {
+      const live = new Set(S.rows.map(r => r.id)), o = {};
+      [...S.seen].filter(id => !S.rows.length || live.has(id)).slice(-300).forEach(id => { o[id] = 1; });
+      localStorage.setItem(seenKey(S.uid), JSON.stringify(o));
+    } catch (e) {}
+  }
 
   /* What goes */
   function payloadOf(kind, ref){
@@ -45491,7 +45755,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   /* Receiving */
   async function check(){
     if (!live() || S.busy || S.setup) return;
-    const id = me().id; if (S.uid !== id) { S.uid = id; S.seen = new Set(); listen(); }
+    const id = me().id; if (S.uid !== id) { S.uid = id; S.seen = seenLoad(id); listen(); }
     S.busy = true;
     try {
       const rows = await rpc("my_friend_shares");
@@ -45504,7 +45768,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // One at a time; if something else is open, a note with View instead of taking over the screen
   function offer(list){
     const r = list[0]; if (!r) return;
-    S.seen.add(r.id);
+    S.seen.add(r.id); seenSave();
     if (dlg.open) { toast(`${FS.line(r)}: ${r.title}`, null, {label: "View", fn: () => sheet(r, list.slice(1))}); return; }
     sheet(r, list.slice(1));
   }
@@ -47815,16 +48079,19 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       const marks = `<section class="gp-marks gp-d-marks"><h4 class="gp-d-h">Marks<span class="spacer"></span><button class="btn small" data-act="g-course-set" data-id="${esc(c.id)}">Weights</button></h4>
         ${ptsNote(gr)}${gr.ts.length + gr.loose.length ? `<ul class="gr-work">${gradeRows(gr.ts, null, gr.dropped)}${gradeRows(gr.loose)}</ul>${gr.loose.length ? `<p class="mini" style="margin:6px 0 0">Marks with <b>No weight yet</b> are shown, not counted, until they have a weight.</p>` : ""}` : `<p class="mini" style="margin:0">No graded work yet.</p>`}
         ${gr.unlisted > 0.5 ? `<p class="mini" style="margin:8px 0 0">Only ${fmtW(gr.wAll)} of ${esc(courseLabel(c))} is listed so far. <button class="link-btn" data-act="import-syllabus" data-course="${esc(c.id)}">Import the Syllabus</button> to fill in the rest.</p>` : ""}</section>`;
-      return `<div class="gp-drop" id="gpd-${esc(c.id)}"${ui.gpOpen && ui.gpOpen[c.id] ? "" : " hidden"}>${marks}${calc}</div>`;
+      // Where you stand: how far from your goal (and, from Grade Insights, from the next letter line). Kept here, in the course's
+      // dropdown, so each row on the list stays to its name, the share marked and one plain sentence
+      const gg = goalGap(gr);
+      const stand = `<div class="gp-stand"${gg ? "" : " hidden"}><h4 class="gp-d-h">Where You Stand</h4><div class="gp-stand-chips">${gg ? `<span class="gp-sc ${gg.gap >= 0 ? "gp-sc-ok" : "gp-sc-to"}">${esc(gg.text)}</span>` : ""}</div></div>`;
+      return `<div class="gp-drop" id="gpd-${esc(c.id)}"${ui.gpOpen && ui.gpOpen[c.id] ? "" : " hidden"}>${stand}${marks}${calc}</div>`;
     };
     const low = tn ? `<button type="button" class="gp-need" data-act="gp-toggle" data-id="${esc(tn.gr.c.id)}"><span class="gr-k">What Do I Need?</span><span class="gp-need-t">${tn.msg}</span></button>` : "";
     const rows = all.map(gr => {
       const c = gr.c, g = gr.g, L = p => letterOf(p, g.scale), cur = gr.current != null ? clampP(gr.current) : null;
-      const gg = goalGap(gr);
       return `<li class="gp-course${gr.risk ? " gr-" + gr.risk : ""}" style="--c:${esc(c.color)}">
         <button class="gp-main" data-act="g-open-course" data-id="${esc(c.id)}" aria-label="Open grades for ${esc(c.name)}">
           <span class="g2-ring gp-ring" aria-hidden="true">${courseRingHtml(c)}</span>
-          <span class="gp-who"><b class="gp-name">${esc(typeof cardName === "function" ? cardName(c.name) : c.name)}</b><span class="mini">${esc(courseLabel(c))} · ${gr.unw ? `unweighted average of ${gr.unw} ${gr.unw === 1 ? "mark" : "marks"}` : gr.ts.length ? `${fmtW(gr.wMarked)} marked` : "no graded work yet"}${gg ? ` · <b class="${gg.gap >= 0 ? "gr-ok" : ""}">${esc(gg.text)}</b>` : ""}</span></span>
+          <span class="gp-who"><b class="gp-name">${esc(typeof cardName === "function" ? cardName(c.name) : c.name)}</b><span class="mini">${esc(courseLabel(c))} · ${gr.unw ? `unweighted average of ${gr.unw} ${gr.unw === 1 ? "mark" : "marks"}` : gr.ts.length ? `${fmtW(gr.wMarked)} marked` : "no graded work yet"}</span></span>
           <span class="gp-bar" role="img" aria-label="${cur != null ? `Current grade ${fmtP(gr.current)}` : "No marks yet"}. Pass mark ${fmtP(g.pass)}${g.goal != null ? `, goal ${fmtP(g.goal)}` : ""}."><i class="gp-fill" style="width:${cur != null ? cur : 0}%"></i><i class="gp-pass" style="left:${clampP(g.pass)}%"></i>${g.goal != null ? `<i class="gp-goal" style="left:${clampP(g.goal)}%"></i>` : ""}</span>
           <span class="gp-grade">${gr.current != null ? `<b>${fmtP(gr.current)}</b>${L(gr.current) ? `<span class="c2-letter">${esc(L(gr.current))}</span>` : ""}` : `<span class="mini">Pass ${fmtP(g.pass)}</span>`}</span>
           <span class="gp-line mini">${esc(gradeLine(gr))}</span>${zeroed(gr) ? `<span class="gp-zero mini" role="note">${esc(ZERO_TXT)}</span>` : gr.risk ? riskPill(gr.risk) : ""}
@@ -49290,8 +49557,13 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
     if (gb) gb.insertAdjacentHTML("afterend", html); else if (wi) wi.insertAdjacentHTML("beforebegin", html); else if (marked) marked.insertAdjacentHTML("beforebegin", html); else card.insertAdjacentHTML("beforeend", html);
   });
   addSection("row", (gr, row) => {
-    const e = edgeOf(gr), main = row.querySelector(".gp-main .gp-who .mini");
-    if (e && main && !row.querySelector(".gi-edge-chip")) main.insertAdjacentHTML("beforeend", ` · <span class="gi-edge-chip gi-edge-${e.dir}">${esc(edgeText(e))}</span>`);
+    // in the course's dropdown, under Where You Stand (90-grades.js), not on the row itself
+    const e = edgeOf(gr), st = row.querySelector(".gp-drop .gp-stand"), chips = st && st.querySelector(".gp-stand-chips");
+    if (e && chips && !row.querySelector(".gi-edge-chip")) {
+      chips.insertAdjacentHTML("beforeend", `<span class="gp-sc gi-edge-chip gi-edge-${e.dir}">${esc(edgeText(e))}</span>`);
+      st.insertAdjacentHTML("beforeend", `<p class="gp-stand-why mini">${esc(edgeLong(gr, e))}</p>`);
+      st.hidden = false;
+    }
   });
   addSection("page", all => {
     const lt = lateTotal(all); if (lt.n < 1 || lt.pts < 0.05) return "";
@@ -50179,7 +50451,7 @@ function pillText(c){
 const dayIn = (d, dl) => dl === 0 ? tr("cush.inToday", "the end of today") : dl === 1 ? tr("cush.inTomorrow", "tomorrow") : fmtDate(d);
 const dayName = (d, dl) => dl === 0 ? tr("cush.today", "Today") : dl === 1 ? tr("cush.tomorrow", "Tomorrow") : fmtDate(d);
 const rowCush = m => m < 0 ? tr("cush.rowShort", "{time} short", {time: fm(m)}) : tr("cush.rowSpare", "{time} spare", {time: fm(m)});
-const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9"/></svg>';
+const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3c0 3.2 1.2 5.3 2.9 6.8.9.8 1.5 1.4 1.5 2.2s-.6 1.4-1.5 2.2C8.2 15.7 7 17.8 7 21M17 3c0 3.2-1.2 5.3-2.9 6.8-.9.8-1.5 1.4-1.5 2.2s.6 1.4 1.5 2.2c1.7 1.5 2.9 3.6 2.9 6.8"/></svg>';
 const COLOR = {spare: "#1E9E74", tight: "#D9A21B", short: "#D3352A"};
 
 const cur = () => { try { const F = computeFocus(); return F && F.cushion; } catch (e) { return null; } };
@@ -53004,7 +53276,9 @@ function cleanFile(r) {
   /* Duplicate courses: a copy a school sync made of a course you already have is folded into the one you had first.
      Its tasks, events, files, notes and decks move across, blank details are filled in from it, and each school site's
      course list points at the one that stays. Two courses you made yourself are never merged */
-  const synced = c => FIELDS.some(f => c && c[f] && typeof c[f] === "object");
+  // (made by a school sync: its id is the sync's own. A course you made that a sync was pointed at carries the sync's details
+  // too, but it's still yours: it was folded into a later copy you made, which then took the school course with it when deleted)
+  const synced = c => FIELDS.some(f => c && c[f] && typeof c[f] === "object" && String(c.id || "").startsWith(f + "c_"));
   const dupKey = c => { const code = cleanCourseCode(c.code, c.name); return code ? "c:" + codeKey(code) : synced(c) ? "n:" + String(c.name || "").toLowerCase().replace(/[^a-z0-9]/g, "") : ""; };
   const blank = v => v == null || v === "" || (Array.isArray(v) && !v.length);
   function dupePlan(){
@@ -53162,6 +53436,8 @@ body:has(#dlg[open]) #lmsSyncIco.ls-corner{display:none}
 body:has(#dlg[open]) #lmsRelog{visibility:hidden;opacity:0;pointer-events:none}
 #lmsRelog{transition:bottom .2s ease}
 @media (prefers-reduced-motion:reduce){#lmsRelog{transition:none}}
+/* computers: a message sits at the bottom too (32px up from 980px wide), so the notice steps up above it instead of covering its button */
+@media (min-width:980px){body:has(#toast.show) #lmsRelog{bottom:calc(42px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}}
 /* Phones: the message was cut to "Brightspace sign..." beside the button. The notice is a card the width of the screen, the message
    can take two lines, and the button says just "Sign In" (the message already says you were signed out) */
 @media (max-width:600px){
@@ -62078,16 +62354,19 @@ var SBSC = (() => {
      answered right, a focus session finished, a presentation slide practiced. It's found quietly (a small note, and a chest by the
      credits chip) and opened at the end of the session, just before the credits screen. Bigger work finds one more often.
      How rare a chest is follows the accessories' rarities and colours. At most CHESTS_A_DAY a day.
-     A steady study day (20 cards, about 8 right quiz answers, a focus session) finds about one: a Common about every 1.3 days,
-     a Rare every 4 days, an Epic every 2 weeks and a Legendary about every 2 months. */
+     A steady study day (20 cards, about 8 right quiz answers, a focus session) finds about one: a Common about every 2 days,
+     an Uncommon every 4, a Rare a week, an Epic every 3 weeks and a Legendary about every 2 months.
+     What's inside grows with the rarity, roughly in step with the prices (Common 100 up to Legendary 1,000), a little better
+     for the rarer ones; on average a chest holds about 36 credits. */
   const CHEST = {
-    common: {name: "Common", min: 5, max: 20, p: 0.70},
-    rare: {name: "Rare", min: 20, max: 50, p: 0.22},
-    exotic: {name: "Epic", min: 50, max: 100, p: 0.065},
-    legendary: {name: "Legendary", min: 100, max: 200, p: 0.015}
+    common: {name: "Common", min: 12, max: 23, p: 0.54},
+    uncommon: {name: "Uncommon", min: 27, max: 45, p: 0.25},
+    rare: {name: "Rare", min: 45, max: 75, p: 0.145},
+    exotic: {name: "Epic", min: 83, max: 135, p: 0.05},
+    legendary: {name: "Legendary", min: 180, max: 300, p: 0.015}
   };
   const CHEST_CHANCE = {cards: 0.025, quiz: 0.04, focus: 0.25, pres: 0.04}, CHESTS_A_DAY = 4;
-  const RIM = {common: "#8A93A3", rare: "#2563EB", exotic: "#7C3AED", legendary: "#FACC15"};
+  const RIM = {common: "#8A93A3", uncommon: "#15803D", rare: "#2563EB", exotic: "#7C3AED", legendary: "#FACC15"};
   const pending = () => (Array.isArray(sc().chq) ? sc().chq : []).filter(c => c && CHEST[c.t]);
   function rollChest(kind){
     try {
@@ -62097,7 +62376,7 @@ var SBSC = (() => {
       if (Math.random() >= chance) return null;
       const day = todayISO(), found = Number((sc().chd || {})[day]) || 0; if (found >= CHESTS_A_DAY) return null;
       let r = Math.random(), t = "common"; try { const f = window.__SB_TEST && localStorage.getItem("studyboard:chest-test"); if (f && CHEST[f]) { t = f; r = -1; } } catch (e) {}
-      if (r >= 0) for (const k of ["legendary", "exotic", "rare", "common"]) { if (r < CHEST[k].p) { t = k; break; } r -= CHEST[k].p; }
+      if (r >= 0) for (const k of ["legendary", "exotic", "rare", "uncommon", "common"]) { if (r < CHEST[k].p) { t = k; break; } r -= CHEST[k].p; }
       const c = {id: uid(), t, c: CHEST[t].min + Math.floor(Math.random() * (CHEST[t].max - CHEST[t].min + 1)), k: kind, at: Date.now()};
       const old = Object.fromEntries(Object.entries(sc().chd || {}).filter(([d]) => d >= addDays(day, -7)));
       setSc({chq: pending().concat(c), chd: Object.assign(old, {[day]: found + 1})});
@@ -62225,6 +62504,8 @@ var SBSC = (() => {
   const WHEEL_COINS = [[25, 0.18], [50, 0.16], [75, 0.14], [100, 0.10], [150, 0.08], [200, 0.06]];
   // Pro: every spin (exam ones too) has double the accessory chances (4%, 8% each, 12% each: 56%), and the coins share the other 44%
   const WHEEL_COINS_PRO = [[25, 0.11], [50, 0.10], [75, 0.08], [100, 0.06], [150, 0.05], [200, 0.04]];
+  // 1 wheel in 100 has a Mythical in place of its Legendary; tests can force it (window.__SB_TEST, studyboard:wheel-only = 1)
+  const WHEEL_ONLY_P = (() => { try { if (window.__SB_TEST && localStorage.getItem("studyboard:wheel-only")) return 1; } catch (e) {} return 0.01; })();
   const SPINS_A_WEEK = 3, ITEM_FALLBACK = {legendary: 500, exotic: 250, rare: 150};
   const gradePct = t => t && t.mark && !t.mark.ex && Number(t.mark.outOf) > 0 && t.mark.got !== "" && t.mark.got != null && !isNaN(Number(t.mark.got)) ? Number(t.mark.got) / Number(t.mark.outOf) * 100 : null;
   const weekKey = () => mondayOf(todayISO());
@@ -62286,20 +62567,24 @@ var SBSC = (() => {
     const out = [], used = new Set();
     const x2 = proNow();
     WHEEL_ITEMS.forEach(([r, count, p0]) => { const p = x2 ? p0 * 2 : p0;
-      const pool = list.filter(a => a.rarity === r && !a.owned && !a.festive && !used.has(a.id));
+      const pool = list.filter(a => a.rarity === r && !a.owned && !a.festive && !a.wheel && !used.has(a.id));
       for (let i = 0; i < count; i++) {
         const a = pool.length ? pool.splice(Math.floor(Math.random() * pool.length), 1)[0] : null;
         if (a) { used.add(a.id); out.push({k: "item", r, id: a.id, name: a.name, p}); }
         else out.push({k: "coins", r, n: ITEM_FALLBACK[r], p});
       }
     });
+    // 1 wheel in 100: a Mythical (one not yet won) takes the Legendary's place, at the Legendary's odds (2%, 4% with Pro)
+    const myth = list.filter(a => a.rarity === "mythic" && !a.owned);
+    const li = out.findIndex(x => x.r === "legendary");
+    if (myth.length && li >= 0 && Math.random() < WHEEL_ONLY_P) { const a = myth[Math.floor(Math.random() * myth.length)]; out[li] = {k: "item", r: "mythic", id: a.id, name: a.name, p: out[li].p}; }
     (x2 ? WHEEL_COINS_PRO : WHEEL_COINS).forEach(([n, p]) => out.push({k: "coins", r: "", n, p}));
     // items spread between the coins, so the small slices aren't all bunched together
     const mixed = []; const c2 = out.filter(x => !x.r), i2 = out.filter(x => x.r);
     while (c2.length || i2.length) { if (c2.length) mixed.push(c2.shift()); if (i2.length) mixed.push(i2.shift()); }
     return mixed;
   }
-  const RCOL = {legendary: ["#FFE680", "#F5B700"], exotic: ["#B794FF", "#6D28D9"], rare: ["#7FB0FF", "#1D4ED8"]};
+  const RCOL = {mythic: ["#FF8A8A", "#C8102E"], legendary: ["#FFE680", "#F5B700"], exotic: ["#B794FF", "#6D28D9"], rare: ["#7FB0FF", "#1D4ED8"]};
   // The wheel: 12 equal slices, so every prize shows (each accessory's own picture on a badge in its rarity's colour, each coin
   // prize a coin and its number). Which one it lands on follows the odds (the prize list under it says them); the slice sizes don't.
   function wheelSvg(prizes){
@@ -62318,8 +62603,8 @@ var SBSC = (() => {
       let art;
       if (pz.k === "item") {
         const ic = (window.SBCOMP && SBCOMP.propIcon ? SBCOMP.propIcon(pz.id) : "").replace("<svg ", `<svg x="${C - 19}" y="${C - R + 21}" width="38" height="38" `);
-        const ring = {legendary: "#F5B700", exotic: "#7C3AED", rare: "#2563EB"}[pz.r] || "#2B2233";
-        art = `<circle cx="${C}" cy="${C - R + 40}" r="25" fill="${ring}" stroke="#2B2233" stroke-width="2.5" class="wh-badge"/><circle cx="${C}" cy="${C - R + 40}" r="20" fill="#fff"/>${ic}${pz.r === "legendary" ? `<path d="M${C + 19} ${C - R + 14}l2.2 5 5 2.2-5 2.2-2.2 5-2.2-5-5-2.2 5-2.2z" fill="#fff" stroke="#F5B700" stroke-width="1.2"/>` : ""}`;
+        const ring = {mythic: "#DC2626", legendary: "#F5B700", exotic: "#7C3AED", rare: "#2563EB"}[pz.r] || "#2B2233";
+        art = `<circle cx="${C}" cy="${C - R + 40}" r="25" fill="${ring}" stroke="#2B2233" stroke-width="2.5" class="wh-badge"/><circle cx="${C}" cy="${C - R + 40}" r="20" fill="#fff"/>${ic}${pz.r === "legendary" || pz.r === "mythic" ? `<path d="M${C + 19} ${C - R + 14}l2.2 5 5 2.2-5 2.2-2.2 5-2.2-5-5-2.2 5-2.2z" fill="#fff" stroke="${ring}" stroke-width="1.2"/>` : ""}`;
       } else {
         art = `<image href="${COIN_SRC}" x="${C - 15}" y="${C - R + 18}" width="30" height="30"/><text x="${C}" y="${C - R + 66}" text-anchor="middle" class="wh-n${pz.r ? " on-dark" : ""}">${pz.n}</text>`;
       }
@@ -62336,7 +62621,7 @@ var SBSC = (() => {
   }
   const prizeName = pz => pz.k === "item" ? pz.name : `${pz.n} credits`;
   const prizeIcon = pz => pz.k === "item" ? (window.SBCOMP && SBCOMP.propIcon ? SBCOMP.propIcon(pz.id) : "") : `<img src="${COIN_SRC}" alt="" width="28" height="28">`;
-  const RNAME = {legendary: "Legendary", exotic: "Epic", rare: "Rare"};
+  const RNAME = {mythic: "Mythical", legendary: "Legendary", exotic: "Epic", rare: "Rare"};
   function spinSoon(){
     if (!spinQueue().length || screensOff()) return;
     const ae = document.activeElement;
@@ -62435,13 +62720,15 @@ var SBSC = (() => {
       return {id, title: t.title || "Exam", from: before[id], to: now[id], days};
     }).sort((a, b) => (b.to - b.from) - (a.to - a.from) || a.days - b.days).slice(0, 2);
   }
-  // A soft, short rising chime (two bell-like notes), quiet, only when Reward Sounds is on (Settings, Appearance)
+  // A soft, short rising chime (two music box notes), quiet, only when Reward Sounds is on (Settings, Appearance)
   const FX_KEY = "studyboard:fx";
   const fxOn = () => { try { return localStorage.getItem(FX_KEY) !== "off"; } catch (e) { return true; } };
   let fxAc = null;
   function chime(force){
     try {
       if ((!fxOn() && !force) || document.hidden || (window.__SB_TEST && !window.__SB_FX)) return;
+      // the recording (sounds/ready.mp3: two music box notes); the tones below only when it can't be played
+      if (window.SBSFX && SBSFX.playFile && SBSFX.playFile("ready", 1)) return;
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
       fxAc = fxAc || new C(); if (fxAc.state === "suspended") fxAc.resume();
       const t0 = fxAc.currentTime + 0.02, out = fxAc.createGain(); out.gain.value = 0.11; out.connect(fxAc.destination);
@@ -62600,7 +62887,7 @@ var SBSC = (() => {
     mount(o);
     requestAnimationFrame(() => o.classList.add("show"));
     try { if (typeof sbHaptic === "function") sbHaptic("success"); } catch (e) {}
-    sfx("pop");
+    // (no sound for this small screen: a task done is quiet)
     // (focus time kept from a skipped or reset session: a coin lands when the count finishes, so the credits are heard as well as seen)
     setTimeout(() => countUp(o.querySelector("[data-n]"), 0, r.gained, 600, r.kind === "focus" ? () => sfx("coinLand") : null), still ? 0 : 250);
     if (r.ready && r.ready.length) setTimeout(chime, still ? 0 : 450);
@@ -75014,7 +75301,7 @@ var COMP_ACC_MORE = K => {
     {id: "chefhat", name: "Chef's Hat", rarity: "rare", def: "#FFFFFF", icon: [12, .9], art: () =>
       `<path d="M-10.5 0V-8.5Q-17.5 -10 -15.5 -16.5Q-13 -22.5 -6.5 -20.5Q-3 -27.5 4 -25.8Q10.5 -24.5 10.4 -19.4Q17.5 -18.5 16.2 -12Q15 -7.5 10.5 -8.5V0Z" ${WF} ${OUT(2.4)}/><path d="M-4.5 -9V-1M1 -10V-1M6 -9V-1" stroke="#C9C3D6" stroke-width="1.4" stroke-linecap="round"/><path d="M-11 -15.5Q-9 -19 -5 -18M1 -23Q5 -23.6 7 -21" fill="none" stroke="#E4DEEE" stroke-width="1.6" stroke-linecap="round"/>
       <path d="M-11.5 -2.6H11.5V4H-11.5Z" ${WF} ${OUT(2.2)}/><path d="M-11.5 -2.6H11.5V4H-11.5Z" fill="#B9B2C4" opacity=".25"/>`},
-    {id: "propeller", name: "Propeller Beanie", rarity: "rare", def: "#5A95FF", icon: [12, .9], art: () =>
+    {id: "propeller", name: "Propeller Beanie", rarity: "legendary", def: "#5A95FF", icon: [12, .9], art: () =>
       `<path d="M-15 2C-15.5 -12 -8 -17 0 -17S15.5 -12 15 2Z" ${WF}/><path d="M0 -17Q-6 -10 -6.2 2H6.2Q6 -10 0 -17Z" fill="#FFD35A"/><path d="M-15 2C-15.5 -10 -11 -14.6 -7.4 -16Q-11 -8 -11 2Z" fill="#E5484D"/><path d="M15 2C15.5 -10 11 -14.6 7.4 -16Q11 -8 11 2Z" fill="#E5484D"/><path d="M-16 -1.6H16V4H-16Z" fill="none"/>
       <path d="M-15 2C-15.5 -12 -8 -17 0 -17S15.5 -12 15 2Z" fill="none" ${OUT(2.4)}/><path d="M-16 -1.6H16V4H-16Z" ${WF} ${OUT(2)}/><path d="M-16 -1.6H16V4H-16Z" fill="${INK}" opacity=".18"/><path d="M0 -17V-22.5" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
       <g class="cp-spin"><ellipse cx="-6.6" cy="-23.4" rx="6.6" ry="2.1" fill="#E5484D" ${OUT(1.6)}/><ellipse cx="6.6" cy="-23.4" rx="6.6" ry="2.1" fill="#FFD35A" ${OUT(1.6)}/></g><circle cx="0" cy="-23.4" r="1.9" fill="#fff" ${OUT(1.3)}/>`},
@@ -75030,7 +75317,7 @@ var COMP_ACC_MORE = K => {
       `<path d="M-12 -6Q-22.5 -8 -24.5 -23Q-18.5 -15 -10 -13.5Z" fill="#F3E6C8" ${OUT(2.2)}/><path d="M12 -6Q22.5 -8 24.5 -23Q18.5 -15 10 -13.5Z" fill="#F3E6C8" ${OUT(2.2)}/><path d="M-17 -9.6l-1.4 2.6M-20.6 -13.6l-2 2M17 -9.6l1.4 2.6M20.6 -13.6l2 2" stroke="#C9B48E" stroke-width="1.3" stroke-linecap="round"/>
       <path d="M-14.5 2C-15 -12 -8 -17.5 0 -17.5S15 -12 14.5 2Z" ${WF} ${OUT(2.4)}/><path d="M0 -17V0" stroke="${INK}" stroke-opacity=".2" stroke-width="3.2"/><path d="M-9 -12.5Q-11 -7 -11 -2" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/>
       <path d="M-15.5 -2.4Q0 .8 15.5 -2.4V4Q0 7.2 -15.5 4Z" fill="#8B6A4F" ${OUT(2.2)}/>${[-10, -5, 0, 5, 10].map(x => `<circle cx="${x}" cy="${f(1.6 + .02 * (100 - x * x) * .3)}" r="1.15" fill="#E4E8EF" ${OUT(.8)}/>`).join("")}`},
-    {id: "shroomcap", name: "Toadstool Cap", rarity: "exotic", def: "#E5484D", art: () =>
+    {id: "shroomcap", name: "Toadstool Cap", rarity: "rare", def: "#E5484D", art: () =>
       `<path d="M-21.5 1Q-22.5 -10.5 -12 -17.5Q0 -24.5 12 -17.5Q22.5 -10.5 21.5 1Q0 -3 -21.5 1Z" ${WF} ${OUT(2.4)}/><path d="M-19.5 1Q0 -2.6 19.5 1Q12 6 0 6Q-12 6 -19.5 1Z" fill="#FFF1DC" ${OUT(2)}/><path d="M-12 2.6l1 2M-6 2.1l.4 2.6M0 1.9V4.6M6 2.1l-.4 2.6M12 2.6l-1 2" stroke="#D9C2A0" stroke-width="1.1" stroke-linecap="round"/>
       <circle cx="-11" cy="-9" r="3.2" fill="#FFF8F0" ${OUT(1.3)}/><circle cx="-.5" cy="-16" r="3.4" fill="#FFF8F0" ${OUT(1.3)}/><circle cx="10.5" cy="-10" r="3.6" fill="#FFF8F0" ${OUT(1.3)}/><circle cx="3.5" cy="-6.2" r="1.9" fill="#FFF8F0" ${OUT(1.1)}/><circle cx="-16.4" cy="-3" r="1.7" fill="#FFF8F0" ${OUT(1)}/><circle cx="16.8" cy="-3.2" r="1.5" fill="#FFF8F0" ${OUT(1)}/>`},
     {id: "plume", name: "Musketeer Hat", rarity: "exotic", def: "#8E6BE0", art: () =>
@@ -75049,7 +75336,7 @@ var COMP_ACC_MORE = K => {
         <path d="M-15.5 -2Q0 2 15.5 -2V3.6Q0 7.6 -15.5 3.6Z" fill="${GOLD}" ${OUT(2.2)}/><path d="M-13 -.6Q0 2.8 13 -.6" fill="none" stroke="#FFF3B0" stroke-width="1.2" stroke-linecap="round"/>
         <path d="M0 -3.4L3.2 1.4L0 6.2L-3.2 1.4Z" fill="#E5484D" ${OUT(1.4)}/><path d="M-1 -.4L0 -1.8" stroke="#fff" stroke-width="1" stroke-linecap="round"/><circle cx="-9" cy="1.4" r="1.5" fill="#FF9A3C" ${OUT(1)}/><circle cx="9" cy="1.4" r="1.5" fill="#FF9A3C" ${OUT(1)}/>
         ${tw(-19, -20, 3.2, 0)}${tw(20, -25, 3.6, .8)}${tw(-4, -36, 2.6, 1.6)}`; }},
-    {id: "halo", name: "Celestial Halo", rarity: "legendary", def: "#FFD35A", art: () =>
+    {id: "halo", name: "Celestial Halo", rarity: "exotic", def: "#FFD35A", art: () =>
       `<ellipse cx="0" cy="-15" rx="16.5" ry="5.2" fill="none" stroke="#FFE58A" stroke-opacity=".45" stroke-width="9"/><ellipse cx="0" cy="-15" rx="16.5" ry="5.2" fill="none" stroke="${INK}" stroke-width="6.2"/><ellipse cx="0" cy="-15" rx="16.5" ry="5.2" fill="none" ${WS("#FFD35A")} stroke-width="3.8"/>
       <path d="M-11 -18.6Q-4 -20.6 4 -20.2" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.5" stroke-linecap="round"/>${star(-17.5, -22, 2.2, "#FFF3B0", .9)}${star(15, -7.5, 1.8, "#FFF3B0", .8)}
       ${tw(18, -24, 3.4, 0)}${tw(-20, -10, 2.6, 1)}${tw(3, -27, 2.4, 1.7)}`},
@@ -75100,7 +75387,7 @@ var COMP_ACC_MORE = K => {
       `${bridge(g, 2.4, 1.8)}${temples(g)}${[g.lx, g.rx].map(x => `${star(x, g.y + g.R * .1, g.R * 1.3, "", 2.1).replace('fill=""', WF)}<path d="M${f(x - g.R * .45)} ${f(g.y - g.R * .1)}l${f(g.R * .35)} ${f(-g.R * .4)}" stroke="#fff" stroke-opacity=".85" stroke-width="1.5" stroke-linecap="round"/>`).join("")}`},
     {id: "monocle", name: "Monocle", rarity: "rare", def: "#E0B03A", art: g => {
       const R = g.R * 1.05, x = g.rx, y = g.y;
-      return `${line2(`M${f(x + R * .72)} ${f(y + R * .72)}Q${f(x + R * 1.7)} ${f(y + R * 2.4)} ${f(x + R * .5)} ${f(y + R * 3.8)}`, 1.2, WS("#E0B03A"))}<circle cx="${x}" cy="${y}" r="${f(R)}" fill="#fff" fill-opacity=".2" stroke="${INK}" stroke-width="4.6"/><circle cx="${x}" cy="${y}" r="${f(R)}" fill="none" ${WS("#E0B03A")} stroke-width="2.6"/><g transform="translate(${x} ${y})">${shine(R)}</g>`; }},
+      return `${line2(`M${f(x + R * .72)} ${f(y + R * .72)}Q${f(x + R * 1.55)} ${f(y + R * 1.9)} ${f(x + R * .6)} ${f(y + R * 2.9)}`, 1.2, WS("#E0B03A"))}<circle cx="${x}" cy="${y}" r="${f(R)}" fill="#fff" fill-opacity=".2" stroke="${INK}" stroke-width="4.6"/><circle cx="${x}" cy="${y}" r="${f(R)}" fill="none" ${WS("#E0B03A")} stroke-width="2.6"/><g transform="translate(${x} ${y})">${shine(R)}</g>`; }},
     {id: "cateye", name: "Cat-Eye Glasses", rarity: "rare", def: "#E5484D", art: g => {
       const lens = R => `M${f(-R)} ${f(-R * .32)}Q${f(-R * .1)} ${f(-R * .95)} ${f(R * 1.38)} ${f(-R * 1.08)}Q${f(R * 1.08)} ${f(R * .2)} ${f(R * .6)} ${f(R * .68)}Q${f(-R * .4)} ${f(R * 1.08)} ${f(-R * .95)} ${f(R * .36)}Q${f(-R * 1.15)} ${f(-R * .05)} ${f(-R)} ${f(-R * .32)}Z`;
       return `${bridge(g, 2, 1.8, WS("#E5484D"))}${pair(g, R => `<path d="${lens(R)}" fill="#fff" fill-opacity=".16" stroke="${INK}" stroke-width="4.2" stroke-linejoin="round"/><path d="${lens(R)}" fill="none" ${WS("#E5484D")} stroke-width="2.3" stroke-linejoin="round"/><circle cx="${f(R * 1.08)}" cy="${f(-R * .82)}" r="1.1" fill="#fff"/><circle cx="${f(R * .7)}" cy="${f(-R * .86)}" r=".8" fill="#fff"/>`)}`; }},
@@ -75111,7 +75398,7 @@ var COMP_ACC_MORE = K => {
     {id: "visor", name: "Cyber Visor", rarity: "exotic", def: "#2FB5C9", art: g => {
       const x0 = f(g.lx - g.R - Math.min(3.5, g.ext)), x1 = f(g.rx + g.R + Math.min(3.5, g.ext)), h = g.R * .78, d = rr(x0, g.y - h, x1 - x0, h * 2, h * .9);
       return `<path d="${d}" fill="none" ${WS("#2FB5C9")} stroke-opacity=".35" stroke-width="6"/><path d="${d}" ${WF} fill-opacity=".55" ${OUT(2.4)}/><path d="M${f(x0 + 3)} ${f(g.y - h * .42)}H${f(x1 - 3)}" stroke="#fff" stroke-opacity=".7" stroke-width="1.2" stroke-linecap="round"/><path d="M${f(x0 + 4)} ${f(g.y + h * .35)}H${f(x0 + 10)}M${f(x1 - 10)} ${f(g.y + h * .35)}H${f(x1 - 4)}" stroke="#fff" stroke-opacity=".5" stroke-width="1" stroke-linecap="round"/><circle cx="${f(x1 - 2.6)}" cy="${f(g.y - h * .6)}" r="1" fill="#E5FFFF"/>`; }},
-    {id: "pixelshades", name: "Pixel Shades", rarity: "exotic", def: "#1E1A28", art: g => {
+    {id: "pixelshades", name: "Pixel Shades", rarity: "rare", def: "#1E1A28", art: g => {
       const u = f(Math.max(1.6, g.R * .34)), n = Math.max(4, Math.round((g.R * 2.3) / u)), y0 = g.y - u * 1.6;
       const x0 = f(g.lx - n * u / 2), x1 = f(g.rx + n * u / 2);
       const lens = cx => { const l = cx - n * u / 2; return `<rect x="${f(l)}" y="${f(y0 + u)}" width="${f(n * u)}" height="${u}"/><rect x="${f(l)}" y="${f(y0 + u * 2)}" width="${f((n - 1) * u)}" height="${u}"/><rect x="${f(l + u)}" y="${f(y0 + u * 3)}" width="${f((n - 2) * u)}" height="${u}"/>`; };
@@ -75141,10 +75428,10 @@ var COMP_ACC_MORE = K => {
       const wing = (x, s) => `<g transform="translate(${f(x)} ${f(y - R * .5)}) scale(${f(s * Math.max(.45, k))} ${f(Math.max(.45, k))})">${[[38, 15], [62, 13], [86, 10]].map(([an, l]) => `<g transform="rotate(${an})">${feather(l * R / 7, 3.6 * R / 7, `fill="#FF5A2B"`, 1.5)}${feather(l * R / 7 * .6, 1.8 * R / 7, `fill="#FFD35A"`)}</g>`).join("")}</g>`;
       return `${wing(Rx + R * .9, 1)}${wing(L - R * .9, -1)}<path d="${outer}${hole(L)}${hole(Rx)}" fill-rule="evenodd" ${WF} ${OUT(2.2)}/><path d="${hole(L)}${hole(Rx)}" fill="none" stroke="#FFF3B0" stroke-width="1.1"/><path d="M${f(m)} ${f(y - R * 1.3)}l2 2.4l-2 2.4l-2 -2.4Z" fill="#E5484D" ${OUT(1.1)}/>
         ${tw(L - X(2.2), y + R * .8, 2.6, 0)}${tw(Rx + X(2.4), y + R * .9, 2.8, 1)}${tw(m, y - R * 2.2, 2.2, 1.7)}`; }},
-    {id: "sunburst", name: "Sunburst Shades", rarity: "legendary", def: "#FF7A2F", art: g => {
+    {id: "sunburst", name: "Sunburst Shades", rarity: "exotic", def: "#FF7A2F", art: g => {
       const rays = R => { let p = ""; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 10, c = Math.cos(a), s = Math.sin(a), w = .2; p += `M${f(R * 1.08 * Math.cos(a - w))} ${f(R * 1.08 * Math.sin(a - w))}L${f(R * 1.62 * c)} ${f(R * 1.62 * s)}L${f(R * 1.08 * Math.cos(a + w))} ${f(R * 1.08 * Math.sin(a + w))}Z`; } return `<path d="${p}" fill="#FFC93C" ${OUT(1.2)}/>`; };
       return `${bridge(g, 2.6, 2, GOLD)}${pair(g, R => `${rays(R)}<circle r="${f(R * 1.06)}" ${WF} fill-opacity=".85" stroke="${INK}" stroke-width="4.4"/><circle r="${f(R * 1.06)}" fill="none" stroke="${GOLD}" stroke-width="2.4"/>${shine(R)}`)}${tw(g.lx - g.R * 2, g.y - g.R * 1.3, 2.6, 0)}${tw(g.rx + g.R * 2, g.y + g.R * 1.2, 2.4, 1.2)}`; }},
-    {id: "aurora", name: "Aurora Visor", rarity: "legendary", def: "#7CF5FF", art: g => {
+    {id: "aurora", name: "Aurora Visor", rarity: "exotic", def: "#7CF5FF", art: g => {
       const L = f(g.lx - g.R - Math.min(4, g.ext)), Rr = f(g.rx + g.R + Math.min(4, g.ext)), R = g.R, y = g.y, m = g.mx;
       const d = `M${L} ${f(y - R * .8)}Q${m} ${f(y - R * 1.3)} ${Rr} ${f(y - R * .8)}Q${f(Rr + 2.4)} ${f(y)} ${f(Rr - .6)} ${f(y + R * .8)}Q${m} ${f(y + R * 1.2)} ${f(L + .6)} ${f(y + R * .8)}Q${f(L - 2.4)} ${f(y)} ${L} ${f(y - R * .8)}Z`;
       return `<defs><linearGradient id="cpgAurora" x1="0" y1="0" x2="1" y2=".4"><stop offset="0" stop-color="#4CFFB0"/><stop offset=".5" stop-color="#4FD6FF"/><stop offset="1" stop-color="#C77BFF"/></linearGradient></defs><path d="${d}" fill="none" ${WS("#7CF5FF")} stroke-opacity=".4" stroke-width="7"/><path d="${d}" fill="url(#cpgAurora)" fill-opacity=".72" ${OUT(2.4)}/>
@@ -75195,11 +75482,11 @@ var COMP_ACC_MORE = K => {
     {id: "crystal", name: "Crystal Pendant", rarity: "exotic", def: "#8E6BE0", art: hw =>
       `<path d="${arcP(hw, -2, 9, .9)}" fill="none" stroke="#3A3450" stroke-width="1.6"/><circle cx="0" cy="13.6" r="8" ${WF} opacity=".28"/>
       <rect x="-2.1" y="4.6" width="4.2" height="2.6" rx=".8" fill="${GOLD}" ${OUT(1.1)}/><path d="M0 7L4.2 10V16.4L0 21.4L-4.2 16.4V10Z" ${WF} ${OUT(1.6)}/><path d="M0 7V21.4M-4.2 10L0 12.6L4.2 10" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/><path d="M-2.6 11.6V15.8" stroke="#fff" stroke-opacity=".85" stroke-width="1.1" stroke-linecap="round"/>${star(5.6, 6.6, 1.6, "#fff")}`},
-    {id: "rocker", name: "Rocker Collar", rarity: "exotic", def: "#2B2233", art: hw => {
+    {id: "rocker", name: "Rocker Collar", rarity: "rare", def: "#2B2233", art: hw => {
       const studs = along(hw, 3.2, 3.3, Math.max(4, Math.round(hw / 4.4)), .78);
       return `${line2(`M${f(-hw * .6)} ${ny(hw, 1.5, 3.3, -hw * .6)}Q0 ${f(18 + hw * .08)} ${f(hw * .6)} ${ny(hw, 1.5, 3.3, hw * .6)}`, 1.8, "#C9D0DA").replace(/stroke="#C9D0DA" stroke-width="1.8"/, `stroke="#C9D0DA" stroke-width="1.8" stroke-dasharray="2.4 1.4"`)}${band(hw, -4, 3.2, 2.4, 3.3, WF, 2)}
         ${studs.map(([x, y]) => `<path d="M${f(x - 1.7)} ${f(y - .6)}L${x} ${f(y + 3.6)}L${f(x + 1.7)} ${f(y - .6)}Z" fill="#E4E8EF" ${OUT(1)}/>`).join("")}${along(hw, -1, 3.3, Math.max(4, Math.round(hw / 4.4)), .7).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#C9D0DA"/>`).join("")}`; }},
-    {id: "jester", name: "Jester Collar", rarity: "exotic", def: "#8E6BE0", icon: [-8, .9], art: hw => {
+    {id: "jester", name: "Jester Collar", rarity: "rare", def: "#8E6BE0", icon: [-8, .9], art: hw => {
       const n = 7, pts = along(hw, -2, 3.2, n, .86), w = hw * .86 * 2 / (n - 1) * .62;
       return `${pts.map(([x, y], i) => { const tx = f(x * 1.12), ty = f(y + 11 - Math.abs(x / hw) * 2); return `<path d="M${f(x - w)} ${f(y - .5)}L${tx} ${ty}L${f(x + w)} ${f(y - .5)}Z" ${i % 2 ? `fill="#FFD35A"` : WF} ${OUT(1.6)}/><circle cx="${tx}" cy="${f(ty + 1.2)}" r="1.7" fill="${GOLD}" ${OUT(1)}/>`; }).join("")}${band(hw, -4, 3.2, -.6, 3.2, WF, 1.8)}`; }},
     {id: "fairylights", name: "Fairy Lights", rarity: "exotic", def: "#FFD35A", art: hw => {
@@ -75212,7 +75499,7 @@ var COMP_ACC_MORE = K => {
         <path d="M${f(-hw)} -1.6Q0 7.4 ${f(hw)} -1.6" fill="none" ${WS("#2F6FD6")} stroke-width="2.8"/><path d="M${f(-hw)} 1.8Q0 13 ${f(hw)} 1.8" fill="none" stroke="#2FC9B5" stroke-width="2.4"/><path d="M${f(-hw)} -3.4Q0 4.6 ${f(hw)} -3.4M${f(-hw)} .1Q0 10.2 ${f(hw)} .1M${f(-hw)} 3.6Q0 15.6 ${f(hw)} 3.6" fill="none" stroke="${GOLD_D}" stroke-width=".8"/>
         ${drops.map(([x, y], i) => `<path d="M${x} ${f(y - 1.6)}Q${f(x - 2)} ${f(y + 1.6)} ${x} ${f(y + 3.4)}Q${f(x + 2)} ${f(y + 1.6)} ${x} ${f(y - 1.6)}Z" ${i % 2 ? `fill="#E5484D"` : WF} ${OUT(.9)}/>`).join("")}
         ${tw(f(-hw - 3), -7, 2.8, 0)}${tw(f(hw + 3), 6, 3, .9)}${tw(0, 19, 2.2, 1.7)}`; }},
-    {id: "amulet", name: "Infinity Amulet", rarity: "legendary", def: "#F5C542", icon: [-9, .9], art: hw => {
+    {id: "amulet", name: "Infinity Amulet", rarity: "exotic", def: "#F5C542", icon: [-9, .9], art: hw => {
       let rays = ""; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; rays += `M${f(6.4 * Math.cos(a - .22))} ${f(13 + 6.4 * Math.sin(a - .22))}L${f(9.2 * Math.cos(a))} ${f(13 + 9.2 * Math.sin(a))}L${f(6.4 * Math.cos(a + .22))} ${f(13 + 6.4 * Math.sin(a + .22))}Z`; }
       return `${line2(arcP(hw, -2.5, 9.5, .9), 1.6, WS("#F5C542")).replace(`stroke-width="1.6"`, `stroke-width="1.6" stroke-dasharray="1.6 1"`)}<circle cx="0" cy="13" r="11" fill="#FFE58A" opacity=".35"/><path d="${rays}" ${WF} ${OUT(1)}/>
         <circle cx="0" cy="13" r="6.4" ${WF} ${OUT(1.8)}/><circle cx="0" cy="13" r="4.2" fill="#E5484D" ${OUT(1.2)}/><path d="M-2.4 12.8a2.4 2.4 0 0 1 2.4 -2.4" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/><circle cx="1.4" cy="14.6" r=".7" fill="#fff" opacity=".7"/>
@@ -75223,7 +75510,7 @@ var COMP_ACC_MORE = K => {
       const plume = ([x, y], len, wd) => `<g transform="translate(${x} ${y}) rotate(${f(180 - 62 * x / hw)})">${feather(len, wd, WF, 1.6)}${feather(len * .62, wd * .5, `fill="#FFD35A"`)}<path d="M0 -1V${f(-len * .78)}" stroke="#fff" stroke-opacity=".55" stroke-width=".9" stroke-linecap="round"/></g>`;
       const tail = (x, l, a) => `<g transform="translate(${f(x)} ${ny(hw, -.5, 4.5, x)}) rotate(${a})">${feather(l, 4.6, WF, 1.6)}${feather(l * .68, 2.2, `fill="#FFD35A"`)}<path d="M0 -1V${f(-l * .82)}" stroke="#fff" stroke-opacity=".55" stroke-width=".9"/><circle cy="${f(-l * .86)}" r="1.5" fill="#FFF3B0"/></g>`;
       return `${tail(hw * .42, 24, 170)}${tail(hw * .42 + 3.4, 19, 152)}${band(hw, -4.5, 3.2, 1.5, 3.2, WF, 2)}${pts.map(([p]) => plume(p, 12, 5.4)).join("")}<path d="M${f(-hw + 2)} -2.2Q0 3.4 ${f(hw - 2)} -2.2" fill="none" stroke="#FFD35A" stroke-width="1.4" stroke-linecap="round"/>${tw(f(-hw - 2), -6, 2.8, 0)}${tw(f(hw * .42 + 11), 22, 2.8, 1)}${tw(f(-hw * .4), 15, 2.2, 1.7)}`; }},
-    {id: "ermine", name: "Royal Ermine Collar", rarity: "legendary", def: "#FFF8F0", art: hw => {
+    {id: "ermine", name: "Royal Ermine Collar", rarity: "exotic", def: "#FFF8F0", art: hw => {
       const spots = along(hw, 0, 3.6, Math.max(4, Math.round(hw / 5)), .78);
       return `${line2(`M${f(-hw * .62)} ${ny(hw, 2.6, 3.6, -hw * .62)}Q0 ${f(17 + hw * .05)} ${f(hw * .62)} ${ny(hw, 2.6, 3.6, hw * .62)}`, 2, GOLD).replace(`stroke="${GOLD}" stroke-width="2"`, `stroke="${GOLD}" stroke-width="2" stroke-dasharray="2.6 1.2"`)}${along(hw + 1, 4.4, 3.8, Math.max(7, Math.round(hw / 2.6)), .96).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" ${WF} ${OUT(1.8)}/>`).join("")}${band(hw + 1, -5, 3.3, 4.4, 3.8, WF, 2.2)}${along(hw + 1, 4.4, 3.8, Math.max(7, Math.round(hw / 2.6)), .96).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" ${WF}/>`).join("")}<path d="M${f(-hw + 2)} -1.6Q0 4 ${f(hw - 2)} -1.6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round"/>
         ${spots.map(([x, y]) => `<path d="M${x} ${f(y - 1.8)}Q${f(x + 1.3)} ${f(y + .6)} ${x} ${f(y + 2.6)}Q${f(x - 1.3)} ${f(y + .6)} ${x} ${f(y - 1.8)}Z" fill="${INK}"/><circle cx="${f(x - 1.6)}" cy="${f(y - 1.4)}" r=".55" fill="${INK}"/><circle cx="${f(x + 1.6)}" cy="${f(y - 1.4)}" r=".55" fill="${INK}"/>`).join("")}
@@ -75317,7 +75604,7 @@ var COMP_ACC_MORE = K => {
       let sl = ""; for (let i = 1; i < n; i++) { const y = -hh + i * (hh * 2 / n); sl += `M${f(-hw)} ${f(y)}H${f(hw)}`; }
       return `${bridge(g, 1.6, 2, WS("#FF4F8B"))}${temples(g, 1.8, WS("#FF4F8B"))}${[g.lx, g.rx].map(x => `<g transform="translate(${x} ${g.y})"><path d="${lens}" fill="#fff" fill-opacity=".1" stroke="${INK}" stroke-width="4.4"/><path d="${sl}" ${WS("#FF4F8B")} stroke-width="1.5"/><path d="${lens}" fill="none" ${WS("#FF4F8B")} stroke-width="2.4"/></g>`).join("")}`; }},
     // Epic
-    {id: "xray", name: "X-Ray Specs", rarity: "exotic", def: "#E5484D", art: g => {
+    {id: "xray", name: "X-Ray Specs", rarity: "rare", def: "#E5484D", art: g => {
       const spiral = R => { let p = "", n = 40; for (let i = 0; i <= n; i++) { const t = i / n, a = t * Math.PI * 5, r = R * .82 * t; p += (i ? "L" : "M") + f(r * Math.cos(a)) + " " + f(r * Math.sin(a)); } return p; };
       return `${bridge(g, 2.4, 1.8, WS("#E5484D"))}${temples(g, 1.6, WS("#E5484D"))}${pair(g, R => `<circle r="${f(R)}" fill="#FFF8F0" stroke="${INK}" stroke-width="5"/><path d="${spiral(R)}" fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/><circle r="${f(R)}" fill="none" ${WS("#E5484D")} stroke-width="3"/>`)}`; }},
     {id: "butterflyglasses", name: "Butterfly Glasses", rarity: "exotic", def: "#8E6BE0", art: g =>
@@ -75388,12 +75675,12 @@ var COMP_ACC_MORE = K => {
     {id: "cameo", name: "Cameo Brooch", rarity: "rare", at: "mid", def: "#F2B5C4", art: () => `<ellipse rx="7.6" ry="9.4" fill="${GOLD}" ${OUT(1.6)}/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<circle cx="${f(7.6 * Math.cos(a))}" cy="${f(9.4 * Math.sin(a))}" r=".9" fill="#FFF8F0"/>`; }).join("")}<ellipse rx="5.6" ry="7.4" ${WF} ${OUT(1)}/><path d="M1.4 -5Q-2.6 -5 -2.6 -1.4L-4 .4L-2.6 1.2Q-2.8 3 -1.2 3.4L-.8 5.6H3Q2.6 2.6 3.4 .6Q4.2 -4.6 1.4 -5Z" fill="#FFF8F0"/>`},
     // Epic
     {id: "rune", name: "Glowing Rune", rarity: "exotic", at: "mid", def: "#7CF5FF", art: () => `<circle r="10.4" ${WF} opacity=".28"/><circle r="7.6" fill="#2A1F5C" ${OUT(1.6)}/><circle r="6" fill="none" ${WS("#7CF5FF")} stroke-width="1.1"/><path d="M0 -4.6L4 2.4H-4ZM0 4.6L-4 -2.4H4Z" fill="none" ${WS("#7CF5FF")} stroke-width="1" stroke-linejoin="round"/><circle r="1.2" ${WF}/>${[0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 + Math.PI / 6; return `<path d="M${f(6.9 * Math.cos(a))} ${f(6.9 * Math.sin(a))}l${f(.01 + Math.cos(a))} ${f(Math.sin(a))}" stroke="#fff" stroke-width="1" stroke-linecap="round"/>`; }).join("")}`},
-    {id: "mechcore", name: "Power Core", rarity: "exotic", at: "mid", def: "#4FD6FF", art: () => { let h = ""; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; h += (i ? "L" : "M") + f(8.6 * Math.cos(a)) + " " + f(8.6 * Math.sin(a)); }
+    {id: "mechcore", name: "Power Core", rarity: "rare", at: "mid", def: "#4FD6FF", art: () => { let h = ""; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; h += (i ? "L" : "M") + f(8.6 * Math.cos(a)) + " " + f(8.6 * Math.sin(a)); }
       return `<path d="${h}Z" fill="#8E96A6" ${OUT(1.6)}/>${[0, 2, 4].map(i => { const a = i * Math.PI / 3 + Math.PI / 6; return `<circle cx="${f(6.8 * Math.cos(a))}" cy="${f(6.8 * Math.sin(a))}" r=".9" fill="#DDE2EA" ${OUT(.6)}/>`; }).join("")}<circle r="6.6" ${WF} opacity=".35"/><circle r="4.6" ${WF} ${OUT(1.2)}/><circle r="2.8" fill="none" stroke="#fff" stroke-width=".9"/><circle r="1.1" fill="#fff"/>`; }},
-    {id: "butterflybrooch", name: "Jeweled Butterfly", rarity: "exotic", at: "pin", def: "#8E6BE0", art: () => `${[[-1, 1], [1, 1]].map(([sx]) => `<g transform="scale(${sx} 1)"><ellipse cx="4.6" cy="-3" rx="4.8" ry="3.8" transform="rotate(-25 4.6 -3)" ${WF} ${OUT(1.3)}/><ellipse cx="3.6" cy="3.4" rx="3.2" ry="2.6" transform="rotate(30 3.6 3.4)" ${WF} ${OUT(1.3)}/><circle cx="5.4" cy="-3.6" r="1.2" fill="#7CF5FF" ${OUT(.6)}/><circle cx="3.6" cy="3.6" r=".9" fill="#FF9AD5"/></g>`).join("")}<ellipse rx="1.3" ry="5" fill="${GOLD}" ${OUT(1)}/>${line2("M-.4 -4.6q-1 -2.4 -2.8 -3M.4 -4.6q1 -2.4 2.8 -3", .6, GOLD)}`},
+    {id: "butterflybrooch", name: "Jeweled Butterfly", rarity: "rare", at: "pin", def: "#8E6BE0", art: () => `${[[-1, 1], [1, 1]].map(([sx]) => `<g transform="scale(${sx} 1)"><ellipse cx="4.6" cy="-3" rx="4.8" ry="3.8" transform="rotate(-25 4.6 -3)" ${WF} ${OUT(1.3)}/><ellipse cx="3.6" cy="3.4" rx="3.2" ry="2.6" transform="rotate(30 3.6 3.4)" ${WF} ${OUT(1.3)}/><circle cx="5.4" cy="-3.6" r="1.2" fill="#7CF5FF" ${OUT(.6)}/><circle cx="3.6" cy="3.6" r=".9" fill="#FF9AD5"/></g>`).join("")}<ellipse rx="1.3" ry="5" fill="${GOLD}" ${OUT(1)}/>${line2("M-.4 -4.6q-1 -2.4 -2.8 -3M.4 -4.6q1 -2.4 2.8 -3", .6, GOLD)}`},
     // Legendary
-    {id: "wingedheart", name: "Winged Heart Crest", rarity: "legendary", at: "mid", def: "#E5484D", art: () => `${[-1, 1].map(sx => `<g transform="scale(${sx} 1)">${[[-58, 9], [-82, 10.5], [-106, 9]].map(([a, l]) => `<g transform="translate(4 -1) rotate(${-a})">${feather(l, 2.6, `fill="#FFF8F0"`, 1.2)}</g>`).join("")}</g>`).join("")}${heart(0, 0, 6.4, `fill="${GOLD}"`, 1.6)}${heart(0, .3, 4.6, WF)}<path d="M-2.8 -2.4q.8 -1.4 2.2 -1.2" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>${tw(-12, -8, 2.6, 0)}${tw(12, 6, 2.4, 1)}`},
-    {id: "starorder", name: "Order of the Stars", rarity: "legendary", at: "mid", def: "#DDE2EA", art: () => { let p = ""; for (let i = 0; i < 16; i++) { const a = -Math.PI / 2 + i * Math.PI / 8, q = i % 2 ? 5.6 : (i % 4 ? 8.6 : 10.4); p += (i ? "L" : "M") + f(q * Math.cos(a)) + " " + f(q * Math.sin(a)); }
+    {id: "wingedheart", name: "Winged Heart Crest", rarity: "exotic", at: "mid", def: "#E5484D", art: () => `${[-1, 1].map(sx => `<g transform="scale(${sx} 1)">${[[-58, 9], [-82, 10.5], [-106, 9]].map(([a, l]) => `<g transform="translate(4 -1) rotate(${-a})">${feather(l, 2.6, `fill="#FFF8F0"`, 1.2)}</g>`).join("")}</g>`).join("")}${heart(0, 0, 6.4, `fill="${GOLD}"`, 1.6)}${heart(0, .3, 4.6, WF)}<path d="M-2.8 -2.4q.8 -1.4 2.2 -1.2" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>${tw(-12, -8, 2.6, 0)}${tw(12, 6, 2.4, 1)}`},
+    {id: "starorder", name: "Order of the Stars", rarity: "exotic", at: "mid", def: "#DDE2EA", art: () => { let p = ""; for (let i = 0; i < 16; i++) { const a = -Math.PI / 2 + i * Math.PI / 8, q = i % 2 ? 5.6 : (i % 4 ? 8.6 : 10.4); p += (i ? "L" : "M") + f(q * Math.cos(a)) + " " + f(q * Math.sin(a)); }
       return `<path d="M-3 6L-6 15L-3 13.4L-1.4 15.6L.4 7ZM3 6L6 15L3 13.4L1.4 15.6L-.4 7Z" fill="#E5484D" ${OUT(1.2)}/><path d="${p}Z" ${WF} ${OUT(1.5)}/><path d="${p}Z" fill="#fff" opacity=".25"/><circle r="5.4" ${WF} ${OUT(1.3)}/><circle r="3.9" fill="#2563EB" ${OUT(.9)}/>${star(0, 0, 2.6, GOLD)}${tw(-11, -9, 2.8, 0)}${tw(11, -4, 2.4, 1.1)}`; }}
   ];
   CHEST.forEach(a => { a.slot = "chest"; });
@@ -75465,8 +75752,6 @@ var COMP_ACC_MORE = K => {
       const bell = x => `<g transform="translate(${x} -6.8)"><path d="M-2.8 2.2Q-3 -2.8 0 -3Q3 -2.8 2.8 2.2Z" fill="${GOLD}" ${OUT(1.3)}/><circle cy="2.4" r=".9" fill="${INK}"/><path d="M-1.4 -1q.6 -.9 1.4 -1" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/></g>`;
       return `${side}<g transform="scale(-1 1)">${side}</g>${line2("M-17 3Q-15 -9 0 -9.8Q15 -9 17 3", 3, "#7A4E2D")}${bell(-7.4)}${bell(7.4)}${tw(-21, -14, 2.8, 0)}${tw(21, -30, 2.4, .9)}${tw(0, -20, 2, 1.6)}`; }}
   );
-  FACE.push(
-  );
   NECK.push(
     // Halloween: a bow tie that's a little bat
     {id: "batbowtie", name: "Bat Bow Tie", rarity: "legendary", def: "#3A2A5C", gift: true, icon: [-4, 1.15], art: () => {
@@ -75488,7 +75773,158 @@ var COMP_ACC_MORE = K => {
       <path d="M-7 0L-4.6 -2.4L-2.4 0L0 -2.4L2.4 0L4.6 -2.4L7 0Q7.6 9 0 10Q-7.6 9 -7 0Z" ${WF} ${OUT(1.6)}/><circle cx="-3.4" cy="4" r="1" fill="#fff" opacity=".75"/><circle cx="2.6" cy="6.4" r="1.2" fill="#fff" opacity=".75"/><circle cx="3.6" cy="2.4" r=".7" fill="#fff" opacity=".75"/>
       <path d="M-4.4 -7.2L-3 -10L-1.4 -7.8L0 -10.6L1.6 -7.8L3 -10L4.4 -7.2Q0 -5.6 -4.4 -7.2Z" ${WF} ${OUT(1.2)}/>${tw(-8.6, -8, 2.2, 0)}${tw(8.4, 4, 2, 1)}</g>`}
   );
+  /* ---------------- Animated ones: something on them moves (98-companion.css, .cpa-*), and holds still with reduced motion ----------------
+     A moving part sits in a <g> of its own with no transform attribute (a CSS animation would replace it) */
+  const A = (k, inner, st) => `<g class="cpa cpa-${k}"${st ? ` style="${st}"` : ""}>${inner}</g>`;
+  const puffs2 = (pts, fill) => `${pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}" stroke="${INK}" stroke-width="3.6"/>`).join("")}${pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" ${fill}/>`).join("")}`;
+  HEAD.push(
+    // Legendary: a gold crown with a flame flickering on each point
+    {id: "flamecrown", name: "Flame Crown", rarity: "legendary", def: "#F5C542", anim: true, icon: [12, .85], art: () => {
+      const flame = (x, y, s, d) => `<g transform="translate(${x} ${y}) scale(${s})">${A("flicker", `<path d="M0 0C-3.4 -1 -3.6 -5 -1.2 -8.4C-1 -6 .4 -5.4 .6 -7.4C2.8 -5.4 3.6 -1.4 0 0Z" fill="#FF7A2F" ${OUT(1)}/><path d="M0 -.6C-1.6 -1.2 -1.6 -3.2 -.4 -4.8C.2 -3.6 1.6 -3 1.4 -2C1.4 -1.2 .8 -.6 0 -.6Z" fill="#FFE07A"/>`, `animation-delay:${d}s`)}</g>`;
+      return `${flame(-16, -10.6, 1, 0)}${flame(0, -13.6, 1.2, -.6)}${flame(16, -10.6, 1, -1.1)}<path d="M-14 3L-16 -10L-8 -4L0 -13L8 -4L16 -10L14 3Z" ${WF} ${OUT(2.4)}/><rect x="-14.5" y="-1" width="29" height="6.6" rx="3" fill="${GOLD_D}" ${OUT(2)}/>${[-7, 0, 7].map((x, i) => `<circle cx="${x}" cy="2.3" r="1.5" fill="${["#E5484D", "#5A95FF", "#4CB782"][i]}"/>`).join("")}<path d="M-9 -2.4L-11.6 -7.4" stroke="#fff" stroke-opacity=".6" stroke-width="1.8" stroke-linecap="round"/>`; }},
+    // Legendary: three tiny planets circling the head on a glowing ring
+    {id: "orbithalo", name: "Orbit Halo", rarity: "legendary", def: "#9AD8FF", anim: true, icon: [12, .9], art: () => {
+      const T = [4.6, 3.6, 5.8], P = [["#5A95FF", 2.4, 0], ["#FF9A3C", 2.8, 1], ["#E5484D", 1.8, 0]];
+      // an orbit: a sideways swing and an up-and-down swing a quarter-turn apart make a flat circle
+      const planet = (k) => { const [c, r, ring] = P[k], h = T[k] / 2, d0 = -T[k] * k / 3;
+        return A("orbx", A("orby", `<circle cx="0" cy="-16" r="${r}" fill="${c}" ${OUT(1)}/>${ring ? `<ellipse cx="0" cy="-16" rx="${r * 1.8}" ry="${r * .55}" fill="none" stroke="#FFE07A" stroke-width=".9"/>` : ""}<circle cx="${-r * .35}" cy="${-16 - r * .35}" r="${r * .3}" fill="#fff" opacity=".7"/>`, `--ry:4.6px;animation-duration:${h}s;animation-delay:${d0 - h / 2}s`), `--rx:16.5px;animation-duration:${h}s;animation-delay:${d0}s`); };
+      return `${aura(0, -16, 22, 9, "#9AD8FF")}<ellipse cx="0" cy="-16" rx="16.5" ry="4.6" fill="none" ${WS("#9AD8FF")} stroke-opacity=".35" stroke-width="4"/><ellipse cx="0" cy="-16" rx="16.5" ry="4.6" fill="none" ${WS("#9AD8FF")} stroke-width="1.2"/>${[0, 1, 2].map(planet).join("")}${tw(-19, -24, 2.8, 0)}${tw(19, -9, 2.4, .9)}${tw(4, -27, 2, 1.7)}`; }}
+  );
+  FACE.push(
+    // Legendary: a dark visor with a red light sweeping side to side
+    {id: "laservisor", name: "Laser Visor", rarity: "legendary", def: "#1E1B26", anim: true, art: g => {
+      const x0 = g.lx - g.R - Math.min(3.5, g.ext), x1 = g.rx + g.R + Math.min(3.5, g.ext), h = g.R * .8, d = rr(x0, g.y - h, x1 - x0, h * 2, h * .9), sx = f((x1 - x0) / 2 - h);
+      return `${A("aura", `<path d="${d}" fill="none" stroke="#FF2E4D" stroke-width="3" opacity=".55"/>`)}<clipPath id="cpaVisor"><path d="${d}"/></clipPath><path d="${d}" ${WF} ${OUT(2.4)}/><g clip-path="url(#cpaVisor)">${[-.4, 0, .4].map(k => `<path d="M${f(x0)} ${f(g.y + k * h)}H${f(x1)}" stroke="#fff" stroke-opacity=".07" stroke-width=".6"/>`).join("")}
+        ${A("scan", `<ellipse cx="${g.mx}" cy="${g.y}" rx="${f(h * 1.6)}" ry="${f(h * .9)}" fill="#FF2E4D" opacity=".28"/><ellipse cx="${g.mx}" cy="${g.y}" rx="${f(h * .8)}" ry="${f(h * .45)}" fill="#FF2E4D" opacity=".75"/><ellipse cx="${g.mx}" cy="${g.y}" rx="${f(h * .35)}" ry="${f(h * .22)}" fill="#FFD2D8"/>`, `--sx:${sx}px`)}</g>
+        <path d="M${f(x0 + 3)} ${f(g.y - h * .55)}H${f(x1 - 3)}" stroke="#fff" stroke-opacity=".3" stroke-width="1" stroke-linecap="round"/>${tw(x0 - 1.5, g.y - h * 1.6, 2.6, 0)}${tw(x1 + 1.5, g.y + h * 1.4, 2.2, 1)}`; }}
+  );
+  NECK.push(
+    // Legendary: a scarf in moving northern lights
+    {id: "aurorascarf", name: "Aurora Scarf", rarity: "legendary", def: "#4CFFB0", anim: true, art: hw => {
+      const k = f(hw * .45 - 9.5), e = f(hw + 4), band = `M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z`, tail = `M${f(+k + 6)} 4L${f(+k + 9)} 21L${f(+k + 18)} 19.5L${f(+k + 13)} 3Z`;
+      return `<defs><linearGradient id="cpaAur" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="24" y2="6" spreadMethod="reflect"><stop offset="0" style="stop-color:var(--cp-wear,#4CFFB0)"/><stop offset=".5" stop-color="#4FD6FF"/><stop offset="1" stop-color="#C77BFF"/></linearGradient><clipPath id="cpaAurC"><path d="${band}"/><path d="${tail}"/></clipPath></defs>
+        ${aura(0, 4, f(hw + 6), 12, "#4CFFB0")}<path d="${band}" fill="#2A1F5C"/><path d="${tail}" fill="#2A1F5C"/><g clip-path="url(#cpaAurC)">${A("flow", `<rect x="${f(-hw - 60)}" y="-8" width="${f(hw * 2 + 120)}" height="34" fill="url(#cpaAur)"/>`)}</g>
+        <path d="${band}" fill="none" ${OUT(2.4)}/><path d="${tail}" fill="none" ${OUT(2.4)}/><path d="M${f(-hw + 2)} -1.5Q0 5 ${f(hw - 2)} -1.5" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="${f(+k + 9.5)}" cy="4" r="4.4" fill="#2A1F5C" ${OUT(2.4)}/><circle cx="${f(+k + 9.5)}" cy="4" r="2.2" ${WF}/>${tw(f(-hw - 3), -6, 2.8, 0)}${tw(f(+k + 20), 22, 2.6, 1)}${tw(f(hw * .2), 11, 2, 1.7)}`; }}
+  );
+  /* ---------------- More animated Legendaries: the ones students ask for ---------------- */
+  FACE.push(
+    // shades with a rainbow shimmer sweeping across the lenses
+    {id: "holoshades", name: "Hologram Shades", rarity: "legendary", def: "#C0C6D4", anim: true, art: g => {
+      const lens = R => `M${f(-R * 1.1)} ${f(-R * .7)}H${f(R * 1.05)}Q${f(R * 1.15)} ${f(R * .4)} ${f(R * .4)} ${f(R * .9)}Q${f(-R * .4)} ${f(R * 1.1)} ${f(-R * .95)} ${f(R * .5)}Q${f(-R * 1.2)} ${f(-R * .1)} ${f(-R * 1.1)} ${f(-R * .7)}Z`;
+      return `<defs><linearGradient id="cpaHolo" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="24" y2="8" spreadMethod="reflect"><stop offset="0" stop-color="#FF7AC8"/><stop offset=".33" stop-color="#7CF5FF"/><stop offset=".66" stop-color="#B7FF7A"/><stop offset="1" stop-color="#B57BFF"/></linearGradient><clipPath id="cpaHoloC"><path d="${lens(g.R)}"/></clipPath></defs>
+        ${bridge(g, 2.4, 1.6, WS("#C0C6D4"))}${temples(g, 1.4, WS("#C0C6D4"))}${pair(g, R => `<path d="${lens(R)}" fill="#3A3450"/><g clip-path="url(#cpaHoloC)">${A("flow", `<rect x="${f(-R * 6)}" y="${f(-R * 2)}" width="${f(R * 12)}" height="${f(R * 4)}" fill="url(#cpaHolo)" opacity=".85"/>`, "animation-duration:4s")}${A("sweep", `<path d="M${f(-R * .5)} ${f(-R * 1.2)}L${f(R * .1)} ${f(-R * 1.2)}L${f(-R * .5)} ${f(R * 1.2)}L${f(-R * 1.1)} ${f(R * 1.2)}Z" fill="#fff" opacity=".85"/>`, `--sw:${f(R * 2.6)}px`)}</g><path d="${lens(R)}" fill="none" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="${lens(R)}" fill="none" ${WS("#C0C6D4")} stroke-width="1.8" stroke-linejoin="round"/>${shine(R)}`)}
+        ${tw(g.lx - g.R * 1.6, g.y - g.R * 1.3, 2.6, 0)}${tw(g.rx + g.R * 1.6, g.y + g.R, 2.2, 1)}`; }}
+  );
+  /* ---------------- Animated, round two: motion big enough to see at companion size ---------------- */
+  // a soft glow that breathes behind a Legendary
+  const aura = (cx, cy, rx, ry, col) => A("aura", `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${col}" opacity=".35"/>`);
+  const flameP = `<path d="M0 0C-3.4 -1 -3.6 -5 -1.2 -8.4C-1 -6 .4 -5.4 .6 -7.4C2.8 -5.4 3.6 -1.4 0 0Z"`;
+  HEAD.push(
+    // Legendary: a crown with lightning crackling between its points
+    {id: "stormking", name: "Storm King Crown", rarity: "legendary", def: "#C9D6EA", anim: true, icon: [12, .85], art: () => {
+      const bolt = (d, del) => A("arc", `<path d="${d}" fill="none" stroke="#7CF5FF" stroke-width="5.4" stroke-linejoin="round" opacity=".45"/><path d="${d}" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#3FD0FF" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff" stroke-width=".7" stroke-linejoin="round"/>`, `animation-delay:${del}s`);
+      return `${aura(0, -12, 21, 12, "#7CF5FF")}${bolt("M-16 -13L-12 -17L-9.6 -12.6L-5.6 -18L-2.4 -14L0 -18.6", 0)}${bolt("M16 -13L12 -17L9.6 -12.6L5.6 -18L2.4 -14L0 -18.6", -2.5)}${bolt("M-16 -13L-14 -20L-10 -18.6L-7 -24", -1.25)}${bolt("M16 -13L14 -20L10 -18.6L7 -24", -3.75)}
+        <path d="M-14 3L-16 -13L-8 -5L0 -17L8 -5L16 -13L14 3Z" ${WF} ${OUT(2.4)}/><path d="M-9 -2.4L-11.6 -9" stroke="#fff" stroke-opacity=".6" stroke-width="1.8" stroke-linecap="round"/><rect x="-14.5" y="-1" width="29" height="6.6" rx="3" fill="#5B5670" ${OUT(2)}/>
+        ${[-16, 0, 16].map((x, i) => `<circle cx="${x}" cy="${i === 1 ? -18 : -13.4}" r="2.4" fill="#7CF5FF" ${OUT(1.2)}/>`).join("")}${[-7, 0, 7].map(x => `<path d="M${x} -.2L${x + 1.6} 2.2L${x} 4.6L${x - 1.6} 2.2Z" fill="#9AF0FF"/>`).join("")}${tw(-20, -22, 2.8, 0)}${tw(20, -26, 2.4, .9)}`; }},
+    // Legendary: a black hole above the head, its disc swirling round a glowing core
+    {id: "blackhole", name: "Black Hole Halo", rarity: "legendary", def: "#B57BFF", anim: true, icon: [16, .85], art: () => {
+      let dots = ""; for (let i = 0; i < 22; i++) { const a = i * Math.PI * 2 / 22, r = 9 + (i % 3) * 2.6; dots += `<ellipse cx="${f(r * Math.cos(a))}" cy="${f(r * Math.sin(a))}" rx="${f(3 - (i % 3) * .6)}" ry="${f(1.3 - (i % 3) * .25)}" transform="rotate(${f(a * 180 / Math.PI + 90)} ${f(r * Math.cos(a))} ${f(r * Math.sin(a))})" fill="${["#fff", "#FF7AC8", "#8E5BFF"][i % 3]}"/>`; }
+      return `${aura(0, -21, 22, 9, "#B57BFF")}<g transform="translate(0 -21) scale(1 .34)">${A("vortex", `<circle r="17" fill="none" stroke="#B57BFF" stroke-opacity=".5" stroke-width="5"/>${dots}`)}</g>
+        <ellipse cx="0" cy="-21" rx="17.6" ry="6" fill="none" ${WS("#B57BFF")} stroke-width="1.6"/><circle cx="0" cy="-22" r="5.2" fill="#0E0B18" stroke="#FFB3F0" stroke-width="1.4"/>${A("aura", `<circle cx="0" cy="-22" r="7" fill="none" stroke="#FF9AD5" stroke-width="1.2"/>`)}
+        <path d="M-17.6 -21Q0 -16 17.6 -21" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1" stroke-linecap="round"/>${tw(-21, -30, 2.8, 0)}${tw(20, -14, 2.4, 1)}`; }}
+  );
+  FACE.push(
+    // Rare: spirals turning in the lenses
+    {id: "hypno", name: "Hypno Specs", rarity: "legendary", def: "#2B2233", anim: true, art: g => {
+      const spiral = R => { let p = "", n = 40; for (let i = 0; i <= n; i++) { const t = i / n, a = t * Math.PI * 6, r = R * .86 * t; p += (i ? "L" : "M") + f(r * Math.cos(a)) + " " + f(r * Math.sin(a)); } return p; };
+      return `${bridge(g, 2.4, 1.8, WS("#2B2233"))}${temples(g, 1.6, WS("#2B2233"))}${pair(g, R => `<circle r="${f(R)}" fill="#fff" stroke="${INK}" stroke-width="4.6"/>${A("spin", `<circle r="${f(R)}" fill="none"/><path d="${spiral(R)}" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round"/>`, "animation-duration:2.6s")}<circle r="${f(R)}" fill="none" ${WS("#2B2233")} stroke-width="2.6"/>`)}`; }}
+  );
+  CHEST.push(
+    // Epic: a pinwheel that spins
+    {id: "pinwheel", name: "Pinwheel Pin", rarity: "legendary", at: "pin", slot: "chest", def: "#FF5C8A", anim: true, art: () =>
+      `<g transform="scale(1.35)">${A("spin", `<circle r="9" fill="none"/>${[0, 90, 180, 270].map((a, i) => `<g transform="rotate(${a})"><path d="M0 0L0 -8.6Q5 -8.6 5.6 -3.4Z" ${i % 2 ? `fill="${["#FFD35A", "#5A95FF"][i >> 1]}"` : WF} ${OUT(1.3)}/></g>`).join("")}`, "animation-duration:1.5s")}<circle r="1.6" fill="#fff" ${OUT(1)}/></g>`},
+    // Legendary: a plasma core, its rings spinning opposite ways round a pulsing heart
+    {id: "plasmacore", name: "Plasma Core", rarity: "legendary", at: "mid", slot: "chest", def: "#4FD6FF", anim: true, art: () =>
+      `${aura(0, 0, 13, 13, "#4FD6FF")}<circle r="9.6" fill="#1E1B26" ${OUT(1.8)}/>${A("spin", `<circle r="8" fill="none" ${WS("#4FD6FF")} stroke-width="2" stroke-dasharray="4 2.3"/>`, "animation-duration:4s")}
+      ${A("spinr", `<circle r="5.4" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.2" stroke-dasharray="2 1.6"/>`)}${A("aura", `<circle r="3.6" ${WF}/>`)}<circle r="2" fill="#fff"/>${tw(-12, -9, 2.8, 0)}${tw(12, 8, 2.4, 1)}`}
+  );
+  /* ---------------- More animated Legendaries ---------------- */
+  const flake = (x, y, r) => `<path d="M${x} ${f(y - r)}V${f(y + r)}M${f(x - r * .87)} ${f(y - r / 2)}L${f(x + r * .87)} ${f(y + r / 2)}M${f(x - r * .87)} ${f(y + r / 2)}L${f(x + r * .87)} ${f(y - r / 2)}" stroke="#fff" stroke-width=".9" stroke-linecap="round"/>`;
+  const glowDot = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${f(r * 2.4)}" fill="${c}" opacity=".35"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${f(r * .45)}" fill="#fff"/>`;
+  const orbit = (rx, ry, cy, dur, d, inner) => A("orbx", A("orby", inner, `--ry:${ry}px;animation-duration:${dur}s;animation-delay:${f(d - dur / 2)}s`), `--rx:${rx}px;animation-duration:${dur}s;animation-delay:${d}s`);
+  const L = (o) => Object.assign({rarity: "legendary", anim: true}, o);
+  HEAD.push(
+    // Mythical, only from the prize wheel: 1 in 100 wheels have it in place of the Legendary (98-0study-credits.js)
+    {id: "holotophat", name: "Holographic Top Hat", rarity: "mythic", anim: true, wheel: true, def: "#D9B8FF", icon: [12, .85], art: () => {
+      // the Holographic flashcard style's foil (pink, sky, mint, butter, lilac) as diagonal bands 48 px apart along x, so a 48 px
+      // slide (cpa-flow) loops without a seam; drawn flat like the other hats, with a gold band and a diamond at the front
+      const HOLO = ["#FFB3E6", "#B3D4FF", "#B3FFE0", "#FFF1A8", "#D6B3FF", "#FFB3E6"];
+      const crown = "M-10.4 -1.6C-10.2 -9 -11.6 -19 -11.8 -26.6L11.8 -26.6C11.6 -19 10.2 -9 10.4 -1.6Z";
+      const top = "M-11.8 -26.6A11.8 2.9 0 0 1 11.8 -26.6A11.8 2.9 0 0 1 -11.8 -26.6Z";
+      const brim = "M-19.2 .2Q-20 -4.4 -14.4 -3.6Q0 -1 14.4 -3.6Q20 -4.4 19.2 .2Q18 4.8 0 5.2Q-18 4.8 -19.2 .2Z";
+      const foil = clip => `<g clip-path="url(#${clip})">${A("flow", `<rect x="-80" y="-40" width="160" height="52" fill="url(#cpaHt)"/>`, "animation-duration:6s")}</g>`;
+      return `<defs><linearGradient id="cpaHt" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="36" y2="20.78" spreadMethod="repeat">${HOLO.map((c, k) => `<stop offset="${k / 5}" stop-color="${c}"/>`).join("")}</linearGradient>
+        <radialGradient id="cpaHtGold" gradientUnits="userSpaceOnUse" cx="0" cy="-61.4" r="70"><stop offset=".74" stop-color="#EDB92A"/><stop offset=".763" stop-color="#F6CB3E"/><stop offset=".786" stop-color="#FFE48A"/><stop offset=".809" stop-color="#E8AE22"/><stop offset=".835" stop-color="#B97C0E"/></radialGradient><clipPath id="cpaHtBand"><path d="M-10.9 -10.6Q0 -8.4 10.9 -10.6L10.6 -4.2Q0 -2 -10.6 -4.2Z"/></clipPath>
+        <clipPath id="cpaHtC"><path d="${crown}"/></clipPath><clipPath id="cpaHtT"><path d="${top}"/></clipPath><clipPath id="cpaHtB"><path d="${brim}"/></clipPath></defs>
+        <path d="${crown}" fill="#EBDDFF" ${OUT(2.6)}/>${foil("cpaHtC")}<path d="${crown}" fill="none" ${OUT(2.6)}/>
+        <path d="M-7 -22.6V-13" stroke="#fff" stroke-opacity=".8" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="${top}" fill="#EBDDFF" ${OUT(2.2)}/>${foil("cpaHtT")}<path d="${top}" fill="#fff" opacity=".35"/><path d="${top}" fill="none" ${OUT(2.2)}/>
+        <path d="M-10.9 -10.6Q0 -8.4 10.9 -10.6L10.6 -4.2Q0 -2 -10.6 -4.2Z" fill="url(#cpaHtGold)" ${OUT(2)}/><g clip-path="url(#cpaHtBand)">${A("sweep", `<path d="M-2 -12L1 -12L-1 -2L-4 -2Z" fill="#fff" opacity=".9"/>`, "--sw:13px;animation-delay:-1.8s")}</g>
+        <g transform="translate(0 1)"><path d="M-2 -12.4H2L4.2 -9.6L0 -4.4L-4.2 -9.6Z" fill="#DDEFFF" ${OUT(1.1)}/><path d="M-2 -12.4H2L1.2 -9.6H-1.2Z" fill="#F4FBFF"/><path d="M-2 -12.4L-4.2 -9.6H-1.2Z" fill="#FFFFFF"/><path d="M2 -12.4L4.2 -9.6H1.2Z" fill="#B8DAFF"/><path d="M-4.2 -9.6H-1.2L0 -4.4Z" fill="#A3CEFF"/><path d="M-1.2 -9.6H1.2L0 -4.4Z" fill="#DDEFFF"/><path d="M1.2 -9.6H4.2L0 -4.4Z" fill="#6FA6EC"/><path d="M-2 -12.4L-1.2 -9.6L0 -4.4L1.2 -9.6L2 -12.4M-4.2 -9.6H4.2" fill="none" stroke="#7FA8E0" stroke-opacity=".6" stroke-width=".4" stroke-linejoin="round"/><path d="M-2 -12.4H2L4.2 -9.6L0 -4.4L-4.2 -9.6Z" fill="none" ${OUT(1.1)}/>${A("glint", `<path d="M-2 -12.4H2L4.2 -9.6L0 -4.4L-4.2 -9.6Z" fill="#fff" opacity=".85"/>`, "animation-delay:-1.4s")}<g transform="translate(4.4 -12.4)">${A("glint", `<path d="M0 -1.8Q.3 -.3 1.8 0Q.3 .3 0 1.8Q-.3 .3 -1.8 0Q-.3 -.3 0 -1.8Z" fill="#fff"/>`, "animation-delay:-1.1s")}</g></g>
+        <path d="${brim}" fill="#EBDDFF" ${OUT(2.6)}/>${foil("cpaHtB")}<path d="${brim}" fill="none" ${OUT(2.6)}/><path d="M-16.4 -2Q-8 .6 0 .9" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1" stroke-linecap="round"/>
+        ${tw(-17, -22, 2.8, 0)}${tw(16, -31, 2.2, .9)}${tw(20, -12, 1.8, 1.7)}`; }},
+    L({id: "lavacrown", name: "Lava Crown", def: "#2A2026", icon: [12, .85], art: () => {
+      // a crown of cooled black rock; molten lava glows in its cracks, pools along the band, and slowly drips from the points,
+      // with embers rising off the top
+      const crown = "M-15.5 3.4L-17 -9.6L-11.6 -5.4L-8.2 -16.4L-3.6 -7.4L0 -20.6L3.6 -7.4L8.2 -16.4L11.6 -5.4L17 -9.6L15.5 3.4Q0 6.4 -15.5 3.4Z";
+      const vein = "M-13 1L-12.4 -4.6L-10 -2.4M-7.6 -1.6L-7.8 -11.6M-3 .4L-1.6 -5.4L0 -2.4L1.2 -13.6M4 -.4L6.4 -6M8 0L8.4 -10.6M11.4 -2L13.2 -5.2";
+      const drip = (x, y, d) => `<g transform="translate(${x} ${y})">${A("lavadrip", `<path d="M0 0q-1.3 2.2 0 3.6q1.3 -1.4 0 -3.6Z" fill="url(#cpaMol)"/>`, `animation-delay:${d}s`)}</g>`;
+      const ember = (x, d, c) => `<g transform="translate(${x} -16)">${A("rise", `<circle r="1.1" fill="${c}"/><circle r="2.4" fill="${c}" opacity=".25"/>`, `animation-delay:${d}s;animation-duration:2.4s`)}</g>`;
+      return `<defs><linearGradient id="cpaRock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B4A52"/><stop offset="1" stop-color="#1E1418"/></linearGradient><linearGradient id="cpaMol" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE38A"/><stop offset=".5" stop-color="#FF8A2B"/><stop offset="1" stop-color="#D9341C"/></linearGradient><clipPath id="cpaLavaC"><path d="${crown}"/></clipPath></defs>
+        ${aura(0, -6, 22, 14, "#FF6A2B")}${ember(-9, 0, "#FFB347")}${ember(-1, -1.3, "#FFE07A")}${ember(7, -2.2, "#FF8A2B")}${ember(13, -.7, "#FFB347")}
+        <path d="${crown}" fill="url(#cpaRock)" ${OUT(2.4)}/><g clip-path="url(#cpaLavaC)">${A("glow", `<path d="${vein}" fill="none" stroke="#FF5A1F" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="${vein}" fill="none" stroke="url(#cpaMol)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`)}
+        ${A("glow", `<path d="${vein}" fill="none" stroke="#FFF3B0" stroke-width=".5" stroke-linecap="round"/>`, "animation-delay:-1.2s")}<path d="M-16 1.6Q0 4.8 16 1.6V6H-16Z" fill="url(#cpaMol)"/>${A("glow", `<path d="M-16 2.2Q0 5.4 16 2.2" fill="none" stroke="#FFF3B0" stroke-width=".9"/>`, "animation-delay:-.6s")}</g>
+        <path d="${crown}" fill="none" ${OUT(2.4)}/><path d="M-6.6 -11.6L-7.6 -8M-.6 -16L-1.2 -11.4M9.2 -12.6L8.8 -9.6" stroke="#8A7680" stroke-width="1" stroke-linecap="round"/>
+        ${drip(-8.2, -15.8, 0)}${drip(0, -20, -1.4)}${drip(8.2, -15.8, -2.6)}${drip(-12, 4.4, -.8)}${drip(5, 5.2, -2)}${tw(-20, -18, 2.6, 0)}${tw(20, -13, 2.4, 1)}`; }}),
+    L({id: "fairyring", name: "Fairy Ring", def: "#FF9AD5", icon: [12, .85], art: () => {
+      // fairies: a glowing body with two wings that flutter, circling on soft orbits
+      const fairy = (c) => `<circle cx="0" cy="-12" r="4.2" fill="${c}" opacity=".3"/>${A("flap", `<ellipse cx="-1.8" cy="-13.2" rx="2" ry="1.2" fill="#fff" opacity=".85" stroke="${c}" stroke-width=".4"/>`, "transform-origin:100% 60%;animation-duration:.3s")}${A("flap", `<ellipse cx="1.8" cy="-13.2" rx="2" ry="1.2" fill="#fff" opacity=".85" stroke="${c}" stroke-width=".4"/>`, "transform-origin:0% 60%;animation-duration:.3s")}<circle cx="0" cy="-12" r="1.5" fill="${c}"/><circle cx="-.4" cy="-12.4" r=".6" fill="#fff"/>`;
+      const leaf = (x, y, a) => `<path d="M${x} ${y}q2.6 -2.2 4.6 -.2q-2 2.2 -4.6 .2Z" transform="rotate(${a} ${x} ${y})" fill="url(#cpaLeaf)" ${OUT(.9)}/>`;
+      return `<defs>${'<linearGradient id="cpaLeaf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9BE7A8"/><stop offset="1" stop-color="#3E9A5B"/></linearGradient>'}</defs>${line2("M-17 1.4Q0 -9 17 1.4", 2.6, "#3E9A5B")}${[[-14, -1, -30], [-7, -5.4, -10], [1, -6.6, 15], [8, -5, 30], [14, -1.4, 50]].map(([x, y, a]) => leaf(x, y, a)).join("")}
+        ${[[-15.4, -.6, 4.2], [-9.4, -4.4, 3.6], [-2.6, -6.4, 4.8], [4.4, -6, 3.8], [10.4, -3.8, 4.4], [15.8, .2, 3.4]].map(([x, y, r], i) => flower(x, y, r, i % 2 ? `fill="#FFF8F0"` : WF, i % 2 ? "#FFB347" : "#FFE07A")).join("")}
+        ${[0, 1, 2].map(k => orbit(18, 5.4, -10, 4 + k * .9, -k * 2.3, fairy(["#FFC94A", "#7FD3FF", "#FF8FD0"][k]))).join("")}${tw(-21, -18, 2.6, 0)}${tw(19, -22, 2.4, 1.2)}${tw(2, -24, 2, 2)}`; }})
+  );
+  FACE.push(
+    L({id: "embereyes", name: "Ember Eyes", def: "#C2361C", art: g =>
+      `${bridge(g, 2.4, 1.8, "#3A3450")}${temples(g, 1.6, "#3A3450")}${pair(g, R => `${[-.4, .1, .5].map((x, i) => `<g transform="translate(${f(R * x)} ${f(-R * .6)})">${A("rise", `<circle r=".9" fill="#FFB347"/>`, `animation-delay:${-i * .8}s;animation-duration:1.8s`)}</g>`).join("")}<circle r="${f(R)}" fill="#2A1410" stroke="${INK}" stroke-width="4.6"/>${A("glow", `<circle r="${f(R * .7)}" ${WF}/><circle r="${f(R * .4)}" fill="#FFB347"/>`)}<circle r="${f(R)}" fill="none" stroke="#5B3A2E" stroke-width="2.4"/>${shine(R)}`)}`}),
+    L({id: "crystalball", name: "Crystal Ball Monocle", def: "#B57BFF", art: g => {
+      // sized and hung like the plain Monocle: the same lens size over the eye, and the same gold chain dangling from it
+      const R = g.R * 1.05, x = g.rx, y = g.y;
+      return `${line2(`M${f(x + R * .72)} ${f(y + R * .72)}Q${f(x + R * 1.55)} ${f(y + R * 1.9)} ${f(x + R * .6)} ${f(y + R * 2.9)}`, 1.2, GOLD)}<g transform="translate(${x} ${y})">${aura(0, 0, f(R * 1.35), f(R * 1.35), "#B57BFF")}<clipPath id="cpaBall"><circle r="${f(R * .92)}"/></clipPath><circle r="${f(R)}" ${WF}/><g clip-path="url(#cpaBall)">${A("spin", `<circle r="${f(R)}" fill="none"/><path d="M${f(-R * .7)} 0Q${f(-R * .3)} ${f(-R * .7)} ${f(R * .3)} ${f(-R * .3)}Q${f(R * .8)} 0 ${f(R * .2)} ${f(R * .5)}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round"/><path d="M${f(R * .5)} ${f(R * .6)}Q0 ${f(R * .9)} ${f(-R * .5)} ${f(R * .3)}" fill="none" stroke="#FFD1F0" stroke-opacity=".6" stroke-width="1.2" stroke-linecap="round"/>`, "animation-duration:5s")}</g><circle r="${f(R)}" fill="none" stroke="${INK}" stroke-width="4.4"/><circle r="${f(R)}" fill="none" stroke="${GOLD}" stroke-width="2.2"/>${shine(R)}</g>${tw(x - R * 2.6, y - R, 2.4, 0)}`; }})
+  );
+  NECK.push(
+    L({id: "dragonscale", name: "Dragon Scale Scarf", def: "#2E9E8A", art: hw => {
+      // every scale is its own: shaded teal to violet along the scarf, and each catches the light in turn, so a glint ripples
+      // across the scales from one end to the other
+      const e = f(hw + 4), band = `M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 6Q0 13 ${-hw} 6Q${-e} 0 ${-hw} -5Z`;
+      const HUE = ["#2EC4A0", "#2EA6C4", "#3A7FD6", "#6A5BD6", "#2EC4A0"];
+      let sc = "";
+      for (let r = 0; r < 4; r++) for (let x = -hw - 3.4; x < hw + 3.4; x += 3.6) {
+        const cx = x + (r % 2) * 1.8, t = (cx + hw) / (2 * hw), cy = -3.6 + r * 3 + 3.3 * (1 - Math.min(1, (cx / hw) ** 2));
+        const col = HUE[Math.max(0, Math.min(4, Math.round(t * 4 + (r % 2) * .5)))];
+        const sh = `M${f(cx - 1.9)} ${f(cy)}Q${f(cx - 1.9)} ${f(cy + 2.6)} ${f(cx)} ${f(cy + 3.4)}Q${f(cx + 1.9)} ${f(cy + 2.6)} ${f(cx + 1.9)} ${f(cy)}Z`;
+        sc += `<path d="${sh}" fill="${col}" stroke="${INK}" stroke-opacity=".45" stroke-width=".6"/>${A("glint", `<path d="${sh}" fill="#E8FFF7"/><path d="M${f(cx - .9)} ${f(cy + .6)}Q${f(cx)} ${f(cy + .2)} ${f(cx + .9)} ${f(cy + .6)}" fill="none" stroke="#fff" stroke-width=".7" stroke-linecap="round"/>`, `animation-delay:${f(t * 1.6 + r * .12)}s`)}`;
+      }
+      return `<clipPath id="cpaScale"><path d="${band}"/></clipPath><path d="${band}" ${WF}/><g clip-path="url(#cpaScale)">${sc}</g><path d="${band}" fill="none" ${OUT(2.4)}/>${tw(f(-hw - 3), -7, 2.6, 0)}${tw(f(hw + 3), 7, 2.4, 1.2)}`; }}),
+    L({id: "celestialchain", name: "Celestial Chain", def: "#F5C542", art: hw => {
+      const pts = along(hw, -2, 6, 5, .7), P = [["#5A95FF", 2.4, 1], ["#FF9A3C", 2, 0], ["#E5484D", 3.2, 1], ["#4CB782", 2, 0], ["#B57BFF", 2.4, 0]];
+      return `${line2(arcP(hw, -2, 6, .92), 1, WS("#F5C542"))}${pts.map(([x, y], i) => { const [c, r, ring] = P[i], l = 4 + (i % 2) * 2; return `<g transform="translate(${x} ${y})">${A("swing", `<path d="M0 0V${l}" stroke="${GOLD}" stroke-width=".8"/><circle cy="${f(l + r)}" r="${r}" fill="${c}" ${OUT(1)}/>${ring ? `<ellipse cy="${f(l + r)}" rx="${f(r * 1.8)}" ry="${f(r * .5)}" fill="none" stroke="#FFE58A" stroke-width=".8"/>` : ""}<circle cx="${f(-r * .35)}" cy="${f(l + r * .6)}" r="${f(r * .3)}" fill="#fff" opacity=".7"/>`, `animation-delay:${-i * .7}s`)}</g>`; }).join("")}${tw(f(-hw - 2), -6, 2.6, 0)}${tw(f(hw + 2), 8, 2.4, 1.2)}`; }})
+  );
   HEAD.forEach(a => { a.slot = "head"; }); FACE.forEach(a => { a.slot = "face"; }); NECK.forEach(a => { a.slot = "neck"; });
+  // halos float just above the head, all at the same height: the bottom of each ring sits 6.8 above the top of the head
+  const LOWER = {halo: 3, orbithalo: 4.6, blackhole: 8.2};
+  HEAD.forEach(a => { const dy = LOWER[a.id]; if (dy) { const art = a.art; a.art = (...x) => `<g transform="translate(0 ${dy})">${art(...x)}</g>`; } });
   return HEAD.concat(FACE, NECK, CHEST);
 };
 /* ===== module: 98-companion.js ===== */
@@ -75527,8 +75963,8 @@ var COMP_ACC_MORE = K => {
     {id: "cape", rarity: "rare", name: "Hero Cape"},
     {id: "star", rarity: "rare", name: "Star Badge"},
     {id: "beanie", rarity: "rare", name: "Festive Beanie", festive: true},
-    {id: "cap", rarity: "exotic", name: "Graduation Cap"},
-    {id: "crown", rarity: "legendary", name: "Little Crown"}
+    {id: "cap", rarity: "rare", name: "Graduation Cap"},
+    {id: "crown", rarity: "exotic", name: "Little Crown"}
   ];
   const GENERIC = {
     tap: ["Hi hi! I'm so happy you're here!", "You're doing amazing today!", "One step at a time, and you're crushing it!", "I believe in you so much!", "Yay, it's you! Hello!", "Let's keep the awesome going!"],
@@ -75652,10 +76088,11 @@ var COMP_ACC_MORE = K => {
   }
   /* The wardrobe's other 130 (98-comp-acc.js): 30 each for the head, face and neck and 20 for the chest, from Common to Legendary. How rare a thing is sets
      its price in Studyboard Credits (PRICE); none of them needs Pro */
-  const RARITY = ["common", "uncommon", "rare", "exotic", "legendary"];
-  const RARITY_NAME = {common: "Common", uncommon: "Uncommon", rare: "Rare", exotic: "Epic", legendary: "Legendary"};
+  // Mythical (red) is above Legendary: only the prize wheel gives it (the Holographic Top Hat)
+  const RARITY = ["common", "uncommon", "rare", "exotic", "legendary", "mythic"];
+  const RARITY_NAME = {common: "Common", uncommon: "Uncommon", rare: "Rare", exotic: "Epic", legendary: "Legendary", mythic: "Mythical"};
   // What each rarity costs in Studyboard Credits (98-0study-credits.js has how credits are earned and how long each takes)
-  const PRICE = {common: 100, uncommon: 200, rare: 300, exotic: 500, legendary: 1000};
+  const PRICE = {common: 100, uncommon: 200, rare: 300, exotic: 500, legendary: 1000, mythic: 2000};
   const MORE = (typeof COMP_ACC_MORE === "function" ? COMP_ACC_MORE({OUT, WEAR, INK}) : []).filter(a => RARITY.includes(a.rarity) && !ACC.some(x => x.id === a.id));
   const MORE_BY = {};
   MORE.forEach(a => {
@@ -75664,7 +76101,8 @@ var COMP_ACC_MORE = K => {
     if (a.pat) PAT_PROPS.push(a.id);
     // the art for the wardrobe's tile and the new-prop reveal (a face item is drawn for eyes 22 apart)
     ACC_ART[a.id] = a.slot === "face" ? a.art(faceFit({lx: -11, rx: 11, y: 0, r: 4.4})) : a.slot === "neck" ? a.art(21) : a.art();
-    ACC.push({id: a.id, name: a.name, rarity: a.rarity, slot: a.slot, gift: !!a.gift});
+    // a prize-wheel-only item (wheel: true) is never sold and stays hidden until won, like a gift
+    ACC.push({id: a.id, name: a.name, rarity: a.rarity, slot: a.slot, gift: !!a.gift || !!a.wheel, wheel: !!a.wheel, giftNote: a.wheel ? "only won on the prize wheel (when the wheel's Legendary comes up, there's a 1 in 100 chance a Mythical takes its place, and this is it)" : undefined});
   });
   // every prop is priced by its rarity, bought with earned credits, never Pro
   ACC.forEach(a => { a.price = PRICE[RARITY.includes(a.rarity) ? a.rarity : "common"]; });
@@ -75722,7 +76160,7 @@ var COMP_ACC_MORE = K => {
     const tintOf = id => hexOk(tints[id]) ? tints[id] : "";
     const pats = o.pat || patsNow(), colOf = id => tintOf(id) || ACC_DEF[id] || (o.wearColor || wearColor(c));
     const patd = (id, art) => pats[id] ? withPat(art, id, pats[id], colOf(id)) : art;
-    const acc = (id, a, art) => worn.includes(id) ? `<g class="cp-acc cp-acc-${id}"${tintOf(id) || ACC_DEF[id] ? ` style="--cp-wear:${tintOf(id) || ACC_DEF[id]}"` : ""}>${at(a, patd(id, art || ACC_ART[id]))}</g>` : "";
+    const acc = (id, a, art) => worn.includes(id) ? `<g class="cp-acc cp-acc-${id}${MORE_BY[id] && MORE_BY[id].anim ? " cp-legend" + (MORE_BY[id].rarity === "mythic" ? " cp-mythic" : "") : ""}"${tintOf(id) || ACC_DEF[id] ? ` style="--cp-wear:${tintOf(id) || ACC_DEF[id]}"` : ""}>${at(a, patd(id, art || ACC_ART[id]))}</g>` : "";
     const capePart = art => worn.includes("cape") ? `<g class="cp-acc cp-acc-cape"${tintOf("cape") ? ` style="--cp-wear:${tintOf("cape")}"` : ""}>${at(capeA, patd("cape", art))}</g>` : "";
     const hasHead = !!partSvg(P.head);
     // anchors.cape (optional): where the cape itself hangs when it can't start at the neck (a cat in a cup: from the cup's back rim,
@@ -75746,7 +76184,7 @@ var COMP_ACC_MORE = K => {
     const ck = cheeksSvg(c), skin = ck ? shape(hasHead ? partSvg(P.head) : partSvg(P.body)) + shape(partSvg(P.face)) : "";
     const R = `x="-40" y="-40" width="200" height="200"`;
     const cheeks = ck && skin ? `<mask id="cpck" maskUnits="userSpaceOnUse" ${R}><g filter="url(#cpckf)">${skin}</g>${bodyWear ? `<g filter="url(#cpckb)">${bodyWear}</g>` : ""}</mask><filter id="cpckf" filterUnits="userSpaceOnUse" ${R}><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/><feMorphology operator="erode" radius="1.7"/></filter><filter id="cpckb" filterUnits="userSpaceOnUse" ${R}><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter><g mask="url(#cpck)">${ck}</g>` : ck;
-    const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}`;
+    const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}${a.anim ? " cp-legend" : ""}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}`;
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
       <g class="cp-rig">${capeBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
         <g class="cp-bodyg">${g("body")}${c.wearOnHead || c.scarfOverArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${c.scarfOverArms && !c.wearOnHead ? bodyWear : ""}</g>
@@ -75820,7 +76258,10 @@ var COMP_ACC_MORE = K => {
       const NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg");
       sv.setAttribute("viewBox", "-26 -26 52 52"); sv.setAttribute("width", "52"); sv.setAttribute("height", "52");
       sv.style.cssText = "position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none";
-      sv.innerHTML = `<g>${inner}</g>`; sv.querySelectorAll(".cp-tw").forEach(t => t.remove());
+      // measured still (cp-still: a moving part would make the size depend on the moment), without twinkles, soft glows (cpa-aura)
+      // or the clipped strips that slide across a foil or lens: they reach past the thing itself
+      sv.setAttribute("class", "cp-still");
+      sv.innerHTML = `<g>${inner}</g>`; sv.querySelectorAll(".cp-tw,.cpa-flow,.cpa-sweep,.cpa-aura").forEach(t => t.remove());
       document.body.appendChild(sv); const bb = sv.firstChild.getBBox(); sv.remove();
       if (!(bb.width > 0 && bb.height > 0)) return null;
       const k = Math.min(1.6, ICON_W / bb.width, ICON_H / bb.height);
@@ -77436,7 +77877,7 @@ var COMP_ACC_MORE = K => {
         ${sp(8, 18, 0, 20)}${sp(84, 12, .5, 16)}${sp(90, 70, 1.1, 22)}${sp(4, 74, .8, 14)}${sp(48, -4, 1.4, 12)}
         <span class="cpu-prop"${col ? ` style="--cp-wear:${col}"` : ""}>${propIcon(a, tints)}</span></div>
       <span class="cpu-kick">${esc(a.kick || "New Accessory!")}</span><h2 class="cpu-name" id="cpuName">${esc(a.name)}</h2>${rarityTag(a)}
-      <p class="cpu-how" id="cpuHow">${a.paid ? `<span class="cpu-did">Bought with ${esc(creditsTxt(a.paid))}.</span> ` : a.gift ? (a.proGift ? `<span class="cpu-did">${PRO_BADGE} A gift for being Studyboard Pro.</span> ` : `<span class="cpu-did">A gift from Studyboard.</span> `) : ""}${esc(how)}</p>
+      <p class="cpu-how" id="cpuHow">${a.paid ? `<span class="cpu-did">Bought with ${esc(creditsTxt(a.paid))}.</span> ` : a.wheel ? `<span class="cpu-did">Won on the prize wheel.</span> ` : a.gift ? (a.proGift ? `<span class="cpu-did">${PRO_BADGE} A gift for being Studyboard Pro.</span> ` : `<span class="cpu-did">A gift from Studyboard.</span> `) : ""}${esc(how)}</p>
       ${a.proNext ? `<p class="cpu-next">${PRO_BADGE}<span>${giftProNow() ? "You'll get a gift every holiday this year." : "This year's other holiday gifts are for Pro."}</span></p>` : ""}
       <div class="cpu-acts">${wearNow && !worn ? `<button type="button" class="btn cpu-later" data-cpu="later">Later</button><button type="button" class="btn cpu-wear" data-cpu="wear">Put It On</button>` : `<button type="button" class="btn cpu-wear" data-cpu="later">${worn ? "Love It" : "Got It"}</button>`}</div></div>`;
     document.body.appendChild(o);
@@ -77459,6 +77900,7 @@ var COMP_ACC_MORE = K => {
         later(() => act && act.eyes(mood === "doze" ? "sleepy" : "open"), 2000);
       }
       revealOn = false;
+      if (a.after) setTimeout(() => { try { if (a.after === "picker") openPicker(); else if (a.after === "shop") styleShop("companions"); } catch (e) {} }, still() ? 0 : 300);
       revealT = setTimeout(revealSoon, 900);
     };
     o.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-cpu]"); if (b) close(b.dataset.cpu === "wear"); });
@@ -78429,12 +78871,11 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const c = current();
     if (c) { const now = wearOf(c); setCfg({wear: {[c.id]: now.filter(x => slotOf(x) !== slotOf(a.id)).concat(a.id)}}); curSig = ""; build(); }
     sbHaptic("success", {force: true}); sfxPlay("buy");
-    if (back === "picker") openPicker(); else if (back === "shop") styleShop("companions"); else if (dlg.open) dlg.close();
+    // the new accessory is shown big, in its burst of light, wherever it was bought; closing that goes back to the Wardrobe or the
+    // Style Shop it was bought from
+    if (dlg.open) dlg.close();
     try { refreshPicker(); } catch (e) {}
-    if (back) {
-      toast(`The ${a.name} is yours! ${creditsTxt(credits())} left.`);
-      if (act && cur) { hold(2200); act.eyes("happy"); act.motion("hop"); spawnFx("sparkle", 5); if (talkOn()) say(`How do I look in the ${a.name}? Your hard work paid for it!`); later(() => act && act.eyes(mood === "doze" ? "sleepy" : "open"), 2000); }
-    } else if (!revealQ.some(x => x.id === a.id)) { revealQ.push(Object.assign({}, a, {paid: a.price})); revealSoon(); }
+    if (!revealQ.some(x => x.id === a.id)) { revealQ.push(Object.assign({}, a, {paid: a.price, after: back})); clearTimeout(revealT); revealT = setTimeout(revealSoon, 300); }
   }
   function smartRow(){
     const on = autoOn(), u = aiUsage(), paid = on && smartOn() && u.mode === "paid";
@@ -78889,7 +79330,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // an accessory's picture and rarity, for the credits reward screens (98-0study-credits.js)
     propIcon: id => { const a = ACC.find(x => x.id === id); return a ? propIcon(a) : ""; }, rarityOf: id => rarityOf(ACC.find(x => x.id === id)),
     // every accessory with its rarity and whether it's owned (the prize wheel picks unowned ones), and putting one on by id
-    accList: () => ACC.filter(a => !a.gift).map(a => ({id: a.id, name: a.name, rarity: rarityOf(a), price: a.price, owned: isEarned(a), festive: !!a.festive})),
+    accList: () => ACC.filter(a => !a.gift || a.wheel).map(a => ({id: a.id, name: a.name, rarity: rarityOf(a), price: a.price, owned: isEarned(a), festive: !!a.festive, wheel: !!a.wheel})),
     wearId: id => { try { const a = ACC.find(x => x.id === id), c = current(); if (!a || !c || !canWear(a)) return false; const now = wearOf(c); setCfg({wear: {[c.id]: now.filter(x => slotOf(x) !== slotOf(a.id)).concat(a.id)}}); curSig = ""; build(); try { refreshPicker(); } catch (e) {} return true; } catch (e) { return false; } },
     aiName, face: () => faceFor(), faceOf: id => BYID[id] ? faceSvg(BYID[id]) : "",
     // For the Companion tab's Wardrobe
@@ -78941,7 +79382,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // The accessories it has earned (it can wear), by name, for the chat's "what accessories do I have"
     ownedNames: () => { try { return ACC.filter(a => canWear(a)).map(a => a.name); } catch (e) { return []; } },
     // how each accessory is got, in words (for the chat: "how do I get the little crown"): bought with Studyboard Credits
-    unlockWays: () => { try { return ACC.map(x => ({name: x.name, have: canWear(x), price: x.price, ways: [x.gift ? `Find it ${x.giftNote || "in a holiday present"}` : `Buy it in the Wardrobe for ${creditsTxt(x.price)}${x.festive ? " (Dec 1 to Jan 6)" : ""}`]})); } catch (e) { return []; } },
+    unlockWays: () => { try { return ACC.map(x => ({name: x.name, have: canWear(x), price: x.price, ways: [x.wheel ? "Win it on the prize wheel (a Mythical: 1 in 100 wheels have it in place of the Legendary)" : x.gift ? `Find it ${x.giftNote || "in a holiday present"}` : `Buy it in the Wardrobe for ${creditsTxt(x.price)}${x.festive ? " (Dec 1 to Jan 6)" : ""}`]})); } catch (e) { return []; } },
     // Studyboard Credits for the chat ("how many credits do I have")
     credits: () => credits(),
     wornNames: () => { try { const c = current(); return c ? wearOf(c).map(id => (ACC.find(a => a.id === id) || {}).name).filter(Boolean) : []; } catch (e) { return []; } },
@@ -81831,7 +82272,9 @@ window.SBTRUTH = (() => {
     if (rest.length < A.length - 4 ? content < 5 : content < 2) return true;
     // a question about something: the answer names it (or a word starting the same way)
     if (/^\s*(what|who|why|how|when|where|which|explain|define|describe|tell me about|meaning of)\b/i.test(q)) {
-      const keys = (low(q).match(/[a-z0-9]+/g) || []).filter(w => !QSTOP.has(w) && (w.length > 2 || /^(id|ego|dna|rna|atp|gdp|cpu|ai)$/.test(w)));
+      // ("what deck is this", "which course is that": the answer names the one, not the kind, "You're looking at Cells")
+      const kind = (/^\s*(?:what|which)\s+([a-z]+)\s+(?:is|are|am i on|am i in)\s+(?:this|that|these|those|it|here|open|on screen)\b/i.exec(q) || [])[1];
+      const keys = (low(q).match(/[a-z0-9]+/g) || []).filter(w => !QSTOP.has(w) && w !== low(kind || "") && (w.length > 2 || /^(id|ego|dna|rna|atp|gdp|cpu|ai)$/.test(w)));
       if (keys.length && !keys.some(k => low(A).includes(k.length > 5 ? k.slice(0, k.length - 2) : k))) return true;
     }
     return false;
@@ -83324,7 +83767,7 @@ Examples:
       let L = pool;
       const cn = TR && TR.courseIn ? TR.courseIn(q) : null; if (cn) L = L.filter(t => t.courseId === cn.id);
       // (the days that pick them, not the day they go to: "move everything due wednesday to friday")
-      const sel = w.replace(/\b(?:to|till|until|onto|over to)\s+(?:next\s+)?(?:mon|tue|wed|thu|fri|sat|sun|tomorrow|today|the|dec|nov|jan|\d)\S*.*$/, "").replace(exM ? exM[0] : "\u0000", "");
+      const sel = w.replace(/\b(?:to|till|until|onto|over to)\s+(?:next\s+)?(?:mon|tue|wed|thu|fri|sat|sun|tomorrow|today|the|dec|nov|jan|week\b|weekend|\d)\S*.*$/, "").replace(exM ? exM[0] : "\u0000", "");
       const r = TR && TR.range && /\b(today|tonight|tomorrow|week|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|overdue|late|next \d+ days)\b/.test(sel) ? TR.range(sel, todayISO()) : null;
       if (r) L = L.filter(t => t.due && t.due >= r.from && t.due <= r.to);
       if (!cn && !r) return null;
@@ -83749,7 +84192,8 @@ Examples:
     const dueOf = d => (d.cards || []).filter(c => c.due && c.due <= today).length, newOf = d => (d.cards || []).filter(c => !c.due && !c.seen).length;
     const named = () => { let best = null, bs = 0; all.forEach(d => { const ws = (String(d.name).toLowerCase().match(/[a-z0-9&]{3,}/g) || []).filter(x => !/^(deck|cards|flashcards|terms|set|nursing|study)$/.test(x)); const s = ws.filter(x => new RegExp(`\\b${x.replace(/&/g, "\\&")}`).test(w)).length; if (s > bs) { bs = s; best = d; } }); return best; };
     // how to, not a deck called "How Do I"
-    if (/^\s*how (do|can|would|should) (i|you|we)\b[^?]*\b(make|create|add|start|delete|rename|share)\b[^?]*\b(deck|flash ?cards?|cards?)\b/.test(w) && !/\bfor me\b/.test(w))
+    // (sharing, renaming or deleting a deck is the app guide's to answer: they got these steps for making one)
+    if (/^\s*how (do|can|would|should) (i|you|we)\b[^?]*\b(make|create|add|start)\b[^?]*\b(deck|flash ?cards?|cards?)\b/.test(w) && !/\b(share|sharing|send|rename|delete|remove)\b/.test(w) && !/\bfor me\b/.test(w))
       return deckSay("Open Flashcards and tap New Deck, give it a name, then add cards (a question on the front, the answer on the back). Or just ask me: \"make flashcards from my cardiac note\", or \"make a deck called Pharm\".");
     // studying cards they have ("lets do psych cards", "time to review the heart deck", "lets do a card"): that deck opens to study,
     // never a new deck named after the words (round 7 made "Lets Do A Card" and a new Freud deck)
@@ -85388,7 +85832,7 @@ ANSWERING
       // push it 2 days", "got 17/20 on quiz 4 and 40/50 on the lab report, mark both done"): each part done in turn, the way the chat does
       // one on its own ("it" is the task the part before was about; "both" or "them" are the tasks done so far)
       if (multi && !made) { T.status = "Doing those one at a time…"; draw();
-        const outs = [], touched = []; let prev = "";
+        const outs = [], touched = [], chs = [], shows = []; let prev = "";
         for (const p0 of SBTRUTH.steps(q)) {
           let p1 = p0;
           if (prev) p1 = p1.replace(/\b(it|that one)\b/i, prev);
@@ -85403,12 +85847,14 @@ ANSWERING
           let r = null; LASTD = null; const cant = x => !(x && x.answer) || (LASTD && LASTD.intent === "cant") || /^I can't do that from the chat yet/.test(x.answer);
           if (dev) r = await deviceAct(p1, c, true).catch(() => null);
           if (cant(r)) { LASTD = null; const r1 = await intentAct(p1, c, att).catch(() => null); if (!cant(r1) || !(r && r.answer)) r = r1; }
-          if (cant(r)) { const r2 = await SBASSIST.ask(p1, {screen: false}).catch(() => null); if (r2 && r2.answer) r = {answer: r2.answer}; }
+          // (a change Ask proposes is kept, to review and confirm: it used to say "Here's the change." with nothing to confirm)
+          if (cant(r)) { const r2 = await SBASSIST.ask(p1, {screen: false}).catch(() => null); if (r2 && r2.answer) { const pk = SBASSIST.pack(r2); r = {answer: r2.answer}; chs.push(...pk.changes); shows.push(...pk.show);
+            const c0 = pk.changes.find(c => c.t && c.t.kind === "task" && c.t.id && state.tasks[c.t.id]); if (c0) r.did = {task: state.tasks[c0.t.id].title}; } }
           if (r && r.answer) { outs.push(r.answer); const nm = (r.did && r.did.task) || (LASTD && LASTD.task) || ""; const t = nm ? taskOf0(nm, null, true) : null; if (t) { prev = t.title; if (!touched.includes(t.title)) touched.push(t.title); }
             // (not only tasks: "dr chen's course to room NUR 210 and make it teal" is that course; an event or deck just changed too)
             else { const other = (r.ref && refName(r.ref)) || (LASTD && (LASTD.item || LASTD.course || LASTD.deck)) || ""; if (other) prev = String(other); } }
         }
-        if (outs.length) made = {answer: outs.join("\n"), sources: [], followUps: [], actions: []}; }
+        if (outs.length) made = {answer: outs.join("\n"), sources: [], followUps: [], actions: [], changes: chs.length ? chs : undefined, show: shows.length ? shows.slice(0, 5) : undefined}; }
       // about the companion itself (its name, what it is, what it's wearing): from its real settings, never made up
       if (ctl) made = {answer: ctl.answer, sources: [], followUps: [], actions: []};
       else if (!att.length && !made) { const me = me0 || selfAnswer(q2); if (me) made = {answer: me, sources: [], followUps: [], actions: []}; }
@@ -93529,13 +93975,16 @@ function logTime(id, min, kind, label, at, day){
 }
 const MIN_EARLY = 1;
 // Called when a focus session is stopped
-function early(min, taskId, why){
+function early(min, taskId, why, courseId){
   min = Math.min(Math.round(Number(min) || 0), 180);
   if (min < MIN_EARLY) return false;
   try { SBSTATS.addFocus(min, "timer"); } catch (e) { }
   try { pomoToday(); pomo.minutes += min; pomoSave(); } catch (e) { }
   if (taskId && isGt(taskId)) return gtAddWork(taskId, min);
   if (taskId && state.tasks[taskId] && state.tasks[taskId].status !== "done") return logTime(taskId, min, "focus", tr("acc.earlyToast", "Logged {t} of focus on {title}", {t: fmtMins(min), title: state.tasks[taskId].title.slice(0, 28)}));
+  // studying for a course in general (Focus's Studying For, with No particular task): the time is the course's, so there's no
+  // "Which task was that for?" to ask
+  if (courseId) return false;
   pending({min, at: Date.now(), why: why || "stop"});
   return false;
 }
@@ -93909,7 +94358,7 @@ hook("boot", () => {
 });
 // A focus session with no task
 hook("focus", e => {
-  if (e && e.type === "end" && e.mode === "focus" && !e.taskId && e.minutes && !e.missed) pending({min: e.minutes, at: Date.now(), why: "end"});
+  if (e && e.type === "end" && e.mode === "focus" && !e.taskId && !e.courseId && e.minutes && !e.missed) pending({min: e.minutes, at: Date.now(), why: "end"});
 });
 const api = {ACC, time: SBTIME, paceFor, ratioInfo, ratioFor, spreadFor, memo, capScale, wkScale, startNudge, peak, extraBins, underBoost, explain, logTime, early, askState, maybeAskTook, maybeAskLeft, leftDue, chip: () => chip, on, howHtml, logHtml, formHint, sig: () => (on() ? 1 : 0) + "|" + capScale(), global: () => memo().g};
 window.__sbAcc = Object.assign({state: () => state, showChip: (c, ms) => chipShow(c, ms)}, api);
@@ -101217,7 +101666,7 @@ var SBPRO = null;
   hook("focus", e => {
     if (!e || (e.type !== "end" && e.type !== "early") || e.mode !== "focus" || !(Number(e.minutes) > 0)) return;
     const t = e.taskId ? state.tasks[e.taskId] : null, start = new Date(Date.now() - Number(e.minutes) * 60000);
-    const row = {d: iso(start), h: start.getHours(), m: Math.round(Number(e.minutes)), c: t ? t.courseId || "" : "", t: t ? t.id : "", r: String(e.routine || "").slice(0, 24)};
+    const row = {d: iso(start), h: start.getHours(), m: Math.round(Number(e.minutes)), c: t ? t.courseId || "" : String(e.courseId || ""), t: t ? t.id : "", r: String(e.routine || "").slice(0, 24)};
     setS({focusLog: focusLog().concat([row]).slice(-600)});
   });
   hook("fc-rated", () => {
@@ -101888,7 +102337,8 @@ var SBPRO = null;
     return {W, R, interval, seed, next, days, spread, boxFor};
   })();
   /*FSRS-END*/
-  const smart = d => !!d && d.sched !== "classic";
+  // Smart scheduling (FSRS) is part of Smart Flashcards, a Pro feature: without Pro every deck reviews on the Classic steps
+  const smart = d => !!d && d.sched !== "classic" && !P.locked();
   const target = d => [0.85, 0.9, 0.95].includes(Number(d && d.retention)) ? Number(d.retention) : 0.9;
   // Days since the card's last review; with no date (older cards), estimated from its due date less its box's interval
   const elapsedOf = c => {
@@ -101922,10 +102372,10 @@ var SBPRO = null;
     const cells = Array.from({length: weeks * 7}, (_, i) => { const day = addDays(start, i), v = Number(rv[day]) || 0; return {day, v}; }), cm = Math.max(1, ...cells.map(x => x.v));
     const lk = P.locked(), sm = smart(d);
     const schedCard = `<section class="pro-card"><h3>Review Scheduling</h3>
-        <div class="segb" role="group" aria-label="Review scheduling"><button type="button" data-act="pro-dk-sched" data-id="classic" aria-pressed="${!sm}">Classic</button><button type="button" data-act="pro-dk-sched" data-id="smart" aria-pressed="${sm}">Smart</button></div>
+        <div class="segb" role="group" aria-label="Review scheduling"><button type="button" data-act="pro-dk-sched" data-id="classic" aria-pressed="${!sm}">Classic</button><button type="button" data-act="pro-dk-sched" data-id="smart" aria-pressed="${sm}">Smart${lk && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button></div>
         ${sm ? `<p class="pro-say">Smart learns how quickly you forget each card and spaces its reviews to match, so easy cards come back less often and hard ones sooner.</p>
           <label class="f"><span class="lh">How Much to Remember</span><select data-dk-ret>${[[0.9, "90% (balanced)"], [0.95, "95% (more reviews)"], [0.85, "85% (fewer reviews)"]].map(([v, l]) => `<option value="${v}"${target(d) === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
-          : `<p class="pro-say mini">Classic brings a card back after 1, 3, 7, 14 and 30 days as you get it right.</p>`}</section>`;
+          : `<p class="pro-say mini">Classic brings a card back after 1, 3, 7, 14 and 30 days as you get it right.${lk ? " Smart scheduling, which learns how quickly you forget each card, comes with Studyboard Pro." : ""}</p>`}</section>`;
     if (lk) return schedCard + `<p class="mini" style="margin:0">Deck stats (what you remember, reviews coming up and your last 12 weeks) come with Studyboard Pro.</p>`;
     return `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? Math.round(sumRight / Math.max(1, sumSeen) * 100) + "%" : "—"}</b><span class="mini">remembered</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
         <h3>Reviews Coming Up</h3>
@@ -102727,6 +103177,7 @@ var SBPRO = null;
       case "pro-dk-stats": if (dlg.open && !dlg.querySelector(".pro-dk-body")) dlg.close(); openStats(id); return true;
       case "pro-dk-sched": {
         if (!DK || !state.decks[DK]) return true;
+        if (id === "smart" && P.locked()) { proWhy("Smart scheduling, which learns how quickly you forget each card and spaces its reviews to match, is part of Studyboard Pro."); return true; }
         const nd = clone(state.decks[DK]); nd.sched = id === "smart" ? "smart" : "classic"; nd.updated = Date.now(); saveDeck(nd, null);
         toast(id === "smart" ? "Smart scheduling is on for this deck" : "Classic scheduling"); openStats(DK); return true;
       }
@@ -102761,7 +103212,7 @@ var SBPRO = null;
     return false;
   });
   dlg.addEventListener("close", () => { if (dlg.open) return; OC = null; CF = null; DK = null; DP = null; });
-  P.addFeature({id: "cards", name: "Smart Flashcards", where: "In each deck: stats, and picture cards from your files (Smart scheduling is free for everyone)", icon: '<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>'});
+  P.addFeature({id: "cards", name: "Smart Flashcards", where: "In each deck: Smart scheduling that learns how quickly you forget each card, stats, and picture cards from your files", icon: '<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>'});
   Object.assign(P, {FSRS, cardRated, cardPreview, cardFace: face, deckBtns, openStats, openImageCards: filesSheet, openImageEditor: openEditor, scanImage, scanPdf, cardsFor, studyCard, openDiagramPractice: practiceOpen, imageSets: setsOf, storeImage, imageBlob: blobOf});
 
   const css = document.createElement("style");
@@ -104574,7 +105025,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   .pdr-bar > .pdr-nav{order:1}
   .pdr-bar > .pdr-zoom{order:2}
   .pdr-bar > .pdr-out{order:3;margin-left:auto}
-  .pdr-bar > :is(.pdr-modes,.pdr-ai){position:absolute;z-index:3;bottom:calc((var(--pdr-dock) - 44px) / 2)}
+  .pdr-bar > :is(.pdr-modes,.pdr-ai){position:absolute;z-index:7;bottom:calc((var(--pdr-dock) - 44px) / 2)}
   .pdr-bar > .pdr-modes{left:10px}
   .pdr-bar > .pdr-ai{right:10px;margin:0}
   .pdr-sheet:not([data-mode="read"]) .pdr-bar > .pdr-ai{display:none}
@@ -112923,6 +113374,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 @media (max-width:760px){
   dialog#dlg .pdr-sheet{box-sizing:border-box;transition:padding-bottom .3s cubic-bezier(.32,.72,0,1)}
   html.kb-open dialog#dlg .pdr-sheet:has(.pde-e.editing){padding-bottom:var(--kb-h,0px)}
+  /* (so the reader isn't also lifted above the keyboard like other sheets: that left the page 39px tall between the two) */
+  html.kb-open dialog#dlg:has(.pdr-sheet .pde-e.editing){margin-bottom:0;max-height:100%}
   dialog#dlg .pdr-sheet > .sheet-head{transition:margin-top .3s cubic-bezier(.32,.72,0,1),opacity .2s ease}
   dialog#dlg .pdr-sheet :is(.pdr-bar,.pdr-bar2){transition:opacity .2s ease}
   html.kb-open .pdr-sheet:has(.pde-e.editing) > .sheet-head{margin-top:calc(-1 * var(--pdr-fold,0px));opacity:0;pointer-events:none}
@@ -112941,7 +113394,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   .pde-bar.paneled .pde-sub{display:none}
   /* the bar sits at the bottom (99-pro.js) and is one line: the Read / Mark Up / Edit switch, then the tools that fit and More
      (measureFit). The chosen tool's options and notes float just above it, only while there are any */
-  .pdr-sheet > .pde-bar{position:relative;z-index:2;flex-wrap:nowrap;min-height:var(--pdr-dock,60px);padding:8px 10px 8px calc(var(--pdr-dl,0px) + 22px)}
+  /* (above the page's edit layer, z-index 4: the More menu and the options float up over the page and are tapped there) */
+  .pdr-sheet > .pde-bar{position:relative;z-index:6;flex-wrap:nowrap;min-height:var(--pdr-dock,60px);padding:8px 10px 8px calc(var(--pdr-dl,0px) + 22px)}
   .pdr-sheet > .pde-bar > .spacer{display:none}
   .pdr-sheet > .pde-bar > .pde-sub{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);height:auto;min-height:48px;box-sizing:border-box;padding:4px 10px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 6px 20px rgba(0,0,0,.16)}
   .pdr-sheet > .pde-bar > .pde-sub:not(:has(> :not([hidden],.pde-note:empty))){display:none}

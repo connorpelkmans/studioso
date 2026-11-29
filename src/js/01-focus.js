@@ -14,10 +14,17 @@ function focusMinsFor(taskId){
 }
 const pomoCfg = () => Object.assign({}, POMO_DEF, (state.settings && state.settings.pomo) || {});
 function pomoLoad(){
-  const base = {mode: "focus", running: false, endAt: 0, left: 0, cycle: 0, taskId: "", day: "", sessions: 0, minutes: 0};
+  const base = {mode: "focus", running: false, endAt: 0, left: 0, cycle: 0, taskId: "", courseId: "", day: "", sessions: 0, minutes: 0};
   try { return Object.assign(base, JSON.parse(localStorage.getItem(POMO_LS) || "{}")); } catch(e) { return base; }
 }
 let pomo = pomoLoad(), pomoTimer = null;
+// The course this focus time counts for: the task's course, or the course picked with No particular task (studying for the
+// course in general). Focus events carry it, so Insights' focus log and the Study Days heatmap count the time for that course
+function pomoCourse(){
+  const t = pomo.taskId && state.tasks[pomo.taskId];
+  if (t) return t.courseId || "";
+  return pomo.courseId && courseOf(pomo.courseId) ? pomo.courseId : "";
+}
 const modeMs = m => m === "focus" && Number(pomo.preset) > 0 ? Number(pomo.preset) * 60000 : Math.max(1, Number(pomoCfg()[m === "focus" ? "focus" : m === "short" ? "short" : "long"]) || 1) * 60000;
 // The length of the session under way, kept from when it started (new timer settings apply to the next one)
 const pomoLen = () => (pomo.running || pomo.left > 0) && Number(pomo.len) > 0 ? Number(pomo.len) : modeMs(pomo.mode);
@@ -28,7 +35,7 @@ function pomoToday(){ if (pomo.day !== todayISO()) { pomo.day = todayISO(); pomo
 const inFrame = (() => { try { return window.self !== window.top; } catch(e) { return true; } })();
 const notifySupported = () => "Notification" in window && !inFrame;
 
-/* Sound: generated in the browser, so it works offline and needs no files */
+/* Sound: the alarm recordings (or tones) played through Web Audio */
 let AC = null, alarmOsc = [], alarmGain = null, flashT = null;
 function audio(){
   try {
@@ -45,12 +52,31 @@ function tone(ac, dest, t, freq, dur, type, gain){
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05); alarmOsc.push(o);
 }
-const SOUNDS = {
-  chime:   {label: "Chime",        play: (ac, d, t, v) => { [[1318.5, 0], [1046.5, .24], [1568, .48]].forEach(([f, o]) => { tone(ac, d, t + o, f, 1.3, "sine", .55 * v); tone(ac, d, t + o, f * 2, .7, "sine", .12 * v); }); return 2.0; }},
-  bell:    {label: "School bell",  play: (ac, d, t, v) => { for (let i = 0; i < 10; i++) { tone(ac, d, t + i * .09, 1250, .08, "square", .12 * v); tone(ac, d, t + i * .09, 1870, .06, "triangle", .08 * v); } return 1.2; }},
-  digital: {label: "Alarm clock",  play: (ac, d, t, v) => { for (let i = 0; i < 4; i++) tone(ac, d, t + i * .17, 988, .1, "square", .2 * v); return 1.3; }},
-  gentle:  {label: "Gentle rise",  play: (ac, d, t, v) => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ac, d, t + i * .26, f, 1.5, "triangle", .38 * v)); return 2.6; }}
+// The alarms are recordings (sounds/alarm-*.mp3, public domain: sounds/CREDITS.md), loaded when the timer is opened or started and
+// kept for offline use; the tones here stand in only when one can't be loaded
+const synChime = (ac, d, t, v) => { [[1318.5, 0], [1046.5, .24], [1568, .48]].forEach(([f, o]) => { tone(ac, d, t + o, f, 1.3, "sine", .55 * v); tone(ac, d, t + o, f * 2, .7, "sine", .12 * v); }); return 2.0; };
+const synGentle = (ac, d, t, v) => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ac, d, t + i * .26, f, 1.5, "triangle", .38 * v)); return 2.6; };
+const recAlarm = (file, syn) => (ac, d, t, v) => {
+  const b = window.SBSFX && SBSFX.buffer ? SBSFX.buffer(file) : null;
+  if (!b) return syn(ac, d, t, v);
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = v; s.connect(g); g.connect(d); s.start(t); alarmOsc.push(s);
+  return b.duration;
 };
+const SOUNDS = {
+  chime:      {label: "Chime",        file: "alarm-chime",      play: null, syn: synChime},
+  bell:       {label: "School bell",  file: "alarm-bell",       play: null, syn: (ac, d, t, v) => { for (let i = 0; i < 10; i++) { tone(ac, d, t + i * .09, 1250, .08, "square", .12 * v); tone(ac, d, t + i * .09, 1870, .06, "triangle", .08 * v); } return 1.2; }},
+  digital:    {label: "Alarm clock",  file: "alarm-clock",      play: null, syn: (ac, d, t, v) => { for (let i = 0; i < 4; i++) tone(ac, d, t + i * .17, 988, .1, "square", .2 * v); return 1.3; }},
+  gentle:     {label: "Gentle rise",  file: "alarm-gentle",     play: null, syn: synGentle},
+  bowl:       {label: "Singing bowl", file: "alarm-bowl",       play: null, syn: synGentle},
+  windchimes: {label: "Wind chimes",  file: "alarm-windchimes", play: null, syn: synChime},
+  musicbox:   {label: "Music box",    file: "alarm-musicbox",   play: null, syn: synGentle}
+};
+Object.values(SOUNDS).forEach(s => { s.play = recAlarm(s.file, s.syn); });
+// Loads an alarm's recording (the one picked, by default); resolves when it's ready (or can't be had)
+function alarmLoad(name){
+  const s = SOUNDS[name || pomoCfg().sound]; if (!s || !window.SBSFX || !SBSFX.load) return Promise.resolve(null);
+  return SBSFX.load(s.file);
+}
 function playAlarm(name, vol, repeats){
   stopAlarm();
   if (name === "none") return true;   // "No Sound": the on-screen alert and notification only
@@ -58,7 +84,7 @@ function playAlarm(name, vol, repeats){
   alarmGain = ac.createGain(); alarmGain.gain.value = 1; alarmGain.connect(ac.destination);
   let t = ac.currentTime + 0.05; const s = SOUNDS[name] || SOUNDS.chime;
   for (let r = 0; r < repeats; r++) t += s.play(ac, alarmGain, t, Math.max(0.05, Math.min(1, vol))) + 0.6;
-  audioIdle((t - ac.currentTime) * 1000 + 300);
+  audioIdle((t - 0.6 - ac.currentTime) * 1000 + 300);   // (no wait for the gap after the last ring)
   return true;
 }
 // The sound system is switched off once a sound has played: left running, iOS counts the app as playing audio (a speaker
@@ -83,7 +109,7 @@ function pomoSchedule(){
   if (pomo.running) pomoTimer = setTimeout(() => pomoDue(() => { if (pomo.running && Date.now() >= pomo.endAt) pomoEnd(); }), Math.max(0, pomo.endAt - Date.now()) + 30);
 }
 function pomoStart(){
-  audio(); audioIdle(400);   // switched on with the tap, so the alarm can play later, then off again
+  audio(); audioIdle(400); alarmLoad();   // switched on with the tap, so the alarm can play later, then off again
   const cfg = pomoCfg();
   if (cfg.notify && notifySupported() && Notification.permission === "default") { try { Notification.requestPermission().then(() => renderPomo()); } catch(e) {} }
   pomoToday();
@@ -96,7 +122,7 @@ function pomoStart(){
     const t = pomo.mode === "focus" && pomo.taskId && state.tasks[pomo.taskId];
     if (t && t.status === "todo" && !MILESTONE(t.type)) applyChanges([{kind: "task", id: t.id, after: Object.assign(clone(t), {status: "doing", order: nextOrder("doing")})}], `${t.title} moved to ${STATUS_LABEL.doing}`);
   } catch (e) { console.warn(e); }
-  fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId});
+  fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId, courseId: pomoCourse()});
 }
 function pomoPause(){ if (!pomo.running) return; pomo.left = Math.max(1000, pomo.endAt - Date.now()); pomo.pausedAt = Date.now(); pomo.running = false; clearTimeout(pomoTimer); pomoSave(); pomoUI(true); fire("focus", {type: "pause", mode: pomo.mode}); }
 // Minutes of a running or paused focus session already done
@@ -109,19 +135,33 @@ function pomoElapsedMin(){
 const pomoEarly = (min, why) => {
   const m = Math.min(180, Math.round(Number(min) || 0)); if (m < 1) return 0;
   const A = accOf();
-  if (A) { try { A.early(m, pomo.taskId, why); } catch(e) { console.warn(e); } }
+  if (A) { try { A.early(m, pomo.taskId, why, pomoCourse()); } catch(e) { console.warn(e); } }
   else { try { if (typeof SBSTATS !== "undefined") SBSTATS.addFocus(m, "timer"); pomoToday(); pomo.minutes += m; pomoSave(); } catch(e) { console.warn(e); } }
-  fire("focus", {type: "early", mode: "focus", minutes: m, taskId: pomo.taskId, why});
+  fire("focus", {type: "early", mode: "focus", minutes: m, taskId: pomo.taskId, courseId: pomoCourse(), why});
   return m;
 };
-// A focus session moved to another task part way: the minutes so far go to the task they were spent on, the rest to the new one
+// A focus session moved to another task part way: the minutes so far go to the task they were spent on, the rest to the new one.
+// A task brings its course with it
 function pomoRetask(id){
   id = id || "";
   if (id === (pomo.taskId || "")) return;
-  if (pomo.mode === "focus" && (pomo.running || pomo.left > 0)) { const m = pomoEarly(pomoElapsedMin(), "switch"); if (m) pomo.done = (Number(pomo.done) || 0) + m; }
-  pomo.taskId = id; pomoSave();
+  pomoSplit();
+  pomo.taskId = id;
+  const t = id && state.tasks[id]; if (t && t.courseId) pomo.courseId = t.courseId;
+  pomoSave();
 }
-function pomoReset(){ const was = pomo.running, el = pomoElapsedMin(); pomo.preset = 0; pomo.len = 0; pomo.done = 0; pomo.running = false; pomo.left = 0; clearTimeout(pomoTimer); pomoSave(); pomoUI(true); pomoEarly(el, "reset"); if (was) fire("focus", {type: "stop", mode: pomo.mode, taskId: pomo.taskId}); }
+// The same for the course: the minutes so far count for the course they were spent on. A task from another course is let go
+// (No particular task), so the session is for the new course in general
+function pomoRecourse(cid){
+  cid = cid || "";
+  if (cid === pomoCourse() && cid === (pomo.courseId || "")) return;
+  const t = pomo.taskId && state.tasks[pomo.taskId], keepTask = !!t && !!cid && t.courseId === cid;
+  if (cid !== pomoCourse()) pomoSplit();
+  pomo.courseId = cid; if (!keepTask) pomo.taskId = "";
+  pomoSave();
+}
+function pomoSplit(){ if (pomo.mode === "focus" && (pomo.running || pomo.left > 0)) { const m = pomoEarly(pomoElapsedMin(), "switch"); if (m) pomo.done = (Number(pomo.done) || 0) + m; } }
+function pomoReset(){ const was = pomo.running, el = pomoElapsedMin(); pomo.preset = 0; pomo.len = 0; pomo.done = 0; pomo.running = false; pomo.left = 0; clearTimeout(pomoTimer); pomoSave(); pomoUI(true); pomoEarly(el, "reset"); if (was) fire("focus", {type: "stop", mode: pomo.mode, taskId: pomo.taskId, courseId: pomoCourse()}); }
 function pomoSetMode(m){ const el = pomoElapsedMin(); if (el > 0) pomoEarly(el, m === pomo.mode ? "reset" : "skip"); pomo.mode = m; pomo.preset = 0; pomo.len = 0; pomo.done = 0; pomo.running = false; pomo.left = 0; clearTimeout(pomoTimer); pomoSave(); pomoUI(true); }
 // Tapping a mode button: ending a focus session for a break asks first
 function pomoPickMode(m){
@@ -178,7 +218,7 @@ function pomoFinish(missed, quiet){
   if (auto) { pomo.len = modeMs(next); pomo.endAt = Date.now() + pomo.len; pomo.running = true; pomoSave(); pomoSchedule(); }
   if (!quiet) pomoAlarm(done, next, auto, missed);
   pomoUI(true);
-  fire("focus", {type: "end", mode: done, minutes: done === "focus" ? fm : 0, next: pomo.mode, auto, missed: !!missed, day: endDay, taskId: done === "focus" ? pomo.taskId : ""});
+  fire("focus", {type: "end", mode: done, minutes: done === "focus" ? fm : 0, next: pomo.mode, auto, missed: !!missed, day: endDay, taskId: done === "focus" ? pomo.taskId : "", courseId: done === "focus" ? pomoCourse() : ""});
 }
 function pomoAlarm(done, next, auto, missed){
   const cfg = pomoCfg();
@@ -313,9 +353,9 @@ function pomoTakeLock(){
         }
         if (pomo.running && pomo.endAt <= t) return; // the timer had already run out by then
         if (a === "pause" && pomo.running) { pomo.left = left > 0 ? left * 1000 : Math.max(1000, pomo.endAt - t); pomo.pausedAt = t; pomo.running = false; clearTimeout(pomoTimer); fire("focus", {type: "pause", mode: pomo.mode}); }
-        else if (a === "play" && !pomo.running && pomo.left > 0) { pomo.endAt = end > t ? end : t + pomo.left; pomo.left = 0; pomo.running = true; fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId}); }
+        else if (a === "play" && !pomo.running && pomo.left > 0) { pomo.endAt = end > t ? end : t + pomo.left; pomo.left = 0; pomo.running = true; fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId, courseId: pomoCourse()}); }
         else if (a === "reset" && (pomo.running || pomo.left > 0)) { if (pomo.running) { pomo.left = Math.max(1000, pomo.endAt - t); pomo.running = false; } pomoReset(); }
-        else if (a === "skip" && (pomo.running || pomo.left > 0)) { pomoSkip(); pomo.len = modeMs(pomo.mode); pomo.endAt = t + pomo.len; pomo.left = 0; pomo.running = true; fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId}); }
+        else if (a === "skip" && (pomo.running || pomo.left > 0)) { pomoSkip(); pomo.len = modeMs(pomo.mode); pomo.endAt = t + pomo.len; pomo.left = 0; pomo.running = true; fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId, courseId: pomoCourse()}); }
       });
       pomoSave(); pomoSchedule();
     } finally { ISLAND.hold = false; }
@@ -325,9 +365,12 @@ function pomoTakeLock(){
 // iPhone app: the alarm at the end of a session is rung by iOS (so it sounds with the app closed or the phone locked), with
 // the sound and volume you picked, made here once as a short recording and saved in the app
 function wavB64(name, vol, reps){
+  return alarmLoad(SOUNDS[name] ? name : "chime").then(() => wavB64Now(name, vol, reps), () => wavB64Now(name, vol, reps));
+}
+function wavB64Now(name, vol, reps){
   const SR = 22050, s = SOUNDS[name] || SOUNDS.chime, C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!C) return Promise.resolve("");
-  const ac = new C(1, SR * 10, SR), keep = alarmOsc; alarmOsc = [];
+  const ac = new C(1, SR * 24, SR), keep = alarmOsc; alarmOsc = [];   // the longest recording three times (iOS rings at most 30 s)
   let t = 0.05; for (let r = 0; r < (reps || 3); r++) t += s.play(ac, ac.destination, t, Math.max(0.05, Math.min(1, vol))) + 0.6;
   alarmOsc = keep;
   return ac.startRendering().then(buf => {
@@ -347,12 +390,13 @@ function nativeAlarm(){
   const cfg0 = pomoCfg();
   // No Sound: iOS shows the notification quietly and sets no alarm
   if (cfg0.sound === "none") { FA.alarm({name: "none"}).then(ok => { ISLAND.ring = !!ok; }, () => {}); return; }
-  const cfg = cfg0, snd = SOUNDS[cfg.sound] ? cfg.sound : "chime", name = `sb-${snd}-${Math.round(Math.max(0.05, Math.min(1, Number(cfg.volume) || 0.8)) * 100)}.wav`;
+  const cfg = cfg0, snd = SOUNDS[cfg.sound] ? cfg.sound : "chime", name = `sb2-${snd}-${Math.round(Math.max(0.05, Math.min(1, Number(cfg.volume) || 0.8)) * 100)}.wav`;
   FA.hasSound(name).then(has => has ? FA.alarm({name}) : wavB64(snd, Number(cfg.volume) || 0.8).then(wav => FA.alarm({name, wav}), () => FA.alarm({name})))
     .then(ok => { ISLAND.ring = !!ok; }, () => {});
 }
 function islandOn(on){ ISLAND.on = on; document.documentElement.classList.toggle("sb-island", on); }
 function openPomo(taskId){
+  alarmLoad();
   if (taskId === undefined && window.SBEXAM) SBEXAM.pomoDefault();
   if (taskId !== undefined) { pomoRetask(taskId); if (!pomo.running && pomo.mode !== "focus") { pomo.mode = "focus"; pomo.left = 0; } pomoSave(); }
   const d = $("#pomoDlg");
@@ -386,6 +430,9 @@ function renderPomo(){
   pomoToday();
   const R = 92, C = 2 * Math.PI * R;
   const openTasks = (FOCUS ? FOCUS.ranked.map(x => x.t).filter(t => !t.xs) : []).concat(tasksArr().filter(t => t.status !== "done").sort(sortTasks)).filter((t, i, a) => a.indexOf(t) === i && t.status !== "done" && (canDoNow(t) || t.id === pomo.taskId));
+  // first the course, then that course's tasks (No particular task logs the time for the course in general)
+  const curCourse = pomoCourse(), pomoTasks = curCourse ? openTasks.filter(t => t.courseId === curCourse) : openTasks;
+  const pomoCourses = allCourses().filter(c => !c.archived || c.id === curCourse);
   const every = Number(cfg.every) || 4, inCycle = pomo.cycle % every;
   const fa = d.contains(document.activeElement) ? document.activeElement : null;
   const keep = !fa ? "" : fa.closest(".pomo-ctl .big") ? ".pomo-ctl .big" : fa.id ? "#" + fa.id : fa.dataset.act ? `[data-act="${fa.dataset.act}"]${fa.dataset.id ? `[data-id="${fa.dataset.id}"]` : ""}` : "";
@@ -406,7 +453,10 @@ function renderPomo(){
         <button class="btn pomo-rd" data-act="pomo-skip" title="Skip">${POMO_IC.skip}<span class="sr">Skip</span></button>
       </div>
       ${window.SBPRO && SBPRO.pomoHtml ? SBPRO.pomoHtml() : ""}${window.SBEXAM ? SBEXAM.pomoHtml() : ""}
-      <label class="f">Working On<select id="pomoTask"><option value="">No particular task</option>${openTasks.slice(0, 40).map(t => { const c = courseOf(t.courseId); return `<option value="${esc(t.id)}" ${t.id === pomo.taskId ? "selected" : ""}>${esc(t.title)}${c ? " · " + esc(courseLabel(c)) : ""}</option>`; }).join("")}</select></label>
+      <div class="two pomo-for">
+        <label class="f">Studying For<select id="pomoCourse"><option value="">No particular course</option>${pomoCourses.map(c => `<option value="${esc(c.id)}" ${c.id === curCourse ? "selected" : ""}>${esc(courseLabel(c))}</option>`).join("")}</select></label>
+        <label class="f">Working On<select id="pomoTask"><option value="">No particular task</option>${pomoTasks.slice(0, 40).map(t => { const c = courseOf(t.courseId); return `<option value="${esc(t.id)}" ${t.id === pomo.taskId ? "selected" : ""}>${esc(t.title)}${c && !curCourse ? " · " + esc(courseLabel(c)) : ""}</option>`; }).join("")}</select></label>
+      </div>
       <p class="pomo-today">${pomoTodayHtml()}</p><p class="mini pomo-island" hidden></p>${typeof SBSPROUT !== "undefined" ? SBSPROUT.gardenHtml() : ""}
       <details class="adv" ${ui.pomoSet ? "open" : ""} id="pomoSetD"><summary>Timer Settings</summary>
         <div class="adv-body">
@@ -431,7 +481,8 @@ function renderPomo(){
       <details class="adv pomo-how"><summary>How the Pomodoro Method Works</summary><div class="pomo-how-b">${POMO_HOW}</div></details>
     </div></div>`;
   pomoIslandNote();
-  $("#pomoTask").addEventListener("change", e => { pomoRetask(e.target.value); });
+  $("#pomoTask").addEventListener("change", e => { pomoRetask(e.target.value); pomoUI(true); });
+  $("#pomoCourse").addEventListener("change", e => { pomoRecourse(e.target.value); pomoUI(true); });
   $("#pomoSetD").addEventListener("toggle", e => { ui.pomoSet = e.target.open; });
   const num = (id, lo, hi, def) => { const v = Math.round(Number($(id).value)); return isFinite(v) && v >= lo && v <= hi ? v : def; };
   const saveCfg = () => {
@@ -490,7 +541,7 @@ function pomoAction(act, el){
     case "pomo-test": {
       const cfg = pomoCfg(), snd = $("#psSound") ? $("#psSound").value : cfg.sound, vol = $("#psVol") ? Number($("#psVol").value) : cfg.volume;
       if (snd === "none") { toast("The alarm is set to No Sound"); return true; }
-      const web = () => { if (!playAlarm(snd, vol, 1)) toast("Sound isn't available in this browser"); };
+      const web = () => { alarmLoad(snd).then(() => { if (!playAlarm(snd, vol, 1)) toast("Sound isn't available in this browser"); }); };
       // iPhone app: the page's own sound is muted while the phone is on silent, so the test plays through iOS, the way the real alarm rings
       const FA = window.StudyboardNative && window.StudyboardNative.focusActivity;
       if (FA && typeof FA.preview === "function") wavB64(SOUNDS[snd] ? snd : "chime", Number(vol) || 0.8, 1).then(w => w ? FA.preview(w) : false).then(ok => { if (!ok) web(); }, web);
