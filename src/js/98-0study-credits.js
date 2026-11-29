@@ -740,19 +740,39 @@ var SBSC = (() => {
       lines: [{t: `You studied ${n} flashcard${n === 1 ? "" : "s"}`, n: 0, fill: n + 1, s: today > CARDS_A_DAY ? `Only ${CARDS_A_DAY} cards a day earn credits, and you've reviewed ${today.toLocaleString()} today. Great work!` : ""}]});
   }
   // A quiz (a deck quiz or an AI practice quiz): written down once, then its screen
-  function quizDone(right, total, key){
+  // o.early: quit part way (o.of questions in all): a credit for each right answer so far, no pass or perfect bonus, and the attempt
+  // isn't in the deck's saved results
+  function quizDone(right, total, key, o){
     right = Math.max(0, Math.round(Number(right) || 0)); total = Math.max(0, Math.round(Number(total) || 0)); if (!total) return;
+    const early = !!(o && o.early), of = early ? Math.max(total, Math.round(Number(o.of) || 0)) : total;
     const day = todayISO(), id = String(key || "quiz").replace(/:/g, "_"), ev = sc().ev || {};
     const tries = Object.keys(ev).filter(k => k.indexOf(`quiz:${day}:${id}:`) === 0).length;
-    const pass = total >= 3 && right / total >= 0.7, perfect = pass && right >= total;
-    const lines = tries >= QUIZ_TRIES_A_DAY ? [] : [{t: `${right} of ${total} answers right`, n: right}].concat(pass ? [{t: "For passing", n: QUIZ_PASS}] : [], perfect ? [{t: "For a perfect score!", n: QUIZ_PERFECT}] : []);
+    const pass = !early && total >= 3 && right / total >= 0.7, perfect = pass && right >= total;
+    const lines = tries >= QUIZ_TRIES_A_DAY ? [] : [{t: `${right} of ${total} answer${total === 1 ? "" : "s"} right`, n: right, s: early ? "Finish a quiz to earn the bonus for passing" : ""}].concat(pass ? [{t: "For passing", n: QUIZ_PASS}] : [], perfect ? [{t: "For a perfect score!", n: QUIZ_PERFECT}] : []);
     const pts = lines.reduce((a, l) => a + l.n, 0);
-    // quizzes from before are counted once (qbase); this one is already in the decks' saved results, so it's left out of that
-    if (sc().qbase == null) setSc({qbase: Math.max(Number((sc().hw || {}).quiz) || 0, savedQuizPts() - quizPts(right, total))});
+    // quizzes from before are counted once (qbase); a finished one is already in the decks' saved results, so it's left out of that
+    if (sc().qbase == null) setSc({qbase: Math.max(Number((sc().hw || {}).quiz) || 0, savedQuizPts() - (early ? 0 : quizPts(right, total)))});
     if (pts) { setSc({ev: {[`quiz:${day}:${id}:${uid()}`]: pts}}); invalidate(); }
-    reward({kind: "quiz", sfx: perfect ? 3 : pass ? 2 : 1, kick: perfect ? "Perfect Quiz!" : pass ? "Quiz Passed!" : "Quiz Done", title: `${total} question${total === 1 ? "" : "s"}`,
+    reward({kind: "quiz", sfx: perfect ? 3 : pass ? 2 : 1, kick: early ? "Quiz Ended Early" : perfect ? "Perfect Quiz!" : pass ? "Quiz Passed!" : "Quiz Done", title: early ? `${total} of ${of} question${of === 1 ? "" : "s"} answered` : `${total} question${total === 1 ? "" : "s"}`,
       lines: tries >= QUIZ_TRIES_A_DAY ? [{t: "No credits this time", n: 0, s: `This quiz has earned credits ${QUIZ_TRIES_A_DAY} times today. Try another, or come back tomorrow.`}] : lines, showZero: true});
   }
+  // A practice run ended early (99-present.js): each slide finished inside its time still counts (not the one it was on when it
+  // ended, nor anything for the whole talk), and it shows on the same screen
+  hook("pr-early", (p, run) => {
+    try {
+      if (!p || !run || !run.id || !Array.isArray(run.times) || !Array.isArray(run.seg) || !run.seg.length) return;
+      const ev = sc().ev || {}, day = todayISO(), pid = String(p.id || "").replace(/:/g, "_");
+      const runsToday = Object.keys(ev).filter(k => k.indexOf(`pres:${day}:${pid}:`) === 0).length;
+      const on = run.seg[run.seg.length - 1][0], done = [...new Set(run.seg.map(g => g[0]))].filter(k => k !== on && (Number(run.times[k]) || 0) > 0);
+      if (!done.length) return;
+      const ok = done.filter(k => presSlideOk(Number(run.times[k]) || 0, Number((run.budgets || [])[k]) || 0)).length;
+      const lines = runsToday >= PRES_RUNS_A_DAY ? [] : [{t: `You practiced ${done.length} slide${done.length === 1 ? "" : "s"}, ${ok} on time`, n: ok * PRES_SLIDE, s: "Finish the talk to earn more for being on target"}];
+      const pts = lines.reduce((a, l) => a + l.n, 0);
+      if (pts) { setSc({ev: {[`pres:${day}:${pid}:${run.id}`]: pts}}); invalidate(); }
+      reward({kind: "pres", sfx: 1, kick: "Practice Ended Early", title: p.name || "Presentation",
+        lines: runsToday >= PRES_RUNS_A_DAY ? [{t: "No credits this time", n: 0, s: `This presentation has earned credits ${PRES_RUNS_A_DAY} times today. Come back tomorrow!`}] : lines, showZero: true});
+    } catch (e) { console.warn("study credits: presentation ended early", e); }
+  });
   // Presentations: each slide inside its time, and the whole talk on target (99-present.js, on a finished run)
   hook("pr-finish", (p, run) => {
     try {

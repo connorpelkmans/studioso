@@ -14,8 +14,8 @@ const SFX = (() => {
   const KEY = "studyboard:sfx";
   const on = () => { try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; } };
   let AC = null, bus = null, lastAt = {};
-  // overall level (the Web Audio ones: the wheel's whoosh and ticks, and stand-ins): about 5 dB under what it was, like the recordings
-  const VOL = 0.95;
+  // overall level (the Web Audio ones: the wheel's whoosh and ticks, and stand-ins): about 11 dB under the first level (1.7), like the recordings
+  const VOL = 0.48;
 
   // ---- building blocks: each draws into (ctx, out) starting at time t ----
   const env = (ctx, g, t, a, peak, dur) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); };
@@ -166,8 +166,9 @@ const SFX = (() => {
   let sbus = null;
   function sampleBus(c){
     if (sbus && sbus.context === c) return sbus;
-    // the recordings' level: about 5 dB down (0.9 before) so rewards sit under whatever the student is listening to
-    const g = c.createGain(); g.gain.value = 0.5;
+    // the recordings' level: about 11 dB under the first level (0.9) so rewards sit softly under whatever the student is listening to
+    // (the Focus timer's alarms don't go through here and stay as loud as they were)
+    const g = c.createGain(); g.gain.value = 0.25;
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
     g.connect(lim); lim.connect(c.destination); return (sbus = g);
   }
