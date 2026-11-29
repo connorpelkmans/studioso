@@ -34,18 +34,28 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
     const mid = await page.evaluate(() => ({drag: SBCOMP.el().classList.contains("cp-drag"), grab: document.documentElement.classList.contains("cp-grabbing"), r: SBCOMP.el().getBoundingClientRect().toJSON()}));
     ok(mid.drag && mid.grab, "while carried it is lifted and the cursor is a closed hand");
     ok(Math.abs(mid.r.x + mid.r.width / 2 - 700) < 40 && Math.abs(mid.r.y + mid.r.height / 2 - 300) < 60, `it follows the pointer (from ${Math.round(r0.x)},${Math.round(r0.y)} to ${Math.round(mid.r.x)},${Math.round(mid.r.y)})`);
-    // 2. let go: it plops down there and stays
+    // 2. let go: it falls all the way down to its usual floor (level with where it stood before), where it was let go across
+    const floor0 = r0.y;
     await page.mouse.up(); await page.waitForTimeout(80);
-    ok(await page.evaluate(() => SBCOMP.el().classList.contains("cp-plop") || !!SBCOMP.el().getAnimations().length), "it plops down when let go");
-    await page.waitForTimeout(900);
-    const dropped = await page.evaluate(() => ({spot: SBCOMP.el().dataset.spot, x: +SBCOMP.el().dataset.x, y: +SBCOMP.el().dataset.y, drag: SBCOMP.el().classList.contains("cp-drag"), bubble: !!document.querySelector(".cp-bubble.on")}));
-    ok(dropped.spot === "drop" && !dropped.drag, "it settles in the spot it was dropped: " + JSON.stringify(dropped));
+    ok(await page.evaluate(() => SBCOMP.el().classList.contains("cp-plop") || !!SBCOMP.el().getAnimations().length), "it falls and plops down when let go");
+    await page.waitForTimeout(1400);
+    const dropped = await page.evaluate(() => ({spot: SBCOMP.el().dataset.spot, x: +SBCOMP.el().dataset.x, y: +SBCOMP.el().dataset.y, r: SBCOMP.el().getBoundingClientRect().toJSON(), drag: SBCOMP.el().classList.contains("cp-drag"), bubble: !!document.querySelector(".cp-bubble.on")}));
+    ok(!dropped.drag && Math.abs(dropped.r.y - floor0) < 3, `it lands on the floor, not in mid-air (top ${Math.round(dropped.r.y)}, floor ${Math.round(floor0)})`);
+    ok(Math.abs(dropped.r.x + dropped.r.width / 2 - 700) < 40, "... right under where it was let go");
     ok(!dropped.bubble, "a drag isn't a tap: no speech bubble");
-    // 3. a new page doesn't send it back
+    // 3. from there it's placed as before: a page with nothing in the way keeps it there; content in its spot moves it aside
     await page.evaluate(() => { const b = document.querySelector('nav.tabs [data-tab="timeline"]') || document.querySelector('nav.tabs [data-tab="schedule"]'); if (b) b.click(); });
     await page.waitForTimeout(1500);
-    const after = await page.evaluate(() => ({spot: SBCOMP.el().dataset.spot, x: +SBCOMP.el().dataset.x, y: +SBCOMP.el().dataset.y}));
-    ok(after.spot === "drop" && Math.abs(after.x - dropped.x) < 2 && Math.abs(after.y - dropped.y) < 2, "it stays where it was dropped on another page");
+    const after = await page.evaluate(() => ({x: +SBCOMP.el().dataset.x, y: +SBCOMP.el().dataset.y}));
+    ok(Math.abs(after.x - dropped.x) < 2 && Math.abs(after.y - dropped.y) < 2, "a page with nothing in its spot leaves it there");
+    await page.evaluate(() => { const b = document.querySelector('nav.tabs [data-tab="board"]'); if (b) b.click(); });
+    await page.waitForTimeout(400);
+    await page.evaluate(() => { const d = document.createElement("div"); d.id = "blocker"; document.getElementById("view").appendChild(d); });
+    await page.evaluate(r => { const d = document.getElementById("blocker"); d.className = "card"; d.style.cssText = `position:fixed;left:${r.x - 60}px;top:${r.y - 20}px;width:${r.width + 120}px;height:${r.height + 40}px;background:#eee;z-index:1`; d.textContent = "Lots of words in a card right where the companion stood ".repeat(4); }, dropped.r);
+    await page.evaluate(() => SBCOMP.place(false)); await page.waitForTimeout(1800);
+    const moved = await page.evaluate(() => ({x: +SBCOMP.el().dataset.x, y: +SBCOMP.el().dataset.y}));
+    ok(Math.hypot(moved.x - dropped.x, moved.y - dropped.y) > 20, `content where it landed moves it out of the way, as before (${dropped.x},${dropped.y} -> ${moved.x},${moved.y})`);
+    await page.evaluate(() => { const d = document.getElementById("blocker"); if (d) d.remove(); });
     // 4. never over the side menu
     const nav = await page.evaluate(() => document.querySelector("nav.tabs").getBoundingClientRect().toJSON());
     await drag(Math.max(5, nav.left + 20), 400, 20);
