@@ -320,12 +320,28 @@ const HM = (() => {
     if (document.activeElement !== g) { try { g.focus({preventScroll: true}); } catch (err) { g.focus(); } }
     show(g, cell, true);
   });
-  // Each grid starts scrolled to today (the right end), inside its card
+  // Each grid starts scrolled to today (the right end), inside its card. The day names stay put while it scrolls, so the week
+  // that lands at the left edge would sit half under them (cut off): a little room at the right end lets it scroll past that
+  // week, and the first week showing starts cleanly next to the day names
+  function toEnd(sc){
+    const g = sc.querySelector(".hm-grid"); if (!g) return;
+    g.style.paddingRight = ""; sc.scrollLeft = sc.scrollWidth;
+    const wd = g.querySelector(".hm-wd"), first = g.querySelector(".hm-c"); if (!wd || !first) return;
+    const edge = wd.getBoundingClientRect().right, top = first.getBoundingClientRect().top;
+    const cut = [...g.querySelectorAll(".hm-c")].map(c => c.getBoundingClientRect()).find(r => Math.abs(r.top - top) < 1 && r.left < edge - 0.5 && r.right > edge + 0.5);
+    if (!cut) return;
+    g.style.paddingRight = Math.ceil(cut.right - edge + 1) + "px"; sc.scrollLeft = sc.scrollWidth;
+  }
   function mount(root){
-    (root || document).querySelectorAll(".hm-scroll:not([data-on])").forEach(sc => { sc.dataset.on = "1"; sc.scrollLeft = sc.scrollWidth; });
+    (root || document).querySelectorAll(".hm-scroll:not([data-on])").forEach(sc => { sc.dataset.on = "1"; toEnd(sc); });
   }
   hook("render", () => { try { mount(document.getElementById("view")); } catch (e) {} });
-  window.addEventListener("resize", () => { document.querySelectorAll(".hm-tip:not([hidden])").forEach(t => { t.hidden = true; }); });
+  let fitT = 0;
+  window.addEventListener("resize", () => {
+    document.querySelectorAll(".hm-tip:not([hidden])").forEach(t => { t.hidden = true; });
+    // a new width: grids still at their right end line up again
+    clearTimeout(fitT); fitT = setTimeout(() => document.querySelectorAll(".hm-scroll[data-on]").forEach(sc => { if (sc.scrollWidth - sc.clientWidth - sc.scrollLeft < 30) toEnd(sc); }), 150);
+  });
 
   return {HM, insightsHtml, courseHtml, mount, data, dayText};
 })();
