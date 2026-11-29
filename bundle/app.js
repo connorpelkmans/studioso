@@ -76815,6 +76815,15 @@ var COMP_ACC_MORE = K => {
     const rg = range(px, fresh), g = geometry(), m = Math.round(px * 0.12) + 4;
     if (g.side) rg.L += m;
     if (g.sideR !== Infinity) rg.R -= m;
+    // with a gap between the side menu and the page wide enough for it, its own spot there (candidates()) is as far as it goes
+    try {
+      const v = g.sideNav && document.getElementById("view"), e = vext || measureArt() || DEF_ART;
+      if (v) {
+        const vr = v.getBoundingClientRect(), artW = px * (e.r - e.l);
+        if (!g.rtl && vr.left - g.side >= artW + 8) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(range(px).L, Math.round((g.side + vr.left) / 2 - px * (e.l + e.r) / 2)));
+        if (g.rtl && g.sideR - vr.right >= artW + 8) rg.R = Math.max(Math.min(rg.L, rg.R), Math.min(range(px).R, Math.round((vr.right + g.sideR) / 2 - px * (e.l + e.r) / 2)));
+      }
+    } catch (err) {}
     return rg;
   }
   // fresh: choose from scratch (a new page)

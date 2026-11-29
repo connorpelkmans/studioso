@@ -71,6 +71,19 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
     ok(await page.evaluate(() => !!document.querySelector(".cp-bubble.on")), "a tap (no drag) still says hi");
     ok(!errs.length, "no page errors " + errs.join(" | "));
     await ctx.close();
+    // 6. a wide window, where its own spot is in the gap between the side menu and the page: it can be carried all the way there
+    { const ctx2 = await browser.newContext({viewport: {width: 1900, height: 950}}); await ctx2.addInitScript(seed);
+      const p2 = await ctx2.newPage(); const errs2 = []; p2.on("pageerror", e => errs2.push(e.message));
+      await p2.goto(url); await p2.waitForFunction(() => window.SBCOMP); await p2.waitForTimeout(2200);
+      const want = await p2.evaluate(() => { const nav = document.querySelector("nav.tabs").getBoundingClientRect(), v = document.getElementById("view").getBoundingClientRect(), b = SBCOMP.bounds(), px = +SBCOMP.el().dataset.px, e = b.ext || {l: .04, r: .96}; return {gap: v.left - nav.right, x: Math.round((nav.right + v.left) / 2 - px * (e.l + e.r) / 2), artW: px * (e.r - e.l)}; });
+      ok(want.gap >= want.artW + 8, `the gap beside the menu holds it at this width (${Math.round(want.gap)}px)`);
+      const h = await (await p2.$(".cp-front .cp-hit")).boundingBox();
+      await p2.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await p2.mouse.down(); await p2.mouse.move(h.x + h.width / 2 - 8, h.y + h.height / 2);
+      await p2.mouse.move(5, 500, {steps: 25}); await p2.mouse.up(); await p2.waitForTimeout(1800);
+      const got = await p2.evaluate(() => +SBCOMP.el().dataset.x);
+      ok(Math.abs(got - want.x) <= 1, `carried left, it stops at its own spot in the gap (x ${got}, its spot ${want.x})`);
+      ok(!errs2.length, "no page errors (wide) " + errs2.join(" | "));
+      await ctx2.close(); }
   } finally { await browser.close(); server.close(); }
   console.log(`\n${n} checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });
