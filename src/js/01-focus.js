@@ -35,7 +35,7 @@ function pomoToday(){ if (pomo.day !== todayISO()) { pomo.day = todayISO(); pomo
 const inFrame = (() => { try { return window.self !== window.top; } catch(e) { return true; } })();
 const notifySupported = () => "Notification" in window && !inFrame;
 
-/* Sound: generated in the browser, so it works offline and needs no files */
+/* Sound: the alarm recordings (or tones) played through Web Audio */
 let AC = null, alarmOsc = [], alarmGain = null, flashT = null;
 function audio(){
   try {
@@ -52,12 +52,31 @@ function tone(ac, dest, t, freq, dur, type, gain){
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05); alarmOsc.push(o);
 }
-const SOUNDS = {
-  chime:   {label: "Chime",        play: (ac, d, t, v) => { [[1318.5, 0], [1046.5, .24], [1568, .48]].forEach(([f, o]) => { tone(ac, d, t + o, f, 1.3, "sine", .55 * v); tone(ac, d, t + o, f * 2, .7, "sine", .12 * v); }); return 2.0; }},
-  bell:    {label: "School bell",  play: (ac, d, t, v) => { for (let i = 0; i < 10; i++) { tone(ac, d, t + i * .09, 1250, .08, "square", .12 * v); tone(ac, d, t + i * .09, 1870, .06, "triangle", .08 * v); } return 1.2; }},
-  digital: {label: "Alarm clock",  play: (ac, d, t, v) => { for (let i = 0; i < 4; i++) tone(ac, d, t + i * .17, 988, .1, "square", .2 * v); return 1.3; }},
-  gentle:  {label: "Gentle rise",  play: (ac, d, t, v) => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ac, d, t + i * .26, f, 1.5, "triangle", .38 * v)); return 2.6; }}
+// The alarms are recordings (sounds/alarm-*.mp3, public domain: sounds/CREDITS.md), loaded when the timer is opened or started and
+// kept for offline use; the tones here stand in only when one can't be loaded
+const synChime = (ac, d, t, v) => { [[1318.5, 0], [1046.5, .24], [1568, .48]].forEach(([f, o]) => { tone(ac, d, t + o, f, 1.3, "sine", .55 * v); tone(ac, d, t + o, f * 2, .7, "sine", .12 * v); }); return 2.0; };
+const synGentle = (ac, d, t, v) => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ac, d, t + i * .26, f, 1.5, "triangle", .38 * v)); return 2.6; };
+const recAlarm = (file, syn) => (ac, d, t, v) => {
+  const b = window.SBSFX && SBSFX.buffer ? SBSFX.buffer(file) : null;
+  if (!b) return syn(ac, d, t, v);
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = v; s.connect(g); g.connect(d); s.start(t); alarmOsc.push(s);
+  return b.duration;
 };
+const SOUNDS = {
+  chime:      {label: "Chime",        file: "alarm-chime",      play: null, syn: synChime},
+  bell:       {label: "School bell",  file: "alarm-bell",       play: null, syn: (ac, d, t, v) => { for (let i = 0; i < 10; i++) { tone(ac, d, t + i * .09, 1250, .08, "square", .12 * v); tone(ac, d, t + i * .09, 1870, .06, "triangle", .08 * v); } return 1.2; }},
+  digital:    {label: "Alarm clock",  file: "alarm-clock",      play: null, syn: (ac, d, t, v) => { for (let i = 0; i < 4; i++) tone(ac, d, t + i * .17, 988, .1, "square", .2 * v); return 1.3; }},
+  gentle:     {label: "Gentle rise",  file: "alarm-gentle",     play: null, syn: synGentle},
+  bowl:       {label: "Singing bowl", file: "alarm-bowl",       play: null, syn: synGentle},
+  windchimes: {label: "Wind chimes",  file: "alarm-windchimes", play: null, syn: synChime},
+  musicbox:   {label: "Music box",    file: "alarm-musicbox",   play: null, syn: synGentle}
+};
+Object.values(SOUNDS).forEach(s => { s.play = recAlarm(s.file, s.syn); });
+// Loads an alarm's recording (the one picked, by default); resolves when it's ready (or can't be had)
+function alarmLoad(name){
+  const s = SOUNDS[name || pomoCfg().sound]; if (!s || !window.SBSFX || !SBSFX.load) return Promise.resolve(null);
+  return SBSFX.load(s.file);
+}
 function playAlarm(name, vol, repeats){
   stopAlarm();
   if (name === "none") return true;   // "No Sound": the on-screen alert and notification only
@@ -65,7 +84,7 @@ function playAlarm(name, vol, repeats){
   alarmGain = ac.createGain(); alarmGain.gain.value = 1; alarmGain.connect(ac.destination);
   let t = ac.currentTime + 0.05; const s = SOUNDS[name] || SOUNDS.chime;
   for (let r = 0; r < repeats; r++) t += s.play(ac, alarmGain, t, Math.max(0.05, Math.min(1, vol))) + 0.6;
-  audioIdle((t - ac.currentTime) * 1000 + 300);
+  audioIdle((t - 0.6 - ac.currentTime) * 1000 + 300);   // (no wait for the gap after the last ring)
   return true;
 }
 // The sound system is switched off once a sound has played: left running, iOS counts the app as playing audio (a speaker
@@ -90,7 +109,7 @@ function pomoSchedule(){
   if (pomo.running) pomoTimer = setTimeout(() => pomoDue(() => { if (pomo.running && Date.now() >= pomo.endAt) pomoEnd(); }), Math.max(0, pomo.endAt - Date.now()) + 30);
 }
 function pomoStart(){
-  audio(); audioIdle(400);   // switched on with the tap, so the alarm can play later, then off again
+  audio(); audioIdle(400); alarmLoad();   // switched on with the tap, so the alarm can play later, then off again
   const cfg = pomoCfg();
   if (cfg.notify && notifySupported() && Notification.permission === "default") { try { Notification.requestPermission().then(() => renderPomo()); } catch(e) {} }
   pomoToday();
@@ -346,9 +365,12 @@ function pomoTakeLock(){
 // iPhone app: the alarm at the end of a session is rung by iOS (so it sounds with the app closed or the phone locked), with
 // the sound and volume you picked, made here once as a short recording and saved in the app
 function wavB64(name, vol, reps){
+  return alarmLoad(SOUNDS[name] ? name : "chime").then(() => wavB64Now(name, vol, reps), () => wavB64Now(name, vol, reps));
+}
+function wavB64Now(name, vol, reps){
   const SR = 22050, s = SOUNDS[name] || SOUNDS.chime, C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!C) return Promise.resolve("");
-  const ac = new C(1, SR * 10, SR), keep = alarmOsc; alarmOsc = [];
+  const ac = new C(1, SR * 24, SR), keep = alarmOsc; alarmOsc = [];   // the longest recording three times (iOS rings at most 30 s)
   let t = 0.05; for (let r = 0; r < (reps || 3); r++) t += s.play(ac, ac.destination, t, Math.max(0.05, Math.min(1, vol))) + 0.6;
   alarmOsc = keep;
   return ac.startRendering().then(buf => {
@@ -368,12 +390,13 @@ function nativeAlarm(){
   const cfg0 = pomoCfg();
   // No Sound: iOS shows the notification quietly and sets no alarm
   if (cfg0.sound === "none") { FA.alarm({name: "none"}).then(ok => { ISLAND.ring = !!ok; }, () => {}); return; }
-  const cfg = cfg0, snd = SOUNDS[cfg.sound] ? cfg.sound : "chime", name = `sb-${snd}-${Math.round(Math.max(0.05, Math.min(1, Number(cfg.volume) || 0.8)) * 100)}.wav`;
+  const cfg = cfg0, snd = SOUNDS[cfg.sound] ? cfg.sound : "chime", name = `sb2-${snd}-${Math.round(Math.max(0.05, Math.min(1, Number(cfg.volume) || 0.8)) * 100)}.wav`;
   FA.hasSound(name).then(has => has ? FA.alarm({name}) : wavB64(snd, Number(cfg.volume) || 0.8).then(wav => FA.alarm({name, wav}), () => FA.alarm({name})))
     .then(ok => { ISLAND.ring = !!ok; }, () => {});
 }
 function islandOn(on){ ISLAND.on = on; document.documentElement.classList.toggle("sb-island", on); }
 function openPomo(taskId){
+  alarmLoad();
   if (taskId === undefined && window.SBEXAM) SBEXAM.pomoDefault();
   if (taskId !== undefined) { pomoRetask(taskId); if (!pomo.running && pomo.mode !== "focus") { pomo.mode = "focus"; pomo.left = 0; } pomoSave(); }
   const d = $("#pomoDlg");
@@ -518,7 +541,7 @@ function pomoAction(act, el){
     case "pomo-test": {
       const cfg = pomoCfg(), snd = $("#psSound") ? $("#psSound").value : cfg.sound, vol = $("#psVol") ? Number($("#psVol").value) : cfg.volume;
       if (snd === "none") { toast("The alarm is set to No Sound"); return true; }
-      const web = () => { if (!playAlarm(snd, vol, 1)) toast("Sound isn't available in this browser"); };
+      const web = () => { alarmLoad(snd).then(() => { if (!playAlarm(snd, vol, 1)) toast("Sound isn't available in this browser"); }); };
       // iPhone app: the page's own sound is muted while the phone is on silent, so the test plays through iOS, the way the real alarm rings
       const FA = window.StudyboardNative && window.StudyboardNative.focusActivity;
       if (FA && typeof FA.preview === "function") wavB64(SOUNDS[snd] ? snd : "chime", Number(vol) || 0.8, 1).then(w => w ? FA.preview(w) : false).then(ok => { if (!ok) web(); }, web);

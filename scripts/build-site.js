@@ -26,6 +26,8 @@ TOP.forEach(f => copy(f));
 copy("bundle");
 copy("vendor");
 copy("locales");
+// Sound effects and timer alarms (public-domain recordings, sounds/CREDITS.md)
+copy("sounds");
 // The website, minus its notes and the copy of the headers kept for other hosts
 fs.cpSync(path.join(ROOT, "website"), path.join(OUT, "website"), {recursive: true,
   filter: src => !/\.md$/i.test(src) && path.relative(path.join(ROOT, "website"), src) !== "_headers"});
@@ -81,7 +83,7 @@ for (const m of ["manifest.webmanifest", "today.webmanifest"]) {
 // Every code and style file the page loads must be there
 for (const n of require("./app-files").refs(fs.readFileSync(path.join(OUT, "index.html"), "utf8"))) if (!fs.existsSync(path.join(OUT, "bundle", n))) missing.push("index.html: bundle/" + n);
 const sw = fs.readFileSync(path.join(OUT, "sw.js"), "utf8");
-for (const m of sw.matchAll(/"\.\/((?:icons|widgets|vendor)\/[^"]+)"/g)) if (!fs.existsSync(path.join(OUT, m[1]))) missing.push("sw.js: ./" + m[1]);
+for (const m of sw.matchAll(/"\.\/((?:icons|widgets|vendor|sounds)\/[^"]+)"/g)) if (!fs.existsSync(path.join(OUT, m[1]))) missing.push("sw.js: ./" + m[1]);
 for (const m of sw.matchAll(/sbwUrl\("([^"]+)"\)/g)) if (!fs.existsSync(path.join(OUT, m[1]))) missing.push("sw.js: " + m[1]);
 
 // No secret key may ship in the web app (only the Supabase publishable key belongs here)

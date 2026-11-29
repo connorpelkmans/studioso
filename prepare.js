@@ -52,6 +52,10 @@ for (const [family, pkg, weights] of faces) for (const w of weights) {
 }
 fs.writeFileSync(path.join(vendor, "fonts.css"), css);
 
+// Sound effects and timer alarms (sounds/*.mp3, public-domain recordings: sounds/CREDITS.md), fetched by the page
+if (fs.existsSync(path.join(root, "sounds"))) fs.cpSync(path.join(root, "sounds"), path.join(out, "sounds"), { recursive: true, filter: f => !/\.md$/.test(f) || fs.statSync(f).isDirectory() });
+else console.warn("prepare: sounds/ missing; sound effects fall back to the tones made in the page");
+
 // Language catalogs (locales/*.json) are fetched by the page on demand
 if (fs.existsSync(path.join(root, "locales"))) {
   fs.mkdirSync(path.join(out, "locales"), { recursive: true });
