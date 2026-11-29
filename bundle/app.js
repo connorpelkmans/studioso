@@ -13882,8 +13882,8 @@ const SFX = (() => {
   const KEY = "studyboard:sfx";
   const on = () => { try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; } };
   let AC = null, bus = null, lastAt = {};
-  // overall level (the Web Audio ones: the wheel's whoosh and ticks, and stand-ins): about 5 dB under what it was, like the recordings
-  const VOL = 0.95;
+  // overall level (the Web Audio ones: the wheel's whoosh and ticks, and stand-ins): about 11 dB under the first level (1.7), like the recordings
+  const VOL = 0.48;
 
   // ---- building blocks: each draws into (ctx, out) starting at time t ----
   const env = (ctx, g, t, a, peak, dur) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); };
@@ -14034,8 +14034,9 @@ const SFX = (() => {
   let sbus = null;
   function sampleBus(c){
     if (sbus && sbus.context === c) return sbus;
-    // the recordings' level: about 5 dB down (0.9 before) so rewards sit under whatever the student is listening to
-    const g = c.createGain(); g.gain.value = 0.5;
+    // the recordings' level: about 11 dB under the first level (0.9) so rewards sit softly under whatever the student is listening to
+    // (the Focus timer's alarms don't go through here and stay as loud as they were)
+    const g = c.createGain(); g.gain.value = 0.25;
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
     g.connect(lim); lim.connect(c.destination); return (sbus = g);
   }
@@ -23895,8 +23896,25 @@ function fcAction(act, el){
     case "fc-override": { const a = ui.fc.ans[ui.fc.i]; if (a) { a.correct = true; a.close = true; const q = ui.fc.qs[ui.fc.i]; const d = clone(state.decks[q.deckId]); const c = d && d.cards.find(x => x.id === q.cardId); if (c) { c.wrong = Math.max(0, c.wrong - 1); c.right++; if (a.prev) Object.assign(c, a.prev); saveDeck(d, null); } render(); } return true; }
     case "fc-exit": {
       const f = ui.fc, quiz = f && (f.mode === "quiz" || f.mode === "aiquiz"), left = quiz && f.qs[f.i] && f.ans.filter(Boolean).length;
-      const leave = () => { if (ui.fc !== f) return; const aq = f && f.mode === "aiquiz", one = !aq && f && f.deckIds.length === 1 ? f.deckIds[0] : null; ui.fc = null; ui.deckId = one; render(); };
-      if (left) confirmSheet("Quit This Quiz?", `You've answered ${left} of ${f.qs.length} question${f.qs.length === 1 ? "" : "s"}. If you quit now, this attempt isn't scored${f.mode === "quiz" ? ". Cards you missed still come up for review" : " or saved"}.`, "Quit Quiz", leave);
+      // ended early: the credits it earned still get their screen (98-0study-credits.js): the cards rated so far, or a credit for each
+      // right answer of a quiz quit part way (no bonus for passing)
+      const credit = () => {
+        try {
+          if (typeof SBSC === "undefined" || !SBSC || !f) return;
+          if (quiz) {
+            if (f.done || !left) return;
+            const right = f.ans.filter(x => x && x.correct).length, key = f.mode === "aiquiz" ? "ai-" + (f.quizId || f.deckId) : "deck-" + [...new Set(f.qs.map(q => q.deckId))].sort().join("+");
+            setTimeout(() => { try { SBSC.quizDone(right, left, key, {early: true, of: f.qs.length}); } catch (e) {} }, 350);
+          } else if (!f.rewarded && f.q && f.q[f.i]) {
+            const total = (f.again || 0) + (f.hard || 0) + (f.good || 0) + (f.easy || 0), cards = new Set(f.q.slice(0, f.i).map(x => x.cardId)).size;
+            if (!cards || !total) return;
+            f.rewarded = true;
+            setTimeout(() => { try { SBSC.cardsDone(cards, cards >= 5 && (f.good + f.easy) / total >= 0.7); } catch (e) {} }, 350);
+          }
+        } catch (e) {}
+      };
+      const leave = () => { if (ui.fc !== f) return; const aq = f && f.mode === "aiquiz", one = !aq && f && f.deckIds.length === 1 ? f.deckIds[0] : null; credit(); ui.fc = null; ui.deckId = one; render(); };
+      if (left) confirmSheet("Quit This Quiz?", `You've answered ${left} of ${f.qs.length} question${f.qs.length === 1 ? "" : "s"}. If you quit now, this attempt isn't scored${f.mode === "quiz" ? ". Cards you missed still come up for review" : " or saved"}, but you keep a credit for each right answer.`, "Quit Quiz", leave);
       else leave();
       return true;
     }
@@ -62926,19 +62944,39 @@ var SBSC = (() => {
       lines: [{t: `You studied ${n} flashcard${n === 1 ? "" : "s"}`, n: 0, fill: n + 1, s: today > CARDS_A_DAY ? `Only ${CARDS_A_DAY} cards a day earn credits, and you've reviewed ${today.toLocaleString()} today. Great work!` : ""}]});
   }
   // A quiz (a deck quiz or an AI practice quiz): written down once, then its screen
-  function quizDone(right, total, key){
+  // o.early: quit part way (o.of questions in all): a credit for each right answer so far, no pass or perfect bonus, and the attempt
+  // isn't in the deck's saved results
+  function quizDone(right, total, key, o){
     right = Math.max(0, Math.round(Number(right) || 0)); total = Math.max(0, Math.round(Number(total) || 0)); if (!total) return;
+    const early = !!(o && o.early), of = early ? Math.max(total, Math.round(Number(o.of) || 0)) : total;
     const day = todayISO(), id = String(key || "quiz").replace(/:/g, "_"), ev = sc().ev || {};
     const tries = Object.keys(ev).filter(k => k.indexOf(`quiz:${day}:${id}:`) === 0).length;
-    const pass = total >= 3 && right / total >= 0.7, perfect = pass && right >= total;
-    const lines = tries >= QUIZ_TRIES_A_DAY ? [] : [{t: `${right} of ${total} answers right`, n: right}].concat(pass ? [{t: "For passing", n: QUIZ_PASS}] : [], perfect ? [{t: "For a perfect score!", n: QUIZ_PERFECT}] : []);
+    const pass = !early && total >= 3 && right / total >= 0.7, perfect = pass && right >= total;
+    const lines = tries >= QUIZ_TRIES_A_DAY ? [] : [{t: `${right} of ${total} answer${total === 1 ? "" : "s"} right`, n: right, s: early ? "Finish a quiz to earn the bonus for passing" : ""}].concat(pass ? [{t: "For passing", n: QUIZ_PASS}] : [], perfect ? [{t: "For a perfect score!", n: QUIZ_PERFECT}] : []);
     const pts = lines.reduce((a, l) => a + l.n, 0);
-    // quizzes from before are counted once (qbase); this one is already in the decks' saved results, so it's left out of that
-    if (sc().qbase == null) setSc({qbase: Math.max(Number((sc().hw || {}).quiz) || 0, savedQuizPts() - quizPts(right, total))});
+    // quizzes from before are counted once (qbase); a finished one is already in the decks' saved results, so it's left out of that
+    if (sc().qbase == null) setSc({qbase: Math.max(Number((sc().hw || {}).quiz) || 0, savedQuizPts() - (early ? 0 : quizPts(right, total)))});
     if (pts) { setSc({ev: {[`quiz:${day}:${id}:${uid()}`]: pts}}); invalidate(); }
-    reward({kind: "quiz", sfx: perfect ? 3 : pass ? 2 : 1, kick: perfect ? "Perfect Quiz!" : pass ? "Quiz Passed!" : "Quiz Done", title: `${total} question${total === 1 ? "" : "s"}`,
+    reward({kind: "quiz", sfx: perfect ? 3 : pass ? 2 : 1, kick: early ? "Quiz Ended Early" : perfect ? "Perfect Quiz!" : pass ? "Quiz Passed!" : "Quiz Done", title: early ? `${total} of ${of} question${of === 1 ? "" : "s"} answered` : `${total} question${total === 1 ? "" : "s"}`,
       lines: tries >= QUIZ_TRIES_A_DAY ? [{t: "No credits this time", n: 0, s: `This quiz has earned credits ${QUIZ_TRIES_A_DAY} times today. Try another, or come back tomorrow.`}] : lines, showZero: true});
   }
+  // A practice run ended early (99-present.js): each slide finished inside its time still counts (not the one it was on when it
+  // ended, nor anything for the whole talk), and it shows on the same screen
+  hook("pr-early", (p, run) => {
+    try {
+      if (!p || !run || !run.id || !Array.isArray(run.times) || !Array.isArray(run.seg) || !run.seg.length) return;
+      const ev = sc().ev || {}, day = todayISO(), pid = String(p.id || "").replace(/:/g, "_");
+      const runsToday = Object.keys(ev).filter(k => k.indexOf(`pres:${day}:${pid}:`) === 0).length;
+      const on = run.seg[run.seg.length - 1][0], done = [...new Set(run.seg.map(g => g[0]))].filter(k => k !== on && (Number(run.times[k]) || 0) > 0);
+      if (!done.length) return;
+      const ok = done.filter(k => presSlideOk(Number(run.times[k]) || 0, Number((run.budgets || [])[k]) || 0)).length;
+      const lines = runsToday >= PRES_RUNS_A_DAY ? [] : [{t: `You practiced ${done.length} slide${done.length === 1 ? "" : "s"}, ${ok} on time`, n: ok * PRES_SLIDE, s: "Finish the talk to earn more for being on target"}];
+      const pts = lines.reduce((a, l) => a + l.n, 0);
+      if (pts) { setSc({ev: {[`pres:${day}:${pid}:${run.id}`]: pts}}); invalidate(); }
+      reward({kind: "pres", sfx: 1, kick: "Practice Ended Early", title: p.name || "Presentation",
+        lines: runsToday >= PRES_RUNS_A_DAY ? [{t: "No credits this time", n: 0, s: `This presentation has earned credits ${PRES_RUNS_A_DAY} times today. Come back tomorrow!`}] : lines, showZero: true});
+    } catch (e) { console.warn("study credits: presentation ended early", e); }
+  });
   // Presentations: each slide inside its time, and the whole talk on target (99-present.js, on a finished run)
   hook("pr-finish", (p, run) => {
     try {
@@ -129587,6 +129625,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     if (early) {
       if (S.lv) run.live = true;
       liveEnd(S, run);
+      // not kept as a run, but the slides finished on time still earn their credits (98-0study-credits.js)
+      if (!S.qa) fire("pr-early", S.p, run);
       STG = null;
       reviewOpen(S.p.id, run.id, S.el, {run, blob});
       return;
