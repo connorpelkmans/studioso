@@ -146,8 +146,11 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     const cfg = await (await rest("studyboard_config?key=in.(site_url,prices,stripe_prices,plus_plan,item_purchases)&select=key,value")).json() as { key: string; value: unknown }[];
     const cfgVal = (k: string) => cfg.find(c => c.key === k)?.value;
     let price = "";
+    // Price and coupon ids can also live in studyboard_config.stripe_prices (not secret: anyone sees them at checkout; only the
+    // service role can write that table): yearly, yearly_intro_coupon. When set there they win over the secrets.
+    const sp = (cfgVal("stripe_prices") as any) || {};
     if (plan) {
-      price = d.env(PRICE_ENV[plan]);
+      price = plan === "yearly" && PRICE_ID.test(String(sp.yearly || "")) ? String(sp.yearly) : d.env(PRICE_ENV[plan]);
       if (plan === "plus") {
         if (!PRICE_ID.test(price)) price = String((cfgVal("stripe_prices") as any)?.plus_monthly || "");
         if (cfgVal("plus_plan") !== true || !PRICE_ID.test(price)) return json({ error: "plan_unavailable", message: "Studyboard Plus isn't available yet. Choose a Pro plan." }, 400, cors);
@@ -221,7 +224,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     const codeDays = Number(pr.codeOfferDays) || 0, promoEnd = Date.parse(String(ent?.promo_until || "")) || 0;
     const codeOffer = introOn && codeDays > 0 && !!promoEnd && !ent?.promo_lifetime && d.now() >= promoEnd && d.now() <= promoEnd + codeDays * 86400_000;
     const intro = inWindow || codeOffer;
-    const introCoupon = intro ? d.env("STRIPE_COUPON_YEARLY_INTRO") : "";
+    const introCoupon = intro ? (COUPON_ID.test(String(sp.yearly_intro_coupon || "")) ? String(sp.yearly_intro_coupon) : d.env("STRIPE_COUPON_YEARLY_INTRO")) : "";
     if (intro && !COUPON_ID.test(introCoupon)) throw new Error("the back-to-school offer is on but STRIPE_COUPON_YEARLY_INTRO is not set");   // never charge more than the app showed
     // Locking in the offer while on free Pro (the two free weeks, a code such as a campus card's free month, or a grant): the
     // first charge waits until that free Pro ends (a Stripe trial to that moment), so nobody loses free days by taking the

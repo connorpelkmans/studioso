@@ -117,7 +117,12 @@ The yearly plan is **$44.99 a year**. **Back to school**, from **August 25 to Se
 - **Promo codes:** Stripe doesn't allow a coupon and promotion codes on one checkout, so a back-to-school checkout takes no promo code. Everything else takes them as before.
 - **The website** (`website/index.html`, `website/account/index.html`) names the dates. Change them there too if you move the windows.
 
-**Setting it up** (done for this project on Nov 30, 2026; see the end of this section; repeat in test mode for a test project):
+**Price and coupon ids in the database:** `create-checkout` takes the yearly price and the coupon from `studyboard_config.stripe_prices` (`yearly`, `yearly_intro_coupon`) when they're set there, ahead of the secrets, and `billing-webhook` recognises `yearly` and `yearly_prev` from there too. They aren't secrets (anyone sees them at checkout, and the coupon has no promotion code to type), and only the service role can write that table (clients can only read it), so this is as safe as the secrets and can be changed with SQL. This project uses the table:
+```sql
+update public.studyboard_config set value = value || '{"yearly": "price_1UhcSCFT8I9EapuB8XuHNmTO", "yearly_prev": "price_1UYeBDFT8I9EapuBk6vcva0I", "yearly_intro_coupon": "BACK_TO_SCHOOL_FIRST_YEAR"}'::jsonb, updated_at = now() where key = 'stripe_prices';
+```
+
+**Setting it up** (or with secrets instead of the table; repeat in test mode for a test project):
 1. **Stripe, Product catalog > Studyboard Pro > Add another price:** $44.99, recurring yearly. Save its id as the `STRIPE_PRICE_YEARLY` secret. Keep the old $39.99 yearly price **active** so existing subscribers renew, and save its id as `STRIPE_PRICE_YEARLY_PREV` (`billing-webhook` keeps recognising it as a yearly plan).
 2. **Stripe, Coupons > New:** $5.00 off, USD, Duration **Repeating, 11 months**, applies to Studyboard Pro. Save its id as `STRIPE_COUPON_YEARLY_INTRO`.
 3. Deploy `create-checkout` and `billing-webhook`.

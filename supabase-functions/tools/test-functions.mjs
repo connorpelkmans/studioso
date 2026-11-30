@@ -248,6 +248,9 @@ await test("stripe: STRIPE_PRICE_IDS (optional) limits which prices give Pro; un
   // the yearly price before the current one ($39.99) keeps renewing, and still counts as a yearly plan
   w = whDeps({ env: { ...env, STRIPE_PRICE_YEARLY_PREV: "price_year_old" } }); await wh.handle(await stripeReq(subEv("price_year_old")), w.deps); assert.equal(w.applied[0]?.state, "active", "price_year_old");
   assert.equal(wh.termOf({ env: k => ({ STRIPE_PRICE_YEARLY_PREV: "price_year_old" })[k] ?? "" }, ["price_year_old"], 30), "yearly");
+  // or kept in studyboard_config.stripe_prices (yearly, yearly_prev)
+  assert.equal(wh.priceAllowed({ env: k => ({ STRIPE_PRICE_IDS: "price_x" })[k] ?? "" }, ["price_db_old"], { yearly_prev: "price_db_old" }), true);
+  assert.equal(wh.termOf({ env: () => "" }, ["price_db_new"], 30, { yearly: "price_db_new" }), "yearly");
   w = whDeps({ env });
   const r = await wh.handle(await stripeReq(subEv("price_cheap")), w.deps);
   assert.equal(r.status, 200); assert.equal(w.applied.length, 0, "another price is ignored");
@@ -521,6 +524,18 @@ await test("checkout: back to school while on free Pro (a campus card's month, t
   // outside a window, or on another plan: no lock-in (and the usual checkout trial rule)
   assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "code", promo_until: at(25) }, "yearly", { ...intro, yearlyIntroWindows: ["08-25..09-25"] })));
   assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "code", promo_until: at(25) }, "monthly")));
+});
+await test("checkout: the yearly price and the coupon can come from studyboard_config.stripe_prices, ahead of the secrets", async () => {
+  const pr = { trialDays: 7, checkoutTrialDays: 0, yearly: "$44.99", yearlyIntro: "$39.99", yearlyIntroWindows: ["01-05..02-05"] };
+  const x = coDeps({ prices: pr, cfg: [{ key: "stripe_prices", value: { yearly: "price_DBYEAR", yearly_intro_coupon: "DB_COUPON" } }] });
+  assert.equal((await co.handle(coReq({ plan: "yearly" }), x.deps)).status, 200);
+  const s = parse(x.stripeBodies.find(b => b[0] === "session")[1]);
+  assert.equal(s["line_items[0][price]"], "price_DBYEAR"); assert.equal(s["discounts[0][coupon]"], "DB_COUPON");
+  // monthly still comes from its secret; a malformed id in the table falls back to the secret
+  const m = coDeps({ cfg: [{ key: "stripe_prices", value: { yearly: "price_DBYEAR" } }] }); await co.handle(coReq({ plan: "monthly" }), m.deps);
+  assert.equal(parse(m.stripeBodies.find(b => b[0] === "session")[1])["line_items[0][price]"], "price_MONTH1");
+  const bad = coDeps({ cfg: [{ key: "stripe_prices", value: { yearly: "not a price" } }] }); await co.handle(coReq({ plan: "yearly" }), bad.deps);
+  assert.equal(parse(bad.stripeBodies.find(b => b[0] === "session")[1])["line_items[0][price]"], "price_YEAR1");
 });
 await test("checkout: just for you: the first-year price for 14 days after a free month from a code ends, whatever the date", async () => {
   const OUT = ["08-25..09-25"];   // NOW (Jan 15) is outside every window here
