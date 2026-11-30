@@ -25071,7 +25071,7 @@ function openPomo(taskId){
 function pomoTodayHtml(){
   const today = todayISO(), st = typeof SBSTATS !== "undefined" ? SBSTATS : null;
   const n = st ? st.focusSessions(today, today) : pomo.sessions, min = st ? st.focusMinutes(today, today) : pomo.minutes;
-  return `Today: <b>${n}</b> focus session${n === 1 ? "" : "s"}, <b>${fmtMins(min)}</b> focused.${window.SBPRO && SBPRO.pomoHtml && SBPRO.isPro() ? ` <button type="button" class="link-btn" data-act="pro-fh-open">Focus History</button>` : ""}`;
+  return `Today: <b>${n}</b> focus session${n === 1 ? "" : "s"}, <b>${fmtMins(min)}</b> focused.${window.SBPRO && SBPRO.pomoHtml && (SBPRO.isPro() || (SBPRO.locked() && SBPRO.historyData && SBPRO.historyData("term").total > 0)) ? ` <button type="button" class="link-btn" data-act="pro-fh-open">Focus History${SBPRO.locked() ? " " + PRO_BADGE : ""}</button>` : ""}`;
 }
 // iPhone app: say why the timer isn't in the Dynamic Island when it isn't
 function pomoIslandNote(){
@@ -95006,16 +95006,25 @@ const FC_WHY = "The Exam Day Forecast is part of Studyboard Pro: where your read
 function forecastHtml(ex){
   const F = forecastOf(ex); if (!F || F.full == null) return "";
   const locked = !!(window.SBPRO && SBPRO.locked());
-  if (locked) return `<div class="pp-fc pp-fc-lock"><div class="pp-fc-h"><b>Exam Day Forecast</b> ${typeof PRO_BADGE === "string" ? PRO_BADGE : ""}</div><p class="pp-fc-why">See how ready you'll be on ${esc(fmtDate(ex.due))} at your pace, and which topic to work on next.</p><button type="button" class="btn small" data-act="pp-fc-pro">See Pro</button></div>`;
   // one number for exam day: at your pace once a session has come due, otherwise if you do every session
   const day = F.pace != null ? F.pace : F.full, left = F.left + F.slipped;
+  const when = F.days === 0 ? "Today" : F.days === 1 ? "Tomorrow" : `In ${F.days} days`;
+  /* Free plan: the student's real forecast, with the parts that are Pro blurred. Today's readiness is free (it's on the plan's
+     summary too) and stays clear; the exam-day number and the weakest topic are drawn but blurred, hidden from screen readers
+     and unselectable, and the words around them say what they are without giving them away. */
+  if (locked) {
+    const W = F.weakest && F.weakest.full < 85 ? F.weakest : null;
+    return `<div class="pp-fc pp-fc-lock"><div class="pp-fc-h"><b>Exam Day Forecast</b> ${typeof PRO_BADGE === "string" ? PRO_BADGE : ""}<span class="mini">${esc(when)}</span></div>
+    <div class="pp-fc-big" role="img" aria-label="${F.now != null ? `Ready today: ${F.now} percent. ` : ""}Your exam-day forecast comes with Studyboard Pro">${F.now != null ? `<span class="pp-fc-n"><small>Today</small>${F.now}%</span><span class="pp-fc-arrow" aria-hidden="true">→</span>` : ""}<span class="pp-fc-n pp-fc-day"><small>Exam day</small><span class="pro-blur pp-fc-hid">~${day}%</span></span></div>
+    <p class="pp-fc-why">Your forecast for ${esc(fmtDate(ex.due))} is ready, worked out from your plan and how you've kept up with it.</p>${W ? `<p class="pp-fc-why">Topic to work on next: <span class="pro-blur pp-fc-hid" aria-hidden="true">${esc(W.name)}</span></p>` : ""}
+    <button type="button" class="btn small primary" data-act="pp-fc-pro">See My Forecast</button></div>`;
+  }
   const why = F.pace != null ? `At your pace: you've done ${F.doneSoFar} of the ${F.dueSoFar} session${F.dueSoFar === 1 ? "" : "s"} so far.`
     : F.rate != null ? "You haven't done a session yet, so this is if you start with today's."
     : `If you do all ${left} session${left === 1 ? "" : "s"} in your plan.`;
   const tip = F.pace != null && left && F.full - day >= 5
     ? `Do ${left === 1 ? "the last session" : `all ${left} sessions left`}${F.slipped ? `, including ${F.slipped === 1 ? "the one that slipped" : `the ${F.slipped} that slipped`},` : ""} to reach about <b>${F.full}%</b>.` : "";
   const W = F.weakest, nextH = W && W.full < 85 ? `<div class="pp-fc-next"><span>Weakest topic: <b>${esc(W.name)}</b></span>${W.conf === "strong" ? "" : `<button type="button" class="btn small ai-btn" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(W.id)}" data-name="${esc(W.name)}">Teach It Back</button>`}</div>` : "";
-  const when = F.days === 0 ? "Today" : F.days === 1 ? "Tomorrow" : `In ${F.days} days`;
   return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b><span class="mini">${esc(when)}</span></div>
     <div class="pp-fc-big" role="img" aria-label="${F.now != null ? `Ready today: ${F.now} percent. ` : ""}On exam day: about ${day} percent">${F.now != null ? `<span class="pp-fc-n"><small>Today</small>${F.now}%</span><span class="pp-fc-arrow" aria-hidden="true">→</span>` : ""}<span class="pp-fc-n pp-fc-day"><small>Exam day</small>~${day}%</span></div>
     <p class="pp-fc-why">${esc(why)}</p>${tip ? `<p class="pp-fc-tip">${tip}</p>` : ""}${nextH}</div>`;
@@ -101745,6 +101754,15 @@ var SBPRO = null;
   const NEXT = ico('<path d="M9 6l6 6-6 6"/>');
   const STAR = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2.5l2.8 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.8 3.3 1.3-6.5L2.6 9.3l6.6-.8z" fill="#FFB443"/></svg>';
   const plural = (n, one, many) => `${SBI18N.fmtN(n)} ${n === 1 ? one : many || one + "s"}`;
+  /* Peeks: on the free plan, some Pro cards are drawn from the student's own data and shown blurred, under one line saying
+     what's there and a button to the Pro sheet. Nothing is made up: it's the real card. The blurred part is inert and hidden
+     from screen readers (no tabbing into it, selecting it or hearing it read), and the line never gives the numbers away.
+     o.say: the line; o.why: the Pro sheet's reason; o.btn: the button's label (false: no button, e.g. when the sheet has one) */
+  function peek(inner, o){
+    o = o || {};
+    const btn = o.btn === false ? "" : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(o.why || "")}">${esc(o.btn || "See It With Pro")}</button>`;
+    return `<div class="pro-peek${o.cls ? " " + o.cls : ""}"><div class="pro-peek-in" inert aria-hidden="true">${inner}</div><div class="pro-peek-cta">${o.say ? `<p>${esc(o.say)}</p>` : ""}${btn}</div></div>`;
+  }
 
   /* Logs */
   const focusLog = () => Array.isArray(S().focusLog) ? S().focusLog.filter(x => x && isDate(x.d) && Number(x.m) > 0) : [];
@@ -101879,12 +101897,13 @@ var SBPRO = null;
     // the Study Heatmap (free, 99-heatmap.js) sits right after it, in both periods
     const heat = typeof SBHEAT !== "undefined" ? SBHEAT.insightsHtml() : "";
     if (preview) {
-      // free plan: the first card is real, from the student's own planner; the others say what they'd show, with nothing made up
-      const lockSec = (title, what) => `<section class="pro-card pro-lockcard"><h3>${esc(title)} ${PRO_BADGE}</h3><p class="mini">${esc(what)}</p></section>`;
+      // free plan: the first card is real, from the student's own planner. The others are the student's real cards, blurred,
+      // once there's enough to show (a peek); before that they say what they'd show, with nothing made up
+      const lockSec = (title, what, body, say) => `<section class="pro-card pro-lockcard${body ? " pro-peekcard" : ""}"><h3>${esc(title)} ${PRO_BADGE}</h3>${body ? peek(body, {say, btn: false}) : `<p class="mini">${esc(what)}</p>`}</section>`;
       return sec("Study Time and Grades", study) + garden + heat
-        + lockSec("When You Focus Best", "Which part of the day your Focus sessions last longest, day by day.")
-        + lockSec("Exam Prep Follow-Through", "How many of your exam prep sessions you've done so far, and the topics still marked shaky.")
-        + lockSec("Finishing Early", "How many days before the due date you usually finish, and anything that slipped past it.")
+        + lockSec("When You Focus Best", "Which part of the day your Focus sessions last longest, day by day.", I.logN >= 5 ? heatTxt : "", `Worked out from your ${plural(I.logN, "Focus session")}.`)
+        + lockSec("Exam Prep Follow-Through", "How many of your exam prep sessions you've done so far, and the topics still marked shaky.", I.prep ? prep : "", I.prep ? `How your prep for ${I.prep.ex.title} is going.` : "")
+        + lockSec("Finishing Early", "How many days before the due date you usually finish, and anything that slipped past it.", I.early ? early : "", I.early ? `Worked out from ${plural(I.early.n, "finished assignment")}.` : "")
         + `<button type="button" class="btn pro-ins-go" data-act="pro-ins-pro">See Every Insight With Pro</button>`;
     }
     return sec("Study Time and Grades", study) + garden + heat + sec("When You Focus Best", heatTxt) + sec("Exam Prep Follow-Through", prep) + sec("Finishing Early", early);
@@ -101966,7 +101985,6 @@ var SBPRO = null;
   }
   const seenRecap = () => Array.isArray(S().recapSeen) ? S().recapSeen : [];
   function todayHtml(){
-    if (locked()) return "";
     const T = recapTerm(); if (!T || seenRecap().includes(T.key)) return "";
     if (slidesFor(T).length < 2) return "";
     return `<div class="pro-recap-card"><span class="prc-ic">${STAR}</span><span class="prc-t"><b>Your ${esc(T.name)} term, wrapped</b><span>A few cards. About a minute.</span></span><button type="button" class="btn small" data-act="pro-recap-open">Open</button><button type="button" class="prc-x" data-act="pro-recap-hide" aria-label="Hide the term recap">${CLOSE}</button></div>`;
@@ -101975,10 +101993,10 @@ var SBPRO = null;
   let RC = null;
   function openRecap(T){
     T = T || recapTerm() || (S().recapLast && S().recapLast.from ? S().recapLast : null);
-    if (locked()) { proSheet("Term Recap is part of Studyboard Pro."); return; }
     if (!T) { toast("Your term recap appears here when a term ends."); return; }
     const slides = slidesFor(T); if (slides.length < 2) { toast("Not enough happened this term for a recap yet."); return; }
-    RC = {T, slides, i: 0};
+    // free plan: the first card is the student's own, clear (and can be saved as an image); the rest are a peek
+    RC = {T, slides, i: 0, peek: locked()};
     markSeen(T.key); setS({recapLast: {key: T.key, from: T.from, to: T.to, name: T.name}});
     openSheet(`<div class="sheet pro-recap">${head(`${T.name}, Wrapped`)}<div class="sheet-body pro-recap-body"></div><div class="sheet-foot"><button type="button" class="btn" data-act="pro-recap-img">Save as Image</button><span class="spacer"></span><button type="button" class="btn" data-act="pro-recap-step" data-id="-1" id="proRcBack">Back</button><button type="button" class="btn primary" data-act="pro-recap-step" data-id="1" id="proRcNext">Next</button></div></div>`);
     drawRecap();
@@ -101986,16 +102004,19 @@ var SBPRO = null;
   }
   function drawRecap(){
     const b = dlg.querySelector(".pro-recap-body"); if (!b || !RC) return;
-    const s = RC.slides[RC.i];
+    const s = RC.slides[RC.i], hide = RC.peek && RC.i > 0;
+    const card = `<span class="prc-k">${esc(s.k)}</span><b class="prc-big">${esc(s.big)}</b><p>${esc(s.line)}</p>`, more = RC.slides.length - 1;
     b.innerHTML = `<div class="prc-dots" aria-hidden="true">${RC.slides.map((x, i) => `<i class="${i <= RC.i ? "on" : ""}"></i>`).join("")}</div>
-      <div class="prc-slide" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}"><span class="prc-k">${esc(s.k)}</span><b class="prc-big">${esc(s.big)}</b><p>${esc(s.line)}</p></div>`;
+      ${hide ? peek(`<div class="prc-slide">${card}</div>`, {cls: "prc-peek", say: `${plural(more, "more card")} about your term: ${RC.slides.slice(1).map(x => x.k).join(", ")}.`, why: "Term Recap is part of Studyboard Pro: your whole term in a few cards, each one saved as an image to share.", btn: "See My Whole Recap"})
+        : `<div class="prc-slide" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}">${card}</div>`}`;
+    const img = dlg.querySelector('[data-act="pro-recap-img"]'); if (img) img.hidden = hide;
     const nx = $("#proRcNext"); if (nx) nx.textContent = RC.i >= RC.slides.length - 1 ? "Start Again" : "Next";
     // nothing comes before the first card
     const bk = $("#proRcBack"); if (bk) bk.hidden = RC.i === 0;
   }
   // One card as a picture (1080 x 1350), drawn on a canvas
   function recapImage(){
-    if (!RC) return;
+    if (!RC || (RC.peek && RC.i > 0)) return;
     const s = RC.slides[RC.i], W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const g = cv.getContext("2d"), font = (w, px) => `${w} ${px}px Lexend, "Avenir Next", "Segoe UI", system-ui, sans-serif`;
     g.fillStyle = "#0E2A56"; g.fillRect(0, 0, W, H);
@@ -102078,6 +102099,7 @@ var SBPRO = null;
       case "pro-ins-open": if (dlg.open && !dlg.querySelector(".pro-ins-body")) dlg.close(); openInsights(); return true;
       case "pro-ins-kind": INS.kind = id === "term" ? "term" : "week"; openInsights(INS.kind); return true;
       case "pro-ins-pro": proSheet(INS_WHY); return true;
+      case "pro-peek": proSheet((el && el.dataset.reason) || ""); return true;
       case "pro-recap-open": if (dlg.open) dlg.close(); openRecap(); return true;
       case "pro-recap-hide": { const T = recapTerm(); if (T) markSeen(T.key); scheduleRender(); toast("Hidden. Your recap stays in Settings, Studyboard Pro."); return true; }
       case "pro-recap-step": if (RC) { const n = RC.i + (Number(id) || 1); RC.i = n >= RC.slides.length ? 0 : Math.max(0, n); drawRecap(); } return true;
@@ -102095,6 +102117,13 @@ var SBPRO = null;
 .pro-card h3{margin:0;font:600 1rem var(--display)}
 .pro-lockcard{box-shadow:none;border-style:dashed;background:color-mix(in srgb,var(--ink) 3%,var(--surface))}
 .pro-lockcard p{margin:0}
+.pro-peek{display:grid;position:relative;border-radius:10px;overflow:hidden;min-width:0}
+.pro-peek > *{grid-area:1/1;min-width:0}
+.pro-peek-in{filter:blur(9px);opacity:.7;user-select:none;-webkit-user-select:none;pointer-events:none;display:grid;gap:8px}
+.pro-peek-cta{align-self:center;justify-self:center;z-index:1;display:grid;justify-items:center;gap:8px;max-width:calc(100% - 24px);margin:10px 12px;padding:10px 14px;text-align:center;color:var(--ink);background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.pro-peek-cta p{margin:0;font-size:.9rem;line-height:1.4}
+.pro-blur{display:inline-block;filter:blur(7px);user-select:none;-webkit-user-select:none}
+.pp-fc-why .pro-blur{filter:blur(4px);font-weight:600}
 .pro-ins-go{justify-self:stretch;width:100%;min-height:44px}
 .pro-say{margin:0;line-height:1.45}
 .pro-cr{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:.92rem}
@@ -102132,6 +102161,11 @@ var SBPRO = null;
 .prc-k{font:600 .95rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:#FFB443}
 .prc-big{font:700 2.6rem/1.1 var(--display)}
 .prc-slide p{margin:0;font-size:1.1rem;line-height:1.45;color:#DCE6F7}
+.prc-peek .pro-peek-in{opacity:.55}
+.prc-peek .pro-peek-cta{color:#fff;background:#16386E;border:1px solid rgba(255,255,255,.22);box-shadow:0 10px 30px rgba(0,0,0,.35);padding:16px 18px;gap:12px;max-width:min(20em,calc(100% - 24px))}
+.prc-peek .pro-peek-cta p{color:#DCE6F7;font-size:.95rem}
+.prc-peek .pro-peek-cta .btn.primary{background:#FFB443;border-color:#FFB443;color:#0E2A56}
+.prc-peek .pro-peek-cta .btn.primary:hover{background:#FFC466}
 .pro-tab-btn{display:inline-flex;align-items:center;gap:6px}
 .pro-tab-btn svg{width:15px;height:15px;flex:none}
 .pro-all{margin:0}
@@ -102154,7 +102188,7 @@ var SBPRO = null;
 `;
   document.head.appendChild(css);
 
-  SBPRO = {isPro, locked, early, addFeature, focusLog, tabBtns, termRange, termName, mins, reviewHtml, todayHtml, sheetHtml, compareRows, openInsights, openRecap, compute, slidesFor, recapTerm};
+  SBPRO = {isPro, locked, peek, early, addFeature, focusLog, tabBtns, termRange, termName, mins, reviewHtml, todayHtml, sheetHtml, compareRows, openInsights, openRecap, compute, slidesFor, recapTerm};
   window.SBPRO = SBPRO;
 })();
 
@@ -102301,11 +102335,19 @@ var SBPRO = null;
         ${H.total ? `<div class="fh-chart${H.kind === "month" ? " thin" : ""}" role="img" aria-label="${esc(`Focus time by ${H.kind === "term" ? "week" : "day"}: ${mins(H.total)} in all`)}">${bars}</div><div class="fh-legend">${legend}</div>` : `<p class="mini" style="margin:0">No focus time yet in this period. Start the Focus timer on a task and it shows up here.</p>`}</section>
       ${sess ? `<section class="pro-card"><h3>Sessions</h3><ul class="fh-list">${sess}</ul></section>` : ""}`;
   }
+  const FH_WHY = "Focus History is part of Studyboard Pro: every focus session, by day and by course, for the week, the month or the term.";
   function openHistory(){
-    if (P.locked()) { proWhy("Focus History is part of Studyboard Pro."); return; }
+    // free plan: the student's own history as a peek (the week, or the term when the week is empty); with none yet, the Pro sheet
+    const lk = P.locked();
+    if (lk) {
+      if (!(historyData("term").total > 0)) { proWhy(FH_WHY); return; }
+      FH.kind = historyData("week").total > 0 ? "week" : "term";
+    }
     const pd = $("#pomoDlg"); if (pd && pd.open) pd.close();
     if (!(dlg.open && dlg.querySelector(".pro-fh-body"))) openSheet(`<div class="sheet pro-sheet">${head("Focus History")}<div class="sheet-body pro-fh-body"></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
-    const b = dlg.querySelector(".pro-fh-body"); if (b) b.innerHTML = historyBody();
+    const b = dlg.querySelector(".pro-fh-body"); if (!b) return;
+    if (!lk) { b.innerHTML = historyBody(); return; }
+    b.innerHTML = P.peek(historyBody(), {say: `Your focus ${FH.kind === "week" ? "this week" : "this term"}, by day and by course, with every session.`, why: FH_WHY, btn: "See My Focus History"});
   }
 
   hook("act", (act, el, id) => {
@@ -102461,14 +102503,16 @@ var SBPRO = null;
         ${sm ? `<p class="pro-say">Smart learns how quickly you forget each card and spaces its reviews to match, so easy cards come back less often and hard ones sooner.</p>
           <label class="f"><span class="lh">How Much to Remember</span><select data-dk-ret>${[[0.9, "90% (balanced)"], [0.95, "95% (more reviews)"], [0.85, "85% (fewer reviews)"]].map(([v, l]) => `<option value="${v}"${target(d) === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
           : `<p class="pro-say mini">Classic brings a card back after 1, 3, 7, 14 and 30 days as you get it right.${lk ? " Smart scheduling, which learns how quickly you forget each card, comes with Studyboard Pro." : ""}</p>`}</section>`;
-    if (lk) return schedCard + `<p class="mini" style="margin:0">Deck stats (what you remember, reviews coming up and your last 12 weeks) come with Studyboard Pro.</p>`;
-    return `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? Math.round(sumRight / Math.max(1, sumSeen) * 100) + "%" : "—"}</b><span class="mini">remembered</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
+    const statsCard = `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? Math.round(sumRight / Math.max(1, sumSeen) * 100) + "%" : "—"}</b><span class="mini">remembered</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
         <h3>Reviews Coming Up</h3>
         <div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map(x => `${fmtShort(x.day)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack"><i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}).slice(0, 2) : "Today")}</span></span>`).join("")}</div>
         <h3>Last 12 Weeks</h3>
         <div class="dk-heat" role="img" aria-label="${esc(`${Object.values(rv).reduce((s, v) => s + Number(v), 0)} reviews in the last 12 weeks`)}">${cells.map(x => `<span title="${esc(fmtShort(x.day))}: ${x.v}" style="--a:${x.v ? Math.round(25 + x.v / cm * 75) : 0}%"></span>`).join("")}</div>
-        ${drafts ? `<button type="button" class="pro-linkrow" data-act="pro-ic-drafts" data-id="${esc(d.id)}"><span>${drafts} draft card${drafts === 1 ? "" : "s"} to check</span><span class="spacer"></span></button>` : ""}</section>
-      ${schedCard}`;
+        ${drafts ? `<button type="button" class="pro-linkrow" data-act="pro-ic-drafts" data-id="${esc(d.id)}"><span>${drafts} draft card${drafts === 1 ? "" : "s"} to check</span><span class="spacer"></span></button>` : ""}</section>`;
+    // free plan: once a card has been reviewed, this deck's own stats as a peek (before that there's nothing to show)
+    if (lk) return (seen.length ? P.peek(statsCard, {say: `Your stats for this deck: how much you remember, the reviews coming up and your last 12 weeks.`, why: "Deck stats are part of Studyboard Pro: how much of each deck you remember, the reviews coming up and your last 12 weeks.", btn: "See My Stats"})
+      : `<p class="mini" style="margin:0">Deck stats (what you remember, reviews coming up and your last 12 weeks) come with Studyboard Pro.</p>`) + schedCard;
+    return statsCard + schedCard;
   }
   let DK = null;
   function openStats(id){
@@ -103254,7 +103298,7 @@ var SBPRO = null;
   /* Deck page */
   function deckBtns(d){
     const drafts = d.cards.filter(c => c.draft && c.img).length;
-    if (P.locked()) return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">Scheduling</button>`;
+    if (P.locked()) return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">${d.cards.some(c => c.seen > 0 && !c.draft) ? `Stats and Scheduling ${PRO_BADGE}` : "Scheduling"}</button>`;
     return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">Stats</button><button class="btn" data-act="pro-cf-open" data-id="${esc(d.id)}">Picture Cards</button>${practiceSets(d).length ? `<button class="btn" data-act="pro-dp-open" data-id="${esc(d.id)}">Practice Diagram</button>` : ""}${drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : ""}`;
   }
   hook("act", (act, el, id) => {

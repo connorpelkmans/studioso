@@ -54,11 +54,21 @@ const seedWith = done => {
       ok(/haven't done a session yet/.test(await dlgText(page)), "with nothing done yet, it says so plainly");
       await ctx.close();
     }
-    // Free: a locked card that opens the Pro sheet, never the numbers
+    // Free: the student's real forecast with the Pro parts blurred (never readable, selectable or read aloud), opening the Pro sheet
     {
       const {ctx, page} = await F.mk(browser, 390, 844, {free: true});
+      const f = await fc(page), day = f.pace != null ? f.pace : f.full;
       await F.act(page, "exam-plan", "ex1"); await page.waitForSelector("#ppBody .pp-fc");
-      ok(await page.locator("#ppBody .pp-fc-lock").count() === 1 && await page.locator("#ppBody .pp-fc .pp-fc-row").count() === 0, "free: a locked Exam Day Forecast card without the numbers");
+      ok(await page.locator("#ppBody .pp-fc-lock").count() === 1 && await page.locator("#ppBody .pp-fc-tip").count() === 0 && await page.locator('#ppBody .pp-fc [data-act="tb-open"]').count() === 0, "free: a locked Exam Day Forecast card, with no tip or Teach It Back");
+      const hid = await page.evaluate(() => [...document.querySelectorAll("#ppBody .pp-fc-hid")].map(e => {
+        const cs = getComputedStyle(e), big = e.closest('[role="img"]');
+        return {t: e.textContent, blur: /blur\(\s*[4-9]|blur\(\s*\d\d/.test(cs.filter), sel: cs.userSelect === "none" || cs.webkitUserSelect === "none", hidden: !!e.closest('[aria-hidden="true"]') || !!(big && !/~\d/.test(big.getAttribute("aria-label") || ""))};
+      }));
+      ok(hid.length >= 1 && hid[0].t === `~${day}%`, "free: the blurred exam-day number is the student's real forecast: " + JSON.stringify(hid));
+      ok(hid.every(h => h.blur && h.sel && h.hidden), "free: every blurred part is blurred, can't be selected and isn't read aloud");
+      ok(f.weakest && f.weakest.full < 85 ? hid.length === 2 && hid[1].t === f.weakest.name : hid.length === 1, "free: the weakest topic is blurred too, when there is one");
+      ok(/Your exam-day forecast comes with Studyboard Pro/.test(await page.getAttribute("#ppBody .pp-fc-lock .pp-fc-big", "aria-label")), "free: screen readers hear what the blurred number is, without the number");
+      ok(await F.noHScroll(page) && await F.dlgScroll(page), "free: nothing scrolls sideways");
       await page.click('#ppBody [data-act="pp-fc-pro"]'); await page.waitForTimeout(400);
       ok(/Exam Day Forecast is part of Studyboard Pro/.test(await dlgText(page)), "free: See Pro opens the Pro sheet with the reason");
       ok(page.errs.length === 0, "no page errors (free): " + page.errs.join(" | "));

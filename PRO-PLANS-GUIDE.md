@@ -28,7 +28,7 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
 - 30 days of online backup history.
 - Study groups of up to **100 members** with unlimited message history.
 - **Smart Flashcards:** Smart scheduling (FSRS, which learns how quickly the student forgets each card; the default for every deck on Pro), deck stats and picture cards. Free accounts review on the Classic steps, and Smart in a deck's Scheduling shows the Pro sheet. A deck that was on Smart keeps its cards' due dates; new reviews use Classic until Pro is back.
-- **Insights** (in the Weekly Review) and a **Term Recap** you can save as an image. Free accounts get neither.
+- **Insights** (in the Weekly Review) and a **Term Recap** you can save as an image. Free accounts get this week's one-line insight, the first Term Recap card (which they can save as an image) and peeks of the rest (see "Peeks" below).
 - **Smart flashcards:** deck stats, picture cards, and cards made automatically from the diagrams and labelled pictures in uploaded PDFs (photos too, on browsers that can read text, behind Early Access). New cards arrive as drafts to check first. Picture cards are shared, with their pictures, only through a share link or a published deck, and only by someone with Pro; anyone who opens the link or adds the deck gets them and can study them (public pages never show them). Group shares and deck files leave them out.
   - **Image cards** (image occlusion): the editor draws boxes, ovals and freehand shapes, moves and resizes them, groups several into one card, has Undo and pinch or button zoom, and fills a drawn box from the PDF's (or the photo's) own text. A deck's pictures can be edited later; cards whose masks remain keep their history. Study modes: Hide One, Guess One; Hide All, Guess One; Hide All, Tap to Peek. Optional Type Answers checks the typed label with the written-quiz fuzzy match. Data: `c.img.m` stays `[x, y, w, h]` with an optional 5th item (`"e"` oval, `"p…"` freehand points), plus optional `c.img.g` (grouped masks) and `c.img.s` (picture set id), so older cards keep working.
   - **Diagram Practice:** tap or drag each label onto its numbered spot, timed, with a summary. It doesn't change scheduling unless Count as a Review is ticked.
@@ -91,12 +91,22 @@ In the app, **Settings > Studyboard Pro** shows the plan, what Pro adds, how muc
 
 ### Exam Day Forecast and the Free Plan's Offers
 
-- **Exam Day Forecast (Pro)**, in each exam's Prep Plan: "Today 43% → Exam day ~72%". The exam-day number is at the student's pace (today's readiness moved toward finishing the plan by the share of sessions done so far), or, before any session has come due, for doing every session. It uses the plan's own readiness math and never says more than 95%. One tip when finishing the plan would add 5 points or more, and the weakest topic with Teach It Back when one would still lag. Free accounts see a locked card that says what it shows (`src/js/97-examprep.js`, `forecastOf`).
+- **Exam Day Forecast (Pro)**, in each exam's Prep Plan: "Today 43% → Exam day ~72%". The exam-day number is at the student's pace (today's readiness moved toward finishing the plan by the share of sessions done so far), or, before any session has come due, for doing every session. It uses the plan's own readiness math and never says more than 95%. One tip when finishing the plan would add 5 points or more, and the weakest topic with Teach It Back when one would still lag. Free accounts see their own forecast with the exam-day number and the weakest topic blurred, and today's readiness clear (`src/js/97-examprep.js`, `forecastOf`).
 - **Offers on Today's Plan** (free plan only, `src/js/99-offers.js`), one card at a time, each on one day only, remembered in settings:
   1. 3 to 10 days before an exam with a prep plan, while Quiz Me has free sessions this week: "PHYS 101 Midterm in 10 days. Try Quiz Me on it: you have 3 free sessions this week." The button opens Ask Your Course on the exam and starts Quiz Me on the answer.
   2. Once this week's free Quiz Me sessions are used and that exam is still more than 3 days away: Pro through the end of term, opening the Pro sheet with Quarterly picked.
   3. In the first week of a term: the quarterly plan.
   Never on Pro or the free weeks, in Exam Mode, within 2 days of the exam, during the review prompt's quiet periods, or a day after a Pro sheet. For a discount, create a Stripe promotion code and allow promotion codes on the checkout; the cards don't change prices.
+
+### Peeks
+
+On the free plan, some Pro cards are drawn from the student's own data and shown blurred, with one line saying what's there and a button that opens the Pro sheet with the reason. Nothing is made up: it's the real card. The blurred part is inert and hidden from screen readers, so it can't be tabbed into, selected or read aloud, and the line never gives the numbers away. A peek only shows once there's something real to show; before that, the feature says what it would show. The helper is `SBPRO.peek(html, {say, why, btn})` in `src/js/99-pro.js` (`.pro-peek`; `.pro-blur` blurs one value inline).
+
+- **Exam Day Forecast:** the exam-day number and the weakest topic are blurred; today's readiness stays clear.
+- **Insights:** When You Focus Best, Exam Prep Follow-Through and Finishing Early are the student's own cards, blurred.
+- **Deck stats:** once a card has been reviewed, the deck's button reads Stats and Scheduling (PRO) and shows the deck's real stats, blurred. Classic scheduling stays free.
+- **Focus History:** once any focus time is logged this term, the Focus timer links to it (PRO), and it opens on the week (or the term) blurred.
+- **Term Recap:** the Today's Plan card shows on the free plan too. The first card is clear and can be saved as an image; the rest are blurred, under a line naming them.
 
 ### Pro Groups
 
