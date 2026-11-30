@@ -198,7 +198,7 @@ function linkChange(examId, deckId, cardId, on){
 // the "Counts Toward" list for the Edit Card and Edit Deck sheets (empty with no upcoming exams)
 function countsHtml(d, cardId){
   const xs = upcomingExams(d.courseId); if (!xs.length) return "";
-  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">the exams whose readiness ${cardId ? "this card" : "this deck"} counts for</span></legend>${xs.map(t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some";
+  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">exams that ${cardId ? "this card" : "this deck"} helps you get ready for</span></legend>${xs.map(t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some";
     // a deck with only some of its cards picked: unticked, with how many (ticking it makes the whole deck count)
     const some = s === "some" ? (n => ` · ${n} of ${d.cards.filter(x => !x.draft).length} cards count`)((t.readyCards[d.id] || []).length) : "";
     return `<label class="mi-check"><input type="checkbox" name="xrFor" value="${esc(t.id)}" data-was="${on ? 1 : 0}"${on ? " checked" : ""}> <span>${esc(t.title)} <span class="mini">${esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""}${s === "auto" ? " · picked automatically" : ""}${some}</span></span></label>`; }).join("")}</fieldset>`;
