@@ -170,6 +170,8 @@ document.addEventListener("click", e => {
     case "sch-mtoday": ui.schMonth = todayISO().slice(0, 7) + "-01"; ui.schPick = todayISO(); render(); break;
     case "sch-mpick": ui.schPick = id; if (id.slice(0, 7) !== (ui.schMonth || "").slice(0, 7)) ui.schMonth = id.slice(0, 7) + "-01"; render(); break;
     case "sch-mweek": ui.schMode = "week"; ui.schPeek = true; ui.schWeek = mondayOf(id); ui.schDay = (parse(id).getDay() + 6) % 7; render(); window.scrollTo(0, 0); break;
+    // a week day's "+2 more": that day on Due Dates' month, with everything due listed under it
+    case "sch-dueday": ui.tab = "timeline"; ui.tlMode = "calendar"; ui.calDay = id; ui.calMonth = id.slice(0, 7) + "-01"; render(); window.scrollTo(0, 0); break;
     case "sch-occ": occView(el.dataset.type, id, el.dataset.key); break;
     case "sch-add": { if (el.dataset.date) { eventForm(null, {date: el.dataset.date}); break; } if (ui.schMode === "month" && ui.schPick) { eventForm(null, {date: ui.schPick < todayISO() && ui.schPick.slice(0, 7) === todayISO().slice(0, 7) ? todayISO() : ui.schPick}); break; } const wk = ui.schWeek || mondayOf(todayISO()); eventForm(null, {date: wk === mondayOf(todayISO()) ? todayISO() : wk}); break; }
     case "avail-add": if (dlg.open) dlg.close(); setTimeout(() => availForm(null), 30); break;
