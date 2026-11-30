@@ -278,7 +278,7 @@
     });
     allCourses().forEach(c => {
       let meets = ""; try { meets = courseMeetings(c).map(m => `${m.kind} ${meetWhen(m)} ${fmtTime(m.start)}-${fmtTime(m.end)}${m.where ? " " + m.where : ""}`).join("; "); } catch(e) {}
-      put({g: "courses", type: "course", id: c.id, cid: c.id, boost: c.archived ? 0.6 : 1.05, arch: !!c.archived}, c.name || c.code || "Course", [c.code, c.instructor, c.room, meets].filter(Boolean).join(" · "), `${c.term || ""} ${typeof c.meetings === "string" ? c.meetings : ""}`);
+      put({g: "courses", type: "course", id: c.id, cid: c.id, code: c.code || "", boost: c.archived ? 0.6 : 1.05, arch: !!c.archived}, c.name || c.code || "Course", [c.code, c.instructor, c.room, meets].filter(Boolean).join(" · "), `${c.term || ""} ${typeof c.meetings === "string" ? c.meetings : ""}`);
       try {
         courseMeetings(c).forEach((m, i) => {
           if (c.archived) return;
@@ -811,6 +811,10 @@
       if (t === fq) b *= 2; else if (t.startsWith(fq)) b *= 1.5; else if (fq.length > 2 && t.includes(fq)) b *= 1.25;
       h.s *= b;
     });
+    // a course is known by its code as much as its name: "biol" or "PSYC 1010" puts the course itself first, ahead of everything
+    // tagged with it (the code is in every one of those, so on its own it weighed little and the course came 11th)
+    { const qk = fq.replace(/\s+/g, ""), top = hits.reduce((m, h) => Math.max(m, h.s), 0);
+      if (qk.length > 1) hits.forEach(h => { const k = h.doc.code && fold(h.doc.code).replace(/\s+/g, ""); if (k && k.startsWith(qk)) h.s = Math.max(h.s, top * (k === qk ? 1.1 : 1.05)); }); }
     hits = hits.filter(h => pass(h.doc));
     ch = ch.filter(h => pass(h.doc) && state.files[h.doc.fid]);
     const rows = [];
