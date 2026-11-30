@@ -56,7 +56,7 @@
   // Greenhouse: seedlings sprout along the bottom, unfurl leaves and open a flower each, under a fine mist
   let GH = null;
   const ghDraw = (g, f, W, H, dk) => { if (!GH) return; const u = Math.min(W, H) / 100, lw = Math.max(2.4, 0.75 * u);
-    GH.forEach((s, i) => { const p = ease((f - s.t0) / 85); if (p <= 0) return; const sw = Math.sin(f * 0.03 + i) * s.h * 0.03, ex = s.x + s.lean + sw, ey = H - s.h, cx = s.x + s.lean * 0.15, cy = H - s.h * 0.5;
+    GH.forEach((s, i) => { fxOnce(s, f - s.t0 - 66, "bloom", {x: s.x / W, i}); const p = ease((f - s.t0) / 85); if (p <= 0) return; const sw = Math.sin(f * 0.03 + i) * s.h * 0.03, ex = s.x + s.lean + sw, ey = H - s.h, cx = s.x + s.lean * 0.15, cy = H - s.h * 0.5;
       const at = t => [(1 - t) * (1 - t) * s.x + 2 * (1 - t) * t * cx + t * t * ex, (1 - t) * (1 - t) * (H + 6) + 2 * (1 - t) * t * cy + t * t * ey];
       g.strokeStyle = dk ? "#5FB07A" : "#3E8A4E"; g.lineWidth = lw; g.lineCap = "round"; g.beginPath(); for (let k = 0; k <= 24; k++) { const q = at(k / 24 * p); k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); } g.stroke();
       [0.3, 0.5, 0.68, 0.84].forEach((t, j) => { const ls = ease((p - t) / 0.16); if (ls <= 0) return; const q = at(t), q2 = at(t + 0.02), ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]), side = (j + s.side) % 2 ? 1 : -1;
@@ -127,7 +127,7 @@
     // sparks spiral up on short glowing trails and cool from white-yellow to red
     const SP = dk ? ["#FFFBE0", "#FFD04A", "#FF8A22", "#E0401A", "#80220E"] : ["#FFD24A", "#FFA22A", "#F0641E", "#C8341A", "#8A2A14"];
     g.lineCap = "round"; const pos = (s, a) => [cx + s.x * S + s.dr * a + s.r * S * Math.min(1, a / 26) * Math.sin(s.w * a + s.ph), by - S * 0.45 - s.v * a * (1 - a / (2.8 * s.life))];
-    for (const s of CF.S) { const a = f - s.t0; if (a <= 0 || a > s.life) continue; const q = a / s.life, al = ease(a / 5) * (1 - q * q), col = ramp(SP, q * 0.95), sz = s.sz * (1 - 0.5 * q);
+    for (const s of CF.S) { const a = f - s.t0; fxOnce(s, a, "crackle", {x: 0.5 + s.x, v: 0.7, gap: 0.1}); if (a <= 0 || a > s.life) continue; const q = a / s.life, al = ease(a / 5) * (1 - q * q), col = ramp(SP, q * 0.95), sz = s.sz * (1 - 0.5 * q);
       g.strokeStyle = col; let p0 = pos(s, a); for (let j = 1; j <= 5; j++) { const p1 = pos(s, Math.max(0, a - j * 1.8)); g.globalAlpha = al * (1 - j / 6); g.lineWidth = sz * (1.05 - j * 0.15); g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke(); p0 = p1; }
       const h = pos(s, a); g.globalAlpha = al * (dk ? 0.22 : 0.14); g.fillStyle = col; g.beginPath(); g.arc(h[0], h[1], sz * 1.6, 0, 6.3); g.fill(); g.globalAlpha = al; g.fillStyle = q < 0.3 ? SP[0] : col; g.beginPath(); g.arc(h[0], h[1], sz * 0.75, 0, 6.3); g.fill(); }
     // a faint warm wisp above the tips

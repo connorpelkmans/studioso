@@ -600,7 +600,7 @@ function taskView(t0){
       const s = v >= 100 ? "done" : v > 0 ? "doing" : "todo";
       if (s !== x.status) { n.status = s; n.order = nextOrder(s); n.doneAt = s === "done" ? Date.now() : null; finished = s === "done"; }
     }
-    if (finished) celebrate("check");
+    if (finished) celebrate("check", {sound: true});
     applyChanges([{kind: "task", id, after: n}], finished ? `Completed ${x.title}` : `${x.title}: ${v}%`, undefined, finished ? {done: true} : undefined);
   };
   draw();

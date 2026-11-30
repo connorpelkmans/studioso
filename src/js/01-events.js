@@ -17,7 +17,7 @@ function toggleTask(id, el, extra){
   const n = clone(t);
   if (t.status === "done") { n.status = "todo"; n.doneAt = null; if (!MILESTONE(t.type) && n.pct >= 100) n.pct = 0; } else { n.status = "done"; n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; }
   n.order = nextOrder(n.status);
-  if (n.status === "done") { celebrate("check"); popDone(el); if (ui.nextShown === id) { nufbAdd("accept", t); ui.nextShown = null; } }
+  if (n.status === "done") { celebrate("check", {sound: true}); popDone(el); if (ui.nextShown === id) { nufbAdd("accept", t); ui.nextShown = null; } }
   applyChanges([{kind:"task", id, after:n}], n.status === "done" ? `Completed ${t.title}` : `Moved ${t.title} back to To Do`, n.status === "done" ? extra : undefined, n.status === "done" ? {done: true} : undefined);
   if (n.status === "done") { const cleared = todayCleared(); sbHaptic(cleared ? "success" : "tap"); if (cleared) fire("good-moment", "plan"); }
 }
@@ -566,8 +566,9 @@ function loop60(step){
   };
   requestAnimationFrame(run);
 }
-function fireworks(){
-  if (window.SBMotion && SBMotion.noParticles()) { SBMotion.flash(); return; }
+function fireworks(sfx){
+  const snd = (n, x) => { try { if (sfx) sfx.play(n, x); } catch (e) {} };
+  if (window.SBMotion && SBMotion.noParticles()) { SBMotion.flash(); snd("fwPop"); return; }
   const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const cv = document.createElement("canvas");
   cv.className = "confetti"; cv.setAttribute("aria-hidden", "true");
@@ -579,7 +580,7 @@ function fireworks(){
   const nR = reduce ? 2 : Math.max(5, Math.min(9, Math.round(W / 190)));
   for (let i = 0; i < nR; i++) {
     const x = W * (0.12 + 0.76 * (i + Math.random() * 0.6) / nR), ty = H * (0.12 + Math.random() * 0.33);
-    rockets.push({x, y: H + 10, vx: (Math.random() - 0.5) * 1.6, vy: -Math.sqrt(2 * 0.18 * (H + 10 - ty)), c: pal[Math.floor(Math.random() * pal.length)], delay: Math.floor(i * (reduce ? 10 : 7) + Math.random() * 6), trail: []});
+    rockets.push({x, y: H + 10, vx: (Math.random() - 0.5) * 1.6, vy: -Math.sqrt(2 * 0.18 * (H + 10 - ty)), c: pal[Math.floor(Math.random() * pal.length)], delay: Math.floor(i * (reduce ? 10 : 7) + Math.random() * 6), trail: [], i});
   }
   const burst = r => {
     const n = reduce ? 30 : 70 + Math.floor(Math.random() * 30), ring = Math.random() < 0.35;
@@ -596,10 +597,12 @@ function fireworks(){
     rockets.forEach(r => {
       if (r.done) return; alive++;
       if (f < r.delay) return;
+      // heard as it goes up (the first few: more would blur into one hiss) and as it bursts
+      if (f === r.delay && r.i < 3) snd("fwLaunch", {i: r.i});
       r.x += r.vx; r.y += r.vy; r.vy += 0.18;
       g.fillStyle = r.c[1]; g.beginPath(); g.arc(r.x, r.y, 2.2, 0, 6.3); g.fill();
       g.fillStyle = "rgba(255,220,160,.6)"; g.beginPath(); g.arc(r.x - r.vx, r.y - r.vy * 0.6, 1.6, 0, 6.3); g.fill();
-      if (r.vy >= -0.6) { r.done = true; burst(r); }
+      if (r.vy >= -0.6) { r.done = true; burst(r); snd("fwPop", {i: r.i}); }
     });
     sparks.forEach(p => {
       if (p.age > p.life) return; alive++;
@@ -800,7 +803,7 @@ function endDrag(ok){
   if (movedCourse) n.courseId = laneCourse;
   changes.push({kind:"task", id: t.id, after: n});
   const cName = movedCourse ? (courseOf(laneCourse) ? courseLabel(courseOf(laneCourse)) : "No Course") : "";
-  if (status === "done" && t.status !== "done") celebrate("drag");
+  if (status === "done" && t.status !== "done") celebrate("drag", {sound: true});
   ui.boardFocus = {status, course: laneCourse};
   applyChanges(changes, movedCourse ? `Moved ${t.title} to ${cName}${t.status !== status ? ", " + STATUS_LABEL[status] : ""}` : t.status !== status ? `Moved ${t.title} to ${STATUS_LABEL[status]}` : "Card moved");
 }
