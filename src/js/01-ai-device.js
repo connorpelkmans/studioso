@@ -727,6 +727,8 @@ function aiReadyWhich(){
   } catch (e) { return null; }
   // (an AI already on this computer, found by its files: nothing to get ready here; the stronger one stays on offer in AI Features)
   if (DEVAI.status === "available" || DEVAI.e4b === "ready" || DEVAI.e4b === "downloading") return null;
+  // the free weeks with Studyboard AI Pro's taste: nothing to download now; it's offered when they end (10-plan.js trialEndPop)
+  if (!aiReadyWhich.end && typeof aiTasteAhead === "function" && aiTasteAhead()) return null;
   if (DEVAI.e4b === "eligible" && devLs.get(E4B_ON) !== "0") return {kind: "e4b", gb: E4B.gb};
   if (DEVAI.kind === "chrome" && ["downloadable", "downloading"].includes(DEVAI.status)) return {kind: "chrome"};
   if (DEVAI.kind === "webllm" && ["downloadable", "declined"].includes(DEVAI.status) && DEVAI.web) return {kind: "webllm", gb: DEVAI.web.gb};
@@ -1017,3 +1019,5 @@ hook("act", act => {
   return true;
 });
 if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o)};
+// (tests only: the free weeks' deferral of the download, tests/trial-end.e2e.js)
+if (window.__SB_TEST) window.__SB_AITASTE = {ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI};

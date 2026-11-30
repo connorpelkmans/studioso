@@ -239,7 +239,8 @@ function aiProSet(j){
   if (!sbUser || !j || typeof j !== "object") return;
   const prev = aiProGet() || {}, today = new Date().toISOString().slice(0, 10);
   const on = j.on === false ? false : j.on === true ? true : !!prev.on;
-  const next = {uid: sbUser.id, on, tier: j.tier || prev.tier || "", usedPct: typeof j.usedPct === "number" ? j.usedPct : prev.usedPct || 0, soft: typeof j.soft === "boolean" ? j.soft : !!prev.soft,
+  // (off now: no tier, so the free weeks' words don't linger after they end; tasted: this account had the free weeks' taste)
+  const next = {uid: sbUser.id, on, tier: on ? j.tier || prev.tier || "" : "", tasted: j.tier === "trial" || !!prev.tasted, usedPct: typeof j.usedPct === "number" ? j.usedPct : prev.usedPct || 0, soft: typeof j.soft === "boolean" ? j.soft : !!prev.soft,
     resets: j.resets !== undefined ? j.resets : prev.resets || null, transcribe: typeof j.transcribe === "boolean" ? j.transcribe : !!prev.transcribe, youtube: typeof j.youtube === "boolean" ? j.youtube : !!prev.youtube, at: Date.now(),
     // today's share, as a percentage (the server's day is UTC); kept only for the day it was read
     dayPct: typeof j.dayPct === "number" ? j.dayPct : prev.dayDay === today ? prev.dayPct : undefined, dayDay: typeof j.dayPct === "number" ? today : prev.dayDay === today ? today : "",
@@ -258,6 +259,20 @@ function aiDeviceId(){
 const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId()});
 // On the free weeks' taste of Studyboard AI (the server says tier "trial")
 const aiProTrial = () => { try { return (aiProGet() || {}).tier === "trial"; } catch(e) { return false; } };
+/* The free weeks with the taste of Studyboard AI Pro: nothing to download yet. The on-device AI is offered when the free weeks
+   end (10-plan.js, trialEndPop), not on sign-up. True while the account is on its free weeks and the AI server hasn't said the taste
+   is off (before its first answer too, so a new account isn't asked in its first seconds); with TRIAL_AI off the server answers
+   on: false and the download is offered as before. */
+function aiTasteAhead(){
+  try {
+    if (typeof PLAN === "undefined" || !PLAN || !PLAN.paywall() || !sbUser || sbUser.is_anonymous) return false;
+    const e = PLAN.entitlement(); if (!e || e.source !== "welcome" || e.plan !== "free" || !e.trial_until || Date.parse(e.trial_until) <= Date.now()) return false;
+    const t = aiProGet(); return !(t && !t.on && !t.tasted);
+  } catch (x) { return false; }
+}
+// How many times as much Studyboard AI Pro a week Pro gives as the free weeks did: Pro's usual week (WEEKLY_SOFT_USD, $0.40) against
+// the free weeks' average ($0.088 over 2 weeks, about $0.044 a week): about 9 times
+const AI_PRO_X_TRIAL = 9;
 const aiProUsedUp = () => { const t = aiProGet(); return !!t && (t.usedPct >= 100 || t.outDay === new Date().toISOString().slice(0, 10)); };
 // The student's own key to fall back on when Studyboard AI Pro runs out: Gemini first, then any other key they added
 const aiProBackup = keys => keys.gemini ? "gemini" : keys.anthropic ? "anthropic" : keys.openai ? "openai" : "";
@@ -2497,8 +2512,10 @@ function aiLevel8Model(){
   if (/Chrome\//.test(ua) && !/OPR\/|Firefox|FxiOS|CriOS|SamsungBrowser/.test(ua) && !navigator.brave) return "Chrome's built-in AI (Google's Gemini Nano)";
   return "Google's Gemma 4 E2B";
 }
-function aiTiersCard(){
-  const c = aiCfg(), now = c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
+// o.trial: the free weeks just ended (trialEndPop): Studyboard AI Pro is marked as what they used, with no buttons inside
+function aiTiersCard(o){
+  o = o || {};
+  const c = aiCfg(), now = o.trial ? "pro" : c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
   const fact = (h, t) => `<div class="ai-tier-fact"><b>${h}</b><span>${t}</span></div>`;
   const PRIVATE = fact("Private", "It runs entirely on your laptop. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.");
   const hasPro = (typeof aiProAvail === "function" && aiProAvail()) || (typeof aiProUser === "function" && aiProUser());
@@ -2516,13 +2533,14 @@ function aiTiersCard(){
       + fact("Where Your Data Goes", "Each request (what you type, plus the material for that job, like a note, file or your deadlines) goes over an encrypted connection to Studyboard's AI server on Cloudflare, which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store it or keep logs of it.")
       + fact("Not Used for Training", `Studyboard pays for Claude through Anthropic's API, and Anthropic doesn't use what's sent through its paid API to train its models. See <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener noreferrer">Anthropic's privacy policy</a>.`)
       + fact("Works Everywhere", "Phones, tablets and laptops, with nothing to download.") + byCat
-      + (hasPro ? `<p class="ai-tier-incl">Included with your Pro plan.</p>` : onPro ? `<p class="ai-tier-incl">Your Pro plan doesn't include it. Subscribe to add it.</p><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Subscribe to Pro to get Studyboard AI Pro">Get Studyboard AI Pro</button>` : typeof PLAN !== "undefined" && PLAN && PLAN.openSheetPick ? `<button type="button" class="btn ai-tier-get" data-act="ai-level-pro">Get Pro</button>` : "");
+      + (o.trial ? "" : hasPro ? `<p class="ai-tier-incl">Included with your Pro plan.</p>` : onPro ? `<p class="ai-tier-incl">Your Pro plan doesn't include it. Subscribe to add it.</p><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Subscribe to Pro to get Studyboard AI Pro">Get Studyboard AI Pro</button>` : typeof PLAN !== "undefined" && PLAN && PLAN.openSheetPick ? `<button type="button" class="btn ai-tier-get" data-act="ai-level-pro">Get Pro</button>` : "");
   };
   // the 16GB AI on a device that certainly can't run it (01-ai-device.js e4bCantHere: never guessed, so a computer that could run it
   // is never marked); the reason goes in its details
   const na16 = typeof DEVAI !== "undefined" && DEVAI.e4bNo === true && now !== "16";
-  return `<div class="ai-tiers" id="aiTiersLive" role="group" aria-labelledby="aiTiersH"><p class="ai-tiers-h" id="aiTiersH">How Much Each AI Can Answer</p>
-    ${AI_LEVELS.map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${t.id === "16" && na16 ? `<span class="ai-tier-na">Unavailable on Your Device</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">In Use</span>` : ""}<span class="ai-tier-pct">~${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+  const hid = o.trial ? "aiTiersEndH" : "aiTiersH";
+  return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">How Much Each AI Can Answer</p>
+    ${AI_LEVELS.map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${t.id === "16" && na16 ? `<span class="ai-tier-na">Unavailable on Your Device</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}<span class="ai-tier-pct">~${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
       <div class="ai-tier-bar" role="img" aria-label="About ${t.pct}% of common student questions"><i style="width:${t.pct}%"></i></div><span class="mini ai-tier-where">${t.where}</span></summary>
       <div class="ai-tier-more">${more(t)}</div></details>`).join("")}
     <p class="mini ai-tiers-foot">Share of common student questions each one answers correctly. Tap one for more.</p></div>`;

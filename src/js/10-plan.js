@@ -440,11 +440,58 @@ window.__sbPlanObj = () => PLAN;
       setTimeout(() => { if (window.SBOB && SBOB.pending()) { delete mine.start; seen[uid] = mine; write(K_WELCOME, seen); return; } welcomePop(e.trial_until); }, 1200);
     } else if (endAt <= now() && now() - endAt < 30 * 864e5 && !paid() && !mine.end) {
       save("end");
-      // in a back-to-school window, the offer says it instead (btsSoon, below): one note, not two
-      if (yearlyIntro() && !btsSeen()) return;
       reviewQuiet(7);
+      // the free weeks are over: the popup (with the back-to-school price in it during a window, so that offer doesn't show as well)
+      if (typeof qodPop === "function" && !inPreview()) { endTries = 0; setTimeout(trialEndPop, 1500); return; }
       setTimeout(() => toast("Your two free weeks of Pro have ended. Everything you made is still here, and the planner stays free.", null, {label: "See Plans", fn: () => proSheet("Your two free weeks of Pro have ended. Keep Pro with any plan below, or carry on with Free.")}), 1200);
     }
+  }
+  /* The free weeks have ended. One popup: that they were on Pro (and Studyboard AI Pro, when they had its taste), how much more AI
+     Pro gives each week, the AI levels card with Studyboard AI Pro marked as theirs, what goes back to Pro (gently) and that
+     everything they made stays. In a back-to-school window or a code's offer, the discount too (and that offer's own popup is
+     marked seen). Three ways on: without AI, the free AI on this computer (16GB or 8GB, whichever it can run; not on phones),
+     or Pro. The on-device AI isn't offered before this (aiTasteAhead in 01-ai.js). */
+  let endTries = 0;
+  function trialEndPop(){
+    if (!paywall() || paid() || !sbUser) return;
+    let exam = false; try { exam = !!(window.SBEXAM && SBEXAM.current && SBEXAM.current()); } catch (e) {}
+    const busy = exam || dlg.open || document.querySelector("dialog[open]") || document.getElementById("qod") || (window.SBOB && SBOB.pending());
+    if (busy) { if (++endTries <= 40) setTimeout(trialEndPop, 20000); return; }
+    const yi = yearlyIntro(), key = btsKey();
+    if (yi && key) { state.settings = Object.assign({}, state.settings, {btsSeen: key}); saveSettings(); }
+    let tasted = false; try { tasted = !!(typeof aiProGet === "function" && (aiProGet() || {}).tasted); } catch (e) {}
+    // the on-device AI this computer can run: the 16GB one when it fits, else the 8GB one (none on phones)
+    let w = null; try { if (typeof aiReadyWhich === "function") { aiReadyWhich.again = aiReadyWhich.end = true; try { w = aiReadyWhich(); } finally { aiReadyWhich.again = aiReadyWhich.end = false; } } } catch (e) {}
+    let have = ""; try { if (!w && typeof devUsable === "function" && devUsable() && typeof devTier === "function") have = devTier(); } catch (e) {}
+    const gb = w ? (w.kind === "e4b" ? "16GB" : "8GB") : have ? have + "GB" : "";
+    const x = typeof AI_PRO_X_TRIAL === "number" ? AI_PRO_X_TRIAL : 9;
+    const why = yi ? (yi.kind === "code" ? `Just for you: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.` : `Back to school: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.`) : "Your two free weeks of Pro have ended. Keep Pro with any plan below.";
+    track("shown", "trial-end");
+    const lose = ["Studyboard AI Pro, on any device", "Exam Day Forecast for every exam", "Unlimited Quiz Me and Teach It Back", "Edit PDFs and record every lecture", "Every Pro theme and style"];
+    qodPop(`<div class="qod-eyebrow">Your Free Weeks</div><h2 id="qodT">Your Two Free Weeks of Pro Have Ended</h2>
+      <p class="te-lead">${tasted ? "For two weeks you used <b>Studyboard AI Pro</b>, the same AI Pro students get." : "For two weeks you had everything in Studyboard Pro."} Pro gives you <b class="te-x">about ${x}× as much</b> Studyboard AI Pro every week.</p>
+      ${yi ? `<div class="te-deal"><span class="te-deal-tag">${yi.kind === "code" ? "Just for You" : "Back to School"}</span><span>Pro Yearly <s>${esc(yi.regular)}</s> <b>${esc(yi.price)}</b> for your first year, until ${esc(yi.until)}</span></div>` : ""}
+      ${typeof aiTiersCard === "function" ? aiTiersCard({trial: true}) : ""}
+      <div class="te-two">
+        <div class="te-col"><p class="te-h">Back With Pro</p><ul class="te-list te-pro">${lose.map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>
+        <div class="te-col"><p class="te-h">Yours to Keep</p><ul class="te-list te-keep"><li>Everything you made during your free weeks</li><li>Your planner, notes, decks and files</li><li>PDF reading, photos in notes and Term Recap</li></ul></div>
+      </div>
+      ${w || have ? "" : `<p class="mini te-note">The free AI on your own device runs on laptops and desktops with 8 GB of memory or more.</p>`}
+      <div class="qod-foot te-foot"><button type="button" class="btn" data-qod-close data-te="none"><b>Continue Without AI</b><span>Your planner stays free</span></button>${w || have ? `<button type="button" class="btn" data-qod-close data-te="dev"><b>${w ? "Download" : "Use"} Studyboard AI ${esc(gb)}</b><span>${w ? `Free, on this computer${w.gb ? `, ${esc(w.gb)} GB` : ""}` : "Free, on this computer"}</span></button>` : ""}<button type="button" class="btn te-pro-btn" data-qod-close data-te="pro"><b>Get Pro</b><span>${yi ? `${esc(yi.price)} your first year` : `Studyboard AI Pro, ~99%`}</span></button></div>`, "reward te-pop qod-plain");
+    const pop = document.getElementById("qod"); if (!pop) return;
+    // the popup itself takes the focus (not its first button, which would look picked)
+    try { const q = pop.querySelector(".qod"); q.tabIndex = -1; q.focus({preventScroll: true}); q.scrollTop = 0; } catch (e) {}
+    pop.addEventListener("click", ev => {
+      const b = ev.target.closest && ev.target.closest("[data-te]"); if (!b) return;
+      const t = b.dataset.te; track("trial-end", t);
+      if (t === "pro") { setTimeout(() => { P.pick = "yearly"; proSheet(why); }, 280); return; }
+      if (t === "dev" && w) {
+        // started inside the tap (Chrome only starts its model's download from one); asked once, so the first AI button doesn't ask again
+        try { devLs.set(AI_READY_ASKED, "1"); aiReadyStart(w); toast(`Studyboard AI ${gb} is downloading in the background. Keep going, nothing waits on it.`); } catch (e) {}
+        return;
+      }
+      if (t === "none") { try { devLs.set(AI_READY_ASKED, "no"); } catch (e) {} }
+    });
   }
   /* Back to school popup: during a window (yearlyIntro), once per window per account, for a signed-in account without Pro of
      any kind (not paying, not in the free weeks: someone whose free weeks end in a window sees it right after them, in place of
@@ -479,7 +526,7 @@ window.__sbPlanObj = () => PLAN;
       qodPop(`<div class="qod-eyebrow">Just for You</div><h2 id="qodT">Thanks for Trying Pro</h2>
       <p class="qod-q" style="font-size:1.05rem">Your free month is over. Keep Pro for <s class="bts-was">${esc(yi.regular)}</s> ${esc(yi.price)} for your first year.</p>
       <p class="mini">This price is yours until ${esc(yi.until)}. Then ${esc(yi.regular)} a year, cancel any time. Everything you made stays, and the planner stays free.</p>
-      <div class="qod-foot"><button type="button" class="btn" data-qod-close>Not Now</button><button type="button" class="btn primary" data-qod-close data-act="plan-open" data-reason="${esc(why)}">Keep Pro for ${esc(yi.price)}</button></div>`, "reward bts-pop");
+      <div class="qod-foot"><button type="button" class="btn" data-qod-close>Not Now</button><button type="button" class="btn primary" data-qod-close data-act="plan-open" data-reason="${esc(why)}">Keep Pro for ${esc(yi.price)}</button></div>`, "reward bts-pop qod-plain");
       return;
     }
     qodPop(`<div class="qod-eyebrow">Back to School</div><h2 id="qodT">${lock ? `Lock In Your First Year for ${esc(yi.price)}` : `Your First Year of Pro for ${esc(yi.price)}`}</h2>
@@ -487,7 +534,7 @@ window.__sbPlanObj = () => PLAN;
       ${lock ? `<p class="mini"><b>Your free Pro keeps going.</b> Lock in the price now, and you're first charged on ${esc(yi.chargeOn)}, when your free Pro ends.</p>` : ""}
       <ul class="bts-list"><li>Built-in AI, nothing to set up</li><li>Exam Day Forecast, Quiz Me and Teach It Back for every exam</li><li>Edit PDFs and record every lecture</li><li>Every theme and style</li></ul>
       <p class="mini">Then ${esc(yi.regular)} a year. Cancel any time. Everything you have on Free stays free.</p>
-      <div class="qod-foot"><button type="button" class="btn" data-qod-close>Not Now</button><button type="button" class="btn primary" data-qod-close data-act="plan-open" data-reason="${esc(why)}">See the Offer</button></div>`, "reward bts-pop");
+      <div class="qod-foot"><button type="button" class="btn" data-qod-close>Not Now</button><button type="button" class="btn primary" data-qod-close data-act="plan-open" data-reason="${esc(why)}">See the Offer</button></div>`, "reward bts-pop qod-plain");
   }
   // The sign-in finished loading and nobody is signed in: forget the account from last time, and that it had Pro, at once
   hook("auth-none", () => {
@@ -1168,7 +1215,7 @@ window.__sbPlanObj = () => PLAN;
     deviceId,
     fmtMB
   };
-  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, useRun, backToSchool: () => btsTry(), refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
+  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, useRun, backToSchool: () => btsTry(), trialEnded: () => { endTries = 0; trialEndPop(); }, refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
 })();
 
 
