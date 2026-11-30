@@ -970,7 +970,7 @@ function deleteHook(id){
 function completeParent(id){
   const t = state.tasks[id]; if (!t || t.status === "done") return;
   const n = Object.assign(clone(t), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")});
-  try { celebrate("check"); } catch (e) {}
+  try { celebrate("check", {sound: true}); } catch (e) {}
   applyChanges([{kind: "task", id, after: n}], `Completed ${t.title}`);
 }
 function removeBreakdown(id){

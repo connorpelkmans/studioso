@@ -298,14 +298,22 @@ if (window.matchMedia) { const mq = matchMedia("(prefers-color-scheme: dark)"); 
 new MutationObserver(queueArt).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme", "data-skin"]});
 function artThumb(id, dark){ return fire("thumb", id, dark).find(Boolean) || ""; }
 
-/* Completion animations Classic and plain colors keep confetti (drag) and fireworks */
-function celebrate(kind){
+/* Completion animations Classic and plain colors keep confetti (drag) and fireworks. With {sound: true} (a task done, not the
+   other good moments that reuse the animation) it's heard too: each firework going up and bursting, the confetti, or the
+   theme's own sound, made to match its animation (01-sfx.js) */
+function celebrate(kind, o){
   if (styleCfg().celebrate === false) return;
   if (fire("celebrate", kind).some(Boolean)) return;
   const id = document.documentElement.dataset.skin;
-  const fx = id && THEME_FX[id];
-  if (!fx) { fxUntil = performance.now() + 4500; return kind === "check" ? fireworks() : confetti(); }
-  runThemeFx(fx);
+  const fx = id && THEME_FX[id], sfx = o && o.sound && window.SBSFX ? SBSFX : null;
+  if (!fx) {
+    fxUntil = performance.now() + 4500;
+    if (kind === "check") return fireworks(sfx);
+    try { if (sfx) sfx.play("confetti"); } catch (e) {}
+    return confetti();
+  }
+  try { if (sfx) sfx.play(sfx.hasTheme && sfx.hasTheme(id) ? "theme" : "confetti", {id}); } catch (e) {}
+  runThemeFx(fx, !!sfx);
 }
 /* A good grade gets the same celebration as finishing a task */
 const GRADE_CHEER = (() => {
@@ -671,7 +679,13 @@ function ambientPause(on){}
    whole layer over its last second, so nothing is ever cut off mid-flight. */
 const FX_LEN = 270, FX_FADE = 60;
 const fxEase = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
-function runThemeFx(fx){
+/* The sounds of an animation's own events, each played on the frame it happens: fx.sfx = {spawn: {shape: sound}, bounce: sound}
+   for particles (a kernel popping into view, an acorn hitting the floor), and fxSnd(sound, {x, v}) from a draw layer's own
+   moments (a flash, a string of lights landing). Only while a task-done animation is heard (celebrate with {sound: true}). */
+let FX_SND = false;
+function fxSnd(n, o){ if (!FX_SND || !window.SBSFX) return; try { SBSFX.play("ev", Object.assign({n, i: Math.floor(Math.random() * 6)}, o || {})); } catch (e) {} }
+window.SBFXSND = fxSnd;
+function runThemeFx(fx, heard){
   if (window.SBMotion && SBMotion.noParticles()) { SBMotion.flash(); return; }
   const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const cv = document.createElement("canvas");
@@ -689,7 +703,8 @@ function runThemeFx(fx){
     if (p.shape) { p.spr = fxSprite(p.shape, p.c, p.glow, dark); if (p.flip) p.sprB = fxSprite(p.shape, p.c, p.glow, dark, true); } });
   fxUntil = performance.now() + LEN * 16.7 + 400; ambientPause(true);
   let f = 0, last = performance.now(), acc = 0, done = false;
-  const finish = () => { if (done) return; done = true; cv.remove(); ambientPause(false); fxUntil = performance.now() + 200; };
+  FX_SND = !!heard; const ES = heard && fx.sfx || null, EW = W;
+  const finish = () => { if (done) return; done = true; FX_SND = false; cv.remove(); ambientPause(false); fxUntil = performance.now() + 200; };
   const step = now => {
     acc += Math.min(100, now - last); last = now;
     let ticks = 0; while (acc >= 16.6 && ticks < 4) { acc -= 16.6; ticks++; tick(); }
@@ -730,6 +745,7 @@ function runThemeFx(fx){
     for (const p of P) {
       if (f < (p.delay || 0) || p.dead) continue;
       p.age++;
+      if (p.age === 1 && ES && ES.spawn && ES.spawn[p.shape]) fxSnd(ES.spawn[p.shape], {x: p.x / EW, v: p.sv});
       if (p.age > p.life) { p.dead = true; continue; }
       p.vy += p.g || 0; if (p.drag) { p.vx *= p.drag; p.vy *= p.drag; }
       if (p.term && p.vy > p.term) p.vy += (p.term - p.vy) * 0.12;
@@ -739,7 +755,7 @@ function runThemeFx(fx){
       p.x += p.vx + p.dx; p.y += p.vy;
       if (p.rock) p.rot = p.rot0 + Math.cos(ph) * p.rock; else p.rot += p.vr || 0;
       if (p.fsw && p.term && !p.rock && p.vy > 0) p.vr *= 0.97;
-      if (p.bounce && p.y > H - p.size * scale && p.vy > 0) { p.y = H - p.size * scale; p.vy *= -0.62; p.vx *= 0.9; }
+      if (p.bounce && p.y > H - p.size * scale && p.vy > 0) { if (ES && ES.bounce && p.vy > 1.2) fxSnd(ES.bounce, {x: p.x / EW, v: Math.min(1, p.vy / 12), gap: 0.03}); p.y = H - p.size * scale; p.vy *= -0.62; p.vx *= 0.9; }
       if (p.y > H + 80 || p.y < -H || p.x < -W * 0.6 || p.x > W * 1.6) p.dead = true;
     }
     f++;
@@ -1614,6 +1630,7 @@ function saveStyle(patch){
     }
   } catch(e) {}
 }
+let evLoadT = 0;
 function applySkin(){
   let id = styleCfg().skin; if (!skinOk(id) || !SKINS.some(x => x.id === id)) id = "classic";
   const s = SKINS.find(x => x.id === id) || SKINS[0], root = document.documentElement;
@@ -1622,6 +1639,8 @@ function applySkin(){
   const css = skinCss(s);
   if (el.textContent !== css) el.textContent = css;
   if (s.light) root.dataset.skin = s.id; else delete root.dataset.skin;
+  // the sounds of its animation's events, loaded a little after so they're ready for the first task done
+  clearTimeout(evLoadT); evLoadT = setTimeout(() => { try { const fx = THEME_FX[s.id], e = fx && fx.sfx; if (e && window.SBSFX && SBSFX.loadEvents) SBSFX.loadEvents([].concat(Object.values(e.spawn || {}), e.bounce || [], e.layer || [])); } catch (x) {} }, 3000);
   renderSkinArt();
   try { if (s.light) { localStorage.setItem("studyboard:skin", s.id); localStorage.setItem("studyboard:skincss", css); } else { localStorage.removeItem("studyboard:skin"); localStorage.removeItem("studyboard:skincss"); } } catch(e) {}
   const tc = document.querySelector('meta[name="theme-color"]'); if (window.SBBARTINT && innerWidth < 640) SBBARTINT(); else if (tc) tc.setAttribute("content", getComputedStyle(root).getPropertyValue("--spine").trim() || "#0E2A56");

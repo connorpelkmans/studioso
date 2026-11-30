@@ -170,13 +170,39 @@ const SFX = (() => {
     // a quiz question right: two quick rising kalimba notes
     correct: () => [["correct"]],
     // one wrong (a quiz, Learn or Match): two low, muted notes stepping down, quieter than a right one
-    wrong: () => [["wrong"]]
+    wrong: () => [["wrong"]],
+    // a task done on a plain theme: each firework's rocket going up and its burst (two and three versions, a little detuned, so a
+    // show of them never repeats one sample) and the confetti of a card dragged to Done
+    fwLaunch: x => { const i = Math.abs(Math.round(x.i || 0)); return [["fw-launch" + (1 + i % 2), 0, 1, 1 + (i % 5 - 2) * 0.03]]; },
+    fwPop: x => { const i = Math.abs(Math.round(x.i || 0)); return [["fw-pop" + (1 + i % 3), 0, 1, 1 + ((i * 3) % 5 - 2) * 0.025]]; },
+    confetti: () => [["confetti"]],
+    // a task done on a theme with its own animation: that theme's sound (sounds/theme/<id>.mp3, made to match it)
+    theme: x => [["theme/" + x.id]],
+    // one event in a theme's animation (a kernel popping, a ball bouncing, a firework bursting), played on the frame it happens:
+    // {n: its sound, i: which take (they come in a few), v: how hard (0-1), x: where across the screen (0-1)}
+    ev: x => { const k = EVN[x.n] || 1, i = Math.abs(Math.round(x.i || 0)) % k;
+      return [["ev/" + x.n + (k > 1 ? i + 1 : ""), 0, x.v == null ? 1 : Math.max(0.15, Math.min(1, x.v)), 1 + ((Math.abs(Math.round(x.i || 0)) * 7) % 5 - 2) * (x.det == null ? 0.02 : x.det), x.x == null ? 0 : (x.x - 0.5) * 1.2]]; }
   };
+  // the themes that have their own completion sound (the rest get the confetti one)
+  const THEMES = ("winter xmas spring summer autumn thanksgiving canada ocean sakura japan forest galaxy arctic lemonade mint lunarnewyear cafe sunset " +
+    "bokeh neon candy arcade gaming music reading baking photography valentines ramadan holi stpatricks easter july4 newyear midautumn halloween " +
+    "diadelosmuertos mexico brazil diwali koi jelly aquarium marinebio biology bamboo lavenderfields greenhouse rainforest nursing compsci engineering " +
+    "education justice chem sketchcity volcano geology film culinary pottery campfire nighttrain hanukkah morocco egypt italy greece").split(" ");
+  const hasTheme = id => THEMES.indexOf(id) >= 0;
+  // the event sounds (sounds/ev/) and how many takes of each
+  const EVN = {};
+  // a theme's event sounds, loaded while it's worn so each plays on its frame
+  const loadEvents = names => { if (!on()) return; (names || []).forEach(n => { const k = EVN[n] || 1; for (let i = 1; i <= k; i++) load("ev/" + n + (k > 1 ? i : "")); }); };
+  // only the theme being worn is loaded (when the app warms its sounds and whenever the theme changes), so it's ready the moment
+  // a task is done
+  const skin = () => document.documentElement.dataset.skin || "";
+  const loadTheme = () => { const id = skin(); if (hasTheme(id) && on()) load("theme/" + id); };
   let lastCoin = 0;
   const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "wrong", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
-    "reveal1", "reveal2", "reveal3", "ready"].concat(RARE.map(r => "chest-" + r));
+    "reveal1", "reveal2", "reveal3", "ready", "fw-launch1", "fw-launch2", "fw-pop1", "fw-pop2", "fw-pop3", "confetti"].concat(RARE.map(r => "chest-" + r));
   let warmed = false;
-  const warm = () => { if (warmed) return; warmed = true; FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
+  const warm = () => { if (warmed) return; warmed = true; loadTheme(); FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
+  try { new MutationObserver(() => { if (warmed) loadTheme(); }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-skin"]}); } catch (e) {}
   // the recordings come in a few seconds after the app opens (and are kept offline from then on); tests load them only when used
   try {
     if (!window.__SB_TEST) {
@@ -197,24 +223,27 @@ const SFX = (() => {
   function voice(c, out, p, t){
     const src = c.createBufferSource(); src.buffer = BUF.get(p[0]); if (p[3]) src.playbackRate.value = p[3];
     let node = src; if (p[2] != null && p[2] !== 1) { const g = c.createGain(); g.gain.value = p[2]; src.connect(g); node = g; }
+    // placed left or right (an animation's event heard where it happens on screen)
+    if (p[4] && c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, p[4])); node.connect(pn); node = pn; }
     node.connect(out); src.start(t + (p[1] || 0));
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3};
+  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04};
   function play(name, opts){
     try {
       if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;
-      const now = performance.now() / 1000, gap = GAP[name] == null ? 0.12 : GAP[name];
-      if (lastAt[name] && now - lastAt[name] < gap) return false; lastAt[name] = now;
-      if (window.__SB_TEST) { (window.__sfxLog = window.__sfxLog || []).push(name + (opts && (opts.rarity || opts.level || opts.coins) ? ":" + (opts.rarity || opts.level || "coins") : "")); }
+      const key = name === "ev" && opts ? "ev:" + opts.n : name;
+      const now = performance.now() / 1000, gap = opts && opts.gap != null ? opts.gap : GAP[name] == null ? 0.12 : GAP[name];
+      if (lastAt[key] && now - lastAt[key] < gap) return false; lastAt[key] = now;
+      if (window.__SB_TEST) { const tag = opts && (opts.rarity || opts.level || opts.id || opts.n || (opts.coins && "coins")); (window.__sfxLog = window.__sfxLog || []).push(name + (tag ? ":" + tag : "")); }
       const c = ctx(); if (!c) return false;
       const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
       // the sound system still starting (its first sound, or after the device paused it): played once it runs, if that's soon
       // enough to still match what's on screen; a wheel tick or a coin that would come late is left out, never played behind
       if (c.state !== "running") {
         const asked = performance.now(), late = name === "tick" || name === "coin" ? 90 : 600;
-        c.resume().then(() => { if (performance.now() - asked > late || document.hidden) return; if (!parts) synth(c, name, o); else if (parts.every(p => BUF.has(p[0]))) parts.forEach(p => voice(c, sampleBus(c), p, c.currentTime + 0.01)); }, () => {});
+        c.resume().then(() => { if (performance.now() - asked > (name === "ev" ? 90 : late) || document.hidden) return; if (!parts) synth(c, name, o); else if (parts.every(p => BUF.has(p[0]))) parts.forEach(p => voice(c, sampleBus(c), p, c.currentTime + 0.01)); }, () => {});
         return true;
       }
       if (!parts) return synth(c, name, o);
@@ -225,7 +254,7 @@ const SFX = (() => {
       warm(); const asked = performance.now();
       Promise.all(parts.map(p => load(p[0]))).then(bs => {
         if (bs.some(b => !b)) { if (performance.now() - asked < 1500) synth(c, name, o); return; }
-        if (performance.now() - asked < 700 && !document.hidden) go();
+        if (performance.now() - asked < (name === "ev" ? 90 : 700) && !document.hidden) go();
       });
       return true;
     } catch (e) { return false; }
@@ -266,6 +295,7 @@ const SFX = (() => {
       if (!bus || bus.context !== c) bus = chain(c);
       sampleBus(c);
       // every version of each (reward: 1 to 3; chest: each rarity; coin: all eight; reveal: 1 to 3)
+      if ((names || []).indexOf("theme") >= 0) loadTheme();
       (names || []).forEach(n => FILES.filter(f => f === n || (f.startsWith(n) && /^[\d-]/.test(f.slice(n.length)))).forEach(f => load(f)));
     } catch (e) {}
   }
@@ -275,6 +305,6 @@ const SFX = (() => {
     try { localStorage.setItem(VKEY, String(Math.round(v * 100) / 100)); } catch (e) {}
     try { if (sbus) sbus.gain.value = 0.125 * gainOf(); if (masterG) masterG.gain.value = VOL * gainOf(); } catch (e) {}
   }
-  return {play, playFile, render, load, ready, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
+  return {play, playFile, render, load, ready, hasTheme, loadEvents, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
 })();
 window.SBSFX = SFX;

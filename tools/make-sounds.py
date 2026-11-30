@@ -59,7 +59,7 @@ FA = f"{D}/dl/fantasy-accessory-sfx-library/accessory_x/sfx"
 def write_mp3(name, st):
     import soundfile as sf
     with tempfile.TemporaryDirectory() as t:
-        w = os.path.join(t, name + ".wav"); sf.write(w, st.astype(np.float32), SR, subtype="FLOAT")
+        w = os.path.join(t, name.replace("/", "-") + ".wav"); sf.write(w, st.astype(np.float32), SR, subtype="FLOAT")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", w, "-c:a", "libmp3lame", "-q:a", "4", "-ar", "44100", os.path.join(SOUNDS, name + ".mp3")], check=True)
 
 # ---------- building blocks ----------

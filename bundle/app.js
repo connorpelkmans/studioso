@@ -11306,14 +11306,22 @@ if (window.matchMedia) { const mq = matchMedia("(prefers-color-scheme: dark)"); 
 new MutationObserver(queueArt).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme", "data-skin"]});
 function artThumb(id, dark){ return fire("thumb", id, dark).find(Boolean) || ""; }
 
-/* Completion animations Classic and plain colors keep confetti (drag) and fireworks */
-function celebrate(kind){
+/* Completion animations Classic and plain colors keep confetti (drag) and fireworks. With {sound: true} (a task done, not the
+   other good moments that reuse the animation) it's heard too: each firework going up and bursting, the confetti, or the
+   theme's own sound, made to match its animation (01-sfx.js) */
+function celebrate(kind, o){
   if (styleCfg().celebrate === false) return;
   if (fire("celebrate", kind).some(Boolean)) return;
   const id = document.documentElement.dataset.skin;
-  const fx = id && THEME_FX[id];
-  if (!fx) { fxUntil = performance.now() + 4500; return kind === "check" ? fireworks() : confetti(); }
-  runThemeFx(fx);
+  const fx = id && THEME_FX[id], sfx = o && o.sound && window.SBSFX ? SBSFX : null;
+  if (!fx) {
+    fxUntil = performance.now() + 4500;
+    if (kind === "check") return fireworks(sfx);
+    try { if (sfx) sfx.play("confetti"); } catch (e) {}
+    return confetti();
+  }
+  try { if (sfx) sfx.play(sfx.hasTheme && sfx.hasTheme(id) ? "theme" : "confetti", {id}); } catch (e) {}
+  runThemeFx(fx, !!sfx);
 }
 /* A good grade gets the same celebration as finishing a task */
 const GRADE_CHEER = (() => {
@@ -11679,7 +11687,13 @@ function ambientPause(on){}
    whole layer over its last second, so nothing is ever cut off mid-flight. */
 const FX_LEN = 270, FX_FADE = 60;
 const fxEase = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
-function runThemeFx(fx){
+/* The sounds of an animation's own events, each played on the frame it happens: fx.sfx = {spawn: {shape: sound}, bounce: sound}
+   for particles (a kernel popping into view, an acorn hitting the floor), and fxSnd(sound, {x, v}) from a draw layer's own
+   moments (a flash, a string of lights landing). Only while a task-done animation is heard (celebrate with {sound: true}). */
+let FX_SND = false;
+function fxSnd(n, o){ if (!FX_SND || !window.SBSFX) return; try { SBSFX.play("ev", Object.assign({n, i: Math.floor(Math.random() * 6)}, o || {})); } catch (e) {} }
+window.SBFXSND = fxSnd;
+function runThemeFx(fx, heard){
   if (window.SBMotion && SBMotion.noParticles()) { SBMotion.flash(); return; }
   const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const cv = document.createElement("canvas");
@@ -11697,7 +11711,8 @@ function runThemeFx(fx){
     if (p.shape) { p.spr = fxSprite(p.shape, p.c, p.glow, dark); if (p.flip) p.sprB = fxSprite(p.shape, p.c, p.glow, dark, true); } });
   fxUntil = performance.now() + LEN * 16.7 + 400; ambientPause(true);
   let f = 0, last = performance.now(), acc = 0, done = false;
-  const finish = () => { if (done) return; done = true; cv.remove(); ambientPause(false); fxUntil = performance.now() + 200; };
+  FX_SND = !!heard; const ES = heard && fx.sfx || null, EW = W;
+  const finish = () => { if (done) return; done = true; FX_SND = false; cv.remove(); ambientPause(false); fxUntil = performance.now() + 200; };
   const step = now => {
     acc += Math.min(100, now - last); last = now;
     let ticks = 0; while (acc >= 16.6 && ticks < 4) { acc -= 16.6; ticks++; tick(); }
@@ -11738,6 +11753,7 @@ function runThemeFx(fx){
     for (const p of P) {
       if (f < (p.delay || 0) || p.dead) continue;
       p.age++;
+      if (p.age === 1 && ES && ES.spawn && ES.spawn[p.shape]) fxSnd(ES.spawn[p.shape], {x: p.x / EW, v: p.sv});
       if (p.age > p.life) { p.dead = true; continue; }
       p.vy += p.g || 0; if (p.drag) { p.vx *= p.drag; p.vy *= p.drag; }
       if (p.term && p.vy > p.term) p.vy += (p.term - p.vy) * 0.12;
@@ -11747,7 +11763,7 @@ function runThemeFx(fx){
       p.x += p.vx + p.dx; p.y += p.vy;
       if (p.rock) p.rot = p.rot0 + Math.cos(ph) * p.rock; else p.rot += p.vr || 0;
       if (p.fsw && p.term && !p.rock && p.vy > 0) p.vr *= 0.97;
-      if (p.bounce && p.y > H - p.size * scale && p.vy > 0) { p.y = H - p.size * scale; p.vy *= -0.62; p.vx *= 0.9; }
+      if (p.bounce && p.y > H - p.size * scale && p.vy > 0) { if (ES && ES.bounce && p.vy > 1.2) fxSnd(ES.bounce, {x: p.x / EW, v: Math.min(1, p.vy / 12), gap: 0.03}); p.y = H - p.size * scale; p.vy *= -0.62; p.vx *= 0.9; }
       if (p.y > H + 80 || p.y < -H || p.x < -W * 0.6 || p.x > W * 1.6) p.dead = true;
     }
     f++;
@@ -12622,6 +12638,7 @@ function saveStyle(patch){
     }
   } catch(e) {}
 }
+let evLoadT = 0;
 function applySkin(){
   let id = styleCfg().skin; if (!skinOk(id) || !SKINS.some(x => x.id === id)) id = "classic";
   const s = SKINS.find(x => x.id === id) || SKINS[0], root = document.documentElement;
@@ -12630,6 +12647,8 @@ function applySkin(){
   const css = skinCss(s);
   if (el.textContent !== css) el.textContent = css;
   if (s.light) root.dataset.skin = s.id; else delete root.dataset.skin;
+  // the sounds of its animation's events, loaded a little after so they're ready for the first task done
+  clearTimeout(evLoadT); evLoadT = setTimeout(() => { try { const fx = THEME_FX[s.id], e = fx && fx.sfx; if (e && window.SBSFX && SBSFX.loadEvents) SBSFX.loadEvents([].concat(Object.values(e.spawn || {}), e.bounce || [], e.layer || [])); } catch (x) {} }, 3000);
   renderSkinArt();
   try { if (s.light) { localStorage.setItem("studyboard:skin", s.id); localStorage.setItem("studyboard:skincss", css); } else { localStorage.removeItem("studyboard:skin"); localStorage.removeItem("studyboard:skincss"); } } catch(e) {}
   const tc = document.querySelector('meta[name="theme-color"]'); if (window.SBBARTINT && innerWidth < 640) SBBARTINT(); else if (tc) tc.setAttribute("content", getComputedStyle(root).getPropertyValue("--spine").trim() || "#0E2A56");
@@ -14054,13 +14073,39 @@ const SFX = (() => {
     // a quiz question right: two quick rising kalimba notes
     correct: () => [["correct"]],
     // one wrong (a quiz, Learn or Match): two low, muted notes stepping down, quieter than a right one
-    wrong: () => [["wrong"]]
+    wrong: () => [["wrong"]],
+    // a task done on a plain theme: each firework's rocket going up and its burst (two and three versions, a little detuned, so a
+    // show of them never repeats one sample) and the confetti of a card dragged to Done
+    fwLaunch: x => { const i = Math.abs(Math.round(x.i || 0)); return [["fw-launch" + (1 + i % 2), 0, 1, 1 + (i % 5 - 2) * 0.03]]; },
+    fwPop: x => { const i = Math.abs(Math.round(x.i || 0)); return [["fw-pop" + (1 + i % 3), 0, 1, 1 + ((i * 3) % 5 - 2) * 0.025]]; },
+    confetti: () => [["confetti"]],
+    // a task done on a theme with its own animation: that theme's sound (sounds/theme/<id>.mp3, made to match it)
+    theme: x => [["theme/" + x.id]],
+    // one event in a theme's animation (a kernel popping, a ball bouncing, a firework bursting), played on the frame it happens:
+    // {n: its sound, i: which take (they come in a few), v: how hard (0-1), x: where across the screen (0-1)}
+    ev: x => { const k = EVN[x.n] || 1, i = Math.abs(Math.round(x.i || 0)) % k;
+      return [["ev/" + x.n + (k > 1 ? i + 1 : ""), 0, x.v == null ? 1 : Math.max(0.15, Math.min(1, x.v)), 1 + ((Math.abs(Math.round(x.i || 0)) * 7) % 5 - 2) * (x.det == null ? 0.02 : x.det), x.x == null ? 0 : (x.x - 0.5) * 1.2]]; }
   };
+  // the themes that have their own completion sound (the rest get the confetti one)
+  const THEMES = ("winter xmas spring summer autumn thanksgiving canada ocean sakura japan forest galaxy arctic lemonade mint lunarnewyear cafe sunset " +
+    "bokeh neon candy arcade gaming music reading baking photography valentines ramadan holi stpatricks easter july4 newyear midautumn halloween " +
+    "diadelosmuertos mexico brazil diwali koi jelly aquarium marinebio biology bamboo lavenderfields greenhouse rainforest nursing compsci engineering " +
+    "education justice chem sketchcity volcano geology film culinary pottery campfire nighttrain hanukkah morocco egypt italy greece").split(" ");
+  const hasTheme = id => THEMES.indexOf(id) >= 0;
+  // the event sounds (sounds/ev/) and how many takes of each
+  const EVN = {};
+  // a theme's event sounds, loaded while it's worn so each plays on its frame
+  const loadEvents = names => { if (!on()) return; (names || []).forEach(n => { const k = EVN[n] || 1; for (let i = 1; i <= k; i++) load("ev/" + n + (k > 1 ? i : "")); }); };
+  // only the theme being worn is loaded (when the app warms its sounds and whenever the theme changes), so it's ready the moment
+  // a task is done
+  const skin = () => document.documentElement.dataset.skin || "";
+  const loadTheme = () => { const id = skin(); if (hasTheme(id) && on()) load("theme/" + id); };
   let lastCoin = 0;
   const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "wrong", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
-    "reveal1", "reveal2", "reveal3", "ready"].concat(RARE.map(r => "chest-" + r));
+    "reveal1", "reveal2", "reveal3", "ready", "fw-launch1", "fw-launch2", "fw-pop1", "fw-pop2", "fw-pop3", "confetti"].concat(RARE.map(r => "chest-" + r));
   let warmed = false;
-  const warm = () => { if (warmed) return; warmed = true; FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
+  const warm = () => { if (warmed) return; warmed = true; loadTheme(); FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
+  try { new MutationObserver(() => { if (warmed) loadTheme(); }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-skin"]}); } catch (e) {}
   // the recordings come in a few seconds after the app opens (and are kept offline from then on); tests load them only when used
   try {
     if (!window.__SB_TEST) {
@@ -14081,24 +14126,27 @@ const SFX = (() => {
   function voice(c, out, p, t){
     const src = c.createBufferSource(); src.buffer = BUF.get(p[0]); if (p[3]) src.playbackRate.value = p[3];
     let node = src; if (p[2] != null && p[2] !== 1) { const g = c.createGain(); g.gain.value = p[2]; src.connect(g); node = g; }
+    // placed left or right (an animation's event heard where it happens on screen)
+    if (p[4] && c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, p[4])); node.connect(pn); node = pn; }
     node.connect(out); src.start(t + (p[1] || 0));
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3};
+  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04};
   function play(name, opts){
     try {
       if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;
-      const now = performance.now() / 1000, gap = GAP[name] == null ? 0.12 : GAP[name];
-      if (lastAt[name] && now - lastAt[name] < gap) return false; lastAt[name] = now;
-      if (window.__SB_TEST) { (window.__sfxLog = window.__sfxLog || []).push(name + (opts && (opts.rarity || opts.level || opts.coins) ? ":" + (opts.rarity || opts.level || "coins") : "")); }
+      const key = name === "ev" && opts ? "ev:" + opts.n : name;
+      const now = performance.now() / 1000, gap = opts && opts.gap != null ? opts.gap : GAP[name] == null ? 0.12 : GAP[name];
+      if (lastAt[key] && now - lastAt[key] < gap) return false; lastAt[key] = now;
+      if (window.__SB_TEST) { const tag = opts && (opts.rarity || opts.level || opts.id || opts.n || (opts.coins && "coins")); (window.__sfxLog = window.__sfxLog || []).push(name + (tag ? ":" + tag : "")); }
       const c = ctx(); if (!c) return false;
       const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
       // the sound system still starting (its first sound, or after the device paused it): played once it runs, if that's soon
       // enough to still match what's on screen; a wheel tick or a coin that would come late is left out, never played behind
       if (c.state !== "running") {
         const asked = performance.now(), late = name === "tick" || name === "coin" ? 90 : 600;
-        c.resume().then(() => { if (performance.now() - asked > late || document.hidden) return; if (!parts) synth(c, name, o); else if (parts.every(p => BUF.has(p[0]))) parts.forEach(p => voice(c, sampleBus(c), p, c.currentTime + 0.01)); }, () => {});
+        c.resume().then(() => { if (performance.now() - asked > (name === "ev" ? 90 : late) || document.hidden) return; if (!parts) synth(c, name, o); else if (parts.every(p => BUF.has(p[0]))) parts.forEach(p => voice(c, sampleBus(c), p, c.currentTime + 0.01)); }, () => {});
         return true;
       }
       if (!parts) return synth(c, name, o);
@@ -14109,7 +14157,7 @@ const SFX = (() => {
       warm(); const asked = performance.now();
       Promise.all(parts.map(p => load(p[0]))).then(bs => {
         if (bs.some(b => !b)) { if (performance.now() - asked < 1500) synth(c, name, o); return; }
-        if (performance.now() - asked < 700 && !document.hidden) go();
+        if (performance.now() - asked < (name === "ev" ? 90 : 700) && !document.hidden) go();
       });
       return true;
     } catch (e) { return false; }
@@ -14150,6 +14198,7 @@ const SFX = (() => {
       if (!bus || bus.context !== c) bus = chain(c);
       sampleBus(c);
       // every version of each (reward: 1 to 3; chest: each rarity; coin: all eight; reveal: 1 to 3)
+      if ((names || []).indexOf("theme") >= 0) loadTheme();
       (names || []).forEach(n => FILES.filter(f => f === n || (f.startsWith(n) && /^[\d-]/.test(f.slice(n.length)))).forEach(f => load(f)));
     } catch (e) {}
   }
@@ -14159,7 +14208,7 @@ const SFX = (() => {
     try { localStorage.setItem(VKEY, String(Math.round(v * 100) / 100)); } catch (e) {}
     try { if (sbus) sbus.gain.value = 0.125 * gainOf(); if (masterG) masterG.gain.value = VOL * gainOf(); } catch (e) {}
   }
-  return {play, playFile, render, load, ready, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
+  return {play, playFile, render, load, ready, hasTheme, loadEvents, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
 })();
 window.SBSFX = SFX;
 // A day-plan card's time: it only breaks after its dash (never between a time and its AM or PM), and only when it doesn't fit
@@ -19041,7 +19090,7 @@ function taskView(t0){
       const s = v >= 100 ? "done" : v > 0 ? "doing" : "todo";
       if (s !== x.status) { n.status = s; n.order = nextOrder(s); n.doneAt = s === "done" ? Date.now() : null; finished = s === "done"; }
     }
-    if (finished) celebrate("check");
+    if (finished) celebrate("check", {sound: true});
     applyChanges([{kind: "task", id, after: n}], finished ? `Completed ${x.title}` : `${x.title}: ${v}%`, undefined, finished ? {done: true} : undefined);
   };
   draw();
@@ -27974,7 +28023,7 @@ function toggleTask(id, el, extra){
   const n = clone(t);
   if (t.status === "done") { n.status = "todo"; n.doneAt = null; if (!MILESTONE(t.type) && n.pct >= 100) n.pct = 0; } else { n.status = "done"; n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; }
   n.order = nextOrder(n.status);
-  if (n.status === "done") { celebrate("check"); popDone(el); if (ui.nextShown === id) { nufbAdd("accept", t); ui.nextShown = null; } }
+  if (n.status === "done") { celebrate("check", {sound: true}); popDone(el); if (ui.nextShown === id) { nufbAdd("accept", t); ui.nextShown = null; } }
   applyChanges([{kind:"task", id, after:n}], n.status === "done" ? `Completed ${t.title}` : `Moved ${t.title} back to To Do`, n.status === "done" ? extra : undefined, n.status === "done" ? {done: true} : undefined);
   if (n.status === "done") { const cleared = todayCleared(); sbHaptic(cleared ? "success" : "tap"); if (cleared) fire("good-moment", "plan"); }
 }
@@ -28523,8 +28572,9 @@ function loop60(step){
   };
   requestAnimationFrame(run);
 }
-function fireworks(){
-  if (window.SBMotion && SBMotion.noParticles()) { SBMotion.flash(); return; }
+function fireworks(sfx){
+  const snd = (n, x) => { try { if (sfx) sfx.play(n, x); } catch (e) {} };
+  if (window.SBMotion && SBMotion.noParticles()) { SBMotion.flash(); snd("fwPop"); return; }
   const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const cv = document.createElement("canvas");
   cv.className = "confetti"; cv.setAttribute("aria-hidden", "true");
@@ -28536,7 +28586,7 @@ function fireworks(){
   const nR = reduce ? 2 : Math.max(5, Math.min(9, Math.round(W / 190)));
   for (let i = 0; i < nR; i++) {
     const x = W * (0.12 + 0.76 * (i + Math.random() * 0.6) / nR), ty = H * (0.12 + Math.random() * 0.33);
-    rockets.push({x, y: H + 10, vx: (Math.random() - 0.5) * 1.6, vy: -Math.sqrt(2 * 0.18 * (H + 10 - ty)), c: pal[Math.floor(Math.random() * pal.length)], delay: Math.floor(i * (reduce ? 10 : 7) + Math.random() * 6), trail: []});
+    rockets.push({x, y: H + 10, vx: (Math.random() - 0.5) * 1.6, vy: -Math.sqrt(2 * 0.18 * (H + 10 - ty)), c: pal[Math.floor(Math.random() * pal.length)], delay: Math.floor(i * (reduce ? 10 : 7) + Math.random() * 6), trail: [], i});
   }
   const burst = r => {
     const n = reduce ? 30 : 70 + Math.floor(Math.random() * 30), ring = Math.random() < 0.35;
@@ -28553,10 +28603,12 @@ function fireworks(){
     rockets.forEach(r => {
       if (r.done) return; alive++;
       if (f < r.delay) return;
+      // heard as it goes up (the first few: more would blur into one hiss) and as it bursts
+      if (f === r.delay && r.i < 3) snd("fwLaunch", {i: r.i});
       r.x += r.vx; r.y += r.vy; r.vy += 0.18;
       g.fillStyle = r.c[1]; g.beginPath(); g.arc(r.x, r.y, 2.2, 0, 6.3); g.fill();
       g.fillStyle = "rgba(255,220,160,.6)"; g.beginPath(); g.arc(r.x - r.vx, r.y - r.vy * 0.6, 1.6, 0, 6.3); g.fill();
-      if (r.vy >= -0.6) { r.done = true; burst(r); }
+      if (r.vy >= -0.6) { r.done = true; burst(r); snd("fwPop", {i: r.i}); }
     });
     sparks.forEach(p => {
       if (p.age > p.life) return; alive++;
@@ -28757,7 +28809,7 @@ function endDrag(ok){
   if (movedCourse) n.courseId = laneCourse;
   changes.push({kind:"task", id: t.id, after: n});
   const cName = movedCourse ? (courseOf(laneCourse) ? courseLabel(courseOf(laneCourse)) : "No Course") : "";
-  if (status === "done" && t.status !== "done") celebrate("drag");
+  if (status === "done" && t.status !== "done") celebrate("drag", {sound: true});
   ui.boardFocus = {status, course: laneCourse};
   applyChanges(changes, movedCourse ? `Moved ${t.title} to ${cName}${t.status !== status ? ", " + STATUS_LABEL[status] : ""}` : t.status !== status ? `Moved ${t.title} to ${STATUS_LABEL[status]}` : "Card moved");
 }
@@ -42977,7 +43029,7 @@ hook("boot", boot);
     const undo = () => { const k = ptX(gid) && ptX(gid).tasks.find(z => z.id === id); if (k && k.status === "done") ptMutate(gid, id, {status: was && was !== "done" ? was : "todo"}); };
     if (all.length >= 2 && all.every(k => k.status === "done")) {
       toast(`Everything on ${l ? l.title : "the list"} is done. Nice teamwork.`, undo);
-      try { if (typeof celebrate === "function") celebrate("check"); } catch(e) {}
+      try { if (typeof celebrate === "function") celebrate("check", {sound: true}); } catch(e) {}
     } else toast(`Done: ${str(t.title, 50)}`, undo);
   }
   async function ptAddTask(gid, listId, title, who, due, notes, prio){
@@ -97950,7 +98002,7 @@ function deleteHook(id){
 function completeParent(id){
   const t = state.tasks[id]; if (!t || t.status === "done") return;
   const n = Object.assign(clone(t), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")});
-  try { celebrate("check"); } catch (e) {}
+  try { celebrate("check", {sound: true}); } catch (e) {}
   applyChanges([{kind: "task", id, after: n}], `Completed ${t.title}`);
 }
 function removeBreakdown(id){

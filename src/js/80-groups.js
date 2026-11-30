@@ -2610,7 +2610,7 @@
     const undo = () => { const k = ptX(gid) && ptX(gid).tasks.find(z => z.id === id); if (k && k.status === "done") ptMutate(gid, id, {status: was && was !== "done" ? was : "todo"}); };
     if (all.length >= 2 && all.every(k => k.status === "done")) {
       toast(`Everything on ${l ? l.title : "the list"} is done. Nice teamwork.`, undo);
-      try { if (typeof celebrate === "function") celebrate("check"); } catch(e) {}
+      try { if (typeof celebrate === "function") celebrate("check", {sound: true}); } catch(e) {}
     } else toast(`Done: ${str(t.title, 50)}`, undo);
   }
   async function ptAddTask(gid, listId, title, who, due, notes, prio){
