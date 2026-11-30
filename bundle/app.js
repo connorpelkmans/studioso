@@ -13592,7 +13592,8 @@ function toast(msg, undoFn, extra, opts){
   toastExtra2Fn = more[1] ? more[1].fn : null;
   if (x2) { x2.hidden = !more[1]; if (more[1]) x2.textContent = more[1].label; }
   toastView = opts && opts.view ? toastViewKey() : null;
-  toastShowIn(toastHost(), false);
+  // one that's up somewhere else (the page, while this one belongs in a pop-up) fades in at its new place instead of jumping there
+  const host = toastHost(); toastShowIn(host, t.classList.contains("show") && t.parentNode !== host);
   toastMs = toastLen(msg, undoFn, more.length); toastAt = Date.now();
   if (err || t.contains(document.activeElement)) clearTimeout(toastT); else toastTimer(toastMs);
   toastMeasure();
@@ -134963,7 +134964,10 @@ ui._day = todayISO();
   const on = () => root.dataset.motion !== "static" && styleCfg().motion !== false && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   let userAt = 0;
   // (the page is laid out again to restart the animation only when it is still running from last time; a fresh one just starts)
-  const play = (el, cls) => { if (!el || !on()) return; if (el.classList.contains(cls)) { el.classList.remove(cls); void el.offsetWidth; } el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 420); };
+  // sm-in's fade-up animates transform, which stands in for the element's own while it runs: anything placed with a transform (a toast or
+  // pill centred with translateX(-50%)) showed off to one side, then jumped back when it ended, so those are left alone,
+  // and so are notices (.toast), which have their own fade and only move between the page and a pop-up as the screen changes
+  const play = (el, cls) => { if (!el || !on()) return; if (cls === "sm-in" && !el.classList.contains(cls) && (el.matches(".toast") || getComputedStyle(el).transform !== "none")) return; if (el.classList.contains(cls)) { el.classList.remove(cls); void el.offsetWidth; } el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 420); };
 
   // A pop-up opens with nothing highlighted: the browser would otherwise put focus (and its ring) on the first button, the close X
   const showModal0 = HTMLDialogElement.prototype.showModal;
