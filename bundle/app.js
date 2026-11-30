@@ -6457,7 +6457,8 @@ function aiAnswer(given, pre){
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
   // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
-  if (correct) { try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {} }
+  // (a wrong one gets a quieter, muted pair of notes: noticed, never scolded)
+  try { if (window.SBSFX) SBSFX.play(correct ? "correct" : "wrong"); } catch (e) {}
   // right or wrong, felt (a written answer graded a moment later by AI still gets it when the result comes back)
   sbHaptic(correct ? "tap" : "error", {force: !!pre});
   render();
@@ -13882,7 +13883,7 @@ function section(title, ts, cls = "", opts){
 }
 /* ===== module: 01-sfx.js ===== */
 /* Sound effects for rewarding moments: coins counting up, chests opening, the prize wheel, buying and unlocking accessories, holiday
-   presents, a quiz question right, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
+   presents, a quiz, Learn or Match answer right (and, softly, wrong), a daily goal reached, Bucks bought, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
    a task is quiet). They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
    metallophone, a glockenspiel, a shop's counter bell), cut, tuned and mixed into short files in sounds/ (all public domain, CC0:
    sounds/CREDITS.md says where each came from, and tools/make-sounds.py rebuilds them). They load once, a few seconds after the app
@@ -13985,6 +13986,8 @@ const SFX = (() => {
     unwrap: (c, o, t) => { for (let i = 0; i < 7; i++) noise(c, o, t + i * 0.035, 0.06, {f: 1800 + i * 400, q: 1.5, gain: 0.1, a: 0.003}); arp(c, o, t + 0.3, [67, 72, 76], 0.06, {dur: 0.3}); chord(c, o, t + 0.5, [67, 72, 76, 79], 1.1, 0.075); return 1.6; },
     // a quiz question right (stand-in for the recording): two quick rising bell notes
     correct: (c, o, t) => { chime(c, o, t, N(84), 0.45, 0.12); chime(c, o, t + 0.075, N(91), 0.6, 0.12); return 0.7; },
+    // one wrong (stand-in): two low soft notes stepping down
+    wrong: (c, o, t) => { tone(c, o, t, N(69), 0.25, {type: "triangle", gain: 0.06, lp: 1500}); tone(c, o, t + 0.085, N(65), 0.35, {type: "triangle", gain: 0.06, lp: 1300}); return 0.5; },
     // a study-streak milestone: a warm rising chord
     streak: (c, o, t) => { arp(c, o, t, [65, 69, 72, 76], 0.09, {dur: 0.7, gain: 0.11}); chord(c, o, t + 0.36, [65, 69, 72, 76], 1.4, 0.06); return 1.8; }
   };
@@ -14041,10 +14044,12 @@ const SFX = (() => {
     unwrap: () => [["unwrap"]],
     streak: () => [["streak"]],
     // a quiz question right: two quick rising kalimba notes
-    correct: () => [["correct"]]
+    correct: () => [["correct"]],
+    // one wrong (a quiz, Learn or Match): two low, muted notes stepping down, quieter than a right one
+    wrong: () => [["wrong"]]
   };
   let lastCoin = 0;
-  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
+  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "wrong", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
     "reveal1", "reveal2", "reveal3", "ready"].concat(RARE.map(r => "chest-" + r));
   let warmed = false;
   const warm = () => { if (warmed) return; warmed = true; FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
@@ -14072,7 +14077,7 @@ const SFX = (() => {
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3};
+  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3};
   function play(name, opts){
     try {
       if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;
@@ -23804,7 +23809,8 @@ function answerQuiz(given, pre){
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (r && r.correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
   // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
-  if (r && r.correct) { try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {} }
+  // (a wrong one gets a quieter, muted pair of notes: noticed, never scolded)
+  try { if (window.SBSFX && r) SBSFX.play(r.correct ? "correct" : "wrong"); } catch (e) {}
   sbHaptic(r.correct ? "tap" : "error", {force: !!pre});
   const d = state.decks[q.deckId] && clone(state.decks[q.deckId]);
   if (d) { const c = d.cards.find(x => x.id === q.cardId); if (c) { if (r.correct) c.right++; else { r.prev = {box: c.box, due: c.due, seen: c.seen}; c.wrong++; c.box = Math.max(0, c.box - 1); c.due = todayISO(); c.seen = Math.max(1, c.seen); } saveDeck(d, null); } }
@@ -24155,6 +24161,7 @@ function goalBump(n){
   if (was < target && now >= target) setTimeout(() => {
     toast(`Daily goal reached: ${target} today. Nice work.`);
     try { celebrate("check"); } catch (e) {}
+    try { if (window.SBSFX) SBSFX.play("reward", {level: 2}); } catch (e) {}
     fire("good-moment", "goal");
   }, 350);
 }
@@ -87956,6 +87963,10 @@ You can also DO things in Studyboard, but only when the student asks or what the
     try { if (typeof sbHaptic === "function") sbHaptic("success", {force: true}); } catch (e) {}
     // the number counts up as the disc pops in
     const el = o.querySelector("[data-sbc-count]");
+    // heard like credits earned (01-sfx.js): coins while it counts, then the total landing
+    const sfx = (n, x) => { try { if (window.SBSFX) SBSFX.play(n, x); } catch (e) {} };
+    { const ms = still ? 0 : Math.min(1400, 600 + got * 2), k = still ? 0 : Math.max(3, Math.min(12, Math.round(got / 50)));
+      for (let i = 0; i < k; i++) setTimeout(() => sfx("coin", {i}), 250 + Math.round(i * ms / k)); setTimeout(() => sfx("coinLand"), 250 + ms); }
     if (!still) { const t0 = performance.now() + 250, dur = Math.min(1400, 600 + got * 2);
       const step = now => { if (!o.isConnected) return; const f = Math.max(0, Math.min(1, (now - t0) / dur)), e = 1 - Math.pow(1 - f, 3); el.textContent = Math.round(got * e).toLocaleString(); if (f < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step); }
@@ -98122,7 +98133,9 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     els.forEach(e => { e.classList.add("hit"); e.disabled = true; e.setAttribute("aria-hidden", "true"); });
     setTimeout(() => els.forEach(e => e.classList.add("gone")), still() ? 0 : 320);
     const left = $("#mtLeft"); if (left) left.textContent = `${pl(R.left, "pair")} to go`;
+    // each pair heard (the quiz sounds, 01-sfx.js); the last pair's is the finish's
     if (!R.left) { finish(); return; }
+    try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {}
     sbHaptic("tap");
     sayIt(`Match. ${pl(R.left, "pair")} to go.`);
     if (had) { const nx = R.tiles.findIndex((x, k) => !x.gone && k > b); const k = nx >= 0 ? nx : R.tiles.findIndex(x => !x.gone); const e = tileEl(k); if (e) e.focus(); }
@@ -98132,6 +98145,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     [tileEl(a), tileEl(b)].filter(Boolean).forEach(e => { e.classList.remove("miss"); void e.offsetWidth; e.classList.add("miss"); setTimeout(() => e.classList.remove("miss"), 480); });
     const p = $("#mtPen"); if (p) { p.classList.remove("show"); void p.offsetWidth; p.classList.add("show"); setTimeout(() => p.classList.remove("show"), 900); }
     sbHaptic("error");
+    try { if (window.SBSFX) SBSFX.play("wrong"); } catch (e) {}
     sayIt("Not a match. Plus 1 second.");
     tick();
   }
@@ -98143,6 +98157,8 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     else { rec = MATCH.record(R.opts.prev || null, R.ms); R.opts.prev = rec.match; }
     R.rec = rec;
     sbHaptic(rec.better ? "success" : "tap", {force: true});
+    // a new best time gets the bigger stinger
+    try { if (window.SBSFX) SBSFX.play("reward", {level: rec.better && !rec.first ? 2 : 1}); } catch (e) {}
     if (rec.better && !rec.first) fire("good-moment", "match");
     setTimeout(() => { if (R && R.done && dlg.open && dlg.querySelector("[data-mt-play]")) result(); }, still() ? 0 : 360);
   }
@@ -98536,6 +98552,8 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     if (fb.mastered) mastered(fb.id);
     save();
     sbHaptic(fb.ok ? "tap" : "error");
+    // heard as well as felt: the quiz sounds (01-sfx.js), the wrong one quieter
+    try { if (window.SBSFX) SBSFX.play(fb.ok ? "correct" : "wrong"); } catch (e) {}
     draw();
   }
   const ICON_OK = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;

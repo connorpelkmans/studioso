@@ -167,11 +167,14 @@ const CFG = {rows: {paywall: true, item_purchases: true, plus_plan: true, prices
     await page.waitForSelector(".sbc-wait", {timeout: 5000});
     const waitTxt = await page.textContent(".sbc-wait");
     ok(/checkout tab/i.test(waitTxt) && /100 Bucks/.test(waitTxt) && !!(await page.$('[data-act="sbc-reopen"]')), "after opening checkout the sheet says to finish in the checkout tab, with Open Checkout Again");
+    // the sounds played, by name (01-sfx.js)
+    await page.evaluate(() => { window.__sfxCalls = []; const p = SBSFX.play; SBSFX.play = (n, o) => { window.__sfxCalls.push(n); return p(n, o); }; });
     await page.evaluate(async () => { window.__crSrv.balance += 100; await window.SBCREDITS.load(); });
     await page.waitForSelector(".sbc-done", {timeout: 5000});
     ok(/100 Bucks added/.test(await page.textContent(".sbc-done")), "when the payment lands the sheet shows the credits added");
     await page.waitForSelector(".cpu.sbc-burst", {timeout: 3000}); await page.waitForTimeout(1800);
     ok(await page.textContent(".sbc-burst [data-sbc-count]") === "100" && /\+100 Bucks/.test(await page.textContent(".sbc-burst .cpu-name")) && /Bucks Added/i.test(await page.textContent(".sbc-burst .cpu-kick")), "bought credits arrive in a burst of light, the number counting up to 100 in the middle");
+    ok(await page.evaluate(() => window.__sfxCalls.includes("coin") && window.__sfxCalls.includes("coinLand")), "Bucks Added sounds like credits earned: coins as it counts, then the total landing: " + JSON.stringify(await page.evaluate(() => window.__sfxCalls)));
     if (process.env.SHOTS) await page.screenshot({path: require("path").join(process.env.SHOTS, "credits-burst.png")});
     await page.click('.sbc-burst [data-sbc-burst="ok"]'); await page.waitForTimeout(400);
     ok(await page.locator(".sbc-burst").count() === 0 && await page.locator(".sbc-done").count() === 1, "Got It closes it, back to the Credits sheet");

@@ -37,6 +37,8 @@ const SEED = {v: 2, updated: 1, courses: [{id: "c1", name: "Biology", code: "BIO
       }, SEED);
       const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
       await page.goto(base); await page.waitForFunction(() => window.__sbLearn && window.SBLEARN, null, {timeout: 40000}); await page.waitForTimeout(600);
+      // the sounds played, by name (01-sfx.js)
+      await page.evaluate(() => { window.__sfxCalls = []; const p = SBSFX.play; SBSFX.play = (n, o) => { window.__sfxCalls.push(n + (o && o.level ? ":" + o.level : "")); return p(n, o); }; });
       await page.evaluate(() => { window.SBLEARN.auto = false; });
       const openDeck = async id => { await page.evaluate(id => { const L = window.__sbLearn; L.ui.tab = "flashcards"; L.ui.fc = null; L.ui.deckId = id; L.render(); }, id); await page.waitForSelector(`[data-fc-deck="${id}"]`); await page.waitForTimeout(150); };
       const deck = id => page.evaluate(id => JSON.parse(JSON.stringify(window.__sbLearn.state().decks[id])), id);
@@ -86,6 +88,7 @@ const SEED = {v: 2, updated: 1, courses: [{id: "c1", name: "Biology", code: "BIO
       await page.waitForSelector('dialog[open] .lr-sheet[data-lrn="fb"]');
       ok(await page.evaluate(() => document.querySelector("dialog[open] .lr-sheet").dataset.lrOk) === "1" && /Right/.test(await text("dialog[open] .lr-fb")) && (s.cur.id === "k8" ? !/type it/.test(await text("dialog[open] .lr-fb")) : /type it/.test(await text("dialog[open] .lr-fb"))), `${tag}: a right pick says so, and that it'll be typed next time (not for a formula)`);
       ok((await S()).items[s.cur.id].lv === 1, `${tag}: picked right: Familiar`);
+      ok(await page.evaluate(() => (window.__sfxCalls || []).slice(-1)[0] === "correct"), `${tag}: and it plays the right-answer sound`);
       await page.waitForTimeout(120);
       ok(/^Right/.test(await page.evaluate(() => document.getElementById("lrSay").textContent)), `${tag}: screen readers hear it`);
       await shot("right");
@@ -97,6 +100,7 @@ const SEED = {v: 2, updated: 1, courses: [{id: "c1", name: "Biology", code: "BIO
       await page.click(`dialog[open] .lr-opt[data-id="${wrong}"]`); await page.waitForSelector('dialog[open] .lr-sheet[data-lrn="fb"]');
       ok(await page.evaluate(([w, r]) => document.querySelector(`.lr-opts.is-done .lr-opt:nth-child(${w + 1})`).classList.contains("no") && document.querySelector(`.lr-opts.is-done .lr-opt:nth-child(${r + 1})`).classList.contains("ok"), [wrong, s.cur.right]), `${tag}: a wrong pick shows the pick in red and the right one in green`);
       ok(/comes back later in this round/.test(await text("dialog[open] .lr-fb")) && !(await page.$('[data-act="lrn-right"]')), `${tag}: a miss says it comes back (no "I was right" for a pick)`);
+      ok(await page.evaluate(() => (window.__sfxCalls || []).slice(-1)[0] === "wrong"), `${tag}: and plays the quiet wrong sound`);
       ok((await S()).round.queue.slice(-1)[0] === missId, `${tag}: the missed card is at the end of the round`);
       await noOverflow("on feedback"); await shot("wrong");
       await page.click('[data-act="lrn-next"]');

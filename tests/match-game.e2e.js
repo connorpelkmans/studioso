@@ -69,6 +69,8 @@ async function boot(browser, opts){
   await page.addInitScript(seedInit, SEED);
   if (opts.groups) await page.addInitScript(stubInit);
   await page.goto("file://" + file); await page.waitForFunction(() => window.__sbMatch && window.SBMATCH); await page.waitForTimeout(900);
+  // the sounds played, by name (01-sfx.js)
+  await page.evaluate(() => { window.__sfxCalls = []; const p = SBSFX.play; SBSFX.play = (n, o) => { window.__sfxCalls.push(n + (o && o.level ? ":" + o.level : "")); return p(n, o); }; });
   return {ctx, page, errs};
 }
 const deckOf = (page, id) => page.evaluate(id => JSON.parse(JSON.stringify(window.__sbMatch.state().decks[id] || null)), id);
@@ -120,6 +122,7 @@ async function deckGame(browser){
   await page.waitForTimeout(150);
   ok(/Not a match/.test(await page.evaluate(() => document.getElementById("mtSay").textContent)), "screen readers hear it was not a match");
   ok(await page.evaluate(() => window.__sbMatch.round().sel) === -1, "a wrong pair clears the selection");
+  ok(await page.evaluate(() => (window.__sfxCalls || []).includes("wrong")), "and it plays the quiet wrong sound: " + JSON.stringify(await page.evaluate(() => window.__sfxCalls)));
   const t1 = ts.filter(t => t.side === "t")[1];
   await click(page, t0.i); await click(page, t1.i);
   ok(await page.evaluate(() => window.__sbMatch.round().pen) === 1000 && await page.evaluate(i => window.__sbMatch.round().sel === i, t1.i), "tapping two terms just moves the selection");
@@ -146,6 +149,7 @@ async function deckGame(browser){
   const d1b = await deckOf(page, "d1"); res = await txt(page, "dialog[open] .mt-res");
   ok(d1b.match.best < d1.match.best && d1b.match.recent.length === 2, "a faster round becomes the best, and recent times keep both: " + JSON.stringify(d1b.match));
   ok(/New best!/.test(res) && /No wrong pairs/.test(res), "the result says New best!: " + res);
+  ok(await page.evaluate(() => (window.__sfxCalls || []).includes("correct") && (window.__sfxCalls || []).includes("reward:2")), "matched pairs play the right-answer sound, and a new best the bigger stinger: " + JSON.stringify(await page.evaluate(() => (window.__sfxCalls || []).slice(-6))));
   ok(await page.$$eval("dialog[open] .mt-recent li", l => l.length) === 2, "recent times are listed");
   await page.evaluate(() => { const M = window.__sbMatch, d = M.clone(M.state().decks.d1); d.match.recent = [1, 2, 3, 4, 5].map(i => ({ms: 50000 + i, at: i})); M.applyChanges([{kind: "deck", id: "d1", after: d}], null); });
   await page.click('dialog[open] [data-act="mt-again"]'); await page.waitForSelector("dialog[open] [data-mt-play]");

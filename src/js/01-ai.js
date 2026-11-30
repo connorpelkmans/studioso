@@ -2181,7 +2181,8 @@ function aiAnswer(given, pre){
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
   // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
-  if (correct) { try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {} }
+  // (a wrong one gets a quieter, muted pair of notes: noticed, never scolded)
+  try { if (window.SBSFX) SBSFX.play(correct ? "correct" : "wrong"); } catch (e) {}
   // right or wrong, felt (a written answer graded a moment later by AI still gets it when the result comes back)
   sbHaptic(correct ? "tap" : "error", {force: !!pre});
   render();
