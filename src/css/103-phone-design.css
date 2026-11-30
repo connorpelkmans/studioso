@@ -192,6 +192,9 @@
   :where(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab){min-height:40px}
   :is(.f-row,.board-ctl) .segb > button{min-height:40px!important}
   :is(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab):not(.ep-topic button){position:relative;isolation:isolate;padding-block:0!important;border:0!important;border-radius:9px!important;background:transparent!important;color:color-mix(in srgb,var(--muted) 70%,var(--ink))!important;font-weight:700;box-shadow:none!important}
+  /* a Settings row's own toggles (System/Light/Dark...) took the row's 4px sides and 1rem type (.menu-list button), so the chosen pill hugged
+     its word and the words ran together; back to a toggle's own size, which also leaves the row's label more room */
+  .menu-list .segb > button:not(.btn){padding-inline:9px;font-size:.88rem}
   :is(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab):not(.ep-topic button)::before{content:"";position:absolute;inset:calc(50% - 17px) 0;z-index:-1;border-radius:9px;pointer-events:none}
   .seg label{padding-block:3px}
   .seg span{display:grid;place-items:center;min-height:34px;padding-block:0;border-radius:9px;background:transparent;color:color-mix(in srgb,var(--muted) 70%,var(--ink));font-weight:700;box-shadow:none}
@@ -481,7 +484,8 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .rv-hero .rv-wd.now:not(.on) i{box-shadow:inset 0 0 0 1.5px var(--accent)}
   #view .rv-hero .rv-wd.now.on i{box-shadow:0 0 0 1px var(--surface),0 0 0 2.5px var(--accent)}
   #view .rv-hero .rv-acts{grid-area:a;display:flex;flex-direction:row;gap:8px;margin-top:10px}
-  #view .rv-hero .rv-go{flex:1 1 auto;min-height:44px;font-size:.95rem}
+  /* the desktop's 26px sides broke "Start Review" over two lines on 360-375px phones */
+  #view .rv-hero .rv-go{flex:1 1 auto;min-height:44px;font-size:.95rem;padding-inline:12px;white-space:nowrap}
   #view .rv-hero .rv-more{flex:none;width:44px;min-height:44px;padding:0;display:grid;place-items:center}
   #view .rv-hero .rv-more-ic{display:block}
   #view .rv-hero .rv-more-t{display:none}

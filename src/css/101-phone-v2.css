@@ -179,7 +179,8 @@
   .cf-acts{display:flex;gap:6px;flex:none}
   /* Review's buttons above the course dropdown */
   #view > .view-head.ph-fill{display:flex!important;flex-wrap:wrap;gap:8px;width:100%;justify-content:stretch}
-  #view > .view-head.ph-fill > :not(h2){flex:1 1 auto;min-width:0;justify-content:center;white-space:nowrap;margin:0!important}
+  /* 10px sides (not 12): Explore, Course Library and Import fit one row on a 360px Android, where Import used to drop to a line of its own */
+  #view > .view-head.ph-fill > :not(h2){flex:1 1 auto;min-width:0;justify-content:center;white-space:nowrap;margin:0!important;padding-inline:10px}
   #view > .view-head.ph-fill + .cf-chips + .cf-row,#view > .view-head.ph-fill + .cf-row{margin-top:12px}
   #view > .tl-controls + .cf-chips + .cf-row{margin-top:12px}
   .cf-acts .btn.small{min-height:40px;min-width:40px;border-radius:999px;padding:0 13px;gap:6px;justify-content:center;white-space:nowrap}
