@@ -1,10 +1,10 @@
 /* ===== module: 99-offers.js ===== */
 /* Offers in the board's Notices for the free plan, timed to the school calendar. At most one card at a time, each shown on one day only
    (it stays that day until it's acted on or dismissed), remembered in settings so another device doesn't show it again:
-   1. Exam trial: 3 to 10 days before an exam that has a prep plan, while Quiz Me has free sessions left this week:
-      "BIO101 Final in 10 days. Try Quiz Me on it: you have 3 free sessions this week." The button opens Ask Your Course on that
+   1. Exam trial: 3 to 10 days before an exam that has a prep plan, while Quiz Me has free sessions left (2 every two weeks):
+      "BIO101 Final in 10 days. Try Quiz Me on it: you have 2 free sessions until Mon, Dec 14." The button opens Ask Your Course on that
       course and starts Quiz Me on the answer (with no AI set up yet, it opens AI setup first). The free runs make it a real trial.
-   2. Exam follow-up: this week's free Quiz Me sessions are used up and an exam that had the trial card is still more than 3 days
+   2. Exam follow-up: the free Quiz Me sessions are used up and an exam that had the trial card is still more than 3 days
       away: Pro through the end of term, the quarterly plan picked on the Pro sheet.
    3. New term: in the first week of a term, the quarterly plan.
    Never: on Pro or the free weeks, in a guest preview, in Exam Mode, within 2 days of the exam, or while the review prompt is keeping
@@ -81,7 +81,7 @@
     const e = x.ex, c = courseOf(e.courseId), d = daysTo(e.due), when = d === 1 ? "tomorrow" : `in ${d} days`, name = [label(c), e.title].filter(Boolean).join(" ");
     if (x.kind === "fu") { const s = qLine("Pro through the end of term"); return card("fu", e.id, `<b>${esc(name)} ${esc(when)}.</b> ${esc(s.text)}`, s.btn); }
     const left = plan().runsLeft("quiz");
-    return card("ex", e.id, `<b>${esc(name)} ${esc(when)}.</b> Try Quiz Me on it: you have ${left} free session${left === 1 ? "" : "s"} this week.`, `Quiz Me on ${label(c) || "It"}`);
+    return card("ex", e.id, `<b>${esc(name)} ${esc(when)}.</b> Try Quiz Me on it: you have ${left} free session${left === 1 ? "" : "s"} until ${esc(plan().runsBack("quiz"))}.`, `Quiz Me on ${label(c) || "It"}`);
   }
 
   function go(kind, id){

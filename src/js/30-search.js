@@ -1159,7 +1159,7 @@ Return JSON only.`;
   // Answers from the student's files restate them in the AI's own words (the copyright rule in aiCall), on every route
   const callPlan = (plan, args) => { args = Object.assign({}, args, {task: args.task || "ask"}); args.system = aiCopyRule(args.system, args.task); return plan.kind === "gemini" ? geminiCall(plan.cfg, Object.assign({ms: args.timeout || 90000}, args)) : aiCall(args); };
   const proLocked = () => !!(window.SBPRO && SBPRO.locked && SBPRO.locked());
-  // free plan: a few Quiz Me sessions a week with the student's own AI key (PLAN.runsLeft)
+  // free plan: a couple of Quiz Me sessions every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
   const quizLeft = () => typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("quiz") : 0;
   const SENT = 8;
   const bodyOf = x => { const d = x.doc; return x.text || (d.type === "chunk" ? d.text : [d.title, d.text].filter(Boolean).join("\n")); };
@@ -1420,7 +1420,7 @@ Return JSON only.`;
   function filePreview(fid, chunks, hs){
     const f = state.files[fid]; if (!f) return;
     const list = chunks.slice(0, 12).map(h => h.doc || h);
-    const readPg = list[0] && list[0].label === "Page" && list[0].page && fileKind(f) === "pdf" && window.SBPRO && SBPRO.openReader && !proLocked() ? list[0].page : 0;
+    const readPg = list[0] && list[0].label === "Page" && list[0].page && fileKind(f) === "pdf" && window.SBPRO && SBPRO.openReader ? list[0].page : 0;   // reading is free (99-pro.js): Read Page N opens the reader there
     openSheet(`<div class="sheet sx-prev">${head(f.name)}<div class="sheet-body">
       <p class="mini" style="margin:0">${list.length === 1 ? "One place in this file matches." : `${chunks.length} places in this file match${chunks.length > 12 ? ", showing the best 12" : ""}.`}</p>
       <ul class="sx-pl">${list.map(d => `<li><span class="sx-pg">${d.label && d.page ? `${esc(d.label)} ${d.page}` : "Text"}</span><p>${snippet(d.text, hs, 360)}</p></li>`).join("")}</ul>
@@ -1623,7 +1623,7 @@ Return JSON only.`;
     const ok = an.found && T.rows.length > 0, gen = T.general && T.general.state === "done";
     if (!ok && !gen) return "";
     const saved = T.saved && state.notes[T.saved];
-    let h = `<div class="sx-study" role="group" aria-label="Study this answer">${ok ? `<button type="button" class="btn small ai-btn" data-sx="mk-cards" data-turn="${ti}">${AI_ICON} Make Flashcards</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${ti}">${AI_ICON} Quiz Me${proLocked() && quizLeft() > 0 ? ` <span class="mini">${quizLeft()} free this week</span>` : proLocked() || tagPro() ? ` <i class="pro-badge">PRO</i>` : ""}</button>` : ""}${saved ? `<button type="button" class="btn small" data-sx="open-note" data-turn="${ti}">Open Note</button>${window.SBONENOTE ? SBONENOTE.saveBtn(T.saved) : ""}` : `<button type="button" class="btn small" data-sx="save-note" data-turn="${ti}">Save as Note</button>`}</div>`;
+    let h = `<div class="sx-study" role="group" aria-label="Study this answer">${ok ? `<button type="button" class="btn small ai-btn" data-sx="mk-cards" data-turn="${ti}">${AI_ICON} Make Flashcards</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${ti}">${AI_ICON} Quiz Me${proLocked() && quizLeft() > 0 ? ` <span class="mini">${quizLeft()} free until ${esc(PLAN.runsBack("quiz"))}</span>` : proLocked() || tagPro() ? ` <i class="pro-badge">PRO</i>` : ""}</button>` : ""}${saved ? `<button type="button" class="btn small" data-sx="open-note" data-turn="${ti}">Open Note</button>${window.SBONENOTE ? SBONENOTE.saveBtn(T.saved) : ""}` : `<button type="button" class="btn small" data-sx="save-note" data-turn="${ti}">Save as Note</button>`}</div>`;
     if (T.study && T.study.busy) h += `<p class="sx-hint">${dots} ${esc(T.study.msg)}</p>`;
     else if (T.study && T.study.err) h += `<p class="sx-hint sx-err">${esc(T.study.err)}</p>`;
     if (saved) h += `<p class="sx-hint" role="status">Saved to your Notes, with a link to each source.</p>`;
@@ -1638,7 +1638,7 @@ Return JSON only.`;
     const n = tu.qs.length;
     if (tu.i >= n) {
       const right = tu.ans.filter(a => a && a.correct).length, left = tu.free ? quizLeft() : Infinity;
-      return `<div class="sx-ans sx-tutor">${top("Finished")}<p class="sx-tscore"><b>You got ${right} of ${n} right.</b> ${right === n ? "Nicely done." : "Quiz Me Again for new questions, or save these to practice later."}</p>${left === Infinity ? "" : `<p class="mini sx-tfree">${left ? `${left} free Quiz Me session${left === 1 ? "" : "s"} left this week.` : "That was your last free Quiz Me this week. More on Monday."}</p>`}<div class="sx-ans-btns"><button type="button" class="btn small primary" data-sx="tq-save">Save as Practice Quiz</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${tu.ti}">${AI_ICON} Quiz Me Again</button><button type="button" class="btn small" data-sx="tutor-end">Back to the Answer</button></div></div>`;
+      return `<div class="sx-ans sx-tutor">${top("Finished")}<p class="sx-tscore"><b>You got ${right} of ${n} right.</b> ${right === n ? "Nicely done." : "Quiz Me Again for new questions, or save these to practice later."}</p>${left === Infinity ? "" : `<p class="mini sx-tfree">${left ? `${left} free Quiz Me session${left === 1 ? "" : "s"} left until ${esc(PLAN.runsBack("quiz"))}.` : `That was your last free Quiz Me for now. More on ${esc(PLAN.runsBack("quiz"))}.`}</p>`}<div class="sx-ans-btns"><button type="button" class="btn small primary" data-sx="tq-save">Save as Practice Quiz</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${tu.ti}">${AI_ICON} Quiz Me Again</button><button type="button" class="btn small" data-sx="tutor-end">Back to the Answer</button></div></div>`;
     }
     const q = tu.qs[tu.i], a = tu.ans[tu.i], done = a && !a.checking;
     const opts = q.type === "short" ? "" : `<div class="sx-topts" role="group" aria-label="Answers">${q.options.map((o, k) => `<button type="button" class="sx-topt${done ? (q.correct[0] === k ? " ok" : a.given === k ? " no" : "") : ""}" data-sx="tq-opt" data-id="${k}"${a ? " disabled" : ""}>${esc(o)}</button>`).join("")}</div>`;

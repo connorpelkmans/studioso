@@ -24,7 +24,8 @@ window.__sbPlanObj = () => PLAN;
       free: {devices: 2, fileMB: 20, dataMB: 20, groupMembers: 5, groupMsgDays: 60, cloudBackupDays: 0},
       pro: {devices: Infinity, fileMB: 5120, dataMB: 250, groupMembers: 100, groupMsgDays: null, cloudBackupDays: 30}
     },
-    prices: {monthly: "$4.99", quarterly: "$11.99", yearly: "$39.99", trialDays: 14, checkoutTrialDays: 0},
+    // yearlyIntro (the yearly plan's first year at a lower price) only ever comes from the server's prices, never from here
+    prices: {monthly: "$4.99", quarterly: "$11.99", yearly: "$44.99", trialDays: 14, checkoutTrialDays: 0},
     checkout_url_monthly: "", checkout_url_quarterly: "", checkout_url_yearly: "", manage_url: "", site_url: "",
     app_trial: false,
     item_purchases: false,
@@ -237,7 +238,7 @@ window.__sbPlanObj = () => PLAN;
     if (!sb || !sbUser) return null;
     const uid = sbUser.id;
     try {
-      let res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime,grant_lite,promo_until,promo_lifetime,ai_included").eq("user_id", uid).maybeSingle();
+      let res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime,grant_lite,promo_until,promo_lifetime,ai_included,external_id").eq("user_id", uid).maybeSingle();
       if (res.error && /ai_included/i.test(String(res.error.message || ""))) res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime,grant_lite,promo_until,promo_lifetime").eq("user_id", uid).maybeSingle();
       if (res.error && /grant_lite/i.test(String(res.error.message || ""))) res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime,promo_until,promo_lifetime").eq("user_id", uid).maybeSingle();
       if (res.error && /promo_|column/i.test(String(res.error.message || ""))) res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime").eq("user_id", uid).maybeSingle();
@@ -245,6 +246,8 @@ window.__sbPlanObj = () => PLAN;
       let {data, error} = res;
       if (data) {
         const e = Object.assign({}, data);
+        // paid by card or in a store before (the yearly first-year price is for new subscribers): kept as yes or no, not the id
+        e.paidBefore = !!e.external_id; delete e.external_id;
         if (e.grant_lifetime && !e.grant_lite) { e.plan = "lifetime"; e.source = "lifetime"; }
         else if (!e.grant_lite && e.grant_until && ts(e.grant_until) > now() && !entActive(e)) { e.plan = "pro"; e.pro_until = e.grant_until; e.source = "promo"; }
         const paidNow = e.plan === "lifetime" || (e.plan === "pro" && (!e.pro_until || ts(e.pro_until) > now()));
@@ -301,34 +304,71 @@ window.__sbPlanObj = () => PLAN;
     toast(msg, null, [{label: o.label || "See Pro", fn: o.fn || (() => proSheet(o.reason || ""))}, tellUsBtn(msg, "idea")]);
     return true;
   }
-  /* Free runs: a free account (with its own AI key) gets a few runs a week of some Pro AI tools, so it can try them for real.
-     kind: "quiz" (Quiz Me), "teach" (Teach It Back), "rubric" (Rubric Check). The count is kept in settings, so it syncs to the
-     account's other devices like the collection previews, and starts again each Monday (local time). Pro has no count. */
-  const FREE_RUNS = 3, RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"]};
-  const runWeek = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return iso(d); };
-  function runsState(){
-    const r = state && state.settings && state.settings.freeRuns, wk = runWeek();
-    return r && typeof r === "object" && r.wk === wk ? r : {wk};
+  /* Free runs: a free account gets a taste of some Pro tools, so it can try them for real. Never more than every two weeks:
+     quiz (Quiz Me), teach (Teach It Back) and rubric (Rubric Check) use the student's own AI key; lecture is one recorded
+     (or uploaded) lecture; forecast is one exam's Exam Day Forecast a term. The counts are kept in settings, so they sync to
+     the account's other devices like the collection previews. A fortnight starts on a Monday (every other Monday from
+     RUN_EPOCH, local time); a term is SBPRO.termRange(). Pro has no count.
+     settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on]}} */
+  const RUN_RULES = {quiz: {n: 2, per: 14}, teach: {n: 2, per: 14}, rubric: {n: 1, per: 14}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}};
+  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"]};
+  // how a count reads: "2 free Quiz Me sessions", "1 free recorded lecture"
+  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"]};
+  const runWords = (kind, n) => (RUN_PHRASE[kind] || ["run", "runs"])[n === 1 ? 0 : 1];
+  const RUN_EPOCH = "2026-01-05";   // a Monday
+  // the period now: {key, ends (the first day of the next one, ISO), how ("every two weeks" / "a term")}
+  function runPeriod(kind){
+    const rule = RUN_RULES[kind] || {per: 14};
+    if (rule.per === "term") {
+      let r = null; try { r = window.SBPRO && SBPRO.termRange ? SBPRO.termRange() : null; } catch (e) { r = null; }
+      return {key: "t:" + ((r && r.from) || "x"), ends: "", how: "a term"};
+    }
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    const e = new Date(RUN_EPOCH + "T00:00:00"), wk = Math.round((d - e) / 6048e5), start = new Date(d); start.setDate(start.getDate() - (((wk % 2) + 2) % 2) * 7);
+    const end = new Date(start); end.setDate(end.getDate() + rule.per);
+    return {key: "f:" + iso(start), ends: iso(end), how: "every two weeks"};
   }
-  // how many free runs of this kind are left this week (Infinity when nothing's locked)
+  function runRec(kind){
+    const all = state && state.settings && state.settings.freeRuns, r = all && typeof all === "object" ? all[kind] : null, p = runPeriod(kind);
+    return r && typeof r === "object" && r.p === p.key ? {p: r.p, n: Number(r.n) || 0, ids: Array.isArray(r.ids) ? r.ids : []} : {p: p.key, n: 0, ids: []};
+  }
+  function saveRun(kind, rec){
+    const all = Object.assign({}, state.settings && typeof state.settings.freeRuns === "object" ? state.settings.freeRuns : {});
+    delete all.wk; Object.keys(RUN_RULES).forEach(k => { if (typeof all[k] === "number") delete all[k]; });   // the old weekly shape
+    all[kind] = rec; state.settings = Object.assign({}, state.settings, {freeRuns: all}); saveSettings();
+  }
+  // how many free runs of this kind are left in this period (Infinity when nothing's locked)
   function runsLeft(kind){
     if (!paywall() || isPro()) return Infinity;
-    return Math.max(0, FREE_RUNS - (Number(runsState()[kind]) || 0));
+    return Math.max(0, ((RUN_RULES[kind] || {}).n || 0) - runRec(kind).n);
   }
-  // count one finished run; says how many are left once it's counted (quiet: the caller says it itself, e.g. at the end of a quiz counted at its start)
-  function useRun(kind, quiet){
-    if (!paywall() || isPro() || !RUN_NAMES[kind]) return;
-    const r = Object.assign({}, runsState()); r[kind] = (Number(r[kind]) || 0) + 1;
-    state.settings = Object.assign({}, state.settings, {freeRuns: r}); saveSettings();
-    const left = runsLeft(kind), [name, one, many] = RUN_NAMES[kind];
+  // when the next free run comes: "Mon, Dec 14" or "next term"
+  function runsBack(kind){ const p = runPeriod(kind); return p.ends ? new Date(p.ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : "next term"; }
+  // whether this period's free run of this kind was spent on this thing (e.g. the exam whose forecast it unlocked)
+  const runUsedOn = (kind, id) => !!id && runRec(kind).ids.includes(String(id));
+  // count one run (id: what it was used on); says how many are left once it's counted (quiet: the caller says it itself)
+  function useRun(kind, quiet, id){
+    if (!paywall() || isPro() || !RUN_RULES[kind]) return;
+    const r = runRec(kind); r.n += 1; if (id) r.ids = r.ids.concat([String(id)]).slice(-10);
+    saveRun(kind, r);
+    const left = runsLeft(kind), name = RUN_NAMES[kind][0];
     if (quiet) return;
-    setTimeout(() => toast(left ? `${left} free ${name} ${left === 1 ? one : many} left this week` : `That was this week's last free ${name} ${one}. More on Monday.`, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
+    setTimeout(() => toast(left ? `${left} free ${runWords(kind, left)} left until ${runsBack(kind)}` : `That was your free ${runWords(kind, 1)} for now. The next one comes ${RUN_RULES[kind].per === "term" ? "next term" : "on " + runsBack(kind)}.`, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
   }
-  // the Pro sheet when this week's free runs are used up
+  // give one back (a recording thrown away in its first two minutes)
+  function refundRun(kind, id){
+    if (!paywall() || isPro() || !RUN_RULES[kind]) return;
+    const r = runRec(kind); if (!r.n) return;
+    r.n -= 1; if (id) r.ids = r.ids.filter(x => x !== String(id));
+    saveRun(kind, r);
+  }
+  // the free allowance, in words: "2 free Quiz Me sessions every two weeks"
+  function runsRule(kind){ const r = RUN_RULES[kind]; return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}` : ""; }
+  // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
-    const n = RUN_NAMES[kind] || ["This", "run", "runs"];
+    const term = (RUN_RULES[kind] || {}).per === "term";
     reviewQuiet(3);
-    proSheet(`You've used this week's ${FREE_RUNS} free ${n[0]} ${n[2]}. They're back on Monday, or get unlimited ${n[2]} with Pro. ${why || ""}`.trim());
+    proSheet(`You've used your ${runsRule(kind)}. ${term ? "The next one comes next term" : `The next one comes on ${runsBack(kind)}`}, or get unlimited ${runWords(kind, 2)} with Pro. ${why || ""}`.trim());
   }
   function redeemSheet(){
     if (!sbUser) { toast("Sign in first, then redeem your code."); if (typeof sbAsk === "function") sbAsk(); return; }
@@ -826,7 +866,7 @@ window.__sbPlanObj = () => PLAN;
   function statusLine(){
     const e = ent();
     if (!paywall()) return {title: "Everything Is Unlocked Right Now", sub: "Studyboard is in early access, so every theme and feature is yours to use. Pro will add the extras below later."};
-    if (!paid()) return {title: "You're on the Free Plan", sub: "The whole planner is free, forever. Pro adds room to grow and every style in the shop."};
+    if (!paid()) return {title: "You're on the Free Plan", sub: "The whole planner is free, forever. Pro adds built-in AI, exam tools, PDF and lecture tools, and every style in the shop."};
     const THANKS = "You're on Pro. Thank you for supporting Studyboard!";
     if (!e) return {title: THANKS, sub: ""};
     if (e.plan === "lifetime") return {title: THANKS, sub: e.source === "lifetime" ? "Pro was granted to your account for good." : "Pro is yours for good."};
@@ -847,11 +887,19 @@ window.__sbPlanObj = () => PLAN;
   // (see PRO-PLANS-GUIDE.md)
   const qPrice = () => route() === "store" ? cfg.prices.storeQuarterly : cfg.prices.quarterly;
   const quarterlyOn = () => typeof qPrice() === "string" && !!qPrice();
-  const cardTrialOk = () => { const e = ent(); return +cfg.prices.checkoutTrialDays > 0 && !(e && (e.trial_until || e.source === "stripe" || e.external_id)); };
+  const cardTrialOk = () => { const e = ent(); return +cfg.prices.checkoutTrialDays > 0 && !(e && (e.trial_until || e.source === "stripe" || e.paidBefore)); };
   const trialDaysShown = () => route() === "store" ? +(cfg.prices.storeTrialDays != null ? cfg.prices.storeTrialDays : cfg.prices.trialDays) || 0 : cardTrialOk() ? +cfg.prices.checkoutTrialDays : 0;
+  /* The yearly plan's first year at a lower price (prices.yearlyIntro, e.g. "$39.99"; the regular price, prices.yearly, renews).
+     Website checkout only, for an account that has never paid by card or in a store: the same rule create-checkout uses to add
+     the Stripe coupon (STRIPE_COUPON_YEARLY_INTRO), so what's shown is what's charged. The store apps show the regular price. */
+  const yearlyIntro = () => {
+    const pi = cfg.prices.yearlyIntro, e = ent(), a = price(pi), b = price(cfg.prices.yearly);
+    if (route() === "store" || typeof pi !== "string" || !pi || !a || !b || a >= b) return "";
+    return e && (e.paidBefore || e.source === "stripe" || e.source === "revenuecat") ? "" : pi;
+  };
   function renewalText(pr, trial){
-    const store = route() === "store", t = trialDaysShown();
-    const head = `Studyboard Pro is an auto-renewing subscription: ${pr.monthly} per month${quarterlyOn() ? `, ${qPrice()} every 3 months` : ""} or ${pr.yearly} per year${t ? `, after a ${t}-day free trial` : ""}.`;
+    const store = route() === "store", t = trialDaysShown(), yi = yearlyIntro();
+    const head = `Studyboard Pro is an auto-renewing subscription: ${pr.monthly} per month${quarterlyOn() ? `, ${qPrice()} every 3 months` : ""} or ${yi ? `${yi} for the first year, then ${pr.yearly} per year` : `${pr.yearly} per year`}${t ? `, after a ${t}-day free trial` : ""}.`;
     // in the iPhone app for a United States account: the checkout is on the website, said before they tap
     const outside = !store && nativeStore() ? "You'll check out securely on the Studyboard website, and Pro turns on here by itself. " : "";
     const plus = plusOn() ? ` Studyboard Plus is an auto-renewing subscription: ${plusPrice()} per month.` : "";
@@ -860,18 +908,20 @@ window.__sbPlanObj = () => PLAN;
   function priceButtons(){
     if (regionOff()) return `<p class="plan-fine mini">${esc(REGION_OFF_MSG)}</p>`;
     if (nativeBuyOff()) return `<p class="plan-fine mini">Buying Pro in the app isn't available in this build yet.</p>`;
-    const pr = cfg.prices, m = price(pr.monthly), y = price(pr.yearly), qm = quarterlyOn() ? price(qPrice()) : null;
+    const pr = cfg.prices, yi = yearlyIntro(), m = price(pr.monthly), y = price(yi || pr.yearly), qm = quarterlyOn() ? price(qPrice()) : null;
     const save = m && y && y < m * 12 ? Math.round((1 - y / (m * 12)) * 100) : 0;
     const per = (amt, months, s) => amt ? `${String(s).replace(/[\d.,]+/, (amt / months).toFixed(2))} a month` : "";
     const trial = trialDaysShown() ? `${trialDaysShown()}-Day Free Trial` : "";
     // one plan is picked from the start (Yearly, the best value), and one clear button buys it; tapping a tile only picks it
     const ids = ["monthly"].concat(qm ? ["quarterly"] : [], ["yearly"]), pick = ids.includes(P.pick) ? P.pick : "yearly";
-    const NAME = {monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly"}, AMT = {monthly: pr.monthly, quarterly: qPrice(), yearly: pr.yearly};
+    const NAME = {monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly"}, AMT = {monthly: pr.monthly, quarterly: qPrice(), yearly: yi ? `${yi} for the first year` : pr.yearly};
     const tile = (id, cls, inner) => `<button type="button" class="plan-price${cls}" data-act="plan-pick" data-id="${id}" role="radio" aria-checked="${pick === id}">${inner}</button>`;
     return `<div class="plan-prices${qm ? " three" : ""}" role="radiogroup" aria-label="Choose a plan">
         ${tile("monthly", "", `<span class="pp-name">Monthly</span><span class="pp-amt">${esc(pr.monthly)}<small> / month</small></span>${trial ? `<span class="pp-sub">${esc(trial)}</span>` : ""}`)}
         ${qm ? tile("quarterly", "", `<span class="pp-name">Quarterly</span><span class="pp-amt">${esc(qPrice())}<small> / 3 months</small></span><span class="pp-sub">${esc(["Renews every 3 months", trial, "About " + per(qm, 3, qPrice())].filter(Boolean).join(" · "))}</span>`) : ""}
-        ${tile("yearly", " best", `${save ? `<span class="pp-flag">Save ${save}%</span>` : ""}<span class="pp-name">Yearly</span><span class="pp-amt">${esc(pr.yearly)}<small> / year</small></span><span class="pp-sub">${esc([trial, y && "Just " + per(y, 12, pr.yearly)].filter(Boolean).join(" · "))}</span>`)}
+        ${tile("yearly", " best", yi
+          ? `${save ? `<span class="pp-flag">Save ${save}%</span>` : ""}<span class="pp-name">Yearly</span><span class="pp-was"><s aria-label="Regular price ${esc(pr.yearly)} a year">${esc(pr.yearly)}</s> First year</span><span class="pp-amt">${esc(yi)}<small> / first year</small></span><span class="pp-sub">${esc([trial, "Just " + per(y, 12, yi), `then ${pr.yearly} a year`].filter(Boolean).join(" · "))}</span>`
+          : `${save ? `<span class="pp-flag">Save ${save}%</span>` : ""}<span class="pp-name">Yearly</span><span class="pp-amt">${esc(pr.yearly)}<small> / year</small></span><span class="pp-sub">${esc([trial, y && "Just " + per(y, 12, pr.yearly)].filter(Boolean).join(" · "))}</span>`)}
       </div>
       <button type="button" class="btn primary plan-go" data-act="plan-buy" data-id="${pick}">${trial ? "Start Free Trial" : "Get Pro"} · ${esc(NAME[pick])}, ${esc(AMT[pick])}</button>
       <p class="plan-fine mini">${trial ? `Try Pro free for ${trialDaysShown()} days. Cancel any time before it ends and you won't be charged.` : "Cancel any time. You keep Pro until the end of the time you paid for."}${cfg.app_trial && sbUser && !(ent() && ent().trial_until) ? ` <button type="button" class="link-btn" data-act="plan-trial">Try It Without a Card</button>` : ""}${sbUser ? ` <button type="button" class="link-btn" data-act="plan-devices">Your Devices</button>` : ""}</p>
@@ -902,16 +952,16 @@ window.__sbPlanObj = () => PLAN;
         ${window.SBEARLY ? SBEARLY.sheetHtml() : ""}
         ${pro ? `<div class="plan-actions"><button type="button" class="btn primary" data-act="plan-manage">Manage Plan</button>${cancelable() ? `<button type="button" class="btn" data-act="plan-cancel">Cancel Subscription</button>` : ""}<button type="button" class="btn" data-act="plan-devices">Your Devices</button></div>${usageHtml}` : ""}
         ${noAcct ? `<div class="plan-gift"><span class="plan-gift-ic" aria-hidden="true">🎁</span><span><b>Create a Free Account to Get Two Weeks of Pro</b><span class="mini">Every Pro theme and feature for 14 days (Studyboard AI Pro comes with a paid plan). No card needed, and everything you make stays when the two weeks end.</span></span><button type="button" class="btn primary" data-act="plan-signup">Create a Free Account</button></div>` : ""}
+        ${!pro && window.SBPRO && SBPRO.reasonsHtml ? SBPRO.reasonsHtml() : ""}
         ${paywall() ? `<p class="plan-state mini" role="status"><b>Plan:</b> ${esc(planLabel())}</p>` : ""}
         ${paywall() && !pro ? priceButtons() + webAltHtml() : ""}
         ${paywall() && pro && plusNow() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">You're on Studyboard Plus, which doesn't include Studyboard AI Pro. Switch to a Pro plan in Manage Plan to add it; the change is prorated.</p><p><button type="button" class="btn small" data-act="plan-manage">Switch to Pro</button></p></div>` : ""}
         ${paywall() && pro && !aiIncluded() && !plusNow() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">${esc(trialing(ent()) && (ent() || {}).source === "welcome" ? "Studyboard AI Pro isn't part of the free weeks. Subscribe to Pro to get it now." : "Your Pro was granted, so it doesn't include Studyboard AI Pro. Subscribe to Pro to add it. You keep everything you have now.")}</p></div>${priceButtons()}${webAltHtml()}` : ""}
-        <div class="plan-compare" role="table" aria-label="Free and Pro">
+        <p class="plan-free mini">${IC.check}<span>Always free: Board, Due Dates, Schedule, Focus, notes (with photos), flashcards, grades, reminders, PDF reading and highlights, Term Recap, Brightspace, Canvas and Blackboard sync, and AI with your own key.</span></p>
+        ${(cmp => window.SBPRO ? SBPRO.sheetHtml(pro || !paywall(), cmp) : cmp)(`<div class="plan-compare" role="table" aria-label="Free and Pro">
           <div class="pc-row pc-head" role="row"><span role="columnheader"></span><span role="columnheader">Free</span><span role="columnheader" class="pc-pro">${PRO_BADGE}</span></div>
           ${rows.map(([k, f, p]) => `<div class="pc-row" role="row"><span role="rowheader">${esc(k)}</span><span role="cell">${esc(f)}</span><span role="cell" class="pc-pro">${esc(p)}</span></div>`).join("")}
-        </div>
-        ${window.SBPRO ? SBPRO.sheetHtml(pro || !paywall()) : ""}
-        <p class="plan-free mini">${IC.check}<span>Always free: Board, Due Dates, Schedule, Focus, notes, flashcards, grades, reminders, Brightspace, Canvas and Blackboard sync, and AI with your own key.</span></p>
+        </div>`)}
         ${pro ? "" : usageHtml}
       </div>
       <div class="sheet-foot">${paywall() && !nativeBuyOff() ? `<button type="button" class="btn" data-act="plan-restore">Restore Purchases</button>` : ""}${paywall() && sbUser && !inPreview() ? `<button type="button" class="btn" data-act="plan-code">Redeem a Code</button>` : ""}${paywall() && !pro && P.awaiting ? `<button type="button" class="btn" data-act="plan-refresh">I've Purchased: Refresh</button>` : ""}${!paywall() && sbUser ? `<button type="button" class="btn" data-act="plan-devices">Your Devices</button>` : ""}<span class="spacer"></span><button type="button" class="btn ${pro || !paywall() ? "primary" : ""}" data-act="close">${pro || !paywall() ? "Done" : "Maybe Later"}</button></div></div>`);
@@ -1032,13 +1082,13 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
-    limitNote, runsLeft, useRun, runsGone, FREE_RUNS, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
     fmtMB
   };
-  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
+  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, useRun, refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
 })();
 
 

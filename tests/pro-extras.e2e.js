@@ -79,7 +79,7 @@ function SEED(){
 
     await act(page, "plan-open"); await page.waitForTimeout(400);
     const sheet = await page.locator(".plan-sheet").textContent();
-    ok(/Show All Pro Features/.test(sheet) && /Insights/.test(sheet) && /Term Recap/.test(sheet), "the Pro sheet lists what Pro adds");
+    ok(/Show All/.test(sheet) && /Insights/.test(sheet) && /Term Recap/.test(sheet), "the Pro sheet lists what Pro adds (Term Recap among the free things)");
     ok(/Try New Features First/.test(sheet) && /Show My Badge in Groups/.test(sheet), "early access and the supporter badge are offered");
     await page.click('[data-act="pro-early"]'); await page.waitForTimeout(250);
     ok(await page.evaluate(() => JSON.parse(localStorage.getItem("coursework:v2")).settings.early === true), "early access is saved in settings");
@@ -174,15 +174,18 @@ function SEED(){
 
     // Free plan (enforcement on, not Pro)
     const p3 = await open(await mkCtx(seed2, true));
-    // Term Recap on the free plan: the card shows, the first slide is the student's own and clear, the rest are a peek
+    // Term Recap is free on every plan: every card, Save as Image ("Made with Studyboard"), and a line to Insights (PRO on free)
     ok(await p3.locator(".pro-recap-card").count() === 1, "free: the term recap card shows on Today's Plan too");
     await p3.click('.pro-recap-card [data-act="pro-recap-open"]'); await p3.waitForTimeout(400);
-    ok(await p3.locator(".pro-recap .prc-slide").count() === 1 && await p3.locator(".pro-recap .pro-peek").count() === 0 && await p3.locator('.pro-recap [data-act="pro-recap-img"]:not([hidden])').count() === 1, "free: the first recap card is clear, and can be saved as an image");
-    await p3.click('.pro-recap [data-act="pro-recap-step"][data-id="1"]'); await p3.waitForTimeout(300);
-    ok(await p3.locator(".pro-recap .pro-peek .pro-peek-in[inert][aria-hidden=\"true\"] .prc-slide").count() === 1 && await p3.locator('.pro-recap [data-act="pro-recap-img"][hidden]').count() === 1, "free: the next card is the real one, blurred and inert, and can't be saved");
-    ok(/more card/.test(await p3.textContent(".pro-recap .pro-peek-cta")), "free: the peek says how many more cards there are");
-    await p3.click('.pro-recap [data-act="pro-peek"]'); await p3.waitForTimeout(400);
-    ok(await p3.locator(".plan-sheet").count() === 1 && /Term Recap is part of Studyboard Pro/.test(await p3.textContent(".plan-sheet")), "free: See My Whole Recap opens the Pro sheet with the reason");
+    const nSlides = await p3.locator(".pro-recap .prc-dots i").count();
+    for (let i = 1; i < nSlides; i++) { await p3.click('.pro-recap [data-act="pro-recap-step"][data-id="1"]'); await p3.waitForTimeout(150); }
+    ok(nSlides >= 2 && await p3.locator(".pro-recap .prc-slide").count() === 1 && await p3.locator(".pro-recap .pro-peek").count() === 0 && await p3.locator('.pro-recap [data-act="pro-recap-img"]:not([hidden])').count() === 1, "free: every recap card is clear, to the last, and can be saved as an image");
+    ok(await p3.locator('.pro-recap .prc-ins[data-act="pro-ins-open"] .pro-badge').count() === 1 && /See what drove your grades with Insights/.test(await p3.textContent(".pro-recap .prc-ins")), "free: the recap links to Insights, tagged PRO");
+    const madeWith = await p3.evaluate(() => new Promise(res => { const orig = CanvasRenderingContext2D.prototype.fillText, seen = []; CanvasRenderingContext2D.prototype.fillText = function (t) { seen.push(String(t)); return orig.apply(this, arguments); };
+      document.querySelector('.pro-recap [data-act="pro-recap-img"]').click(); setTimeout(() => { CanvasRenderingContext2D.prototype.fillText = orig; res(seen); }, 300); }));
+    ok(madeWith.includes("Made with Studyboard"), "free: the saved image says Made with Studyboard");
+    await p3.click('.pro-recap .prc-ins'); await p3.waitForTimeout(400);
+    ok(await p3.locator(".pro-ins-body").count() === 1, "free: the Insights line opens Insights (its preview on free)");
     await p3.keyboard.press("Escape"); await p3.waitForTimeout(300);
     await act(p3, "wkr-open"); await p3.waitForTimeout(400);
     ok(await p3.locator('.wkr-sheet [data-act="pro-ins-open"] .pro-badge').count() === 1, "free: Weekly Review has See All Insights with a PRO badge");
@@ -224,7 +227,7 @@ function SEED(){
     await p3.evaluate(() => document.querySelector('.pro-dk-body [data-act="pro-dk-sched"][data-id="classic"]').click()); await p3.waitForTimeout(300);
     ok(await p3.evaluate(() => JSON.parse(localStorage.getItem("coursework:v2") || "{}")) && await p3.locator('.pro-dk-body [data-act="pro-dk-sched"][data-id="classic"][aria-pressed="true"]').count() === 1, "free: a deck can be switched to Classic");
     await p3.keyboard.press("Escape"); await p3.waitForTimeout(200);
-    for (const t of ["courses", "timeline", "schedule"]) { await p3.evaluate(t => { const b = document.querySelector(`nav.tabs [data-tab="${t}"]`); if (b) b.click(); }, t); await p3.waitForTimeout(300); ok(await p3.locator('.pro-tab-btn:not([data-act="pro-ins-open"])').count() === 0 && (t !== "courses" || await p3.locator('.pro-tab-btn[data-act="pro-ins-open"] .pro-badge').count() === 1), `free: ${t === "courses" ? "only Insights, tagged PRO," : "no Pro buttons"} on ${t}`); }
+    for (const t of ["courses", "timeline", "schedule"]) { await p3.evaluate(t => { const b = document.querySelector(`nav.tabs [data-tab="${t}"]`); if (b) b.click(); }, t); await p3.waitForTimeout(300); ok(await p3.locator('.pro-tab-btn:not([data-act="pro-ins-open"]):not([data-act="pro-recap-open"])').count() === 0 && (t !== "courses" || await p3.locator('.pro-tab-btn[data-act="pro-ins-open"] .pro-badge').count() === 1), `free: ${t === "courses" ? "only Insights, tagged PRO," : "no Pro buttons"} on ${t}`); }
     // Focus History on the free plan: with focus time logged, a link in the timer (PRO) to the student's own history as a peek
     {
       const has = await p3.evaluate(() => window.SBPRO.historyData("term").total > 0);

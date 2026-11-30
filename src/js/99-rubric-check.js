@@ -97,7 +97,7 @@ const RBC = (() => {
 /*RUBRIC-END*/
 
 const PRO_WHY = "Rubric Check is part of Studyboard Pro: see which rubric criteria your draft misses before you submit.";
-// free plan: a few checks a week with the student's own AI key (PLAN.runsLeft)
+// free plan: one check every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
 const locked = () => !!(window.SBPRO && SBPRO.locked());
 const left = () => { try { return PLAN.runsLeft("rubric"); } catch (e) { return 0; } };
 const LMS_F = ["cv", "bs", "bb", "md", "sg", "gc"];

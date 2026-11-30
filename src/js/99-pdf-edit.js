@@ -2550,6 +2550,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   }
   hook("act", (act, el, id) => {
     if (!act.startsWith("pde-")) return false;
+    // free plan: reading and highlighting are free; editing a PDF is Pro (the reader doesn't draw Edit on free, this catches the rest)
+    if ((act === "pde-edit" || act === "pde-mode") && P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Editing PDFs is part of Studyboard Pro: retype text, fill and sign forms, add pages, and the rest of the PDF tools. Reading and highlighting are free."); return true; }
     if (act === "pde-edit") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id), 0); return true; }
     if (act === "pde-scan") { if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Scan to PDF is part of Studyboard Pro: photos of your pages, straightened into one PDF."); } else scanOpen(null); return true; }
     const S = session(); if (!S) return true;

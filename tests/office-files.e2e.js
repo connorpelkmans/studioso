@@ -53,19 +53,22 @@ const cachePut = (page, list) => page.evaluate(list => new Promise((res, rej) =>
     /* Free plan */
     const {ctx, page} = await open(free);
     ok(await page.locator('.frow[data-fid="fd"] .ficon.k-doc').count() === 1 && await page.locator('.frow[data-fid="fp"] .ficon.k-slides').count() === 1, "Word and PowerPoint files get their own icons");
-    ok(await page.locator('.frow[data-fid="fd"] .f-acts [data-act="f-preview"]').count() === 1, "a Word file has Preview in its row");
-    await page.click('.frow[data-fid="fd"] .f-acts [data-act="f-preview"]');
+    // reading (and highlighting) Office files is free, so the row offers the reader; the plain Preview is still drawn the same way
+    ok(await page.locator('.frow[data-fid="fd"] [data-act="pdr-open"]').count() >= 1, "a Word file can be read on the free plan");
+    // the plain Preview shows where the reader isn't available: stand that in by hiding canRead while it opens
+    const pvOpen = id => page.evaluate(id => { const cr = SBPRO.canRead; SBPRO.canRead = () => false; setTimeout(() => { SBPRO.canRead = cr; }, 50); const b = document.createElement("button"); b.dataset.act = "f-preview"; b.dataset.id = id; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, id);
+    await pvOpen("fd");
     await page.waitForSelector("#ofvBody .ofv-page .ofc-page", {timeout: 15000});
     const pv = await page.evaluate(() => ({pages: document.querySelectorAll("#ofvBody .ofv-page").length, text: document.querySelector("#ofvBody").innerText, cap: document.querySelector("#ofvBody figcaption").textContent,
       fits: [...document.querySelectorAll("#ofvBody .ofv-frame")].every(f => f.getBoundingClientRect().width <= document.querySelector("#ofvBody").clientWidth)}));
     ok(pv.pages >= 1 && pv.text.length > 40 && /Page 1/.test(pv.cap), "Preview draws the document's pages, labelled: " + pv.pages + " pages");
     ok(pv.fits, "each page is scaled to fit the sheet");
-    ok(await page.locator('.ofv-sheet [data-act="pdr-open"]').count() === 1, "Preview offers highlighting (Pro)");
+    ok(await page.locator('.ofv-sheet [data-act="pdr-open"]').count() === 1, "Preview offers the reader, for highlighting");
     await page.screenshot({path: path.join(shots, "preview-docx.png")});
     await page.click('.ofv-sheet [data-act="pdr-open"]'); await page.waitForTimeout(400);
-    ok(await page.evaluate(() => !!document.querySelector("dialog .plan-sheet")), "on the free plan that opens the Pro sheet");
-    await page.evaluate(() => document.querySelector("dialog").close()); await page.waitForTimeout(150);
-    await page.click('.frow[data-fid="fp"] .f-acts [data-act="f-preview"]');
+    ok(await page.evaluate(() => !document.querySelector("dialog .plan-sheet") && !!document.querySelector(".pdr-sheet[data-free]")), "on the free plan that opens the reader (reading and highlighting are free)");
+    await page.evaluate(() => document.querySelector("dialog").close()); await page.waitForTimeout(300);
+    await pvOpen("fp");
     await page.waitForSelector("#ofvBody .ofc-pptx", {timeout: 15000});
     ok(/Slide 1/.test(await page.locator("#ofvBody figcaption").first().textContent()), "slides are labelled as slides");
     await page.screenshot({path: path.join(shots, "preview-pptx.png")});

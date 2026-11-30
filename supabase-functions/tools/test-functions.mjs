@@ -470,6 +470,30 @@ await test("checkout: yearly price, no second trial, reuses the stored customer"
   const s = parse(stripeBodies.find(b => b[0] === "session")[1]);
   assert.equal(s["line_items[0][price]"], "price_YEAR1"); assert.equal(s.customer, "cus_have"); assert.ok(!("subscription_data[trial_period_days]" in s));
 });
+await test("checkout: yearly first year at the intro price: the coupon for a new subscriber, promo codes otherwise", async () => {
+  const intro = { trialDays: 7, checkoutTrialDays: 0, yearly: "$44.99", yearlyIntro: "$39.99" };
+  const fresh = coDeps({ prices: intro, env: { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" } });
+  assert.equal((await co.handle(coReq({ plan: "yearly" }), fresh.deps)).status, 200);
+  const s = parse(fresh.stripeBodies.find(b => b[0] === "session")[1]);
+  assert.equal(s["line_items[0][price]"], "price_YEAR1"); assert.equal(s["discounts[0][coupon]"], "YEAR1_INTRO"); assert.ok(!("allow_promotion_codes" in s), "a coupon and promo codes can't both be on a session");
+  // monthly never gets it
+  const m = coDeps({ prices: intro, env: { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" } }); await co.handle(coReq({ plan: "monthly" }), m.deps);
+  const sm = parse(m.stripeBodies.find(b => b[0] === "session")[1]); assert.ok(!("discounts[0][coupon]" in sm)); assert.equal(sm.allow_promotion_codes, "true");
+  // someone who has paid before (by card or in a store) renews at the regular price, with promo codes as usual
+  for (const ent of [{ plan: "free", source: "stripe", external_id: "cus_old" }, { plan: "free", source: "code", external_id: "rc_user" }, { plan: "free", source: "revenuecat" }]) {
+    const old = coDeps({ prices: intro, ent, env: { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" } }); assert.equal((await co.handle(coReq({ plan: "yearly" }), old.deps)).status, 200);
+    const so = parse(old.stripeBodies.find(b => b[0] === "session")[1]); assert.ok(!("discounts[0][coupon]" in so), "paid before: " + JSON.stringify(ent)); assert.equal(so.allow_promotion_codes, "true");
+  }
+  // the free weeks don't count as paying
+  const wk = coDeps({ prices: intro, ent: { plan: "pro", source: "welcome", trial_until: "2099-01-01T00:00:00Z" }, env: { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" } }); await co.handle(coReq({ plan: "yearly" }), wk.deps);
+  assert.equal(parse(wk.stripeBodies.find(b => b[0] === "session")[1])["discounts[0][coupon]"], "YEAR1_INTRO");
+  // the app shows the intro price but the coupon secret is missing: no checkout at a higher price than shown
+  const miss = coDeps({ prices: intro }); assert.equal((await co.handle(coReq({ plan: "yearly" }), miss.deps)).status, 500);
+  assert.ok(!miss.stripeBodies.some(b => b[0] === "session"));
+  // without yearlyIntro in the prices, the secret alone does nothing
+  const off = coDeps({ env: { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" } }); await co.handle(coReq({ plan: "yearly" }), off.deps);
+  assert.ok(!("discounts[0][coupon]" in parse(off.stripeBodies.find(b => b[0] === "session")[1])));
+});
 await test("checkout: no second trial for an email whose deleted account already had one (studyboard_trial_uses)", async () => {
   const used = coDeps({ trialUsed: true });
   assert.equal((await co.handle(coReq({ plan: "monthly" }), used.deps)).status, 200);

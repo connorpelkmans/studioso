@@ -1833,6 +1833,7 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 .pp-fc-why{margin:0;font-size:.9rem;color:var(--muted)}
 .pp-fc-tip{margin:0;padding:8px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font-size:.92rem}
 .pp-fc-next{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0}
+.pp-fc-btns{display:flex;gap:8px;flex-wrap:wrap}
 .pp-fc-next > span{flex:1;min-width:10em}
 .pp-bar.big{height:12px}
 /* Exam Prep: plan it for me, or make my own */

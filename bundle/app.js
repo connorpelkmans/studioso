@@ -28749,7 +28749,8 @@ window.__sbPlanObj = () => PLAN;
       free: {devices: 2, fileMB: 20, dataMB: 20, groupMembers: 5, groupMsgDays: 60, cloudBackupDays: 0},
       pro: {devices: Infinity, fileMB: 5120, dataMB: 250, groupMembers: 100, groupMsgDays: null, cloudBackupDays: 30}
     },
-    prices: {monthly: "$4.99", quarterly: "$11.99", yearly: "$39.99", trialDays: 14, checkoutTrialDays: 0},
+    // yearlyIntro (the yearly plan's first year at a lower price) only ever comes from the server's prices, never from here
+    prices: {monthly: "$4.99", quarterly: "$11.99", yearly: "$44.99", trialDays: 14, checkoutTrialDays: 0},
     checkout_url_monthly: "", checkout_url_quarterly: "", checkout_url_yearly: "", manage_url: "", site_url: "",
     app_trial: false,
     item_purchases: false,
@@ -28962,7 +28963,7 @@ window.__sbPlanObj = () => PLAN;
     if (!sb || !sbUser) return null;
     const uid = sbUser.id;
     try {
-      let res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime,grant_lite,promo_until,promo_lifetime,ai_included").eq("user_id", uid).maybeSingle();
+      let res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime,grant_lite,promo_until,promo_lifetime,ai_included,external_id").eq("user_id", uid).maybeSingle();
       if (res.error && /ai_included/i.test(String(res.error.message || ""))) res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime,grant_lite,promo_until,promo_lifetime").eq("user_id", uid).maybeSingle();
       if (res.error && /grant_lite/i.test(String(res.error.message || ""))) res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime,promo_until,promo_lifetime").eq("user_id", uid).maybeSingle();
       if (res.error && /promo_|column/i.test(String(res.error.message || ""))) res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime").eq("user_id", uid).maybeSingle();
@@ -28970,6 +28971,8 @@ window.__sbPlanObj = () => PLAN;
       let {data, error} = res;
       if (data) {
         const e = Object.assign({}, data);
+        // paid by card or in a store before (the yearly first-year price is for new subscribers): kept as yes or no, not the id
+        e.paidBefore = !!e.external_id; delete e.external_id;
         if (e.grant_lifetime && !e.grant_lite) { e.plan = "lifetime"; e.source = "lifetime"; }
         else if (!e.grant_lite && e.grant_until && ts(e.grant_until) > now() && !entActive(e)) { e.plan = "pro"; e.pro_until = e.grant_until; e.source = "promo"; }
         const paidNow = e.plan === "lifetime" || (e.plan === "pro" && (!e.pro_until || ts(e.pro_until) > now()));
@@ -29026,34 +29029,71 @@ window.__sbPlanObj = () => PLAN;
     toast(msg, null, [{label: o.label || "See Pro", fn: o.fn || (() => proSheet(o.reason || ""))}, tellUsBtn(msg, "idea")]);
     return true;
   }
-  /* Free runs: a free account (with its own AI key) gets a few runs a week of some Pro AI tools, so it can try them for real.
-     kind: "quiz" (Quiz Me), "teach" (Teach It Back), "rubric" (Rubric Check). The count is kept in settings, so it syncs to the
-     account's other devices like the collection previews, and starts again each Monday (local time). Pro has no count. */
-  const FREE_RUNS = 3, RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"]};
-  const runWeek = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return iso(d); };
-  function runsState(){
-    const r = state && state.settings && state.settings.freeRuns, wk = runWeek();
-    return r && typeof r === "object" && r.wk === wk ? r : {wk};
+  /* Free runs: a free account gets a taste of some Pro tools, so it can try them for real. Never more than every two weeks:
+     quiz (Quiz Me), teach (Teach It Back) and rubric (Rubric Check) use the student's own AI key; lecture is one recorded
+     (or uploaded) lecture; forecast is one exam's Exam Day Forecast a term. The counts are kept in settings, so they sync to
+     the account's other devices like the collection previews. A fortnight starts on a Monday (every other Monday from
+     RUN_EPOCH, local time); a term is SBPRO.termRange(). Pro has no count.
+     settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on]}} */
+  const RUN_RULES = {quiz: {n: 2, per: 14}, teach: {n: 2, per: 14}, rubric: {n: 1, per: 14}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}};
+  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"]};
+  // how a count reads: "2 free Quiz Me sessions", "1 free recorded lecture"
+  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"]};
+  const runWords = (kind, n) => (RUN_PHRASE[kind] || ["run", "runs"])[n === 1 ? 0 : 1];
+  const RUN_EPOCH = "2026-01-05";   // a Monday
+  // the period now: {key, ends (the first day of the next one, ISO), how ("every two weeks" / "a term")}
+  function runPeriod(kind){
+    const rule = RUN_RULES[kind] || {per: 14};
+    if (rule.per === "term") {
+      let r = null; try { r = window.SBPRO && SBPRO.termRange ? SBPRO.termRange() : null; } catch (e) { r = null; }
+      return {key: "t:" + ((r && r.from) || "x"), ends: "", how: "a term"};
+    }
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    const e = new Date(RUN_EPOCH + "T00:00:00"), wk = Math.round((d - e) / 6048e5), start = new Date(d); start.setDate(start.getDate() - (((wk % 2) + 2) % 2) * 7);
+    const end = new Date(start); end.setDate(end.getDate() + rule.per);
+    return {key: "f:" + iso(start), ends: iso(end), how: "every two weeks"};
   }
-  // how many free runs of this kind are left this week (Infinity when nothing's locked)
+  function runRec(kind){
+    const all = state && state.settings && state.settings.freeRuns, r = all && typeof all === "object" ? all[kind] : null, p = runPeriod(kind);
+    return r && typeof r === "object" && r.p === p.key ? {p: r.p, n: Number(r.n) || 0, ids: Array.isArray(r.ids) ? r.ids : []} : {p: p.key, n: 0, ids: []};
+  }
+  function saveRun(kind, rec){
+    const all = Object.assign({}, state.settings && typeof state.settings.freeRuns === "object" ? state.settings.freeRuns : {});
+    delete all.wk; Object.keys(RUN_RULES).forEach(k => { if (typeof all[k] === "number") delete all[k]; });   // the old weekly shape
+    all[kind] = rec; state.settings = Object.assign({}, state.settings, {freeRuns: all}); saveSettings();
+  }
+  // how many free runs of this kind are left in this period (Infinity when nothing's locked)
   function runsLeft(kind){
     if (!paywall() || isPro()) return Infinity;
-    return Math.max(0, FREE_RUNS - (Number(runsState()[kind]) || 0));
+    return Math.max(0, ((RUN_RULES[kind] || {}).n || 0) - runRec(kind).n);
   }
-  // count one finished run; says how many are left once it's counted (quiet: the caller says it itself, e.g. at the end of a quiz counted at its start)
-  function useRun(kind, quiet){
-    if (!paywall() || isPro() || !RUN_NAMES[kind]) return;
-    const r = Object.assign({}, runsState()); r[kind] = (Number(r[kind]) || 0) + 1;
-    state.settings = Object.assign({}, state.settings, {freeRuns: r}); saveSettings();
-    const left = runsLeft(kind), [name, one, many] = RUN_NAMES[kind];
+  // when the next free run comes: "Mon, Dec 14" or "next term"
+  function runsBack(kind){ const p = runPeriod(kind); return p.ends ? new Date(p.ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : "next term"; }
+  // whether this period's free run of this kind was spent on this thing (e.g. the exam whose forecast it unlocked)
+  const runUsedOn = (kind, id) => !!id && runRec(kind).ids.includes(String(id));
+  // count one run (id: what it was used on); says how many are left once it's counted (quiet: the caller says it itself)
+  function useRun(kind, quiet, id){
+    if (!paywall() || isPro() || !RUN_RULES[kind]) return;
+    const r = runRec(kind); r.n += 1; if (id) r.ids = r.ids.concat([String(id)]).slice(-10);
+    saveRun(kind, r);
+    const left = runsLeft(kind), name = RUN_NAMES[kind][0];
     if (quiet) return;
-    setTimeout(() => toast(left ? `${left} free ${name} ${left === 1 ? one : many} left this week` : `That was this week's last free ${name} ${one}. More on Monday.`, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
+    setTimeout(() => toast(left ? `${left} free ${runWords(kind, left)} left until ${runsBack(kind)}` : `That was your free ${runWords(kind, 1)} for now. The next one comes ${RUN_RULES[kind].per === "term" ? "next term" : "on " + runsBack(kind)}.`, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
   }
-  // the Pro sheet when this week's free runs are used up
+  // give one back (a recording thrown away in its first two minutes)
+  function refundRun(kind, id){
+    if (!paywall() || isPro() || !RUN_RULES[kind]) return;
+    const r = runRec(kind); if (!r.n) return;
+    r.n -= 1; if (id) r.ids = r.ids.filter(x => x !== String(id));
+    saveRun(kind, r);
+  }
+  // the free allowance, in words: "2 free Quiz Me sessions every two weeks"
+  function runsRule(kind){ const r = RUN_RULES[kind]; return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}` : ""; }
+  // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
-    const n = RUN_NAMES[kind] || ["This", "run", "runs"];
+    const term = (RUN_RULES[kind] || {}).per === "term";
     reviewQuiet(3);
-    proSheet(`You've used this week's ${FREE_RUNS} free ${n[0]} ${n[2]}. They're back on Monday, or get unlimited ${n[2]} with Pro. ${why || ""}`.trim());
+    proSheet(`You've used your ${runsRule(kind)}. ${term ? "The next one comes next term" : `The next one comes on ${runsBack(kind)}`}, or get unlimited ${runWords(kind, 2)} with Pro. ${why || ""}`.trim());
   }
   function redeemSheet(){
     if (!sbUser) { toast("Sign in first, then redeem your code."); if (typeof sbAsk === "function") sbAsk(); return; }
@@ -29551,7 +29591,7 @@ window.__sbPlanObj = () => PLAN;
   function statusLine(){
     const e = ent();
     if (!paywall()) return {title: "Everything Is Unlocked Right Now", sub: "Studyboard is in early access, so every theme and feature is yours to use. Pro will add the extras below later."};
-    if (!paid()) return {title: "You're on the Free Plan", sub: "The whole planner is free, forever. Pro adds room to grow and every style in the shop."};
+    if (!paid()) return {title: "You're on the Free Plan", sub: "The whole planner is free, forever. Pro adds built-in AI, exam tools, PDF and lecture tools, and every style in the shop."};
     const THANKS = "You're on Pro. Thank you for supporting Studyboard!";
     if (!e) return {title: THANKS, sub: ""};
     if (e.plan === "lifetime") return {title: THANKS, sub: e.source === "lifetime" ? "Pro was granted to your account for good." : "Pro is yours for good."};
@@ -29572,11 +29612,19 @@ window.__sbPlanObj = () => PLAN;
   // (see PRO-PLANS-GUIDE.md)
   const qPrice = () => route() === "store" ? cfg.prices.storeQuarterly : cfg.prices.quarterly;
   const quarterlyOn = () => typeof qPrice() === "string" && !!qPrice();
-  const cardTrialOk = () => { const e = ent(); return +cfg.prices.checkoutTrialDays > 0 && !(e && (e.trial_until || e.source === "stripe" || e.external_id)); };
+  const cardTrialOk = () => { const e = ent(); return +cfg.prices.checkoutTrialDays > 0 && !(e && (e.trial_until || e.source === "stripe" || e.paidBefore)); };
   const trialDaysShown = () => route() === "store" ? +(cfg.prices.storeTrialDays != null ? cfg.prices.storeTrialDays : cfg.prices.trialDays) || 0 : cardTrialOk() ? +cfg.prices.checkoutTrialDays : 0;
+  /* The yearly plan's first year at a lower price (prices.yearlyIntro, e.g. "$39.99"; the regular price, prices.yearly, renews).
+     Website checkout only, for an account that has never paid by card or in a store: the same rule create-checkout uses to add
+     the Stripe coupon (STRIPE_COUPON_YEARLY_INTRO), so what's shown is what's charged. The store apps show the regular price. */
+  const yearlyIntro = () => {
+    const pi = cfg.prices.yearlyIntro, e = ent(), a = price(pi), b = price(cfg.prices.yearly);
+    if (route() === "store" || typeof pi !== "string" || !pi || !a || !b || a >= b) return "";
+    return e && (e.paidBefore || e.source === "stripe" || e.source === "revenuecat") ? "" : pi;
+  };
   function renewalText(pr, trial){
-    const store = route() === "store", t = trialDaysShown();
-    const head = `Studyboard Pro is an auto-renewing subscription: ${pr.monthly} per month${quarterlyOn() ? `, ${qPrice()} every 3 months` : ""} or ${pr.yearly} per year${t ? `, after a ${t}-day free trial` : ""}.`;
+    const store = route() === "store", t = trialDaysShown(), yi = yearlyIntro();
+    const head = `Studyboard Pro is an auto-renewing subscription: ${pr.monthly} per month${quarterlyOn() ? `, ${qPrice()} every 3 months` : ""} or ${yi ? `${yi} for the first year, then ${pr.yearly} per year` : `${pr.yearly} per year`}${t ? `, after a ${t}-day free trial` : ""}.`;
     // in the iPhone app for a United States account: the checkout is on the website, said before they tap
     const outside = !store && nativeStore() ? "You'll check out securely on the Studyboard website, and Pro turns on here by itself. " : "";
     const plus = plusOn() ? ` Studyboard Plus is an auto-renewing subscription: ${plusPrice()} per month.` : "";
@@ -29585,18 +29633,20 @@ window.__sbPlanObj = () => PLAN;
   function priceButtons(){
     if (regionOff()) return `<p class="plan-fine mini">${esc(REGION_OFF_MSG)}</p>`;
     if (nativeBuyOff()) return `<p class="plan-fine mini">Buying Pro in the app isn't available in this build yet.</p>`;
-    const pr = cfg.prices, m = price(pr.monthly), y = price(pr.yearly), qm = quarterlyOn() ? price(qPrice()) : null;
+    const pr = cfg.prices, yi = yearlyIntro(), m = price(pr.monthly), y = price(yi || pr.yearly), qm = quarterlyOn() ? price(qPrice()) : null;
     const save = m && y && y < m * 12 ? Math.round((1 - y / (m * 12)) * 100) : 0;
     const per = (amt, months, s) => amt ? `${String(s).replace(/[\d.,]+/, (amt / months).toFixed(2))} a month` : "";
     const trial = trialDaysShown() ? `${trialDaysShown()}-Day Free Trial` : "";
     // one plan is picked from the start (Yearly, the best value), and one clear button buys it; tapping a tile only picks it
     const ids = ["monthly"].concat(qm ? ["quarterly"] : [], ["yearly"]), pick = ids.includes(P.pick) ? P.pick : "yearly";
-    const NAME = {monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly"}, AMT = {monthly: pr.monthly, quarterly: qPrice(), yearly: pr.yearly};
+    const NAME = {monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly"}, AMT = {monthly: pr.monthly, quarterly: qPrice(), yearly: yi ? `${yi} for the first year` : pr.yearly};
     const tile = (id, cls, inner) => `<button type="button" class="plan-price${cls}" data-act="plan-pick" data-id="${id}" role="radio" aria-checked="${pick === id}">${inner}</button>`;
     return `<div class="plan-prices${qm ? " three" : ""}" role="radiogroup" aria-label="Choose a plan">
         ${tile("monthly", "", `<span class="pp-name">Monthly</span><span class="pp-amt">${esc(pr.monthly)}<small> / month</small></span>${trial ? `<span class="pp-sub">${esc(trial)}</span>` : ""}`)}
         ${qm ? tile("quarterly", "", `<span class="pp-name">Quarterly</span><span class="pp-amt">${esc(qPrice())}<small> / 3 months</small></span><span class="pp-sub">${esc(["Renews every 3 months", trial, "About " + per(qm, 3, qPrice())].filter(Boolean).join(" · "))}</span>`) : ""}
-        ${tile("yearly", " best", `${save ? `<span class="pp-flag">Save ${save}%</span>` : ""}<span class="pp-name">Yearly</span><span class="pp-amt">${esc(pr.yearly)}<small> / year</small></span><span class="pp-sub">${esc([trial, y && "Just " + per(y, 12, pr.yearly)].filter(Boolean).join(" · "))}</span>`)}
+        ${tile("yearly", " best", yi
+          ? `${save ? `<span class="pp-flag">Save ${save}%</span>` : ""}<span class="pp-name">Yearly</span><span class="pp-was"><s aria-label="Regular price ${esc(pr.yearly)} a year">${esc(pr.yearly)}</s> First year</span><span class="pp-amt">${esc(yi)}<small> / first year</small></span><span class="pp-sub">${esc([trial, "Just " + per(y, 12, yi), `then ${pr.yearly} a year`].filter(Boolean).join(" · "))}</span>`
+          : `${save ? `<span class="pp-flag">Save ${save}%</span>` : ""}<span class="pp-name">Yearly</span><span class="pp-amt">${esc(pr.yearly)}<small> / year</small></span><span class="pp-sub">${esc([trial, y && "Just " + per(y, 12, pr.yearly)].filter(Boolean).join(" · "))}</span>`)}
       </div>
       <button type="button" class="btn primary plan-go" data-act="plan-buy" data-id="${pick}">${trial ? "Start Free Trial" : "Get Pro"} · ${esc(NAME[pick])}, ${esc(AMT[pick])}</button>
       <p class="plan-fine mini">${trial ? `Try Pro free for ${trialDaysShown()} days. Cancel any time before it ends and you won't be charged.` : "Cancel any time. You keep Pro until the end of the time you paid for."}${cfg.app_trial && sbUser && !(ent() && ent().trial_until) ? ` <button type="button" class="link-btn" data-act="plan-trial">Try It Without a Card</button>` : ""}${sbUser ? ` <button type="button" class="link-btn" data-act="plan-devices">Your Devices</button>` : ""}</p>
@@ -29627,16 +29677,16 @@ window.__sbPlanObj = () => PLAN;
         ${window.SBEARLY ? SBEARLY.sheetHtml() : ""}
         ${pro ? `<div class="plan-actions"><button type="button" class="btn primary" data-act="plan-manage">Manage Plan</button>${cancelable() ? `<button type="button" class="btn" data-act="plan-cancel">Cancel Subscription</button>` : ""}<button type="button" class="btn" data-act="plan-devices">Your Devices</button></div>${usageHtml}` : ""}
         ${noAcct ? `<div class="plan-gift"><span class="plan-gift-ic" aria-hidden="true">🎁</span><span><b>Create a Free Account to Get Two Weeks of Pro</b><span class="mini">Every Pro theme and feature for 14 days (Studyboard AI Pro comes with a paid plan). No card needed, and everything you make stays when the two weeks end.</span></span><button type="button" class="btn primary" data-act="plan-signup">Create a Free Account</button></div>` : ""}
+        ${!pro && window.SBPRO && SBPRO.reasonsHtml ? SBPRO.reasonsHtml() : ""}
         ${paywall() ? `<p class="plan-state mini" role="status"><b>Plan:</b> ${esc(planLabel())}</p>` : ""}
         ${paywall() && !pro ? priceButtons() + webAltHtml() : ""}
         ${paywall() && pro && plusNow() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">You're on Studyboard Plus, which doesn't include Studyboard AI Pro. Switch to a Pro plan in Manage Plan to add it; the change is prorated.</p><p><button type="button" class="btn small" data-act="plan-manage">Switch to Pro</button></p></div>` : ""}
         ${paywall() && pro && !aiIncluded() && !plusNow() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">${esc(trialing(ent()) && (ent() || {}).source === "welcome" ? "Studyboard AI Pro isn't part of the free weeks. Subscribe to Pro to get it now." : "Your Pro was granted, so it doesn't include Studyboard AI Pro. Subscribe to Pro to add it. You keep everything you have now.")}</p></div>${priceButtons()}${webAltHtml()}` : ""}
-        <div class="plan-compare" role="table" aria-label="Free and Pro">
+        <p class="plan-free mini">${IC.check}<span>Always free: Board, Due Dates, Schedule, Focus, notes (with photos), flashcards, grades, reminders, PDF reading and highlights, Term Recap, Brightspace, Canvas and Blackboard sync, and AI with your own key.</span></p>
+        ${(cmp => window.SBPRO ? SBPRO.sheetHtml(pro || !paywall(), cmp) : cmp)(`<div class="plan-compare" role="table" aria-label="Free and Pro">
           <div class="pc-row pc-head" role="row"><span role="columnheader"></span><span role="columnheader">Free</span><span role="columnheader" class="pc-pro">${PRO_BADGE}</span></div>
           ${rows.map(([k, f, p]) => `<div class="pc-row" role="row"><span role="rowheader">${esc(k)}</span><span role="cell">${esc(f)}</span><span role="cell" class="pc-pro">${esc(p)}</span></div>`).join("")}
-        </div>
-        ${window.SBPRO ? SBPRO.sheetHtml(pro || !paywall()) : ""}
-        <p class="plan-free mini">${IC.check}<span>Always free: Board, Due Dates, Schedule, Focus, notes, flashcards, grades, reminders, Brightspace, Canvas and Blackboard sync, and AI with your own key.</span></p>
+        </div>`)}
         ${pro ? "" : usageHtml}
       </div>
       <div class="sheet-foot">${paywall() && !nativeBuyOff() ? `<button type="button" class="btn" data-act="plan-restore">Restore Purchases</button>` : ""}${paywall() && sbUser && !inPreview() ? `<button type="button" class="btn" data-act="plan-code">Redeem a Code</button>` : ""}${paywall() && !pro && P.awaiting ? `<button type="button" class="btn" data-act="plan-refresh">I've Purchased: Refresh</button>` : ""}${!paywall() && sbUser ? `<button type="button" class="btn" data-act="plan-devices">Your Devices</button>` : ""}<span class="spacer"></span><button type="button" class="btn ${pro || !paywall() ? "primary" : ""}" data-act="close">${pro || !paywall() ? "Done" : "Maybe Later"}</button></div></div>`);
@@ -29757,13 +29807,13 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
-    limitNote, runsLeft, useRun, runsGone, FREE_RUNS, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
     fmtMB
   };
-  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
+  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, useRun, refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
 })();
 
 
@@ -34565,7 +34615,7 @@ Return JSON only.`;
   // Answers from the student's files restate them in the AI's own words (the copyright rule in aiCall), on every route
   const callPlan = (plan, args) => { args = Object.assign({}, args, {task: args.task || "ask"}); args.system = aiCopyRule(args.system, args.task); return plan.kind === "gemini" ? geminiCall(plan.cfg, Object.assign({ms: args.timeout || 90000}, args)) : aiCall(args); };
   const proLocked = () => !!(window.SBPRO && SBPRO.locked && SBPRO.locked());
-  // free plan: a few Quiz Me sessions a week with the student's own AI key (PLAN.runsLeft)
+  // free plan: a couple of Quiz Me sessions every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
   const quizLeft = () => typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("quiz") : 0;
   const SENT = 8;
   const bodyOf = x => { const d = x.doc; return x.text || (d.type === "chunk" ? d.text : [d.title, d.text].filter(Boolean).join("\n")); };
@@ -34826,7 +34876,7 @@ Return JSON only.`;
   function filePreview(fid, chunks, hs){
     const f = state.files[fid]; if (!f) return;
     const list = chunks.slice(0, 12).map(h => h.doc || h);
-    const readPg = list[0] && list[0].label === "Page" && list[0].page && fileKind(f) === "pdf" && window.SBPRO && SBPRO.openReader && !proLocked() ? list[0].page : 0;
+    const readPg = list[0] && list[0].label === "Page" && list[0].page && fileKind(f) === "pdf" && window.SBPRO && SBPRO.openReader ? list[0].page : 0;   // reading is free (99-pro.js): Read Page N opens the reader there
     openSheet(`<div class="sheet sx-prev">${head(f.name)}<div class="sheet-body">
       <p class="mini" style="margin:0">${list.length === 1 ? "One place in this file matches." : `${chunks.length} places in this file match${chunks.length > 12 ? ", showing the best 12" : ""}.`}</p>
       <ul class="sx-pl">${list.map(d => `<li><span class="sx-pg">${d.label && d.page ? `${esc(d.label)} ${d.page}` : "Text"}</span><p>${snippet(d.text, hs, 360)}</p></li>`).join("")}</ul>
@@ -35029,7 +35079,7 @@ Return JSON only.`;
     const ok = an.found && T.rows.length > 0, gen = T.general && T.general.state === "done";
     if (!ok && !gen) return "";
     const saved = T.saved && state.notes[T.saved];
-    let h = `<div class="sx-study" role="group" aria-label="Study this answer">${ok ? `<button type="button" class="btn small ai-btn" data-sx="mk-cards" data-turn="${ti}">${AI_ICON} Make Flashcards</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${ti}">${AI_ICON} Quiz Me${proLocked() && quizLeft() > 0 ? ` <span class="mini">${quizLeft()} free this week</span>` : proLocked() || tagPro() ? ` <i class="pro-badge">PRO</i>` : ""}</button>` : ""}${saved ? `<button type="button" class="btn small" data-sx="open-note" data-turn="${ti}">Open Note</button>${window.SBONENOTE ? SBONENOTE.saveBtn(T.saved) : ""}` : `<button type="button" class="btn small" data-sx="save-note" data-turn="${ti}">Save as Note</button>`}</div>`;
+    let h = `<div class="sx-study" role="group" aria-label="Study this answer">${ok ? `<button type="button" class="btn small ai-btn" data-sx="mk-cards" data-turn="${ti}">${AI_ICON} Make Flashcards</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${ti}">${AI_ICON} Quiz Me${proLocked() && quizLeft() > 0 ? ` <span class="mini">${quizLeft()} free until ${esc(PLAN.runsBack("quiz"))}</span>` : proLocked() || tagPro() ? ` <i class="pro-badge">PRO</i>` : ""}</button>` : ""}${saved ? `<button type="button" class="btn small" data-sx="open-note" data-turn="${ti}">Open Note</button>${window.SBONENOTE ? SBONENOTE.saveBtn(T.saved) : ""}` : `<button type="button" class="btn small" data-sx="save-note" data-turn="${ti}">Save as Note</button>`}</div>`;
     if (T.study && T.study.busy) h += `<p class="sx-hint">${dots} ${esc(T.study.msg)}</p>`;
     else if (T.study && T.study.err) h += `<p class="sx-hint sx-err">${esc(T.study.err)}</p>`;
     if (saved) h += `<p class="sx-hint" role="status">Saved to your Notes, with a link to each source.</p>`;
@@ -35044,7 +35094,7 @@ Return JSON only.`;
     const n = tu.qs.length;
     if (tu.i >= n) {
       const right = tu.ans.filter(a => a && a.correct).length, left = tu.free ? quizLeft() : Infinity;
-      return `<div class="sx-ans sx-tutor">${top("Finished")}<p class="sx-tscore"><b>You got ${right} of ${n} right.</b> ${right === n ? "Nicely done." : "Quiz Me Again for new questions, or save these to practice later."}</p>${left === Infinity ? "" : `<p class="mini sx-tfree">${left ? `${left} free Quiz Me session${left === 1 ? "" : "s"} left this week.` : "That was your last free Quiz Me this week. More on Monday."}</p>`}<div class="sx-ans-btns"><button type="button" class="btn small primary" data-sx="tq-save">Save as Practice Quiz</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${tu.ti}">${AI_ICON} Quiz Me Again</button><button type="button" class="btn small" data-sx="tutor-end">Back to the Answer</button></div></div>`;
+      return `<div class="sx-ans sx-tutor">${top("Finished")}<p class="sx-tscore"><b>You got ${right} of ${n} right.</b> ${right === n ? "Nicely done." : "Quiz Me Again for new questions, or save these to practice later."}</p>${left === Infinity ? "" : `<p class="mini sx-tfree">${left ? `${left} free Quiz Me session${left === 1 ? "" : "s"} left until ${esc(PLAN.runsBack("quiz"))}.` : `That was your last free Quiz Me for now. More on ${esc(PLAN.runsBack("quiz"))}.`}</p>`}<div class="sx-ans-btns"><button type="button" class="btn small primary" data-sx="tq-save">Save as Practice Quiz</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${tu.ti}">${AI_ICON} Quiz Me Again</button><button type="button" class="btn small" data-sx="tutor-end">Back to the Answer</button></div></div>`;
     }
     const q = tu.qs[tu.i], a = tu.ans[tu.i], done = a && !a.checking;
     const opts = q.type === "short" ? "" : `<div class="sx-topts" role="group" aria-label="Answers">${q.options.map((o, k) => `<button type="button" class="sx-topt${done ? (q.correct[0] === k ? " ok" : a.given === k ? " no" : "") : ""}" data-sx="tq-opt" data-id="${k}"${a ? " disabled" : ""}>${esc(o)}</button>`).join("")}</div>`;
@@ -95005,7 +95055,9 @@ function forecastOf(ex){
 const FC_WHY = "The Exam Day Forecast is part of Studyboard Pro: where your readiness is heading by exam day, and the topic to work on next.";
 function forecastHtml(ex){
   const F = forecastOf(ex); if (!F || F.full == null) return "";
-  const locked = !!(window.SBPRO && SBPRO.locked());
+  // free plan: one exam's forecast a term, picked by the student (PLAN.useRun "forecast" with the exam's id); that exam stays open
+  const P0 = typeof PLAN !== "undefined" && PLAN ? PLAN : null, freeHere = !!(P0 && P0.runUsedOn && P0.runUsedOn("forecast", ex.id));
+  const locked = !!(window.SBPRO && SBPRO.locked()) && !freeHere, freeLeft = locked && P0 && P0.runsLeft ? P0.runsLeft("forecast") : 0;
   // one number for exam day: at your pace once a session has come due, otherwise if you do every session
   const day = F.pace != null ? F.pace : F.full, left = F.left + F.slipped;
   const when = F.days === 0 ? "Today" : F.days === 1 ? "Tomorrow" : `In ${F.days} days`;
@@ -95017,7 +95069,8 @@ function forecastHtml(ex){
     return `<div class="pp-fc pp-fc-lock"><div class="pp-fc-h"><b>Exam Day Forecast</b> ${typeof PRO_BADGE === "string" ? PRO_BADGE : ""}<span class="mini">${esc(when)}</span></div>
     <div class="pp-fc-big" role="img" aria-label="${F.now != null ? `Ready today: ${F.now} percent. ` : ""}Your exam-day forecast comes with Studyboard Pro">${F.now != null ? `<span class="pp-fc-n"><small>Today</small>${F.now}%</span><span class="pp-fc-arrow" aria-hidden="true">→</span>` : ""}<span class="pp-fc-n pp-fc-day"><small>Exam day</small><span class="pro-blur pp-fc-hid">~${day}%</span></span></div>
     <p class="pp-fc-why">Your forecast for ${esc(fmtDate(ex.due))} is ready, worked out from your plan and how you've kept up with it.</p>${W ? `<p class="pp-fc-why">Topic to work on next: <span class="pro-blur pp-fc-hid" aria-hidden="true">${esc(W.name)}</span></p>` : ""}
-    <button type="button" class="btn small primary" data-act="pp-fc-pro">See My Forecast</button></div>`;
+    ${freeLeft > 0 ? `<p class="pp-fc-why">You get one free forecast a term. Use it on the exam that matters most.</p><span class="pp-fc-btns"><button type="button" class="btn small primary" data-act="pp-fc-free" data-id="${esc(ex.id)}">Use My Free Forecast Here</button><button type="button" class="btn small" data-act="pp-fc-pro">Every Exam With Pro</button></span>`
+      : `<button type="button" class="btn small primary" data-act="pp-fc-pro">See My Forecast</button>`}</div>`;
   }
   const why = F.pace != null ? `At your pace: you've done ${F.doneSoFar} of the ${F.dueSoFar} session${F.dueSoFar === 1 ? "" : "s"} so far.`
     : F.rate != null ? "You haven't done a session yet, so this is if you start with today's."
@@ -95025,7 +95078,7 @@ function forecastHtml(ex){
   const tip = F.pace != null && left && F.full - day >= 5
     ? `Do ${left === 1 ? "the last session" : `all ${left} sessions left`}${F.slipped ? `, including ${F.slipped === 1 ? "the one that slipped" : `the ${F.slipped} that slipped`},` : ""} to reach about <b>${F.full}%</b>.` : "";
   const W = F.weakest, nextH = W && W.full < 85 ? `<div class="pp-fc-next"><span>Weakest topic: <b>${esc(W.name)}</b></span>${W.conf === "strong" ? "" : `<button type="button" class="btn small ai-btn" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(W.id)}" data-name="${esc(W.name)}">Teach It Back</button>`}</div>` : "";
-  return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b><span class="mini">${esc(when)}</span></div>
+  return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b>${freeHere && window.SBPRO && SBPRO.locked() ? `<span class="pill">Your free forecast this term</span>` : ""}<span class="mini">${esc(when)}</span></div>
     <div class="pp-fc-big" role="img" aria-label="${F.now != null ? `Ready today: ${F.now} percent. ` : ""}On exam day: about ${day} percent">${F.now != null ? `<span class="pp-fc-n"><small>Today</small>${F.now}%</span><span class="pp-fc-arrow" aria-hidden="true">→</span>` : ""}<span class="pp-fc-n pp-fc-day"><small>Exam day</small>~${day}%</span></div>
     <p class="pp-fc-why">${esc(why)}</p>${tip ? `<p class="pp-fc-tip">${tip}</p>` : ""}${nextH}</div>`;
 }
@@ -95620,6 +95673,13 @@ function runIdea(id){ const t = state.tasks[id]; if (!t) return; if (t.matKind) 
 /* actions */
 hook("act", (act, el, id) => {
   if (act === "pp-fc-pro") { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(FC_WHY); return true; }
+  // free plan: spend this term's free forecast on this exam (it stays open for this exam until the term ends)
+  if (act === "pp-fc-free") {
+    if (typeof PLAN === "undefined" || !PLAN || !(PLAN.runsLeft("forecast") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("forecast", FC_WHY); return true; }
+    PLAN.useRun("forecast", true, id); toast("Here's your forecast. It stays open for this exam all term.");
+    if (S && dlg.open && dlg.querySelector("#ppBody")) draw(); else scheduleRender();
+    return true;
+  }
   switch (act) {
     case "prep-plan": open(id || (upcoming()[0] || {}).id); return true;
     case "exam-plan": open(id); return true;
@@ -101932,7 +101992,7 @@ var SBPRO = null;
     return `<section class="wkr-sec pro-ins-card"><h3>This Week's Insight${tagPro() ? " " + PRO_BADGE : ""}</h3><p style="margin:0">${esc(line || "Not much to go on this week yet. Insights fill in as you focus, finish tasks and get grades back.")}</p><button type="button" class="pro-linkrow" data-act="pro-ins-open"><span>See All Insights</span><span class="spacer"></span>${NEXT}</button></section>`;
   }
 
-  /* Term Recap */
+  /* Term Recap (free on every plan; shared images say "Made with Studyboard") */
   function recapTerm(){
     const today = todayISO(), sc = S().scrap;
     const past = sc && Array.isArray(sc.past) ? sc.past[0] : null;
@@ -101995,8 +102055,8 @@ var SBPRO = null;
     T = T || recapTerm() || (S().recapLast && S().recapLast.from ? S().recapLast : null);
     if (!T) { toast("Your term recap appears here when a term ends."); return; }
     const slides = slidesFor(T); if (slides.length < 2) { toast("Not enough happened this term for a recap yet."); return; }
-    // free plan: the first card is the student's own, clear (and can be saved as an image); the rest are a peek
-    RC = {T, slides, i: 0, peek: locked()};
+    // free on every plan: the recap is shared as images marked "Made with Studyboard"
+    RC = {T, slides, i: 0};
     markSeen(T.key); setS({recapLast: {key: T.key, from: T.from, to: T.to, name: T.name}});
     openSheet(`<div class="sheet pro-recap">${head(`${T.name}, Wrapped`)}<div class="sheet-body pro-recap-body"></div><div class="sheet-foot"><button type="button" class="btn" data-act="pro-recap-img">Save as Image</button><span class="spacer"></span><button type="button" class="btn" data-act="pro-recap-step" data-id="-1" id="proRcBack">Back</button><button type="button" class="btn primary" data-act="pro-recap-step" data-id="1" id="proRcNext">Next</button></div></div>`);
     drawRecap();
@@ -102004,19 +102064,17 @@ var SBPRO = null;
   }
   function drawRecap(){
     const b = dlg.querySelector(".pro-recap-body"); if (!b || !RC) return;
-    const s = RC.slides[RC.i], hide = RC.peek && RC.i > 0;
-    const card = `<span class="prc-k">${esc(s.k)}</span><b class="prc-big">${esc(s.big)}</b><p>${esc(s.line)}</p>`, more = RC.slides.length - 1;
+    const s = RC.slides[RC.i];
     b.innerHTML = `<div class="prc-dots" aria-hidden="true">${RC.slides.map((x, i) => `<i class="${i <= RC.i ? "on" : ""}"></i>`).join("")}</div>
-      ${hide ? peek(`<div class="prc-slide">${card}</div>`, {cls: "prc-peek", say: `${plural(more, "more card")} about your term: ${RC.slides.slice(1).map(x => x.k).join(", ")}.`, why: "Term Recap is part of Studyboard Pro: your whole term in a few cards, each one saved as an image to share.", btn: "See My Whole Recap"})
-        : `<div class="prc-slide" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}">${card}</div>`}`;
-    const img = dlg.querySelector('[data-act="pro-recap-img"]'); if (img) img.hidden = hide;
+      <div class="prc-slide" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}"><span class="prc-k">${esc(s.k)}</span><b class="prc-big">${esc(s.big)}</b><p>${esc(s.line)}</p></div>
+      <button type="button" class="prc-ins" data-act="pro-ins-open">See what drove your grades with Insights${locked() ? " " + PRO_BADGE : ""}</button>`;
     const nx = $("#proRcNext"); if (nx) nx.textContent = RC.i >= RC.slides.length - 1 ? "Start Again" : "Next";
     // nothing comes before the first card
     const bk = $("#proRcBack"); if (bk) bk.hidden = RC.i === 0;
   }
   // One card as a picture (1080 x 1350), drawn on a canvas
   function recapImage(){
-    if (!RC || (RC.peek && RC.i > 0)) return;
+    if (!RC) return;
     const s = RC.slides[RC.i], W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const g = cv.getContext("2d"), font = (w, px) => `${w} ${px}px Lexend, "Avenir Next", "Segoe UI", system-ui, sans-serif`;
     g.fillStyle = "#0E2A56"; g.fillRect(0, 0, W, H);
@@ -102026,7 +102084,7 @@ var SBPRO = null;
     const wrap = (text, px, w, y, lh, color) => { g.font = font(w, px); g.fillStyle = color; const words = String(text).split(/\s+/); let line = ""; for (const wd of words) { const t = line ? line + " " + wd : wd; if (g.measureText(t).width > W - 192 && line) { g.fillText(line, 96, y); y += lh; line = wd; } else line = t; } if (line) g.fillText(line, 96, y); return y + lh; };
     let y = wrap(s.big, 104, 700, 650, 118, "#FFFFFF");
     wrap(s.line, 46, 400, y + 30, 64, "#DCE6F7");
-    g.fillStyle = "#93A3C2"; g.font = font(600, 34); g.fillText("Studyboard", 96, H - 96);
+    g.fillStyle = "#93A3C2"; g.font = font(600, 34); g.fillText("Made with Studyboard", 96, H - 96);
     cv.toBlob(blob => { if (blob) saveBlob(`studyboard-recap-${RC.i + 1}.png`, blob, "image/png"); }, "image/png");
   }
 
@@ -102036,9 +102094,8 @@ var SBPRO = null;
   addFeature({id: "sbai", name: "Studyboard AI Pro", where: "Settings, AI", act: "ai-setup", free: "On-Device AI: 62 to 76% Right", pro: "99% Right, on Any Device", icon: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'});
   addFeature({id: "forecast", name: "Exam Day Forecast", where: "In an exam's Prep Plan: where your readiness is heading by exam day, and the topic to work on next", act: "prep-plan", icon: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'});
   addFeature({id: "insights", name: "Insights", where: "In Courses, Grades and Weekly Review", act: "pro-ins-open", icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'});
-  addFeature({id: "recap", name: "Term Recap", where: "On Today's Plan and in Courses when a term ends", act: "pro-recap-open", icon: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'});
   const early = () => isPro() && !!S().early;
-  // What each Pro feature does, in a line, for Show All Pro Features (where it lives is in f.where)
+  // What each Pro feature does, in a line, for Show All (where it lives is in f.where)
   const DESC = {
     sbai: "AI built in, no key needed: flashcards, quizzes, summaries and more.",
     forecast: "For each exam: how ready you'll be on the day at your pace, what finishing your prep plan gets you, and the topic to work on next.",
@@ -102050,11 +102107,10 @@ var SBPRO = null;
     autopilot: "Missed study sessions move into your next free time overnight. Due dates never move.",
     rubric: "Feedback on your draft against the rubric before you submit.",
     insights: "Where your time goes, how each course is trending, and what's worth a closer look.",
-    recap: "Your term at a glance when it ends: hours, grades and what went well.",
     focus: "Save focus routines, see your focus history, and block distracting sites on desktop.",
     cards: "Deck stats, and picture flashcards made from your own files.",
     print: "Print or save a week agenda, term calendar, grade report or exam prep plan.",
-    notephotos: "Add photos to notes and link any file in Studyboard.",
+    notephotos: "Link any file in Studyboard from a note. Photos in notes are free.",
     listen: "Hear your flashcards read aloud, made for a commute.",
     ink: "Write on PDFs and draw on notes with Apple Pencil.",
     versions: "Bring back an earlier note or deck from the last 30 days.",
@@ -102065,26 +102121,35 @@ var SBPRO = null;
     email: "Forward school emails and Studyboard finds the deadlines in them.",
     present: "Record your practice talks, see your stats, get coaching, and use your phone as a remote. Timing, plans and group practice stay free."
   };
-  // The few that matter most stay in the Free and Pro table; the rest are under Show All Pro Features
+  // The few that matter most stay in the Free and Pro table; the rest are under Show All
   const TOP = ["sbai", "forecast", "calsync", "reader", "lecture", "writing", "cmap", "autopilot", "rubric", "insights"];
-  function sheetHtml(pro){
+  /* The Pro sheet leads with four reasons; everything else (the Free and Pro table and every feature) is under Show All */
+  const REASONS = [
+    {t: "Built-In AI", d: "Studyboard AI Pro makes flashcards, quizzes, summaries and answers from your own material, with nothing to set up.", i: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'},
+    {t: "Exam Tools", d: "Exam Day Forecast on every exam, unlimited Quiz Me and Teach It Back, and Autopilot moving missed study sessions overnight.", i: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'},
+    {t: "PDFs and Lectures", d: "Edit PDFs, comment and make cards from highlights, Ask and Study any reading, and record every lecture with a transcript and summary.", i: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h6"/>'},
+    {t: "Your Style", d: "Every theme, Theme Collection, sticker pack, pin and card style in the shop.", i: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>'}
+  ];
+  const reasonsHtml = () => `<ul class="pro-reasons" aria-label="Why Pro">${REASONS.map(r => `<li><span class="pr-ic">${ico(r.i)}</span><span class="pr-t"><b>${esc(r.t)}</b><span class="mini">${esc(r.d)}</span></span></li>`).join("")}</ul>`;
+  // lead: what goes first under Show All (the Free and Pro table, from 10-plan.js)
+  function sheetHtml(pro, lead){
     const rank = f => { const i = TOP.indexOf(f.id); return i < 0 ? TOP.length + FEATURES.indexOf(f) : i; };
     const rows = FEATURES.slice().sort((a, b) => rank(a) - rank(b)).map(f => `<li><span class="pf-ic">${ico(f.icon || "")}</span><span class="pf-t"><b>${esc(f.name)}</b><span class="mini">${esc(DESC[f.id] || f.where)}</span></span>${pro && f.act ? `<button type="button" class="btn small" data-act="${esc(f.act)}">Open</button>` : ""}</li>`).join("");
     const sw = (act, on, label) => `<button type="button" class="pro-sw" role="switch" aria-checked="${!!on}" data-act="${act}" aria-label="${esc(label)}"><i></i></button>`;
     const extras = pro || (typeof PLAN !== "undefined" && PLAN && !PLAN.paywall()) ? `<h3 class="fsec">Extras</h3><ul class="pro-feats">
         <li><span class="pf-t"><b>Try New Features First</b><span class="mini">Preview features reach you a few weeks early, marked Preview.${S().early ? ` <button type="button" class="link-btn" data-act="bug-open">Send Feedback</button>` : ""}</span></span>${sw("pro-early", S().early, "Try new features first")}</li>
         ${window.SBEARLY && SBEARLY.kind() ? "" : `<li><span class="pf-t"><b>Show My Badge in Groups</b><span class="mini">A small star beside your name in study groups, so others know you support Studyboard.</span></span>${sw("pro-badge", S().badge, "Show my supporter badge in groups")}</li>`}</ul>` : "";
-    return `<details class="pro-all"><summary>Show All Pro Features</summary><ul class="pro-feats">${rows}</ul></details>${extras}`;
+    return `<details class="pro-all"><summary>Show All</summary>${lead || ""}<h3 class="fsec pro-all-h">Every Pro Feature</h3><ul class="pro-feats">${rows}</ul></details>${extras}`;
   }
   const compareRows = () => FEATURES.filter(f => f.compare !== false && TOP.includes(f.id)).sort((a, b) => TOP.indexOf(a.id) - TOP.indexOf(b.id)).map(f => [f.name, f.free || "—", f.pro || "Included"]);
   // The same features as buttons on the tabs they belong to
   function tabBtns(where){
     const b = (act, id, label, icon, tip, tag) => `<button type="button" class="btn small pro-tab-btn" data-act="${act}"${id ? ` data-id="${id}"` : ""} title="${esc(tip)}" aria-label="${esc(label)}">${ico(icon)}<span>${esc(label)}</span>${tag ? PRO_BADGE : ""}</button>`;
     const f = id => (FEATURES.find(x => x.id === id) || {}).icon || "";
-    // free plan: Insights still shows, tagged PRO, and opens as a preview (the rest of these stay Pro only)
-    if (locked() || !isPro()) return where === "courses" || where === "grades" ? b("pro-ins-open", "", "Insights", f("insights"), "A preview of Insights: study time against grades, with the rest in Studyboard Pro", true) : "";
-    const print = FEATURES.some(x => x.id === "print");
     const recap = !!(recapTerm() || (S().recapLast && S().recapLast.from));
+    // free plan: Insights still shows, tagged PRO, and opens as a preview; Term Recap is free (the rest of these stay Pro only)
+    if (locked() || !isPro()) return where === "courses" || where === "grades" ? b("pro-ins-open", "", "Insights", f("insights"), "A preview of Insights: study time against grades, with the rest in Studyboard Pro", true) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") : "";
+    const print = FEATURES.some(x => x.id === "print");
     switch (where) {
       case "courses": case "grades": return b("pro-ins-open", "", "Insights", f("insights"), "Study time against grades, when you focus best, and more") + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" && print ? b("pro-pr-open", "grades", "Print", f("print"), "Print or save a grade report as PDF") : "");
       case "timeline": return print ? b("pro-pr-open", "term", "Print", f("print"), "Print or save the term calendar as PDF") : "";
@@ -102161,14 +102226,21 @@ var SBPRO = null;
 .prc-k{font:600 .95rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:#FFB443}
 .prc-big{font:700 2.6rem/1.1 var(--display)}
 .prc-slide p{margin:0;font-size:1.1rem;line-height:1.45;color:#DCE6F7}
-.prc-peek .pro-peek-in{opacity:.55}
-.prc-peek .pro-peek-cta{color:#fff;background:#16386E;border:1px solid rgba(255,255,255,.22);box-shadow:0 10px 30px rgba(0,0,0,.35);padding:16px 18px;gap:12px;max-width:min(20em,calc(100% - 24px))}
-.prc-peek .pro-peek-cta p{color:#DCE6F7;font-size:.95rem}
-.prc-peek .pro-peek-cta .btn.primary{background:#FFB443;border-color:#FFB443;color:#0E2A56}
-.prc-peek .pro-peek-cta .btn.primary:hover{background:#FFC466}
+.prc-ins{justify-self:center;display:inline-flex;align-items:center;gap:8px;margin:0 auto 4px;padding:8px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#DCE6F7;font:600 .9rem var(--display);cursor:pointer}
+.prc-ins:hover{background:rgba(255,255,255,.18);color:#fff}
+.pro-recap-body{display:grid}
 .pro-tab-btn{display:inline-flex;align-items:center;gap:6px}
 .pro-tab-btn svg{width:15px;height:15px;flex:none}
 .pro-all{margin:0}
+.pro-all .plan-compare{margin-bottom:12px}
+.pro-all-h{margin:4px 0 8px}
+.pro-reasons{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:10px}
+.pro-reasons li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--pro-b,var(--accent)) 6%,var(--surface))}
+.pro-reasons .pr-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--surface);border:1px solid var(--line);color:var(--accent)}
+.pro-reasons .pr-ic svg{width:18px;height:18px}
+.pro-reasons .pr-t{display:grid;gap:3px;min-width:0}
+.pro-reasons .pr-t b{font:700 .98rem var(--display)}
+.pro-reasons .pr-t .mini{line-height:1.4}
 .pro-all > summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font:600 .92rem var(--display);color:var(--ink)}
 .pro-all > summary::-webkit-details-marker{display:none}
 .pro-all > summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
@@ -102188,7 +102260,7 @@ var SBPRO = null;
 `;
   document.head.appendChild(css);
 
-  SBPRO = {isPro, locked, peek, early, addFeature, focusLog, tabBtns, termRange, termName, mins, reviewHtml, todayHtml, sheetHtml, compareRows, openInsights, openRecap, compute, slidesFor, recapTerm};
+  SBPRO = {isPro, locked, peek, reasonsHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, reviewHtml, todayHtml, sheetHtml, compareRows, openInsights, openRecap, compute, slidesFor, recapTerm};
   window.SBPRO = SBPRO;
 })();
 
@@ -103942,8 +104014,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   hook("render", () => { if (document.querySelector("img[data-np-asset]")) fill(); });
 
   /* Adding, removing and viewing */
+  // Photos in notes are free on every plan: the free plan's 20 MB of cloud files is the limit (sbAssets.upload in 10-plan.js),
+  // and linking other files from a note stays Pro (linkSheet)
   async function addPhotos(id, list){
-    if (locked()) { upsell("Photos in notes are part of Studyboard Pro."); return; }
     const n = state.notes[id]; if (!n) return;
     const room = MAX - photoFiles(n).length;
     if (room <= 0) { toast(`A note can hold ${MAX} photos.`); return; }
@@ -103957,7 +104030,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     applyChanges([{kind: "note", id, after}], made.length === 1 ? "Photo added to the note" : `${made.length} photos added to the note`);
   }
   function choosePhotos(id){
-    if (locked()) { upsell("Photos in notes are part of Studyboard Pro."); return; }
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = true; inp.className = "sr"; inp.tabIndex = -1;
     inp.addEventListener("change", () => { const fs = [...(inp.files || [])]; inp.remove(); if (fs.length) addPhotos(id, fs); });
     document.body.appendChild(inp); inp.click();
@@ -104015,7 +104087,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   };
   P.noteBar = n => {
     const badge = locked() || tagPro() ? ` ${PRO_BADGE}` : "";
-    return `<div class="np-bar"><button type="button" class="btn small" data-act="np-add" data-id="${esc(n.id)}">${CAM}Add Photo${badge}</button><button type="button" class="btn small" data-act="np-link" data-id="${esc(n.id)}">${LINK}Link a File${badge}</button></div>`;
+    return `<div class="np-bar"><button type="button" class="btn small" data-act="np-add" data-id="${esc(n.id)}">${CAM}Add Photo</button><button type="button" class="btn small" data-act="np-link" data-id="${esc(n.id)}">${LINK}Link a File${badge}</button></div>`;
   };
   P.notePhotos = n => thumbs(n, false);
   document.addEventListener("paste", e => {
@@ -104035,7 +104107,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     else return false;
     return true;
   });
-  P.addFeature({id: "notephotos", name: "Photos and Files in Notes", where: "In Notes: add photos to a note and link any file in the app", icon: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'});
+  P.addFeature({id: "notephotos", name: "Files in Notes", where: "In Notes: link any file in the app from a note (photos in notes are free)", icon: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'});
   window.__sbNotePhotos = {URLS, IO, addPhotos, linkSheet, photoFiles, normFile};
 
   const css = document.createElement("style");
@@ -104384,9 +104456,12 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   let R = null;
   const fileOf = () => R && state.files[R.fid];
   const hlOf = f => (Array.isArray(f && f.hl) ? f.hl : []).filter(h => h && h.id && Array.isArray(h.r));
-  const READ_WHY = "The reader with highlights is part of Studyboard Pro: highlight a reading, slides or a document, and turn what matters into notes and flashcards.";
+  const READ_WHY = "Reading and highlighting are free. Studyboard Pro adds comments, flashcards from your highlights, Edit, Ask and Study, Turn In and the rest of the PDF tools.";
   // what a free plan can't do in the reader: make highlights, comments, notes or cards (proWhy opens the Pro sheet instead)
-  const PDR_MAKE = new Set(["pdr-sel-paper", "pdr-paper", "pdr-paper-to", "pdr-hl-add", "pdr-mk-add", "pdr-sel-cm", "pdr-cm-mode", "pdr-sel-note", "pdr-sel-card", "pdr-hl-note", "pdr-hl-card", "pdr-all-note", "pdr-card-ai", "pdr-card-save"]);
+  // Free plan: reading, highlighting (colours, underline, strike-through), notes from highlights, the Highlights list and Copy are free.
+  // These stay Pro: comments, cards from highlights, Add to Paper (Writing Studio), and the Edit, Pen, Ask and Study and download tools
+  // (those aren't drawn on the free plan; this set catches the rest). Editing a comment made on Pro stays open (pdr-cm).
+  const PDR_PRO = new Set(["pdr-pro", "pdr-sel-paper", "pdr-paper", "pdr-paper-to", "pdr-sel-cm", "pdr-cm-mode", "pdr-sel-card", "pdr-hl-card", "pdr-card-ai", "pdr-card-save"]);
   const mine = () => { const f = fileOf(); return hlOf(f).filter(h => h.a === R.rev); };
   function saveHl(list, label){
     const f = fileOf(); if (!f) return;
@@ -104409,37 +104484,35 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   /* Opening */
   async function open(fid, page){
     const f = state.files[fid]; if (!f) return;
-    // Free plan: a file that already has highlights or comments opens to view them (what someone made never gets locked away);
-    // highlighting, the AI tools, editing and making notes or cards stay Pro
-    const view = P.locked();
-    if (view && !((isPdf(f) || isOffice(f)) && hlOf(f).length)) { proWhy(READ_WHY); return; }
+    // Free plan (R.free): reading and highlighting; the Pro tools aren't drawn (see PDR_PRO). R.view (view only) is no longer used.
+    const view = false, free = P.locked();
     if (!isPdf(f) && !isOffice(f)) { fileSheet(f); return; }
     close();
     const rev = curRev(f), ofc = isOffice(f), PDE = ofc ? null : window.SBPDE;
-    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: Math.max(1, page || lastPage(rev.assetId) || 1), side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view};
+    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: Math.max(1, page || lastPage(rev.assetId) || 1), side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free};
     // Word, PowerPoint and Excel files have no PDF tools, so Highlights and Download sit in the top row and the second row is left out
-    const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`, ofcTop = ofc && !view;
+    const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`, ofcTop = (ofc || free) && !view;
     // on a phone the bottom row is the mode switch, its tools and Ask and Study, so Highlights joins Download in the top row
-    const hlTop = !view && !ofc && !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
-    openSheet(`<div class="sheet pdr-sheet" data-mode="read"${view ? ` data-view="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
+    const hlTop = !view && !ofc && !free && !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
+    openSheet(`<div class="sheet pdr-sheet" data-mode="read"${view ? ` data-view="1"` : ""}${free ? ` data-free="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
       <div class="pdr-bar" role="toolbar" aria-label="Reader">
         <span class="pdr-nav"><button type="button" class="icon-btn" data-act="pdr-go" data-id="-1" aria-label="Previous page">${ico('<path d="M15 6l-6 6 6 6"/>')}</button>
           <label class="pdr-pg"><span class="sr">Page</span><input type="text" inputmode="numeric" id="pdrPg" value="${R.cur}" aria-label="Page"></label><span class="mini" id="pdrOf">of …</span>
           <button type="button" class="icon-btn" data-act="pdr-go" data-id="1" aria-label="Next page">${ico('<path d="M9 6l6 6-6 6"/>')}</button></span>
         <span class="pdr-zoom" role="group" aria-label="Zoom"><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="-1" aria-label="Zoom out" title="Zoom Out (-)">${ico('<path d="M5 12h14"/>')}</button><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="1" aria-label="Zoom in" title="Zoom In (+)">${ico('<path d="M12 5v14M5 12h14"/>')}</button><button type="button" class="btn small pdr-fit" data-act="pdr-fit" id="pdrFit" aria-pressed="${R.fitMode === "page"}" title="Fit the whole page on screen">Fit<span class="pdr-fit-p"> Page</span></button></span>
         <span class="spacer"></span>
-        ${view ? "" : `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}Read</button><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="mark" aria-pressed="false">${ico('<path d="M5 19h6M14 4l6 6-8 8H8v-4z"/>')}Mark Up</button>${PDE ? PDE.readerBtn() : ""}</span>`}
+        ${view ? "" : `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}Read</button><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="mark" aria-pressed="false">${ico('<path d="M5 19h6M14 4l6 6-8 8H8v-4z"/>')}Mark Up</button>${PDE && !free ? PDE.readerBtn() : ""}</span>`}
         <span class="spacer"></span>
-        ${view ? "" : `${PDE && PDE.readerAi ? PDE.readerAi() : ""}<span class="pdr-out">${PDE && PDE.dlBtns ? PDE.dlBtns() : ""}${ofcTop ? `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>${hlBtn}` : hlTop ? hlBtn : ""}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>`}
+        ${view ? "" : `${PDE && PDE.readerAi && !free ? PDE.readerAi() : ""}<span class="pdr-out">${PDE && PDE.dlBtns && !free ? PDE.dlBtns() : ""}${ofcTop ? `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>${hlBtn}` : hlTop ? hlBtn : ""}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>`}
       </div>
       <div class="pdr-bar2" role="toolbar" aria-label="Tools">
-        <span class="pdr-g-read">${view ? `<span class="mini pdr-viewnote">Your highlights and comments stay yours to read. Highlighting more is part of Pro.</span><button type="button" class="btn small" data-act="pdr-pro">See Pro</button>` : PDE && PDE.readerTools ? PDE.readerTools() : ""}</span>
+        <span class="pdr-g-read">${free ? `<span class="mini pdr-viewnote">Edit, Ask and Study, Turn In and cards from highlights come with Pro.</span><button type="button" class="btn small" data-act="pdr-pro">More With Pro ${PRO_BADGE}</button>` : PDE && PDE.readerTools ? PDE.readerTools() : ""}</span>
         <span class="pdr-g-mark"><span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span>
-        <button type="button" class="icon-btn pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" aria-label="Add a comment" title="Add a Comment">${NOTE_ICO}</button>${window.SBINK ? SBINK.readerBtn() : ""}<span class="mini pdr-markhint">Select text, then pick a color to highlight it</span></span>
+        ${free ? "" : `<button type="button" class="icon-btn pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" aria-label="Add a comment" title="Add a Comment">${NOTE_ICO}</button>${window.SBINK ? SBINK.readerBtn() : ""}`}<span class="mini pdr-markhint">Select text, then pick a color to highlight it</span></span>
         <span class="spacer"></span>
         ${ofcTop || hlTop ? "" : hlBtn}
       </div>
-      ${view || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
+      ${view || free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
       <div class="pdr-main"><div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside></div>
     </div>`);
     const my = R;
@@ -104658,7 +104731,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const s = selection();
     if (!s) return;
     PEND = s;
-    showPop(`${colorBtns("pdr-hl-add")}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span><button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button><button type="button" class="btn small" data-act="pdr-sel-note">Note</button><button type="button" class="btn small" data-act="pdr-sel-card">Card</button>${window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`, s.end);
+    showPop(`${colorBtns("pdr-hl-add")}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-card">Card</button>${window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`}`, s.end);
   }
   // a change to your highlights can be undone: Undo on its message, or Ctrl+Z (the app's own undo is off while the reader is open)
   function hlDone(before, label){
@@ -104702,7 +104775,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!h) { hidePop(); return; }
     if (h.m === "n") { cmEdit(h.id); return; }
     const r = h.r[h.r.length - 1], at = {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height};
-    showPop(`${h.m ? `<span class="mini">${MARKS[h.m][0]}</span>` : colorBtns("pdr-hl-color", h.c).replace(/data-id=/g, `data-h="${esc(h.id)}" data-id=`)}<span class="pdr-sep"></span><button type="button" class="btn small" data-act="pdr-cm" data-id="${esc(h.id)}">${h.cm ? "Edit Comment" : "Comment"}</button><button type="button" class="btn small" data-act="pdr-hl-note" data-id="${esc(h.id)}">${h.n && state.notes[h.n] ? "Open Note" : "Note"}</button><button type="button" class="btn small" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>${!h.m && window.SBWRITE ? SBWRITE.readerBtn(R.fid, h) : ""}<button type="button" class="icon-btn pdr-del" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove highlight">${ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`, at);
+    showPop(`${h.m ? `<span class="mini">${MARKS[h.m][0]}</span>` : colorBtns("pdr-hl-color", h.c).replace(/data-id=/g, `data-h="${esc(h.id)}" data-id=`)}<span class="pdr-sep"></span>${R.free && !h.cm ? "" : `<button type="button" class="btn small" data-act="pdr-cm" data-id="${esc(h.id)}">${h.cm ? "Edit Comment" : "Comment"}</button>`}<button type="button" class="btn small" data-act="pdr-hl-note" data-id="${esc(h.id)}">${h.n && state.notes[h.n] ? "Open Note" : "Note"}</button>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>${!h.m && window.SBWRITE ? SBWRITE.readerBtn(R.fid, h) : ""}`}<button type="button" class="icon-btn pdr-del" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove highlight">${ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`, at);
   }
 
   /* Comments: on a highlight, underline or strike-through, or a sticky note on its own */
@@ -104953,8 +105026,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!act.startsWith("pdr-")) return false;
     if (act === "pdr-open") { if (dlg.open) dlg.close(); setTimeout(() => open(id, Number(el.dataset.page) || 0), 0); return true; }
     if (!R) return true;
-    // viewing on the free plan: reading, moving around, the list, recolouring and removing stay; anything that makes something new is Pro
-    if (R.view && (act === "pdr-pro" || PDR_MAKE.has(act) || (act === "pdr-mode" && el.dataset.id !== "read"))) { hidePop(); proWhy(READ_WHY); return true; }
+    // free plan: reading and highlighting are free; comments, cards, Add to Paper and the other tools are Pro (PDR_PRO)
+    if (R.free && (PDR_PRO.has(act) || (act === "pdr-mode" && el.dataset.id !== "read" && el.dataset.id !== "mark"))) { hidePop(); proWhy(READ_WHY); return true; }
     const byId = x => mine().find(h => h.id === x);
     switch (act) {
       case "pdr-go": goTo(R.cur + (Number(id) || 1)); break;
@@ -104998,8 +105071,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return true;
   });
 
-  P.canRead = f => (isPdf(f) || isOffice(f)) && (!P.locked() || hlOf(f).length > 0);
-  P.fileBtns = f => P.canRead(f) ? `<button type="button" class="btn" data-act="pdr-open" data-id="${esc(f.id)}">${P.locked() ? "View Highlights" : "Read"}${hlOf(f).length ? ` <span class="pdr-badge">${hlOf(f).length}</span>` : ""}</button>` : "";
+  P.canRead = f => isPdf(f) || isOffice(f);
+  P.fileBtns = f => P.canRead(f) ? `<button type="button" class="btn" data-act="pdr-open" data-id="${esc(f.id)}">Read${hlOf(f).length ? ` <span class="pdr-badge">${hlOf(f).length}</span>` : ""}</button>` : "";
   P.addFeature({id: "reader", name: "PDF Editor", where: "Open a PDF, Word, PowerPoint or Excel file in Files, then Read: highlight, make notes and cards, or Edit a PDF's text", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h4"/><path d="M15 16l2 2 4-4"/>'});
   let refitRaf = 0;
   Object.assign(P, {openReader: open, reader: () => R, readerBytes: () => R ? bytesOf(R.rev) : Promise.reject(new Error("closed")), readerGo: n => goTo(n),
@@ -105020,7 +105093,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-sheet[data-mode="edit"] .pdr-bar2{display:none}
 .pdr-sheet[data-office]:not([data-view])[data-mode="read"] .pdr-bar2{display:none}
 .pdr-tab{flex:none;margin:0 auto -8px;max-width:none;font-weight:700;font-size:.9rem}
-.pdr-sheet[data-view] .pdr-modes,.pdr-sheet[data-view] [data-act="pdr-hl-note"],.pdr-sheet[data-view] [data-act="pdr-hl-card"],.pdr-sheet[data-view] [data-act="pdr-all-note"]{display:none}
+.pdr-sheet[data-free] [data-act="pdr-hl-card"],.pdr-sheet[data-view] .pdr-modes,.pdr-sheet[data-view] [data-act="pdr-hl-note"],.pdr-sheet[data-view] [data-act="pdr-hl-card"],.pdr-sheet[data-view] [data-act="pdr-all-note"]{display:none}
 .pdr-viewnote{color:var(--muted)}
 .pdr-markhint{color:var(--muted)}
 .pdr-pop .pdr-pop-lbl{padding:0 6px;white-space:nowrap}
@@ -105287,12 +105360,15 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const day = SBCLS.classesOf(c).filter(x => x.date === d && !x.skipped);
     return day.find(x => m >= tm(x.start) - 15 && m <= tm(x.end || x.start) + 90) || (day.length === 1 ? day[0] : null); } catch (e) { return null; } };
   const titleFor = cid => { const c = courseOf(cid), x = classNow(c); return `${c ? (c.code || c.name) + " " : ""}${x ? x.title : "Lecture"}, ${fmtShort(todayISO())}`; };
+  const LEC_WHY = "Record a Lecture: record a class, then get a tidy transcript and a summary in the course's Lectures. Pro records every class.";
   function open(cidIn){
-    if (P.locked()) { proWhy("Record a Lecture is part of Studyboard Pro: record a class, then get a tidy transcript and a summary in the course's Lectures."); return; }
     if (REC && REC.view !== "setup") { sheet(); return; }
+    // free plan: one lecture every two weeks (PLAN.runsLeft "lecture"), counted when recording starts
+    const free = P.locked();
+    if (free && !(typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft("lecture") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("lecture", LEC_WHY); else proWhy(LEC_WHY); return; }
     if (!canRecord()) { toast("This browser can't record audio."); return; }
     const fixed = !!(cidIn && courseOf(cidIn)), cid = fixed ? cidIn : courseNow();
-    REC = {view: "setup", cid, fixed, title: titleFor(cid), captions: !!capsKind(), pieces: [], interim: "", marks: [], segs: [], chunks: [], typed: []};
+    REC = {view: "setup", cid, fixed, title: titleFor(cid), captions: !!capsKind(), pieces: [], interim: "", marks: [], segs: [], chunks: [], typed: [], free};
     sheet();
   }
   function sheet(){
@@ -105306,6 +105382,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     sbHaptic("lift");
     const c = $("#lecCourse"), cap = $("#lecCap");
     REC.cid = c ? c.value : REC.cid; REC.title = titleFor(REC.cid); REC.captions = !!(cap && cap.checked);
+    if (REC.free && !REC.counted && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
     let stream;
     REC.err = ""; REC.errBtn = "";
     REC.aiCaps = REC.captions && capsKind() === "ai";
@@ -105439,6 +105516,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (was === "review" && !(await askBox({title: "Throw Away This Recording?", text: "The recording and its transcript are deleted.", yes: "Throw Away", no: "Keep It", danger: true}))) return;
     if (!REC) return;
     if (REC.capAbort) REC.capAbort.abort();
+    // free plan: a recording thrown away in its first two minutes (a false start) gives the free lecture back
+    if (REC.counted && !REC.uploaded && elapsed() < 120000 && typeof PLAN !== "undefined" && PLAN && PLAN.refundRun) PLAN.refundRun("lecture");
     release(); if (REC.url) URL.revokeObjectURL(REC.url); if (REC.draftId) draftDrop(REC.draftId); REC = null; pill();
     if (dlg.open) dlg.close();
   }
@@ -105627,6 +105706,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const fc = REC.fixed && courseOf(REC.cid);
       b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the lecture when you stop.</p>` : courseSel()}
         ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
+        ${REC.free ? `<p class="lec-free mini" role="note"><b>Your free lecture.</b> The free plan records one lecture every two weeks (the next comes ${esc(PLAN.runsBack("lecture"))}), or every class with Pro. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
         <p class="mini">Ask your instructor before you record a class. The microphone is on only while you record, and you can keep using Studyboard: close this window and a Recording button stays on screen.</p>`;
       f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary lec-go" data-act="lec-start"><i class="lec-dot" aria-hidden="true"></i>Start Recording</button>`;
       const cs = $("#lecCourse"); if (cs) cs.addEventListener("change", () => { REC.cid = cs.value; REC.title = titleFor(cs.value); });
@@ -105866,14 +105946,17 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     } finally { try { ctx.close(); } catch (e) {} }
   }
   async function fromFile(file, cid){
-    if (P.locked()) { proWhy("Lecture recordings and transcripts are part of Studyboard Pro."); return; }
     if (REC && REC.view !== "setup" && REC.view !== "done") { toast("Finish or discard the recording that's open first."); sheet(); return; }
+    // free plan: an uploaded recording uses the same free lecture (one every two weeks), counted once the file is accepted below
+    const free = P.locked();
+    if (free && !(typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft("lecture") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("lecture", LEC_WHY); else proWhy(LEC_WHY); return; }
     const mime = extMime(file);
     if (!mime) { toast("Choose an audio file, like MP3, M4A or WAV."); return; }
     if (file.size > 400 * 1048576) { toast("That recording is over 400 MB. Split it into shorter parts, then upload each one."); return; }
     const blob = file.type === mime ? file : new Blob([file], {type: mime});
     REC = {view: "busy", busy: "Opening the recording…", cid: courseOf(cid) ? cid : "", fixed: !!courseOf(cid), title: (String(file.name || "").replace(/\.[^.]+$/, "").trim() || titleFor(cid)).slice(0, 120),
-      pieces: [], marks: [], segs: [], chunks: [], mime, t0: Date.now(), draftId: "ld" + uid(), uploaded: true};
+      pieces: [], marks: [], segs: [], chunks: [], mime, t0: Date.now(), draftId: "ld" + uid(), uploaded: true, free};
+    if (free && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
     const R = REC; sheet();
     let dur = await durationOf(blob), segs = [], err = "";
     if (blob.size <= 18e6) segs = [blob];
@@ -107671,10 +107754,10 @@ const HM = (() => {
 /* ===== module: 99-offers.js ===== */
 /* Offers in the board's Notices for the free plan, timed to the school calendar. At most one card at a time, each shown on one day only
    (it stays that day until it's acted on or dismissed), remembered in settings so another device doesn't show it again:
-   1. Exam trial: 3 to 10 days before an exam that has a prep plan, while Quiz Me has free sessions left this week:
-      "BIO101 Final in 10 days. Try Quiz Me on it: you have 3 free sessions this week." The button opens Ask Your Course on that
+   1. Exam trial: 3 to 10 days before an exam that has a prep plan, while Quiz Me has free sessions left (2 every two weeks):
+      "BIO101 Final in 10 days. Try Quiz Me on it: you have 2 free sessions until Mon, Dec 14." The button opens Ask Your Course on that
       course and starts Quiz Me on the answer (with no AI set up yet, it opens AI setup first). The free runs make it a real trial.
-   2. Exam follow-up: this week's free Quiz Me sessions are used up and an exam that had the trial card is still more than 3 days
+   2. Exam follow-up: the free Quiz Me sessions are used up and an exam that had the trial card is still more than 3 days
       away: Pro through the end of term, the quarterly plan picked on the Pro sheet.
    3. New term: in the first week of a term, the quarterly plan.
    Never: on Pro or the free weeks, in a guest preview, in Exam Mode, within 2 days of the exam, or while the review prompt is keeping
@@ -107751,7 +107834,7 @@ const HM = (() => {
     const e = x.ex, c = courseOf(e.courseId), d = daysTo(e.due), when = d === 1 ? "tomorrow" : `in ${d} days`, name = [label(c), e.title].filter(Boolean).join(" ");
     if (x.kind === "fu") { const s = qLine("Pro through the end of term"); return card("fu", e.id, `<b>${esc(name)} ${esc(when)}.</b> ${esc(s.text)}`, s.btn); }
     const left = plan().runsLeft("quiz");
-    return card("ex", e.id, `<b>${esc(name)} ${esc(when)}.</b> Try Quiz Me on it: you have ${left} free session${left === 1 ? "" : "s"} this week.`, `Quiz Me on ${label(c) || "It"}`);
+    return card("ex", e.id, `<b>${esc(name)} ${esc(when)}.</b> Try Quiz Me on it: you have ${left} free session${left === 1 ? "" : "s"} until ${esc(plan().runsBack("quiz"))}.`, `Quiz Me on ${label(c) || "It"}`);
   }
 
   function go(kind, id){
@@ -111997,6 +112080,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   }
   hook("act", (act, el, id) => {
     if (!act.startsWith("pde-")) return false;
+    // free plan: reading and highlighting are free; editing a PDF is Pro (the reader doesn't draw Edit on free, this catches the rest)
+    if ((act === "pde-edit" || act === "pde-mode") && P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Editing PDFs is part of Studyboard Pro: retype text, fill and sign forms, add pages, and the rest of the PDF tools. Reading and highlighting are free."); return true; }
     if (act === "pde-edit") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id), 0); return true; }
     if (act === "pde-scan") { if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Scan to PDF is part of Studyboard Pro: photos of your pages, straightened into one PDF."); } else scanOpen(null); return true; }
     const S = session(); if (!S) return true;
@@ -120977,7 +121062,7 @@ const RBC = (() => {
 /*RUBRIC-END*/
 
 const PRO_WHY = "Rubric Check is part of Studyboard Pro: see which rubric criteria your draft misses before you submit.";
-// free plan: a few checks a week with the student's own AI key (PLAN.runsLeft)
+// free plan: one check every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
 const locked = () => !!(window.SBPRO && SBPRO.locked());
 const left = () => { try { return PLAN.runsLeft("rubric"); } catch (e) { return 0; } };
 const LMS_F = ["cv", "bs", "bb", "md", "sg", "gc"];
@@ -121204,7 +121289,7 @@ window.SBRUBRIC = {taskBtn, open, RBC, state: () => R, tab, tabWire, tabOff};
    own task sheets. Nothing is stored except the confidence the student chooses to set and the cards they keep. */
 (() => {
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
-// free plan: a few checks a week with the student's own AI key (PLAN.runsLeft)
+// free plan: a couple of checks every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
 const left = () => { try { return PLAN.runsLeft("teach"); } catch (e) { return 0; } };
 const WHY = "Teach It Back is part of Studyboard Pro: explain a topic in your own words, and AI checks it against your own decks, notes and files.";
 const CONF = {weak: "Shaky", ok: "OK", strong: "Strong"};
@@ -121447,7 +121532,7 @@ function open(exId, topicId, name, sess){
 }
 
 /* entry points */
-const badge = () => locked() && left() > 0 ? ` <span class="mini">${left()} free this week</span>` : locked() || tagPro() ? " " + PRO_BADGE : "";
+const badge = () => locked() && left() > 0 ? ` <span class="mini">${left()} free until ${esc(PLAN.runsBack("teach"))}</span>` : locked() || tagPro() ? " " + PRO_BADGE : "";
 function btn(ex, t){
   if (!ex || !t || ex.status === "done" || !ex.due || ex.due < todayISO()) return "";
   return `<button type="button" class="link-btn tb-go" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">Teach It Back${badge()}</button>`;

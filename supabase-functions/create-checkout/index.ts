@@ -11,6 +11,7 @@ const PLANS = ["monthly", "quarterly", "yearly", "plus"] as const;
 const PRICE_ENV: Record<string, string> = { monthly: "STRIPE_PRICE_MONTHLY", quarterly: "STRIPE_PRICE_QUARTERLY", yearly: "STRIPE_PRICE_YEARLY", plus: "STRIPE_PRICE_PLUS" };
 const PACK_ID = /^[a-z0-9_]{1,40}$/;
 const PRICE_ID = /^price_[A-Za-z0-9]+$/;
+const COUPON_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const APP_ORIGINS = ["app://studioso", "capacitor://localhost", "https://localhost"];
 type Plan = typeof PLANS[number];
 const PATH_OK = /^\/[A-Za-z0-9_./-]{0,120}$/;
@@ -197,6 +198,14 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     // A free trial only for accounts that never had one
     let hadTrial = !!(ent && (ent.trial_until || ent.external_id || ent.source === "stripe"));
     if (!hadTrial && trialDays > 0) hadTrial = await trialUsed(d, h, user.email);
+    // The yearly plan's first year at a lower price: while studyboard_config prices.yearlyIntro is set (the app shows it from
+    // there), the Stripe coupon STRIPE_COUPON_YEARLY_INTRO (an amount off, duration "once": $44.99 - $5.00 = $39.99) goes on the
+    // first invoice, for an account that has never paid by card or in a store (the app uses the same rule). Renewals are at
+    // STRIPE_PRICE_YEARLY. A coupon and allow_promotion_codes can't both be on a session, so this checkout takes no promo code.
+    const introShown = plan === "yearly" && typeof (cfgVal("prices") as any)?.yearlyIntro === "string" && !!(cfgVal("prices") as any).yearlyIntro;
+    const introCoupon = introShown ? d.env("STRIPE_COUPON_YEARLY_INTRO") : "";
+    if (introShown && !COUPON_ID.test(introCoupon)) throw new Error("yearlyIntro is set but STRIPE_COUPON_YEARLY_INTRO is not");   // never charge more than the app showed
+    const intro = introShown && !(ent && (ent.external_id || ent.source === "stripe" || ent.source === "revenuecat"));
     const session = await stripe(d, "checkout/sessions", {
       mode: "subscription",
       customer,
@@ -204,7 +213,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
       metadata: { uid, plan },
       line_items: { 0: { price, quantity: 1 } },
       subscription_data: { metadata: { uid, plan }, ...(trialDays > 0 && !hadTrial ? { trial_period_days: trialDays } : {}) },
-      allow_promotion_codes: "true",
+      ...(intro ? { discounts: { 0: { coupon: introCoupon } } } : { allow_promotion_codes: "true" }),
       success_url: safeReturn(body.success_url, origins, "/success.html", local, `?session_id={CHECKOUT_SESSION_ID}${src}`),
       cancel_url: safeReturn(body.cancel_url, origins, "/cancel.html", local, src ? "?src=app" : ""),
       ...(managed ? { managed_payments: { enabled: "true" } } : {}),
