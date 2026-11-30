@@ -448,6 +448,8 @@ var SBSC = (() => {
   }
   function showWheel(sp, after){
     rOpen = true;
+    // its sounds have to keep up with the wheel: the sound system started now, before Spin, with the landing sounds loaded
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["win", "coinLand", "reveal"]); } catch (e) {}
     const still = calm(), prizes = wheelPrizes(), o = document.createElement("div");
     o.className = "scr-rw scr-wh" + (still ? " scr-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "scrWhT");
     if (o.showPopover) o.setAttribute("popover", "manual");
@@ -464,6 +466,8 @@ var SBSC = (() => {
     let state0 = "ready", won = null;
     const spin = () => {
       state0 = "spinning";
+      // (the tap itself: browsers that wait for one start the sound system here, before the whoosh)
+      try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(); } catch (e) {}
       // the prize, by its chance; then a landing spot inside its slice
       let r = Math.random(); won = prizes[prizes.length - 1];
       for (const pz of prizes) { if (r < pz.p) { won = pz; break; } r -= pz.p; }

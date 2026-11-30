@@ -14086,6 +14086,13 @@ const SFX = (() => {
       if (window.__SB_TEST) { (window.__sfxLog = window.__sfxLog || []).push(name + (opts && (opts.rarity || opts.level || opts.coins) ? ":" + (opts.rarity || opts.level || "coins") : "")); }
       const c = ctx(); if (!c) return false;
       const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
+      // the sound system still starting (its first sound, or after the device paused it): played once it runs, if that's soon
+      // enough to still match what's on screen; a wheel tick or a coin that would come late is left out, never played behind
+      if (c.state !== "running") {
+        const asked = performance.now(), late = name === "tick" || name === "coin" ? 90 : 600;
+        c.resume().then(() => { if (performance.now() - asked > late || document.hidden) return; if (!parts) synth(c, name, o); else if (parts.every(p => BUF.has(p[0]))) parts.forEach(p => voice(c, sampleBus(c), p, c.currentTime + 0.01)); }, () => {});
+        return true;
+      }
       if (!parts) return synth(c, name, o);
       const go = () => { const t = c.currentTime + 0.02; parts.forEach(p => voice(c, sampleBus(c), p, t)); };
       if (parts.every(p => BUF.has(p[0]))) { go(); return true; }
@@ -14124,13 +14131,24 @@ const SFX = (() => {
     for (let i = 0; i < end; i++) { dv.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
     return new Blob([dv.buffer], {type: "audio/wav"});
   }
+  // Started ahead of a moment that needs its sounds on time (the prize wheel): the sound system running and its paths built, so
+  // the first sound isn't held up while it starts; with a list of sounds, their recordings loaded too
+  function ready(names){
+    try {
+      if (!on() || !level()) return;
+      const c = ctx(); if (!c) return;
+      if (!bus || bus.context !== c) bus = chain(c);
+      sampleBus(c);
+      (names || []).forEach(n => { const ps = REC[n] ? REC[n]({}) : []; ps.forEach(p => load(p[0])); });
+    } catch (e) {}
+  }
   // the slider moved: what's playing and what plays next follow at once
   function setVolume(v){
     v = Math.max(0, Math.min(1, Number(v) || 0));
     try { localStorage.setItem(VKEY, String(Math.round(v * 100) / 100)); } catch (e) {}
     try { if (sbus) sbus.gain.value = 0.125 * gainOf(); if (masterG) masterG.gain.value = VOL * gainOf(); } catch (e) {}
   }
-  return {play, playFile, render, load, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
+  return {play, playFile, render, load, ready, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
 })();
 window.SBSFX = SFX;
 // A day-plan card's time: it only breaks after its dash (never between a time and its AM or PM), and only when it doesn't fit
@@ -62692,6 +62710,8 @@ var SBSC = (() => {
   }
   function showWheel(sp, after){
     rOpen = true;
+    // its sounds have to keep up with the wheel: the sound system started now, before Spin, with the landing sounds loaded
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["win", "coinLand", "reveal"]); } catch (e) {}
     const still = calm(), prizes = wheelPrizes(), o = document.createElement("div");
     o.className = "scr-rw scr-wh" + (still ? " scr-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "scrWhT");
     if (o.showPopover) o.setAttribute("popover", "manual");
@@ -62708,6 +62728,8 @@ var SBSC = (() => {
     let state0 = "ready", won = null;
     const spin = () => {
       state0 = "spinning";
+      // (the tap itself: browsers that wait for one start the sound system here, before the whoosh)
+      try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(); } catch (e) {}
       // the prize, by its chance; then a landing spot inside its slice
       let r = Math.random(); won = prizes[prizes.length - 1];
       for (const pz of prizes) { if (r < pz.p) { won = pz; break; } r -= pz.p; }
