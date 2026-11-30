@@ -707,6 +707,8 @@ function studyOrder(due, fresh){
 }
 /* Study (flip cards and rate yourself) */
 function startStudy(deckIds, onlyIds){
+  // (the session's sounds ready now, so its end screen and chest aren't held up starting them: 01-sfx.js)
+  try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand", "chest"]); } catch (e) {}
   let q = [];
   deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (!c.draft && (!onlyIds || onlyIds.includes(c.id))) q.push({deckId: id, cardId: c.id, c}); }); });
   if (!q.length) { toast("Add some cards first"); return; }
@@ -952,6 +954,8 @@ function quizFromCardsLocal(decks, n, types, dir, title){
   startAiQuiz(d.id, qid);
 }
 function startQuiz(questions, deckIds, opts){
+  // (its answer sounds ready now, so the first one isn't late: 01-sfx.js)
+  try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward", "coin", "coinLand", "chest"]); } catch (e) {}
   ui.tab = "flashcards"; ui.fc = {mode: "quiz", deckIds, opts, qs: questions, i: 0, ans: []};
   fcDropToast(); render(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#qWritten"); if (w) w.focus(); }, 30);
@@ -966,7 +970,8 @@ function answerQuiz(given, pre){
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (r && r.correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
   // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
-  if (r && r.correct) { try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {} }
+  // (a wrong one gets a quieter, muted pair of notes: noticed, never scolded)
+  try { if (window.SBSFX && r) SBSFX.play(r.correct ? "correct" : "wrong"); } catch (e) {}
   sbHaptic(r.correct ? "tap" : "error", {force: !!pre});
   const d = state.decks[q.deckId] && clone(state.decks[q.deckId]);
   if (d) { const c = d.cards.find(x => x.id === q.cardId); if (c) { if (r.correct) c.right++; else { r.prev = {box: c.box, due: c.due, seen: c.seen}; c.wrong++; c.box = Math.max(0, c.box - 1); c.due = todayISO(); c.seen = Math.max(1, c.seen); } saveDeck(d, null); } }

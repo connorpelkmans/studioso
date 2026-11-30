@@ -1,6 +1,6 @@
 // node tests/sfx-volume.e2e.js: Settings › Appearance › Sound Effects Volume (01-sfx.js, 99-motion-a11y-tz.js): the slider starts in
 // the middle, moving it sets the level on this device (and what's playing), and it's greyed out while Sound Effects are off.
-// Also: a quiz question answered right plays the "correct" sound.
+// Also: a quiz question answered right plays the "correct" sound, a wrong one the quieter "wrong" one.
 const {chromium, executablePath} = require("./pw");
 const path = require("path"), fs = require("fs"), http = require("http");
 const ROOT = path.join(__dirname, "..");
@@ -42,7 +42,8 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
     ok(await p.evaluate(() => (window.__sfxLog || []).includes("correct")), "a right quiz answer plays the correct sound: " + JSON.stringify(await p.evaluate(() => window.__sfxLog)));
     await p.evaluate(() => { window.__sfxLog = []; const S = window.__sbSync; S.ui.fc.i = 1; S.render(); });
     await answer("false"); await p.waitForTimeout(150);
-    ok(await p.evaluate(() => !(window.__sfxLog || []).includes("correct")), "a wrong one doesn't");
+    ok(await p.evaluate(() => (window.__sfxLog || []).includes("wrong") && !(window.__sfxLog || []).includes("correct")), "a wrong one plays the quieter wrong sound instead: " + JSON.stringify(await p.evaluate(() => window.__sfxLog)));
+    ok(fs.statSync(path.join(ROOT, "sounds", "wrong.mp3")).size > 3000, "and its recording ships too");
     ok(fs.statSync(path.join(ROOT, "sounds", "correct.mp3")).size > 5000, "and its recording ships in sounds/");
     ok(!errs.length, "no page errors: " + errs.join(" | "));
   } finally { await b.close(); server.close(); }

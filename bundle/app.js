@@ -6442,6 +6442,7 @@ function startAiQuiz(deckId, quizId, onlyIds){
   let qs = qz.questions.filter(q => !onlyIds || onlyIds.includes(q.id)).map(q => Object.assign({}, q));
   if (qz.kind !== "case") qs = shuffle(qs);
   ui.explain = null;
+  try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward", "coin", "coinLand", "chest"]); } catch (e) {}
   ui.tab = "flashcards"; rvSet("quizzes"); ui.fc = {mode: "aiquiz", deckIds: [deckId], deckId, quizId, qs, i: 0, ans: [], pick: [], order: null};
   render(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#aiWritten"); if (w) w.focus(); }, 30);
@@ -6457,7 +6458,8 @@ function aiAnswer(given, pre){
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
   // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
-  if (correct) { try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {} }
+  // (a wrong one gets a quieter, muted pair of notes: noticed, never scolded)
+  try { if (window.SBSFX) SBSFX.play(correct ? "correct" : "wrong"); } catch (e) {}
   // right or wrong, felt (a written answer graded a moment later by AI still gets it when the result comes back)
   sbHaptic(correct ? "tap" : "error", {force: !!pre});
   render();
@@ -13882,7 +13884,7 @@ function section(title, ts, cls = "", opts){
 }
 /* ===== module: 01-sfx.js ===== */
 /* Sound effects for rewarding moments: coins counting up, chests opening, the prize wheel, buying and unlocking accessories, holiday
-   presents, a quiz question right, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
+   presents, a quiz, Learn or Match answer right (and, softly, wrong), a daily goal reached, Bucks bought, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
    a task is quiet). They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
    metallophone, a glockenspiel, a shop's counter bell), cut, tuned and mixed into short files in sounds/ (all public domain, CC0:
    sounds/CREDITS.md says where each came from, and tools/make-sounds.py rebuilds them). They load once, a few seconds after the app
@@ -13985,15 +13987,24 @@ const SFX = (() => {
     unwrap: (c, o, t) => { for (let i = 0; i < 7; i++) noise(c, o, t + i * 0.035, 0.06, {f: 1800 + i * 400, q: 1.5, gain: 0.1, a: 0.003}); arp(c, o, t + 0.3, [67, 72, 76], 0.06, {dur: 0.3}); chord(c, o, t + 0.5, [67, 72, 76, 79], 1.1, 0.075); return 1.6; },
     // a quiz question right (stand-in for the recording): two quick rising bell notes
     correct: (c, o, t) => { chime(c, o, t, N(84), 0.45, 0.12); chime(c, o, t + 0.075, N(91), 0.6, 0.12); return 0.7; },
+    // one wrong (stand-in): two low soft notes stepping down
+    wrong: (c, o, t) => { tone(c, o, t, N(69), 0.25, {type: "triangle", gain: 0.06, lp: 1500}); tone(c, o, t + 0.085, N(65), 0.35, {type: "triangle", gain: 0.06, lp: 1300}); return 0.5; },
     // a study-streak milestone: a warm rising chord
     streak: (c, o, t) => { arp(c, o, t, [65, 69, 72, 76], 0.09, {dur: 0.7, gain: 0.11}); chord(c, o, t + 0.36, [65, 69, 72, 76], 1.4, 0.06); return 1.8; }
   };
 
+  // In the iPhone app a running sound system makes iOS show the app as playing audio (a speaker in the Dynamic Island that
+  // squeezes the Focus timer out of it), so there it's put to sleep after a few quiet seconds; the next sound wakes it (play()
+  // waits for that). Elsewhere it stays on, so sounds are never held up.
+  let sleepT = 0;
+  const iosApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.getPlatform && C.getPlatform() === "ios"); } catch (e) { return false; } };
+  function nap(){ if (!iosApp()) return; clearTimeout(sleepT); sleepT = setTimeout(() => { try { if (AC && AC.state === "running") AC.suspend().catch(() => {}); } catch (e) {} }, 6000); }
   function ctx(){
     try {
       if (AC && AC.state === "closed") AC = null;
       if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); bus = null; }
       if (AC.state !== "running") AC.resume().catch(() => {});
+      nap();
       return AC;
     } catch (e) { return null; }
   }
@@ -14041,10 +14052,12 @@ const SFX = (() => {
     unwrap: () => [["unwrap"]],
     streak: () => [["streak"]],
     // a quiz question right: two quick rising kalimba notes
-    correct: () => [["correct"]]
+    correct: () => [["correct"]],
+    // one wrong (a quiz, Learn or Match): two low, muted notes stepping down, quieter than a right one
+    wrong: () => [["wrong"]]
   };
   let lastCoin = 0;
-  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
+  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "wrong", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
     "reveal1", "reveal2", "reveal3", "ready"].concat(RARE.map(r => "chest-" + r));
   let warmed = false;
   const warm = () => { if (warmed) return; warmed = true; FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
@@ -14072,7 +14085,7 @@ const SFX = (() => {
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3};
+  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3};
   function play(name, opts){
     try {
       if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;
@@ -14081,6 +14094,13 @@ const SFX = (() => {
       if (window.__SB_TEST) { (window.__sfxLog = window.__sfxLog || []).push(name + (opts && (opts.rarity || opts.level || opts.coins) ? ":" + (opts.rarity || opts.level || "coins") : "")); }
       const c = ctx(); if (!c) return false;
       const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
+      // the sound system still starting (its first sound, or after the device paused it): played once it runs, if that's soon
+      // enough to still match what's on screen; a wheel tick or a coin that would come late is left out, never played behind
+      if (c.state !== "running") {
+        const asked = performance.now(), late = name === "tick" || name === "coin" ? 90 : 600;
+        c.resume().then(() => { if (performance.now() - asked > late || document.hidden) return; if (!parts) synth(c, name, o); else if (parts.every(p => BUF.has(p[0]))) parts.forEach(p => voice(c, sampleBus(c), p, c.currentTime + 0.01)); }, () => {});
+        return true;
+      }
       if (!parts) return synth(c, name, o);
       const go = () => { const t = c.currentTime + 0.02; parts.forEach(p => voice(c, sampleBus(c), p, t)); };
       if (parts.every(p => BUF.has(p[0]))) { go(); return true; }
@@ -14100,6 +14120,8 @@ const SFX = (() => {
       if (document.hidden) return false;
       const c = ctx(); if (!c) return false;
       const go = () => voice(c, sampleBus(c), [file, 0, vol == null ? 1 : vol], c.currentTime + 0.02);
+      // (still starting: once it runs, if that's soon enough; as play() does)
+      if (c.state !== "running") { const asked = performance.now(); Promise.all([c.resume(), load(file)]).then(([, b]) => { if (b && performance.now() - asked < 700 && !document.hidden) go(); }, () => {}); return true; }
       if (BUF.has(file)) { go(); return true; }
       const asked = performance.now(); load(file).then(b => { if (b && performance.now() - asked < 700) go(); });
       return true;
@@ -14119,13 +14141,25 @@ const SFX = (() => {
     for (let i = 0; i < end; i++) { dv.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
     return new Blob([dv.buffer], {type: "audio/wav"});
   }
+  // Started ahead of a moment that needs its sounds on time (the prize wheel): the sound system running and its paths built, so
+  // the first sound isn't held up while it starts; with a list of sounds, their recordings loaded too
+  function ready(names){
+    try {
+      if (!on() || !level()) return;
+      const c = ctx(); if (!c) return;
+      if (!bus || bus.context !== c) bus = chain(c);
+      sampleBus(c);
+      // every version of each (reward: 1 to 3; chest: each rarity; coin: all eight; reveal: 1 to 3)
+      (names || []).forEach(n => FILES.filter(f => f === n || (f.startsWith(n) && /^[\d-]/.test(f.slice(n.length)))).forEach(f => load(f)));
+    } catch (e) {}
+  }
   // the slider moved: what's playing and what plays next follow at once
   function setVolume(v){
     v = Math.max(0, Math.min(1, Number(v) || 0));
     try { localStorage.setItem(VKEY, String(Math.round(v * 100) / 100)); } catch (e) {}
     try { if (sbus) sbus.gain.value = 0.125 * gainOf(); if (masterG) masterG.gain.value = VOL * gainOf(); } catch (e) {}
   }
-  return {play, playFile, render, load, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
+  return {play, playFile, render, load, ready, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
 })();
 window.SBSFX = SFX;
 // A day-plan card's time: it only breaks after its dash (never between a time and its AM or PM), and only when it doesn't fit
@@ -23545,6 +23579,8 @@ function studyOrder(due, fresh){
 }
 /* Study (flip cards and rate yourself) */
 function startStudy(deckIds, onlyIds){
+  // (the session's sounds ready now, so its end screen and chest aren't held up starting them: 01-sfx.js)
+  try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand", "chest"]); } catch (e) {}
   let q = [];
   deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (!c.draft && (!onlyIds || onlyIds.includes(c.id))) q.push({deckId: id, cardId: c.id, c}); }); });
   if (!q.length) { toast("Add some cards first"); return; }
@@ -23790,6 +23826,8 @@ function quizFromCardsLocal(decks, n, types, dir, title){
   startAiQuiz(d.id, qid);
 }
 function startQuiz(questions, deckIds, opts){
+  // (its answer sounds ready now, so the first one isn't late: 01-sfx.js)
+  try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward", "coin", "coinLand", "chest"]); } catch (e) {}
   ui.tab = "flashcards"; ui.fc = {mode: "quiz", deckIds, opts, qs: questions, i: 0, ans: []};
   fcDropToast(); render(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#qWritten"); if (w) w.focus(); }, 30);
@@ -23804,7 +23842,8 @@ function answerQuiz(given, pre){
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (r && r.correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
   // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
-  if (r && r.correct) { try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {} }
+  // (a wrong one gets a quieter, muted pair of notes: noticed, never scolded)
+  try { if (window.SBSFX && r) SBSFX.play(r.correct ? "correct" : "wrong"); } catch (e) {}
   sbHaptic(r.correct ? "tap" : "error", {force: !!pre});
   const d = state.decks[q.deckId] && clone(state.decks[q.deckId]);
   if (d) { const c = d.cards.find(x => x.id === q.cardId); if (c) { if (r.correct) c.right++; else { r.prev = {box: c.box, due: c.due, seen: c.seen}; c.wrong++; c.box = Math.max(0, c.box - 1); c.due = todayISO(); c.seen = Math.max(1, c.seen); } saveDeck(d, null); } }
@@ -24155,6 +24194,7 @@ function goalBump(n){
   if (was < target && now >= target) setTimeout(() => {
     toast(`Daily goal reached: ${target} today. Nice work.`);
     try { celebrate("check"); } catch (e) {}
+    try { if (window.SBSFX) SBSFX.play("reward", {level: 2}); } catch (e) {}
     fire("good-moment", "goal");
   }, 350);
 }
@@ -62632,6 +62672,7 @@ var SBSC = (() => {
     if (host !== document.body) host.addEventListener("close", function moved(){ host.removeEventListener("close", moved); if (o.isConnected && host.contains(o)) mount(o); });
   }
   function openChests(list, done){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["chest", "coin", "coinLand", "reward"]); } catch (e) {}
     const still = calm(), o = document.createElement("div");
     o.className = "scr-rw scr-ch" + (still ? " scr-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "scrChT");
     if (o.showPopover) o.setAttribute("popover", "manual");
@@ -62815,6 +62856,8 @@ var SBSC = (() => {
   }
   function showWheel(sp, after){
     rOpen = true;
+    // its sounds have to keep up with the wheel: the sound system started now, before Spin, with the landing sounds loaded
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["coinLand", "coin", "reveal"]); } catch (e) {}
     const still = calm(), prizes = wheelPrizes(), o = document.createElement("div");
     o.className = "scr-rw scr-wh" + (still ? " scr-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "scrWhT");
     if (o.showPopover) o.setAttribute("popover", "manual");
@@ -62831,6 +62874,8 @@ var SBSC = (() => {
     let state0 = "ready", won = null;
     const spin = () => {
       state0 = "spinning";
+      // (the tap itself: browsers that wait for one start the sound system here, before the whoosh)
+      try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(); } catch (e) {}
       // the prize, by its chance; then a landing spot inside its slice
       let r = Math.random(); won = prizes[prizes.length - 1];
       for (const pz of prizes) { if (r < pz.p) { won = pz; break; } r -= pz.p; }
@@ -62973,6 +63018,7 @@ var SBSC = (() => {
   // coins tinkling while a number counts up: a few for a small amount, more for a big one, over the count's time
   const coinRun = (n, ms) => { const k = Math.max(2, Math.min(14, Math.round(n / 3))); for (let i = 0; i < k; i++) setTimeout(() => sfx("coin", {i}), Math.round(i * ms / k)); };
   function rewardNow(spec, ch){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand"]); } catch (e) {}
     invalidate();
     const now = totals().earned, before = seenTotal == null ? now - (spec.lines || []).reduce((a, l) => a + (l.n || 0), 0) : seenTotal;
     let gained = Math.max(0, now - before);
@@ -78034,6 +78080,7 @@ var COMP_ACC_MORE = K => {
     showGift(giftNow());
   }
   function showGift(gf){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["present", "unwrap"]); } catch (e) {}
     giftOn = true;
     const o = document.createElement("div");
     o.className = "cpu cpu-legendary cpu-gift" + (still() ? " cpu-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "cpgT"); o.setAttribute("aria-describedby", "cpgD");
@@ -79132,6 +79179,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   dlg.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("cp-oth-d")) { ui.cpOth = d.open; if (d.open) { const b = dlg.querySelector(".cp-changebody"); if (b) wirePreviews(b); } } }, true);
   function openPicker(){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["buy", "reveal"]); } catch (e) {}
     stopPreviews();
     openSheet(`<form class="sheet cp-sheet">${head("Study Companion")}<div class="sheet-body cp-pickbody">${pickerBody()}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></form>`);
     const body = dlg.querySelector(".cp-pickbody");
@@ -88100,6 +88148,10 @@ You can also DO things in Studyboard, but only when the student asks or what the
     try { if (typeof sbHaptic === "function") sbHaptic("success", {force: true}); } catch (e) {}
     // the number counts up as the disc pops in
     const el = o.querySelector("[data-sbc-count]");
+    // heard like credits earned (01-sfx.js): coins while it counts, then the total landing
+    const sfx = (n, x) => { try { if (window.SBSFX) SBSFX.play(n, x); } catch (e) {} };
+    { const ms = still ? 0 : Math.min(1400, 600 + got * 2), k = still ? 0 : Math.max(3, Math.min(12, Math.round(got / 50)));
+      for (let i = 0; i < k; i++) setTimeout(() => sfx("coin", {i}), 250 + Math.round(i * ms / k)); setTimeout(() => sfx("coinLand"), 250 + ms); }
     if (!still) { const t0 = performance.now() + 250, dur = Math.min(1400, 600 + got * 2);
       const step = now => { if (!o.isConnected) return; const f = Math.max(0, Math.min(1, (now - t0) / dur)), e = 1 - Math.pow(1 - f, 3); el.textContent = Math.round(got * e).toLocaleString(); if (f < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step); }
@@ -98242,6 +98294,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
   }
   // src: {name, cards, deckId (the deck that keeps the best time, or "")}. opts.after
   function start(src, opts){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward"]); } catch (e) {}
     const cards = MATCH.pick(src && src.cards);
     if (cards.length < MATCH.MIN) {
       const n = MATCH.usable(src && src.cards).length;
@@ -98285,7 +98338,9 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     els.forEach(e => { e.classList.add("hit"); e.disabled = true; e.setAttribute("aria-hidden", "true"); });
     setTimeout(() => els.forEach(e => e.classList.add("gone")), still() ? 0 : 320);
     const left = $("#mtLeft"); if (left) left.textContent = `${pl(R.left, "pair")} to go`;
+    // each pair heard (the quiz sounds, 01-sfx.js); the last pair's is the finish's
     if (!R.left) { finish(); return; }
+    try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {}
     sbHaptic("tap");
     sayIt(`Match. ${pl(R.left, "pair")} to go.`);
     if (had) { const nx = R.tiles.findIndex((x, k) => !x.gone && k > b); const k = nx >= 0 ? nx : R.tiles.findIndex(x => !x.gone); const e = tileEl(k); if (e) e.focus(); }
@@ -98295,6 +98350,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     [tileEl(a), tileEl(b)].filter(Boolean).forEach(e => { e.classList.remove("miss"); void e.offsetWidth; e.classList.add("miss"); setTimeout(() => e.classList.remove("miss"), 480); });
     const p = $("#mtPen"); if (p) { p.classList.remove("show"); void p.offsetWidth; p.classList.add("show"); setTimeout(() => p.classList.remove("show"), 900); }
     sbHaptic("error");
+    try { if (window.SBSFX) SBSFX.play("wrong"); } catch (e) {}
     sayIt("Not a match. Plus 1 second.");
     tick();
   }
@@ -98306,6 +98362,8 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     else { rec = MATCH.record(R.opts.prev || null, R.ms); R.opts.prev = rec.match; }
     R.rec = rec;
     sbHaptic(rec.better ? "success" : "tap", {force: true});
+    // a new best time gets the bigger stinger
+    try { if (window.SBSFX) SBSFX.play("reward", {level: rec.better && !rec.first ? 2 : 1}); } catch (e) {}
     if (rec.better && !rec.first) fire("good-moment", "match");
     setTimeout(() => { if (R && R.done && dlg.open && dlg.querySelector("[data-mt-play]")) result(); }, still() ? 0 : 360);
   }
@@ -98657,6 +98715,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     if (!S.order.length) { toast("Learn needs cards with text on both sides. Add a few more first."); return; }
     stopTimer();
     R = {deckId: id, S, t0: 0, timer: 0};
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward"]); } catch (e) {}
     if (!S.round) LEARN.startRound(S);
     save(); draw();
   }
@@ -98699,6 +98758,8 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     if (fb.mastered) mastered(fb.id);
     save();
     sbHaptic(fb.ok ? "tap" : "error");
+    // heard as well as felt: the quiz sounds (01-sfx.js), the wrong one quieter
+    try { if (window.SBSFX) SBSFX.play(fb.ok ? "correct" : "wrong"); } catch (e) {}
     draw();
   }
   const ICON_OK = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
@@ -98795,7 +98856,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     else if (act === "lrn-again") {
       const dId = R.deckId, count = R.S.count, d = state.decks[dId]; drop(dId);
       if (!d) return true;
-      R = {deckId: dId, S: LEARN.create(cardsOf(d), {deckId: dId, count}), t0: 0, timer: 0}; LEARN.startRound(R.S); save(); draw();
+      R = {deckId: dId, S: LEARN.create(cardsOf(d), {deckId: dId, count}), t0: 0, timer: 0}; try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward"]); } catch (e) {} LEARN.startRound(R.S); save(); draw();
     }
     return true;
   });
@@ -129397,6 +129458,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     return t;
   }
   async function stageOpen(id, opts){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand"]); } catch (e) {}
     const p = byId(id); if (!p) return;
     if (dlg.open) dlg.close();
     stageClose(true);
