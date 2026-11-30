@@ -1257,6 +1257,8 @@
     if (early) {
       if (S.lv) run.live = true;
       liveEnd(S, run);
+      // not kept as a run, but the slides finished on time still earn their credits (98-0study-credits.js)
+      if (!S.qa) fire("pr-early", S.p, run);
       STG = null;
       reviewOpen(S.p.id, run.id, S.el, {run, blob});
       return;

@@ -94,3 +94,9 @@ html.kb-open .top-add{display:none!important}
   html:is([data-ts="l"],[data-ts="xl"]) :is(#view .nu-acts,#dlg .cls-acts,#view .gn-acts) > .btn{white-space:normal;line-height:1.2;padding-inline:10px!important}
   html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap;row-gap:4px}
 }
+/* Settings › Appearance: the Sound Effects volume slider */
+.sfx-vol{display:inline-flex;align-items:center;gap:10px;flex:none}
+.sfx-vol input[type=range]{width:150px;accent-color:var(--accent,#F5B700);margin:0}
+.sfx-vol input[type=range]:disabled{opacity:.45}
+.sfx-vol output{min-width:3.2em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted)}
+@media (max-width:520px){.sfx-vol-row{flex-wrap:wrap}.sfx-vol{width:100%}.sfx-vol input[type=range]{flex:1;width:auto}}
