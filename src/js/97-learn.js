@@ -295,6 +295,7 @@
     if (!S.order.length) { toast("Learn needs cards with text on both sides. Add a few more first."); return; }
     stopTimer();
     R = {deckId: id, S, t0: 0, timer: 0};
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward"]); } catch (e) {}
     if (!S.round) LEARN.startRound(S);
     save(); draw();
   }
@@ -435,7 +436,7 @@
     else if (act === "lrn-again") {
       const dId = R.deckId, count = R.S.count, d = state.decks[dId]; drop(dId);
       if (!d) return true;
-      R = {deckId: dId, S: LEARN.create(cardsOf(d), {deckId: dId, count}), t0: 0, timer: 0}; LEARN.startRound(R.S); save(); draw();
+      R = {deckId: dId, S: LEARN.create(cardsOf(d), {deckId: dId, count}), t0: 0, timer: 0}; try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward"]); } catch (e) {} LEARN.startRound(R.S); save(); draw();
     }
     return true;
   });

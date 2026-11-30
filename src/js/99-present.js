@@ -752,6 +752,7 @@
     return t;
   }
   async function stageOpen(id, opts){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand"]); } catch (e) {}
     const p = byId(id); if (!p) return;
     if (dlg.open) dlg.close();
     stageClose(true);

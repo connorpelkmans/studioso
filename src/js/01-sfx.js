@@ -109,11 +109,18 @@ const SFX = (() => {
     streak: (c, o, t) => { arp(c, o, t, [65, 69, 72, 76], 0.09, {dur: 0.7, gain: 0.11}); chord(c, o, t + 0.36, [65, 69, 72, 76], 1.4, 0.06); return 1.8; }
   };
 
+  // In the iPhone app a running sound system makes iOS show the app as playing audio (a speaker in the Dynamic Island that
+  // squeezes the Focus timer out of it), so there it's put to sleep after a few quiet seconds; the next sound wakes it (play()
+  // waits for that). Elsewhere it stays on, so sounds are never held up.
+  let sleepT = 0;
+  const iosApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.getPlatform && C.getPlatform() === "ios"); } catch (e) { return false; } };
+  function nap(){ if (!iosApp()) return; clearTimeout(sleepT); sleepT = setTimeout(() => { try { if (AC && AC.state === "running") AC.suspend().catch(() => {}); } catch (e) {} }, 6000); }
   function ctx(){
     try {
       if (AC && AC.state === "closed") AC = null;
       if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); bus = null; }
       if (AC.state !== "running") AC.resume().catch(() => {});
+      nap();
       return AC;
     } catch (e) { return null; }
   }
@@ -203,6 +210,13 @@ const SFX = (() => {
       if (window.__SB_TEST) { (window.__sfxLog = window.__sfxLog || []).push(name + (opts && (opts.rarity || opts.level || opts.coins) ? ":" + (opts.rarity || opts.level || "coins") : "")); }
       const c = ctx(); if (!c) return false;
       const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
+      // the sound system still starting (its first sound, or after the device paused it): played once it runs, if that's soon
+      // enough to still match what's on screen; a wheel tick or a coin that would come late is left out, never played behind
+      if (c.state !== "running") {
+        const asked = performance.now(), late = name === "tick" || name === "coin" ? 90 : 600;
+        c.resume().then(() => { if (performance.now() - asked > late || document.hidden) return; if (!parts) synth(c, name, o); else if (parts.every(p => BUF.has(p[0]))) parts.forEach(p => voice(c, sampleBus(c), p, c.currentTime + 0.01)); }, () => {});
+        return true;
+      }
       if (!parts) return synth(c, name, o);
       const go = () => { const t = c.currentTime + 0.02; parts.forEach(p => voice(c, sampleBus(c), p, t)); };
       if (parts.every(p => BUF.has(p[0]))) { go(); return true; }
@@ -222,6 +236,8 @@ const SFX = (() => {
       if (document.hidden) return false;
       const c = ctx(); if (!c) return false;
       const go = () => voice(c, sampleBus(c), [file, 0, vol == null ? 1 : vol], c.currentTime + 0.02);
+      // (still starting: once it runs, if that's soon enough; as play() does)
+      if (c.state !== "running") { const asked = performance.now(); Promise.all([c.resume(), load(file)]).then(([, b]) => { if (b && performance.now() - asked < 700 && !document.hidden) go(); }, () => {}); return true; }
       if (BUF.has(file)) { go(); return true; }
       const asked = performance.now(); load(file).then(b => { if (b && performance.now() - asked < 700) go(); });
       return true;
@@ -241,12 +257,24 @@ const SFX = (() => {
     for (let i = 0; i < end; i++) { dv.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
     return new Blob([dv.buffer], {type: "audio/wav"});
   }
+  // Started ahead of a moment that needs its sounds on time (the prize wheel): the sound system running and its paths built, so
+  // the first sound isn't held up while it starts; with a list of sounds, their recordings loaded too
+  function ready(names){
+    try {
+      if (!on() || !level()) return;
+      const c = ctx(); if (!c) return;
+      if (!bus || bus.context !== c) bus = chain(c);
+      sampleBus(c);
+      // every version of each (reward: 1 to 3; chest: each rarity; coin: all eight; reveal: 1 to 3)
+      (names || []).forEach(n => FILES.filter(f => f === n || (f.startsWith(n) && /^[\d-]/.test(f.slice(n.length)))).forEach(f => load(f)));
+    } catch (e) {}
+  }
   // the slider moved: what's playing and what plays next follow at once
   function setVolume(v){
     v = Math.max(0, Math.min(1, Number(v) || 0));
     try { localStorage.setItem(VKEY, String(Math.round(v * 100) / 100)); } catch (e) {}
     try { if (sbus) sbus.gain.value = 0.125 * gainOf(); if (masterG) masterG.gain.value = VOL * gainOf(); } catch (e) {}
   }
-  return {play, playFile, render, load, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
+  return {play, playFile, render, load, ready, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
 })();
 window.SBSFX = SFX;
