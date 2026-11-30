@@ -379,7 +379,7 @@ li.task>.lms-go{align-self:center;margin-right:12px}
   #view .cal .day.is-today .num{background:var(--accent);color:var(--accent-ink);min-width:24px;text-align:center}
   .cal .day .num-t{display:inline;font-weight:600}
   .cal .day[aria-pressed="true"]:not(.is-today){box-shadow:inset 0 0 0 2px var(--ink)}
-  .cal .dots{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;max-width:none;min-width:0}
+  .cal .dots{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:3px;width:100%;max-width:none;min-width:0}
   .cal .ci-row{display:flex;align-items:center;gap:5px;min-width:0;padding:3px 6px 3px 4px;border-radius:6px;font-size:.72rem;line-height:1.2;text-align:start;
     background:color-mix(in srgb,var(--c) 14%,var(--surface));box-shadow:inset 3px 0 0 var(--c);color:color-mix(in srgb,var(--c) 62%,var(--ink))}
   .cal .ci-row i.ci{flex:none;width:14px;height:14px;background:none;color:inherit;box-shadow:none!important;opacity:1!important}
