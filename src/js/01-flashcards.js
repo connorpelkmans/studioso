@@ -1109,7 +1109,7 @@ function fcAction(act, el){
           }
         } catch (e) {}
       };
-      const leave = () => { if (ui.fc !== f) return; const aq = f && f.mode === "aiquiz", one = !aq && f && f.deckIds.length === 1 ? f.deckIds[0] : null; credit(); ui.fc = null; ui.deckId = one; render(); };
+      const leave = () => { if (ui.fc !== f) return; const aq = f && f.mode === "aiquiz", one = !aq && f && f.deckIds.length === 1 ? f.deckIds[0] : null; credit(); ui.fc = null; ui.deckId = one; render(); window.scrollTo(0, 0); };
       if (left) confirmSheet("Quit This Quiz?", `You've answered ${left} of ${f.qs.length} question${f.qs.length === 1 ? "" : "s"}. If you quit now, this attempt isn't scored${f.mode === "quiz" ? ". Cards you missed still come up for review" : " or saved"}, but you keep a credit for each right answer.`, "Quit Quiz", leave);
       else leave();
       return true;
