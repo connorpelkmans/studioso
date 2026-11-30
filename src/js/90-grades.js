@@ -726,7 +726,8 @@
   function goalGap(gr){
     const goal = gr.g.goal; if (goal == null || gr.current == null) return null;
     const gap = r1(gr.current - goal);
-    return {gap, text: gr.done ? (gr.minFinal >= goal ? "Goal reached" : `${r1(goal - gr.minFinal)} pts under goal`) : gap >= 0 ? `${r1(gap)} pts above goal` : `${r1(-gap)} pts to goal`};
+    const P = v => (v = r1(v)) + (v === 1 ? " pt" : " pts");
+    return {gap, text: gr.done ? (gr.minFinal >= goal ? "Goal reached" : `${P(goal - gr.minFinal)} under goal`) : gap >= 0 ? `${P(gap)} above goal` : `${P(-gap)} to goal`};
   }
   // The unmarked graded item with the most weight
   function biggestSwing(gr){
@@ -1076,7 +1077,7 @@
     const bad = ui.goalErr && ui.goalErr.cid === c.id ? ui.goalErr : null;
     gr = gr || courseGrade(c); const g = gr.g, gs = goalShort(gr), gg = goalGap(gr), ng = g.goal != null && !gr.done && gr.current != null ? gr.need(g.goal) : null;
     const note = g.goal == null ? "What you're aiming for. Today's Plan gives more time to courses falling short."
-      : gs ? `${gs.under > 0.05 ? `${r1(gs.under)} pts under it now` : "You need better than your average so far"}, so Today's Plan gives this course more time.`
+      : gs ? `${gs.under > 0.05 ? `${r1(gs.under)} pt${r1(gs.under) === 1 ? "" : "s"} under it now` : "You need better than your average so far"}, so Today's Plan gives this course more time.`
       : ng != null && ng > 100 ? "Out of reach now, even with full marks on the rest."
       : gg ? (gg.gap >= 0 ? `On track: ${gg.text}.` : gg.text + ".") : "Shows how you're doing once there's a mark.";
     return `<div class="gr-target"><label class="gr-target-l" for="goalIn-${esc(c.id)}">Target Grade</label><span class="gr-target-in"><input type="number" id="goalIn-${esc(c.id)}" data-goal-in="${esc(c.id)}" min="1" max="100" step="0.5" inputmode="decimal" placeholder="None" value="${bad ? esc(bad.raw) : g.goal != null ? esc(r1(g.goal)) : ""}" aria-describedby="goalNote-${esc(c.id)}"${bad ? ' aria-invalid="true"' : ""}><span aria-hidden="true">%</span></span><span class="mini gr-target-n${bad ? " err" : gs ? " short" : ""}" id="goalNote-${esc(c.id)}"${bad ? ' role="alert"' : ""}>${esc(bad ? bad.err + (g.goal != null ? `. Your target is still ${fmtP(g.goal)}.` : ".") : note)}</span></div>`;
@@ -1452,6 +1453,9 @@
       if (g.goal != null && !tg.some(x => Math.abs(x[1] - g.goal) < 0.01)) tg.push(["Goal", g.goal]);
       const hold = holdOf(gr);
       if (hold && hold.th > g.pass && !tg.some(x => Math.abs(x[1] - hold.th) < 0.01)) tg.push([hold.l, hold.th]);
+      // and the next letter up, which "Where You Stand" just said you're close to (only the top four letters were offered)
+      const up = gr.current != null && (g.scale || []).map(x => [x[0], Number(x[1])]).filter(x => x[1] > gr.current && x[1] > g.pass).sort((a, b) => a[1] - b[1])[0];
+      if (up && !tg.some(x => Math.abs(x[1] - up[1]) < 0.01)) tg.push(up);
       tg.sort((a, b) => a[1] - b[1]);
       const want = ui.gpCalc && ui.gpCalc.cid === c.id && isNum(ui.gpCalc.t) ? ui.gpCalc.t : g.goal != null ? g.goal : hold && hold.th > g.pass && !inDanger(gr) ? hold.th : g.pass;
       const n = gr.ts.length ? gr.need(want) : null;
@@ -2157,7 +2161,7 @@
       if (!x.tier) x.score *= 1.06 + Math.min(0.12, s.gs.gap / 100);
       x.goalBoost = true; any = true;
       const nm = courseLabel(s.gr.c), goal = s.gr.g.goal;
-      why0(x, s.gs.under > 0.05 ? `${nm} is ${r1(s.gs.under)} pts under your ${fmtP(goal)} target: you need about ${Math.round(s.gs.ng)}% on what's left` : `To reach your ${fmtP(goal)} target in ${nm}, you need about ${Math.round(s.gs.ng)}% on what's left`);
+      why0(x, s.gs.under > 0.05 ? `${nm} is ${r1(s.gs.under)} pt${r1(s.gs.under) === 1 ? "" : "s"} under your ${fmtP(goal)} target: you need about ${Math.round(s.gs.ng)}% on what's left` : `To reach your ${fmtP(goal)} target in ${nm}, you need about ${Math.round(s.gs.ng)}% on what's left`);
     });
     if (!any) return;
     F.ranked.sort((a, b) => b.score - a.score);

@@ -240,7 +240,7 @@
 
   const M = () => window.SBGRADES && window.SBGRADES.math;
   const r1 = v => Math.round(v * 10) / 10;
-  const pts = v => tr("gi.pts", "{n} pts", {n: SBI18N.fmtN(r1(v))});
+  const pts = v => r1(v) === 1 ? tr("gi.pt", "{n} pt", {n: SBI18N.fmtN(1)}) : tr("gi.pts", "{n} pts", {n: SBI18N.fmtN(r1(v))});
   const catName = (k, m) => k === "late" ? tr("gi.lost.late", "Late penalties") : k === "missed" ? tr("gi.lost.missed", "Missed work") : m.typePl(k);
   // The share of the course a mark counts for, as the grade counts it (a drop rule's kept marks carry the dropped ones' weight)
   const shareOf = (gr, t) => { const m = M(), ew = gr.ew || {}; return (isNum(ew[t.id]) ? ew[t.id] : m.wOf(t)) / gr.D * 100; };
