@@ -2166,6 +2166,7 @@ function startAiQuiz(deckId, quizId, onlyIds){
   let qs = qz.questions.filter(q => !onlyIds || onlyIds.includes(q.id)).map(q => Object.assign({}, q));
   if (qz.kind !== "case") qs = shuffle(qs);
   ui.explain = null;
+  try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward", "coin", "coinLand", "chest"]); } catch (e) {}
   ui.tab = "flashcards"; rvSet("quizzes"); ui.fc = {mode: "aiquiz", deckIds: [deckId], deckId, quizId, qs, i: 0, ans: [], pick: [], order: null};
   render(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#aiWritten"); if (w) w.focus(); }, 30);

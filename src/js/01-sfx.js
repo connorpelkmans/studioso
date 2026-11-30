@@ -109,11 +109,18 @@ const SFX = (() => {
     streak: (c, o, t) => { arp(c, o, t, [65, 69, 72, 76], 0.09, {dur: 0.7, gain: 0.11}); chord(c, o, t + 0.36, [65, 69, 72, 76], 1.4, 0.06); return 1.8; }
   };
 
+  // In the iPhone app a running sound system makes iOS show the app as playing audio (a speaker in the Dynamic Island that
+  // squeezes the Focus timer out of it), so there it's put to sleep after a few quiet seconds; the next sound wakes it (play()
+  // waits for that). Elsewhere it stays on, so sounds are never held up.
+  let sleepT = 0;
+  const iosApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.getPlatform && C.getPlatform() === "ios"); } catch (e) { return false; } };
+  function nap(){ if (!iosApp()) return; clearTimeout(sleepT); sleepT = setTimeout(() => { try { if (AC && AC.state === "running") AC.suspend().catch(() => {}); } catch (e) {} }, 6000); }
   function ctx(){
     try {
       if (AC && AC.state === "closed") AC = null;
       if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); bus = null; }
       if (AC.state !== "running") AC.resume().catch(() => {});
+      nap();
       return AC;
     } catch (e) { return null; }
   }
@@ -229,6 +236,8 @@ const SFX = (() => {
       if (document.hidden) return false;
       const c = ctx(); if (!c) return false;
       const go = () => voice(c, sampleBus(c), [file, 0, vol == null ? 1 : vol], c.currentTime + 0.02);
+      // (still starting: once it runs, if that's soon enough; as play() does)
+      if (c.state !== "running") { const asked = performance.now(); Promise.all([c.resume(), load(file)]).then(([, b]) => { if (b && performance.now() - asked < 700 && !document.hidden) go(); }, () => {}); return true; }
       if (BUF.has(file)) { go(); return true; }
       const asked = performance.now(); load(file).then(b => { if (b && performance.now() - asked < 700) go(); });
       return true;
@@ -256,7 +265,8 @@ const SFX = (() => {
       const c = ctx(); if (!c) return;
       if (!bus || bus.context !== c) bus = chain(c);
       sampleBus(c);
-      (names || []).forEach(n => { const ps = REC[n] ? REC[n]({}) : []; ps.forEach(p => load(p[0])); });
+      // every version of each (reward: 1 to 3; chest: each rarity; coin: all eight; reveal: 1 to 3)
+      (names || []).forEach(n => FILES.filter(f => f === n || (f.startsWith(n) && /^[\d-]/.test(f.slice(n.length)))).forEach(f => load(f)));
     } catch (e) {}
   }
   // the slider moved: what's playing and what plays next follow at once

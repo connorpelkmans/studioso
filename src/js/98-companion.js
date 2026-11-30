@@ -1894,6 +1894,7 @@
     showGift(giftNow());
   }
   function showGift(gf){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["present", "unwrap"]); } catch (e) {}
     giftOn = true;
     const o = document.createElement("div");
     o.className = "cpu cpu-legendary cpu-gift" + (still() ? " cpu-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "cpgT"); o.setAttribute("aria-describedby", "cpgD");
@@ -2986,6 +2987,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   dlg.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("cp-oth-d")) { ui.cpOth = d.open; if (d.open) { const b = dlg.querySelector(".cp-changebody"); if (b) wirePreviews(b); } } }, true);
   function openPicker(){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["buy", "reveal"]); } catch (e) {}
     stopPreviews();
     openSheet(`<form class="sheet cp-sheet">${head("Study Companion")}<div class="sheet-body cp-pickbody">${pickerBody()}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></form>`);
     const body = dlg.querySelector(".cp-pickbody");

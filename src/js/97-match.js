@@ -56,6 +56,7 @@
   }
   // src: {name, cards, deckId (the deck that keeps the best time, or "")}. opts.after
   function start(src, opts){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward"]); } catch (e) {}
     const cards = MATCH.pick(src && src.cards);
     if (cards.length < MATCH.MIN) {
       const n = MATCH.usable(src && src.cards).length;

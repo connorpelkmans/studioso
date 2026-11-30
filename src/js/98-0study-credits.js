@@ -265,6 +265,7 @@ var SBSC = (() => {
     if (host !== document.body) host.addEventListener("close", function moved(){ host.removeEventListener("close", moved); if (o.isConnected && host.contains(o)) mount(o); });
   }
   function openChests(list, done){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["chest", "coin", "coinLand", "reward"]); } catch (e) {}
     const still = calm(), o = document.createElement("div");
     o.className = "scr-rw scr-ch" + (still ? " scr-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "scrChT");
     if (o.showPopover) o.setAttribute("popover", "manual");
@@ -449,7 +450,7 @@ var SBSC = (() => {
   function showWheel(sp, after){
     rOpen = true;
     // its sounds have to keep up with the wheel: the sound system started now, before Spin, with the landing sounds loaded
-    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["win", "coinLand", "reveal"]); } catch (e) {}
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["coinLand", "coin", "reveal"]); } catch (e) {}
     const still = calm(), prizes = wheelPrizes(), o = document.createElement("div");
     o.className = "scr-rw scr-wh" + (still ? " scr-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "scrWhT");
     if (o.showPopover) o.setAttribute("popover", "manual");
@@ -610,6 +611,7 @@ var SBSC = (() => {
   // coins tinkling while a number counts up: a few for a small amount, more for a big one, over the count's time
   const coinRun = (n, ms) => { const k = Math.max(2, Math.min(14, Math.round(n / 3))); for (let i = 0; i < k; i++) setTimeout(() => sfx("coin", {i}), Math.round(i * ms / k)); };
   function rewardNow(spec, ch){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand"]); } catch (e) {}
     invalidate();
     const now = totals().earned, before = seenTotal == null ? now - (spec.lines || []).reduce((a, l) => a + (l.n || 0), 0) : seenTotal;
     let gained = Math.max(0, now - before);
