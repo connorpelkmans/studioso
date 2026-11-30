@@ -82,7 +82,8 @@
   /* Page switchers */
   #view > .pview-tabs,#view > .bview-row .bview-tabs{max-width:none;width:100%;margin:2px 0 12px}
   #view > .pview-tabs button,#view > .bview-row .bview-tabs button{padding:8px 6px;font-size:1.2rem;min-height:42px;white-space:nowrap}
-  #view > .pview-tabs:has(> button:nth-of-type(4)) button,#view > .bview-row .bview-tabs:has(> button:nth-of-type(4)) button{font-size:1.1rem;padding:8px 4px;flex:1 1 auto;min-width:0}
+  #view > .pview-tabs:has(> button:nth-of-type(4)) button,#view > .bview-row .bview-tabs:has(> button:nth-of-type(4)) button{font-size:min(1.1rem,4.45vw);padding:8px 6px;flex:1 1 auto;min-width:0}
+  /* (4.45vw: on 360-375px phones the full size left Review's chosen pill hugging "Flashcards" with 2px either side) */
   /* the smallest phones: three page names still fit (Due Dates, Schedule, Crunch) */
   @media (max-width:359px){#view > .pview-tabs button,#view > .bview-row .bview-tabs button{font-size:1.02rem;padding:8px 2px;flex:1 1 auto;min-width:0}}
   /* Large and Extra Large text: the names grow only as far as the screen has room, so the last one isn't pushed off the edge */
