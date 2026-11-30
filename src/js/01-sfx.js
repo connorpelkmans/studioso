@@ -1,6 +1,6 @@
 /* ===== module: 01-sfx.js ===== */
 /* Sound effects for rewarding moments: coins counting up, chests opening, the prize wheel, buying and unlocking accessories, holiday
-   presents, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
+   presents, a quiz question right, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
    a task is quiet). They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
    metallophone, a glockenspiel, a shop's counter bell), cut, tuned and mixed into short files in sounds/ (all public domain, CC0:
    sounds/CREDITS.md says where each came from, and tools/make-sounds.py rebuilds them). They load once, a few seconds after the app
@@ -13,8 +13,15 @@
 const SFX = (() => {
   const KEY = "studyboard:sfx";
   const on = () => { try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; } };
+  // the volume slider (Settings, Appearance): 0 to 1 on this device, 0.5 (the middle) by default; the middle is the level set below,
+  // and the top is twice that
+  const VKEY = "studyboard:sfxvol";
+  const level = () => { try { const r = localStorage.getItem(VKEY), v = Number(r); return r != null && r !== "" && isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5; } catch (e) { return 0.5; } };
+  const gainOf = () => level() * 2;
+  let masterG = null;
   let AC = null, bus = null, lastAt = {};
-  const VOL = 1.7;
+  // overall level (the Web Audio ones: the wheel's whoosh and ticks, and stand-ins): about 17 dB under the first level (1.7), like the recordings
+  const VOL = 0.24;
 
   // ---- building blocks: each draws into (ctx, out) starting at time t ----
   const env = (ctx, g, t, a, peak, dur) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); };
@@ -94,6 +101,8 @@ const SFX = (() => {
     present: (c, o, t) => { for (let i = 0; i < 8; i++) bell(c, o, t + i * 0.07 + (i % 2) * 0.02, N(98 + (i % 3) * 2), 0.18, 0.07); return 0.8; },
     // a present opened: paper tearing, then ta-da
     unwrap: (c, o, t) => { for (let i = 0; i < 7; i++) noise(c, o, t + i * 0.035, 0.06, {f: 1800 + i * 400, q: 1.5, gain: 0.1, a: 0.003}); arp(c, o, t + 0.3, [67, 72, 76], 0.06, {dur: 0.3}); chord(c, o, t + 0.5, [67, 72, 76, 79], 1.1, 0.075); return 1.6; },
+    // a quiz question right (stand-in for the recording): two quick rising bell notes
+    correct: (c, o, t) => { chime(c, o, t, N(84), 0.45, 0.12); chime(c, o, t + 0.075, N(91), 0.6, 0.12); return 0.7; },
     // a study-streak milestone: a warm rising chord
     streak: (c, o, t) => { arp(c, o, t, [65, 69, 72, 76], 0.09, {dur: 0.7, gain: 0.11}); chord(c, o, t + 0.36, [65, 69, 72, 76], 1.4, 0.06); return 1.8; }
   };
@@ -109,7 +118,7 @@ const SFX = (() => {
   // one gentle compressor and a short room reverb shared by every sound
   function chain(c){
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
-    const master = c.createGain(); master.gain.value = VOL;
+    const master = c.createGain(); master.gain.value = VOL * gainOf(); masterG = master;
     const wet = c.createGain(); wet.gain.value = 0.16; const conv = c.createConvolver(); const n = Math.round(c.sampleRate * 0.9), ir = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let s = 777 + ch; for (let i = 0; i < n; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d[i] = ((s / 0x3fffffff) - 1) * Math.pow(1 - i / n, 3); } }
     conv.buffer = ir; const inp = c.createGain();
@@ -124,7 +133,8 @@ const SFX = (() => {
   function load(file){
     if (BUF.has(file)) return Promise.resolve(BUF.get(file));
     if (LOADING.has(file)) return LOADING.get(file);
-    const d = decoder(); if (!d || typeof fetch !== "function") return Promise.resolve(null);
+    // (a page opened straight from a file can't fetch anything: the Web Audio versions play there instead, with no errors)
+    const d = decoder(); if (!d || typeof fetch !== "function" || location.protocol === "file:") return Promise.resolve(null);
     const p = fetch(DIR + file + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error("sfx " + r.status)))
       .then(ab => new Promise((res, rej) => { const q = d.decodeAudioData(ab, res, rej); if (q && typeof q.then === "function") q.then(res, rej); }))
       .then(b => { BUF.set(file, b); LOADING.delete(file); return b; }, () => { LOADING.delete(file); return null; });
@@ -147,10 +157,12 @@ const SFX = (() => {
     reveal: x => [["reveal" + tier(x)]],
     present: () => [["present"]],
     unwrap: () => [["unwrap"]],
-    streak: () => [["streak"]]
+    streak: () => [["streak"]],
+    // a quiz question right: two quick rising kalimba notes
+    correct: () => [["correct"]]
   };
   let lastCoin = 0;
-  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
+  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
     "reveal1", "reveal2", "reveal3", "ready"].concat(RARE.map(r => "chest-" + r));
   let warmed = false;
   const warm = () => { if (warmed) return; warmed = true; FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
@@ -165,7 +177,9 @@ const SFX = (() => {
   let sbus = null;
   function sampleBus(c){
     if (sbus && sbus.context === c) return sbus;
-    const g = c.createGain(); g.gain.value = 0.9;
+    // the recordings' level: about 17 dB under the first level (0.9) so rewards sit softly under whatever the student is listening to
+    // (the Focus timer's alarms don't go through here and stay as loud as they were)
+    const g = c.createGain(); g.gain.value = 0.125 * gainOf();
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
     g.connect(lim); lim.connect(c.destination); return (sbus = g);
   }
@@ -176,10 +190,10 @@ const SFX = (() => {
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03};
+  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3};
   function play(name, opts){
     try {
-      if (!(S[name] || REC[name]) || !on() || document.hidden) return false;
+      if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;
       const now = performance.now() / 1000, gap = GAP[name] == null ? 0.12 : GAP[name];
       if (lastAt[name] && now - lastAt[name] < gap) return false; lastAt[name] = now;
       if (window.__SB_TEST) { (window.__sfxLog = window.__sfxLog || []).push(name + (opts && (opts.rarity || opts.level || opts.coins) ? ":" + (opts.rarity || opts.level || "coins") : "")); }
@@ -223,6 +237,12 @@ const SFX = (() => {
     for (let i = 0; i < end; i++) { dv.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
     return new Blob([dv.buffer], {type: "audio/wav"});
   }
-  return {play, playFile, render, load, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
+  // the slider moved: what's playing and what plays next follow at once
+  function setVolume(v){
+    v = Math.max(0, Math.min(1, Number(v) || 0));
+    try { localStorage.setItem(VKEY, String(Math.round(v * 100) / 100)); } catch (e) {}
+    try { if (sbus) sbus.gain.value = 0.125 * gainOf(); if (masterG) masterG.gain.value = VOL * gainOf(); } catch (e) {}
+  }
+  return {play, playFile, render, load, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
 })();
 window.SBSFX = SFX;

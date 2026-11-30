@@ -88,6 +88,16 @@ const stubs = o => {
     ok((await cfg(R.p)).provider === "device" && (await R.p.evaluate(() => window.__webLog.loads.length)) === 1, "and the button downloads it, after which it's used");
     await R.ctx.close(); }
 
+  // 2b. Already downloaded, but this device's note of it is gone (a new account, cleared site data): found by its files, used, and
+  // not offered or downloaded again
+  { const R = await open({gpu: {f16: true}, cached: true});
+    const c = await cfg(R.p);
+    ok(c.kind === "webllm" && c.status === "available", "the model's files are in the browser's cache with no note of them: it's ready, not offered again: " + JSON.stringify(c));
+    const r = await ask(R.p);
+    ok(r.ok && !(await R.p.$("dialog.web-ai-ask[open]")), "the first AI request just uses it, with no Turn On Free AI? question");
+    ok(await R.p.evaluate(() => localStorage.getItem("studyboard:webAIReady") === "gemma-4-E2B-it-q4f16_1-MLC"), "and the note is written back");
+    await R.ctx.close(); }
+
   // 3. Which model for which computer
   { const R = await open({gpu: {f16: false}});
     ok((await cfg(R.p)).model === "gemma-4-E2B-it-q4f32_1-MLC", "a graphics chip without 16-bit support: the 32-bit build of Gemma 4");

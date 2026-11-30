@@ -965,6 +965,8 @@ function answerQuiz(given, pre){
   f.ans[f.i] = r; goalBump(1);
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (r && r.correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
+  // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
+  if (r && r.correct) { try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {} }
   sbHaptic(r.correct ? "tap" : "error", {force: !!pre});
   const d = state.decks[q.deckId] && clone(state.decks[q.deckId]);
   if (d) { const c = d.cards.find(x => x.id === q.cardId); if (c) { if (r.correct) c.right++; else { r.prev = {box: c.box, due: c.due, seen: c.seen}; c.wrong++; c.box = Math.max(0, c.box - 1); c.due = todayISO(); c.seen = Math.max(1, c.seen); } saveDeck(d, null); } }
@@ -1089,8 +1091,25 @@ function fcAction(act, el){
     case "fc-override": { const a = ui.fc.ans[ui.fc.i]; if (a) { a.correct = true; a.close = true; const q = ui.fc.qs[ui.fc.i]; const d = clone(state.decks[q.deckId]); const c = d && d.cards.find(x => x.id === q.cardId); if (c) { c.wrong = Math.max(0, c.wrong - 1); c.right++; if (a.prev) Object.assign(c, a.prev); saveDeck(d, null); } render(); } return true; }
     case "fc-exit": {
       const f = ui.fc, quiz = f && (f.mode === "quiz" || f.mode === "aiquiz"), left = quiz && f.qs[f.i] && f.ans.filter(Boolean).length;
-      const leave = () => { if (ui.fc !== f) return; const aq = f && f.mode === "aiquiz", one = !aq && f && f.deckIds.length === 1 ? f.deckIds[0] : null; ui.fc = null; ui.deckId = one; render(); };
-      if (left) confirmSheet("Quit This Quiz?", `You've answered ${left} of ${f.qs.length} question${f.qs.length === 1 ? "" : "s"}. If you quit now, this attempt isn't scored${f.mode === "quiz" ? ". Cards you missed still come up for review" : " or saved"}.`, "Quit Quiz", leave);
+      // ended early: the credits it earned still get their screen (98-0study-credits.js): the cards rated so far, or a credit for each
+      // right answer of a quiz quit part way (no bonus for passing)
+      const credit = () => {
+        try {
+          if (typeof SBSC === "undefined" || !SBSC || !f) return;
+          if (quiz) {
+            if (f.done || !left) return;
+            const right = f.ans.filter(x => x && x.correct).length, key = f.mode === "aiquiz" ? "ai-" + (f.quizId || f.deckId) : "deck-" + [...new Set(f.qs.map(q => q.deckId))].sort().join("+");
+            setTimeout(() => { try { SBSC.quizDone(right, left, key, {early: true, of: f.qs.length}); } catch (e) {} }, 350);
+          } else if (!f.rewarded && f.q && f.q[f.i]) {
+            const total = (f.again || 0) + (f.hard || 0) + (f.good || 0) + (f.easy || 0), cards = new Set(f.q.slice(0, f.i).map(x => x.cardId)).size;
+            if (!cards || !total) return;
+            f.rewarded = true;
+            setTimeout(() => { try { SBSC.cardsDone(cards, cards >= 5 && (f.good + f.easy) / total >= 0.7); } catch (e) {} }, 350);
+          }
+        } catch (e) {}
+      };
+      const leave = () => { if (ui.fc !== f) return; const aq = f && f.mode === "aiquiz", one = !aq && f && f.deckIds.length === 1 ? f.deckIds[0] : null; credit(); ui.fc = null; ui.deckId = one; render(); };
+      if (left) confirmSheet("Quit This Quiz?", `You've answered ${left} of ${f.qs.length} question${f.qs.length === 1 ? "" : "s"}. If you quit now, this attempt isn't scored${f.mode === "quiz" ? ". Cards you missed still come up for review" : " or saved"}, but you keep a credit for each right answer.`, "Quit Quiz", leave);
       else leave();
       return true;
     }
