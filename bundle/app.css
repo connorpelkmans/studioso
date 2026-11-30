@@ -320,6 +320,7 @@ li.task>.lms-go{align-self:center;margin-right:12px}
 .c2-li-main{flex:1;min-width:0;display:grid;gap:2px;border:0;background:none;padding:8px 0;text-align:start;color:var(--ink);font:inherit;cursor:pointer}
 .c2-li-main b{display:flex;align-items:center;gap:8px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .c2-li-main .c2-due{color:var(--accent);font-weight:600}
+.c2-nt{min-width:0;overflow:hidden;text-overflow:ellipsis} /* the b is flex, so its own ellipsis never reached the note's text */
 .c2-nc{flex:none;width:12px;height:12px;border-radius:3px;background:var(--nc);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
 .c2-none{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .c2-none .mini{flex:1 1 160px}
@@ -378,7 +379,7 @@ li.task>.lms-go{align-self:center;margin-right:12px}
   #view .cal .day.is-today .num{background:var(--accent);color:var(--accent-ink);min-width:24px;text-align:center}
   .cal .day .num-t{display:inline;font-weight:600}
   .cal .day[aria-pressed="true"]:not(.is-today){box-shadow:inset 0 0 0 2px var(--ink)}
-  .cal .dots{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;max-width:none;min-width:0}
+  .cal .dots{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:3px;width:100%;max-width:none;min-width:0}
   .cal .ci-row{display:flex;align-items:center;gap:5px;min-width:0;padding:3px 6px 3px 4px;border-radius:6px;font-size:.72rem;line-height:1.2;text-align:start;
     background:color-mix(in srgb,var(--c) 14%,var(--surface));box-shadow:inset 3px 0 0 var(--c);color:color-mix(in srgb,var(--c) 62%,var(--ink))}
   .cal .ci-row i.ci{flex:none;width:14px;height:14px;background:none;color:inherit;box-shadow:none!important;opacity:1!important}
@@ -1390,6 +1391,7 @@ canvas.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:n
 .sch-dn b{font-size:1.15rem}
 .sch-head.is-today .sch-dn b{background:var(--late);color:#fff;border-radius:7px;padding:0 6px}
 .sch-due{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0}
+.sch-due .sch-more{justify-self:start;border:0;background:none;padding:2px 4px;margin:-2px -4px;border-radius:6px;font:inherit;font-size:.72rem;font-weight:700;color:var(--muted);cursor:pointer}.sch-due .sch-more:hover{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .sch-chip{border:0;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface));color:var(--ink);font:600 .72rem/1.25 var(--body);text-align:start;padding:3px 6px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sch-chip span{color:var(--muted);font-weight:500}
 .sch-gutter{position:relative}
@@ -5197,6 +5199,8 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 .us-pane .menu-list > button{width:100%;border-radius:0;padding-inline:8px;transition:background .15s}
 .us-pane .menu-list > button:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .us-pane .menu-list > .cap-row{padding-inline:8px}
+/* a Try It link in a row's explanation (Sound Effects, Haptic Feedback) is a link in the text, not a menu row with its own divider */
+.menu-list .cap-row .sub button.link-btn{display:inline;padding:2px 0;border:0;font-size:inherit;min-height:0;width:auto}
 .us-pane .menu-list > :last-child{border-bottom:0}
 .us-pane .us-danger{margin-top:14px;border-top:1px solid var(--line)}
 .us-subs{display:flex;gap:4px;padding:4px;margin:0 0 10px;background:var(--soft);border:1px solid var(--line);border-radius:12px;overflow-x:auto;scrollbar-width:none}

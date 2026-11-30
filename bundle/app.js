@@ -15630,6 +15630,7 @@ hook("act", (act, el) => {
     ui.tab = "notes"; ui.courseId = null; ui.noteBoard = b; try { localStorage.setItem(NB_KEY, b); } catch (e) {}
     if (n) noteEditing = n.id;
     render(); window.scrollTo(0, 0);
+    if (el.dataset.new && state.courses[cid]) newNoteAt(null, null, cid);   // a course with no notes yet: start one, tagged
     return true;
   }
   if (act === "cd-old") { ui.cdOld = ui.cdOld === ui.courseId ? null : ui.courseId; render(); return true; }
@@ -15742,7 +15743,7 @@ function viewCourseDetail(c){
   const doneL = by("done").concat(showOld ? old : []), kick = [c.code, courseTimesText(c), c.room].filter(Boolean).join(" · ");
   const lmsL = lmsCourseLink(c), isLms = l => lmsL && ((l.url && l.url === lmsL.url) || String(l.label || "").trim().toLowerCase() === String(lmsL.name || "").toLowerCase());
   const links = (c.links || []).filter(l => !isLms(l)).map(l => { const u = safeUrl(l.url); return u ? `<dt>${esc(l.label || "Link")}</dt><dd><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a></dd>` : ""; }).join("");
-  return `<button class="back" data-act="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Courses</button>
+  return `<button class="back" data-act="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>${ui.courseFrom === "grades" ? "Grades" : "All Courses"}</button>
     <div class="detail-head c2-head" style="--c:${esc(c.color)}">
       <div class="g2-band"><span class="g2-kick">${esc(kick)}</span>
         <div class="row-actions">${(l => l ? `<button class="btn small" data-act="lms-go" data-url="${esc(l.url)}">Open in ${esc(l.name)}</button>` : "")(lmsCourseLink(c))}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="ask-course" data-sx-ask="1" data-id="${esc(c.id)}">${AI_ICON} Ask About This Course</button>`}${window.SBLEC ? SBLEC.btn(c) : ""}<button class="btn small" data-act="import-syllabus" data-course="${esc(c.id)}">Import Syllabus</button><button class="btn small" data-act="edit-course" data-id="${esc(c.id)}">Edit Course</button></div></div>
@@ -15756,7 +15757,7 @@ function viewCourseDetail(c){
     ${(l => l.length ? c2Box("todo", "To Do", l.length, taskList(l, {hideCourse:true})) : "")(by("todo"))}
     ${(l => l.length ? c2Box("doing", "In Progress", l.length, taskList(l, {hideCourse:true})) : "")(by("doing"))}
     ${doneL.length || old.length ? c2Box("done", "Complete", by("done").length + old.length, `${doneL.length ? taskList(doneL, {hideCourse:true}) : ""}${old.length ? `<button class="show-old" data-act="cd-old" aria-expanded="${showOld}">${showOld ? "Hide Older" : `Show Older (${old.length})`}</button>` : ""}`) : ""}
-    ${!ts.length && !old.length ? `<div class="empty" style="margin-top:18px"><strong>No Tasks Yet</strong>Add assignments, exams and readings for this course.</div>` : ""}
+    ${!ts.length && !old.length ? `<div class="empty" style="margin-top:18px"><strong>No Tasks Yet</strong>Add assignments, exams and readings for this course.<div class="row-actions" style="justify-content:center;margin-top:12px"><button class="btn primary small" data-act="new-task" data-course="${esc(c.id)}">Add a Task</button><button class="btn small" data-act="import-syllabus" data-course="${esc(c.id)}">Import Syllabus</button></div></div>` : ""}
     ${window.SBOBJ ? SBOBJ.courseHtml(c) : ""}
     ${window.SBSHARE ? SBSHARE.courseHtml(c) : ""}
     </div><aside class="c2-side">
@@ -15823,8 +15824,8 @@ function courseNotesHtml(c){
   const ns = notesArr().filter(n => !n.archived && n.courseId === c.id).sort((a, b) => (b.updated || b.created || 0) - (a.updated || a.created || 0));
   const title = n => (String(n.text || "").split("\n").map(x => x.trim()).find(Boolean) || "Empty note").slice(0, 80);
   const shown = ns.slice(0, 5);
-  return c2Box("pen", "Notes", ns.length || "", ns.length ? `<ul class="c2-list">${shown.map(n => `<li><button class="c2-li-main" data-act="course-note" data-id="${esc(n.id)}" style="--nc:${noteColor(n.color)}"><b><span class="c2-nc" aria-hidden="true"></span>${esc(title(n))}</b></button></li>`).join("")}</ul>${ns.length > shown.length ? `<button class="link-btn c2-more" data-act="course-notes" data-id="${esc(c.id)}">See All ${ns.length} Notes</button>` : ""}`
-      : `<div class="facts c2-none"><span class="mini">No notes for this course yet.</span><button class="btn small" data-act="course-notes" data-id="${esc(c.id)}">Open Notes</button></div>`);
+  return c2Box("pen", "Notes", ns.length || "", ns.length ? `<ul class="c2-list">${shown.map(n => `<li><button class="c2-li-main" data-act="course-note" data-id="${esc(n.id)}" style="--nc:${noteColor(n.color)}"><b><span class="c2-nc" aria-hidden="true"></span><span class="c2-nt">${esc(title(n))}</span></b></button></li>`).join("")}</ul>${ns.length > shown.length ? `<button class="link-btn c2-more" data-act="course-notes" data-id="${esc(c.id)}">See All ${ns.length} Notes</button>` : ""}`
+      : `<div class="facts c2-none"><span class="mini">No notes for this course yet.</span><button class="btn small" data-act="course-notes" data-id="${esc(c.id)}" data-new="1">Add a Note</button></div>`);
 }
 function courseFilesHtml(c){
   const fs = Object.values(state.files).filter(f => f.courseId === c.id && f.folderId !== "lectures");
@@ -17061,7 +17062,8 @@ function schOccurrencesNow(from, to, sc){
         const ds = o.start, de = o.end;
         if (inRange(o.date)) out.push(Object.assign({}, o, {end: "24:00", ds, de, ovn: "head"}));
         const nd = addDays(o.date, 1);
-        if (inRange(nd) && !o.skipped) out.push(Object.assign({}, o, {date: nd, start: "00:00", end: de, ds, de, ovn: "tail"}));
+        // (one that ends right at midnight has no morning piece)
+        if (inRange(nd) && !o.skipped && de !== "00:00") out.push(Object.assign({}, o, {date: nd, start: "00:00", end: de, ds, de, ovn: "tail"}));
         return;
       }
       if (inRange(o.date)) out.push(o);
@@ -17298,7 +17300,8 @@ let schDragEnd = 0;
     m = Math.max(h0 * 60, Math.min(h1 * 60 - Math.min(st.dur, 60), m));
     if (col !== st.b.parentElement) col.appendChild(st.b);
     st.b.style.top = ((m - h0 * 60) / 60 * pph) + "px";
-    const end = Math.min(24 * 60 - 1, m + st.dur);
+    // an event may run past midnight (an overnight one keeps its whole length); a class or exam stops at the end of the day
+    const end = st.b.dataset.type === "event" && m + st.dur >= 24 * 60 ? (m + st.dur) % (24 * 60) : Math.min(24 * 60 - 1, m + st.dur);
     st.target = {date: col.dataset.date, start: minToT(m), end: minToT(end)};
     st.b.querySelector(".sch-dt").textContent = `${parse(col.dataset.date).toLocaleDateString(undefined, {weekday: "short"})} ${fmtTime(st.target.start)}–${fmtTime(st.target.end)}`;
   }, {passive: false});
@@ -18279,7 +18282,7 @@ function viewSchedule(){
       if (o.type === "avail" && !o.skipped) availMinSum += Math.max(0, it.e - it.s) * (o.avail.kind === "work" || o.avail.kind === "shift" ? 1 : 0);
       const sub = o.skipped ? (o.type === "avail" ? "Skipped this day" : "Skipped this week") : o.type === "avail" ? `${esc(o.label)} · ${esc(o.rangeText)}` : `${o.type === "meet" ? esc(o.label) + " · " : o.label ? esc(o.label) + " · " : o.course ? esc(courseLabel(o.course)) + " · " : ""}${esc(fmtTime(o.ds || o.start))}–${esc(fmtTime(o.de || o.end))}`;
       const tip = o.type === "avail" ? `${o.title}, ${o.label}, ${o.rangeText}${o.moved ? " (changed this day only)" : ""}. Tap to change or skip this day.` : `${o.title}${o.label ? ", " + o.label : ""}, ${fmtTime(o.start)}–${fmtTime(o.end)}${o.where ? ", " + o.where : ""}${o.moved ? " (moved this week only)" : ""}. Drag to move${o.type === "meet" || (o.ev && o.ev.repeat) ? " just this week" : ""}.`;
-      return `<button class="sch-b ${esc(o.cls)}${o.skipped ? " skipped" : ""}${o.moved ? " moved" : ""}${slim}" style="${pos};--c:${esc(o.color)}" data-act="sch-occ" data-type="${o.type}" data-id="${esc(o.id)}" data-key="${esc(o.key)}" data-dur="${tToMin(o.end) - tToMin(o.start)}" ${o.skipped || o.type === "avail" || o.ovn === "tail" ? "" : `data-drag="1"`} title="${esc(tip)}">${o.type === "meet" && o.c && !o.skipped && o.label !== "Office Hours" ? `<span class="sch-band"><span class="cc-ic" aria-hidden="true">${courseRingHtml(o.c)}</span><b>${esc(o.title)}</b></span><span class="sch-bd"><b class="sch-tc">${esc(o.title)}</b><span>${sub}</span>${o.where ? `<span>${esc(o.where)}</span>` : ""}</span>`
+      return `<button class="sch-b ${esc(o.cls)}${o.skipped ? " skipped" : ""}${o.moved ? " moved" : ""}${slim}" style="${pos};--c:${esc(o.color)}" data-act="sch-occ" data-type="${o.type}" data-id="${esc(o.id)}" data-key="${esc(o.key)}" data-dur="${o.ovn ? (tToMin(o.de) - tToMin(o.ds) + 1440) % 1440 : tToMin(o.end) - tToMin(o.start)}" ${o.skipped || o.type === "avail" || o.ovn === "tail" ? "" : `data-drag="1"`} title="${esc(tip)}">${o.type === "meet" && o.c && !o.skipped && o.label !== "Office Hours" ? `<span class="sch-band"><span class="cc-ic" aria-hidden="true">${courseRingHtml(o.c)}</span><b>${esc(o.title)}</b></span><span class="sch-bd"><b class="sch-tc">${esc(o.title)}</b><span>${sub}</span>${o.where ? `<span>${esc(o.where)}</span>` : ""}</span>`
         : o.type === "event" && o.course && !o.skipped ? `<span class="sch-band"><span class="cc-ic" aria-hidden="true">${courseRingHtml(o.course)}</span><b>${esc(courseLabel(o.course))}</b></span><span class="sch-bd"><span class="sch-t">${esc(o.title)}</span><span>${o.label ? esc(o.label) + " · " : ""}${esc(fmtTime(o.ds || o.start))}–${esc(fmtTime(o.de || o.end))}</span>${o.where ? `<span>${esc(o.where)}</span>` : ""}</span>` : `<b>${esc(o.title)}</b><span>${sub}</span>${o.where && !o.skipped ? `<span>${esc(o.where)}</span>` : ""}`}${o.moved ? `<i class="sch-mv">${o.type === "avail" ? "This day only" : "This week only"}</i>` : ""}</button>`;
     }).join("");
     const allDay = occ.filter(o => o.allDay && o.date === d.iso);
@@ -18294,7 +18297,7 @@ function viewSchedule(){
       .concat(dueList.map(t => `<button class="sch-chip" style="--c:${esc(colorOf(t.courseId))}" data-act="edit-task" data-id="${esc(t.id)}" title="${esc(t.title)}">${esc(t.title)}${t.time ? ` <span>${esc(fmtTime(t.time))}</span>` : ""}</button>`));
     const sd = schoolDayText(d.iso), offD = sd && window.SBSCHOOL && SBSCHOOL.off(schoolCfg(), d.iso);
     return `<div class="sch-head ${d.iso === today ? "is-today" : ""} ${d.i === sel ? "sel" : ""}"><div class="sch-dn"><span>${esc(parse(d.iso).toLocaleDateString(undefined, {weekday: "short"}))}</span><b>${parse(d.iso).getDate()}</b>${sd ? `<em class="sch-sd${offD ? " off" : ""}" title="${esc(sd)}">${esc(sd)}</em>` : ""}</div>
-    <div class="sch-due">${chips.slice(0, 3).join("")}${chips.length > 3 ? `<span class="mini">+${chips.length - 3} more</span>` : ""}</div></div>`;
+    <div class="sch-due">${chips.slice(0, 3).join("")}${chips.length > 3 ? `<button type="button" class="mini sch-more" data-act="sch-dueday" data-id="${d.iso}" title="See everything due ${esc(fmtShort(d.iso))}">+${chips.length - 3} more</button>` : ""}</div></div>`;
   }).join("");
   let gutter = ""; for (let h = h0; h < h1; h++) { const d = new Date(); d.setHours(h, 0, 0, 0); gutter += `<span style="top:${(h - h0) * PPH}px">${esc(d.toLocaleTimeString(undefined, {hour: "numeric"}))}</span>`; }
   const offOf = iso => { try { return window.SBSCHOOL ? SBSCHOOL.off(schoolCfg(), iso) : null; } catch (e) { return null; } };
@@ -18437,6 +18440,8 @@ function popDone(el){
 function fabConfig(){
   if ((VIEWS[ui.tab] && ui.tab !== "groups") || ui.tab === "archive") return null;
   if (ui.tab === "courses" && ui.courseId && ui.courseTab === "lectures" && ui.courseTabFor === ui.courseId && window.SBLEC && SBLEC.canAdd()) return {act: "fab-lecture", label: "Add Lecture"};
+  // a course's Overview adds a task to that course (the page had no other way to add one)
+  if (ui.tab === "courses" && ui.courseId) return (ui.courseTab === "grades" || ui.courseTab === "lectures") && ui.courseTabFor === ui.courseId ? null : {act: "new-task", label: "Add Task"};
   if (ui.tab === "courses") return ui.courseId || ui.courseTab === "grades" || ui.courseTab === "writing" ? null : {act: "fab-course", label: "Add Course"};
   if (ui.tab === "files") return {act: "fab-file", label: "Add File"};
   if (ui.tab === "schedule") return {act: "sch-add", label: "Add Event"};
@@ -18456,6 +18461,7 @@ let tourDemo = null, demoDrawing = false;
 let renderGo = false;
 function render(){
   if (!renderGo) focusStale();
+  if (ui.courseFrom && (ui.tab !== "courses" || !ui.courseId)) ui.courseFrom = "";   // only while the course page opened from Grades is up
   if (!tourDemo || demoDrawing) return renderNow();
   const real = state; demoDrawing = true; state = Object.assign({}, tourDemo, {settings: real.settings, trash: {}});
   try { return renderNow(); } finally { state = real; demoDrawing = false; FOCUS = null; }
@@ -22000,7 +22006,7 @@ function noteBoardSheet(id){
   const used = new Set(noteBoards().map(x => x.courseId).filter(Boolean));
   openSheet(`<form class="sheet">${head(b ? "Note Board" : "New Note Board")}<div class="sheet-body">
     <label class="f"><span class="lh">Name ${REQ}</span><input type="text" name="name" required maxlength="40" value="${esc(b ? b.name : "")}" placeholder="e.g. Biology, Ideas, Group project" autofocus></label>
-    <label class="f">Class<select name="courseId"><option value="">Not tied to a class</option>${coursesArr().map(c => `<option value="${esc(c.id)}" ${b && b.courseId === c.id ? "selected" : ""}>${esc(courseLabel(c))}${!b && used.has(c.id) ? " (already has a board)" : ""}</option>`).join("")}</select><span class="mini">New notes on this board are tagged with the class, and the board takes its color.</span></label>
+    <label class="f">Course<select name="courseId"><option value="">Not tied to a course</option>${coursesArr().map(c => `<option value="${esc(c.id)}" ${b && b.courseId === c.id ? "selected" : ""}>${esc(courseLabel(c))}${!b && used.has(c.id) ? " (already has a board)" : ""}</option>`).join("")}</select><span class="mini">New notes on this board are tagged with the course, and the board takes its color.</span></label>
     ${REQ_NOTE}</div>
     <div class="sheet-foot">${b ? `<button type="button" class="btn danger" data-nb-del>Delete Board</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>${b ? "Save" : "Create Board"}</button></div></form>`, fd => {
     const name = String(fd.get("name") || "").replace(/\s+/g, " ").trim().slice(0, 40); if (!name) return false;
@@ -22134,7 +22140,7 @@ document.addEventListener("change", e => {
   applyChanges([{kind: "note", id: n.id, after: Object.assign(clone(n), {color: pk.value.toLowerCase(), text: t ? t.value : n.text})}], "");
 });
 const noteLastColor = () => { let c = ""; try { c = localStorage.getItem(NOTE_COLOR_KEY) || ""; } catch (e) {} return NOTE_COLORS_SHOWN.some(([k]) => k === c) ? c : "yellow"; };
-function newNoteAt(x, y){
+function newNoteAt(x, y, cid){
   const sc = $("#nbScroll");
   if (x == null && sc) {
     const z0 = nbZ(), rects = $$("#nbBoard .note:not(.n-sheet)").map(el => ({x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight}));
@@ -22143,7 +22149,7 @@ function newNoteAt(x, y){
   }
   const z = notesArr().reduce((m, n) => Math.max(m, n.z || 0), 0) + 1;
   const n = normNote({id: uid(), text: "", color: noteLastColor(), x: Math.round(x || 40), y: Math.round(y || 40), z, rot: Math.round((Math.random() * 4 - 2) * 10) / 10,
-    courseId: (() => { const b = noteBoards().find(x => x.id === noteBoardId()); return b && b.courseId || ""; })(), board: noteBoardId(), created: Date.now()});
+    courseId: cid || (() => { const b = noteBoards().find(x => x.id === noteBoardId()); return b && b.courseId || ""; })(), board: noteBoardId(), created: Date.now()});
   noteEditing = n.id;
   applyChanges([{kind:"note", id: n.id, after: n}], "");
   // straight away, inside the tap, so a phone raises the keyboard together with the sheet
@@ -28000,8 +28006,8 @@ document.addEventListener("click", e => {
     if (want === "plan" || want === "calendar") want = isPlanTab(ui.tab) ? ui.tab : ui.planView;
     if (want === "courses" && (ui.tab === "files" || ui.tab === "emails")) want = ui.tab;
     if (want === "timeline" && ui.tab !== "timeline") ui.tlJump = true;
-    if (want === ui.tab && ui.tab === "courses") ui.courseId = null;
-    const go = () => { ui.tab = want; if (ui.tab !== "courses") ui.courseId = null; render(); window.scrollTo(0, 0); };
+    if (want === ui.tab && ui.tab === "courses") courseExit();
+    const go = () => { ui.tab = want; if (ui.tab !== "courses" && ui.courseId) courseExit(); render(); window.scrollTo(0, 0); };
     tabSwap(want !== ui.tab && e.isTrusted, go); return;   // the app's own tab clicks switch at once, in step with what it does next
   }
   // The formatting toolbar and equation editor belong to the note being edited
@@ -28096,6 +28102,8 @@ document.addEventListener("click", e => {
     case "sch-mtoday": ui.schMonth = todayISO().slice(0, 7) + "-01"; ui.schPick = todayISO(); render(); break;
     case "sch-mpick": ui.schPick = id; if (id.slice(0, 7) !== (ui.schMonth || "").slice(0, 7)) ui.schMonth = id.slice(0, 7) + "-01"; render(); break;
     case "sch-mweek": ui.schMode = "week"; ui.schPeek = true; ui.schWeek = mondayOf(id); ui.schDay = (parse(id).getDay() + 6) % 7; render(); window.scrollTo(0, 0); break;
+    // a week day's "+2 more": that day on Due Dates' month, with everything due listed under it
+    case "sch-dueday": ui.tab = "timeline"; ui.tlMode = "calendar"; ui.calDay = id; ui.calMonth = id.slice(0, 7) + "-01"; render(); window.scrollTo(0, 0); break;
     case "sch-occ": occView(el.dataset.type, id, el.dataset.key); break;
     case "sch-add": { if (el.dataset.date) { eventForm(null, {date: el.dataset.date}); break; } if (ui.schMode === "month" && ui.schPick) { eventForm(null, {date: ui.schPick < todayISO() && ui.schPick.slice(0, 7) === todayISO().slice(0, 7) ? todayISO() : ui.schPick}); break; } const wk = ui.schWeek || mondayOf(todayISO()); eventForm(null, {date: wk === mondayOf(todayISO()) ? todayISO() : wk}); break; }
     case "avail-add": if (dlg.open) dlg.close(); setTimeout(() => availForm(null), 30); break;
@@ -28111,7 +28119,7 @@ document.addEventListener("click", e => {
     case "delete-course": {
       const c = courseOf(id); if (!c) break;
       const ts = allTasks().filter(t => t.courseId === id);
-      confirmSheet("Delete Course?", `${c.name} and its ${ts.length} task${ts.length === 1 ? "" : "s"}${ts.length >= 5 ? ` (${ts.filter(t => t.status === "done").length} finished)` : ""} will be moved to Recently Deleted. You can undo right after, or restore it from Settings for ${TB.KEEP_DAYS} days.`, "Delete Course", () => {
+      confirmSheet("Delete Course?", `${c.name} and its ${ts.length} task${ts.length === 1 ? "" : "s"}${ts.length >= 5 ? ` (${ts.filter(t => t.status === "done").length} finished)` : ""} will be moved to Recently Deleted. You can undo right after, or restore it from Settings for ${TB.KEEP_DAYS} days.${(k => k ? ` Its ${k} stay${/^1 \w+$/.test(k) ? "s" : ""}, just without the course tag.` : "")([(n => n ? `${n} note${n === 1 ? "" : "s"}` : "")(notesArr().filter(n => n.courseId === id).length), (n => n ? `${n} deck${n === 1 ? "" : "s"}` : "")(deckListArr().filter(d => d.courseId === id).length)].filter(Boolean).join(" and "))}`, "Delete Course", () => {
         if (ui.filter === id) ui.filter = "all";
         ui.courseId = null;
         try { if (window.SBLMS_COURSE_GONE) SBLMS_COURSE_GONE(id); } catch (e) {}
@@ -28119,8 +28127,8 @@ document.addEventListener("click", e => {
       });
       break;
     }
-    case "open-course": ui.courseId = id; ui.courseTab = ""; render(); window.scrollTo(0, 0); break;
-    case "back": ui.courseId = null; render(); break;
+    case "open-course": ui.courseId = id; ui.courseTab = ""; ui.courseFrom = ""; render(); window.scrollTo(0, 0); break;
+    case "back": courseExit(); render(); break;
     case "filter": ui.filter = id; render(); break;
     case "tl-mode": ui.tlMode = id; ui.tlJump = true; try { localStorage.setItem("studyboard:tlmode", id); } catch(err) {} render(); break;
     case "note-new": if (noteEditing) saveNoteText(); newNoteAt(); break;
@@ -28182,7 +28190,7 @@ document.addEventListener("click", e => {
       const m = parse(ui.calMonth); m.setMonth(m.getMonth() + (act === "cal-prev" ? -1 : 1));
       ui.calMonth = iso(m); { const t0 = todayISO(); ui.calDay = t0.slice(0, 7) === ui.calMonth.slice(0, 7) ? t0 : ui.calMonth; } render(); break;
     }
-    case "cal-today": ui.calDay = todayISO(); ui.calMonth = ui.calDay.slice(0, 7) + "-01"; render(); requestAnimationFrame(() => { const d = document.querySelector("#view .cal .today, #view .cal [aria-current]"); if (d && d.scrollIntoView) d.scrollIntoView({block: "nearest", behavior: "smooth"}); }); break;
+    case "cal-today": ui.calDay = todayISO(); ui.calMonth = ui.calDay.slice(0, 7) + "-01"; render(); requestAnimationFrame(() => { const d = document.querySelector("#view .cal .is-today"); if (d && d.scrollIntoView) d.scrollIntoView({block: "nearest", behavior: "smooth"}); }); break;
     case "import-syllabus": importSheet(el.dataset.course || (ui.tab === "courses" ? ui.courseId : "") || ""); break;
     case "cal-export": calExportSheet(); break;
     case "backup-now":
@@ -28244,6 +28252,13 @@ document.addEventListener("change", e => {
   }
   if (e.target.id === "fUploadIn") { const list = [...(e.target.files || [])]; e.target.value = ""; if (list.length) { if (ui.fFolder === "notes" && ui.fCls && ui.fCourse !== "all" && window.SBCLS && SBCLS.uploadTo) SBCLS.uploadTo(ui.fCourse, ui.fCls, list); else uploadFiles(list, Object.assign(uploadTarget(), {cloud: true})); } }
 });
+// Leaving a course page: a course's own Grades or Lectures tab shares ui.courseTab with the Courses / Grades switch, so
+// "All Courses" landed on the Grades view; go back to where the course was opened from instead
+function courseExit(){
+  if (ui.courseFrom === "grades") ui.courseTab = "grades";
+  else if (ui.courseId && ui.courseTabFor === ui.courseId && (ui.courseTab === "grades" || ui.courseTab === "lectures")) ui.courseTab = "";
+  ui.courseFrom = ""; ui.courseId = null;
+}
 document.addEventListener("keydown", e => {
   if (e.target.id === "noteText" && (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey)))) { e.preventDefault(); const nid = noteEditing; saveNoteText(); noteRefocus(nid); return; }
   // The open note, before its text has the cursor: Enter or Space (or simply typing) starts typing, Esc closes it. Esc also
@@ -33693,7 +33708,7 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
     });
     allCourses().forEach(c => {
       let meets = ""; try { meets = courseMeetings(c).map(m => `${m.kind} ${meetWhen(m)} ${fmtTime(m.start)}-${fmtTime(m.end)}${m.where ? " " + m.where : ""}`).join("; "); } catch(e) {}
-      put({g: "courses", type: "course", id: c.id, cid: c.id, boost: c.archived ? 0.6 : 1.05, arch: !!c.archived}, c.name || c.code || "Course", [c.code, c.instructor, c.room, meets].filter(Boolean).join(" · "), `${c.term || ""} ${typeof c.meetings === "string" ? c.meetings : ""}`);
+      put({g: "courses", type: "course", id: c.id, cid: c.id, code: c.code || "", boost: c.archived ? 0.6 : 1.05, arch: !!c.archived}, c.name || c.code || "Course", [c.code, c.instructor, c.room, meets].filter(Boolean).join(" · "), `${c.term || ""} ${typeof c.meetings === "string" ? c.meetings : ""}`);
       try {
         courseMeetings(c).forEach((m, i) => {
           if (c.archived) return;
@@ -34226,6 +34241,10 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
       if (t === fq) b *= 2; else if (t.startsWith(fq)) b *= 1.5; else if (fq.length > 2 && t.includes(fq)) b *= 1.25;
       h.s *= b;
     });
+    // a course is known by its code as much as its name: "biol" or "PSYC 1010" puts the course itself first, ahead of everything
+    // tagged with it (the code is in every one of those, so on its own it weighed little and the course came 11th)
+    { const qk = fq.replace(/\s+/g, ""), top = hits.reduce((m, h) => Math.max(m, h.s), 0);
+      if (qk.length > 1) hits.forEach(h => { const k = h.doc.code && fold(h.doc.code).replace(/\s+/g, ""); if (k && k.startsWith(qk)) h.s = Math.max(h.s, top * (k === qk ? 1.1 : 1.05)); }); }
     hits = hits.filter(h => pass(h.doc));
     ch = ch.filter(h => pass(h.doc) && state.files[h.doc.fid]);
     const rows = [];
@@ -38080,7 +38099,8 @@ const RM_CORE = (() => {
     let occ = [];
     if (c.events || c.nudges) {
       try {
-        occ = schOccurrences(today, addDays(today, 14)).filter(o => !o.skipped && !o.allDay && o.start && o.type !== "avail").map(o => ({
+        // (an overnight event's morning piece isn't a second start at midnight)
+        occ = schOccurrences(today, addDays(today, 14)).filter(o => !o.skipped && !o.allDay && o.start && o.type !== "avail" && o.ovn !== "tail").map(o => ({
           id: `${o.type === "meet" ? "c" : "e"}:${o.id}:${o.key}`, date: o.date, start: o.start, title: o.title, where: o.where || "", label: o.label || "",
           meeting: o.type === "meet", study: o.type === "event" && /\b(study|focus|revision|review session)\b/i.test(`${o.title} ${o.label}`)}));
       } catch (e) { console.warn("reminders: events", e); }
@@ -47401,7 +47421,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   function goalGap(gr){
     const goal = gr.g.goal; if (goal == null || gr.current == null) return null;
     const gap = r1(gr.current - goal);
-    return {gap, text: gr.done ? (gr.minFinal >= goal ? "Goal reached" : `${r1(goal - gr.minFinal)} pts under goal`) : gap >= 0 ? `${r1(gap)} pts above goal` : `${r1(-gap)} pts to goal`};
+    const P = v => (v = r1(v)) + (v === 1 ? " pt" : " pts");
+    return {gap, text: gr.done ? (gr.minFinal >= goal ? "Goal reached" : `${P(goal - gr.minFinal)} under goal`) : gap >= 0 ? `${P(gap)} above goal` : `${P(-gap)} to goal`};
   }
   // The unmarked graded item with the most weight
   function biggestSwing(gr){
@@ -47751,7 +47772,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const bad = ui.goalErr && ui.goalErr.cid === c.id ? ui.goalErr : null;
     gr = gr || courseGrade(c); const g = gr.g, gs = goalShort(gr), gg = goalGap(gr), ng = g.goal != null && !gr.done && gr.current != null ? gr.need(g.goal) : null;
     const note = g.goal == null ? "What you're aiming for. Today's Plan gives more time to courses falling short."
-      : gs ? `${gs.under > 0.05 ? `${r1(gs.under)} pts under it now` : "You need better than your average so far"}, so Today's Plan gives this course more time.`
+      : gs ? `${gs.under > 0.05 ? `${r1(gs.under)} pt${r1(gs.under) === 1 ? "" : "s"} under it now` : "You need better than your average so far"}, so Today's Plan gives this course more time.`
       : ng != null && ng > 100 ? "Out of reach now, even with full marks on the rest."
       : gg ? (gg.gap >= 0 ? `On track: ${gg.text}.` : gg.text + ".") : "Shows how you're doing once there's a mark.";
     return `<div class="gr-target"><label class="gr-target-l" for="goalIn-${esc(c.id)}">Target Grade</label><span class="gr-target-in"><input type="number" id="goalIn-${esc(c.id)}" data-goal-in="${esc(c.id)}" min="1" max="100" step="0.5" inputmode="decimal" placeholder="None" value="${bad ? esc(bad.raw) : g.goal != null ? esc(r1(g.goal)) : ""}" aria-describedby="goalNote-${esc(c.id)}"${bad ? ' aria-invalid="true"' : ""}><span aria-hidden="true">%</span></span><span class="mini gr-target-n${bad ? " err" : gs ? " short" : ""}" id="goalNote-${esc(c.id)}"${bad ? ' role="alert"' : ""}>${esc(bad ? bad.err + (g.goal != null ? `. Your target is still ${fmtP(g.goal)}.` : ".") : note)}</span></div>`;
@@ -47896,7 +47917,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   function histHtml(S){
     const T = S.T, show = !!S.max;
     const rows = T.map((t, i) => { const p = S.past[i], est = (t.courses || []).some(x => x.est);
-      return `<li><button type="button" class="gp-term" data-act="gp-term" data-id="${esc(t.id)}"><span class="gp-term-n"><b>${esc(t.name)}</b><span class="mini">${t.manual ? "Earlier record" : `${(t.courses || []).length} course${(t.courses || []).length === 1 ? "" : "s"}`}${p.credits ? ` · ${fmtCr(p.credits)} credits` : ""}${est ? " · some grades were projected" : ""}</span></span>${show && p.gpa != null ? `<span class="gp-term-g"><b>${fmtG(p.gpa)}</b><span class="mini">GPA</span></span>` : ""}</button></li>`; }).join("");
+      return `<li><button type="button" class="gp-term" data-act="gp-term" data-id="${esc(t.id)}"><span class="gp-term-n"><b>${esc(t.name)}</b><span class="mini">${t.manual ? "Earlier record" : `${(t.courses || []).length} course${(t.courses || []).length === 1 ? "" : "s"}`}${p.credits ? ` · ${fmtCr(p.credits)} credit${p.credits === 1 ? "" : "s"}` : ""}${est ? " · some grades were projected" : ""}</span></span>${show && p.gpa != null ? `<span class="gp-term-g"><b>${fmtG(p.gpa)}</b><span class="mini">GPA</span></span>` : ""}</button></li>`; }).join("");
     return `<section class="gp-hist" aria-labelledby="gpHistH"><div class="gp-sec-h"><h3 class="fsec" id="gpHistH">Past Terms</h3><span class="spacer"></span><button type="button" class="btn small" data-act="gp-term-save">Save This Term</button><button type="button" class="btn small" data-act="gp-term-add">Add an Earlier Record</button></div>
       ${T.length ? `<ul class="gp-terms">${rows}</ul>${show && S.pastGpa != null ? `<p class="mini" style="margin:8px 0 0">Cumulative GPA across past terms: <b>${fmtG(S.pastGpa)}</b>${S.cum != null && S.n ? `. With this term's projected grades: <b>${fmtG(S.cum)}</b>` : ""}.</p>` : ""}`
         : `<p class="mini" style="margin:0">Save each term to track your cumulative GPA.</p>`}</section>`;
@@ -47926,7 +47947,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       <p class="mini" style="margin:0">Keeps a record of each course's grade for your cumulative GPA. Courses with marks still to come use their projected final; you can change any of it later. Your courses stay as they are.</p>
       <label class="f"><span class="lh">Term Name ${REQ}</span><input type="text" name="term" required maxlength="40" value="${esc(guess)}"></label>
       <fieldset><legend>Courses</legend><div class="nt-list">${list.map(({c, gr}) => { const p = finalOf(gr), L = letterOf(p, gr.g.scale);
-        return `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(courseLabel(c))}</b> <span class="mini">${fmtP(p)}${L ? " " + esc(L) : ""}${gr.final ? ", final" : gr.done ? ", so far" : ", projected"}${isNum(c.credits) ? `, ${fmtCr(c.credits)} credits` : ""}</span></span></label>`; }).join("")}</div></fieldset></div>
+        return `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(courseLabel(c))}</b> <span class="mini">${fmtP(p)}${L ? " " + esc(L) : ""}${gr.final ? ", final" : gr.done ? ", so far" : ", projected"}${isNum(c.credits) ? `, ${fmtCr(c.credits)} credit${Number(c.credits) === 1 ? "" : "s"}` : ""}</span></span></label>`; }).join("")}</div></fieldset></div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Term</button></div></form>`, fd => {
       const ids = fd.getAll("c"); if (!ids.length) { toast("Pick at least one course"); return false; }
       const name = String(fd.get("term") || "").trim(), had = terms().some(t => !t.manual && t.name.toLowerCase() === name.toLowerCase());
@@ -48127,6 +48148,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       if (g.goal != null && !tg.some(x => Math.abs(x[1] - g.goal) < 0.01)) tg.push(["Goal", g.goal]);
       const hold = holdOf(gr);
       if (hold && hold.th > g.pass && !tg.some(x => Math.abs(x[1] - hold.th) < 0.01)) tg.push([hold.l, hold.th]);
+      // and the next letter up, which "Where You Stand" just said you're close to (only the top four letters were offered)
+      const up = gr.current != null && (g.scale || []).map(x => [x[0], Number(x[1])]).filter(x => x[1] > gr.current && x[1] > g.pass).sort((a, b) => a[1] - b[1])[0];
+      if (up && !tg.some(x => Math.abs(x[1] - up[1]) < 0.01)) tg.push(up);
       tg.sort((a, b) => a[1] - b[1]);
       const want = ui.gpCalc && ui.gpCalc.cid === c.id && isNum(ui.gpCalc.t) ? ui.gpCalc.t : g.goal != null ? g.goal : hold && hold.th > g.pass && !inDanger(gr) ? hold.th : g.pass;
       const n = gr.ts.length ? gr.need(want) : null;
@@ -48832,7 +48856,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       if (!x.tier) x.score *= 1.06 + Math.min(0.12, s.gs.gap / 100);
       x.goalBoost = true; any = true;
       const nm = courseLabel(s.gr.c), goal = s.gr.g.goal;
-      why0(x, s.gs.under > 0.05 ? `${nm} is ${r1(s.gs.under)} pts under your ${fmtP(goal)} target: you need about ${Math.round(s.gs.ng)}% on what's left` : `To reach your ${fmtP(goal)} target in ${nm}, you need about ${Math.round(s.gs.ng)}% on what's left`);
+      why0(x, s.gs.under > 0.05 ? `${nm} is ${r1(s.gs.under)} pt${r1(s.gs.under) === 1 ? "" : "s"} under your ${fmtP(goal)} target: you need about ${Math.round(s.gs.ng)}% on what's left` : `To reach your ${fmtP(goal)} target in ${nm}, you need about ${Math.round(s.gs.ng)}% on what's left`);
     });
     if (!any) return;
     F.ranked.sort((a, b) => b.score - a.score);
@@ -49060,7 +49084,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
       // missed work the student did hand in: it's done (waiting for a mark), not a 0
       case "g-handed": { const t = state.tasks[id]; if (!t) return true; const n = clone(t); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; applyChanges([{kind: "task", id, after: n}], "Marked as handed in. It's waiting for a mark now, not counted as 0."); return true; }
       case "g-grades": if (dlg.open) dlg.close(); ui.tab = "courses"; ui.courseId = null; ui.courseTab = "grades"; render(); window.scrollTo(0, 0); return true;
-      case "g-open-course": if (dlg.open) dlg.close(); ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; render(); window.scrollTo(0, 0); return true;
+      case "g-open-course": if (dlg.open) dlg.close(); ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; ui.courseFrom = "grades"; render(); window.scrollTo(0, 0); return true;
       case "gp-add": hidePrompt(); markSheet(id); return true;
       case "gp-close": hidePrompt(); return true;
       case "gp-off": hidePrompt(); saveG({prompt: false}); toast("Okay, no more mark reminders. You can turn them back on in Grades."); return true;
@@ -49460,7 +49484,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
 
   const M = () => window.SBGRADES && window.SBGRADES.math;
   const r1 = v => Math.round(v * 10) / 10;
-  const pts = v => tr("gi.pts", "{n} pts", {n: SBI18N.fmtN(r1(v))});
+  const pts = v => r1(v) === 1 ? tr("gi.pt", "{n} pt", {n: SBI18N.fmtN(1)}) : tr("gi.pts", "{n} pts", {n: SBI18N.fmtN(r1(v))});
   const catName = (k, m) => k === "late" ? tr("gi.lost.late", "Late penalties") : k === "missed" ? tr("gi.lost.missed", "Missed work") : m.typePl(k);
   // The share of the course a mark counts for, as the grade counts it (a drop rule's kept marks carry the dropped ones' weight)
   const shareOf = (gr, t) => { const m = M(), ew = gr.ew || {}; return (isNum(ew[t.id]) ? ew[t.id] : m.wOf(t)) / gr.D * 100; };
@@ -49602,7 +49626,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
   };
   hook("act", (act, el, id) => {
     if (act === "gi-mo-close") { hideMoment(); return true; }
-    if (act === "gi-mo-open") { hideMoment(); if (state.courses[id]) { ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; render(); } return true; }
+    if (act === "gi-mo-open") { hideMoment(); if (state.courses[id]) { ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; ui.courseFrom = "grades"; render(); } return true; }
     return false;
   });
 
@@ -49795,7 +49819,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
         const c = x.gr.c, need = p.need == null ? tr("gp.plan.final", "final grade") : p.need <= 0 ? tr("gp.plan.sec", "already secured") : tr("gp.plan.need", "needs {n} on the remaining {w}", {n: m.fmtN(p.need), w: m.fmtW(x.rem)});
         const sel = x.opts.length > 1 && p.need != null ? `<select data-plan-c="${esc(c.id)}" aria-label="${esc(tr("gp.plan.pick", "Letter for {c}", {c: courseLabel(c)}))}">${x.opts.filter(o => o.need > 0 || o === secOf(x)).sort((a, b) => b.pts - a.pts).map(o => `<option value="${esc(o.letter)}"${o.letter === p.letter ? " selected" : ""}>${esc(o.letter)}</option>`).join("")}</select>` : "";
         const locked = !!PLAN_UI.locks[c.id];
-        return `<li class="${locked ? "lock" : ""}" style="--c:${esc(c.color)}"><span class="gi-plan-n"><b>${esc(courseLabel(c))}</b><span class="mini">${esc(need)} · ${esc(tr("gp.plan.cr", "{n} credits", {n: m.fmtCr(x.cr)}))}${locked ? " · " + esc(tr("gp.plan.locked", "your pick")) : ""}</span></span>${sel || `<span class="gi-plan-l">${esc(p.letter)}</span>`}</li>`;
+        return `<li class="${locked ? "lock" : ""}" style="--c:${esc(c.color)}"><span class="gi-plan-n"><b>${esc(courseLabel(c))}</b><span class="mini">${esc(need)}${isNum(c.credits) ? " · " + esc(x.cr === 1 ? tr("gp.plan.cr1", "1 credit") : tr("gp.plan.cr", "{n} credits", {n: m.fmtCr(x.cr)})) : ""}${locked ? " · " + esc(tr("gp.plan.locked", "your pick")) : ""}</span></span>${sel || `<span class="gi-plan-l">${esc(p.letter)}</span>`}</li>`;
       }).join("");
       const hard = res.picks.filter(p => p.need != null && p.need > 0).sort((a, b) => b.need - a.need)[0];
       const say = tr("gp.plan.say", "Here's the easiest way to a {t}: it asks the least above what you've been getting.", {t: m.fmtG(tgt)}) + (hard ? " " + tr("gp.plan.hard", "The biggest ask is {c}.", {c: courseLabel(state.courses[hard.id])}) : "");
@@ -61964,7 +61988,7 @@ var TP_DATA = [];
   // listed goes to its data-group's category (or a best guess) and the end of that category's first group
   const SUBS = {
     account: [["Your Account", ["sb-signin", "sb-connect", "sb-signout", "un-edit", "acct-email", "acct-pass", "pk-manage", "sb-issues"]], ["Plan and Purchases", ["plan-open", "sbc-packs", "plan-restore"]], ["Delete Account", ["acct-delete"]]],
-    appearance: [["What You See", ["ess-toggle"]], ["Theme", ["theme-set", "shop", "scene-moment"]], ["Companion", ["comp-open", "comp-set"]], ["Motion and Extras", ["anim-toggle", "anim-mode", "haptics", "haptic-try", "daily-quote"]]],
+    appearance: [["What You See", ["ess-toggle"]], ["Theme", ["theme-set", "shop", "scene-moment"]], ["Companion", ["comp-open", "comp-set"]], ["Motion and Extras", ["anim-toggle", "anim-mode", "haptics", "haptic-try", "sfx", "sfxVol", "fx-sounds", "daily-quote"]]],
     access: [["Reading", ["text-size", "a11y-contrast"]], ["Language", ["lang-set", "spell-set"]]],
     study: [["Your Time", ["area-open", "dailyIn", "capIn", "avail-open"]], ["Smart Planning", ["acc-toggle", "exm-toggle", "wrap-toggle", "ap-mode", "ap-pro"]], ["Progress", ["g-grades", "wkr-open", "fgs-open", "sbk-open", "snd-settings"]]],
     ai: [["AI", ["ai-setup", "aivault-open"]], ["Tools", ["sx-settings", "bd-new-course", "calc-open", "pro-pr-open"]]],
@@ -61975,7 +61999,7 @@ var TP_DATA = [];
   };
   const ORDER = Object.fromEntries(Object.entries(SUBS).map(([c, gs]) => [c, gs.flatMap(g => g[1])]));
   // Extra words people might search for, per row
-  const SYN = {"ess-toggle": "essentials simple simpler calm more tabs menu hidden hide show all everything advanced features", "theme-set": "dark light mode night", shop: "theme colors stickers pins cards", "anim-toggle": "motion confetti", "comp-set": "companion pet stay still fixed corner move", "anim-mode": "animation motion static still saver", "text-size": "font bigger larger smaller accessibility dynamic type zoom", "lang-set": "language idioma espanol spanish translate locale", "a11y-contrast": "contrast accessibility readable calm background dim blur", "tz-shift": "timezone travel daylight saving dst clock",
+  const SYN = {"ess-toggle": "essentials simple simpler calm more tabs menu hidden hide show all everything advanced features", "theme-set": "dark light mode night", shop: "theme colors stickers pins cards", "anim-toggle": "motion confetti", "comp-set": "companion pet stay still fixed corner move", "anim-mode": "animation motion static still saver", sfx: "sound sounds audio mute quiet noise", sfxVol: "sound audio loud quiet volume", "fx-sounds": "sound chime audio mute", "text-size": "font bigger larger smaller accessibility dynamic type zoom", "lang-set": "language idioma espanol spanish translate locale", "a11y-contrast": "contrast accessibility readable calm background dim blur", "tz-shift": "timezone travel daylight saving dst clock",
     "sb-connect": "sync cloud online login", "sb-signin": "sync login", "pk-manage": "passkey face id fingerprint touch id biometric login password", "sb-issues": "conflict merge two devices edited resolve", "sb-signout": "log out logout", "plan-open": "pro upgrade subscription devices storage",
     "area-open": "major program field subject discipline degree", "bd-new-course": "milestones rubric breakdown", dailyIn: "study time plan", "ap-mode": "autopilot catch up missed sessions reschedule overnight day off", "ap-pro": "autopilot catch up missed sessions reschedule overnight day off", capIn: "weekly limit", "wrap-toggle": "wrap up today end of day evening shutdown tomorrow first task let it go", "ai-setup": "gemini key chatbot", "sx-settings": "find ctrl k", "g-grades": "marks gpa", "wkr-open": "weekly review sunday summary recap week slipped", "fgs-open": "streak study days rest days habit gentle forgiving",
     "lms-open": "d2l lms school sites", "cal-export": "calendar ics google outlook apple", "import-syllabus": "pdf course", "sem-open": "semester first run start setup onboarding import syllabus week plan", "grp-page": "classmates share",
@@ -96129,7 +96153,7 @@ function linkChange(examId, deckId, cardId, on){
 // the "Counts Toward" list for the Edit Card and Edit Deck sheets (empty with no upcoming exams)
 function countsHtml(d, cardId){
   const xs = upcomingExams(d.courseId); if (!xs.length) return "";
-  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">the exams whose readiness ${cardId ? "this card" : "this deck"} counts for</span></legend>${xs.map(t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some";
+  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">exams that ${cardId ? "this card" : "this deck"} helps you get ready for</span></legend>${xs.map(t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some";
     // a deck with only some of its cards picked: unticked, with how many (ticking it makes the whole deck count)
     const some = s === "some" ? (n => ` · ${n} of ${d.cards.filter(x => !x.draft).length} cards count`)((t.readyCards[d.id] || []).length) : "";
     return `<label class="mi-check"><input type="checkbox" name="xrFor" value="${esc(t.id)}" data-was="${on ? 1 : 0}"${on ? " checked" : ""}> <span>${esc(t.title)} <span class="mini">${esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""}${s === "auto" ? " · picked automatically" : ""}${some}</span></span></label>`; }).join("")}</fieldset>`;
@@ -133633,6 +133657,10 @@ const AUTOPILOT = (() => {
     return u.pathname + u.search + u.hash;
   }
   let cur = null, curKey = "", idx = 0, sheetOpen = false, skip = 0, popping = false, waiting = [];
+  // how far down the page being left was: by the time the new page has rendered, a shorter one has already pulled scrollY up
+  // (Back from Notes to a deck scrolled to its 40th card came back near the top). Scroll events arrive after that render.
+  let lastY = 0;
+  addEventListener("scroll", () => { lastY = window.scrollY || 0; }, {passive: true});
   const op = f => { if (skip) waiting.push(f); else { try { f(); } catch (e) {} } };
   const put = (r, push, sheet) => op(() => {
     if (push) idx++;
@@ -133677,7 +133705,7 @@ const AUTOPILOT = (() => {
       sheetOpen = false; put(r, false, false);
     } else {
       const same = group(prev.tab) === group(r.tab) && prev.course === r.course && prev.deck === r.deck && prev.grp === r.grp;
-      if (!same) op(() => { try { H.replaceState(Object.assign({}, H.state, {y: Math.round(window.scrollY || 0)}), ""); } catch (e) {} });
+      if (!same) { const y = Math.round(lastY); op(() => { try { H.replaceState(Object.assign({}, H.state, {y}), ""); } catch (e) {} }); }
       put(r, !same, false);
     }
     sheets();
@@ -133692,8 +133720,14 @@ const AUTOPILOT = (() => {
     if (isPlanTab(ui.tab)) ui.tlJump = true;
     popping = true;
     try { render(); } finally { popping = false; }
-    window.scrollTo(0, Number(y) || 0);
+    const want = Number(y) || 0; window.scrollTo(0, want);
+    // the page grows a little just after it's drawn (room under the last row for the companion, cards settling), which cut the
+    // way back short (a deck left 425px down came back at 149): try again then, unless the student has scrolled since
+    if (want) { const t0 = performance.now(), k = curKey; [80, 300, 700].forEach(ms => setTimeout(() => { if (curKey === k && userAt < t0 && window.scrollY < want - 1) window.scrollTo(0, want); }, ms)); }
   }
+  // when the student last scrolled by hand (wheel, touch, keys)
+  let userAt = 0;
+  ["wheel", "touchstart", "keydown", "pointerdown"].forEach(t => addEventListener(t, () => { userAt = performance.now(); }, {passive: true, capture: true}));
   const fromUrl = () => { try { const q = new URLSearchParams(location.search); return {tab: q.get("view") || "board", course: q.get("course") || "", deck: q.get("deckid") || "", grp: q.get("grp") || ""}; } catch (e) { return null; } };
   if (canRoute) {
     addEventListener("popstate", e => {
