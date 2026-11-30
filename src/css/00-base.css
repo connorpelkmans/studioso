@@ -442,7 +442,8 @@ legend{font-size:.88rem;font-weight:600;padding:0;margin-bottom:6px}
 .swatches input:checked+span{box-shadow:0 0 0 2px var(--ink)}
 .swatches input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .menu-list{display:grid;gap:4px}
-.menu-list button:not(.btn),.menu-list label.mi{display:flex;align-items:center;gap:12px;border:0;background:none;padding:12px 4px;text-align:start;border-bottom:1px solid var(--line);font-size:1rem;cursor:pointer}
+/* a row's own toggles (System/Light/Dark...) keep their own look: :where() adds no weight, so rules over .menu-list button still win */
+.menu-list button:not(.btn):where(:not(.segb > button)),.menu-list label.mi{display:flex;align-items:center;gap:12px;border:0;background:none;padding:12px 4px;text-align:start;border-bottom:1px solid var(--line);font-size:1rem;cursor:pointer}
 .menu-list .sw{margin-left:auto}
 .toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:.9rem;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
