@@ -946,7 +946,7 @@ function quizFromCardsLocal(decks, n, types, dir, title){
   if (!qs.length) { toast("Couldn't make questions from these cards"); return; }
   const d = clone(state.decks[decks[0]]); if (!d) return;
   const qid = uid(), name = uniqueQuizTitle(title);
-  d.aiQuizzes = (d.aiQuizzes || []).concat({id: qid, title: name, style: "", created: Date.now(), sources: decks.map(id => (state.decks[id] || {}).name || ""), questions: qs, results: []}); d.updated = Date.now();
+  d.aiQuizzes = (d.aiQuizzes || []).concat({id: qid, title: name, style: "", created: Date.now(), sources: decks.map(id => (state.decks[id] || {}).name || ""), fromCards: true, questions: qs, results: []}); d.updated = Date.now();
   ui.deckId = null;
   saveDeck(d, `Saved ${name} to Quizzes`);
   startAiQuiz(d.id, qid);

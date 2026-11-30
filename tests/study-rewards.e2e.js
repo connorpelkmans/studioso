@@ -115,10 +115,11 @@ const SEED = {v: 2, updated: 1, tasks: [{id: "t1", title: "Bio Exam", courseId: 
     const qh = (await text(p, ".fc-bubble")).replace(/\s+/g, " "), qnow = await p.evaluate(() => { const f = window.__sbSync.ui.fc, q = f.qs[f.i]; return q.options[q.correct[0]]; });
     ok(!/It isn't|Starts like/.test(qh) && !qh.toLowerCase().includes(qnow.toLowerCase()) && /___|about/.test(qh) && !(await p.$(".opt.struck")), tag + "without AI, the hint comes from the question's own material, answer blanked out, no option crossed out: " + qh);
     await p.screenshot({path: path.join(SHOTS, `rewards-quiz-hint-${w < 600 ? "phone" : "desk"}.png`)});
-    // answer: get the first wrong, the rest right
-    for (let k = 0; k < 3; k++) {
+    // answer: get one wrong, the rest right (not q2: a deck card already asks it, so its miss isn't added again)
+    for (let k = 0, missed = false; k < 3; k++) {
       const q = await p.evaluate(() => { const f = window.__sbSync.ui.fc; return f.qs[f.i]; });
-      const pick = k === 0 ? q.options.findIndex((o, i) => !q.correct.includes(i)) : q.correct[0];
+      const miss = !missed && q.id !== "q2"; if (miss) missed = true;
+      const pick = miss ? q.options.findIndex((o, i) => !q.correct.includes(i)) : q.correct[0];
       await p.click(`.opt[data-i="${pick}"]`); await p.waitForSelector("#aiNext"); await p.click("#aiNext"); await p.waitForTimeout(100);
     }
     await p.waitForSelector(".qz-added");
@@ -129,6 +130,12 @@ const SEED = {v: 2, updated: 1, tasks: [{id: "t1", title: "Bio Exam", courseId: 
     await p.click('[data-act="qz-added-undo"]'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => !window.__sbSync.state.decks.d1.cards.some(c => c.fromQ)) && !(await p.$(".qz-added")), tag + "Undo takes it back out");
     ok(await p.evaluate(() => window.__sbRewards.goalToday()) >= 3, tag + "quiz answers count toward the daily goal");
+    // a quiz made from the deck's own cards: its misses are cards already, so none are added again (they were duplicates)
+    ok(await p.evaluate(() => { const S = window.__sbSync, n = S.state.decks.d1.cards.length, f = {deckId: "d1", quizId: "qz9", qs: [{id: "x1", type: "short", stem: "Where does the Krebs cycle happen?", answer: "Matrix"}, {id: "x2", type: "short", stem: "Net ATP from glycolysis?", answer: "Two"}], ans: []};
+      const d = JSON.parse(JSON.stringify(S.state.decks.d1)); d.aiQuizzes.push({id: "qz9", title: "Cards Quiz", fromCards: true, sources: ["Cell Biology"], questions: f.qs, results: []}); S.state.decks.d1 = d;
+      window.__sbRewards.quizMissedToCards(f); const a = S.state.decks.d1.cards.length === n && !f.added;
+      d.aiQuizzes[d.aiQuizzes.length - 1].fromCards = false; d.aiQuizzes[d.aiQuizzes.length - 1].sources = ["Slides.pdf"]; window.__sbRewards.quizMissedToCards(f);
+      return a && f.added && f.added.ids.length === 1; }), tag + "a quiz made from flashcards doesn't copy its misses back as cards, and a question a card already asks isn't added again");
     ok(!p.errs.length, tag + "no page errors: " + p.errs.join(" | "));
     await ctx.close();
   }
