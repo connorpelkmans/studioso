@@ -337,6 +337,8 @@
     if (fb.mastered) mastered(fb.id);
     save();
     sbHaptic(fb.ok ? "tap" : "error");
+    // heard as well as felt: the quiz sounds (01-sfx.js), the wrong one quieter
+    try { if (window.SBSFX) SBSFX.play(fb.ok ? "correct" : "wrong"); } catch (e) {}
     draw();
   }
   const ICON_OK = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;

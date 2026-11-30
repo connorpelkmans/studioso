@@ -445,6 +445,10 @@
     try { if (typeof sbHaptic === "function") sbHaptic("success", {force: true}); } catch (e) {}
     // the number counts up as the disc pops in
     const el = o.querySelector("[data-sbc-count]");
+    // heard like credits earned (01-sfx.js): coins while it counts, then the total landing
+    const sfx = (n, x) => { try { if (window.SBSFX) SBSFX.play(n, x); } catch (e) {} };
+    { const ms = still ? 0 : Math.min(1400, 600 + got * 2), k = still ? 0 : Math.max(3, Math.min(12, Math.round(got / 50)));
+      for (let i = 0; i < k; i++) setTimeout(() => sfx("coin", {i}), 250 + Math.round(i * ms / k)); setTimeout(() => sfx("coinLand"), 250 + ms); }
     if (!still) { const t0 = performance.now() + 250, dur = Math.min(1400, 600 + got * 2);
       const step = now => { if (!o.isConnected) return; const f = Math.max(0, Math.min(1, (now - t0) / dur)), e = 1 - Math.pow(1 - f, 3); el.textContent = Math.round(got * e).toLocaleString(); if (f < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step); }

@@ -99,7 +99,9 @@
     els.forEach(e => { e.classList.add("hit"); e.disabled = true; e.setAttribute("aria-hidden", "true"); });
     setTimeout(() => els.forEach(e => e.classList.add("gone")), still() ? 0 : 320);
     const left = $("#mtLeft"); if (left) left.textContent = `${pl(R.left, "pair")} to go`;
+    // each pair heard (the quiz sounds, 01-sfx.js); the last pair's is the finish's
     if (!R.left) { finish(); return; }
+    try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {}
     sbHaptic("tap");
     sayIt(`Match. ${pl(R.left, "pair")} to go.`);
     if (had) { const nx = R.tiles.findIndex((x, k) => !x.gone && k > b); const k = nx >= 0 ? nx : R.tiles.findIndex(x => !x.gone); const e = tileEl(k); if (e) e.focus(); }
@@ -109,6 +111,7 @@
     [tileEl(a), tileEl(b)].filter(Boolean).forEach(e => { e.classList.remove("miss"); void e.offsetWidth; e.classList.add("miss"); setTimeout(() => e.classList.remove("miss"), 480); });
     const p = $("#mtPen"); if (p) { p.classList.remove("show"); void p.offsetWidth; p.classList.add("show"); setTimeout(() => p.classList.remove("show"), 900); }
     sbHaptic("error");
+    try { if (window.SBSFX) SBSFX.play("wrong"); } catch (e) {}
     sayIt("Not a match. Plus 1 second.");
     tick();
   }
@@ -120,6 +123,8 @@
     else { rec = MATCH.record(R.opts.prev || null, R.ms); R.opts.prev = rec.match; }
     R.rec = rec;
     sbHaptic(rec.better ? "success" : "tap", {force: true});
+    // a new best time gets the bigger stinger
+    try { if (window.SBSFX) SBSFX.play("reward", {level: rec.better && !rec.first ? 2 : 1}); } catch (e) {}
     if (rec.better && !rec.first) fire("good-moment", "match");
     setTimeout(() => { if (R && R.done && dlg.open && dlg.querySelector("[data-mt-play]")) result(); }, still() ? 0 : 360);
   }

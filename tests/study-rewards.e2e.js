@@ -55,6 +55,8 @@ const SEED = {v: 2, updated: 1, tasks: [{id: "t1", title: "Bio Exam", courseId: 
     ok((await p.$$eval("dialog[open] .goal-opt", e => e.map(x => x.innerText.replace(/\s+/g, " ")))).join("|").match(/Tiny.*5\|Steady.*20\|Strong.*50\|Exam Week.*100/), tag + "the goal sheet offers Tiny 5, Steady 20, Strong 50, Exam Week 100");
     await p.click('dialog[open] .goal-opt[data-id="tiny"]'); await p.waitForTimeout(200);
     ok(/0 \/ 5/.test(await text(p, ".goal-btn")), tag + "picking Tiny sets the goal to 5");
+    // the sounds played, by name (01-sfx.js)
+    await p.evaluate(() => { window.__sfxCalls = []; const f = SBSFX.play; SBSFX.play = (n, o) => { window.__sfxCalls.push(n + (o && o.level ? ":" + o.level : "")); return f(n, o); }; });
     // studying
     await p.click('[data-act="fc-review-start"]'); await p.waitForSelector(".flip");
     const first = await p.evaluate(() => { const S = window.__sbSync, it = S.ui.fc.q[S.ui.fc.i]; return it.cardId; });
@@ -78,6 +80,8 @@ const SEED = {v: 2, updated: 1, tasks: [{id: "t1", title: "Bio Exam", courseId: 
     ok(sawRun, tag + "a run of known cards shows the 'in a row' chip");
     await p.waitForSelector(".done-card.sd");
     const done = (await text(p, ".done-card.sd")).replace(/\s+/g, " ");
+    await p.waitForTimeout(500);   // (the goal's toast, confetti and sound come 350 ms after the rating that reached it)
+    ok(await p.evaluate(() => window.__sfxCalls.includes("reward:2")), tag + "reaching the daily goal plays the reward sound: " + JSON.stringify(await p.evaluate(() => window.__sfxCalls)));
     ok(/6 of 6 known/.test(done) && /best run/.test(done) && /5\/5 goal done|6\/5|5\/5/.test(done), tag + "the end of the session: known ring, best run, goal: " + done.slice(0, 160));
     ok(/You used 1 hint/.test(done), tag + "and it notes the hint, without any penalty");
     await p.screenshot({path: path.join(SHOTS, `rewards-done-${w < 600 ? "phone" : "desk"}.png`)});
