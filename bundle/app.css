@@ -1642,6 +1642,7 @@ html .btn.primary:has(.ai-ic):disabled{opacity:.55}
 .ai-tier-bar{display:block}
 .ai-tier-bar.sm{height:6px}
 .ai-tier-soon{color:var(--muted)}
+.ai-tier-src{display:block;margin-top:8px;font-size:.78rem;line-height:1.4;color:var(--muted)}
 .ai-tier-incl{margin:0;font-weight:700}
 .btn.ai-tier-get{justify-self:start;background:linear-gradient(135deg,#FFB443,#FF5C8A) border-box;border-color:transparent;color:#fff;font-weight:700}
 .btn.ai-tier-get:hover{filter:brightness(1.06)}
