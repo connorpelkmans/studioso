@@ -3,7 +3,7 @@
 
     pip install numpy scipy soundfile        (and ffmpeg with libmp3lame on the PATH)
     python3 tools/make-sounds.py             (all of them)
-    python3 tools/make-sounds.py chest coins (some: coins coinLand reward chest reveal buy present unwrap streak ready alarms)
+    python3 tools/make-sounds.py chest coins (some: coins coinLand correct reward chest reveal buy present unwrap streak ready alarms)
 
 The recordings (sounds/CREDITS.md) are downloaded once into .sound-sources/ (not committed): BigSoundBank's OGG files (the ones its
 player serves) and three OpenGameArt packs. Each sound is cut, tuned against the measured pitch of its notes, layered, EQ'd, given
@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = os.path.join(ROOT, ".sound-sources")
 SOUNDS = os.path.join(ROOT, "sounds")
 BSB_IDS = ["0193", "1866", "1867", "1869", "1870", "1871", "1874", "3067", "1399", "0920", "2079", "2086", "2087", "0802", "2531", "0585", "3533",
-           "0018", "3239", "2553", "2554", "2881", "1923", "2811", "2687", "0195"]
+           "0018", "3239", "2553", "2286", "2287", "2289", "2554", "2881", "1923", "2811", "2687", "0195"]
 OGA = {"fantasy-accessory-sfx-library": "https://opengameart.org/sites/default/files/accessory.zip",
        "sack-of-gold": "https://opengameart.org/sites/default/files/gold_sack.wav"}
 def fetch_sources():
@@ -291,6 +291,16 @@ def streak():
     for n in [65, 69, 72, 77]: m.add(mbox(n, 1.8), 0.55, -13, 0)
     m.add(chimes(0.1, 1.6, "2087"), 0.5, -20, 0.3)
     finish("streak", verb(m.st(), -12, 1.5), -17)
+# mbira (kalimba) notes (BigSoundBank 2286, 2287, 2289): measured pitch and onset
+MBIRA = [("2286", 520.4, 0.041), ("2287", 692.6, 0.122), ("2289", 1038.9, 0.128)]
+def mbira(m, ring=0.6):
+    f = hz(m); sid, f0, on = min(MBIRA, key=lambda s: abs(np.log2(f / s[1]) - 0.1))
+    x = clip(B(sid), on - 0.004, on + ring * (f / f0) + 0.03, fi=0.0008, fo=ring * 0.5)
+    x = rate(x, f / f0); x = filt(x, "highpass", 200); return x / np.abs(x).max()
+def correct():
+    # a quiz question right: two quick rising kalimba plucks (C6, G6) with a faint bell on top; short and soft, as it's heard often
+    m = Mix(1.2); m.add(mbira(84, 0.5), 0.0, -3, -0.15); m.add(mbira(91, 0.6), 0.075, -2, 0.15); m.add(met(103, 0.6), 0.08, -21, 0)
+    finish("correct", verb(m.st(), -17, 0.7), -22)
 def ready():
     m = Mix(1.8); m.add(mbox(79, 1.0), 0.0, -4, -0.2); m.add(mbox(84, 1.2), 0.12, -4, 0.2)
     m.add(met(103, 0.9), 0.13, -20, 0)
@@ -332,7 +342,7 @@ if __name__ == "__main__":
     only = sys.argv[1:]
     jobs = {"coins": coins, "coinLand": coin_land, "reward": lambda: [reward(i) for i in (1, 2, 3)],
             "chest": lambda: [chest(r) for r in range(5)], "reveal": lambda: [reveal(t) for t in range(3)], "buy": buy,
-            "present": present, "unwrap": unwrap, "streak": streak, "ready": ready, "alarms": alarms}
+            "present": present, "unwrap": unwrap, "streak": streak, "ready": ready, "correct": correct, "alarms": alarms}
     for k, f in jobs.items():
         if not only or k in only: f()
     for k, v in INFO.items(): print(f"{k:18} {v}  {'(turned down %s dB to keep its peak)' % LIM[k] if k in LIM else ''}")
