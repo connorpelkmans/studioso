@@ -181,7 +181,7 @@ const SFX = (() => {
     // one event in a theme's animation (a kernel popping, a ball bouncing, a firework bursting), played on the frame it happens:
     // {n: its sound, i: which take (they come in a few), v: how hard (0-1), x: where across the screen (0-1)}
     ev: x => { const k = EVN[x.n] || 1, i = Math.abs(Math.round(x.i || 0)) % k;
-      return [["ev/" + x.n + (k > 1 ? i + 1 : ""), 0, x.v == null ? 1 : Math.max(0.15, Math.min(1, x.v)), 1 + ((Math.abs(Math.round(x.i || 0)) * 7) % 5 - 2) * (x.det == null ? 0.02 : x.det), x.x == null ? 0 : (x.x - 0.5) * 1.2]]; }
+      return [["ev/" + x.n + (k > 1 ? i + 1 : ""), 0, x.v == null ? 1 : Math.max(0.15, Math.min(1, x.v)), x.r || 1 + ((Math.abs(Math.round(x.i || 0)) * 7) % 5 - 2) * (x.det == null ? 0.02 : x.det), isFinite(x.x) ? (x.x - 0.5) * 1.2 : 0]]; }
   };
   // the themes that have their own completion sound (the rest get the confetti one)
   const THEMES = ("winter xmas spring summer autumn thanksgiving canada ocean sakura japan forest galaxy arctic lemonade mint lunarnewyear cafe sunset " +
@@ -190,7 +190,7 @@ const SFX = (() => {
     "education justice chem sketchcity volcano geology film culinary pottery campfire nighttrain hanukkah morocco egypt italy greece").split(" ");
   const hasTheme = id => THEMES.indexOf(id) >= 0;
   // the event sounds (sounds/ev/) and how many takes of each
-  const EVN = {};
+  const EVN = {acorn: 3, ball: 2, bats: 1, bee: 2, beep: 1, blip: 4, bloom: 5, bloop: 3, buzz: 2, candle: 1, chalk: 3, chip: 2, chuff: 3, clink: 3, clunk: 1, coins: 2, crack: 1, crackle: 4, crystal: 3, dip: 1, dough: 1, drip: 1, drop: 3, erupt: 1, flap: 3, ghost: 1, gull: 2, gust: 1, jingle: 1, lamp: 3, lantern: 3, lights: 1, note: 5, page: 3, paper: 2, peep: 2, peg: 3, pencil: 3, pin: 2, plop: 3, poof: 3, popcorn: 2, ring: 2, rumble: 3, shutter: 1, splash: 1, stamp: 1, swoosh: 3, tap: 2, toss: 1, whoomp: 1};
   // a theme's event sounds, loaded while it's worn so each plays on its frame
   const loadEvents = names => { if (!on()) return; (names || []).forEach(n => { const k = EVN[n] || 1; for (let i = 1; i <= k; i++) load("ev/" + n + (k > 1 ? i : "")); }); };
   // only the theme being worn is loaded (when the app warms its sounds and whenever the theme changes), so it's ready the moment

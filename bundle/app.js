@@ -11690,8 +11690,19 @@ const fxEase = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 /* The sounds of an animation's own events, each played on the frame it happens: fx.sfx = {spawn: {shape: sound}, bounce: sound}
    for particles (a kernel popping into view, an acorn hitting the floor), and fxSnd(sound, {x, v}) from a draw layer's own
    moments (a flash, a string of lights landing). Only while a task-done animation is heard (celebrate with {sound: true}). */
-let FX_SND = false;
-function fxSnd(n, o){ if (!FX_SND || !window.SBSFX) return; try { SBSFX.play("ev", Object.assign({n, i: Math.floor(Math.random() * 6)}, o || {})); } catch (e) {} }
+let FX_SND = false, FX_RUN = 0;
+// a moment of a draw layer heard once, on the frame it starts (t: frames since it started; skipped frames can't lose it)
+const FX_KEYS = new Set();
+function fxOnce(it, t, n, o){
+  if (t < 0 || !FX_SND) return;
+  if (typeof it === "string") { if (FX_KEYS.has(it)) return; FX_KEYS.add(it); } else { if (it.__h === FX_RUN) return; it.__h = FX_RUN; }
+  if (t < 8) fxSnd(n, o);
+}
+window.SBFXONCE = fxOnce;
+function fxSnd(n, o){
+  if (!FX_SND || !window.SBSFX) return;
+  try { if (n === "fwLaunch" || n === "fwPop") SBSFX.play(n, Object.assign({i: Math.floor(Math.random() * 6)}, o || {})); else SBSFX.play("ev", Object.assign({n, i: Math.floor(Math.random() * 6)}, o || {})); } catch (e) {}
+}
 window.SBFXSND = fxSnd;
 function runThemeFx(fx, heard){
   if (window.SBMotion && SBMotion.noParticles()) { SBMotion.flash(); return; }
@@ -11711,8 +11722,11 @@ function runThemeFx(fx, heard){
     if (p.shape) { p.spr = fxSprite(p.shape, p.c, p.glow, dark); if (p.flip) p.sprB = fxSprite(p.shape, p.c, p.glow, dark, true); } });
   fxUntil = performance.now() + LEN * 16.7 + 400; ambientPause(true);
   let f = 0, last = performance.now(), acc = 0, done = false;
-  FX_SND = !!heard; const ES = heard && fx.sfx || null, EW = W;
-  const finish = () => { if (done) return; done = true; FX_SND = false; cv.remove(); ambientPause(false); fxUntil = performance.now() + 200; };
+  FX_SND = !!heard; const RUN = ++FX_RUN; FX_KEYS.clear(); const ES = heard && fx.sfx || null, EW = W;
+  // moments at set frames: [frame, sound, {x, v, r}] (a list, or made for this screen size)
+  const AT = ES && ES.at ? (typeof ES.at === "function" ? ES.at(W, H, dark) : ES.at) : null;
+  // (only this run's sounds stop: a second task done while this one was still on screen keeps its own)
+  const finish = () => { if (done) return; done = true; if (FX_RUN === RUN) FX_SND = false; cv.remove(); ambientPause(false); fxUntil = performance.now() + 200; };
   const step = now => {
     acc += Math.min(100, now - last); last = now;
     let ticks = 0; while (acc >= 16.6 && ticks < 4) { acc -= 16.6; ticks++; tick(); }
@@ -11753,7 +11767,7 @@ function runThemeFx(fx, heard){
     for (const p of P) {
       if (f < (p.delay || 0) || p.dead) continue;
       p.age++;
-      if (p.age === 1 && ES && ES.spawn && ES.spawn[p.shape]) fxSnd(ES.spawn[p.shape], {x: p.x / EW, v: p.sv});
+      if (p.age === 1 && ES) { const sn = p.streak ? ES.streak : ES.spawn && ES.spawn[p.shape]; if (sn) fxSnd(sn, {x: p.x / EW, v: p.sv, gap: ES.gap}); }
       if (p.age > p.life) { p.dead = true; continue; }
       p.vy += p.g || 0; if (p.drag) { p.vx *= p.drag; p.vy *= p.drag; }
       if (p.term && p.vy > p.term) p.vy += (p.term - p.vy) * 0.12;
@@ -11766,6 +11780,7 @@ function runThemeFx(fx, heard){
       if (p.bounce && p.y > H - p.size * scale && p.vy > 0) { if (ES && ES.bounce && p.vy > 1.2) fxSnd(ES.bounce, {x: p.x / EW, v: Math.min(1, p.vy / 12), gap: 0.03}); p.y = H - p.size * scale; p.vy *= -0.62; p.vx *= 0.9; }
       if (p.y > H + 80 || p.y < -H || p.x < -W * 0.6 || p.x > W * 1.6) p.dead = true;
     }
+    if (AT) for (const e of AT) if (e[0] === f) fxSnd(e[1], Object.assign({gap: 0}, e[2] || {}));
     f++;
   };
   requestAnimationFrame(t => { last = t; requestAnimationFrame(step); });
@@ -11941,13 +11956,13 @@ const fxFirework = (pal, o = {}) => {
     const s = S(W, H, d, f), k = s.k, lw = Math.max(1.3, 1.9 * k) * (d ? 1 : 1.3), lift = d ? 1 : 1.1, flick = (h, j) => ((Math.floor(f / 3) + h + j * 3) % 5) < 2, rd = (x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, 6.283); };
     g.lineCap = g.lineJoin = "round"; if (d) g.globalCompositeOperation = "lighter";
     // soft colored bloom behind each burst (all together never past ~0.3)
-    let tot = 0; for (const bl of s.BL) { const t = f - bl.t; bl.e = t < 0 || t > 140 ? 0 : Math.min(1, t / 4) * Math.exp(-t / 30) * bl.a; tot += bl.e; }
+    let tot = 0; for (const bl of s.BL) { const t = f - bl.t; fxOnce(bl, t, "fwPop", {x: bl.x / W, v: bl.a}); bl.e = t < 0 || t > 140 ? 0 : Math.min(1, t / 4) * Math.exp(-t / 30) * bl.a; tot += bl.e; }
     const ba = (d ? 0.2 : 0.11) * (tot > 1.5 ? 1.5 / tot : 1);
     for (const bl of s.BL) { if (bl.e < 0.01) continue; g.globalAlpha = bl.e * ba; g.drawImage(bloom(bl.c), bl.x - bl.R, bl.y - bl.R, 2 * bl.R, 2 * bl.R);
       const t = f - bl.t; if (d && t < 10) { const r = bl.R * 0.22; g.globalAlpha = (1 - t / 10) * 0.6 * bl.a; g.drawImage(bloom("#FFFFFF"), bl.x - r, bl.y - r, 2 * r, 2 * r); } }
     // rockets climbing on a short tail that tapers away (sparks drop off it at night)
     const rp = (r, u) => { const e = 1 - Math.pow(1 - Math.max(0, u) / r.T, 2); return [r.xs + (r.x - r.xs) * e + Math.sin(u * 0.3 + r.wob) * 0.8 * k, H + 8 - (H + 8 - r.y) * e]; };
-    for (const r of s.RK) { const u = f - r.t0; if (u < 0 || u >= r.T) continue; const w = lw * 0.9 * r.th, sl = d ? 4 : 3.5;
+    for (const r of s.RK) { const u = f - r.t0; fxOnce(r, u, "fwLaunch", {x: r.x / W}); if (u < 0 || u >= r.T) continue; const w = lw * 0.9 * r.th, sl = d ? 4 : 3.5;
       g.strokeStyle = d ? "#FFE2B0" : s.gold; for (let j = 0; j < 4; j++) { const [x0, y0] = rp(r, u - j * sl), [x1, y1] = rp(r, u - (j + 1) * sl); g.globalAlpha = Math.pow(1 - j / 4, 1.5) * (d ? 0.85 : 0.7); g.lineWidth = w * (1 - j * 0.22); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
       if (d) { g.fillStyle = s.gold; for (let bt = Math.max(0, u - 24 - u % 3); bt <= u; bt += 3) { const a = u - bt, [ex, ey] = rp(r, bt), sx = ((bt * 7 + r.t0) % 5 - 2) * 0.25 * k; g.globalAlpha = (1 - a / 24) * 0.9; g.beginPath(); rd(ex + sx * a, ey + 0.03 * k * a * a, w * 0.5); g.fill(); } }
       const [hx, hy] = rp(r, u); g.globalAlpha = d ? 1 : 0.85; g.fillStyle = d ? "#FFFFFF" : s.gold; g.beginPath(); rd(hx, hy, w * (d ? 1.2 : 0.65)); g.fill(); }
@@ -12092,7 +12107,7 @@ const hbPhoto = () => {
     // the clothesline and the prints pegged onto it
     for (const L of s.lines) { const lr = fxEase((f - L.t0) / 40); if (lr <= 0) continue; const ly = x => L.y + L.sag * (1 - Math.pow((x - W / 2) / (W / 2 + 20), 2)) + Math.sin(f * 0.025 + L.y) * 1.2;
       g.globalAlpha = 1; g.strokeStyle = d ? "rgba(236,222,198,.75)" : "rgba(122,98,70,.8)"; g.lineWidth = Math.max(1.2, m * 0.0026); g.beginPath(); for (let x = -10; x <= -10 + (W + 20) * lr; x += 12) x === -10 ? g.moveTo(x, ly(x)) : g.lineTo(x, ly(x)); g.stroke();
-      for (const p of L.prints) { const t = f - p.t0; if (t < 0) continue; const py = ly(p.x), e = fxEase(t / 46), th = p.rot0 * Math.exp(-t / 70) * Math.cos(t * 0.06) + Math.sin(f * 0.022 + p.x) * 0.02, y = py - (1 - e) * (p.ph * 0.9 + 30);
+      for (const p of L.prints) { const t = f - p.t0; fxOnce(p, t - 34, "peg", {x: p.x / W}); if (t < 0) continue; const py = ly(p.x), e = fxEase(t / 46), th = p.rot0 * Math.exp(-t / 70) * Math.cos(t * 0.06) + Math.sin(f * 0.022 + p.x) * 0.02, y = py - (1 - e) * (p.ph * 0.9 + 30);
         g.save(); g.globalAlpha = fxEase(t / 18); g.translate(p.x, y); g.rotate(th); g.shadowColor = d ? "rgba(0,0,0,.55)" : "rgba(70,45,20,.28)"; g.shadowBlur = 12; g.shadowOffsetY = 5; g.drawImage(p.c, -p.pw / 2, -p.pw * 0.06 + p.dy, p.pw, p.ph); g.shadowColor = "rgba(0,0,0,0)";
         const dv = fxEase((t - 12) / 85); if (dv < 1) { g.globalAlpha = (1 - dv) * 0.94; g.fillStyle = "#47464E"; g.fillRect(-p.pw / 2 + p.m, -p.pw * 0.06 + p.dy + p.m, p.iw, p.iw); g.globalAlpha = 1; }
         const pg = fxEase((t - 34) / 16); if (pg > 0) { const u = p.pw / 100; g.scale(pg, pg); g.fillStyle = "#C99A62"; g.fillRect(-4.6 * u, -13 * u, 4.4 * u, 25 * u); g.fillStyle = "#DDB47E"; g.fillRect(0.2 * u, -13 * u, 4.4 * u, 25 * u);
@@ -12164,7 +12179,7 @@ const hbHatch = () => {
       return {xs, xr, t0: 28 + i * 22 + fxR(0, 10), T: 70 + fxR(0, 15), c: ecols[i % ecols.length], end: Math.sign(xr - xs) * (Math.PI / 2 + 6.283 * K), s: es * fxR(0.9, 1.1)}; });
     return {G, crack, egg, top: half(true), bot: half(false), chick, R, cw, ch, grass, tul, eggs, land};
   });
-  const tulip = (g, t, f, d, gy) => { const e = (f - t.t0) / 30; if (e <= 0) return; const st = fxEase(e * 1.5), hd = hbBack((e - 0.3) / 0.6), hh = t.h * st, r = t.r, sw = Math.sin(f * 0.035 + t.ph) * 0.05 * st;
+  const tulip = (g, t, f, d, gy) => { const e = (f - t.t0) / 30; fxOnce(t, f - t.t0 - 9, "bloom", {x: t.x / innerWidth}); if (e <= 0) return; const st = fxEase(e * 1.5), hd = hbBack((e - 0.3) / 0.6), hh = t.h * st, r = t.r, sw = Math.sin(f * 0.035 + t.ph) * 0.05 * st;
     g.save(); g.translate(t.x, gy + 4); g.rotate(sw); const green = d ? "#7CCB88" : "#5FAE6C";
     g.fillStyle = d ? "#8FD69A" : "#79C283"; [[-1, 0.62], [1, 0.45]].forEach(([s, k]) => { g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * r * 1.3, -hh * k * 0.5, s * r * 0.9, -hh * k); g.quadraticCurveTo(s * r * 0.2, -hh * k * 0.45, 0, 0); g.fill(); });
     g.strokeStyle = green; g.lineWidth = Math.max(2, r * 0.22); g.lineCap = "round"; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * 0.3, -hh * 0.5, 0, -hh); g.stroke();
@@ -12291,7 +12306,8 @@ const hbNight = () => {
       g.save(); g.globalAlpha = out * Math.min(1, t / 8) * (0.6 + 0.4 * Math.min(1, b.z)); g.translate(x, y); g.rotate(Math.atan2(y2 - y, x2 - x) + Math.PI / 2); g.scale(b.k, b.k); bat(g, Math.sin(t * b.fr + b.ph)); g.restore(); }
     // jack-o'-lanterns
     for (const p of s.pumps) { const up = hbBack((f - 4 - p.x / W * 14) / 22); if (up <= 0) continue; const w = s.pc * p.k, x = p.x - w / 2, y = H - s.r0 * p.k * 1.15 - w / 2 + (1 - up) * w;
-      const t = f - p.on, on = t < 0 ? 0 : t < 16 ? [0.5, 0, 0.8, 0.3, 1, 1, 0.6, 1][Math.floor(t / 2)] : 1, fl = on * (0.86 + 0.14 * Math.sin(f * 0.5 + p.ph) * Math.sin(f * 0.21 + p.ph * 2));
+      const t = f - p.on; fxOnce(p, t, "candle", {x: p.x / W, r: 0.67});
+      const on = t < 0 ? 0 : t < 16 ? [0.5, 0, 0.8, 0.3, 1, 1, 0.6, 1][Math.floor(t / 2)] : 1, fl = on * (0.86 + 0.14 * Math.sin(f * 0.5 + p.ph) * Math.sin(f * 0.21 + p.ph * 2));
       if (fl > 0) { g.globalAlpha = out * fl * 0.9; g.drawImage(s.halo, x - w * 0.3, y - w * 0.3, w * 1.6, w * 1.6); }
       g.globalAlpha = out; g.drawImage(s.body, x, y, w, w); g.drawImage(s.faces[p.v][0], x, y, w, w); if (on > 0) { g.globalAlpha = out * on; g.drawImage(s.faces[p.v][1], x, y, w, w); } }
     g.globalAlpha = 1; }; };
@@ -12648,7 +12664,7 @@ function applySkin(){
   if (el.textContent !== css) el.textContent = css;
   if (s.light) root.dataset.skin = s.id; else delete root.dataset.skin;
   // the sounds of its animation's events, loaded a little after so they're ready for the first task done
-  clearTimeout(evLoadT); evLoadT = setTimeout(() => { try { const fx = THEME_FX[s.id], e = fx && fx.sfx; if (e && window.SBSFX && SBSFX.loadEvents) SBSFX.loadEvents([].concat(Object.values(e.spawn || {}), e.bounce || [], e.layer || [])); } catch (x) {} }, 3000);
+  clearTimeout(evLoadT); evLoadT = setTimeout(() => { try { const fx = THEME_FX[s.id], e = fx && fx.sfx; if (e && window.SBSFX && SBSFX.loadEvents) SBSFX.loadEvents([].concat(Object.values(e.spawn || {}), e.bounce || [], e.streak || [], e.layer || [], (Array.isArray(e.at) ? e.at.map(a => a[1]) : [])).filter(n => n.slice(0, 2) !== "fw")); } catch (x) {} }, 3000);
   renderSkinArt();
   try { if (s.light) { localStorage.setItem("studyboard:skin", s.id); localStorage.setItem("studyboard:skincss", css); } else { localStorage.removeItem("studyboard:skin"); localStorage.removeItem("studyboard:skincss"); } } catch(e) {}
   const tc = document.querySelector('meta[name="theme-color"]'); if (window.SBBARTINT && innerWidth < 640) SBBARTINT(); else if (tc) tc.setAttribute("content", getComputedStyle(root).getPropertyValue("--spine").trim() || "#0E2A56");
@@ -14084,7 +14100,7 @@ const SFX = (() => {
     // one event in a theme's animation (a kernel popping, a ball bouncing, a firework bursting), played on the frame it happens:
     // {n: its sound, i: which take (they come in a few), v: how hard (0-1), x: where across the screen (0-1)}
     ev: x => { const k = EVN[x.n] || 1, i = Math.abs(Math.round(x.i || 0)) % k;
-      return [["ev/" + x.n + (k > 1 ? i + 1 : ""), 0, x.v == null ? 1 : Math.max(0.15, Math.min(1, x.v)), 1 + ((Math.abs(Math.round(x.i || 0)) * 7) % 5 - 2) * (x.det == null ? 0.02 : x.det), x.x == null ? 0 : (x.x - 0.5) * 1.2]]; }
+      return [["ev/" + x.n + (k > 1 ? i + 1 : ""), 0, x.v == null ? 1 : Math.max(0.15, Math.min(1, x.v)), x.r || 1 + ((Math.abs(Math.round(x.i || 0)) * 7) % 5 - 2) * (x.det == null ? 0.02 : x.det), isFinite(x.x) ? (x.x - 0.5) * 1.2 : 0]]; }
   };
   // the themes that have their own completion sound (the rest get the confetti one)
   const THEMES = ("winter xmas spring summer autumn thanksgiving canada ocean sakura japan forest galaxy arctic lemonade mint lunarnewyear cafe sunset " +
@@ -14093,7 +14109,7 @@ const SFX = (() => {
     "education justice chem sketchcity volcano geology film culinary pottery campfire nighttrain hanukkah morocco egypt italy greece").split(" ");
   const hasTheme = id => THEMES.indexOf(id) >= 0;
   // the event sounds (sounds/ev/) and how many takes of each
-  const EVN = {};
+  const EVN = {acorn: 3, ball: 2, bats: 1, bee: 2, beep: 1, blip: 4, bloom: 5, bloop: 3, buzz: 2, candle: 1, chalk: 3, chip: 2, chuff: 3, clink: 3, clunk: 1, coins: 2, crack: 1, crackle: 4, crystal: 3, dip: 1, dough: 1, drip: 1, drop: 3, erupt: 1, flap: 3, ghost: 1, gull: 2, gust: 1, jingle: 1, lamp: 3, lantern: 3, lights: 1, note: 5, page: 3, paper: 2, peep: 2, peg: 3, pencil: 3, pin: 2, plop: 3, poof: 3, popcorn: 2, ring: 2, rumble: 3, shutter: 1, splash: 1, stamp: 1, swoosh: 3, tap: 2, toss: 1, whoomp: 1};
   // a theme's event sounds, loaded while it's worn so each plays on its frame
   const loadEvents = names => { if (!on()) return; (names || []).forEach(n => { const k = EVN[n] || 1; for (let i = 1; i <= k; i++) load("ev/" + n + (k > 1 ? i : "")); }); };
   // only the theme being worn is loaded (when the app warms its sounds and whenever the theme changes), so it's ready the moment
@@ -30182,7 +30198,7 @@ const SCN20 = (() => {
   const lilies = (W, H, n, d) => Array.from({length: n}, (_, i) => { const left = i % 2 === 0;
     return {shape: i % 3 === 1 ? "lilylotus" : "lilypad", c: fxPick(d ? ["#3F7E4C", "#4A8A50"] : ["#5DA05A", "#6FAE60", "#4E9452"]), x: left ? fxR(0.03, 0.22) * W : fxR(0.78, 0.97) * W, y: fxR(0.12, 0.92) * H, vx: fxR(-0.12, 0.12), vy: fxR(-0.08, 0.08), g: 0, z: 2,
       size: fxR(14, 20), rot: fxR(0, 6.3), vr: fxR(-0.003, 0.003), sway: 0, tw: true, life: 250, delay: Math.floor(fxR(0, 20))}; });
-  const koiRipples = (g, f, W, H, d) => { const m = Math.min(W, H); g.lineWidth = Math.max(1.2, m / 400); koiRip.forEach(r => { const a = (f - r.t0) / 100; if (a <= 0 || a >= 1) return;
+  const koiRipples = (g, f, W, H, d) => { const m = Math.min(W, H); g.lineWidth = Math.max(1.2, m / 400); koiRip.forEach(r => { fxOnce(r, f - r.t0, "plop", {x: r.x / W}); const a = (f - r.t0) / 100; if (a <= 0 || a >= 1) return;
     for (let j = 0; j < 3; j++) { const rr = r.r * (a - j * 0.16); if (rr <= 2) continue; g.strokeStyle = d ? `rgba(200,240,232,${(1 - a) * 0.4 * (1 - j * 0.28)})` : `rgba(40,120,112,${(1 - a) * 0.34 * (1 - j * 0.28)})`; g.beginPath(); g.ellipse(r.x, r.y, rr, rr * 0.82, 0, 0, 6.3); g.stroke(); } }); };
   // the shower: slanted streaks, little splash rings along the bottom, then a rainbow
   const rainFall = (W, H, n, cols) => Array.from({length: n}, () => { const z = fxR(0.6, 1.12), sp = fxR(10, 14) * z;
@@ -30748,7 +30764,7 @@ var MAJ_THEMES = [];
         // the older part of the trace is dimmer, the fresh part near the head is bright
         const seg = (xa, xb, al, lw, sb) => { if (xb <= xa) return; g.globalAlpha = a * al; g.lineWidth = lw; g.shadowBlur = sb; g.beginPath(); g.moveTo(xa, Y(xa)); for (let x = xa + 2; x <= xb; x += 2) g.lineTo(x, Y(x)); g.lineTo(xb, Y(xb)); g.stroke(); };
         const tail = W * 0.28; seg(0, xe - tail, 0.4, 2.2, 0); seg(Math.max(0, xe - tail - 2), xe, 0.95, 2.8, 12);
-        for (let k = 0; (k + 0.8) * beat < W; k++) { const x = (k + 0.8) * beat, t = f - x / W * 120; if (t < 0 || t > 46) continue; g.shadowBlur = 0; g.globalAlpha = a * 0.45 * (1 - t / 46); g.lineWidth = 2; g.beginPath(); g.arc(x, y0 - amp, 6 + t * 1.3, 0, 7); g.stroke(); }
+        for (let k = 0; (k + 0.8) * beat < W; k++) { const x = (k + 0.8) * beat, t = f - x / W * 120; fxOnce("beat" + k, t, "beep", {x: x / W}); if (t < 0 || t > 46) continue; g.shadowBlur = 0; g.globalAlpha = a * 0.45 * (1 - t / 46); g.lineWidth = 2; g.beginPath(); g.arc(x, y0 - amp, 6 + t * 1.3, 0, 7); g.stroke(); }
         if (f < 128) { g.shadowBlur = 16; g.globalAlpha = a * (1 - fxEase((f - 110) / 16)); g.fillStyle = "#FFFFFF"; g.beginPath(); g.arc(xe, Y(xe), 4.5, 0, 7); g.fill(); } }},
     tag: "A cozy nurses' station by a big window, with a desk lamp, a warm mug and a glowing heartbeat line"
   });
@@ -30816,7 +30832,7 @@ var MAJ_THEMES = [];
         const a = fxEase(f / 14) * (1 - fxEase((f - 180) / 60)); if (a <= 0.01) return;
         const ph = W < H, R0 = Math.min(W, H) * (ph ? 0.1 : 0.075), C = ph ? [[0.26, 0.42, 0, 0.5], [0.72, 0.6, 14, -0.4], [0.32, 0.8, 26, 1.2], [0.76, 0.86, 8, 0.2]] : [[0.16, 0.5, 0, 0.5], [0.84, 0.44, 14, -0.4], [0.36, 0.78, 26, 1.2], [0.66, 0.8, 8, 0.2], [0.08, 0.86, 34, -1]];
         const cols = d ? ["#5CF2C4", "#FF7AC6", "#8AD8FF"] : ["#4FA86E", "#D9708F", "#4E92C4"];
-        C.forEach(([cx, cy, t0, ang], i) => { const t = f - t0; if (t <= 0) return; const col = cols[i % 3], grow = 1 - Math.pow(1 - Math.min(1, t / 30), 3), e = fxEase((t - 40) / 70), R = R0 * (0.5 + 0.5 * grow) * (1 - 0.22 * e), s = R0 * (0.95 * e + 0.55 * fxEase((t - 105) / 90)), ux = Math.cos(ang), uy = Math.sin(ang), X = cx * W + ux * Math.sin(t / 50) * 4, Y = cy * H + uy * Math.cos(t / 60) * 4;
+        C.forEach(([cx, cy, t0, ang], i) => { const t = f - t0; fxOnce("cell" + i, t - 104, "bloop", {x: cx / W, i}); if (t <= 0) return; const col = cols[i % 3], grow = 1 - Math.pow(1 - Math.min(1, t / 30), 3), e = fxEase((t - 40) / 70), R = R0 * (0.5 + 0.5 * grow) * (1 - 0.22 * e), s = R0 * (0.95 * e + 0.55 * fxEase((t - 105) / 90)), ux = Math.cos(ang), uy = Math.sin(ang), X = cx * W + ux * Math.sin(t / 50) * 4, Y = cy * H + uy * Math.cos(t / 60) * 4;
           // one outline around both halves while they pinch apart (the waist closes completely, then the two cells drift apart)
           const body = new Path2D(); body.arc(X - ux * s, Y - uy * s, R, 0, 7); body.moveTo(X + ux * s + R, Y + uy * s); body.arc(X + ux * s, Y + uy * s, R, 0, 7); const waist = R * 0.8 * (1 - e) * (1 - e); if (s > 1 && waist > 0.6) { body.moveTo(X + R * 0.8, Y); body.ellipse(X, Y, Math.min(s, R), waist, ang, 0, 7); }
           g.globalAlpha = a * 0.85; g.strokeStyle = col; g.lineWidth = 5; g.stroke(body); g.globalCompositeOperation = "destination-out"; g.fill(body); g.globalCompositeOperation = "source-over";
@@ -30872,7 +30888,7 @@ var MAJ_THEMES = [];
         const a = 1 - fxEase((f - 175) / 60); if (a <= 0.01) return;
         const line = d ? "#5FE6D2" : "#1F8A6E", hot = d ? "#E8FFFB" : "#FFFFFF", glo = d ? "#5FE6D2" : "#2FA88A";
         g.lineCap = g.lineJoin = "round";
-        csT.forEach(t => { const p = fxEase((f - t.t0) / t.dur); if (p <= 0) return; const D = p * t.L; let k = 1; while (k < t.pts.length - 1 && t.cum[k] < D) k++;
+        csT.forEach((t, j) => { fxOnce(t, f - t.t0 - t.dur, "blip", {x: t.pts[t.pts.length - 1][0] / W, i: j}); const p = fxEase((f - t.t0) / t.dur); if (p <= 0) return; const D = p * t.L; let k = 1; while (k < t.pts.length - 1 && t.cum[k] < D) k++;
           const [ax, ay] = t.pts[k - 1], [bx, by] = t.pts[k], u = Math.min(1, (D - t.cum[k - 1]) / Math.max(1, t.cum[k] - t.cum[k - 1])), hx = ax + (bx - ax) * u, hy = ay + (by - ay) * u;
           g.globalAlpha = a * (d ? 0.7 : 0.6); g.strokeStyle = line; g.lineWidth = 2.4; g.shadowBlur = d ? 8 : 0; g.shadowColor = glo; g.beginPath(); g.moveTo(t.pts[0][0], t.pts[0][1]); for (let j = 1; j < k; j++) g.lineTo(t.pts[j][0], t.pts[j][1]); g.lineTo(hx, hy); g.stroke();
           // little via dots at each corner the trace has passed
@@ -31439,7 +31455,7 @@ var MAJ_THEMES = [];
       draw: (g, f, W, H, d) => {
         const a = 1 - fxEase((f - 175) / 60); if (a <= 0.01) return;
         const pen = d ? "rgba(225,238,255,.85)" : "rgba(40,56,84,.8)"; g.lineCap = g.lineJoin = "round";
-        scB.forEach(b => { const t = f - b.t0; if (t <= 0) return; const x0 = b.x, x1 = b.x + b.w, top = H - b.h, rh = b.roof === 1 ? b.w * 0.35 : b.roof === 2 ? b.w * 0.25 : 0;
+        scB.forEach(b => { const t = f - b.t0; fxOnce(b, t, "pencil", {x: (b.x + b.w / 2) / W}); if (t <= 0) return; const x0 = b.x, x1 = b.x + b.w, top = H - b.h, rh = b.roof === 1 ? b.w * 0.35 : b.roof === 2 ? b.w * 0.25 : 0;
           const pts = [[x0, H + 2], [x0, top], ...(b.roof === 1 ? [[(x0 + x1) / 2, top - rh]] : b.roof === 2 ? [[x0 + b.w * 0.3, top], [x0 + b.w * 0.3, top - rh], [x0 + b.w * 0.7, top - rh], [x0 + b.w * 0.7, top]] : []), [x1, top], [x1, H + 2]];
           const wash = fxEase((t - 26) / 24); if (wash > 0) { g.globalAlpha = a * wash * (d ? 0.3 : 0.24); g.fillStyle = b.c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill();
             // windows
@@ -32162,7 +32178,7 @@ var MAJ_THEMES = [];
   // Greenhouse: seedlings sprout along the bottom, unfurl leaves and open a flower each, under a fine mist
   let GH = null;
   const ghDraw = (g, f, W, H, dk) => { if (!GH) return; const u = Math.min(W, H) / 100, lw = Math.max(2.4, 0.75 * u);
-    GH.forEach((s, i) => { const p = ease((f - s.t0) / 85); if (p <= 0) return; const sw = Math.sin(f * 0.03 + i) * s.h * 0.03, ex = s.x + s.lean + sw, ey = H - s.h, cx = s.x + s.lean * 0.15, cy = H - s.h * 0.5;
+    GH.forEach((s, i) => { fxOnce(s, f - s.t0 - 66, "bloom", {x: s.x / W, i}); const p = ease((f - s.t0) / 85); if (p <= 0) return; const sw = Math.sin(f * 0.03 + i) * s.h * 0.03, ex = s.x + s.lean + sw, ey = H - s.h, cx = s.x + s.lean * 0.15, cy = H - s.h * 0.5;
       const at = t => [(1 - t) * (1 - t) * s.x + 2 * (1 - t) * t * cx + t * t * ex, (1 - t) * (1 - t) * (H + 6) + 2 * (1 - t) * t * cy + t * t * ey];
       g.strokeStyle = dk ? "#5FB07A" : "#3E8A4E"; g.lineWidth = lw; g.lineCap = "round"; g.beginPath(); for (let k = 0; k <= 24; k++) { const q = at(k / 24 * p); k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); } g.stroke();
       [0.3, 0.5, 0.68, 0.84].forEach((t, j) => { const ls = ease((p - t) / 0.16); if (ls <= 0) return; const q = at(t), q2 = at(t + 0.02), ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]), side = (j + s.side) % 2 ? 1 : -1;
@@ -32233,7 +32249,7 @@ var MAJ_THEMES = [];
     // sparks spiral up on short glowing trails and cool from white-yellow to red
     const SP = dk ? ["#FFFBE0", "#FFD04A", "#FF8A22", "#E0401A", "#80220E"] : ["#FFD24A", "#FFA22A", "#F0641E", "#C8341A", "#8A2A14"];
     g.lineCap = "round"; const pos = (s, a) => [cx + s.x * S + s.dr * a + s.r * S * Math.min(1, a / 26) * Math.sin(s.w * a + s.ph), by - S * 0.45 - s.v * a * (1 - a / (2.8 * s.life))];
-    for (const s of CF.S) { const a = f - s.t0; if (a <= 0 || a > s.life) continue; const q = a / s.life, al = ease(a / 5) * (1 - q * q), col = ramp(SP, q * 0.95), sz = s.sz * (1 - 0.5 * q);
+    for (const s of CF.S) { const a = f - s.t0; fxOnce(s, a, "crackle", {x: 0.5 + s.x, v: 0.7, gap: 0.1}); if (a <= 0 || a > s.life) continue; const q = a / s.life, al = ease(a / 5) * (1 - q * q), col = ramp(SP, q * 0.95), sz = s.sz * (1 - 0.5 * q);
       g.strokeStyle = col; let p0 = pos(s, a); for (let j = 1; j <= 5; j++) { const p1 = pos(s, Math.max(0, a - j * 1.8)); g.globalAlpha = al * (1 - j / 6); g.lineWidth = sz * (1.05 - j * 0.15); g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke(); p0 = p1; }
       const h = pos(s, a); g.globalAlpha = al * (dk ? 0.22 : 0.14); g.fillStyle = col; g.beginPath(); g.arc(h[0], h[1], sz * 1.6, 0, 6.3); g.fill(); g.globalAlpha = al; g.fillStyle = q < 0.3 ? SP[0] : col; g.beginPath(); g.arc(h[0], h[1], sz * 0.75, 0, 6.3); g.fill(); }
     // a faint warm wisp above the tips
@@ -32458,7 +32474,7 @@ var MAJ_THEMES = [];
   let LAMPS = null, MOONC = null;
   const crescent = (R, dk) => { const key = R + "|" + dk; if (MOONC && MOONC.key === key) return MOONC.c; const c = document.createElement("canvas"), S = Math.ceil(R * 2 + 60); c.width = c.height = S; const x = c.getContext("2d"); x.translate(S / 2, S / 2); x.shadowBlur = 28; x.shadowColor = dk ? "rgba(255,230,150,.8)" : "rgba(230,160,40,.6)"; x.fillStyle = dk ? "#FFF0C0" : "#F2C24A"; x.beginPath(); x.arc(0, 0, R, 0, 6.3); x.fill(); x.shadowBlur = 0; x.globalCompositeOperation = "destination-out"; x.beginPath(); x.arc(R * 0.42, -R * 0.24, R * 0.86, 0, 6.3); x.fill(); MOONC = {key, c}; return c; };
   const lampDraw = (g, f, W, H, dk) => { const R = Math.round(Math.min(W, H) * 0.09), mc = crescent(R, dk), ma = ease((f - 10) / 50); g.globalAlpha = ma; g.drawImage(mc, W * 0.82 - mc.width / 2, H * 0.16 - mc.width / 2 + (1 - ma) * 20); g.globalAlpha = 1; if (!LAMPS) return;
-    LAMPS.forEach(l => { const p = ease((f - l.d) / 55); if (p <= 0) return; const len = l.len * p, sw = Math.sin(f * 0.045 + l.ph) * 0.14 * (1 - 0.4 * p), ex = l.x + Math.sin(sw) * len, ey = Math.cos(sw) * len;
+    LAMPS.forEach(l => { fxOnce(l, f - l.d - 50, "lamp", {x: l.x / W}); const p = ease((f - l.d) / 55); if (p <= 0) return; const len = l.len * p, sw = Math.sin(f * 0.045 + l.ph) * 0.14 * (1 - 0.4 * p), ex = l.x + Math.sin(sw) * len, ey = Math.cos(sw) * len;
       g.strokeStyle = dk ? "rgba(240,200,120,.7)" : "rgba(140,100,40,.7)"; g.lineWidth = 1.4; g.beginPath(); g.moveTo(l.x, 0); g.lineTo(ex, ey); g.stroke();
       if (dk) { const gr = g.createRadialGradient(ex, ey + l.w * 0.55, 0, ex, ey + l.w * 0.55, l.w * 1.3); gr.addColorStop(0, "rgba(255,210,120,.35)"); gr.addColorStop(1, "rgba(255,210,120,0)"); g.fillStyle = gr; g.fillRect(ex - l.w * 1.3, ey - l.w * 0.75, l.w * 2.6, l.w * 2.6); }
       hang(g, l.spr, ex, ey, l.w, sw, -13); }); };
@@ -32674,7 +32690,7 @@ var MAJ_THEMES = [];
     g.fillStyle = d ? "#5A3E4C" : "#4A3036"; g.beginPath(); for (const v of vis) { const {s, x, y, w1, nx, ny} = v, a = s.w0 / 2, b = w1 / 2; g.moveTo(s.x0 + nx * a, s.y0 + ny * a); g.lineTo(x + nx * b, y + ny * b); g.lineTo(x - nx * b, y - ny * b); g.lineTo(s.x0 - nx * a, s.y0 - ny * a); g.closePath(); g.moveTo(x + b, y); g.arc(x, y, b, 0, 6.3); g.moveTo(s.x0 + a, s.y0); g.arc(s.x0, s.y0, a, 0, 6.3); } g.fill("nonzero");
     g.strokeStyle = d ? "#7A5A6A" : "#6E5050"; for (const v of vis) { const {s, x, y, w1} = v; if (w1 < 3) continue; g.lineWidth = w1 * 0.22; g.beginPath(); g.moveTo(s.x0, s.y0 - s.w0 * 0.24); g.lineTo(x, y - w1 * 0.24); g.stroke(); }
     const pi = petalImg(d), ei = eyeImg(d);
-    for (const b of buds) { const sw0 = ez((f - b.t + 4) / 12); if (sw0 <= 0) continue; const o = ez((f - b.open) / 26), R = b.r;
+    for (const b of buds) { fxOnce(b, f - b.open, "bloom", {gap: 0.06}); const sw0 = ez((f - b.t + 4) / 12); if (sw0 <= 0) continue; const o = ez((f - b.open) / 26), R = b.r;
       g.strokeStyle = d ? "#6A4A5A" : "#5A3A3E"; g.lineWidth = Math.max(1.2, R * 0.12); g.beginPath(); g.moveTo(b.sx, b.sy); g.lineTo(b.sx + (b.x - b.sx) * sw0, b.sy + (b.y - b.sy) * sw0); g.stroke();
       g.save(); g.translate(b.x, b.y);
       if (o < 1) { const bs = R * (0.3 + 0.25 * ez((f - b.t) / 30) + 0.12 * ez((f - b.open + 14) / 14)) * sw0; g.globalAlpha = 1 - o; g.rotate(b.a + Math.PI / 2);
@@ -32738,7 +32754,7 @@ var MAJ_THEMES = [];
   // lanterns let down on chains from the top, swinging gently, each with a soft candle glow that wavers, then drawn back up
   let lamps = [];
   const lampDraw = (g, f, W, H, d) => { const sc = 1.6 * Math.max(0.8, Math.min(1.6, Math.sqrt(W * H) / 900)); g.lineCap = "round";
-    lamps.forEach(l => { const t = f - l.t0; if (t < 0) return; const e = t < 70 ? 1 - Math.pow(1 - t / 70, 3) * Math.cos(t / 70 * 3) : 1, up = fxEase((t - 175) / 70), L = l.L * (e - up * 0.9), a = fxEase(t / 10) * (1 - up);
+    lamps.forEach(l => { const t = f - l.t0; fxOnce(l, t - 37, "lantern", {x: l.x / W}); if (t < 0) return; const e = t < 70 ? 1 - Math.pow(1 - t / 70, 3) * Math.cos(t / 70 * 3) : 1, up = fxEase((t - 175) / 70), L = l.L * (e - up * 0.9), a = fxEase(t / 10) * (1 - up);
       if (a <= 0.01 || L <= 0) return; const th = Math.sin(t * 0.045 + l.ph) * 0.12 * (1 - t / 400), s = l.size * sc / 10, x = l.x + Math.sin(th) * L, y = Math.cos(th) * L;
       g.globalAlpha = a; g.strokeStyle = d ? "rgba(232,184,96,.7)" : "rgba(150,110,50,.75)"; g.lineWidth = Math.max(1, s * 0.45); g.setLineDash([s * 1.2, s * 0.6]); g.beginPath(); g.moveTo(l.x, -4); g.lineTo(x, y); g.stroke(); g.setLineDash([]);
       const spr = fxSprite("moroccolamp", l.c, 0, d), h = spr._half; g.save(); g.translate(x, y); g.rotate(-th); g.translate(0, 12.6 * s); const hl = fxSprite("puffsoft", "#FFC060", 0, d), hh = hl._half * s * 2.4; g.globalAlpha = a * (d ? 0.34 : 0.2) * (0.8 + 0.2 * Math.sin(f * 0.13 + l.ph * 3) * Math.sin(f * 0.071 + l.ph)); g.drawImage(hl, -hh, -hh * 0.9, 2 * hh, 2 * hh); g.globalAlpha = a; g.drawImage(spr, -h * s, -h * s, 2 * h * s, 2 * h * s); g.restore(); }); g.globalAlpha = 1; };
@@ -32892,7 +32908,7 @@ var MAJ_THEMES = [];
       const gs = g.createRadialGradient(-0.15, -0.2, 0, 0, 0, rs); gs.addColorStop(0, lerpC("#E8553A", "#D84428", bake)); gs.addColorStop(1, lerpC("#C2361F", "#A82C18", bake)); g.fillStyle = gs; g.fill();
       if (sp < 1) { g.strokeStyle = `rgba(255,150,120,${0.35 * (1 - sp)})`; g.lineWidth = 0.025; g.beginPath(); for (let i = 0; i < 40; i++) { const u = i / 40, a = u * 9, r = rs * u * 0.9; i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(0, 0); } g.stroke(); } g.restore();
       // mozzarella drops on and melts
-      for (const b of PZ.cheese) { const k = ez((f - b.t) / 11); if (k <= 0) continue; const m = (1.5 - 0.5 * k) * (1 + 0.16 * ez((f - b.t - 8) / 40)), r = b.r * m; g.globalAlpha = k; g.save(); g.translate(b.p[0], b.p[1] - (1 - k) * 0.25);
+      for (const b of PZ.cheese) { fxOnce(b, f - b.t - 11, "drop", {x: 0.5 + b.p[0] * 0.3, gap: 0.03}); const k = ez((f - b.t) / 11); if (k <= 0) continue; const m = (1.5 - 0.5 * k) * (1 + 0.16 * ez((f - b.t - 8) / 40)), r = b.r * m; g.globalAlpha = k; g.save(); g.translate(b.p[0], b.p[1] - (1 - k) * 0.25);
         const pt = i => { const v = b.n[i % 10], a = i / 10 * 6.283; return [Math.cos(a) * r * v, Math.sin(a) * r * v]; }; g.beginPath(); for (let i = 0; i <= 10; i++) { const [x0, y0] = pt(i), [x1, y1] = pt(i + 1), mx = (x0 + x1) / 2, my = (y0 + y1) / 2; i ? g.quadraticCurveTo(x0, y0, mx, my) : g.moveTo(mx, my); } g.closePath(); g.fillStyle = "#FFF9EC"; g.fill(); g.strokeStyle = "rgba(226,196,140,.9)"; g.lineWidth = 0.014; g.stroke();
         g.fillStyle = "rgba(255,255,255,.8)"; g.beginPath(); g.ellipse(-r * 0.3, -r * 0.3, r * 0.3, r * 0.18, -0.5, 0, 6.3); g.fill();
         if (bake > 0) { g.fillStyle = `rgba(212,150,64,${0.55 * bake})`; for (const q of b.sp) { g.beginPath(); g.arc(q[0] * r, q[1] * r, r * 0.16, 0, 6.3); g.fill(); } } g.restore(); }
@@ -32985,7 +33001,7 @@ var MAJ_THEMES = [];
   const flockDraw = (sp, end = 262) => (g, f, W, H, d) => { const sc = 1.6 * Math.max(0.8, Math.min(1.6, Math.sqrt(W * H) / 900)), halo = d && sp.halo ? fxSprite("puffsoft", sp.halo, 0, d) : null;
     const at = (b, t) => { const u = Math.max(0, Math.min(1, t / b.T)), v = 1 - u, [p0, p1, p2, p3] = b.P, k0 = v * v * v, k1 = 3 * v * v * u, k2 = 3 * v * u * u, k3 = u * u * u, w = Math.sin(t * 0.021 + b.ph);
       return [W * (k0 * p0[0] + k1 * p1[0] + k2 * p2[0] + k3 * p3[0]), H * (k0 * p0[1] + k1 * p1[1] + k2 * p2[1] + k3 * p3[1]) + w * H * 0.008]; };
-    flock.forEach(b => { const t = f - b.t0; if (t < 0 || t > b.T) return; const a = fxEase(t / 16) * fxEase((b.T - t) / 30) * fxEase((end - f) / 50); if (a <= 0.01) return;
+    flock.forEach(b => { const t = f - b.t0; fxOnce(b, t, "flap", {x: b.P[0][0], gap: 0.06}); if (t < 0 || t > b.T) return; const a = fxEase(t / 16) * fxEase((b.T - t) / 30) * fxEase((end - f) / 50); if (a <= 0.01) return;
       const [x, y] = at(b, t), [x1, y1] = at(b, t + 2), L = x1 < x, s = b.size * sc / 10, ang = Math.max(-0.55, Math.min(0.55, Math.atan2(y1 - y, Math.abs(x1 - x) + 0.001)));
       const amp = sp.glide ? 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.sin(t * sp.glide + b.ph), 1.5) : 1, ph = t * b.fr + b.ph, bob = Math.sin(ph) * amp * (sp.bob || 0.8);
       g.save(); g.translate(x, y + bob * s); g.rotate(L ? -ang : ang); g.scale(L ? -s : s, s); g.globalAlpha = a * (b.alpha || 1);
@@ -33381,7 +33397,7 @@ var MAJ_THEMES = [];
   const flockDraw = (sp, end = 262) => (g, f, W, H, d) => { const sc = 1.6 * Math.max(0.8, Math.min(1.6, Math.sqrt(W * H) / 900)), halo = d && sp.halo ? fxSprite("puffsoft", sp.halo, 0, d) : null;
     const at = (b, t) => { const u = Math.max(0, Math.min(1, t / b.T)), v = 1 - u, [p0, p1, p2, p3] = b.P, k0 = v * v * v, k1 = 3 * v * v * u, k2 = 3 * v * u * u, k3 = u * u * u, w = Math.sin(t * 0.021 + b.ph);
       return [W * (k0 * p0[0] + k1 * p1[0] + k2 * p2[0] + k3 * p3[0]), H * (k0 * p0[1] + k1 * p1[1] + k2 * p2[1] + k3 * p3[1]) + w * H * 0.008]; };
-    flock.forEach(b => { const t = f - b.t0; if (t < 0 || t > b.T) return; const a = fxEase(t / 16) * fxEase((b.T - t) / 30) * fxEase((end - f) / 50); if (a <= 0.01) return;
+    flock.forEach(b => { const t = f - b.t0; fxOnce(b, t, "flap", {x: b.P[0][0], gap: 0.06}); if (t < 0 || t > b.T) return; const a = fxEase(t / 16) * fxEase((b.T - t) / 30) * fxEase((end - f) / 50); if (a <= 0.01) return;
       const [x, y] = at(b, t), [x1, y1] = at(b, t + 2), L = x1 < x, s = b.size * sc / 10, ang = Math.max(-0.55, Math.min(0.55, Math.atan2(y1 - y, Math.abs(x1 - x) + 0.001)));
       const amp = sp.glide ? 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.sin(t * sp.glide + b.ph), 1.5) : 1, ph = t * b.fr + b.ph, bob = Math.sin(ph) * amp * (sp.bob || 0.8);
       g.save(); g.translate(x, y + bob * s); g.rotate(L ? -ang : ang); g.scale(L ? -s : s, s); g.globalAlpha = a * (b.alpha || 1);
@@ -33426,6 +33442,66 @@ var MAJ_THEMES = [];
 })();
 
 
+/* ===== module: 20-scenes-sfx.js ===== */
+/* The sounds of each theme's task-done animation, moment by moment (sounds/ev/, 01-sfx.js). The theme's own sound
+   (sounds/theme/<id>.mp3) starts it; these play on the frame each thing happens, placed where it is on screen:
+   at: [frame, sound, {x, r: pitch, i: take}]  (a frame is 1/60 s; a list, or made for the screen size)
+   spawn: {shape: sound}  as each particle of that shape appears;  streak: sound  for shooting stars;  bounce: sound  on a floor hit
+   Moments a layer draws at its own random times (a ripple, a spark, a lantern) call fxOnce() in that layer's code. */
+(() => {
+  // a scale for things lit one after another: each a step higher
+  const STEP = [1, 1.125, 1.25, 1.333, 1.5, 1.667, 1.875, 2, 2.25];
+  const SFX = {
+    ocean: {at: [[34, "splash", {x: 0.5}]]},
+    galaxy: {streak: "swoosh", gap: 0.15},
+    xmas: {at: [[16, "jingle"], [27, "lights"]]},
+    neon: {at: [[5, "buzz"], [20, "buzz", {i: 1}], [22, "ring", {x: 0.5}], [34, "ring", {i: 1, x: 0.5}]]},
+    summer: {bounce: "ball"},
+    sunset: {at: [[10, "gull", {x: 0.15}], [35, "gull", {i: 1, x: 0.85}], [60, "gull", {x: 0.2}]]},
+    music: {spawn: {note: "note", note2: "note"}, gap: 0.09},
+    reading: {spawn: {flybook: "page"}},
+    gaming: {at: [[56, "chip"]]},
+    photography: {at: [[31, "shutter"]]},
+    stpatricks: {at: [[52, "coins", {x: 0.8}]]},
+    easter: {at: [[100, "crack"], [146, "tap"], [182, "peep"], [186, "tap", {i: 1}], [224, "tap"], [226, "peep", {i: 1}]]},
+    halloween: {at: [[34, "bats"], [40, "swoosh", {x: 0.2}], [46, "ghost"]]},
+    thanksgiving: {bounce: "acorn", at: [[24, "flap"], [40, "flap", {i: 1}], [56, "flap", {i: 2}]]},
+    hanukkah: {at: Array.from({length: 9}, (_, k) => [10 + k * 8, "candle", {x: 0.5 + [0, -1, 1, -2, 2, -3, 3, -4, 4][k] * 0.08, r: STEP[k]}])},
+    diwali: {at: W => { const m = Math.max(4, Math.min(9, Math.round(W / 120))), out = [];
+      for (let i = 0; i < m; i++) { const o = Math.abs(i - (m - 1) / 2), f = Math.round(6 + o * 10); if (!out.some(e => e[0] === f)) out.push([f, "candle", {x: (i + 0.5) / m, r: STEP[Math.min(8, Math.floor(o))]}]); }
+      return out; }},
+    lavenderfields: {spawn: {honeybee: "bee"}, gap: 0.4},
+    engineering: {at: [[46, "clunk"]], spawn: {en_nut: "clink", en_bolt: "clink"}, gap: 0.06},
+    education: {at: [[6, "chalk"], [31, "chalk", {i: 1}], [42, "chalk", {i: 2}], [54, "chalk"], [66, "chalk", {i: 1}], [50, "pin"], [56, "pin", {i: 1}]]},
+    justice: {at: [[0, "pin"], [7, "pin", {i: 1}], [14, "pin"], [21, "pin", {i: 1}], [40, "stamp"]]},
+    chem: {at: [[44, "drip"], [78, "erupt"]]},
+    sketchcity: {spawn: {plane: "swoosh"}, gap: 0.3},
+    volcano: {at: [[0, "rumble"], [32, "rumble", {i: 1}], [64, "rumble", {i: 2}]]},
+    geology: {at: W => Array.from({length: Math.max(2, Math.min(5, Math.round(W / 240)))}, (_, i) => [i * 14 + 2, "crystal", {i, x: (i + 0.5) / Math.max(2, Math.min(5, Math.round(W / 240)))}])},
+    film: {at: [[30, "popcorn"]]},
+    culinary: {at: [[18, "toss"]]},
+    nighttrain: {spawn: {n2soft: "chuff"}, gap: 0.08},
+    pottery: {at: [[132, "dip"]]},
+    campfire: {at: [[26, "whoomp"]]},
+    diadelosmuertos: {at: [[45, "paper"], [57, "paper", {i: 1}]]},
+    holi: {at: [[0, "poof", {x: 0.2}], [22, "poof", {i: 1, x: 0.8}], [44, "poof", {i: 2, x: 0.2}], [70, "poof", {x: 0.8}], [100, "poof", {i: 1, x: 0.2}]]},
+    japan: {at: [[112, "gust"]]},
+    italy: {at: [[4, "swoosh"], [100, "dough"]]},
+    canada: {at: [[0, "flap", {x: 0.2}], [36, "flap", {i: 1, x: 0.8}]]},
+    mexico: {at: [[50, "paper"], [64, "paper", {i: 1}]]}
+  };
+  // the moments drawn in a layer's own code (fxOnce), so their sounds are loaded with the theme too
+  const LAYER = {photography: ["peg"], easter: ["bloom"], halloween: ["candle"], koi: ["plop"], nursing: ["beep"], biology: ["bloop"], compsci: ["blip"],
+    sketchcity: ["pencil"], greenhouse: ["bloom"], campfire: ["crackle"], ramadan: ["lamp"], japan: ["bloom"], morocco: ["lantern"], greece: ["flap"], brazil: ["flap"], italy: ["drop"]};
+  Object.keys(Object.assign({}, SFX, LAYER)).forEach(id => {
+    const fx = THEME_FX[id]; if (!fx) return;
+    const s = Object.assign({}, SFX[id] || {}), at = s.at;
+    // a list for a screen size: its sounds named once for loading ahead
+    if (typeof at === "function") s.layer = at(1200, 800).map(e => e[1]);
+    s.layer = (s.layer || []).concat(LAYER[id] || []);
+    fx.sfx = s;
+  });
+})();
 /* ===== module: 20-scenes-visible.js ===== */
 /* Which themes show in the app */
 const HIDDEN_THEMES = [

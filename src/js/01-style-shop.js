@@ -682,8 +682,19 @@ const fxEase = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 /* The sounds of an animation's own events, each played on the frame it happens: fx.sfx = {spawn: {shape: sound}, bounce: sound}
    for particles (a kernel popping into view, an acorn hitting the floor), and fxSnd(sound, {x, v}) from a draw layer's own
    moments (a flash, a string of lights landing). Only while a task-done animation is heard (celebrate with {sound: true}). */
-let FX_SND = false;
-function fxSnd(n, o){ if (!FX_SND || !window.SBSFX) return; try { SBSFX.play("ev", Object.assign({n, i: Math.floor(Math.random() * 6)}, o || {})); } catch (e) {} }
+let FX_SND = false, FX_RUN = 0;
+// a moment of a draw layer heard once, on the frame it starts (t: frames since it started; skipped frames can't lose it)
+const FX_KEYS = new Set();
+function fxOnce(it, t, n, o){
+  if (t < 0 || !FX_SND) return;
+  if (typeof it === "string") { if (FX_KEYS.has(it)) return; FX_KEYS.add(it); } else { if (it.__h === FX_RUN) return; it.__h = FX_RUN; }
+  if (t < 8) fxSnd(n, o);
+}
+window.SBFXONCE = fxOnce;
+function fxSnd(n, o){
+  if (!FX_SND || !window.SBSFX) return;
+  try { if (n === "fwLaunch" || n === "fwPop") SBSFX.play(n, Object.assign({i: Math.floor(Math.random() * 6)}, o || {})); else SBSFX.play("ev", Object.assign({n, i: Math.floor(Math.random() * 6)}, o || {})); } catch (e) {}
+}
 window.SBFXSND = fxSnd;
 function runThemeFx(fx, heard){
   if (window.SBMotion && SBMotion.noParticles()) { SBMotion.flash(); return; }
@@ -703,8 +714,11 @@ function runThemeFx(fx, heard){
     if (p.shape) { p.spr = fxSprite(p.shape, p.c, p.glow, dark); if (p.flip) p.sprB = fxSprite(p.shape, p.c, p.glow, dark, true); } });
   fxUntil = performance.now() + LEN * 16.7 + 400; ambientPause(true);
   let f = 0, last = performance.now(), acc = 0, done = false;
-  FX_SND = !!heard; const ES = heard && fx.sfx || null, EW = W;
-  const finish = () => { if (done) return; done = true; FX_SND = false; cv.remove(); ambientPause(false); fxUntil = performance.now() + 200; };
+  FX_SND = !!heard; const RUN = ++FX_RUN; FX_KEYS.clear(); const ES = heard && fx.sfx || null, EW = W;
+  // moments at set frames: [frame, sound, {x, v, r}] (a list, or made for this screen size)
+  const AT = ES && ES.at ? (typeof ES.at === "function" ? ES.at(W, H, dark) : ES.at) : null;
+  // (only this run's sounds stop: a second task done while this one was still on screen keeps its own)
+  const finish = () => { if (done) return; done = true; if (FX_RUN === RUN) FX_SND = false; cv.remove(); ambientPause(false); fxUntil = performance.now() + 200; };
   const step = now => {
     acc += Math.min(100, now - last); last = now;
     let ticks = 0; while (acc >= 16.6 && ticks < 4) { acc -= 16.6; ticks++; tick(); }
@@ -745,7 +759,7 @@ function runThemeFx(fx, heard){
     for (const p of P) {
       if (f < (p.delay || 0) || p.dead) continue;
       p.age++;
-      if (p.age === 1 && ES && ES.spawn && ES.spawn[p.shape]) fxSnd(ES.spawn[p.shape], {x: p.x / EW, v: p.sv});
+      if (p.age === 1 && ES) { const sn = p.streak ? ES.streak : ES.spawn && ES.spawn[p.shape]; if (sn) fxSnd(sn, {x: p.x / EW, v: p.sv, gap: ES.gap}); }
       if (p.age > p.life) { p.dead = true; continue; }
       p.vy += p.g || 0; if (p.drag) { p.vx *= p.drag; p.vy *= p.drag; }
       if (p.term && p.vy > p.term) p.vy += (p.term - p.vy) * 0.12;
@@ -758,6 +772,7 @@ function runThemeFx(fx, heard){
       if (p.bounce && p.y > H - p.size * scale && p.vy > 0) { if (ES && ES.bounce && p.vy > 1.2) fxSnd(ES.bounce, {x: p.x / EW, v: Math.min(1, p.vy / 12), gap: 0.03}); p.y = H - p.size * scale; p.vy *= -0.62; p.vx *= 0.9; }
       if (p.y > H + 80 || p.y < -H || p.x < -W * 0.6 || p.x > W * 1.6) p.dead = true;
     }
+    if (AT) for (const e of AT) if (e[0] === f) fxSnd(e[1], Object.assign({gap: 0}, e[2] || {}));
     f++;
   };
   requestAnimationFrame(t => { last = t; requestAnimationFrame(step); });
@@ -933,13 +948,13 @@ const fxFirework = (pal, o = {}) => {
     const s = S(W, H, d, f), k = s.k, lw = Math.max(1.3, 1.9 * k) * (d ? 1 : 1.3), lift = d ? 1 : 1.1, flick = (h, j) => ((Math.floor(f / 3) + h + j * 3) % 5) < 2, rd = (x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, 6.283); };
     g.lineCap = g.lineJoin = "round"; if (d) g.globalCompositeOperation = "lighter";
     // soft colored bloom behind each burst (all together never past ~0.3)
-    let tot = 0; for (const bl of s.BL) { const t = f - bl.t; bl.e = t < 0 || t > 140 ? 0 : Math.min(1, t / 4) * Math.exp(-t / 30) * bl.a; tot += bl.e; }
+    let tot = 0; for (const bl of s.BL) { const t = f - bl.t; fxOnce(bl, t, "fwPop", {x: bl.x / W, v: bl.a}); bl.e = t < 0 || t > 140 ? 0 : Math.min(1, t / 4) * Math.exp(-t / 30) * bl.a; tot += bl.e; }
     const ba = (d ? 0.2 : 0.11) * (tot > 1.5 ? 1.5 / tot : 1);
     for (const bl of s.BL) { if (bl.e < 0.01) continue; g.globalAlpha = bl.e * ba; g.drawImage(bloom(bl.c), bl.x - bl.R, bl.y - bl.R, 2 * bl.R, 2 * bl.R);
       const t = f - bl.t; if (d && t < 10) { const r = bl.R * 0.22; g.globalAlpha = (1 - t / 10) * 0.6 * bl.a; g.drawImage(bloom("#FFFFFF"), bl.x - r, bl.y - r, 2 * r, 2 * r); } }
     // rockets climbing on a short tail that tapers away (sparks drop off it at night)
     const rp = (r, u) => { const e = 1 - Math.pow(1 - Math.max(0, u) / r.T, 2); return [r.xs + (r.x - r.xs) * e + Math.sin(u * 0.3 + r.wob) * 0.8 * k, H + 8 - (H + 8 - r.y) * e]; };
-    for (const r of s.RK) { const u = f - r.t0; if (u < 0 || u >= r.T) continue; const w = lw * 0.9 * r.th, sl = d ? 4 : 3.5;
+    for (const r of s.RK) { const u = f - r.t0; fxOnce(r, u, "fwLaunch", {x: r.x / W}); if (u < 0 || u >= r.T) continue; const w = lw * 0.9 * r.th, sl = d ? 4 : 3.5;
       g.strokeStyle = d ? "#FFE2B0" : s.gold; for (let j = 0; j < 4; j++) { const [x0, y0] = rp(r, u - j * sl), [x1, y1] = rp(r, u - (j + 1) * sl); g.globalAlpha = Math.pow(1 - j / 4, 1.5) * (d ? 0.85 : 0.7); g.lineWidth = w * (1 - j * 0.22); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
       if (d) { g.fillStyle = s.gold; for (let bt = Math.max(0, u - 24 - u % 3); bt <= u; bt += 3) { const a = u - bt, [ex, ey] = rp(r, bt), sx = ((bt * 7 + r.t0) % 5 - 2) * 0.25 * k; g.globalAlpha = (1 - a / 24) * 0.9; g.beginPath(); rd(ex + sx * a, ey + 0.03 * k * a * a, w * 0.5); g.fill(); } }
       const [hx, hy] = rp(r, u); g.globalAlpha = d ? 1 : 0.85; g.fillStyle = d ? "#FFFFFF" : s.gold; g.beginPath(); rd(hx, hy, w * (d ? 1.2 : 0.65)); g.fill(); }
@@ -1084,7 +1099,7 @@ const hbPhoto = () => {
     // the clothesline and the prints pegged onto it
     for (const L of s.lines) { const lr = fxEase((f - L.t0) / 40); if (lr <= 0) continue; const ly = x => L.y + L.sag * (1 - Math.pow((x - W / 2) / (W / 2 + 20), 2)) + Math.sin(f * 0.025 + L.y) * 1.2;
       g.globalAlpha = 1; g.strokeStyle = d ? "rgba(236,222,198,.75)" : "rgba(122,98,70,.8)"; g.lineWidth = Math.max(1.2, m * 0.0026); g.beginPath(); for (let x = -10; x <= -10 + (W + 20) * lr; x += 12) x === -10 ? g.moveTo(x, ly(x)) : g.lineTo(x, ly(x)); g.stroke();
-      for (const p of L.prints) { const t = f - p.t0; if (t < 0) continue; const py = ly(p.x), e = fxEase(t / 46), th = p.rot0 * Math.exp(-t / 70) * Math.cos(t * 0.06) + Math.sin(f * 0.022 + p.x) * 0.02, y = py - (1 - e) * (p.ph * 0.9 + 30);
+      for (const p of L.prints) { const t = f - p.t0; fxOnce(p, t - 34, "peg", {x: p.x / W}); if (t < 0) continue; const py = ly(p.x), e = fxEase(t / 46), th = p.rot0 * Math.exp(-t / 70) * Math.cos(t * 0.06) + Math.sin(f * 0.022 + p.x) * 0.02, y = py - (1 - e) * (p.ph * 0.9 + 30);
         g.save(); g.globalAlpha = fxEase(t / 18); g.translate(p.x, y); g.rotate(th); g.shadowColor = d ? "rgba(0,0,0,.55)" : "rgba(70,45,20,.28)"; g.shadowBlur = 12; g.shadowOffsetY = 5; g.drawImage(p.c, -p.pw / 2, -p.pw * 0.06 + p.dy, p.pw, p.ph); g.shadowColor = "rgba(0,0,0,0)";
         const dv = fxEase((t - 12) / 85); if (dv < 1) { g.globalAlpha = (1 - dv) * 0.94; g.fillStyle = "#47464E"; g.fillRect(-p.pw / 2 + p.m, -p.pw * 0.06 + p.dy + p.m, p.iw, p.iw); g.globalAlpha = 1; }
         const pg = fxEase((t - 34) / 16); if (pg > 0) { const u = p.pw / 100; g.scale(pg, pg); g.fillStyle = "#C99A62"; g.fillRect(-4.6 * u, -13 * u, 4.4 * u, 25 * u); g.fillStyle = "#DDB47E"; g.fillRect(0.2 * u, -13 * u, 4.4 * u, 25 * u);
@@ -1156,7 +1171,7 @@ const hbHatch = () => {
       return {xs, xr, t0: 28 + i * 22 + fxR(0, 10), T: 70 + fxR(0, 15), c: ecols[i % ecols.length], end: Math.sign(xr - xs) * (Math.PI / 2 + 6.283 * K), s: es * fxR(0.9, 1.1)}; });
     return {G, crack, egg, top: half(true), bot: half(false), chick, R, cw, ch, grass, tul, eggs, land};
   });
-  const tulip = (g, t, f, d, gy) => { const e = (f - t.t0) / 30; if (e <= 0) return; const st = fxEase(e * 1.5), hd = hbBack((e - 0.3) / 0.6), hh = t.h * st, r = t.r, sw = Math.sin(f * 0.035 + t.ph) * 0.05 * st;
+  const tulip = (g, t, f, d, gy) => { const e = (f - t.t0) / 30; fxOnce(t, f - t.t0 - 9, "bloom", {x: t.x / innerWidth}); if (e <= 0) return; const st = fxEase(e * 1.5), hd = hbBack((e - 0.3) / 0.6), hh = t.h * st, r = t.r, sw = Math.sin(f * 0.035 + t.ph) * 0.05 * st;
     g.save(); g.translate(t.x, gy + 4); g.rotate(sw); const green = d ? "#7CCB88" : "#5FAE6C";
     g.fillStyle = d ? "#8FD69A" : "#79C283"; [[-1, 0.62], [1, 0.45]].forEach(([s, k]) => { g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * r * 1.3, -hh * k * 0.5, s * r * 0.9, -hh * k); g.quadraticCurveTo(s * r * 0.2, -hh * k * 0.45, 0, 0); g.fill(); });
     g.strokeStyle = green; g.lineWidth = Math.max(2, r * 0.22); g.lineCap = "round"; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * 0.3, -hh * 0.5, 0, -hh); g.stroke();
@@ -1283,7 +1298,8 @@ const hbNight = () => {
       g.save(); g.globalAlpha = out * Math.min(1, t / 8) * (0.6 + 0.4 * Math.min(1, b.z)); g.translate(x, y); g.rotate(Math.atan2(y2 - y, x2 - x) + Math.PI / 2); g.scale(b.k, b.k); bat(g, Math.sin(t * b.fr + b.ph)); g.restore(); }
     // jack-o'-lanterns
     for (const p of s.pumps) { const up = hbBack((f - 4 - p.x / W * 14) / 22); if (up <= 0) continue; const w = s.pc * p.k, x = p.x - w / 2, y = H - s.r0 * p.k * 1.15 - w / 2 + (1 - up) * w;
-      const t = f - p.on, on = t < 0 ? 0 : t < 16 ? [0.5, 0, 0.8, 0.3, 1, 1, 0.6, 1][Math.floor(t / 2)] : 1, fl = on * (0.86 + 0.14 * Math.sin(f * 0.5 + p.ph) * Math.sin(f * 0.21 + p.ph * 2));
+      const t = f - p.on; fxOnce(p, t, "candle", {x: p.x / W, r: 0.67});
+      const on = t < 0 ? 0 : t < 16 ? [0.5, 0, 0.8, 0.3, 1, 1, 0.6, 1][Math.floor(t / 2)] : 1, fl = on * (0.86 + 0.14 * Math.sin(f * 0.5 + p.ph) * Math.sin(f * 0.21 + p.ph * 2));
       if (fl > 0) { g.globalAlpha = out * fl * 0.9; g.drawImage(s.halo, x - w * 0.3, y - w * 0.3, w * 1.6, w * 1.6); }
       g.globalAlpha = out; g.drawImage(s.body, x, y, w, w); g.drawImage(s.faces[p.v][0], x, y, w, w); if (on > 0) { g.globalAlpha = out * on; g.drawImage(s.faces[p.v][1], x, y, w, w); } }
     g.globalAlpha = 1; }; };
@@ -1640,7 +1656,7 @@ function applySkin(){
   if (el.textContent !== css) el.textContent = css;
   if (s.light) root.dataset.skin = s.id; else delete root.dataset.skin;
   // the sounds of its animation's events, loaded a little after so they're ready for the first task done
-  clearTimeout(evLoadT); evLoadT = setTimeout(() => { try { const fx = THEME_FX[s.id], e = fx && fx.sfx; if (e && window.SBSFX && SBSFX.loadEvents) SBSFX.loadEvents([].concat(Object.values(e.spawn || {}), e.bounce || [], e.layer || [])); } catch (x) {} }, 3000);
+  clearTimeout(evLoadT); evLoadT = setTimeout(() => { try { const fx = THEME_FX[s.id], e = fx && fx.sfx; if (e && window.SBSFX && SBSFX.loadEvents) SBSFX.loadEvents([].concat(Object.values(e.spawn || {}), e.bounce || [], e.streak || [], e.layer || [], (Array.isArray(e.at) ? e.at.map(a => a[1]) : [])).filter(n => n.slice(0, 2) !== "fw")); } catch (x) {} }, 3000);
   renderSkinArt();
   try { if (s.light) { localStorage.setItem("studyboard:skin", s.id); localStorage.setItem("studyboard:skincss", css); } else { localStorage.removeItem("studyboard:skin"); localStorage.removeItem("studyboard:skincss"); } } catch(e) {}
   const tc = document.querySelector('meta[name="theme-color"]'); if (window.SBBARTINT && innerWidth < 640) SBBARTINT(); else if (tc) tc.setAttribute("content", getComputedStyle(root).getPropertyValue("--spine").trim() || "#0E2A56");

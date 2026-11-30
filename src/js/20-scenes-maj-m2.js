@@ -42,7 +42,7 @@
         const a = 1 - fxEase((f - 175) / 60); if (a <= 0.01) return;
         const line = d ? "#5FE6D2" : "#1F8A6E", hot = d ? "#E8FFFB" : "#FFFFFF", glo = d ? "#5FE6D2" : "#2FA88A";
         g.lineCap = g.lineJoin = "round";
-        csT.forEach(t => { const p = fxEase((f - t.t0) / t.dur); if (p <= 0) return; const D = p * t.L; let k = 1; while (k < t.pts.length - 1 && t.cum[k] < D) k++;
+        csT.forEach((t, j) => { fxOnce(t, f - t.t0 - t.dur, "blip", {x: t.pts[t.pts.length - 1][0] / W, i: j}); const p = fxEase((f - t.t0) / t.dur); if (p <= 0) return; const D = p * t.L; let k = 1; while (k < t.pts.length - 1 && t.cum[k] < D) k++;
           const [ax, ay] = t.pts[k - 1], [bx, by] = t.pts[k], u = Math.min(1, (D - t.cum[k - 1]) / Math.max(1, t.cum[k] - t.cum[k - 1])), hx = ax + (bx - ax) * u, hy = ay + (by - ay) * u;
           g.globalAlpha = a * (d ? 0.7 : 0.6); g.strokeStyle = line; g.lineWidth = 2.4; g.shadowBlur = d ? 8 : 0; g.shadowColor = glo; g.beginPath(); g.moveTo(t.pts[0][0], t.pts[0][1]); for (let j = 1; j < k; j++) g.lineTo(t.pts[j][0], t.pts[j][1]); g.lineTo(hx, hy); g.stroke();
           // little via dots at each corner the trace has passed

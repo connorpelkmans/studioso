@@ -100,7 +100,10 @@ Each theme's task-completion sound (`theme/<id>.mp3`) and the plain themes' fire
 | Fantasy Accessory SFX Library (bottle-coffee-shake, wood-bowl-drop-grain, vials-glass-rattle, coin-spin-fall) | Vehicle | cafe, baking, chem, hanukkah |
 | RPG Audio (bookFlip2, chop, dropLeather) https://opengameart.org/content/50-rpg-sound-effects | Kenney | reading, culinary, pottery |
 
-The prize wheel's whoosh and ticks are still made in the page with Web Audio (`src/js/01-sfx.js`). A few instruments in the theme
-sounds are made by `tools/make-theme-sounds.py` itself: the 8-bit chiptune (arcade, gaming), synth plucks and pads (neon, galaxy,
-arctic, bokeh, jelly), an electric piano (cafe), a marimba (mexico, brazil, rainforest, diadelosmuertos), a tin whistle (stpatricks),
-bubbles, puffs of powder, a sonar ping and the fireworks' rising whoosh.
+The prize wheel's whoosh and ticks are still made in the page with Web Audio (`src/js/01-sfx.js`). In the theme sounds, only
+Neon, Arcade and Gaming use instruments made by `tools/make-theme-sounds.py` (an 8-bit chip, soft synth plucks and pads), as
+their themes are electronic; it also makes the fireworks' rising whoosh, puffs of air and the deep thump under each burst.
+
+`ev/` holds the sounds of each theme animation's own moments (a kernel popping, a candle catching, a bounce), played on the
+frame each happens (`src/js/20-scenes-sfx.js`). They come from the recordings above, plus Kenney's RPG Audio (cloth, bookFlip,
+metalClick, metalLatch, metalPot1, dropLeather: wings, pages, nuts and bolts, pegs, lantern chains, a pan, pizza dough).

@@ -28,6 +28,11 @@ ms.OGA["50-rpg"] = "https://opengameart.org/sites/default/files/RPGsounds_Kenney
 os.makedirs(os.path.join(ms.SOUNDS, "theme"), exist_ok=True)
 nrm = lambda x: x / max(1e-9, np.abs(x).max())
 rng = np.random.default_rng(7)
+# Every note comes from a real instrument recorded near that pitch: the music box up to E6, the metallophone above it (recorded at
+# C7, E7, G7), the kalimba up to D6. A recording pushed far above its own pitch turns thin and buzzy, so none is moved more than
+# about 5 semitones up.
+def mbox(m, ring=0.9): return ms.mbox(m, ring) if m <= 88 else met(m, ring)
+def mbira(m, ring=0.6): return ms.mbira(m, ring) if m <= 86 else mbox(m, ring)
 
 # ---------- cutting recordings ----------
 def hit(src, n=0, length=0.5, fo=0.08, hp=None, lp=None, r=1.0, thr=-24, gap=0.06, at=None, pre=0.004):
@@ -39,7 +44,7 @@ def hit(src, n=0, length=0.5, fo=0.08, hp=None, lp=None, r=1.0, thr=-24, gap=0.0
     if hp: x = filt(x, "highpass", hp)
     if lp: x = filt(x, "lowpass", lp)
     return nrm(x)
-def seg(src, a, b, fi=0.04, fo=0.3, hp=None, lp=None, r=1.0):
+def seg(src, a, b, fi=0.04, fo=0.3, hp=None, lp=7000, r=1.0):
     """A stretch of a longer recording (an ambience, a rustle), faded in and out."""
     f = src if "/" in src else B(src)
     x = clip(f, a, b, fi=fi, fo=fo); lv = ms.db(np.sqrt((x ** 2).mean())) - ms.db(np.abs(load(f)).max())
@@ -133,6 +138,37 @@ def tremolo(inst, m, dur=0.6, step=0.055, ring=0.35, fall=10):
         y = inst(m, ring) * ms.g(-k * fall / (dur / step)) * (0.8 if k % 2 else 1.0); i = int(k * step * SR); x[i:i + len(y)] += y[:len(x) - i]
     return nrm(x)
 
+# The instruments above that sound made-up next to the recordings are replaced by recorded ones: the bell, electric piano and
+# marimba by the kalimba (dulled a little for wood), a pad by music-box notes played backwards so they swell up, a bubble by a real
+# bubble popping (BigSoundBank 1074). Only Neon, Arcade and Gaming keep made-here synths, softened, as their themes are electronic.
+def fmbell(m, dur=1.6, *a, **k): return mbox(m, dur)
+def rhodes(m, dur=1.4): return nrm(filt(mbira(m, dur), "lowpass", 4500, 2))
+def marimba(m, dur=0.9): return nrm(filt(mbira(m, min(0.7, dur)), "lowpass", 5000, 2))
+_pad_synth = pad
+def pad(notes, dur=2.2, a=0.5, bright=2500, detune=8, synth=False):
+    if synth: return _pad_synth(notes, dur, a, min(bright, 1800), detune)
+    out = np.zeros(int(dur * SR))
+    for k, m in enumerate(notes):
+        x = mbox(min(m + 12, 88) if m < 72 else m, 1.4)[::-1].copy(); sw = int(min(len(x), max(0.3, a) * SR * 1.6)); x = x[-sw:]
+        x = x * np.linspace(0, 1, len(x)) ** 1.5; i = int(k * 0.03 * SR); out[i:i + len(x)] += x[:len(out) - i]
+    return nrm(filt(out, "lowpass", min(bright, 5000), 2))
+_ons1074 = []
+def bubble(f0=600, dur=0.09, rise=1.6):
+    if not _ons1074: _ons1074.extend(onsets(load(B("1074")), -30, 0.08)[:12])
+    k = int(f0) % len(_ons1074); x = hit("1074", at=_ons1074[k], length=0.12, hp=250, lp=7000, r=max(0.8, min(1.25, f0 / 650)))
+    return x
+def whistle(m, dur=0.25, breath=0.12): return mbox(m, max(0.4, dur * 2))
+_pluck_synth = pluck
+def pluck(m, dur=0.7, bright=6.0, dec=3.5, detune=0.0): return nrm(filt(_pluck_synth(m, dur, bright * 2.5, dec + 1, 0), "lowpass", 3200, 2))
+_chip = chip
+def chip(m, dur=0.12, duty=0.25, slide=0.0, dec=2.5): return nrm(filt(_chip(m, dur, 0.5 if duty < 0.3 else duty, slide, dec), "lowpass", 4500, 2))
+def tremolo(inst, m, dur=0.6, step=0.08, ring=0.4, fall=8):
+    # a tremolo picked by hand: a little uneven, softer every other stroke
+    step = max(step, 0.075); x = np.zeros(int((dur + ring + 0.2) * SR)); r = np.random.default_rng(int(m))
+    for k in range(max(1, int(dur / step))):
+        y = inst(m, ring) * ms.g(-k * fall / max(1, dur / step) - (2.5 if k % 2 else 0)); i = int((k * step + r.uniform(0, 0.012)) * SR); x[i:i + len(y)] += y[:len(x) - i]
+    return nrm(x)
+
 def arp(m, notes, t0, step, gain=-6, ring=0.9, inst=None, spread=0.5, accent=0.0):
     inst = inst or mbox
     for k, n in enumerate(notes):
@@ -150,27 +186,209 @@ def sparkle(m, t0=0.0, n=6, lo=91, gain=-20, step=0.09):
 
 TARGET = -21.0   # quieter than the rewards (-15 to -19): it plays every time a task is done
 def out(name, m, wet=-14, decay=1.1, bright=6500, target=TARGET, tame=(8, 4)):
-    finish(name, verb(m.st(), wet, decay, bright), target, tame=tame)
+    finish(name, mellow(verb(m.st(), wet, decay, bright)), target, tame=tame)
 
+def top(st):
+    # how much of the sound is above 6 kHz (dB of the whole): the reward sounds sit near -26, the shrill first takes near -5
+    Y = np.abs(np.fft.rfft(st.mean(1))) ** 2; f = np.fft.rfftfreq(len(st), 1 / SR); return ms.db(np.sqrt(Y[f > 6000].sum() / Y.sum()))
+def mellow(st, most=-20.0):
+    st = ms.filt(st.T, "lowpass", 11000, 2).T
+    for _ in range(14):
+        if top(st) <= most: break
+        st = np.stack([ms.shelf(st[:, c], 4500, -3) for c in range(2)], 1)
+    return st
 # ---------- the plain themes: fireworks (a check) and confetti (a drag) ----------
 def fireworks():
     # a rocket going up: a soft rising whoosh with a faint whistle in it (made here)
-    for k, (f0, f1, d) in enumerate([(700, 3200, 0.55), (550, 2600, 0.65)]):
+    for k, (f0, f1, d) in enumerate([(400, 1700, 0.55), (330, 1400, 0.65)]):
         m = Mix(1.0); w = whoosh(d, f0, f1, 1.2, 0.75); m.add(w, 0.0, -2, 0)
         t = _t(d); wh = np.sin(2 * np.pi * np.cumsum(np.linspace(f0 * 1.6, f1 * 0.7, len(t))) / SR) * (t / d) ** 2 * np.minimum(1, (d - t) / 0.08)
-        m.add(nrm(wh), 0.0, -22, 0); finish(f"fw-launch{k + 1}", m.st(), -30, win=0.1)
-    # the bursts: real fireworks far off over a city (BigSoundBank 0831), each with the crackle of its sparks (a sparkler, 1279)
-    # and one quiet glockenspiel note on top, so a show of them sounds like a little tune
-    for k, (at, ln, note) in enumerate([(6.71, 0.85, 88), (8.87, 0.62, 91), (23.71, 1.15, 96)]):
-        m = Mix(2.0); b = seg("0831", at - 0.01, at + ln, fi=0.001, fo=0.25, hp=70, lp=9000); m.add(b, 0.0, 0, 0)
-        cr = seg("1279", 1.0 + k * 0.7, 1.6 + k * 0.7, fi=0.06, fo=0.25, hp=1500); m.add(cr, 0.06, -16, 0.3 * (k - 1))
-        m.add(met(note, 1.2), 0.02, -15, 0.2 * (1 - k))
-        finish(f"fw-pop{k + 1}", verb(m.st(), -14, 1.2, 6000), -23, win=0.1, tame=(10, 4))
+        finish(f"fw-launch{k + 1}", mellow(m.st(), -18), -30, win=0.1)
+    # the bursts: real fireworks far off over a city (BigSoundBank 0831) given the weight of a nearer shell: the boom's low end
+    # brought up, a deep thump made here under it, then the sparks crackling as they spread (a sparkler, 1279), a moment later
+    for k, (at, ln) in enumerate([(6.71, 0.85), (8.87, 0.62), (23.71, 1.15)]):
+        m = Mix(2.2); b = seg("0831", at - 0.01, at + ln, fi=0.001, fo=0.3, hp=35, lp=5500); b = ms.peak(b, 90, 7, 0.8); m.add(nrm(b), 0.0, 0, 0)
+        t = _t(0.7); th = np.sin(2 * np.pi * np.cumsum(70 * np.exp(-t * 3) + 38) / SR) * np.exp(-t * 7) * np.minimum(1, t / 0.003)
+        m.add(nrm(th), 0.0, -4, 0)
+        n = int(0.05 * SR); nb = ms.filt(rng.standard_normal(n), "lowpass", 1800, 2) * np.exp(-np.arange(n) / SR * 60); m.add(nrm(nb), 0.0, -8, 0)
+        cr = seg("1279", 1.0 + k * 0.7, 1.9 + k * 0.7, fi=0.15, fo=0.4, hp=900, lp=6000); m.add(cr, 0.22, -20, 0.3 * (k - 1))
+        finish(f"fw-pop{k + 1}", mellow(verb(m.st(), -12, 1.6, 4000), -24), -22, win=0.1, tame=(6, 4))
     # confetti: a party popper (a champagne cork, 0648), the paper fluttering (1225) and a quick, bright run of notes
     m = Mix(2.0); m.add(hit("0648", lp=6000, length=0.3, hp=300), 0.0, -6, -0.2)
     m.add(seg("1225", 0.3, 1.25, fi=0.02, fo=0.4, hp=900), 0.03, -12, 0.25)
     arp(m, [79, 84, 88, 91], 0.06, 0.06, -7, 0.8); m.add(chimes(0.1, 1.0, "2087"), 0.1, -21, 0.4)
-    finish("confetti", verb(m.st(), -14, 1.0), -21)
+    finish("confetti", mellow(verb(m.st(), -14, 1.0)), -21)
+
+# ---------- the animations' own events (sounds/ev/): each played on the frame it happens, placed where it is on screen ----------
+os.makedirs(os.path.join(ms.SOUNDS, "ev"), exist_ok=True)
+EV = {}
+def ev(name, takes=1, target=-24, wet=-18, decay=0.7):
+    # registers a builder: make(k) -> a Mix for take k
+    def deco(make): EV[name] = (make, takes, target, wet, decay); return make
+    return deco
+def build_events(only=None):
+    for name, (make, takes, target, wet, decay) in EV.items():
+        if only and name not in only and "ev" not in only: continue
+        for k in range(takes):
+            m = make(k); finish(f"ev/{name}{k + 1 if takes > 1 else ''}", mellow(verb(m.st(), wet, decay, 6000), -20), target, win=0.05, tame=(6, 4))
+def one(x, t=0.0, gain=0.0, pan=0.0, sec=None):
+    return Mix(sec or len(x) / SR + 0.1).add(x, t, gain, pan)
+
+# popcorn: a handful of kernels popping together (0413), the whole burst of the Film theme
+@ev("popcorn", 2, -22)
+def _(k):
+    pc = onsets(load(B("0413")), -26, 0.05); m = Mix(0.9)
+    for j, t in enumerate([0.0, 0.05, 0.09, 0.16, 0.24, 0.33][: 5 + k]): m.add(hit("0413", at=pc[(j + 3 * k) % len(pc)], length=0.1, hp=300), t, -2 - j * 0.8, ((j * 0.37) % 1 - 0.5))
+    return m
+# a drop of water landing in a pond (1384), a little splash (1529)
+@ev("plop", 3, -26)
+def _(k): return one(hit("1384", n=k, length=0.3, hp=250))
+@ev("splash", 1, -23)
+def _(k): return one(hit("1529", length=0.7, hp=200))
+# coins and an 8-bit coin
+@ev("coins", 2, -24)
+def _(k):
+    m = Mix(0.8); m.add(jingle(5 if k == 0 else 3, 0.22), 0, -4)
+    for j in range(3): m.add(coin(j * 2 + k, None, 1.03 + 0.03 * j), 0.02 + j * 0.05, -6, (j - 1) * 0.4)
+    return m
+@ev("chip", 2, -25)
+def _(k): m = Mix(0.5); m.add(chip(83 + k * 2, 0.06, 0.5, 0, 3), 0); m.add(chip(88 + k * 2, 0.3, 0.5, 0, 6), 0.06); return m
+# a beach ball bouncing (1825), an acorn on the ground (a wood block, 2268)
+@ev("ball", 2, -24)
+def _(k): return one(hit("1825", length=0.35, hp=120, r=1 + 0.06 * k))
+@ev("acorn", 3, -26)
+def _(k): return one(hit("2268", length=0.08, r=1.0 + 0.07 * k))
+# a heart monitor's beep (0456)
+@ev("beep", 1, -26)
+def _(k): return one(hit("0456", length=0.22, hp=500))
+# a computer's soft blip: four notes of a chord
+@ev("blip", 4, -27)
+def _(k): return one(met([96, 100, 103, 108][k], 0.3))
+# gears locking (the ratchet, 0794) and a nut or bolt tossed (a small metal tap: Kenney metalClick)
+@ev("clunk", 1, -23)
+def _(k): m = Mix(0.8); m.add(seg("0794", 0.0, 0.25, fi=0.002, fo=0.08, hp=400), 0); m.add(ken("metalLatch", length=0.3, hp=300), 0.02, -4); return m
+@ev("clink", 3, -27)
+def _(k): return one(ken("metalClick", length=0.15, hp=600, r=1 + 0.08 * k))
+# chalk strokes on a blackboard (0541)
+@ev("chalk", 3, -25)
+def _(k):
+    on = onsets(load(B("0541")), -26, 0.15); return one(seg("0541", on[k + 1] - 0.01, on[k + 1] + 0.3, fi=0.005, fo=0.1, hp=700))
+# a pin pushed into a corkboard, a rubber stamp thumping down (a gavel, 1588, dulled)
+@ev("pin", 2, -27)
+def _(k): return one(hit("2268", length=0.06, r=1.5 + 0.1 * k, hp=400))
+@ev("stamp", 1, -21)
+def _(k): return one(hit("1588", length=0.3, hp=80, lp=3000))
+# a drop into a flask, the flask erupting (boiling, 0149, over a whoosh)
+@ev("drip", 1, -25)
+def _(k): return one(hit("1384", n=2, length=0.3, hp=300, r=1.15))
+@ev("erupt", 1, -22)
+def _(k): m = Mix(1.6); m.add(whoosh(0.7, 300, 1600, 1.2, 0.35), 0, -8); m.add(seg("0149", 1.0, 2.2, fi=0.03, fo=0.5, hp=200), 0, -2); return m
+# a volcano's boom: a deep rumble (0740) with stones (1022)
+@ev("rumble", 3, -21, -16, 1.2)
+def _(k):
+    m = Mix(1.8); m.add(seg("0740", 9.3 + k * 0.9, 10.9 + k * 0.9, fi=0.01, fo=0.7, lp=700, hp=35), 0)
+    t = _t(0.6); m.add(nrm(np.sin(2 * np.pi * np.cumsum(55 * np.exp(-t * 3) + 32) / SR) * np.exp(-t * 6)), 0, -5); m.add(hit("1022", n=k, length=0.4, hp=200), 0.12, -12, 0.3); return m
+# a throw of coloured powder: a puff with a shake of maracas
+@ev("poof", 3, -24)
+def _(k): m = Mix(0.7); m.add(puff(0.4, 1300 + 300 * k), 0); m.add(hit(["2527", "2528", "2529"][k], length=0.25, hp=1500), 0.02, -9); return m
+# an egg: the shell cracking open, a piece landing, the chick's peep, a little hop landing
+@ev("crack", 1, -22)
+def _(k):
+    m = Mix(0.6)
+    for j in range(3): m.add(hit("3241", n=j, length=0.06, hp=800, r=1.25), j * 0.035, -j * 2.5, (j - 1) * 0.3)
+    return m
+@ev("tap", 2, -28)
+def _(k): return one(hit("2268", length=0.06, r=0.8 + 0.1 * k, lp=3500))
+@ev("peep", 2, -27)
+def _(k): return one(seg("1670", 0.42 + k * 0.15, 0.58 + k * 0.15, fi=0.005, fo=0.05, hp=1800))
+# a soft plucked note as something blooms, buds or pops up (kalimba, rising takes)
+@ev("bloom", 5, -26)
+def _(k): return one(mbira([74, 76, 79, 81, 83][k], 0.7))
+# a flame catching (a candle, a diya, a jack-o'-lantern): a soft breath of air and a small bell note; its pitch comes from the app
+@ev("candle", 1, -25)
+def _(k): m = Mix(1.2); m.add(puff(0.25, 2200), 0, -8); m.add(mbox(79, 0.9), 0.03, -2); return m
+# wings: a flutter of feathers or pages (Kenney cloth, bookFlip)
+@ev("flap", 3, -27)
+def _(k): return one(ken(f"cloth{k + 1}", length=0.25, hp=500))
+@ev("page", 3, -26)
+def _(k): return one(ken(f"bookFlip{k + 1}", length=0.4, hp=300))
+@ev("bats", 1, -25)
+def _(k):
+    m = Mix(1.0)
+    for j in range(5): m.add(ken(f"cloth{j % 4 + 1}", length=0.2, hp=800, r=1.4), j * 0.07, -j, (j % 3 - 1) * 0.6)
+    return m
+# a witch on her broom, a ghost rising, a shooting star, a paper plane, a gust: whooshes (1799, 1800) and the ghost's flute (2054)
+@ev("swoosh", 3, -26)
+def _(k): return one(hit(["1799", "1800", "1797"][k], at=0.0, length=0.8, hp=300))
+@ev("ghost", 1, -27)
+def _(k): return one(seg("2054", 1.3, 2.6, fi=0.2, fo=0.6, hp=200, lp=3000, r=0.9))
+@ev("gust", 1, -25, -16, 1.2)
+def _(k): return one(seg("0659", 4.0, 6.0, fi=0.3, fo=0.9, hp=250))
+@ev("gull", 2, -27)
+def _(k): return one(seg("2573", 26.3 + k * 17.7, 27.1 + k * 17.7, fi=0.05, fo=0.3, hp=600))
+# a music note lifting off the staff: one music-box note (five pitches of a pentatonic chord)
+@ev("note", 5, -27)
+def _(k): return one(mbox([79, 81, 84, 86, 88][k], 0.8))
+# a pan tossing food: a metal pot (Kenney) and a sizzle (0145)
+@ev("toss", 1, -23)
+def _(k): m = Mix(1.2); m.add(ken("metalPot1", length=0.4, hp=200), 0, -3); m.add(seg("0145", 1.2, 2.0, fi=0.05, fo=0.4, hp=1000), 0.08, -10); return m
+# the neon tube buzzing as it flickers, a ring of light spreading
+@ev("buzz", 2, -28)
+def _(k):
+    t = _t(0.12); hum = np.sign(np.sin(2 * np.pi * (120 + 30 * k) * t)) * 0.3 + rng.standard_normal(len(t)) * 0.15
+    return one(nrm(filt(hum, "bandpass", [150, 2500], 2) * np.minimum(1, (0.12 - t) / 0.03)))
+@ev("ring", 2, -27, -14, 1.2)
+def _(k): return one(pluck([81, 88][k], 0.8, 4, 4))
+# the Christmas lights: the string landing with a shake of bells (0585), then the bulbs coming on (a quick run of high bells)
+@ev("jingle", 1, -24)
+def _(k): return one(seg("0585", 0.18, 0.9, fi=0.01, fo=0.3, hp=900))
+@ev("lights", 1, -25, -14, 1.2)
+def _(k):
+    m = Mix(1.4)
+    for j, n in enumerate([84, 86, 88, 91, 93, 96]): m.add(mbox(n, 0.5), j * 0.045, -3, (j / 5 - 0.5))
+    return m
+# a camera: the shutter (2394) and a print clipped to the line (Kenney metalClick)
+@ev("shutter", 1, -22)
+def _(k): return one(hit("2394", length=0.25, hp=400))
+@ev("peg", 3, -28)
+def _(k): return one(ken("metalClick", length=0.12, hp=800, r=1.2 + 0.08 * k))
+# a campfire: the flare catching (a breath of flame) and single sparks crackling (2857)
+@ev("whoomp", 1, -22)
+def _(k): m = Mix(1.2); m.add(puff(0.7, 700), 0); m.add(seg("2857", 11.2, 12.0, fi=0.05, fo=0.4, hp=200), 0.05, -6); return m
+@ev("crackle", 4, -27)
+def _(k):
+    on = onsets(load(B("2857")), -18, 0.12); return one(hit("2857", at=on[k * 3 + 2], length=0.09, hp=600))
+# a steam train's chuff (0227, short)
+@ev("chuff", 3, -28)
+def _(k): return one(seg("0227", 0.06 + k * 0.12, 0.3 + k * 0.12, fi=0.01, fo=0.12, hp=300, lp=4000))
+# a lantern's chain going taut (a small clink, Kenney metalLatch), a hanging lamp settling (a soft bell)
+@ev("lantern", 3, -28)
+def _(k): return one(ken("metalLatch", length=0.2, hp=500, r=1.2 + 0.1 * k))
+@ev("lamp", 3, -27)
+def _(k): return one(met([96, 100, 103][k], 0.9))
+# pizza: the dough thrown up and landing, toppings dropping on
+@ev("dough", 1, -23)
+def _(k): return one(ken("dropLeather", length=0.3, lp=2500))
+@ev("drop", 3, -29)
+def _(k): return one(ken("dropLeather", length=0.2, lp=3500, r=1.3 + 0.1 * k))
+# paper: papel picado settling, paper rustle (1225)
+@ev("paper", 2, -27)
+def _(k): return one(seg("1225", 0.3 + k * 0.5, 0.75 + k * 0.5, fi=0.02, fo=0.2, hp=900))
+# a bee flying in (1000)
+@ev("bee", 2, -28)
+def _(k): return one(seg("1000", 1.3 + k * 1.5, 2.1 + k * 1.5, fi=0.15, fo=0.3, hp=150))
+# a crystal growing: a glass ting (1335)
+@ev("crystal", 3, -27)
+def _(k): return one(hit("1335", length=0.6, r=[0.94, 1.0, 1.06][k]))
+# a pencil sketching (3236)
+@ev("pencil", 3, -27)
+def _(k): on = onsets(load(B("3236")), -26, 0.1); return one(seg("3236", on[k] - 0.01, on[k] + 0.35, fi=0.01, fo=0.12, hp=700))
+# a cell splitting, a bubble bursting: a real bubble
+@ev("bloop", 3, -26)
+def _(k): return one(bubble([500, 650, 800][k]))
+# a pottery glaze dip (a small splash)
+@ev("dip", 1, -25)
+def _(k): return one(hit("1529", length=0.5, hp=250, r=0.9))
 
 # ---------- one recipe per theme ----------
 T = {}
@@ -183,8 +401,8 @@ def winter():
     arp(m, [91, 88, 84, 79, 84], 0.05, 0.16, -8, 1.1, spread=0.8); m.add(chimes(0.1, 1.6, "2087"), 0.2, -20, 0.3); return m, dict(decay=1.6)
 @theme
 def xmas():
-    # the garland lights up: sleigh bells (0585) with a bright bell chord and celesta-like notes
-    m = Mix(3.0); m.add(seg("0585", 0.18, 1.3, fi=0.01, fo=0.4, hp=900), 0.0, -9, 0)
+    # the garland: a bright bell chord and celesta-like notes (the string landing and the bulbs coming on are events)
+    m = Mix(3.0)
     arp(m, [72, 76, 79, 84, 88], 0.08, 0.075, -7, 1.0); m.add(met(100, 1.4), 0.42, -15, 0.3); m.add(met(96, 0.4), 0.42, -16, -0.3)
     m.add(chimes(0.1, 1.4), 0.3, -20, 0.4); return m, dict(decay=1.4)
 @theme
@@ -194,9 +412,8 @@ def spring():
     arp(m, [74, 76, 79, 81, 86], 0.06, 0.08, -5, 0.6, inst=mbira, spread=0.7); m.add(chimes(0.1, 1.2, "2087"), 0.35, -21, -0.3); return m, {}
 @theme
 def summer():
-    # water drops splash up and a beach ball bounces: a small splash (1529), two bounces (1825) and a bright kalimba
+    # water drops splash up: a small splash (1529) and a bright kalimba (each beach-ball bounce is an event)
     m = Mix(2.6); m.add(hit("1529", length=0.7, hp=200), 0.0, -7, -0.2)
-    b = hit("1825", length=0.35, hp=150); m.add(b, 0.34, -12, 0.3); m.add(b, 0.62, -17, 0.35)
     arp(m, [79, 83, 86, 91], 0.1, 0.07, -6, 0.6, inst=mbira); m.add(met(103, 1.0), 0.32, -17, 0); return m, {}
 @theme
 def autumn():
@@ -205,9 +422,8 @@ def autumn():
     arp(m, [79, 76, 74, 71, 67], 0.1, 0.12, -6, 0.8, inst=mbira, spread=0.6); return m, {}
 @theme
 def thanksgiving():
-    # leaves and acorns: a rustle (0137), acorns bouncing (a little wood block, 2268) and a warm kalimba
+    # leaves: a rustle (0137) and a warm kalimba (the tail feathers fanning and each acorn bounce are events)
     m = Mix(2.8); m.add(seg("0137", 54.3, 55.3, fi=0.04, fo=0.3, hp=300), 0.0, -11, -0.3)
-    for k, (t, r) in enumerate([(0.22, 1.0), (0.42, 1.06), (0.56, 1.12), (0.64, 1.18)]): m.add(hit("2268", length=0.08, r=r), t, -10 - k * 2.5, 0.3)
     arp(m, [67, 72, 76, 79], 0.12, 0.1, -6, 0.9, inst=mbira); m.add(sanza(55, 1.2), 0.12, -14, 0); return m, {}
 @theme
 def canada():
@@ -237,8 +453,8 @@ def forest():
     arp(m, [67, 71, 74, 79, 83], 0.04, 0.09, -6, 0.9, inst=mbira, spread=0.6); m.add(met(103, 1.2), 0.45, -19, 0); return m, dict(decay=1.5)
 @theme
 def galaxy():
-    # shooting stars and twinkles: a whoosh across the sky (1799), a shimmering synth chord and soft bell stars
-    m = Mix(3.2); m.add(hit("1799", length=0.5, at=0.0, hp=300), 0.0, -10, -0.5)
+    # twinkles: a swelling chord of music-box notes and soft bell stars (each shooting star is an event)
+    m = Mix(3.2)
     m.add(pad([72, 79, 86, 88], 2.6, 0.25, 3800), 0.05, -12, 0); arp(m, [84, 91, 96, 103], 0.2, 0.12, -10, 1.4, inst=fmbell, spread=0.8)
     sparkle(m, 0.4, 5, 96, -22); return m, dict(decay=2.2, wet=-12)
 @theme
@@ -259,8 +475,8 @@ def mint():
     arp(m, [84, 88, 91, 96], 0.06, 0.07, -7, 0.8, inst=mbira, spread=0.7); m.add(chimes(0.1, 1.2), 0.25, -21, 0.4); return m, {}
 @theme
 def lunarnewyear():
-    # lanterns and blossoms: a soft gong (1482), a string of small firecrackers (0919) and a pentatonic run
-    m = Mix(3.2); m.add(seg("1482", 0.08, 2.6, fi=0.002, fo=1.0, hp=100), 0.0, -12, 0); m.add(seg("0919", 0.46, 0.9, fi=0.001, fo=0.2, hp=400), 0.12, -17, 0.4)
+    # lanterns and blossoms: a soft gong (1482) and a pentatonic run (each firework is an event)
+    m = Mix(3.2); m.add(seg("1482", 0.08, 2.6, fi=0.002, fo=1.0, hp=100), 0.0, -12, 0)
     arp(m, [72, 74, 76, 79, 81, 84], 0.1, 0.065, -7, 0.8, spread=0.8); return m, dict(decay=1.4)
 @theme
 def cafe():
@@ -270,8 +486,8 @@ def cafe():
     arp(m, [64, 67, 71, 74, 78], 0.3, 0.08, -9, 1.3, inst=rhodes, spread=0.6); return m, dict(decay=1.2)
 @theme
 def sunset():
-    # glints on the water, shells and a gull: a wave (1447), a far gull (2573) and a warm kalimba chord
-    m = Mix(3.0); m.add(seg("1447", 23.6, 25.6, fi=0.25, fo=0.9, hp=150), 0.0, -12, 0); m.add(seg("2573", 26.3, 27.3, fi=0.05, fo=0.4, hp=600), 0.2, -18, 0.5)
+    # glints on the water and shells: a wave (1447) and a warm kalimba chord (each gull is an event)
+    m = Mix(3.0); m.add(seg("1447", 23.6, 25.6, fi=0.25, fo=0.9, hp=150), 0.0, -12, 0)
     arp(m, [72, 76, 79, 83, 88], 0.08, 0.11, -6, 0.9, inst=mbira, spread=0.6); return m, dict(decay=1.5)
 @theme
 def bokeh():
@@ -280,12 +496,11 @@ def bokeh():
     m.add(pad([71, 76, 79, 83], 3.0, 0.35, 3200), 0.0, -11, 0); arp(m, [76, 83, 88, 91], 0.3, 0.2, -10, 1.4, inst=fmbell, spread=0.8); return m, dict(decay=2.2, wet=-11)
 @theme
 def neon():
-    # the neon check mark flickers on: a tube buzzing into light, then a synthwave pluck run with an echo
-    m = Mix(3.0); t = _t(0.35); hum = np.sign(np.sin(2 * np.pi * 120 * t)) * 0.3 + rng.standard_normal(len(t)) * 0.2
-    hum = filt(hum, "bandpass", [200, 4000], 2) * (np.sin(2 * np.pi * 9 * t) > -0.3) * np.exp(-t * 6); m.add(nrm(hum), 0.0, -18, 0)
+    # the neon check mark: a soft synthwave pluck run with an echo (the flicker and the rings are events)
+    m = Mix(3.0)
     for k, n in enumerate([69, 76, 81, 84, 88]):
         p = pluck(n, 0.6, 4, 4, detune=9); m.add(p, 0.12 + k * 0.08, -8, (k - 2) * 0.2); m.add(p, 0.12 + k * 0.08 + 0.24, -18, -(k - 2) * 0.3)
-    m.add(pad([57, 64, 69], 2.0, 0.08, 1400), 0.12, -15, 0); return m, dict(decay=1.4)
+    m.add(pad([57, 64, 69], 2.0, 0.08, 1400, synth=True), 0.12, -17, 0); return m, dict(decay=1.4)
 @theme
 def candy():
     # candies burst out: a crinkly wrapper (3533), little pops (1074) and a bouncy glockenspiel
@@ -297,7 +512,7 @@ def arcade():
     # a synth sunset and twinkles: an 8-bit power-up arpeggio over a synthwave chord
     m = Mix(2.6)
     for k, n in enumerate([72, 76, 79, 84, 88, 91, 96]): m.add(chip(n, 0.09, 0.25, 0, 6), k * 0.045, -9, (k - 3) * 0.12)
-    m.add(chip(96, 0.4, 0.5, 0, 4), 0.33, -12, 0); m.add(pad([60, 67, 72, 76], 1.8, 0.05, 2200), 0.3, -14, 0)
+    m.add(chip(96, 0.4, 0.5, 0, 4), 0.33, -12, 0); m.add(pad([60, 67, 72, 76], 1.8, 0.05, 2200, synth=True), 0.3, -17, 0)
     for k, n in enumerate([84, 88, 91]): m.add(pluck(n, 0.5, 3, 5, 8), 0.4 + k * 0.1, -15, 0.3); return m, dict(decay=1.0)
 @theme
 def gaming():
@@ -312,9 +527,9 @@ def music():
     arp(m, [72, 76, 79, 84, 79, 84, 88], 0.18, 0.085, -7, 1.0, spread=0.6); chord(m, [72, 76, 79], 0.78, -14, 1.4); return m, dict(decay=1.3)
 @theme
 def reading():
-    # books fly up and their pages flutter: a book's pages (Kenney bookFlip), a riffle (1225) and a soft chime
-    m = Mix(2.6); m.add(ken("bookFlip2", length=0.5, hp=300), 0.0, -8, -0.3); m.add(seg("1225", 0.3, 1.0, fi=0.02, fo=0.3, hp=900), 0.12, -14, 0.3)
-    arp(m, [76, 79, 84, 88], 0.2, 0.09, -7, 1.0, inst=mbira, spread=0.5); m.add(met(103, 1.2), 0.5, -18, 0); return m, dict(decay=1.3)
+    # a kalimba and a soft chime (each book flapping up is an event)
+    m = Mix(2.6)
+    arp(m, [76, 79, 84, 88], 0.0, 0.09, -7, 1.0, inst=mbira, spread=0.5); m.add(met(103, 1.2), 0.5, -18, 0); return m, dict(decay=1.3)
 @theme
 def baking():
     # sprinkles fall and cupcakes pop up: sugar poured into a bowl, the oven's "ding" (1631) and a sweet music box
@@ -322,9 +537,8 @@ def baking():
     arp(m, [79, 84, 88, 91], 0.32, 0.07, -9, 0.9, spread=0.6); return m, dict(decay=1.2)
 @theme
 def photography():
-    # the flash: a camera shutter (2394) and the flash charging up and firing, then a bright sparkle
-    m = Mix(2.4); m.add(hit("2394", length=0.25, hp=400), 0.0, -6, 0)
-    t = _t(0.25); w = np.sin(2 * np.pi * np.cumsum(np.linspace(3000, 9000, len(t))) / SR) * np.exp(-t * 10); m.add(nrm(w), 0.03, -26, 0.2)
+    # the camera: a bright run and chimes (the shutter and each print's peg are events)
+    m = Mix(2.4)
     arp(m, [84, 91, 96], 0.12, 0.06, -9, 1.0, inst=met); m.add(chimes(0.1, 1.2), 0.15, -20, 0.4); return m, dict(decay=1.2)
 @theme
 def valentines():
@@ -338,30 +552,25 @@ def ramadan():
     arp(m, [74, 76, 79, 81, 86], 0.1, 0.14, -7, 1.1, inst=mbira, spread=0.6); m.add(chimes(0.1, 1.6, "2087"), 0.25, -21, 0.3); return m, dict(decay=1.8)
 @theme
 def holi():
-    # clouds of colour: puffs of powder (made here), a shake of maracas (2527) and a bright run
+    # a bright run and chimes (each throw of powder is an event)
     m = Mix(2.6)
-    for k, t in enumerate([0.0, 0.11, 0.2]): m.add(puff(0.35, 1400 + 500 * k), t, -9 - k, (k - 1) * 0.6)
-    m.add(hit("2528", length=0.3, hp=1000), 0.05, -14, 0.4); arp(m, [74, 78, 81, 86, 90], 0.12, 0.07, -7, 0.8, inst=mbira, spread=0.8)
+    arp(m, [74, 78, 81, 86, 90], 0.08, 0.07, -7, 0.8, inst=mbira, spread=0.8)
     m.add(chimes(0.1, 1.2), 0.3, -21, 0); return m, {}
 @theme
 def stpatricks():
-    # clovers fall and gold coins burst: a jingle of coins and a quick tin-whistle jig
-    m = Mix(2.6); m.add(jingle(5, 0.22), 0.0, -10, -0.3)
-    for k in range(3): m.add(coin(k * 2, None, 1.05 + 0.03 * k), 0.04 + k * 0.06, -13, (k - 1) * 0.4)
-    for k, (n, d) in enumerate([(74, 0.09), (78, 0.09), (81, 0.09), (86, 0.09), (85, 0.09), (86, 0.4)]): m.add(whistle(n + 12, d + 0.04, 0.1), 0.18 + k * 0.09, -12, 0.1)
+    # clovers fall under the rainbow: a quick jig on the music box (the coins bursting at its foot are an event)
+    m = Mix(2.6)
+    for k, (n, d) in enumerate([(74, 0.09), (78, 0.09), (81, 0.09), (86, 0.09), (85, 0.09), (86, 0.4)]): m.add(mbox(n, 0.6 if k < 5 else 1.2), 0.18 + k * 0.09, -8, 0.1)
     return m, dict(decay=1.2)
 @theme
 def easter():
-    # eggs crack open: a small shell crack (made here) and a cheerful music-box run
+    # the big egg pops in: a cheerful music-box run (the tulips, the crack, the shell landing, the chick's peeps and hops are events)
     m = Mix(2.6)
-    for k, t in enumerate([0.0, 0.09]):
-        n = int(0.03 * SR); c = filt(rng.standard_normal(n), "bandpass", [1800, 6000], 2) * np.exp(-np.arange(n) / SR * 160); m.add(nrm(c), t, -9 - 3 * k, 0.3 * (k - 0.5))
     arp(m, [79, 83, 86, 91, 95], 0.16, 0.07, -7, 0.9, spread=0.7); m.add(chimes(0.1, 1.2), 0.3, -21, 0.3); return m, {}
 @theme
 def july4():
-    # stars falling after fireworks: two firecracker pops (1137, 1139) far off, a sparkler's crackle (1278) and a bell fanfare
-    m = Mix(3.0); m.add(hit("1137", length=0.6, lp=5000, hp=80), 0.0, -9, -0.3); m.add(hit("1139", length=0.6, lp=5000, hp=80), 0.16, -12, 0.3)
-    m.add(seg("1278", 0.3, 1.5, fi=0.05, fo=0.5, hp=1500), 0.05, -16, 0)
+    # a bell fanfare (each firework's launch and burst is an event)
+    m = Mix(3.0)
     for k, (n, t) in enumerate([(72, 0.3), (72, 0.4), (79, 0.5), (84, 0.66)]): m.add(met(n + 24, 1.2 if k == 3 else 0.5), t, -10 if k < 3 else -8, 0)
     return m, dict(decay=1.4)
 @theme
@@ -399,13 +608,13 @@ def brazil():
     m.add(hit("2338", length=0.6, lp=600), 0.48, -9, 0); arp(m, [76, 79, 84], 0.5, 0.05, -11, 0.7, inst=marimba); return m, dict(decay=1.0)
 @theme
 def diwali():
-    # diyas rising and marigolds: a small temple bell (0292), a sparkler (1279) and a santoor-like tremolo
-    m = Mix(3.0); m.add(hit("0292", length=1.8, hp=500), 0.0, -9, 0); m.add(seg("1279", 2.0, 3.2, fi=0.1, fo=0.5, hp=2000), 0.05, -18, 0.3)
+    # marigolds: a small temple bell (0292) and a santoor-like tremolo (each diya lighting and each firework are events)
+    m = Mix(3.0); m.add(hit("0292", length=1.8, hp=500), 0.0, -9, 0)
     arp(m, [72, 74, 76, 79, 81, 84], 0.2, 0.08, -9, 0.8, inst=mbira, spread=0.7); m.add(tremolo(mbira, 84, 0.3, 0.045, 0.3), 0.68, -13, 0); return m, dict(decay=1.6)
 @theme
 def koi():
-    # koi in a pond with lilies: a small splash (1529), drips (1384) and a koto-like phrase
-    m = Mix(3.0); m.add(hit("1529", length=0.5, hp=250), 0.0, -10, -0.3); m.add(hit("1384", length=0.3, hp=300), 0.25, -13, 0.3); m.add(hit("1384", n=1, length=0.3, hp=300), 0.5, -16, 0.4)
+    # koi in a pond with lilies: a breeze (0595) and a koto-like phrase (each ripple's drop is an event)
+    m = Mix(3.0); m.add(seg("0595", 2.0, 3.6, fi=0.3, fo=0.8, hp=300), 0.0, -18, 0)
     arp(m, [76, 77, 81, 83, 88], 0.15, 0.12, -7, 1.0, inst=mbira, spread=0.6); return m, dict(decay=1.6)
 @theme
 def jelly():
@@ -421,15 +630,15 @@ def aquarium():
     arp(m, [84, 88, 91, 96], 0.2, 0.09, -8, 0.9, spread=0.6); return m, dict(decay=1.4)
 @theme
 def marinebio():
-    # under the sea: bubbles (0150), a soft sonar ping and a calm kalimba
+    # under the sea: bubbles (0150), one deep bell like a far-off sonar and a calm kalimba
     m = Mix(3.2); m.add(seg("0150", 11.2, 12.6, fi=0.1, fo=0.5, hp=200), 0.0, -14, 0)
-    t = _t(1.6); ping = np.sin(2 * np.pi * 1400 * t) * np.exp(-t * 3); m.add(nrm(ping), 0.05, -17, -0.3); m.add(nrm(ping), 0.55, -26, 0.3)
+    m.add(met(96, 1.6), 0.05, -18, -0.3)
     arp(m, [74, 78, 81, 86], 0.2, 0.12, -7, 1.0, inst=mbira, spread=0.6); return m, dict(decay=2.0, wet=-12)
 @theme
 def biology():
-    # cells swimming among bubbles: wet bloops (made here) and a curious kalimba run
-    m = Mix(2.8); scatter(m, lambda k: bubble(300 + 70 * k, 0.12, 2.2), [0.0, 0.1, 0.24, 0.36], -9)
-    arp(m, [74, 79, 83, 86, 91], 0.16, 0.08, -7, 0.8, inst=mbira, spread=0.7); m.add(met(103, 1.0), 0.5, -19, 0); return m, dict(decay=1.3)
+    # cells among bubbles: a burble (0150) and a curious kalimba run (each cell splitting is an event)
+    m = Mix(2.8); m.add(seg("0150", 5.2, 6.6, fi=0.1, fo=0.5, hp=200), 0.0, -16, 0)
+    arp(m, [74, 79, 83, 86, 91], 0.06, 0.08, -7, 0.8, inst=mbira, spread=0.7); m.add(met(103, 1.0), 0.5, -19, 0); return m, dict(decay=1.3)
 @theme
 def bamboo():
     # bamboo leaves and a garden: bamboo knocking (a tuned wood block, 2268), a drip of water (1384) and wind in leaves
@@ -438,8 +647,8 @@ def bamboo():
     m.add(hit("1384", length=0.3, hp=300), 0.62, -14, 0.3); m.add(mbira(81, 1.0), 0.6, -11, 0); return m, dict(decay=1.5)
 @theme
 def lavenderfields():
-    # lavender sprigs and honeybees: a bee flying past (1000), birdsong (1670) and a soft kalimba chord
-    m = Mix(3.0); b = seg("1000", 1.3, 2.4, fi=0.2, fo=0.5, hp=150); m.add(b, 0.0, -14, -0.6); m.add(seg("1670", 0.42, 1.2, fi=0.01, fo=0.2, hp=1500), 0.35, -18, 0.5)
+    # lavender sprigs: birdsong (1670) and a soft kalimba chord (each bee flying in is an event)
+    m = Mix(3.0); m.add(seg("1670", 0.42, 1.2, fi=0.01, fo=0.2, hp=1500), 0.35, -18, 0.5)
     arp(m, [77, 81, 84, 88], 0.12, 0.11, -7, 1.0, inst=mbira, spread=0.6); return m, dict(decay=1.5)
 @theme
 def greenhouse():
@@ -454,64 +663,60 @@ def rainforest():
     arp(m, [72, 76, 79, 84, 88], 0.08, 0.09, -7, 0.8, inst=marimba, spread=0.7); return m, dict(decay=1.3)
 @theme
 def nursing():
-    # hearts and a pulse: a heart monitor's beep (0456), a heartbeat (0243) and a calm, reassuring chord
-    m = Mix(2.8); m.add(hit("0456", length=0.2, hp=500), 0.0, -12, 0.2); m.add(hit("0243", length=0.45, lp=200, hp=35), 0.04, -9, 0)
-    arp(m, [76, 79, 84, 88], 0.25, 0.09, -7, 1.0, spread=0.5); m.add(chimes(0.1, 1.2), 0.4, -21, 0.3); return m, dict(decay=1.4)
+    # a calm, reassuring chord (each heartbeat on the monitor is an event)
+    m = Mix(2.8)
+    arp(m, [76, 79, 84, 88], 0.0, 0.09, -7, 1.0, spread=0.5); m.add(chimes(0.1, 1.2), 0.4, -21, 0.3); return m, dict(decay=1.4)
 @theme
 def compsci():
-    # code and pixel hearts: a few quick keystrokes (1731) and a computer's happy bleeps
+    # code: a few quick keystrokes (1731) and a bell (each trace reaching its pad is an event)
     m = Mix(2.4); ks = onsets(load(B("1731")), -26, 0.05)
     for k in range(3): m.add(hit("1731", at=ks[6 + k], length=0.06, hp=500), k * 0.07, -10, (k - 1) * 0.3)
-    for k, n in enumerate([84, 88, 91, 96]):
-        t = _t(0.1); m.add(nrm(np.sin(2 * np.pi * hz(n) * t) * np.exp(-t * 18)), 0.24 + k * 0.06, -10, (k - 1.5) * 0.3)
-    m.add(met(103, 1.0), 0.45, -16, 0); return m, dict(decay=1.0)
+    m.add(met(103, 1.0), 0.2, -16, 0); return m, dict(decay=1.0)
 @theme
 def engineering():
-    # nuts and bolts burst out: a ratchet (0794), the ring of an anvil (3589) and bright bells
-    m = Mix(2.6); m.add(seg("0794", 0.0, 0.4, fi=0.002, fo=0.1, hp=500), 0.0, -10, -0.3); m.add(hit("3589", length=1.2, hp=300), 0.22, -11, 0.2)
+    # the ring of an anvil (3589) and bright bells (the gears locking and each nut and bolt are events)
+    m = Mix(2.6); m.add(hit("3589", length=1.2, hp=300), 0.0, -13, 0.2)
     arp(m, [84, 91, 96], 0.32, 0.08, -10, 1.0, inst=met); return m, dict(decay=1.2)
 @theme
 def education():
-    # gold stars and apples: a chalk tick on the board (0541), a small school bell (0292) and a music-box "well done"
-    m = Mix(2.8); m.add(seg("0541", 0.18, 0.45, fi=0.005, fo=0.08, hp=800), 0.0, -12, -0.3); m.add(hit("0292", length=1.6, hp=500), 0.18, -11, 0.2)
+    # a small school bell (0292) and a music-box "well done" (each chalk stroke and the stickers are events)
+    m = Mix(2.8); m.add(hit("0292", length=1.6, hp=500), 0.0, -11, 0.2)
     arp(m, [72, 76, 79, 84], 0.3, 0.08, -8, 1.0, spread=0.5); return m, dict(decay=1.3)
 @theme
 def justice():
-    # case closed: a gavel (1588) and a resolving chord of bells
-    m = Mix(2.6); m.add(hit("1588", length=0.3, hp=120), 0.0, -6, 0)
-    arp(m, [74, 77, 81], 0.2, 0.08, -10, 0.6); chord(m, [74, 79, 83, 86], 0.48, -11, 1.4, inst=met); return m, dict(decay=1.3)
+    # a resolving chord of bells (each pin and the CASE CLOSED stamp are events)
+    m = Mix(2.6)
+    arp(m, [74, 77, 81], 0.0, 0.08, -10, 0.6); chord(m, [74, 79, 83, 86], 0.48, -11, 1.4, inst=met); return m, dict(decay=1.3)
 @theme
 def chem():
-    # foam bubbling over and molecules: glass vials (Fantasy Accessory pack), a bubbling flask (0149) and bloops
-    m = Mix(2.6); m.add(acc("vials-glass-rattle-02", length=0.35, hp=600), 0.0, -12, -0.3); m.add(seg("0149", 1.0, 2.4, fi=0.08, fo=0.5, hp=300), 0.0, -14, 0.2)
-    scatter(m, lambda k: bubble(450 + 90 * k, 0.1, 2.0), [0.08, 0.16, 0.26, 0.33], -11)
+    # glass vials (Fantasy Accessory pack) and a kalimba (the drop and the eruption are events)
+    m = Mix(2.6); m.add(acc("vials-glass-rattle-02", length=0.35, hp=600), 0.0, -12, -0.3)
     arp(m, [79, 86, 91], 0.3, 0.08, -8, 0.9, inst=mbira); return m, {}
 @theme
 def sketchcity():
-    # a sketchbook city: a pencil scribble (3236), a paper plane gliding (1800) and a light music-box run
-    m = Mix(2.6); m.add(seg("3236", 0.25, 0.65, fi=0.01, fo=0.1, hp=600), 0.0, -11, -0.3); m.add(hit("1800", at=0.0, length=0.8, hp=400), 0.12, -14, 0.5)
-    arp(m, [76, 79, 84, 88], 0.28, 0.08, -8, 0.9, spread=0.5); return m, {}
+    # a light music-box run (each building's pencil outline and each paper plane are events)
+    m = Mix(2.6)
+    arp(m, [76, 79, 84, 88], 0.05, 0.08, -8, 0.9, spread=0.5); return m, {}
 @theme
 def volcano():
-    # lava bombs burst up: a deep rumble (0740), tumbling stones (1022) and a warm, low kalimba
-    m = Mix(3.0); m.add(seg("0740", 9.3, 11.0, fi=0.01, fo=0.8, lp=900, hp=40), 0.0, -7, 0); m.add(hit("1022", length=0.6, hp=200), 0.15, -14, 0.4)
+    # a warm, low kalimba (each of the three eruptions is an event)
+    m = Mix(3.0)
     arp(m, [67, 74, 79, 86], 0.25, 0.1, -8, 1.0, inst=mbira, spread=0.5); return m, dict(decay=1.4)
 @theme
 def geology():
-    # gems falling and crystals: two stones knocked together (1022), a crystal ting (1335) and glassy high bells
-    m = Mix(2.8); m.add(hit("1022", length=0.4, hp=300), 0.0, -12, -0.3); m.add(hit("1335", length=0.6, r=1.06), 0.12, -11, 0.3)
-    arp(m, [88, 95, 100, 103], 0.24, 0.1, -10, 1.2, inst=met, spread=0.6); return m, dict(decay=1.6)
+    # glassy high bells (each cluster of crystals growing is an event)
+    m = Mix(2.8)
+    arp(m, [88, 95, 100, 103], 0.05, 0.1, -10, 1.2, inst=met, spread=0.6); return m, dict(decay=1.6)
 @theme
 def film():
-    # popcorn pops and stars: popcorn popping (0413), the projector's clack (2965) and a "ta-da"
-    m = Mix(2.8); pc = onsets(load(B("0413")), -26, 0.05)
-    for k in range(4): m.add(hit("0413", at=pc[k], length=0.12, hp=300), [0.0, 0.08, 0.13, 0.22][k], -9 - k, (k - 1.5) * 0.5)
-    m.add(hit("2965", length=0.2, hp=300), 0.3, -14, 0); arp(m, [72, 76, 79, 84], 0.34, 0.075, -8, 1.0); chord(m, [72, 76, 79, 84], 0.64, -13, 1.4); return m, dict(decay=1.3)
+    # the projector's clack (2965) and a "ta-da" (the popcorn bursting is an event)
+    m = Mix(2.8)
+    m.add(hit("2965", length=0.2, hp=300), 0.0, -14, 0); arp(m, [72, 76, 79, 84], 0.06, 0.075, -8, 1.0); chord(m, [72, 76, 79, 84], 0.36, -13, 1.4); return m, dict(decay=1.3)
 @theme
 def culinary():
-    # vegetables tossed up: two quick knife chops (Kenney), a sizzle (0145) and a music-box run
-    m = Mix(2.6); c = ken("chop", length=0.25, hp=200); m.add(c, 0.0, -9, -0.2); m.add(c, 0.12, -12, 0.2)
-    m.add(seg("0145", 1.2, 2.4, fi=0.1, fo=0.5, hp=1000), 0.15, -18, 0); arp(m, [79, 84, 88], 0.28, 0.08, -8, 0.9); return m, {}
+    # a music-box run (the pan tossing the vegetables is an event)
+    m = Mix(2.6)
+    arp(m, [79, 84, 88], 0.0, 0.08, -8, 0.9); return m, {}
 @theme
 def pottery():
     # clay flying off the wheel: a soft thud of clay (Kenney dropLeather), a cup's ceramic clink (0340) and a warm kalimba
@@ -519,14 +724,14 @@ def pottery():
     arp(m, [67, 71, 74, 79], 0.22, 0.1, -7, 1.0, inst=mbira, spread=0.5); m.add(sanza(55, 1.0), 0.22, -15, 0); return m, dict(decay=1.2)
 @theme
 def campfire():
-    # sparks rising from the fire: the crackle of a wood fire (2857), a soft flare and a low sanza by the fire
-    m = Mix(3.0); m.add(seg("2857", 11.2, 13.4, fi=0.1, fo=0.8, hp=150), 0.0, -10, 0); m.add(puff(0.5, 900), 0.0, -14, 0)
+    # a wood fire (2857) and a low sanza by it (the flare and each spark are events)
+    m = Mix(3.0); m.add(seg("2857", 11.2, 13.4, fi=0.3, fo=0.8, hp=150), 0.0, -16, 0)
     for k, n in enumerate([59.9, 64.99, 66.95, 72.21]): m.add(sanza(n, 1.3), 0.15 + k * 0.13, -6, (k - 1.5) * 0.3)
     return m, dict(decay=1.2)
 @theme
 def nighttrain():
-    # a night train under the stars: a hiss of steam (0227), a station's two-note chime and twinkles
-    m = Mix(3.0); m.add(seg("0227", 0.05, 1.2, fi=0.02, fo=0.6, hp=600), 0.0, -15, -0.3)
+    # a station's two-note chime and twinkles (each puff of steam is an event)
+    m = Mix(3.0)
     m.add(met(91, 1.4), 0.12, -10, 0); m.add(met(86, 1.6), 0.45, -10, 0); sparkle(m, 0.7, 5, 96, -21); return m, dict(decay=1.6)
 @theme
 def hanukkah():
@@ -547,8 +752,8 @@ def egypt():
     arp(m, [74, 75, 78, 79, 81, 86], 0.12, 0.1, -7, 0.9, inst=mbira, spread=0.6); return m, dict(decay=1.6)
 @theme
 def italy():
-    # an Italian evening: wine glasses clinking (1328) and a mandolin-like tremolo on a sweet major chord
-    m = Mix(2.8); m.add(hit("1328", length=0.4), 0.0, -12, 0.3)
+    # a mandolin-like tremolo on a sweet major chord (the dough's toss and landing and each topping are events)
+    m = Mix(2.8)
     for k, n in enumerate([76, 79, 84]): m.add(tremolo(mbira, n, 0.3, 0.045, 0.3, 8), 0.08 + k * 0.18, -9, (k - 1) * 0.4)
     m.add(mbox(88, 1.2), 0.62, -14, 0); return m, dict(decay=1.3)
 @theme
@@ -562,6 +767,7 @@ if __name__ == "__main__":
     ms.fetch_sources()
     only = sys.argv[1:]; FAILED = []
     if not only or "fireworks" in only: rng = np.random.default_rng(7); fireworks()
+    if not only or "ev" in only or any(k in EV for k in only): rng = np.random.default_rng(11); build_events(only)
     for k, f in T.items():
         if only and k not in only: continue
         rng = np.random.default_rng(zlib.crc32(k.encode()))   # the same sound every build, whichever themes are built

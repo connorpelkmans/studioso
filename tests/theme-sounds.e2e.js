@@ -48,6 +48,16 @@ const SEED = {v: 2, updated: 1, files: [], notes: [], events: [], decks: [], set
     ok(!loaded.some(x => x.startsWith("theme/") && x !== "theme/ocean"), "and no other theme's");
     await done("t2"); await p.waitForTimeout(400);
     ok(JSON.stringify(await log()) === JSON.stringify(["theme:ocean"]), "a task done on Ocean plays Ocean's sound once: " + JSON.stringify(await log()));
+    // and its animation's own moments are heard on their frames: Film's popcorn bursts half a second in (frame 30), even though
+    // Ocean's animation from the task before is still finishing
+    await p.evaluate(() => { SBCOMP.setSkin("film"); }); await p.waitForTimeout(3500);
+    await p.evaluate(() => { const f = SBSFX.play; window.__evAt = []; SBSFX.play = (n, o) => { window.__evAt.push([n === "ev" ? o.n : n, performance.now()]); return f(n, o); }; window.__t0 = performance.now(); });
+    await done("t3"); await p.waitForTimeout(200);
+    await p.waitForTimeout(1000);
+    const ev = await p.evaluate(() => window.__evAt.map(([n, t]) => [n, Math.round(t - window.__t0)]));
+    const pop = ev.find(e => e[0] === "popcorn"), th = ev.find(e => e[0] === "theme");
+    ok(th && pop && pop[1] - th[1] > 400 && pop[1] - th[1] < 700, "Film: the theme's sound at once, the popcorn on the frame it bursts: " + JSON.stringify(ev));
+    ok(fs.readdirSync(path.join(ROOT, "sounds", "ev")).length > 100, "the animations' event sounds ship (sounds/ev/)");
     // every theme listed as having its own sound ships it
     const ids = (fs.readFileSync(path.join(ROOT, "src", "js", "01-sfx.js"), "utf8").match(/const THEMES = \(([^;]+)\)\.split/) || ["", ""])[1].replace(/["+\s]+/g, " ").trim().split(" ");
     ok(ids.length > 60 && ids.every(id => fs.existsSync(path.join(ROOT, "sounds", "theme", id + ".mp3")) && fs.statSync(path.join(ROOT, "sounds", "theme", id + ".mp3")).size > 8000), `every theme with its own sound ships it (${ids.length} themes)`);
