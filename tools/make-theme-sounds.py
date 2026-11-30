@@ -199,7 +199,7 @@ def mellow(st, most=-20.0):
     return st
 # ---------- the plain themes: fireworks (a check) and confetti (a drag) ----------
 def fireworks():
-    # a rocket going up: a soft rising whoosh with a faint whistle in it (made here)
+    # a rocket going up: a soft rising whoosh (made here)
     for k, (f0, f1, d) in enumerate([(400, 1700, 0.55), (330, 1400, 0.65)]):
         m = Mix(1.0); w = whoosh(d, f0, f1, 1.2, 0.75); m.add(w, 0.0, -2, 0)
         t = _t(d); wh = np.sin(2 * np.pi * np.cumsum(np.linspace(f0 * 1.6, f1 * 0.7, len(t))) / SR) * (t / d) ** 2 * np.minimum(1, (d - t) / 0.08)
@@ -432,7 +432,7 @@ def canada():
     arp(m, [72, 79, 84, 88], 0.06, 0.1, -6, 1.0, inst=met, spread=0.6); m.add(mbox(91, 1.2), 0.4, -14, 0); return m, dict(decay=1.4)
 @theme
 def ocean():
-    # bubbles rise and a wave washes in: the swash of a small wave (1447), bubbles (made here) and airy music-box notes
+    # bubbles rise and a wave washes in: the swash of a small wave (1447), real bubbles (1074) and airy music-box notes
     m = Mix(3.0); m.add(seg("1447", 0.45, 2.6, fi=0.25, fo=0.9, hp=150), 0.0, -9, 0)
     scatter(m, lambda k: bubble(500 + 90 * k, 0.08, 1.4), [0.05, 0.13, 0.2, 0.3, 0.38, 0.5], -12)
     arp(m, [84, 88, 91, 96], 0.18, 0.12, -8, 1.0, spread=0.7); return m, dict(decay=1.5)
