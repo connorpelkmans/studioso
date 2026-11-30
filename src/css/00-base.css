@@ -2536,6 +2536,8 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .qod{width:min(440px,100%);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 60px rgba(8,20,50,.3);padding:26px 26px 20px;text-align:center;transform:translateY(10px) scale(.98);transition:transform .3s cubic-bezier(.2,.9,.3,1.2)}
 .qod-wrap.in .qod{transform:none}
 .qod-eyebrow{font:700 .72rem/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.bts-pop .bts-was{color:var(--muted);font-weight:600;margin-right:4px}
+.bts-pop .bts-list{margin:4px 0 0;padding-left:1.2em;display:grid;gap:4px;text-align:left;font-size:.95rem}
 .qod h2{margin:10px 0 8px;font:700 1.4rem/1.2 var(--display)}
 .qod-q{font:600 1.28rem/1.4 var(--display);margin:14px 0 6px;text-wrap:balance}
 .qod-who{margin:0 0 10px;color:var(--muted);font-size:.9rem}

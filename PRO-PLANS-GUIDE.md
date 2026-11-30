@@ -35,7 +35,7 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
 - **Google Drive and OneDrive:** save uploads and lecture recordings there, watch OneDrive folders, and back up everything there every hour. Free because it uses the student's own storage (`cloud_allowed` in `supabase-cloud.sql` only asks for a signed-in account, not a guest).
 - Backups on the device: the desktop folder, plus the last 14 days in the browser.
 
-**Pro** ($4.99 a month, $11.99 a quarter (every 3 months) or $44.99 a year, with **$39.99 for the first year** for new subscribers on the website; see "The Yearly Price" below). Every new account gets **two free weeks of Pro** with no card (see "The free weeks" below). There's no card trial at checkout (turn one on with `prices.checkoutTrialDays` in `studyboard_config`):
+**Pro** ($4.99 a month, $11.99 a quarter (every 3 months) or $44.99 a year, with **$39.99 for the first year** back to school, Aug 25 to Sep 25 and Jan 5 to Feb 5; see "The Yearly Price and Back to School" below). Every new account gets **two free weeks of Pro** with no card (see "The free weeks" below). There's no card trial at checkout (turn one on with `prices.checkoutTrialDays` in `studyboard_config`):
 - Unlimited devices.
 - **5 GB** of cloud file storage and **250 MB** of synced data.
 - Every premium theme, including the 4 seasons (Winter, Spring, Summer and Fall), plus every premium card style, note shape, pin and sticker pack, and all 46 Theme Collections.
@@ -103,25 +103,30 @@ In the app, **Settings > Studyboard Pro** shows the plan, what Pro adds, how muc
 
 **Studyboard Plus** ($2.99 a month, website only): everything above except the built-in Studyboard AI, which the server leaves out from the price paid (`ai_included`). **Studyboard Credits** keep single shop items for good without a plan. Both are set up and switched off; see CREDITS-GUIDE.md.
 
-### The Yearly Price
+### The Yearly Price and Back to School
 
-The yearly plan is **$44.99 a year**, and a new subscriber on the website pays **$39.99 for the first year**: a Stripe coupon on the first invoice, then renewals at $44.99. Anyone already on the old $39.99 price keeps it (Stripe keeps a subscription on the price it started with). "New subscriber" means an account that has never paid by card or in a store (`external_id` empty and `source` not `stripe` or `revenuecat`); the free weeks and codes don't count as paying. The app and `create-checkout` use the same rule, so the price shown is the price charged.
+The yearly plan is **$44.99 a year**. **Back to school**, from **August 25 to September 25** and **January 5 to February 5** (UTC dates, both days included), a yearly plan started on the website costs **$39.99 for the first year**, then renews at $44.99. Anyone without an active subscription can take it, lapsed subscribers included. Anyone already on the old $39.99 yearly price keeps it (Stripe keeps a subscription on the price it started with).
 
-- **The Pro sheet** shows ~~$44.99~~ **$39.99 / first year** · "then $44.99 a year", the button says "Yearly, $39.99 for the first year", Save % and "a month" are for the first year, and the renewal terms say "$39.99 for the first year, then $44.99 per year". Someone who has paid before sees $44.99 a year. The store apps show the regular price (set up an App Store or Google Play introductory offer if you want one there too; the store's own payment sheet shows what's charged).
-- **The website** (`website/index.html`, `website/account/index.html`) says the same.
-- **Promo codes:** Stripe doesn't allow a coupon and promotion codes on one checkout, so a first-year yearly checkout takes no promo code. Monthly, quarterly and renewals take them as before.
+- **One rule, two places:** `prices.yearlyIntro` and `prices.yearlyIntroWindows` in `studyboard_config` drive both the app (`introWindow` and `yearlyIntro` in `src/js/10-plan.js`) and `create-checkout` (`inIntroWindow`), which adds the Stripe coupon `STRIPE_COUPON_YEARLY_INTRO` only inside a window. The price shown is the price charged.
+- **The Pro sheet** during a window: the yearly tile is marked Back to School, with ~~$44.99~~ **$39.99 / first year**, "until Sep 25" and "then $44.99 a year". The button says "Yearly, $39.99 for the first year", and the renewal terms say until when and what it renews at. Outside a window it shows $44.99 a year. The store apps always show the regular price (set up an App Store or Google Play introductory offer if you want it there; the store's payment sheet shows what's charged).
+- **The popup** (`btsTry`): once per window per account (`settings.btsSeen` syncs, so other devices don't ask again). It's for a signed-in account without a paid plan. It never opens over a sheet, the Focus timer, onboarding or Exam Mode, or within a day of a Pro sheet. Not Now ends it for that window. Someone whose free weeks end inside a window sees it right after them, in place of the "free weeks have ended" note.
+- **On free Pro (campus cards):** someone on the free weeks, a code (such as a campus card's free month) or a grant that runs past the end of the window can **lock in** the price. Stripe starts the subscription with a trial to the end of their free Pro (`subscription_data[trial_end]`, at least 48 hours away), so they're charged $39.99 then and lose no free days. The Pro sheet says "Nothing to pay until Oct 3, when your free Pro ends". They get the popup in its "Lock In" form in the window's last 7 days, not straight after redeeming. Lifetime codes and grants don't defer.
+- **The Today's Plan "New term" card** shows the offer during a window.
+- **The coupon** is **$5.00 off, repeating for 11 months**. A yearly plan's first charge is always within 11 months (straight away, or at the end of free Pro), so it covers the first charge and never a renewal. "Once" isn't used, because with a deferred start it could land on the $0 trial invoice.
+- **Promo codes:** Stripe doesn't allow a coupon and promotion codes on one checkout, so a back-to-school checkout takes no promo code. Everything else takes them as before.
+- **The website** (`website/index.html`, `website/account/index.html`) names the dates. Change them there too if you move the windows.
 
-**Switching it on** (Stripe test mode first):
-1. **Product catalog > Studyboard Pro > Add another price:** $44.99, recurring yearly. Save its id as the `STRIPE_PRICE_YEARLY` secret. Keep the old $39.99 price **active** (archive it only if you want to stop its renewals) and add its id to `STRIPE_PRICE_IDS` if you use that list, so existing subscribers keep Pro.
-2. **Product catalog > Coupons > New:** "First year" (id e.g. `YEARLY_FIRST_YEAR`), **$5.00 off**, currency USD, **Duration: Once**, Apply to the Studyboard Pro product. Save its id as the `STRIPE_COUPON_YEARLY_INTRO` secret.
-3. Deploy `create-checkout` again.
-4. In **SQL Editor**:
+**Setting it up** (done for this project on Nov 30, 2026; see the end of this section; repeat in test mode for a test project):
+1. **Stripe, Product catalog > Studyboard Pro > Add another price:** $44.99, recurring yearly. Save its id as the `STRIPE_PRICE_YEARLY` secret. Keep the old $39.99 yearly price **active** so existing subscribers renew, and save its id as `STRIPE_PRICE_YEARLY_PREV` (`billing-webhook` keeps recognising it as a yearly plan).
+2. **Stripe, Coupons > New:** $5.00 off, USD, Duration **Repeating, 11 months**, applies to Studyboard Pro. Save its id as `STRIPE_COUPON_YEARLY_INTRO`.
+3. Deploy `create-checkout` and `billing-webhook`.
+4. **SQL Editor:**
    ```sql
-   update public.studyboard_config set value = value || '{"yearly": "$44.99", "yearlyIntro": "$39.99"}'::jsonb, updated_at = now() where key = 'prices';
+   update public.studyboard_config set value = value || '{"yearly": "$44.99", "yearlyIntro": "$39.99", "yearlyIntroWindows": ["08-25..09-25", "01-05..02-05"]}'::jsonb, updated_at = now() where key = 'prices';
    ```
 5. Upload the website.
 
-`create-checkout` refuses a yearly checkout while `yearlyIntro` is set without the coupon secret, so nobody is charged more than the app showed. To end the first-year price, remove `yearlyIntro` (`value - 'yearlyIntro'`); the secret alone does nothing. `supabase-functions/tools/test-functions.mjs` and `tests/yearly-intro.e2e.js` check all of this.
+**Moving the windows:** change `yearlyIntroWindows` (month-day pairs; a window can run over New Year, e.g. `"12-20..01-10"`) and the dates on the website. **Ending the offer:** remove `yearlyIntro` (`value - 'yearlyIntro'`). `create-checkout` refuses a yearly checkout inside a window if the coupon secret is missing, so nobody is ever charged more than the app showed. `supabase-functions/tools/test-functions.mjs` and `tests/yearly-intro.e2e.js` check all of this.
 
 ### Exam Day Forecast and the Free Plan's Offers
 
@@ -200,7 +205,7 @@ Do these in test mode first. Everything stays free for everyone until Launch Day
 **2. Make the signing key.** On your computer (Node 18+): `node supabase-functions/tools/gen-ent-key.mjs`. It prints a **PRIVATE** value (`ENT_SIGNING_KEY`, PKCS8 as base64url) and a **PUBLIC** value (`ENT_PUBKEY`, 43 characters). Put the private one in Supabase **Edge Functions > Secrets** as `ENT_SIGNING_KEY` (never in the app, the website or git). Paste the public one into `const ENT_PUBKEY = "..."` in `index.html` and ship the app. If the private key ever leaks, run the script again, replace both and ship the app again.
 
 **3. Stripe (test mode first).**
-- **Product catalog > Add product** "Studyboard Pro" with a **Recurring** price of $4.99 per month, one of $11.99 every **3 months** (Billing period: Every 3 months) for the quarterly plan, and one of $44.99 per year (the first year's $39.99 is a coupon, see "The Yearly Price"). Copy the price ids (`price_...`). No payment links are needed any more; the checkout is created by your server.
+- **Product catalog > Add product** "Studyboard Pro" with a **Recurring** price of $4.99 per month, one of $11.99 every **3 months** (Billing period: Every 3 months) for the quarterly plan, and one of $44.99 per year (the back-to-school $39.99 is a coupon, see "The Yearly Price and Back to School"). Copy the price ids (`price_...`). No payment links are needed any more; the checkout is created by your server.
 - **Changing the price later:** Stripe prices can't be edited. Add a new price to the same product, save its id as `STRIPE_PRICE_MONTHLY` or `STRIPE_PRICE_YEARLY`, and archive the old price (existing subscribers keep the price they signed up at). Then update the price the app shows. `supabase-plans.sql` never overwrites values that are already set, so run this in **SQL Editor**: `update public.studyboard_config set value = jsonb_set(jsonb_set(value, '{monthly}', '"$4.99"'), '{yearly}', '"$39.99"') where key = 'prices';`
 - **Settings > Billing > Customer portal:** turn it on (allow cancel and card changes).
 - **Easy cancel:** the Pro sheet and the website's account page have a **Cancel Subscription** button next to Manage Plan / Manage billing. It only stops future payments: after one confirm, `create-portal-session` (with `flow: "cancel"`) sets the card subscription to **cancel at the end of the period already paid for** (`cancel_at_period_end`). There's no refund and no proration, Pro stays until that date, and the webhook records that it won't renew. It doesn't go through the customer portal, so it works the same whatever the portal's own cancel setting is. The restricted key needs **Write** on Subscriptions for this. App Store and Google Play plans open the store's own subscriptions page, where cancelling likewise only stops renewal. Redeploy `create-portal-session` after updating.

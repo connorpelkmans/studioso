@@ -12,6 +12,16 @@ const PRICE_ENV: Record<string, string> = { monthly: "STRIPE_PRICE_MONTHLY", qua
 const PACK_ID = /^[a-z0-9_]{1,40}$/;
 const PRICE_ID = /^price_[A-Za-z0-9]+$/;
 const COUPON_ID = /^[A-Za-z0-9_-]{1,64}$/;
+// Back to school: is this moment (by its UTC date) inside one of prices.yearlyIntroWindows, e.g. ["08-25..09-25", "01-05..02-05"]
+// (month-day, both days included; a window may run over New Year). The app (src/js/10-plan.js introWindow) uses the same rule.
+export function inIntroWindow(windows: unknown, now: number): boolean {
+  if (!Array.isArray(windows)) return false;
+  const d = new Date(now), md = String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
+  return windows.some(x => {
+    const m = /^(\d\d-\d\d)\.\.(\d\d-\d\d)$/.exec(String(x ?? "")); if (!m) return false;
+    return m[1] <= m[2] ? md >= m[1] && md <= m[2] : md >= m[1] || md <= m[2];
+  });
+}
 const APP_ORIGINS = ["app://studioso", "capacitor://localhost", "https://localhost"];
 type Plan = typeof PLANS[number];
 const PATH_OK = /^\/[A-Za-z0-9_./-]{0,120}$/;
@@ -188,7 +198,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     // No card trial at checkout by default
     const trialDays = Math.min(30, Math.max(0, Number((cfgVal("prices") as any)?.checkoutTrialDays ?? 0) || 0));
 
-    const ent = ((await (await rest(`studyboard_entitlements?user_id=eq.${uid}&select=plan,pro_until,trial_until,external_id,source,will_renew`)).json()) as any[])[0] || null;
+    const ent = ((await (await rest(`studyboard_entitlements?user_id=eq.${uid}&select=plan,pro_until,trial_until,external_id,source,will_renew,promo_until,promo_lifetime,grant_until,grant_lifetime`)).json()) as any[])[0] || null;
     const live = ent && ent.plan === "pro" && (ent.pro_until === null || Date.parse(ent.pro_until) > d.now());
     if (live && ent.source === "stripe" && ent.will_renew) return json({ error: "already_subscribed", message: "You already have an active Studyboard Pro subscription. Use Manage billing to change it." }, 409, cors);
     if (ent && ent.plan === "lifetime") return json({ error: "already_subscribed", message: "You already have Studyboard Pro for good." }, 409, cors);
@@ -198,21 +208,28 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     // A free trial only for accounts that never had one
     let hadTrial = !!(ent && (ent.trial_until || ent.external_id || ent.source === "stripe"));
     if (!hadTrial && trialDays > 0) hadTrial = await trialUsed(d, h, user.email);
-    // The yearly plan's first year at a lower price: while studyboard_config prices.yearlyIntro is set (the app shows it from
-    // there), the Stripe coupon STRIPE_COUPON_YEARLY_INTRO (an amount off, duration "once": $44.99 - $5.00 = $39.99) goes on the
-    // first invoice, for an account that has never paid by card or in a store (the app uses the same rule). Renewals are at
-    // STRIPE_PRICE_YEARLY. A coupon and allow_promotion_codes can't both be on a session, so this checkout takes no promo code.
-    const introShown = plan === "yearly" && typeof (cfgVal("prices") as any)?.yearlyIntro === "string" && !!(cfgVal("prices") as any).yearlyIntro;
-    const introCoupon = introShown ? d.env("STRIPE_COUPON_YEARLY_INTRO") : "";
-    if (introShown && !COUPON_ID.test(introCoupon)) throw new Error("yearlyIntro is set but STRIPE_COUPON_YEARLY_INTRO is not");   // never charge more than the app showed
-    const intro = introShown && !(ent && (ent.external_id || ent.source === "stripe" || ent.source === "revenuecat"));
+    // Back to school: the yearly plan's first year at a lower price. While studyboard_config prices.yearlyIntro is set and today
+    // (UTC) is inside one of prices.yearlyIntroWindows (the app shows the offer from the same two values), the Stripe coupon
+    // STRIPE_COUPON_YEARLY_INTRO ($5.00 off, repeating for 11 months: $44.99 - $5.00 = $39.99) covers the first charge, for anyone
+    // without an active subscription (those are turned away above). Renewals are at STRIPE_PRICE_YEARLY. A coupon and
+    // allow_promotion_codes can't both be on a session, so this checkout takes no promo code.
+    const pr = (cfgVal("prices") as any) || {};
+    const intro = plan === "yearly" && typeof pr.yearlyIntro === "string" && !!pr.yearlyIntro && inIntroWindow(pr.yearlyIntroWindows, d.now());
+    const introCoupon = intro ? d.env("STRIPE_COUPON_YEARLY_INTRO") : "";
+    if (intro && !COUPON_ID.test(introCoupon)) throw new Error("the back-to-school offer is on but STRIPE_COUPON_YEARLY_INTRO is not set");   // never charge more than the app showed
+    // Locking in the offer while on free Pro (the two free weeks, a code such as a campus card's free month, or a grant): the
+    // first charge waits until that free Pro ends (a Stripe trial to that moment), so nobody loses free days by taking the
+    // offer before the window closes. Stripe needs at least 48 hours; lifetime codes and grants don't defer. The app says so
+    // (10-plan.js freeUntil). The coupon is "$5 off for 11 months", so it covers the first charge whenever it comes, never a renewal.
+    const freeEnd = intro && ent && !ent.promo_lifetime && !ent.grant_lifetime ? Math.max(0, ...[ent.trial_until, ent.promo_until, ent.grant_until].map((v: unknown) => Date.parse(String(v || "")) || 0)) : 0;
+    const lockIn = freeEnd > d.now() + 48 * 3600_000 && freeEnd < d.now() + 700 * 86400_000 ? Math.floor(freeEnd / 1000) : 0;
     const session = await stripe(d, "checkout/sessions", {
       mode: "subscription",
       customer,
       client_reference_id: uid,
       metadata: { uid, plan },
       line_items: { 0: { price, quantity: 1 } },
-      subscription_data: { metadata: { uid, plan }, ...(trialDays > 0 && !hadTrial ? { trial_period_days: trialDays } : {}) },
+      subscription_data: { metadata: { uid, plan }, ...(lockIn ? { trial_end: lockIn } : trialDays > 0 && !hadTrial ? { trial_period_days: trialDays } : {}) },
       ...(intro ? { discounts: { 0: { coupon: introCoupon } } } : { allow_promotion_codes: "true" }),
       success_url: safeReturn(body.success_url, origins, "/success.html", local, `?session_id={CHECKOUT_SESSION_ID}${src}`),
       cancel_url: safeReturn(body.cancel_url, origins, "/cancel.html", local, src ? "?src=app" : ""),

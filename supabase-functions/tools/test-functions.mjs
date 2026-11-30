@@ -245,6 +245,9 @@ await test("stripe: STRIPE_PRICE_IDS (optional) limits which prices give Pro; un
   await wh.handle(await stripeReq(subEv("price_other")), w.deps); assert.equal(w.applied.length, 1, "no allowlist: unchanged");
   const env = { STRIPE_PRICE_IDS: "price_legacy, price_extra", STRIPE_PRICE_MONTHLY: "price_month", STRIPE_PRICE_YEARLY: "price_year" };
   for (const ok of ["price_legacy", "price_extra", "price_month", "price_year"]) { w = whDeps({ env }); await wh.handle(await stripeReq(subEv(ok)), w.deps); assert.equal(w.applied[0]?.state, "active", ok); }
+  // the yearly price before the current one ($39.99) keeps renewing, and still counts as a yearly plan
+  w = whDeps({ env: { ...env, STRIPE_PRICE_YEARLY_PREV: "price_year_old" } }); await wh.handle(await stripeReq(subEv("price_year_old")), w.deps); assert.equal(w.applied[0]?.state, "active", "price_year_old");
+  assert.equal(wh.termOf({ env: k => ({ STRIPE_PRICE_YEARLY_PREV: "price_year_old" })[k] ?? "" }, ["price_year_old"], 30), "yearly");
   w = whDeps({ env });
   const r = await wh.handle(await stripeReq(subEv("price_cheap")), w.deps);
   assert.equal(r.status, 200); assert.equal(w.applied.length, 0, "another price is ignored");
@@ -470,29 +473,65 @@ await test("checkout: yearly price, no second trial, reuses the stored customer"
   const s = parse(stripeBodies.find(b => b[0] === "session")[1]);
   assert.equal(s["line_items[0][price]"], "price_YEAR1"); assert.equal(s.customer, "cus_have"); assert.ok(!("subscription_data[trial_period_days]" in s));
 });
-await test("checkout: yearly first year at the intro price: the coupon for a new subscriber, promo codes otherwise", async () => {
-  const intro = { trialDays: 7, checkoutTrialDays: 0, yearly: "$44.99", yearlyIntro: "$39.99" };
-  const fresh = coDeps({ prices: intro, env: { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" } });
+await test("checkout: back to school: the first-year coupon on yearly, inside a window (UTC), for anyone without a live subscription", async () => {
+  // NOW is 2027-01-15, inside "01-05..02-05"
+  const W = ["08-25..09-25", "01-05..02-05"], intro = { trialDays: 7, checkoutTrialDays: 0, yearly: "$44.99", yearlyIntro: "$39.99", yearlyIntroWindows: W };
+  const env = { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" };
+  const fresh = coDeps({ prices: intro, env });
   assert.equal((await co.handle(coReq({ plan: "yearly" }), fresh.deps)).status, 200);
   const s = parse(fresh.stripeBodies.find(b => b[0] === "session")[1]);
   assert.equal(s["line_items[0][price]"], "price_YEAR1"); assert.equal(s["discounts[0][coupon]"], "YEAR1_INTRO"); assert.ok(!("allow_promotion_codes" in s), "a coupon and promo codes can't both be on a session");
   // monthly never gets it
-  const m = coDeps({ prices: intro, env: { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" } }); await co.handle(coReq({ plan: "monthly" }), m.deps);
+  const m = coDeps({ prices: intro, env }); await co.handle(coReq({ plan: "monthly" }), m.deps);
   const sm = parse(m.stripeBodies.find(b => b[0] === "session")[1]); assert.ok(!("discounts[0][coupon]" in sm)); assert.equal(sm.allow_promotion_codes, "true");
-  // someone who has paid before (by card or in a store) renews at the regular price, with promo codes as usual
-  for (const ent of [{ plan: "free", source: "stripe", external_id: "cus_old" }, { plan: "free", source: "code", external_id: "rc_user" }, { plan: "free", source: "revenuecat" }]) {
-    const old = coDeps({ prices: intro, ent, env: { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" } }); assert.equal((await co.handle(coReq({ plan: "yearly" }), old.deps)).status, 200);
-    const so = parse(old.stripeBodies.find(b => b[0] === "session")[1]); assert.ok(!("discounts[0][coupon]" in so), "paid before: " + JSON.stringify(ent)); assert.equal(so.allow_promotion_codes, "true");
+  // someone who paid before and lapsed gets it too, and so do the free weeks
+  for (const ent of [{ plan: "free", source: "stripe", external_id: "cus_old", will_renew: false }, { plan: "pro", source: "welcome", trial_until: "2099-01-01T00:00:00Z" }]) {
+    const x = coDeps({ prices: intro, ent, env }); assert.equal((await co.handle(coReq({ plan: "yearly" }), x.deps)).status, 200);
+    assert.equal(parse(x.stripeBodies.find(b => b[0] === "session")[1])["discounts[0][coupon]"], "YEAR1_INTRO", JSON.stringify(ent));
   }
-  // the free weeks don't count as paying
-  const wk = coDeps({ prices: intro, ent: { plan: "pro", source: "welcome", trial_until: "2099-01-01T00:00:00Z" }, env: { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" } }); await co.handle(coReq({ plan: "yearly" }), wk.deps);
-  assert.equal(parse(wk.stripeBodies.find(b => b[0] === "session")[1])["discounts[0][coupon]"], "YEAR1_INTRO");
-  // the app shows the intro price but the coupon secret is missing: no checkout at a higher price than shown
+  // outside every window: the regular price, with promo codes
+  const out = coDeps({ prices: { ...intro, yearlyIntroWindows: ["08-25..09-25"] }, env }); await co.handle(coReq({ plan: "yearly" }), out.deps);
+  const so = parse(out.stripeBodies.find(b => b[0] === "session")[1]); assert.ok(!("discounts[0][coupon]" in so)); assert.equal(so.allow_promotion_codes, "true");
+  // no windows, or no yearlyIntro: off, whatever the secret says
+  for (const pr of [{ ...intro, yearlyIntroWindows: undefined }, { ...intro, yearlyIntro: "" }]) {
+    const x = coDeps({ prices: pr, env }); await co.handle(coReq({ plan: "yearly" }), x.deps);
+    assert.ok(!("discounts[0][coupon]" in parse(x.stripeBodies.find(b => b[0] === "session")[1])));
+  }
+  // the offer is on but the coupon secret is missing: no checkout at a higher price than the app showed
   const miss = coDeps({ prices: intro }); assert.equal((await co.handle(coReq({ plan: "yearly" }), miss.deps)).status, 500);
   assert.ok(!miss.stripeBodies.some(b => b[0] === "session"));
-  // without yearlyIntro in the prices, the secret alone does nothing
-  const off = coDeps({ env: { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" } }); await co.handle(coReq({ plan: "yearly" }), off.deps);
-  assert.ok(!("discounts[0][coupon]" in parse(off.stripeBodies.find(b => b[0] === "session")[1])));
+});
+await test("checkout: back to school while on free Pro (a campus card's month, the free weeks): locked in now, charged when it ends", async () => {
+  const W = ["01-05..02-05"], intro = { trialDays: 7, checkoutTrialDays: 7, yearly: "$44.99", yearlyIntro: "$39.99", yearlyIntroWindows: W }, env = { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" };
+  const at = days => new Date(NOW + days * 86400_000).toISOString(), sec = days => String(Math.floor((NOW + days * 86400_000) / 1000));
+  const run = async (ent, plan = "yearly", prices = intro) => { const x = coDeps({ prices, ent, env }); assert.equal((await co.handle(coReq({ plan }), x.deps)).status, 200); return parse(x.stripeBodies.find(b => b[0] === "session")[1]); };
+  // a one-month code redeemed recently: the free month runs past the window, and billing waits for it
+  let s = await run({ plan: "free", source: "code", promo_until: at(25) });
+  assert.equal(s["subscription_data[trial_end]"], sec(25)); assert.equal(s["discounts[0][coupon]"], "YEAR1_INTRO"); assert.ok(!("subscription_data[trial_period_days]" in s), "one or the other, never both");
+  // the free weeks, and a grant: the same
+  assert.equal((await run({ plan: "pro", source: "welcome", trial_until: at(9) }))["subscription_data[trial_end]"], sec(9));
+  assert.equal((await run({ plan: "free", source: "promo", grant_until: at(40) }))["subscription_data[trial_end]"], sec(40));
+  // the latest of them wins
+  assert.equal((await run({ plan: "pro", source: "welcome", trial_until: at(5), promo_until: at(30) }))["subscription_data[trial_end]"], sec(30));
+  // under Stripe's 48 hours: charged now (and no checkout trial on top, as before for someone who's had the free weeks)
+  s = await run({ plan: "pro", source: "welcome", trial_until: at(1) }); assert.ok(!("subscription_data[trial_end]" in s)); assert.ok(!("subscription_data[trial_period_days]" in s));
+  // lifetime codes and grants don't defer
+  assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "code", promo_until: at(20), promo_lifetime: true })));
+  assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "promo", grant_until: at(20), grant_lifetime: true })));
+  // outside a window, or on another plan: no lock-in (and the usual checkout trial rule)
+  assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "code", promo_until: at(25) }, "yearly", { ...intro, yearlyIntroWindows: ["08-25..09-25"] })));
+  assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "code", promo_until: at(25) }, "monthly")));
+});
+await test("checkout: back-to-school windows: both days included, by the UTC date, and a window can run over New Year", async () => {
+  const at = iso => Date.parse(iso);
+  const W = ["08-25..09-25", "01-05..02-05"];
+  assert.equal(co.inIntroWindow(W, at("2027-08-24T23:59:59Z")), false); assert.equal(co.inIntroWindow(W, at("2027-08-25T00:00:00Z")), true);
+  assert.equal(co.inIntroWindow(W, at("2027-09-25T23:59:59Z")), true); assert.equal(co.inIntroWindow(W, at("2027-09-26T00:00:00Z")), false);
+  assert.equal(co.inIntroWindow(W, at("2027-02-05T12:00:00Z")), true); assert.equal(co.inIntroWindow(W, at("2027-11-30T12:00:00Z")), false);
+  assert.equal(co.inIntroWindow(["12-20..01-10"], at("2027-12-31T12:00:00Z")), true); assert.equal(co.inIntroWindow(["12-20..01-10"], at("2028-01-10T12:00:00Z")), true);
+  assert.equal(co.inIntroWindow(["12-20..01-10"], at("2028-01-11T12:00:00Z")), false);
+  assert.equal(co.inIntroWindow(["8-25..9-25", null, 5], at("2027-09-01T00:00:00Z")), false, "badly written windows are ignored");
+  assert.equal(co.inIntroWindow(undefined, at("2027-09-01T00:00:00Z")), false);
 });
 await test("checkout: no second trial for an email whose deleted account already had one (studyboard_trial_uses)", async () => {
   const used = coDeps({ trialUsed: true });

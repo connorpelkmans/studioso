@@ -402,6 +402,7 @@ window.__sbPlanObj = () => PLAN;
     if (P.sessionPro == null && paywall() && sbUser && P.entDone) P.sessionPro = paid();
     changed();
     welcomeNotes();
+    btsSoon();
     oldNoteSeen();
   }
   /* The "Pro Is Working Again" note is gone, but a browser can still run an older copy of the app once, from its offline cache,
@@ -438,9 +439,44 @@ window.__sbPlanObj = () => PLAN;
       save("start");
       setTimeout(() => { if (window.SBOB && SBOB.pending()) { delete mine.start; seen[uid] = mine; write(K_WELCOME, seen); return; } welcomePop(e.trial_until); }, 1200);
     } else if (endAt <= now() && now() - endAt < 30 * 864e5 && !paid() && !mine.end) {
-      save("end"); reviewQuiet(7);
+      save("end");
+      // in a back-to-school window, the offer says it instead (btsSoon, below): one note, not two
+      if (yearlyIntro() && !btsSeen()) return;
+      reviewQuiet(7);
       setTimeout(() => toast("Your two free weeks of Pro have ended. Everything you made is still here, and the planner stays free.", null, {label: "See Plans", fn: () => proSheet("Your two free weeks of Pro have ended. Keep Pro with any plan below, or carry on with Free.")}), 1200);
     }
+  }
+  /* Back to school popup: during a window (yearlyIntro), once per window per account, for a signed-in account without Pro of
+     any kind (not paying, not in the free weeks: someone whose free weeks end in a window sees it right after them, in place of
+     the "free weeks have ended" note). Never over a sheet, the Focus timer, onboarding or Exam Mode, and not within a day of a
+     Pro sheet. "Not Now" ends it for that window; settings.btsSeen (the window's end date) syncs, so other devices don't ask. */
+  const btsKey = () => { const w = introWindow(); return w ? w.end : ""; };
+  const btsSeen = () => { const k = btsKey(); return !!k && !!state.settings && state.settings.btsSeen === k; };
+  let btsTimer = 0, btsTries = 0;
+  function btsSoon(){ clearTimeout(btsTimer); btsTries = 0; btsTimer = setTimeout(btsTry, 2500); }
+  function btsTry(){
+    const yi = yearlyIntro(), key = btsKey();
+    if (!yi || !key || !paywall() || !sbUser || (sbUser && sbUser.is_anonymous) || inPreview() || btsSeen() || typeof qodPop !== "function") return;
+    // with Pro: never for a paying subscriber. On free Pro that outlasts the window, the lock-in version now (charged when the free
+    // Pro ends); on free Pro that ends inside the window, nothing yet: it shows once that free Pro is over (welcomeNotes steps aside)
+    const lock = paid() && onFreePro() && !!yi.freeEnd && yi.freeEnd > yi.endsAt;
+    if (paid() && !lock) return;
+    // on free Pro (a campus card's month, the free weeks), not straight after the gift: the lock-in only in the window's last 7 days
+    if (lock && yi.endsAt - Date.now() > 7 * 864e5) return;
+    if (Date.now() - (Number(localStorage.getItem("studyboard:proShownAt")) || 0) < 864e5) return;
+    let exam = false; try { exam = !!(window.SBEXAM && SBEXAM.current && SBEXAM.current()); } catch (e) {}
+    if (exam) return;
+    const busy = dlg.open || document.querySelector("dialog[open]") || document.getElementById("qod") || (window.SBOB && SBOB.pending());
+    if (busy) { if (++btsTries <= 20) btsTimer = setTimeout(btsTry, 30000); return; }
+    state.settings = Object.assign({}, state.settings, {btsSeen: key}); saveSettings();
+    const why = `Back to school: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.`;
+    track("shown", why);
+    qodPop(`<div class="qod-eyebrow">Back to School</div><h2 id="qodT">${lock ? `Lock In Your First Year for ${esc(yi.price)}` : `Your First Year of Pro for ${esc(yi.price)}`}</h2>
+      <p class="qod-q" style="font-size:1.05rem"><s class="bts-was">${esc(yi.regular)}</s> ${esc(yi.price)} for your first year, until ${esc(yi.until)}.</p>
+      ${lock ? `<p class="mini"><b>Your free Pro keeps going.</b> Lock in the price now, and you're first charged on ${esc(yi.chargeOn)}, when your free Pro ends.</p>` : ""}
+      <ul class="bts-list"><li>Built-in AI, nothing to set up</li><li>Exam Day Forecast, Quiz Me and Teach It Back for every exam</li><li>Edit PDFs and record every lecture</li><li>Every theme and style</li></ul>
+      <p class="mini">Then ${esc(yi.regular)} a year. Cancel any time. Everything you have on Free stays free.</p>
+      <div class="qod-foot"><button type="button" class="btn" data-qod-close>Not Now</button><button type="button" class="btn primary" data-qod-close data-act="plan-open" data-reason="${esc(why)}">See the Offer</button></div>`, "reward bts-pop");
   }
   // The sign-in finished loading and nobody is signed in: forget the account from last time, and that it had Pro, at once
   hook("auth-none", () => {
@@ -889,17 +925,40 @@ window.__sbPlanObj = () => PLAN;
   const quarterlyOn = () => typeof qPrice() === "string" && !!qPrice();
   const cardTrialOk = () => { const e = ent(); return +cfg.prices.checkoutTrialDays > 0 && !(e && (e.trial_until || e.source === "stripe" || e.paidBefore)); };
   const trialDaysShown = () => route() === "store" ? +(cfg.prices.storeTrialDays != null ? cfg.prices.storeTrialDays : cfg.prices.trialDays) || 0 : cardTrialOk() ? +cfg.prices.checkoutTrialDays : 0;
-  /* The yearly plan's first year at a lower price (prices.yearlyIntro, e.g. "$39.99"; the regular price, prices.yearly, renews).
-     Website checkout only, for an account that has never paid by card or in a store: the same rule create-checkout uses to add
-     the Stripe coupon (STRIPE_COUPON_YEARLY_INTRO), so what's shown is what's charged. The store apps show the regular price. */
+  /* Back to school: the yearly plan's first year at a lower price (prices.yearlyIntro, e.g. "$39.99"; the regular price,
+     prices.yearly, renews), during the windows in prices.yearlyIntroWindows (["08-25..09-25", "01-05..02-05"]: month-day, both
+     days included, by the UTC date). Anyone can take it then, on the website checkout; create-checkout checks the same windows
+     the same way before it adds the Stripe coupon (STRIPE_COUPON_YEARLY_INTRO), so what's shown is what's charged. The store
+     apps show the regular price. Returns {price, until (e.g. "Sep 25")} or null. */
+  function introWindow(now){
+    const w = cfg.prices.yearlyIntroWindows; if (!Array.isArray(w)) return null;
+    const d = new Date(now == null ? Date.now() : now), y = d.getUTCFullYear(), md = String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
+    for (const x of w) {
+      const m = /^(\d\d-\d\d)\.\.(\d\d-\d\d)$/.exec(String(x || "")); if (!m) continue;
+      const inside = m[1] <= m[2] ? md >= m[1] && md <= m[2] : md >= m[1] || md <= m[2];   // a window may run over New Year
+      if (inside) return {end: `${m[1] <= m[2] || md < m[1] ? y : y + 1}-${m[2]}`};
+    }
+    return null;
+  }
+  // On free Pro (the free weeks, a code such as a campus card's free month, or a grant) that runs 48 hours or more: taking the
+  // back-to-school offer then is charged only when it ends (create-checkout lockIn, the same rule). Returns that moment, or 0.
+  const onFreePro = () => { const e = ent(); return !!e && !e.codeForever && (trialing(e) || (e.source === "promo" && !!e.pro_until)); };
+  const freeUntil = () => {
+    if (!onFreePro()) return 0;
+    const e = ent(), t = trialing(e) ? ts(e.trial_until) : ts(e.pro_until);
+    return t > now() + 48 * 3600e3 && t < now() + 700 * 864e5 ? t : 0;
+  };
+  const dayOf = t => new Date(t).toLocaleDateString(undefined, {month: "short", day: "numeric"});
   const yearlyIntro = () => {
-    const pi = cfg.prices.yearlyIntro, e = ent(), a = price(pi), b = price(cfg.prices.yearly);
-    if (route() === "store" || typeof pi !== "string" || !pi || !a || !b || a >= b) return "";
-    return e && (e.paidBefore || e.source === "stripe" || e.source === "revenuecat") ? "" : pi;
+    const pi = cfg.prices.yearlyIntro, a = price(pi), b = price(cfg.prices.yearly);
+    if (route() === "store" || typeof pi !== "string" || !pi || !a || !b || a >= b) return null;
+    const w = introWindow(); if (!w) return null;
+    const fu = freeUntil();
+    return {price: pi, regular: cfg.prices.yearly, chargeOn: fu ? dayOf(fu) : "", endsAt: Date.parse(w.end + "T23:59:59Z"), freeEnd: fu, until: new Date(w.end + "T12:00:00Z").toLocaleDateString(undefined, {month: "short", day: "numeric", timeZone: "UTC"})};
   };
   function renewalText(pr, trial){
     const store = route() === "store", t = trialDaysShown(), yi = yearlyIntro();
-    const head = `Studyboard Pro is an auto-renewing subscription: ${pr.monthly} per month${quarterlyOn() ? `, ${qPrice()} every 3 months` : ""} or ${yi ? `${yi} for the first year, then ${pr.yearly} per year` : `${pr.yearly} per year`}${t ? `, after a ${t}-day free trial` : ""}.`;
+    const head = `Studyboard Pro is an auto-renewing subscription: ${pr.monthly} per month${quarterlyOn() ? `, ${qPrice()} every 3 months` : ""} or ${yi ? `${yi.price} for the first year (the back-to-school price, until ${yi.until}${yi.chargeOn ? `; first charged on ${yi.chargeOn}, when your free Pro ends` : ""}), then ${pr.yearly} per year` : `${pr.yearly} per year`}${t ? `, after a ${t}-day free trial` : ""}.`;
     // in the iPhone app for a United States account: the checkout is on the website, said before they tap
     const outside = !store && nativeStore() ? "You'll check out securely on the Studyboard website, and Pro turns on here by itself. " : "";
     const plus = plusOn() ? ` Studyboard Plus is an auto-renewing subscription: ${plusPrice()} per month.` : "";
@@ -908,19 +967,19 @@ window.__sbPlanObj = () => PLAN;
   function priceButtons(){
     if (regionOff()) return `<p class="plan-fine mini">${esc(REGION_OFF_MSG)}</p>`;
     if (nativeBuyOff()) return `<p class="plan-fine mini">Buying Pro in the app isn't available in this build yet.</p>`;
-    const pr = cfg.prices, yi = yearlyIntro(), m = price(pr.monthly), y = price(yi || pr.yearly), qm = quarterlyOn() ? price(qPrice()) : null;
+    const pr = cfg.prices, yi = yearlyIntro(), m = price(pr.monthly), y = price(yi ? yi.price : pr.yearly), qm = quarterlyOn() ? price(qPrice()) : null;
     const save = m && y && y < m * 12 ? Math.round((1 - y / (m * 12)) * 100) : 0;
     const per = (amt, months, s) => amt ? `${String(s).replace(/[\d.,]+/, (amt / months).toFixed(2))} a month` : "";
     const trial = trialDaysShown() ? `${trialDaysShown()}-Day Free Trial` : "";
     // one plan is picked from the start (Yearly, the best value), and one clear button buys it; tapping a tile only picks it
     const ids = ["monthly"].concat(qm ? ["quarterly"] : [], ["yearly"]), pick = ids.includes(P.pick) ? P.pick : "yearly";
-    const NAME = {monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly"}, AMT = {monthly: pr.monthly, quarterly: qPrice(), yearly: yi ? `${yi} for the first year` : pr.yearly};
+    const NAME = {monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly"}, AMT = {monthly: pr.monthly, quarterly: qPrice(), yearly: yi ? `${yi.price} for the first year${yi.chargeOn ? `, charged ${yi.chargeOn}` : ""}` : pr.yearly};
     const tile = (id, cls, inner) => `<button type="button" class="plan-price${cls}" data-act="plan-pick" data-id="${id}" role="radio" aria-checked="${pick === id}">${inner}</button>`;
     return `<div class="plan-prices${qm ? " three" : ""}" role="radiogroup" aria-label="Choose a plan">
         ${tile("monthly", "", `<span class="pp-name">Monthly</span><span class="pp-amt">${esc(pr.monthly)}<small> / month</small></span>${trial ? `<span class="pp-sub">${esc(trial)}</span>` : ""}`)}
         ${qm ? tile("quarterly", "", `<span class="pp-name">Quarterly</span><span class="pp-amt">${esc(qPrice())}<small> / 3 months</small></span><span class="pp-sub">${esc(["Renews every 3 months", trial, "About " + per(qm, 3, qPrice())].filter(Boolean).join(" · "))}</span>`) : ""}
         ${tile("yearly", " best", yi
-          ? `${save ? `<span class="pp-flag">Save ${save}%</span>` : ""}<span class="pp-name">Yearly</span><span class="pp-was"><s aria-label="Regular price ${esc(pr.yearly)} a year">${esc(pr.yearly)}</s> First year</span><span class="pp-amt">${esc(yi)}<small> / first year</small></span><span class="pp-sub">${esc([trial, "Just " + per(y, 12, yi), `then ${pr.yearly} a year`].filter(Boolean).join(" · "))}</span>`
+          ? `<span class="pp-flag">Back to School</span><span class="pp-name">Yearly</span><span class="pp-was"><s aria-label="Regular price ${esc(pr.yearly)} a year">${esc(pr.yearly)}</s> First year, until ${esc(yi.until)}</span><span class="pp-amt">${esc(yi.price)}<small> / first year</small></span><span class="pp-sub">${esc([yi.chargeOn ? `Nothing to pay until ${yi.chargeOn}, when your free Pro ends` : trial, "Just " + per(y, 12, yi.price), `then ${pr.yearly} a year`].filter(Boolean).join(" · "))}</span>`
           : `${save ? `<span class="pp-flag">Save ${save}%</span>` : ""}<span class="pp-name">Yearly</span><span class="pp-amt">${esc(pr.yearly)}<small> / year</small></span><span class="pp-sub">${esc([trial, y && "Just " + per(y, 12, pr.yearly)].filter(Boolean).join(" · "))}</span>`)}
       </div>
       <button type="button" class="btn primary plan-go" data-act="plan-buy" data-id="${pick}">${trial ? "Start Free Trial" : "Get Pro"} · ${esc(NAME[pick])}, ${esc(AMT[pick])}</button>
@@ -1082,13 +1141,13 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
-    limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
     fmtMB
   };
-  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, useRun, refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
+  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, useRun, backToSchool: () => btsTry(), refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
 })();
 
 

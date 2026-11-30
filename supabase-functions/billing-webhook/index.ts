@@ -108,14 +108,15 @@ async function stripeGet(d: Deps, path: string): Promise<any | null> {
 export function priceAllowed(d: Deps, ids: string[], db: Record<string, string> = {}): boolean {
   const list = d.env("STRIPE_PRICE_IDS");
   if (!list.trim()) return true;
-  const allow = new Set([...list.split(","), d.env("STRIPE_PRICE_MONTHLY"), d.env("STRIPE_PRICE_QUARTERLY"), d.env("STRIPE_PRICE_SEMESTER"), d.env("STRIPE_PRICE_YEARLY"), ...plusPrices(d, db)].map(s => s.trim()).filter(Boolean));
+  const allow = new Set([...list.split(","), d.env("STRIPE_PRICE_MONTHLY"), d.env("STRIPE_PRICE_QUARTERLY"), d.env("STRIPE_PRICE_SEMESTER"), d.env("STRIPE_PRICE_YEARLY"), d.env("STRIPE_PRICE_YEARLY_PREV"), ...plusPrices(d, db)].map(s => s.trim()).filter(Boolean));
   return ids.some(id => allow.has(id));
 }
 // How long a plan is: its price id first (STRIPE_PRICE_*), then the length of the period paid for. A store's 3 months can
 // be 89 days, so anything from 80 days up to a year counts as quarterly (the old 4-month semester plan does too)
 export const termFromDays = (days: number): Term | undefined => !(days > 0) ? undefined : days >= 300 ? "yearly" : days >= 80 ? "quarterly" : "monthly";
 export function termOf(d: Deps, priceIds: string[], days: number): Term | undefined {
-  const named: [string, Term][] = [["STRIPE_PRICE_YEARLY", "yearly"], ["STRIPE_PRICE_QUARTERLY", "quarterly"], ["STRIPE_PRICE_SEMESTER", "quarterly"], ["STRIPE_PRICE_MONTHLY", "monthly"], ["STRIPE_PRICE_PLUS", "monthly"]];
+  // STRIPE_PRICE_YEARLY_PREV: the yearly price before the current one ($39.99), still renewing for the people who started on it
+  const named: [string, Term][] = [["STRIPE_PRICE_YEARLY", "yearly"], ["STRIPE_PRICE_YEARLY_PREV", "yearly"], ["STRIPE_PRICE_QUARTERLY", "quarterly"], ["STRIPE_PRICE_SEMESTER", "quarterly"], ["STRIPE_PRICE_MONTHLY", "monthly"], ["STRIPE_PRICE_PLUS", "monthly"]];
   for (const [k, t] of named) { const v = d.env(k).trim(); if (v && priceIds.includes(v)) return t; }
   return termFromDays(days);
 }
