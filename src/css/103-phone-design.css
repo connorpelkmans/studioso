@@ -510,9 +510,10 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .gp-l{display:none}
   #view .gp-s{display:inline}
   #view .gp-hero .gp-sum{grid-column:1 / -1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  #view .gp-hero .gp-tile{min-width:0;padding:7px 10px;border-radius:12px;display:grid;gap:1px}
+  #view .gp-hero .gp-tile{min-width:0;padding:7px 8px;border-radius:12px;display:grid;align-content:start;gap:1px}
   #view .gp-hero .gp-tile .gr-v{font-size:1.15rem;line-height:1.1}
-  #view .gp-hero .gp-tile .gr-k{font-size:.7rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* the short labels are already short: let one wrap on a 360px phone rather than cut "Awaiting mark" to "Awaiting m..." */
+  #view .gp-hero .gp-tile .gr-k{font-size:.7rem;line-height:1.2;overflow-wrap:anywhere}
   #view .gp-gpa{gap:8px;padding:10px 14px}
   #view .gp-g{flex:1 1 0;padding:7px 12px;border-radius:12px}
   #view .gp-g .gr-k{font-size:.72rem}
