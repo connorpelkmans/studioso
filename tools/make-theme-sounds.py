@@ -3,7 +3,8 @@
 themes (sounds/fw-launch1-2, fw-pop1-3, confetti), from public-domain (CC0) recordings plus a few instruments made here.
 
     python3 tools/make-theme-sounds.py              (all of them)
-    python3 tools/make-theme-sounds.py ocean neon   (some; "fireworks" builds the plain themes' sounds)
+    python3 tools/make-theme-sounds.py ocean neon   (some; "fireworks" the plain themes' sounds, "ev" the animations' events,
+                                                     "companion" the companion's taps)
 
 It shares tools/make-sounds.py's building blocks (download, cut, tune, EQ, room, levels) and its sources, plus the recordings
 listed in BSB_IDS below and Kenney's RPG Audio pack (OpenGameArt, CC0). sounds/CREDITS.md says which recording went where.
@@ -390,6 +391,19 @@ def _(k): return one(bubble([500, 650, 800][k]))
 @ev("dip", 1, -25)
 def _(k): return one(hit("1529", length=0.5, hp=250, r=0.9))
 
+# ---------- the companion (sounds/comp-*): quiet, because it's played with over and over ----------
+def companion():
+    # a tap: a muted kalimba pluck with the faintest wooden tick, four pitches of one chord so a run of taps never repeats one note
+    for k, n in enumerate([72, 76, 79, 74]):
+        m = Mix(0.7); m.add(nrm(filt(mbira(n, 0.35), "lowpass", 2600, 2)), 0.0, 0, 0); m.add(hit("2268", length=0.05, r=1.25, lp=4000), 0.0, -16, 0)
+        finish(f"comp-tap{k + 1}", mellow(verb(m.st(), -18, 0.6, 4500), -24), -31, win=0.05, tame=(6, 4))
+    # five taps, hearts: a short warm run on the music box with a faint chime
+    m = Mix(1.6); arp(m, [76, 79, 84], 0.0, 0.07, -4, 0.8, spread=0.4); m.add(chimes(0.1, 0.9, "2087"), 0.12, -24, 0.3)
+    finish("comp-loved", mellow(verb(m.st(), -15, 1.0, 5000), -24), -27, tame=(6, 4))
+    # picked up: a soft brush of air; set down: a gentle, padded landing (Kenney dropLeather, dulled)
+    m = Mix(0.5); m.add(whoosh(0.22, 400, 1400, 1.4, 0.4), 0.0, 0, 0); finish("comp-lift", mellow(m.st(), -26), -34, win=0.05)
+    m = Mix(0.6); m.add(ken("dropLeather", length=0.25, lp=1800, r=1.15), 0.0, 0, 0); finish("comp-drop", mellow(verb(m.st(), -20, 0.4, 3000), -26), -31, win=0.05)
+
 # ---------- one recipe per theme ----------
 T = {}
 def theme(fn): T[fn.__name__.rstrip("_")] = fn; return fn
@@ -767,6 +781,7 @@ if __name__ == "__main__":
     ms.fetch_sources()
     only = sys.argv[1:]; FAILED = []
     if not only or "fireworks" in only: rng = np.random.default_rng(7); fireworks()
+    if not only or "companion" in only: rng = np.random.default_rng(13); companion()
     if not only or "ev" in only or any(k in EV for k in only): rng = np.random.default_rng(11); build_events(only)
     for k, f in T.items():
         if only and k not in only: continue

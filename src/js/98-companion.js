@@ -1723,6 +1723,8 @@
 
   /* Reactions */
   let taps = [], lastCheer = 0, lastIdea = 0;
+  // its sounds when played with: soft and short, on the moment it reacts (the Sound Effects setting and volume apply)
+  const touchSnd = n => { try { if (window.SBSFX) SBSFX.play(n); } catch (e) {} };
   function react(){
     if (!act) return;
     noteInput();
@@ -1730,6 +1732,7 @@
     const now = Date.now();
     taps = taps.filter(t => now - t < 5000); taps.push(now);
     if (taps.length >= 5) { taps = []; loved(); return; }
+    touchSnd("compTap");
     BR.taps++;
     hold(1600);
     const wasMood = mood;
@@ -1748,6 +1751,7 @@
     later(() => { if (!act) return; act.eyes(mood === "doze" ? "sleepy" : "open"); act.mouth(mood === "doze" ? "sleepy" : "neutral"); }, 1300);
   }
   function loved(){
+    touchSnd("compLoved");
     hold(2600);
     act.eyes("happy"); act.mouth("smile");
     box.classList.add("cp-loved");
@@ -2448,6 +2452,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     box.classList.remove("cp-duck", "cp-plop"); box.classList.add("cp-drag");
     document.documentElement.classList.add("cp-grabbing"); document.documentElement.classList.remove("cp-hover");
     act.eyes("open"); act.mouth("open"); act.look(0, 0.4);
+    touchSnd("compLift");
   }
   function dragTo(e){
     const d = press.drag; d.ev = {x: e.clientX, y: e.clientY};
@@ -2490,8 +2495,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         {transform: "none", transformOrigin: o}
       ], {duration: ms + 380});
       a.onfinish = a.oncancel = () => { if (box) box.classList.remove("cp-plop"); later(settle, 250); };
-      later(() => { const feet = y + px * 0.92; puff(x + px * 0.28, feet); puff(x + px * 0.72, feet); }, ms);
-    } else settle();
+      later(() => { const feet = y + px * 0.92; puff(x + px * 0.28, feet); puff(x + px * 0.72, feet); touchSnd("compDrop"); }, ms);
+    } else { settle(); touchSnd("compDrop"); }
     act.eyes("happy"); act.mouth("smile");
     later(() => { if (act && !press) { act.eyes("open"); if (mood === "idle") act.mouth("neutral"); } }, ms + 900);
     fitHitSoon();

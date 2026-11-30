@@ -25,7 +25,7 @@ OPTIONAL.push("./vendor/katex-0.18.11/katex.min.js", "./vendor/katex-0.18.11/con
   ...["Main-Regular", "Main-Bold", "Main-Italic", "Math-Italic", "Size1-Regular", "Size2-Regular", "Size3-Regular", "Size4-Regular", "AMS-Regular"].map(f => `./vendor/katex-0.18.11/fonts/KaTeX_${f}.woff2`));
 // Sound effects and Focus timer alarms (sounds/), so they play offline (each theme's own completion sound, sounds/theme/, is kept
 // once loaded: the app loads the one for the theme being worn)
-OPTIONAL.push(...["alarm-bell", "alarm-bowl", "alarm-chime", "alarm-clock", "alarm-gentle", "alarm-musicbox", "alarm-windchimes", "buy", "chest-common", "chest-exotic", "chest-legendary", "chest-rare", "chest-uncommon", "coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "wrong", "present", "ready", "reveal1", "reveal2", "reveal3", "reward1", "reward2", "reward3", "streak", "unwrap", "fw-launch1", "fw-launch2", "fw-pop1", "fw-pop2", "fw-pop3", "confetti"].map(n => `./sounds/${n}.mp3`));
+OPTIONAL.push(...["alarm-bell", "alarm-bowl", "alarm-chime", "alarm-clock", "alarm-gentle", "alarm-musicbox", "alarm-windchimes", "buy", "chest-common", "chest-exotic", "chest-legendary", "chest-rare", "chest-uncommon", "coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "wrong", "present", "ready", "reveal1", "reveal2", "reveal3", "reward1", "reward2", "reward3", "streak", "unwrap", "fw-launch1", "fw-launch2", "fw-pop1", "fw-pop2", "fw-pop3", "confetti", "comp-tap1", "comp-tap2", "comp-tap3", "comp-tap4", "comp-loved", "comp-lift", "comp-drop"].map(n => `./sounds/${n}.mp3`));
 // Same-origin vendored libraries and fonts are precached
 const LIB_HOSTS = ["cdn.jsdelivr.net"];
 

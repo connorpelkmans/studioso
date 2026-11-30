@@ -178,6 +178,11 @@ const SFX = (() => {
     confetti: () => [["confetti"]],
     // a task done on a theme with its own animation: that theme's sound (sounds/theme/<id>.mp3, made to match it)
     theme: x => [["theme/" + x.id]],
+    // the companion, played with: a tap (four notes of one chord, taken in turn), five taps (hearts), picked up, set down
+    compTap: () => [["comp-tap" + (1 + (lastTap = (lastTap + 1 + Math.floor(Math.random() * 2)) % 4)), 0, 1, 1 + (Math.random() - 0.5) * 0.02]],
+    compLoved: () => [["comp-loved"]],
+    compLift: () => [["comp-lift"]],
+    compDrop: () => [["comp-drop"]],
     // one event in a theme's animation (a kernel popping, a ball bouncing, a firework bursting), played on the frame it happens:
     // {n: its sound, i: which take (they come in a few), v: how hard (0-1), x: where across the screen (0-1)}
     ev: x => { const k = EVN[x.n] || 1, i = Math.abs(Math.round(x.i || 0)) % k;
@@ -197,9 +202,9 @@ const SFX = (() => {
   // a task is done
   const skin = () => document.documentElement.dataset.skin || "";
   const loadTheme = () => { const id = skin(); if (hasTheme(id) && on()) load("theme/" + id); };
-  let lastCoin = 0;
+  let lastCoin = 0, lastTap = 0;
   const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "wrong", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
-    "reveal1", "reveal2", "reveal3", "ready", "fw-launch1", "fw-launch2", "fw-pop1", "fw-pop2", "fw-pop3", "confetti"].concat(RARE.map(r => "chest-" + r));
+    "reveal1", "reveal2", "reveal3", "ready", "fw-launch1", "fw-launch2", "fw-pop1", "fw-pop2", "fw-pop3", "confetti", "comp-tap1", "comp-tap2", "comp-tap3", "comp-tap4", "comp-loved", "comp-lift", "comp-drop"].concat(RARE.map(r => "chest-" + r));
   let warmed = false;
   const warm = () => { if (warmed) return; warmed = true; loadTheme(); FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
   try { new MutationObserver(() => { if (warmed) loadTheme(); }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-skin"]}); } catch (e) {}
@@ -229,7 +234,7 @@ const SFX = (() => {
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04};
+  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04, compTap: 0.3, compLoved: 1.5, compLift: 0.4, compDrop: 0.4};
   function play(name, opts){
     try {
       if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;

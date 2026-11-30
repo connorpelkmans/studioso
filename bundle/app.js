@@ -14100,6 +14100,11 @@ const SFX = (() => {
     confetti: () => [["confetti"]],
     // a task done on a theme with its own animation: that theme's sound (sounds/theme/<id>.mp3, made to match it)
     theme: x => [["theme/" + x.id]],
+    // the companion, played with: a tap (four notes of one chord, taken in turn), five taps (hearts), picked up, set down
+    compTap: () => [["comp-tap" + (1 + (lastTap = (lastTap + 1 + Math.floor(Math.random() * 2)) % 4)), 0, 1, 1 + (Math.random() - 0.5) * 0.02]],
+    compLoved: () => [["comp-loved"]],
+    compLift: () => [["comp-lift"]],
+    compDrop: () => [["comp-drop"]],
     // one event in a theme's animation (a kernel popping, a ball bouncing, a firework bursting), played on the frame it happens:
     // {n: its sound, i: which take (they come in a few), v: how hard (0-1), x: where across the screen (0-1)}
     ev: x => { const k = EVN[x.n] || 1, i = Math.abs(Math.round(x.i || 0)) % k;
@@ -14119,9 +14124,9 @@ const SFX = (() => {
   // a task is done
   const skin = () => document.documentElement.dataset.skin || "";
   const loadTheme = () => { const id = skin(); if (hasTheme(id) && on()) load("theme/" + id); };
-  let lastCoin = 0;
+  let lastCoin = 0, lastTap = 0;
   const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "wrong", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
-    "reveal1", "reveal2", "reveal3", "ready", "fw-launch1", "fw-launch2", "fw-pop1", "fw-pop2", "fw-pop3", "confetti"].concat(RARE.map(r => "chest-" + r));
+    "reveal1", "reveal2", "reveal3", "ready", "fw-launch1", "fw-launch2", "fw-pop1", "fw-pop2", "fw-pop3", "confetti", "comp-tap1", "comp-tap2", "comp-tap3", "comp-tap4", "comp-loved", "comp-lift", "comp-drop"].concat(RARE.map(r => "chest-" + r));
   let warmed = false;
   const warm = () => { if (warmed) return; warmed = true; loadTheme(); FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
   try { new MutationObserver(() => { if (warmed) loadTheme(); }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-skin"]}); } catch (e) {}
@@ -14151,7 +14156,7 @@ const SFX = (() => {
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04};
+  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04, compTap: 0.3, compLoved: 1.5, compLift: 0.4, compDrop: 0.4};
   function play(name, opts){
     try {
       if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;
@@ -78032,6 +78037,8 @@ var COMP_ACC_MORE = K => {
 
   /* Reactions */
   let taps = [], lastCheer = 0, lastIdea = 0;
+  // its sounds when played with: soft and short, on the moment it reacts (the Sound Effects setting and volume apply)
+  const touchSnd = n => { try { if (window.SBSFX) SBSFX.play(n); } catch (e) {} };
   function react(){
     if (!act) return;
     noteInput();
@@ -78039,6 +78046,7 @@ var COMP_ACC_MORE = K => {
     const now = Date.now();
     taps = taps.filter(t => now - t < 5000); taps.push(now);
     if (taps.length >= 5) { taps = []; loved(); return; }
+    touchSnd("compTap");
     BR.taps++;
     hold(1600);
     const wasMood = mood;
@@ -78057,6 +78065,7 @@ var COMP_ACC_MORE = K => {
     later(() => { if (!act) return; act.eyes(mood === "doze" ? "sleepy" : "open"); act.mouth(mood === "doze" ? "sleepy" : "neutral"); }, 1300);
   }
   function loved(){
+    touchSnd("compLoved");
     hold(2600);
     act.eyes("happy"); act.mouth("smile");
     box.classList.add("cp-loved");
@@ -78757,6 +78766,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     box.classList.remove("cp-duck", "cp-plop"); box.classList.add("cp-drag");
     document.documentElement.classList.add("cp-grabbing"); document.documentElement.classList.remove("cp-hover");
     act.eyes("open"); act.mouth("open"); act.look(0, 0.4);
+    touchSnd("compLift");
   }
   function dragTo(e){
     const d = press.drag; d.ev = {x: e.clientX, y: e.clientY};
@@ -78799,8 +78809,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         {transform: "none", transformOrigin: o}
       ], {duration: ms + 380});
       a.onfinish = a.oncancel = () => { if (box) box.classList.remove("cp-plop"); later(settle, 250); };
-      later(() => { const feet = y + px * 0.92; puff(x + px * 0.28, feet); puff(x + px * 0.72, feet); }, ms);
-    } else settle();
+      later(() => { const feet = y + px * 0.92; puff(x + px * 0.28, feet); puff(x + px * 0.72, feet); touchSnd("compDrop"); }, ms);
+    } else { settle(); touchSnd("compDrop"); }
     act.eyes("happy"); act.mouth("smile");
     later(() => { if (act && !press) { act.eyes("open"); if (mood === "idle") act.mouth("neutral"); } }, ms + 900);
     fitHitSoon();
