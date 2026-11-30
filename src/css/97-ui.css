@@ -27,6 +27,8 @@
 .us-pane .menu-list > button{width:100%;border-radius:0;padding-inline:8px;transition:background .15s}
 .us-pane .menu-list > button:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .us-pane .menu-list > .cap-row{padding-inline:8px}
+/* a Try It link in a row's explanation (Sound Effects, Haptic Feedback) is a link in the text, not a menu row with its own divider */
+.menu-list .cap-row .sub button.link-btn{display:inline;padding:2px 0;border:0;font-size:inherit;min-height:0;width:auto}
 .us-pane .menu-list > :last-child{border-bottom:0}
 .us-pane .us-danger{margin-top:14px;border-top:1px solid var(--line)}
 .us-subs{display:flex;gap:4px;padding:4px;margin:0 0 10px;background:var(--soft);border:1px solid var(--line);border-radius:12px;overflow-x:auto;scrollbar-width:none}
