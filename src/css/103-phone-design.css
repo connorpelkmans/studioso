@@ -6,14 +6,14 @@
 .sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink) 45%,transparent);opacity:.55;transition:opacity .12s ease-out .14s}
 .acc-s{display:none}
 @media (prefers-reduced-motion:reduce){.check.sb-pop{animation:none}.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){transition:none}}
-/* The toast looks the same at every size (a tick for something done, a boxed Undo); only where it sits changes */
-:root{--toast-bg:var(--spine);--toast-ink:#fff}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--toast-bg:color-mix(in srgb,var(--surface) 82%,#fff)}}
-:root[data-theme="dark"]{--toast-bg:color-mix(in srgb,var(--surface) 82%,#fff)}
+/* The toast looks the same at every size (a tick for something done, a boxed Undo); only where it sits changes.
+   It takes the theme's colours: the side menu's colour tinted with the theme's accent, and its buttons in that accent (a fixed yellow
+   and, in dark mode, a flat grey used to sit apart from every theme) */
+:root{--toast-bg:color-mix(in srgb,var(--accent) 22%,var(--spine));--toast-ink:#fff;--toast-btn:color-mix(in srgb,var(--accent) 18%,#fff)}
 #toast.toast{align-items:center;border-radius:16px;background:var(--toast-bg);color:var(--toast-ink);box-shadow:0 12px 30px -8px rgba(8,20,50,.45),0 0 0 1px color-mix(in srgb,#fff 8%,transparent)}
 #toast.toast-done::before{content:"";flex:none;width:26px;height:26px;border-radius:50%;background:var(--leaf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/15px no-repeat}
-#toast.toast button:not(.toast-x){flex:none;min-height:40px;padding:0 12px;border-radius:10px;color:#FFE45C;font-weight:800}
-#toast.toast #toastUndo{margin-left:auto;background:color-mix(in srgb,#000 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 16%,transparent)}
+#toast.toast button:not(.toast-x){flex:none;min-height:40px;padding:0 12px;border-radius:10px;color:var(--toast-btn);font-weight:800}
+#toast.toast #toastUndo{margin-left:auto;color:#fff;background:color-mix(in srgb,var(--accent) 45%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 22%,transparent)}
 #toast.toast .toast-x{color:#fff}
 #toast.toast.toast-err{box-shadow:0 0 0 2px var(--late),0 12px 30px -8px rgba(8,20,50,.45)}
 @media (max-width:639px){
