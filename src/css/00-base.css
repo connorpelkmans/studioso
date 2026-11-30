@@ -1642,6 +1642,7 @@ html .btn.primary:has(.ai-ic):disabled{opacity:.55}
 .ai-tier-bar{display:block}
 .ai-tier-bar.sm{height:6px}
 .ai-tier-soon{color:var(--muted)}
+.ai-tier-src{display:block;margin-top:8px;font-size:.78rem;line-height:1.4;color:var(--muted)}
 .ai-tier-incl{margin:0;font-weight:700}
 .btn.ai-tier-get{justify-self:start;background:linear-gradient(135deg,#FFB443,#FF5C8A) border-box;border-color:transparent;color:#fff;font-weight:700}
 .btn.ai-tier-get:hover{filter:brightness(1.06)}
@@ -1833,6 +1834,7 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 .pp-fc-why{margin:0;font-size:.9rem;color:var(--muted)}
 .pp-fc-tip{margin:0;padding:8px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font-size:.92rem}
 .pp-fc-next{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0}
+.pp-fc-btns{display:flex;gap:8px;flex-wrap:wrap}
 .pp-fc-next > span{flex:1;min-width:10em}
 .pp-bar.big{height:12px}
 /* Exam Prep: plan it for me, or make my own */
@@ -2535,6 +2537,8 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .qod{width:min(440px,100%);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 60px rgba(8,20,50,.3);padding:26px 26px 20px;text-align:center;transform:translateY(10px) scale(.98);transition:transform .3s cubic-bezier(.2,.9,.3,1.2)}
 .qod-wrap.in .qod{transform:none}
 .qod-eyebrow{font:700 .72rem/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.bts-pop .bts-was{color:var(--muted);font-weight:600;margin-right:4px}
+.bts-pop .bts-list{margin:4px 0 0;padding-left:1.2em;display:grid;gap:4px;text-align:left;font-size:.95rem}
 .qod h2{margin:10px 0 8px;font:700 1.4rem/1.2 var(--display)}
 .qod-q{font:600 1.28rem/1.4 var(--display);margin:14px 0 6px;text-wrap:balance}
 .qod-who{margin:0 0 10px;color:var(--muted);font-size:.9rem}

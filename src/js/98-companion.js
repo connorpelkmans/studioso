@@ -670,6 +670,7 @@
   // A sheet open over the page covers the companion, so nothing can be under its tap area until it closes
   // (closing checks again). Skipping it keeps a long list in a sheet, like the Style Shop's companions, smooth.
   const sheetOver = () => { try { return !!document.querySelector("dialog:modal"); } catch (e) { return !!(dlg && dlg.open); } };
+  let userSpot = null;
   function fitHit(){
     try {
       if (!box || box.hidden || sheetOver()) return;
@@ -680,6 +681,8 @@
       const hits = controlRects().filter(c => c.left < base.r && c.right > base.l && c.top < base.b && c.bottom > base.t);
       box.dataset.over = hits.length ? "1" : "";
       if (!hits.length) return;
+      // where the student dropped it by hand, all of it can be tapped and picked up again, even in front of a button
+      if (userSpot && +box.dataset.x === userSpot.x && +box.dataset.y === userSpot.y) return;
       let free = [base];
       hits.forEach(c => {
         const next = [];
@@ -880,14 +883,21 @@
     return Math.round(u / VB * px);
   }
   let spotKind = "", spotSig = "";
-  // Where the student dragged it and let go (style pixels): it stays there on every page until dragged again
-  let dropAt = null;
   // where it may be carried and dropped: on screen, with clear room beside the side menu (lifted and swaying, it reaches a
   // little wider than when it stands)
   function dropRange(px, fresh){
     const rg = range(px, fresh), g = geometry(), m = Math.round(px * 0.12) + 4;
     if (g.side) rg.L += m;
     if (g.sideR !== Infinity) rg.R -= m;
+    // with a gap between the side menu and the page wide enough for it, its own spot there (candidates()) is as far as it goes
+    try {
+      const v = g.sideNav && document.getElementById("view"), e = vext || measureArt() || DEF_ART;
+      if (v) {
+        const vr = v.getBoundingClientRect(), artW = px * (e.r - e.l);
+        if (!g.rtl && vr.left - g.side >= artW + 8) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(range(px).L, Math.round((g.side + vr.left) / 2 - px * (e.l + e.r) / 2)));
+        if (g.rtl && g.sideR - vr.right >= artW + 8) rg.R = Math.max(Math.min(rg.L, rg.R), Math.min(range(px).R, Math.round((vr.right + g.sideR) / 2 - px * (e.l + e.r) / 2)));
+      }
+    } catch (err) {}
     return rg;
   }
   // fresh: choose from scratch (a new page)
@@ -911,8 +921,6 @@
     const px = sizePx(cur), f = fabRect();
     { const sl = slotSpot(px); if (sl) return Object.assign({px}, sl, {fab: f}); }
     { const dk = dockSpot(px); if (dk) return Object.assign({px}, dk, {fab: f}); }
-    // Dropped somewhere by hand: it stays there (kept inside the screen and clear of the side menu as the window changes)
-    if (dropAt) { const rg = dropRange(px); return {left: Math.round(Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, dropAt.left))), top: Math.round(Math.min(Math.max(rg.T, rg.B), Math.max(rg.T, dropAt.top))), kind: "drop", px, fab: f}; }
     // Short desktop windows (200% zoom): the Add button sits in the header row there, so its corner at the bottom right stays
     // Mochi's home, the place it always stood beside that button, rather than wandering onto the page
     if (!phone() && window.matchMedia && matchMedia("(max-height:600px)").matches) { const rg = range(px); return {left: Math.round(Math.max(rg.L, rg.R)), top: Math.round(Math.max(rg.T, rg.B)), kind: "corner", px, fab: f}; }
@@ -1142,7 +1150,7 @@
     if (!phone() && box.dataset.x && document.querySelector("dialog[open]")) return;
     const s = choose(!!fresh);
     const prevKind = box.dataset.spot || "";
-    const still1 = prevKind === s.kind && ((phone() && (s.kind === "pin" || s.kind === "dock")) || s.kind === "slot" || s.kind === "drop") && !travelAnim && !glideAnim;
+    const still1 = prevKind === s.kind && ((phone() && (s.kind === "pin" || s.kind === "dock")) || s.kind === "slot") && !travelAnim && !glideAnim;
     home = s.kind === "home" || !box.dataset.x ? "fab" : s.kind;
     spotKind = s.kind;
     document.body.classList.toggle("cp-docked", s.kind === "dock");
@@ -1159,7 +1167,7 @@
     if (still1) {
       box.style.cssText = `left:${s.left}px;top:${s.top}px;width:${s.px}px;height:${s.px}px`;
       box.dataset.x = s.left; box.dataset.y = s.top; box.dataset.px = s.px; box.dataset.spot = s.kind; homeSig = sig;
-      if (s.kind === "pin" || s.kind === "dock" || s.kind === "drop") { clamp("place"); fitHitSoon(); }
+      if (s.kind === "pin" || s.kind === "dock") { clamp("place"); fitHitSoon(); }
       return;
     }
     if (sig === homeSig) {
@@ -2454,32 +2462,38 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       if (!still()) box.style.setProperty("--cp-tilt", f1(Math.max(-14, Math.min(14, d.vx * 1.2))) + "deg");
     });
   }
+  // Let go: it falls straight down to the floor it always stands on (level with the Add button), where it was let go across the
+  // screen, and from there it's placed as usual: a new page moves it out of the way if its spot would cover something
   function dragDrop(p){
     const d = p.drag; if (d.raf) cancelAnimationFrame(d.raf);
     suppressUntil = performance.now() + 400;
     document.documentElement.classList.remove("cp-grabbing");
-    const px = +box.dataset.px || sizePx(cur), x = Math.round(parseFloat(box.style.left) || 0), y = Math.round(parseFloat(box.style.top) || 0);
-    dropAt = {left: x, top: y};
+    const px = +box.dataset.px || sizePx(cur), f = fabRect(), rg = range(px, true), dr = dropRange(px, true);
+    const y0 = parseFloat(box.style.top) || 0;
+    const x = Math.round(Math.min(Math.max(dr.L, dr.R), Math.max(dr.L, parseFloat(box.style.left) || 0)));
+    const y = Math.round(Math.min(f.bottom - px * (112 / 120), Math.max(rg.T, rg.B)));
     box.classList.remove("cp-drag"); box.style.removeProperty("--cp-tilt");
-    busyUntil = performance.now() + 900;
-    // it settles where it was let go
-    box.style.left = x + "px"; box.style.top = y + "px"; box.dataset.x = x; box.dataset.y = y; box.dataset.spot = "drop"; spotKind = "drop";
+    const fall = Math.max(0, y - y0), ms = Math.round(Math.min(650, 160 + Math.sqrt(fall) * 22));
+    busyUntil = performance.now() + ms + 600;
+    box.style.left = x + "px"; box.style.top = y + "px"; box.dataset.x = x; box.dataset.y = y; box.dataset.spot = "ground"; spotKind = "ground";
     homeSig = [x, y, px].join(",");
-    passCacheReset(); place(false);
+    // once it has landed: the usual placement (it steps aside if where it landed covers something)
+    const settle = () => { if (!box || press) return; passCacheReset(); place(false); userSpot = +box.dataset.x === x && +box.dataset.y === y ? {x, y} : null; fitHitSoon(); };
     if (!still() && !document.hidden && box.animate) {
       box.classList.add("cp-plop");
-      const o = "50% 93%", a = box.animate([
-        {transform: "translateY(-14px) scale(1.06)", transformOrigin: o},
-        {transform: "translateY(0) scale(1.16,.82)", transformOrigin: o, offset: 0.4, easing: "ease-out"},
-        {transform: "translateY(-6px) scale(.95,1.06)", transformOrigin: o, offset: 0.68, easing: "ease-in"},
-        {transform: "translateY(0) scale(1.03,.97)", transformOrigin: o, offset: 0.86},
+      const o = "50% 93%", up = -(y - y0) - 14, land = ms / (ms + 380);
+      const a = box.animate([
+        {transform: `translateY(${f1(up)}px) scale(1.06)`, transformOrigin: o, easing: "cubic-bezier(.45,0,.9,.6)"},
+        {transform: "translateY(0) scale(1.16,.82)", transformOrigin: o, offset: land, easing: "ease-out"},
+        {transform: "translateY(-6px) scale(.95,1.06)", transformOrigin: o, offset: land + (1 - land) * 0.5, easing: "ease-in"},
+        {transform: "translateY(0) scale(1.03,.97)", transformOrigin: o, offset: land + (1 - land) * 0.8},
         {transform: "none", transformOrigin: o}
-      ], {duration: 520, easing: "ease-in"});
-      a.onfinish = a.oncancel = () => { if (box) box.classList.remove("cp-plop"); };
-      later(() => { const feet = y + px * 0.92; puff(x + px * 0.28, feet); puff(x + px * 0.72, feet); }, 200);
-    }
+      ], {duration: ms + 380});
+      a.onfinish = a.oncancel = () => { if (box) box.classList.remove("cp-plop"); later(settle, 250); };
+      later(() => { const feet = y + px * 0.92; puff(x + px * 0.28, feet); puff(x + px * 0.72, feet); }, ms);
+    } else settle();
     act.eyes("happy"); act.mouth("smile");
-    later(() => { if (act && !press) { act.eyes("open"); if (mood === "idle") act.mouth("neutral"); } }, 900);
+    later(() => { if (act && !press) { act.eyes("open"); if (mood === "idle") act.mouth("neutral"); } }, ms + 900);
     fitHitSoon();
   }
   document.addEventListener("pointerdown", e => {
@@ -2557,7 +2571,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   const roamDue = chance => Date.now() - lastRoam > 4 * 60000 && Math.random() < chance;
   // A stroll on its own every 12 to 25 minutes while you're around
   setInterval(() => {
-    if (!box || box.hidden || document.hidden || !isOn() || Date.now() < nextRoam || (dlg && dlg.open) || travelAnim || press || dropAt || phone() || staysPut()) return;
+    if (!box || box.hidden || document.hidden || !isOn() || Date.now() < nextRoam || (dlg && dlg.open) || travelAnim || press || phone() || staysPut()) return;
     if (typeof pomo !== "undefined" && pomo && pomo.running) return;
     if (Date.now() - BR.input < 8000) return;
     nextRoam = Date.now() + rand(12, 25) * 60000; lastRoam = Date.now();

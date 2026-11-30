@@ -12,6 +12,15 @@ var SBPRO = null;
   const NEXT = ico('<path d="M9 6l6 6-6 6"/>');
   const STAR = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2.5l2.8 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.8 3.3 1.3-6.5L2.6 9.3l6.6-.8z" fill="#FFB443"/></svg>';
   const plural = (n, one, many) => `${SBI18N.fmtN(n)} ${n === 1 ? one : many || one + "s"}`;
+  /* Peeks: on the free plan, some Pro cards are drawn from the student's own data and shown blurred, under one line saying
+     what's there and a button to the Pro sheet. Nothing is made up: it's the real card. The blurred part is inert and hidden
+     from screen readers (no tabbing into it, selecting it or hearing it read), and the line never gives the numbers away.
+     o.say: the line; o.why: the Pro sheet's reason; o.btn: the button's label (false: no button, e.g. when the sheet has one) */
+  function peek(inner, o){
+    o = o || {};
+    const btn = o.btn === false ? "" : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(o.why || "")}">${esc(o.btn || "See It With Pro")}</button>`;
+    return `<div class="pro-peek${o.cls ? " " + o.cls : ""}"><div class="pro-peek-in" inert aria-hidden="true">${inner}</div><div class="pro-peek-cta">${o.say ? `<p>${esc(o.say)}</p>` : ""}${btn}</div></div>`;
+  }
 
   /* Logs */
   const focusLog = () => Array.isArray(S().focusLog) ? S().focusLog.filter(x => x && isDate(x.d) && Number(x.m) > 0) : [];
@@ -146,12 +155,13 @@ var SBPRO = null;
     // the Study Heatmap (free, 99-heatmap.js) sits right after it, in both periods
     const heat = typeof SBHEAT !== "undefined" ? SBHEAT.insightsHtml() : "";
     if (preview) {
-      // free plan: the first card is real, from the student's own planner; the others say what they'd show, with nothing made up
-      const lockSec = (title, what) => `<section class="pro-card pro-lockcard"><h3>${esc(title)} ${PRO_BADGE}</h3><p class="mini">${esc(what)}</p></section>`;
+      // free plan: the first card is real, from the student's own planner. The others are the student's real cards, blurred,
+      // once there's enough to show (a peek); before that they say what they'd show, with nothing made up
+      const lockSec = (title, what, body, say) => `<section class="pro-card pro-lockcard${body ? " pro-peekcard" : ""}"><h3>${esc(title)} ${PRO_BADGE}</h3>${body ? peek(body, {say, btn: false}) : `<p class="mini">${esc(what)}</p>`}</section>`;
       return sec("Study Time and Grades", study) + garden + heat
-        + lockSec("When You Focus Best", "Which part of the day your Focus sessions last longest, day by day.")
-        + lockSec("Exam Prep Follow-Through", "How many of your exam prep sessions you've done so far, and the topics still marked shaky.")
-        + lockSec("Finishing Early", "How many days before the due date you usually finish, and anything that slipped past it.")
+        + lockSec("When You Focus Best", "Which part of the day your Focus sessions last longest, day by day.", I.logN >= 5 ? heatTxt : "", `Worked out from your ${plural(I.logN, "Focus session")}.`)
+        + lockSec("Exam Prep Follow-Through", "How many of your exam prep sessions you've done so far, and the topics still marked shaky.", I.prep ? prep : "", I.prep ? `How your prep for ${I.prep.ex.title} is going.` : "")
+        + lockSec("Finishing Early", "How many days before the due date you usually finish, and anything that slipped past it.", I.early ? early : "", I.early ? `Worked out from ${plural(I.early.n, "finished assignment")}.` : "")
         + `<button type="button" class="btn pro-ins-go" data-act="pro-ins-pro">See Every Insight With Pro</button>`;
     }
     return sec("Study Time and Grades", study) + garden + heat + sec("When You Focus Best", heatTxt) + sec("Exam Prep Follow-Through", prep) + sec("Finishing Early", early);
@@ -180,7 +190,7 @@ var SBPRO = null;
     return `<section class="wkr-sec pro-ins-card"><h3>This Week's Insight${tagPro() ? " " + PRO_BADGE : ""}</h3><p style="margin:0">${esc(line || "Not much to go on this week yet. Insights fill in as you focus, finish tasks and get grades back.")}</p><button type="button" class="pro-linkrow" data-act="pro-ins-open"><span>See All Insights</span><span class="spacer"></span>${NEXT}</button></section>`;
   }
 
-  /* Term Recap */
+  /* Term Recap (free on every plan; shared images say "Made with Studyboard") */
   function recapTerm(){
     const today = todayISO(), sc = S().scrap;
     const past = sc && Array.isArray(sc.past) ? sc.past[0] : null;
@@ -233,7 +243,6 @@ var SBPRO = null;
   }
   const seenRecap = () => Array.isArray(S().recapSeen) ? S().recapSeen : [];
   function todayHtml(){
-    if (locked()) return "";
     const T = recapTerm(); if (!T || seenRecap().includes(T.key)) return "";
     if (slidesFor(T).length < 2) return "";
     return `<div class="pro-recap-card"><span class="prc-ic">${STAR}</span><span class="prc-t"><b>Your ${esc(T.name)} term, wrapped</b><span>A few cards. About a minute.</span></span><button type="button" class="btn small" data-act="pro-recap-open">Open</button><button type="button" class="prc-x" data-act="pro-recap-hide" aria-label="Hide the term recap">${CLOSE}</button></div>`;
@@ -242,9 +251,9 @@ var SBPRO = null;
   let RC = null;
   function openRecap(T){
     T = T || recapTerm() || (S().recapLast && S().recapLast.from ? S().recapLast : null);
-    if (locked()) { proSheet("Term Recap is part of Studyboard Pro."); return; }
     if (!T) { toast("Your term recap appears here when a term ends."); return; }
     const slides = slidesFor(T); if (slides.length < 2) { toast("Not enough happened this term for a recap yet."); return; }
+    // free on every plan: the recap is shared as images marked "Made with Studyboard"
     RC = {T, slides, i: 0};
     markSeen(T.key); setS({recapLast: {key: T.key, from: T.from, to: T.to, name: T.name}});
     openSheet(`<div class="sheet pro-recap">${head(`${T.name}, Wrapped`)}<div class="sheet-body pro-recap-body"></div><div class="sheet-foot"><button type="button" class="btn" data-act="pro-recap-img">Save as Image</button><span class="spacer"></span><button type="button" class="btn" data-act="pro-recap-step" data-id="-1" id="proRcBack">Back</button><button type="button" class="btn primary" data-act="pro-recap-step" data-id="1" id="proRcNext">Next</button></div></div>`);
@@ -255,7 +264,8 @@ var SBPRO = null;
     const b = dlg.querySelector(".pro-recap-body"); if (!b || !RC) return;
     const s = RC.slides[RC.i];
     b.innerHTML = `<div class="prc-dots" aria-hidden="true">${RC.slides.map((x, i) => `<i class="${i <= RC.i ? "on" : ""}"></i>`).join("")}</div>
-      <div class="prc-slide" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}"><span class="prc-k">${esc(s.k)}</span><b class="prc-big">${esc(s.big)}</b><p>${esc(s.line)}</p></div>`;
+      <div class="prc-slide" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}"><span class="prc-k">${esc(s.k)}</span><b class="prc-big">${esc(s.big)}</b><p>${esc(s.line)}</p></div>
+      <button type="button" class="prc-ins" data-act="pro-ins-open">See what drove your grades with Insights${locked() ? " " + PRO_BADGE : ""}</button>`;
     const nx = $("#proRcNext"); if (nx) nx.textContent = RC.i >= RC.slides.length - 1 ? "Start Again" : "Next";
     // nothing comes before the first card
     const bk = $("#proRcBack"); if (bk) bk.hidden = RC.i === 0;
@@ -272,19 +282,18 @@ var SBPRO = null;
     const wrap = (text, px, w, y, lh, color) => { g.font = font(w, px); g.fillStyle = color; const words = String(text).split(/\s+/); let line = ""; for (const wd of words) { const t = line ? line + " " + wd : wd; if (g.measureText(t).width > W - 192 && line) { g.fillText(line, 96, y); y += lh; line = wd; } else line = t; } if (line) g.fillText(line, 96, y); return y + lh; };
     let y = wrap(s.big, 104, 700, 650, 118, "#FFFFFF");
     wrap(s.line, 46, 400, y + 30, 64, "#DCE6F7");
-    g.fillStyle = "#93A3C2"; g.font = font(600, 34); g.fillText("Studyboard", 96, H - 96);
+    g.fillStyle = "#93A3C2"; g.font = font(600, 34); g.fillText("Made with Studyboard", 96, H - 96);
     cv.toBlob(blob => { if (blob) saveBlob(`studyboard-recap-${RC.i + 1}.png`, blob, "image/png"); }, "image/png");
   }
 
   /* Settings > Studyboard Pro */
   const FEATURES = [];
   function addFeature(f){ if (f && f.id && !FEATURES.some(x => x.id === f.id)) FEATURES.push(f); }
-  addFeature({id: "sbai", name: "Studyboard AI Pro", where: "Settings, AI", act: "ai-setup", free: "On-Device AI: 62 to 76% Right", pro: "99% Right, on Any Device", icon: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'});
+  addFeature({id: "sbai", name: "Studyboard AI Pro", where: "Settings, AI", act: "ai-setup", free: "On-Device AI: ~60 to 75%", pro: "~99%, on Any Device", icon: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'});
   addFeature({id: "forecast", name: "Exam Day Forecast", where: "In an exam's Prep Plan: where your readiness is heading by exam day, and the topic to work on next", act: "prep-plan", icon: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'});
   addFeature({id: "insights", name: "Insights", where: "In Courses, Grades and Weekly Review", act: "pro-ins-open", icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'});
-  addFeature({id: "recap", name: "Term Recap", where: "On Today's Plan and in Courses when a term ends", act: "pro-recap-open", icon: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'});
   const early = () => isPro() && !!S().early;
-  // What each Pro feature does, in a line, for Show All Pro Features (where it lives is in f.where)
+  // What each Pro feature does, in a line, for Show All (where it lives is in f.where)
   const DESC = {
     sbai: "AI built in, no key needed: flashcards, quizzes, summaries and more.",
     forecast: "For each exam: how ready you'll be on the day at your pace, what finishing your prep plan gets you, and the topic to work on next.",
@@ -296,11 +305,10 @@ var SBPRO = null;
     autopilot: "Missed study sessions move into your next free time overnight. Due dates never move.",
     rubric: "Feedback on your draft against the rubric before you submit.",
     insights: "Where your time goes, how each course is trending, and what's worth a closer look.",
-    recap: "Your term at a glance when it ends: hours, grades and what went well.",
     focus: "Save focus routines, see your focus history, and block distracting sites on desktop.",
     cards: "Deck stats, and picture flashcards made from your own files.",
     print: "Print or save a week agenda, term calendar, grade report or exam prep plan.",
-    notephotos: "Add photos to notes and link any file in Studyboard.",
+    notephotos: "Link any file in Studyboard from a note. Photos in notes are free.",
     listen: "Hear your flashcards read aloud, made for a commute.",
     ink: "Write on PDFs and draw on notes with Apple Pencil.",
     versions: "Bring back an earlier note or deck from the last 30 days.",
@@ -311,26 +319,35 @@ var SBPRO = null;
     email: "Forward school emails and Studyboard finds the deadlines in them.",
     present: "Record your practice talks, see your stats, get coaching, and use your phone as a remote. Timing, plans and group practice stay free."
   };
-  // The few that matter most stay in the Free and Pro table; the rest are under Show All Pro Features
+  // The few that matter most stay in the Free and Pro table; the rest are under Show All
   const TOP = ["sbai", "forecast", "calsync", "reader", "lecture", "writing", "cmap", "autopilot", "rubric", "insights"];
-  function sheetHtml(pro){
+  /* The Pro sheet leads with four reasons; everything else (the Free and Pro table and every feature) is under Show All */
+  const REASONS = [
+    {t: "Built-In AI", d: "Studyboard AI Pro makes flashcards, quizzes, summaries and answers from your own material, with nothing to set up.", i: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'},
+    {t: "Exam Tools", d: "Exam Day Forecast on every exam, unlimited Quiz Me and Teach It Back, and Autopilot moving missed study sessions overnight.", i: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'},
+    {t: "PDFs and Lectures", d: "Edit PDFs, comment and make cards from highlights, Ask and Study any reading, and record every lecture with a transcript and summary.", i: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h6"/>'},
+    {t: "Your Style", d: "Every theme, Theme Collection, sticker pack, pin and card style in the shop.", i: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>'}
+  ];
+  const reasonsHtml = () => `<ul class="pro-reasons" aria-label="Why Pro">${REASONS.map(r => `<li><span class="pr-ic">${ico(r.i)}</span><span class="pr-t"><b>${esc(r.t)}</b><span class="mini">${esc(r.d)}</span></span></li>`).join("")}</ul>`;
+  // lead: what goes first under Show All (the Free and Pro table, from 10-plan.js)
+  function sheetHtml(pro, lead){
     const rank = f => { const i = TOP.indexOf(f.id); return i < 0 ? TOP.length + FEATURES.indexOf(f) : i; };
     const rows = FEATURES.slice().sort((a, b) => rank(a) - rank(b)).map(f => `<li><span class="pf-ic">${ico(f.icon || "")}</span><span class="pf-t"><b>${esc(f.name)}</b><span class="mini">${esc(DESC[f.id] || f.where)}</span></span>${pro && f.act ? `<button type="button" class="btn small" data-act="${esc(f.act)}">Open</button>` : ""}</li>`).join("");
     const sw = (act, on, label) => `<button type="button" class="pro-sw" role="switch" aria-checked="${!!on}" data-act="${act}" aria-label="${esc(label)}"><i></i></button>`;
     const extras = pro || (typeof PLAN !== "undefined" && PLAN && !PLAN.paywall()) ? `<h3 class="fsec">Extras</h3><ul class="pro-feats">
         <li><span class="pf-t"><b>Try New Features First</b><span class="mini">Preview features reach you a few weeks early, marked Preview.${S().early ? ` <button type="button" class="link-btn" data-act="bug-open">Send Feedback</button>` : ""}</span></span>${sw("pro-early", S().early, "Try new features first")}</li>
         ${window.SBEARLY && SBEARLY.kind() ? "" : `<li><span class="pf-t"><b>Show My Badge in Groups</b><span class="mini">A small star beside your name in study groups, so others know you support Studyboard.</span></span>${sw("pro-badge", S().badge, "Show my supporter badge in groups")}</li>`}</ul>` : "";
-    return `<details class="pro-all"><summary>Show All Pro Features</summary><ul class="pro-feats">${rows}</ul></details>${extras}`;
+    return `<details class="pro-all"><summary>Show All</summary>${lead || ""}<h3 class="fsec pro-all-h">Every Pro Feature</h3><ul class="pro-feats">${rows}</ul></details>${extras}`;
   }
   const compareRows = () => FEATURES.filter(f => f.compare !== false && TOP.includes(f.id)).sort((a, b) => TOP.indexOf(a.id) - TOP.indexOf(b.id)).map(f => [f.name, f.free || "—", f.pro || "Included"]);
   // The same features as buttons on the tabs they belong to
   function tabBtns(where){
     const b = (act, id, label, icon, tip, tag) => `<button type="button" class="btn small pro-tab-btn" data-act="${act}"${id ? ` data-id="${id}"` : ""} title="${esc(tip)}" aria-label="${esc(label)}">${ico(icon)}<span>${esc(label)}</span>${tag ? PRO_BADGE : ""}</button>`;
     const f = id => (FEATURES.find(x => x.id === id) || {}).icon || "";
-    // free plan: Insights still shows, tagged PRO, and opens as a preview (the rest of these stay Pro only)
-    if (locked() || !isPro()) return where === "courses" || where === "grades" ? b("pro-ins-open", "", "Insights", f("insights"), "A preview of Insights: study time against grades, with the rest in Studyboard Pro", true) : "";
-    const print = FEATURES.some(x => x.id === "print");
     const recap = !!(recapTerm() || (S().recapLast && S().recapLast.from));
+    // free plan: Insights still shows, tagged PRO, and opens as a preview; Term Recap is free (the rest of these stay Pro only)
+    if (locked() || !isPro()) return where === "courses" || where === "grades" ? b("pro-ins-open", "", "Insights", f("insights"), "A preview of Insights: study time against grades, with the rest in Studyboard Pro", true) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") : "";
+    const print = FEATURES.some(x => x.id === "print");
     switch (where) {
       case "courses": case "grades": return b("pro-ins-open", "", "Insights", f("insights"), "Study time against grades, when you focus best, and more") + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" && print ? b("pro-pr-open", "grades", "Print", f("print"), "Print or save a grade report as PDF") : "");
       case "timeline": return print ? b("pro-pr-open", "term", "Print", f("print"), "Print or save the term calendar as PDF") : "";
@@ -345,6 +362,7 @@ var SBPRO = null;
       case "pro-ins-open": if (dlg.open && !dlg.querySelector(".pro-ins-body")) dlg.close(); openInsights(); return true;
       case "pro-ins-kind": INS.kind = id === "term" ? "term" : "week"; openInsights(INS.kind); return true;
       case "pro-ins-pro": proSheet(INS_WHY); return true;
+      case "pro-peek": proSheet((el && el.dataset.reason) || ""); return true;
       case "pro-recap-open": if (dlg.open) dlg.close(); openRecap(); return true;
       case "pro-recap-hide": { const T = recapTerm(); if (T) markSeen(T.key); scheduleRender(); toast("Hidden. Your recap stays in Settings, Studyboard Pro."); return true; }
       case "pro-recap-step": if (RC) { const n = RC.i + (Number(id) || 1); RC.i = n >= RC.slides.length ? 0 : Math.max(0, n); drawRecap(); } return true;
@@ -362,6 +380,13 @@ var SBPRO = null;
 .pro-card h3{margin:0;font:600 1rem var(--display)}
 .pro-lockcard{box-shadow:none;border-style:dashed;background:color-mix(in srgb,var(--ink) 3%,var(--surface))}
 .pro-lockcard p{margin:0}
+.pro-peek{display:grid;position:relative;border-radius:10px;overflow:hidden;min-width:0}
+.pro-peek > *{grid-area:1/1;min-width:0}
+.pro-peek-in{filter:blur(9px);opacity:.7;user-select:none;-webkit-user-select:none;pointer-events:none;display:grid;gap:8px}
+.pro-peek-cta{align-self:center;justify-self:center;z-index:1;display:grid;justify-items:center;gap:8px;max-width:calc(100% - 24px);margin:10px 12px;padding:10px 14px;text-align:center;color:var(--ink);background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.pro-peek-cta p{margin:0;font-size:.9rem;line-height:1.4}
+.pro-blur{display:inline-block;filter:blur(7px);user-select:none;-webkit-user-select:none}
+.pp-fc-why .pro-blur{filter:blur(4px);font-weight:600}
 .pro-ins-go{justify-self:stretch;width:100%;min-height:44px}
 .pro-say{margin:0;line-height:1.45}
 .pro-cr{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:.92rem}
@@ -399,9 +424,21 @@ var SBPRO = null;
 .prc-k{font:600 .95rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:#FFB443}
 .prc-big{font:700 2.6rem/1.1 var(--display)}
 .prc-slide p{margin:0;font-size:1.1rem;line-height:1.45;color:#DCE6F7}
+.prc-ins{justify-self:center;display:inline-flex;align-items:center;gap:8px;margin:0 auto 4px;padding:8px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#DCE6F7;font:600 .9rem var(--display);cursor:pointer}
+.prc-ins:hover{background:rgba(255,255,255,.18);color:#fff}
+.pro-recap-body{display:grid}
 .pro-tab-btn{display:inline-flex;align-items:center;gap:6px}
 .pro-tab-btn svg{width:15px;height:15px;flex:none}
 .pro-all{margin:0}
+.pro-all .plan-compare{margin-bottom:12px}
+.pro-all-h{margin:4px 0 8px}
+.pro-reasons{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:10px}
+.pro-reasons li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--pro-b,var(--accent)) 6%,var(--surface))}
+.pro-reasons .pr-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--surface);border:1px solid var(--line);color:var(--accent)}
+.pro-reasons .pr-ic svg{width:18px;height:18px}
+.pro-reasons .pr-t{display:grid;gap:3px;min-width:0}
+.pro-reasons .pr-t b{font:700 .98rem var(--display)}
+.pro-reasons .pr-t .mini{line-height:1.4}
 .pro-all > summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font:600 .92rem var(--display);color:var(--ink)}
 .pro-all > summary::-webkit-details-marker{display:none}
 .pro-all > summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
@@ -421,7 +458,7 @@ var SBPRO = null;
 `;
   document.head.appendChild(css);
 
-  SBPRO = {isPro, locked, early, addFeature, focusLog, tabBtns, termRange, termName, mins, reviewHtml, todayHtml, sheetHtml, compareRows, openInsights, openRecap, compute, slidesFor, recapTerm};
+  SBPRO = {isPro, locked, peek, reasonsHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, reviewHtml, todayHtml, sheetHtml, compareRows, openInsights, openRecap, compute, slidesFor, recapTerm};
   window.SBPRO = SBPRO;
 })();
 
@@ -568,11 +605,19 @@ var SBPRO = null;
         ${H.total ? `<div class="fh-chart${H.kind === "month" ? " thin" : ""}" role="img" aria-label="${esc(`Focus time by ${H.kind === "term" ? "week" : "day"}: ${mins(H.total)} in all`)}">${bars}</div><div class="fh-legend">${legend}</div>` : `<p class="mini" style="margin:0">No focus time yet in this period. Start the Focus timer on a task and it shows up here.</p>`}</section>
       ${sess ? `<section class="pro-card"><h3>Sessions</h3><ul class="fh-list">${sess}</ul></section>` : ""}`;
   }
+  const FH_WHY = "Focus History is part of Studyboard Pro: every focus session, by day and by course, for the week, the month or the term.";
   function openHistory(){
-    if (P.locked()) { proWhy("Focus History is part of Studyboard Pro."); return; }
+    // free plan: the student's own history as a peek (the week, or the term when the week is empty); with none yet, the Pro sheet
+    const lk = P.locked();
+    if (lk) {
+      if (!(historyData("term").total > 0)) { proWhy(FH_WHY); return; }
+      FH.kind = historyData("week").total > 0 ? "week" : "term";
+    }
     const pd = $("#pomoDlg"); if (pd && pd.open) pd.close();
     if (!(dlg.open && dlg.querySelector(".pro-fh-body"))) openSheet(`<div class="sheet pro-sheet">${head("Focus History")}<div class="sheet-body pro-fh-body"></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
-    const b = dlg.querySelector(".pro-fh-body"); if (b) b.innerHTML = historyBody();
+    const b = dlg.querySelector(".pro-fh-body"); if (!b) return;
+    if (!lk) { b.innerHTML = historyBody(); return; }
+    b.innerHTML = P.peek(historyBody(), {say: `Your focus ${FH.kind === "week" ? "this week" : "this term"}, by day and by course, with every session.`, why: FH_WHY, btn: "See My Focus History"});
   }
 
   hook("act", (act, el, id) => {
@@ -728,14 +773,16 @@ var SBPRO = null;
         ${sm ? `<p class="pro-say">Smart learns how quickly you forget each card and spaces its reviews to match, so easy cards come back less often and hard ones sooner.</p>
           <label class="f"><span class="lh">How Much to Remember</span><select data-dk-ret>${[[0.9, "90% (balanced)"], [0.95, "95% (more reviews)"], [0.85, "85% (fewer reviews)"]].map(([v, l]) => `<option value="${v}"${target(d) === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
           : `<p class="pro-say mini">Classic brings a card back after 1, 3, 7, 14 and 30 days as you get it right.${lk ? " Smart scheduling, which learns how quickly you forget each card, comes with Studyboard Pro." : ""}</p>`}</section>`;
-    if (lk) return schedCard + `<p class="mini" style="margin:0">Deck stats (what you remember, reviews coming up and your last 12 weeks) come with Studyboard Pro.</p>`;
-    return `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? Math.round(sumRight / Math.max(1, sumSeen) * 100) + "%" : "—"}</b><span class="mini">remembered</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
+    const statsCard = `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? Math.round(sumRight / Math.max(1, sumSeen) * 100) + "%" : "—"}</b><span class="mini">remembered</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
         <h3>Reviews Coming Up</h3>
         <div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map(x => `${fmtShort(x.day)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack"><i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}).slice(0, 2) : "Today")}</span></span>`).join("")}</div>
         <h3>Last 12 Weeks</h3>
         <div class="dk-heat" role="img" aria-label="${esc(`${Object.values(rv).reduce((s, v) => s + Number(v), 0)} reviews in the last 12 weeks`)}">${cells.map(x => `<span title="${esc(fmtShort(x.day))}: ${x.v}" style="--a:${x.v ? Math.round(25 + x.v / cm * 75) : 0}%"></span>`).join("")}</div>
-        ${drafts ? `<button type="button" class="pro-linkrow" data-act="pro-ic-drafts" data-id="${esc(d.id)}"><span>${drafts} draft card${drafts === 1 ? "" : "s"} to check</span><span class="spacer"></span></button>` : ""}</section>
-      ${schedCard}`;
+        ${drafts ? `<button type="button" class="pro-linkrow" data-act="pro-ic-drafts" data-id="${esc(d.id)}"><span>${drafts} draft card${drafts === 1 ? "" : "s"} to check</span><span class="spacer"></span></button>` : ""}</section>`;
+    // free plan: once a card has been reviewed, this deck's own stats as a peek (before that there's nothing to show)
+    if (lk) return (seen.length ? P.peek(statsCard, {say: `Your stats for this deck: how much you remember, the reviews coming up and your last 12 weeks.`, why: "Deck stats are part of Studyboard Pro: how much of each deck you remember, the reviews coming up and your last 12 weeks.", btn: "See My Stats"})
+      : `<p class="mini" style="margin:0">Deck stats (what you remember, reviews coming up and your last 12 weeks) come with Studyboard Pro.</p>`) + schedCard;
+    return statsCard + schedCard;
   }
   let DK = null;
   function openStats(id){
@@ -1521,7 +1568,7 @@ var SBPRO = null;
   /* Deck page */
   function deckBtns(d){
     const drafts = d.cards.filter(c => c.draft && c.img).length;
-    if (P.locked()) return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">Scheduling</button>`;
+    if (P.locked()) return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">${d.cards.some(c => c.seen > 0 && !c.draft) ? `Stats and Scheduling ${PRO_BADGE}` : "Scheduling"}</button>`;
     return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">Stats</button><button class="btn" data-act="pro-cf-open" data-id="${esc(d.id)}">Picture Cards</button>${practiceSets(d).length ? `<button class="btn" data-act="pro-dp-open" data-id="${esc(d.id)}">Practice Diagram</button>` : ""}${drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : ""}`;
   }
   hook("act", (act, el, id) => {
@@ -2165,8 +2212,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   hook("render", () => { if (document.querySelector("img[data-np-asset]")) fill(); });
 
   /* Adding, removing and viewing */
+  // Photos in notes are free on every plan: the free plan's 20 MB of cloud files is the limit (sbAssets.upload in 10-plan.js),
+  // and linking other files from a note stays Pro (linkSheet)
   async function addPhotos(id, list){
-    if (locked()) { upsell("Photos in notes are part of Studyboard Pro."); return; }
     const n = state.notes[id]; if (!n) return;
     const room = MAX - photoFiles(n).length;
     if (room <= 0) { toast(`A note can hold ${MAX} photos.`); return; }
@@ -2180,7 +2228,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     applyChanges([{kind: "note", id, after}], made.length === 1 ? "Photo added to the note" : `${made.length} photos added to the note`);
   }
   function choosePhotos(id){
-    if (locked()) { upsell("Photos in notes are part of Studyboard Pro."); return; }
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = true; inp.className = "sr"; inp.tabIndex = -1;
     inp.addEventListener("change", () => { const fs = [...(inp.files || [])]; inp.remove(); if (fs.length) addPhotos(id, fs); });
     document.body.appendChild(inp); inp.click();
@@ -2238,7 +2285,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   };
   P.noteBar = n => {
     const badge = locked() || tagPro() ? ` ${PRO_BADGE}` : "";
-    return `<div class="np-bar"><button type="button" class="btn small" data-act="np-add" data-id="${esc(n.id)}">${CAM}Add Photo${badge}</button><button type="button" class="btn small" data-act="np-link" data-id="${esc(n.id)}">${LINK}Link a File${badge}</button></div>`;
+    return `<div class="np-bar"><button type="button" class="btn small" data-act="np-add" data-id="${esc(n.id)}">${CAM}Add Photo</button><button type="button" class="btn small" data-act="np-link" data-id="${esc(n.id)}">${LINK}Link a File${badge}</button></div>`;
   };
   P.notePhotos = n => thumbs(n, false);
   document.addEventListener("paste", e => {
@@ -2258,7 +2305,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     else return false;
     return true;
   });
-  P.addFeature({id: "notephotos", name: "Photos and Files in Notes", where: "In Notes: add photos to a note and link any file in the app", icon: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'});
+  P.addFeature({id: "notephotos", name: "Files in Notes", where: "In Notes: link any file in the app from a note (photos in notes are free)", icon: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'});
   window.__sbNotePhotos = {URLS, IO, addPhotos, linkSheet, photoFiles, normFile};
 
   const css = document.createElement("style");
@@ -2607,9 +2654,12 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   let R = null;
   const fileOf = () => R && state.files[R.fid];
   const hlOf = f => (Array.isArray(f && f.hl) ? f.hl : []).filter(h => h && h.id && Array.isArray(h.r));
-  const READ_WHY = "The reader with highlights is part of Studyboard Pro: highlight a reading, slides or a document, and turn what matters into notes and flashcards.";
+  const READ_WHY = "Reading and highlighting are free. Studyboard Pro adds comments, flashcards from your highlights, Edit, Ask and Study, Turn In and the rest of the PDF tools.";
   // what a free plan can't do in the reader: make highlights, comments, notes or cards (proWhy opens the Pro sheet instead)
-  const PDR_MAKE = new Set(["pdr-sel-paper", "pdr-paper", "pdr-paper-to", "pdr-hl-add", "pdr-mk-add", "pdr-sel-cm", "pdr-cm-mode", "pdr-sel-note", "pdr-sel-card", "pdr-hl-note", "pdr-hl-card", "pdr-all-note", "pdr-card-ai", "pdr-card-save"]);
+  // Free plan: reading, highlighting (colours, underline, strike-through), notes from highlights, the Highlights list and Copy are free.
+  // These stay Pro: comments, cards from highlights, Add to Paper (Writing Studio), and the Edit, Pen, Ask and Study and download tools
+  // (those aren't drawn on the free plan; this set catches the rest). Editing a comment made on Pro stays open (pdr-cm).
+  const PDR_PRO = new Set(["pdr-pro", "pdr-sel-paper", "pdr-paper", "pdr-paper-to", "pdr-sel-cm", "pdr-cm-mode", "pdr-sel-card", "pdr-hl-card", "pdr-card-ai", "pdr-card-save"]);
   const mine = () => { const f = fileOf(); return hlOf(f).filter(h => h.a === R.rev); };
   function saveHl(list, label){
     const f = fileOf(); if (!f) return;
@@ -2632,37 +2682,35 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   /* Opening */
   async function open(fid, page){
     const f = state.files[fid]; if (!f) return;
-    // Free plan: a file that already has highlights or comments opens to view them (what someone made never gets locked away);
-    // highlighting, the AI tools, editing and making notes or cards stay Pro
-    const view = P.locked();
-    if (view && !((isPdf(f) || isOffice(f)) && hlOf(f).length)) { proWhy(READ_WHY); return; }
+    // Free plan (R.free): reading and highlighting; the Pro tools aren't drawn (see PDR_PRO). R.view (view only) is no longer used.
+    const view = false, free = P.locked();
     if (!isPdf(f) && !isOffice(f)) { fileSheet(f); return; }
     close();
     const rev = curRev(f), ofc = isOffice(f), PDE = ofc ? null : window.SBPDE;
-    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: Math.max(1, page || lastPage(rev.assetId) || 1), side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view};
+    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: Math.max(1, page || lastPage(rev.assetId) || 1), side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free};
     // Word, PowerPoint and Excel files have no PDF tools, so Highlights and Download sit in the top row and the second row is left out
-    const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`, ofcTop = ofc && !view;
+    const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`, ofcTop = (ofc || free) && !view;
     // on a phone the bottom row is the mode switch, its tools and Ask and Study, so Highlights joins Download in the top row
-    const hlTop = !view && !ofc && !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
-    openSheet(`<div class="sheet pdr-sheet" data-mode="read"${view ? ` data-view="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
+    const hlTop = !view && !ofc && !free && !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
+    openSheet(`<div class="sheet pdr-sheet" data-mode="read"${view ? ` data-view="1"` : ""}${free ? ` data-free="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
       <div class="pdr-bar" role="toolbar" aria-label="Reader">
         <span class="pdr-nav"><button type="button" class="icon-btn" data-act="pdr-go" data-id="-1" aria-label="Previous page">${ico('<path d="M15 6l-6 6 6 6"/>')}</button>
           <label class="pdr-pg"><span class="sr">Page</span><input type="text" inputmode="numeric" id="pdrPg" value="${R.cur}" aria-label="Page"></label><span class="mini" id="pdrOf">of …</span>
           <button type="button" class="icon-btn" data-act="pdr-go" data-id="1" aria-label="Next page">${ico('<path d="M9 6l6 6-6 6"/>')}</button></span>
         <span class="pdr-zoom" role="group" aria-label="Zoom"><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="-1" aria-label="Zoom out" title="Zoom Out (-)">${ico('<path d="M5 12h14"/>')}</button><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="1" aria-label="Zoom in" title="Zoom In (+)">${ico('<path d="M12 5v14M5 12h14"/>')}</button><button type="button" class="btn small pdr-fit" data-act="pdr-fit" id="pdrFit" aria-pressed="${R.fitMode === "page"}" title="Fit the whole page on screen">Fit<span class="pdr-fit-p"> Page</span></button></span>
         <span class="spacer"></span>
-        ${view ? "" : `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}Read</button><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="mark" aria-pressed="false">${ico('<path d="M5 19h6M14 4l6 6-8 8H8v-4z"/>')}Mark Up</button>${PDE ? PDE.readerBtn() : ""}</span>`}
+        ${view ? "" : `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}Read</button><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="mark" aria-pressed="false">${ico('<path d="M5 19h6M14 4l6 6-8 8H8v-4z"/>')}Mark Up</button>${PDE && !free ? PDE.readerBtn() : ""}</span>`}
         <span class="spacer"></span>
-        ${view ? "" : `${PDE && PDE.readerAi ? PDE.readerAi() : ""}<span class="pdr-out">${PDE && PDE.dlBtns ? PDE.dlBtns() : ""}${ofcTop ? `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>${hlBtn}` : hlTop ? hlBtn : ""}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>`}
+        ${view ? "" : `${PDE && PDE.readerAi && !free ? PDE.readerAi() : ""}<span class="pdr-out">${PDE && PDE.dlBtns && !free ? PDE.dlBtns() : ""}${ofcTop ? `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>${hlBtn}` : hlTop ? hlBtn : ""}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>`}
       </div>
       <div class="pdr-bar2" role="toolbar" aria-label="Tools">
-        <span class="pdr-g-read">${view ? `<span class="mini pdr-viewnote">Your highlights and comments stay yours to read. Highlighting more is part of Pro.</span><button type="button" class="btn small" data-act="pdr-pro">See Pro</button>` : PDE && PDE.readerTools ? PDE.readerTools() : ""}</span>
+        <span class="pdr-g-read">${free ? `<span class="mini pdr-viewnote">Edit, Ask and Study, Turn In and cards from highlights come with Pro.</span><button type="button" class="btn small" data-act="pdr-pro">More With Pro ${PRO_BADGE}</button>` : PDE && PDE.readerTools ? PDE.readerTools() : ""}</span>
         <span class="pdr-g-mark"><span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span>
-        <button type="button" class="icon-btn pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" aria-label="Add a comment" title="Add a Comment">${NOTE_ICO}</button>${window.SBINK ? SBINK.readerBtn() : ""}<span class="mini pdr-markhint">Select text, then pick a color to highlight it</span></span>
+        ${free ? "" : `<button type="button" class="icon-btn pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" aria-label="Add a comment" title="Add a Comment">${NOTE_ICO}</button>${window.SBINK ? SBINK.readerBtn() : ""}`}<span class="mini pdr-markhint">Select text, then pick a color to highlight it</span></span>
         <span class="spacer"></span>
         ${ofcTop || hlTop ? "" : hlBtn}
       </div>
-      ${view || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
+      ${view || free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
       <div class="pdr-main"><div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside></div>
     </div>`);
     const my = R;
@@ -2881,7 +2929,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const s = selection();
     if (!s) return;
     PEND = s;
-    showPop(`${colorBtns("pdr-hl-add")}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span><button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button><button type="button" class="btn small" data-act="pdr-sel-note">Note</button><button type="button" class="btn small" data-act="pdr-sel-card">Card</button>${window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`, s.end);
+    showPop(`${colorBtns("pdr-hl-add")}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-card">Card</button>${window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`}`, s.end);
   }
   // a change to your highlights can be undone: Undo on its message, or Ctrl+Z (the app's own undo is off while the reader is open)
   function hlDone(before, label){
@@ -2925,7 +2973,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!h) { hidePop(); return; }
     if (h.m === "n") { cmEdit(h.id); return; }
     const r = h.r[h.r.length - 1], at = {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height};
-    showPop(`${h.m ? `<span class="mini">${MARKS[h.m][0]}</span>` : colorBtns("pdr-hl-color", h.c).replace(/data-id=/g, `data-h="${esc(h.id)}" data-id=`)}<span class="pdr-sep"></span><button type="button" class="btn small" data-act="pdr-cm" data-id="${esc(h.id)}">${h.cm ? "Edit Comment" : "Comment"}</button><button type="button" class="btn small" data-act="pdr-hl-note" data-id="${esc(h.id)}">${h.n && state.notes[h.n] ? "Open Note" : "Note"}</button><button type="button" class="btn small" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>${!h.m && window.SBWRITE ? SBWRITE.readerBtn(R.fid, h) : ""}<button type="button" class="icon-btn pdr-del" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove highlight">${ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`, at);
+    showPop(`${h.m ? `<span class="mini">${MARKS[h.m][0]}</span>` : colorBtns("pdr-hl-color", h.c).replace(/data-id=/g, `data-h="${esc(h.id)}" data-id=`)}<span class="pdr-sep"></span>${R.free && !h.cm ? "" : `<button type="button" class="btn small" data-act="pdr-cm" data-id="${esc(h.id)}">${h.cm ? "Edit Comment" : "Comment"}</button>`}<button type="button" class="btn small" data-act="pdr-hl-note" data-id="${esc(h.id)}">${h.n && state.notes[h.n] ? "Open Note" : "Note"}</button>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>${!h.m && window.SBWRITE ? SBWRITE.readerBtn(R.fid, h) : ""}`}<button type="button" class="icon-btn pdr-del" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove highlight">${ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`, at);
   }
 
   /* Comments: on a highlight, underline or strike-through, or a sticky note on its own */
@@ -3176,8 +3224,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!act.startsWith("pdr-")) return false;
     if (act === "pdr-open") { if (dlg.open) dlg.close(); setTimeout(() => open(id, Number(el.dataset.page) || 0), 0); return true; }
     if (!R) return true;
-    // viewing on the free plan: reading, moving around, the list, recolouring and removing stay; anything that makes something new is Pro
-    if (R.view && (act === "pdr-pro" || PDR_MAKE.has(act) || (act === "pdr-mode" && el.dataset.id !== "read"))) { hidePop(); proWhy(READ_WHY); return true; }
+    // free plan: reading and highlighting are free; comments, cards, Add to Paper and the other tools are Pro (PDR_PRO)
+    if (R.free && (PDR_PRO.has(act) || (act === "pdr-mode" && el.dataset.id !== "read" && el.dataset.id !== "mark"))) { hidePop(); proWhy(READ_WHY); return true; }
     const byId = x => mine().find(h => h.id === x);
     switch (act) {
       case "pdr-go": goTo(R.cur + (Number(id) || 1)); break;
@@ -3221,8 +3269,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return true;
   });
 
-  P.canRead = f => (isPdf(f) || isOffice(f)) && (!P.locked() || hlOf(f).length > 0);
-  P.fileBtns = f => P.canRead(f) ? `<button type="button" class="btn" data-act="pdr-open" data-id="${esc(f.id)}">${P.locked() ? "View Highlights" : "Read"}${hlOf(f).length ? ` <span class="pdr-badge">${hlOf(f).length}</span>` : ""}</button>` : "";
+  P.canRead = f => isPdf(f) || isOffice(f);
+  P.fileBtns = f => P.canRead(f) ? `<button type="button" class="btn" data-act="pdr-open" data-id="${esc(f.id)}">Read${hlOf(f).length ? ` <span class="pdr-badge">${hlOf(f).length}</span>` : ""}</button>` : "";
   P.addFeature({id: "reader", name: "PDF Editor", where: "Open a PDF, Word, PowerPoint or Excel file in Files, then Read: highlight, make notes and cards, or Edit a PDF's text", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h4"/><path d="M15 16l2 2 4-4"/>'});
   let refitRaf = 0;
   Object.assign(P, {openReader: open, reader: () => R, readerBytes: () => R ? bytesOf(R.rev) : Promise.reject(new Error("closed")), readerGo: n => goTo(n),
@@ -3243,7 +3291,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-sheet[data-mode="edit"] .pdr-bar2{display:none}
 .pdr-sheet[data-office]:not([data-view])[data-mode="read"] .pdr-bar2{display:none}
 .pdr-tab{flex:none;margin:0 auto -8px;max-width:none;font-weight:700;font-size:.9rem}
-.pdr-sheet[data-view] .pdr-modes,.pdr-sheet[data-view] [data-act="pdr-hl-note"],.pdr-sheet[data-view] [data-act="pdr-hl-card"],.pdr-sheet[data-view] [data-act="pdr-all-note"]{display:none}
+.pdr-sheet[data-free] [data-act="pdr-hl-card"],.pdr-sheet[data-view] .pdr-modes,.pdr-sheet[data-view] [data-act="pdr-hl-note"],.pdr-sheet[data-view] [data-act="pdr-hl-card"],.pdr-sheet[data-view] [data-act="pdr-all-note"]{display:none}
 .pdr-viewnote{color:var(--muted)}
 .pdr-markhint{color:var(--muted)}
 .pdr-pop .pdr-pop-lbl{padding:0 6px;white-space:nowrap}
@@ -3510,12 +3558,15 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const day = SBCLS.classesOf(c).filter(x => x.date === d && !x.skipped);
     return day.find(x => m >= tm(x.start) - 15 && m <= tm(x.end || x.start) + 90) || (day.length === 1 ? day[0] : null); } catch (e) { return null; } };
   const titleFor = cid => { const c = courseOf(cid), x = classNow(c); return `${c ? (c.code || c.name) + " " : ""}${x ? x.title : "Lecture"}, ${fmtShort(todayISO())}`; };
+  const LEC_WHY = "Record a Lecture: record a class, then get a tidy transcript and a summary in the course's Lectures. Pro records every class.";
   function open(cidIn){
-    if (P.locked()) { proWhy("Record a Lecture is part of Studyboard Pro: record a class, then get a tidy transcript and a summary in the course's Lectures."); return; }
     if (REC && REC.view !== "setup") { sheet(); return; }
+    // free plan: one lecture every two weeks (PLAN.runsLeft "lecture"), counted when recording starts
+    const free = P.locked();
+    if (free && !(typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft("lecture") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("lecture", LEC_WHY); else proWhy(LEC_WHY); return; }
     if (!canRecord()) { toast("This browser can't record audio."); return; }
     const fixed = !!(cidIn && courseOf(cidIn)), cid = fixed ? cidIn : courseNow();
-    REC = {view: "setup", cid, fixed, title: titleFor(cid), captions: !!capsKind(), pieces: [], interim: "", marks: [], segs: [], chunks: [], typed: []};
+    REC = {view: "setup", cid, fixed, title: titleFor(cid), captions: !!capsKind(), pieces: [], interim: "", marks: [], segs: [], chunks: [], typed: [], free};
     sheet();
   }
   function sheet(){
@@ -3529,6 +3580,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     sbHaptic("lift");
     const c = $("#lecCourse"), cap = $("#lecCap");
     REC.cid = c ? c.value : REC.cid; REC.title = titleFor(REC.cid); REC.captions = !!(cap && cap.checked);
+    if (REC.free && !REC.counted && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
     let stream;
     REC.err = ""; REC.errBtn = "";
     REC.aiCaps = REC.captions && capsKind() === "ai";
@@ -3662,6 +3714,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (was === "review" && !(await askBox({title: "Throw Away This Recording?", text: "The recording and its transcript are deleted.", yes: "Throw Away", no: "Keep It", danger: true}))) return;
     if (!REC) return;
     if (REC.capAbort) REC.capAbort.abort();
+    // free plan: a recording thrown away in its first two minutes (a false start) gives the free lecture back
+    if (REC.counted && !REC.uploaded && elapsed() < 120000 && typeof PLAN !== "undefined" && PLAN && PLAN.refundRun) PLAN.refundRun("lecture");
     release(); if (REC.url) URL.revokeObjectURL(REC.url); if (REC.draftId) draftDrop(REC.draftId); REC = null; pill();
     if (dlg.open) dlg.close();
   }
@@ -3850,6 +3904,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const fc = REC.fixed && courseOf(REC.cid);
       b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the lecture when you stop.</p>` : courseSel()}
         ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
+        ${REC.free ? `<p class="lec-free mini" role="note"><b>Your free lecture.</b> The free plan records one lecture every two weeks (the next comes ${esc(PLAN.runsBack("lecture"))}), or every class with Pro. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
         <p class="mini">Ask your instructor before you record a class. The microphone is on only while you record, and you can keep using Studyboard: close this window and a Recording button stays on screen.</p>`;
       f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary lec-go" data-act="lec-start"><i class="lec-dot" aria-hidden="true"></i>Start Recording</button>`;
       const cs = $("#lecCourse"); if (cs) cs.addEventListener("change", () => { REC.cid = cs.value; REC.title = titleFor(cs.value); });
@@ -4089,14 +4144,17 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     } finally { try { ctx.close(); } catch (e) {} }
   }
   async function fromFile(file, cid){
-    if (P.locked()) { proWhy("Lecture recordings and transcripts are part of Studyboard Pro."); return; }
     if (REC && REC.view !== "setup" && REC.view !== "done") { toast("Finish or discard the recording that's open first."); sheet(); return; }
+    // free plan: an uploaded recording uses the same free lecture (one every two weeks), counted once the file is accepted below
+    const free = P.locked();
+    if (free && !(typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft("lecture") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("lecture", LEC_WHY); else proWhy(LEC_WHY); return; }
     const mime = extMime(file);
     if (!mime) { toast("Choose an audio file, like MP3, M4A or WAV."); return; }
     if (file.size > 400 * 1048576) { toast("That recording is over 400 MB. Split it into shorter parts, then upload each one."); return; }
     const blob = file.type === mime ? file : new Blob([file], {type: mime});
     REC = {view: "busy", busy: "Opening the recording…", cid: courseOf(cid) ? cid : "", fixed: !!courseOf(cid), title: (String(file.name || "").replace(/\.[^.]+$/, "").trim() || titleFor(cid)).slice(0, 120),
-      pieces: [], marks: [], segs: [], chunks: [], mime, t0: Date.now(), draftId: "ld" + uid(), uploaded: true};
+      pieces: [], marks: [], segs: [], chunks: [], mime, t0: Date.now(), draftId: "ld" + uid(), uploaded: true, free};
+    if (free && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
     const R = REC; sheet();
     let dur = await durationOf(blob), segs = [], err = "";
     if (blob.size <= 18e6) segs = [blob];

@@ -108,14 +108,18 @@ async function stripeGet(d: Deps, path: string): Promise<any | null> {
 export function priceAllowed(d: Deps, ids: string[], db: Record<string, string> = {}): boolean {
   const list = d.env("STRIPE_PRICE_IDS");
   if (!list.trim()) return true;
-  const allow = new Set([...list.split(","), d.env("STRIPE_PRICE_MONTHLY"), d.env("STRIPE_PRICE_QUARTERLY"), d.env("STRIPE_PRICE_SEMESTER"), d.env("STRIPE_PRICE_YEARLY"), ...plusPrices(d, db)].map(s => s.trim()).filter(Boolean));
+  const allow = new Set([...list.split(","), d.env("STRIPE_PRICE_MONTHLY"), d.env("STRIPE_PRICE_QUARTERLY"), d.env("STRIPE_PRICE_SEMESTER"), d.env("STRIPE_PRICE_YEARLY"), d.env("STRIPE_PRICE_YEARLY_PREV"), ...yearlyDb(db), ...plusPrices(d, db)].map(s => s.trim()).filter(Boolean));
   return ids.some(id => allow.has(id));
 }
 // How long a plan is: its price id first (STRIPE_PRICE_*), then the length of the period paid for. A store's 3 months can
 // be 89 days, so anything from 80 days up to a year counts as quarterly (the old 4-month semester plan does too)
 export const termFromDays = (days: number): Term | undefined => !(days > 0) ? undefined : days >= 300 ? "yearly" : days >= 80 ? "quarterly" : "monthly";
-export function termOf(d: Deps, priceIds: string[], days: number): Term | undefined {
-  const named: [string, Term][] = [["STRIPE_PRICE_YEARLY", "yearly"], ["STRIPE_PRICE_QUARTERLY", "quarterly"], ["STRIPE_PRICE_SEMESTER", "quarterly"], ["STRIPE_PRICE_MONTHLY", "monthly"], ["STRIPE_PRICE_PLUS", "monthly"]];
+// Yearly prices kept in studyboard_config.stripe_prices (yearly, yearly_prev), beside the secrets
+const yearlyDb = (db: Record<string, string>): string[] => [db.yearly, db.yearly_prev].map(s => String(s || "").trim()).filter(Boolean);
+export function termOf(d: Deps, priceIds: string[], days: number, db: Record<string, string> = {}): Term | undefined {
+  if (yearlyDb(db).some(v => priceIds.includes(v))) return "yearly";
+  // STRIPE_PRICE_YEARLY_PREV: the yearly price before the current one ($39.99), still renewing for the people who started on it
+  const named: [string, Term][] = [["STRIPE_PRICE_YEARLY", "yearly"], ["STRIPE_PRICE_YEARLY_PREV", "yearly"], ["STRIPE_PRICE_QUARTERLY", "quarterly"], ["STRIPE_PRICE_SEMESTER", "quarterly"], ["STRIPE_PRICE_MONTHLY", "monthly"], ["STRIPE_PRICE_PLUS", "monthly"]];
   for (const [k, t] of named) { const v = d.env(k).trim(); if (v && priceIds.includes(v)) return t; }
   return termFromDays(days);
 }
@@ -124,10 +128,10 @@ const recurringDays = (r: any): number => {
   const n = Number(r?.interval_count) || 1;
   return ({ year: 365, month: 30, week: 7, day: 1 } as Record<string, number>)[String(r?.interval || "")] * n || 0;
 };
-function subTerm(d: Deps, sub: any): Term | undefined {
+function subTerm(d: Deps, sub: any, db: Record<string, string> = {}): Term | undefined {
   const item = sub?.items?.data?.[0];
   const start = Number(sub?.current_period_start || item?.current_period_start || 0), end = periodEnd(sub);
-  return termOf(d, subPrices(sub), recurringDays(item?.price?.recurring || item?.plan) || (start && end > start ? (end - start) / DAY_S : 0));
+  return termOf(d, subPrices(sub), recurringDays(item?.price?.recurring || item?.plan) || (start && end > start ? (end - start) / DAY_S : 0), db);
 }
 const subPrices = (sub: any): string[] => ((sub?.items?.data || []) as any[]).map(i => idOf(i?.price || i?.plan));
 // Invoice lines name the price as line.price
@@ -228,7 +232,7 @@ async function handleStripe(req: Request, d: Deps, raw: string): Promise<Respons
       if (!st || st.state !== "active") return json({ ignored: "subscription not active" });
       // Money was taken now (a checkout trial is not a payment)
       const paid = o.payment_status === "paid" && Number(o.amount_total) > 0 && (!sub || sub.status === "active");
-      return done({ ...base, ...st, uid_hint: uid, trust_hint: true, customer, external_id: customer, fresh: true, ...(paid ? { paid: true, term: sub ? subTerm(d, sub) : undefined } : {}) });
+      return done({ ...base, ...st, uid_hint: uid, trust_hint: true, customer, external_id: customer, fresh: true, ...(paid ? { paid: true, term: sub ? subTerm(d, sub, db) : undefined } : {}) });
     }
     case "customer.subscription.created":
     case "customer.subscription.updated":
@@ -252,7 +256,7 @@ async function handleStripe(req: Request, d: Deps, raw: string): Promise<Respons
       const paid = Number(o.amount_paid) > 0;
       if (paid) await appleQueue(d, o, customer, subId, start, end);
       return done({ ...base, state: "extend", customer, external_id: customer, pro_until: iso(end + GRACE_MS), ai: aiOf(d, db, linePrices(o)),
-        ...(paid ? { paid: true, term: termOf(d, linePrices(o), start && end / 1000 > start ? (end / 1000 - start) / DAY_S : 0) } : {}) });
+        ...(paid ? { paid: true, term: termOf(d, linePrices(o), start && end / 1000 > start ? (end / 1000 - start) / DAY_S : 0, db) } : {}) });
     }
     case "charge.refunded": {
       const customer = idOf(o.customer);

@@ -34,18 +34,28 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
     const mid = await page.evaluate(() => ({drag: SBCOMP.el().classList.contains("cp-drag"), grab: document.documentElement.classList.contains("cp-grabbing"), r: SBCOMP.el().getBoundingClientRect().toJSON()}));
     ok(mid.drag && mid.grab, "while carried it is lifted and the cursor is a closed hand");
     ok(Math.abs(mid.r.x + mid.r.width / 2 - 700) < 40 && Math.abs(mid.r.y + mid.r.height / 2 - 300) < 60, `it follows the pointer (from ${Math.round(r0.x)},${Math.round(r0.y)} to ${Math.round(mid.r.x)},${Math.round(mid.r.y)})`);
-    // 2. let go: it plops down there and stays
+    // 2. let go: it falls all the way down to its usual floor (level with where it stood before), where it was let go across
+    const floor0 = r0.y;
     await page.mouse.up(); await page.waitForTimeout(80);
-    ok(await page.evaluate(() => SBCOMP.el().classList.contains("cp-plop") || !!SBCOMP.el().getAnimations().length), "it plops down when let go");
-    await page.waitForTimeout(900);
-    const dropped = await page.evaluate(() => ({spot: SBCOMP.el().dataset.spot, x: +SBCOMP.el().dataset.x, y: +SBCOMP.el().dataset.y, drag: SBCOMP.el().classList.contains("cp-drag"), bubble: !!document.querySelector(".cp-bubble.on")}));
-    ok(dropped.spot === "drop" && !dropped.drag, "it settles in the spot it was dropped: " + JSON.stringify(dropped));
+    ok(await page.evaluate(() => SBCOMP.el().classList.contains("cp-plop") || !!SBCOMP.el().getAnimations().length), "it falls and plops down when let go");
+    await page.waitForTimeout(1400);
+    const dropped = await page.evaluate(() => ({spot: SBCOMP.el().dataset.spot, x: +SBCOMP.el().dataset.x, y: +SBCOMP.el().dataset.y, r: SBCOMP.el().getBoundingClientRect().toJSON(), drag: SBCOMP.el().classList.contains("cp-drag"), bubble: !!document.querySelector(".cp-bubble.on")}));
+    ok(!dropped.drag && Math.abs(dropped.r.y - floor0) < 3, `it lands on the floor, not in mid-air (top ${Math.round(dropped.r.y)}, floor ${Math.round(floor0)})`);
+    ok(Math.abs(dropped.r.x + dropped.r.width / 2 - 700) < 40, "... right under where it was let go");
     ok(!dropped.bubble, "a drag isn't a tap: no speech bubble");
-    // 3. a new page doesn't send it back
+    // 3. from there it's placed as before: a page with nothing in the way keeps it there; content in its spot moves it aside
     await page.evaluate(() => { const b = document.querySelector('nav.tabs [data-tab="timeline"]') || document.querySelector('nav.tabs [data-tab="schedule"]'); if (b) b.click(); });
     await page.waitForTimeout(1500);
-    const after = await page.evaluate(() => ({spot: SBCOMP.el().dataset.spot, x: +SBCOMP.el().dataset.x, y: +SBCOMP.el().dataset.y}));
-    ok(after.spot === "drop" && Math.abs(after.x - dropped.x) < 2 && Math.abs(after.y - dropped.y) < 2, "it stays where it was dropped on another page");
+    const after = await page.evaluate(() => ({x: +SBCOMP.el().dataset.x, y: +SBCOMP.el().dataset.y}));
+    ok(Math.abs(after.x - dropped.x) < 2 && Math.abs(after.y - dropped.y) < 2, "a page with nothing in its spot leaves it there");
+    await page.evaluate(() => { const b = document.querySelector('nav.tabs [data-tab="board"]'); if (b) b.click(); });
+    await page.waitForTimeout(400);
+    await page.evaluate(() => { const d = document.createElement("div"); d.id = "blocker"; document.getElementById("view").appendChild(d); });
+    await page.evaluate(r => { const d = document.getElementById("blocker"); d.className = "card"; d.style.cssText = `position:fixed;left:${r.x - 60}px;top:${r.y - 20}px;width:${r.width + 120}px;height:${r.height + 40}px;background:#eee;z-index:1`; d.textContent = "Lots of words in a card right where the companion stood ".repeat(4); }, dropped.r);
+    await page.evaluate(() => SBCOMP.place(false)); await page.waitForTimeout(1800);
+    const moved = await page.evaluate(() => ({x: +SBCOMP.el().dataset.x, y: +SBCOMP.el().dataset.y}));
+    ok(Math.hypot(moved.x - dropped.x, moved.y - dropped.y) > 20, `content where it landed moves it out of the way, as before (${dropped.x},${dropped.y} -> ${moved.x},${moved.y})`);
+    await page.evaluate(() => { const d = document.getElementById("blocker"); if (d) d.remove(); });
     // 4. never over the side menu
     const nav = await page.evaluate(() => document.querySelector("nav.tabs").getBoundingClientRect().toJSON());
     await drag(Math.max(5, nav.left + 20), 400, 20);
@@ -54,6 +64,19 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
     await page.mouse.up(); await page.waitForTimeout(900);
     const art2 = await page.evaluate(() => SBCOMP.bounds().visual);
     ok(art2.left >= nav.right - 10, "and it lands beside the menu, not on it");
+    // 4b. dropped by hand with a button under it: the companion is still the one tapped and picked up
+    await drag(760, 400); await page.mouse.up(); await page.waitForTimeout(1600);
+    const spot = await page.evaluate(() => SBCOMP.el().getBoundingClientRect().toJSON());
+    await page.evaluate(r => { const b = document.createElement("button"); b.id = "under"; b.className = "btn"; b.textContent = "Behind"; b.style.cssText = `position:fixed;left:${r.x + r.width * 0.2}px;top:${r.y + r.height * 0.3}px;width:${r.width * 0.6}px;height:${r.height * 0.5}px;z-index:2`; b.onclick = () => { window.__under = (window.__under || 0) + 1; }; document.getElementById("view").appendChild(b); }, spot);
+    await page.waitForTimeout(2600);
+    const hit2 = await page.evaluate(() => { const h = SBCOMP.el().querySelector(".cp-hit"); return {off: h.classList.contains("cp-hit-off"), r: h.getBoundingClientRect().toJSON()}; });
+    ok(!hit2.off && hit2.r.width > spot.width * 0.6, "where it was dropped, a button under it doesn't take away its tap area");
+    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height * 0.55); await page.waitForTimeout(600);
+    ok(!(await page.evaluate(() => window.__under)) && await page.evaluate(() => !!document.querySelector(".cp-bubble.on")), "a tap on it says hi; the button behind isn't pressed");
+    await page.evaluate(() => { const b = document.querySelector(".cp-bubble.on"); if (b) b.classList.remove("on"); });
+    const before4 = await boxR(); await drag(500, 300); const mid4 = await boxR(); await page.mouse.up(); await page.waitForTimeout(1600);
+    ok(Math.abs(mid4.x - before4.x) > 100 && !(await page.evaluate(() => window.__under)), "and it can be picked up again from in front of the button");
+    await page.evaluate(() => document.getElementById("under").remove());
     // 5. a tap still says hi
     await page.waitForTimeout(400);
     const h = await hitBox(); await page.mouse.click(h.x + h.width / 2, h.y + h.height / 2);
@@ -61,6 +84,19 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
     ok(await page.evaluate(() => !!document.querySelector(".cp-bubble.on")), "a tap (no drag) still says hi");
     ok(!errs.length, "no page errors " + errs.join(" | "));
     await ctx.close();
+    // 6. a wide window, where its own spot is in the gap between the side menu and the page: it can be carried all the way there
+    { const ctx2 = await browser.newContext({viewport: {width: 1900, height: 950}}); await ctx2.addInitScript(seed);
+      const p2 = await ctx2.newPage(); const errs2 = []; p2.on("pageerror", e => errs2.push(e.message));
+      await p2.goto(url); await p2.waitForFunction(() => window.SBCOMP); await p2.waitForTimeout(2200);
+      const want = await p2.evaluate(() => { const nav = document.querySelector("nav.tabs").getBoundingClientRect(), v = document.getElementById("view").getBoundingClientRect(), b = SBCOMP.bounds(), px = +SBCOMP.el().dataset.px, e = b.ext || {l: .04, r: .96}; return {gap: v.left - nav.right, x: Math.round((nav.right + v.left) / 2 - px * (e.l + e.r) / 2), artW: px * (e.r - e.l)}; });
+      ok(want.gap >= want.artW + 8, `the gap beside the menu holds it at this width (${Math.round(want.gap)}px)`);
+      const h = await (await p2.$(".cp-front .cp-hit")).boundingBox();
+      await p2.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await p2.mouse.down(); await p2.mouse.move(h.x + h.width / 2 - 8, h.y + h.height / 2);
+      await p2.mouse.move(5, 500, {steps: 25}); await p2.mouse.up(); await p2.waitForTimeout(1800);
+      const got = await p2.evaluate(() => +SBCOMP.el().dataset.x);
+      ok(Math.abs(got - want.x) <= 1, `carried left, it stops at its own spot in the gap (x ${got}, its spot ${want.x})`);
+      ok(!errs2.length, "no page errors (wide) " + errs2.join(" | "));
+      await ctx2.close(); }
   } finally { await browser.close(); server.close(); }
   console.log(`\n${n} checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });

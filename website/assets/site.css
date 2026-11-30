@@ -245,6 +245,7 @@ section.block.tight{padding-top:0}
 .card.featured{border:2px solid var(--accent-2);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent-2) 14%,transparent),var(--shadow)}
 .price{font:800 2.4rem var(--display);letter-spacing:-.02em;margin:0 0 .4em}
 .price small{font:500 1rem var(--body);color:var(--muted)}
+.price .was{font:600 1.1rem var(--body);color:var(--muted);margin-right:.25em}
 ul.ticks{list-style:none;padding:0;margin:0 0 1em}
 ul.ticks li{padding:4px 0 4px 26px;position:relative}
 ul.ticks li::before{content:"";position:absolute;left:4px;top:.75em;width:12px;height:6px;border-left:2px solid var(--leaf);border-bottom:2px solid var(--leaf);transform:rotate(-45deg)}

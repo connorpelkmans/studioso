@@ -407,7 +407,7 @@ function openPomo(taskId){
 function pomoTodayHtml(){
   const today = todayISO(), st = typeof SBSTATS !== "undefined" ? SBSTATS : null;
   const n = st ? st.focusSessions(today, today) : pomo.sessions, min = st ? st.focusMinutes(today, today) : pomo.minutes;
-  return `Today: <b>${n}</b> focus session${n === 1 ? "" : "s"}, <b>${fmtMins(min)}</b> focused.${window.SBPRO && SBPRO.pomoHtml && SBPRO.isPro() ? ` <button type="button" class="link-btn" data-act="pro-fh-open">Focus History</button>` : ""}`;
+  return `Today: <b>${n}</b> focus session${n === 1 ? "" : "s"}, <b>${fmtMins(min)}</b> focused.${window.SBPRO && SBPRO.pomoHtml && (SBPRO.isPro() || (SBPRO.locked() && SBPRO.historyData && SBPRO.historyData("term").total > 0)) ? ` <button type="button" class="link-btn" data-act="pro-fh-open">Focus History${SBPRO.locked() ? " " + PRO_BADGE : ""}</button>` : ""}`;
 }
 // iPhone app: say why the timer isn't in the Dynamic Island when it isn't
 function pomoIslandNote(){
