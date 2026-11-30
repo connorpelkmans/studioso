@@ -1221,7 +1221,7 @@
   function histHtml(S){
     const T = S.T, show = !!S.max;
     const rows = T.map((t, i) => { const p = S.past[i], est = (t.courses || []).some(x => x.est);
-      return `<li><button type="button" class="gp-term" data-act="gp-term" data-id="${esc(t.id)}"><span class="gp-term-n"><b>${esc(t.name)}</b><span class="mini">${t.manual ? "Earlier record" : `${(t.courses || []).length} course${(t.courses || []).length === 1 ? "" : "s"}`}${p.credits ? ` · ${fmtCr(p.credits)} credits` : ""}${est ? " · some grades were projected" : ""}</span></span>${show && p.gpa != null ? `<span class="gp-term-g"><b>${fmtG(p.gpa)}</b><span class="mini">GPA</span></span>` : ""}</button></li>`; }).join("");
+      return `<li><button type="button" class="gp-term" data-act="gp-term" data-id="${esc(t.id)}"><span class="gp-term-n"><b>${esc(t.name)}</b><span class="mini">${t.manual ? "Earlier record" : `${(t.courses || []).length} course${(t.courses || []).length === 1 ? "" : "s"}`}${p.credits ? ` · ${fmtCr(p.credits)} credit${p.credits === 1 ? "" : "s"}` : ""}${est ? " · some grades were projected" : ""}</span></span>${show && p.gpa != null ? `<span class="gp-term-g"><b>${fmtG(p.gpa)}</b><span class="mini">GPA</span></span>` : ""}</button></li>`; }).join("");
     return `<section class="gp-hist" aria-labelledby="gpHistH"><div class="gp-sec-h"><h3 class="fsec" id="gpHistH">Past Terms</h3><span class="spacer"></span><button type="button" class="btn small" data-act="gp-term-save">Save This Term</button><button type="button" class="btn small" data-act="gp-term-add">Add an Earlier Record</button></div>
       ${T.length ? `<ul class="gp-terms">${rows}</ul>${show && S.pastGpa != null ? `<p class="mini" style="margin:8px 0 0">Cumulative GPA across past terms: <b>${fmtG(S.pastGpa)}</b>${S.cum != null && S.n ? `. With this term's projected grades: <b>${fmtG(S.cum)}</b>` : ""}.</p>` : ""}`
         : `<p class="mini" style="margin:0">Save each term to track your cumulative GPA.</p>`}</section>`;
@@ -1251,7 +1251,7 @@
       <p class="mini" style="margin:0">Keeps a record of each course's grade for your cumulative GPA. Courses with marks still to come use their projected final; you can change any of it later. Your courses stay as they are.</p>
       <label class="f"><span class="lh">Term Name ${REQ}</span><input type="text" name="term" required maxlength="40" value="${esc(guess)}"></label>
       <fieldset><legend>Courses</legend><div class="nt-list">${list.map(({c, gr}) => { const p = finalOf(gr), L = letterOf(p, gr.g.scale);
-        return `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(courseLabel(c))}</b> <span class="mini">${fmtP(p)}${L ? " " + esc(L) : ""}${gr.final ? ", final" : gr.done ? ", so far" : ", projected"}${isNum(c.credits) ? `, ${fmtCr(c.credits)} credits` : ""}</span></span></label>`; }).join("")}</div></fieldset></div>
+        return `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(courseLabel(c))}</b> <span class="mini">${fmtP(p)}${L ? " " + esc(L) : ""}${gr.final ? ", final" : gr.done ? ", so far" : ", projected"}${isNum(c.credits) ? `, ${fmtCr(c.credits)} credit${Number(c.credits) === 1 ? "" : "s"}` : ""}</span></span></label>`; }).join("")}</div></fieldset></div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Term</button></div></form>`, fd => {
       const ids = fd.getAll("c"); if (!ids.length) { toast("Pick at least one course"); return false; }
       const name = String(fd.get("term") || "").trim(), had = terms().some(t => !t.manual && t.name.toLowerCase() === name.toLowerCase());
@@ -2385,7 +2385,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
       // missed work the student did hand in: it's done (waiting for a mark), not a 0
       case "g-handed": { const t = state.tasks[id]; if (!t) return true; const n = clone(t); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; applyChanges([{kind: "task", id, after: n}], "Marked as handed in. It's waiting for a mark now, not counted as 0."); return true; }
       case "g-grades": if (dlg.open) dlg.close(); ui.tab = "courses"; ui.courseId = null; ui.courseTab = "grades"; render(); window.scrollTo(0, 0); return true;
-      case "g-open-course": if (dlg.open) dlg.close(); ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; render(); window.scrollTo(0, 0); return true;
+      case "g-open-course": if (dlg.open) dlg.close(); ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; ui.courseFrom = "grades"; render(); window.scrollTo(0, 0); return true;
       case "gp-add": hidePrompt(); markSheet(id); return true;
       case "gp-close": hidePrompt(); return true;
       case "gp-off": hidePrompt(); saveG({prompt: false}); toast("Okay, no more mark reminders. You can turn them back on in Grades."); return true;

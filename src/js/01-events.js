@@ -74,8 +74,8 @@ document.addEventListener("click", e => {
     if (want === "plan" || want === "calendar") want = isPlanTab(ui.tab) ? ui.tab : ui.planView;
     if (want === "courses" && (ui.tab === "files" || ui.tab === "emails")) want = ui.tab;
     if (want === "timeline" && ui.tab !== "timeline") ui.tlJump = true;
-    if (want === ui.tab && ui.tab === "courses") ui.courseId = null;
-    const go = () => { ui.tab = want; if (ui.tab !== "courses") ui.courseId = null; render(); window.scrollTo(0, 0); };
+    if (want === ui.tab && ui.tab === "courses") courseExit();
+    const go = () => { ui.tab = want; if (ui.tab !== "courses" && ui.courseId) courseExit(); render(); window.scrollTo(0, 0); };
     tabSwap(want !== ui.tab && e.isTrusted, go); return;   // the app's own tab clicks switch at once, in step with what it does next
   }
   // The formatting toolbar and equation editor belong to the note being edited
@@ -185,7 +185,7 @@ document.addEventListener("click", e => {
     case "delete-course": {
       const c = courseOf(id); if (!c) break;
       const ts = allTasks().filter(t => t.courseId === id);
-      confirmSheet("Delete Course?", `${c.name} and its ${ts.length} task${ts.length === 1 ? "" : "s"}${ts.length >= 5 ? ` (${ts.filter(t => t.status === "done").length} finished)` : ""} will be moved to Recently Deleted. You can undo right after, or restore it from Settings for ${TB.KEEP_DAYS} days.`, "Delete Course", () => {
+      confirmSheet("Delete Course?", `${c.name} and its ${ts.length} task${ts.length === 1 ? "" : "s"}${ts.length >= 5 ? ` (${ts.filter(t => t.status === "done").length} finished)` : ""} will be moved to Recently Deleted. You can undo right after, or restore it from Settings for ${TB.KEEP_DAYS} days.${(k => k ? ` Its ${k} stay${/^1 \w+$/.test(k) ? "s" : ""}, just without the course tag.` : "")([(n => n ? `${n} note${n === 1 ? "" : "s"}` : "")(notesArr().filter(n => n.courseId === id).length), (n => n ? `${n} deck${n === 1 ? "" : "s"}` : "")(deckListArr().filter(d => d.courseId === id).length)].filter(Boolean).join(" and "))}`, "Delete Course", () => {
         if (ui.filter === id) ui.filter = "all";
         ui.courseId = null;
         try { if (window.SBLMS_COURSE_GONE) SBLMS_COURSE_GONE(id); } catch (e) {}
@@ -193,8 +193,8 @@ document.addEventListener("click", e => {
       });
       break;
     }
-    case "open-course": ui.courseId = id; ui.courseTab = ""; render(); window.scrollTo(0, 0); break;
-    case "back": ui.courseId = null; render(); break;
+    case "open-course": ui.courseId = id; ui.courseTab = ""; ui.courseFrom = ""; render(); window.scrollTo(0, 0); break;
+    case "back": courseExit(); render(); break;
     case "filter": ui.filter = id; render(); break;
     case "tl-mode": ui.tlMode = id; ui.tlJump = true; try { localStorage.setItem("studyboard:tlmode", id); } catch(err) {} render(); break;
     case "note-new": if (noteEditing) saveNoteText(); newNoteAt(); break;
@@ -318,6 +318,13 @@ document.addEventListener("change", e => {
   }
   if (e.target.id === "fUploadIn") { const list = [...(e.target.files || [])]; e.target.value = ""; if (list.length) { if (ui.fFolder === "notes" && ui.fCls && ui.fCourse !== "all" && window.SBCLS && SBCLS.uploadTo) SBCLS.uploadTo(ui.fCourse, ui.fCls, list); else uploadFiles(list, Object.assign(uploadTarget(), {cloud: true})); } }
 });
+// Leaving a course page: a course's own Grades or Lectures tab shares ui.courseTab with the Courses / Grades switch, so
+// "All Courses" landed on the Grades view; go back to where the course was opened from instead
+function courseExit(){
+  if (ui.courseFrom === "grades") ui.courseTab = "grades";
+  else if (ui.courseId && ui.courseTabFor === ui.courseId && (ui.courseTab === "grades" || ui.courseTab === "lectures")) ui.courseTab = "";
+  ui.courseFrom = ""; ui.courseId = null;
+}
 document.addEventListener("keydown", e => {
   if (e.target.id === "noteText" && (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey)))) { e.preventDefault(); const nid = noteEditing; saveNoteText(); noteRefocus(nid); return; }
   // The open note, before its text has the cursor: Enter or Space (or simply typing) starts typing, Esc closes it. Esc also

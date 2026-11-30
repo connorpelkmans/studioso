@@ -382,7 +382,7 @@
   };
   hook("act", (act, el, id) => {
     if (act === "gi-mo-close") { hideMoment(); return true; }
-    if (act === "gi-mo-open") { hideMoment(); if (state.courses[id]) { ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; render(); } return true; }
+    if (act === "gi-mo-open") { hideMoment(); if (state.courses[id]) { ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; ui.courseFrom = "grades"; render(); } return true; }
     return false;
   });
 
