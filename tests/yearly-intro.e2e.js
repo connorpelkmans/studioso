@@ -75,6 +75,31 @@ const cfgWith = prices => ({rows: {paywall: true, prices: Object.assign({monthly
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
+    // just for you: a free month from a code ended 2 days ago, outside every window: its own popup and tile, until 14 days after
+    {
+      const UID = "00000000-0000-4000-8000-000000000001", ended = Date.now() - 2 * 864e5;
+      const ctx = await browser.newContext({serviceWorkers: "block", viewport: {width: 390, height: 900}, locale: "en-US"});
+      await ctx.routeWebSocket(/supabase\.co/, ws => ws.close()); await ctx.route(/supabase\.co/, r => r.abort());
+      await ctx.addInitScript(([cfg, UID, ended]) => { window.__SB_TEST = true; try { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1"); localStorage.setItem("studyboard:paywall-test", "1"); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:plancfg", JSON.stringify(cfg));
+        localStorage.setItem("studioso-auth", JSON.stringify({access_token: "x.y.z", refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: {id: UID, aud: "authenticated", role: "authenticated"}}));
+        localStorage.setItem("studyboard:plan", JSON.stringify({uid: UID, ent: {plan: "free", promo_until: new Date(ended).toISOString()}, at: Date.now()})); } catch (e) {} },
+        [cfgWith({yearlyIntro: "$39.99", yearlyIntroWindows: [FAR_WIN], codeOfferDays: 14}), UID, ended]);
+      const page = await ctx.newPage(); page.errs = []; page.on("pageerror", e => page.errs.push(e.message));
+      await page.goto(base); await page.waitForFunction(() => window.StudyboardPlan && window.StudyboardPlan.openSheet, null, {timeout: 40000});
+      await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+      await page.evaluate(() => { localStorage.removeItem("studyboard:proShownAt"); StudyboardPlan.backToSchool(); }); await page.waitForTimeout(500);
+      const pop = await page.evaluate(() => { const q = document.querySelector("#qod.bts-pop"); return q ? q.innerText.replace(/\s+/g, " ") : ""; });
+      const until = new Date(ended + 14 * 864e5).toLocaleDateString("en-US", {month: "short", day: "numeric"});
+      ok(/Just for You/i.test(pop) && /Thanks for Trying Pro/.test(pop) && /Your free month is over/.test(pop) && pop.includes(`yours until ${until}`) && !/school/i.test(pop), "after a free month from a code: a thank-you offer, not a semester sale, until 14 days after: " + pop);
+      await page.click('#qod [data-act="plan-open"]'); await page.waitForSelector(".plan-sheet");
+      const tile = await page.evaluate(() => document.querySelector('.plan-price[data-id="yearly"]').innerText.replace(/\s+/g, " "));
+      ok(/Just for You/.test(tile) && /\$39\.99 \/ first year/.test(tile) && tile.includes("until " + until), "the yearly tile: Just for You, $39.99 for the first year: " + tile);
+      await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+      await page.evaluate(() => { localStorage.removeItem("studyboard:proShownAt"); StudyboardPlan.backToSchool(); }); await page.waitForTimeout(400);
+      ok(await page.locator("#qod").count() === 0, "it shows once");
+      ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
+      await ctx.close();
+    }
     // the popup: a signed-in free account, once per window; never signed out, never outside a window
     {
       const {ctx, page} = await sheet(cfgWith({yearlyIntro: "$39.99", yearlyIntroWindows: [NOW_WIN]}), 390, true);

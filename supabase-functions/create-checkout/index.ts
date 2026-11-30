@@ -214,14 +214,20 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     // without an active subscription (those are turned away above). Renewals are at STRIPE_PRICE_YEARLY. A coupon and
     // allow_promotion_codes can't both be on a session, so this checkout takes no promo code.
     const pr = (cfgVal("prices") as any) || {};
-    const intro = plan === "yearly" && typeof pr.yearlyIntro === "string" && !!pr.yearlyIntro && inIntroWindow(pr.yearlyIntroWindows, d.now());
+    const introOn = plan === "yearly" && typeof pr.yearlyIntro === "string" && !!pr.yearlyIntro;
+    const inWindow = introOn && inIntroWindow(pr.yearlyIntroWindows, d.now());
+    // Just for you: the same price for prices.codeOfferDays days after a free month from a code or an invite reward ended
+    // (promo_until in the past), whatever the date; lifetime codes don't count. The app uses the same rule (codeOfferEnd).
+    const codeDays = Number(pr.codeOfferDays) || 0, promoEnd = Date.parse(String(ent?.promo_until || "")) || 0;
+    const codeOffer = introOn && codeDays > 0 && !!promoEnd && !ent?.promo_lifetime && d.now() >= promoEnd && d.now() <= promoEnd + codeDays * 86400_000;
+    const intro = inWindow || codeOffer;
     const introCoupon = intro ? d.env("STRIPE_COUPON_YEARLY_INTRO") : "";
     if (intro && !COUPON_ID.test(introCoupon)) throw new Error("the back-to-school offer is on but STRIPE_COUPON_YEARLY_INTRO is not set");   // never charge more than the app showed
     // Locking in the offer while on free Pro (the two free weeks, a code such as a campus card's free month, or a grant): the
     // first charge waits until that free Pro ends (a Stripe trial to that moment), so nobody loses free days by taking the
     // offer before the window closes. Stripe needs at least 48 hours; lifetime codes and grants don't defer. The app says so
     // (10-plan.js freeUntil). The coupon is "$5 off for 11 months", so it covers the first charge whenever it comes, never a renewal.
-    const freeEnd = intro && ent && !ent.promo_lifetime && !ent.grant_lifetime ? Math.max(0, ...[ent.trial_until, ent.promo_until, ent.grant_until].map((v: unknown) => Date.parse(String(v || "")) || 0)) : 0;
+    const freeEnd = inWindow && ent && !ent.promo_lifetime && !ent.grant_lifetime ? Math.max(0, ...[ent.trial_until, ent.promo_until, ent.grant_until].map((v: unknown) => Date.parse(String(v || "")) || 0)) : 0;
     const lockIn = freeEnd > d.now() + 48 * 3600_000 && freeEnd < d.now() + 700 * 86400_000 ? Math.floor(freeEnd / 1000) : 0;
     const session = await stripe(d, "checkout/sessions", {
       mode: "subscription",

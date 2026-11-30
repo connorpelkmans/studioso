@@ -522,6 +522,21 @@ await test("checkout: back to school while on free Pro (a campus card's month, t
   assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "code", promo_until: at(25) }, "yearly", { ...intro, yearlyIntroWindows: ["08-25..09-25"] })));
   assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "code", promo_until: at(25) }, "monthly")));
 });
+await test("checkout: just for you: the first-year price for 14 days after a free month from a code ends, whatever the date", async () => {
+  const OUT = ["08-25..09-25"];   // NOW (Jan 15) is outside every window here
+  const pr = { trialDays: 7, checkoutTrialDays: 0, yearly: "$44.99", yearlyIntro: "$39.99", yearlyIntroWindows: OUT, codeOfferDays: 14 }, env = { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" };
+  const at = days => new Date(NOW + days * 86400_000).toISOString();
+  const run = async (ent, plan = "yearly", prices = pr) => { const x = coDeps({ prices, ent, env }); assert.equal((await co.handle(coReq({ plan }), x.deps)).status, 200); return parse(x.stripeBodies.find(b => b[0] === "session")[1]); };
+  // ended 3 days ago: the offer, charged now (no lock-in: the free month is over)
+  let s = await run({ plan: "free", source: "code", promo_until: at(-3) });
+  assert.equal(s["discounts[0][coupon]"], "YEAR1_INTRO"); assert.ok(!("subscription_data[trial_end]" in s));
+  // ended 15 days ago, still running, a lifetime code, or the offer switched off: no offer
+  for (const [ent, prices] of [[{ plan: "free", promo_until: at(-15) }, pr], [{ plan: "free", promo_until: at(10) }, pr], [{ plan: "free", promo_until: at(-3), promo_lifetime: true }, pr], [{ plan: "free", promo_until: at(-3) }, { ...pr, codeOfferDays: 0 }], [{ plan: "free", promo_until: at(-3) }, { ...pr, yearlyIntro: "" }]]) {
+    const x = await run(ent, "yearly", prices); assert.ok(!("discounts[0][coupon]" in x), JSON.stringify([ent, prices.codeOfferDays, prices.yearlyIntro])); assert.equal(x.allow_promotion_codes, "true");
+  }
+  // only on the yearly plan
+  assert.ok(!("discounts[0][coupon]" in await run({ plan: "free", promo_until: at(-3) }, "monthly")));
+});
 await test("checkout: back-to-school windows: both days included, by the UTC date, and a window can run over New Year", async () => {
   const at = iso => Date.parse(iso);
   const W = ["08-25..09-25", "01-05..02-05"];

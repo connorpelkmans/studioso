@@ -77,7 +77,7 @@
     if (x.kind === "term") {
       // in a back-to-school window (10-plan.js yearlyIntro): the yearly plan's first-year price, with its end date
       const yi = plan().yearlyIntro ? plan().yearlyIntro() : null;
-      if (yi) return card("term", x.key, `<b>Back to school.</b> ${esc(`Pro Yearly is ${yi.price} for your first year until ${yi.until}, then ${yi.regular} a year.`)}`, "See the Offer");
+      if (yi && yi.kind === "school") return card("term", x.key, `<b>Back to school.</b> ${esc(`Pro Yearly is ${yi.price} for your first year until ${yi.until}, then ${yi.regular} a year.`)}`, "See the Offer");
       const s = qLine("Pro for the whole term");
       return card("term", x.key, `<b>New term, fresh start.</b> ${esc(s.text)}`, s.btn);
     }
@@ -101,7 +101,7 @@
     }
     render();
     const yi = kind === "term" && plan().yearlyIntro ? plan().yearlyIntro() : null;
-    if (yi) { plan().openSheetPick(`Back to school: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.`, "yearly"); return; }
+    if (yi && yi.kind === "school") { plan().openSheetPick(`Back to school: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.`, "yearly"); return; }
     plan().openSheetPick(kind === "term" ? "Pro for the whole term: Studyboard AI Pro, the Exam Day Forecast, unlimited Quiz Me and more." : "Keep Quiz Me unlimited through your exams with Pro.", "quarterly");
   }
   function dismiss(kind, id){
