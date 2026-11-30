@@ -133,7 +133,8 @@ const SFX = (() => {
   function load(file){
     if (BUF.has(file)) return Promise.resolve(BUF.get(file));
     if (LOADING.has(file)) return LOADING.get(file);
-    const d = decoder(); if (!d || typeof fetch !== "function") return Promise.resolve(null);
+    // (a page opened straight from a file can't fetch anything: the Web Audio versions play there instead, with no errors)
+    const d = decoder(); if (!d || typeof fetch !== "function" || location.protocol === "file:") return Promise.resolve(null);
     const p = fetch(DIR + file + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error("sfx " + r.status)))
       .then(ab => new Promise((res, rej) => { const q = d.decodeAudioData(ab, res, rej); if (q && typeof q.then === "function") q.then(res, rej); }))
       .then(b => { BUF.set(file, b); LOADING.delete(file); return b; }, () => { LOADING.delete(file); return null; });
