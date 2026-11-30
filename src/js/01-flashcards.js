@@ -125,7 +125,8 @@ const DR = (() => {
 })();
 /*DR-END*/
 const deckStats = d => {
-  const cs = d.cards, due = cs.filter(cardDue).length, fresh = cs.filter(cardNew).length, mastered = cs.filter(c => c.box >= 4).length;
+  // draft cards (not checked yet) are left out of a review, so the tile's due and new counts leave them out too, matching Study
+  const cs = d.cards, live = cs.filter(c => !c.draft), due = live.filter(cardDue).length, fresh = live.filter(cardNew).length, mastered = cs.filter(c => c.box >= 4).length;
   const mastery = cs.length ? cs.reduce((s, c) => s + Math.min(5, c.box), 0) / (cs.length * 5) : 0;
   const last = d.quizzes[d.quizzes.length - 1];
   return {total: cs.length, due, fresh, mastered, mastery, last, ready: DR.deck(cs, todayISO())};
@@ -546,7 +547,7 @@ const archBtn = () => { const n = archivedDecks().length; return `<button class=
 function archivedDecksSheet(){
   const list = archivedDecks();
   openSheet(`<div class="sheet fc-arch-sheet">${head("Archived Decks")}<div class="sheet-body">
-    <p class="mini" style="margin:0 0 10px">${list.length ? "Decks you archived stay here, out of your deck list and reviews, until you restore them." : "No archived decks. Open a deck and choose Archive to put it away here without deleting it."}</p>
+    <p class="mini" style="margin:0 0 10px">${list.length ? "Decks you archived stay here, out of your deck list and reviews, until you restore them." : "No archived decks. Use a deck's Archive button to put it away here without deleting it."}</p>
     ${list.length ? `<div class="deck-archived"><ul>${list.map(d => { const c = courseOf(d.courseId);
       return `<li><span class="da-name"><b>${esc(d.name)}</b><span class="mini">${esc(c ? courseLabel(c) : "General")} · ${d.cards.length} card${d.cards.length === 1 ? "" : "s"}</span></span><span class="da-btns"><button class="btn small" data-act="fc-unarchive" data-id="${esc(d.id)}">Restore</button><button class="btn small danger" data-act="fc-arch-del" data-id="${esc(d.id)}" aria-label="Delete ${esc(d.name)}">Delete</button></span></li>`; }).join("")}</ul></div>` : ""}</div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button></div></div>`);
