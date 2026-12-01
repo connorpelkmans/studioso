@@ -26,6 +26,7 @@ const SEED = {v: 2, updated: 1, tasks: [{id: "t1", title: "Lab Report", due: "20
       await page.goto(base); await page.waitForFunction(() => window.__sbSync); await page.waitForTimeout(800);
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
       const where = () => page.evaluate(() => { const d = document.getElementById("dlg"); return !d.open ? "closed" : d.querySelector(".us") ? "settings:" + d.querySelector(".us").dataset.cat : "sheet"; });
+      const settled = () => page.waitForFunction(() => { const d = document.getElementById("dlg"); return d.open && !!d.querySelector(".us"); }, null, {timeout: 3000}).catch(() => {});
       const shut = async () => { await page.evaluate(() => document.getElementById("dlg").close()); await page.waitForTimeout(250); };
       // a row that opens its sheet straight away (Availability), and one that closes Settings first (Keyboard Shortcuts)
       for (const [cat, act] of [["study", "avail-open"], ["app", "kbd-help"]]) {
@@ -33,12 +34,12 @@ const SEED = {v: 2, updated: 1, tasks: [{id: "t1", title: "Lab Report", due: "20
           await page.evaluate(([cat, act]) => { document.querySelector(`.us-cat[data-us="${cat}"]`).click(); document.querySelector(`.us-pane[data-us="${cat}"] [data-act="${act}"]`).click(); }, [cat, act]); await page.waitForTimeout(500); };
         await go();
         ok(await where() === "sheet" && await page.evaluate(() => !!document.querySelector("#dlg .sheet-head .us-ret")), `${w}px ${act}: its sheet opens with a Back arrow`);
-        await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+        await page.keyboard.press("Escape"); await settled();
         ok(await where() === "settings:" + cat, `${w}px ${act}: Esc goes back to Settings on the same section (${await where()})`);
         ok(await page.evaluate(act => document.activeElement && document.activeElement.dataset.act === act, act), `${w}px ${act}: with the row it came from focused`);
-        await shut(); await go(); await page.click("#dlg .us-ret"); await page.waitForTimeout(400);
+        await shut(); await go(); await page.click("#dlg .us-ret"); await settled();
         ok(await where() === "settings:" + cat, `${w}px ${act}: Back does too`);
-        await shut(); await go(); await page.click("#dlg .sheet-head [data-act=close]"); await page.waitForTimeout(400);
+        await shut(); await go(); await page.click("#dlg .sheet-head [data-act=close]"); await settled();
         ok(await where() === "settings:" + cat, `${w}px ${act}: and so does its X`);
         await shut();
       }
