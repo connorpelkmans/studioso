@@ -1860,7 +1860,7 @@ function cleanFile(r) {
     const desk = bsDesk() && !P.feedOnly, cloud = sbActive(), grab = grabOk() && !P.feedOnly && !P.noExt;
     const extOn = !P.feedOnly && !P.noExt && !!(window.SBEXT && SBEXT.on()), extHas = extOn && SBEXT.has(P.id), extOffer = !desk && !extOn && grab && extDesktop();
     const extWay = extOn ? `<div class="bs-way rec"><div class="bs-way-h"><b>Studyboard School Sync</b><span class="bs-pill">${extHas ? "Connected" : "Installed"}</span></div>
-          <p class="mini">${extHas ? `The extension keeps ${P.name} up to date by itself: due dates, what you've submitted, grades and announcements.` : `Click its toolbar button and connect ${P.name}. It then brings in due dates, submissions, grades and announcements by itself.`}</p>
+          <p class="mini">${extHas ? `The extension keeps ${P.name} up to date by itself: due dates, what you've submitted, grades and announcements.` : `Connect ${P.name} in it, and it brings in due dates, submissions, grades and announcements by itself.`}</p>${extHas ? "" : extSteps(P.name, extSiteOf({cfg}))}
           ${extFacts()}</div>`
       : extOffer ? `<div class="bs-way rec"><div class="bs-way-h"><b>Get the Studyboard School Sync Extension</b><span class="bs-pill">Recommended</span></div>
           <p class="mini">Due dates plus grades, announcements and what you've submitted. Read only, and Studyboard never sees your password. Add it to ${extBrowser()}, then connect ${P.name} from its toolbar button.</p>
@@ -2931,6 +2931,36 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
   }
   window.SBFLAGS = {get: appFlag, load: () => { FLAGS.at = 0; return loadFlags(); }};
 
+  /* Connecting a school site in the extension: three short steps, shown once when the extension first turns up with nothing connected
+     (and opened by the extension itself when it's installed), and in a school's Connect sheet while it's installed but not connected.
+     The two things that trip people up: the button is hidden under the browser's puzzle piece until it's pinned, and opening the
+     school site first fills in its address */
+  const extPuzzle = () => { const u = navigator.userAgent || ""; return !/Safari\//.test(u) || /Chrom(e|ium)\/|Edg\/|Firefox\//.test(u); };
+  const extSiteOf = L => { const c = L.cfg() || {}; const h = String(c.host || "").replace(/^https?:\/\//, "").replace(/\/.*$/, ""); if (h) return h; try { return c.feed ? new URL(c.feed).host : ""; } catch (e) { return ""; } };
+  function extSteps(name, site){
+    return `<ol class="xw-steps">
+      <li><span><b>Open ${site ? esc(site) : esc(name)}</b> in this browser and sign in.</span></li>
+      <li><span><b>Click the Studyboard button</b> in the toolbar.${extPuzzle() ? " Not there? It's under the puzzle piece: pin it." : ""}</span></li>
+      <li><span><b>Press Agree, Allow and Connect,</b> then Allow. Your courses, due dates and grades come in within a minute.</span></li></ol>`;
+  }
+  const XW_KEY = "studyboard:extWelcome";
+  let xwShown = false;
+  async function extWelcome(asked){
+    if (xwShown || !grabOk() || !EXT.on || EXT.schools.length) return;
+    let seen = false; try { seen = localStorage.getItem(XW_KEY) === "1"; } catch (e) {}
+    if (seen && !asked) return;
+    xwShown = true; try { localStorage.setItem(XW_KEY, "1"); } catch (e) {}
+    await whenSheetClosed();
+    if (EXT.schools.length) return;
+    const L = ALL().find(x => !x.P.feedOnly && !x.P.noExt && extSiteOf(x)), site = L ? extSiteOf(L) : "";
+    const name = L ? L.P.name : "your school site (Canvas, Brightspace, Blackboard or Moodle)";
+    openSheet(`<div class="sheet xw-sheet">${head("Connect Your School Site")}<div class="sheet-body">
+      <p style="margin:0">Studyboard School Sync is installed. Three quick steps:</p>${extSteps(name, site)}</div>
+      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Got It</button><span class="spacer"></span>${site ? `<a class="btn primary" href="https://${esc(site)}/" target="_blank" rel="noopener noreferrer" data-xw-open>Open ${esc(L.P.name)}</a>` : ""}</div></div>`);
+    const a = dlg.querySelector("[data-xw-open]"); if (a) a.addEventListener("click", () => setTimeout(() => { if (dlg.open) dlg.close(); }, 50));
+  }
+  // (?schoolsync=1: the extension opened Studyboard just after it was installed. Taken out of the address straight away)
+  const xwAsked = (() => { try { const q = new URLSearchParams(location.search); if (q.get("schoolsync") !== "1") return false; q.delete("schoolsync"); if (history.replaceState) history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); return true; } catch (e) { return false; } })();
   /* The Studyboard School Sync browser extension (the website only) */
   const EXT_STORE = {chrome: EXT_CHROME_URL, edge: EXT_EDGE_URL, firefox: "", safari: ""};
   const EXT = {on: false, version: "", schools: [], checked: false};
@@ -3017,6 +3047,7 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
         EXT.on = true; EXT.version = String(d.version || EXT.version).slice(0, 20);
         EXT.schools = (Array.isArray(d.schools) ? d.schools : []).slice(0, 6).filter(x => x && typeof x.id === "string").map(x => ({id: x.id, origin: String(x.origin || "").slice(0, 200), state: String(x.state || "").slice(0, 20), at: Number(x.at) || 0, tried: Number(x.tried) || 0, error: String(x.error || "").replace(/[<>]/g, "").slice(0, 160)}));
         extWatchCheck();
+        if (!EXT.schools.length) extWelcome(xwAsked);
         // a school the extension can't read until you sign in again: the sync icon shows (or goes) straight away
         try { drawRelog(); } catch (err) {}
         (Array.isArray(d.list) ? d.list : []).slice(0, 3).forEach(x => { extChain = extChain.then(() => extImport(x)).catch(err => console.warn("extension import", err)); });
