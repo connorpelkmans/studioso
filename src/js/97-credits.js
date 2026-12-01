@@ -278,8 +278,20 @@
         ${body}
       </div>
       <div class="sheet-foot"><button type="button" class="btn" data-act="sbc-back">${backToShop ? "Back to Shop" : "Close"}</button><span class="spacer"></span>${signedIn() ? "" : `<button type="button" class="btn primary" data-act="sbc-signin">Sign In</button>`}</div></div>`);
+    fitFlags(); requestAnimationFrame(fitFlags);
     if (!packs && signedIn()) load().then(() => { if (dlg.open && dlg.querySelector(".sbc-sheet:not([data-kind])")) packsSheet(); });
   }
+  /* A pack's corner tags always fit inside its card, whatever the screen width or the numbers: measured once drawn, they step down
+     only as far as needed: "+291 Bonus Bucks" → "+291 Bonus" → smaller, then tighter type → just the pack's own badge (Best Value), whose bonus is
+     still said under its price */
+  const FIT_STEPS = ["sbc-fl-short", "sbc-fl-tight", "sbc-fl-tighter", "sbc-fl-one"];
+  function fitFlags(){
+    dlg.querySelectorAll(".sbc-flags").forEach(f => {
+      f.classList.remove(...FIT_STEPS);
+      for (const k of FIT_STEPS) { if (f.scrollWidth <= f.clientWidth + 1) break; if (k === "sbc-fl-one" && f.children.length < 2) break; f.classList.add(k); }
+    });
+  }
+  window.addEventListener("resize", () => { if (dlg.open && dlg.querySelector(".sbc-flags")) fitFlags(); });
   let busy = false;
   async function buy(kind, id, btn){
     if (busy) return; busy = true;

@@ -22,13 +22,27 @@
 .sbc-pack:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px}
 .sbc-pack.best{border-color:var(--accent)}
 .sbc-pack-n{display:flex;align-items:center;gap:6px}
+/* everything in a pack stays inside its card on the narrowest phones: its lines wrap at the card's width instead of running past it */
+.sbc-pack{grid-template-columns:minmax(0,1fr)}
+.sbc-pack > *{max-width:100%;min-width:0}
+.sbc-pack-n{flex-wrap:wrap;row-gap:0}
+.sbc-pack .mini{overflow-wrap:anywhere}
+@media (max-width:400px){.sbc-pack-n{font-size:.92rem;gap:5px}}
+@media (max-width:359px){.sbc-pack{padding:14px 10px}.sbc-pack-n{font-size:.84rem;gap:4px}.sbc-pack-p{font-size:1.05rem}}
 .sbc-pack-p{font-size:1.15rem;font-weight:700}
 .sbc-pack .pp-flag{background:var(--accent);color:var(--accent-ink,#fff)}
-/* the corner tags (bonus Bucks, Best Value) sit side by side at the top right, the last one in the corner */
-.sbc-flags{position:absolute;top:-10px;right:12px;left:12px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;pointer-events:none}
-.sbc-flags .pp-flag{position:static;white-space:nowrap}
-/* two narrow cards side by side on a phone: both tags still fit on one line ("+291 Bonus", "Best Value") */
-@media (max-width:480px){.sbc-flags{flex-wrap:nowrap;gap:4px;left:6px;right:8px}.sbc-flags .pp-flag{padding:3px 6px;font-size:.64rem}.sbc-flags .pp-flag:only-child .sbc-fl-x{display:inline}.sbc-fl-x{display:none}}
+/* the corner tags (bonus Bucks, Best Value) sit side by side at the top right, the last one in the corner, always inside the card:
+   fitFlags() (97-credits.js) shortens them, then makes them smaller, then keeps just the pack's own badge, as far as the card needs */
+.sbc-flags{position:absolute;top:-10px;right:8px;left:8px;display:flex;flex-wrap:nowrap;gap:6px;overflow:hidden;padding:0 1px;pointer-events:none}
+/* pushed right by an auto margin, not justify-content, so tags that don't fit spill to the right, where fitFlags can measure them */
+.sbc-flags > .pp-flag:first-child,.sbc-flags.sbc-fl-one > .pp-flag:last-child{margin-left:auto}
+.sbc-flags .pp-flag{position:static;flex:none;white-space:nowrap}
+.sbc-flags.sbc-fl-short .sbc-fl-x{display:none}
+.sbc-flags.sbc-fl-tight{gap:4px}
+.sbc-flags.sbc-fl-tight .pp-flag{padding:3px 6px;font-size:.64rem}
+.sbc-flags.sbc-fl-tighter{gap:3px}
+.sbc-flags.sbc-fl-tighter .pp-flag{padding:2px 5px;font-size:.6rem;letter-spacing:0}
+.sbc-flags.sbc-fl-one .pp-flag:not(:last-child){display:none}
 
 /* The buy sheet: a preview stage, the price, what it brings, the balance and the collection offer */
 .sbc-buy .sheet-body{gap:14px}

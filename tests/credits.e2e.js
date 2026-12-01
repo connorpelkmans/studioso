@@ -108,6 +108,14 @@ const CFG = {rows: {paywall: true, item_purchases: true, plus_plan: true, prices
     // bonus credits against the 100 pack's rate ($0.99 here): $4.99 there buys 504, so 600 is 96 extra; $9.99 buys 1,009, so 1,300 is 291 extra; 300 for $2.99 is 2 under. The server's "20% Bonus" badge is worked out again
     ok(/\+96 Bonus Bucks/.test(packs[2]) && !/compared with/.test(packs[2]) && /Best Value/.test(packs[3]) && /291 bonus Bucks compared with the 100 pack/.test(packs[3]) && !/Bonus/i.test(packs[0]) && !/%/.test(packs.join()), "each pack's bonus is in credits, against the 100-credit pack, as a tag (or a line under Best Value): " + packs.join(" | "));
     ok(await page.$eval('.sbc-pack[data-id="credits_1300"] .sbc-flags', f => [...f.children].map(t => t.textContent.trim()).join("|")) === "+291 Bonus Bucks|Best Value", "the Best Value pack shows its bonus Bucks in the corner too, with Best Value beside it");
+    // at any width, the corner tags and everything else stay inside each pack's card (both tags on the Best Value pack from 360px)
+    for (const w of [320, 360, 390, 1280]) {
+      await page.setViewportSize({width: w, height: 840}); await page.waitForTimeout(250);
+      const r = await page.evaluate(() => { const out = []; document.querySelectorAll(".sbc-pack").forEach(c => { const cr = c.getBoundingClientRect(); c.querySelectorAll("*").forEach(e => { if (!e.getClientRects().length) return; const b = e.getBoundingClientRect(); if (b.right > cr.right - 1 || b.left < cr.left + 1) out.push((e.className || e.tagName) + " " + e.textContent.trim().slice(0, 20)); }); });
+        return {out, best: [...document.querySelectorAll('.sbc-pack[data-id="credits_1300"] .sbc-flags > *')].filter(t => t.getClientRects().length).length}; });
+      ok(!r.out.length && (w < 360 || r.best === 2), `${w}px: every pack's tags and text fit inside its card` + (w >= 360 ? ", with both tags on Best Value" : "") + (r.out.length ? ": " + r.out.join(", ") : ""));
+    }
+    await page.setViewportSize({width: 1280, height: 720}); await page.waitForTimeout(200);
     const sent = await page.evaluate(async () => { let body = null; const P = window.__sbPlanObj(); P.checkoutCall = async b => { body = b; return {message: "test"}; }; document.querySelector('.sbc-pack[data-id="credits_600"]').click(); await new Promise(r => setTimeout(r, 200)); return body; });
     ok(sent && sent.pack === "credits_600" && !("price" in sent) && !("credits" in sent), "buying a pack sends only the pack id (the server sets the price)");
 
