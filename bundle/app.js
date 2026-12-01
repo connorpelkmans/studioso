@@ -18816,7 +18816,7 @@ function renderNow(){
     let edgeRaf = 0; tlEdges(sc);
     sc.addEventListener("scroll", () => { ui.tlScroll = sc.scrollLeft; if (!edgeRaf) edgeRaf = requestAnimationFrame(() => { edgeRaf = 0; tlEdges(sc); }); }, {passive: true});
   }
-  drawDeps();
+  drawDeps(); fitTodayLine();
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   restoreBoards(bds);
   if (AUTO_ON) autoKick();
@@ -19019,6 +19019,16 @@ function boardStep(b, dir){
   const j = Math.max(0, Math.min(cs.length - 1, i + dir)); if (j === i) return false;
   b._goTo = cs[j]; boardGo(b, cs[j]); return true;
 }
+// The red today line starts just inside the first course's coloured bar (which is drawn over it), not at a fixed 58px: the date header's
+// real height differs a little with the browser's zoom, and a sliver of the line showed above the bar. (2px in, so rounding at any
+// zoom can't leave a gap; measured in layout pixels, which zoom doesn't change)
+function fitTodayLine(){
+  const l = $(".tl-bg .today-line"); if (!l) return;
+  const tl = l.closest(".tl"), hs = tl && tl.querySelectorAll(":scope > .tl-headrow"); if (!hs || !hs.length) return;
+  const h = hs[hs.length - 1], top = h.offsetTop + h.offsetHeight - l.parentElement.offsetTop;
+  if (top > 0) l.style.top = (top + 2) + "px";
+}
+window.addEventListener("resize", () => { try { fitTodayLine(); } catch (e) {} });
 function flashToday(){
   const l = $(".tl-bg .today-line"), d = $(".tl-d.is-today");
   [l, d].forEach(x => { if (!x) return; x.classList.remove("flash"); void x.offsetWidth; x.classList.add("flash"); });
