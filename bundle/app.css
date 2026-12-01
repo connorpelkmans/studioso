@@ -4917,6 +4917,14 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .bs-how>summary{cursor:pointer;font-weight:700;font-size:.92rem;padding:4px 0}
 .bs-how[open]>summary{margin-bottom:6px}
 .bs-how .bs-steps{margin:0 0 8px}
+/* Connecting a school site in the School Sync extension: three short numbered steps (95-lms.js extSteps) */
+.xw-steps{list-style:none;counter-reset:xw;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.xw-steps li{counter-increment:xw;display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;line-height:1.4}
+.xw-steps li > span{padding-top:3px}
+.xw-steps li::before{content:counter(xw);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent);font:800 .8rem var(--display)}
+.bs-way .xw-steps{margin-top:6px;gap:7px;font-size:.88rem}
+.bs-way .xw-steps li{grid-template-columns:22px 1fr;gap:8px}
+.bs-way .xw-steps li::before{width:22px;height:22px;font-size:.72rem}
 /* ===== module: 96-tp-zreg.css ===== */
 /* Theme Collections */
 /* While the Theme Collection card styles (bundle/tp.css) load, their previews wait quietly */
