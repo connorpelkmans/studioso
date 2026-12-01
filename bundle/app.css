@@ -3728,6 +3728,15 @@ nav.tabs .nav-groups{position:relative}
 .mc-any-h{display:flex;align-items:center;gap:8px}
 .mc-any.is-locked{cursor:not-allowed}
 .mc-any.is-locked b,.mc-any.is-locked .mini{opacity:.5}
+/* Locked: a small preview of the picker (a shade square and a hue bar, a colour code and your avatar in it), so it's clear what Pro adds */
+.mc-peek{display:flex;align-items:center;gap:12px;opacity:.72;pointer-events:none;user-select:none}
+.mc-peek-pick{display:grid;gap:5px;width:108px;padding:5px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.mc-peek-sv{position:relative;height:44px;border-radius:6px;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl(258 100% 50%))}
+.mc-peek-sv i{position:absolute;left:68%;top:22%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.mc-peek-hue{position:relative;height:8px;border-radius:99px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.mc-peek-hue i{position:absolute;left:72%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.mc-peek-hex{padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--field,var(--surface));font:600 .85rem var(--mono,monospace);color:var(--ink)}
+.mc-peek .mc-prev{width:36px;height:36px;font-size:.8rem}
 .mc-any-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .mc-any-row input[type=color]{width:52px;height:40px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer}
 .mc-any-row input[type=text]{width:110px;font:600 .95rem var(--mono,monospace);text-transform:uppercase}
