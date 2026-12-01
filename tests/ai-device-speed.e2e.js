@@ -38,7 +38,7 @@ function fake(o){
   const port = server.address().port, b = await chromium.launch({executablePath});
   const open = async o => {
     const ctx = await b.newContext({viewport: {width: 1100, height: 900}, serviceWorkers: "block"});
-    await ctx.addInitScript(([f, o]) => { window.__SB_TEST = true; window.__SB_DEVICE_AI_TEST = true; (0, eval)(`(${f})`)(o);
+    await ctx.addInitScript(([f, o]) => { window.__SB_TEST = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true; (0, eval)(`(${f})`)(o);
       localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "9.9.9"})); localStorage.setItem("sb-first-deck", "1");
       localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, tasks: [], files: [], notes: [], events: [], decks: [], settings: {}, courses: [{id: "c1", name: "Biology", code: "BIO 110", color: "#3B6FE0"}]})); }, [fake.toString(), o]);
     const p = await ctx.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message));

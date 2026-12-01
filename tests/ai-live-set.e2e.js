@@ -52,7 +52,7 @@ function fakeChrome(opts){
   const open = async (delay) => {
     const ctx = await b.newContext({viewport: {width: 1100, height: 900}, serviceWorkers: "block"});
     await ctx.route(/generativelanguage\.googleapis\.com|anthropic|openai|studyboardapp/, r => r.abort());
-    await ctx.addInitScript(([o, fake]) => { window.__SB_TEST = true; window.__SB_DEVICE_AI_TEST = true; (0, eval)(`(${fake})`)(o);
+    await ctx.addInitScript(([o, fake]) => { window.__SB_TEST = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true; (0, eval)(`(${fake})`)(o);
       localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "9.9.9"}));
       localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, tasks: [], files: [], notes: [], events: [], decks: [], settings: {}, courses: [{id: "c1", name: "Biology", code: "BIO 110", color: "#3B6FE0"}]})); },
       [{status: "available", delay}, fakeChrome.toString()]);
