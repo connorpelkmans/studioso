@@ -107,19 +107,17 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(await page.evaluate(() => __SB_AITASTE.ahead() && !__SB_AITASTE.which()), "on the free weeks, before the AI server answers: the taste is ahead (no download prompt)");
       await page.evaluate(UID => localStorage.setItem("studyboard:aiPro", JSON.stringify({uid: UID, at: Date.now(), on: true, tier: "trial", tasted: true})), UID);
       ok(await page.evaluate(() => __SB_AITASTE.ahead() && __SB_AITASTE.provider() === "studyboard" && !__SB_AITASTE.which()), "with the taste on: Studyboard AI Pro, nothing to download");
+      ok(await page.evaluate(() => { const a = __SB_AITASTE.auto(); return !a.on && a.reason === "trial"; }), "automatic AI never uses the free weeks' Studyboard AI Pro (kept for what the student asks)");
       await page.evaluate(UID => localStorage.setItem("studyboard:aiPro", JSON.stringify({uid: UID, at: Date.now(), on: false, tier: ""})), UID);
       ok(await page.evaluate(() => !__SB_AITASTE.ahead() && (__SB_AITASTE.which() || {}).kind === "e4b"), "with the taste off on the server: the download is offered as before");
       await ctx.close();
     }
-    // subscribing during the free weeks: nothing to pay until they end, on any plan (create-checkout welcomeEnd)
+    // buying Pro during the free weeks: it starts, and its payment, right away (no "charged later")
     {
-      const until = Date.now() + 6 * 864e5, day = new Date(until).toLocaleDateString("en-US", {month: "short", day: "numeric"});
-      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W: 390, trialUntil: until, ai: null});
+      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W: 390, trialUntil: Date.now() + 6 * 864e5, ai: null});
       await page.evaluate(() => StudyboardPlan.openSheet("")); await page.waitForSelector(".plan-sheet .plan-prices");
-      const s1 = await page.evaluate(() => ({keep: (document.querySelector(".plan-keep") || {}).textContent || "", go: document.querySelector(".plan-go").textContent, legal: document.querySelector("#planLegal").textContent}));
-      ok(s1.keep.includes(`Nothing to pay until ${day}, when they end`) && s1.go.includes(`charged ${day}`) && s1.legal.includes(`first charged on ${day}, when your free weeks end`), "on the free weeks: the Pro sheet says nothing is charged until they end: " + s1.go);
-      await page.click('.plan-price[data-id="monthly"]');
-      const g2 = await page.textContent(".plan-go"); ok(g2.includes(`Monthly, $4.99, charged ${day}`), "monthly too: " + g2);
+      const s1 = await page.evaluate(() => ({keep: !!document.querySelector(".plan-keep"), go: document.querySelector(".plan-go").textContent, legal: document.querySelector("#planLegal").textContent}));
+      ok(!s1.keep && !/charged/.test(s1.go) && !/first charged/.test(s1.legal), "on the free weeks: the Pro sheet doesn't defer the payment: " + s1.go);
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
@@ -131,7 +129,7 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(await page.evaluate(() => __SB_AITASTE.out("today")), `${W}px: the first time today's free AI runs out, the popup shows`);
       await page.waitForSelector("#qod.to-pop.in"); await page.waitForTimeout(300);
       const t = await page.evaluate(() => document.querySelector("#qod").innerText.replace(/\s+/g, " "));
-      ok(/That's Today's Free AI/.test(t) && /More comes tomorrow/.test(t) && /About 10× as much Studyboard AI Pro every week/.test(t) && t.includes(`Starts right away; your first payment is on ${day}, when your free weeks end`), "it says more comes tomorrow, and Pro's 10× with nothing to pay until the free weeks end: " + t);
+      ok(/That's Today's Free AI/.test(t) && /More comes tomorrow/.test(t) && /About 10× as much Studyboard AI Pro every week/.test(t) && /starting right away/.test(t) && !/payment/.test(t), "it says more comes tomorrow, and Pro's 10× with nothing to pay until the free weeks end: " + t);
       ok(mobile ? !/Download Studyboard AI/.test(t) : /Download Studyboard AI 16GB/.test(t) && /~75%/.test(t), mobile ? "on a phone: no download" : "on a laptop that can run it: the 16GB download");
       ok(/Wait for Tomorrow/.test(t), "and a gentle way out");
       if (SHOTS) await page.screenshot({path: path.join(SHOTS, `trial-out-${W}${dark ? "-dark" : ""}.png`)});

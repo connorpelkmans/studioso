@@ -13,7 +13,11 @@ function autoState(){
   const want = raw.auto !== undefined ? !!raw.auto : isAutoFree(c.provider, c.model);
   if (!want) return {on: false, reason: "off"};
   // Free Gemini for automatic AI when the student has a key, except on Studyboard AI Pro (paid Pro), where their key is only the backup
-  const cfg = c.provider !== "studyboard" && !c.backup && raw.autoModel !== "default" && c.keys.gemini ? {provider: "gemini", model: "auto", keys: c.keys, key: c.keys.gemini} : c;
+  // The free weeks' small daily share of Studyboard AI Pro is kept for what the student asks: automatic AI never uses it (their
+  // free Gemini key still can)
+  const trialSb = c.provider === "studyboard" && typeof aiProTrial === "function" && aiProTrial();
+  const cfg = (c.provider !== "studyboard" || trialSb) && !c.backup && raw.autoModel !== "default" && c.keys.gemini ? {provider: "gemini", model: "auto", keys: c.keys, key: c.keys.gemini} : c;
+  if (trialSb && cfg.provider === "studyboard") return {on: false, reason: "trial", cfg};
   if (!aiConsented(cfg.provider)) return {on: false, reason: "consent", cfg};
   // (the on-device AI is free, but doesn't run by itself in the background: it would slow the computer down)
   if (cfg.provider === "device") return {on: false, reason: "device", cfg};

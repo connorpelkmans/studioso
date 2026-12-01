@@ -1020,4 +1020,4 @@ hook("act", act => {
 });
 if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o)};
 // (tests only: the free weeks' deferral of the download, tests/trial-end.e2e.js)
-if (window.__SB_TEST) window.__SB_AITASTE = {ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j)};
+if (window.__SB_TEST) window.__SB_AITASTE = {ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState()};

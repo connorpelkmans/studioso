@@ -1024,14 +1024,14 @@ window.__sbPlanObj = () => PLAN;
   // On free Pro (the free weeks, a code such as a campus card's free month, or a grant) that runs 48 hours or more: taking the
   // back-to-school offer then is charged only when it ends (create-checkout lockIn, the same rule). Returns that moment, or 0.
   const onFreePro = () => { const e = ent(); return !!e && !e.codeForever && (trialing(e) || (e.source === "promo" && !!e.pro_until)); };
+  // (not the two free weeks: buying Pro during them starts Pro, and its payment, right away)
   const freeUntil = () => {
     if (!onFreePro()) return 0;
+    if (ent().source === "welcome") return 0;
     const e = ent(), t = trialing(e) ? ts(e.trial_until) : ts(e.pro_until);
     return t > now() + 48 * 3600e3 && t < now() + 700 * 864e5 ? t : 0;
   };
   const dayOf = t => new Date(t).toLocaleDateString(undefined, {month: "short", day: "numeric"});
-  // On the two free weeks, any plan taken on the website starts now and is first charged when they end (create-checkout welcomeEnd)
-  const welcomeCharge = () => { const e = ent(); return e && e.source === "welcome" && trialing(e) && route() !== "store" ? freeUntil() : 0; };
   /* Just for you: after a free month from a code (a campus card) or an invite reward ends (promo_until, in the past), the same
      first-year price for prices.codeOfferDays days (14), whatever the date: a thank-you for trying Pro, not a semester sale.
      create-checkout checks the same promo_until the same way. Returns the offer's end (ms), or 0. */
@@ -1051,12 +1051,11 @@ window.__sbPlanObj = () => PLAN;
   };
   function renewalText(pr, trial){
     const store = route() === "store", t = trialDaysShown(), yi = yearlyIntro();
-    const wc = welcomeCharge(), wcLine = wc && !(yi && yi.chargeOn) ? ` You're first charged on ${dayOf(wc)}, when your free weeks end.` : "";
     const head = `Studyboard Pro is an auto-renewing subscription: ${pr.monthly} per month${quarterlyOn() ? `, ${qPrice()} every 3 months` : ""} or ${yi ? `${yi.price} for the first year (${yi.kind === "code" ? "your offer" : "the back-to-school price"}, until ${yi.until}${yi.chargeOn ? `; first charged on ${yi.chargeOn}, when your free Pro ends` : ""}), then ${pr.yearly} per year` : `${pr.yearly} per year`}${t ? `, after a ${t}-day free trial` : ""}.`;
     // in the iPhone app for a United States account: the checkout is on the website, said before they tap
     const outside = !store && nativeStore() ? "You'll check out securely on the Studyboard website, and Pro turns on here by itself. " : "";
     const plus = plusOn() ? ` Studyboard Plus is an auto-renewing subscription: ${plusPrice()} per month.` : "";
-    return `<p class="plan-fine mini plan-legal" id="planLegal">${esc(outside + head + wcLine + plus)} ${esc(store ? (onAndroid() ? GOOGLE_RENEW : APPLE_RENEW) : t ? WEB_RENEW : WEB_RENEW_NOTRIAL)} <button type="button" class="link-btn" data-act="legal-terms">Terms of Use</button> · <button type="button" class="link-btn" data-act="legal-privacy">Privacy Policy</button></p>`;
+    return `<p class="plan-fine mini plan-legal" id="planLegal">${esc(outside + head + plus)} ${esc(store ? (onAndroid() ? GOOGLE_RENEW : APPLE_RENEW) : t ? WEB_RENEW : WEB_RENEW_NOTRIAL)} <button type="button" class="link-btn" data-act="legal-terms">Terms of Use</button> · <button type="button" class="link-btn" data-act="legal-privacy">Privacy Policy</button></p>`;
   }
   function priceButtons(){
     if (regionOff()) return `<p class="plan-fine mini">${esc(REGION_OFF_MSG)}</p>`;
@@ -1067,7 +1066,6 @@ window.__sbPlanObj = () => PLAN;
     const trial = trialDaysShown() ? `${trialDaysShown()}-Day Free Trial` : "";
     // one plan is picked from the start (Yearly, the best value), and one clear button buys it; tapping a tile only picks it
     const ids = ["monthly"].concat(qm ? ["quarterly"] : [], ["yearly"]), pick = ids.includes(P.pick) ? P.pick : "yearly";
-    const wc = welcomeCharge();
     const NAME = {monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly"}, AMT = {monthly: pr.monthly, quarterly: qPrice(), yearly: yi ? `${yi.price} for the first year${yi.chargeOn ? `, charged ${yi.chargeOn}` : ""}` : pr.yearly};
     const tile = (id, cls, inner) => `<button type="button" class="plan-price${cls}" data-act="plan-pick" data-id="${id}" role="radio" aria-checked="${pick === id}">${inner}</button>`;
     return `<div class="plan-prices${qm ? " three" : ""}" role="radiogroup" aria-label="Choose a plan">
@@ -1077,8 +1075,7 @@ window.__sbPlanObj = () => PLAN;
           ? `<span class="pp-flag">${yi.kind === "code" ? "Just for You" : "Back to School"}</span><span class="pp-name">Yearly</span><span class="pp-was"><s aria-label="Regular price ${esc(pr.yearly)} a year">${esc(pr.yearly)}</s> First year, until ${esc(yi.until)}</span><span class="pp-amt">${esc(yi.price)}<small> / first year</small></span><span class="pp-sub">${esc([yi.chargeOn ? `Nothing to pay until ${yi.chargeOn}, when your free Pro ends` : trial, "Just " + per(y, 12, yi.price), `then ${pr.yearly} a year`].filter(Boolean).join(" · "))}</span>`
           : `${save ? `<span class="pp-flag">Save ${save}%</span>` : ""}<span class="pp-name">Yearly</span><span class="pp-amt">${esc(pr.yearly)}<small> / year</small></span><span class="pp-sub">${esc([trial, y && "Just " + per(y, 12, pr.yearly)].filter(Boolean).join(" · "))}</span>`)}
       </div>
-      <button type="button" class="btn primary plan-go" data-act="plan-buy" data-id="${pick}">${trial ? "Start Free Trial" : "Get Pro"} · ${esc(NAME[pick])}, ${esc(AMT[pick])}${wc && !(yi && yi.chargeOn) ? `, charged ${esc(dayOf(wc))}` : ""}</button>
-      ${wc && !(yi && yi.chargeOn) ? `<p class="plan-fine mini plan-keep"><b>Your free weeks keep going.</b> Nothing to pay until ${esc(dayOf(wc))}, when they end. Cancel before then and you're never charged.</p>` : ""}
+      <button type="button" class="btn primary plan-go" data-act="plan-buy" data-id="${pick}">${trial ? "Start Free Trial" : "Get Pro"} · ${esc(NAME[pick])}, ${esc(AMT[pick])}</button>
       <p class="plan-fine mini">${trial ? `Try Pro free for ${trialDaysShown()} days. Cancel any time before it ends and you won't be charged.` : "Cancel any time. You keep Pro until the end of the time you paid for."}${cfg.app_trial && sbUser && !(ent() && ent().trial_until) ? ` <button type="button" class="link-btn" data-act="plan-trial">Try It Without a Card</button>` : ""}${sbUser ? ` <button type="button" class="link-btn" data-act="plan-devices">Your Devices</button>` : ""}</p>
       ${plusOfferHtml()}
       ${renewalText(pr, trial)}`;
@@ -1195,7 +1192,7 @@ window.__sbPlanObj = () => PLAN;
         box.querySelectorAll('[data-act="plan-pick"]').forEach(b => b.setAttribute("aria-checked", String(b.dataset.id === id)));
         const go = box.querySelector(".plan-go"), name = el.querySelector(".pp-name"), amt = el.querySelector(".pp-amt");
         // (with the charge's date when it waits: the free weeks, or a locked-in first year)
-        const yi = yearlyIntro(), wc = welcomeCharge(), when = id === "yearly" && yi && yi.chargeOn ? yi.chargeOn : wc ? dayOf(wc) : "";
+        const yi = yearlyIntro(), when = id === "yearly" && yi && yi.chargeOn ? yi.chargeOn : "";
         const amtT = id === "yearly" && yi ? `${yi.price} for the first year` : amt && amt.firstChild ? amt.firstChild.textContent : "";
         if (go) { go.dataset.id = id; go.textContent = go.textContent.replace(/·.*$/, `· ${name ? name.textContent : ""}, ${amtT}${when ? `, charged ${when}` : ""}`); }
         return true;
@@ -1240,7 +1237,7 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
-    yearlyIntro, welcomeCharge, limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
