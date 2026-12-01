@@ -1725,6 +1725,8 @@
   let taps = [], lastCheer = 0, lastIdea = 0;
   // its sounds when played with: soft and short, on the moment it reacts (the Sound Effects setting and volume apply)
   const touchSnd = n => { try { if (window.SBSFX) SBSFX.play(n); } catch (e) {} };
+  // the tap and five-tap (hearts) sounds are off for now (set true to bring them back); picking it up and setting it down still sound
+  const TAP_SOUNDS = false;
   function react(){
     if (!act) return;
     noteInput();
@@ -1732,7 +1734,7 @@
     const now = Date.now();
     taps = taps.filter(t => now - t < 5000); taps.push(now);
     if (taps.length >= 5) { taps = []; loved(); return; }
-    touchSnd("compTap");
+    if (TAP_SOUNDS) touchSnd("compTap");
     BR.taps++;
     hold(1600);
     const wasMood = mood;
@@ -1751,7 +1753,7 @@
     later(() => { if (!act) return; act.eyes(mood === "doze" ? "sleepy" : "open"); act.mouth(mood === "doze" ? "sleepy" : "neutral"); }, 1300);
   }
   function loved(){
-    touchSnd("compLoved");
+    if (TAP_SOUNDS) touchSnd("compLoved");
     hold(2600);
     act.eyes("happy"); act.mouth("smile");
     box.classList.add("cp-loved");
