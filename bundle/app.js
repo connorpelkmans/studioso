@@ -3852,6 +3852,8 @@ function applyChanges(changes, label, extra, opts){
     let kept = 0; const back = [];
     inverse.forEach((v, i) => { const r = applied ? undoMerge(v.after, applied[i], getItem(v.kind, v.id), SyncMerge.eq) : {val: v.after}; if (r.kept) kept++; if (!r.skip) back.push({kind: v.kind, id: v.id, after: r.val}); });
     if (back.length) applyChanges(back, null);
+    // opts.onUndo: what the step changed outside these items (the day's study time) goes back too
+    if (opts && typeof opts.onUndo === "function") { try { opts.onUndo(); } catch (e) { console.warn(e); } }
     trashDrop(binned); if (!step.quiet) toast(kept ? "Undone. Changes you made after it were kept." : "Undone");
     return kept;
   };
@@ -6588,7 +6590,7 @@ function aiReviewSheet(r, ctx){
     if (!d) return;
     d.cards = d.cards.concat(keepC.map(c => ({id: uid(), front: c.front.trim(), back: c.back.trim(), box: 0, due: "", seen: 0, right: 0, wrong: 0, ai: true, src: c.source || "", hints: c.hint && !hintLeaks(c.hint, c.back) ? [c.hint] : undefined})));
     const qzId = uid();
-    if (keepQ.length) d.aiQuizzes = (d.aiQuizzes || []).concat({id: qzId, title: uniqueQuizTitle(($("#arQuizName") && $("#arQuizName").value.trim()) || "Practice Quiz"), style: ctx.style || "", created: Date.now(), sources: ctx.sources, questions: keepQ, results: []});
+    if (keepQ.length) d.aiQuizzes = (d.aiQuizzes || []).concat(Object.assign({id: qzId, title: uniqueQuizTitle(($("#arQuizName") && $("#arQuizName").value.trim()) || "Practice Quiz"), style: ctx.style || "", created: Date.now(), sources: ctx.sources, questions: keepQ, results: []}, ctx.fromCards ? {fromCards: true} : {}));
     keepCs.forEach(c => { d.aiQuizzes = (d.aiQuizzes || []).concat(Object.assign({id: uid(), style: ctx.style || "", created: Date.now(), sources: ctx.sources, results: [], kind: "case"}, c)); });
     if (ctx.style) d.aiStyle = ctx.style;
     if (window.SBLINKED && ctx.origins && ctx.origins.length) SBLINKED.stamp(d, ctx.origins.map(o => SBLINKED.origin(o.k, o.id)), d.cards.slice(d.cards.length - keepC.length));
@@ -13815,7 +13817,8 @@ function toast(msg, undoFn, extra, opts){
   toastExtra2Fn = more[1] ? more[1].fn : null;
   if (x2) { x2.hidden = !more[1]; if (more[1]) x2.textContent = more[1].label; }
   toastView = opts && opts.view ? toastViewKey() : null;
-  toastShowIn(toastHost(), false);
+  // one that's up somewhere else (the page, while this one belongs in a pop-up) fades in at its new place instead of jumping there
+  const host = toastHost(); toastShowIn(host, t.classList.contains("show") && t.parentNode !== host);
   toastMs = toastLen(msg, undoFn, more.length); toastAt = Date.now();
   if (err || t.contains(document.activeElement)) clearTimeout(toastT); else toastTimer(toastMs);
   toastMeasure();
@@ -14120,10 +14123,11 @@ function section(title, ts, cls = "", opts){
 const SFX = (() => {
   const KEY = "studyboard:sfx";
   const on = () => { try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; } };
-  // the volume slider (Settings, Appearance): 0 to 1 on this device, 0.5 (the middle) by default; the middle is the level set below,
-  // and the top is twice that
+  // the volume slider (Settings, Appearance): 0 to 1 on this device, 0.6 by default (a little above the middle); the middle is the
+  // level set below, and the top is twice that
   const VKEY = "studyboard:sfxvol";
-  const level = () => { try { const r = localStorage.getItem(VKEY), v = Number(r); return r != null && r !== "" && isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5; } catch (e) { return 0.5; } };
+  const DEF = 0.6;
+  const level = () => { try { const r = localStorage.getItem(VKEY), v = Number(r); return r != null && r !== "" && isFinite(v) ? Math.max(0, Math.min(1, v)) : DEF; } catch (e) { return DEF; } };
   const gainOf = () => level() * 2;
   let masterG = null;
   let AC = null, bus = null, lastAt = {};
@@ -15409,6 +15413,8 @@ function focusHtml(){
   const laterOnes = !todayList.length && !overdue && !queued ? F.later.filter(inView).map(x => x.t).sort((a, b) => String(a.start || "").localeCompare(String(b.start || ""))) : [];
   const laterSum = !laterOnes.length ? "" : laterOnes.length === 1 && laterOnes[0].start ? `Nothing needs work today. ${esc(laterOnes[0].title)} starts ${esc(fmtDate(laterOnes[0].start))}${laterOnes[0].due ? ` (due ${esc(fmtDate(laterOnes[0].due))})` : ""}.`
     : `Nothing needs work today. ${laterOnes.length === 1 ? "Your task starts" : `${laterOnes.length} tasks start`} later: see Not Started Yet below.`;
+  // Every task is ticked off: say so, not "Nothing due yet" (it read as if the tasks had vanished)
+  const allDone = !laterSum && (all => all.length > 0 && all.every(t => t.status === "done"))(tasksArr().filter(t => inView({t})));
   const more = ranked.length > show.length + (heroId ? 1 : 0) || nBlk || nLater || nUndated;
   const listLabel = pick === "late" ? "Overdue" : pickDay ? (pickDay.i === 0 ? "Due Today" : "Due " + esc(fmtDate(pickDay.iso))) : heroId ? (show.some(x => x.alloc > 0) ? "Also Today" : "Then") : "";
   let spare = ""; if (ui.focusOpen && !offToday && !heroId && !show.length && !pick) { try { spare = nextUpSpare(F, inView); } catch (e) { spare = ""; } }
@@ -15428,10 +15434,10 @@ function focusHtml(){
   const planTile = offToday ? "" : `<div class="pt-stat pt-hours" role="group" aria-label="Study time today"><div class="pt-adj"><button class="icon-btn sm" data-act="today-h" data-id="-0.5" aria-label="Less time today">−</button>${hcValue(F, hoursTitle)}<button class="icon-btn sm" data-act="today-h" data-id="0.5" aria-label="More time today">+</button></div><span>Planned Today</span>${freeMin != null ? `<span class="pt-free">${esc(fmtHM(freeMin / 60) || "0m")} free left</span>` : ""}</div>`;
   const ptStats = todayList.length || overdue || queued ? `<div class="pt-stats">${planTile}${ribbonHtml(week, pick, {n: overdue, title: ((lateRows[0] || pastFixed[0]) || {t: {}}).t.title || ""})}</div>` : "";
   return `<section class="focus plan" aria-label="Today's Plan">
-    <div class="focus-head"><div class="fh-txt"><h2><span>Today's Plan</span></h2>${ptStats}<div class="focus-sum${ptStats ? " pt-sr" : ""}">${sum.join(", ") || (fixedEv.length ? "No assignments due yet, just what's on the calendar below." : F.overAll && overN ? "Nothing left to plan this term." : laterSum || "Nothing due yet. Add tasks with due dates to get a plan.")}</div>${F.gapWhy && F.gapWhy.length ? ((F.gapWhy.chips || []).length === F.gapWhy.length ? `<span class="pt-sr">${F.gapWhy.map(esc).join(" ")}</span>` : `<p class="plan-gap">${F.gapWhy.map(esc).join(" ")}</p>`) : ""}</div>
+    <div class="focus-head"><div class="fh-txt"><h2><span>Today's Plan</span></h2>${ptStats}<div class="focus-sum${ptStats ? " pt-sr" : ""}">${sum.join(", ") || (fixedEv.length ? "No assignments due yet, just what's on the calendar below." : F.overAll && overN ? "Nothing left to plan this term." : laterSum || (allDone ? "All done. Everything on your list is ticked off." : "Nothing due yet. Add tasks with due dates to get a plan."))}</div>${F.gapWhy && F.gapWhy.length ? ((F.gapWhy.chips || []).length === F.gapWhy.length ? `<span class="pt-sr">${F.gapWhy.map(esc).join(" ")}</span>` : `<p class="plan-gap">${F.gapWhy.map(esc).join(" ")}</p>`) : ""}</div>
       ${(hoursBar => { PLAN_HOURS = hoursBar; return `<div class="fh-ctl${ptStats ? " fh-chip has-stats" : ""}${autoChipHtml() ? "" : " fh-only-hours"}">${hoursBar}${autoChipHtml()}</div>`; })(offToday ? "" : `<div class="hours-ctl" role="group" aria-label="Study time available today"><span class="mini">Time Today</span><span class="hc-row"><button class="icon-btn sm" data-act="today-h" data-id="-0.5" aria-label="Less time today">−</button>${hcValue(F, hoursTitle)}<button class="icon-btn sm" data-act="today-h" data-id="0.5" aria-label="More time today">+</button></span></div>`)}</div>
     ${ui.focusOpen ? `${window.SBAUTOPILOT ? SBAUTOPILOT.lineHtml() : ""}${window.SBPRO ? SBPRO.todayHtml() : ""}${dayTimelineHtml(F, todayList, heroId)}${nextUpHtml(F, hero)}${skipped}${spare}${planNotesHtml(F, inView, warn)}${termHtml}${pastHtml}${availStripHtml(F)}
-      ${show.length ? `${listLabel ? `<h3 class="plan-sub" id="planListLbl">${listLabel}</h3>` : ""}<ol class="plan-list"${listLabel ? ' aria-labelledby="planListLbl"' : ""}>${show.map((x, i) => planRow(x, i)).join("")}</ol>${ui.planAllToday && rowsAll.length > 5 ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="true">${esc(tr("plan.fewerRows", "Show fewer"))}</button>` : ""}${hiddenToday.length ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="false">${esc(trn("plan.moreRows", hiddenToday.length, "{n} more task today, {time} | {n} more tasks today, {time}", {time: fmtHM(hiddenToday.reduce((t, x) => t + x.alloc, 0))}))}</button>` : ""}` : pickDay ? `<p class="focus-sum" style="margin-top:10px">Nothing due that day.</p>` : heroId || spare || pick || offToday || termHtml || laterSum ? "" : `<p class="focus-sum" style="margin-top:10px">Nothing to work on right now.</p>`}${pick ? `<button type="button" class="pf-link plan-rows" data-act="plan-tile" data-id="">Back to Today's Plan</button>` : ""}
+      ${show.length ? `${listLabel ? `<h3 class="plan-sub" id="planListLbl">${listLabel}</h3>` : ""}<ol class="plan-list"${listLabel ? ' aria-labelledby="planListLbl"' : ""}>${show.map((x, i) => planRow(x, i)).join("")}</ol>${ui.planAllToday && rowsAll.length > 5 ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="true">${esc(tr("plan.fewerRows", "Show fewer"))}</button>` : ""}${hiddenToday.length ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="false">${esc(trn("plan.moreRows", hiddenToday.length, "{n} more task today, {time} | {n} more tasks today, {time}", {time: fmtHM(hiddenToday.reduce((t, x) => t + x.alloc, 0))}))}</button>` : ""}` : pickDay ? `<p class="focus-sum" style="margin-top:10px">Nothing due that day.</p>` : heroId || spare || pick || offToday || termHtml || laterSum || allDone ? "" : `<p class="focus-sum" style="margin-top:10px">Nothing to work on right now.</p>`}${pick ? `<button type="button" class="pf-link plan-rows" data-act="plan-tile" data-id="">Back to Today's Plan</button>` : ""}
       ${fixedHtml}
       ${extraHtml}
       ${window.SBDAYWRAP && !pick ? SBDAYWRAP.rowHtml(F) : ""}
@@ -15918,6 +15924,7 @@ hook("act", (act, el) => {
     ui.tab = "notes"; ui.courseId = null; ui.noteBoard = b; try { localStorage.setItem(NB_KEY, b); } catch (e) {}
     if (n) noteEditing = n.id;
     render(); window.scrollTo(0, 0);
+    if (el.dataset.new && state.courses[cid]) newNoteAt(null, null, cid);   // a course with no notes yet: start one, tagged
     return true;
   }
   if (act === "cd-old") { ui.cdOld = ui.cdOld === ui.courseId ? null : ui.courseId; render(); return true; }
@@ -16030,7 +16037,7 @@ function viewCourseDetail(c){
   const doneL = by("done").concat(showOld ? old : []), kick = [c.code, courseTimesText(c), c.room].filter(Boolean).join(" · ");
   const lmsL = lmsCourseLink(c), isLms = l => lmsL && ((l.url && l.url === lmsL.url) || String(l.label || "").trim().toLowerCase() === String(lmsL.name || "").toLowerCase());
   const links = (c.links || []).filter(l => !isLms(l)).map(l => { const u = safeUrl(l.url); return u ? `<dt>${esc(l.label || "Link")}</dt><dd><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a></dd>` : ""; }).join("");
-  return `<button class="back" data-act="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Courses</button>
+  return `<button class="back" data-act="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>${ui.courseFrom === "grades" ? "Grades" : "All Courses"}</button>
     <div class="detail-head c2-head" style="--c:${esc(c.color)}">
       <div class="g2-band"><span class="g2-kick">${esc(kick)}</span>
         <div class="row-actions">${(l => l ? `<button class="btn small" data-act="lms-go" data-url="${esc(l.url)}">Open in ${esc(l.name)}</button>` : "")(lmsCourseLink(c))}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="ask-course" data-sx-ask="1" data-id="${esc(c.id)}">${AI_ICON} Ask About This Course</button>`}${window.SBLEC ? SBLEC.btn(c) : ""}<button class="btn small" data-act="import-syllabus" data-course="${esc(c.id)}">Import Syllabus</button><button class="btn small" data-act="edit-course" data-id="${esc(c.id)}">Edit Course</button></div></div>
@@ -16044,7 +16051,7 @@ function viewCourseDetail(c){
     ${(l => l.length ? c2Box("todo", "To Do", l.length, taskList(l, {hideCourse:true})) : "")(by("todo"))}
     ${(l => l.length ? c2Box("doing", "In Progress", l.length, taskList(l, {hideCourse:true})) : "")(by("doing"))}
     ${doneL.length || old.length ? c2Box("done", "Complete", by("done").length + old.length, `${doneL.length ? taskList(doneL, {hideCourse:true}) : ""}${old.length ? `<button class="show-old" data-act="cd-old" aria-expanded="${showOld}">${showOld ? "Hide Older" : `Show Older (${old.length})`}</button>` : ""}`) : ""}
-    ${!ts.length && !old.length ? `<div class="empty" style="margin-top:18px"><strong>No Tasks Yet</strong>Add assignments, exams and readings for this course.</div>` : ""}
+    ${!ts.length && !old.length ? `<div class="empty" style="margin-top:18px"><strong>No Tasks Yet</strong>Add assignments, exams and readings for this course.<div class="row-actions" style="justify-content:center;margin-top:12px"><button class="btn primary small" data-act="new-task" data-course="${esc(c.id)}">Add a Task</button><button class="btn small" data-act="import-syllabus" data-course="${esc(c.id)}">Import Syllabus</button></div></div>` : ""}
     ${window.SBOBJ ? SBOBJ.courseHtml(c) : ""}
     ${window.SBSHARE ? SBSHARE.courseHtml(c) : ""}
     </div><aside class="c2-side">
@@ -16111,8 +16118,8 @@ function courseNotesHtml(c){
   const ns = notesArr().filter(n => !n.archived && n.courseId === c.id).sort((a, b) => (b.updated || b.created || 0) - (a.updated || a.created || 0));
   const title = n => (String(n.text || "").split("\n").map(x => x.trim()).find(Boolean) || "Empty note").slice(0, 80);
   const shown = ns.slice(0, 5);
-  return c2Box("pen", "Notes", ns.length || "", ns.length ? `<ul class="c2-list">${shown.map(n => `<li><button class="c2-li-main" data-act="course-note" data-id="${esc(n.id)}" style="--nc:${noteColor(n.color)}"><b><span class="c2-nc" aria-hidden="true"></span>${esc(title(n))}</b></button></li>`).join("")}</ul>${ns.length > shown.length ? `<button class="link-btn c2-more" data-act="course-notes" data-id="${esc(c.id)}">See All ${ns.length} Notes</button>` : ""}`
-      : `<div class="facts c2-none"><span class="mini">No notes for this course yet.</span><button class="btn small" data-act="course-notes" data-id="${esc(c.id)}">Open Notes</button></div>`);
+  return c2Box("pen", "Notes", ns.length || "", ns.length ? `<ul class="c2-list">${shown.map(n => `<li><button class="c2-li-main" data-act="course-note" data-id="${esc(n.id)}" style="--nc:${noteColor(n.color)}"><b><span class="c2-nc" aria-hidden="true"></span><span class="c2-nt">${esc(title(n))}</span></b></button></li>`).join("")}</ul>${ns.length > shown.length ? `<button class="link-btn c2-more" data-act="course-notes" data-id="${esc(c.id)}">See All ${ns.length} Notes</button>` : ""}`
+      : `<div class="facts c2-none"><span class="mini">No notes for this course yet.</span><button class="btn small" data-act="course-notes" data-id="${esc(c.id)}" data-new="1">Add a Note</button></div>`);
 }
 function courseFilesHtml(c){
   const fs = Object.values(state.files).filter(f => f.courseId === c.id && f.folderId !== "lectures");
@@ -17349,7 +17356,8 @@ function schOccurrencesNow(from, to, sc){
         const ds = o.start, de = o.end;
         if (inRange(o.date)) out.push(Object.assign({}, o, {end: "24:00", ds, de, ovn: "head"}));
         const nd = addDays(o.date, 1);
-        if (inRange(nd) && !o.skipped) out.push(Object.assign({}, o, {date: nd, start: "00:00", end: de, ds, de, ovn: "tail"}));
+        // (one that ends right at midnight has no morning piece)
+        if (inRange(nd) && !o.skipped && de !== "00:00") out.push(Object.assign({}, o, {date: nd, start: "00:00", end: de, ds, de, ovn: "tail"}));
         return;
       }
       if (inRange(o.date)) out.push(o);
@@ -17586,7 +17594,8 @@ let schDragEnd = 0;
     m = Math.max(h0 * 60, Math.min(h1 * 60 - Math.min(st.dur, 60), m));
     if (col !== st.b.parentElement) col.appendChild(st.b);
     st.b.style.top = ((m - h0 * 60) / 60 * pph) + "px";
-    const end = Math.min(24 * 60 - 1, m + st.dur);
+    // an event may run past midnight (an overnight one keeps its whole length); a class or exam stops at the end of the day
+    const end = st.b.dataset.type === "event" && m + st.dur >= 24 * 60 ? (m + st.dur) % (24 * 60) : Math.min(24 * 60 - 1, m + st.dur);
     st.target = {date: col.dataset.date, start: minToT(m), end: minToT(end)};
     st.b.querySelector(".sch-dt").textContent = `${parse(col.dataset.date).toLocaleDateString(undefined, {weekday: "short"})} ${fmtTime(st.target.start)}–${fmtTime(st.target.end)}`;
   }, {passive: false});
@@ -18567,7 +18576,7 @@ function viewSchedule(){
       if (o.type === "avail" && !o.skipped) availMinSum += Math.max(0, it.e - it.s) * (o.avail.kind === "work" || o.avail.kind === "shift" ? 1 : 0);
       const sub = o.skipped ? (o.type === "avail" ? "Skipped this day" : "Skipped this week") : o.type === "avail" ? `${esc(o.label)} · ${esc(o.rangeText)}` : `${o.type === "meet" ? esc(o.label) + " · " : o.label ? esc(o.label) + " · " : o.course ? esc(courseLabel(o.course)) + " · " : ""}${esc(fmtTime(o.ds || o.start))}–${esc(fmtTime(o.de || o.end))}`;
       const tip = o.type === "avail" ? `${o.title}, ${o.label}, ${o.rangeText}${o.moved ? " (changed this day only)" : ""}. Tap to change or skip this day.` : `${o.title}${o.label ? ", " + o.label : ""}, ${fmtTime(o.start)}–${fmtTime(o.end)}${o.where ? ", " + o.where : ""}${o.moved ? " (moved this week only)" : ""}. Drag to move${o.type === "meet" || (o.ev && o.ev.repeat) ? " just this week" : ""}.`;
-      return `<button class="sch-b ${esc(o.cls)}${o.skipped ? " skipped" : ""}${o.moved ? " moved" : ""}${slim}" style="${pos};--c:${esc(o.color)}" data-act="sch-occ" data-type="${o.type}" data-id="${esc(o.id)}" data-key="${esc(o.key)}" data-dur="${tToMin(o.end) - tToMin(o.start)}" ${o.skipped || o.type === "avail" || o.ovn === "tail" ? "" : `data-drag="1"`} title="${esc(tip)}">${o.type === "meet" && o.c && !o.skipped && o.label !== "Office Hours" ? `<span class="sch-band"><span class="cc-ic" aria-hidden="true">${courseRingHtml(o.c)}</span><b>${esc(o.title)}</b></span><span class="sch-bd"><b class="sch-tc">${esc(o.title)}</b><span>${sub}</span>${o.where ? `<span>${esc(o.where)}</span>` : ""}</span>`
+      return `<button class="sch-b ${esc(o.cls)}${o.skipped ? " skipped" : ""}${o.moved ? " moved" : ""}${slim}" style="${pos};--c:${esc(o.color)}" data-act="sch-occ" data-type="${o.type}" data-id="${esc(o.id)}" data-key="${esc(o.key)}" data-dur="${o.ovn ? (tToMin(o.de) - tToMin(o.ds) + 1440) % 1440 : tToMin(o.end) - tToMin(o.start)}" ${o.skipped || o.type === "avail" || o.ovn === "tail" ? "" : `data-drag="1"`} title="${esc(tip)}">${o.type === "meet" && o.c && !o.skipped && o.label !== "Office Hours" ? `<span class="sch-band"><span class="cc-ic" aria-hidden="true">${courseRingHtml(o.c)}</span><b>${esc(o.title)}</b></span><span class="sch-bd"><b class="sch-tc">${esc(o.title)}</b><span>${sub}</span>${o.where ? `<span>${esc(o.where)}</span>` : ""}</span>`
         : o.type === "event" && o.course && !o.skipped ? `<span class="sch-band"><span class="cc-ic" aria-hidden="true">${courseRingHtml(o.course)}</span><b>${esc(courseLabel(o.course))}</b></span><span class="sch-bd"><span class="sch-t">${esc(o.title)}</span><span>${o.label ? esc(o.label) + " · " : ""}${esc(fmtTime(o.ds || o.start))}–${esc(fmtTime(o.de || o.end))}</span>${o.where ? `<span>${esc(o.where)}</span>` : ""}</span>` : `<b>${esc(o.title)}</b><span>${sub}</span>${o.where && !o.skipped ? `<span>${esc(o.where)}</span>` : ""}`}${o.moved ? `<i class="sch-mv">${o.type === "avail" ? "This day only" : "This week only"}</i>` : ""}</button>`;
     }).join("");
     const allDay = occ.filter(o => o.allDay && o.date === d.iso);
@@ -18582,7 +18591,7 @@ function viewSchedule(){
       .concat(dueList.map(t => `<button class="sch-chip" style="--c:${esc(colorOf(t.courseId))}" data-act="edit-task" data-id="${esc(t.id)}" title="${esc(t.title)}">${esc(t.title)}${t.time ? ` <span>${esc(fmtTime(t.time))}</span>` : ""}</button>`));
     const sd = schoolDayText(d.iso), offD = sd && window.SBSCHOOL && SBSCHOOL.off(schoolCfg(), d.iso);
     return `<div class="sch-head ${d.iso === today ? "is-today" : ""} ${d.i === sel ? "sel" : ""}"><div class="sch-dn"><span>${esc(parse(d.iso).toLocaleDateString(undefined, {weekday: "short"}))}</span><b>${parse(d.iso).getDate()}</b>${sd ? `<em class="sch-sd${offD ? " off" : ""}" title="${esc(sd)}">${esc(sd)}</em>` : ""}</div>
-    <div class="sch-due">${chips.slice(0, 3).join("")}${chips.length > 3 ? `<span class="mini">+${chips.length - 3} more</span>` : ""}</div></div>`;
+    <div class="sch-due">${chips.slice(0, 3).join("")}${chips.length > 3 ? `<button type="button" class="mini sch-more" data-act="sch-dueday" data-id="${d.iso}" title="See everything due ${esc(fmtShort(d.iso))}">+${chips.length - 3} more</button>` : ""}</div></div>`;
   }).join("");
   let gutter = ""; for (let h = h0; h < h1; h++) { const d = new Date(); d.setHours(h, 0, 0, 0); gutter += `<span style="top:${(h - h0) * PPH}px">${esc(d.toLocaleTimeString(undefined, {hour: "numeric"}))}</span>`; }
   const offOf = iso => { try { return window.SBSCHOOL ? SBSCHOOL.off(schoolCfg(), iso) : null; } catch (e) { return null; } };
@@ -18725,6 +18734,8 @@ function popDone(el){
 function fabConfig(){
   if ((VIEWS[ui.tab] && ui.tab !== "groups") || ui.tab === "archive") return null;
   if (ui.tab === "courses" && ui.courseId && ui.courseTab === "lectures" && ui.courseTabFor === ui.courseId && window.SBLEC && SBLEC.canAdd()) return {act: "fab-lecture", label: "Add Lecture"};
+  // a course's Overview adds a task to that course (the page had no other way to add one)
+  if (ui.tab === "courses" && ui.courseId) return (ui.courseTab === "grades" || ui.courseTab === "lectures") && ui.courseTabFor === ui.courseId ? null : {act: "new-task", label: "Add Task"};
   if (ui.tab === "courses") return ui.courseId || ui.courseTab === "grades" || ui.courseTab === "writing" ? null : {act: "fab-course", label: "Add Course"};
   if (ui.tab === "files") return {act: "fab-file", label: "Add File"};
   if (ui.tab === "schedule") return {act: "sch-add", label: "Add Event"};
@@ -18744,6 +18755,7 @@ let tourDemo = null, demoDrawing = false;
 let renderGo = false;
 function render(){
   if (!renderGo) focusStale();
+  if (ui.courseFrom && (ui.tab !== "courses" || !ui.courseId)) ui.courseFrom = "";   // only while the course page opened from Grades is up
   if (!tourDemo || demoDrawing) return renderNow();
   const real = state; demoDrawing = true; state = Object.assign({}, tourDemo, {settings: real.settings, trash: {}});
   try { return renderNow(); } finally { state = real; demoDrawing = false; FOCUS = null; }
@@ -20253,24 +20265,53 @@ function rbBarEl(){
 }
 const rbRoot = f => (f && f.closest && f.closest("dialog")) || document.body;
 // Fixed position, measured against whatever contains it (a sheet that's sliding in has a transform)
+/* A text box in a pop-up that's in the top layer (a note being edited on a phone is a popover) would have the toolbar and the
+   equation box drawn under it, out of sight: there they go into the top layer too, raised above it when they're shown */
+function rbLayer(el, f, raise){
+  const pop = !!el.showPopover && !!f && !!f.closest && !f.closest("dialog") && !!f.closest(":popover-open");
+  try {
+    if (pop) { if (el.getAttribute("popover") !== "manual") el.setAttribute("popover", "manual"); if (raise && el.matches(":popover-open")) el.hidePopover(); if (!el.matches(":popover-open")) el.showPopover(); }
+    else if (el.hasAttribute("popover")) { if (el.matches(":popover-open")) el.hidePopover(); el.removeAttribute("popover"); }
+  } catch (e) {}
+}
 function rbPlace(el, f, below){
   const root = rbRoot(f); if (el.parentNode !== root) root.appendChild(el);
+  rbLayer(el, f, false);
   const r = f.getBoundingClientRect(), cs = root === document.body ? null : getComputedStyle(root);
   const off = cs && cs.transform && cs.transform !== "none" ? root.getBoundingClientRect() : {left: 0, top: 0};
   const vw = window.innerWidth, w = el.offsetWidth, h = el.offsetHeight, vv = window.visualViewport;
   const vTop = vv ? vv.offsetTop : 0, vH = vv ? vv.height : window.innerHeight;
   let top = below ? r.bottom + 6 : r.top - h - 6;
+  // in a sheet that's a popover (a note on a phone) it floats just above the sheet, over the dimmed page: on the sheet it covered the
+  // note's course tag and took the taps that put the keyboard away. With no room above, it goes under the field
+  const pop = !below && !!el.matches && el.matches(":popover-open") && f.closest(":popover-open");
+  if (pop) { const st = pop.getBoundingClientRect().top - h - 8; top = st >= vTop + 6 ? st : r.bottom + 6; }
   if (!below && top < vTop + 6) top = r.bottom + 6;
   if (top + h > vTop + vH - 4) top = Math.max(vTop + 6, vTop + vH - h - 4);
   // The toolbar sits at the field's right edge, clear of its label on the left; the equation box below starts at its left
-  const left = Math.max(6, Math.min(vw - w - 6, below ? r.left : r.right - w));
+  let left = Math.max(6, Math.min(vw - w - 6, below ? r.left : r.right - w));
+  // ...and never on top of a note board's own controls (zoom, the folder and bin, full screen, stickers): a note near a corner put the
+  // toolbar over them. It steps aside, then below the field, then below the control. (Not over a note's sheet: they're behind it)
+  if (!below && !pop && root === document.body) {
+    // (only controls that can be seen: on a phone the note's sheet covers the board, and them with it)
+    const shown = c => { const b = c.getBoundingClientRect(), e = b.width && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!e && (c.contains(e) || e === el || el.contains(e)); };
+    const hits = (x, y) => [...document.querySelectorAll(RB_CLEAR)].filter(shown).map(c => c.getBoundingClientRect()).find(c => c.width && x < c.right + 4 && c.left - 4 < x + w && y < c.bottom + 4 && c.top - 4 < y + h);
+    const c = hits(left, top);
+    if (c) {
+      const tries = [[c.right + 8, top], [c.left - 8 - w, top], [left, r.bottom + 6], [left, c.bottom + 8]].filter(([x, y]) => x >= 6 && x + w <= vw - 6 && y >= vTop + 6 && y + h <= vTop + vH - 4);
+      const ok = tries.find(([x, y]) => !hits(x, y)); if (ok) [left, top] = ok;
+    }
+  }
   el.style.left = (left - off.left) + "px"; el.style.top = (top - off.top) + "px";
+  // a sheet redrawn under it (the note's popover shown again) would cover it: it comes back on top
+  if (el.matches && el.matches(":popover-open")) { const e = document.elementFromPoint(left + Math.min(w, 40) / 2, top + h / 2); if (e && !el.contains(e)) rbLayer(el, f, true); }
 }
+const RB_CLEAR = "#view .nb-zoom, #view .nb-targets, #view .nb-max, #view .env-head";
 function rbShow(f){
   clearTimeout(RB.hideT);
   RB.field = f; const b = rbBarEl();
   b.querySelector('[data-rb="eq"]').hidden = f.tagName === "INPUT" && f.type !== "text";
-  b.hidden = false; rbPlace(b, f); rbFollow();
+  b.hidden = false; rbLayer(b, f, true); rbPlace(b, f); rbFollow();
 }
 // A sheet that's still sliding in moves the field: the toolbar follows it for a moment
 let rbFollowT = 0;
@@ -22288,7 +22329,7 @@ function noteBoardSheet(id){
   const used = new Set(noteBoards().map(x => x.courseId).filter(Boolean));
   openSheet(`<form class="sheet">${head(b ? "Note Board" : "New Note Board")}<div class="sheet-body">
     <label class="f"><span class="lh">Name ${REQ}</span><input type="text" name="name" required maxlength="40" value="${esc(b ? b.name : "")}" placeholder="e.g. Biology, Ideas, Group project" autofocus></label>
-    <label class="f">Class<select name="courseId"><option value="">Not tied to a class</option>${coursesArr().map(c => `<option value="${esc(c.id)}" ${b && b.courseId === c.id ? "selected" : ""}>${esc(courseLabel(c))}${!b && used.has(c.id) ? " (already has a board)" : ""}</option>`).join("")}</select><span class="mini">New notes on this board are tagged with the class, and the board takes its color.</span></label>
+    <label class="f">Course<select name="courseId"><option value="">Not tied to a course</option>${coursesArr().map(c => `<option value="${esc(c.id)}" ${b && b.courseId === c.id ? "selected" : ""}>${esc(courseLabel(c))}${!b && used.has(c.id) ? " (already has a board)" : ""}</option>`).join("")}</select><span class="mini">New notes on this board are tagged with the course, and the board takes its color.</span></label>
     ${REQ_NOTE}</div>
     <div class="sheet-foot">${b ? `<button type="button" class="btn danger" data-nb-del>Delete Board</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>${b ? "Save" : "Create Board"}</button></div></form>`, fd => {
     const name = String(fd.get("name") || "").replace(/\s+/g, " ").trim().slice(0, 40); if (!name) return false;
@@ -22422,7 +22463,7 @@ document.addEventListener("change", e => {
   applyChanges([{kind: "note", id: n.id, after: Object.assign(clone(n), {color: pk.value.toLowerCase(), text: t ? t.value : n.text})}], "");
 });
 const noteLastColor = () => { let c = ""; try { c = localStorage.getItem(NOTE_COLOR_KEY) || ""; } catch (e) {} return NOTE_COLORS_SHOWN.some(([k]) => k === c) ? c : "yellow"; };
-function newNoteAt(x, y){
+function newNoteAt(x, y, cid){
   const sc = $("#nbScroll");
   if (x == null && sc) {
     const z0 = nbZ(), rects = $$("#nbBoard .note:not(.n-sheet)").map(el => ({x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight}));
@@ -22431,7 +22472,7 @@ function newNoteAt(x, y){
   }
   const z = notesArr().reduce((m, n) => Math.max(m, n.z || 0), 0) + 1;
   const n = normNote({id: uid(), text: "", color: noteLastColor(), x: Math.round(x || 40), y: Math.round(y || 40), z, rot: Math.round((Math.random() * 4 - 2) * 10) / 10,
-    courseId: (() => { const b = noteBoards().find(x => x.id === noteBoardId()); return b && b.courseId || ""; })(), board: noteBoardId(), created: Date.now()});
+    courseId: cid || (() => { const b = noteBoards().find(x => x.id === noteBoardId()); return b && b.courseId || ""; })(), board: noteBoardId(), created: Date.now()});
   noteEditing = n.id;
   applyChanges([{kind:"note", id: n.id, after: n}], "");
   // straight away, inside the tap, so a phone raises the keyboard together with the sheet
@@ -23255,7 +23296,8 @@ const DR = (() => {
 })();
 /*DR-END*/
 const deckStats = d => {
-  const cs = d.cards, due = cs.filter(cardDue).length, fresh = cs.filter(cardNew).length, mastered = cs.filter(c => c.box >= 4).length;
+  // draft cards (not checked yet) are left out of a review, so the tile's due and new counts leave them out too, matching Study
+  const cs = d.cards, live = cs.filter(c => !c.draft), due = live.filter(cardDue).length, fresh = live.filter(cardNew).length, mastered = cs.filter(c => c.box >= 4).length;
   const mastery = cs.length ? cs.reduce((s, c) => s + Math.min(5, c.box), 0) / (cs.length * 5) : 0;
   const last = d.quizzes[d.quizzes.length - 1];
   return {total: cs.length, due, fresh, mastered, mastery, last, ready: DR.deck(cs, todayISO())};
@@ -23449,7 +23491,8 @@ function reviewHeroHtml(){
   // on a phone the button is a round icon (the words stay its name), so Start Review can share its line
   const more = n.due || w.n ? `<button class="btn rv-more" data-act="fc-review-menu" aria-label="Review Options" title="Review Options"><svg class="rv-more-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="rv-more-t">Review Options</span></button>` : "";
   // the time reads "About 7 minutes", or "~7 min" where a phone keeps it to one line
-  const subHtml = sub.filter(Boolean).map((x, i) => i === 0 && mins ? `<span class="rv-min-l">${esc(x)}</span><span class="rv-min-s">~${mins} min</span>` : esc(x)).join(" · ");
+  // the exam opens itself (its date, a jump to the Calendar), so the countdown connects to the planner
+  const subHtml = sub.filter(Boolean).map((x, i) => i === 0 && mins ? `<span class="rv-min-l">${esc(x)}</span><span class="rv-min-s">~${mins} min</span>` : ex && x === exWords ? `<button type="button" class="link-btn rv-exam" data-act="edit-task" data-id="${esc(ex.id)}" title="Open ${esc(ex.title)}">${esc(x)}</button>` : esc(x)).join(" · ");
   return `<section class="rv-hero${ready ? "" : " done"}" aria-label="Review">
     <span class="rv-stack" aria-hidden="true"><i></i><i></i><i></i></span>
     <div class="rv-t"><h3>${esc(title)}</h3><p>${subHtml}</p></div>
@@ -23675,7 +23718,7 @@ const archBtn = () => { const n = archivedDecks().length; return `<button class=
 function archivedDecksSheet(){
   const list = archivedDecks();
   openSheet(`<div class="sheet fc-arch-sheet">${head("Archived Decks")}<div class="sheet-body">
-    <p class="mini" style="margin:0 0 10px">${list.length ? "Decks you archived stay here, out of your deck list and reviews, until you restore them." : "No archived decks. Open a deck and choose Archive to put it away here without deleting it."}</p>
+    <p class="mini" style="margin:0 0 10px">${list.length ? "Decks you archived stay here, out of your deck list and reviews, until you restore them." : "No archived decks. Use a deck's Archive button to put it away here without deleting it."}</p>
     ${list.length ? `<div class="deck-archived"><ul>${list.map(d => { const c = courseOf(d.courseId);
       return `<li><span class="da-name"><b>${esc(d.name)}</b><span class="mini">${esc(c ? courseLabel(c) : "General")} · ${d.cards.length} card${d.cards.length === 1 ? "" : "s"}</span></span><span class="da-btns"><button class="btn small" data-act="fc-unarchive" data-id="${esc(d.id)}">Restore</button><button class="btn small danger" data-act="fc-arch-del" data-id="${esc(d.id)}" aria-label="Delete ${esc(d.name)}">Delete</button></span></li>`; }).join("")}</ul></div>` : ""}</div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button></div></div>`);
@@ -24078,7 +24121,7 @@ function quizFromCardsLocal(decks, n, types, dir, title){
   if (!qs.length) { toast("Couldn't make questions from these cards"); return; }
   const d = clone(state.decks[decks[0]]); if (!d) return;
   const qid = uid(), name = uniqueQuizTitle(title);
-  d.aiQuizzes = (d.aiQuizzes || []).concat({id: qid, title: name, style: "", created: Date.now(), sources: decks.map(id => (state.decks[id] || {}).name || ""), questions: qs, results: []}); d.updated = Date.now();
+  d.aiQuizzes = (d.aiQuizzes || []).concat({id: qid, title: name, style: "", created: Date.now(), sources: decks.map(id => (state.decks[id] || {}).name || ""), fromCards: true, questions: qs, results: []}); d.updated = Date.now();
   ui.deckId = null;
   saveDeck(d, `Saved ${name} to Quizzes`);
   startAiQuiz(d.id, qid);
@@ -24243,7 +24286,7 @@ function fcAction(act, el){
           }
         } catch (e) {}
       };
-      const leave = () => { if (ui.fc !== f) return; const aq = f && f.mode === "aiquiz", one = !aq && f && f.deckIds.length === 1 ? f.deckIds[0] : null; credit(); ui.fc = null; ui.deckId = one; render(); };
+      const leave = () => { if (ui.fc !== f) return; const aq = f && f.mode === "aiquiz", one = !aq && f && f.deckIds.length === 1 ? f.deckIds[0] : null; credit(); ui.fc = null; ui.deckId = one; render(); window.scrollTo(0, 0); };
       if (left) confirmSheet("Quit This Quiz?", `You've answered ${left} of ${f.qs.length} question${f.qs.length === 1 ? "" : "s"}. If you quit now, this attempt isn't scored${f.mode === "quiz" ? ". Cards you missed still come up for review" : " or saved"}, but you keep a credit for each right answer.`, "Quit Quiz", leave);
       else leave();
       return true;
@@ -24651,8 +24694,11 @@ function studyDoneHtml(f, cards, total, again){
 const quizAnswerText = x => x.type === "short" ? x.answer : x.type === "order" ? x.correct.map((ix, k) => `${k + 1}. ${x.options[ix]}`).join("; ") : x.correct.map(i => x.options[i]).join("; ");
 function quizMissedToCards(f){
   const d = state.decks[f.deckId]; if (!d) return;
-  const have = new Set(d.cards.map(c => c.fromQ).filter(Boolean));
-  const add = f.qs.map((q, i) => ({q, a: f.ans[i]})).filter(y => !(y.a && y.a.correct) && !have.has(f.quizId + "|" + y.q.id) && String(y.q.stem || "").trim())
+  // a quiz made from flashcards asks the cards themselves: its misses are cards already, and adding them again made duplicates
+  const qz = (d.aiQuizzes || []).find(x => x.id === f.quizId), names = new Set(decksArr().map(x => x.name));
+  if (qz && (qz.fromCards || ((qz.sources || []).length && qz.sources.every(s => names.has(s))))) return;
+  const have = new Set(d.cards.map(c => c.fromQ).filter(Boolean)), fronts = new Set(d.cards.map(c => normAns(c.front)).filter(Boolean));
+  const add = f.qs.map((q, i) => ({q, a: f.ans[i]})).filter(y => !(y.a && y.a.correct) && !have.has(f.quizId + "|" + y.q.id) && String(y.q.stem || "").trim() && !fronts.has(normAns(y.q.stem)))
     .map(({q}) => ({id: uid(), front: String(q.stem).trim().slice(0, 2000), back: (quizAnswerText(q) + (q.rationale ? "\n\n" + q.rationale : "")).trim().slice(0, 4000), box: 0, due: "", seen: 0, right: 0, wrong: 0, fromQ: f.quizId + "|" + q.id}));
   if (!add.length) return;
   const nd = clone(d); nd.cards = nd.cards.concat(add); nd.updated = Date.now();
@@ -24786,7 +24832,7 @@ document.addEventListener("keydown", e => {
   };
   setTimeout(go, 900);
 })();
-if (window.__SB_TEST) window.__sbRewards = {maskedClue, lettersHint, hintLeaks, goalCfg, goalToday, goalBump};
+if (window.__SB_TEST) window.__sbRewards = {maskedClue, lettersHint, hintLeaks, goalCfg, goalToday, goalBump, quizMissedToCards};
 /* ===== module: 01-ai-sections.js: the study set pipeline's first half (no AI): material → sections → a plan ===== */
 /* Why: an AI handed a whole 40-page PDF and asked for 40 cards skims, repeats itself and skips the back half. Given one short
    section at a time, with "make 3 cards from this", even a small model writes good cards, and every part of the material is covered.
@@ -28289,8 +28335,8 @@ document.addEventListener("click", e => {
     if (want === "plan" || want === "calendar") want = isPlanTab(ui.tab) ? ui.tab : ui.planView;
     if (want === "courses" && (ui.tab === "files" || ui.tab === "emails")) want = ui.tab;
     if (want === "timeline" && ui.tab !== "timeline") ui.tlJump = true;
-    if (want === ui.tab && ui.tab === "courses") ui.courseId = null;
-    const go = () => { ui.tab = want; if (ui.tab !== "courses") ui.courseId = null; render(); window.scrollTo(0, 0); };
+    if (want === ui.tab && ui.tab === "courses") courseExit();
+    const go = () => { ui.tab = want; if (ui.tab !== "courses" && ui.courseId) courseExit(); render(); window.scrollTo(0, 0); };
     tabSwap(want !== ui.tab && e.isTrusted, go); return;   // the app's own tab clicks switch at once, in step with what it does next
   }
   // The formatting toolbar and equation editor belong to the note being edited
@@ -28385,6 +28431,8 @@ document.addEventListener("click", e => {
     case "sch-mtoday": ui.schMonth = todayISO().slice(0, 7) + "-01"; ui.schPick = todayISO(); render(); break;
     case "sch-mpick": ui.schPick = id; if (id.slice(0, 7) !== (ui.schMonth || "").slice(0, 7)) ui.schMonth = id.slice(0, 7) + "-01"; render(); break;
     case "sch-mweek": ui.schMode = "week"; ui.schPeek = true; ui.schWeek = mondayOf(id); ui.schDay = (parse(id).getDay() + 6) % 7; render(); window.scrollTo(0, 0); break;
+    // a week day's "+2 more": that day on Due Dates' month, with everything due listed under it
+    case "sch-dueday": ui.tab = "timeline"; ui.tlMode = "calendar"; ui.calDay = id; ui.calMonth = id.slice(0, 7) + "-01"; render(); window.scrollTo(0, 0); break;
     case "sch-occ": occView(el.dataset.type, id, el.dataset.key); break;
     case "sch-add": { if (el.dataset.date) { eventForm(null, {date: el.dataset.date}); break; } if (ui.schMode === "month" && ui.schPick) { eventForm(null, {date: ui.schPick < todayISO() && ui.schPick.slice(0, 7) === todayISO().slice(0, 7) ? todayISO() : ui.schPick}); break; } const wk = ui.schWeek || mondayOf(todayISO()); eventForm(null, {date: wk === mondayOf(todayISO()) ? todayISO() : wk}); break; }
     case "avail-add": if (dlg.open) dlg.close(); setTimeout(() => availForm(null), 30); break;
@@ -28400,7 +28448,7 @@ document.addEventListener("click", e => {
     case "delete-course": {
       const c = courseOf(id); if (!c) break;
       const ts = allTasks().filter(t => t.courseId === id);
-      confirmSheet("Delete Course?", `${c.name} and its ${ts.length} task${ts.length === 1 ? "" : "s"}${ts.length >= 5 ? ` (${ts.filter(t => t.status === "done").length} finished)` : ""} will be moved to Recently Deleted. You can undo right after, or restore it from Settings for ${TB.KEEP_DAYS} days.`, "Delete Course", () => {
+      confirmSheet("Delete Course?", `${c.name} and its ${ts.length} task${ts.length === 1 ? "" : "s"}${ts.length >= 5 ? ` (${ts.filter(t => t.status === "done").length} finished)` : ""} will be moved to Recently Deleted. You can undo right after, or restore it from Settings for ${TB.KEEP_DAYS} days.${(k => k ? ` Its ${k} stay${/^1 \w+$/.test(k) ? "s" : ""}, just without the course tag.` : "")([(n => n ? `${n} note${n === 1 ? "" : "s"}` : "")(notesArr().filter(n => n.courseId === id).length), (n => n ? `${n} deck${n === 1 ? "" : "s"}` : "")(deckListArr().filter(d => d.courseId === id).length)].filter(Boolean).join(" and "))}`, "Delete Course", () => {
         if (ui.filter === id) ui.filter = "all";
         ui.courseId = null;
         try { if (window.SBLMS_COURSE_GONE) SBLMS_COURSE_GONE(id); } catch (e) {}
@@ -28408,8 +28456,8 @@ document.addEventListener("click", e => {
       });
       break;
     }
-    case "open-course": ui.courseId = id; ui.courseTab = ""; render(); window.scrollTo(0, 0); break;
-    case "back": ui.courseId = null; render(); break;
+    case "open-course": ui.courseId = id; ui.courseTab = ""; ui.courseFrom = ""; render(); window.scrollTo(0, 0); break;
+    case "back": courseExit(); render(); break;
     case "filter": ui.filter = id; render(); break;
     case "tl-mode": ui.tlMode = id; ui.tlJump = true; try { localStorage.setItem("studyboard:tlmode", id); } catch(err) {} render(); break;
     case "note-new": if (noteEditing) saveNoteText(); newNoteAt(); break;
@@ -28471,7 +28519,7 @@ document.addEventListener("click", e => {
       const m = parse(ui.calMonth); m.setMonth(m.getMonth() + (act === "cal-prev" ? -1 : 1));
       ui.calMonth = iso(m); { const t0 = todayISO(); ui.calDay = t0.slice(0, 7) === ui.calMonth.slice(0, 7) ? t0 : ui.calMonth; } render(); break;
     }
-    case "cal-today": ui.calDay = todayISO(); ui.calMonth = ui.calDay.slice(0, 7) + "-01"; render(); requestAnimationFrame(() => { const d = document.querySelector("#view .cal .today, #view .cal [aria-current]"); if (d && d.scrollIntoView) d.scrollIntoView({block: "nearest", behavior: "smooth"}); }); break;
+    case "cal-today": ui.calDay = todayISO(); ui.calMonth = ui.calDay.slice(0, 7) + "-01"; render(); requestAnimationFrame(() => { const d = document.querySelector("#view .cal .is-today"); if (d && d.scrollIntoView) d.scrollIntoView({block: "nearest", behavior: "smooth"}); }); break;
     case "import-syllabus": importSheet(el.dataset.course || (ui.tab === "courses" ? ui.courseId : "") || ""); break;
     case "cal-export": calExportSheet(); break;
     case "backup-now":
@@ -28533,6 +28581,13 @@ document.addEventListener("change", e => {
   }
   if (e.target.id === "fUploadIn") { const list = [...(e.target.files || [])]; e.target.value = ""; if (list.length) { if (ui.fFolder === "notes" && ui.fCls && ui.fCourse !== "all" && window.SBCLS && SBCLS.uploadTo) SBCLS.uploadTo(ui.fCourse, ui.fCls, list); else uploadFiles(list, Object.assign(uploadTarget(), {cloud: true})); } }
 });
+// Leaving a course page: a course's own Grades or Lectures tab shares ui.courseTab with the Courses / Grades switch, so
+// "All Courses" landed on the Grades view; go back to where the course was opened from instead
+function courseExit(){
+  if (ui.courseFrom === "grades") ui.courseTab = "grades";
+  else if (ui.courseId && ui.courseTabFor === ui.courseId && (ui.courseTab === "grades" || ui.courseTab === "lectures")) ui.courseTab = "";
+  ui.courseFrom = ""; ui.courseId = null;
+}
 document.addEventListener("keydown", e => {
   if (e.target.id === "noteText" && (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey)))) { e.preventDefault(); const nid = noteEditing; saveNoteText(); noteRefocus(nid); return; }
   // The open note, before its text has the cursor: Enter or Space (or simply typing) starts typing, Esc closes it. Esc also
@@ -34257,7 +34312,7 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
     });
     allCourses().forEach(c => {
       let meets = ""; try { meets = courseMeetings(c).map(m => `${m.kind} ${meetWhen(m)} ${fmtTime(m.start)}-${fmtTime(m.end)}${m.where ? " " + m.where : ""}`).join("; "); } catch(e) {}
-      put({g: "courses", type: "course", id: c.id, cid: c.id, boost: c.archived ? 0.6 : 1.05, arch: !!c.archived}, c.name || c.code || "Course", [c.code, c.instructor, c.room, meets].filter(Boolean).join(" · "), `${c.term || ""} ${typeof c.meetings === "string" ? c.meetings : ""}`);
+      put({g: "courses", type: "course", id: c.id, cid: c.id, code: c.code || "", boost: c.archived ? 0.6 : 1.05, arch: !!c.archived}, c.name || c.code || "Course", [c.code, c.instructor, c.room, meets].filter(Boolean).join(" · "), `${c.term || ""} ${typeof c.meetings === "string" ? c.meetings : ""}`);
       try {
         courseMeetings(c).forEach((m, i) => {
           if (c.archived) return;
@@ -34790,6 +34845,10 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
       if (t === fq) b *= 2; else if (t.startsWith(fq)) b *= 1.5; else if (fq.length > 2 && t.includes(fq)) b *= 1.25;
       h.s *= b;
     });
+    // a course is known by its code as much as its name: "biol" or "PSYC 1010" puts the course itself first, ahead of everything
+    // tagged with it (the code is in every one of those, so on its own it weighed little and the course came 11th)
+    { const qk = fq.replace(/\s+/g, ""), top = hits.reduce((m, h) => Math.max(m, h.s), 0);
+      if (qk.length > 1) hits.forEach(h => { const k = h.doc.code && fold(h.doc.code).replace(/\s+/g, ""); if (k && k.startsWith(qk)) h.s = Math.max(h.s, top * (k === qk ? 1.1 : 1.05)); }); }
     hits = hits.filter(h => pass(h.doc));
     ch = ch.filter(h => pass(h.doc) && state.files[h.doc.fid]);
     const rows = [];
@@ -38645,7 +38704,8 @@ const RM_CORE = (() => {
     let occ = [];
     if (c.events || c.nudges) {
       try {
-        occ = schOccurrences(today, addDays(today, 14)).filter(o => !o.skipped && !o.allDay && o.start && o.type !== "avail").map(o => ({
+        // (an overnight event's morning piece isn't a second start at midnight)
+        occ = schOccurrences(today, addDays(today, 14)).filter(o => !o.skipped && !o.allDay && o.start && o.type !== "avail" && o.ovn !== "tail").map(o => ({
           id: `${o.type === "meet" ? "c" : "e"}:${o.id}:${o.key}`, date: o.date, start: o.start, title: o.title, where: o.where || "", label: o.label || "",
           meeting: o.type === "meet", study: o.type === "event" && /\b(study|focus|revision|review session)\b/i.test(`${o.title} ${o.label}`)}));
       } catch (e) { console.warn("reminders: events", e); }
@@ -47966,7 +48026,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   function goalGap(gr){
     const goal = gr.g.goal; if (goal == null || gr.current == null) return null;
     const gap = r1(gr.current - goal);
-    return {gap, text: gr.done ? (gr.minFinal >= goal ? "Goal reached" : `${r1(goal - gr.minFinal)} pts under goal`) : gap >= 0 ? `${r1(gap)} pts above goal` : `${r1(-gap)} pts to goal`};
+    const P = v => (v = r1(v)) + (v === 1 ? " pt" : " pts");
+    return {gap, text: gr.done ? (gr.minFinal >= goal ? "Goal reached" : `${P(goal - gr.minFinal)} under goal`) : gap >= 0 ? `${P(gap)} above goal` : `${P(-gap)} to goal`};
   }
   // The unmarked graded item with the most weight
   function biggestSwing(gr){
@@ -48316,7 +48377,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const bad = ui.goalErr && ui.goalErr.cid === c.id ? ui.goalErr : null;
     gr = gr || courseGrade(c); const g = gr.g, gs = goalShort(gr), gg = goalGap(gr), ng = g.goal != null && !gr.done && gr.current != null ? gr.need(g.goal) : null;
     const note = g.goal == null ? "What you're aiming for. Today's Plan gives more time to courses falling short."
-      : gs ? `${gs.under > 0.05 ? `${r1(gs.under)} pts under it now` : "You need better than your average so far"}, so Today's Plan gives this course more time.`
+      : gs ? `${gs.under > 0.05 ? `${r1(gs.under)} pt${r1(gs.under) === 1 ? "" : "s"} under it now` : "You need better than your average so far"}, so Today's Plan gives this course more time.`
       : ng != null && ng > 100 ? "Out of reach now, even with full marks on the rest."
       : gg ? (gg.gap >= 0 ? `On track: ${gg.text}.` : gg.text + ".") : "Shows how you're doing once there's a mark.";
     return `<div class="gr-target"><label class="gr-target-l" for="goalIn-${esc(c.id)}">Target Grade</label><span class="gr-target-in"><input type="number" id="goalIn-${esc(c.id)}" data-goal-in="${esc(c.id)}" min="1" max="100" step="0.5" inputmode="decimal" placeholder="None" value="${bad ? esc(bad.raw) : g.goal != null ? esc(r1(g.goal)) : ""}" aria-describedby="goalNote-${esc(c.id)}"${bad ? ' aria-invalid="true"' : ""}><span aria-hidden="true">%</span></span><span class="mini gr-target-n${bad ? " err" : gs ? " short" : ""}" id="goalNote-${esc(c.id)}"${bad ? ' role="alert"' : ""}>${esc(bad ? bad.err + (g.goal != null ? `. Your target is still ${fmtP(g.goal)}.` : ".") : note)}</span></div>`;
@@ -48461,7 +48522,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   function histHtml(S){
     const T = S.T, show = !!S.max;
     const rows = T.map((t, i) => { const p = S.past[i], est = (t.courses || []).some(x => x.est);
-      return `<li><button type="button" class="gp-term" data-act="gp-term" data-id="${esc(t.id)}"><span class="gp-term-n"><b>${esc(t.name)}</b><span class="mini">${t.manual ? "Earlier record" : `${(t.courses || []).length} course${(t.courses || []).length === 1 ? "" : "s"}`}${p.credits ? ` · ${fmtCr(p.credits)} credits` : ""}${est ? " · some grades were projected" : ""}</span></span>${show && p.gpa != null ? `<span class="gp-term-g"><b>${fmtG(p.gpa)}</b><span class="mini">GPA</span></span>` : ""}</button></li>`; }).join("");
+      return `<li><button type="button" class="gp-term" data-act="gp-term" data-id="${esc(t.id)}"><span class="gp-term-n"><b>${esc(t.name)}</b><span class="mini">${t.manual ? "Earlier record" : `${(t.courses || []).length} course${(t.courses || []).length === 1 ? "" : "s"}`}${p.credits ? ` · ${fmtCr(p.credits)} credit${p.credits === 1 ? "" : "s"}` : ""}${est ? " · some grades were projected" : ""}</span></span>${show && p.gpa != null ? `<span class="gp-term-g"><b>${fmtG(p.gpa)}</b><span class="mini">GPA</span></span>` : ""}</button></li>`; }).join("");
     return `<section class="gp-hist" aria-labelledby="gpHistH"><div class="gp-sec-h"><h3 class="fsec" id="gpHistH">Past Terms</h3><span class="spacer"></span><button type="button" class="btn small" data-act="gp-term-save">Save This Term</button><button type="button" class="btn small" data-act="gp-term-add">Add an Earlier Record</button></div>
       ${T.length ? `<ul class="gp-terms">${rows}</ul>${show && S.pastGpa != null ? `<p class="mini" style="margin:8px 0 0">Cumulative GPA across past terms: <b>${fmtG(S.pastGpa)}</b>${S.cum != null && S.n ? `. With this term's projected grades: <b>${fmtG(S.cum)}</b>` : ""}.</p>` : ""}`
         : `<p class="mini" style="margin:0">Save each term to track your cumulative GPA.</p>`}</section>`;
@@ -48491,7 +48552,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       <p class="mini" style="margin:0">Keeps a record of each course's grade for your cumulative GPA. Courses with marks still to come use their projected final; you can change any of it later. Your courses stay as they are.</p>
       <label class="f"><span class="lh">Term Name ${REQ}</span><input type="text" name="term" required maxlength="40" value="${esc(guess)}"></label>
       <fieldset><legend>Courses</legend><div class="nt-list">${list.map(({c, gr}) => { const p = finalOf(gr), L = letterOf(p, gr.g.scale);
-        return `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(courseLabel(c))}</b> <span class="mini">${fmtP(p)}${L ? " " + esc(L) : ""}${gr.final ? ", final" : gr.done ? ", so far" : ", projected"}${isNum(c.credits) ? `, ${fmtCr(c.credits)} credits` : ""}</span></span></label>`; }).join("")}</div></fieldset></div>
+        return `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(courseLabel(c))}</b> <span class="mini">${fmtP(p)}${L ? " " + esc(L) : ""}${gr.final ? ", final" : gr.done ? ", so far" : ", projected"}${isNum(c.credits) ? `, ${fmtCr(c.credits)} credit${Number(c.credits) === 1 ? "" : "s"}` : ""}</span></span></label>`; }).join("")}</div></fieldset></div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Term</button></div></form>`, fd => {
       const ids = fd.getAll("c"); if (!ids.length) { toast("Pick at least one course"); return false; }
       const name = String(fd.get("term") || "").trim(), had = terms().some(t => !t.manual && t.name.toLowerCase() === name.toLowerCase());
@@ -48692,6 +48753,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       if (g.goal != null && !tg.some(x => Math.abs(x[1] - g.goal) < 0.01)) tg.push(["Goal", g.goal]);
       const hold = holdOf(gr);
       if (hold && hold.th > g.pass && !tg.some(x => Math.abs(x[1] - hold.th) < 0.01)) tg.push([hold.l, hold.th]);
+      // and the next letter up, which "Where You Stand" just said you're close to (only the top four letters were offered)
+      const up = gr.current != null && (g.scale || []).map(x => [x[0], Number(x[1])]).filter(x => x[1] > gr.current && x[1] > g.pass).sort((a, b) => a[1] - b[1])[0];
+      if (up && !tg.some(x => Math.abs(x[1] - up[1]) < 0.01)) tg.push(up);
       tg.sort((a, b) => a[1] - b[1]);
       const want = ui.gpCalc && ui.gpCalc.cid === c.id && isNum(ui.gpCalc.t) ? ui.gpCalc.t : g.goal != null ? g.goal : hold && hold.th > g.pass && !inDanger(gr) ? hold.th : g.pass;
       const n = gr.ts.length ? gr.need(want) : null;
@@ -49397,7 +49461,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       if (!x.tier) x.score *= 1.06 + Math.min(0.12, s.gs.gap / 100);
       x.goalBoost = true; any = true;
       const nm = courseLabel(s.gr.c), goal = s.gr.g.goal;
-      why0(x, s.gs.under > 0.05 ? `${nm} is ${r1(s.gs.under)} pts under your ${fmtP(goal)} target: you need about ${Math.round(s.gs.ng)}% on what's left` : `To reach your ${fmtP(goal)} target in ${nm}, you need about ${Math.round(s.gs.ng)}% on what's left`);
+      why0(x, s.gs.under > 0.05 ? `${nm} is ${r1(s.gs.under)} pt${r1(s.gs.under) === 1 ? "" : "s"} under your ${fmtP(goal)} target: you need about ${Math.round(s.gs.ng)}% on what's left` : `To reach your ${fmtP(goal)} target in ${nm}, you need about ${Math.round(s.gs.ng)}% on what's left`);
     });
     if (!any) return;
     F.ranked.sort((a, b) => b.score - a.score);
@@ -49625,7 +49689,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
       // missed work the student did hand in: it's done (waiting for a mark), not a 0
       case "g-handed": { const t = state.tasks[id]; if (!t) return true; const n = clone(t); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; applyChanges([{kind: "task", id, after: n}], "Marked as handed in. It's waiting for a mark now, not counted as 0."); return true; }
       case "g-grades": if (dlg.open) dlg.close(); ui.tab = "courses"; ui.courseId = null; ui.courseTab = "grades"; render(); window.scrollTo(0, 0); return true;
-      case "g-open-course": if (dlg.open) dlg.close(); ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; render(); window.scrollTo(0, 0); return true;
+      case "g-open-course": if (dlg.open) dlg.close(); ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; ui.courseFrom = "grades"; render(); window.scrollTo(0, 0); return true;
       case "gp-add": hidePrompt(); markSheet(id); return true;
       case "gp-close": hidePrompt(); return true;
       case "gp-off": hidePrompt(); saveG({prompt: false}); toast("Okay, no more mark reminders. You can turn them back on in Grades."); return true;
@@ -50025,7 +50089,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
 
   const M = () => window.SBGRADES && window.SBGRADES.math;
   const r1 = v => Math.round(v * 10) / 10;
-  const pts = v => tr("gi.pts", "{n} pts", {n: SBI18N.fmtN(r1(v))});
+  const pts = v => r1(v) === 1 ? tr("gi.pt", "{n} pt", {n: SBI18N.fmtN(1)}) : tr("gi.pts", "{n} pts", {n: SBI18N.fmtN(r1(v))});
   const catName = (k, m) => k === "late" ? tr("gi.lost.late", "Late penalties") : k === "missed" ? tr("gi.lost.missed", "Missed work") : m.typePl(k);
   // The share of the course a mark counts for, as the grade counts it (a drop rule's kept marks carry the dropped ones' weight)
   const shareOf = (gr, t) => { const m = M(), ew = gr.ew || {}; return (isNum(ew[t.id]) ? ew[t.id] : m.wOf(t)) / gr.D * 100; };
@@ -50167,7 +50231,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
   };
   hook("act", (act, el, id) => {
     if (act === "gi-mo-close") { hideMoment(); return true; }
-    if (act === "gi-mo-open") { hideMoment(); if (state.courses[id]) { ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; render(); } return true; }
+    if (act === "gi-mo-open") { hideMoment(); if (state.courses[id]) { ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; ui.courseFrom = "grades"; render(); } return true; }
     return false;
   });
 
@@ -50360,7 +50424,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
         const c = x.gr.c, need = p.need == null ? tr("gp.plan.final", "final grade") : p.need <= 0 ? tr("gp.plan.sec", "already secured") : tr("gp.plan.need", "needs {n} on the remaining {w}", {n: m.fmtN(p.need), w: m.fmtW(x.rem)});
         const sel = x.opts.length > 1 && p.need != null ? `<select data-plan-c="${esc(c.id)}" aria-label="${esc(tr("gp.plan.pick", "Letter for {c}", {c: courseLabel(c)}))}">${x.opts.filter(o => o.need > 0 || o === secOf(x)).sort((a, b) => b.pts - a.pts).map(o => `<option value="${esc(o.letter)}"${o.letter === p.letter ? " selected" : ""}>${esc(o.letter)}</option>`).join("")}</select>` : "";
         const locked = !!PLAN_UI.locks[c.id];
-        return `<li class="${locked ? "lock" : ""}" style="--c:${esc(c.color)}"><span class="gi-plan-n"><b>${esc(courseLabel(c))}</b><span class="mini">${esc(need)} · ${esc(tr("gp.plan.cr", "{n} credits", {n: m.fmtCr(x.cr)}))}${locked ? " · " + esc(tr("gp.plan.locked", "your pick")) : ""}</span></span>${sel || `<span class="gi-plan-l">${esc(p.letter)}</span>`}</li>`;
+        return `<li class="${locked ? "lock" : ""}" style="--c:${esc(c.color)}"><span class="gi-plan-n"><b>${esc(courseLabel(c))}</b><span class="mini">${esc(need)}${isNum(c.credits) ? " · " + esc(x.cr === 1 ? tr("gp.plan.cr1", "1 credit") : tr("gp.plan.cr", "{n} credits", {n: m.fmtCr(x.cr)})) : ""}${locked ? " · " + esc(tr("gp.plan.locked", "your pick")) : ""}</span></span>${sel || `<span class="gi-plan-l">${esc(p.letter)}</span>`}</li>`;
       }).join("");
       const hard = res.picks.filter(p => p.need != null && p.need > 0).sort((a, b) => b.need - a.need)[0];
       const say = tr("gp.plan.say", "Here's the easiest way to a {t}: it asks the least above what you've been getting.", {t: m.fmtG(tgt)}) + (hard ? " " + tr("gp.plan.hard", "The biggest ask is {c}.", {c: courseLabel(state.courses[hard.id])}) : "");
@@ -62529,7 +62593,7 @@ var TP_DATA = [];
   // listed goes to its data-group's category (or a best guess) and the end of that category's first group
   const SUBS = {
     account: [["Your Account", ["sb-signin", "sb-connect", "sb-signout", "un-edit", "acct-email", "acct-pass", "pk-manage", "sb-issues"]], ["Plan and Purchases", ["plan-open", "sbc-packs", "plan-restore"]], ["Delete Account", ["acct-delete"]]],
-    appearance: [["What You See", ["ess-toggle"]], ["Theme", ["theme-set", "shop", "scene-moment"]], ["Companion", ["comp-open", "comp-set"]], ["Motion and Extras", ["anim-toggle", "anim-mode", "haptics", "haptic-try", "daily-quote"]]],
+    appearance: [["What You See", ["ess-toggle"]], ["Theme", ["theme-set", "shop", "scene-moment"]], ["Companion", ["comp-open", "comp-set"]], ["Motion and Extras", ["anim-toggle", "anim-mode", "haptics", "haptic-try", "sfx", "sfxVol", "alarmVol", "fx-sounds", "daily-quote"]]],
     access: [["Reading", ["text-size", "a11y-contrast"]], ["Language", ["lang-set", "spell-set"]]],
     study: [["Your Time", ["area-open", "dailyIn", "capIn", "avail-open"]], ["Smart Planning", ["acc-toggle", "exm-toggle", "wrap-toggle", "ap-mode", "ap-pro"]], ["Progress", ["g-grades", "wkr-open", "fgs-open", "sbk-open", "snd-settings"]]],
     ai: [["AI", ["ai-setup", "aivault-open"]], ["Tools", ["sx-settings", "bd-new-course", "calc-open", "pro-pr-open"]]],
@@ -62540,7 +62604,7 @@ var TP_DATA = [];
   };
   const ORDER = Object.fromEntries(Object.entries(SUBS).map(([c, gs]) => [c, gs.flatMap(g => g[1])]));
   // Extra words people might search for, per row
-  const SYN = {"ess-toggle": "essentials simple simpler calm more tabs menu hidden hide show all everything advanced features", "theme-set": "dark light mode night", shop: "theme colors stickers pins cards", "anim-toggle": "motion confetti", "comp-set": "companion pet stay still fixed corner move", "anim-mode": "animation motion static still saver", "text-size": "font bigger larger smaller accessibility dynamic type zoom", "lang-set": "language idioma espanol spanish translate locale", "a11y-contrast": "contrast accessibility readable calm background dim blur", "tz-shift": "timezone travel daylight saving dst clock",
+  const SYN = {"ess-toggle": "essentials simple simpler calm more tabs menu hidden hide show all everything advanced features", "theme-set": "dark light mode night", shop: "theme colors stickers pins cards", "anim-toggle": "motion confetti", "comp-set": "companion pet stay still fixed corner move", "anim-mode": "animation motion static still saver", sfx: "sound sounds audio mute quiet noise", sfxVol: "sound audio loud quiet volume", alarmVol: "alarm focus timer pomodoro ring sound loud quiet volume", "fx-sounds": "sound chime audio mute", "text-size": "font bigger larger smaller accessibility dynamic type zoom", "lang-set": "language idioma espanol spanish translate locale", "a11y-contrast": "contrast accessibility readable calm background dim blur", "tz-shift": "timezone travel daylight saving dst clock",
     "sb-connect": "sync cloud online login", "sb-signin": "sync login", "pk-manage": "passkey face id fingerprint touch id biometric login password", "sb-issues": "conflict merge two devices edited resolve", "sb-signout": "log out logout", "plan-open": "pro upgrade subscription devices storage",
     "area-open": "major program field subject discipline degree", "bd-new-course": "milestones rubric breakdown", dailyIn: "study time plan", "ap-mode": "autopilot catch up missed sessions reschedule overnight day off", "ap-pro": "autopilot catch up missed sessions reschedule overnight day off", capIn: "weekly limit", "wrap-toggle": "wrap up today end of day evening shutdown tomorrow first task let it go", "ai-setup": "gemini key chatbot", "sx-settings": "find ctrl k", "g-grades": "marks gpa", "wkr-open": "weekly review sunday summary recap week slipped", "fgs-open": "streak study days rest days habit gentle forgiving",
     "lms-open": "d2l lms school sites", "cal-export": "calendar ics google outlook apple", "import-syllabus": "pdf course", "sem-open": "semester first run start setup onboarding import syllabus week plan", "grp-page": "classmates share",
@@ -62616,11 +62680,56 @@ var TP_DATA = [];
   const origMenu = menuSheet;
   menuSheet = function(){
     const old = dlg.open ? dlg.querySelector(".us") : null;
-    const prev = old ? {view: old.dataset.view, cat: old.dataset.cat, q: (old.querySelector(".us-q") || {}).value || "", top: (old.querySelector(".us-main") || {}).scrollTop || 0} : null;
-    const r = origMenu.apply(this, arguments);
+    const prev = old ? usState() : usRestore; usRestore = null;
+    usBuilding = true; let r;
+    try { r = origMenu.apply(this, arguments); } finally { usBuilding = false; }
     try { organize(prev); } catch (e) { console.warn("settings layout", e); }
+    if (prev && prev.act && !old) { const b = dlg.querySelector(`.us [data-act="${CSS.escape(prev.act)}"]`); if (b) try { b.focus({preventScroll: true}); } catch (e) {} }
     return r;
   };
+
+  /* Back to Settings. A sheet opened from a Settings row (Keyboard Shortcuts, Daily Goal, a backup...) used to take Settings' place, so Esc
+     or its X closed everything and Settings had to be found again. It now gets a Back arrow, and leaving it the way you leave a sheet
+     (Esc, its X, Done or Cancel, a tap outside, Back, or saving it) brings Settings back on the same section, scrolled where it was,
+     with the row you came from focused. A sheet that closes because its action went somewhere else (another page, another pop-up)
+     leaves Settings closed. A sheet opened from that sheet leads back to Settings too. */
+  // (many rows close Settings first and open their sheet a moment later: usRow remembers the row pressed, for up to a second)
+  let usFrom = null, usBuilding = false, usLeave = false, usRestore = null, usRow = null;
+  function usState(){
+    const w = dlg.open && dlg.querySelector(".us"); if (!w) return null;
+    const a = document.activeElement, row = a && w.contains(a) ? a.closest("[data-act]") : null;
+    return {cat: w.dataset.cat, view: w.dataset.view, q: (w.querySelector(".us-q") || {}).value || "", top: (w.querySelector(".us-main") || {}).scrollTop || 0, act: row ? row.dataset.act : ""};
+  }
+  const origOpen = openSheet;
+  openSheet = function(){
+    const was = dlg.open ? dlg.firstElementChild : null, row = !dlg.open && usRow && performance.now() - usRow.at < 1000 ? usRow.st : null;
+    const from = usBuilding ? null : usState() || row; usRow = null;
+    const chain = !from && !!usFrom && !!was && was === usFrom.node;
+    const r = origOpen.apply(this, arguments);
+    if (usBuilding || !(from || chain)) { usFrom = null; return r; }
+    usFrom = Object.assign({}, from || usFrom, {node: dlg.firstElementChild}); usLeave = false;
+    const hd = usFrom.node && usFrom.node.querySelector(".sheet-head, .g2-sheet-head");
+    if (hd && !hd.querySelector(".us-ret")) hd.insertAdjacentHTML("afterbegin", `<button type="button" class="icon-btn us-ret" aria-label="Back to Settings" title="Back to Settings">${BACK_IC}</button>`);
+    return r;
+  };
+  // how the sheet is being left: its own close and save buttons, Back, or Enter in its form
+  dlg.addEventListener("click", e => {
+    if (!e.target.closest) return;
+    const row = e.target.closest(".us-pane [data-act]");
+    if (row && !usBuilding) { const st = usState(); if (st) usRow = {st: Object.assign(st, {act: row.dataset.act}), at: performance.now()}; }
+    if (!usFrom) return;
+    if (e.target.closest(".us-ret")) { e.preventDefault(); e.stopPropagation(); usLeave = true; dlg.close(); return; }
+    if (e.target.closest('[data-act="close"], [data-submit]')) usLeave = true;
+  }, true);
+  dlg.addEventListener("keydown", e => { if (usFrom && e.key === "Enter" && e.target.closest && e.target.closest("form input")) usLeave = true; }, true);
+  // Esc and a tap outside are marked by keepAway (01-render.js), which its own close listener clears: this runs first (capture, on document)
+  document.addEventListener("close", e => {
+    if (e.target !== dlg || !usFrom) return;
+    const st = usFrom, leave = usLeave || keepAway, mine = dlg.contains(st.node);
+    usFrom = null; usLeave = false;
+    if (!leave || !mine) return;
+    setTimeout(() => { if (dlg.open || document.querySelector("dialog[open]")) return; usRestore = st; try { menuSheet(); } catch (x) { usRestore = null; console.warn(x); } }, 0);
+  }, true);
 
   function organize(prev){
     const sheet = dlg.querySelector(".sheet"), body = sheet && sheet.querySelector(".sheet-body"), list = body && body.querySelector(".menu-list");
@@ -78314,6 +78423,8 @@ var COMP_ACC_MORE = K => {
   let taps = [], lastCheer = 0, lastIdea = 0;
   // its sounds when played with: soft and short, on the moment it reacts (the Sound Effects setting and volume apply)
   const touchSnd = n => { try { if (window.SBSFX) SBSFX.play(n); } catch (e) {} };
+  // the tap and five-tap (hearts) sounds are off for now (set true to bring them back); picking it up and setting it down still sound
+  const TAP_SOUNDS = false;
   function react(){
     if (!act) return;
     noteInput();
@@ -78321,7 +78432,7 @@ var COMP_ACC_MORE = K => {
     const now = Date.now();
     taps = taps.filter(t => now - t < 5000); taps.push(now);
     if (taps.length >= 5) { taps = []; loved(); return; }
-    touchSnd("compTap");
+    if (TAP_SOUNDS) touchSnd("compTap");
     BR.taps++;
     hold(1600);
     const wasMood = mood;
@@ -78340,7 +78451,7 @@ var COMP_ACC_MORE = K => {
     later(() => { if (!act) return; act.eyes(mood === "doze" ? "sleepy" : "open"); act.mouth(mood === "doze" ? "sleepy" : "neutral"); }, 1300);
   }
   function loved(){
-    touchSnd("compLoved");
+    if (TAP_SOUNDS) touchSnd("compLoved");
     hold(2600);
     act.eyes("happy"); act.mouth("smile");
     box.classList.add("cp-loved");
@@ -94710,8 +94821,11 @@ function logTime(id, min, kind, label, at, day){
   if (!t || !(min > 0)) return false;
   const n = addWork(clone(t), min, kind === "focus" ? "focus" : "log", day || (at ? isoDay(at) : ""), at);
   // time you type in counts toward the day's study time, like a focus session (a focus session is already counted)
-  if (kind !== "focus") { try { SBSTATS.addFocus(min, "log", false, day || (at ? isoDay(at) : "")); } catch (e) {} }
-  applyChanges([{kind: "task", id, after: n}], label || tr("acc.loggedToast", "Logged {t} on {title}", {t: fmtMins(min), title: t.title.length > 28 ? t.title.slice(0, 27) + "…" : t.title}));
+  const sd = day || (at ? isoDay(at) : ""), eid = (n.workLog[n.workLog.length - 1] || {}).id;
+  if (kind !== "focus") { try { SBSTATS.addFocus(min, "log", false, sd); } catch (e) {} }
+  // Undo takes typed-in time back off the day's study time too (Time Today, Focus's "focused today"), once its entry is really gone
+  const onUndo = kind === "focus" ? null : () => { const c = state.tasks[id]; if (c && !(c.workLog || []).some(e => e.id === eid)) SBSTATS.takeFocus(min, sd); };
+  applyChanges([{kind: "task", id, after: n}], label || tr("acc.loggedToast", "Logged {t} on {title}", {t: fmtMins(min), title: t.title.length > 28 ? t.title.slice(0, 27) + "…" : t.title}), undefined, onUndo ? {onUndo} : undefined);
   LEARN = null;
   return true;
 }
@@ -96793,7 +96907,7 @@ function linkChange(examId, deckId, cardId, on){
 // the "Counts Toward" list for the Edit Card and Edit Deck sheets (empty with no upcoming exams)
 function countsHtml(d, cardId){
   const xs = upcomingExams(d.courseId); if (!xs.length) return "";
-  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">the exams whose readiness ${cardId ? "this card" : "this deck"} counts for</span></legend>${xs.map(t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some";
+  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">exams that ${cardId ? "this card" : "this deck"} helps you get ready for</span></legend>${xs.map(t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some";
     // a deck with only some of its cards picked: unticked, with how many (ticking it makes the whole deck count)
     const some = s === "some" ? (n => ` · ${n} of ${d.cards.filter(x => !x.draft).length} cards count`)((t.readyCards[d.id] || []).length) : "";
     return `<label class="mi-check"><input type="checkbox" name="xrFor" value="${esc(t.id)}" data-was="${on ? 1 : 0}"${on ? " checked" : ""}> <span>${esc(t.title)} <span class="mini">${esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""}${s === "auto" ? " · picked automatically" : ""}${some}</span></span></label>`; }).join("")}</fieldset>`;
@@ -118572,6 +118686,7 @@ var SBCLS = null;
   // and a softer one (plan, report, exam) does unless the title also names a kind of class ("Exam Review Lecture" stays)
   const DUE_WORD = /\bdue\b|deadline|submi(t|ssion)|lab report|\bcloses?\b|\bopens?\b/i;
   const DEADLINE = /assignment|\bexam\b|midterm|\bquiz|\btest\b|\bforms?\b|\bplan\b|\breport\b|\bessay\b|\bpaper\b|\bproject\b|portfolio|reflection|\bavailable\b/i;
+  const OWN_TIME = /\bstudy (group|session|hall|time|block|night|date|buddies|buddy|party|sesh|circle)s?\b|\bgroup study\b|\b(group|team|club|project|committee) (meeting|session|call|work)s?\b|\bmeet ?ups?\b|\bclub\b|\bpractice\b|\bshifts?\b|\bgym\b|\bworkouts?\b|\bhomework\b|\btutoring\b/i;
   const squash = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const namesCourse = ev => { const c = state.courses && state.courses[ev.courseId], t = squash(ev.title); if (!c || !t) return false;
     return [c.code, c.name].map(squash).some(k => k && (t === k || (t.includes(k) && t.length <= k.length + 12))); };
@@ -118580,6 +118695,9 @@ var SBCLS = null;
   function unlabeledClass(ev){
     const t = ev.title || "";
     if (DUE_WORD.test(t)) return false;
+    // your own time linked to a course (a weekly study group, a team meeting) repeats too, but it isn't a class: it isn't numbered,
+    // asks for no lecture notes and doesn't move the term's dates ("Chem Lab Study Group" included)
+    if (OWN_TIME.test(t)) return false;
     if (CLASS_KIND.test(t)) return true;
     return !DEADLINE.test(t) && (!!(ev.repeat && ev.repeat.days && ev.repeat.days.length) || namesCourse(ev));
   }
@@ -134379,6 +134497,10 @@ const AUTOPILOT = (() => {
     return u.pathname + u.search + u.hash;
   }
   let cur = null, curKey = "", idx = 0, sheetOpen = false, skip = 0, popping = false, waiting = [];
+  // how far down the page being left was: by the time the new page has rendered, a shorter one has already pulled scrollY up
+  // (Back from Notes to a deck scrolled to its 40th card came back near the top). Scroll events arrive after that render.
+  let lastY = 0;
+  addEventListener("scroll", () => { lastY = window.scrollY || 0; }, {passive: true});
   const op = f => { if (skip) waiting.push(f); else { try { f(); } catch (e) {} } };
   const put = (r, push, sheet) => op(() => {
     if (push) idx++;
@@ -134423,7 +134545,7 @@ const AUTOPILOT = (() => {
       sheetOpen = false; put(r, false, false);
     } else {
       const same = group(prev.tab) === group(r.tab) && prev.course === r.course && prev.deck === r.deck && prev.grp === r.grp;
-      if (!same) op(() => { try { H.replaceState(Object.assign({}, H.state, {y: Math.round(window.scrollY || 0)}), ""); } catch (e) {} });
+      if (!same) { const y = Math.round(lastY); op(() => { try { H.replaceState(Object.assign({}, H.state, {y}), ""); } catch (e) {} }); }
       put(r, !same, false);
     }
     sheets();
@@ -134438,8 +134560,14 @@ const AUTOPILOT = (() => {
     if (isPlanTab(ui.tab)) ui.tlJump = true;
     popping = true;
     try { render(); } finally { popping = false; }
-    window.scrollTo(0, Number(y) || 0);
+    const want = Number(y) || 0; window.scrollTo(0, want);
+    // the page grows a little just after it's drawn (room under the last row for the companion, cards settling), which cut the
+    // way back short (a deck left 425px down came back at 149): try again then, unless the student has scrolled since
+    if (want) { const t0 = performance.now(), k = curKey; [80, 300, 700].forEach(ms => setTimeout(() => { if (curKey === k && userAt < t0 && window.scrollY < want - 1) window.scrollTo(0, want); }, ms)); }
   }
+  // when the student last scrolled by hand (wheel, touch, keys)
+  let userAt = 0;
+  ["wheel", "touchstart", "keydown", "pointerdown"].forEach(t => addEventListener(t, () => { userAt = performance.now(); }, {passive: true, capture: true}));
   const fromUrl = () => { try { const q = new URLSearchParams(location.search); return {tab: q.get("view") || "board", course: q.get("course") || "", deck: q.get("deckid") || "", grp: q.get("grp") || ""}; } catch (e) { return null; } };
   if (canRoute) {
     addEventListener("popstate", e => {
@@ -135097,7 +135225,8 @@ const AUTOPILOT = (() => {
     <div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Text Size</span>${seg("text-size", TS, tsNow(), "Text size")}</div>
     <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">High Contrast and Calm Backgrounds<span class="sub">Dims and blurs theme scenery and makes cards and text stronger. Turns on by itself if your device asks for more contrast.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-contrast" ${hcPref() ? "checked" : ""}> On</label></div>
     <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">Sound Effects<span class="sub">Short, happy sounds when you earn credits, open a chest, spin the prize wheel, unlock an accessory, pass a quiz and a few other big moments. Never while you type or scroll. <button type="button" class="link-btn" data-act="sfx-try">Try It</button></span></span><label class="anim-tog"><input type="checkbox" data-act="sfx" ${window.SBSFX && SBSFX.on() ? "checked" : ""}> On</label></div>${(() => { const v = window.SBSFX && SBSFX.volume ? Math.round(SBSFX.volume() * 100) : 50, off = !(window.SBSFX && SBSFX.on()); return `
-    <div class="cap-row sfx-vol-row" data-group="appearance"><label for="sfxVol" style="flex:1;font-weight:600">Sound Effects Volume<span class="sub">How loud the sound effects are. The Focus timer's alarm has its own volume in Timer Settings.</span></label><span class="sfx-vol"><input type="range" id="sfxVol" data-sfx-vol min="0" max="100" step="5" value="${v}" aria-valuetext="${v}%"${off ? " disabled" : ""}><output for="sfxVol" data-sfx-vol-out>${v}%</output></span></div>`; })()}
+    <div class="cap-row sfx-vol-row" data-group="appearance"><label for="sfxVol" style="flex:1;font-weight:600">Sound Effects Volume<span class="sub">How loud the sound effects are.</span></label><span class="sfx-vol"><input type="range" id="sfxVol" data-sfx-vol min="0" max="100" step="5" value="${v}" aria-valuetext="${v}%"${off ? " disabled" : ""}><output for="sfxVol" data-sfx-vol-out>${v}%</output></span></div>`; })()}
+    ${(() => { const a = Math.round(Math.max(0.1, Math.min(1, Number(pomoCfg().volume) || 0.8)) * 100); return `<div class="cap-row sfx-vol-row" data-group="appearance"><label for="alarmVol" style="flex:1;font-weight:600">Alarm Volume<span class="sub">How loud the Focus timer's alarm rings when a focus or break ends. The same as the volume in Timer Settings.</span></label><span class="sfx-vol"><input type="range" id="alarmVol" data-alarm-vol min="10" max="100" step="10" value="${a}" aria-valuetext="${a}%"><output for="alarmVol" data-alarm-vol-out>${a}%</output></span></div>`; })()}
     ${hapticDevice() ? `<div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">Haptic Feedback<span class="sub">A light tap you can feel when you check off a task, drag a card, finish a Focus and a few other moments. Nothing while you type or scroll. <button type="button" class="link-btn" data-act="haptic-try">Try It</button></span></span><label class="anim-tog"><input type="checkbox" data-act="haptics" ${hapticOn() ? "checked" : ""}> On</label></div>` : ""}
     <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">Reward Sounds<span class="sub">A soft chime when a study session makes you more ready for an exam. <button type="button" class="link-btn" data-act="fx-try">Play It</button></span></span><label class="anim-tog"><input type="checkbox" data-act="fx-sounds" ${(() => { try { return localStorage.getItem("studyboard:fx") !== "off"; } catch (e) { return true; } })() ? "checked" : ""}> On</label></div>
     <div class="cap-row sb-wide" data-group="app" data-us-key="tz-shift"><span style="flex:1;font-weight:600;min-width:12rem">Time Zone<span class="sub">Due dates and times stay as you set them when you travel or the clocks change. Home zone for school sites: <b>${esc(tzr || cur || "this device")}</b>.${differs ? ` This device is on ${esc(cur)} now.` : ""}</span></span>${differs ? `<button type="button" class="btn small" data-act="tz-shift">Use ${esc(city(cur))}</button>` : ""}</div>`;
@@ -135109,6 +135238,18 @@ const AUTOPILOT = (() => {
     const o = r.parentNode && r.parentNode.querySelector("[data-sfx-vol-out]"); if (o) o.textContent = r.value + "%";
   });
   document.addEventListener("change", e => { const r = e.target; if (r && r.matches && r.matches("input[data-sfx-vol]") && window.SBSFX && Number(r.value) > 0) SBSFX.play("coinLand"); });
+  // the alarm's volume (the Focus timer's, saved with its settings): shown as it moves, saved and rung once at that level when let go
+  document.addEventListener("input", e => {
+    const r = e.target; if (!r || !r.matches || !r.matches("input[data-alarm-vol]")) return;
+    r.setAttribute("aria-valuetext", r.value + "%"); const o = r.parentNode && r.parentNode.querySelector("[data-alarm-vol-out]"); if (o) o.textContent = r.value + "%";
+  });
+  document.addEventListener("change", e => {
+    const r = e.target; if (!r || !r.matches || !r.matches("input[data-alarm-vol]")) return;
+    const v = Math.max(0.1, Math.min(1, Number(r.value) / 100)), c = pomoCfg();
+    state.settings = Object.assign({}, state.settings, {pomo: Object.assign({}, (state.settings && state.settings.pomo) || {}, {volume: v})}); saveSettings();
+    const t = document.getElementById("psVol"); if (t) t.value = String(v);
+    try { alarmLoad(c.sound).then(() => playAlarm(c.sound, v, 1)); } catch (x) {}
+  });
   hook("act", (act, el, id) => {
     if (act === "anim-mode") { setPref(id); dlg.querySelectorAll('[data-act="anim-mode"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.id === id)); return true; }
     if (act === "text-size") { ls("studyboard:textsize", id === "d" ? null : id); applyTextSize(); dlg.querySelectorAll('[data-act="text-size"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.id === id)); try { queueArt(); } catch (e) {} return true; }
@@ -135675,7 +135816,10 @@ ui._day = todayISO();
   const on = () => root.dataset.motion !== "static" && styleCfg().motion !== false && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   let userAt = 0;
   // (the page is laid out again to restart the animation only when it is still running from last time; a fresh one just starts)
-  const play = (el, cls) => { if (!el || !on()) return; if (el.classList.contains(cls)) { el.classList.remove(cls); void el.offsetWidth; } el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 420); };
+  // sm-in's fade-up animates transform, which stands in for the element's own while it runs: anything placed with a transform (a toast or
+  // pill centred with translateX(-50%)) showed off to one side, then jumped back when it ended, so those are left alone,
+  // and so are notices (.toast), which have their own fade and only move between the page and a pop-up as the screen changes
+  const play = (el, cls) => { if (!el || !on()) return; if (cls === "sm-in" && !el.classList.contains(cls) && (el.matches(".toast") || getComputedStyle(el).transform !== "none")) return; if (el.classList.contains(cls)) { el.classList.remove(cls); void el.offsetWidth; } el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 420); };
 
   // A pop-up opens with nothing highlighted: the browser would otherwise put focus (and its ring) on the first button, the close X
   const showModal0 = HTMLDialogElement.prototype.showModal;

@@ -42,6 +42,10 @@ const T = (id, title, due, hours, extra) => Object.assign({id, title, courseId: 
       ok(await statDay(TODAY) === 45, `${w}: it counts toward today's study time`);
       const plan = await p.evaluate(() => window.__sbPlan());
       ok(Math.abs(plan.doneToday - 0.75) < 0.01, `${w}: today's plan knows 45m is already done: ` + plan.doneToday);
+      // Undo on the toast takes it back off today's study time too, then it's logged again for the steps below
+      await p.click("#toastUndo"); await p.waitForTimeout(300);
+      ok((await task(hero)).focusMin === 0 && await statDay(TODAY) === 0, `${w}: undoing the log takes it back off today's study time`);
+      await openLT(hero); await p.click('dialog[open] [data-lt="45"]'); await p.click("dialog[open] [data-submit]"); await p.waitForTimeout(400);
 
       // 1h 30m yesterday, typed in
       await openLT(hero);

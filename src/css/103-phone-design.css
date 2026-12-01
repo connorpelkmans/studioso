@@ -6,16 +6,16 @@
 .sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink) 45%,transparent);opacity:.55;transition:opacity .12s ease-out .14s}
 .acc-s{display:none}
 @media (prefers-reduced-motion:reduce){.check.sb-pop{animation:none}.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){transition:none}}
-/* The toast looks the same at every size (a tick for something done, a boxed Undo); only where it sits changes */
-:root{--toast-bg:var(--spine);--toast-ink:#fff}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--toast-bg:color-mix(in srgb,var(--surface) 82%,#fff)}}
-:root[data-theme="dark"]{--toast-bg:color-mix(in srgb,var(--surface) 82%,#fff)}
-#toast.toast{align-items:center;border-radius:16px;background:var(--toast-bg);color:var(--toast-ink);box-shadow:0 12px 30px -8px rgba(8,20,50,.45),0 0 0 1px color-mix(in srgb,#fff 8%,transparent)}
+/* The toast looks the same at every size (a tick for something done, a boxed Undo); only where it sits changes.
+   It takes the theme's colours: the side menu's colour tinted with the theme's accent, and its buttons in that accent (a fixed yellow
+   and, in dark mode, a flat grey used to sit apart from every theme), with a soft glow in that accent so it's noticed */
+:root{--toast-glow:0 0 22px 2px color-mix(in srgb,var(--accent) 55%,transparent),0 12px 30px -8px rgba(8,20,50,.4);--toast-bg:color-mix(in srgb,var(--accent) 22%,var(--spine));--toast-ink:#fff;--toast-btn:color-mix(in srgb,var(--accent) 18%,#fff)}
+#toast.toast{align-items:center;border-radius:16px;background:var(--toast-bg);color:var(--toast-ink);box-shadow:var(--toast-glow)}
 #toast.toast-done::before{content:"";flex:none;width:26px;height:26px;border-radius:50%;background:var(--leaf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/15px no-repeat}
-#toast.toast button:not(.toast-x){flex:none;min-height:40px;padding:0 12px;border-radius:10px;color:#FFE45C;font-weight:800}
-#toast.toast #toastUndo{margin-left:auto;background:color-mix(in srgb,#000 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 16%,transparent)}
+#toast.toast button:not(.toast-x){flex:none;min-height:40px;padding:0 12px;border-radius:10px;color:var(--toast-btn);font-weight:800}
+#toast.toast #toastUndo{margin-left:auto;color:#fff;background:color-mix(in srgb,var(--accent) 45%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 22%,transparent)}
 #toast.toast .toast-x{color:#fff}
-#toast.toast.toast-err{box-shadow:0 0 0 2px var(--late),0 12px 30px -8px rgba(8,20,50,.45)}
+#toast.toast.toast-err{box-shadow:0 0 0 2px var(--late),var(--toast-glow)}
 @media (max-width:639px){
   :root{--sb-snack-b:calc(var(--ph-bar-b,6px) + 78px)}
   #toast.toast{left:12px;right:12px;bottom:var(--sb-snack-b);transform:none;width:auto;max-width:none;flex-wrap:nowrap;gap:10px;padding:8px 8px 8px 14px;min-height:52px;font-size:.95rem;line-height:1.3}
@@ -192,6 +192,9 @@
   :where(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab){min-height:40px}
   :is(.f-row,.board-ctl) .segb > button{min-height:40px!important}
   :is(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab):not(.ep-topic button){position:relative;isolation:isolate;padding-block:0!important;border:0!important;border-radius:9px!important;background:transparent!important;color:color-mix(in srgb,var(--muted) 70%,var(--ink))!important;font-weight:700;box-shadow:none!important}
+  /* a Settings row's own toggles (System/Light/Dark...) took the row's 4px sides and 1rem type (.menu-list button), so the chosen pill hugged
+     its word and the words ran together; back to a toggle's own size, which also leaves the row's label more room */
+  .menu-list .segb > button:not(.btn){padding-inline:9px;font-size:.88rem}
   :is(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab):not(.ep-topic button)::before{content:"";position:absolute;inset:calc(50% - 17px) 0;z-index:-1;border-radius:9px;pointer-events:none}
   .seg label{padding-block:3px}
   .seg span{display:grid;place-items:center;min-height:34px;padding-block:0;border-radius:9px;background:transparent;color:color-mix(in srgb,var(--muted) 70%,var(--ink));font-weight:700;box-shadow:none}
@@ -481,7 +484,8 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .rv-hero .rv-wd.now:not(.on) i{box-shadow:inset 0 0 0 1.5px var(--accent)}
   #view .rv-hero .rv-wd.now.on i{box-shadow:0 0 0 1px var(--surface),0 0 0 2.5px var(--accent)}
   #view .rv-hero .rv-acts{grid-area:a;display:flex;flex-direction:row;gap:8px;margin-top:10px}
-  #view .rv-hero .rv-go{flex:1 1 auto;min-height:44px;font-size:.95rem}
+  /* the desktop's 26px sides broke "Start Review" over two lines on 360-375px phones */
+  #view .rv-hero .rv-go{flex:1 1 auto;min-height:44px;font-size:.95rem;padding-inline:12px;white-space:nowrap}
   #view .rv-hero .rv-more{flex:none;width:44px;min-height:44px;padding:0;display:grid;place-items:center}
   #view .rv-hero .rv-more-ic{display:block}
   #view .rv-hero .rv-more-t{display:none}
@@ -506,9 +510,10 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .gp-l{display:none}
   #view .gp-s{display:inline}
   #view .gp-hero .gp-sum{grid-column:1 / -1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  #view .gp-hero .gp-tile{min-width:0;padding:7px 10px;border-radius:12px;display:grid;gap:1px}
+  #view .gp-hero .gp-tile{min-width:0;padding:7px 8px;border-radius:12px;display:grid;align-content:start;gap:1px}
   #view .gp-hero .gp-tile .gr-v{font-size:1.15rem;line-height:1.1}
-  #view .gp-hero .gp-tile .gr-k{font-size:.7rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* the short labels are already short: let one wrap on a 360px phone rather than cut "Awaiting mark" to "Awaiting m..." */
+  #view .gp-hero .gp-tile .gr-k{font-size:.7rem;line-height:1.2;overflow-wrap:anywhere}
   #view .gp-gpa{gap:8px;padding:10px 14px}
   #view .gp-g{flex:1 1 0;padding:7px 12px;border-radius:12px}
   #view .gp-g .gr-k{font-size:.72rem}

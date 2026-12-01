@@ -1,5 +1,6 @@
-// node tests/sfx-volume.e2e.js: Settings › Appearance › Sound Effects Volume (01-sfx.js, 99-motion-a11y-tz.js): the slider starts in
-// the middle, moving it sets the level on this device (and what's playing), and it's greyed out while Sound Effects are off.
+// node tests/sfx-volume.e2e.js: Settings › Appearance › Sound Effects Volume (01-sfx.js, 99-motion-a11y-tz.js): the slider starts a
+// little above the middle (60%), moving it sets the level on this device (and what's playing), and it's greyed out while Sound
+// Effects are off. Alarm Volume, its own slider next to it, sets the Focus timer alarm's volume (the one in Timer Settings).
 // Also: a quiz question answered right plays the "correct" sound, a wrong one the quieter "wrong" one.
 const {chromium, executablePath} = require("./pw");
 const path = require("path"), fs = require("fs"), http = require("http");
@@ -21,11 +22,16 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
     await p.goto(`http://127.0.0.1:${server.address().port}/index.html`);
     await p.waitForFunction(() => window.SBSFX && SBSFX.volume, null, {timeout: 30000}); await p.waitForTimeout(1500);
     await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
-    ok(await p.evaluate(() => SBSFX.volume()) === 0.5, "the level starts in the middle");
+    ok(await p.evaluate(() => SBSFX.volume()) === 0.6, "the level starts a little above the middle (60%)");
     await p.locator('[data-act="menu"]:visible').first().click(); await p.waitForSelector(".us-cat");
     await p.evaluate(() => { const c = document.querySelector('.us-cat[data-us="appearance"]'); if (c) c.click(); });
     await p.waitForSelector("#sfxVol");
-    ok(await p.evaluate(() => document.getElementById("sfxVol").value === "50" && /50%/.test(document.querySelector("[data-sfx-vol-out]").textContent)), "the slider shows 50%");
+    ok(await p.evaluate(() => document.getElementById("sfxVol").value === "60" && /60%/.test(document.querySelector("[data-sfx-vol-out]").textContent)), "the slider shows 60%");
+    // the alarm has its own slider: 80% by default, and moving it sets the Focus timer's alarm volume (and rings it once)
+    ok(await p.evaluate(() => document.getElementById("alarmVol").value === "80" && /80%/.test(document.querySelector("[data-alarm-vol-out]").textContent)), "Alarm Volume has its own slider, at 80%");
+    await p.evaluate(() => { const r = document.getElementById("alarmVol"); r.value = "40"; r.dispatchEvent(new Event("input", {bubbles: true})); r.dispatchEvent(new Event("change", {bubbles: true})); });
+    ok(await p.evaluate(() => window.__sbSync.state.settings.pomo.volume === 0.4 && /40%/.test(document.querySelector("[data-alarm-vol-out]").textContent)), "moving it to 40% sets the Focus alarm's volume");
+    ok(await p.evaluate(() => SBSFX.volume() === 0.6), "and leaves the sound effects' level alone");
     await p.evaluate(() => { const r = document.getElementById("sfxVol"); r.value = "20"; r.dispatchEvent(new Event("input", {bubbles: true})); r.dispatchEvent(new Event("change", {bubbles: true})); });
     ok(await p.evaluate(() => SBSFX.volume() === 0.2 && localStorage.getItem("studyboard:sfxvol") === "0.2" && /20%/.test(document.querySelector("[data-sfx-vol-out]").textContent)), "moving it to 20% sets the level and keeps it on this device");
     await p.evaluate(() => { const r = document.getElementById("sfxVol"); r.value = "0"; r.dispatchEvent(new Event("input", {bubbles: true})); });

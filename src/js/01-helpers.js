@@ -524,7 +524,8 @@ function toast(msg, undoFn, extra, opts){
   toastExtra2Fn = more[1] ? more[1].fn : null;
   if (x2) { x2.hidden = !more[1]; if (more[1]) x2.textContent = more[1].label; }
   toastView = opts && opts.view ? toastViewKey() : null;
-  toastShowIn(toastHost(), false);
+  // one that's up somewhere else (the page, while this one belongs in a pop-up) fades in at its new place instead of jumping there
+  const host = toastHost(); toastShowIn(host, t.classList.contains("show") && t.parentNode !== host);
   toastMs = toastLen(msg, undoFn, more.length); toastAt = Date.now();
   if (err || t.contains(document.activeElement)) clearTimeout(toastT); else toastTimer(toastMs);
   toastMeasure();

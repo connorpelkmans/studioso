@@ -320,6 +320,7 @@ li.task>.lms-go{align-self:center;margin-right:12px}
 .c2-li-main{flex:1;min-width:0;display:grid;gap:2px;border:0;background:none;padding:8px 0;text-align:start;color:var(--ink);font:inherit;cursor:pointer}
 .c2-li-main b{display:flex;align-items:center;gap:8px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .c2-li-main .c2-due{color:var(--accent);font-weight:600}
+.c2-nt{min-width:0;overflow:hidden;text-overflow:ellipsis} /* the b is flex, so its own ellipsis never reached the note's text */
 .c2-nc{flex:none;width:12px;height:12px;border-radius:3px;background:var(--nc);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
 .c2-none{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .c2-none .mini{flex:1 1 160px}
@@ -378,7 +379,7 @@ li.task>.lms-go{align-self:center;margin-right:12px}
   #view .cal .day.is-today .num{background:var(--accent);color:var(--accent-ink);min-width:24px;text-align:center}
   .cal .day .num-t{display:inline;font-weight:600}
   .cal .day[aria-pressed="true"]:not(.is-today){box-shadow:inset 0 0 0 2px var(--ink)}
-  .cal .dots{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;max-width:none;min-width:0}
+  .cal .dots{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:3px;width:100%;max-width:none;min-width:0}
   .cal .ci-row{display:flex;align-items:center;gap:5px;min-width:0;padding:3px 6px 3px 4px;border-radius:6px;font-size:.72rem;line-height:1.2;text-align:start;
     background:color-mix(in srgb,var(--c) 14%,var(--surface));box-shadow:inset 3px 0 0 var(--c);color:color-mix(in srgb,var(--c) 62%,var(--ink))}
   .cal .ci-row i.ci{flex:none;width:14px;height:14px;background:none;color:inherit;box-shadow:none!important;opacity:1!important}
@@ -441,7 +442,8 @@ legend{font-size:.88rem;font-weight:600;padding:0;margin-bottom:6px}
 .swatches input:checked+span{box-shadow:0 0 0 2px var(--ink)}
 .swatches input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .menu-list{display:grid;gap:4px}
-.menu-list button:not(.btn),.menu-list label.mi{display:flex;align-items:center;gap:12px;border:0;background:none;padding:12px 4px;text-align:start;border-bottom:1px solid var(--line);font-size:1rem;cursor:pointer}
+/* a row's own toggles (System/Light/Dark...) keep their own look: :where() adds no weight, so rules over .menu-list button still win */
+.menu-list button:not(.btn):where(:not(.segb > button)),.menu-list label.mi{display:flex;align-items:center;gap:12px;border:0;background:none;padding:12px 4px;text-align:start;border-bottom:1px solid var(--line);font-size:1rem;cursor:pointer}
 .menu-list .sw{margin-left:auto}
 .toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:.9rem;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
@@ -866,11 +868,9 @@ nav.tabs .in button[aria-current="page"]{color:#fff;background:var(--spine-hi);f
 nav.tabs .in button[aria-current="page"] svg{color:var(--accent-2)}
 .nav-brand,.nav-pomo{display:none}
 .fab{bottom:calc(92px + env(safe-area-inset-bottom,0px));inset-inline-end:16px;border-radius:16px;font:600 1rem var(--display);box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 40%,transparent)}
-.toast{bottom:calc(158px + env(safe-area-inset-bottom,0px));background:var(--navy);color:#fff;border-radius:12px;box-shadow:0 8px 24px rgba(8,20,50,.3)}
-.toast button{color:var(--mark)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .toast{background:#E7EEFA;color:#0A1428}:root:not([data-theme="light"]) .toast button{color:#1A5BC4}}
-:root[data-theme="dark"] .toast{background:#E7EEFA;color:#0A1428}
-:root[data-theme="dark"] .toast button{color:#1A5BC4}
+/* every notice (the toast, the Syncing and download pills) takes the toast's theme colours (103-phone-design.css) */
+.toast{bottom:calc(158px + env(safe-area-inset-bottom,0px));background:var(--toast-bg,var(--navy));color:var(--toast-ink,#fff);border-radius:12px;box-shadow:var(--toast-glow,0 8px 24px rgba(8,20,50,.3))}
+.toast button{color:var(--toast-btn,var(--mark))}
 @media (max-width:979px){
   .top-row > div:first-child{flex-direction:column;align-items:flex-start;gap:4px}
   .today{white-space:nowrap}
@@ -1013,6 +1013,8 @@ ul.tasks,.plan-list,.flist,.fc-list{box-shadow:var(--shadow);border-color:var(--
 .rv-t{flex:1;min-width:0}
 .rv-t h3{margin:0;font:800 1.45rem/1.15 var(--display);letter-spacing:-.015em;color:var(--ink)}
 .rv-t p{margin:4px 0 0;color:var(--muted);font-size:.93rem}
+.rv-t .rv-exam{padding:0;font:inherit;font-weight:600;color:var(--accent);text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 35%,transparent);text-underline-offset:3px}
+.rv-t .rv-exam:hover{text-decoration-color:currentColor}
 .rv-week{display:flex;gap:6px;align-items:flex-end;flex:none}
 .rv-wd{display:grid;justify-items:center;gap:4px;font:700 .62rem/1 var(--display);color:var(--muted);letter-spacing:.06em}
 .rv-wd i{width:22px;height:22px;border-radius:7px;background:color-mix(in srgb,var(--ink) 8%,transparent);display:grid;place-items:center;font-style:normal;color:#fff}
@@ -1388,6 +1390,7 @@ canvas.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:n
 .sch-dn b{font-size:1.15rem}
 .sch-head.is-today .sch-dn b{background:var(--late);color:#fff;border-radius:7px;padding:0 6px}
 .sch-due{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0}
+.sch-due .sch-more{justify-self:start;border:0;background:none;padding:2px 4px;margin:-2px -4px;border-radius:6px;font:inherit;font-size:.72rem;font-weight:700;color:var(--muted);cursor:pointer}.sch-due .sch-more:hover{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .sch-chip{border:0;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface));color:var(--ink);font:600 .72rem/1.25 var(--body);text-align:start;padding:3px 6px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sch-chip span{color:var(--muted);font-weight:500}
 .sch-gutter{position:relative}
