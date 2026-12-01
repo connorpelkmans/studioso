@@ -38,7 +38,7 @@ function fake(o){
   const port = server.address().port, b = await chromium.launch({executablePath});
   const open = async o => {
     const ctx = await b.newContext({viewport: {width: 1100, height: 900}, serviceWorkers: "block"});
-    await ctx.addInitScript(([f, o]) => { window.__SB_TEST = true; window.__SB_DEVICE_AI_TEST = true; (0, eval)(`(${f})`)(o);
+    await ctx.addInitScript(([f, o]) => { window.__SB_TEST = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true; (0, eval)(`(${f})`)(o);
       localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "9.9.9"})); localStorage.setItem("sb-first-deck", "1");
       localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, tasks: [], files: [], notes: [], events: [], decks: [], settings: {}, courses: [{id: "c1", name: "Biology", code: "BIO 110", color: "#3B6FE0"}]})); }, [fake.toString(), o]);
     const p = await ctx.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message));
@@ -50,7 +50,7 @@ function fake(o){
   { const R = await open({status: "available"});
     await sheet(R.p); await R.p.waitForSelector("#dlg[open] #aiGo"); await R.p.waitForTimeout(500);
     const bar = await R.p.evaluate(() => { const b = document.querySelector("#dlg[open] .ai-model-bar"); return {text: b ? b.innerText : "", select: !!(b && b.querySelector("select"))}; });
-    ok(/Free AI, runs on your computer: Studyboard AI 8GB/.test(bar.text) && !bar.select, "the Model row names the AI on this computer, with no empty menu: " + bar.text.replace(/\n/g, " "));
+    ok(/Studyboard AI Free 8GB, runs on your computer/.test(bar.text) && !bar.select, "the Model row names the AI on this computer, with no empty menu: " + bar.text.replace(/\n/g, " "));
     const warm = await R.p.evaluate(() => window.__log.creates.filter(c => /^You make flashcards/.test(c.system)).length);
     ok(warm === 1, "opening the sheet gets the model ready with the card instructions, before Create is pressed");
     const est0 = await R.p.evaluate(() => { const e = document.querySelector("#aiEst"); return e && !e.hidden ? e.textContent : ""; });

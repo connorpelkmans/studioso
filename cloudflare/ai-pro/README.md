@@ -54,7 +54,7 @@ Only a Pro plan someone pays for: monthly, quarterly, yearly or lifetime. The Wo
 
 ### The free weeks' taste
 
-With `TRIAL_AI` set to `"1"`, accounts on their two free weeks (`source` `welcome`, `trial_until` still ahead) get a little Studyboard AI each day: the same Claude Haiku 5.5 through your AI Gateway as Pro (no Workers AI, so the same no-5% path when your Anthropic key is the gateway's `default`). Text jobs only: transcription, YouTube links and search by meaning stay Pro.
+With `TRIAL_AI` set to `"1"`, accounts on their two free weeks (`source` `welcome`, `trial_until` still ahead) get a little Studyboard AI each day: the same Claude Haiku 5.5 through your AI Gateway as Pro (no Workers AI, so the same no-5% path when your Anthropic key is the gateway's `default`). Text jobs only: transcription, YouTube links and search by meaning stay Pro. Nothing runs in the background: automatic AI jobs from free-weeks accounts are refused (the app plans by itself until Pro).
 
 | Setting | Default | What it is |
 |---|---|---|
@@ -66,6 +66,15 @@ With `TRIAL_AI` set to `"1"`, accounts on their two free weeks (`source` `welcom
 | `TRIAL_POOL_USD` | none | Optionally, all free-weeks students together per day |
 
 **New accounts to get more.** The free weeks themselves can't be repeated with the same email (Gmail dots and +tags count as one address, even after the account is deleted), throwaway email domains are blocked, and the email must be confirmed (`supabase-plans.sql`). On top of that, the taste is kept **per device** as well as per account: the app sends its install id (`X-Studyboard-Device`, the one Your Devices uses), the Worker keeps only a hash of it, and a second account made on the same phone or laptop shares that device's day and its $0.09 (a device whose accounts keep starting new free weeks gets at most $0.09 a calendar month). A request without the id (an older app) gets no free-weeks AI. Someone who clears the browser or uses another device and another new email gets another taste: at most 9 cents each time, inside the monthly ceiling.
+
+**How the total is enforced.** Each free-weeks account has a lifetime total (`totalMicro`, never reset): what the schedule adds up to (8.8 cents) or `TRIAL_TOTAL_USD`, whichever is less. It holds whatever UTC days or calendar months the free weeks cross. Before each job the Worker sets aside the job's worst case (input from an upper bound or Anthropic's own count, the output cap with thinking included, any web searches) and refuses the job if that wouldn't fit the day, the account's total, the device's month or the shared monthly ceiling; afterwards the account is charged the real cost, but never more than what was set aside. Deleting the account closes its meter for good, and the free weeks can't be started again with the same email. What's left is a new confirmed email on a new device: another 9 cents at most, and the monthly ceiling caps all of those together.
+
+**A real person, once a day (Cloudflare Turnstile).** With the Worker secret `TURNSTILE_SECRET` set, the first free-weeks AI job each UTC day needs a Turnstile token (header `X-Studyboard-Human`), checked with Cloudflare; without one the answer is `403 {"error":"human"}` and the app gets a token and sends the job again. The app gets it invisibly from `human.html` on studyboardapp.com (it only sends the token to Studyboard's own app and site), using the site key in `studyboard_config` `turnstile_sitekey`. Scripts making accounts can't use the free AI; real students don't see anything. Paid Pro is never asked. Set up, in this order:
+1. Deploy the website (it has `human.html`).
+2. Cloudflare dashboard → Turnstile → Add widget: name "Studyboard free weeks AI", hostname `studyboardapp.com`, mode **Invisible**. Copy the site key and the secret key.
+3. The site key (public): `insert into studyboard_config (key, value) values ('turnstile_sitekey', '"<site key>"') on conflict (key) do update set value = excluded.value;`
+4. The secret: `npx wrangler secret put TURNSTILE_SECRET` (in cloudflare/ai-pro), then deploy the Worker.
+Without the secret the check is off; without the site key the app can't get tokens, so set the site key (step 3) before the secret (step 4).
 
 **Alerts.** Set `ALERT_WEBHOOK_URL` (a secret: `npx wrangler secret put ALERT_WEBHOOK_URL`) to a Discord or Slack incoming webhook. At 50%, 80% and 100% of the month's `TRIAL_MONTH_USD` the Worker posts one message each (once a calendar month). The owner summary also shows `freeWeeksMonth`: the ceiling, how much of it is used and the percentage.
 

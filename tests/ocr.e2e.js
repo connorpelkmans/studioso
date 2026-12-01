@@ -46,7 +46,7 @@ const fakeChrome = () => {
     const ctx = await b.newContext({viewport: {width: 1100, height: 900}, serviceWorkers: "block"});
     // helpers as script text (the site's policy rightly blocks eval in the page)
     await ctx.addInitScript({content: `window.__drawPage = ${drawPage}; (${fakeChrome})();`});
-    await ctx.addInitScript(([o]) => { window.__SB_TEST = true; window.__SB_DEVICE_AI_TEST = true;
+    await ctx.addInitScript(([o]) => { window.__SB_TEST = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true;
       window.__csp = []; document.addEventListener("securitypolicyviolation", e => window.__csp.push(e.violatedDirective + " " + e.blockedURI));
       if (o.apple) { const plugin = {availability: async () => ({status: "available", contextSize: 4096, images: false}), generate: async x => ({json: '{"answer":"ok"}'}),
         recognizeText: async x => { (window.__vision = window.__vision || []).push(x.image.length); return {lines: o.apple}; }};

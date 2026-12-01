@@ -91,6 +91,8 @@
 
   function show(){
     if (shown) return false;
+    // (an announcement for students who were using free Gemini: not for anyone new, who never had that option)
+    try { if (typeof aiGemAllowed === "function" && !aiGemAllowed()) return false; } catch (e) {}
     // The flag first, and only go on if it really was written: a popup that can't be remembered is never shown
     if (!wr(KEY, String(now()))) { shown = true; return false; }
     shown = true; stop();

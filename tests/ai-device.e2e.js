@@ -55,7 +55,7 @@ function fakeChrome(opts){
   const open = async ({status = "available", ctx: cw, key, optIn = true, had} = {}) => {
     const ctx = await b.newContext({viewport: {width: 1100, height: 900}, serviceWorkers: "block"}), net = [];
     await ctx.route(/generativelanguage\.googleapis\.com|anthropic|openai/, r => { net.push(r.request().url()); r.abort(); });
-    await ctx.addInitScript(([o, fake]) => { window.__SB_TEST = true; if (o.optIn) window.__SB_DEVICE_AI_TEST = true; (0, eval)(`(${fake})`)(o);
+    await ctx.addInitScript(([o, fake]) => { window.__SB_TEST = true; window.__SB_DEV16 = true; if (o.optIn) window.__SB_DEVICE_AI_TEST = true; (0, eval)(`(${fake})`)(o);
       localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.8"}));
       localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, tasks: [], files: [], notes: [], events: [], decks: [], settings: {}, courses: [{id: "c1", name: "Biology", code: "BIO 110", color: "#3B6FE0"}]}));
       if (o.had) localStorage.setItem("studyboard:devAIHad", "2026-11-01");
@@ -88,7 +88,7 @@ function fakeChrome(opts){
     await R.p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-setup"; document.body.appendChild(x); x.click(); x.remove(); });
     await R.p.waitForTimeout(300);
     const sheet = await R.p.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || "");
-    ok(/AI is ready on this computer, no setup needed/.test(sheet) && /Studyboard AI 8GB \(Google's Gemini Nano\) runs right here/.test(sheet), "AI Features says it's ready, with nothing to set up");
+    ok(/AI is ready on this computer, no setup needed/.test(sheet) && /Studyboard AI Free 8GB \(Google's Gemini Nano\) runs right here/.test(sheet), "AI Features says it's ready, with nothing to set up");
     ok(!/Set up AI first/.test(sheet), "and doesn't ask for setup");
     await R.p.screenshot({path: path.join(SHOTS, "device-ai-setup.png")});
     await R.p.evaluate(() => document.querySelector("dialog[open]").close());
@@ -166,7 +166,7 @@ function fakeChrome(opts){
   // 6. The iPhone app: Apple's on-device model through the StudyboardOnDeviceAI plugin (stood in for here). The page sends a
   //    complete request with the schema's field order spelled out, and retries shorter when the model's context is full
   { const ctx = await b.newContext({viewport: {width: 390, height: 844}, serviceWorkers: "block"});
-    await ctx.addInitScript(() => { window.__SB_TEST = true; window.__SB_DEVICE_AI_TEST = true;
+    await ctx.addInitScript(() => { window.__SB_TEST = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true;
       const log = window.__appleLog = {calls: []}; let full = true;
       const plugin = {availability: async () => ({status: "available", contextSize: 4096, images: false}),
         generate: async o => { log.calls.push(o); if (full && o.prompt.length > 3000) { full = false; throw Object.assign(new Error("context"), {code: "context"}); } return {json: JSON.stringify({answer: "from Apple", n: o.prompt.length})}; }};
