@@ -107,6 +107,7 @@ const CFG = {rows: {paywall: true, item_purchases: true, plus_plan: true, prices
     ok(packs.length === 4 && /1,300 Bucks/.test(packs[3]) && /\$9\.99/.test(packs[3]) && /\$0\.99/.test(packs[0]), "the four credit packs show with their prices");
     // bonus credits against the 100 pack's rate ($0.99 here): $4.99 there buys 504, so 600 is 96 extra; $9.99 buys 1,009, so 1,300 is 291 extra; 300 for $2.99 is 2 under. The server's "20% Bonus" badge is worked out again
     ok(/\+96 Bonus Bucks/.test(packs[2]) && !/compared with/.test(packs[2]) && /Best Value/.test(packs[3]) && /291 bonus Bucks compared with the 100 pack/.test(packs[3]) && !/Bonus/i.test(packs[0]) && !/%/.test(packs.join()), "each pack's bonus is in credits, against the 100-credit pack, as a tag (or a line under Best Value): " + packs.join(" | "));
+    ok(await page.$eval('.sbc-pack[data-id="credits_1300"] .sbc-flags', f => [...f.children].map(t => t.textContent.trim()).join("|")) === "+291 Bonus Bucks|Best Value", "the Best Value pack shows its bonus Bucks in the corner too, with Best Value beside it");
     const sent = await page.evaluate(async () => { let body = null; const P = window.__sbPlanObj(); P.checkoutCall = async b => { body = b; return {message: "test"}; }; document.querySelector('.sbc-pack[data-id="credits_600"]').click(); await new Promise(r => setTimeout(r, 200)); return body; });
     ok(sent && sent.pack === "credits_600" && !("price" in sent) && !("credits" in sent), "buying a pack sends only the pack id (the server sets the price)");
 
