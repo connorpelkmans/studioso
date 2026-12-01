@@ -183,7 +183,8 @@
   dlg.addEventListener("keydown", e => { if (usFrom && e.key === "Enter" && e.target.closest && e.target.closest("form input")) usLeave = true; }, true);
   // Esc and a tap outside are marked by keepAway (01-render.js), which its own close listener clears: this runs first (capture, on document)
   document.addEventListener("close", e => {
-    if (e.target !== dlg || !usFrom) return;
+    // (a close event that comes once a sheet is already showing again is the one before it: a row that closes Settings, then opens its sheet)
+    if (e.target !== dlg || !usFrom || dlg.open) return;
     const st = usFrom, leave = usLeave || keepAway, mine = dlg.contains(st.node);
     usFrom = null; usLeave = false;
     if (!leave || !mine) return;
