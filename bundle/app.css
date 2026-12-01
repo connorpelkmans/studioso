@@ -2867,7 +2867,7 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .te-pop .ai-tier.pro.on{border-color:transparent;background:linear-gradient(color-mix(in srgb,var(--pro-a) 7%,var(--surface)),color-mix(in srgb,var(--pro-a) 7%,var(--surface))) padding-box,linear-gradient(135deg,var(--pro-a),var(--pro-b)) border-box}
 .te-pop .ai-tier.pro.on .ai-tier-chip{background:linear-gradient(135deg,var(--pro-a),var(--pro-b));color:#fff}
 .te-pop .ai-tier.pro .ai-tier-bar i{background:linear-gradient(90deg,var(--pro-a),var(--pro-b))}
-.te-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;text-align:start}
+.te-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px;text-align:start}
 .te-col{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .te-h{margin:0 0 6px;font:700 .72rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .te-list{margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:.88rem;line-height:1.35}
@@ -2881,10 +2881,16 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .te-foot .btn b{font-weight:700;font-size:.92rem}
 .te-foot .btn span{font-size:.74rem;font-weight:500;color:var(--muted)}
 .te-foot .te-pro-btn span{color:rgba(255,255,255,.9)}
+.te-foot .btn.primary span{color:inherit;opacity:.85}
 .te-pop .qod:focus{outline:none}
 .btn.te-pro-btn{background:linear-gradient(135deg,var(--pro-a),var(--pro-b)) border-box;border-color:transparent;color:#fff;font-weight:700}
 .btn.te-pro-btn:hover{filter:brightness(1.06)}
 @media (max-width:560px){.te-two{grid-template-columns:1fr}.te-foot{flex-direction:column-reverse}.te-foot .btn{flex:none;width:100%}}
+.te-qual{margin:12px 0 0;padding:10px 12px;border-radius:12px;font-size:.86rem;line-height:1.45;text-align:start;background:color-mix(in srgb,var(--pro-b) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--pro-b) 25%,var(--line))}
+.te-pop2 .qod{width:min(460px,100%)}
+.te-dev{display:grid;gap:6px;text-align:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.te-dev-top{display:flex;align-items:center;gap:8px}
+.te-dev .mini{color:var(--muted);line-height:1.4}
 /* ===== module: 05-account.css ===== */
 /* Studyboard account sheets */
 .sb-acct .sb-code{letter-spacing:.35em;font-size:1.25rem;text-align:center;font-variant-numeric:tabular-nums}

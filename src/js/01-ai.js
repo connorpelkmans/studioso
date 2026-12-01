@@ -270,9 +270,9 @@ function aiTasteAhead(){
     const t = aiProGet(); return !(t && !t.on && !t.tasted);
   } catch (x) { return false; }
 }
-// How many times as much Studyboard AI Pro a week Pro gives as the free weeks did: Pro's usual week (WEEKLY_SOFT_USD, $0.40) against
-// the free weeks' average ($0.088 over 2 weeks, about $0.044 a week): about 9 times
-const AI_PRO_X_TRIAL = 9;
+// How many times as much Studyboard AI Pro a week Pro gives as the free weeks did: Pro's week ($0.40 usual, up to $0.52) against the
+// free weeks' average ($0.088 over 2 weeks, about $0.044 a week): 9 to 12 times, so about 10
+const AI_PRO_X_TRIAL = 10;
 const aiProUsedUp = () => { const t = aiProGet(); return !!t && (t.usedPct >= 100 || t.outDay === new Date().toISOString().slice(0, 10)); };
 // The student's own key to fall back on when Studyboard AI Pro runs out: Gemini first, then any other key they added
 const aiProBackup = keys => keys.gemini ? "gemini" : keys.anthropic ? "anthropic" : keys.openai ? "openai" : "";
@@ -281,7 +281,9 @@ const aiProDeclined = () => { try { return !!((state.settings && state.settings.
 let aiProChecking = null, aiProTried = 0;
 function aiProAvail(){
   if (!AI_PRO || !sbUser || sbUser.is_anonymous || inPreview()) return false;
-  const t = aiProGet();
+  let t = aiProGet();
+  // the free weeks' taste ends with the free weeks (the app knows the moment; the server says so on its next check)
+  if (t && t.on && t.tier === "trial" && !aiTasteAhead()) { aiProSet({on: false}); t = aiProGet(); if (!aiProChecking) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} }); }
   // Checked again in the background every half hour, so a new or ended plan shows up; when it doesn't answer, tried again after 10 minutes
   if ((!t || Date.now() - (t.at || 0) > 30 * 60000) && !aiProChecking && Date.now() - aiProTried > 10 * 60000) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} });
   return !!(t && t.on);
@@ -2512,10 +2514,11 @@ function aiLevel8Model(){
   if (/Chrome\//.test(ua) && !/OPR\/|Firefox|FxiOS|CriOS|SamsungBrowser/.test(ua) && !navigator.brave) return "Chrome's built-in AI (Google's Gemini Nano)";
   return "Google's Gemma 4 E2B";
 }
-// o.trial: the free weeks just ended (trialEndPop): Studyboard AI Pro is marked as what they used, with no buttons inside
+// o.trial: the free weeks just ended (trialEndPop): no buttons inside, and with o.mine (they had its taste) Studyboard AI Pro is
+// marked as what they used
 function aiTiersCard(o){
   o = o || {};
-  const c = aiCfg(), now = o.trial ? "pro" : c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
+  const c = aiCfg(), now = o.trial ? (o.mine ? "pro" : "") : c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
   const fact = (h, t) => `<div class="ai-tier-fact"><b>${h}</b><span>${t}</span></div>`;
   const PRIVATE = fact("Private", "It runs entirely on your laptop. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.");
   const hasPro = (typeof aiProAvail === "function" && aiProAvail()) || (typeof aiProUser === "function" && aiProUser());

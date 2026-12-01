@@ -43,31 +43,44 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       if (!mobile) await page.evaluate(() => { window.__SB_AI_READY_TEST = window.__SB_DEVICE_AI_TEST = true; __SB_AITASTE.dev.e4b = "eligible"; });
       await page.evaluate(() => StudyboardPlan.trialEnded()); await page.waitForSelector("#qod.te-pop.in"); await page.waitForTimeout(400);
       const t = await popText(page);
-      ok(/Your Two Free Weeks of Pro Have Ended/.test(t) && /you used Studyboard AI Pro/.test(t) && /about 9× as much Studyboard AI Pro every week/.test(t), `${W}px${dark ? " dark" : ""}: says it ended, that they used Studyboard AI Pro, and 9×`);
+      ok(/Your Two Free Weeks of Pro Have Ended/.test(t) && /you used Studyboard AI Pro/.test(t) && /about 10× as much every week/.test(t), `${W}px${dark ? " dark" : ""}: says it ended, that they used Studyboard AI Pro, and 10×`);
       ok(/How Much Each AI Can Answer/.test(t) && await page.locator("#qod .ai-tier.pro.on .ai-tier-chip").textContent() === "Your Free Weeks", "the AI levels card, with Studyboard AI Pro marked Your Free Weeks");
       ok(await page.locator("#qod .ai-tier-get").count() === 0 && await page.locator("#aiTiersLive").count() === 0, "no buttons inside the card, and not the live card's id");
       ok(/Back With Pro/i.test(t) && /Yours to Keep/i.test(t) && /Everything you made during your free weeks/.test(t), "what goes back to Pro and what stays");
       ok(!/Back to School/i.test(t), "outside a window: no discount");
       const btns = await page.$$eval("#qod .te-foot .btn b", b => b.map(x => x.textContent));
-      ok(btns[0] === "Continue Without AI" && btns[btns.length - 1] === "Get Pro", "buttons: " + btns.join(" | "));
-      if (!mobile) ok(btns.length === 3 && btns[1] === "Download Studyboard AI 16GB", "on a laptop that can run it: Download Studyboard AI 16GB in the middle");
-      if (mobile) ok(btns.length === 2 && /laptops and desktops/.test(t), "on a phone: no download button, and where the free AI runs");
+      ok(btns.join("|") === "Continue Without Pro|Get Pro", "two buttons: " + btns.join(" | "));
+      ok(/The best flashcards and quizzes come from Studyboard AI Pro/.test(t) && /only work with it/.test(t) && /Every animated theme and style/.test(t) && /Autopilot/.test(t), "quality line, and the Pro features students use most");
+      ok((await page.textContent("#qod .te-pro-btn")).includes("$4.99 a month, or $44.99 a year"), "Get Pro says the monthly price too");
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "nothing scrolls sideways");
       if (SHOTS) {
         await page.screenshot({path: path.join(SHOTS, `trial-end-${W}${dark ? "-dark" : ""}.png`)});
         await page.evaluate(() => { const q = document.querySelector("#qod .qod"); q.scrollTop = q.scrollHeight; }); await page.waitForTimeout(150);
         await page.screenshot({path: path.join(SHOTS, `trial-end-${W}${dark ? "-dark" : ""}-bottom.png`)});
       }
+      // Continue Without Pro: on a laptop that can run it, the free AI next (16GB here); on a phone, nothing more
+      await page.click('#qod [data-te="none"]'); await page.waitForTimeout(900);
+      const t2 = await page.evaluate(() => { const q = document.querySelector("#qod.te-pop2"); return q ? q.innerText.replace(/\s+/g, " ") : ""; });
+      if (mobile) ok(!t2 && await page.locator("#qod").count() === 0, "on a phone: Continue Without Pro just closes");
+      else {
+        const b2 = await page.$$eval("#qod .te-foot .btn b", b => b.map(x => x.textContent));
+        ok(/Want Free AI on This Computer\?/.test(t2) && /~75%/.test(t2) && b2.join("|") === "Continue Without AI|Download Studyboard AI 16GB", "then: the free AI on this computer, or no AI: " + b2.join(" | "));
+        if (SHOTS) await page.screenshot({path: path.join(SHOTS, `trial-end-ai-${W}${dark ? "-dark" : ""}.png`)});
+        await page.click('#qod [data-te2="none"]'); await page.waitForTimeout(400);
+        ok(await page.locator("#qod").count() === 0 && await page.evaluate(() => localStorage.getItem("studyboard:aiReadyAsked") === "no"), "Continue Without AI closes it, and the first AI button won't ask again");
+      }
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
     // in a back-to-school window: the discount, Get Pro opens the yearly plan, and the window's own popup doesn't follow
     {
-      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [NOW_WIN]}), W: 1280, trialUntil: Date.now() - 864e5, ai: {on: false, tier: "", tasted: true}});
+      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [NOW_WIN]}), W: 1280, trialUntil: Date.now() - 864e5, ai: {on: true, tier: "trial", tasted: true}});
+      ok(await page.evaluate(() => __SB_AITASTE.provider() !== "studyboard"), "the taste's saved 'on' doesn't outlast the free weeks");
+      await page.evaluate(() => { window.__SB_AI_READY_TEST = window.__SB_DEVICE_AI_TEST = true; const d = __SB_AITASTE.dev; d.e4b = ""; d.kind = "chrome"; d.status = "downloadable"; });
       await page.evaluate(() => StudyboardPlan.trialEnded()); await page.waitForSelector("#qod.te-pop.in"); await page.waitForTimeout(400);
       const t = await popText(page);
       ok(/Back to School/i.test(t) && /Pro Yearly \$44\.99 \$39\.99 for your first year, until /.test(t), "in a window: the discount: " + t.slice(0, 400));
-      ok(await page.locator("#qod .te-pro-btn").textContent() === "Get Pro$39.99 your first year", "Get Pro says the first-year price");
+      ok(await page.locator("#qod .te-pro-btn").textContent() === "Get Pro$39.99 first year, or $4.99 a month", "Get Pro says the first-year price, and monthly");
       if (SHOTS) await page.screenshot({path: path.join(SHOTS, "trial-end-1280-school.png")});
       await page.click("#qod .te-pro-btn"); await page.waitForSelector(".plan-sheet .plan-prices");
       ok(await page.locator('.plan-price[data-id="yearly"][aria-checked="true"]').count() === 1, "Get Pro opens the Pro sheet with Yearly picked");
@@ -82,9 +95,9 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W: 1280, trialUntil: Date.now() - 864e5, ai: {on: false, tier: ""}});
       await page.evaluate(() => StudyboardPlan.trialEnded()); await page.waitForSelector("#qod.te-pop.in");
       const t = await popText(page);
-      ok(/For two weeks you had everything in Studyboard Pro/.test(t) && !/you used/.test(t), "without the taste: no claim they used Studyboard AI Pro");
-      await page.click('#qod [data-te="none"]'); await page.waitForTimeout(400);
-      ok(await page.locator("#qod").count() === 0, "Continue Without AI closes it");
+      ok(/For two weeks you had everything in Studyboard Pro/.test(t) && !/you used/.test(t) && !/×/.test(t) && await page.locator("#qod .ai-tier.on").count() === 0, "without the taste: no claim they used Studyboard AI Pro, no comparison, nothing marked as theirs");
+      await page.click('#qod [data-te="none"]'); await page.waitForTimeout(700);
+      ok(await page.locator("#qod").count() === 0, "Continue Without Pro, on a computer with no free AI to offer: it just closes");
       await ctx.close();
     }
     // during the free weeks: nothing to download is offered while the taste is on (or not yet known); offered when the server says it's off
@@ -96,6 +109,18 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(await page.evaluate(() => __SB_AITASTE.ahead() && __SB_AITASTE.provider() === "studyboard" && !__SB_AITASTE.which()), "with the taste on: Studyboard AI Pro, nothing to download");
       await page.evaluate(UID => localStorage.setItem("studyboard:aiPro", JSON.stringify({uid: UID, at: Date.now(), on: false, tier: ""})), UID);
       ok(await page.evaluate(() => !__SB_AITASTE.ahead() && (__SB_AITASTE.which() || {}).kind === "e4b"), "with the taste off on the server: the download is offered as before");
+      await ctx.close();
+    }
+    // subscribing during the free weeks: nothing to pay until they end, on any plan (create-checkout welcomeEnd)
+    {
+      const until = Date.now() + 6 * 864e5, day = new Date(until).toLocaleDateString("en-US", {month: "short", day: "numeric"});
+      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W: 390, trialUntil: until, ai: null});
+      await page.evaluate(() => StudyboardPlan.openSheet("")); await page.waitForSelector(".plan-sheet .plan-prices");
+      const s1 = await page.evaluate(() => ({keep: (document.querySelector(".plan-keep") || {}).textContent || "", go: document.querySelector(".plan-go").textContent, legal: document.querySelector("#planLegal").textContent}));
+      ok(s1.keep.includes(`Nothing to pay until ${day}, when they end`) && s1.go.includes(`charged ${day}`) && s1.legal.includes(`first charged on ${day}, when your free weeks end`), "on the free weeks: the Pro sheet says nothing is charged until they end: " + s1.go);
+      await page.click('.plan-price[data-id="monthly"]');
+      const g2 = await page.textContent(".plan-go"); ok(g2.includes(`Monthly, $4.99, charged ${day}`), "monthly too: " + g2);
+      ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
     console.log(`\ntrial-end.e2e: ${n} checks passed`);
