@@ -123,6 +123,35 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
+    // the free weeks' AI runs out for the first time: one friendly popup with Pro or the free AI here; once only
+    for (const [W, H, dark, mobile] of [[1280, 900, false, false], [390, 844, false, true], [390, 844, true, true]]) {
+      const until = Date.now() + 6 * 864e5, day = new Date(until).toLocaleDateString("en-US", {month: "short", day: "numeric"});
+      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W, H, dark, mobile, trialUntil: until, ai: {on: true, tier: "trial", tasted: true}});
+      if (!mobile) await page.evaluate(() => { window.__SB_AI_READY_TEST = window.__SB_DEVICE_AI_TEST = true; __SB_AITASTE.dev.e4b = "eligible"; });
+      ok(await page.evaluate(() => __SB_AITASTE.out("today")), `${W}px: the first time today's free AI runs out, the popup shows`);
+      await page.waitForSelector("#qod.to-pop.in"); await page.waitForTimeout(300);
+      const t = await page.evaluate(() => document.querySelector("#qod").innerText.replace(/\s+/g, " "));
+      ok(/That's Today's Free AI/.test(t) && /More comes tomorrow/.test(t) && /About 10× as much Studyboard AI Pro every week/.test(t) && t.includes(`Starts right away; your first payment is on ${day}, when your free weeks end`), "it says more comes tomorrow, and Pro's 10× with nothing to pay until the free weeks end: " + t);
+      ok(mobile ? !/Download Studyboard AI/.test(t) : /Download Studyboard AI 16GB/.test(t) && /~75%/.test(t), mobile ? "on a phone: no download" : "on a laptop that can run it: the 16GB download");
+      ok(/Wait for Tomorrow/.test(t), "and a gentle way out");
+      if (SHOTS) await page.screenshot({path: path.join(SHOTS, `trial-out-${W}${dark ? "-dark" : ""}.png`)});
+      await page.click('#qod [data-to="no"]'); await page.waitForTimeout(400);
+      ok(!(await page.evaluate(() => __SB_AITASTE.out("today"))), "only the first time");
+      await page.evaluate(() => __SB_TRIALNOTE("today")); await page.waitForTimeout(300);
+      const note = await page.evaluate(() => { const t = document.querySelector(".toast.show, #toast.show"); return t ? t.innerText.replace(/\s+/g, " ") : ""; });
+      ok(/That's today's free AI/.test(note) && /See Pro/.test(note) && await page.locator("#qod").count() === 0, "after that: just a note at the bottom, with See Pro: " + note);
+      if (SHOTS && mobile && !dark) await page.screenshot({path: path.join(SHOTS, "trial-out-note-390.png")});
+      if (!mobile) {
+        // once the free AI here is ready, it takes over while Studyboard AI Pro is out for the day
+        await page.evaluate(() => { __SB_AITASTE.set({error: "today"}); __SB_AITASTE.dev.status = "available"; __SB_AITASTE.dev.kind = "chrome"; });
+        ok(await page.evaluate(() => __SB_AITASTE.provider()) === "device", "used up today, with the free AI here ready: it takes over");
+        // the next day (UTC, as the server counts): Studyboard AI Pro again, until that day's share runs out
+        await page.evaluate(() => { const k = "studyboard:aiPro", t = JSON.parse(localStorage.getItem(k)); t.outDay = new Date(Date.now() - 864e5).toISOString().slice(0, 10); localStorage.setItem(k, JSON.stringify(t)); });
+        ok(await page.evaluate(() => __SB_AITASTE.provider()) === "studyboard", "the next day: Studyboard AI Pro again");
+      }
+      ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
+      await ctx.close();
+    }
     console.log(`\ntrial-end.e2e: ${n} checks passed`);
   } finally { await browser.close(); server.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -723,7 +723,7 @@ function aiReadyWhich(){
   try {
     if (!devAllowed() || (devLs.get(AI_READY_ASKED) && !aiReadyWhich.again) || (window.__SB_TEST && !window.__SB_AI_READY_TEST)) return null;
     // (not with a key or Studyboard AI Pro: those don't need anything downloaded)
-    const c = aiCfg(); if (c.provider !== "device" && c.key) return null;
+    const c = aiCfg(); if (c.provider !== "device" && c.key && !(aiReadyWhich.end && c.provider === "studyboard")) return null;
   } catch (e) { return null; }
   // (an AI already on this computer, found by its files: nothing to get ready here; the stronger one stays on offer in AI Features)
   if (DEVAI.status === "available" || DEVAI.e4b === "ready" || DEVAI.e4b === "downloading") return null;
@@ -1020,4 +1020,4 @@ hook("act", act => {
 });
 if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o)};
 // (tests only: the free weeks' deferral of the download, tests/trial-end.e2e.js)
-if (window.__SB_TEST) window.__SB_AITASTE = {ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI};
+if (window.__SB_TEST) window.__SB_AITASTE = {ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j)};

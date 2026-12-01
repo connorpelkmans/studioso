@@ -247,6 +247,8 @@ function aiProSet(j){
     youtubeLeft: typeof j.youtubeLeft === "number" ? j.youtubeLeft : prev.youtubeLeft, youtubeMonthly: typeof j.youtubeMonthly === "number" ? j.youtubeMonthly : prev.youtubeMonthly,
     // Out of today's allowance: the student's own key covers the rest of the day
     outDay: j.error === "today" ? today : prev.outDay === today ? today : ""};
+  // the free weeks' whole allowance (the account's, or this device's): used up until they end
+  if (j.error === "used_up" || j.error === "device") next.usedPct = 100;
   try { localStorage.setItem(AI_PRO_LS, JSON.stringify(next)); } catch(e) {}
 }
 // This install's device id (the same one Your Devices uses), sent to Studyboard AI as X-Studyboard-Device: on the free weeks the
@@ -273,6 +275,8 @@ function aiTasteAhead(){
 // How many times as much Studyboard AI Pro a week Pro gives as the free weeks did: Pro's week ($0.40 usual, up to $0.52) against the
 // free weeks' average ($0.088 over 2 weeks, about $0.044 a week): 9 to 12 times, so about 10
 const AI_PRO_X_TRIAL = 10;
+// The free AI on this computer is ready now (downloaded; nothing more to fetch)
+const aiDevReady = () => { try { return typeof DEVAI !== "undefined" && DEVAI.status === "available" && devAllowed(); } catch (e) { return false; } };
 const aiProUsedUp = () => { const t = aiProGet(); return !!t && (t.usedPct >= 100 || t.outDay === new Date().toISOString().slice(0, 10)); };
 // The student's own key to fall back on when Studyboard AI Pro runs out: Gemini first, then any other key they added
 const aiProBackup = keys => keys.gemini ? "gemini" : keys.anthropic ? "anthropic" : keys.openai ? "openai" : "";
@@ -484,6 +488,8 @@ function aiCfg(){
     if (!aiProUsedUp()) return {provider: "studyboard", model: "studyboard", keys, key: "studyboard"};
     const b = aiProBackup(keys);
     if (b) return {provider: b, model: b === "gemini" ? (raw.provider === "gemini" && raw.model ? raw.model : "auto") : AI_PROVIDERS[b].models[0][0], keys, key: keys[b], backup: true};
+    // then the free AI on this computer, once it's ready (downloaded from the "today's free AI" popup, or before)
+    if (aiDevReady()) return {provider: "device", model: DEVAI.kind, keys, key: "device", backup: true};
     return {provider: "studyboard", model: "studyboard", keys, key: "studyboard"};
   }
   // No key and no Studyboard AI Pro: the AI built into this device (Chrome, or Apple's in the iPhone app), when it has one (01-ai-device.js)
@@ -769,7 +775,7 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature = 0
   if (!auto) aiWaiting(1);
   try {
     if (cfg.provider === "studyboard") {
-      const backup = aiProBackup(cfg.keys || {});
+      const backup = aiProBackup(cfg.keys || {}) || (aiDevReady() ? "device" : "");
       try { return await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, hasBackup: !!backup}); }
       catch (e) { if (e && e.out && backup && !(signal && signal.aborted) && aiProUsedUp()) { if (!auto) aiWaiting(-1); clearTimeout(slow); try { return await aiCall(arguments0); } finally { if (!auto) aiWaiting(1); } } throw e; }
     }
@@ -962,7 +968,8 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   const why = res.status === 413 ? "too_long" : aiProWords()[j.error] && j.error !== "files" && j.error !== "search" ? j.error : "";
   const out = why === "used_up" || why === "today" || why === "device" || why === "pool";
   // Out of allowance with the student's own key to fall back on: no message, the job just moves to their key
-  if (why) { if (!auto && !(out && hasBackup)) aiProPrompt(why, !!own); try { scheduleRender(); } catch(e) {} throw Object.assign(aiErr(out ? "limit" : "pro-" + why, (own && aiOwnWords()[why] || aiProWords()[why]).err), {out: out && !own}); }
+  // the free weeks: the first time it runs out, the friendly popup (trialOutPop); every time after, only a note at the bottom
+  if (why) { if (!auto && !(out && hasBackup)) { if (!own && out && aiProTrial()) { if (!(why !== "pool" && trialOutPop(why))) trialOutNote(why); } else aiProPrompt(why, !!own); } try { scheduleRender(); } catch(e) {} throw Object.assign(aiErr(out ? "limit" : "pro-" + why, (own && aiOwnWords()[why] || aiProWords()[why]).err), {out: out && !own}); }
   if (j.error === "not_pro" || j.error === "off" || j.error === "unconfirmed") { aiProSet({on: false}); try { scheduleRender(); } catch(e) {} throw aiErr("nokey", j.error === "unconfirmed" ? "Confirm your email to use Studyboard AI Pro." : "Studyboard AI Pro comes with Pro. Add your own free Gemini key in Settings to use AI without it."); }
   if (res.status === 401) throw aiErr("nokey", "Sign in again to use Studyboard AI Pro.");
   if (res.status === 429) throw Object.assign(aiErr("limit", "Studyboard AI Pro is handling a few requests already. Try again in a minute."), {rate: true});
@@ -1020,6 +1027,41 @@ async function proYoutube(url, signal){
 const aiProAudio = () => { try { return aiCfg().provider === "studyboard" && !!(aiProGet() || {}).transcribe; } catch(e) { return false; } };
 // Why Studyboard AI Pro stopped, with the way on
 let aiProAsking = null;
+/* The first time the free weeks' Studyboard AI Pro runs out (today's share, or all of it): one friendly popup, once per account
+   on this device, with the two ways to keep going: Pro (about 10 times as much each week; on the free weeks nothing is charged
+   until they end), or the free AI that runs on this computer (16GB or 8GB, whichever it can run; not on phones), which then takes
+   over whenever Studyboard AI Pro is used up (aiCfg). Later times: the short note (aiProPrompt). Not for "pool" (the shared
+   ceiling: not the student's doing). Returns true when it showed. */
+const AI_TRIAL_OUT = "studyboard:trialOutSeen";
+function trialOutPop(why){
+  if (aiProAsking || typeof qodPop !== "function" || !sbUser) return false;
+  try { const s = JSON.parse(localStorage.getItem(AI_TRIAL_OUT) || "{}"); if (s[sbUser.id]) return false; s[sbUser.id] = Date.now(); localStorage.setItem(AI_TRIAL_OUT, JSON.stringify(s)); } catch (e) { return false; }
+  let w = null; try { aiReadyWhich.again = aiReadyWhich.end = true; w = aiReadyWhich(); } catch (e) {} finally { aiReadyWhich.again = aiReadyWhich.end = false; }
+  const today = why === "today", gb = w ? (w.kind === "e4b" ? "16GB" : "8GB") : "", lv = w && AI_LEVELS.find(l => l.id === (w.kind === "e4b" ? "16" : "8"));
+  let charge = ""; try { const c = PLAN && PLAN.welcomeCharge && PLAN.welcomeCharge(); if (c) charge = new Date(c).toLocaleDateString(undefined, {month: "short", day: "numeric"}); } catch (e) {}
+  const x = typeof AI_PRO_X_TRIAL === "number" ? AI_PRO_X_TRIAL : 10;
+  qodPop(`<div class="qod-eyebrow">Studyboard AI Pro</div><h2 id="qodT">${today ? "That's Today's Free AI" : "You've Used Your Free Weeks' AI"}</h2>
+    <p class="te-lead">${today ? "You've used today's share of Studyboard AI Pro. More comes tomorrow." : "You've used all the Studyboard AI Pro your free weeks include."} If you'd like to keep going${today ? " today" : ""}:</p>
+    <div class="to-opts">
+      <button type="button" class="to-opt pro" data-qod-close data-to="pro"><span class="to-ic">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'}</span><span class="to-t"><b>Get Pro</b><span>About ${x}× as much Studyboard AI Pro every week, on any device.${charge ? ` Starts right away; your first payment is on ${esc(charge)}, when your free weeks end.` : ""}</span></span></button>
+      ${w ? `<button type="button" class="to-opt" data-qod-close data-to="dev"><span class="to-ic dev">${'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'}</span><span class="to-t"><b>Download Studyboard AI ${esc(gb)}</b><span>Free, runs on this computer (~${lv ? lv.pct : ""}%). ${w.gb ? `About ${esc(w.gb)} GB, ready in a few minutes on Wi-Fi.` : "Ready in a few minutes."}</span></span></button>` : ""}
+    </div>
+    <div class="qod-foot"><button type="button" class="btn" data-qod-close data-to="no">${today ? "Wait for Tomorrow" : "Not Now"}</button></div>`, "reward te-pop to-pop qod-plain");
+  const pop = document.getElementById("qod"); if (!pop) return true;
+  try { const q = pop.querySelector(".qod"); q.tabIndex = -1; q.focus({preventScroll: true}); } catch (e) {}
+  pop.addEventListener("click", ev => {
+    const b = ev.target.closest && ev.target.closest("[data-to]"); if (!b) return;
+    const t = b.dataset.to;
+    if (t === "pro") setTimeout(() => { try { PLAN.openSheetPick("Pro gives you about " + x + " times as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }, 280);
+    if (t === "dev" && w) { try { devLs.set(AI_READY_ASKED, "1"); aiReadyStart(w); toast(`Studyboard AI ${gb} is downloading in the background. Once it's ready, it takes over when your free Studyboard AI Pro runs out.`); } catch (e) {} }
+  });
+  return true;
+}
+function trialOutNote(why){
+  const W = AI_TRIAL_WORDS[why] || AI_TRIAL_WORDS.today;
+  try { toast(W.err, null, {label: "See Pro", fn: () => { try { PLAN.openSheetPick("Pro gives you about " + (typeof AI_PRO_X_TRIAL === "number" ? AI_PRO_X_TRIAL : 10) + " times as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }}); } catch (e) {}
+}
+if (window.__SB_TEST) window.__SB_TRIALNOTE = why => { trialOutNote(why); };
 function aiProPrompt(why, own){
   const W = (own && aiOwnWords()[why]) || aiProWords()[why]; if (!W || aiProAsking) return;
   const d = document.createElement("dialog"); d.className = "ai-consent"; d.setAttribute("aria-labelledby", "aiProTitle");
