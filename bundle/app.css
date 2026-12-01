@@ -5186,6 +5186,11 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 .sbc-pack-n{display:flex;align-items:center;gap:6px}
 .sbc-pack-p{font-size:1.15rem;font-weight:700}
 .sbc-pack .pp-flag{background:var(--accent);color:var(--accent-ink,#fff)}
+/* the corner tags (bonus Bucks, Best Value) sit side by side at the top right, the last one in the corner */
+.sbc-flags{position:absolute;top:-10px;right:12px;left:12px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;pointer-events:none}
+.sbc-flags .pp-flag{position:static;white-space:nowrap}
+/* two narrow cards side by side on a phone: both tags still fit on one line ("+291 Bonus", "Best Value") */
+@media (max-width:480px){.sbc-flags{flex-wrap:nowrap;gap:4px;left:6px;right:8px}.sbc-flags .pp-flag{padding:3px 6px;font-size:.64rem}.sbc-flags .pp-flag:only-child .sbc-fl-x{display:inline}.sbc-fl-x{display:none}}
 
 /* The buy sheet: a preview stage, the price, what it brings, the balance and the collection offer */
 .sbc-buy .sheet-body{gap:14px}
