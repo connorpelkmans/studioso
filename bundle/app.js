@@ -77533,18 +77533,20 @@ var COMP_ACC_MORE = K => {
       if (g.sideNav && v && g.rtl) {
         // mirrored: the gap between the page's right edge and the menu
         const vr = v.getBoundingClientRect().right, artW = px * (e.r - e.l), mid = (vr + g.sideR) / 2;
-        if (g.sideR - vr >= artW + 8) {
-          const x = Math.round(mid - px * (e.l + e.r) / 2);
-          for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.r > vr && out[i].left + px * e.l >= vr - 2) out.splice(i, 1);
-          if (x >= L && x <= R + 0.5) out.push({left: x, top: ground, kind: "ground", score: Math.abs(x - want) / span * 220 - 1});
+        if (g.sideR - vr >= artW * 0.85) {
+          const x = Math.min(Math.floor(R), Math.round(mid - px * (e.l + e.r) / 2));
+          for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.r > vr + 2) out.splice(i, 1);
+          if (x >= L && x <= R + 0.5) out.push({left: x, top: ground, kind: "ground", gap: true, score: -1000});
         }
       } else if (g.sideNav && v) {
         const vl = v.getBoundingClientRect().left, artW = px * (e.r - e.l), mid = (g.side + vl) / 2;
-        if (vl - g.side >= artW + 8) {
-          const x = Math.round(mid - px * (e.l + e.r) / 2);
-          // any other spot inside the gap gives way to the middle one
-          for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.l < vl && out[i].left + px * e.r <= vl + 2) out.splice(i, 1);
-          if (x >= L - 0.5 && x <= R) out.push({left: x, top: ground, kind: "ground", score: Math.abs(x - want) / span * 220 - 1});
+        // (a gap a few pixels narrower than the drawing still holds it, centred: it used to be squeezed against the menu instead)
+        if (vl - g.side >= artW * 0.85) {
+          const x = Math.max(Math.ceil(L), Math.round(mid - px * (e.l + e.r) / 2));
+          // any other spot in the gap, or half in it and half over the page's edge, gives way to the middle one
+          for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.l < vl - 2) out.splice(i, 1);
+          // its default home on every page: it's only passed over when something there is in the way
+          if (x >= L - 0.5 && x <= R) out.push({left: x, top: ground, kind: "ground", gap: true, score: -1000});
         }
       }
     } catch (err) {}
@@ -77586,8 +77588,8 @@ var COMP_ACC_MORE = K => {
       const v = g.sideNav && document.getElementById("view"), e = vext || measureArt() || DEF_ART;
       if (v) {
         const vr = v.getBoundingClientRect(), artW = px * (e.r - e.l);
-        if (!g.rtl && vr.left - g.side >= artW + 8) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(range(px).L, Math.round((g.side + vr.left) / 2 - px * (e.l + e.r) / 2)));
-        if (g.rtl && g.sideR - vr.right >= artW + 8) rg.R = Math.max(Math.min(rg.L, rg.R), Math.min(range(px).R, Math.round((vr.right + g.sideR) / 2 - px * (e.l + e.r) / 2)));
+        if (!g.rtl && vr.left - g.side >= artW * 0.85) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(range(px).L, Math.round((g.side + vr.left) / 2 - px * (e.l + e.r) / 2)));
+        if (g.rtl && g.sideR - vr.right >= artW * 0.85) rg.R = Math.max(Math.min(rg.L, rg.R), Math.min(range(px).R, Math.round((vr.right + g.sideR) / 2 - px * (e.l + e.r) / 2)));
       }
     } catch (err) {}
     return rg;
@@ -79165,7 +79167,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (d.raf) return;
     d.raf = requestAnimationFrame(() => {
       d.raf = 0; if (!press || press.drag !== d || !d.ev) return;
-      const z = zf(), px = +box.dataset.px || sizePx(cur), rg = dropRange(px, true);
+      const z = zf(), px = +box.dataset.px || sizePx(cur), rg = dropRange(px, true), g = geometry(), e = vext || measureArt() || DEF_ART;
+      // lifted and leaning, it's kept a little clear of the side menu (let go there, it settles into its own spot: dragDrop)
+      if (g.side && !g.rtl) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, g.side + 6 - px * e.l));
+      if (g.rtl && g.sideR !== Infinity) rg.R = Math.max(rg.L, Math.min(rg.R, g.sideR - 6 - px * e.r));
       const x = Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, d.ev.x / z - d.ox)), y = Math.min(Math.max(rg.T, rg.B), Math.max(rg.T, d.ev.y / z - d.oy));
       box.style.left = f1(x) + "px"; box.style.top = f1(y) + "px";
       // where it's been lately, for the speed it's let go at
@@ -79207,16 +79212,21 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     box.classList.remove("cp-drag"); box.style.removeProperty("--cp-tilt");
     let x, y, ms, frames = null, path = null;
     if (thrown) {
-      path = flight(Math.min(B.R, Math.max(B.L, x0)), y0, vx * 16, vy * 16, B);
+      // in flight it spins, so its walls stand a little further in (the drawing leans past its box as it turns); it lands back on the floor's own range
+      const g = geometry(), e = vext || measureArt() || DEF_ART, inset = Math.round(px * 0.1);
+      const W = Object.assign({}, B, {L: Math.min(B.R, (g.side && !g.rtl ? Math.max(B.L, g.side + 6 - px * e.l) : B.L) + inset), R: Math.max(B.L, (g.rtl && g.sideR !== Infinity ? Math.min(B.R, g.sideR - 6 - px * e.r) : B.R) - inset)});
+      path = flight(Math.min(W.R, Math.max(W.L, x0)), y0, vx * 16, vy * 16, W);
       x = Math.round(path.x); y = Math.round(path.y); ms = path.pts.length * 16;
       let rot = 0;
       frames = [{transform: `translate(${f1(x0 - x)}px,${f1(y0 - 14 - y)}px) scale(1.06)`}].concat(path.pts.map((q, k) => {
-        rot = q.air ? Math.max(-28, Math.min(28, rot + q.vx * 0.9)) : rot * 0.6;
+        rot = q.air ? Math.max(-20, Math.min(20, rot + q.vx * 0.9)) : rot * 0.6;
         return {transform: `translate(${f1(q.x - x)}px,${f1(q.y - y)}px) rotate(${f1(rot)}deg)`, offset: (k + 1) / (path.pts.length + 1)};
       })).concat([{transform: "translate(0px,0px) rotate(0deg)"}]);
       frames.forEach(fr => { fr.transformOrigin = "50% 60%"; });
     } else {
       x = Math.round(Math.min(B.R, Math.max(B.L, x0))); y = B.F;
+      // let go right by the side menu: it settles into its own spot there
+      if (x - B.L < 8) x = Math.round(B.L); else if (B.R - x < 8 && geometry().rtl) x = Math.round(B.R);
       ms = Math.round(Math.min(650, 160 + Math.sqrt(Math.max(0, y - y0)) * 22));
     }
     busyUntil = performance.now() + ms + 600;

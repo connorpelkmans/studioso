@@ -76,7 +76,7 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
       await page.mouse.move(x2, y2); await page.mouse.down(); await page.mouse.move(x2 - 8, y2);
       for (let k = 1; k <= 6; k++) { await page.mouse.move(x2 - 8 - k * 90, y2 - k * 20); await page.waitForTimeout(16); }
       await page.mouse.up();
-      let over = 0; for (let t = 0; t < 40; t++) { const v = await page.evaluate(() => SBCOMP.bounds().visual); if (v && v.left < nav2 - 12) over++; await page.waitForTimeout(40); }
+      let over = 0; for (let t = 0; t < 40; t++) { const v = await page.evaluate(() => SBCOMP.el().querySelector(".cp-rig").getBoundingClientRect().toJSON()); if (v && v.left < nav2 - 4) over++; await page.waitForTimeout(40); }
       await page.waitForTimeout(1500);
       const v3 = await page.evaluate(() => SBCOMP.bounds().visual);
       ok(!over && v3.left >= nav2 - 12, `thrown at the side menu it bounces off it (${over} frames over it, ends at ${Math.round(v3.left)})`); }
@@ -89,11 +89,11 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
     // 4. never over the side menu
     const nav = await page.evaluate(() => document.querySelector("nav.tabs").getBoundingClientRect().toJSON());
     await drag(Math.max(5, nav.left + 20), 400, 20);
-    const art = await page.evaluate(() => SBCOMP.bounds().visual);
-    ok(art.left >= nav.right - 10, `carried toward the side menu it stops at its edge (art ${Math.round(art.left)}, menu ends ${Math.round(nav.right)})`);
+    const art = await page.evaluate(() => SBCOMP.el().querySelector(".cp-rig").getBoundingClientRect().toJSON());
+    ok(art.left >= nav.right - 4, `carried toward the side menu it stops at its edge (art ${Math.round(art.left)}, menu ends ${Math.round(nav.right)})`);
     await page.mouse.up(); await page.waitForTimeout(900);
-    const art2 = await page.evaluate(() => SBCOMP.bounds().visual);
-    ok(art2.left >= nav.right - 10, "and it lands beside the menu, not on it");
+    const art2 = await page.evaluate(() => SBCOMP.el().querySelector(".cp-rig").getBoundingClientRect().toJSON());
+    ok(art2.left >= nav.right - 1, "and it lands beside the menu, not on it");
     // 4b. dropped by hand with a button under it: the companion is still the one tapped and picked up
     await drag(760, 400); await page.mouse.up(); await page.waitForTimeout(1600);
     const spot = await page.evaluate(() => SBCOMP.el().getBoundingClientRect().toJSON());
