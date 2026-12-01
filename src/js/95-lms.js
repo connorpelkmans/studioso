@@ -180,7 +180,7 @@ function cleanFile(r) {
     const pid = {bs: "brightspace", cv: "canvas", bb: "blackboard", md: "moodle", sg: "schoology", gc: "classroom"}[f], Lm = LMS[pid], lr = Lm && Lm.lastRead(); if (!lr) return;
     const all = lr.items || [], mine = all.filter(x => x.ou === t[f].ou), list = (mine.length ? mine : all).slice()
       .sort((a, b) => Math.abs(dayDiff(a.d || "2100-01-01", t.due || a.d || "2100-01-01")) - Math.abs(dayDiff(b.d || "2100-01-01", t.due || b.d || "2100-01-01"))).slice(0, 40);
-    const said = s => s === "yes" ? `<span class="pill lms-ok">Submitted</span>` : s === "no" ? `<span class="pill">Not submitted</span>` : `<span class="pill">Unknown</span>`;
+    const said = s => s === "yes" ? `<span class="pill lms-ok">Submitted</span>` : s === "no" ? `<span class="pill">Not Submitted</span>` : `<span class="pill">Unknown</span>`;
     openSheet(`<div class="sheet">${head("Which " + FNAME[f] + " Item Is This?")}
       <div class="sheet-body"><p style="margin:0">Pick the ${esc(FNAME[f])} item <b>${esc(t.title)}</b> stands for. It then follows that item: it ticks off when it's submitted and gets its grade and feedback.${mine.length ? "" : " (Items from all your courses, since none came from this task's course.)"}</p>
         <ul class="mg-list">${list.map(x => `<li class="mg-row"><div class="mg-main"><b>${esc(x.t)}</b><span class="mini">${x.d ? "Due " + esc(fmtShort(x.d)) : "No due date"}</span></div>${said(x.s)}<button type="button" class="btn small" data-act="lms-link-pick" data-id="${esc(t.id)}" data-k="${esc(x.k)}" data-p="${pid}">This One</button></li>`).join("") || `<li class="mini">Nothing from the last read.</li>`}</ul></div>
