@@ -28,7 +28,9 @@ const SEED = {v: 2,
     {id: "e3", title: "NK 1 Module 9, Class 1", courseId: "c2", label: "Lecture", date: "2026-10-09", start: "12:00", end: "14:00", where: "SW3 4675/95"},
     {id: "e4", title: "Clinical orientation", courseId: "c2", label: "", date: "2026-10-08", start: "09:00", end: "11:00"},
     {id: "e5", title: "Pizza night", courseId: "c2", label: "Social", date: "2026-10-08", start: "18:00", end: "20:00"},
-    {id: "e6", title: "Reading week", courseId: "c2", label: "", date: "2026-10-12", allDay: true}],
+    {id: "e6", title: "Reading week", courseId: "c2", label: "", date: "2026-10-12", allDay: true},
+    // the student's own weekly study group, linked to the course: it repeats like a class but isn't one
+    {id: "e7", title: "NK1 Study Group", courseId: "c2", label: "", date: "2026-10-06", start: "16:00", end: "17:30", repeat: {days: [2], every: 1, until: "2026-10-27"}}],
   settings: {capacity: 15, dailyHours: 3}, updated: 1};
 
 const act = (page, a, id, extra) => page.evaluate(([a, i, x]) => { const b = document.createElement("button"); b.dataset.act = a; if (i) b.dataset.id = i; x && Object.entries(x).forEach(([k, v]) => { b.dataset[k] = v; }); b.style.display = "none"; document.body.appendChild(b); b.click(); b.remove(); }, [a, id, extra]);
@@ -179,6 +181,10 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; await page.waitFor
   ok(!/No Class Times Yet/.test(nk) && await page.locator(".cls-row").count() === 4, `the course's calendar lectures are its classes (${await page.locator(".cls-row").count()})`);
   ok(/NK1 Module 8, Class 3/.test(nk) && /NK 1 Module 9, Class 1/.test(nk) && /Clinical orientation/.test(nk) && /Lecture 3/.test(nk), "each shows its own title and is numbered");
   ok(!/Pizza night|Reading week/.test(nk), "a social event and an all-day event aren't classes");
+  ok(!/Study Group/.test(nk), "a weekly study group linked to the course isn't a class either");
+  await act(page, "sch-occ", "e7", {type: "event", key: "2026-10-13"}); await page.waitForSelector("#dlg .occv-rows");
+  ok(!/Add Lecture Notes|Class Notes/.test(await page.$eval("#dlg .occv-rows", el => el.textContent)), "and its Schedule sheet doesn't ask for lecture notes");
+  await page.keyboard.press("Escape"); await page.waitForTimeout(300);
   await act(page, "sch-occ", "e3", {type: "event", key: "2026-10-09"}); await page.waitForSelector("#dlg .occv-rows");
   ok(/Add Lecture Notes/.test(await page.$eval("#dlg .occv-rows", el => el.textContent)), "the Schedule's sheet for a calendar lecture links its class page");
   await page.click('#dlg [data-act="cls-open"]'); await page.waitForSelector("#dlg .cls-sheet");
