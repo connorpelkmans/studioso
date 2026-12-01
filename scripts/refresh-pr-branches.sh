@@ -9,6 +9,7 @@
 #
 #   scripts/refresh-pr-branches.sh claude/some-branch [more branches...]
 #   PUSH=0 scripts/refresh-pr-branches.sh ...   (do everything but push)
+#   RUN_TESTS=tests.yml scripts/refresh-pr-branches.sh ...   (after each push, start that workflow on the branch; needs gh)
 #
 # Run by .github/workflows/refresh-pr-branches.yml whenever main changes. Needs git and node only (no npm install).
 set -uo pipefail
@@ -48,7 +49,11 @@ PY
   if git rev-parse -q --verify MERGE_HEAD >/dev/null; then git commit -q --no-edit; elif ! git diff --cached --quiet; then git commit -q -m "Rebuild bundle and index.html from the merged sources"; fi
   if [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$b")" ]; then echo "$b: already up to date"; done_+=("$b (up to date)"); echo "::endgroup::"; continue; fi
   if [ "$PUSH" = "1" ]; then
-    if git push -q origin "$b"; then echo "$b: updated and pushed"; done_+=("$b"); else echo "$b: push refused (it moved meanwhile), left for the next run"; skipped+=("$b (push refused)"); fi
+    if git push -q origin "$b"; then echo "$b: updated and pushed"; done_+=("$b")
+      # a push made with the workflow's own token starts no other workflow, so the tests are started here: their result is what lets
+      # the pull request merge by itself (auto-merge waits for "Lint and unit tests")
+      if [ -n "${RUN_TESTS:-}" ]; then gh workflow run "$RUN_TESTS" --ref "$b" >/dev/null 2>&1 && echo "$b: tests started" || echo "$b: couldn't start the tests"; fi
+    else echo "$b: push refused (it moved meanwhile), left for the next run"; skipped+=("$b (push refused)"); fi
   else echo "$b: updated (not pushed)"; done_+=("$b (not pushed)"); fi
   echo "::endgroup::"
 done

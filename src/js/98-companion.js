@@ -584,7 +584,7 @@
   // The authority
   function clamp(why){
     if (!box || box.hidden || !cur || !front || guardDepth) return false;
-    if (press && press.drag) return false;
+    if ((press && press.drag) || throwAnim) return false;
     if (dockFrozen()) return false;
     if (spotKind === "slot" && typeof ui !== "undefined" && ui.tab === "companion") return false;
     if (glideAnim && performance.now() < glideEnd) return false;
@@ -609,7 +609,7 @@
     return true;
   }
   /* Smooth moves only */
-  let glideAnim = null, glideEnd = 0;
+  let glideAnim = null, glideEnd = 0, throwAnim = null;
   // slow: a little slower (leaving the Companion tab's circle for its corner)
   function glideBy(ox, oy, sc, replace, slow){
     if (!box || still() || document.hidden || !box.animate) return;
@@ -670,7 +670,8 @@
   // A sheet open over the page covers the companion, so nothing can be under its tap area until it closes
   // (closing checks again). Skipping it keeps a long list in a sheet, like the Style Shop's companions, smooth.
   const sheetOver = () => { try { return !!document.querySelector("dialog:modal"); } catch (e) { return !!(dlg && dlg.open); } };
-  let userSpot = null;
+  // userSpot: where the student dropped it (all of it can be tapped there); userHold: it stays there until the page changes
+  let userSpot = null, userHold = null;
   function fitHit(){
     try {
       if (!box || box.hidden || sheetOver()) return;
@@ -921,6 +922,12 @@
     const px = sizePx(cur), f = fabRect();
     { const sl = slotSpot(px); if (sl) return Object.assign({px}, sl, {fab: f}); }
     { const dk = dockSpot(px); if (dk) return Object.assign({px}, dk, {fab: f}); }
+    // dropped or thrown there by the student: it stays on this page (kept on screen if the window changes). On another page it's
+    // placed as usual from there: it stays put unless it would cover something.
+    if (userHold) {
+      if ((typeof ui !== "undefined" ? ui.tab : "") === userHold.tab && box && box.dataset.x) { const rg = dropRange(px); return {left: Math.round(Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, userHold.x))), top: Math.round(Math.min(Math.max(rg.T, rg.B), Math.max(rg.T, userHold.y))), kind: "ground", px, fab: f}; }
+      userHold = null;
+    }
     // Short desktop windows (200% zoom): the Add button sits in the header row there, so its corner at the bottom right stays
     // Mochi's home, the place it always stood beside that button, rather than wandering onto the page
     if (!phone() && window.matchMedia && matchMedia("(max-height:600px)").matches) { const rg = range(px); return {left: Math.round(Math.max(rg.L, rg.R)), top: Math.round(Math.max(rg.T, rg.B)), kind: "corner", px, fab: f}; }
@@ -2440,16 +2447,22 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (p.drag) { dragDrop(p); return; }
     if (!p.done && !p.moved && e.type !== "pointercancel") react();
   }
-  // Drag and drop
+  // Drag and drop (and throwing: let go while it's moving fast and it flies on, bouncing off the screen's edges and the side menu)
   const canDrag = () => !!(box && cur && act && box.dataset.x && spotKind !== "dock" && spotKind !== "slot" && !dockFrozen());
   function dragStart(e){
     if (!canDrag()) return;
-    const z = zf(), x = parseFloat(box.style.left) || +box.dataset.x || 0, y = parseFloat(box.style.top) || +box.dataset.y || 0;
+    const z = zf(), px = +box.dataset.px || sizePx(cur);
+    let x = parseFloat(box.style.left) || +box.dataset.x || 0, y = parseFloat(box.style.top) || +box.dataset.y || 0;
+    // caught mid-move (on its way somewhere, or still flying from a throw): picked up from where it's drawn, not where it's headed
+    if (travelAnim || glideAnim || throwAnim || box.getAnimations().length) { const c = drawnCentre(); x = c.x - px / 2; y = c.y - px / 2; }
     stopTravel();
     if (glideAnim) { const g = glideAnim; glideAnim = null; glideEnd = 0; try { g.cancel(); } catch (err) {} }
+    if (throwAnim) { const t = throwAnim; throwAnim = null; try { t.cancel(); } catch (err) {} }
+    box.getAnimations().forEach(a => { try { a.cancel(); } catch (err) {} });
+    box.style.left = f1(x) + "px"; box.style.top = f1(y) + "px";
     try { act.stopAll(); } catch (err) {}
     hideBubble(); hold(1e6);
-    press.drag = {ox: e.clientX / z - x, oy: e.clientY / z - y, vx: 0, lx: e.clientX, raf: 0, ev: null};
+    press.drag = {ox: e.clientX / z - x, oy: e.clientY / z - y, vx: 0, lx: e.clientX, raf: 0, ev: null, trail: [{t: performance.now(), x, y}]};
     try { const hit = box.querySelector(".cp-hit"); if (hit && hit.setPointerCapture) hit.setPointerCapture(e.pointerId); } catch (err) {}
     box.classList.remove("cp-duck", "cp-plop"); box.classList.add("cp-drag");
     document.documentElement.classList.add("cp-grabbing"); document.documentElement.classList.remove("cp-hover");
@@ -2457,36 +2470,89 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     touchSnd("compLift");
   }
   function dragTo(e){
-    const d = press.drag; d.ev = {x: e.clientX, y: e.clientY};
+    const d = press.drag; d.ev = {x: e.clientX, y: e.clientY, t: e.timeStamp || performance.now()};
     if (d.raf) return;
     d.raf = requestAnimationFrame(() => {
       d.raf = 0; if (!press || press.drag !== d || !d.ev) return;
       const z = zf(), px = +box.dataset.px || sizePx(cur), rg = dropRange(px, true);
       const x = Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, d.ev.x / z - d.ox)), y = Math.min(Math.max(rg.T, rg.B), Math.max(rg.T, d.ev.y / z - d.oy));
       box.style.left = f1(x) + "px"; box.style.top = f1(y) + "px";
+      // where it's been lately, for the speed it's let go at
+      const now = performance.now(); d.trail.push({t: now, x, y}); while (d.trail.length > 2 && now - d.trail[0].t > 110) d.trail.shift();
       // it sways with the way it's carried
       d.vx = d.vx * 0.7 + (d.ev.x - d.lx) * 0.3; d.lx = d.ev.x;
       if (!still()) box.style.setProperty("--cp-tilt", f1(Math.max(-14, Math.min(14, d.vx * 1.2))) + "deg");
     });
   }
-  // Let go: it falls straight down to the floor it always stands on (level with the Add button), where it was let go across the
-  // screen, and from there it's placed as usual: a new page moves it out of the way if its spot would cover something
+  // Its flight from (x, y) at (vx, vy) pixels a frame: gravity, a little air, bounces off the walls, the top and the floor, then a slide
+  // to a stop on the floor. Every point is kept inside the bounds. Returns the frames and where it ends.
+  function flight(x, y, vx, vy, b){
+    const pts = [], hits = []; let onFloor = false;
+    for (let i = 0; i < 150; i++) {
+      vy += onFloor ? 0 : 1.25; vx *= onFloor ? 0.84 : 0.992;
+      x += vx; y += vy;
+      if (x < b.L) { x = b.L; vx = -vx * 0.55; hits.push({i, wall: true}); } else if (x > b.R) { x = b.R; vx = -vx * 0.55; hits.push({i, wall: true}); }
+      if (y < b.T) { y = b.T; vy = -vy * 0.4; }
+      if (y >= b.F) { y = b.F; if (vy > 4) { hits.push({i, floor: true, big: vy > 12}); vy = -vy * 0.32; onFloor = false; } else { if (!onFloor) hits.push({i, floor: true}); vy = 0; onFloor = true; } }
+      pts.push({x, y, air: !onFloor, vx});
+      if (onFloor && Math.abs(vx) < 0.25) break;
+    }
+    return {pts, hits, x, y};
+  }
+  // Let go: it falls (or flies, if thrown) down to the floor it always stands on, level with the Add button, and stays where it lands
+  // on this page. A new page moves it out of the way only if it would cover something there (choose1, userHold).
   function dragDrop(p){
     const d = p.drag; if (d.raf) cancelAnimationFrame(d.raf);
     suppressUntil = performance.now() + 400;
     document.documentElement.classList.remove("cp-grabbing");
     const px = +box.dataset.px || sizePx(cur), f = fabRect(), rg = range(px, true), dr = dropRange(px, true);
-    const y0 = parseFloat(box.style.top) || 0;
-    const x = Math.round(Math.min(Math.max(dr.L, dr.R), Math.max(dr.L, parseFloat(box.style.left) || 0)));
-    const y = Math.round(Math.min(f.bottom - px * (112 / 120), Math.max(rg.T, rg.B)));
+    const x0 = parseFloat(box.style.left) || 0, y0 = parseFloat(box.style.top) || 0;
+    const B = {L: dr.L, R: Math.max(dr.L, dr.R), T: rg.T, F: Math.round(Math.min(f.bottom - px * (112 / 120), Math.max(rg.T, rg.B)))};
+    // the speed it was let go at (pixels a millisecond, over its last tenth of a second)
+    const tr = d.trail || [], a0 = tr[0], a1 = tr[tr.length - 1], dt = a0 && a1 ? Math.max(16, a1.t - a0.t) : 1e9;
+    let vx = a0 && performance.now() - a1.t < 90 ? (a1.x - a0.x) / dt : 0, vy = a0 && performance.now() - a1.t < 90 ? (a1.y - a0.y) / dt : 0;
+    const sp = Math.hypot(vx, vy), cap = 3.2; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; }
+    const thrown = sp > 0.45 && !still() && !document.hidden && !!box.animate;
     box.classList.remove("cp-drag"); box.style.removeProperty("--cp-tilt");
-    const fall = Math.max(0, y - y0), ms = Math.round(Math.min(650, 160 + Math.sqrt(fall) * 22));
+    let x, y, ms, frames = null, path = null;
+    if (thrown) {
+      path = flight(Math.min(B.R, Math.max(B.L, x0)), y0, vx * 16, vy * 16, B);
+      x = Math.round(path.x); y = Math.round(path.y); ms = path.pts.length * 16;
+      let rot = 0;
+      frames = [{transform: `translate(${f1(x0 - x)}px,${f1(y0 - 14 - y)}px) scale(1.06)`}].concat(path.pts.map((q, k) => {
+        rot = q.air ? Math.max(-28, Math.min(28, rot + q.vx * 0.9)) : rot * 0.6;
+        return {transform: `translate(${f1(q.x - x)}px,${f1(q.y - y)}px) rotate(${f1(rot)}deg)`, offset: (k + 1) / (path.pts.length + 1)};
+      })).concat([{transform: "translate(0px,0px) rotate(0deg)"}]);
+      frames.forEach(fr => { fr.transformOrigin = "50% 60%"; });
+    } else {
+      x = Math.round(Math.min(B.R, Math.max(B.L, x0))); y = B.F;
+      ms = Math.round(Math.min(650, 160 + Math.sqrt(Math.max(0, y - y0)) * 22));
+    }
     busyUntil = performance.now() + ms + 600;
     box.style.left = x + "px"; box.style.top = y + "px"; box.dataset.x = x; box.dataset.y = y; box.dataset.spot = "ground"; spotKind = "ground";
     homeSig = [x, y, px].join(",");
-    // once it has landed: the usual placement (it steps aside if where it landed covers something)
-    const settle = () => { if (!box || press) return; passCacheReset(); place(false); userSpot = +box.dataset.x === x && +box.dataset.y === y ? {x, y} : null; fitHitSoon(); };
-    if (!still() && !document.hidden && box.animate) {
+    // it stays where it lands on this page, and all of it can be tapped and picked up there (even in front of a button)
+    userHold = {tab: typeof ui !== "undefined" ? ui.tab : "", x, y}; userSpot = {x, y};
+    const landed = () => { const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b); fitHitSoon(); };
+    const plop = () => {
+      if (!box || still() || document.hidden || !box.animate) { landed(); return; }
+      box.classList.add("cp-plop");
+      const o = "50% 93%", a = box.animate([
+        {transform: "translateY(0) scale(1.16,.82)", transformOrigin: o, easing: "ease-out"},
+        {transform: "translateY(-6px) scale(.95,1.06)", transformOrigin: o, offset: 0.5, easing: "ease-in"},
+        {transform: "translateY(0) scale(1.03,.97)", transformOrigin: o, offset: 0.8},
+        {transform: "none", transformOrigin: o}
+      ], {duration: 380});
+      a.onfinish = a.oncancel = () => { if (box) box.classList.remove("cp-plop"); landed(); };
+    };
+    if (thrown) {
+      const me = throwAnim = box.animate(frames, {duration: ms, easing: "linear"});
+      followBubble();
+      // a puff where it hits the floor or bumps a wall on the way
+      path.hits.forEach(h => later(() => { if (throwAnim !== me) return; const q = path.pts[h.i]; if (h.floor) { puff(q.x + px * 0.5, q.y + px * 0.92, h.big); touchSnd("compDrop"); } else puff(q.x + (q.x <= B.L + 1 ? px * 0.12 : px * 0.88), q.y + px * 0.5); }, h.i * 16));
+      me.onfinish = () => { if (throwAnim !== me) return; throwAnim = null; plop(); };
+      me.oncancel = () => { if (throwAnim === me) throwAnim = null; };
+    } else if (!still() && !document.hidden && box.animate) {
       box.classList.add("cp-plop");
       const o = "50% 93%", up = -(y - y0) - 14, land = ms / (ms + 380);
       const a = box.animate([
@@ -2496,10 +2562,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         {transform: "translateY(0) scale(1.03,.97)", transformOrigin: o, offset: land + (1 - land) * 0.8},
         {transform: "none", transformOrigin: o}
       ], {duration: ms + 380});
-      a.onfinish = a.oncancel = () => { if (box) box.classList.remove("cp-plop"); later(settle, 250); };
+      a.onfinish = a.oncancel = () => { if (box) box.classList.remove("cp-plop"); landed(); };
       later(() => { const feet = y + px * 0.92; puff(x + px * 0.28, feet); puff(x + px * 0.72, feet); touchSnd("compDrop"); }, ms);
-    } else { settle(); touchSnd("compDrop"); }
-    act.eyes("happy"); act.mouth("smile");
+    } else { landed(); touchSnd("compDrop"); }
+    act.eyes("happy"); act.mouth(thrown ? "open" : "smile");
     later(() => { if (act && !press) { act.eyes("open"); if (mood === "idle") act.mouth("neutral"); } }, ms + 900);
     fitHitSoon();
   }
@@ -2578,7 +2644,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   const roamDue = chance => Date.now() - lastRoam > 4 * 60000 && Math.random() < chance;
   // A stroll on its own every 12 to 25 minutes while you're around
   setInterval(() => {
-    if (!box || box.hidden || document.hidden || !isOn() || Date.now() < nextRoam || (dlg && dlg.open) || travelAnim || press || phone() || staysPut()) return;
+    if (!box || box.hidden || document.hidden || !isOn() || Date.now() < nextRoam || (dlg && dlg.open) || travelAnim || press || userHold || phone() || staysPut()) return;
     if (typeof pomo !== "undefined" && pomo && pomo.running) return;
     if (Date.now() - BR.input < 8000) return;
     nextRoam = Date.now() + rand(12, 25) * 60000; lastRoam = Date.now();
