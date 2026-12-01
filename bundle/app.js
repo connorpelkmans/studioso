@@ -20140,24 +20140,53 @@ function rbBarEl(){
 }
 const rbRoot = f => (f && f.closest && f.closest("dialog")) || document.body;
 // Fixed position, measured against whatever contains it (a sheet that's sliding in has a transform)
+/* A text box in a pop-up that's in the top layer (a note being edited on a phone is a popover) would have the toolbar and the
+   equation box drawn under it, out of sight: there they go into the top layer too, raised above it when they're shown */
+function rbLayer(el, f, raise){
+  const pop = !!el.showPopover && !!f && !!f.closest && !f.closest("dialog") && !!f.closest(":popover-open");
+  try {
+    if (pop) { if (el.getAttribute("popover") !== "manual") el.setAttribute("popover", "manual"); if (raise && el.matches(":popover-open")) el.hidePopover(); if (!el.matches(":popover-open")) el.showPopover(); }
+    else if (el.hasAttribute("popover")) { if (el.matches(":popover-open")) el.hidePopover(); el.removeAttribute("popover"); }
+  } catch (e) {}
+}
 function rbPlace(el, f, below){
   const root = rbRoot(f); if (el.parentNode !== root) root.appendChild(el);
+  rbLayer(el, f, false);
   const r = f.getBoundingClientRect(), cs = root === document.body ? null : getComputedStyle(root);
   const off = cs && cs.transform && cs.transform !== "none" ? root.getBoundingClientRect() : {left: 0, top: 0};
   const vw = window.innerWidth, w = el.offsetWidth, h = el.offsetHeight, vv = window.visualViewport;
   const vTop = vv ? vv.offsetTop : 0, vH = vv ? vv.height : window.innerHeight;
   let top = below ? r.bottom + 6 : r.top - h - 6;
+  // in a sheet that's a popover (a note on a phone) it floats just above the sheet, over the dimmed page: on the sheet it covered the
+  // note's course tag and took the taps that put the keyboard away. With no room above, it goes under the field
+  const pop = !below && !!el.matches && el.matches(":popover-open") && f.closest(":popover-open");
+  if (pop) { const st = pop.getBoundingClientRect().top - h - 8; top = st >= vTop + 6 ? st : r.bottom + 6; }
   if (!below && top < vTop + 6) top = r.bottom + 6;
   if (top + h > vTop + vH - 4) top = Math.max(vTop + 6, vTop + vH - h - 4);
   // The toolbar sits at the field's right edge, clear of its label on the left; the equation box below starts at its left
-  const left = Math.max(6, Math.min(vw - w - 6, below ? r.left : r.right - w));
+  let left = Math.max(6, Math.min(vw - w - 6, below ? r.left : r.right - w));
+  // ...and never on top of a note board's own controls (zoom, the folder and bin, full screen, stickers): a note near a corner put the
+  // toolbar over them. It steps aside, then below the field, then below the control. (Not over a note's sheet: they're behind it)
+  if (!below && !pop && root === document.body) {
+    // (only controls that can be seen: on a phone the note's sheet covers the board, and them with it)
+    const shown = c => { const b = c.getBoundingClientRect(), e = b.width && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!e && (c.contains(e) || e === el || el.contains(e)); };
+    const hits = (x, y) => [...document.querySelectorAll(RB_CLEAR)].filter(shown).map(c => c.getBoundingClientRect()).find(c => c.width && x < c.right + 4 && c.left - 4 < x + w && y < c.bottom + 4 && c.top - 4 < y + h);
+    const c = hits(left, top);
+    if (c) {
+      const tries = [[c.right + 8, top], [c.left - 8 - w, top], [left, r.bottom + 6], [left, c.bottom + 8]].filter(([x, y]) => x >= 6 && x + w <= vw - 6 && y >= vTop + 6 && y + h <= vTop + vH - 4);
+      const ok = tries.find(([x, y]) => !hits(x, y)); if (ok) [left, top] = ok;
+    }
+  }
   el.style.left = (left - off.left) + "px"; el.style.top = (top - off.top) + "px";
+  // a sheet redrawn under it (the note's popover shown again) would cover it: it comes back on top
+  if (el.matches && el.matches(":popover-open")) { const e = document.elementFromPoint(left + Math.min(w, 40) / 2, top + h / 2); if (e && !el.contains(e)) rbLayer(el, f, true); }
 }
+const RB_CLEAR = "#view .nb-zoom, #view .nb-targets, #view .nb-max, #view .env-head";
 function rbShow(f){
   clearTimeout(RB.hideT);
   RB.field = f; const b = rbBarEl();
   b.querySelector('[data-rb="eq"]').hidden = f.tagName === "INPUT" && f.type !== "text";
-  b.hidden = false; rbPlace(b, f); rbFollow();
+  b.hidden = false; rbLayer(b, f, true); rbPlace(b, f); rbFollow();
 }
 // A sheet that's still sliding in moves the field: the toolbar follows it for a moment
 let rbFollowT = 0;
@@ -62522,11 +62551,56 @@ var TP_DATA = [];
   const origMenu = menuSheet;
   menuSheet = function(){
     const old = dlg.open ? dlg.querySelector(".us") : null;
-    const prev = old ? {view: old.dataset.view, cat: old.dataset.cat, q: (old.querySelector(".us-q") || {}).value || "", top: (old.querySelector(".us-main") || {}).scrollTop || 0} : null;
-    const r = origMenu.apply(this, arguments);
+    const prev = old ? usState() : usRestore; usRestore = null;
+    usBuilding = true; let r;
+    try { r = origMenu.apply(this, arguments); } finally { usBuilding = false; }
     try { organize(prev); } catch (e) { console.warn("settings layout", e); }
+    if (prev && prev.act && !old) { const b = dlg.querySelector(`.us [data-act="${CSS.escape(prev.act)}"]`); if (b) try { b.focus({preventScroll: true}); } catch (e) {} }
     return r;
   };
+
+  /* Back to Settings. A sheet opened from a Settings row (Keyboard Shortcuts, Daily Goal, a backup...) used to take Settings' place, so Esc
+     or its X closed everything and Settings had to be found again. It now gets a Back arrow, and leaving it the way you leave a sheet
+     (Esc, its X, Done or Cancel, a tap outside, Back, or saving it) brings Settings back on the same section, scrolled where it was,
+     with the row you came from focused. A sheet that closes because its action went somewhere else (another page, another pop-up)
+     leaves Settings closed. A sheet opened from that sheet leads back to Settings too. */
+  // (many rows close Settings first and open their sheet a moment later: usRow remembers the row pressed, for up to a second)
+  let usFrom = null, usBuilding = false, usLeave = false, usRestore = null, usRow = null;
+  function usState(){
+    const w = dlg.open && dlg.querySelector(".us"); if (!w) return null;
+    const a = document.activeElement, row = a && w.contains(a) ? a.closest("[data-act]") : null;
+    return {cat: w.dataset.cat, view: w.dataset.view, q: (w.querySelector(".us-q") || {}).value || "", top: (w.querySelector(".us-main") || {}).scrollTop || 0, act: row ? row.dataset.act : ""};
+  }
+  const origOpen = openSheet;
+  openSheet = function(){
+    const was = dlg.open ? dlg.firstElementChild : null, row = !dlg.open && usRow && performance.now() - usRow.at < 1000 ? usRow.st : null;
+    const from = usBuilding ? null : usState() || row; usRow = null;
+    const chain = !from && !!usFrom && !!was && was === usFrom.node;
+    const r = origOpen.apply(this, arguments);
+    if (usBuilding || !(from || chain)) { usFrom = null; return r; }
+    usFrom = Object.assign({}, from || usFrom, {node: dlg.firstElementChild}); usLeave = false;
+    const hd = usFrom.node && usFrom.node.querySelector(".sheet-head, .g2-sheet-head");
+    if (hd && !hd.querySelector(".us-ret")) hd.insertAdjacentHTML("afterbegin", `<button type="button" class="icon-btn us-ret" aria-label="Back to Settings" title="Back to Settings">${BACK_IC}</button>`);
+    return r;
+  };
+  // how the sheet is being left: its own close and save buttons, Back, or Enter in its form
+  dlg.addEventListener("click", e => {
+    if (!e.target.closest) return;
+    const row = e.target.closest(".us-pane [data-act]");
+    if (row && !usBuilding) { const st = usState(); if (st) usRow = {st: Object.assign(st, {act: row.dataset.act}), at: performance.now()}; }
+    if (!usFrom) return;
+    if (e.target.closest(".us-ret")) { e.preventDefault(); e.stopPropagation(); usLeave = true; dlg.close(); return; }
+    if (e.target.closest('[data-act="close"], [data-submit]')) usLeave = true;
+  }, true);
+  dlg.addEventListener("keydown", e => { if (usFrom && e.key === "Enter" && e.target.closest && e.target.closest("form input")) usLeave = true; }, true);
+  // Esc and a tap outside are marked by keepAway (01-render.js), which its own close listener clears: this runs first (capture, on document)
+  document.addEventListener("close", e => {
+    if (e.target !== dlg || !usFrom) return;
+    const st = usFrom, leave = usLeave || keepAway, mine = dlg.contains(st.node);
+    usFrom = null; usLeave = false;
+    if (!leave || !mine) return;
+    setTimeout(() => { if (dlg.open || document.querySelector("dialog[open]")) return; usRestore = st; try { menuSheet(); } catch (x) { usRestore = null; console.warn(x); } }, 0);
+  }, true);
 
   function organize(prev){
     const sheet = dlg.querySelector(".sheet"), body = sheet && sheet.querySelector(".sheet-body"), list = body && body.querySelector(".menu-list");
@@ -118410,6 +118484,7 @@ var SBCLS = null;
   // and a softer one (plan, report, exam) does unless the title also names a kind of class ("Exam Review Lecture" stays)
   const DUE_WORD = /\bdue\b|deadline|submi(t|ssion)|lab report|\bcloses?\b|\bopens?\b/i;
   const DEADLINE = /assignment|\bexam\b|midterm|\bquiz|\btest\b|\bforms?\b|\bplan\b|\breport\b|\bessay\b|\bpaper\b|\bproject\b|portfolio|reflection|\bavailable\b/i;
+  const OWN_TIME = /\bstudy (group|session|hall|time|block|night|date|buddies|buddy|party|sesh|circle)s?\b|\bgroup study\b|\b(group|team|club|project|committee) (meeting|session|call|work)s?\b|\bmeet ?ups?\b|\bclub\b|\bpractice\b|\bshifts?\b|\bgym\b|\bworkouts?\b|\bhomework\b|\btutoring\b/i;
   const squash = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const namesCourse = ev => { const c = state.courses && state.courses[ev.courseId], t = squash(ev.title); if (!c || !t) return false;
     return [c.code, c.name].map(squash).some(k => k && (t === k || (t.includes(k) && t.length <= k.length + 12))); };
@@ -118418,6 +118493,9 @@ var SBCLS = null;
   function unlabeledClass(ev){
     const t = ev.title || "";
     if (DUE_WORD.test(t)) return false;
+    // your own time linked to a course (a weekly study group, a team meeting) repeats too, but it isn't a class: it isn't numbered,
+    // asks for no lecture notes and doesn't move the term's dates ("Chem Lab Study Group" included)
+    if (OWN_TIME.test(t)) return false;
     if (CLASS_KIND.test(t)) return true;
     return !DEADLINE.test(t) && (!!(ev.repeat && ev.repeat.days && ev.repeat.days.length) || namesCourse(ev));
   }
