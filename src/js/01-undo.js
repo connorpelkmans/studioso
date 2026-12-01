@@ -103,6 +103,8 @@ function applyChanges(changes, label, extra, opts){
     let kept = 0; const back = [];
     inverse.forEach((v, i) => { const r = applied ? undoMerge(v.after, applied[i], getItem(v.kind, v.id), SyncMerge.eq) : {val: v.after}; if (r.kept) kept++; if (!r.skip) back.push({kind: v.kind, id: v.id, after: r.val}); });
     if (back.length) applyChanges(back, null);
+    // opts.onUndo: what the step changed outside these items (the day's study time) goes back too
+    if (opts && typeof opts.onUndo === "function") { try { opts.onUndo(); } catch (e) { console.warn(e); } }
     trashDrop(binned); if (!step.quiet) toast(kept ? "Undone. Changes you made after it were kept." : "Undone");
     return kept;
   };

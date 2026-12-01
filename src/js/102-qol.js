@@ -24,6 +24,10 @@
     return u.pathname + u.search + u.hash;
   }
   let cur = null, curKey = "", idx = 0, sheetOpen = false, skip = 0, popping = false, waiting = [];
+  // how far down the page being left was: by the time the new page has rendered, a shorter one has already pulled scrollY up
+  // (Back from Notes to a deck scrolled to its 40th card came back near the top). Scroll events arrive after that render.
+  let lastY = 0;
+  addEventListener("scroll", () => { lastY = window.scrollY || 0; }, {passive: true});
   const op = f => { if (skip) waiting.push(f); else { try { f(); } catch (e) {} } };
   const put = (r, push, sheet) => op(() => {
     if (push) idx++;
@@ -68,7 +72,7 @@
       sheetOpen = false; put(r, false, false);
     } else {
       const same = group(prev.tab) === group(r.tab) && prev.course === r.course && prev.deck === r.deck && prev.grp === r.grp;
-      if (!same) op(() => { try { H.replaceState(Object.assign({}, H.state, {y: Math.round(window.scrollY || 0)}), ""); } catch (e) {} });
+      if (!same) { const y = Math.round(lastY); op(() => { try { H.replaceState(Object.assign({}, H.state, {y}), ""); } catch (e) {} }); }
       put(r, !same, false);
     }
     sheets();
@@ -83,8 +87,14 @@
     if (isPlanTab(ui.tab)) ui.tlJump = true;
     popping = true;
     try { render(); } finally { popping = false; }
-    window.scrollTo(0, Number(y) || 0);
+    const want = Number(y) || 0; window.scrollTo(0, want);
+    // the page grows a little just after it's drawn (room under the last row for the companion, cards settling), which cut the
+    // way back short (a deck left 425px down came back at 149): try again then, unless the student has scrolled since
+    if (want) { const t0 = performance.now(), k = curKey; [80, 300, 700].forEach(ms => setTimeout(() => { if (curKey === k && userAt < t0 && window.scrollY < want - 1) window.scrollTo(0, want); }, ms)); }
   }
+  // when the student last scrolled by hand (wheel, touch, keys)
+  let userAt = 0;
+  ["wheel", "touchstart", "keydown", "pointerdown"].forEach(t => addEventListener(t, () => { userAt = performance.now(); }, {passive: true, capture: true}));
   const fromUrl = () => { try { const q = new URLSearchParams(location.search); return {tab: q.get("view") || "board", course: q.get("course") || "", deck: q.get("deckid") || "", grp: q.get("grp") || ""}; } catch (e) { return null; } };
   if (canRoute) {
     addEventListener("popstate", e => {

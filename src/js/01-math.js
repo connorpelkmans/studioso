@@ -269,24 +269,53 @@ function rbBarEl(){
 }
 const rbRoot = f => (f && f.closest && f.closest("dialog")) || document.body;
 // Fixed position, measured against whatever contains it (a sheet that's sliding in has a transform)
+/* A text box in a pop-up that's in the top layer (a note being edited on a phone is a popover) would have the toolbar and the
+   equation box drawn under it, out of sight: there they go into the top layer too, raised above it when they're shown */
+function rbLayer(el, f, raise){
+  const pop = !!el.showPopover && !!f && !!f.closest && !f.closest("dialog") && !!f.closest(":popover-open");
+  try {
+    if (pop) { if (el.getAttribute("popover") !== "manual") el.setAttribute("popover", "manual"); if (raise && el.matches(":popover-open")) el.hidePopover(); if (!el.matches(":popover-open")) el.showPopover(); }
+    else if (el.hasAttribute("popover")) { if (el.matches(":popover-open")) el.hidePopover(); el.removeAttribute("popover"); }
+  } catch (e) {}
+}
 function rbPlace(el, f, below){
   const root = rbRoot(f); if (el.parentNode !== root) root.appendChild(el);
+  rbLayer(el, f, false);
   const r = f.getBoundingClientRect(), cs = root === document.body ? null : getComputedStyle(root);
   const off = cs && cs.transform && cs.transform !== "none" ? root.getBoundingClientRect() : {left: 0, top: 0};
   const vw = window.innerWidth, w = el.offsetWidth, h = el.offsetHeight, vv = window.visualViewport;
   const vTop = vv ? vv.offsetTop : 0, vH = vv ? vv.height : window.innerHeight;
   let top = below ? r.bottom + 6 : r.top - h - 6;
+  // in a sheet that's a popover (a note on a phone) it floats just above the sheet, over the dimmed page: on the sheet it covered the
+  // note's course tag and took the taps that put the keyboard away. With no room above, it goes under the field
+  const pop = !below && !!el.matches && el.matches(":popover-open") && f.closest(":popover-open");
+  if (pop) { const st = pop.getBoundingClientRect().top - h - 8; top = st >= vTop + 6 ? st : r.bottom + 6; }
   if (!below && top < vTop + 6) top = r.bottom + 6;
   if (top + h > vTop + vH - 4) top = Math.max(vTop + 6, vTop + vH - h - 4);
   // The toolbar sits at the field's right edge, clear of its label on the left; the equation box below starts at its left
-  const left = Math.max(6, Math.min(vw - w - 6, below ? r.left : r.right - w));
+  let left = Math.max(6, Math.min(vw - w - 6, below ? r.left : r.right - w));
+  // ...and never on top of a note board's own controls (zoom, the folder and bin, full screen, stickers): a note near a corner put the
+  // toolbar over them. It steps aside, then below the field, then below the control. (Not over a note's sheet: they're behind it)
+  if (!below && !pop && root === document.body) {
+    // (only controls that can be seen: on a phone the note's sheet covers the board, and them with it)
+    const shown = c => { const b = c.getBoundingClientRect(), e = b.width && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!e && (c.contains(e) || e === el || el.contains(e)); };
+    const hits = (x, y) => [...document.querySelectorAll(RB_CLEAR)].filter(shown).map(c => c.getBoundingClientRect()).find(c => c.width && x < c.right + 4 && c.left - 4 < x + w && y < c.bottom + 4 && c.top - 4 < y + h);
+    const c = hits(left, top);
+    if (c) {
+      const tries = [[c.right + 8, top], [c.left - 8 - w, top], [left, r.bottom + 6], [left, c.bottom + 8]].filter(([x, y]) => x >= 6 && x + w <= vw - 6 && y >= vTop + 6 && y + h <= vTop + vH - 4);
+      const ok = tries.find(([x, y]) => !hits(x, y)); if (ok) [left, top] = ok;
+    }
+  }
   el.style.left = (left - off.left) + "px"; el.style.top = (top - off.top) + "px";
+  // a sheet redrawn under it (the note's popover shown again) would cover it: it comes back on top
+  if (el.matches && el.matches(":popover-open")) { const e = document.elementFromPoint(left + Math.min(w, 40) / 2, top + h / 2); if (e && !el.contains(e)) rbLayer(el, f, true); }
 }
+const RB_CLEAR = "#view .nb-zoom, #view .nb-targets, #view .nb-max, #view .env-head";
 function rbShow(f){
   clearTimeout(RB.hideT);
   RB.field = f; const b = rbBarEl();
   b.querySelector('[data-rb="eq"]').hidden = f.tagName === "INPUT" && f.type !== "text";
-  b.hidden = false; rbPlace(b, f); rbFollow();
+  b.hidden = false; rbLayer(b, f, true); rbPlace(b, f); rbFollow();
 }
 // A sheet that's still sliding in moves the field: the toolbar follows it for a moment
 let rbFollowT = 0;
