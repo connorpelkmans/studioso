@@ -40,6 +40,7 @@ const STUB = () => {
   const deps = {
     user: async tok => tok === "t" ? {id: "0b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a5b", confirmed: true, anonymous: false} : null,
     plan: async () => W.tier,
+    trialEnd: async () => W.trialEnd || "",
     meter: id => { if (!W.meters.has(id)) W.meters.set(id, new P.Meter(mem())); return W.meters.get(id); },
     claude: {
       create: async req => { W.sent.push(req); const sys = JSON.stringify(req.system || "");
@@ -75,7 +76,7 @@ const STUB = () => {
     await ctx.route(`${PRO}/**`, async route => {
       const r = route.request(), u = new URL(r.url()); let body = r.postDataBuffer();
       if (r.method() === "POST" && u.pathname === "/v1/ai") { try { ctx.calls.push({path: u.pathname, body: JSON.parse(body.toString())}); } catch (e) { ctx.calls.push({path: u.pathname}); } }
-      else ctx.calls.push({path: u.pathname, method: r.method()});
+      else ctx.calls.push({path: u.pathname, method: r.method(), device: r.headers()["x-studyboard-device"] || ""});
       const res = await P.handle(new Request(r.url(), {method: r.method(), headers: r.headers(), body: ["GET", "OPTIONS", "DELETE"].includes(r.method()) ? undefined : body}), env, deps);
       route.fulfill({status: res.status, headers: Object.fromEntries(res.headers), body: res.status === 204 ? "" : Buffer.from(await res.arrayBuffer())});
     });
@@ -418,6 +419,35 @@ const STUB = () => {
       await act(U.page, "menu"); await U.page.waitForSelector("#dlg[open]");
       ok(/On, using Studyboard AI Pro with your own key/.test(await U.page.textContent("#dlg")) && clean(await shown(U.page, "#dlg")), "Settings: Studyboard AI Pro with your own key, no Haiku");
       await U.ctx.close();
+    }
+
+    // 12. The free weeks' taste (TRIAL_AI): the device id goes with each request, and a limit reached offers Pro, not a key
+    {
+      env.TRIAL_AI = "1"; W.tier = "trial"; W.trialEnd = new Date(Date.now() + 13.9 * 86400000).toISOString();
+      const T = await device({});
+      await T.page.waitForFunction(() => { try { return __sbAi.cfg().provider === "studyboard"; } catch (e) { return false; } }, null, {timeout: 15000});
+      const st = T.ctx.calls.find(c => c.path === "/v1/status" && c.device);
+      ok(st && /^[0-9a-f-]{16,80}$/i.test(st.device), "the app sends this device's id with its status check, so the free weeks' AI turns on");
+      const devId = await T.page.evaluate(() => localStorage.getItem("studyboard:deviceId"));
+      ok(devId === st.device, "the same id Your Devices uses");
+      // this device's free AI for today, already used (by another account on it)
+      const dm = deps.meter(await P.deviceKey(devId)), dl = P.trialLimits(P.trialConfig(env), 0.012);
+      const fill = await dm.reserve(dl.dayMicro - 5, dl); assert(fill.ok, "test setup: fill the device's day"); await dm.settle(fill.id, dl.dayMicro - 5);
+      const before = W.sent.length;
+      await openTask(T.page, "t1"); await T.page.click('#dlg [data-act="bd-open"]'); await T.page.waitForSelector("#bdList li");
+      await T.page.click("#bdAi");
+      if (await T.page.$("dialog.ai-consent[open] [data-yes]") && !(await T.page.$("dialog.ai-consent[open] #aiProTitle"))) await T.page.click("dialog.ai-consent[open] [data-yes]");
+      await T.page.waitForSelector("dialog.ai-consent[open] #aiProTitle", {timeout: 15000});
+      ok(/Today's Free AI/.test(await T.page.textContent("#aiProTitle")) && /get Pro/i.test(await T.page.textContent("dialog.ai-consent[open]")), "the student is told it's today's free AI, and offered Pro");
+      ok((await T.page.textContent("dialog.ai-consent[open] [data-yes]")).trim() === "See Pro" && !/Gemini/.test(await T.page.textContent("dialog.ai-consent[open]")), "with See Pro, not a Gemini key");
+      ok(W.sent.length === before, "and nothing reached Anthropic");
+      const aiJob = T.ctx.calls.filter(c => c.path === "/v1/ai");
+      ok(aiJob.length >= 1, "the job was sent with the device id, and the server refused it for this device");
+      await T.page.click("dialog.ai-consent[open] [data-yes]");
+      await T.page.waitForSelector("dialog[open] .plan-sheet", {timeout: 5000});
+      ok(/much more Studyboard AI Pro/.test(await T.page.textContent("dialog[open] .plan-sheet")), "See Pro opens the Pro sheet, saying why");
+      await T.ctx.close();
+      env.TRIAL_AI = ""; W.tier = "paid";
     }
   } finally { await browser.close(); }
   console.log(`ai-pro e2e: ${n} checks passed`);

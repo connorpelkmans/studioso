@@ -2,7 +2,7 @@
 import { DurableObject } from "cloudflare:workers";
 import Anthropic from "@anthropic-ai/sdk";
 import { FreeAllowance, FIRST_DECK_MODEL } from "./first-deck.js";
-import { Meter, Totals, handle, verifyUser, planOf, ageOf, studentCapOf, WHISPER_MODEL, EMBED_MODEL, YT } from "./pro.js";
+import { Meter, Totals, Seen, handle, verifyUser, planOf, trialEndOf, ageOf, studentCapOf, WHISPER_MODEL, EMBED_MODEL, YT } from "./pro.js";
 
 // One per student, named by their Supabase user id
 export class StudentMeter extends DurableObject {
@@ -18,10 +18,13 @@ export class StudentMeter extends DurableObject {
   summary(lim) { return this.m.summary(lim); }
 }
 
-// One per UTC day: the owner's usage totals (counts only)
+// One per UTC day: the owner's usage totals (counts only). Under the name "s:<day>", that day's seen-students hashes instead (Seen),
+// which delete themselves two days later (alarm), leaving only the counts in the day's totals.
 export class DayTotals extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.t = new Totals(ctx.storage); this.a = new FreeAllowance(ctx.storage, () => this.t.read()); }
-  add(kind, task, usage, cost) { return this.t.add(kind, task, usage, cost); }
+  constructor(ctx, env) { super(ctx, env); this.t = new Totals(ctx.storage); this.a = new FreeAllowance(ctx.storage, () => this.t.read()); this.seenSet = new Seen(ctx.storage); }
+  add(kind, task, usage, cost, group) { return this.t.add(kind, task, usage, cost, group); }
+  tally(group, field) { return this.t.tally(group, field); }
+  mark(group, h) { return this.seenSet.mark(group, h); }
   read() { return this.t.read(); }
   // The day's Workers AI ledger (and, by other names, the free first deck's per-device and per-network limits): see first-deck.js
   hold(id, n) { return this.a.hold(id, n); }
@@ -50,10 +53,12 @@ export default {
       return await handle(request, env, {
         user: token => verifyUser(token, env),
         plan: (token, uid) => planOf(token, uid, env),
+        trialEnd: async token => trialEndOf(token),
         age: token => ageOf(token, env),
         cap: token => studentCapOf(token, env),
         meter: id => env.STUDENT.getByName("u:" + id),
         totals: day => env.TOTALS.getByName("t:" + day),
+        seen: day => env.TOTALS.getByName("s:" + day),
         allowance: name => env.TOTALS.getByName(name),
         ai: env.AI ? input => env.AI.run(FIRST_DECK_MODEL, input) : null,
         claude: {
@@ -65,6 +70,8 @@ export default {
         gemini: on ? async body => { const res = await fetch(`${gatewayBase(env)}/google-ai-studio/v1beta/models/${YT.model}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "cf-aig-authorization": `Bearer ${env.CF_AIG_TOKEN}` }, body: JSON.stringify(body) }); return { status: res.status, json: await res.json().catch(() => null) }; } : null,
         embed: env.AI ? texts => env.AI.run(EMBED_MODEL, { text: texts }) : null,
         whisper: env.AI ? bytes => env.AI.run(WHISPER_MODEL, { audio: b64(bytes), task: "transcribe", vad_filter: true }) : null,
+        // The owner's alerts (the free weeks' monthly ceiling): a Discord or Slack webhook in ALERT_WEBHOOK_URL; none without it
+        alert: /^https:\/\/[^\s]+$/.test(String(env.ALERT_WEBHOOK_URL || "")) ? async text => { await fetch(env.ALERT_WEBHOOK_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: text, text }) }).catch(() => {}); } : null,
         defer: p => ctx.waitUntil(p.catch(() => {}))
       });
     } catch (e) {

@@ -182,7 +182,7 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
   const spendBefore = async (m, amount) => { const save = now; now -= 2 * 86400000; const r = await m.reserve(amount, {...lim, dayMicro: 9e6}); await m.settle(r.id, amount); now = save; };
   function harness(over = {}){
     const meters = new Map(), totals = new Map(), calls = [], counts = [];
-    const H = {calls, counts, deferred: [],
+    const H = {calls, counts, deferred: [], seenMap: new Map(),
       tier: "paid", user: {id: "0b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a5b", confirmed: true, anonymous: false},
       reply: req => ({content: [{type: "thinking", thinking: ""}, {type: "text", text: JSON.stringify({ok: 1})}], stop_reason: "end_turn", usage: {input_tokens: 1000, output_tokens: 200}}),
       count: () => 5000, now: () => now, age: 20};
@@ -190,6 +190,8 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     H.deps = {
       user: async t => t === "good" ? H.user : null,
       plan: async () => H.tier,
+      trialEnd: async () => H.trialEnd || "",
+      seen: d => { if (!H.seenMap.has(d)) H.seenMap.set(d, new P.Seen(mem())); return H.seenMap.get(d); },
       age: async () => H.age,
       meter: id => { if (!meters.has(id)) meters.set(id, new P.Meter(mem(), H.now)); return meters.get(id); },
       totals: d => { if (!totals.has(d)) totals.set(d, new P.Totals(mem())); return totals.get(d); }, totalsMap: totals,
@@ -411,7 +413,8 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
   const k = x.j.total.kinds.claude, c1 = P.costOf({input_tokens: 2000, cache_read_input_tokens: 5000, output_tokens: 900}), c2 = P.costOf({input_tokens: 1000, cache_creation_input_tokens: 3000, output_tokens: 200, server_tool_use: {web_search_requests: 1}});
   eq([x.s, k.jobs, k.input, k.cacheRead, k.cacheWrite, k.output, k.searches, k.unreported], [200, 2, 3000, 5000, 3000, 1100, 1, 0], "the owner sees every kind of token, and web searches, added up exactly");
   eq(k.cost, (c1 + c2) / 1e6, "and the cost, the same as what the students were charged (in dollars)");
-  eq(x.j.total.tasks, undefined, "the total has no per-job split; each day does");
+  eq(Object.keys(x.j.total.tasks).sort(), ["chat", "grade"], "the total has the per-job split too");
+  eq(x.j.total.tasks.chat.jobs + x.j.total.tasks.grade.jobs, 2, "the period's jobs by task add up to its jobs");
   eq(Object.keys(x.j.days[0].tasks).sort(), ["chat", "grade"], "each day shows cost by job");
   ok(!JSON.stringify([...H.deps.totalsMap.values()].map(t => t.s.m ? [...t.s.m.values()] : [])).includes("SECRET-STUDENT-ANSWER"), "nothing a student sent is stored in the totals");
   eq((await oget(H, "wrong-token-0123456789-abcdefgh")).s, 404, "a wrong owner token gets nothing (not even a hint the page exists)");
@@ -528,6 +531,105 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     ok(a === 15 && /\/rest\/v1\/rpc\/my_age$/.test(asked.u) && asked.o.headers.Authorization === "Bearer tok-a", "the age comes from my_age, asked with the student's own sign-in");
     eq(await P.ageOf("tok-b", ENV, async () => new Response("null", {status: 200}), 1), null, "no birthday: null");
     eq(await P.ageOf("tok-c", ENV, async () => { throw new Error("down"); }, 1), null, "can't ask: null (so the rules apply)");
+  }
+
+  /* The free weeks' taste (TRIAL_AI): a small daily allowance, front-loaded, kept per account and per device */
+  {
+    const TE = {...ENV, TRIAL_AI: "1"}, tc = P.trialConfig(TE), d0 = Date.UTC(2027, 0, 10, 12), DAY = 864e5;
+    const DEV = d => ({headers: {"X-Studyboard-Device": "device-" + d + "-abcdefghijklmnop"}});
+    // the plan: only the free weeks, and only with TRIAL_AI on
+    const fw = {plan: "free", source: "welcome", trial_until: new Date(d0 + 10 * DAY).toISOString()};
+    eq([P.tierOf(fw, d0), P.tierOf(fw, d0, {trial: true})], ["none", "trial"], "the free weeks get the taste only with TRIAL_AI on");
+    eq(P.tierOf({...fw, trial_until: new Date(d0 - DAY).toISOString()}, d0, {trial: true}), "none", "not once they've ended");
+    eq(P.tierOf({plan: "free", source: "code", trial_until: fw.trial_until}, d0, {trial: true}), "none", "a code's free month isn't the free weeks");
+    eq(P.tierOf({plan: "pro", pro_until: fw.trial_until, source: "welcome", trial_until: fw.trial_until}, d0, {trial: true}), "paid", "paying wins");
+    eq([P.trialConfig({}).on, P.trialConfig(TE).pool, P.trialConfig(TE).total], [false, 0, 0.09], "off unless TRIAL_AI is set; no shared ceiling unless set; 9 cents in all");
+    // the day's allowance: more on the first 3 days and the last 2
+    const endIn = days => new Date(d0 + days * DAY).toISOString();
+    eq([P.trialDayUsd(tc, endIn(13.9), d0), P.trialDayUsd(tc, endIn(11.5), d0), P.trialDayUsd(tc, endIn(7), d0), P.trialDayUsd(tc, endIn(1.5), d0), P.trialDayUsd(tc, endIn(-1), d0)],
+      [0.012, 0.012, 0.004, 0.008, 0], "1.2 cents on days 1 to 3, 0.4 in the middle, 0.8 on the last 2, nothing after");
+    const tl = P.trialLimits(tc, 0.012);
+    eq([tl.dayMicro, tl.capMicro], [12000, 88000], "today's allowance, and never more than the free weeks' total (the schedule's 8.8 cents, under the 9-cent cap)");
+    eq(P.trialLimits(P.trialConfig({...TE, TRIAL_TOTAL_USD: "0.05"}), 0.012).capMicro, 50000, "TRIAL_TOTAL_USD lowers the total");
+    ok(P.trialConfig({...TE, TRIAL_EARLY_USD: "9", TRIAL_TOTAL_USD: "40"}).early <= 0.05 && P.trialConfig({...TE, TRIAL_TOTAL_USD: "40"}).total <= 0.5, "a mistyped setting can't lift them far");
+    // the whole path: a free-weeks student
+    const small = {content: [{type: "thinking", thinking: ""}, {type: "text", text: JSON.stringify({ok: 1})}], stop_reason: "end_turn", usage: {input_tokens: 2000, output_tokens: 400}};
+    let clock = d0; const tick61 = () => (clock += 61000);   // a minute apart, so the 10-a-minute limit doesn't get in the way
+    const shared = (() => { const meters = new Map(), totals = new Map(), seenMap = new Map();
+      return {meters, totalsMap: totals, seenMap, meter: id => { if (!meters.has(id)) meters.set(id, new P.Meter(mem(), () => clock)); return meters.get(id); },
+        totals: d => { if (!totals.has(d)) totals.set(d, new P.Totals(mem())); return totals.get(d); }, seen: d => { if (!seenMap.has(d)) seenMap.set(d, new P.Seen(mem())); return seenMap.get(d); }}; })();
+    const student = (k, over = {}) => { const Hs = harness(Object.assign({tier: "trial", trialEnd: endIn(13.9), now: () => clock, reply: () => small, user: {id: `0b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a${String(k).padStart(2, "0")}`, confirmed: true, anonymous: false}}, over)); Object.assign(Hs.deps, {meter: shared.meter, totals: shared.totals, seen: shared.seen}); Hs.meterOf = () => shared.meter(Hs.user.id); return Hs; };
+    let H = student(1), x = await J(await call(H, job(), {env: TE, ...DEV("a")}));
+    eq([x.s, x.j.data], [200, {ok: 1}], "a free-weeks student gets an answer, from the same model as Pro");
+    eq(H.calls[0].model, "claude-haiku-5-5", "Haiku 5.5");
+    x = await J(await call(H, null, {path: "/v1/status", method: "GET", env: TE, ...DEV("a")}));
+    eq([x.j.on, x.j.tier, x.j.transcribe, x.j.youtube], [true, "trial", false, false], "status: on, as trial, without transcription or YouTube");
+    x = await J(await call(H, null, {path: "/v1/status", method: "GET", env: TE}));
+    eq([x.j.on, x.j.error], [false, "not_pro"], "without the app's device id (an older app): no free-weeks AI");
+    eq((await J(await call(H, job(), {env: TE}))).s, 403, "and no jobs");
+    for (const path of ["/v1/transcribe", "/v1/embed", "/v1/youtube"]) eq((await J(await call(H, {}, {path, env: TE, ...DEV("a")}))).j.error, "not_pro", `${path} stays Pro`);
+    // the day's allowance runs out (the next job's worst case is reserved first, so it's never passed)
+    let hit = null; for (let i = 0; i < 60 && !hit; i++) { tick61(); const r = await J(await call(H, job({task: "remote"}), {env: TE, ...DEV("a")})); if (r.s !== 200) hit = r; }
+    eq([hit && hit.s, hit && hit.j.error], [402, "today"], "then today's limit, the usual 'today' error");
+    ok((await H.meterOf().read()).daySpent <= 12000, "and the day's 1.2 cents is never passed");
+    // a second account on the same device shares the device's allowance
+    tick61(); const H2 = student(2);
+    x = await J(await call(H2, job({task: "remote"}), {env: TE, ...DEV("a")}));
+    eq([x.s, x.j.error], [402, "today"], "a new account on the same device gets nothing more today");
+    eq((await H2.meterOf().read()).daySpent, 0, "and its own allowance isn't touched (the reservation was given back)");
+    tick61(); x = await J(await call(H2, job({task: "remote"}), {env: TE, ...DEV("b")}));
+    eq(x.s, 200, "the same new account on another device has its own day");
+    // the device's free-weeks total, a month at most: accounts that keep starting new free weeks on one device get nothing past it
+    const devMeter = shared.meter(await P.deviceKey("device-c-abcdefghijklmnop"));
+    { const save = clock; clock -= 2 * DAY; const r0 = await devMeter.reserve(88000, {...P.trialLimits(tc, 0.05), dayMicro: 1e9}); await devMeter.settle(r0.id, 88000); clock = save; }
+    tick61(); x = await J(await call(student(3), job({task: "remote"}), {env: TE, ...DEV("c")}));
+    eq([x.s, x.j.error], [402, "device"], "a device that used its free weeks' total this month: 'device'");
+    // the stored device names are hashes, never the id the app sent
+    ok([...shared.meters.keys()].every(k => !/device-/.test(k)) && [...shared.meters.keys()].some(k => /^dev:[0-9a-f]{32}$/.test(k)), "devices are kept by hash only");
+    // the optional shared ceiling
+    const TP = {...TE, TRIAL_POOL_USD: "0.0015"};
+    // (its own meters, so the jobs above don't count against this test's tiny ceiling; the day's totals are shared)
+    const dpm = new Map(), dmeter = id => { if (!dpm.has(id)) dpm.set(id, new P.Meter(mem(), () => clock)); return dpm.get(id); };
+    let poolHit = null, served = 0;
+    for (let k = 10; k < 40 && !poolHit; k++) { tick61(); const Hk = student(k); Hk.deps.meter = dmeter; const r = await J(await call(Hk, job({task: "remote"}), {env: TP, ...DEV("p" + k)})); if (r.s === 200) served++; else if (r.j.error === "pool") poolHit = r; }
+    ok(served >= 1 && poolHit && poolHit.s === 402, "with TRIAL_POOL_USD set, a daily ceiling stops the free weeks for everyone once reached ('pool')");
+    ok((await dmeter(P.POOL_ID).read()).daySpent <= 1500, "and it's never passed");
+    // the free weeks' monthly ceiling, and the owner's alerts at 50%, 80% and 100% (once each a month)
+    {
+      const alerts = [], TM = {...TE, TRIAL_MONTH_USD: "0.003"};
+      const pm = new Map(), mk = k => { const Hm = student(k); Object.assign(Hm.deps, {totals: undefined, seen: undefined, meter: id => { const key = id === P.POOL_ID ? "pool" : id; if (!pm.has(key)) pm.set(key, new P.Meter(mem(), () => clock)); return pm.get(key); }, alert: async t => alerts.push(t)}); return Hm; };
+      let stop = null, ok200 = 0;
+      for (let k = 50; k < 80 && !stop; k++) { tick61(); const r = await J(await call(mk(k), job({task: "remote"}), {env: TM, ...DEV("m" + k)})); await new Promise(r2 => setTimeout(r2, 5)); if (r.s === 200) ok200++; else stop = r; }
+      eq([stop && stop.s, stop && stop.j.error], [402, "pool"], "past this month's free-weeks ceiling: 'pool', for every free-weeks student");
+      ok((await pm.get("pool").read()).monthSpent <= 3000, "and the month's ceiling is never passed");
+      await new Promise(r => setTimeout(r, 30));
+      ok(alerts.length === 3 && /50%/.test(alerts[0]) && /80%/.test(alerts[1]) && /reached this month's/.test(alerts[2]) && /Paid Pro isn't affected/.test(alerts[2]), "the owner is told at 50%, 80% and 100%, once each: " + JSON.stringify(alerts));
+      tick61(); await call(mk(90), job({task: "remote"}), {env: TM, ...DEV("m90")}); await new Promise(r => setTimeout(r, 30));
+      eq(alerts.length, 3, "and not again this month");
+      // paid Pro never touches it, even with the pool full
+      const Hp = harness({now: () => clock}), own = Hp.deps.meter; Hp.deps.meter = id => id === P.POOL_ID ? pm.get("pool") : own(id);
+      eq((await J(await call(Hp, job(), {env: TM}))).s, 200, "paid Pro is unaffected by the free weeks' ceiling");
+    }
+    // analytics: by group, students counted once a day, limits counted, nothing personal kept
+    await new Promise(r => setTimeout(r, 30));
+    const day = P.dayOf(d0), g = (await shared.totals(day).read()).groups.trial;
+    ok(g && g.students === 2 + served && g.limitHits >= 3 && g.poolFull === 1 && g.tasks.remote.jobs >= 1 && g.tasks.chat.jobs === 1, "the day's totals: trial students (once each), limits reached, the ceiling, jobs by task: " + JSON.stringify(g));
+    const stored = JSON.stringify([...shared.totalsMap.values()].map(t => [...t.s.m.entries()]));
+    ok(!/0b6f2a1c|device-|What is due/.test(stored), "the totals keep no student id, no device id and nothing sent");
+    const seenStore = shared.seenMap.get(day).s;
+    ok((await seenStore.getAlarm()) > 0 && !/0b6f2a1c/.test(JSON.stringify([...seenStore.m.entries()])), "the day's seen list is one-way hashes, set to delete itself");
+    // the same paid student twice in a day counts once
+    const Hr = harness({now: () => clock}); Object.assign(Hr.deps, {totals: shared.totals, seen: shared.seen});
+    await call(Hr, job()); tick61(); await call(Hr, job()); await new Promise(r => setTimeout(r, 30));
+    const gp = (await shared.totals(day).read()).groups.paid;
+    eq([gp.jobs, gp.students], [2, 1], "a paid student's two jobs count as one student");
+    // TRIAL_AI off: the free weeks are refused as before
+    H = harness({tier: "none"}); eq((await J(await call(H, job(), {env: ENV}))).j.error, "not_pro", "without TRIAL_AI the free weeks get nothing");
+    // the owner sees the groups
+    const OWN = {...TE, OWNER_TOKEN: "o".repeat(30)};
+    const res = await J(await P.handle(new Request("https://w.example/v1/owner/usage?days=3", {headers: {Authorization: "Bearer " + "o".repeat(30)}}), OWN, {...Hr.deps, now: () => clock}));
+    const tg = res.j.total.groups;
+    ok(tg && tg.trial.students === g.students && tg.trial.poolFull === 1 && tg.paid.students === 1 && typeof tg.trial.cost === "number" && tg.trial.tasks.remote, "the owner's summary: each group's students, limits, cost and tasks: " + JSON.stringify(tg));
   }
 
   console.log(`ai-pro: ${n} checks passed`);

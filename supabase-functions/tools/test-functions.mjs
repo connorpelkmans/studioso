@@ -521,9 +521,18 @@ await test("checkout: back to school while on free Pro (a campus card's month, t
   // lifetime codes and grants don't defer
   assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "code", promo_until: at(20), promo_lifetime: true })));
   assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "promo", grant_until: at(20), grant_lifetime: true })));
-  // outside a window, or on another plan: no lock-in (and the usual checkout trial rule)
+  // outside a window, or on another plan: no lock-in for a code's month (and the usual checkout trial rule)
   assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "code", promo_until: at(25) }, "yearly", { ...intro, yearlyIntroWindows: ["08-25..09-25"] })));
   assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "code", promo_until: at(25) }, "monthly")));
+  // the two free weeks, though: any plan, any time, starts now and is first charged when they end (never losing free days)
+  const far = { ...intro, yearlyIntroWindows: ["08-25..09-25"] };
+  for (const plan of ["monthly", "yearly"]) {
+    s = await run({ plan: "free", source: "welcome", trial_until: at(9) }, plan, far);
+    assert.equal(s["subscription_data[trial_end]"], sec(9), plan); assert.ok(!("discounts[0][coupon]" in s), plan); assert.ok(!("subscription_data[trial_period_days]" in s), plan);
+  }
+  // ended free weeks, or under 48 hours left: charged now
+  assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "welcome", trial_until: at(-2) }, "monthly", far)));
+  assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "welcome", trial_until: at(1) }, "monthly", far)));
 });
 await test("checkout: the yearly price and the coupon can come from studyboard_config.stripe_prices, ahead of the secrets", async () => {
   const pr = { trialDays: 7, checkoutTrialDays: 0, yearly: "$44.99", yearlyIntro: "$39.99", yearlyIntroWindows: ["01-05..02-05"] };

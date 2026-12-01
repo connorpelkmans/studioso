@@ -134,6 +134,14 @@ update public.studyboard_config set value = value || '{"yearly": "price_1UhcSCFT
 
 **Moving the windows:** change `yearlyIntroWindows` (month-day pairs; a window can run over New Year, e.g. `"12-20..01-10"`) and the dates on the website. **Ending the offer:** remove `yearlyIntro` (`value - 'yearlyIntro'`). `create-checkout` refuses a yearly checkout inside a window if the coupon secret is missing, so nobody is ever charged more than the app showed. `supabase-functions/tools/test-functions.mjs` and `tests/yearly-intro.e2e.js` check all of this.
 
+### The Two Free Weeks, Start to End
+
+1. **Sign up.** Once the email is confirmed, the account gets two free weeks of Pro (`plans_welcome_trial`: one per email, Gmail dots and +tags count as one, throwaway domains blocked). Storage, devices and group size stay at the free amounts the whole time (20 MB files, 20 MB synced data, 2 devices), so nothing has to be deleted when the weeks end.
+2. **AI during the free weeks.** With `TRIAL_AI` on (cloudflare/ai-pro, "The free weeks' taste"), they use a little Studyboard AI Pro each day and are **not** asked to download the on-device AI. With it off, the download is offered as before.
+3. **Subscribing early never costs free days.** Any plan bought on the website during the free weeks starts now and is first charged when they end (create-checkout `welcomeEnd`, at least 48 hours ahead); the Pro sheet says the date.
+4. **The last day:** a short note.
+5. **When they end:** one short popup that reads in a glance: that they used Studyboard AI Pro (about 10 times as much each week with Pro), three bars comparing the AIs, six Pro features with icons, the back-to-school or Just for You price when one is open, one line that everything they made stays, and the monthly and yearly price. Two buttons: **Get Pro**, or **Continue Without Pro**. On a computer that can run the free AI, the second opens a small popup offering Studyboard AI 16GB or 8GB (whichever fits), or no AI. The back-to-school popup doesn't show as well.
+
 ### Exam Day Forecast and the Free Plan's Offers
 
 - **Exam Day Forecast (Pro)**, in each exam's Prep Plan: "Today 43% → Exam day ~72%". The exam-day number is at the student's pace (today's readiness moved toward finishing the plan by the share of sessions done so far), or, before any session has come due, for doing every session. It uses the plan's own readiness math and never says more than 95%. One tip when finishing the plan would add 5 points or more, and the weakest topic with Teach It Back when one would still lag. Free accounts get one exam's forecast a term (Use My Free Forecast Here), and on every other exam see their own forecast with the exam-day number and the weakest topic blurred, and today's readiness clear (`src/js/97-examprep.js`, `forecastOf`).
