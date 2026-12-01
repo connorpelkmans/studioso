@@ -2003,6 +2003,9 @@ b.hc-ring.long > span:not(.pt-sr){font-size:.72em}
 .pr-more li::before{content:"";flex:none;width:5px;height:5px;border-radius:50%;background:var(--c);transform:translateY(-2px)}
 /* footer: Full Ranking and How This Is Ranked */
 .plan-foot{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:8px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+/* straight after the task list, its line sits as far below the last task as the lines between tasks do (the list's rows already
+   leave that space under their text; the 8px on top of it left a bigger gap under the last one) */
+.plan-list + .plan-foot{margin-top:0}
 /* the expand links wrap among themselves on the left; Take Today Off stays on the first line at the right */
 .plan-foot:has(> .pf-toggles){flex-wrap:nowrap;align-items:flex-start}
 .plan-foot > .pf-toggles{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;gap:2px 18px}
@@ -8192,6 +8195,9 @@ h2.sec.c2-bh{align-items:center}
 .card.has-tab{margin-top:10px;padding-top:0!important;overflow:visible;border-radius:16px!important;border-top-left-radius:16px!important}
 .card.has-tab > .card-course{position:static;display:block;max-width:none;height:auto;margin:0 -1px 0;padding:5px 12px 5px 60px;border-radius:15px 15px 0 0;text-align:right;color:#fff;font:800 .68rem/1.2 var(--display);letter-spacing:.05em;background:linear-gradient(120deg,color-mix(in srgb,var(--c) 88%,#000),color-mix(in srgb,var(--c) 74%,var(--surface)))}
 .card.has-tab{position:relative}
+/* a task with no course has no band on top, but sits like one that has: the same space above it (under the column's heading and
+   the card before) and the same rounded corners, the top left included */
+.col-list > .card:not(.has-tab){margin-top:10px;border-radius:16px}
 .card-ring{position:absolute;left:10px;top:8px;width:40px;height:40px;box-shadow:0 0 0 3px var(--surface),0 0 0 4.5px var(--c)}
 .card.has-tab > .card-title{padding-left:46px;margin-top:8px}
 .card.has-tab > .card-sub:first-of-type{padding-left:46px}
