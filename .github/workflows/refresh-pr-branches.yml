@@ -2,8 +2,8 @@
 # the others conflict on those generated lines. Whenever main changes, this merges main into each open pull request's branch
 # and rebuilds the generated files from the merged sources (scripts/refresh-pr-branches.sh). A real conflict in a source file
 # is left alone and shows in this run's summary.
-# Pushes made here use the workflow's own token, and GitHub doesn't start other workflows from those, so a refreshed pull
-# request's tests rerun on its next push (or from the Actions tab).
+# Pushes made here use the workflow's own token, and GitHub doesn't start other workflows from those, so this starts the Tests
+# workflow on each branch it pushed to: auto-merge waits for its "Lint and unit tests" check on the new commit.
 name: Refresh pull request branches
 
 on:
@@ -14,6 +14,7 @@ on:
 permissions:
   contents: write
   pull-requests: read
+  actions: write          # to start the tests on a branch it pushed to (its own pushes don't start them)
 
 concurrency:
   group: refresh-pr-branches
@@ -33,6 +34,7 @@ jobs:
       - name: Refresh every open pull request into main
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN_TESTS: tests.yml
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
