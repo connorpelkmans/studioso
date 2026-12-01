@@ -139,11 +139,56 @@
   const origMenu = menuSheet;
   menuSheet = function(){
     const old = dlg.open ? dlg.querySelector(".us") : null;
-    const prev = old ? {view: old.dataset.view, cat: old.dataset.cat, q: (old.querySelector(".us-q") || {}).value || "", top: (old.querySelector(".us-main") || {}).scrollTop || 0} : null;
-    const r = origMenu.apply(this, arguments);
+    const prev = old ? usState() : usRestore; usRestore = null;
+    usBuilding = true; let r;
+    try { r = origMenu.apply(this, arguments); } finally { usBuilding = false; }
     try { organize(prev); } catch (e) { console.warn("settings layout", e); }
+    if (prev && prev.act && !old) { const b = dlg.querySelector(`.us [data-act="${CSS.escape(prev.act)}"]`); if (b) try { b.focus({preventScroll: true}); } catch (e) {} }
     return r;
   };
+
+  /* Back to Settings. A sheet opened from a Settings row (Keyboard Shortcuts, Daily Goal, a backup...) used to take Settings' place, so Esc
+     or its X closed everything and Settings had to be found again. It now gets a Back arrow, and leaving it the way you leave a sheet
+     (Esc, its X, Done or Cancel, a tap outside, Back, or saving it) brings Settings back on the same section, scrolled where it was,
+     with the row you came from focused. A sheet that closes because its action went somewhere else (another page, another pop-up)
+     leaves Settings closed. A sheet opened from that sheet leads back to Settings too. */
+  // (many rows close Settings first and open their sheet a moment later: usRow remembers the row pressed, for up to a second)
+  let usFrom = null, usBuilding = false, usLeave = false, usRestore = null, usRow = null;
+  function usState(){
+    const w = dlg.open && dlg.querySelector(".us"); if (!w) return null;
+    const a = document.activeElement, row = a && w.contains(a) ? a.closest("[data-act]") : null;
+    return {cat: w.dataset.cat, view: w.dataset.view, q: (w.querySelector(".us-q") || {}).value || "", top: (w.querySelector(".us-main") || {}).scrollTop || 0, act: row ? row.dataset.act : ""};
+  }
+  const origOpen = openSheet;
+  openSheet = function(){
+    const was = dlg.open ? dlg.firstElementChild : null, row = !dlg.open && usRow && performance.now() - usRow.at < 1000 ? usRow.st : null;
+    const from = usBuilding ? null : usState() || row; usRow = null;
+    const chain = !from && !!usFrom && !!was && was === usFrom.node;
+    const r = origOpen.apply(this, arguments);
+    if (usBuilding || !(from || chain)) { usFrom = null; return r; }
+    usFrom = Object.assign({}, from || usFrom, {node: dlg.firstElementChild}); usLeave = false;
+    const hd = usFrom.node && usFrom.node.querySelector(".sheet-head, .g2-sheet-head");
+    if (hd && !hd.querySelector(".us-ret")) hd.insertAdjacentHTML("afterbegin", `<button type="button" class="icon-btn us-ret" aria-label="Back to Settings" title="Back to Settings">${BACK_IC}</button>`);
+    return r;
+  };
+  // how the sheet is being left: its own close and save buttons, Back, or Enter in its form
+  dlg.addEventListener("click", e => {
+    if (!e.target.closest) return;
+    const row = e.target.closest(".us-pane [data-act]");
+    if (row && !usBuilding) { const st = usState(); if (st) usRow = {st: Object.assign(st, {act: row.dataset.act}), at: performance.now()}; }
+    if (!usFrom) return;
+    if (e.target.closest(".us-ret")) { e.preventDefault(); e.stopPropagation(); usLeave = true; dlg.close(); return; }
+    if (e.target.closest('[data-act="close"], [data-submit]')) usLeave = true;
+  }, true);
+  dlg.addEventListener("keydown", e => { if (usFrom && e.key === "Enter" && e.target.closest && e.target.closest("form input")) usLeave = true; }, true);
+  // Esc and a tap outside are marked by keepAway (01-render.js), which its own close listener clears: this runs first (capture, on document)
+  document.addEventListener("close", e => {
+    if (e.target !== dlg || !usFrom) return;
+    const st = usFrom, leave = usLeave || keepAway, mine = dlg.contains(st.node);
+    usFrom = null; usLeave = false;
+    if (!leave || !mine) return;
+    setTimeout(() => { if (dlg.open || document.querySelector("dialog[open]")) return; usRestore = st; try { menuSheet(); } catch (x) { usRestore = null; console.warn(x); } }, 0);
+  }, true);
 
   function organize(prev){
     const sheet = dlg.querySelector(".sheet"), body = sheet && sheet.querySelector(".sheet-body"), list = body && body.querySelector(".menu-list");
