@@ -843,7 +843,7 @@
         // mirrored: the gap between the page's right edge and the menu
         const vr = v.getBoundingClientRect().right, artW = px * (e.r - e.l), mid = (vr + g.sideR) / 2;
         if (g.sideR - vr >= artW * 0.85) {
-          const x = Math.min(Math.floor(R), Math.round(mid - px * (e.l + e.r) / 2));
+          const x = Math.min(Math.floor(R), Math.round(mid - px * bodyMid(cur)));
           for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.r > vr + 2) out.splice(i, 1);
           if (x >= L && x <= R + 0.5) out.push({left: x, top: ground, kind: "ground", gap: true, score: -1000});
         }
@@ -851,7 +851,7 @@
         const vl = v.getBoundingClientRect().left, artW = px * (e.r - e.l), mid = (g.side + vl) / 2;
         // (a gap a few pixels narrower than the drawing still holds it, centred: it used to be squeezed against the menu instead)
         if (vl - g.side >= artW * 0.85) {
-          const x = Math.max(Math.ceil(L), Math.round(mid - px * (e.l + e.r) / 2));
+          const x = Math.max(Math.ceil(L), Math.round(mid - px * bodyMid(cur)));
           // any other spot in the gap, or half in it and half over the page's edge, gives way to the middle one
           for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.l < vl - 2) out.splice(i, 1);
           // its default home on every page: it's only passed over when something there is in the way
@@ -864,6 +864,26 @@
     const float = cur && cur.pose === "float";
     for (let y = Math.min(innerHeight - px - 16, rg.B), ky = 0; y >= Math.max(30, rg.T, lowT); y -= px * 0.8, ky++) for (let x = R - 2, kx = 0; x >= L; x -= px * 0.8, kx++) out.push({left: Math.round(x), top: Math.round(y), kind: "open", score: 320 + kx * 5 + ky * (float ? 5 : 12)});
     return out;
+  }
+  // Where the middle of its body is across its box (0.5 is the middle), without its accessories or the room kept around it: in the
+  // gap beside the side menu it's the body that's centred, so a pencil or a cape sticking out to one side doesn't push it over
+  const BODY_MID = {};
+  function bodyMid(c){
+    if (!c) return 0.5;
+    let m = BODY_MID[c.id];
+    if (m === undefined) {
+      m = 0.5;
+      try {
+        const host = document.createElement("div"); host.style.cssText = "position:fixed;left:-999px;top:0;width:120px;height:120px;visibility:hidden;pointer-events:none";
+        host.innerHTML = rigSvg(c, {}).replace(/<g class="cp-zs">[\s\S]*?<\/g>/, ""); document.body.appendChild(host);
+        let l = 1e9, r = -1e9;
+        host.querySelectorAll(".cp-p").forEach(g => { try { const b = g.getBBox(); if (b.width && b.height) { l = Math.min(l, b.x); r = Math.max(r, b.x + b.width); } } catch (e) {} });
+        host.remove();
+        if (r > l) m = Math.max(0.3, Math.min(0.7, (l + r) / 2 / VB));
+      } catch (e) {}
+      BODY_MID[c.id] = m;
+    }
+    return m;
   }
   // Round seats (the Companion tab's ring, the phone dock) centre the whole drawing, so a companion
   // that stands low in its picture is lifted until it sits level with the rest
@@ -897,8 +917,8 @@
       const v = g.sideNav && document.getElementById("view"), e = vext || measureArt() || DEF_ART;
       if (v) {
         const vr = v.getBoundingClientRect(), artW = px * (e.r - e.l);
-        if (!g.rtl && vr.left - g.side >= artW * 0.85) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(range(px).L, Math.round((g.side + vr.left) / 2 - px * (e.l + e.r) / 2)));
-        if (g.rtl && g.sideR - vr.right >= artW * 0.85) rg.R = Math.max(Math.min(rg.L, rg.R), Math.min(range(px).R, Math.round((vr.right + g.sideR) / 2 - px * (e.l + e.r) / 2)));
+        if (!g.rtl && vr.left - g.side >= artW * 0.85) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(range(px).L, Math.round((g.side + vr.left) / 2 - px * bodyMid(cur))));
+        if (g.rtl && g.sideR - vr.right >= artW * 0.85) rg.R = Math.max(Math.min(rg.L, rg.R), Math.min(range(px).R, Math.round((vr.right + g.sideR) / 2 - px * bodyMid(cur))));
       }
     } catch (err) {}
     return rg;
@@ -1212,7 +1232,9 @@
     placeT = setTimeout(() => {
       placeNow = false;
       passCacheReset(); const f = placeFresh; placeFresh = false; place(f);
-      if (f) { recheckT.forEach(clearTimeout); recheckT = [900, 2200].map(t => setTimeout(() => { if (!travelAnim && !press) { passCacheReset(); place(false); } }, t)); }
+      // a fresh choice is made again once the page has settled (the first one can come before the page is laid out, when the gap
+      // beside the side menu isn't measurable yet); a spot the student dropped it in is kept (choose1, userHold)
+      if (f) { recheckT.forEach(clearTimeout); recheckT = [900, 2200].map(t => setTimeout(() => { if (!travelAnim && !press && !throwAnim) { passCacheReset(); place(true); } }, t)); }
     }, ms == null ? 250 : ms);
   };
   // In its ring on the Companion page its layer is pinned to the page
@@ -2464,7 +2486,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     box.style.left = f1(x) + "px"; box.style.top = f1(y) + "px";
     try { act.stopAll(); } catch (err) {}
     hideBubble(); hold(1e6);
-    press.drag = {ox: e.clientX / z - x, oy: e.clientY / z - y, vx: 0, lx: e.clientX, raf: 0, ev: null, trail: [{t: performance.now(), x, y}]};
+    // held by the point first pressed (the pointer has moved a little by the time it counts as a drag)
+    press.drag = {ox: press.x / z - x, oy: press.y / z - y, vx: 0, lx: e.clientX, raf: 0, ev: null, trail: [{t: performance.now(), x, y}]};
     try { const hit = box.querySelector(".cp-hit"); if (hit && hit.setPointerCapture) hit.setPointerCapture(e.pointerId); } catch (err) {}
     box.classList.remove("cp-duck", "cp-plop"); box.classList.add("cp-drag");
     document.documentElement.classList.add("cp-grabbing"); document.documentElement.classList.remove("cp-hover");
@@ -2494,7 +2517,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   function flight(x, y, vx, vy, b){
     const pts = [], hits = []; let onFloor = false;
     for (let i = 0; i < 150; i++) {
-      vy += onFloor ? 0 : 1.25; vx *= onFloor ? 0.84 : 0.992;
+      vy += onFloor ? 0 : 1.3; vx *= onFloor ? 0.74 : 0.975;
       x += vx; y += vy;
       if (x < b.L) { x = b.L; vx = -vx * 0.55; hits.push({i, wall: true}); } else if (x > b.R) { x = b.R; vx = -vx * 0.55; hits.push({i, wall: true}); }
       if (y < b.T) { y = b.T; vy = -vy * 0.4; }
@@ -2516,8 +2539,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // the speed it was let go at (pixels a millisecond, over its last tenth of a second)
     const tr = d.trail || [], a0 = tr[0], a1 = tr[tr.length - 1], dt = a0 && a1 ? Math.max(16, a1.t - a0.t) : 1e9;
     let vx = a0 && performance.now() - a1.t < 90 ? (a1.x - a0.x) / dt : 0, vy = a0 && performance.now() - a1.t < 90 ? (a1.y - a0.y) / dt : 0;
-    const sp = Math.hypot(vx, vy), cap = 3.2; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; }
-    const thrown = sp > 0.45 && !still() && !document.hidden && !!box.animate;
+    // it's heavier than the pointer: a throw takes a quick flick, and it keeps only part of the hand's speed (at most a modest top speed)
+    const sp = Math.hypot(vx, vy), keep = 0.5, cap = 1.6;
+    vx *= keep; vy *= keep; { const s2 = sp * keep; if (s2 > cap) { vx *= cap / s2; vy *= cap / s2; } }
+    const thrown = sp > 0.9 && !still() && !document.hidden && !!box.animate;
     box.classList.remove("cp-drag"); box.style.removeProperty("--cp-tilt");
     let x, y, ms, frames = null, path = null;
     if (thrown) {
@@ -2697,6 +2722,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   hook("boot", () => setTimeout(revokeUnbought, 4000));
   hook("render", () => { if (cfg().earned) setTimeout(revokeUnbought, 2000); });
+  // once the page has settled after opening, it takes its default spot (the first placement can come before the page is laid out)
+  // (straight there, without walking: it's only just appeared)
+  hook("boot", () => { setTimeout(() => { if (!box || userHold || press || travelAnim || throwAnim) return; try { passCacheReset(); homeSig = ""; place(true); fitHitSoon(); } catch (e) { console.warn("companion", e); } }, 900); });
   hook("boot", () => { lastTab = ui.tab; refresh(0); BR.knownTasks = new Set(Object.keys(state.tasks || {})); BR.doneIds = new Set(Object.values(state.tasks || {}).filter(t => t && t.status === "done").map(t => t.id)); });
   hook("plan-changed", () => { curSig = ""; refresh(0); });
   hook("stats-focus", () => later(checkUnlocks, 2500));
