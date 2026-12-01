@@ -72,6 +72,11 @@ export default {
         whisper: env.AI ? bytes => env.AI.run(WHISPER_MODEL, { audio: b64(bytes), task: "transcribe", vad_filter: true }) : null,
         // The owner's alerts (the free weeks' monthly ceiling): a Discord or Slack webhook in ALERT_WEBHOOK_URL; none without it
         alert: /^https:\/\/[^\s]+$/.test(String(env.ALERT_WEBHOOK_URL || "")) ? async text => { await fetch(env.ALERT_WEBHOOK_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: text, text }) }).catch(() => {}); } : null,
+        // Cloudflare Turnstile: is this token from a real person on Studyboard's page (human.html on studyboardapp.com)?
+        human: env.TURNSTILE_SECRET ? async (token, ip) => {
+          const f = new FormData(); f.append("secret", env.TURNSTILE_SECRET); f.append("response", String(token).slice(0, 2048)); if (ip) f.append("remoteip", ip);
+          try { const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: f }); const j = await r.json(); return !!j.success && (!j.hostname || /(^|\.)studyboardapp\.com$/.test(j.hostname) || j.hostname === "localhost"); } catch (e) { return false; }
+        } : null,
         defer: p => ctx.waitUntil(p.catch(() => {}))
       });
     } catch (e) {

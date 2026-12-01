@@ -198,6 +198,9 @@ await test("stripe: status mapping (trialing/active/past_due grace, canceled, un
     return applied[0];
   };
   assert.equal((await run("trialing", { trial_end: S + 86400 })).state, "active");
+  // not charged yet (a locked-in offer): Pro, but no Studyboard AI Pro until the first payment, so subscribe-and-cancel gets no free AI
+  const tr = await run("trialing", { trial_end: S + 86400 }); assert.equal(tr.ai, false, "trialing: Studyboard AI Pro waits for the first payment");
+  assert.equal((await run("active")).ai, true, "active: Studyboard AI Pro included");
   assert.equal((await run("active")).state, "active");
   assert.equal((await run("active", { cancel_at_period_end: true })).will_renew, false);
   const pd = await run("past_due"); assert.equal(pd.state, "active"); assert.equal(pd.pro_until, new Date(NOW + 4 * 86400e3).toISOString());
@@ -208,6 +211,10 @@ await test("stripe: invoice.paid extends; refunds and disputes revoke; won dispu
   let { deps, applied } = whDeps();
   await wh.handle(await stripeReq({ id: "evt_i", type: "invoice.paid", created: S, data: { object: { customer: "cus_1", subscription: "sub_1", lines: { data: [{ period: { end: S + 10 * 86400 } }] } } } }), deps);
   assert.equal(applied[0].state, "extend");
+  assert.equal(applied[0].ai, undefined, "a $0 invoice (a period not charged yet) leaves Studyboard AI Pro as it is");
+  ({ deps, applied } = whDeps());
+  await wh.handle(await stripeReq({ id: "evt_ip", type: "invoice.paid", created: S, data: { object: { customer: "cus_1", subscription: "sub_1", amount_paid: 4499, lines: { data: [{ period: { end: S + 10 * 86400 } }] } } } }), deps);
+  assert.equal(applied[0].ai, true, "the first real payment turns Studyboard AI Pro on");
   ({ deps, applied } = whDeps());
   await wh.handle(await stripeReq({ id: "evt_i2", type: "invoice.paid", created: S, data: { object: { customer: "cus_1", lines: { data: [{ period: { end: S + 10 * 86400 } }] } } } }), deps);
   assert.equal(applied.length, 0);
@@ -511,8 +518,8 @@ await test("checkout: back to school while on free Pro (a campus card's month, t
   // a one-month code redeemed recently: the free month runs past the window, and billing waits for it
   let s = await run({ plan: "free", source: "code", promo_until: at(25) });
   assert.equal(s["subscription_data[trial_end]"], sec(25)); assert.equal(s["discounts[0][coupon]"], "YEAR1_INTRO"); assert.ok(!("subscription_data[trial_period_days]" in s), "one or the other, never both");
-  // the free weeks, and a grant: the same
-  assert.equal((await run({ plan: "pro", source: "welcome", trial_until: at(9) }))["subscription_data[trial_end]"], sec(9));
+  // a grant: the same. The two free weeks: no (buying Pro during them starts it, and its payment, now)
+  assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "welcome", trial_until: at(9) })));
   assert.equal((await run({ plan: "free", source: "promo", grant_until: at(40) }))["subscription_data[trial_end]"], sec(40));
   // the latest of them wins
   assert.equal((await run({ plan: "pro", source: "welcome", trial_until: at(5), promo_until: at(30) }))["subscription_data[trial_end]"], sec(30));
@@ -524,15 +531,9 @@ await test("checkout: back to school while on free Pro (a campus card's month, t
   // outside a window, or on another plan: no lock-in for a code's month (and the usual checkout trial rule)
   assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "code", promo_until: at(25) }, "yearly", { ...intro, yearlyIntroWindows: ["08-25..09-25"] })));
   assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "code", promo_until: at(25) }, "monthly")));
-  // the two free weeks, though: any plan, any time, starts now and is first charged when they end (never losing free days)
+  // the two free weeks, outside a window, on any plan: charged now
   const far = { ...intro, yearlyIntroWindows: ["08-25..09-25"] };
-  for (const plan of ["monthly", "yearly"]) {
-    s = await run({ plan: "free", source: "welcome", trial_until: at(9) }, plan, far);
-    assert.equal(s["subscription_data[trial_end]"], sec(9), plan); assert.ok(!("discounts[0][coupon]" in s), plan); assert.ok(!("subscription_data[trial_period_days]" in s), plan);
-  }
-  // ended free weeks, or under 48 hours left: charged now
-  assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "welcome", trial_until: at(-2) }, "monthly", far)));
-  assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "welcome", trial_until: at(1) }, "monthly", far)));
+  for (const plan of ["monthly", "yearly"]) assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "welcome", trial_until: at(9) }, plan, far)), plan);
 });
 await test("checkout: the yearly price and the coupon can come from studyboard_config.stripe_prices, ahead of the secrets", async () => {
   const pr = { trialDays: 7, checkoutTrialDays: 0, yearly: "$44.99", yearlyIntro: "$39.99", yearlyIntroWindows: ["01-05..02-05"] };

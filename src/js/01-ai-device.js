@@ -15,10 +15,10 @@ const devOpts = img => ({expectedInputs: [{type: "text", languages: devLangs()}]
 const devBrowser = () => { try { const b = navigator.userAgentData && navigator.userAgentData.brands; if (b && b.some(x => /Microsoft Edge/i.test(x.brand))) return "Edge"; } catch (e) {} return /\bEdg\//.test(navigator.userAgent || "") ? "Edge" : "Chrome"; };
 // the exact model, for AI Features ("which AI am I using?")
 const devModel = () => DEVAI.kind === "litert" ? "Google's Gemma 4 E4B" : DEVAI.kind === "webllm" ? (/gemma-4-E2B/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 4 E2B" : /gemma3-1b/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 3 1B" : "Google's Gemma") : DEVAI.kind === "apple" ? "Apple's on-device model" : DEVAI.kind ? (devBrowser() === "Edge" ? "Microsoft's Phi-4-mini" : "Google's Gemini Nano") : "";
-// the name students see: Studyboard AI 16GB (Gemma 4 E4B), Studyboard AI 8GB (Chrome's or Edge's built-in AI, or Gemma 4 E2B),
+// the name students see: Studyboard AI Free 16GB (Gemma 4 E4B), Studyboard AI Free 8GB (Chrome's or Edge's built-in AI, or Gemma 4 E2B),
 // Studyboard AI Lite (Gemma 3 1B, for less memory), Apple Intelligence in the iPhone app
 const devTier = () => DEVAI.kind === "litert" ? "16" : DEVAI.kind === "webllm" && /gemma3-1b/i.test((DEVAI.web || {}).id || "") ? "lite" : DEVAI.kind && DEVAI.kind !== "apple" ? "8" : "";
-const devLabel = () => DEVAI.kind === "apple" ? "Apple Intelligence" : ({"16": "Studyboard AI 16GB", "8": "Studyboard AI 8GB", lite: "Studyboard AI Lite"})[devTier()] || "Studyboard AI";
+const devLabel = () => DEVAI.kind === "apple" ? "Apple Intelligence" : ({"16": "Studyboard AI Free 16GB", "8": "Studyboard AI Free 8GB", lite: "Studyboard AI Free Lite"})[devTier()] || "Studyboard AI Free";
 // Phones and tablets: only the small model, and only with enough memory. An iPhone's browser doesn't say how much it has (and the
 // iPhone app uses Apple's own AI), so Safari on an iPhone gets none; an iPad gets the small one
 const devPhone = () => { try { if (navigator.userAgentData && navigator.userAgentData.mobile) return true; } catch (e) {} return /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent || ""); };
@@ -723,7 +723,7 @@ function aiReadyWhich(){
   try {
     if (!devAllowed() || (devLs.get(AI_READY_ASKED) && !aiReadyWhich.again) || (window.__SB_TEST && !window.__SB_AI_READY_TEST)) return null;
     // (not with a key or Studyboard AI Pro: those don't need anything downloaded)
-    const c = aiCfg(); if (c.provider !== "device" && c.key) return null;
+    const c = aiCfg(); if (c.provider !== "device" && c.key && !(aiReadyWhich.end && c.provider === "studyboard")) return null;
   } catch (e) { return null; }
   // (an AI already on this computer, found by its files: nothing to get ready here; the stronger one stays on offer in AI Features)
   if (DEVAI.status === "available" || DEVAI.e4b === "ready" || DEVAI.e4b === "downloading") return null;
@@ -1020,4 +1020,6 @@ hook("act", act => {
 });
 if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o)};
 // (tests only: the free weeks' deferral of the download, tests/trial-end.e2e.js)
-if (window.__SB_TEST) window.__SB_AITASTE = {ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI};
+if (window.__SB_TEST) window.__SB_AITASTE = {human: () => aiHumanToken(), notes16: () => aiNotes16Sheet(), weak: () => aiDevWeak(), review: r => aiReviewSheet(r, {sources: ["Lecture 5.pdf"], courseId: ""}), consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState(), cfg: () => { const c = aiCfg(); return {p: c.provider, key: !!c.key, gem: !!(c.keys && c.keys.gemini)}; }};
+// (tests only: the texts that used to point students to a Gemini key, tests/ai-gemini-adults.e2e.js)
+if (window.__SB_TEST) window.__SB_GEMTEXT = () => [aiRow(), JSON.stringify(aiProWords()), aiAdult() ? "adult-gemini-offered" : ""].join(" | ");

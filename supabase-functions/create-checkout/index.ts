@@ -226,13 +226,12 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     const intro = inWindow || codeOffer;
     const introCoupon = intro ? (COUPON_ID.test(String(sp.yearly_intro_coupon || "")) ? String(sp.yearly_intro_coupon) : d.env("STRIPE_COUPON_YEARLY_INTRO")) : "";
     if (intro && !COUPON_ID.test(introCoupon)) throw new Error("the back-to-school offer is on but STRIPE_COUPON_YEARLY_INTRO is not set");   // never charge more than the app showed
-    // Locking in the offer while on free Pro (the two free weeks, a code such as a campus card's free month, or a grant): the
+    // Locking in the offer while on free Pro (a code such as a campus card's free month, or a grant): the
     // first charge waits until that free Pro ends (a Stripe trial to that moment), so nobody loses free days by taking the
     // offer before the window closes. Stripe needs at least 48 hours; lifetime codes and grants don't defer. The app says so
     // (10-plan.js freeUntil). The coupon is "$5 off for 11 months", so it covers the first charge whenever it comes, never a renewal.
-    // The two free weeks, on any plan and at any time: subscribing before they end never loses free days (the app says the date)
-    const welcomeEnd = ent && ent.source === "welcome" ? Date.parse(String(ent.trial_until || "")) || 0 : 0;
-    const freeEnd = inWindow && ent && !ent.promo_lifetime && !ent.grant_lifetime ? Math.max(welcomeEnd, ...[ent.trial_until, ent.promo_until, ent.grant_until].map((v: unknown) => Date.parse(String(v || "")) || 0)) : welcomeEnd;
+    // Not the two free weeks: buying Pro during them starts Pro, and its payment, right away (the app's freeUntil says the same)
+    const freeEnd = inWindow && ent && !ent.promo_lifetime && !ent.grant_lifetime ? Math.max(0, ...[ent.source === "welcome" ? "" : ent.trial_until, ent.promo_until, ent.grant_until].map((v: unknown) => Date.parse(String(v || "")) || 0)) : 0;
     const lockIn = freeEnd > d.now() + 48 * 3600_000 && freeEnd < d.now() + 700 * 86400_000 ? Math.floor(freeEnd / 1000) : 0;
     const session = await stripe(d, "checkout/sessions", {
       mode: "subscription",

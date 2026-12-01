@@ -35,6 +35,12 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
     await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const q = document.getElementById("qod"); if (q) q.remove(); });
     return {ctx, page};
   };
+  // every element matching sel is one line and inside its box (the popup, the card or the sheet)
+  const oneLine = (page, sel) => page.evaluate(sel => [...document.querySelectorAll(sel)].filter(e => e.offsetParent).map(e => {
+    const r = e.getBoundingClientRect(), cs = getComputedStyle(e), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.35;
+    const box = e.closest(".qod, .ai-tiers, .sheet, .to-opt, .te-dev") || document.body, b = box.getBoundingClientRect();
+    return {t: e.textContent.trim(), ok: r.height <= lh * 1.5 && r.right <= b.right + 1 && r.left >= b.left - 1};
+  }), sel);
   const popText = page => page.evaluate(() => { const q = document.querySelector("#qod.te-pop"); return q ? q.innerText.replace(/\s+/g, " ") : ""; });
   try {
     // ended 2 days ago, had the taste, outside a window
@@ -53,6 +59,7 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(btns.join("|") === "Continue Without Pro|Get Pro", "two buttons: " + btns.join(" | "));
       ok((await page.textContent("#qod .te-pro-btn")).includes("$4.99/month or $44.99/year"), "Get Pro says the monthly price too");
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "nothing scrolls sideways");
+      { const L = await oneLine(page, "#qod .te-name"); ok(L.length === 3 && L.every(x => x.ok) && L[0].t.startsWith("Studyboard AI Free 8GB") && L[1].t.startsWith("Studyboard AI Free 16GB"), `${W}px: the AI names (Studyboard AI Free 8GB, Free 16GB, Pro) are each on one line: ` + JSON.stringify(L)); }
       if (SHOTS) {
         await page.screenshot({path: path.join(SHOTS, `trial-end-${W}${dark ? "-dark" : ""}.png`)});
         await page.evaluate(() => { const q = document.querySelector("#qod .qod"); q.scrollTop = q.scrollHeight; }); await page.waitForTimeout(150);
@@ -64,7 +71,8 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       if (mobile) ok(!t2 && await page.locator("#qod").count() === 0, "on a phone: Continue Without Pro just closes");
       else {
         const b2 = await page.$$eval("#qod .te-foot .btn b", b => b.map(x => x.textContent));
-        ok(/Want Free AI on This Computer\?/.test(t2) && /~75%/.test(t2) && b2.join("|") === "Continue Without AI|Download Studyboard AI 16GB", "then: the free AI on this computer, or no AI: " + b2.join(" | "));
+        ok(/Want Free AI on This Computer\?/.test(t2) && /~75%/.test(t2) && b2.join("|") === "Continue Without AI|Download It", "then: the free AI on this computer, or no AI: " + b2.join(" | "));
+        { const L = await oneLine(page, "#qod .te-dev-top > b, #qod .te-foot .btn b"); ok(L.length >= 3 && L.every(x => x.ok) && L[0].t === "Studyboard AI Free 16GB", "the free AI's name and the buttons are each on one line: " + JSON.stringify(L)); }
         if (SHOTS) await page.screenshot({path: path.join(SHOTS, `trial-end-ai-${W}${dark ? "-dark" : ""}.png`)});
         await page.click('#qod [data-te2="none"]'); await page.waitForTimeout(400);
         ok(await page.locator("#qod").count() === 0 && await page.evaluate(() => localStorage.getItem("studyboard:aiReadyAsked") === "no"), "Continue Without AI closes it, and the first AI button won't ask again");
@@ -107,19 +115,95 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(await page.evaluate(() => __SB_AITASTE.ahead() && !__SB_AITASTE.which()), "on the free weeks, before the AI server answers: the taste is ahead (no download prompt)");
       await page.evaluate(UID => localStorage.setItem("studyboard:aiPro", JSON.stringify({uid: UID, at: Date.now(), on: true, tier: "trial", tasted: true})), UID);
       ok(await page.evaluate(() => __SB_AITASTE.ahead() && __SB_AITASTE.provider() === "studyboard" && !__SB_AITASTE.which()), "with the taste on: Studyboard AI Pro, nothing to download");
+      ok(await page.evaluate(() => { __SB_AITASTE.consent("studyboard"); const a = __SB_AITASTE.auto(); return !a.on && a.reason === "trial"; }), "the free weeks: no automatic AI; Today's Plan uses the app's own ranking");
       await page.evaluate(UID => localStorage.setItem("studyboard:aiPro", JSON.stringify({uid: UID, at: Date.now(), on: false, tier: ""})), UID);
       ok(await page.evaluate(() => !__SB_AITASTE.ahead() && (__SB_AITASTE.which() || {}).kind === "e4b"), "with the taste off on the server: the download is offered as before");
       await ctx.close();
     }
-    // subscribing during the free weeks: nothing to pay until they end, on any plan (create-checkout welcomeEnd)
+    // buying Pro during the free weeks: it starts, and its payment, right away (no "charged later")
     {
-      const until = Date.now() + 6 * 864e5, day = new Date(until).toLocaleDateString("en-US", {month: "short", day: "numeric"});
-      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W: 390, trialUntil: until, ai: null});
+      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W: 390, trialUntil: Date.now() + 6 * 864e5, ai: null});
       await page.evaluate(() => StudyboardPlan.openSheet("")); await page.waitForSelector(".plan-sheet .plan-prices");
-      const s1 = await page.evaluate(() => ({keep: (document.querySelector(".plan-keep") || {}).textContent || "", go: document.querySelector(".plan-go").textContent, legal: document.querySelector("#planLegal").textContent}));
-      ok(s1.keep.includes(`Nothing to pay until ${day}, when they end`) && s1.go.includes(`charged ${day}`) && s1.legal.includes(`first charged on ${day}, when your free weeks end`), "on the free weeks: the Pro sheet says nothing is charged until they end: " + s1.go);
-      await page.click('.plan-price[data-id="monthly"]');
-      const g2 = await page.textContent(".plan-go"); ok(g2.includes(`Monthly, $4.99, charged ${day}`), "monthly too: " + g2);
+      const s1 = await page.evaluate(() => ({keep: !!document.querySelector(".plan-keep"), go: document.querySelector(".plan-go").textContent, legal: document.querySelector("#planLegal").textContent}));
+      ok(!s1.keep && !/charged/.test(s1.go) && !/first charged/.test(s1.legal), "on the free weeks: the Pro sheet doesn't defer the payment: " + s1.go);
+      ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
+      await ctx.close();
+    }
+    // the free weeks' AI runs out for the first time: one friendly popup with Pro or the free AI here; once only
+    for (const [W, H, dark, mobile] of [[1280, 900, false, false], [390, 844, false, true], [390, 844, true, true]]) {
+      const until = Date.now() + 6 * 864e5, day = new Date(until).toLocaleDateString("en-US", {month: "short", day: "numeric"});
+      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W, H, dark, mobile, trialUntil: until, ai: {on: true, tier: "trial", tasted: true}});
+      if (!mobile) await page.evaluate(() => { window.__SB_AI_READY_TEST = window.__SB_DEVICE_AI_TEST = true; __SB_AITASTE.dev.e4b = "eligible"; });
+      ok(await page.evaluate(() => __SB_AITASTE.out("today")), `${W}px: the first time today's free AI runs out, the popup shows`);
+      await page.waitForSelector("#qod.to-pop.in"); await page.waitForTimeout(300);
+      const t = await page.evaluate(() => document.querySelector("#qod").innerText.replace(/\s+/g, " "));
+      ok(/That's Today's Free AI/.test(t) && /More comes tomorrow/.test(t) && /About 10× as much Studyboard AI Pro every week/.test(t) && /starting right away/.test(t) && !/payment/.test(t), "it says more comes tomorrow, and Pro's 10× with nothing to pay until the free weeks end: " + t);
+      ok(mobile ? !/Studyboard AI Free/.test(t) : /Studyboard AI Free 16GB/.test(t) && /~75%/.test(t), mobile ? "on a phone: no download" : "on a laptop that can run it: the 16GB download");
+      ok(/Wait for Tomorrow/.test(t), "and a gentle way out");
+      { const L = await oneLine(page, "#qod .to-t > b"); ok(L.length >= 1 && L.every(x => x.ok), `${W}px: the option titles are each on one line: ` + JSON.stringify(L)); }
+      if (SHOTS) await page.screenshot({path: path.join(SHOTS, `trial-out-${W}${dark ? "-dark" : ""}.png`)});
+      await page.click('#qod [data-to="no"]'); await page.waitForTimeout(400);
+      ok(!(await page.evaluate(() => __SB_AITASTE.out("today"))), "only the first time");
+      await page.evaluate(() => __SB_TRIALNOTE("today")); await page.waitForTimeout(300);
+      const note = await page.evaluate(() => { const t = document.querySelector(".toast.show, #toast.show"); return t ? t.innerText.replace(/\s+/g, " ") : ""; });
+      ok(/That's today's free AI/.test(note) && /See Pro/.test(note) && await page.locator("#qod").count() === 0, "after that: just a note at the bottom, with See Pro: " + note);
+      if (SHOTS && mobile && !dark) await page.screenshot({path: path.join(SHOTS, "trial-out-note-390.png")});
+      if (!mobile) {
+        // once the free AI here is ready, it takes over while Studyboard AI Pro is out for the day
+        await page.evaluate(() => { __SB_AITASTE.set({error: "today"}); __SB_AITASTE.dev.status = "available"; __SB_AITASTE.dev.kind = "chrome"; });
+        ok(await page.evaluate(() => __SB_AITASTE.provider()) === "device", "used up today, with the free AI here ready: it takes over");
+        // the next day (UTC, as the server counts): Studyboard AI Pro again, until that day's share runs out
+        await page.evaluate(() => { const k = "studyboard:aiPro", t = JSON.parse(localStorage.getItem(k)); t.outDay = new Date(Date.now() - 864e5).toISOString().slice(0, 10); localStorage.setItem(k, JSON.stringify(t)); });
+        ok(await page.evaluate(() => __SB_AITASTE.provider()) === "studyboard", "the next day: Studyboard AI Pro again");
+      }
+      ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
+      await ctx.close();
+    }
+    // not on the first days either (automatic AI starts with Pro)
+    {
+      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W: 390, trialUntil: Date.now() + 13.5 * 864e5, ai: {on: true, tier: "trial", tasted: true}});
+      ok(await page.evaluate(() => { __SB_AITASTE.consent("studyboard"); const a = __SB_AITASTE.auto(); return !a.on && a.reason === "trial"; }), "day 1: no automatic AI either");
+      await ctx.close();
+    }
+    // the AI levels card in AI Features, and the trial-end popup, on the smallest phones too
+    for (const [W, mobile] of [[320, true], [390, true], [1280, false]]) {
+      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W, H: 800, mobile, trialUntil: Date.now() - 864e5, ai: {on: false, tier: "", tasted: true}});
+      await page.evaluate(() => { const d = __SB_AITASTE.dev; d.e4bNo = true; d.e4bNoWhy = "This device can't run it."; });
+      await page.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-setup"; document.body.appendChild(x); x.click(); x.remove(); }); await page.waitForTimeout(600);
+      const L = await oneLine(page, "dialog[open] .ai-tier-top > b");
+      ok(L.length === 3 && L.every(x => x.ok) && L[0].t === "Studyboard AI Free 8GB" && L[1].t === "Studyboard AI Free 16GB", `${W}px AI Features: each AI's name on one line, even with "Unavailable on Your Device": ` + JSON.stringify(L));
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${W}px AI Features: nothing scrolls sideways`);
+      ok(await page.evaluate(() => [...document.querySelectorAll("dialog[open] .ai-tier-top")].every(top => { const b = top.querySelector(":scope > b").getBoundingClientRect(), p = top.querySelector(".ai-tier-pct").getBoundingClientRect(); return Math.abs((b.top + b.bottom) / 2 - (p.top + p.bottom) / 2) < 8; })), `${W}px AI Features: each percentage sits on its name's line`);
+      if (SHOTS) { await page.evaluate(() => { const c = document.querySelector("dialog[open] .ai-tiers"); if (c) c.scrollIntoView({block: "center"}); }); await page.waitForTimeout(150); await page.screenshot({path: path.join(SHOTS, `ai-levels-${W}.png`)}); }
+      await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+      if (W === 320) {
+        await page.evaluate(() => StudyboardPlan.trialEnded()); await page.waitForSelector("#qod.te-pop.in"); await page.waitForTimeout(400);
+        const B = await oneLine(page, "#qod .te-name");
+        ok(B.length === 3 && B.every(x => x.ok), "320px trial-end popup: the AI names are each on one line: " + JSON.stringify(B));
+        ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "320px trial-end popup: nothing scrolls sideways");
+        if (SHOTS) await page.screenshot({path: path.join(SHOTS, "trial-end-320.png")});
+      }
+      ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
+      await ctx.close();
+    }
+    // Cards from notes on the free AI: not on the 8GB one (it says why, and Pro is the way); the 16GB one's are a Free AI Draft
+    for (const [W, mobile, dark] of [[1280, false, false], [390, true, false], [390, true, true]]) {
+      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W, H: 844, mobile, dark, trialUntil: Date.now() - 30 * 864e5, ai: {on: false, tier: ""}});
+      await page.evaluate(() => { window.__SB_DEVICE_AI_TEST = true; const d = __SB_AITASTE.dev; d.kind = "chrome"; d.status = "available"; });
+      ok(await page.evaluate(() => __SB_AITASTE.weak()), `${W}px: on Studyboard AI Free 8GB`);
+      await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-ai"; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForTimeout(500);
+      const t = await page.evaluate(() => (document.querySelector("dialog[open] .ai-n16") || {}).innerText || "");
+      ok(/Cards From Your Notes/i.test(t) && /only about half of them right/.test(t) && /about 99%/.test(t) && !/Choose Files/.test(t), `${W}px: making cards from notes on the 8GB AI explains why, and offers Pro: ` + t.slice(0, 160));
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${W}px: nothing scrolls sideways`);
+      if (SHOTS) await page.screenshot({path: path.join(SHOTS, `notes16-${W}${dark ? "-dark" : ""}.png`)});
+      await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+      // the 16GB AI: allowed, and what it made is a Free AI Draft
+      await page.evaluate(() => { const d = __SB_AITASTE.dev; d.kind = "litert"; });
+      ok(await page.evaluate(() => !__SB_AITASTE.weak()), `${W}px: Studyboard AI Free 16GB makes them`);
+      await page.evaluate(() => __SB_AITASTE.review({cards: [{front: "What does mitochondria produce?", back: "ATP, the cell's energy, through cellular respiration."}, {front: "Where does glycolysis happen?", back: "In the cytoplasm."}], questions: [], cases: [], draft: true, notes: []})); await page.waitForTimeout(400);
+      const d = await page.evaluate(() => (document.querySelector("dialog[open] .ai-draft") || {}).innerText || "");
+      ok(/Free AI Draft/i.test(d) && /Give these a quick look before you study/.test(d) && /Studyboard AI Pro makes them from your notes at about 99%/.test(d) && /See Pro/.test(d), `${W}px: the 16GB AI's cards are labelled a Free AI Draft, with Pro's 99%: ` + d);
+      if (SHOTS) await page.screenshot({path: path.join(SHOTS, `draft-${W}${dark ? "-dark" : ""}.png`)});
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
