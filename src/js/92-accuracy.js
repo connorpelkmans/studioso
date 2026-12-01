@@ -294,8 +294,11 @@ function logTime(id, min, kind, label, at, day){
   if (!t || !(min > 0)) return false;
   const n = addWork(clone(t), min, kind === "focus" ? "focus" : "log", day || (at ? isoDay(at) : ""), at);
   // time you type in counts toward the day's study time, like a focus session (a focus session is already counted)
-  if (kind !== "focus") { try { SBSTATS.addFocus(min, "log", false, day || (at ? isoDay(at) : "")); } catch (e) {} }
-  applyChanges([{kind: "task", id, after: n}], label || tr("acc.loggedToast", "Logged {t} on {title}", {t: fmtMins(min), title: t.title.length > 28 ? t.title.slice(0, 27) + "…" : t.title}));
+  const sd = day || (at ? isoDay(at) : ""), eid = (n.workLog[n.workLog.length - 1] || {}).id;
+  if (kind !== "focus") { try { SBSTATS.addFocus(min, "log", false, sd); } catch (e) {} }
+  // Undo takes typed-in time back off the day's study time too (Time Today, Focus's "focused today"), once its entry is really gone
+  const onUndo = kind === "focus" ? null : () => { const c = state.tasks[id]; if (c && !(c.workLog || []).some(e => e.id === eid)) SBSTATS.takeFocus(min, sd); };
+  applyChanges([{kind: "task", id, after: n}], label || tr("acc.loggedToast", "Logged {t} on {title}", {t: fmtMins(min), title: t.title.length > 28 ? t.title.slice(0, 27) + "…" : t.title}), undefined, onUndo ? {onUndo} : undefined);
   LEARN = null;
   return true;
 }

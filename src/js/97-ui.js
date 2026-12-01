@@ -52,7 +52,7 @@
   // listed goes to its data-group's category (or a best guess) and the end of that category's first group
   const SUBS = {
     account: [["Your Account", ["sb-signin", "sb-connect", "sb-signout", "un-edit", "acct-email", "acct-pass", "pk-manage", "sb-issues"]], ["Plan and Purchases", ["plan-open", "sbc-packs", "plan-restore"]], ["Delete Account", ["acct-delete"]]],
-    appearance: [["What You See", ["ess-toggle"]], ["Theme", ["theme-set", "shop", "scene-moment"]], ["Companion", ["comp-open", "comp-set"]], ["Motion and Extras", ["anim-toggle", "anim-mode", "haptics", "haptic-try", "daily-quote"]]],
+    appearance: [["What You See", ["ess-toggle"]], ["Theme", ["theme-set", "shop", "scene-moment"]], ["Companion", ["comp-open", "comp-set"]], ["Motion and Extras", ["anim-toggle", "anim-mode", "haptics", "haptic-try", "sfx", "sfxVol", "fx-sounds", "daily-quote"]]],
     access: [["Reading", ["text-size", "a11y-contrast"]], ["Language", ["lang-set", "spell-set"]]],
     study: [["Your Time", ["area-open", "dailyIn", "capIn", "avail-open"]], ["Smart Planning", ["acc-toggle", "exm-toggle", "wrap-toggle", "ap-mode", "ap-pro"]], ["Progress", ["g-grades", "wkr-open", "fgs-open", "sbk-open", "snd-settings"]]],
     ai: [["AI", ["ai-setup", "aivault-open"]], ["Tools", ["sx-settings", "bd-new-course", "calc-open", "pro-pr-open"]]],
@@ -63,7 +63,7 @@
   };
   const ORDER = Object.fromEntries(Object.entries(SUBS).map(([c, gs]) => [c, gs.flatMap(g => g[1])]));
   // Extra words people might search for, per row
-  const SYN = {"ess-toggle": "essentials simple simpler calm more tabs menu hidden hide show all everything advanced features", "theme-set": "dark light mode night", shop: "theme colors stickers pins cards", "anim-toggle": "motion confetti", "comp-set": "companion pet stay still fixed corner move", "anim-mode": "animation motion static still saver", "text-size": "font bigger larger smaller accessibility dynamic type zoom", "lang-set": "language idioma espanol spanish translate locale", "a11y-contrast": "contrast accessibility readable calm background dim blur", "tz-shift": "timezone travel daylight saving dst clock",
+  const SYN = {"ess-toggle": "essentials simple simpler calm more tabs menu hidden hide show all everything advanced features", "theme-set": "dark light mode night", shop: "theme colors stickers pins cards", "anim-toggle": "motion confetti", "comp-set": "companion pet stay still fixed corner move", "anim-mode": "animation motion static still saver", sfx: "sound sounds audio mute quiet noise", sfxVol: "sound audio loud quiet volume", "fx-sounds": "sound chime audio mute", "text-size": "font bigger larger smaller accessibility dynamic type zoom", "lang-set": "language idioma espanol spanish translate locale", "a11y-contrast": "contrast accessibility readable calm background dim blur", "tz-shift": "timezone travel daylight saving dst clock",
     "sb-connect": "sync cloud online login", "sb-signin": "sync login", "pk-manage": "passkey face id fingerprint touch id biometric login password", "sb-issues": "conflict merge two devices edited resolve", "sb-signout": "log out logout", "plan-open": "pro upgrade subscription devices storage",
     "area-open": "major program field subject discipline degree", "bd-new-course": "milestones rubric breakdown", dailyIn: "study time plan", "ap-mode": "autopilot catch up missed sessions reschedule overnight day off", "ap-pro": "autopilot catch up missed sessions reschedule overnight day off", capIn: "weekly limit", "wrap-toggle": "wrap up today end of day evening shutdown tomorrow first task let it go", "ai-setup": "gemini key chatbot", "sx-settings": "find ctrl k", "g-grades": "marks gpa", "wkr-open": "weekly review sunday summary recap week slipped", "fgs-open": "streak study days rest days habit gentle forgiving",
     "lms-open": "d2l lms school sites", "cal-export": "calendar ics google outlook apple", "import-syllabus": "pdf course", "sem-open": "semester first run start setup onboarding import syllabus week plan", "grp-page": "classmates share",
@@ -139,11 +139,56 @@
   const origMenu = menuSheet;
   menuSheet = function(){
     const old = dlg.open ? dlg.querySelector(".us") : null;
-    const prev = old ? {view: old.dataset.view, cat: old.dataset.cat, q: (old.querySelector(".us-q") || {}).value || "", top: (old.querySelector(".us-main") || {}).scrollTop || 0} : null;
-    const r = origMenu.apply(this, arguments);
+    const prev = old ? usState() : usRestore; usRestore = null;
+    usBuilding = true; let r;
+    try { r = origMenu.apply(this, arguments); } finally { usBuilding = false; }
     try { organize(prev); } catch (e) { console.warn("settings layout", e); }
+    if (prev && prev.act && !old) { const b = dlg.querySelector(`.us [data-act="${CSS.escape(prev.act)}"]`); if (b) try { b.focus({preventScroll: true}); } catch (e) {} }
     return r;
   };
+
+  /* Back to Settings. A sheet opened from a Settings row (Keyboard Shortcuts, Daily Goal, a backup...) used to take Settings' place, so Esc
+     or its X closed everything and Settings had to be found again. It now gets a Back arrow, and leaving it the way you leave a sheet
+     (Esc, its X, Done or Cancel, a tap outside, Back, or saving it) brings Settings back on the same section, scrolled where it was,
+     with the row you came from focused. A sheet that closes because its action went somewhere else (another page, another pop-up)
+     leaves Settings closed. A sheet opened from that sheet leads back to Settings too. */
+  // (many rows close Settings first and open their sheet a moment later: usRow remembers the row pressed, for up to a second)
+  let usFrom = null, usBuilding = false, usLeave = false, usRestore = null, usRow = null;
+  function usState(){
+    const w = dlg.open && dlg.querySelector(".us"); if (!w) return null;
+    const a = document.activeElement, row = a && w.contains(a) ? a.closest("[data-act]") : null;
+    return {cat: w.dataset.cat, view: w.dataset.view, q: (w.querySelector(".us-q") || {}).value || "", top: (w.querySelector(".us-main") || {}).scrollTop || 0, act: row ? row.dataset.act : ""};
+  }
+  const origOpen = openSheet;
+  openSheet = function(){
+    const was = dlg.open ? dlg.firstElementChild : null, row = !dlg.open && usRow && performance.now() - usRow.at < 1000 ? usRow.st : null;
+    const from = usBuilding ? null : usState() || row; usRow = null;
+    const chain = !from && !!usFrom && !!was && was === usFrom.node;
+    const r = origOpen.apply(this, arguments);
+    if (usBuilding || !(from || chain)) { usFrom = null; return r; }
+    usFrom = Object.assign({}, from || usFrom, {node: dlg.firstElementChild}); usLeave = false;
+    const hd = usFrom.node && usFrom.node.querySelector(".sheet-head, .g2-sheet-head");
+    if (hd && !hd.querySelector(".us-ret")) hd.insertAdjacentHTML("afterbegin", `<button type="button" class="icon-btn us-ret" aria-label="Back to Settings" title="Back to Settings">${BACK_IC}</button>`);
+    return r;
+  };
+  // how the sheet is being left: its own close and save buttons, Back, or Enter in its form
+  dlg.addEventListener("click", e => {
+    if (!e.target.closest) return;
+    const row = e.target.closest(".us-pane [data-act]");
+    if (row && !usBuilding) { const st = usState(); if (st) usRow = {st: Object.assign(st, {act: row.dataset.act}), at: performance.now()}; }
+    if (!usFrom) return;
+    if (e.target.closest(".us-ret")) { e.preventDefault(); e.stopPropagation(); usLeave = true; dlg.close(); return; }
+    if (e.target.closest('[data-act="close"], [data-submit]')) usLeave = true;
+  }, true);
+  dlg.addEventListener("keydown", e => { if (usFrom && e.key === "Enter" && e.target.closest && e.target.closest("form input")) usLeave = true; }, true);
+  // Esc and a tap outside are marked by keepAway (01-render.js), which its own close listener clears: this runs first (capture, on document)
+  document.addEventListener("close", e => {
+    if (e.target !== dlg || !usFrom) return;
+    const st = usFrom, leave = usLeave || keepAway, mine = dlg.contains(st.node);
+    usFrom = null; usLeave = false;
+    if (!leave || !mine) return;
+    setTimeout(() => { if (dlg.open || document.querySelector("dialog[open]")) return; usRestore = st; try { menuSheet(); } catch (x) { usRestore = null; console.warn(x); } }, 0);
+  }, true);
 
   function organize(prev){
     const sheet = dlg.querySelector(".sheet"), body = sheet && sheet.querySelector(".sheet-body"), list = body && body.querySelector(".menu-list");

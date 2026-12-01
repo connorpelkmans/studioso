@@ -226,8 +226,11 @@ function studyDoneHtml(f, cards, total, again){
 const quizAnswerText = x => x.type === "short" ? x.answer : x.type === "order" ? x.correct.map((ix, k) => `${k + 1}. ${x.options[ix]}`).join("; ") : x.correct.map(i => x.options[i]).join("; ");
 function quizMissedToCards(f){
   const d = state.decks[f.deckId]; if (!d) return;
-  const have = new Set(d.cards.map(c => c.fromQ).filter(Boolean));
-  const add = f.qs.map((q, i) => ({q, a: f.ans[i]})).filter(y => !(y.a && y.a.correct) && !have.has(f.quizId + "|" + y.q.id) && String(y.q.stem || "").trim())
+  // a quiz made from flashcards asks the cards themselves: its misses are cards already, and adding them again made duplicates
+  const qz = (d.aiQuizzes || []).find(x => x.id === f.quizId), names = new Set(decksArr().map(x => x.name));
+  if (qz && (qz.fromCards || ((qz.sources || []).length && qz.sources.every(s => names.has(s))))) return;
+  const have = new Set(d.cards.map(c => c.fromQ).filter(Boolean)), fronts = new Set(d.cards.map(c => normAns(c.front)).filter(Boolean));
+  const add = f.qs.map((q, i) => ({q, a: f.ans[i]})).filter(y => !(y.a && y.a.correct) && !have.has(f.quizId + "|" + y.q.id) && String(y.q.stem || "").trim() && !fronts.has(normAns(y.q.stem)))
     .map(({q}) => ({id: uid(), front: String(q.stem).trim().slice(0, 2000), back: (quizAnswerText(q) + (q.rationale ? "\n\n" + q.rationale : "")).trim().slice(0, 4000), box: 0, due: "", seen: 0, right: 0, wrong: 0, fromQ: f.quizId + "|" + q.id}));
   if (!add.length) return;
   const nd = clone(d); nd.cards = nd.cards.concat(add); nd.updated = Date.now();
@@ -361,4 +364,4 @@ document.addEventListener("keydown", e => {
   };
   setTimeout(go, 900);
 })();
-if (window.__SB_TEST) window.__sbRewards = {maskedClue, lettersHint, hintLeaks, goalCfg, goalToday, goalBump};
+if (window.__SB_TEST) window.__sbRewards = {maskedClue, lettersHint, hintLeaks, goalCfg, goalToday, goalBump, quizMissedToCards};

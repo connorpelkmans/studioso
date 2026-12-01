@@ -48,6 +48,7 @@ var SBCLS = null;
   // and a softer one (plan, report, exam) does unless the title also names a kind of class ("Exam Review Lecture" stays)
   const DUE_WORD = /\bdue\b|deadline|submi(t|ssion)|lab report|\bcloses?\b|\bopens?\b/i;
   const DEADLINE = /assignment|\bexam\b|midterm|\bquiz|\btest\b|\bforms?\b|\bplan\b|\breport\b|\bessay\b|\bpaper\b|\bproject\b|portfolio|reflection|\bavailable\b/i;
+  const OWN_TIME = /\bstudy (group|session|hall|time|block|night|date|buddies|buddy|party|sesh|circle)s?\b|\bgroup study\b|\b(group|team|club|project|committee) (meeting|session|call|work)s?\b|\bmeet ?ups?\b|\bclub\b|\bpractice\b|\bshifts?\b|\bgym\b|\bworkouts?\b|\bhomework\b|\btutoring\b/i;
   const squash = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const namesCourse = ev => { const c = state.courses && state.courses[ev.courseId], t = squash(ev.title); if (!c || !t) return false;
     return [c.code, c.name].map(squash).some(k => k && (t === k || (t.includes(k) && t.length <= k.length + 12))); };
@@ -56,6 +57,9 @@ var SBCLS = null;
   function unlabeledClass(ev){
     const t = ev.title || "";
     if (DUE_WORD.test(t)) return false;
+    // your own time linked to a course (a weekly study group, a team meeting) repeats too, but it isn't a class: it isn't numbered,
+    // asks for no lecture notes and doesn't move the term's dates ("Chem Lab Study Group" included)
+    if (OWN_TIME.test(t)) return false;
     if (CLASS_KIND.test(t)) return true;
     return !DEADLINE.test(t) && (!!(ev.repeat && ev.repeat.days && ev.repeat.days.length) || namesCourse(ev));
   }

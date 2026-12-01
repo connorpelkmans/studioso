@@ -209,7 +209,8 @@ const RM_CORE = (() => {
     let occ = [];
     if (c.events || c.nudges) {
       try {
-        occ = schOccurrences(today, addDays(today, 14)).filter(o => !o.skipped && !o.allDay && o.start && o.type !== "avail").map(o => ({
+        // (an overnight event's morning piece isn't a second start at midnight)
+        occ = schOccurrences(today, addDays(today, 14)).filter(o => !o.skipped && !o.allDay && o.start && o.type !== "avail" && o.ovn !== "tail").map(o => ({
           id: `${o.type === "meet" ? "c" : "e"}:${o.id}:${o.key}`, date: o.date, start: o.start, title: o.title, where: o.where || "", label: o.label || "",
           meeting: o.type === "meet", study: o.type === "event" && /\b(study|focus|revision|review session)\b/i.test(`${o.title} ${o.label}`)}));
       } catch (e) { console.warn("reminders: events", e); }
