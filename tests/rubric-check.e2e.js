@@ -144,7 +144,7 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   /* No key */
   const nctx = await mkCtx({key: false}), np = await open(nctx);
   await openRub(np, "t1"); await np.waitForSelector("#dlg[open] [data-rb-setup]");
-  ok(/uses AI with your own key/.test(await np.textContent("#dlg[open] .ws-body")) && nctx.bodies.length === 0, "without a key it explains and offers Set Up AI, sending nothing");
+  ok(/Rubric Check needs AI/.test(await np.textContent("#dlg[open] .ws-body")) && !/Gemini/.test(await np.textContent("#dlg[open] .ws-body")) && nctx.bodies.length === 0, "without AI it explains (the free AI on the computer, or Pro; no Gemini key for someone new) and offers Set Up AI, sending nothing");
   await np.click("#dlg[open] [data-rb-setup]"); await np.waitForTimeout(300);
   ok(await np.locator('#dlg[open] [data-key="gemini"]').count() === 1, "Set Up AI opens the AI setup");
   ok(np.errs.length === 0, "no console errors (no key): " + np.errs.join(" | "));

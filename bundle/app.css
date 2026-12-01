@@ -2926,6 +2926,23 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .to-t b{font-size:.95rem}
 .to-t span{font-size:.82rem;line-height:1.4;color:var(--muted)}
 .to-pop .qod-foot{margin-top:14px}
+/* AI names stay on one line (Studyboard AI Free 16GB): chips and badges wrap below them instead */
+.ai-tier-top>b,.te-name,.te-dev-top>b,.to-t>b{white-space:nowrap}
+.ai-tier-top>b{min-width:0}
+@media (max-width:440px){
+  .te-bars{grid-template-columns:minmax(0,1fr)}
+  .te-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n p" "t t";gap:4px 8px;align-items:center}
+  .te-bar-n{grid-area:n}.te-bar-t{grid-area:t}.te-bar>b{grid-area:p}
+}
+.ai-tier-tags{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+/* phones: the name, its percentage and the arrow on one line; tags like "Unavailable on Your Device" on the line under them */
+@media (max-width:480px){
+  .ai-tier-top{flex-wrap:wrap;row-gap:4px}
+  .ai-tier-top>.ai-tier-pct{order:2}.ai-tier-top>.ai-tier-chev{order:3}
+  .ai-tier-tags{order:4;flex-basis:100%}
+}
+/* the smallest phones: a touch smaller, without the arrow ("Tap one for more" says so), so name and percentage share a line */
+@media (max-width:360px){.ai-tier-top>b{font-size:.9rem}.ai-tier-top>.ai-tier-chev{display:none}.ai-tier>summary{padding:8px}}
 /* ===== module: 05-account.css ===== */
 /* Studyboard account sheets */
 .sb-acct .sb-code{letter-spacing:.35em;font-size:1.25rem;text-align:center;font-variant-numeric:tabular-nums}

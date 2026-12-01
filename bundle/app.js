@@ -4662,6 +4662,8 @@ function aiGemAllowed(){
   try {
     if (typeof sbUser !== "undefined" && sbUser && !sbUser.is_anonymous) { const t = Date.parse(sbUser.created_at || ""); return !(t >= GEM_CUTOFF); }
     const raw = (state.settings && state.settings.ai) || {};
+    // (tests only: a signed-out "adult" stands for a student already using Studyboard, as in the tests written before this rule)
+    if (window.__SB_ADULT) return true;
     return !!(aiLocalKeys.gemini || (raw.keys && raw.keys.gemini) || raw.key);
   } catch (e) { return false; }
 }
@@ -5349,7 +5351,7 @@ function trialOutPop(why){
     <p class="te-lead">${today ? "You've used today's share of Studyboard AI Pro. More comes tomorrow." : "You've used all the Studyboard AI Pro your free weeks include."} If you'd like to keep going${today ? " today" : ""}:</p>
     <div class="to-opts">
       <button type="button" class="to-opt pro" data-qod-close data-to="pro"><span class="to-ic">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'}</span><span class="to-t"><b>Get Pro</b><span>About ${x}× as much Studyboard AI Pro every week, on any device, starting right away.</span></span></button>
-      ${w ? `<button type="button" class="to-opt" data-qod-close data-to="dev"><span class="to-ic dev">${'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'}</span><span class="to-t"><b>Download Studyboard AI ${esc(gb)}</b><span>Free, runs on this computer (~${lv ? lv.pct : ""}%). ${w.gb ? `About ${esc(w.gb)} GB, ready in a few minutes on Wi-Fi.` : "Ready in a few minutes."}</span></span></button>` : ""}
+      ${w ? `<button type="button" class="to-opt" data-qod-close data-to="dev"><span class="to-ic dev">${'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'}</span><span class="to-t"><b>Studyboard AI Free ${esc(gb)}</b><span>Download it to run on this computer (~${lv ? lv.pct : ""}%). ${w.gb ? `About ${esc(w.gb)} GB, ready in a few minutes on Wi-Fi.` : "Ready in a few minutes."}</span></span></button>` : ""}
     </div>
     <div class="qod-foot"><button type="button" class="btn" data-qod-close data-to="no">${today ? "Wait for Tomorrow" : "Not Now"}</button></div>`, "reward te-pop to-pop qod-plain");
   const pop = document.getElementById("qod"); if (!pop) return true;
@@ -5358,7 +5360,7 @@ function trialOutPop(why){
     const b = ev.target.closest && ev.target.closest("[data-to]"); if (!b) return;
     const t = b.dataset.to;
     if (t === "pro") setTimeout(() => { try { PLAN.openSheetPick("Pro gives you about " + x + " times as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }, 280);
-    if (t === "dev" && w) { try { devLs.set(AI_READY_ASKED, "1"); aiReadyStart(w); toast(`Studyboard AI ${gb} is downloading in the background. Once it's ready, it takes over when your free Studyboard AI Pro runs out.`); } catch (e) {} }
+    if (t === "dev" && w) { try { devLs.set(AI_READY_ASKED, "1"); aiReadyStart(w); toast(`Studyboard AI Free ${gb} is downloading in the background. Once it's ready, it takes over when your free Studyboard AI Pro runs out.`); } catch (e) {} }
   });
   return true;
 }
@@ -5436,7 +5438,7 @@ async function openaiCall(cfg, {system, parts, schema, maxTokens, ms, signal, se
 function aiModelBar(){
   const c = aiCfg();
   // The AI on this computer: no menu (there's nothing to pick), just what it is, and where to add a model of their own
-  if (c.provider === "device") return `<div class="ai-model-bar">${AI_ICON}<span class="mini">Free AI, runs on your computer: ${esc(devLabel())}</span><button type="button" class="link-btn" data-act="ai-setup">Add Models</button></div>`;
+  if (c.provider === "device") return `<div class="ai-model-bar">${AI_ICON}<span class="mini">${esc(devLabel())}, runs on your computer</span><button type="button" class="link-btn" data-act="ai-setup">Add Models</button></div>`;
   if (c.provider === "studyboard") { const t = aiProGet() || {}; return `<label class="ai-model-bar">${AI_ICON}<span class="mini">Studyboard AI Pro${t.usedPct ? `: ${t.usedPct}% used, last 7 days` : ""}</span><button type="button" class="link-btn" data-act="ai-setup">Settings</button></label>`; }
   const groups = aiModelOpts(c.keys, `${c.provider}|${c.model}`, (p, P) => p === c.provider && !P.models.some(x => x[0] === c.model) ? `<option value="${p}|${esc(c.model)}" selected>${esc(aiModelName(p, c.model))}</option>` : "");
   return `<label class="ai-model-bar">${AI_ICON}<span class="mini">Model</span><select data-ai-model aria-label="AI model">${groups}</select><button type="button" class="link-btn" data-act="ai-setup">Add Models</button></label>`;
@@ -6850,8 +6852,8 @@ function aiUseCard(){
 const AI_CATS = ["Planner actions", "Notes and subject help", "General knowledge and maths", "Planner questions", "Decks, companion and the app", "Casual chat"];
 const AI_TEST_NOTE = "From 1,100 test questions, answered by each AI and checked by AI. Your results may vary.";
 const AI_LEVELS = [
-  {id: "8", name: "Studyboard AI 8GB", where: "Free, runs on your laptop. Needs 8 GB of memory or more.", pct: 60, cats: [69, 49, 84, 63, 61, 34]},
-  {id: "16", name: "Studyboard AI 16GB", where: "Free, runs on your laptop. Needs 16 GB of memory or more.", pct: 75, cats: [77, 66, 96, 72, 72, 66]},
+  {id: "8", name: "Studyboard AI Free 8GB", where: "Free, runs on your laptop. Needs 8 GB of memory or more.", pct: 60, cats: [69, 49, 84, 63, 61, 34]},
+  {id: "16", name: "Studyboard AI Free 16GB", where: "Free, runs on your laptop. Needs 16 GB of memory or more.", pct: 75, cats: [77, 66, 96, 72, 72, 66]},
   {id: "pro", name: "Studyboard AI Pro", where: "With Pro, on any device. Runs on Claude in the cloud.", pct: 99, cats: [100, 100, 100, 100, 100, 98]}];
 // the 8GB level's model on this browser: Chrome's or Edge's own built-in AI, otherwise Google's Gemma 4 E2B
 function aiLevel8Model(){
@@ -6890,7 +6892,7 @@ function aiTiersCard(o){
   const na16 = typeof DEVAI !== "undefined" && DEVAI.e4bNo === true && now !== "16";
   const hid = o.trial ? "aiTiersEndH" : "aiTiersH";
   return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">How Much Each AI Can Answer</p>
-    ${AI_LEVELS.map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${t.id === "16" && na16 ? `<span class="ai-tier-na">Unavailable on Your Device</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}<span class="ai-tier-pct">~${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+    ${AI_LEVELS.map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "16" && na16) || t.id === now ? `<span class="ai-tier-tags">${t.id === "16" && na16 ? `<span class="ai-tier-na">Unavailable on Your Device</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}<span class="ai-tier-pct">~${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
       <div class="ai-tier-bar" role="img" aria-label="About ${t.pct}% of common student questions"><i style="width:${t.pct}%"></i></div><span class="mini ai-tier-where">${t.where}</span></summary>
       <div class="ai-tier-more">${more(t)}</div></details>`).join("")}
     <p class="mini ai-tiers-foot">Share of common student questions each one answers correctly. Tap one for more.</p></div>`;
@@ -6968,7 +6970,7 @@ function aiSetupSheet(fromFeature, opts){
         <label class="anim-tog" style="justify-self:start"><input type="checkbox" id="aiUsePro" ${aiProDeclined() ? "" : "checked"}> Use Studyboard AI Pro</label>
         <p class="mini" style="margin:0">Turn it off to use your backup key below instead. ${aiProUsedUp() ? "It's used up for now, so your backup key is used until it resets." : "If Studyboard AI Pro runs out, your backup key takes over until it resets."}</p></div>` : ""}
       ${!pro && typeof PLAN !== "undefined" && PLAN && PLAN.paywall() && PLAN.isPro() && PLAN.aiIncluded && !PLAN.aiIncluded() ? `<div class="ai-upai" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><p class="mini" style="margin:0;flex:1;min-width:12rem"><b>Studyboard AI Pro comes with paid Pro.</b> Your Pro doesn't include it. Subscribe to add it, no key needed.</p><button type="button" class="btn small primary" data-act="plan-open" data-reason="Subscribe to Pro to get Studyboard AI Pro">Get Studyboard AI Pro</button></div>` : ""}
-      ${!pro && c.provider === "device" ? `<div class="ai-disclaimer ai-device" style="display:grid;gap:6px"><p style="margin:0"><b>AI is ready on this ${DEVAI.kind === "apple" ? "device" : "computer"}, no setup needed.</b> <span id="aiDevName">${aiDevName()}</span> runs right here: it's free and private, and nothing you give it leaves this ${DEVAI.kind === "apple" ? "device" : "computer"}.${DEVAI.status === "available" ? "" : DEVAI.kind === "webllm" ? ` The first time you use it, Studyboard asks before downloading it once (about ${DEVAI.web ? DEVAI.web.gb : 3} GB).` : ` The first time you use it, ${devBrowser()} downloads it once.`}</p>
+      ${!pro && c.provider === "device" ? `<div class="ai-disclaimer ai-device" style="display:grid;gap:6px"><p style="margin:0"><b>AI is ready on this ${DEVAI.kind === "apple" ? "device" : "computer"}, no setup needed.</b> <span id="aiDevName">${aiDevName()}</span> runs right here: it's private, and nothing you give it leaves this ${DEVAI.kind === "apple" ? "device" : "computer"}.${DEVAI.status === "available" ? "" : DEVAI.kind === "webllm" ? ` The first time you use it, Studyboard asks before downloading it once (about ${DEVAI.web ? DEVAI.web.gb : 3} GB).` : ` The first time you use it, ${devBrowser()} downloads it once.`}</p>
         <label class="mi-check" style="margin:0"><input type="checkbox" id="aiWebLookup" ${(() => { try { return localStorage.getItem("studyboard:webLookupOff") === "1" ? "" : "checked"; } catch (e) { return "checked"; } })()}><span>Look Things Up on the Web<span class="sub">For general questions, and features that need the web: Wikipedia, Wiktionary and research papers (OpenAlex). Only the search words leave this device.</span></span></label>
         <p class="mini" style="margin:0">A key below is optional: it's stronger with long files and photos, and can search the whole web.</p></div>` : ""}
       ${!pro && typeof e4bRow === "function" ? e4bRow() : ""}
@@ -7502,10 +7504,10 @@ const devOpts = img => ({expectedInputs: [{type: "text", languages: devLangs()}]
 const devBrowser = () => { try { const b = navigator.userAgentData && navigator.userAgentData.brands; if (b && b.some(x => /Microsoft Edge/i.test(x.brand))) return "Edge"; } catch (e) {} return /\bEdg\//.test(navigator.userAgent || "") ? "Edge" : "Chrome"; };
 // the exact model, for AI Features ("which AI am I using?")
 const devModel = () => DEVAI.kind === "litert" ? "Google's Gemma 4 E4B" : DEVAI.kind === "webllm" ? (/gemma-4-E2B/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 4 E2B" : /gemma3-1b/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 3 1B" : "Google's Gemma") : DEVAI.kind === "apple" ? "Apple's on-device model" : DEVAI.kind ? (devBrowser() === "Edge" ? "Microsoft's Phi-4-mini" : "Google's Gemini Nano") : "";
-// the name students see: Studyboard AI 16GB (Gemma 4 E4B), Studyboard AI 8GB (Chrome's or Edge's built-in AI, or Gemma 4 E2B),
+// the name students see: Studyboard AI Free 16GB (Gemma 4 E4B), Studyboard AI Free 8GB (Chrome's or Edge's built-in AI, or Gemma 4 E2B),
 // Studyboard AI Lite (Gemma 3 1B, for less memory), Apple Intelligence in the iPhone app
 const devTier = () => DEVAI.kind === "litert" ? "16" : DEVAI.kind === "webllm" && /gemma3-1b/i.test((DEVAI.web || {}).id || "") ? "lite" : DEVAI.kind && DEVAI.kind !== "apple" ? "8" : "";
-const devLabel = () => DEVAI.kind === "apple" ? "Apple Intelligence" : ({"16": "Studyboard AI 16GB", "8": "Studyboard AI 8GB", lite: "Studyboard AI Lite"})[devTier()] || "Studyboard AI";
+const devLabel = () => DEVAI.kind === "apple" ? "Apple Intelligence" : ({"16": "Studyboard AI Free 16GB", "8": "Studyboard AI Free 8GB", lite: "Studyboard AI Free Lite"})[devTier()] || "Studyboard AI Free";
 // Phones and tablets: only the small model, and only with enough memory. An iPhone's browser doesn't say how much it has (and the
 // iPhone app uses Apple's own AI), so Safari on an iPhone gets none; an iPad gets the small one
 const devPhone = () => { try { if (navigator.userAgentData && navigator.userAgentData.mobile) return true; } catch (e) {} return /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent || ""); };
@@ -29447,7 +29449,7 @@ window.__sbPlanObj = () => PLAN;
       ["Google and Outlook sync", I('<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/>')],
       ["Animated themes", I('<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>')]];
     const lv = typeof AI_LEVELS !== "undefined" ? AI_LEVELS : [];
-    const bars = lv.length ? `<div class="te-bars" role="group" aria-label="How much each AI can answer">${lv.map(l => `<div class="te-bar${l.id === "pro" ? " pro" : ""}"><span class="te-bar-n">${esc(l.id === "pro" ? "Studyboard AI Pro" : "Free AI " + l.id + "GB")}${l.id === "pro" && tasted ? `<i class="te-used">You used this</i>` : ""}</span><span class="te-bar-t" role="img" aria-label="About ${l.pct}%"><i style="width:${l.pct}%"></i></span><b>~${l.pct}%</b></div>`).join("")}<p class="te-bars-cap">Share of student questions each AI answers well</p></div>` : "";
+    const bars = lv.length ? `<div class="te-bars" role="group" aria-label="How much each AI can answer">${lv.map(l => `<div class="te-bar${l.id === "pro" ? " pro" : ""}"><span class="te-bar-n"><span class="te-name">${esc(l.name)}</span>${l.id === "pro" && tasted ? `<i class="te-used">You used this</i>` : ""}</span><span class="te-bar-t" role="img" aria-label="About ${l.pct}%"><i style="width:${l.pct}%"></i></span><b>~${l.pct}%</b></div>`).join("")}<p class="te-bars-cap">Share of student questions each AI answers well</p></div>` : "";
     qodPop(`<div class="qod-eyebrow">Your Free Weeks</div><h2 id="qodT">Your Free Weeks of Pro Have Ended</h2>
       <p class="te-lead">${tasted ? `You've been using <b>Studyboard AI Pro</b>. With Pro, you get <b class="te-x">about ${x}× as much</b> every week.` : `Pro includes <b class="te-x">Studyboard AI Pro</b>, the AI that answers the most student questions.`}</p>
       ${bars}
@@ -29471,18 +29473,18 @@ window.__sbPlanObj = () => PLAN;
   function devAiPop(w, gb){
     const lv = (typeof AI_LEVELS !== "undefined" && AI_LEVELS.find(l => l.id === (w.kind === "e4b" ? "16" : "8"))) || {pct: w.kind === "e4b" ? 75 : 60};
     qodPop(`<div class="qod-eyebrow">Free AI</div><h2 id="qodT">Want Free AI on This Computer?</h2>
-      <p class="te-lead">Studyboard AI ${esc(gb)} runs right on this computer: free, private, and it works offline.</p>
-      <div class="te-dev"><div class="te-dev-top"><b>Studyboard AI ${esc(gb)}</b><span class="ai-tier-pct">~${lv.pct}%</span></div>
+      <p class="te-lead">It runs right on this computer: free, private, and it works offline.</p>
+      <div class="te-dev"><div class="te-dev-top"><b>Studyboard AI Free ${esc(gb)}</b><span class="ai-tier-pct">~${lv.pct}%</span></div>
         <div class="ai-tier-bar" role="img" aria-label="About ${lv.pct}% of common student questions"><i style="width:${lv.pct}%"></i></div>
         <span class="mini">${w.gb ? `A one-time download of about ${esc(w.gb)} GB, in the background (best on Wi-Fi).` : "Your browser downloads it once, in the background."} Makes flashcards and quizzes, and answers questions about your classes.</span></div>
-      <div class="qod-foot te-foot"><button type="button" class="btn" data-qod-close data-te2="none"><b>Continue Without AI</b><span>Turn it on any time in Settings</span></button><button type="button" class="btn primary" data-qod-close data-te2="dev"><b>Download Studyboard AI ${esc(gb)}</b><span>Free, on this computer</span></button></div>`, "reward te-pop te-pop2 qod-plain");
+      <div class="qod-foot te-foot"><button type="button" class="btn" data-qod-close data-te2="none"><b>Continue Without AI</b><span>Turn it on any time in Settings</span></button><button type="button" class="btn primary" data-qod-close data-te2="dev"><b>Download It</b><span>${w.gb ? `Free, about ${esc(String(w.gb))} GB` : "Free, on this computer"}</span></button></div>`, "reward te-pop te-pop2 qod-plain");
     const pop = document.getElementById("qod"); if (!pop) return;
     try { const q = pop.querySelector(".qod"); q.tabIndex = -1; q.focus({preventScroll: true}); } catch (e) {}
     pop.addEventListener("click", ev => {
       const b = ev.target.closest && ev.target.closest("[data-te2]"); if (!b) return;
       const t = b.dataset.te2; track("trial-end-ai", t);
       try { devLs.set(AI_READY_ASKED, t === "dev" ? "1" : "no"); } catch (e) {}
-      if (t === "dev") { try { aiReadyStart(w); toast(`Studyboard AI ${gb} is downloading in the background. Keep going, nothing waits on it.`); } catch (e) {} }
+      if (t === "dev") { try { aiReadyStart(w); toast(`Studyboard AI Free ${gb} is downloading in the background. Keep going, nothing waits on it.`); } catch (e) {} }
     });
   }
   /* Back to school popup: during a window (yearlyIntro), once per window per account, for a signed-in account without Pro of

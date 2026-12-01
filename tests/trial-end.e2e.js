@@ -35,6 +35,12 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
     await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const q = document.getElementById("qod"); if (q) q.remove(); });
     return {ctx, page};
   };
+  // every element matching sel is one line and inside its box (the popup, the card or the sheet)
+  const oneLine = (page, sel) => page.evaluate(sel => [...document.querySelectorAll(sel)].filter(e => e.offsetParent).map(e => {
+    const r = e.getBoundingClientRect(), cs = getComputedStyle(e), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.35;
+    const box = e.closest(".qod, .ai-tiers, .sheet, .to-opt, .te-dev") || document.body, b = box.getBoundingClientRect();
+    return {t: e.textContent.trim(), ok: r.height <= lh * 1.5 && r.right <= b.right + 1 && r.left >= b.left - 1};
+  }), sel);
   const popText = page => page.evaluate(() => { const q = document.querySelector("#qod.te-pop"); return q ? q.innerText.replace(/\s+/g, " ") : ""; });
   try {
     // ended 2 days ago, had the taste, outside a window
@@ -53,6 +59,7 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(btns.join("|") === "Continue Without Pro|Get Pro", "two buttons: " + btns.join(" | "));
       ok((await page.textContent("#qod .te-pro-btn")).includes("$4.99/month or $44.99/year"), "Get Pro says the monthly price too");
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "nothing scrolls sideways");
+      { const L = await oneLine(page, "#qod .te-name"); ok(L.length === 3 && L.every(x => x.ok) && L[0].t.startsWith("Studyboard AI Free 8GB") && L[1].t.startsWith("Studyboard AI Free 16GB"), `${W}px: the AI names (Studyboard AI Free 8GB, Free 16GB, Pro) are each on one line: ` + JSON.stringify(L)); }
       if (SHOTS) {
         await page.screenshot({path: path.join(SHOTS, `trial-end-${W}${dark ? "-dark" : ""}.png`)});
         await page.evaluate(() => { const q = document.querySelector("#qod .qod"); q.scrollTop = q.scrollHeight; }); await page.waitForTimeout(150);
@@ -64,7 +71,8 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       if (mobile) ok(!t2 && await page.locator("#qod").count() === 0, "on a phone: Continue Without Pro just closes");
       else {
         const b2 = await page.$$eval("#qod .te-foot .btn b", b => b.map(x => x.textContent));
-        ok(/Want Free AI on This Computer\?/.test(t2) && /~75%/.test(t2) && b2.join("|") === "Continue Without AI|Download Studyboard AI 16GB", "then: the free AI on this computer, or no AI: " + b2.join(" | "));
+        ok(/Want Free AI on This Computer\?/.test(t2) && /~75%/.test(t2) && b2.join("|") === "Continue Without AI|Download It", "then: the free AI on this computer, or no AI: " + b2.join(" | "));
+        { const L = await oneLine(page, "#qod .te-dev-top > b, #qod .te-foot .btn b"); ok(L.length >= 3 && L.every(x => x.ok) && L[0].t === "Studyboard AI Free 16GB", "the free AI's name and the buttons are each on one line: " + JSON.stringify(L)); }
         if (SHOTS) await page.screenshot({path: path.join(SHOTS, `trial-end-ai-${W}${dark ? "-dark" : ""}.png`)});
         await page.click('#qod [data-te2="none"]'); await page.waitForTimeout(400);
         ok(await page.locator("#qod").count() === 0 && await page.evaluate(() => localStorage.getItem("studyboard:aiReadyAsked") === "no"), "Continue Without AI closes it, and the first AI button won't ask again");
@@ -130,8 +138,9 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       await page.waitForSelector("#qod.to-pop.in"); await page.waitForTimeout(300);
       const t = await page.evaluate(() => document.querySelector("#qod").innerText.replace(/\s+/g, " "));
       ok(/That's Today's Free AI/.test(t) && /More comes tomorrow/.test(t) && /About 10× as much Studyboard AI Pro every week/.test(t) && /starting right away/.test(t) && !/payment/.test(t), "it says more comes tomorrow, and Pro's 10× with nothing to pay until the free weeks end: " + t);
-      ok(mobile ? !/Download Studyboard AI/.test(t) : /Download Studyboard AI 16GB/.test(t) && /~75%/.test(t), mobile ? "on a phone: no download" : "on a laptop that can run it: the 16GB download");
+      ok(mobile ? !/Studyboard AI Free/.test(t) : /Studyboard AI Free 16GB/.test(t) && /~75%/.test(t), mobile ? "on a phone: no download" : "on a laptop that can run it: the 16GB download");
       ok(/Wait for Tomorrow/.test(t), "and a gentle way out");
+      { const L = await oneLine(page, "#qod .to-t > b"); ok(L.length >= 1 && L.every(x => x.ok), `${W}px: the option titles are each on one line: ` + JSON.stringify(L)); }
       if (SHOTS) await page.screenshot({path: path.join(SHOTS, `trial-out-${W}${dark ? "-dark" : ""}.png`)});
       await page.click('#qod [data-to="no"]'); await page.waitForTimeout(400);
       ok(!(await page.evaluate(() => __SB_AITASTE.out("today"))), "only the first time");
@@ -154,6 +163,27 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
     {
       const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W: 390, trialUntil: Date.now() + 13.5 * 864e5, ai: {on: true, tier: "trial", tasted: true}});
       ok(await page.evaluate(() => { __SB_AITASTE.consent("studyboard"); const a = __SB_AITASTE.auto(); return !a.on && a.reason === "trial"; }), "day 1: no automatic AI either");
+      await ctx.close();
+    }
+    // the AI levels card in AI Features, and the trial-end popup, on the smallest phones too
+    for (const [W, mobile] of [[320, true], [390, true], [1280, false]]) {
+      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W, H: 800, mobile, trialUntil: Date.now() - 864e5, ai: {on: false, tier: "", tasted: true}});
+      await page.evaluate(() => { const d = __SB_AITASTE.dev; d.e4bNo = true; d.e4bNoWhy = "This device can't run it."; });
+      await page.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-setup"; document.body.appendChild(x); x.click(); x.remove(); }); await page.waitForTimeout(600);
+      const L = await oneLine(page, "dialog[open] .ai-tier-top > b");
+      ok(L.length === 3 && L.every(x => x.ok) && L[0].t === "Studyboard AI Free 8GB" && L[1].t === "Studyboard AI Free 16GB", `${W}px AI Features: each AI's name on one line, even with "Unavailable on Your Device": ` + JSON.stringify(L));
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${W}px AI Features: nothing scrolls sideways`);
+      ok(await page.evaluate(() => [...document.querySelectorAll("dialog[open] .ai-tier-top")].every(top => { const b = top.querySelector(":scope > b").getBoundingClientRect(), p = top.querySelector(".ai-tier-pct").getBoundingClientRect(); return Math.abs((b.top + b.bottom) / 2 - (p.top + p.bottom) / 2) < 8; })), `${W}px AI Features: each percentage sits on its name's line`);
+      if (SHOTS) { await page.evaluate(() => { const c = document.querySelector("dialog[open] .ai-tiers"); if (c) c.scrollIntoView({block: "center"}); }); await page.waitForTimeout(150); await page.screenshot({path: path.join(SHOTS, `ai-levels-${W}.png`)}); }
+      await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+      if (W === 320) {
+        await page.evaluate(() => StudyboardPlan.trialEnded()); await page.waitForSelector("#qod.te-pop.in"); await page.waitForTimeout(400);
+        const B = await oneLine(page, "#qod .te-name");
+        ok(B.length === 3 && B.every(x => x.ok), "320px trial-end popup: the AI names are each on one line: " + JSON.stringify(B));
+        ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "320px trial-end popup: nothing scrolls sideways");
+        if (SHOTS) await page.screenshot({path: path.join(SHOTS, "trial-end-320.png")});
+      }
+      ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
     console.log(`\ntrial-end.e2e: ${n} checks passed`);

@@ -15,10 +15,10 @@ const devOpts = img => ({expectedInputs: [{type: "text", languages: devLangs()}]
 const devBrowser = () => { try { const b = navigator.userAgentData && navigator.userAgentData.brands; if (b && b.some(x => /Microsoft Edge/i.test(x.brand))) return "Edge"; } catch (e) {} return /\bEdg\//.test(navigator.userAgent || "") ? "Edge" : "Chrome"; };
 // the exact model, for AI Features ("which AI am I using?")
 const devModel = () => DEVAI.kind === "litert" ? "Google's Gemma 4 E4B" : DEVAI.kind === "webllm" ? (/gemma-4-E2B/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 4 E2B" : /gemma3-1b/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 3 1B" : "Google's Gemma") : DEVAI.kind === "apple" ? "Apple's on-device model" : DEVAI.kind ? (devBrowser() === "Edge" ? "Microsoft's Phi-4-mini" : "Google's Gemini Nano") : "";
-// the name students see: Studyboard AI 16GB (Gemma 4 E4B), Studyboard AI 8GB (Chrome's or Edge's built-in AI, or Gemma 4 E2B),
+// the name students see: Studyboard AI Free 16GB (Gemma 4 E4B), Studyboard AI Free 8GB (Chrome's or Edge's built-in AI, or Gemma 4 E2B),
 // Studyboard AI Lite (Gemma 3 1B, for less memory), Apple Intelligence in the iPhone app
 const devTier = () => DEVAI.kind === "litert" ? "16" : DEVAI.kind === "webllm" && /gemma3-1b/i.test((DEVAI.web || {}).id || "") ? "lite" : DEVAI.kind && DEVAI.kind !== "apple" ? "8" : "";
-const devLabel = () => DEVAI.kind === "apple" ? "Apple Intelligence" : ({"16": "Studyboard AI 16GB", "8": "Studyboard AI 8GB", lite: "Studyboard AI Lite"})[devTier()] || "Studyboard AI";
+const devLabel = () => DEVAI.kind === "apple" ? "Apple Intelligence" : ({"16": "Studyboard AI Free 16GB", "8": "Studyboard AI Free 8GB", lite: "Studyboard AI Free Lite"})[devTier()] || "Studyboard AI Free";
 // Phones and tablets: only the small model, and only with enough memory. An iPhone's browser doesn't say how much it has (and the
 // iPhone app uses Apple's own AI), so Safari on an iPhone gets none; an iPad gets the small one
 const devPhone = () => { try { if (navigator.userAgentData && navigator.userAgentData.mobile) return true; } catch (e) {} return /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent || ""); };
