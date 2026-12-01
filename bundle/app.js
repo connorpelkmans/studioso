@@ -79238,20 +79238,28 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const sp = Math.hypot(vx, vy), keep = 0.5, cap = 1.6;
     vx *= keep; vy *= keep; { const s2 = sp * keep; if (s2 > cap) { vx *= cap / s2; vy *= cap / s2; } }
     const thrown = sp > 0.9 && !still() && !document.hidden && !!box.animate;
-    box.classList.remove("cp-drag"); box.style.removeProperty("--cp-tilt");
+    // how it's drawn at the moment it's let go (lifted 14px, leaning, a touch bigger: the cp-drag class), so its fall or flight starts
+    // from exactly there instead of jumping
+    const tilt = still() ? 0 : parseFloat(box.style.getPropertyValue("--cp-tilt")) || 0, held = `rotate(${f1(tilt)}deg) scale(1.06)`;
+    // (cp-plop has no transition for the lift, so the lift goes in the same frame the fall or flight takes over: not eased out on top of it)
+    box.classList.add("cp-plop"); box.classList.remove("cp-drag"); box.style.removeProperty("--cp-tilt");
     let x, y, ms, frames = null, path = null;
     if (thrown) {
       // in flight it spins, so its walls stand a little further in (the drawing leans past its box as it turns); it lands back on the floor's own range
       const g = geometry(), e = vext || measureArt() || DEF_ART, inset = Math.round(px * 0.1);
       const W = Object.assign({}, B, {L: Math.min(B.R, (g.side && !g.rtl ? Math.max(B.L, g.side + 6 - px * e.l) : B.L) + inset), R: Math.max(B.L, (g.rtl && g.sideR !== Infinity ? Math.min(B.R, g.sideR - 6 - px * e.r) : B.R) - inset)});
-      path = flight(Math.min(W.R, Math.max(W.L, x0)), y0, vx * 16, vy * 16, W);
+      // (a wall is never behind where it starts: let go close to one, it doesn't get pushed off it first)
+      W.L = Math.min(W.L, x0); W.R = Math.max(W.R, x0); W.T = Math.min(W.T, y0 - 14);
+      path = flight(x0, y0 - 14, vx * 16, vy * 16, W);
       x = Math.round(path.x); y = Math.round(path.y); ms = path.pts.length * 16;
-      let rot = 0;
-      frames = [{transform: `translate(${f1(x0 - x)}px,${f1(y0 - 14 - y)}px) scale(1.06)`}].concat(path.pts.map((q, k) => {
+      // it carries on from its lean and its slightly bigger size, easing back to its own size in the first few frames
+      let rot = tilt;
+      frames = [{transform: `translate(${f1(x0 - x)}px,${f1(y0 - 14 - y)}px) ${held}`}].concat(path.pts.map((q, k) => {
         rot = q.air ? Math.max(-20, Math.min(20, rot + q.vx * 0.9)) : rot * 0.6;
-        return {transform: `translate(${f1(q.x - x)}px,${f1(q.y - y)}px) rotate(${f1(rot)}deg)`, offset: (k + 1) / (path.pts.length + 1)};
-      })).concat([{transform: "translate(0px,0px) rotate(0deg)"}]);
-      frames.forEach(fr => { fr.transformOrigin = "50% 60%"; });
+        const sc = k < 8 ? 1 + 0.06 * (1 - (k + 1) / 8) : 1;
+        return {transform: `translate(${f1(q.x - x)}px,${f1(q.y - y)}px) rotate(${f1(rot)}deg) scale(${f1(sc)})`, offset: (k + 1) / (path.pts.length + 1)};
+      })).concat([{transform: "translate(0px,0px) rotate(0deg) scale(1)"}]);
+      frames.forEach(fr => { fr.transformOrigin = "50% 50%"; });
     } else {
       x = Math.round(Math.min(B.R, Math.max(B.L, x0))); y = B.F;
       // let go right by the side menu: it settles into its own spot there
@@ -79265,7 +79273,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     userHold = {tab: typeof ui !== "undefined" ? ui.tab : "", x, y}; userSpot = {x, y};
     const landed = () => { const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b); fitHitSoon(); };
     const plop = () => {
-      if (!box || still() || document.hidden || !box.animate) { landed(); return; }
+      if (!box || still() || document.hidden || !box.animate) { if (box) box.classList.remove("cp-plop"); landed(); return; }
       box.classList.add("cp-plop");
       const o = "50% 93%", a = box.animate([
         {transform: "translateY(0) scale(1.16,.82)", transformOrigin: o, easing: "ease-out"},
@@ -79281,20 +79289,21 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       // a puff where it hits the floor or bumps a wall on the way
       path.hits.forEach(h => later(() => { if (throwAnim !== me) return; const q = path.pts[h.i]; if (h.floor) { puff(q.x + px * 0.5, q.y + px * 0.92, h.big); touchSnd("compDrop"); } else puff(q.x + (q.x <= B.L + 1 ? px * 0.12 : px * 0.88), q.y + px * 0.5); }, h.i * 16));
       me.onfinish = () => { if (throwAnim !== me) return; throwAnim = null; plop(); };
-      me.oncancel = () => { if (throwAnim === me) throwAnim = null; };
+      me.oncancel = () => { if (throwAnim === me) throwAnim = null; if (box) box.classList.remove("cp-plop"); };
     } else if (!still() && !document.hidden && box.animate) {
       box.classList.add("cp-plop");
-      const o = "50% 93%", up = -(y - y0) - 14, land = ms / (ms + 380);
+      // (it starts where it's drawn: if it settles a little sideways, onto the floor's range or into its spot by the menu, it slides there as it falls)
+      const o = "50% 93%", up = -(y - y0) - 14, dx = x0 - x, land = ms / (ms + 380);
       const a = box.animate([
-        {transform: `translateY(${f1(up)}px) scale(1.06)`, transformOrigin: o, easing: "cubic-bezier(.45,0,.9,.6)"},
-        {transform: "translateY(0) scale(1.16,.82)", transformOrigin: o, offset: land, easing: "ease-out"},
-        {transform: "translateY(-6px) scale(.95,1.06)", transformOrigin: o, offset: land + (1 - land) * 0.5, easing: "ease-in"},
-        {transform: "translateY(0) scale(1.03,.97)", transformOrigin: o, offset: land + (1 - land) * 0.8},
+        {transform: `translate(${f1(dx)}px,${f1(up)}px) ${held}`, transformOrigin: "50% 50%", easing: "cubic-bezier(.45,0,.9,.6)"},
+        {transform: "translate(0px,0px) scale(1.16,.82)", transformOrigin: o, offset: land, easing: "ease-out"},
+        {transform: "translate(0px,-6px) scale(.95,1.06)", transformOrigin: o, offset: land + (1 - land) * 0.5, easing: "ease-in"},
+        {transform: "translate(0px,0px) scale(1.03,.97)", transformOrigin: o, offset: land + (1 - land) * 0.8},
         {transform: "none", transformOrigin: o}
       ], {duration: ms + 380});
       a.onfinish = a.oncancel = () => { if (box) box.classList.remove("cp-plop"); landed(); };
       later(() => { const feet = y + px * 0.92; puff(x + px * 0.28, feet); puff(x + px * 0.72, feet); touchSnd("compDrop"); }, ms);
-    } else { landed(); touchSnd("compDrop"); }
+    } else { box.classList.remove("cp-plop"); landed(); touchSnd("compDrop"); }
     act.eyes("happy"); act.mouth(thrown ? "open" : "smile");
     later(() => { if (act && !press) { act.eyes("open"); if (mood === "idle") act.mouth("neutral"); } }, ms + 900);
     fitHitSoon();

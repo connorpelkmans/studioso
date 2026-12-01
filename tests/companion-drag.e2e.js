@@ -60,14 +60,17 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
     { const h = await hitBox(), sx = h.x + h.width / 2, sy = h.y + h.height / 2;
       await page.mouse.move(sx, sy); await page.mouse.down(); await page.mouse.move(sx - 8, sy - 8);
       await page.mouse.move(500, 300, {steps: 10}); await page.waitForTimeout(60);
+      await page.evaluate(() => { window.__up = 0; window.__fr = []; const el = SBCOMP.el(); const st = () => { const r = el.querySelector(".cp-rig").getBoundingClientRect(); window.__fr.push([r.left + r.width / 2, r.top + r.height / 2, window.__up]); if (window.__fr.length < 90) requestAnimationFrame(st); }; requestAnimationFrame(st); });
       for (let k = 1; k <= 4; k++) { await page.mouse.move(500 + k * 45, 300 - k * 10); await page.waitForTimeout(16); }
-      await page.mouse.up();
+      await page.evaluate(() => { window.__up = 1; }); await page.mouse.up();
       const flying = await page.evaluate(() => !!SBCOMP.el().getAnimations().length);
       const S = await page.evaluate(() => SBCOMP.safe()), nav2 = await page.evaluate(() => document.querySelector("nav.tabs").getBoundingClientRect().right);
       let out = 0; for (let t = 0; t < 40; t++) { const v = await page.evaluate(() => SBCOMP.bounds().visual); if (v && (v.left < nav2 - 12 || v.right > S.r + 12 || v.top < S.t - 12 || v.bottom > S.b + 12)) out++; await page.waitForTimeout(40); }
       await page.waitForTimeout(1500);
       const th = await page.evaluate(() => ({x: +SBCOMP.el().dataset.x, r: SBCOMP.el().getBoundingClientRect().toJSON()}));
       ok(flying, "a fast let-go throws it");
+      { const fr = await page.evaluate(() => window.__fr), i = fr.findIndex(f => f[2]), first = i > 0 ? Math.hypot(fr[i][0] - fr[i - 1][0], fr[i][1] - fr[i - 1][1]) : -1;
+        ok(first >= 0 && first < 20, `it doesn't jump the moment it's let go (moved ${first.toFixed(1)}px in that frame)`); }
       ok(th.r.x + th.r.width / 2 > 720, `it carries on the way it was thrown (lands at ${Math.round(th.r.x + th.r.width / 2)}, let go at ~680)`);
       ok(Math.abs(th.r.y - floor0) < 3, "and comes down on the floor");
       ok(!out, `it stays on screen and off the side menu the whole way (${out} frames out)`);
