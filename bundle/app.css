@@ -2943,6 +2943,17 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 }
 /* the smallest phones: a touch smaller, without the arrow ("Tap one for more" says so), so name and percentage share a line */
 @media (max-width:360px){.ai-tier-top>b{font-size:.9rem}.ai-tier-top>.ai-tier-chev{display:none}.ai-tier>summary{padding:8px}}
+/* Made by the free AI on this computer: a draft to look over (01-ai.js aiDraftHtml), and the 8GB AI's "Cards From Your Notes" */
+.ai-draft{display:flex;align-items:flex-start;gap:10px;margin:8px 0 0;padding:10px 12px;border-radius:12px;font-size:.86rem;line-height:1.45;
+  background:color-mix(in srgb,#FFB443 9%,var(--surface));border:1px solid color-mix(in srgb,#FFB443 35%,var(--line))}
+.sheet-body>.ai-draft:first-child{margin-top:0}
+.ai-draft-tag{flex:none;margin-top:1px;font:800 .62rem var(--display);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:#fff;padding:3px 8px;border-radius:99px;background:linear-gradient(135deg,#FFB443,#FF5C8A)}
+.ai-draft-t>span{color:var(--muted)}
+.ai-draft-t .link-btn{font-weight:700;white-space:nowrap}
+.ai-n16 .sheet-body{display:grid;gap:12px}
+.ai-n16-pro{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#FFB443 9%,var(--surface));border:1px solid color-mix(in srgb,#FFB443 35%,var(--line))}
+.ai-draft .link-btn{padding:0;min-height:0;line-height:inherit;vertical-align:baseline}
+@media (max-width:480px){.ai-draft{flex-direction:column;gap:6px}}
 /* ===== module: 05-account.css ===== */
 /* Studyboard account sheets */
 .sb-acct .sb-code{letter-spacing:.35em;font-size:1.25rem;text-align:center;font-variant-numeric:tabular-nums}

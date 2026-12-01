@@ -1020,6 +1020,6 @@ hook("act", act => {
 });
 if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o)};
 // (tests only: the free weeks' deferral of the download, tests/trial-end.e2e.js)
-if (window.__SB_TEST) window.__SB_AITASTE = {consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState(), cfg: () => { const c = aiCfg(); return {p: c.provider, key: !!c.key, gem: !!(c.keys && c.keys.gemini)}; }};
+if (window.__SB_TEST) window.__SB_AITASTE = {notes16: () => aiNotes16Sheet(), weak: () => aiDevWeak(), review: r => aiReviewSheet(r, {sources: ["Lecture 5.pdf"], courseId: ""}), consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState(), cfg: () => { const c = aiCfg(); return {p: c.provider, key: !!c.key, gem: !!(c.keys && c.keys.gemini)}; }};
 // (tests only: the texts that used to point students to a Gemini key, tests/ai-gemini-adults.e2e.js)
 if (window.__SB_TEST) window.__SB_GEMTEXT = () => [aiRow(), JSON.stringify(aiProWords()), aiAdult() ? "adult-gemini-offered" : ""].join(" | ");

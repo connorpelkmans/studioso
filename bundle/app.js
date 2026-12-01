@@ -6145,8 +6145,27 @@ async function aiDevReadSources(sources, onStatus, signal){
   }
   return notes;
 }
+/* Flashcards, quizzes and case studies from notes are what the free on-device AI does least well (about half right on the 8GB one,
+   about two thirds on the 16GB one; Studyboard AI Pro about 99%). So the 8GB (and Lite) AI doesn't make them: the student is told
+   why, and Pro is the way to them (a new student's free first deck, made in the cloud, still comes). The 16GB AI makes them,
+   marked as a Free AI Draft to look over, with a line that Pro makes them at about 99%. */
+const aiDevWeak = () => { try { return aiOnDevice() && typeof devTier === "function" && ["8", "lite"].includes(devTier()); } catch (e) { return false; } };
+const AI_NOTES16_MSG = "Flashcards and quizzes from your notes need Studyboard AI Pro on this computer: Studyboard AI Free 8GB gets only about half of them right.";
+const aiDraftHtml = () => `<div class="ai-draft"><span class="ai-draft-tag">Free AI Draft</span><span class="ai-draft-t"><b>Give these a quick look before you study.</b> <span>Studyboard AI Pro makes them from your notes at about 99%.</span> <button type="button" class="link-btn" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes at about 99%.">See Pro</button></span></div>`;
+function aiNotes16Sheet(){
+  openSheet(`<form class="sheet ai-n16">${head("Cards From Your Notes")}
+    <div class="sheet-body">
+      <p style="margin:0">Making flashcards and quizzes from notes is the hardest job for an AI. <b>Studyboard AI Free 8GB</b> gets only about half of them right, so it doesn't make them here: we'd rather you study from cards you can trust.</p>
+      <div class="ai-n16-pro"><span class="ai-draft-tag">Pro</span><span><b>Studyboard AI Pro</b> makes them from your notes, slides and readings at about 99%, on any device.</span></div>
+      <p class="mini" style="margin:0">Studyboard AI Free still helps with your planner and quick questions, and you can always make a deck yourself or quiz yourself from one you have.</p>
+    </div>
+    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes at about 99%.">See Pro</button></div>
+  </form>`);
+}
 async function aiMakeStudySet(opts, onStatus){
   const {sources, style, difficulty, cards, quiz, cases, caseCount, caseStyle, cardCount, quizCount, courseName, signal} = opts;
+  // (the 8GB AI doesn't make study material from notes; a new student's free first deck, made in the cloud, still comes)
+  if (aiDevWeak() && (cards || quiz || cases) && !(cards && opts.first && typeof aiFirstDeckOk === "function" && aiFirstDeckOk())) throw Object.assign(aiErr("needs-pro", AI_NOTES16_MSG), {notes16: true});
   const readNotes = aiOnDevice() ? await aiDevReadSources(sources, onStatus, signal) : [];
   const diff = difficulty === "easier" ? "Keep it approachable: core facts and main ideas." : difficulty === "harder" ? "Make it challenging: application, analysis and tricky distinctions." : "Mix easier recall with harder application.";
   const ctx = `Course: ${courseName || "not given"}. Student's style and instructions (follow them exactly; if they name an exam or describe a professor's format, match its structure and difficulty with new questions in your own words, never copying or closely imitating its actual questions; where they conflict with your defaults, they win): ${style || "Clear, exam-focused study material."} Difficulty: ${diff}`;
@@ -6184,6 +6203,8 @@ async function aiMakeStudySet(opts, onStatus){
   let k = 0, out = {cards: [], questions: [], cases: [], title: "", quizTitle: "", truncated: false, partial: failed.length ? failed[0].reason.message : "", notes: readNotes.slice()};
   const missedParts = res.reduce((m, r) => m + (r && r.missed ? r.missed : 0), 0);
   if (fromCloud) out.notes.push("Your flashcards were made free by Studyboard's cloud AI, as a first set. From now on, the AI on your computer makes them.");
+  // made by the free AI on this computer: a draft to look over (aiDraftHtml)
+  out.draft = aiOnDevice() && !fromCloud;
   if (missedParts) out.notes.push(`${missedParts} part${missedParts === 1 ? "" : "s"} of your material couldn't be turned into cards or questions this time.`);
   if (cards) { const r = res[k++], g = aiGateCards(r.data.cards, {max: nCards ? Math.ceil(nCards * 1.2) : 60, corpus, copy}); out.cards = g.cards; out.title = aiTidyText(r.data.deckTitle); out.truncated = out.truncated || r.truncated;
     const dr = []; if (g.dropped.dup) dr.push(g.dropped.dup + " repeated"); if (g.dropped.long) dr.push(g.dropped.long + " too long for one card"); if (g.dropped.empty) dr.push(g.dropped.empty + " incomplete"); if (dr.length) out.notes.push("Left out " + dr.join(", ") + " flashcard" + (g.dropped.dup + g.dropped.long + g.dropped.empty === 1 ? "" : "s") + ".");
@@ -6226,6 +6247,7 @@ function aiStudySheet(deckId, mode){
   const keyK = "ai-create:" + (deckId || "");
   // one AI creation per deck (or none) at a time: an open one, still working or with your material in it, comes back as you left it
   if (sheetResume(keyK)) return;
+  if (aiDevWeak() && !(typeof aiFirstDeckOk === "function" && aiFirstDeckOk())) { aiNotes16Sheet(); return; }
   if (!aiCfg().key) {
     const d0 = deckId ? state.decks[deckId] : null;
     aiSetupSheet(true, mode === "quiz" ? {feature: "Quiz From Slides or Notes", alt: {text: "make a practice quiz from one of your decks.", label: "Quiz From a Deck", act: "qz-from-deck"}}
@@ -6393,7 +6415,7 @@ const aiLiveOn = id => !!(AI_LIVE[id] && !AI_LIVE[id].done);
 function aiLiveStart(o){ const L = Object.assign({n: 0, nq: 0, status: "", ids: [], notes: [], t0: Date.now()}, o); AI_LIVE[o.deckId] = L; return L; }
 function aiLiveBar(id){
   const L = AI_LIVE[id]; if (!L) return "";
-  if (L.done) return `<section class="ai-live-bar done" data-live-id="${esc(id)}"><div class="ai-callout">${AI_ICON}<span><b>${esc(L.summary)}</b>${L.notes.length ? " " + esc(L.notes.join(" ")) : ""}</span><button type="button" class="x-btn" data-live-ok="${esc(id)}" aria-label="Dismiss">${CLOSE}</button></div></section>`;
+  if (L.done) return `<section class="ai-live-bar done" data-live-id="${esc(id)}"><div class="ai-callout">${AI_ICON}<span><b>${esc(L.summary)}</b>${L.notes.length ? " " + esc(L.notes.join(" ")) : ""}</span><button type="button" class="x-btn" data-live-ok="${esc(id)}" aria-label="Dismiss">${CLOSE}</button></div>${L.draft ? aiDraftHtml() : ""}</section>`;
   return `<section class="ai-live-bar" data-live-id="${esc(id)}" role="status"><div class="ai-callout"><span class="ai-spin" aria-hidden="true"></span><span><b>${esc(aiWho("AI"))} is writing ${esc(L.what)}.</b> <span class="ai-live-msg">${esc(aiLiveCount(L) || L.status || "Reading your material…")}</span> They appear here as each part is done; you can study or edit them right away.</span><button type="button" class="btn small" data-live-stop="${esc(id)}">Stop</button></div></section>`;
 }
 const aiLiveCount = L => [L.n && `${L.n} card${L.n === 1 ? "" : "s"}`, L.nq && `${L.nq} question${L.nq === 1 ? "" : "s"}`].filter(Boolean).join(" and ") + (L.n || L.nq ? " so far." + (L.status ? " " + L.status.replace(/^Making flashcards: \d+ cards? so far, /, "").replace(/^./, c => c.toUpperCase()) : "") : "");
@@ -6462,6 +6484,7 @@ function aiLiveFinish(L, r, err, o){
   }
   o.kept(); if (r) aiRememberStyle(o.custom);
   const checks = d.cards.filter(c => L.ids.includes(c.id) && c.check).length + (qz ? qz.questions.filter(q => q.check).length : 0);
+  L.draft = !!(r && r.draft);
   L.summary = L.stopped ? `Stopped. Kept ${bits}.` : err ? `Made ${bits}, but part of it couldn't be made${err.code ? ": " + err.message : "."}` : `Done: ${bits}.`;
   L.notes = (r && r.notes ? r.notes.slice() : []).concat(r && r.partial ? [`Part of it couldn't be made: ${r.partial}`] : [], r && r.truncated ? ["The AI ran out of room, so the last few may be missing."] : [],
     checks ? [`${checks} item${checks === 1 ? " is" : "s are"} marked Check: verify ${checks === 1 ? "it" : "them"} against your notes, and edit or delete as you like.`] : ["Edit or delete anything you like."]);
@@ -6489,7 +6512,7 @@ function aiReviewSheet(r, ctx){
   const nCheck = cards.filter(c => c.check).length + qs.filter(q => q.check).length;
   const chk = x => x.check ? `<span class="pill ar-chk" title="${esc(x.check)}">Check: ${esc(x.check)}</span>` : "";
   openSheet(`<form class="sheet ai-sheet">${head("Review Before Saving")}
-    <div class="sheet-body">
+    <div class="sheet-body">${r.draft ? aiDraftHtml() : ""}
       <p style="margin:0">${cards.length ? `<b>${cards.length}</b> flashcard${cards.length === 1 ? "" : "s"}` : ""}${cards.length && qs.length ? " and " : ""}${qs.length ? `<b>${qs.length}</b> quiz question${qs.length === 1 ? "" : "s"}` : ""}${(cards.length || qs.length) && cs.length ? " and " : ""}${cs.length ? `<b>${cs.length}</b> case stud${cs.length === 1 ? "y" : "ies"}` : ""} ready. Edit or remove anything, then save.${r.truncated ? " (The AI ran out of room, so the last few may be missing. Everything complete was kept.)" : ""}${r.partial ? ` Part of it couldn't be made: ${esc(r.partial)}` : ""}${(r.notes || []).length ? " " + esc(r.notes.join(" ")) : ""}</p>
       ${nCheck ? `<p class="mini ar-check-note" style="margin:0"><b>${nCheck}</b> item${nCheck === 1 ? "" : "s"} marked <b>Check</b>: ${nCheck === 1 ? "it says" : "they say"} something that doesn't clearly appear in your material, so verify against your notes. <button type="button" class="link-btn" id="arDropChk">Remove ${nCheck === 1 ? "it" : "them"}</button></p>` : ""}
       ${ctx.deck ? `<p class="mini" style="margin:0">Saving to <b>${esc(ctx.deck.name)}</b>.</p>` : quizOnly ? `<label class="f"><span class="lh">Course</span><select id="arQzCourse">${courseSelectHtml(ctx.courseId || "")}</select></label>` : `<div class="two"><label class="f"><span class="lh">Save To</span><select id="arDeck"><option value="">A new deck</option>${decks.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</select></label><label class="f" id="arNameL"><span class="lh">New Deck Name ${REQ}</span><input type="text" id="arName" maxlength="120" value="${esc(defName)}"></label></div>`}
@@ -8509,7 +8532,7 @@ hook("act", act => {
 });
 if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o)};
 // (tests only: the free weeks' deferral of the download, tests/trial-end.e2e.js)
-if (window.__SB_TEST) window.__SB_AITASTE = {consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState(), cfg: () => { const c = aiCfg(); return {p: c.provider, key: !!c.key, gem: !!(c.keys && c.keys.gemini)}; }};
+if (window.__SB_TEST) window.__SB_AITASTE = {notes16: () => aiNotes16Sheet(), weak: () => aiDevWeak(), review: r => aiReviewSheet(r, {sources: ["Lecture 5.pdf"], courseId: ""}), consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState(), cfg: () => { const c = aiCfg(); return {p: c.provider, key: !!c.key, gem: !!(c.keys && c.keys.gemini)}; }};
 // (tests only: the texts that used to point students to a Gemini key, tests/ai-gemini-adults.e2e.js)
 if (window.__SB_TEST) window.__SB_GEMTEXT = () => [aiRow(), JSON.stringify(aiProWords()), aiAdult() ? "adult-gemini-offered" : ""].join(" | ");
 // The free first deck: when Studyboard uses the AI on this device (no key, no Studyboard AI Pro), a new student's first set of flashcards
