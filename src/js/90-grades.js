@@ -1378,7 +1378,7 @@
     if (!all.some(gr => gr.ts.length)) return "";
     try { if (inPreview()) return ""; } catch (e) { return ""; }
     const h = `<h3 class="fsec" id="gpAiH">Ask AI About Your Grades</h3>`;
-    if (!aiReady()) return `<section class="gp-ai" aria-labelledby="gpAiH">${h}<p class="mini" style="margin:0">Get a short summary of your term, or advice on where to focus next. Set up AI in Settings (the free Gemini key works). <button type="button" class="link-btn" data-act="ai-setup">Set Up AI</button></p></section>`;
+    if (!aiReady()) return `<section class="gp-ai" aria-labelledby="gpAiH">${h}<p class="mini" style="margin:0">Get a short summary of your term, or advice on where to focus next. Set up AI in Settings${typeof aiGemAllowed === "function" && aiGemAllowed() ? " (the free Gemini key works)" : ""}. <button type="button" class="link-btn" data-act="ai-setup">Set Up AI</button></p></section>`;
     const st = ui.gpAi || {}, paid = aiPaid(), off = paid && !ui.gpAiOk;
     let cfg = null; try { cfg = aiCfg(); } catch (e) {}
     const out = st.busy ? `<p class="mini" style="margin:0">Reading your grades…</p>` : st.err ? `<p class="mini" style="margin:0">${esc(st.err)}</p>`
@@ -1643,7 +1643,7 @@
     async function find(){
       const nm = $("#gsSchoolName"), name = nm ? nm.value.trim() : (found && found.school) || (gsave().school && gsave().school.name) || "";
       if (!hosts.length && !name) { say(tr("gr.school.needName", "Type your school's name first.")); if (nm) nm.focus(); return; }
-      if (!aiReady()) { say(tr("gr.school.needAi2", "Looking this up needs AI. Set up AI in Settings (Gemini is free), or upload a screenshot of the scale in a course's Grade Settings.")); return; }
+      if (!aiReady()) { say(typeof aiGemAllowed === "function" && !aiGemAllowed() ? tr("gr.school.needAi3", "Looking this up needs AI. Set up AI in Settings, or upload a screenshot of the scale in a course's Grade Settings.") : tr("gr.school.needAi2", "Looking this up needs AI. Set up AI in Settings (Gemini is free), or upload a screenshot of the scale in a course's Grade Settings.")); return; }
       busy = true; { const fb = $("#gsFind"); if (fb) fb.disabled = true; }
       say(prog ? tr("gr.school.searchingProg", "Asking the AI about the {program} grade scale at your school…", {program: prog}) : tr("gr.school.searching", "Asking the AI about your school's grade scale…"));
       try {
@@ -1719,7 +1719,7 @@
   // A screenshot or PDF needs AI
   async function readScale(src){
     const ai = aiReady(), text = src.text != null ? String(src.text) : null;
-    if (src.file && !ai) throw new Error(tr("gr.sc.needAi", "Reading a screenshot needs AI. Set up AI in Settings (Gemini is free), or paste the scale as text instead."));
+    if (src.file && !ai) throw new Error(typeof aiGemAllowed === "function" && !aiGemAllowed() ? tr("gr.sc.needAi2", "Reading a screenshot needs AI. Set up AI in Settings, or paste the scale as text instead.") : tr("gr.sc.needAi", "Reading a screenshot needs AI. Set up AI in Settings (Gemini is free), or paste the scale as text instead."));
     if (text != null && !ai) { const r = parseScale(text); if (r) return {scale: r, how: "plain"}; throw new Error(tr("gr.sc.noRead", "Couldn't find letters and percents in that text. Try one letter per line, like A+ 90.")); }
     let part;
     if (src.file) { const sc = await aiSourceFromFile(src.file); if (!sc.part.inline_data) throw new Error(tr("gr.sc.type", "Use a screenshot (an image) or a PDF of the grade scale.")); part = sc.part; }
@@ -2283,7 +2283,7 @@
       return `<div class="rw-ai"><div class="rw-ai-head"><button type="button" class="btn small ai-btn" id="rwAiBtn" ${paid ? "disabled" : ""}>${AI_ICON} Write a Short Plan</button><span class="mini">Optional. A few encouraging sentences about this plan.</span></div>
         ${paid ? `<label class="mi-check"><input type="checkbox" id="rwAiOk"> This uses my paid ${esc(AI_PROVIDERS[cfg.provider].short)} account (${esc(aiModelName(cfg.provider, cfg.model))}) and may cost a little money.</label>` : ""}
         <p class="rw-ai-out" id="rwAiOut" aria-live="polite" hidden></p></div>`;
-    })() : `<p class="mini" style="margin:0">Want a short written plan too? Set up AI in Settings (the free Gemini key works). <button type="button" class="link-btn" data-act="ai-setup">Set Up AI</button></p>`;
+    })() : `<p class="mini" style="margin:0">Want a short written plan too? Set up AI in Settings${typeof aiGemAllowed === "function" && aiGemAllowed() ? " (the free Gemini key works)" : ""}. <button type="button" class="link-btn" data-act="ai-setup">Set Up AI</button></p>`;
     openSheet(`<div class="sheet rw-sheet">${head("Rough Week Plan")}
       <div class="sheet-body">
         <p class="rw-intro">The next 7 days hold about <b>${fmtHM(p.need)}</b> of work, and you have about <b>${fmtHM(w.avail)}</b> of study time${w.capUsed ? " (your weekly hours limit)" : ` (${fmtHM(dailyHours())} a day)`}.${p.overdue ? ` ${p.overdue} task${p.overdue === 1 ? " is" : "s are"} overdue.` : ""} ${overloaded(p) ? "Let's protect what matters most and make room." : "Your week looks manageable, but you can still lighten it."}</p>

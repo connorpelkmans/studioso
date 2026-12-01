@@ -189,7 +189,9 @@ function draw(){
 function parts(t){
   let body = "", foot = "";
   if (R.view === "nokey") {
-    body = `<p style="margin:0">Rubric Check uses AI with your own key, so your draft goes only to your own AI provider. A free Google Gemini key takes about a minute to set up.</p>`;
+    body = typeof aiGemAllowed === "function" && !aiGemAllowed()
+      ? `<p style="margin:0">Rubric Check needs AI. Use the free AI that runs on your computer (your draft never leaves it), or Studyboard AI Pro with Pro.</p>`
+      : `<p style="margin:0">Rubric Check uses AI with your own key, so your draft goes only to your own AI provider. A free Google Gemini key takes about a minute to set up.</p>`;
     foot = `<button type="button" class="btn" data-act="edit-task" data-id="${esc(t.id)}">Back to Task</button><span class="spacer"></span><button type="button" class="btn primary" data-rb-setup>Set Up AI</button>`;
   } else if (R.view === "result" && R.res) {
     const weak = R.res.rows.filter(x => x.status === "Weak" || x.status === "Missing").length, add = RBC.steps(R.res.rows, t.checklist, () => "x").length;

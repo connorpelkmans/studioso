@@ -1,4 +1,4 @@
-// node tests/ai-16gb-tag.e2e.js  AI Features: "Unavailable on Your Device" on Studyboard AI 16GB only when this device certainly
+// node tests/ai-16gb-tag.e2e.js  AI Features: "Unavailable on Your Device" on Studyboard AI Free 16GB only when this device certainly
 // can't run it (a phone or tablet, or memory reliably known to be under 16 GB), and never on a computer that could
 // (Chrome or Edge before 147 report at most 8 GB, Safari and Firefox report nothing: those get no tag).
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");

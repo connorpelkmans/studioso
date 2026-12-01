@@ -148,7 +148,9 @@ function subscriptionState(sub: any, d: Deps, db: Record<string, string> = {}): 
       state: "active", pro_until: iso(end ? end + GRACE_MS : d.now() + 35 * 86400_000),
       trial_until: status === "trialing" && sub?.trial_end ? iso(Number(sub.trial_end) * 1000) : null,
       will_renew: !sub?.cancel_at_period_end && !sub?.cancel_at,
-      ai: aiOf(d, db, subPrices(sub)),
+      // Studyboard AI Pro starts with the first real payment: a subscription that hasn't been charged yet (a locked-in offer
+      // waiting for free Pro to end) doesn't include it, so subscribing and cancelling before the charge can't be used for free AI
+      ai: status === "trialing" ? false : aiOf(d, db, subPrices(sub)),
     };
   }
   if (status === "canceled" || status === "unpaid" || status === "incomplete_expired" || status === "paused") return { state: "ended" };
@@ -255,7 +257,8 @@ async function handleStripe(req: Request, d: Deps, raw: string): Promise<Respons
       const start = Math.min(...lines.map(l => Number(l?.period?.start || 0)).filter(Boolean)) || 0;
       const paid = Number(o.amount_paid) > 0;
       if (paid) await appleQueue(d, o, customer, subId, start, end);
-      return done({ ...base, state: "extend", customer, external_id: customer, pro_until: iso(end + GRACE_MS), ai: aiOf(d, db, linePrices(o)),
+      // (a $0 invoice, the start of a period not charged yet, leaves Studyboard AI Pro as it is)
+      return done({ ...base, state: "extend", customer, external_id: customer, pro_until: iso(end + GRACE_MS), ai: paid ? aiOf(d, db, linePrices(o)) : undefined,
         ...(paid ? { paid: true, term: termOf(d, linePrices(o), start && end / 1000 > start ? (end / 1000 - start) / DAY_S : 0, db) } : {}) });
     }
     case "charge.refunded": {
