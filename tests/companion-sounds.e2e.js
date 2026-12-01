@@ -1,5 +1,6 @@
-// node tests/companion-sounds.e2e.js: the companion's sounds (98-companion.js, 01-sfx.js): a tap plays a soft pluck, never faster
-// than one every 0.3 s however fast it's tapped, five taps (hearts) a short chime instead, and they ship and work offline.
+// node tests/companion-sounds.e2e.js: the companion's sounds (98-companion.js, 01-sfx.js). Tapping it is silent for now (its tap and
+// five-tap sounds are kept, switched off by TAP_SOUNDS); picking it up and setting it down are heard; the recordings ship and work
+// offline.
 const {chromium, executablePath} = require("./pw");
 const path = require("path"), fs = require("fs"), http = require("http");
 const ROOT = path.join(__dirname, "..");
@@ -21,19 +22,16 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
     await p.waitForFunction(() => window.SBSFX && window.SBCOMP && SBCOMP.current, null, {timeout: 30000}); await p.waitForTimeout(1500);
     await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
     const log = () => p.evaluate(() => (window.__sfxLog || []).filter(x => /^comp/.test(x)));
-    await p.evaluate(() => { window.__sfxLog = []; SBCOMP.tap(); }); await p.waitForTimeout(100);
-    ok(JSON.stringify(await log()) === JSON.stringify(["compTap"]), "a tap on the companion plays its soft pluck: " + JSON.stringify(await log()));
-    await p.evaluate(() => { window.__sfxLog = []; SBCOMP.tap(); }); await p.waitForTimeout(50);
-    await p.evaluate(() => SBCOMP.tap()); await p.waitForTimeout(50);
-    ok((await log()).length === 0, "taps in quick succession stay quiet (one every 0.3 s at most): " + JSON.stringify(await log()));
-    await p.waitForTimeout(5200);
     await p.evaluate(() => { window.__sfxLog = []; });
     for (let i = 0; i < 5; i++) { await p.evaluate(() => SBCOMP.tap()); await p.waitForTimeout(350); }
-    const L = await log();
-    ok(L[L.length - 1] === "compLoved" && L.filter(x => x === "compLoved").length === 1, "five taps: the hearts get a short chime instead: " + JSON.stringify(L));
-    await p.evaluate(() => SBSFX.set(false)); await p.waitForTimeout(400);
-    await p.evaluate(() => { window.__sfxLog = []; SBCOMP.tap(); }); await p.waitForTimeout(100);
-    ok((await log()).length === 0, "with Sound Effects off it's silent");
+    ok((await log()).length === 0, "tapping the companion (once or five times) makes no sound for now: " + JSON.stringify(await log()));
+    // picked up and dropped somewhere else: a soft lift and a landing
+    const c = await p.evaluate(() => { const h = document.querySelector(".cp .cp-hit") || document.querySelector(".cp"); const r = h.getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2}; });
+    await p.evaluate(() => { window.__sfxLog = []; });
+    await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.waitForTimeout(120);
+    for (let i = 1; i <= 20; i++) { await p.mouse.move(c.x - i * 15, c.y - i * 10); await p.waitForTimeout(20); }
+    await p.mouse.up(); await p.waitForTimeout(1500);
+    ok(JSON.stringify(await log()) === JSON.stringify(["compLift", "compDrop"]), "picking it up and setting it down are heard: " + JSON.stringify(await log()));
     const files = ["comp-tap1", "comp-tap2", "comp-tap3", "comp-tap4", "comp-loved", "comp-lift", "comp-drop"];
     ok(files.every(f => fs.statSync(path.join(ROOT, "sounds", f + ".mp3")).size > 2000) && files.every(f => fs.readFileSync(path.join(ROOT, "sw.js"), "utf8").includes(`"${f}"`)), "its recordings ship and work offline");
     ok(!errs.length, "no page errors: " + errs.join(" | "));
