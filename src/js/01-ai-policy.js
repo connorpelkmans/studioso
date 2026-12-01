@@ -127,14 +127,15 @@ const SBPOLICY = (() => {
     // closed or reloaded can't still be running, so it stops counting as in flight at once (its charge stays).
     constructor(storage, now = () => Date.now(), lock = null, o = null){ this.s = storage; this.now = now; this.o = o || {}; const one = serial(); this.one = lock ? fn => one(() => lock(fn)) : one; }
     async read(){
-      const keys = ["gone", "days", "flying", "hits"], v = await Promise.all(keys.map(k => this.s.get(k)));
-      const [gone, days0, flying, hits] = v, now = this.now(), d = dayOf(now), from = dayOf(now - 6 * 864e5), mon = monthOf(now);
+      const keys = ["gone", "days", "flying", "hits", "total"], v = await Promise.all(keys.map(k => this.s.get(k)));
+      const [gone, days0, flying, hits, total0] = v, now = this.now(), d = dayOf(now), from = dayOf(now - 6 * 864e5), mon = monthOf(now);
       // spending per UTC day, kept for the last 7 days and this calendar month: the allowance is what the last 7 days add up
       // to (rolling), and the month's total has its own cap
       const days = {}; Object.keys(days0 && typeof days0 === "object" ? days0 : {}).forEach(k => { const n = Number(days0[k]); if ((k >= from || k.slice(0, 7) === mon) && k <= d && n > 0) days[k] = n; });
       const sum = f => Object.keys(days).filter(f).reduce((a, k) => a + days[k], 0);
       const spent = sum(k => k >= from), monthSpent = sum(k => k.slice(0, 7) === mon);
-      return {gone: !!gone, now, month: from + ".." + d, days, spent, monthSpent, mon, day: d, daySpent: days[d] || 0,
+      // total: everything ever charged to this meter, never reset (lim.totalMicro: a lifetime limit, such as the free weeks' 9 cents)
+      return {gone: !!gone, now, month: from + ".." + d, days, spent, monthSpent, mon, day: d, daySpent: days[d] || 0, total: Math.max(0, Number(total0) || 0),
         // A job that never settled (its Worker or tab stopped) stays charged; after 15 minutes it stops counting as in flight
         flying: (flying || []).filter(f => now - f.at < 15 * 60000 && (!this.o.alive || this.o.alive(f.sid))), hits: (hits || []).filter(t => now - t < 60000)};
     }
@@ -168,27 +169,29 @@ const SBPOLICY = (() => {
       const r = await this.read();
       if (r.gone) return {ok: false, reason: "gone"};
       if (r.hits.length >= lim.perMinute || r.flying.length >= lim.inflight) return {ok: false, reason: "rate"};
-      if (r.spent + cost > lim.monthMicro || (lim.capMicro != null && r.monthSpent + cost > lim.capMicro)) return {ok: false, reason: "used_up", ...this.view(r, lim)};
+      if (r.spent + cost > lim.monthMicro || (lim.capMicro != null && r.monthSpent + cost > lim.capMicro) || (lim.totalMicro != null && r.total + cost > lim.totalMicro)) return {ok: false, reason: "used_up", ...this.view(r, lim)};
       if (r.daySpent + cost > lim.dayMicro) return {ok: false, reason: "today", ...this.view(r, lim)};
       const id = crypto.randomUUID();
-      r.flying.push(Object.assign({id, at: r.now, cost, month: r.month, day: r.day}, this.o.sid ? {sid: this.o.sid} : {})); r.hits.push(r.now);
+      // (under a lifetime limit the job is never charged more than this reservation, its worst case: the limit can't be passed)
+      r.flying.push(Object.assign({id, at: r.now, cost, month: r.month, day: r.day}, lim.totalMicro != null ? {capped: true} : {}, this.o.sid ? {sid: this.o.sid} : {})); r.hits.push(r.now);
       r.days[r.day] = (r.days[r.day] || 0) + cost;
-      await this.s.put({days: r.days, flying: r.flying, hits: r.hits});
+      await this.s.put({days: r.days, flying: r.flying, hits: r.hits, total: r.total + cost});
       return {ok: true, id};
     }
     // Replace a reservation with what the job really cost (never more than 4 times the reservation; a garbled amount keeps it)
     async _settle(id, actual){
       const r = await this.read(), all = (await this.s.get("flying")) || [], f = all.find(x => x.id === id);
       if (!f || r.gone) return false;
-      const real = Number.isFinite(actual) ? Math.max(0, Math.min(Math.ceil(actual), f.cost * 4)) : f.cost, delta = real - f.cost;
-      const upd = {flying: r.flying.filter(x => x.id !== id)};
+      const real = Number.isFinite(actual) ? Math.max(0, Math.min(Math.ceil(actual), f.capped ? f.cost : f.cost * 4)) : f.cost, delta = real - f.cost;
+      const upd = {flying: r.flying.filter(x => x.id !== id), total: Math.max(0, r.total + delta)};
       // the change lands on the day the job started (if that day is still in the last 7)
       if (r.days[f.day] != null) { r.days[f.day] = Math.max(0, r.days[f.day] + delta); upd.days = r.days; }
       await this.s.put(upd);
       return true;
     }
-    view(r, lim){ const capPct = lim.capMicro > 0 ? Math.round((r.monthSpent || 0) / lim.capMicro * 100) : lim.capMicro === 0 ? 100 : 0, wkPct = lim.monthMicro > 0 ? Math.round(r.spent / lim.monthMicro * 100) : 100;
-      return {usedPct: Math.min(100, Math.max(wkPct, capPct)), dayPct: lim.dayMicro >= lim.monthMicro ? undefined : lim.dayMicro > 0 ? Math.min(100, Math.round(r.daySpent / lim.dayMicro * 100)) : 100, soft: r.spent >= lim.softMicro, resets: capPct >= 100 && wkPct < 100 ? nextMonth(r.now) : backAt(r)}; }
+    view(r, lim){ const capPct = lim.capMicro > 0 ? Math.round((r.monthSpent || 0) / lim.capMicro * 100) : lim.capMicro === 0 ? 100 : 0, wkPct = lim.monthMicro > 0 ? Math.round(r.spent / lim.monthMicro * 100) : 100,
+        totPct = lim.totalMicro > 0 ? Math.round((r.total || 0) / lim.totalMicro * 100) : lim.totalMicro === 0 ? 100 : 0;
+      return {usedPct: Math.min(100, Math.max(wkPct, capPct, totPct)), dayPct: lim.dayMicro >= lim.monthMicro ? undefined : lim.dayMicro > 0 ? Math.min(100, Math.round(r.daySpent / lim.dayMicro * 100)) : 100, soft: r.spent >= lim.softMicro, resets: capPct >= 100 && wkPct < 100 ? nextMonth(r.now) : backAt(r)}; }
     // Rolling: some of the allowance comes back when the oldest day with spending drops out of the last 7 (UTC midnight)
     // (null when nothing has been spent)
     async _status(lim){ const r = await this.read(); return r.gone ? {usedPct: 100, soft: false, resets: null, gone: true} : this.view(r, lim); }

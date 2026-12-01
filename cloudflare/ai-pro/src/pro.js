@@ -191,7 +191,7 @@ export function trialDayUsd(tc, trialUntil, now = Date.now()) {
 // its total is per calendar month (a device whose accounts keep starting new free weeks gets at most that a month).
 export function trialLimits(tc, dayUsd) {
   const total = Math.min(tc.total, tc.early * tc.earlyDays + tc.mid * Math.max(0, tc.days - tc.earlyDays - tc.lateDays) + tc.late * tc.lateDays), t = micro(total);
-  return { softUsd: total, hardUsd: total, dayUsd, capUsd: total, monthMicro: t, softMicro: t, dayMicro: micro(dayUsd), capMicro: t, perMinute: 10, inflight: 2 };
+  return { softUsd: total, hardUsd: total, dayUsd, capUsd: total, monthMicro: t, softMicro: t, dayMicro: micro(dayUsd), capMicro: t, totalMicro: t, perMinute: 10, inflight: 2 };
 }
 // The shared ceilings: one meter for all free-weeks students, limited to the month's (TRIAL_MONTH_USD) and, if set, the day's
 export const poolLimits = tc => { const m = micro(tc.month), d = tc.pool > 0 ? Math.min(micro(tc.pool), m) : m;
@@ -338,7 +338,10 @@ export async function handle(request, env, deps) {
     const tc = trialConfig(env), end = deps.trialEnd ? await deps.trialEnd(token) : "";
     lim = trialLimits(tc, trialDayUsd(tc, end, deps.now ? deps.now() : Date.now()));
     // a device that has used up the free weeks' total this month: "device"; its day's: "today", as for the account
-    const others = [{ meter: deps.meter(dev), lim: null, why: r => r === "used_up" ? "device" : r }, { meter: deps.meter(POOL_ID), lim: poolLimits(tc), why: r => r === "rate" ? "rate" : "pool" }];
+    // the account: 9 cents for good (lim.totalMicro, a lifetime total, whatever days and months the free weeks cross). The device:
+    // 9 cents a calendar month (no lifetime total: a shared computer's next student can still have a taste next month)
+    const devLim = Object.assign({}, lim); delete devLim.totalMicro;
+    const others = [{ meter: deps.meter(dev), lim: devLim, why: r => r === "used_up" ? "device" : r }, { meter: deps.meter(POOL_ID), lim: poolLimits(tc), why: r => r === "rate" ? "rate" : "pool" }];
     jobMeter = allMeters(meter, others);
   } else if (deps.cap) lim = withCap(lim, await deps.cap(token));
   if (isStatus) {

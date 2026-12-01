@@ -568,6 +568,22 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
       eq([x.s, x.j.error, Ha.calls.length], [403, "not_pro", 0], "no automatic jobs on the free weeks (nothing sent to Claude)");
       tick61(); x = await J(await call(Ha, job({task: "plan"}), {env: TE, ...DEV("auto")}));
       eq([x.s, Ha.calls[0].output_config.effort], [200, "medium"], "a plan the student asks for runs as usual"); }
+    // The free weeks' total is a lifetime total per account (lowered to 5 cents here so it's reached): free weeks that cross a month boundary (Feb 22 to Mar 8, 10:00 UTC), with every
+    // daily share used on every UTC day they touch (15 of them), still never pass it. Each job here is the largest that fits.
+    { const save = clock, t0 = Date.UTC(2027, 1, 22, 10), endT = new Date(t0 + 14 * DAY).toISOString(), big = {content: [{type: "text", text: JSON.stringify({ok: 1})}], stop_reason: "end_turn", usage: {input_tokens: 9000, output_tokens: 1500}};
+      clock = t0; const Hx = student(40, {trialEnd: endT, reply: () => big}); let ok200 = 0, why = {};
+      for (let step = 0; step < 15 * 24; step++) {            // every hour of the free weeks and a day past them
+        for (let k = 0; k < 6; k++) { tick61(); const r = await J(await call(Hx, job({task: "remote"}), {env: {...TE, TRIAL_TOTAL_USD: "0.05"}, ...DEV("loop" + step)})); if (r.s === 200) ok200++; else { why[r.j.error] = (why[r.j.error] || 0) + 1; break; } }
+        clock = t0 + (step + 1) * 3600000;
+      }
+      const m = await Hx.meterOf().read();
+      ok(m.total <= 50000 && m.total > 40000, "the account's lifetime total never passes the free weeks' total (5 cents here, so it's reached): " + m.total + " micro-dollars, " + ok200 + " jobs");
+      ok(why.used_up >= 1, "and once it's reached, the answer is used_up: " + JSON.stringify(why));
+      // a job that turns out to cost more than set aside for it is never charged past its reservation on the account
+      const M = new P.Meter(mem(), () => clock), L = {...P.trialLimits(tc, 0.012), dayMicro: 1e9};
+      const r1 = await M.reserve(80000, L); await M.settle(r1.id, 400000);
+      ok((await M.read()).total === 80000 && !(await M.reserve(9000, L)).ok, "a job costing more than its worst case is still charged only its reservation; the limit holds");
+      clock = save; }
     x = await J(await call(H, null, {path: "/v1/status", method: "GET", env: TE, ...DEV("a")}));
     eq([x.j.on, x.j.tier, x.j.transcribe, x.j.youtube], [true, "trial", false, false], "status: on, as trial, without transcription or YouTube");
     x = await J(await call(H, null, {path: "/v1/status", method: "GET", env: TE}));
