@@ -140,7 +140,7 @@ update public.studyboard_config set value = value || '{"yearly": "price_1UhcSCFT
 2. **AI during the free weeks.** With `TRIAL_AI` on (cloudflare/ai-pro, "The free weeks' taste"), they use a little Studyboard AI Pro each day and are **not** asked to download the on-device AI. With it off, the download is offered as before.
 3. **Subscribing early never costs free days.** Any plan bought on the website during the free weeks starts now and is first charged when they end (create-checkout `welcomeEnd`, at least 48 hours ahead); the Pro sheet says the date.
 4. **The last day:** a short note.
-5. **When they end:** one popup. What they used (Studyboard AI Pro, about 10 times as much each week with Pro), what comes back with Pro, what they keep, the AI levels card, the back-to-school or Just for You price when one is open, and the monthly price. Two buttons: **Get Pro**, or **Continue Without Pro**. On a computer that can run the free AI, the second opens a small popup offering Studyboard AI 16GB or 8GB (whichever fits), or no AI. The back-to-school popup doesn't show as well.
+5. **When they end:** one short popup that reads in a glance: that they used Studyboard AI Pro (about 10 times as much each week with Pro), three bars comparing the AIs, six Pro features with icons, the back-to-school or Just for You price when one is open, one line that everything they made stays, and the monthly and yearly price. Two buttons: **Get Pro**, or **Continue Without Pro**. On a computer that can run the free AI, the second opens a small popup offering Studyboard AI 16GB or 8GB (whichever fits), or no AI. The back-to-school popup doesn't show as well.
 
 ### Exam Day Forecast and the Free Plan's Offers
 

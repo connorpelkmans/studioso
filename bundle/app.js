@@ -29278,7 +29278,7 @@ window.__sbPlanObj = () => PLAN;
   /* The free weeks have ended. One popup: that they were on Pro (and Studyboard AI Pro, when they had its taste), how much more AI
      Pro gives each week, the AI levels card with Studyboard AI Pro marked as theirs, what goes back to Pro (gently) and that
      everything they made stays. In a back-to-school window or a code's offer, the discount too (and that offer's own popup is
-     marked seen). Two ways on: Pro, or without Pro, and then (devAiPop) the free AI on this computer, 16GB or 8GB, whichever it can run (not on
+     marked seen). Kept short so it reads in a glance. Two ways on: Pro, or without Pro, and then (devAiPop) the free AI on this computer, 16GB or 8GB, whichever it can run (not on
      phones, nor where one is already there), or no AI. The on-device AI isn't offered before this (aiTasteAhead in 01-ai.js). */
   let endTries = 0;
   function trialEndPop(){
@@ -29296,18 +29296,25 @@ window.__sbPlanObj = () => PLAN;
     const why = yi ? (yi.kind === "code" ? `Just for you: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.` : `Back to school: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.`) : "Your two free weeks of Pro have ended. Keep Pro with any plan below.";
     track("shown", "trial-end");
     const mo = route() === "store" ? "" : cfg.prices.monthly || "";
-    // what students lean on most, in Pro
-    const lose = ["Studyboard AI Pro, on any device", "Exam Day Forecast, Quiz Me and Teach It Back for every exam", "Autopilot, which moves missed study sessions for you", "Two-way sync with Google Calendar and Outlook", "Edit PDFs and record every lecture", "Every animated theme and style"];
-    qodPop(`<div class="qod-eyebrow">Your Free Weeks</div><h2 id="qodT">Your Two Free Weeks of Pro Have Ended</h2>
-      <p class="te-lead">${tasted ? `For two weeks you used <b>Studyboard AI Pro</b>, the same AI Pro students get. Pro gives you <b class="te-x">about ${x}× as much</b> every week.` : `For two weeks you had everything in Studyboard Pro. Pro also includes <b class="te-x">Studyboard AI Pro</b>, which answers about 99% of student questions.`}</p>
-      ${yi ? `<div class="te-deal"><span class="te-deal-tag">${yi.kind === "code" ? "Just for You" : "Back to School"}</span><span>Pro Yearly <s>${esc(yi.regular)}</s> <b>${esc(yi.price)}</b> for your first year, until ${esc(yi.until)}</span></div>` : ""}
-      <div class="te-two">
-        <div class="te-col"><p class="te-h">Back With Pro</p><ul class="te-list te-pro">${lose.map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>
-        <div class="te-col"><p class="te-h">Yours to Keep</p><ul class="te-list te-keep"><li>Everything you made during your free weeks</li><li>Your planner, notes, decks and files</li><li>PDF reading, photos in notes and Term Recap</li></ul></div>
-      </div>
-      ${typeof aiTiersCard === "function" ? aiTiersCard({trial: true, mine: tasted}) : ""}
-      <p class="te-qual"><b>The best flashcards and quizzes come from Studyboard AI Pro.</b> Some AI features, like lecture transcripts and YouTube summaries, only work with it.</p>
-      <div class="qod-foot te-foot"><button type="button" class="btn" data-qod-close data-te="none"><b>Continue Without Pro</b><span>Your planner stays free</span></button><button type="button" class="btn te-pro-btn" data-qod-close data-te="pro"><b>Get Pro</b><span>${mo ? (yi ? `${esc(yi.price)} first year, or ${esc(mo)} a month` : `${esc(mo)} a month, or ${esc(cfg.prices.yearly)} a year`) : yi ? `${esc(yi.price)} your first year` : "Studyboard AI Pro, ~99%"}</span></button></div>`, "reward te-pop qod-plain");
+    // Kept short on purpose: one message (what they had), one picture (how the AIs compare), what Pro brings in a glance, that
+    // nothing is lost, and one choice. The full list is one tap away in the Pro sheet.
+    const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    const perks = [
+      ["Best flashcards and quizzes", I('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>')],
+      ["Lecture transcripts", I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')],
+      ["Exam Day Forecast", I('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>')],
+      ["Autopilot study plans", I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')],
+      ["Google and Outlook sync", I('<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/>')],
+      ["Animated themes", I('<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>')]];
+    const lv = typeof AI_LEVELS !== "undefined" ? AI_LEVELS : [];
+    const bars = lv.length ? `<div class="te-bars" role="group" aria-label="How much each AI can answer">${lv.map(l => `<div class="te-bar${l.id === "pro" ? " pro" : ""}"><span class="te-bar-n">${esc(l.id === "pro" ? "Studyboard AI Pro" : "Free AI " + l.id + "GB")}${l.id === "pro" && tasted ? `<i class="te-used">You used this</i>` : ""}</span><span class="te-bar-t" role="img" aria-label="About ${l.pct}%"><i style="width:${l.pct}%"></i></span><b>~${l.pct}%</b></div>`).join("")}<p class="te-bars-cap">Share of student questions each AI answers well</p></div>` : "";
+    qodPop(`<div class="qod-eyebrow">Your Free Weeks</div><h2 id="qodT">Your Free Weeks of Pro Have Ended</h2>
+      <p class="te-lead">${tasted ? `You've been using <b>Studyboard AI Pro</b>. With Pro, you get <b class="te-x">about ${x}× as much</b> every week.` : `Pro includes <b class="te-x">Studyboard AI Pro</b>, the AI that answers the most student questions.`}</p>
+      ${bars}
+      <ul class="te-perks" aria-label="With Pro">${perks.map(([t, ic]) => `<li>${ic}<span>${esc(t)}</span></li>`).join("")}</ul>
+      ${yi ? `<div class="te-deal"><span class="te-deal-tag">${yi.kind === "code" ? "Just for You" : "Back to School"}</span><span><s>${esc(yi.regular)}</s> <b>${esc(yi.price)}</b> your first year, until ${esc(yi.until)}</span></div>` : ""}
+      <p class="te-keep-line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Everything you made stays, and your planner stays free.</p>
+      <div class="qod-foot te-foot"><button type="button" class="btn" data-qod-close data-te="none"><b>Continue Without Pro</b></button><button type="button" class="btn te-pro-btn" data-qod-close data-te="pro"><b>Get Pro</b><span>${mo ? (yi ? `${esc(yi.price)} first year, or ${esc(mo)}/month` : `${esc(mo)}/month or ${esc(cfg.prices.yearly)}/year`) : yi ? `${esc(yi.price)} your first year` : "Studyboard AI Pro, ~99%"}</span></button></div>`, "reward te-pop qod-plain");
     const pop = document.getElementById("qod"); if (!pop) return;
     // the popup itself takes the focus (not its first button, which would look picked)
     try { const q = pop.querySelector(".qod"); q.tabIndex = -1; q.focus({preventScroll: true}); q.scrollTop = 0; } catch (e) {}
