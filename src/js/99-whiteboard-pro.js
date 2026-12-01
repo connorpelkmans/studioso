@@ -276,7 +276,7 @@
     return {why};
   }
   const FELL = {
-    nokey: "Traced in marker on this device. Add a Gemini key in Settings > AI for a full redraw.",
+    get nokey(){ return typeof aiGemAllowed === "function" && !aiGemAllowed() ? "Traced in marker on this device." : "Traced in marker on this device. Add a Gemini key in Settings > AI for a full redraw."; },
     consent: "Traced in marker on this device (the AI redraw needs your OK to send the picture to Google).",
     badkey: "Traced in marker on this device: Google says your Gemini key isn't valid. Check it in Settings > AI.",
     plan: "Traced in marker on this device: your Gemini key can't use Google's picture model right now. It needs billing turned on for the key in Google AI Studio, or its daily limit is used up.",

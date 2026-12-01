@@ -357,7 +357,21 @@ function aiHeldKeys(){
   const raw = (state.settings && state.settings.ai) || {};
   const k = Object.assign({gemini: "", anthropic: "", openai: ""}, raw.keys || {}, aiLocalKeys);
   if (raw.key && !k.gemini) k.gemini = raw.key;
+  // a Gemini key only for students who were already using Studyboard (aiGemAllowed): for anyone new it's ignored, wherever it came from
+  if (k.gemini && !aiGemAllowed()) k.gemini = "";
   return k;
+}
+/* The free Gemini key option is gone for new students. It stays only for those already using Studyboard: an account made before
+   GEM_CUTOFF, or (not signed in) a Gemini key already on this device, which could only have been added before, since adding one
+   always needed an adult's signed-in account. An account made since then never sees the option, and a Gemini key that reaches it
+   anyway (from another device, the key sync, the clipboard) is ignored. (A session with no created_at, only in tests, counts as before.) */
+const GEM_CUTOFF = Date.parse("2026-12-01T00:00:00Z");
+function aiGemAllowed(){
+  try {
+    if (typeof sbUser !== "undefined" && sbUser && !sbUser.is_anonymous) { const t = Date.parse(sbUser.created_at || ""); return !(t >= GEM_CUTOFF); }
+    const raw = (state.settings && state.settings.ai) || {};
+    return !!(aiLocalKeys.gemini || (raw.keys && raw.keys.gemini) || raw.key);
+  } catch (e) { return false; }
 }
 // Paid keys saved on this device that this account may not use
 function aiBlockedKeys(){ if (aiOwnPaidOk()) return {}; const k = aiHeldKeys(), out = {}; AI_PAID_OWN.forEach(p => { if (k[p]) out[p] = k[p]; }); return out; }
@@ -2595,7 +2609,7 @@ function aiRow(){
   const on = aiReady(), c = aiCfg();
   if (on && c.provider === "anthropic" && c.model === "studyboard") { const v = ownView(); return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${aiProUser() ? "On, using Studyboard AI Pro with your own key, matched to each job." : "On, using your Claude key in Studyboard AI Pro Mode: Claude Haiku 5.5, matched to each job."}${v.usedPct ? ` ${v.usedPct}% of the limit used over the last 7 days.` : ""}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " During your free weeks, Today's Plan uses Studyboard's own planning, so all of your free AI is kept for what you ask. Automatic AI starts with Pro." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`; }
   if (on && c.provider === "studyboard") return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">On, using Studyboard AI Pro. ${esc(aiProLine())}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " During your free weeks, Today's Plan uses Studyboard's own planning, so all of your free AI is kept for what you ask. Automatic AI starts with Pro." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`;
-  return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${inPreview() ? "Available in the Studyboard app and on your website." : on ? c.provider === "device" ? `On, using ${typeof aiDevName === "function" ? aiDevName() : esc(aiModelName(c.provider, c.model))}: free, and it runs on this computer.` : `On, using ${esc(aiModelName(c.provider, c.model))}${c.provider === "gemini" && c.model !== "gemini-3.1-pro-preview" ? " (free)" : " (paid)"}.` : Object.keys(aiBlockedKeys()).length ? `Off. Studyboard no longer uses your own ${esc(Object.keys(aiBlockedKeys()).map(p => AI_PROVIDERS[p].short).join(" and "))} key. Add a free Gemini key, or get Studyboard AI Pro with Pro.` : "Off. Free with a Google Gemini key: study sets from your slides, quick add, explanations, exam plans and more."}${on && c.provider !== "device" ? (a => a.on ? " Automatic AI is on." : a.reason === "confirm" ? " Automatic AI is paused until you confirm paid use." : " Automatic AI is off.")(autoState()) : ""}</span></span>${inPreview() ? "" : `<button class="btn small ${on ? "" : "primary"}" data-act="ai-setup">${on ? "Manage" : "Set Up"}</button>`}</div>`;
+  return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${inPreview() ? "Available in the Studyboard app and on your website." : on ? c.provider === "device" ? `On, using ${typeof aiDevName === "function" ? aiDevName() : esc(aiModelName(c.provider, c.model))}: free, and it runs on this computer.` : `On, using ${esc(aiModelName(c.provider, c.model))}${c.provider === "gemini" && c.model !== "gemini-3.1-pro-preview" ? " (free)" : " (paid)"}.` : Object.keys(aiBlockedKeys()).length ? `Off. Studyboard no longer uses your own ${esc(Object.keys(aiBlockedKeys()).map(p => AI_PROVIDERS[p].short).join(" and "))} key. ${aiGemAllowed() ? "Add a free Gemini key, or get" : "Use the free AI on your computer, or get"} Studyboard AI Pro with Pro.` : aiGemAllowed() ? "Off. Free with a Google Gemini key: study sets from your slides, quick add, explanations, exam plans and more." : "Off. Use the free AI on your computer, or Studyboard AI Pro with Pro: study sets from your slides, quick add, explanations, exam plans and more."}${on && c.provider !== "device" ? (a => a.on ? " Automatic AI is on." : a.reason === "confirm" ? " Automatic AI is paused until you confirm paid use." : " Automatic AI is off.")(autoState()) : ""}</span></span>${inPreview() ? "" : `<button class="btn small ${on ? "" : "primary"}" data-act="ai-setup">${on ? "Manage" : "Set Up"}</button>`}</div>`;
 }
 // Which company a pasted key is from, by its format (Claude keys also start with sk-, so they're checked first)
 const aiKeyKind = k => /^sk-ant-/.test(k) ? "anthropic" : /^sk-/.test(k) ? "openai" : /^AIza/.test(k) ? "gemini" : "";
@@ -2605,7 +2619,8 @@ const aiKeyKind = k => /^sk-ant-/.test(k) ? "anthropic" : /^sk-/.test(k) ? "open
    (my_age, supabase-usernames.sql); nobody else sees it, and the free AI on their computer is what they use. */
 const GEMINI_TERMS = "https://ai.google.dev/gemini-api/terms";
 let aiAge = {uid: "", age: null, at: 0};
-const aiAdult = () => !!(typeof sbUser !== "undefined" && sbUser && aiAge.uid === sbUser.id && aiAge.age != null && aiAge.age >= 18) || !!window.__SB_ADULT;
+// (and only for students already using Studyboard: aiGemAllowed. Everything that offers a Gemini key asks this)
+const aiAdult = () => aiGemAllowed() && (!!(typeof sbUser !== "undefined" && sbUser && aiAge.uid === sbUser.id && aiAge.age != null && aiAge.age >= 18) || !!window.__SB_ADULT);
 async function aiAgeCheck(){
   try {
     if (typeof sbUser === "undefined" || !sbUser || typeof sb === "undefined" || !sb) return false;

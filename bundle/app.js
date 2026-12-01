@@ -4649,7 +4649,21 @@ function aiHeldKeys(){
   const raw = (state.settings && state.settings.ai) || {};
   const k = Object.assign({gemini: "", anthropic: "", openai: ""}, raw.keys || {}, aiLocalKeys);
   if (raw.key && !k.gemini) k.gemini = raw.key;
+  // a Gemini key only for students who were already using Studyboard (aiGemAllowed): for anyone new it's ignored, wherever it came from
+  if (k.gemini && !aiGemAllowed()) k.gemini = "";
   return k;
+}
+/* The free Gemini key option is gone for new students. It stays only for those already using Studyboard: an account made before
+   GEM_CUTOFF, or (not signed in) a Gemini key already on this device, which could only have been added before, since adding one
+   always needed an adult's signed-in account. An account made since then never sees the option, and a Gemini key that reaches it
+   anyway (from another device, the key sync, the clipboard) is ignored. (A session with no created_at, only in tests, counts as before.) */
+const GEM_CUTOFF = Date.parse("2026-12-01T00:00:00Z");
+function aiGemAllowed(){
+  try {
+    if (typeof sbUser !== "undefined" && sbUser && !sbUser.is_anonymous) { const t = Date.parse(sbUser.created_at || ""); return !(t >= GEM_CUTOFF); }
+    const raw = (state.settings && state.settings.ai) || {};
+    return !!(aiLocalKeys.gemini || (raw.keys && raw.keys.gemini) || raw.key);
+  } catch (e) { return false; }
 }
 // Paid keys saved on this device that this account may not use
 function aiBlockedKeys(){ if (aiOwnPaidOk()) return {}; const k = aiHeldKeys(), out = {}; AI_PAID_OWN.forEach(p => { if (k[p]) out[p] = k[p]; }); return out; }
@@ -6887,7 +6901,7 @@ function aiRow(){
   const on = aiReady(), c = aiCfg();
   if (on && c.provider === "anthropic" && c.model === "studyboard") { const v = ownView(); return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${aiProUser() ? "On, using Studyboard AI Pro with your own key, matched to each job." : "On, using your Claude key in Studyboard AI Pro Mode: Claude Haiku 5.5, matched to each job."}${v.usedPct ? ` ${v.usedPct}% of the limit used over the last 7 days.` : ""}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " During your free weeks, Today's Plan uses Studyboard's own planning, so all of your free AI is kept for what you ask. Automatic AI starts with Pro." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`; }
   if (on && c.provider === "studyboard") return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">On, using Studyboard AI Pro. ${esc(aiProLine())}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " During your free weeks, Today's Plan uses Studyboard's own planning, so all of your free AI is kept for what you ask. Automatic AI starts with Pro." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`;
-  return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${inPreview() ? "Available in the Studyboard app and on your website." : on ? c.provider === "device" ? `On, using ${typeof aiDevName === "function" ? aiDevName() : esc(aiModelName(c.provider, c.model))}: free, and it runs on this computer.` : `On, using ${esc(aiModelName(c.provider, c.model))}${c.provider === "gemini" && c.model !== "gemini-3.1-pro-preview" ? " (free)" : " (paid)"}.` : Object.keys(aiBlockedKeys()).length ? `Off. Studyboard no longer uses your own ${esc(Object.keys(aiBlockedKeys()).map(p => AI_PROVIDERS[p].short).join(" and "))} key. Add a free Gemini key, or get Studyboard AI Pro with Pro.` : "Off. Free with a Google Gemini key: study sets from your slides, quick add, explanations, exam plans and more."}${on && c.provider !== "device" ? (a => a.on ? " Automatic AI is on." : a.reason === "confirm" ? " Automatic AI is paused until you confirm paid use." : " Automatic AI is off.")(autoState()) : ""}</span></span>${inPreview() ? "" : `<button class="btn small ${on ? "" : "primary"}" data-act="ai-setup">${on ? "Manage" : "Set Up"}</button>`}</div>`;
+  return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${inPreview() ? "Available in the Studyboard app and on your website." : on ? c.provider === "device" ? `On, using ${typeof aiDevName === "function" ? aiDevName() : esc(aiModelName(c.provider, c.model))}: free, and it runs on this computer.` : `On, using ${esc(aiModelName(c.provider, c.model))}${c.provider === "gemini" && c.model !== "gemini-3.1-pro-preview" ? " (free)" : " (paid)"}.` : Object.keys(aiBlockedKeys()).length ? `Off. Studyboard no longer uses your own ${esc(Object.keys(aiBlockedKeys()).map(p => AI_PROVIDERS[p].short).join(" and "))} key. ${aiGemAllowed() ? "Add a free Gemini key, or get" : "Use the free AI on your computer, or get"} Studyboard AI Pro with Pro.` : aiGemAllowed() ? "Off. Free with a Google Gemini key: study sets from your slides, quick add, explanations, exam plans and more." : "Off. Use the free AI on your computer, or Studyboard AI Pro with Pro: study sets from your slides, quick add, explanations, exam plans and more."}${on && c.provider !== "device" ? (a => a.on ? " Automatic AI is on." : a.reason === "confirm" ? " Automatic AI is paused until you confirm paid use." : " Automatic AI is off.")(autoState()) : ""}</span></span>${inPreview() ? "" : `<button class="btn small ${on ? "" : "primary"}" data-act="ai-setup">${on ? "Manage" : "Set Up"}</button>`}</div>`;
 }
 // Which company a pasted key is from, by its format (Claude keys also start with sk-, so they're checked first)
 const aiKeyKind = k => /^sk-ant-/.test(k) ? "anthropic" : /^sk-/.test(k) ? "openai" : /^AIza/.test(k) ? "gemini" : "";
@@ -6897,7 +6911,8 @@ const aiKeyKind = k => /^sk-ant-/.test(k) ? "anthropic" : /^sk-/.test(k) ? "open
    (my_age, supabase-usernames.sql); nobody else sees it, and the free AI on their computer is what they use. */
 const GEMINI_TERMS = "https://ai.google.dev/gemini-api/terms";
 let aiAge = {uid: "", age: null, at: 0};
-const aiAdult = () => !!(typeof sbUser !== "undefined" && sbUser && aiAge.uid === sbUser.id && aiAge.age != null && aiAge.age >= 18) || !!window.__SB_ADULT;
+// (and only for students already using Studyboard: aiGemAllowed. Everything that offers a Gemini key asks this)
+const aiAdult = () => aiGemAllowed() && (!!(typeof sbUser !== "undefined" && sbUser && aiAge.uid === sbUser.id && aiAge.age != null && aiAge.age >= 18) || !!window.__SB_ADULT);
 async function aiAgeCheck(){
   try {
     if (typeof sbUser === "undefined" || !sbUser || typeof sb === "undefined" || !sb) return false;
@@ -8492,7 +8507,9 @@ hook("act", act => {
 });
 if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o)};
 // (tests only: the free weeks' deferral of the download, tests/trial-end.e2e.js)
-if (window.__SB_TEST) window.__SB_AITASTE = {consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState()};
+if (window.__SB_TEST) window.__SB_AITASTE = {consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState(), cfg: () => { const c = aiCfg(); return {p: c.provider, key: !!c.key, gem: !!(c.keys && c.keys.gemini)}; }};
+// (tests only: the texts that used to point students to a Gemini key, tests/ai-gemini-adults.e2e.js)
+if (window.__SB_TEST) window.__SB_GEMTEXT = () => [aiRow(), JSON.stringify(aiProWords()), aiAdult() ? "adult-gemini-offered" : ""].join(" | ");
 // The free first deck: when Studyboard uses the AI on this device (no key, no Studyboard AI Pro), a new student's first set of flashcards
 // is made by Studyboard's cloud AI instead (Google's Gemma 4 26B on Cloudflare: ai.studyboardapp.com/v1/first-deck), so their first
 // experience is fast and good. Once per device. The server only runs it while it fits in Cloudflare's free daily allowance; when
@@ -10073,7 +10090,7 @@ function autoPaidConfirmSheet(cfg, onDone){
   openSheet(`<form class="sheet">${head("Use a Paid Model Automatically?")}
     <div class="sheet-body">
       <p class="ai-disclaimer" style="margin:0"><b>This costs money.</b> Automatic AI would use <b>${esc(name)}</b>, billed per use to your ${esc(P.label.split(" ")[0])} account. It runs in the background whenever your tasks change and a few times a day: up to 12 requests a day on a paid model. Each request is small (your task list, new announcements or a few tasks, no files), except the occasional practice test. Smaller extras (tidying new tasks, announcement alerts, exam study plans, a weekly review) only run while plenty of the day's requests are left, and each can be turned off under Suggestions, Manage.</p>
-      <p style="margin:0">To use it for free instead, add a Gemini key and choose "Free Gemini" for automatic AI.</p>
+      ${typeof aiGemAllowed === "function" && aiGemAllowed() ? `<p style="margin:0">To use it for free instead, add a Gemini key and choose "Free Gemini" for automatic AI.</p>` : ""}
       <label class="mi-check"><input type="checkbox" id="apOk"> I understand automatic AI will use my paid ${esc(P.short)} account in the background and may cost money.</label>
     </div>
     <div class="sheet-foot"><button type="button" class="btn" id="apNo">Keep It Off</button><span class="spacer"></span><button type="button" class="btn primary" id="apYes" disabled>Confirm and Turn On</button></div></form>`);
@@ -34118,7 +34135,7 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
     if (!inPreview()) {
       add("Create Flashcards with AI", "Make cards and practice questions from your slides or notes", tabAct("flashcards", "fc-ai"), "study set quiz generate");
       add("Photo to Note", "Turn a photo of the board or a slide into a note", tabAct("notes", "note-photo"), "camera picture");
-      add("Set Up AI", "Add your free Google Gemini key, or another AI", act("ai-setup"), "gemini key api settings");
+      add("Set Up AI", typeof aiGemAllowed === "function" && aiGemAllowed() ? "Add your free Google Gemini key, or another AI" : "Turn on the free AI on your computer, or Studyboard AI Pro", act("ai-setup"), "gemini key api settings ai");
     }
     if (caps.assets) add("Upload Files", "Add PDFs, slides and documents", tabAct("files", "f-upload"), "add");
     if (caps.assets) add("Quick Add Files", "Drop files and let Studyboard sort them into courses", tabAct("files", "f-quick"), "add");
@@ -35556,9 +35573,9 @@ Return JSON only.`;
     let h = "";
     if (ask) {
       if (inPreview()) h += `<div class="sx-callout">${AI_ICON}<span>Ask With AI works in the Studyboard app and on your website. Here it matches the words you type.</span></div>`;
-      else if (!aiReady() && !semOn()) h += `<div class="sx-callout">${AI_ICON}<span>Set up AI (free with a Gemini key) to search by meaning and get answers from your notes.</span><button type="button" class="btn small ai-btn" data-sx="setup">Set Up AI</button></div>`;
+      else if (!aiReady() && !semOn()) h += `<div class="sx-callout">${AI_ICON}<span>Set up AI (${typeof aiGemAllowed === "function" && aiGemAllowed() ? "free with a Gemini key" : "the free AI on your computer works"}) to search by meaning and get answers from your notes.</span><button type="button" class="btn small ai-btn" data-sx="setup">Set Up AI</button></div>`;
       // search by meaning runs on the device without AI, but nothing writes an answer: say so, or a question just lists matches
-      else if (!aiReady()) h += `<div class="sx-callout">${AI_ICON}<span>Without AI, Ask answers dates and grades from your planner and finds the closest matches. Set up AI (free with a Gemini key) to get answers from your notes too.</span><button type="button" class="btn small ai-btn" data-sx="setup">Set Up AI</button></div>`;
+      else if (!aiReady()) h += `<div class="sx-callout">${AI_ICON}<span>Without AI, Ask answers dates and grades from your planner and finds the closest matches. Set up AI (${typeof aiGemAllowed === "function" && aiGemAllowed() ? "free with a Gemini key" : "the free AI on your computer works"}) to get answers from your notes too.</span><button type="button" class="btn small ai-btn" data-sx="setup">Set Up AI</button></div>`;
       else if (!semOn() && aiReady()) h += `<div class="sx-callout">${AI_ICON}<span>${aiCfg().provider === "anthropic" ? `${aiClaudeName()} has no search-by-meaning service, so Ask With AI has ${aiClaudeName()} suggest related words and searches for those. A Gemini or OpenAI key adds full search by meaning.` : "Search by meaning is off. Your AI can still answer from what word search finds."}</span><button type="button" class="btn small" data-sx="setup">AI Settings</button></div>`;
       h += scopeBar() + semLine();
       if (!live) h += q ? `<p class="sx-hint">Press Enter to ask. You can describe it in your own words, like “the slide about photosynthesis and light”.</p>` : `${scopeC() ? `<p class="sx-hint">Ask anything about ${esc(courseLabel(scopeC()))}. Answers come from its notes, decks, files, lectures and tasks, with sources.</p>` : ""}${starters()}`;
@@ -35716,7 +35733,7 @@ Return JSON only.`;
     const c = sxCfg(), files = Object.values(state.files).filter(f => extKind(f));
     const read = files.filter(f => { const r = FT.recs.get(srcRev(f).assetId); return r && r.status === "ok"; }).length;
     const row = (key, title, sub, on) => `<div class="cap-row"><span style="flex:1;font-weight:600">${title}<span class="sub">${sub}</span></span><label class="anim-tog"><input type="checkbox" data-sxopt="${key}" ${on ? "checked" : ""}> On</label></div>`;
-    const semSub = inPreview() ? "Works in the Studyboard app and on your website." : !embKey() ? (aiReady() ? "Uses a Gemini key, an OpenAI key or Studyboard AI Pro (Settings, then AI Features). With your current AI, Ask With AI widens word search with related words the AI suggests." : "Needs AI (Settings, then AI Features). Without it, Ask With AI uses word search and a list of common synonyms.") : `Uses ${embWho()} to understand what your things are about, so you can describe them in your own words.${SEM.loaded ? ` ${SEM.total ? Math.round((SEM.total - SEM.left) / SEM.total * 100) + "% ready." : ""}` : ""}`;
+    const semSub = inPreview() ? "Works in the Studyboard app and on your website." : !embKey() ? (aiReady() ? (typeof aiGemAllowed === "function" && aiGemAllowed() ? "Uses a Gemini key, an OpenAI key or Studyboard AI Pro (Settings, then AI Features)." : "Uses Studyboard AI Pro, with Pro.") + " With your current AI, Ask With AI widens word search with related words the AI suggests." : "Needs AI (Settings, then AI Features). Without it, Ask With AI uses word search and a list of common synonyms.") : `Uses ${embWho()} to understand what your things are about, so you can describe them in your own words.${SEM.loaded ? ` ${SEM.total ? Math.round((SEM.total - SEM.left) / SEM.total * 100) + "% ready." : ""}` : ""}`;
     openSheet(`<div class="sheet">${head("Search Settings")}<div class="sheet-body"><div class="menu-list">
       <button type="button" data-act="search"><span>Open Search<span class="sub">Press ${KEYS} anywhere, or the search button.</span></span></button>
       ${row("files", "Search Inside Files", `Reads the text of your PDFs, Word and PowerPoint files in the background and keeps it on this device. ${S.used ? `${read} of ${files.length} readable file${files.length === 1 ? "" : "s"} read.` : `${files.length} readable file${files.length === 1 ? "" : "s"}.`}`, c.files)}
@@ -36257,7 +36274,7 @@ document.head.appendChild(AREA_CSS);
     else if (!aiReady() && typeof aiTasteAhead === "function" && aiTasteAhead()) body = `<div class="ob-okbox">${IC.check}<span><b>AI Is On</b><span class="mini">Your free weeks include Studyboard AI Pro. Nothing to set up.</span></span></div>`;
     else if (aiReady()) { const c = aiCfg(); body = `<div class="ob-okbox">${IC.check}<span><b>AI Is On</b><span class="mini">Using ${esc(aiModelName(c.provider, c.model))}.</span></span><button type="button" class="btn small" data-ob="ai">Change</button></div>`; }
     else body = `<div class="ob-duo"><button type="button" class="btn primary" data-ob="ai">Set Up AI</button><button type="button" class="btn" data-ob="next">Later</button></div>
-      <p class="ob-note mini">It takes about a minute with a free Google account. Everything in Studyboard works without it.</p>`;
+      <p class="ob-note mini">${typeof aiGemAllowed === "function" && !aiGemAllowed() ? "Use the free AI that runs on your computer, or Studyboard AI Pro with Pro. Everything in Studyboard works without it." : "It takes about a minute with a free Google account. Everything in Studyboard works without it."}</p>`;
     return `${hero(IC.ai, "ai")}
       <h2 class="ob-h" id="obH" tabindex="-1">AI Help <span class="ob-opt">Optional</span></h2>
       <p class="ob-lead">Free AI can read your syllabus, turn notes into flashcards and quizzes, and help plan your study time.</p>
@@ -48537,7 +48554,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     if (!all.some(gr => gr.ts.length)) return "";
     try { if (inPreview()) return ""; } catch (e) { return ""; }
     const h = `<h3 class="fsec" id="gpAiH">Ask AI About Your Grades</h3>`;
-    if (!aiReady()) return `<section class="gp-ai" aria-labelledby="gpAiH">${h}<p class="mini" style="margin:0">Get a short summary of your term, or advice on where to focus next. Set up AI in Settings (the free Gemini key works). <button type="button" class="link-btn" data-act="ai-setup">Set Up AI</button></p></section>`;
+    if (!aiReady()) return `<section class="gp-ai" aria-labelledby="gpAiH">${h}<p class="mini" style="margin:0">Get a short summary of your term, or advice on where to focus next. Set up AI in Settings${typeof aiGemAllowed === "function" && aiGemAllowed() ? " (the free Gemini key works)" : ""}. <button type="button" class="link-btn" data-act="ai-setup">Set Up AI</button></p></section>`;
     const st = ui.gpAi || {}, paid = aiPaid(), off = paid && !ui.gpAiOk;
     let cfg = null; try { cfg = aiCfg(); } catch (e) {}
     const out = st.busy ? `<p class="mini" style="margin:0">Reading your grades…</p>` : st.err ? `<p class="mini" style="margin:0">${esc(st.err)}</p>`
@@ -48802,7 +48819,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     async function find(){
       const nm = $("#gsSchoolName"), name = nm ? nm.value.trim() : (found && found.school) || (gsave().school && gsave().school.name) || "";
       if (!hosts.length && !name) { say(tr("gr.school.needName", "Type your school's name first.")); if (nm) nm.focus(); return; }
-      if (!aiReady()) { say(tr("gr.school.needAi2", "Looking this up needs AI. Set up AI in Settings (Gemini is free), or upload a screenshot of the scale in a course's Grade Settings.")); return; }
+      if (!aiReady()) { say(typeof aiGemAllowed === "function" && !aiGemAllowed() ? tr("gr.school.needAi3", "Looking this up needs AI. Set up AI in Settings, or upload a screenshot of the scale in a course's Grade Settings.") : tr("gr.school.needAi2", "Looking this up needs AI. Set up AI in Settings (Gemini is free), or upload a screenshot of the scale in a course's Grade Settings.")); return; }
       busy = true; { const fb = $("#gsFind"); if (fb) fb.disabled = true; }
       say(prog ? tr("gr.school.searchingProg", "Asking the AI about the {program} grade scale at your school…", {program: prog}) : tr("gr.school.searching", "Asking the AI about your school's grade scale…"));
       try {
@@ -48878,7 +48895,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // A screenshot or PDF needs AI
   async function readScale(src){
     const ai = aiReady(), text = src.text != null ? String(src.text) : null;
-    if (src.file && !ai) throw new Error(tr("gr.sc.needAi", "Reading a screenshot needs AI. Set up AI in Settings (Gemini is free), or paste the scale as text instead."));
+    if (src.file && !ai) throw new Error(typeof aiGemAllowed === "function" && !aiGemAllowed() ? tr("gr.sc.needAi2", "Reading a screenshot needs AI. Set up AI in Settings, or paste the scale as text instead.") : tr("gr.sc.needAi", "Reading a screenshot needs AI. Set up AI in Settings (Gemini is free), or paste the scale as text instead."));
     if (text != null && !ai) { const r = parseScale(text); if (r) return {scale: r, how: "plain"}; throw new Error(tr("gr.sc.noRead", "Couldn't find letters and percents in that text. Try one letter per line, like A+ 90.")); }
     let part;
     if (src.file) { const sc = await aiSourceFromFile(src.file); if (!sc.part.inline_data) throw new Error(tr("gr.sc.type", "Use a screenshot (an image) or a PDF of the grade scale.")); part = sc.part; }
@@ -49442,7 +49459,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       return `<div class="rw-ai"><div class="rw-ai-head"><button type="button" class="btn small ai-btn" id="rwAiBtn" ${paid ? "disabled" : ""}>${AI_ICON} Write a Short Plan</button><span class="mini">Optional. A few encouraging sentences about this plan.</span></div>
         ${paid ? `<label class="mi-check"><input type="checkbox" id="rwAiOk"> This uses my paid ${esc(AI_PROVIDERS[cfg.provider].short)} account (${esc(aiModelName(cfg.provider, cfg.model))}) and may cost a little money.</label>` : ""}
         <p class="rw-ai-out" id="rwAiOut" aria-live="polite" hidden></p></div>`;
-    })() : `<p class="mini" style="margin:0">Want a short written plan too? Set up AI in Settings (the free Gemini key works). <button type="button" class="link-btn" data-act="ai-setup">Set Up AI</button></p>`;
+    })() : `<p class="mini" style="margin:0">Want a short written plan too? Set up AI in Settings${typeof aiGemAllowed === "function" && aiGemAllowed() ? " (the free Gemini key works)" : ""}. <button type="button" class="link-btn" data-act="ai-setup">Set Up AI</button></p>`;
     openSheet(`<div class="sheet rw-sheet">${head("Rough Week Plan")}
       <div class="sheet-body">
         <p class="rw-intro">The next 7 days hold about <b>${fmtHM(p.need)}</b> of work, and you have about <b>${fmtHM(w.avail)}</b> of study time${w.capUsed ? " (your weekly hours limit)" : ` (${fmtHM(dailyHours())} a day)`}.${p.overdue ? ` ${p.overdue} task${p.overdue === 1 ? " is" : "s are"} overdue.` : ""} ${overloaded(p) ? "Let's protect what matters most and make room." : "Your week looks manageable, but you can still lighten it."}</p>
@@ -81216,7 +81233,7 @@ Settings, by section:
 - Notifications and Widgets: Reminders and Notifications; time zone; Quick Capture (share sheet, photos, Siri, Gemini, Bixby and Shortcuts); widgets; installing the app.
 - Data and Backups: automatic backups to Google Drive or OneDrive (with an account); export a backup file; restore; import from Anki, Quizlet, Knowt, Todoist or Notion; export my data; Start a New Term; Archive; Recently Deleted (kept 30 days); clear all data.
 - Help and About: replay the welcome setup; the app tour; page tips; keyboard shortcuts; report a bug or send feedback; crash reports; about, privacy and terms.
-AI: free with a Google Gemini key (Settings, AI and Tools, AI Features), or Studyboard AI Pro, included with paid Pro. AI makes flashcards and quizzes from slides and readings, reads syllabi and photos, explains, plans exam prep and grades practice answers.
+AI: ${typeof aiGemAllowed === "function" && !aiGemAllowed() ? "the free AI that runs on the student's own computer (Settings, AI and Tools, AI Features; laptops and desktops), or Studyboard AI Pro, included with paid Pro. Never suggest a Gemini, OpenAI or Claude API key: they aren't offered to this student" : "free with a Google Gemini key (Settings, AI and Tools, AI Features), or Studyboard AI Pro, included with paid Pro"}. AI makes flashcards and quizzes from slides and readings, reads syllabi and photos, explains, plans exam prep and grades practice answers.
 Ask (here or the companion's bubble) can itself find and open anything, change things and settings, and add tasks; the student confirms each change.
 If you're not sure a feature exists, say where in Settings to look rather than inventing steps.`;
   const APPQ = /\b(how (do|can|to|would)\b(?!\s+(?:it|they|this|that|the|a|an|its|these|those|insulin|cells?|plants?|neurons?|hearts?|blood|body|people)\b)|where (is|are|do|can|did)|can (i|you|studyboard)|is there|does (it|studyboard|the app)|feature|setting|settings|studyboard|app|button|tab|page|turn (on|off)|set ?up|import|export|sync|share|widget|calculator|whiteboard|focus timer|pomodoro|streak|pro\b|subscription|backup|restore|theme|dark mode|shortcut|keyboard|notification|remind|canvas|brightspace|moodle|blackboard|syllabus|archive|delete|undo|companion|wardrobe|scrapbook|exam mode|autopilot|group)\b/i;
@@ -86841,7 +86858,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function chatHtml(){
     const ready = aiOk();
     const gate = inPreview() ? `<div class="cpt-gate"><p class="mini" style="margin:0">Chat works in the Studyboard app and on your own Studyboard website. There's nothing to set up in this preview.</p></div>`
-      : !ready ? `<div class="cpt-gate"><p style="margin:0"><b>Chat needs AI.</b> ${typeof aiProUser === "function" && aiProUser() ? "Set up AI to chat: Studyboard AI Pro comes with your Pro plan." : typeof aiOwnPaidOk === "function" && aiOwnPaidOk() ? "Set up AI to chat: a free Google Gemini key, Claude, ChatGPT, or Studyboard AI Pro with Pro." : "Set up AI to chat: a free Google Gemini key, or Studyboard AI Pro with Pro."}</p><button type="button" class="btn primary small" data-act="ai-setup">Set Up AI</button></div>` : "";
+      : !ready ? `<div class="cpt-gate"><p style="margin:0"><b>Chat needs AI.</b> ${typeof aiProUser === "function" && aiProUser() ? "Set up AI to chat: Studyboard AI Pro comes with your Pro plan." : typeof aiOwnPaidOk === "function" && aiOwnPaidOk() ? "Set up AI to chat: a free Google Gemini key, Claude, ChatGPT, or Studyboard AI Pro with Pro." : typeof aiGemAllowed === "function" && !aiGemAllowed() ? "Set up AI to chat: the free AI on your computer, or Studyboard AI Pro with Pro." : "Set up AI to chat: a free Google Gemini key, or Studyboard AI Pro with Pro."}</p><button type="button" class="btn primary small" data-act="ai-setup">Set Up AI</button></div>` : "";
     return `${gate}<div class="cpt-log" id="cptLog">${logHtml()}</div><div class="sr" id="cptSay" aria-live="polite"></div>
       <div class="cpt-att" id="cptAtt">${attHtml()}</div>
       <form class="cpt-form" data-cpt-form><button type="button" class="btn cpt-attach" data-act="cpt-attach" aria-label="Add attachment" title="Attach slides, a PDF, a document or photos" ${ready ? "" : "disabled"}>${ATT_IC}</button><textarea id="cptIn" rows="1" maxlength="1000" ${(info() || {}).name ? phPh("Ask " + info().name + " anything, or attach slides or photos…", "Ask " + info().name + " anything…") : phPh("Ask anything, or attach slides or photos…", "Ask anything…")} aria-label="Your question" ${ready ? "" : "disabled"}>${esc(T.draft || "")}</textarea><button type="submit" class="btn primary ai-btn cp-ask-go" id="cptGo" ${ready && !T.busy ? "" : "disabled"}>Ask</button></form>
@@ -108633,6 +108650,8 @@ var SBEARLY = null;
 
   function show(){
     if (shown) return false;
+    // (an announcement for students who were using free Gemini: not for anyone new, who never had that option)
+    try { if (typeof aiGemAllowed === "function" && !aiGemAllowed()) return false; } catch (e) {}
     // The flag first, and only go on if it really was written: a popup that can't be remembered is never shown
     if (!wr(KEY, String(now()))) { shown = true; return false; }
     shown = true; stop();
@@ -116746,7 +116765,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
     return {why};
   }
   const FELL = {
-    nokey: "Traced in marker on this device. Add a Gemini key in Settings > AI for a full redraw.",
+    get nokey(){ return typeof aiGemAllowed === "function" && !aiGemAllowed() ? "Traced in marker on this device." : "Traced in marker on this device. Add a Gemini key in Settings > AI for a full redraw."; },
     consent: "Traced in marker on this device (the AI redraw needs your OK to send the picture to Google).",
     badkey: "Traced in marker on this device: Google says your Gemini key isn't valid. Check it in Settings > AI.",
     plan: "Traced in marker on this device: your Gemini key can't use Google's picture model right now. It needs billing turned on for the key in Google AI Studio, or its daily limit is used up.",
@@ -121628,7 +121647,9 @@ function draw(){
 function parts(t){
   let body = "", foot = "";
   if (R.view === "nokey") {
-    body = `<p style="margin:0">Rubric Check uses AI with your own key, so your draft goes only to your own AI provider. A free Google Gemini key takes about a minute to set up.</p>`;
+    body = typeof aiGemAllowed === "function" && !aiGemAllowed()
+      ? `<p style="margin:0">Rubric Check needs AI. Use the free AI that runs on your computer (your draft never leaves it), or Studyboard AI Pro with Pro.</p>`
+      : `<p style="margin:0">Rubric Check uses AI with your own key, so your draft goes only to your own AI provider. A free Google Gemini key takes about a minute to set up.</p>`;
     foot = `<button type="button" class="btn" data-act="edit-task" data-id="${esc(t.id)}">Back to Task</button><span class="spacer"></span><button type="button" class="btn primary" data-rb-setup>Set Up AI</button>`;
   } else if (R.view === "result" && R.res) {
     const weak = R.res.rows.filter(x => x.status === "Weak" || x.status === "Missing").length, add = RBC.steps(R.res.rows, t.checklist, () => "x").length;
@@ -132738,7 +132759,7 @@ const LINKCARDS = (() => {
     // a video through Studyboard AI Pro uses a big share of the week's AI: said up front, in warning colours
     const sbYt = !!v && L.ok && L.kind === "youtube" && prov === "studyboard" && aiProYoutube();
     h.classList.toggle("cl-warn", sbYt);
-    h.textContent = !v ? "Draft flashcards plus a summary note for the course, written in the AI's own words, with the source credited. YouTube videos need a Gemini key."
+    h.textContent = !v ? "Draft flashcards plus a summary note for the course, written in the AI's own words, with the source credited. " + (typeof aiGemAllowed === "function" && !aiGemAllowed() ? "YouTube videos need Studyboard AI Pro." : "YouTube videos need a Gemini key.")
       : !L.ok ? (L.why === "bad" && v.length < 12 ? "Paste the whole link." : L.msg)
       : L.kind === "youtube" ? (prov === "gemini" || (aiCfg().keys || {}).gemini || aiProYoutube() ? `YouTube video${L.shorts ? " (a Short)" : ""}. Gemini watches it, so it can take a minute.${sbYt ? ytWarn() : ""}${prov === "studyboard" && aiProYoutube() && typeof (aiProGet() || {}).youtubeLeft === "number" ? ` ${(aiProGet() || {}).youtubeLeft} of ${(aiProGet() || {}).youtubeMonthly} YouTube videos left this month.` : ""}` : "YouTube video. Only Google's Gemini can watch YouTube videos, so this needs a Gemini key, or paste the transcript below.")
       : `Web page on ${L.host}.`;
@@ -132908,7 +132929,7 @@ const LINKCARDS = (() => {
       if (tr.length < 40) { say("Paste the video's transcript first."); const t = document.getElementById("aiYtTr"); if (t) t.focus(); return; }
       pasted = LINKCARDS.cleanTranscript(tr).text || tr;
     }
-    if (!pasted && L.kind === "youtube" && prov !== "gemini" && !(aiCfg().keys || {}).gemini && !aiProYoutube()) { say(`YouTube links need a Gemini key: only Google's Gemini can watch YouTube videos, and you're using ${prov === "anthropic" ? aiClaudeName() : prov === "studyboard" ? "Studyboard AI Pro" : "ChatGPT"}. Add a free Gemini key in Settings, AI Features, or paste the video's transcript (on YouTube, open the description and choose Show Transcript).`, PASTE); return; }
+    if (!pasted && L.kind === "youtube" && prov !== "gemini" && !(aiCfg().keys || {}).gemini && !aiProYoutube()) { say(`YouTube links need a Gemini key: only Google's Gemini can watch YouTube videos, and you're using ${prov === "anthropic" ? aiClaudeName() : prov === "studyboard" ? "Studyboard AI Pro" : "ChatGPT"}. ${typeof aiGemAllowed === "function" && !aiGemAllowed() ? "Studyboard AI Pro (with Pro) can watch them, or paste" : "Add a free Gemini key in Settings, AI Features, or paste"} the video's transcript (on YouTube, open the description and choose Show Transcript).`, PASTE); return; }
     const job = o.job; job.busy = true; go.disabled = true; go.classList.add("busy");
     const ac = typeof AbortController === "function" ? new AbortController() : null;
     job.ac = ac;

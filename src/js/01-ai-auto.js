@@ -210,7 +210,7 @@ function autoPaidConfirmSheet(cfg, onDone){
   openSheet(`<form class="sheet">${head("Use a Paid Model Automatically?")}
     <div class="sheet-body">
       <p class="ai-disclaimer" style="margin:0"><b>This costs money.</b> Automatic AI would use <b>${esc(name)}</b>, billed per use to your ${esc(P.label.split(" ")[0])} account. It runs in the background whenever your tasks change and a few times a day: up to 12 requests a day on a paid model. Each request is small (your task list, new announcements or a few tasks, no files), except the occasional practice test. Smaller extras (tidying new tasks, announcement alerts, exam study plans, a weekly review) only run while plenty of the day's requests are left, and each can be turned off under Suggestions, Manage.</p>
-      <p style="margin:0">To use it for free instead, add a Gemini key and choose "Free Gemini" for automatic AI.</p>
+      ${typeof aiGemAllowed === "function" && aiGemAllowed() ? `<p style="margin:0">To use it for free instead, add a Gemini key and choose "Free Gemini" for automatic AI.</p>` : ""}
       <label class="mi-check"><input type="checkbox" id="apOk"> I understand automatic AI will use my paid ${esc(P.short)} account in the background and may cost money.</label>
     </div>
     <div class="sheet-foot"><button type="button" class="btn" id="apNo">Keep It Off</button><span class="spacer"></span><button type="button" class="btn primary" id="apYes" disabled>Confirm and Turn On</button></div></form>`);
