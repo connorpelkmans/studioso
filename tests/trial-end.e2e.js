@@ -107,7 +107,10 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(await page.evaluate(() => __SB_AITASTE.ahead() && !__SB_AITASTE.which()), "on the free weeks, before the AI server answers: the taste is ahead (no download prompt)");
       await page.evaluate(UID => localStorage.setItem("studyboard:aiPro", JSON.stringify({uid: UID, at: Date.now(), on: true, tier: "trial", tasted: true})), UID);
       ok(await page.evaluate(() => __SB_AITASTE.ahead() && __SB_AITASTE.provider() === "studyboard" && !__SB_AITASTE.which()), "with the taste on: Studyboard AI Pro, nothing to download");
-      ok(await page.evaluate(() => { const a = __SB_AITASTE.auto(); return !a.on && a.reason === "trial"; }), "automatic AI never uses the free weeks' Studyboard AI Pro (kept for what the student asks)");
+      { const a1 = await page.evaluate(() => { __SB_AITASTE.consent("studyboard"); const a = __SB_AITASTE.auto(); return {on: a.on, trial: !!a.trial, reason: a.reason || ""}; });
+        ok(a1.on && a1.trial, "automatic AI on the free weeks: the light, once-a-day plan (" + JSON.stringify(a1) + ")"); }
+      await page.evaluate(UID => { const t = JSON.parse(localStorage.getItem("studyboard:aiPro")); Object.assign(t, {dayPct: 60, dayDay: new Date().toISOString().slice(0, 10)}); localStorage.setItem("studyboard:aiPro", JSON.stringify(t)); }, UID);
+      ok(await page.evaluate(() => { const a = __SB_AITASTE.auto(); return !a.on && a.reason === "trial"; }), "past half of the day's share: automatic AI rests, the rest is kept for what the student asks");
       await page.evaluate(UID => localStorage.setItem("studyboard:aiPro", JSON.stringify({uid: UID, at: Date.now(), on: false, tier: ""})), UID);
       ok(await page.evaluate(() => !__SB_AITASTE.ahead() && (__SB_AITASTE.which() || {}).kind === "e4b"), "with the taste off on the server: the download is offered as before");
       await ctx.close();

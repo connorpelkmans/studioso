@@ -17,7 +17,14 @@ function autoState(){
   // free Gemini key still can)
   const trialSb = c.provider === "studyboard" && typeof aiProTrial === "function" && aiProTrial();
   const cfg = (c.provider !== "studyboard" || trialSb) && !c.backup && raw.autoModel !== "default" && c.keys.gemini ? {provider: "gemini", model: "auto", keys: c.keys, key: c.keys.gemini} : c;
-  if (trialSb && cfg.provider === "studyboard") return {on: false, reason: "trial", cfg};
+  // ...except one light plan update a day (autoRun), while under half of the day's share is used
+  if (trialSb && cfg.provider === "studyboard") {
+    const t = typeof aiProGet === "function" ? aiProGet() || {} : {};
+    if (typeof t.dayPct === "number" && t.dayDay === new Date().toISOString().slice(0, 10) && t.dayPct >= 50) return {on: false, reason: "trial", cfg};
+    if (raw.auto === false) return {on: false, reason: "off"};
+    if (!aiConsented(cfg.provider)) return {on: false, reason: "consent", cfg};
+    return {on: true, cfg, paid: false, trial: true};
+  }
   if (!aiConsented(cfg.provider)) return {on: false, reason: "consent", cfg};
   // (the on-device AI is free, but doesn't run by itself in the background: it would slow the computer down)
   if (cfg.provider === "device") return {on: false, reason: "device", cfg};
@@ -60,7 +67,8 @@ const NEXT_SCHEMA = {type: "OBJECT", properties: {
   required: ["next"]};
 async function autoPlan(a){
   const F = FOCUS || computeFocus(), L = learned(), now = new Date(), today = todayISO();
-  const open = tasksArr().filter(t => t.status !== "done" && t.due).sort((x, y) => x.due < y.due ? -1 : 1).slice(0, 40);
+  // (the free weeks: the 15 nearest, which is what Today's Plan shows anyway, to keep it light)
+  const open = tasksArr().filter(t => t.status !== "done" && t.due).sort((x, y) => x.due < y.due ? -1 : 1).slice(0, a && a.trial ? 15 : 40);
   if (!open.length) return;
   const ref = {}, back = {};
   open.forEach((t, i) => { ref[t.id] = "t" + (i + 1); back["t" + (i + 1)] = t.id; });
@@ -175,6 +183,19 @@ async function autoRun(){
   if (autoBudget(a.paid, sb) <= 0) return;
   const today = todayISO(), tomorrow = addDays(today, 1);
   let job = null;
+  // The free weeks: one light plan update a day (UTC, as the server counts), nothing else in the background
+  if (a.trial) {
+    const day = new Date().toISOString().slice(0, 10);
+    if (AUTO.trialDay === day || !autoFeatOn("plan") || !tasksArr().some(t => t.status !== "done" && t.due)) return;
+    autoBusy = true; AUTO.trialDay = day; AUTO.n = (AUTO.n || 0) + 1; autoSave();
+    const prev = {sig: AUTO.sig, core: AUTO.core, at: AUTO.planAt};
+    AUTO.sig = planSig(); AUTO.core = planCoreSig(); AUTO.planAt = Date.now();
+    try { await autoPlan(a); autoErr = null; AUTO.lastAt = Date.now(); }
+    catch(e) { console.warn("Automatic AI:", e); autoErr = {at: Date.now(), code: e && e.code, msg: e && e.message}; Object.assign(AUTO, {sig: prev.sig, core: prev.core, planAt: prev.at});
+      // not run (offline, a hiccup): tried again later today; refused for the limit: not again today
+      if (!(e && e.code === "limit")) delete AUTO.trialDay; }
+    autoBusy = false; autoSave(); scheduleRender(); return;
+  }
   const sig = planSig(), core = planCoreSig();
   // On Studyboard AI Pro (or a Claude key in its mode), to make its allowance last without the plan thinking any less:
   // a change to the tasks waits 3 minutes so a burst of edits makes one run, a change in progress or the time of day alone

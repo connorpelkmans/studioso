@@ -54,7 +54,7 @@ Only a Pro plan someone pays for: monthly, quarterly, yearly or lifetime. The Wo
 
 ### The free weeks' taste
 
-With `TRIAL_AI` set to `"1"`, accounts on their two free weeks (`source` `welcome`, `trial_until` still ahead) get a little Studyboard AI each day: the same Claude Haiku 5.5 through your AI Gateway as Pro (no Workers AI, so the same no-5% path when your Anthropic key is the gateway's `default`). Text jobs only: transcription, YouTube links and search by meaning stay Pro.
+With `TRIAL_AI` set to `"1"`, accounts on their two free weeks (`source` `welcome`, `trial_until` still ahead) get a little Studyboard AI each day: the same Claude Haiku 5.5 through your AI Gateway as Pro (no Workers AI, so the same no-5% path when your Anthropic key is the gateway's `default`). Text jobs only: transcription, YouTube links and search by meaning stay Pro. In the background, only the automatic Today's Plan runs, at low thinking with at most 2,500 tokens of answer (the app sends it once a day, while under half the day's share is used); other automatic jobs are refused.
 
 | Setting | Default | What it is |
 |---|---|---|

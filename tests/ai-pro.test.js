@@ -562,6 +562,14 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     let H = student(1), x = await J(await call(H, job(), {env: TE, ...DEV("a")}));
     eq([x.s, x.j.data], [200, {ok: 1}], "a free-weeks student gets an answer, from the same model as Pro");
     eq(H.calls[0].model, "claude-haiku-5-5", "Haiku 5.5");
+    // automatic AI on the free weeks: only the plan, thinking lightly with a short answer (even with AUTO_EFFORT raising paid Pro's)
+    { const Ha = student(30); tick61();
+      x = await J(await call(Ha, job({task: "plan", auto: true}), {env: {...TE, AUTO_EFFORT: "medium"}, ...DEV("auto")}));
+      eq([x.s, Ha.calls[0].output_config.effort, Ha.calls[0].max_tokens <= 2500], [200, "low", true], "the free weeks' automatic plan: low thinking, at most 2,500 tokens");
+      tick61(); x = await J(await call(Ha, job({task: "practice", auto: true}), {env: TE, ...DEV("auto")}));
+      eq([x.s, x.j.error, Ha.calls.length], [403, "not_pro", 1], "other automatic jobs stay Pro (nothing sent to Claude)");
+      tick61(); x = await J(await call(Ha, job({task: "plan"}), {env: TE, ...DEV("auto")}));
+      eq(Ha.calls[1].output_config.effort, "medium", "a plan the student asks for keeps its own level"); }
     x = await J(await call(H, null, {path: "/v1/status", method: "GET", env: TE, ...DEV("a")}));
     eq([x.j.on, x.j.tier, x.j.transcribe, x.j.youtube], [true, "trial", false, false], "status: on, as trial, without transcription or YouTube");
     x = await J(await call(H, null, {path: "/v1/status", method: "GET", env: TE}));
@@ -613,7 +621,7 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     // analytics: by group, students counted once a day, limits counted, nothing personal kept
     await new Promise(r => setTimeout(r, 30));
     const day = P.dayOf(d0), g = (await shared.totals(day).read()).groups.trial;
-    ok(g && g.students === 2 + served && g.limitHits >= 3 && g.poolFull === 1 && g.tasks.remote.jobs >= 1 && g.tasks.chat.jobs === 1, "the day's totals: trial students (once each), limits reached, the ceiling, jobs by task: " + JSON.stringify(g));
+    ok(g && g.students === 3 + served && g.limitHits >= 3 && g.poolFull === 1 && g.tasks.remote.jobs >= 1 && g.tasks.chat.jobs === 1, "the day's totals: trial students (once each), limits reached, the ceiling, jobs by task: " + JSON.stringify(g));
     const stored = JSON.stringify([...shared.totalsMap.values()].map(t => [...t.s.m.entries()]));
     ok(!/0b6f2a1c|device-|What is due/.test(stored), "the totals keep no student id, no device id and nothing sent");
     const seenStore = shared.seenMap.get(day).s;

@@ -358,7 +358,9 @@ export async function handle(request, env, deps) {
   // under 18, or no birthday on record: the safety rules go first (adults' requests are exactly as before)
   const age = deps.age ? await deps.age(token) : null;
   const safety = age == null || age < 18 ? MINOR_SAFETY : "";
-  const r = await runJob(body, { meter: jobMeter, lim, claude: deps.claude, defer: deps.defer, autoEffort: cfg.autoEffort, safety });
+  // the free weeks: only the automatic plan runs in the background, lightly (runJob lean); paid Pro's extra thinking isn't for them
+  if (tier === "trial" && body && body.auto === true && body.task !== "plan") return json({ on: false, error: "not_pro" }, 403);
+  const r = await runJob(body, { meter: jobMeter, lim, claude: deps.claude, defer: deps.defer, autoEffort: tier === "trial" ? undefined : cfg.autoEffort, lean: tier === "trial", safety });
   if (r.spent) { record(deps, "claude", r.spent.task, r.spent.usage, r.spent.cost, tier); markSeen(deps, tier, user.id); }
   // a limit reached: the student's own (today's or the week's), or the free weeks' shared ceiling
   if (r.status === 402) tally(deps, tier, r.body && r.body.error === "pool" ? "poolFull" : "limitHits");
