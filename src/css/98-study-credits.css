@@ -63,7 +63,11 @@
 .scr-lines em{font:800 1.05rem var(--display);font-style:normal;color:#9A6200;font-variant-numeric:tabular-nums}
 .scr-lines em.neg{color:var(--muted)}
 .scr-stats{display:flex;justify-content:center;gap:18px;font-size:.88rem;color:var(--muted)}
-.scr-stats b{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font:800 .95rem var(--display);font-variant-numeric:tabular-nums}
+.scr-stats b{display:inline-flex;align-items:baseline;gap:4px;color:var(--ink);font:800 .95rem var(--display);font-variant-numeric:tabular-nums}
+/* "Balance 211" and "Today +43": each label sits on the same line as its number (the coin, centred on the number, used to lift
+   the number above the label), and a pair never breaks over two lines */
+.scr-stats > span{display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}
+.scr-stats b .scr-coin{align-self:center}
 .scr-acts{display:flex;justify-content:center}
 .scr-go{min-width:60%;min-height:48px;font-size:1.05rem;background:linear-gradient(180deg,#FFD978,#F5A623)!important;color:#3A2200!important;border:0!important;box-shadow:0 8px 22px rgba(245,166,35,.45)}
 .scr-out .scr-card{animation:scr-outk .24s ease-in both}.scr-out .scr-dim{animation:scr-fade .24s reverse both}
