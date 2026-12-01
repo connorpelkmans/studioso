@@ -54107,10 +54107,12 @@ function cleanFile(r) {
     if (e.target.closest && e.target.closest("[data-relog-x]")) { relogHidden = relogNeeded().map(L => L.P.id).join(","); drawRelog(); }
   });
   { const st = document.createElement("style"); st.textContent = `
-#lmsRelog{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:900;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:8px 8px 8px 16px;border-radius:999px;background:var(--ink);color:var(--paper);box-shadow:0 10px 30px rgba(0,0,0,.28);font:500 .9rem var(--body);animation:lrIn .35s cubic-bezier(.2,.9,.3,1.2)}
+/* looks and sits like the app's other notices (the toast): its colours and glow, and its place at every size (above the tab bar on
+   a tablet, beside the side menu on a computer), stepping up above a toast when one shows */
+#lmsRelog{position:fixed;left:50%;bottom:calc(158px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:900;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:8px 8px 8px 16px;border-radius:16px;background:var(--toast-bg,var(--ink));color:var(--toast-ink,var(--paper));box-shadow:var(--toast-glow,0 10px 30px rgba(0,0,0,.28));font:500 .9rem var(--body);animation:lrIn .35s cubic-bezier(.2,.9,.3,1.2)}
 #lmsRelog .lr-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #lmsRelog .lr-more{opacity:.75}
-#lmsRelog .lr-go{flex:none;border:0;border-radius:999px;padding:9px 16px;min-height:38px;background:var(--accent);color:var(--accent-ink,#fff);font:700 .88rem var(--display,inherit);cursor:pointer}
+#lmsRelog .lr-go{flex:none;border:0;border-radius:10px;padding:9px 16px;min-height:38px;background:color-mix(in srgb,var(--accent) 45%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 22%,transparent);color:#fff;font:700 .88rem var(--display,inherit);cursor:pointer}
 #lmsRelog .lr-go:hover{filter:brightness(1.08)}
 #lmsRelog .lr-x{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:inherit;opacity:.7;font:600 20px/1 var(--body);cursor:pointer}
 #lmsSyncIco{position:relative;cursor:pointer;color:var(--warn-ink,#9a5b00)}
@@ -54120,7 +54122,7 @@ function cleanFile(r) {
 @media (prefers-reduced-motion:no-preference){#lmsSyncIco svg{animation:lsSpin 2.4s ease-in-out 2}}
 @keyframes lsSpin{to{transform:rotate(360deg)}}
 body:has(#dlg[open]) #lmsSyncIco.ls-corner{display:none}
-#lmsRelog .lr-x:hover{opacity:1;background:color-mix(in srgb,var(--paper) 14%,transparent)}
+#lmsRelog .lr-x:hover{opacity:1;background:color-mix(in srgb,#fff 14%,transparent)}
 @keyframes lrIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){#lmsRelog{animation:none}}
 /* hidden while a sheet is open without display:none, which replayed its slide-in (popping up again) every time a sheet closed */
@@ -54128,11 +54130,12 @@ body:has(#dlg[open]) #lmsRelog{visibility:hidden;opacity:0;pointer-events:none}
 #lmsRelog{transition:bottom .2s ease}
 @media (prefers-reduced-motion:reduce){#lmsRelog{transition:none}}
 /* computers: a message sits at the bottom too (32px up from 980px wide), so the notice steps up above it instead of covering its button */
-@media (min-width:980px){body:has(#toast.show) #lmsRelog{bottom:calc(42px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}}
+body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}
+@media (min-width:980px){#lmsRelog{left:calc(50% + 68px);bottom:32px}html[dir="rtl"] #lmsRelog{left:calc(50% - 68px)}body:has(#toast.show) #lmsRelog{bottom:calc(42px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}}
 /* Phones: the message was cut to "Brightspace sign..." beside the button. The notice is a card the width of the screen, the message
    can take two lines, and the button says just "Sign In" (the message already says you were signed out) */
-@media (max-width:600px){
-  #lmsRelog{left:12px;right:12px;bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)));transform:none;max-width:none;border-radius:18px;padding:10px 6px 10px 16px;gap:8px;animation-name:lrInP}
+@media (max-width:639px){
+  #lmsRelog{left:12px;right:12px;bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)));transform:none;max-width:none;border-radius:16px;padding:10px 6px 10px 16px;gap:8px;animation-name:lrInP}
   /* above the tab bar, where the app's other notices sit, and above a message when one shows */
   body:has(#toast.show) #lmsRelog{bottom:calc(var(--sb-snack-b,84px) + var(--toast-h,52px) + 8px)}
   /* the Add button steps up above it, as it does for a message */
@@ -62724,7 +62727,8 @@ var TP_DATA = [];
   dlg.addEventListener("keydown", e => { if (usFrom && e.key === "Enter" && e.target.closest && e.target.closest("form input")) usLeave = true; }, true);
   // Esc and a tap outside are marked by keepAway (01-render.js), which its own close listener clears: this runs first (capture, on document)
   document.addEventListener("close", e => {
-    if (e.target !== dlg || !usFrom) return;
+    // (a close event that comes once a sheet is already showing again is the one before it: a row that closes Settings, then opens its sheet)
+    if (e.target !== dlg || !usFrom || dlg.open) return;
     const st = usFrom, leave = usLeave || keepAway, mine = dlg.contains(st.node);
     usFrom = null; usLeave = false;
     if (!leave || !mine) return;
