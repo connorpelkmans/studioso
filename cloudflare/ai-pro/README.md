@@ -48,11 +48,30 @@ Only a Pro plan someone pays for: monthly, quarterly, yearly or lifetime. The Wo
 | Plan | Studyboard AI |
 |---|---|
 | Paid Pro or lifetime | Yes |
-| The two free weeks of Pro | No |
+| The two free weeks of Pro | A small daily taste when `TRIAL_AI` is `"1"` (see "The free weeks' taste"); otherwise no |
 | Pro from a server grant or a promo code | No |
 | Free, lapsed, guest, or an unconfirmed email | No |
 
-### Students under 18
+### The free weeks' taste
+
+With `TRIAL_AI` set to `"1"`, accounts on their two free weeks (`source` `welcome`, `trial_until` still ahead) get a little Studyboard AI each day: the same Claude Haiku 5.5 through your AI Gateway as Pro (no Workers AI, so the same no-5% path when your Anthropic key is the gateway's `default`). Text jobs only: transcription, YouTube links and search by meaning stay Pro.
+
+| Setting | Default | What it is |
+|---|---|---|
+| `TRIAL_EARLY_USD` | $0.012 | Each of days 1 to 3 (about 15 jobs a day: first impressions) |
+| `TRIAL_MID_USD` | $0.004 | Each of days 4 to 12 (about 5 jobs a day) |
+| `TRIAL_LATE_USD` | $0.008 | Each of the last 2 days (about 10 jobs a day: when they decide) |
+| `TRIAL_TOTAL_USD` | $0.09 | The most one student (and one device) can use over the free weeks; the schedule adds up to $0.088 |
+| `TRIAL_MONTH_USD` | $20 | All free-weeks students together, per calendar month (UTC). Paid Pro never counts toward it or stops at it |
+| `TRIAL_POOL_USD` | none | Optionally, all free-weeks students together per day |
+
+**New accounts to get more.** The free weeks themselves can't be repeated with the same email (Gmail dots and +tags count as one address, even after the account is deleted), throwaway email domains are blocked, and the email must be confirmed (`supabase-plans.sql`). On top of that, the taste is kept **per device** as well as per account: the app sends its install id (`X-Studyboard-Device`, the one Your Devices uses), the Worker keeps only a hash of it, and a second account made on the same phone or laptop shares that device's day and its $0.09 (a device whose accounts keep starting new free weeks gets at most $0.09 a calendar month). A request without the id (an older app) gets no free-weeks AI. Someone who clears the browser or uses another device and another new email gets another taste: at most 9 cents each time, inside the monthly ceiling.
+
+**Alerts.** Set `ALERT_WEBHOOK_URL` (a secret: `npx wrangler secret put ALERT_WEBHOOK_URL`) to a Discord or Slack incoming webhook. At 50%, 80% and 100% of the month's `TRIAL_MONTH_USD` the Worker posts one message each (once a calendar month). The owner summary also shows `freeWeeksMonth`: the ceiling, how much of it is used and the percentage.
+
+**Usage, by group, without content.** The owner summary (`/v1/owner/usage`) splits each day and the whole period into `groups`: `paid` and `trial`. For each: jobs, cost, jobs by task (cards, quiz, chat and so on, most-used first), `students` (distinct students who used the AI that day; summed over days it's student-days), `limitHits` (a student reached today's or the free weeks' limit) and `poolFull` (the shared ceiling was reached). Distinct students are counted with a one-way hash of the day and the student's id, kept apart from the totals and deleted after two days; only the counts stay. Nothing a student sent is stored, and no one's id or device id is in the totals.
+
+## Students under 18
 
 Anthropic allows products used by minors when they add safeguards ([guidelines for organizations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors)). The Worker reads the student's age with their own sign-in (`my_age`, from the birthday asked at sign-up). When they're under 18, or no birthday is on record, `MINOR_SAFETY` in `src/pro.js` goes first in every request's instructions. It keeps content age-appropriate, refuses harmful instructions, and on any mention of self-harm, abuse or danger points the student to a trusted adult and a crisis line. Schoolwork is unchanged. Adults' requests are exactly as the app sends them. The app can't add or remove the rules (they're added here, outside the app's own instructions). Redeploy the Worker after changing them.
 

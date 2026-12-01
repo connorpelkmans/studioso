@@ -295,6 +295,7 @@
     if (!S.order.length) { toast("Learn needs cards with text on both sides. Add a few more first."); return; }
     stopTimer();
     R = {deckId: id, S, t0: 0, timer: 0};
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward"]); } catch (e) {}
     if (!S.round) LEARN.startRound(S);
     save(); draw();
   }
@@ -337,6 +338,8 @@
     if (fb.mastered) mastered(fb.id);
     save();
     sbHaptic(fb.ok ? "tap" : "error");
+    // heard as well as felt: the quiz sounds (01-sfx.js), the wrong one quieter
+    try { if (window.SBSFX) SBSFX.play(fb.ok ? "correct" : "wrong"); } catch (e) {}
     draw();
   }
   const ICON_OK = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
@@ -433,7 +436,7 @@
     else if (act === "lrn-again") {
       const dId = R.deckId, count = R.S.count, d = state.decks[dId]; drop(dId);
       if (!d) return true;
-      R = {deckId: dId, S: LEARN.create(cardsOf(d), {deckId: dId, count}), t0: 0, timer: 0}; LEARN.startRound(R.S); save(); draw();
+      R = {deckId: dId, S: LEARN.create(cardsOf(d), {deckId: dId, count}), t0: 0, timer: 0}; try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward"]); } catch (e) {} LEARN.startRound(R.S); save(); draw();
     }
     return true;
   });

@@ -68,7 +68,7 @@
     g.fillStyle = d ? "#5A3E4C" : "#4A3036"; g.beginPath(); for (const v of vis) { const {s, x, y, w1, nx, ny} = v, a = s.w0 / 2, b = w1 / 2; g.moveTo(s.x0 + nx * a, s.y0 + ny * a); g.lineTo(x + nx * b, y + ny * b); g.lineTo(x - nx * b, y - ny * b); g.lineTo(s.x0 - nx * a, s.y0 - ny * a); g.closePath(); g.moveTo(x + b, y); g.arc(x, y, b, 0, 6.3); g.moveTo(s.x0 + a, s.y0); g.arc(s.x0, s.y0, a, 0, 6.3); } g.fill("nonzero");
     g.strokeStyle = d ? "#7A5A6A" : "#6E5050"; for (const v of vis) { const {s, x, y, w1} = v; if (w1 < 3) continue; g.lineWidth = w1 * 0.22; g.beginPath(); g.moveTo(s.x0, s.y0 - s.w0 * 0.24); g.lineTo(x, y - w1 * 0.24); g.stroke(); }
     const pi = petalImg(d), ei = eyeImg(d);
-    for (const b of buds) { const sw0 = ez((f - b.t + 4) / 12); if (sw0 <= 0) continue; const o = ez((f - b.open) / 26), R = b.r;
+    for (const b of buds) { fxOnce(b, f - b.open, "bloom", {gap: 0.06}); const sw0 = ez((f - b.t + 4) / 12); if (sw0 <= 0) continue; const o = ez((f - b.open) / 26), R = b.r;
       g.strokeStyle = d ? "#6A4A5A" : "#5A3A3E"; g.lineWidth = Math.max(1.2, R * 0.12); g.beginPath(); g.moveTo(b.sx, b.sy); g.lineTo(b.sx + (b.x - b.sx) * sw0, b.sy + (b.y - b.sy) * sw0); g.stroke();
       g.save(); g.translate(b.x, b.y);
       if (o < 1) { const bs = R * (0.3 + 0.25 * ez((f - b.t) / 30) + 0.12 * ez((f - b.open + 14) / 14)) * sw0; g.globalAlpha = 1 - o; g.rotate(b.a + Math.PI / 2);

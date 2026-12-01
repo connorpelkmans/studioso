@@ -66,7 +66,7 @@ export function config(env) {
 }
 
 // Who is signed in, and whether they pay for Pro
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Max-Age": "86400" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Studyboard-Device", "Access-Control-Max-Age": "86400" };
 export const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const seen = new Map();
 // A Supabase access token is a signed JWT: header.payload.signature, base64url, header starting {" (eyJ), and an HS256/ES256/RS256
@@ -94,16 +94,21 @@ export async function planOf(token, uid, env, fetchFn = fetch, now = Date.now())
   const hit = seen.get("p:" + token); if (hit && hit.until > now) return hit.v;
   let res;
   try {
-    res = await fetchFn(String(env.SUPABASE_URL).replace(/\/+$/, "") + `/rest/v1/studyboard_entitlements?user_id=eq.${encodeURIComponent(uid)}&select=plan,pro_until,ai_included`,
+    res = await fetchFn(String(env.SUPABASE_URL).replace(/\/+$/, "") + `/rest/v1/studyboard_entitlements?user_id=eq.${encodeURIComponent(uid)}&select=plan,pro_until,ai_included,source,trial_until`,
       { headers: { apikey: env.SUPABASE_KEY, Authorization: "Bearer " + token, Accept: "application/json" } });
   } catch (e) { return null; }
   if (!res.ok) return null;
   const rows = await res.json().catch(() => null);
   if (!Array.isArray(rows)) return null;
-  const v = tierOf(rows[0], now);
+  const v = tierOf(rows[0], now, { trial: trialConfig(env).on });
+  if (seen.size > 4000) seen.clear();
   seen.set("p:" + token, { v, until: now + 2 * 60000 });
+  // when the free weeks end (for the day's allowance on them): read with the same row
+  seen.set("tu:" + token, { v: v === "trial" ? String(rows[0].trial_until || "") : "", until: now + 2 * 60000 });
   return v;
 }
+// When this student's free weeks end (ISO), from the row planOf just read; "" when they aren't on them
+export const trialEndOf = (token, now = Date.now()) => { const hit = seen.get("tu:" + token); return hit && hit.until > now ? hit.v : ""; };
 // The student's age in years, from the birthday Studyboard asks for at sign-up (my_age, read with their own sign-in); null when
 // there's no birthday or it can't be read. Remembered for 10 minutes.
 export async function ageOf(token, env, fetchFn = fetch, now = Date.now()) {
@@ -147,11 +152,111 @@ export const MINOR_SAFETY = "Safety rules for this student, who may be under 18.
 // paid: a Pro plan someone pays for (or lifetime). Everything else gets no Studyboard AI: the free week, Pro from a grant or a
 // promo code, a lapsed plan, a free account, and Studyboard Plus (ai_included false: Pro without Studyboard AI). A grant or code sets
 // its own columns (grant_*, promo_*), never plan and pro_until; ai_included is written only by the billing webhook.
-export function tierOf(e, now = Date.now()) {
+// opts.trial (TRIAL_AI on): an account on its two free weeks (source "welcome", trial_until ahead) is "trial": a small daily taste
+// of Studyboard AI (trialConfig). A code's free month, a grant and Plus still get none.
+export function tierOf(e, now = Date.now(), opts = {}) {
   if (!e || typeof e !== "object") return "none";
   if (e.ai_included === false) return "none";
   if (e.plan === "lifetime" || (e.plan === "pro" && (e.pro_until == null || (Date.parse(e.pro_until) > now)))) return "paid";
+  if (opts.trial && e.source === "welcome" && Date.parse(e.trial_until) > now) return "trial";
   return "none";
+}
+
+/* The free weeks' taste of Studyboard AI (TRIAL_AI "1"; off unless set). Each student on their free weeks gets a daily allowance,
+   more on the first 3 days (first impressions) and the last 2 (when they decide), and at most TRIAL_TOTAL_USD (9 cents) over the
+   free weeks. The same allowance is kept per device too, so a second account made on the same phone or laptop shares it.
+   All free-weeks students together have a monthly ceiling (TRIAL_MONTH_USD, $20 a calendar month, UTC), which paid Pro never
+   touches, and optionally a daily one (TRIAL_POOL_USD; none unless set). At 50%, 80% and 100% of the month's ceiling the owner
+   is told once each (ALERT_WEBHOOK_URL: a Discord or Slack webhook). Text jobs only: transcription, YouTube and search by meaning
+   stay Pro. */
+const numIn = (v, d, lo, hi) => { const n = Number(v); return v != null && String(v).trim() !== "" && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+export function trialConfig(env) {
+  env = env || {};
+  return { on: String(env.TRIAL_AI || "") === "1", days: Math.round(numIn(env.TRIAL_DAYS, 14, 1, 30)), earlyDays: 3, lateDays: 2,
+    early: numIn(env.TRIAL_EARLY_USD, 0.012, 0, 0.05), mid: numIn(env.TRIAL_MID_USD, 0.004, 0, 0.05), late: numIn(env.TRIAL_LATE_USD, 0.008, 0, 0.05),
+    total: numIn(env.TRIAL_TOTAL_USD, 0.09, 0, 0.5),
+    // all free-weeks students together, a calendar month (UTC)
+    month: numIn(env.TRIAL_MONTH_USD, 20, 0, 500),
+    // the shared daily ceiling: 0 (none) unless TRIAL_POOL_USD is set
+    pool: String(env.TRIAL_POOL_USD == null ? "" : env.TRIAL_POOL_USD).trim() === "" ? 0 : numIn(env.TRIAL_POOL_USD, 0, 0, 5) };
+}
+// Today's allowance in dollars for a student whose free weeks end at trialUntil (ISO): 0 when they've ended
+export function trialDayUsd(tc, trialUntil, now = Date.now()) {
+  const end = Date.parse(trialUntil || ""); if (!(end > now)) return 0;
+  const left = (end - now) / 864e5, day = Math.floor(tc.days - left) + 1;
+  return left <= tc.lateDays ? tc.late : day <= tc.earlyDays ? tc.early : tc.mid;
+}
+// The student's limits on the free weeks: today's allowance, and never more than the free weeks' total: the schedule's sum or
+// TRIAL_TOTAL_USD, whichever is less (no thinking less: soft = hard; fewer at once than Pro). For a device, the same limits:
+// its total is per calendar month (a device whose accounts keep starting new free weeks gets at most that a month).
+export function trialLimits(tc, dayUsd) {
+  const total = Math.min(tc.total, tc.early * tc.earlyDays + tc.mid * Math.max(0, tc.days - tc.earlyDays - tc.lateDays) + tc.late * tc.lateDays), t = micro(total);
+  return { softUsd: total, hardUsd: total, dayUsd, capUsd: total, monthMicro: t, softMicro: t, dayMicro: micro(dayUsd), capMicro: t, perMinute: 10, inflight: 2 };
+}
+// The shared ceilings: one meter for all free-weeks students, limited to the month's (TRIAL_MONTH_USD) and, if set, the day's
+export const poolLimits = tc => { const m = micro(tc.month), d = tc.pool > 0 ? Math.min(micro(tc.pool), m) : m;
+  return { softUsd: tc.month, hardUsd: tc.month, dayUsd: d / 1e6, capUsd: tc.month, monthMicro: m, softMicro: m, dayMicro: d, capMicro: m, perMinute: 1e6, inflight: 1e6 }; };
+// The owner is told when the free weeks' month passes these shares of its ceiling (once each per calendar month)
+export const ALERT_AT = [100, 80, 50];
+const dollars = n => "$" + Number(n).toFixed(Number(n) < 1 ? 3 : 2);
+// full: a job was just refused because the shared ceiling is reached (spending stops a little short of 100%: a job is refused
+// when its worst case wouldn't fit), so that counts as 100%
+export async function poolAlert(deps, tc, full) {
+  if (!deps.alert) return;
+  const pool = deps.meter(POOL_ID), lim = poolLimits(tc), st = await pool.status(lim), pctNow = full ? 100 : st.usedPct;
+  for (const pct of ALERT_AT) {
+    if (pctNow < pct) continue;
+    if (await pool.take("alert" + pct, 1)) await deps.alert(pct >= 100
+      ? (tc.pool > 0 && st.usedPct < 100 && full
+        ? "Studyboard AI: the free weeks' AI reached a ceiling (today's " + dollars(tc.pool) + ", or this month's " + dollars(tc.month) + "), so it's paused for free-weeks students. Paid Pro isn't affected."
+        : "Studyboard AI: the free weeks' AI has reached this month's " + dollars(tc.month) + " ceiling, so it's paused for free-weeks students until the 1st (UTC). Paid Pro isn't affected. Raise TRIAL_MONTH_USD to resume.")
+      : "Studyboard AI: the free weeks' AI has used " + pct + "% of this month's " + dollars(tc.month) + " ceiling (about " + dollars(tc.month * st.usedPct / 100) + "). Paid Pro isn't affected.");
+    return;
+  }
+}
+export const POOL_ID = "pool:trial";
+// Several meters as one: a job is reserved against each in turn (the student's first, then the device's, then the shared ceiling's),
+// given back in the ones already reserved if a later one refuses, and settled in all. others: [{meter, lim (null: the job's), why(reason)}]
+export function allMeters(student, others) {
+  return {
+    async reserve(cost, lim) {
+      const s = await student.reserve(cost, lim); if (!s.ok) return s;
+      const ids = [s.id];
+      for (const o of others) {
+        const r = await o.meter.reserve(cost, o.lim || lim);
+        if (!r.ok) { await student.settle(ids[0], 0); for (let i = 1; i < ids.length; i++) await others[i - 1].meter.settle(ids[i], 0); return { ok: false, reason: o.why ? o.why(r.reason) : r.reason }; }
+        ids.push(r.id);
+      }
+      return { ok: true, id: ids.join("|") };
+    },
+    async settle(id, actual) { const ids = String(id).split("|"); await Promise.all([student.settle(ids[0], actual), ...others.map((o, i) => ids[i + 1] ? o.meter.settle(ids[i + 1], actual) : null)]); return true; },
+    status: lim => student.status(lim),
+    touch: lim => student.touch(lim)
+  };
+}
+// The device a request comes from (the app's install id, X-Studyboard-Device): only its hash is used, as a meter's name
+export const DEVICE_ID = /^[A-Za-z0-9_-]{16,80}$/;
+export async function deviceKey(raw) {
+  if (!DEVICE_ID.test(String(raw || ""))) return "";
+  const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("sb-ai-device:" + raw)));
+  return "dev:" + [...b.slice(0, 16)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+/* Who uses the AI, without keeping who: each day, a one-way hash of that day and the student's id, so a student is counted once a
+   day per group. The hashes are kept apart from the totals and deleted two days later (only the counts stay); never anything sent. */
+export class Seen {
+  constructor(storage) { this.s = storage; let q = Promise.resolve(); this.one = fn => { const r = q.then(fn, fn); q = r.catch(() => {}); return r; }; }
+  mark(group, h) { return this.one(async () => {
+    const k = "seen:" + String(group).slice(0, 12), list = (await this.s.get(k)) || [];
+    if (list.includes(h)) return false;
+    list.push(h); await this.s.put(k, list);
+    try { if (this.s.getAlarm && !(await this.s.getAlarm())) await this.s.setAlarm(Date.now() + 2 * 86400000); } catch (e) {}
+    return true;
+  }); }
+}
+export async function dayHash(day, uid) {
+  const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("sb-ai-seen:" + day + ":" + uid)));
+  return [...b.slice(0, 8)].map(x => x.toString(16).padStart(2, "0")).join("");
 }
 
 // The owner's usage summary: GET /v1/owner/usage?days=30 with Authorization: Bearer <OWNER_TOKEN>. Totals only (tokens of each
@@ -173,12 +278,34 @@ export async function ownerUsage(request, env, deps) {
   const url = new URL(request.url), n = Math.min(62, Math.max(1, Math.floor(Number(url.searchParams.get("days")) || 30))), now = deps.now ? deps.now() : Date.now();
   const days = [];
   for (let i = 0; i < n; i++) { const d = dayOf(now - i * 86400000), t = await deps.totals(d).read(); if (t.jobs) days.push({ day: d, ...t }); }
-  const sum = { jobs: 0, cost: 0, kinds: {} };
-  days.forEach(d => { sum.jobs += d.jobs; sum.cost += d.cost; Object.entries(d.kinds).forEach(([k, v]) => { const s2 = sum.kinds[k] || (sum.kinds[k] = {}); Object.entries(v).forEach(([f, x]) => { s2[f] = (s2[f] || 0) + x; }); }); });
-  const show = t => ({ ...t, cost: usd(t.cost), kinds: Object.fromEntries(Object.entries(t.kinds || {}).map(([k, v]) => [k, { ...v, cost: usd(v.cost) }])), tasks: t.tasks ? Object.fromEntries(Object.entries(t.tasks).map(([k, v]) => [k, { jobs: v.jobs, cost: usd(v.cost) }])) : undefined });
-  return json({ days: days.map(show), total: show(sum), note: "Costs are what Studyboard AI computed from each provider's usage report, in US dollars; compare with your Anthropic Console (or Cloudflare) bill. unreported: jobs that came back without a usage report (charged at their worst case)." });
+  const sum = { jobs: 0, cost: 0, kinds: {}, tasks: {}, groups: {} };
+  const addTasks = (into, from) => Object.entries(from || {}).forEach(([k, v]) => { const x = into[k] || (into[k] = { jobs: 0, cost: 0 }); x.jobs += v.jobs || 0; x.cost += v.cost || 0; });
+  days.forEach(d => {
+    sum.jobs += d.jobs; sum.cost += d.cost;
+    Object.entries(d.kinds).forEach(([k, v]) => { const s2 = sum.kinds[k] || (sum.kinds[k] = {}); Object.entries(v).forEach(([f, x]) => { s2[f] = (s2[f] || 0) + x; }); });
+    addTasks(sum.tasks, d.tasks);
+    // by group (paid, trial): students is the sum of each day's students (a student who came back on 3 days counts 3 times: "student-days")
+    Object.entries(d.groups || {}).forEach(([g, v]) => { const x = sum.groups[g] || (sum.groups[g] = { jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {} });
+      ["jobs", "cost", "students", "limitHits", "poolFull"].forEach(f => { x[f] += v[f] || 0; }); addTasks(x.tasks, v.tasks); });
+  });
+  const tasksUsd = t => t ? Object.fromEntries(Object.entries(t).sort((a, b) => b[1].jobs - a[1].jobs).map(([k, v]) => [k, { jobs: v.jobs, cost: usd(v.cost) }])) : undefined;
+  const show = t => ({ ...t, cost: usd(t.cost), kinds: Object.fromEntries(Object.entries(t.kinds || {}).map(([k, v]) => [k, { ...v, cost: usd(v.cost) }])), tasks: tasksUsd(t.tasks),
+    groups: t.groups ? Object.fromEntries(Object.entries(t.groups).map(([g, v]) => [g, { ...v, cost: usd(v.cost), tasks: tasksUsd(v.tasks) }])) : undefined });
+  // the free weeks' calendar month so far, against its ceiling (from the shared meter, reservations included)
+  let freeWeeksMonth;
+  try { const tc = trialConfig(env), st = await deps.meter(POOL_ID).status(poolLimits(tc)); freeWeeksMonth = { on: tc.on, ceiling: tc.month, usedPct: st.usedPct, used: Math.round(tc.month * st.usedPct) / 100 }; } catch (e) { freeWeeksMonth = undefined; }
+  return json({ days: days.map(show), total: show(sum), freeWeeksMonth, note: "Costs are what Studyboard AI computed from each provider's usage report, in US dollars; compare with your Anthropic Console (or Cloudflare) bill. unreported: jobs that came back without a usage report (charged at their worst case). groups: paid Pro and trial (the free weeks' taste); students: distinct students who used the AI each day (summed over days: student-days); limitHits: a student reached today's or the week's limit; poolFull: the free weeks' shared daily ceiling was reached. Counts only: nothing a student sent, and no one's id." });
 }
-const record = (deps, kind, task, usage, cost) => { if (!deps.totals) return Promise.resolve(); const p = deps.totals(dayOf(deps.now ? deps.now() : Date.now())).add(kind, task, usage, cost).catch(() => {}); if (deps.defer) deps.defer(p); return p; };
+const record = (deps, kind, task, usage, cost, group) => { if (!deps.totals) return Promise.resolve(); const p = deps.totals(dayOf(deps.now ? deps.now() : Date.now())).add(kind, task, usage, cost, group).catch(() => {}); if (deps.defer) deps.defer(p); return p; };
+// The day's counts for a group: a student who used the AI today (counted once, see Seen), a limit reached, the shared ceiling reached
+const tally = (deps, group, field) => { if (!deps.totals) return Promise.resolve(); const p = deps.totals(dayOf(deps.now ? deps.now() : Date.now())).tally(group, field).catch(() => {}); if (deps.defer) deps.defer(p); return p; };
+async function markSeen(deps, group, uid) {
+  if (!deps.seen || !deps.totals) return;
+  const day = dayOf(deps.now ? deps.now() : Date.now());
+  const p = (async () => { if (await deps.seen(day).mark(group, await dayHash(day, uid))) await deps.totals(day).tally(group, "students"); })().catch(() => {});
+  if (deps.defer) deps.defer(p);
+  return p;
+}
 
 // deps: {ai(model, input), allowance(name), user(token), plan(token, uid), age(token), meter(uid), totals(day), claude: {create(req), count(req)}, gemini(body), embed(texts), whisper(bytes), now(), defer(promise)}
 export async function handle(request, env, deps) {
@@ -201,11 +328,28 @@ export async function handle(request, env, deps) {
   if (!user.confirmed) return json({ on: false, error: "unconfirmed" }, isStatus ? 200 : 403);
   const tier = await deps.plan(token, user.id);
   if (tier == null) return json({ error: "busy" }, 503);
-  if (tier !== "paid") return json({ on: false, error: "not_pro" }, isStatus ? 200 : 403);
-  if (deps.cap) lim = withCap(lim, await deps.cap(token));
-  if (isStatus) { if (request.method !== "GET") return json({ error: "method" }, 405); const ytUsed = await meter.used("youtube"); return json({ on: true, tier, transcribe: cfg.whisper && !!deps.whisper, youtube: cfg.youtube && !!deps.gemini && cfg.ytMonthly > 0, youtubeLeft: Math.max(0, cfg.ytMonthly - ytUsed), youtubeMonthly: cfg.ytMonthly, ...(await meter.status(lim)) }); }
+  if (tier !== "paid" && tier !== "trial") return json({ on: false, error: "not_pro" }, isStatus ? 200 : 403);
+  // The free weeks: today's allowance, kept per account and per device (a second account on the same device shares it), and the
+  // shared ceiling when there is one. A request without the app's device id (an older app) gets no free-weeks AI.
+  let jobMeter = meter;
+  if (tier === "trial") {
+    const dev = await deviceKey(request.headers.get("X-Studyboard-Device"));
+    if (!dev) return json({ on: false, error: "not_pro" }, isStatus ? 200 : 403);
+    const tc = trialConfig(env), end = deps.trialEnd ? await deps.trialEnd(token) : "";
+    lim = trialLimits(tc, trialDayUsd(tc, end, deps.now ? deps.now() : Date.now()));
+    // a device that has used up the free weeks' total this month: "device"; its day's: "today", as for the account
+    const others = [{ meter: deps.meter(dev), lim: null, why: r => r === "used_up" ? "device" : r }, { meter: deps.meter(POOL_ID), lim: poolLimits(tc), why: r => r === "rate" ? "rate" : "pool" }];
+    jobMeter = allMeters(meter, others);
+  } else if (deps.cap) lim = withCap(lim, await deps.cap(token));
+  if (isStatus) {
+    if (request.method !== "GET") return json({ error: "method" }, 405);
+    if (tier === "trial") return json({ on: true, tier, transcribe: false, youtube: false, youtubeLeft: 0, youtubeMonthly: 0, ...(await meter.status(lim)) });
+    const ytUsed = await meter.used("youtube"); return json({ on: true, tier, transcribe: cfg.whisper && !!deps.whisper, youtube: cfg.youtube && !!deps.gemini && cfg.ytMonthly > 0, youtubeLeft: Math.max(0, cfg.ytMonthly - ytUsed), youtubeMonthly: cfg.ytMonthly, ...(await meter.status(lim)) });
+  }
   if (request.method !== "POST") return json({ error: "method" }, 405);
   if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY_BYTES) return json({ error: "too_long" }, 413);
+  // Transcription, YouTube and search by meaning stay Pro (transcription and search run on Workers AI's free daily allowance)
+  if (tier === "trial" && url.pathname !== "/v1/ai") return json({ on: false, error: "not_pro" }, 403);
   if (url.pathname === "/v1/transcribe") return transcribe(request, cfg, deps, meter, lim);
   if (url.pathname === "/v1/embed") return embedJob(request, deps, meter, lim);
   if (url.pathname === "/v1/youtube") return youtubeJob(request, cfg, deps, meter, lim);
@@ -214,8 +358,12 @@ export async function handle(request, env, deps) {
   // under 18, or no birthday on record: the safety rules go first (adults' requests are exactly as before)
   const age = deps.age ? await deps.age(token) : null;
   const safety = age == null || age < 18 ? MINOR_SAFETY : "";
-  const r = await runJob(body, { meter, lim, claude: deps.claude, defer: deps.defer, autoEffort: cfg.autoEffort, safety });
-  if (r.spent) record(deps, "claude", r.spent.task, r.spent.usage, r.spent.cost);
+  const r = await runJob(body, { meter: jobMeter, lim, claude: deps.claude, defer: deps.defer, autoEffort: cfg.autoEffort, safety });
+  if (r.spent) { record(deps, "claude", r.spent.task, r.spent.usage, r.spent.cost, tier); markSeen(deps, tier, user.id); }
+  // a limit reached: the student's own (today's or the week's), or the free weeks' shared ceiling
+  if (r.status === 402) tally(deps, tier, r.body && r.body.error === "pool" ? "poolFull" : "limitHits");
+  // the free weeks' month: tell the owner as it nears the ceiling
+  if (tier === "trial" && (r.spent || r.status === 402)) { const p = poolAlert(deps, trialConfig(env), r.status === 402 && r.body && r.body.error === "pool").catch(() => {}); if (deps.defer) deps.defer(p); }
   return json(r.body, r.status);
 }
 
@@ -226,7 +374,7 @@ async function charged(meter, lim, reserve, deps, run, kind) {
   // Workers AI jobs are held in the day's ledger while they run, so a free first deck never counts on room they're about to use
   const ledger = deps.allowance ? deps.allowance("t:" + dayOf(deps.now ? deps.now() : Date.now())) : null, hid = kind + "-" + got.id;
   if (ledger) await ledger.hold(hid, neuronsOf(reserve)).catch(() => {});
-  const work = (async () => { let out = null, cost = reserve, usage = null; try { const x = await run(); out = x.out; usage = x.usage || null; if (Number.isFinite(x.cost)) cost = x.cost; } catch (e) { out = null; } await meter.settle(got.id, cost); try { await record(deps, kind, "", usage, cost); } finally { if (ledger) await ledger.release(hid).catch(() => {}); } return out; })();
+  const work = (async () => { let out = null, cost = reserve, usage = null; try { const x = await run(); out = x.out; usage = x.usage || null; if (Number.isFinite(x.cost)) cost = x.cost; } catch (e) { out = null; } await meter.settle(got.id, cost); try { await record(deps, kind, "", usage, cost, "paid"); } finally { if (ledger) await ledger.release(hid).catch(() => {}); } return out; })();
   if (deps.defer) deps.defer(work);
   return { out: await work, after: await meter.status(lim) };
 }

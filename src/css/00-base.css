@@ -1645,6 +1645,7 @@ html .btn.primary:has(.ai-ic):disabled{opacity:.55}
 .ai-tier-bar{display:block}
 .ai-tier-bar.sm{height:6px}
 .ai-tier-soon{color:var(--muted)}
+.ai-tier-src{display:block;margin-top:8px;font-size:.78rem;line-height:1.4;color:var(--muted)}
 .ai-tier-incl{margin:0;font-weight:700}
 .btn.ai-tier-get{justify-self:start;background:linear-gradient(135deg,#FFB443,#FF5C8A) border-box;border-color:transparent;color:#fff;font-weight:700}
 .btn.ai-tier-get:hover{filter:brightness(1.06)}
@@ -1836,6 +1837,7 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 .pp-fc-why{margin:0;font-size:.9rem;color:var(--muted)}
 .pp-fc-tip{margin:0;padding:8px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font-size:.92rem}
 .pp-fc-next{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0}
+.pp-fc-btns{display:flex;gap:8px;flex-wrap:wrap}
 .pp-fc-next > span{flex:1;min-width:10em}
 .pp-bar.big{height:12px}
 /* Exam Prep: plan it for me, or make my own */
@@ -2538,6 +2540,8 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .qod{width:min(440px,100%);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 60px rgba(8,20,50,.3);padding:26px 26px 20px;text-align:center;transform:translateY(10px) scale(.98);transition:transform .3s cubic-bezier(.2,.9,.3,1.2)}
 .qod-wrap.in .qod{transform:none}
 .qod-eyebrow{font:700 .72rem/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.bts-pop .bts-was{color:var(--muted);font-weight:600;margin-right:4px}
+.bts-pop .bts-list{margin:4px 0 0;padding-left:1.2em;display:grid;gap:4px;text-align:left;font-size:.95rem}
 .qod h2{margin:10px 0 8px;font:700 1.4rem/1.2 var(--display)}
 .qod-q{font:600 1.28rem/1.4 var(--display);margin:14px 0 6px;text-wrap:balance}
 .qod-who{margin:0 0 10px;color:var(--muted);font-size:.9rem}
@@ -2851,3 +2855,63 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .sch-b.sch-short > b,.sch-b.sch-short > .sch-bd > .sch-t{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;line-height:1.24!important;min-width:0;overflow-wrap:anywhere}
 .sch-b.sch-short1 > b,.sch-b.sch-short1 > .sch-bd > .sch-t{-webkit-line-clamp:1;line-clamp:1}
 .sch-b.sch-short > span{flex:none;line-height:1.15!important}
+/* The free weeks have ended (10-plan.js trialEndPop) */
+.te-pop{--pro-a:#FFB443;--pro-b:#FF5C8A}
+.te-pop .qod{width:min(480px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:24px 24px 18px}
+.te-pop .qod-eyebrow{background:linear-gradient(135deg,var(--pro-a),var(--pro-b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.te-pop h2{margin:8px 0 6px}
+.te-lead{margin:0 auto 14px;max-width:46ch;line-height:1.5;color:var(--ink)}
+.te-x{background:linear-gradient(135deg,var(--pro-a),var(--pro-b));-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+.te-deal{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:10px 12px;border-radius:12px;font-size:.92rem;
+  background:color-mix(in srgb,var(--pro-a) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--pro-a) 40%,var(--line))}
+.te-deal s{color:var(--muted);margin-right:2px}
+.te-deal-tag{font:800 .66rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:#fff;padding:3px 8px;border-radius:99px;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
+.te-pop .ai-tiers{text-align:start}
+.te-pop .ai-tier.pro.on{border-color:transparent;background:linear-gradient(color-mix(in srgb,var(--pro-a) 7%,var(--surface)),color-mix(in srgb,var(--pro-a) 7%,var(--surface))) padding-box,linear-gradient(135deg,var(--pro-a),var(--pro-b)) border-box}
+.te-pop .ai-tier.pro.on .ai-tier-chip{background:linear-gradient(135deg,var(--pro-a),var(--pro-b));color:#fff}
+.te-pop .ai-tier.pro .ai-tier-bar i{background:linear-gradient(90deg,var(--pro-a),var(--pro-b))}
+.te-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px;text-align:start}
+.te-col{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.te-h{margin:0 0 6px;font:700 .72rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.te-list{margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:.88rem;line-height:1.35}
+.te-list li{position:relative;padding-left:20px}
+.te-list li::before{content:"";position:absolute;left:0;top:.2em;width:13px;height:13px;border-radius:50%}
+.te-pro li::before{background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
+.te-keep li::before{background:color-mix(in srgb,var(--ok,#1f9d55) 85%,transparent);-webkit-mask:radial-gradient(circle,#000 60%,transparent 62%);mask:radial-gradient(circle,#000 60%,transparent 62%)}
+.te-note{margin:12px 0 0;color:var(--muted)}
+.te-foot{margin-top:18px}
+.te-foot .btn{flex:1 1 0;min-width:0;white-space:normal;display:grid;gap:2px;place-content:center;padding:10px 12px;border-radius:14px;line-height:1.2}
+.te-foot .btn b{font-weight:700;font-size:.92rem}
+.te-foot .btn span{font-size:.74rem;font-weight:500;color:var(--muted)}
+.te-foot .te-pro-btn span{color:rgba(255,255,255,.9)}
+.te-foot .btn.primary span{color:inherit;opacity:.85}
+.te-pop .qod:focus{outline:none}
+.btn.te-pro-btn{background:linear-gradient(135deg,var(--pro-a),var(--pro-b)) border-box;border-color:transparent;color:#fff;font-weight:700}
+.btn.te-pro-btn:hover{filter:brightness(1.06)}
+@media (max-width:560px){.te-two{grid-template-columns:1fr}.te-foot{flex-direction:column-reverse}.te-foot .btn{flex:none;width:100%}}
+.te-qual{margin:12px 0 0;padding:10px 12px;border-radius:12px;font-size:.86rem;line-height:1.45;text-align:start;background:color-mix(in srgb,var(--pro-b) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--pro-b) 25%,var(--line))}
+.te-pop2 .qod{width:min(460px,100%)}
+.te-dev{display:grid;gap:6px;text-align:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.te-dev-top{display:flex;align-items:center;gap:8px}
+.te-dev .mini{color:var(--muted);line-height:1.4}
+/* the trial-end popup, short version: compact AI bars, a 2-column perk grid, one reassurance line */
+.te-bars{display:grid;gap:8px 12px;grid-template-columns:minmax(0,max-content) minmax(60px,1fr) 2.6em;align-items:center;text-align:start;margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:14px}
+.te-bar{display:contents;font-size:.86rem;color:var(--muted)}
+.te-bar>*{font-size:.86rem}
+.te-bar>b{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.te-bar-n{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.te-bar-t{height:7px;border-radius:99px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}
+.te-bar-t i{display:block;height:100%;border-radius:inherit;background:color-mix(in srgb,var(--ink) 35%,transparent)}
+.te-bar.pro{color:var(--ink);font-weight:700}
+.te-bar.pro .te-bar-t i{background:linear-gradient(90deg,var(--pro-a),var(--pro-b))}
+.te-used{font:800 .58rem var(--display);font-style:normal;letter-spacing:.05em;text-transform:uppercase;color:#fff;padding:2px 6px;border-radius:99px;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
+.te-bars-cap{grid-column:1/-1;margin:2px 0 0;font-size:.72rem;color:var(--muted)}
+.te-perks{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;text-align:start}
+.te-perks li{display:flex;align-items:center;gap:8px;font-size:.86rem;font-weight:600;line-height:1.25}
+.te-perks svg{flex:none;width:28px;height:28px;padding:6px;border-radius:9px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
+.te-pop .te-deal{margin:0 0 12px}
+.te-keep-line{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;font-size:.84rem;color:var(--muted)}
+.te-keep-line svg{flex:none;width:16px;height:16px;fill:none;stroke:var(--ok,#1f9d55);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.te-pop .te-foot{margin-top:16px}
+@media (max-width:560px){.te-pop .te-foot{flex-direction:column-reverse}}
+@media (max-width:380px){.te-perks{grid-template-columns:1fr}}

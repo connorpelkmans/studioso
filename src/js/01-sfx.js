@@ -1,6 +1,6 @@
 /* ===== module: 01-sfx.js ===== */
 /* Sound effects for rewarding moments: coins counting up, chests opening, the prize wheel, buying and unlocking accessories, holiday
-   presents, a quiz question right, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
+   presents, a quiz, Learn or Match answer right (and, softly, wrong), a daily goal reached, Bucks bought, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
    a task is quiet). They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
    metallophone, a glockenspiel, a shop's counter bell), cut, tuned and mixed into short files in sounds/ (all public domain, CC0:
    sounds/CREDITS.md says where each came from, and tools/make-sounds.py rebuilds them). They load once, a few seconds after the app
@@ -103,15 +103,24 @@ const SFX = (() => {
     unwrap: (c, o, t) => { for (let i = 0; i < 7; i++) noise(c, o, t + i * 0.035, 0.06, {f: 1800 + i * 400, q: 1.5, gain: 0.1, a: 0.003}); arp(c, o, t + 0.3, [67, 72, 76], 0.06, {dur: 0.3}); chord(c, o, t + 0.5, [67, 72, 76, 79], 1.1, 0.075); return 1.6; },
     // a quiz question right (stand-in for the recording): two quick rising bell notes
     correct: (c, o, t) => { chime(c, o, t, N(84), 0.45, 0.12); chime(c, o, t + 0.075, N(91), 0.6, 0.12); return 0.7; },
+    // one wrong (stand-in): two low soft notes stepping down
+    wrong: (c, o, t) => { tone(c, o, t, N(69), 0.25, {type: "triangle", gain: 0.06, lp: 1500}); tone(c, o, t + 0.085, N(65), 0.35, {type: "triangle", gain: 0.06, lp: 1300}); return 0.5; },
     // a study-streak milestone: a warm rising chord
     streak: (c, o, t) => { arp(c, o, t, [65, 69, 72, 76], 0.09, {dur: 0.7, gain: 0.11}); chord(c, o, t + 0.36, [65, 69, 72, 76], 1.4, 0.06); return 1.8; }
   };
 
+  // In the iPhone app a running sound system makes iOS show the app as playing audio (a speaker in the Dynamic Island that
+  // squeezes the Focus timer out of it), so there it's put to sleep after a few quiet seconds; the next sound wakes it (play()
+  // waits for that). Elsewhere it stays on, so sounds are never held up.
+  let sleepT = 0;
+  const iosApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.getPlatform && C.getPlatform() === "ios"); } catch (e) { return false; } };
+  function nap(){ if (!iosApp()) return; clearTimeout(sleepT); sleepT = setTimeout(() => { try { if (AC && AC.state === "running") AC.suspend().catch(() => {}); } catch (e) {} }, 6000); }
   function ctx(){
     try {
       if (AC && AC.state === "closed") AC = null;
       if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); bus = null; }
       if (AC.state !== "running") AC.resume().catch(() => {});
+      nap();
       return AC;
     } catch (e) { return null; }
   }
@@ -159,13 +168,46 @@ const SFX = (() => {
     unwrap: () => [["unwrap"]],
     streak: () => [["streak"]],
     // a quiz question right: two quick rising kalimba notes
-    correct: () => [["correct"]]
+    correct: () => [["correct"]],
+    // one wrong (a quiz, Learn or Match): two low, muted notes stepping down, quieter than a right one
+    wrong: () => [["wrong"]],
+    // a task done on a plain theme: each firework's rocket going up and its burst (two and three versions, a little detuned, so a
+    // show of them never repeats one sample) and the confetti of a card dragged to Done
+    fwLaunch: x => { const i = Math.abs(Math.round(x.i || 0)); return [["fw-launch" + (1 + i % 2), 0, 1, 1 + (i % 5 - 2) * 0.03]]; },
+    fwPop: x => { const i = Math.abs(Math.round(x.i || 0)); return [["fw-pop" + (1 + i % 3), 0, 1, 1 + ((i * 3) % 5 - 2) * 0.025]]; },
+    confetti: () => [["confetti"]],
+    // a task done on a theme with its own animation: that theme's sound (sounds/theme/<id>.mp3, made to match it)
+    theme: x => [["theme/" + x.id]],
+    // the companion, played with: a tap (four notes of one chord, taken in turn), five taps (hearts), picked up, set down
+    compTap: () => [["comp-tap" + (1 + (lastTap = (lastTap + 1 + Math.floor(Math.random() * 2)) % 4)), 0, 1, 1 + (Math.random() - 0.5) * 0.02]],
+    compLoved: () => [["comp-loved"]],
+    compLift: () => [["comp-lift"]],
+    compDrop: () => [["comp-drop"]],
+    // one event in a theme's animation (a kernel popping, a ball bouncing, a firework bursting), played on the frame it happens:
+    // {n: its sound, i: which take (they come in a few), v: how hard (0-1), x: where across the screen (0-1)}
+    ev: x => { const k = EVN[x.n] || 1, i = Math.abs(Math.round(x.i || 0)) % k;
+      return [["ev/" + x.n + (k > 1 ? i + 1 : ""), 0, x.v == null ? 1 : Math.max(0.15, Math.min(1, x.v)), x.r || 1 + ((Math.abs(Math.round(x.i || 0)) * 7) % 5 - 2) * (x.det == null ? 0.02 : x.det), isFinite(x.x) ? (x.x - 0.5) * 1.2 : 0]]; }
   };
-  let lastCoin = 0;
-  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
-    "reveal1", "reveal2", "reveal3", "ready"].concat(RARE.map(r => "chest-" + r));
+  // the themes that have their own completion sound (the rest get the confetti one)
+  const THEMES = ("winter xmas spring summer autumn thanksgiving canada ocean sakura japan forest galaxy arctic lemonade mint lunarnewyear cafe sunset " +
+    "bokeh neon candy arcade gaming music reading baking photography valentines ramadan holi stpatricks easter july4 newyear midautumn halloween " +
+    "diadelosmuertos mexico brazil diwali koi jelly aquarium marinebio biology bamboo lavenderfields greenhouse rainforest nursing compsci engineering " +
+    "education justice chem sketchcity volcano geology film culinary pottery campfire nighttrain hanukkah morocco egypt italy greece").split(" ");
+  const hasTheme = id => THEMES.indexOf(id) >= 0;
+  // the event sounds (sounds/ev/) and how many takes of each
+  const EVN = {acorn: 3, ball: 2, bats: 1, bee: 2, beep: 1, blip: 4, bloom: 5, bloop: 3, buzz: 2, candle: 1, chalk: 3, chip: 2, chuff: 3, clink: 3, clunk: 1, coins: 2, crack: 1, crackle: 4, crystal: 3, dip: 1, dough: 1, drip: 1, drop: 3, erupt: 1, flap: 3, ghost: 1, gull: 2, gust: 1, jingle: 1, lamp: 3, lantern: 3, lights: 1, note: 5, page: 3, paper: 2, peep: 2, peg: 3, pencil: 3, pin: 2, plop: 3, poof: 3, popcorn: 2, ring: 2, rumble: 3, shutter: 1, splash: 1, stamp: 1, swoosh: 3, tap: 2, toss: 1, whoomp: 1};
+  // a theme's event sounds, loaded while it's worn so each plays on its frame
+  const loadEvents = names => { if (!on()) return; (names || []).forEach(n => { const k = EVN[n] || 1; for (let i = 1; i <= k; i++) load("ev/" + n + (k > 1 ? i : "")); }); };
+  // only the theme being worn is loaded (when the app warms its sounds and whenever the theme changes), so it's ready the moment
+  // a task is done
+  const skin = () => document.documentElement.dataset.skin || "";
+  const loadTheme = () => { const id = skin(); if (hasTheme(id) && on()) load("theme/" + id); };
+  let lastCoin = 0, lastTap = 0;
+  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "wrong", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
+    "reveal1", "reveal2", "reveal3", "ready", "fw-launch1", "fw-launch2", "fw-pop1", "fw-pop2", "fw-pop3", "confetti", "comp-tap1", "comp-tap2", "comp-tap3", "comp-tap4", "comp-loved", "comp-lift", "comp-drop"].concat(RARE.map(r => "chest-" + r));
   let warmed = false;
-  const warm = () => { if (warmed) return; warmed = true; FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
+  const warm = () => { if (warmed) return; warmed = true; loadTheme(); FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
+  try { new MutationObserver(() => { if (warmed) loadTheme(); }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-skin"]}); } catch (e) {}
   // the recordings come in a few seconds after the app opens (and are kept offline from then on); tests load them only when used
   try {
     if (!window.__SB_TEST) {
@@ -186,19 +228,29 @@ const SFX = (() => {
   function voice(c, out, p, t){
     const src = c.createBufferSource(); src.buffer = BUF.get(p[0]); if (p[3]) src.playbackRate.value = p[3];
     let node = src; if (p[2] != null && p[2] !== 1) { const g = c.createGain(); g.gain.value = p[2]; src.connect(g); node = g; }
+    // placed left or right (an animation's event heard where it happens on screen)
+    if (p[4] && c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, p[4])); node.connect(pn); node = pn; }
     node.connect(out); src.start(t + (p[1] || 0));
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3};
+  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04, compTap: 0.3, compLoved: 1.5, compLift: 0.4, compDrop: 0.4};
   function play(name, opts){
     try {
       if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;
-      const now = performance.now() / 1000, gap = GAP[name] == null ? 0.12 : GAP[name];
-      if (lastAt[name] && now - lastAt[name] < gap) return false; lastAt[name] = now;
-      if (window.__SB_TEST) { (window.__sfxLog = window.__sfxLog || []).push(name + (opts && (opts.rarity || opts.level || opts.coins) ? ":" + (opts.rarity || opts.level || "coins") : "")); }
+      const key = name === "ev" && opts ? "ev:" + opts.n : name;
+      const now = performance.now() / 1000, gap = opts && opts.gap != null ? opts.gap : GAP[name] == null ? 0.12 : GAP[name];
+      if (lastAt[key] && now - lastAt[key] < gap) return false; lastAt[key] = now;
+      if (window.__SB_TEST) { const tag = opts && (opts.rarity || opts.level || opts.id || opts.n || (opts.coins && "coins")); (window.__sfxLog = window.__sfxLog || []).push(name + (tag ? ":" + tag : "")); }
       const c = ctx(); if (!c) return false;
       const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
+      // the sound system still starting (its first sound, or after the device paused it): played once it runs, if that's soon
+      // enough to still match what's on screen; a wheel tick or a coin that would come late is left out, never played behind
+      if (c.state !== "running") {
+        const asked = performance.now(), late = name === "tick" || name === "coin" ? 90 : 600;
+        c.resume().then(() => { if (performance.now() - asked > (name === "ev" ? 90 : late) || document.hidden) return; if (!parts) synth(c, name, o); else if (parts.every(p => BUF.has(p[0]))) parts.forEach(p => voice(c, sampleBus(c), p, c.currentTime + 0.01)); }, () => {});
+        return true;
+      }
       if (!parts) return synth(c, name, o);
       const go = () => { const t = c.currentTime + 0.02; parts.forEach(p => voice(c, sampleBus(c), p, t)); };
       if (parts.every(p => BUF.has(p[0]))) { go(); return true; }
@@ -207,7 +259,7 @@ const SFX = (() => {
       warm(); const asked = performance.now();
       Promise.all(parts.map(p => load(p[0]))).then(bs => {
         if (bs.some(b => !b)) { if (performance.now() - asked < 1500) synth(c, name, o); return; }
-        if (performance.now() - asked < 700 && !document.hidden) go();
+        if (performance.now() - asked < (name === "ev" ? 90 : 700) && !document.hidden) go();
       });
       return true;
     } catch (e) { return false; }
@@ -218,6 +270,8 @@ const SFX = (() => {
       if (document.hidden) return false;
       const c = ctx(); if (!c) return false;
       const go = () => voice(c, sampleBus(c), [file, 0, vol == null ? 1 : vol], c.currentTime + 0.02);
+      // (still starting: once it runs, if that's soon enough; as play() does)
+      if (c.state !== "running") { const asked = performance.now(); Promise.all([c.resume(), load(file)]).then(([, b]) => { if (b && performance.now() - asked < 700 && !document.hidden) go(); }, () => {}); return true; }
       if (BUF.has(file)) { go(); return true; }
       const asked = performance.now(); load(file).then(b => { if (b && performance.now() - asked < 700) go(); });
       return true;
@@ -237,12 +291,25 @@ const SFX = (() => {
     for (let i = 0; i < end; i++) { dv.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
     return new Blob([dv.buffer], {type: "audio/wav"});
   }
+  // Started ahead of a moment that needs its sounds on time (the prize wheel): the sound system running and its paths built, so
+  // the first sound isn't held up while it starts; with a list of sounds, their recordings loaded too
+  function ready(names){
+    try {
+      if (!on() || !level()) return;
+      const c = ctx(); if (!c) return;
+      if (!bus || bus.context !== c) bus = chain(c);
+      sampleBus(c);
+      // every version of each (reward: 1 to 3; chest: each rarity; coin: all eight; reveal: 1 to 3)
+      if ((names || []).indexOf("theme") >= 0) loadTheme();
+      (names || []).forEach(n => FILES.filter(f => f === n || (f.startsWith(n) && /^[\d-]/.test(f.slice(n.length)))).forEach(f => load(f)));
+    } catch (e) {}
+  }
   // the slider moved: what's playing and what plays next follow at once
   function setVolume(v){
     v = Math.max(0, Math.min(1, Number(v) || 0));
     try { localStorage.setItem(VKEY, String(Math.round(v * 100) / 100)); } catch (e) {}
     try { if (sbus) sbus.gain.value = 0.125 * gainOf(); if (masterG) masterG.gain.value = VOL * gainOf(); } catch (e) {}
   }
-  return {play, playFile, render, load, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
+  return {play, playFile, render, load, ready, hasTheme, loadEvents, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
 })();
 window.SBSFX = SFX;

@@ -10,7 +10,6 @@ const openNotices = page => page.evaluate(() => { const b = document.querySelect
 const card = page => page.evaluate(() => { const c = document.querySelector(".offer-card"); return c ? {kind: c.dataset.offer, text: c.innerText.replace(/\s+/g, " ").trim()} : null; });
 const redraw = page => page.evaluate(() => { window.__sbProStudy.render(); });
 const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStudy.state(); st.settings = Object.assign({}, st.settings, p); window.__sbProStudy.render(); }, patch);
-const monday = () => { const d = new Date(F.NOW); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); const p = x => String(x).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 
 (async () => {
   const browser = await chromium.launch({executablePath});
@@ -20,7 +19,7 @@ const monday = () => { const d = new Date(F.NOW); d.setHours(0, 0, 0, 0); d.setD
       const {ctx, page} = await F.mk(browser, 390, 844, {free: true, ai: true});
       await page.waitForTimeout(500);
       const c = await card(page);
-      ok(c && c.kind === "ex" && /Midterm in \d+ days\. Try Quiz Me on it: you have 3 free sessions this week\./.test(c.text) && /Quiz Me on/.test(c.text), "free: the exam trial card on Today's Plan: " + (c && c.text));
+      ok(c && c.kind === "ex" && /Midterm in \d+ days\. Try Quiz Me on it: you have 2 free sessions until \w{3}, \w{3} \d{1,2}\./.test(c.text) && /Quiz Me on/.test(c.text), "free: the exam trial card on Today's Plan: " + (c && c.text));
       ok(await page.evaluate(() => { const c = document.querySelector(".offer-card"), qa = document.querySelector("#view > .qa-wrap"); return !!c && c.parentElement.id === "view" && c.classList.contains("bn-shut") && !!(c.compareDocumentPosition(qa) & Node.DOCUMENT_POSITION_FOLLOWING) && !c.closest(".focus"); }), "it sits under the Notices dropdown (closed), not inside Today's Plan");
       await openNotices(page); await page.waitForTimeout(150);
       ok(await page.evaluate(() => { const c = document.querySelector(".offer-card"); return !!c && !c.classList.contains("bn-shut") && c.offsetHeight > 0; }), "opening Notices shows it");
@@ -34,8 +33,8 @@ const monday = () => { const d = new Date(F.NOW); d.setHours(0, 0, 0, 0); d.setD
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); await redraw(page); await page.waitForTimeout(200);
       ok(!(await card(page)), "once used, the card is gone");
 
-      // this week's free sessions used up, the exam more than 3 days away: the follow-up, with the quarterly plan picked
-      await setS(page, {freeRuns: {wk: monday(), quiz: 3}}); await page.waitForTimeout(200);
+      // the free sessions used up, the exam more than 3 days away: the follow-up, with the quarterly plan picked
+      await page.evaluate(() => { StudyboardPlan.useRun("quiz", true); StudyboardPlan.useRun("quiz", true); }); await redraw(page); await page.waitForTimeout(200);
       const f = await card(page);
       ok(f && f.kind === "fu" && /Pro through the end of term/.test(f.text), "free runs used up: the follow-up card: " + (f && f.text));
       await openNotices(page); await page.waitForTimeout(150); await page.click('.offer-card [data-act="offer-go"]'); await page.waitForSelector("dialog[open] .plan-sheet");

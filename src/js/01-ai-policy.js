@@ -289,8 +289,16 @@ const SBPOLICY = (() => {
      storage: like Meter's. Each add happens on its own, one at a time. */
   class Totals {
     constructor(storage){ this.s = storage; this.one = serial(); }
-    add(kind, task, usage, cost){ return this.one(() => this._add(kind, task, usage, cost)); }
-    async _add(kind, task, usage, cost){
+    // group: who the job was for ("paid", "trial"), for the owner's view by group (jobs, cost and jobs by task)
+    add(kind, task, usage, cost, group){ return this.one(() => this._add(kind, task, usage, cost, group)); }
+    // a count for a group: students (distinct, once a day), limitHits, poolFull
+    tally(group, field){ return this.one(async () => {
+      if (!["students", "limitHits", "poolFull"].includes(field)) return false;
+      const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}}, gs = t.groups || (t.groups = {}), g = String(group || "other").slice(0, 12);
+      const x = gs[g] || (gs[g] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {}});
+      x[field] = (x[field] || 0) + 1; await this.s.put("t", t); return true;
+    }); }
+    async _add(kind, task, usage, cost, group){
       const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}};
       const n = k => Math.max(0, Number(usage && usage[k]) || 0);
       const k = t.kinds[kind] || (t.kinds[kind] = {jobs: 0, cost: 0, unreported: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, searches: 0});
@@ -300,6 +308,11 @@ const SBPOLICY = (() => {
         k.searches += Math.max(0, Number(usage.server_tool_use && usage.server_tool_use.web_search_requests) || 0);
         if (usage.audio_seconds != null) k.audioSeconds = (k.audioSeconds || 0) + n("audio_seconds"); }
       if (task) { const tk = String(task).slice(0, 24), x = t.tasks[tk] || (t.tasks[tk] = {jobs: 0, cost: 0}); x.jobs++; x.cost += Math.max(0, cost || 0); }
+      if (group) {
+        const gs = t.groups || (t.groups = {}), g = String(group).slice(0, 12), x = gs[g] || (gs[g] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {}});
+        x.jobs++; x.cost += Math.max(0, cost || 0);
+        if (task) { const tk = String(task).slice(0, 24), y = x.tasks[tk] || (x.tasks[tk] = {jobs: 0, cost: 0}); y.jobs++; y.cost += Math.max(0, cost || 0); }
+      }
       await this.s.put("t", t);
       return true;
     }

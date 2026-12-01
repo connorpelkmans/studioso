@@ -27,6 +27,7 @@ function goalBump(n){
   if (was < target && now >= target) setTimeout(() => {
     toast(`Daily goal reached: ${target} today. Nice work.`);
     try { celebrate("check"); } catch (e) {}
+    try { if (window.SBSFX) SBSFX.play("reward", {level: 2}); } catch (e) {}
     fire("good-moment", "goal");
   }, 350);
 }

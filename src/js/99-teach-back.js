@@ -9,7 +9,7 @@
    own task sheets. Nothing is stored except the confidence the student chooses to set and the cards they keep. */
 (() => {
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
-// free plan: a few checks a week with the student's own AI key (PLAN.runsLeft)
+// free plan: a couple of checks every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
 const left = () => { try { return PLAN.runsLeft("teach"); } catch (e) { return 0; } };
 const WHY = "Teach It Back is part of Studyboard Pro: explain a topic in your own words, and AI checks it against your own decks, notes and files.";
 const CONF = {weak: "Shaky", ok: "OK", strong: "Strong"};
@@ -252,7 +252,7 @@ function open(exId, topicId, name, sess){
 }
 
 /* entry points */
-const badge = () => locked() && left() > 0 ? ` <span class="mini">${left()} free this week</span>` : locked() || tagPro() ? " " + PRO_BADGE : "";
+const badge = () => locked() && left() > 0 ? ` <span class="mini">${left()} free until ${esc(PLAN.runsBack("teach"))}</span>` : locked() || tagPro() ? " " + PRO_BADGE : "";
 function btn(ex, t){
   if (!ex || !t || ex.status === "done" || !ex.due || ex.due < todayISO()) return "";
   return `<button type="button" class="link-btn tb-go" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">Teach It Back${badge()}</button>`;

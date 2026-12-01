@@ -239,7 +239,8 @@ function aiProSet(j){
   if (!sbUser || !j || typeof j !== "object") return;
   const prev = aiProGet() || {}, today = new Date().toISOString().slice(0, 10);
   const on = j.on === false ? false : j.on === true ? true : !!prev.on;
-  const next = {uid: sbUser.id, on, tier: j.tier || prev.tier || "", usedPct: typeof j.usedPct === "number" ? j.usedPct : prev.usedPct || 0, soft: typeof j.soft === "boolean" ? j.soft : !!prev.soft,
+  // (off now: no tier, so the free weeks' words don't linger after they end; tasted: this account had the free weeks' taste)
+  const next = {uid: sbUser.id, on, tier: on ? j.tier || prev.tier || "" : "", tasted: j.tier === "trial" || !!prev.tasted, usedPct: typeof j.usedPct === "number" ? j.usedPct : prev.usedPct || 0, soft: typeof j.soft === "boolean" ? j.soft : !!prev.soft,
     resets: j.resets !== undefined ? j.resets : prev.resets || null, transcribe: typeof j.transcribe === "boolean" ? j.transcribe : !!prev.transcribe, youtube: typeof j.youtube === "boolean" ? j.youtube : !!prev.youtube, at: Date.now(),
     // today's share, as a percentage (the server's day is UTC); kept only for the day it was read
     dayPct: typeof j.dayPct === "number" ? j.dayPct : prev.dayDay === today ? prev.dayPct : undefined, dayDay: typeof j.dayPct === "number" ? today : prev.dayDay === today ? today : "",
@@ -248,6 +249,30 @@ function aiProSet(j){
     outDay: j.error === "today" ? today : prev.outDay === today ? today : ""};
   try { localStorage.setItem(AI_PRO_LS, JSON.stringify(next)); } catch(e) {}
 }
+// This install's device id (the same one Your Devices uses), sent to Studyboard AI as X-Studyboard-Device: on the free weeks the
+// allowance is kept per device as well as per account, so a second account on the same device shares it. The server keeps only a hash.
+function aiDeviceId(){
+  let id = null; try { id = localStorage.getItem("studyboard:deviceId"); } catch(e) {}
+  if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); try { localStorage.setItem("studyboard:deviceId", id); } catch(e) {} }
+  return id;
+}
+const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId()});
+// On the free weeks' taste of Studyboard AI (the server says tier "trial")
+const aiProTrial = () => { try { return (aiProGet() || {}).tier === "trial"; } catch(e) { return false; } };
+/* The free weeks with the taste of Studyboard AI Pro: nothing to download yet. The on-device AI is offered when the free weeks
+   end (10-plan.js, trialEndPop), not on sign-up. True while the account is on its free weeks and the AI server hasn't said the taste
+   is off (before its first answer too, so a new account isn't asked in its first seconds); with TRIAL_AI off the server answers
+   on: false and the download is offered as before. */
+function aiTasteAhead(){
+  try {
+    if (typeof PLAN === "undefined" || !PLAN || !PLAN.paywall() || !sbUser || sbUser.is_anonymous) return false;
+    const e = PLAN.entitlement(); if (!e || e.source !== "welcome" || e.plan !== "free" || !e.trial_until || Date.parse(e.trial_until) <= Date.now()) return false;
+    const t = aiProGet(); return !(t && !t.on && !t.tasted);
+  } catch (x) { return false; }
+}
+// How many times as much Studyboard AI Pro a week Pro gives as the free weeks did: Pro's week ($0.40 usual, up to $0.52) against the
+// free weeks' average ($0.088 over 2 weeks, about $0.044 a week): 9 to 12 times, so about 10
+const AI_PRO_X_TRIAL = 10;
 const aiProUsedUp = () => { const t = aiProGet(); return !!t && (t.usedPct >= 100 || t.outDay === new Date().toISOString().slice(0, 10)); };
 // The student's own key to fall back on when Studyboard AI Pro runs out: Gemini first, then any other key they added
 const aiProBackup = keys => keys.gemini ? "gemini" : keys.anthropic ? "anthropic" : keys.openai ? "openai" : "";
@@ -256,7 +281,9 @@ const aiProDeclined = () => { try { return !!((state.settings && state.settings.
 let aiProChecking = null, aiProTried = 0;
 function aiProAvail(){
   if (!AI_PRO || !sbUser || sbUser.is_anonymous || inPreview()) return false;
-  const t = aiProGet();
+  let t = aiProGet();
+  // the free weeks' taste ends with the free weeks (the app knows the moment; the server says so on its next check)
+  if (t && t.on && t.tier === "trial" && !aiTasteAhead()) { aiProSet({on: false}); t = aiProGet(); if (!aiProChecking) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} }); }
   // Checked again in the background every half hour, so a new or ended plan shows up; when it doesn't answer, tried again after 10 minutes
   if ((!t || Date.now() - (t.at || 0) > 30 * 60000) && !aiProChecking && Date.now() - aiProTried > 10 * 60000) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} });
   return !!(t && t.on);
@@ -271,7 +298,7 @@ async function aiProRefresh(){
   aiProTried = Date.now();
   aiProChecking = (async () => {
     const tok = await aiSessionToken(); if (!tok) return null;
-    try { const res = await fetchT(`${AI_PRO}/v1/status`, {headers: {Authorization: "Bearer " + tok}, cache: "no-store"}, 15000); if (!res.ok && res.status !== 200) return null; const j = await res.json(); aiProSet(j); return j; } catch(e) { return null; }
+    try { const res = await fetchT(`${AI_PRO}/v1/status`, {headers: aiProHeaders(tok), cache: "no-store"}, 15000); if (!res.ok && res.status !== 200) return null; const j = await res.json(); aiProSet(j); return j; } catch(e) { return null; }
   })();
   try { return await aiProChecking; } finally { aiProChecking = null; }
 }
@@ -869,7 +896,15 @@ const AI_PRO_KID = {
   search: {title: "Web Lookups Use Wikipedia Here", body: "Searching the whole web isn't available with this AI, so Studyboard looks things up on Wikipedia instead.", err: "Searching the whole web isn't available here."},
   too_long: {title: "That's Too Much in One Go", body: "Studyboard AI Pro handles up to about 250 pages of text at once. Use fewer or shorter files.", err: "That's too much for one go. Use fewer or shorter files."}
 };
-const aiProWords = () => typeof aiAdult === "function" && aiAdult() ? AI_PRO_WORDS : AI_PRO_KID;
+const aiProWords = () => aiProTrial() ? AI_TRIAL_WORDS : typeof aiAdult === "function" && aiAdult() ? AI_PRO_WORDS : AI_PRO_KID;
+// The free weeks' taste of Studyboard AI: when it runs out, the way on is Pro (the on-device AI or a key still work as before)
+const AI_TRIAL_WORDS = {
+  today: {title: "That's Today's Free AI", body: "Your free weeks include a little Studyboard AI Pro each day, and today's is used. More comes tomorrow, or get Pro for much more every day.", err: "That's today's free AI. More tomorrow, or get Pro.", pro: true},
+  used_up: {title: "You've Used Your Free Weeks' AI", body: "That's all the Studyboard AI Pro your free weeks include. Pro gives you much more every day, and everything else in Studyboard keeps working.", err: "That's your free weeks' AI. Get Pro for much more.", pro: true},
+  device: {title: "This Device's Free AI Is Used", body: "Each device gets one free weeks' worth of Studyboard AI Pro, and this one has had its share. Pro gives you much more every day.", err: "This device's free AI is used. Get Pro for much more.", pro: true},
+  pool: {title: "The Free AI Is Taking a Break", body: "So many students are trying Studyboard AI Pro that the free weeks' share is used for now. It's back soon, and Pro always has it.", err: "The free AI is taking a break. Pro always has it.", pro: true},
+  too_long: {title: "That's Too Much in One Go", body: "Studyboard AI Pro handles up to about 250 pages of text at once. Use fewer or shorter files.", err: "That's too much for one go. Use fewer or shorter files."}
+};
 const AI_PRO_WORDS = {
   used_up: {title: "You've Used Your Studyboard AI Pro for Now", body: "Studyboard AI Pro comes back as your recent use rolls off. Until then, AI keeps working with your own free Google Gemini key, which takes about a minute to set up.", err: "You've used this month's Studyboard AI Pro. Add your free Gemini key to keep going, or wait for it to reset."},
   today: {title: "You've Used Today's Studyboard AI Pro", body: "Studyboard AI Pro has a daily share so your allowance lasts. It's back tomorrow. Your own free Google Gemini key works right away, if you'd like to keep going today.", err: "That's today's Studyboard AI Pro. More tomorrow, or add your free Gemini key."},
@@ -911,7 +946,7 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   } else {
     const tok = await aiSessionToken();
     if (!tok) throw aiErr("nokey", "Sign in again to use Studyboard AI Pro.");
-    try { res = await fetchT(`${AI_PRO}/v1/ai`, {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer " + tok}, body: JSON.stringify(job)}, Math.min(ms, 180000), signal); }
+    try { res = await fetchT(`${AI_PRO}/v1/ai`, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, aiProHeaders(tok)), body: JSON.stringify(job)}, Math.min(ms, 180000), signal); }
     catch(e) {
       if (signal && signal.aborted) throw aiErr("cancelled", "Canceled.");
       if (e && e.name === "AbortError") throw aiErr("slow", "The AI took too long to answer. Try again.");
@@ -925,7 +960,7 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
     return {data: j.data, model: own ? aiModelName("anthropic", "studyboard") : "Studyboard AI Pro", provider: own ? "anthropic" : "studyboard", truncated: !!j.truncated};
   }
   const why = res.status === 413 ? "too_long" : aiProWords()[j.error] && j.error !== "files" && j.error !== "search" ? j.error : "";
-  const out = why === "used_up" || why === "today";
+  const out = why === "used_up" || why === "today" || why === "device" || why === "pool";
   // Out of allowance with the student's own key to fall back on: no message, the job just moves to their key
   if (why) { if (!auto && !(out && hasBackup)) aiProPrompt(why, !!own); try { scheduleRender(); } catch(e) {} throw Object.assign(aiErr(out ? "limit" : "pro-" + why, (own && aiOwnWords()[why] || aiProWords()[why]).err), {out: out && !own}); }
   if (j.error === "not_pro" || j.error === "off" || j.error === "unconfirmed") { aiProSet({on: false}); try { scheduleRender(); } catch(e) {} throw aiErr("nokey", j.error === "unconfirmed" ? "Confirm your email to use Studyboard AI Pro." : "Studyboard AI Pro comes with Pro. Add your own free Gemini key in Settings to use AI without it."); }
@@ -991,8 +1026,11 @@ function aiProPrompt(why, own){
   const when = why === "used_up" ? (own ? (r => { try { return new Date(r).toLocaleDateString(undefined, {month: "long", day: "numeric", timeZone: "UTC"}); } catch(e) { return ""; } })(ownView().resets) : aiProResets()) : "";
   d.innerHTML = `<div class="sheet"><div class="sheet-head"><h2 id="aiProTitle">${esc(W.title)}</h2></div>
     <div class="sheet-body"><p style="margin:0">${esc(W.body)}</p>${when ? `<p class="mini" style="margin:0">More of your Studyboard AI Pro comes back on ${esc(when)}.</p>` : ""}</div>
-    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-no>Not Now</button><button type="button" class="btn primary" data-yes>${own || !aiAdult() ? "AI Settings" : "Add My Free Gemini Key"}</button></div></div>`;
-  const finish = go => { aiProAsking = null; try { d.close(); } catch(e) {} d.remove(); if (go) { aiSetupSheet(true); if (!own && aiAdult()) try { window.open("https://aistudio.google.com/apikey", "_blank", "noopener"); } catch(e) {} } };
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-no>Not Now</button><button type="button" class="btn primary" data-yes>${W.pro ? "See Pro" : own || !aiAdult() ? "AI Settings" : "Add My Free Gemini Key"}</button></div></div>`;
+  const finish = go => { aiProAsking = null; try { d.close(); } catch(e) {} d.remove(); if (!go) return;
+    // the free weeks: the way on is Pro
+    if (W.pro) { try { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Pro gives you much more Studyboard AI Pro, every day."); } catch(e) {} return; }
+    aiSetupSheet(true); if (!own && aiAdult()) try { window.open("https://aistudio.google.com/apikey", "_blank", "noopener"); } catch(e) {} };
   d.addEventListener("cancel", e => { e.preventDefault(); finish(false); });
   d.querySelector("[data-yes]").addEventListener("click", () => finish(true));
   d.querySelector("[data-no]").addEventListener("click", () => finish(false));
@@ -2166,6 +2204,7 @@ function startAiQuiz(deckId, quizId, onlyIds){
   let qs = qz.questions.filter(q => !onlyIds || onlyIds.includes(q.id)).map(q => Object.assign({}, q));
   if (qz.kind !== "case") qs = shuffle(qs);
   ui.explain = null;
+  try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward", "coin", "coinLand", "chest"]); } catch (e) {}
   ui.tab = "flashcards"; rvSet("quizzes"); ui.fc = {mode: "aiquiz", deckIds: [deckId], deckId, quizId, qs, i: 0, ans: [], pick: [], order: null};
   render(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#aiWritten"); if (w) w.focus(); }, 30);
@@ -2181,7 +2220,8 @@ function aiAnswer(given, pre){
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
   // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
-  if (correct) { try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {} }
+  // (a wrong one gets a quieter, muted pair of notes: noticed, never scolded)
+  try { if (window.SBSFX) SBSFX.play(correct ? "correct" : "wrong"); } catch (e) {}
   // right or wrong, felt (a written answer graded a moment later by AI still gets it when the result comes back)
   sbHaptic(correct ? "tap" : "error", {force: !!pre});
   render();
@@ -2445,6 +2485,8 @@ function aiUseCard(){
     : dayOut ? `You've used today's share of Studyboard AI Pro. It's ${esc(back)}, or keep going with your backup key below.`
     // the allowance is the last 7 days, rolling: what was used a week ago comes back day by day, so there's no single date to wait for
     : low ? `Everyday answers are a little shorter now, so the rest lasts. Big jobs work as usual. Use from over a week ago keeps coming back each day.`
+    // the free weeks' taste: a little each day, no 7-day rollover to explain
+    : aiProTrial() ? `Your free weeks include a little Studyboard AI Pro each day, more on your first and last days. Get Pro for much more, every day.`
     : `Included with Pro. Counts the last 7 days, so use from over a week ago comes back each day${d != null && dayEnds ? `; today's share resets at ${esc(dayEnds)}.` : "."}`;
   return `<div class="sbai-use${st ? " is-" + st : ""}" id="sbaiUse">
     <div class="sbai-head"><span class="sbai-ic">${SBAI_STAR}</span><b>Studyboard AI Pro</b><span class="sbai-chip"><svg class="sbai-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="t" cx="12" cy="12" r="9"/><circle class="v${ringCls ? " " + ringCls : ""}" cx="12" cy="12" r="9" stroke-dasharray="56.5" stroke-dashoffset="${(56.5 * (1 - ringPct / 100)).toFixed(1)}"/></svg>${esc(chip)}</span></div>
@@ -2455,11 +2497,14 @@ function aiUseCard(){
 /* How much each Studyboard AI can answer: the share of common student questions each one gets right (AI Features). Each level
    opens to say which model runs it, where what you send goes, and how it does in each part of Studyboard's 1,100-conversation
    chat test (cats: one number per AI_CATS entry, filled in from the test's results; until then the line says they're coming).
-   The free ones run on the student's own laptop; Studyboard AI Pro runs on Claude in the cloud, on any device. */
+   The free ones run on the student's own laptop; Studyboard AI Pro runs on Claude in the cloud, on any device.
+   pct is shown rounded, as "~60%" (the test's results were 62%, 76% and 99%); the note under each By Kind of Question says
+   what the numbers come from (AI_TEST_NOTE), so the claim is plain about how it was measured. */
 const AI_CATS = ["Planner actions", "Notes and subject help", "General knowledge and maths", "Planner questions", "Decks, companion and the app", "Casual chat"];
+const AI_TEST_NOTE = "From 1,100 test questions, answered by each AI and checked by AI. Your results may vary.";
 const AI_LEVELS = [
-  {id: "8", name: "Studyboard AI 8GB", where: "Free, runs on your laptop. Needs 8 GB of memory or more.", pct: 62, cats: [69, 49, 84, 63, 61, 34]},
-  {id: "16", name: "Studyboard AI 16GB", where: "Free, runs on your laptop. Needs 16 GB of memory or more.", pct: 76, cats: [77, 66, 96, 72, 72, 66]},
+  {id: "8", name: "Studyboard AI 8GB", where: "Free, runs on your laptop. Needs 8 GB of memory or more.", pct: 60, cats: [69, 49, 84, 63, 61, 34]},
+  {id: "16", name: "Studyboard AI 16GB", where: "Free, runs on your laptop. Needs 16 GB of memory or more.", pct: 75, cats: [77, 66, 96, 72, 72, 66]},
   {id: "pro", name: "Studyboard AI Pro", where: "With Pro, on any device. Runs on Claude in the cloud.", pct: 99, cats: [100, 100, 100, 100, 100, 98]}];
 // the 8GB level's model on this browser: Chrome's or Edge's own built-in AI, otherwise Google's Gemma 4 E2B
 function aiLevel8Model(){
@@ -2469,8 +2514,11 @@ function aiLevel8Model(){
   if (/Chrome\//.test(ua) && !/OPR\/|Firefox|FxiOS|CriOS|SamsungBrowser/.test(ua) && !navigator.brave) return "Chrome's built-in AI (Google's Gemini Nano)";
   return "Google's Gemma 4 E2B";
 }
-function aiTiersCard(){
-  const c = aiCfg(), now = c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
+// o.trial: the free weeks just ended (trialEndPop): no buttons inside, and with o.mine (they had its taste) Studyboard AI Pro is
+// marked as what they used
+function aiTiersCard(o){
+  o = o || {};
+  const c = aiCfg(), now = o.trial ? (o.mine ? "pro" : "") : c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
   const fact = (h, t) => `<div class="ai-tier-fact"><b>${h}</b><span>${t}</span></div>`;
   const PRIVATE = fact("Private", "It runs entirely on your laptop. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.");
   const hasPro = (typeof aiProAvail === "function" && aiProAvail()) || (typeof aiProUser === "function" && aiProUser());
@@ -2479,7 +2527,7 @@ function aiTiersCard(){
   const more = t => {
     const cats = t.cats && t.cats.length === AI_CATS.length ? `<div class="ai-tier-cats">${AI_CATS.map((n, i) => `<div class="ai-tier-cat"><span>${n}</span><span class="ai-tier-bar sm" role="img" aria-label="${t.cats[i]}%"><i style="width:${t.cats[i]}%"></i></span><b>${t.cats[i]}%</b></div>`).join("")}</div>`
       : `<span class="ai-tier-soon">Results for each kind of question are coming soon.</span>`;
-    const byCat = `<div class="ai-tier-fact"><b>By Kind of Question</b>${cats}</div>`;
+    const byCat = `<div class="ai-tier-fact"><b>By Kind of Question</b>${cats}<span class="ai-tier-src">${esc(AI_TEST_NOTE)}</span></div>`;
     if (t.id === "8") return fact("Model", `${esc(aiLevel8Model())}. Chrome uses its built-in AI, Edge uses its own, and other browsers use Google's Gemma 4 E2B.`) + PRIVATE
       + fact("Setup", "Nothing to set up in Chrome or Edge, which download their own AI. Gemma 4 E2B is a one-time download of about 2.8 GB, then it also works offline.") + byCat;
     if (t.id === "16") return (na16 ? fact("On This Device", esc(DEVAI.e4bNoWhy || "This device can't run it.") + (DEVAI.e4bNoKind === "mobile" ? " Studyboard AI Pro works on any device." : " The 8GB AI may run here instead, and Studyboard AI Pro works on any device.")) : "") + fact("Model", "Google's Gemma 4 E4B, a stronger model for laptops with more memory.") + PRIVATE
@@ -2488,14 +2536,15 @@ function aiTiersCard(){
       + fact("Where Your Data Goes", "Each request (what you type, plus the material for that job, like a note, file or your deadlines) goes over an encrypted connection to Studyboard's AI server on Cloudflare, which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store it or keep logs of it.")
       + fact("Not Used for Training", `Studyboard pays for Claude through Anthropic's API, and Anthropic doesn't use what's sent through its paid API to train its models. See <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener noreferrer">Anthropic's privacy policy</a>.`)
       + fact("Works Everywhere", "Phones, tablets and laptops, with nothing to download.") + byCat
-      + (hasPro ? `<p class="ai-tier-incl">Included with your Pro plan.</p>` : onPro ? `<p class="ai-tier-incl">Your Pro plan doesn't include it. Subscribe to add it.</p><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Subscribe to Pro to get Studyboard AI Pro">Get Studyboard AI Pro</button>` : typeof PLAN !== "undefined" && PLAN && PLAN.openSheetPick ? `<button type="button" class="btn ai-tier-get" data-act="ai-level-pro">Get Pro</button>` : "");
+      + (o.trial ? "" : hasPro ? `<p class="ai-tier-incl">Included with your Pro plan.</p>` : onPro ? `<p class="ai-tier-incl">Your Pro plan doesn't include it. Subscribe to add it.</p><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Subscribe to Pro to get Studyboard AI Pro">Get Studyboard AI Pro</button>` : typeof PLAN !== "undefined" && PLAN && PLAN.openSheetPick ? `<button type="button" class="btn ai-tier-get" data-act="ai-level-pro">Get Pro</button>` : "");
   };
   // the 16GB AI on a device that certainly can't run it (01-ai-device.js e4bCantHere: never guessed, so a computer that could run it
   // is never marked); the reason goes in its details
   const na16 = typeof DEVAI !== "undefined" && DEVAI.e4bNo === true && now !== "16";
-  return `<div class="ai-tiers" id="aiTiersLive" role="group" aria-labelledby="aiTiersH"><p class="ai-tiers-h" id="aiTiersH">How Much Each AI Can Answer</p>
-    ${AI_LEVELS.map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${t.id === "16" && na16 ? `<span class="ai-tier-na">Unavailable on Your Device</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">In Use</span>` : ""}<span class="ai-tier-pct">${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
-      <div class="ai-tier-bar" role="img" aria-label="${t.pct}% of common student questions"><i style="width:${t.pct}%"></i></div><span class="mini ai-tier-where">${t.where}</span></summary>
+  const hid = o.trial ? "aiTiersEndH" : "aiTiersH";
+  return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">How Much Each AI Can Answer</p>
+    ${AI_LEVELS.map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${t.id === "16" && na16 ? `<span class="ai-tier-na">Unavailable on Your Device</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}<span class="ai-tier-pct">~${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+      <div class="ai-tier-bar" role="img" aria-label="About ${t.pct}% of common student questions"><i style="width:${t.pct}%"></i></div><span class="mini ai-tier-where">${t.where}</span></summary>
       <div class="ai-tier-more">${more(t)}</div></details>`).join("")}
     <p class="mini ai-tiers-foot">Share of common student questions each one answers correctly. Tap one for more.</p></div>`;
 }

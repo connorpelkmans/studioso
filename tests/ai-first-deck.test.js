@@ -104,7 +104,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); }; const eq = (a, b, m) => 
 
   // Pro jobs on Workers AI hold their worst case while running and release it once recorded
   const src = require("fs").readFileSync(path.join(__dirname, "..", "cloudflare", "ai-pro", "src", "pro.js"), "utf8");
-  ok(/ledger\.hold\(hid, neuronsOf\(reserve\)\)/.test(src) && /try \{ await record\(deps, kind, "", usage, cost\); \} finally \{ if \(ledger\) await ledger\.release\(hid\)/.test(src), "Pro Whisper and embedding jobs are held while they run and released after they're recorded");
+  ok(/ledger\.hold\(hid, neuronsOf\(reserve\)\)/.test(src) && /try \{ await record\(deps, kind, "", usage, cost(, "paid")?\); \} finally \{ if \(ledger\) await ledger\.release\(hid\)/.test(src), "Pro Whisper and embedding jobs are held while they run and released after they're recorded");
   const idx = require("fs").readFileSync(path.join(__dirname, "..", "cloudflare", "ai-pro", "src", "index.js"), "utf8");
   ok(/env\.AI\.run\(FIRST_DECK_MODEL, input\)/.test(idx) && F.FIRST_DECK_MODEL === "@cf/google/gemma-4-26b-a4b-it", "the model is fixed in code");
   console.log(`ai-first-deck: ${n} checks passed`);

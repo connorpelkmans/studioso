@@ -92,11 +92,13 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     {
       const {ctx, page} = await mk(true);
       await edit(page);
-      ok(await page.evaluate(() => [...document.querySelectorAll(".note.editing .np-bar .btn")].every(b => b.querySelector(".pro-badge"))), "a free account sees both buttons with a Pro badge");
-      await page.click('.note.editing [data-act="np-add"]'); await page.waitForTimeout(300);
-      ok(await page.evaluate(() => !!document.querySelector("#dlg .plan-sheet")), "Add Photo opens the Pro sheet");
+      ok(await page.evaluate(() => { const [add, link] = document.querySelectorAll(".note.editing .np-bar .btn"); return !!add && !add.querySelector(".pro-badge") && !!link && !!link.querySelector(".pro-badge"); }), "a free account: Add Photo is free, Link a File carries the Pro badge");
+      await page.evaluate(async () => { await window.__sbNotePhotos.addPhotos("n1", [await window.__png("#E8743B", "whiteboard.png")]); });
+      await page.waitForTimeout(400);
+      ok(await page.evaluate(() => !document.querySelector("#dlg .plan-sheet") && (state.notes.n1.photos || []).length === 1), "free: a photo is added to the note (the free storage limit is the only limit)");
+      await page.click('.note.editing [data-act="np-link"]'); await page.waitForTimeout(300);
+      ok(await page.evaluate(() => !!document.querySelector("#dlg .plan-sheet")), "free: Link a File opens the Pro sheet");
       await page.evaluate(() => document.querySelector("#dlg").close());
-      ok(await page.evaluate(() => !state.notes.n1.photos), "nothing was added");
       ok(!page.errs.length, "no page errors " + page.errs.join(" | "));
       await ctx.close();
     }

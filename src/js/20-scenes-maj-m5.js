@@ -150,7 +150,7 @@
       draw: (g, f, W, H, d) => {
         const a = 1 - fxEase((f - 175) / 60); if (a <= 0.01) return;
         const pen = d ? "rgba(225,238,255,.85)" : "rgba(40,56,84,.8)"; g.lineCap = g.lineJoin = "round";
-        scB.forEach(b => { const t = f - b.t0; if (t <= 0) return; const x0 = b.x, x1 = b.x + b.w, top = H - b.h, rh = b.roof === 1 ? b.w * 0.35 : b.roof === 2 ? b.w * 0.25 : 0;
+        scB.forEach(b => { const t = f - b.t0; fxOnce(b, t, "pencil", {x: (b.x + b.w / 2) / W}); if (t <= 0) return; const x0 = b.x, x1 = b.x + b.w, top = H - b.h, rh = b.roof === 1 ? b.w * 0.35 : b.roof === 2 ? b.w * 0.25 : 0;
           const pts = [[x0, H + 2], [x0, top], ...(b.roof === 1 ? [[(x0 + x1) / 2, top - rh]] : b.roof === 2 ? [[x0 + b.w * 0.3, top], [x0 + b.w * 0.3, top - rh], [x0 + b.w * 0.7, top - rh], [x0 + b.w * 0.7, top]] : []), [x1, top], [x1, H + 2]];
           const wash = fxEase((t - 26) / 24); if (wash > 0) { g.globalAlpha = a * wash * (d ? 0.3 : 0.24); g.fillStyle = b.c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill();
             // windows

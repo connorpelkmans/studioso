@@ -202,6 +202,7 @@
   function aiStep(){
     let body;
     if (inPreview()) body = `<div class="ob-info"><span class="mini">AI features work in the Studyboard app and on your own Studyboard website. There's nothing to set up here.</span></div>`;
+    else if (!aiReady() && typeof aiTasteAhead === "function" && aiTasteAhead()) body = `<div class="ob-okbox">${IC.check}<span><b>AI Is On</b><span class="mini">Your free weeks include Studyboard AI Pro. Nothing to set up.</span></span></div>`;
     else if (aiReady()) { const c = aiCfg(); body = `<div class="ob-okbox">${IC.check}<span><b>AI Is On</b><span class="mini">Using ${esc(aiModelName(c.provider, c.model))}.</span></span><button type="button" class="btn small" data-ob="ai">Change</button></div>`; }
     else body = `<div class="ob-duo"><button type="button" class="btn primary" data-ob="ai">Set Up AI</button><button type="button" class="btn" data-ob="next">Later</button></div>
       <p class="ob-note mini">It takes about a minute with a free Google account. Everything in Studyboard works without it.</p>`;

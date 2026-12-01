@@ -4180,8 +4180,16 @@ const SBPOLICY = (() => {
      storage: like Meter's. Each add happens on its own, one at a time. */
   class Totals {
     constructor(storage){ this.s = storage; this.one = serial(); }
-    add(kind, task, usage, cost){ return this.one(() => this._add(kind, task, usage, cost)); }
-    async _add(kind, task, usage, cost){
+    // group: who the job was for ("paid", "trial"), for the owner's view by group (jobs, cost and jobs by task)
+    add(kind, task, usage, cost, group){ return this.one(() => this._add(kind, task, usage, cost, group)); }
+    // a count for a group: students (distinct, once a day), limitHits, poolFull
+    tally(group, field){ return this.one(async () => {
+      if (!["students", "limitHits", "poolFull"].includes(field)) return false;
+      const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}}, gs = t.groups || (t.groups = {}), g = String(group || "other").slice(0, 12);
+      const x = gs[g] || (gs[g] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {}});
+      x[field] = (x[field] || 0) + 1; await this.s.put("t", t); return true;
+    }); }
+    async _add(kind, task, usage, cost, group){
       const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}};
       const n = k => Math.max(0, Number(usage && usage[k]) || 0);
       const k = t.kinds[kind] || (t.kinds[kind] = {jobs: 0, cost: 0, unreported: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, searches: 0});
@@ -4191,6 +4199,11 @@ const SBPOLICY = (() => {
         k.searches += Math.max(0, Number(usage.server_tool_use && usage.server_tool_use.web_search_requests) || 0);
         if (usage.audio_seconds != null) k.audioSeconds = (k.audioSeconds || 0) + n("audio_seconds"); }
       if (task) { const tk = String(task).slice(0, 24), x = t.tasks[tk] || (t.tasks[tk] = {jobs: 0, cost: 0}); x.jobs++; x.cost += Math.max(0, cost || 0); }
+      if (group) {
+        const gs = t.groups || (t.groups = {}), g = String(group).slice(0, 12), x = gs[g] || (gs[g] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {}});
+        x.jobs++; x.cost += Math.max(0, cost || 0);
+        if (task) { const tk = String(task).slice(0, 24), y = x.tasks[tk] || (x.tasks[tk] = {jobs: 0, cost: 0}); y.jobs++; y.cost += Math.max(0, cost || 0); }
+      }
       await this.s.put("t", t);
       return true;
     }
@@ -4517,7 +4530,8 @@ function aiProSet(j){
   if (!sbUser || !j || typeof j !== "object") return;
   const prev = aiProGet() || {}, today = new Date().toISOString().slice(0, 10);
   const on = j.on === false ? false : j.on === true ? true : !!prev.on;
-  const next = {uid: sbUser.id, on, tier: j.tier || prev.tier || "", usedPct: typeof j.usedPct === "number" ? j.usedPct : prev.usedPct || 0, soft: typeof j.soft === "boolean" ? j.soft : !!prev.soft,
+  // (off now: no tier, so the free weeks' words don't linger after they end; tasted: this account had the free weeks' taste)
+  const next = {uid: sbUser.id, on, tier: on ? j.tier || prev.tier || "" : "", tasted: j.tier === "trial" || !!prev.tasted, usedPct: typeof j.usedPct === "number" ? j.usedPct : prev.usedPct || 0, soft: typeof j.soft === "boolean" ? j.soft : !!prev.soft,
     resets: j.resets !== undefined ? j.resets : prev.resets || null, transcribe: typeof j.transcribe === "boolean" ? j.transcribe : !!prev.transcribe, youtube: typeof j.youtube === "boolean" ? j.youtube : !!prev.youtube, at: Date.now(),
     // today's share, as a percentage (the server's day is UTC); kept only for the day it was read
     dayPct: typeof j.dayPct === "number" ? j.dayPct : prev.dayDay === today ? prev.dayPct : undefined, dayDay: typeof j.dayPct === "number" ? today : prev.dayDay === today ? today : "",
@@ -4526,6 +4540,30 @@ function aiProSet(j){
     outDay: j.error === "today" ? today : prev.outDay === today ? today : ""};
   try { localStorage.setItem(AI_PRO_LS, JSON.stringify(next)); } catch(e) {}
 }
+// This install's device id (the same one Your Devices uses), sent to Studyboard AI as X-Studyboard-Device: on the free weeks the
+// allowance is kept per device as well as per account, so a second account on the same device shares it. The server keeps only a hash.
+function aiDeviceId(){
+  let id = null; try { id = localStorage.getItem("studyboard:deviceId"); } catch(e) {}
+  if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); try { localStorage.setItem("studyboard:deviceId", id); } catch(e) {} }
+  return id;
+}
+const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId()});
+// On the free weeks' taste of Studyboard AI (the server says tier "trial")
+const aiProTrial = () => { try { return (aiProGet() || {}).tier === "trial"; } catch(e) { return false; } };
+/* The free weeks with the taste of Studyboard AI Pro: nothing to download yet. The on-device AI is offered when the free weeks
+   end (10-plan.js, trialEndPop), not on sign-up. True while the account is on its free weeks and the AI server hasn't said the taste
+   is off (before its first answer too, so a new account isn't asked in its first seconds); with TRIAL_AI off the server answers
+   on: false and the download is offered as before. */
+function aiTasteAhead(){
+  try {
+    if (typeof PLAN === "undefined" || !PLAN || !PLAN.paywall() || !sbUser || sbUser.is_anonymous) return false;
+    const e = PLAN.entitlement(); if (!e || e.source !== "welcome" || e.plan !== "free" || !e.trial_until || Date.parse(e.trial_until) <= Date.now()) return false;
+    const t = aiProGet(); return !(t && !t.on && !t.tasted);
+  } catch (x) { return false; }
+}
+// How many times as much Studyboard AI Pro a week Pro gives as the free weeks did: Pro's week ($0.40 usual, up to $0.52) against the
+// free weeks' average ($0.088 over 2 weeks, about $0.044 a week): 9 to 12 times, so about 10
+const AI_PRO_X_TRIAL = 10;
 const aiProUsedUp = () => { const t = aiProGet(); return !!t && (t.usedPct >= 100 || t.outDay === new Date().toISOString().slice(0, 10)); };
 // The student's own key to fall back on when Studyboard AI Pro runs out: Gemini first, then any other key they added
 const aiProBackup = keys => keys.gemini ? "gemini" : keys.anthropic ? "anthropic" : keys.openai ? "openai" : "";
@@ -4534,7 +4572,9 @@ const aiProDeclined = () => { try { return !!((state.settings && state.settings.
 let aiProChecking = null, aiProTried = 0;
 function aiProAvail(){
   if (!AI_PRO || !sbUser || sbUser.is_anonymous || inPreview()) return false;
-  const t = aiProGet();
+  let t = aiProGet();
+  // the free weeks' taste ends with the free weeks (the app knows the moment; the server says so on its next check)
+  if (t && t.on && t.tier === "trial" && !aiTasteAhead()) { aiProSet({on: false}); t = aiProGet(); if (!aiProChecking) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} }); }
   // Checked again in the background every half hour, so a new or ended plan shows up; when it doesn't answer, tried again after 10 minutes
   if ((!t || Date.now() - (t.at || 0) > 30 * 60000) && !aiProChecking && Date.now() - aiProTried > 10 * 60000) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} });
   return !!(t && t.on);
@@ -4549,7 +4589,7 @@ async function aiProRefresh(){
   aiProTried = Date.now();
   aiProChecking = (async () => {
     const tok = await aiSessionToken(); if (!tok) return null;
-    try { const res = await fetchT(`${AI_PRO}/v1/status`, {headers: {Authorization: "Bearer " + tok}, cache: "no-store"}, 15000); if (!res.ok && res.status !== 200) return null; const j = await res.json(); aiProSet(j); return j; } catch(e) { return null; }
+    try { const res = await fetchT(`${AI_PRO}/v1/status`, {headers: aiProHeaders(tok), cache: "no-store"}, 15000); if (!res.ok && res.status !== 200) return null; const j = await res.json(); aiProSet(j); return j; } catch(e) { return null; }
   })();
   try { return await aiProChecking; } finally { aiProChecking = null; }
 }
@@ -5147,7 +5187,15 @@ const AI_PRO_KID = {
   search: {title: "Web Lookups Use Wikipedia Here", body: "Searching the whole web isn't available with this AI, so Studyboard looks things up on Wikipedia instead.", err: "Searching the whole web isn't available here."},
   too_long: {title: "That's Too Much in One Go", body: "Studyboard AI Pro handles up to about 250 pages of text at once. Use fewer or shorter files.", err: "That's too much for one go. Use fewer or shorter files."}
 };
-const aiProWords = () => typeof aiAdult === "function" && aiAdult() ? AI_PRO_WORDS : AI_PRO_KID;
+const aiProWords = () => aiProTrial() ? AI_TRIAL_WORDS : typeof aiAdult === "function" && aiAdult() ? AI_PRO_WORDS : AI_PRO_KID;
+// The free weeks' taste of Studyboard AI: when it runs out, the way on is Pro (the on-device AI or a key still work as before)
+const AI_TRIAL_WORDS = {
+  today: {title: "That's Today's Free AI", body: "Your free weeks include a little Studyboard AI Pro each day, and today's is used. More comes tomorrow, or get Pro for much more every day.", err: "That's today's free AI. More tomorrow, or get Pro.", pro: true},
+  used_up: {title: "You've Used Your Free Weeks' AI", body: "That's all the Studyboard AI Pro your free weeks include. Pro gives you much more every day, and everything else in Studyboard keeps working.", err: "That's your free weeks' AI. Get Pro for much more.", pro: true},
+  device: {title: "This Device's Free AI Is Used", body: "Each device gets one free weeks' worth of Studyboard AI Pro, and this one has had its share. Pro gives you much more every day.", err: "This device's free AI is used. Get Pro for much more.", pro: true},
+  pool: {title: "The Free AI Is Taking a Break", body: "So many students are trying Studyboard AI Pro that the free weeks' share is used for now. It's back soon, and Pro always has it.", err: "The free AI is taking a break. Pro always has it.", pro: true},
+  too_long: {title: "That's Too Much in One Go", body: "Studyboard AI Pro handles up to about 250 pages of text at once. Use fewer or shorter files.", err: "That's too much for one go. Use fewer or shorter files."}
+};
 const AI_PRO_WORDS = {
   used_up: {title: "You've Used Your Studyboard AI Pro for Now", body: "Studyboard AI Pro comes back as your recent use rolls off. Until then, AI keeps working with your own free Google Gemini key, which takes about a minute to set up.", err: "You've used this month's Studyboard AI Pro. Add your free Gemini key to keep going, or wait for it to reset."},
   today: {title: "You've Used Today's Studyboard AI Pro", body: "Studyboard AI Pro has a daily share so your allowance lasts. It's back tomorrow. Your own free Google Gemini key works right away, if you'd like to keep going today.", err: "That's today's Studyboard AI Pro. More tomorrow, or add your free Gemini key."},
@@ -5189,7 +5237,7 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   } else {
     const tok = await aiSessionToken();
     if (!tok) throw aiErr("nokey", "Sign in again to use Studyboard AI Pro.");
-    try { res = await fetchT(`${AI_PRO}/v1/ai`, {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer " + tok}, body: JSON.stringify(job)}, Math.min(ms, 180000), signal); }
+    try { res = await fetchT(`${AI_PRO}/v1/ai`, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, aiProHeaders(tok)), body: JSON.stringify(job)}, Math.min(ms, 180000), signal); }
     catch(e) {
       if (signal && signal.aborted) throw aiErr("cancelled", "Canceled.");
       if (e && e.name === "AbortError") throw aiErr("slow", "The AI took too long to answer. Try again.");
@@ -5203,7 +5251,7 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
     return {data: j.data, model: own ? aiModelName("anthropic", "studyboard") : "Studyboard AI Pro", provider: own ? "anthropic" : "studyboard", truncated: !!j.truncated};
   }
   const why = res.status === 413 ? "too_long" : aiProWords()[j.error] && j.error !== "files" && j.error !== "search" ? j.error : "";
-  const out = why === "used_up" || why === "today";
+  const out = why === "used_up" || why === "today" || why === "device" || why === "pool";
   // Out of allowance with the student's own key to fall back on: no message, the job just moves to their key
   if (why) { if (!auto && !(out && hasBackup)) aiProPrompt(why, !!own); try { scheduleRender(); } catch(e) {} throw Object.assign(aiErr(out ? "limit" : "pro-" + why, (own && aiOwnWords()[why] || aiProWords()[why]).err), {out: out && !own}); }
   if (j.error === "not_pro" || j.error === "off" || j.error === "unconfirmed") { aiProSet({on: false}); try { scheduleRender(); } catch(e) {} throw aiErr("nokey", j.error === "unconfirmed" ? "Confirm your email to use Studyboard AI Pro." : "Studyboard AI Pro comes with Pro. Add your own free Gemini key in Settings to use AI without it."); }
@@ -5269,8 +5317,11 @@ function aiProPrompt(why, own){
   const when = why === "used_up" ? (own ? (r => { try { return new Date(r).toLocaleDateString(undefined, {month: "long", day: "numeric", timeZone: "UTC"}); } catch(e) { return ""; } })(ownView().resets) : aiProResets()) : "";
   d.innerHTML = `<div class="sheet"><div class="sheet-head"><h2 id="aiProTitle">${esc(W.title)}</h2></div>
     <div class="sheet-body"><p style="margin:0">${esc(W.body)}</p>${when ? `<p class="mini" style="margin:0">More of your Studyboard AI Pro comes back on ${esc(when)}.</p>` : ""}</div>
-    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-no>Not Now</button><button type="button" class="btn primary" data-yes>${own || !aiAdult() ? "AI Settings" : "Add My Free Gemini Key"}</button></div></div>`;
-  const finish = go => { aiProAsking = null; try { d.close(); } catch(e) {} d.remove(); if (go) { aiSetupSheet(true); if (!own && aiAdult()) try { window.open("https://aistudio.google.com/apikey", "_blank", "noopener"); } catch(e) {} } };
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-no>Not Now</button><button type="button" class="btn primary" data-yes>${W.pro ? "See Pro" : own || !aiAdult() ? "AI Settings" : "Add My Free Gemini Key"}</button></div></div>`;
+  const finish = go => { aiProAsking = null; try { d.close(); } catch(e) {} d.remove(); if (!go) return;
+    // the free weeks: the way on is Pro
+    if (W.pro) { try { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Pro gives you much more Studyboard AI Pro, every day."); } catch(e) {} return; }
+    aiSetupSheet(true); if (!own && aiAdult()) try { window.open("https://aistudio.google.com/apikey", "_blank", "noopener"); } catch(e) {} };
   d.addEventListener("cancel", e => { e.preventDefault(); finish(false); });
   d.querySelector("[data-yes]").addEventListener("click", () => finish(true));
   d.querySelector("[data-no]").addEventListener("click", () => finish(false));
@@ -6444,6 +6495,7 @@ function startAiQuiz(deckId, quizId, onlyIds){
   let qs = qz.questions.filter(q => !onlyIds || onlyIds.includes(q.id)).map(q => Object.assign({}, q));
   if (qz.kind !== "case") qs = shuffle(qs);
   ui.explain = null;
+  try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward", "coin", "coinLand", "chest"]); } catch (e) {}
   ui.tab = "flashcards"; rvSet("quizzes"); ui.fc = {mode: "aiquiz", deckIds: [deckId], deckId, quizId, qs, i: 0, ans: [], pick: [], order: null};
   render(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#aiWritten"); if (w) w.focus(); }, 30);
@@ -6459,7 +6511,8 @@ function aiAnswer(given, pre){
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
   // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
-  if (correct) { try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {} }
+  // (a wrong one gets a quieter, muted pair of notes: noticed, never scolded)
+  try { if (window.SBSFX) SBSFX.play(correct ? "correct" : "wrong"); } catch (e) {}
   // right or wrong, felt (a written answer graded a moment later by AI still gets it when the result comes back)
   sbHaptic(correct ? "tap" : "error", {force: !!pre});
   render();
@@ -6723,6 +6776,8 @@ function aiUseCard(){
     : dayOut ? `You've used today's share of Studyboard AI Pro. It's ${esc(back)}, or keep going with your backup key below.`
     // the allowance is the last 7 days, rolling: what was used a week ago comes back day by day, so there's no single date to wait for
     : low ? `Everyday answers are a little shorter now, so the rest lasts. Big jobs work as usual. Use from over a week ago keeps coming back each day.`
+    // the free weeks' taste: a little each day, no 7-day rollover to explain
+    : aiProTrial() ? `Your free weeks include a little Studyboard AI Pro each day, more on your first and last days. Get Pro for much more, every day.`
     : `Included with Pro. Counts the last 7 days, so use from over a week ago comes back each day${d != null && dayEnds ? `; today's share resets at ${esc(dayEnds)}.` : "."}`;
   return `<div class="sbai-use${st ? " is-" + st : ""}" id="sbaiUse">
     <div class="sbai-head"><span class="sbai-ic">${SBAI_STAR}</span><b>Studyboard AI Pro</b><span class="sbai-chip"><svg class="sbai-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="t" cx="12" cy="12" r="9"/><circle class="v${ringCls ? " " + ringCls : ""}" cx="12" cy="12" r="9" stroke-dasharray="56.5" stroke-dashoffset="${(56.5 * (1 - ringPct / 100)).toFixed(1)}"/></svg>${esc(chip)}</span></div>
@@ -6733,11 +6788,14 @@ function aiUseCard(){
 /* How much each Studyboard AI can answer: the share of common student questions each one gets right (AI Features). Each level
    opens to say which model runs it, where what you send goes, and how it does in each part of Studyboard's 1,100-conversation
    chat test (cats: one number per AI_CATS entry, filled in from the test's results; until then the line says they're coming).
-   The free ones run on the student's own laptop; Studyboard AI Pro runs on Claude in the cloud, on any device. */
+   The free ones run on the student's own laptop; Studyboard AI Pro runs on Claude in the cloud, on any device.
+   pct is shown rounded, as "~60%" (the test's results were 62%, 76% and 99%); the note under each By Kind of Question says
+   what the numbers come from (AI_TEST_NOTE), so the claim is plain about how it was measured. */
 const AI_CATS = ["Planner actions", "Notes and subject help", "General knowledge and maths", "Planner questions", "Decks, companion and the app", "Casual chat"];
+const AI_TEST_NOTE = "From 1,100 test questions, answered by each AI and checked by AI. Your results may vary.";
 const AI_LEVELS = [
-  {id: "8", name: "Studyboard AI 8GB", where: "Free, runs on your laptop. Needs 8 GB of memory or more.", pct: 62, cats: [69, 49, 84, 63, 61, 34]},
-  {id: "16", name: "Studyboard AI 16GB", where: "Free, runs on your laptop. Needs 16 GB of memory or more.", pct: 76, cats: [77, 66, 96, 72, 72, 66]},
+  {id: "8", name: "Studyboard AI 8GB", where: "Free, runs on your laptop. Needs 8 GB of memory or more.", pct: 60, cats: [69, 49, 84, 63, 61, 34]},
+  {id: "16", name: "Studyboard AI 16GB", where: "Free, runs on your laptop. Needs 16 GB of memory or more.", pct: 75, cats: [77, 66, 96, 72, 72, 66]},
   {id: "pro", name: "Studyboard AI Pro", where: "With Pro, on any device. Runs on Claude in the cloud.", pct: 99, cats: [100, 100, 100, 100, 100, 98]}];
 // the 8GB level's model on this browser: Chrome's or Edge's own built-in AI, otherwise Google's Gemma 4 E2B
 function aiLevel8Model(){
@@ -6747,8 +6805,11 @@ function aiLevel8Model(){
   if (/Chrome\//.test(ua) && !/OPR\/|Firefox|FxiOS|CriOS|SamsungBrowser/.test(ua) && !navigator.brave) return "Chrome's built-in AI (Google's Gemini Nano)";
   return "Google's Gemma 4 E2B";
 }
-function aiTiersCard(){
-  const c = aiCfg(), now = c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
+// o.trial: the free weeks just ended (trialEndPop): no buttons inside, and with o.mine (they had its taste) Studyboard AI Pro is
+// marked as what they used
+function aiTiersCard(o){
+  o = o || {};
+  const c = aiCfg(), now = o.trial ? (o.mine ? "pro" : "") : c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
   const fact = (h, t) => `<div class="ai-tier-fact"><b>${h}</b><span>${t}</span></div>`;
   const PRIVATE = fact("Private", "It runs entirely on your laptop. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.");
   const hasPro = (typeof aiProAvail === "function" && aiProAvail()) || (typeof aiProUser === "function" && aiProUser());
@@ -6757,7 +6818,7 @@ function aiTiersCard(){
   const more = t => {
     const cats = t.cats && t.cats.length === AI_CATS.length ? `<div class="ai-tier-cats">${AI_CATS.map((n, i) => `<div class="ai-tier-cat"><span>${n}</span><span class="ai-tier-bar sm" role="img" aria-label="${t.cats[i]}%"><i style="width:${t.cats[i]}%"></i></span><b>${t.cats[i]}%</b></div>`).join("")}</div>`
       : `<span class="ai-tier-soon">Results for each kind of question are coming soon.</span>`;
-    const byCat = `<div class="ai-tier-fact"><b>By Kind of Question</b>${cats}</div>`;
+    const byCat = `<div class="ai-tier-fact"><b>By Kind of Question</b>${cats}<span class="ai-tier-src">${esc(AI_TEST_NOTE)}</span></div>`;
     if (t.id === "8") return fact("Model", `${esc(aiLevel8Model())}. Chrome uses its built-in AI, Edge uses its own, and other browsers use Google's Gemma 4 E2B.`) + PRIVATE
       + fact("Setup", "Nothing to set up in Chrome or Edge, which download their own AI. Gemma 4 E2B is a one-time download of about 2.8 GB, then it also works offline.") + byCat;
     if (t.id === "16") return (na16 ? fact("On This Device", esc(DEVAI.e4bNoWhy || "This device can't run it.") + (DEVAI.e4bNoKind === "mobile" ? " Studyboard AI Pro works on any device." : " The 8GB AI may run here instead, and Studyboard AI Pro works on any device.")) : "") + fact("Model", "Google's Gemma 4 E4B, a stronger model for laptops with more memory.") + PRIVATE
@@ -6766,14 +6827,15 @@ function aiTiersCard(){
       + fact("Where Your Data Goes", "Each request (what you type, plus the material for that job, like a note, file or your deadlines) goes over an encrypted connection to Studyboard's AI server on Cloudflare, which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store it or keep logs of it.")
       + fact("Not Used for Training", `Studyboard pays for Claude through Anthropic's API, and Anthropic doesn't use what's sent through its paid API to train its models. See <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener noreferrer">Anthropic's privacy policy</a>.`)
       + fact("Works Everywhere", "Phones, tablets and laptops, with nothing to download.") + byCat
-      + (hasPro ? `<p class="ai-tier-incl">Included with your Pro plan.</p>` : onPro ? `<p class="ai-tier-incl">Your Pro plan doesn't include it. Subscribe to add it.</p><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Subscribe to Pro to get Studyboard AI Pro">Get Studyboard AI Pro</button>` : typeof PLAN !== "undefined" && PLAN && PLAN.openSheetPick ? `<button type="button" class="btn ai-tier-get" data-act="ai-level-pro">Get Pro</button>` : "");
+      + (o.trial ? "" : hasPro ? `<p class="ai-tier-incl">Included with your Pro plan.</p>` : onPro ? `<p class="ai-tier-incl">Your Pro plan doesn't include it. Subscribe to add it.</p><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Subscribe to Pro to get Studyboard AI Pro">Get Studyboard AI Pro</button>` : typeof PLAN !== "undefined" && PLAN && PLAN.openSheetPick ? `<button type="button" class="btn ai-tier-get" data-act="ai-level-pro">Get Pro</button>` : "");
   };
   // the 16GB AI on a device that certainly can't run it (01-ai-device.js e4bCantHere: never guessed, so a computer that could run it
   // is never marked); the reason goes in its details
   const na16 = typeof DEVAI !== "undefined" && DEVAI.e4bNo === true && now !== "16";
-  return `<div class="ai-tiers" id="aiTiersLive" role="group" aria-labelledby="aiTiersH"><p class="ai-tiers-h" id="aiTiersH">How Much Each AI Can Answer</p>
-    ${AI_LEVELS.map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${t.id === "16" && na16 ? `<span class="ai-tier-na">Unavailable on Your Device</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">In Use</span>` : ""}<span class="ai-tier-pct">${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
-      <div class="ai-tier-bar" role="img" aria-label="${t.pct}% of common student questions"><i style="width:${t.pct}%"></i></div><span class="mini ai-tier-where">${t.where}</span></summary>
+  const hid = o.trial ? "aiTiersEndH" : "aiTiersH";
+  return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">How Much Each AI Can Answer</p>
+    ${AI_LEVELS.map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${t.id === "16" && na16 ? `<span class="ai-tier-na">Unavailable on Your Device</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}<span class="ai-tier-pct">~${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+      <div class="ai-tier-bar" role="img" aria-label="About ${t.pct}% of common student questions"><i style="width:${t.pct}%"></i></div><span class="mini ai-tier-where">${t.where}</span></summary>
       <div class="ai-tier-more">${more(t)}</div></details>`).join("")}
     <p class="mini ai-tiers-foot">Share of common student questions each one answers correctly. Tap one for more.</p></div>`;
 }
@@ -8095,6 +8157,8 @@ function aiReadyWhich(){
   } catch (e) { return null; }
   // (an AI already on this computer, found by its files: nothing to get ready here; the stronger one stays on offer in AI Features)
   if (DEVAI.status === "available" || DEVAI.e4b === "ready" || DEVAI.e4b === "downloading") return null;
+  // the free weeks with Studyboard AI Pro's taste: nothing to download now; it's offered when they end (10-plan.js trialEndPop)
+  if (!aiReadyWhich.end && typeof aiTasteAhead === "function" && aiTasteAhead()) return null;
   if (DEVAI.e4b === "eligible" && devLs.get(E4B_ON) !== "0") return {kind: "e4b", gb: E4B.gb};
   if (DEVAI.kind === "chrome" && ["downloadable", "downloading"].includes(DEVAI.status)) return {kind: "chrome"};
   if (DEVAI.kind === "webllm" && ["downloadable", "declined"].includes(DEVAI.status) && DEVAI.web) return {kind: "webllm", gb: DEVAI.web.gb};
@@ -8385,6 +8449,8 @@ hook("act", act => {
   return true;
 });
 if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o)};
+// (tests only: the free weeks' deferral of the download, tests/trial-end.e2e.js)
+if (window.__SB_TEST) window.__SB_AITASTE = {ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI};
 // The free first deck: when Studyboard uses the AI on this device (no key, no Studyboard AI Pro), a new student's first set of flashcards
 // is made by Studyboard's cloud AI instead (Google's Gemma 4 26B on Cloudflare: ai.studyboardapp.com/v1/first-deck), so their first
 // experience is fast and good. Once per device. The server only runs it while it fits in Cloudflare's free daily allowance; when
@@ -11306,14 +11372,22 @@ if (window.matchMedia) { const mq = matchMedia("(prefers-color-scheme: dark)"); 
 new MutationObserver(queueArt).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme", "data-skin"]});
 function artThumb(id, dark){ return fire("thumb", id, dark).find(Boolean) || ""; }
 
-/* Completion animations Classic and plain colors keep confetti (drag) and fireworks */
-function celebrate(kind){
+/* Completion animations Classic and plain colors keep confetti (drag) and fireworks. With {sound: true} (a task done, not the
+   other good moments that reuse the animation) it's heard too: each firework going up and bursting, the confetti, or the
+   theme's own sound, made to match its animation (01-sfx.js) */
+function celebrate(kind, o){
   if (styleCfg().celebrate === false) return;
   if (fire("celebrate", kind).some(Boolean)) return;
   const id = document.documentElement.dataset.skin;
-  const fx = id && THEME_FX[id];
-  if (!fx) { fxUntil = performance.now() + 4500; return kind === "check" ? fireworks() : confetti(); }
-  runThemeFx(fx);
+  const fx = id && THEME_FX[id], sfx = o && o.sound && window.SBSFX ? SBSFX : null;
+  if (!fx) {
+    fxUntil = performance.now() + 4500;
+    if (kind === "check") return fireworks(sfx);
+    try { if (sfx) sfx.play("confetti"); } catch (e) {}
+    return confetti();
+  }
+  try { if (sfx) sfx.play(sfx.hasTheme && sfx.hasTheme(id) ? "theme" : "confetti", {id}); } catch (e) {}
+  runThemeFx(fx, !!sfx);
 }
 /* A good grade gets the same celebration as finishing a task */
 const GRADE_CHEER = (() => {
@@ -11679,7 +11753,24 @@ function ambientPause(on){}
    whole layer over its last second, so nothing is ever cut off mid-flight. */
 const FX_LEN = 270, FX_FADE = 60;
 const fxEase = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
-function runThemeFx(fx){
+/* The sounds of an animation's own events, each played on the frame it happens: fx.sfx = {spawn: {shape: sound}, bounce: sound}
+   for particles (a kernel popping into view, an acorn hitting the floor), and fxSnd(sound, {x, v}) from a draw layer's own
+   moments (a flash, a string of lights landing). Only while a task-done animation is heard (celebrate with {sound: true}). */
+let FX_SND = false, FX_RUN = 0;
+// a moment of a draw layer heard once, on the frame it starts (t: frames since it started; skipped frames can't lose it)
+const FX_KEYS = new Set();
+function fxOnce(it, t, n, o){
+  if (t < 0 || !FX_SND) return;
+  if (typeof it === "string") { if (FX_KEYS.has(it)) return; FX_KEYS.add(it); } else { if (it.__h === FX_RUN) return; it.__h = FX_RUN; }
+  if (t < 8) fxSnd(n, o);
+}
+window.SBFXONCE = fxOnce;
+function fxSnd(n, o){
+  if (!FX_SND || !window.SBSFX) return;
+  try { if (n === "fwLaunch" || n === "fwPop") SBSFX.play(n, Object.assign({i: Math.floor(Math.random() * 6)}, o || {})); else SBSFX.play("ev", Object.assign({n, i: Math.floor(Math.random() * 6)}, o || {})); } catch (e) {}
+}
+window.SBFXSND = fxSnd;
+function runThemeFx(fx, heard){
   if (window.SBMotion && SBMotion.noParticles()) { SBMotion.flash(); return; }
   const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const cv = document.createElement("canvas");
@@ -11697,7 +11788,11 @@ function runThemeFx(fx){
     if (p.shape) { p.spr = fxSprite(p.shape, p.c, p.glow, dark); if (p.flip) p.sprB = fxSprite(p.shape, p.c, p.glow, dark, true); } });
   fxUntil = performance.now() + LEN * 16.7 + 400; ambientPause(true);
   let f = 0, last = performance.now(), acc = 0, done = false;
-  const finish = () => { if (done) return; done = true; cv.remove(); ambientPause(false); fxUntil = performance.now() + 200; };
+  FX_SND = !!heard; const RUN = ++FX_RUN; FX_KEYS.clear(); const ES = heard && fx.sfx || null, EW = W;
+  // moments at set frames: [frame, sound, {x, v, r}] (a list, or made for this screen size)
+  const AT = ES && ES.at ? (typeof ES.at === "function" ? ES.at(W, H, dark) : ES.at) : null;
+  // (only this run's sounds stop: a second task done while this one was still on screen keeps its own)
+  const finish = () => { if (done) return; done = true; if (FX_RUN === RUN) FX_SND = false; cv.remove(); ambientPause(false); fxUntil = performance.now() + 200; };
   const step = now => {
     acc += Math.min(100, now - last); last = now;
     let ticks = 0; while (acc >= 16.6 && ticks < 4) { acc -= 16.6; ticks++; tick(); }
@@ -11738,6 +11833,7 @@ function runThemeFx(fx){
     for (const p of P) {
       if (f < (p.delay || 0) || p.dead) continue;
       p.age++;
+      if (p.age === 1 && ES) { const sn = p.streak ? ES.streak : ES.spawn && ES.spawn[p.shape]; if (sn) fxSnd(sn, {x: p.x / EW, v: p.sv, gap: ES.gap}); }
       if (p.age > p.life) { p.dead = true; continue; }
       p.vy += p.g || 0; if (p.drag) { p.vx *= p.drag; p.vy *= p.drag; }
       if (p.term && p.vy > p.term) p.vy += (p.term - p.vy) * 0.12;
@@ -11747,9 +11843,10 @@ function runThemeFx(fx){
       p.x += p.vx + p.dx; p.y += p.vy;
       if (p.rock) p.rot = p.rot0 + Math.cos(ph) * p.rock; else p.rot += p.vr || 0;
       if (p.fsw && p.term && !p.rock && p.vy > 0) p.vr *= 0.97;
-      if (p.bounce && p.y > H - p.size * scale && p.vy > 0) { p.y = H - p.size * scale; p.vy *= -0.62; p.vx *= 0.9; }
+      if (p.bounce && p.y > H - p.size * scale && p.vy > 0) { if (ES && ES.bounce && p.vy > 1.2) fxSnd(ES.bounce, {x: p.x / EW, v: Math.min(1, p.vy / 12), gap: 0.03}); p.y = H - p.size * scale; p.vy *= -0.62; p.vx *= 0.9; }
       if (p.y > H + 80 || p.y < -H || p.x < -W * 0.6 || p.x > W * 1.6) p.dead = true;
     }
+    if (AT) for (const e of AT) if (e[0] === f) fxSnd(e[1], Object.assign({gap: 0}, e[2] || {}));
     f++;
   };
   requestAnimationFrame(t => { last = t; requestAnimationFrame(step); });
@@ -11925,13 +12022,13 @@ const fxFirework = (pal, o = {}) => {
     const s = S(W, H, d, f), k = s.k, lw = Math.max(1.3, 1.9 * k) * (d ? 1 : 1.3), lift = d ? 1 : 1.1, flick = (h, j) => ((Math.floor(f / 3) + h + j * 3) % 5) < 2, rd = (x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, 6.283); };
     g.lineCap = g.lineJoin = "round"; if (d) g.globalCompositeOperation = "lighter";
     // soft colored bloom behind each burst (all together never past ~0.3)
-    let tot = 0; for (const bl of s.BL) { const t = f - bl.t; bl.e = t < 0 || t > 140 ? 0 : Math.min(1, t / 4) * Math.exp(-t / 30) * bl.a; tot += bl.e; }
+    let tot = 0; for (const bl of s.BL) { const t = f - bl.t; fxOnce(bl, t, "fwPop", {x: bl.x / W, v: bl.a}); bl.e = t < 0 || t > 140 ? 0 : Math.min(1, t / 4) * Math.exp(-t / 30) * bl.a; tot += bl.e; }
     const ba = (d ? 0.2 : 0.11) * (tot > 1.5 ? 1.5 / tot : 1);
     for (const bl of s.BL) { if (bl.e < 0.01) continue; g.globalAlpha = bl.e * ba; g.drawImage(bloom(bl.c), bl.x - bl.R, bl.y - bl.R, 2 * bl.R, 2 * bl.R);
       const t = f - bl.t; if (d && t < 10) { const r = bl.R * 0.22; g.globalAlpha = (1 - t / 10) * 0.6 * bl.a; g.drawImage(bloom("#FFFFFF"), bl.x - r, bl.y - r, 2 * r, 2 * r); } }
     // rockets climbing on a short tail that tapers away (sparks drop off it at night)
     const rp = (r, u) => { const e = 1 - Math.pow(1 - Math.max(0, u) / r.T, 2); return [r.xs + (r.x - r.xs) * e + Math.sin(u * 0.3 + r.wob) * 0.8 * k, H + 8 - (H + 8 - r.y) * e]; };
-    for (const r of s.RK) { const u = f - r.t0; if (u < 0 || u >= r.T) continue; const w = lw * 0.9 * r.th, sl = d ? 4 : 3.5;
+    for (const r of s.RK) { const u = f - r.t0; fxOnce(r, u, "fwLaunch", {x: r.x / W}); if (u < 0 || u >= r.T) continue; const w = lw * 0.9 * r.th, sl = d ? 4 : 3.5;
       g.strokeStyle = d ? "#FFE2B0" : s.gold; for (let j = 0; j < 4; j++) { const [x0, y0] = rp(r, u - j * sl), [x1, y1] = rp(r, u - (j + 1) * sl); g.globalAlpha = Math.pow(1 - j / 4, 1.5) * (d ? 0.85 : 0.7); g.lineWidth = w * (1 - j * 0.22); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
       if (d) { g.fillStyle = s.gold; for (let bt = Math.max(0, u - 24 - u % 3); bt <= u; bt += 3) { const a = u - bt, [ex, ey] = rp(r, bt), sx = ((bt * 7 + r.t0) % 5 - 2) * 0.25 * k; g.globalAlpha = (1 - a / 24) * 0.9; g.beginPath(); rd(ex + sx * a, ey + 0.03 * k * a * a, w * 0.5); g.fill(); } }
       const [hx, hy] = rp(r, u); g.globalAlpha = d ? 1 : 0.85; g.fillStyle = d ? "#FFFFFF" : s.gold; g.beginPath(); rd(hx, hy, w * (d ? 1.2 : 0.65)); g.fill(); }
@@ -12076,7 +12173,7 @@ const hbPhoto = () => {
     // the clothesline and the prints pegged onto it
     for (const L of s.lines) { const lr = fxEase((f - L.t0) / 40); if (lr <= 0) continue; const ly = x => L.y + L.sag * (1 - Math.pow((x - W / 2) / (W / 2 + 20), 2)) + Math.sin(f * 0.025 + L.y) * 1.2;
       g.globalAlpha = 1; g.strokeStyle = d ? "rgba(236,222,198,.75)" : "rgba(122,98,70,.8)"; g.lineWidth = Math.max(1.2, m * 0.0026); g.beginPath(); for (let x = -10; x <= -10 + (W + 20) * lr; x += 12) x === -10 ? g.moveTo(x, ly(x)) : g.lineTo(x, ly(x)); g.stroke();
-      for (const p of L.prints) { const t = f - p.t0; if (t < 0) continue; const py = ly(p.x), e = fxEase(t / 46), th = p.rot0 * Math.exp(-t / 70) * Math.cos(t * 0.06) + Math.sin(f * 0.022 + p.x) * 0.02, y = py - (1 - e) * (p.ph * 0.9 + 30);
+      for (const p of L.prints) { const t = f - p.t0; fxOnce(p, t - 34, "peg", {x: p.x / W}); if (t < 0) continue; const py = ly(p.x), e = fxEase(t / 46), th = p.rot0 * Math.exp(-t / 70) * Math.cos(t * 0.06) + Math.sin(f * 0.022 + p.x) * 0.02, y = py - (1 - e) * (p.ph * 0.9 + 30);
         g.save(); g.globalAlpha = fxEase(t / 18); g.translate(p.x, y); g.rotate(th); g.shadowColor = d ? "rgba(0,0,0,.55)" : "rgba(70,45,20,.28)"; g.shadowBlur = 12; g.shadowOffsetY = 5; g.drawImage(p.c, -p.pw / 2, -p.pw * 0.06 + p.dy, p.pw, p.ph); g.shadowColor = "rgba(0,0,0,0)";
         const dv = fxEase((t - 12) / 85); if (dv < 1) { g.globalAlpha = (1 - dv) * 0.94; g.fillStyle = "#47464E"; g.fillRect(-p.pw / 2 + p.m, -p.pw * 0.06 + p.dy + p.m, p.iw, p.iw); g.globalAlpha = 1; }
         const pg = fxEase((t - 34) / 16); if (pg > 0) { const u = p.pw / 100; g.scale(pg, pg); g.fillStyle = "#C99A62"; g.fillRect(-4.6 * u, -13 * u, 4.4 * u, 25 * u); g.fillStyle = "#DDB47E"; g.fillRect(0.2 * u, -13 * u, 4.4 * u, 25 * u);
@@ -12148,7 +12245,7 @@ const hbHatch = () => {
       return {xs, xr, t0: 28 + i * 22 + fxR(0, 10), T: 70 + fxR(0, 15), c: ecols[i % ecols.length], end: Math.sign(xr - xs) * (Math.PI / 2 + 6.283 * K), s: es * fxR(0.9, 1.1)}; });
     return {G, crack, egg, top: half(true), bot: half(false), chick, R, cw, ch, grass, tul, eggs, land};
   });
-  const tulip = (g, t, f, d, gy) => { const e = (f - t.t0) / 30; if (e <= 0) return; const st = fxEase(e * 1.5), hd = hbBack((e - 0.3) / 0.6), hh = t.h * st, r = t.r, sw = Math.sin(f * 0.035 + t.ph) * 0.05 * st;
+  const tulip = (g, t, f, d, gy) => { const e = (f - t.t0) / 30; fxOnce(t, f - t.t0 - 9, "bloom", {x: t.x / innerWidth}); if (e <= 0) return; const st = fxEase(e * 1.5), hd = hbBack((e - 0.3) / 0.6), hh = t.h * st, r = t.r, sw = Math.sin(f * 0.035 + t.ph) * 0.05 * st;
     g.save(); g.translate(t.x, gy + 4); g.rotate(sw); const green = d ? "#7CCB88" : "#5FAE6C";
     g.fillStyle = d ? "#8FD69A" : "#79C283"; [[-1, 0.62], [1, 0.45]].forEach(([s, k]) => { g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * r * 1.3, -hh * k * 0.5, s * r * 0.9, -hh * k); g.quadraticCurveTo(s * r * 0.2, -hh * k * 0.45, 0, 0); g.fill(); });
     g.strokeStyle = green; g.lineWidth = Math.max(2, r * 0.22); g.lineCap = "round"; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * 0.3, -hh * 0.5, 0, -hh); g.stroke();
@@ -12275,7 +12372,8 @@ const hbNight = () => {
       g.save(); g.globalAlpha = out * Math.min(1, t / 8) * (0.6 + 0.4 * Math.min(1, b.z)); g.translate(x, y); g.rotate(Math.atan2(y2 - y, x2 - x) + Math.PI / 2); g.scale(b.k, b.k); bat(g, Math.sin(t * b.fr + b.ph)); g.restore(); }
     // jack-o'-lanterns
     for (const p of s.pumps) { const up = hbBack((f - 4 - p.x / W * 14) / 22); if (up <= 0) continue; const w = s.pc * p.k, x = p.x - w / 2, y = H - s.r0 * p.k * 1.15 - w / 2 + (1 - up) * w;
-      const t = f - p.on, on = t < 0 ? 0 : t < 16 ? [0.5, 0, 0.8, 0.3, 1, 1, 0.6, 1][Math.floor(t / 2)] : 1, fl = on * (0.86 + 0.14 * Math.sin(f * 0.5 + p.ph) * Math.sin(f * 0.21 + p.ph * 2));
+      const t = f - p.on; fxOnce(p, t, "candle", {x: p.x / W, r: 0.67});
+      const on = t < 0 ? 0 : t < 16 ? [0.5, 0, 0.8, 0.3, 1, 1, 0.6, 1][Math.floor(t / 2)] : 1, fl = on * (0.86 + 0.14 * Math.sin(f * 0.5 + p.ph) * Math.sin(f * 0.21 + p.ph * 2));
       if (fl > 0) { g.globalAlpha = out * fl * 0.9; g.drawImage(s.halo, x - w * 0.3, y - w * 0.3, w * 1.6, w * 1.6); }
       g.globalAlpha = out; g.drawImage(s.body, x, y, w, w); g.drawImage(s.faces[p.v][0], x, y, w, w); if (on > 0) { g.globalAlpha = out * on; g.drawImage(s.faces[p.v][1], x, y, w, w); } }
     g.globalAlpha = 1; }; };
@@ -12622,6 +12720,7 @@ function saveStyle(patch){
     }
   } catch(e) {}
 }
+let evLoadT = 0;
 function applySkin(){
   let id = styleCfg().skin; if (!skinOk(id) || !SKINS.some(x => x.id === id)) id = "classic";
   const s = SKINS.find(x => x.id === id) || SKINS[0], root = document.documentElement;
@@ -12630,6 +12729,8 @@ function applySkin(){
   const css = skinCss(s);
   if (el.textContent !== css) el.textContent = css;
   if (s.light) root.dataset.skin = s.id; else delete root.dataset.skin;
+  // the sounds of its animation's events, loaded a little after so they're ready for the first task done
+  clearTimeout(evLoadT); evLoadT = setTimeout(() => { try { const fx = THEME_FX[s.id], e = fx && fx.sfx; if (e && window.SBSFX && SBSFX.loadEvents) SBSFX.loadEvents([].concat(Object.values(e.spawn || {}), e.bounce || [], e.streak || [], e.layer || [], (Array.isArray(e.at) ? e.at.map(a => a[1]) : [])).filter(n => n.slice(0, 2) !== "fw")); } catch (x) {} }, 3000);
   renderSkinArt();
   try { if (s.light) { localStorage.setItem("studyboard:skin", s.id); localStorage.setItem("studyboard:skincss", css); } else { localStorage.removeItem("studyboard:skin"); localStorage.removeItem("studyboard:skincss"); } } catch(e) {}
   const tc = document.querySelector('meta[name="theme-color"]'); if (window.SBBARTINT && innerWidth < 640) SBBARTINT(); else if (tc) tc.setAttribute("content", getComputedStyle(root).getPropertyValue("--spine").trim() || "#0E2A56");
@@ -13885,7 +13986,7 @@ function section(title, ts, cls = "", opts){
 }
 /* ===== module: 01-sfx.js ===== */
 /* Sound effects for rewarding moments: coins counting up, chests opening, the prize wheel, buying and unlocking accessories, holiday
-   presents, a quiz question right, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
+   presents, a quiz, Learn or Match answer right (and, softly, wrong), a daily goal reached, Bucks bought, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
    a task is quiet). They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
    metallophone, a glockenspiel, a shop's counter bell), cut, tuned and mixed into short files in sounds/ (all public domain, CC0:
    sounds/CREDITS.md says where each came from, and tools/make-sounds.py rebuilds them). They load once, a few seconds after the app
@@ -13988,15 +14089,24 @@ const SFX = (() => {
     unwrap: (c, o, t) => { for (let i = 0; i < 7; i++) noise(c, o, t + i * 0.035, 0.06, {f: 1800 + i * 400, q: 1.5, gain: 0.1, a: 0.003}); arp(c, o, t + 0.3, [67, 72, 76], 0.06, {dur: 0.3}); chord(c, o, t + 0.5, [67, 72, 76, 79], 1.1, 0.075); return 1.6; },
     // a quiz question right (stand-in for the recording): two quick rising bell notes
     correct: (c, o, t) => { chime(c, o, t, N(84), 0.45, 0.12); chime(c, o, t + 0.075, N(91), 0.6, 0.12); return 0.7; },
+    // one wrong (stand-in): two low soft notes stepping down
+    wrong: (c, o, t) => { tone(c, o, t, N(69), 0.25, {type: "triangle", gain: 0.06, lp: 1500}); tone(c, o, t + 0.085, N(65), 0.35, {type: "triangle", gain: 0.06, lp: 1300}); return 0.5; },
     // a study-streak milestone: a warm rising chord
     streak: (c, o, t) => { arp(c, o, t, [65, 69, 72, 76], 0.09, {dur: 0.7, gain: 0.11}); chord(c, o, t + 0.36, [65, 69, 72, 76], 1.4, 0.06); return 1.8; }
   };
 
+  // In the iPhone app a running sound system makes iOS show the app as playing audio (a speaker in the Dynamic Island that
+  // squeezes the Focus timer out of it), so there it's put to sleep after a few quiet seconds; the next sound wakes it (play()
+  // waits for that). Elsewhere it stays on, so sounds are never held up.
+  let sleepT = 0;
+  const iosApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.getPlatform && C.getPlatform() === "ios"); } catch (e) { return false; } };
+  function nap(){ if (!iosApp()) return; clearTimeout(sleepT); sleepT = setTimeout(() => { try { if (AC && AC.state === "running") AC.suspend().catch(() => {}); } catch (e) {} }, 6000); }
   function ctx(){
     try {
       if (AC && AC.state === "closed") AC = null;
       if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); bus = null; }
       if (AC.state !== "running") AC.resume().catch(() => {});
+      nap();
       return AC;
     } catch (e) { return null; }
   }
@@ -14044,13 +14154,46 @@ const SFX = (() => {
     unwrap: () => [["unwrap"]],
     streak: () => [["streak"]],
     // a quiz question right: two quick rising kalimba notes
-    correct: () => [["correct"]]
+    correct: () => [["correct"]],
+    // one wrong (a quiz, Learn or Match): two low, muted notes stepping down, quieter than a right one
+    wrong: () => [["wrong"]],
+    // a task done on a plain theme: each firework's rocket going up and its burst (two and three versions, a little detuned, so a
+    // show of them never repeats one sample) and the confetti of a card dragged to Done
+    fwLaunch: x => { const i = Math.abs(Math.round(x.i || 0)); return [["fw-launch" + (1 + i % 2), 0, 1, 1 + (i % 5 - 2) * 0.03]]; },
+    fwPop: x => { const i = Math.abs(Math.round(x.i || 0)); return [["fw-pop" + (1 + i % 3), 0, 1, 1 + ((i * 3) % 5 - 2) * 0.025]]; },
+    confetti: () => [["confetti"]],
+    // a task done on a theme with its own animation: that theme's sound (sounds/theme/<id>.mp3, made to match it)
+    theme: x => [["theme/" + x.id]],
+    // the companion, played with: a tap (four notes of one chord, taken in turn), five taps (hearts), picked up, set down
+    compTap: () => [["comp-tap" + (1 + (lastTap = (lastTap + 1 + Math.floor(Math.random() * 2)) % 4)), 0, 1, 1 + (Math.random() - 0.5) * 0.02]],
+    compLoved: () => [["comp-loved"]],
+    compLift: () => [["comp-lift"]],
+    compDrop: () => [["comp-drop"]],
+    // one event in a theme's animation (a kernel popping, a ball bouncing, a firework bursting), played on the frame it happens:
+    // {n: its sound, i: which take (they come in a few), v: how hard (0-1), x: where across the screen (0-1)}
+    ev: x => { const k = EVN[x.n] || 1, i = Math.abs(Math.round(x.i || 0)) % k;
+      return [["ev/" + x.n + (k > 1 ? i + 1 : ""), 0, x.v == null ? 1 : Math.max(0.15, Math.min(1, x.v)), x.r || 1 + ((Math.abs(Math.round(x.i || 0)) * 7) % 5 - 2) * (x.det == null ? 0.02 : x.det), isFinite(x.x) ? (x.x - 0.5) * 1.2 : 0]]; }
   };
-  let lastCoin = 0;
-  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
-    "reveal1", "reveal2", "reveal3", "ready"].concat(RARE.map(r => "chest-" + r));
+  // the themes that have their own completion sound (the rest get the confetti one)
+  const THEMES = ("winter xmas spring summer autumn thanksgiving canada ocean sakura japan forest galaxy arctic lemonade mint lunarnewyear cafe sunset " +
+    "bokeh neon candy arcade gaming music reading baking photography valentines ramadan holi stpatricks easter july4 newyear midautumn halloween " +
+    "diadelosmuertos mexico brazil diwali koi jelly aquarium marinebio biology bamboo lavenderfields greenhouse rainforest nursing compsci engineering " +
+    "education justice chem sketchcity volcano geology film culinary pottery campfire nighttrain hanukkah morocco egypt italy greece").split(" ");
+  const hasTheme = id => THEMES.indexOf(id) >= 0;
+  // the event sounds (sounds/ev/) and how many takes of each
+  const EVN = {acorn: 3, ball: 2, bats: 1, bee: 2, beep: 1, blip: 4, bloom: 5, bloop: 3, buzz: 2, candle: 1, chalk: 3, chip: 2, chuff: 3, clink: 3, clunk: 1, coins: 2, crack: 1, crackle: 4, crystal: 3, dip: 1, dough: 1, drip: 1, drop: 3, erupt: 1, flap: 3, ghost: 1, gull: 2, gust: 1, jingle: 1, lamp: 3, lantern: 3, lights: 1, note: 5, page: 3, paper: 2, peep: 2, peg: 3, pencil: 3, pin: 2, plop: 3, poof: 3, popcorn: 2, ring: 2, rumble: 3, shutter: 1, splash: 1, stamp: 1, swoosh: 3, tap: 2, toss: 1, whoomp: 1};
+  // a theme's event sounds, loaded while it's worn so each plays on its frame
+  const loadEvents = names => { if (!on()) return; (names || []).forEach(n => { const k = EVN[n] || 1; for (let i = 1; i <= k; i++) load("ev/" + n + (k > 1 ? i : "")); }); };
+  // only the theme being worn is loaded (when the app warms its sounds and whenever the theme changes), so it's ready the moment
+  // a task is done
+  const skin = () => document.documentElement.dataset.skin || "";
+  const loadTheme = () => { const id = skin(); if (hasTheme(id) && on()) load("theme/" + id); };
+  let lastCoin = 0, lastTap = 0;
+  const FILES = ["coin1", "coin2", "coin3", "coin4", "coin5", "coin6", "coin7", "coin8", "coinLand", "correct", "wrong", "reward1", "reward2", "reward3", "buy", "present", "unwrap", "streak",
+    "reveal1", "reveal2", "reveal3", "ready", "fw-launch1", "fw-launch2", "fw-pop1", "fw-pop2", "fw-pop3", "confetti", "comp-tap1", "comp-tap2", "comp-tap3", "comp-tap4", "comp-loved", "comp-lift", "comp-drop"].concat(RARE.map(r => "chest-" + r));
   let warmed = false;
-  const warm = () => { if (warmed) return; warmed = true; FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
+  const warm = () => { if (warmed) return; warmed = true; loadTheme(); FILES.forEach((f, i) => setTimeout(() => load(f), i * 40)); };
+  try { new MutationObserver(() => { if (warmed) loadTheme(); }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-skin"]}); } catch (e) {}
   // the recordings come in a few seconds after the app opens (and are kept offline from then on); tests load them only when used
   try {
     if (!window.__SB_TEST) {
@@ -14071,19 +14214,29 @@ const SFX = (() => {
   function voice(c, out, p, t){
     const src = c.createBufferSource(); src.buffer = BUF.get(p[0]); if (p[3]) src.playbackRate.value = p[3];
     let node = src; if (p[2] != null && p[2] !== 1) { const g = c.createGain(); g.gain.value = p[2]; src.connect(g); node = g; }
+    // placed left or right (an animation's event heard where it happens on screen)
+    if (p[4] && c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, p[4])); node.connect(pn); node = pn; }
     node.connect(out); src.start(t + (p[1] || 0));
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3};
+  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04, compTap: 0.3, compLoved: 1.5, compLift: 0.4, compDrop: 0.4};
   function play(name, opts){
     try {
       if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;
-      const now = performance.now() / 1000, gap = GAP[name] == null ? 0.12 : GAP[name];
-      if (lastAt[name] && now - lastAt[name] < gap) return false; lastAt[name] = now;
-      if (window.__SB_TEST) { (window.__sfxLog = window.__sfxLog || []).push(name + (opts && (opts.rarity || opts.level || opts.coins) ? ":" + (opts.rarity || opts.level || "coins") : "")); }
+      const key = name === "ev" && opts ? "ev:" + opts.n : name;
+      const now = performance.now() / 1000, gap = opts && opts.gap != null ? opts.gap : GAP[name] == null ? 0.12 : GAP[name];
+      if (lastAt[key] && now - lastAt[key] < gap) return false; lastAt[key] = now;
+      if (window.__SB_TEST) { const tag = opts && (opts.rarity || opts.level || opts.id || opts.n || (opts.coins && "coins")); (window.__sfxLog = window.__sfxLog || []).push(name + (tag ? ":" + tag : "")); }
       const c = ctx(); if (!c) return false;
       const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
+      // the sound system still starting (its first sound, or after the device paused it): played once it runs, if that's soon
+      // enough to still match what's on screen; a wheel tick or a coin that would come late is left out, never played behind
+      if (c.state !== "running") {
+        const asked = performance.now(), late = name === "tick" || name === "coin" ? 90 : 600;
+        c.resume().then(() => { if (performance.now() - asked > (name === "ev" ? 90 : late) || document.hidden) return; if (!parts) synth(c, name, o); else if (parts.every(p => BUF.has(p[0]))) parts.forEach(p => voice(c, sampleBus(c), p, c.currentTime + 0.01)); }, () => {});
+        return true;
+      }
       if (!parts) return synth(c, name, o);
       const go = () => { const t = c.currentTime + 0.02; parts.forEach(p => voice(c, sampleBus(c), p, t)); };
       if (parts.every(p => BUF.has(p[0]))) { go(); return true; }
@@ -14092,7 +14245,7 @@ const SFX = (() => {
       warm(); const asked = performance.now();
       Promise.all(parts.map(p => load(p[0]))).then(bs => {
         if (bs.some(b => !b)) { if (performance.now() - asked < 1500) synth(c, name, o); return; }
-        if (performance.now() - asked < 700 && !document.hidden) go();
+        if (performance.now() - asked < (name === "ev" ? 90 : 700) && !document.hidden) go();
       });
       return true;
     } catch (e) { return false; }
@@ -14103,6 +14256,8 @@ const SFX = (() => {
       if (document.hidden) return false;
       const c = ctx(); if (!c) return false;
       const go = () => voice(c, sampleBus(c), [file, 0, vol == null ? 1 : vol], c.currentTime + 0.02);
+      // (still starting: once it runs, if that's soon enough; as play() does)
+      if (c.state !== "running") { const asked = performance.now(); Promise.all([c.resume(), load(file)]).then(([, b]) => { if (b && performance.now() - asked < 700 && !document.hidden) go(); }, () => {}); return true; }
       if (BUF.has(file)) { go(); return true; }
       const asked = performance.now(); load(file).then(b => { if (b && performance.now() - asked < 700) go(); });
       return true;
@@ -14122,13 +14277,26 @@ const SFX = (() => {
     for (let i = 0; i < end; i++) { dv.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
     return new Blob([dv.buffer], {type: "audio/wav"});
   }
+  // Started ahead of a moment that needs its sounds on time (the prize wheel): the sound system running and its paths built, so
+  // the first sound isn't held up while it starts; with a list of sounds, their recordings loaded too
+  function ready(names){
+    try {
+      if (!on() || !level()) return;
+      const c = ctx(); if (!c) return;
+      if (!bus || bus.context !== c) bus = chain(c);
+      sampleBus(c);
+      // every version of each (reward: 1 to 3; chest: each rarity; coin: all eight; reveal: 1 to 3)
+      if ((names || []).indexOf("theme") >= 0) loadTheme();
+      (names || []).forEach(n => FILES.filter(f => f === n || (f.startsWith(n) && /^[\d-]/.test(f.slice(n.length)))).forEach(f => load(f)));
+    } catch (e) {}
+  }
   // the slider moved: what's playing and what plays next follow at once
   function setVolume(v){
     v = Math.max(0, Math.min(1, Number(v) || 0));
     try { localStorage.setItem(VKEY, String(Math.round(v * 100) / 100)); } catch (e) {}
     try { if (sbus) sbus.gain.value = 0.125 * gainOf(); if (masterG) masterG.gain.value = VOL * gainOf(); } catch (e) {}
   }
-  return {play, playFile, render, load, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
+  return {play, playFile, render, load, ready, hasTheme, loadEvents, volume: level, setVolume, VKEY, buffer: f => BUF.get(f) || null, on, KEY, names: () => Object.keys(Object.assign({}, S, REC)), set: v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (e) {} }};
 })();
 window.SBSFX = SFX;
 // A day-plan card's time: it only breaks after its dash (never between a time and its AM or PM), and only when it doesn't fit
@@ -19018,7 +19186,7 @@ function taskView(t0){
       const s = v >= 100 ? "done" : v > 0 ? "doing" : "todo";
       if (s !== x.status) { n.status = s; n.order = nextOrder(s); n.doneAt = s === "done" ? Date.now() : null; finished = s === "done"; }
     }
-    if (finished) celebrate("check");
+    if (finished) celebrate("check", {sound: true});
     applyChanges([{kind: "task", id, after: n}], finished ? `Completed ${x.title}` : `${x.title}: ${v}%`, undefined, finished ? {done: true} : undefined);
   };
   draw();
@@ -23558,6 +23726,8 @@ function studyOrder(due, fresh){
 }
 /* Study (flip cards and rate yourself) */
 function startStudy(deckIds, onlyIds){
+  // (the session's sounds ready now, so its end screen and chest aren't held up starting them: 01-sfx.js)
+  try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand", "chest"]); } catch (e) {}
   let q = [];
   deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (!c.draft && (!onlyIds || onlyIds.includes(c.id))) q.push({deckId: id, cardId: c.id, c}); }); });
   if (!q.length) { toast("Add some cards first"); return; }
@@ -23803,6 +23973,8 @@ function quizFromCardsLocal(decks, n, types, dir, title){
   startAiQuiz(d.id, qid);
 }
 function startQuiz(questions, deckIds, opts){
+  // (its answer sounds ready now, so the first one isn't late: 01-sfx.js)
+  try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward", "coin", "coinLand", "chest"]); } catch (e) {}
   ui.tab = "flashcards"; ui.fc = {mode: "quiz", deckIds, opts, qs: questions, i: 0, ans: []};
   fcDropToast(); render(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#qWritten"); if (w) w.focus(); }, 30);
@@ -23817,7 +23989,8 @@ function answerQuiz(given, pre){
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (r && r.correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
   // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
-  if (r && r.correct) { try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {} }
+  // (a wrong one gets a quieter, muted pair of notes: noticed, never scolded)
+  try { if (window.SBSFX && r) SBSFX.play(r.correct ? "correct" : "wrong"); } catch (e) {}
   sbHaptic(r.correct ? "tap" : "error", {force: !!pre});
   const d = state.decks[q.deckId] && clone(state.decks[q.deckId]);
   if (d) { const c = d.cards.find(x => x.id === q.cardId); if (c) { if (r.correct) c.right++; else { r.prev = {box: c.box, due: c.due, seen: c.seen}; c.wrong++; c.box = Math.max(0, c.box - 1); c.due = todayISO(); c.seen = Math.max(1, c.seen); } saveDeck(d, null); } }
@@ -24168,6 +24341,7 @@ function goalBump(n){
   if (was < target && now >= target) setTimeout(() => {
     toast(`Daily goal reached: ${target} today. Nice work.`);
     try { celebrate("check"); } catch (e) {}
+    try { if (window.SBSFX) SBSFX.play("reward", {level: 2}); } catch (e) {}
     fire("good-moment", "goal");
   }, 350);
 }
@@ -25087,7 +25261,7 @@ function openPomo(taskId){
 function pomoTodayHtml(){
   const today = todayISO(), st = typeof SBSTATS !== "undefined" ? SBSTATS : null;
   const n = st ? st.focusSessions(today, today) : pomo.sessions, min = st ? st.focusMinutes(today, today) : pomo.minutes;
-  return `Today: <b>${n}</b> focus session${n === 1 ? "" : "s"}, <b>${fmtMins(min)}</b> focused.${window.SBPRO && SBPRO.pomoHtml && SBPRO.isPro() ? ` <button type="button" class="link-btn" data-act="pro-fh-open">Focus History</button>` : ""}`;
+  return `Today: <b>${n}</b> focus session${n === 1 ? "" : "s"}, <b>${fmtMins(min)}</b> focused.${window.SBPRO && SBPRO.pomoHtml && (SBPRO.isPro() || (SBPRO.locked() && SBPRO.historyData && SBPRO.historyData("term").total > 0)) ? ` <button type="button" class="link-btn" data-act="pro-fh-open">Focus History${SBPRO.locked() ? " " + PRO_BADGE : ""}</button>` : ""}`;
 }
 // iPhone app: say why the timer isn't in the Dynamic Island when it isn't
 function pomoIslandNote(){
@@ -27950,7 +28124,7 @@ function toggleTask(id, el, extra){
   const n = clone(t);
   if (t.status === "done") { n.status = "todo"; n.doneAt = null; if (!MILESTONE(t.type) && n.pct >= 100) n.pct = 0; } else { n.status = "done"; n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; }
   n.order = nextOrder(n.status);
-  if (n.status === "done") { celebrate("check"); popDone(el); if (ui.nextShown === id) { nufbAdd("accept", t); ui.nextShown = null; } }
+  if (n.status === "done") { celebrate("check", {sound: true}); popDone(el); if (ui.nextShown === id) { nufbAdd("accept", t); ui.nextShown = null; } }
   applyChanges([{kind:"task", id, after:n}], n.status === "done" ? `Completed ${t.title}` : `Moved ${t.title} back to To Do`, n.status === "done" ? extra : undefined, n.status === "done" ? {done: true} : undefined);
   if (n.status === "done") { const cleared = todayCleared(); sbHaptic(cleared ? "success" : "tap"); if (cleared) fire("good-moment", "plan"); }
 }
@@ -28508,8 +28682,9 @@ function loop60(step){
   };
   requestAnimationFrame(run);
 }
-function fireworks(){
-  if (window.SBMotion && SBMotion.noParticles()) { SBMotion.flash(); return; }
+function fireworks(sfx){
+  const snd = (n, x) => { try { if (sfx) sfx.play(n, x); } catch (e) {} };
+  if (window.SBMotion && SBMotion.noParticles()) { SBMotion.flash(); snd("fwPop"); return; }
   const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const cv = document.createElement("canvas");
   cv.className = "confetti"; cv.setAttribute("aria-hidden", "true");
@@ -28521,7 +28696,7 @@ function fireworks(){
   const nR = reduce ? 2 : Math.max(5, Math.min(9, Math.round(W / 190)));
   for (let i = 0; i < nR; i++) {
     const x = W * (0.12 + 0.76 * (i + Math.random() * 0.6) / nR), ty = H * (0.12 + Math.random() * 0.33);
-    rockets.push({x, y: H + 10, vx: (Math.random() - 0.5) * 1.6, vy: -Math.sqrt(2 * 0.18 * (H + 10 - ty)), c: pal[Math.floor(Math.random() * pal.length)], delay: Math.floor(i * (reduce ? 10 : 7) + Math.random() * 6), trail: []});
+    rockets.push({x, y: H + 10, vx: (Math.random() - 0.5) * 1.6, vy: -Math.sqrt(2 * 0.18 * (H + 10 - ty)), c: pal[Math.floor(Math.random() * pal.length)], delay: Math.floor(i * (reduce ? 10 : 7) + Math.random() * 6), trail: [], i});
   }
   const burst = r => {
     const n = reduce ? 30 : 70 + Math.floor(Math.random() * 30), ring = Math.random() < 0.35;
@@ -28538,10 +28713,12 @@ function fireworks(){
     rockets.forEach(r => {
       if (r.done) return; alive++;
       if (f < r.delay) return;
+      // heard as it goes up (the first few: more would blur into one hiss) and as it bursts
+      if (f === r.delay && r.i < 3) snd("fwLaunch", {i: r.i});
       r.x += r.vx; r.y += r.vy; r.vy += 0.18;
       g.fillStyle = r.c[1]; g.beginPath(); g.arc(r.x, r.y, 2.2, 0, 6.3); g.fill();
       g.fillStyle = "rgba(255,220,160,.6)"; g.beginPath(); g.arc(r.x - r.vx, r.y - r.vy * 0.6, 1.6, 0, 6.3); g.fill();
-      if (r.vy >= -0.6) { r.done = true; burst(r); }
+      if (r.vy >= -0.6) { r.done = true; burst(r); snd("fwPop", {i: r.i}); }
     });
     sparks.forEach(p => {
       if (p.age > p.life) return; alive++;
@@ -28742,7 +28919,7 @@ function endDrag(ok){
   if (movedCourse) n.courseId = laneCourse;
   changes.push({kind:"task", id: t.id, after: n});
   const cName = movedCourse ? (courseOf(laneCourse) ? courseLabel(courseOf(laneCourse)) : "No Course") : "";
-  if (status === "done" && t.status !== "done") celebrate("drag");
+  if (status === "done" && t.status !== "done") celebrate("drag", {sound: true});
   ui.boardFocus = {status, course: laneCourse};
   applyChanges(changes, movedCourse ? `Moved ${t.title} to ${cName}${t.status !== status ? ", " + STATUS_LABEL[status] : ""}` : t.status !== status ? `Moved ${t.title} to ${STATUS_LABEL[status]}` : "Card moved");
 }
@@ -28774,7 +28951,8 @@ window.__sbPlanObj = () => PLAN;
       free: {devices: 2, fileMB: 20, dataMB: 20, groupMembers: 5, groupMsgDays: 60, cloudBackupDays: 0},
       pro: {devices: Infinity, fileMB: 5120, dataMB: 250, groupMembers: 100, groupMsgDays: null, cloudBackupDays: 30}
     },
-    prices: {monthly: "$4.99", quarterly: "$11.99", yearly: "$39.99", trialDays: 14, checkoutTrialDays: 0},
+    // yearlyIntro (the yearly plan's first year at a lower price) only ever comes from the server's prices, never from here
+    prices: {monthly: "$4.99", quarterly: "$11.99", yearly: "$44.99", trialDays: 14, checkoutTrialDays: 0},
     checkout_url_monthly: "", checkout_url_quarterly: "", checkout_url_yearly: "", manage_url: "", site_url: "",
     app_trial: false,
     item_purchases: false,
@@ -28987,7 +29165,7 @@ window.__sbPlanObj = () => PLAN;
     if (!sb || !sbUser) return null;
     const uid = sbUser.id;
     try {
-      let res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime,grant_lite,promo_until,promo_lifetime,ai_included").eq("user_id", uid).maybeSingle();
+      let res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime,grant_lite,promo_until,promo_lifetime,ai_included,external_id").eq("user_id", uid).maybeSingle();
       if (res.error && /ai_included/i.test(String(res.error.message || ""))) res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime,grant_lite,promo_until,promo_lifetime").eq("user_id", uid).maybeSingle();
       if (res.error && /grant_lite/i.test(String(res.error.message || ""))) res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime,promo_until,promo_lifetime").eq("user_id", uid).maybeSingle();
       if (res.error && /promo_|column/i.test(String(res.error.message || ""))) res = await sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime").eq("user_id", uid).maybeSingle();
@@ -28995,6 +29173,8 @@ window.__sbPlanObj = () => PLAN;
       let {data, error} = res;
       if (data) {
         const e = Object.assign({}, data);
+        // paid by card or in a store before (the yearly first-year price is for new subscribers): kept as yes or no, not the id
+        e.paidBefore = !!e.external_id; delete e.external_id;
         if (e.grant_lifetime && !e.grant_lite) { e.plan = "lifetime"; e.source = "lifetime"; }
         else if (!e.grant_lite && e.grant_until && ts(e.grant_until) > now() && !entActive(e)) { e.plan = "pro"; e.pro_until = e.grant_until; e.source = "promo"; }
         const paidNow = e.plan === "lifetime" || (e.plan === "pro" && (!e.pro_until || ts(e.pro_until) > now()));
@@ -29051,34 +29231,71 @@ window.__sbPlanObj = () => PLAN;
     toast(msg, null, [{label: o.label || "See Pro", fn: o.fn || (() => proSheet(o.reason || ""))}, tellUsBtn(msg, "idea")]);
     return true;
   }
-  /* Free runs: a free account (with its own AI key) gets a few runs a week of some Pro AI tools, so it can try them for real.
-     kind: "quiz" (Quiz Me), "teach" (Teach It Back), "rubric" (Rubric Check). The count is kept in settings, so it syncs to the
-     account's other devices like the collection previews, and starts again each Monday (local time). Pro has no count. */
-  const FREE_RUNS = 3, RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"]};
-  const runWeek = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return iso(d); };
-  function runsState(){
-    const r = state && state.settings && state.settings.freeRuns, wk = runWeek();
-    return r && typeof r === "object" && r.wk === wk ? r : {wk};
+  /* Free runs: a free account gets a taste of some Pro tools, so it can try them for real. Never more than every two weeks:
+     quiz (Quiz Me), teach (Teach It Back) and rubric (Rubric Check) use the student's own AI key; lecture is one recorded
+     (or uploaded) lecture; forecast is one exam's Exam Day Forecast a term. The counts are kept in settings, so they sync to
+     the account's other devices like the collection previews. A fortnight starts on a Monday (every other Monday from
+     RUN_EPOCH, local time); a term is SBPRO.termRange(). Pro has no count.
+     settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on]}} */
+  const RUN_RULES = {quiz: {n: 2, per: 14}, teach: {n: 2, per: 14}, rubric: {n: 1, per: 14}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}};
+  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"]};
+  // how a count reads: "2 free Quiz Me sessions", "1 free recorded lecture"
+  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"]};
+  const runWords = (kind, n) => (RUN_PHRASE[kind] || ["run", "runs"])[n === 1 ? 0 : 1];
+  const RUN_EPOCH = "2026-01-05";   // a Monday
+  // the period now: {key, ends (the first day of the next one, ISO), how ("every two weeks" / "a term")}
+  function runPeriod(kind){
+    const rule = RUN_RULES[kind] || {per: 14};
+    if (rule.per === "term") {
+      let r = null; try { r = window.SBPRO && SBPRO.termRange ? SBPRO.termRange() : null; } catch (e) { r = null; }
+      return {key: "t:" + ((r && r.from) || "x"), ends: "", how: "a term"};
+    }
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    const e = new Date(RUN_EPOCH + "T00:00:00"), wk = Math.round((d - e) / 6048e5), start = new Date(d); start.setDate(start.getDate() - (((wk % 2) + 2) % 2) * 7);
+    const end = new Date(start); end.setDate(end.getDate() + rule.per);
+    return {key: "f:" + iso(start), ends: iso(end), how: "every two weeks"};
   }
-  // how many free runs of this kind are left this week (Infinity when nothing's locked)
+  function runRec(kind){
+    const all = state && state.settings && state.settings.freeRuns, r = all && typeof all === "object" ? all[kind] : null, p = runPeriod(kind);
+    return r && typeof r === "object" && r.p === p.key ? {p: r.p, n: Number(r.n) || 0, ids: Array.isArray(r.ids) ? r.ids : []} : {p: p.key, n: 0, ids: []};
+  }
+  function saveRun(kind, rec){
+    const all = Object.assign({}, state.settings && typeof state.settings.freeRuns === "object" ? state.settings.freeRuns : {});
+    delete all.wk; Object.keys(RUN_RULES).forEach(k => { if (typeof all[k] === "number") delete all[k]; });   // the old weekly shape
+    all[kind] = rec; state.settings = Object.assign({}, state.settings, {freeRuns: all}); saveSettings();
+  }
+  // how many free runs of this kind are left in this period (Infinity when nothing's locked)
   function runsLeft(kind){
     if (!paywall() || isPro()) return Infinity;
-    return Math.max(0, FREE_RUNS - (Number(runsState()[kind]) || 0));
+    return Math.max(0, ((RUN_RULES[kind] || {}).n || 0) - runRec(kind).n);
   }
-  // count one finished run; says how many are left once it's counted (quiet: the caller says it itself, e.g. at the end of a quiz counted at its start)
-  function useRun(kind, quiet){
-    if (!paywall() || isPro() || !RUN_NAMES[kind]) return;
-    const r = Object.assign({}, runsState()); r[kind] = (Number(r[kind]) || 0) + 1;
-    state.settings = Object.assign({}, state.settings, {freeRuns: r}); saveSettings();
-    const left = runsLeft(kind), [name, one, many] = RUN_NAMES[kind];
+  // when the next free run comes: "Mon, Dec 14" or "next term"
+  function runsBack(kind){ const p = runPeriod(kind); return p.ends ? new Date(p.ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : "next term"; }
+  // whether this period's free run of this kind was spent on this thing (e.g. the exam whose forecast it unlocked)
+  const runUsedOn = (kind, id) => !!id && runRec(kind).ids.includes(String(id));
+  // count one run (id: what it was used on); says how many are left once it's counted (quiet: the caller says it itself)
+  function useRun(kind, quiet, id){
+    if (!paywall() || isPro() || !RUN_RULES[kind]) return;
+    const r = runRec(kind); r.n += 1; if (id) r.ids = r.ids.concat([String(id)]).slice(-10);
+    saveRun(kind, r);
+    const left = runsLeft(kind), name = RUN_NAMES[kind][0];
     if (quiet) return;
-    setTimeout(() => toast(left ? `${left} free ${name} ${left === 1 ? one : many} left this week` : `That was this week's last free ${name} ${one}. More on Monday.`, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
+    setTimeout(() => toast(left ? `${left} free ${runWords(kind, left)} left until ${runsBack(kind)}` : `That was your free ${runWords(kind, 1)} for now. The next one comes ${RUN_RULES[kind].per === "term" ? "next term" : "on " + runsBack(kind)}.`, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
   }
-  // the Pro sheet when this week's free runs are used up
+  // give one back (a recording thrown away in its first two minutes)
+  function refundRun(kind, id){
+    if (!paywall() || isPro() || !RUN_RULES[kind]) return;
+    const r = runRec(kind); if (!r.n) return;
+    r.n -= 1; if (id) r.ids = r.ids.filter(x => x !== String(id));
+    saveRun(kind, r);
+  }
+  // the free allowance, in words: "2 free Quiz Me sessions every two weeks"
+  function runsRule(kind){ const r = RUN_RULES[kind]; return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}` : ""; }
+  // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
-    const n = RUN_NAMES[kind] || ["This", "run", "runs"];
+    const term = (RUN_RULES[kind] || {}).per === "term";
     reviewQuiet(3);
-    proSheet(`You've used this week's ${FREE_RUNS} free ${n[0]} ${n[2]}. They're back on Monday, or get unlimited ${n[2]} with Pro. ${why || ""}`.trim());
+    proSheet(`You've used your ${runsRule(kind)}. ${term ? "The next one comes next term" : `The next one comes on ${runsBack(kind)}`}, or get unlimited ${runWords(kind, 2)} with Pro. ${why || ""}`.trim());
   }
   function redeemSheet(){
     if (!sbUser) { toast("Sign in first, then redeem your code."); if (typeof sbAsk === "function") sbAsk(); return; }
@@ -29112,6 +29329,7 @@ window.__sbPlanObj = () => PLAN;
     if (P.sessionPro == null && paywall() && sbUser && P.entDone) P.sessionPro = paid();
     changed();
     welcomeNotes();
+    btsSoon();
     oldNoteSeen();
   }
   /* The "Pro Is Working Again" note is gone, but a browser can still run an older copy of the app once, from its offline cache,
@@ -29131,7 +29349,7 @@ window.__sbPlanObj = () => PLAN;
     if (typeof qodPop !== "function") return;
     qodPop(`<div class="qod-eyebrow">A Welcome Gift</div><h2 id="qodT">Welcome to Studyboard!</h2>
       <p class="qod-q" style="font-size:1.05rem">Your first two weeks of Pro are on us.</p>
-      <p class="mini">Every Pro theme and feature is yours until ${esc(dateStr(until))}. No card needed, and nothing you make goes away when the two weeks end.</p>
+      <p class="mini">Every Pro theme and feature is yours until ${esc(dateStr(until))}${typeof aiTasteAhead === "function" && aiTasteAhead() && typeof aiProGet === "function" && (aiProGet() || {}).tier === "trial" ? ", with some Studyboard AI Pro every day" : ""}. No card needed, and nothing you make goes away when the two weeks end.</p>
       <div class="qod-foot"><button type="button" class="btn" data-qod-close data-act="plan-open">See What's Included</button><button type="button" class="btn primary" data-qod-close>Let's Go</button></div>`, "reward");
   }
   function welcomeNotes(){
@@ -29148,9 +29366,125 @@ window.__sbPlanObj = () => PLAN;
       save("start");
       setTimeout(() => { if (window.SBOB && SBOB.pending()) { delete mine.start; seen[uid] = mine; write(K_WELCOME, seen); return; } welcomePop(e.trial_until); }, 1200);
     } else if (endAt <= now() && now() - endAt < 30 * 864e5 && !paid() && !mine.end) {
-      save("end"); reviewQuiet(7);
+      save("end");
+      reviewQuiet(7);
+      // the free weeks are over: the popup (with the back-to-school price in it during a window, so that offer doesn't show as well)
+      if (typeof qodPop === "function" && !inPreview()) { endTries = 0; setTimeout(trialEndPop, 1500); return; }
       setTimeout(() => toast("Your two free weeks of Pro have ended. Everything you made is still here, and the planner stays free.", null, {label: "See Plans", fn: () => proSheet("Your two free weeks of Pro have ended. Keep Pro with any plan below, or carry on with Free.")}), 1200);
     }
+  }
+  /* The free weeks have ended. One popup: that they were on Pro (and Studyboard AI Pro, when they had its taste), how much more AI
+     Pro gives each week, the AI levels card with Studyboard AI Pro marked as theirs, what goes back to Pro (gently) and that
+     everything they made stays. In a back-to-school window or a code's offer, the discount too (and that offer's own popup is
+     marked seen). Kept short so it reads in a glance. Two ways on: Pro, or without Pro, and then (devAiPop) the free AI on this computer, 16GB or 8GB, whichever it can run (not on
+     phones, nor where one is already there), or no AI. The on-device AI isn't offered before this (aiTasteAhead in 01-ai.js). */
+  let endTries = 0;
+  function trialEndPop(){
+    if (!paywall() || paid() || !sbUser) return;
+    let exam = false; try { exam = !!(window.SBEXAM && SBEXAM.current && SBEXAM.current()); } catch (e) {}
+    const busy = exam || dlg.open || document.querySelector("dialog[open]") || document.getElementById("qod") || (window.SBOB && SBOB.pending());
+    if (busy) { if (++endTries <= 40) setTimeout(trialEndPop, 20000); return; }
+    const yi = yearlyIntro(), key = btsKey();
+    if (yi && key) { state.settings = Object.assign({}, state.settings, {btsSeen: key}); saveSettings(); }
+    let tasted = false; try { tasted = !!(typeof aiProGet === "function" && (aiProGet() || {}).tasted); } catch (e) {}
+    // the on-device AI this computer can run: the 16GB one when it fits, else the 8GB one (none on phones)
+    let w = null; try { if (typeof aiReadyWhich === "function") { aiReadyWhich.again = aiReadyWhich.end = true; try { w = aiReadyWhich(); } finally { aiReadyWhich.again = aiReadyWhich.end = false; } } } catch (e) {}
+    const gb = w ? (w.kind === "e4b" ? "16GB" : "8GB") : "";
+    const x = typeof AI_PRO_X_TRIAL === "number" ? AI_PRO_X_TRIAL : 10;
+    const why = yi ? (yi.kind === "code" ? `Just for you: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.` : `Back to school: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.`) : "Your two free weeks of Pro have ended. Keep Pro with any plan below.";
+    track("shown", "trial-end");
+    const mo = route() === "store" ? "" : cfg.prices.monthly || "";
+    // Kept short on purpose: one message (what they had), one picture (how the AIs compare), what Pro brings in a glance, that
+    // nothing is lost, and one choice. The full list is one tap away in the Pro sheet.
+    const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    const perks = [
+      ["Best flashcards and quizzes", I('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>')],
+      ["Lecture transcripts", I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')],
+      ["Exam Day Forecast", I('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>')],
+      ["Autopilot study plans", I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')],
+      ["Google and Outlook sync", I('<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/>')],
+      ["Animated themes", I('<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>')]];
+    const lv = typeof AI_LEVELS !== "undefined" ? AI_LEVELS : [];
+    const bars = lv.length ? `<div class="te-bars" role="group" aria-label="How much each AI can answer">${lv.map(l => `<div class="te-bar${l.id === "pro" ? " pro" : ""}"><span class="te-bar-n">${esc(l.id === "pro" ? "Studyboard AI Pro" : "Free AI " + l.id + "GB")}${l.id === "pro" && tasted ? `<i class="te-used">You used this</i>` : ""}</span><span class="te-bar-t" role="img" aria-label="About ${l.pct}%"><i style="width:${l.pct}%"></i></span><b>~${l.pct}%</b></div>`).join("")}<p class="te-bars-cap">Share of student questions each AI answers well</p></div>` : "";
+    qodPop(`<div class="qod-eyebrow">Your Free Weeks</div><h2 id="qodT">Your Free Weeks of Pro Have Ended</h2>
+      <p class="te-lead">${tasted ? `You've been using <b>Studyboard AI Pro</b>. With Pro, you get <b class="te-x">about ${x}× as much</b> every week.` : `Pro includes <b class="te-x">Studyboard AI Pro</b>, the AI that answers the most student questions.`}</p>
+      ${bars}
+      <ul class="te-perks" aria-label="With Pro">${perks.map(([t, ic]) => `<li>${ic}<span>${esc(t)}</span></li>`).join("")}</ul>
+      ${yi ? `<div class="te-deal"><span class="te-deal-tag">${yi.kind === "code" ? "Just for You" : "Back to School"}</span><span><s>${esc(yi.regular)}</s> <b>${esc(yi.price)}</b> your first year, until ${esc(yi.until)}</span></div>` : ""}
+      <p class="te-keep-line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Everything you made stays, and your planner stays free.</p>
+      <div class="qod-foot te-foot"><button type="button" class="btn" data-qod-close data-te="none"><b>Continue Without Pro</b></button><button type="button" class="btn te-pro-btn" data-qod-close data-te="pro"><b>Get Pro</b><span>${mo ? (yi ? `${esc(yi.price)} first year, or ${esc(mo)}/month` : `${esc(mo)}/month or ${esc(cfg.prices.yearly)}/year`) : yi ? `${esc(yi.price)} your first year` : "Studyboard AI Pro, ~99%"}</span></button></div>`, "reward te-pop qod-plain");
+    const pop = document.getElementById("qod"); if (!pop) return;
+    // the popup itself takes the focus (not its first button, which would look picked)
+    try { const q = pop.querySelector(".qod"); q.tabIndex = -1; q.focus({preventScroll: true}); q.scrollTop = 0; } catch (e) {}
+    pop.addEventListener("click", ev => {
+      const b = ev.target.closest && ev.target.closest("[data-te]"); if (!b) return;
+      const t = b.dataset.te; track("trial-end", t);
+      if (t === "pro") { setTimeout(() => { P.pick = "yearly"; proSheet(why); }, 280); return; }
+      // without Pro: the free AI on this computer, when it can run one and doesn't have one yet (not on phones)
+      if (w) setTimeout(() => devAiPop(w, gb), 320); else { try { devLs.set(AI_READY_ASKED, "no"); } catch (e) {} }
+    });
+  }
+  // Then: the free AI that runs on this computer (16GB when it fits, else 8GB), or no AI. Started inside the tap (Chrome only starts
+  // its model's download from one); asked once either way, so the first AI button doesn't ask again.
+  function devAiPop(w, gb){
+    const lv = (typeof AI_LEVELS !== "undefined" && AI_LEVELS.find(l => l.id === (w.kind === "e4b" ? "16" : "8"))) || {pct: w.kind === "e4b" ? 75 : 60};
+    qodPop(`<div class="qod-eyebrow">Free AI</div><h2 id="qodT">Want Free AI on This Computer?</h2>
+      <p class="te-lead">Studyboard AI ${esc(gb)} runs right on this computer: free, private, and it works offline.</p>
+      <div class="te-dev"><div class="te-dev-top"><b>Studyboard AI ${esc(gb)}</b><span class="ai-tier-pct">~${lv.pct}%</span></div>
+        <div class="ai-tier-bar" role="img" aria-label="About ${lv.pct}% of common student questions"><i style="width:${lv.pct}%"></i></div>
+        <span class="mini">${w.gb ? `A one-time download of about ${esc(w.gb)} GB, in the background (best on Wi-Fi).` : "Your browser downloads it once, in the background."} Makes flashcards and quizzes, and answers questions about your classes.</span></div>
+      <div class="qod-foot te-foot"><button type="button" class="btn" data-qod-close data-te2="none"><b>Continue Without AI</b><span>Turn it on any time in Settings</span></button><button type="button" class="btn primary" data-qod-close data-te2="dev"><b>Download Studyboard AI ${esc(gb)}</b><span>Free, on this computer</span></button></div>`, "reward te-pop te-pop2 qod-plain");
+    const pop = document.getElementById("qod"); if (!pop) return;
+    try { const q = pop.querySelector(".qod"); q.tabIndex = -1; q.focus({preventScroll: true}); } catch (e) {}
+    pop.addEventListener("click", ev => {
+      const b = ev.target.closest && ev.target.closest("[data-te2]"); if (!b) return;
+      const t = b.dataset.te2; track("trial-end-ai", t);
+      try { devLs.set(AI_READY_ASKED, t === "dev" ? "1" : "no"); } catch (e) {}
+      if (t === "dev") { try { aiReadyStart(w); toast(`Studyboard AI ${gb} is downloading in the background. Keep going, nothing waits on it.`); } catch (e) {} }
+    });
+  }
+  /* Back to school popup: during a window (yearlyIntro), once per window per account, for a signed-in account without Pro of
+     any kind (not paying, not in the free weeks: someone whose free weeks end in a window sees it right after them, in place of
+     the "free weeks have ended" note). Never over a sheet, the Focus timer, onboarding or Exam Mode, and not within a day of a
+     Pro sheet. "Not Now" ends it for that window; settings.btsSeen (the window's end date) syncs, so other devices don't ask. */
+  // one popup per offer: the window (its end date), or the free month that ended (code:its end)
+  const btsKey = () => { const yi = yearlyIntro(); return !yi ? "" : yi.kind === "code" ? "code:" + yi.codeKey : (introWindow() || {}).end || ""; };
+  const btsSeen = () => { const k = btsKey(); return !!k && !!state.settings && state.settings.btsSeen === k; };
+  let btsTimer = 0, btsTries = 0;
+  function btsSoon(){ clearTimeout(btsTimer); btsTries = 0; btsTimer = setTimeout(btsTry, 2500); }
+  function btsTry(){
+    const yi = yearlyIntro(), key = btsKey();
+    if (!yi || !key || !paywall() || !sbUser || (sbUser && sbUser.is_anonymous) || inPreview() || btsSeen() || typeof qodPop !== "function") return;
+    // with Pro: never for a paying subscriber. On free Pro that outlasts the window, the lock-in version now (charged when the free
+    // Pro ends); on free Pro that ends inside the window, nothing yet: it shows once that free Pro is over (welcomeNotes steps aside)
+    // (someone on a free month from a code doesn't get the lock-in: their own offer comes when the month ends)
+    const onCode = (() => { const e = ent(); return !!e && ts(e.promo_until) > now(); })();
+    const lock = paid() && onFreePro() && !onCode && yi.kind === "school" && !!yi.freeEnd && yi.freeEnd > yi.windowEnd;
+    if (paid() && !lock) return;
+    // on free Pro (a campus card's month, the free weeks), not straight after the gift: the lock-in only in the window's last 7 days
+    if (lock && yi.windowEnd - Date.now() > 7 * 864e5) return;
+    if (Date.now() - (Number(localStorage.getItem("studyboard:proShownAt")) || 0) < 864e5) return;
+    let exam = false; try { exam = !!(window.SBEXAM && SBEXAM.current && SBEXAM.current()); } catch (e) {}
+    if (exam) return;
+    const busy = dlg.open || document.querySelector("dialog[open]") || document.getElementById("qod") || (window.SBOB && SBOB.pending());
+    if (busy) { if (++btsTries <= 20) btsTimer = setTimeout(btsTry, 30000); return; }
+    state.settings = Object.assign({}, state.settings, {btsSeen: key}); saveSettings();
+    const why = yi.kind === "code" ? `Just for you: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.` : `Back to school: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.`;
+    track("shown", why);
+    if (yi.kind === "code") {
+      // a thank-you after a free month (a campus card's code, or an invite reward): its own words, not a semester sale
+      qodPop(`<div class="qod-eyebrow">Just for You</div><h2 id="qodT">Thanks for Trying Pro</h2>
+      <p class="qod-q" style="font-size:1.05rem">Your free month is over. Keep Pro for <s class="bts-was">${esc(yi.regular)}</s> ${esc(yi.price)} for your first year.</p>
+      <p class="mini">This price is yours until ${esc(yi.until)}. Then ${esc(yi.regular)} a year, cancel any time. Everything you made stays, and the planner stays free.</p>
+      <div class="qod-foot"><button type="button" class="btn" data-qod-close>Not Now</button><button type="button" class="btn primary" data-qod-close data-act="plan-open" data-reason="${esc(why)}">Keep Pro for ${esc(yi.price)}</button></div>`, "reward bts-pop qod-plain");
+      return;
+    }
+    qodPop(`<div class="qod-eyebrow">Back to School</div><h2 id="qodT">${lock ? `Lock In Your First Year for ${esc(yi.price)}` : `Your First Year of Pro for ${esc(yi.price)}`}</h2>
+      <p class="qod-q" style="font-size:1.05rem"><s class="bts-was">${esc(yi.regular)}</s> ${esc(yi.price)} for your first year, until ${esc(yi.until)}.</p>
+      ${lock ? `<p class="mini"><b>Your free Pro keeps going.</b> Lock in the price now, and you're first charged on ${esc(yi.chargeOn)}, when your free Pro ends.</p>` : ""}
+      <ul class="bts-list"><li>Built-in AI, nothing to set up</li><li>Exam Day Forecast, Quiz Me and Teach It Back for every exam</li><li>Edit PDFs and record every lecture</li><li>Every theme and style</li></ul>
+      <p class="mini">Then ${esc(yi.regular)} a year. Cancel any time. Everything you have on Free stays free.</p>
+      <div class="qod-foot"><button type="button" class="btn" data-qod-close>Not Now</button><button type="button" class="btn primary" data-qod-close data-act="plan-open" data-reason="${esc(why)}">See the Offer</button></div>`, "reward bts-pop qod-plain");
   }
   // The sign-in finished loading and nobody is signed in: forget the account from last time, and that it had Pro, at once
   hook("auth-none", () => {
@@ -29576,7 +29910,7 @@ window.__sbPlanObj = () => PLAN;
   function statusLine(){
     const e = ent();
     if (!paywall()) return {title: "Everything Is Unlocked Right Now", sub: "Studyboard is in early access, so every theme and feature is yours to use. Pro will add the extras below later."};
-    if (!paid()) return {title: "You're on the Free Plan", sub: "The whole planner is free, forever. Pro adds room to grow and every style in the shop."};
+    if (!paid()) return {title: "You're on the Free Plan", sub: "The whole planner is free, forever. Pro adds built-in AI, exam tools, PDF and lecture tools, and every style in the shop."};
     const THANKS = "You're on Pro. Thank you for supporting Studyboard!";
     if (!e) return {title: THANKS, sub: ""};
     if (e.plan === "lifetime") return {title: THANKS, sub: e.source === "lifetime" ? "Pro was granted to your account for good." : "Pro is yours for good."};
@@ -29597,33 +29931,81 @@ window.__sbPlanObj = () => PLAN;
   // (see PRO-PLANS-GUIDE.md)
   const qPrice = () => route() === "store" ? cfg.prices.storeQuarterly : cfg.prices.quarterly;
   const quarterlyOn = () => typeof qPrice() === "string" && !!qPrice();
-  const cardTrialOk = () => { const e = ent(); return +cfg.prices.checkoutTrialDays > 0 && !(e && (e.trial_until || e.source === "stripe" || e.external_id)); };
+  const cardTrialOk = () => { const e = ent(); return +cfg.prices.checkoutTrialDays > 0 && !(e && (e.trial_until || e.source === "stripe" || e.paidBefore)); };
   const trialDaysShown = () => route() === "store" ? +(cfg.prices.storeTrialDays != null ? cfg.prices.storeTrialDays : cfg.prices.trialDays) || 0 : cardTrialOk() ? +cfg.prices.checkoutTrialDays : 0;
+  /* Back to school: the yearly plan's first year at a lower price (prices.yearlyIntro, e.g. "$39.99"; the regular price,
+     prices.yearly, renews), during the windows in prices.yearlyIntroWindows (["08-25..09-25", "01-05..02-05"]: month-day, both
+     days included, by the UTC date). Anyone can take it then, on the website checkout; create-checkout checks the same windows
+     the same way before it adds the Stripe coupon (STRIPE_COUPON_YEARLY_INTRO), so what's shown is what's charged. The store
+     apps show the regular price. Returns {price, until (e.g. "Sep 25")} or null. */
+  function introWindow(now){
+    const w = cfg.prices.yearlyIntroWindows; if (!Array.isArray(w)) return null;
+    const d = new Date(now == null ? Date.now() : now), y = d.getUTCFullYear(), md = String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
+    for (const x of w) {
+      const m = /^(\d\d-\d\d)\.\.(\d\d-\d\d)$/.exec(String(x || "")); if (!m) continue;
+      const inside = m[1] <= m[2] ? md >= m[1] && md <= m[2] : md >= m[1] || md <= m[2];   // a window may run over New Year
+      if (inside) return {end: `${m[1] <= m[2] || md < m[1] ? y : y + 1}-${m[2]}`};
+    }
+    return null;
+  }
+  // On free Pro (the free weeks, a code such as a campus card's free month, or a grant) that runs 48 hours or more: taking the
+  // back-to-school offer then is charged only when it ends (create-checkout lockIn, the same rule). Returns that moment, or 0.
+  const onFreePro = () => { const e = ent(); return !!e && !e.codeForever && (trialing(e) || (e.source === "promo" && !!e.pro_until)); };
+  const freeUntil = () => {
+    if (!onFreePro()) return 0;
+    const e = ent(), t = trialing(e) ? ts(e.trial_until) : ts(e.pro_until);
+    return t > now() + 48 * 3600e3 && t < now() + 700 * 864e5 ? t : 0;
+  };
+  const dayOf = t => new Date(t).toLocaleDateString(undefined, {month: "short", day: "numeric"});
+  // On the two free weeks, any plan taken on the website starts now and is first charged when they end (create-checkout welcomeEnd)
+  const welcomeCharge = () => { const e = ent(); return e && e.source === "welcome" && trialing(e) && route() !== "store" ? freeUntil() : 0; };
+  /* Just for you: after a free month from a code (a campus card) or an invite reward ends (promo_until, in the past), the same
+     first-year price for prices.codeOfferDays days (14), whatever the date: a thank-you for trying Pro, not a semester sale.
+     create-checkout checks the same promo_until the same way. Returns the offer's end (ms), or 0. */
+  const codeOfferEnd = () => {
+    const days = Number(cfg.prices.codeOfferDays) || 0, e = ent(); if (!(days > 0) || !e || e.promo_lifetime) return 0;
+    const pu = ts(e.promo_until), end = pu + days * 864e5;
+    return pu && now() >= pu && now() <= end ? end : 0;
+  };
+  // the first-year offer open now: kind "code" (just for you; it wins when both are open) or "school" (back to school)
+  const yearlyIntro = () => {
+    const pi = cfg.prices.yearlyIntro, a = price(pi), b = price(cfg.prices.yearly);
+    if (route() === "store" || typeof pi !== "string" || !pi || !a || !b || a >= b) return null;
+    const w = introWindow(), ce = codeOfferEnd(); if (!w && !ce) return null;
+    const we = w ? Date.parse(w.end + "T23:59:59Z") : 0, endsAt = Math.max(we, ce), fu = w ? freeUntil() : 0;
+    return {price: pi, regular: cfg.prices.yearly, kind: ce ? "code" : "school", chargeOn: fu ? dayOf(fu) : "", endsAt, windowEnd: we, freeEnd: fu, codeKey: ce ? String(ent().promo_until) : "",
+      until: new Date(endsAt).toLocaleDateString(undefined, {month: "short", day: "numeric", timeZone: ce && ce >= we ? undefined : "UTC"})};
+  };
   function renewalText(pr, trial){
-    const store = route() === "store", t = trialDaysShown();
-    const head = `Studyboard Pro is an auto-renewing subscription: ${pr.monthly} per month${quarterlyOn() ? `, ${qPrice()} every 3 months` : ""} or ${pr.yearly} per year${t ? `, after a ${t}-day free trial` : ""}.`;
+    const store = route() === "store", t = trialDaysShown(), yi = yearlyIntro();
+    const wc = welcomeCharge(), wcLine = wc && !(yi && yi.chargeOn) ? ` You're first charged on ${dayOf(wc)}, when your free weeks end.` : "";
+    const head = `Studyboard Pro is an auto-renewing subscription: ${pr.monthly} per month${quarterlyOn() ? `, ${qPrice()} every 3 months` : ""} or ${yi ? `${yi.price} for the first year (${yi.kind === "code" ? "your offer" : "the back-to-school price"}, until ${yi.until}${yi.chargeOn ? `; first charged on ${yi.chargeOn}, when your free Pro ends` : ""}), then ${pr.yearly} per year` : `${pr.yearly} per year`}${t ? `, after a ${t}-day free trial` : ""}.`;
     // in the iPhone app for a United States account: the checkout is on the website, said before they tap
     const outside = !store && nativeStore() ? "You'll check out securely on the Studyboard website, and Pro turns on here by itself. " : "";
     const plus = plusOn() ? ` Studyboard Plus is an auto-renewing subscription: ${plusPrice()} per month.` : "";
-    return `<p class="plan-fine mini plan-legal" id="planLegal">${esc(outside + head + plus)} ${esc(store ? (onAndroid() ? GOOGLE_RENEW : APPLE_RENEW) : t ? WEB_RENEW : WEB_RENEW_NOTRIAL)} <button type="button" class="link-btn" data-act="legal-terms">Terms of Use</button> · <button type="button" class="link-btn" data-act="legal-privacy">Privacy Policy</button></p>`;
+    return `<p class="plan-fine mini plan-legal" id="planLegal">${esc(outside + head + wcLine + plus)} ${esc(store ? (onAndroid() ? GOOGLE_RENEW : APPLE_RENEW) : t ? WEB_RENEW : WEB_RENEW_NOTRIAL)} <button type="button" class="link-btn" data-act="legal-terms">Terms of Use</button> · <button type="button" class="link-btn" data-act="legal-privacy">Privacy Policy</button></p>`;
   }
   function priceButtons(){
     if (regionOff()) return `<p class="plan-fine mini">${esc(REGION_OFF_MSG)}</p>`;
     if (nativeBuyOff()) return `<p class="plan-fine mini">Buying Pro in the app isn't available in this build yet.</p>`;
-    const pr = cfg.prices, m = price(pr.monthly), y = price(pr.yearly), qm = quarterlyOn() ? price(qPrice()) : null;
+    const pr = cfg.prices, yi = yearlyIntro(), m = price(pr.monthly), y = price(yi ? yi.price : pr.yearly), qm = quarterlyOn() ? price(qPrice()) : null;
     const save = m && y && y < m * 12 ? Math.round((1 - y / (m * 12)) * 100) : 0;
     const per = (amt, months, s) => amt ? `${String(s).replace(/[\d.,]+/, (amt / months).toFixed(2))} a month` : "";
     const trial = trialDaysShown() ? `${trialDaysShown()}-Day Free Trial` : "";
     // one plan is picked from the start (Yearly, the best value), and one clear button buys it; tapping a tile only picks it
     const ids = ["monthly"].concat(qm ? ["quarterly"] : [], ["yearly"]), pick = ids.includes(P.pick) ? P.pick : "yearly";
-    const NAME = {monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly"}, AMT = {monthly: pr.monthly, quarterly: qPrice(), yearly: pr.yearly};
+    const wc = welcomeCharge();
+    const NAME = {monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly"}, AMT = {monthly: pr.monthly, quarterly: qPrice(), yearly: yi ? `${yi.price} for the first year${yi.chargeOn ? `, charged ${yi.chargeOn}` : ""}` : pr.yearly};
     const tile = (id, cls, inner) => `<button type="button" class="plan-price${cls}" data-act="plan-pick" data-id="${id}" role="radio" aria-checked="${pick === id}">${inner}</button>`;
     return `<div class="plan-prices${qm ? " three" : ""}" role="radiogroup" aria-label="Choose a plan">
         ${tile("monthly", "", `<span class="pp-name">Monthly</span><span class="pp-amt">${esc(pr.monthly)}<small> / month</small></span>${trial ? `<span class="pp-sub">${esc(trial)}</span>` : ""}`)}
         ${qm ? tile("quarterly", "", `<span class="pp-name">Quarterly</span><span class="pp-amt">${esc(qPrice())}<small> / 3 months</small></span><span class="pp-sub">${esc(["Renews every 3 months", trial, "About " + per(qm, 3, qPrice())].filter(Boolean).join(" · "))}</span>`) : ""}
-        ${tile("yearly", " best", `${save ? `<span class="pp-flag">Save ${save}%</span>` : ""}<span class="pp-name">Yearly</span><span class="pp-amt">${esc(pr.yearly)}<small> / year</small></span><span class="pp-sub">${esc([trial, y && "Just " + per(y, 12, pr.yearly)].filter(Boolean).join(" · "))}</span>`)}
+        ${tile("yearly", " best", yi
+          ? `<span class="pp-flag">${yi.kind === "code" ? "Just for You" : "Back to School"}</span><span class="pp-name">Yearly</span><span class="pp-was"><s aria-label="Regular price ${esc(pr.yearly)} a year">${esc(pr.yearly)}</s> First year, until ${esc(yi.until)}</span><span class="pp-amt">${esc(yi.price)}<small> / first year</small></span><span class="pp-sub">${esc([yi.chargeOn ? `Nothing to pay until ${yi.chargeOn}, when your free Pro ends` : trial, "Just " + per(y, 12, yi.price), `then ${pr.yearly} a year`].filter(Boolean).join(" · "))}</span>`
+          : `${save ? `<span class="pp-flag">Save ${save}%</span>` : ""}<span class="pp-name">Yearly</span><span class="pp-amt">${esc(pr.yearly)}<small> / year</small></span><span class="pp-sub">${esc([trial, y && "Just " + per(y, 12, pr.yearly)].filter(Boolean).join(" · "))}</span>`)}
       </div>
-      <button type="button" class="btn primary plan-go" data-act="plan-buy" data-id="${pick}">${trial ? "Start Free Trial" : "Get Pro"} · ${esc(NAME[pick])}, ${esc(AMT[pick])}</button>
+      <button type="button" class="btn primary plan-go" data-act="plan-buy" data-id="${pick}">${trial ? "Start Free Trial" : "Get Pro"} · ${esc(NAME[pick])}, ${esc(AMT[pick])}${wc && !(yi && yi.chargeOn) ? `, charged ${esc(dayOf(wc))}` : ""}</button>
+      ${wc && !(yi && yi.chargeOn) ? `<p class="plan-fine mini plan-keep"><b>Your free weeks keep going.</b> Nothing to pay until ${esc(dayOf(wc))}, when they end. Cancel before then and you're never charged.</p>` : ""}
       <p class="plan-fine mini">${trial ? `Try Pro free for ${trialDaysShown()} days. Cancel any time before it ends and you won't be charged.` : "Cancel any time. You keep Pro until the end of the time you paid for."}${cfg.app_trial && sbUser && !(ent() && ent().trial_until) ? ` <button type="button" class="link-btn" data-act="plan-trial">Try It Without a Card</button>` : ""}${sbUser ? ` <button type="button" class="link-btn" data-act="plan-devices">Your Devices</button>` : ""}</p>
       ${plusOfferHtml()}
       ${renewalText(pr, trial)}`;
@@ -29652,16 +30034,16 @@ window.__sbPlanObj = () => PLAN;
         ${window.SBEARLY ? SBEARLY.sheetHtml() : ""}
         ${pro ? `<div class="plan-actions"><button type="button" class="btn primary" data-act="plan-manage">Manage Plan</button>${cancelable() ? `<button type="button" class="btn" data-act="plan-cancel">Cancel Subscription</button>` : ""}<button type="button" class="btn" data-act="plan-devices">Your Devices</button></div>${usageHtml}` : ""}
         ${noAcct ? `<div class="plan-gift"><span class="plan-gift-ic" aria-hidden="true">🎁</span><span><b>Create a Free Account to Get Two Weeks of Pro</b><span class="mini">Every Pro theme and feature for 14 days (Studyboard AI Pro comes with a paid plan). No card needed, and everything you make stays when the two weeks end.</span></span><button type="button" class="btn primary" data-act="plan-signup">Create a Free Account</button></div>` : ""}
+        ${!pro && window.SBPRO && SBPRO.reasonsHtml ? SBPRO.reasonsHtml() : ""}
         ${paywall() ? `<p class="plan-state mini" role="status"><b>Plan:</b> ${esc(planLabel())}</p>` : ""}
         ${paywall() && !pro ? priceButtons() + webAltHtml() : ""}
         ${paywall() && pro && plusNow() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">You're on Studyboard Plus, which doesn't include Studyboard AI Pro. Switch to a Pro plan in Manage Plan to add it; the change is prorated.</p><p><button type="button" class="btn small" data-act="plan-manage">Switch to Pro</button></p></div>` : ""}
-        ${paywall() && pro && !aiIncluded() && !plusNow() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">${esc(trialing(ent()) && (ent() || {}).source === "welcome" ? "Studyboard AI Pro isn't part of the free weeks. Subscribe to Pro to get it now." : "Your Pro was granted, so it doesn't include Studyboard AI Pro. Subscribe to Pro to add it. You keep everything you have now.")}</p></div>${priceButtons()}${webAltHtml()}` : ""}
-        <div class="plan-compare" role="table" aria-label="Free and Pro">
+        ${paywall() && pro && !aiIncluded() && !plusNow() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">${esc(trialing(ent()) && (ent() || {}).source === "welcome" ? (typeof aiProTrial === "function" && aiProTrial() ? "Your free weeks include a little Studyboard AI Pro each day. Subscribe to Pro for much more, every day." : "Studyboard AI Pro isn't part of the free weeks. Subscribe to Pro to get it now.") : "Your Pro was granted, so it doesn't include Studyboard AI Pro. Subscribe to Pro to add it. You keep everything you have now.")}</p></div>${priceButtons()}${webAltHtml()}` : ""}
+        <p class="plan-free mini">${IC.check}<span>Always free: Board, Due Dates, Schedule, Focus, notes (with photos), flashcards, grades, reminders, PDF reading and highlights, Term Recap, Brightspace, Canvas and Blackboard sync, and AI with your own key.</span></p>
+        ${(cmp => window.SBPRO ? SBPRO.sheetHtml(pro || !paywall(), cmp) : cmp)(`<div class="plan-compare" role="table" aria-label="Free and Pro">
           <div class="pc-row pc-head" role="row"><span role="columnheader"></span><span role="columnheader">Free</span><span role="columnheader" class="pc-pro">${PRO_BADGE}</span></div>
           ${rows.map(([k, f, p]) => `<div class="pc-row" role="row"><span role="rowheader">${esc(k)}</span><span role="cell">${esc(f)}</span><span role="cell" class="pc-pro">${esc(p)}</span></div>`).join("")}
-        </div>
-        ${window.SBPRO ? SBPRO.sheetHtml(pro || !paywall()) : ""}
-        <p class="plan-free mini">${IC.check}<span>Always free: Board, Due Dates, Schedule, Focus, notes, flashcards, grades, reminders, Brightspace, Canvas and Blackboard sync, and AI with your own key.</span></p>
+        </div>`)}
         ${pro ? "" : usageHtml}
       </div>
       <div class="sheet-foot">${paywall() && !nativeBuyOff() ? `<button type="button" class="btn" data-act="plan-restore">Restore Purchases</button>` : ""}${paywall() && sbUser && !inPreview() ? `<button type="button" class="btn" data-act="plan-code">Redeem a Code</button>` : ""}${paywall() && !pro && P.awaiting ? `<button type="button" class="btn" data-act="plan-refresh">I've Purchased: Refresh</button>` : ""}${!paywall() && sbUser ? `<button type="button" class="btn" data-act="plan-devices">Your Devices</button>` : ""}<span class="spacer"></span><button type="button" class="btn ${pro || !paywall() ? "primary" : ""}" data-act="close">${pro || !paywall() ? "Done" : "Maybe Later"}</button></div></div>`);
@@ -29739,7 +30121,10 @@ window.__sbPlanObj = () => PLAN;
         const box = el.closest(".plan-sheet") || dlg;
         box.querySelectorAll('[data-act="plan-pick"]').forEach(b => b.setAttribute("aria-checked", String(b.dataset.id === id)));
         const go = box.querySelector(".plan-go"), name = el.querySelector(".pp-name"), amt = el.querySelector(".pp-amt");
-        if (go) { go.dataset.id = id; go.textContent = go.textContent.replace(/·.*$/, `· ${name ? name.textContent : ""}, ${amt && amt.firstChild ? amt.firstChild.textContent : ""}`); }
+        // (with the charge's date when it waits: the free weeks, or a locked-in first year)
+        const yi = yearlyIntro(), wc = welcomeCharge(), when = id === "yearly" && yi && yi.chargeOn ? yi.chargeOn : wc ? dayOf(wc) : "";
+        const amtT = id === "yearly" && yi ? `${yi.price} for the first year` : amt && amt.firstChild ? amt.firstChild.textContent : "";
+        if (go) { go.dataset.id = id; go.textContent = go.textContent.replace(/·.*$/, `· ${name ? name.textContent : ""}, ${amtT}${when ? `, charged ${when}` : ""}`); }
         return true;
       }
       case "plan-buy-web": buyWebEU(); return true;
@@ -29782,13 +30167,13 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
-    limitNote, runsLeft, useRun, runsGone, FREE_RUNS, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
     fmtMB
   };
-  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
+  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, useRun, backToSchool: () => btsTry(), trialEnded: () => { endTries = 0; trialEndPop(); }, refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
 })();
 
 
@@ -30115,7 +30500,7 @@ const SCN20 = (() => {
   const lilies = (W, H, n, d) => Array.from({length: n}, (_, i) => { const left = i % 2 === 0;
     return {shape: i % 3 === 1 ? "lilylotus" : "lilypad", c: fxPick(d ? ["#3F7E4C", "#4A8A50"] : ["#5DA05A", "#6FAE60", "#4E9452"]), x: left ? fxR(0.03, 0.22) * W : fxR(0.78, 0.97) * W, y: fxR(0.12, 0.92) * H, vx: fxR(-0.12, 0.12), vy: fxR(-0.08, 0.08), g: 0, z: 2,
       size: fxR(14, 20), rot: fxR(0, 6.3), vr: fxR(-0.003, 0.003), sway: 0, tw: true, life: 250, delay: Math.floor(fxR(0, 20))}; });
-  const koiRipples = (g, f, W, H, d) => { const m = Math.min(W, H); g.lineWidth = Math.max(1.2, m / 400); koiRip.forEach(r => { const a = (f - r.t0) / 100; if (a <= 0 || a >= 1) return;
+  const koiRipples = (g, f, W, H, d) => { const m = Math.min(W, H); g.lineWidth = Math.max(1.2, m / 400); koiRip.forEach(r => { fxOnce(r, f - r.t0, "plop", {x: r.x / W}); const a = (f - r.t0) / 100; if (a <= 0 || a >= 1) return;
     for (let j = 0; j < 3; j++) { const rr = r.r * (a - j * 0.16); if (rr <= 2) continue; g.strokeStyle = d ? `rgba(200,240,232,${(1 - a) * 0.4 * (1 - j * 0.28)})` : `rgba(40,120,112,${(1 - a) * 0.34 * (1 - j * 0.28)})`; g.beginPath(); g.ellipse(r.x, r.y, rr, rr * 0.82, 0, 0, 6.3); g.stroke(); } }); };
   // the shower: slanted streaks, little splash rings along the bottom, then a rainbow
   const rainFall = (W, H, n, cols) => Array.from({length: n}, () => { const z = fxR(0.6, 1.12), sp = fxR(10, 14) * z;
@@ -30681,7 +31066,7 @@ var MAJ_THEMES = [];
         // the older part of the trace is dimmer, the fresh part near the head is bright
         const seg = (xa, xb, al, lw, sb) => { if (xb <= xa) return; g.globalAlpha = a * al; g.lineWidth = lw; g.shadowBlur = sb; g.beginPath(); g.moveTo(xa, Y(xa)); for (let x = xa + 2; x <= xb; x += 2) g.lineTo(x, Y(x)); g.lineTo(xb, Y(xb)); g.stroke(); };
         const tail = W * 0.28; seg(0, xe - tail, 0.4, 2.2, 0); seg(Math.max(0, xe - tail - 2), xe, 0.95, 2.8, 12);
-        for (let k = 0; (k + 0.8) * beat < W; k++) { const x = (k + 0.8) * beat, t = f - x / W * 120; if (t < 0 || t > 46) continue; g.shadowBlur = 0; g.globalAlpha = a * 0.45 * (1 - t / 46); g.lineWidth = 2; g.beginPath(); g.arc(x, y0 - amp, 6 + t * 1.3, 0, 7); g.stroke(); }
+        for (let k = 0; (k + 0.8) * beat < W; k++) { const x = (k + 0.8) * beat, t = f - x / W * 120; fxOnce("beat" + k, t, "beep", {x: x / W}); if (t < 0 || t > 46) continue; g.shadowBlur = 0; g.globalAlpha = a * 0.45 * (1 - t / 46); g.lineWidth = 2; g.beginPath(); g.arc(x, y0 - amp, 6 + t * 1.3, 0, 7); g.stroke(); }
         if (f < 128) { g.shadowBlur = 16; g.globalAlpha = a * (1 - fxEase((f - 110) / 16)); g.fillStyle = "#FFFFFF"; g.beginPath(); g.arc(xe, Y(xe), 4.5, 0, 7); g.fill(); } }},
     tag: "A cozy nurses' station by a big window, with a desk lamp, a warm mug and a glowing heartbeat line"
   });
@@ -30749,7 +31134,7 @@ var MAJ_THEMES = [];
         const a = fxEase(f / 14) * (1 - fxEase((f - 180) / 60)); if (a <= 0.01) return;
         const ph = W < H, R0 = Math.min(W, H) * (ph ? 0.1 : 0.075), C = ph ? [[0.26, 0.42, 0, 0.5], [0.72, 0.6, 14, -0.4], [0.32, 0.8, 26, 1.2], [0.76, 0.86, 8, 0.2]] : [[0.16, 0.5, 0, 0.5], [0.84, 0.44, 14, -0.4], [0.36, 0.78, 26, 1.2], [0.66, 0.8, 8, 0.2], [0.08, 0.86, 34, -1]];
         const cols = d ? ["#5CF2C4", "#FF7AC6", "#8AD8FF"] : ["#4FA86E", "#D9708F", "#4E92C4"];
-        C.forEach(([cx, cy, t0, ang], i) => { const t = f - t0; if (t <= 0) return; const col = cols[i % 3], grow = 1 - Math.pow(1 - Math.min(1, t / 30), 3), e = fxEase((t - 40) / 70), R = R0 * (0.5 + 0.5 * grow) * (1 - 0.22 * e), s = R0 * (0.95 * e + 0.55 * fxEase((t - 105) / 90)), ux = Math.cos(ang), uy = Math.sin(ang), X = cx * W + ux * Math.sin(t / 50) * 4, Y = cy * H + uy * Math.cos(t / 60) * 4;
+        C.forEach(([cx, cy, t0, ang], i) => { const t = f - t0; fxOnce("cell" + i, t - 104, "bloop", {x: cx / W, i}); if (t <= 0) return; const col = cols[i % 3], grow = 1 - Math.pow(1 - Math.min(1, t / 30), 3), e = fxEase((t - 40) / 70), R = R0 * (0.5 + 0.5 * grow) * (1 - 0.22 * e), s = R0 * (0.95 * e + 0.55 * fxEase((t - 105) / 90)), ux = Math.cos(ang), uy = Math.sin(ang), X = cx * W + ux * Math.sin(t / 50) * 4, Y = cy * H + uy * Math.cos(t / 60) * 4;
           // one outline around both halves while they pinch apart (the waist closes completely, then the two cells drift apart)
           const body = new Path2D(); body.arc(X - ux * s, Y - uy * s, R, 0, 7); body.moveTo(X + ux * s + R, Y + uy * s); body.arc(X + ux * s, Y + uy * s, R, 0, 7); const waist = R * 0.8 * (1 - e) * (1 - e); if (s > 1 && waist > 0.6) { body.moveTo(X + R * 0.8, Y); body.ellipse(X, Y, Math.min(s, R), waist, ang, 0, 7); }
           g.globalAlpha = a * 0.85; g.strokeStyle = col; g.lineWidth = 5; g.stroke(body); g.globalCompositeOperation = "destination-out"; g.fill(body); g.globalCompositeOperation = "source-over";
@@ -30805,7 +31190,7 @@ var MAJ_THEMES = [];
         const a = 1 - fxEase((f - 175) / 60); if (a <= 0.01) return;
         const line = d ? "#5FE6D2" : "#1F8A6E", hot = d ? "#E8FFFB" : "#FFFFFF", glo = d ? "#5FE6D2" : "#2FA88A";
         g.lineCap = g.lineJoin = "round";
-        csT.forEach(t => { const p = fxEase((f - t.t0) / t.dur); if (p <= 0) return; const D = p * t.L; let k = 1; while (k < t.pts.length - 1 && t.cum[k] < D) k++;
+        csT.forEach((t, j) => { fxOnce(t, f - t.t0 - t.dur, "blip", {x: t.pts[t.pts.length - 1][0] / W, i: j}); const p = fxEase((f - t.t0) / t.dur); if (p <= 0) return; const D = p * t.L; let k = 1; while (k < t.pts.length - 1 && t.cum[k] < D) k++;
           const [ax, ay] = t.pts[k - 1], [bx, by] = t.pts[k], u = Math.min(1, (D - t.cum[k - 1]) / Math.max(1, t.cum[k] - t.cum[k - 1])), hx = ax + (bx - ax) * u, hy = ay + (by - ay) * u;
           g.globalAlpha = a * (d ? 0.7 : 0.6); g.strokeStyle = line; g.lineWidth = 2.4; g.shadowBlur = d ? 8 : 0; g.shadowColor = glo; g.beginPath(); g.moveTo(t.pts[0][0], t.pts[0][1]); for (let j = 1; j < k; j++) g.lineTo(t.pts[j][0], t.pts[j][1]); g.lineTo(hx, hy); g.stroke();
           // little via dots at each corner the trace has passed
@@ -31372,7 +31757,7 @@ var MAJ_THEMES = [];
       draw: (g, f, W, H, d) => {
         const a = 1 - fxEase((f - 175) / 60); if (a <= 0.01) return;
         const pen = d ? "rgba(225,238,255,.85)" : "rgba(40,56,84,.8)"; g.lineCap = g.lineJoin = "round";
-        scB.forEach(b => { const t = f - b.t0; if (t <= 0) return; const x0 = b.x, x1 = b.x + b.w, top = H - b.h, rh = b.roof === 1 ? b.w * 0.35 : b.roof === 2 ? b.w * 0.25 : 0;
+        scB.forEach(b => { const t = f - b.t0; fxOnce(b, t, "pencil", {x: (b.x + b.w / 2) / W}); if (t <= 0) return; const x0 = b.x, x1 = b.x + b.w, top = H - b.h, rh = b.roof === 1 ? b.w * 0.35 : b.roof === 2 ? b.w * 0.25 : 0;
           const pts = [[x0, H + 2], [x0, top], ...(b.roof === 1 ? [[(x0 + x1) / 2, top - rh]] : b.roof === 2 ? [[x0 + b.w * 0.3, top], [x0 + b.w * 0.3, top - rh], [x0 + b.w * 0.7, top - rh], [x0 + b.w * 0.7, top]] : []), [x1, top], [x1, H + 2]];
           const wash = fxEase((t - 26) / 24); if (wash > 0) { g.globalAlpha = a * wash * (d ? 0.3 : 0.24); g.fillStyle = b.c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill();
             // windows
@@ -32095,7 +32480,7 @@ var MAJ_THEMES = [];
   // Greenhouse: seedlings sprout along the bottom, unfurl leaves and open a flower each, under a fine mist
   let GH = null;
   const ghDraw = (g, f, W, H, dk) => { if (!GH) return; const u = Math.min(W, H) / 100, lw = Math.max(2.4, 0.75 * u);
-    GH.forEach((s, i) => { const p = ease((f - s.t0) / 85); if (p <= 0) return; const sw = Math.sin(f * 0.03 + i) * s.h * 0.03, ex = s.x + s.lean + sw, ey = H - s.h, cx = s.x + s.lean * 0.15, cy = H - s.h * 0.5;
+    GH.forEach((s, i) => { fxOnce(s, f - s.t0 - 66, "bloom", {x: s.x / W, i}); const p = ease((f - s.t0) / 85); if (p <= 0) return; const sw = Math.sin(f * 0.03 + i) * s.h * 0.03, ex = s.x + s.lean + sw, ey = H - s.h, cx = s.x + s.lean * 0.15, cy = H - s.h * 0.5;
       const at = t => [(1 - t) * (1 - t) * s.x + 2 * (1 - t) * t * cx + t * t * ex, (1 - t) * (1 - t) * (H + 6) + 2 * (1 - t) * t * cy + t * t * ey];
       g.strokeStyle = dk ? "#5FB07A" : "#3E8A4E"; g.lineWidth = lw; g.lineCap = "round"; g.beginPath(); for (let k = 0; k <= 24; k++) { const q = at(k / 24 * p); k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); } g.stroke();
       [0.3, 0.5, 0.68, 0.84].forEach((t, j) => { const ls = ease((p - t) / 0.16); if (ls <= 0) return; const q = at(t), q2 = at(t + 0.02), ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]), side = (j + s.side) % 2 ? 1 : -1;
@@ -32166,7 +32551,7 @@ var MAJ_THEMES = [];
     // sparks spiral up on short glowing trails and cool from white-yellow to red
     const SP = dk ? ["#FFFBE0", "#FFD04A", "#FF8A22", "#E0401A", "#80220E"] : ["#FFD24A", "#FFA22A", "#F0641E", "#C8341A", "#8A2A14"];
     g.lineCap = "round"; const pos = (s, a) => [cx + s.x * S + s.dr * a + s.r * S * Math.min(1, a / 26) * Math.sin(s.w * a + s.ph), by - S * 0.45 - s.v * a * (1 - a / (2.8 * s.life))];
-    for (const s of CF.S) { const a = f - s.t0; if (a <= 0 || a > s.life) continue; const q = a / s.life, al = ease(a / 5) * (1 - q * q), col = ramp(SP, q * 0.95), sz = s.sz * (1 - 0.5 * q);
+    for (const s of CF.S) { const a = f - s.t0; fxOnce(s, a, "crackle", {x: 0.5 + s.x, v: 0.7, gap: 0.1}); if (a <= 0 || a > s.life) continue; const q = a / s.life, al = ease(a / 5) * (1 - q * q), col = ramp(SP, q * 0.95), sz = s.sz * (1 - 0.5 * q);
       g.strokeStyle = col; let p0 = pos(s, a); for (let j = 1; j <= 5; j++) { const p1 = pos(s, Math.max(0, a - j * 1.8)); g.globalAlpha = al * (1 - j / 6); g.lineWidth = sz * (1.05 - j * 0.15); g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke(); p0 = p1; }
       const h = pos(s, a); g.globalAlpha = al * (dk ? 0.22 : 0.14); g.fillStyle = col; g.beginPath(); g.arc(h[0], h[1], sz * 1.6, 0, 6.3); g.fill(); g.globalAlpha = al; g.fillStyle = q < 0.3 ? SP[0] : col; g.beginPath(); g.arc(h[0], h[1], sz * 0.75, 0, 6.3); g.fill(); }
     // a faint warm wisp above the tips
@@ -32391,7 +32776,7 @@ var MAJ_THEMES = [];
   let LAMPS = null, MOONC = null;
   const crescent = (R, dk) => { const key = R + "|" + dk; if (MOONC && MOONC.key === key) return MOONC.c; const c = document.createElement("canvas"), S = Math.ceil(R * 2 + 60); c.width = c.height = S; const x = c.getContext("2d"); x.translate(S / 2, S / 2); x.shadowBlur = 28; x.shadowColor = dk ? "rgba(255,230,150,.8)" : "rgba(230,160,40,.6)"; x.fillStyle = dk ? "#FFF0C0" : "#F2C24A"; x.beginPath(); x.arc(0, 0, R, 0, 6.3); x.fill(); x.shadowBlur = 0; x.globalCompositeOperation = "destination-out"; x.beginPath(); x.arc(R * 0.42, -R * 0.24, R * 0.86, 0, 6.3); x.fill(); MOONC = {key, c}; return c; };
   const lampDraw = (g, f, W, H, dk) => { const R = Math.round(Math.min(W, H) * 0.09), mc = crescent(R, dk), ma = ease((f - 10) / 50); g.globalAlpha = ma; g.drawImage(mc, W * 0.82 - mc.width / 2, H * 0.16 - mc.width / 2 + (1 - ma) * 20); g.globalAlpha = 1; if (!LAMPS) return;
-    LAMPS.forEach(l => { const p = ease((f - l.d) / 55); if (p <= 0) return; const len = l.len * p, sw = Math.sin(f * 0.045 + l.ph) * 0.14 * (1 - 0.4 * p), ex = l.x + Math.sin(sw) * len, ey = Math.cos(sw) * len;
+    LAMPS.forEach(l => { fxOnce(l, f - l.d - 50, "lamp", {x: l.x / W}); const p = ease((f - l.d) / 55); if (p <= 0) return; const len = l.len * p, sw = Math.sin(f * 0.045 + l.ph) * 0.14 * (1 - 0.4 * p), ex = l.x + Math.sin(sw) * len, ey = Math.cos(sw) * len;
       g.strokeStyle = dk ? "rgba(240,200,120,.7)" : "rgba(140,100,40,.7)"; g.lineWidth = 1.4; g.beginPath(); g.moveTo(l.x, 0); g.lineTo(ex, ey); g.stroke();
       if (dk) { const gr = g.createRadialGradient(ex, ey + l.w * 0.55, 0, ex, ey + l.w * 0.55, l.w * 1.3); gr.addColorStop(0, "rgba(255,210,120,.35)"); gr.addColorStop(1, "rgba(255,210,120,0)"); g.fillStyle = gr; g.fillRect(ex - l.w * 1.3, ey - l.w * 0.75, l.w * 2.6, l.w * 2.6); }
       hang(g, l.spr, ex, ey, l.w, sw, -13); }); };
@@ -32607,7 +32992,7 @@ var MAJ_THEMES = [];
     g.fillStyle = d ? "#5A3E4C" : "#4A3036"; g.beginPath(); for (const v of vis) { const {s, x, y, w1, nx, ny} = v, a = s.w0 / 2, b = w1 / 2; g.moveTo(s.x0 + nx * a, s.y0 + ny * a); g.lineTo(x + nx * b, y + ny * b); g.lineTo(x - nx * b, y - ny * b); g.lineTo(s.x0 - nx * a, s.y0 - ny * a); g.closePath(); g.moveTo(x + b, y); g.arc(x, y, b, 0, 6.3); g.moveTo(s.x0 + a, s.y0); g.arc(s.x0, s.y0, a, 0, 6.3); } g.fill("nonzero");
     g.strokeStyle = d ? "#7A5A6A" : "#6E5050"; for (const v of vis) { const {s, x, y, w1} = v; if (w1 < 3) continue; g.lineWidth = w1 * 0.22; g.beginPath(); g.moveTo(s.x0, s.y0 - s.w0 * 0.24); g.lineTo(x, y - w1 * 0.24); g.stroke(); }
     const pi = petalImg(d), ei = eyeImg(d);
-    for (const b of buds) { const sw0 = ez((f - b.t + 4) / 12); if (sw0 <= 0) continue; const o = ez((f - b.open) / 26), R = b.r;
+    for (const b of buds) { fxOnce(b, f - b.open, "bloom", {gap: 0.06}); const sw0 = ez((f - b.t + 4) / 12); if (sw0 <= 0) continue; const o = ez((f - b.open) / 26), R = b.r;
       g.strokeStyle = d ? "#6A4A5A" : "#5A3A3E"; g.lineWidth = Math.max(1.2, R * 0.12); g.beginPath(); g.moveTo(b.sx, b.sy); g.lineTo(b.sx + (b.x - b.sx) * sw0, b.sy + (b.y - b.sy) * sw0); g.stroke();
       g.save(); g.translate(b.x, b.y);
       if (o < 1) { const bs = R * (0.3 + 0.25 * ez((f - b.t) / 30) + 0.12 * ez((f - b.open + 14) / 14)) * sw0; g.globalAlpha = 1 - o; g.rotate(b.a + Math.PI / 2);
@@ -32671,7 +33056,7 @@ var MAJ_THEMES = [];
   // lanterns let down on chains from the top, swinging gently, each with a soft candle glow that wavers, then drawn back up
   let lamps = [];
   const lampDraw = (g, f, W, H, d) => { const sc = 1.6 * Math.max(0.8, Math.min(1.6, Math.sqrt(W * H) / 900)); g.lineCap = "round";
-    lamps.forEach(l => { const t = f - l.t0; if (t < 0) return; const e = t < 70 ? 1 - Math.pow(1 - t / 70, 3) * Math.cos(t / 70 * 3) : 1, up = fxEase((t - 175) / 70), L = l.L * (e - up * 0.9), a = fxEase(t / 10) * (1 - up);
+    lamps.forEach(l => { const t = f - l.t0; fxOnce(l, t - 37, "lantern", {x: l.x / W}); if (t < 0) return; const e = t < 70 ? 1 - Math.pow(1 - t / 70, 3) * Math.cos(t / 70 * 3) : 1, up = fxEase((t - 175) / 70), L = l.L * (e - up * 0.9), a = fxEase(t / 10) * (1 - up);
       if (a <= 0.01 || L <= 0) return; const th = Math.sin(t * 0.045 + l.ph) * 0.12 * (1 - t / 400), s = l.size * sc / 10, x = l.x + Math.sin(th) * L, y = Math.cos(th) * L;
       g.globalAlpha = a; g.strokeStyle = d ? "rgba(232,184,96,.7)" : "rgba(150,110,50,.75)"; g.lineWidth = Math.max(1, s * 0.45); g.setLineDash([s * 1.2, s * 0.6]); g.beginPath(); g.moveTo(l.x, -4); g.lineTo(x, y); g.stroke(); g.setLineDash([]);
       const spr = fxSprite("moroccolamp", l.c, 0, d), h = spr._half; g.save(); g.translate(x, y); g.rotate(-th); g.translate(0, 12.6 * s); const hl = fxSprite("puffsoft", "#FFC060", 0, d), hh = hl._half * s * 2.4; g.globalAlpha = a * (d ? 0.34 : 0.2) * (0.8 + 0.2 * Math.sin(f * 0.13 + l.ph * 3) * Math.sin(f * 0.071 + l.ph)); g.drawImage(hl, -hh, -hh * 0.9, 2 * hh, 2 * hh); g.globalAlpha = a; g.drawImage(spr, -h * s, -h * s, 2 * h * s, 2 * h * s); g.restore(); }); g.globalAlpha = 1; };
@@ -32825,7 +33210,7 @@ var MAJ_THEMES = [];
       const gs = g.createRadialGradient(-0.15, -0.2, 0, 0, 0, rs); gs.addColorStop(0, lerpC("#E8553A", "#D84428", bake)); gs.addColorStop(1, lerpC("#C2361F", "#A82C18", bake)); g.fillStyle = gs; g.fill();
       if (sp < 1) { g.strokeStyle = `rgba(255,150,120,${0.35 * (1 - sp)})`; g.lineWidth = 0.025; g.beginPath(); for (let i = 0; i < 40; i++) { const u = i / 40, a = u * 9, r = rs * u * 0.9; i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(0, 0); } g.stroke(); } g.restore();
       // mozzarella drops on and melts
-      for (const b of PZ.cheese) { const k = ez((f - b.t) / 11); if (k <= 0) continue; const m = (1.5 - 0.5 * k) * (1 + 0.16 * ez((f - b.t - 8) / 40)), r = b.r * m; g.globalAlpha = k; g.save(); g.translate(b.p[0], b.p[1] - (1 - k) * 0.25);
+      for (const b of PZ.cheese) { fxOnce(b, f - b.t - 11, "drop", {x: 0.5 + b.p[0] * 0.3, gap: 0.03}); const k = ez((f - b.t) / 11); if (k <= 0) continue; const m = (1.5 - 0.5 * k) * (1 + 0.16 * ez((f - b.t - 8) / 40)), r = b.r * m; g.globalAlpha = k; g.save(); g.translate(b.p[0], b.p[1] - (1 - k) * 0.25);
         const pt = i => { const v = b.n[i % 10], a = i / 10 * 6.283; return [Math.cos(a) * r * v, Math.sin(a) * r * v]; }; g.beginPath(); for (let i = 0; i <= 10; i++) { const [x0, y0] = pt(i), [x1, y1] = pt(i + 1), mx = (x0 + x1) / 2, my = (y0 + y1) / 2; i ? g.quadraticCurveTo(x0, y0, mx, my) : g.moveTo(mx, my); } g.closePath(); g.fillStyle = "#FFF9EC"; g.fill(); g.strokeStyle = "rgba(226,196,140,.9)"; g.lineWidth = 0.014; g.stroke();
         g.fillStyle = "rgba(255,255,255,.8)"; g.beginPath(); g.ellipse(-r * 0.3, -r * 0.3, r * 0.3, r * 0.18, -0.5, 0, 6.3); g.fill();
         if (bake > 0) { g.fillStyle = `rgba(212,150,64,${0.55 * bake})`; for (const q of b.sp) { g.beginPath(); g.arc(q[0] * r, q[1] * r, r * 0.16, 0, 6.3); g.fill(); } } g.restore(); }
@@ -32918,7 +33303,7 @@ var MAJ_THEMES = [];
   const flockDraw = (sp, end = 262) => (g, f, W, H, d) => { const sc = 1.6 * Math.max(0.8, Math.min(1.6, Math.sqrt(W * H) / 900)), halo = d && sp.halo ? fxSprite("puffsoft", sp.halo, 0, d) : null;
     const at = (b, t) => { const u = Math.max(0, Math.min(1, t / b.T)), v = 1 - u, [p0, p1, p2, p3] = b.P, k0 = v * v * v, k1 = 3 * v * v * u, k2 = 3 * v * u * u, k3 = u * u * u, w = Math.sin(t * 0.021 + b.ph);
       return [W * (k0 * p0[0] + k1 * p1[0] + k2 * p2[0] + k3 * p3[0]), H * (k0 * p0[1] + k1 * p1[1] + k2 * p2[1] + k3 * p3[1]) + w * H * 0.008]; };
-    flock.forEach(b => { const t = f - b.t0; if (t < 0 || t > b.T) return; const a = fxEase(t / 16) * fxEase((b.T - t) / 30) * fxEase((end - f) / 50); if (a <= 0.01) return;
+    flock.forEach(b => { const t = f - b.t0; fxOnce(b, t, "flap", {x: b.P[0][0], gap: 0.06}); if (t < 0 || t > b.T) return; const a = fxEase(t / 16) * fxEase((b.T - t) / 30) * fxEase((end - f) / 50); if (a <= 0.01) return;
       const [x, y] = at(b, t), [x1, y1] = at(b, t + 2), L = x1 < x, s = b.size * sc / 10, ang = Math.max(-0.55, Math.min(0.55, Math.atan2(y1 - y, Math.abs(x1 - x) + 0.001)));
       const amp = sp.glide ? 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.sin(t * sp.glide + b.ph), 1.5) : 1, ph = t * b.fr + b.ph, bob = Math.sin(ph) * amp * (sp.bob || 0.8);
       g.save(); g.translate(x, y + bob * s); g.rotate(L ? -ang : ang); g.scale(L ? -s : s, s); g.globalAlpha = a * (b.alpha || 1);
@@ -33314,7 +33699,7 @@ var MAJ_THEMES = [];
   const flockDraw = (sp, end = 262) => (g, f, W, H, d) => { const sc = 1.6 * Math.max(0.8, Math.min(1.6, Math.sqrt(W * H) / 900)), halo = d && sp.halo ? fxSprite("puffsoft", sp.halo, 0, d) : null;
     const at = (b, t) => { const u = Math.max(0, Math.min(1, t / b.T)), v = 1 - u, [p0, p1, p2, p3] = b.P, k0 = v * v * v, k1 = 3 * v * v * u, k2 = 3 * v * u * u, k3 = u * u * u, w = Math.sin(t * 0.021 + b.ph);
       return [W * (k0 * p0[0] + k1 * p1[0] + k2 * p2[0] + k3 * p3[0]), H * (k0 * p0[1] + k1 * p1[1] + k2 * p2[1] + k3 * p3[1]) + w * H * 0.008]; };
-    flock.forEach(b => { const t = f - b.t0; if (t < 0 || t > b.T) return; const a = fxEase(t / 16) * fxEase((b.T - t) / 30) * fxEase((end - f) / 50); if (a <= 0.01) return;
+    flock.forEach(b => { const t = f - b.t0; fxOnce(b, t, "flap", {x: b.P[0][0], gap: 0.06}); if (t < 0 || t > b.T) return; const a = fxEase(t / 16) * fxEase((b.T - t) / 30) * fxEase((end - f) / 50); if (a <= 0.01) return;
       const [x, y] = at(b, t), [x1, y1] = at(b, t + 2), L = x1 < x, s = b.size * sc / 10, ang = Math.max(-0.55, Math.min(0.55, Math.atan2(y1 - y, Math.abs(x1 - x) + 0.001)));
       const amp = sp.glide ? 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.sin(t * sp.glide + b.ph), 1.5) : 1, ph = t * b.fr + b.ph, bob = Math.sin(ph) * amp * (sp.bob || 0.8);
       g.save(); g.translate(x, y + bob * s); g.rotate(L ? -ang : ang); g.scale(L ? -s : s, s); g.globalAlpha = a * (b.alpha || 1);
@@ -33359,6 +33744,66 @@ var MAJ_THEMES = [];
 })();
 
 
+/* ===== module: 20-scenes-sfx.js ===== */
+/* The sounds of each theme's task-done animation, moment by moment (sounds/ev/, 01-sfx.js). The theme's own sound
+   (sounds/theme/<id>.mp3) starts it; these play on the frame each thing happens, placed where it is on screen:
+   at: [frame, sound, {x, r: pitch, i: take}]  (a frame is 1/60 s; a list, or made for the screen size)
+   spawn: {shape: sound}  as each particle of that shape appears;  streak: sound  for shooting stars;  bounce: sound  on a floor hit
+   Moments a layer draws at its own random times (a ripple, a spark, a lantern) call fxOnce() in that layer's code. */
+(() => {
+  // a scale for things lit one after another: each a step higher
+  const STEP = [1, 1.125, 1.25, 1.333, 1.5, 1.667, 1.875, 2, 2.25];
+  const SFX = {
+    ocean: {at: [[34, "splash", {x: 0.5}]]},
+    galaxy: {streak: "swoosh", gap: 0.15},
+    xmas: {at: [[16, "jingle"], [27, "lights"]]},
+    neon: {at: [[5, "buzz"], [20, "buzz", {i: 1}], [22, "ring", {x: 0.5}], [34, "ring", {i: 1, x: 0.5}]]},
+    summer: {bounce: "ball"},
+    sunset: {at: [[10, "gull", {x: 0.15}], [35, "gull", {i: 1, x: 0.85}], [60, "gull", {x: 0.2}]]},
+    music: {spawn: {note: "note", note2: "note"}, gap: 0.09},
+    reading: {spawn: {flybook: "page"}},
+    gaming: {at: [[56, "chip"]]},
+    photography: {at: [[31, "shutter"]]},
+    stpatricks: {at: [[52, "coins", {x: 0.8}]]},
+    easter: {at: [[100, "crack"], [146, "tap"], [182, "peep"], [186, "tap", {i: 1}], [224, "tap"], [226, "peep", {i: 1}]]},
+    halloween: {at: [[34, "bats"], [40, "swoosh", {x: 0.2}], [46, "ghost"]]},
+    thanksgiving: {bounce: "acorn", at: [[24, "flap"], [40, "flap", {i: 1}], [56, "flap", {i: 2}]]},
+    hanukkah: {at: Array.from({length: 9}, (_, k) => [10 + k * 8, "candle", {x: 0.5 + [0, -1, 1, -2, 2, -3, 3, -4, 4][k] * 0.08, r: STEP[k]}])},
+    diwali: {at: W => { const m = Math.max(4, Math.min(9, Math.round(W / 120))), out = [];
+      for (let i = 0; i < m; i++) { const o = Math.abs(i - (m - 1) / 2), f = Math.round(6 + o * 10); if (!out.some(e => e[0] === f)) out.push([f, "candle", {x: (i + 0.5) / m, r: STEP[Math.min(8, Math.floor(o))]}]); }
+      return out; }},
+    lavenderfields: {spawn: {honeybee: "bee"}, gap: 0.4},
+    engineering: {at: [[46, "clunk"]], spawn: {en_nut: "clink", en_bolt: "clink"}, gap: 0.06},
+    education: {at: [[6, "chalk"], [31, "chalk", {i: 1}], [42, "chalk", {i: 2}], [54, "chalk"], [66, "chalk", {i: 1}], [50, "pin"], [56, "pin", {i: 1}]]},
+    justice: {at: [[0, "pin"], [7, "pin", {i: 1}], [14, "pin"], [21, "pin", {i: 1}], [40, "stamp"]]},
+    chem: {at: [[44, "drip"], [78, "erupt"]]},
+    sketchcity: {spawn: {plane: "swoosh"}, gap: 0.3},
+    volcano: {at: [[0, "rumble"], [32, "rumble", {i: 1}], [64, "rumble", {i: 2}]]},
+    geology: {at: W => Array.from({length: Math.max(2, Math.min(5, Math.round(W / 240)))}, (_, i) => [i * 14 + 2, "crystal", {i, x: (i + 0.5) / Math.max(2, Math.min(5, Math.round(W / 240)))}])},
+    film: {at: [[30, "popcorn"]]},
+    culinary: {at: [[18, "toss"]]},
+    nighttrain: {spawn: {n2soft: "chuff"}, gap: 0.08},
+    pottery: {at: [[132, "dip"]]},
+    campfire: {at: [[26, "whoomp"]]},
+    diadelosmuertos: {at: [[45, "paper"], [57, "paper", {i: 1}]]},
+    holi: {at: [[0, "poof", {x: 0.2}], [22, "poof", {i: 1, x: 0.8}], [44, "poof", {i: 2, x: 0.2}], [70, "poof", {x: 0.8}], [100, "poof", {i: 1, x: 0.2}]]},
+    japan: {at: [[112, "gust"]]},
+    italy: {at: [[4, "swoosh"], [100, "dough"]]},
+    canada: {at: [[0, "flap", {x: 0.2}], [36, "flap", {i: 1, x: 0.8}]]},
+    mexico: {at: [[50, "paper"], [64, "paper", {i: 1}]]}
+  };
+  // the moments drawn in a layer's own code (fxOnce), so their sounds are loaded with the theme too
+  const LAYER = {photography: ["peg"], easter: ["bloom"], halloween: ["candle"], koi: ["plop"], nursing: ["beep"], biology: ["bloop"], compsci: ["blip"],
+    sketchcity: ["pencil"], greenhouse: ["bloom"], campfire: ["crackle"], ramadan: ["lamp"], japan: ["bloom"], morocco: ["lantern"], greece: ["flap"], brazil: ["flap"], italy: ["drop"]};
+  Object.keys(Object.assign({}, SFX, LAYER)).forEach(id => {
+    const fx = THEME_FX[id]; if (!fx) return;
+    const s = Object.assign({}, SFX[id] || {}), at = s.at;
+    // a list for a screen size: its sounds named once for loading ahead
+    if (typeof at === "function") s.layer = at(1200, 800).map(e => e[1]);
+    s.layer = (s.layer || []).concat(LAYER[id] || []);
+    fx.sfx = s;
+  });
+})();
 /* ===== module: 20-scenes-visible.js ===== */
 /* Which themes show in the app */
 const HIDDEN_THEMES = [
@@ -34594,7 +35039,7 @@ Return JSON only.`;
   // Answers from the student's files restate them in the AI's own words (the copyright rule in aiCall), on every route
   const callPlan = (plan, args) => { args = Object.assign({}, args, {task: args.task || "ask"}); args.system = aiCopyRule(args.system, args.task); return plan.kind === "gemini" ? geminiCall(plan.cfg, Object.assign({ms: args.timeout || 90000}, args)) : aiCall(args); };
   const proLocked = () => !!(window.SBPRO && SBPRO.locked && SBPRO.locked());
-  // free plan: a few Quiz Me sessions a week with the student's own AI key (PLAN.runsLeft)
+  // free plan: a couple of Quiz Me sessions every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
   const quizLeft = () => typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("quiz") : 0;
   const SENT = 8;
   const bodyOf = x => { const d = x.doc; return x.text || (d.type === "chunk" ? d.text : [d.title, d.text].filter(Boolean).join("\n")); };
@@ -34855,7 +35300,7 @@ Return JSON only.`;
   function filePreview(fid, chunks, hs){
     const f = state.files[fid]; if (!f) return;
     const list = chunks.slice(0, 12).map(h => h.doc || h);
-    const readPg = list[0] && list[0].label === "Page" && list[0].page && fileKind(f) === "pdf" && window.SBPRO && SBPRO.openReader && !proLocked() ? list[0].page : 0;
+    const readPg = list[0] && list[0].label === "Page" && list[0].page && fileKind(f) === "pdf" && window.SBPRO && SBPRO.openReader ? list[0].page : 0;   // reading is free (99-pro.js): Read Page N opens the reader there
     openSheet(`<div class="sheet sx-prev">${head(f.name)}<div class="sheet-body">
       <p class="mini" style="margin:0">${list.length === 1 ? "One place in this file matches." : `${chunks.length} places in this file match${chunks.length > 12 ? ", showing the best 12" : ""}.`}</p>
       <ul class="sx-pl">${list.map(d => `<li><span class="sx-pg">${d.label && d.page ? `${esc(d.label)} ${d.page}` : "Text"}</span><p>${snippet(d.text, hs, 360)}</p></li>`).join("")}</ul>
@@ -35058,7 +35503,7 @@ Return JSON only.`;
     const ok = an.found && T.rows.length > 0, gen = T.general && T.general.state === "done";
     if (!ok && !gen) return "";
     const saved = T.saved && state.notes[T.saved];
-    let h = `<div class="sx-study" role="group" aria-label="Study this answer">${ok ? `<button type="button" class="btn small ai-btn" data-sx="mk-cards" data-turn="${ti}">${AI_ICON} Make Flashcards</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${ti}">${AI_ICON} Quiz Me${proLocked() && quizLeft() > 0 ? ` <span class="mini">${quizLeft()} free this week</span>` : proLocked() || tagPro() ? ` <i class="pro-badge">PRO</i>` : ""}</button>` : ""}${saved ? `<button type="button" class="btn small" data-sx="open-note" data-turn="${ti}">Open Note</button>${window.SBONENOTE ? SBONENOTE.saveBtn(T.saved) : ""}` : `<button type="button" class="btn small" data-sx="save-note" data-turn="${ti}">Save as Note</button>`}</div>`;
+    let h = `<div class="sx-study" role="group" aria-label="Study this answer">${ok ? `<button type="button" class="btn small ai-btn" data-sx="mk-cards" data-turn="${ti}">${AI_ICON} Make Flashcards</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${ti}">${AI_ICON} Quiz Me${proLocked() && quizLeft() > 0 ? ` <span class="mini">${quizLeft()} free until ${esc(PLAN.runsBack("quiz"))}</span>` : proLocked() || tagPro() ? ` <i class="pro-badge">PRO</i>` : ""}</button>` : ""}${saved ? `<button type="button" class="btn small" data-sx="open-note" data-turn="${ti}">Open Note</button>${window.SBONENOTE ? SBONENOTE.saveBtn(T.saved) : ""}` : `<button type="button" class="btn small" data-sx="save-note" data-turn="${ti}">Save as Note</button>`}</div>`;
     if (T.study && T.study.busy) h += `<p class="sx-hint">${dots} ${esc(T.study.msg)}</p>`;
     else if (T.study && T.study.err) h += `<p class="sx-hint sx-err">${esc(T.study.err)}</p>`;
     if (saved) h += `<p class="sx-hint" role="status">Saved to your Notes, with a link to each source.</p>`;
@@ -35073,7 +35518,7 @@ Return JSON only.`;
     const n = tu.qs.length;
     if (tu.i >= n) {
       const right = tu.ans.filter(a => a && a.correct).length, left = tu.free ? quizLeft() : Infinity;
-      return `<div class="sx-ans sx-tutor">${top("Finished")}<p class="sx-tscore"><b>You got ${right} of ${n} right.</b> ${right === n ? "Nicely done." : "Quiz Me Again for new questions, or save these to practice later."}</p>${left === Infinity ? "" : `<p class="mini sx-tfree">${left ? `${left} free Quiz Me session${left === 1 ? "" : "s"} left this week.` : "That was your last free Quiz Me this week. More on Monday."}</p>`}<div class="sx-ans-btns"><button type="button" class="btn small primary" data-sx="tq-save">Save as Practice Quiz</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${tu.ti}">${AI_ICON} Quiz Me Again</button><button type="button" class="btn small" data-sx="tutor-end">Back to the Answer</button></div></div>`;
+      return `<div class="sx-ans sx-tutor">${top("Finished")}<p class="sx-tscore"><b>You got ${right} of ${n} right.</b> ${right === n ? "Nicely done." : "Quiz Me Again for new questions, or save these to practice later."}</p>${left === Infinity ? "" : `<p class="mini sx-tfree">${left ? `${left} free Quiz Me session${left === 1 ? "" : "s"} left until ${esc(PLAN.runsBack("quiz"))}.` : `That was your last free Quiz Me for now. More on ${esc(PLAN.runsBack("quiz"))}.`}</p>`}<div class="sx-ans-btns"><button type="button" class="btn small primary" data-sx="tq-save">Save as Practice Quiz</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${tu.ti}">${AI_ICON} Quiz Me Again</button><button type="button" class="btn small" data-sx="tutor-end">Back to the Answer</button></div></div>`;
     }
     const q = tu.qs[tu.i], a = tu.ans[tu.i], done = a && !a.checking;
     const opts = q.type === "short" ? "" : `<div class="sx-topts" role="group" aria-label="Answers">${q.options.map((o, k) => `<button type="button" class="sx-topt${done ? (q.correct[0] === k ? " ok" : a.given === k ? " no" : "") : ""}" data-sx="tq-opt" data-id="${k}"${a ? " disabled" : ""}>${esc(o)}</button>`).join("")}</div>`;
@@ -35791,6 +36236,7 @@ document.head.appendChild(AREA_CSS);
   function aiStep(){
     let body;
     if (inPreview()) body = `<div class="ob-info"><span class="mini">AI features work in the Studyboard app and on your own Studyboard website. There's nothing to set up here.</span></div>`;
+    else if (!aiReady() && typeof aiTasteAhead === "function" && aiTasteAhead()) body = `<div class="ob-okbox">${IC.check}<span><b>AI Is On</b><span class="mini">Your free weeks include Studyboard AI Pro. Nothing to set up.</span></span></div>`;
     else if (aiReady()) { const c = aiCfg(); body = `<div class="ob-okbox">${IC.check}<span><b>AI Is On</b><span class="mini">Using ${esc(aiModelName(c.provider, c.model))}.</span></span><button type="button" class="btn small" data-ob="ai">Change</button></div>`; }
     else body = `<div class="ob-duo"><button type="button" class="btn primary" data-ob="ai">Set Up AI</button><button type="button" class="btn" data-ob="next">Later</button></div>
       <p class="ob-note mini">It takes about a minute with a free Google account. Everything in Studyboard works without it.</p>`;
@@ -42967,7 +43413,7 @@ hook("boot", boot);
     const undo = () => { const k = ptX(gid) && ptX(gid).tasks.find(z => z.id === id); if (k && k.status === "done") ptMutate(gid, id, {status: was && was !== "done" ? was : "todo"}); };
     if (all.length >= 2 && all.every(k => k.status === "done")) {
       toast(`Everything on ${l ? l.title : "the list"} is done. Nice teamwork.`, undo);
-      try { if (typeof celebrate === "function") celebrate("check"); } catch(e) {}
+      try { if (typeof celebrate === "function") celebrate("check", {sound: true}); } catch(e) {}
     } else toast(`Done: ${str(t.title, 50)}`, undo);
   }
   async function ptAddTask(gid, listId, title, who, due, notes, prio){
@@ -62536,6 +62982,7 @@ var SBSC = (() => {
     if (host !== document.body) host.addEventListener("close", function moved(){ host.removeEventListener("close", moved); if (o.isConnected && host.contains(o)) mount(o); });
   }
   function openChests(list, done){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["chest", "coin", "coinLand", "reward"]); } catch (e) {}
     const still = calm(), o = document.createElement("div");
     o.className = "scr-rw scr-ch" + (still ? " scr-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "scrChT");
     if (o.showPopover) o.setAttribute("popover", "manual");
@@ -62719,6 +63166,8 @@ var SBSC = (() => {
   }
   function showWheel(sp, after){
     rOpen = true;
+    // its sounds have to keep up with the wheel: the sound system started now, before Spin, with the landing sounds loaded
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["coinLand", "coin", "reveal"]); } catch (e) {}
     const still = calm(), prizes = wheelPrizes(), o = document.createElement("div");
     o.className = "scr-rw scr-wh" + (still ? " scr-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "scrWhT");
     if (o.showPopover) o.setAttribute("popover", "manual");
@@ -62735,6 +63184,8 @@ var SBSC = (() => {
     let state0 = "ready", won = null;
     const spin = () => {
       state0 = "spinning";
+      // (the tap itself: browsers that wait for one start the sound system here, before the whoosh)
+      try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(); } catch (e) {}
       // the prize, by its chance; then a landing spot inside its slice
       let r = Math.random(); won = prizes[prizes.length - 1];
       for (const pz of prizes) { if (r < pz.p) { won = pz; break; } r -= pz.p; }
@@ -62877,6 +63328,7 @@ var SBSC = (() => {
   // coins tinkling while a number counts up: a few for a small amount, more for a big one, over the count's time
   const coinRun = (n, ms) => { const k = Math.max(2, Math.min(14, Math.round(n / 3))); for (let i = 0; i < k; i++) setTimeout(() => sfx("coin", {i}), Math.round(i * ms / k)); };
   function rewardNow(spec, ch){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand"]); } catch (e) {}
     invalidate();
     const now = totals().earned, before = seenTotal == null ? now - (spec.lines || []).reduce((a, l) => a + (l.n || 0), 0) : seenTotal;
     let gained = Math.max(0, now - before);
@@ -77759,6 +78211,8 @@ var COMP_ACC_MORE = K => {
 
   /* Reactions */
   let taps = [], lastCheer = 0, lastIdea = 0;
+  // its sounds when played with: soft and short, on the moment it reacts (the Sound Effects setting and volume apply)
+  const touchSnd = n => { try { if (window.SBSFX) SBSFX.play(n); } catch (e) {} };
   function react(){
     if (!act) return;
     noteInput();
@@ -77766,6 +78220,7 @@ var COMP_ACC_MORE = K => {
     const now = Date.now();
     taps = taps.filter(t => now - t < 5000); taps.push(now);
     if (taps.length >= 5) { taps = []; loved(); return; }
+    touchSnd("compTap");
     BR.taps++;
     hold(1600);
     const wasMood = mood;
@@ -77784,6 +78239,7 @@ var COMP_ACC_MORE = K => {
     later(() => { if (!act) return; act.eyes(mood === "doze" ? "sleepy" : "open"); act.mouth(mood === "doze" ? "sleepy" : "neutral"); }, 1300);
   }
   function loved(){
+    touchSnd("compLoved");
     hold(2600);
     act.eyes("happy"); act.mouth("smile");
     box.classList.add("cp-loved");
@@ -77938,6 +78394,7 @@ var COMP_ACC_MORE = K => {
     showGift(giftNow());
   }
   function showGift(gf){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["present", "unwrap"]); } catch (e) {}
     giftOn = true;
     const o = document.createElement("div");
     o.className = "cpu cpu-legendary cpu-gift" + (still() ? " cpu-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "cpgT"); o.setAttribute("aria-describedby", "cpgD");
@@ -78483,6 +78940,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     box.classList.remove("cp-duck", "cp-plop"); box.classList.add("cp-drag");
     document.documentElement.classList.add("cp-grabbing"); document.documentElement.classList.remove("cp-hover");
     act.eyes("open"); act.mouth("open"); act.look(0, 0.4);
+    touchSnd("compLift");
   }
   function dragTo(e){
     const d = press.drag; d.ev = {x: e.clientX, y: e.clientY};
@@ -78525,8 +78983,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         {transform: "none", transformOrigin: o}
       ], {duration: ms + 380});
       a.onfinish = a.oncancel = () => { if (box) box.classList.remove("cp-plop"); later(settle, 250); };
-      later(() => { const feet = y + px * 0.92; puff(x + px * 0.28, feet); puff(x + px * 0.72, feet); }, ms);
-    } else settle();
+      later(() => { const feet = y + px * 0.92; puff(x + px * 0.28, feet); puff(x + px * 0.72, feet); touchSnd("compDrop"); }, ms);
+    } else { settle(); touchSnd("compDrop"); }
     act.eyes("happy"); act.mouth("smile");
     later(() => { if (act && !press) { act.eyes("open"); if (mood === "idle") act.mouth("neutral"); } }, ms + 900);
     fitHitSoon();
@@ -79036,6 +79494,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   dlg.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("cp-oth-d")) { ui.cpOth = d.open; if (d.open) { const b = dlg.querySelector(".cp-changebody"); if (b) wirePreviews(b); } } }, true);
   function openPicker(){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["buy", "reveal"]); } catch (e) {}
     stopPreviews();
     openSheet(`<form class="sheet cp-sheet">${head("Study Companion")}<div class="sheet-body cp-pickbody">${pickerBody()}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></form>`);
     const body = dlg.querySelector(".cp-pickbody");
@@ -88004,6 +88463,10 @@ You can also DO things in Studyboard, but only when the student asks or what the
     try { if (typeof sbHaptic === "function") sbHaptic("success", {force: true}); } catch (e) {}
     // the number counts up as the disc pops in
     const el = o.querySelector("[data-sbc-count]");
+    // heard like credits earned (01-sfx.js): coins while it counts, then the total landing
+    const sfx = (n, x) => { try { if (window.SBSFX) SBSFX.play(n, x); } catch (e) {} };
+    { const ms = still ? 0 : Math.min(1400, 600 + got * 2), k = still ? 0 : Math.max(3, Math.min(12, Math.round(got / 50)));
+      for (let i = 0; i < k; i++) setTimeout(() => sfx("coin", {i}), 250 + Math.round(i * ms / k)); setTimeout(() => sfx("coinLand"), 250 + ms); }
     if (!still) { const t0 = performance.now() + 250, dur = Math.min(1400, 600 + got * 2);
       const step = now => { if (!o.isConnected) return; const f = Math.max(0, Math.min(1, (now - t0) / dur)), e = 1 - Math.pow(1 - f, 3); el.textContent = Math.round(got * e).toLocaleString(); if (f < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step); }
@@ -95042,18 +95505,30 @@ function forecastOf(ex){
 const FC_WHY = "The Exam Day Forecast is part of Studyboard Pro: where your readiness is heading by exam day, and the topic to work on next.";
 function forecastHtml(ex){
   const F = forecastOf(ex); if (!F || F.full == null) return "";
-  const locked = !!(window.SBPRO && SBPRO.locked());
-  if (locked) return `<div class="pp-fc pp-fc-lock"><div class="pp-fc-h"><b>Exam Day Forecast</b> ${typeof PRO_BADGE === "string" ? PRO_BADGE : ""}</div><p class="pp-fc-why">See how ready you'll be on ${esc(fmtDate(ex.due))} at your pace, and which topic to work on next.</p><button type="button" class="btn small" data-act="pp-fc-pro">See Pro</button></div>`;
+  // free plan: one exam's forecast a term, picked by the student (PLAN.useRun "forecast" with the exam's id); that exam stays open
+  const P0 = typeof PLAN !== "undefined" && PLAN ? PLAN : null, freeHere = !!(P0 && P0.runUsedOn && P0.runUsedOn("forecast", ex.id));
+  const locked = !!(window.SBPRO && SBPRO.locked()) && !freeHere, freeLeft = locked && P0 && P0.runsLeft ? P0.runsLeft("forecast") : 0;
   // one number for exam day: at your pace once a session has come due, otherwise if you do every session
   const day = F.pace != null ? F.pace : F.full, left = F.left + F.slipped;
+  const when = F.days === 0 ? "Today" : F.days === 1 ? "Tomorrow" : `In ${F.days} days`;
+  /* Free plan: the student's real forecast, with the parts that are Pro blurred. Today's readiness is free (it's on the plan's
+     summary too) and stays clear; the exam-day number and the weakest topic are drawn but blurred, hidden from screen readers
+     and unselectable, and the words around them say what they are without giving them away. */
+  if (locked) {
+    const W = F.weakest && F.weakest.full < 85 ? F.weakest : null;
+    return `<div class="pp-fc pp-fc-lock"><div class="pp-fc-h"><b>Exam Day Forecast</b> ${typeof PRO_BADGE === "string" ? PRO_BADGE : ""}<span class="mini">${esc(when)}</span></div>
+    <div class="pp-fc-big" role="img" aria-label="${F.now != null ? `Ready today: ${F.now} percent. ` : ""}Your exam-day forecast comes with Studyboard Pro">${F.now != null ? `<span class="pp-fc-n"><small>Today</small>${F.now}%</span><span class="pp-fc-arrow" aria-hidden="true">→</span>` : ""}<span class="pp-fc-n pp-fc-day"><small>Exam day</small><span class="pro-blur pp-fc-hid">~${day}%</span></span></div>
+    <p class="pp-fc-why">Your forecast for ${esc(fmtDate(ex.due))} is ready, worked out from your plan and how you've kept up with it.</p>${W ? `<p class="pp-fc-why">Topic to work on next: <span class="pro-blur pp-fc-hid" aria-hidden="true">${esc(W.name)}</span></p>` : ""}
+    ${freeLeft > 0 ? `<p class="pp-fc-why">You get one free forecast a term. Use it on the exam that matters most.</p><span class="pp-fc-btns"><button type="button" class="btn small primary" data-act="pp-fc-free" data-id="${esc(ex.id)}">Use My Free Forecast Here</button><button type="button" class="btn small" data-act="pp-fc-pro">Every Exam With Pro</button></span>`
+      : `<button type="button" class="btn small primary" data-act="pp-fc-pro">See My Forecast</button>`}</div>`;
+  }
   const why = F.pace != null ? `At your pace: you've done ${F.doneSoFar} of the ${F.dueSoFar} session${F.dueSoFar === 1 ? "" : "s"} so far.`
     : F.rate != null ? "You haven't done a session yet, so this is if you start with today's."
     : `If you do all ${left} session${left === 1 ? "" : "s"} in your plan.`;
   const tip = F.pace != null && left && F.full - day >= 5
     ? `Do ${left === 1 ? "the last session" : `all ${left} sessions left`}${F.slipped ? `, including ${F.slipped === 1 ? "the one that slipped" : `the ${F.slipped} that slipped`},` : ""} to reach about <b>${F.full}%</b>.` : "";
   const W = F.weakest, nextH = W && W.full < 85 ? `<div class="pp-fc-next"><span>Weakest topic: <b>${esc(W.name)}</b></span>${W.conf === "strong" ? "" : `<button type="button" class="btn small ai-btn" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(W.id)}" data-name="${esc(W.name)}">Teach It Back</button>`}</div>` : "";
-  const when = F.days === 0 ? "Today" : F.days === 1 ? "Tomorrow" : `In ${F.days} days`;
-  return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b><span class="mini">${esc(when)}</span></div>
+  return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b>${freeHere && window.SBPRO && SBPRO.locked() ? `<span class="pill">Your free forecast this term</span>` : ""}<span class="mini">${esc(when)}</span></div>
     <div class="pp-fc-big" role="img" aria-label="${F.now != null ? `Ready today: ${F.now} percent. ` : ""}On exam day: about ${day} percent">${F.now != null ? `<span class="pp-fc-n"><small>Today</small>${F.now}%</span><span class="pp-fc-arrow" aria-hidden="true">→</span>` : ""}<span class="pp-fc-n pp-fc-day"><small>Exam day</small>~${day}%</span></div>
     <p class="pp-fc-why">${esc(why)}</p>${tip ? `<p class="pp-fc-tip">${tip}</p>` : ""}${nextH}</div>`;
 }
@@ -95648,6 +96123,13 @@ function runIdea(id){ const t = state.tasks[id]; if (!t) return; if (t.matKind) 
 /* actions */
 hook("act", (act, el, id) => {
   if (act === "pp-fc-pro") { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(FC_WHY); return true; }
+  // free plan: spend this term's free forecast on this exam (it stays open for this exam until the term ends)
+  if (act === "pp-fc-free") {
+    if (typeof PLAN === "undefined" || !PLAN || !(PLAN.runsLeft("forecast") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("forecast", FC_WHY); return true; }
+    PLAN.useRun("forecast", true, id); toast("Here's your forecast. It stays open for this exam all term.");
+    if (S && dlg.open && dlg.querySelector("#ppBody")) draw(); else scheduleRender();
+    return true;
+  }
   switch (act) {
     case "prep-plan": open(id || (upcoming()[0] || {}).id); return true;
     case "exam-plan": open(id); return true;
@@ -97949,7 +98431,7 @@ function deleteHook(id){
 function completeParent(id){
   const t = state.tasks[id]; if (!t || t.status === "done") return;
   const n = Object.assign(clone(t), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")});
-  try { celebrate("check"); } catch (e) {}
+  try { celebrate("check", {sound: true}); } catch (e) {}
   applyChanges([{kind: "task", id, after: n}], `Completed ${t.title}`);
 }
 function removeBreakdown(id){
@@ -98130,6 +98612,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
   }
   // src: {name, cards, deckId (the deck that keeps the best time, or "")}. opts.after
   function start(src, opts){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward"]); } catch (e) {}
     const cards = MATCH.pick(src && src.cards);
     if (cards.length < MATCH.MIN) {
       const n = MATCH.usable(src && src.cards).length;
@@ -98173,7 +98656,9 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     els.forEach(e => { e.classList.add("hit"); e.disabled = true; e.setAttribute("aria-hidden", "true"); });
     setTimeout(() => els.forEach(e => e.classList.add("gone")), still() ? 0 : 320);
     const left = $("#mtLeft"); if (left) left.textContent = `${pl(R.left, "pair")} to go`;
+    // each pair heard (the quiz sounds, 01-sfx.js); the last pair's is the finish's
     if (!R.left) { finish(); return; }
+    try { if (window.SBSFX) SBSFX.play("correct"); } catch (e) {}
     sbHaptic("tap");
     sayIt(`Match. ${pl(R.left, "pair")} to go.`);
     if (had) { const nx = R.tiles.findIndex((x, k) => !x.gone && k > b); const k = nx >= 0 ? nx : R.tiles.findIndex(x => !x.gone); const e = tileEl(k); if (e) e.focus(); }
@@ -98183,6 +98668,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     [tileEl(a), tileEl(b)].filter(Boolean).forEach(e => { e.classList.remove("miss"); void e.offsetWidth; e.classList.add("miss"); setTimeout(() => e.classList.remove("miss"), 480); });
     const p = $("#mtPen"); if (p) { p.classList.remove("show"); void p.offsetWidth; p.classList.add("show"); setTimeout(() => p.classList.remove("show"), 900); }
     sbHaptic("error");
+    try { if (window.SBSFX) SBSFX.play("wrong"); } catch (e) {}
     sayIt("Not a match. Plus 1 second.");
     tick();
   }
@@ -98194,6 +98680,8 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     else { rec = MATCH.record(R.opts.prev || null, R.ms); R.opts.prev = rec.match; }
     R.rec = rec;
     sbHaptic(rec.better ? "success" : "tap", {force: true});
+    // a new best time gets the bigger stinger
+    try { if (window.SBSFX) SBSFX.play("reward", {level: rec.better && !rec.first ? 2 : 1}); } catch (e) {}
     if (rec.better && !rec.first) fire("good-moment", "match");
     setTimeout(() => { if (R && R.done && dlg.open && dlg.querySelector("[data-mt-play]")) result(); }, still() ? 0 : 360);
   }
@@ -98545,6 +99033,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     if (!S.order.length) { toast("Learn needs cards with text on both sides. Add a few more first."); return; }
     stopTimer();
     R = {deckId: id, S, t0: 0, timer: 0};
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward"]); } catch (e) {}
     if (!S.round) LEARN.startRound(S);
     save(); draw();
   }
@@ -98587,6 +99076,8 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     if (fb.mastered) mastered(fb.id);
     save();
     sbHaptic(fb.ok ? "tap" : "error");
+    // heard as well as felt: the quiz sounds (01-sfx.js), the wrong one quieter
+    try { if (window.SBSFX) SBSFX.play(fb.ok ? "correct" : "wrong"); } catch (e) {}
     draw();
   }
   const ICON_OK = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
@@ -98683,7 +99174,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     else if (act === "lrn-again") {
       const dId = R.deckId, count = R.S.count, d = state.decks[dId]; drop(dId);
       if (!d) return true;
-      R = {deckId: dId, S: LEARN.create(cardsOf(d), {deckId: dId, count}), t0: 0, timer: 0}; LEARN.startRound(R.S); save(); draw();
+      R = {deckId: dId, S: LEARN.create(cardsOf(d), {deckId: dId, count}), t0: 0, timer: 0}; try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward"]); } catch (e) {} LEARN.startRound(R.S); save(); draw();
     }
     return true;
   });
@@ -101782,6 +102273,15 @@ var SBPRO = null;
   const NEXT = ico('<path d="M9 6l6 6-6 6"/>');
   const STAR = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2.5l2.8 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.8 3.3 1.3-6.5L2.6 9.3l6.6-.8z" fill="#FFB443"/></svg>';
   const plural = (n, one, many) => `${SBI18N.fmtN(n)} ${n === 1 ? one : many || one + "s"}`;
+  /* Peeks: on the free plan, some Pro cards are drawn from the student's own data and shown blurred, under one line saying
+     what's there and a button to the Pro sheet. Nothing is made up: it's the real card. The blurred part is inert and hidden
+     from screen readers (no tabbing into it, selecting it or hearing it read), and the line never gives the numbers away.
+     o.say: the line; o.why: the Pro sheet's reason; o.btn: the button's label (false: no button, e.g. when the sheet has one) */
+  function peek(inner, o){
+    o = o || {};
+    const btn = o.btn === false ? "" : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(o.why || "")}">${esc(o.btn || "See It With Pro")}</button>`;
+    return `<div class="pro-peek${o.cls ? " " + o.cls : ""}"><div class="pro-peek-in" inert aria-hidden="true">${inner}</div><div class="pro-peek-cta">${o.say ? `<p>${esc(o.say)}</p>` : ""}${btn}</div></div>`;
+  }
 
   /* Logs */
   const focusLog = () => Array.isArray(S().focusLog) ? S().focusLog.filter(x => x && isDate(x.d) && Number(x.m) > 0) : [];
@@ -101916,12 +102416,13 @@ var SBPRO = null;
     // the Study Heatmap (free, 99-heatmap.js) sits right after it, in both periods
     const heat = typeof SBHEAT !== "undefined" ? SBHEAT.insightsHtml() : "";
     if (preview) {
-      // free plan: the first card is real, from the student's own planner; the others say what they'd show, with nothing made up
-      const lockSec = (title, what) => `<section class="pro-card pro-lockcard"><h3>${esc(title)} ${PRO_BADGE}</h3><p class="mini">${esc(what)}</p></section>`;
+      // free plan: the first card is real, from the student's own planner. The others are the student's real cards, blurred,
+      // once there's enough to show (a peek); before that they say what they'd show, with nothing made up
+      const lockSec = (title, what, body, say) => `<section class="pro-card pro-lockcard${body ? " pro-peekcard" : ""}"><h3>${esc(title)} ${PRO_BADGE}</h3>${body ? peek(body, {say, btn: false}) : `<p class="mini">${esc(what)}</p>`}</section>`;
       return sec("Study Time and Grades", study) + garden + heat
-        + lockSec("When You Focus Best", "Which part of the day your Focus sessions last longest, day by day.")
-        + lockSec("Exam Prep Follow-Through", "How many of your exam prep sessions you've done so far, and the topics still marked shaky.")
-        + lockSec("Finishing Early", "How many days before the due date you usually finish, and anything that slipped past it.")
+        + lockSec("When You Focus Best", "Which part of the day your Focus sessions last longest, day by day.", I.logN >= 5 ? heatTxt : "", `Worked out from your ${plural(I.logN, "Focus session")}.`)
+        + lockSec("Exam Prep Follow-Through", "How many of your exam prep sessions you've done so far, and the topics still marked shaky.", I.prep ? prep : "", I.prep ? `How your prep for ${I.prep.ex.title} is going.` : "")
+        + lockSec("Finishing Early", "How many days before the due date you usually finish, and anything that slipped past it.", I.early ? early : "", I.early ? `Worked out from ${plural(I.early.n, "finished assignment")}.` : "")
         + `<button type="button" class="btn pro-ins-go" data-act="pro-ins-pro">See Every Insight With Pro</button>`;
     }
     return sec("Study Time and Grades", study) + garden + heat + sec("When You Focus Best", heatTxt) + sec("Exam Prep Follow-Through", prep) + sec("Finishing Early", early);
@@ -101950,7 +102451,7 @@ var SBPRO = null;
     return `<section class="wkr-sec pro-ins-card"><h3>This Week's Insight${tagPro() ? " " + PRO_BADGE : ""}</h3><p style="margin:0">${esc(line || "Not much to go on this week yet. Insights fill in as you focus, finish tasks and get grades back.")}</p><button type="button" class="pro-linkrow" data-act="pro-ins-open"><span>See All Insights</span><span class="spacer"></span>${NEXT}</button></section>`;
   }
 
-  /* Term Recap */
+  /* Term Recap (free on every plan; shared images say "Made with Studyboard") */
   function recapTerm(){
     const today = todayISO(), sc = S().scrap;
     const past = sc && Array.isArray(sc.past) ? sc.past[0] : null;
@@ -102003,7 +102504,6 @@ var SBPRO = null;
   }
   const seenRecap = () => Array.isArray(S().recapSeen) ? S().recapSeen : [];
   function todayHtml(){
-    if (locked()) return "";
     const T = recapTerm(); if (!T || seenRecap().includes(T.key)) return "";
     if (slidesFor(T).length < 2) return "";
     return `<div class="pro-recap-card"><span class="prc-ic">${STAR}</span><span class="prc-t"><b>Your ${esc(T.name)} term, wrapped</b><span>A few cards. About a minute.</span></span><button type="button" class="btn small" data-act="pro-recap-open">Open</button><button type="button" class="prc-x" data-act="pro-recap-hide" aria-label="Hide the term recap">${CLOSE}</button></div>`;
@@ -102012,9 +102512,9 @@ var SBPRO = null;
   let RC = null;
   function openRecap(T){
     T = T || recapTerm() || (S().recapLast && S().recapLast.from ? S().recapLast : null);
-    if (locked()) { proSheet("Term Recap is part of Studyboard Pro."); return; }
     if (!T) { toast("Your term recap appears here when a term ends."); return; }
     const slides = slidesFor(T); if (slides.length < 2) { toast("Not enough happened this term for a recap yet."); return; }
+    // free on every plan: the recap is shared as images marked "Made with Studyboard"
     RC = {T, slides, i: 0};
     markSeen(T.key); setS({recapLast: {key: T.key, from: T.from, to: T.to, name: T.name}});
     openSheet(`<div class="sheet pro-recap">${head(`${T.name}, Wrapped`)}<div class="sheet-body pro-recap-body"></div><div class="sheet-foot"><button type="button" class="btn" data-act="pro-recap-img">Save as Image</button><span class="spacer"></span><button type="button" class="btn" data-act="pro-recap-step" data-id="-1" id="proRcBack">Back</button><button type="button" class="btn primary" data-act="pro-recap-step" data-id="1" id="proRcNext">Next</button></div></div>`);
@@ -102025,7 +102525,8 @@ var SBPRO = null;
     const b = dlg.querySelector(".pro-recap-body"); if (!b || !RC) return;
     const s = RC.slides[RC.i];
     b.innerHTML = `<div class="prc-dots" aria-hidden="true">${RC.slides.map((x, i) => `<i class="${i <= RC.i ? "on" : ""}"></i>`).join("")}</div>
-      <div class="prc-slide" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}"><span class="prc-k">${esc(s.k)}</span><b class="prc-big">${esc(s.big)}</b><p>${esc(s.line)}</p></div>`;
+      <div class="prc-slide" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}"><span class="prc-k">${esc(s.k)}</span><b class="prc-big">${esc(s.big)}</b><p>${esc(s.line)}</p></div>
+      <button type="button" class="prc-ins" data-act="pro-ins-open">See what drove your grades with Insights${locked() ? " " + PRO_BADGE : ""}</button>`;
     const nx = $("#proRcNext"); if (nx) nx.textContent = RC.i >= RC.slides.length - 1 ? "Start Again" : "Next";
     // nothing comes before the first card
     const bk = $("#proRcBack"); if (bk) bk.hidden = RC.i === 0;
@@ -102042,19 +102543,18 @@ var SBPRO = null;
     const wrap = (text, px, w, y, lh, color) => { g.font = font(w, px); g.fillStyle = color; const words = String(text).split(/\s+/); let line = ""; for (const wd of words) { const t = line ? line + " " + wd : wd; if (g.measureText(t).width > W - 192 && line) { g.fillText(line, 96, y); y += lh; line = wd; } else line = t; } if (line) g.fillText(line, 96, y); return y + lh; };
     let y = wrap(s.big, 104, 700, 650, 118, "#FFFFFF");
     wrap(s.line, 46, 400, y + 30, 64, "#DCE6F7");
-    g.fillStyle = "#93A3C2"; g.font = font(600, 34); g.fillText("Studyboard", 96, H - 96);
+    g.fillStyle = "#93A3C2"; g.font = font(600, 34); g.fillText("Made with Studyboard", 96, H - 96);
     cv.toBlob(blob => { if (blob) saveBlob(`studyboard-recap-${RC.i + 1}.png`, blob, "image/png"); }, "image/png");
   }
 
   /* Settings > Studyboard Pro */
   const FEATURES = [];
   function addFeature(f){ if (f && f.id && !FEATURES.some(x => x.id === f.id)) FEATURES.push(f); }
-  addFeature({id: "sbai", name: "Studyboard AI Pro", where: "Settings, AI", act: "ai-setup", free: "On-Device AI: 62 to 76% Right", pro: "99% Right, on Any Device", icon: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'});
+  addFeature({id: "sbai", name: "Studyboard AI Pro", where: "Settings, AI", act: "ai-setup", free: "On-Device AI: ~60 to 75%", pro: "~99%, on Any Device", icon: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'});
   addFeature({id: "forecast", name: "Exam Day Forecast", where: "In an exam's Prep Plan: where your readiness is heading by exam day, and the topic to work on next", act: "prep-plan", icon: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'});
   addFeature({id: "insights", name: "Insights", where: "In Courses, Grades and Weekly Review", act: "pro-ins-open", icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'});
-  addFeature({id: "recap", name: "Term Recap", where: "On Today's Plan and in Courses when a term ends", act: "pro-recap-open", icon: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'});
   const early = () => isPro() && !!S().early;
-  // What each Pro feature does, in a line, for Show All Pro Features (where it lives is in f.where)
+  // What each Pro feature does, in a line, for Show All (where it lives is in f.where)
   const DESC = {
     sbai: "AI built in, no key needed: flashcards, quizzes, summaries and more.",
     forecast: "For each exam: how ready you'll be on the day at your pace, what finishing your prep plan gets you, and the topic to work on next.",
@@ -102066,11 +102566,10 @@ var SBPRO = null;
     autopilot: "Missed study sessions move into your next free time overnight. Due dates never move.",
     rubric: "Feedback on your draft against the rubric before you submit.",
     insights: "Where your time goes, how each course is trending, and what's worth a closer look.",
-    recap: "Your term at a glance when it ends: hours, grades and what went well.",
     focus: "Save focus routines, see your focus history, and block distracting sites on desktop.",
     cards: "Deck stats, and picture flashcards made from your own files.",
     print: "Print or save a week agenda, term calendar, grade report or exam prep plan.",
-    notephotos: "Add photos to notes and link any file in Studyboard.",
+    notephotos: "Link any file in Studyboard from a note. Photos in notes are free.",
     listen: "Hear your flashcards read aloud, made for a commute.",
     ink: "Write on PDFs and draw on notes with Apple Pencil.",
     versions: "Bring back an earlier note or deck from the last 30 days.",
@@ -102081,26 +102580,35 @@ var SBPRO = null;
     email: "Forward school emails and Studyboard finds the deadlines in them.",
     present: "Record your practice talks, see your stats, get coaching, and use your phone as a remote. Timing, plans and group practice stay free."
   };
-  // The few that matter most stay in the Free and Pro table; the rest are under Show All Pro Features
+  // The few that matter most stay in the Free and Pro table; the rest are under Show All
   const TOP = ["sbai", "forecast", "calsync", "reader", "lecture", "writing", "cmap", "autopilot", "rubric", "insights"];
-  function sheetHtml(pro){
+  /* The Pro sheet leads with four reasons; everything else (the Free and Pro table and every feature) is under Show All */
+  const REASONS = [
+    {t: "Built-In AI", d: "Studyboard AI Pro makes flashcards, quizzes, summaries and answers from your own material, with nothing to set up.", i: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'},
+    {t: "Exam Tools", d: "Exam Day Forecast on every exam, unlimited Quiz Me and Teach It Back, and Autopilot moving missed study sessions overnight.", i: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'},
+    {t: "PDFs and Lectures", d: "Edit PDFs, comment and make cards from highlights, Ask and Study any reading, and record every lecture with a transcript and summary.", i: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h6"/>'},
+    {t: "Your Style", d: "Every theme, Theme Collection, sticker pack, pin and card style in the shop.", i: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>'}
+  ];
+  const reasonsHtml = () => `<ul class="pro-reasons" aria-label="Why Pro">${REASONS.map(r => `<li><span class="pr-ic">${ico(r.i)}</span><span class="pr-t"><b>${esc(r.t)}</b><span class="mini">${esc(r.d)}</span></span></li>`).join("")}</ul>`;
+  // lead: what goes first under Show All (the Free and Pro table, from 10-plan.js)
+  function sheetHtml(pro, lead){
     const rank = f => { const i = TOP.indexOf(f.id); return i < 0 ? TOP.length + FEATURES.indexOf(f) : i; };
     const rows = FEATURES.slice().sort((a, b) => rank(a) - rank(b)).map(f => `<li><span class="pf-ic">${ico(f.icon || "")}</span><span class="pf-t"><b>${esc(f.name)}</b><span class="mini">${esc(DESC[f.id] || f.where)}</span></span>${pro && f.act ? `<button type="button" class="btn small" data-act="${esc(f.act)}">Open</button>` : ""}</li>`).join("");
     const sw = (act, on, label) => `<button type="button" class="pro-sw" role="switch" aria-checked="${!!on}" data-act="${act}" aria-label="${esc(label)}"><i></i></button>`;
     const extras = pro || (typeof PLAN !== "undefined" && PLAN && !PLAN.paywall()) ? `<h3 class="fsec">Extras</h3><ul class="pro-feats">
         <li><span class="pf-t"><b>Try New Features First</b><span class="mini">Preview features reach you a few weeks early, marked Preview.${S().early ? ` <button type="button" class="link-btn" data-act="bug-open">Send Feedback</button>` : ""}</span></span>${sw("pro-early", S().early, "Try new features first")}</li>
         ${window.SBEARLY && SBEARLY.kind() ? "" : `<li><span class="pf-t"><b>Show My Badge in Groups</b><span class="mini">A small star beside your name in study groups, so others know you support Studyboard.</span></span>${sw("pro-badge", S().badge, "Show my supporter badge in groups")}</li>`}</ul>` : "";
-    return `<details class="pro-all"><summary>Show All Pro Features</summary><ul class="pro-feats">${rows}</ul></details>${extras}`;
+    return `<details class="pro-all"><summary>Show All</summary>${lead || ""}<h3 class="fsec pro-all-h">Every Pro Feature</h3><ul class="pro-feats">${rows}</ul></details>${extras}`;
   }
   const compareRows = () => FEATURES.filter(f => f.compare !== false && TOP.includes(f.id)).sort((a, b) => TOP.indexOf(a.id) - TOP.indexOf(b.id)).map(f => [f.name, f.free || "—", f.pro || "Included"]);
   // The same features as buttons on the tabs they belong to
   function tabBtns(where){
     const b = (act, id, label, icon, tip, tag) => `<button type="button" class="btn small pro-tab-btn" data-act="${act}"${id ? ` data-id="${id}"` : ""} title="${esc(tip)}" aria-label="${esc(label)}">${ico(icon)}<span>${esc(label)}</span>${tag ? PRO_BADGE : ""}</button>`;
     const f = id => (FEATURES.find(x => x.id === id) || {}).icon || "";
-    // free plan: Insights still shows, tagged PRO, and opens as a preview (the rest of these stay Pro only)
-    if (locked() || !isPro()) return where === "courses" || where === "grades" ? b("pro-ins-open", "", "Insights", f("insights"), "A preview of Insights: study time against grades, with the rest in Studyboard Pro", true) : "";
-    const print = FEATURES.some(x => x.id === "print");
     const recap = !!(recapTerm() || (S().recapLast && S().recapLast.from));
+    // free plan: Insights still shows, tagged PRO, and opens as a preview; Term Recap is free (the rest of these stay Pro only)
+    if (locked() || !isPro()) return where === "courses" || where === "grades" ? b("pro-ins-open", "", "Insights", f("insights"), "A preview of Insights: study time against grades, with the rest in Studyboard Pro", true) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") : "";
+    const print = FEATURES.some(x => x.id === "print");
     switch (where) {
       case "courses": case "grades": return b("pro-ins-open", "", "Insights", f("insights"), "Study time against grades, when you focus best, and more") + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" && print ? b("pro-pr-open", "grades", "Print", f("print"), "Print or save a grade report as PDF") : "");
       case "timeline": return print ? b("pro-pr-open", "term", "Print", f("print"), "Print or save the term calendar as PDF") : "";
@@ -102115,6 +102623,7 @@ var SBPRO = null;
       case "pro-ins-open": if (dlg.open && !dlg.querySelector(".pro-ins-body")) dlg.close(); openInsights(); return true;
       case "pro-ins-kind": INS.kind = id === "term" ? "term" : "week"; openInsights(INS.kind); return true;
       case "pro-ins-pro": proSheet(INS_WHY); return true;
+      case "pro-peek": proSheet((el && el.dataset.reason) || ""); return true;
       case "pro-recap-open": if (dlg.open) dlg.close(); openRecap(); return true;
       case "pro-recap-hide": { const T = recapTerm(); if (T) markSeen(T.key); scheduleRender(); toast("Hidden. Your recap stays in Settings, Studyboard Pro."); return true; }
       case "pro-recap-step": if (RC) { const n = RC.i + (Number(id) || 1); RC.i = n >= RC.slides.length ? 0 : Math.max(0, n); drawRecap(); } return true;
@@ -102132,6 +102641,13 @@ var SBPRO = null;
 .pro-card h3{margin:0;font:600 1rem var(--display)}
 .pro-lockcard{box-shadow:none;border-style:dashed;background:color-mix(in srgb,var(--ink) 3%,var(--surface))}
 .pro-lockcard p{margin:0}
+.pro-peek{display:grid;position:relative;border-radius:10px;overflow:hidden;min-width:0}
+.pro-peek > *{grid-area:1/1;min-width:0}
+.pro-peek-in{filter:blur(9px);opacity:.7;user-select:none;-webkit-user-select:none;pointer-events:none;display:grid;gap:8px}
+.pro-peek-cta{align-self:center;justify-self:center;z-index:1;display:grid;justify-items:center;gap:8px;max-width:calc(100% - 24px);margin:10px 12px;padding:10px 14px;text-align:center;color:var(--ink);background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.pro-peek-cta p{margin:0;font-size:.9rem;line-height:1.4}
+.pro-blur{display:inline-block;filter:blur(7px);user-select:none;-webkit-user-select:none}
+.pp-fc-why .pro-blur{filter:blur(4px);font-weight:600}
 .pro-ins-go{justify-self:stretch;width:100%;min-height:44px}
 .pro-say{margin:0;line-height:1.45}
 .pro-cr{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:.92rem}
@@ -102169,9 +102685,21 @@ var SBPRO = null;
 .prc-k{font:600 .95rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:#FFB443}
 .prc-big{font:700 2.6rem/1.1 var(--display)}
 .prc-slide p{margin:0;font-size:1.1rem;line-height:1.45;color:#DCE6F7}
+.prc-ins{justify-self:center;display:inline-flex;align-items:center;gap:8px;margin:0 auto 4px;padding:8px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#DCE6F7;font:600 .9rem var(--display);cursor:pointer}
+.prc-ins:hover{background:rgba(255,255,255,.18);color:#fff}
+.pro-recap-body{display:grid}
 .pro-tab-btn{display:inline-flex;align-items:center;gap:6px}
 .pro-tab-btn svg{width:15px;height:15px;flex:none}
 .pro-all{margin:0}
+.pro-all .plan-compare{margin-bottom:12px}
+.pro-all-h{margin:4px 0 8px}
+.pro-reasons{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:10px}
+.pro-reasons li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--pro-b,var(--accent)) 6%,var(--surface))}
+.pro-reasons .pr-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--surface);border:1px solid var(--line);color:var(--accent)}
+.pro-reasons .pr-ic svg{width:18px;height:18px}
+.pro-reasons .pr-t{display:grid;gap:3px;min-width:0}
+.pro-reasons .pr-t b{font:700 .98rem var(--display)}
+.pro-reasons .pr-t .mini{line-height:1.4}
 .pro-all > summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font:600 .92rem var(--display);color:var(--ink)}
 .pro-all > summary::-webkit-details-marker{display:none}
 .pro-all > summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
@@ -102191,7 +102719,7 @@ var SBPRO = null;
 `;
   document.head.appendChild(css);
 
-  SBPRO = {isPro, locked, early, addFeature, focusLog, tabBtns, termRange, termName, mins, reviewHtml, todayHtml, sheetHtml, compareRows, openInsights, openRecap, compute, slidesFor, recapTerm};
+  SBPRO = {isPro, locked, peek, reasonsHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, reviewHtml, todayHtml, sheetHtml, compareRows, openInsights, openRecap, compute, slidesFor, recapTerm};
   window.SBPRO = SBPRO;
 })();
 
@@ -102338,11 +102866,19 @@ var SBPRO = null;
         ${H.total ? `<div class="fh-chart${H.kind === "month" ? " thin" : ""}" role="img" aria-label="${esc(`Focus time by ${H.kind === "term" ? "week" : "day"}: ${mins(H.total)} in all`)}">${bars}</div><div class="fh-legend">${legend}</div>` : `<p class="mini" style="margin:0">No focus time yet in this period. Start the Focus timer on a task and it shows up here.</p>`}</section>
       ${sess ? `<section class="pro-card"><h3>Sessions</h3><ul class="fh-list">${sess}</ul></section>` : ""}`;
   }
+  const FH_WHY = "Focus History is part of Studyboard Pro: every focus session, by day and by course, for the week, the month or the term.";
   function openHistory(){
-    if (P.locked()) { proWhy("Focus History is part of Studyboard Pro."); return; }
+    // free plan: the student's own history as a peek (the week, or the term when the week is empty); with none yet, the Pro sheet
+    const lk = P.locked();
+    if (lk) {
+      if (!(historyData("term").total > 0)) { proWhy(FH_WHY); return; }
+      FH.kind = historyData("week").total > 0 ? "week" : "term";
+    }
     const pd = $("#pomoDlg"); if (pd && pd.open) pd.close();
     if (!(dlg.open && dlg.querySelector(".pro-fh-body"))) openSheet(`<div class="sheet pro-sheet">${head("Focus History")}<div class="sheet-body pro-fh-body"></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
-    const b = dlg.querySelector(".pro-fh-body"); if (b) b.innerHTML = historyBody();
+    const b = dlg.querySelector(".pro-fh-body"); if (!b) return;
+    if (!lk) { b.innerHTML = historyBody(); return; }
+    b.innerHTML = P.peek(historyBody(), {say: `Your focus ${FH.kind === "week" ? "this week" : "this term"}, by day and by course, with every session.`, why: FH_WHY, btn: "See My Focus History"});
   }
 
   hook("act", (act, el, id) => {
@@ -102498,14 +103034,16 @@ var SBPRO = null;
         ${sm ? `<p class="pro-say">Smart learns how quickly you forget each card and spaces its reviews to match, so easy cards come back less often and hard ones sooner.</p>
           <label class="f"><span class="lh">How Much to Remember</span><select data-dk-ret>${[[0.9, "90% (balanced)"], [0.95, "95% (more reviews)"], [0.85, "85% (fewer reviews)"]].map(([v, l]) => `<option value="${v}"${target(d) === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
           : `<p class="pro-say mini">Classic brings a card back after 1, 3, 7, 14 and 30 days as you get it right.${lk ? " Smart scheduling, which learns how quickly you forget each card, comes with Studyboard Pro." : ""}</p>`}</section>`;
-    if (lk) return schedCard + `<p class="mini" style="margin:0">Deck stats (what you remember, reviews coming up and your last 12 weeks) come with Studyboard Pro.</p>`;
-    return `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? Math.round(sumRight / Math.max(1, sumSeen) * 100) + "%" : "—"}</b><span class="mini">remembered</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
+    const statsCard = `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? Math.round(sumRight / Math.max(1, sumSeen) * 100) + "%" : "—"}</b><span class="mini">remembered</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
         <h3>Reviews Coming Up</h3>
         <div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map(x => `${fmtShort(x.day)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack"><i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}).slice(0, 2) : "Today")}</span></span>`).join("")}</div>
         <h3>Last 12 Weeks</h3>
         <div class="dk-heat" role="img" aria-label="${esc(`${Object.values(rv).reduce((s, v) => s + Number(v), 0)} reviews in the last 12 weeks`)}">${cells.map(x => `<span title="${esc(fmtShort(x.day))}: ${x.v}" style="--a:${x.v ? Math.round(25 + x.v / cm * 75) : 0}%"></span>`).join("")}</div>
-        ${drafts ? `<button type="button" class="pro-linkrow" data-act="pro-ic-drafts" data-id="${esc(d.id)}"><span>${drafts} draft card${drafts === 1 ? "" : "s"} to check</span><span class="spacer"></span></button>` : ""}</section>
-      ${schedCard}`;
+        ${drafts ? `<button type="button" class="pro-linkrow" data-act="pro-ic-drafts" data-id="${esc(d.id)}"><span>${drafts} draft card${drafts === 1 ? "" : "s"} to check</span><span class="spacer"></span></button>` : ""}</section>`;
+    // free plan: once a card has been reviewed, this deck's own stats as a peek (before that there's nothing to show)
+    if (lk) return (seen.length ? P.peek(statsCard, {say: `Your stats for this deck: how much you remember, the reviews coming up and your last 12 weeks.`, why: "Deck stats are part of Studyboard Pro: how much of each deck you remember, the reviews coming up and your last 12 weeks.", btn: "See My Stats"})
+      : `<p class="mini" style="margin:0">Deck stats (what you remember, reviews coming up and your last 12 weeks) come with Studyboard Pro.</p>`) + schedCard;
+    return statsCard + schedCard;
   }
   let DK = null;
   function openStats(id){
@@ -103291,7 +103829,7 @@ var SBPRO = null;
   /* Deck page */
   function deckBtns(d){
     const drafts = d.cards.filter(c => c.draft && c.img).length;
-    if (P.locked()) return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">Scheduling</button>`;
+    if (P.locked()) return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">${d.cards.some(c => c.seen > 0 && !c.draft) ? `Stats and Scheduling ${PRO_BADGE}` : "Scheduling"}</button>`;
     return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">Stats</button><button class="btn" data-act="pro-cf-open" data-id="${esc(d.id)}">Picture Cards</button>${practiceSets(d).length ? `<button class="btn" data-act="pro-dp-open" data-id="${esc(d.id)}">Practice Diagram</button>` : ""}${drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : ""}`;
   }
   hook("act", (act, el, id) => {
@@ -103935,8 +104473,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   hook("render", () => { if (document.querySelector("img[data-np-asset]")) fill(); });
 
   /* Adding, removing and viewing */
+  // Photos in notes are free on every plan: the free plan's 20 MB of cloud files is the limit (sbAssets.upload in 10-plan.js),
+  // and linking other files from a note stays Pro (linkSheet)
   async function addPhotos(id, list){
-    if (locked()) { upsell("Photos in notes are part of Studyboard Pro."); return; }
     const n = state.notes[id]; if (!n) return;
     const room = MAX - photoFiles(n).length;
     if (room <= 0) { toast(`A note can hold ${MAX} photos.`); return; }
@@ -103950,7 +104489,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     applyChanges([{kind: "note", id, after}], made.length === 1 ? "Photo added to the note" : `${made.length} photos added to the note`);
   }
   function choosePhotos(id){
-    if (locked()) { upsell("Photos in notes are part of Studyboard Pro."); return; }
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = true; inp.className = "sr"; inp.tabIndex = -1;
     inp.addEventListener("change", () => { const fs = [...(inp.files || [])]; inp.remove(); if (fs.length) addPhotos(id, fs); });
     document.body.appendChild(inp); inp.click();
@@ -104008,7 +104546,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   };
   P.noteBar = n => {
     const badge = locked() || tagPro() ? ` ${PRO_BADGE}` : "";
-    return `<div class="np-bar"><button type="button" class="btn small" data-act="np-add" data-id="${esc(n.id)}">${CAM}Add Photo${badge}</button><button type="button" class="btn small" data-act="np-link" data-id="${esc(n.id)}">${LINK}Link a File${badge}</button></div>`;
+    return `<div class="np-bar"><button type="button" class="btn small" data-act="np-add" data-id="${esc(n.id)}">${CAM}Add Photo</button><button type="button" class="btn small" data-act="np-link" data-id="${esc(n.id)}">${LINK}Link a File${badge}</button></div>`;
   };
   P.notePhotos = n => thumbs(n, false);
   document.addEventListener("paste", e => {
@@ -104028,7 +104566,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     else return false;
     return true;
   });
-  P.addFeature({id: "notephotos", name: "Photos and Files in Notes", where: "In Notes: add photos to a note and link any file in the app", icon: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'});
+  P.addFeature({id: "notephotos", name: "Files in Notes", where: "In Notes: link any file in the app from a note (photos in notes are free)", icon: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'});
   window.__sbNotePhotos = {URLS, IO, addPhotos, linkSheet, photoFiles, normFile};
 
   const css = document.createElement("style");
@@ -104377,9 +104915,12 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   let R = null;
   const fileOf = () => R && state.files[R.fid];
   const hlOf = f => (Array.isArray(f && f.hl) ? f.hl : []).filter(h => h && h.id && Array.isArray(h.r));
-  const READ_WHY = "The reader with highlights is part of Studyboard Pro: highlight a reading, slides or a document, and turn what matters into notes and flashcards.";
+  const READ_WHY = "Reading and highlighting are free. Studyboard Pro adds comments, flashcards from your highlights, Edit, Ask and Study, Turn In and the rest of the PDF tools.";
   // what a free plan can't do in the reader: make highlights, comments, notes or cards (proWhy opens the Pro sheet instead)
-  const PDR_MAKE = new Set(["pdr-sel-paper", "pdr-paper", "pdr-paper-to", "pdr-hl-add", "pdr-mk-add", "pdr-sel-cm", "pdr-cm-mode", "pdr-sel-note", "pdr-sel-card", "pdr-hl-note", "pdr-hl-card", "pdr-all-note", "pdr-card-ai", "pdr-card-save"]);
+  // Free plan: reading, highlighting (colours, underline, strike-through), notes from highlights, the Highlights list and Copy are free.
+  // These stay Pro: comments, cards from highlights, Add to Paper (Writing Studio), and the Edit, Pen, Ask and Study and download tools
+  // (those aren't drawn on the free plan; this set catches the rest). Editing a comment made on Pro stays open (pdr-cm).
+  const PDR_PRO = new Set(["pdr-pro", "pdr-sel-paper", "pdr-paper", "pdr-paper-to", "pdr-sel-cm", "pdr-cm-mode", "pdr-sel-card", "pdr-hl-card", "pdr-card-ai", "pdr-card-save"]);
   const mine = () => { const f = fileOf(); return hlOf(f).filter(h => h.a === R.rev); };
   function saveHl(list, label){
     const f = fileOf(); if (!f) return;
@@ -104402,37 +104943,35 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   /* Opening */
   async function open(fid, page){
     const f = state.files[fid]; if (!f) return;
-    // Free plan: a file that already has highlights or comments opens to view them (what someone made never gets locked away);
-    // highlighting, the AI tools, editing and making notes or cards stay Pro
-    const view = P.locked();
-    if (view && !((isPdf(f) || isOffice(f)) && hlOf(f).length)) { proWhy(READ_WHY); return; }
+    // Free plan (R.free): reading and highlighting; the Pro tools aren't drawn (see PDR_PRO). R.view (view only) is no longer used.
+    const view = false, free = P.locked();
     if (!isPdf(f) && !isOffice(f)) { fileSheet(f); return; }
     close();
     const rev = curRev(f), ofc = isOffice(f), PDE = ofc ? null : window.SBPDE;
-    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: Math.max(1, page || lastPage(rev.assetId) || 1), side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view};
+    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: Math.max(1, page || lastPage(rev.assetId) || 1), side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free};
     // Word, PowerPoint and Excel files have no PDF tools, so Highlights and Download sit in the top row and the second row is left out
-    const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`, ofcTop = ofc && !view;
+    const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`, ofcTop = (ofc || free) && !view;
     // on a phone the bottom row is the mode switch, its tools and Ask and Study, so Highlights joins Download in the top row
-    const hlTop = !view && !ofc && !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
-    openSheet(`<div class="sheet pdr-sheet" data-mode="read"${view ? ` data-view="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
+    const hlTop = !view && !ofc && !free && !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
+    openSheet(`<div class="sheet pdr-sheet" data-mode="read"${view ? ` data-view="1"` : ""}${free ? ` data-free="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
       <div class="pdr-bar" role="toolbar" aria-label="Reader">
         <span class="pdr-nav"><button type="button" class="icon-btn" data-act="pdr-go" data-id="-1" aria-label="Previous page">${ico('<path d="M15 6l-6 6 6 6"/>')}</button>
           <label class="pdr-pg"><span class="sr">Page</span><input type="text" inputmode="numeric" id="pdrPg" value="${R.cur}" aria-label="Page"></label><span class="mini" id="pdrOf">of …</span>
           <button type="button" class="icon-btn" data-act="pdr-go" data-id="1" aria-label="Next page">${ico('<path d="M9 6l6 6-6 6"/>')}</button></span>
         <span class="pdr-zoom" role="group" aria-label="Zoom"><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="-1" aria-label="Zoom out" title="Zoom Out (-)">${ico('<path d="M5 12h14"/>')}</button><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="1" aria-label="Zoom in" title="Zoom In (+)">${ico('<path d="M12 5v14M5 12h14"/>')}</button><button type="button" class="btn small pdr-fit" data-act="pdr-fit" id="pdrFit" aria-pressed="${R.fitMode === "page"}" title="Fit the whole page on screen">Fit<span class="pdr-fit-p"> Page</span></button></span>
         <span class="spacer"></span>
-        ${view ? "" : `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}Read</button><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="mark" aria-pressed="false">${ico('<path d="M5 19h6M14 4l6 6-8 8H8v-4z"/>')}Mark Up</button>${PDE ? PDE.readerBtn() : ""}</span>`}
+        ${view ? "" : `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}Read</button><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="mark" aria-pressed="false">${ico('<path d="M5 19h6M14 4l6 6-8 8H8v-4z"/>')}Mark Up</button>${PDE && !free ? PDE.readerBtn() : ""}</span>`}
         <span class="spacer"></span>
-        ${view ? "" : `${PDE && PDE.readerAi ? PDE.readerAi() : ""}<span class="pdr-out">${PDE && PDE.dlBtns ? PDE.dlBtns() : ""}${ofcTop ? `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>${hlBtn}` : hlTop ? hlBtn : ""}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>`}
+        ${view ? "" : `${PDE && PDE.readerAi && !free ? PDE.readerAi() : ""}<span class="pdr-out">${PDE && PDE.dlBtns && !free ? PDE.dlBtns() : ""}${ofcTop ? `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>${hlBtn}` : hlTop ? hlBtn : ""}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>`}
       </div>
       <div class="pdr-bar2" role="toolbar" aria-label="Tools">
-        <span class="pdr-g-read">${view ? `<span class="mini pdr-viewnote">Your highlights and comments stay yours to read. Highlighting more is part of Pro.</span><button type="button" class="btn small" data-act="pdr-pro">See Pro</button>` : PDE && PDE.readerTools ? PDE.readerTools() : ""}</span>
+        <span class="pdr-g-read">${free ? `<span class="mini pdr-viewnote">Edit, Ask and Study, Turn In and cards from highlights come with Pro.</span><button type="button" class="btn small" data-act="pdr-pro">More With Pro ${PRO_BADGE}</button>` : PDE && PDE.readerTools ? PDE.readerTools() : ""}</span>
         <span class="pdr-g-mark"><span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span>
-        <button type="button" class="icon-btn pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" aria-label="Add a comment" title="Add a Comment">${NOTE_ICO}</button>${window.SBINK ? SBINK.readerBtn() : ""}<span class="mini pdr-markhint">Select text, then pick a color to highlight it</span></span>
+        ${free ? "" : `<button type="button" class="icon-btn pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" aria-label="Add a comment" title="Add a Comment">${NOTE_ICO}</button>${window.SBINK ? SBINK.readerBtn() : ""}`}<span class="mini pdr-markhint">Select text, then pick a color to highlight it</span></span>
         <span class="spacer"></span>
         ${ofcTop || hlTop ? "" : hlBtn}
       </div>
-      ${view || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
+      ${view || free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
       <div class="pdr-main"><div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside></div>
     </div>`);
     const my = R;
@@ -104651,7 +105190,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const s = selection();
     if (!s) return;
     PEND = s;
-    showPop(`${colorBtns("pdr-hl-add")}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span><button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button><button type="button" class="btn small" data-act="pdr-sel-note">Note</button><button type="button" class="btn small" data-act="pdr-sel-card">Card</button>${window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`, s.end);
+    showPop(`${colorBtns("pdr-hl-add")}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-card">Card</button>${window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`}`, s.end);
   }
   // a change to your highlights can be undone: Undo on its message, or Ctrl+Z (the app's own undo is off while the reader is open)
   function hlDone(before, label){
@@ -104695,7 +105234,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!h) { hidePop(); return; }
     if (h.m === "n") { cmEdit(h.id); return; }
     const r = h.r[h.r.length - 1], at = {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height};
-    showPop(`${h.m ? `<span class="mini">${MARKS[h.m][0]}</span>` : colorBtns("pdr-hl-color", h.c).replace(/data-id=/g, `data-h="${esc(h.id)}" data-id=`)}<span class="pdr-sep"></span><button type="button" class="btn small" data-act="pdr-cm" data-id="${esc(h.id)}">${h.cm ? "Edit Comment" : "Comment"}</button><button type="button" class="btn small" data-act="pdr-hl-note" data-id="${esc(h.id)}">${h.n && state.notes[h.n] ? "Open Note" : "Note"}</button><button type="button" class="btn small" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>${!h.m && window.SBWRITE ? SBWRITE.readerBtn(R.fid, h) : ""}<button type="button" class="icon-btn pdr-del" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove highlight">${ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`, at);
+    showPop(`${h.m ? `<span class="mini">${MARKS[h.m][0]}</span>` : colorBtns("pdr-hl-color", h.c).replace(/data-id=/g, `data-h="${esc(h.id)}" data-id=`)}<span class="pdr-sep"></span>${R.free && !h.cm ? "" : `<button type="button" class="btn small" data-act="pdr-cm" data-id="${esc(h.id)}">${h.cm ? "Edit Comment" : "Comment"}</button>`}<button type="button" class="btn small" data-act="pdr-hl-note" data-id="${esc(h.id)}">${h.n && state.notes[h.n] ? "Open Note" : "Note"}</button>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>${!h.m && window.SBWRITE ? SBWRITE.readerBtn(R.fid, h) : ""}`}<button type="button" class="icon-btn pdr-del" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove highlight">${ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`, at);
   }
 
   /* Comments: on a highlight, underline or strike-through, or a sticky note on its own */
@@ -104946,8 +105485,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!act.startsWith("pdr-")) return false;
     if (act === "pdr-open") { if (dlg.open) dlg.close(); setTimeout(() => open(id, Number(el.dataset.page) || 0), 0); return true; }
     if (!R) return true;
-    // viewing on the free plan: reading, moving around, the list, recolouring and removing stay; anything that makes something new is Pro
-    if (R.view && (act === "pdr-pro" || PDR_MAKE.has(act) || (act === "pdr-mode" && el.dataset.id !== "read"))) { hidePop(); proWhy(READ_WHY); return true; }
+    // free plan: reading and highlighting are free; comments, cards, Add to Paper and the other tools are Pro (PDR_PRO)
+    if (R.free && (PDR_PRO.has(act) || (act === "pdr-mode" && el.dataset.id !== "read" && el.dataset.id !== "mark"))) { hidePop(); proWhy(READ_WHY); return true; }
     const byId = x => mine().find(h => h.id === x);
     switch (act) {
       case "pdr-go": goTo(R.cur + (Number(id) || 1)); break;
@@ -104991,8 +105530,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return true;
   });
 
-  P.canRead = f => (isPdf(f) || isOffice(f)) && (!P.locked() || hlOf(f).length > 0);
-  P.fileBtns = f => P.canRead(f) ? `<button type="button" class="btn" data-act="pdr-open" data-id="${esc(f.id)}">${P.locked() ? "View Highlights" : "Read"}${hlOf(f).length ? ` <span class="pdr-badge">${hlOf(f).length}</span>` : ""}</button>` : "";
+  P.canRead = f => isPdf(f) || isOffice(f);
+  P.fileBtns = f => P.canRead(f) ? `<button type="button" class="btn" data-act="pdr-open" data-id="${esc(f.id)}">Read${hlOf(f).length ? ` <span class="pdr-badge">${hlOf(f).length}</span>` : ""}</button>` : "";
   P.addFeature({id: "reader", name: "PDF Editor", where: "Open a PDF, Word, PowerPoint or Excel file in Files, then Read: highlight, make notes and cards, or Edit a PDF's text", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h4"/><path d="M15 16l2 2 4-4"/>'});
   let refitRaf = 0;
   Object.assign(P, {openReader: open, reader: () => R, readerBytes: () => R ? bytesOf(R.rev) : Promise.reject(new Error("closed")), readerGo: n => goTo(n),
@@ -105013,7 +105552,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-sheet[data-mode="edit"] .pdr-bar2{display:none}
 .pdr-sheet[data-office]:not([data-view])[data-mode="read"] .pdr-bar2{display:none}
 .pdr-tab{flex:none;margin:0 auto -8px;max-width:none;font-weight:700;font-size:.9rem}
-.pdr-sheet[data-view] .pdr-modes,.pdr-sheet[data-view] [data-act="pdr-hl-note"],.pdr-sheet[data-view] [data-act="pdr-hl-card"],.pdr-sheet[data-view] [data-act="pdr-all-note"]{display:none}
+.pdr-sheet[data-free] [data-act="pdr-hl-card"],.pdr-sheet[data-view] .pdr-modes,.pdr-sheet[data-view] [data-act="pdr-hl-note"],.pdr-sheet[data-view] [data-act="pdr-hl-card"],.pdr-sheet[data-view] [data-act="pdr-all-note"]{display:none}
 .pdr-viewnote{color:var(--muted)}
 .pdr-markhint{color:var(--muted)}
 .pdr-pop .pdr-pop-lbl{padding:0 6px;white-space:nowrap}
@@ -105280,12 +105819,15 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const day = SBCLS.classesOf(c).filter(x => x.date === d && !x.skipped);
     return day.find(x => m >= tm(x.start) - 15 && m <= tm(x.end || x.start) + 90) || (day.length === 1 ? day[0] : null); } catch (e) { return null; } };
   const titleFor = cid => { const c = courseOf(cid), x = classNow(c); return `${c ? (c.code || c.name) + " " : ""}${x ? x.title : "Lecture"}, ${fmtShort(todayISO())}`; };
+  const LEC_WHY = "Record a Lecture: record a class, then get a tidy transcript and a summary in the course's Lectures. Pro records every class.";
   function open(cidIn){
-    if (P.locked()) { proWhy("Record a Lecture is part of Studyboard Pro: record a class, then get a tidy transcript and a summary in the course's Lectures."); return; }
     if (REC && REC.view !== "setup") { sheet(); return; }
+    // free plan: one lecture every two weeks (PLAN.runsLeft "lecture"), counted when recording starts
+    const free = P.locked();
+    if (free && !(typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft("lecture") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("lecture", LEC_WHY); else proWhy(LEC_WHY); return; }
     if (!canRecord()) { toast("This browser can't record audio."); return; }
     const fixed = !!(cidIn && courseOf(cidIn)), cid = fixed ? cidIn : courseNow();
-    REC = {view: "setup", cid, fixed, title: titleFor(cid), captions: !!capsKind(), pieces: [], interim: "", marks: [], segs: [], chunks: [], typed: []};
+    REC = {view: "setup", cid, fixed, title: titleFor(cid), captions: !!capsKind(), pieces: [], interim: "", marks: [], segs: [], chunks: [], typed: [], free};
     sheet();
   }
   function sheet(){
@@ -105299,6 +105841,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     sbHaptic("lift");
     const c = $("#lecCourse"), cap = $("#lecCap");
     REC.cid = c ? c.value : REC.cid; REC.title = titleFor(REC.cid); REC.captions = !!(cap && cap.checked);
+    if (REC.free && !REC.counted && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
     let stream;
     REC.err = ""; REC.errBtn = "";
     REC.aiCaps = REC.captions && capsKind() === "ai";
@@ -105432,6 +105975,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (was === "review" && !(await askBox({title: "Throw Away This Recording?", text: "The recording and its transcript are deleted.", yes: "Throw Away", no: "Keep It", danger: true}))) return;
     if (!REC) return;
     if (REC.capAbort) REC.capAbort.abort();
+    // free plan: a recording thrown away in its first two minutes (a false start) gives the free lecture back
+    if (REC.counted && !REC.uploaded && elapsed() < 120000 && typeof PLAN !== "undefined" && PLAN && PLAN.refundRun) PLAN.refundRun("lecture");
     release(); if (REC.url) URL.revokeObjectURL(REC.url); if (REC.draftId) draftDrop(REC.draftId); REC = null; pill();
     if (dlg.open) dlg.close();
   }
@@ -105620,6 +106165,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const fc = REC.fixed && courseOf(REC.cid);
       b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the lecture when you stop.</p>` : courseSel()}
         ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
+        ${REC.free ? `<p class="lec-free mini" role="note"><b>Your free lecture.</b> The free plan records one lecture every two weeks (the next comes ${esc(PLAN.runsBack("lecture"))}), or every class with Pro. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
         <p class="mini">Ask your instructor before you record a class. The microphone is on only while you record, and you can keep using Studyboard: close this window and a Recording button stays on screen.</p>`;
       f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary lec-go" data-act="lec-start"><i class="lec-dot" aria-hidden="true"></i>Start Recording</button>`;
       const cs = $("#lecCourse"); if (cs) cs.addEventListener("change", () => { REC.cid = cs.value; REC.title = titleFor(cs.value); });
@@ -105859,14 +106405,17 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     } finally { try { ctx.close(); } catch (e) {} }
   }
   async function fromFile(file, cid){
-    if (P.locked()) { proWhy("Lecture recordings and transcripts are part of Studyboard Pro."); return; }
     if (REC && REC.view !== "setup" && REC.view !== "done") { toast("Finish or discard the recording that's open first."); sheet(); return; }
+    // free plan: an uploaded recording uses the same free lecture (one every two weeks), counted once the file is accepted below
+    const free = P.locked();
+    if (free && !(typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft("lecture") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("lecture", LEC_WHY); else proWhy(LEC_WHY); return; }
     const mime = extMime(file);
     if (!mime) { toast("Choose an audio file, like MP3, M4A or WAV."); return; }
     if (file.size > 400 * 1048576) { toast("That recording is over 400 MB. Split it into shorter parts, then upload each one."); return; }
     const blob = file.type === mime ? file : new Blob([file], {type: mime});
     REC = {view: "busy", busy: "Opening the recording…", cid: courseOf(cid) ? cid : "", fixed: !!courseOf(cid), title: (String(file.name || "").replace(/\.[^.]+$/, "").trim() || titleFor(cid)).slice(0, 120),
-      pieces: [], marks: [], segs: [], chunks: [], mime, t0: Date.now(), draftId: "ld" + uid(), uploaded: true};
+      pieces: [], marks: [], segs: [], chunks: [], mime, t0: Date.now(), draftId: "ld" + uid(), uploaded: true, free};
+    if (free && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
     const R = REC; sheet();
     let dur = await durationOf(blob), segs = [], err = "";
     if (blob.size <= 18e6) segs = [blob];
@@ -107664,10 +108213,10 @@ const HM = (() => {
 /* ===== module: 99-offers.js ===== */
 /* Offers in the board's Notices for the free plan, timed to the school calendar. At most one card at a time, each shown on one day only
    (it stays that day until it's acted on or dismissed), remembered in settings so another device doesn't show it again:
-   1. Exam trial: 3 to 10 days before an exam that has a prep plan, while Quiz Me has free sessions left this week:
-      "BIO101 Final in 10 days. Try Quiz Me on it: you have 3 free sessions this week." The button opens Ask Your Course on that
+   1. Exam trial: 3 to 10 days before an exam that has a prep plan, while Quiz Me has free sessions left (2 every two weeks):
+      "BIO101 Final in 10 days. Try Quiz Me on it: you have 2 free sessions until Mon, Dec 14." The button opens Ask Your Course on that
       course and starts Quiz Me on the answer (with no AI set up yet, it opens AI setup first). The free runs make it a real trial.
-   2. Exam follow-up: this week's free Quiz Me sessions are used up and an exam that had the trial card is still more than 3 days
+   2. Exam follow-up: the free Quiz Me sessions are used up and an exam that had the trial card is still more than 3 days
       away: Pro through the end of term, the quarterly plan picked on the Pro sheet.
    3. New term: in the first week of a term, the quarterly plan.
    Never: on Pro or the free weeks, in a guest preview, in Exam Mode, within 2 days of the exam, or while the review prompt is keeping
@@ -107738,13 +108287,16 @@ const HM = (() => {
     // (saved just after this draw, never during it; drawing again first finds the same card, so nothing doubles)
     if (x.first) setTimeout(() => { const o = S(); if (x.kind === "term") { if (!(o.term || {})[x.key]) save({term: Object.assign({}, o.term, {[x.key]: {d: today}})}); } else if (!(o[x.kind] || {})[x.ex.id]) save({[x.kind]: Object.assign({}, o[x.kind], {[x.ex.id]: {d: today}})}); }, 0);
     if (x.kind === "term") {
+      // in a back-to-school window (10-plan.js yearlyIntro): the yearly plan's first-year price, with its end date
+      const yi = plan().yearlyIntro ? plan().yearlyIntro() : null;
+      if (yi && yi.kind === "school") return card("term", x.key, `<b>Back to school.</b> ${esc(`Pro Yearly is ${yi.price} for your first year until ${yi.until}, then ${yi.regular} a year.`)}`, "See the Offer");
       const s = qLine("Pro for the whole term");
       return card("term", x.key, `<b>New term, fresh start.</b> ${esc(s.text)}`, s.btn);
     }
     const e = x.ex, c = courseOf(e.courseId), d = daysTo(e.due), when = d === 1 ? "tomorrow" : `in ${d} days`, name = [label(c), e.title].filter(Boolean).join(" ");
     if (x.kind === "fu") { const s = qLine("Pro through the end of term"); return card("fu", e.id, `<b>${esc(name)} ${esc(when)}.</b> ${esc(s.text)}`, s.btn); }
     const left = plan().runsLeft("quiz");
-    return card("ex", e.id, `<b>${esc(name)} ${esc(when)}.</b> Try Quiz Me on it: you have ${left} free session${left === 1 ? "" : "s"} this week.`, `Quiz Me on ${label(c) || "It"}`);
+    return card("ex", e.id, `<b>${esc(name)} ${esc(when)}.</b> Try Quiz Me on it: you have ${left} free session${left === 1 ? "" : "s"} until ${esc(plan().runsBack("quiz"))}.`, `Quiz Me on ${label(c) || "It"}`);
   }
 
   function go(kind, id){
@@ -107760,6 +108312,8 @@ const HM = (() => {
       return;
     }
     render();
+    const yi = kind === "term" && plan().yearlyIntro ? plan().yearlyIntro() : null;
+    if (yi && yi.kind === "school") { plan().openSheetPick(`Back to school: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.`, "yearly"); return; }
     plan().openSheetPick(kind === "term" ? "Pro for the whole term: Studyboard AI Pro, the Exam Day Forecast, unlimited Quiz Me and more." : "Keep Quiz Me unlimited through your exams with Pro.", "quarterly");
   }
   function dismiss(kind, id){
@@ -111990,6 +112544,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   }
   hook("act", (act, el, id) => {
     if (!act.startsWith("pde-")) return false;
+    // free plan: reading and highlighting are free; editing a PDF is Pro (the reader doesn't draw Edit on free, this catches the rest)
+    if ((act === "pde-edit" || act === "pde-mode") && P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Editing PDFs is part of Studyboard Pro: retype text, fill and sign forms, add pages, and the rest of the PDF tools. Reading and highlighting are free."); return true; }
     if (act === "pde-edit") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id), 0); return true; }
     if (act === "pde-scan") { if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Scan to PDF is part of Studyboard Pro: photos of your pages, straightened into one PDF."); } else scanOpen(null); return true; }
     const S = session(); if (!S) return true;
@@ -120970,7 +121526,7 @@ const RBC = (() => {
 /*RUBRIC-END*/
 
 const PRO_WHY = "Rubric Check is part of Studyboard Pro: see which rubric criteria your draft misses before you submit.";
-// free plan: a few checks a week with the student's own AI key (PLAN.runsLeft)
+// free plan: one check every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
 const locked = () => !!(window.SBPRO && SBPRO.locked());
 const left = () => { try { return PLAN.runsLeft("rubric"); } catch (e) { return 0; } };
 const LMS_F = ["cv", "bs", "bb", "md", "sg", "gc"];
@@ -121197,7 +121753,7 @@ window.SBRUBRIC = {taskBtn, open, RBC, state: () => R, tab, tabWire, tabOff};
    own task sheets. Nothing is stored except the confidence the student chooses to set and the cards they keep. */
 (() => {
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
-// free plan: a few checks a week with the student's own AI key (PLAN.runsLeft)
+// free plan: a couple of checks every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
 const left = () => { try { return PLAN.runsLeft("teach"); } catch (e) { return 0; } };
 const WHY = "Teach It Back is part of Studyboard Pro: explain a topic in your own words, and AI checks it against your own decks, notes and files.";
 const CONF = {weak: "Shaky", ok: "OK", strong: "Strong"};
@@ -121440,7 +121996,7 @@ function open(exId, topicId, name, sess){
 }
 
 /* entry points */
-const badge = () => locked() && left() > 0 ? ` <span class="mini">${left()} free this week</span>` : locked() || tagPro() ? " " + PRO_BADGE : "";
+const badge = () => locked() && left() > 0 ? ` <span class="mini">${left()} free until ${esc(PLAN.runsBack("teach"))}</span>` : locked() || tagPro() ? " " + PRO_BADGE : "";
 function btn(ex, t){
   if (!ex || !t || ex.status === "done" || !ex.due || ex.due < todayISO()) return "";
   return `<button type="button" class="link-btn tb-go" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">Teach It Back${badge()}</button>`;
@@ -129220,6 +129776,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     return t;
   }
   async function stageOpen(id, opts){
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand"]); } catch (e) {}
     const p = byId(id); if (!p) return;
     if (dlg.open) dlg.close();
     stageClose(true);
