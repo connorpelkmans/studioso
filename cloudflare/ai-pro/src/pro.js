@@ -66,7 +66,7 @@ export function config(env) {
 }
 
 // Who is signed in, and whether they pay for Pro
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Studyboard-Device", "Access-Control-Max-Age": "86400" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Studyboard-Device, X-Studyboard-Human", "Access-Control-Max-Age": "86400" };
 export const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const seen = new Map();
 // A Supabase access token is a signed JWT: header.payload.signature, base64url, header starting {" (eyJ), and an HS256/ES256/RS256
@@ -353,6 +353,16 @@ export async function handle(request, env, deps) {
   if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY_BYTES) return json({ error: "too_long" }, 413);
   // Transcription, YouTube and search by meaning stay Pro (transcription and search run on Workers AI's free daily allowance)
   if (tier === "trial" && url.pathname !== "/v1/ai") return json({ on: false, error: "not_pro" }, 403);
+  // The free weeks: a real person, checked once a UTC day per account with Cloudflare Turnstile (the app sends the token as
+  // X-Studyboard-Human), so scripts making accounts can't use the free AI. On when the Worker has TURNSTILE_SECRET.
+  if (tier === "trial" && deps.human) {
+    const hk = "human-" + dayOf(deps.now ? deps.now() : Date.now());
+    if ((await meter.used(hk)) < 1) {
+      const tok = request.headers.get("X-Studyboard-Human") || "";
+      if (!tok || !(await deps.human(tok, request.headers.get("CF-Connecting-IP") || ""))) return json({ on: true, error: "human" }, 403);
+      await meter.take(hk, 1);
+    }
+  }
   if (url.pathname === "/v1/transcribe") return transcribe(request, cfg, deps, meter, lim);
   if (url.pathname === "/v1/embed") return embedJob(request, deps, meter, lim);
   if (url.pathname === "/v1/youtube") return youtubeJob(request, cfg, deps, meter, lim);

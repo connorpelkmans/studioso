@@ -25,6 +25,20 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Cache-Control: no-cache
 
+# The free weeks' AI checks for a real person (human.html): Cloudflare Turnstile's script and frame inside it, and only
+# Studyboard's own apps and site may frame it. It sends the token back only to those (human.js).
+/human.html
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src https://challenges.cloudflare.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' capacitor://localhost app://studioso https://localhost
+  Cache-Control: no-cache
+
+/human
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src https://challenges.cloudflare.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' capacitor://localhost app://studioso https://localhost
+  Cache-Control: no-cache
+
 # The Google Drive folder picker (drive-picker.html) is its own small page because Google's Picker needs Google's script and a
 # frame from docs.google.com. Only this page gets the wider policy; the app itself keeps the strict one above.
 /drive-picker.html

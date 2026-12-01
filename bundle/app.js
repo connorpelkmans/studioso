@@ -4569,6 +4569,26 @@ function aiTasteAhead(){
 const AI_PRO_X_TRIAL = 10;
 // The free AI on this computer is ready now (downloaded; nothing more to fetch)
 const aiDevReady = () => { try { return typeof DEVAI !== "undefined" && DEVAI.status === "available" && devAllowed(); } catch (e) { return false; } };
+/* Proof of a real person for the free weeks' AI: Cloudflare Turnstile, invisible, on a small page of the Studyboard website
+   (human.html), loaded hidden in the app. The page sends back a one-time token, only to Studyboard's own app and site, and only
+   once a day does the AI server ask. Resolves to the token, or "" (no site key set, offline, or it didn't answer in 20 seconds). */
+const AI_HUMAN_PAGE = "https://studyboardapp.com/human.html";
+function aiHumanToken(signal){
+  if (window.__SB_TEST && window.__SB_HUMAN_TOKEN != null) return Promise.resolve(String(window.__SB_HUMAN_TOKEN));
+  let key = ""; try { key = typeof PLAN !== "undefined" && PLAN && PLAN.turnstileKey ? PLAN.turnstileKey() : ""; } catch (e) {}
+  if (!key) return Promise.resolve("");
+  return new Promise(done => {
+    const f = document.createElement("iframe"); let over = false;
+    const end = t => { if (over) return; over = true; window.removeEventListener("message", got); clearTimeout(timer); try { f.remove(); } catch (e) {} done(t || ""); };
+    const got = e => { if (e.origin !== "https://studyboardapp.com" || e.source !== f.contentWindow) return; const d = e.data || {}; if (d.type === "sb-human") end(typeof d.token === "string" && d.token.length < 4096 ? d.token : ""); };
+    const timer = setTimeout(() => end(""), 20000);
+    if (signal) signal.addEventListener("abort", () => end(""), {once: true});
+    window.addEventListener("message", got);
+    f.src = AI_HUMAN_PAGE + "?k=" + encodeURIComponent(key); f.title = "Connection check"; f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
+    f.style.cssText = "position:fixed;width:1px;height:1px;left:-10px;bottom:-10px;border:0;opacity:0;pointer-events:none";
+    document.body.appendChild(f);
+  });
+}
 const aiProUsedUp = () => { const t = aiProGet(); return !!t && (t.usedPct >= 100 || t.outDay === new Date().toISOString().slice(0, 10)); };
 // The student's own key to fall back on when Studyboard AI Pro runs out: Gemini first, then any other key they added
 const aiProBackup = keys => keys.gemini ? "gemini" : keys.anthropic ? "anthropic" : keys.openai ? "openai" : "";
@@ -5260,13 +5280,23 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   } else {
     const tok = await aiSessionToken();
     if (!tok) throw aiErr("nokey", "Sign in again to use Studyboard AI Pro.");
-    try { res = await fetchT(`${AI_PRO}/v1/ai`, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, aiProHeaders(tok)), body: JSON.stringify(job)}, Math.min(ms, 180000), signal); }
-    catch(e) {
-      if (signal && signal.aborted) throw aiErr("cancelled", "Canceled.");
-      if (e && e.name === "AbortError") throw aiErr("slow", "The AI took too long to answer. Try again.");
-      throw offlineErr("Studyboard AI Pro");
+    const send = async human => {
+      try { res = await fetchT(`${AI_PRO}/v1/ai`, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, aiProHeaders(tok), human ? {"X-Studyboard-Human": human} : {}), body: JSON.stringify(job)}, Math.min(ms, 180000), signal); }
+      catch(e) {
+        if (signal && signal.aborted) throw aiErr("cancelled", "Canceled.");
+        if (e && e.name === "AbortError") throw aiErr("slow", "The AI took too long to answer. Try again.");
+        throw offlineErr("Studyboard AI Pro");
+      }
+      j = await res.json().catch(() => ({}));
+    };
+    await send("");
+    // The free weeks: once a day the AI server asks for proof of a real person (Cloudflare Turnstile, invisible); then it's sent again
+    if (res.status === 403 && j.error === "human") {
+      const h = await aiHumanToken(signal);
+      if (!h) throw aiErr("human", "Couldn't check the connection for the free AI. Check your internet and try again.");
+      await send(h);
+      if (res.status === 403 && j.error === "human") throw aiErr("human", "Couldn't check the connection for the free AI. Try again in a minute.");
     }
-    j = await res.json().catch(() => ({}));
     // (a background job turned away for the day doesn't mark the student's own day as used: what they ask may still fit)
     aiProSet(auto && j.error === "today" ? Object.assign({}, j, {error: ""}) : j);
   }
@@ -8534,7 +8564,7 @@ hook("act", act => {
 });
 if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o)};
 // (tests only: the free weeks' deferral of the download, tests/trial-end.e2e.js)
-if (window.__SB_TEST) window.__SB_AITASTE = {notes16: () => aiNotes16Sheet(), weak: () => aiDevWeak(), review: r => aiReviewSheet(r, {sources: ["Lecture 5.pdf"], courseId: ""}), consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState(), cfg: () => { const c = aiCfg(); return {p: c.provider, key: !!c.key, gem: !!(c.keys && c.keys.gemini)}; }};
+if (window.__SB_TEST) window.__SB_AITASTE = {human: () => aiHumanToken(), notes16: () => aiNotes16Sheet(), weak: () => aiDevWeak(), review: r => aiReviewSheet(r, {sources: ["Lecture 5.pdf"], courseId: ""}), consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState(), cfg: () => { const c = aiCfg(); return {p: c.provider, key: !!c.key, gem: !!(c.keys && c.keys.gemini)}; }};
 // (tests only: the texts that used to point students to a Gemini key, tests/ai-gemini-adults.e2e.js)
 if (window.__SB_TEST) window.__SB_GEMTEXT = () => [aiRow(), JSON.stringify(aiProWords()), aiAdult() ? "adult-gemini-offered" : ""].join(" | ");
 // The free first deck: when Studyboard uses the AI on this device (no key, no Studyboard AI Pro), a new student's first set of flashcards
@@ -29028,6 +29058,8 @@ window.__sbPlanObj = () => PLAN;
     // Studyboard Plus: every Pro feature without Studyboard AI Pro ($2.99 a month, website checkout only)
     plus_plan: false,
     features: {insights: false, ai_credits: false},
+    // Cloudflare Turnstile's site key (studyboard_config turnstile_sitekey): the free weeks' AI checks for a real person once a day
+    turnstile: "",
     paywall: false
   };
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
@@ -29055,6 +29087,7 @@ window.__sbPlanObj = () => PLAN;
     if (rows.prices && typeof rows.prices === "object") Object.assign(c.prices, rows.prices);
     ["checkout_url_monthly", "checkout_url_quarterly", "checkout_url_yearly", "manage_url", "site_url"].forEach(k => { if (typeof rows[k] === "string" && /^https:\/\//.test(rows[k])) c[k] = rows[k]; });
     ["app_trial", "item_purchases", "plus_plan", "paywall"].forEach(k => { if (typeof rows[k] === "boolean") c[k] = rows[k]; });
+    if (typeof rows.turnstile_sitekey === "string" && /^[0-9A-Za-z_-]{10,80}$/.test(rows.turnstile_sitekey)) c.turnstile = rows.turnstile_sitekey;
     if (rows.features && typeof rows.features === "object") Object.keys(c.features).forEach(k => { if (typeof rows.features[k] === "boolean") c.features[k] = rows.features[k]; });
     return c;
   }
@@ -30237,7 +30270,7 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
-    yearlyIntro, aiPending, limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,

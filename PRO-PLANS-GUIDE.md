@@ -143,6 +143,10 @@ update public.studyboard_config set value = value || '{"yearly": "price_1UhcSCFT
 4. **The last day:** a short note.
 5. **When they end:** one short popup that reads in a glance: that they used Studyboard AI Pro (about 10 times as much each week with Pro), three bars comparing the AIs, six Pro features with icons, the back-to-school or Just for You price when one is open, one line that everything they made stays, and the monthly and yearly price. Two buttons: **Get Pro**, or **Continue Without Pro**. On a computer that can run the free AI, the second opens a small popup offering Studyboard AI Free 16GB or 8GB (whichever fits), or no AI. The back-to-school popup doesn't show as well.
 
+### The Free Weeks' AI and Turnstile
+
+The free weeks' AI checks for a real person once a day with Cloudflare Turnstile (invisible: real students don't see it), so scripts making accounts can't use it. Setup steps are in cloudflare/ai-pro/README.md ("A real person, once a day"). Sign-up itself has no CAPTCHA: Supabase's CAPTCHA setting would also apply to every sign-in, password reset and email resend, and the free weeks themselves cost nothing.
+
 ### The Free AI and Cards From Notes
 
 Making flashcards, quizzes and case studies from notes is what the free on-device AI does least well (Studyboard AI Free 8GB about 49% right on that kind of question, Free 16GB about 66%, Studyboard AI Pro about 99%). So Studyboard AI Free 8GB (and Lite) doesn't make them: the student sees "Cards From Your Notes", which says why and offers Pro (a new student's free first deck, made in the cloud, still comes). Studyboard AI Free 16GB makes them, and what it made is marked **Free AI Draft**: "Give these a quick look before you study. Studyboard AI Pro makes them from your notes at about 99%. See Pro" (on Review Before Saving, and when they appear in the deck). Every way of making them follows the rule (the study sheet, cards from links, quick add, Ask, the companion), since it's checked where they're all made (01-ai.js aiMakeStudySet).

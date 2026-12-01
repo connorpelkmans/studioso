@@ -197,6 +197,7 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
       totals: d => { if (!totals.has(d)) totals.set(d, new P.Totals(mem())); return totals.get(d); }, totalsMap: totals,
       claude: {create: async req => { calls.push(JSON.parse(JSON.stringify(req))); const x = H.reply(req); if (x instanceof Error) throw x; return x; }, count: async req => { counts.push(req); return H.count(req); }},
       whisper: async bytes => H.whisper ? H.whisper(bytes) : {text: " hello ", transcription_info: {duration: 30}},
+      human: H.human || null,
       defer: p => H.deferred.push(p), now: H.now};
     H.meterOf = () => H.deps.meter(H.user.id);
     return H;
@@ -562,6 +563,21 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     let H = student(1), x = await J(await call(H, job(), {env: TE, ...DEV("a")}));
     eq([x.s, x.j.data], [200, {ok: 1}], "a free-weeks student gets an answer, from the same model as Pro");
     eq(H.calls[0].model, "claude-haiku-5-5", "Haiku 5.5");
+    // Turnstile (proof of a real person), once a UTC day per account, when the Worker has TURNSTILE_SECRET
+    { const seenTok = []; const Hh = student(50, {human: async (t, ip) => { seenTok.push(t); return t === "real-person"; }}); tick61();
+      x = await J(await call(Hh, job(), {env: TE, ...DEV("hum")}));
+      eq([x.s, x.j.error, Hh.calls.length], [403, "human", 0], "the free weeks, no Turnstile token: asked for one (nothing sent to Claude)");
+      tick61(); x = await J(await call(Hh, job(), {env: TE, headers: Object.assign({"X-Studyboard-Human": "bot-made"}, DEV("hum").headers)}));
+      eq([x.s, x.j.error], [403, "human"], "a token Cloudflare doesn't accept: still asked");
+      tick61(); x = await J(await call(Hh, job(), {env: TE, headers: Object.assign({"X-Studyboard-Human": "real-person"}, DEV("hum").headers)}));
+      eq(x.s, 200, "a real person's token: the free AI answers");
+      tick61(); x = await J(await call(Hh, job(), {env: TE, ...DEV("hum")}));
+      eq(x.s, 200, "and the rest of that UTC day it isn't asked again");
+      const save = clock; clock += DAY; tick61(); x = await J(await call(Hh, job(), {env: TE, ...DEV("hum")}));
+      eq([x.s, x.j.error], [403, "human"], "the next day: asked once more"); clock = save;
+      // paid Pro is never asked
+      const Hp = harness({human: async () => false}); x = await J(await call(Hp, job()));
+      eq(x.s, 200, "paid Pro is never asked for a token"); }
     // automatic AI on the free weeks: nothing runs in the background (the app plans by itself until Pro)
     { const Ha = student(30); tick61();
       x = await J(await call(Ha, job({task: "plan", auto: true}), {env: TE, ...DEV("auto")}));
@@ -635,7 +651,7 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     // analytics: by group, students counted once a day, limits counted, nothing personal kept
     await new Promise(r => setTimeout(r, 30));
     const day = P.dayOf(d0), g = (await shared.totals(day).read()).groups.trial;
-    ok(g && g.students === 3 + served && g.limitHits >= 3 && g.poolFull === 1 && g.tasks.remote.jobs >= 1 && g.tasks.chat.jobs === 1, "the day's totals: trial students (once each), limits reached, the ceiling, jobs by task: " + JSON.stringify(g));
+    ok(g && g.students === 4 + served && g.limitHits >= 3 && g.poolFull === 1 && g.tasks.remote.jobs >= 1 && g.tasks.chat.jobs === 3, "the day's totals: trial students (once each), limits reached, the ceiling, jobs by task: " + JSON.stringify(g));
     const stored = JSON.stringify([...shared.totalsMap.values()].map(t => [...t.s.m.entries()]));
     ok(!/0b6f2a1c|device-|What is due/.test(stored), "the totals keep no student id, no device id and nothing sent");
     const seenStore = shared.seenMap.get(day).s;
