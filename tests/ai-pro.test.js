@@ -565,11 +565,17 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     // automatic AI on the free weeks: only the plan, thinking lightly with a short answer (even with AUTO_EFFORT raising paid Pro's)
     { const Ha = student(30); tick61();
       x = await J(await call(Ha, job({task: "plan", auto: true}), {env: {...TE, AUTO_EFFORT: "medium"}, ...DEV("auto")}));
-      eq([x.s, Ha.calls[0].output_config.effort, Ha.calls[0].max_tokens <= 2500], [200, "low", true], "the free weeks' automatic plan: low thinking, at most 2,500 tokens");
+      eq([x.s, Ha.calls[0].output_config.effort, Ha.calls[0].max_tokens <= 2000], [200, "low", true], "the free weeks' automatic plan: low thinking, at most 2,000 tokens");
       tick61(); x = await J(await call(Ha, job({task: "practice", auto: true}), {env: TE, ...DEV("auto")}));
       eq([x.s, x.j.error, Ha.calls.length], [403, "not_pro", 1], "other automatic jobs stay Pro (nothing sent to Claude)");
       tick61(); x = await J(await call(Ha, job({task: "plan"}), {env: TE, ...DEV("auto")}));
       eq(Ha.calls[1].output_config.effort, "medium", "a plan the student asks for keeps its own level"); }
+    // ...and it fits on the smallest days (days 4 to 12, 0.4 cents) with a real-sized prompt, even after the student used 35% of it
+    { const Hm = student(31, {trialEnd: endIn(7), count: () => 6000}); tick61();
+      { const m = Hm.meterOf(), r0 = await m.reserve(1400, P.trialLimits(tc, 0.004)); await m.settle(r0.id, 1400); }
+      const big = "Task line with a course, a due date, a weight and progress. ".repeat(260);
+      x = await J(await call(Hm, job({task: "plan", auto: true, content: [{type: "text", text: big}]}), {env: TE, ...DEV("mid")}));
+      eq(x.s, 200, "a mid day: the automatic plan still runs (its worst case, from the exact count, fits)"); }
     x = await J(await call(H, null, {path: "/v1/status", method: "GET", env: TE, ...DEV("a")}));
     eq([x.j.on, x.j.tier, x.j.transcribe, x.j.youtube], [true, "trial", false, false], "status: on, as trial, without transcription or YouTube");
     x = await J(await call(H, null, {path: "/v1/status", method: "GET", env: TE}));
@@ -621,7 +627,7 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     // analytics: by group, students counted once a day, limits counted, nothing personal kept
     await new Promise(r => setTimeout(r, 30));
     const day = P.dayOf(d0), g = (await shared.totals(day).read()).groups.trial;
-    ok(g && g.students === 3 + served && g.limitHits >= 3 && g.poolFull === 1 && g.tasks.remote.jobs >= 1 && g.tasks.chat.jobs === 1, "the day's totals: trial students (once each), limits reached, the ceiling, jobs by task: " + JSON.stringify(g));
+    ok(g && g.students === 4 + served && g.limitHits >= 3 && g.poolFull === 1 && g.tasks.remote.jobs >= 1 && g.tasks.chat.jobs === 1, "the day's totals: trial students (once each), limits reached, the ceiling, jobs by task: " + JSON.stringify(g));
     const stored = JSON.stringify([...shared.totalsMap.values()].map(t => [...t.s.m.entries()]));
     ok(!/0b6f2a1c|device-|What is due/.test(stored), "the totals keep no student id, no device id and nothing sent");
     const seenStore = shared.seenMap.get(day).s;

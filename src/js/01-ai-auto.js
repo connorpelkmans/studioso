@@ -17,10 +17,10 @@ function autoState(){
   // free Gemini key still can)
   const trialSb = c.provider === "studyboard" && typeof aiProTrial === "function" && aiProTrial();
   const cfg = (c.provider !== "studyboard" || trialSb) && !c.backup && raw.autoModel !== "default" && c.keys.gemini ? {provider: "gemini", model: "auto", keys: c.keys, key: c.keys.gemini} : c;
-  // ...except one light plan update a day (autoRun), while under half of the day's share is used
+  // ...except one light plan update a day (autoRun), while under 40% of the day's share is used (so it fits on the smallest days)
   if (trialSb && cfg.provider === "studyboard") {
     const t = typeof aiProGet === "function" ? aiProGet() || {} : {};
-    if (typeof t.dayPct === "number" && t.dayDay === new Date().toISOString().slice(0, 10) && t.dayPct >= 50) return {on: false, reason: "trial", cfg};
+    if (typeof t.dayPct === "number" && t.dayDay === new Date().toISOString().slice(0, 10) && t.dayPct >= 40) return {on: false, reason: "trial", cfg};
     if (raw.auto === false) return {on: false, reason: "off"};
     if (!aiConsented(cfg.provider)) return {on: false, reason: "consent", cfg};
     return {on: true, cfg, paid: false, trial: true};

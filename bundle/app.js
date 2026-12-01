@@ -4235,7 +4235,7 @@ const SBPOLICY = (() => {
     if (job.auto === true && ctx.autoEffort && RANK[ctx.autoEffort] != null && !soft && RANK[ctx.autoEffort] > RANK[task.effort]) task = {name: task.name, effort: ctx.autoEffort, out: Math.max(task.out, 4000)};
     // The free weeks (ctx.lean): background jobs think lightly with a short answer, at about a third of the cost (the app checks and
     // fixes each plan as it does any other, and sends only the nearest tasks)
-    if (job.auto === true && ctx.lean) task = {name: task.name, effort: RANK[task.effort] > RANK.low ? "low" : task.effort, out: Math.min(task.out, 2500)};
+    if (job.auto === true && ctx.lean) task = {name: task.name, effort: RANK[task.effort] > RANK.low ? "low" : task.effort, out: Math.min(task.out, 2000)};
     const cacheMedia = (task.name === "tutor" || task.name === "chat") && read.media > 0;
     const web = {search: job.search === true, fetch: job.urlContext === true}, onWeb = web.search || web.fetch;
     const req = buildRequest({system, blocks: read.blocks, schema, task, cacheMedia, web});
@@ -4243,7 +4243,9 @@ const SBPOLICY = (() => {
     // long (so a long prompt isn't refused on an estimate). If the count can't be had, a generous estimate for the files.
     const bound = textBytes(system) + read.textBytes + (schema ? JSON.stringify(schema).length : 0) + FRAME_TOKENS;
     let inTok = bound;
-    if (read.media || bound > MAX_INPUT_TOKENS) {
+    // (also for the free weeks' background plan: counted exactly, since the estimate from bytes is about 4 times the real tokens and
+    // its worst case has to fit in a small day's share)
+    if (read.media || bound > MAX_INPUT_TOKENS || (ctx.lean && job.auto === true)) {
       if (!(await meter.touch(limJob))) return {status: 429, body: Object.assign({error: "rate"}, await view())};
       let counted = NaN;
       try { counted = await claude.count(req); } catch (e) { counted = NaN; }
@@ -5251,7 +5253,8 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
       throw offlineErr("Studyboard AI Pro");
     }
     j = await res.json().catch(() => ({}));
-    aiProSet(j);
+    // (a background job turned away for the day doesn't mark the student's own day as used: what they ask may still fit)
+    aiProSet(auto && j.error === "today" ? Object.assign({}, j, {error: ""}) : j);
   }
   if (res.ok && j.data && typeof j.data === "object") {
     if (j.soft && !own && !(aiProGet() || {}).softTold) { try { const t = aiProGet(); t.softTold = true; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} if (!auto) setTimeout(() => toast("You've used most of your Studyboard AI Pro for now. Everyday jobs now think a little less so the rest lasts."), 600); }
@@ -9879,10 +9882,10 @@ function autoState(){
   // free Gemini key still can)
   const trialSb = c.provider === "studyboard" && typeof aiProTrial === "function" && aiProTrial();
   const cfg = (c.provider !== "studyboard" || trialSb) && !c.backup && raw.autoModel !== "default" && c.keys.gemini ? {provider: "gemini", model: "auto", keys: c.keys, key: c.keys.gemini} : c;
-  // ...except one light plan update a day (autoRun), while under half of the day's share is used
+  // ...except one light plan update a day (autoRun), while under 40% of the day's share is used (so it fits on the smallest days)
   if (trialSb && cfg.provider === "studyboard") {
     const t = typeof aiProGet === "function" ? aiProGet() || {} : {};
-    if (typeof t.dayPct === "number" && t.dayDay === new Date().toISOString().slice(0, 10) && t.dayPct >= 50) return {on: false, reason: "trial", cfg};
+    if (typeof t.dayPct === "number" && t.dayDay === new Date().toISOString().slice(0, 10) && t.dayPct >= 40) return {on: false, reason: "trial", cfg};
     if (raw.auto === false) return {on: false, reason: "off"};
     if (!aiConsented(cfg.provider)) return {on: false, reason: "consent", cfg};
     return {on: true, cfg, paid: false, trial: true};

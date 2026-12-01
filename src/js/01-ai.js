@@ -959,7 +959,8 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
       throw offlineErr("Studyboard AI Pro");
     }
     j = await res.json().catch(() => ({}));
-    aiProSet(j);
+    // (a background job turned away for the day doesn't mark the student's own day as used: what they ask may still fit)
+    aiProSet(auto && j.error === "today" ? Object.assign({}, j, {error: ""}) : j);
   }
   if (res.ok && j.data && typeof j.data === "object") {
     if (j.soft && !own && !(aiProGet() || {}).softTold) { try { const t = aiProGet(); t.softTold = true; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} if (!auto) setTimeout(() => toast("You've used most of your Studyboard AI Pro for now. Everyday jobs now think a little less so the rest lasts."), 600); }
