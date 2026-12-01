@@ -112,8 +112,11 @@ const CFG = {rows: {paywall: true, item_purchases: true, plus_plan: true, prices
     for (const w of [320, 360, 390, 1280]) {
       await page.setViewportSize({width: w, height: 840}); await page.waitForTimeout(250);
       const r = await page.evaluate(() => { const out = []; document.querySelectorAll(".sbc-pack").forEach(c => { const cr = c.getBoundingClientRect(); c.querySelectorAll("*").forEach(e => { if (!e.getClientRects().length) return; const b = e.getBoundingClientRect(); if (b.right > cr.right - 1 || b.left < cr.left + 1) out.push((e.className || e.tagName) + " " + e.textContent.trim().slice(0, 20)); }); });
-        return {out, best: [...document.querySelectorAll('.sbc-pack[data-id="credits_1300"] .sbc-flags > *')].filter(t => t.getClientRects().length).length}; });
+        const tags = [...document.querySelectorAll(".sbc-flags > *")].filter(t => t.getClientRects().length);
+        return {out, best: [...document.querySelectorAll('.sbc-pack[data-id="credits_1300"] .sbc-flags > *')].filter(t => t.getClientRects().length).length,
+          same: new Set(tags.map(t => getComputedStyle(t).fontSize + "/" + Math.round(t.getBoundingClientRect().height))).size === 1 && new Set(tags.filter(t => /Bonus/.test(t.innerText)).map(t => /Bucks/.test(t.innerText))).size <= 1}; });
       ok(!r.out.length && (w < 360 || r.best === 2), `${w}px: every pack's tags and text fit inside its card` + (w >= 360 ? ", with both tags on Best Value" : "") + (r.out.length ? ": " + r.out.join(", ") : ""));
+      ok(r.same, `${w}px: and every tag is the same size, with the same wording`);
     }
     await page.setViewportSize({width: 1280, height: 720}); await page.waitForTimeout(200);
     const sent = await page.evaluate(async () => { let body = null; const P = window.__sbPlanObj(); P.checkoutCall = async b => { body = b; return {message: "test"}; }; document.querySelector('.sbc-pack[data-id="credits_600"]').click(); await new Promise(r => setTimeout(r, 200)); return body; });

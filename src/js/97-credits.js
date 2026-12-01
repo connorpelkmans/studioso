@@ -282,14 +282,16 @@
     if (!packs && signedIn()) load().then(() => { if (dlg.open && dlg.querySelector(".sbc-sheet:not([data-kind])")) packsSheet(); });
   }
   /* A pack's corner tags always fit inside its card, whatever the screen width or the numbers: measured once drawn, they step down
-     only as far as needed: "+291 Bonus Bucks" → "+291 Bonus" → smaller, then tighter type → just the pack's own badge (Best Value), whose bonus is
-     still said under its price */
-  const FIT_STEPS = ["sbc-fl-short", "sbc-fl-tight", "sbc-fl-tighter", "sbc-fl-one"];
+     only as far as needed: "+291 Bonus Bucks" → "+291 Bonus" → smaller, then tighter type. Every pack's tags take the same step, the
+     one the tightest card needs, so they're all the same size and wording; only then, a card that still can't fit both keeps just
+     its own badge (Best Value), whose bonus is still said under its price */
+  const FIT_STEPS = ["sbc-fl-short", "sbc-fl-tight", "sbc-fl-tighter"];
   function fitFlags(){
-    dlg.querySelectorAll(".sbc-flags").forEach(f => {
-      f.classList.remove(...FIT_STEPS);
-      for (const k of FIT_STEPS) { if (f.scrollWidth <= f.clientWidth + 1) break; if (k === "sbc-fl-one" && f.children.length < 2) break; f.classList.add(k); }
-    });
+    const all = [...dlg.querySelectorAll(".sbc-flags")]; if (!all.length) return;
+    const over = f => f.scrollWidth > f.clientWidth + 1;
+    all.forEach(f => f.classList.remove(...FIT_STEPS, "sbc-fl-one"));
+    for (const k of FIT_STEPS) { if (!all.some(over)) break; all.forEach(f => f.classList.add(k)); }
+    all.forEach(f => { if (over(f) && f.children.length > 1) f.classList.add("sbc-fl-one"); });
   }
   window.addEventListener("resize", () => { if (dlg.open && dlg.querySelector(".sbc-flags")) fitFlags(); });
   let busy = false;
