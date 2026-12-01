@@ -4233,9 +4233,6 @@ const SBPOLICY = (() => {
     // (the Worker raises them to medium for paid Pro), never past the soft limit, and never less than they had
     const RANK = {none: 0, low: 1, medium: 2, high: 3};
     if (job.auto === true && ctx.autoEffort && RANK[ctx.autoEffort] != null && !soft && RANK[ctx.autoEffort] > RANK[task.effort]) task = {name: task.name, effort: ctx.autoEffort, out: Math.max(task.out, 4000)};
-    // The free weeks (ctx.lean): background jobs think lightly with a short answer, at about a third of the cost (the app checks and
-    // fixes each plan as it does any other, and sends only the nearest tasks)
-    if (job.auto === true && ctx.lean) task = {name: task.name, effort: RANK[task.effort] > RANK.low ? "low" : task.effort, out: Math.min(task.out, 2000)};
     const cacheMedia = (task.name === "tutor" || task.name === "chat") && read.media > 0;
     const web = {search: job.search === true, fetch: job.urlContext === true}, onWeb = web.search || web.fetch;
     const req = buildRequest({system, blocks: read.blocks, schema, task, cacheMedia, web});
@@ -4243,9 +4240,7 @@ const SBPOLICY = (() => {
     // long (so a long prompt isn't refused on an estimate). If the count can't be had, a generous estimate for the files.
     const bound = textBytes(system) + read.textBytes + (schema ? JSON.stringify(schema).length : 0) + FRAME_TOKENS;
     let inTok = bound;
-    // (also for the free weeks' background plan: counted exactly, since the estimate from bytes is about 4 times the real tokens and
-    // its worst case has to fit in a small day's share)
-    if (read.media || bound > MAX_INPUT_TOKENS || (ctx.lean && job.auto === true)) {
+    if (read.media || bound > MAX_INPUT_TOKENS) {
       if (!(await meter.touch(limJob))) return {status: 429, body: Object.assign({error: "rate"}, await view())};
       let counted = NaN;
       try { counted = await claude.count(req); } catch (e) { counted = NaN; }
@@ -6887,8 +6882,8 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
   e.preventDefault(); const d = b.closest("dialog"); try { if (d) d.close(); } catch (x) {} PLAN.openSheetPick("Studyboard AI Pro answers 99% of common student questions, on any device."); });
 function aiRow(){
   const on = aiReady(), c = aiCfg();
-  if (on && c.provider === "anthropic" && c.model === "studyboard") { const v = ownView(); return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${aiProUser() ? "On, using Studyboard AI Pro with your own key, matched to each job." : "On, using your Claude key in Studyboard AI Pro Mode: Claude Haiku 5.5, matched to each job."}${v.usedPct ? ` ${v.usedPct}% of the limit used over the last 7 days.` : ""}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " Automatic AI is resting today, so the rest of today's free AI is kept for what you ask." : a.reason === "trial-low" ? " Today's Plan uses Studyboard's own planning today; automatic AI joins in on your free weeks' first and last days." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`; }
-  if (on && c.provider === "studyboard") return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">On, using Studyboard AI Pro. ${esc(aiProLine())}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " Automatic AI is resting today, so the rest of today's free AI is kept for what you ask." : a.reason === "trial-low" ? " Today's Plan uses Studyboard's own planning today; automatic AI joins in on your free weeks' first and last days." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`;
+  if (on && c.provider === "anthropic" && c.model === "studyboard") { const v = ownView(); return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${aiProUser() ? "On, using Studyboard AI Pro with your own key, matched to each job." : "On, using your Claude key in Studyboard AI Pro Mode: Claude Haiku 5.5, matched to each job."}${v.usedPct ? ` ${v.usedPct}% of the limit used over the last 7 days.` : ""}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " During your free weeks, Today's Plan uses Studyboard's own planning, so all of your free AI is kept for what you ask. Automatic AI starts with Pro." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`; }
+  if (on && c.provider === "studyboard") return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">On, using Studyboard AI Pro. ${esc(aiProLine())}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " During your free weeks, Today's Plan uses Studyboard's own planning, so all of your free AI is kept for what you ask. Automatic AI starts with Pro." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`;
   return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${inPreview() ? "Available in the Studyboard app and on your website." : on ? c.provider === "device" ? `On, using ${typeof aiDevName === "function" ? aiDevName() : esc(aiModelName(c.provider, c.model))}: free, and it runs on this computer.` : `On, using ${esc(aiModelName(c.provider, c.model))}${c.provider === "gemini" && c.model !== "gemini-3.1-pro-preview" ? " (free)" : " (paid)"}.` : Object.keys(aiBlockedKeys()).length ? `Off. Studyboard no longer uses your own ${esc(Object.keys(aiBlockedKeys()).map(p => AI_PROVIDERS[p].short).join(" and "))} key. Add a free Gemini key, or get Studyboard AI Pro with Pro.` : "Off. Free with a Google Gemini key: study sets from your slides, quick add, explanations, exam plans and more."}${on && c.provider !== "device" ? (a => a.on ? " Automatic AI is on." : a.reason === "confirm" ? " Automatic AI is paused until you confirm paid use." : " Automatic AI is off.")(autoState()) : ""}</span></span>${inPreview() ? "" : `<button class="btn small ${on ? "" : "primary"}" data-act="ai-setup">${on ? "Manage" : "Set Up"}</button>`}</div>`;
 }
 // Which company a pasted key is from, by its format (Claude keys also start with sk-, so they're checked first)
@@ -8494,7 +8489,7 @@ hook("act", act => {
 });
 if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o)};
 // (tests only: the free weeks' deferral of the download, tests/trial-end.e2e.js)
-if (window.__SB_TEST) window.__SB_AITASTE = {consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState(), high: () => trialHighDay()};
+if (window.__SB_TEST) window.__SB_AITASTE = {consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState()};
 // The free first deck: when Studyboard uses the AI on this device (no key, no Studyboard AI Pro), a new student's first set of flashcards
 // is made by Studyboard's cloud AI instead (Google's Gemma 4 26B on Cloudflare: ai.studyboardapp.com/v1/first-deck), so their first
 // experience is fast and good. Once per device. The server only runs it while it fits in Cloudflare's free daily allowance; when
@@ -9871,11 +9866,6 @@ const isFreeModel = (p, m) => (p === "gemini" && (m === "auto" || AI_MODELS.incl
 // For running by itself in the background, the student's own Claude key is paid: it bills them, so it's never on without their confirming paid use
 // The AI on this device isn't used in the background: it would slow the computer or phone down while the student works
 const isAutoFree = (p, m) => isFreeModel(p, m) && p !== "anthropic" && p !== "device";
-// The free weeks' days with the larger Studyboard AI Pro share: the first 3 and the last 2 (cloudflare/ai-pro trialDayUsd, same rule)
-function trialHighDay(){
-  try { const e = PLAN.entitlement(), end = Date.parse((e && e.trial_until) || ""), now = Date.now(); if (!(end > now)) return false;
-    const left = (end - now) / 864e5, day = Math.floor(14 - left) + 1; return left <= 2 || day <= 3; } catch (x) { return false; }
-}
 function autoState(){
   if (inPreview()) return {on: false, reason: "preview"};
   const raw = (state.settings && state.settings.ai) || {}, c = aiCfg();
@@ -9887,16 +9877,9 @@ function autoState(){
   // free Gemini key still can)
   const trialSb = c.provider === "studyboard" && typeof aiProTrial === "function" && aiProTrial();
   const cfg = (c.provider !== "studyboard" || trialSb) && !c.backup && raw.autoModel !== "default" && c.keys.gemini ? {provider: "gemini", model: "auto", keys: c.keys, key: c.keys.gemini} : c;
-  // ...except one light plan update a day (autoRun) on the days with the larger share (the first 3 and the last 2, as the AI
-  // server counts them), while under 40% of it is used. Other days, Today's Plan uses the app's own ranking.
-  if (trialSb && cfg.provider === "studyboard") {
-    const t = typeof aiProGet === "function" ? aiProGet() || {} : {};
-    if (!trialHighDay()) return {on: false, reason: "trial-low", cfg};
-    if (typeof t.dayPct === "number" && t.dayDay === new Date().toISOString().slice(0, 10) && t.dayPct >= 40) return {on: false, reason: "trial", cfg};
-    if (raw.auto === false) return {on: false, reason: "off"};
-    if (!aiConsented(cfg.provider)) return {on: false, reason: "consent", cfg};
-    return {on: true, cfg, paid: false, trial: true};
-  }
+  // (Today's Plan uses the app's own ranking then: everything automatic AI adds only shows while it's on, so a once-a-day
+  // update would vanish by the next day. It starts with Pro.)
+  if (trialSb && cfg.provider === "studyboard") return {on: false, reason: "trial", cfg};
   if (!aiConsented(cfg.provider)) return {on: false, reason: "consent", cfg};
   // (the on-device AI is free, but doesn't run by itself in the background: it would slow the computer down)
   if (cfg.provider === "device") return {on: false, reason: "device", cfg};
@@ -9939,8 +9922,7 @@ const NEXT_SCHEMA = {type: "OBJECT", properties: {
   required: ["next"]};
 async function autoPlan(a){
   const F = FOCUS || computeFocus(), L = learned(), now = new Date(), today = todayISO();
-  // (the free weeks: the 15 nearest, which is what Today's Plan shows anyway, to keep it light)
-  const open = tasksArr().filter(t => t.status !== "done" && t.due).sort((x, y) => x.due < y.due ? -1 : 1).slice(0, a && a.trial ? 15 : 40);
+  const open = tasksArr().filter(t => t.status !== "done" && t.due).sort((x, y) => x.due < y.due ? -1 : 1).slice(0, 40);
   if (!open.length) return;
   const ref = {}, back = {};
   open.forEach((t, i) => { ref[t.id] = "t" + (i + 1); back["t" + (i + 1)] = t.id; });
@@ -10055,19 +10037,6 @@ async function autoRun(){
   if (autoBudget(a.paid, sb) <= 0) return;
   const today = todayISO(), tomorrow = addDays(today, 1);
   let job = null;
-  // The free weeks: one light plan update a day (UTC, as the server counts), nothing else in the background
-  if (a.trial) {
-    const day = new Date().toISOString().slice(0, 10);
-    if (AUTO.trialDay === day || !autoFeatOn("plan") || !tasksArr().some(t => t.status !== "done" && t.due)) return;
-    autoBusy = true; AUTO.trialDay = day; AUTO.n = (AUTO.n || 0) + 1; autoSave();
-    const prev = {sig: AUTO.sig, core: AUTO.core, at: AUTO.planAt};
-    AUTO.sig = planSig(); AUTO.core = planCoreSig(); AUTO.planAt = Date.now();
-    try { await autoPlan(a); autoErr = null; AUTO.lastAt = Date.now(); }
-    catch(e) { console.warn("Automatic AI:", e); autoErr = {at: Date.now(), code: e && e.code, msg: e && e.message}; Object.assign(AUTO, {sig: prev.sig, core: prev.core, planAt: prev.at});
-      // not run (offline, a hiccup): tried again later today; refused for the limit: not again today
-      if (!(e && e.code === "limit")) delete AUTO.trialDay; }
-    autoBusy = false; autoSave(); scheduleRender(); return;
-  }
   const sig = planSig(), core = planCoreSig();
   // On Studyboard AI Pro (or a Claude key in its mode), to make its allowance last without the plan thinking any less:
   // a change to the tasks waits 3 minutes so a burst of edits makes one run, a change in progress or the time of day alone

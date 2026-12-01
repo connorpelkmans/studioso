@@ -344,9 +344,6 @@ const SBPOLICY = (() => {
     // (the Worker raises them to medium for paid Pro), never past the soft limit, and never less than they had
     const RANK = {none: 0, low: 1, medium: 2, high: 3};
     if (job.auto === true && ctx.autoEffort && RANK[ctx.autoEffort] != null && !soft && RANK[ctx.autoEffort] > RANK[task.effort]) task = {name: task.name, effort: ctx.autoEffort, out: Math.max(task.out, 4000)};
-    // The free weeks (ctx.lean): background jobs think lightly with a short answer, at about a third of the cost (the app checks and
-    // fixes each plan as it does any other, and sends only the nearest tasks)
-    if (job.auto === true && ctx.lean) task = {name: task.name, effort: RANK[task.effort] > RANK.low ? "low" : task.effort, out: Math.min(task.out, 2000)};
     const cacheMedia = (task.name === "tutor" || task.name === "chat") && read.media > 0;
     const web = {search: job.search === true, fetch: job.urlContext === true}, onWeb = web.search || web.fetch;
     const req = buildRequest({system, blocks: read.blocks, schema, task, cacheMedia, web});
@@ -354,9 +351,7 @@ const SBPOLICY = (() => {
     // long (so a long prompt isn't refused on an estimate). If the count can't be had, a generous estimate for the files.
     const bound = textBytes(system) + read.textBytes + (schema ? JSON.stringify(schema).length : 0) + FRAME_TOKENS;
     let inTok = bound;
-    // (also for the free weeks' background plan: counted exactly, since the estimate from bytes is about 4 times the real tokens and
-    // its worst case has to fit in a small day's share)
-    if (read.media || bound > MAX_INPUT_TOKENS || (ctx.lean && job.auto === true)) {
+    if (read.media || bound > MAX_INPUT_TOKENS) {
       if (!(await meter.touch(limJob))) return {status: 429, body: Object.assign({error: "rate"}, await view())};
       let counted = NaN;
       try { counted = await claude.count(req); } catch (e) { counted = NaN; }
