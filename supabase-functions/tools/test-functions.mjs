@@ -198,6 +198,9 @@ await test("stripe: status mapping (trialing/active/past_due grace, canceled, un
     return applied[0];
   };
   assert.equal((await run("trialing", { trial_end: S + 86400 })).state, "active");
+  // not charged yet (a locked-in offer): Pro, but no Studyboard AI Pro until the first payment, so subscribe-and-cancel gets no free AI
+  const tr = await run("trialing", { trial_end: S + 86400 }); assert.equal(tr.ai, false, "trialing: Studyboard AI Pro waits for the first payment");
+  assert.equal((await run("active")).ai, true, "active: Studyboard AI Pro included");
   assert.equal((await run("active")).state, "active");
   assert.equal((await run("active", { cancel_at_period_end: true })).will_renew, false);
   const pd = await run("past_due"); assert.equal(pd.state, "active"); assert.equal(pd.pro_until, new Date(NOW + 4 * 86400e3).toISOString());
@@ -208,6 +211,10 @@ await test("stripe: invoice.paid extends; refunds and disputes revoke; won dispu
   let { deps, applied } = whDeps();
   await wh.handle(await stripeReq({ id: "evt_i", type: "invoice.paid", created: S, data: { object: { customer: "cus_1", subscription: "sub_1", lines: { data: [{ period: { end: S + 10 * 86400 } }] } } } }), deps);
   assert.equal(applied[0].state, "extend");
+  assert.equal(applied[0].ai, undefined, "a $0 invoice (a period not charged yet) leaves Studyboard AI Pro as it is");
+  ({ deps, applied } = whDeps());
+  await wh.handle(await stripeReq({ id: "evt_ip", type: "invoice.paid", created: S, data: { object: { customer: "cus_1", subscription: "sub_1", amount_paid: 4499, lines: { data: [{ period: { end: S + 10 * 86400 } }] } } } }), deps);
+  assert.equal(applied[0].ai, true, "the first real payment turns Studyboard AI Pro on");
   ({ deps, applied } = whDeps());
   await wh.handle(await stripeReq({ id: "evt_i2", type: "invoice.paid", created: S, data: { object: { customer: "cus_1", lines: { data: [{ period: { end: S + 10 * 86400 } }] } } } }), deps);
   assert.equal(applied.length, 0);

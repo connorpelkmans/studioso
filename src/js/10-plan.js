@@ -138,7 +138,10 @@ window.__sbPlanObj = () => PLAN;
   const liteNow = () => { const e = ent(); return paid() && !!e && !!e.lite; };
   const groupsPro = () => limitsPro() || liteNow();
   // Studyboard Plus: a paid plan whose price leaves out Studyboard AI Pro (the server sets ai_included from the price paid)
-  const plusNow = () => { const e = ent(); return paywall() && paid() && !!e && e.plan === "pro" && e.ai_included === false; };
+  // Subscribed, first charge still ahead (a locked-in offer waiting for free Pro to end): Studyboard AI Pro starts with that payment
+  // (billing-webhook sets ai_included false while the subscription is trialing). Returns that moment, or 0.
+  const aiPending = () => { const e = ent(); if (!e || e.plan !== "pro" || e.source !== "stripe" || e.ai_included !== false) return 0; const t = ts(e.trial_until); return t > now() ? t : 0; };
+  const plusNow = () => { const e = ent(); return paywall() && paid() && !!e && e.plan === "pro" && e.ai_included === false && !aiPending(); };
   const fileCapMB = () => cfg.limits[limitsPro() ? "pro" : "free"].fileMB;
   const mode = () => !paywall() ? "off" : !paid() ? "free" : P.mode === "signed" ? "signed" : P.mode === "unsigned-fallback" ? "unsigned-fallback" : "signed";
 
@@ -1108,7 +1111,8 @@ window.__sbPlanObj = () => PLAN;
         ${paywall() ? `<p class="plan-state mini" role="status"><b>Plan:</b> ${esc(planLabel())}</p>` : ""}
         ${paywall() && !pro ? priceButtons() + webAltHtml() : ""}
         ${paywall() && pro && plusNow() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">You're on Studyboard Plus, which doesn't include Studyboard AI Pro. Switch to a Pro plan in Manage Plan to add it; the change is prorated.</p><p><button type="button" class="btn small" data-act="plan-manage">Switch to Pro</button></p></div>` : ""}
-        ${paywall() && pro && !aiIncluded() && !plusNow() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">${esc(trialing(ent()) && (ent() || {}).source === "welcome" ? (typeof aiProTrial === "function" && aiProTrial() ? "Your free weeks include a little Studyboard AI Pro each day. Subscribe to Pro for much more, every day." : "Studyboard AI Pro isn't part of the free weeks. Subscribe to Pro to get it now.") : "Your Pro was granted, so it doesn't include Studyboard AI Pro. Subscribe to Pro to add it. You keep everything you have now.")}</p></div>${priceButtons()}${webAltHtml()}` : ""}
+        ${paywall() && pro && aiPending() ? `<div class="plan-upai"><b>Studyboard AI Pro Starts ${esc(dayOf(aiPending()))}</b><p class="mini">It comes with your first payment, when your free Pro ends. Everything else in Pro is yours now.</p></div>` : ""}
+        ${paywall() && pro && !aiIncluded() && !plusNow() && !aiPending() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">${esc(trialing(ent()) && (ent() || {}).source === "welcome" ? (typeof aiProTrial === "function" && aiProTrial() ? "Your free weeks include a little Studyboard AI Pro each day. Subscribe to Pro for much more, every day." : "Studyboard AI Pro isn't part of the free weeks. Subscribe to Pro to get it now.") : "Your Pro was granted, so it doesn't include Studyboard AI Pro. Subscribe to Pro to add it. You keep everything you have now.")}</p></div>${priceButtons()}${webAltHtml()}` : ""}
         <p class="plan-free mini">${IC.check}<span>Always free: Board, Due Dates, Schedule, Focus, notes (with photos), flashcards, grades, reminders, PDF reading and highlights, Term Recap, Brightspace, Canvas and Blackboard sync, and AI with your own key.</span></p>
         ${(cmp => window.SBPRO ? SBPRO.sheetHtml(pro || !paywall(), cmp) : cmp)(`<div class="plan-compare" role="table" aria-label="Free and Pro">
           <div class="pc-row pc-head" role="row"><span role="columnheader"></span><span role="columnheader">Free</span><span role="columnheader" class="pc-pro">${PRO_BADGE}</span></div>
@@ -1237,7 +1241,7 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
-    yearlyIntro, limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
