@@ -570,12 +570,15 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
       eq([x.s, x.j.error, Ha.calls.length], [403, "not_pro", 1], "other automatic jobs stay Pro (nothing sent to Claude)");
       tick61(); x = await J(await call(Ha, job({task: "plan"}), {env: TE, ...DEV("auto")}));
       eq(Ha.calls[1].output_config.effort, "medium", "a plan the student asks for keeps its own level"); }
-    // ...and it fits on the smallest days (days 4 to 12, 0.4 cents) with a real-sized prompt, even after the student used 35% of it
+    // ...only on the days with the larger share (the first 3, the last 2); on the middle days the app plans by itself
     { const Hm = student(31, {trialEnd: endIn(7), count: () => 6000}); tick61();
-      { const m = Hm.meterOf(), r0 = await m.reserve(1400, P.trialLimits(tc, 0.004)); await m.settle(r0.id, 1400); }
+      x = await J(await call(Hm, job({task: "plan", auto: true}), {env: TE, ...DEV("mid")}));
+      eq([x.s, x.j.error, Hm.calls.length], [403, "not_pro", 0], "a middle day: no automatic plan (nothing sent to Claude)");
+      const Hl = student(32, {trialEnd: endIn(1.5), count: () => 6000}); tick61();
+      { const m = Hl.meterOf(), r0 = await m.reserve(2800, P.trialLimits(tc, 0.008)); await m.settle(r0.id, 2800); }
       const big = "Task line with a course, a due date, a weight and progress. ".repeat(260);
-      x = await J(await call(Hm, job({task: "plan", auto: true, content: [{type: "text", text: big}]}), {env: TE, ...DEV("mid")}));
-      eq(x.s, 200, "a mid day: the automatic plan still runs (its worst case, from the exact count, fits)"); }
+      x = await J(await call(Hl, job({task: "plan", auto: true, content: [{type: "text", text: big}]}), {env: TE, ...DEV("late")}));
+      eq(x.s, 200, "a last day, 35% used, with a real-sized prompt: it runs (its worst case, from the exact count, fits)"); }
     x = await J(await call(H, null, {path: "/v1/status", method: "GET", env: TE, ...DEV("a")}));
     eq([x.j.on, x.j.tier, x.j.transcribe, x.j.youtube], [true, "trial", false, false], "status: on, as trial, without transcription or YouTube");
     x = await J(await call(H, null, {path: "/v1/status", method: "GET", env: TE}));

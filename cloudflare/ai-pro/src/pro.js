@@ -331,12 +331,15 @@ export async function handle(request, env, deps) {
   if (tier !== "paid" && tier !== "trial") return json({ on: false, error: "not_pro" }, isStatus ? 200 : 403);
   // The free weeks: today's allowance, kept per account and per device (a second account on the same device shares it), and the
   // shared ceiling when there is one. A request without the app's device id (an older app) gets no free-weeks AI.
-  let jobMeter = meter;
+  let jobMeter = meter, trialHigh = false;
   if (tier === "trial") {
     const dev = await deviceKey(request.headers.get("X-Studyboard-Device"));
     if (!dev) return json({ on: false, error: "not_pro" }, isStatus ? 200 : 403);
     const tc = trialConfig(env), end = deps.trialEnd ? await deps.trialEnd(token) : "";
-    lim = trialLimits(tc, trialDayUsd(tc, end, deps.now ? deps.now() : Date.now()));
+    const dayUsd = trialDayUsd(tc, end, deps.now ? deps.now() : Date.now());
+    lim = trialLimits(tc, dayUsd);
+    // the days with the larger share (the first days and the last ones): the only days the automatic plan runs
+    trialHigh = dayUsd > tc.mid;
     // a device that has used up the free weeks' total this month: "device"; its day's: "today", as for the account
     const others = [{ meter: deps.meter(dev), lim: null, why: r => r === "used_up" ? "device" : r }, { meter: deps.meter(POOL_ID), lim: poolLimits(tc), why: r => r === "rate" ? "rate" : "pool" }];
     jobMeter = allMeters(meter, others);
@@ -359,7 +362,7 @@ export async function handle(request, env, deps) {
   const age = deps.age ? await deps.age(token) : null;
   const safety = age == null || age < 18 ? MINOR_SAFETY : "";
   // the free weeks: only the automatic plan runs in the background, lightly (runJob lean); paid Pro's extra thinking isn't for them
-  if (tier === "trial" && body && body.auto === true && body.task !== "plan") return json({ on: false, error: "not_pro" }, 403);
+  if (tier === "trial" && body && body.auto === true && (body.task !== "plan" || !trialHigh)) return json({ on: false, error: "not_pro" }, 403);
   const r = await runJob(body, { meter: jobMeter, lim, claude: deps.claude, defer: deps.defer, autoEffort: tier === "trial" ? undefined : cfg.autoEffort, lean: tier === "trial", safety });
   if (r.spent) { record(deps, "claude", r.spent.task, r.spent.usage, r.spent.cost, tier); markSeen(deps, tier, user.id); }
   // a limit reached: the student's own (today's or the week's), or the free weeks' shared ceiling

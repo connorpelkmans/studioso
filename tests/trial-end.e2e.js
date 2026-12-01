@@ -107,10 +107,7 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(await page.evaluate(() => __SB_AITASTE.ahead() && !__SB_AITASTE.which()), "on the free weeks, before the AI server answers: the taste is ahead (no download prompt)");
       await page.evaluate(UID => localStorage.setItem("studyboard:aiPro", JSON.stringify({uid: UID, at: Date.now(), on: true, tier: "trial", tasted: true})), UID);
       ok(await page.evaluate(() => __SB_AITASTE.ahead() && __SB_AITASTE.provider() === "studyboard" && !__SB_AITASTE.which()), "with the taste on: Studyboard AI Pro, nothing to download");
-      { const a1 = await page.evaluate(() => { __SB_AITASTE.consent("studyboard"); const a = __SB_AITASTE.auto(); return {on: a.on, trial: !!a.trial, reason: a.reason || ""}; });
-        ok(a1.on && a1.trial, "automatic AI on the free weeks: the light, once-a-day plan (" + JSON.stringify(a1) + ")"); }
-      await page.evaluate(UID => { const t = JSON.parse(localStorage.getItem("studyboard:aiPro")); Object.assign(t, {dayPct: 60, dayDay: new Date().toISOString().slice(0, 10)}); localStorage.setItem("studyboard:aiPro", JSON.stringify(t)); }, UID);
-      ok(await page.evaluate(() => { const a = __SB_AITASTE.auto(); return !a.on && a.reason === "trial"; }), "past half of the day's share: automatic AI rests, the rest is kept for what the student asks");
+      ok(await page.evaluate(() => { __SB_AITASTE.consent("studyboard"); const a = __SB_AITASTE.auto(); return !a.on && a.reason === "trial-low" && !__SB_AITASTE.high(); }), "a middle day of the free weeks: no automatic AI, Today's Plan uses the app's own ranking");
       await page.evaluate(UID => localStorage.setItem("studyboard:aiPro", JSON.stringify({uid: UID, at: Date.now(), on: false, tier: ""})), UID);
       ok(await page.evaluate(() => !__SB_AITASTE.ahead() && (__SB_AITASTE.which() || {}).kind === "e4b"), "with the taste off on the server: the download is offered as before");
       await ctx.close();
@@ -151,6 +148,15 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
         ok(await page.evaluate(() => __SB_AITASTE.provider()) === "studyboard", "the next day: Studyboard AI Pro again");
       }
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
+      await ctx.close();
+    }
+    // the first days (and the last two): one light automatic plan update a day, while under 40% of the day's share is used
+    for (const [left, label] of [[13.5, "day 1"], [1.5, "the last days"]]) {
+      const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W: 390, trialUntil: Date.now() + left * 864e5, ai: {on: true, tier: "trial", tasted: true}});
+      const a1 = await page.evaluate(() => { __SB_AITASTE.consent("studyboard"); const a = __SB_AITASTE.auto(); return {on: a.on, trial: !!a.trial, high: __SB_AITASTE.high()}; });
+      ok(a1.on && a1.trial && a1.high, `${label}: the light automatic plan is on`);
+      await page.evaluate(() => { const t = JSON.parse(localStorage.getItem("studyboard:aiPro")); Object.assign(t, {dayPct: 45, dayDay: new Date().toISOString().slice(0, 10)}); localStorage.setItem("studyboard:aiPro", JSON.stringify(t)); });
+      ok(await page.evaluate(() => { const a = __SB_AITASTE.auto(); return !a.on && a.reason === "trial"; }), `${label}: past 40% of the day's share, it rests`);
       await ctx.close();
     }
     console.log(`\ntrial-end.e2e: ${n} checks passed`);
