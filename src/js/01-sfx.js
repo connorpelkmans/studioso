@@ -13,10 +13,11 @@
 const SFX = (() => {
   const KEY = "studyboard:sfx";
   const on = () => { try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; } };
-  // the volume slider (Settings, Appearance): 0 to 1 on this device, 0.5 (the middle) by default; the middle is the level set below,
-  // and the top is twice that
+  // the volume slider (Settings, Appearance): 0 to 1 on this device, 0.6 by default (a little above the middle); the middle is the
+  // level set below, and the top is twice that
   const VKEY = "studyboard:sfxvol";
-  const level = () => { try { const r = localStorage.getItem(VKEY), v = Number(r); return r != null && r !== "" && isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5; } catch (e) { return 0.5; } };
+  const DEF = 0.6;
+  const level = () => { try { const r = localStorage.getItem(VKEY), v = Number(r); return r != null && r !== "" && isFinite(v) ? Math.max(0, Math.min(1, v)) : DEF; } catch (e) { return DEF; } };
   const gainOf = () => level() * 2;
   let masterG = null;
   let AC = null, bus = null, lastAt = {};
