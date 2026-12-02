@@ -519,20 +519,18 @@ var COMP_ACC_MORE = K => {
         ${star(0, -33.4, 4.6, GOLD, 1.5)}<circle cx="-1" cy="-34.6" r=".7" fill="#fff" opacity=".9"/>${tw(-17, -22, 2.8, 0)}${tw(15, -33, 2.4, .9)}${tw(19, -12, 2, 1.6)}`; }}
   );
   NECK.push(
-    // Valentine's Day: pastel conversation hearts strung on a cord with gold beads, and a big BE MINE heart in the middle
-    {id: "candyhearts", name: "Candy Heart Necklace", rarity: "legendary", def: "#FF6F9C", gift: true, icon: [-3, 1.05], art: hw => {
-      const n = Math.max(5, Math.round(hw / 5.6)) | 1, Y0 = -1.4, DIP = 5.6, pts = along(hw, Y0, DIP, n, .9), mid = (n - 1) / 2;
+    // Valentine's Day: pastel conversation hearts strung on a white cord with gold beads (the pink ones take the wear colour)
+    {id: "candyhearts", name: "Candy Heart Necklace", rarity: "legendary", def: "#FFC4D6", gift: true, icon: [-3, 1.05], art: hw => {
+      const n = Math.max(5, Math.round(hw / 5.2)), Y0 = -1.4, DIP = 5.6, pts = along(hw, Y0, DIP, n, .9);
       // [candy, rim, print]
-      const C = [["#FFC4D6", "#F59AB8", "#E2457A"], ["#D6C6FF", "#B9A3F2", "#7B5CD6"], ["#B8F0D4", "#8ED9B5", "#2E9E6B"], ["#FFE9A0", "#F2CF6B", "#D98A1C"], ["#FFD3B5", "#F5B08A", "#E0663A"]];
-      const W = ["XO", "HI", "QT", "YAY", "HUG", "LUV"];
-      const candy = (sz, c, rim, word, ink, fs) => `${heart(0, 0, sz, `fill="${c}"`, 1.4)}${heart(0, f(sz * .06), f(sz * .74), `fill="none" stroke="${rim}" stroke-width="${f(sz * .14)}"`)}<path d="M${f(-sz * .66)} ${f(-sz * .1)}q${f(sz * .02)} ${f(-sz * .34)} ${f(sz * .3)} ${f(-sz * .42)}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${f(sz * .14)}" stroke-linecap="round"/>${word}`;
+      const C = [[WF, "#F59AB8", "#E2457A"], [`fill="#D6C6FF"`, "#B9A3F2", "#7B5CD6"], [`fill="#B8F0D4"`, "#8ED9B5", "#2E9E6B"], [`fill="#FFE9A0"`, "#F2CF6B", "#D98A1C"], [`fill="#FFD3B5"`, "#F5B08A", "#E0663A"]];
+      const W = ["XO", "HI", "QT", "YAY", "HUG", "LUV", "BFF", "4U"];
+      const candy = (sz, fill, rim) => `${heart(0, 0, sz, fill, 1.4)}${heart(0, f(sz * .06), f(sz * .74), `fill="none" stroke="${rim}" stroke-width="${f(sz * .14)}"`)}<path d="M${f(-sz * .66)} ${f(-sz * .1)}q${f(sz * .02)} ${f(-sz * .34)} ${f(sz * .3)} ${f(-sz * .42)}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${f(sz * .14)}" stroke-linecap="round"/>`;
       const word = (t, sz, ink) => txt(t, 0, f(sz * .32), f(t.length > 2 ? sz * .44 : sz * .54), ink);
-      const small = ([x, y], i) => { const k = i, c = C[k % C.length], r = f(-x / hw * 28 + (k % 2 ? 7 : -7)); return `<g transform="translate(${x} ${f(+y + 2.4)}) rotate(${r})">${candy(4.2, c[0], c[1], "", c[2])}${word(W[k % W.length], 4.2, c[2])}</g>`; };
-      const beads = pts.slice(1).map((p, i) => [f((+p[0] + +pts[i][0]) / 2), f((+p[1] + +pts[i][1]) / 2 + .3)]).filter((p, i) => i !== mid - 1 && i !== mid).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.05" fill="${GOLD}" ${OUT(.7)}/>`).join("");
-      const cy = f(+ny(hw, Y0, DIP, 0) + 5.6), S = 7.2;
-      const big = `<g transform="translate(0 ${cy})">${heart(0, 0, S, WF, 1.9)}<path d="M${f(-S * .66)} ${f(-S * .14)}q${f(S * .02)} ${f(-S * .34)} ${f(S * .3)} ${f(-S * .42)}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.1" stroke-linecap="round"/>${txt("BE", 0, f(-S * .04), 3, "#fff")}${txt("MINE", 0, f(S * .38), 2.7, "#fff")}</g>`;
-      return `<path d="${arcP(hw, Y0, DIP, .96)}" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.5"/><path d="${arcP(hw, Y0, DIP, .96)}" fill="none" stroke="#FF9AB3" stroke-width=".7" stroke-dasharray="1.2 1.2"/>${beads}${pts.filter((p, i) => i !== mid).map((p, i) => small(p, i)).join("")}${big}
-        ${tw(f(-hw - 1.6), -7, 2.4, 0)}${tw(f(hw + 2.2), -3, 2.2, .9)}${tw(9.6, f(+cy + 5), 1.8, 1.6)}`; }},
+      const small = ([x, y], i) => { const c = C[i % C.length], r = f(-x / hw * 28 + (i % 2 ? 7 : -7)); return `<g transform="translate(${x} ${f(+y + 2.4)}) rotate(${r})">${candy(4.4, c[0], c[1])}${word(W[i % W.length], 4.4, c[2])}</g>`; };
+      const beads = pts.slice(1).map((p, i) => `<circle cx="${f((+p[0] + +pts[i][0]) / 2)}" cy="${f((+p[1] + +pts[i][1]) / 2 + .3)}" r="1.05" fill="${GOLD}" ${OUT(.7)}/>`).join("");
+      return `<path d="${arcP(hw, Y0, DIP, .96)}" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.5"/>${beads}${pts.map(small).join("")}
+        ${tw(f(-hw - 1.6), -7, 2.4, 0)}${tw(f(hw + 2.2), -3, 2.2, .9)}${tw(8, f(+ny(hw, Y0, DIP, 0) + 9), 1.8, 1.6)}`; }},
     // Halloween: a bow tie that's a little bat
     {id: "batbowtie", name: "Bat Bow Tie", rarity: "legendary", def: "#3A2A5C", gift: true, icon: [-4, 1.15], art: () => {
       const wing = `<path d="M-2.6 0Q-8 -8 -16 -6.4Q-15 -2.4 -17 1.6Q-13.6 .4 -12.4 4Q-9.6 1.6 -7.6 5.4Q-5 2 -2.6 3Z" ${WF} ${OUT(2)}/><path d="M-4.4 0Q-9 -4.4 -14 -4.2" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.2" stroke-linecap="round"/>`;
