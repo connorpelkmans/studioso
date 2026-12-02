@@ -574,7 +574,7 @@ function forecastHtml(ex){
   const tip = F.pace != null && left && F.full - day >= 5
     ? `Do ${left === 1 ? "the last session" : `all ${left} sessions left`}${F.slipped ? `, including ${F.slipped === 1 ? "the one that slipped" : `the ${F.slipped} that slipped`},` : ""} to reach about <b>${F.full}%</b>.` : "";
   const W = F.weakest, nextH = W && W.full < 85 ? `<div class="pp-fc-next"><span>Weakest topic: <b>${esc(W.name)}</b></span>${W.conf === "strong" ? "" : `<button type="button" class="btn small ai-btn" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(W.id)}" data-name="${esc(W.name)}">Teach It Back</button>`}</div>` : "";
-  return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b>${freeHere && window.SBPRO && SBPRO.locked() ? `<span class="pill">Your free forecast this term</span>` : ""}<span class="mini">${esc(when)}</span></div>
+  return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b>${freeHere && window.SBPRO && SBPRO.locked() ? `<span class="pill">Your Free Forecast This Term</span>` : ""}<span class="mini">${esc(when)}</span></div>
     <div class="pp-fc-big" role="img" aria-label="${F.now != null ? `Ready today: ${F.now} percent. ` : ""}On exam day: about ${day} percent">${F.now != null ? `<span class="pp-fc-n"><small>Today</small>${F.now}%</span><span class="pp-fc-arrow" aria-hidden="true">→</span>` : ""}<span class="pp-fc-n pp-fc-day"><small>Exam day</small>~${day}%</span></div>
     <p class="pp-fc-why">${esc(why)}</p>${tip ? `<p class="pp-fc-tip">${tip}</p>` : ""}${nextH}</div>`;
 }

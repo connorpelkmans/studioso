@@ -8010,14 +8010,17 @@ async function e4bHave(){
   try { if (!(await caches.has(E4B.cache))) return 0; const c = await caches.open(E4B.cache), keys = await c.keys(); return Math.min(1, keys.filter(r => r.url.startsWith(E4B.url + "?studyboard-part=")).length / e4bParts()); } catch (e) { return 0; }
 }
 const e4bNetOk = () => { const c = navigator.connection; if (!c) return true; return !c.saveData && c.type !== "cellular" && !/(^|-)2g$/.test(c.effectiveType || "") ; };
-let e4bRunning = null;
+let e4bRunning = null, e4bAbort = null;
+// Pause and Stop end a run at once: its parts mid-download are cut off (they used to finish, and their progress put the row back
+// to Downloading, so Pause looked as if it did nothing)
+const e4bHalt = () => { try { e4bAbort && e4bAbort.abort(); } catch (e) {} };
 // The download: started once the student agrees, picked up again whenever Studyboard opens until it's done
 function e4bDownload(){
   // (Pause then Download again before the last parts stopped: once that run ends, a new one starts)
   if (e4bRunning) return e4bRunning.then(() => { if (devLs.get(E4B_ON) === "1" && DEVAI.e4b !== "ready" && !e4bRunning) return e4bDownload(); });
-  DEVAI.e4bFull = false; DEVAI.e4bErr = "";
+  DEVAI.e4bFull = false; DEVAI.e4bErr = ""; e4bAbort = new AbortController(); const halted = e4bAbort.signal;
   e4bRunning = (async () => {
-    const D = e4bDesk(); let top = 0; const say = p => { top = Math.max(top, p); DEVAI.e4bPct = top;  // (never backwards: a part that's retried keeps the progress shown)
+    const D = e4bDesk(); let top = 0; const say = p => { if (devLs.get(E4B_ON) !== "1" && p < 1) return; top = Math.max(top, p); DEVAI.e4bPct = top;  // (never backwards: a part that's retried keeps the progress shown)
 
       // the progress itself is painted in place (e4bPaint); the page redraws only when the state changes, so a download in the
       // background never keeps redrawing what's on screen (which restarted the hover animations on deck tiles, every few moments)
@@ -8067,7 +8070,7 @@ function e4bDownload(){
             const urls = fromMirror ? Array.from({length: Math.ceil(want / E4B.chunk)}, (_, k) => `${E4B.mirror}c${String(i * (E4B.part / E4B.chunk) + k).padStart(4, "0")}.bin`) : [E4B.url];
             try {
               for (const u of urls) {
-                const ac = new AbortController(); let stall = setTimeout(() => ac.abort(), 60000);
+                const ac = new AbortController(); let stall = setTimeout(() => ac.abort(), 60000); if (halted.aborted) throw new Error("paused"); halted.addEventListener("abort", () => ac.abort(), {once: true});
                 try {
                   const r = await fetch(u, fromMirror ? {signal: ac.signal} : {headers: {Range: range(i)}, signal: ac.signal}); if (!(r.status === 206 || r.status === 200)) throw new Error("HTTP " + r.status);
                   const rd = r.body.getReader();
@@ -8079,6 +8082,7 @@ function e4bDownload(){
             const b = new Blob(chunks); if (b.size !== want) throw new Error("short part");
             await cache.put(new Request(e4bKey(i)), new Response(b, {headers: {"Content-Length": String(b.size)}})); ok = true;
           } catch (e) {
+            if (halted.aborted || devLs.get(E4B_ON) !== "1") { stop = true; return; }
             // (why, for the row in AI Features: no room left in the browser's storage is the usual reason it stops near the end)
             DEVAI.e4bErr = String((e && (e.name === "QuotaExceededError" ? "quota" : e.name === "AbortError" ? "stalled" : e.message)) || e).slice(0, 80);
             if (DEVAI.e4bErr === "quota") { stop = true; DEVAI.e4bFull = true; return; }
@@ -8090,10 +8094,10 @@ function e4bDownload(){
         missing.splice(missing.indexOf(i), 1); say(1 - missing.length / e4bParts());
       };
       await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length && !stop) await one(queue.shift()); }));
-      if (stop && missing.length) { DEVAI.e4b = DEVAI.e4bFull ? "full" : "waiting"; e4bPaint(); return; }
+      if (stop && missing.length) { DEVAI.e4b = devLs.get(E4B_ON) !== "1" ? (DEVAI.e4b === "eligible" ? "eligible" : "paused") : DEVAI.e4bFull ? "full" : "waiting"; e4bPaint(); return; }
       if (!missing.length) await e4bReadyNow(true);
     } catch (e) { DEVAI.e4b = "waiting"; }
-    finally { e4bRunning = null; }
+    finally { e4bRunning = null; e4bAbort = null; }
   })();
   return e4bRunning;
 }
@@ -8127,7 +8131,7 @@ async function e4bCheck(){
     if (window.__SB_TEST && window.__SB_E4B_STUB && window.__SB_E4B_STUB.file) Object.assign(E4B, window.__SB_E4B_STUB.file);
     if (!(await e4bFits())) { DEVAI.e4b = ""; return; }
     if (await e4bReadyNow(false)) return;
-    DEVAI.e4b = devLs.get(E4B_ON) === "1" ? "downloading" : "eligible"; DEVAI.e4bPct = await e4bHave();
+    DEVAI.e4bPct = await e4bHave(); DEVAI.e4b = devLs.get(E4B_ON) === "1" ? "downloading" : DEVAI.e4bPct > 0 ? "paused" : "eligible";
     e4bOffer();
   } catch (e) {}
 }
@@ -8147,7 +8151,8 @@ function e4bRowIn(){
   const nm = `Google's ${E4B.name} (E4B)`;
   if (st === "ready") return box(`<b>Stronger free AI is on.</b> ${nm} runs on this computer's graphics chip: private, free, and the AI Studyboard uses here.`, `<button type="button" class="btn small" data-e4b="remove">Remove It</button>`);
   if (st === "eligible") return box(`<b>This computer can run a stronger free AI.</b> ${nm} follows instructions and explains things noticeably better. It downloads once in the background (about ${E4B.gb} GB, Wi-Fi only) while you keep working.`, `<button type="button" class="btn small primary" data-e4b="get">Download in the Background</button>`);
-  if (st === "downloading") return box(`<b>Downloading the stronger free AI:</b> ${pct}%. Keep using Studyboard${e4bDesk() ? " (it carries on with the window closed)" : ""}; it switches over by itself when it's done.`, `<button type="button" class="btn small" data-e4b="stop">Pause</button>`);
+  if (st === "downloading") return box(`<b>Downloading the stronger free AI:</b> ${pct}%. Keep using Studyboard${e4bDesk() ? " (it carries on with the window closed)" : ""}; it switches over by itself when it's done.`, `<button type="button" class="btn small" data-e4b="stop">Pause</button><button type="button" class="btn small" data-e4b="cancel">Stop</button>`);
+  if (st === "paused") return box(`<b>The stronger free AI is paused at ${pct}%.</b> Resume to download the rest, or Stop to remove what's downloaded so far.`, `<button type="button" class="btn small primary" data-e4b="get">Resume</button><button type="button" class="btn small" data-e4b="cancel">Stop</button>`);
   if (st === "waiting") return box(`<b>The stronger free AI is ${pct}% downloaded.</b> ${DEVAI.e4bErr ? `The last part didn't come through (${esc(DEVAI.e4bErr === "stalled" ? "the connection stalled" : DEVAI.e4bErr)}). Tap Try Now, or it tries again next time you open Studyboard.` : "It carries on when you're on Wi-Fi with Data Saver off."}`, `<button type="button" class="btn small" data-e4b="get">Try Now</button><button type="button" class="btn small" data-e4b="stop">Stop</button>`);
   if (st === "full") return box(`<b>Not enough free space for the stronger free AI.</b> It needs about ${E4B.gb} GB. Free some space, then try again.`, `<button type="button" class="btn small" data-e4b="get">Try Again</button>`);
   return "";
@@ -8156,7 +8161,10 @@ document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-e4b]"); if (!b) return;
   const a = b.dataset.e4b;
   if (a === "get") e4bAgree(true);
-  else if (a === "stop") { devLs.set(E4B_ON, "0"); const D = e4bDesk(); if (D && D.pause) D.pause().catch(() => {}); DEVAI.e4b = "eligible"; try { scheduleRender(); toast("Paused. Download it again any time here."); } catch (x) {} }
+  else if (a === "stop") { devLs.set(E4B_ON, "0"); e4bHalt(); const D = e4bDesk(); if (D && D.pause) D.pause().catch(() => {}); DEVAI.e4b = "paused"; e4bPaint(); try { scheduleRender(); toast(`Paused at ${Math.round((DEVAI.e4bPct || 0) * 100)}%. Resume any time here.`); } catch (x) {} }
+  // Stop: the download ends and what it saved of this model goes (nothing else: the model's own cache, or the app's own files for it)
+  else if (a === "cancel") { devLs.set(E4B_ON, "0"); e4bHalt(); const D = e4bDesk(); if (D && D.pause) D.pause().catch(() => {}); b.disabled = true;
+    Promise.race([e4bRunning || Promise.resolve(), new Promise(r => setTimeout(r, 4000))]).then(() => e4bRemove()).then(() => { try { scheduleRender(); toast("Stopped. What it downloaded was removed."); } catch (x) {} }); }
   else if (a === "remove") e4bRemove().then(() => { try { scheduleRender(); toast("Removed. Studyboard uses the AI it had before."); } catch (x) {} });
 });
 /* Talking to the model: one worker, loaded on first use and let go after a few idle minutes (its graphics memory is freed) */
@@ -18808,7 +18816,7 @@ function renderNow(){
     let edgeRaf = 0; tlEdges(sc);
     sc.addEventListener("scroll", () => { ui.tlScroll = sc.scrollLeft; if (!edgeRaf) edgeRaf = requestAnimationFrame(() => { edgeRaf = 0; tlEdges(sc); }); }, {passive: true});
   }
-  drawDeps();
+  drawDeps(); fitTodayLine();
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   restoreBoards(bds);
   if (AUTO_ON) autoKick();
@@ -19011,6 +19019,16 @@ function boardStep(b, dir){
   const j = Math.max(0, Math.min(cs.length - 1, i + dir)); if (j === i) return false;
   b._goTo = cs[j]; boardGo(b, cs[j]); return true;
 }
+// The red today line starts just inside the first course's coloured bar (which is drawn over it), not at a fixed 58px: the date header's
+// real height differs a little with the browser's zoom, and a sliver of the line showed above the bar. (2px in, so rounding at any
+// zoom can't leave a gap; measured in layout pixels, which zoom doesn't change)
+function fitTodayLine(){
+  const l = $(".tl-bg .today-line"); if (!l) return;
+  const tl = l.closest(".tl"), hs = tl && tl.querySelectorAll(":scope > .tl-headrow"); if (!hs || !hs.length) return;
+  const h = hs[hs.length - 1], top = h.offsetTop + h.offsetHeight - l.parentElement.offsetTop;
+  if (top > 0) l.style.top = (top + 2) + "px";
+}
+window.addEventListener("resize", () => { try { fitTodayLine(); } catch (e) {} });
 function flashToday(){
   const l = $(".tl-bg .today-line"), d = $(".tl-d.is-today");
   [l, d].forEach(x => { if (!x) return; x.classList.remove("flash"); void x.offsetWidth; x.classList.add("flash"); });
@@ -44019,7 +44037,8 @@ hook("boot", boot);
       ${pro ? `<div class="mc-any"><span class="mc-any-h"><b>Any Color</b><span class="pro-badge">PRO</span></span>
           <div class="mc-any-row"><input type="color" id="mcAny" value="${esc((mine || "#3E63DD").toLowerCase())}" aria-label="Pick any color"><input type="text" id="mcHex" value="${esc(mine || "#3E63DD")}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Color code, like #3E63DD"><span class="grp-av mc-prev" id="mcPrev" style="--c:${esc(mine || "#3E63DD")}" aria-hidden="true">${esc(initials(me.display_name || "Me"))}</span><button type="button" class="btn small primary" id="mcUse">Use This Color</button></div>
           <p class="mini mc-msg" id="mcMsg" role="status">${custom ? "You're using your own color." : "Pick any shade. Colors very close to someone else's can't be used."}</p></div>`
-        : `<div class="mc-any is-locked" aria-disabled="true"><span class="mc-any-h"><b>Any Color</b><span class="pro-badge">PRO</span></span><p class="mini" style="margin:0">Pick any shade you like with Studyboard Pro (or in a Pro group).</p></div>`}</div>
+        : `<div class="mc-any is-locked" aria-disabled="true"><span class="mc-any-h"><b>Any Color</b><span class="pro-badge">PRO</span></span><p class="mini" style="margin:0">Pick any shade you like with Studyboard Pro (or in a Pro group).</p>
+          <div class="mc-peek" aria-hidden="true"><span class="mc-peek-pick"><span class="mc-peek-sv"><i></i></span><span class="mc-peek-hue"><i></i></span></span><span class="mc-peek-hex">#7C4DFF</span><span class="grp-av mc-prev" style="--c:#7C4DFF;color:#fff">${esc(initials(me.display_name || "Me"))}</span></div></div>`}</div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${first ? "Later" : "Close"}</button></div></div>`);
     const any = dlg.querySelector("#mcAny"), hex = dlg.querySelector("#mcHex"), prev = dlg.querySelector("#mcPrev"), use = dlg.querySelector("#mcUse"), msg = dlg.querySelector("#mcMsg");
     const show = c => { const who = nearWho(c); if (prev) { prev.style.setProperty("--c", c); prev.style.color = inkOn(c); } if (use) use.disabled = !!who || c === mine;
@@ -48245,7 +48264,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       const fbk = window.SBLMS_HASFB && SBLMS_HASFB(t);
       const open = !!(fbk && ui.grOpen && ui.grOpen[t.id]), L = fbk ? FIELDS_OF(t) : null, what = L && (L.feedback || L.rubric) ? "Feedback" : "Class Results";
       const nw = p != null && wOf(t) == null && !bonusItem(t) && !ex, bon = p != null && wOf(t) == null && bonusItem(t);
-      return `<li class="${fbk ? "gr-has-drop" : ""}${nw ? " gr-nw" : ""}"><button class="gr-row-main" data-act="${fbk ? "lms-fb" : "edit-task"}" data-id="${esc(t.id)}"${fbk ? ` aria-expanded="${open}"` : ""}><span class="gr-row-t">${t.markNew && t.mark ? `<span class="gr-newmark" title="New mark from your last sync" aria-label="New mark"></span>` : ""}${esc(t.title)}${isXc(t) ? ` <span class="pill gr-xc-pill" title="Extra credit: what you earn on it is added on top of your course grade">Extra Credit</span>` : nw ? ` <span class="pill gr-nw-pill" title="Shown, but not counted in the course grade until it has a weight">No weight yet</span>` : bon ? ` <span class="pill gr-nw-pill" title="Bonus on top of 100%: it counts toward the course's bonus, not as a weighted item">Bonus</span>` : ""}${fbk ? ` <span class="pill lms-fbpill">${what}<span class="gr-chev" aria-hidden="true">▾</span></span>` : ""}</span><span class="mini">${esc(t.type)}, ${ex ? "not counted" : bon ? "counts toward the course's bonus" : wText(t)}${t.due ? `, due ${esc(fmtShort(t.due))}` : ""}${p != null ? vsPill(t) : ""}${swingId === t.id ? ` <span class="pill gr-swing">Biggest swing</span>` : ""}${dropped && dropped.has(t.id) ? ` <span class="pill gr-dropped">Dropped</span>` : ""}${ex ? ` <span class="pill gr-exc" title="Left out of your grade. The rest of the course makes up its share.">Excused</span>` : ""}${mz ? ` <span class="pill gr-missed" title="It can't be handed in any more, so it counts as 0 until it has a mark">Missed, counted as 0</span>` : ""}</span></button>
+      return `<li class="${fbk ? "gr-has-drop" : ""}${nw ? " gr-nw" : ""}"><button class="gr-row-main" data-act="${fbk ? "lms-fb" : "edit-task"}" data-id="${esc(t.id)}"${fbk ? ` aria-expanded="${open}"` : ""}><span class="gr-row-t">${t.markNew && t.mark ? `<span class="gr-newmark" title="New mark from your last sync" aria-label="New mark"></span>` : ""}${esc(t.title)}${isXc(t) ? ` <span class="pill gr-xc-pill" title="Extra credit: what you earn on it is added on top of your course grade">Extra Credit</span>` : nw ? ` <span class="pill gr-nw-pill" title="Shown, but not counted in the course grade until it has a weight">No weight yet</span>` : bon ? ` <span class="pill gr-nw-pill" title="Bonus on top of 100%: it counts toward the course's bonus, not as a weighted item">Bonus</span>` : ""}${fbk ? ` <span class="pill lms-fbpill">${what}<span class="gr-chev" aria-hidden="true">▾</span></span>` : ""}</span><span class="mini">${esc(t.type)}, ${ex ? "not counted" : bon ? "counts toward the course's bonus" : wText(t)}${t.due ? `, due ${esc(fmtShort(t.due))}` : ""}${p != null ? vsPill(t) : ""}${swingId === t.id ? ` <span class="pill gr-swing">Biggest Swing</span>` : ""}${dropped && dropped.has(t.id) ? ` <span class="pill gr-dropped">Dropped</span>` : ""}${ex ? ` <span class="pill gr-exc" title="Left out of your grade. The rest of the course makes up its share.">Excused</span>` : ""}${mz ? ` <span class="pill gr-missed" title="It can't be handed in any more, so it counts as 0 until it has a mark">Missed, counted as 0</span>` : ""}</span></button>
         ${p != null ? `<button class="gr-mk" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Edit mark for ${esc(t.title)}"><b>${fmtP(p)}</b>${Number(t.mark.outOf) !== 100 || t.mark.letter || t.mark.pf || isNum(t.mark.before) ? `<span class="mini">${esc(fmtMark(t.mark))}</span>` : ""}</button>`
           : ex ? `<button class="btn small" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Change excused for ${esc(t.title)}">Excused</button>`
           : mz ? `<span class="gr-mz-acts"><button class="btn small" data-act="g-handed" data-id="${esc(t.id)}">I Still Handed It In</button><button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">Mark</button></span>`
@@ -48343,7 +48362,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const need = needLines(gr), sw = biggestSwing(gr), gg = goalGap(gr);
     // Projected Final is shown only when it says something the current grade doesn't (they're usually the same)
     const projSame = gr.projected == null || gr.current == null || fmtP(gr.projected) === fmtP(gr.current);
-    if (sw) need.push(`<b>Biggest swing:</b> ${esc(sw.t.title)} is worth ${fmtW(sw.share)} of the course. Every 10 points on it moves your final grade by ${r1(sw.per10)}.`);
+    if (sw) need.push(`<b>Biggest Swing:</b> ${esc(sw.t.title)} is worth ${fmtW(sw.share)} of the course. Every 10 points on it moves your final grade by ${r1(sw.per10)}.`);
     if (gr.R.drops.length || gr.R.bonus.pts > 0) need.push(`<b>Grading rules:</b> ${esc(rulesText(gr.R))}. ${gr.ruled ? "These numbers already count them." : "They start counting once there are more items than the rule drops."} <button type="button" class="link-btn" data-act="g-course-set" data-id="${esc(c.id)}">Change</button>`);
     return `<section class="gr-card${gr.risk ? " gr-" + gr.risk : ""}" aria-label="Grades">
       <div class="gr-headrow"><h3>Where You Stand</h3>${riskPill(gr.risk)}<span class="spacer"></span>${settingsBtn}</div>
@@ -51419,7 +51438,7 @@ function cleanFile(r) {
     const pid = {bs: "brightspace", cv: "canvas", bb: "blackboard", md: "moodle", sg: "schoology", gc: "classroom"}[f], Lm = LMS[pid], lr = Lm && Lm.lastRead(); if (!lr) return;
     const all = lr.items || [], mine = all.filter(x => x.ou === t[f].ou), list = (mine.length ? mine : all).slice()
       .sort((a, b) => Math.abs(dayDiff(a.d || "2100-01-01", t.due || a.d || "2100-01-01")) - Math.abs(dayDiff(b.d || "2100-01-01", t.due || b.d || "2100-01-01"))).slice(0, 40);
-    const said = s => s === "yes" ? `<span class="pill lms-ok">Submitted</span>` : s === "no" ? `<span class="pill">Not submitted</span>` : `<span class="pill">Unknown</span>`;
+    const said = s => s === "yes" ? `<span class="pill lms-ok">Submitted</span>` : s === "no" ? `<span class="pill">Not Submitted</span>` : `<span class="pill">Unknown</span>`;
     openSheet(`<div class="sheet">${head("Which " + FNAME[f] + " Item Is This?")}
       <div class="sheet-body"><p style="margin:0">Pick the ${esc(FNAME[f])} item <b>${esc(t.title)}</b> stands for. It then follows that item: it ticks off when it's submitted and gets its grade and feedback.${mine.length ? "" : " (Items from all your courses, since none came from this task's course.)"}</p>
         <ul class="mg-list">${list.map(x => `<li class="mg-row"><div class="mg-main"><b>${esc(x.t)}</b><span class="mini">${x.d ? "Due " + esc(fmtShort(x.d)) : "No due date"}</span></div>${said(x.s)}<button type="button" class="btn small" data-act="lms-link-pick" data-id="${esc(t.id)}" data-k="${esc(x.k)}" data-p="${pid}">This One</button></li>`).join("") || `<li class="mini">Nothing from the last read.</li>`}</ul></div>
@@ -53099,7 +53118,7 @@ function cleanFile(r) {
     const desk = bsDesk() && !P.feedOnly, cloud = sbActive(), grab = grabOk() && !P.feedOnly && !P.noExt;
     const extOn = !P.feedOnly && !P.noExt && !!(window.SBEXT && SBEXT.on()), extHas = extOn && SBEXT.has(P.id), extOffer = !desk && !extOn && grab && extDesktop();
     const extWay = extOn ? `<div class="bs-way rec"><div class="bs-way-h"><b>Studyboard School Sync</b><span class="bs-pill">${extHas ? "Connected" : "Installed"}</span></div>
-          <p class="mini">${extHas ? `The extension keeps ${P.name} up to date by itself: due dates, what you've submitted, grades and announcements.` : `Click its toolbar button and connect ${P.name}. It then brings in due dates, submissions, grades and announcements by itself.`}</p>
+          <p class="mini">${extHas ? `The extension keeps ${P.name} up to date by itself: due dates, what you've submitted, grades and announcements.` : `Connect ${P.name} in it, and it brings in due dates, submissions, grades and announcements by itself.`}</p>${extHas ? "" : extSteps(P.name, extSiteOf({cfg}))}
           ${extFacts()}</div>`
       : extOffer ? `<div class="bs-way rec"><div class="bs-way-h"><b>Get the Studyboard School Sync Extension</b><span class="bs-pill">Recommended</span></div>
           <p class="mini">Due dates plus grades, announcements and what you've submitted. Read only, and Studyboard never sees your password. Add it to ${extBrowser()}, then connect ${P.name} from its toolbar button.</p>
@@ -54170,6 +54189,36 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
   }
   window.SBFLAGS = {get: appFlag, load: () => { FLAGS.at = 0; return loadFlags(); }};
 
+  /* Connecting a school site in the extension: three short steps, shown once when the extension first turns up with nothing connected
+     (and opened by the extension itself when it's installed), and in a school's Connect sheet while it's installed but not connected.
+     The two things that trip people up: the button is hidden under the browser's puzzle piece until it's pinned, and opening the
+     school site first fills in its address */
+  const extPuzzle = () => { const u = navigator.userAgent || ""; return !/Safari\//.test(u) || /Chrom(e|ium)\/|Edg\/|Firefox\//.test(u); };
+  const extSiteOf = L => { const c = L.cfg() || {}; const h = String(c.host || "").replace(/^https?:\/\//, "").replace(/\/.*$/, ""); if (h) return h; try { return c.feed ? new URL(c.feed).host : ""; } catch (e) { return ""; } };
+  function extSteps(name, site){
+    return `<ol class="xw-steps">
+      <li><span><b>Open ${site ? esc(site) : esc(name)}</b> in this browser and sign in.</span></li>
+      <li><span><b>Click the Studyboard button</b> in the toolbar.${extPuzzle() ? " Not there? It's under the puzzle piece: pin it." : ""}</span></li>
+      <li><span><b>Press Agree, Allow and Connect,</b> then Allow. Your courses, due dates and grades come in within a minute.</span></li></ol>`;
+  }
+  const XW_KEY = "studyboard:extWelcome";
+  let xwShown = false;
+  async function extWelcome(asked){
+    if (xwShown || !grabOk() || !EXT.on || EXT.schools.length) return;
+    let seen = false; try { seen = localStorage.getItem(XW_KEY) === "1"; } catch (e) {}
+    if (seen && !asked) return;
+    xwShown = true; try { localStorage.setItem(XW_KEY, "1"); } catch (e) {}
+    await whenSheetClosed();
+    if (EXT.schools.length) return;
+    const L = ALL().find(x => !x.P.feedOnly && !x.P.noExt && extSiteOf(x)), site = L ? extSiteOf(L) : "";
+    const name = L ? L.P.name : "your school site (Canvas, Brightspace, Blackboard or Moodle)";
+    openSheet(`<div class="sheet xw-sheet">${head("Connect Your School Site")}<div class="sheet-body">
+      <p style="margin:0">Studyboard School Sync is installed. Three quick steps:</p>${extSteps(name, site)}</div>
+      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Got It</button><span class="spacer"></span>${site ? `<a class="btn primary" href="https://${esc(site)}/" target="_blank" rel="noopener noreferrer" data-xw-open>Open ${esc(L.P.name)}</a>` : ""}</div></div>`);
+    const a = dlg.querySelector("[data-xw-open]"); if (a) a.addEventListener("click", () => setTimeout(() => { if (dlg.open) dlg.close(); }, 50));
+  }
+  // (?schoolsync=1: the extension opened Studyboard just after it was installed. Taken out of the address straight away)
+  const xwAsked = (() => { try { const q = new URLSearchParams(location.search); if (q.get("schoolsync") !== "1") return false; q.delete("schoolsync"); if (history.replaceState) history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); return true; } catch (e) { return false; } })();
   /* The Studyboard School Sync browser extension (the website only) */
   const EXT_STORE = {chrome: EXT_CHROME_URL, edge: EXT_EDGE_URL, firefox: "", safari: ""};
   const EXT = {on: false, version: "", schools: [], checked: false};
@@ -54256,6 +54305,7 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
         EXT.on = true; EXT.version = String(d.version || EXT.version).slice(0, 20);
         EXT.schools = (Array.isArray(d.schools) ? d.schools : []).slice(0, 6).filter(x => x && typeof x.id === "string").map(x => ({id: x.id, origin: String(x.origin || "").slice(0, 200), state: String(x.state || "").slice(0, 20), at: Number(x.at) || 0, tried: Number(x.tried) || 0, error: String(x.error || "").replace(/[<>]/g, "").slice(0, 160)}));
         extWatchCheck();
+        if (!EXT.schools.length) extWelcome(xwAsked);
         // a school the extension can't read until you sign in again: the sync icon shows (or goes) straight away
         try { drawRelog(); } catch (err) {}
         (Array.isArray(d.list) ? d.list : []).slice(0, 3).forEach(x => { extChain = extChain.then(() => extImport(x)).catch(err => console.warn("extension import", err)); });
@@ -63057,7 +63107,9 @@ var SBSC = (() => {
     return cache;
   }
   const invalidate = () => { cache = null; };
-  const spent = () => Object.values(sc().own || {}).reduce((n, v) => n + (Number(v) || 0), 0);
+  // Accessories taken out of the Wardrobe: whoever bought one gets what they paid back (it no longer counts as spent)
+  const RETIRED = new Set(["headphones"]);
+  const spent = () => Object.entries(sc().own || {}).reduce((n, [k, v]) => n + (RETIRED.has(k) ? 0 : Number(v) || 0), 0);
   const earned = fresh => { if (fresh) invalidate(); return totals().earned; };
   const balance = () => Math.max(0, earned() - spent());
   // Keep each kind's highest total in the synced settings, now and then (not on every card: a minute apart at most)
@@ -76006,7 +76058,7 @@ var COMP_EXTRA = [];
 /* ===== module: 98-comp-acc.js ===== */
 /* Companion wardrobe: 90 more things to wear, 30 each for the head, the face and the neck.
    Common: plain, everyday shapes in one colour. Uncommon: a touch of detail or a second colour. Rare: a second colour, a detail or two. Epic: unusual materials and shapes.
-   Legendary: gold, gems and light, with twinkles.
+   Legendary: gold, gems and light.
    Each one fits the companion the way the Tiny Hat, Round Glasses and Cozy Scarf do:
    - head: drawn around (0,0) at anchors.top in the hat's space (its band sits at y 0 to 4, about 34 wide)
    - face: art(g) from the eyes, g = {lx, rx, y, R, mx, gap}: R is the lens radius, kept apart on narrow faces
@@ -76018,8 +76070,9 @@ var COMP_ACC_MORE = K => {
   // the wear colour as a fill: the same text as WEAR, so a Pro pattern can replace it
   const WF = WEAR;
   const GOLD = "#F5C542", GOLD_D = "#E0A82E";
-  // a twinkle (legendary): a four-pointed star that glints
-  const tw = (x, y, r, d) => `<path class="cp-tw" style="animation-delay:${d || 0}s" d="M${f(x)} ${f(y - r)}Q${f(x + r * .16)} ${f(y - r * .16)} ${f(x + r)} ${f(y)}Q${f(x + r * .16)} ${f(y + r * .16)} ${f(x)} ${f(y + r)}Q${f(x - r * .16)} ${f(y + r * .16)} ${f(x - r)} ${f(y)}Q${f(x - r * .16)} ${f(y - r * .16)} ${f(x)} ${f(y - r)}Z" fill="#FFF7CC" stroke="#E8A317" stroke-width=".8" stroke-linejoin="round"/>`;
+  // The little twinkling stars that used to sit around the special accessories (behind and beside them) are gone: the pieces
+  // stand on their own. Kept as a no-op so the drawings that called it stay as they are
+  const tw = () => "";
   const star = (x, y, r, fill, sw) => { let p = ""; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .45 : r; p += (i ? "L" : "M") + f(x + q * Math.cos(a)) + " " + f(y + q * Math.sin(a)); } return `<path d="${p}Z" fill="${fill}"${sw ? ` ${OUT(sw)}` : ""}/>`; };
   // a line drawn twice: an ink outline, then the colour on top (frames, straps, cords)
   const line2 = (d, w, col) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${f(w + 2)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" ${col.indexOf("style=") === 0 ? col : `stroke="${col}"`} stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -76056,7 +76109,7 @@ var COMP_ACC_MORE = K => {
       `<path d="M-16 -1L0 -22L16 -1Z" ${WF} ${OUT(2.2)}/><path d="M-7.5 -7h5.5M-5.5 -11h8M-2.5 -15h4M1.5 -7h6" stroke="#8C87A8" stroke-width="1.2" stroke-linecap="round"/><path d="M0 -22L-3.5 -1" stroke="${INK}" stroke-opacity=".18" stroke-width="1.4"/>
       <path d="M-18 -3H18L17 4.5H-17Z" ${WF} ${OUT(2.2)}/><path d="M-18 -3H18L17 4.5H-17Z" fill="${INK}" opacity=".08"/><path d="M-13 .6h6M-4 .6h9M9 .6h4" stroke="#8C87A8" stroke-width="1.1" stroke-linecap="round"/>`},
     // Rare
-    {id: "tophat", name: "Top Hat", rarity: "rare", def: "#3A3450", icon: [12, .85], art: () =>
+    {id: "tophat", name: "Top Hat", rarity: "uncommon", def: "#3A3450", icon: [12, .85], art: () =>
       `<path d="M-11 -1V-26Q0 -28.5 11 -26V-1Z" ${WF} ${OUT(2.4)}/><ellipse cx="0" cy="-26" rx="11" ry="2.5" ${WF} ${OUT(2)}/><ellipse cx="0" cy="-26" rx="11" ry="2.5" fill="#fff" opacity=".12"/><path d="M-7 -22.5V-12" stroke="#fff" stroke-opacity=".22" stroke-width="2.2" stroke-linecap="round"/>
       <path d="M-11 -9.5Q0 -7.5 11 -9.5V-3Q0 -1 -11 -3Z" fill="#E5484D" ${OUT(2)}/><path d="M6 -8.6v5.2" stroke="#fff" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/>
       <path d="M-18.5 1Q-18.5 -3.2 -11 -2.2Q0 0 11 -2.2Q18.5 -3.2 18.5 1Q18.5 5 0 5Q-18.5 5 -18.5 1Z" ${WF} ${OUT(2.4)}/>`},
@@ -76077,7 +76130,7 @@ var COMP_ACC_MORE = K => {
     // Epic
     {id: "wizard", name: "Wizard Hat", rarity: "exotic", def: "#5B4BC4", icon: [14, .72], art: () =>
       `<path d="M-12 0Q-8 -14 -3 -26Q1 -35 10 -36.5Q4.5 -31 4.4 -24Q7 -12 12 0Z" ${WF} ${OUT(2.4)}/><path d="M-6.5 -10Q-4 -19 -.5 -25" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2" stroke-linecap="round"/>
-      ${star(-2.5, -12, 2.6, "#FFD35A", 1)}${star(3.5, -20.5, 1.9, "#FFD35A", .9)}<path d="M-1.4 -27.5a3 3 0 1 0 3.2 -3.6a2.3 2.3 0 1 1 -3.2 3.6Z" fill="#FFF3B0" ${OUT(.9)}/>${star(10, -36.5, 2.2, "#FFD35A", 1)}
+      ${star(-2.5, -12, 2.6, "#FFD35A", 1)}${star(3.5, -20.5, 1.9, "#FFD35A", .9)}<path d="M-1.4 -27.5a3 3 0 1 0 3.2 -3.6a2.3 2.3 0 1 1 -3.2 3.6Z" fill="#FFF3B0" ${OUT(.9)}/>
       <path d="M-22 2.5Q0 -4.5 22 2.5Q0 9 -22 2.5Z" ${WF} ${OUT(2.4)}/><path d="M-12 -.6Q0 2.5 12 -.6L11.3 -4.6Q0 -1.8 -11.3 -4.6Z" fill="#F2C14E" ${OUT(1.6)}/>`},
     {id: "viking", name: "Viking Helmet", rarity: "exotic", def: "#B9C0CC", art: () =>
       `<path d="M-12 -6Q-22.5 -8 -24.5 -23Q-18.5 -15 -10 -13.5Z" fill="#F3E6C8" ${OUT(2.2)}/><path d="M12 -6Q22.5 -8 24.5 -23Q18.5 -15 10 -13.5Z" fill="#F3E6C8" ${OUT(2.2)}/><path d="M-17 -9.6l-1.4 2.6M-20.6 -13.6l-2 2M17 -9.6l1.4 2.6M20.6 -13.6l2 2" stroke="#C9B48E" stroke-width="1.3" stroke-linecap="round"/>
@@ -76086,7 +76139,7 @@ var COMP_ACC_MORE = K => {
     {id: "shroomcap", name: "Toadstool Cap", rarity: "rare", def: "#E5484D", art: () =>
       `<path d="M-21.5 1Q-22.5 -10.5 -12 -17.5Q0 -24.5 12 -17.5Q22.5 -10.5 21.5 1Q0 -3 -21.5 1Z" ${WF} ${OUT(2.4)}/><path d="M-19.5 1Q0 -2.6 19.5 1Q12 6 0 6Q-12 6 -19.5 1Z" fill="#FFF1DC" ${OUT(2)}/><path d="M-12 2.6l1 2M-6 2.1l.4 2.6M0 1.9V4.6M6 2.1l-.4 2.6M12 2.6l-1 2" stroke="#D9C2A0" stroke-width="1.1" stroke-linecap="round"/>
       <circle cx="-11" cy="-9" r="3.2" fill="#FFF8F0" ${OUT(1.3)}/><circle cx="-.5" cy="-16" r="3.4" fill="#FFF8F0" ${OUT(1.3)}/><circle cx="10.5" cy="-10" r="3.6" fill="#FFF8F0" ${OUT(1.3)}/><circle cx="3.5" cy="-6.2" r="1.9" fill="#FFF8F0" ${OUT(1.1)}/><circle cx="-16.4" cy="-3" r="1.7" fill="#FFF8F0" ${OUT(1)}/><circle cx="16.8" cy="-3.2" r="1.5" fill="#FFF8F0" ${OUT(1)}/>`},
-    {id: "plume", name: "Musketeer Hat", rarity: "exotic", def: "#8E6BE0", art: () =>
+    {id: "plume", name: "Musketeer Hat", rarity: "rare", def: "#8E6BE0", art: () =>
       `<path d="M3 -11Q10 -31 28 -27Q21 -25 19 -18.5Q15 -11.5 6.5 -7.5Z" fill="#FF7A9C" ${OUT(2)}/><path d="M7 -10.5Q13 -22 24 -25.5M11 -18l-2.6 -1.4M14.5 -21.5l-2 -2M17 -16.5l-2.2 -.6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.3" stroke-linecap="round"/>
       <path d="M-11 -1Q-12.5 -13.5 0 -14.5Q12.5 -13.5 11 -1Z" ${WF} ${OUT(2.4)}/><path d="M-22.5 -3.5Q-12 3 0 2Q12 3 22.5 -3.5Q24.5 4.5 0 6.4Q-24.5 4.5 -22.5 -3.5Z" ${WF} ${OUT(2.4)}/><path d="M-21 .4Q-12 4.4 0 4.4Q12 4.4 21 .4Q18 5.4 0 5.8Q-18 5.4 -21 .4Z" fill="${INK}" opacity=".15"/>
       <path d="M-11.2 -5.4Q0 -3.4 11.2 -5.4V-1.8Q0 .2 -11.2 -1.8Z" fill="#F2C14E" ${OUT(1.4)}/><circle cx="0" cy="-3.5" r="2.1" fill="#2FB5C9" ${OUT(1.2)}/>`},
@@ -76096,7 +76149,7 @@ var COMP_ACC_MORE = K => {
         ${[[-13, -4.4, -30], [-4.5, -8, -10], [4.5, -8, 10], [13, -4.4, 30]].map(([x, y, a]) => `<ellipse cx="${x}" cy="${y}" rx="3.4" ry="1.8" transform="rotate(${a} ${x} ${y})" fill="#7ED19B" ${OUT(1.2)}/>`).join("")}
         ${pts.map(([x, y], i) => flower(x, y, i === 2 ? 5.6 : 4.6, WF, i % 2 ? "#FFB347" : "#FFE07A")).join("")}`; }},
     // Legendary
-    {id: "phoenix", name: "Phoenix Crest", rarity: "legendary", def: "#FF5A2B", icon: [13, .78], art: () => {
+    {id: "phoenix", name: "Phoenix Crest", rarity: "exotic", def: "#FF5A2B", icon: [13, .78], art: () => {
       const fan = [[-42, 19], [-21, 25], [0, 30], [21, 25], [42, 19]];
       return `<g transform="translate(0 -2)">${fan.map(([a, l]) => `<g transform="rotate(${a})">${feather(l, 7, WF, 2)}</g>`).join("")}${fan.map(([a, l]) => `<g transform="rotate(${a})">${feather(l * .62, 3.6, `fill="#FFD35A"`)}</g>`).join("")}${fan.map(([a, l]) => `<g transform="rotate(${a})"><path d="M0 -2V${f(-l * .8)}" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linecap="round"/></g>`).join("")}</g>
         <path d="M-15.5 -2Q0 2 15.5 -2V3.6Q0 7.6 -15.5 3.6Z" fill="${GOLD}" ${OUT(2.2)}/><path d="M-13 -.6Q0 2.8 13 -.6" fill="none" stroke="#FFF3B0" stroke-width="1.2" stroke-linecap="round"/>
@@ -76104,7 +76157,7 @@ var COMP_ACC_MORE = K => {
         ${tw(-19, -20, 3.2, 0)}${tw(20, -25, 3.6, .8)}${tw(-4, -36, 2.6, 1.6)}`; }},
     {id: "halo", name: "Celestial Halo", rarity: "exotic", def: "#FFD35A", art: () =>
       `<ellipse cx="0" cy="-15" rx="16.5" ry="5.2" fill="none" stroke="#FFE58A" stroke-opacity=".45" stroke-width="9"/><ellipse cx="0" cy="-15" rx="16.5" ry="5.2" fill="none" stroke="${INK}" stroke-width="6.2"/><ellipse cx="0" cy="-15" rx="16.5" ry="5.2" fill="none" ${WS("#FFD35A")} stroke-width="3.8"/>
-      <path d="M-11 -18.6Q-4 -20.6 4 -20.2" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.5" stroke-linecap="round"/>${star(-17.5, -22, 2.2, "#FFF3B0", .9)}${star(15, -7.5, 1.8, "#FFF3B0", .8)}
+      <path d="M-11 -18.6Q-4 -20.6 4 -20.2" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.5" stroke-linecap="round"/>
       ${tw(18, -24, 3.4, 0)}${tw(-20, -10, 2.6, 1)}${tw(3, -27, 2.4, 1.7)}`},
     {id: "imperial", name: "Imperial Crown", rarity: "legendary", def: "#C0283C", icon: [12, .85], art: () =>
       `<path d="M-13 -2Q-15.5 -20 0 -22.5Q15.5 -20 13 -2Z" ${WF} ${OUT(2.4)}/><path d="M-8 -16Q-9.6 -10 -9.4 -5" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2.2" stroke-linecap="round"/>
@@ -76113,12 +76166,12 @@ var COMP_ACC_MORE = K => {
       <path d="M-16.5 -4.6Q0 -1.4 16.5 -4.6V3.4Q0 6.6 -16.5 3.4Z" fill="${GOLD}" ${OUT(2.2)}/><path d="M-14 -2.6Q0 .4 14 -2.6" fill="none" stroke="#FFF3B0" stroke-width="1.2" stroke-linecap="round"/>
       <circle cx="-9.5" cy=".6" r="2" fill="#2FB5C9" ${OUT(1.1)}/><path d="M0 -2.6L2.8 1.2L0 5L-2.8 1.2Z" fill="#E5484D" ${OUT(1.2)}/><circle cx="9.5" cy=".6" r="2" fill="#4CB782" ${OUT(1.1)}/>
       ${tw(-18.5, -15, 3.2, 0)}${tw(19, -21, 3.4, .9)}${tw(8, -33, 2.4, 1.7)}`},
-    {id: "dragonhorns", name: "Dragon Horns", rarity: "legendary", def: "#7A2B3A", icon: [12, .8], art: () => {
+    {id: "dragonhorns", name: "Dragon Horns", rarity: "exotic", def: "#7A2B3A", icon: [12, .8], art: () => {
       const horn = s => `<g transform="scale(${s} 1)"><path d="M-13 -2Q-14 -14 -20 -21Q-25 -27 -25 -36Q-18.5 -31 -14.5 -25.5Q-8 -17 -5 -5Z" ${WF} ${OUT(2.2)}/><path d="M-12.6 -9.6l3.2 -.6M-14 -15.6l3.2 -1.2M-17.6 -21.2l3 -1.6M-21 -27.6l2.6 -1.8" stroke="#fff" stroke-opacity=".38" stroke-width="1.4" stroke-linecap="round"/></g>`;
       return `${horn(1)}${horn(-1)}<path d="M-15.5 -2.4Q0 1.6 15.5 -2.4V3.4Q0 7.4 -15.5 3.4Z" fill="${GOLD}" ${OUT(2.2)}/>${[-11, -6, 6, 11].map(x => `<path d="M${x - 1.6} ${f(-1.4 + (x * x) * -.004)}L${x} ${f(-4.8 + (x * x) * -.004)}L${x + 1.6} ${f(-1.4 + (x * x) * -.004)}Z" fill="${GOLD_D}" ${OUT(1)}/>`).join("")}
         <circle cx="0" cy="1.6" r="5.6" fill="#8CFFC8" opacity=".45"/><path d="M-4.4 1.6Q0 -3.4 4.4 1.6Q0 6.6 -4.4 1.6Z" fill="#3FE09A" ${OUT(1.3)}/><path d="M0 -.8Q-.9 1.6 0 4Q.9 1.6 0 -.8Z" fill="${INK}"/>
         ${tw(-14, -34, 3, 0)}${tw(23, -18, 3.4, .9)}${tw(0, -12, 2.4, 1.7)}`; }},
-    {id: "unicorn", name: "Unicorn Horn", rarity: "legendary", def: "#FFD8EE", icon: [12, .85], art: () =>
+    {id: "unicorn", name: "Unicorn Horn", rarity: "exotic", def: "#FFD8EE", icon: [12, .85], art: () =>
       `<path d="M-4 -2Q-11 -8 -16.5 -3.5" fill="none" stroke="#FF7A9C" stroke-width="3" stroke-linecap="round"/><path d="M-4 -.4Q-11.4 -4.6 -15 1" fill="none" stroke="#FFD35A" stroke-width="3" stroke-linecap="round"/><path d="M4 -2Q11 -8 16.5 -3.5" fill="none" stroke="#5A95FF" stroke-width="3" stroke-linecap="round"/><path d="M4 -.4Q11.4 -4.6 15 1" fill="none" stroke="#4CB782" stroke-width="3" stroke-linecap="round"/>
       <path d="M-5.4 -1.5L0 -33L5.4 -1.5Q0 1 -5.4 -1.5Z" ${WF} ${OUT(2.2)}/><path d="M-4.4 -6.6L4.4 -9.6M-3.5 -12.4L3.5 -15.4M-2.6 -18.2L2.6 -21M-1.6 -24L1.6 -26.4" stroke="#F2B63A" stroke-width="1.8" stroke-linecap="round"/><path d="M-1.8 -8L-.6 -26" stroke="#fff" stroke-opacity=".7" stroke-width="1.1" stroke-linecap="round"/>
       ${flower(-7.5, 0, 4.4, WF, "#FFE07A")}${flower(7.5, 0, 4.4, WF, "#FFE07A")}${tw(-11, -22, 3.2, 0)}${tw(11, -29, 3.4, .9)}${tw(13.5, -12, 2.4, 1.7)}`}
@@ -76143,7 +76196,7 @@ var COMP_ACC_MORE = K => {
       return `${bridge(g, 1.2, 2.6, WS("#2B2233"))}${temples(g, 2, WS("#2B2233"))}${[g.lx, g.rx].map(x => `<path transform="translate(${x} ${g.y})" d="${lens}" fill="#fff" fill-opacity=".14" stroke="${INK}" stroke-width="5.4"/><path transform="translate(${x} ${g.y})" d="${lens}" fill="none" ${WS("#2B2233")} stroke-width="3.2"/>`).join("")}
         <rect x="${f(g.mx - 2.6)}" y="${f(g.y - g.R * .62)}" width="5.2" height="${f(g.R * .82)}" rx=".8" fill="#FFF8F0" ${OUT(1.1)}/><path d="M${f(g.mx - 1.6)} ${f(g.y - g.R * .4)}h3.2M${f(g.mx - 1.6)} ${f(g.y - g.R * .1)}h3.2" stroke="#C9C3D6" stroke-width=".9"/>`; }},
     // Rare
-    {id: "aviators", name: "Aviators", rarity: "rare", def: "#3A9AD9", art: g => {
+    {id: "aviators", name: "Aviators", rarity: "uncommon", def: "#3A9AD9", art: g => {
       const lens = R => `M${f(-R * 1.02)} ${f(-R * .7)}H${f(R * .95)}Q${f(R * 1.12)} ${f(R * .2)} ${f(R * .45)} ${f(R * .92)}Q${f(-R * .3)} ${f(R * 1.22)} ${f(-R * .9)} ${f(R * .4)}Q${f(-R * 1.15)} ${f(-R * .15)} ${f(-R * 1.02)} ${f(-R * .7)}Z`;
       return `${line2(`M${f(g.lx + g.R * .95)} ${f(g.y - g.R * .7)}H${f(g.rx - g.R * .95)}`, 1.2, "#D9A93A")}${temples(g, 1.2, "#D9A93A")}<g transform="translate(${g.lx} ${g.y}) scale(-1 1)"><path d="${lens(g.R)}" ${WF} fill-opacity=".6" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/><path d="${lens(g.R)}" fill="none" stroke="#E8B83A" stroke-width="1.5" stroke-linejoin="round"/>${shine(g.R)}</g><g transform="translate(${g.rx} ${g.y})"><path d="${lens(g.R)}" ${WF} fill-opacity=".6" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/><path d="${lens(g.R)}" fill="none" stroke="#E8B83A" stroke-width="1.5" stroke-linejoin="round"/>${shine(g.R)}</g>`; }},
     {id: "heartshades", name: "Heart Shades", rarity: "rare", def: "#FF4F8B", art: g => {
@@ -76154,14 +76207,14 @@ var COMP_ACC_MORE = K => {
     {id: "monocle", name: "Monocle", rarity: "rare", def: "#E0B03A", art: g => {
       const R = g.R * 1.05, x = g.rx, y = g.y;
       return `${line2(`M${f(x + R * .72)} ${f(y + R * .72)}Q${f(x + R * 1.55)} ${f(y + R * 1.9)} ${f(x + R * .6)} ${f(y + R * 2.9)}`, 1.2, WS("#E0B03A"))}<circle cx="${x}" cy="${y}" r="${f(R)}" fill="#fff" fill-opacity=".2" stroke="${INK}" stroke-width="4.6"/><circle cx="${x}" cy="${y}" r="${f(R)}" fill="none" ${WS("#E0B03A")} stroke-width="2.6"/><g transform="translate(${x} ${y})">${shine(R)}</g>`; }},
-    {id: "cateye", name: "Cat-Eye Glasses", rarity: "rare", def: "#E5484D", art: g => {
+    {id: "cateye", name: "Cat-Eye Glasses", rarity: "uncommon", def: "#E5484D", art: g => {
       const lens = R => `M${f(-R)} ${f(-R * .32)}Q${f(-R * .1)} ${f(-R * .95)} ${f(R * 1.38)} ${f(-R * 1.08)}Q${f(R * 1.08)} ${f(R * .2)} ${f(R * .6)} ${f(R * .68)}Q${f(-R * .4)} ${f(R * 1.08)} ${f(-R * .95)} ${f(R * .36)}Q${f(-R * 1.15)} ${f(-R * .05)} ${f(-R)} ${f(-R * .32)}Z`;
       return `${bridge(g, 2, 1.8, WS("#E5484D"))}${pair(g, R => `<path d="${lens(R)}" fill="#fff" fill-opacity=".16" stroke="${INK}" stroke-width="4.2" stroke-linejoin="round"/><path d="${lens(R)}" fill="none" ${WS("#E5484D")} stroke-width="2.3" stroke-linejoin="round"/><circle cx="${f(R * 1.08)}" cy="${f(-R * .82)}" r="1.1" fill="#fff"/><circle cx="${f(R * .7)}" cy="${f(-R * .86)}" r=".8" fill="#fff"/>`)}`; }},
     // Epic
     {id: "steampunk", name: "Steampunk Goggles", rarity: "exotic", def: "#F2994A", art: g =>
       `<path d="M${f(g.lx - g.R * 1.2 - Math.min(7, g.ext))} ${f(g.y - g.R * .3)}H${f(g.rx + g.R * 1.2 + Math.min(7, g.ext))}V${f(g.y + g.R * .3)}H${f(g.lx - g.R * 1.2 - Math.min(7, g.ext))}Z" fill="#7A4E2D" ${OUT(1.8)}/>${line2(`M${f(g.lx + g.R)} ${g.y}H${f(g.rx - g.R)}`, 2.4, "#C98A3A")}
       ${pair(g, R => `<circle r="${f(R * 1.2)}" fill="#C98A3A" ${OUT(2)}/><circle r="${f(R * .96)}" fill="#8A5A26" ${OUT(1.2)}/><circle r="${f(R * .78)}" ${WF} fill-opacity=".85" ${OUT(1.2)}/>${[45, 135, 225, 315].map(a => `<circle cx="${f(R * 1.08 * Math.cos(a * Math.PI / 180))}" cy="${f(R * 1.08 * Math.sin(a * Math.PI / 180))}" r=".9" fill="#F3D08A"/>`).join("")}${shine(R * .8)}`)}`},
-    {id: "visor", name: "Cyber Visor", rarity: "exotic", def: "#2FB5C9", art: g => {
+    {id: "visor", name: "Cyber Visor", rarity: "rare", def: "#2FB5C9", art: g => {
       const x0 = f(g.lx - g.R - Math.min(3.5, g.ext)), x1 = f(g.rx + g.R + Math.min(3.5, g.ext)), h = g.R * .78, d = rr(x0, g.y - h, x1 - x0, h * 2, h * .9);
       return `<path d="${d}" fill="none" ${WS("#2FB5C9")} stroke-opacity=".35" stroke-width="6"/><path d="${d}" ${WF} fill-opacity=".55" ${OUT(2.4)}/><path d="M${f(x0 + 3)} ${f(g.y - h * .42)}H${f(x1 - 3)}" stroke="#fff" stroke-opacity=".7" stroke-width="1.2" stroke-linecap="round"/><path d="M${f(x0 + 4)} ${f(g.y + h * .35)}H${f(x0 + 10)}M${f(x1 - 10)} ${f(g.y + h * .35)}H${f(x1 - 4)}" stroke="#fff" stroke-opacity=".5" stroke-width="1" stroke-linecap="round"/><circle cx="${f(x1 - 2.6)}" cy="${f(g.y - h * .6)}" r="1" fill="#E5FFFF"/>`; }},
     {id: "pixelshades", name: "Pixel Shades", rarity: "rare", def: "#1E1A28", art: g => {
@@ -76184,17 +76237,17 @@ var COMP_ACC_MORE = K => {
       const gem = (x, y, s) => `<path d="M${f(x)} ${f(y - s)}L${f(x + s * .8)} ${f(y)}L${f(x)} ${f(y + s)}L${f(x - s * .8)} ${f(y)}Z" fill="#E6F4FF" ${OUT(.9)}/>`;
       return `${bridge(g, 2, 2, GOLD)}${temples(g, 1.8, GOLD)}${pair(g, R => `<path d="${oct(R)}" ${WF} fill-opacity=".7" stroke="${INK}" stroke-width="4.4" stroke-linejoin="round"/><path d="${oct(R)}" fill="none" stroke="${GOLD}" stroke-width="2.4" stroke-linejoin="round"/><path d="M${f(-R * .5)} ${f(-R * .92)}L${f(-R * .2)} ${f(-R * .3)}L${f(R * .2)} ${f(-R * .3)}L${f(R * .5)} ${f(-R * .92)}M${f(-R * 1.1)} ${f(-R * .3)}H${f(R * 1.1)}M${f(-R * .2)} ${f(-R * .3)}L0 ${f(R * .95)}L${f(R * .2)} ${f(-R * .3)}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".9"/>${gem(R * 1.1, -R * .95, 1.9)}`)}${gem(g.mx, g.y - g.R * .5, 1.8)}
         ${tw(g.lx - g.R * 1.6, g.y - g.R * 1.4, 2.8, 0)}${tw(g.rx + g.R * 1.7, g.y + g.R * .4, 2.4, 1.1)}`; }},
-    {id: "galaxygoggles", name: "Galaxy Goggles", rarity: "legendary", def: "#2A1F5C", art: g =>
+    {id: "galaxygoggles", name: "Galaxy Goggles", rarity: "exotic", def: "#2A1F5C", art: g =>
       `${line2(`M${f(g.lx + g.R)} ${f(g.y - g.R * .2)}Q${g.mx} ${f(g.y - g.R * .7)} ${f(g.rx - g.R)} ${f(g.y - g.R * .2)}`, 2.4, "#E8B83A")}${pair(g, R => `<circle r="${f(R * 1.06)}" ${WF}/><ellipse cx="${f(-R * .3)}" cy="${f(R * .2)}" rx="${f(R * .6)}" ry="${f(R * .32)}" transform="rotate(-25)" fill="#FF7AC8" opacity=".55"/><ellipse cx="${f(R * .3)}" cy="${f(-R * .25)}" rx="${f(R * .5)}" ry="${f(R * .26)}" transform="rotate(-25)" fill="#4FD6FF" opacity=".5"/><circle cx="${f(R * .45)}" cy="${f(R * .42)}" r=".7" fill="#fff"/><circle cx="${f(-R * .5)}" cy="${f(-R * .35)}" r=".6" fill="#fff"/><circle cx="${f(R * .05)}" cy="${f(R * .7)}" r=".5" fill="#fff"/>${star(R * .55, -R * .5, 1.5, "#fff")}<circle r="${f(R * 1.06)}" fill="none" stroke="${INK}" stroke-width="5.4"/><circle r="${f(R * 1.06)}" fill="none" stroke="#E8B83A" stroke-width="3.2"/><circle r="${f(R * 1.06)}" fill="none" stroke="#FFF3B0" stroke-width=".8" stroke-dasharray="1 2.4"/>`)}
       ${tw(g.lx - g.R * 1.7, g.y - g.R * 1.1, 2.8, 0)}${tw(g.rx + g.R * 1.6, g.y - g.R * 1.5, 2.4, .8)}${tw(g.rx + g.R * 1.9, g.y + g.R * .6, 2, 1.6)}`},
-    {id: "phoenixmask", name: "Phoenix Mask", rarity: "legendary", def: "#F5B83A", art: g => {
+    {id: "phoenixmask", name: "Phoenix Mask", rarity: "exotic", def: "#F5B83A", art: g => {
       const R = g.R, k = Math.min(1, g.ext / (g.R * 1.1)), X = m => R * (1 + (m - 1) * k), a = R * .9, b = R * .72, L = g.lx, Rx = g.rx, y = g.y, m = g.mx;
       const hole = x => `M${f(x - a)} ${f(y)}A${f(a)} ${f(b)} 0 1 0 ${f(x + a)} ${f(y)}A${f(a)} ${f(b)} 0 1 0 ${f(x - a)} ${f(y)}Z`;
       const outer = `M${f(m)} ${f(y + R * .4)}Q${f(L + R * .1)} ${f(y + R * 1.5)} ${f(L - X(1.3))} ${f(y + R * .45)}Q${f(L - X(1.7))} ${f(y - R * .5)} ${f(L - X(1.1))} ${f(y - R * 1.15)}Q${f(m)} ${f(y - R * 1.55)} ${f(Rx + X(1.1))} ${f(y - R * 1.15)}Q${f(Rx + X(1.7))} ${f(y - R * .5)} ${f(Rx + X(1.3))} ${f(y + R * .45)}Q${f(Rx - R * .1)} ${f(y + R * 1.5)} ${f(m)} ${f(y + R * .4)}Z`;
       const wing = (x, s) => `<g transform="translate(${f(x)} ${f(y - R * .5)}) scale(${f(s * Math.max(.45, k))} ${f(Math.max(.45, k))})">${[[38, 15], [62, 13], [86, 10]].map(([an, l]) => `<g transform="rotate(${an})">${feather(l * R / 7, 3.6 * R / 7, `fill="#FF5A2B"`, 1.5)}${feather(l * R / 7 * .6, 1.8 * R / 7, `fill="#FFD35A"`)}</g>`).join("")}</g>`;
       return `${wing(Rx + R * .9, 1)}${wing(L - R * .9, -1)}<path d="${outer}${hole(L)}${hole(Rx)}" fill-rule="evenodd" ${WF} ${OUT(2.2)}/><path d="${hole(L)}${hole(Rx)}" fill="none" stroke="#FFF3B0" stroke-width="1.1"/><path d="M${f(m)} ${f(y - R * 1.3)}l2 2.4l-2 2.4l-2 -2.4Z" fill="#E5484D" ${OUT(1.1)}/>
         ${tw(L - X(2.2), y + R * .8, 2.6, 0)}${tw(Rx + X(2.4), y + R * .9, 2.8, 1)}${tw(m, y - R * 2.2, 2.2, 1.7)}`; }},
-    {id: "sunburst", name: "Sunburst Shades", rarity: "exotic", def: "#FF7A2F", art: g => {
+    {id: "sunburst", name: "Sunburst Shades", rarity: "rare", def: "#FF7A2F", art: g => {
       const rays = R => { let p = ""; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 10, c = Math.cos(a), s = Math.sin(a), w = .2; p += `M${f(R * 1.08 * Math.cos(a - w))} ${f(R * 1.08 * Math.sin(a - w))}L${f(R * 1.62 * c)} ${f(R * 1.62 * s)}L${f(R * 1.08 * Math.cos(a + w))} ${f(R * 1.08 * Math.sin(a + w))}Z`; } return `<path d="${p}" fill="#FFC93C" ${OUT(1.2)}/>`; };
       return `${bridge(g, 2.6, 2, GOLD)}${pair(g, R => `${rays(R)}<circle r="${f(R * 1.06)}" ${WF} fill-opacity=".85" stroke="${INK}" stroke-width="4.4"/><circle r="${f(R * 1.06)}" fill="none" stroke="${GOLD}" stroke-width="2.4"/>${shine(R)}`)}${tw(g.lx - g.R * 2, g.y - g.R * 1.3, 2.6, 0)}${tw(g.rx + g.R * 2, g.y + g.R * 1.2, 2.4, 1.2)}`; }},
     {id: "aurora", name: "Aurora Visor", rarity: "exotic", def: "#7CF5FF", art: g => {
@@ -76227,7 +76280,7 @@ var COMP_ACC_MORE = K => {
     {id: "pearls", name: "Pearl Necklace", rarity: "rare", def: "#FFF8F0", art: hw => {
       const n = Math.max(8, Math.round(hw / 2.4));
       const pearl = ([x, y], r) => `<circle cx="${x}" cy="${y}" r="${r}" ${WF} ${OUT(1.1)}/><circle cx="${f(x - r * .35)}" cy="${f(y - r * .35)}" r="${f(r * .3)}" fill="#fff"/>`;
-      return `${along(hw, -2.5, 4.5, n, .88).map(p => pearl(p, 1.9)).join("")}${along(hw, 0, 7.6, n + 1, .84).map(p => pearl(p, 2.1)).join("")}<path d="M0 9.6Q-3.4 13.4 0 17Q3.4 13.4 0 9.6Z" fill="#FF7A9C" ${OUT(1.4)}/><path d="M-.9 12.2l.6 -1.2" stroke="#fff" stroke-width="1" stroke-linecap="round"/>`; }},
+      return `${along(hw, 0, 7.6, n + 1, .84).map(p => pearl(p, 2.1)).join("")}<path d="M0 9.6Q-3.4 13.4 0 17Q3.4 13.4 0 9.6Z" fill="#FF7A9C" ${OUT(1.4)}/><path d="M-.9 12.2l.6 -1.2" stroke="#fff" stroke-width="1" stroke-linecap="round"/>`; }},
     {id: "lei", name: "Flower Lei", rarity: "rare", def: "#FF7A9C", art: hw => {
       const n = Math.max(5, Math.round(hw / 5.2)), pts = along(hw, -1.5, 6, n, .86), lv = along(hw, -.5, 6.4, n - 1, .66);
       return `${lv.map(([x, y], i) => `<ellipse cx="${x}" cy="${f(y + 2.2)}" rx="3.2" ry="1.6" transform="rotate(${i % 2 ? 25 : -25} ${x} ${f(y + 2.2)})" fill="#7ED19B" ${OUT(1.1)}/>`).join("")}${pts.map(([x, y], i) => flower(x, y, 4, WF, i % 3 === 1 ? "#FF9A3C" : "#FFD35A")).join("")}`; }},
@@ -76235,19 +76288,16 @@ var COMP_ACC_MORE = K => {
       const e = f(hw + 1.5);
       return `<path d="M${-e} -4Q0 3 ${e} -4L${f(e + 1)} 4.6Q${f(hw * .45)} 6.8 0 14.5Q${f(-hw * .45)} 6.8 ${f(-e - 1)} 4.6Z" ${WF} ${OUT(2.2)}/><path d="M${f(e - 1.6)} 2.6Q${f(hw * .45)} 4.4 0 10.6Q${f(-hw * .45)} 4.4 ${f(-e + 1.6)} 2.6" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
         <path d="M0 13L-5.4 10.4L-5 16.4Z" fill="#E5484D" ${OUT(1.4)}/><path d="M0 13L5.4 10.4L5 16.4Z" fill="#E5484D" ${OUT(1.4)}/><path d="M-1 13.6L-3 20.4M1 13.6L3 20.4" stroke="#E5484D" stroke-width="2.4" stroke-linecap="round"/><circle cx="0" cy="13" r="2" fill="#E5484D" ${OUT(1.3)}/>`; }},
-    {id: "headphones", name: "Headphones", rarity: "rare", def: "#E5484D", art: hw => {
-      const c = f(Math.max(8, hw * .78));
-      return `${line2(`M${-c} 3Q0 ${f(16 + hw * .12)} ${c} 3`, 2.6, WS("#E5484D"))}${[-1, 1].map(s => `<g transform="translate(${f(s * c)} 2)"><ellipse rx="5.2" ry="6.6" ${WF} ${OUT(2)}/><ellipse cx="${f(-s * 1.4)}" rx="3" ry="4.6" fill="#3A3450"/><path d="M${f(s * 2.2)} -4.4q${f(s * 1.4)} 2 ${f(s * 1.2)} 4.4" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.3" stroke-linecap="round"/></g>`).join("")}`; }},
-    {id: "ruff", name: "Ruffled Collar", rarity: "rare", def: "#FFF8F0", art: hw => {
+    {id: "ruff", name: "Ruffled Collar", rarity: "uncommon", def: "#FFF8F0", art: hw => {
       const n = Math.max(7, Math.round(hw * 2 / 5.2) + 1), pts = along(hw, -1, 4, n, .92);
       return `${pts.map(([x, y]) => `<ellipse cx="${x}" cy="${f(y + .6)}" rx="3.8" ry="5.2" ${WF} ${OUT(1.5)}/><path d="M${x} ${f(y - 2.6)}V${f(y + 3.4)}" stroke="#C9C3D6" stroke-width=".9" stroke-linecap="round"/>`).join("")}`; }},
     // Epic
-    {id: "boa", name: "Feather Boa", rarity: "exotic", def: "#FF7AC8", icon: [-8, .9], art: hw => {
+    {id: "boa", name: "Feather Boa", rarity: "rare", def: "#FF7AC8", icon: [-8, .9], art: hw => {
       const pts = along(hw, -1.5, 5, Math.max(8, Math.round(hw / 2.6)), 1).concat([[f(hw * .55 + 1), 12], [f(hw * .55 + 2), 17], [f(hw * .55 + 2.4), 22]]);
       return `${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.3" fill="${INK}" stroke="${INK}" stroke-width="3.4"/>`).join("")}${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.3" ${WF}/>`).join("")}${pts.map(([x, y], i) => `<path d="M${f(x - 2)} ${f(y - 1.2)}q1.2 -1.8 3 -1.4M${f(x + .4)} ${f(y + 2)}q1.4 -.6 2 -2" fill="none" stroke="#fff" stroke-opacity="${i % 2 ? .55 : .35}" stroke-width="1.1" stroke-linecap="round"/>`).join("")}`; }},
     {id: "crystal", name: "Crystal Pendant", rarity: "exotic", def: "#8E6BE0", art: hw =>
       `<path d="${arcP(hw, -2, 9, .9)}" fill="none" stroke="#3A3450" stroke-width="1.6"/><circle cx="0" cy="13.6" r="8" ${WF} opacity=".28"/>
-      <rect x="-2.1" y="4.6" width="4.2" height="2.6" rx=".8" fill="${GOLD}" ${OUT(1.1)}/><path d="M0 7L4.2 10V16.4L0 21.4L-4.2 16.4V10Z" ${WF} ${OUT(1.6)}/><path d="M0 7V21.4M-4.2 10L0 12.6L4.2 10" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/><path d="M-2.6 11.6V15.8" stroke="#fff" stroke-opacity=".85" stroke-width="1.1" stroke-linecap="round"/>${star(5.6, 6.6, 1.6, "#fff")}`},
+      <rect x="-2.1" y="4.6" width="4.2" height="2.6" rx=".8" fill="${GOLD}" ${OUT(1.1)}/><path d="M0 7L4.2 10V16.4L0 21.4L-4.2 16.4V10Z" ${WF} ${OUT(1.6)}/><path d="M0 7V21.4M-4.2 10L0 12.6L4.2 10" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/><path d="M-2.6 11.6V15.8" stroke="#fff" stroke-opacity=".85" stroke-width="1.1" stroke-linecap="round"/>`},
     {id: "rocker", name: "Rocker Collar", rarity: "rare", def: "#2B2233", art: hw => {
       const studs = along(hw, 3.2, 3.3, Math.max(4, Math.round(hw / 4.4)), .78);
       return `${line2(`M${f(-hw * .6)} ${ny(hw, 1.5, 3.3, -hw * .6)}Q0 ${f(18 + hw * .08)} ${f(hw * .6)} ${ny(hw, 1.5, 3.3, hw * .6)}`, 1.8, "#C9D0DA").replace(/stroke="#C9D0DA" stroke-width="1.8"/, `stroke="#C9D0DA" stroke-width="1.8" stroke-dasharray="2.4 1.4"`)}${band(hw, -4, 3.2, 2.4, 3.3, WF, 2)}
@@ -76255,11 +76305,11 @@ var COMP_ACC_MORE = K => {
     {id: "jester", name: "Jester Collar", rarity: "rare", def: "#8E6BE0", icon: [-8, .9], art: hw => {
       const n = 7, pts = along(hw, -2, 3.2, n, .86), w = hw * .86 * 2 / (n - 1) * .62;
       return `${pts.map(([x, y], i) => { const tx = f(x * 1.12), ty = f(y + 11 - Math.abs(x / hw) * 2); return `<path d="M${f(x - w)} ${f(y - .5)}L${tx} ${ty}L${f(x + w)} ${f(y - .5)}Z" ${i % 2 ? `fill="#FFD35A"` : WF} ${OUT(1.6)}/><circle cx="${tx}" cy="${f(ty + 1.2)}" r="1.7" fill="${GOLD}" ${OUT(1)}/>`; }).join("")}${band(hw, -4, 3.2, -.6, 3.2, WF, 1.8)}`; }},
-    {id: "fairylights", name: "Fairy Lights", rarity: "exotic", def: "#FFD35A", art: hw => {
+    {id: "fairylights", name: "Fairy Lights", rarity: "rare", def: "#FFD35A", art: hw => {
       const pts = along(hw, -2, 6, Math.max(6, Math.round(hw / 4.2)), .9), cols = [null, null, null, null];
       return `<path d="${arcP(hw, -2, 6, 1)}" fill="none" stroke="#3E7A4A" stroke-width="1.5"/>${pts.map(([x, y], i) => { const c = cols[i % 4], fl = c ? `fill="${c}"` : WF, a = f(-x / hw * 25); return `<g transform="translate(${x} ${f(y + 1)}) rotate(${a})"><circle cy="3" r="4.4" ${fl} opacity=".3"/><rect x="-1.1" y="-.6" width="2.2" height="1.8" rx=".4" fill="#3E7A4A"/><ellipse cy="3.2" rx="1.9" ry="2.6" ${fl} ${OUT(1)}/><circle cx="-.6" cy="2.4" r=".6" fill="#fff"/></g>`; }).join("")}`; }},
     // Legendary
-    {id: "pharaoh", name: "Pharaoh's Collar", rarity: "legendary", def: "#2F6FD6", icon: [-8, .9], art: hw => {
+    {id: "pharaoh", name: "Pharaoh's Collar", rarity: "exotic", def: "#2F6FD6", icon: [-8, .9], art: hw => {
       const e = f(hw + 1), drops = along(hw, 8.4, 6, Math.max(7, Math.round(hw / 3)), .78);
       return `<path d="M${-e} -4.5Q0 2 ${e} -4.5L${f(e + 1.4)} 2Q${f(hw * .6)} 14.5 0 14.8Q${f(-hw * .6)} 14.5 ${f(-e - 1.4)} 2Z" fill="${GOLD}" ${OUT(2.2)}/>
         <path d="M${f(-hw)} -1.6Q0 7.4 ${f(hw)} -1.6" fill="none" ${WS("#2F6FD6")} stroke-width="2.8"/><path d="M${f(-hw)} 1.8Q0 13 ${f(hw)} 1.8" fill="none" stroke="#2FC9B5" stroke-width="2.4"/><path d="M${f(-hw)} -3.4Q0 4.6 ${f(hw)} -3.4M${f(-hw)} .1Q0 10.2 ${f(hw)} .1M${f(-hw)} 3.6Q0 15.6 ${f(hw)} 3.6" fill="none" stroke="${GOLD_D}" stroke-width=".8"/>
@@ -76270,7 +76320,7 @@ var COMP_ACC_MORE = K => {
       return `${line2(arcP(hw, -2.5, 9.5, .9), 1.6, WS("#F5C542")).replace(`stroke-width="1.6"`, `stroke-width="1.6" stroke-dasharray="1.6 1"`)}<circle cx="0" cy="13" r="11" fill="#FFE58A" opacity=".35"/><path d="${rays}" ${WF} ${OUT(1)}/>
         <circle cx="0" cy="13" r="6.4" ${WF} ${OUT(1.8)}/><circle cx="0" cy="13" r="4.2" fill="#E5484D" ${OUT(1.2)}/><path d="M-2.4 12.8a2.4 2.4 0 0 1 2.4 -2.4" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/><circle cx="1.4" cy="14.6" r=".7" fill="#fff" opacity=".7"/>
         ${tw(-10, 6, 2.8, 0)}${tw(10.5, 19, 2.6, 1)}${tw(f(hw * .7), -6, 2.2, 1.7)}`; }},
-    {id: "phoenixstole", name: "Phoenix Feather Stole", rarity: "legendary", def: "#FF5A2B", icon: [-7, .85], art: hw => {
+    {id: "phoenixstole", name: "Phoenix Feather Stole", rarity: "exotic", def: "#FF5A2B", icon: [-7, .85], art: hw => {
       // plumes fanned along the neck from the sides in, each a fire-red feather with a gold heart, then two long tail plumes
       const n = Math.max(6, Math.round(hw / 3.4)), pts = along(hw, -.5, 4.5, n, .9).map((p, i) => [p, i]).sort((a, b) => Math.abs(b[0][0]) - Math.abs(a[0][0]));
       const plume = ([x, y], len, wd) => `<g transform="translate(${x} ${y}) rotate(${f(180 - 62 * x / hw)})">${feather(len, wd, WF, 1.6)}${feather(len * .62, wd * .5, `fill="#FFD35A"`)}<path d="M0 -1V${f(-len * .78)}" stroke="#fff" stroke-opacity=".55" stroke-width=".9" stroke-linecap="round"/></g>`;
@@ -76281,7 +76331,7 @@ var COMP_ACC_MORE = K => {
       return `${line2(`M${f(-hw * .62)} ${ny(hw, 2.6, 3.6, -hw * .62)}Q0 ${f(17 + hw * .05)} ${f(hw * .62)} ${ny(hw, 2.6, 3.6, hw * .62)}`, 2, GOLD).replace(`stroke="${GOLD}" stroke-width="2"`, `stroke="${GOLD}" stroke-width="2" stroke-dasharray="2.6 1.2"`)}${along(hw + 1, 4.4, 3.8, Math.max(7, Math.round(hw / 2.6)), .96).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" ${WF} ${OUT(1.8)}/>`).join("")}${band(hw + 1, -5, 3.3, 4.4, 3.8, WF, 2.2)}${along(hw + 1, 4.4, 3.8, Math.max(7, Math.round(hw / 2.6)), .96).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" ${WF}/>`).join("")}<path d="M${f(-hw + 2)} -1.6Q0 4 ${f(hw - 2)} -1.6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round"/>
         ${spots.map(([x, y]) => `<path d="M${x} ${f(y - 1.8)}Q${f(x + 1.3)} ${f(y + .6)} ${x} ${f(y + 2.6)}Q${f(x - 1.3)} ${f(y + .6)} ${x} ${f(y - 1.8)}Z" fill="${INK}"/><circle cx="${f(x - 1.6)}" cy="${f(y - 1.4)}" r=".55" fill="${INK}"/><circle cx="${f(x + 1.6)}" cy="${f(y - 1.4)}" r=".55" fill="${INK}"/>`).join("")}
         <circle cx="0" cy="${f(13 + hw * .03)}" r="4.6" fill="${GOLD}" ${OUT(1.6)}/>${star(0, 13 + hw * .03, 2.6, "#FFF3B0")}${tw(f(-hw - 2), -6, 2.8, 0)}${tw(f(hw + 2.4), 7, 2.6, .9)}${tw(7.5, f(18 + hw * .03), 2.2, 1.7)}`; }},
-    {id: "galaxyscarf", name: "Galaxy Scarf", rarity: "legendary", def: "#3B2A7A", icon: [-6, 1], art: hw => {
+    {id: "galaxyscarf", name: "Galaxy Scarf", rarity: "exotic", def: "#3B2A7A", icon: [-6, 1], art: hw => {
       const k = f(hw * .45 - 9.5), e = f(hw + 4), h = f(hw - 2), G = `fill="url(#cpgGalaxy)"`;
       const dots = along(hw, 0, 3.4, Math.max(5, Math.round(hw / 4)), .82);
       return `<defs><linearGradient id="cpgGalaxy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--cp-wear,#3B2A7A)"/><stop offset=".55" style="stop-color:color-mix(in srgb,var(--cp-wear,#3B2A7A) 55%,#7B3FC4)"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--cp-wear,#3B2A7A) 35%,#D95FB0)"/></linearGradient></defs>
@@ -76321,7 +76371,7 @@ var COMP_ACC_MORE = K => {
       <path d="M-15.5 -1.6Q0 1.6 15.5 -1.6V4Q0 7.2 -15.5 4Z" ${WF} ${OUT(2.2)}/><path d="M-15 1.2Q0 4.4 15 1.2" fill="none" stroke="#2F4A8A" stroke-width="1.8" stroke-linecap="round"/>
       <g transform="translate(0 -6)" fill="none" stroke="#2F4A8A" stroke-width="1.2" stroke-linecap="round"><circle cy="-2.4" r="1"/><path d="M0 -1.4V2.6M-1.6 -.2H1.6M-2.4 1Q-2 2.8 0 2.8Q2 2.8 2.4 1"/></g>`},
     // Epic
-    {id: "jesterhat", name: "Jester Hat", rarity: "exotic", def: "#8E6BE0", icon: [12, .78], art: () => {
+    {id: "jesterhat", name: "Jester Hat", rarity: "rare", def: "#8E6BE0", icon: [12, .78], art: () => {
       const bell = (x, y) => `<circle cx="${x}" cy="${y}" r="2.6" fill="${GOLD}" ${OUT(1.2)}/><path d="M${x - 1.2} ${y + .6}h2.4" stroke="${GOLD_D}" stroke-width=".9"/>`;
       return `<path d="M-14 -1Q-21 -9 -24.5 -20Q-16 -17 -8 -12Q-6 -6 -6 -1Z" ${WF} ${OUT(2.2)}/><path d="M14 -1Q21 -9 24.5 -20Q16 -17 8 -12Q6 -6 6 -1Z" ${WF} ${OUT(2.2)}/><path d="M-7.5 -1Q-6 -14 0 -26.5Q6 -14 7.5 -1Z" fill="#FFD35A" ${OUT(2.2)}/>
         <path d="M-18 -12Q-13 -9 -10 -5M18 -12Q13 -9 10 -5M-2 -18Q-3 -10 -3 -3" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/>${bell(-24.5, -20)}${bell(0, -26.5)}${bell(24.5, -20)}
@@ -76330,7 +76380,7 @@ var COMP_ACC_MORE = K => {
       const yA = x => f(2 - 2.5 * (1 - (x / 15) * (x / 15)));
       const gem = (x, h, w, fill) => `<path d="M${x} ${yA(x)}L${f(x + w)} ${f(yA(x) - h * .45)}L${x} ${f(yA(x) - h)}L${f(x - w)} ${f(yA(x) - h * .45)}Z" ${fill} ${OUT(1.2)}/><path d="M${f(x - w * .45)} ${f(yA(x) - h * .45)}L${x} ${f(yA(x) - h * .9)}" stroke="#fff" stroke-opacity=".8" stroke-width=".9" stroke-linecap="round"/>`;
       return `${[[-11, 6, 2.2], [-5.6, 9.5, 2.6], [5.6, 9.5, 2.6], [11, 6, 2.2]].map(([x, h, w]) => gem(x, h, w, WF)).join("")}${gem(0, 14, 3.4, WF)}<circle cx="0" cy="${f(yA(0) - 6)}" r="1.8" fill="#FF7AC8" ${OUT(.9)}/>
-        ${line2("M-16 3Q0 -3 16 3", 2.2, WS("#9AD8FF"))}${[-13, -8, -2.8, 2.8, 8, 13].map(x => `<circle cx="${x}" cy="${f(+yA(x) + .4)}" r=".9" fill="#fff"/>`).join("")}${star(-16, -6, 1.6, "#fff")}${star(15, -10, 1.4, "#fff")}`; }}
+        ${line2("M-16 3Q0 -3 16 3", 2.2, WS("#9AD8FF"))}${[-13, -8, -2.8, 2.8, 8, 13].map(x => `<circle cx="${x}" cy="${f(+yA(x) + .4)}" r=".9" fill="#fff"/>`).join("")}`; }}
   );
   // The Christmas gift (98-companion.js): never sold, only found in the present that pops up from Dec 25
   HEAD.push({id: "santahat", name: "Santa Hat", rarity: "legendary", def: "#D7263D", gift: true, icon: [11, .82], art: () => {
@@ -76413,7 +76463,7 @@ var COMP_ACC_MORE = K => {
       const ic = along(hw, 2.2, 3.3, Math.max(6, Math.round(hw / 3)), .86);
       let flake = ""; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; flake += `M0 12L${f(5 * Math.cos(a))} ${f(12 + 5 * Math.sin(a))}`; }
       return `${ic.map(([x, y], i) => { const h = Math.abs(x) < 2 ? 0 : 2.6 + (i % 2) * 2.2; return h ? `<path d="M${f(x - 1.6)} ${f(y - .6)}L${x} ${f(y + h)}L${f(x + 1.6)} ${f(y - .6)}Z" fill="#A8DCF5" ${OUT(1.1)}/>` : ""; }).join("")}${band(hw, -3.6, 3.2, 2.2, 3.3, WF, 2)}<path d="M${f(-hw + 3)} -1Q0 4.6 ${f(hw - 3)} -1" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.2" stroke-dasharray="3 2" stroke-linecap="round"/>
-        <path d="${flake}" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="${flake}" stroke="#F2FBFF" stroke-width="1.5" stroke-linecap="round"/><circle cy="12" r="1.5" ${WF} ${OUT(.8)}/>${star(7, 9, 1.4, "#fff")}`; }}
+        <path d="${flake}" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="${flake}" stroke="#F2FBFF" stroke-width="1.5" stroke-linecap="round"/><circle cy="12" r="1.5" ${WF} ${OUT(.8)}/>`; }}
   );
   /* ---------------- Chest: 20 (10 common, 5 rare, 3 exotic, 2 legendary) ----------------
      art() around (0,0); at "pin" sits on the Star Badge's spot to one side, at "mid" in the middle like the Medal */
@@ -76426,7 +76476,7 @@ var COMP_ACC_MORE = K => {
     {id: "pencilpin", name: "Pencil Pin", rarity: "common", at: "pin", def: "#FFC93C", art: () => `<g transform="rotate(-40)"><path d="M-8 -2.6H5V2.6H-8Z" ${WF} ${OUT(1.5)}/><path d="M-8 -.9H5" stroke="#fff" stroke-opacity=".5" stroke-width="1"/><path d="M5 -2.6L10 0L5 2.6Z" fill="#F3D9A8" ${OUT(1.4)}/><path d="M8.6 -.7L10 0L8.6 .7Z" fill="${INK}"/><path d="M-10 -2.6H-8V2.6H-10Z" fill="#C9D0DA" ${OUT(1.2)}/><path d="M-13 -2.6H-10V2.6H-13Q-14 2.6 -14 1.6V-1.6Q-14 -2.6 -13 -2.6Z" fill="#FF9AB3" ${OUT(1.4)}/></g>`},
     {id: "hellotag", name: "Hello Name Tag", rarity: "common", at: "pin", def: "#E5484D", art: () => `<rect x="-9" y="-6.5" width="18" height="13" rx="2.2" fill="#fff" ${OUT(1.6)}/><path d="M-9 -4.3Q-9 -6.5 -6.8 -6.5H6.8Q9 -6.5 9 -4.3V-1.6H-9Z" ${WF}/>${txt("HELLO", 0, -2.6, 3.4, "#fff")}<path d="M-5.6 3.2q1.4 -2 2.6 0t2.6 0t2.6 0t2.6 0" fill="none" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>`},
     {id: "daisypin", name: "Daisy Pin", rarity: "common", at: "pin", def: "#FFFFFF", art: () => flower(0, 0, 7.4, WF, "#FFC93C")},
-    {id: "pocket", name: "Pencil Pocket", rarity: "common", at: "pin", def: "#5A95FF", pat: true, art: () => `<path d="M-4 -4L-5.6 -13L-3 -13.4L-1.6 -4Z" fill="#FFC93C" ${OUT(1.2)}/><path d="M-5.6 -13L-4.4 -16L-3 -13.4Z" fill="#F3D9A8" ${OUT(1)}/><rect x="1.4" y="-12" width="2.6" height="9" rx="1.2" fill="#3A3450" ${OUT(1)}/><path d="M-8 -5H8V3.6Q8 8 3.6 8H-3.6Q-8 8 -8 3.6Z" ${WF} ${OUT(1.6)}/><path d="M-8 -2.4H8" stroke="${INK}" stroke-opacity=".25" stroke-width="1.2"/><path d="M-6.4 -.6H6.4" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-dasharray="1.2 1.2"/>`},
+    {id: "pocket", name: "Pencil Pocket", rarity: "common", at: "pin", def: "#5A95FF", art: () => `<path d="M-4 -4L-5.6 -13L-3 -13.4L-1.6 -4Z" fill="#FFC93C" ${OUT(1.2)}/><path d="M-5.6 -13L-4.4 -16L-3 -13.4Z" fill="#F3D9A8" ${OUT(1)}/><rect x="1.4" y="-12" width="2.6" height="9" rx="1.2" fill="#3A3450" ${OUT(1)}/><path d="M-8 -5H8V3.6Q8 8 3.6 8H-3.6Q-8 8 -8 3.6Z" ${WF} ${OUT(1.6)}/><path d="M-8 -2.4H8" stroke="${INK}" stroke-opacity=".25" stroke-width="1.2"/><path d="M-6.4 -.6H6.4" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-dasharray="1.2 1.2"/>`},
     {id: "aplus", name: "A+ Sticker", rarity: "common", at: "pin", def: "#FF5C8A", art: () => `${sticker(7.6, WF)}<circle r="5.4" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width=".8" stroke-dasharray="1.4 1.2"/>${txt("A+", 0, 2.6, 7, "#fff")}`},
     {id: "applepin", name: "Apple Pin", rarity: "common", at: "pin", def: "#E5484D", art: () => `<path d="M0 -3.4Q-4 -7 -7 -3.4Q-9.2 1 -6 5.6Q-3 8.8 0 7.2Q3 8.8 6 5.6Q9.2 1 7 -3.4Q4 -7 0 -3.4Z" ${WF} ${OUT(1.6)}/><path d="M0 -3.6Q.4 -6.6 1.6 -8" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/><path d="M1.2 -6.4Q4.4 -9.2 6.4 -6.8Q3.8 -4.6 1.2 -6.4Z" fill="#4CB782" ${OUT(1)}/><path d="M-5 -1.6q.4 -2 2.2 -2.4" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.2" stroke-linecap="round"/>`},
     {id: "pawpatch", name: "Paw Print Patch", rarity: "common", at: "pin", def: "#8B6A4F", art: () => `<circle r="7.8" ${WF} ${OUT(1.6)}/><circle r="6.4" fill="none" stroke="#FFF1DC" stroke-width=".8" stroke-dasharray="1.3 1.1"/><ellipse cx="0" cy="1.8" rx="2.6" ry="2.2" fill="#FFF1DC"/><circle cx="-2.8" cy="-1.6" r="1.1" fill="#FFF1DC"/><circle cx="-1" cy="-3.4" r="1.1" fill="#FFF1DC"/><circle cx="1" cy="-3.4" r="1.1" fill="#FFF1DC"/><circle cx="2.8" cy="-1.6" r="1.1" fill="#FFF1DC"/>`},
@@ -76436,9 +76486,9 @@ var COMP_ACC_MORE = K => {
       return `<path d="M-2 3L-6.4 14L-3.4 12.6L-1.6 15L.6 4Z" ${WF} ${OUT(1.3)}/><path d="M2 3L6.4 14L3.4 12.6L1.6 15L-.6 4Z" ${WF} ${OUT(1.3)}/>${p}<circle r="4.4" fill="${GOLD}" ${OUT(1.3)}/>${txt("1", 0, 2.2, 6, INK)}`; }},
     {id: "sheriff", name: "Sheriff Star", rarity: "rare", at: "pin", def: "#F5C542", art: () => { let p = "", tips = ""; for (let i = 0; i < 12; i++) { const a = -Math.PI / 2 + i * Math.PI / 6, q = i % 2 ? 4.4 : 8; p += (i ? "L" : "M") + f(q * Math.cos(a)) + " " + f(q * Math.sin(a)); if (!(i % 2)) tips += `<circle cx="${f(8.6 * Math.cos(a))}" cy="${f(8.6 * Math.sin(a))}" r="1.3" ${WF} ${OUT(.9)}/>`; }
       return `${tips}<path d="${p}Z" ${WF} ${OUT(1.6)}/><circle r="3.2" fill="none" stroke="${GOLD_D}" stroke-width="1"/><circle r="1" fill="${GOLD_D}"/><path d="M-2.6 -4.6L-.8 -6.4" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>`; }},
-    {id: "pocketwatch", name: "Pocket Watch", rarity: "rare", at: "pin", def: "#F5C542", art: () => `${line2("M-8 -8Q-8 1 -1 1.6", 1, WS("#F5C542")).replace(`stroke-width="1"`, `stroke-width="1" stroke-dasharray="1.2 .8"`)}<circle cx="-8" cy="-8" r="1.3" ${WF} ${OUT(.8)}/><rect x="1.2" y="-4.2" width="2.6" height="2.4" rx=".6" ${WF} ${OUT(1)}/><circle cx="2.5" cy="4.4" r="6.4" ${WF} ${OUT(1.6)}/><circle cx="2.5" cy="4.4" r="4.8" fill="#FFF8F0" ${OUT(.9)}/><path d="M2.5 4.4V1.4M2.5 4.4L4.6 5.6" stroke="${INK}" stroke-width="1" stroke-linecap="round"/><circle cx="2.5" cy="4.4" r=".6" fill="${INK}"/>`},
-    {id: "boltpin", name: "Lightning Pin", rarity: "rare", at: "pin", def: "#FFC93C", art: () => `<path d="M2.4 -9.4L-6.4 1.2H-1L-3.4 9.6L6.4 -2H1Z" ${WF} ${OUT(1.8)}/><path d="M1 -6L-3.4 -.6" stroke="#fff" stroke-opacity=".8" stroke-width="1.2" stroke-linecap="round"/>`},
-    {id: "cameo", name: "Cameo Brooch", rarity: "rare", at: "mid", def: "#F2B5C4", art: () => `<ellipse rx="7.6" ry="9.4" fill="${GOLD}" ${OUT(1.6)}/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<circle cx="${f(7.6 * Math.cos(a))}" cy="${f(9.4 * Math.sin(a))}" r=".9" fill="#FFF8F0"/>`; }).join("")}<ellipse rx="5.6" ry="7.4" ${WF} ${OUT(1)}/><path d="M1.4 -5Q-2.6 -5 -2.6 -1.4L-4 .4L-2.6 1.2Q-2.8 3 -1.2 3.4L-.8 5.6H3Q2.6 2.6 3.4 .6Q4.2 -4.6 1.4 -5Z" fill="#FFF8F0"/>`},
+    {id: "pocketwatch", name: "Pocket Watch", rarity: "uncommon", at: "pin", def: "#F5C542", art: () => `${line2("M-8 -8Q-8 1 -1 1.6", 1, WS("#F5C542")).replace(`stroke-width="1"`, `stroke-width="1" stroke-dasharray="1.2 .8"`)}<circle cx="-8" cy="-8" r="1.3" ${WF} ${OUT(.8)}/><rect x="1.2" y="-4.2" width="2.6" height="2.4" rx=".6" ${WF} ${OUT(1)}/><circle cx="2.5" cy="4.4" r="6.4" ${WF} ${OUT(1.6)}/><circle cx="2.5" cy="4.4" r="4.8" fill="#FFF8F0" ${OUT(.9)}/><path d="M2.5 4.4V1.4M2.5 4.4L4.6 5.6" stroke="${INK}" stroke-width="1" stroke-linecap="round"/><circle cx="2.5" cy="4.4" r=".6" fill="${INK}"/>`},
+    {id: "boltpin", name: "Lightning Pin", rarity: "uncommon", at: "pin", def: "#FFC93C", art: () => `<path d="M2.4 -9.4L-6.4 1.2H-1L-3.4 9.6L6.4 -2H1Z" ${WF} ${OUT(1.8)}/><path d="M1 -6L-3.4 -.6" stroke="#fff" stroke-opacity=".8" stroke-width="1.2" stroke-linecap="round"/>`},
+    {id: "cameo", name: "Cameo Brooch", rarity: "uncommon", at: "mid", def: "#F2B5C4", art: () => `<ellipse rx="7.6" ry="9.4" fill="${GOLD}" ${OUT(1.6)}/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<circle cx="${f(7.6 * Math.cos(a))}" cy="${f(9.4 * Math.sin(a))}" r=".9" fill="#FFF8F0"/>`; }).join("")}<ellipse rx="5.6" ry="7.4" ${WF} ${OUT(1)}/><path d="M1.4 -5Q-2.6 -5 -2.6 -1.4L-4 .4L-2.6 1.2Q-2.8 3 -1.2 3.4L-.8 5.6H3Q2.6 2.6 3.4 .6Q4.2 -4.6 1.4 -5Z" fill="#FFF8F0"/>`},
     // Epic
     {id: "rune", name: "Glowing Rune", rarity: "exotic", at: "mid", def: "#7CF5FF", art: () => `<circle r="10.4" ${WF} opacity=".28"/><circle r="7.6" fill="#2A1F5C" ${OUT(1.6)}/><circle r="6" fill="none" ${WS("#7CF5FF")} stroke-width="1.1"/><path d="M0 -4.6L4 2.4H-4ZM0 4.6L-4 -2.4H4Z" fill="none" ${WS("#7CF5FF")} stroke-width="1" stroke-linejoin="round"/><circle r="1.2" ${WF}/>${[0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 + Math.PI / 6; return `<path d="M${f(6.9 * Math.cos(a))} ${f(6.9 * Math.sin(a))}l${f(.01 + Math.cos(a))} ${f(Math.sin(a))}" stroke="#fff" stroke-width="1" stroke-linecap="round"/>`; }).join("")}`},
     {id: "mechcore", name: "Power Core", rarity: "rare", at: "mid", def: "#4FD6FF", art: () => { let h = ""; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; h += (i ? "L" : "M") + f(8.6 * Math.cos(a)) + " " + f(8.6 * Math.sin(a)); }
@@ -76447,7 +76497,7 @@ var COMP_ACC_MORE = K => {
     // Legendary
     {id: "wingedheart", name: "Winged Heart Crest", rarity: "exotic", at: "mid", def: "#E5484D", art: () => `${[-1, 1].map(sx => `<g transform="scale(${sx} 1)">${[[-58, 9], [-82, 10.5], [-106, 9]].map(([a, l]) => `<g transform="translate(4 -1) rotate(${-a})">${feather(l, 2.6, `fill="#FFF8F0"`, 1.2)}</g>`).join("")}</g>`).join("")}${heart(0, 0, 6.4, `fill="${GOLD}"`, 1.6)}${heart(0, .3, 4.6, WF)}<path d="M-2.8 -2.4q.8 -1.4 2.2 -1.2" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>${tw(-12, -8, 2.6, 0)}${tw(12, 6, 2.4, 1)}`},
     {id: "starorder", name: "Order of the Stars", rarity: "exotic", at: "mid", def: "#DDE2EA", art: () => { let p = ""; for (let i = 0; i < 16; i++) { const a = -Math.PI / 2 + i * Math.PI / 8, q = i % 2 ? 5.6 : (i % 4 ? 8.6 : 10.4); p += (i ? "L" : "M") + f(q * Math.cos(a)) + " " + f(q * Math.sin(a)); }
-      return `<path d="M-3 6L-6 15L-3 13.4L-1.4 15.6L.4 7ZM3 6L6 15L3 13.4L1.4 15.6L-.4 7Z" fill="#E5484D" ${OUT(1.2)}/><path d="${p}Z" ${WF} ${OUT(1.5)}/><path d="${p}Z" fill="#fff" opacity=".25"/><circle r="5.4" ${WF} ${OUT(1.3)}/><circle r="3.9" fill="#2563EB" ${OUT(.9)}/>${star(0, 0, 2.6, GOLD)}${tw(-11, -9, 2.8, 0)}${tw(11, -4, 2.4, 1.1)}`; }}
+      return `<path d="M-3 6L-6 15L-3 13.4L-1.4 15.6L.4 7ZM3 6L6 15L3 13.4L1.4 15.6L-.4 7Z" fill="#E5484D" ${OUT(1.2)}/><path d="${p}Z" ${WF} ${OUT(1.5)}/><path d="${p}Z" fill="#fff" opacity=".25"/><circle r="5.4" ${WF} ${OUT(1.3)}/><circle r="3.9" fill="#2563EB" ${OUT(.9)}/>${star(0, 0, 2.6, GOLD)}`; }}
   ];
   CHEST.forEach(a => { a.slot = "chest"; });
   /* ---------------- Holiday gifts for 2027 (98-companion.js GIFTS): never sold, each found in its holiday's present ---------------- */
@@ -76560,7 +76610,7 @@ var COMP_ACC_MORE = K => {
     // Legendary: a dark visor with a red light sweeping side to side
     {id: "laservisor", name: "Laser Visor", rarity: "legendary", def: "#1E1B26", anim: true, art: g => {
       const x0 = g.lx - g.R - Math.min(3.5, g.ext), x1 = g.rx + g.R + Math.min(3.5, g.ext), h = g.R * .8, d = rr(x0, g.y - h, x1 - x0, h * 2, h * .9), sx = f((x1 - x0) / 2 - h);
-      return `${A("aura", `<path d="${d}" fill="none" stroke="#FF2E4D" stroke-width="3" opacity=".55"/>`)}<clipPath id="cpaVisor"><path d="${d}"/></clipPath><path d="${d}" ${WF} ${OUT(2.4)}/><g clip-path="url(#cpaVisor)">${[-.4, 0, .4].map(k => `<path d="M${f(x0)} ${f(g.y + k * h)}H${f(x1)}" stroke="#fff" stroke-opacity=".07" stroke-width=".6"/>`).join("")}
+      return `<clipPath id="cpaVisor"><path d="${d}"/></clipPath><path d="${d}" ${WF} ${OUT(2.4)}/><g clip-path="url(#cpaVisor)">${[-.4, 0, .4].map(k => `<path d="M${f(x0)} ${f(g.y + k * h)}H${f(x1)}" stroke="#fff" stroke-opacity=".07" stroke-width=".6"/>`).join("")}
         ${A("scan", `<ellipse cx="${g.mx}" cy="${g.y}" rx="${f(h * 1.6)}" ry="${f(h * .9)}" fill="#FF2E4D" opacity=".28"/><ellipse cx="${g.mx}" cy="${g.y}" rx="${f(h * .8)}" ry="${f(h * .45)}" fill="#FF2E4D" opacity=".75"/><ellipse cx="${g.mx}" cy="${g.y}" rx="${f(h * .35)}" ry="${f(h * .22)}" fill="#FFD2D8"/>`, `--sx:${sx}px`)}</g>
         <path d="M${f(x0 + 3)} ${f(g.y - h * .55)}H${f(x1 - 3)}" stroke="#fff" stroke-opacity=".3" stroke-width="1" stroke-linecap="round"/>${tw(x0 - 1.5, g.y - h * 1.6, 2.6, 0)}${tw(x1 + 1.5, g.y + h * 1.4, 2.2, 1)}`; }}
   );
@@ -76569,7 +76619,7 @@ var COMP_ACC_MORE = K => {
     {id: "aurorascarf", name: "Aurora Scarf", rarity: "legendary", def: "#4CFFB0", anim: true, art: hw => {
       const k = f(hw * .45 - 9.5), e = f(hw + 4), band = `M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z`, tail = `M${f(+k + 6)} 4L${f(+k + 9)} 21L${f(+k + 18)} 19.5L${f(+k + 13)} 3Z`;
       return `<defs><linearGradient id="cpaAur" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="24" y2="6" spreadMethod="reflect"><stop offset="0" style="stop-color:var(--cp-wear,#4CFFB0)"/><stop offset=".5" stop-color="#4FD6FF"/><stop offset="1" stop-color="#C77BFF"/></linearGradient><clipPath id="cpaAurC"><path d="${band}"/><path d="${tail}"/></clipPath></defs>
-        ${aura(0, 4, f(hw + 6), 12, "#4CFFB0")}<path d="${band}" fill="#2A1F5C"/><path d="${tail}" fill="#2A1F5C"/><g clip-path="url(#cpaAurC)">${A("flow", `<rect x="${f(-hw - 60)}" y="-8" width="${f(hw * 2 + 120)}" height="34" fill="url(#cpaAur)"/>`)}</g>
+        <path d="${band}" fill="#2A1F5C"/><path d="${tail}" fill="#2A1F5C"/><g clip-path="url(#cpaAurC)">${A("flow", `<rect x="${f(-hw - 60)}" y="-8" width="${f(hw * 2 + 120)}" height="34" fill="url(#cpaAur)"/>`)}</g>
         <path d="${band}" fill="none" ${OUT(2.4)}/><path d="${tail}" fill="none" ${OUT(2.4)}/><path d="M${f(-hw + 2)} -1.5Q0 5 ${f(hw - 2)} -1.5" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
         <circle cx="${f(+k + 9.5)}" cy="4" r="4.4" fill="#2A1F5C" ${OUT(2.4)}/><circle cx="${f(+k + 9.5)}" cy="4" r="2.2" ${WF}/>${tw(f(-hw - 3), -6, 2.8, 0)}${tw(f(+k + 20), 22, 2.6, 1)}${tw(f(hw * .2), 11, 2, 1.7)}`; }}
   );
@@ -76584,7 +76634,8 @@ var COMP_ACC_MORE = K => {
   );
   /* ---------------- Animated, round two: motion big enough to see at companion size ---------------- */
   // a soft glow that breathes behind a Legendary
-  const aura = (cx, cy, rx, ry, col) => A("aura", `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${col}" opacity=".35"/>`);
+  // (the pulsing oval of light that used to sit behind some animated pieces is gone: kept as a no-op so the drawings calling it stay as they are)
+  const aura = () => "";
   const flameP = `<path d="M0 0C-3.4 -1 -3.6 -5 -1.2 -8.4C-1 -6 .4 -5.4 .6 -7.4C2.8 -5.4 3.6 -1.4 0 0Z"`;
   HEAD.push(
     // Legendary: a crown with lightning crackling between its points
@@ -76597,7 +76648,7 @@ var COMP_ACC_MORE = K => {
     {id: "blackhole", name: "Black Hole Halo", rarity: "legendary", def: "#B57BFF", anim: true, icon: [16, .85], art: () => {
       let dots = ""; for (let i = 0; i < 22; i++) { const a = i * Math.PI * 2 / 22, r = 9 + (i % 3) * 2.6; dots += `<ellipse cx="${f(r * Math.cos(a))}" cy="${f(r * Math.sin(a))}" rx="${f(3 - (i % 3) * .6)}" ry="${f(1.3 - (i % 3) * .25)}" transform="rotate(${f(a * 180 / Math.PI + 90)} ${f(r * Math.cos(a))} ${f(r * Math.sin(a))})" fill="${["#fff", "#FF7AC8", "#8E5BFF"][i % 3]}"/>`; }
       return `${aura(0, -21, 22, 9, "#B57BFF")}<g transform="translate(0 -21) scale(1 .34)">${A("vortex", `<circle r="17" fill="none" stroke="#B57BFF" stroke-opacity=".5" stroke-width="5"/>${dots}`)}</g>
-        <ellipse cx="0" cy="-21" rx="17.6" ry="6" fill="none" ${WS("#B57BFF")} stroke-width="1.6"/><circle cx="0" cy="-22" r="5.2" fill="#0E0B18" stroke="#FFB3F0" stroke-width="1.4"/>${A("aura", `<circle cx="0" cy="-22" r="7" fill="none" stroke="#FF9AD5" stroke-width="1.2"/>`)}
+        <ellipse cx="0" cy="-21" rx="17.6" ry="6" fill="none" ${WS("#B57BFF")} stroke-width="1.6"/><circle cx="0" cy="-22" r="5.2" fill="#0E0B18" stroke="#FFB3F0" stroke-width="1.4"/>
         <path d="M-17.6 -21Q0 -16 17.6 -21" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1" stroke-linecap="round"/>${tw(-21, -30, 2.8, 0)}${tw(20, -14, 2.4, 1)}`; }}
   );
   FACE.push(
@@ -76726,10 +76777,10 @@ var COMP_ACC_MORE = K => {
     {id: "bowtie", rarity: "common", name: "Party Bow Tie"},
     {id: "glasses", rarity: "common", name: "Round Glasses"},
     {id: "medal", rarity: "rare", name: "Champion Medal"},
-    {id: "cape", rarity: "rare", name: "Hero Cape"},
-    {id: "star", rarity: "rare", name: "Star Badge"},
+    {id: "cape", rarity: "uncommon", name: "Hero Cape"},
+    {id: "star", rarity: "uncommon", name: "Star Badge"},
     {id: "beanie", rarity: "rare", name: "Festive Beanie", festive: true},
-    {id: "cap", rarity: "rare", name: "Graduation Cap"},
+    {id: "cap", rarity: "uncommon", name: "Graduation Cap"},
     {id: "crown", rarity: "exotic", name: "Little Crown"}
   ];
   const GENERIC = {
@@ -76864,7 +76915,8 @@ var COMP_ACC_MORE = K => {
   MORE.forEach(a => {
     MORE_BY[a.id] = a; ACC_SLOT[a.id] = a.slot;
     if (a.def) ACC_DEF[a.id] = a.def;
-    if (a.pat) PAT_PROPS.push(a.id);
+    // patterns are for fabric: never on glasses (the face) or a pin, where stripes or dots look wrong
+    if (a.pat && a.slot !== "face" && a.at !== "pin") PAT_PROPS.push(a.id);
     // the art for the wardrobe's tile and the new-prop reveal (a face item is drawn for eyes 22 apart)
     ACC_ART[a.id] = a.slot === "face" ? a.art(faceFit({lx: -11, rx: 11, y: 0, r: 4.4})) : a.slot === "neck" ? a.art(21) : a.art();
     // a prize-wheel-only item (wheel: true) is never sold and stays hidden until won, like a gift
@@ -79617,18 +79669,42 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return `<img class="cp-still" data-still="${esc(c.id)}" src="${ready || stillUrl(c)}" width="${w}" height="${w}" style="margin:${-o}px" alt="" decoding="async" loading="lazy" draggable="false">`;
   };
   // Trying an accessory on: pointing at (or tabbing to) a tile shows the companion wearing it, beside the list
-  let accPrevKey = "";
+  // (what the preview box shows is noted on the box itself, so a redrawn wardrobe always starts fresh)
   function accPreview(tile){
     const box = tile && tile.closest(".cp-accs") && tile.closest("dialog, .cpt3, body").querySelector(".cp-acc-prev"); if (!box) return;
     const c = current(); if (!c) return;
     const id = tile.dataset.acc || "", now = wearOf(c), a = ACC.find(x => x.id === id);
     const next = !id ? [] : now.includes(id) ? now : now.filter(x => slotOf(x) !== slotOf(id)).concat(id), key = c.id + ":" + next.join(",");
-    if (key === accPrevKey) return; accPrevKey = key;
+    if (box.dataset.k === key) return; box.dataset.k = key;
     const art = box.querySelector(".cp-acc-prev-art"), t = box.querySelector(".cp-acc-prev-t");
     if (art) art.innerHTML = previewHtml(c, next, 110);
     if (t) t.textContent = !id ? "Nothing on" : `${a ? a.name : "This"}${isEarned(a) ? "" : a ? ` (${creditsTxt(a.price)})` : ""}`;
   }
+  /* Animated accessories keep time with the page, not with their own drawing: the companion is drawn afresh whenever it redraws (a
+     new look, the page redrawing), and each fresh drawing started its animation over, so the Aurora Scarf's colours or the Hologram
+     Shades' shimmer snapped back to the start at odd moments. Every accessory animation is set to have started with the page, so a
+     fresh drawing carries on exactly where the last one was (each part's own delay still applies, and every copy moves together) */
+  document.addEventListener("animationstart", e => {
+    if (!/^cpa-/.test(e.animationName || "")) return;
+    try { e.target.getAnimations().forEach(a => { if (a.animationName === e.animationName && a.startTime !== 0) a.startTime = 0; }); } catch (x) {}
+  }, true);
   ["mouseover", "focusin"].forEach(ev => document.addEventListener(ev, e => { const t = e.target && e.target.closest && e.target.closest(".cp-acc-tile"); if (t) accPreview(t); }));
+  // ...and once the pointer (or focus) leaves the tiles, it goes back to what you're wearing: it used to stay on the last one pointed
+  // at, so the companion seemed to wear it (or nothing, after passing over Nothing). Going straight to another tile previews that one
+  const ACC_PREV_REST = "Point at an accessory to try it on";
+  function accPreviewRest(tile){
+    const box = tile && tile.closest(".cp-accs") && tile.closest("dialog, .cpt3, body").querySelector(".cp-acc-prev"); if (!box) return;
+    const c = current(); if (!c) return;
+    const now = wearOf(c), key = c.id + ":" + now.join(",") + ":rest"; if (box.dataset.k === key) return; box.dataset.k = key;
+    const art = box.querySelector(".cp-acc-prev-art"), t = box.querySelector(".cp-acc-prev-t");
+    if (art) art.innerHTML = previewHtml(c, now, 110);
+    if (t) t.textContent = ACC_PREV_REST;
+  }
+  [["mouseout", "relatedTarget"], ["focusout", "relatedTarget"]].forEach(([ev, k]) => document.addEventListener(ev, e => {
+    const t = e.target && e.target.closest && e.target.closest(".cp-acc-tile"); if (!t) return;
+    const to = e[k]; if (to && to.closest && to.closest(".cp-acc-tile")) return;
+    accPreviewRest(t);
+  }));
   function previewHtml(c, wear, px){
     return `<span class="cp-prev cp-${c.pose}" style="--px:${px}px;--cp-wear:${wearColor(c)}"><span class="cp-shadow"></span><span class="cp-move"><span class="cp-breathe">${rigSvg(c, {wear})}</span></span></span>`;
   }
@@ -79665,7 +79741,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return `<div class="cp-tiles">${tiles}</div>
       ${c ? `<label class="cp-name"><span>Name</span><span class="cp-name-row"><input type="text" id="cpName" maxlength="${NAME_MAX}" value="${esc(nameOf(c))}" aria-label="Companion name" data-noenter><button type="button" class="btn small" data-act="comp-rename">Save</button></span></label>` : ""}
       <h3 class="fsec cp-acc-h">Accessories ${SC() ? SC().pill() : ""}</h3>
-      ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110)}</span><span class="mini cp-acc-prev-t">Point at an accessory to try it on</span></div>` : ""}
+      ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110)}</span><span class="mini cp-acc-prev-t">${ACC_PREV_REST}</span></div>` : ""}
       <p class="mini" style="margin:0">Buy little things to wear with Studyboard Credits, the gold coins you earn by studying. The rarer a thing is, the more it costs: Common ${PRICE.common}, Uncommon ${PRICE.uncommon}, Rare ${PRICE.rare}, Epic ${PRICE.exotic} and Legendary ${PRICE.legendary.toLocaleString()}. ${nGot} of ${ACC.length} are yours so far, and what you buy is yours to keep.</p>
       ${SC() && SC().proSpinHtml ? SC().proSpinHtml() : ""}
       <div class="cp-accs"><button type="button" class="cp-acc-tile${wear.length ? "" : " on"}" data-act="comp-wear" data-acc="" aria-pressed="${!wear.length}"><span class="cp-acc-ic cp-none"></span><span class="cp-acc-n">Nothing</span><span class="mini">${wear.length ? "Take Off All" : "Wearing"}</span></button></div>
@@ -88561,7 +88637,9 @@ You can also DO things in Studyboard, but only when the student asks or what the
           // the extra credits against buying the same money's worth at the smallest pack's rate (a "Bonus" badge from the server
           // is worked out the same way here, so it can't go stale)
           const bonus = base ? Math.round(p.credits - p.cents / base) : 0, bonusTag = bonus >= 1 ? `+${bonus.toLocaleString()} Bonus Bucks` : "", badge = !p.badge || /bonus/i.test(p.badge) ? bonusTag : p.badge;
-          return `<button type="button" class="sbc-pack${p.badge === "Best Value" ? " best" : ""}" data-act="sbc-pack" data-id="${esc(p.id)}">${badge ? `<span class="pp-flag">${esc(badge)}</span>` : ""}<span class="sbc-pack-n">${COIN}<b>${esc(Number(p.credits).toLocaleString())}</b> Bucks</span><span class="sbc-pack-p">${esc(money(p.cents, p.currency))}</span>${bonus >= 1 && badge !== bonusTag ? `<span class="mini">${bonus.toLocaleString()} bonus Bucks compared with the ${esc(Number(packs[0].credits).toLocaleString())} pack</span>` : ""}</button>`; }).join("")}</div>
+          // a pack with its own badge (Best Value) shows its bonus Bucks too, side by side in the corner
+          const flags = [bonusTag, badge !== bonusTag ? badge : ""].filter(Boolean);
+          return `<button type="button" class="sbc-pack${p.badge === "Best Value" ? " best" : ""}" data-act="sbc-pack" data-id="${esc(p.id)}">${flags.length ? `<span class="sbc-flags">${flags.map(f => `<span class="pp-flag">${f === bonusTag ? `+${bonus.toLocaleString()} Bonus<span class="sbc-fl-x"> Bucks</span>` : esc(f)}</span>`).join("")}</span>` : ""}<span class="sbc-pack-n">${COIN}<b>${esc(Number(p.credits).toLocaleString())}</b> Bucks</span><span class="sbc-pack-p">${esc(money(p.cents, p.currency))}</span>${bonus >= 1 && badge !== bonusTag ? `<span class="mini">${bonus.toLocaleString()} bonus Bucks compared with the ${esc(Number(packs[0].credits).toLocaleString())} pack</span>` : ""}</button>`; }).join("")}</div>
         <p class="mini" style="margin:0">A Theme Collection is ${bucks(prices().skin)} (with its companions, stickers, pins and flashcard style), a sticker pack or flashcard style ${prices().sticker}, a pin ${prices().pin}. Bucks don't expire, and what you keep stays yours even without Pro. You'll pay securely with Stripe on the Studyboard website.</p>`;
     openSheet(`<div class="sheet sbc-sheet">${head("Studyboard Bucks")}
       <div class="sheet-body">
@@ -88569,8 +88647,22 @@ You can also DO things in Studyboard, but only when the student asks or what the
         ${body}
       </div>
       <div class="sheet-foot"><button type="button" class="btn" data-act="sbc-back">${backToShop ? "Back to Shop" : "Close"}</button><span class="spacer"></span>${signedIn() ? "" : `<button type="button" class="btn primary" data-act="sbc-signin">Sign In</button>`}</div></div>`);
+    fitFlags(); requestAnimationFrame(fitFlags);
     if (!packs && signedIn()) load().then(() => { if (dlg.open && dlg.querySelector(".sbc-sheet:not([data-kind])")) packsSheet(); });
   }
+  /* A pack's corner tags always fit inside its card, whatever the screen width or the numbers: measured once drawn, they step down
+     only as far as needed: "+291 Bonus Bucks" → "+291 Bonus" → smaller, then tighter type. Every pack's tags take the same step, the
+     one the tightest card needs, so they're all the same size and wording; only then, a card that still can't fit both keeps just
+     its own badge (Best Value), whose bonus is still said under its price */
+  const FIT_STEPS = ["sbc-fl-short", "sbc-fl-tight", "sbc-fl-tighter"];
+  function fitFlags(){
+    const all = [...dlg.querySelectorAll(".sbc-flags")]; if (!all.length) return;
+    const over = f => f.scrollWidth > f.clientWidth + 1;
+    all.forEach(f => f.classList.remove(...FIT_STEPS, "sbc-fl-one"));
+    for (const k of FIT_STEPS) { if (!all.some(over)) break; all.forEach(f => f.classList.add(k)); }
+    all.forEach(f => { if (over(f) && f.children.length > 1) f.classList.add("sbc-fl-one"); });
+  }
+  window.addEventListener("resize", () => { if (dlg.open && dlg.querySelector(".sbc-flags")) fitFlags(); });
   let busy = false;
   async function buy(kind, id, btn){
     if (busy) return; busy = true;
@@ -95803,7 +95895,7 @@ function forecastHtml(ex){
   const tip = F.pace != null && left && F.full - day >= 5
     ? `Do ${left === 1 ? "the last session" : `all ${left} sessions left`}${F.slipped ? `, including ${F.slipped === 1 ? "the one that slipped" : `the ${F.slipped} that slipped`},` : ""} to reach about <b>${F.full}%</b>.` : "";
   const W = F.weakest, nextH = W && W.full < 85 ? `<div class="pp-fc-next"><span>Weakest topic: <b>${esc(W.name)}</b></span>${W.conf === "strong" ? "" : `<button type="button" class="btn small ai-btn" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(W.id)}" data-name="${esc(W.name)}">Teach It Back</button>`}</div>` : "";
-  return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b>${freeHere && window.SBPRO && SBPRO.locked() ? `<span class="pill">Your free forecast this term</span>` : ""}<span class="mini">${esc(when)}</span></div>
+  return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b>${freeHere && window.SBPRO && SBPRO.locked() ? `<span class="pill">Your Free Forecast This Term</span>` : ""}<span class="mini">${esc(when)}</span></div>
     <div class="pp-fc-big" role="img" aria-label="${F.now != null ? `Ready today: ${F.now} percent. ` : ""}On exam day: about ${day} percent">${F.now != null ? `<span class="pp-fc-n"><small>Today</small>${F.now}%</span><span class="pp-fc-arrow" aria-hidden="true">→</span>` : ""}<span class="pp-fc-n pp-fc-day"><small>Exam day</small>~${day}%</span></div>
     <p class="pp-fc-why">${esc(why)}</p>${tip ? `<p class="pp-fc-tip">${tip}</p>` : ""}${nextH}</div>`;
 }

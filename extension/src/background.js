@@ -192,7 +192,9 @@ async function schedule() {
   if (settings.on) await chrome.alarms.create("sync", { delayInMinutes: 1, periodInMinutes: every });
 }
 
-chrome.runtime.onInstalled.addListener(() => { schedule(); badge(); });
+// First install: Studyboard opens with three short steps for connecting a school site (the extension itself is easy to miss: browsers
+// put it under the puzzle-piece menu). Not on an update.
+chrome.runtime.onInstalled.addListener(d => { schedule(); badge(); if (d && d.reason === "install") { try { const p = chrome.tabs && chrome.tabs.create && chrome.tabs.create({ url: "https://studyboardapp.com/?schoolsync=1" }); if (p && p.catch) p.catch(() => {}); } catch (e) {} } });
 chrome.runtime.onStartup.addListener(() => { schedule(); badge(); });
 chrome.alarms.onAlarm.addListener(a => { if (a.name === "sync") syncAll("timer"); });
 
