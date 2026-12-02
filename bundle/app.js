@@ -76497,14 +76497,6 @@ var COMP_ACC_MORE = K => {
         ${words}${star(-1.4, -27.4, 1, GOLD)}${star(1.8, -31, .8, "#E4E8EF")}${star(3.4, -23.6, .8, GOLD)}<circle cx="3.6" cy="-19.8" r=".5" fill="#E4E8EF"/>
         <path d="M-12.6 -4.4Q0 -2.2 12.6 -4.4L14 3Q0 6 -14 3Z" fill="${GOLD}" ${OUT(1.6)}/><path d="M-12.4 -3.2Q0 -1 12.4 -3.2" fill="none" stroke="#FFF3B0" stroke-width=".7"/>${txt("2027", 0, 2.6, 5, INK)}
         ${tops[TOPPER]()}${tw(-16, -24, 2.6, 0)}${tw(15, -36, 2.4, .9)}`; }},
-    // Valentine's Day: Cupid's arrow "through" the head, on a headband: a feathered tail out one side, a heart point out the other
-    {id: "cupidarrow", name: "Cupid's Arrow", rarity: "legendary", def: "#FF4F8B", gift: true, icon: [12, .85], art: () => {
-      const Y = x => f(2.6 - x * .1), ang = f(Math.atan(-.1) * 180 / Math.PI);
-      const fl = (dx, k) => `<g transform="translate(${f(-30 + dx)} ${Y(-30 + dx)}) rotate(${ang})"><path d="M0 0L-4.8 ${f(-5.2 * k)}L-8.6 ${f(-5.2 * k)}L-4.2 0Z" ${WF} ${OUT(1.3)}/><path d="M-1.4 ${f(-1.2 * k)}L-4.6 ${f(-3.6 * k)}" stroke="#fff" stroke-opacity=".5" stroke-width=".8" stroke-linecap="round"/></g>`;
-      return `${line2(`M-15 ${Y(-15)}L-34 ${Y(-34)}`, 2.2, GOLD)}${fl(0, 1)}${fl(0, -1)}${fl(4, 1)}${fl(4, -1)}
-        ${line2("M-17 3Q-15 -9.4 0 -10.2Q15 -9.4 17 3", 3, WS("#FF4F8B"))}<path d="M-12 -5.2Q-8.6 -9 -2.4 -9.6" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>
-        ${line2(`M15 ${Y(15)}L28 ${Y(28)}`, 2.2, GOLD)}<g transform="translate(31.6 ${Y(31.6)}) rotate(${f(-90 + +ang)})">${heart(0, 0, 5.4, WF, 1.9)}<path d="M-3 -2.6q.8 -1.4 2.2 -1.4" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" transform="rotate(90)"/></g>
-        ${heart(-19, -11, 2, `fill="#FF9AB3"`, 1)}${heart(15, -15, 1.6, `fill="#FF9AB3"`, .9)}${tw(-6, -16, 2.4, 0)}${tw(26, -6, 2.2, .9)}${tw(-30, 10, 2, 1.6)}`; }},
     // St. Patrick's Day: a green hat that flares at the top, with a gold buckle and a shamrock
     {id: "leprechaun", name: "Leprechaun Hat", rarity: "legendary", def: "#2E9E5B", gift: true, icon: [12, .85], art: () =>
       `<path d="M-10 -1L-12.6 -23Q0 -25.6 12.6 -23L10 -1Z" ${WF} ${OUT(2.4)}/><ellipse cx="0" cy="-23" rx="12.6" ry="2.6" ${WF} ${OUT(2)}/><ellipse cx="0" cy="-23" rx="12.6" ry="2.6" fill="#fff" opacity=".14"/>
@@ -76535,6 +76527,14 @@ var COMP_ACC_MORE = K => {
         ${star(0, -33.4, 4.6, GOLD, 1.5)}<circle cx="-1" cy="-34.6" r=".7" fill="#fff" opacity=".9"/>${tw(-17, -22, 2.8, 0)}${tw(15, -33, 2.4, .9)}${tw(19, -12, 2, 1.6)}`; }}
   );
   NECK.push(
+    // Valentine's Day: a string of pastel candy hearts, with a big "XO" one in the middle
+    {id: "candyhearts", name: "Candy Heart Necklace", rarity: "legendary", def: "#FF7AA8", gift: true, icon: [-2, 1.1], art: hw => {
+      const n = Math.max(5, Math.round(hw / 5)) | 1, pts = along(hw, -1.2, 5.4, n, .9), mid = (n - 1) / 2, cols = ["#FFC2D6", "#D9C7FF", "#BDF0D6", "#FFE9A6", "#FFFFFF"];
+      const small = ([x, y], i) => { const c = cols[(i + (i > mid ? 1 : 0)) % cols.length]; return `<g transform="translate(${x} ${f(+y + 1.6)}) rotate(${f(-x / hw * 30)})">${heart(0, 0, 3.5, `fill="${c}"`, 1.3)}<path d="M-1.6 -.3H1.6M-1 1.3H1" stroke="${INK}" stroke-opacity=".28" stroke-width=".6" stroke-linecap="round"/></g>`; };
+      const cy = f(+ny(hw, -1.2, 5.4, 0) + 4.8);
+      return `<path d="${arcP(hw, -1.2, 5.4, .95)}" fill="none" stroke="#FF9AB3" stroke-width="1.1"/>${pts.filter((p, i) => i !== mid).map((p, i) => small(p, i)).join("")}
+        <g transform="translate(0 ${cy})">${heart(0, 0, 5.6, WF, 1.8)}<path d="M-4.6 -3.2q1.2 -2 3 -1.8" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1" stroke-linecap="round"/>${txt("XO", 0, 2, 4, "#fff")}</g>
+        ${heart(f(-hw - 2.4), -6, 1.6, `fill="#FF9AB3"`, .9)}${tw(f(hw + 2.6), -4, 2.4, 0)}${tw(-7, f(+cy + 6), 2, 1)}`; }},
     // Halloween: a bow tie that's a little bat
     {id: "batbowtie", name: "Bat Bow Tie", rarity: "legendary", def: "#3A2A5C", gift: true, icon: [-4, 1.15], art: () => {
       const wing = `<path d="M-2.6 0Q-8 -8 -16 -6.4Q-15 -2.4 -17 1.6Q-13.6 .4 -12.4 4Q-9.6 1.6 -7.6 5.4Q-5 2 -2.6 3Z" ${WF} ${OUT(2)}/><path d="M-4.4 0Q-9 -4.4 -14 -4.2" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.2" stroke-linecap="round"/>`;
@@ -78573,7 +78573,7 @@ var COMP_ACC_MORE = K => {
   const GIFTS = [
     {key: "2026", item: "santahat", from: "2026-12-25", to: "2027-01-06", wrap: "xmas", hi: "Merry Christmas!", what: "Christmas", all: true, join: 14},
     {key: "ny2027", item: "newyearhat", from: "2026-12-31", to: "2027-01-10", wrap: "newyear", hi: "Happy New Year!", what: "New Year's", all: true, join: 14, proNext: true},
-    {key: "val2027", item: "cupidarrow", from: "2027-02-14", to: "2027-02-21", wrap: "valentine", hi: "Happy Valentine's Day!", what: "Valentine's Day"},
+    {key: "val2027", item: "candyhearts", from: "2027-02-14", to: "2027-02-21", wrap: "valentine", hi: "Happy Valentine's Day!", what: "Valentine's Day"},
     {key: "stp2027", item: "leprechaun", from: "2027-03-17", to: "2027-03-24", wrap: "stpat", hi: "Happy St. Patrick's Day!", what: "St. Patrick's Day"},
     {key: "eas2027", item: "chickpin", from: "2027-03-28", to: "2027-04-04", wrap: "easter", hi: "Happy Easter!", what: "Easter"},
     {key: "jul2027", item: "unclesam", from: "2027-07-04", to: "2027-07-11", wrap: "july4", hi: "Happy Fourth of July!", what: "Fourth of July"},
