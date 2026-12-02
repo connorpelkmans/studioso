@@ -14302,6 +14302,9 @@ const SFX = (() => {
     compLoved: () => [["comp-loved"]],
     compLift: () => [["comp-lift"]],
     compDrop: () => [["comp-drop"]],
+    // thrown, bumping a wall or the top of the screen: the same thud, lighter and a little higher, as hard as the hit and heard on
+    // its side ({v: how hard, 0-1; x: where across the screen, 0-1})
+    compBump: x => [["comp-drop", 0, Math.max(0.3, Math.min(0.85, x.v == null ? 0.6 : x.v)), 1.18 + (Math.random() - 0.5) * 0.06, isFinite(x.x) ? (x.x - 0.5) * 1.2 : 0]],
     // one event in a theme's animation (a kernel popping, a ball bouncing, a firework bursting), played on the frame it happens:
     // {n: its sound, i: which take (they come in a few), v: how hard (0-1), x: where across the screen (0-1)}
     ev: x => { const k = EVN[x.n] || 1, i = Math.abs(Math.round(x.i || 0)) % k;
@@ -14353,7 +14356,7 @@ const SFX = (() => {
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04, compTap: 0.3, compLoved: 1.5, compLift: 0.4, compDrop: 0.4};
+  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04, compTap: 0.3, compLoved: 1.5, compLift: 0.4, compDrop: 0.4, compBump: 0.12};
   function play(name, opts){
     try {
       if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;
@@ -76165,6 +76168,8 @@ var COMP_ACC_MORE = K => {
       <circle cx="0" cy="-25.4" r="3.3" fill="${GOLD}" ${OUT(1.8)}/>${line2("M0 -28.6V-34.2M-2.6 -31.6H2.6", 1.5, GOLD)}
       <path d="M-16.5 -4.6Q0 -1.4 16.5 -4.6V3.4Q0 6.6 -16.5 3.4Z" fill="${GOLD}" ${OUT(2.2)}/><path d="M-14 -2.6Q0 .4 14 -2.6" fill="none" stroke="#FFF3B0" stroke-width="1.2" stroke-linecap="round"/>
       <circle cx="-9.5" cy=".6" r="2" fill="#2FB5C9" ${OUT(1.1)}/><path d="M0 -2.6L2.8 1.2L0 5L-2.8 1.2Z" fill="#E5484D" ${OUT(1.2)}/><circle cx="9.5" cy=".6" r="2" fill="#4CB782" ${OUT(1.1)}/>
+      <clipPath id="cpaImpBand"><path d="M-16.5 -4.6Q0 -1.4 16.5 -4.6V3.4Q0 6.6 -16.5 3.4Z"/></clipPath><g clip-path="url(#cpaImpBand)">${A("shimmer", `<path d="M-.6 -6H2L-.8 7H-3.4Z" fill="#fff" opacity=".55"/><path d="M3 -6H3.9L1.1 7H.2Z" fill="#fff" opacity=".4"/>`, "--sh:19px")}</g>
+      ${[[-9.5, .6, -1.16], [0, 1.2, -.77], [9.5, .6, -.39]].map(([x, y, d]) => A("gemglint", star(x - .7, y - .9, 1.3, "#fff"), `animation-delay:${d}s`)).join("")}
       ${tw(-18.5, -15, 3.2, 0)}${tw(19, -21, 3.4, .9)}${tw(8, -33, 2.4, 1.7)}`},
     {id: "dragonhorns", name: "Dragon Horns", rarity: "exotic", def: "#7A2B3A", icon: [12, .8], art: () => {
       const horn = s => `<g transform="scale(${s} 1)"><path d="M-13 -2Q-14 -14 -20 -21Q-25 -27 -25 -36Q-18.5 -31 -14.5 -25.5Q-8 -17 -5 -5Z" ${WF} ${OUT(2.2)}/><path d="M-12.6 -9.6l3.2 -.6M-14 -15.6l3.2 -1.2M-17.6 -21.2l3 -1.6M-21 -27.6l2.6 -1.8" stroke="#fff" stroke-opacity=".38" stroke-width="1.4" stroke-linecap="round"/></g>`;
@@ -76236,6 +76241,8 @@ var COMP_ACC_MORE = K => {
       const oct = R => `M${f(-R * .5)} ${f(-R * .92)}H${f(R * .5)}L${f(R * 1.1)} ${f(-R * .3)}L${f(R * .55)} ${f(R * .95)}H${f(-R * .55)}L${f(-R * 1.1)} ${f(-R * .3)}Z`;
       const gem = (x, y, s) => `<path d="M${f(x)} ${f(y - s)}L${f(x + s * .8)} ${f(y)}L${f(x)} ${f(y + s)}L${f(x - s * .8)} ${f(y)}Z" fill="#E6F4FF" ${OUT(.9)}/>`;
       return `${bridge(g, 2, 2, GOLD)}${temples(g, 1.8, GOLD)}${pair(g, R => `<path d="${oct(R)}" ${WF} fill-opacity=".7" stroke="${INK}" stroke-width="4.4" stroke-linejoin="round"/><path d="${oct(R)}" fill="none" stroke="${GOLD}" stroke-width="2.4" stroke-linejoin="round"/><path d="M${f(-R * .5)} ${f(-R * .92)}L${f(-R * .2)} ${f(-R * .3)}L${f(R * .2)} ${f(-R * .3)}L${f(R * .5)} ${f(-R * .92)}M${f(-R * 1.1)} ${f(-R * .3)}H${f(R * 1.1)}M${f(-R * .2)} ${f(-R * .3)}L0 ${f(R * .95)}L${f(R * .2)} ${f(-R * .3)}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".9"/>${gem(R * 1.1, -R * .95, 1.9)}`)}${gem(g.mx, g.y - g.R * .5, 1.8)}
+        <clipPath id="cpaDiaLens"><path d="${oct(g.R)}"/></clipPath>${[[g.lx, 0], [g.rx, .18]].map(([x, d]) => `<g transform="translate(${f(x)} ${f(g.y)})"><g clip-path="url(#cpaDiaLens)">${A("shimmer", `<path d="M${f(-g.R * .2)} ${f(-g.R * 1.2)}H${f(g.R * .25)}L${f(-g.R * .35)} ${f(g.R * 1.2)}H${f(-g.R * .8)}Z" fill="#fff" opacity=".6"/><path d="M${f(g.R * .42)} ${f(-g.R * 1.2)}H${f(g.R * .56)}L${f(-g.R * .04)} ${f(g.R * 1.2)}H${f(-g.R * .18)}Z" fill="#fff" opacity=".45"/>`, `--sh:${f(g.R * 1.6)}px;animation-delay:${d}s`)}</g></g>`).join("")}
+        ${A("gemglint", `${star(g.lx - g.R * 1.1, g.y - g.R * .95, 1.6, "#fff")}${star(g.rx + g.R * 1.1, g.y - g.R * .95, 1.6, "#fff")}`)}
         ${tw(g.lx - g.R * 1.6, g.y - g.R * 1.4, 2.8, 0)}${tw(g.rx + g.R * 1.7, g.y + g.R * .4, 2.4, 1.1)}`; }},
     {id: "galaxygoggles", name: "Galaxy Goggles", rarity: "exotic", def: "#2A1F5C", art: g =>
       `${line2(`M${f(g.lx + g.R)} ${f(g.y - g.R * .2)}Q${g.mx} ${f(g.y - g.R * .7)} ${f(g.rx - g.R)} ${f(g.y - g.R * .2)}`, 2.4, "#E8B83A")}${pair(g, R => `<circle r="${f(R * 1.06)}" ${WF}/><ellipse cx="${f(-R * .3)}" cy="${f(R * .2)}" rx="${f(R * .6)}" ry="${f(R * .32)}" transform="rotate(-25)" fill="#FF7AC8" opacity=".55"/><ellipse cx="${f(R * .3)}" cy="${f(-R * .25)}" rx="${f(R * .5)}" ry="${f(R * .26)}" transform="rotate(-25)" fill="#4FD6FF" opacity=".5"/><circle cx="${f(R * .45)}" cy="${f(R * .42)}" r=".7" fill="#fff"/><circle cx="${f(-R * .5)}" cy="${f(-R * .35)}" r=".6" fill="#fff"/><circle cx="${f(R * .05)}" cy="${f(R * .7)}" r=".5" fill="#fff"/>${star(R * .55, -R * .5, 1.5, "#fff")}<circle r="${f(R * 1.06)}" fill="none" stroke="${INK}" stroke-width="5.4"/><circle r="${f(R * 1.06)}" fill="none" stroke="#E8B83A" stroke-width="3.2"/><circle r="${f(R * 1.06)}" fill="none" stroke="#FFF3B0" stroke-width=".8" stroke-dasharray="1 2.4"/>`)}
@@ -76540,11 +76547,6 @@ var COMP_ACC_MORE = K => {
         ${words}${star(-1.4, -27.4, 1, GOLD)}${star(1.8, -31, .8, "#E4E8EF")}${star(3.4, -23.6, .8, GOLD)}<circle cx="3.6" cy="-19.8" r=".5" fill="#E4E8EF"/>
         <path d="M-12.6 -4.4Q0 -2.2 12.6 -4.4L14 3Q0 6 -14 3Z" fill="${GOLD}" ${OUT(1.6)}/><path d="M-12.4 -3.2Q0 -1 12.4 -3.2" fill="none" stroke="#FFF3B0" stroke-width=".7"/>${txt("2027", 0, 2.6, 5, INK)}
         ${tops[TOPPER]()}${tw(-16, -24, 2.6, 0)}${tw(15, -36, 2.4, .9)}`; }},
-    // Valentine's Day: two springy hearts on a headband
-    {id: "heartboppers", name: "Heart Boppers", rarity: "legendary", def: "#FF4F8B", gift: true, icon: [12, .85], art: () => {
-      const spring = `M-6 -9.6Q-9.4 -11 -7.2 -13Q-5 -14.8 -8.6 -16.2Q-11.4 -17.6 -10.6 -19.8`;
-      const side = `${line2(spring, 1.1, "#C9D0DA")}${heart(-10.6, -24.4, 5.2, WF, 1.8)}<path d="M-14 -27.2q1 -1.8 2.8 -1.8" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>`;
-      return `${side}<g transform="scale(-1 1)">${side}</g>${line2("M-17 3Q-15 -9.4 0 -10.2Q15 -9.4 17 3", 3, WS("#FF4F8B"))}${tw(-18, -30, 2.6, 0)}${tw(18, -21, 2.4, .9)}`; }},
     // St. Patrick's Day: a green hat that flares at the top, with a gold buckle and a shamrock
     {id: "leprechaun", name: "Leprechaun Hat", rarity: "legendary", def: "#2E9E5B", gift: true, icon: [12, .85], art: () =>
       `<path d="M-10 -1L-12.6 -23Q0 -25.6 12.6 -23L10 -1Z" ${WF} ${OUT(2.4)}/><ellipse cx="0" cy="-23" rx="12.6" ry="2.6" ${WF} ${OUT(2)}/><ellipse cx="0" cy="-23" rx="12.6" ry="2.6" fill="#fff" opacity=".14"/>
@@ -76562,13 +76564,32 @@ var COMP_ACC_MORE = K => {
         <path d="M-10.8 -11Q0 -9 10.8 -11L10.4 -3.6Q0 -1.6 -10.4 -3.6Z" fill="#2F4A9E" ${OUT(1.6)}/>${[-6.6, -2.2, 2.2, 6.6].map(x => star(x, -6.8 + Math.abs(x) * .05, 1.5, "#fff")).join("")}
         <path d="M-18.5 1Q-18.5 -3.2 -11 -2.2Q0 0 11 -2.2Q18.5 -3.2 18.5 1Q18.5 5 0 5Q-18.5 5 -18.5 1Z" fill="#2F4A9E" ${OUT(2.4)}/><path d="M-16 1.4Q0 3.8 16 1.4" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/>
         ${tw(-19, -22, 2.8, 0)}${tw(18, -33, 2.4, .9)}${tw(20, -10, 2, 1.6)}`; }},
-    // Christmas: reindeer antlers on a headband, with jingle bells
-    {id: "antlers", name: "Reindeer Antlers", rarity: "legendary", def: "#C08A5B", gift: true, icon: [13, .78], art: () => {
-      const side = `${line2("M-7 -8Q-10.4 -15 -12 -21Q-13.6 -26.6 -11.6 -32", 3.2, WS("#C08A5B"))}${line2("M-11.2 -18.4Q-16 -20 -18.6 -25.6", 2.6, WS("#C08A5B"))}${line2("M-12.6 -25.4Q-9.2 -27.6 -8 -31.6", 2.4, WS("#C08A5B"))}${line2("M-13.6 -26Q-17 -28 -17.6 -32", 2.2, WS("#C08A5B"))}`;
-      const bell = x => `<g transform="translate(${x} -6.8)"><path d="M-2.8 2.2Q-3 -2.8 0 -3Q3 -2.8 2.8 2.2Z" fill="${GOLD}" ${OUT(1.3)}/><circle cy="2.4" r=".9" fill="${INK}"/><path d="M-1.4 -1q.6 -.9 1.4 -1" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/></g>`;
-      return `${side}<g transform="scale(-1 1)">${side}</g>${line2("M-17 3Q-15 -9 0 -9.8Q15 -9 17 3", 3, "#7A4E2D")}${bell(-7.4)}${bell(7.4)}${tw(-21, -14, 2.8, 0)}${tw(21, -30, 2.4, .9)}${tw(0, -20, 2, 1.6)}`; }}
+    // Christmas: a little Christmas tree to wear, with a gold garland, baubles and a star on top
+    {id: "treehat", name: "Christmas Tree Hat", rarity: "legendary", def: "#2E9E5B", gift: true, icon: [14, .72], art: () => {
+      const tier = (yb, wb, yt, wt) => `<path d="M${f(-wt)} ${f(yt)}L${f(-wb)} ${f(yb)}Q${f(-wb * .5)} ${f(yb + 2.2)} 0 ${f(yb + .6)}Q${f(wb * .5)} ${f(yb + 2.2)} ${f(wb)} ${f(yb)}L${f(wt)} ${f(yt)}Z" ${WF} ${OUT(2.2)}/><path d="M${f(-wb + 1.4)} ${f(yb - .4)}Q${f(-wb * .5)} ${f(yb + 1.4)} 0 ${f(yb)}Q${f(wb * .5)} ${f(yb + 1.4)} ${f(wb - 1.4)} ${f(yb - .4)}" fill="none" stroke="${INK}" stroke-opacity=".18" stroke-width="1.6" stroke-linecap="round"/>`;
+      const bauble = (x, y, col) => `<circle cx="${x}" cy="${y}" r="1.9" fill="${col}" ${OUT(1)}/><circle cx="${f(x - .6)}" cy="${f(y - .6)}" r=".55" fill="#fff" opacity=".85"/>`;
+      const garland = (x0, y0, x1, y1, sag) => `<path d="M${x0} ${y0}Q${f((x0 + x1) / 2)} ${f((y0 + y1) / 2 + sag)} ${x1} ${y1}" fill="none" stroke="${GOLD}" stroke-width="1.3" stroke-linecap="round" stroke-dasharray="1.6 1.2"/>`;
+      return `${tier(-3, 15, -13, 7.5)}${tier(-12, 12, -21.5, 5)}<path d="M0 -32L9 -20Q4.5 -17.8 0 -19.4Q-4.5 -17.8 -9 -20Z" ${WF} ${OUT(2.2)}/>
+        <path d="M-2.2 -27.6L-4.4 -23.4M-4.8 -18.8L-7 -14.6M-7 -10L-9.4 -5.6" stroke="#fff" stroke-opacity=".3" stroke-width="1.6" stroke-linecap="round"/>
+        ${garland(-12.6, -8.6, 13.4, -4.2, 2.6)}${garland(-9.6, -17.4, 10, -14.4, 2)}${garland(-5.4, -25, 5.8, -23.4, 1.4)}
+        ${bauble(-8.4, -6, "#E5484D")}${bauble(4.4, -4.8, "#5A95FF")}${bauble(10.6, -8.6, GOLD)}${bauble(-3.6, -14.4, GOLD)}${bauble(6.6, -15.2, "#E5484D")}${bauble(1.4, -24, "#5A95FF")}
+        <path d="M-14.5 -3.2Q0 -.6 14.5 -3.2L14.2 3Q0 5.6 -14.2 3Z" fill="#D9363E" ${OUT(2)}/><path d="M-13 -1.6Q0 .8 13 -1.6" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1" stroke-linecap="round"/>
+        ${star(0, -33.4, 4.6, GOLD, 1.5)}<circle cx="-1" cy="-34.6" r=".7" fill="#fff" opacity=".9"/>${tw(-17, -22, 2.8, 0)}${tw(15, -33, 2.4, .9)}${tw(19, -12, 2, 1.6)}`; }}
   );
   NECK.push(
+    // Valentine's Day: pastel conversation hearts strung on a white cord with gold beads (the pink ones take the wear colour)
+    {id: "candyhearts", name: "Candy Heart Necklace", rarity: "legendary", def: "#FFC4D6", gift: true, icon: [-3, 1.05], art: hw => {
+      const n = Math.max(5, Math.round(hw / 5.2)), Y0 = -1.4, DIP = 5.6, pts = along(hw, Y0, DIP, n, .9);
+      // [candy, rim, print]
+      const C = [[WF, "#F59AB8", "#E2457A"], [`fill="#D6C6FF"`, "#B9A3F2", "#7B5CD6"], [`fill="#B8F0D4"`, "#8ED9B5", "#2E9E6B"], [`fill="#FFE9A0"`, "#F2CF6B", "#D98A1C"], [`fill="#FFD3B5"`, "#F5B08A", "#E0663A"]];
+      const W = ["XO", "HI", "QT", "YAY", "HUG", "LUV", "BFF", "4U"];
+      const candy = (sz, fill, rim) => `${heart(0, 0, sz, fill, 1.4)}${heart(0, f(sz * .06), f(sz * .74), `fill="none" stroke="${rim}" stroke-width="${f(sz * .14)}"`)}<path d="M${f(-sz * .66)} ${f(-sz * .1)}q${f(sz * .02)} ${f(-sz * .34)} ${f(sz * .3)} ${f(-sz * .42)}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${f(sz * .14)}" stroke-linecap="round"/>`;
+      const word = (t, sz, ink) => txt(t, 0, f(sz * .32), f(t.length > 2 ? sz * .44 : sz * .54), ink);
+      const small = ([x, y], i) => { const c = C[i % C.length], r = f(-x / hw * 28 + (i % 2 ? 7 : -7)); return `<g transform="translate(${x} ${f(+y + 2.4)}) rotate(${r})">${candy(4.4, c[0], c[1])}${word(W[i % W.length], 4.4, c[2])}</g>`; };
+      // gold beads between the hearts only when there is room for them (on a narrow neck the hearts nearly touch)
+      const gap = n > 1 ? hw * 1.8 / (n - 1) : 0, beads = gap < 10 ? "" : pts.slice(1).map((p, i) => `<circle cx="${f((+p[0] + +pts[i][0]) / 2)}" cy="${f((+p[1] + +pts[i][1]) / 2 + .3)}" r="1.05" fill="${GOLD}" ${OUT(.7)}/>`).join("");
+      return `${line2(arcP(hw, Y0, DIP, .96), 1.1, "#FF9AB3")}${beads}${pts.map(small).join("")}
+        ${tw(f(-hw - 1.6), -7, 2.4, 0)}${tw(f(hw + 2.2), -3, 2.2, .9)}${tw(8, f(+ny(hw, Y0, DIP, 0) + 9), 1.8, 1.6)}`; }},
     // Halloween: a bow tie that's a little bat
     {id: "batbowtie", name: "Bat Bow Tie", rarity: "legendary", def: "#3A2A5C", gift: true, icon: [-4, 1.15], art: () => {
       const wing = `<path d="M-2.6 0Q-8 -8 -16 -6.4Q-15 -2.4 -17 1.6Q-13.6 .4 -12.4 4Q-9.6 1.6 -7.6 5.4Q-5 2 -2.6 3Z" ${WF} ${OUT(2)}/><path d="M-4.4 0Q-9 -4.4 -14 -4.2" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.2" stroke-linecap="round"/>`;
@@ -77589,18 +77610,20 @@ var COMP_ACC_MORE = K => {
       if (g.sideNav && v && g.rtl) {
         // mirrored: the gap between the page's right edge and the menu
         const vr = v.getBoundingClientRect().right, artW = px * (e.r - e.l), mid = (vr + g.sideR) / 2;
-        if (g.sideR - vr >= artW + 8) {
-          const x = Math.round(mid - px * (e.l + e.r) / 2);
-          for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.r > vr && out[i].left + px * e.l >= vr - 2) out.splice(i, 1);
-          if (x >= L && x <= R + 0.5) out.push({left: x, top: ground, kind: "ground", score: Math.abs(x - want) / span * 220 - 1});
+        if (g.sideR - vr >= artW * 0.85) {
+          const x = Math.min(Math.floor(R), Math.round(mid - px * bodyMid(cur)));
+          for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.r > vr + 2) out.splice(i, 1);
+          if (x >= L && x <= R + 0.5) out.push({left: x, top: ground, kind: "ground", gap: true, score: -1000});
         }
       } else if (g.sideNav && v) {
         const vl = v.getBoundingClientRect().left, artW = px * (e.r - e.l), mid = (g.side + vl) / 2;
-        if (vl - g.side >= artW + 8) {
-          const x = Math.round(mid - px * (e.l + e.r) / 2);
-          // any other spot inside the gap gives way to the middle one
-          for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.l < vl && out[i].left + px * e.r <= vl + 2) out.splice(i, 1);
-          if (x >= L - 0.5 && x <= R) out.push({left: x, top: ground, kind: "ground", score: Math.abs(x - want) / span * 220 - 1});
+        // (a gap a few pixels narrower than the drawing still holds it, centred: it used to be squeezed against the menu instead)
+        if (vl - g.side >= artW * 0.85) {
+          const x = Math.max(Math.ceil(L), Math.round(mid - px * bodyMid(cur)));
+          // any other spot in the gap, or half in it and half over the page's edge, gives way to the middle one
+          for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.l < vl - 2) out.splice(i, 1);
+          // its default home on every page: it's only passed over when something there is in the way
+          if (x >= L - 0.5 && x <= R) out.push({left: x, top: ground, kind: "ground", gap: true, score: -1000});
         }
       }
     } catch (err) {}
@@ -77609,6 +77632,26 @@ var COMP_ACC_MORE = K => {
     const float = cur && cur.pose === "float";
     for (let y = Math.min(innerHeight - px - 16, rg.B), ky = 0; y >= Math.max(30, rg.T, lowT); y -= px * 0.8, ky++) for (let x = R - 2, kx = 0; x >= L; x -= px * 0.8, kx++) out.push({left: Math.round(x), top: Math.round(y), kind: "open", score: 320 + kx * 5 + ky * (float ? 5 : 12)});
     return out;
+  }
+  // Where the middle of its body is across its box (0.5 is the middle), without its accessories or the room kept around it: in the
+  // gap beside the side menu it's the body that's centred, so a pencil or a cape sticking out to one side doesn't push it over
+  const BODY_MID = {};
+  function bodyMid(c){
+    if (!c) return 0.5;
+    let m = BODY_MID[c.id];
+    if (m === undefined) {
+      m = 0.5;
+      try {
+        const host = document.createElement("div"); host.style.cssText = "position:fixed;left:-999px;top:0;width:120px;height:120px;visibility:hidden;pointer-events:none";
+        host.innerHTML = rigSvg(c, {}).replace(/<g class="cp-zs">[\s\S]*?<\/g>/, ""); document.body.appendChild(host);
+        let l = 1e9, r = -1e9;
+        host.querySelectorAll(".cp-p").forEach(g => { try { const b = g.getBBox(); if (b.width && b.height) { l = Math.min(l, b.x); r = Math.max(r, b.x + b.width); } } catch (e) {} });
+        host.remove();
+        if (r > l) m = Math.max(0.3, Math.min(0.7, (l + r) / 2 / VB));
+      } catch (e) {}
+      BODY_MID[c.id] = m;
+    }
+    return m;
   }
   // Round seats (the Companion tab's ring, the phone dock) centre the whole drawing, so a companion
   // that stands low in its picture is lifted until it sits level with the rest
@@ -77642,8 +77685,8 @@ var COMP_ACC_MORE = K => {
       const v = g.sideNav && document.getElementById("view"), e = vext || measureArt() || DEF_ART;
       if (v) {
         const vr = v.getBoundingClientRect(), artW = px * (e.r - e.l);
-        if (!g.rtl && vr.left - g.side >= artW + 8) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(range(px).L, Math.round((g.side + vr.left) / 2 - px * (e.l + e.r) / 2)));
-        if (g.rtl && g.sideR - vr.right >= artW + 8) rg.R = Math.max(Math.min(rg.L, rg.R), Math.min(range(px).R, Math.round((vr.right + g.sideR) / 2 - px * (e.l + e.r) / 2)));
+        if (!g.rtl && vr.left - g.side >= artW * 0.85) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(range(px).L, Math.round((g.side + vr.left) / 2 - px * bodyMid(cur))));
+        if (g.rtl && g.sideR - vr.right >= artW * 0.85) rg.R = Math.max(Math.min(rg.L, rg.R), Math.min(range(px).R, Math.round((vr.right + g.sideR) / 2 - px * bodyMid(cur))));
       }
     } catch (err) {}
     return rg;
@@ -77957,7 +78000,9 @@ var COMP_ACC_MORE = K => {
     placeT = setTimeout(() => {
       placeNow = false;
       passCacheReset(); const f = placeFresh; placeFresh = false; place(f);
-      if (f) { recheckT.forEach(clearTimeout); recheckT = [900, 2200].map(t => setTimeout(() => { if (!travelAnim && !press) { passCacheReset(); place(false); } }, t)); }
+      // a fresh choice is made again once the page has settled (the first one can come before the page is laid out, when the gap
+      // beside the side menu isn't measurable yet); a spot the student dropped it in is kept (choose1, userHold)
+      if (f) { recheckT.forEach(clearTimeout); recheckT = [900, 2200].map(t => setTimeout(() => { if (!travelAnim && !press && !throwAnim) { passCacheReset(); place(true); } }, t)); }
     }, ms == null ? 250 : ms);
   };
   // In its ring on the Companion page its layer is pinned to the page
@@ -78478,7 +78523,7 @@ var COMP_ACC_MORE = K => {
   /* Reactions */
   let taps = [], lastCheer = 0, lastIdea = 0;
   // its sounds when played with: soft and short, on the moment it reacts (the Sound Effects setting and volume apply)
-  const touchSnd = n => { try { if (window.SBSFX) SBSFX.play(n); } catch (e) {} };
+  const touchSnd = (n, o) => { try { if (window.SBSFX) SBSFX.play(n, o); } catch (e) {} };
   // the tap and five-tap (hearts) sounds are off for now (set true to bring them back); picking it up and setting it down still sound
   const TAP_SOUNDS = false;
   function react(){
@@ -78585,13 +78630,13 @@ var COMP_ACC_MORE = K => {
   const GIFTS = [
     {key: "2026", item: "santahat", from: "2026-12-25", to: "2027-01-06", wrap: "xmas", hi: "Merry Christmas!", what: "Christmas", all: true, join: 14},
     {key: "ny2027", item: "newyearhat", from: "2026-12-31", to: "2027-01-10", wrap: "newyear", hi: "Happy New Year!", what: "New Year's", all: true, join: 14, proNext: true},
-    {key: "val2027", item: "heartboppers", from: "2027-02-14", to: "2027-02-21", wrap: "valentine", hi: "Happy Valentine's Day!", what: "Valentine's Day"},
+    {key: "val2027", item: "candyhearts", from: "2027-02-14", to: "2027-02-21", wrap: "valentine", hi: "Happy Valentine's Day!", what: "Valentine's Day"},
     {key: "stp2027", item: "leprechaun", from: "2027-03-17", to: "2027-03-24", wrap: "stpat", hi: "Happy St. Patrick's Day!", what: "St. Patrick's Day"},
     {key: "eas2027", item: "chickpin", from: "2027-03-28", to: "2027-04-04", wrap: "easter", hi: "Happy Easter!", what: "Easter"},
     {key: "jul2027", item: "unclesam", from: "2027-07-04", to: "2027-07-11", wrap: "july4", hi: "Happy Fourth of July!", what: "Fourth of July"},
     {key: "hal2027", item: "batbowtie", from: "2027-10-31", to: "2027-11-07", wrap: "halloween", hi: "Happy Halloween!", what: "Halloween"},
     {key: "thx2027", item: "leafgarland", from: "2027-11-25", to: "2027-12-02", wrap: "harvest", hi: "Happy Thanksgiving!", what: "Thanksgiving"},
-    {key: "xm2027", item: "antlers", from: "2027-12-25", to: "2028-01-06", wrap: "xmas", hi: "Merry Christmas!", what: "Christmas"}
+    {key: "xm2027", item: "treehat", from: "2027-12-25", to: "2028-01-06", wrap: "xmas", hi: "Merry Christmas!", what: "Christmas"}
   ];
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const md = iso => `${MON[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}`;
@@ -79209,7 +79254,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     box.style.left = f1(x) + "px"; box.style.top = f1(y) + "px";
     try { act.stopAll(); } catch (err) {}
     hideBubble(); hold(1e6);
-    press.drag = {ox: e.clientX / z - x, oy: e.clientY / z - y, vx: 0, lx: e.clientX, raf: 0, ev: null, trail: [{t: performance.now(), x, y}]};
+    // held by the point first pressed (the pointer has moved a little by the time it counts as a drag)
+    press.drag = {ox: press.x / z - x, oy: press.y / z - y, vx: 0, lx: e.clientX, raf: 0, ev: null, trail: [{t: performance.now(), x, y}]};
     try { const hit = box.querySelector(".cp-hit"); if (hit && hit.setPointerCapture) hit.setPointerCapture(e.pointerId); } catch (err) {}
     box.classList.remove("cp-duck", "cp-plop"); box.classList.add("cp-drag");
     document.documentElement.classList.add("cp-grabbing"); document.documentElement.classList.remove("cp-hover");
@@ -79221,7 +79267,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (d.raf) return;
     d.raf = requestAnimationFrame(() => {
       d.raf = 0; if (!press || press.drag !== d || !d.ev) return;
-      const z = zf(), px = +box.dataset.px || sizePx(cur), rg = dropRange(px, true);
+      const z = zf(), px = +box.dataset.px || sizePx(cur), rg = dropRange(px, true), g = geometry(), e = vext || measureArt() || DEF_ART;
+      // lifted and leaning, it's kept a little clear of the side menu (let go there, it settles into its own spot: dragDrop)
+      if (g.side && !g.rtl) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, g.side + 6 - px * e.l));
+      if (g.rtl && g.sideR !== Infinity) rg.R = Math.max(rg.L, Math.min(rg.R, g.sideR - 6 - px * e.r));
       const x = Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, d.ev.x / z - d.ox)), y = Math.min(Math.max(rg.T, rg.B), Math.max(rg.T, d.ev.y / z - d.oy));
       box.style.left = f1(x) + "px"; box.style.top = f1(y) + "px";
       // where it's been lately, for the speed it's let go at
@@ -79236,10 +79285,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   function flight(x, y, vx, vy, b){
     const pts = [], hits = []; let onFloor = false;
     for (let i = 0; i < 150; i++) {
-      vy += onFloor ? 0 : 1.25; vx *= onFloor ? 0.84 : 0.992;
+      vy += onFloor ? 0 : 1.3; vx *= onFloor ? 0.74 : 0.975;
       x += vx; y += vy;
-      if (x < b.L) { x = b.L; vx = -vx * 0.55; hits.push({i, wall: true}); } else if (x > b.R) { x = b.R; vx = -vx * 0.55; hits.push({i, wall: true}); }
-      if (y < b.T) { y = b.T; vy = -vy * 0.4; }
+      if (x < b.L) { x = b.L; hits.push({i, wall: "l", v: Math.abs(vx)}); vx = -vx * 0.55; } else if (x > b.R) { x = b.R; hits.push({i, wall: "r", v: Math.abs(vx)}); vx = -vx * 0.55; }
+      if (y < b.T) { y = b.T; hits.push({i, top: true, v: Math.abs(vy)}); vy = -vy * 0.4; }
       if (y >= b.F) { y = b.F; if (vy > 4) { hits.push({i, floor: true, big: vy > 12}); vy = -vy * 0.32; onFloor = false; } else { if (!onFloor) hits.push({i, floor: true}); vy = 0; onFloor = true; } }
       pts.push({x, y, air: !onFloor, vx});
       if (onFloor && Math.abs(vx) < 0.25) break;
@@ -79258,21 +79307,36 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // the speed it was let go at (pixels a millisecond, over its last tenth of a second)
     const tr = d.trail || [], a0 = tr[0], a1 = tr[tr.length - 1], dt = a0 && a1 ? Math.max(16, a1.t - a0.t) : 1e9;
     let vx = a0 && performance.now() - a1.t < 90 ? (a1.x - a0.x) / dt : 0, vy = a0 && performance.now() - a1.t < 90 ? (a1.y - a0.y) / dt : 0;
-    const sp = Math.hypot(vx, vy), cap = 3.2; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; }
-    const thrown = sp > 0.45 && !still() && !document.hidden && !!box.animate;
-    box.classList.remove("cp-drag"); box.style.removeProperty("--cp-tilt");
+    // it's heavier than the pointer: a throw takes a quick flick, and it keeps only part of the hand's speed (at most a modest top speed)
+    const sp = Math.hypot(vx, vy), keep = 0.5, cap = 1.6;
+    vx *= keep; vy *= keep; { const s2 = sp * keep; if (s2 > cap) { vx *= cap / s2; vy *= cap / s2; } }
+    const thrown = sp > 0.9 && !still() && !document.hidden && !!box.animate;
+    // how it's drawn at the moment it's let go (lifted 14px, leaning, a touch bigger: the cp-drag class), so its fall or flight starts
+    // from exactly there instead of jumping
+    const tilt = still() ? 0 : parseFloat(box.style.getPropertyValue("--cp-tilt")) || 0, held = `rotate(${f1(tilt)}deg) scale(1.06)`;
+    // (cp-plop has no transition for the lift, so the lift goes in the same frame the fall or flight takes over: not eased out on top of it)
+    box.classList.add("cp-plop"); box.classList.remove("cp-drag"); box.style.removeProperty("--cp-tilt");
     let x, y, ms, frames = null, path = null;
     if (thrown) {
-      path = flight(Math.min(B.R, Math.max(B.L, x0)), y0, vx * 16, vy * 16, B);
+      // in flight it spins, so its walls stand a little further in (the drawing leans past its box as it turns); it lands back on the floor's own range
+      const g = geometry(), e = vext || measureArt() || DEF_ART, inset = Math.round(px * 0.1);
+      const W = Object.assign({}, B, {L: Math.min(B.R, (g.side && !g.rtl ? Math.max(B.L, g.side + 6 - px * e.l) : B.L) + inset), R: Math.max(B.L, (g.rtl && g.sideR !== Infinity ? Math.min(B.R, g.sideR - 6 - px * e.r) : B.R) - inset)});
+      // (a wall is never behind where it starts: let go close to one, it doesn't get pushed off it first)
+      W.L = Math.min(W.L, x0); W.R = Math.max(W.R, x0); W.T = Math.min(W.T, y0 - 14);
+      path = flight(x0, y0 - 14, vx * 16, vy * 16, W);
       x = Math.round(path.x); y = Math.round(path.y); ms = path.pts.length * 16;
-      let rot = 0;
-      frames = [{transform: `translate(${f1(x0 - x)}px,${f1(y0 - 14 - y)}px) scale(1.06)`}].concat(path.pts.map((q, k) => {
-        rot = q.air ? Math.max(-28, Math.min(28, rot + q.vx * 0.9)) : rot * 0.6;
-        return {transform: `translate(${f1(q.x - x)}px,${f1(q.y - y)}px) rotate(${f1(rot)}deg)`, offset: (k + 1) / (path.pts.length + 1)};
-      })).concat([{transform: "translate(0px,0px) rotate(0deg)"}]);
-      frames.forEach(fr => { fr.transformOrigin = "50% 60%"; });
+      // it carries on from its lean and its slightly bigger size, easing back to its own size in the first few frames
+      let rot = tilt;
+      frames = [{transform: `translate(${f1(x0 - x)}px,${f1(y0 - 14 - y)}px) ${held}`}].concat(path.pts.map((q, k) => {
+        rot = q.air ? Math.max(-20, Math.min(20, rot + q.vx * 0.9)) : rot * 0.6;
+        const sc = k < 8 ? 1 + 0.06 * (1 - (k + 1) / 8) : 1;
+        return {transform: `translate(${f1(q.x - x)}px,${f1(q.y - y)}px) rotate(${f1(rot)}deg) scale(${f1(sc)})`, offset: (k + 1) / (path.pts.length + 1)};
+      })).concat([{transform: "translate(0px,0px) rotate(0deg) scale(1)"}]);
+      frames.forEach(fr => { fr.transformOrigin = "50% 50%"; });
     } else {
       x = Math.round(Math.min(B.R, Math.max(B.L, x0))); y = B.F;
+      // let go right by the side menu: it settles into its own spot there
+      if (x - B.L < 8) x = Math.round(B.L); else if (B.R - x < 8 && geometry().rtl) x = Math.round(B.R);
       ms = Math.round(Math.min(650, 160 + Math.sqrt(Math.max(0, y - y0)) * 22));
     }
     busyUntil = performance.now() + ms + 600;
@@ -79282,7 +79346,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     userHold = {tab: typeof ui !== "undefined" ? ui.tab : "", x, y}; userSpot = {x, y};
     const landed = () => { const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b); fitHitSoon(); };
     const plop = () => {
-      if (!box || still() || document.hidden || !box.animate) { landed(); return; }
+      if (!box || still() || document.hidden || !box.animate) { if (box) box.classList.remove("cp-plop"); landed(); return; }
       box.classList.add("cp-plop");
       const o = "50% 93%", a = box.animate([
         {transform: "translateY(0) scale(1.16,.82)", transformOrigin: o, easing: "ease-out"},
@@ -79296,22 +79360,31 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const me = throwAnim = box.animate(frames, {duration: ms, easing: "linear"});
       followBubble();
       // a puff where it hits the floor or bumps a wall on the way
-      path.hits.forEach(h => later(() => { if (throwAnim !== me) return; const q = path.pts[h.i]; if (h.floor) { puff(q.x + px * 0.5, q.y + px * 0.92, h.big); touchSnd("compDrop"); } else puff(q.x + (q.x <= B.L + 1 ? px * 0.12 : px * 0.88), q.y + px * 0.5); }, h.i * 16));
+      // a puff and a sound where it hits the floor, bumps a wall or the top of the screen on the way
+      const vw = document.documentElement.clientWidth || innerWidth;
+      path.hits.forEach(h => later(() => {
+        if (throwAnim !== me) return;
+        const q = path.pts[h.i];
+        if (h.floor) { puff(q.x + px * 0.5, q.y + px * 0.92, h.big); touchSnd("compDrop"); return; }
+        if (h.top) puff(q.x + px * 0.5, q.y + px * 0.12); else puff(q.x + (h.wall === "l" ? px * 0.12 : px * 0.88), q.y + px * 0.5);
+        if (h.v >= 2) touchSnd("compBump", {v: 0.3 + Math.min(1, h.v / 22) * 0.55, x: (q.x + px * 0.5) / vw});
+      }, h.i * 16));
       me.onfinish = () => { if (throwAnim !== me) return; throwAnim = null; plop(); };
-      me.oncancel = () => { if (throwAnim === me) throwAnim = null; };
+      me.oncancel = () => { if (throwAnim === me) throwAnim = null; if (box) box.classList.remove("cp-plop"); };
     } else if (!still() && !document.hidden && box.animate) {
       box.classList.add("cp-plop");
-      const o = "50% 93%", up = -(y - y0) - 14, land = ms / (ms + 380);
+      // (it starts where it's drawn: if it settles a little sideways, onto the floor's range or into its spot by the menu, it slides there as it falls)
+      const o = "50% 93%", up = -(y - y0) - 14, dx = x0 - x, land = ms / (ms + 380);
       const a = box.animate([
-        {transform: `translateY(${f1(up)}px) scale(1.06)`, transformOrigin: o, easing: "cubic-bezier(.45,0,.9,.6)"},
-        {transform: "translateY(0) scale(1.16,.82)", transformOrigin: o, offset: land, easing: "ease-out"},
-        {transform: "translateY(-6px) scale(.95,1.06)", transformOrigin: o, offset: land + (1 - land) * 0.5, easing: "ease-in"},
-        {transform: "translateY(0) scale(1.03,.97)", transformOrigin: o, offset: land + (1 - land) * 0.8},
+        {transform: `translate(${f1(dx)}px,${f1(up)}px) ${held}`, transformOrigin: "50% 50%", easing: "cubic-bezier(.45,0,.9,.6)"},
+        {transform: "translate(0px,0px) scale(1.16,.82)", transformOrigin: o, offset: land, easing: "ease-out"},
+        {transform: "translate(0px,-6px) scale(.95,1.06)", transformOrigin: o, offset: land + (1 - land) * 0.5, easing: "ease-in"},
+        {transform: "translate(0px,0px) scale(1.03,.97)", transformOrigin: o, offset: land + (1 - land) * 0.8},
         {transform: "none", transformOrigin: o}
       ], {duration: ms + 380});
       a.onfinish = a.oncancel = () => { if (box) box.classList.remove("cp-plop"); landed(); };
       later(() => { const feet = y + px * 0.92; puff(x + px * 0.28, feet); puff(x + px * 0.72, feet); touchSnd("compDrop"); }, ms);
-    } else { landed(); touchSnd("compDrop"); }
+    } else { box.classList.remove("cp-plop"); landed(); touchSnd("compDrop"); }
     act.eyes("happy"); act.mouth(thrown ? "open" : "smile");
     later(() => { if (act && !press) { act.eyes("open"); if (mood === "idle") act.mouth("neutral"); } }, ms + 900);
     fitHitSoon();
@@ -79434,6 +79507,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   hook("boot", () => setTimeout(revokeUnbought, 4000));
   hook("render", () => { if (cfg().earned) setTimeout(revokeUnbought, 2000); });
+  // once the page has settled after opening, it takes its default spot (the first placement can come before the page is laid out)
+  // (straight there, without walking: it's only just appeared)
+  hook("boot", () => { setTimeout(() => { if (!box || userHold || press || travelAnim || throwAnim) return; try { passCacheReset(); homeSig = ""; place(true); fitHitSoon(); } catch (e) { console.warn("companion", e); } }, 900); });
   hook("boot", () => { lastTab = ui.tab; refresh(0); BR.knownTasks = new Set(Object.keys(state.tasks || {})); BR.doneIds = new Set(Object.values(state.tasks || {}).filter(t => t && t.status === "done").map(t => t.id)); });
   hook("plan-changed", () => { curSig = ""; refresh(0); });
   hook("stats-focus", () => later(checkUnlocks, 2500));
