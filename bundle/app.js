@@ -63107,7 +63107,9 @@ var SBSC = (() => {
     return cache;
   }
   const invalidate = () => { cache = null; };
-  const spent = () => Object.values(sc().own || {}).reduce((n, v) => n + (Number(v) || 0), 0);
+  // Accessories taken out of the Wardrobe: whoever bought one gets what they paid back (it no longer counts as spent)
+  const RETIRED = new Set(["headphones"]);
+  const spent = () => Object.entries(sc().own || {}).reduce((n, [k, v]) => n + (RETIRED.has(k) ? 0 : Number(v) || 0), 0);
   const earned = fresh => { if (fresh) invalidate(); return totals().earned; };
   const balance = () => Math.max(0, earned() - spent());
   // Keep each kind's highest total in the synced settings, now and then (not on every card: a minute apart at most)
@@ -76278,7 +76280,7 @@ var COMP_ACC_MORE = K => {
     {id: "pearls", name: "Pearl Necklace", rarity: "rare", def: "#FFF8F0", art: hw => {
       const n = Math.max(8, Math.round(hw / 2.4));
       const pearl = ([x, y], r) => `<circle cx="${x}" cy="${y}" r="${r}" ${WF} ${OUT(1.1)}/><circle cx="${f(x - r * .35)}" cy="${f(y - r * .35)}" r="${f(r * .3)}" fill="#fff"/>`;
-      return `${along(hw, -2.5, 4.5, n, .88).map(p => pearl(p, 1.9)).join("")}${along(hw, 0, 7.6, n + 1, .84).map(p => pearl(p, 2.1)).join("")}<path d="M0 9.6Q-3.4 13.4 0 17Q3.4 13.4 0 9.6Z" fill="#FF7A9C" ${OUT(1.4)}/><path d="M-.9 12.2l.6 -1.2" stroke="#fff" stroke-width="1" stroke-linecap="round"/>`; }},
+      return `${along(hw, 0, 7.6, n + 1, .84).map(p => pearl(p, 2.1)).join("")}<path d="M0 9.6Q-3.4 13.4 0 17Q3.4 13.4 0 9.6Z" fill="#FF7A9C" ${OUT(1.4)}/><path d="M-.9 12.2l.6 -1.2" stroke="#fff" stroke-width="1" stroke-linecap="round"/>`; }},
     {id: "lei", name: "Flower Lei", rarity: "rare", def: "#FF7A9C", art: hw => {
       const n = Math.max(5, Math.round(hw / 5.2)), pts = along(hw, -1.5, 6, n, .86), lv = along(hw, -.5, 6.4, n - 1, .66);
       return `${lv.map(([x, y], i) => `<ellipse cx="${x}" cy="${f(y + 2.2)}" rx="3.2" ry="1.6" transform="rotate(${i % 2 ? 25 : -25} ${x} ${f(y + 2.2)})" fill="#7ED19B" ${OUT(1.1)}/>`).join("")}${pts.map(([x, y], i) => flower(x, y, 4, WF, i % 3 === 1 ? "#FF9A3C" : "#FFD35A")).join("")}`; }},
@@ -76286,9 +76288,6 @@ var COMP_ACC_MORE = K => {
       const e = f(hw + 1.5);
       return `<path d="M${-e} -4Q0 3 ${e} -4L${f(e + 1)} 4.6Q${f(hw * .45)} 6.8 0 14.5Q${f(-hw * .45)} 6.8 ${f(-e - 1)} 4.6Z" ${WF} ${OUT(2.2)}/><path d="M${f(e - 1.6)} 2.6Q${f(hw * .45)} 4.4 0 10.6Q${f(-hw * .45)} 4.4 ${f(-e + 1.6)} 2.6" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
         <path d="M0 13L-5.4 10.4L-5 16.4Z" fill="#E5484D" ${OUT(1.4)}/><path d="M0 13L5.4 10.4L5 16.4Z" fill="#E5484D" ${OUT(1.4)}/><path d="M-1 13.6L-3 20.4M1 13.6L3 20.4" stroke="#E5484D" stroke-width="2.4" stroke-linecap="round"/><circle cx="0" cy="13" r="2" fill="#E5484D" ${OUT(1.3)}/>`; }},
-    {id: "headphones", name: "Headphones", rarity: "rare", def: "#E5484D", art: hw => {
-      const c = f(Math.max(8, hw * .78));
-      return `${line2(`M${-c} 3Q0 ${f(16 + hw * .12)} ${c} 3`, 2.6, WS("#E5484D"))}${[-1, 1].map(s => `<g transform="translate(${f(s * c)} 2)"><ellipse rx="5.2" ry="6.6" ${WF} ${OUT(2)}/><ellipse cx="${f(-s * 1.4)}" rx="3" ry="4.6" fill="#3A3450"/><path d="M${f(s * 2.2)} -4.4q${f(s * 1.4)} 2 ${f(s * 1.2)} 4.4" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.3" stroke-linecap="round"/></g>`).join("")}`; }},
     {id: "ruff", name: "Ruffled Collar", rarity: "uncommon", def: "#FFF8F0", art: hw => {
       const n = Math.max(7, Math.round(hw * 2 / 5.2) + 1), pts = along(hw, -1, 4, n, .92);
       return `${pts.map(([x, y]) => `<ellipse cx="${x}" cy="${f(y + .6)}" rx="3.8" ry="5.2" ${WF} ${OUT(1.5)}/><path d="M${x} ${f(y - 2.6)}V${f(y + 3.4)}" stroke="#C9C3D6" stroke-width=".9" stroke-linecap="round"/>`).join("")}`; }},
