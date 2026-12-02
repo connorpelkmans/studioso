@@ -53,16 +53,16 @@ html,body{margin:0;background:#fff}
 const COMP = COMPJSON;
 const q = new URLSearchParams(location.search), N = +q.get('n') || 6, MODE = q.get('mode') || 'print', TILE = q.get('tile') || '1';
 document.documentElement.className = MODE;
-const SET = N === 6 ? [['plain-mochi', 'happy'], ['plain-packy'], ['plain-owl'], ['plain-inky'], ['plain-hilo'], ['plain-sum']] : [['plain-packy'], ['plain-mochi', 'happy'], ['plain-owl']];
+const SET = N === 6 ? [['plain-mochi', 'happy'], ['plain-packy'], ['plain-owl'], ['plain-inky'], ['plain-hilo'], ['plain-sum']] : [['plain-packy'], ['plain-mochi', 'happy'], ['plain-sum']];
 const H = N === 6 ? 1350 : 900, SIZE = 350;
 const SZ = {'plain-mochi': 364, 'plain-packy': 364, 'plain-owl': 357, 'plain-inky': 368, 'plain-hilo': 380, 'plain-sum': 405};
 const svg = (id, e, k) => { let s = COMP[id].svg.replace('data-m="neutral"', 'data-m="smile"'); if (e) s = s.replace('data-e="open"', `data-e="${e}"`); return s.replace(/(id="|url\(#|href="#)([^"\)]+)/g, (m, a, b) => a + b + '-t' + k); };
-const sheet = k => `<div class="sheet" style="height:${H}px;${N === 3 ? 'padding-top:44px;padding-bottom:40px' : ''}">
+const sheet = k => `<div class="sheet" style="height:${H}px;width:${N === 3 ? 1040 : 975}px;${N === 3 ? 'padding-top:44px;padding-bottom:40px' : ''}">
   <div class="stk"><div class="badge"><img src="ROOT/build-resources/brand/studyboard-logo-white.png"><div class="tag">Plan Your Semester</div></div></div>
-  <div class="grid">${SET.map(([id, e], i) => { const z = SZ[id] || SIZE, mx = -(z - SIZE) / 2 - 22, my = -(z - SIZE) / 2 - 2; return `<div class="stk" style="margin:${my}px ${mx}px"><div class="cp" style="width:${z}px;height:${z}px">${svg(id, e, k)}</div></div>`; }).join('')}</div>
+  <div class="grid">${SET.map(([id, e], i) => { const z = SZ[id] || SIZE, mx = -(z - SIZE) / 2 - (N === 3 ? 12 : 22), my = -(z - SIZE) / 2 - 2; return `<div class="stk" style="margin:${my}px ${mx}px"><div class="cp" style="width:${z}px;height:${z}px">${svg(id, e, k)}</div></div>`; }).join('')}</div>
   <div class="url">studyboardapp.com</div></div>`;
-// a Print Then Cut page holds 6.5 x 9 in: 2 x 2 of the 6-companion sheet, 2 x 3 of the 3-companion sheet
-const cols = TILE === 'page' ? 2 : 1, rows = TILE === 'page' ? (N === 6 ? 2 : 3) : 1;
-document.getElementById('root').innerHTML = `<div class="page" id="page" style="grid-template-columns:repeat(${cols},975px)">${Array.from({length: cols * rows}, (_, k) => sheet(k)).join('')}</div>`;
+// the trio sheet is drawn at the 1-inch layout and rendered 1.48x bigger (1.5 in stickers), so 2 fit on a page
+const cols = TILE === 'page' && N === 6 ? 2 : 1, rows = TILE === 'page' ? 2 : 1;
+document.getElementById('root').innerHTML = `<div class="page" id="page" style="grid-template-columns:repeat(${cols},max-content)">${Array.from({length: cols * rows}, (_, k) => sheet(k)).join('')}</div>`;
 window.READY = document.fonts.ready.then(() => Promise.all([...document.images].map(i => i.decode().catch(() => {}))));
 </script></body></html>

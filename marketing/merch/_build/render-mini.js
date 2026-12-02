@@ -1,4 +1,4 @@
-// Smaller Cricut sheets: logo + 6 companions (3.25 x 4.5 in, 4 per page) and logo + 3 companions (3.25 x 3 in, 6 per page)
+// Smaller Cricut sheets: logo + 6 companions (1 in stickers, 3.25 x 4.5 in, 4 per page) and logo + Packy, Mochi, Sum (1.5 in stickers, 4.79 x 4.43 in, 2 per page)
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path'), {execFileSync} = require('child_process');
 const ROOT = path.resolve(__dirname, '../../..'), OUT = path.resolve(__dirname, '../cricut-mini');
 fs.mkdirSync(OUT, {recursive: true});
@@ -13,13 +13,13 @@ const tmp = path.join(__dirname, '.mini.built.html'); fs.writeFileSync(tmp, html
     await p.locator('#page').screenshot({path: file}); await p.close();
   };
   for (const n of [6, 3]) {
-    const tag = n === 6 ? 'logo-6-companions' : 'logo-3-companions';
-    await shot(`n=${n}&mode=print&tile=page`, path.join(OUT, `${tag}-PRINT.png`));
+    const tag = n === 6 ? 'logo-6-companions' : 'logo-mochi-packy-sum', X = n === 6 ? 1 : 1.475;
+    await shot(`n=${n}&mode=print&tile=page`, path.join(OUT, `${tag}-PRINT.png`), X);
     const mask = path.join(__dirname, `.mask-${n}.png`);
-    await shot(`n=${n}&mode=mask&tile=page`, mask);
+    await shot(`n=${n}&mode=mask&tile=page`, mask, X);
     execFileSync('python3', ['-I', path.join(__dirname, 'trace.py'), mask, path.join(OUT, `${tag}-CUT.svg`)], {stdio: 'inherit'});
     fs.unlinkSync(mask);
-    await shot(`n=${n}&mode=mock&tile=1`, path.join(OUT, `${tag}-preview.png`), .6);
+    await shot(`n=${n}&mode=mock&tile=1`, path.join(OUT, `${tag}-preview.png`), .6 * X);
   }
   await b.close(); fs.unlinkSync(tmp);
 })();

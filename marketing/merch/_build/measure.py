@@ -1,6 +1,6 @@
 """Reports sticker sizes on the first sheet of each cut file, the gaps between cut lines and the margin to the sheet edge."""
 import re, sys
-for tag, W, H in [('logo-6-companions', 975, 1350), ('logo-3-companions', 975, 900)]:
+for tag, W, H in [('logo-6-companions', 975, 1350), ('logo-mochi-packy-sum', 1534, 1328)]:
     s = open(f'../cricut-mini/{tag}-CUT.svg').read(); boxes = []
     for p in re.findall(r'<path d="([^"]+)"', s):
         pts = [tuple(map(float, q.split())) for q in re.findall(r'[\d.]+ [\d.]+', p)]
