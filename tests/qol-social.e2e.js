@@ -142,8 +142,8 @@ async function shop(w, dark){
   await page.keyboard.press("Escape");
 
   await page.evaluate(() => SBCOMP.open()); await page.waitForSelector("dialog[open] .cp-tile");
-  const tile = await page.evaluate(() => { const t = document.querySelector('dialog[open] .cp-tile[data-id="plain-hilo"]'); return t ? {bar: !!t.querySelector(".cp-earn-bar[role=progressbar]"), free: !!t.querySelector(".free-badge"), lock: /🔒/.test(t.textContent), pro: (t.querySelector(".cp-earn-pro") || {}).textContent || "", btn: !!t.querySelector(".btn[data-act=comp-pick]")} : null; });
-  ok(tile && tile.bar && !tile.free && !tile.lock && !tile.btn && /Or Get It With Pro/.test(tile.pro), tag + " an earnable companion shows one message with progress, and Pro as a link: " + JSON.stringify(tile));
+  const tile = await page.evaluate(() => { const t = document.querySelector('dialog[open] .cp-tile[data-id="plain-hilo"]'); return t ? {price: (t.querySelector(".cp-earn") || {}).textContent || "", buy: !!t.querySelector(".btn[data-act=comp-buy-c]"), free: !!t.querySelector(".free-badge"), lock: /🔒/.test(t.textContent), owned: !!(window.SBSC && SBSC.owns("plain-hilo"))} : null; });
+  ok(tile && (tile.owned || (/200 credits/.test(tile.price) && tile.buy && !tile.free && !tile.lock)), tag + " a companion bought with credits shows its price and a Buy button: " + JSON.stringify(tile));
   await shot(page, `comp-tiles-${w}${dark ? "-dark" : ""}`);
   await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   await page.evaluate(() => { const b = document.querySelector('[data-tab="companion"]'); if (b) b.click(); }); await page.waitForTimeout(400);
