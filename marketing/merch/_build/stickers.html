@@ -1,0 +1,67 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Lexend;font-weight:800;src:url(ROOT/website/assets/fonts/lexend-latin-800-normal.woff2)}
+@font-face{font-family:Lexend;font-weight:700;src:url(ROOT/website/assets/fonts/lexend-latin-700-normal.woff2)}
+COMPCSS
+html,body{margin:0;background:transparent}
+body.mock{background:#E9EDF3}
+.cp-svg{width:100%;height:100%;overflow:visible;display:block}
+/* 4 x 6 in sheet at 300 px/in */
+.sheet{position:relative;width:1200px;height:1800px;box-sizing:border-box;padding:70px 60px;display:flex;flex-direction:column;align-items:center}
+.mock .sheet{background:#fff;border-radius:18px;box-shadow:0 20px 50px rgba(14,42,86,.18),0 2px 6px rgba(14,42,86,.1)}
+.stk{filter:url(#die)}
+.mock .stk{filter:url(#dieMock)}
+.badge{background:#0E2A56;border-radius:44px;padding:44px 56px 40px;display:flex;flex-direction:column;align-items:center}
+.badge img{width:820px;display:block}
+.badge .tag{font-family:Lexend;font-weight:800;text-transform:uppercase;letter-spacing:.3em;padding-left:.3em;font-size:40px;color:#FFE45C;margin-top:26px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:56px 10px;margin-top:66px;width:100%}
+.cell{display:flex;flex-direction:column;align-items:center}
+.cp{width:318px;height:318px;position:relative}
+.cp svg{position:absolute;inset:0}
+.name{margin-top:-6px;font-family:Lexend;font-weight:800;font-size:34px;letter-spacing:.06em;color:#fff;background:#0E2A56;padding:8px 26px 10px;border-radius:999px}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:44px 40px;margin-top:84px;width:1000px}
+.chip{font-family:Lexend;font-weight:800;font-size:40px;letter-spacing:.04em;padding:14px 34px 16px;border-radius:999px}
+.foot{margin-top:auto;font-family:Lexend;font-weight:700;font-size:28px;letter-spacing:.22em;text-transform:uppercase;color:#5A6A86}
+/* Cricut Print Then Cut page: 6.75 x 9.25 in, rendered at 1.6875x for 300 dpi */
+.cricut .sheet{height:1644px;padding:34px 40px}
+.cricut .grid{margin-top:50px;gap:38px 10px}
+.cricut .chips{margin-top:52px;width:1080px;gap:40px 36px}
+.single .stk{transform:none!important}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <!-- white die-cut border; the printer cuts around the outside of it -->
+  <filter id="die" x="-40%" y="-80%" width="180%" height="260%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="16" result="d"/>
+    <feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="w"/>
+    <feMerge><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <!-- preview only: the same border plus a faint cut line and a shadow -->
+  <filter id="dieMock" x="-40%" y="-80%" width="180%" height="260%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="16" result="d"/>
+    <feMorphology in="SourceAlpha" operator="dilate" radius="18" result="d2"/>
+    <feFlood flood-color="#C9D2E0"/><feComposite in2="d2" operator="in" result="cut"/>
+    <feGaussianBlur in="d2" stdDeviation="6" result="b"/><feOffset in="b" dy="5" result="bo"/>
+    <feFlood flood-color="#0E2A56" flood-opacity=".16"/><feComposite in2="bo" operator="in" result="sh"/>
+    <feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="w"/>
+    <feMerge><feMergeNode in="sh"/><feMergeNode in="cut"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs></svg>
+<div id="root"></div>
+<script>
+const COMP = COMPJSON;
+const SIX = [['plain-mochi', 'Mochi', 'happy'], ['plain-packy', 'Packy'], ['plain-owl', 'Hoot'], ['plain-inky', 'Inky'], ['plain-hilo', 'Hilo'], ['plain-sum', 'Sum']];
+const MODE = new URLSearchParams(location.search).get('mode') || 'mock';
+const mock = MODE === 'mock', cricut = MODE === 'cricut' || MODE === 'single';
+if (cricut) document.documentElement.classList.add('cricut');
+if (MODE === 'single') document.documentElement.classList.add('single');
+if (mock) document.body.className = 'mock';
+const svg = (id, e) => { let s = COMP[id].svg.replace('data-m="neutral"', 'data-m="smile"'); return e ? s.replace('data-e="open"', `data-e="${e}"`) : s; };
+document.getElementById('root').innerHTML = `${mock ? '<div style="padding:80px">' : ''}<div class="sheet" id="sheet">
+  <div class="stk"><div class="badge"><img src="ROOT/build-resources/brand/studyboard-logo-white.png"><div class="tag">Plan Your Semester</div></div></div>
+  <div class="grid">${SIX.map(([id, n, e], i) => `<div class="cell"><div class="stk cell" style="transform:rotate(${[-4, 3, -2, 2, -3, 4][i]}deg)"><div class="cp">${svg(id, e)}</div><div class="name">${n}</div></div></div>`).join('')}</div>
+  <div class="chips">${[['To do', '#1F6FEB', '#fff'], ['Due Fri', '#E4513B', '#fff'], ['Exam prep', '#7A4FD6', '#fff'], ['Done \u2713', '#FFE45C', '#0E2A56'], ['Study time', '#1E9E74', '#fff']].concat(cricut ? [['studyboardapp.com', '#0E2A56', '#fff']] : []).map(([t, bg, c], i) => `<div class="stk" style="transform:rotate(${[-3, 2, -2, 3, -1][i]}deg)"><div class="chip" style="background:${bg};color:${c}">${t}</div></div>`).join('')}</div>
+  ${cricut ? '' : '<div class="foot">studyboardapp.com</div>'}
+</div>${mock ? '</div>' : ''}`;
+window.READY = document.fonts.ready.then(() => Promise.all([...document.images].map(i => i.decode().catch(() => {}))));
+</script></body></html>

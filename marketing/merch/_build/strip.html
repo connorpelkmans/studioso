@@ -1,0 +1,69 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Lexend;font-weight:700;src:url(ROOT/website/assets/fonts/lexend-latin-700-normal.woff2)}
+COMPCSS
+html,body{margin:0;background:#fff}
+.cp-svg{width:100%;height:100%;overflow:visible;display:block}
+/* 1 CSS px = 1 print px at 300 dpi. Page = Print Then Cut's largest area, 6.75 x 9.25 in, holding 2 sheets of 3.375 x 9.25 in */
+.page{position:relative;width:2025px;height:2775px;background:#fff;display:flex}
+.sheet{position:relative;width:1012.5px;height:2775px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:34px 0 30px;outline:2px solid #DCE2EC;outline-offset:-1px}
+.head{display:flex;flex-direction:column;align-items:center}
+.logo{width:880px;display:block}
+.tag{font-family:Lexend;font-weight:700;font-size:34px;letter-spacing:.3em;padding-left:.3em;text-transform:uppercase;color:#1F6FEB;margin-top:14px;white-space:nowrap}
+.stk{filter:url(#die)}
+.cp{position:relative}
+.cp svg{position:absolute;inset:0}
+.url{font-family:Lexend;font-weight:700;font-size:46px;letter-spacing:.16em;color:#0E2A56;text-transform:uppercase}
+.mask .stk{filter:url(#maskf)}
+.mask .url,.mask .head{visibility:hidden}
+.mask .sheet{outline:none}
+.mock body{background:#E9EDF3}
+.mock .page{transform:scale(.42);transform-origin:0 0;margin:30px;gap:60px;background:none;width:max-content}
+.mock .sheet{flex-shrink:0}
+.mock .sheet{background:#fff;outline:none;border-radius:20px;box-shadow:0 24px 60px rgba(14,42,86,.2)}
+.mock .stk{filter:url(#dieMock)}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <filter id="die" x="-40%" y="-40%" width="180%" height="180%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="34" result="d"/>
+    <feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="w"/>
+    <feMerge><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="maskf" x="-40%" y="-40%" width="180%" height="180%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="27" result="d"/>
+    <feFlood flood-color="#000"/><feComposite in2="d" operator="in"/>
+  </filter>
+  <filter id="dieMock" x="-40%" y="-40%" width="180%" height="180%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="34" result="d"/>
+    <feMorphology in="SourceAlpha" operator="dilate" radius="38" result="d2"/>
+    <feFlood flood-color="#C9D2E0"/><feComposite in2="d2" operator="in" result="cut"/>
+    <feGaussianBlur in="d2" stdDeviation="8" result="b"/><feOffset in="b" dy="6" result="bo"/>
+    <feFlood flood-color="#0E2A56" flood-opacity=".16"/><feComposite in2="bo" operator="in" result="sh"/>
+    <feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="w"/>
+    <feMerge><feMergeNode in="sh"/><feMergeNode in="cut"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs></svg>
+<div id="root"></div>
+<script>
+const COMP = COMPJSON;
+const MODE = new URLSearchParams(location.search).get('mode') || 'print';
+document.documentElement.className = MODE;
+// frame size for a 2.5 in tall cut, the empty space above/below the art inside that frame, and a nudge to centre the art
+const BOX = {'plain-mochi': [895, 68], 'plain-packy': [910, 76], 'plain-sum': [1022, 140]};
+const DY = {'plain-sum': -83, 'plain-packy': 7};
+// even out the space between the cut lines, the tagline and studyboardapp.com
+const SHIFT = {'plain-mochi': -46, 'plain-packy': -39, 'plain-sum': -32};
+let n = 0;
+const comp = id => {
+  const [z, py] = BOX[id], k = n++;
+  let s = COMP[id].svg.replace('data-m="neutral"', 'data-m="smile"'); if (id === 'plain-mochi') s = s.replace('data-e="open"', 'data-e="happy"');
+  s = s.replace(/(id="|url\(#|href="#)([^"\)]+)/g, (m, a, b) => a + b + '-s' + k);
+  return `<div class="stk" style="margin:${-py}px ${-(z - 900) / 2}px;transform:translateY(${SHIFT[id]}px)"><div class="cp" style="width:${z}px;height:${z}px;transform:translateY(${DY[id] || 0}px)">${s}</div></div>`;
+};
+const sheet = () => `<div class="sheet"><div class="head"><img class="logo" src="ROOT/build-resources/brand/studyboard-logo-navy.png"><div class="tag">Plan Your Semester</div></div>
+  ${comp('plain-mochi')}${comp('plain-packy')}${comp('plain-sum')}
+  <div class="url">studyboardapp.com</div></div>`;
+document.getElementById('root').innerHTML = `<div class="page" id="page">${sheet()}${sheet()}</div>`;
+window.READY = document.fonts.ready.then(() => Promise.all([...document.images].map(i => i.decode().catch(() => {}))));
+</script></body></html>
