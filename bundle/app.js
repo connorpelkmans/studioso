@@ -63010,12 +63010,16 @@ var SBSC = (() => {
   const QUIZ_PASS = 5, QUIZ_PERFECT = 5, QUIZ_TRIES_A_DAY = 3;
   // Presentations: 3 for each slide inside its time, +20 when the whole run lands on target, +30 more the first time it does; 2 runs a day each
   const PRES_SLIDE = 3, PRES_WHOLE = 20, PRES_MASTER = 30, PRES_RUNS_A_DAY = 2;
+  // Learn: 1 for each card learned (up to 100 a day); Match: 1 for each pair, +5 for a new best time (up to 5 games a day)
+  const LEARN_A_DAY = 100, MATCH_BEST = 5, MATCH_GAMES_A_DAY = 5;
   // In the order the Wardrobe lists them: [key, name, how it's earned]
   const KINDS = [
     ["focus", "Focus Time", "1 credit for every 2 minutes on the focus timer (up to 3 hours a day)"],
     ["cards", "Flashcards", "1 credit for every card you review (up to 150 a day)"],
     ["quiz", "Practice Quizzes", "1 credit for each right answer, +5 for passing (70% or more), +5 more for a perfect score"],
     ["task", "Tasks", "By how big the task is: an exam 40, a project 30, a quiz 20, an assignment or lab 12, a reading 6 (up to 8 tasks a day)"],
+    ["learn", "Learn", `1 credit for every card you learn (up to ${LEARN_A_DAY} a day)`],
+    ["match", "Match", `1 credit for every pair, +${MATCH_BEST} for a new best time (up to ${MATCH_GAMES_A_DAY} games a day)`],
     ["pres", "Presentations", `${PRES_SLIDE} for each slide inside its time, +${PRES_WHOLE} when the whole talk is on target, +${PRES_MASTER} more the first time`]
   ];
   // Worked out from saved work (focus minutes, cards reviewed, finished tasks); quizzes and presentation runs are written down as they end
@@ -63102,6 +63106,8 @@ var SBSC = (() => {
     DERIVED.forEach(k => { by[k] = Math.max(Number(hw[k]) || 0, cur[k] || 0); });
     by.quiz = (sc().qbase != null ? Number(sc().qbase) || 0 : Math.max(Number(hw.quiz) || 0, savedQuizPts())) + evSum("quiz");
     by.pres = evSum("pres");
+    by.learn = evSum("learn");
+    by.match = evSum("match");
     by.chest = evSum("chest");
     by.spin = evSum("spin");
     by.cards = cardsTotal();
@@ -63724,6 +63730,27 @@ var SBSC = (() => {
     reward({kind: "cards", sfx: good ? 2 : 1, kick: good ? "Great Session!" : "Study Session Done", title: `${n} card${n === 1 ? "" : "s"} reviewed`, showZero: true,
       lines: [{t: `You studied ${n} flashcard${n === 1 ? "" : "s"}`, n: 0, fill: n + 1, s: today > CARDS_A_DAY ? `Only ${CARDS_A_DAY} cards a day earn credits, and you've reviewed ${today.toLocaleString()} today. Great work!` : ""}]});
   }
+  /* Learn (97-learn.js): every card learned in a finished Learn session. With Count toward review ticked its cards were already
+     rated, so they earned as card reviews: that's what its screen shows, rather than paying for them twice */
+  function learnDone(n, deckId, counted){
+    n = Math.max(0, Math.round(Number(n) || 0)); if (!n) return;
+    if (counted) { cardsDone(n, true); return; }
+    const ev = sc().ev || {}, day = todayISO(), had = Object.keys(ev).filter(k => k.indexOf(`learn:${day}:`) === 0).reduce((a, k) => a + (Number(ev[k]) || 0), 0);
+    const pts = Math.max(0, Math.min(n, LEARN_A_DAY - had));
+    if (pts) { setSc({ev: {[`learn:${day}:${String(deckId || "x").replace(/:/g, "_")}:${uid()}`]: pts}}); invalidate(); }
+    reward({kind: "learn", sfx: 2, kick: "Learn Session Done", title: `${n} card${n === 1 ? "" : "s"} learned`, showZero: true,
+      lines: [pts ? {t: `You learned ${n} card${n === 1 ? "" : "s"}`, n: pts} : {t: "No credits this time", n: 0, s: `Learn has earned its ${LEARN_A_DAY} credits for today. Great work!`}]});
+  }
+  // Match (97-match.js): every pair in a finished game, and a bit more for a new best time
+  function matchDone(pairs, deckId, better){
+    pairs = Math.max(0, Math.round(Number(pairs) || 0)); if (!pairs) return;
+    const ev = sc().ev || {}, day = todayISO(), games = Object.keys(ev).filter(k => k.indexOf(`match:${day}:`) === 0).length;
+    const lines = games >= MATCH_GAMES_A_DAY ? [{t: "No credits this time", n: 0, s: `Match has earned credits ${MATCH_GAMES_A_DAY} times today. Come back tomorrow!`}]
+      : [{t: `You matched ${pairs} pair${pairs === 1 ? "" : "s"}`, n: pairs}].concat(better ? [{t: "For a new best time", n: MATCH_BEST}] : []);
+    const pts = lines.reduce((a, l) => a + l.n, 0);
+    if (pts) { setSc({ev: {[`match:${day}:${String(deckId || "x").replace(/:/g, "_")}:${uid()}`]: pts}}); invalidate(); }
+    reward({kind: "match", sfx: better ? 2 : 1, kick: better ? "New Best Time!" : "Match Done", title: "Match", lines, showZero: true});
+  }
   // A quiz (a deck quiz or an AI practice quiz): written down once, then its screen
   // o.early: quit part way (o.of questions in all): a credit for each right answer so far, no pass or perfect bonus, and the attempt
   // isn't in the deck's saved results
@@ -63854,7 +63881,7 @@ var SBSC = (() => {
   }
 
   return {xr: id => { const t = state.tasks[id]; return t ? examReadiness(t) : null; }, prep: id => { const t = state.tasks[id]; return t && window.SBPREP ? SBPREP.pct(t) : null; }, readyNow, readySet, readyBase: () => Object.assign({}, readyBase || {}), fxOn, chime, FX_KEY, balance, earned, spent, owns, buy, grant, checkGrades: () => { gradesReady = true; checkGrades(); }, checkPro: () => { gradesReady = true; checkPro(); }, proSpinHtml, spinPro, welcomeSpin, planTest: o => { if (window.__SB_TEST) planTest = o || null; }, spinQueue: () => spinQueue().map(x => Object.assign({}, x)), spinSoon, spinsLeftThisWeek, rollChest, chestSvg, pendingChests: () => pending().map(c => Object.assign({}, c)), openLeftovers, liveHtml, focusLive, cardsLeftToday, quizTriesLeft, presRunsLeft, presSlideOk, QUIZ_PASS: () => QUIZ_PASS, PRES_SLIDE: () => PRES_SLIDE, PRES_WHOLE: () => PRES_WHOLE, totals: () => { const t = totals(); return {by: Object.assign({}, t.by), earned: t.earned, spent: spent(), balance: balance()}; },
-    kinds: () => KINDS.map(k => k.slice()), coin, coinSrc: () => COIN_SRC, pill, howHtml, paintPills, pop, reward, cardsDone, quizDone,
+    kinds: () => KINDS.map(k => k.slice()), coin, coinSrc: () => COIN_SRC, pill, howHtml, paintPills, pop, reward, cardsDone, quizDone, learnDone, matchDone,
     // For tests: count again now
     refresh: () => { invalidate(); notice(); }};
 })();
@@ -77143,7 +77170,9 @@ var COMP_ACC_MORE = K => {
   const themeKey = id => REG[id] ? id : photoSet(id) ? id : "plain";
   const setOf = id => { const base = photoSet(id) || (REG[themeKey(id)] || REG.plain || {list: []}).list; return extrasOn() ? base.concat(EXTRA) : base; };
   const compTier = c => itemTier("comp", c.id);
-  // The plain set
+  // The plain set: Hilo, Sum and Packy are bought with Studyboard Credits (98-0study-credits.js), and kept for good once bought
+  const COMP_PRICE = {"plain-hilo": 200, "plain-sum": 400, "plain-packy": 600};
+  // They used to unlock by studying (or with Pro): whoever had already unlocked one keeps it (compGrandfather, below)
   const EARN = {
     "plain-hilo": {n: 5, have: () => hours(), how: "Focus 5 hours", left: v => v < 1 ? Math.max(1, Math.round(v * 60)) + " min" : (Math.ceil(v * 10) / 10) + " h"},
     "plain-sum": {n: 20, have: () => earnedCounts().q, how: "Pass 20 quizzes (5+ questions, 80%+)", left: v => Math.ceil(v) + (Math.ceil(v) === 1 ? " quiz" : " quizzes")},
@@ -77157,7 +77186,19 @@ var COMP_ACC_MORE = K => {
     return {q: Math.max(Number(e.q) || 0, q), c: Math.max(Number(e.c) || 0, c)};
   }
   const SET_ORDER = ["plain-mochi", "plain-inky", "plain-owl", "plain-hilo", "plain-sum", "plain-packy"];
-  const focusLeft = c => !c || !(c.id in EARN) || pro() ? 0 : Math.max(0, EARN[c.id].n - EARN[c.id].have());
+  // its price while it isn't bought yet (0 once it's yours)
+  const focusLeft = c => !c || !(c.id in COMP_PRICE) || (SC() && SC().owns(c.id)) ? 0 : COMP_PRICE[c.id];
+  /* Grandfathering, once: a plain companion already unlocked the old way (its study goal reached, or with Pro) becomes owned for good,
+     at no cost. Waits until the plan is known (so Pro counts), then notes it's done (comp.buyFrom); a sync that brings in older
+     settings without the note runs it again with the fuller data */
+  function compGrandfather(){
+    try {
+      if (cfg().buyFrom || !SC()) return;
+      const settled = typeof PLAN === "undefined" || !PLAN || typeof PLAN.settled !== "function" || PLAN.settled();
+      Object.keys(COMP_PRICE).forEach(id => { const e = EARN[id]; if ((settled && pro()) || (e && e.have() >= e.n)) SC().grant(id); });
+      if (settled) setCfg({buyFrom: Date.now()});
+    } catch (e) { console.warn("companion: grandfather", e); }
+  }
   const canComp = c => !!c && owns("comp", c.id) && !focusLeft(c);
   const canSlot = slot => canComp(setOf(skinId())[slot]);
   // APPLY-time gate
@@ -79514,6 +79555,17 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     } catch (e) { console.warn("companion: revoke", e); }
   }
   hook("boot", () => setTimeout(revokeUnbought, 4000));
+  hook("boot", () => setTimeout(compGrandfather, 3000));
+  hook("render", () => { if (!cfg().buyFrom) setTimeout(compGrandfather, 2500); });
+  // Buying Hilo, Sum or Packy: paid in credits, then it's your companion straight away
+  function compBuy(id){
+    const c = BYID[id], price = COMP_PRICE[id]; if (!c || !price || !SC()) return;
+    if (!SC().owns(id) && !SC().buy(id, price)) { toast(`${c.name} costs ${creditsTxt(price)}. You have ${creditsTxt(credits())}: keep studying to earn the rest!`); return; }
+    const slot = setOf(skinId()).findIndex(x => x.id === id);
+    if (slot >= 0) setCfg({pick: {[themeKey(skinId())]: slot}, on: true});
+    curSig = ""; build(); try { refreshPicker(); } catch (e) {}
+    sbHaptic("success", {force: true}); sfxPlay("buy"); toast(`${c.name} is yours!`);
+  }
   hook("render", () => { if (cfg().earned) setTimeout(revokeUnbought, 2000); });
   // once the page has settled after opening, it takes its default spot (the first placement can come before the page is laid out)
   // (straight there, without walking: it's only just appeared)
@@ -79802,7 +79854,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         ${previewHtml(x, on ? wearOf(x) : "", 92)}
         <div class="cp-tile-t"><b>${esc(on ? nameOf(x) : ownName(x.id) || x.name)}</b>${x.theme === "extra" || earn || (pro() && !tagPro()) ? "" : compTier(x) === "pro" ? PRO_BADGE : FREE_BADGE}</div>
         <p class="cp-bio">${esc(x.bio || "")}</p>
-        ${earn ? (pct => `<span class="cp-earn">${esc(EARN[x.id].how)} to unlock</span><span class="cp-earn-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Progress to unlock ${esc(x.name)}"><i style="width:${pct}%"></i></span><span class="mini">${esc(EARN[x.id].left(left))} to go</span><button type="button" class="link-btn cp-earn-pro" data-act="comp-pick" data-slot="${i}">Or Get It With Pro</button>`)(Math.max(0, Math.min(99, Math.floor((1 - left / EARN[x.id].n) * 100))))
+        ${earn ? `<span class="cp-earn">${coinHtml(16)} ${esc(creditsTxt(left))}</span><button type="button" class="btn small primary" data-act="comp-buy-c" data-id="${esc(x.id)}"${credits() >= left ? "" : ` aria-disabled="true"`}>Buy</button>${credits() >= left ? "" : `<span class="mini">${esc(creditsTxt(left - credits()))} to go</span>`}`
           : locked ? `<button type="button" class="btn small" data-act="comp-pick" data-slot="${i}">🔒 Go Pro</button>` : on ? `<span class="cp-chosen shop-inuse" role="status">✓ In Use</span>` : `<button type="button" class="btn small primary" data-act="comp-pick" data-slot="${i}">Use</button>`}
       </div>`;
     }).join("");
@@ -79971,7 +80023,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const slot = Number(el.dataset.slot) || 0;
       const pickC = setOf(skinId())[slot];
       if (!pickC) return true;
-      if (!canComp(pickC)) { if (focusLeft(pickC) && owns("comp", pickC.id) && typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(`${pickC.name} unlocks when you ${EARN[pickC.id].how.replace(/^./, ch => ch.toLowerCase())}, or right away with Studyboard Pro.`); else shopUnlock("comp", pickC.id); return true; }
+      if (!canComp(pickC)) { if (focusLeft(pickC) && owns("comp", pickC.id)) { compBuy(pickC.id); return true; } else shopUnlock("comp", pickC.id); return true; }
       setCfg({pick: {[themeKey(skinId())]: slot}, on: true});
       curSig = ""; build(); refreshPicker();
       later(() => { if (act) { act.eyes("happy"); act.motion("hop"); spawnFx("heart", 2); later(() => act && act.eyes("open"), 1400); } }, 300);
@@ -79985,6 +80037,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       if (id && next.includes(id) && act) { act.motion("bounce"); spawnFx("sparkle", 2); }
       return true;
     }
+    if (a === "comp-buy-c") { compBuy(el.dataset.id); return true; }
     if (a === "comp-buy") { buyNow(ACC.find(x => x.id === el.dataset.acc), el); return true; }
     if (a === "comp-buy-back") { const b = buyBack; buyBack = ""; if (b === "picker") openPicker(); else if (b === "shop") styleShop("companions"); else if (dlg.open) dlg.close(); return true; }
     if (a === "comp-pat") {
@@ -99134,6 +99187,8 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     // a new best time gets the bigger stinger
     try { if (window.SBSFX) SBSFX.play("reward", {level: rec.better && !rec.first ? 2 : 1}); } catch (e) {}
     if (rec.better && !rec.first) fire("good-moment", "match");
+    // credits for the pairs (98-0study-credits.js): their screen follows once the result is closed
+    try { if (window.SBSC && SBSC.matchDone) { const n = R.pairs || (R.cards && R.cards.length) || 0, id = R.src.deckId, b = rec.better && !rec.first; const go = () => setTimeout(() => SBSC.matchDone(n, id, b), 250); if (dlg.open) dlg.addEventListener("close", go, {once: true}); else go(); } } catch (e) {}
     setTimeout(() => { if (R && R.done && dlg.open && dlg.querySelector("[data-mt-play]")) result(); }, still() ? 0 : 360);
   }
   function result(){
@@ -99582,6 +99637,8 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
       <p class="mini lr-sched">${S.count ? `Counted toward review: ${pl(sm.total, "card")} moved along your review schedule.` : "Your review schedule wasn't changed. Tick Count toward review next time to move these cards along it."}</p>`,
       `<span class="spacer"></span><button type="button" class="btn" data-act="lrn-again">Learn Again</button><button type="button" class="btn primary" data-act="close" id="lrDone">Done</button>`));
     sayIt(`Done. You know all ${pl(sm.total, "card")}. ${sm.first} of ${sm.total} right first time.`);
+    // credits for the cards learned (98-0study-credits.js): their screen follows once this one is closed
+    try { if (window.SBSC && SBSC.learnDone && !R.credited) { R.credited = true; const n = sm.total, id = R.deckId, counted = !!S.count; dlg.addEventListener("close", () => setTimeout(() => SBSC.learnDone(n, id, counted), 250), {once: true}); } } catch (e) {}
     const b = $("#lrDone"); if (b && wide()) b.focus({preventScroll: true});
   }
   function submit(){ const i = $("#lrIn"); if (!i) return; if (!i.value.trim()) { i.focus(); sayIt("Type an answer first, or choose Don't Know."); return; } answer({text: i.value}); }
