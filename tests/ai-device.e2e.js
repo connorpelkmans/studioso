@@ -56,7 +56,7 @@ function fakeChrome(opts){
     const ctx = await b.newContext({viewport: {width: 1100, height: 900}, serviceWorkers: "block"}), net = [];
     await ctx.route(/generativelanguage\.googleapis\.com|anthropic|openai/, r => { net.push(r.request().url()); r.abort(); });
     await ctx.addInitScript(([o, fake]) => { window.__SB_TEST = true; window.__SB_DEV16 = true; if (o.optIn) window.__SB_DEVICE_AI_TEST = true; (0, eval)(`(${fake})`)(o);
-      localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.8"}));
+      localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
       localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, tasks: [], files: [], notes: [], events: [], decks: [], settings: {}, courses: [{id: "c1", name: "Biology", code: "BIO 110", color: "#3B6FE0"}]}));
       if (o.had) localStorage.setItem("studyboard:devAIHad", "2026-11-01");
       if (o.key) { localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } },
@@ -171,7 +171,7 @@ function fakeChrome(opts){
       const plugin = {availability: async () => ({status: "available", contextSize: 4096, images: false}),
         generate: async o => { log.calls.push(o); if (full && o.prompt.length > 3000) { full = false; throw Object.assign(new Error("context"), {code: "context"}); } return {json: JSON.stringify({answer: "from Apple", n: o.prompt.length})}; }};
       window.Capacitor = {isNativePlatform: () => true, getPlatform: () => "ios", isPluginAvailable: n => n === "StudyboardOnDeviceAI", Plugins: {StudyboardOnDeviceAI: plugin}, registerPlugin: () => ({})};
-      localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.8"})); });
+      localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"})); });
     const p = await ctx.newPage(); const errs = []; p.on("pageerror", e => errs.push(e.message));
     await p.goto(`http://127.0.0.1:${port}/index.html`); await p.waitForFunction(() => window.__sbDevAI, null, {timeout: 20000}); await p.waitForTimeout(500);
     const c = await p.evaluate(() => { const c = window.__sbDevAI.cfg(); return c.provider + "/" + c.model; });
