@@ -76107,7 +76107,7 @@ var COMP_ACC_MORE = K => {
       `<path d="M-16 -1L0 -22L16 -1Z" ${WF} ${OUT(2.2)}/><path d="M-7.5 -7h5.5M-5.5 -11h8M-2.5 -15h4M1.5 -7h6" stroke="#8C87A8" stroke-width="1.2" stroke-linecap="round"/><path d="M0 -22L-3.5 -1" stroke="${INK}" stroke-opacity=".18" stroke-width="1.4"/>
       <path d="M-18 -3H18L17 4.5H-17Z" ${WF} ${OUT(2.2)}/><path d="M-18 -3H18L17 4.5H-17Z" fill="${INK}" opacity=".08"/><path d="M-13 .6h6M-4 .6h9M9 .6h4" stroke="#8C87A8" stroke-width="1.1" stroke-linecap="round"/>`},
     // Rare
-    {id: "tophat", name: "Top Hat", rarity: "rare", def: "#3A3450", icon: [12, .85], art: () =>
+    {id: "tophat", name: "Top Hat", rarity: "uncommon", def: "#3A3450", icon: [12, .85], art: () =>
       `<path d="M-11 -1V-26Q0 -28.5 11 -26V-1Z" ${WF} ${OUT(2.4)}/><ellipse cx="0" cy="-26" rx="11" ry="2.5" ${WF} ${OUT(2)}/><ellipse cx="0" cy="-26" rx="11" ry="2.5" fill="#fff" opacity=".12"/><path d="M-7 -22.5V-12" stroke="#fff" stroke-opacity=".22" stroke-width="2.2" stroke-linecap="round"/>
       <path d="M-11 -9.5Q0 -7.5 11 -9.5V-3Q0 -1 -11 -3Z" fill="#E5484D" ${OUT(2)}/><path d="M6 -8.6v5.2" stroke="#fff" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/>
       <path d="M-18.5 1Q-18.5 -3.2 -11 -2.2Q0 0 11 -2.2Q18.5 -3.2 18.5 1Q18.5 5 0 5Q-18.5 5 -18.5 1Z" ${WF} ${OUT(2.4)}/>`},
@@ -76137,7 +76137,7 @@ var COMP_ACC_MORE = K => {
     {id: "shroomcap", name: "Toadstool Cap", rarity: "rare", def: "#E5484D", art: () =>
       `<path d="M-21.5 1Q-22.5 -10.5 -12 -17.5Q0 -24.5 12 -17.5Q22.5 -10.5 21.5 1Q0 -3 -21.5 1Z" ${WF} ${OUT(2.4)}/><path d="M-19.5 1Q0 -2.6 19.5 1Q12 6 0 6Q-12 6 -19.5 1Z" fill="#FFF1DC" ${OUT(2)}/><path d="M-12 2.6l1 2M-6 2.1l.4 2.6M0 1.9V4.6M6 2.1l-.4 2.6M12 2.6l-1 2" stroke="#D9C2A0" stroke-width="1.1" stroke-linecap="round"/>
       <circle cx="-11" cy="-9" r="3.2" fill="#FFF8F0" ${OUT(1.3)}/><circle cx="-.5" cy="-16" r="3.4" fill="#FFF8F0" ${OUT(1.3)}/><circle cx="10.5" cy="-10" r="3.6" fill="#FFF8F0" ${OUT(1.3)}/><circle cx="3.5" cy="-6.2" r="1.9" fill="#FFF8F0" ${OUT(1.1)}/><circle cx="-16.4" cy="-3" r="1.7" fill="#FFF8F0" ${OUT(1)}/><circle cx="16.8" cy="-3.2" r="1.5" fill="#FFF8F0" ${OUT(1)}/>`},
-    {id: "plume", name: "Musketeer Hat", rarity: "exotic", def: "#8E6BE0", art: () =>
+    {id: "plume", name: "Musketeer Hat", rarity: "rare", def: "#8E6BE0", art: () =>
       `<path d="M3 -11Q10 -31 28 -27Q21 -25 19 -18.5Q15 -11.5 6.5 -7.5Z" fill="#FF7A9C" ${OUT(2)}/><path d="M7 -10.5Q13 -22 24 -25.5M11 -18l-2.6 -1.4M14.5 -21.5l-2 -2M17 -16.5l-2.2 -.6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.3" stroke-linecap="round"/>
       <path d="M-11 -1Q-12.5 -13.5 0 -14.5Q12.5 -13.5 11 -1Z" ${WF} ${OUT(2.4)}/><path d="M-22.5 -3.5Q-12 3 0 2Q12 3 22.5 -3.5Q24.5 4.5 0 6.4Q-24.5 4.5 -22.5 -3.5Z" ${WF} ${OUT(2.4)}/><path d="M-21 .4Q-12 4.4 0 4.4Q12 4.4 21 .4Q18 5.4 0 5.8Q-18 5.4 -21 .4Z" fill="${INK}" opacity=".15"/>
       <path d="M-11.2 -5.4Q0 -3.4 11.2 -5.4V-1.8Q0 .2 -11.2 -1.8Z" fill="#F2C14E" ${OUT(1.4)}/><circle cx="0" cy="-3.5" r="2.1" fill="#2FB5C9" ${OUT(1.2)}/>`},
@@ -76147,7 +76147,7 @@ var COMP_ACC_MORE = K => {
         ${[[-13, -4.4, -30], [-4.5, -8, -10], [4.5, -8, 10], [13, -4.4, 30]].map(([x, y, a]) => `<ellipse cx="${x}" cy="${y}" rx="3.4" ry="1.8" transform="rotate(${a} ${x} ${y})" fill="#7ED19B" ${OUT(1.2)}/>`).join("")}
         ${pts.map(([x, y], i) => flower(x, y, i === 2 ? 5.6 : 4.6, WF, i % 2 ? "#FFB347" : "#FFE07A")).join("")}`; }},
     // Legendary
-    {id: "phoenix", name: "Phoenix Crest", rarity: "legendary", def: "#FF5A2B", icon: [13, .78], art: () => {
+    {id: "phoenix", name: "Phoenix Crest", rarity: "exotic", def: "#FF5A2B", icon: [13, .78], art: () => {
       const fan = [[-42, 19], [-21, 25], [0, 30], [21, 25], [42, 19]];
       return `<g transform="translate(0 -2)">${fan.map(([a, l]) => `<g transform="rotate(${a})">${feather(l, 7, WF, 2)}</g>`).join("")}${fan.map(([a, l]) => `<g transform="rotate(${a})">${feather(l * .62, 3.6, `fill="#FFD35A"`)}</g>`).join("")}${fan.map(([a, l]) => `<g transform="rotate(${a})"><path d="M0 -2V${f(-l * .8)}" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linecap="round"/></g>`).join("")}</g>
         <path d="M-15.5 -2Q0 2 15.5 -2V3.6Q0 7.6 -15.5 3.6Z" fill="${GOLD}" ${OUT(2.2)}/><path d="M-13 -.6Q0 2.8 13 -.6" fill="none" stroke="#FFF3B0" stroke-width="1.2" stroke-linecap="round"/>
@@ -76164,12 +76164,12 @@ var COMP_ACC_MORE = K => {
       <path d="M-16.5 -4.6Q0 -1.4 16.5 -4.6V3.4Q0 6.6 -16.5 3.4Z" fill="${GOLD}" ${OUT(2.2)}/><path d="M-14 -2.6Q0 .4 14 -2.6" fill="none" stroke="#FFF3B0" stroke-width="1.2" stroke-linecap="round"/>
       <circle cx="-9.5" cy=".6" r="2" fill="#2FB5C9" ${OUT(1.1)}/><path d="M0 -2.6L2.8 1.2L0 5L-2.8 1.2Z" fill="#E5484D" ${OUT(1.2)}/><circle cx="9.5" cy=".6" r="2" fill="#4CB782" ${OUT(1.1)}/>
       ${tw(-18.5, -15, 3.2, 0)}${tw(19, -21, 3.4, .9)}${tw(8, -33, 2.4, 1.7)}`},
-    {id: "dragonhorns", name: "Dragon Horns", rarity: "legendary", def: "#7A2B3A", icon: [12, .8], art: () => {
+    {id: "dragonhorns", name: "Dragon Horns", rarity: "exotic", def: "#7A2B3A", icon: [12, .8], art: () => {
       const horn = s => `<g transform="scale(${s} 1)"><path d="M-13 -2Q-14 -14 -20 -21Q-25 -27 -25 -36Q-18.5 -31 -14.5 -25.5Q-8 -17 -5 -5Z" ${WF} ${OUT(2.2)}/><path d="M-12.6 -9.6l3.2 -.6M-14 -15.6l3.2 -1.2M-17.6 -21.2l3 -1.6M-21 -27.6l2.6 -1.8" stroke="#fff" stroke-opacity=".38" stroke-width="1.4" stroke-linecap="round"/></g>`;
       return `${horn(1)}${horn(-1)}<path d="M-15.5 -2.4Q0 1.6 15.5 -2.4V3.4Q0 7.4 -15.5 3.4Z" fill="${GOLD}" ${OUT(2.2)}/>${[-11, -6, 6, 11].map(x => `<path d="M${x - 1.6} ${f(-1.4 + (x * x) * -.004)}L${x} ${f(-4.8 + (x * x) * -.004)}L${x + 1.6} ${f(-1.4 + (x * x) * -.004)}Z" fill="${GOLD_D}" ${OUT(1)}/>`).join("")}
         <circle cx="0" cy="1.6" r="5.6" fill="#8CFFC8" opacity=".45"/><path d="M-4.4 1.6Q0 -3.4 4.4 1.6Q0 6.6 -4.4 1.6Z" fill="#3FE09A" ${OUT(1.3)}/><path d="M0 -.8Q-.9 1.6 0 4Q.9 1.6 0 -.8Z" fill="${INK}"/>
         ${tw(-14, -34, 3, 0)}${tw(23, -18, 3.4, .9)}${tw(0, -12, 2.4, 1.7)}`; }},
-    {id: "unicorn", name: "Unicorn Horn", rarity: "legendary", def: "#FFD8EE", icon: [12, .85], art: () =>
+    {id: "unicorn", name: "Unicorn Horn", rarity: "exotic", def: "#FFD8EE", icon: [12, .85], art: () =>
       `<path d="M-4 -2Q-11 -8 -16.5 -3.5" fill="none" stroke="#FF7A9C" stroke-width="3" stroke-linecap="round"/><path d="M-4 -.4Q-11.4 -4.6 -15 1" fill="none" stroke="#FFD35A" stroke-width="3" stroke-linecap="round"/><path d="M4 -2Q11 -8 16.5 -3.5" fill="none" stroke="#5A95FF" stroke-width="3" stroke-linecap="round"/><path d="M4 -.4Q11.4 -4.6 15 1" fill="none" stroke="#4CB782" stroke-width="3" stroke-linecap="round"/>
       <path d="M-5.4 -1.5L0 -33L5.4 -1.5Q0 1 -5.4 -1.5Z" ${WF} ${OUT(2.2)}/><path d="M-4.4 -6.6L4.4 -9.6M-3.5 -12.4L3.5 -15.4M-2.6 -18.2L2.6 -21M-1.6 -24L1.6 -26.4" stroke="#F2B63A" stroke-width="1.8" stroke-linecap="round"/><path d="M-1.8 -8L-.6 -26" stroke="#fff" stroke-opacity=".7" stroke-width="1.1" stroke-linecap="round"/>
       ${flower(-7.5, 0, 4.4, WF, "#FFE07A")}${flower(7.5, 0, 4.4, WF, "#FFE07A")}${tw(-11, -22, 3.2, 0)}${tw(11, -29, 3.4, .9)}${tw(13.5, -12, 2.4, 1.7)}`}
@@ -76372,7 +76372,7 @@ var COMP_ACC_MORE = K => {
       <path d="M-15.5 -1.6Q0 1.6 15.5 -1.6V4Q0 7.2 -15.5 4Z" ${WF} ${OUT(2.2)}/><path d="M-15 1.2Q0 4.4 15 1.2" fill="none" stroke="#2F4A8A" stroke-width="1.8" stroke-linecap="round"/>
       <g transform="translate(0 -6)" fill="none" stroke="#2F4A8A" stroke-width="1.2" stroke-linecap="round"><circle cy="-2.4" r="1"/><path d="M0 -1.4V2.6M-1.6 -.2H1.6M-2.4 1Q-2 2.8 0 2.8Q2 2.8 2.4 1"/></g>`},
     // Epic
-    {id: "jesterhat", name: "Jester Hat", rarity: "exotic", def: "#8E6BE0", icon: [12, .78], art: () => {
+    {id: "jesterhat", name: "Jester Hat", rarity: "rare", def: "#8E6BE0", icon: [12, .78], art: () => {
       const bell = (x, y) => `<circle cx="${x}" cy="${y}" r="2.6" fill="${GOLD}" ${OUT(1.2)}/><path d="M${x - 1.2} ${y + .6}h2.4" stroke="${GOLD_D}" stroke-width=".9"/>`;
       return `<path d="M-14 -1Q-21 -9 -24.5 -20Q-16 -17 -8 -12Q-6 -6 -6 -1Z" ${WF} ${OUT(2.2)}/><path d="M14 -1Q21 -9 24.5 -20Q16 -17 8 -12Q6 -6 6 -1Z" ${WF} ${OUT(2.2)}/><path d="M-7.5 -1Q-6 -14 0 -26.5Q6 -14 7.5 -1Z" fill="#FFD35A" ${OUT(2.2)}/>
         <path d="M-18 -12Q-13 -9 -10 -5M18 -12Q13 -9 10 -5M-2 -18Q-3 -10 -3 -3" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/>${bell(-24.5, -20)}${bell(0, -26.5)}${bell(24.5, -20)}
@@ -76611,7 +76611,7 @@ var COMP_ACC_MORE = K => {
     // Legendary: a dark visor with a red light sweeping side to side
     {id: "laservisor", name: "Laser Visor", rarity: "legendary", def: "#1E1B26", anim: true, art: g => {
       const x0 = g.lx - g.R - Math.min(3.5, g.ext), x1 = g.rx + g.R + Math.min(3.5, g.ext), h = g.R * .8, d = rr(x0, g.y - h, x1 - x0, h * 2, h * .9), sx = f((x1 - x0) / 2 - h);
-      return `${A("aura", `<path d="${d}" fill="none" stroke="#FF2E4D" stroke-width="3" opacity=".55"/>`)}<clipPath id="cpaVisor"><path d="${d}"/></clipPath><path d="${d}" ${WF} ${OUT(2.4)}/><g clip-path="url(#cpaVisor)">${[-.4, 0, .4].map(k => `<path d="M${f(x0)} ${f(g.y + k * h)}H${f(x1)}" stroke="#fff" stroke-opacity=".07" stroke-width=".6"/>`).join("")}
+      return `<clipPath id="cpaVisor"><path d="${d}"/></clipPath><path d="${d}" ${WF} ${OUT(2.4)}/><g clip-path="url(#cpaVisor)">${[-.4, 0, .4].map(k => `<path d="M${f(x0)} ${f(g.y + k * h)}H${f(x1)}" stroke="#fff" stroke-opacity=".07" stroke-width=".6"/>`).join("")}
         ${A("scan", `<ellipse cx="${g.mx}" cy="${g.y}" rx="${f(h * 1.6)}" ry="${f(h * .9)}" fill="#FF2E4D" opacity=".28"/><ellipse cx="${g.mx}" cy="${g.y}" rx="${f(h * .8)}" ry="${f(h * .45)}" fill="#FF2E4D" opacity=".75"/><ellipse cx="${g.mx}" cy="${g.y}" rx="${f(h * .35)}" ry="${f(h * .22)}" fill="#FFD2D8"/>`, `--sx:${sx}px`)}</g>
         <path d="M${f(x0 + 3)} ${f(g.y - h * .55)}H${f(x1 - 3)}" stroke="#fff" stroke-opacity=".3" stroke-width="1" stroke-linecap="round"/>${tw(x0 - 1.5, g.y - h * 1.6, 2.6, 0)}${tw(x1 + 1.5, g.y + h * 1.4, 2.2, 1)}`; }}
   );
@@ -76635,7 +76635,8 @@ var COMP_ACC_MORE = K => {
   );
   /* ---------------- Animated, round two: motion big enough to see at companion size ---------------- */
   // a soft glow that breathes behind a Legendary
-  const aura = (cx, cy, rx, ry, col) => A("aura", `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${col}" opacity=".35"/>`);
+  // (the pulsing oval of light that used to sit behind some animated pieces is gone: kept as a no-op so the drawings calling it stay as they are)
+  const aura = () => "";
   const flameP = `<path d="M0 0C-3.4 -1 -3.6 -5 -1.2 -8.4C-1 -6 .4 -5.4 .6 -7.4C2.8 -5.4 3.6 -1.4 0 0Z"`;
   HEAD.push(
     // Legendary: a crown with lightning crackling between its points
@@ -76648,7 +76649,7 @@ var COMP_ACC_MORE = K => {
     {id: "blackhole", name: "Black Hole Halo", rarity: "legendary", def: "#B57BFF", anim: true, icon: [16, .85], art: () => {
       let dots = ""; for (let i = 0; i < 22; i++) { const a = i * Math.PI * 2 / 22, r = 9 + (i % 3) * 2.6; dots += `<ellipse cx="${f(r * Math.cos(a))}" cy="${f(r * Math.sin(a))}" rx="${f(3 - (i % 3) * .6)}" ry="${f(1.3 - (i % 3) * .25)}" transform="rotate(${f(a * 180 / Math.PI + 90)} ${f(r * Math.cos(a))} ${f(r * Math.sin(a))})" fill="${["#fff", "#FF7AC8", "#8E5BFF"][i % 3]}"/>`; }
       return `${aura(0, -21, 22, 9, "#B57BFF")}<g transform="translate(0 -21) scale(1 .34)">${A("vortex", `<circle r="17" fill="none" stroke="#B57BFF" stroke-opacity=".5" stroke-width="5"/>${dots}`)}</g>
-        <ellipse cx="0" cy="-21" rx="17.6" ry="6" fill="none" ${WS("#B57BFF")} stroke-width="1.6"/><circle cx="0" cy="-22" r="5.2" fill="#0E0B18" stroke="#FFB3F0" stroke-width="1.4"/>${A("aura", `<circle cx="0" cy="-22" r="7" fill="none" stroke="#FF9AD5" stroke-width="1.2"/>`)}
+        <ellipse cx="0" cy="-21" rx="17.6" ry="6" fill="none" ${WS("#B57BFF")} stroke-width="1.6"/><circle cx="0" cy="-22" r="5.2" fill="#0E0B18" stroke="#FFB3F0" stroke-width="1.4"/>
         <path d="M-17.6 -21Q0 -16 17.6 -21" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1" stroke-linecap="round"/>${tw(-21, -30, 2.8, 0)}${tw(20, -14, 2.4, 1)}`; }}
   );
   FACE.push(
@@ -76780,7 +76781,7 @@ var COMP_ACC_MORE = K => {
     {id: "cape", rarity: "uncommon", name: "Hero Cape"},
     {id: "star", rarity: "rare", name: "Star Badge"},
     {id: "beanie", rarity: "rare", name: "Festive Beanie", festive: true},
-    {id: "cap", rarity: "rare", name: "Graduation Cap"},
+    {id: "cap", rarity: "uncommon", name: "Graduation Cap"},
     {id: "crown", rarity: "exotic", name: "Little Crown"}
   ];
   const GENERIC = {
