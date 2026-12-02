@@ -10,10 +10,11 @@ html,body{margin:0;background:#fff}
 .page{display:grid;width:max-content;background:#fff}
 .sheet{position:relative;width:975px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:66px 40px 54px;outline:2px solid #DCE2EC;outline-offset:-1px}
 .stk{filter:url(#die)}
-.badge{background:#0E2A56;border-radius:34px;padding:34px 44px 30px;display:flex;flex-direction:column;align-items:center}
+.badge{background:#0E2A56;border-radius:34px;padding:44px 44px 40px;display:flex;flex-direction:column;align-items:center}
 .badge img{width:650px;display:block}
 .badge .tag{font-family:Lexend;font-weight:800;text-transform:uppercase;letter-spacing:.3em;padding-left:.3em;font-size:32px;color:#FFE45C;margin-top:20px;white-space:nowrap}
-.grid{display:grid;grid-template-columns:repeat(3,auto);justify-content:center;gap:40px 26px}
+.grid{display:grid;grid-template-columns:repeat(3,auto);justify-content:center;gap:0}
+.grid>.stk{margin:-2px -22px}
 .cp{position:relative}
 .cp svg{position:absolute;inset:0}
 .url{font-family:Lexend;font-weight:700;font-size:34px;letter-spacing:.2em;color:#0E2A56;text-transform:uppercase}
@@ -53,12 +54,12 @@ const COMP = COMPJSON;
 const q = new URLSearchParams(location.search), N = +q.get('n') || 6, MODE = q.get('mode') || 'print', TILE = q.get('tile') || '1';
 document.documentElement.className = MODE;
 const SET = N === 6 ? [['plain-mochi', 'happy'], ['plain-packy'], ['plain-owl'], ['plain-inky'], ['plain-hilo'], ['plain-sum']] : [['plain-packy'], ['plain-mochi', 'happy'], ['plain-owl']];
-const H = N === 6 ? 1350 : 900, SIZE = N === 6 ? 276 : 262;
-const ROT = [-4, 3, -3, 3, -3, 4];
+const H = N === 6 ? 1350 : 900, SIZE = 350;
+const SZ = {'plain-mochi': 364, 'plain-packy': 364, 'plain-owl': 357, 'plain-inky': 368, 'plain-hilo': 380, 'plain-sum': 405};
 const svg = (id, e, k) => { let s = COMP[id].svg.replace('data-m="neutral"', 'data-m="smile"'); if (e) s = s.replace('data-e="open"', `data-e="${e}"`); return s.replace(/(id="|url\(#|href="#)([^"\)]+)/g, (m, a, b) => a + b + '-t' + k); };
-const sheet = k => `<div class="sheet" style="height:${H}px">
+const sheet = k => `<div class="sheet" style="height:${H}px;${N === 3 ? 'padding-top:44px;padding-bottom:40px' : ''}">
   <div class="stk"><div class="badge"><img src="ROOT/build-resources/brand/studyboard-logo-white.png"><div class="tag">Plan Your Semester</div></div></div>
-  <div class="grid">${SET.map(([id, e], i) => `<div class="stk" style="transform:rotate(${ROT[i]}deg)"><div class="cp" style="width:${SIZE}px;height:${SIZE}px">${svg(id, e, k)}</div></div>`).join('')}</div>
+  <div class="grid">${SET.map(([id, e], i) => { const z = SZ[id] || SIZE, mx = -(z - SIZE) / 2 - 22, my = -(z - SIZE) / 2 - 2; return `<div class="stk" style="margin:${my}px ${mx}px"><div class="cp" style="width:${z}px;height:${z}px">${svg(id, e, k)}</div></div>`; }).join('')}</div>
   <div class="url">studyboardapp.com</div></div>`;
 // a Print Then Cut page holds 6.5 x 9 in: 2 x 2 of the 6-companion sheet, 2 x 3 of the 3-companion sheet
 const cols = TILE === 'page' ? 2 : 1, rows = TILE === 'page' ? (N === 6 ? 2 : 3) : 1;
