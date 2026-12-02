@@ -1,0 +1,71 @@
+# Merges open pull requests into main by themselves once they're ready: not a draft, no conflicts with main, and the
+# "Lint and unit tests" check passed on the pull request's latest commit. (The repository's own auto-merge setting is off, and the
+# browser tests are left out on purpose: almost every run of them is cancelled by the next push, so waiting on them would mean
+# nothing ever merges.)
+#
+# To keep a pull request from merging by itself, give it the "no-auto-merge" label (or make it a draft).
+#
+# A merge made with this workflow's token doesn't start the workflows that a push to main normally starts, so after merging this
+# starts them itself: Refresh pull request branches always, and the Supabase deploys when the merge changed their files.
+name: Auto-merge
+
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+  schedule:
+    - cron: "*/15 * * * *"   # in case a run's ending was missed
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  checks: read
+
+concurrency:
+  group: auto-merge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Merge the pull requests that are ready
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CHECK: Lint and unit tests
+        run: |
+          set -uo pipefail
+          merged=0
+          mapfile -t prs < <(gh api "repos/$REPO/pulls?state=open&base=main&per_page=100" \
+            --jq '.[] | select(.draft | not) | select(.head.repo.full_name == .base.repo.full_name)
+                  | select([.labels[].name] | index("no-auto-merge") | not) | .number')
+          [ ${#prs[@]} -eq 0 ] && { echo "No open pull requests."; exit 0; }
+          for n in "${prs[@]}"; do
+            # GitHub works out "mergeable" in the background: ask a few times
+            state=""; for i in 1 2 3 4 5; do
+              state=$(gh api "repos/$REPO/pulls/$n" --jq '"\(.mergeable) \(.mergeable_state) \(.head.sha)"')
+              case "$state" in null*) sleep 4 ;; *) break ;; esac
+            done
+            read -r mergeable mstate sha <<<"$state"
+            if [ "$mergeable" != "true" ] || [ "$mstate" = "dirty" ]; then echo "#$n: not mergeable ($mstate), skipped"; continue; fi
+            # the newest "Lint and unit tests" run on its latest commit
+            result=$(gh api "repos/$REPO/commits/$sha/check-runs?check_name=$(jq -rn --arg c "$CHECK" '$c|@uri')&per_page=50" \
+              --jq '[.check_runs[] | select(.status == "completed")] | sort_by(.completed_at) | last | .conclusion // "none"')
+            if [ "$result" != "success" ]; then echo "#$n: \"$CHECK\" is $result on ${sha:0:7}, skipped"; continue; fi
+            out=$(gh api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method=merge -f sha="$sha" 2>&1) || { echo "#$n: merge refused: $out"; continue; }
+            commit=$(jq -r '.sha' <<<"$out"); echo "#$n: merged as ${commit:0:7}"; merged=$((merged + 1))
+            echo "- #$n merged (${commit:0:7})" >> "$GITHUB_STEP_SUMMARY"
+            # what the merge changed on main, for the deploys a push to main would have started
+            parent=$(gh api "repos/$REPO/commits/$commit" --jq '.parents[0].sha')
+            mapfile -t files < <(gh api "repos/$REPO/compare/$parent...$commit" --jq '.files[].filename')
+            sql=$(printf '%s\n' "${files[@]}" | grep -E '^supabase-[^/]*\.sql$' | tr '\n' ' ' | sed 's/ *$//')
+            fns=$(printf '%s\n' "${files[@]}" | grep -E '^(supabase-functions/|supabase/config\.toml$)' | head -1)
+            if [ -n "$sql" ]; then gh workflow run deploy-supabase-sql.yml --ref main -f files="$sql" && echo "#$n: started the SQL deploy for $sql"; fi
+            if [ -n "$fns" ]; then gh workflow run deploy-supabase-functions.yml --ref main && echo "#$n: started the functions deploy"; fi
+          done
+          # the other open pull requests now conflict on the generated files: bring them up to date with the new main
+          if [ "$merged" -gt 0 ]; then gh workflow run refresh-pr-branches.yml --ref main && echo "Started Refresh pull request branches."; fi
