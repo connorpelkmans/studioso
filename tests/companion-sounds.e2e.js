@@ -32,6 +32,26 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
     for (let i = 1; i <= 20; i++) { await p.mouse.move(c.x - i * 15, c.y - i * 10); await p.waitForTimeout(20); }
     await p.mouse.up(); await p.waitForTimeout(1500);
     ok(JSON.stringify(await log()) === JSON.stringify(["compLift", "compDrop"]), "picking it up and setting it down are heard: " + JSON.stringify(await log()));
+    // thrown hard at the side menu: it bumps the wall (a lighter thud on that side) and lands
+    { await p.waitForTimeout(600);
+      const c2 = await p.evaluate(() => { const h = document.querySelector(".cp .cp-hit"); const r = h.getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2}; });
+      await p.evaluate(() => { window.__sfxLog = []; });
+      await p.mouse.move(c2.x, c2.y); await p.mouse.down(); await p.mouse.move(c2.x + 20, c2.y - 20, {steps: 2});
+      await p.mouse.move(700, 350, {steps: 8}); await p.waitForTimeout(150);
+      for (let i = 1; i <= 6; i++) { await p.mouse.move(700 - i * 90, 350 - i * 12); await p.waitForTimeout(16); }
+      await p.mouse.up(); await p.waitForTimeout(2500);
+      const L = await log();
+      ok(L.includes("compBump") && L.includes("compDrop"), "thrown at the side menu, it's heard bumping the wall and landing: " + JSON.stringify(L)); }
+    // thrown up at the top of the screen: it bumps the top, then comes down
+    { await p.waitForTimeout(600);
+      const c3 = await p.evaluate(() => { const h = document.querySelector(".cp .cp-hit"); const r = h.getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2}; });
+      await p.evaluate(() => { window.__sfxLog = []; });
+      await p.mouse.move(c3.x, c3.y); await p.mouse.down(); await p.mouse.move(c3.x + 20, c3.y - 20, {steps: 2});
+      await p.mouse.move(550, 600, {steps: 8}); await p.waitForTimeout(150);
+      for (let i = 1; i <= 5; i++) { await p.mouse.move(550 + i * 6, 600 - i * 95); await p.waitForTimeout(16); }
+      await p.mouse.up(); await p.waitForTimeout(2500);
+      const L = await log();
+      ok(L.includes("compBump") && L.includes("compDrop"), "thrown up at the top, it's heard bumping it and landing: " + JSON.stringify(L)); }
     const files = ["comp-tap1", "comp-tap2", "comp-tap3", "comp-tap4", "comp-loved", "comp-lift", "comp-drop"];
     ok(files.every(f => fs.statSync(path.join(ROOT, "sounds", f + ".mp3")).size > 2000) && files.every(f => fs.readFileSync(path.join(ROOT, "sw.js"), "utf8").includes(`"${f}"`)), "its recordings ship and work offline");
     ok(!errs.length, "no page errors: " + errs.join(" | "));

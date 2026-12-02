@@ -1,0 +1,811 @@
+# Studyboard Release Test Checklist
+
+**Build covered:** `main` (v1.15.8 desktop / iOS 1.3.1) plus the newest companion-throw commits on `claude/vigilant-heisenberg-owznuv` (as of Dec 2, 2026).
+**Not merged yet:** `claude/app-polish-ux-review-v2d3h7` has 18 more polish commits. They are listed in section 0, so test them once that branch is merged.
+
+How to use it: tick each box once every bullet under it behaves as written. Test each item free and Pro, signed in and signed out, on a phone and a computer, and in light and dark mode, wherever that applies.
+
+---
+
+## 0. Retest first (most recent changes)
+
+- [ ] **Companion throw and drag (newest commits)**
+  - Press and drag: it lifts, leans and grows slightly, and stays under the exact point you grabbed, with no jump.
+  - Let go slowly: it drops to the floor (level with the Add button) and stays there until the page changes.
+  - Flick it: it flies with less momentum than your hand, spins, and bounces off the edges, the top and the side menu, then slides to a stop.
+  - Hitting a wall or the top: a puff plus a lighter thud whose loudness matches the hit, panned to that side. The floor hit has its own sound.
+  - On release, the flight continues from exactly the drawn pose (lift, lean, size), with no snap.
+  - Catch it mid-walk or mid-flight: no jump. It's kept clear of the side menu. A drop beside the menu settles into its spot in the gap.
+  - Tapping it is silent. Pickup and drop still make sounds.
+- [ ] **Settings**
+  - The Alarm Volume slider sits beside Sound Effects Volume and only controls Focus alarms.
+  - A Settings row that opens another sheet (Keyboard Shortcuts, Daily Goal, a backup) offers Back to Settings. Esc and Back return to Settings.
+- [ ] **Misc recent fixes**
+  - The school-site signed-out notice matches the app's other notices.
+  - On the Credits screen, Balance and Today line up.
+  - The note formatting toolbar clears the board zoom control and shows on phones.
+- [ ] **AI / Turnstile**
+  - The free weeks' AI passes the invisible check once a day.
+  - A subscription that hasn't been charged yet shows a notice when AI starts.
+  - The 8GB free AI explains that it can't make cards from notes and offers Pro.
+- [ ] **Unmerged polish branch (test after merge)**
+  - Due Dates timeline: no sliver of the red today line above the first course.
+  - School Sync extension: three short steps for connecting right after install.
+  - Free AI download: Pause really pauses, and Stop removes what was downloaded.
+  - Group colour: Any Color (Pro) shows a small preview while locked.
+  - Title Case on the Biggest Swing / Not Submitted / Your Free Forecast This Term pills.
+  - Today's Plan: the last task has the same room under it as the others.
+  - Task Board: a task with no course sits and rounds like one with a course.
+  - Bucks packs: every corner tag is the same size and wording, text fits inside the card, and the Best Value pack shows its bonus.
+
+## 0b. Disabled or hidden in this build: confirm they stay hidden
+
+- [ ] **Quick Capture is OFF** (`CAPTURE_OFF = true` in `src/js/01-helpers.js`)
+  - The C key does nothing. No camera or capture button anywhere. No drag-a-file-onto-the-app capture overlay.
+  - Tray: Screenshot to Task is hidden. The desktop screenshot shortcut does nothing.
+  - Share sheet, `studyboard://add` and `?capture=` show "Adding tasks from shares and links isn't available right now."
+  - Email to Studyboard is not listed in the Pro features.
+  - Note: the capture inbox is a separate path from Quick Capture, so Siri and voice tokens still need their own check (see Integrations).
+- [ ] **Focus Sprout / Focus Garden / Block Distracting Apps**: hidden unless the localStorage flag `studyboard:focusSprout=on` is set.
+- [ ] **PDF Batch** tool and **Formula and Diagram Sheet** (`__SB_XS`): hidden.
+- [ ] **Hidden themes** (France, Thailand, Balloons, Cats, Pride, Graduation…): absent from the shop.
+- [ ] **Expired popups**: "Introducing Studyboard AI Pro!" never shows after Nov 28, 2026.
+
+---
+
+## 1. First run, accounts and sign-in
+
+- [ ] **Welcome sheet (Mochi)**
+  - On a fresh install it shows Plan My Semester, Make Flashcards From My Notes and I Already Have an Account.
+  - × or Plan My Semester shows the toast "Saving on this device only…". It never reappears after that.
+  - A share link opened first shows the shared item, and the welcome comes after it's closed.
+- [ ] **Welcome setup**
+  - Steps in order: Your Studies → Courses and Deadlines (school site, Syllabus PDFs, Paste Text, Course Code) → Study Hours → "You're All Set!".
+  - Skip Setup marks skipped items as Later. Closing shows the "Replay it any time" toast. The Done page offers the App Tour, then the welcome prize-wheel spin.
+  - Replay Welcome Setup (Settings › Help and About) runs every step and gives no second spin.
+- [ ] **Using it without an account**
+  - The sync label reads "Not signed in, changes kept here". Data survives a reload.
+- [ ] **Create Account (email)**
+  - Password rules: 8+ characters, strength meter, Show button.
+  - Email code: numbers only. Resend has a 30-second cooldown. The confirm link works for 1 hour.
+  - The success message is "Your email is confirmed. Welcome…".
+- [ ] **Age gate (13+)**
+  - Under 13: the account is refused, and the device stays blocked after reload, sign-out or account deletion.
+  - Provider sign-ins ask for a birthday first. Nothing syncs until it's answered.
+- [ ] **Sign In (email/password)**
+  - Wrong password gets a friendly message.
+  - An unconfirmed account sends a new code.
+  - Offline: "Can't reach the sign-in service…".
+- [ ] **Forgot Password / Reset**
+  - Code flow and email link both work. Mismatched passwords are caught. Expired links are explained. The reset never reveals whether an account exists.
+- [ ] **Magic link / sign-in code**
+  - The code expires after 1 hour. A link that would overwrite this device's data is refused.
+- [ ] **Google / Apple / Microsoft sign-in**
+  - Test on web, desktop (system browser → 127.0.0.1), iPhone (native Apple sheet) and Android (`studyboard://auth-callback`).
+  - The account picker always shows. Cancel and offline both recover cleanly.
+  - A provider whose email matches an existing account links to it. Microsoft school accounts and the admin-approval error work.
+- [ ] **Passkeys (website only)**
+  - The one-time "Sign In Faster" offer appears. The email field autofills a passkey. Sign In With a Passkey works.
+  - Settings › Passkeys lists them and Remove works.
+  - Passkeys are not shown in the apps.
+- [ ] **Claim device data on sign-in**
+  - "Add What You Made While Signed Out?": test both Add to My Account and Keep Separate.
+  - Another account's leftover data is set aside in a backup.
+- [ ] **Sign Out**
+  - Unsent changes trigger a warning with Sign Out Anyway.
+  - The local copy and AI keys are erased. Other open tabs reload empty.
+- [ ] **Change Email / Change Password / Set a Password**
+  - Change Email needs the password and confirmation from both the old and new addresses.
+  - Provider accounts set a password with an emailed code.
+  - The reauthentication code works.
+- [ ] **Delete My Account**
+  - Type DELETE; the password is needed if the last sign-in was over 10 minutes ago.
+  - Export a Backup First works. "Also erase this device" can be unticked.
+  - A card subscription is auto-cancelled. Store subscribers must tick the acknowledgement. Apple users get the revoke sheet.
+  - Owned groups pass to another member.
+- [ ] **Session expiry / own server**
+  - Expired session: "sign in again", and local work is kept.
+  - Custom server rejects non-https addresses and secret keys.
+- [ ] **Auth emails**
+  - Confirm, magic link, reset, change email, reauth and invite: branding, code, button and expiry wording.
+  - Check them on mobile and in dark-mode mail clients.
+- [ ] **Usernames**
+  - Rules: 3 to 20 characters, starting with a letter. The live "is free" / "isn't available" check works.
+  - Reserved and rude names are blocked, including leetspeak. "Scunthorpe" passes.
+  - Save shows "Your username is @x".
+
+## 2. Sync, offline, storage and backups
+
+- [ ] **Sync status label**
+  - Saving…, Offline, "Offline, changes will sync", reconnecting…, "Sync paused, update Studyboard".
+  - Tap for details and Try Again.
+- [ ] **Offline outbox**
+  - Edit offline, then reload: the edits are kept.
+  - Back online: "Synced N changes". Retries back off from 15 s to 5 min.
+  - Unsent changes are handed to another tab if one closes.
+- [ ] **Two-device conflicts**
+  - Edits to different fields both survive. Same-line note edits are kept with "--- Your edit on this device ---" markers, a badge and a Sync Issues entry.
+  - Settings › Sync Issues: Keep Mine / Keep Theirs / Keep Both.
+  - Done wins. An edit beats a delete. Cards added on both devices are combined. A device offline for weeks doesn't overwrite newer data.
+- [ ] **Storage limits**
+  - Item over 10 MB: stays local, with a toast.
+  - Online storage full: toast, and changes stay local.
+  - 5 MB planner reserve: pictures are refused but text syncs.
+  - Device storage full: warning.
+- [ ] **Update policy**
+  - Minimum version: "Update Studyboard to Keep Syncing" banner, and the outbox is kept.
+  - Nudge version: dismissible toast.
+- [ ] **Device limit (free: 2)**
+  - A 3rd device shows Your Devices with Remove and Go Pro. Max 4 removals a week. Pro is unlimited.
+- [ ] **PWA install / new version**
+  - Install works, or install instructions show. The installed app opens offline.
+  - "A new version is ready" with Reload; it never reloads by itself. Re-checks every 6 hours.
+  - Downloaded AI models survive the update.
+- [ ] **Protect My Data on This Device**
+  - Granted → "Data Kept Safe on This Device". Safari shows the 7-day explanation. Hidden in the apps.
+- [ ] **Export My Data**
+  - ZIP with JSON, CSVs and Anki text. Offline works. Large backups show "Saving the backup: N%".
+  - The phone share sheet can Save to Files. AI keys are never included.
+- [ ] **Automatic backups**
+  - Daily on-device backups (last 14): Open Backups / Download Backup / Resume Backups.
+  - Chrome/Edge folder backups: Choose a Folder / Back Up Now. "Replace Your Folder Backup?" appears when the new backup is much smaller.
+  - Website: Google Drive / OneDrive backups. Desktop: a local folder.
+  - The Backups prompt appears 3 days in, once there's work.
+- [ ] **Recently Deleted**
+  - Items are kept 30 days: Restore, Delete Forever, Empty Bin, search.
+  - Decks keep their cards and courses keep their tasks when restored.
+- [ ] **Local storage resilience**
+  - Storage full: "Couldn't save on this device…".
+  - An unreadable copy is set aside, never overwritten. Two tabs on a device-only copy behave correctly.
+
+## 3. Board / Today
+
+- [ ] **Today's Plan**
+  - Tasks are ranked and split across Time Today, with "about 2h" / "2h to 3h" ranges.
+  - How This Is Ranked, Full Ranking and the "why" card work.
+  - Empty state: Mochi art with Add a Task / Sync School Site.
+  - Heads Up section: hidden when there's no AI.
+  - After midnight the plan rolls to the new day, but not while you're typing.
+  - When the term is over, past work drops out and the "Term over" banner offers Wrap Up This Term / Start a New Term.
+- [ ] **Time Today control**
+  - More / Less time shows a toast with Undo. The ring fills with focus time.
+  - Busy-day suggestion: Make Today Xh / Not Today.
+  - Placement on wide screens vs phones.
+- [ ] **Do This Next**
+  - Matches the timeline and doesn't flip every minute.
+  - Enough for Today / Go Back. Log Time, or the running timer.
+  - Exams show Plan My Prep / Study Cards. An in-person exam is never shown as "do now".
+  - A suggestion set aside stays aside for the day. On a phone, Details is behind a toggle.
+- [ ] **Phone day rail**
+  - Shows today in order and scrolls to now. Edges fade.
+- [ ] **Move study blocks on the timeline**
+  - Drag (long-press on a phone) to pin a block; the rest reflows.
+  - Dropping on a class snaps to free time.
+  - ⋯ › Move To… lists Tomorrow and Let Studyboard Pick (which unpins).
+  - Undo / Ctrl+Z. Edge auto-scroll. Works offline.
+- [ ] **Wrap Up Today**
+  - Shows in the last study hour or once the plan is done, and never on a day off.
+  - Got done / Still open (Tomorrow / Pick a Day / Let It Go) / First thing tomorrow / note.
+  - One Undo reverses everything. A setting turns it off, and the setting syncs.
+- [ ] **Task Board**
+  - Columns: Not Started / In Progress / Waiting. Drag between and within columns.
+  - Group By Course, course filter. Phone columns swipe and snap.
+  - Group tasks assigned to you appear here.
+- [ ] **Deadline ribbon**
+  - Shows the next 2 weeks with no overlapping labels. Short-of-time advice.
+  - "Did you take X?" offers Mark Done / Move Date / Reflect.
+- [ ] **Take Today Off / Day Off**
+  - No study is planned, but items due today are still listed. Undo Day Off. Syncs.
+  - Calendar day sheet: Take This Day Off.
+- [ ] **Reading pace**
+  - "read ch 4 30 pages" shows about 1h30.
+  - The course Reading Pace field accepts 0.5 to 20, with Undo. Pace learns from logged time.
+- [ ] **Time Cushion pill**
+  - Green, yellow or red ("1h short"). The sheet offers Add X Today / Start Earlier / Check Estimates.
+- [ ] **Estimate Times**
+  - Toast for tasks missing estimates.
+  - The sheet has quick picks, AI or history suggestions, Use All Suggestions and an AI-failure fallback.
+- [ ] **Learn My Pace**
+  - "How long did it take?" prompt. Log time and remove entries.
+  - "Plans now allow ~1.3x". Turning it off uses raw estimates.
+- [ ] **Exam Mode**
+  - Turns on automatically for exams and quizzes worth 10% or more.
+  - Countdown tile with readiness. Study for It / Start Focus. Can be turned off in Settings.
+- [ ] **Board cards**: only one shows at a time
+  - Getting Started checklist (first 30 days).
+  - A Few More Things (day 2+: Theme, Reminders, AI, Get the App, Free Weeks).
+  - Set Up Your Semester.
+  - Study with a Friend nudge (snooze 21 days, then stops after 3 snoozes).
+  - Weekly Review (Sunday noon to Monday).
+  - Crunch card.
+  - Pro offer cards (one a day; never in Exam Mode or within 2 days of an exam).
+- [ ] **Weekly Review**
+  - Done, wins, slipped (Spread Them Across the Week, with Undo), time per course, next week, exams, AI recap.
+  - Not Now / Skip This Week.
+- [ ] **Gentle Study Streak**
+  - Try It / No Thanks. Rest days and always-rest days. Take Today as a Rest Day with Undo.
+  - A long break softens the streak instead of resetting it. Only real study counts.
+
+## 4. Adding and editing tasks
+
+- [ ] **Add bar (sentence add)**
+  - "bio quiz fri 2pm worth 5%" shows a live preview line, then a toast with Edit / Undo / Plan My Prep.
+  - Unsure input shows the check list; a phone always shows it.
+  - Repeats ("every monday", "MWF", "weekdays until dec 12"): one Undo removes the whole series.
+  - "work 9-5 sat" goes to Availability. Text in the bar survives a reload for a day.
+- [ ] **New / Edit Task sheet**
+  - View first, then Edit. The progress bar can be dragged.
+  - Unsaved changes ask Keep Editing / Discard, and Enter never picks Discard.
+  - Drafts survive a reload. Tapping away sets the sheet aside.
+  - A weight over 100% asks about extra credit.
+  - Exam fields: How Ready, From Home / In Person / Not Sure, Start Date.
+  - Deleting a repeating task asks Just This One / This and Later.
+- [ ] **Take-home exam detection**
+  - "Where Is It Taken?" chip. Only take-home exams can be Do This Next. Can be changed later with Undo.
+- [ ] **Break It Down (big assignments)**
+  - Templates create 3 to 8 dated milestones.
+  - No due date or a past due date gives an error.
+  - Edit Milestones rejects bad dates. Moving the due date offers Re-Plan.
+  - Deleting the parent offers Keep Milestones. One Undo. Works offline.
+- [ ] **Document links on tasks**
+  - Google, Office, OneNote and Canva links get the right icons.
+  - Duplicates are caught. Text left in the box is kept on Save. The chip opens the link.
+- [ ] **Linked row**
+  - Notes, [[links]], files, decks and quizzes are listed. A deleted target toasts.
+- [ ] **Undo**
+  - Every change toasts with Undo. Ctrl/Cmd+Z goes back 20 steps, then "Nothing to undo".
+  - Later edits are kept. Hovering a toast holds it open.
+- [ ] **Floating + button**
+  - Does the main add for each page. On a course Overview it adds to that course.
+
+## 5. Calendar, schedule and term setup
+
+- [ ] **Due Dates timeline**
+  - Drag bars or markers ("Due Nov 17" / "Start Nov 9"). Edge links to off-screen rows.
+  - Undated tasks are listed. A phone shows the month only.
+- [ ] **Schedule Week / Month**
+  - Switching and navigation. Day icons. Arrow, Home, End and PageUp/Down keys.
+  - Add Event validation.
+  - Single occurrence: This One Only / Every One, Save This Week / Reset.
+  - Add Your Class Times prompt.
+  - Phone: day swipe snaps, a short swipe springs back, and week boundaries work.
+- [ ] **Crunch Forecast**
+  - 6 weeks / whole term views. See What's Driving It.
+  - Ease This Week: Preview / Move Earlier / Undo. Synced tasks move their start date only.
+  - Add Times link.
+- [ ] **Availability blocks**
+  - Work, shift, commute, other and protected types. Overnight and roster blocks.
+  - The plan uses only free time. Free Time Today starts a focus session.
+  - Study day shorter than 2 hours is rejected.
+- [ ] **School Days**
+  - Term Dates with Undo. Days Off / No School Today.
+  - Public holidays by home time zone: Day Off / Classes as Usual.
+  - Rotating cycle (A/B, Day 1–10) pauses on weekends and days off.
+  - Effects show on the Schedule, the plan and the calendar feed.
+- [ ] **.ics import**
+  - Multiple files. Repeating and overnight events. Breaks become days off.
+  - Wrong or empty file errors. Outlook and Thunderbird time zones.
+- [ ] **Calendar Sync**
+  - Live Link: Sign In First / Turn On / Copy / Reset (confirm) / Turn Off, plus error states.
+  - Download Calendar File: disabled when empty. Reminder options.
+  - Two-way Google/Outlook sync (Pro).
+  - Links inside calendar events open the task.
+- [ ] **Set Up Your Semester wizard**
+  - Courses → Bring in Work → Check → Big Assignments → Exams → Your Week.
+  - Duplicate flags, Needs a date, Skip, Pick up where you left off.
+- [ ] **Area of Study**
+  - Chip or Something Else. Save / Clear. Syncs.
+- [ ] **Time zone change**
+  - Keep My Times / Use City Time. Due times stay put and reminders follow the local clock.
+
+## 6. Courses, classes and files
+
+- [ ] **Courses**
+  - Add, Edit (colour, icon; AI icon and custom colour are Pro), Duplicate, Delete, drag to reorder.
+  - Course page tabs: Overview, Grades, Lectures, Teaching Team.
+  - Archive Term / Start a New Term / Past Terms / Restore.
+- [ ] **Lectures tab and class pages**
+  - Lectures are numbered week by week and open at This Week. Back-to-top arrow.
+  - Set Term Dates validation.
+  - Class page: New Note, Upload, Drive / OneDrive, recording summary.
+  - Not Linked to a Class list. Lecture Notes folder.
+- [ ] **Quick Add Files / Learning Objectives**
+  - Unsorted files are filed automatically ("Filed N files"), with Undo.
+  - Objectives: Review / Add / Edit / Show Fewer.
+- [ ] **Notes boards**
+  - New Board, tabs, Delete Board. Long-press to pin a note.
+  - Drag to Archive or Trash. Keyboard: arrows, [ ] to turn, Ctrl+Enter.
+  - Colours (custom is Pro). Pin picker with themed pins.
+  - Conflict badge. Versions. Export to Word or Google Doc.
+  - Phone: the editor sheet doesn't jump when the keyboard opens.
+- [ ] **Files**
+  - Folders, drag files between them, drop from the computer, sort, search.
+  - Row actions: Read / Edit PDF / Preview / Download / Share Link / New Version / Highlight and Make Cards (in ⋯ on a phone).
+  - Storage full offers Drive or OneDrive. Signed out: sign-in prompt.
+  - Empty states.
+- [ ] **Office viewer**
+  - .docx, .pptx (with speaker notes and SmartArt), .xlsx and .csv render as selectable pages. Broken pictures show a placeholder.
+- [ ] **Convert (Files)**
+  - PDF → Word, PDF → Pictures (page range), Word → PDF, PowerPoint → PDF, Pictures → PDF.
+- [ ] **OCR**
+  - Tesseract downloads about 7 MB once (iOS uses Vision). Low confidence is reported. Works offline afterwards.
+- [ ] **Import a Syllabus**
+  - File or paste, local reading or AI.
+  - Detects dates, times, meeting days, weights and rules.
+  - Review list (Select All, "Already in your planner").
+  - Options: milestones, course details, save the PDF.
+  - A mismatched course code isn't merged. AI failure falls back to local reading.
+- [ ] **Import From Another App**
+  - Anki .apkg / .colpkg: history, cloze, image occlusion; 20k-card cap.
+  - Quizlet / Knowt paste or CSV. Todoist CSV or ZIP. Notion ZIP. OneNote.
+  - Preview with per-group course and an "Already imported" flag. One Undo. Wrong-type errors.
+- [ ] **OneNote**
+  - Link a section to a course (refreshes every 30 min). Class Notebooks.
+  - Save to OneNote. Local edits aren't overwritten.
+- [ ] **Phone camera relay**
+  - Computer shows a QR code; photos arrive encrypted (Scan to PDF / Photo to Note / Map scan).
+  - Stop, then Try Again. Phones use their own camera.
+- [ ] **Scan to PDF**
+  - Corner detection with drag adjustment. Looks: Document / Color / Gray / B&W.
+  - Keep Scanning / Discard.
+
+## 7. Flashcards and Review
+
+- [ ] **Review tab**
+  - Views: Flashcards / Quizzes / Concept Maps / Presentations / Writing.
+  - The badge counts due cards only, without drafts.
+  - Hero shows minutes, Start Review and the exam countdown chip. "All caught up" when nothing is due.
+- [ ] **Decks**
+  - New (a blank name becomes Untitled Deck), Edit, Delete (Recently Deleted), Archive, Reset Progress with Undo.
+  - Search / filter / "No Decks Match".
+- [ ] **Cards**
+  - Add, Edit and Delete with Undo. Both sides are required. Math renders. Copied text is marked.
+- [ ] **Paste Cards**
+  - Line, `;` and `####` separators with auto-detect. Multi-line cards. The phone keyboard doesn't bounce.
+- [ ] **Reorder decks and quizzes**
+  - Drag (hold on touch) or Alt+Arrow. Order persists and syncs.
+  - Exam course decks come first by default.
+- [ ] **Study session**
+  - Up to 60 due plus 20 new. Space or tap to flip.
+  - Rate 1–4, with next dates shown on the buttons. Again repeats the card later in the session.
+  - Z or Backspace undoes a rating. End Session / Esc. Missed Cards and Session Done screens.
+- [ ] **Exam scheduling**
+  - Decks interleave. Exam course weighting: 2:1 within 2 weeks, 3:1 within 3 days.
+  - Cards are pulled into the window 7 to 2 days before the exam, max 30 a day.
+  - A 2% quiz doesn't pull cards.
+- [ ] **Screen reader**
+  - Reads "Front:" then "Answer: … Rate it 1 to 4". The back stays hidden until the flip.
+- [ ] **Mochi's Hint (H)**
+  - Hints never reveal the answer. The last hint gives the first letter and length. Fallback without AI. Hints are cached.
+- [ ] **Daily goal**
+  - Tiny 5 / Steady 20 / Strong 50 / Exam Week 100. Celebration on reaching it. Exam Week reverts after the exam.
+- [ ] **Session end screen**
+  - Ring, mastered cards, best run, goal, Credits, next accessory.
+- [ ] **Learn mode**
+  - The button needs 4 or more cards. Rounds of 7: multiple choice → typed → Mastered.
+  - Typo tolerance, but numbers must be exact. I Was Right / Don't Know.
+  - "Count toward review" is remembered. Resume / Start Over. Keys work.
+- [ ] **Match game**
+  - Disabled with a reason when there are too few cards. 6 pairs. Wrong pair +1 s.
+  - Best time per deck and "New best!". Long-press shows full text. Math tiles.
+- [ ] **Quizzes from decks**
+  - Pick question types and a count. Validation: at least one type, at least 2 cards.
+  - Keys: 1–4 / A–D / T / F / Enter. Sounds. Quit confirm.
+  - Retake / Missed / Results.
+- [ ] **Write Your Own Quiz**
+  - All 6 question types, explanations, validation, save toasts.
+- [ ] **Quiz list**
+  - Archive, Delete, ordering. The cover never shows the answer. Show / Hide Answers.
+- [ ] **Notes → Flashcards**
+  - Whole note or a selection (floating button, Ctrl+Shift+Enter).
+  - Term:definition and cloze detection without AI. Duplicates are marked. AI copying guard.
+  - Review sheet with deck pick and one Undo. Leaving and returning restores it.
+  - Back-link from the card to its note.
+- [ ] **Flashcards in chat**
+  - "add a card to Heart: X / Y" and follow-ups (another / change / remove). "Which deck?" when ambiguous.
+- [ ] **Which Flashcards Count (exams)**
+  - Automatic / Only the decks I pick. Counts Toward list.
+- [ ] **First deck without an account**
+  - Paste / PDF / Photo / YouTube / Handwriting.
+  - Save With a Free Account prompt. `?start=paste|import|first-deck` deep links.
+- [ ] **Readiness %** updates after each session. **Card styles** keep rounded corners on a phone. **Long titles** shrink to fit 3 lines without flicker.
+- [ ] **Sharing decks**
+  - Share or Import, Sent to You, Share With a Group, publish to a public page (school required), Course Library listing.
+
+## 8. Exam Prep and grades
+
+- [ ] **Plan My Prep**
+  - Topics (paste or suggested). Study days, intensity, format.
+  - Session types. Add Sessions is one undoable batch. Error messages.
+  - Make Your Own Plan; the draft is kept if you leave.
+- [ ] **Topic confidence and links**
+  - Shaky / OK / Strong. Link a deck, note, quiz or file. Broken links are handled.
+- [ ] **Readiness and Re-Plan**
+  - Readiness caps in the mid-70s from sessions alone.
+  - Catch Up moves missed sessions. Changing the exam date offers Re-Plan.
+- [ ] **Exam Day Forecast (Pro)**
+  - One free exam per term. Otherwise blurred and unselectable.
+- [ ] **How Did It Go? reflection**
+  - Offered after the first mark: 9 study methods.
+  - Shown before the next exam. Adjusts the next plan with Undo. Patterns after 3+ reflections.
+- [ ] **Mark entry**
+  - "43/50", %, letter, Excused. Late penalty. Bonus confirm. History.
+  - "Add Your Mark?" prompt. Paste Grades.
+- [ ] **Course grade card**
+  - Current, projected, letter, target, What Do I Need?, What If with Solve, breakdown.
+  - Warning when weights pass 100%.
+- [ ] **Grade Settings**
+  - Scale, pass mark, pass/fail, credits, categories, drop lowest, bonus, must-pass.
+- [ ] **Grades page**
+  - All courses, Waiting for a Mark, term / projected / cumulative GPA.
+  - Save This Term, Past Courses. GPA scale 4 / 4.3 / off. School scale lookup.
+- [ ] **Grade insights**
+  - Trend chart (screen-reader text). Where Your Points Went. Mark-saved toast ("Up to B+!"). Cutoff watch.
+  - Class compare (opt-in). Forecast ("Too early" under 3 marks). Target GPA planner.
+  - Best Use of Your Next Hour. Patterns (only with enough data). This Week in Grades. Term Recap (Pro).
+- [ ] **New marks from sync**
+  - Red counts that clear when viewed. Courses near the pass mark get boosted in the plan. Rough Week banner and plan.
+
+## 9. Focus and sound
+
+- [ ] **Pomodoro timer**
+  - Focus / Short / Long. Start / Pause / Resume / Reset / Skip. Asks before ending a focus session for a break.
+  - Working On a task or a course. Switching task splits the minutes. Length shortens to the plan.
+- [ ] **Timer Settings**
+  - Lengths, auto-start options, notification. 9 alarm sounds plus No Sound. Play Test Sound.
+- [ ] **Multi-tab / device**
+  - Only one tab rings and credits. A session that ended while the app was closed still counts.
+- [ ] **iPhone**
+  - Live Activity / Dynamic Island / Lock Screen controls stay in sync. The alarm rings via iOS when closed. Siri "start studying for bio".
+- [ ] **Android**
+  - Ongoing notification with Pause / Resume / Stop. Do Not Disturb during focus, restored after a kill or reboot. Wear OS.
+- [ ] **Focus Sounds**
+  - Free: Rain, Brown Noise, Ocean, one at a time. Pro: all sounds, mix of 3, Match Theme.
+  - Volume. During Focus Only vs Keep Playing / Stop After. Pause when hidden.
+  - Autoplay-blocked message. Seamless loops.
+- [ ] **Sound effects**
+  - Toggle and volume. Coins, chest, wheel, ka-ching, quiz right/wrong, confetti, theme moment, companion thuds.
+  - Work offline after the first load.
+- [ ] **Study Heatmap**
+  - Year grid, runs (rest days don't break them), day details by keyboard and screen reader. Course 6-month version.
+
+## 10. AI features
+
+- [ ] **AI Features settings**
+  - Status line names the AI in use. Set Up / Manage. Comparison table. Turn Off. Default Model.
+- [ ] **Consent sheet**
+  - Shown once per provider. Declining blocks the feature cleanly.
+- [ ] **Free on-device AI**
+  - Chrome / Edge built-in, WebLLM Gemma (about 3.3 GB), Gemma 4 E4B 16GB.
+  - Background download, Pause / Stop / Remove, progress pill. Unavailable tag.
+  - iPhone app uses Apple Intelligence. iPad gets the small model.
+- [ ] **Free AI limits**
+  - 8GB / Lite can't make cards from notes. 16GB cards are tagged "Free AI Draft". Web lookups toggle.
+- [ ] **Free first deck in the cloud**
+  - Once per device, up to 3 tries. On-device fallback.
+- [ ] **Gemini key**
+  - Only for accounts made before Dec 1, 2026 and aged 18+. Show / Test. Wrong-box detection.
+- [ ] **Claude / ChatGPT key** (allowed accounts only) and **Backup API Key (Pro)**.
+- [ ] **Add AI to Another Device**
+  - QR or code (10 min). Used or expired code error.
+- [ ] **AI Pro usage card**
+  - 7-day %, reset time in local time.
+- [ ] **Automatic AI**
+  - On by default for free models. A paid model asks to confirm. "What Automatic AI Is Doing" panel.
+- [ ] **AI limits**
+  - Pro daily share, then the backup key.
+  - Free weeks' taste: popup the first time, then a toast. Per-device allowance.
+  - Plus and code months have no AI Pro.
+- [ ] **Create with AI**
+  - From PDF, slides, Word, photo or text. Formats, Exam Style.
+  - Fills in place. Cancel confirm. Set aside. Review Before Saving.
+- [ ] **Cards From a Link (Pro)**
+  - YouTube (needs a key or AI Pro; transcripts cleaned). Web page with Archive fallback / Paste Text.
+  - Summary note, one Undo. Sharing a YouTube link opens this.
+- [ ] **Explain This, AI quiz, Weak Spots, Case Study, Summarize a file, Photo to Note.**
+- [ ] **Ask Your Course** (cited answers, follow-ups) and **Quiz Me** (free: 2 per 2 weeks, shows the reset date).
+- [ ] **Search Everywhere** (Ctrl/Cmd+K)
+  - Suggested actions, recent searches, kind groups, typos.
+  - Search Inside Files. Meaning matches offline. Ask With AI (Alt+Enter) with sources.
+- [ ] **Teach It Back (Pro)**
+  - Type or speak. Check: right / missed / wrong, with sources. Cards from misses. Limited free runs.
+- [ ] **Rubric Check (Pro)**
+  - Rubric from the school site, a file or paste. Draft upload under 30 MB.
+  - Strong / OK / Weak / Missing with quotes. Add N Steps.
+  - Free: one every 2 weeks.
+- [ ] **Lecture to exam chain (Pro)**
+  - Lecture → notes → draft cards → Exam Prep, each step with Undo.
+- [ ] **Smart Reminders / Autopilot (Pro)**
+  - Autopilot On / Ask / Off: "moved N things", See What Changed / Undo All. Synced items are never moved. Locked on free.
+
+## 11. Companion chat and assistant
+
+- [ ] **Ask bubble (desktop) / Companion tab (phone)**
+  - Finds items and highlights them. Changes show before → after with Apply and one Undo.
+- [ ] **Instant answers without AI**
+  - Due today, grades, GPA, next exam. App how-to. Study advice.
+- [ ] **Chat actions**
+  - Add / move / rename / delete tasks and events, mark done, enter grades, "remember that…", concept maps, quiz me, theme and accessory changes, timer commands.
+  - Follow-ups ("rename it", "both", "undo the last 3").
+- [ ] **Attachments**
+  - PDF, PPTX, DOCX, XLSX, TXT, MD, CSV, images, HEIC. Flashcards or quizzes from an attachment.
+- [ ] **Chat math solver**
+  - Arithmetic, %, stats, units, equations, geometry, probability, dosage, calculus.
+  - Follow-ups. Off-topic follow-up starts a new question. "chapters 1-6" isn't treated as math.
+- [ ] **Honesty and safety**
+  - Can't-do errands are declined plainly. Essay-writing requests declined. Crisis wording gets crisis lines.
+  - Never claims a false "done". Offline falls back to local answers.
+- [ ] **Chat history**
+  - Empty state. Delete / Delete All. The newest 15 sync.
+- [ ] **Smart Lines** toggle and daily counter ("Resting").
+
+## 12. Study tools
+
+- [ ] **Calculator**
+  - Opens from many places. Drag, resize, double-click restores.
+  - Handheld behaviour: SHIFT, HYP, DRG, S⇔D, memory, history.
+  - nCr, ∫, d/dx, Σ, solver, systems. Math ERROR / Syntax ERROR.
+  - Keyboard overrides page shortcuts. Copy the answer. State persists. Skins follow the theme.
+  - Bring in an equation: box select, picture, paste, screen capture.
+- [ ] **Math formatting**
+  - `$…$`, `\ce{}`, bold, italic, strike, highlight, code. "$5 and $10" stays literal.
+  - Formatting toolbar. Equation editor (Alt+=). Wide formulas shrink. Read aloud as words.
+- [ ] **Concept Maps**
+  - Blank / Template / Course Material / Describe It / Scan (Pro). Auto map (up to 90 nodes, vertical on a phone).
+  - Editing: nodes, connections, styles, Tidy, Undo/Redo. 8 templates.
+  - Describe syntax (`A -> B`). Fill In the Map. Make Flashcards / Update Deck. Suggest Connections.
+  - Pro: Colour by Knowledge, pictures, embeds, PDF and lecture links.
+  - Map Styles. Export PNG / JPG / PDF / Word. Live group maps. Send to Friends.
+- [ ] **PDF reader**
+  - Free: highlight in 4 colours, underline, strike, to note, Highlights list.
+  - Pro Edit: edit text, Add Text, White-Out, Marks, Picture, Equation, Sign, Stamp, Watermark, Link, Fillable fields, header and page numbers, own fonts.
+  - Quick Fill. Multi-select / align. History. Find and Replace.
+  - Pages: rotate, remove, move, add, merge, save selected.
+  - Save as new version. Signed-PDF warning. Download options (password, lock, smaller).
+  - Turn In… Recognize Text. Read Aloud. Contents. Compare Versions. Ask This PDF. Study From This PDF.
+  - Phone layout: More menu, keyboard handling.
+- [ ] **Pen and ink (Pro)**
+  - Pen, highlighter, eraser, colours, sizes. Undo / Clear. Finger toggle.
+  - Existing drawings stay editable on free.
+- [ ] **Whiteboard**
+  - 12 starting templates. Tabs, All Whiteboards, Duplicate / Delete.
+  - Markers, colours, sizes, Dark / Light board. Shapes and shape snap. Eraser modes.
+  - Text styles. Select / move / resize. Keyboard shortcuts. Zoom, Fit, pinch, palm rejection.
+  - Export / print. Notes and Cards From This Board.
+  - Pictures (Pro), Draw Again. Share a Copy link. Live group boards.
+- [ ] **Presentation practice**
+  - Upload PPTX or PDF, Google Slides, Canva. Builds and videos.
+  - Time plan per slide, speakers. Stage clock and pace chips. Keys.
+  - Q&A. Results and history. "Ended early, not counted".
+  - Pro: recording, WPM, filler words, coach, phone remote.
+  - Rehearse with a friend (present-remote page). Group rehearsal.
+- [ ] **Lecture Replay (Pro beta)**
+  - Player controls and speed. Mini pill. Jump to a moment. Notes with times. Fix Times. Hear It from a card.
+- [ ] **Writing Studio (Pro beta)**
+  - Sources: DOI, ISBN, link, PDF, by hand, BibTeX / RIS / CSL. Zotero. Citation styles (offline set plus More Styles).
+  - Quotes from PDF highlights. Outline export (Word, Google, text).
+  - Check: issues, Fix All, Download Fixed. My Doc (Google / OneDrive live fixes). Export sources.
+- [ ] **Version History (Pro)**
+  - Notes and decks: Preview / Restore, online-backup versions. Free: 20 local versions.
+- [ ] **Photo themes (Pro)**
+  - Add Photo, focus, blur, colours, gradient, vignette, glass. Sync. Existing themes usable after Pro ends.
+
+## 13. Groups, friends and sharing
+
+- [ ] **Friends**
+  - Add by exact @username; the reply is the same whether or not the account exists.
+  - Friend code / link / QR. Make a New Code invalidates the old one.
+  - Requests: accept / decline (silent) / cancel. 30-day expiry. Limits.
+  - Remove / Block. Friends see only name, @username and avatar.
+  - "Studying With Someone?" card.
+- [ ] **Send to Friends**
+  - Deck, quiz or map → friend picker. Receiver gets an Add / No Thanks prompt or a toast.
+  - Sent to You keeps items 30 days. Error if no longer friends.
+- [ ] **Create / join groups**
+  - Study Group vs Group Project, with templates. Join by code or `?group=` link (signed-out flow).
+  - New Code. Free groups max 5 members.
+- [ ] **Group settings**
+  - Features toggles (PRO locked on free). Delete (restorable 30 days) / Leave / Remove member. Save as Template.
+- [ ] **Identity**
+  - Display name. Companion avatar. Colour picking, with taken colours disabled (Any Color is Pro).
+- [ ] **Chat**
+  - Post, react, pin, delete, copy. Free history 60 days. Offline queue.
+- [ ] **Report / block in groups**
+  - Goes privately to staff. A reported item is paused.
+- [ ] **Shared decks and quizzes**
+  - Own-work confirmation. Update Shared Copy. Score sharing (named / anonymous / private). Match times. Quiz Battle.
+- [ ] **Deadlines / Sessions / Find a Time**
+  - Shared deadlines copy and update. Session RSVPs appear on the calendar. Free / busy only.
+- [ ] **Study Together rooms**
+  - Length and goal. Join banner and toast. Break prompt. Leave / End for Everyone.
+  - Free 5 people, Pro 30. One room at a time. Resumes after reload.
+- [ ] **Study group extras**
+  - Weekly Challenge (Pro), check-ins, Q&A. Most-Missed / Split Topics / Live Quiz (Pro).
+- [ ] **Group Project**
+  - Overview, Start From a Plan, Tasks board, roles, files (50 MB / 2 GB), meeting notes → tasks.
+  - Pro: Team Deadline, Split the Work, Rubric Checklist, Contribution Report.
+- [ ] **Assign Pro to groups**
+  - Up to 5 groups. Members get Pro features and a 100-member cap.
+- [ ] **Classmates / Course Hubs**
+  - Opt-in. Needs a birthday. Synced courses only. Teens and adults never see each other.
+  - Turn Off removes you.
+- [ ] **Public share links**
+  - Note, quiz or whiteboard link opens without an account. Update / Stop Sharing. Paused after a report. Report This.
+- [ ] **Publish decks / Course Library**
+  - School required. Searchable public page. Update / Unpublish. Study progress is never shared.
+- [ ] **Invite Friends, Get Pro Free**
+  - "N of 3" progress. 3 returning friends earn a month (capped at 6 a year). `?ref=` is kept for 14 days.
+- [ ] **Groups nudge and phone More menu**: dot for group updates.
+
+## 14. School sites and integrations
+
+- [ ] **Connect Your School**
+  - Find by name or pick the platform: Canvas, Brightspace, Blackboard, Moodle, Schoology, Google Classroom.
+  - Apps: sign in on the school's own page. Website: extension. Calendar-feed link. One-off file import.
+- [ ] **Full sync consent** and **Ready to Import** course mapping.
+- [ ] **Connected sheet**
+  - Status states. Sync Now.
+  - All option toggles: auto sync, notify, mark done when submitted, grades, graded items, announcements, AI dates, past due range.
+  - Recent Changes. Open Site.
+- [ ] **Sync results**
+  - Due dates, submissions, grades, feedback, rubrics, instructors, syllabus, files.
+  - A status you set by hand overrides sync. Deleted items stay deleted.
+- [ ] **Fix-up prompts**
+  - Same Item? / Wrong Course? / No Longer in X / Dates found in announcements.
+- [ ] **Start Fresh / Disconnect / Sync Report**
+  - Disconnect keeps the data. Two platforms at once create no duplicates.
+- [ ] **Announcements and Emails tab** (Canvas): read / unread, AI reply drafts, Send Reply.
+- [ ] **School Sync browser extension**
+  - Popup connect with per-site permission. Hourly sync (15 min to 12 h). Badge "!".
+  - Imports into studyboardapp.com only. Test Chrome / Edge / Firefox / Safari, Mac and iOS.
+- [ ] **Voice Assistants and Shortcuts**
+  - Make Token (max 5, shown once). Copy values. Platform guides. Revoke. Send Test.
+  - Captures arrive on next open with no duplicates.
+- [ ] **Siri (iPhone app)**
+  - Due this week, next class, grade (only when unlocked). Grades toggle. Voice-add token. iOS 27 actions. Spotlight.
+- [ ] **Reminders and notifications**
+  - Turn On / Test. Defaults, morning summary, quiet hours, Keep Reminding, Snooze options, Mark Done from the notification.
+  - iPhone web needs a Home Screen app.
+- [ ] **Notification action buttons with the app closed** (phone and watch): Mark Done and Snooze apply once, with no doubles.
+
+## 15. Pro, purchases and the shop
+
+- [ ] **Pro sheet**
+  - Four reasons, Show All table. $4.99 monthly / $11.99 quarterly / $44.99 yearly.
+  - Back to School pricing windows. Plus plan (website).
+- [ ] **Two free weeks of Pro**
+  - Start on email confirm, once per email (blocks Gmail dots, +tags, throwaway domains).
+  - Day-before and end notices. The Pro theme reverts. PRO tags stay visible.
+- [ ] **Free tastes**
+  - Quiz Me 2, Teach It Back 2, Rubric 1, Lecture recording 1 (refunded if discarded within 2 min), Forecast 1 per term. Counts sync.
+- [ ] **Peeks**: blurred previews can't be tabbed into, selected or read by a screen reader.
+- [ ] **"Locks making, never opening"** after Pro ends: everything existing still opens.
+- [ ] **Buy: website / Stripe**
+  - Checkout. Cancelled checkout: "weren't charged". Signed out: sign-in prompt.
+- [ ] **Buy: App Store / Google Play / Mac App Store** (RevenueCat): purchase and Restore Purchases.
+- [ ] **Manage / Cancel**
+  - Card plans end at the period end. Store plans open the store.
+- [ ] **Refund / chargeback**: Pro, founder perks and codes are revoked. A won dispute restores them.
+- [ ] **Redeem a Code**
+  - Format tolerance. Error cases. Rate limit. Months stack.
+- [ ] **Plan states** in Settings (Free / Trial / Pro / granted / Plus / code). Pro works offline.
+- [ ] **Founders / Early Supporters**: badge toggle, codes, Suggest Themes.
+- [ ] **Paywall switch off**: "Everything Is Unlocked Right Now".
+- [ ] **Style Shop**
+  - Home: Featured, rows, search, Shop / Yours / Build Your Look.
+  - Try It On (3 Pro previews of 5 minutes). Tile labels correct.
+- [ ] **Bucks** (when enabled)
+  - Packs $0.99–$9.99 via checkout, burst animation. Store apps spend Bucks but don't sell them.
+  - Prices: Collection 300 / items 100 / pin 50. Refunds claw Bucks back.
+- [ ] **Credits (earned)**
+  - Focus, cards, quizzes, tasks and presentation caps. "+N" chip. Reward chests.
+- [ ] **Wardrobe and prize wheel**
+  - Buy with credits. Welcome spin. 80%+ exam spin. Pro weekly spin. Odds list. Prize kept if the app closes mid-spin.
+- [ ] **Stickers on notes**
+  - Drag from the envelope. Rotate and resize. Search. Theme Packs list.
+
+## 16. Companion, themes and look
+
+- [ ] **Placement (desktop)**
+  - Centred in the gap beside the side menu. Never covers content. No walking on open.
+  - Companion Stays Put option. Right-to-left mirroring. Short window or 200% zoom.
+- [ ] **Placement (phone / iPad)**
+  - Seat in the middle of the bottom tab bar with tabs balanced. Stays still under sheets and the keyboard.
+- [ ] **Taps, long press, right click**
+  - Speech lines never repeat the last one. Five taps send hearts. Picker on long press. Glances and looks toward typing.
+- [ ] **Toasts and moods**
+  - Steps aside for toasts. Quiet during focus and typing. Wanders every 12–25 minutes. Respects reduced motion.
+- [ ] **Speech timing**
+  - Daily hello. About hourly. After focus or a task. Exam Mode lines.
+- [ ] **Holiday presents**
+  - Santa hat Dec 25–Jan 6, New Year hat Dec 31–Jan 10. Open It / Later. Delay for new users. Pro-only gifts need a paid plan.
+- [ ] **New prop reveal** with rarity sounds.
+- [ ] **Change Companion**
+  - Filters, every theme's companions, Pro locks, Photo theme picks (3), name field.
+- [ ] **Accessories**
+  - One per body region. Try-on preview. Buy with credits. Festive Beanie Dec 1–Jan 6.
+  - Colours (Any Color and patterns are Pro). Fit on odd shapes. Undo.
+- [ ] **Companion options**
+  - Show Companion off ("Your companion is turned off"). Speech Bubbles off.
+- [ ] **Content packs**
+  - About 440 companions: spot-check idles, cheers and tiles in light and dark mode.
+- [ ] **Companion tab**
+  - Header card. Phone fold-away while typing, with never two companions on screen. Wardrobe tab.
+- [ ] **Full-scene themes**
+  - Lazy load with no blank flash. New Scenes. Task-done scene moment and sound. Play Scene Moment button.
+  - Worker rendering with fallback. No squash when the phone keyboard opens.
+- [ ] **Theme Collections**
+  - Sticker pack, pins and card style per theme. Holidays listed in calendar order.
+- [ ] **Term Scrapbook**
+  - Milestone stickers, goals (Bronze / Silver / Gold), edit mode, decorate, Save as Image, Archive.
+
+## 17. Navigation, settings and accessibility
+
+- [ ] **Side menu**: 7 pages via Ctrl/Cmd+1–7. Short-window layout.
+- [ ] **Phone top and bottom bars**
+  - Page name. Status-bar colour. Instant tab highlight. Files ⋯ menu. Android Back order.
+- [ ] **Phone course picker**: custom menu works with the keyboard and VoiceOver. The native picker never opens.
+- [ ] **Keyboard shortcuts**
+  - ? sheet, N, Ctrl+,, Esc, number keys. Shortcuts never fire while typing.
+  - Browser Back / Forward with `?view=` URLs keep scroll.
+- [ ] **Settings sheet**
+  - All 9 categories. Search with synonyms. Pull down to close on a phone.
+- [ ] **Essentials mode**
+  - A new install shows Board / Calendar / Review / Courses only. Unlocks as you go. Show Everything.
+- [ ] **App Tour**: 10 steps, Back / Next / Skip, phone vs desktop.
+- [ ] **Feature intros** (weekly) and **Page tips** (Always Show Page Tips).
+- [ ] **What's New** card once after an update. **Discord invite** popup timing.
+- [ ] **Motion and accessibility**
+  - Animations On / Off and Reduce Motion. Low-power mode. Text size up to XL. Haptics with Try It.
+  - Screen-reader headings and focus. "Didn't Finish Starting" screen.
+- [ ] **Smooth transitions**
+  - Instant tabs. Sheets ease in and out. No flicker. No keyboard pop on a phone.
+- [ ] **Language**
+  - Auto / English / Español. English fallback. Dates localised.
+  - Spelling: American / British / Canadian (Color / Colour).
+- [ ] **Colour picker**: swatches, hex, recent colours, eyedropper, native picker on iOS.
+- [ ] **Light / Dark / System**: follows OS changes. The desktop title bar matches.
+- [ ] **About / Terms / Privacy**: correct version. Agreement line on sign-in.
+- [ ] **Report a Bug / Feedback**
+  - Categories. Screenshot when signed in. Offline queue ("N waiting"). Rate limits. Report an AI Response.
+- [ ] **Anonymous crash reports** toggle (contains no personal data).
+- [ ] **App Store review prompt**: only after good moments, at most 3 times ever.
+
+## 18. Platforms
+
+- [ ] **Desktop (Electron)**
+  - Window position remembered (also after a monitor is unplugged). Overlay title-bar buttons. Fullscreen. Zoom.
+  - External links open in the browser. Only allow-listed embeds (no YouTube Error 153).
+  - Menus: File / Edit / View / Window / Help, plus the Mac app menu.
+  - Tray: Open, Quick Add, Today Widget, Pause Reminders 1h / Resume, Quit.
+  - Keep Running in Background ("Still Running" notice). Open at Login. MS Store startup settings.
+  - OS notifications open the task. Missed reminders show only within 6 hours.
+  - Today widget window: list, tick, focus, add, keep on top, resize 260–640, follows the theme.
+  - Calculator screen capture (Ctrl/Cmd+Shift+Alt+E).
+  - Deep links `studyboard://open?task=` and `action/*`, both cold and warm. Not in store builds.
+  - Updates: GitHub check every 6 h, notice once per version, correct installer per OS and arch.
+  - Data folder Documents\Studyboard (Studioso migrated). Missing-folder fallback. Risky files never opened. Duplicate-install notice.
+  - Gemma download resumes after sleep and is checksum-verified.
+- [ ] **PWA / web**
+  - Offline reload works (PDF and Anki import, calculator, KaTeX, sounds).
+  - Push notifications: Snooze / Mark Done.
+  - Manifest shortcuts. Windows Widgets Board. Today view `?widget=today`.
+- [ ] **iOS app**
+  - APNs reminders and actions. Focus Live Activity and Watch Smart Stack.
+  - Widgets: Today in all sizes, ticking tasks, Lock Screen hides names, StandBy, cleared on sign-out.
+  - Siri phrases. Share Extension. Apple Intelligence. Screen Time blocking.
+  - Safari extension and background school sync. Downloads via the share sheet. Universal links.
+  - Audio sleeps after silence and the first sound is still on time.
+- [ ] **Android app**
+  - Share dialog (Add / Cancel). Launcher shortcuts. Quick Settings tile. Deep links.
+  - Widgets: Today 2x2–4x4 and Countdown; ticks applied with Undo; dark mode; signed-out state.
+  - Focus notification and Do Not Disturb. FCM reminders reach the watch.
+  - Google Play purchase and restore.
+  - Note: the README marks most native iOS and Android features as **untested**, so treat these as first-time device tests.
+- [ ] **Marketing website**
+  - Home: hero companion, feature tabs, gallery, live theme tiles.
+  - Download buttons are correct per OS and version labels match.
+  - Pricing links go to `account/?plan=`.
+  - Account page: sign-in, checkout after sign-in, manage, cancel, delete.
+  - success / cancel / privacy (Dec 1, 2026, Turnstile) / terms / 404. switch-anki / gizmo / quizlet pages. Stats page.
+  - Every page in light and dark mode and at phone width.
