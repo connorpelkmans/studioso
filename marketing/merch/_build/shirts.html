@@ -10,9 +10,9 @@ body.mock{background:#E9EDF3}
 .cp-svg{width:100%;height:100%;overflow:visible;display:block}
 
 /* Print artboard: 1200 x 1050 CSS px = 12 x 10.5 in at 100 px/in; rendered at 3x for 300 dpi */
-.art{position:relative;width:1200px;height:1050px;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;padding-top:40px}
+.art{position:relative;width:1200px;height:1150px;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;padding-top:40px}
 .logo{width:880px;display:block}
-.tag{font-family:Lexend;font-weight:800;text-transform:uppercase;letter-spacing:.32em;font-size:52px;margin:44px 0 0;padding-left:.32em;white-space:nowrap}
+.tag{font-family:Lexend;font-weight:800;text-transform:uppercase;letter-spacing:.3em;font-size:34px;margin:30px 0 0;padding-left:.3em;white-space:nowrap}
 .row{display:flex;align-items:flex-end;justify-content:center}
 .c{position:relative}
 .c>svg{position:absolute;inset:0}
@@ -50,57 +50,56 @@ function comp(id, size, opts = {}) {
   return `<div class="c" style="width:${size}px;height:${size}px;margin:0 ${opts.gap ?? 6}px ${opts.lift || 0}px;${flip}${filt}">${s}${opts.name ? `<div class="name" style="top:${size + 8}px;color:${opts.nameColor}">${opts.name}</div>` : ''}</div>`;
 }
 
+const TRIO = ['plain-packy', 'plain-mochi', 'plain-owl'];
+const bubble = (text, opts = {}) => `<div style="position:absolute;left:50%;bottom:${opts.bottom || 0}px;transform:translateX(-50%);white-space:nowrap;font-family:Lexend;font-weight:700;font-size:${opts.size || 30}px;color:${opts.ink || '#0E2A56'};background:${opts.bg || '#fff'};padding:14px 24px;border-radius:24px;${opts.border ? `border:4px solid ${opts.border};` : ''}">${text}<span style="position:absolute;left:50%;bottom:-16px;margin-left:-14px;width:28px;height:28px;background:${opts.bg || '#fff'};transform:rotate(45deg);border-radius:4px;${opts.border ? `border-right:4px solid ${opts.border};border-bottom:4px solid ${opts.border};` : ''}"></span></div>`;
 const DESIGNS = {
-  // 1. Navy classic: white logo, the six starter companions with a white sticker edge
-  1: {title: 'The Starter Six', sub: 'Navy tee · white + yellow ink · Hoot, Mochi, Inky, Packy, Hilo, Sum', shirt: '#14284B', html: () => `
+  // 1. Navy classic: the trio with white sticker edges
+  1: {title: 'The Classic', sub: 'Navy tee · white + yellow ink · Packy, Mochi, Hoot', shirt: '#14284B', html: () => `
     <img class="logo" src="${LOGO.white}">
     <div class="tag" style="color:#FFE45C">Plan Your Semester</div>
-    <div class="row" style="margin-top:70px">
-      ${['plain-inky', 'plain-packy', 'plain-owl', 'plain-mochi', 'plain-hilo', 'plain-sum'].map((id, i) => comp(id, 182, {sticker: true, gap: 2, lift: [0, 18, 34, 34, 18, 0][i], eyes: i === 3 ? 'happy' : null}) ).join('')}
-    </div>
-    <div class="url" style="color:#9DB4DA;margin-top:54px">studyboardapp.com</div>`},
+    <div class="row" style="margin-top:56px">${TRIO.map((id, i) => comp(id, 320, {sticker: true, gap: 10, lift: i === 1 ? 30 : 0, eyes: i === 1 ? 'happy' : null})).join('')}</div>
+    <div class="url" style="color:#9DB4DA;margin-top:40px">studyboardapp.com</div>`},
 
-  // 2. White tee: highlighter swipe behind the tagline, four starters standing on a blue ruled line
-  2: {title: 'Highlighter', sub: 'White tee · navy, blue + yellow ink · Inky, Mochi, Packy, Hoot', shirt: '#FBFBF8', html: () => `
+  // 2. White tee: highlighter swipe, trio on a blue ruled line
+  2: {title: 'Highlighter', sub: 'White tee · navy, blue + yellow ink · Packy, Mochi, Hoot', shirt: '#FBFBF8', html: () => `
     <img class="logo" src="${LOGO.navy}">
     <div class="tag" style="color:#0E2A56;position:relative">
-      <span style="position:absolute;left:-14px;right:-6px;top:16px;bottom:-4px;background:#FFE45C;border-radius:10px 22px 14px 26px;transform:rotate(-1.2deg);z-index:-1"></span>Plan Your Semester</div>
-    <div class="row" style="margin-top:60px">
-      ${comp('plain-inky', 200, {gap: 20})}${comp('plain-mochi', 228, {gap: 20, eyes: 'happy'})}${comp('plain-packy', 228, {gap: 20})}${comp('plain-owl', 200, {gap: 20})}
-    </div>
+      <span style="position:absolute;left:-14px;right:-6px;top:10px;bottom:-4px;background:#FFE45C;border-radius:8px 18px 12px 20px;transform:rotate(-1.2deg);z-index:-1"></span>Plan Your Semester</div>
+    <div class="row" style="margin-top:52px">${TRIO.map((id, i) => comp(id, i === 1 ? 340 : 300, {gap: 14, eyes: i === 1 ? 'happy' : null})).join('')}</div>
     <div style="width:1040px;height:6px;border-radius:3px;background:#1F6FEB;margin-top:2px"></div>
     <div class="url" style="color:#0E2A56;margin-top:40px">studyboardapp.com</div>`},
 
-  // 3. Class photo: all six in two rows, names along the bottom
-  3: {title: 'Class Photo', sub: 'Heather grey tee · navy + blue ink · all six, class-photo style', shirt: '#C9CDD3', heather: true, html: () => `
+  // 3. The conversation: each one says a line
+  3: {title: 'The Group Chat', sub: 'Heather grey tee · navy, blue + yellow ink · Hoot asks, Packy answers, Mochi has it handled', shirt: '#C9CDD3', heather: true, html: () => `
     <img class="logo" src="${LOGO.navy}">
     <div class="tag" style="color:#0E2A56">Plan Your Semester</div>
-    <div style="margin-top:40px;display:flex;flex-direction:column;align-items:center">
-      <div class="row" style="margin-bottom:-78px">${['plain-hilo', 'plain-sum'].map(id => comp(id, 172, {gap: 162})).join('')}</div>
-      <div class="row">${['plain-inky', 'plain-mochi', 'plain-packy', 'plain-owl'].map((id, i) => comp(id, 206, {gap: 21, eyes: i === 1 ? 'happy' : null})).join('')}</div>
+    <div class="row" style="margin-top:130px">
+      <div style="position:relative">${bubble("What's due?", {bottom: 316})}${comp('plain-owl', 290, {gap: 30})}</div>
+      <div style="position:relative">${bubble('Essay, Friday.', {bottom: 316})}${comp('plain-packy', 290, {gap: 30, mouth: 'open'})}</div>
+      <div style="position:relative">${bubble('Already planned!', {bottom: 316, bg: '#FFE45C'})}${comp('plain-mochi', 290, {gap: 30, eyes: 'happy'})}</div>
     </div>
-    <div class="url" style="color:#1F6FEB;margin-top:26px;letter-spacing:.16em">Inky · Hilo · Mochi · Packy · Sum · Hoot</div>`},
+    <div class="url" style="color:#0E2A56;margin-top:40px">studyboardapp.com</div>`},
 
-  // 4. Peekaboo: the six peeking up over a navy board with status chips
-  4: {title: 'Peekaboo', sub: 'Cream tee · navy, blue + yellow ink · the six peeking over the board', shirt: '#F4EBDA', html: () => `
+  // 4. Peekaboo: the trio peeking over a navy board
+  4: {title: 'Peekaboo', sub: 'Cream tee · navy, blue + yellow ink · the trio peeking over the board', shirt: '#F4EBDA', html: () => `
     <img class="logo" src="${LOGO.navy}">
     <div class="tag" style="color:#1F6FEB">Plan Your Semester</div>
-    <div style="position:relative;width:1080px;height:330px;margin-top:36px;overflow:hidden">
-      <div class="row" style="position:absolute;left:0;right:0;top:62px">
-        ${['plain-hilo', 'plain-mochi', 'plain-owl', 'plain-packy', 'plain-inky', 'plain-sum'].map((id, i) => comp(id, 184, {gap: -6, lift: [10, 22, 0, 24, 30, 14][i], eyes: i === 1 ? 'happy' : null})).join('')}
-      </div>
-      <div style="position:absolute;left:0;right:0;top:216px;height:114px;background:#0E2A56;border-radius:26px 26px 0 0;display:flex;align-items:center;justify-content:center;gap:40px">
+    <div style="position:relative;width:1060px;height:400px;margin-top:30px;overflow:hidden">
+      <div class="row" style="position:absolute;left:0;right:0;top:20px">${TRIO.map((id, i) => comp(id, 320, {gap: 6, lift: [0, 40, 12][i], eyes: i === 1 ? 'happy' : null})).join('')}</div>
+      <div style="position:absolute;left:0;right:0;top:286px;height:114px;background:#0E2A56;border-radius:26px 26px 0 0;display:flex;align-items:center;justify-content:center;gap:36px">
         ${['To do', 'Due Fri', 'Exam prep', 'Done'].map((t, i) => `<span style="font-family:Lexend;font-weight:700;font-size:30px;letter-spacing:.06em;color:${i === 3 ? '#0E2A56' : '#fff'};background:${['#1F6FEB', '#E4513B', '#7A4FD6', '#FFE45C'][i]};padding:12px 28px;border-radius:999px">${t}</span>`).join('')}
       </div>
     </div>
     <div class="url" style="color:#0E2A56;margin-top:36px">studyboardapp.com</div>`},
 
-  // 5. Study buddies: Mochi and Packy big, side by side
-  5: {title: 'Study Buddies', sub: 'Forest green tee · white + yellow ink · Mochi and Packy up close', shirt: '#1F3B2D', html: () => `
+  // 5. Mochi says it: one bubble on a dark shirt
+  5: {title: 'Mochi Says', sub: 'Forest green tee · white + yellow ink · Mochi with one line, Packy and Hoot either side', shirt: '#1F3B2D', html: () => `
     <img class="logo" src="${LOGO.white}">
     <div class="tag" style="color:#FFE45C">Plan Your Semester</div>
-    <div class="row" style="margin-top:56px">
-      ${comp('plain-mochi', 330, {sticker: true, gap: 10, eyes: 'happy'})}${comp('plain-packy', 330, {sticker: true, gap: 10})}
+    <div class="row" style="margin-top:160px">
+      ${comp('plain-packy', 280, {sticker: true, gap: 16})}
+      <div style="position:relative">${bubble('You got this!', {bottom: 360, bg: '#FFE45C', size: 40})}${comp('plain-mochi', 330, {sticker: true, gap: 16, eyes: 'happy', mouth: 'open'})}</div>
+      ${comp('plain-owl', 280, {sticker: true, gap: 16})}
     </div>
     <div class="url" style="color:#9FC7B0;margin-top:40px">studyboardapp.com</div>`}
 };
