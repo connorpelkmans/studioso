@@ -14294,6 +14294,9 @@ const SFX = (() => {
     compLoved: () => [["comp-loved"]],
     compLift: () => [["comp-lift"]],
     compDrop: () => [["comp-drop"]],
+    // thrown, bumping a wall or the top of the screen: the same thud, lighter and a little higher, as hard as the hit and heard on
+    // its side ({v: how hard, 0-1; x: where across the screen, 0-1})
+    compBump: x => [["comp-drop", 0, Math.max(0.3, Math.min(0.85, x.v == null ? 0.6 : x.v)), 1.18 + (Math.random() - 0.5) * 0.06, isFinite(x.x) ? (x.x - 0.5) * 1.2 : 0]],
     // one event in a theme's animation (a kernel popping, a ball bouncing, a firework bursting), played on the frame it happens:
     // {n: its sound, i: which take (they come in a few), v: how hard (0-1), x: where across the screen (0-1)}
     ev: x => { const k = EVN[x.n] || 1, i = Math.abs(Math.round(x.i || 0)) % k;
@@ -14345,7 +14348,7 @@ const SFX = (() => {
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04, compTap: 0.3, compLoved: 1.5, compLift: 0.4, compDrop: 0.4};
+  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04, compTap: 0.3, compLoved: 1.5, compLift: 0.4, compDrop: 0.4, compBump: 0.12};
   function play(name, opts){
     try {
       if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;
@@ -78450,7 +78453,7 @@ var COMP_ACC_MORE = K => {
   /* Reactions */
   let taps = [], lastCheer = 0, lastIdea = 0;
   // its sounds when played with: soft and short, on the moment it reacts (the Sound Effects setting and volume apply)
-  const touchSnd = n => { try { if (window.SBSFX) SBSFX.play(n); } catch (e) {} };
+  const touchSnd = (n, o) => { try { if (window.SBSFX) SBSFX.play(n, o); } catch (e) {} };
   // the tap and five-tap (hearts) sounds are off for now (set true to bring them back); picking it up and setting it down still sound
   const TAP_SOUNDS = false;
   function react(){
@@ -79214,8 +79217,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     for (let i = 0; i < 150; i++) {
       vy += onFloor ? 0 : 1.3; vx *= onFloor ? 0.74 : 0.975;
       x += vx; y += vy;
-      if (x < b.L) { x = b.L; vx = -vx * 0.55; hits.push({i, wall: true}); } else if (x > b.R) { x = b.R; vx = -vx * 0.55; hits.push({i, wall: true}); }
-      if (y < b.T) { y = b.T; vy = -vy * 0.4; }
+      if (x < b.L) { x = b.L; hits.push({i, wall: "l", v: Math.abs(vx)}); vx = -vx * 0.55; } else if (x > b.R) { x = b.R; hits.push({i, wall: "r", v: Math.abs(vx)}); vx = -vx * 0.55; }
+      if (y < b.T) { y = b.T; hits.push({i, top: true, v: Math.abs(vy)}); vy = -vy * 0.4; }
       if (y >= b.F) { y = b.F; if (vy > 4) { hits.push({i, floor: true, big: vy > 12}); vy = -vy * 0.32; onFloor = false; } else { if (!onFloor) hits.push({i, floor: true}); vy = 0; onFloor = true; } }
       pts.push({x, y, air: !onFloor, vx});
       if (onFloor && Math.abs(vx) < 0.25) break;
@@ -79287,7 +79290,15 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const me = throwAnim = box.animate(frames, {duration: ms, easing: "linear"});
       followBubble();
       // a puff where it hits the floor or bumps a wall on the way
-      path.hits.forEach(h => later(() => { if (throwAnim !== me) return; const q = path.pts[h.i]; if (h.floor) { puff(q.x + px * 0.5, q.y + px * 0.92, h.big); touchSnd("compDrop"); } else puff(q.x + (q.x <= B.L + 1 ? px * 0.12 : px * 0.88), q.y + px * 0.5); }, h.i * 16));
+      // a puff and a sound where it hits the floor, bumps a wall or the top of the screen on the way
+      const vw = document.documentElement.clientWidth || innerWidth;
+      path.hits.forEach(h => later(() => {
+        if (throwAnim !== me) return;
+        const q = path.pts[h.i];
+        if (h.floor) { puff(q.x + px * 0.5, q.y + px * 0.92, h.big); touchSnd("compDrop"); return; }
+        if (h.top) puff(q.x + px * 0.5, q.y + px * 0.12); else puff(q.x + (h.wall === "l" ? px * 0.12 : px * 0.88), q.y + px * 0.5);
+        if (h.v >= 2) touchSnd("compBump", {v: 0.3 + Math.min(1, h.v / 22) * 0.55, x: (q.x + px * 0.5) / vw});
+      }, h.i * 16));
       me.onfinish = () => { if (throwAnim !== me) return; throwAnim = null; plop(); };
       me.oncancel = () => { if (throwAnim === me) throwAnim = null; if (box) box.classList.remove("cp-plop"); };
     } else if (!still() && !document.hidden && box.animate) {
