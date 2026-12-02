@@ -7,14 +7,16 @@ html,body{margin:0;background:#fff}
 .cp-svg{width:100%;height:100%;overflow:visible;display:block}
 /* 1 CSS px = 1 print px at 300 dpi. Page = Print Then Cut's largest area, 6.75 x 9.25 in, holding 2 sheets of 3.375 x 9.25 in */
 .page{position:relative;width:2025px;height:2775px;background:#fff;display:flex}
-.sheet{position:relative;width:1012.5px;height:2775px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:40px 0 34px;outline:2px solid #DCE2EC;outline-offset:-1px}
-.logo{width:900px;display:block}
+.sheet{position:relative;width:1012.5px;height:2775px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:34px 0 30px;outline:2px solid #DCE2EC;outline-offset:-1px}
+.head{display:flex;flex-direction:column;align-items:center}
+.logo{width:880px;display:block}
+.tag{font-family:Lexend;font-weight:700;font-size:34px;letter-spacing:.3em;padding-left:.3em;text-transform:uppercase;color:#1F6FEB;margin-top:14px;white-space:nowrap}
 .stk{filter:url(#die)}
 .cp{position:relative}
 .cp svg{position:absolute;inset:0}
 .url{font-family:Lexend;font-weight:700;font-size:46px;letter-spacing:.16em;color:#0E2A56;text-transform:uppercase}
 .mask .stk{filter:url(#maskf)}
-.mask .url,.mask .logo{visibility:hidden}
+.mask .url,.mask .head{visibility:hidden}
 .mask .sheet{outline:none}
 .mock body{background:#E9EDF3}
 .mock .page{transform:scale(.42);transform-origin:0 0;margin:30px;gap:60px;background:none;width:max-content}
@@ -50,14 +52,16 @@ document.documentElement.className = MODE;
 // frame size for a 2.5 in tall cut, the empty space above/below the art inside that frame, and a nudge to centre the art
 const BOX = {'plain-mochi': [895, 68], 'plain-packy': [910, 76], 'plain-sum': [1022, 140]};
 const DY = {'plain-sum': -83, 'plain-packy': 7};
+// even out the space between the cut lines, the tagline and studyboardapp.com
+const SHIFT = {'plain-mochi': -46, 'plain-packy': -39, 'plain-sum': -32};
 let n = 0;
 const comp = id => {
   const [z, py] = BOX[id], k = n++;
   let s = COMP[id].svg.replace('data-m="neutral"', 'data-m="smile"'); if (id === 'plain-mochi') s = s.replace('data-e="open"', 'data-e="happy"');
   s = s.replace(/(id="|url\(#|href="#)([^"\)]+)/g, (m, a, b) => a + b + '-s' + k);
-  return `<div class="stk" style="margin:${-py}px ${-(z - 900) / 2}px"><div class="cp" style="width:${z}px;height:${z}px;transform:translateY(${DY[id] || 0}px)">${s}</div></div>`;
+  return `<div class="stk" style="margin:${-py}px ${-(z - 900) / 2}px;transform:translateY(${SHIFT[id]}px)"><div class="cp" style="width:${z}px;height:${z}px;transform:translateY(${DY[id] || 0}px)">${s}</div></div>`;
 };
-const sheet = () => `<div class="sheet"><img class="logo" src="ROOT/build-resources/brand/studyboard-logo-navy.png">
+const sheet = () => `<div class="sheet"><div class="head"><img class="logo" src="ROOT/build-resources/brand/studyboard-logo-navy.png"><div class="tag">Plan Your Semester</div></div>
   ${comp('plain-mochi')}${comp('plain-packy')}${comp('plain-sum')}
   <div class="url">studyboardapp.com</div></div>`;
 document.getElementById('root').innerHTML = `<div class="page" id="page">${sheet()}${sheet()}</div>`;
