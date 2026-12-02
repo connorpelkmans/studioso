@@ -528,7 +528,8 @@ var COMP_ACC_MORE = K => {
       const candy = (sz, fill, rim) => `${heart(0, 0, sz, fill, 1.4)}${heart(0, f(sz * .06), f(sz * .74), `fill="none" stroke="${rim}" stroke-width="${f(sz * .14)}"`)}<path d="M${f(-sz * .66)} ${f(-sz * .1)}q${f(sz * .02)} ${f(-sz * .34)} ${f(sz * .3)} ${f(-sz * .42)}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${f(sz * .14)}" stroke-linecap="round"/>`;
       const word = (t, sz, ink) => txt(t, 0, f(sz * .32), f(t.length > 2 ? sz * .44 : sz * .54), ink);
       const small = ([x, y], i) => { const c = C[i % C.length], r = f(-x / hw * 28 + (i % 2 ? 7 : -7)); return `<g transform="translate(${x} ${f(+y + 2.4)}) rotate(${r})">${candy(4.4, c[0], c[1])}${word(W[i % W.length], 4.4, c[2])}</g>`; };
-      const beads = pts.slice(1).map((p, i) => `<circle cx="${f((+p[0] + +pts[i][0]) / 2)}" cy="${f((+p[1] + +pts[i][1]) / 2 + .3)}" r="1.05" fill="${GOLD}" ${OUT(.7)}/>`).join("");
+      // gold beads between the hearts only when there is room for them (on a narrow neck the hearts nearly touch)
+      const gap = n > 1 ? hw * 1.8 / (n - 1) : 0, beads = gap < 11.6 ? "" : pts.slice(1).map((p, i) => `<circle cx="${f((+p[0] + +pts[i][0]) / 2)}" cy="${f((+p[1] + +pts[i][1]) / 2 + .3)}" r="1.05" fill="${GOLD}" ${OUT(.7)}/>`).join("");
       return `<path d="${arcP(hw, Y0, DIP, .96)}" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.5"/>${beads}${pts.map(small).join("")}
         ${tw(f(-hw - 1.6), -7, 2.4, 0)}${tw(f(hw + 2.2), -3, 2.2, .9)}${tw(8, f(+ny(hw, Y0, DIP, 0) + 9), 1.8, 1.6)}`; }},
     // Halloween: a bow tie that's a little bat
