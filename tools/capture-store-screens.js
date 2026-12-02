@@ -257,7 +257,7 @@ async function banner(browser) {
   // Packy, drawn by the app
   const ctx0 = await browser.newContext({serviceWorkers: "block"});
   await ctx0.clock.setFixedTime(NOW);
-  await ctx0.addInitScript(() => { localStorage.setItem("coursework:v2", JSON.stringify({v: 2, courses: [], tasks: [], settings: {comp: {pick: {plain: 4}}}})); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); });
+  await ctx0.addInitScript(() => { localStorage.setItem("coursework:v2", JSON.stringify({v: 2, courses: [], tasks: [], settings: {comp: {pick: {plain: 4}, buyFrom: 1}, sc: {own: {"plain-packy": 0}}}})); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); });
   const p0 = await ctx0.newPage(); await p0.goto(base + "/?pro=off"); await p0.waitForSelector(".cp .cp-svg", {timeout: 10000}); await p0.waitForTimeout(1500);
   const packy = await p0.evaluate(() => { const c = document.querySelector(".cp"); if (!/packy/.test(c.innerHTML)) return ""; const live = c.querySelector(".cp-svg"), s = live.cloneNode(true);
     // keep only what the app shows (its CSS hides the other eyes, mouths and the sleep Zs)
