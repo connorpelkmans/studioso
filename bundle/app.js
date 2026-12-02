@@ -76537,8 +76537,8 @@ var COMP_ACC_MORE = K => {
       const word = (t, sz, ink) => txt(t, 0, f(sz * .32), f(t.length > 2 ? sz * .44 : sz * .54), ink);
       const small = ([x, y], i) => { const c = C[i % C.length], r = f(-x / hw * 28 + (i % 2 ? 7 : -7)); return `<g transform="translate(${x} ${f(+y + 2.4)}) rotate(${r})">${candy(4.4, c[0], c[1])}${word(W[i % W.length], 4.4, c[2])}</g>`; };
       // gold beads between the hearts only when there is room for them (on a narrow neck the hearts nearly touch)
-      const gap = n > 1 ? hw * 1.8 / (n - 1) : 0, beads = gap < 11.6 ? "" : pts.slice(1).map((p, i) => `<circle cx="${f((+p[0] + +pts[i][0]) / 2)}" cy="${f((+p[1] + +pts[i][1]) / 2 + .3)}" r="1.05" fill="${GOLD}" ${OUT(.7)}/>`).join("");
-      return `<path d="${arcP(hw, Y0, DIP, .96)}" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.5"/>${beads}${pts.map(small).join("")}
+      const gap = n > 1 ? hw * 1.8 / (n - 1) : 0, beads = gap < 10 ? "" : pts.slice(1).map((p, i) => `<circle cx="${f((+p[0] + +pts[i][0]) / 2)}" cy="${f((+p[1] + +pts[i][1]) / 2 + .3)}" r="1.05" fill="${GOLD}" ${OUT(.7)}/>`).join("");
+      return `${line2(arcP(hw, Y0, DIP, .96), 1.1, "#FF9AB3")}${beads}${pts.map(small).join("")}
         ${tw(f(-hw - 1.6), -7, 2.4, 0)}${tw(f(hw + 2.2), -3, 2.2, .9)}${tw(8, f(+ny(hw, Y0, DIP, 0) + 9), 1.8, 1.6)}`; }},
     // Halloween: a bow tie that's a little bat
     {id: "batbowtie", name: "Bat Bow Tie", rarity: "legendary", def: "#3A2A5C", gift: true, icon: [-4, 1.15], art: () => {
