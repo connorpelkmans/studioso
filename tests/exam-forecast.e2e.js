@@ -76,7 +76,7 @@ const seedWith = done => {
       await F.act(page, "exam-plan", "ex1"); await page.waitForSelector("#ppBody .pp-fc");
       ok(await page.locator('#ppBody [data-act="pp-fc-free"]').count() === 1 && await page.evaluate(() => StudyboardPlan.runsLeft("forecast") === 1), "free: one free forecast a term, offered on the locked card");
       await page.click('#ppBody [data-act="pp-fc-free"]'); await page.waitForTimeout(400);
-      ok(await page.locator("#ppBody .pp-fc-lock").count() === 0 && await page.locator("#ppBody .pp-fc-hid").count() === 0 && new RegExp("~" + day + "%").test(await dlgText(page)) && /Your free forecast this term/.test(await dlgText(page)), "free: using it shows this exam's whole forecast, marked as the free one");
+      ok(await page.locator("#ppBody .pp-fc-lock").count() === 0 && await page.locator("#ppBody .pp-fc-hid").count() === 0 && new RegExp("~" + day + "%").test(await dlgText(page)) && /Your Free Forecast This Term/.test(await dlgText(page)), "free: using it shows this exam's whole forecast, marked as the free one");
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("forecast") === 0), "free: none left this term");
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
       await F.act(page, "exam-plan", "ex1"); await page.waitForSelector("#ppBody .pp-fc");

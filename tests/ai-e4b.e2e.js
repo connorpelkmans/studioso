@@ -92,6 +92,22 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
   s = await state(R.p);
   const left = await R.p.evaluate(async () => (await caches.keys()).includes("studyboard-ai-e4b"));
   ok(s.e4b === "eligible" && s.kind !== "litert" && !left, "Remove deletes it and goes back to the AI it had: " + JSON.stringify(s));
+  // 5b. Pause really pauses (the parts mid-download used to finish and put the row back to Downloading); Resume carries on;
+  //     Stop ends it and removes what this download saved
+  await aiRow(R.p); await R.p.click('[data-e4b="get"]');
+  await R.p.waitForFunction(() => window.__sbDevAI.state.e4bPct > 0.15, null, {timeout: 20000}).catch(() => {});
+  await R.p.click('#e4bLive [data-e4b="stop"]'); await R.p.waitForTimeout(300);
+  const p0 = (await state(R.p)).pct, rq0 = ranges; await R.p.waitForTimeout(2500);
+  const ps = await state(R.p), prow = await R.p.evaluate(() => document.getElementById("e4bLive").innerText);
+  ok(ps.e4b === "paused" && ps.pct === p0 && ps.pct > 0 && ps.pct < 1 && ranges === rq0, `Pause stops the download where it is (${Math.round(p0 * 100)}%, no more parts asked for): ` + JSON.stringify(ps));
+  ok(/paused at \d+%/i.test(prow) && /Resume/.test(prow) && /Stop/.test(prow), "and says so, with Resume and Stop: " + prow.replace(/\s+/g, " ").slice(0, 90));
+  await R.p.click('#e4bLive [data-e4b="get"]');
+  await R.p.waitForFunction(p => window.__sbDevAI.state.e4bPct > p, p0, {timeout: 20000}).catch(() => {});
+  ok((await state(R.p)).pct > p0, "Resume carries on from there");
+  await R.p.waitForSelector('#e4bLive [data-e4b="cancel"]', {timeout: 5000}).catch(() => {});
+  await R.p.click('#e4bLive [data-e4b="cancel"]'); await R.p.waitForFunction(() => window.__sbDevAI.state.e4b === "eligible", null, {timeout: 8000}).catch(() => {});
+  const cs = await state(R.p), cleft = await R.p.evaluate(async () => (await caches.keys()).includes("studyboard-ai-e4b"));
+  ok(cs.e4b === "eligible" && !cs.pct && !cleft && cs.on === "0", "Stop ends the download and removes what it saved: " + JSON.stringify(cs));
   ok(!R.p.errs.length, "no page errors: " + R.p.errs.join(" | "));
   await ctx.close();
   // 6. Get Your Free AI Ready: before Set Up Your Semester (and the first Create with AI), once; Get It Ready starts the download

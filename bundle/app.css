@@ -1016,7 +1016,7 @@ ul.tasks,.plan-list,.flist,.fc-list{box-shadow:var(--shadow);border-color:var(--
 .rv-t .rv-exam{padding:0;font:inherit;font-weight:600;color:var(--accent);text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 35%,transparent);text-underline-offset:3px}
 .rv-t .rv-exam:hover{text-decoration-color:currentColor}
 .rv-week{display:flex;gap:6px;align-items:flex-end;flex:none}
-.rv-wd{display:grid;justify-items:center;gap:4px;font:700 .62rem/1 var(--display);color:var(--muted);letter-spacing:.06em}
+.rv-wd{display:grid;justify-items:center;gap:6px;font:700 .62rem/1 var(--display);color:var(--muted);letter-spacing:.06em}
 .rv-wd i{width:22px;height:22px;border-radius:7px;background:color-mix(in srgb,var(--ink) 8%,transparent);display:grid;place-items:center;font-style:normal;color:#fff}
 .rv-wd.on i{background:var(--leaf);color:var(--surface)}
 .rv-wd.now i{box-shadow:inset 0 0 0 2px var(--accent)}
@@ -2003,6 +2003,9 @@ b.hc-ring.long > span:not(.pt-sr){font-size:.72em}
 .pr-more li::before{content:"";flex:none;width:5px;height:5px;border-radius:50%;background:var(--c);transform:translateY(-2px)}
 /* footer: Full Ranking and How This Is Ranked */
 .plan-foot{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:8px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+/* straight after the task list, its line sits as far below the last task as the lines between tasks do (the list's rows already
+   leave that space under their text; the 8px on top of it left a bigger gap under the last one) */
+.plan-list + .plan-foot{margin-top:0}
 /* the expand links wrap among themselves on the left; Take Today Off stays on the first line at the right */
 .plan-foot:has(> .pf-toggles){flex-wrap:nowrap;align-items:flex-start}
 .plan-foot > .pf-toggles{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;gap:2px 18px}
@@ -3725,6 +3728,15 @@ nav.tabs .nav-groups{position:relative}
 .mc-any-h{display:flex;align-items:center;gap:8px}
 .mc-any.is-locked{cursor:not-allowed}
 .mc-any.is-locked b,.mc-any.is-locked .mini{opacity:.5}
+/* Locked: a small preview of the picker (a shade square and a hue bar, a colour code and your avatar in it), so it's clear what Pro adds */
+.mc-peek{display:flex;align-items:center;gap:12px;opacity:.72;pointer-events:none;user-select:none}
+.mc-peek-pick{display:grid;gap:5px;width:108px;padding:5px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.mc-peek-sv{position:relative;height:44px;border-radius:6px;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl(258 100% 50%))}
+.mc-peek-sv i{position:absolute;left:68%;top:22%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.mc-peek-hue{position:relative;height:8px;border-radius:99px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.mc-peek-hue i{position:absolute;left:72%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.mc-peek-hex{padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--field,var(--surface));font:600 .85rem var(--mono,monospace);color:var(--ink)}
+.mc-peek .mc-prev{width:36px;height:36px;font-size:.8rem}
 .mc-any-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .mc-any-row input[type=color]{width:52px;height:40px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer}
 .mc-any-row input[type=text]{width:110px;font:600 .95rem var(--mono,monospace);text-transform:uppercase}
@@ -4905,6 +4917,14 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .bs-how>summary{cursor:pointer;font-weight:700;font-size:.92rem;padding:4px 0}
 .bs-how[open]>summary{margin-bottom:6px}
 .bs-how .bs-steps{margin:0 0 8px}
+/* Connecting a school site in the School Sync extension: three short numbered steps (95-lms.js extSteps) */
+.xw-steps{list-style:none;counter-reset:xw;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.xw-steps li{counter-increment:xw;display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;line-height:1.4}
+.xw-steps li > span{padding-top:3px}
+.xw-steps li::before{content:counter(xw);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent);font:800 .8rem var(--display)}
+.bs-way .xw-steps{margin-top:6px;gap:7px;font-size:.88rem}
+.bs-way .xw-steps li{grid-template-columns:22px 1fr;gap:8px}
+.bs-way .xw-steps li::before{width:22px;height:22px;font-size:.72rem}
 /* ===== module: 96-tp-zreg.css ===== */
 /* Theme Collections */
 /* While the Theme Collection card styles (bundle/tp.css) load, their previews wait quietly */
@@ -5184,8 +5204,27 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 .sbc-pack:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px}
 .sbc-pack.best{border-color:var(--accent)}
 .sbc-pack-n{display:flex;align-items:center;gap:6px}
+/* everything in a pack stays inside its card on the narrowest phones: its lines wrap at the card's width instead of running past it */
+.sbc-pack{grid-template-columns:minmax(0,1fr)}
+.sbc-pack > *{max-width:100%;min-width:0}
+.sbc-pack-n{flex-wrap:wrap;row-gap:0}
+.sbc-pack .mini{overflow-wrap:anywhere}
+@media (max-width:400px){.sbc-pack-n{font-size:.92rem;gap:5px}}
+@media (max-width:359px){.sbc-pack{padding:14px 10px}.sbc-pack-n{font-size:.84rem;gap:4px}.sbc-pack-p{font-size:1.05rem}}
 .sbc-pack-p{font-size:1.15rem;font-weight:700}
 .sbc-pack .pp-flag{background:var(--accent);color:var(--accent-ink,#fff)}
+/* the corner tags (bonus Bucks, Best Value) sit side by side at the top right, the last one in the corner, always inside the card:
+   fitFlags() (97-credits.js) shortens them, then makes them smaller, then keeps just the pack's own badge, as far as the card needs */
+.sbc-flags{position:absolute;top:-10px;right:8px;left:8px;display:flex;flex-wrap:nowrap;gap:6px;overflow:hidden;padding:0 1px;pointer-events:none}
+/* pushed right by an auto margin, not justify-content, so tags that don't fit spill to the right, where fitFlags can measure them */
+.sbc-flags > .pp-flag:first-child,.sbc-flags.sbc-fl-one > .pp-flag:last-child{margin-left:auto}
+.sbc-flags .pp-flag{position:static;flex:none;white-space:nowrap}
+.sbc-flags.sbc-fl-short .sbc-fl-x{display:none}
+.sbc-flags.sbc-fl-tight{gap:4px}
+.sbc-flags.sbc-fl-tight .pp-flag{padding:3px 6px;font-size:.64rem}
+.sbc-flags.sbc-fl-tighter{gap:3px}
+.sbc-flags.sbc-fl-tighter .pp-flag{padding:2px 5px;font-size:.6rem;letter-spacing:0}
+.sbc-flags.sbc-fl-one .pp-flag:not(:last-child){display:none}
 
 /* The buy sheet: a preview stage, the price, what it brings, the balance and the collection offer */
 .sbc-buy .sheet-body{gap:14px}
@@ -8177,6 +8216,9 @@ h2.sec.c2-bh{align-items:center}
 .card.has-tab{margin-top:10px;padding-top:0!important;overflow:visible;border-radius:16px!important;border-top-left-radius:16px!important}
 .card.has-tab > .card-course{position:static;display:block;max-width:none;height:auto;margin:0 -1px 0;padding:5px 12px 5px 60px;border-radius:15px 15px 0 0;text-align:right;color:#fff;font:800 .68rem/1.2 var(--display);letter-spacing:.05em;background:linear-gradient(120deg,color-mix(in srgb,var(--c) 88%,#000),color-mix(in srgb,var(--c) 74%,var(--surface)))}
 .card.has-tab{position:relative}
+/* a task with no course has no band on top, but sits like one that has: the same space above it (under the column's heading and
+   the card before) and the same rounded corners, the top left included */
+.col-list > .card:not(.has-tab){margin-top:10px;border-radius:16px}
 .card-ring{position:absolute;left:10px;top:8px;width:40px;height:40px;box-shadow:0 0 0 3px var(--surface),0 0 0 4.5px var(--c)}
 .card.has-tab > .card-title{padding-left:46px;margin-top:8px}
 .card.has-tab > .card-sub:first-of-type{padding-left:46px}

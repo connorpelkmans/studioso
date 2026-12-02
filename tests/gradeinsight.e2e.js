@@ -56,8 +56,8 @@ const SEED = () => ({v: 2, updated: 1, settings: {}, courses: [
     const card = await page.locator('.gp-course', {hasText: 'BIO210'}).first().textContent();
     ok(/pts (above|to) goal/.test(card), "a course with a goal shows the distance to it: " + card.replace(/\s+/g, " ").slice(0, 160));
     await goCourse(page, "c1");
-    ok(/Biggest swing:\s*Final is worth 20%/.test(await page.locator(".gr-need").textContent()), "biggest swing names the heaviest unmarked item");
-    ok(await page.locator(".gr-swing").count() === 1, "its row carries a Biggest swing pill");
+    ok(/Biggest Swing:\s*Final is worth 20%/.test(await page.locator(".gr-need").textContent()), "biggest swing names the heaviest unmarked item");
+    ok(await page.locator(".gr-swing").count() === 1, "its row carries a Biggest Swing pill");
     ok(/pts (above|to) goal/.test(await page.locator(".gr-pass").textContent()), "goal distance sits beside the pass mark");
     ok(/Nothing is saved/.test(await page.locator(".gr-wi-out").textContent()), "what-if starts empty");
     const before = await page.evaluate(() => JSON.stringify(Object.values(JSON.parse(localStorage.getItem("coursework:v2")).tasks || {})));

@@ -464,14 +464,17 @@ async function e4bHave(){
   try { if (!(await caches.has(E4B.cache))) return 0; const c = await caches.open(E4B.cache), keys = await c.keys(); return Math.min(1, keys.filter(r => r.url.startsWith(E4B.url + "?studyboard-part=")).length / e4bParts()); } catch (e) { return 0; }
 }
 const e4bNetOk = () => { const c = navigator.connection; if (!c) return true; return !c.saveData && c.type !== "cellular" && !/(^|-)2g$/.test(c.effectiveType || "") ; };
-let e4bRunning = null;
+let e4bRunning = null, e4bAbort = null;
+// Pause and Stop end a run at once: its parts mid-download are cut off (they used to finish, and their progress put the row back
+// to Downloading, so Pause looked as if it did nothing)
+const e4bHalt = () => { try { e4bAbort && e4bAbort.abort(); } catch (e) {} };
 // The download: started once the student agrees, picked up again whenever Studyboard opens until it's done
 function e4bDownload(){
   // (Pause then Download again before the last parts stopped: once that run ends, a new one starts)
   if (e4bRunning) return e4bRunning.then(() => { if (devLs.get(E4B_ON) === "1" && DEVAI.e4b !== "ready" && !e4bRunning) return e4bDownload(); });
-  DEVAI.e4bFull = false; DEVAI.e4bErr = "";
+  DEVAI.e4bFull = false; DEVAI.e4bErr = ""; e4bAbort = new AbortController(); const halted = e4bAbort.signal;
   e4bRunning = (async () => {
-    const D = e4bDesk(); let top = 0; const say = p => { top = Math.max(top, p); DEVAI.e4bPct = top;  // (never backwards: a part that's retried keeps the progress shown)
+    const D = e4bDesk(); let top = 0; const say = p => { if (devLs.get(E4B_ON) !== "1" && p < 1) return; top = Math.max(top, p); DEVAI.e4bPct = top;  // (never backwards: a part that's retried keeps the progress shown)
 
       // the progress itself is painted in place (e4bPaint); the page redraws only when the state changes, so a download in the
       // background never keeps redrawing what's on screen (which restarted the hover animations on deck tiles, every few moments)
@@ -521,7 +524,7 @@ function e4bDownload(){
             const urls = fromMirror ? Array.from({length: Math.ceil(want / E4B.chunk)}, (_, k) => `${E4B.mirror}c${String(i * (E4B.part / E4B.chunk) + k).padStart(4, "0")}.bin`) : [E4B.url];
             try {
               for (const u of urls) {
-                const ac = new AbortController(); let stall = setTimeout(() => ac.abort(), 60000);
+                const ac = new AbortController(); let stall = setTimeout(() => ac.abort(), 60000); if (halted.aborted) throw new Error("paused"); halted.addEventListener("abort", () => ac.abort(), {once: true});
                 try {
                   const r = await fetch(u, fromMirror ? {signal: ac.signal} : {headers: {Range: range(i)}, signal: ac.signal}); if (!(r.status === 206 || r.status === 200)) throw new Error("HTTP " + r.status);
                   const rd = r.body.getReader();
@@ -533,6 +536,7 @@ function e4bDownload(){
             const b = new Blob(chunks); if (b.size !== want) throw new Error("short part");
             await cache.put(new Request(e4bKey(i)), new Response(b, {headers: {"Content-Length": String(b.size)}})); ok = true;
           } catch (e) {
+            if (halted.aborted || devLs.get(E4B_ON) !== "1") { stop = true; return; }
             // (why, for the row in AI Features: no room left in the browser's storage is the usual reason it stops near the end)
             DEVAI.e4bErr = String((e && (e.name === "QuotaExceededError" ? "quota" : e.name === "AbortError" ? "stalled" : e.message)) || e).slice(0, 80);
             if (DEVAI.e4bErr === "quota") { stop = true; DEVAI.e4bFull = true; return; }
@@ -544,10 +548,10 @@ function e4bDownload(){
         missing.splice(missing.indexOf(i), 1); say(1 - missing.length / e4bParts());
       };
       await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length && !stop) await one(queue.shift()); }));
-      if (stop && missing.length) { DEVAI.e4b = DEVAI.e4bFull ? "full" : "waiting"; e4bPaint(); return; }
+      if (stop && missing.length) { DEVAI.e4b = devLs.get(E4B_ON) !== "1" ? (DEVAI.e4b === "eligible" ? "eligible" : "paused") : DEVAI.e4bFull ? "full" : "waiting"; e4bPaint(); return; }
       if (!missing.length) await e4bReadyNow(true);
     } catch (e) { DEVAI.e4b = "waiting"; }
-    finally { e4bRunning = null; }
+    finally { e4bRunning = null; e4bAbort = null; }
   })();
   return e4bRunning;
 }
@@ -581,7 +585,7 @@ async function e4bCheck(){
     if (window.__SB_TEST && window.__SB_E4B_STUB && window.__SB_E4B_STUB.file) Object.assign(E4B, window.__SB_E4B_STUB.file);
     if (!(await e4bFits())) { DEVAI.e4b = ""; return; }
     if (await e4bReadyNow(false)) return;
-    DEVAI.e4b = devLs.get(E4B_ON) === "1" ? "downloading" : "eligible"; DEVAI.e4bPct = await e4bHave();
+    DEVAI.e4bPct = await e4bHave(); DEVAI.e4b = devLs.get(E4B_ON) === "1" ? "downloading" : DEVAI.e4bPct > 0 ? "paused" : "eligible";
     e4bOffer();
   } catch (e) {}
 }
@@ -601,7 +605,8 @@ function e4bRowIn(){
   const nm = `Google's ${E4B.name} (E4B)`;
   if (st === "ready") return box(`<b>Stronger free AI is on.</b> ${nm} runs on this computer's graphics chip: private, free, and the AI Studyboard uses here.`, `<button type="button" class="btn small" data-e4b="remove">Remove It</button>`);
   if (st === "eligible") return box(`<b>This computer can run a stronger free AI.</b> ${nm} follows instructions and explains things noticeably better. It downloads once in the background (about ${E4B.gb} GB, Wi-Fi only) while you keep working.`, `<button type="button" class="btn small primary" data-e4b="get">Download in the Background</button>`);
-  if (st === "downloading") return box(`<b>Downloading the stronger free AI:</b> ${pct}%. Keep using Studyboard${e4bDesk() ? " (it carries on with the window closed)" : ""}; it switches over by itself when it's done.`, `<button type="button" class="btn small" data-e4b="stop">Pause</button>`);
+  if (st === "downloading") return box(`<b>Downloading the stronger free AI:</b> ${pct}%. Keep using Studyboard${e4bDesk() ? " (it carries on with the window closed)" : ""}; it switches over by itself when it's done.`, `<button type="button" class="btn small" data-e4b="stop">Pause</button><button type="button" class="btn small" data-e4b="cancel">Stop</button>`);
+  if (st === "paused") return box(`<b>The stronger free AI is paused at ${pct}%.</b> Resume to download the rest, or Stop to remove what's downloaded so far.`, `<button type="button" class="btn small primary" data-e4b="get">Resume</button><button type="button" class="btn small" data-e4b="cancel">Stop</button>`);
   if (st === "waiting") return box(`<b>The stronger free AI is ${pct}% downloaded.</b> ${DEVAI.e4bErr ? `The last part didn't come through (${esc(DEVAI.e4bErr === "stalled" ? "the connection stalled" : DEVAI.e4bErr)}). Tap Try Now, or it tries again next time you open Studyboard.` : "It carries on when you're on Wi-Fi with Data Saver off."}`, `<button type="button" class="btn small" data-e4b="get">Try Now</button><button type="button" class="btn small" data-e4b="stop">Stop</button>`);
   if (st === "full") return box(`<b>Not enough free space for the stronger free AI.</b> It needs about ${E4B.gb} GB. Free some space, then try again.`, `<button type="button" class="btn small" data-e4b="get">Try Again</button>`);
   return "";
@@ -610,7 +615,10 @@ document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-e4b]"); if (!b) return;
   const a = b.dataset.e4b;
   if (a === "get") e4bAgree(true);
-  else if (a === "stop") { devLs.set(E4B_ON, "0"); const D = e4bDesk(); if (D && D.pause) D.pause().catch(() => {}); DEVAI.e4b = "eligible"; try { scheduleRender(); toast("Paused. Download it again any time here."); } catch (x) {} }
+  else if (a === "stop") { devLs.set(E4B_ON, "0"); e4bHalt(); const D = e4bDesk(); if (D && D.pause) D.pause().catch(() => {}); DEVAI.e4b = "paused"; e4bPaint(); try { scheduleRender(); toast(`Paused at ${Math.round((DEVAI.e4bPct || 0) * 100)}%. Resume any time here.`); } catch (x) {} }
+  // Stop: the download ends and what it saved of this model goes (nothing else: the model's own cache, or the app's own files for it)
+  else if (a === "cancel") { devLs.set(E4B_ON, "0"); e4bHalt(); const D = e4bDesk(); if (D && D.pause) D.pause().catch(() => {}); b.disabled = true;
+    Promise.race([e4bRunning || Promise.resolve(), new Promise(r => setTimeout(r, 4000))]).then(() => e4bRemove()).then(() => { try { scheduleRender(); toast("Stopped. What it downloaded was removed."); } catch (x) {} }); }
   else if (a === "remove") e4bRemove().then(() => { try { scheduleRender(); toast("Removed. Studyboard uses the AI it had before."); } catch (x) {} });
 });
 /* Talking to the model: one worker, loaded on first use and let go after a few idle minutes (its graphics memory is freed) */
