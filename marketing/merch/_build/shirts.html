@@ -57,7 +57,7 @@ const DESIGNS = {
   1: {title: 'The Classic', sub: 'Navy tee · white + yellow ink · Packy, Mochi, Hoot', shirt: '#14284B', html: () => `
     <img class="logo" src="${LOGO.white}">
     <div class="tag" style="color:#FFE45C">Plan Your Semester</div>
-    <div class="row" style="margin-top:56px">${TRIO.map((id, i) => comp(id, 265, {sticker: true, gap: 18, lift: i === 1 ? 26 : 0, eyes: i === 1 ? 'happy' : null})).join('')}</div>
+    <div class="row" style="margin-top:56px">${TRIO.map((id, i) => comp(id, 265, {sticker: true, gap: -4, lift: i === 1 ? 26 : 0, eyes: i === 1 ? 'happy' : null})).join('')}</div>
     <div class="url" style="color:#9DB4DA;margin-top:40px">studyboardapp.com</div>`},
 
   // 2. White tee: highlighter swipe, trio on a blue ruled line
