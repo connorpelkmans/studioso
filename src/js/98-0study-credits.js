@@ -133,7 +133,9 @@ var SBSC = (() => {
     return cache;
   }
   const invalidate = () => { cache = null; };
-  const spent = () => Object.values(sc().own || {}).reduce((n, v) => n + (Number(v) || 0), 0);
+  // Accessories taken out of the Wardrobe: whoever bought one gets what they paid back (it no longer counts as spent)
+  const RETIRED = new Set(["headphones"]);
+  const spent = () => Object.entries(sc().own || {}).reduce((n, [k, v]) => n + (RETIRED.has(k) ? 0 : Number(v) || 0), 0);
   const earned = fresh => { if (fresh) invalidate(); return totals().earned; };
   const balance = () => Math.max(0, earned() - spent());
   // Keep each kind's highest total in the synced settings, now and then (not on every card: a minute apart at most)
