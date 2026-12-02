@@ -3,16 +3,21 @@
 // Studyboard's side: who's offered it, the download in parts (picked up again after a stop), switching to it when it's all there,
 // what it's sent and how answers come back, and Remove.
 const {chromium, executablePath} = require("./pw");
-const path = require("path"), fs = require("fs"), http = require("http");
+const path = require("path"), fs = require("fs"), http = require("http"), crypto = require("crypto");
 const ROOT = path.join(__dirname, "..");
 const MIME = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".wasm": "application/wasm"};
 const SIZE = 5 * 1024 * 1024 + 12345, PART = 1024 * 1024, FILE = Buffer.alloc(SIZE, 7);
-let ranges = 0, mirrorHits = 0, refused = false;
+// the stand-in file's SHA-256, whole and per part, as E4B.sha256 and E4B.parts hold the real one's
+const sha = b => crypto.createHash("sha256").update(b).digest("hex");
+const SUMS = {sha256: sha(FILE), parts: Array.from({length: Math.ceil(SIZE / PART)}, (_, i) => sha(FILE.subarray(i * PART, Math.min(SIZE, (i + 1) * PART)))).join("")};
+let ranges = 0, mirrorHits = 0, refused = false, tampered = false;
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, "http://x");
   const mm = /^\/mirror\/c(\d{4})\.bin$/.exec(u.pathname);
   if (mm) { mirrorHits++; const k = +mm[1], C = PART / 4, a = k * C, b = Math.min(SIZE, a + C);
     if (k === 5 && !refused) { refused = true; res.writeHead(503); res.end(); return; }
+    // (once, a piece with the wrong bytes: a server that was tampered with, or a broken copy)
+    if (k === 2 && !tampered) { tampered = true; res.writeHead(200, {"content-length": b - a, "access-control-allow-origin": "*"}); res.end(Buffer.alloc(b - a, 9)); return; }
     if (a >= SIZE) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, {"content-length": b - a, "access-control-allow-origin": "*"}); res.end(FILE.subarray(a, b)); return; }
   if (u.pathname === "/model.litertlm") {
@@ -30,17 +35,17 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
   const base = `http://127.0.0.1:${server.address().port}`, b = await chromium.launch({executablePath});
   const open = async (stub, keep) => {
     const ctx = keep || await b.newContext({viewport: {width: 1100, height: 850}, serviceWorkers: "block"});
-    await ctx.addInitScript(([s, base, size, part]) => {
+    await ctx.addInitScript(([s, base, size, part, sums]) => {
       window.__SB_TEST = true; window.__SB_DEVICE_AI_TEST = true; window.__asked = [];
       // a stand-in worker: answers every request with the shape it was asked for
       const worker = () => { const w = {onmessage: null, postMessage(m){ setTimeout(() => {
         if (m.t === "load") { window.__loaded = {size: m.model && m.model.size, wasm: m.wasm}; w.onmessage({data: {t: "loaded", id: m.id}}); }
         if (m.t === "ask") { window.__asked.push({system: m.system, text: m.text, schema: m.schema}); w.onmessage({data: {t: "partial", id: m.id, n: 40}}); w.onmessage({data: {t: "done", id: m.id, text: JSON.stringify({answer: "E4B ANSWER", found: true, followUps: [], actions: []})}}); }
       }, 20); }, terminate(){} }; return w; };
-      window.__SB_E4B_STUB = Object.assign({worker, noBg: true, file: Object.assign({url: base + "/model.litertlm", size, part, sha256: "", mirror: "", chunk: part / 4}, s.file || {})}, (() => { const c = Object.assign({}, s); delete c.file; return c; })());
+      window.__SB_E4B_STUB = Object.assign({worker, noBg: true, file: Object.assign({url: base + "/model.litertlm", size, part, sha256: sums.sha256, parts: sums.parts, mirror: "", chunk: part / 4}, s.file || {})}, (() => { const c = Object.assign({}, s); delete c.file; return c; })());
       if (s.returning && !localStorage.getItem("coursework:v2")) localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, tasks: [], files: [], notes: [], events: [], decks: [], settings: {}, courses: [{id: "c1", name: "Biology", code: "BIO 110", color: "#3B6FE0"}]}));
       localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "9.9.9"}));
-    }, [stub, base, SIZE, PART]);
+    }, [stub, base, SIZE, PART, SUMS]);
     const p = await ctx.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message));
     await p.goto(base + "/index.html"); await p.waitForFunction(() => window.SBCOMPTAB && window.__sbDevAI, null, {timeout: 30000}); await p.waitForTimeout(1500);
     return {ctx, p};
@@ -177,7 +182,21 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
     { const top = await M.p.evaluate(() => (document.getElementById("aiDevName") || {}).innerText || ""), low = await M.p.evaluate(() => (document.getElementById("e4bLive") || {}).innerText || "");
       ok(/Gemma 4 E4B/.test(top) && /Stronger free AI is on/.test(low), "AI Features names E4B in its top box once it's on, matching the box below: " + top + " | " + low.slice(0, 30)); }
     ok(refused && ranges - before >= 1, `a piece the copy refused came from Hugging Face instead (${ranges - before} range requests)`);
+    ok(tampered && same.all7, "a piece with the wrong bytes isn't kept: its part didn't match Google's file, so it was fetched again and the result is the right file");
     await M.p.close(); }
+  // 9. A copy from before parts were checked as they arrived, with one wrong part: checked once before it's used, the wrong part is
+  //    removed and downloaded again, and only then is E4B used
+  { const c9 = await b.newContext({viewport: {width: 1100, height: 850}, serviceWorkers: "block"});
+    let P = await open({fits: true, returning: true}, c9);
+    await P.p.evaluate(async ([url, size, part]) => { const c = await caches.open("studyboard-ai-e4b");
+      for (let i = 0; i * part < size; i++) { const n = Math.min(size, (i + 1) * part) - i * part; await c.put(new Request(`${url}?studyboard-part=${i}`), new Response(new Uint8Array(n).fill(i === 3 ? 9 : 7))); }
+      localStorage.setItem("studyboard:e4bOn", "1"); localStorage.removeItem("studyboard:e4bChecked"); }, [base + "/model.litertlm", SIZE, PART]);
+    const r9 = ranges; await P.p.reload(); await P.p.waitForFunction(() => window.__sbDevAI, null, {timeout: 30000});
+    await P.p.waitForFunction(() => window.__sbDevAI.state.e4b === "ready", null, {timeout: 30000}).catch(() => {});
+    const st = await state(P.p), got = await P.p.evaluate(async () => { const c = await caches.open("studyboard-ai-e4b"); const ks = await c.keys(); let all7 = true; for (const k of ks) { const u = new Uint8Array(await (await c.match(k)).arrayBuffer()); if (!u.every(x => x === 7)) all7 = false; } return {n: ks.length, all7, mark: localStorage.getItem("studyboard:e4bChecked")}; });
+    ok(st.e4b === "ready" && st.kind === "litert" && got.all7 && ranges - r9 === 1 && /^1:/.test(got.mark || ""), `the wrong part was found, removed and downloaded again (${ranges - r9} part), then it was used: ` + JSON.stringify({st, got}));
+    ok(!P.p.errs.length, "no page errors: " + P.p.errs.join(" | "));
+    await c9.close(); }
   // 6. The service worker keeps the downloaded models on an update (it used to delete every cache but its own)
   const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
   ok(/caches\.delete\(k\)/.test(sw) && /\^\(studyboard\|studioso\)-v\\d\+\$/.test(sw), "an app update clears only the app's own old caches, never a downloaded model");
