@@ -393,6 +393,8 @@
       <p class="mini lr-sched">${S.count ? `Counted toward review: ${pl(sm.total, "card")} moved along your review schedule.` : "Your review schedule wasn't changed. Tick Count toward review next time to move these cards along it."}</p>`,
       `<span class="spacer"></span><button type="button" class="btn" data-act="lrn-again">Learn Again</button><button type="button" class="btn primary" data-act="close" id="lrDone">Done</button>`));
     sayIt(`Done. You know all ${pl(sm.total, "card")}. ${sm.first} of ${sm.total} right first time.`);
+    // credits for the cards learned (98-0study-credits.js): their screen follows once this one is closed
+    try { if (window.SBSC && SBSC.learnDone && !R.credited) { R.credited = true; const n = sm.total, id = R.deckId, counted = !!S.count; dlg.addEventListener("close", () => setTimeout(() => SBSC.learnDone(n, id, counted), 250), {once: true}); } } catch (e) {}
     const b = $("#lrDone"); if (b && wide()) b.focus({preventScroll: true});
   }
   function submit(){ const i = $("#lrIn"); if (!i) return; if (!i.value.trim()) { i.focus(); sayIt("Type an answer first, or choose Don't Know."); return; } answer({text: i.value}); }

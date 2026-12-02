@@ -374,7 +374,9 @@
   const themeKey = id => REG[id] ? id : photoSet(id) ? id : "plain";
   const setOf = id => { const base = photoSet(id) || (REG[themeKey(id)] || REG.plain || {list: []}).list; return extrasOn() ? base.concat(EXTRA) : base; };
   const compTier = c => itemTier("comp", c.id);
-  // The plain set
+  // The plain set: Hilo, Sum and Packy are bought with Studyboard Credits (98-0study-credits.js), and kept for good once bought
+  const COMP_PRICE = {"plain-hilo": 200, "plain-sum": 400, "plain-packy": 600};
+  // They used to unlock by studying (or with Pro): whoever had already unlocked one keeps it (compGrandfather, below)
   const EARN = {
     "plain-hilo": {n: 5, have: () => hours(), how: "Focus 5 hours", left: v => v < 1 ? Math.max(1, Math.round(v * 60)) + " min" : (Math.ceil(v * 10) / 10) + " h"},
     "plain-sum": {n: 20, have: () => earnedCounts().q, how: "Pass 20 quizzes (5+ questions, 80%+)", left: v => Math.ceil(v) + (Math.ceil(v) === 1 ? " quiz" : " quizzes")},
@@ -388,7 +390,19 @@
     return {q: Math.max(Number(e.q) || 0, q), c: Math.max(Number(e.c) || 0, c)};
   }
   const SET_ORDER = ["plain-mochi", "plain-inky", "plain-owl", "plain-hilo", "plain-sum", "plain-packy"];
-  const focusLeft = c => !c || !(c.id in EARN) || pro() ? 0 : Math.max(0, EARN[c.id].n - EARN[c.id].have());
+  // its price while it isn't bought yet (0 once it's yours)
+  const focusLeft = c => !c || !(c.id in COMP_PRICE) || (SC() && SC().owns(c.id)) ? 0 : COMP_PRICE[c.id];
+  /* Grandfathering, once: a plain companion already unlocked the old way (its study goal reached, or with Pro) becomes owned for good,
+     at no cost. Waits until the plan is known (so Pro counts), then notes it's done (comp.buyFrom); a sync that brings in older
+     settings without the note runs it again with the fuller data */
+  function compGrandfather(){
+    try {
+      if (cfg().buyFrom || !SC()) return;
+      const settled = typeof PLAN === "undefined" || !PLAN || typeof PLAN.settled !== "function" || PLAN.settled();
+      Object.keys(COMP_PRICE).forEach(id => { const e = EARN[id]; if ((settled && pro()) || (e && e.have() >= e.n)) SC().grant(id); });
+      if (settled) setCfg({buyFrom: Date.now()});
+    } catch (e) { console.warn("companion: grandfather", e); }
+  }
   const canComp = c => !!c && owns("comp", c.id) && !focusLeft(c);
   const canSlot = slot => canComp(setOf(skinId())[slot]);
   // APPLY-time gate
@@ -2745,6 +2759,17 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     } catch (e) { console.warn("companion: revoke", e); }
   }
   hook("boot", () => setTimeout(revokeUnbought, 4000));
+  hook("boot", () => setTimeout(compGrandfather, 3000));
+  hook("render", () => { if (!cfg().buyFrom) setTimeout(compGrandfather, 2500); });
+  // Buying Hilo, Sum or Packy: paid in credits, then it's your companion straight away
+  function compBuy(id){
+    const c = BYID[id], price = COMP_PRICE[id]; if (!c || !price || !SC()) return;
+    if (!SC().owns(id) && !SC().buy(id, price)) { toast(`${c.name} costs ${creditsTxt(price)}. You have ${creditsTxt(credits())}: keep studying to earn the rest!`); return; }
+    const slot = setOf(skinId()).findIndex(x => x.id === id);
+    if (slot >= 0) setCfg({pick: {[themeKey(skinId())]: slot}, on: true});
+    curSig = ""; build(); try { refreshPicker(); } catch (e) {}
+    sbHaptic("success", {force: true}); sfxPlay("buy"); toast(`${c.name} is yours!`);
+  }
   hook("render", () => { if (cfg().earned) setTimeout(revokeUnbought, 2000); });
   // once the page has settled after opening, it takes its default spot (the first placement can come before the page is laid out)
   // (straight there, without walking: it's only just appeared)
@@ -3033,7 +3058,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         ${previewHtml(x, on ? wearOf(x) : "", 92)}
         <div class="cp-tile-t"><b>${esc(on ? nameOf(x) : ownName(x.id) || x.name)}</b>${x.theme === "extra" || earn || (pro() && !tagPro()) ? "" : compTier(x) === "pro" ? PRO_BADGE : FREE_BADGE}</div>
         <p class="cp-bio">${esc(x.bio || "")}</p>
-        ${earn ? (pct => `<span class="cp-earn">${esc(EARN[x.id].how)} to unlock</span><span class="cp-earn-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Progress to unlock ${esc(x.name)}"><i style="width:${pct}%"></i></span><span class="mini">${esc(EARN[x.id].left(left))} to go</span><button type="button" class="link-btn cp-earn-pro" data-act="comp-pick" data-slot="${i}">Or Get It With Pro</button>`)(Math.max(0, Math.min(99, Math.floor((1 - left / EARN[x.id].n) * 100))))
+        ${earn ? `<span class="cp-earn">${coinHtml(16)} ${esc(creditsTxt(left))}</span><button type="button" class="btn small primary" data-act="comp-buy-c" data-id="${esc(x.id)}"${credits() >= left ? "" : ` aria-disabled="true"`}>Buy</button>${credits() >= left ? "" : `<span class="mini">${esc(creditsTxt(left - credits()))} to go</span>`}`
           : locked ? `<button type="button" class="btn small" data-act="comp-pick" data-slot="${i}">🔒 Go Pro</button>` : on ? `<span class="cp-chosen shop-inuse" role="status">✓ In Use</span>` : `<button type="button" class="btn small primary" data-act="comp-pick" data-slot="${i}">Use</button>`}
       </div>`;
     }).join("");
@@ -3202,7 +3227,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const slot = Number(el.dataset.slot) || 0;
       const pickC = setOf(skinId())[slot];
       if (!pickC) return true;
-      if (!canComp(pickC)) { if (focusLeft(pickC) && owns("comp", pickC.id) && typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(`${pickC.name} unlocks when you ${EARN[pickC.id].how.replace(/^./, ch => ch.toLowerCase())}, or right away with Studyboard Pro.`); else shopUnlock("comp", pickC.id); return true; }
+      if (!canComp(pickC)) { if (focusLeft(pickC) && owns("comp", pickC.id)) { compBuy(pickC.id); return true; } else shopUnlock("comp", pickC.id); return true; }
       setCfg({pick: {[themeKey(skinId())]: slot}, on: true});
       curSig = ""; build(); refreshPicker();
       later(() => { if (act) { act.eyes("happy"); act.motion("hop"); spawnFx("heart", 2); later(() => act && act.eyes("open"), 1400); } }, 300);
@@ -3216,6 +3241,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       if (id && next.includes(id) && act) { act.motion("bounce"); spawnFx("sparkle", 2); }
       return true;
     }
+    if (a === "comp-buy-c") { compBuy(el.dataset.id); return true; }
     if (a === "comp-buy") { buyNow(ACC.find(x => x.id === el.dataset.acc), el); return true; }
     if (a === "comp-buy-back") { const b = buyBack; buyBack = ""; if (b === "picker") openPicker(); else if (b === "shop") styleShop("companions"); else if (dlg.open) dlg.close(); return true; }
     if (a === "comp-pat") {
