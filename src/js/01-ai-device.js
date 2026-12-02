@@ -275,9 +275,9 @@ const WEB_MODELS = {
   big32: {id: "gemma-4-E2B-it-q4f32_1-MLC", lib: "gemma-4-E2B-it-q4f32_1_cs512-webgpu.wasm", gb: 2.8, name: "Gemma 4", vram: 3862.72, extra: {model_manifest: "mlc-model-manifest.json", buffer_size_required_bytes: 201326592}},
   small: {id: "gemma3-1b-it-q4f16_1-MLC", lib: "gemma3-1b-it-q4f16_1_cs512-webgpu.wasm", gb: 0.6, name: "Gemma 3", vram: 711.07, small: true, extra: {required_features: ["shader-f16"]}, ov: {sliding_window_size: -1}}
 };
-/* What every file of each model must be (made by scripts/ai-model-sums.js: run it when a model or its engine is updated). Each
-   model is pinned to one commit on Hugging Face (rev), so a later change there, by its owners or by anyone who got into their
-   account, never reaches a student, and every file is checked against these SHA-256s: WebLLM checks the engine, settings and
+/* What every file of each model must be (made by scripts/ai-model-sums.js: run it when a model or its engine is updated). These are
+   MLC's conversions of Google's Gemma (huggingface.co/mlc-ai, not Google's own account), as they were at the commit each is pinned
+   to (rev), so a later change there, by MLC or by anyone who got into their account, never reaches a student, and every file is checked against these SHA-256s: WebLLM checks the engine, settings and
    tokenizer as it loads them (integrity, in webAppConfig), and webCheck checks every weight file before the model's first answer.
    A computer that downloaded before the pin keeps its copy from "main" if all of it matches; if not, it's removed and downloaded
    again from the pinned commit. */
@@ -348,7 +348,7 @@ async function webCached(m){
     m.at = pin; return false;
   } catch (e) { return false; }
 }
-// SHA-256 of downloaded bytes, as hex (WebLLM's weights and E4B's parts are checked against Google's files with it)
+// SHA-256 of downloaded bytes, as hex (WebLLM's weights and E4B's parts are checked against the expected files with it)
 const devSha = async b => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", b)), x => x.toString(16).padStart(2, "0")).join("");
 // What a model that failed its check left behind is removed, so the next try downloads it fresh from the pinned commit
 async function webForget(m){
@@ -360,7 +360,7 @@ async function webForget(m){
   devLs.set(WEB_OK + m.id, ""); if (devLs.get(WEB_READY) === m.id) devLs.set(WEB_READY, "");
   m.at = webBase(m, (webSum(m) || {}).rev || "main");
 }
-const webBad = () => Object.assign(aiErr("device-failed", "The free AI's download didn't match Google's files, so Studyboard removed it. Try again to download it fresh."), {badFiles: true});
+const webBad = () => Object.assign(aiErr("device-failed", "The free AI's download didn't match the files Studyboard expects, so Studyboard removed it. Try again to download it fresh."), {badFiles: true});
 // Every weight file WebLLM kept for this model is checked against WEB_SUMS before the model's first answer (once per copy:
 // remembered until it's removed). Anything unexpected, changed or missing and the copy is removed. WebLLM checks the rest itself.
 async function webCheck(m, onStatus){
@@ -480,10 +480,11 @@ async function devWeb({sys, parts, json, out, temperature, signal, onStatus, aut
    persistent so the browser doesn't clear it to free space. */
 const E4B = {url: "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it-gpu.litertlm", size: 3310938740, gb: 3.3, name: "Gemma 4",
   // SHA-256 of each 64 MiB part (scripts/ai-model-sums.js --e4b, cut from the file whose whole hash is sha256): in a browser each
-  // part is checked as it arrives, from either server, so nothing that isn't Google's file is ever kept or run
+  // part is checked as it arrives, from either server, so nothing but that exact file is ever kept or run
   parts: "f676cbf8ac2ef99617dd475b7e13dd3037222d727c0b20d32b6a4d4844052b5fadbcb54cdd0fd2db43b5e4e809753ec75cca71141466560207ceec47ba0c67bc5b81c4749653c2427a21fbe117d3fba4af6526ec2ee7bf32a0b4b259d617e2a691e274ff9270d464fd0e34c525370c4cb83961da04ed1dda12a8140518b1a827f2916b0d5739a74cdc84c08a1526c418c00090ebf2bcf7d61af2d7e1053fcf609ad8d1a787652eb8cb8e0eba4e5d1efc67c38022eff16dac6934266c70e4edd11fde9f6374aacae856f50745b9b2e4790223f4a665fef21fb5a2d6c8e0d3c16670af6471659cf83b0717539d1e15e0f5246a68f71bb24cae754d559b9fe0a330d3d35d6c5ca2a931945ff80fe6dae28d6917257fcf9665e59bad6b3f02820620bffd26a1a45f55cad66c2ad40a00d4c5232772c4002cb2812f12903c3cfb6cb774eec2a2eb16041e0de6200c4d99235c52973ffd542f061df39416982471d8d31359aed0d82485eda9aaf62435c2c443aad33cc864eace4c8baa74ff76a7032a9403ead8f8685be27dd79de5629724279ee5b50f1ac523ad86bae8a7fed4bc7e46d458e6495594af91d745fa858fd9f4940fcead540cd9267b58d5d444d862e61df9c06f00406b1183e82df0b7f57d695043c5f2851a8b8440cc1051d91416de22b8e976b38ac1cfb8626cc17e9fdc3eafdf6d0b9d51afc5a5728835c20605f74617233cc021690b9f3f1867c0308de324b3995d4d0e14b8791c7351ec679a859684cb7d25b3947f0f56efc6c741c18dcd1aa420daa8ba8e0dacde17041992900396f383a5b20da1b5f4c702c8185ee3d75454935cd8f2e37026092726fd34643306ec5779f99daf03423c48552fd69bd96c4c25f2f69dc9476c45b24e9aa26ac550b1e2273bc991dba5ab4f34249d063be1b649ae90d416970059a65b92edc9a478fb34b61cba026939296167d775b63bc8b7a2295c99f4f62dc92957aab54c19e404d6c47243da0678053a9b607dfe9c60bf22913582e32baa78950a3b794ae02921d59fd822f3980519bc0ec8644d561b09439075b0d1bba36f50c3510acb10f006ad281360556512977f3d3e62d5731d22848a4797bc3a00ec40c58d68d6c0392188fea7e7133d0411e7f3e68b0576feeb1dcea35433a73946473d63dd2f5f5a7303d587985ca5bf6bd1cbd8d9817740693d488a5391999d7883bdb257eef3babf0124e671eb28873e32f6a75982dcd99a9bd741a50b62687b798ba6ee974386915c78f7f7bc40063efc5a2a7548619aa29ff4c042053e34f4ce30dad51706087becd10168b1d79905fa35e083814da04b576168bfc120da14f938210a10e5aec1290958cf72d808f740545c3805293a71c8da198e6d3ce5fb14eb56cf82de888bc21d3f206e6846a31010adb52c428db5dfa3a94b1c29278c9f5f3e56a704f32da7ad17e6c3139b8ba86d1a5d03a86462f661a38c721a66a1e934dbfbf8c55488cc2e78f79d37c8647c6e584051fe70107cd9efaf0d8a428e7427dedca6e45dd72956216e8ca5d78f2918a1f3bbf0d781fa0d6edd9498283b69016fbe97d347ffbb55af9743d37f03bf3a36828b4e371a2fba792cf13f53b9acef6b2e6a1f81b20ce7f99fa8277aca2eabc6baca79362675aabc7c9f28afddc0ea09daad0b054f9f84ef9bddde6ee12f6ee2241fe5fc27ef7170bc5ecbe7e1fe58fbb1e77fe51e4230c4d2cbfd89bcd51cbb0927e4fb9b74226d11936a5449016565ef9b2e12c1f017cc6fe178666e4f89b1de3ad02503198a1911d88881131459ca252a9733a45b8a9e97398bf6d50101a0e48c4d56ed1f4e053f934bf31d7d5eace9a9c16f2e0b68d65318192a4971822dcf90dcf5dc305b3951c587f368a67d3b54d5a60317255104afccc2c37a390fdf37d5d82a6c54365672cbbc13ca0a5156cbdcef7ffc6353da40bea9e0fb7c64a836f84dd13cd89d6425ff5effc3a49342b344f78d25f5722854fbec90cc9ee293410be27df8e8ec9a9cd0409d5b9bfae79076e37401a6336567445f4624c6954d74bc92b4956cce7e23de269fecb8a9962c3e47f5b97bc0477b8be04fc1965aae4db26dd5a5bb2af93bb77a46175d69c51ae87fe58b4fee61b0d0d81252fc2ae746c1745dba92ee6935978bc33894c8c205ffb4e5c54053da914b13fa148b18cd424f063895cd7bfae04464e0c4d57e5051215f67536a52a1d3fe718b85795b60fede7a03baf86f65230a920c70b7cee5ba77",
   sha256: "ea168f5a601b543e02712f9381f26b06ddc7d4cbe2406410387c82d69b995a60", ctx: 8192, part: 64 * 1024 * 1024, cache: "studyboard-ai-e4b", bg: "studyboard-ai-e4b",
-  wasmCdn: "https://cdn.jsdelivr.net/npm/@litert-lm/core@0.19.0/wasm", dir: "vendor/litertlm-0.19.0/",
+  // (its engine, LiteRT-LM's WebAssembly, is Studyboard's own copy in dir + "wasm": see that folder's README.txt)
+  dir: "vendor/litertlm-0.19.0/",
   // Studyboard's own copy (cloudflare/ai-model): the same file in 16 MiB pieces as free static files on Cloudflare, so a busy school
   // network isn't held up by Hugging Face's limits; Hugging Face stays the fallback
   mirror: "https://studyboard-ai-model.connor-pelkmans.workers.dev/e4b/ea168f5a/", chunk: 16 * 1024 * 1024};
@@ -493,7 +494,7 @@ const e4bParts = () => Math.ceil(E4B.size / E4B.part);
 // each part's key in the cache (a query, not a #fragment: the cache ignores fragments)
 const e4bKey = i => `${E4B.url}?studyboard-part=${i}`;
 const e4bSum = i => (E4B.parts || "").slice(i * 64, i * 64 + 64);
-// Every part in this browser has been checked against Google's file: the desktop app checks its own download (main.js), and in a
+// Every part in this browser has been checked against E4B.parts: the desktop app checks its own download (main.js), and in a
 // browser it's noted once all the parts here have been checked
 const e4bMark = () => "1:" + E4B.sha256 + ":" + E4B.size;
 const e4bChecked = () => !!e4bDesk() || devLs.get(E4B_OK) === e4bMark() || !!(window.__SB_TEST && window.__SB_E4B_STUB && "ready" in window.__SB_E4B_STUB);
@@ -518,11 +519,14 @@ async function e4bMemGB(){
   return Number(navigator.deviceMemory) || 0;
 }
 // Can this computer run it? A desktop or laptop with 16 GB (15 GB or more counts: 16 GB machines report a little under), a graphics
-// chip with WebGPU and 16-bit shaders, and room in its buffers for the model's layers
+// chip with WebGPU and 16-bit shaders, and room in its buffers for the model's layers. And a browser with WebAssembly JSPI (Chrome and
+// Edge 137+, the desktop app): LiteRT-LM's builds for it (about 24 MB) are the ones Studyboard hosts; the others, for browsers without
+// it, are 36 MB, too big for the website, so those browsers use the 8GB AI instead (the same test LiteRT-LM makes to choose a build)
 async function e4bFits(){
   if (window.__SB_TEST && window.__SB_E4B_STUB) return !!window.__SB_E4B_STUB.fits;
   try {
     if (!devAllowed() || devNative() || devPhone() || devTablet()) return false;
+    if (typeof WebAssembly !== "object" || !("Suspending" in WebAssembly)) return false;
     if ((await e4bMemGB()) < 15) return false;
     const gpu = webGpu(); if (!gpu) return false;
     const ad = await gpu.requestAdapter(); if (!ad) return false;
@@ -637,7 +641,7 @@ function e4bDownload(){
             } finally { delete inFlight[i]; }
             if (got !== want) throw new Error("short part");
             // only kept if it's exactly Google's part; one that isn't is fetched again, from the other server next
-            if (!e4bSum(i) || (await devSha(buf)) !== e4bSum(i)) throw new Error("it didn't match Google's file");
+            if (!e4bSum(i) || (await devSha(buf)) !== e4bSum(i)) throw new Error("it didn't match the expected file");
             const b = new Blob([buf]);
             await cache.put(new Request(e4bKey(i)), new Response(b, {headers: {"Content-Length": String(b.size)}})); ok = true;
           } catch (e) {
@@ -780,8 +784,8 @@ function e4bWorker(onStatus){
     e4bW = stub && stub.worker ? stub.worker() : new Worker(new URL(E4B.dir + "worker.js?v=" + E4B_WORKER_V, location.href).href);
     e4bW.onmessage = e => { const m = e.data || {}, w = e4bWait.get(m.id); if (!w) return; if (m.t === "partial") w.part(m.n, m.text); else { e4bWait.delete(m.id); if (m.t === "done" || m.t === "loaded") w.ok(m.text); else w.no(Object.assign(aiErr("device-failed", "Studyboard's on-device AI couldn't answer that. Try again."), {detail: String(m.message || "").slice(0, 300)})); } };
     if (onStatus) onStatus("Starting Studyboard's on-device AI… The first time after opening Studyboard takes up to a minute.");
-    const model = await e4bModel(), local = e4bDesk() ? [new URL(E4B.dir + "wasm", location.href).href] : [];
-    await new Promise((ok, no) => { e4bWait.set(0, {ok, no, part(){}}); e4bW.postMessage({t: "load", id: 0, model, wasm: local.concat(E4B.wasmCdn), ctx: E4B.ctx}); });
+    const model = await e4bModel(), wasm = [new URL(E4B.dir + "wasm", location.href).href];
+    await new Promise((ok, no) => { e4bWait.set(0, {ok, no, part(){}}); e4bW.postMessage({t: "load", id: 0, model, wasm, ctx: E4B.ctx}); });
     e4bLoaded = true;
   })().catch(e => { e4bStop(); throw e; });
   // "loaded" answers with id 0 too

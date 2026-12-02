@@ -117,7 +117,7 @@ const stubs = o => {
     await R.ctx.close();
     R = await open({gpu: {f16: true}, sums, files: Object.assign({}, good, {"params_shard_1.bin": "changed weights"})});
     r = await consent(R);
-    ok(!r.ok && /didn't match Google's files, so Studyboard removed it/.test(r.msg) && (await left(R.p)) === 0, "a weight file that doesn't match: nothing is answered, the download is removed, and the student is told: " + JSON.stringify(r));
+    ok(!r.ok && /didn't match the files Studyboard expects, so Studyboard removed it/.test(r.msg) && (await left(R.p)) === 0, "a weight file that doesn't match: nothing is answered, the download is removed, and the student is told: " + JSON.stringify(r));
     await R.ctx.close();
     R = await open({gpu: {f16: true}, sums, files: Object.assign({}, good, {"extra.bin": "something else"})});
     r = await consent(R);

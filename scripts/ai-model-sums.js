@@ -4,7 +4,7 @@
 // - WebLLM models: every file of each model at the commit named in WEB_PIN (the weight shards' hashes come from Hugging Face's
 //   own records; the small files are downloaded and hashed), plus the engine in vendor/webllm-*/libs.
 // - --e4b: streams the whole E4B file (3.3 GB, nothing kept on disk), hashes each 64 MiB part, and stops if the whole file's hash
-//   isn't Google's published one (E4B.sha256), so the parts can only come from the real file.
+//   isn't the one the app expects (E4B.sha256), so the parts can only come from that exact file.
 "use strict";
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const SRC = fs.readFileSync(path.join(__dirname, "..", "src/js/01-ai-device.js"), "utf8");

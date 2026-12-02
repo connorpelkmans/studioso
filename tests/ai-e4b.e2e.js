@@ -89,7 +89,13 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
   const L = await R.p.evaluate(() => ({loaded: window.__loaded, asked: window.__asked[0]}));
   ok(ans.data && ans.data.answer === "E4B ANSWER" && ans.model === "gemma-4-e4b", "requests go to E4B and its answer is read: " + JSON.stringify(ans));
   ok(L.loaded && L.loaded.size === SIZE, "the engine gets the whole downloaded file: " + JSON.stringify(L.loaded && L.loaded.size));
-  ok(L.loaded && L.loaded.wasm.some(x => /cdn\.jsdelivr\.net\/npm\/@litert-lm\/core@0\.19\.0\/wasm/.test(x)), "its engine comes from the pinned version");
+  ok(L.loaded && L.loaded.wasm.length === 1 && L.loaded.wasm[0] === base + "/vendor/litertlm-0.19.0/wasm", "its engine comes only from Studyboard's own copy, no other site: " + JSON.stringify(L.loaded && L.loaded.wasm));
+  // (the copy: LiteRT-LM 0.19.0's JSPI builds, unmodified, each under the website's 25 MiB file limit; see its README.txt)
+  for (const [f, h] of Object.entries({"litertlm_wasm_internal.js": "8321869658bc057ea60efe5ec8434f04a7fc73f8c4a8bc5227b10e0b6cf01b60", "litertlm_wasm_internal.wasm": "1ee8e196c237bf75713df477da6701ab8c55028577ce017eb13cbbae92cc10dd",
+    "litertlm_wasm_compat_internal.js": "39319049578f30d0e6abaff32734e7c938179a6840a8dd4b0c2fc984ca70e433", "litertlm_wasm_compat_internal.wasm": "4e70ba9621c0e8b7096bc2866703d2206eaa799b9ace7a8fa787807653c13a4b"})) {
+    const p = path.join(ROOT, "vendor/litertlm-0.19.0/wasm", f), buf = fs.existsSync(p) ? fs.readFileSync(p) : Buffer.alloc(0);
+    ok(buf.length > 0 && buf.length < 25 * 1024 * 1024 && sha(buf) === h, `${f} is the unmodified LiteRT-LM 0.19.0 file and fits the website's file limit (${(buf.length / 1048576).toFixed(1)} MiB)`);
+  }
   ok(L.asked && /check every fact you use against what you were given/.test(L.asked.system) && /Answer with JSON only/.test(L.asked.system), "and it's told to check itself against what it was given");
   ok(/Stronger free AI is on/.test(await aiRow(R.p)), "AI Features says it's on, with Remove");
   // 5. Remove: the files go, and the computer goes back to what it had
@@ -182,7 +188,7 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
     { const top = await M.p.evaluate(() => (document.getElementById("aiDevName") || {}).innerText || ""), low = await M.p.evaluate(() => (document.getElementById("e4bLive") || {}).innerText || "");
       ok(/Gemma 4 E4B/.test(top) && /Stronger free AI is on/.test(low), "AI Features names E4B in its top box once it's on, matching the box below: " + top + " | " + low.slice(0, 30)); }
     ok(refused && ranges - before >= 1, `a piece the copy refused came from Hugging Face instead (${ranges - before} range requests)`);
-    ok(tampered && same.all7, "a piece with the wrong bytes isn't kept: its part didn't match Google's file, so it was fetched again and the result is the right file");
+    ok(tampered && same.all7, "a piece with the wrong bytes isn't kept: its part didn't match the expected file, so it was fetched again and the result is the right file");
     await M.p.close(); }
   // 9. A copy from before parts were checked as they arrived, with one wrong part: checked once before it's used, the wrong part is
   //    removed and downloaded again, and only then is E4B used
