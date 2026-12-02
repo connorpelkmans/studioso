@@ -32,7 +32,7 @@
     {id: "glasses", rarity: "common", name: "Round Glasses"},
     {id: "medal", rarity: "rare", name: "Champion Medal"},
     {id: "cape", rarity: "uncommon", name: "Hero Cape"},
-    {id: "star", rarity: "rare", name: "Star Badge"},
+    {id: "star", rarity: "uncommon", name: "Star Badge"},
     {id: "beanie", rarity: "rare", name: "Festive Beanie", festive: true},
     {id: "cap", rarity: "uncommon", name: "Graduation Cap"},
     {id: "crown", rarity: "exotic", name: "Little Crown"}
