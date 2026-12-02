@@ -1,0 +1,67 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Lexend;font-weight:800;src:url(ROOT/website/assets/fonts/lexend-latin-800-normal.woff2)}
+@font-face{font-family:Lexend;font-weight:700;src:url(ROOT/website/assets/fonts/lexend-latin-700-normal.woff2)}
+COMPCSS
+html,body{margin:0;background:#fff}
+.cp-svg{width:100%;height:100%;overflow:visible;display:block}
+/* 1 CSS px = 1 print px at 300 dpi */
+.page{display:grid;width:max-content;background:#fff}
+.sheet{position:relative;width:975px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:66px 40px 54px;outline:2px solid #DCE2EC;outline-offset:-1px}
+.stk{filter:url(#die)}
+.badge{background:#0E2A56;border-radius:34px;padding:34px 44px 30px;display:flex;flex-direction:column;align-items:center}
+.badge img{width:650px;display:block}
+.badge .tag{font-family:Lexend;font-weight:800;text-transform:uppercase;letter-spacing:.3em;padding-left:.3em;font-size:32px;color:#FFE45C;margin-top:20px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(3,auto);justify-content:center;gap:40px 26px}
+.cp{position:relative}
+.cp svg{position:absolute;inset:0}
+.url{font-family:Lexend;font-weight:700;font-size:34px;letter-spacing:.2em;color:#0E2A56;text-transform:uppercase}
+/* mask mode: solid silhouettes of the cut lines only */
+.mask .stk{filter:url(#maskf)}
+.mask .url{visibility:hidden}
+.mask .sheet{outline:none}
+.mock body{background:#E9EDF3}
+.mock .page{background:none;gap:60px;padding:80px}
+.mock .sheet{background:#fff;outline:none;border-radius:14px;box-shadow:0 20px 50px rgba(14,42,86,.18)}
+.mock .stk{filter:url(#dieMock)}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <filter id="die" x="-40%" y="-40%" width="180%" height="180%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="18" result="d"/>
+    <feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="w"/>
+    <feMerge><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <!-- cut line sits 4 px inside the white border's edge, so a small misalignment never shows -->
+  <filter id="maskf" x="-40%" y="-40%" width="180%" height="180%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="14" result="d"/>
+    <feFlood flood-color="#000"/><feComposite in2="d" operator="in"/>
+  </filter>
+  <filter id="dieMock" x="-40%" y="-40%" width="180%" height="180%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="18" result="d"/>
+    <feMorphology in="SourceAlpha" operator="dilate" radius="20" result="d2"/>
+    <feFlood flood-color="#C9D2E0"/><feComposite in2="d2" operator="in" result="cut"/>
+    <feGaussianBlur in="d2" stdDeviation="6" result="b"/><feOffset in="b" dy="5" result="bo"/>
+    <feFlood flood-color="#0E2A56" flood-opacity=".16"/><feComposite in2="bo" operator="in" result="sh"/>
+    <feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="w"/>
+    <feMerge><feMergeNode in="sh"/><feMergeNode in="cut"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs></svg>
+<div id="root"></div>
+<script>
+const COMP = COMPJSON;
+const q = new URLSearchParams(location.search), N = +q.get('n') || 6, MODE = q.get('mode') || 'print', TILE = q.get('tile') || '1';
+document.documentElement.className = MODE;
+const SET = N === 6 ? [['plain-mochi', 'happy'], ['plain-packy'], ['plain-owl'], ['plain-inky'], ['plain-hilo'], ['plain-sum']] : [['plain-packy'], ['plain-mochi', 'happy'], ['plain-owl']];
+const H = N === 6 ? 1350 : 900, SIZE = N === 6 ? 276 : 262;
+const ROT = [-4, 3, -3, 3, -3, 4];
+const svg = (id, e, k) => { let s = COMP[id].svg.replace('data-m="neutral"', 'data-m="smile"'); if (e) s = s.replace('data-e="open"', `data-e="${e}"`); return s.replace(/(id="|url\(#|href="#)([^"\)]+)/g, (m, a, b) => a + b + '-t' + k); };
+const sheet = k => `<div class="sheet" style="height:${H}px">
+  <div class="stk"><div class="badge"><img src="ROOT/build-resources/brand/studyboard-logo-white.png"><div class="tag">Plan Your Semester</div></div></div>
+  <div class="grid">${SET.map(([id, e], i) => `<div class="stk" style="transform:rotate(${ROT[i]}deg)"><div class="cp" style="width:${SIZE}px;height:${SIZE}px">${svg(id, e, k)}</div></div>`).join('')}</div>
+  <div class="url">studyboardapp.com</div></div>`;
+// a Print Then Cut page holds 6.5 x 9 in: 2 x 2 of the 6-companion sheet, 2 x 3 of the 3-companion sheet
+const cols = TILE === 'page' ? 2 : 1, rows = TILE === 'page' ? (N === 6 ? 2 : 3) : 1;
+document.getElementById('root').innerHTML = `<div class="page" id="page" style="grid-template-columns:repeat(${cols},975px)">${Array.from({length: cols * rows}, (_, k) => sheet(k)).join('')}</div>`;
+window.READY = document.fonts.ready.then(() => Promise.all([...document.images].map(i => i.decode().catch(() => {}))));
+</script></body></html>
