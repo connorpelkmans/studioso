@@ -76076,6 +76076,8 @@ var COMP_ACC_MORE = K => {
   // The little twinkling stars that used to sit around the special accessories (behind and beside them) are gone: the pieces
   // stand on their own. Kept as a no-op so the drawings that called it stay as they are
   const tw = () => "";
+  // (a part drawn only once the piece has a pattern: 98-companion.js PAT_ONLY)
+  const PO = ' data-patonly="1" display="none"';
   const star = (x, y, r, fill, sw) => { let p = ""; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .45 : r; p += (i ? "L" : "M") + f(x + q * Math.cos(a)) + " " + f(y + q * Math.sin(a)); } return `<path d="${p}Z" fill="${fill}"${sw ? ` ${OUT(sw)}` : ""}/>`; };
   // a line drawn twice: an ink outline, then the colour on top (frames, straps, cords)
   const line2 = (d, w, col) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${f(w + 2)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" ${col.indexOf("style=") === 0 ? col : `stroke="${col}"`} stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -76102,7 +76104,7 @@ var COMP_ACC_MORE = K => {
     {id: "buckethat", name: "Bucket Hat", rarity: "common", pat: true, art: () =>
       `<path d="M-11.5 -1L-9.8 -15Q0 -19.5 9.8 -15L11.5 -1Z" ${WF} ${OUT(2.4)}/><path d="M-6.5 -14Q-8 -8 -8 -2" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/><path d="M-11 -5Q0 -2.5 11 -5" fill="none" stroke="${INK}" stroke-opacity=".2" stroke-width="3"/>
       <path d="M-12 -2.5Q0 .5 12 -2.5L20.5 4.5Q0 11 -20.5 4.5Z" ${WF} ${OUT(2.4)}/><path d="M-16.5 4.4Q0 9.2 16.5 4.4" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.3" stroke-dasharray="1.6 2.2" stroke-linecap="round"/>`},
-    {id: "partyhat", name: "Party Hat", rarity: "common", icon: [12, .85], art: () =>
+    {id: "partyhat", name: "Party Hat", rarity: "common", pat: true, icon: [12, .85], art: () =>
       `<path d="M-12.5 3L0 -26L12.5 3Q0 7 -12.5 3Z" ${WF} ${OUT(2.4)}/><path d="M-8.2 -7Q0 -4 8.4 -7M-4.6 -15.5Q0 -14 4.7 -15.5" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.2" stroke-linecap="round"/><circle cx="-5" cy="-1" r="1.5" fill="#FFD35A"/><circle cx="5.5" cy="-.5" r="1.5" fill="#fff"/><circle cx="0" cy="-10.5" r="1.4" fill="#FFD35A"/><circle cx="1" cy="-19.5" r="1.2" fill="#fff"/>
       <path d="M-4 -27.5l-2.4 -2.6M4 -27.5l2.4 -2.6M0 -29.5v-3" stroke="#FF7A9C" stroke-width="1.8" stroke-linecap="round"/><circle cx="0" cy="-27" r="3.6" fill="#FFD35A" ${OUT(2)}/>`},
     {id: "beret", name: "Beret", rarity: "common", pat: true, art: () =>
@@ -76112,37 +76114,37 @@ var COMP_ACC_MORE = K => {
       `<path d="M-16 -1L0 -22L16 -1Z" ${WF} ${OUT(2.2)}/><path d="M-7.5 -7h5.5M-5.5 -11h8M-2.5 -15h4M1.5 -7h6" stroke="#8C87A8" stroke-width="1.2" stroke-linecap="round"/><path d="M0 -22L-3.5 -1" stroke="${INK}" stroke-opacity=".18" stroke-width="1.4"/>
       <path d="M-18 -3H18L17 4.5H-17Z" ${WF} ${OUT(2.2)}/><path d="M-18 -3H18L17 4.5H-17Z" fill="${INK}" opacity=".08"/><path d="M-13 .6h6M-4 .6h9M9 .6h4" stroke="#8C87A8" stroke-width="1.1" stroke-linecap="round"/>`},
     // Rare
-    {id: "tophat", name: "Top Hat", rarity: "uncommon", def: "#3A3450", icon: [12, .85], art: () =>
+    {id: "tophat", name: "Top Hat", rarity: "uncommon", pat: true, def: "#3A3450", icon: [12, .85], art: () =>
       `<path d="M-11 -1V-26Q0 -28.5 11 -26V-1Z" ${WF} ${OUT(2.4)}/><ellipse cx="0" cy="-26" rx="11" ry="2.5" ${WF} ${OUT(2)}/><ellipse cx="0" cy="-26" rx="11" ry="2.5" fill="#fff" opacity=".12"/><path d="M-7 -22.5V-12" stroke="#fff" stroke-opacity=".22" stroke-width="2.2" stroke-linecap="round"/>
       <path d="M-11 -9.5Q0 -7.5 11 -9.5V-3Q0 -1 -11 -3Z" fill="#E5484D" ${OUT(2)}/><path d="M6 -8.6v5.2" stroke="#fff" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/>
       <path d="M-18.5 1Q-18.5 -3.2 -11 -2.2Q0 0 11 -2.2Q18.5 -3.2 18.5 1Q18.5 5 0 5Q-18.5 5 -18.5 1Z" ${WF} ${OUT(2.4)}/>`},
-    {id: "cowboy", name: "Cowboy Hat", rarity: "rare", def: "#B07A45", art: () =>
+    {id: "cowboy", name: "Cowboy Hat", rarity: "rare", pat: true, def: "#B07A45", art: () =>
       `<path d="M-10 -1Q-11.5 -15 -7 -19.5Q-3.4 -16.2 0 -18Q3.4 -16.2 7 -19.5Q11.5 -15 10 -1Z" ${WF} ${OUT(2.4)}/><path d="M-6.5 -16Q-8.4 -10 -8 -4" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2" stroke-linecap="round"/>
       <path d="M-10.6 -6Q0 -4 10.6 -6V-2Q0 0 -10.6 -2Z" fill="#5A3B22" ${OUT(1.6)}/>${star(0, -3.6, 2.4, "#F2C14E", 1)}
       <path d="M-23 -7.5Q-20 1.5 0 1.8Q20 1.5 23 -7.5Q25 4.5 0 6.4Q-25 4.5 -23 -7.5Z" ${WF} ${OUT(2.4)}/><path d="M-21 -2.4Q-16 3.6 0 4Q16 3.6 21 -2.4Q18 5.4 0 5.8Q-18 5.4 -21 -2.4Z" fill="${INK}" opacity=".14"/>`},
-    {id: "chefhat", name: "Chef's Hat", rarity: "rare", def: "#FFFFFF", icon: [12, .9], art: () =>
+    {id: "chefhat", name: "Chef's Hat", rarity: "rare", pat: true, def: "#FFFFFF", icon: [12, .9], art: () =>
       `<path d="M-10.5 0V-8.5Q-17.5 -10 -15.5 -16.5Q-13 -22.5 -6.5 -20.5Q-3 -27.5 4 -25.8Q10.5 -24.5 10.4 -19.4Q17.5 -18.5 16.2 -12Q15 -7.5 10.5 -8.5V0Z" ${WF} ${OUT(2.4)}/><path d="M-4.5 -9V-1M1 -10V-1M6 -9V-1" stroke="#C9C3D6" stroke-width="1.4" stroke-linecap="round"/><path d="M-11 -15.5Q-9 -19 -5 -18M1 -23Q5 -23.6 7 -21" fill="none" stroke="#E4DEEE" stroke-width="1.6" stroke-linecap="round"/>
       <path d="M-11.5 -2.6H11.5V4H-11.5Z" ${WF} ${OUT(2.2)}/><path d="M-11.5 -2.6H11.5V4H-11.5Z" fill="#B9B2C4" opacity=".25"/>`},
-    {id: "propeller", name: "Propeller Beanie", rarity: "legendary", def: "#5A95FF", icon: [12, .9], art: () =>
+    {id: "propeller", name: "Propeller Beanie", rarity: "legendary", pat: true, def: "#5A95FF", icon: [12, .9], art: () =>
       `<path d="M-15 2C-15.5 -12 -8 -17 0 -17S15.5 -12 15 2Z" ${WF}/><path d="M0 -17Q-6 -10 -6.2 2H6.2Q6 -10 0 -17Z" fill="#FFD35A"/><path d="M-15 2C-15.5 -10 -11 -14.6 -7.4 -16Q-11 -8 -11 2Z" fill="#E5484D"/><path d="M15 2C15.5 -10 11 -14.6 7.4 -16Q11 -8 11 2Z" fill="#E5484D"/><path d="M-16 -1.6H16V4H-16Z" fill="none"/>
       <path d="M-15 2C-15.5 -12 -8 -17 0 -17S15.5 -12 15 2Z" fill="none" ${OUT(2.4)}/><path d="M-16 -1.6H16V4H-16Z" ${WF} ${OUT(2)}/><path d="M-16 -1.6H16V4H-16Z" fill="${INK}" opacity=".18"/><path d="M0 -17V-22.5" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
       <g class="cp-spin"><ellipse cx="-6.6" cy="-23.4" rx="6.6" ry="2.1" fill="#E5484D" ${OUT(1.6)}/><ellipse cx="6.6" cy="-23.4" rx="6.6" ry="2.1" fill="#FFD35A" ${OUT(1.6)}/></g><circle cx="0" cy="-23.4" r="1.9" fill="#fff" ${OUT(1.3)}/>`},
-    {id: "tricorn", name: "Pirate Hat", rarity: "rare", def: "#3A3450", art: () =>
+    {id: "tricorn", name: "Pirate Hat", rarity: "rare", pat: true, def: "#3A3450", art: () =>
       `<path d="M-20 -6.5Q-12 2.2 0 1.2Q12 2.2 20 -6.5Q16.5 -14.5 8.5 -12.5Q4.5 -20.5 0 -20.5Q-4.5 -20.5 -8.5 -12.5Q-16.5 -14.5 -20 -6.5Z" ${WF} ${OUT(2.4)}/><path d="M-18 -5.6Q-11 .4 0 -.6Q11 .4 18 -5.6" fill="none" stroke="#F2C14E" stroke-width="2" stroke-linecap="round"/>
       <path d="M-4.2 -5.6L4.2 -1.4M4.2 -5.6L-4.2 -1.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="0" cy="-9.5" r="3.4" fill="#fff"/><path d="M-1.8 -7.6h3.6v1.6h-3.6Z" fill="#fff"/><circle cx="-1.2" cy="-9.6" r=".9" fill="${INK}"/><circle cx="1.2" cy="-9.6" r=".9" fill="${INK}"/>`},
     // Epic
-    {id: "wizard", name: "Wizard Hat", rarity: "exotic", def: "#5B4BC4", icon: [14, .72], art: () =>
+    {id: "wizard", name: "Wizard Hat", rarity: "exotic", pat: true, def: "#5B4BC4", icon: [14, .72], art: () =>
       `<path d="M-12 0Q-8 -14 -3 -26Q1 -35 10 -36.5Q4.5 -31 4.4 -24Q7 -12 12 0Z" ${WF} ${OUT(2.4)}/><path d="M-6.5 -10Q-4 -19 -.5 -25" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2" stroke-linecap="round"/>
       ${star(-2.5, -12, 2.6, "#FFD35A", 1)}${star(3.5, -20.5, 1.9, "#FFD35A", .9)}<path d="M-1.4 -27.5a3 3 0 1 0 3.2 -3.6a2.3 2.3 0 1 1 -3.2 3.6Z" fill="#FFF3B0" ${OUT(.9)}/>
       <path d="M-22 2.5Q0 -4.5 22 2.5Q0 9 -22 2.5Z" ${WF} ${OUT(2.4)}/><path d="M-12 -.6Q0 2.5 12 -.6L11.3 -4.6Q0 -1.8 -11.3 -4.6Z" fill="#F2C14E" ${OUT(1.6)}/>`},
-    {id: "viking", name: "Viking Helmet", rarity: "exotic", def: "#B9C0CC", art: () =>
+    {id: "viking", name: "Viking Helmet", rarity: "exotic", pat: true, def: "#B9C0CC", art: () =>
       `<path d="M-12 -6Q-22.5 -8 -24.5 -23Q-18.5 -15 -10 -13.5Z" fill="#F3E6C8" ${OUT(2.2)}/><path d="M12 -6Q22.5 -8 24.5 -23Q18.5 -15 10 -13.5Z" fill="#F3E6C8" ${OUT(2.2)}/><path d="M-17 -9.6l-1.4 2.6M-20.6 -13.6l-2 2M17 -9.6l1.4 2.6M20.6 -13.6l2 2" stroke="#C9B48E" stroke-width="1.3" stroke-linecap="round"/>
       <path d="M-14.5 2C-15 -12 -8 -17.5 0 -17.5S15 -12 14.5 2Z" ${WF} ${OUT(2.4)}/><path d="M0 -17V0" stroke="${INK}" stroke-opacity=".2" stroke-width="3.2"/><path d="M-9 -12.5Q-11 -7 -11 -2" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/>
       <path d="M-15.5 -2.4Q0 .8 15.5 -2.4V4Q0 7.2 -15.5 4Z" fill="#8B6A4F" ${OUT(2.2)}/>${[-10, -5, 0, 5, 10].map(x => `<circle cx="${x}" cy="${f(1.6 + .02 * (100 - x * x) * .3)}" r="1.15" fill="#E4E8EF" ${OUT(.8)}/>`).join("")}`},
-    {id: "shroomcap", name: "Toadstool Cap", rarity: "rare", def: "#E5484D", art: () =>
+    {id: "shroomcap", name: "Toadstool Cap", rarity: "rare", pat: true, def: "#E5484D", art: () =>
       `<path d="M-21.5 1Q-22.5 -10.5 -12 -17.5Q0 -24.5 12 -17.5Q22.5 -10.5 21.5 1Q0 -3 -21.5 1Z" ${WF} ${OUT(2.4)}/><path d="M-19.5 1Q0 -2.6 19.5 1Q12 6 0 6Q-12 6 -19.5 1Z" fill="#FFF1DC" ${OUT(2)}/><path d="M-12 2.6l1 2M-6 2.1l.4 2.6M0 1.9V4.6M6 2.1l-.4 2.6M12 2.6l-1 2" stroke="#D9C2A0" stroke-width="1.1" stroke-linecap="round"/>
       <circle cx="-11" cy="-9" r="3.2" fill="#FFF8F0" ${OUT(1.3)}/><circle cx="-.5" cy="-16" r="3.4" fill="#FFF8F0" ${OUT(1.3)}/><circle cx="10.5" cy="-10" r="3.6" fill="#FFF8F0" ${OUT(1.3)}/><circle cx="3.5" cy="-6.2" r="1.9" fill="#FFF8F0" ${OUT(1.1)}/><circle cx="-16.4" cy="-3" r="1.7" fill="#FFF8F0" ${OUT(1)}/><circle cx="16.8" cy="-3.2" r="1.5" fill="#FFF8F0" ${OUT(1)}/>`},
-    {id: "plume", name: "Musketeer Hat", rarity: "rare", def: "#8E6BE0", art: () =>
+    {id: "plume", name: "Musketeer Hat", rarity: "rare", pat: true, def: "#8E6BE0", art: () =>
       `<path d="M3 -11Q10 -31 28 -27Q21 -25 19 -18.5Q15 -11.5 6.5 -7.5Z" fill="#FF7A9C" ${OUT(2)}/><path d="M7 -10.5Q13 -22 24 -25.5M11 -18l-2.6 -1.4M14.5 -21.5l-2 -2M17 -16.5l-2.2 -.6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.3" stroke-linecap="round"/>
       <path d="M-11 -1Q-12.5 -13.5 0 -14.5Q12.5 -13.5 11 -1Z" ${WF} ${OUT(2.4)}/><path d="M-22.5 -3.5Q-12 3 0 2Q12 3 22.5 -3.5Q24.5 4.5 0 6.4Q-24.5 4.5 -22.5 -3.5Z" ${WF} ${OUT(2.4)}/><path d="M-21 .4Q-12 4.4 0 4.4Q12 4.4 21 .4Q18 5.4 0 5.8Q-18 5.4 -21 .4Z" fill="${INK}" opacity=".15"/>
       <path d="M-11.2 -5.4Q0 -3.4 11.2 -5.4V-1.8Q0 .2 -11.2 -1.8Z" fill="#F2C14E" ${OUT(1.4)}/><circle cx="0" cy="-3.5" r="2.1" fill="#2FB5C9" ${OUT(1.2)}/>`},
@@ -76162,7 +76164,7 @@ var COMP_ACC_MORE = K => {
       `<ellipse cx="0" cy="-15" rx="16.5" ry="5.2" fill="none" stroke="#FFE58A" stroke-opacity=".45" stroke-width="9"/><ellipse cx="0" cy="-15" rx="16.5" ry="5.2" fill="none" stroke="${INK}" stroke-width="6.2"/><ellipse cx="0" cy="-15" rx="16.5" ry="5.2" fill="none" ${WS("#FFD35A")} stroke-width="3.8"/>
       <path d="M-11 -18.6Q-4 -20.6 4 -20.2" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.5" stroke-linecap="round"/>
       ${tw(18, -24, 3.4, 0)}${tw(-20, -10, 2.6, 1)}${tw(3, -27, 2.4, 1.7)}`},
-    {id: "imperial", name: "Imperial Crown", rarity: "legendary", def: "#C0283C", icon: [12, .85], art: () =>
+    {id: "imperial", name: "Imperial Crown", rarity: "legendary", pat: true, def: "#C0283C", icon: [12, .85], art: () =>
       `<path d="M-13 -2Q-15.5 -20 0 -22.5Q15.5 -20 13 -2Z" ${WF} ${OUT(2.4)}/><path d="M-8 -16Q-9.6 -10 -9.4 -5" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2.2" stroke-linecap="round"/>
       ${line2("M-13 -2Q-13.5 -20.5 0 -22.5Q13.5 -20.5 13 -2M0 -22.5V-2", 2.8, GOLD)}${[[-11.6, -11], [-8, -17.6], [8, -17.6], [11.6, -11], [0, -12]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.3" fill="#FFF8F0" ${OUT(.8)}/>`).join("")}
       <circle cx="0" cy="-25.4" r="3.3" fill="${GOLD}" ${OUT(1.8)}/>${line2("M0 -28.6V-34.2M-2.6 -31.6H2.6", 1.5, GOLD)}
@@ -76278,7 +76280,7 @@ var COMP_ACC_MORE = K => {
     {id: "beads", name: "Wooden Beads", rarity: "common", def: "#4CB782", art: hw => {
       const n = Math.max(7, Math.round(hw / 3.1)), pts = along(hw, -2, 5, n, .9);
       return `<path d="${arcP(hw, -2, 5, .95)}" fill="none" stroke="${INK}" stroke-width="1.4"/>${pts.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="2.7" ${i % 2 ? `fill="#C89B6D"` : WF} ${OUT(1.4)}/><circle cx="${f(x - .9)}" cy="${f(y - .9)}" r=".7" fill="#fff" opacity=".7"/>`).join("")}`; }},
-    {id: "bellcollar", name: "Bell Collar", rarity: "common", def: "#E5484D", art: hw =>
+    {id: "bellcollar", name: "Bell Collar", rarity: "common", pat: true, def: "#E5484D", art: hw =>
       `${band(hw, -3.6, 3.2, 2.2, 3.3, WF, 2.2)}<path d="M${f(-hw + 2.5)} -.6Q0 5.2 ${f(hw - 2.5)} -.6" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.4" stroke-linecap="round"/>
       <circle cx="0" cy="7.4" r="1.5" fill="none" stroke="${INK}" stroke-width="1.3"/><path d="M-4.8 15Q-5.2 8.2 0 7.9Q5.2 8.2 4.8 15Z" fill="#FFD35A" ${OUT(1.8)}/><path d="M-4.6 12.6H4.6" stroke="#E8A317" stroke-width="1.1"/><circle cx="0" cy="15.3" r="1.4" fill="#E8A317" ${OUT(1)}/><path d="M-2.4 10.2q.6 -1.2 1.8 -1.4" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>`},
     {id: "necktie", name: "School Tie", rarity: "common", def: "#2F4A8A", pat: true, icon: [-11, .8], art: () =>
@@ -76291,25 +76293,25 @@ var COMP_ACC_MORE = K => {
     {id: "lei", name: "Flower Lei", rarity: "rare", def: "#FF7A9C", art: hw => {
       const n = Math.max(5, Math.round(hw / 5.2)), pts = along(hw, -1.5, 6, n, .86), lv = along(hw, -.5, 6.4, n - 1, .66);
       return `${lv.map(([x, y], i) => `<ellipse cx="${x}" cy="${f(y + 2.2)}" rx="3.2" ry="1.6" transform="rotate(${i % 2 ? 25 : -25} ${x} ${f(y + 2.2)})" fill="#7ED19B" ${OUT(1.1)}/>`).join("")}${pts.map(([x, y], i) => flower(x, y, 4, WF, i % 3 === 1 ? "#FF9A3C" : "#FFD35A")).join("")}`; }},
-    {id: "sailor", name: "Sailor Collar", rarity: "rare", def: "#2F4A8A", art: hw => {
+    {id: "sailor", name: "Sailor Collar", rarity: "rare", pat: true, def: "#2F4A8A", art: hw => {
       const e = f(hw + 1.5);
       return `<path d="M${-e} -4Q0 3 ${e} -4L${f(e + 1)} 4.6Q${f(hw * .45)} 6.8 0 14.5Q${f(-hw * .45)} 6.8 ${f(-e - 1)} 4.6Z" ${WF} ${OUT(2.2)}/><path d="M${f(e - 1.6)} 2.6Q${f(hw * .45)} 4.4 0 10.6Q${f(-hw * .45)} 4.4 ${f(-e + 1.6)} 2.6" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
         <path d="M0 13L-5.4 10.4L-5 16.4Z" fill="#E5484D" ${OUT(1.4)}/><path d="M0 13L5.4 10.4L5 16.4Z" fill="#E5484D" ${OUT(1.4)}/><path d="M-1 13.6L-3 20.4M1 13.6L3 20.4" stroke="#E5484D" stroke-width="2.4" stroke-linecap="round"/><circle cx="0" cy="13" r="2" fill="#E5484D" ${OUT(1.3)}/>`; }},
-    {id: "ruff", name: "Ruffled Collar", rarity: "uncommon", def: "#FFF8F0", art: hw => {
+    {id: "ruff", name: "Ruffled Collar", rarity: "uncommon", pat: true, def: "#FFF8F0", art: hw => {
       const n = Math.max(7, Math.round(hw * 2 / 5.2) + 1), pts = along(hw, -1, 4, n, .92);
       return `${pts.map(([x, y]) => `<ellipse cx="${x}" cy="${f(y + .6)}" rx="3.8" ry="5.2" ${WF} ${OUT(1.5)}/><path d="M${x} ${f(y - 2.6)}V${f(y + 3.4)}" stroke="#C9C3D6" stroke-width=".9" stroke-linecap="round"/>`).join("")}`; }},
     // Epic
-    {id: "boa", name: "Feather Boa", rarity: "rare", def: "#FF7AC8", icon: [-8, .9], art: hw => {
+    {id: "boa", name: "Feather Boa", rarity: "rare", pat: true, def: "#FF7AC8", icon: [-8, .9], art: hw => {
       const pts = along(hw, -1.5, 5, Math.max(8, Math.round(hw / 2.6)), 1).concat([[f(hw * .55 + 1), 12], [f(hw * .55 + 2), 17], [f(hw * .55 + 2.4), 22]]);
       return `${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.3" fill="${INK}" stroke="${INK}" stroke-width="3.4"/>`).join("")}${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.3" ${WF}/>`).join("")}${pts.map(([x, y], i) => `<path d="M${f(x - 2)} ${f(y - 1.2)}q1.2 -1.8 3 -1.4M${f(x + .4)} ${f(y + 2)}q1.4 -.6 2 -2" fill="none" stroke="#fff" stroke-opacity="${i % 2 ? .55 : .35}" stroke-width="1.1" stroke-linecap="round"/>`).join("")}`; }},
     {id: "crystal", name: "Crystal Pendant", rarity: "exotic", def: "#8E6BE0", art: hw =>
       `<path d="${arcP(hw, -2, 9, .9)}" fill="none" stroke="#3A3450" stroke-width="1.6"/><circle cx="0" cy="13.6" r="8" ${WF} opacity=".28"/>
       <rect x="-2.1" y="4.6" width="4.2" height="2.6" rx=".8" fill="${GOLD}" ${OUT(1.1)}/><path d="M0 7L4.2 10V16.4L0 21.4L-4.2 16.4V10Z" ${WF} ${OUT(1.6)}/><path d="M0 7V21.4M-4.2 10L0 12.6L4.2 10" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/><path d="M-2.6 11.6V15.8" stroke="#fff" stroke-opacity=".85" stroke-width="1.1" stroke-linecap="round"/>`},
-    {id: "rocker", name: "Rocker Collar", rarity: "rare", def: "#2B2233", art: hw => {
+    {id: "rocker", name: "Rocker Collar", rarity: "rare", pat: true, def: "#2B2233", art: hw => {
       const studs = along(hw, 3.2, 3.3, Math.max(4, Math.round(hw / 4.4)), .78);
       return `${line2(`M${f(-hw * .6)} ${ny(hw, 1.5, 3.3, -hw * .6)}Q0 ${f(18 + hw * .08)} ${f(hw * .6)} ${ny(hw, 1.5, 3.3, hw * .6)}`, 1.8, "#C9D0DA").replace(/stroke="#C9D0DA" stroke-width="1.8"/, `stroke="#C9D0DA" stroke-width="1.8" stroke-dasharray="2.4 1.4"`)}${band(hw, -4, 3.2, 2.4, 3.3, WF, 2)}
         ${studs.map(([x, y]) => `<path d="M${f(x - 1.7)} ${f(y - .6)}L${x} ${f(y + 3.6)}L${f(x + 1.7)} ${f(y - .6)}Z" fill="#E4E8EF" ${OUT(1)}/>`).join("")}${along(hw, -1, 3.3, Math.max(4, Math.round(hw / 4.4)), .7).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#C9D0DA"/>`).join("")}`; }},
-    {id: "jester", name: "Jester Collar", rarity: "rare", def: "#8E6BE0", icon: [-8, .9], art: hw => {
+    {id: "jester", name: "Jester Collar", rarity: "rare", pat: true, def: "#8E6BE0", icon: [-8, .9], art: hw => {
       const n = 7, pts = along(hw, -2, 3.2, n, .86), w = hw * .86 * 2 / (n - 1) * .62;
       return `${pts.map(([x, y], i) => { const tx = f(x * 1.12), ty = f(y + 11 - Math.abs(x / hw) * 2); return `<path d="M${f(x - w)} ${f(y - .5)}L${tx} ${ty}L${f(x + w)} ${f(y - .5)}Z" ${i % 2 ? `fill="#FFD35A"` : WF} ${OUT(1.6)}/><circle cx="${tx}" cy="${f(ty + 1.2)}" r="1.7" fill="${GOLD}" ${OUT(1)}/>`; }).join("")}${band(hw, -4, 3.2, -.6, 3.2, WF, 1.8)}`; }},
     {id: "fairylights", name: "Fairy Lights", rarity: "rare", def: "#FFD35A", art: hw => {
@@ -76338,13 +76340,13 @@ var COMP_ACC_MORE = K => {
       return `${line2(`M${f(-hw * .62)} ${ny(hw, 2.6, 3.6, -hw * .62)}Q0 ${f(17 + hw * .05)} ${f(hw * .62)} ${ny(hw, 2.6, 3.6, hw * .62)}`, 2, GOLD).replace(`stroke="${GOLD}" stroke-width="2"`, `stroke="${GOLD}" stroke-width="2" stroke-dasharray="2.6 1.2"`)}${along(hw + 1, 4.4, 3.8, Math.max(7, Math.round(hw / 2.6)), .96).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" ${WF} ${OUT(1.8)}/>`).join("")}${band(hw + 1, -5, 3.3, 4.4, 3.8, WF, 2.2)}${along(hw + 1, 4.4, 3.8, Math.max(7, Math.round(hw / 2.6)), .96).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" ${WF}/>`).join("")}<path d="M${f(-hw + 2)} -1.6Q0 4 ${f(hw - 2)} -1.6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round"/>
         ${spots.map(([x, y]) => `<path d="M${x} ${f(y - 1.8)}Q${f(x + 1.3)} ${f(y + .6)} ${x} ${f(y + 2.6)}Q${f(x - 1.3)} ${f(y + .6)} ${x} ${f(y - 1.8)}Z" fill="${INK}"/><circle cx="${f(x - 1.6)}" cy="${f(y - 1.4)}" r=".55" fill="${INK}"/><circle cx="${f(x + 1.6)}" cy="${f(y - 1.4)}" r=".55" fill="${INK}"/>`).join("")}
         <circle cx="0" cy="${f(13 + hw * .03)}" r="4.6" fill="${GOLD}" ${OUT(1.6)}/>${star(0, 13 + hw * .03, 2.6, "#FFF3B0")}${tw(f(-hw - 2), -6, 2.8, 0)}${tw(f(hw + 2.4), 7, 2.6, .9)}${tw(7.5, f(18 + hw * .03), 2.2, 1.7)}`; }},
-    {id: "galaxyscarf", name: "Galaxy Scarf", rarity: "exotic", def: "#3B2A7A", icon: [-6, 1], art: hw => {
+    {id: "galaxyscarf", name: "Galaxy Scarf", rarity: "exotic", pat: true, def: "#3B2A7A", icon: [-6, 1], art: hw => {
       const k = f(hw * .45 - 9.5), e = f(hw + 4), h = f(hw - 2), G = `fill="url(#cpgGalaxy)"`;
       const dots = along(hw, 0, 3.4, Math.max(5, Math.round(hw / 4)), .82);
       return `<defs><linearGradient id="cpgGalaxy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--cp-wear,#3B2A7A)"/><stop offset=".55" style="stop-color:color-mix(in srgb,var(--cp-wear,#3B2A7A) 55%,#7B3FC4)"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--cp-wear,#3B2A7A) 35%,#D95FB0)"/></linearGradient></defs>
-        <path d="M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z" ${G} ${OUT(2.4)}/><path d="M${-h} -1.5Q0 5 ${h} -1.5" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z" ${G} ${OUT(2.4)}/><path d="M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z" ${WF} ${OUT(2.4)}${PO}/><path d="M${-h} -1.5Q0 5 ${h} -1.5" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2.2" stroke-linecap="round"/>
         ${dots.map(([x, y], i) => i % 2 ? star(x, y, 1.5, "#FFF3B0") : `<circle cx="${x}" cy="${y}" r=".8" fill="#fff"/>`).join("")}
-        <g${k ? ` transform="translate(${k} 0)"` : ""}><path d="M6 4L9 21L18 19.5L13 3Z" ${G} ${OUT(2.4)}/><circle cx="12" cy="11" r=".8" fill="#fff"/>${star(13.6, 16.2, 1.5, "#FFF3B0")}<path d="M10 21.4l-.4 2.6M13.4 20.8l-.2 2.6M16.6 20.2l.2 2.6" stroke="#FFD35A" stroke-width="1.8" stroke-linecap="round"/><circle cx="9.5" cy="4" r="4.4" ${G} ${OUT(2.4)}/>${tw(20.5, 24, 2.6, 1)}</g>
+        <g${k ? ` transform="translate(${k} 0)"` : ""}><path d="M6 4L9 21L18 19.5L13 3Z" ${G} ${OUT(2.4)}/><path d="M6 4L9 21L18 19.5L13 3Z" ${WF} ${OUT(2.4)}${PO}/><circle cx="12" cy="11" r=".8" fill="#fff"/>${star(13.6, 16.2, 1.5, "#FFF3B0")}<path d="M10 21.4l-.4 2.6M13.4 20.8l-.2 2.6M16.6 20.2l.2 2.6" stroke="#FFD35A" stroke-width="1.8" stroke-linecap="round"/><circle cx="9.5" cy="4" r="4.4" ${G} ${OUT(2.4)}/>${tw(20.5, 24, 2.6, 1)}</g>
         ${tw(f(-hw - 3), -6, 2.8, 0)}${tw(f(hw * .1), 12, 2, 1.7)}`; }}
   ];
   /* ---------------- Batch 2: 10 more each, 4 common, 4 uncommon, 2 exotic ---------------- */
@@ -76360,25 +76362,25 @@ var COMP_ACC_MORE = K => {
     {id: "flatcap", name: "Flat Cap", rarity: "common", def: "#8B6A4F", pat: true, art: () =>
       `<path d="M-16 1.5Q-17.5 -9 -6 -12.5Q8 -14.5 16 -7.5Q20 -3.5 18 1Q0 4 -16 1.5Z" ${WF} ${OUT(2.4)}/><path d="M-10 -8.6Q-2 -11.4 6 -11" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2" stroke-linecap="round"/><path d="M-14 -2Q0 -6 16 -3" fill="none" stroke="${INK}" stroke-opacity=".2" stroke-width="1.3"/>
       <path d="M-9 1Q3 4.8 17 .6Q20.5 2.6 18.6 5Q3 8.6 -9 5Z" ${WF} ${OUT(2.2)}/><path d="M-9 3.4Q3 7 18.4 3.2L18.6 5Q3 8.6 -9 5Z" fill="${INK}" opacity=".15"/><circle cx="2" cy="-13" r="1.8" ${WF} ${OUT(1.4)}/>`},
-    {id: "hardhat", name: "Hard Hat", rarity: "common", def: "#FFC93C", art: () =>
+    {id: "hardhat", name: "Hard Hat", rarity: "common", pat: true, def: "#FFC93C", art: () =>
       `<path d="M-14 1C-14.5 -12 -7.5 -17.5 0 -17.5S14.5 -12 14 1Z" ${WF} ${OUT(2.4)}/><path d="M-3 -17V0H3V-17" fill="${INK}" opacity=".12"/><path d="M-3 -17.2V0M3 -17.2V0" stroke="${INK}" stroke-width="1.3" stroke-opacity=".4"/><path d="M-9 -12Q-11 -7 -11 -2" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/>
       <path d="M-18.5 .6H18.5Q19 5 14.5 5H-14.5Q-19 5 -18.5 .6Z" ${WF} ${OUT(2.2)}/><path d="M-17 3.2H17" stroke="${INK}" stroke-opacity=".15" stroke-width="2"/>`},
     // Uncommon
-    {id: "strawhat", name: "Straw Sun Hat", rarity: "uncommon", def: "#E9C46A", art: () =>
+    {id: "strawhat", name: "Straw Sun Hat", rarity: "uncommon", pat: true, def: "#E9C46A", art: () =>
       `<path d="M-11 -2Q-12 -15 0 -15.5Q12 -15 11 -2Z" ${WF} ${OUT(2.4)}/><path d="M-8 -11.6h16M-9.5 -8h19" stroke="#C9A24A" stroke-width="1" stroke-linecap="round"/><path d="M-11.2 -6.4Q0 -4.4 11.2 -6.4V-2.6Q0 -.6 -11.2 -2.6Z" fill="#FF7A9C" ${OUT(1.4)}/>
       <path d="M-23.5 1Q-23.5 -4 -11 -3.4Q0 -1.6 11 -3.4Q23.5 -4 23.5 1Q23.5 6.4 0 6.4Q-23.5 6.4 -23.5 1Z" ${WF} ${OUT(2.4)}/><path d="M-19 1.6Q0 4.6 19 1.6M-15 -1.4Q-8 1 -4 1.4M15 -1.4Q8 1 4 1.4" fill="none" stroke="#C9A24A" stroke-width="1" stroke-linecap="round"/>${flower(8.5, -4.6, 3.4, `fill="#FFF8F0"`, "#FFB347")}`},
-    {id: "fez", name: "Tasseled Fez", rarity: "uncommon", def: "#C0283C", icon: [11, .95], art: () =>
+    {id: "fez", name: "Tasseled Fez", rarity: "uncommon", pat: true, def: "#C0283C", icon: [11, .95], art: () =>
       `<path d="M-10 2L-8 -15Q0 -17.4 8 -15L10 2Q0 4.6 -10 2Z" ${WF} ${OUT(2.4)}/><ellipse cx="0" cy="-15" rx="8" ry="2" fill="${INK}" opacity=".25"/><path d="M-5.6 -12L-6.8 0" stroke="#fff" stroke-opacity=".3" stroke-width="2" stroke-linecap="round"/>
       ${line2("M0 -16.4Q8 -16 9.4 -12.6L9.8 -5.6", 1.2, GOLD)}<path d="M8.4 -6L11.2 -6L12.4 1.6L7.2 1.6Z" fill="${GOLD}" ${OUT(1.1)}/><path d="M8.6 -2v3M10.2 -2v3" stroke="${GOLD_D}" stroke-width=".8"/><circle cx="0" cy="-16.6" r="1.4" fill="${GOLD}" ${OUT(1)}/>`},
     {id: "bunnyears", name: "Bunny Ears", rarity: "uncommon", def: "#FFF8F0", icon: [12, .85], art: () => {
       const ear = sc => `<g transform="scale(${sc} 1) rotate(-8)"><path d="M-9 1Q-15.5 -16 -10 -27Q-4.6 -25 -4 -13Q-3.8 -5 -3.6 1Z" ${WF} ${OUT(2.2)}/><path d="M-8.2 -3.6Q-12.4 -16 -9.4 -23Q-6.6 -20.4 -6.2 -11Q-6 -6 -5.8 -3.6Z" fill="#FFB3C7"/></g>`;
       return `${ear(1)}${ear(-1)}${line2("M-16.5 4Q0 -5 16.5 4", 2.6, "#FF7A9C")}`; }},
-    {id: "sailorcap", name: "Sailor Cap", rarity: "uncommon", def: "#FFFFFF", art: () =>
+    {id: "sailorcap", name: "Sailor Cap", rarity: "uncommon", pat: true, def: "#FFFFFF", art: () =>
       `<path d="M-12.5 0Q-13.5 -12 0 -13Q13.5 -12 12.5 0Z" ${WF} ${OUT(2.4)}/><path d="M-7 -9.6Q-8.6 -5 -8.6 -1" fill="none" stroke="${INK}" stroke-opacity=".12" stroke-width="2" stroke-linecap="round"/><path d="M0 -13V-1" stroke="${INK}" stroke-opacity=".12" stroke-width="1.2"/>
       <path d="M-15.5 -1.6Q0 1.6 15.5 -1.6V4Q0 7.2 -15.5 4Z" ${WF} ${OUT(2.2)}/><path d="M-15 1.2Q0 4.4 15 1.2" fill="none" stroke="#2F4A8A" stroke-width="1.8" stroke-linecap="round"/>
       <g transform="translate(0 -6)" fill="none" stroke="#2F4A8A" stroke-width="1.2" stroke-linecap="round"><circle cy="-2.4" r="1"/><path d="M0 -1.4V2.6M-1.6 -.2H1.6M-2.4 1Q-2 2.8 0 2.8Q2 2.8 2.4 1"/></g>`},
     // Epic
-    {id: "jesterhat", name: "Jester Hat", rarity: "rare", def: "#8E6BE0", icon: [12, .78], art: () => {
+    {id: "jesterhat", name: "Jester Hat", rarity: "rare", pat: true, def: "#8E6BE0", icon: [12, .78], art: () => {
       const bell = (x, y) => `<circle cx="${x}" cy="${y}" r="2.6" fill="${GOLD}" ${OUT(1.2)}/><path d="M${x - 1.2} ${y + .6}h2.4" stroke="${GOLD_D}" stroke-width=".9"/>`;
       return `<path d="M-14 -1Q-21 -9 -24.5 -20Q-16 -17 -8 -12Q-6 -6 -6 -1Z" ${WF} ${OUT(2.2)}/><path d="M14 -1Q21 -9 24.5 -20Q16 -17 8 -12Q6 -6 6 -1Z" ${WF} ${OUT(2.2)}/><path d="M-7.5 -1Q-6 -14 0 -26.5Q6 -14 7.5 -1Z" fill="#FFD35A" ${OUT(2.2)}/>
         <path d="M-18 -12Q-13 -9 -10 -5M18 -12Q13 -9 10 -5M-2 -18Q-3 -10 -3 -3" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/>${bell(-24.5, -20)}${bell(0, -26.5)}${bell(24.5, -20)}
@@ -76390,7 +76392,7 @@ var COMP_ACC_MORE = K => {
         ${line2("M-16 3Q0 -3 16 3", 2.2, WS("#9AD8FF"))}${[-13, -8, -2.8, 2.8, 8, 13].map(x => `<circle cx="${x}" cy="${f(+yA(x) + .4)}" r=".9" fill="#fff"/>`).join("")}`; }}
   );
   // The Christmas gift (98-companion.js): never sold, only found in the present that pops up from Dec 25
-  HEAD.push({id: "santahat", name: "Santa Hat", rarity: "legendary", def: "#D7263D", gift: true, icon: [11, .82], art: () => {
+  HEAD.push({id: "santahat", name: "Santa Hat", rarity: "legendary", pat: true, def: "#D7263D", gift: true, icon: [11, .82], art: () => {
     // fluff: overlapping puffs drawn twice (an ink outline, then white), so they read as one soft roll
     const puffs = pts => `${pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}" stroke="${INK}" stroke-width="3.6"/>`).join("")}${pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#FFFDF8"/>`).join("")}${pts.map(([x, y, r]) => `<circle cx="${f(x - r * .3)}" cy="${f(y - r * .35)}" r="${f(r * .32)}" fill="#fff"/>`).join("")}`;
     // a few big puffs, wide apart, so the cotton rolls in long soft arches
@@ -76443,7 +76445,7 @@ var COMP_ACC_MORE = K => {
       const a = f(Math.min(hw * .55, 13));
       return `${line2(`M${-a} ${ny(hw, -3, 3.4, -a)}L-1.6 9M${a} ${ny(hw, -3, 3.4, a)}L1.6 9`, 1.6, WS("#E5484D"))}<circle cx="0" cy="9.4" r="1.4" fill="none" stroke="${INK}" stroke-width="1.2"/>
         <path d="M-6 10.6H3Q6.4 10.6 6.4 14Q6.4 17.4 3 17.4Q.2 17.4 -.4 14.6H-6Z" fill="#DDE2EA" ${OUT(1.5)}/><circle cx="2.8" cy="14" r="1.3" fill="${INK}" opacity=".6"/><path d="M-4.6 12h3" stroke="#fff" stroke-width="1" stroke-linecap="round"/>`; }},
-    {id: "choker", name: "Ribbon Choker", rarity: "common", def: "#8E6BE0", art: hw =>
+    {id: "choker", name: "Ribbon Choker", rarity: "common", pat: true, def: "#8E6BE0", art: hw =>
       `${band(hw, -2.4, 3.2, 1.4, 3.2, WF, 1.8)}<circle cx="0" cy="${f(1.4 + 3.2 + .8)}" r="1" fill="${GOLD}" ${OUT(.8)}/>${heart(0, 1.4 + 3.2 + 4.4, 2.6, `fill="${GOLD}"`, 1.2)}<path d="M-1.4 7.6q.6 -.8 1.4 -.6" stroke="#fff" stroke-width=".9" fill="none" stroke-linecap="round"/>`},
     {id: "knitcollar", name: "Turtleneck Collar", rarity: "common", def: "#4CB782", pat: true, art: hw => {
       const ribs = along(hw, -.4, 3.3, Math.max(6, Math.round(hw / 2.4)), .86);
@@ -76457,7 +76459,7 @@ var COMP_ACC_MORE = K => {
       // a scallop shell hanging from its hinge: the fan opens downward
       const shell = (x, y, s, fill) => `<path d="M${f(x)} ${f(y - s * 1.1)}L${f(x - s)} ${f(y + s * .3)}Q${f(x)} ${f(y + s * 1.5)} ${f(x + s)} ${f(y + s * .3)}Z" ${fill} ${OUT(1.1)}/><path d="M${f(x)} ${f(y - s)}V${f(y + s * .85)}M${f(x)} ${f(y - s)}L${f(x - s * .55)} ${f(y + s * .6)}M${f(x)} ${f(y - s)}L${f(x + s * .55)} ${f(y + s * .6)}" stroke="#fff" stroke-opacity=".75" stroke-width=".8"/><rect x="${f(x - s * .35)}" y="${f(y - s * 1.3)}" width="${f(s * .7)}" height="${f(s * .45)}" rx=".4" ${fill} ${OUT(.8)}/>`;
       return `<path d="${arcP(hw, -2, 6.5, .95)}" fill="none" stroke="#8B6A4F" stroke-width="1.2"/>${pts.map(([x, y], i) => Math.abs(x) < .5 ? "" : i % 2 ? `<circle cx="${x}" cy="${y}" r="1.4" fill="#FFF8F0" ${OUT(.8)}/>` : shell(x, y + 2, 2.4, WF)).join("")}${shell(0, 4.5 + 4.6, 3.8, WF)}`; }},
-    {id: "cravat", name: "Frilly Cravat", rarity: "uncommon", def: "#FFF8F0", icon: [-9, .95], art: () =>
+    {id: "cravat", name: "Frilly Cravat", rarity: "uncommon", pat: true, def: "#FFF8F0", icon: [-9, .95], art: () =>
       `<path d="M-6.5 7Q0 11 6.5 7L5.6 15Q2.4 18.4 0 16.4Q-2.4 18.4 -5.6 15Z" ${WF} ${OUT(1.8)}/><path d="M-3 9.4Q-2 13 -3.2 15.4M3 9.4Q2 13 3.2 15.4M0 10V16" fill="none" stroke="#C9C3D6" stroke-width=".9" stroke-linecap="round"/>
       <path d="M-5.4 .6Q0 3.6 5.4 .6L7.4 8.4Q3.2 11.6 0 9.8Q-3.2 11.6 -7.4 8.4Z" ${WF} ${OUT(1.8)}/><path d="M-3.2 3.6Q-3.4 6.6 -5 8.4M3.2 3.6Q3.4 6.6 5 8.4" fill="none" stroke="#C9C3D6" stroke-width=".9" stroke-linecap="round"/><circle cx="0" cy="4.4" r="1.8" fill="#FF7AC8" ${OUT(1)}/><circle cx="-.5" cy="3.9" r=".5" fill="#fff"/>`},
     {id: "locket", name: "Heart Locket", rarity: "uncommon", def: "#F5C542", art: hw =>
@@ -76466,7 +76468,7 @@ var COMP_ACC_MORE = K => {
     {id: "bubbles", name: "Bubble Necklace", rarity: "exotic", def: "#9AD8FF", art: hw => {
       const pts = along(hw, -2, 6.5, Math.max(6, Math.round(hw / 3.6)), .88), sz = [2.2, 3, 2.4, 3.4];
       return `<path d="${arcP(hw, -2, 6.5, .95)}" fill="none" stroke="#B9C0CC" stroke-width=".9"/>${pts.map(([x, y], i) => { const r = Math.abs(x) < .5 ? 4.4 : sz[i % 4]; return `<circle cx="${x}" cy="${f(y + (Math.abs(x) < .5 ? 2 : 0))}" r="${r}" ${WF} fill-opacity=".3" stroke="${INK}" stroke-width="1"/><path d="M${f(x - r * .6)} ${f(y + r * .3)}a${f(r * .7)} ${f(r * .7)} 0 0 0 ${f(r * 1.1)} ${f(r * .3)}" fill="none" stroke="#FF9AD5" stroke-width=".9"/><path d="M${f(x - r * .45)} ${f(y - r * .45 + (Math.abs(x) < .5 ? 2 : 0))}q${f(r * .3)} ${f(-r * .3)} ${f(r * .7)} ${f(-r * .2)}" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round"/>`; }).join("")}`; }},
-    {id: "frostcollar", name: "Ice Crystal Collar", rarity: "exotic", def: "#9AD8FF", art: hw => {
+    {id: "frostcollar", name: "Ice Crystal Collar", rarity: "exotic", pat: true, def: "#9AD8FF", art: hw => {
       const ic = along(hw, 2.2, 3.3, Math.max(6, Math.round(hw / 3)), .86);
       let flake = ""; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; flake += `M0 12L${f(5 * Math.cos(a))} ${f(12 + 5 * Math.sin(a))}`; }
       return `${ic.map(([x, y], i) => { const h = Math.abs(x) < 2 ? 0 : 2.6 + (i % 2) * 2.2; return h ? `<path d="M${f(x - 1.6)} ${f(y - .6)}L${x} ${f(y + h)}L${f(x + 1.6)} ${f(y - .6)}Z" fill="#A8DCF5" ${OUT(1.1)}/>` : ""; }).join("")}${band(hw, -3.6, 3.2, 2.2, 3.3, WF, 2)}<path d="M${f(-hw + 3)} -1Q0 4.6 ${f(hw - 3)} -1" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.2" stroke-dasharray="3 2" stroke-linecap="round"/>
@@ -76511,7 +76513,7 @@ var COMP_ACC_MORE = K => {
   const shamrock = (x, y, sz, fill) => `<g transform="translate(${x} ${y})">${[0, 120, 240].map(a => `<g transform="rotate(${a})">${heart(0, -sz * 1.1, sz, fill, .9)}</g>`).join("")}<path d="M0 .6L${f(sz * .6)} ${f(sz * 2)}" stroke="#2F7A44" stroke-width="1.1" stroke-linecap="round"/></g>`;
   HEAD.push(
     // New Year's Day: a black party cone with gold Happy New Year, a 2027 band, a gold fringe and a tinsel burst on top
-    {id: "newyearhat", name: "New Year's Hat", rarity: "legendary", def: "#1E1B26", gift: true, icon: [16, .64], art: () => {
+    {id: "newyearhat", name: "New Year's Hat", rarity: "legendary", pat: true, def: "#1E1B26", gift: true, icon: [16, .64], art: () => {
       const CONE = "M-14 3L0 -37L14 3Q0 6 -14 3Z";
       // the words in a gold hand-lettered script, slanted up like the party hats, kept inside the cone (clipped to it)
       const script = (t, x, y, sz) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Kalam,Caveat,'Gochi Hand',cursive" font-weight="700" font-size="${sz}" fill="#FFD24A" stroke="#7A5200" stroke-width=".45" paint-order="stroke">${t}</text>`;
@@ -76548,7 +76550,7 @@ var COMP_ACC_MORE = K => {
         <path d="M-12.6 -4.4Q0 -2.2 12.6 -4.4L14 3Q0 6 -14 3Z" fill="${GOLD}" ${OUT(1.6)}/><path d="M-12.4 -3.2Q0 -1 12.4 -3.2" fill="none" stroke="#FFF3B0" stroke-width=".7"/>${txt("2027", 0, 2.6, 5, INK)}
         ${tops[TOPPER]()}${tw(-16, -24, 2.6, 0)}${tw(15, -36, 2.4, .9)}`; }},
     // St. Patrick's Day: a green hat that flares at the top, with a gold buckle and a shamrock
-    {id: "leprechaun", name: "Leprechaun Hat", rarity: "legendary", def: "#2E9E5B", gift: true, icon: [12, .85], art: () =>
+    {id: "leprechaun", name: "Leprechaun Hat", rarity: "legendary", pat: true, def: "#2E9E5B", gift: true, icon: [12, .85], art: () =>
       `<path d="M-10 -1L-12.6 -23Q0 -25.6 12.6 -23L10 -1Z" ${WF} ${OUT(2.4)}/><ellipse cx="0" cy="-23" rx="12.6" ry="2.6" ${WF} ${OUT(2)}/><ellipse cx="0" cy="-23" rx="12.6" ry="2.6" fill="#fff" opacity=".14"/>
       <path d="M-7.6 -19.6V-12" stroke="#fff" stroke-opacity=".28" stroke-width="2.2" stroke-linecap="round"/>
       <path d="M-11 -10.4Q0 -8.4 11 -10.4L10.6 -4Q0 -2 -10.6 -4Z" fill="${INK}"/><rect x="-3.6" y="-10.6" width="7.2" height="6.8" rx="1.2" fill="none" stroke="${GOLD}" stroke-width="1.9"/><path d="M0 -9.6V-4.8" stroke="${GOLD}" stroke-width="1.3"/>
@@ -76591,7 +76593,7 @@ var COMP_ACC_MORE = K => {
       return `${line2(arcP(hw, Y0, DIP, .96), 1.1, "#FF9AB3")}${beads}${pts.map(small).join("")}
         ${tw(f(-hw - 1.6), -7, 2.4, 0)}${tw(f(hw + 2.2), -3, 2.2, .9)}${tw(8, f(+ny(hw, Y0, DIP, 0) + 9), 1.8, 1.6)}`; }},
     // Halloween: a bow tie that's a little bat
-    {id: "batbowtie", name: "Bat Bow Tie", rarity: "legendary", def: "#3A2A5C", gift: true, icon: [-4, 1.15], art: () => {
+    {id: "batbowtie", name: "Bat Bow Tie", rarity: "legendary", pat: true, def: "#3A2A5C", gift: true, icon: [-4, 1.15], art: () => {
       const wing = `<path d="M-2.6 0Q-8 -8 -16 -6.4Q-15 -2.4 -17 1.6Q-13.6 .4 -12.4 4Q-9.6 1.6 -7.6 5.4Q-5 2 -2.6 3Z" ${WF} ${OUT(2)}/><path d="M-4.4 0Q-9 -4.4 -14 -4.2" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.2" stroke-linecap="round"/>`;
       return `<g transform="translate(0 3)">${wing}<g transform="scale(-1 1)">${wing}</g><path d="M-2.8 -2L-2.2 -6L-.6 -2.8ZM2.8 -2L2.2 -6L.6 -2.8Z" ${WF} ${OUT(1.3)}/><ellipse cx="0" cy="1" rx="3.8" ry="4.4" ${WF} ${OUT(2)}/>
         <circle cx="-1.4" cy=".2" r=".95" fill="#FFD35A"/><circle cx="1.4" cy=".2" r=".95" fill="#FFD35A"/><path d="M-1 2.6l.45 1.2l.45 -1.2M.1 2.6l.45 1.2l.45 -1.2" fill="#fff"/>${tw(-19, -6, 2.4, 0)}${tw(19, 6, 2.2, 1)}</g>`; }},
@@ -76890,6 +76892,9 @@ var COMP_ACC_MORE = K => {
   // Accessories, drawn around (0,0) at the anchor and scaled by the anchor's third number
   const at = (a, inner) => { if (!pt(a)) return ""; const s = num(a[2]) ? a[2] : 1, r = num(a[3]) ? a[3] : 0; return `<g transform="translate(${a[0]} ${a[1]})${r ? ` rotate(${r})` : ""}${s !== 1 ? ` scale(${s})` : ""}">${inner}</g>`; };
   const WEAR = `style="fill:var(--cp-wear,#5B7FD6)"`;
+  // a part drawn only when the accessory has a pattern (98-comp-acc.js PO: the fabric of a piece whose own look isn't the wear colour,
+  // like the Galaxy Scarf's band): hidden by an attribute, so stills drawn as pictures leave it out too
+  const PAT_ONLY = ' data-patonly="1" display="none"';
   // The scarf, the cape and its collar are drawn to a half-width hw, so they wrap the whole body (anchors.neck's 5th number: the body's width there)
   const scarfArt = hw => { const k = f1(hw * 0.45 - 9.5), e = f1(hw + 4), h = f1(hw - 2);
     return `<path d="M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z" ${WEAR} ${OUT(2.4)}/><path d="M${-h} -1.5Q0 5 ${h} -1.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/><g${k ? ` transform="translate(${k} 0)"` : ""}><path d="M6 4L9 21L18 19.5L13 3Z" ${WEAR} ${OUT(2.4)}/><path d="M10.5 14.5L16 13.6" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path d="M10 21.4l-.4 2.6M13.4 20.8l-.2 2.6M16.6 20.2l.2 2.6" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/><circle cx="9.5" cy="4" r="4.4" ${WEAR} ${OUT(2.4)}/></g>`; };
@@ -76914,7 +76919,7 @@ var COMP_ACC_MORE = K => {
   // The colour these were drawn in (the others follow the theme colour)
   const ACC_DEF = {star: "#FFD35A", medal: "#FFD35A", crown: "#FFD35A", beanie: "#E5484D", cap: "#4A4366", glasses: "#2B2233"};
   // Clothing patterns (Pro) go on these (the list grows with the fabric ones below)
-  const PAT_PROPS = ["hat", "beanie", "scarf", "bowtie", "cape"];
+  const PAT_PROPS = ["hat", "beanie", "scarf", "bowtie", "cape", "cap"];
   // Where lenses sit on a face: the eyes' centres and a lens radius R, kept a little apart where the eyes are close together,
   // and ext, how far past the lenses a strap, wing or visor may reach: on a face whose eyes sit at its edge (a frog's) only a little,
   // so nothing sticks out into the air (the body's width at the neck stands in for the head's)
@@ -77072,7 +77077,10 @@ var COMP_ACC_MORE = K => {
   const shade = (h, to, t) => { const n = parseInt(String(h).slice(1), 16); if (!(n >= 0)) return h; const a = [n >> 16, (n >> 8) & 255, n & 255], b = to === "w" ? [255, 255, 255] : [20, 16, 40]; return "#" + a.map((x, i) => Math.round(x + (b[i] - x) * t).toString(16).padStart(2, "0")).join(""); };
   const starPath = (x, y, r) => { let p = ""; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; p += (i ? "L" : "M") + (x + rr * Math.cos(a)).toFixed(2) + " " + (y + rr * Math.sin(a)).toFixed(2); } return p + "Z"; };
   function patDef(pid, kind, c){
-    const l = shade(c, "w", .55), d = shade(c, "d", .45);
+    // the marks are a lighter tone of the fabric; on white or very light fabric (a chef's hat, a bib) a lighter tone is invisible,
+    // so there they're a soft darker tone instead
+    const n = parseInt(String(c).slice(1), 16), lum = n >= 0 ? (.299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255)) / 255 : 0;
+    const l = lum > .8 ? shade(c, "d", .2) : shade(c, "w", .55), d = shade(c, "d", .45);
     const P = (w, h, body, tr) => `<pattern id="${pid}" patternUnits="userSpaceOnUse" width="${w}" height="${h}"${tr ? ` patternTransform="${tr}"` : ""}><rect width="${w}" height="${h}" fill="${c}"/>${body}</pattern>`;
     switch (kind) {
       case "stripes": return P(6, 6, `<rect width="2.6" height="6" fill="${l}"/>`, "rotate(40)");
@@ -77086,7 +77094,7 @@ var COMP_ACC_MORE = K => {
   }
   const patsNow = () => { if (!pro()) return {}; const p = cfg().pat || {}, o = {}; PAT_PROPS.forEach(k => { if (PATS.some(x => x[0] === p[k])) o[k] = p[k]; }); return o; };
   // a prop's art with its fabric patterned: the fill that follows the prop's colour becomes the pattern
-  const withPat = (art, id, kind, col) => { if (!kind || !col) return art; const pid = `cpp-${id}-${kind}-${col.replace("#", "")}`; return `<defs>${patDef(pid, kind, col)}</defs>` + String(art).split(WEAR).join(`style="fill:url(#${pid})"`); };
+  const withPat = (art, id, kind, col) => { if (!kind || !col) return art; const pid = `cpp-${id}-${kind}-${col.replace("#", "")}`; return `<defs>${patDef(pid, kind, col)}</defs>` + String(art).split(PAT_ONLY).join("").split(WEAR).join(`style="fill:url(#${pid})"`); };
   // A prop's picture on its own, centred (the wardrobe's tiles and the new-prop reveal)
   /* Every accessory's icon is fitted to its circle or tile: what it draws is measured once (twinkles left out), then centred and
      scaled to fill about the same space, so a tall hat, a wide scarf and a small pin all sit in the middle at a matching size */
