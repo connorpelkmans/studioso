@@ -110,6 +110,8 @@ var COMP_ACC_MORE = K => {
       <circle cx="0" cy="-25.4" r="3.3" fill="${GOLD}" ${OUT(1.8)}/>${line2("M0 -28.6V-34.2M-2.6 -31.6H2.6", 1.5, GOLD)}
       <path d="M-16.5 -4.6Q0 -1.4 16.5 -4.6V3.4Q0 6.6 -16.5 3.4Z" fill="${GOLD}" ${OUT(2.2)}/><path d="M-14 -2.6Q0 .4 14 -2.6" fill="none" stroke="#FFF3B0" stroke-width="1.2" stroke-linecap="round"/>
       <circle cx="-9.5" cy=".6" r="2" fill="#2FB5C9" ${OUT(1.1)}/><path d="M0 -2.6L2.8 1.2L0 5L-2.8 1.2Z" fill="#E5484D" ${OUT(1.2)}/><circle cx="9.5" cy=".6" r="2" fill="#4CB782" ${OUT(1.1)}/>
+      <clipPath id="cpaImpBand"><path d="M-16.5 -4.6Q0 -1.4 16.5 -4.6V3.4Q0 6.6 -16.5 3.4Z"/></clipPath><g clip-path="url(#cpaImpBand)">${A("shimmer", `<path d="M-.6 -6H2L-.8 7H-3.4Z" fill="#fff" opacity=".55"/><path d="M3 -6H3.9L1.1 7H.2Z" fill="#fff" opacity=".4"/>`, "--sh:19px")}</g>
+      ${[[-9.5, .6, -1.16], [0, 1.2, -.77], [9.5, .6, -.39]].map(([x, y, d]) => A("gemglint", star(x - .7, y - .9, 1.3, "#fff"), `animation-delay:${d}s`)).join("")}
       ${tw(-18.5, -15, 3.2, 0)}${tw(19, -21, 3.4, .9)}${tw(8, -33, 2.4, 1.7)}`},
     {id: "dragonhorns", name: "Dragon Horns", rarity: "exotic", def: "#7A2B3A", icon: [12, .8], art: () => {
       const horn = s => `<g transform="scale(${s} 1)"><path d="M-13 -2Q-14 -14 -20 -21Q-25 -27 -25 -36Q-18.5 -31 -14.5 -25.5Q-8 -17 -5 -5Z" ${WF} ${OUT(2.2)}/><path d="M-12.6 -9.6l3.2 -.6M-14 -15.6l3.2 -1.2M-17.6 -21.2l3 -1.6M-21 -27.6l2.6 -1.8" stroke="#fff" stroke-opacity=".38" stroke-width="1.4" stroke-linecap="round"/></g>`;
@@ -181,6 +183,8 @@ var COMP_ACC_MORE = K => {
       const oct = R => `M${f(-R * .5)} ${f(-R * .92)}H${f(R * .5)}L${f(R * 1.1)} ${f(-R * .3)}L${f(R * .55)} ${f(R * .95)}H${f(-R * .55)}L${f(-R * 1.1)} ${f(-R * .3)}Z`;
       const gem = (x, y, s) => `<path d="M${f(x)} ${f(y - s)}L${f(x + s * .8)} ${f(y)}L${f(x)} ${f(y + s)}L${f(x - s * .8)} ${f(y)}Z" fill="#E6F4FF" ${OUT(.9)}/>`;
       return `${bridge(g, 2, 2, GOLD)}${temples(g, 1.8, GOLD)}${pair(g, R => `<path d="${oct(R)}" ${WF} fill-opacity=".7" stroke="${INK}" stroke-width="4.4" stroke-linejoin="round"/><path d="${oct(R)}" fill="none" stroke="${GOLD}" stroke-width="2.4" stroke-linejoin="round"/><path d="M${f(-R * .5)} ${f(-R * .92)}L${f(-R * .2)} ${f(-R * .3)}L${f(R * .2)} ${f(-R * .3)}L${f(R * .5)} ${f(-R * .92)}M${f(-R * 1.1)} ${f(-R * .3)}H${f(R * 1.1)}M${f(-R * .2)} ${f(-R * .3)}L0 ${f(R * .95)}L${f(R * .2)} ${f(-R * .3)}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".9"/>${gem(R * 1.1, -R * .95, 1.9)}`)}${gem(g.mx, g.y - g.R * .5, 1.8)}
+        <clipPath id="cpaDiaLens"><path d="${oct(g.R)}"/></clipPath>${[[g.lx, 0], [g.rx, .18]].map(([x, d]) => `<g transform="translate(${f(x)} ${f(g.y)})"><g clip-path="url(#cpaDiaLens)">${A("shimmer", `<path d="M${f(-g.R * .2)} ${f(-g.R * 1.2)}H${f(g.R * .25)}L${f(-g.R * .35)} ${f(g.R * 1.2)}H${f(-g.R * .8)}Z" fill="#fff" opacity=".6"/><path d="M${f(g.R * .42)} ${f(-g.R * 1.2)}H${f(g.R * .56)}L${f(-g.R * .04)} ${f(g.R * 1.2)}H${f(-g.R * .18)}Z" fill="#fff" opacity=".45"/>`, `--sh:${f(g.R * 1.6)}px;animation-delay:${d}s`)}</g></g>`).join("")}
+        ${A("gemglint", `${star(g.lx - g.R * 1.1, g.y - g.R * .95, 1.6, "#fff")}${star(g.rx + g.R * 1.1, g.y - g.R * .95, 1.6, "#fff")}`)}
         ${tw(g.lx - g.R * 1.6, g.y - g.R * 1.4, 2.8, 0)}${tw(g.rx + g.R * 1.7, g.y + g.R * .4, 2.4, 1.1)}`; }},
     {id: "galaxygoggles", name: "Galaxy Goggles", rarity: "exotic", def: "#2A1F5C", art: g =>
       `${line2(`M${f(g.lx + g.R)} ${f(g.y - g.R * .2)}Q${g.mx} ${f(g.y - g.R * .7)} ${f(g.rx - g.R)} ${f(g.y - g.R * .2)}`, 2.4, "#E8B83A")}${pair(g, R => `<circle r="${f(R * 1.06)}" ${WF}/><ellipse cx="${f(-R * .3)}" cy="${f(R * .2)}" rx="${f(R * .6)}" ry="${f(R * .32)}" transform="rotate(-25)" fill="#FF7AC8" opacity=".55"/><ellipse cx="${f(R * .3)}" cy="${f(-R * .25)}" rx="${f(R * .5)}" ry="${f(R * .26)}" transform="rotate(-25)" fill="#4FD6FF" opacity=".5"/><circle cx="${f(R * .45)}" cy="${f(R * .42)}" r=".7" fill="#fff"/><circle cx="${f(-R * .5)}" cy="${f(-R * .35)}" r=".6" fill="#fff"/><circle cx="${f(R * .05)}" cy="${f(R * .7)}" r=".5" fill="#fff"/>${star(R * .55, -R * .5, 1.5, "#fff")}<circle r="${f(R * 1.06)}" fill="none" stroke="${INK}" stroke-width="5.4"/><circle r="${f(R * 1.06)}" fill="none" stroke="#E8B83A" stroke-width="3.2"/><circle r="${f(R * 1.06)}" fill="none" stroke="#FFF3B0" stroke-width=".8" stroke-dasharray="1 2.4"/>`)}
@@ -485,11 +489,6 @@ var COMP_ACC_MORE = K => {
         ${words}${star(-1.4, -27.4, 1, GOLD)}${star(1.8, -31, .8, "#E4E8EF")}${star(3.4, -23.6, .8, GOLD)}<circle cx="3.6" cy="-19.8" r=".5" fill="#E4E8EF"/>
         <path d="M-12.6 -4.4Q0 -2.2 12.6 -4.4L14 3Q0 6 -14 3Z" fill="${GOLD}" ${OUT(1.6)}/><path d="M-12.4 -3.2Q0 -1 12.4 -3.2" fill="none" stroke="#FFF3B0" stroke-width=".7"/>${txt("2027", 0, 2.6, 5, INK)}
         ${tops[TOPPER]()}${tw(-16, -24, 2.6, 0)}${tw(15, -36, 2.4, .9)}`; }},
-    // Valentine's Day: two springy hearts on a headband
-    {id: "heartboppers", name: "Heart Boppers", rarity: "legendary", def: "#FF4F8B", gift: true, icon: [12, .85], art: () => {
-      const spring = `M-6 -9.6Q-9.4 -11 -7.2 -13Q-5 -14.8 -8.6 -16.2Q-11.4 -17.6 -10.6 -19.8`;
-      const side = `${line2(spring, 1.1, "#C9D0DA")}${heart(-10.6, -24.4, 5.2, WF, 1.8)}<path d="M-14 -27.2q1 -1.8 2.8 -1.8" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>`;
-      return `${side}<g transform="scale(-1 1)">${side}</g>${line2("M-17 3Q-15 -9.4 0 -10.2Q15 -9.4 17 3", 3, WS("#FF4F8B"))}${tw(-18, -30, 2.6, 0)}${tw(18, -21, 2.4, .9)}`; }},
     // St. Patrick's Day: a green hat that flares at the top, with a gold buckle and a shamrock
     {id: "leprechaun", name: "Leprechaun Hat", rarity: "legendary", pat: true, def: "#2E9E5B", gift: true, icon: [12, .85], art: () =>
       `<path d="M-10 -1L-12.6 -23Q0 -25.6 12.6 -23L10 -1Z" ${WF} ${OUT(2.4)}/><ellipse cx="0" cy="-23" rx="12.6" ry="2.6" ${WF} ${OUT(2)}/><ellipse cx="0" cy="-23" rx="12.6" ry="2.6" fill="#fff" opacity=".14"/>
@@ -507,13 +506,32 @@ var COMP_ACC_MORE = K => {
         <path d="M-10.8 -11Q0 -9 10.8 -11L10.4 -3.6Q0 -1.6 -10.4 -3.6Z" fill="#2F4A9E" ${OUT(1.6)}/>${[-6.6, -2.2, 2.2, 6.6].map(x => star(x, -6.8 + Math.abs(x) * .05, 1.5, "#fff")).join("")}
         <path d="M-18.5 1Q-18.5 -3.2 -11 -2.2Q0 0 11 -2.2Q18.5 -3.2 18.5 1Q18.5 5 0 5Q-18.5 5 -18.5 1Z" fill="#2F4A9E" ${OUT(2.4)}/><path d="M-16 1.4Q0 3.8 16 1.4" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/>
         ${tw(-19, -22, 2.8, 0)}${tw(18, -33, 2.4, .9)}${tw(20, -10, 2, 1.6)}`; }},
-    // Christmas: reindeer antlers on a headband, with jingle bells
-    {id: "antlers", name: "Reindeer Antlers", rarity: "legendary", def: "#C08A5B", gift: true, icon: [13, .78], art: () => {
-      const side = `${line2("M-7 -8Q-10.4 -15 -12 -21Q-13.6 -26.6 -11.6 -32", 3.2, WS("#C08A5B"))}${line2("M-11.2 -18.4Q-16 -20 -18.6 -25.6", 2.6, WS("#C08A5B"))}${line2("M-12.6 -25.4Q-9.2 -27.6 -8 -31.6", 2.4, WS("#C08A5B"))}${line2("M-13.6 -26Q-17 -28 -17.6 -32", 2.2, WS("#C08A5B"))}`;
-      const bell = x => `<g transform="translate(${x} -6.8)"><path d="M-2.8 2.2Q-3 -2.8 0 -3Q3 -2.8 2.8 2.2Z" fill="${GOLD}" ${OUT(1.3)}/><circle cy="2.4" r=".9" fill="${INK}"/><path d="M-1.4 -1q.6 -.9 1.4 -1" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/></g>`;
-      return `${side}<g transform="scale(-1 1)">${side}</g>${line2("M-17 3Q-15 -9 0 -9.8Q15 -9 17 3", 3, "#7A4E2D")}${bell(-7.4)}${bell(7.4)}${tw(-21, -14, 2.8, 0)}${tw(21, -30, 2.4, .9)}${tw(0, -20, 2, 1.6)}`; }}
+    // Christmas: a little Christmas tree to wear, with a gold garland, baubles and a star on top
+    {id: "treehat", name: "Christmas Tree Hat", rarity: "legendary", def: "#2E9E5B", gift: true, icon: [14, .72], art: () => {
+      const tier = (yb, wb, yt, wt) => `<path d="M${f(-wt)} ${f(yt)}L${f(-wb)} ${f(yb)}Q${f(-wb * .5)} ${f(yb + 2.2)} 0 ${f(yb + .6)}Q${f(wb * .5)} ${f(yb + 2.2)} ${f(wb)} ${f(yb)}L${f(wt)} ${f(yt)}Z" ${WF} ${OUT(2.2)}/><path d="M${f(-wb + 1.4)} ${f(yb - .4)}Q${f(-wb * .5)} ${f(yb + 1.4)} 0 ${f(yb)}Q${f(wb * .5)} ${f(yb + 1.4)} ${f(wb - 1.4)} ${f(yb - .4)}" fill="none" stroke="${INK}" stroke-opacity=".18" stroke-width="1.6" stroke-linecap="round"/>`;
+      const bauble = (x, y, col) => `<circle cx="${x}" cy="${y}" r="1.9" fill="${col}" ${OUT(1)}/><circle cx="${f(x - .6)}" cy="${f(y - .6)}" r=".55" fill="#fff" opacity=".85"/>`;
+      const garland = (x0, y0, x1, y1, sag) => `<path d="M${x0} ${y0}Q${f((x0 + x1) / 2)} ${f((y0 + y1) / 2 + sag)} ${x1} ${y1}" fill="none" stroke="${GOLD}" stroke-width="1.3" stroke-linecap="round" stroke-dasharray="1.6 1.2"/>`;
+      return `${tier(-3, 15, -13, 7.5)}${tier(-12, 12, -21.5, 5)}<path d="M0 -32L9 -20Q4.5 -17.8 0 -19.4Q-4.5 -17.8 -9 -20Z" ${WF} ${OUT(2.2)}/>
+        <path d="M-2.2 -27.6L-4.4 -23.4M-4.8 -18.8L-7 -14.6M-7 -10L-9.4 -5.6" stroke="#fff" stroke-opacity=".3" stroke-width="1.6" stroke-linecap="round"/>
+        ${garland(-12.6, -8.6, 13.4, -4.2, 2.6)}${garland(-9.6, -17.4, 10, -14.4, 2)}${garland(-5.4, -25, 5.8, -23.4, 1.4)}
+        ${bauble(-8.4, -6, "#E5484D")}${bauble(4.4, -4.8, "#5A95FF")}${bauble(10.6, -8.6, GOLD)}${bauble(-3.6, -14.4, GOLD)}${bauble(6.6, -15.2, "#E5484D")}${bauble(1.4, -24, "#5A95FF")}
+        <path d="M-14.5 -3.2Q0 -.6 14.5 -3.2L14.2 3Q0 5.6 -14.2 3Z" fill="#D9363E" ${OUT(2)}/><path d="M-13 -1.6Q0 .8 13 -1.6" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1" stroke-linecap="round"/>
+        ${star(0, -33.4, 4.6, GOLD, 1.5)}<circle cx="-1" cy="-34.6" r=".7" fill="#fff" opacity=".9"/>${tw(-17, -22, 2.8, 0)}${tw(15, -33, 2.4, .9)}${tw(19, -12, 2, 1.6)}`; }}
   );
   NECK.push(
+    // Valentine's Day: pastel conversation hearts strung on a white cord with gold beads (the pink ones take the wear colour)
+    {id: "candyhearts", name: "Candy Heart Necklace", rarity: "legendary", def: "#FFC4D6", gift: true, icon: [-3, 1.05], art: hw => {
+      const n = Math.max(5, Math.round(hw / 5.2)), Y0 = -1.4, DIP = 5.6, pts = along(hw, Y0, DIP, n, .9);
+      // [candy, rim, print]
+      const C = [[WF, "#F59AB8", "#E2457A"], [`fill="#D6C6FF"`, "#B9A3F2", "#7B5CD6"], [`fill="#B8F0D4"`, "#8ED9B5", "#2E9E6B"], [`fill="#FFE9A0"`, "#F2CF6B", "#D98A1C"], [`fill="#FFD3B5"`, "#F5B08A", "#E0663A"]];
+      const W = ["XO", "HI", "QT", "YAY", "HUG", "LUV", "BFF", "4U"];
+      const candy = (sz, fill, rim) => `${heart(0, 0, sz, fill, 1.4)}${heart(0, f(sz * .06), f(sz * .74), `fill="none" stroke="${rim}" stroke-width="${f(sz * .14)}"`)}<path d="M${f(-sz * .66)} ${f(-sz * .1)}q${f(sz * .02)} ${f(-sz * .34)} ${f(sz * .3)} ${f(-sz * .42)}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${f(sz * .14)}" stroke-linecap="round"/>`;
+      const word = (t, sz, ink) => txt(t, 0, f(sz * .32), f(t.length > 2 ? sz * .44 : sz * .54), ink);
+      const small = ([x, y], i) => { const c = C[i % C.length], r = f(-x / hw * 28 + (i % 2 ? 7 : -7)); return `<g transform="translate(${x} ${f(+y + 2.4)}) rotate(${r})">${candy(4.4, c[0], c[1])}${word(W[i % W.length], 4.4, c[2])}</g>`; };
+      // gold beads between the hearts only when there is room for them (on a narrow neck the hearts nearly touch)
+      const gap = n > 1 ? hw * 1.8 / (n - 1) : 0, beads = gap < 10 ? "" : pts.slice(1).map((p, i) => `<circle cx="${f((+p[0] + +pts[i][0]) / 2)}" cy="${f((+p[1] + +pts[i][1]) / 2 + .3)}" r="1.05" fill="${GOLD}" ${OUT(.7)}/>`).join("");
+      return `${line2(arcP(hw, Y0, DIP, .96), 1.1, "#FF9AB3")}${beads}${pts.map(small).join("")}
+        ${tw(f(-hw - 1.6), -7, 2.4, 0)}${tw(f(hw + 2.2), -3, 2.2, .9)}${tw(8, f(+ny(hw, Y0, DIP, 0) + 9), 1.8, 1.6)}`; }},
     // Halloween: a bow tie that's a little bat
     {id: "batbowtie", name: "Bat Bow Tie", rarity: "legendary", pat: true, def: "#3A2A5C", gift: true, icon: [-4, 1.15], art: () => {
       const wing = `<path d="M-2.6 0Q-8 -8 -16 -6.4Q-15 -2.4 -17 1.6Q-13.6 .4 -12.4 4Q-9.6 1.6 -7.6 5.4Q-5 2 -2.6 3Z" ${WF} ${OUT(2)}/><path d="M-4.4 0Q-9 -4.4 -14 -4.2" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.2" stroke-linecap="round"/>`;

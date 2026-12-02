@@ -19,21 +19,21 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
     const ctx = await browser.newContext({viewport: {width: 1300, height: 900}});
     await ctx.addInitScript(seed);
     const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
-    await page.goto(url); await page.waitForFunction(() => window.SBCOMP); await page.waitForTimeout(2200);
+    await page.goto(url); await page.waitForFunction(() => window.SBCOMP); await page.waitForTimeout(4500);
     const hitBox = async () => (await page.$(".cp-front .cp-hit")).boundingBox();
     const boxR = () => page.evaluate(() => SBCOMP.el().getBoundingClientRect().toJSON());
     const drag = async (tx, ty, steps) => {
       const h = await hitBox(), sx = h.x + h.width / 2, sy = h.y + h.height / 2;
       await page.mouse.move(sx, sy); await page.mouse.down();
-      await page.mouse.move(sx + 6, sy + 6); await page.mouse.move(tx, ty, {steps: steps || 12}); await page.waitForTimeout(80);
+      await page.mouse.move(sx + 6, sy + 6); await page.mouse.move(tx, ty, {steps: steps || 12}); await page.waitForTimeout(250);
       return {sx, sy};
     };
     // 1. carried: it follows the pointer, lifted
     const r0 = await boxR();
-    await drag(700, 300);
+    const g0 = await drag(700, 300), offX = r0.x + r0.width / 2 - g0.sx, offY = r0.y + r0.height / 2 - g0.sy;
     const mid = await page.evaluate(() => ({drag: SBCOMP.el().classList.contains("cp-drag"), grab: document.documentElement.classList.contains("cp-grabbing"), r: SBCOMP.el().getBoundingClientRect().toJSON()}));
     ok(mid.drag && mid.grab, "while carried it is lifted and the cursor is a closed hand");
-    ok(Math.abs(mid.r.x + mid.r.width / 2 - 700) < 40 && Math.abs(mid.r.y + mid.r.height / 2 - 300) < 60, `it follows the pointer (from ${Math.round(r0.x)},${Math.round(r0.y)} to ${Math.round(mid.r.x)},${Math.round(mid.r.y)})`);
+    ok(Math.abs(mid.r.x + mid.r.width / 2 - (700 + offX)) < 40 && Math.abs(mid.r.y + mid.r.height / 2 - (300 + offY)) < 60, `it follows the pointer (from ${Math.round(r0.x)},${Math.round(r0.y)} to ${Math.round(mid.r.x)},${Math.round(mid.r.y)})`);
     // 2. let go: it falls all the way down to its usual floor (level with where it stood before), where it was let go across
     const floor0 = r0.y;
     await page.mouse.up(); await page.waitForTimeout(80);
@@ -41,7 +41,7 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
     await page.waitForTimeout(1400);
     const dropped = await page.evaluate(() => ({spot: SBCOMP.el().dataset.spot, x: +SBCOMP.el().dataset.x, y: +SBCOMP.el().dataset.y, r: SBCOMP.el().getBoundingClientRect().toJSON(), drag: SBCOMP.el().classList.contains("cp-drag"), bubble: !!document.querySelector(".cp-bubble.on")}));
     ok(!dropped.drag && Math.abs(dropped.r.y - floor0) < 3, `it lands on the floor, not in mid-air (top ${Math.round(dropped.r.y)}, floor ${Math.round(floor0)})`);
-    ok(Math.abs(dropped.r.x + dropped.r.width / 2 - 700) < 40, "... right under where it was let go");
+    ok(Math.abs(dropped.r.x + dropped.r.width / 2 - (700 + offX)) < 40, "... right under where it was let go");
     ok(!dropped.bubble, "a drag isn't a tap: no speech bubble");
     // 3. it stays where it landed on this page, even with something there now; a new page moves it only if it would cover something
     const block = r => page.evaluate(r => { let d = document.getElementById("blocker"); if (!d) { d = document.createElement("div"); d.id = "blocker"; document.getElementById("view").appendChild(d); } d.className = "card"; d.style.cssText = `position:fixed;left:${r.x - 60}px;top:${r.y - 20}px;width:${r.width + 120}px;height:${r.height + 40}px;background:#eee;z-index:1`; d.textContent = "Lots of words in a card right where the companion stood ".repeat(4); }, r);
@@ -60,14 +60,17 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
     { const h = await hitBox(), sx = h.x + h.width / 2, sy = h.y + h.height / 2;
       await page.mouse.move(sx, sy); await page.mouse.down(); await page.mouse.move(sx - 8, sy - 8);
       await page.mouse.move(500, 300, {steps: 10}); await page.waitForTimeout(60);
+      await page.evaluate(() => { window.__up = 0; window.__fr = []; const el = SBCOMP.el(); const st = () => { const r = el.querySelector(".cp-rig").getBoundingClientRect(); window.__fr.push([r.left + r.width / 2, r.top + r.height / 2, window.__up]); if (window.__fr.length < 90) requestAnimationFrame(st); }; requestAnimationFrame(st); });
       for (let k = 1; k <= 4; k++) { await page.mouse.move(500 + k * 45, 300 - k * 10); await page.waitForTimeout(16); }
-      await page.mouse.up();
+      await page.evaluate(() => { window.__up = 1; }); await page.mouse.up();
       const flying = await page.evaluate(() => !!SBCOMP.el().getAnimations().length);
       const S = await page.evaluate(() => SBCOMP.safe()), nav2 = await page.evaluate(() => document.querySelector("nav.tabs").getBoundingClientRect().right);
       let out = 0; for (let t = 0; t < 40; t++) { const v = await page.evaluate(() => SBCOMP.bounds().visual); if (v && (v.left < nav2 - 12 || v.right > S.r + 12 || v.top < S.t - 12 || v.bottom > S.b + 12)) out++; await page.waitForTimeout(40); }
       await page.waitForTimeout(1500);
       const th = await page.evaluate(() => ({x: +SBCOMP.el().dataset.x, r: SBCOMP.el().getBoundingClientRect().toJSON()}));
       ok(flying, "a fast let-go throws it");
+      { const fr = await page.evaluate(() => window.__fr), i = fr.findIndex(f => f[2]), first = i > 0 ? Math.hypot(fr[i][0] - fr[i - 1][0], fr[i][1] - fr[i - 1][1]) : -1;
+        ok(first >= 0 && first < 20, `it doesn't jump the moment it's let go (moved ${first.toFixed(1)}px in that frame)`); }
       ok(th.r.x + th.r.width / 2 > 720, `it carries on the way it was thrown (lands at ${Math.round(th.r.x + th.r.width / 2)}, let go at ~680)`);
       ok(Math.abs(th.r.y - floor0) < 3, "and comes down on the floor");
       ok(!out, `it stays on screen and off the side menu the whole way (${out} frames out)`);
@@ -76,7 +79,7 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
       await page.mouse.move(x2, y2); await page.mouse.down(); await page.mouse.move(x2 - 8, y2);
       for (let k = 1; k <= 6; k++) { await page.mouse.move(x2 - 8 - k * 90, y2 - k * 20); await page.waitForTimeout(16); }
       await page.mouse.up();
-      let over = 0; for (let t = 0; t < 40; t++) { const v = await page.evaluate(() => SBCOMP.bounds().visual); if (v && v.left < nav2 - 12) over++; await page.waitForTimeout(40); }
+      let over = 0; for (let t = 0; t < 40; t++) { const v = await page.evaluate(() => SBCOMP.el().querySelector(".cp-rig").getBoundingClientRect().toJSON()); if (v && v.left < nav2 - 4) over++; await page.waitForTimeout(40); }
       await page.waitForTimeout(1500);
       const v3 = await page.evaluate(() => SBCOMP.bounds().visual);
       ok(!over && v3.left >= nav2 - 12, `thrown at the side menu it bounces off it (${over} frames over it, ends at ${Math.round(v3.left)})`); }
@@ -89,11 +92,11 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
     // 4. never over the side menu
     const nav = await page.evaluate(() => document.querySelector("nav.tabs").getBoundingClientRect().toJSON());
     await drag(Math.max(5, nav.left + 20), 400, 20);
-    const art = await page.evaluate(() => SBCOMP.bounds().visual);
-    ok(art.left >= nav.right - 10, `carried toward the side menu it stops at its edge (art ${Math.round(art.left)}, menu ends ${Math.round(nav.right)})`);
+    const art = await page.evaluate(() => SBCOMP.el().querySelector(".cp-rig").getBoundingClientRect().toJSON());
+    ok(art.left >= nav.right - 4, `carried toward the side menu it stops at its edge (art ${Math.round(art.left)}, menu ends ${Math.round(nav.right)})`);
     await page.mouse.up(); await page.waitForTimeout(900);
-    const art2 = await page.evaluate(() => SBCOMP.bounds().visual);
-    ok(art2.left >= nav.right - 10, "and it lands beside the menu, not on it");
+    const art2 = await page.evaluate(() => SBCOMP.el().querySelector(".cp-rig").getBoundingClientRect().toJSON());
+    ok(art2.left >= nav.right - 1, "and it lands beside the menu, not on it");
     // 4b. dropped by hand with a button under it: the companion is still the one tapped and picked up
     await drag(760, 400); await page.mouse.up(); await page.waitForTimeout(1600);
     const spot = await page.evaluate(() => SBCOMP.el().getBoundingClientRect().toJSON());
@@ -117,7 +120,7 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
     // 6. a wide window, where its own spot is in the gap between the side menu and the page: it can be carried all the way there
     { const ctx2 = await browser.newContext({viewport: {width: 1900, height: 950}}); await ctx2.addInitScript(seed);
       const p2 = await ctx2.newPage(); const errs2 = []; p2.on("pageerror", e => errs2.push(e.message));
-      await p2.goto(url); await p2.waitForFunction(() => window.SBCOMP); await p2.waitForTimeout(2200);
+      await p2.goto(url); await p2.waitForFunction(() => window.SBCOMP); await p2.waitForTimeout(4500);
       const want = await p2.evaluate(() => { const nav = document.querySelector("nav.tabs").getBoundingClientRect(), v = document.getElementById("view").getBoundingClientRect(), b = SBCOMP.bounds(), px = +SBCOMP.el().dataset.px, e = b.ext || {l: .04, r: .96}; return {gap: v.left - nav.right, x: Math.round((nav.right + v.left) / 2 - px * (e.l + e.r) / 2), artW: px * (e.r - e.l)}; });
       ok(want.gap >= want.artW + 8, `the gap beside the menu holds it at this width (${Math.round(want.gap)}px)`);
       const h = await (await p2.$(".cp-front .cp-hit")).boundingBox();
