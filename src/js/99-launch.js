@@ -200,6 +200,11 @@
   /* ---------- What's New ---------- */
   // Newest first. Each: [title, one sentence, optional {label, act}]. Add an entry under the new version when you release.
   const NOTES = {
+    "1.15.9": [
+      ["Learn and Match Earn Credits", "Every card you learn and every pair you match earns credits for your companion's wardrobe."],
+      ["Patterns for More Outfits", "Stripes, dots, plaid and stars on 46 accessories, Legendary and Epic ones included."],
+      ["New Companions to Buy", "Hilo, Sum and Packy are now yours to buy with credits."]
+    ],
     "1.15.8": [
       ["Invite Friends, Get Pro Free", "Share your link: when 3 friends join, you get a month of Pro.", {label: "Invite Friends", act: "invite-friends"}],
       ["Quizzes That Fit Your Field", "Exam styles for your major (USMLE, NCLEX, CPA, the Bar and more), and several question formats at once."],
