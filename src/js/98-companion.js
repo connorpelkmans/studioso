@@ -31,10 +31,10 @@
     {id: "bowtie", rarity: "common", name: "Party Bow Tie"},
     {id: "glasses", rarity: "common", name: "Round Glasses"},
     {id: "medal", rarity: "rare", name: "Champion Medal"},
-    {id: "cape", rarity: "rare", name: "Hero Cape"},
-    {id: "star", rarity: "rare", name: "Star Badge"},
+    {id: "cape", rarity: "uncommon", name: "Hero Cape"},
+    {id: "star", rarity: "uncommon", name: "Star Badge"},
     {id: "beanie", rarity: "rare", name: "Festive Beanie", festive: true},
-    {id: "cap", rarity: "rare", name: "Graduation Cap"},
+    {id: "cap", rarity: "uncommon", name: "Graduation Cap"},
     {id: "crown", rarity: "exotic", name: "Little Crown"}
   ];
   const GENERIC = {
@@ -169,7 +169,8 @@
   MORE.forEach(a => {
     MORE_BY[a.id] = a; ACC_SLOT[a.id] = a.slot;
     if (a.def) ACC_DEF[a.id] = a.def;
-    if (a.pat) PAT_PROPS.push(a.id);
+    // patterns are for fabric: never on glasses (the face) or a pin, where stripes or dots look wrong
+    if (a.pat && a.slot !== "face" && a.at !== "pin") PAT_PROPS.push(a.id);
     // the art for the wardrobe's tile and the new-prop reveal (a face item is drawn for eyes 22 apart)
     ACC_ART[a.id] = a.slot === "face" ? a.art(faceFit({lx: -11, rx: 11, y: 0, r: 4.4})) : a.slot === "neck" ? a.art(21) : a.art();
     // a prize-wheel-only item (wheel: true) is never sold and stays hidden until won, like a gift
@@ -1755,7 +1756,7 @@
   /* Reactions */
   let taps = [], lastCheer = 0, lastIdea = 0;
   // its sounds when played with: soft and short, on the moment it reacts (the Sound Effects setting and volume apply)
-  const touchSnd = n => { try { if (window.SBSFX) SBSFX.play(n); } catch (e) {} };
+  const touchSnd = (n, o) => { try { if (window.SBSFX) SBSFX.play(n, o); } catch (e) {} };
   // the tap and five-tap (hearts) sounds are off for now (set true to bring them back); picking it up and setting it down still sound
   const TAP_SOUNDS = false;
   function react(){
@@ -1862,13 +1863,13 @@
   const GIFTS = [
     {key: "2026", item: "santahat", from: "2026-12-25", to: "2027-01-06", wrap: "xmas", hi: "Merry Christmas!", what: "Christmas", all: true, join: 14},
     {key: "ny2027", item: "newyearhat", from: "2026-12-31", to: "2027-01-10", wrap: "newyear", hi: "Happy New Year!", what: "New Year's", all: true, join: 14, proNext: true},
-    {key: "val2027", item: "heartboppers", from: "2027-02-14", to: "2027-02-21", wrap: "valentine", hi: "Happy Valentine's Day!", what: "Valentine's Day"},
+    {key: "val2027", item: "candyhearts", from: "2027-02-14", to: "2027-02-21", wrap: "valentine", hi: "Happy Valentine's Day!", what: "Valentine's Day"},
     {key: "stp2027", item: "leprechaun", from: "2027-03-17", to: "2027-03-24", wrap: "stpat", hi: "Happy St. Patrick's Day!", what: "St. Patrick's Day"},
     {key: "eas2027", item: "chickpin", from: "2027-03-28", to: "2027-04-04", wrap: "easter", hi: "Happy Easter!", what: "Easter"},
     {key: "jul2027", item: "unclesam", from: "2027-07-04", to: "2027-07-11", wrap: "july4", hi: "Happy Fourth of July!", what: "Fourth of July"},
     {key: "hal2027", item: "batbowtie", from: "2027-10-31", to: "2027-11-07", wrap: "halloween", hi: "Happy Halloween!", what: "Halloween"},
     {key: "thx2027", item: "leafgarland", from: "2027-11-25", to: "2027-12-02", wrap: "harvest", hi: "Happy Thanksgiving!", what: "Thanksgiving"},
-    {key: "xm2027", item: "antlers", from: "2027-12-25", to: "2028-01-06", wrap: "xmas", hi: "Merry Christmas!", what: "Christmas"}
+    {key: "xm2027", item: "treehat", from: "2027-12-25", to: "2028-01-06", wrap: "xmas", hi: "Merry Christmas!", what: "Christmas"}
   ];
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const md = iso => `${MON[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}`;
@@ -2519,8 +2520,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     for (let i = 0; i < 150; i++) {
       vy += onFloor ? 0 : 1.3; vx *= onFloor ? 0.74 : 0.975;
       x += vx; y += vy;
-      if (x < b.L) { x = b.L; vx = -vx * 0.55; hits.push({i, wall: true}); } else if (x > b.R) { x = b.R; vx = -vx * 0.55; hits.push({i, wall: true}); }
-      if (y < b.T) { y = b.T; vy = -vy * 0.4; }
+      if (x < b.L) { x = b.L; hits.push({i, wall: "l", v: Math.abs(vx)}); vx = -vx * 0.55; } else if (x > b.R) { x = b.R; hits.push({i, wall: "r", v: Math.abs(vx)}); vx = -vx * 0.55; }
+      if (y < b.T) { y = b.T; hits.push({i, top: true, v: Math.abs(vy)}); vy = -vy * 0.4; }
       if (y >= b.F) { y = b.F; if (vy > 4) { hits.push({i, floor: true, big: vy > 12}); vy = -vy * 0.32; onFloor = false; } else { if (!onFloor) hits.push({i, floor: true}); vy = 0; onFloor = true; } }
       pts.push({x, y, air: !onFloor, vx});
       if (onFloor && Math.abs(vx) < 0.25) break;
@@ -2592,7 +2593,15 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const me = throwAnim = box.animate(frames, {duration: ms, easing: "linear"});
       followBubble();
       // a puff where it hits the floor or bumps a wall on the way
-      path.hits.forEach(h => later(() => { if (throwAnim !== me) return; const q = path.pts[h.i]; if (h.floor) { puff(q.x + px * 0.5, q.y + px * 0.92, h.big); touchSnd("compDrop"); } else puff(q.x + (q.x <= B.L + 1 ? px * 0.12 : px * 0.88), q.y + px * 0.5); }, h.i * 16));
+      // a puff and a sound where it hits the floor, bumps a wall or the top of the screen on the way
+      const vw = document.documentElement.clientWidth || innerWidth;
+      path.hits.forEach(h => later(() => {
+        if (throwAnim !== me) return;
+        const q = path.pts[h.i];
+        if (h.floor) { puff(q.x + px * 0.5, q.y + px * 0.92, h.big); touchSnd("compDrop"); return; }
+        if (h.top) puff(q.x + px * 0.5, q.y + px * 0.12); else puff(q.x + (h.wall === "l" ? px * 0.12 : px * 0.88), q.y + px * 0.5);
+        if (h.v >= 2) touchSnd("compBump", {v: 0.3 + Math.min(1, h.v / 22) * 0.55, x: (q.x + px * 0.5) / vw});
+      }, h.i * 16));
       me.onfinish = () => { if (throwAnim !== me) return; throwAnim = null; plop(); };
       me.oncancel = () => { if (throwAnim === me) throwAnim = null; if (box) box.classList.remove("cp-plop"); };
     } else if (!still() && !document.hidden && box.animate) {
@@ -2969,18 +2978,42 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return `<img class="cp-still" data-still="${esc(c.id)}" src="${ready || stillUrl(c)}" width="${w}" height="${w}" style="margin:${-o}px" alt="" decoding="async" loading="lazy" draggable="false">`;
   };
   // Trying an accessory on: pointing at (or tabbing to) a tile shows the companion wearing it, beside the list
-  let accPrevKey = "";
+  // (what the preview box shows is noted on the box itself, so a redrawn wardrobe always starts fresh)
   function accPreview(tile){
     const box = tile && tile.closest(".cp-accs") && tile.closest("dialog, .cpt3, body").querySelector(".cp-acc-prev"); if (!box) return;
     const c = current(); if (!c) return;
     const id = tile.dataset.acc || "", now = wearOf(c), a = ACC.find(x => x.id === id);
     const next = !id ? [] : now.includes(id) ? now : now.filter(x => slotOf(x) !== slotOf(id)).concat(id), key = c.id + ":" + next.join(",");
-    if (key === accPrevKey) return; accPrevKey = key;
+    if (box.dataset.k === key) return; box.dataset.k = key;
     const art = box.querySelector(".cp-acc-prev-art"), t = box.querySelector(".cp-acc-prev-t");
     if (art) art.innerHTML = previewHtml(c, next, 110);
     if (t) t.textContent = !id ? "Nothing on" : `${a ? a.name : "This"}${isEarned(a) ? "" : a ? ` (${creditsTxt(a.price)})` : ""}`;
   }
+  /* Animated accessories keep time with the page, not with their own drawing: the companion is drawn afresh whenever it redraws (a
+     new look, the page redrawing), and each fresh drawing started its animation over, so the Aurora Scarf's colours or the Hologram
+     Shades' shimmer snapped back to the start at odd moments. Every accessory animation is set to have started with the page, so a
+     fresh drawing carries on exactly where the last one was (each part's own delay still applies, and every copy moves together) */
+  document.addEventListener("animationstart", e => {
+    if (!/^cpa-/.test(e.animationName || "")) return;
+    try { e.target.getAnimations().forEach(a => { if (a.animationName === e.animationName && a.startTime !== 0) a.startTime = 0; }); } catch (x) {}
+  }, true);
   ["mouseover", "focusin"].forEach(ev => document.addEventListener(ev, e => { const t = e.target && e.target.closest && e.target.closest(".cp-acc-tile"); if (t) accPreview(t); }));
+  // ...and once the pointer (or focus) leaves the tiles, it goes back to what you're wearing: it used to stay on the last one pointed
+  // at, so the companion seemed to wear it (or nothing, after passing over Nothing). Going straight to another tile previews that one
+  const ACC_PREV_REST = "Point at an accessory to try it on";
+  function accPreviewRest(tile){
+    const box = tile && tile.closest(".cp-accs") && tile.closest("dialog, .cpt3, body").querySelector(".cp-acc-prev"); if (!box) return;
+    const c = current(); if (!c) return;
+    const now = wearOf(c), key = c.id + ":" + now.join(",") + ":rest"; if (box.dataset.k === key) return; box.dataset.k = key;
+    const art = box.querySelector(".cp-acc-prev-art"), t = box.querySelector(".cp-acc-prev-t");
+    if (art) art.innerHTML = previewHtml(c, now, 110);
+    if (t) t.textContent = ACC_PREV_REST;
+  }
+  [["mouseout", "relatedTarget"], ["focusout", "relatedTarget"]].forEach(([ev, k]) => document.addEventListener(ev, e => {
+    const t = e.target && e.target.closest && e.target.closest(".cp-acc-tile"); if (!t) return;
+    const to = e[k]; if (to && to.closest && to.closest(".cp-acc-tile")) return;
+    accPreviewRest(t);
+  }));
   function previewHtml(c, wear, px){
     return `<span class="cp-prev cp-${c.pose}" style="--px:${px}px;--cp-wear:${wearColor(c)}"><span class="cp-shadow"></span><span class="cp-move"><span class="cp-breathe">${rigSvg(c, {wear})}</span></span></span>`;
   }
@@ -3017,7 +3050,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return `<div class="cp-tiles">${tiles}</div>
       ${c ? `<label class="cp-name"><span>Name</span><span class="cp-name-row"><input type="text" id="cpName" maxlength="${NAME_MAX}" value="${esc(nameOf(c))}" aria-label="Companion name" data-noenter><button type="button" class="btn small" data-act="comp-rename">Save</button></span></label>` : ""}
       <h3 class="fsec cp-acc-h">Accessories ${SC() ? SC().pill() : ""}</h3>
-      ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110)}</span><span class="mini cp-acc-prev-t">Point at an accessory to try it on</span></div>` : ""}
+      ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110)}</span><span class="mini cp-acc-prev-t">${ACC_PREV_REST}</span></div>` : ""}
       <p class="mini" style="margin:0">Buy little things to wear with Studyboard Credits, the gold coins you earn by studying. The rarer a thing is, the more it costs: Common ${PRICE.common}, Uncommon ${PRICE.uncommon}, Rare ${PRICE.rare}, Epic ${PRICE.exotic} and Legendary ${PRICE.legendary.toLocaleString()}. ${nGot} of ${ACC.length} are yours so far, and what you buy is yours to keep.</p>
       ${SC() && SC().proSpinHtml ? SC().proSpinHtml() : ""}
       <div class="cp-accs"><button type="button" class="cp-acc-tile${wear.length ? "" : " on"}" data-act="comp-wear" data-acc="" aria-pressed="${!wear.length}"><span class="cp-acc-ic cp-none"></span><span class="cp-acc-n">Nothing</span><span class="mini">${wear.length ? "Take Off All" : "Wearing"}</span></button></div>

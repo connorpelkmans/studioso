@@ -268,7 +268,9 @@
           // the extra credits against buying the same money's worth at the smallest pack's rate (a "Bonus" badge from the server
           // is worked out the same way here, so it can't go stale)
           const bonus = base ? Math.round(p.credits - p.cents / base) : 0, bonusTag = bonus >= 1 ? `+${bonus.toLocaleString()} Bonus Bucks` : "", badge = !p.badge || /bonus/i.test(p.badge) ? bonusTag : p.badge;
-          return `<button type="button" class="sbc-pack${p.badge === "Best Value" ? " best" : ""}" data-act="sbc-pack" data-id="${esc(p.id)}">${badge ? `<span class="pp-flag">${esc(badge)}</span>` : ""}<span class="sbc-pack-n">${COIN}<b>${esc(Number(p.credits).toLocaleString())}</b> Bucks</span><span class="sbc-pack-p">${esc(money(p.cents, p.currency))}</span>${bonus >= 1 && badge !== bonusTag ? `<span class="mini">${bonus.toLocaleString()} bonus Bucks compared with the ${esc(Number(packs[0].credits).toLocaleString())} pack</span>` : ""}</button>`; }).join("")}</div>
+          // a pack with its own badge (Best Value) shows its bonus Bucks too, side by side in the corner
+          const flags = [bonusTag, badge !== bonusTag ? badge : ""].filter(Boolean);
+          return `<button type="button" class="sbc-pack${p.badge === "Best Value" ? " best" : ""}" data-act="sbc-pack" data-id="${esc(p.id)}">${flags.length ? `<span class="sbc-flags">${flags.map(f => `<span class="pp-flag">${f === bonusTag ? `+${bonus.toLocaleString()} Bonus<span class="sbc-fl-x"> Bucks</span>` : esc(f)}</span>`).join("")}</span>` : ""}<span class="sbc-pack-n">${COIN}<b>${esc(Number(p.credits).toLocaleString())}</b> Bucks</span><span class="sbc-pack-p">${esc(money(p.cents, p.currency))}</span>${bonus >= 1 && badge !== bonusTag ? `<span class="mini">${bonus.toLocaleString()} bonus Bucks compared with the ${esc(Number(packs[0].credits).toLocaleString())} pack</span>` : ""}</button>`; }).join("")}</div>
         <p class="mini" style="margin:0">A Theme Collection is ${bucks(prices().skin)} (with its companions, stickers, pins and flashcard style), a sticker pack or flashcard style ${prices().sticker}, a pin ${prices().pin}. Bucks don't expire, and what you keep stays yours even without Pro. You'll pay securely with Stripe on the Studyboard website.</p>`;
     openSheet(`<div class="sheet sbc-sheet">${head("Studyboard Bucks")}
       <div class="sheet-body">
@@ -276,8 +278,22 @@
         ${body}
       </div>
       <div class="sheet-foot"><button type="button" class="btn" data-act="sbc-back">${backToShop ? "Back to Shop" : "Close"}</button><span class="spacer"></span>${signedIn() ? "" : `<button type="button" class="btn primary" data-act="sbc-signin">Sign In</button>`}</div></div>`);
+    fitFlags(); requestAnimationFrame(fitFlags);
     if (!packs && signedIn()) load().then(() => { if (dlg.open && dlg.querySelector(".sbc-sheet:not([data-kind])")) packsSheet(); });
   }
+  /* A pack's corner tags always fit inside its card, whatever the screen width or the numbers: measured once drawn, they step down
+     only as far as needed: "+291 Bonus Bucks" → "+291 Bonus" → smaller, then tighter type. Every pack's tags take the same step, the
+     one the tightest card needs, so they're all the same size and wording; only then, a card that still can't fit both keeps just
+     its own badge (Best Value), whose bonus is still said under its price */
+  const FIT_STEPS = ["sbc-fl-short", "sbc-fl-tight", "sbc-fl-tighter"];
+  function fitFlags(){
+    const all = [...dlg.querySelectorAll(".sbc-flags")]; if (!all.length) return;
+    const over = f => f.scrollWidth > f.clientWidth + 1;
+    all.forEach(f => f.classList.remove(...FIT_STEPS, "sbc-fl-one"));
+    for (const k of FIT_STEPS) { if (!all.some(over)) break; all.forEach(f => f.classList.add(k)); }
+    all.forEach(f => { if (over(f) && f.children.length > 1) f.classList.add("sbc-fl-one"); });
+  }
+  window.addEventListener("resize", () => { if (dlg.open && dlg.querySelector(".sbc-flags")) fitFlags(); });
   let busy = false;
   async function buy(kind, id, btn){
     if (busy) return; busy = true;
