@@ -7,7 +7,8 @@ fs.writeFileSync(path.join(__dirname, '.built.html'), html);
 const page = 'file://' + path.join(__dirname, '.built.html');
 (async () => {
   const b = await chromium.launch();
-  for (let d = 1; d <= 5; d++) {
+  const LIST = (process.env.D || '1,2,3,4,5').split(',').map(Number);
+  for (const d of LIST) {
     const p = await b.newPage({viewport: {width: 1400, height: 1400}, deviceScaleFactor: 1});
     await p.goto(`${page}?d=${d}&mode=mock`); await p.evaluate(() => window.READY);
     await p.screenshot({path: path.join(OUT, `mockup-${d}.png`)}); await p.close();
@@ -21,7 +22,7 @@ const page = 'file://' + path.join(__dirname, '.built.html');
 process.on('exit', () => {
   require('child_process').execSync(`python3 -c "
 from PIL import Image
-for i in range(1,6):
+for i in [${(process.env.D || '1,2,3,4,5')}]:
   p='${OUT}/print-%d.png'%i; im=Image.open(p); l,t,r,b=im.getbbox(); m=60
   im.crop((max(0,l-m),max(0,t-m),min(im.width,r+m),min(im.height,b+m))).save(p, dpi=(300,300))
 "`);
