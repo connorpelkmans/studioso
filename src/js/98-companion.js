@@ -31,7 +31,7 @@
     {id: "bowtie", rarity: "common", name: "Party Bow Tie"},
     {id: "glasses", rarity: "common", name: "Round Glasses"},
     {id: "medal", rarity: "rare", name: "Champion Medal"},
-    {id: "cape", rarity: "rare", name: "Hero Cape"},
+    {id: "cape", rarity: "uncommon", name: "Hero Cape"},
     {id: "star", rarity: "rare", name: "Star Badge"},
     {id: "beanie", rarity: "rare", name: "Festive Beanie", festive: true},
     {id: "cap", rarity: "rare", name: "Graduation Cap"},
@@ -2933,6 +2933,14 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (art) art.innerHTML = previewHtml(c, next, 110);
     if (t) t.textContent = !id ? "Nothing on" : `${a ? a.name : "This"}${isEarned(a) ? "" : a ? ` (${creditsTxt(a.price)})` : ""}`;
   }
+  /* Animated accessories keep time with the page, not with their own drawing: the companion is drawn afresh whenever it redraws (a
+     new look, the page redrawing), and each fresh drawing started its animation over, so the Aurora Scarf's colours or the Hologram
+     Shades' shimmer snapped back to the start at odd moments. Every accessory animation is set to have started with the page, so a
+     fresh drawing carries on exactly where the last one was (each part's own delay still applies, and every copy moves together) */
+  document.addEventListener("animationstart", e => {
+    if (!/^cpa-/.test(e.animationName || "")) return;
+    try { e.target.getAnimations().forEach(a => { if (a.animationName === e.animationName && a.startTime !== 0) a.startTime = 0; }); } catch (x) {}
+  }, true);
   ["mouseover", "focusin"].forEach(ev => document.addEventListener(ev, e => { const t = e.target && e.target.closest && e.target.closest(".cp-acc-tile"); if (t) accPreview(t); }));
   // ...and once the pointer (or focus) leaves the tiles, it goes back to what you're wearing: it used to stay on the last one pointed
   // at, so the companion seemed to wear it (or nothing, after passing over Nothing). Going straight to another tile previews that one
