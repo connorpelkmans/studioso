@@ -293,7 +293,8 @@ hook("act", (act, el, id) => {
 });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const isNum = v => v !== null && v !== "" && v !== undefined && !isNaN(Number(v));
-const COLORS = ["#3B6FE0","#1E9E74","#E0673B","#9A4FD1","#D6386F","#1D9BB8","#C79A12","#5E6B7E"];
+// New courses' colours, picked in turn: all standard course colours (COURSE_COLORS, 01-calendar.js), so none counts as a custom (Pro) colour
+const COLORS = ["#3B6FE0","#1E9E74","#E0673B","#9A4FD1","#D6386F","#1D9BB8","#B7860B","#5E6B7E"];
 const TYPES = ["Assignment","Exam","Quiz","Reading","Project","Lab","Study","Other"];
 const STATUSES = [["todo","To Do","#8A94A6"],["doing","In Progress","#2C55D6"],["done","Complete","#1E9E74"]];
 const STATUS_LABEL = {todo:"To Do", doing:"In Progress", done:"Complete"};

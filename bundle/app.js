@@ -577,7 +577,8 @@ hook("act", (act, el, id) => {
 });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const isNum = v => v !== null && v !== "" && v !== undefined && !isNaN(Number(v));
-const COLORS = ["#3B6FE0","#1E9E74","#E0673B","#9A4FD1","#D6386F","#1D9BB8","#C79A12","#5E6B7E"];
+// New courses' colours, picked in turn: all standard course colours (COURSE_COLORS, 01-calendar.js), so none counts as a custom (Pro) colour
+const COLORS = ["#3B6FE0","#1E9E74","#E0673B","#9A4FD1","#D6386F","#1D9BB8","#B7860B","#5E6B7E"];
 const TYPES = ["Assignment","Exam","Quiz","Reading","Project","Lab","Study","Other"];
 const STATUSES = [["todo","To Do","#8A94A6"],["doing","In Progress","#2C55D6"],["done","Complete","#1E9E74"]];
 const STATUS_LABEL = {todo:"To Do", doing:"In Progress", done:"Complete"};
@@ -36355,7 +36356,7 @@ document.head.appendChild(AREA_CSS);
       <p class="ob-or" aria-hidden="true">or type a course</p>
       <div class="ob-cadd">
         <div class="ob-cfields">
-          <div class="f ob-code"><label for="obCode">Course Code</label><span class="ob-codebox"><span class="ob-colpick" style="--c:${esc(nextColor())}" title="Course colour"><input type="color" name="obColor" value="${esc(nextColor())}" aria-label="Course colour"></span><input type="text" id="obCode" maxlength="30" placeholder="e.g. ${esc(courseEx()[0])}" autocomplete="off" data-noenter></span></div>
+          <div class="f ob-code"><label for="obCode">Course Code</label><span class="ob-codebox">${colPick()}<input type="text" id="obCode" maxlength="30" placeholder="e.g. ${esc(courseEx()[0])}" autocomplete="off" data-noenter></span></div>
           <label class="f ob-name">Course Name<input type="text" id="obName" maxlength="120" placeholder="e.g. ${esc(courseEx()[1])}" autocomplete="off" data-noenter></label>
           <button type="button" class="btn" data-ob="add-course">Add</button>
         </div>
@@ -36605,6 +36606,8 @@ document.head.appendChild(AREA_CSS);
   function wire(form){
     form.addEventListener("click", onClick);
     form.addEventListener("keydown", e => {
+      if (e.key === "Escape" && e.target.closest && e.target.closest(".ob-colwrap")) { const w = e.target.closest(".ob-colwrap"), m = w.querySelector(".ob-colmenu"), pk = w.querySelector(".ob-colpick");
+        if (m && !m.hidden) { e.preventDefault(); e.stopPropagation(); m.hidden = true; pk.setAttribute("aria-expanded", "false"); pk.focus({preventScroll: true}); return; } }
       const t = e.target, typing = t.tagName === "INPUT" && !["radio", "checkbox", "button"].includes(t.type) || t.tagName === "TEXTAREA" || t.tagName === "SELECT";
       // Enter in the code goes on to the name; Enter in the name (or Add) adds the course
       if (e.key === "Enter" && t.id === "obCode" && !e.isComposing) { e.preventDefault(); const nm = $("#obName"); if (nm) nm.focus(); return; }
@@ -36632,12 +36635,18 @@ document.head.appendChild(AREA_CSS);
   }
 
   function onClick(e){
+    // a tap anywhere else closes the course colour swatches
+    dlg.querySelectorAll(".ob-colmenu:not([hidden])").forEach(m => { if (!m.parentElement.contains(e.target)) { m.hidden = true; const pk = m.parentElement.querySelector(".ob-colpick"); if (pk) pk.setAttribute("aria-expanded", "false"); } });
     const ab = e.target.closest("[data-ob-area]");
     if (ab) { e.preventDefault(); e.stopPropagation(); SBAREA.set(ab.dataset.obArea, ""); show(step); const t = dlg.querySelector(`[data-ob-area="${ab.dataset.obArea}"]`); if (t) t.focus({preventScroll: true}); return; }
     const b = e.target.closest("[data-ob]"); if (!b) return;
     const a = b.dataset.ob, id = b.dataset.id;
     e.preventDefault(); e.stopPropagation();
     switch (a) {
+      case "colors": { const m = b.parentElement.querySelector(".ob-colmenu"); if (m) { m.hidden = !m.hidden; b.setAttribute("aria-expanded", String(!m.hidden)); if (!m.hidden) { const on = m.querySelector('[aria-pressed="true"]') || m.querySelector("button"); if (on) on.focus({preventScroll: true}); } } break; }
+      case "color": { newColor = id; const w = b.closest(".ob-colwrap"); if (w) { const pk = w.querySelector(".ob-colpick"), m = w.querySelector(".ob-colmenu"), j = COURSE_COLORS.indexOf(id);
+        pk.style.setProperty("--c", id); pk.setAttribute("aria-label", "Course colour: " + (COURSE_COLOR_NAMES[j] || "")); pk.setAttribute("aria-expanded", "false");
+        m.querySelectorAll(".ob-colsw").forEach(x => x.setAttribute("aria-pressed", String(x === b))); m.hidden = true; pk.focus({preventScroll: true}); } break; }
       case "next": if (step < STEPS.length - 1) go(step + 1); break;
       case "back": if (step > 0) go(step - 1); break;
       case "goto": go(Number(id)); break;
@@ -36692,8 +36701,18 @@ document.head.appendChild(AREA_CSS);
     queue = queue.concat(ok).slice(0, 12);
     nextSyllabus();
   }
+  // The course colour: the standard course colours only, the same ones the course editor offers for free (any colour is part
+  // of Pro there, so it's only offered here when it would be allowed later too)
+  function colPick(){
+    const c = nextColor();
+    if (!anyColorLocked()) return `<span class="ob-colpick" style="--c:${esc(c)}" title="Course colour"><input type="color" name="obColor" value="${esc(c)}" aria-label="Course colour"></span>`;
+    const i = COURSE_COLORS.findIndex(x => x.toLowerCase() === c.toLowerCase());
+    return `<span class="ob-colwrap"><button type="button" class="ob-colpick" data-ob="colors" style="--c:${esc(c)}" title="Course colour" aria-label="Course colour: ${esc(COURSE_COLOR_NAMES[i] || "")}" aria-expanded="false" aria-haspopup="true"></button>
+      <span class="ob-colmenu" role="group" aria-label="Course colour" hidden>${COURSE_COLORS.map((x, j) => `<button type="button" class="ob-colsw" data-ob="color" data-id="${x}" style="--c:${x}" aria-label="${esc(COURSE_COLOR_NAMES[j] || "Colour " + (j + 1))}" aria-pressed="${j === i}" title="${esc(COURSE_COLOR_NAMES[j] || "")}"></button>`).join("")}</span></span>`;
+  }
   // the colour the next course gets: the one picked with the dot, else the next unused one
-  function nextColor(){ const used = coursesArr().map(c => c.color); return newColor || COLORS.find(x => !used.includes(x)) || COLORS[used.length % COLORS.length]; }
+  function nextColor(){ return newColor || autoColor(); }
+  function autoColor(){ const used = coursesArr().map(c => c.color); return COLORS.find(x => !used.includes(x)) || COLORS[used.length % COLORS.length]; }
   function nextSyllabus(){ const f = queue.shift(); if (f) leaveTo(() => importSheet("", f)); }
   // quiet: on the way to another step, so nothing is said or redrawn
   function addCourse(quiet){
@@ -36703,7 +36722,7 @@ document.head.appendChild(AREA_CSS);
     const dup = coursesArr().find(c => (c0 && String(c.code || "").toLowerCase() === c0.toLowerCase()) || (!c0 && n0 && String(c.name || "").toLowerCase() === n0.toLowerCase()));
     if (dup) { if (!quiet) { cMsg = `${courseLabel(dup)} is already in your list.`; if (msg) msg.textContent = cMsg; } return; }
     const used = coursesArr().map(c => c.color);
-    const nc = {id: uid(), created: Date.now(), name: n0 || c0, code: c0, instructor: "", schedule: "", room: "", office: "", meetings: [], color: newColor || COLORS.find(x => !used.includes(x)) || COLORS[used.length % COLORS.length], notes: "", links: []};
+    const nc = {id: uid(), created: Date.now(), name: n0 || c0, code: c0, instructor: "", schedule: "", room: "", office: "", meetings: [], color: newColor || autoColor(), notes: "", links: []};
     applyChanges([{kind: "course", id: nc.id, after: nc}], "");
     added.push(nc.id); newColor = null;
     if (quiet) return;
