@@ -90,33 +90,15 @@ t("quick add confidence", () => {
   assert.ok(ok("homework 2.5 fri", "Homework 2.5"), "a section number is fine");
   assert.ok(!api.qaConfident("essay due 11:59 fri", {title: "Essay", type: "Assignment", flags: ["ampm"]}), "a parser flag is not sure");
 });
-t("copy check: 8 or more words in a row from the material is copied; restating is not", () => {
-  const src = "Mitochondria are membrane-bound organelles that generate most of the chemical energy needed to power the cell's biochemical reactions.";
-  const idx = api.aiCopyIndex([src]);
-  assert.ok(api.aiCopied("Mitochondria are membrane-bound organelles that generate most of the chemical energy", idx));
-  assert.ok(api.aiCopied("MITOCHONDRIA ARE  membrane bound organelles, that generate most of the chemical energy!", idx), "case, spacing and punctuation don't hide a copy");
-  assert.ok(!api.aiCopied("Mitochondria make most of a cell's usable energy, which drives its chemical reactions.", idx));
-  assert.ok(!api.aiCopied("anything at all", null), "no material, nothing to compare");
-  assert.strictEqual(api.aiCopyIndex(["too short"]), null);
-});
-t("practice and case questions made from a deck never repeat its copied cards", () => {
-  const cards = [{front: "Mitochondria", back: "Mitochondria are membrane-bound organelles that generate most of the chemical energy", copied: true},
-    {front: "Ribosome", back: "A small machine in the cell that builds proteins from amino acids in a chain", copied: false}];
-  const idx = api.aiCopiedCardsIndex(cards);
-  const qs = [{stem: "Which are membrane-bound organelles that generate most of the chemical energy?", options: ["Mitochondria", "Ribosome"]},
-    {stem: "What does a mitochondrion mainly do?", options: ["Makes most of a cell's usable energy", "Stores DNA"]},
-    {stem: "What builds proteins?", options: ["A small machine in the cell that builds proteins from amino acids", "Golgi"]}];
-  assert.deepStrictEqual(api.aiDropCopiedQs(qs, idx).map(q => q.stem), ["What does a mitochondrion mainly do?", "What builds proteins?"], "only text from copied cards counts, in the stem or the options");
-  assert.strictEqual(api.aiCopiedCardsIndex([{front: "a", back: "b c d e f g h i j", copied: false}]), null, "no copied cards, nothing to check");
-  assert.strictEqual(api.aiDropCopiedQs(qs, null).length, 3);
-});
-t("gates drop copied cards and questions and count them", () => {
+t("the copy check is off: cards and questions in the material's own wording are kept", () => {
   const src = "The sinoatrial node is the natural pacemaker of the heart and sets the rhythm of every heartbeat in a healthy adult.";
   const copy = api.aiCopyIndex([src]);
-  const g = api.aiGateCards([{front: "What is the SA node?", back: "The sinoatrial node is the natural pacemaker of the heart and sets the rhythm"}, {front: "Which structure sets the heart's rhythm?", back: "The SA node, the heart's built-in pacemaker."}], {copy});
-  assert.deepStrictEqual(g.cards.map(c => c.front), ["Which structure sets the heart's rhythm?"]); assert.strictEqual(g.dropped.copied, 1);
-  const q = api.aiGateQuestions([{type: "single", stem: "The sinoatrial node is the natural pacemaker of the heart and sets what?", options: ["Rhythm", "Pressure"], correct: [0], rationale: "", answer: "", notes: []},
-    {type: "single", stem: "Which structure acts as the heart's pacemaker?", options: ["SA node", "AV node"], correct: [0], rationale: "It starts each beat.", answer: "", notes: []}], {copy});
-  assert.strictEqual(q.questions.length, 1); assert.strictEqual(q.dropped.copied, 1);
+  assert.strictEqual(copy, null, "no copy index");
+  assert.ok(!api.aiCopied("The sinoatrial node is the natural pacemaker of the heart and sets the rhythm", copy));
+  const g = api.aiGateCards([{front: "What is the SA node?", back: "The sinoatrial node is the natural pacemaker of the heart and sets the rhythm"}], {copy});
+  assert.strictEqual(g.cards.length, 1); assert.strictEqual(g.dropped.copied, 0);
+  const q = api.aiGateQuestions([{type: "single", stem: "The sinoatrial node is the natural pacemaker of the heart and sets what?", options: ["Rhythm", "Pressure"], correct: [0], rationale: "", answer: "", notes: []}], {copy});
+  assert.strictEqual(q.questions.length, 1);
+  assert.strictEqual(api.aiCopiedCardsIndex([{front: "a", back: "The sinoatrial node is the natural pacemaker of the heart", copied: true}]), null, "no copied-card index either");
 });
 console.log(n + " tests passed");

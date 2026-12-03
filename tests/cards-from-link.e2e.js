@@ -126,8 +126,8 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     const r2 = page.context().gem[1];
     ok(/Study notes on “Osmosis and Tonicity: Crash Course Biology #27”/.test(r2) && /write excellent flashcards/.test(r2) && !/file_uri/.test(r2), "the cards are made from the notes, by the usual flashcard maker");
     ok(!/AIzaTEST/.test(page.context().gem.join("")), "no key in any request body");
-    ok(await page.locator("#arCards li").count() === 4 && /Review Before Saving/.test(await page.textContent("dialog h2")), "the draft cards go through Review Before Saving");
-    ok(/Left out 1 flashcard that copied your material word for word/.test(await page.textContent("dialog[open] .sheet-body p")), "a card that repeats the notes word for word is left out by the usual copy check");
+    ok(await page.locator("#arCards li").count() === 5 && /Review Before Saving/.test(await page.textContent("dialog h2")), "the draft cards go through Review Before Saving");
+    ok(!/copied your material word for word/.test(await page.textContent("dialog[open] .sheet-body")), "a card in the notes' own wording is kept (the copy check is off)");
     await page.locator("#arCards li").nth(3).locator("[data-rmc]").click();
     await page.locator("#arCards li").first().locator('textarea[data-f="back"]').fill("Water moving across a selectively permeable membrane toward more solute, with no ATP.");
     ok(await page.inputValue("#arName") === "Osmosis and Tonicity", "a new deck, named by the AI");
@@ -137,7 +137,7 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     await page.click("#arSave"); await page.waitForTimeout(400);
     let st = await S(page);
     const deck = Object.values(st.decks).find(d => d.name === "Osmosis and Tonicity");
-    ok(deck && deck.courseId === "c1" && deck.cards.length === 3 && deck.cards.every(c => c.ai) && /no ATP/.test(deck.cards[0].back) && !deck.cards.some(c => /aquaporins/.test(c.back)), "the kept and edited cards land in the deck, in the course");
+    ok(deck && deck.courseId === "c1" && deck.cards.length === 4 && deck.cards.every(c => c.ai) && /no ATP/.test(deck.cards[0].back) && deck.cards.some(c => /aquaporins/.test(c.back)), "the kept and edited cards land in the deck, in the course");
     const note = Object.values(st.notes).find(x => x.src && x.src.url);
     ok(note && note.courseId === "c1" && note.src.url === "https://www.youtube.com/watch?v=aBcDeFgHiJk" && note.src.deck === deck.id && note.src.k === "youtube", "one summary note under the course, remembering the source and the deck");
     const lines = note.text.split("\n");

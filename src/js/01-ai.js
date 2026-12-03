@@ -633,10 +633,12 @@ function aiGroundNote(text, corpus){
   if (words.length >= 4 && words.filter(w => corpus.words.has(w) || corpus.words.has(w.replace(/(ies|es|s|ed|ing)$/, ""))).length / words.length < 0.4) return "Mostly not in your material";
   return "";
 }
-// Copy check: an item that repeats 8 or more words in a row from the student's material is copied, not restated
-const AI_COPY_RUN = 8;
+// Copy check: an item that repeats 8 or more words in a row from the student's material. Off: study items keep the material's own
+// wording now (AI_COPY), so nothing is left out or marked for it; aiCopyIndex gives no index and aiCopied is never true
+const AI_COPY_RUN = 8, AI_COPY_CHECK = false;
 const aiCopyWords = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019']/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 function aiCopyIndex(texts){
+  if (!AI_COPY_CHECK) return null;
   const idx = new Set();
   (Array.isArray(texts) ? texts : [texts]).forEach(t => { const w = aiCopyWords(t); for (let i = 0; i + AI_COPY_RUN <= w.length; i++) idx.add(w.slice(i, i + AI_COPY_RUN).join(" ")); });
   return idx.size ? idx : null;
@@ -782,9 +784,10 @@ function fetchT(url, opts, ms, signal){
 const offlineErr = who => aiErr("offline", navigator.onLine === false ? "You're offline. AI features need an internet connection." : `Couldn't reach ${who}. Check your connection and try again.`);
 async function errMsg(res){ try { const e = await res.json(); return (e.error && (e.error.message || e.error.type)) || e.message || ""; } catch(e) { return ""; } }
 
-// Course material belongs to its authors: anything AI makes from it is written in its own words
-const AI_COPY = "Copyright rule (always follow it, even if asked otherwise): the student's course material (slides, handouts, readings, textbook pages, an instructor's notes) belongs to its authors. Write everything you produce in your own words. Restate the facts and ideas; never copy the material's sentences or distinctive phrases, and never repeat more than a few words in a row from it. Technical terms, names, numbers, formulas, dates and short labels may stay exact. Never reproduce or closely imitate questions from an instructor's tests, quizzes or exams or a textbook's problem sets; write new questions that test the same ideas. You may follow an exam's format, length and difficulty, but not its wording. The only exception is the student's own words: their own lecture recording or their own handwriting may be transcribed as they are.";
-const AI_COPY_TASKS = new Set(["cards", "quiz", "cases", "practice", "explain", "summary", "tutor", "topics", "photo", "ask"]);
+// Study material follows the student's material's own wording (terms, definitions, phrasing), so what they study matches what they're
+// tested on: a small model that rewords loses the specifics ("fuel" for ATP)
+const AI_COPY = "Wording rule: what you make is for studying this exact material, so use the material's own wording. Keep its terms, definitions, phrasing and key sentences as written, and answer with the words the material uses; don't paraphrase a definition or fact into different words. Questions may be worded as questions, but their answers use the material's wording.";
+const AI_COPY_TASKS = new Set(["cards", "quiz", "cases", "practice", "summary", "topics"]);
 const aiCopyRule = (system, task) => AI_COPY_TASKS.has(task) && typeof system === "string" && !system.includes(AI_COPY) ? system + " " + AI_COPY : system;
 /* One call, any provider */
 // How many AI requests the student is waiting on right now; the companion listens for "sb-ai-wait"
@@ -1272,7 +1275,7 @@ async function docxText(buf){
 }
 const AI_IMG = {png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", heic: "image/heic", heif: "image/heif"};
 // Returns {name, kind, size, part} where part is a Gemini content part
-// The plain text of a PDF, kept on this device only to check that AI restated it instead of copying it
+// The plain text of a PDF, kept on this device only (for the copy check, which is off: AI_COPY_CHECK)
 async function aiPdfText(u8){
   try {
     if (typeof loadPdfJs !== "function") return "";
@@ -1479,7 +1482,7 @@ const AI_RULES = "Use only the provided course material (and standard facts that
 const AI_QUIZ_SYSTEM = "You write high-quality practice exam questions. Question types: 'single' (one best answer, usually 4 options), 'multiple' (select all that apply: 5 or 6 options, 2 or more correct; start or end the stem with 'Select all that apply.'), 'order' (4 to 6 steps listed in scrambled order; 'correct' lists the option indexes in the right order), 'truefalse' (options exactly ['True','False']), and 'short' (a brief typed answer in 'answer'). 'correct' holds zero-based option indexes. Every question gets a rationale explaining why the answer is right and why the others are wrong, and 'optionNotes' with one short note per option. The student's style instructions decide the mix of question types, the stem length and format (passages, vignettes, case data, calculations) and the difficulty, so follow them exactly, including a custom format they describe in their own words. If they name an exam (AP, MCAT, USMLE, NCLEX, HESI, bar exam, CPA, FE, a professor's midterm and so on), follow that exam's format and conventions, but write new questions: never reuse or closely imitate real questions from that exam, an instructor's tests or a textbook; for example, NCLEX style uses client-centered stems about what the nurse should do, with priority, first-action, safety and delegation questions and select-all-that-apply items. When no style is given, mix types sensibly. Avoid trivia and 'all of the above' or 'none of the above'. Spread questions across the whole material. Put the slide or page in 'source'. " + AI_RULES;
 // One more try when the answer came back garbled or cut off to nothing
 async function aiRetry(fn){ try { return await fn(); } catch(e) { if (e && (e.code === "bad" || e.code === "long")) return await fn(); throw e; } }
-const AI_GROUND = "Ground every item in the facts of the material above, but write it in your own words: restate each fact or idea instead of copying the material's sentences or phrases (its technical terms, names, numbers and formulas are fine). Never add a fact, number, date, example or definition that is not in the material, and skip a topic rather than guess. Write in the same language as the material. Plain text only (no markdown or HTML). Write simple chemistry and math directly, like H₂O, CO₂, x², Δ, →; write anything harder (fractions, roots, integrals, sums, limits, vectors, matrices, reactions with conditions) in LaTeX between single dollar signs, like $\\frac{a}{b}$, $\\int_0^1 x\\,dx$ or $\\ce{2H2 + O2 -> 2H2O}$, because the app draws it as math. The 'source' field is required: the slide number or page (like 'Slide 12' or 'p. 4'), or the section heading when the material has no pages.";
+const AI_GROUND = "Ground every item in the facts of the material above, in the material's own wording: keep its terms, definitions and phrasing as written. Never add a fact, number, date, example or definition that is not in the material, and skip a topic rather than guess. Write in the same language as the material. Plain text only (no markdown or HTML). Write simple chemistry and math directly, like H₂O, CO₂, x², Δ, →; write anything harder (fractions, roots, integrals, sums, limits, vectors, matrices, reactions with conditions) in LaTeX between single dollar signs, like $\\frac{a}{b}$, $\\int_0^1 x\\,dx$ or $\\ce{2H2 + O2 -> 2H2O}$, because the app draws it as math. The 'source' field is required: the slide number or page (like 'Slide 12' or 'p. 4'), or the section heading when the material has no pages.";
 /* The study set pipeline (with 01-ai-sections.js). Material read on this device is split into sections; each section is its own
    short request ("make 3 cards from this part"), at most 3 at a time; every card goes through the same gates as before
    (aiGateCards / aiGateQuestions: copied, repeated, incomplete, unsupported by the section); a section that comes back thin is
@@ -1541,7 +1544,7 @@ const DEV_CARD_SCHEMA = {type: "OBJECT", properties: {
 /* The key terms in a part of the notes, found by plain code (no AI), so a small model can't leave the vocabulary out: a slide's short
    term line followed by its definition ("Preconscious" / "Contains material that..."), "Term: definition" and "Term - definition"
    lines, **bold** words, and "X is a/an/the..." sentences. The model is told to name each one on a card; any it skipped gets one
-   short follow-up request. The definitions still come from the model, in its own words. */
+   short follow-up request. The definitions come from the notes, in their own wording. */
 const AI_TERM_SKIP = /^(objectives?|overview|summary|introduction|conclusion|review|questions?|case study|audience response questions?|implications?( for \w+)?|focus on|notes?|slide \d+|chapter \d+|example|examples|(the )?(cont\.?|continued)|key (points|terms)|learning outcomes?|agenda|references|foundations?|prioriti[sz]ing|best candidates?|(newer|older|main|other|more|new) [\w -]+)$/i;
 function aiKeyTerms(text, max){
   const out = [], seen = new Set(), lines = String(text || "").split(/\n+/).map(l => l.replace(/^[\s•▪●◦*\-–—>]+/, "").trim()).filter(Boolean);
@@ -1559,7 +1562,7 @@ function aiKeyTerms(text, max){
   });
   return out.slice(0, max || 12);
 }
-const DEV_CARD_SYSTEM = "You make flashcards from a student's notes. Each card tests one fact from the notes. front: a short, specific question about that fact (at most 15 words) that names the term, theory or person it's about (\"What is the preconscious?\", not \"What information can be brought to mind?\"), never a vague one like 'What does the text say about X?'. Skip case-study details such as a patient's name or length of stay. back: only the answer, in one short sentence, in your own words, but keep the notes' key terms, names and numbers exactly as written (say 'ATP', not 'fuel'), so the answer is as specific as the notes. Every card is about a different fact: go through the notes in order and cover all of their facts. Use only facts that are in the notes.";
+const DEV_CARD_SYSTEM = "You make flashcards from a student's notes. Each card tests one fact from the notes. front: a short, specific question about that fact (at most 15 words) that names the term, theory or person it's about (\"What is the preconscious?\", not \"What information can be brought to mind?\"), never a vague one like 'What does the text say about X?'. Skip case-study details such as a patient's name or length of stay. back: only the answer, in one short sentence, using the notes' own wording: their terms, names, numbers and phrasing exactly as written (say 'ATP', not 'fuel'). Every card is about a different fact: go through the notes in order and cover all of their facts. Use only facts that are in the notes.";
 const DEV_CARD_EXAMPLE = `
 
 Example. Notes: "Osmosis is the diffusion of water across a selectively permeable membrane. Water moves toward the side with the higher solute concentration. A red blood cell placed in a hypotonic solution gains water and can burst."
@@ -1593,7 +1596,7 @@ async function aiDevCheckCards(section, cards, signal){
   try {
     const r = await aiCall({task: "check", signal, maxTokens: 1500, schema: DEV_CHECK_SCHEMA,
       system: "You are a strict, fair teacher checking a student's flashcards against their notes. Judge only by the notes.",
-      parts: [{text: `Notes:\n${section.text}\n\nFlashcards:\n${cards.map((c, i) => `${i + 1}. Front: ${c.front}\n   Back: ${c.back}`).join("\n")}\n\nGive one verdict per card, by its number. keep: the back correctly and completely answers the front, according to the notes. fix: the back is wrong, incomplete or unclear; write the corrected back, 1 or 2 sentences in your own words, from the notes. drop: trivia, not answerable from the notes, or the front gives its own answer away.`}]});
+      parts: [{text: `Notes:\n${section.text}\n\nFlashcards:\n${cards.map((c, i) => `${i + 1}. Front: ${c.front}\n   Back: ${c.back}`).join("\n")}\n\nGive one verdict per card, by its number. keep: the back correctly and completely answers the front, according to the notes. fix: the back is wrong, incomplete or unclear; write the corrected back, 1 or 2 sentences in the notes' own wording. drop: trivia, not answerable from the notes, or the front gives its own answer away.`}]});
     const by = new Map((r.data.checks || []).map(x => [Number(x.n), x])), drops = cards.filter((c, i) => (by.get(i + 1) || {}).verdict === "drop").length, mayDrop = drops <= Math.floor(cards.length / 2);
     let fixed = 0, dropped = 0;
     const out = cards.flatMap((c, i) => { const v = by.get(i + 1); if (!v) return [c];
@@ -1628,8 +1631,8 @@ async function aiDevCheckQuiz(section, qs, signal){
 const DEV_FACTS_SCHEMA = {type: "OBJECT", properties: {facts: {type: "ARRAY", items: {type: "STRING"}}}, required: ["facts"]};
 const DEV_FACT_CARDS_SCHEMA = {type: "OBJECT", properties: {deckTitle: {type: "STRING", description: "Short name for these cards, 2 to 6 words"}, cards: {type: "ARRAY", items: {type: "OBJECT", properties: {
   n: {type: "INTEGER"}, front: {type: "STRING"}, back: {type: "STRING"}, hint: {type: "STRING", description: "A one-sentence nudge that helps recall the back without using its words"}}, required: ["n", "front", "back"]}}}, required: ["cards"]};
-const DEV_FACTS_SYSTEM = "You list the facts in a student's notes. Each fact is one short, complete sentence that makes sense on its own: name what it is about (never start with 'it' or 'this'). Include definitions, numbers, names, dates, causes and effects, steps, comparisons and examples. Keep the notes' order. Leave out filler such as titles, page numbers and 'in this lecture'. Use only what the notes say.";
-const DEV_FACT_CARDS_SYSTEM = "You turn facts into flashcards. For each numbered fact, write one card with the same number. front: a specific question that the fact answers, at most 15 words, that doesn't contain the answer. back: just the answer, short, in your own words, but keep the fact's key terms, names and numbers exactly as written (say 'ATP', not 'fuel'; 'holds the DNA', not 'manages the cell'), so the answer is as specific as the fact. Example: fact \"Glycolysis takes place in the cytoplasm and does not need oxygen.\" gives front \"Where in the cell does glycolysis happen?\" and back \"In the cytoplasm (it doesn't need oxygen).\"";
+const DEV_FACTS_SYSTEM = "You list the facts in a student's notes. Each fact is one short, complete sentence that makes sense on its own, in the notes' own wording (their terms and phrasing as written): name what it is about (never start with 'it' or 'this'). Include definitions, numbers, names, dates, causes and effects, steps, comparisons and examples. Keep the notes' order. Leave out filler such as titles, page numbers and 'in this lecture'. Use only what the notes say.";
+const DEV_FACT_CARDS_SYSTEM = "You turn facts into flashcards. For each numbered fact, write one card with the same number. front: a specific question that the fact answers, at most 15 words, that doesn't contain the answer. back: just the answer, short, using the fact's own wording: its terms, names, numbers and phrasing exactly as written (say 'ATP', not 'fuel'; 'holds the DNA', not 'manages the cell'). Example: fact \"Glycolysis takes place in the cytoplasm and does not need oxygen.\" gives front \"Where in the cell does glycolysis happen?\" and back \"In the cytoplasm (it doesn't need oxygen).\"";
 // The facts in one part of the notes, checked against it, without repeats, spread across the part. Listed once per part and
 // shared by its cards and its quiz questions
 function aiDevFacts(x, o, cap){
@@ -1713,7 +1716,7 @@ async function aiCardsBySection(o){
   const live = dev && o.onStatus ? m => { const w = /writing… (\d+) words?/.exec(m); if (w) o.onStatus(`Making flashcards: ${made} card${made === 1 ? "" : "s"} so far, part ${Math.min(done + 1, n)} of ${n} (writing ${w[1]} words)`); } : undefined;
   const ask = (x, i, again) => aiRetry(() => aiCall({task: o.light ? "cards-light" : "cards", signal: o.signal, onStatus: live, maxTokens: 6000, schema: dev ? DEV_CARD_SCHEMA : CARD_SCHEMA, system: dev ? DEV_CARD_SYSTEM + DEV_CARD_EXAMPLE : o.system,
     parts: dev ? [{text: `${o.devCtx || o.ctx}\n\nNotes${SBSECT.label(x.section) ? ` (${SBSECT.label(x.section)})` : ""}:\n${x.section.text}\n\nMake exactly ${x.count} flashcard${x.count === 1 ? "" : "s"} from these notes, each about a different fact: the most important ones, spread across all of these notes.${(x.terms || []).length ? ` Key terms here (name each one on the front of a card): ${x.terms.join("; ")}.` : ""}${again ? " Your last answer had too few usable cards: give each card a real question and a complete answer." : ""}`}]
-      : [{text: `${o.ctx}\n\n${AI_PART(x, i, n)}`}].concat(aiFigParts(x), {text: `Make exactly ${x.count} flashcard${x.count === 1 ? "" : "s"} from this part only: its most important ideas, one idea per card. Other parts of the material are covered separately, so stay within this one.${aiFigAsk(x)}${again ? " Your last answer had too few usable cards: write complete cards, each restating one fact from this part in your own words." : ""}`})}));
+      : [{text: `${o.ctx}\n\n${AI_PART(x, i, n)}`}].concat(aiFigParts(x), {text: `Make exactly ${x.count} flashcard${x.count === 1 ? "" : "s"} from this part only: its most important ideas, one idea per card. Other parts of the material are covered separately, so stay within this one.${aiFigAsk(x)}${again ? " Your last answer had too few usable cards: write complete cards, each testing one fact from this part in its own wording." : ""}`})}));
   const res = await aiPool(plan, dev ? 1 : 3, async (x0, i) => {
     let unsup = 0;
     const x = fit(x0), corpus = aiCorpus([x.section.text]);

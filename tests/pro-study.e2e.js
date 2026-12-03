@@ -219,7 +219,7 @@ function SEED(){
     const nAi = page.context().aiBodies.length;
     await page.click('[data-act="pdr-card-ai"]'); await page.waitForFunction(() => document.getElementById("pdrFront") && document.getElementById("pdrFront").value === "Q", null, {timeout: 10000});
     const askCard = page.context().aiBodies.slice(nAi).find(x => /You write one flashcard from a passage/.test(x)) || "";
-    ok(/in your own words/.test(askCard) && /Don't copy the passage's sentences/.test(askCard), "Write the Question asks the AI to restate the passage in its own words");
+    ok(/in the passage's own wording/.test(askCard) && !/own words/.test(askCard), "Write the Question asks the AI to keep the passage's own wording");
     await page.click('[data-act="pdr-card-save"]'); await page.waitForTimeout(300);
     const aiCard = await page.evaluate(() => state.decks.d1.cards.find(c => c.src && c.src.f === "f1" && c.front === "Q"));
     ok(aiCard && aiCard.back === "A" && !aiCard.copied, "a card the AI wrote in its own words isn't marked copied");
