@@ -19237,6 +19237,9 @@ function openSheet(html, onSubmit){
   const first = dlg.querySelector("[autofocus]");
   if (first && window.matchMedia("(min-width:601px)").matches) first.focus();
 }
+// A sheet's first box, ready to type in, as [autofocus] does: on a computer only. On a phone, focusing it as the sheet slides up
+// scrolled the page under it, so the sheet jumped up and back down (and the keyboard can't open without a tap anyway)
+const sheetFocus = el => { if (!el || !window.matchMedia("(min-width:601px)").matches) return; try { el.focus(); if (el.select) el.select(); } catch (e) {} };
 // A backdrop tap closes a sheet only when it both started and ended on the backdrop (not a text selection dragged out)
 const backdropClose = (d, close) => { let down = false; d.addEventListener("pointerdown", e => { down = e.target === d; }); d.addEventListener("click", e => { const was = down; down = false; if (e.target === d && was) close(); }); };
 backdropClose(dlg, () => { keepAway = true; dlgClose(); setTimeout(() => { if (dlg.open) keepAway = false; }, 0); }); backdropClose($("#pomoDlg"), () => $("#pomoDlg").close());
@@ -116873,7 +116876,7 @@ var SBWB = null;
       create(name, fd.get("start") === "tpl" ? String(fd.get("tpl") || "blank") : "blank", String(fd.get("courseId") || "")); render();
     });
     dlg.querySelectorAll('input[name="start"]').forEach(r => r.addEventListener("change", () => { const pick = dlg.querySelector(".wb-tpl-pick"); if (pick) pick.hidden = dlg.querySelector('input[name="start"]:checked').value !== "tpl"; }));
-    setTimeout(() => { const i = dlg.querySelector('input[name="name"]'); if (i) { i.focus(); i.select(); } }, 30);
+    setTimeout(() => sheetFocus(dlg.querySelector('input[name="name"]')), 30);
   }
   function optsSheet(){
     const id = curId(), n = state.notes[id]; if (!n) return;
@@ -128974,7 +128977,7 @@ function newMapSheet(cid, o){
   matWire(matBox); matDraw(); root.querySelector("#cmCourse").addEventListener("change", matDraw);
   root.addEventListener("change", e => { if (e.target.name === "cmStart") { sync(); if (e.target.value === "describe") { const d = root.querySelector("#cmDesc"); if (d) d.focus(); } } });
   root.querySelectorAll("[data-eg]").forEach(b => b.addEventListener("click", () => { const d = root.querySelector("#cmDesc"); d.value = b.dataset.eg; d.focus(); }));
-  sync(); if (nm && !o.desc) { nm.focus(); nm.select(); }
+  sync(); if (nm && !o.desc) sheetFocus(nm);
 }
 async function createFromSheet(){
   const root = dlg.querySelector(".cm-new-sheet"); if (!root) return;
@@ -129095,7 +129098,7 @@ function renameSheet(cid, mid){
     const into = Object.assign(clone(dest), {maps: mapsOf(dest).concat([renamed(m)])}); delete into.cmap;
     applyChanges([{kind: "course", id: c.id, after: from}, {kind: "course", id: dest.id, after: into}], `Moved the map ${name} to ${isGen(dest) ? "General" : courseLabel(dest)}`, null, {quiet: true});
   });
-  const nm = dlg.querySelector("#cmName"); if (nm) { nm.focus(); nm.select(); }
+  sheetFocus(dlg.querySelector("#cmName"));
 }
 function delMap(cid, mid){
   const c = state.courses[cid], m = mapsOf(c).find(x => x.id === mid); if (!m) return;

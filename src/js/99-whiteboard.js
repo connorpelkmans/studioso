@@ -1286,7 +1286,7 @@ var SBWB = null;
       create(name, fd.get("start") === "tpl" ? String(fd.get("tpl") || "blank") : "blank", String(fd.get("courseId") || "")); render();
     });
     dlg.querySelectorAll('input[name="start"]').forEach(r => r.addEventListener("change", () => { const pick = dlg.querySelector(".wb-tpl-pick"); if (pick) pick.hidden = dlg.querySelector('input[name="start"]:checked').value !== "tpl"; }));
-    setTimeout(() => { const i = dlg.querySelector('input[name="name"]'); if (i) { i.focus(); i.select(); } }, 30);
+    setTimeout(() => sheetFocus(dlg.querySelector('input[name="name"]')), 30);
   }
   function optsSheet(){
     const id = curId(), n = state.notes[id]; if (!n) return;
