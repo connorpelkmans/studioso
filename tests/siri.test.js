@@ -124,7 +124,17 @@ t("the bridge, plugin and intents are wired up", () => {
   assert.ok(/"StudyboardSiriDataPlugin"/.test(rd("ios-wrapper/native/MainViewController.swift")) && /"StudyboardSiriDataPlugin"/.test(rd("scripts/ios-stage.js")));
   const sc = rd("ios-wrapper/native/StudyboardShortcuts.swift"), shortcuts = (sc.match(/AppShortcut\(/g) || []).length;
   assert.ok(shortcuts <= 10, "at most 10 App Shortcuts, has " + shortcuts);
-  for (const i of ["AddTaskIntent", "WhatsDueIntent", "AssignmentDueIntent", "CourseGradeIntent", "AssignmentGradeIntent", "ClassTimeIntent", "TodayPlanIntent", "StartFocusIntent", "FocusControlIntent", "MarkTaskDoneIntent"]) assert.ok(sc.includes(i + "()"), i);
+  for (const i of ["AddTaskIntent", "WhatsDueIntent", "AssignmentDueIntent", "CourseGradeIntent", "AskStudyboardIntent", "ClassTimeIntent", "TodayPlanIntent", "StartFocusIntent", "FocusControlIntent", "MarkTaskDoneIntent"]) assert.ok(sc.includes(i + "()"), i);
+  // "Ask Studyboard..." leads only to the open question (no other shortcut's phrase starts with it)
+  const askPhrases = sc.match(/^\s*"Ask \\\(\.applicationName\)[^"\n]*"/gm) || [];
+  assert.ok(askPhrases.length >= 1 && sc.indexOf("AskStudyboardIntent()") < sc.indexOf(askPhrases[0]) && !/"Ask \\\(\.applicationName\) (for|when)/.test(sc), "Ask phrases belong to Ask Studyboard");
+  // Ask Studyboard: not marked iOS 26 (the shortcuts list runs on every iOS), only its model call is; the on-device model only
+  const ai = rd("ios-wrapper/native/StudyboardAskAI.swift");
+  assert.ok(!/@available\(iOS 26\.0, \*\)\s*struct AskStudyboardIntent/.test(ai) && /if #available\(iOS 26\.0, \*\) \{ said = await SBAskAI\.answer/.test(ai), "Ask Studyboard works on every iOS the app supports");
+  assert.ok(!/PrivateCloudCompute/.test(ai) && /requiresAuthentication/.test(ai), "Ask Studyboard never uses the cloud, and asks for unlock");
+  // the name Siri says: two words
+  const pl = rd("ios-wrapper/Info.plist.additions.plist");
+  assert.ok(/<key>CFBundleSpokenName<\/key>\s*<string>Study board<\/string>/.test(pl) && /INAlternativeAppNamePronunciationHint/.test(pl), "spoken name and alternative name are set");
   assert.ok(/What's my next class in/.test(sc), "next class is a Class Times phrase");
   // the timer: Siri's start reaches the page's timer, and the bridge passes it on
   assert.ok(/"start"\]\.indexOf\(x\.a\)/.test(rd("ios-wrapper/native-bridge.js")) && /a === "start"/.test(src), "start action handled");

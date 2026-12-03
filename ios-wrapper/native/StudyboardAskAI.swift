@@ -19,7 +19,7 @@ import Foundation
 import FoundationModels
 #endif
 
-@available(iOS 26.0, *)
+// (not marked iOS 26 itself: it's in StudyboardShortcuts, which runs on every iOS the app supports; below iOS 26 it says what it needs)
 struct AskStudyboardIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask Studyboard"
     static let description = IntentDescription("Ask anything about your assignments, classes, plan and grades. Apple Intelligence answers on your iPhone, from what's in Studyboard.")
@@ -40,16 +40,18 @@ struct AskStudyboardIntent: AppIntent {
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return .result(value: "", dialog: IntentDialog("What do you want to know?")) }
         guard let snap = SBAsk.snapshot() else { return .result(value: SBAsk.noData, dialog: IntentDialog(stringLiteral: SBAsk.noData)) }
-        let said = await SBAskAI.answer(q, snap)
+        var said = SBAskAI.needsNewer
+        if #available(iOS 26.0, *) { said = await SBAskAI.answer(q, snap) }
         return .result(value: said, dialog: IntentDialog(stringLiteral: said))
     }
 }
 
-@available(iOS 26.0, *)
 enum SBAskAI {
+    static let needsNewer = "I need Apple Intelligence on iOS 26 or later to answer that. You can still ask me what's due, your next class, or your grade in a course."
     static let notReady = "I need Apple Intelligence to answer that. Turn it on in Settings, under Apple Intelligence & Siri. You can still ask me what's due, your next class, or your grade in a course."
-    static let failed = "I couldn't work that out just now. Try asking what's due, or open Studyboard."
+    static let failed = "I couldn't work that out just now. Try asking what's due, or open the app."
 
+    @available(iOS 26.0, *)
     static func answer(_ q: String, _ snap: SBSnapshot, now: Date = Date()) async -> String {
         #if canImport(FoundationModels)
         let model = SystemLanguageModel.default
@@ -73,7 +75,7 @@ enum SBAskAI {
                 }
             }
             if code == "unavailable" || code == "language" { return notReady }
-            if code == "guardrail" || code == "refusal" { return "I can only help with your schoolwork in Studyboard." }
+            if code == "guardrail" || code == "refusal" { return "I can only help with your schoolwork." }
             return failed
         }
         #else

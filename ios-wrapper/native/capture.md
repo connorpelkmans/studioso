@@ -17,6 +17,7 @@
 | `StudyboardPlanIntents.swift` | App | Siri for the study day: Today's Plan ("what should I work on", "how much do I have today"), Mark Task Done (any iOS), Start Focus (opens the app) and Pause/Resume/Stop Focus (app closed). |
 | `StudyboardReminders27.swift` | App | iOS 27 only: tasks and courses as the Reminders App Schema; add, and change a task (done, due date, priority, course) from Siri. |
 | `StudyboardAskIntents.swift` | App | Ask Siri: What's Due, When Is It Due, Assignment Grade, Course Grade, Class Times, Next Class. |
+| `StudyboardAskAI.swift` | App | Ask Studyboard: any question about your work, answered by Apple Intelligence on the phone (iOS 26+). |
 | `ShareExtension/ShareViewController.swift` | ShareExtension | The share sheet entry. |
 | `ShareExtension/Info.plist.snippet.plist`, `ShareExtension.entitlements`, `PrivacyInfo.xcprivacy` | ShareExtension | Extension configuration (the Info.plist needs `SBKeychainAccessGroup`, not only `NSExtension`). |
 | `../native-bridge.js` | web | `saveCaptureToken`, `clearCaptureToken`, shared-queue drain on start and `appStateChange`, deep-link forwarding to `SBCAPTURE.handleUrl`. |
