@@ -262,7 +262,7 @@ const RM_CORE = (() => {
     const visible = !force && document.visibilityState === "visible" && document.hasFocus();
     if (visible || perm() !== "granted") {
       if (document.visibilityState === "visible") { const sm = SBSMART && SBSMART.action(r), op = r.taskId && state.tasks[r.taskId] ? {label: "Open", fn: () => openTask(r.taskId)} : null;
-        toast(`${r.title}${r.body ? ": " + r.body : ""}`, null, sm ? [sm, op || {label: "Snooze", fn: () => snoozeSheet(r)}] : [op, {label: "Snooze", fn: () => snoozeSheet(r)}]); }
+        toast(`${r.title}${r.body ? ": " + r.body : ""}`, null, sm ? [sm, op || {label: "Snooze", fn: () => snoozeSheet(r)}] : [op, {label: "Snooze", fn: () => snoozeSheet(r)}], {close: true}); }
       if (visible) return;
     }
     if (DESK && typeof DESK.notify === "function") { try { await DESK.notify({title: r.title, body: r.body, taskId: r.taskId}); return; } catch (e) {} }
@@ -740,7 +740,7 @@ const RM_CORE = (() => {
   });
   setInterval(() => { if (!deskNative()) arm(); }, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { arm(); refreshSoon(500); } });
-  window.studyboardReminders = {list: () => LIST.slice(), refresh, core: RM_CORE, snoozeSheet};
+  window.studyboardReminders = {list: () => LIST.slice(), refresh, core: RM_CORE, snoozeSheet, show};
 })();
 
 

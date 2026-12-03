@@ -224,3 +224,8 @@ dialog > .sheet:has(> :is(.occv-band,.g2-sheet-head):first-child){border-radius:
   :root:not([data-theme="light"]) :is(.g2-head .g2-band .btn.primary,.c2-head .g2-band .btn:last-child,.cpt3-band .btn){background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.7)}
   :root:not([data-theme="light"]) :is(.g2-head,.c2-head) .g2-band .btn.ai-btn{color:#E6DCFF;background:color-mix(in srgb,#8B5CF6 30%,rgba(8,10,24,.6));border-color:color-mix(in srgb,#A78BFA 60%,transparent)}
 }
+/* A notice with a ✕ (an event reminder, an error) that stacks: the ✕ sits at the top right, beside the message, with the buttons in
+   the row under them, rather than tucked in after the buttons */
+#toast.toast.toast-stack:has(> .toast-x:not([hidden])) > #toastMsg{flex-basis:calc(100% - 48px);order:0}
+#toast.toast.toast-stack:has(> .toast-x:not([hidden])) > .toast-x{order:1;align-self:flex-start;margin:-2px -8px 0 auto}
+#toast.toast.toast-stack:has(> .toast-x:not([hidden])) > button:not(.toast-x){order:2}
