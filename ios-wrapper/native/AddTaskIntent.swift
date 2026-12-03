@@ -36,9 +36,9 @@ struct AddTaskIntent: AppIntent {
             let r = try await SBCapture.send(clean)
             if let s = r.speech?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty, s.count <= 200 {
                 // the server's reply ("Added to Studyboard: ..."), with the name as Siri should say it
-                return .result(dialog: IntentDialog(stringLiteral: SBSay.spoken(s)))
+                return .result(dialog: IntentDialog(stringLiteral: SBSay.ended(SBSay.spoken(s))))
             }
-            return .result(dialog: IntentDialog(stringLiteral: "Added to \(SBSay.name): \(shown)"))
+            return .result(dialog: IntentDialog(stringLiteral: SBSay.ended("Added to \(SBSay.name): \(shown)")))
         } catch CaptureError.notConfigured {
             SBCapture.enqueue(clean)
             return .result(dialog: IntentDialog(stringLiteral: "Got it. I saved \(shown), and it will be on your board the next time you open \(SBSay.name)."))

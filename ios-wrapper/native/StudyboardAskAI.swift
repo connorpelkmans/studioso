@@ -8,9 +8,9 @@
 // sentence or two, spoken. Nothing leaves the phone. Only Apple's own on-device model, never the cloud: it's quick, works offline,
 // and a student's grades never go anywhere.
 //
-// It's an App Intent with no App Shortcut phrase of its own: Studyboard already has Apple's maximum of 10 App Shortcuts
-// (StudyboardShortcuts.swift). It's in the Shortcuts app as "Ask Studyboard", and Siri finds it by name ("Ask Studyboard").
-// Without Apple Intelligence it says so, and the set questions (What's Due, Next Class, and the rest) still work.
+// Its Siri phrases ("Ask Studyboard", then Siri asks for the question) are in StudyboardShortcuts.swift, in the slot Assignment
+// Grade had (Apple allows 10). It's also in the Shortcuts app. Without Apple Intelligence, or below iOS 26, it says so, and the set
+// questions (What's Due, Next Class, and the rest) still work. StudyboardShortcuts.swift needs this file to build.
 //
 // Add to the App target with the other Siri files (Xcode: File > Add Files to "App", untick "Copy items if needed", tick App).
 import AppIntents
@@ -66,6 +66,16 @@ enum SBAskAI {
             return a.isEmpty ? failed : a + SBSay.staleNote(snap, now: now)
         } catch {
             let code = StudyboardOnDeviceAIPlugin.code(for: error)
+            // Siri runs this with the app in the background, where the model can be busy for a moment: once more after a second
+            if code == "rateLimited" || code == "concurrent" {
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                let s2 = LanguageModelSession(instructions: instructions(now: now, grades: snap.grades))
+                if let r = try? await s2.respond(to: "STUDENT DATA:\n\(data)\n\nQUESTION: \(q)", options: GenerationOptions(temperature: 0.2)) {
+                    let a = clean(r.content)
+                    if !a.isEmpty { return a + SBSay.staleNote(snap, now: now) }
+                }
+                return "I'm a bit busy right now. Try again in a moment."
+            }
             if code == "context" {
                 // too much after all: once more with half the data
                 let s2 = LanguageModelSession(instructions: instructions(now: now, grades: snap.grades))

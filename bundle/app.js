@@ -8588,7 +8588,7 @@ async function devApple({sys, parts, json, out, temperature, signal, auto, onPar
   const images = DEVAI.images ? parts.filter(p => p && p.inline_data && /^image\//.test(p.inline_data.mime_type || "")).map(p => p.inline_data.data) : [];
   for (let tries = 0; ; tries++) {
     if (signal && signal.aborted) throw aiErr("aborted", "Stopped.");
-    const prompt = parts.filter(p => p.text != null).map(p => p.text).join("\n\n"), id = "sb" + (++devAppleSeq);
+    const prompt = parts.filter(p => p.text != null).map(p => p.text).join("\n\n"), id = "sb" + Date.now().toString(36) + "-" + (++devAppleSeq);
     let r, sub = null, onAbort = null, dog = null;
     try {
       if (v2 && onPartial && typeof N.addListener === "function") {

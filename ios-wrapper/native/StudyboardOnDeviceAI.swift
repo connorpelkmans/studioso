@@ -61,7 +61,7 @@ public class StudyboardOnDeviceAIPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
     private var readers: [StudyboardPageReader] = []
     // requests still running, by the page's id, so Stop can cancel them
-    private var running: [String: Task<Void, Never>] = [:]
+    private var running: [String: (run: UUID, task: Task<Void, Never>)] = [:]
     private let lock = NSLock()
     private var warm: AnyObject?
 
@@ -83,8 +83,14 @@ public class StudyboardOnDeviceAIPlugin: CAPPlugin, CAPBridgedPlugin {
                 // contextSize: 4,096 on iOS 26, 8,192 on iOS 27 on newer iPhones (read, never assumed)
                 var out: [String: Any] = ["status": "available", "contextSize": model.contextSize, "images": false, "api": 2, "os": Self.osMajor]
                 if #available(iOS 27.0, *) {
-                    out["images"] = model.capabilities.contains(.vision)
-                    if let cloud = Self.cloudInfo() { out["cloud"] = cloud }
+                    // (the cloud model's context size is read asynchronously)
+                    Task {
+                        var o = out
+                        o["images"] = model.capabilities.contains(.vision)
+                        if let cloud = await Self.cloudInfo() { o["cloud"] = cloud }
+                        call.resolve(o)
+                    }
+                    return
                 }
                 call.resolve(out)
             case .unavailable(let reason):
@@ -105,11 +111,12 @@ public class StudyboardOnDeviceAIPlugin: CAPPlugin, CAPBridgedPlugin {
 
     #if canImport(FoundationModels)
     @available(iOS 27.0, *)
-    static func cloudInfo() -> [String: Any]? {
+    static func cloudInfo() async -> [String: Any]? {
         guard cloudAllowed else { return nil }
         let pcc = PrivateCloudComputeLanguageModel()
         guard pcc.isAvailable else { return ["status": "unavailable"] }
-        return ["status": "available", "contextSize": pcc.contextSize, "quota": quotaWord(pcc)]
+        let size = (try? await pcc.contextSize) ?? 32768
+        return ["status": "available", "contextSize": size, "quota": quotaWord(pcc)]
     }
 
     @available(iOS 27.0, *)
@@ -136,7 +143,7 @@ public class StudyboardOnDeviceAIPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func cancel(_ call: CAPPluginCall) {
         let id = call.getString("id") ?? ""
         lock.lock(); let t = running.removeValue(forKey: id); lock.unlock()
-        t?.cancel()
+        t?.task.cancel()
         call.resolve()
     }
 
@@ -154,7 +161,8 @@ public class StudyboardOnDeviceAIPlugin: CAPPlugin, CAPBridgedPlugin {
                 stream: call.getBool("stream") ?? false)
             // listed before it can finish, so its own removal never comes first
             lock.lock(); defer { lock.unlock() }
-            running[id] = Task { [weak self] in
+            let run = UUID()
+            running[id] = (run, Task { [weak self] in
                 do {
                     let out = try await StudyboardAIRunner.run(req) { partial in
                         self?.notifyListeners("partial", data: ["id": id, "json": partial])
@@ -166,15 +174,20 @@ public class StudyboardOnDeviceAIPlugin: CAPPlugin, CAPBridgedPlugin {
                     let code = StudyboardOnDeviceAIPlugin.code(for: error)
                     call.reject(code, code)
                 }
-                self?.finished(id)
-            }
+                self?.finished(id, run: run)
+            })
             return
         }
         #endif
         call.reject("unavailable", "unavailable")
     }
 
-    private func finished(_ id: String) { lock.lock(); running.removeValue(forKey: id); lock.unlock() }
+    // Only this request's own entry is removed: a newer request given the same id (the page numbers them again after a reload)
+    // keeps its entry, so Stop still reaches it
+    private func finished(_ id: String, run: UUID) {
+        lock.lock(); defer { lock.unlock() }
+        if running[id]?.run == run { running.removeValue(forKey: id) }
+    }
 
     // A picture from the page, upright (the model and Vision both take a CGImage and its orientation)
     static func cgImage(_ b64: String) -> (CGImage, CGImagePropertyOrientation)? {
@@ -347,8 +360,7 @@ enum StudyboardAIRunner {
             let pcc = PrivateCloudComputeLanguageModel()
             guard pcc.isAvailable else { throw StudyboardAIError(code: "unavailable") }
             if pcc.quotaUsage.isLimitReached { throw StudyboardAIError(code: "quota") }
-            // VERIFY in Xcode: the iOS 27 session initializer for any LanguageModel (Apple's articles show
-            // LanguageModelSession(model: PrivateCloudComputeLanguageModel()); the instructions label is assumed to match iOS 26's)
+            // iOS 27: init(model: some LanguageModel, tools: [any Tool] = [], instructions: String? = nil)
             let session = LanguageModelSession(model: pcc, instructions: r.system)
             let images = pcc.capabilities.contains(.vision) ? r.images : []
             var out = try await answer27(session, r, images, options, partial)
@@ -367,6 +379,18 @@ enum StudyboardAIRunner {
     static func answer27(_ session: LanguageModelSession, _ r: StudyboardAIRequest, _ images: [(CGImage, CGImagePropertyOrientation)], _ options: GenerationOptions, _ partial: @escaping (String) -> Void) async throws -> [String: Any] {
         guard let pic = images.first else { return try await answer(session, r, options, partial) }
         let text = r.prompt
+        if let schema = r.schema, r.stream {
+            var last = ""
+            for try await snapshot in session.streamResponse(schema: schema, options: options, prompt: {
+                text
+                Attachment(pic.0, orientation: pic.1)
+            }) {
+                try Task.checkCancellation()
+                last = snapshot.content.jsonString
+                partial(last)
+            }
+            return ["json": last, "engine": "device"]
+        }
         if let schema = r.schema {
             let res = try await session.respond(schema: schema, options: options) {
                 text

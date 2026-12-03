@@ -269,6 +269,9 @@ enum SBSay {
 
     // Any "Studyboard" in a reply (the server's "Added to Studyboard: …", or the model's answer), as Siri should say it
     static func spoken(_ s: String) -> String { s.replacingOccurrences(of: "Studyboard", with: name) }
+
+    // a sentence's end, once ("Added …" from the server ends in "..." when the title was shortened)
+    static func ended(_ s: String) -> String { s.hasSuffix(".") || s.hasSuffix("…") || s.hasSuffix("?") || s.hasSuffix("!") ? s : s + "." }
 }
 
 // Finding what the person named: "bio" finds "BIO 101 Biology", "lab report" finds "Bio lab report"

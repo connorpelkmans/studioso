@@ -191,7 +191,7 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
   "Ask Studyboard", "Ask Studyboard a question", "I have a question for Studyboard", "Help me with my schoolwork in Studyboard"; Siri
   then asks "What do you want to know?" (a question can't be part of a phrase). It took Assignment Grade's App Shortcut slot (Apple
   allows 10); Assignment Grade is still in the Shortcuts app, and Ask Studyboard answers "what did I get on…" too. Below iOS 26 or
-  without Apple Intelligence it says what it needs. Add it to the App target with the other Siri files.
+  without Apple Intelligence it says what it needs. Add it to the App target with the other Siri files: `StudyboardShortcuts.swift` doesn't build without it.
 * **How Siri says the name:** Siri's voice can read "Studyboard" as one unknown word ("stewdyboard"). Two fixes:
   * Siri's own phrases ("Studyboard hasn't added support…"): Info.plist gets `CFBundleSpokenName` = "Study board" and an
     `INAlternativeAppNames` entry ("Study Board", hint "study board"), from `Info.plist.additions.plist` (Apple's Technical Q&A
@@ -206,8 +206,7 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
   no words. Ask Siri "Ask Studyboard", then "what's due this week?", "what should I do first?", "what did I get on [an assignment]?"
   and "how am I doing in [a course]?" (with grades on and off for Siri); on iOS 27 also try it in one sentence ("Ask Studyboard what's
   due tomorrow"). Listen to how Siri says the app's name. Turn Apple Intelligence off and check AI Features asks for a key and suggests turning it on, and
-  that Ask Studyboard says it needs Apple Intelligence. Expect compile fixes: these files haven't been built. Check in Xcode the one
-  call marked VERIFY in `StudyboardOnDeviceAI.swift` (the cloud session's initializer). Apple's rules for the framework:
+  that Ask Studyboard says it needs Apple Intelligence. Expect compile fixes: these files haven't been built. Apple's rules for the framework:
   https://developer.apple.com/support/terms/acceptable-use-requirements-for-the-foundation-models-framework/
 
 ### 3f. Block distracting apps during Focus: Screen Time (UNTESTED, needs Apple's approval)
