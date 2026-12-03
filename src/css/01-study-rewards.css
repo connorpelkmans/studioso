@@ -15,8 +15,10 @@
 .goal-opt .goal-n{font-family:var(--display);font-size:1.25rem}
 .goal-opt[aria-checked="true"]{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 @media (max-width:639px){
-  #view .rv-hero{grid-template-areas:"s h h" "s p w" "g a a"}
-  #view .rv-hero .goal-btn{grid-area:g;margin-top:10px;align-self:center}
+  /* four columns, so the goal button (under the card stack) doesn't widen the stack's column: the title and the time start right
+     after the small stack instead of leaving a gap the goal's width */
+  #view .rv-hero{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"s h h h" "s p p w" "g g a a"}
+  #view .rv-hero .goal-btn{grid-area:g;margin-top:10px;align-self:center;justify-self:start}
   #view .rv-hero .rv-cacts{grid-area:a;margin-top:10px;justify-content:flex-end}
   #view .rv-hero .rv-cacts .rv-go{flex:1 1 auto}
 }
