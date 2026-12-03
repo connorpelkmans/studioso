@@ -53,7 +53,7 @@ const NOTES = "Pyelonephritis: an infection of the kidney, usually ascending fro
   ok(/USMLE Step 1 style: a 3 to 6 sentence clinical vignette/.test(A.text) && /One best answer from 5 plausible options/.test(A.text), "the USMLE Step 1 instructions are in the request");
   ok(/Use a mix of these question formats: Multiple Choice, Select All That Apply/.test(A.text) && /Single best answer multiple choice/.test(A.text) && /Select-all-that-apply questions/.test(A.text), "both question formats are asked for");
   ok(/Focus on disease mechanisms/.test(A.text), "and the Pathophysiology focus");
-  ok(/follow them exactly/.test(A.text) && /never copying or closely imitating its actual questions/.test(A.text), "styles come first, written as new questions (never copied from the real exam)");
+  ok(/follow them exactly/.test(A.text) && /using the material's own wording/.test(A.text) && !/never copying|in your own words/.test(A.text), "styles come first, with the material's own wording (not reworded)");
   ok(/nursing or health sciences/.test(A.text), "the AI is told the student's field");
   // the quiz opens and fills in, then it's taken
   const nm = await A.p.evaluate(() => { const q = Object.values(window.__sbSync.state.decks).flatMap(d => d.aiQuizzes || []).find(x => x.questions.length); return q ? q.title : ""; });
