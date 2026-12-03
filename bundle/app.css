@@ -9903,6 +9903,11 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
 }
 /* keyboard up over the page (not a sheet): room below the page so a box near the bottom can be scrolled above the keyboard */
 @media (max-width:639px){html.kb-open:not(.kb-native):not(:has(dialog[open])) #view{padding-bottom:calc(var(--kb-h,0px) + 24px)}}
+/* A header whose title wrapped (97-ui.js adds vh-stack): the title on its own line, the rest in one row under it, its last
+   button (End Session, Quit) at the right */
+#view .view-head.vh-stack{flex-wrap:wrap;align-items:center;row-gap:10px}
+#view .view-head.vh-stack > h2{flex:1 1 100%!important;width:100%;max-width:none;margin-right:0}
+#view .view-head.vh-stack > :last-child:not(h2){margin-left:auto}
 /* ===== module: 102-qol.css ===== */
 /* Toasts: a problem stays until dismissed */
 /* a long message wraps in a wide box (not a narrow column), with its buttons beside it or below it */

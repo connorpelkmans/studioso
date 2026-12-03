@@ -343,3 +343,19 @@
 })();
 
 
+/* A page header whose title wraps (a long deck or quiz name on a phone, say "Studying Nervous System Terms"): the title takes its
+   own full-width line, and the count, credits and buttons share the row under it, so the title isn't squeezed into a narrow
+   column beside them. Measured after each redraw (and on resize), so a title that fits on one line keeps its row. */
+(() => {
+  const fit = () => {
+    document.querySelectorAll("#view .view-head").forEach(h => {
+      const t = h.querySelector(":scope > h2"); if (!t || h.children.length < 2) return;
+      h.classList.remove("vh-stack");
+      if (!t.offsetWidth) return;
+      const lh = parseFloat(getComputedStyle(t).lineHeight) || t.offsetHeight;
+      if (t.offsetHeight > lh * 1.5) h.classList.add("vh-stack");
+    });
+  };
+  hook("render", fit);
+  let q = 0; addEventListener("resize", () => { if (!q) q = requestAnimationFrame(() => { q = 0; fit(); }); });
+})();
