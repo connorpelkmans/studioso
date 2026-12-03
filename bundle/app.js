@@ -13219,7 +13219,19 @@ const STYLE_ACTS = {
       const e = glide && opening && document.querySelector(".env:not(.closed)");
       if (e) e.animate([{translate: "0 48px", opacity: 0}, {translate: "0 0", opacity: 1}], {duration: 360, easing: ease});
     };
-    if (glide && !opening) { env.animate([{translate: "0 0", opacity: 1}, {translate: "0 48px", opacity: 0}], {duration: 220, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards"}).finished.then(flip, flip); return; }
+    // Closing: the Stickers button is drawn straight away and a copy of the drawer sinks away over it (waiting for the drawer to
+    // finish before drawing the button left a gap with neither on a slower phone)
+    if (glide && !opening) {
+      const r0 = env.getBoundingClientRect(), ghost = env.cloneNode(true);
+      ghost.classList.add("env-ghost"); ghost.setAttribute("aria-hidden", "true"); ghost.inert = true;
+      ghost.style.cssText += `;position:fixed;left:${r0.left}px;top:${r0.top}px;width:${r0.width}px;height:${r0.height}px;right:auto;bottom:auto;margin:0;max-height:none;pointer-events:none;z-index:46`;
+      const bs = env.querySelector(".env-body"), gb = ghost.querySelector(".env-body");
+      document.body.appendChild(ghost); if (bs && gb) gb.scrollTop = bs.scrollTop;
+      flip();
+      const gone = () => ghost.remove();
+      ghost.animate([{translate: "0 0", opacity: 1}, {translate: "0 48px", opacity: 0}], {duration: 220, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards"}).finished.then(gone, gone);
+      return;
+    }
     flip();
   }
 };
@@ -30218,7 +30230,38 @@ window.__sbPlanObj = () => PLAN;
     if (!plusOn()) return "";
     return `<div class="plan-plus"><span class="plan-plus-t"><b>Don't Need Studyboard AI Pro?</b><span class="mini">Studyboard Plus has every Pro theme and feature except the built-in Studyboard AI Pro. AI with your own key still works. ${esc(plusPrice())} a month, cancel any time.</span></span><button type="button" class="btn" data-act="plan-buy" data-id="plus">Get Plus · ${esc(plusPrice())}/mo</button></div>`;
   }
+  /* The Pro sheet opened over another sheet (a concept map, a quiz, a form) goes back to that sheet when it's closed with ✕,
+     Maybe Later, Escape or a tap outside, instead of closing everything. The sheet is set aside as it was, not drawn again. */
+  const backable = () => dlg.open && !!dlg.querySelector(".plan-sheet, #promoForm");
+  function backPark(){
+    const kids = [...dlg.children].filter(c => c.id !== "toast"); if (!kids.length) return null;
+    const scrolls = []; kids.forEach(k => [k, ...k.querySelectorAll("*")].forEach(el => { if (el.scrollTop || el.scrollLeft) scrolls.push([el, el.scrollTop, el.scrollLeft]); }));
+    return {kids, scrolls, guard: dlgGuard, key: keepShown() ? KEEP.key : null, focus: document.activeElement};
+  }
+  function backGo(){
+    const b = P.back; P.back = null; if (!b || !dlg.open) return false;
+    if (b.key && sheetKept(b.key) && sheetResume(b.key)) return true;
+    const tt = $("#toast"), inSheet = !!tt && tt.parentNode === dlg;
+    if (inSheet) document.body.appendChild(tt);
+    dlg.innerHTML = ""; b.kids.forEach(k => dlg.appendChild(k));
+    if (inSheet) dlg.appendChild(tt);
+    dlgGuard = b.guard;
+    b.scrolls.forEach(([el, t, l]) => { el.scrollTop = t; el.scrollLeft = l; });
+    try { if (b.focus && dlg.contains(b.focus) && b.focus.focus) b.focus.focus({preventScroll: true}); } catch (e) {}
+    try { window.dispatchEvent(new Event("resize")); } catch (e) {}
+    return true;
+  }
+  dlg.addEventListener("close", () => { P.back = null; });
+  dlg.addEventListener("click", e => {
+    if (!P.back || !backable()) return;
+    const x = e.target.closest && e.target.closest('[data-act="close"]');
+    if (e.target === dlg ? P.backDown : x && dlg.contains(x)) { e.preventDefault(); e.stopImmediatePropagation(); backGo(); }
+  }, true);
+  dlg.addEventListener("pointerdown", e => { P.backDown = e.target === dlg; }, true);
+  dlg.addEventListener("cancel", e => { if (P.back && backable()) { e.preventDefault(); e.stopImmediatePropagation(); backGo(); } }, true);
   function proSheet(reason){
+    if (dlg.open && !backable()) P.back = backPark();
+    else if (!dlg.open) P.back = null;
     linkCheck();   // EU: whether the website may be offered (learned once per account and country; the sheet redraws if it changes)
     if (!(dlg.open && dlg.querySelector(".plan-sheet")) && !paid()) { track("shown", reason); try { localStorage.setItem("studyboard:proShownAt", String(Date.now())); } catch (e) {} reviewQuiet(1); }
     P.reason = reason || "";
