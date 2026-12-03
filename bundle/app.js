@@ -28430,7 +28430,14 @@ document.addEventListener("click", e => {
     case "plan-tile": ui.planTile = id && ui.planTile !== id ? id : ""; render(); requestAnimationFrame(() => { const l = ui.planTile && document.querySelector("#view .plan .plan-past, #view .plan #planListLbl"); if (l && l.scrollIntoView) l.scrollIntoView({block: "nearest", behavior: "smooth"}); }); break;
     case "move-date": moveDateSheet(id); break;
     case "undated-open": undatedSheet(); break;
-    case "plan-sec": { const k = id === "how" ? "planHow" : "planMore"; ui[k] = !ui[k]; const p = document.getElementById("plan-" + id); if (p) p.hidden = !ui[k]; el.setAttribute("aria-expanded", String(ui[k])); break; }
+    case "plan-sec": {
+      // one open at a time among the links under Today's Plan: opening this closes the other one and any Free Time / Calendar /
+      // Flashcards / Exam Prep tab (92-estimates.js)
+      const k = id === "how" ? "planHow" : "planMore", on = !ui[k];
+      ui.planHow = id === "how" && on; ui.planMore = id !== "how" && on;
+      [["more", ui.planMore], ["how", ui.planHow]].forEach(([s, o]) => { const p = document.getElementById("plan-" + s); if (p) p.hidden = !o; document.querySelectorAll(`[data-act="plan-sec"][data-id="${s}"]`).forEach(b => b.setAttribute("aria-expanded", String(o))); });
+      if (on && ui.planTab) { ui.planTab = ""; document.querySelectorAll(".pt-tab").forEach(t => t.setAttribute("aria-expanded", "false")); document.querySelectorAll(".pt-panel").forEach(x => { x.hidden = true; }); }
+      break; }
     case "plan-why": { ui.planWhy = ui.planWhy || {}; const on = !ui.planWhy[id]; if (on) ui.planWhy[id] = 1; else delete ui.planWhy[id]; const p = document.getElementById("pw-" + id); if (p) p.hidden = !on; el.setAttribute("aria-expanded", String(on)); const li = el.closest(".plan-row"); if (li) li.classList.toggle("why-open", on); break; }
     case "show-old": ui.showOldDone = true; render(); break;
     case "hide-old": ui.showOldDone = false; render(); break;
@@ -51088,12 +51095,18 @@ var SBEST = (() => {
     (foot.querySelector(".pf-toggles") || foot).insertAdjacentHTML("afterbegin", links);
     foot.after(box);
   });
-  // Tap to open one; tap it again to close it
+  // Tap to open one (closing whichever was open); tap it again to close it
   const ptPick = b => {
     ui.planTab = ui.planTab === b.dataset.k ? "" : b.dataset.k;
     const plan = b.closest("section.plan") || document;
     plan.querySelectorAll(".pt-tab").forEach(t => t.setAttribute("aria-expanded", String(t.dataset.k === ui.planTab)));
     plan.querySelectorAll(".pt-panel").forEach(p => { p.hidden = p.dataset.k !== ui.planTab; });
+    // one open at a time: opening a tab closes Full Ranking and How This Is Ranked
+    if (ui.planTab && (ui.planMore || ui.planHow)) {
+      ui.planMore = false; ui.planHow = false;
+      ["more", "how"].forEach(s => { const p = document.getElementById("plan-" + s); if (p) p.hidden = true; });
+      plan.querySelectorAll('[data-act="plan-sec"]').forEach(x => x.setAttribute("aria-expanded", "false"));
+    }
   };
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".pt-tab"); if (b) ptPick(b); });
 

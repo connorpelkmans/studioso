@@ -168,6 +168,18 @@ const typeAdd = async (p, text) => { await p.fill("#qaIn", text); await p.click(
         ok(await tab.getAttribute("aria-expanded") === "true" && await p.isVisible(`#ptp-${k0}`), "23: Enter on a section link opens it");
         await p.keyboard.press("Enter"); await wait(100);
         ok(await tab.getAttribute("aria-expanded") === "false" && !(await p.isVisible(`#ptp-${k0}`)), "23: and Enter again closes it");
+        // only one open at a time: a section, then How This Is Ranked, then the section again
+        const openN = () => p.evaluate(() => [...document.querySelectorAll('section.plan .pt-panel, #plan-more, #plan-how')].filter(x => !x.hidden).length);
+        const how = p.locator('[data-act="plan-sec"][data-id="how"]');
+        if (await how.count()) {
+          await tab.click(); await wait(100); await how.click(); await wait(100);
+          ok(await openN() === 1 && await how.getAttribute("aria-expanded") === "true" && await tab.getAttribute("aria-expanded") === "false", "23: opening How This Is Ranked closes the open section");
+          await tab.click(); await wait(100);
+          ok(await openN() === 1 && await how.getAttribute("aria-expanded") === "false" && await tab.getAttribute("aria-expanded") === "true", "23: opening a section closes How This Is Ranked");
+          const more = p.locator('[data-act="plan-sec"][data-id="more"]');
+          if (await more.count()) { if (await how.getAttribute("aria-expanded") !== "true") { await how.click(); await wait(100); } await more.click(); await wait(100); ok(await openN() === 1 && await how.getAttribute("aria-expanded") === "false" && await more.getAttribute("aria-expanded") === "true", "23: Full Ranking and How This Is Ranked close each other"); await more.click(); await wait(100); }
+          await tab.click(); await wait(100); if (await tab.getAttribute("aria-expanded") === "true") { await tab.click(); await wait(100); }
+        }
       } else ok(true, "23: no sections here");
 
       // 14: Break It Down needs hours, and can be waved off
