@@ -83759,7 +83759,7 @@ window.SBTRUTH = (() => {
     const webName = [...new Set(web.map(x => x.src || "Wikipedia"))].slice(0, 2).join(" and ") || "the web";
     const answer = fromN && fromW ? `From your notes: ${clean(fromN.answer)}\n\nFrom the web (${webName}): ${clean(fromW.answer)}`
       : fromN ? `From your notes: ${clean(fromN.answer)}${!full && !o.noWeb && (String(q).match(/(?<=\S\s+)[A-Z][a-z]{2,}/g) || []).map(k => k.toLowerCase()).some(k => !low(fromN.answer).includes(k.length > 5 ? k.slice(0, k.length - 2) : k)) ? "\n\nThat's as much as your notes cover, and I couldn't find more on the web just now." : ""}` : `${notes ? "Your notes don't cover this, so from the web" : "From the web"} (${webName}): ${clean(fromW.answer)}`;
-    return {answer, sources: fromW ? web.map(x => ({title: x.title, url: x.url, src: x.src || "Wikipedia"})) : [], fromNotes: !!fromN, found: true, notesSrc: fromN && mine && mine.src ? mine.src : []};
+    return {answer, sources: fromW ? web.filter((x, i) => web.findIndex(y => (y.src || "") === (x.src || "") && y.title === x.title) === i).map(x => ({title: x.title, url: x.url, src: x.src || "Wikipedia"})) : [], fromNotes: !!fromN, found: true, notesSrc: fromN && mine && mine.src ? mine.src : []};
   }
 
   // a question about the subject itself, not the planner: "what is the id", "how does my notes' Krebs cycle work", "explain osmosis"
@@ -85658,6 +85658,8 @@ Examples:
     if (!kind) return null;
     return [q, {detail: "more detail", simpler: "simpler", shorter: "shorter", example: "example", steps: "step by step"}[kind]];
   }
+  // the sources an answer looked at, each once (two passages of one Wikipedia page are one page to the student)
+  const uniqSrc = L => { const seen = new Set(); return (Array.isArray(L) ? L : []).filter(x => { const k = String(typeof x === "string" ? x : (x && (x.title || x.url)) || "").trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; }); };
   function chatQuiz(q, last){
     const w = String(q || "").toLowerCase().trim(), Z = last && last.a && last.a.quiz;
     const ask = (z, pre) => ({answer: `${pre ? pre + "\n\n" : ""}Question ${z.i + 1} of ${z.items.length}: ${z.items[z.i].q}`, sources: [z.name ? `Quiz: ${clip(z.name, 34)}` : "Quiz"], followUps: [], actions: [], quiz: z});
@@ -87403,7 +87405,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const mapBtn = m.a && m.a.mapOpen ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Concept map ready</span><button type="button" class="btn small primary" data-act="cpt-open-map" data-m="${esc(String(m.at))}">${esc(m.a.mapOpen.label || "Open Map")}</button></div></div>` : "";
     return `<div class="cpt-q">${esc(m.q)}${m.files && m.files.length ? `<div class="cpt-qf">${m.files.map(f => `<span>${esc(f)}</span>`).join("")}</div>` : ""}</div>
       <div class="cpt-a">${m.err ? errHtml(m) : `${miniMd(m.a.answer)}
-        ${m.a.sources && m.a.sources.length ? `<details class="cpt-srcd"><summary>Looked at ${m.a.sources.length} ${m.a.sources.length === 1 ? "thing" : "things"}</summary><div class="cpt-src">${m.a.sources.map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div></details>` : ""}${found}${chg}${mapBtn}${acts}`}
+        ${(srcU => srcU.length ? `<details class="cpt-srcd"><summary>Looked at ${srcU.length} ${srcU.length === 1 ? "thing" : "things"}</summary><div class="cpt-src">${srcU.map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div></details>` : "")(uniqSrc(m.a.sources))}${found}${chg}${mapBtn}${acts}`}
         ${m.a && !m.err ? `<div class="cpt-acts"><button type="button" class="link-btn" data-act="cpt-note" data-id="${esc(String(m.at))}">Save This Reply</button><button type="button" class="link-btn" data-ai-report="companion-chat" data-ai-text="${esc(String(m.a.answer || "").slice(0, 1400))}">Report Response</button></div>` : ""}</div>`;
   }
   function logHtml(){
