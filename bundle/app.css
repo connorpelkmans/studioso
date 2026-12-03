@@ -5772,7 +5772,12 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .as-ch b{color:var(--accent,#2f6fed)}
 /* "Show me" chips under a Companion tab answer */
 .cpt-show{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
-.cpt-show-b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpt-show-b{flex:0 1 auto;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+/* the chat never grows wider than its box: one column that can shrink (a grid column otherwise widens to its longest chip or link,
+   which on a phone pushed the whole chat sideways, looking zoomed in with no way back), and nothing in it scrolls sideways */
+.cpt-log{grid-template-columns:minmax(0,1fr);overflow-x:hidden!important}
+.cpt-log > *{min-width:0}
+.cpt-src .chip{flex:0 1 auto;min-width:0;max-width:100%;overflow-wrap:anywhere}
 /* The companion's Ask button (Companion tab, the speech bubble, Ask About This Task): one look everywhere, in every theme.
    A solid purple pill with white text (not the soft purple of other AI buttons); a theme's button gradient, hover
    tint or photo glow never reaches it. Keyboard focus still gets a clear ring. */
