@@ -80064,7 +80064,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         const groups = ACC_GROUPS.map(([label, slots], gi) => ({label, gi, list: ACC.filter(a => slots.includes(slotOf(a.id)) && (!a.gift || isEarned(a))).sort((x, y) => RARITY.indexOf(rarityOf(x)) - RARITY.indexOf(rarityOf(y)))})).filter(g => g.list.length);
         if (!groups.some(g => g.gi === ACC_TAB)) ACC_TAB = groups.length ? groups[0].gi : 0;
         const wornIn = g => g.list.some(a => wear.includes(a.id));
-        return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}${wornIn(g) ? '<i class="cp-acc-tab-dot" aria-hidden="true"></i>' : ""}<span class="mini">${g.list.filter(isEarned).length}/${g.list.length}</span></button>`).join("")}</div>
+        return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}${wornIn(g) ? '<i class="cp-acc-tab-dot" aria-hidden="true"></i>' : ""}</button>`).join("")}</div>
           ${wear.length ? `<button type="button" class="link-btn cp-acc-off" data-act="comp-wear" data-acc="" aria-pressed="false">Take Off All</button>` : ""}
           ${groups.map(g => {
             // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
