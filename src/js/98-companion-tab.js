@@ -2863,8 +2863,15 @@ You can also DO things in Studyboard, but only when the student asks or what the
     clearInterval(T.tick); T.busy = null; T.status = ""; T.live = ""; draw(); say();
     // made right away when the student asked for it in so many words (a note with its text)
     if (m.a && m.a.actions) m.a.actions.forEach((x, i) => { if (x.auto && !x.done) runAction({dataset: {m: String(m.at), i: String(i)}}); });
+    // asked to find or open something ("find my note about the group meeting"): it goes there and picks it out, whichever way the
+    // answer was made (the quick note search and Studyboard AI Free only listed a link to tap; the AI's own action step already went
+    // there, and the chat is no longer open then, so it isn't done twice)
+    if (m.a && (m.a.show || []).length && GO_ASK.test(q) && ui.tab === "companion" && window.SBASSIST && SBASSIST.jump) {
+      const t0 = m.a.show[0]; setTimeout(() => { if (ui.tab === "companion" && !T.busy) SBASSIST.jump(t0).catch(() => {}); }, 450);
+    }
     try { if (m.a && window.SBCOMP) { SBCOMP.cheer && 0; } } catch (e) {}
   }
+  const GO_ASK = /\b(find|show|open|where('?s| is| are| did)?|take me|bring up|pull up|locate|look(ing)? for|go to|jump to|see)\b/i;
   const clip2 = (s, n) => String(s == null ? "" : s).trim().slice(0, n);
 
   /* ---------- Drawing ---------- */
