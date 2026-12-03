@@ -79962,6 +79962,23 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   // the wardrobe's open tab (an index into ACC_GROUPS), kept across redraws
   let ACC_TAB = 0;
+  /* The paragraph on how accessories are worn and priced shows the first 3 times the accessories are opened, then not again.
+     An opening is counted once when they come into view (the Wardrobe tab or the companion sheet), and again only after
+     they've been closed */
+  const ACC_INTRO_K = "studyboard:accIntroSeen", ACC_INTRO_MAX = 3;
+  let accShown = false, accIntroKeep = true;
+  // while they stay open the paragraph stays as it was when they opened (a redraw after picking a colour doesn't take it away)
+  const accIntroOn = () => accShown ? accIntroKeep : accIntroN() < ACC_INTRO_MAX;
+  const accIntroN = () => { try { return Number(localStorage.getItem(ACC_INTRO_K)) || 0; } catch (e) { return ACC_INTRO_MAX; } };
+  function accSeen(){
+    const here = !!document.querySelector(".cp-acc-tabs");
+    if (!here) { accShown = false; return; }
+    if (accShown) return;
+    accShown = true; const n = accIntroN(); accIntroKeep = n < ACC_INTRO_MAX;
+    try { localStorage.setItem(ACC_INTRO_K, String(n + 1)); } catch (e) {}
+  }
+  hook("render", () => requestAnimationFrame(accSeen));
+  dlg.addEventListener("close", () => requestAnimationFrame(accSeen));
   document.addEventListener("click", e => {
     const t = e.target.closest && e.target.closest("[data-acc-tab]"); if (!t) return;
     ACC_TAB = Number(t.dataset.accTab) || 0;
@@ -79976,6 +79993,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     e.preventDefault(); n.focus(); n.click();
   });
   function pickerBody(){
+    requestAnimationFrame(accSeen);
     const list = setOf(skinId()), c = current(), key = themeKey(skinId());
     const lockedMsg = paywall() && !pro();
     const ord = id => { const k = SET_ORDER.indexOf(id); return k < 0 ? 99 : k; };
@@ -80024,7 +80042,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
             return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}>${cust}<div class="cp-accs">${g.list.map(accTile).join("")}</div></div>`;
           }).join("")}`;
       })()}
-      <p class="mini" style="margin:0">Wear one prop each on the head, face, neck and chest. A new one in the same spot swaps it. Buy them with Studyboard Credits, the gold coins you earn by studying. The rarer a thing is, the more it costs: Common ${PRICE.common}, Uncommon ${PRICE.uncommon}, Rare ${PRICE.rare}, Epic ${PRICE.exotic} and Legendary ${PRICE.legendary.toLocaleString()}. ${nGot} of ${ACC.length} are yours so far, and what you buy is yours to keep.</p>
+      ${!accIntroOn() ? "" : `<p class="mini cp-acc-intro" style="margin:0">Wear one prop each on the head, face, neck and chest. A new one in the same spot swaps it. Buy them with Studyboard Credits, the gold coins you earn by studying. The rarer a thing is, the more it costs: Common ${PRICE.common}, Uncommon ${PRICE.uncommon}, Rare ${PRICE.rare}, Epic ${PRICE.exotic} and Legendary ${PRICE.legendary.toLocaleString()}. ${nGot} of ${ACC.length} are yours so far, and what you buy is yours to keep.</p>`}
       ${SC() && SC().proSpinHtml ? SC().proSpinHtml() : ""}
       <h3 class="fsec">How to Earn Credits</h3><p class="mini" style="margin:0">${nGot === ACC.filter(a => !a.gift || isEarned(a)).length ? "Your companion has every accessory. Wow! " : ""}Harder work earns more. Credits are separate from Studyboard Bucks, which buy themes in the Style Shop.</p>${SC() ? SC().howHtml() : ""}
       <h3 class="fsec">Options</h3>

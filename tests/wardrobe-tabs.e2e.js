@@ -40,6 +40,17 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await page.click('.cp-acc-tab[data-acc-tab="1"]'); await page.waitForTimeout(200);
       ok(await page.evaluate(() => !document.querySelector(".cp-acc-panel:not([hidden]) .cp-acc-cust")), `${w}px: a tab with nothing worn has no colour pickers`);
       ok(await page.locator('.cp-acc-off[data-act="comp-wear"]').count() === 1, `${w}px: Take Off All shows while wearing something`);
+      if (w === 390) {
+        // the paragraph on wearing and prices shows the first 3 times the accessories are opened (this was the 1st), then not again
+        const intro = () => page.evaluate(() => !!document.querySelector(".cp-acc-intro"));
+        ok(await intro(), "1st opening: the accessories paragraph shows");
+        const reopen = async () => { await page.click('[data-act="cpt-tab"][data-id="chat"]'); await page.waitForTimeout(250); await page.click('[data-act="cpt-tab"][data-id="wardrobe"]'); await page.waitForSelector(".cp-acc-tabs"); await page.waitForTimeout(250); };
+        await reopen(); ok(await intro(), "2nd opening: it still shows");
+        await reopen(); ok(await intro(), "3rd opening: it still shows");
+        await page.click('.cp-acc-tab[data-acc-tab="0"]'); await page.click('.cp-acc-panel:not([hidden]) [data-act="comp-tint"]'); await page.waitForTimeout(250);
+        ok(await intro(), "picking a colour on the 3rd opening doesn't take it away while you're there");
+        await reopen(); ok(!(await intro()), "4th opening: the paragraph is gone");
+      }
       ok(!errs.length, `${w}px: no page errors ` + errs.join(" | "));
       await ctx.close();
     }
