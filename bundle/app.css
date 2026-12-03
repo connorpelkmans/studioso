@@ -1937,7 +1937,9 @@ li.task .pp-row-btn:last-child{margin-right:12px}
 .plan .hours-ctl .mini{margin-right:4px;font-size:.78rem;color:var(--muted);white-space:nowrap}
 .plan .hours-ctl b{min-width:36px;font-size:.92rem}
 .plan .hours-ctl .icon-btn.sm{width:30px;height:30px;border-radius:50%;border:0;background:transparent;color:var(--ink);box-shadow:none}
-.plan .hours-ctl .icon-btn.sm:hover{background:var(--soft)}
+/* shaded under a mouse only: on a phone a tap left it shaded until the next tap somewhere else; a press shows instead */
+@media (hover:hover){.plan .hours-ctl .icon-btn.sm:hover{background:var(--soft)}}
+.plan .hours-ctl .icon-btn.sm:active{background:var(--soft)}
 .plan .btn.small.fh-hide{background:transparent;border-color:transparent;box-shadow:none;color:var(--muted);min-height:36px}
 .plan .btn.small.fh-hide:hover{background:var(--soft);color:var(--ink)}
 /* Do This Next */
@@ -9756,7 +9758,9 @@ html[data-plan-top="week"] .plan .fh-ctl.has-stats .hours-ctl{display:none}
 .bv-hours .hours-ctl .mini{margin-inline-end:4px;font-size:.78rem;color:var(--muted);white-space:nowrap}
 .bv-hours .hours-ctl b{min-width:34px;text-align:center;font-size:.92rem}
 .bv-hours .hours-ctl .icon-btn.sm{width:30px;height:30px;border-radius:50%;border:0;background:transparent;color:var(--ink);box-shadow:none}
-.bv-hours .hours-ctl .icon-btn.sm:hover{background:var(--soft)}
+/* shaded under a mouse only: on a phone a tap left it shaded until the next tap somewhere else; a press shows instead */
+@media (hover:hover){.bv-hours .hours-ctl .icon-btn.sm:hover{background:var(--soft)}}
+.bv-hours .hours-ctl .icon-btn.sm:active{background:var(--soft)}
 .hours-ctl .hc-row{display:flex;align-items:center}
 html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
 @media (min-width:640px){
