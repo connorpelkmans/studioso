@@ -14305,6 +14305,26 @@ const SFX = (() => {
       return AC;
     } catch (e) { return null; }
   }
+  // The sound system woken (a promise of a running one, or null). iOS can leave it stuck, "interrupted" or suspended for good,
+  // after a phone call, Siri, another app's sound or the app being in the background, and then nothing would play again until
+  // the app was restarted: if it hasn't started within 0.4 s it's closed and a new one is made (the recordings stay loaded,
+  // they belong to no one sound system)
+  function wake(c){
+    if (!c) return Promise.resolve(null);
+    if (c.state === "running") return Promise.resolve(c);
+    return new Promise(res => {
+      let done = false; const fin = x => { if (!done) { done = true; res(x); } };
+      try { c.resume().then(() => { if (c.state === "running") fin(c); }, () => {}); } catch (e) {}
+      setTimeout(() => {
+        if (done) return; if (c.state === "running") return fin(c);
+        try { if (AC === c) { AC = null; bus = null; sbus = null; const q = c.close(); if (q && q.catch) q.catch(() => {}); } } catch (e) {}
+        const n = ctx(); if (!n) return fin(null);
+        if (n.state === "running") return fin(n);
+        try { n.resume().then(() => fin(n.state === "running" ? n : null), () => fin(null)); } catch (e) { fin(null); }
+        setTimeout(() => fin(n.state === "running" ? n : null), 700);
+      }, 400);
+    });
+  }
   // one gentle compressor and a short room reverb shared by every sound
   function chain(c){
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
@@ -14428,11 +14448,18 @@ const SFX = (() => {
       if (window.__SB_TEST) { const tag = opts && (opts.rarity || opts.level || opts.id || opts.n || (opts.coins && "coins")); (window.__sfxLog = window.__sfxLog || []).push(name + (tag ? ":" + tag : "")); }
       const c = ctx(); if (!c) return false;
       const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
-      // the sound system still starting (its first sound, or after the device paused it): played once it runs, if that's soon
-      // enough to still match what's on screen; a wheel tick or a coin that would come late is left out, never played behind
+      // the sound system still starting (its first sound, or after it was put to sleep): played once it runs, if that's soon
+      // enough to still match what's on screen (iOS can take most of a second to start it); a wheel tick, a coin or an animation's
+      // event that would come late is left out, never played behind. A recording not loaded yet loads meanwhile (its Web Audio
+      // version plays if it can't be)
       if (c.state !== "running") {
-        const asked = performance.now(), late = name === "tick" || name === "coin" ? 90 : 600;
-        c.resume().then(() => { if (performance.now() - asked > (name === "ev" ? 90 : late) || document.hidden) return; if (!parts) synth(c, name, o); else if (parts.every(p => BUF.has(p[0]))) parts.forEach(p => voice(c, sampleBus(c), p, c.currentTime + 0.01)); }, () => {});
+        const asked = performance.now(), late = name === "tick" || name === "coin" || name === "ev" ? 150 : 1200;
+        if (parts) warm();
+        Promise.all([wake(c), parts ? Promise.all(parts.map(p => load(p[0]))) : null]).then(([w, bs]) => {
+          if (!w || document.hidden || performance.now() - asked > late) return;
+          if (!parts || !bs || bs.some(b => !b)) { synth(w, name, o); return; }
+          const t = w.currentTime + 0.01; parts.forEach(p => voice(w, sampleBus(w), p, t));
+        }, () => {});
         return true;
       }
       if (!parts) return synth(c, name, o);
@@ -14455,7 +14482,7 @@ const SFX = (() => {
       const c = ctx(); if (!c) return false;
       const go = () => voice(c, sampleBus(c), [file, 0, vol == null ? 1 : vol], c.currentTime + 0.02);
       // (still starting: once it runs, if that's soon enough; as play() does)
-      if (c.state !== "running") { const asked = performance.now(); Promise.all([c.resume(), load(file)]).then(([, b]) => { if (b && performance.now() - asked < 700 && !document.hidden) go(); }, () => {}); return true; }
+      if (c.state !== "running") { const asked = performance.now(); Promise.all([wake(c), load(file)]).then(([w, b]) => { if (w && b && performance.now() - asked < 1200 && !document.hidden) voice(w, sampleBus(w), [file, 0, vol == null ? 1 : vol], w.currentTime + 0.02); }, () => {}); return true; }
       if (BUF.has(file)) { go(); return true; }
       const asked = performance.now(); load(file).then(b => { if (b && performance.now() - asked < 700) go(); });
       return true;
