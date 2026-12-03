@@ -6,8 +6,8 @@ import AppIntents
 import Foundation
 
 enum SBAsk {
-    static let noData = "Open the app once so I can see your assignments and classes."
-    static let gradesOff = "Grades are turned off for Siri. You can turn them on in the app, under Settings, Voice Assistants & Shortcuts."
+    static let noData = "Open \(SBSay.name) once so I can see your assignments and classes."
+    static let gradesOff = "Grades are turned off for Siri. You can turn them on in \(SBSay.name), under Settings, Voice Assistants & Shortcuts."
 
     static func snapshot() -> SBSnapshot? { SBSiriStore.load() }
 
@@ -37,7 +37,7 @@ struct AssignmentDueIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let snap = SBAsk.snapshot() else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.noData)) }
         guard let t = snap.tasks.first(where: { $0.id == assignment.id }) else {
-            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(assignment.title) anymore."))
+            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(assignment.title) in \(SBSay.name) anymore."))
         }
         let now = Date()
         let label = snap.courses.first(where: { $0.id == t.course }).map { t.title + " for " + SBAsk.courseLabel($0) } ?? t.title
@@ -143,7 +143,7 @@ struct AssignmentGradeIntent: AppIntent {
         guard let snap = SBAsk.snapshot() else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.noData)) }
         guard snap.grades else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.gradesOff)) }
         guard let t = snap.tasks.first(where: { $0.id == assignment.id }) else {
-            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(assignment.title) anymore."))
+            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(assignment.title) in \(SBSay.name) anymore."))
         }
         guard let m = t.mark, let p = m.pct else {
             return .result(dialog: IntentDialog(stringLiteral: "There's no mark on \(t.title) yet." + SBSay.staleNote(snap)))
@@ -176,7 +176,7 @@ struct CourseGradeIntent: AppIntent {
         guard let snap = SBAsk.snapshot() else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.noData)) }
         guard snap.grades else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.gradesOff)) }
         guard let c = snap.courses.first(where: { $0.id == course.id }) else {
-            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(course.name) anymore."))
+            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(course.name) in \(SBSay.name) anymore."))
         }
         let name = SBAsk.courseLabel(c)
         guard let g = c.grade, let p = g.pct else {
@@ -210,7 +210,7 @@ struct ClassTimeIntent: AppIntent {
         guard let snap = SBAsk.snapshot() else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.noData)) }
         guard let course = course else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.nextClass(snap))) }
         guard let c = snap.courses.first(where: { $0.id == course.id }) else {
-            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(course.name) anymore."))
+            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(course.name) in \(SBSay.name) anymore."))
         }
         let name = SBAsk.courseLabel(c), now = Date()
         let next = snap.classes.first { $0.course == c.id && (SBSay.at($0.date, $0.end) ?? .distantPast) > now }
@@ -226,7 +226,7 @@ struct ClassTimeIntent: AppIntent {
             if st <= now { s += (s.isEmpty ? "" : " ") + "Your \(name)\(kind) is on right now\(place)." }
             else { s += (s.isEmpty ? "" : " ") + "The next \(name)\(kind) is \(SBSay.dayWords(st, now: now)) at \(SBSay.time(st))\(place)." }
         }
-        if s.isEmpty { s = "\(name) doesn't have class times yet. You can add them on the course's page." }
+        if s.isEmpty { s = "\(name) doesn't have class times in \(SBSay.name). You can add them on the course's page." }
         else if next == nil { s += " There's no class in the next two weeks." }
         return .result(dialog: IntentDialog(stringLiteral: s + SBSay.staleNote(snap, now: now)))
     }

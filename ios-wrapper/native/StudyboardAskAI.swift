@@ -49,7 +49,7 @@ struct AskStudyboardIntent: AppIntent {
 enum SBAskAI {
     static let needsNewer = "I need Apple Intelligence on iOS 26 or later to answer that. You can still ask me what's due, your next class, or your grade in a course."
     static let notReady = "I need Apple Intelligence to answer that. Turn it on in Settings, under Apple Intelligence & Siri. You can still ask me what's due, your next class, or your grade in a course."
-    static let failed = "I couldn't work that out just now. Try asking what's due, or open the app."
+    static let failed = "I couldn't work that out just now. Try asking what's due, or open \(SBSay.name)."
 
     @available(iOS 26.0, *)
     static func answer(_ q: String, _ snap: SBSnapshot, now: Date = Date()) async -> String {
@@ -75,7 +75,7 @@ enum SBAskAI {
                 }
             }
             if code == "unavailable" || code == "language" { return notReady }
-            if code == "guardrail" || code == "refusal" { return "I can only help with your schoolwork." }
+            if code == "guardrail" || code == "refusal" { return "I can only help with your schoolwork in \(SBSay.name)." }
             return failed
         }
         #else
@@ -158,7 +158,7 @@ enum SBAskAI {
 
     // spoken: no markdown the model slipped in
     static func clean(_ s: String) -> String {
-        s.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "*", with: "").replacingOccurrences(of: "#", with: "")
+        SBSay.spoken(s).replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "*", with: "").replacingOccurrences(of: "#", with: "")
             .replacingOccurrences(of: "\n- ", with: " ").replacingOccurrences(of: "\n", with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }

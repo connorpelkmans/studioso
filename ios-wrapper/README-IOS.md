@@ -192,10 +192,14 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
   then asks "What do you want to know?" (a question can't be part of a phrase). It took Assignment Grade's App Shortcut slot (Apple
   allows 10); Assignment Grade is still in the Shortcuts app, and Ask Studyboard answers "what did I get on…" too. Below iOS 26 or
   without Apple Intelligence it says what it needs. Add it to the App target with the other Siri files.
-* **How Siri says the name:** Info.plist gets `CFBundleSpokenName` = "Study board" and an `INAlternativeAppNames` entry ("Study
-  Board", hint "study board"), from `Info.plist.additions.plist` (Apple's Technical Q&A QA1950), so Siri and VoiceOver say two words
-  instead of "stewdyboard". Developers report these don't always change Siri's voice, so Studyboard's own Siri replies also leave the
-  name out where it adds nothing ("Added bio lab report.", "Open the app once…"). Check on a device with each Siri voice.
+* **How Siri says the name:** Siri's voice can read "Studyboard" as one unknown word ("stewdyboard"). Two fixes:
+  * Siri's own phrases ("Studyboard hasn't added support…"): Info.plist gets `CFBundleSpokenName` = "Study board" and an
+    `INAlternativeAppNames` entry ("Study Board", hint "study board"), from `Info.plist.additions.plist` (Apple's Technical Q&A
+    QA1950). Developers report these don't always change Siri's voice.
+  * Studyboard's own replies, which name the app to confirm what was done ("Added bio lab report to Studyboard", "I marked it done
+    in Studyboard"): every one uses `SBSay.name` (`SBSiriData.swift`), "Study" + a zero-width space + "board". It looks the same on
+    screen, and the voice should hear two words. The server's "Added to Studyboard: …" and Ask Studyboard's answers go through
+    `SBSay.spoken`, which does the same. If a device test shows Siri still says it wrong, change `SBSay.name` to "Study board".
 * **Test plan:** on a supported iPhone with no key, on iOS 26 and on iOS 27: make flashcards from a few pages of notes, from a photo
   of handwritten notes and from a scanned PDF, from a link to a Wikipedia article, a quiz, a Hint, and ask the companion something
   (the reply should appear as it's written; Stop should end it at once). On iOS 27, ask the companion about a photo of a diagram with

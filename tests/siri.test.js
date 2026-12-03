@@ -135,6 +135,13 @@ t("the bridge, plugin and intents are wired up", () => {
   // the name Siri says: two words
   const pl = rd("ios-wrapper/Info.plist.additions.plist");
   assert.ok(/<key>CFBundleSpokenName<\/key>\s*<string>Study board<\/string>/.test(pl) && /INAlternativeAppNamePronunciationHint/.test(pl), "spoken name and alternative name are set");
+  // and Studyboard's own replies say it through SBSay.name (no "Studyboard" written straight into what Siri says)
+  assert.ok(/static let name = "Study\\u\{200B\}board"/.test(rd("ios-wrapper/native/SBSiriData.swift")), "SBSay.name is the two-word spoken name");
+  for (const f of ["AddTaskIntent", "StudyboardAskIntents", "StudyboardAskAI", "StudyboardPlanIntents", "StudyboardReminders27"]) {
+    const sw = rd("ios-wrapper/native/" + f + ".swift").split("\n").filter(l => !/^\s*\/\//.test(l) && !/LocalizedStringResource|IntentDescription|Summary\(|shortTitle|AppShortcut|title:/.test(l));
+    const bad = sw.filter(l => /IntentDialog\(|static let (noData|gradesOff|notReady|failed|needsNewer)|\bs = /.test(l) && /Studyboard(?!Intent|AI|Entities)/.test(l.replace(/\\\(SBSay\.name\)/g, "")));
+    assert.deepStrictEqual(bad, [], f + " says the name through SBSay.name");
+  }
   assert.ok(/What's my next class in/.test(sc), "next class is a Class Times phrase");
   // the timer: Siri's start reaches the page's timer, and the bridge passes it on
   assert.ok(/"start"\]\.indexOf\(x\.a\)/.test(rd("ios-wrapper/native-bridge.js")) && /a === "start"/.test(src), "start action handled");

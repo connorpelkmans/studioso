@@ -35,17 +35,16 @@ struct AddTaskIntent: AppIntent {
         do {
             let r = try await SBCapture.send(clean)
             if let s = r.speech?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty, s.count <= 200 {
-                // the server's reply names the app ("Added to Studyboard: ..."); Siri is already in Studyboard, so it's left out of
-                // what Siri says (fewer chances for Siri to say the name oddly)
+                // the server's reply ("Added to Studyboard: ..."), with the name as Siri should say it
                 return .result(dialog: IntentDialog(stringLiteral: SBSay.spoken(s)))
             }
-            return .result(dialog: IntentDialog("Added \(shown)."))
+            return .result(dialog: IntentDialog(stringLiteral: "Added to \(SBSay.name): \(shown)"))
         } catch CaptureError.notConfigured {
             SBCapture.enqueue(clean)
-            return .result(dialog: IntentDialog("Got it. I saved \(shown), and it will be on your board the next time you open the app."))
+            return .result(dialog: IntentDialog(stringLiteral: "Got it. I saved \(shown), and it will be on your board the next time you open \(SBSay.name)."))
         } catch {
             SBCapture.enqueue(clean)
-            return .result(dialog: IntentDialog("I couldn't reach your account, so I saved \(shown) on your phone. It will be added when you next open the app."))
+            return .result(dialog: IntentDialog(stringLiteral: "I couldn't reach \(SBSay.name), so I saved \(shown) on your phone. It will be added when you next open the app."))
         }
     }
 }

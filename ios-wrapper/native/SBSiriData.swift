@@ -258,15 +258,17 @@ enum SBSay {
         let age = now.timeIntervalSince1970 - snap.at / 1000
         guard snap.at > 0, age > 36 * 3600 else { return "" }
         let days = Int((age / 86400).rounded())
-        return " That's from when you last opened the app, \(days) day\(days == 1 ? "" : "s") ago."
+        return " That's from when you last opened \(name), \(days) day\(days == 1 ? "" : "s") ago."
     }
 
-    // What Siri says, without the app's name where it adds nothing (Siri is already answering for Studyboard, and says the name
-    // oddly on some voices: CFBundleSpokenName and INAlternativeAppNames in Info.plist help with the name it says itself)
-    static func spoken(_ s: String) -> String {
-        if s.hasPrefix("Added to Studyboard: ") { return "Added " + s.dropFirst("Added to Studyboard: ".count) + "." }
-        return s
-    }
+    // The app's name in what Siri says. Siri's voice reads "Studyboard" as one unknown word ("stewdyboard"); a zero-width space
+    // between the two words looks the same on screen but lets the voice hear "study" and "board". If a device test shows Siri
+    // still says it wrong, change this one line to "Study board" (or "Study Board"). Siri's own phrases ("Studyboard hasn't
+    // added support…") use CFBundleSpokenName and INAlternativeAppNames in Info.plist instead.
+    static let name = "Study\u{200B}board"
+
+    // Any "Studyboard" in a reply (the server's "Added to Studyboard: …", or the model's answer), as Siri should say it
+    static func spoken(_ s: String) -> String { s.replacingOccurrences(of: "Studyboard", with: name) }
 }
 
 // Finding what the person named: "bio" finds "BIO 101 Biology", "lab report" finds "Bio lab report"
