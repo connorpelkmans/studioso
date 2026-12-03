@@ -83576,13 +83576,25 @@ window.SBTRUTH = (() => {
   }
   // the level asked for ("like I'm 12", "simply"), for an answer from what the AI knows
   const level0 = q => /\blike i'?m (a )?(\d{1,2}|five|ten|a kid|a child)\b|\beli5\b|\bsimpl(e|y|er)\b|\bplain english\b|\bdumb(ed)? (it )?down\b/i.test(q) ? "\n\nThey asked for it simply: short sentences, everyday words, one everyday comparison." : "";
+  /* How the student asked to have it answered, from the companion's rewrite of a follow-up ("make it longer" after "what's the difference
+     between mitosis and meiosis" is "Explain in detail: What's the difference between mitosis and meiosis"): the style, the question
+     without it, how long the answer may run, and what to tell the AI. A small model left alone gives one sentence whatever was asked */
+  const STYLE_RE = /^\s*(Explain in detail|Explain simply|In two or three sentences|Give an example of|Explain step by step):\s*/i;
+  const STYLE = {
+    "explain in detail": {tokens: 1400, min: 7, say: "\n\nTHE STUDENT ASKED FOR THE FULL, DETAILED VERSION. Write a thorough explanation in 2 or 3 short paragraphs, 8 to 12 sentences in all: what it is, then each main part, step or difference in turn with how it works, then an example or why it matters. Don't stop after one or two sentences."},
+    "explain step by step": {tokens: 1200, min: 4, say: "\n\nTHE STUDENT ASKED FOR IT STEP BY STEP. Give the steps or stages in order, each on its own line starting with its number (1., 2., 3.), each with a sentence on what happens in it."},
+    "explain simply": {tokens: 600, min: 2, say: "\n\nThey asked for it simply: short sentences and everyday words a 12-year-old knows, explain any term you have to use, and give one everyday comparison (\"it's like...\")."},
+    "in two or three sentences": {tokens: 300, min: 1, say: "\n\nThey asked for it short: at most 3 sentences, the key point first."},
+    "give an example of": {tokens: 600, min: 2, say: "\n\nThey asked for an example: give one or two concrete, specific examples, each with a sentence on how it shows the idea."}};
+  const styleOf = q => { const m = STYLE_RE.exec(String(q || "")); return m ? Object.assign({q: String(q).slice(m[0].length), name: m[1].toLowerCase()}, STYLE[m[1].toLowerCase()]) : null; };
   // An answer from what the AI itself knows, for a question their notes and the web didn't answer: only what it's sure of
   async function own(q, o, level){
+    const st0 = styleOf(q);
     // never about their own things ("who wrote my bio syllabus?", "what's in my notes"): only their data can answer that
     if (/\b(my|mine|our|i|i'm|i've)\b/i.test(q) && !/\b(how (do|can|should) i|can i|should i|i don'?t (get|understand)|explain)\b/i.test(q)) return null;
     const prevTxt = o.prev && o.prev.q ? `EARLIER IN THIS CHAT the student asked "${clip(o.prev.q, 200)}" and was told "${clip(o.prev.a, 500)}". The new question follows on from that: answer the new question itself (an example, a name, a list, the next part), and never repeat the earlier answer.\n\n` : "";
-    const r = await aiCall({task: "assist", fast: true, maxTokens: 450, temperature: 0, quiet: true, signal: o.signal, onPartial: o.onPartial, schema: {type: "OBJECT", properties: {answer: {type: "STRING"}, sure: {type: "BOOLEAN"}}, required: ["answer", "sure"]},
-      system: "You answer a student's school question from your own knowledge, like a good teacher. The first sentence answers exactly what they asked. Then add 1 to 3 sentences with the most useful detail, or list every item when they ask for several things (types, stages, examples, each one). Only state facts you are certain of. If you are not sure, set sure to false. Plain text, no markdown." + (level || ""),
+    const r = await aiCall({task: "assist", fast: true, maxTokens: st0 ? Math.max(450, st0.tokens) : 450, temperature: 0, quiet: true, signal: o.signal, onPartial: o.onPartial, schema: {type: "OBJECT", properties: {answer: {type: "STRING"}, sure: {type: "BOOLEAN"}}, required: ["answer", "sure"]},
+      system: "You answer a student's school question from your own knowledge, like a good teacher. The first sentence answers exactly what they asked. Then add 1 to 3 sentences with the most useful detail, or list every item when they ask for several things (types, stages, examples, each one). Only state facts you are certain of. If you are not sure, set sure to false. Plain text, no markdown." + (st0 ? st0.say : level || ""),
       parts: [{text: `${prevTxt}THE STUDENT ASKS: ${q}`}]});
     const d = (r && r.data) || {}, a = String(d.answer || "").trim();
     // (a small model says "not sure" about basics it knows well: "what is lithium for", "where did van gogh paint the starry night".
@@ -83614,6 +83626,8 @@ window.SBTRUTH = (() => {
   }
   async function knowledge(q, o){
     o = o || {};
+    // asked a particular way ("Explain in detail: ..."): looked up and matched on the question itself, answered that way
+    const st = styleOf(q), qAsk = q; if (st) { q = st.q; if (!o.search) o = Object.assign({}, o, {search: st.q}); }
     { const fn = fromNotes(q); if (fn) return fn; }
     // pointed at their own notes ("the ABC thing in my notes", "what do my notes say about projection", "from my lecture notes"):
     // answered from their notes only, and searched without those words, so a web page about another meaning never answers it
@@ -83662,20 +83676,20 @@ window.SBTRUTH = (() => {
     if (!o.noWeb && (wantsWeb || !(shortFact || (o.prev && o.prev.q)))) getWeb();
     { const fact = !o.noWeb && !wantsWeb && (shortFact || !!(o.prev && o.prev.q)) && !/\b(my|mine|i'm|i've|our)\b/i.test(q) && !/\b(i|me)\b(?![^?]*\b(how|why|explain|understand|remember)\b)/i.test(q.replace(/^\s*(?:can|could|would) you\b/i, ""))
         && !(notes && keys.length && keys.some(k => k.length >= 4 && low(notes).includes(k.length > 5 ? k.slice(0, k.length - 2) : k)));
-      if (fact) { const ow = await own(q, Object.assign({}, o, {strict: true}), level0(q)).catch(e => { if (e && /^(nokey|key|cancelled|no-consent|blocked)$/.test(String(e.code || ""))) throw e; return null; }); if (ow) return ow; } }
+      if (fact) { const ow = await own(qAsk, Object.assign({}, o, {strict: true}), level0(q)).catch(e => { if (e && /^(nokey|key|cancelled|no-consent|blocked)$/.test(String(e.code || ""))) throw e; return null; }); if (ow) return ow; } }
     if (!notes) web = await getWeb();
-    if (!notes && !web.length) { const ow = await own(q, o, level0(q)).catch(e => { if (e && /^(nokey|key|cancelled|no-consent|blocked)$/.test(String(e.code || ""))) throw e; return null; }); if (ow) return ow;
+    if (!notes && !web.length) { const ow = await own(qAsk, o, level0(q)).catch(e => { if (e && /^(nokey|key|cancelled|no-consent|blocked)$/.test(String(e.code || ""))) throw e; return null; }); if (ow) return ow;
       return {answer: o.noWeb ? "I couldn't find anything about that in your Studyboard." : "I couldn't find anything about that in your notes, your files or on the web, and I'm not sure enough to answer from memory. Try other words, or add your notes on it.", sources: [], found: false}; }
-    const deep = /^\s*(explain|describe|how (does|do|did|is|are|can)|why|walk me through|tell me about|compare|what('s| is) the difference)\b/i.test(q);
+    const deep = (st && /detail|step/.test(st.name)) || /^\s*(explain|describe|how (does|do|did|is|are|can)|why|walk me through|tell me about|compare|what('s| is) the difference)\b/i.test(q);
     const sys = `You answer a student's question using only the sources given. Your first sentence answers exactly what they asked, directly. ${deep ? "Then explain it properly in 3 to 5 more sentences: the main parts or steps in order, how they connect, and why it matters, all from the sources." : "Then add 1 to 3 sentences with the most useful detail: how it works, why it matters, or a short example."} If the question asks for several things (what are the..., types, kinds, phases, stages, causes, steps, examples), list every one the sources give. If it asks for an example, give one. If the question could mean several things, answer the meaning that fits their notes and course. If the sources don't answer it, set found to false and say you couldn't find it. Plain text, no markdown.`;
     const srcOf = () => `${useNotes ? `FROM THE STUDENT'S OWN STUDYBOARD: notes, files, tasks, events, courses (use these first; say "your notes say" when you use a note, never which kind of item it was, like "your flashcard" or "the deck"):\n${useNotes}\n\n` : ""}${useWeb.length ? `FROM THE WEB (say where it's from, like "according to Wikipedia"):\n${webText(useWeb)}` : ""}`;
     // the level they ask for: "like I'm 12", "simply", "ELI5", "in plain English", "dumb it down"
     const simple = /\blike i'?m (a )?(\d{1,2}|five|ten|a kid|a child|in (middle|elementary) school)\b|\beli5\b|\bsimpl(e|y|er)( terms| words| way)?\b|\bplain english\b|\bdumb(ed)? (it )?down\b|\bfor (a )?(kid|beginner|dummies)\b|\bbasic terms\b/i.test(q);
-    const level = simple ? "\n\nThe student asked for it simply: use short sentences and everyday words a 12-year-old knows, explain any term you have to use, and give one everyday comparison (\"it's like...\"). Keep every fact correct and from the sources." : "";
-    const call = (src, extra) => aiCall({task: "assist", fast: true, maxTokens: deep ? 700 : 420, temperature: 0.2, schema: KSCHEMA, quiet: true, signal: o.signal, onPartial: o.onPartial, system: sys + level + (extra || ""), parts: [{text: `${src}\n\n${prevTxt}THE STUDENT ASKS: ${q}`}]});
+    const level = st ? st.say : simple ? "\n\nThe student asked for it simply: use short sentences and everyday words a 12-year-old knows, explain any term you have to use, and give one everyday comparison (\"it's like...\"). Keep every fact correct and from the sources." : "";
+    const call = (src, extra) => aiCall({task: "assist", fast: true, maxTokens: st ? Math.max(st.tokens, 420) : deep ? 700 : 420, temperature: 0.2, schema: KSCHEMA, quiet: true, signal: o.signal, onPartial: o.onPartial, system: sys + level + (extra || ""), parts: [{text: `${src}\n\n${prevTxt}THE STUDENT ASKS: ${q}`}]});
     // a list question gets a list; an explanation gets more than a definition
     const listQ = /^\s*(what|which|name|list)\b[^?]*\b(are the|are some|types?|kinds?|phases?|stages?|steps?|causes?|parts?|examples?|mechanisms?|functions?|symptoms?|signs?|principles?|components?|features?|factors?)\b/i.test(q) && !/\b(example of)\b/i.test(q);
-    const shape = x => { const a = String(x.answer || ""); if (listQ && (a.match(/,|;|\n- |\n\d\./g) || []).length < 2) return false; if (deep && (a.split(/(?<=[.!?])\s+/).length < 3 || a.split(/\s+/).length < 35)) return false;
+    const shape = x => { const a = String(x.answer || ""); if (listQ && (a.match(/,|;|\n- |\n\d\./g) || []).length < 2) return false; if (deep && (a.split(/(?<=[.!?])\s+/).length < 3 || a.split(/\s+/).length < 35)) return false; if (st && a.split(/(?<=[.!?])\s+|\n+/).filter(x => x.trim().split(/\s+/).length > 3).length < st.min) return false;
       // "who ...": the answer has to name someone the question didn't
       if (/^\s*who\b/i.test(q) && !(a.match(/(?<!\b(?:in|of|at|from|to) )\b[A-Z][a-z]+\b/g) || []).some(n => !low(q).includes(low(n)) && !/^(From|Your|The|This|That|They|He|She|It|In|On|At|According|Wikipedia|Archduke|King|Queen|Prince|Princess|Emperor|President|Dr|Doctor|Professor|Sir|Saint|St|January|February|March|April|May|June|July|August|September|October|November|December)$/.test(n))) return false;
       // a "what is X" answered with only the question's own words ("the working phase is one of the phases") says nothing yet
@@ -83694,6 +83708,7 @@ window.SBTRUTH = (() => {
       const SHAPE = listQ ? "\n\nIMPORTANT: name every one the sources give, as a list (separated by commas or on their own lines), each with a few words on what it is." : deep ? "\n\nIMPORTANT: write at least 4 full sentences: what it is, then each main part or step from the sources in order, then why it matters." : "";
       let d = await tryOnce();
       if (aiFail) return d;
+      if (!d && fallback && st && /detail|step/.test(st.name)) { d = await tryOnce(st.say + " Your last answer was too short."); return d || fallback; }
       if (!d && fallback && (typeof DEVAI === "undefined" || DEVAI.kind === "litert" || typeof aiOnDevice !== "function" || aiOnDevice())) return fallback; // (on the device: the first answer that holds up, not 2 more slow tries for a better shape)
       if (!d && fallback) d = (SHAPE ? await tryOnce(SHAPE) : null) || fallback;
       if (!d && !aiFail) { d = await tryOnce(`\n\nIMPORTANT: answer the question itself in your first sentence, using only facts in the sources. If the sources don't answer it, set found to false.${SHAPE}`); if (!d && fallback) d = fallback; }
@@ -83738,7 +83753,7 @@ window.SBTRUTH = (() => {
     // neither their notes nor the web answered it: what the AI knows, only when it's sure (a basic school fact: "capital of
     // australia", "how many chromosomes do humans have"), else said plainly
     if (!fromN && !fromW) { const nl = noteLines(o.search || q); if (nl) return nl; }
-    if (!fromN && !fromW) { const ow = await own(q, o, level).catch(e => { if (e && /^(nokey|key|cancelled|no-consent|blocked)$/.test(String(e.code || ""))) throw e; return null; }); if (ow) return ow;
+    if (!fromN && !fromW) { const ow = await own(qAsk, o, level).catch(e => { if (e && /^(nokey|key|cancelled|no-consent|blocked)$/.test(String(e.code || ""))) throw e; return null; }); if (ow) return ow;
       return {answer: notes ? "I couldn't find a clear answer to that in your notes or on the web, and I'm not sure enough to answer from memory." : "I couldn't find a clear answer to that on the web, your notes don't cover it, and I'm not sure enough to answer from memory.", sources: [], found: false}; }
     const clean = a => String(a || "").trim().replace(/(?<=[.!?])\s+I (couldn't|could not|can't) find [^.]*(notes|web|sources)[^.]*\.?\s*$/i, "").replace(/^(your notes say(,| that)?|according to (your notes|wikipedia)(,)?)\s*/i, m => m);
     const webName = [...new Set(web.map(x => x.src || "Wikipedia"))].slice(0, 2).join(" and ") || "the web";
@@ -85620,6 +85635,29 @@ Examples:
     const key = items.map((x, k) => `${letters[k]} = ${x}`).join(", ");
     return sent ? `Try this: "${sent}"\n${key}.` : `Try the letters ${letters.join("")}: ${key}. Make up a silly sentence with those first letters; the sillier it is, the better it sticks.`;
   }
+  /* A message that only asks for the last answer another way, in any words: every word is about how to answer (longer, fuller,
+     simpler, shorter, an example, steps) or filler ("can you", "please", "the", "version"), and at least one says which. Gives
+     [message, the kind] like the fixed phrases above, so the last question is asked again that way; null for anything with a topic
+     of its own ("explain meiosis in more detail" is a new question, answered as it is) */
+  const STYLE_SIGNAL = {detail: /^(more|detail|detailed|details|longer|long|full|fuller|complete|whole|thorough|thoroughly|depth|deeper|in-depth|indepth|expand|elaborate|further|extended|everything|bigger|lengthier|continue|keep|proper|properly|fully)$/,
+    simpler: /^(simpler|simple|simply|easier|easy|basic|basically|plain|eli5|kid|child|dumb|dumber|layman|laymans|layman's)$/,
+    shorter: /^(shorter|short|brief|briefly|briefer|summary|summarize|summarise|tldr|tl;dr|quick|quicker|concise|condensed|less)$/,
+    example: /^(example|examples|analogy|analogies|instance)$/,
+    steps: /^(steps|step|bullet|bullets|bulleted|list|points|numbered|outline|breakdown|break)$/};
+  const STYLE_FILL = /^(am|ten|a|an|the|it|its|it's|that|this|those|these|one|me|you|u|i|i'd|i'm|im|we|can|could|would|will|please|pls|plz|give|make|write|do|go|be|get|say|tell|show|try|put|explain|explanation|explaining|describe|answer|response|reply|version|again|now|instead|then|so|ok|okay|and|but|actually|really|very|super|way|much|lot|bit|little|lil|some|into|in|of|on|with|to|for|by|as|than|like|want|need|prefer|wanted|mode|form|format|words|terms|english|sentences|sentence|paragraph|paragraphs|level|five|5|year|old|going|still|too|just|maybe|possibly|kinda|sort|kind|style|thanks|thank|please?|is|was|are|more?|what|how|why|well|better|clearer|clear|harder|advanced|technical|in-depth|detail)$/;
+  function styleAsk(q){
+    const ws = String(q || "").toLowerCase().replace(/[?!.,]+/g, " ").match(/[a-z0-9;'-]+/g) || [];
+    if (!ws.length || ws.length > 14) return null;
+    let kind = /\blike (?:i'?m|im|i am) (?:\d{1,2}|five|ten|a kid|a child)\b/.test(ws.join(" ")) ? "simpler" : "";
+    for (const w of ws) {
+      const k = Object.keys(STYLE_SIGNAL).find(x => STYLE_SIGNAL[x].test(w));
+      if (k) { if (!kind || kind === "detail") kind = k; continue; }
+      if (!STYLE_FILL.test(w)) return null;
+    }
+    // ("why?" and "how so?" have their own handling; one bare filler word isn't a request)
+    if (!kind) return null;
+    return [q, {detail: "more detail", simpler: "simpler", shorter: "shorter", example: "example", steps: "step by step"}[kind]];
+  }
   function chatQuiz(q, last){
     const w = String(q || "").toLowerCase().trim(), Z = last && last.a && last.a.quiz;
     const ask = (z, pre) => ({answer: `${pre ? pre + "\n\n" : ""}Question ${z.i + 1} of ${z.items.length}: ${z.items[z.i].q}`, sources: [z.name ? `Quiz: ${clip(z.name, 34)}` : "Quiz"], followUps: [], actions: [], quiz: z});
@@ -86727,9 +86765,12 @@ ANSWERING
       // "I meant all my courses", "no, for BIOS 230": the earlier question again, with what they meant (no AI step needed to see that)
       const fix = !att.length ? /^\s*(?:no[,.!]?\s+)?(?:i (?:meant|mean)|what i meant was|i was asking about|i'?m asking about|not that[,.]?\s*)\s+(.{2,120}?)[.!?]*\s*$/i.exec(q) : null;
       // "be more detailed", "simpler", "give me an example", "tell me more", "why?": the last question again, answered that way
-      const more = !fix && !att.length ? /^\s*(?:(?:can|could) you\s+|please\s+)?((?:be )?more detail(?:ed|s)?|go (?:into )?more (?:detail|depth)|in more detail|more depth|elaborate|expand(?: on (?:that|it))?|explain (?:that |it )?(?:more|further|better|again|simpler|more simply)|tell me more|say more|keep going|go on|continue|simpler|more simply|(?:make it |explain it )?simpler|dumb it down|(?:give (?:me )?)?an? (?:example|analogy)|shorter|(?:make it )?shorter|in short|tl;?dr|summari[sz]e (?:that|it)|why\??|how so\??|what do you mean\??)\s*(?:please)?[.!?]*\s*$/i.exec(q) : null;
-      const prevQ0 = fix || more ? (x => x ? (x.ask || x.q) : "")((c.msgs || []).filter(x => x.q && x.a).slice(-1)[0]).replace(/^(Explain in detail|Explain simply|In two or three sentences|Give an example of):\s*/i, "") : "";
-      const qFix = fix && prevQ0 ? `${prevQ0.replace(/[?!.]+\s*$/, "")} (${fix[1]})?` : more && prevQ0 ? `${/simpl|dumb/i.test(more[1]) ? "Explain simply: " : /short|tl|summar|in short/i.test(more[1]) ? "In two or three sentences: " : /example|analogy/i.test(more[1]) ? "Give an example of: " : "Explain in detail: "}${prevQ0.replace(/[?!.]+\s*$/, "")}` : "";
+      const more0 = !fix && !att.length ? /^\s*(?:(?:can|could) you\s+|please\s+)?((?:be )?more detail(?:ed|s)?|go (?:into )?more (?:detail|depth)|in more detail|more depth|elaborate|expand(?: on (?:that|it))?|explain (?:that |it )?(?:more|further|better|again|simpler|more simply)|tell me more|say more|keep going|go on|continue|simpler|more simply|(?:make it |explain it )?simpler|dumb it down|(?:give (?:me )?)?an? (?:example|analogy)|shorter|(?:make it )?shorter|in short|tl;?dr|summari[sz]e (?:that|it)|why\??|how so\??|what do you mean\??)\s*(?:please)?[.!?]*\s*$/i.exec(q) : null;
+      // any short message that only asks for the last answer another way ("a more detailed explanation", "give the full long detailed
+      // version", "can you make it way simpler", "bullet points please", "shorter"), however it's worded: no topic words of its own
+      const more = more0 || (!fix && !att.length ? styleAsk(q) : null);
+      const prevQ0 = fix || more ? (x => x ? (x.ask || x.q) : "")((c.msgs || []).filter(x => x.q && x.a).slice(-1)[0]).replace(/^(Explain in detail|Explain simply|In two or three sentences|Give an example of|Explain step by step):\s*/i, "") : "";
+      const qFix = fix && prevQ0 ? `${prevQ0.replace(/[?!.]+\s*$/, "")} (${fix[1]})?` : more && prevQ0 ? `${/simpl|dumb/i.test(more[1]) ? "Explain simply: " : /short|tl|summar|in short/i.test(more[1]) ? "In two or three sentences: " : /example|analogy/i.test(more[1]) ? "Give an example of: " : /step|bullet|list|points/i.test(more[1]) ? "Explain step by step: " : "Explain in detail: "}${prevQ0.replace(/[?!.]+\s*$/, "")}` : "";
       // Follow-ups, read against the last turn (no AI step, so they stay quick; a message that stands on its own is left alone):
       // an answer to what it just asked ("Conclusions" after "What should the deck be called?"), more on the map it just made,
       // and "it", "that", "what about X?", "why?" about the subject it just answered
@@ -86743,7 +86784,7 @@ ANSWERING
       const ownReq = q.split(/\s+/).length > 3 && /\b(is now|are now|moved? (it|to|the)|push(ed)? (it|back|to)|rename|delete|remove|add (a|an|the)|set (it|the)|change (it|the)|instead of)\b/i.test(q);
       const slot = !att.length && last && last.a.awaiting && !NEWREQ.test(q) && !ownReq && q.split(/\s+/).length <= 14 ? last.a.awaiting : null;
       const mapMore = !att.length && last && last.a.mapOpen && /\b(more|detail(ed|s)?|bigger|expand|add (more|ideas|to it)|fill (it )?out|flesh|deeper|elaborate)\b/i.test(q) && q.split(/\s+/).length <= 12 && !/\b(new|another)\s+map\b/i.test(q);
-      const topicOf = x => String(x || "").replace(/^(explain in detail|explain simply|in two or three sentences|give an example of|why):\s*/i, "").replace(/^\s*(?:please\s+)?(?:can you\s+)?(?:explain|describe|define|tell me about|what(?:'s| is| are| was| were)|whats|who(?:'s| is| was| were)|how (?:does|do|did|is|are)|why (?:does|do|did|is|are)|what causes|what happened (?:in|at|to))\s+(?:to me\s+)?(?:the\s+|a\s+|an\s+)?/i, "").replace(/\s+(?:to me|work|works|mean|happen|happened)\s*[?!.]*\s*$/i, "").replace(/[?!.]+\s*$/, "").trim();
+      const topicOf = x => String(x || "").replace(/^(explain in detail|explain simply|in two or three sentences|give an example of|explain step by step|why):\s*/i, "").replace(/^\s*(?:please\s+)?(?:can you\s+)?(?:explain|describe|define|tell me about|what(?:'s| is| are| was| were)|whats|who(?:'s| is| was| were)|how (?:does|do|did|is|are)|why (?:does|do|did|is|are)|what causes|what happened (?:in|at|to))\s+(?:to me\s+)?(?:the\s+|a\s+|an\s+)?/i, "").replace(/\s+(?:to me|work|works|mean|happen|happened)\s*[?!.]*\s*$/i, "").replace(/[?!.]+\s*$/, "").trim();
       let qRef = "";
       if (!fix && !more && !slot && !mapMore && !att.length && last && !(last.a.actions || []).length && !last.a.mapOpen && !(last.a.changes || []).length && !(window.SBTRUTH && SBTRUTH.facts && (() => { try { return SBTRUTH.facts(last.ask || last.q); } catch (e) { return null; } })())) {
         const lq = String(last.ask || last.q), tp = topicOf(lq), short = q.split(/\s+/).length <= 12;
