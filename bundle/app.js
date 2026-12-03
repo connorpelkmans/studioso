@@ -6912,6 +6912,12 @@ const AI_LEVELS = [
   {id: "8", name: "Studyboard AI Free 8GB", where: "Free, runs on your laptop. Needs 8 GB of memory or more.", pct: 60, cats: [69, 49, 84, 63, 61, 34]},
   {id: "16", name: "Studyboard AI Free 16GB", where: "Free, runs on your laptop. Needs 16 GB of memory or more.", pct: 75, cats: [77, 66, 96, 72, 72, 66]},
   {id: "pro", name: "Studyboard AI Pro", where: "With Pro, on any device. Runs on Claude in the cloud.", pct: 99, cats: [100, 100, 100, 100, 100, 98]}];
+/* Phones (and the iPhone and iPad app) don't run the laptop models: their one free level is Apple Intelligence, the on-device model
+   behind Siri, in the Studyboard app. It sits between the laptop ones (~65%); it hasn't been through the chat test by kind of
+   question yet, so it has no cats */
+const AI_LEVEL_PHONE = {id: "free", name: "Studyboard AI Free", pct: 65};
+const aiOnPhone = () => (typeof DEVAI !== "undefined" && DEVAI.kind === "apple") || (typeof devPhone === "function" && devPhone());
+const aiLevels = () => aiOnPhone() ? [Object.assign({}, AI_LEVEL_PHONE, {where: typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "Free, runs on your phone with Apple Intelligence, the AI behind Siri." : "Free in the Studyboard iPhone app, with Apple Intelligence, the AI behind Siri."}), AI_LEVELS[2]] : AI_LEVELS;
 // the 8GB level's model on this browser: Chrome's or Edge's own built-in AI, otherwise Google's Gemma 4 E2B
 function aiLevel8Model(){
   const ua = navigator.userAgent || "", edge = typeof devBrowser === "function" && devBrowser() === "Edge";
@@ -6924,7 +6930,7 @@ function aiLevel8Model(){
 // marked as what they used
 function aiTiersCard(o){
   o = o || {};
-  const c = aiCfg(), now = o.trial ? (o.mine ? "pro" : "") : c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
+  const c = aiCfg(), now = o.trial ? (o.mine ? "pro" : "") : c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "free" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
   const fact = (h, t) => `<div class="ai-tier-fact"><b>${h}</b><span>${t}</span></div>`;
   const PRIVATE = fact("Private", "It runs entirely on your laptop. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.");
   const hasPro = (typeof aiProAvail === "function" && aiProAvail()) || (typeof aiProUser === "function" && aiProUser());
@@ -6934,6 +6940,10 @@ function aiTiersCard(o){
     const cats = t.cats && t.cats.length === AI_CATS.length ? `<div class="ai-tier-cats">${AI_CATS.map((n, i) => `<div class="ai-tier-cat"><span>${n}</span><span class="ai-tier-bar sm" role="img" aria-label="${t.cats[i]}%"><i style="width:${t.cats[i]}%"></i></span><b>${t.cats[i]}%</b></div>`).join("")}</div>`
       : `<span class="ai-tier-soon">Results for each kind of question are coming soon.</span>`;
     const byCat = `<div class="ai-tier-fact"><b>By Kind of Question</b>${cats}<span class="ai-tier-src">${esc(AI_TEST_NOTE)}</span></div>`;
+    if (t.id === "free") return (naFree ? fact("On This Device", esc(typeof devAppleWhy === "function" && devAppleWhy() || "It runs in the Studyboard app on an iPhone with Apple Intelligence.") + " Studyboard AI Pro works on any device.") : "")
+      + fact("Model", "Apple Intelligence, the on-device AI behind Siri. It's built into the iPhone, so there's nothing to download.")
+      + fact("Private", "It runs entirely on your phone. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.")
+      + (naFree && typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "" : fact("Setup", "Turn on Apple Intelligence in the iPhone's Settings, under Apple Intelligence &amp; Siri. It needs an iPhone 15 Pro or newer on iOS 26 or later.")) + byCat;
     if (t.id === "8") return fact("Model", `${esc(aiLevel8Model())}. Chrome uses its built-in AI, Edge uses its own, and other browsers use Google's Gemma 4 E2B.`) + PRIVATE
       + fact("Setup", "Nothing to set up in Chrome or Edge, which download their own AI. Gemma 4 E2B is a one-time download of about 2.8 GB, then it also works offline.") + byCat;
     if (t.id === "16") return (na16 ? fact("On This Device", esc(DEVAI.e4bNoWhy || "This device can't run it.") + (DEVAI.e4bNoKind === "mobile" ? " Studyboard AI Pro works on any device." : " The 8GB AI may run here instead, and Studyboard AI Pro works on any device.")) : "") + fact("Model", "Google's Gemma 4 E4B, a stronger model for laptops with more memory.") + PRIVATE
@@ -6947,9 +6957,11 @@ function aiTiersCard(o){
   // the 16GB AI on a device that certainly can't run it (01-ai-device.js e4bCantHere: never guessed, so a computer that could run it
   // is never marked); the reason goes in its details
   const na16 = typeof DEVAI !== "undefined" && DEVAI.e4bNo === true && now !== "16";
+  // the phone's free level when Apple Intelligence can't run here (a phone's browser, or it's off or unsupported on this iPhone)
+  const naFree = now !== "free" && !(typeof DEVAI !== "undefined" && DEVAI.kind === "apple" && ["available", "downloading"].includes(DEVAI.status));
   const hid = o.trial ? "aiTiersEndH" : "aiTiersH";
   return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">How Much Each AI Can Answer</p>
-    ${AI_LEVELS.map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "16" && na16) || t.id === now ? `<span class="ai-tier-tags">${t.id === "16" && na16 ? `<span class="ai-tier-na">Unavailable on Your Device</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}<span class="ai-tier-pct">~${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "16" && na16) || (t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${(t.id === "16" && na16) || (t.id === "free" && naFree) ? `<span class="ai-tier-na">${t.id === "free" && !(typeof DEVAI !== "undefined" && DEVAI.kind === "apple") ? "In the iPhone App" : "Unavailable on Your Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}<span class="ai-tier-pct">~${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
       <div class="ai-tier-bar" role="img" aria-label="About ${t.pct}% of common student questions"><i style="width:${t.pct}%"></i></div><span class="mini ai-tier-where">${t.where}</span></summary>
       <div class="ai-tier-more">${more(t)}</div></details>`).join("")}
     <p class="mini ai-tiers-foot">Share of common student questions each one answers correctly. Tap one for more.</p></div>`;
@@ -7037,8 +7049,8 @@ function aiSetupSheet(fromFeature, opts){
         <div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small primary" data-act="web-ai-get">Download Free AI</button><span class="mini" id="webAiMsg" aria-live="polite"></span></div></div>` : ""}
       ${!pro && DEVAI.kind === "chrome" && DEVAI.why && !devNoneShow() ? `<p class="mini ai-device-why" style="margin:0">${esc(keyTxt(devWhyText()))}</p>` : ""}
       ${!pro && c.provider !== "device" && !c.key && devNoneShow() ? `<p class="mini ai-device-why" style="margin:0">${esc(keyTxt(devNoneText()))}</p>` : ""}
-      ${!pro && c.provider !== "device" && DEVAI.kind === "apple" && DEVAI.reason === "notEnabled" ? `<p class="mini ai-device-off" style="margin:0"><b>Free AI with no setup:</b> turn on Apple Intelligence in the iPhone's Settings, and Studyboard can use it right on your phone, with nothing sent anywhere.</p>` : ""}
-      ${!pro && !gemOk && c.provider !== "device" && !(DEVAI.e4b && DEVAI.e4b !== "") ? `<p class="mini" style="margin:0">Studyboard's free AI runs on your own computer where it can (Chrome's built-in AI or Google's Gemma). Studyboard AI Pro comes with Pro and works everywhere.</p>` : ""}
+      ${!pro && c.provider !== "device" && DEVAI.kind === "apple" && devAppleWhy() ? `<p class="mini ai-device-off" style="margin:0"><b>Free AI with no setup:</b> ${esc(devAppleWhy())}</p>` : ""}
+      ${!pro && !gemOk && c.provider !== "device" && !(DEVAI.e4b && DEVAI.e4b !== "") && !aiOnPhone() ? `<p class="mini" style="margin:0">Studyboard's free AI runs on your own computer where it can (Chrome's built-in AI or Google's Gemma). Studyboard AI Pro comes with Pro and works everywhere.</p>` : ""}
       ${!pro && !gemOk && !inPreview() && !(typeof sbUser !== "undefined" && sbUser) ? `<div class="ai-disclaimer ai-signin" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><p class="mini" style="margin:0;flex:1;min-width:12rem"><b>Want AI with a free key?</b> Sign in to your free Studyboard account first. Free keys are for students 18 and older, and your account is how Studyboard checks.</p><button type="button" class="btn small primary" data-act="${SB_HOSTED ? "sb-signin" : "sb-connect"}">${SB_HOSTED ? "Sign In" : "Set Up Sync"}</button></div>` : ""}
       ${pro || !gemOk ? "" : `<details class="ai-gem-adv" ${c.keys.gemini || c.provider !== "device" ? "open" : ""}><summary>Use Your Own Gemini API Key (Advanced)</summary><div class="ai-paid-body">
       <p class="mini ai-disclaimer ai-gem-18" style="margin:0"><b>You must be 18 or older to use a Gemini API key.</b> It's your own agreement with Google, under the <a href="${GEMINI_TERMS}" target="_blank" rel="noopener noreferrer">Gemini API Terms of Service</a>, and what you send goes to Google.</p>
@@ -7561,7 +7573,7 @@ const devOpts = img => ({expectedInputs: [{type: "text", languages: devLangs()}]
 // Edge has the same built-in AI interface as Chrome (with Microsoft's own model): it's named as Edge's
 const devBrowser = () => { try { const b = navigator.userAgentData && navigator.userAgentData.brands; if (b && b.some(x => /Microsoft Edge/i.test(x.brand))) return "Edge"; } catch (e) {} return /\bEdg\//.test(navigator.userAgent || "") ? "Edge" : "Chrome"; };
 // the exact model, for AI Features ("which AI am I using?")
-const devModel = () => DEVAI.kind === "litert" ? "Google's Gemma 4 E4B" : DEVAI.kind === "webllm" ? (/gemma-4-E2B/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 4 E2B" : /gemma3-1b/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 3 1B" : "Google's Gemma") : DEVAI.kind === "apple" ? "Apple's on-device model" : DEVAI.kind ? (devBrowser() === "Edge" ? "Microsoft's Phi-4-mini" : "Google's Gemini Nano") : "";
+const devModel = () => DEVAI.kind === "litert" ? "Google's Gemma 4 E4B" : DEVAI.kind === "webllm" ? (/gemma-4-E2B/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 4 E2B" : /gemma3-1b/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 3 1B" : "Google's Gemma") : DEVAI.kind === "apple" ? "Apple Intelligence, the on-device AI behind Siri" : DEVAI.kind ? (devBrowser() === "Edge" ? "Microsoft's Phi-4-mini" : "Google's Gemini Nano") : "";
 // the name students see: Studyboard AI Free 16GB (Gemma 4 E4B), Studyboard AI Free 8GB (Chrome's or Edge's built-in AI, or Gemma 4 E2B),
 // Studyboard AI Lite (Gemma 3 1B, for less memory), Apple Intelligence in the iPhone app
 const devTier = () => DEVAI.kind === "litert" ? "16" : DEVAI.kind === "webllm" && /gemma3-1b/i.test((DEVAI.web || {}).id || "") ? "lite" : DEVAI.kind && DEVAI.kind !== "apple" ? "8" : "";
@@ -7577,8 +7589,11 @@ let devPluginReg = null;
 function devNative(){
   try {
     const C = window.Capacitor; if (!C || !(C.isNativePlatform && C.isNativePlatform())) return null;
-    if (C.isPluginAvailable && !C.isPluginAvailable("StudyboardOnDeviceAI")) return null;
     if (C.Plugins && C.Plugins.StudyboardOnDeviceAI) return C.Plugins.StudyboardOnDeviceAI;
+    // Capacitor lists a plugin connected after the page started (MainViewController's own registration) as missing, though it
+    // answers: on iOS it's asked anyway, and devProbe finds out if it really isn't in the app (an "unimplemented" error)
+    const ios = (C.getPlatform && C.getPlatform()) === "ios";
+    if (!ios && C.isPluginAvailable && !C.isPluginAvailable("StudyboardOnDeviceAI")) return null;
     if (!devPluginReg && typeof C.registerPlugin === "function") devPluginReg = C.registerPlugin("StudyboardOnDeviceAI");
     return devPluginReg;
   } catch (e) { return null; }
@@ -7596,7 +7611,10 @@ async function devProbe(){
       if (!e4bOff && devLs.get(E4B_FAIL) !== "1" && await e4bFits() && await e4bReadyNow(false)) return;
       const N = devNative();
       if (N) {
-        const r = await N.availability();
+        let r;
+        try { r = await Promise.race([N.availability(), new Promise((_, no) => setTimeout(() => no({code: "TIMEOUT"}), 8000))]); }
+        // not in this build of the app (its Swift file wasn't in the Xcode project), or no answer
+        catch (e) { r = {status: "unavailable", reason: e && e.code === "TIMEOUT" ? "noAnswer" : "missing"}; }
         DEVAI.kind = "apple"; DEVAI.status = r && r.status === "available" ? "available" : r && r.status === "downloading" ? "downloading" : "unavailable";
         DEVAI.images = !!(r && r.images); DEVAI.ctx = Number(r && r.contextSize) || 4096; DEVAI.reason = (r && r.reason) || "";
       } else if (typeof self !== "undefined" && "LanguageModel" in self && window.isSecureContext !== false) {
@@ -7788,6 +7806,19 @@ async function devReadParts(parts, {onStatus, signal, auto}){
     throw devUnreadable(r, "picture");
   }
   return out;
+}
+// Why Apple Intelligence isn't ready in the iPhone app, from the plugin's reason, for the student ("" when it is)
+function devAppleWhy(){
+  if (typeof DEVAI === "undefined" || DEVAI.kind !== "apple" || DEVAI.status === "available") return "";
+  if (DEVAI.status === "downloading") return "Apple Intelligence is still getting ready on this iPhone (it downloads after it's turned on). Keep the phone on Wi-Fi and charging, and Studyboard uses it as soon as it's ready.";
+  return ({
+    notEnabled: "Turn on Apple Intelligence in the iPhone's Settings, under Apple Intelligence & Siri, and Studyboard can use it right on your phone, with nothing sent anywhere.",
+    deviceNotEligible: "This iPhone can't run Apple Intelligence: it needs an iPhone 15 Pro or newer. Studyboard AI Pro works on any phone.",
+    language: "Apple Intelligence doesn't support this iPhone's language yet. Set the iPhone and Siri to a language it supports (like English) in Settings, under Apple Intelligence & Siri.",
+    os: "Apple Intelligence in Studyboard needs iOS 26 or later. Update the iPhone in Settings, General, Software Update.",
+    missing: "This version of the Studyboard app doesn't include Apple Intelligence yet. Update the app to use it.",
+    noAnswer: "Apple Intelligence didn't answer. Close and reopen Studyboard to try again."
+  })[DEVAI.reason] || "Apple Intelligence isn't available on this iPhone right now. Check that it's on in Settings, under Apple Intelligence & Siri.";
 }
 // No AI can run on this device here: why, and what would (said in AI Features, above the key choices)
 // Whether to say devNoneText: no AI can run here, and it's the phone or the browser (not Chrome's model) that's the reason
@@ -29622,7 +29653,7 @@ window.__sbPlanObj = () => PLAN;
       ["Autopilot study plans", I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')],
       ["Google and Outlook sync", I('<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/>')],
       ["Animated themes", I('<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>')]];
-    const lv = typeof AI_LEVELS !== "undefined" ? AI_LEVELS : [];
+    const lv = typeof aiLevels === "function" ? aiLevels() : typeof AI_LEVELS !== "undefined" ? AI_LEVELS : [];
     const bars = lv.length ? `<div class="te-bars" role="group" aria-label="How much each AI can answer">${lv.map(l => `<div class="te-bar${l.id === "pro" ? " pro" : ""}"><span class="te-bar-n"><span class="te-name">${esc(l.name)}</span>${l.id === "pro" && tasted ? `<i class="te-used">You used this</i>` : ""}</span><span class="te-bar-t" role="img" aria-label="About ${l.pct}%"><i style="width:${l.pct}%"></i></span><b>~${l.pct}%</b></div>`).join("")}<p class="te-bars-cap">Share of student questions each AI answers well</p></div>` : "";
     qodPop(`<div class="qod-eyebrow">Your Free Weeks</div><h2 id="qodT">Your Free Weeks of Pro Have Ended</h2>
       <p class="te-lead">${tasted ? `You've been using <b>Studyboard AI Pro</b>. With Pro, you get <b class="te-x">about ${x}× as much</b> every week.` : `Pro includes <b class="te-x">Studyboard AI Pro</b>, the AI that answers the most student questions.`}</p>

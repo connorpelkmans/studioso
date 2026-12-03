@@ -14,7 +14,7 @@ const devOpts = img => ({expectedInputs: [{type: "text", languages: devLangs()}]
 // Edge has the same built-in AI interface as Chrome (with Microsoft's own model): it's named as Edge's
 const devBrowser = () => { try { const b = navigator.userAgentData && navigator.userAgentData.brands; if (b && b.some(x => /Microsoft Edge/i.test(x.brand))) return "Edge"; } catch (e) {} return /\bEdg\//.test(navigator.userAgent || "") ? "Edge" : "Chrome"; };
 // the exact model, for AI Features ("which AI am I using?")
-const devModel = () => DEVAI.kind === "litert" ? "Google's Gemma 4 E4B" : DEVAI.kind === "webllm" ? (/gemma-4-E2B/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 4 E2B" : /gemma3-1b/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 3 1B" : "Google's Gemma") : DEVAI.kind === "apple" ? "Apple's on-device model" : DEVAI.kind ? (devBrowser() === "Edge" ? "Microsoft's Phi-4-mini" : "Google's Gemini Nano") : "";
+const devModel = () => DEVAI.kind === "litert" ? "Google's Gemma 4 E4B" : DEVAI.kind === "webllm" ? (/gemma-4-E2B/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 4 E2B" : /gemma3-1b/i.test((DEVAI.web || {}).id || "") ? "Google's Gemma 3 1B" : "Google's Gemma") : DEVAI.kind === "apple" ? "Apple Intelligence, the on-device AI behind Siri" : DEVAI.kind ? (devBrowser() === "Edge" ? "Microsoft's Phi-4-mini" : "Google's Gemini Nano") : "";
 // the name students see: Studyboard AI Free 16GB (Gemma 4 E4B), Studyboard AI Free 8GB (Chrome's or Edge's built-in AI, or Gemma 4 E2B),
 // Studyboard AI Lite (Gemma 3 1B, for less memory), Apple Intelligence in the iPhone app
 const devTier = () => DEVAI.kind === "litert" ? "16" : DEVAI.kind === "webllm" && /gemma3-1b/i.test((DEVAI.web || {}).id || "") ? "lite" : DEVAI.kind && DEVAI.kind !== "apple" ? "8" : "";
@@ -30,8 +30,11 @@ let devPluginReg = null;
 function devNative(){
   try {
     const C = window.Capacitor; if (!C || !(C.isNativePlatform && C.isNativePlatform())) return null;
-    if (C.isPluginAvailable && !C.isPluginAvailable("StudyboardOnDeviceAI")) return null;
     if (C.Plugins && C.Plugins.StudyboardOnDeviceAI) return C.Plugins.StudyboardOnDeviceAI;
+    // Capacitor lists a plugin connected after the page started (MainViewController's own registration) as missing, though it
+    // answers: on iOS it's asked anyway, and devProbe finds out if it really isn't in the app (an "unimplemented" error)
+    const ios = (C.getPlatform && C.getPlatform()) === "ios";
+    if (!ios && C.isPluginAvailable && !C.isPluginAvailable("StudyboardOnDeviceAI")) return null;
     if (!devPluginReg && typeof C.registerPlugin === "function") devPluginReg = C.registerPlugin("StudyboardOnDeviceAI");
     return devPluginReg;
   } catch (e) { return null; }
@@ -49,7 +52,10 @@ async function devProbe(){
       if (!e4bOff && devLs.get(E4B_FAIL) !== "1" && await e4bFits() && await e4bReadyNow(false)) return;
       const N = devNative();
       if (N) {
-        const r = await N.availability();
+        let r;
+        try { r = await Promise.race([N.availability(), new Promise((_, no) => setTimeout(() => no({code: "TIMEOUT"}), 8000))]); }
+        // not in this build of the app (its Swift file wasn't in the Xcode project), or no answer
+        catch (e) { r = {status: "unavailable", reason: e && e.code === "TIMEOUT" ? "noAnswer" : "missing"}; }
         DEVAI.kind = "apple"; DEVAI.status = r && r.status === "available" ? "available" : r && r.status === "downloading" ? "downloading" : "unavailable";
         DEVAI.images = !!(r && r.images); DEVAI.ctx = Number(r && r.contextSize) || 4096; DEVAI.reason = (r && r.reason) || "";
       } else if (typeof self !== "undefined" && "LanguageModel" in self && window.isSecureContext !== false) {
@@ -241,6 +247,19 @@ async function devReadParts(parts, {onStatus, signal, auto}){
     throw devUnreadable(r, "picture");
   }
   return out;
+}
+// Why Apple Intelligence isn't ready in the iPhone app, from the plugin's reason, for the student ("" when it is)
+function devAppleWhy(){
+  if (typeof DEVAI === "undefined" || DEVAI.kind !== "apple" || DEVAI.status === "available") return "";
+  if (DEVAI.status === "downloading") return "Apple Intelligence is still getting ready on this iPhone (it downloads after it's turned on). Keep the phone on Wi-Fi and charging, and Studyboard uses it as soon as it's ready.";
+  return ({
+    notEnabled: "Turn on Apple Intelligence in the iPhone's Settings, under Apple Intelligence & Siri, and Studyboard can use it right on your phone, with nothing sent anywhere.",
+    deviceNotEligible: "This iPhone can't run Apple Intelligence: it needs an iPhone 15 Pro or newer. Studyboard AI Pro works on any phone.",
+    language: "Apple Intelligence doesn't support this iPhone's language yet. Set the iPhone and Siri to a language it supports (like English) in Settings, under Apple Intelligence & Siri.",
+    os: "Apple Intelligence in Studyboard needs iOS 26 or later. Update the iPhone in Settings, General, Software Update.",
+    missing: "This version of the Studyboard app doesn't include Apple Intelligence yet. Update the app to use it.",
+    noAnswer: "Apple Intelligence didn't answer. Close and reopen Studyboard to try again."
+  })[DEVAI.reason] || "Apple Intelligence isn't available on this iPhone right now. Check that it's on in Settings, under Apple Intelligence & Siri.";
 }
 // No AI can run on this device here: why, and what would (said in AI Features, above the key choices)
 // Whether to say devNoneText: no AI can run here, and it's the phone or the browser (not Chrome's model) that's the reason
