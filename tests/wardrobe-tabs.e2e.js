@@ -1,5 +1,5 @@
 // node tests/wardrobe-tabs.e2e.js (Playwright + Chromium): the wardrobe shows one accessory group at a time behind tabs,
-// with Colors and Patterns above the tabs, on phone and desktop
+// with the colour and pattern of what's worn from a tab at the top of that tab, on phone and desktop
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const root = path.join(__dirname, "..");
@@ -24,17 +24,21 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await page.click('[data-act="cpt-tab"][data-id="wardrobe"]'); await page.waitForSelector(".cp-acc-tabs");
       const s = await page.evaluate(() => {
         const tabs = [...document.querySelectorAll(".cp-acc-tab")], vis = document.querySelectorAll(".cp-acc-panel:not([hidden])");
-        const col = document.querySelector(".cp-tints");
+        const col = document.querySelector(".cp-acc-panel:not([hidden]) .cp-tints"), allCust = [...document.querySelectorAll(".cp-acc-cust")].filter(x => x.offsetParent);
         const bar = document.querySelector(".cp-acc-tabs"), r = bar.getBoundingClientRect(), last = tabs[tabs.length - 1].getBoundingClientRect();
         return {tabs: tabs.length, vis: vis.length, sel: tabs.filter(t => t.getAttribute("aria-selected") === "true").length,
-          colorsAbove: !!col && !!(col.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING), fits: last.right <= r.right + 1};
+          colorsBelow: !!col && !!(bar.compareDocumentPosition(col) & Node.DOCUMENT_POSITION_FOLLOWING), names: allCust.map(x => [...x.querySelectorAll(".cp-tint-n")].map(n => n.textContent).join("+")), fits: last.right <= r.right + 1};
       });
       ok(s.tabs >= 4 && s.vis === 1 && s.sel === 1, `${w}px: ${s.tabs} category tabs, one panel shown at a time`);
-      ok(s.colorsAbove, `${w}px: Colors sits above the tabs`);
+      ok(s.colorsBelow && s.names.length === 1 && /Hat/.test(s.names[0]) && !/Scarf/.test(s.names[0]), `${w}px: under the tabs, the Hats tab shows only the hat's colour: ` + JSON.stringify(s.names));
       ok(s.fits, `${w}px: every tab fits without scrolling the tab row`);
       await page.click('.cp-acc-tab[data-acc-tab="2"]'); await page.waitForTimeout(200);
       const t2 = await page.evaluate(() => [document.querySelector('.cp-acc-tab[data-acc-tab="2"]').getAttribute("aria-selected"), document.querySelectorAll(".cp-acc-panel:not([hidden])").length, document.querySelector(".cp-acc-panel:not([hidden])").id]);
       ok(t2[0] === "true" && t2[1] === 1 && t2[2] === "cpap-2", `${w}px: tapping a tab switches to that group`);
+      const n2 = await page.evaluate(() => [...document.querySelectorAll(".cp-acc-panel:not([hidden]) .cp-acc-cust .cp-tint-n")].map(n => n.textContent));
+      ok(n2.length >= 1 && n2.every(t => /Scarf/.test(t)), `${w}px: the Neckwear tab shows only the scarf's colour and pattern: ` + n2.join(", "));
+      await page.click('.cp-acc-tab[data-acc-tab="1"]'); await page.waitForTimeout(200);
+      ok(await page.evaluate(() => !document.querySelector(".cp-acc-panel:not([hidden]) .cp-acc-cust")), `${w}px: a tab with nothing worn has no colour pickers`);
       ok(await page.locator('.cp-acc-off[data-act="comp-wear"]').count() === 1, `${w}px: Take Off All shows while wearing something`);
       ok(!errs.length, `${w}px: no page errors ` + errs.join(" | "));
       await ctx.close();

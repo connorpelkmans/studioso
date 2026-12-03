@@ -5629,7 +5629,11 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-acc-tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .cp-acc-tab-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
 .cp-acc-off{justify-self:end;align-self:flex-end;margin:-2px 2px 0 auto;display:block;font-size:.82rem}
+.cp-acc-panel{display:grid;gap:12px}
 .cp-acc-panel[hidden]{display:none}
+/* the colour (and pattern) of what's worn from this tab, above its items */
+.cp-acc-cust{display:grid;gap:8px;padding:10px 12px 12px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--ink) 3%,var(--surface))}
+.cp-acc-cust .fsec{margin:0}
 @media (max-width:639px){.cp-acc-tab{flex:1 1 auto;padding:0 8px;font-size:.82rem}.cp-acc-tab .mini{display:none}}
 .cpu .cp-rar{font-size:.72rem;padding:4px 10px;animation:cpu-up .5s ease-out .6s both}
 /* Legendary twinkles and the propeller's spin: still under reduced motion */
@@ -11841,7 +11845,7 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .btn.sbh-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
 .sbh-hero-p{font-weight:800}
 .sbh-build{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:20px;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));border-radius:22px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 11%,var(--surface)),var(--surface) 70%);color:var(--ink);text-align:left;font:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s}
-.sbh-build:hover{border-color:var(--accent);box-shadow:0 6px 18px rgba(14,42,86,.1)}
+@media (hover:hover){.sbh-build:hover{border-color:var(--accent);box-shadow:0 6px 18px rgba(14,42,86,.1)}}
 .sbh-build:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sbh-build b{font:800 1.2rem/1.2 var(--display)}
 .sbh-build > span:not(.sbh-build-pics){font-size:.88rem;color:var(--muted)}
@@ -11864,7 +11868,7 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .sbh-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(128px,1fr);gap:12px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
 .sbh-grid.sbh-wrap{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));overflow:visible}
 .sbh-tile{display:flex;flex-direction:column;gap:8px;min-width:0;padding:8px 8px 10px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:0 1px 2px rgba(14,42,86,.05);transition:border-color .15s,transform .15s,box-shadow .15s}
-.sbh-tile:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)}
+@media (hover:hover){.sbh-tile:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)}}
 .sbh-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sbh-tile.on{border:2px solid var(--accent);padding:7px}
 .sbh-meta{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
@@ -11898,7 +11902,7 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .sbh-now-l{display:flex;flex-wrap:wrap;gap:10px;flex:1 1 400px;min-width:0}
 .sbh-now-i{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border:1px solid transparent;border-radius:12px;background:var(--soft);min-width:0;color:var(--ink);font:inherit;text-align:left}
 button.sbh-now-i{cursor:pointer;transition:border-color .15s,background .15s}
-button.sbh-now-i:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--surface)}
+@media (hover:hover){button.sbh-now-i:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--surface)}}
 button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sbh-apart{color:var(--muted)}
 .sbh-apart s{white-space:nowrap}
@@ -12003,7 +12007,7 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .sheet.shop.sbh-on .ui-n{font:800 .72rem var(--display);padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--muted)}
 .sheet.shop.sbh-on .shop-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important;gap:12px!important}
 .sheet.shop.sbh-on :is(.shop-tile,.shop-pack,.ui-col){padding:10px!important;border:1px solid var(--line)!important;border-radius:16px!important;background:var(--surface)!important;box-shadow:0 1px 2px rgba(14,42,86,.05)!important;transition:border-color .15s,transform .15s,box-shadow .15s}
-.sheet.shop.sbh-on :is(.shop-tile,.ui-col):hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important;transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)!important}
+@media (hover:hover){.sheet.shop.sbh-on :is(.shop-tile,.ui-col):hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important;transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)!important}}
 .sheet.shop.sbh-on .shop-tile.on{border:2px solid var(--accent)!important;padding:9px!important}
 .sheet.shop.sbh-on .shop-tile > :is(.skin-prev,.cs-demo,.ns-demo):first-child,.sheet.shop.sbh-on .ui-col-prev{border-radius:11px;overflow:hidden}
 .sheet.shop.sbh-on .shop-tile .shop-name b,.sheet.shop.sbh-on .shop-pack .shop-name b{font:800 .95rem var(--display)}
@@ -12071,6 +12075,26 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .sbh-hero-acts{margin-top:4px!important}
 .sbh-build{padding:18px!important;gap:6px!important}
 .sbh-row{gap:8px!important}
+/* A theme preview fills its frame: nothing of the frame's own background shows as a thin line along an edge (a preview a
+   fraction of a pixel short of the frame left one under it, brightest on a phone) */
+.sheet.shop :is(.sbh-pic,.sbh-opt):has(> .skin-prev){background:transparent}
+/* On a touch screen a tapped tile doesn't stay lifted (a press shows it instead) */
+@media (hover:none){.sbh-tile:active,.sheet.shop.sbh-on :is(.shop-tile,.ui-col):active{transform:scale(.98)}}
+/* A sticker pack you have, tapped: its stickers in a panel over the bottom of the shop */
+.sheet.shop.sbh-on{position:relative}
+.sbh-stkpeek{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5;display:grid;gap:10px;justify-items:start;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink);box-shadow:0 18px 44px rgba(0,0,0,.35);animation:sbhPeek .22s cubic-bezier(.32,.72,0,1)}
+@keyframes sbhPeek{from{opacity:0;translate:0 16px}}
+@media (prefers-reduced-motion:reduce){.sbh-stkpeek{animation:none}}
+.sbh-stkpeek-h{display:flex;align-items:center;gap:8px;width:100%}
+.sbh-stkpeek-h b{font:800 1.05rem var(--display)}
+.sbh-stkpeek-h .mini{color:var(--muted)}
+.sbh-stkpeek-x{margin-left:auto}
+.sbh-stkpeek-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;width:100%;max-height:min(46vh,320px);overflow-y:auto;padding:8px;border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,var(--surface))}
+.sbh-stkpeek-c{display:grid;place-items:center;aspect-ratio:1}
+.sbh-stkpeek-c .stk-cell,.sbh-stkpeek-c > svg{width:100%;height:100%}
+.sbh-stkpeek-c svg{width:100%;height:100%;display:block}
+.sbh-stkpeek > .mini{margin:0;color:var(--muted)}
+@media (min-width:640px){.sbh-stkpeek{left:auto;width:380px}}
 /* ===== module: 99-settings.css ===== */
 /* Settings, rebuilt: each category is one page of headed groups (no tabs to hunt behind), each group one rounded card
    of rows split by hairlines, a compact page title instead of the banner, and a colour per category */

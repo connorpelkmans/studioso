@@ -80009,8 +80009,6 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       ${c ? `<label class="cp-name"><span>Name</span><span class="cp-name-row"><input type="text" id="cpName" maxlength="${NAME_MAX}" value="${esc(nameOf(c))}" aria-label="Companion name" data-noenter><button type="button" class="btn small" data-act="comp-rename">Save</button></span></label>` : ""}
       <h3 class="fsec cp-acc-h">Accessories ${SC() ? SC().pill() : ""}</h3>
       ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110)}</span><span class="mini cp-acc-prev-t">${ACC_PREV_REST}</span></div>` : ""}
-      ${wear.length ? `<h3 class="fsec">Colors</h3><div class="cp-tints">${wear.map(tintRow).join("")}</div>` : ""}
-      ${(pw => pw.length ? `<h3 class="fsec">Patterns${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>` : "")(wear.filter(id => PAT_PROPS.includes(id)))}
       ${(() => {
         // one tab per place it's worn (Hats, Eyewear, Neckwear, Chest), so you don't scroll past every hat to reach the scarves;
         // each tab's items are all in the page (only the chosen one shows), so switching is instant
@@ -80019,7 +80017,12 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         const wornIn = g => g.list.some(a => wear.includes(a.id));
         return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}${wornIn(g) ? '<i class="cp-acc-tab-dot" aria-hidden="true"></i>' : ""}<span class="mini">${g.list.filter(isEarned).length}/${g.list.length}</span></button>`).join("")}</div>
           ${wear.length ? `<button type="button" class="link-btn cp-acc-off" data-act="comp-wear" data-acc="" aria-pressed="false">Take Off All</button>` : ""}
-          ${groups.map(g => `<div class="cp-accs cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}>${g.list.map(accTile).join("")}</div>`).join("")}`;
+          ${groups.map(g => {
+            // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
+            const w = g.list.filter(a => wear.includes(a.id)).map(a => a.id), pw = w.filter(id => PAT_PROPS.includes(id));
+            const cust = w.length ? `<div class="cp-acc-cust"><h3 class="fsec">Color</h3><div class="cp-tints">${w.map(tintRow).join("")}</div>${pw.length ? `<h3 class="fsec">Pattern${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>` : ""}</div>` : "";
+            return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}>${cust}<div class="cp-accs">${g.list.map(accTile).join("")}</div></div>`;
+          }).join("")}`;
       })()}
       <p class="mini" style="margin:0">Wear one prop each on the head, face, neck and chest. A new one in the same spot swaps it. Buy them with Studyboard Credits, the gold coins you earn by studying. The rarer a thing is, the more it costs: Common ${PRICE.common}, Uncommon ${PRICE.uncommon}, Rare ${PRICE.rare}, Epic ${PRICE.exotic} and Legendary ${PRICE.legendary.toLocaleString()}. ${nGot} of ${ACC.length} are yours so far, and what you buy is yours to keep.</p>
       ${SC() && SC().proSpinHtml ? SC().proSpinHtml() : ""}
@@ -89470,13 +89473,46 @@ You can also DO things in Studyboard, but only when the student asks or what the
     band && band.querySelectorAll(".sbh-seg [data-id]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === "yours" ? VIEW === "yours" : VIEW !== "yours")));
     return sheet.querySelector(".sheet-body");
   }
+  // Makes the page a (shown) match b (new) with as few changes as possible: nodes that are the same are left alone
+  function shopMorph(a, b, kidsOnly){
+    if (a.nodeType === 1 && !kidsOnly) {
+      for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) { if (at.name === "class" || at.name === "style") continue; a.removeAttribute(at.name); }
+      for (const at of [...b.attributes]) {
+        let v = at.value;
+        // a preview's picture marked as drawn (20-scenes.js) stays marked
+        if (at.name === "class" && a.classList.contains("sp-in") && !/\bsp-in\b/.test(v)) v += " sp-in";
+        if (a.getAttribute(at.name) !== v) a.setAttribute(at.name, v);
+      }
+      if (!b.hasAttribute("class") && a.hasAttribute("class") && !a.classList.contains("sp-in")) a.removeAttribute("class");
+      if (!b.hasAttribute("style") && a.hasAttribute("style")) a.removeAttribute("style");
+      if (a.tagName === "INPUT" && a !== document.activeElement && a.value !== b.value) a.value = b.value;
+    }
+    const ac = [...a.childNodes], bc = [...b.childNodes];
+    for (let i = 0; i < bc.length; i++) {
+      const x = ac[i], y = bc[i];
+      if (!x) { a.appendChild(y); continue; }
+      if (x.nodeType === 3 && y.nodeType === 3) { if (x.data !== y.data) x.data = y.data; continue; }
+      if (x.nodeType === 1 && y.nodeType === 1 && x.tagName === y.tagName && (x.dataset.id || "") === (y.dataset.id || "") && !(x.tagName === "IMG" && x.getAttribute("src") && !y.getAttribute("src"))) { if (!x.isEqualNode(y)) shopMorph(x, y); continue; }
+      a.replaceChild(y, x);
+    }
+    for (let i = bc.length; i < ac.length; i++) if (ac[i].parentNode === a) a.removeChild(ac[i]);
+  }
   function draw(){
     const body = frame(); if (!body) return;
     const y = body.dataset.sbh === VIEW ? body.scrollTop : KEEP[VIEW] || 0;
     EAGER = y > 0;
     body.dataset.sbh = VIEW; body.dataset.uiTab = VIEW;
     body.classList.add("sbh-body");
-    body.innerHTML = VIEW === "yours" ? yoursHtml() : VIEW === "look" ? lookHtml() : VIEW === "maps" ? mapsHtml() : homeHtml();
+    const html = VIEW === "yours" ? yoursHtml() : VIEW === "look" ? lookHtml() : VIEW === "maps" ? mapsHtml() : homeHtml();
+    // The same page drawn again (a pick, a slot opened, something used): only what changed is touched, so the previews
+    // that stay the same aren't made again (their pictures would blank for a moment, and the page jumped)
+    if (body.dataset.sbhDrawn === VIEW && body.firstElementChild) {
+      const t = document.createElement("div"); t.innerHTML = html;
+      // rows already drawn further down stay drawn (not swapped back to an empty placeholder)
+      let w, n = 0; while ((w = t.querySelector("[data-wait]")) && n++ < 400) { const h = fillWait(w); if (h) w.outerHTML = h; else w.remove(); }
+      shopMorph(body, t, true);
+    } else body.innerHTML = html;
+    body.dataset.sbhDrawn = VIEW;
     lazyRows(body);
     body.scrollTop = y; requestAnimationFrame(() => { if (body.isConnected && Math.abs(body.scrollTop - y) > 2) body.scrollTop = y; });
     body.addEventListener("scroll", () => { KEEP[VIEW] = body.scrollTop; }, {passive: true});
@@ -89486,7 +89522,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
   }
   // Rows further down are drawn just before they scroll into view, or in a quiet moment, so the shop opens at once
   let rowIO = null;
-  function fillRow(el){ if (!el.isConnected || !el.dataset.wait) return; const w = el.dataset.wait; el.removeAttribute("data-wait"); const h = w[0] === "t" ? (([k, n]) => YT[k] ? ytiles(YT[k].kind, YT[k].ids, +n) : "")(w.slice(1).split(":")) : w[0] === "y" ? (YROWS[+w.slice(1)] || (() => ""))() : rowHtml(ROWS[+w]); if (h) el.outerHTML = h; else el.remove(); }
+  function fillRow(el, any){ if ((!any && !el.isConnected) || !el.dataset.wait) return; const w = el.dataset.wait; el.removeAttribute("data-wait"); const h = fillWait(el, w); if (h) el.outerHTML = h; else el.remove(); }
+  function fillWait(el, w){ w = w || el.dataset.wait; return w[0] === "t" ? (([k, n]) => YT[k] ? ytiles(YT[k].kind, YT[k].ids, +n) : "")(w.slice(1).split(":")) : w[0] === "y" ? (YROWS[+w.slice(1)] || (() => ""))() : rowHtml(ROWS[+w]); }
   function lazyRows(body){
     const waits = [...body.querySelectorAll("[data-wait]")]; if (!waits.length) return;
     if (rowIO) rowIO.disconnect();
@@ -89506,11 +89543,30 @@ You can also DO things in Studyboard, but only when the student asks or what the
   // A category page (See All): a way back to the Shop, with the page's name
   function dress(tab){
     const sheet = sheetOf(), body = frame(); if (!sheet || !body) return;
-    body.classList.remove("sbh-body"); delete body.dataset.sbh;
+    body.classList.remove("sbh-body"); delete body.dataset.sbh; delete body.dataset.sbhDrawn;
     if (body.querySelector(".sbh-back")) return;
     body.insertAdjacentHTML("afterbegin", `<div class="sbh-back"><button type="button" class="link-btn" data-act="sbh-go" data-id="home">‹ Shop</button><h3>${esc(NAMES[tab] || "")}</h3><span class="mini">${esc(SUBS[tab] || "")}</span></div>`);
   }
 
+  // The sticker pack peek: a panel over the bottom of the shop with the pack's stickers, closed with ✕, Escape or a tap outside
+  let PEEK = null;
+  function stkPeek(id, from){
+    const sheet = sheetOf(), old = sheet && sheet.querySelector(".sbh-stkpeek");
+    if (old) { old.remove(); if (PEEK && PEEK.from && PEEK.from.isConnected) try { PEEK.from.focus({preventScroll: true}); } catch (e) {} }
+    PEEK = null;
+    const p = id && STICKER_PACKS.find(x => x.id === id); if (!p || !sheet) return;
+    const ks = Object.keys(p.items), cell = k => window.SBUI && SBUI.stkCell ? SBUI.stkCell(k) : `<span class="stk-cell">${stickerSvg(k)}</span>`;
+    sheet.insertAdjacentHTML("beforeend", `<div class="sbh-stkpeek" role="dialog" aria-label="${esc(p.name)} stickers">
+      <div class="sbh-stkpeek-h"><b>${esc(p.name)}</b><span class="mini">${ks.length} stickers</span><button type="button" class="icon-btn sbh-stkpeek-x" data-act="sbh-stk-x" aria-label="Close">✕</button></div>
+      <div class="sbh-stkpeek-g">${ks.map(k => `<span class="sbh-stkpeek-c">${cell(k)}</span>`).join("")}</div>
+      <p class="mini">Drag them onto your sticky notes from the Stickers envelope beside your Notes board.</p>
+      <button type="button" class="btn small primary" data-act="sbh-stk-notes">Go to Notes</button></div>`);
+    PEEK = {id, from};
+    const x = sheet.querySelector(".sbh-stkpeek-x"); if (x) try { x.focus({preventScroll: true}); } catch (e) {}
+  }
+  document.addEventListener("pointerdown", e => { if (!PEEK) return; const pk = document.querySelector(".sbh-stkpeek"); if (!pk) { PEEK = null; return; } if (!pk.contains(e.target) && !(e.target.closest && e.target.closest('.sbh-tile.sbh-k-sticker'))) stkPeek(null); }, true);
+  dlg.addEventListener("keydown", e => { if (PEEK && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stkPeek(null); } }, true);
+  dlg.addEventListener("close", () => { PEEK = null; });
   const prev = styleShop;
   styleShop = function(tab){
     const open = dlg.open && !!dlg.querySelector(".sheet.shop, .sbc-sheet");
@@ -89522,7 +89578,11 @@ You can also DO things in Studyboard, but only when the student asks or what the
       // whole old shop again behind it, so switching is instant
       const sh = open && sheetOf();
       if (sh && sh.classList.contains("sbh-on") && tab) { ui.shopTab = t; if (t === "look" && !LOOK) startLook("", ""); try { draw(); } catch (e) { console.warn("shop home", e); } return; }
+      // a redraw of the open shop (after using or buying something) builds the sheet again for its header (the Bucks count),
+      // but keeps the page that's showing, so it's updated in place rather than drawn from nothing (no flicker or jump)
+      const keep = sh && sh.classList.contains("sbh-on") ? sh.querySelector(".sheet-body") : null, kTop = keep ? keep.scrollTop : 0;
       const r = prev.call(this, "notes");
+      if (keep) { const nb = sheetOf() && sheetOf().querySelector(".sheet-body"); if (nb && nb !== keep) { nb.replaceWith(keep); keep.scrollTop = kTop; } }
       ui.shopTab = t;
       if (t === "look" && !LOOK) startLook("", "");
       try { draw(); } catch (e) { console.warn("shop home", e); }
@@ -89537,6 +89597,11 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (!el || !el.dataset) return false;
     if (act === "sbh-go") { const id = el.dataset.id; if (id !== VIEW) KEEP[id] = 0; if (id === "look" && !LOOK) startLook("", ""); styleShop(id); return true; }
     if (act === "sbh-try") { startLook(el.dataset.kind, el.dataset.id); styleShop("look"); return true; }
+    // A sticker pack you have: a look at every sticker in it, over the shop (nothing else is drawn again). One you don't have
+    // opens its buy sheet, which shows them too.
+    if (act === "shop-use" && el.dataset.kind === "sticker" && el.closest(".sheet.shop.sbh-on") && owns("sticker", el.dataset.id)) { stkPeek(el.dataset.id, el); return true; }
+    if (act === "sbh-stk-x") { stkPeek(null); return true; }
+    if (act === "sbh-stk-notes") { stkPeek(null); if (dlg.open) dlg.close(); ui.tab = "notes"; try { ui.envOpen = true; localStorage.setItem("studyboard:env", "1"); } catch (e) {} render(); return true; }
     if (act === "sbh-slot") { OPEN = OPEN === el.dataset.id ? "" : el.dataset.id; draw(); return true; }
     if (act === "sbh-pick") { const s = el.dataset.slot, id = el.dataset.id; if (s === "skin") matchTo(id); else LOOK[s] = id; draw(); return true; }
     if (act === "sbh-dark") { LDARK = el.dataset.id === "1"; draw(); return true; }

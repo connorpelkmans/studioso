@@ -161,7 +161,11 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-acc-tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .cp-acc-tab-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
 .cp-acc-off{justify-self:end;align-self:flex-end;margin:-2px 2px 0 auto;display:block;font-size:.82rem}
+.cp-acc-panel{display:grid;gap:12px}
 .cp-acc-panel[hidden]{display:none}
+/* the colour (and pattern) of what's worn from this tab, above its items */
+.cp-acc-cust{display:grid;gap:8px;padding:10px 12px 12px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--ink) 3%,var(--surface))}
+.cp-acc-cust .fsec{margin:0}
 @media (max-width:639px){.cp-acc-tab{flex:1 1 auto;padding:0 8px;font-size:.82rem}.cp-acc-tab .mini{display:none}}
 .cpu .cp-rar{font-size:.72rem;padding:4px 10px;animation:cpu-up .5s ease-out .6s both}
 /* Legendary twinkles and the propeller's spin: still under reduced motion */
