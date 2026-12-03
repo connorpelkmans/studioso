@@ -4957,6 +4957,9 @@ function aiDefers(back){
   const rest = AI_DEFERS.reduce((x, r) => x.replace(new RegExp(r.source, "gi"), " "), t).replace(/\b(the|a|an|of|for|this|that|it|is|in|on|and|to|stage|step|part|section|notes?|slides?|material|respiration)\b/gi, " ");
   return (rest.match(/[\p{L}\p{N}]{3,}/gu) || []).length < 4;
 }
+const AI_VAGUE_FRONT = /^what (?:does|do|did) (?:the |these |this |your )?(?:notes?|text|material|passage|lecture|reading|slides?|document)\b/i;
+// a text's longer words cut to their first 5 letters, so "functions" and "functional" match
+const aiStems = t => [...new Set((String(t || "").toLowerCase().match(/[a-z]{4,}/g) || []).filter(w => !/^(that|this|with|from|they|their|them|which|what|where|when|into|also|than|then|have|does|about|cell's)$/.test(w)).map(w => w.slice(0, 5)))];
 function aiGateCards(list, opts){
   opts = opts || {}; const max = opts.max > 0 ? opts.max : 60, seen = [], keys = new Set(), out = [], dropped = {dup: 0, long: 0, empty: 0, copied: 0, vague: 0};
   (Array.isArray(list) ? list : []).forEach(c => {
@@ -4967,9 +4970,13 @@ function aiGateCards(list, opts){
     if (front.length > 300 || back.length > 700) { dropped.long++; return; }
     if (aiDefers(back)) { dropped.vague++; return; }
     if (aiCopied(front, opts.copy) || aiCopied(back, opts.copy)) { dropped.copied++; return; }
-    const key = ft.slice().sort().join(" ");
+    // "What does the notes state about life?": asks about the notes, not a fact
+    if (AI_VAGUE_FRONT.test(front)) { dropped.vague++; return; }
+    const key = ft.slice().sort().join(" "), bs = aiStems(back);
+    // "What is the nucleus?" and "What is the nucleus responsible for?" with the same answer reworded: one card, not two
+    if (ft.length && seen.some(x => x.ft.length && (ft.every(t => x.ft.includes(t)) || x.ft.every(t => ft.includes(t))) && aiJaccard(bs, x.bs) >= 0.5)) { dropped.dup++; return; }
     if (keys.has(key) || seen.some(x => aiJaccard(ft, x.ft) >= 0.8 || (x.back === back.toLowerCase() && aiJaccard(ft, x.ft) >= 0.3))) { dropped.dup++; return; }
-    keys.add(key); seen.push({ft, back: back.toLowerCase()});
+    keys.add(key); seen.push({ft, bs, back: back.toLowerCase()});
     const hint = aiTidyText(c.hint || "").slice(0, 300);
     out.push({front, back, source, hint, check: typeof c.check === "string" && c.check ? c.check : opts.corpus ? aiGroundNote(front + " " + back, opts.corpus) : ""});
   });
@@ -5847,7 +5854,7 @@ function aiKeyTerms(text, max){
   });
   return out.slice(0, max || 12);
 }
-const DEV_CARD_SYSTEM = "You make flashcards from a student's notes. Each card tests one fact from the notes. front: a short, specific question about that fact (at most 15 words) that names the term, theory or person it's about (\"What is the preconscious?\", not \"What information can be brought to mind?\"), never a vague one like 'What does the text say about X?'. Skip case-study details such as a patient's name or length of stay. back: only the answer, in one short sentence, in your own words. Every card is about a different fact: go through the notes in order and cover all of their facts. Use only facts that are in the notes.";
+const DEV_CARD_SYSTEM = "You make flashcards from a student's notes. Each card tests one fact from the notes. front: a short, specific question about that fact (at most 15 words) that names the term, theory or person it's about (\"What is the preconscious?\", not \"What information can be brought to mind?\"), never a vague one like 'What does the text say about X?'. Skip case-study details such as a patient's name or length of stay. back: only the answer, in one short sentence, in your own words, but keep the notes' key terms, names and numbers exactly as written (say 'ATP', not 'fuel'), so the answer is as specific as the notes. Every card is about a different fact: go through the notes in order and cover all of their facts. Use only facts that are in the notes.";
 const DEV_CARD_EXAMPLE = `
 
 Example. Notes: "Osmosis is the diffusion of water across a selectively permeable membrane. Water moves toward the side with the higher solute concentration. A red blood cell placed in a hypotonic solution gains water and can burst."
@@ -5917,7 +5924,7 @@ const DEV_FACTS_SCHEMA = {type: "OBJECT", properties: {facts: {type: "ARRAY", it
 const DEV_FACT_CARDS_SCHEMA = {type: "OBJECT", properties: {deckTitle: {type: "STRING", description: "Short name for these cards, 2 to 6 words"}, cards: {type: "ARRAY", items: {type: "OBJECT", properties: {
   n: {type: "INTEGER"}, front: {type: "STRING"}, back: {type: "STRING"}, hint: {type: "STRING", description: "A one-sentence nudge that helps recall the back without using its words"}}, required: ["n", "front", "back"]}}}, required: ["cards"]};
 const DEV_FACTS_SYSTEM = "You list the facts in a student's notes. Each fact is one short, complete sentence that makes sense on its own: name what it is about (never start with 'it' or 'this'). Include definitions, numbers, names, dates, causes and effects, steps, comparisons and examples. Keep the notes' order. Leave out filler such as titles, page numbers and 'in this lecture'. Use only what the notes say.";
-const DEV_FACT_CARDS_SYSTEM = "You turn facts into flashcards. For each numbered fact, write one card with the same number. front: a specific question that the fact answers, at most 15 words, that doesn't contain the answer. back: just the answer, short, in your own words. Example: fact \"Glycolysis takes place in the cytoplasm and does not need oxygen.\" gives front \"Where in the cell does glycolysis happen?\" and back \"In the cytoplasm (it doesn't need oxygen).\"";
+const DEV_FACT_CARDS_SYSTEM = "You turn facts into flashcards. For each numbered fact, write one card with the same number. front: a specific question that the fact answers, at most 15 words, that doesn't contain the answer. back: just the answer, short, in your own words, but keep the fact's key terms, names and numbers exactly as written (say 'ATP', not 'fuel'; 'holds the DNA', not 'manages the cell'), so the answer is as specific as the fact. Example: fact \"Glycolysis takes place in the cytoplasm and does not need oxygen.\" gives front \"Where in the cell does glycolysis happen?\" and back \"In the cytoplasm (it doesn't need oxygen).\"";
 // The facts in one part of the notes, checked against it, without repeats, spread across the part. Listed once per part and
 // shared by its cards and its quiz questions
 function aiDevFacts(x, o, cap){
@@ -6009,7 +6016,10 @@ async function aiCardsBySection(o){
     if (dev && i === 0) tell();
     if (dev && DEV_STEPS.facts && o.facts) { const f = await aiDevFactCards(x, o, corpus).catch(e => { if (e && (e.name === "AbortError" || e.code === "aborted")) throw e; return null; });
       if (f && f.cards.length >= Math.min(2, x.count)) { done++; made += f.cards.length; if (dev) tell(); else if (o.onStatus) o.onStatus(`Making flashcards: ${done} of ${n} parts done`); f.cards.forEach(c => { c.source = c.source || x.section.title.slice(0, 60); }); if (o.onCards) try { o.onCards(f.cards); } catch (e) {} return f; } }
-    const gate = r => { const list = (r.data.cards || []).filter(c => !dev || (c && aiBasisOk(c.basis, x.section.text)) || (unsup++, false)); return aiGateCards(list, {max: x.count + 2, corpus, copy: o.copy}); };
+    // on the device each card's basis is checked against the notes first, so the word-overlap test (which marks reworded but true
+    // cards "Mostly not in your material") is left out: only a number or name that isn't in the notes earns a Check mark
+    const devCheck = c => aiBasisOk(c.front + " " + c.back, x.section.text) || !/\d|(?<=[a-z,;:] )[A-Z]/.test(c.front + " " + c.back) ? "" : (aiGroundNote(c.front + " " + c.back, corpus) || "Check this against your material");
+    const gate = r => { const list = (r.data.cards || []).filter(c => !dev || (c && aiBasisOk(c.basis, x.section.text)) || (unsup++, false)); const g0 = aiGateCards(list, {max: x.count + 2, corpus: dev ? null : corpus, copy: o.copy}); if (dev) g0.cards.forEach(c => { c.check = devCheck(c); }); return g0; };
     let r = await ask(x, i), g = gate(r);
     if (g.cards.length < Math.ceil(x.count / 2) && x.count >= 2) { try { unsup = 0; const r2 = await ask(x, i, true), g2 = gate(r2); if (g2.cards.length > g.cards.length) { r = r2; g = g2; } } catch (e) {} }
     let cards = g.cards, checked = {fixed: 0, dropped: 0};

@@ -5,6 +5,18 @@ const block = src.slice(src.indexOf("/* AI-QUALITY-START"), src.indexOf("/* AI-Q
 const api = new Function(block + "; return {aiRepairJson, aiTidyText, aiGateCards, aiGateQuestions, aiGateSyllabus, aiCleanCites, aiCorpus, aiGroundNote, qaConfident, aiCopyIndex, aiCopied, aiCopiedCardsIndex, aiDropCopiedQs};")();
 let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok -", name); };
 
+t("vague 'what do the notes say' fronts and the same question reworded are dropped; different questions on one subject stay", () => {
+  const g = api.aiGateCards([
+    {front: "What is the cell?", back: "The basic unit of life."},
+    {front: "What is the nucleus?", back: "The organelle that directs the cell's functions."},
+    {front: "What does the notes state about life?", back: "Life relies on a cellular framework."},
+    {front: "What is the nucleus responsible for?", back: "It directs the cell's functional decisions."},
+    {front: "What do mitochondria make?", back: "ATP, the cell's energy."},
+    {front: "What are mitochondria?", back: "Organelles that make ATP through cellular respiration."},
+    {front: "Where are mitochondria found?", back: "In the cytoplasm of eukaryotic cells."}]);
+  assert.deepStrictEqual(g.cards.map(c => c.front), ["What is the cell?", "What is the nucleus?", "What do mitochondria make?", "What are mitochondria?", "Where are mitochondria found?"], JSON.stringify(g.cards.map(c => c.front)));
+  assert.strictEqual(g.dropped.vague, 1); assert.strictEqual(g.dropped.dup, 1);
+});
 t("repairs cut-off JSON, keeping complete cards", () => {
   const r = api.aiRepairJson('{"deckTitle":"Cells","cards":[{"front":"A","back":"a"},{"front":"B","back":"b"},{"front":"C","ba');
   assert.deepStrictEqual(r.cards.map(c => c.front), ["A", "B"]);
