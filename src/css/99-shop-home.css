@@ -54,9 +54,11 @@
 .sheet-body.sbh-body > *{min-width:0}
 .sbh-row.sbh-wait{min-height:170px}
 .sbh-tw{grid-column:1/-1;display:block;height:1px}
-.sbh-row-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
-.sbh-row-h h3{margin:0;font:800 1.15rem var(--display)}
-.sbh-row-h .link-btn{margin-left:auto;font-weight:800}
+/* Title with See All on the same line at the right, the description under the title */
+.sbh-row-h{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t a" "s s";align-items:baseline;gap:2px 12px}
+.sbh-row-h h3{grid-area:t;margin:0;font:800 1.15rem var(--display);min-width:0}
+.sbh-row-h > .mini{grid-area:s;margin:0}
+.sbh-row-h .link-btn{grid-area:a;margin:0;font-weight:800;white-space:nowrap}
 .sbh-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(128px,1fr);gap:12px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
 .sbh-grid.sbh-wrap{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));overflow:visible}
 .sbh-tile{display:flex;flex-direction:column;gap:8px;min-width:0;padding:8px 8px 10px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:0 1px 2px rgba(14,42,86,.05);transition:border-color .15s,transform .15s,box-shadow .15s}
