@@ -7630,6 +7630,13 @@ async function devProbe(){
         catch (e) { r = {status: "unavailable", reason: e && e.code === "TIMEOUT" ? "noAnswer" : "missing"}; }
         DEVAI.kind = "apple"; DEVAI.status = r && r.status === "available" ? "available" : r && r.status === "downloading" ? "downloading" : "unavailable";
         DEVAI.images = !!(r && r.images); DEVAI.ctx = Number(r && r.contextSize) || 4096; DEVAI.reason = (r && r.reason) || "";
+        // the plugin's own version (2: streaming, cancel, prewarm), the iOS it runs on, and Apple's cloud model when this build may use it
+        DEVAI.api = Number(r && r.api) || 1; DEVAI.os = Number(r && r.os) || 0;
+        const cl = r && r.cloud;
+        DEVAI.cloud = cl && cl.status === "available" ? {ctx: Number(cl.contextSize) || 32768, quota: cl.quota === "near" || cl.quota === "out" ? cl.quota : "ok"} : null;
+        // (the switch for the cloud model is read at most every 3 hours)
+        if (DEVAI.cloud && window.SBFLAGS && typeof SBFLAGS.refresh === "function") SBFLAGS.refresh().catch(() => {});
+        if (DEVAI.status === "available") devAppleWarm();
       } else if (typeof self !== "undefined" && "LanguageModel" in self && window.isSecureContext !== false) {
         DEVAI.kind = "chrome"; DEVAI.status = await self.LanguageModel.availability(devOpts(false));
         try { DEVAI.images = (await self.LanguageModel.availability(devOpts(true))) !== "unavailable"; } catch (e) { DEVAI.images = false; }
@@ -7645,7 +7652,8 @@ async function devProbe(){
   return DEVAI.probing;
 }
 devProbe().then(() => { if (DEVAI.kind !== "litert" && devLs.get(E4B_FAIL) !== "1") e4bCheck(); });
-document.addEventListener("visibilitychange", () => { if (!document.hidden && DEVAI.status && DEVAI.status !== "available") devProbe(); });
+// (in the iPhone app, every time it comes back: Apple Intelligence can have been turned on or off, and the cloud allowance moves)
+document.addEventListener("visibilitychange", () => { if (!document.hidden && DEVAI.status && (DEVAI.status !== "available" || DEVAI.kind === "apple")) devProbe(); });
 
 /* Why Chrome's built-in AI isn't ready, for the student. Chrome doesn't say why it reports the model missing, so Studyboard
    remembers when it was last ready on this device. Ready before and missing now is almost always Chrome freeing disk space (it
@@ -7768,7 +7776,7 @@ async function devRun({system, parts, schema, maxTokens, temperature, signal, se
   parts = parts.map(p => p && typeof p.text === "string" ? {text: p.text} : p);
   const sys = String(system || "") + DEV_TAIL, json = toJsonSchema(schema || {type: "OBJECT"});
   const out = Math.min(Number(maxTokens) || 1500, 1800);
-  if (DEVAI.kind === "apple") return devApple({sys, parts, json: devOrdered(json), out, temperature, signal, auto});
+  if (DEVAI.kind === "apple") return devApple({sys, parts, json: devOrdered(json), out, temperature, signal, auto, onPartial});
   if (DEVAI.kind === "litert") {
     try { return await devLite({sys, parts, json, out: Math.min(Number(maxTokens) || 1500, 2000), temperature, signal, onStatus, onPartial}); }
     catch (e) {
@@ -7780,7 +7788,7 @@ async function devRun({system, parts, schema, maxTokens, temperature, signal, se
       try { toast(DEVAI.status === "available" && DEVAI.kind !== "litert" ? "Studyboard's stronger on-device AI (Gemma 4 E4B) didn't respond, so for now it's using " + (DEVAI.kind === "webllm" ? "its smaller on-device AI (" + devModel().replace(/^Google's /, "") + ")" : devLabel()) + ". It'll try the stronger one again next time you open Studyboard."
         : "Studyboard's stronger on-device AI (Gemma 4 E4B) didn't respond on this computer. It'll try again next time you open Studyboard."); } catch (x) {}
       if (DEVAI.status !== "available" || DEVAI.kind === "litert") throw e;
-      if (DEVAI.kind === "apple") return devApple({sys, parts, json: devOrdered(json), out, temperature, signal, auto});
+      if (DEVAI.kind === "apple") return devApple({sys, parts, json: devOrdered(json), out, temperature, signal, auto, onPartial});
       if (DEVAI.kind === "webllm") return devWeb({sys, parts, json, out, temperature, signal, onStatus, auto});
       return devChrome({sys, parts, json, out, signal, onStatus, onPartial, auto, pics: pics.length > 0});
     }
@@ -8543,29 +8551,79 @@ async function devChrome({sys, parts, json, out, signal, onStatus, onPartial, au
     }
   } finally { try { s.destroy(); } catch (e) {} }
 }
-async function devApple({sys, parts, json, out, temperature, signal, auto}){
+/* Apple Intelligence in the iPhone app (ios-wrapper/native/StudyboardOnDeviceAI.swift). How it's used, as Apple's model works best:
+   - one complete request at a time on a fresh session, with the instructions kept short and the answer guided by the schema
+     (the model can only write that shape), so nothing has to be parsed back out of loose text;
+   - the model loaded ahead of the first question (prewarm) whenever the app is open, so the first answer starts at once;
+   - the answer streamed as it's written (plugin version 2), so a chat shows the reply growing instead of a long wait;
+   - pictures seen by the model itself on iOS 27 (a diagram with no words); words in a photo are still read by Vision first,
+     which is exact and costs the model's small memory nothing;
+   - a request too long for the phone's own model (its memory is 4,096 tokens on iOS 26 and 8,192 on iOS 27) goes to Apple's
+     cloud model (Private Cloud Compute, 32,768) when this build may use it (devAppleCloud), instead of being cut down;
+     Apple gives each person a daily allowance there, and when it's used up the phone's own model answers, cut to fit.
+   - Stop cancels the request on the phone too. */
+let devWarmAt = 0;
+function devAppleWarm(){
+  const N = devNative();
+  if (!N || DEVAI.kind !== "apple" || DEVAI.status !== "available" || (DEVAI.api || 1) < 2 || typeof N.prewarm !== "function" || Date.now() - devWarmAt < 60000) return;
+  devWarmAt = Date.now(); try { Promise.resolve(N.prewarm({})).catch(() => {}); } catch (e) {}
+}
+// Apple's cloud model: only in a build with the Private Cloud Compute entitlement (the plugin says "available" only then), only
+// while the app_flags switch apple_cloud is on (off unless it's set to true), and not once today's allowance is used up
+const devAppleCloud = () => !!(DEVAI.cloud && DEVAI.cloud.quota !== "out" && window.SBFLAGS && typeof SBFLAGS.on === "function" && SBFLAGS.on("apple_cloud"));
+let devAppleSeq = 0;
+async function devApple({sys, parts, json, out, temperature, signal, auto, onPartial}){
   const N = devNative(), L = devLabel();
   if (!N) throw aiErr("device-failed", `${L} isn't available.`);
   if (DEVAI.status !== "available") { await devProbe(); if (DEVAI.status !== "available") throw aiErr(auto ? "auto-off" : "device-failed", DEVAI.status === "downloading" ? `${L} is still getting ready on this device. Try again in a few minutes.` : `${L} isn't turned on. Turn on Apple Intelligence in Settings, then try again.`); }
+  const v2 = (DEVAI.api || 1) >= 2;
   // The context holds the instructions, the request and the answer together
-  const room = () => Math.max(500, DEVAI.ctx - devTokens(sys) - out - Math.ceil(devTokens(JSON.stringify(json)) * 0.6) - 150);
-  let truncated = devFit(parts, room());
+  const room = ctx => Math.max(500, ctx - devTokens(sys) - out - Math.ceil(devTokens(JSON.stringify(json)) * 0.6) - 150);
+  const need = parts.filter(p => p && typeof p.text === "string").reduce((n, p) => n + devTokens(p.text), 0);
+  // too long for the phone's own model: Apple's cloud model if it may be used (and the request fits there)
+  let engine = need > room(DEVAI.ctx) && devAppleCloud() && !auto ? "cloud" : "device";
+  const ctxNow = () => engine === "cloud" ? DEVAI.cloud.ctx : DEVAI.ctx;
+  let truncated = devFit(parts, room(ctxNow()));
+  // pictures only where the model can see them (devReadParts already turned words in pictures into text)
+  const images = DEVAI.images ? parts.filter(p => p && p.inline_data && /^image\//.test(p.inline_data.mime_type || "")).map(p => p.inline_data.data) : [];
   for (let tries = 0; ; tries++) {
     if (signal && signal.aborted) throw aiErr("aborted", "Stopped.");
-    const prompt = parts.filter(p => p.text != null).map(p => p.text).join("\n\n"), images = parts.filter(p => p.inline_data).map(p => p.inline_data.data);
-    let r;
-    try { r = await N.generate({system: sys, prompt, schema: json, temperature: temperature == null ? 0.3 : Math.min(0.7, temperature), maxTokens: out, images}); }
-    catch (e) {
+    const prompt = parts.filter(p => p.text != null).map(p => p.text).join("\n\n"), id = "sb" + (++devAppleSeq);
+    let r, sub = null, onAbort = null, dog = null;
+    try {
+      if (v2 && onPartial && typeof N.addListener === "function") {
+        sub = await Promise.resolve(N.addListener("partial", ev => { if (ev && ev.id === id) { const a = devPartial(String(ev.json || ev.text || "")); if (a) onPartial(a); } })).catch(() => null);
+      }
+      const ask = N.generate({id, system: sys, prompt, schema: json, temperature: temperature == null ? 0.3 : Math.min(0.7, temperature), maxTokens: out, images, engine, stream: !!sub});
+      const stops = [];
+      if (signal) stops.push(new Promise((_, no) => { onAbort = () => no(aiErr("aborted", "Stopped.")); signal.addEventListener("abort", onAbort, {once: true}); }));
+      // an answer that never comes back doesn't hold every other AI request behind it
+      stops.push(new Promise((_, no) => { dog = setTimeout(() => no(aiErr("device-stall", `${L} stopped answering.`)), DEV_MAX_MS); }));
+      try { r = await Promise.race([ask].concat(stops)); }
+      catch (e) { if (v2 && typeof N.cancel === "function") { try { Promise.resolve(N.cancel({id})).catch(() => {}); } catch (x) {} } throw e; }
+    } catch (e) {
+      if (e && (e.code === "aborted" || e.code === "device-stall")) throw e;
       const code = String((e && (e.code || e.message)) || "");
-      if (/context/i.test(code) && tries < 2) { truncated = devFit(parts, Math.floor(room() * (0.66 - tries * 0.2))) || truncated; continue; }
+      // Apple's cloud model: today's allowance used up (or it couldn't be reached): the phone's own model answers this one, cut to fit
+      if (engine === "cloud" && /quota|limit|network|offline|cloud|unavailable/i.test(code)) {
+        if (/quota|limit/i.test(code) && DEVAI.cloud) DEVAI.cloud.quota = "out";
+        engine = "device"; truncated = devFit(parts, room(ctxNow())) || truncated; continue;
+      }
+      if (/context/i.test(code) && tries < 2) { truncated = devFit(parts, Math.floor(room(ctxNow()) * (0.66 - tries * 0.2))) || truncated; continue; }
       if (/guardrail|refus/i.test(code)) throw aiErr("device-refused", `${L} wouldn't answer that. Try rewording it.`);
       if (/language|locale/i.test(code)) throw aiErr("device-lang", `${L} doesn't read this language yet.`);
       if (/rate|busy|concurrent/i.test(code) && tries < 2) { await new Promise(res => setTimeout(res, 1500)); continue; }
+      // the model went away (Apple Intelligence turned off, or its files being updated): say so plainly next time
+      if (/unavailable|assets/i.test(code)) { DEVAI.status = ""; devProbe(); }
       throw Object.assign(aiErr("device-failed", `${L} couldn't answer that. Try again.`), {detail: code});
+    } finally {
+      clearTimeout(dog); if (onAbort && signal) signal.removeEventListener("abort", onAbort);
+      if (sub && typeof sub.remove === "function") { try { sub.remove(); } catch (e) {} }
     }
+    if (r && r.quota && DEVAI.cloud) DEVAI.cloud.quota = r.quota === "near" || r.quota === "out" ? r.quota : "ok";
     const data = aiParseJson(r && (r.json || r.text));
     if (data == null || typeof data !== "object") throw aiErr("bad", `${L} sent back something Studyboard couldn't read. Try again.`);
-    return {data, model: "apple-on-device", provider: "device", truncated};
+    return {data, model: r && r.engine === "cloud" ? "apple-cloud" : "apple-on-device", provider: "device", truncated};
   }
 }
 /* A web page's text, for the AI on this device (which can't browse): the iPhone app fetches the page itself (iOS doesn't stop an app
@@ -54334,7 +54392,8 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
       if (EXT.on) extPost({type: "flags", bbInternal: appFlag("bb_internal"), marks: markSwitches()});
     } catch (e) {}
   }
-  window.SBFLAGS = {get: appFlag, load: () => { FLAGS.at = 0; return loadFlags(); }};
+  // on: a switch that's off unless the table sets it to true (a new feature turned on remotely, like Apple's cloud model)
+  window.SBFLAGS = {get: appFlag, on: k => !!(FLAGS.v && FLAGS.v[k] === true), refresh: () => loadFlags(), load: () => { FLAGS.at = 0; return loadFlags(); }};
 
   /* Connecting a school site in the extension: three short steps, shown once when the extension first turns up with nothing connected
      (and opened by the extension itself when it's installed), and in a school's Connect sheet while it's installed but not connected.

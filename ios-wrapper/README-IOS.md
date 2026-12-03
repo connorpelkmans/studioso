@@ -149,34 +149,54 @@ checks the page side with a stand-in for the plugin.
 
 ### 3e. Free AI with no setup: Apple Intelligence on the device (untested)
 
-Students with no AI key and no Studyboard AI get Apple's on-device model (the Foundation Models framework) in every AI feature,
-for free, with nothing sent anywhere. File: `native/StudyboardOnDeviceAI.swift` (the Capacitor plugin `StudyboardOnDeviceAI`, App
-target). Add it in Xcode (File > Add Files to "App", untick "Copy items if needed", tick App); `MainViewController` registers it and
-`npm run ios:stage` lists it if it's missing. No entitlement, capability or Info.plist key is needed.
+Students with no AI key and no Studyboard AI get Apple's own model (the Foundation Models framework) in every AI feature, for free.
+File: `native/StudyboardOnDeviceAI.swift` (the Capacitor plugin `StudyboardOnDeviceAI`, App target, plugin version 2). Add it in Xcode
+(File > Add Files to "App", untick "Copy items if needed", tick App); `MainViewController` registers it and `npm run ios:stage` lists it
+if it's missing. No entitlement, capability or Info.plist key is needed for the on-device model.
 
-* **Needs:** Xcode 26 or later to build; at run time iOS 26 or later on an iPhone 15 Pro, any iPhone 16 or 17, or an iPad with M1 or
-  later, with Apple Intelligence turned on. Anywhere else the plugin says "unavailable" and the app works exactly as before (if
-  Apple Intelligence is only switched off, AI Features suggests turning it on).
-* **What the page does** (`src/js/01-ai-device.js`, `devApple`): one request at a time, a fresh session each time, long material cut
-  to fit the model's context (`contextSize`, 4096 before iOS 26.4), and a shorter retry if it's still full. Flashcards and quizzes
-  use the same quality steps as Chrome's built-in model: short sections, worked examples, the source sentence written first, a
-  checking pass, and the model taking its own quiz (`aiDevCheckCards`, `aiDevCheckQuiz` in `src/js/01-ai.js`).
-* **Answers are guided:** the page sends JSON Schema with each object's field order (`propertyOrder`); the plugin builds a
-  `DynamicGenerationSchema` from it, so the model can only answer in that shape.
-* **Photos and scanned PDFs:** `recognizeText` reads their words with Apple's Vision framework (accurate mode, printed text and
-  handwriting, any iPhone, on the device), and the model gets text. The page (`src/js/01-ocr.js`) sends each photo or rendered PDF
-  page as a JPEG and puts the lines back into paragraphs; a taller line counts as a heading, so a scan still splits into sections.
-  A picture with no words (a diagram) is explained, not guessed at: the model itself can't see pictures here yet (iOS 27 can;
-  turn on `images` in `availability()` once that's tested with guided generation).
-* **Web pages (Cards From a Link):** `readPage` opens the page in an invisible WKWebView on the phone (a private data store, nothing
-  kept, 15 seconds at most), lets its scripts run, and returns the HTML; the app extracts its text (`src/js/01-page-text.js`). As a
-  real browser on the student's own connection, it reads pages built by JavaScript and sites that turn away simple readers. If it
-  fails, the app fetches the page directly, then asks the website's `/api/page-text`.
+* **Needs:** **Xcode 27** to build (the file uses iOS 27 symbols behind `#available`); at run time iOS 26 or later on an iPhone 15 Pro,
+  any iPhone 16 or 17, or an iPad with M1 or later, with Apple Intelligence turned on. Anywhere else the plugin says "unavailable" and
+  the app works exactly as before (if Apple Intelligence is only switched off, AI Features suggests turning it on).
+* **Built around how Apple's model works best** (page side: `src/js/01-ai-device.js`, `devApple`):
+  * one complete request at a time on a fresh session, answers guided by the schema (`DynamicGenerationSchema` from the JSON Schema
+    the page sends, with each object's field order in `propertyOrder`), so the model can only answer in that shape;
+  * **prewarm:** the model is loaded when it's found and each time the app comes back, so the first answer starts at once;
+  * **streaming:** a chat reply is sent to the page as it's written (`partial` events), so it grows on screen;
+  * **Stop** cancels the request on the phone too (`cancel`), and a request that never answers is given up after 3 minutes;
+  * **context:** read from the model (`contextSize`: 4,096 on iOS 26, 8,192 on iOS 27 on newer iPhones), and long material is cut to
+    fit, with a shorter retry if it's still full;
+  * **pictures (iOS 27):** words in photos and scanned PDFs are still read by Vision (`recognizeText`), which is exact and costs the
+    model's memory nothing; a picture with no words (a diagram) goes to the model itself as an `Attachment` when it reports the
+    `.vision` capability. On iOS 26 the student is told it can't see pictures;
+  * **errors:** iOS 27's `LanguageModelError`, `SystemLanguageModel.Error`, `LanguageModelSession.Error` and the cloud model's errors are
+    mapped to the page's short codes; iOS 26's `GenerationError` is still read (it may warn as deprecated with the iOS 27 SDK).
+* **Apple's cloud model (Private Cloud Compute, iOS 27), off by default.** A request too long for the phone's model can go whole to
+  Apple's cloud model (32,768 tokens) instead of being cut. All three must be in place, or it's never used:
+  1. Apple grants the **Private Cloud Compute** entitlement (App Store Small Business Program, under 2 million first-time downloads):
+     request it, then add `com.apple.developer.private-cloud-compute` = YES to the App's entitlements;
+  2. the App's Info.plist has `StudyboardAppleCloud` = YES (Boolean);
+  3. the remote switch is on: `insert into public.app_flags (key, value, note) values ('apple_cloud', 'true', 'Apple cloud model for long requests in the iPhone app') on conflict (key) do update set value = 'true', updated_at = now();`
+     (set it to `false` to stop using it without an app update).
+  Apple gives each person a daily allowance (bigger with iCloud+); when it's used up, the phone's model answers, cut to fit. **Before
+  turning it on**, change the texts that say nothing leaves the device (AI Features, the privacy policy): the cloud model sends the
+  request to Apple's Private Cloud Compute (Apple says nothing is kept or readable, Apple included). Never used for Ask Studyboard.
 * **Not on device:** YouTube videos (paste the transcript instead) need Studyboard AI or a key, and say so.
-* **Test plan:** on a supported iPhone with no key, make flashcards from a few pages of notes, from a photo of handwritten notes and
-  from a scanned PDF, from a link to a Wikipedia article and to an OpenStax page, a quiz, a Hint, and ask the companion something. Then turn Apple Intelligence off and check AI Features asks for a key and suggests turning it on. Expect
-  compile fixes: this file hasn't been built yet. Apple's rules for the framework:
-  https://developer.apple.com/apple-intelligence/acceptable-use-requirements-for-the-foundation-models-framework/
+* **Web pages (Cards From a Link):** `readPage` opens the page in an invisible WKWebView on the phone (a private data store, nothing
+  kept, 15 seconds at most), lets its scripts run, and returns the HTML; the app extracts its text (`src/js/01-page-text.js`). If it
+  fails, the app fetches the page directly, then asks the website's `/api/page-text`.
+* **Ask Studyboard (Siri), `native/StudyboardAskAI.swift`:** an App Intent that takes an open question ("what should I do first
+  tonight?", "anything for chem this week?") and has the on-device model answer it in a sentence or two, out loud, with the app
+  closed, from the same on-device copy the other Siri answers use (`SBSiriData.swift`; grades only if allowed). Face ID or the
+  passcode is asked first on a locked phone. It has no App Shortcut phrase (Studyboard already has Apple's maximum of 10), so it's
+  in the Shortcuts app and Siri finds it by name: "Ask Studyboard". Add it to the App target with the other Siri files.
+* **Test plan:** on a supported iPhone with no key, on iOS 26 and on iOS 27: make flashcards from a few pages of notes, from a photo
+  of handwritten notes and from a scanned PDF, from a link to a Wikipedia article, a quiz, a Hint, and ask the companion something
+  (the reply should appear as it's written; Stop should end it at once). On iOS 27, ask the companion about a photo of a diagram with
+  no words. Ask Siri "Ask Studyboard", then "what's due this week?", "what should I do first?" and "how am I doing in [a course]?"
+  (with grades on and off for Siri). Turn Apple Intelligence off and check AI Features asks for a key and suggests turning it on, and
+  that Ask Studyboard says it needs Apple Intelligence. Expect compile fixes: these files haven't been built. Check in Xcode the one
+  call marked VERIFY in `StudyboardOnDeviceAI.swift` (the cloud session's initializer). Apple's rules for the framework:
+  https://developer.apple.com/support/terms/acceptable-use-requirements-for-the-foundation-models-framework/
 
 ### 3f. Block distracting apps during Focus: Screen Time (UNTESTED, needs Apple's approval)
 

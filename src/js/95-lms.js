@@ -2929,7 +2929,8 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
       if (EXT.on) extPost({type: "flags", bbInternal: appFlag("bb_internal"), marks: markSwitches()});
     } catch (e) {}
   }
-  window.SBFLAGS = {get: appFlag, load: () => { FLAGS.at = 0; return loadFlags(); }};
+  // on: a switch that's off unless the table sets it to true (a new feature turned on remotely, like Apple's cloud model)
+  window.SBFLAGS = {get: appFlag, on: k => !!(FLAGS.v && FLAGS.v[k] === true), refresh: () => loadFlags(), load: () => { FLAGS.at = 0; return loadFlags(); }};
 
   /* Connecting a school site in the extension: three short steps, shown once when the extension first turns up with nothing connected
      (and opened by the extension itself when it's installed), and in a school's Connect sheet while it's installed but not connected.
