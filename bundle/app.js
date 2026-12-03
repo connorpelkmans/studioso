@@ -119637,14 +119637,7 @@ var SBCLS = null;
     return true;
   });
 
-  // The Lectures tab opens at this week (earlier weeks stay above it), once each time the tab is opened
-  let LANDED = "";
-  hook("render", () => {
-    const tab = document.querySelector(".cls-tab"); if (!tab) { LANDED = ""; return; }
-    const k = ui.courseId || "1"; if (LANDED === k) return; LANDED = k;
-    const w = tab.querySelector(".cls-week.is-now"); if (!w || w === tab.querySelector(".cls-week")) return;
-    requestAnimationFrame(() => { try { const top = w.getBoundingClientRect().top + window.scrollY - 90; window.scrollTo(0, Math.max(0, top)); } catch (e) {} });
-  });
+  // The Lectures tab opens at the top; the This Week button jumps down to the current week
 
   // Back to top: once the class list is scrolled well down, a round arrow sits just above the add button (or in its corner
   // when there is none); a tap glides back to the top of the page

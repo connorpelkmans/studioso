@@ -28,8 +28,8 @@ const act = (page, a, id) => page.evaluate(([a, i]) => { const b = document.crea
     await page.evaluate(() => { const b = document.querySelector('[data-tab="courses"]'); if (b) b.click(); }); await page.waitForTimeout(300);
     await act(page, "open-course", "c1"); await page.waitForTimeout(300);
     await act(page, "course-tab", "lectures"); await page.waitForSelector(".cls-tab"); await page.waitForTimeout(500);
-    // the tab opens at this week, already well down the list
-    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300);
+    // the tab opens at the top (the This Week button is there to jump down)
+    ok(await page.evaluate(() => window.scrollY) === 0, "the Lectures tab opens at the top, not at this week");
     ok(!(await btn()).shown, "at the top of the list there's no Back to Top arrow");
     await page.evaluate(() => window.scrollTo(0, 2400)); await page.waitForTimeout(400);
     const b = await btn();
