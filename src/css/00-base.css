@@ -1098,7 +1098,9 @@ ul.tasks,.plan-list,.flist,.fc-list{box-shadow:var(--shadow);border-color:var(--
 .da-name b{overflow-wrap:anywhere}
 .deck-grid + .hint-line{margin-top:30px}
 /* Decks and quizzes in your own order: the grip, the lifted tile and the gap it leaves */
-.deck-grid > .deck-fc,.qz-grid > .qz-card{-webkit-touch-callout:none}
+/* (no text selection either: holding a tile to drag it started selecting its title, and iOS showed its magnifier) */
+.rv-grid > .rv-card,.rv-grid > .rv-card *,.deck-grid > .deck-fc,.qz-grid > .qz-card,.deck-grid > .deck-fc *,.qz-grid > .qz-card *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+:is(.rv-grid > .rv-card,.deck-grid > .deck-fc,.qz-grid > .qz-card) :is(input,textarea,[contenteditable]){-webkit-user-select:text;user-select:text}
 .rv-ph{box-sizing:border-box;border-radius:16px;min-height:120px}
 .rv-ghost{position:fixed!important;margin:0!important;z-index:9000;filter:drop-shadow(0 16px 22px rgba(0,0,0,.3))}
 body.rv-dragging,body.rv-dragging *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
