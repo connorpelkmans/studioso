@@ -77,8 +77,10 @@ const SEED = {v: 2, courses: [], tasks: [], decks: [], files: [], events: [], se
     ok(await page.evaluate(() => getComputedStyle(document.getElementById("nbSizer")).backgroundImage === "none" && getComputedStyle(document.getElementById("nbBoard")).backgroundImage !== "none"),
       "zoomed, the dots are drawn on the board itself, not the frame behind it");
     await zoomTo(1);
-    ok(await page.evaluate(() => { const b = getComputedStyle(document.getElementById("nbBoard")); return b.backgroundSize === "9px 9px, 13px 13px" && b.backgroundPosition === "0px 0px, 5px 7px"; }),
-      "back at 100%, the cork pattern is the usual 9px and 13px dots");
+    // one SVG image with the 9px and 13px dot patterns, covering the board (repeating CSS tiles left light seams on iPhone as it zoomed)
+    ok(await page.evaluate(() => { const b = getComputedStyle(document.getElementById("nbBoard")), u = b.backgroundImage.replace(/%20/g, " ");
+      return b.backgroundSize === "100% 100%" && b.backgroundRepeat === "no-repeat" && /width='9' height='9'/.test(u) && /width='13' height='13'/.test(u) && !/radial-gradient/.test(u); }),
+      "back at 100%, the cork pattern is the usual 9px and 13px dots, as one image with no tile seams");
     ok(!errs.length, "no page errors" + (errs.length ? ": " + errs.join("; ") : ""));
     console.log(`\n${n} checks passed`);
   } catch (e) { console.error("FAIL:", e.message); process.exitCode = 1; }
