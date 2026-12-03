@@ -513,6 +513,10 @@ function toast(msg, undoFn, extra, opts){
   const t = toastEl(), b = toastPart("toastUndo"), x = toastPart("toastExtra"), more = extra ? [].concat(extra).filter(Boolean) : [], err = !!(opts && opts.error);
   let xx = toastPart("toastX");
   if (!xx) { xx = document.createElement("button"); xx.id = "toastX"; xx.type = "button"; xx.className = "toast-x"; xx.setAttribute("aria-label", "Dismiss"); t.appendChild(xx); xx.addEventListener("click", toastHide); }
+  // a long message with buttons (or two buttons) reads across the whole notice, the buttons in a row under it: side by side,
+  // the message was squeezed into a narrow column with the buttons alone beside it
+  const nBtn = more.length + (undoFn ? 1 : 0);
+  t.classList.toggle("toast-stack", nBtn >= 2 || (nBtn >= 1 && String(msg || "").length > 60));
   t.setAttribute("role", err ? "alert" : "status"); t.classList.toggle("toast-err", err); t.classList.toggle("toast-done", !err && !!(opts && opts.done)); xx.hidden = !err; toastErr = err;
   toastPart("toastMsg").textContent = SPELL.fix(msg);
   toastUndoFn = undoFn || null;

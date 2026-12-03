@@ -13815,6 +13815,10 @@ function toast(msg, undoFn, extra, opts){
   const t = toastEl(), b = toastPart("toastUndo"), x = toastPart("toastExtra"), more = extra ? [].concat(extra).filter(Boolean) : [], err = !!(opts && opts.error);
   let xx = toastPart("toastX");
   if (!xx) { xx = document.createElement("button"); xx.id = "toastX"; xx.type = "button"; xx.className = "toast-x"; xx.setAttribute("aria-label", "Dismiss"); t.appendChild(xx); xx.addEventListener("click", toastHide); }
+  // a long message with buttons (or two buttons) reads across the whole notice, the buttons in a row under it: side by side,
+  // the message was squeezed into a narrow column with the buttons alone beside it
+  const nBtn = more.length + (undoFn ? 1 : 0);
+  t.classList.toggle("toast-stack", nBtn >= 2 || (nBtn >= 1 && String(msg || "").length > 60));
   t.setAttribute("role", err ? "alert" : "status"); t.classList.toggle("toast-err", err); t.classList.toggle("toast-done", !err && !!(opts && opts.done)); xx.hidden = !err; toastErr = err;
   toastPart("toastMsg").textContent = SPELL.fix(msg);
   toastUndoFn = undoFn || null;
@@ -81728,7 +81732,7 @@ If you're not sure a feature exists, say where in Settings to look rather than i
   const appQ = q => APPQ.test(String(q || ""));
 
   // Test handle (only when a test page sets window.__SB_TEST)
-  if (window.__SB_TEST) window.__sbApp = {get state(){ return state; }, get ui(){ return ui; }, render: () => render(), get dlg(){ return dlg; }, undoLast: () => undoLast()};
+  if (window.__SB_TEST) window.__sbApp = {get state(){ return state; }, get ui(){ return ui; }, render: () => render(), get dlg(){ return dlg; }, undoLast: () => undoLast(), toast: (...a) => toast(...a)};
   window.SBASSIST = {relDate, isRequest, check, build, localTask, startTimer, control, quickEdit, findNotes, taskFor, addNow, quickTask, timerMins, CLAIMS, ask, act, jump, propose, catalog, resolve, current, screenText, describeBoards, pack, here, wants, GUIDE, appQ, RULES, SHOW_CHANGE, labelOf, exists};
 })();
 /* ===== module: 98-facts.js: planner questions answered by the app itself, exactly (no AI) ===== */

@@ -5,6 +5,12 @@
 .toast #toastMsg{flex:1 1 auto;min-width:0}
 .toast button{flex:none}
 .toast .toast-x{margin-left:auto}
+/* a long message with buttons: the message across the whole notice, the buttons in a row under it on the right */
+.toast.toast-stack,#toast.toast.toast-stack{flex-wrap:wrap;justify-content:flex-end;row-gap:4px}
+.toast.toast-stack #toastMsg,#toast.toast.toast-stack #toastMsg{flex:1 1 100%;white-space:normal}
+#toast.toast.toast-done.toast-stack #toastMsg{flex-basis:calc(100% - 40px);white-space:normal;overflow:visible}
+#toast.toast.toast-stack #toastMsg{padding:6px 0 2px}
+.toast.toast-stack .toast-x{margin-left:0}
 @media (min-width:980px){.toast{max-width:min(560px,calc(100vw - 300px))}}
 .toast .toast-x::before{content:"\00d7"}
 .toast .toast-x{font-size:1.25rem;line-height:1;min-width:32px;min-height:32px;margin:-6px -8px -6px auto;border-radius:8px;color:inherit;opacity:.8}
