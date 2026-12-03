@@ -8,18 +8,35 @@ import WidgetKit
 // StudyboardHomeWidgetData.swift to this target too, see README-IOS.md 3d). The widgets are left out until their files are in the
 // project: npm run ios:stage sets STUDYBOARD_HOME_WIDGETS for this target once StudyboardHomeWidgets.swift is there, so a project
 // without them still builds with the Focus timer alone.
+// iOS 18+ (and so watchOS 11+ on a paired Apple Watch) gets the Live Activity with a layout made for the watch's Smart Stack;
+// older iOS gets the plain one. One or the other, never both (two configurations for the same attributes would clash). The choice
+// is made in a plain main() rather than inside the bundle: WidgetBundleBuilder rejects #unavailable and if/else, and an
+// #available inside a bundle has crashed on iOS 17 ("WidgetBundleBuilder includes an unknown OS version").
 @main
+struct StudyboardWidgetsMain {
+    static func main() {
+        if #available(iOS 18.0, *) {
+            StudyboardWidgets18.main()
+        } else {
+            StudyboardWidgets.main()
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+struct StudyboardWidgets18: WidgetBundle {
+    var body: some Widget {
+        StudyboardFocusLiveActivityWatch()
+        #if STUDYBOARD_HOME_WIDGETS
+        StudyboardTodayWidget()
+        StudyboardLockWidget()
+        #endif
+    }
+}
+
 struct StudyboardWidgets: WidgetBundle {
     var body: some Widget {
-        // iOS 18+ (and so watchOS 11+ on a paired Apple Watch): the same Live Activity with a layout made for the watch's Smart Stack.
-        // One or the other, never both (two configurations for the same attributes would clash). Two plain ifs rather than if/else,
-        // which keeps to the result-builder parts WidgetBundleBuilder is known to have (the same pattern as adding an iOS 18 control).
-        if #available(iOS 18.0, *) {
-            StudyboardFocusLiveActivityWatch()
-        }
-        if #unavailable(iOS 18.0) {
-            StudyboardFocusLiveActivity()
-        }
+        StudyboardFocusLiveActivity()
         #if STUDYBOARD_HOME_WIDGETS
         StudyboardTodayWidget()
         StudyboardLockWidget()
