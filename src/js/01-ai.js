@@ -1899,11 +1899,12 @@ async function aiDevReadSources(sources, onStatus, signal){
 /* Flashcards, quizzes and case studies from notes are what the free on-device AI does least well (about half right on the 8GB one,
    about two thirds on the 16GB one; Studyboard AI Pro about 99%). So the 8GB (and Lite) AI doesn't make them: the student is told
    why, and Pro is the way to them (a new student's free first deck, made in the cloud, still comes). The 16GB AI makes them,
-   marked as a Free AI Draft to look over, with a line that Pro makes them at about 99%. */
+   marked as made by Studyboard AI Free, to look over, with a line that Pro makes them at about 99%. */
 // (tests of the on-device pipeline: window.__SB_DEV16 has the test AI stand in for the 16GB one)
 const aiDevWeak = () => { try { if (window.__SB_TEST && window.__SB_DEV16) return false; return aiOnDevice() && typeof devTier === "function" && ["8", "lite"].includes(devTier()); } catch (e) { return false; } };
 const AI_NOTES16_MSG = "Flashcards and quizzes from your notes need Studyboard AI Pro on this computer: Studyboard AI Free 8GB gets only about half of them right.";
-const aiDraftHtml = () => `<div class="ai-draft"><span class="ai-draft-tag">Free AI Draft</span><span class="ai-draft-t"><b>Give these a quick look before you study.</b> <span>Studyboard AI Pro makes them from your notes at about 99%.</span> <button type="button" class="link-btn" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes at about 99%.">See Pro</button></span></div>`;
+// (named for the AI that made them: "Free AI Draft" read like a free sample of Pro)
+const aiDraftHtml = () => `<div class="ai-draft"><span class="ai-draft-tag">Made by Studyboard AI Free</span><span class="ai-draft-t"><b>Look these over before you study:</b> <span>the free AI gets some cards wrong. Studyboard AI Pro makes them from your notes at about 99%.</span> <button type="button" class="link-btn" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes at about 99%.">See Pro</button></span></div>`;
 function aiNotes16Sheet(){
   openSheet(`<form class="sheet ai-n16">${head("Cards From Your Notes")}
     <div class="sheet-body">
