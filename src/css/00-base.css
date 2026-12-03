@@ -2426,7 +2426,8 @@ dialog:has(.sheet.shop){width:min(960px,calc(100% - 24px))}
 /* The preview's outline is drawn over the picture, not around it, so no strip of the frame or its background shows at the
    edges and rounded corners (a light ring in dark mode, a dark one in light mode). A picture preview has no background under it. */
 .skin-prev::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);pointer-events:none;z-index:3}
-.skin-prev:has(> .sp-art img){background:none}
+/* only once the picture is drawn (sp-in, 20-scenes.js): until then, or if it can't load, the theme's own paper shows, not what's behind */
+.skin-prev:has(> .sp-art.sp-in img){background:none}
 .sp-scene{position:absolute;left:0;right:0;bottom:0;height:calc(var(--scene-h,0px) * .45);background:var(--scene,none) center bottom/100% 100% no-repeat;z-index:0}
 .sp-spine{position:relative;z-index:1;width:18px;flex:none;background:var(--spine-bg,var(--spine));display:flex;flex-direction:column;align-items:center;gap:5px;padding-top:8px}
 .sp-spine i{width:8px;height:8px;border-radius:3px;background:var(--spine-ink);opacity:.75}

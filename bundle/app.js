@@ -31223,6 +31223,8 @@ const SCN20 = (() => {
   }
   // A theme's scene as a picture of any size (the calculator's faceplate, 99-calculator.js); null when it has none
   window.SBSCENE = {has: isScene, load: () => L.ready() ? Promise.resolve(true) : L.load(), svg: (id, dark, w, h) => isScene(id) && L.ready() ? thumbSvg(id, !!dark, w, h) : null};
+  // a preview's picture that has loaded is marked, so the preview drops its own background under it (00-base.css)
+  document.addEventListener("load", e => { const im = e.target; if (im && im.tagName === "IMG" && im.parentNode && im.parentNode.classList && im.parentNode.classList.contains("sc-thumb")) im.parentNode.classList.add("sp-in"); }, true);
   hook("thumb", (id, dark) => {
     if (!isScene(id)) return;
     if (!L.ready()) { L.load().then(ok => { if (ok) fillThumbs(); }); return `<span class="sp-art sc-thumb"><img alt="" decoding="async" data-scn-thumb="${esc(id)}|${dark ? 1 : 0}"></span>`; }
