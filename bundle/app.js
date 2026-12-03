@@ -81788,7 +81788,7 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
       const [mine, R] = await Promise.all([window.SBSEARCH ? SBSEARCH.retrieve(q, {max: 4, chars: 700, wait: 600, readWait: 1, semWait: 2000}).catch(() => null) : null, TR.research(q).catch(() => ({list: []}))]);
       const web = R.list || [];
       if (mine && mine.text) sources += `\n\nFROM THE STUDENT'S OWN NOTES AND FILES (use these first):\n${mine.text}`;
-      if (web.length) sources += `\n\nFROM THE WEB (say where a fact comes from, like "according to Wikipedia" or "a 2019 study found"):\n${TR.webText(web)}`;
+      if (web.length) sources += `\n\nFROM THE WEB (don't name the source in your answer, like "according to Wikipedia": the sources are listed under it):\n${TR.webText(web)}`;
       o.web = web;
     }
     const me = window.SBCOMP && SBCOMP.tab && SBCOMP.tab.info ? (SBCOMP.tab.info() || {}) : {};
@@ -83556,7 +83556,7 @@ window.SBTRUTH = (() => {
     const notes = Object.values(state.notes || {}).filter(n => n && !n.archived && n.text);
     // a comparison of two terms their notes define: both definitions, side by side
     const cmp = String(q).match(/\b(?:difference|differences|compare|contrast)\s+(?:between\s+)?(?:the\s+)?(.+?)\s+(?:and|vs\.?|versus|with)\s+(?:the\s+)?(.+?)\s*[?.!]*$/i) || String(q).match(/^\s*(?:the\s+)?(.+?)\s+(?:vs\.?|versus)\s+(?:the\s+)?(.+?)\s*[?.!]*$/i);
-    if (cmp) { const a = fromNotes("what is " + cmp[1]), b = fromNotes("what is " + cmp[2]); if (a && b && !/^Your notes list/.test(a.answer + b.answer)) return {answer: `${a.answer}\n${b.answer}`, found: true, sources: [], fromNotes: true, notesSrc: [...new Set([...(a.notesSrc || []), ...(b.notesSrc || [])])]}; return null; }
+    if (cmp) { const a = fromNotes("what is " + cmp[1]), b = fromNotes("what is " + cmp[2]); if (a && b && !a.list && !b.list) return {answer: `${a.answer}\n${b.answer}`, found: true, sources: [], fromNotes: true, notesSrc: [...new Set([...(a.notesSrc || []), ...(b.notesSrc || [])])]}; return null; }
     const term = (String(q).match(/^\s*(?:what (?:do|does) my (?:notes?|lecture|class notes) say about|what did (?:i|we) (?:write|learn|cover) about|what(?:'s| is| are)|whats|define|definition of|meaning of|what does)\s+(?:the\s+|a\s+|an\s+)?(.+?)(?:\s+mean)?\s*[?.!]*$/i) || [])[1];
     if (!term || term.split(/\s+/).length > 5) return null;
     const T = low(term).replace(/[^a-z0-9 &'-]/g, "").trim(); if (!T) return null;
@@ -83566,12 +83566,12 @@ window.SBTRUTH = (() => {
     if (/^(the )?(types?|kinds?|phases?|stages?|steps?|causes?|parts?)\b/.test(T) || /s$/.test(T)) {
       for (const n of notes) { const lines = String(n.text).split("\n"), head = low(lines[0]).replace(/[^a-z0-9 &'-]/g, "").trim();
         if (head && (stem(head) === stem(T) || stem(head).includes(stem(T)) || stem(T).includes(stem(head))) && head.length >= 4) {
-          const items = lines.slice(1).map(lineRe).filter(Boolean); if (items.length >= 2) return {answer: `Your notes list ${items.length} ${lines[0].trim().toLowerCase()}:\n${items.map(x => `- ${x.k}: ${x.v}`).join("\n")}`, found: true, sources: [], fromNotes: true, notesSrc: [lines[0].trim()]}; } }
+          const items = lines.slice(1).map(lineRe).filter(Boolean); if (items.length >= 2) return {answer: `${lines[0].trim().replace(/:\s*$/, "")} (${items.length}):\n${items.map(x => `- ${x.k}: ${x.v}`).join("\n")}`, list: true, found: true, sources: [], fromNotes: true, notesSrc: [lines[0].trim()]}; } }
     }
     // a definition: a line that starts with the term
     for (const n of notes) for (const l of String(n.text).split("\n")) { const x = lineRe(l); if (x && (low(x.k) === T || stem(low(x.k)) === stem(T))) {
       const v = x.v.replace(/^(is|are)\s+/i, "");
-      return {answer: `${x.k} (from your notes): ${v.charAt(0).toLowerCase() === v.charAt(0) || /^[A-Z][a-z]+ /.test(v) ? v : v}${/[.!?)]$/.test(v) ? "" : "."}`, found: true, sources: [], fromNotes: true, notesSrc: [String(n.text).split("\n")[0].slice(0, 40)]}; } }
+      return {answer: `${x.k}: ${v.charAt(0).toLowerCase() === v.charAt(0) || /^[A-Z][a-z]+ /.test(v) ? v : v}${/[.!?)]$/.test(v) ? "" : "."}`, found: true, sources: [], fromNotes: true, notesSrc: [String(n.text).split("\n")[0].slice(0, 40)]}; } }
     return null;
   }
   // the level asked for ("like I'm 12", "simply"), for an answer from what the AI knows
@@ -83586,6 +83586,13 @@ window.SBTRUTH = (() => {
     "explain simply": {tokens: 600, min: 2, say: "\n\nThey asked for it simply: short sentences and everyday words a 12-year-old knows, explain any term you have to use, and give one everyday comparison (\"it's like...\")."},
     "in two or three sentences": {tokens: 300, min: 1, say: "\n\nThey asked for it short: at most 3 sentences, the key point first."},
     "give an example of": {tokens: 600, min: 2, say: "\n\nThey asked for an example: give one or two concrete, specific examples, each with a sentence on how it shows the idea."}};
+  // "According to Wikipedia, ...", "Your notes say that ...", "From the web: ...": the attribution dropped (the sources are listed
+  // under the answer), the sentence kept, its first letter a capital again
+  const SRC_NAMES = "(?:your (?:class |lecture )?notes|your files?|your (?:flash ?)?cards|the notes|wikipedia|wiktionary|openalex|the web|online sources|the sources?|a (?:\\d{4} )?study|research(?: papers?)?)";
+  const unsource = a => String(a || "")
+    .replace(new RegExp(`(^|[.!?]\\s+|\\n\\s*)(?:according to|based on|from|per|as (?:stated|described|noted|explained) (?:in|by)|as)\\s+${SRC_NAMES}(?:\\s*\\([^)]*\\))?(?:\\s+(?:says?|said|explains?|notes?|puts? it))?\\s*[,:]\\s*`, "gi"), "$1")
+    .replace(new RegExp(`(^|[.!?]\\s+|\\n\\s*)${SRC_NAMES}\\s+(?:says?|said|state|states|explains?|notes?|mentions?|describes?|shows?)(?:\\s+that)?[,:]?\\s+`, "gi"), "$1")
+    .replace(/(^|[.!?]\s+|\n\s*)([a-z])/g, (m, p, c) => p + c.toUpperCase()).trim();
   const styleOf = q => { const m = STYLE_RE.exec(String(q || "")); return m ? Object.assign({q: String(q).slice(m[0].length), name: m[1].toLowerCase()}, STYLE[m[1].toLowerCase()]) : null; };
   // An answer from what the AI itself knows, for a question their notes and the web didn't answer: only what it's sure of
   async function own(q, o, level){
@@ -83600,7 +83607,7 @@ window.SBTRUTH = (() => {
     // (a small model says "not sure" about basics it knows well: "what is lithium for", "where did van gogh paint the starry night".
     // A real answer is kept; only a refusal or a non-answer isn't)
     if (!a || nonAnswer(q, a) || /\b(i'?m not sure|i don'?t know|i cannot|i can'?t answer|i'?m unable|no information|not certain)\b/i.test(a.slice(0, 120)) || (d.sure === false && (o.strict || a.split(/\s+/).length < 8))) return null;
-    return {answer: a, sources: [], found: true, own: true};
+    return {answer: unsource(a), sources: [], found: true, own: true};
   }
   /* The lines of their own notes that a question is about, word for word, when the AI's answer didn't hold up ("who came up with
      REBT" -> "Rational-emotive behavior therapy (Albert Ellis)"; "what's the conduction pathway" -> the SA node line). Better than
@@ -83622,7 +83629,7 @@ window.SBTRUTH = (() => {
     if (!hits.length) return null;
     hits.sort((a, b) => b.sc - a.sc || b.own - a.own);
     const top = hits.filter(h => h.sc === hits[0].sc).slice(0, 3);
-    return {answer: `Your notes say:\n${top.map(h => `- ${h.l === h.head ? h.l : `${h.head}: ${h.l}`}`).join("\n")}`, sources: [], found: true, fromNotes: true, notesSrc: [...new Set(top.map(h => h.head.slice(0, 40)))]};
+    return {answer: `${top.map(h => `- ${h.l === h.head ? h.l : `${h.head}: ${h.l}`}`).join("\n")}`, sources: [], found: true, fromNotes: true, notesSrc: [...new Set(top.map(h => h.head.slice(0, 40)))]};
   }
   async function knowledge(q, o){
     o = o || {};
@@ -83681,8 +83688,8 @@ window.SBTRUTH = (() => {
     if (!notes && !web.length) { const ow = await own(qAsk, o, level0(q)).catch(e => { if (e && /^(nokey|key|cancelled|no-consent|blocked)$/.test(String(e.code || ""))) throw e; return null; }); if (ow) return ow;
       return {answer: o.noWeb ? "I couldn't find anything about that in your Studyboard." : "I couldn't find anything about that in your notes, your files or on the web, and I'm not sure enough to answer from memory. Try other words, or add your notes on it.", sources: [], found: false}; }
     const deep = (st && /detail|step/.test(st.name)) || /^\s*(explain|describe|how (does|do|did|is|are|can)|why|walk me through|tell me about|compare|what('s| is) the difference)\b/i.test(q);
-    const sys = `You answer a student's question using only the sources given. Your first sentence answers exactly what they asked, directly. ${deep ? "Then explain it properly in 3 to 5 more sentences: the main parts or steps in order, how they connect, and why it matters, all from the sources." : "Then add 1 to 3 sentences with the most useful detail: how it works, why it matters, or a short example."} If the question asks for several things (what are the..., types, kinds, phases, stages, causes, steps, examples), list every one the sources give. If it asks for an example, give one. If the question could mean several things, answer the meaning that fits their notes and course. If the sources don't answer it, set found to false and say you couldn't find it. Plain text, no markdown.`;
-    const srcOf = () => `${useNotes ? `FROM THE STUDENT'S OWN STUDYBOARD: notes, files, tasks, events, courses (use these first; say "your notes say" when you use a note, never which kind of item it was, like "your flashcard" or "the deck"):\n${useNotes}\n\n` : ""}${useWeb.length ? `FROM THE WEB (say where it's from, like "according to Wikipedia"):\n${webText(useWeb)}` : ""}`;
+    const sys = `You answer a student's question using only the sources given. Your first sentence answers exactly what they asked, directly. ${deep ? "Then explain it properly in 3 to 5 more sentences: the main parts or steps in order, how they connect, and why it matters, all from the sources." : "Then add 1 to 3 sentences with the most useful detail: how it works, why it matters, or a short example."} If the question asks for several things (what are the..., types, kinds, phases, stages, causes, steps, examples), list every one the sources give. If it asks for an example, give one. If the question could mean several things, answer the meaning that fits their notes and course. If the sources don't answer it, set found to false and say you couldn't find it. Never say where a fact came from ("your notes say", "according to Wikipedia", "from the web"): the sources are listed under the answer. Plain text, no markdown.`;
+    const srcOf = () => `${useNotes ? `FROM THE STUDENT'S OWN STUDYBOARD: notes, files, tasks, events, courses (use these first):\n${useNotes}\n\n` : ""}${useWeb.length ? `FROM THE WEB:\n${webText(useWeb)}` : ""}`;
     // the level they ask for: "like I'm 12", "simply", "ELI5", "in plain English", "dumb it down"
     const simple = /\blike i'?m (a )?(\d{1,2}|five|ten|a kid|a child|in (middle|elementary) school)\b|\beli5\b|\bsimpl(e|y|er)( terms| words| way)?\b|\bplain english\b|\bdumb(ed)? (it )?down\b|\bfor (a )?(kid|beginner|dummies)\b|\bbasic terms\b/i.test(q);
     const level = st ? st.say : simple ? "\n\nThe student asked for it simply: use short sentences and everyday words a 12-year-old knows, explain any term you have to use, and give one everyday comparison (\"it's like...\"). Keep every fact correct and from the sources." : "";
@@ -83739,7 +83746,7 @@ window.SBTRUTH = (() => {
       }
       // their notes are about it but the AI's answer from them didn't hold up (a small model's paraphrase, or "found: false"): the
       // note's own lines on it, never "Your notes don't cover this" (E2B round 2: the REBT goal, the AV node delay, WWI's causes)
-      if (!fromN && !aiFail) { const nl = noteLines(look) || (look !== q ? noteLines(q) : null); if (nl) fromN = {answer: nl.answer.split("\n").slice(1).map(x => x.replace(/^-\s*/, "").trim().replace(/([^.!?])$/, "$1.")).join(" ")}; }
+      if (!fromN && !aiFail) { const nl = noteLines(look) || (look !== q ? noteLines(q) : null); if (nl) fromN = {answer: nl.answer.split("\n").map(x => x.replace(/^-\s*/, "").trim().replace(/([^.!?])$/, "$1.")).join(" ")}; }
     }
     // the notes answer it fully (every key word is in them, and the answer holds up and has the right shape): no web needed
     // (an answer from their notes that holds up and has the right shape is the answer: nothing from the web tacked on after it)
@@ -83755,10 +83762,10 @@ window.SBTRUTH = (() => {
     if (!fromN && !fromW) { const nl = noteLines(o.search || q); if (nl) return nl; }
     if (!fromN && !fromW) { const ow = await own(qAsk, o, level).catch(e => { if (e && /^(nokey|key|cancelled|no-consent|blocked)$/.test(String(e.code || ""))) throw e; return null; }); if (ow) return ow;
       return {answer: notes ? "I couldn't find a clear answer to that in your notes or on the web, and I'm not sure enough to answer from memory." : "I couldn't find a clear answer to that on the web, your notes don't cover it, and I'm not sure enough to answer from memory.", sources: [], found: false}; }
-    const clean = a => String(a || "").trim().replace(/(?<=[.!?])\s+I (couldn't|could not|can't) find [^.]*(notes|web|sources)[^.]*\.?\s*$/i, "").replace(/^(your notes say(,| that)?|according to (your notes|wikipedia)(,)?)\s*/i, m => m);
-    const webName = [...new Set(web.map(x => x.src || "Wikipedia"))].slice(0, 2).join(" and ") || "the web";
-    const answer = fromN && fromW ? `From your notes: ${clean(fromN.answer)}\n\nFrom the web (${webName}): ${clean(fromW.answer)}`
-      : fromN ? `From your notes: ${clean(fromN.answer)}${!full && !o.noWeb && (String(q).match(/(?<=\S\s+)[A-Z][a-z]{2,}/g) || []).map(k => k.toLowerCase()).some(k => !low(fromN.answer).includes(k.length > 5 ? k.slice(0, k.length - 2) : k)) ? "\n\nThat's as much as your notes cover, and I couldn't find more on the web just now." : ""}` : `${notes ? "Your notes don't cover this, so from the web" : "From the web"} (${webName}): ${clean(fromW.answer)}`;
+    const clean = a => unsource(String(a || "").trim().replace(/(?<=[.!?])\s+I (couldn't|could not|can't) find [^.]*(notes|web|sources)[^.]*\.?\s*$/i, ""));
+    // what it found, with no "from your notes" or "from the web (Wikipedia)": where it came from is listed under the answer
+    const answer = fromN && fromW ? `${clean(fromN.answer)}\n\n${clean(fromW.answer)}`
+      : fromN ? clean(fromN.answer) : clean(fromW.answer);
     return {answer, sources: fromW ? web.filter((x, i) => web.findIndex(y => (y.src || "") === (x.src || "") && y.title === x.title) === i).map(x => ({title: x.title, url: x.url, src: x.src || "Wikipedia"})) : [], fromNotes: !!fromN, found: true, notesSrc: fromN && mine && mine.src ? mine.src : []};
   }
 
@@ -87263,7 +87270,7 @@ ANSWERING
       if (dev && TR && !att.length && !noKnow && !ctxFollow && !chatMiss && !MATHQ && TR.general(q)) {
         T.status = "Looking it up…"; draw();
         const R = await TR.research(q, {onStatus: t => { T.status = t; draw(); }}).catch(() => ({list: []})), web = R.list || [];
-        if (web.length) { ctx.text += `\n\nFROM THE WEB (say where a fact comes from, like "according to Wikipedia" or "a 2019 study found"):\n${TR.webText(web)}`; web.forEach(x => { if (!ctx.src.includes((x.src || "Wikipedia") + ": " + x.title)) ctx.src.push((x.src || "Wikipedia") + ": " + x.title); }); }
+        if (web.length) { ctx.text += `\n\nFROM THE WEB (don't name the source in your answer, like "according to Wikipedia": the sources are listed under it):\n${TR.webText(web)}`; web.forEach(x => { if (!ctx.src.includes((x.src || "Wikipedia") + ": " + x.title)) ctx.src.push((x.src || "Wikipedia") + ": " + x.title); }); }
         plan = "1";
       }
       const seen = window.SBASSIST ? SBASSIST.screenText(SBASSIST.current()) : "";
