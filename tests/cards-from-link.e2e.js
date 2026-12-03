@@ -137,7 +137,7 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     await page.click("#arSave"); await page.waitForTimeout(400);
     let st = await S(page);
     const deck = Object.values(st.decks).find(d => d.name === "Osmosis and Tonicity");
-    ok(deck && deck.courseId === "c1" && deck.cards.length === 4 && deck.cards.every(c => c.ai) && /no ATP/.test(deck.cards[0].back) && deck.cards.some(c => /aquaporins/.test(c.back)), "the kept and edited cards land in the deck, in the course");
+    ok(deck && deck.courseId === "c1" && deck.cards.length === 4 && deck.cards.every(c => c.ai) && /no ATP/.test(deck.cards[0].back) && deck.cards.some(c => /aquaporins/.test(c.front)), "the kept and edited cards land in the deck, in the course");
     const note = Object.values(st.notes).find(x => x.src && x.src.url);
     ok(note && note.courseId === "c1" && note.src.url === "https://www.youtube.com/watch?v=aBcDeFgHiJk" && note.src.deck === deck.id && note.src.k === "youtube", "one summary note under the course, remembering the source and the deck");
     const lines = note.text.split("\n");
@@ -158,7 +158,7 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     await page.check("#arNoteOn");
     await page.click("#arSave"); await page.waitForTimeout(400);
     st = await S(page);
-    ok(st.decks.d1.cards.length === 3 && st.decks.d1.cards.some(c => c.front === "What is an antiporter?"), "the cards are added to the chosen deck");
+    ok(st.decks.d1.cards.length === 4 && st.decks.d1.cards.some(c => c.front === "What is an antiporter?"), "the cards are added to the chosen deck");
     const pn = Object.values(st.notes).find(x => x.src && /khanacademy/.test(x.src.url));
     ok(pn && /^Active transport \| Khan Academy\nFrom the web page/.test(pn.text) && /Source: Active transport \| Khan Academy, https:\/\/www\.khanacademy\.org\/science\/biology\/membranes\/active-transport\n/.test(pn.text) && /Flashcards: \[\[BIO101 Membranes\]\]/.test(pn.text) && pn.courseId === "c1", "its note credits the page and links that deck");
 
