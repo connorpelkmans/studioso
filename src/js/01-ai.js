@@ -1904,15 +1904,15 @@ async function aiDevReadSources(sources, onStatus, signal){
 const aiDevWeak = () => { try { if (window.__SB_TEST && window.__SB_DEV16) return false; return aiOnDevice() && typeof devTier === "function" && ["8", "lite"].includes(devTier()); } catch (e) { return false; } };
 const AI_NOTES16_MSG = "Flashcards and quizzes from your notes need Studyboard AI Pro on this computer: Studyboard AI Free 8GB gets only about half of them right.";
 // (named for the AI that made them: "Free AI Draft" read like a free sample of Pro)
-const aiDraftHtml = () => `<div class="ai-draft"><span class="ai-draft-tag">Made by Studyboard AI Free</span><span class="ai-draft-t"><b>Look these over before you study:</b> <span>the free AI gets some cards wrong. Studyboard AI Pro makes them from your notes at about 99%.</span> <button type="button" class="link-btn" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes at about 99%.">See Pro</button></span></div>`;
+const aiDraftHtml = () => `<div class="ai-draft"><span class="ai-draft-tag">Made by Studyboard AI Free</span><span class="ai-draft-t"><b>Look these over before you study:</b> <span>the free AI gets some cards wrong. Studyboard AI Pro gets about 99 in every 100 right.</span> <button type="button" class="link-btn" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes, and gets about 99 in every 100 right.">See Pro</button></span></div>`;
 function aiNotes16Sheet(){
   openSheet(`<form class="sheet ai-n16">${head("Cards From Your Notes")}
     <div class="sheet-body">
       <p style="margin:0">Making flashcards and quizzes from notes is the hardest job for an AI. <b>Studyboard AI Free 8GB</b> gets only about half of them right, so it doesn't make them here: we'd rather you study from cards you can trust.</p>
-      <div class="ai-n16-pro"><span class="ai-draft-tag">Pro</span><span><b>Studyboard AI Pro</b> makes them from your notes, slides and readings at about 99%, on any device.</span></div>
+      <div class="ai-n16-pro"><span class="ai-draft-tag">Pro</span><span><b>Studyboard AI Pro</b> makes them from your notes, slides and readings, and gets about 99 in every 100 right, on any device.</span></div>
       <p class="mini" style="margin:0">Studyboard AI Free still helps with your planner and quick questions, and you can always make a deck yourself or quiz yourself from one you have.</p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes at about 99%.">See Pro</button></div>
+    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes, and gets about 99 in every 100 right.">See Pro</button></div>
   </form>`);
 }
 async function aiMakeStudySet(opts, onStatus){
@@ -2686,7 +2686,7 @@ function aiTiersCard(o){
     <p class="mini ai-tiers-foot">Share of common student questions each one answers correctly. Tap one for more.</p></div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('[data-act="ai-level-pro"]'); if (!b || typeof PLAN === "undefined" || !PLAN || !PLAN.openSheetPick) return;
-  e.preventDefault(); const d = b.closest("dialog"); try { if (d) d.close(); } catch (x) {} PLAN.openSheetPick("Studyboard AI Pro answers 99% of common student questions, on any device."); });
+  e.preventDefault(); const d = b.closest("dialog"); try { if (d) d.close(); } catch (x) {} PLAN.openSheetPick("Studyboard AI Pro gets about 99 in every 100 common student questions right, on any device."); });
 function aiRow(){
   const on = aiReady(), c = aiCfg();
   if (on && c.provider === "anthropic" && c.model === "studyboard") { const v = ownView(); return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${aiProUser() ? "On, using Studyboard AI Pro with your own key, matched to each job." : "On, using your Claude key in Studyboard AI Pro Mode: Claude Haiku 5.5, matched to each job."}${v.usedPct ? ` ${v.usedPct}% of the limit used over the last 7 days.` : ""}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " During your free weeks, Today's Plan uses Studyboard's own planning, so all of your free AI is kept for what you ask. Automatic AI starts with Pro." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`; }
