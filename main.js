@@ -1,5 +1,5 @@
 // Studyboard desktop app (formerly Studioso)
-const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, Menu, nativeTheme, Tray, Notification, nativeImage, powerMonitor, screen, session, safeStorage, clipboard, desktopCapturer, globalShortcut, systemPreferences } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, Menu, nativeTheme, Tray, Notification, nativeImage, powerMonitor, screen, session, safeStorage, clipboard, desktopCapturer, globalShortcut, systemPreferences, powerSaveBlocker } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const fsp = fs.promises;
@@ -837,6 +837,9 @@ async function aimRun(){
   const m = aimReadMeta(); if (!m || m.paused || aimJob) return;
   if (aimInfo().done) { aimTell(true); return; }
   const ac = new AbortController(); aimJob = ac;
+  // While it downloads, macOS mustn't put Studyboard to sleep: with its window closed it's an app nobody can see, and App Nap then
+  // slows its network and timers to a crawl (why the same download took far longer on a Mac than on Windows). Ends with the download
+  let awake = -1; try { awake = powerSaveBlocker.start("prevent-app-suspension"); } catch (e) {}
   try {
     await fsp.mkdir(aimDir(), { recursive: true });
     let have = aimSize(aimPart());
@@ -888,7 +891,7 @@ async function aimRun(){
     aimTell(true);
   } catch (e) {
     if (!ac.signal.aborted) { clearTimeout(aimRetry); aimRetry = setTimeout(() => aimRun().catch(() => {}), 60000); }
-  } finally { aimJob = null; aimTell(true); }
+  } finally { aimJob = null; try { if (awake >= 0 && powerSaveBlocker.isStarted(awake)) powerSaveBlocker.stop(awake); } catch (e) {} aimTell(true); }
 }
 ipcMain.handle("ai:model:info", e => fromMain(e) ? aimInfo() : null);
 ipcMain.handle("ai:model:start", async (e, o) => {
