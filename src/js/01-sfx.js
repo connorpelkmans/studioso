@@ -184,6 +184,9 @@ const SFX = (() => {
     compLoved: () => [["comp-loved"]],
     compLift: () => [["comp-lift"]],
     compDrop: () => [["comp-drop"]],
+    // thrown, bumping a wall or the top of the screen: the same thud, lighter and a little higher, as hard as the hit and heard on
+    // its side ({v: how hard, 0-1; x: where across the screen, 0-1})
+    compBump: x => [["comp-drop", 0, Math.max(0.3, Math.min(0.85, x.v == null ? 0.6 : x.v)), 1.18 + (Math.random() - 0.5) * 0.06, isFinite(x.x) ? (x.x - 0.5) * 1.2 : 0]],
     // one event in a theme's animation (a kernel popping, a ball bouncing, a firework bursting), played on the frame it happens:
     // {n: its sound, i: which take (they come in a few), v: how hard (0-1), x: where across the screen (0-1)}
     ev: x => { const k = EVN[x.n] || 1, i = Math.abs(Math.round(x.i || 0)) % k;
@@ -235,7 +238,7 @@ const SFX = (() => {
   }
   function synth(c, name, o){ if (!S[name]) return false; if (!bus || bus.context !== c) bus = chain(c); S[name](c, bus, c.currentTime + 0.02, o); return true; }
   // (repeats of one sound are spaced: a burst of coins can't pile up into noise)
-  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04, compTap: 0.3, compLoved: 1.5, compLift: 0.4, compDrop: 0.4};
+  const GAP = {coin: 0.045, tick: 0.03, correct: 0.3, wrong: 0.3, fwLaunch: 0.09, fwPop: 0.07, ev: 0.04, compTap: 0.3, compLoved: 1.5, compLift: 0.4, compDrop: 0.4, compBump: 0.12};
   function play(name, opts){
     try {
       if (!(S[name] || REC[name]) || !on() || document.hidden || !level()) return false;

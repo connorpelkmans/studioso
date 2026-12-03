@@ -52,7 +52,7 @@
   // listed goes to its data-group's category (or a best guess) and the end of that category's first group
   const SUBS = {
     account: [["Your Account", ["sb-signin", "sb-connect", "sb-signout", "un-edit", "acct-email", "acct-pass", "pk-manage", "sb-issues"]], ["Plan and Purchases", ["plan-open", "sbc-packs", "plan-restore"]], ["Delete Account", ["acct-delete"]]],
-    appearance: [["What You See", ["ess-toggle"]], ["Theme", ["theme-set", "shop", "scene-moment"]], ["Companion", ["comp-open", "comp-set"]], ["Motion and Extras", ["anim-toggle", "anim-mode", "haptics", "haptic-try", "sfx", "sfxVol", "alarmVol", "fx-sounds", "daily-quote"]]],
+    appearance: [["Style Shop", ["shop"]], ["What You See", ["ess-toggle"]], ["Theme", ["theme-set", "scene-moment"]], ["Companion", ["comp-open", "comp-set"]], ["Motion and Extras", ["anim-toggle", "anim-mode", "haptics", "haptic-try", "sfx", "sfxVol", "alarmVol", "fx-sounds", "daily-quote"]]],
     access: [["Reading", ["text-size", "a11y-contrast"]], ["Language", ["lang-set", "spell-set"]]],
     study: [["Your Time", ["area-open", "dailyIn", "capIn", "avail-open"]], ["Smart Planning", ["acc-toggle", "exm-toggle", "wrap-toggle", "ap-mode", "ap-pro"]], ["Progress", ["g-grades", "wkr-open", "fgs-open", "sbk-open", "snd-settings"]]],
     ai: [["AI", ["ai-setup", "aivault-open"]], ["Tools", ["sx-settings", "bd-new-course", "calc-open", "pro-pr-open"]]],
@@ -343,3 +343,19 @@
 })();
 
 
+/* A page header whose title wraps (a long deck or quiz name on a phone, say "Studying Nervous System Terms"): the title takes its
+   own full-width line, and the count, credits and buttons share the row under it, so the title isn't squeezed into a narrow
+   column beside them. Measured after each redraw (and on resize), so a title that fits on one line keeps its row. */
+(() => {
+  const fit = () => {
+    document.querySelectorAll("#view .view-head").forEach(h => {
+      const t = h.querySelector(":scope > h2"); if (!t || h.children.length < 2) return;
+      h.classList.remove("vh-stack");
+      if (!t.offsetWidth) return;
+      const lh = parseFloat(getComputedStyle(t).lineHeight) || t.offsetHeight;
+      if (t.offsetHeight > lh * 1.5) h.classList.add("vh-stack");
+    });
+  };
+  hook("render", fit);
+  let q = 0; addEventListener("resize", () => { if (!q) q = requestAnimationFrame(() => { q = 0; fit(); }); });
+})();

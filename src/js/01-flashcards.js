@@ -443,6 +443,8 @@ function rvKindSave(kind, shownKeys, key){
 const rvCalm = () => window.SBMotion ? SBMotion.level() === "static" : !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 let rvDrag = null;
 document.addEventListener("pointerdown", e => {
+  // a drag left open (its finger's end never came through) is dropped by the next tap, so the page never stays stuck
+  if (rvDrag && e.pointerId !== rvDrag.pid) { const was = rvDrag.started; rvEnd(was); if (was) return; }
   if (rvDrag || (e.pointerType === "mouse" && e.button !== 0)) return;
   const el = e.target.closest && e.target.closest(RV_TILE); if (!el) return;
   if (ui.tab !== "flashcards" && !el.parentNode.dataset.rvKind) return;
@@ -462,7 +464,12 @@ document.addEventListener("pointerup", e => { if (rvDrag && e.pointerId === rvDr
 // Phones can take a held touch over for scrolling part way: keep following the finger
 document.addEventListener("pointercancel", e => { if (!rvDrag || e.pointerId !== rvDrag.pid) return; if (rvDrag.started && rvDrag.touch) rvDrag.viaTouch = true; else rvEnd(false); });
 document.addEventListener("touchmove", e => { if (!rvDrag || !rvDrag.started) return; e.preventDefault(); const t = e.touches[0]; if (t) { rvDrag.x = t.clientX; rvDrag.y = t.clientY; } }, {passive: false});
-document.addEventListener("touchend", () => { if (rvDrag && rvDrag.viaTouch) rvEnd(true); });
+// The finger lifting drops the tile. iOS can end a touch it took over with touchcancel instead of touchend, and a drag waiting
+// for a touchend that never came stayed open (the tile floating, the page not redrawing, so no tab or button worked): both drop it
+const rvLift = e => { if (rvDrag && rvDrag.started && rvDrag.touch && !(e.touches && e.touches.length)) rvEnd(true); };
+document.addEventListener("touchend", rvLift);
+document.addEventListener("touchcancel", rvLift);
+document.addEventListener("visibilitychange", () => { if (document.hidden && rvDrag) rvEnd(false); });
 document.addEventListener("contextmenu", e => { if (rvDrag) e.preventDefault(); });
 document.addEventListener("dragstart", e => { if (e.target.closest && e.target.closest(RV_TILE)) e.preventDefault(); });
 window.addEventListener("keydown", e => { if (e.key === "Escape" && rvDrag && rvDrag.started) { e.preventDefault(); rvEnd(false); } });

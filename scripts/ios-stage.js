@@ -244,6 +244,11 @@ let homeWidgets = {ok: false};
 try { if (fs.existsSync(path.join(wrap, "ios", "App", "App.xcodeproj"))) homeWidgets = require("./ios-widgets").setupHomeWidgets(wrap, m => console.log("ios-stage: widgets: " + m)); }
 catch (e) { console.log("ios-stage: widgets: couldn't add them to the Xcode project (" + e.message + "). They stay off; the rest of the app is unaffected."); }
 
+// Native files for the App alone (Apple Intelligence: scripts/ios-native-app-files.js) put into the Xcode project, so they aren't
+// left out because nobody added them by hand
+try { if (fs.existsSync(path.join(wrap, "ios", "App", "App.xcodeproj"))) require("./ios-native-app-files").setupAppFiles(wrap, m => console.log("ios-stage: " + m)); }
+catch (e) { console.log("ios-stage: couldn't add the App's native files to the Xcode project (" + e.message + ")"); }
+
 // Native parts that only work once their files are in the Xcode project (Xcode doesn't pick files up by itself): say which
 // are missing, so a feature isn't silently off (school site sign-in, the Lock Screen timer)
 {

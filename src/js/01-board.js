@@ -907,9 +907,9 @@ function planNotes(F, inView, crunchMain){
     return {list: esc(list), many: b.days.length > 1, acts: `<button class="btn small primary" data-act="today-set" data-id="${b.to}">Make Today ${fmtHM(b.to)}</button><button class="btn small" data-act="busy-hide">Not Today</button>`};
   })() : null;
   // Short of time and busy days ahead both ask for more time today: one row, one button
-  if (crunchMain && busy) rows.push({k: "warn", main: `${crunchMain} ${busy.list} ${busy.many ? "leave" : "leaves"} little study time too, so adding <b>${fmtHM(b.add)}</b> today helps most.`, acts: busy.acts, cls: "pn-busy"});
-  else if (crunchMain) rows.push({k: "warn", main: crunchMain});
-  else if (busy) rows.push({k: "busy", main: `<b>Busy days ahead.</b> ${busy.list} ${busy.many ? "leave" : "leaves"} little study time, so more of your work needs doing today. Adding <b>${fmtHM(b.add)}</b> today ${b.all ? "keeps you on track" : "helps you keep up"}.`, acts: busy.acts});
+  if (crunchMain && busy) rows.push({k: "warn", main: `${crunchMain.head} ${busy.list} ${busy.many ? "are" : "is"} busy too, so add <b>${fmtHM(b.add)}</b> today.`, acts: busy.acts, cls: "pn-busy"});
+  else if (crunchMain) rows.push({k: "warn", main: crunchMain.head + " " + crunchMain.tip});
+  else if (busy) rows.push({k: "busy", main: `<b>Busy days ahead.</b> ${busy.list} ${busy.many ? "leave" : "leaves"} little study time, so add <b>${fmtHM(b.add)}</b> today.`, acts: busy.acts});
   // How ready you feel against your results, for the nearest exam with a clear gap (hidden for the day with Got It)
   const gh = lsObj(GAPHIDE_LS);
   const gap = Object.values(F.info).filter(x => MILESTONE(x.t.type) && !x.t.prepFor && x.t.status !== "done" && inView(x) && x.dl >= 0 && x.dl <= 14 && gh[x.t.id] !== today)
@@ -979,7 +979,9 @@ function focusHtml(){
   if (queued) sum.push(`${queued} more lined up for the coming days`);
   const dropT = dropTxt(F);
   // a day off plans no study time on purpose: no "short of time" warning and no Time Today control that day
-  const warn = F.crunch && inView(F.crunch) && !offToday ? `${"From now to " + (d => d === todayISO() ? "the end of today" : d === addDays(todayISO(), 1) ? "tomorrow" : esc(fmtDate(d)))(F.crunch.t.due)}, ${Math.abs((F.thSet == null ? F.dh : F.thSet) - F.dh) < 0.01 ? `at ${fmtHM(F.dh)} a day` : `with ${fmtHM(F.thSet)} today and ${fmtHM(F.dh)} a day after`}, you're about <b>${fmtHM(F.crunch.behind)}</b> short for what's due by then. ${dropT || "Add study time, start sooner, or talk to your instructor early."}` : "";
+  // Short and to the point: "About 8h short for what's due by tomorrow at 4h a day." then what to do
+  const warnBy = F.crunch ? (d => d === todayISO() ? "today" : d === addDays(todayISO(), 1) ? "by tomorrow" : "by " + esc(fmtDate(d)))(F.crunch.t.due) : "";
+  const warn = F.crunch && inView(F.crunch) && !offToday ? {head: `About <b>${fmtHM(F.crunch.behind)}</b> short for what's due ${warnBy} ${Math.abs((F.thSet == null ? F.dh : F.thSet) - F.dh) < 0.01 ? `at ${fmtHM(F.dh)} a day` : `with ${fmtHM(F.thSet)} today and ${fmtHM(F.dh)} a day after`}.`, tip: dropT || "Add time, start sooner, or ask your instructor early."} : null;
   const nBlk = F.blocked.filter(inView).length, nLater = F.later.filter(inView).length;
   // Open tasks with no due date can't be ranked; Full Ranking ends with a line that lists them
   const nUndated = tasksArr().filter(t => t.status !== "done" && !t.due && inFilter(t) && matchesQ(t)).length;

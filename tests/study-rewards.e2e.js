@@ -34,7 +34,7 @@ const SEED = {v: 2, updated: 1, tasks: [{id: "t1", title: "Bio Exam", courseId: 
     if (opts.ai) await ctx.route(/generativelanguage\.googleapis\.com/, route => route.fulfill({status: 200, contentType: "application/json",
       body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(opts.ai)}]}, finishReason: "STOP"}]})}));
     await ctx.addInitScript(([s, ai]) => { window.__SB_TEST = true; localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1");
-      localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.8"}));
+      localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
       if (!localStorage.getItem("coursework:v2")) localStorage.setItem("coursework:v2", JSON.stringify(s));
       if (ai) { localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } }, [SEED, !!opts.ai]);
     const p = await ctx.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message));
@@ -149,7 +149,7 @@ const SEED = {v: 2, updated: 1, tasks: [{id: "t1", title: "Bio Exam", courseId: 
   for (const w of [390, 1100]) {
     const tag = w + "px new student: ";
     const ctx = await b.newContext({viewport: {width: w, height: w < 600 ? 844 : 900}, serviceWorkers: "block"});
-    await ctx.addInitScript(() => { window.__SB_TEST = true; localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.8"})); });
+    await ctx.addInitScript(() => { window.__SB_TEST = true; localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"})); });
     const p = await ctx.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message));
     await p.goto(`http://127.0.0.1:${port}/index.html`); await p.waitForFunction(() => window.__sbSync, null, {timeout: 20000});
     await p.waitForSelector("dialog[open] .sb-welc", {timeout: 15000});

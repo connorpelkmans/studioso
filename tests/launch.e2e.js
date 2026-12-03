@@ -57,7 +57,7 @@ const STUB = () => {
   };
 
   // 1. No account: the check-in counts once a day; the rule is applied; a broken version pauses syncing
-  { const {ctx, page} = await device({extra: `localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.8"}));`});
+  { const {ctx, page} = await device({extra: `localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));`});
     await page.waitForTimeout(3800);
     ok(ctx.checkins.length === 1, "the app checks in once on opening: " + ctx.checkins.length);
     const c = ctx.checkins[0];
@@ -103,7 +103,7 @@ const STUB = () => {
   for (const w of [1100, 390]) {
     const {ctx, page} = await device({signedIn: true, w, extra: `
       localStorage.setItem("studyboard:ref", JSON.stringify({code: "K7PQ2MZX", via: "group", at: Date.now()}));
-      localStorage.setItem("studyboard:refRewards", "0"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.8"}));
+      localStorage.setItem("studyboard:refRewards", "0"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
       window.__RPC = {studyboard_checkin: {policy: {}, rewards: 1}, studyboard_claim_invite: {ok: true},
         studyboard_my_invites: {code: "MAYA2345", need: 3, cap: 6, joined: 4, qualified: 3, toward: 2, waiting: 1, rewards: 1, year: 1, promo_until: new Date(Date.now() + 20 * 864e5).toISOString()}};`});
     await page.waitForTimeout(4200);
@@ -133,7 +133,7 @@ const STUB = () => {
     await page.waitForTimeout(500);
     await page.screenshot({path: path.join(SHOTS, `launch-whatsnew-${w < 600 ? "phone" : "desk"}.png`)});
     await page.click('dialog[open] .sheet-foot [data-act="close"]');
-    ok(await page.evaluate(() => JSON.parse(localStorage.getItem("studyboard:whatsNew")).v === "1.15.8" && window.__sbLaunch.whatsNewDue() === null), "and only once");
+    ok(await page.evaluate(() => JSON.parse(localStorage.getItem("studyboard:whatsNew")).v === "1.15.9" && window.__sbLaunch.whatsNewDue() === null), "and only once");
     await ctx.close();
   }
   { const {ctx, page} = await device({seed: null, extra: `window.__SB_WHATSNEW_TEST = true;`});

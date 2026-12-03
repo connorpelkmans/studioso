@@ -127,6 +127,8 @@
     // a new best time gets the bigger stinger
     try { if (window.SBSFX) SBSFX.play("reward", {level: rec.better && !rec.first ? 2 : 1}); } catch (e) {}
     if (rec.better && !rec.first) fire("good-moment", "match");
+    // credits for the pairs (98-0study-credits.js): their screen follows once the result is closed
+    try { if (window.SBSC && SBSC.matchDone) { const n = R.pairs || (R.cards && R.cards.length) || 0, id = R.src.deckId, b = rec.better && !rec.first; const go = () => setTimeout(() => SBSC.matchDone(n, id, b), 250); if (dlg.open) dlg.addEventListener("close", go, {once: true}); else go(); } } catch (e) {}
     setTimeout(() => { if (R && R.done && dlg.open && dlg.querySelector("[data-mt-play]")) result(); }, still() ? 0 : 360);
   }
   function result(){

@@ -545,7 +545,9 @@ nav.tabs button{font-size:.75rem!important}
 
 .nb-wrap{position:relative;margin-top:10px}
 .nb-scroll{overflow:auto;height:calc(100vh - 290px);height:calc(100dvh - 290px);min-height:380px;border-radius:16px;border:1px solid color-mix(in srgb,#7A5230 40%,var(--line));box-shadow:inset 0 2px 10px rgba(60,35,10,.25)}
-.nb-board{position:relative;z-index:0;isolation:isolate;min-width:100%;min-height:100%;box-sizing:border-box;background-color:#C69C6D;background-image:radial-gradient(rgba(90,55,20,.28) 1px,transparent 1.4px),radial-gradient(rgba(255,235,200,.22) 1px,transparent 1.5px);background-size:9px 9px,13px 13px;background-position:0 0,5px 7px}
+.nb-board{position:relative;z-index:0;isolation:isolate;min-width:100%;min-height:100%;box-sizing:border-box;background-color:#C69C6D;background-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='100%25'%20height='100%25'%3E%3Cdefs%3E%3Cpattern%20id='a'%20width='9'%20height='9'%20patternUnits='userSpaceOnUse'%3E%3Ccircle%20cx='4.5'%20cy='4.5'%20r='1.2'%20fill='rgb(90,55,20)'%20fill-opacity='.28'/%3E%3C/pattern%3E%3Cpattern%20id='b'%20x='5'%20y='7'%20width='13'%20height='13'%20patternUnits='userSpaceOnUse'%3E%3Ccircle%20cx='6.5'%20cy='6.5'%20r='1.25'%20fill='rgb(255,235,200)'%20fill-opacity='.22'/%3E%3C/pattern%3E%3C/defs%3E%3Crect%20width='100%25'%20height='100%25'%20fill='url(%23a)'/%3E%3Crect%20width='100%25'%20height='100%25'%20fill='url(%23b)'/%3E%3C/svg%3E");background-size:100% 100%;background-repeat:no-repeat}
+/* The cork's dots: one SVG image covering the whole board, not two repeating CSS tiles. Scaled while zooming, Safari
+   redrew the repeating tiles with light seams between them (thin lines across the board as you pinched); one image has no seams */
 .nb-board{-webkit-touch-callout:none}
 .nb-scroll{touch-action:pan-x pan-y}
 html.env-morph .nb-scroll{overflow-x:hidden}
@@ -1016,7 +1018,7 @@ ul.tasks,.plan-list,.flist,.fc-list{box-shadow:var(--shadow);border-color:var(--
 .rv-t .rv-exam{padding:0;font:inherit;font-weight:600;color:var(--accent);text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 35%,transparent);text-underline-offset:3px}
 .rv-t .rv-exam:hover{text-decoration-color:currentColor}
 .rv-week{display:flex;gap:6px;align-items:flex-end;flex:none}
-.rv-wd{display:grid;justify-items:center;gap:4px;font:700 .62rem/1 var(--display);color:var(--muted);letter-spacing:.06em}
+.rv-wd{display:grid;justify-items:center;gap:6px;font:700 .62rem/1 var(--display);color:var(--muted);letter-spacing:.06em}
 .rv-wd i{width:22px;height:22px;border-radius:7px;background:color-mix(in srgb,var(--ink) 8%,transparent);display:grid;place-items:center;font-style:normal;color:#fff}
 .rv-wd.on i{background:var(--leaf);color:var(--surface)}
 .rv-wd.now i{box-shadow:inset 0 0 0 2px var(--accent)}
@@ -2003,6 +2005,9 @@ b.hc-ring.long > span:not(.pt-sr){font-size:.72em}
 .pr-more li::before{content:"";flex:none;width:5px;height:5px;border-radius:50%;background:var(--c);transform:translateY(-2px)}
 /* footer: Full Ranking and How This Is Ranked */
 .plan-foot{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:8px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+/* straight after the task list, its line sits as far below the last task as the lines between tasks do (the list's rows already
+   leave that space under their text; the 8px on top of it left a bigger gap under the last one) */
+.plan-list + .plan-foot{margin-top:0}
 /* the expand links wrap among themselves on the left; Take Today Off stays on the first line at the right */
 .plan-foot:has(> .pf-toggles){flex-wrap:nowrap;align-items:flex-start}
 .plan-foot > .pf-toggles{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;gap:2px 18px}
@@ -2421,7 +2426,8 @@ dialog:has(.sheet.shop){width:min(960px,calc(100% - 24px))}
 /* The preview's outline is drawn over the picture, not around it, so no strip of the frame or its background shows at the
    edges and rounded corners (a light ring in dark mode, a dark one in light mode). A picture preview has no background under it. */
 .skin-prev::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);pointer-events:none;z-index:3}
-.skin-prev:has(> .sp-art img){background:none}
+/* only once the picture is drawn (sp-in, 20-scenes.js): until then, or if it can't load, the theme's own paper shows, not what's behind */
+.skin-prev:has(> .sp-art.sp-in img){background:none}
 .sp-scene{position:absolute;left:0;right:0;bottom:0;height:calc(var(--scene-h,0px) * .45);background:var(--scene,none) center bottom/100% 100% no-repeat;z-index:0}
 .sp-spine{position:relative;z-index:1;width:18px;flex:none;background:var(--spine-bg,var(--spine));display:flex;flex-direction:column;align-items:center;gap:5px;padding-top:8px}
 .sp-spine i{width:8px;height:8px;border-radius:3px;background:var(--spine-ink);opacity:.75}
@@ -3725,6 +3731,15 @@ nav.tabs .nav-groups{position:relative}
 .mc-any-h{display:flex;align-items:center;gap:8px}
 .mc-any.is-locked{cursor:not-allowed}
 .mc-any.is-locked b,.mc-any.is-locked .mini{opacity:.5}
+/* Locked: a small preview of the picker (a shade square and a hue bar, a colour code and your avatar in it), so it's clear what Pro adds */
+.mc-peek{display:flex;align-items:center;gap:12px;opacity:.72;pointer-events:none;user-select:none}
+.mc-peek-pick{display:grid;gap:5px;width:108px;padding:5px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.mc-peek-sv{position:relative;height:44px;border-radius:6px;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl(258 100% 50%))}
+.mc-peek-sv i{position:absolute;left:68%;top:22%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.mc-peek-hue{position:relative;height:8px;border-radius:99px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.mc-peek-hue i{position:absolute;left:72%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.mc-peek-hex{padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--field,var(--surface));font:600 .85rem var(--mono,monospace);color:var(--ink)}
+.mc-peek .mc-prev{width:36px;height:36px;font-size:.8rem}
 .mc-any-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .mc-any-row input[type=color]{width:52px;height:40px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer}
 .mc-any-row input[type=text]{width:110px;font:600 .95rem var(--mono,monospace);text-transform:uppercase}
@@ -4750,6 +4765,8 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .plan .fh-ctl .hours-ctl .cush-pill{margin-inline:2px auto;min-height:24px;padding:2px 9px 2px 7px;font-size:.76rem}
 .plan .fh-ctl .hours-ctl .mini:has(+ .cush-pill){margin-right:6px!important}
 .plan .fh-ctl .hours-ctl:has(.cush-pill) .hc-row > b:not(.hc-ring){min-width:38px!important}
+.plan .fh-ctl .hours-ctl.cush-in > .mini{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0!important}
+.plan .fh-ctl .hours-ctl.cush-in .cush-pill{margin-inline:0 auto}
 .plan .fh-ctl > .cush-pill.cush-below{display:flex;width:max-content;max-width:100%;margin:6px 0 0!important;min-height:26px;padding:2px 10px 2px 8px;font-size:.78rem}
 .plan .pt-hours .cush-pill{margin-top:4px;min-height:24px;padding:2px 8px;font-size:.74rem}
 
@@ -4905,6 +4922,14 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .bs-how>summary{cursor:pointer;font-weight:700;font-size:.92rem;padding:4px 0}
 .bs-how[open]>summary{margin-bottom:6px}
 .bs-how .bs-steps{margin:0 0 8px}
+/* Connecting a school site in the School Sync extension: three short numbered steps (95-lms.js extSteps) */
+.xw-steps{list-style:none;counter-reset:xw;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.xw-steps li{counter-increment:xw;display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;line-height:1.4}
+.xw-steps li > span{padding-top:3px}
+.xw-steps li::before{content:counter(xw);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent);font:800 .8rem var(--display)}
+.bs-way .xw-steps{margin-top:6px;gap:7px;font-size:.88rem}
+.bs-way .xw-steps li{grid-template-columns:22px 1fr;gap:8px}
+.bs-way .xw-steps li::before{width:22px;height:22px;font-size:.72rem}
 /* ===== module: 96-tp-zreg.css ===== */
 /* Theme Collections */
 /* While the Theme Collection card styles (bundle/tp.css) load, their previews wait quietly */
@@ -5184,8 +5209,27 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 .sbc-pack:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px}
 .sbc-pack.best{border-color:var(--accent)}
 .sbc-pack-n{display:flex;align-items:center;gap:6px}
+/* everything in a pack stays inside its card on the narrowest phones: its lines wrap at the card's width instead of running past it */
+.sbc-pack{grid-template-columns:minmax(0,1fr)}
+.sbc-pack > *{max-width:100%;min-width:0}
+.sbc-pack-n{flex-wrap:wrap;row-gap:0}
+.sbc-pack .mini{overflow-wrap:anywhere}
+@media (max-width:400px){.sbc-pack-n{font-size:.92rem;gap:5px}}
+@media (max-width:359px){.sbc-pack{padding:14px 10px}.sbc-pack-n{font-size:.84rem;gap:4px}.sbc-pack-p{font-size:1.05rem}}
 .sbc-pack-p{font-size:1.15rem;font-weight:700}
 .sbc-pack .pp-flag{background:var(--accent);color:var(--accent-ink,#fff)}
+/* the corner tags (bonus Bucks, Best Value) sit side by side at the top right, the last one in the corner, always inside the card:
+   fitFlags() (97-credits.js) shortens them, then makes them smaller, then keeps just the pack's own badge, as far as the card needs */
+.sbc-flags{position:absolute;top:-10px;right:8px;left:8px;display:flex;flex-wrap:nowrap;gap:6px;overflow:hidden;padding:0 1px;pointer-events:none}
+/* pushed right by an auto margin, not justify-content, so tags that don't fit spill to the right, where fitFlags can measure them */
+.sbc-flags > .pp-flag:first-child,.sbc-flags.sbc-fl-one > .pp-flag:last-child{margin-left:auto}
+.sbc-flags .pp-flag{position:static;flex:none;white-space:nowrap}
+.sbc-flags.sbc-fl-short .sbc-fl-x{display:none}
+.sbc-flags.sbc-fl-tight{gap:4px}
+.sbc-flags.sbc-fl-tight .pp-flag{padding:3px 6px;font-size:.64rem}
+.sbc-flags.sbc-fl-tighter{gap:3px}
+.sbc-flags.sbc-fl-tighter .pp-flag{padding:2px 5px;font-size:.6rem;letter-spacing:0}
+.sbc-flags.sbc-fl-one .pp-flag:not(:last-child){display:none}
 
 /* The buy sheet: a preview stage, the price, what it brings, the balance and the collection offer */
 .sbc-buy .sheet-body{gap:14px}
@@ -5576,6 +5620,21 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-acc-tile.cp-r-mythic{border-color:color-mix(in srgb,#DC2626 60%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,#DC2626 12%,var(--surface)),var(--surface))}
 .cp-acc-tile.on.cp-r-mythic,.cp-acc-tile.on.cp-r-legendary,.cp-acc-tile.on.cp-r-exotic,.cp-acc-tile.on.cp-r-rare,.cp-acc-tile.on.cp-r-uncommon{border-color:var(--accent)}
 .cp-acc-grp{margin:6px 0 0;font:700 .85rem/1.2 var(--display);display:flex;align-items:baseline;gap:6px}
+/* The wardrobe's tabs: one per place a thing is worn, the chosen one's items below. They scroll sideways if they don't fit */
+.cp-acc-tabs{display:flex;gap:4px;padding:4px;margin:4px 0 0;border-radius:999px;background:color-mix(in srgb,var(--line) 40%,var(--surface));overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.cp-acc-tabs::-webkit-scrollbar{display:none}
+.cp-acc-tab{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 14px;border:0;border-radius:999px;background:none;color:var(--muted);font:700 .88rem/1 var(--display);cursor:pointer;white-space:nowrap}
+.cp-acc-tab .mini{font-size:.72rem;opacity:.8;font-variant-numeric:tabular-nums}
+.cp-acc-tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.cp-acc-tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.cp-acc-tab-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.cp-acc-off{justify-self:end;align-self:flex-end;margin:-2px 2px 0 auto;display:block;font-size:.82rem}
+.cp-acc-panel{display:grid;gap:12px}
+.cp-acc-panel[hidden]{display:none}
+/* the colour (and pattern) of what's worn from this tab, above its items */
+.cp-acc-cust{display:grid;gap:8px;padding:10px 12px 12px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--ink) 3%,var(--surface))}
+.cp-acc-cust .fsec{margin:0}
+@media (max-width:639px){.cp-acc-tab{flex:1 1 auto;padding:0 8px;font-size:.82rem}.cp-acc-tab .mini{display:none}}
 .cpu .cp-rar{font-size:.72rem;padding:4px 10px;animation:cpu-up .5s ease-out .6s both}
 /* Legendary twinkles and the propeller's spin: still under reduced motion */
 .cp-tw{transform-box:fill-box;transform-origin:center}
@@ -5841,10 +5900,12 @@ html .btn.primary.cp-ask-go{min-width:68px;padding:0 15px;font-size:1rem;font-we
   .cpa-seek{transform-origin:50% 50%;animation:cpa-seek 7s cubic-bezier(.45,0,.55,1) infinite}
   .cpa-lid{transform-origin:0% 50%;animation:cpa-lid 6s cubic-bezier(.45,0,.55,1) infinite}
   .cpa-swing{transform-origin:50% 0%;animation:cpa-swing 1.3s cubic-bezier(.45,0,.55,1) infinite alternate}
+  .cpa-shimmer{animation:cpa-shimmer 5.5s cubic-bezier(.45,0,.55,1) infinite}
+  .cpa-gemglint{animation:cpa-gemglint 5.5s ease-in-out infinite}
 }
 .cp-still .cpa,.cpu-still .cpa,.cp-front.cp-still .cpa{animation:none!important}
 /* a glint is a flash of light: without its animation it isn't there at all */
-.cpa-glint,.cpa-sweep{opacity:0}
+.cpa-glint,.cpa-sweep,.cpa-shimmer,.cpa-gemglint{opacity:0}
 @keyframes cpa-wobble{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
 @keyframes cpa-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.2px)}}
 @keyframes cpa-drop{0%{transform:translateY(0);opacity:0}15%{opacity:.9}70%{opacity:.9}100%{transform:translateY(8px);opacity:0}}
@@ -5863,6 +5924,8 @@ html .btn.primary.cp-ask-go{min-width:68px;padding:0 15px;font-size:1rem;font-we
 @keyframes cpa-aura{0%,100%{transform:scale(.9);opacity:.5}50%{transform:scale(1.12);opacity:1}}
 @keyframes cpa-rise{0%{transform:translateY(1.5px) scale(.7);opacity:0}30%{opacity:.95}100%{transform:translateY(-6px) scale(1.05);opacity:0}}
 @keyframes cpa-sweep{0%,35%{transform:translateX(calc(var(--sw,8px) * -1));opacity:0}45%{opacity:.9}75%{transform:translateX(var(--sw,8px));opacity:.9}85%,100%{transform:translateX(var(--sw,8px));opacity:0}}
+@keyframes cpa-shimmer{0%,62%{transform:translateX(calc(var(--sh,10px) * -1));opacity:0}68%{opacity:1}84%{opacity:1}90%,100%{transform:translateX(var(--sh,10px));opacity:0}}
+@keyframes cpa-gemglint{0%,84%,100%{opacity:0}90%{opacity:.9}96%{opacity:0}}
 @keyframes cpa-swing{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
 @keyframes cpa-drift{from{transform:translateY(0)}to{transform:translateY(-44px)}}
 @keyframes cpa-ringup{0%{transform:translateY(0) scale(.6);opacity:0}25%{opacity:.9}100%{transform:translateY(-7px) scale(1.4);opacity:0}}
@@ -7703,7 +7766,10 @@ html:not([data-motion="static"]) .sb-dd,html:not([data-motion="static"]) .cs-men
 html:not([data-motion="static"]) details[open] > :not(summary){animation:sm-in .22s var(--sm-ease) backwards}
 /* Buttons answer a tap right away */
 /* …but not a button that fills a reorderable card (a group card): shrinking it alone pulls the content in from the card's rounded edge, so the corners look square while the press waits to lift */
-@media (hover:none){html:not([data-motion="static"]) :is(button,.btn):not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):active{transform:scale(.97)}}
+@media (hover:none){html:not([data-motion="static"]) :is(button,.btn):not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active{transform:scale(.97)}}
+/* a deck, quiz or presentation card's picture is a button that fills the top of the card: shrinking it alone showed its square
+   corners inside the card's rounded frame, so the whole card gives a little instead */
+@media (hover:none){html:not([data-motion="static"]) .rv-card:has(.rv-peek:active){transform:scale(.985)}html:not([data-motion="static"]) .rv-card{transition:translate .18s ease,box-shadow .18s ease,transform .12s ease}}
 dialog:focus,dialog:focus-visible{outline:none}
 dialog [tabindex="-1"]:focus,dialog [tabindex="-1"]:focus-visible{outline:none}
 /* a sheet focuses its heading on opening (99-smooth.js): no ring, it is not something to press */
@@ -8173,6 +8239,9 @@ h2.sec.c2-bh{align-items:center}
 .card.has-tab{margin-top:10px;padding-top:0!important;overflow:visible;border-radius:16px!important;border-top-left-radius:16px!important}
 .card.has-tab > .card-course{position:static;display:block;max-width:none;height:auto;margin:0 -1px 0;padding:5px 12px 5px 60px;border-radius:15px 15px 0 0;text-align:right;color:#fff;font:800 .68rem/1.2 var(--display);letter-spacing:.05em;background:linear-gradient(120deg,color-mix(in srgb,var(--c) 88%,#000),color-mix(in srgb,var(--c) 74%,var(--surface)))}
 .card.has-tab{position:relative}
+/* a task with no course has no band on top, but sits like one that has: the same space above it (under the column's heading and
+   the card before) and the same rounded corners, the top left included */
+.col-list > .card:not(.has-tab){margin-top:10px;border-radius:16px}
 .card-ring{position:absolute;left:10px;top:8px;width:40px;height:40px;box-shadow:0 0 0 3px var(--surface),0 0 0 4.5px var(--c)}
 .card.has-tab > .card-title{padding-left:46px;margin-top:8px}
 .card.has-tab > .card-sub:first-of-type{padding-left:46px}
@@ -9845,16 +9914,24 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
 /* Courses tabs on phones: Writing Studio is just "Studio", so Courses, Studio and Files fit */
 .ws-tab-short{display:none}
 @media (max-width:639px){.cf-tabs .ws-tab-long{display:none}.cf-tabs .ws-tab-short{display:inline}}
-/* when the buttons beside the course picker have words (Writing Studio: My Library, Zotero), they move to their own line
-   rather than squeezing the picker down to a letter */
+/* when the buttons beside the course picker have words (Writing Studio: Library, Zotero) they share its line: the picker gives
+   way first, "My" is dropped and PRO becomes a small tag on the button's corner */
 @media (max-width:639px){
-  .cf-row:has(> .cf-acts .pro-badge),.cf-row:has(> .cf-acts > .btn:nth-child(2):not(.trash-btn)):not(:has(> .cf-acts.ph-many)){flex-wrap:wrap}
-  .cf-row:has(> .cf-acts .pro-badge) > .cf-pick{min-width:min(160px,45%)}
-  .cf-row:has(> .cf-acts .pro-badge) > .cf-acts{flex:1 1 100%}
-  .cf-row:has(> .cf-acts .pro-badge) > .cf-acts > .btn{flex:1 1 0;justify-content:center}
+  .cf-row:has(> .cf-acts > .btn:nth-child(2):not(.trash-btn)):not(:has(> .cf-acts.ph-many)):not(:has(> .cf-acts > [data-act="ws-lib"])){flex-wrap:wrap}
+  .cf-row:has(> .cf-acts > [data-act="ws-lib"]){flex-wrap:nowrap;gap:8px}
+  .cf-row:has(> .cf-acts > [data-act="ws-lib"]) > .cf-pick{flex:1 1 auto;min-width:0;max-width:none;padding-inline:12px}
+  .cf-row:has(> .cf-acts > [data-act="ws-lib"]) > .cf-acts{flex:none;display:flex;gap:8px;margin:0}
+  .cf-row:has(> .cf-acts > [data-act="ws-lib"]) > .cf-acts > .btn{position:relative;flex:none;justify-content:center;white-space:nowrap;padding-inline:13px;overflow:visible}
+  .cf-row > .cf-acts .ws-my{display:none}
+  .cf-row > .cf-acts > .btn > .pro-badge{position:absolute;top:-7px;right:-5px;margin:0;font-size:.5rem;padding:1px 4px;border-radius:5px;pointer-events:none}
 }
 /* keyboard up over the page (not a sheet): room below the page so a box near the bottom can be scrolled above the keyboard */
 @media (max-width:639px){html.kb-open:not(.kb-native):not(:has(dialog[open])) #view{padding-bottom:calc(var(--kb-h,0px) + 24px)}}
+/* A header whose title wrapped (97-ui.js adds vh-stack): the title on its own line, the rest in one row under it, its last
+   button (End Session, Quit) at the right */
+#view .view-head.vh-stack{flex-wrap:wrap;align-items:center;row-gap:10px}
+#view .view-head.vh-stack > h2{flex:1 1 100%!important;width:100%;max-width:none;margin-right:0}
+#view .view-head.vh-stack > :last-child:not(h2){margin-left:auto}
 /* ===== module: 102-qol.css ===== */
 /* Toasts: a problem stays until dismissed */
 /* a long message wraps in a wide box (not a narrow column), with its buttons beside it or below it */
@@ -9862,6 +9939,12 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
 .toast #toastMsg{flex:1 1 auto;min-width:0}
 .toast button{flex:none}
 .toast .toast-x{margin-left:auto}
+/* a long message with buttons: the message across the whole notice, the buttons in a row under it on the right */
+.toast.toast-stack,#toast.toast.toast-stack{flex-wrap:wrap;justify-content:flex-end;row-gap:4px}
+.toast.toast-stack #toastMsg,#toast.toast.toast-stack #toastMsg{flex:1 1 100%;white-space:normal}
+#toast.toast.toast-done.toast-stack #toastMsg{flex-basis:calc(100% - 40px);white-space:normal;overflow:visible}
+#toast.toast.toast-stack #toastMsg{padding:6px 0 2px}
+.toast.toast-stack .toast-x{margin-left:0}
 @media (min-width:980px){.toast{max-width:min(560px,calc(100vw - 300px))}}
 .toast .toast-x::before{content:"\00d7"}
 .toast .toast-x{font-size:1.25rem;line-height:1;min-width:32px;min-height:32px;margin:-6px -8px -6px auto;border-radius:8px;color:inherit;opacity:.8}
@@ -10075,6 +10158,11 @@ dialog > .sheet:has(> :is(.occv-band,.g2-sheet-head):first-child){border-radius:
   :root:not([data-theme="light"]) :is(.g2-head .g2-band .btn.primary,.c2-head .g2-band .btn:last-child,.cpt3-band .btn){background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.7)}
   :root:not([data-theme="light"]) :is(.g2-head,.c2-head) .g2-band .btn.ai-btn{color:#E6DCFF;background:color-mix(in srgb,#8B5CF6 30%,rgba(8,10,24,.6));border-color:color-mix(in srgb,#A78BFA 60%,transparent)}
 }
+/* A notice with a ✕ (an event reminder, an error) that stacks: the ✕ sits at the top right, beside the message, with the buttons in
+   the row under them, rather than tucked in after the buttons */
+#toast.toast.toast-stack:has(> .toast-x:not([hidden])) > #toastMsg{flex-basis:calc(100% - 48px);order:0}
+#toast.toast.toast-stack:has(> .toast-x:not([hidden])) > .toast-x{order:1;align-self:flex-start;margin:-2px -8px 0 auto}
+#toast.toast.toast-stack:has(> .toast-x:not([hidden])) > button:not(.toast-x){order:2}
 /* ===== module: 103-phone-design.css ===== */
 /* Done bar and the compact time prompt */
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
@@ -10085,8 +10173,8 @@ dialog > .sheet:has(> :is(.occv-band,.g2-sheet-head):first-child){border-radius:
 @media (prefers-reduced-motion:reduce){.check.sb-pop{animation:none}.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){transition:none}}
 /* The toast looks the same at every size (a tick for something done, a boxed Undo); only where it sits changes.
    It takes the theme's colours: the side menu's colour tinted with the theme's accent, and its buttons in that accent (a fixed yellow
-   and, in dark mode, a flat grey used to sit apart from every theme), with a soft glow in that accent so it's noticed */
-:root{--toast-glow:0 0 22px 2px color-mix(in srgb,var(--accent) 55%,transparent),0 12px 30px -8px rgba(8,20,50,.4);--toast-bg:color-mix(in srgb,var(--accent) 22%,var(--spine));--toast-ink:#fff;--toast-btn:color-mix(in srgb,var(--accent) 18%,#fff)}
+   and, in dark mode, a flat grey used to sit apart from every theme), with a faint, tight edge and glow in that accent so it's noticed (a wider one looked hazy on dark backgrounds) */
+:root{--toast-glow:0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent),0 0 6px 0 color-mix(in srgb,var(--accent) 18%,transparent),0 4px 12px -4px rgba(8,20,50,.3);--toast-bg:color-mix(in srgb,var(--accent) 22%,var(--spine));--toast-ink:#fff;--toast-btn:color-mix(in srgb,var(--accent) 18%,#fff)}
 #toast.toast{align-items:center;border-radius:16px;background:var(--toast-bg);color:var(--toast-ink);box-shadow:var(--toast-glow)}
 #toast.toast-done::before{content:"";flex:none;width:26px;height:26px;border-radius:50%;background:var(--leaf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/15px no-repeat}
 #toast.toast button:not(.toast-x){flex:none;min-height:40px;padding:0 12px;border-radius:10px;color:var(--toast-btn);font-weight:800}
@@ -11760,7 +11848,7 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .btn.sbh-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
 .sbh-hero-p{font-weight:800}
 .sbh-build{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:20px;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));border-radius:22px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 11%,var(--surface)),var(--surface) 70%);color:var(--ink);text-align:left;font:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s}
-.sbh-build:hover{border-color:var(--accent);box-shadow:0 6px 18px rgba(14,42,86,.1)}
+@media (hover:hover){.sbh-build:hover{border-color:var(--accent);box-shadow:0 6px 18px rgba(14,42,86,.1)}}
 .sbh-build:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sbh-build b{font:800 1.2rem/1.2 var(--display)}
 .sbh-build > span:not(.sbh-build-pics){font-size:.88rem;color:var(--muted)}
@@ -11775,13 +11863,15 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .sheet-body.sbh-body > *{min-width:0}
 .sbh-row.sbh-wait{min-height:170px}
 .sbh-tw{grid-column:1/-1;display:block;height:1px}
-.sbh-row-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
-.sbh-row-h h3{margin:0;font:800 1.15rem var(--display)}
-.sbh-row-h .link-btn{margin-left:auto;font-weight:800}
+/* Title with See All on the same line at the right, the description under the title */
+.sbh-row-h{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t a" "s s";align-items:baseline;gap:2px 12px}
+.sbh-row-h h3{grid-area:t;margin:0;font:800 1.15rem var(--display);min-width:0}
+.sbh-row-h > .mini{grid-area:s;margin:0}
+.sbh-row-h .link-btn{grid-area:a;margin:0;font-weight:800;white-space:nowrap}
 .sbh-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(128px,1fr);gap:12px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
 .sbh-grid.sbh-wrap{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));overflow:visible}
 .sbh-tile{display:flex;flex-direction:column;gap:8px;min-width:0;padding:8px 8px 10px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:0 1px 2px rgba(14,42,86,.05);transition:border-color .15s,transform .15s,box-shadow .15s}
-.sbh-tile:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)}
+@media (hover:hover){.sbh-tile:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)}}
 .sbh-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sbh-tile.on{border:2px solid var(--accent);padding:7px}
 .sbh-meta{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
@@ -11815,7 +11905,7 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .sbh-now-l{display:flex;flex-wrap:wrap;gap:10px;flex:1 1 400px;min-width:0}
 .sbh-now-i{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border:1px solid transparent;border-radius:12px;background:var(--soft);min-width:0;color:var(--ink);font:inherit;text-align:left}
 button.sbh-now-i{cursor:pointer;transition:border-color .15s,background .15s}
-button.sbh-now-i:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--surface)}
+@media (hover:hover){button.sbh-now-i:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--surface)}}
 button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sbh-apart{color:var(--muted)}
 .sbh-apart s{white-space:nowrap}
@@ -11920,7 +12010,7 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .sheet.shop.sbh-on .ui-n{font:800 .72rem var(--display);padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--muted)}
 .sheet.shop.sbh-on .shop-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important;gap:12px!important}
 .sheet.shop.sbh-on :is(.shop-tile,.shop-pack,.ui-col){padding:10px!important;border:1px solid var(--line)!important;border-radius:16px!important;background:var(--surface)!important;box-shadow:0 1px 2px rgba(14,42,86,.05)!important;transition:border-color .15s,transform .15s,box-shadow .15s}
-.sheet.shop.sbh-on :is(.shop-tile,.ui-col):hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important;transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)!important}
+@media (hover:hover){.sheet.shop.sbh-on :is(.shop-tile,.ui-col):hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important;transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)!important}}
 .sheet.shop.sbh-on .shop-tile.on{border:2px solid var(--accent)!important;padding:9px!important}
 .sheet.shop.sbh-on .shop-tile > :is(.skin-prev,.cs-demo,.ns-demo):first-child,.sheet.shop.sbh-on .ui-col-prev{border-radius:11px;overflow:hidden}
 .sheet.shop.sbh-on .shop-tile .shop-name b,.sheet.shop.sbh-on .shop-pack .shop-name b{font:800 .95rem var(--display)}
@@ -11976,7 +12066,7 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
    pixels shows the picture, not a light line of the background behind it */
 .sheet.shop .skin-prev .sp-art,.sbh-stage .skin-prev .sp-art{inset:-1px -1px -1px 18px!important}
 .sheet.shop .sbh-pic > .skin-prev{margin:-1px;width:calc(100% + 2px)!important;height:calc(100% + 2px)!important}
-.sheet.shop :is(.sbh-pic,.sbh-opt){background:color-mix(in srgb,var(--ink) 70%,var(--surface))}
+.sheet.shop :is(.sbh-pic,.sbh-opt){background:color-mix(in srgb,var(--ink) 14%,var(--surface))}
 .sheet.shop :is(.sbh-pic,.sbh-opt):not(:has(> .skin-prev)){background:linear-gradient(180deg,var(--soft),color-mix(in srgb,var(--soft) 60%,var(--surface)))}
 
 /* Shop home: tighter, even spacing, so the first row's names show when the shop opens */
@@ -11988,6 +12078,26 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .sbh-hero-acts{margin-top:4px!important}
 .sbh-build{padding:18px!important;gap:6px!important}
 .sbh-row{gap:8px!important}
+/* A theme preview fills its frame: nothing of the frame's own background shows as a thin line along an edge (a preview a
+   fraction of a pixel short of the frame left one under it, brightest on a phone) */
+.sheet.shop :is(.sbh-pic,.sbh-opt):has(> .skin-prev){background:transparent}
+/* On a touch screen a tapped tile doesn't stay lifted (a press shows it instead) */
+@media (hover:none){.sbh-tile:active,.sheet.shop.sbh-on :is(.shop-tile,.ui-col):active{transform:scale(.98)}}
+/* A sticker pack you have, tapped: its stickers in a panel over the bottom of the shop */
+.sheet.shop.sbh-on{position:relative}
+.sbh-stkpeek{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5;display:grid;gap:10px;justify-items:start;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink);box-shadow:0 18px 44px rgba(0,0,0,.35);animation:sbhPeek .22s cubic-bezier(.32,.72,0,1)}
+@keyframes sbhPeek{from{opacity:0;translate:0 16px}}
+@media (prefers-reduced-motion:reduce){.sbh-stkpeek{animation:none}}
+.sbh-stkpeek-h{display:flex;align-items:center;gap:8px;width:100%}
+.sbh-stkpeek-h b{font:800 1.05rem var(--display)}
+.sbh-stkpeek-h .mini{color:var(--muted)}
+.sbh-stkpeek-x{margin-left:auto}
+.sbh-stkpeek-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;width:100%;max-height:min(46vh,320px);overflow-y:auto;padding:8px;border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,var(--surface))}
+.sbh-stkpeek-c{display:grid;place-items:center;aspect-ratio:1}
+.sbh-stkpeek-c .stk-cell,.sbh-stkpeek-c > svg{width:100%;height:100%}
+.sbh-stkpeek-c svg{width:100%;height:100%;display:block}
+.sbh-stkpeek > .mini{margin:0;color:var(--muted)}
+@media (min-width:640px){.sbh-stkpeek{left:auto;width:380px}}
 /* ===== module: 99-settings.css ===== */
 /* Settings, rebuilt: each category is one page of headed groups (no tabs to hunt behind), each group one rounded card
    of rows split by hairlines, a compact page title instead of the banner, and a colour per category */
@@ -12084,6 +12194,15 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .ob-colpick{position:relative;flex:none;width:30px;height:30px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--surface),0 0 0 4.5px color-mix(in srgb,var(--c) 45%,var(--line));cursor:pointer}
 .ob-colpick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 .ob-colpick:focus-within{outline:2px solid var(--accent);outline-offset:4px}
+button.ob-colpick{border:0;padding:0}
+button.ob-colpick:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+/* the standard course colours, under the dot (any colour is part of Pro) */
+.ob-colwrap{position:relative;flex:none;display:flex}
+.ob-colmenu{position:absolute;top:calc(100% + 10px);left:-6px;z-index:5;display:grid;grid-template-columns:repeat(5,30px);gap:8px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.ob-colmenu[hidden]{display:none}
+.ob-colsw{width:30px;height:30px;border-radius:50%;border:0;padding:0;background:var(--c);cursor:pointer}
+.ob-colsw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--c)}
+.ob-colsw:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .ob-code > label{font:600 14.08px/21.12px var(--body);margin-bottom:5px}
 .ob-code > label{padding-inline-start:38px}
 /* Trying an accessory on: the companion wearing the one pointed at */
@@ -12136,8 +12255,10 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .goal-opt .goal-n{font-family:var(--display);font-size:1.25rem}
 .goal-opt[aria-checked="true"]{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 @media (max-width:639px){
-  #view .rv-hero{grid-template-areas:"s h h" "s p w" "g a a"}
-  #view .rv-hero .goal-btn{grid-area:g;margin-top:10px;align-self:center}
+  /* four columns, so the goal button (under the card stack) doesn't widen the stack's column: the title and the time start right
+     after the small stack instead of leaving a gap the goal's width */
+  #view .rv-hero{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"s h h h" "s p p w" "g g a a"}
+  #view .rv-hero .goal-btn{grid-area:g;margin-top:10px;align-self:center;justify-self:start}
   #view .rv-hero .rv-cacts{grid-area:a;margin-top:10px;justify-content:flex-end}
   #view .rv-hero .rv-cacts .rv-go{flex:1 1 auto}
 }
@@ -12474,8 +12595,9 @@ button.wu-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .wu-mv{flex:1 1 0;padding:0 6px}
   .wu-day{padding-inline-start:0}
 }
-/* Cards rising under the pointer (study groups, courses, Writing, concept maps, decks and quizzes in their older list style):
+/* Cards rising under the pointer (study groups, courses, Writing, concept maps, decks and quizzes in their older list style, and
+   the cards inside a deck, whose text shifted as they grew on hover):
    the browser draws each card as one steady picture the whole time, as Review's deck, quiz and presentation cards already are.
    Before, it only did that while a card was moving, so the text changed sharpness as a card started and stopped, and parts of
    the card drawn apart from it moved a pixel out of step with the rest. The motion itself is unchanged. */
-html body :is(.cm-mapcard,.deck.deck-fc,.qz-card,.wsr-card,.grp-card.g2-card,#view .course-card.c2-card){will-change:transform,translate;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+html body :is(.cm-mapcard,.deck.deck-fc,.qz-card,.wsr-card,.grp-card.g2-card,#view .course-card.c2-card,[data-fc-deck] ~ .fc-list .fc-row,[data-fc-deck] ~ .fc-list.fc-styled .fc-face){will-change:transform,translate;backface-visibility:hidden;-webkit-backface-visibility:hidden}

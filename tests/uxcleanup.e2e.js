@@ -170,11 +170,11 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await p4.evaluate(() => { const T = window.SBPINPICK; window.ui = T.ui; window.render = T.render; ui.tab = "board"; ui.bview = "plan"; ui.focusOpen = true; render(); });
       await p4.waitForSelector(".pn-warn .pn-main");
       const w0 = await p4.textContent(".pn-warn .pn-main");
-      ok(/^From now to .*, at 3h a day/.test(w0.replace(/^!/, "").trim()), "at the usual 3h the warning says so, with its time window: " + w0.slice(0, 90));
+      ok(/^About .* short for what.s due .* at 3h a day/.test(w0.replace(/^!/, "").trim()), "at the usual 3h the warning says so, with its time window: " + w0.slice(0, 90));
       for (let i = 0; i < 4; i++) await p4.click('[data-act="today-h"][data-id="0.5"]');
       const w1 = await p4.textContent(".pn-warn .pn-main");
       ok(/with 5h today and 3h a day after/.test(w1) && w1 !== w0, "raising today's time changes the warning: " + w1.slice(0, 110));
-      const short = t => (t.match(/about (\d+h?\s?\d*m?) short/) || [])[1];
+      const short = t => (t.match(/about (\d+h?\s?\d*m?) short/i) || [])[1];
       ok(short(w1) !== short(w0), "and so does how short you are (" + short(w0) + " then " + short(w1) + ")");
       await c4.close();
     }

@@ -1,0 +1,206 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Lexend;font-weight:800;src:url(ROOT/website/assets/fonts/lexend-latin-800-normal.woff2)}
+@font-face{font-family:Lexend;font-weight:600;src:url(ROOT/website/assets/fonts/lexend-latin-600-normal.woff2)}
+@font-face{font-family:Lexend;font-weight:700;src:url(ROOT/website/assets/fonts/lexend-latin-700-normal.woff2)}
+COMPCSS
+html,body{margin:0;background:transparent}
+body.mock{background:#E9EDF3}
+.cp-svg{width:100%;height:100%;overflow:visible;display:block}
+
+/* Print artboard: 1200 x 1050 CSS px = 12 x 10.5 in at 100 px/in; rendered at 3x for 300 dpi */
+.art{position:relative;width:1200px;height:1150px;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;padding-top:40px}
+.logo{width:1010px;display:block}
+.tag{font-family:Lexend;font-weight:800;text-transform:uppercase;letter-spacing:.3em;font-size:42px;margin:34px 0 0;padding-left:.3em;white-space:nowrap}
+.row{display:flex;align-items:flex-end;justify-content:center}
+.c{position:relative}
+.c>svg{position:absolute;inset:0}
+.name{font-family:Lexend;font-weight:600;font-size:24px;letter-spacing:.08em;text-transform:uppercase;text-align:center;position:absolute;left:-40px;right:-40px}
+.url{font-family:Lexend;font-weight:700;font-size:26px;letter-spacing:.22em;text-transform:uppercase}
+
+/* mockup */
+.stage{position:relative;width:1400px;height:1400px}
+.stage>svg.tee{position:absolute;inset:0}
+.stage .art{position:absolute;left:376px;top:330px;transform:scale(.54);transform-origin:0 0}
+.label{position:absolute;left:0;right:0;bottom:40px;text-align:center;font-family:Lexend;font-weight:700;font-size:34px;color:#0F1F3D}
+.label small{display:block;font-weight:600;font-size:22px;color:#5A6A86;margin-top:8px}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <filter id="stickerW" x="-20%" y="-20%" width="140%" height="140%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="3.2" result="d"/>
+      <feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="o"/>
+      <feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+</svg>
+<div id="root"></div>
+<script>
+const COMP = COMPJSON;
+const LOGO = {white: "ROOT/build-resources/brand/studyboard-logo-white.png", navy: "ROOT/build-resources/brand/studyboard-logo-navy.png"};
+const q = new URLSearchParams(location.search), D = +q.get('d') || 1, MODE = q.get('mode') || 'mock';
+
+function comp(id, size, opts = {}) {
+  let s = COMP[id].svg.replace('data-m="neutral"', `data-m="${opts.mouth || 'smile'}"`);
+  if (opts.eyes) s = s.replace('data-e="open"', `data-e="${opts.eyes}"`);
+  const flip = opts.flip ? 'transform:scaleX(-1);' : '';
+  const filt = opts.sticker ? 'filter:url(#stickerW);' : '';
+  return `<div class="c" style="width:${size}px;height:${size}px;margin:0 ${opts.gap ?? 6}px ${opts.lift || 0}px;${flip}${filt}">${s}${opts.name ? `<div class="name" style="top:${size + 8}px;color:${opts.nameColor}">${opts.name}</div>` : ''}</div>`;
+}
+
+const TRIO = ['plain-packy', 'plain-mochi', 'plain-owl'];
+const bubble = (text, opts = {}) => `<div style="position:absolute;left:50%;bottom:${opts.bottom || 0}px;transform:translateX(-50%);white-space:nowrap;font-family:Lexend;font-weight:700;font-size:${opts.size || 30}px;color:${opts.ink || '#0E2A56'};background:${opts.bg || '#fff'};padding:14px 24px;border-radius:24px;${opts.border ? `border:4px solid ${opts.border};` : ''}">${text}<span style="position:absolute;left:50%;bottom:-16px;margin-left:-14px;width:28px;height:28px;background:${opts.bg || '#fff'};transform:rotate(45deg);border-radius:4px;${opts.border ? `border-right:4px solid ${opts.border};border-bottom:4px solid ${opts.border};` : ''}"></span></div>`;
+const TOP = () => `<img class="logo" src="${LOGO.white}"><div class="tag" style="color:#FFE45C">Plan Your Semester</div>`;
+const URL = () => `<div class="url" style="color:#9DB4DA;margin-top:40px">studyboardapp.com</div>`;
+const DESIGNS = {
+  // 1. Navy classic: the trio with white sticker edges
+  1: {title: 'The Classic', sub: 'Navy tee · white + yellow ink · Packy, Mochi, Hoot', shirt: '#14284B', html: () => `
+    <img class="logo" src="${LOGO.white}">
+    <div class="tag" style="color:#FFE45C">Plan Your Semester</div>
+    <div class="row" style="margin-top:56px">${TRIO.map((id, i) => comp(id, 265, {sticker: true, gap: -4, lift: i === 1 ? 26 : 0, eyes: i === 1 ? 'happy' : null})).join('')}</div>
+    <div class="url" style="color:#9DB4DA;margin-top:40px">studyboardapp.com</div>`},
+
+  // 2. White tee: highlighter swipe, trio on a blue ruled line
+  2: {title: 'Highlighter', sub: 'White tee · navy, blue + yellow ink · Packy, Mochi, Hoot', shirt: '#FBFBF8', html: () => `
+    <img class="logo" src="${LOGO.navy}">
+    <div class="tag" style="color:#0E2A56;position:relative">
+      <span style="position:absolute;left:-14px;right:-6px;top:10px;bottom:-4px;background:#FFE45C;border-radius:8px 18px 12px 20px;transform:rotate(-1.2deg);z-index:-1"></span>Plan Your Semester</div>
+    <div class="row" style="margin-top:52px">${TRIO.map((id, i) => comp(id, i === 1 ? 340 : 300, {gap: 14, eyes: i === 1 ? 'happy' : null})).join('')}</div>
+    <div style="width:1040px;height:6px;border-radius:3px;background:#1F6FEB;margin-top:2px"></div>
+    <div class="url" style="color:#0E2A56;margin-top:40px">studyboardapp.com</div>`},
+
+  // 3. The conversation: each one says a line
+  3: {title: 'The Group Chat', sub: 'Heather grey tee · navy, blue + yellow ink · Hoot asks, Packy answers, Mochi has it handled', shirt: '#C9CDD3', heather: true, html: () => `
+    <img class="logo" src="${LOGO.navy}">
+    <div class="tag" style="color:#0E2A56">Plan Your Semester</div>
+    <div class="row" style="margin-top:130px">
+      <div style="position:relative">${bubble("What's due?", {bottom: 316})}${comp('plain-owl', 290, {gap: 30})}</div>
+      <div style="position:relative">${bubble('Essay, Friday.', {bottom: 316})}${comp('plain-packy', 290, {gap: 30, mouth: 'open'})}</div>
+      <div style="position:relative">${bubble('Already planned!', {bottom: 316, bg: '#FFE45C'})}${comp('plain-mochi', 290, {gap: 30, eyes: 'happy'})}</div>
+    </div>
+    <div class="url" style="color:#0E2A56;margin-top:40px">studyboardapp.com</div>`},
+
+  // 4. Peekaboo: the trio peeking over a navy board
+  4: {title: 'Peekaboo', sub: 'Cream tee · navy, blue + yellow ink · the trio peeking over the board', shirt: '#F4EBDA', html: () => `
+    <img class="logo" src="${LOGO.navy}">
+    <div class="tag" style="color:#1F6FEB">Plan Your Semester</div>
+    <div style="position:relative;width:1060px;height:400px;margin-top:30px;overflow:hidden">
+      <div class="row" style="position:absolute;left:0;right:0;top:20px">${TRIO.map((id, i) => comp(id, 320, {gap: 6, lift: [0, 40, 12][i], eyes: i === 1 ? 'happy' : null})).join('')}</div>
+      <div style="position:absolute;left:0;right:0;top:286px;height:114px;background:#0E2A56;border-radius:26px 26px 0 0;display:flex;align-items:center;justify-content:center;gap:36px">
+        ${['To do', 'Due Fri', 'Exam prep', 'Done'].map((t, i) => `<span style="font-family:Lexend;font-weight:700;font-size:30px;letter-spacing:.06em;color:${i === 3 ? '#0E2A56' : '#fff'};background:${['#1F6FEB', '#E4513B', '#7A4FD6', '#FFE45C'][i]};padding:12px 28px;border-radius:999px">${t}</span>`).join('')}
+      </div>
+    </div>
+    <div class="url" style="color:#0E2A56;margin-top:36px">studyboardapp.com</div>`},
+
+  // 5. Mochi says it: one bubble on a dark shirt
+  5: {title: 'Mochi Says', sub: 'Forest green tee · white + yellow ink · Mochi with one line, Packy and Hoot either side', shirt: '#1F3B2D', html: () => `
+    <img class="logo" src="${LOGO.white}">
+    <div class="tag" style="color:#FFE45C">Plan Your Semester</div>
+    <div class="row" style="margin-top:160px">
+      ${comp('plain-packy', 280, {sticker: true, gap: 16})}
+      <div style="position:relative">${bubble('You got this!', {bottom: 360, bg: '#FFE45C', size: 40})}${comp('plain-mochi', 330, {sticker: true, gap: 16, eyes: 'happy', mouth: 'open'})}</div>
+      ${comp('plain-owl', 280, {sticker: true, gap: 16})}
+    </div>
+    <div class="url" style="color:#9FC7B0;margin-top:40px">studyboardapp.com</div>`},
+  // ---- Concepts built on The Classic: same logo + tagline, new companion area ----
+  6: {title: 'Dressed Up', sub: 'Navy tee · the trio in their in-app wardrobe: Packy’s glasses, Mochi’s grad cap, Hoot’s bow tie', shirt: '#14284B', html: () => `${TOP()}
+    <div class="row" style="margin-top:56px">${comp('plain-packy__glasses', 265, {sticker: true, gap: -4})}${comp('plain-mochi__cap', 265, {sticker: true, gap: -4, lift: 26, eyes: 'happy'})}${comp('plain-owl__bowtie', 265, {sticker: true, gap: -4})}</div>
+    ${URL()}`},
+
+  7: {title: 'The Board', sub: 'Navy tee · each companion sits on a column of the Studyboard board: To do, Doing, Done', shirt: '#14284B', html: () => `${TOP()}
+    <div class="row" style="margin-top:40px;gap:22px;align-items:flex-start">
+      ${[['plain-packy', 'To do', '#1F6FEB', null], ['plain-mochi', 'Doing', '#7A4FD6', 'happy'], ['plain-owl', 'Done', '#FFE45C', null]].map(([id, lab, col, e]) => `
+        <div style="display:flex;flex-direction:column;align-items:center">
+          ${comp(id, 230, {sticker: true, gap: 0, eyes: e})}
+          <div style="margin-top:-34px;width:250px;border:5px solid #fff;border-radius:26px;background:#14284B;padding:20px 0 22px;display:flex;flex-direction:column;align-items:center;gap:12px">
+            <span style="font-family:Lexend;font-weight:800;font-size:30px;letter-spacing:.08em;text-transform:uppercase;color:${col === '#FFE45C' ? '#0E2A56' : '#fff'};background:${col};padding:6px 22px;border-radius:999px">${lab}${lab === 'Done' ? ' ✓' : ''}</span>
+            <span style="width:170px;height:14px;border-radius:7px;background:#ffffff40"></span><span style="width:130px;height:14px;border-radius:7px;background:#ffffff40"></span>
+          </div></div>`).join('')}
+    </div>
+    ${URL()}`},
+
+  8: {title: 'Book Stack', sub: 'Navy tee · the trio sitting on a stack of course-colour textbooks', shirt: '#14284B', html: () => `${TOP()}
+    <div style="margin-top:40px;display:flex;flex-direction:column;align-items:center">
+      <div class="row" style="margin-bottom:-14px">${comp('plain-packy', 230, {sticker: true, gap: -6})}${comp('plain-mochi', 250, {sticker: true, gap: -6, eyes: 'happy'})}${comp('plain-owl', 230, {sticker: true, gap: -6})}</div>
+      ${[[740, '#E4513B', -1.2, 0], [690, '#1E9E74', 1, 22], [760, '#1F6FEB', -.6, -10]].map(([w, c, r, x]) => `
+        <div style="position:relative;width:${w}px;height:58px;margin-top:-5px;transform:translateX(${x}px) rotate(${r}deg);border:5px solid #fff;border-radius:12px;background:${c};box-sizing:border-box">
+          <div style="position:absolute;right:16px;top:9px;bottom:9px;width:${w * .58}px;border-radius:6px;background:repeating-linear-gradient(#fff 0 5px,#E8EEF8 5px 9px)"></div>
+          <div style="position:absolute;left:28px;top:13px;width:60px;height:22px;border-radius:5px;background:#FFE45C"></div></div>`).join('')}
+    </div>
+    ${URL()}`},
+
+  9: {title: 'Semester in Photos', sub: 'Navy tee · three polaroids: Week 1, Midterms, Finals', shirt: '#14284B', html: () => `${TOP()}
+    <div class="row" style="margin-top:72px;gap:14px;align-items:flex-start">
+      ${[['plain-packy', 'Week 1', -6, 0, null, 'smile', '#DCE8FF'], ['plain-mochi', 'Midterms', 2, 24, 'open', 'open', '#FFF1B8'], ['plain-owl', 'Finals', 7, 0, 'happy', 'smile', '#D8F2E6']].map(([id, cap, r, dy, e, m, bg]) => `
+        <div style="background:#fff;padding:18px 18px 0;border-radius:6px;transform:translateY(${dy}px) rotate(${r}deg);box-shadow:0 8px 0 rgba(0,0,0,.18)">
+          <div style="width:236px;height:236px;background:${bg};border-radius:3px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden">${comp(id, 220, {gap: 0, eyes: e, mouth: m, lift: -16})}</div>
+          <div style="font-family:Lexend;font-weight:800;font-size:32px;color:#0E2A56;text-align:center;padding:16px 0 20px">${cap}</div>
+        </div>`).join('')}
+    </div>
+    ${URL()}`},
+
+  10: {title: 'Doodles', sub: 'Navy tee · The Classic with notebook doodles in yellow: stars, a check, an A+', shirt: '#14284B', html: () => {
+    const Y = '#FFE45C', st = `fill="none" stroke="${Y}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"`;
+    const sparkle = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 -22 Q3 -3 22 0 Q3 3 0 22 Q-3 3 -22 0 Q-3 -3 0 -22Z" fill="${Y}"/>`;
+    return `${TOP()}
+    <div style="position:relative;margin-top:56px">
+      <svg width="1100" height="380" viewBox="0 0 1100 380" style="position:absolute;left:50%;top:-40px;transform:translateX(-50%);overflow:visible">
+        ${sparkle(150, 70, 1.3)}${sparkle(205, 150, .7)}${sparkle(960, 210, 1.1)}${sparkle(1010, 120, .6)}
+        <path ${st} d="M120 250 l26 28 l52 -66"/>
+        <text x="920" y="80" font-family="Lexend" font-weight="800" font-size="64" fill="${Y}" transform="rotate(10 960 60)">A+</text>
+        <path ${st} d="M330 352 C420 336 470 362 560 346 C650 330 700 360 780 344"/>
+      </svg>
+      <div class="row" style="position:relative">${TRIO.map((id, i) => comp(id, 265, {sticker: true, gap: -4, lift: i === 1 ? 26 : 0, eyes: i === 1 ? 'happy' : null})).join('')}</div>
+    </div>
+    <div style="height:20px"></div>${URL()}`;
+  }},
+
+  11: {title: 'On Track', sub: 'Navy tee · the trio walking a semester progress bar from Week 1 to Finals', shirt: '#14284B', html: () => `${TOP()}
+    <div style="margin-top:48px;display:flex;flex-direction:column;align-items:center">
+      <div class="row" style="width:860px;justify-content:space-between;margin-bottom:-12px">
+        ${comp('plain-packy', 210, {sticker: true, gap: 0})}${comp('plain-mochi', 230, {sticker: true, gap: 0, eyes: 'happy'})}${comp('plain-owl', 210, {sticker: true, gap: 0})}
+      </div>
+      <div style="width:900px;height:44px;border:5px solid #fff;border-radius:999px;box-sizing:border-box;padding:5px;position:relative">
+        <div style="width:78%;height:100%;border-radius:999px;background:#FFE45C"></div>
+      </div>
+      <div style="width:900px;display:flex;justify-content:space-between;font-family:Lexend;font-weight:800;font-size:28px;letter-spacing:.14em;text-transform:uppercase;color:#fff;margin-top:16px">
+        <span>Week 1</span><span style="color:#9DB4DA">Midterms</span><span>Finals</span>
+      </div>
+    </div>
+    ${URL()}`}
+
+};
+
+function tee(color, heather) {
+  const P = 'M520 150 C560 196 630 222 700 222 C770 222 840 196 880 150 L1100 230 C1150 250 1180 280 1200 320 L1300 560 L1135 640 L1060 480 L1060 1180 C1060 1205 1045 1220 1020 1220 L380 1220 C355 1220 340 1205 340 1180 L340 480 L265 640 L100 560 L200 320 C220 280 250 250 300 230 Z';
+  return `<svg class="tee" viewBox="0 0 1400 1400" width="1400" height="1400">
+    <defs>
+      <filter id="heather"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .52  0 0 0 .35 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+      <linearGradient id="shade" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".10"/><stop offset=".22" stop-color="#000" stop-opacity="0"/><stop offset=".78" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".10"/></linearGradient>
+      <clipPath id="tc"><path d="${P}"/></clipPath>
+    </defs>
+    <path d="M520 150 C590 126 810 126 880 150 C840 196 770 222 700 222 C630 222 560 196 520 150Z" fill="${color}"/><path d="M520 150 C590 126 810 126 880 150 C840 196 770 222 700 222 C630 222 560 196 520 150Z" fill="#000" opacity=".3"/>
+    <ellipse cx="700" cy="1245" rx="420" ry="22" fill="#000" opacity=".07"/>
+    <path d="${P}" fill="${color}"/>
+    ${heather ? `<rect width="1400" height="1500" clip-path="url(#tc)" filter="url(#heather)"/>` : ''}
+    <rect width="1400" height="1500" clip-path="url(#tc)" fill="url(#shade)"/>
+    <path d="M520 150 C560 196 630 222 700 222 C770 222 840 196 880 150 L858 142 C820 178 765 196 700 196 C635 196 580 178 542 142 Z" fill="#000" opacity=".18"/>
+    <path d="M340 480 L340 520 M1060 480 L1060 520" stroke="#000" stroke-opacity=".08" stroke-width="3"/>
+    <path d="M265 640 L100 560 M1135 640 L1300 560" stroke="#000" stroke-opacity=".12" stroke-width="10" stroke-linecap="round"/>
+    <path d="${P}" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="3"/>
+  </svg>`;
+}
+
+const d = DESIGNS[D];
+if (MODE === 'print') {
+  document.getElementById('root').innerHTML = `<div class="art" id="art">${d.html()}</div>`;
+} else {
+  document.body.className = 'mock';
+  document.getElementById('root').innerHTML = `<div class="stage">${tee(d.shirt, d.heather)}<div class="art">${d.html()}</div>
+    <div class="label">${D}. ${d.title}<small>${d.sub}</small></div></div>`;
+}
+window.READY = document.fonts.ready.then(() => Promise.all([...document.images].map(i => i.decode().catch(() => {}))));
+</script>
+</body></html>

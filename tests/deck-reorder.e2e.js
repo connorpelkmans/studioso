@@ -101,6 +101,35 @@ async function open(ctx){
   ok(JSON.stringify(await quizzes(p)) === JSON.stringify(["Quiz One", "Quiz Two", "Quiz Three"]), "Alt + Left Arrow moves a quiz too");
   ok(!p.errs.length, "no page errors: " + p.errs.join(" | "));
 
+  // A phone: iOS takes a held finger over part way (pointercancel), then ends it with touchcancel, not touchend. The drag must
+  // still finish: before, the tile floated and the page stopped redrawing, so no tab or button worked.
+  {
+    const tctx = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, serviceWorkers: "block", locale: "en-US"});
+    await tctx.addInitScript(seed, SEED);
+    const t = await open(tctx);
+    await show(t, "cards");
+    const hold = pid => t.evaluate(pid => { const el = document.querySelector('[data-rv="dB"]'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      el.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, pointerId: pid, pointerType: "touch", clientX: x, clientY: y, isPrimary: true})); }, pid);
+    const cancel = pid => t.evaluate(pid => document.dispatchEvent(new PointerEvent("pointercancel", {bubbles: true, pointerId: pid, pointerType: "touch"})), pid);
+    const stuck = () => t.evaluate(() => !!document.querySelector(".rv-ghost") || document.body.classList.contains("rv-dragging"));
+    await hold(7); await t.waitForTimeout(500);
+    ok(await stuck(), "a held touch lifts the tile");
+    await cancel(7); await t.waitForTimeout(100);
+    await t.evaluate(() => document.dispatchEvent(new TouchEvent("touchcancel", {bubbles: true, touches: [], changedTouches: []})));
+    await t.waitForTimeout(200);
+    ok(!(await stuck()) && await t.evaluate(() => !document.querySelector(".rv-ph")), "touchcancel after iOS takes the touch over drops the tile");
+    await t.evaluate(() => { window.__sbSync.ui.tab = "calendar"; window.__sbSync.render(); });
+    ok(await t.evaluate(() => document.body.dataset.tab === "calendar" || !document.querySelector(".deck-grid")), "the page redraws again (switching tabs works)");
+    await show(t, "cards");
+    // no end ever comes through: the next tap drops the tile
+    await hold(8); await t.waitForTimeout(500); await cancel(8); await t.waitForTimeout(100);
+    ok(await stuck(), "a drag whose end never comes stays lifted");
+    await t.evaluate(() => document.body.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, pointerId: 9, pointerType: "touch", clientX: 20, clientY: 20, isPrimary: true})));
+    await t.waitForTimeout(200);
+    ok(!(await stuck()), "the next tap drops it, so nothing stays stuck");
+    ok(!t.errs.length, "no page errors on the phone: " + t.errs.join(" | "));
+    await tctx.close();
+  }
   await browser.close(); server.close();
   console.log(`deck-reorder.e2e: ${checks} checks ${process.exitCode ? "FAILED" : "passed"}`);
 })().catch(e => { console.error(e); process.exit(1); });
