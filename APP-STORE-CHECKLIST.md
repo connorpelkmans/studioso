@@ -37,7 +37,7 @@ npm ci          # from the project folder (the repo root; `desktop/` if you use 
 export CSC_LINK=...base64 or path of the Developer ID Application .p12   CSC_KEY_PASSWORD=...
 export APPLE_API_KEY=/path/AuthKey_XXXX.p8 APPLE_API_KEY_ID=XXXX APPLE_API_ISSUER=xxxxxxxx-...   # or APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD / APPLE_TEAM_ID
 export REQUIRE_NOTARIZATION=1        # fail instead of skipping if the credentials are missing
-npm run dist:mac-signed              # one DMG each for Apple silicon and Intel, hardened runtime, notarized by notarize.js
+npm run dist:mac-signed              # universal (Apple silicon + Intel), hardened runtime, notarized by notarize.js
 spctl -a -vvv -t install dist/*.dmg  # should say "accepted, source=Notarized Developer ID"
 xcrun stapler validate dist/*.dmg
 ```
