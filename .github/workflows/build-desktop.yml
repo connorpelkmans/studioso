@@ -261,9 +261,12 @@ jobs:
       - name: Fixed-name copies for the website
         run: |
           set -e
-          dmg="$(ls release/*-mac-universal.dmg 2>/dev/null | head -1)"
-          [ -n "$dmg" ] || { echo "::error::No signed Mac DMG in the build"; exit 1; }
-          cp "$dmg" release/Studyboard-mac-universal.dmg
+          # One DMG per chip: a universal DMG carries both and is about twice the download
+          for arch in arm64 x64; do
+            dmg="$(ls release/*-mac-$arch.dmg 2>/dev/null | head -1)"
+            [ -n "$dmg" ] || { echo "::error::No signed Mac $arch DMG in the build"; exit 1; }
+            cp "$dmg" "release/Studyboard-mac-$arch.dmg"
+          done
           exe="$(ls release/Studyboard-Setup-*.exe 2>/dev/null | head -1 || true)"
           if [ -n "$exe" ]; then cp "$exe" release/Studyboard-Setup.exe; fi
           ls -la release

@@ -17,6 +17,9 @@ const server = http.createServer((req, res) => { let p = decodeURIComponent(new 
     await ctx.close(); return r;
   };
   try {
+    // the real links: one DMG per chip, so a Mac downloads only its own build (a universal DMG carries both, twice the size)
+    { const arm = (/macArm:[^}]*?url: "([^"]*)"/.exec(CONFIG) || [])[1], intel = (/macIntel:[^}]*?url: "([^"]*)"/.exec(CONFIG) || [])[1];
+      ok(/-arm64\.dmg$/.test(arm) && /-x64\.dmg$/.test(intel) && !/universal/.test(arm + intel), "the website's Mac buttons link a DMG per chip: " + arm + ", " + intel); }
     const MACUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
     const WINUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
     const link = (k, url, file) => { CONFIG = CONFIG.replace(new RegExp("(" + k + ':[^}]*?)url: "[^"]*", file: "[^"]*"'), '$1url: "' + url + '", file: "' + file + '"'); };

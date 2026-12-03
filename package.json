@@ -21,7 +21,7 @@
     "dist:mac": "node prepare.js && electron-builder --mac dmg --arm64 -c.mac.identity=- -c.mac.hardenedRuntime=false",
     "dist:linux": "node prepare.js && electron-builder --linux AppImage",
     "dist:mac-intel": "node prepare.js && electron-builder --mac dmg --x64 -c.mac.identity=- -c.mac.hardenedRuntime=false '-c.mac.artifactName=Studyboard-${version}-mac-intel.${ext}'",
-    "dist:mac-signed": "node prepare.js && electron-builder --mac dmg --universal -c.dmg.sign=true '-c.mac.artifactName=Studyboard-${version}-mac-universal.${ext}'",
+    "dist:mac-signed": "node prepare.js && electron-builder --mac dmg --arm64 --x64 -c.dmg.sign=true '-c.mac.artifactName=Studyboard-${version}-mac-${arch}.${ext}'",
     "dist:mas": "node prepare.js && electron-builder --mac mas --universal",
     "dist:mas-dev": "node prepare.js && electron-builder --mac mas-dev --universal",
     "ios:stage": "node scripts/ios-stage.js",
@@ -216,6 +216,7 @@
     "publish": null,
     "dmg": {
       "title": "Studyboard ${version}",
+      "format": "ULFO",
       "iconSize": 112,
       "window": {
         "width": 560,

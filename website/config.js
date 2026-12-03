@@ -26,8 +26,8 @@ window.STUDYBOARD_SITE = {
   DOWNLOADS: {
     // store: the Microsoft Store page. Windows is only on the Microsoft Store now (no direct .exe download), so there's no url
     windows:  { label: "Windows",              store: "https://apps.microsoft.com/detail/9N8PHL54N3SN?ocid=pdpshare", needs: "Windows 10 and 11" },
-    macArm:   { label: "Mac (Apple M-series)", url: "https://github.com/connorpelkmans/installers/releases/latest/download/Studyboard-mac-universal.dmg", file: "Studyboard-mac-universal.dmg", needs: "Macs with an M1 chip or newer" },
-    macIntel: { label: "Mac (Intel)",          url: "https://github.com/connorpelkmans/installers/releases/latest/download/Studyboard-mac-universal.dmg", file: "Studyboard-mac-universal.dmg", needs: "Macs with an Intel processor" },
+    macArm:   { label: "Mac (Apple M-series)", url: "https://github.com/connorpelkmans/installers/releases/latest/download/Studyboard-mac-arm64.dmg", file: "Studyboard-mac-arm64.dmg", needs: "Macs with an M1 chip or newer" },
+    macIntel: { label: "Mac (Intel)",          url: "https://github.com/connorpelkmans/installers/releases/latest/download/Studyboard-mac-x64.dmg", file: "Studyboard-mac-x64.dmg", needs: "Macs with an Intel processor" },
     linux:    { label: "Linux",                url: "", file: "Studyboard-{version}.AppImage",        needs: "64-bit Linux, runs as an AppImage" },
     // appId: the app's Apple ID, digits only (App Store Connect > your app > App Information > Apple ID). Once set, the iPhone
     // download button goes to the App Store, and every page shows Safari's Smart App Banner: "Open" when Studyboard is installed,
