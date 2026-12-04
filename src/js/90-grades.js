@@ -1002,6 +1002,17 @@
   const aiWorth = t => inPts(t) ? `worth about ${fmtW(wOf(t))} (graded by points: its share of the course's points, not a weight from the school)` : weightGuessed(t) ? `worth about ${fmtW(wOf(t))} (estimated from points, not from the school)` : `worth ${fmtW(wOf(t))}`;
   const aiEstNote = gr => gr.pts ? " WEIGHTS ARE ESTIMATES: the school site shows no weights for this course, so each item counts by its share of the points." : gr.ts.some(weightGuessed) ? ` Some weights are estimates from points, not from the school (${gr.ts.filter(weightGuessed).length} of ${gr.ts.length}).` : "";
   window.SBGRADES = {lines: () => grades().filter(gr => gr.ts.length).map(gr => `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${aiEstNote(gr)}${zeroed(gr) ? " LOOKS WRONG: every mark in this course is 0%, which usually means the marks weren't entered or came from the school site as 0; check them before treating it as failing." : ""}`)};
+  /* For Siri (src/js/96-siri.js): each course's grade worked out here, where the maths is exact, so Ask Studyboard never has to
+     do it: the lines() text, then what's needed on the rest of the course for each letter (or that it's locked in or out of reach) */
+  window.SBGRADES.siri = () => grades().filter(gr => gr.ts.length).map(gr => {
+    let need = [];
+    try {
+      if (!gr.unw && gr.current != null && !gr.done && !gr.final) need = (gr.g.scale || []).filter(x => isNum(Number(x[1])) && Number(x[1]) > 0).slice(0, 12).map(x => {
+        const n = gr.need(Number(x[1])); return n == null ? "" : `${x[0]} (${fmtP(Number(x[1]))}): ${n <= 0 ? "already locked in" : n > 100 ? "out of reach" : "needs " + fmtN(n) + " on the rest"}`;
+      }).filter(Boolean);
+    } catch(e) { need = []; }
+    return {courseId: gr.c.id, line: `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " of the course marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${need.length ? " For each letter, on the remaining " + fmtW(gr.remaining) + ": " + need.join("; ") + "." : ""}`};
+  });
   // For the course cards and a course's header
   window.SBGRADES.schoolPass = list => {
     const u = [...new Set((list || []).filter(isNum).map(Number))];

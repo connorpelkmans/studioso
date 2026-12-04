@@ -258,7 +258,34 @@ function aiDeviceId(){
   if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); try { localStorage.setItem("studyboard:deviceId", id); } catch(e) {} }
   return id;
 }
-const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId()});
+/* The kind of device, sent as X-Studyboard-Platform, so the owner's usage summary shows how much of the AI (the free weeks' above
+   all) comes from iPhones that could use Apple's own models: "iphone-ai" is iOS 27 or later with Apple Intelligence on. Only a
+   label for the totals: it changes nothing about limits or what runs. Before the Apple model check has answered (just after
+   launch), the last answer this install got. */
+const AI_PLAT_LS = "studyboard:aiPlatform";
+function aiPlatform(){
+  try {
+    const C = window.Capacitor, nat = !!(C && C.isNativePlatform && C.isNativePlatform()), os = nat && C.getPlatform ? C.getPlatform() : "";
+    const ua = navigator.userAgent || "", touch = (navigator.maxTouchPoints || 0) > 1, wide = Math.min(screen.width || 0, screen.height || 0) >= 600;
+    if (os === "ios") {
+      const dev = wide ? "ipad" : "iphone", D = typeof DEVAI !== "undefined" ? DEVAI : null;
+      if (!D || D.kind !== "apple" || !D.status) { const last = localStorage.getItem(AI_PLAT_LS); return last && last.indexOf(dev) === 0 ? last : dev; }
+      const p = D.status === "available" ? (D.os >= 27 ? dev + "-ai" : dev + "-ai26") : dev;
+      try { localStorage.setItem(AI_PLAT_LS, p); } catch(e) {}
+      return p;
+    }
+    if (os === "android") return "android";
+    const desk = window.studiosoDesktop;
+    if (desk && desk.platform) return desk.platform === "darwin" ? "mac-app" : desk.platform === "win32" ? "win-app" : "linux-app";
+    if (/Android/i.test(ua)) return "web-android";
+    if (/iPhone|iPod/.test(ua)) return "web-iphone";
+    if (/iPad/.test(ua) || (/Macintosh/.test(ua) && touch)) return "web-ipad";
+    if (/Macintosh|Mac OS X/.test(ua)) return "web-mac";
+    if (/Windows/.test(ua)) return "web-windows";
+    return "web-other";
+  } catch(e) { return "web-other"; }
+}
+const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId(), "X-Studyboard-Platform": aiPlatform()});
 // On the free weeks' taste of Studyboard AI (the server says tier "trial")
 const aiProTrial = () => { try { return (aiProGet() || {}).tier === "trial"; } catch(e) { return false; } };
 /* The free weeks with the taste of Studyboard AI Pro: nothing to download yet. The on-device AI is offered when the free weeks

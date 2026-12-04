@@ -6,8 +6,8 @@ import AppIntents
 import Foundation
 
 enum SBAsk {
-    static let noData = "Open Studyboard once so I can see your assignments and classes."
-    static let gradesOff = "Grades are turned off for Siri. You can turn them on in Studyboard, under Settings, Voice Assistants & Shortcuts."
+    static let noData = "Open \(SBSay.name) once so I can see your assignments and classes."
+    static let gradesOff = "Grades are turned off for Siri. You can turn them on in \(SBSay.name), under Settings, Voice Assistants & Shortcuts."
 
     static func snapshot() -> SBSnapshot? { SBSiriStore.load() }
 
@@ -37,7 +37,7 @@ struct AssignmentDueIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let snap = SBAsk.snapshot() else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.noData)) }
         guard let t = snap.tasks.first(where: { $0.id == assignment.id }) else {
-            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(assignment.title) in Studyboard anymore."))
+            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(assignment.title) in \(SBSay.name) anymore."))
         }
         let now = Date()
         let label = snap.courses.first(where: { $0.id == t.course }).map { t.title + " for " + SBAsk.courseLabel($0) } ?? t.title
@@ -143,7 +143,7 @@ struct AssignmentGradeIntent: AppIntent {
         guard let snap = SBAsk.snapshot() else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.noData)) }
         guard snap.grades else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.gradesOff)) }
         guard let t = snap.tasks.first(where: { $0.id == assignment.id }) else {
-            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(assignment.title) in Studyboard anymore."))
+            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(assignment.title) in \(SBSay.name) anymore."))
         }
         guard let m = t.mark, let p = m.pct else {
             return .result(dialog: IntentDialog(stringLiteral: "There's no mark on \(t.title) yet." + SBSay.staleNote(snap)))
@@ -176,7 +176,7 @@ struct CourseGradeIntent: AppIntent {
         guard let snap = SBAsk.snapshot() else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.noData)) }
         guard snap.grades else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.gradesOff)) }
         guard let c = snap.courses.first(where: { $0.id == course.id }) else {
-            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(course.name) in Studyboard anymore."))
+            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(course.name) in \(SBSay.name) anymore."))
         }
         let name = SBAsk.courseLabel(c)
         guard let g = c.grade, let p = g.pct else {
@@ -190,9 +190,25 @@ struct CourseGradeIntent: AppIntent {
 }
 
 // "When is chem?"
+// What to tell about a course: its teacher, their email, office hours, room, the teaching team, credits (none: when it meets)
+enum CourseDetail: String, AppEnum {
+    case instructor, email, office, room, team, credits, times
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Detail"
+    static let caseDisplayRepresentations: [CourseDetail: DisplayRepresentation] = [
+        .instructor: DisplayRepresentation(title: "teacher", synonyms: ["instructor", "professor", "prof", "lecturer", "teachers", "professors", "instructors"]),
+        .email: DisplayRepresentation(title: "teacher's email", synonyms: ["teachers' emails", "professors' emails", "professor's email", "instructor's email", "email", "teacher email", "professor email"]),
+        .office: DisplayRepresentation(title: "office hours", synonyms: ["teacher's office hours", "professor's office hours"]),
+        .room: DisplayRepresentation(title: "room", synonyms: ["rooms", "classrooms", "classroom", "class room", "location", "building"]),
+        .team: DisplayRepresentation(title: "TAs", synonyms: ["TA", "teaching assistant", "teaching assistants", "teaching team"]),
+        .credits: DisplayRepresentation(title: "credits", synonyms: ["credit", "credit hours", "units"]),
+        .times: DisplayRepresentation(title: "class times", synonyms: ["schedule", "times", "class schedule"])
+    ]
+}
+
 struct ClassTimeIntent: AppIntent {
-    static let title: LocalizedStringResource = "Class Times"
-    static let description = IntentDescription("Tells you when and where a course meets, and when its next class is.")
+    static let title: LocalizedStringResource = "Course Info"
+    static let description = IntentDescription("Tells you when and where a course meets and when its next class is, or who teaches it, their email, office hours, the TAs and its credits, from what Studyboard has from your school.")
     static let openAppWhenRun: Bool = false
 
     // no course named ("what's my next class"): the next class of any course. That way one App Shortcut covers both, which
@@ -200,19 +216,28 @@ struct ClassTimeIntent: AppIntent {
     @Parameter(title: "Course")
     var course: CourseEntity?
 
+    // none (the phrases without one: "when is chem"): when and where it meets
+    @Parameter(title: "Detail")
+    var detail: CourseDetail?
+
     static var parameterSummary: some ParameterSummary {
-        Summary("When is \(\.$course)")
+        Summary("\(\.$detail) for \(\.$course)")
     }
 
     init() {}
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let snap = SBAsk.snapshot() else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.noData)) }
-        guard let course = course else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.nextClass(snap))) }
-        guard let c = snap.courses.first(where: { $0.id == course.id }) else {
-            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(course.name) in Studyboard anymore."))
+        guard let course = course else {
+            if let d = detail, d != .times { return .result(dialog: IntentDialog(stringLiteral: SBAsk.allCourses(snap, d))) }
+            return .result(dialog: IntentDialog(stringLiteral: SBAsk.nextClass(snap)))
         }
-        let name = SBAsk.courseLabel(c), now = Date()
+        guard let c = snap.courses.first(where: { $0.id == course.id }) else {
+            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(course.name) in \(SBSay.name) anymore."))
+        }
+        let now = Date()
+        if let d = detail, d != .times { return .result(dialog: IntentDialog(stringLiteral: SBAsk.courseDetail(c, d, snap: snap) + SBSay.staleNote(snap, now: now))) }
+        let name = SBAsk.courseLabel(c)
         let next = snap.classes.first { $0.course == c.id && (SBSay.at($0.date, $0.end) ?? .distantPast) > now }
         var s = ""
         if let times = c.times, !times.isEmpty {
@@ -226,7 +251,7 @@ struct ClassTimeIntent: AppIntent {
             if st <= now { s += (s.isEmpty ? "" : " ") + "Your \(name)\(kind) is on right now\(place)." }
             else { s += (s.isEmpty ? "" : " ") + "The next \(name)\(kind) is \(SBSay.dayWords(st, now: now)) at \(SBSay.time(st))\(place)." }
         }
-        if s.isEmpty { s = "\(name) doesn't have class times in Studyboard. You can add them on the course's page." }
+        if s.isEmpty { s = "\(name) doesn't have class times in \(SBSay.name). You can add them on the course's page." }
         else if next == nil { s += " There's no class in the next two weeks." }
         return .result(dialog: IntentDialog(stringLiteral: s + SBSay.staleNote(snap, now: now)))
     }
@@ -247,6 +272,84 @@ struct NextClassIntent: AppIntent {
 }
 
 extension SBAsk {
+    static let addOnPage = "Sync with your school, or add it on the course's page."
+
+    // the course's teachers: the school's list (instructors first), or the name typed on the course
+    // the course's teachers: the name on the course (filled in from the school, or typed by the student, which wins), with the
+    // school's email for each; or else the school's list (instructors, or anyone who isn't a TA)
+    static func teachers(_ c: SBSnapCourse) -> [SBSnapStaff] {
+        let staff = c.staff ?? []
+        if let i = c.instructor, !i.isEmpty {
+            let typed = i.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            return typed.map { n in SBSnapStaff(name: n, role: "Instructor", email: staff.first(where: { $0.name.caseInsensitiveCompare(n) == .orderedSame })?.email) }
+        }
+        let lead = staff.filter { ($0.role ?? "").lowercased().contains("instructor") || ($0.role ?? "").lowercased().contains("teacher") }
+        return lead.isEmpty ? staff.filter { !isTA($0) } : lead
+    }
+
+    static func isTA(_ s: SBSnapStaff) -> Bool { let r = (s.role ?? "").lowercased(); return r == "ta" || r.contains("assistant") }
+
+    static func names(_ xs: [String]) -> String {
+        if xs.count <= 1 { return xs.first ?? "" }
+        if xs.count == 2 { return xs[0] + " and " + xs[1] }
+        return xs.dropLast().joined(separator: ", ") + ", and " + xs.last!
+    }
+
+    static func courseDetail(_ c: SBSnapCourse, _ d: CourseDetail, snap: SBSnapshot, now: Date = Date()) -> String {
+        let name = courseLabel(c)
+        switch d {
+        case .instructor:
+            let t = teachers(c).map { $0.name }
+            if t.isEmpty { return "I don't have a teacher for \(name) in \(SBSay.name). " + addOnPage }
+            var s = "\(name) is taught by \(names(t))."
+            let tas = (c.staff ?? []).filter { isTA($0) && !t.contains($0.name) }.map { $0.name }
+            if !tas.isEmpty { s += (tas.count == 1 ? " Your TA is " : " Your TAs are ") + names(tas) + "." }
+            return s
+        case .email:
+            let t = teachers(c), mail = t.filter { ($0.email ?? "").isEmpty == false }
+            if mail.isEmpty {
+                return t.isEmpty ? "I don't have a teacher or their email for \(name) in \(SBSay.name). " + addOnPage
+                    : "I don't have an email for \(names(t.map { $0.name })) in \(SBSay.name). It's usually on the course's page in your school's site."
+            }
+            return mail.map { "\($0.name)'s email is \($0.email!)." }.joined(separator: " ")
+        case .office:
+            if let o = c.office, !o.isEmpty { return "Office hours for \(name): " + o.replacingOccurrences(of: " · ", with: ", ") + "." }
+            return "I don't have office hours for \(name) in \(SBSay.name). They're often in the syllabus; you can add them on the course's page."
+        case .room:
+            if let r = c.room, !r.isEmpty { return "\(name) is in \(r)." }
+            if let n = snap.classes.first(where: { $0.course == c.id && ($0.place ?? "").isEmpty == false && (SBSay.at($0.date, $0.end) ?? .distantPast) > now }) {
+                return "The next \(name) class is in \(n.place!)."
+            }
+            return "I don't have a room for \(name) in \(SBSay.name). " + addOnPage
+        case .team:
+            let all = c.staff ?? [], t = all.isEmpty ? teachers(c) : all
+            if t.isEmpty { return "I don't have the teaching team for \(name) in \(SBSay.name). " + addOnPage }
+            return "\(name)'s teaching team: " + t.map { $0.name + (($0.role ?? "").isEmpty ? "" : " (" + ($0.role! == "TA" ? "TA" : $0.role!.lowercased()) + ")") }.joined(separator: ", ") + "."
+        case .credits:
+            if let cr = c.credits, cr > 0 { let n = cr == cr.rounded() ? String(Int(cr)) : String(cr); return "\(name) is \(n) credit\(cr == 1 ? "" : "s")." }
+            return "I don't have credits for \(name) in \(SBSay.name). You can add them on the course's page."
+        case .times:
+            return ""
+        }
+    }
+
+    // a detail with no course named ("who are my teachers?"): one line per course that has it
+    static func allCourses(_ snap: SBSnapshot, _ d: CourseDetail) -> String {
+        let lines = snap.courses.compactMap { c -> String? in
+            switch d {
+            case .instructor: let t = teachers(c).map { $0.name }; return t.isEmpty ? nil : courseLabel(c) + ": " + names(t)
+            case .email: let t = teachers(c).filter { ($0.email ?? "").isEmpty == false }; return t.isEmpty ? nil : courseLabel(c) + ": " + t.map { $0.email! }.joined(separator: ", ")
+            case .office: return (c.office ?? "").isEmpty ? nil : courseLabel(c) + ": " + c.office!.replacingOccurrences(of: " · ", with: ", ")
+            case .room: return (c.room ?? "").isEmpty ? nil : courseLabel(c) + ": " + c.room!
+            case .team: let t = (c.staff ?? []).map { $0.name }; return t.isEmpty ? nil : courseLabel(c) + ": " + names(t)
+            case .credits: return (c.credits ?? 0) > 0 ? courseLabel(c) + ": " + (c.credits! == c.credits!.rounded() ? String(Int(c.credits!)) : String(c.credits!)) : nil
+            case .times: return nil
+            }
+        }
+        if lines.isEmpty { return "I don't have that for any of your courses in \(SBSay.name). " + addOnPage }
+        return lines.prefix(8).joined(separator: ". ") + "."
+    }
+
     static func nextClass(_ snap: SBSnapshot, now: Date = Date()) -> String {
         let cs = SBSiriLookup.courses(snap)
         guard let n = snap.classes.first(where: { (SBSay.at($0.date, $0.end) ?? .distantPast) > now }),

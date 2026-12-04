@@ -1,21 +1,36 @@
-// UNTESTED: written without compiler access. Build it in Xcode 26 or later and test on an iPhone with Apple Intelligence.
+// UNTESTED: written without compiler access, against Apple's iOS 27 SDK documentation. Build it in Xcode 27 or later (it uses
+// iOS 27 symbols behind #available, so it needs the iOS 27 SDK) and test on an iPhone with Apple Intelligence, on iOS 26 and 27.
 //
-// StudyboardOnDeviceAI: Apple's on-device model (the Foundation Models framework, iOS 26 and later) for Studyboard's AI features,
-// free and with no setup, for students with no AI key and no Studyboard AI. Everything runs on the iPhone: nothing is sent anywhere.
-// The page side is src/js/01-ai-device.js (devApple), which also sends only one request at a time, cuts long material to fit
-// the context, and uses the same quality steps as Chrome's built-in model (short sections, examples, a checking pass).
+// StudyboardOnDeviceAI: Apple's own model (the Foundation Models framework, iOS 26 and later) for Studyboard's AI features, free and
+// with no setup, for students with no AI key and no Studyboard AI Pro. The page side is src/js/01-ai-device.js (devApple).
+// Built around how Apple's model works best on iOS 27:
+//   - a fresh session for each complete request, with the answer guided by a schema (the model can only write that shape);
+//   - the model loaded before the first question (prewarm), so answers start at once;
+//   - answers streamed as they're written, so a chat reply grows on screen instead of arriving after a wait;
+//   - pictures given to the model itself on iOS 27 when it can see them (Attachment), for diagrams with no words to read;
+//   - a request the page cancels (Stop) is cancelled here too, so the next one doesn't wait behind it;
+//   - Apple's cloud model (Private Cloud Compute, iOS 27) for requests too long for the phone's model, only in a build that has
+//     the com.apple.developer.private-cloud-compute entitlement AND the Info.plist key StudyboardAppleCloud = YES. Apple gives each
+//     person a daily allowance; its state is passed to the page, which falls back to the phone's model when it's used up.
+// On the phone, nothing is sent anywhere. With the cloud model, the request goes to Apple's Private Cloud Compute, which Apple says
+// keeps nothing and no one (Apple included) can read.
 //
-// Four calls:
-//   availability() -> {status: "available" | "downloading" | "unavailable", reason, contextSize, images}
-//   generate({system, prompt, schema, temperature}) -> {json} (with a schema) or {text}
-//     schema is JSON Schema (type, properties, propertyOrder, items, required, enum, description), turned into a
-//     DynamicGenerationSchema here, so the model can only answer in that shape (guided generation).
-//     Errors reject with a short code the page understands: context, guardrail, refusal, rateLimited, concurrent, language,
-//     unavailable, failed.
+// Calls (api 2; api 1 was the iOS 26 version: availability, generate without id/stream/engine, recognizeText, readPage):
+//   availability() -> {status: "available" | "downloading" | "unavailable", reason, contextSize, images, api: 2, os,
+//                      cloud: {status, contextSize, quota: "ok" | "near" | "out"} (only when this build may use it)}
+//   prewarm({}) -> {}                   loads the model ahead of the first request
+//   generate({id, system, prompt, schema, temperature, images, engine: "device" | "cloud", stream})
+//       -> {json} (with a schema) or {text}, plus engine and, for the cloud, quota
+//       schema is JSON Schema (type, properties, propertyOrder, items, required, enum, description), turned into a
+//       DynamicGenerationSchema. images: base64 JPEG/PNG, used only when the model can see them. With stream and a schema, the
+//       answer so far is sent as "partial" events {id, json} while it's written.
+//       Errors reject with a short code the page understands: context, guardrail, refusal, rateLimited, concurrent, language,
+//       unavailable, quota, network, cancelled, failed.
+//   cancel({id}) -> {}                  stops that request
 //   recognizeText({image: base64 JPEG or PNG}) -> {lines: [{text, confidence (0-1), x, y, width, height}], width, height}
 //     Apple's Vision framework (iOS 13 and later, any iPhone), accurate mode with language correction: printed text and
 //     handwriting, read on the device. The page (src/js/01-ocr.js) puts the lines back into paragraphs; a taller line is a heading.
-//     Used for photos and scanned PDF pages, so the on-device model gets text. Positions are in pixels from the top left.
+//     Words in a picture are still read this way on iOS 27: it's exact, and costs the model's small memory nothing.
 //   readPage({url}) -> {html, url, title}
 //     Opens a web page in an invisible browser view on the phone (WebKit, like Safari, from the student's own connection), lets
 //     its scripts run, and returns the page as it ended up. For Cards From a Link: pages built by JavaScript, and sites that turn
@@ -38,11 +53,22 @@ public class StudyboardOnDeviceAIPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "StudyboardOnDeviceAI"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "availability", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "prewarm", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "generate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "recognizeText", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readPage", returnType: CAPPluginReturnPromise)
     ]
     private var readers: [StudyboardPageReader] = []
+    // requests still running, by the page's id, so Stop can cancel them
+    private var running: [String: (run: UUID, task: Task<Void, Never>)] = [:]
+    private let lock = NSLock()
+    private var warm: AnyObject?
+
+    private static var osMajor: Int { ProcessInfo.processInfo.operatingSystemVersion.majorVersion }
+
+    // Apple's cloud model is used only when the build says it may: the entitlement (granted by Apple) and this Info.plist key
+    static var cloudAllowed: Bool { (Bundle.main.object(forInfoDictionaryKey: "StudyboardAppleCloud") as? Bool) == true }
 
     @objc func availability(_ call: CAPPluginCall) {
         #if canImport(FoundationModels)
@@ -51,57 +77,122 @@ public class StudyboardOnDeviceAIPlugin: CAPPlugin, CAPBridgedPlugin {
             switch model.availability {
             case .available:
                 guard model.supportsLocale(Locale.current) else {
-                    call.resolve(["status": "unavailable", "reason": "language"])
+                    call.resolve(["status": "unavailable", "reason": "language", "api": 2, "os": Self.osMajor])
                     return
                 }
-                var size = 4096
-                if #available(iOS 26.4, *) { size = model.contextSize }
-                // Pictures (iOS 27) stay off until they're tested with guided generation
-                call.resolve(["status": "available", "contextSize": size, "images": false])
-            case .unavailable(let reason):
-                switch reason {
-                case .modelNotReady: call.resolve(["status": "downloading", "reason": "modelNotReady"])
-                case .appleIntelligenceNotEnabled: call.resolve(["status": "unavailable", "reason": "notEnabled"])
-                case .deviceNotEligible: call.resolve(["status": "unavailable", "reason": "deviceNotEligible"])
-                @unknown default: call.resolve(["status": "unavailable", "reason": "other"])
+                // contextSize: 4,096 on iOS 26, 8,192 on iOS 27 on newer iPhones (read, never assumed)
+                var out: [String: Any] = ["status": "available", "contextSize": model.contextSize, "images": false, "api": 2, "os": Self.osMajor]
+                if #available(iOS 27.0, *) {
+                    // (the cloud model's context size is read asynchronously)
+                    Task {
+                        var o = out
+                        o["images"] = model.capabilities.contains(.vision)
+                        if let cloud = await Self.cloudInfo() { o["cloud"] = cloud }
+                        call.resolve(o)
+                    }
+                    return
                 }
+                call.resolve(out)
+            case .unavailable(let reason):
+                var r = "other", status = "unavailable"
+                switch reason {
+                case .modelNotReady: r = "modelNotReady"; status = "downloading"
+                case .appleIntelligenceNotEnabled: r = "notEnabled"
+                case .deviceNotEligible: r = "deviceNotEligible"
+                @unknown default: r = "other"
+                }
+                call.resolve(["status": status, "reason": r, "api": 2, "os": Self.osMajor])
             }
             return
         }
         #endif
-        call.resolve(["status": "unavailable", "reason": "os"])
+        call.resolve(["status": "unavailable", "reason": "os", "api": 2, "os": Self.osMajor])
+    }
+
+    #if canImport(FoundationModels)
+    @available(iOS 27.0, *)
+    static func cloudInfo() async -> [String: Any]? {
+        guard cloudAllowed else { return nil }
+        let pcc = PrivateCloudComputeLanguageModel()
+        guard pcc.isAvailable else { return ["status": "unavailable"] }
+        let size = (try? await pcc.contextSize) ?? 32768
+        return ["status": "available", "contextSize": size, "quota": quotaWord(pcc)]
+    }
+
+    @available(iOS 27.0, *)
+    static func quotaWord(_ pcc: PrivateCloudComputeLanguageModel) -> String {
+        if pcc.quotaUsage.isLimitReached { return "out" }
+        if case .belowLimit(let info) = pcc.quotaUsage.status, info.isApproachingLimit { return "near" }
+        return "ok"
+    }
+    #endif
+
+    @objc func prewarm(_ call: CAPPluginCall) {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability {
+            // loads the model's files into memory, so the first real request starts straight away (the session is kept, so
+            // what it loaded isn't let go at once)
+            let s = LanguageModelSession()
+            s.prewarm()
+            warm = s
+        }
+        #endif
+        call.resolve()
+    }
+
+    @objc func cancel(_ call: CAPPluginCall) {
+        let id = call.getString("id") ?? ""
+        lock.lock(); let t = running.removeValue(forKey: id); lock.unlock()
+        t?.task.cancel()
+        call.resolve()
     }
 
     @objc func generate(_ call: CAPPluginCall) {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
-            let system = call.getString("system") ?? ""
-            let prompt = call.getString("prompt") ?? ""
-            let schema = call.getObject("schema")
-            let temperature = min(max(call.getDouble("temperature") ?? 0.3, 0), 1)
-            Task {
+            let id = call.getString("id") ?? UUID().uuidString
+            let req = StudyboardAIRequest(
+                system: call.getString("system") ?? "",
+                prompt: call.getString("prompt") ?? "",
+                schema: call.getObject("schema"),
+                temperature: min(max(call.getDouble("temperature") ?? 0.3, 0), 1),
+                images: (call.getArray("images", String.self) ?? []).prefix(4).compactMap { StudyboardOnDeviceAIPlugin.cgImage($0) },
+                cloud: call.getString("engine") == "cloud",
+                stream: call.getBool("stream") ?? false)
+            // listed before it can finish, so its own removal never comes first
+            lock.lock(); defer { lock.unlock() }
+            let run = UUID()
+            running[id] = (run, Task { [weak self] in
                 do {
-                    // A new session for every request: the page sends each one complete, so nothing carries over and the
-                    // context never fills up with earlier turns
-                    let session = LanguageModelSession(instructions: system)
-                    // No maximumResponseTokens: Apple notes a hard cap can cut guided output off mid-way
-                    let options = GenerationOptions(temperature: temperature)
-                    if let schema = schema, let built = try? StudyboardAISchema.build(schema) {
-                        let r = try await session.respond(to: prompt, schema: built, options: options)
-                        call.resolve(["json": r.content.jsonString])
-                    } else {
-                        let r = try await session.respond(to: prompt, options: options)
-                        call.resolve(["text": r.content])
+                    let out = try await StudyboardAIRunner.run(req) { partial in
+                        self?.notifyListeners("partial", data: ["id": id, "json": partial])
                     }
+                    call.resolve(out)
+                } catch is CancellationError {
+                    call.reject("cancelled", "cancelled")
                 } catch {
                     let code = StudyboardOnDeviceAIPlugin.code(for: error)
                     call.reject(code, code)
                 }
-            }
+                self?.finished(id, run: run)
+            })
             return
         }
         #endif
         call.reject("unavailable", "unavailable")
+    }
+
+    // Only this request's own entry is removed: a newer request given the same id (the page numbers them again after a reload)
+    // keeps its entry, so Stop still reaches it
+    private func finished(_ id: String, run: UUID) {
+        lock.lock(); defer { lock.unlock() }
+        if running[id]?.run == run { running.removeValue(forKey: id) }
+    }
+
+    // A picture from the page, upright (the model and Vision both take a CGImage and its orientation)
+    static func cgImage(_ b64: String) -> (CGImage, CGImagePropertyOrientation)? {
+        guard let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters), let image = UIImage(data: data), let cg = image.cgImage else { return nil }
+        return (cg, cgOrientation(image.imageOrientation))
     }
 
     @objc func recognizeText(_ call: CAPPluginCall) {
@@ -177,7 +268,33 @@ public class StudyboardOnDeviceAIPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // The error as one of the page's short codes
     static func code(for error: Error) -> String {
+        if let e = error as? StudyboardAIError { return e.code }
+        if error is CancellationError { return "cancelled" }
         #if canImport(FoundationModels)
+        if #available(iOS 27.0, *) {
+            // iOS 27's errors: LanguageModelError (open-ended, so a default), plus the model's, the session's and the cloud's own
+            if let e = error as? LanguageModelError {
+                switch e {
+                case .contextSizeExceeded: return "context"
+                case .rateLimited: return "rateLimited"
+                case .refusal: return "refusal"
+                case .guardrailViolation: return "guardrail"
+                case .unsupportedLanguageOrLocale: return "language"
+                default: return "failed"
+                }
+            }
+            if error is SystemLanguageModel.Error { return "unavailable" }
+            if let e = error as? LanguageModelSession.Error, case .concurrentRequests = e { return "concurrent" }
+            if let e = error as? PrivateCloudComputeLanguageModel.Error {
+                switch e {
+                case .quotaLimitReached: return "quota"
+                case .networkFailure: return "network"
+                case .serviceUnavailable: return "unavailable"
+                default: return "failed"
+                }
+            }
+        }
+        // iOS 26's (deprecated in the iOS 27 SDK, so this may warn; it's still what iOS 26 throws)
         if #available(iOS 26.0, *), let e = error as? LanguageModelSession.GenerationError {
             switch e {
             case .exceededContextWindowSize: return "context"
@@ -191,17 +308,123 @@ public class StudyboardOnDeviceAIPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
         #endif
-        // iOS 27 reports errors as LanguageModelError instead: read its name, so this file builds with either SDK
+        // anything else: by its name
         let d = String(describing: error).lowercased()
         if d.contains("context") { return "context" }
         if d.contains("guardrail") { return "guardrail" }
         if d.contains("refusal") { return "refusal" }
         if d.contains("ratelimit") { return "rateLimited" }
         if d.contains("concurrent") { return "concurrent" }
+        if d.contains("quota") { return "quota" }
         if d.contains("language") || d.contains("locale") { return "language" }
         return "failed"
     }
 }
+
+struct StudyboardAIError: Error { let code: String }
+
+#if canImport(FoundationModels)
+// One request from the page, read on the main thread and handed to the model (CGImage and the schema aren't Sendable, but each
+// request is only ever used by its own task)
+@available(iOS 26.0, *)
+struct StudyboardAIRequest: @unchecked Sendable {
+    let system: String
+    let prompt: String
+    let schema: GenerationSchema?
+    let temperature: Double
+    let images: [(CGImage, CGImagePropertyOrientation)]
+    let cloud: Bool
+    let stream: Bool
+
+    init(system: String, prompt: String, schema: [String: Any]?, temperature: Double, images: [(CGImage, CGImagePropertyOrientation)], cloud: Bool, stream: Bool) {
+        self.system = system; self.prompt = prompt; self.temperature = temperature; self.images = images; self.cloud = cloud; self.stream = stream
+        self.schema = schema.flatMap { try? StudyboardAISchema.build($0) }
+    }
+}
+
+@available(iOS 26.0, *)
+enum StudyboardAIRunner {
+    static func run(_ r: StudyboardAIRequest, partial: @escaping (String) -> Void) async throws -> [String: Any] {
+        // No maximumResponseTokens: Apple notes a hard cap can cut guided output off mid-way
+        let options = GenerationOptions(temperature: r.temperature)
+        if #available(iOS 27.0, *) { return try await run27(r, options, partial) }
+        // iOS 26: the phone's model, text only (pictures were turned into text by Vision on the page's side)
+        let session = LanguageModelSession(instructions: r.system)
+        return try await answer(session, r, options, partial)
+    }
+
+    @available(iOS 27.0, *)
+    static func run27(_ r: StudyboardAIRequest, _ options: GenerationOptions, _ partial: @escaping (String) -> Void) async throws -> [String: Any] {
+        if r.cloud {
+            guard StudyboardOnDeviceAIPlugin.cloudAllowed else { throw StudyboardAIError(code: "unavailable") }
+            let pcc = PrivateCloudComputeLanguageModel()
+            guard pcc.isAvailable else { throw StudyboardAIError(code: "unavailable") }
+            if pcc.quotaUsage.isLimitReached { throw StudyboardAIError(code: "quota") }
+            // iOS 27: init(model: some LanguageModel, tools: [any Tool] = [], instructions: String? = nil)
+            let session = LanguageModelSession(model: pcc, instructions: r.system)
+            let images = pcc.capabilities.contains(.vision) ? r.images : []
+            var out = try await answer27(session, r, images, options, partial)
+            out["engine"] = "cloud"
+            out["quota"] = StudyboardOnDeviceAIPlugin.quotaWord(pcc)
+            return out
+        }
+        let model = SystemLanguageModel.default
+        let session = LanguageModelSession(instructions: r.system)
+        return try await answer27(session, r, model.capabilities.contains(.vision) ? r.images : [], options, partial)
+    }
+
+    // With a picture: the prompt and the picture together (Attachment, iOS 27). Only the first picture: the page sends one
+    // (a diagram with no words), and each costs a share of the model's small memory.
+    @available(iOS 27.0, *)
+    static func answer27(_ session: LanguageModelSession, _ r: StudyboardAIRequest, _ images: [(CGImage, CGImagePropertyOrientation)], _ options: GenerationOptions, _ partial: @escaping (String) -> Void) async throws -> [String: Any] {
+        guard let pic = images.first else { return try await answer(session, r, options, partial) }
+        let text = r.prompt
+        if let schema = r.schema, r.stream {
+            var last = ""
+            for try await snapshot in session.streamResponse(schema: schema, options: options, prompt: {
+                text
+                Attachment(pic.0, orientation: pic.1)
+            }) {
+                try Task.checkCancellation()
+                last = snapshot.content.jsonString
+                partial(last)
+            }
+            return ["json": last, "engine": "device"]
+        }
+        if let schema = r.schema {
+            let res = try await session.respond(schema: schema, options: options) {
+                text
+                Attachment(pic.0, orientation: pic.1)
+            }
+            return ["json": res.content.jsonString, "engine": "device"]
+        }
+        let res = try await session.respond(options: options) {
+            text
+            Attachment(pic.0, orientation: pic.1)
+        }
+        return ["text": res.content, "engine": "device"]
+    }
+
+    // Text only: guided by the schema when there is one, streamed when the page asked (each snapshot's JSON so far goes to the page)
+    static func answer(_ session: LanguageModelSession, _ r: StudyboardAIRequest, _ options: GenerationOptions, _ partial: @escaping (String) -> Void) async throws -> [String: Any] {
+        if let schema = r.schema {
+            if r.stream {
+                var last = ""
+                for try await snapshot in session.streamResponse(to: r.prompt, schema: schema, options: options) {
+                    try Task.checkCancellation()
+                    last = snapshot.content.jsonString
+                    partial(last)
+                }
+                return ["json": last, "engine": "device"]
+            }
+            let res = try await session.respond(to: r.prompt, schema: schema, options: options)
+            return ["json": res.content.jsonString, "engine": "device"]
+        }
+        let res = try await session.respond(to: r.prompt, options: options)
+        return ["text": res.content, "engine": "device"]
+    }
+}
+#endif
 
 // An invisible WKWebView that loads one page, waits for its scripts, and hands back the resulting HTML
 struct StudyboardReaderError: Error { let code: String }

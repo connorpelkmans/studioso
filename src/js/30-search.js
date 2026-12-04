@@ -1991,6 +1991,25 @@ Return JSON only.`;
     loadTexts().then(() => queueFiles()).catch(() => {});
   }
   window.SBSEARCH.warm = warmFiles;
+  /* For Siri (src/js/96-siri.js): the text read from the student's files, page by page (PDF pages, slides, Word and text files in
+     parts), and lecture transcripts, so Ask Studyboard can answer from inside them with the app closed. The first call also starts
+     reading the files not read yet (newest first, in the background, as the search does), so the next copy has them. */
+  let siriQueued = false;
+  window.SBSEARCH.siriFiles = async () => {
+    const out = {chunks: [], lectures: []};
+    try {
+      if (sxCfg().files) {
+        if (!FT.loaded) { try { await Promise.race([loadTexts(), wait(4000)]); } catch(e) {} }
+        if (!siriQueued && FT.loaded && canFetch()) { siriQueued = true; try { queueFiles(); } catch(e) {} }
+        for (const d of IX.chunks.docs) {
+          if (d.dead) continue; const f = state.files[d.fid]; if (!f || appDataFile(f)) continue;
+          out.chunks.push({fid: d.fid, label: d.label || "", page: d.page || 0, part: d.part || 0, text: d.text});
+        }
+      }
+      Object.values(state.files || {}).forEach(f => { const lt = lecText(f); if (lt) chunkText(lt, 1100, 1700).slice(0, 240).forEach((t, i) => out.lectures.push({fid: f.id, part: i + 1, text: t})); });
+    } catch(e) { console.warn("siri files", e); }
+    return out;
+  };
   // Quiz Me on a course in one tap (the exam offer on Today's Plan): asks the question in Ask Your Course, then starts Quiz Me on the answer
   window.SBSEARCH.quizCourse = (cid, q) => {
     if (dlg.open) dlg.close();

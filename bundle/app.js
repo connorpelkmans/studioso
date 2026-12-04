@@ -4182,18 +4182,21 @@ const SBPOLICY = (() => {
 
   /* Totals for the owner: one day's usage, added up from the providers' usage reports. Counts only, never content.
      storage: like Meter's. Each add happens on its own, one at a time. */
+  const platRow = (x, platform) => { const ps = x.platforms || (x.platforms = {}), p = String(platform).slice(0, 12); return ps[p] || (ps[p] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0}); };
   class Totals {
     constructor(storage){ this.s = storage; this.one = serial(); }
     // group: who the job was for ("paid", "trial"), for the owner's view by group (jobs, cost and jobs by task)
-    add(kind, task, usage, cost, group){ return this.one(() => this._add(kind, task, usage, cost, group)); }
-    // a count for a group: students (distinct, once a day), limitHits, poolFull
-    tally(group, field){ return this.one(async () => {
+    // platform: the kind of device the job came from ("iphone-ai", "web-mac"...: see the Worker's PLATFORMS), kept within its group
+    add(kind, task, usage, cost, group, platform){ return this.one(() => this._add(kind, task, usage, cost, group, platform)); }
+    // a count for a group: students (distinct, once a day), limitHits, poolFull. With platform: that count for the group's
+    // platform row only (the caller counts the group itself separately)
+    tally(group, field, platform){ return this.one(async () => {
       if (!["students", "limitHits", "poolFull"].includes(field)) return false;
       const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}}, gs = t.groups || (t.groups = {}), g = String(group || "other").slice(0, 12);
-      const x = gs[g] || (gs[g] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {}});
+      const x0 = gs[g] || (gs[g] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {}}), x = platform ? platRow(x0, platform) : x0;
       x[field] = (x[field] || 0) + 1; await this.s.put("t", t); return true;
     }); }
-    async _add(kind, task, usage, cost, group){
+    async _add(kind, task, usage, cost, group, platform){
       const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}};
       const n = k => Math.max(0, Number(usage && usage[k]) || 0);
       const k = t.kinds[kind] || (t.kinds[kind] = {jobs: 0, cost: 0, unreported: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, searches: 0});
@@ -4207,6 +4210,7 @@ const SBPOLICY = (() => {
         const gs = t.groups || (t.groups = {}), g = String(group).slice(0, 12), x = gs[g] || (gs[g] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {}});
         x.jobs++; x.cost += Math.max(0, cost || 0);
         if (task) { const tk = String(task).slice(0, 24), y = x.tasks[tk] || (x.tasks[tk] = {jobs: 0, cost: 0}); y.jobs++; y.cost += Math.max(0, cost || 0); }
+        if (platform) { const y = platRow(x, platform); y.jobs++; y.cost += Math.max(0, cost || 0); }
       }
       await this.s.put("t", t);
       return true;
@@ -4553,7 +4557,34 @@ function aiDeviceId(){
   if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); try { localStorage.setItem("studyboard:deviceId", id); } catch(e) {} }
   return id;
 }
-const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId()});
+/* The kind of device, sent as X-Studyboard-Platform, so the owner's usage summary shows how much of the AI (the free weeks' above
+   all) comes from iPhones that could use Apple's own models: "iphone-ai" is iOS 27 or later with Apple Intelligence on. Only a
+   label for the totals: it changes nothing about limits or what runs. Before the Apple model check has answered (just after
+   launch), the last answer this install got. */
+const AI_PLAT_LS = "studyboard:aiPlatform";
+function aiPlatform(){
+  try {
+    const C = window.Capacitor, nat = !!(C && C.isNativePlatform && C.isNativePlatform()), os = nat && C.getPlatform ? C.getPlatform() : "";
+    const ua = navigator.userAgent || "", touch = (navigator.maxTouchPoints || 0) > 1, wide = Math.min(screen.width || 0, screen.height || 0) >= 600;
+    if (os === "ios") {
+      const dev = wide ? "ipad" : "iphone", D = typeof DEVAI !== "undefined" ? DEVAI : null;
+      if (!D || D.kind !== "apple" || !D.status) { const last = localStorage.getItem(AI_PLAT_LS); return last && last.indexOf(dev) === 0 ? last : dev; }
+      const p = D.status === "available" ? (D.os >= 27 ? dev + "-ai" : dev + "-ai26") : dev;
+      try { localStorage.setItem(AI_PLAT_LS, p); } catch(e) {}
+      return p;
+    }
+    if (os === "android") return "android";
+    const desk = window.studiosoDesktop;
+    if (desk && desk.platform) return desk.platform === "darwin" ? "mac-app" : desk.platform === "win32" ? "win-app" : "linux-app";
+    if (/Android/i.test(ua)) return "web-android";
+    if (/iPhone|iPod/.test(ua)) return "web-iphone";
+    if (/iPad/.test(ua) || (/Macintosh/.test(ua) && touch)) return "web-ipad";
+    if (/Macintosh|Mac OS X/.test(ua)) return "web-mac";
+    if (/Windows/.test(ua)) return "web-windows";
+    return "web-other";
+  } catch(e) { return "web-other"; }
+}
+const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId(), "X-Studyboard-Platform": aiPlatform()});
 // On the free weeks' taste of Studyboard AI (the server says tier "trial")
 const aiProTrial = () => { try { return (aiProGet() || {}).tier === "trial"; } catch(e) { return false; } };
 /* The free weeks with the taste of Studyboard AI Pro: nothing to download yet. The on-device AI is offered when the free weeks
@@ -7631,6 +7662,13 @@ async function devProbe(){
         catch (e) { r = {status: "unavailable", reason: e && e.code === "TIMEOUT" ? "noAnswer" : "missing"}; }
         DEVAI.kind = "apple"; DEVAI.status = r && r.status === "available" ? "available" : r && r.status === "downloading" ? "downloading" : "unavailable";
         DEVAI.images = !!(r && r.images); DEVAI.ctx = Number(r && r.contextSize) || 4096; DEVAI.reason = (r && r.reason) || "";
+        // the plugin's own version (2: streaming, cancel, prewarm), the iOS it runs on, and Apple's cloud model when this build may use it
+        DEVAI.api = Number(r && r.api) || 1; DEVAI.os = Number(r && r.os) || 0;
+        const cl = r && r.cloud;
+        DEVAI.cloud = cl && cl.status === "available" ? {ctx: Number(cl.contextSize) || 32768, quota: cl.quota === "near" || cl.quota === "out" ? cl.quota : "ok"} : null;
+        // (the switch for the cloud model is read at most every 3 hours)
+        if (DEVAI.cloud && window.SBFLAGS && typeof SBFLAGS.refresh === "function") SBFLAGS.refresh().catch(() => {});
+        if (DEVAI.status === "available") devAppleWarm();
       } else if (typeof self !== "undefined" && "LanguageModel" in self && window.isSecureContext !== false) {
         DEVAI.kind = "chrome"; DEVAI.status = await self.LanguageModel.availability(devOpts(false));
         try { DEVAI.images = (await self.LanguageModel.availability(devOpts(true))) !== "unavailable"; } catch (e) { DEVAI.images = false; }
@@ -7646,7 +7684,8 @@ async function devProbe(){
   return DEVAI.probing;
 }
 devProbe().then(() => { if (DEVAI.kind !== "litert" && devLs.get(E4B_FAIL) !== "1") e4bCheck(); });
-document.addEventListener("visibilitychange", () => { if (!document.hidden && DEVAI.status && DEVAI.status !== "available") devProbe(); });
+// (in the iPhone app, every time it comes back: Apple Intelligence can have been turned on or off, and the cloud allowance moves)
+document.addEventListener("visibilitychange", () => { if (!document.hidden && DEVAI.status && (DEVAI.status !== "available" || DEVAI.kind === "apple")) devProbe(); });
 
 /* Why Chrome's built-in AI isn't ready, for the student. Chrome doesn't say why it reports the model missing, so Studyboard
    remembers when it was last ready on this device. Ready before and missing now is almost always Chrome freeing disk space (it
@@ -7769,7 +7808,7 @@ async function devRun({system, parts, schema, maxTokens, temperature, signal, se
   parts = parts.map(p => p && typeof p.text === "string" ? {text: p.text} : p);
   const sys = String(system || "") + DEV_TAIL, json = toJsonSchema(schema || {type: "OBJECT"});
   const out = Math.min(Number(maxTokens) || 1500, 1800);
-  if (DEVAI.kind === "apple") return devApple({sys, parts, json: devOrdered(json), out, temperature, signal, auto});
+  if (DEVAI.kind === "apple") return devApple({sys, parts, json: devOrdered(json), out, temperature, signal, auto, onPartial});
   if (DEVAI.kind === "litert") {
     try { return await devLite({sys, parts, json, out: Math.min(Number(maxTokens) || 1500, 2000), temperature, signal, onStatus, onPartial}); }
     catch (e) {
@@ -7781,7 +7820,7 @@ async function devRun({system, parts, schema, maxTokens, temperature, signal, se
       try { toast(DEVAI.status === "available" && DEVAI.kind !== "litert" ? "Studyboard's stronger on-device AI (Gemma 4 E4B) didn't respond, so for now it's using " + (DEVAI.kind === "webllm" ? "its smaller on-device AI (" + devModel().replace(/^Google's /, "") + ")" : devLabel()) + ". It'll try the stronger one again next time you open Studyboard."
         : "Studyboard's stronger on-device AI (Gemma 4 E4B) didn't respond on this computer. It'll try again next time you open Studyboard."); } catch (x) {}
       if (DEVAI.status !== "available" || DEVAI.kind === "litert") throw e;
-      if (DEVAI.kind === "apple") return devApple({sys, parts, json: devOrdered(json), out, temperature, signal, auto});
+      if (DEVAI.kind === "apple") return devApple({sys, parts, json: devOrdered(json), out, temperature, signal, auto, onPartial});
       if (DEVAI.kind === "webllm") return devWeb({sys, parts, json, out, temperature, signal, onStatus, auto});
       return devChrome({sys, parts, json, out, signal, onStatus, onPartial, auto, pics: pics.length > 0});
     }
@@ -8544,29 +8583,79 @@ async function devChrome({sys, parts, json, out, signal, onStatus, onPartial, au
     }
   } finally { try { s.destroy(); } catch (e) {} }
 }
-async function devApple({sys, parts, json, out, temperature, signal, auto}){
+/* Apple Intelligence in the iPhone app (ios-wrapper/native/StudyboardOnDeviceAI.swift). How it's used, as Apple's model works best:
+   - one complete request at a time on a fresh session, with the instructions kept short and the answer guided by the schema
+     (the model can only write that shape), so nothing has to be parsed back out of loose text;
+   - the model loaded ahead of the first question (prewarm) whenever the app is open, so the first answer starts at once;
+   - the answer streamed as it's written (plugin version 2), so a chat shows the reply growing instead of a long wait;
+   - pictures seen by the model itself on iOS 27 (a diagram with no words); words in a photo are still read by Vision first,
+     which is exact and costs the model's small memory nothing;
+   - a request too long for the phone's own model (its memory is 4,096 tokens on iOS 26 and 8,192 on iOS 27) goes to Apple's
+     cloud model (Private Cloud Compute, 32,768) when this build may use it (devAppleCloud), instead of being cut down;
+     Apple gives each person a daily allowance there, and when it's used up the phone's own model answers, cut to fit.
+   - Stop cancels the request on the phone too. */
+let devWarmAt = 0;
+function devAppleWarm(){
+  const N = devNative();
+  if (!N || DEVAI.kind !== "apple" || DEVAI.status !== "available" || (DEVAI.api || 1) < 2 || typeof N.prewarm !== "function" || Date.now() - devWarmAt < 60000) return;
+  devWarmAt = Date.now(); try { Promise.resolve(N.prewarm({})).catch(() => {}); } catch (e) {}
+}
+// Apple's cloud model: only in a build with the Private Cloud Compute entitlement (the plugin says "available" only then), only
+// while the app_flags switch apple_cloud is on (off unless it's set to true), and not once today's allowance is used up
+const devAppleCloud = () => !!(DEVAI.cloud && DEVAI.cloud.quota !== "out" && window.SBFLAGS && typeof SBFLAGS.on === "function" && SBFLAGS.on("apple_cloud"));
+let devAppleSeq = 0;
+async function devApple({sys, parts, json, out, temperature, signal, auto, onPartial}){
   const N = devNative(), L = devLabel();
   if (!N) throw aiErr("device-failed", `${L} isn't available.`);
   if (DEVAI.status !== "available") { await devProbe(); if (DEVAI.status !== "available") throw aiErr(auto ? "auto-off" : "device-failed", DEVAI.status === "downloading" ? `${L} is still getting ready on this device. Try again in a few minutes.` : `${L} isn't turned on. Turn on Apple Intelligence in Settings, then try again.`); }
+  const v2 = (DEVAI.api || 1) >= 2;
   // The context holds the instructions, the request and the answer together
-  const room = () => Math.max(500, DEVAI.ctx - devTokens(sys) - out - Math.ceil(devTokens(JSON.stringify(json)) * 0.6) - 150);
-  let truncated = devFit(parts, room());
+  const room = ctx => Math.max(500, ctx - devTokens(sys) - out - Math.ceil(devTokens(JSON.stringify(json)) * 0.6) - 150);
+  const need = parts.filter(p => p && typeof p.text === "string").reduce((n, p) => n + devTokens(p.text), 0);
+  // too long for the phone's own model: Apple's cloud model if it may be used (and the request fits there)
+  let engine = need > room(DEVAI.ctx) && devAppleCloud() && !auto ? "cloud" : "device";
+  const ctxNow = () => engine === "cloud" ? DEVAI.cloud.ctx : DEVAI.ctx;
+  let truncated = devFit(parts, room(ctxNow()));
+  // pictures only where the model can see them (devReadParts already turned words in pictures into text)
+  const images = DEVAI.images ? parts.filter(p => p && p.inline_data && /^image\//.test(p.inline_data.mime_type || "")).map(p => p.inline_data.data) : [];
   for (let tries = 0; ; tries++) {
     if (signal && signal.aborted) throw aiErr("aborted", "Stopped.");
-    const prompt = parts.filter(p => p.text != null).map(p => p.text).join("\n\n"), images = parts.filter(p => p.inline_data).map(p => p.inline_data.data);
-    let r;
-    try { r = await N.generate({system: sys, prompt, schema: json, temperature: temperature == null ? 0.3 : Math.min(0.7, temperature), maxTokens: out, images}); }
-    catch (e) {
+    const prompt = parts.filter(p => p.text != null).map(p => p.text).join("\n\n"), id = "sb" + Date.now().toString(36) + "-" + (++devAppleSeq);
+    let r, sub = null, onAbort = null, dog = null;
+    try {
+      if (v2 && onPartial && typeof N.addListener === "function") {
+        sub = await Promise.resolve(N.addListener("partial", ev => { if (ev && ev.id === id) { const a = devPartial(String(ev.json || ev.text || "")); if (a) onPartial(a); } })).catch(() => null);
+      }
+      const ask = N.generate({id, system: sys, prompt, schema: json, temperature: temperature == null ? 0.3 : Math.min(0.7, temperature), maxTokens: out, images, engine, stream: !!sub});
+      const stops = [];
+      if (signal) stops.push(new Promise((_, no) => { onAbort = () => no(aiErr("aborted", "Stopped.")); signal.addEventListener("abort", onAbort, {once: true}); }));
+      // an answer that never comes back doesn't hold every other AI request behind it
+      stops.push(new Promise((_, no) => { dog = setTimeout(() => no(aiErr("device-stall", `${L} stopped answering.`)), DEV_MAX_MS); }));
+      try { r = await Promise.race([ask].concat(stops)); }
+      catch (e) { if (v2 && typeof N.cancel === "function") { try { Promise.resolve(N.cancel({id})).catch(() => {}); } catch (x) {} } throw e; }
+    } catch (e) {
+      if (e && (e.code === "aborted" || e.code === "device-stall")) throw e;
       const code = String((e && (e.code || e.message)) || "");
-      if (/context/i.test(code) && tries < 2) { truncated = devFit(parts, Math.floor(room() * (0.66 - tries * 0.2))) || truncated; continue; }
+      // Apple's cloud model: today's allowance used up (or it couldn't be reached): the phone's own model answers this one, cut to fit
+      if (engine === "cloud" && /quota|limit|network|offline|cloud|unavailable/i.test(code)) {
+        if (/quota|limit/i.test(code) && DEVAI.cloud) DEVAI.cloud.quota = "out";
+        engine = "device"; truncated = devFit(parts, room(ctxNow())) || truncated; continue;
+      }
+      if (/context/i.test(code) && tries < 2) { truncated = devFit(parts, Math.floor(room(ctxNow()) * (0.66 - tries * 0.2))) || truncated; continue; }
       if (/guardrail|refus/i.test(code)) throw aiErr("device-refused", `${L} wouldn't answer that. Try rewording it.`);
       if (/language|locale/i.test(code)) throw aiErr("device-lang", `${L} doesn't read this language yet.`);
       if (/rate|busy|concurrent/i.test(code) && tries < 2) { await new Promise(res => setTimeout(res, 1500)); continue; }
+      // the model went away (Apple Intelligence turned off, or its files being updated): say so plainly next time
+      if (/unavailable|assets/i.test(code)) { DEVAI.status = ""; devProbe(); }
       throw Object.assign(aiErr("device-failed", `${L} couldn't answer that. Try again.`), {detail: code});
+    } finally {
+      clearTimeout(dog); if (onAbort && signal) signal.removeEventListener("abort", onAbort);
+      if (sub && typeof sub.remove === "function") { try { sub.remove(); } catch (e) {} }
     }
+    if (r && r.quota && DEVAI.cloud) DEVAI.cloud.quota = r.quota === "near" || r.quota === "out" ? r.quota : "ok";
     const data = aiParseJson(r && (r.json || r.text));
     if (data == null || typeof data !== "object") throw aiErr("bad", `${L} sent back something Studyboard couldn't read. Try again.`);
-    return {data, model: "apple-on-device", provider: "device", truncated};
+    return {data, model: r && r.engine === "cloud" ? "apple-cloud" : "apple-on-device", provider: "device", truncated};
   }
 }
 /* A web page's text, for the AI on this device (which can't browse): the iPhone app fetches the page itself (iOS doesn't stop an app
@@ -8618,7 +8707,7 @@ hook("act", act => {
     .catch(e => { if (b) b.disabled = false; const m = msg(); if (m) m.textContent = "Couldn't download it: " + webErrText(e).slice(0, 120) + ". Try again, or add a free key below."; });
   return true;
 });
-if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o)};
+if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o), platform: () => aiPlatform()};
 // (tests only: the free weeks' deferral of the download, tests/trial-end.e2e.js)
 if (window.__SB_TEST) window.__SB_AITASTE = {human: () => aiHumanToken(), notes16: () => aiNotes16Sheet(), weak: () => aiDevWeak(), review: r => aiReviewSheet(r, {sources: ["Lecture 5.pdf"], courseId: ""}), consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState(), cfg: () => { const c = aiCfg(); return {p: c.provider, key: !!c.key, gem: !!(c.keys && c.keys.gemini)}; }};
 // (tests only: the texts that used to point students to a Gemini key, tests/ai-gemini-adults.e2e.js)
@@ -36240,6 +36329,25 @@ Return JSON only.`;
     loadTexts().then(() => queueFiles()).catch(() => {});
   }
   window.SBSEARCH.warm = warmFiles;
+  /* For Siri (src/js/96-siri.js): the text read from the student's files, page by page (PDF pages, slides, Word and text files in
+     parts), and lecture transcripts, so Ask Studyboard can answer from inside them with the app closed. The first call also starts
+     reading the files not read yet (newest first, in the background, as the search does), so the next copy has them. */
+  let siriQueued = false;
+  window.SBSEARCH.siriFiles = async () => {
+    const out = {chunks: [], lectures: []};
+    try {
+      if (sxCfg().files) {
+        if (!FT.loaded) { try { await Promise.race([loadTexts(), wait(4000)]); } catch(e) {} }
+        if (!siriQueued && FT.loaded && canFetch()) { siriQueued = true; try { queueFiles(); } catch(e) {} }
+        for (const d of IX.chunks.docs) {
+          if (d.dead) continue; const f = state.files[d.fid]; if (!f || appDataFile(f)) continue;
+          out.chunks.push({fid: d.fid, label: d.label || "", page: d.page || 0, part: d.part || 0, text: d.text});
+        }
+      }
+      Object.values(state.files || {}).forEach(f => { const lt = lecText(f); if (lt) chunkText(lt, 1100, 1700).slice(0, 240).forEach((t, i) => out.lectures.push({fid: f.id, part: i + 1, text: t})); });
+    } catch(e) { console.warn("siri files", e); }
+    return out;
+  };
   // Quiz Me on a course in one tap (the exam offer on Today's Plan): asks the question in Ask Your Course, then starts Quiz Me on the answer
   window.SBSEARCH.quizCourse = (cid, q) => {
     if (dlg.open) dlg.close();
@@ -48539,6 +48647,17 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   const aiWorth = t => inPts(t) ? `worth about ${fmtW(wOf(t))} (graded by points: its share of the course's points, not a weight from the school)` : weightGuessed(t) ? `worth about ${fmtW(wOf(t))} (estimated from points, not from the school)` : `worth ${fmtW(wOf(t))}`;
   const aiEstNote = gr => gr.pts ? " WEIGHTS ARE ESTIMATES: the school site shows no weights for this course, so each item counts by its share of the points." : gr.ts.some(weightGuessed) ? ` Some weights are estimates from points, not from the school (${gr.ts.filter(weightGuessed).length} of ${gr.ts.length}).` : "";
   window.SBGRADES = {lines: () => grades().filter(gr => gr.ts.length).map(gr => `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${aiEstNote(gr)}${zeroed(gr) ? " LOOKS WRONG: every mark in this course is 0%, which usually means the marks weren't entered or came from the school site as 0; check them before treating it as failing." : ""}`)};
+  /* For Siri (src/js/96-siri.js): each course's grade worked out here, where the maths is exact, so Ask Studyboard never has to
+     do it: the lines() text, then what's needed on the rest of the course for each letter (or that it's locked in or out of reach) */
+  window.SBGRADES.siri = () => grades().filter(gr => gr.ts.length).map(gr => {
+    let need = [];
+    try {
+      if (!gr.unw && gr.current != null && !gr.done && !gr.final) need = (gr.g.scale || []).filter(x => isNum(Number(x[1])) && Number(x[1]) > 0).slice(0, 12).map(x => {
+        const n = gr.need(Number(x[1])); return n == null ? "" : `${x[0]} (${fmtP(Number(x[1]))}): ${n <= 0 ? "already locked in" : n > 100 ? "out of reach" : "needs " + fmtN(n) + " on the rest"}`;
+      }).filter(Boolean);
+    } catch(e) { need = []; }
+    return {courseId: gr.c.id, line: `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " of the course marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${need.length ? " For each letter, on the remaining " + fmtW(gr.remaining) + ": " + need.join("; ") + "." : ""}`};
+  });
   // For the course cards and a course's header
   window.SBGRADES.schoolPass = list => {
     const u = [...new Set((list || []).filter(isNum).map(Number))];
@@ -51857,6 +51976,20 @@ function cleanFile(r) {
     }));
   };
   window.SBLMS_HASFB = t => { const L = t && FIELDS.map(f => t[f]).find(Boolean); return !!(L && (fbHas(L.fb) || L.rub || (L.fb && L.fb.cls))); };
+  // For Siri: everything the school site says about a task, as plain text (submitted, late, missing, the mark, the teacher's
+  // comments, rubric scores and the rubric itself). marks: false leaves out the mark and scores (Siri's grades setting off)
+  window.SBLMS_FBTEXT = (t, marks) => {
+    const L = t && FIELDS.map(f => t[f]).find(Boolean); if (!L) return "";
+    const out = [], st = L.st, fb = L.fb, rub = L.rub, n = v => String(Math.round(Number(v) * 100) / 100);
+    if (st) { if (st.excused) out.push("Excused."); else if (st.subAt) out.push("Submitted " + String(st.subAt).slice(0, 10) + "."); if (st.late) out.push("Marked late."); if (st.missing && !st.subAt && t.status !== "done") out.push("Marked missing."); if (st.ext) out.push("Has an extension" + (st.was ? " (was due " + String(st.was).slice(0, 10) + ")" : "") + "."); }
+    if (fb && marks !== false) { if (fb.sc != null) out.push("Mark: " + n(fb.sc) + (fb.of != null ? " / " + n(fb.of) : "") + (fb.g && fb.g !== String(fb.sc) ? " (" + fb.g + ")" : "") + "."); else if (fb.g) out.push("Mark: " + fb.g + "."); }
+    if (fb) (fb.c || []).filter(m => m && m.t).forEach(m => out.push((m.mine ? "Your comment" : "Comment from " + (m.by || "your teacher")) + ": " + String(m.t).replace(/\s+/g, " ").trim()));
+    if (fb && marks !== false) (fb.ra || []).forEach(r => out.push("Rubric score, " + (r.c || "criterion") + ": " + (r.pts != null ? n(r.pts) + (r.of != null ? " / " + n(r.of) : "") : "") + (r.lv ? " " + r.lv : "") + (r.t ? ". " + r.t : "")));
+    if (rub && Array.isArray(rub.cr) && rub.cr.length) out.push("Rubric" + (rub.name && rub.name !== "Rubric" ? " (" + rub.name + ")" : "") + ": " + rub.cr.map(x => x.t + (x.pts ? " (" + x.pts + " pts)" : "") + (x.d ? ": " + x.d : "")).join("; "));
+    return out.join(" ");
+  };
+  // For Siri: every school site's announcements and syllabi
+  window.SBLMS_SIRI = () => { const out = []; ALL().forEach(L => { try { if (L && L.siriParts) out.push(L.siriParts()); } catch (e) {} }); return out; };
   window.SBLMS_FBBODY = t => {
     if (!t) return "";
     const L = FIELDS.map(f => t[f]).find(Boolean) || {};
@@ -53996,7 +54129,17 @@ function cleanFile(r) {
     if (moved) save({dropped: d});
   });
 
-  return {P, cfg, save, connected, consented, askConsent, statusLine, shortStatus, bsSheet, connectSheet, syncNow, canSync: () => !!howNow(), autoTick, phonePrefs, isRunning: () => !!running, courseCard, staffHtml, local,
+  // For Siri (src/js/96-siri.js): this school site's announcements and syllabi, each with the Studyboard course it belongs to
+  function siriParts(){
+    const c = cfg(), b = bulk(), all = Object.values(state.courses || {});
+    const cid = ou => { const m = c.map && c.map[ou]; if (m && m !== "skip" && m !== "new" && state.courses[m]) return m; const x = all.find(k => k && k[F] && String(k[F].ou) === String(ou)); return x ? x.id : ""; };
+    const skip = ou => c.map && c.map[ou] === "skip";
+    return {site: P.name,
+      news: (c.newsItems || []).filter(n => n && !skip(n.ou)).slice(0, 40).map(n => ({courseId: cid(n.ou), title: String(n.title || ""), text: String(n.text || ""), date: String(n.date || "")})),
+      syl: Object.entries(b.syl || {}).filter(([k, v]) => k.startsWith(P.id + "|") && v && v.text && !skip(k.slice(P.id.length + 1))).map(([k, v]) => ({courseId: cid(k.slice(P.id.length + 1)), text: String(v.text)}))};
+  }
+
+  return {P, cfg, save, connected, consented, askConsent, statusLine, shortStatus, bsSheet, connectSheet, syncNow, siriParts, canSync: () => !!howNow(), autoTick, phonePrefs, isRunning: () => !!running, courseCard, staffHtml, local,
     fromApi: P.fromApi, fromFeed, plan, applyPlan, cleanTitle, titleKey, codeOf, mapping, reviewSheet, scanNews, doLogin, feedConnect, importGrab, setLocal,
     lastRead: () => bulk().lastRead || null, linkTask, courseDeleted, repoint, startFresh, freshPlan, drop: (key, why) => { const c = cfg(); if (!(c.dropped || []).includes(key)) save({dropped: (c.dropped || []).concat(key).slice(-400)}); if (why === "merge" && !(c.mergedDrops || []).includes(key)) save({mergedDrops: (cfg().mergedDrops || []).concat(key).slice(-200)}); }};
   }
@@ -54414,7 +54557,8 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
       if (EXT.on) extPost({type: "flags", bbInternal: appFlag("bb_internal"), marks: markSwitches()});
     } catch (e) {}
   }
-  window.SBFLAGS = {get: appFlag, load: () => { FLAGS.at = 0; return loadFlags(); }};
+  // on: a switch that's off unless the table sets it to true (a new feature turned on remotely, like Apple's cloud model)
+  window.SBFLAGS = {get: appFlag, on: k => !!(FLAGS.v && FLAGS.v[k] === true), refresh: () => loadFlags(), load: () => { FLAGS.at = 0; return loadFlags(); }};
 
   /* Connecting a school site in the extension: three short steps, shown once when the extension first turns up with nothing connected
      (and opened by the extension itself when it's installed), and in a school's Connect sheet while it's installed but not connected.
@@ -94895,10 +95039,10 @@ async function capProcess(rows, d){
   function siriBox(signed){
     if (!siriApp()) return "";
     const toks = (S.tokens || []).filter(t => !t.revoked_at), mine = ls(NATIVE_KEY), on = !!mine && (S.tokens === null || toks.some(t => t.id === mine));
-    const say = [["What's due this week in Studyboard?", ""], ["When is my lab report due in Studyboard?", ""], ["What's my grade in Biology in Studyboard?", "grades"], ["What did I get on the midterm in Studyboard?", "grades"], ["When is Chem in Studyboard?", ""], ["What's my next class in Studyboard?", ""], ["Add a task to Studyboard", "add"]];
+    const say = [["What's due this week in Studyboard?", ""], ["When is my lab report due in Studyboard?", ""], ["What's my grade in Biology in Studyboard?", "grades"], ["Ask Studyboard", "ask"], ["When is Chem in Studyboard?", ""], ["What's my next class in Studyboard?", ""], ["Who are my teachers in Studyboard?", ""], ["What are my office hours in Studyboard?", ""], ["Add a task to Studyboard", "add"]];
     return `<div class="capv-box"><b>Siri on this iPhone</b>
       <p class="mini" style="margin:0">Ask Siri about your work without opening the app. It already works: there's nothing to set up. Answers come from a private copy on this phone that updates whenever Studyboard is open, so they work offline.</p>
-      <ul class="mini" style="margin:0">${say.map(([q, k]) => `<li>"Hey Siri, ${esc(q)}"${k === "grades" ? " (asks you to unlock first)" : k === "add" ? " (then say the task)" : ""}</li>`).join("")}</ul>
+      <ul class="mini" style="margin:0">${say.map(([q, k]) => `<li>"Hey Siri, ${esc(q)}"${k === "grades" ? " (asks you to unlock first)" : k === "add" ? " (then say the task)" : k === "ask" ? " (then ask anything about your work, like \"what should I do first tonight?\"; needs Apple Intelligence)" : ""}</li>`).join("")}</ul>
       <label class="mi-check"><input type="checkbox" data-capx="siri-grades" ${SBSIRI.gradesOn() ? "checked" : ""}> Siri can tell me my grades and marks (on unless you turn it off)</label>
       ${!signed ? `<p class="mini" style="margin:0">Adding tasks by voice needs an account, because tasks travel through your account's inbox.</p>`
         : on || (ls(AUTO_OFF) !== "1" && autoBusy) ? `<p class="mini" style="margin:0"><b>Adding tasks by voice is on.</b> To turn it off, revoke "Siri on this iPhone" below.</p>`
@@ -95051,7 +95195,21 @@ function siriSnapshot(i){
   const courses = (i.courses || []).filter(c => c && c.id && !c.archived).map(c => {
     const o = {id: String(c.id), name: siriStr(c.name || c.code, 80) || "Course", code: siriStr(c.code, 24), room: siriStr(c.room, 60), times: ""};
     try { o.times = siriStr(i.timesText ? i.timesText(c) : "", 120); } catch (e) { o.times = ""; }
+    // who teaches it and how to reach them (from Canvas, Blackboard, Brightspace and the rest, or typed in), so Siri can say
+    // "who teaches chem", "my bio professor's email", "chem office hours". The teaching team is the school's list, kept on the
+    // course under the school's key ({staff: [{name, email, role}]}); only names, roles and school emails
+    const inst = siriStr(c.instructor, 160), office = siriStr(c.office || c.officeHours, 160), cr = siriNum(c.credits);
+    if (inst) o.instructor = inst;
+    if (office) o.office = office;
+    if (cr != null && cr > 0) o.credits = cr;
+    const seen = new Set(), staff = [];
+    Object.keys(c).forEach(k => { const v = c[k]; if (v && typeof v === "object" && !Array.isArray(v) && Array.isArray(v.staff)) v.staff.forEach(u => {
+      const name = siriStr(u && u.name, 80); if (!name || seen.has(name.toLowerCase()) || staff.length >= 6) return; seen.add(name.toLowerCase());
+      const email = siriStr(u.email, 120), role = siriStr(u.role, 30); staff.push(Object.assign({name}, role ? {role} : {}, /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? {email} : {})); }); });
+    if (staff.length) o.staff = staff;
     if (grades) { let g = null; try { g = i.courseGrade ? i.courseGrade(c) : null; } catch (e) { g = null; } if (g && siriNum(g.pct) != null) o.grade = {pct: siriNum(g.pct), letter: siriStr(g.letter, 4), marked: siriNum(g.marked)}; }
+    // where the course stands, worked out by the grade calculator: pass mark, goal, what's needed on the rest for each letter
+    if (grades) { let st = ""; try { st = i.standing ? siriStr(i.standing(c), 700) : ""; } catch (e) { st = ""; } if (st) o.standing = st; }
     return o;
   });
   const known = new Set(courses.map(c => c.id));
@@ -95076,7 +95234,15 @@ function siriSnapshot(i){
   const plan = p ? {day: today, mins: mins(p.hours), done: mins(p.doneHours),
     items: p.items.filter(x => x && x.id && mins(x.hours) > 0 && siriStr(x.title, 2)).slice(0, 30)
       .map(x => ({id: String(x.id), title: siriStr(x.title, 140), course: known.has(x.courseId) ? String(x.courseId) : "", mins: mins(x.hours)}))} : null;
+  // calendar events (not classes): two weeks back to four months ahead, each with where it is and its notes
+  const events = (i.events || []).filter(e => e && siriStr(e.title, 2) && siriDate(e.date)).map(e => {
+    const o = {id: String(e.id || ""), title: siriStr(e.title, 140), course: known.has(e.courseId) ? String(e.courseId) : "", kind: siriStr(e.label, 24), date: e.date,
+      start: e.allDay ? "" : siriTime(e.start), end: e.allDay ? "" : siriTime(e.end), where: siriStr(e.where, 80)};
+    const nt = siriStr(e.notes, 300); if (nt) o.notes = nt;
+    return o;
+  }).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).slice(0, 400);
   const out = {v: SIRI_V, at: Number(i.now) || 0, grades, tasks, courses, classes};
+  if (events.length) out.events = events;
   if (plan) out.plan = plan;
   const fm = Math.round(Number(i.focusMins)); if (fm >= 1 && fm <= 180) out.focus = fm;
   return out;
@@ -95098,6 +95264,95 @@ function siriUpdated(t, u, now, courseOk){
   if (typeof u.course === "string") { if (u.course === "inbox") n.courseId = ""; else if (courseOk(u.course)) n.courseId = u.course; }
   return JSON.stringify(n) === was ? null : n;
 }
+/* The library: what Ask Studyboard searches with the app closed, so a student can ask about anything in Studyboard, not only what's
+   due ("what did my notes say about mitosis?", "what was the feedback on my lab report?", "where's the study group on Thursday?",
+   "what does the syllabus say about late work?", "what's on slide 12 of the chem lecture?"). Short passages, each with what it is
+   and where it's from: notes and whiteboards, calendar events, tasks with their details and the school's feedback, announcements,
+   syllabi, files (what they're about, then the text read from inside them, page by page), lecture transcripts and flashcards.
+   The native side searches it by keyword and by meaning on the phone (StudyboardAskSearch.swift). Kept under SIRI_LIB_CHARS:
+   when there's more, the most useful kinds and active courses come first. Marks and the school's scores only when grades are on.
+   in: {now, grades, courses, tasks, gradeItems, fbText(t, marks), notes:[{id, text, courseId, archived, board, typed}], events (raw),
+        files:[{id, name, courseId, desc, summary, kind, url, updated}], chunks:[{fid, label, page, part, text}], lectures:[{fid, part, text}],
+        decks:[{id, name, courseId, archived, cards:[{id, front, back}]}], lms:[{site, news:[{courseId, title, text, date}], syl:[{courseId, text}]}],
+        courseLabel(c), daysLabel(days)} */
+const SIRI_LIB_V = 1, SIRI_LIB_CHARS = 3500000, SIRI_LIB_DOC = 1600, SIRI_LIB_PER_FILE = 160;
+const siriClean = s => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").replace(/<[^>]{0,200}>/g, " ").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+// a long text in passages of about n characters, cut at a paragraph, a sentence or a space
+function siriChunks(text, n){
+  const t = siriClean(text), out = []; n = n || 1200;
+  for (let i = 0; i < t.length;) {
+    let j = Math.min(t.length, i + n);
+    if (j < t.length) { const w = t.slice(i, j), k = Math.max(w.lastIndexOf("\n\n"), w.lastIndexOf(". "), w.lastIndexOf("? "), w.lastIndexOf("! ")); j = k > n * 0.5 ? i + k + 1 : (w.lastIndexOf(" ") > n * 0.5 ? i + w.lastIndexOf(" ") : j); }
+    const p = t.slice(i, j).trim(); if (p) out.push(p); i = j;
+  }
+  return out;
+}
+function siriLibrary(i){
+  const grades = !!i.grades, courses = new Map((i.courses || []).filter(c => c && c.id).map(c => [String(c.id), c]));
+  const label = id => { const c = courses.get(String(id || "")); if (!c) return ""; try { return siriStr(i.courseLabel ? i.courseLabel(c) : c.code || c.name, 60); } catch (e) { return siriStr(c.code || c.name, 60); } };
+  const active = id => { const c = courses.get(String(id || "")); return !c || !c.archived; };
+  const marks = new Map(); if (grades) (i.gradeItems || []).forEach(g => { if (g && g.id && siriNum(g.pct) != null) marks.set(g.id, g); });
+  const buckets = [[], [], [], [], [], [], [], [], []];
+  const add = (b, d) => { const x = siriClean(d.x).slice(0, SIRI_LIB_DOC); if (!x && !d.t) return; const o = {k: d.k, id: String(d.id), t: siriStr(d.t, 140)}; const c = String(d.c || ""); if (courses.has(c)) o.c = c; if (siriDate(d.d)) o.d = d.d; if (d.s) o.s = siriStr(d.s, 120); o.x = x; buckets[b].push(o); };
+  // 0: notes and whiteboards (the student's own words), in passages
+  (i.notes || []).filter(n => n && n.id).sort((a, b) => (a.archived ? 1 : 0) - (b.archived ? 1 : 0)).forEach(n => {
+    const body = n.board ? siriClean(n.typed) : siriClean(n.text); if (!body && !n.board) return;
+    const head = n.board ? siriStr(String(n.text || "").split("\n")[0], 90) || "Whiteboard" : siriStr(body.replace(/^#{1,6}\s+/, "").split("\n")[0], 90);
+    const parts = body ? siriChunks(body, 1400) : [""];
+    parts.forEach((p, k) => add(0, {k: n.board ? "board" : "note", id: n.id + (k ? "#" + k : ""), c: n.courseId, t: head, x: p, s: (n.board ? "Whiteboard" : "Note") + (label(n.courseId) ? " in " + label(n.courseId) : "") + (parts.length > 1 ? ", part " + (k + 1) : "")}));
+  });
+  // 1: calendar events with everything about them
+  (i.events || []).filter(e => e && e.id && siriStr(e.title, 2)).forEach(e => {
+    let days = ""; try { days = e.repeat && i.daysLabel ? i.daysLabel(e.repeat.days) : ""; } catch (x) { days = ""; }
+    const when = e.repeat ? "Every " + (days || "week") + (siriDate(e.date) ? " from " + e.date : "") + (siriDate(e.repeat.until) ? " until " + e.repeat.until : "") : (siriDate(e.date) ? e.date + (e.allDay && siriDate(e.endDate) && e.endDate > e.date ? " to " + e.endDate : "") : "");
+    const time = e.allDay ? "all day" : siriTime(e.start) ? siriTime(e.start) + (siriTime(e.end) ? " to " + siriTime(e.end) : "") : "";
+    add(1, {k: "event", id: e.id, c: e.courseId, d: e.repeat ? "" : e.date, t: e.title, s: "Calendar event",
+      x: [e.label ? "Type: " + e.label : "", when ? "When: " + when + (time ? ", " + time : "") : "", e.where ? "Where: " + e.where : "", label(e.courseId) ? "Course: " + label(e.courseId) : "", e.notes ? "Notes: " + e.notes : ""].filter(Boolean).join("\n")});
+  });
+  // 2: tasks with their details, and what the school site says (feedback, rubric, submitted, late, the mark)
+  (i.tasks || []).filter(t => t && t.id && !t.prepFor && !t.breakdownOf && siriStr(t.title, 2)).forEach(t => {
+    let fb = ""; try { fb = i.fbText ? siriClean(i.fbText(t, grades)) : ""; } catch (x) { fb = ""; }
+    const m = marks.get(t.id), steps = (t.checklist || []).filter(x => x && x.text).map(x => (x.done ? "[done] " : "") + x.text).join("; ");
+    add(2, {k: "task", id: t.id, c: t.courseId, d: t.due, t: t.title, s: (siriStr(t.type, 24) || "Task") + (label(t.courseId) ? " in " + label(t.courseId) : ""),
+      x: [t.type ? "Type: " + t.type : "", label(t.courseId) ? "Course: " + label(t.courseId) : "", siriDate(t.due) ? "Due: " + t.due + (siriTime(t.time) ? " " + t.time : "") : "No due date", "Status: " + (t.status === "done" ? "done" : t.status === "doing" ? "in progress" : "not done"),
+        t.priority === "high" || t.priority === "urgent" ? "Marked important" : "", m ? "Mark: " + (m.mark ? m.mark + " " : "") + "(" + siriNum(m.pct) + "%" + (m.letter ? ", " + m.letter : "") + ")" : "",
+        t.notes ? "Notes: " + t.notes : "", steps ? "Steps: " + steps : "", t.reading ? "Reading: " + t.reading : "", t.location ? "Where: " + t.location : "", t.team ? "Group: " + t.team : "", fb ? "From the school site: " + fb : ""].filter(Boolean).join("\n")});
+  });
+  // 3: announcements and syllabi from the school site
+  (i.lms || []).forEach(L => {
+    (L && L.news || []).forEach((n, k) => { if (n && (n.title || n.text)) add(3, {k: "news", id: "n" + k + ":" + (n.courseId || "") + ":" + siriStr(n.title, 40), c: n.courseId, d: String(n.date || "").slice(0, 10), t: n.title || "Announcement", s: "Announcement" + (label(n.courseId) ? " in " + label(n.courseId) : "") + (L.site ? " on " + L.site : ""), x: n.text}); });
+    (L && L.syl || []).forEach(sy => { if (!sy || !sy.text) return; siriChunks(sy.text, 1400).slice(0, 40).forEach((p, k) => add(3, {k: "syllabus", id: "s:" + (sy.courseId || "") + ":" + k, c: sy.courseId, t: (label(sy.courseId) || "Course") + " syllabus", s: (label(sy.courseId) || "Course") + " syllabus" + (k ? ", part " + (k + 1) : ""), x: p})); });
+  });
+  // 4: files: what each one is (name, description, its summary and key terms)
+  const files = new Map((i.files || []).filter(f => f && f.id).map(f => [String(f.id), f]));
+  files.forEach(f => {
+    const sm = f.summary || null, terms = sm && Array.isArray(sm.keyTerms) ? sm.keyTerms.filter(k => k && k.term).map(k => k.term + (k.definition ? ": " + k.definition : "")).join("; ") : "";
+    let host = ""; if (f.kind === "link") { try { host = new URL(f.url).hostname; } catch (x) { host = ""; } }
+    add(4, {k: "file", id: f.id, c: f.courseId, t: f.name || "File", s: (f.kind === "link" ? "Link" : "File") + (label(f.courseId) ? " in " + label(f.courseId) : ""),
+      x: [host ? "Link to " + host : "", f.desc ? "About: " + f.desc : "", sm && sm.overview ? "Summary: " + sm.overview : "", sm && Array.isArray(sm.keyPoints) && sm.keyPoints.length ? "Key points: " + sm.keyPoints.join("; ") : "", terms ? "Key terms: " + terms : ""].filter(Boolean).join("\n")});
+  });
+  // 5: flashcards
+  (i.decks || []).filter(d => d && Array.isArray(d.cards)).sort((a, b) => (a.archived ? 1 : 0) - (b.archived ? 1 : 0)).forEach(d => d.cards.slice(0, 1500).forEach(c => {
+    if (c && (c.front || c.back)) add(5, {k: "card", id: c.id || d.id + ":" + siriStr(c.front, 30), c: d.courseId, t: siriStr(c.front, 140), s: "Flashcard in " + (siriStr(d.name, 60) || "a deck"), x: "Q: " + siriClean(c.front) + "\nA: " + siriClean(c.back)});
+  }));
+  // 6: the text inside files, page by page: active courses' and the newest files first, up to SIRI_LIB_PER_FILE passages a file
+  const fileRank = fid => { const f = files.get(String(fid)); return f ? (active(f.courseId) ? 0 : 1e13) - (Number(f.updated) || 0) : 2e13; };
+  const per = new Map();
+  (i.chunks || []).filter(x => x && x.text && files.has(String(x.fid))).sort((a, b) => fileRank(a.fid) - fileRank(b.fid) || (a.page - b.page) || (a.part - b.part)).forEach(x => {
+    const n = (per.get(x.fid) || 0) + 1; per.set(x.fid, n); if (n > SIRI_LIB_PER_FILE) return;
+    const f = files.get(String(x.fid)), where = x.label && x.page ? x.label.toLowerCase() + " " + x.page : x.part > 1 ? "part " + x.part : "";
+    add(6, {k: "page", id: x.fid + ":" + (x.page || 0) + ":" + (x.part || 0), c: f.courseId, t: f.name || "File", s: (f.name || "File") + (where ? ", " + where : ""), x: x.text});
+  });
+  // 7: lecture transcripts
+  (i.lectures || []).filter(x => x && x.text && files.has(String(x.fid))).forEach(x => { const f = files.get(String(x.fid)); add(7, {k: "lecture", id: x.fid + "#" + x.part, c: f.courseId, t: f.name || "Lecture", s: "Lecture recording " + (f.name || "") + ", part " + x.part, x: x.text}); });
+  // within the budget, kind by kind (an archived course's things after the rest of their kind)
+  const docs = []; let used = 0;
+  for (const b of buckets) {
+    const list = b.filter(d => active(d.c)).concat(b.filter(d => !active(d.c)));
+    for (const d of list) { const n = d.x.length + (d.t || "").length + (d.s || "").length + 40; if (used + n > SIRI_LIB_CHARS) continue; used += n; docs.push(d); }
+  }
+  return {v: SIRI_LIB_V, at: Number(i.now) || 0, grades, docs};
+}
 /* SIRI-PURE-END */
 (() => {
   const nb = () => { const n = window.StudyboardNative; return n && n.siriData && typeof n.siriData.save === "function" ? n.siriData : null; };
@@ -95117,10 +95372,44 @@ function siriUpdated(t, u, now, courseOk){
         items: F.ranked.filter(x => x && x.t && x.alloc > 0 && x.t.status !== "done" && !x.t.archivedTerm && !(x.t.courseId && courseOf(x.t.courseId) && courseOf(x.t.courseId).archived)).map(x => ({id: x.t.id, title: x.t.title, courseId: x.t.courseId, hours: x.alloc}))};
     } catch (e) { plan = null; }
     let focusMins = 0; try { focusMins = pomoCfg().focus; } catch (e) {}
-    return {now: Date.now(), today, grades: gradesOn(), tasks: allTasks(), courses: coursesArr(), plan, focusMins,
+    let events = [];
+    try {
+      events = schOccurrences(addDays(today, -14), addDays(today, 120)).filter(o => o.type === "event" && !o.skipped && o.ovn !== "tail")
+        .map(o => ({id: o.id, title: o.title, courseId: o.course ? o.course.id : "", label: o.label, date: o.date, start: o.ovn === "head" ? o.ds : o.start, end: o.ovn === "head" ? o.de : o.end, allDay: !!o.allDay, where: o.where, notes: o.ev && o.ev.notes}));
+    } catch (e) { events = []; }
+    return {now: Date.now(), today, grades: gradesOn(), tasks: allTasks(), courses: coursesArr(), plan, focusMins, events,
       gradeItems: G && typeof G.items === "function" ? (() => { try { return G.items(); } catch (e) { return []; } })() : [],
       courseGrade: c => { const g = G && typeof G.now === "function" ? G.now(c) : null; return g && g.pct != null ? {pct: g.pct, letter: g.letter, marked: g.marked} : null; },
+      standing: (() => { let m = null; return c => { if (!m) { m = new Map(); try { (G && typeof G.siri === "function" ? G.siri() : []).forEach(x => m.set(x.courseId, x.line)); } catch (e) {} } return m.get(c.id) || ""; }; })(),
       timesText: c => courseTimesText(c), classes};
+  }
+  // The library (siriLibrary above): built less often, since it reads the text of every file
+  async function libInput(){
+    const G = window.SBGRADES, base = input();
+    let files = {chunks: [], lectures: []}; try { if (window.SBSEARCH && SBSEARCH.siriFiles) files = await SBSEARCH.siriFiles(); } catch (e) {}
+    let lms = []; try { lms = window.SBLMS_SIRI ? SBLMS_SIRI() : []; } catch (e) { lms = []; }
+    const notes = Object.values(state.notes || {}).filter(n => n && n.id).map(n => {
+      let board = false; try { board = typeof isWhiteboard === "function" && isWhiteboard(n); } catch (e) {}
+      const typed = board ? (n.wbItems || []).filter(it => it && it.k === "t" && it.s).sort((a, b) => a.y - b.y || a.x - b.x).map(it => it.s.trim()).join("\n") : "";
+      return {id: n.id, text: n.text, courseId: n.courseId, archived: !!n.archived, board, typed};
+    });
+    return {now: Date.now(), grades: base.grades, courses: allCourses(), tasks: base.tasks, gradeItems: base.gradeItems,
+      fbText: window.SBLMS_FBTEXT || null, notes, events: eventsArr(), files: Object.values(state.files || {}), chunks: files.chunks, lectures: files.lectures,
+      decks: Object.values(state.decks || {}), lms, courseLabel: c => courseLabel(c), daysLabel: d => daysLabel(d)};
+  }
+  const libOk = () => { const S = nb(); return S && typeof S.saveLibrary === "function" ? S : null; };
+  let libLast = 0, libSig = "", libBusy = false;
+  async function pushLib(force){
+    const S = libOk(); if (!S || libBusy) return;
+    if (!force && Date.now() - libLast < 10 * 60000) return;
+    libBusy = true; libLast = Date.now();
+    try {
+      const lib = siriLibrary(await libInput()), json = JSON.stringify(Object.assign({}, lib, {at: 0}));
+      let h = 0x811c9dc5; for (let k = 0; k < json.length; k++) { h ^= json.charCodeAt(k); h = Math.imul(h, 16777619) >>> 0; }
+      const sig = json.length + ":" + h;
+      if (sig !== libSig && await S.saveLibrary(lib)) libSig = sig;
+    } catch (e) { console.warn("siri library", e); }
+    finally { libBusy = false; }
   }
   let last = "", t = null;
   function push(){
@@ -95133,11 +95422,13 @@ function siriUpdated(t, u, now, courseOk){
     S.save(snap).catch(() => { last = ""; });
   }
   const soon = () => { if (nb() && !t) t = setTimeout(push, 2000); };
-  hook("boot", () => { if (!nb()) return; setTimeout(push, 3000); setInterval(push, 15 * 60000); });
+  // (tests only: tests/siri-library.e2e.js)
+  if (window.__SB_TEST) window.__sbSiri = {lib: async () => { libLast = 0; await pushLib(true); }, snap: () => siriSnapshot(input())};
+  hook("boot", () => { if (!nb()) return; setTimeout(push, 3000); setInterval(push, 15 * 60000); setTimeout(() => pushLib(true), 20000); setInterval(() => pushLib(false), 30 * 60000); });
   hook("changed", soon);
   hook("render", soon);
   // leaving the app: write it now, it's what Siri sees until the app is opened again
-  document.addEventListener("visibilitychange", () => { if (document.hidden && nb()) push(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && nb()) { push(); pushLib(false); } });
   // signing out deletes it (and its Spotlight entries)
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('[data-act="sb-signout"]'); if (b && nb()) { last = ""; nb().clear(); } }, true);
   // Changes Siri made while the app was closed: applied once the tasks have loaded, acknowledged only after they're saved
