@@ -7,7 +7,8 @@ assert.ok(a > 0 && b > a && src.indexOf("/* SIRI-END */") > b, "markers present"
 const {siriSnapshot, siriUpdated} = new Function(src.slice(a, b) + "; return {siriSnapshot, siriUpdated};")();
 let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok -", name); };
 
-const courses = [{id: "c1", name: "Biology", code: "BIO 101", room: "Room 204"}, {id: "c2", name: "Chemistry", code: "", room: ""}, {id: "c3", name: "Old", archived: true}];
+const courses = [{id: "c1", name: "Biology", code: "BIO 101", room: "Room 204", instructor: "Dr. Ana Ruiz", office: "Tue 2–3 PM · Room 5", credits: 4,
+  canvas: {ou: "9", staff: [{name: "Dr. Ana Ruiz", email: "aruiz@school.edu", role: "Instructor"}, {name: "Sam Lee", email: "not an email", role: "TA"}, {name: "dr. ana ruiz", role: "Instructor"}]}}, {id: "c2", name: "Chemistry", code: "", room: ""}, {id: "c3", name: "Old", archived: true}];
 const tasks = [
   {id: "t1", title: "Lab report", courseId: "c1", type: "Assignment", due: "2026-11-06", time: "17:00", status: "todo"},
   {id: "t2", title: "Midterm", courseId: "c2", type: "Exam", due: "2026-09-01", time: "", status: "done", doneAt: 5, mark: {got: 45, outOf: 50}},
@@ -106,6 +107,14 @@ t("Today's Plan and the focus length go in the copy, with only real planned item
   assert.ok(!("plan" in none) && !("focus" in none), "left out when the plan couldn't be worked out");
 });
 // The Swift Codable types read every key the page writes (and "where" through its CodingKey)
+t("course details from the school: teacher, teaching team with school emails, office hours, credits", () => {
+  const s = siriSnapshot(base()), c1 = s.courses.find(c => c.id === "c1"), c2 = s.courses.find(c => c.id === "c2");
+  assert.deepStrictEqual([c1.instructor, c1.office, c1.credits], ["Dr. Ana Ruiz", "Tue 2–3 PM · Room 5", 4]);
+  assert.deepStrictEqual(c1.staff, [{name: "Dr. Ana Ruiz", role: "Instructor", email: "aruiz@school.edu"}, {name: "Sam Lee", role: "TA"}], "the team once each, and only real emails");
+  assert.ok(!("instructor" in c2) && !("staff" in c2) && !("office" in c2) && !("credits" in c2), "nothing made up for a course without them");
+  const many = siriSnapshot(base({courses: [{id: "c9", name: "Big", bb: {staff: Array.from({length: 20}, (_, i) => ({name: "Person " + i, role: "TA"}))}}]})).courses[0];
+  assert.strictEqual(many.staff.length, 6, "at most 6 people per course");
+});
 t("SBSiriData.swift decodes the same keys", () => {
   const sw = fs.readFileSync(path.join(__dirname, "..", "ios-wrapper", "native", "SBSiriData.swift"), "utf8");
   const s = siriSnapshot(base({plan: {hours: 1, doneHours: 0, items: [{id: "t1", title: "Lab report", courseId: "c1", hours: 1}]}, focusMins: 25})), keys = new Set();

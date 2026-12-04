@@ -2,7 +2,7 @@
 // iPhone with Apple Intelligence (see "Ask Studyboard" in ios-wrapper/README-IOS.md for the checks).
 //
 // Ask Studyboard: an open question about your work ("what should I do first tonight?", "do I have anything for chem this week?",
-// "how am I doing in bio?"), answered by Apple's on-device model with the app closed. Siri (and Shortcuts, and the new Siri on
+// "how am I doing in bio?", "when are my chem professor's office hours?"), answered by Apple's on-device model with the app closed. Siri (and Shortcuts, and the new Siri on
 // iOS 27, which can pass the whole question) runs this intent; the model reads the same on-device copy the other Siri answers use
 // (SBSiriData.swift: tasks, marks and grades if allowed, courses, the next two weeks of classes, today's plan) and answers in a
 // sentence or two, spoken. Nothing leaves the phone. Only Apple's own on-device model, never the cloud: it's quick, works offline,
@@ -143,6 +143,13 @@ enum SBAskAI {
         let cs = snap.courses.map { c -> String in
             var s = "- " + c.name + (c.code.map { $0.isEmpty || $0 == c.name ? "" : " (" + $0 + ")" } ?? "")
             if let t = c.times, !t.isEmpty { s += ", meets " + t }
+            if let r = c.room, !r.isEmpty { s += ", room " + r }
+            let t = SBAsk.teachers(c)
+            if !t.isEmpty { s += ", taught by " + t.map { $0.name + (($0.email ?? "").isEmpty ? "" : " (" + $0.email! + ")") }.joined(separator: ", ") }
+            let tas = (c.staff ?? []).filter { st in SBAsk.isTA(st) && !t.contains(where: { $0.name == st.name }) }
+            if !tas.isEmpty { s += ", TAs " + tas.map { $0.name + (($0.email ?? "").isEmpty ? "" : " (" + $0.email! + ")") }.joined(separator: ", ") }
+            if let o = c.office, !o.isEmpty { s += ", office hours " + o }
+            if let cr = c.credits, cr > 0 { s += ", \(cr == cr.rounded() ? String(Int(cr)) : String(cr)) credits" }
             if snap.grades, let g = c.grade, let p = g.pct { s += ", current grade " + SBSay.pct(p) + (g.letter.map { " " + $0 } ?? "") }
             return s
         }

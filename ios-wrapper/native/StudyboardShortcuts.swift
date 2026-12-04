@@ -73,9 +73,15 @@ struct StudyboardShortcuts: AppShortcutsProvider {
                 "Where is \(\.$course) in \(.applicationName)",
                 "What's my next class in \(.applicationName)",
                 "When is my next class in \(.applicationName)",
-                "\(.applicationName) next class"
+                "\(.applicationName) next class",
+                // a detail ("who are my teachers", "what are my office hours"): Apple allows one blank per phrase, so these name the
+                // detail and answer for every course; one course's ("who teaches chem") is Ask Studyboard's, or the Shortcuts app's
+                "Who's my \(\.$detail) in \(.applicationName)",
+                "Who are my \(\.$detail) in \(.applicationName)",
+                "What's my \(\.$detail) in \(.applicationName)",
+                "What are my \(\.$detail) in \(.applicationName)"
             ],
-            shortTitle: "Class Times",
+            shortTitle: "Course Info",
             systemImageName: "clock"
         )
         AppShortcut(

@@ -273,7 +273,7 @@ async function capProcess(rows, d){
   function siriBox(signed){
     if (!siriApp()) return "";
     const toks = (S.tokens || []).filter(t => !t.revoked_at), mine = ls(NATIVE_KEY), on = !!mine && (S.tokens === null || toks.some(t => t.id === mine));
-    const say = [["What's due this week in Studyboard?", ""], ["When is my lab report due in Studyboard?", ""], ["What's my grade in Biology in Studyboard?", "grades"], ["Ask Studyboard", "ask"], ["When is Chem in Studyboard?", ""], ["What's my next class in Studyboard?", ""], ["Add a task to Studyboard", "add"]];
+    const say = [["What's due this week in Studyboard?", ""], ["When is my lab report due in Studyboard?", ""], ["What's my grade in Biology in Studyboard?", "grades"], ["Ask Studyboard", "ask"], ["When is Chem in Studyboard?", ""], ["What's my next class in Studyboard?", ""], ["Who are my teachers in Studyboard?", ""], ["What are my office hours in Studyboard?", ""], ["Add a task to Studyboard", "add"]];
     return `<div class="capv-box"><b>Siri on this iPhone</b>
       <p class="mini" style="margin:0">Ask Siri about your work without opening the app. It already works: there's nothing to set up. Answers come from a private copy on this phone that updates whenever Studyboard is open, so they work offline.</p>
       <ul class="mini" style="margin:0">${say.map(([q, k]) => `<li>"Hey Siri, ${esc(q)}"${k === "grades" ? " (asks you to unlock first)" : k === "add" ? " (then say the task)" : k === "ask" ? " (then ask anything about your work, like \"what should I do first tonight?\"; needs Apple Intelligence)" : ""}</li>`).join("")}</ul>

@@ -25,6 +25,18 @@ function siriSnapshot(i){
   const courses = (i.courses || []).filter(c => c && c.id && !c.archived).map(c => {
     const o = {id: String(c.id), name: siriStr(c.name || c.code, 80) || "Course", code: siriStr(c.code, 24), room: siriStr(c.room, 60), times: ""};
     try { o.times = siriStr(i.timesText ? i.timesText(c) : "", 120); } catch (e) { o.times = ""; }
+    // who teaches it and how to reach them (from Canvas, Blackboard, Brightspace and the rest, or typed in), so Siri can say
+    // "who teaches chem", "my bio professor's email", "chem office hours". The teaching team is the school's list, kept on the
+    // course under the school's key ({staff: [{name, email, role}]}); only names, roles and school emails
+    const inst = siriStr(c.instructor, 160), office = siriStr(c.office || c.officeHours, 160), cr = siriNum(c.credits);
+    if (inst) o.instructor = inst;
+    if (office) o.office = office;
+    if (cr != null && cr > 0) o.credits = cr;
+    const seen = new Set(), staff = [];
+    Object.keys(c).forEach(k => { const v = c[k]; if (v && typeof v === "object" && !Array.isArray(v) && Array.isArray(v.staff)) v.staff.forEach(u => {
+      const name = siriStr(u && u.name, 80); if (!name || seen.has(name.toLowerCase()) || staff.length >= 6) return; seen.add(name.toLowerCase());
+      const email = siriStr(u.email, 120), role = siriStr(u.role, 30); staff.push(Object.assign({name}, role ? {role} : {}, /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? {email} : {})); }); });
+    if (staff.length) o.staff = staff;
     if (grades) { let g = null; try { g = i.courseGrade ? i.courseGrade(c) : null; } catch (e) { g = null; } if (g && siriNum(g.pct) != null) o.grade = {pct: siriNum(g.pct), letter: siriStr(g.letter, 4), marked: siriNum(g.marked)}; }
     return o;
   });

@@ -63,6 +63,18 @@ struct SBSnapCourse: Codable {
     var room: String?
     var times: String?
     var grade: SBSnapGrade?
+    // from the school (Canvas, Blackboard, Brightspace...) or typed in; missing in copies from older app versions
+    var instructor: String?
+    var office: String?
+    var credits: Double?
+    var staff: [SBSnapStaff]?
+}
+
+// one of a course's teaching team, from the school: name, "Instructor" or "TA", school email
+struct SBSnapStaff: Codable {
+    var name: String
+    var role: String?
+    var email: String?
 }
 
 struct SBSnapClass: Codable {
