@@ -103816,14 +103816,11 @@ window.SBSEM = {
       done: () => allTasks().some(t => t.due), go: quickAdd},
     {id: "focus", t: "Start a focus session", s: "Start the timer on any task. Even 10 minutes helps.",
       done: () => { if (get().focus) return true; try { return SBSTATS.totalFocusMinutes() > 0; } catch (e) { return false; } }, go: () => { if (dlg.open) dlg.close(); openPomo(); }},
-    // (in Essentials, Notes and themes aren't on the list: Notes is one of the unlocks below it, and Style is under More)
+    // (in Essentials, Notes isn't on the list: it's one of the unlocks below it)
     {id: "note", full: true, t: "Make a note", s: "Pin a quick thought to your board, or press and hold anywhere on it.",
-      done: () => notesArr().length > 0, go: () => goTab("notes")},
-    // Only where automatic backups work (not every browser can save to a folder)
-    {id: "backups", t: "Set up backups", s: "Save a copy to Google Drive or OneDrive every hour.", here: () => !!(window.SBOB && SBOB.backupsHere && SBOB.backupsHere()),
-      done: () => !!(window.SBOB && SBOB.backupOn && SBOB.backupOn()), go: () => fire("act", "ob-backup", document.body, "")},
-    {id: "theme", full: true, t: "Select a theme", s: "Make Studyboard yours, light or dark.",
-      done: () => !!get().theme, go: () => { set({theme: Date.now()}); render(); if (dlg.open) dlg.close(); styleShop("themes"); }}
+      done: () => notesArr().length > 0, go: () => goTab("notes")}
+    // (backups aren't on the list: they're asked about on their own a few days in, once there's work worth keeping (40-onboarding.js
+    // bkDue). Nor is picking a theme: Try a Pro theme is under While Pro Is Free, and the day-2 extras offer one)
   ];
   const ess = () => !!(window.SBESS && SBESS.on());
   const list = () => ITEMS.filter(it => { try { return !(it.full && ess()) && (!it.here || it.here()); } catch (e) { return false; } });

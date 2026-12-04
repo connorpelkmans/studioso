@@ -46,7 +46,7 @@ const UID = "00000000-0000-4000-8000-000000000001";
     {
       const {ctx, page} = await open(welcome);
       let c = await card(page);
-      ok(c && /Getting Started/.test(c.text) && /1 of \d done/.test(c.text), "the Getting Started card is on the Board, counting its own steps only: " + (c && c.text));
+      ok(c && /Getting Started/.test(c.text) && /1 of 4 done/.test(c.text) && !/Set up backups|Select a theme/.test(c.text), "the Getting Started card is on the Board, counting its own steps only: " + (c && c.text));
       ok(c.text.toLowerCase().includes(`while pro is free, until ${day(13.5)}`.toLowerCase()) && c.pro.length === 1 && c.pro[0].t === "Try a Pro theme" && c.pro[0].next, "under them, While Pro Is Free: with no notes, exam or AI yet, only the theme: " + JSON.stringify(c.pro));
       ok(/Every theme is unlocked while Pro is free/.test(c.text) && c.flat, "it says why, and fits a phone");
       ok(await page.evaluate(() => !document.querySelector("dialog[open]") && !document.querySelector(".toast.show, #toast.show")), "no popup and no note come with it");
@@ -87,7 +87,7 @@ const UID = "00000000-0000-4000-8000-000000000001";
     // set up already: the card carries on as the Pro things alone, then finishes like before
     {
       const {ctx, page} = await open(welcome, {taste: true});
-      await page.evaluate(() => { SBOB.backupsHere = () => false; localStorage.setItem("sb:gs", JSON.stringify({focus: 1, theme: 1})); const st = window.__sbProStudy.state();
+      await page.evaluate(() => { localStorage.setItem("sb:gs", JSON.stringify({focus: 1})); const st = window.__sbProStudy.state();
         st.courses = {c1: {id: "c1", name: "Biology", code: "BIO101", color: "#2F6FDB"}}; st.tasks = {t1: {id: "t1", title: "Quiz", due: "2030-01-01", status: "todo", type: "assignment", courseId: "c1"}};
         st.notes = {n1: {id: "n1", courseId: "c1", text: "short", createdAt: Date.now(), updatedAt: Date.now()}}; window.__sbProStudy.render(); });
       await page.waitForTimeout(300);
