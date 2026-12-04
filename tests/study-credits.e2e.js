@@ -23,7 +23,10 @@ const tasks = [
   {id: "t3", title: "Chapter 4", type: "Reading", status: "done", doneAt: at(2), due: iso(today)},
   {id: "t4", title: "Essay", type: "Assignment", status: "todo", due: iso(today)},
   {id: "t5", title: "Outline", type: "Other", status: "done", doneAt: at(5), breakdownOf: "t4", due: iso(today)}
-].concat(Array.from({length: 12}, (_, i) => ({id: "o" + i, title: "Little thing " + i, type: "Other", status: "done", doneAt: at(1), due: iso(today)})));
+].concat(Array.from({length: 12}, (_, i) => ({id: "o" + i, title: "Little thing " + i, type: "Other", status: "done", doneAt: at(1), due: iso(today)})))
+  // finished before they were ever on Studyboard (a first school sync bringing in work already handed in): nothing, and no spin
+  .concat([{id: "b1", title: "Old Midterm", type: "Exam", status: "done", doneAt: at(20), created: at(0), due: iso(today)},
+    {id: "b2", title: "Old Essay", type: "Assignment", status: "done", doneAt: at(9), created: at(0), due: iso(today)}]);
 const SEED = {v: 2, updated: 1, tasks, files: [], notes: [], events: [], courses: [],
   settings: {capacity: 15, focusDays: {[iso(new Date(at(2)))]: 50, [iso(new Date(at(1)))]: 30, [iso(new Date(at(6)))]: 300}, comp: {earned: {scarf: Date.UTC(2026, 9, 1), glasses: 1, crown: Date.UTC(2026, 10, 27, 8), phoenix: Date.UTC(2026, 9, 1)}, wear: {"plain-mochi": ["scarf", "crown"]}}},
   decks: [{id: "d1", name: "Cells", created: 1, cards, quizzes: [{score: 8, total: 10, at: 1}, {score: 5, total: 5, at: 2}, {score: 1, total: 5, at: 3}], aiQuizzes: []}]};
@@ -49,6 +52,7 @@ const WANT = {focus: 130, cards: 100, quiz: 29, task: 93};
     ok(Math.round(t.by.focus) === WANT.focus, "focus: 1 credit every 2 minutes, at most 3 hours a day (80 min + a 300-minute day = 40 + 90): " + t.by.focus);
     ok(Math.round(t.by.cards) === WANT.cards, "flashcards: 1 per card reviewed (100): " + t.by.cards);
     ok(t.by.quiz === WANT.quiz, "quizzes: right answers + 5 for passing + 5 for perfect; a fail still counts its right answers (29): " + t.by.quiz);
+    ok(!t.by.welcome, "no welcome credits before the welcome: " + t.by.welcome);
     ok(t.by.task === WANT.task, "tasks by size, at most 8 a day, a step 3, unfinished 0 (93): " + t.by.task);
     ok(t.earned === 352 && t.balance === 352 && t.spent === 0, "352 credits earned, all to spend: " + JSON.stringify(t));
 
@@ -188,6 +192,7 @@ const WANT = {focus: 130, cards: 100, quiz: 29, task: 93};
       const a = SBSC.spinQueue().length;
       S.applyChanges([mk("t2", 79)], null); SBSC.checkGrades();               // under 80: nothing
       S.applyChanges([mk("t4", 97, "Assignment")], null); SBSC.checkGrades(); // not an exam: nothing
+      S.applyChanges([mk("b1", 95)], null); SBSC.checkGrades();               // an exam written before it was on Studyboard: nothing
       const b = SBSC.spinQueue().length;
       S.applyChanges([mk("t3", 86)], null); SBSC.checkGrades();               // a new good grade: a spin
       const c = SBSC.spinQueue().length;
@@ -248,6 +253,23 @@ const WANT = {focus: 130, cards: 100, quiz: 29, task: 93};
     await p.evaluate(() => { const S = window.__sbSync, t = S.clone(S.state.tasks.t4); t.status = "done"; t.doneAt = Date.now(); S.applyChanges([{kind: "task", id: "t4", after: t}], "Done"); S.render(); });
     await p.waitForFunction(() => /\+12 Credits/.test((document.querySelector(".scr-mini") || {}).textContent || "") && /Essay/.test(document.querySelector(".scr-mini").textContent), null, {timeout: 8000}).then(() => ok(true, "finishing an assignment shows a card with +12 Credits and its name"), () => ok(false, "finishing an assignment shows a card with +12 Credits and its name"));
     ok(await p.evaluate(b => SBSC.earned(true) - b, before) === 12, "and adds 12");
+
+    // 11. work from before Studyboard, and the welcome gift
+    await p.waitForTimeout(1200);
+    const r11 = await p.evaluate(() => { const S = window.__sbSync, out = {};
+      const add = (id, type, doneAt, created) => { const t = S.clone(S.state.tasks.t3); Object.assign(t, {id, title: id, type, status: "done", doneAt, created}); S.applyChanges([{kind: "task", id, after: t}], null); };
+      // a first school sync brings in a project handed in last week: nothing
+      const e0 = SBSC.earned(true); add("b3", "Project", Date.now() - 6 * 864e5, Date.now()); out.before = SBSC.earned(true) - e0;
+      // a student from when that work still counted keeps what it gave them (the three old ones: 40 + 12 + 30), and goes on earning
+      const sc = S.state.settings.sc, task = SBSC.totals().by.task; sc.hw = Object.assign({}, sc.hw, {task: task + 52}); delete sc.tb;
+      const e1 = SBSC.earned(true); out.kept = e1 - e0;
+      add("n1", "Reading", Date.now(), Date.now() - 36e5); out.next = SBSC.earned(true) - e1;
+      // the welcome gift: 200, once
+      const e2 = SBSC.earned(true); out.first = SBSC.welcomeSpin(); out.gift = SBSC.earned(true) - e2; out.again = SBSC.welcomeSpin(); out.gift2 = SBSC.earned(true) - e2;
+      return out; });
+    ok(r11.before === 0, "a task finished before it was on Studyboard earns nothing: " + r11.before);
+    ok(r11.kept === 82 && r11.next === 6, "a student who had credits for such work keeps them, and new tasks still add (82, then 6): " + r11.kept + ", " + r11.next);
+    ok(r11.first === true && r11.gift === 200 && r11.again === false && r11.gift2 === 200, "the welcome gift is 200 credits, once: " + JSON.stringify(r11));
 
     ok(!errs.length, "no page errors" + (errs.length ? ": " + errs.join(" | ") : ""));
   } finally { await b.close(); server.close(); }
