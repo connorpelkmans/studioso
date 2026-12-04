@@ -525,3 +525,12 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .gp-gpa-foot .spacer{display:none}
   #view .gp-gpa-foot .btn{flex:none}
 }
+/* A group's coloured band on a phone: its kind ("Study Group", "Group Project") on the left, beside its buttons on the right, on one
+   line, the words centred with the buttons (a little lower than the band's top edge). A project's two buttons used to drop below the
+   words, which sat in the corner; now the words take two lines if they must, and the buttons stay beside them */
+@media (max-width:719px){
+  #view .g2-head .g2-band{flex-wrap:nowrap;align-items:center}
+  #view .g2-head .g2-band > .g2-kick{flex:0 1 auto;min-width:0;overflow-wrap:break-word}
+  #view .g2-head .g2-band > .row-actions{flex:none;flex-wrap:nowrap;margin-left:auto!important;max-width:none;justify-content:flex-end}
+  #view .g2-head .g2-band > .row-actions > *{flex:none;white-space:nowrap}
+}

@@ -94,8 +94,13 @@ p.pr-wait{flex-direction:row}
 .pr-th-t{font:600 .72rem var(--display);color:#9AA7C2;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pr-th.on .pr-th-t{color:#fff}
 /* before the clock starts */
-.pr-ready{position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:20px;background:rgba(8,12,24,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);overflow:auto}
+.pr-ready{position:absolute;inset:0;z-index:2;display:flex;padding:calc(20px + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px));background:rgba(8,12,24,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);overflow:auto}
 .pr-ready[hidden]{display:none}
+/* centred while it fits; a taller card starts at the top (below the Dynamic Island) and scrolls, instead of being cut off above */
+.pr-ready > .pr-ready-in{margin:auto}
+/* a way out before starting: the bar with End sits under this card */
+.pr-ready-x{position:absolute;z-index:3;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(255,255,255,.22);background:rgba(16,23,42,.78);color:#EEF2FA;font-size:1.5rem;line-height:1;cursor:pointer}
+.pr-ready-x:hover{background:rgba(40,50,80,.9)}
 .pr-card{width:min(420px,100%);display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:22px;border-radius:20px;background:#1A2340;border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 60px rgba(0,0,0,.4);box-sizing:border-box}
 .pr-card-h{font:700 1.25rem var(--display);text-align:center}
 .pr-card-row{display:flex;flex-direction:column;gap:6px}
@@ -206,7 +211,7 @@ p.pr-wait{flex-direction:row}
 .pr-pl-tm{display:flex;align-items:center;gap:6px}
 .pr-pl-tm b{min-width:3.2em;text-align:center;font:700 .95rem var(--display);font-variant-numeric:tabular-nums}
 .pr-step.sm{width:30px;height:30px;font-size:1.05rem;background:transparent;border-color:rgba(255,255,255,.25);color:#fff}
-@media (max-width:860px){.pr-ready-in{flex-direction:column;align-items:center}.pr-plan{width:min(560px,100%);flex:none;max-height:none}.pr-card,.pr-ready{max-height:none}.pr-pl{grid-template-columns:48px 20px minmax(0,1fr) auto}.pr-pl-pic{width:48px}.pr-pl-sp{grid-column:3;justify-self:start}}
+@media (max-width:860px){.pr-ready-in{flex-direction:column;align-items:center;justify-content:flex-start;max-height:none}.pr-ready{padding-top:calc(66px + env(safe-area-inset-top,0px))}.pr-plan{width:min(560px,100%);flex:none;max-height:none}.pr-card,.pr-ready{max-height:none}.pr-pl{grid-template-columns:48px 20px minmax(0,1fr) auto}.pr-pl-pic{width:48px}.pr-pl-sp{grid-column:3;justify-self:start}}
 
 /* ---------- running: speaker, nudges, wrap-up, Q&A, remote ---------- */
 .pr-secname{font-weight:500;color:#9AA7C2}

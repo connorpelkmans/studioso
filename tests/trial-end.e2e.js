@@ -186,23 +186,23 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
-    // Cards from notes on the free AI: not on the 8GB one (it says why, and Pro is the way); the 16GB one's are a Free AI Draft
+    // Cards from notes on the free AI: not on the 8GB one (it says why, and Pro is the way); the 16GB one's say they were made by Studyboard AI Free
     for (const [W, mobile, dark] of [[1280, false, false], [390, true, false], [390, true, true]]) {
       const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W, H: 844, mobile, dark, trialUntil: Date.now() - 30 * 864e5, ai: {on: false, tier: ""}});
       await page.evaluate(() => { window.__SB_DEVICE_AI_TEST = true; const d = __SB_AITASTE.dev; d.kind = "chrome"; d.status = "available"; });
       ok(await page.evaluate(() => __SB_AITASTE.weak()), `${W}px: on Studyboard AI Free 8GB`);
       await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-ai"; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForTimeout(500);
       const t = await page.evaluate(() => (document.querySelector("dialog[open] .ai-n16") || {}).innerText || "");
-      ok(/Cards From Your Notes/i.test(t) && /only about half of them right/.test(t) && /about 99%/.test(t) && !/Choose Files/.test(t), `${W}px: making cards from notes on the 8GB AI explains why, and offers Pro: ` + t.slice(0, 160));
+      ok(/Cards From Your Notes/i.test(t) && /only about half of them right/.test(t) && /about 99 in every 100 right/.test(t) && !/Choose Files/.test(t), `${W}px: making cards from notes on the 8GB AI explains why, and offers Pro: ` + t.slice(0, 160));
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${W}px: nothing scrolls sideways`);
       if (SHOTS) await page.screenshot({path: path.join(SHOTS, `notes16-${W}${dark ? "-dark" : ""}.png`)});
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
-      // the 16GB AI: allowed, and what it made is a Free AI Draft
+      // the 16GB AI: allowed, and what it made says it was made by Studyboard AI Free
       await page.evaluate(() => { const d = __SB_AITASTE.dev; d.kind = "litert"; });
       ok(await page.evaluate(() => !__SB_AITASTE.weak()), `${W}px: Studyboard AI Free 16GB makes them`);
       await page.evaluate(() => __SB_AITASTE.review({cards: [{front: "What does mitochondria produce?", back: "ATP, the cell's energy, through cellular respiration."}, {front: "Where does glycolysis happen?", back: "In the cytoplasm."}], questions: [], cases: [], draft: true, notes: []})); await page.waitForTimeout(400);
       const d = await page.evaluate(() => (document.querySelector("dialog[open] .ai-draft") || {}).innerText || "");
-      ok(/Free AI Draft/i.test(d) && /Give these a quick look before you study/.test(d) && /Studyboard AI Pro makes them from your notes at about 99%/.test(d) && /See Pro/.test(d), `${W}px: the 16GB AI's cards are labelled a Free AI Draft, with Pro's 99%: ` + d);
+      ok(/Made by Studyboard AI Free/i.test(d) && !/Free AI Draft/i.test(d) && /Look these over before you study/.test(d) && /Studyboard AI Pro gets about 99 in every 100 right/.test(d) && /See Pro/.test(d), `${W}px: the 16GB AI's cards say they were made by Studyboard AI Free (not "Free AI Draft", which read like a free sample of Pro), with Pro's 99%: ` + d);
       if (SHOTS) await page.screenshot({path: path.join(SHOTS, `draft-${W}${dark ? "-dark" : ""}.png`)});
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();

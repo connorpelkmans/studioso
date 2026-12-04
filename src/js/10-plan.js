@@ -472,7 +472,7 @@ window.__sbPlanObj = () => PLAN;
     const x = typeof AI_PRO_X_TRIAL === "number" ? AI_PRO_X_TRIAL : 10;
     const why = yi ? (yi.kind === "code" ? `Just for you: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.` : `Back to school: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.`) : "Your two free weeks of Pro have ended. Keep Pro with any plan below.";
     track("shown", "trial-end");
-    const mo = route() === "store" ? "" : cfg.prices.monthly || "";
+    const mo = route() === "store" ? "" : prx().monthly || "";
     // Kept short on purpose: one message (what they had), one picture (how the AIs compare), what Pro brings in a glance, that
     // nothing is lost, and one choice. The full list is one tap away in the Pro sheet.
     const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -491,7 +491,7 @@ window.__sbPlanObj = () => PLAN;
       <ul class="te-perks" aria-label="With Pro">${perks.map(([t, ic]) => `<li>${ic}<span>${esc(t)}</span></li>`).join("")}</ul>
       ${yi ? `<div class="te-deal"><span class="te-deal-tag">${yi.kind === "code" ? "Just for You" : "Back to School"}</span><span><s>${esc(yi.regular)}</s> <b>${esc(yi.price)}</b> your first year, until ${esc(yi.until)}</span></div>` : ""}
       <p class="te-keep-line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Everything you made stays, and your planner stays free.</p>
-      <div class="qod-foot te-foot"><button type="button" class="btn" data-qod-close data-te="none"><b>Continue Without Pro</b></button><button type="button" class="btn te-pro-btn" data-qod-close data-te="pro"><b>Get Pro</b><span>${mo ? (yi ? `${esc(yi.price)} first year, or ${esc(mo)}/month` : `${esc(mo)}/month or ${esc(cfg.prices.yearly)}/year`) : yi ? `${esc(yi.price)} your first year` : "Studyboard AI Pro, ~99%"}</span></button></div>`, "reward te-pop qod-plain");
+      <div class="qod-foot te-foot"><button type="button" class="btn" data-qod-close data-te="none"><b>Continue Without Pro</b></button><button type="button" class="btn te-pro-btn" data-qod-close data-te="pro"><b>Get Pro</b><span>${mo ? (yi ? `${esc(yi.price)} first year, or ${esc(mo)}/month` : `${esc(mo)}/month or ${esc(prx().yearly)}/year`) : yi ? `${esc(yi.price)} your first year` : "Studyboard AI Pro, Right ~99% of the Time"}</span></button></div>`, "reward te-pop qod-plain");
     const pop = document.getElementById("qod"); if (!pop) return;
     // the popup itself takes the focus (not its first button, which would look picked)
     try { const q = pop.querySelector(".qod"); q.tabIndex = -1; q.focus({preventScroll: true}); q.scrollTop = 0; } catch (e) {}
@@ -958,7 +958,56 @@ window.__sbPlanObj = () => PLAN;
     device: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="14" height="10" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 18h6M10 14v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="16" y="9" width="5.5" height="11" rx="1.3" fill="var(--surface)" stroke="currentColor" stroke-width="2"/></svg>'
   };
   const dateStr = v => { const t = ts(v); return t ? new Date(t).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}) : ""; };
-  const price = s => { const n = parseFloat(String(s || "").replace(/[^\d.]/g, "")); return isFinite(n) ? n : null; };
+  // A price's amount from its text, in any currency's way of writing it: "$4.99", "€5,49", "CA$6.99", "1.299,00 kr", "¥800"
+  const price = s => {
+    let t = String(s || "").replace(/[^\d.,]/g, ""); if (!t) return null;
+    const lc = t.lastIndexOf(","), ld = t.lastIndexOf(".");
+    // the last separator with 1 or 2 digits after it is the decimal point; any other is grouping
+    const dec = Math.max(lc, ld), tail = dec >= 0 ? t.length - dec - 1 : 0;
+    if (dec >= 0 && tail >= 1 && tail <= 2) t = t.slice(0, dec).replace(/[.,]/g, "") + "." + t.slice(dec + 1); else t = t.replace(/[.,]/g, "");
+    const n = parseFloat(t); return isFinite(n) ? n : null;
+  };
+  // An amount written the way a price is ("€5,49" and 1.83 give "€1,83"; "¥800" and 66.7 give "¥67")
+  const priceLike = (s, n) => {
+    const str = String(s || ""), m = /\d[\d.,\s\u00a0]*/.exec(str); if (!m) return "";
+    const num = m[0].trim(), comma = /,\d{1,2}$/.test(num), decimals = /[.,]\d{1,2}$/.test(num);
+    let out = decimals ? n.toFixed(2) : String(Math.round(n)); if (comma) out = out.replace(".", ",");
+    return str.slice(0, m.index) + out + str.slice(m.index + num.length);
+  };
+  /* Prices in the person's own currency.
+     In the App Store and Google Play: the store's own prices ("€5,49", "CA$6.99"), read through RevenueCat by native-bridge.js
+     (StudyboardNative.storePrices), exactly what the store charges. On the website: studyboard_config prices.local, a set of
+     prices for each currency ({"CAD": {"monthly": "CA$6.99", "quarterly": "CA$15.99", "yearly": "CA$59.99"}, "EUR": {...}}),
+     matched to the person's country; the Stripe prices need the same amounts as currency options, so what's shown is what's
+     charged. With no prices for their currency, US dollar prices say so ("US$4.99"), never a bare "$" that reads as theirs. */
+  const REGION_CUR = {US: "USD", CA: "CAD", GB: "GBP", AU: "AUD", NZ: "NZD", IN: "INR", JP: "JPY", KR: "KRW", CN: "CNY", HK: "HKD", TW: "TWD", SG: "SGD", MY: "MYR", PH: "PHP", ID: "IDR", TH: "THB", VN: "VND",
+    MX: "MXN", BR: "BRL", AR: "ARS", CL: "CLP", CO: "COP", PE: "PEN", ZA: "ZAR", NG: "NGN", KE: "KES", EG: "EGP", AE: "AED", SA: "SAR", IL: "ILS", TR: "TRY", PK: "PKR",
+    SE: "SEK", NO: "NOK", DK: "DKK", CH: "CHF", PL: "PLN", CZ: "CZK", HU: "HUF", RO: "RON",
+    IE: "EUR", DE: "EUR", FR: "EUR", ES: "EUR", IT: "EUR", NL: "EUR", BE: "EUR", AT: "EUR", PT: "EUR", FI: "EUR", GR: "EUR", LU: "EUR", SK: "EUR", SI: "EUR", EE: "EUR", LV: "EUR", LT: "EUR", MT: "EUR", CY: "EUR", HR: "EUR"};
+  const A3 = {USA: "US", CAN: "CA", GBR: "GB", AUS: "AU", NZL: "NZ", IND: "IN", JPN: "JP", KOR: "KR", CHN: "CN", HKG: "HK", TWN: "TW", SGP: "SG", MYS: "MY", PHL: "PH", IDN: "ID", THA: "TH", VNM: "VN", MEX: "MX", BRA: "BR", ARG: "AR", CHL: "CL", COL: "CO", PER: "PE", ZAF: "ZA", NGA: "NG", KEN: "KE", EGY: "EG", ARE: "AE", SAU: "SA", ISR: "IL", TUR: "TR", PAK: "PK", SWE: "SE", NOR: "NO", DNK: "DK", CHE: "CH", POL: "PL", CZE: "CZ", HUN: "HU", ROU: "RO", IRL: "IE", DEU: "DE", FRA: "FR", ESP: "ES", ITA: "IT", NLD: "NL", BEL: "BE", AUT: "AT", PRT: "PT", FIN: "FI", GRC: "GR", LUX: "LU", SVK: "SK", SVN: "SI", EST: "EE", LVA: "LV", LTU: "LT", MLT: "MT", CYP: "CY", HRV: "HR"};
+  // the person's country: their App Store country in the iPhone app, else their device's region ("en-CA" is Canada)
+  const regionOf = () => {
+    try { const sf = window.StudyboardNative && window.StudyboardNative.storefront; if (sf && A3[sf]) return A3[sf]; } catch (e) {}
+    try { if (window.__SB_TEST && window.__SB_REGION) return window.__SB_REGION; } catch (e) {}
+    const ls = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""]);
+    for (const l of ls) { const m = /^[a-z]{2,3}[-_](?:[A-Za-z]{4}[-_])?([A-Z]{2})\b/i.exec(String(l || "")); if (m) return m[1].toUpperCase(); }
+    return "";
+  };
+  const localCur = () => REGION_CUR[regionOf()] || "";
+  const storePx = () => { try { const sp = window.StudyboardNative && window.StudyboardNative.storePrices; return sp && typeof sp === "object" ? sp : null; } catch (e) { return null; } };
+  const usd = v => typeof v === "string" && /^\$\s?\d/.test(v.trim()) ? "US" + v.trim() : v;
+  function prx(){
+    const out = Object.assign({}, cfg.prices);
+    if (route() === "store") {
+      const sp = storePx();
+      if (sp) { if (sp.monthly) out.monthly = sp.monthly; if (sp.yearly) out.yearly = sp.yearly; if (sp.quarterly) out.storeQuarterly = sp.quarterly; return out; }
+    }
+    const cur = localCur(), loc = cfg.prices.local && typeof cfg.prices.local === "object" ? cfg.prices.local[cur] : null;
+    if (loc && typeof loc === "object") { ["monthly", "quarterly", "yearly", "yearlyIntro", "plusMonthly", "storeQuarterly"].forEach(k => { if (typeof loc[k] === "string" && loc[k]) out[k] = loc[k]; }); return out; }
+    if (cur && cur !== "USD") ["monthly", "quarterly", "yearly", "yearlyIntro", "plusMonthly", "storeQuarterly"].forEach(k => { out[k] = usd(out[k]); });
+    return out;
+  }
+  window.addEventListener("studyboard:store-prices", () => { try { if (dlg.open && dlg.querySelector(".plan-sheet")) proSheet(P.reason); } catch (e) {} });
   const lims = t => cfg.limits[t];
   const num = (v, unit) => v === Infinity || v == null ? "Unlimited" : `${v}${unit || ""}`;
   function compareRows(){
@@ -1008,7 +1057,7 @@ window.__sbPlanObj = () => PLAN;
   // The quarterly plan renews every 3 months. On the website it's on once prices.quarterly is set; in the App Store and
   // Google Play (a 3-month auto-renewing subscription) once its price is set in studyboard_config prices.storeQuarterly
   // (see PRO-PLANS-GUIDE.md)
-  const qPrice = () => route() === "store" ? cfg.prices.storeQuarterly : cfg.prices.quarterly;
+  const qPrice = () => { const px = prx(); return route() === "store" ? (cfg.prices.storeQuarterly ? px.storeQuarterly : "") : px.quarterly; };
   const quarterlyOn = () => typeof qPrice() === "string" && !!qPrice();
   const cardTrialOk = () => { const e = ent(); return +cfg.prices.checkoutTrialDays > 0 && !(e && (e.trial_until || e.source === "stripe" || e.paidBefore)); };
   const trialDaysShown = () => route() === "store" ? +(cfg.prices.storeTrialDays != null ? cfg.prices.storeTrialDays : cfg.prices.trialDays) || 0 : cardTrialOk() ? +cfg.prices.checkoutTrialDays : 0;
@@ -1048,11 +1097,11 @@ window.__sbPlanObj = () => PLAN;
   };
   // the first-year offer open now: kind "code" (just for you; it wins when both are open) or "school" (back to school)
   const yearlyIntro = () => {
-    const pi = cfg.prices.yearlyIntro, a = price(pi), b = price(cfg.prices.yearly);
+    const px = prx(), pi = px.yearlyIntro, a = price(pi), b = price(px.yearly);
     if (route() === "store" || typeof pi !== "string" || !pi || !a || !b || a >= b) return null;
     const w = introWindow(), ce = codeOfferEnd(); if (!w && !ce) return null;
     const we = w ? Date.parse(w.end + "T23:59:59Z") : 0, endsAt = Math.max(we, ce), fu = w ? freeUntil() : 0;
-    return {price: pi, regular: cfg.prices.yearly, kind: ce ? "code" : "school", chargeOn: fu ? dayOf(fu) : "", endsAt, windowEnd: we, freeEnd: fu, codeKey: ce ? String(ent().promo_until) : "",
+    return {price: pi, regular: px.yearly, kind: ce ? "code" : "school", chargeOn: fu ? dayOf(fu) : "", endsAt, windowEnd: we, freeEnd: fu, codeKey: ce ? String(ent().promo_until) : "",
       until: new Date(endsAt).toLocaleDateString(undefined, {month: "short", day: "numeric", timeZone: ce && ce >= we ? undefined : "UTC"})};
   };
   function renewalText(pr, trial){
@@ -1066,9 +1115,9 @@ window.__sbPlanObj = () => PLAN;
   function priceButtons(){
     if (regionOff()) return `<p class="plan-fine mini">${esc(REGION_OFF_MSG)}</p>`;
     if (nativeBuyOff()) return `<p class="plan-fine mini">Buying Pro in the app isn't available in this build yet.</p>`;
-    const pr = cfg.prices, yi = yearlyIntro(), m = price(pr.monthly), y = price(yi ? yi.price : pr.yearly), qm = quarterlyOn() ? price(qPrice()) : null;
+    const pr = prx(), yi = yearlyIntro(), m = price(pr.monthly), y = price(yi ? yi.price : pr.yearly), qm = quarterlyOn() ? price(qPrice()) : null;
     const save = m && y && y < m * 12 ? Math.round((1 - y / (m * 12)) * 100) : 0;
-    const per = (amt, months, s) => amt ? `${String(s).replace(/[\d.,]+/, (amt / months).toFixed(2))} a month` : "";
+    const per = (amt, months, s) => amt ? `${priceLike(s, amt / months)} a month` : "";
     const trial = trialDaysShown() ? `${trialDaysShown()}-Day Free Trial` : "";
     // one plan is picked from the start (Yearly, the best value), and one clear button buys it; tapping a tile only picks it
     const ids = ["monthly"].concat(qm ? ["quarterly"] : [], ["yearly"]), pick = ids.includes(P.pick) ? P.pick : "yearly";
@@ -1087,7 +1136,7 @@ window.__sbPlanObj = () => PLAN;
       ${renewalText(pr, trial)}`;
   }
   // Studyboard Plus: offered under the Pro prices (Pro stays the main choice), on the website checkout only
-  const plusPrice = () => typeof cfg.prices.plusMonthly === "string" ? cfg.prices.plusMonthly : "";
+  const plusPrice = () => { const v = prx().plusMonthly; return typeof v === "string" ? v : ""; };
   const plusOn = () => !!cfg.plus_plan && !!plusPrice() && route() !== "store";
   function plusOfferHtml(){
     if (!plusOn()) return "";

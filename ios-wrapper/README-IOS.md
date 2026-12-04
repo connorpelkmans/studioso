@@ -348,6 +348,8 @@ What the page does with the answer: it shows progress ("Restoring your purchases
 
 `native-bridge.js` section 6 is a minimal working example of the native side with `@revenuecat/purchases-capacitor` (set `RC_KEYS.ios` to the `appl_...` public key and `RC_KEYS.android` to the `goog_...` key, an offering with monthly and annual packages, and an entitlement named `pro`). The key is picked by `Capacitor.getPlatform()`. **`window.StudyboardNative.purchasesAvailable`** is `false` when the plugin is missing or the key for this platform is still a placeholder: then the bridge does not claim `plan-checkout` / `plan-restore` (the page shows "isn't available in this build"), and the page should hide the Buy buttons. Manage opens RevenueCat's `managementURL`, else the App Store / Google Play subscriptions page. Restore Purchases is reachable from: the Pro sheet, Settings (the "Restore Purchases" row under Studyboard Pro), and every paywall prompt (they all open the Pro sheet).
 
+**Prices in the person's currency.** Once purchases are set up the bridge reads the current offering and sets `window.StudyboardNative.storePrices = {monthly, quarterly, yearly, currency, amounts}` from each package's `product.priceString` (already in the App Store / Google Play currency, e.g. `"£4.99"`, `"€5,49"`, `"¥800"`), then fires `studyboard:store-prices`. The Pro sheet shows those instead of its US dollar defaults, and redraws if it's open. It asks again whenever the app comes back to the front.
+
 * Reader-app style links to an outside payment page are only allowed under Apple's external-purchase entitlement rules for your storefront; leave them out unless you apply for that entitlement.
 
 ## 8. Security checklist for the wrapper

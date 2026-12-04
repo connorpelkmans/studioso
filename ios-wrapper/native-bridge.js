@@ -385,6 +385,31 @@
     }).then(function () { result("checkout", "success"); },
       function (e) { isCancel(e) ? result("checkout", "cancelled") : result("checkout", "error", "The purchase didn't go through. You weren't charged."); });
   });
+  // The store's own prices, in the person's currency ("€5,49", "CA$6.99", "¥800"), as App Store / Google Play will charge them:
+  // the Pro sheet shows these instead of its US dollar defaults. StudyboardNative.storePrices = {monthly, quarterly, yearly,
+  // currency, amounts: {monthly: 5.49, ...}}, announced with the "studyboard:store-prices" event. Asked once purchases are set up,
+  // and again when the app comes back (the person may have changed their App Store country).
+  native.storePrices = null;
+  function askStorePrices() {
+    if (!purchasesAvailable) return;
+    rcSetup(null).then(function () { return RC.getOfferings(); }).then(function (o) {
+      var cur = o && o.current; if (!cur) return;
+      var q = cur.threeMonth || (cur.availablePackages || []).filter(function (p) { return p && p.identifier === "$rc_three_month"; })[0];
+      var pk = { monthly: cur.monthly, quarterly: q, yearly: cur.annual }, out = { amounts: {} }, any = false;
+      Object.keys(pk).forEach(function (k) {
+        var pr = pk[k] && pk[k].product;
+        if (pr && typeof pr.priceString === "string" && pr.priceString) { out[k] = pr.priceString; any = true; if (typeof pr.price === "number" && isFinite(pr.price)) out.amounts[k] = pr.price; if (pr.currencyCode) out.currency = String(pr.currencyCode).toUpperCase(); }
+      });
+      if (!any) return;
+      if (JSON.stringify(out) === JSON.stringify(native.storePrices)) return;
+      native.storePrices = out;
+      try { window.dispatchEvent(new CustomEvent("studyboard:store-prices", { detail: out })); } catch (e) {}
+    }, function () {});
+  }
+  if (purchasesAvailable) {
+    setTimeout(askStorePrices, 1500);
+    if (P.App) P.App.addListener("appStateChange", function (st) { if (st && st.isActive) askStorePrices(); });
+  }
   if (purchasesAvailable) window.addEventListener("studyboard:plan-restore", function (ev) {
     ev.preventDefault();
     var d = ev.detail || {};
