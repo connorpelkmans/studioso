@@ -231,7 +231,7 @@ enum SBSpotlight {
             let a = CSSearchableItemAttributeSet(contentType: .content)
             a.title = name + ": class schedule"
             a.displayName = a.title
-            a.contentDescription = parts.isEmpty ? name + " in Studyboard" : parts.joined(separator: ". ") + "."
+            a.contentDescription = parts.isEmpty ? name + " in " + SBSay.name : parts.joined(separator: ". ") + "."
             a.textContent = name + ". " + (a.contentDescription ?? "")
             a.keywords = [c.code ?? "", c.name, "class", "class time", "schedule", "lecture", "room", "teacher", "instructor", "professor", "office hours"].filter { !$0.isEmpty }
             if let r = c.room, !r.isEmpty { a.namedLocation = r }

@@ -224,9 +224,11 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
     `INAlternativeAppNames` entry ("Study Board", hint "study board"), from `Info.plist.additions.plist` (Apple's Technical Q&A
     QA1950). Developers report these don't always change Siri's voice.
   * Studyboard's own replies, which name the app to confirm what was done ("Added bio lab report to Studyboard", "I marked it done
-    in Studyboard"): every one uses `SBSay.name` (`SBSiriData.swift`), "Study" + a zero-width space + "board". It looks the same on
-    screen, and the voice should hear two words. The server's "Added to Studyboard: …" and Ask Studyboard's answers go through
-    `SBSay.spoken`, which does the same. If a device test shows Siri still says it wrong, change `SBSay.name` to "Study board".
+    in Studyboard"), and Ask Studyboard's answers: every one says the name through `SBSay.name` (`SBSiriData.swift`), "Study Board".
+    A zero-width space ("Study" + U+200B + "board") looked right on screen but a device test showed Siri still said "stewdyboard", so
+    it's two words. The server's "Added to Studyboard: …" and the model's answers go through `SBSay.spoken`, which does the same.
+  * Siri's own answers (asked without saying Studyboard) name the app from the system, not from us: that's `CFBundleSpokenName`.
+    Check the built app's Info.plist has it (`npm run ios:stage` merges it in; it's skipped if the Xcode project wasn't staged).
 * **Test plan:** on a supported iPhone with no key, on iOS 26 and on iOS 27: make flashcards from a few pages of notes, from a photo
   of handwritten notes and from a scanned PDF, from a link to a Wikipedia article, a quiz, a Hint, and ask the companion something
   (the reply should appear as it's written; Stop should end it at once). On iOS 27, ask the companion about a photo of a diagram with
