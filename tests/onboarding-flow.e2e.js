@@ -90,6 +90,28 @@ const day = k => { const d = new Date(); d.setDate(d.getDate() + k); return d.to
       ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
+    /* Free plan: the course colour dot offers only the standard course colours (any colour is part of Pro later too) */
+    {
+      const ctx = await browser.newContext({viewport: {width: 390, height: 844}}); const page = await ctx.newPage(); page.errs = [];
+      page.on("pageerror", e => page.errs.push(e.message));
+      await ctx.addInitScript(() => { try { localStorage.setItem("studyboard:paywall-test", "1"); } catch (e) {} });
+      await page.goto(base); await page.waitForSelector('.sb-welc [data-sbm="signin"]', {timeout: 20000});
+      await page.click('dialog[open] .sheet-head [data-act="close"]'); await page.waitForSelector(".sheet.ob", {timeout: 10000});
+      await page.click(".ob-go"); await page.waitForTimeout(300);
+      ok(await page.locator('.ob-code input[type="color"]').count() === 0 && await page.locator('.ob-colpick[data-ob="colors"]').count() === 1, "on the free plan the course colour dot has no any-colour picker");
+      await page.click(".ob-colpick"); await page.waitForTimeout(150);
+      const STD = ["#DC2626", "#9F1239", "#D6386F", "#7A1F6E", "#9A4FD1", "#1E3A8A", "#3B6FE0", "#1D9BB8", "#0F766E", "#1E9E74", "#65A30D", "#CDB022", "#B7860B", "#E0673B", "#5E6B7E"];   // COURSE_COLORS, 01-calendar.js
+      const sw = await page.$$eval(".ob-colmenu:not([hidden]) .ob-colsw", b => b.map(x => x.dataset.id));
+      ok(sw.length === 15 && sw.every(x => STD.includes(x)), "the dot opens the 15 standard course colours");
+      await page.click('.ob-colsw[data-id="#0F766E"]'); await page.waitForTimeout(150);
+      ok(await page.locator(".ob-colmenu[hidden]").count() === 1, "picking a colour closes the swatches");
+      await page.fill("#obCode", "BIO 101"); await page.fill("#obName", "Biology"); await page.press("#obName", "Enter"); await page.waitForTimeout(300);
+      await page.fill("#obCode", "HIS 110"); await page.press("#obCode", "Enter"); await page.fill("#obName", "History"); await page.press("#obName", "Enter"); await page.waitForTimeout(300);
+      const cols = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("coursework:v2")).courses || {}).map(c => c.color));
+      ok(cols[0] === "#0F766E" && cols.length === 2 && cols.every(c => STD.includes(c)), "the picked colour is saved, and auto-picked colours are standard ones too: " + cols.join(", "));
+      ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
+      await ctx.close();
+    }
   } finally { await browser.close(); server.close(); fs.rmSync(dir, {recursive: true, force: true}); }
   console.log(`onboarding-flow.e2e.js: ${n} checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });

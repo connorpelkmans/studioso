@@ -14,6 +14,25 @@ struct SBSnapshot: Codable {
     // Today's Plan (only for the day it was made) and your focus timer length; missing in copies from older app versions
     var plan: SBSnapPlan?
     var focus: Int?
+    // calendar events (not classes), two weeks back to four months ahead; missing in copies from older app versions
+    var events: [SBSnapEvent]?
+}
+
+struct SBSnapEvent: Codable {
+    var id: String
+    var title: String
+    var course: String
+    var kind: String?
+    var date: String
+    var start: String
+    var end: String
+    var place: String?
+    var notes: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, course, kind, date, start, end, notes
+        case place = "where"
+    }
 }
 
 struct SBSnapPlan: Codable {
@@ -63,6 +82,20 @@ struct SBSnapCourse: Codable {
     var room: String?
     var times: String?
     var grade: SBSnapGrade?
+    // from the school (Canvas, Blackboard, Brightspace...) or typed in; missing in copies from older app versions
+    var instructor: String?
+    var office: String?
+    var credits: Double?
+    var staff: [SBSnapStaff]?
+    // the grade calculator's working (grades on only): pass mark, goal, what's needed on the rest for each letter
+    var standing: String?
+}
+
+// one of a course's teaching team, from the school: name, "Instructor" or "TA", school email
+struct SBSnapStaff: Codable {
+    var name: String
+    var role: String?
+    var email: String?
 }
 
 struct SBSnapClass: Codable {
@@ -84,15 +117,16 @@ enum SBSiriStore {
     static let maxBytes = 1_500_000
 
     // In the App Group container (so a widget could read it later), else the app's own Application Support folder
-    static var fileURL: URL? {
+    static func url(for name: String) -> URL? {
         let fm = FileManager.default
         if let g = fm.containerURL(forSecurityApplicationGroupIdentifier: SBCaptureConfig.appGroupID) {
-            return g.appendingPathComponent(fileName)
+            return g.appendingPathComponent(name)
         }
         guard let dir = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent(fileName)
+        return dir.appendingPathComponent(name)
     }
+    static var fileURL: URL? { url(for: fileName) }
 
     // Only a copy that decodes is kept. Readable after the first unlock since boot (Siri on a locked phone), never backed up
     @discardableResult
@@ -119,6 +153,7 @@ enum SBSiriStore {
         guard let url = fileURL else { return }
         try? FileManager.default.removeItem(at: url)
         SBSiriUpdates.removeAll()
+        SBLibraryStore.clear()
     }
 
     // A change Siri made shows in Siri's next answer straight away (the app makes the real change when it opens)
@@ -258,8 +293,20 @@ enum SBSay {
         let age = now.timeIntervalSince1970 - snap.at / 1000
         guard snap.at > 0, age > 36 * 3600 else { return "" }
         let days = Int((age / 86400).rounded())
-        return " That's from when you last opened Studyboard, \(days) day\(days == 1 ? "" : "s") ago."
+        return " That's from when you last opened \(name), \(days) day\(days == 1 ? "" : "s") ago."
     }
+
+    // The app's name in what Siri says. Siri's voice reads "Studyboard" as one unknown word ("stewdyboard"); a zero-width space
+    // between the two words looks the same on screen but lets the voice hear "study" and "board". If a device test shows Siri
+    // still says it wrong, change this one line to "Study board" (or "Study Board"). Siri's own phrases ("Studyboard hasn't
+    // added support…") use CFBundleSpokenName and INAlternativeAppNames in Info.plist instead.
+    static let name = "Study\u{200B}board"
+
+    // Any "Studyboard" in a reply (the server's "Added to Studyboard: …", or the model's answer), as Siri should say it
+    static func spoken(_ s: String) -> String { s.replacingOccurrences(of: "Studyboard", with: name) }
+
+    // a sentence's end, once ("Added …" from the server ends in "..." when the title was shortened)
+    static func ended(_ s: String) -> String { s.hasSuffix(".") || s.hasSuffix("…") || s.hasSuffix("?") || s.hasSuffix("!") ? s : s + "." }
 }
 
 // Finding what the person named: "bio" finds "BIO 101 Biology", "lab report" finds "Bio lab report"

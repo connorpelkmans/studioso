@@ -152,6 +152,21 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-acc-tile.cp-r-mythic{border-color:color-mix(in srgb,#DC2626 60%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,#DC2626 12%,var(--surface)),var(--surface))}
 .cp-acc-tile.on.cp-r-mythic,.cp-acc-tile.on.cp-r-legendary,.cp-acc-tile.on.cp-r-exotic,.cp-acc-tile.on.cp-r-rare,.cp-acc-tile.on.cp-r-uncommon{border-color:var(--accent)}
 .cp-acc-grp{margin:6px 0 0;font:700 .85rem/1.2 var(--display);display:flex;align-items:baseline;gap:6px}
+/* The wardrobe's tabs: one per place a thing is worn, the chosen one's items below. They scroll sideways if they don't fit */
+.cp-acc-tabs{display:flex;gap:4px;padding:4px;margin:4px 0 0;border-radius:999px;background:color-mix(in srgb,var(--line) 40%,var(--surface));overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.cp-acc-tabs::-webkit-scrollbar{display:none}
+.cp-acc-tab{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 14px;border:0;border-radius:999px;background:none;color:var(--muted);font:700 .88rem/1 var(--display);cursor:pointer;white-space:nowrap}
+.cp-acc-tab .mini{font-size:.72rem;opacity:.8;font-variant-numeric:tabular-nums}
+.cp-acc-tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.cp-acc-tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.cp-acc-tab-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.cp-acc-off{justify-self:end;align-self:flex-end;margin:-2px 2px 0 auto;display:block;font-size:.82rem}
+.cp-acc-panel{display:grid;gap:12px}
+.cp-acc-panel[hidden]{display:none}
+/* the colour (and pattern) of what's worn from this tab, above its items */
+.cp-acc-cust{display:grid;gap:8px;padding:10px 12px 12px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--ink) 3%,var(--surface))}
+.cp-acc-cust .fsec{margin:0}
+@media (max-width:639px){.cp-acc-tab{flex:1 1 auto;padding:0 8px;font-size:.82rem}.cp-acc-tab .mini{display:none}}
 .cpu .cp-rar{font-size:.72rem;padding:4px 10px;animation:cpu-up .5s ease-out .6s both}
 /* Legendary twinkles and the propeller's spin: still under reduced motion */
 .cp-tw{transform-box:fill-box;transform-origin:center}
@@ -289,7 +304,12 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .as-ch b{color:var(--accent,#2f6fed)}
 /* "Show me" chips under a Companion tab answer */
 .cpt-show{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
-.cpt-show-b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpt-show-b{flex:0 1 auto;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+/* the chat never grows wider than its box: one column that can shrink (a grid column otherwise widens to its longest chip or link,
+   which on a phone pushed the whole chat sideways, looking zoomed in with no way back), and nothing in it scrolls sideways */
+.cpt-log{grid-template-columns:minmax(0,1fr);overflow-x:hidden!important}
+.cpt-log > *{min-width:0}
+.cpt-src .chip{flex:0 1 auto;min-width:0;max-width:100%;overflow-wrap:anywhere}
 /* The companion's Ask button (Companion tab, the speech bubble, Ask About This Task): one look everywhere, in every theme.
    A solid purple pill with white text (not the soft purple of other AI buttons); a theme's button gradient, hover
    tint or photo glow never reaches it. Keyboard focus still gets a clear ring. */

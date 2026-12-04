@@ -33,12 +33,16 @@ var SBSC = (() => {
   const QUIZ_PASS = 5, QUIZ_PERFECT = 5, QUIZ_TRIES_A_DAY = 3;
   // Presentations: 3 for each slide inside its time, +20 when the whole run lands on target, +30 more the first time it does; 2 runs a day each
   const PRES_SLIDE = 3, PRES_WHOLE = 20, PRES_MASTER = 30, PRES_RUNS_A_DAY = 2;
+  // Learn: 1 for each card learned (up to 100 a day); Match: 1 for each pair, +5 for a new best time (up to 5 games a day)
+  const LEARN_A_DAY = 100, MATCH_BEST = 5, MATCH_GAMES_A_DAY = 5;
   // In the order the Wardrobe lists them: [key, name, how it's earned]
   const KINDS = [
     ["focus", "Focus Time", "1 credit for every 2 minutes on the focus timer (up to 3 hours a day)"],
     ["cards", "Flashcards", "1 credit for every card you review (up to 150 a day)"],
     ["quiz", "Practice Quizzes", "1 credit for each right answer, +5 for passing (70% or more), +5 more for a perfect score"],
     ["task", "Tasks", "By how big the task is: an exam 40, a project 30, a quiz 20, an assignment or lab 12, a reading 6 (up to 8 tasks a day)"],
+    ["learn", "Learn", `1 credit for every card you learn (up to ${LEARN_A_DAY} a day)`],
+    ["match", "Match", `1 credit for every pair, +${MATCH_BEST} for a new best time (up to ${MATCH_GAMES_A_DAY} games a day)`],
     ["pres", "Presentations", `${PRES_SLIDE} for each slide inside its time, +${PRES_WHOLE} when the whole talk is on target, +${PRES_MASTER} more the first time`]
   ];
   // Worked out from saved work (focus minutes, cards reviewed, finished tasks); quizzes and presentation runs are written down as they end
@@ -125,6 +129,8 @@ var SBSC = (() => {
     DERIVED.forEach(k => { by[k] = Math.max(Number(hw[k]) || 0, cur[k] || 0); });
     by.quiz = (sc().qbase != null ? Number(sc().qbase) || 0 : Math.max(Number(hw.quiz) || 0, savedQuizPts())) + evSum("quiz");
     by.pres = evSum("pres");
+    by.learn = evSum("learn");
+    by.match = evSum("match");
     by.chest = evSum("chest");
     by.spin = evSum("spin");
     by.cards = cardsTotal();
@@ -747,6 +753,27 @@ var SBSC = (() => {
     reward({kind: "cards", sfx: good ? 2 : 1, kick: good ? "Great Session!" : "Study Session Done", title: `${n} card${n === 1 ? "" : "s"} reviewed`, showZero: true,
       lines: [{t: `You studied ${n} flashcard${n === 1 ? "" : "s"}`, n: 0, fill: n + 1, s: today > CARDS_A_DAY ? `Only ${CARDS_A_DAY} cards a day earn credits, and you've reviewed ${today.toLocaleString()} today. Great work!` : ""}]});
   }
+  /* Learn (97-learn.js): every card learned in a finished Learn session. With Count toward review ticked its cards were already
+     rated, so they earned as card reviews: that's what its screen shows, rather than paying for them twice */
+  function learnDone(n, deckId, counted){
+    n = Math.max(0, Math.round(Number(n) || 0)); if (!n) return;
+    if (counted) { cardsDone(n, true); return; }
+    const ev = sc().ev || {}, day = todayISO(), had = Object.keys(ev).filter(k => k.indexOf(`learn:${day}:`) === 0).reduce((a, k) => a + (Number(ev[k]) || 0), 0);
+    const pts = Math.max(0, Math.min(n, LEARN_A_DAY - had));
+    if (pts) { setSc({ev: {[`learn:${day}:${String(deckId || "x").replace(/:/g, "_")}:${uid()}`]: pts}}); invalidate(); }
+    reward({kind: "learn", sfx: 2, kick: "Learn Session Done", title: `${n} card${n === 1 ? "" : "s"} learned`, showZero: true,
+      lines: [pts ? {t: `You learned ${n} card${n === 1 ? "" : "s"}`, n: pts} : {t: "No credits this time", n: 0, s: `Learn has earned its ${LEARN_A_DAY} credits for today. Great work!`}]});
+  }
+  // Match (97-match.js): every pair in a finished game, and a bit more for a new best time
+  function matchDone(pairs, deckId, better){
+    pairs = Math.max(0, Math.round(Number(pairs) || 0)); if (!pairs) return;
+    const ev = sc().ev || {}, day = todayISO(), games = Object.keys(ev).filter(k => k.indexOf(`match:${day}:`) === 0).length;
+    const lines = games >= MATCH_GAMES_A_DAY ? [{t: "No credits this time", n: 0, s: `Match has earned credits ${MATCH_GAMES_A_DAY} times today. Come back tomorrow!`}]
+      : [{t: `You matched ${pairs} pair${pairs === 1 ? "" : "s"}`, n: pairs}].concat(better ? [{t: "For a new best time", n: MATCH_BEST}] : []);
+    const pts = lines.reduce((a, l) => a + l.n, 0);
+    if (pts) { setSc({ev: {[`match:${day}:${String(deckId || "x").replace(/:/g, "_")}:${uid()}`]: pts}}); invalidate(); }
+    reward({kind: "match", sfx: better ? 2 : 1, kick: better ? "New Best Time!" : "Match Done", title: "Match", lines, showZero: true});
+  }
   // A quiz (a deck quiz or an AI practice quiz): written down once, then its screen
   // o.early: quit part way (o.of questions in all): a credit for each right answer so far, no pass or perfect bonus, and the attempt
   // isn't in the deck's saved results
@@ -877,7 +904,7 @@ var SBSC = (() => {
   }
 
   return {xr: id => { const t = state.tasks[id]; return t ? examReadiness(t) : null; }, prep: id => { const t = state.tasks[id]; return t && window.SBPREP ? SBPREP.pct(t) : null; }, readyNow, readySet, readyBase: () => Object.assign({}, readyBase || {}), fxOn, chime, FX_KEY, balance, earned, spent, owns, buy, grant, checkGrades: () => { gradesReady = true; checkGrades(); }, checkPro: () => { gradesReady = true; checkPro(); }, proSpinHtml, spinPro, welcomeSpin, planTest: o => { if (window.__SB_TEST) planTest = o || null; }, spinQueue: () => spinQueue().map(x => Object.assign({}, x)), spinSoon, spinsLeftThisWeek, rollChest, chestSvg, pendingChests: () => pending().map(c => Object.assign({}, c)), openLeftovers, liveHtml, focusLive, cardsLeftToday, quizTriesLeft, presRunsLeft, presSlideOk, QUIZ_PASS: () => QUIZ_PASS, PRES_SLIDE: () => PRES_SLIDE, PRES_WHOLE: () => PRES_WHOLE, totals: () => { const t = totals(); return {by: Object.assign({}, t.by), earned: t.earned, spent: spent(), balance: balance()}; },
-    kinds: () => KINDS.map(k => k.slice()), coin, coinSrc: () => COIN_SRC, pill, howHtml, paintPills, pop, reward, cardsDone, quizDone,
+    kinds: () => KINDS.map(k => k.slice()), coin, coinSrc: () => COIN_SRC, pill, howHtml, paintPills, pop, reward, cardsDone, quizDone, learnDone, matchDone,
     // For tests: count again now
     refresh: () => { invalidate(); notice(); }};
 })();

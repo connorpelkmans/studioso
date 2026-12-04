@@ -9,6 +9,21 @@
 
   <!-- App Transport Security -->
 
+  <!-- How the app's name is said: Siri and VoiceOver read "Studyboard" as one unknown word and can say "stewdyboard". The spoken
+       name tells them it's two words; the alternative name and its hint help Siri hear "Study Board" when a student says it.
+       (Apple Technical Q&A QA1950. Main app only, not the extensions.) -->
+  <key>CFBundleSpokenName</key>
+  <string>Study board</string>
+  <key>INAlternativeAppNames</key>
+  <array>
+    <dict>
+      <key>INAlternativeAppName</key>
+      <string>Study Board</string>
+      <key>INAlternativeAppNamePronunciationHint</key>
+      <string>study board</string>
+    </dict>
+  </array>
+
   <!-- Photos: "Attach a Screenshot" in Report a Bug, photo notes -->
   <key>NSPhotoLibraryUsageDescription</key>
   <string>Studyboard uses your photos only when you choose one to attach to a task, note or flashcard, or to send with a bug report.</string>

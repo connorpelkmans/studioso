@@ -29,7 +29,7 @@ function fakeChrome(){
     await ctx.route(/ai\.studyboardapp\.com\/v1\/first-deck/, async r => { const req = r.request(); if (req.method() === "OPTIONS") return r.fulfill({status: 204, headers: {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST"}});
       hits.push(JSON.parse(req.postData() || "{}")); const x = reply(hits.length); await r.fulfill({status: x.s, contentType: "application/json", headers: {"access-control-allow-origin": "*"}, body: JSON.stringify(x.j)}); });
     await ctx.addInitScript(([fake, pre]) => { window.__SB_TEST = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true; window.__SB_FIRST_TEST = true; (0, eval)(`(${fake})`)();
-      localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.8"}));
+      localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
       if (!localStorage.getItem("coursework:v2")) localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, tasks: [], files: [], notes: [], events: [], decks: [], settings: {}, courses: [{id: "c1", name: "Biology", code: "BIO 110", color: "#3B6FE0"}]}));
       Object.entries(pre || {}).forEach(([k, v]) => localStorage.setItem(k, v)); }, [fakeChrome.toString(), pre]);
     const p = await ctx.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message));

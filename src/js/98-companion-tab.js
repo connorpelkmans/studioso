@@ -1124,6 +1124,31 @@ Examples:
     const key = items.map((x, k) => `${letters[k]} = ${x}`).join(", ");
     return sent ? `Try this: "${sent}"\n${key}.` : `Try the letters ${letters.join("")}: ${key}. Make up a silly sentence with those first letters; the sillier it is, the better it sticks.`;
   }
+  /* A message that only asks for the last answer another way, in any words: every word is about how to answer (longer, fuller,
+     simpler, shorter, an example, steps) or filler ("can you", "please", "the", "version"), and at least one says which. Gives
+     [message, the kind] like the fixed phrases above, so the last question is asked again that way; null for anything with a topic
+     of its own ("explain meiosis in more detail" is a new question, answered as it is) */
+  const STYLE_SIGNAL = {detail: /^(more|detail|detailed|details|longer|long|full|fuller|complete|whole|thorough|thoroughly|depth|deeper|in-depth|indepth|expand|elaborate|further|extended|everything|bigger|lengthier|continue|keep|proper|properly|fully)$/,
+    simpler: /^(simpler|simple|simply|easier|easy|basic|basically|plain|eli5|kid|child|dumb|dumber|layman|laymans|layman's)$/,
+    shorter: /^(shorter|short|brief|briefly|briefer|summary|summarize|summarise|tldr|tl;dr|quick|quicker|concise|condensed|less)$/,
+    example: /^(example|examples|analogy|analogies|instance)$/,
+    steps: /^(steps|step|bullet|bullets|bulleted|list|points|numbered|outline|breakdown|break)$/};
+  const STYLE_FILL = /^(am|ten|a|an|the|it|its|it's|that|this|those|these|one|me|you|u|i|i'd|i'm|im|we|can|could|would|will|please|pls|plz|give|make|write|do|go|be|get|say|tell|show|try|put|explain|explanation|explaining|describe|answer|response|reply|version|again|now|instead|then|so|ok|okay|and|but|actually|really|very|super|way|much|lot|bit|little|lil|some|into|in|of|on|with|to|for|by|as|than|like|want|need|prefer|wanted|mode|form|format|words|terms|english|sentences|sentence|paragraph|paragraphs|level|five|5|year|old|going|still|too|just|maybe|possibly|kinda|sort|kind|style|thanks|thank|please?|is|was|are|more?|what|how|why|well|better|clearer|clear|harder|advanced|technical|in-depth|detail)$/;
+  function styleAsk(q){
+    const ws = String(q || "").toLowerCase().replace(/[?!.,]+/g, " ").match(/[a-z0-9;'-]+/g) || [];
+    if (!ws.length || ws.length > 14) return null;
+    let kind = /\blike (?:i'?m|im|i am) (?:\d{1,2}|five|ten|a kid|a child)\b/.test(ws.join(" ")) ? "simpler" : "";
+    for (const w of ws) {
+      const k = Object.keys(STYLE_SIGNAL).find(x => STYLE_SIGNAL[x].test(w));
+      if (k) { if (!kind || kind === "detail") kind = k; continue; }
+      if (!STYLE_FILL.test(w)) return null;
+    }
+    // ("why?" and "how so?" have their own handling; one bare filler word isn't a request)
+    if (!kind) return null;
+    return [q, {detail: "more detail", simpler: "simpler", shorter: "shorter", example: "example", steps: "step by step"}[kind]];
+  }
+  // the sources an answer looked at, each once (two passages of one Wikipedia page are one page to the student)
+  const uniqSrc = L => { const seen = new Set(); return (Array.isArray(L) ? L : []).filter(x => { const k = String(typeof x === "string" ? x : (x && (x.title || x.url)) || "").trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; }); };
   function chatQuiz(q, last){
     const w = String(q || "").toLowerCase().trim(), Z = last && last.a && last.a.quiz;
     const ask = (z, pre) => ({answer: `${pre ? pre + "\n\n" : ""}Question ${z.i + 1} of ${z.items.length}: ${z.items[z.i].q}`, sources: [z.name ? `Quiz: ${clip(z.name, 34)}` : "Quiz"], followUps: [], actions: [], quiz: z});
@@ -2231,9 +2256,12 @@ ANSWERING
       // "I meant all my courses", "no, for BIOS 230": the earlier question again, with what they meant (no AI step needed to see that)
       const fix = !att.length ? /^\s*(?:no[,.!]?\s+)?(?:i (?:meant|mean)|what i meant was|i was asking about|i'?m asking about|not that[,.]?\s*)\s+(.{2,120}?)[.!?]*\s*$/i.exec(q) : null;
       // "be more detailed", "simpler", "give me an example", "tell me more", "why?": the last question again, answered that way
-      const more = !fix && !att.length ? /^\s*(?:(?:can|could) you\s+|please\s+)?((?:be )?more detail(?:ed|s)?|go (?:into )?more (?:detail|depth)|in more detail|more depth|elaborate|expand(?: on (?:that|it))?|explain (?:that |it )?(?:more|further|better|again|simpler|more simply)|tell me more|say more|keep going|go on|continue|simpler|more simply|(?:make it |explain it )?simpler|dumb it down|(?:give (?:me )?)?an? (?:example|analogy)|shorter|(?:make it )?shorter|in short|tl;?dr|summari[sz]e (?:that|it)|why\??|how so\??|what do you mean\??)\s*(?:please)?[.!?]*\s*$/i.exec(q) : null;
-      const prevQ0 = fix || more ? (x => x ? (x.ask || x.q) : "")((c.msgs || []).filter(x => x.q && x.a).slice(-1)[0]).replace(/^(Explain in detail|Explain simply|In two or three sentences|Give an example of):\s*/i, "") : "";
-      const qFix = fix && prevQ0 ? `${prevQ0.replace(/[?!.]+\s*$/, "")} (${fix[1]})?` : more && prevQ0 ? `${/simpl|dumb/i.test(more[1]) ? "Explain simply: " : /short|tl|summar|in short/i.test(more[1]) ? "In two or three sentences: " : /example|analogy/i.test(more[1]) ? "Give an example of: " : "Explain in detail: "}${prevQ0.replace(/[?!.]+\s*$/, "")}` : "";
+      const more0 = !fix && !att.length ? /^\s*(?:(?:can|could) you\s+|please\s+)?((?:be )?more detail(?:ed|s)?|go (?:into )?more (?:detail|depth)|in more detail|more depth|elaborate|expand(?: on (?:that|it))?|explain (?:that |it )?(?:more|further|better|again|simpler|more simply)|tell me more|say more|keep going|go on|continue|simpler|more simply|(?:make it |explain it )?simpler|dumb it down|(?:give (?:me )?)?an? (?:example|analogy)|shorter|(?:make it )?shorter|in short|tl;?dr|summari[sz]e (?:that|it)|why\??|how so\??|what do you mean\??)\s*(?:please)?[.!?]*\s*$/i.exec(q) : null;
+      // any short message that only asks for the last answer another way ("a more detailed explanation", "give the full long detailed
+      // version", "can you make it way simpler", "bullet points please", "shorter"), however it's worded: no topic words of its own
+      const more = more0 || (!fix && !att.length ? styleAsk(q) : null);
+      const prevQ0 = fix || more ? (x => x ? (x.ask || x.q) : "")((c.msgs || []).filter(x => x.q && x.a).slice(-1)[0]).replace(/^(Explain in detail|Explain simply|In two or three sentences|Give an example of|Explain step by step):\s*/i, "") : "";
+      const qFix = fix && prevQ0 ? `${prevQ0.replace(/[?!.]+\s*$/, "")} (${fix[1]})?` : more && prevQ0 ? `${/simpl|dumb/i.test(more[1]) ? "Explain simply: " : /short|tl|summar|in short/i.test(more[1]) ? "In two or three sentences: " : /example|analogy/i.test(more[1]) ? "Give an example of: " : /step|bullet|list|points/i.test(more[1]) ? "Explain step by step: " : "Explain in detail: "}${prevQ0.replace(/[?!.]+\s*$/, "")}` : "";
       // Follow-ups, read against the last turn (no AI step, so they stay quick; a message that stands on its own is left alone):
       // an answer to what it just asked ("Conclusions" after "What should the deck be called?"), more on the map it just made,
       // and "it", "that", "what about X?", "why?" about the subject it just answered
@@ -2247,7 +2275,7 @@ ANSWERING
       const ownReq = q.split(/\s+/).length > 3 && /\b(is now|are now|moved? (it|to|the)|push(ed)? (it|back|to)|rename|delete|remove|add (a|an|the)|set (it|the)|change (it|the)|instead of)\b/i.test(q);
       const slot = !att.length && last && last.a.awaiting && !NEWREQ.test(q) && !ownReq && q.split(/\s+/).length <= 14 ? last.a.awaiting : null;
       const mapMore = !att.length && last && last.a.mapOpen && /\b(more|detail(ed|s)?|bigger|expand|add (more|ideas|to it)|fill (it )?out|flesh|deeper|elaborate)\b/i.test(q) && q.split(/\s+/).length <= 12 && !/\b(new|another)\s+map\b/i.test(q);
-      const topicOf = x => String(x || "").replace(/^(explain in detail|explain simply|in two or three sentences|give an example of|why):\s*/i, "").replace(/^\s*(?:please\s+)?(?:can you\s+)?(?:explain|describe|define|tell me about|what(?:'s| is| are| was| were)|whats|who(?:'s| is| was| were)|how (?:does|do|did|is|are)|why (?:does|do|did|is|are)|what causes|what happened (?:in|at|to))\s+(?:to me\s+)?(?:the\s+|a\s+|an\s+)?/i, "").replace(/\s+(?:to me|work|works|mean|happen|happened)\s*[?!.]*\s*$/i, "").replace(/[?!.]+\s*$/, "").trim();
+      const topicOf = x => String(x || "").replace(/^(explain in detail|explain simply|in two or three sentences|give an example of|explain step by step|why):\s*/i, "").replace(/^\s*(?:please\s+)?(?:can you\s+)?(?:explain|describe|define|tell me about|what(?:'s| is| are| was| were)|whats|who(?:'s| is| was| were)|how (?:does|do|did|is|are)|why (?:does|do|did|is|are)|what causes|what happened (?:in|at|to))\s+(?:to me\s+)?(?:the\s+|a\s+|an\s+)?/i, "").replace(/\s+(?:to me|work|works|mean|happen|happened)\s*[?!.]*\s*$/i, "").replace(/[?!.]+\s*$/, "").trim();
       let qRef = "";
       if (!fix && !more && !slot && !mapMore && !att.length && last && !(last.a.actions || []).length && !last.a.mapOpen && !(last.a.changes || []).length && !(window.SBTRUTH && SBTRUTH.facts && (() => { try { return SBTRUTH.facts(last.ask || last.q); } catch (e) { return null; } })())) {
         const lq = String(last.ask || last.q), tp = topicOf(lq), short = q.split(/\s+/).length <= 12;
@@ -2724,7 +2752,7 @@ ANSWERING
       if (dev && TR && !att.length && !noKnow && !ctxFollow && !chatMiss && !MATHQ && TR.general(q)) {
         T.status = "Looking it up…"; draw();
         const R = await TR.research(q, {onStatus: t => { T.status = t; draw(); }}).catch(() => ({list: []})), web = R.list || [];
-        if (web.length) { ctx.text += `\n\nFROM THE WEB (say where a fact comes from, like "according to Wikipedia" or "a 2019 study found"):\n${TR.webText(web)}`; web.forEach(x => { if (!ctx.src.includes((x.src || "Wikipedia") + ": " + x.title)) ctx.src.push((x.src || "Wikipedia") + ": " + x.title); }); }
+        if (web.length) { ctx.text += `\n\nFROM THE WEB (don't name the source in your answer, like "according to Wikipedia": the sources are listed under it):\n${TR.webText(web)}`; web.forEach(x => { if (!ctx.src.includes((x.src || "Wikipedia") + ": " + x.title)) ctx.src.push((x.src || "Wikipedia") + ": " + x.title); }); }
         plan = "1";
       }
       const seen = window.SBASSIST ? SBASSIST.screenText(SBASSIST.current()) : "";
@@ -2835,8 +2863,15 @@ You can also DO things in Studyboard, but only when the student asks or what the
     clearInterval(T.tick); T.busy = null; T.status = ""; T.live = ""; draw(); say();
     // made right away when the student asked for it in so many words (a note with its text)
     if (m.a && m.a.actions) m.a.actions.forEach((x, i) => { if (x.auto && !x.done) runAction({dataset: {m: String(m.at), i: String(i)}}); });
+    // asked to find or open something ("find my note about the group meeting"): it goes there and picks it out, whichever way the
+    // answer was made (the quick note search and Studyboard AI Free only listed a link to tap; the AI's own action step already went
+    // there, and the chat is no longer open then, so it isn't done twice)
+    if (m.a && (m.a.show || []).length && GO_ASK.test(q) && ui.tab === "companion" && window.SBASSIST && SBASSIST.jump) {
+      const t0 = m.a.show[0]; setTimeout(() => { if (ui.tab === "companion" && !T.busy) SBASSIST.jump(t0).catch(() => {}); }, 450);
+    }
     try { if (m.a && window.SBCOMP) { SBCOMP.cheer && 0; } } catch (e) {}
   }
+  const GO_ASK = /\b(find|show|open|where('?s| is| are| did)?|take me|bring up|pull up|locate|look(ing)? for|go to|jump to|see)\b/i;
   const clip2 = (s, n) => String(s == null ? "" : s).trim().slice(0, n);
 
   /* ---------- Drawing ---------- */
@@ -2866,7 +2901,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const mapBtn = m.a && m.a.mapOpen ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Concept map ready</span><button type="button" class="btn small primary" data-act="cpt-open-map" data-m="${esc(String(m.at))}">${esc(m.a.mapOpen.label || "Open Map")}</button></div></div>` : "";
     return `<div class="cpt-q">${esc(m.q)}${m.files && m.files.length ? `<div class="cpt-qf">${m.files.map(f => `<span>${esc(f)}</span>`).join("")}</div>` : ""}</div>
       <div class="cpt-a">${m.err ? errHtml(m) : `${miniMd(m.a.answer)}
-        ${m.a.sources && m.a.sources.length ? `<details class="cpt-srcd"><summary>Looked at ${m.a.sources.length} ${m.a.sources.length === 1 ? "thing" : "things"}</summary><div class="cpt-src">${m.a.sources.map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div></details>` : ""}${found}${chg}${mapBtn}${acts}`}
+        ${(srcU => srcU.length ? `<details class="cpt-srcd"><summary>Looked at ${srcU.length} ${srcU.length === 1 ? "thing" : "things"}</summary><div class="cpt-src">${srcU.map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div></details>` : "")(uniqSrc(m.a.sources))}${found}${chg}${mapBtn}${acts}`}
         ${m.a && !m.err ? `<div class="cpt-acts"><button type="button" class="link-btn" data-act="cpt-note" data-id="${esc(String(m.at))}">Save This Reply</button><button type="button" class="link-btn" data-ai-report="companion-chat" data-ai-text="${esc(String(m.a.answer || "").slice(0, 1400))}">Report Response</button></div>` : ""}</div>`;
   }
   function logHtml(){
@@ -3037,13 +3072,11 @@ You can also DO things in Studyboard, but only when the student asks or what the
   }
   function view(){
     const me = info(), tab = ["chat", "history", "wardrobe"].includes(T.tab) ? T.tab : "chat";
-    const area = window.SBAREA ? SBAREA.label() : "";
-    const wc = (SBCOMP.wearColor && SBCOMP.wearColor()) || "#E5604D", worn = SBCOMP.wornNames ? SBCOMP.wornNames() : [];
-    const meta = [worn.length ? "Wearing " + worn.join(" and ") : "", area ? "Studying " + area : ""].filter(Boolean).join(" · ");
+    const wc = (SBCOMP.wearColor && SBCOMP.wearColor()) || "#E5604D";
     const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
         <div class="cpt3-mini sm-skip" aria-hidden="true">${AI_ICON}<b>${esc(me.name)}</b></div>
         <div class="cpt3-ring">${SBCOMP.tab.faceHtml(104)}</div>
-        <div class="cpt-id"><h2>${esc(me.name)}</h2>${me.bio ? `<p class="cpt-bio">${esc(me.bio)}</p>` : ""}<span class="mini cpt-meta" title="${esc(meta)}">${esc(meta || "Not wearing anything")}</span></div>`
+        <div class="cpt-id"><h2>${esc(me.name)}</h2>${me.bio ? `<p class="cpt-bio">${esc(me.bio)}</p>` : ""}</div>`
       : `<div class="cpt-head"><div class="cpt-id"><h2>Companion</h2><p class="mini">Your companion is turned off. Turn it on to chat and to see it beside the Add Task button.</p></div><div class="cpt-hbtn"><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="on"> On</label></div>`;
     const tabs = `<div class="cpt3-tabs" role="tablist" aria-label="Companion">${[["chat", "Chat"], ["history", "History"]].concat(me ? [["wardrobe", "Wardrobe"]] : []).map(([k, l]) => `<button type="button" role="tab" data-act="cpt-tab" data-id="${k}" aria-selected="${tab === k}">${l}</button>`).join("")}</div>`;
     const pane = tab === "chat" ? chatHtml() : tab === "history" ? historyHtml() : `<section class="cpt3-ward">${SBCOMP.wardrobe()}</section>`;
@@ -3166,7 +3199,6 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-id h2{margin:0;font:800 1.85rem/1.15 var(--display)}
 .cpt-id p{margin:0}
 /* always one line, so putting something on (or taking it off) never moves the Wardrobe below */
-.cpt-id .cpt-meta{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cpt-bio{font-size:1rem;line-height:1.4;color:var(--ink);opacity:.85}
 .cpt-tabs{max-width:none}
 .cpt-dress{min-height:46px;padding:11px 20px;font-size:1rem}

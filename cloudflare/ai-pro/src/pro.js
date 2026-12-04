@@ -66,7 +66,7 @@ export function config(env) {
 }
 
 // Who is signed in, and whether they pay for Pro
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Studyboard-Device, X-Studyboard-Human", "Access-Control-Max-Age": "86400" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Studyboard-Device, X-Studyboard-Human, X-Studyboard-Platform", "Access-Control-Max-Age": "86400" };
 export const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const seen = new Map();
 // A Supabase access token is a signed JWT: header.payload.signature, base64url, header starting {" (eyJ), and an HS256/ES256/RS256
@@ -246,8 +246,9 @@ export async function deviceKey(raw) {
    day per group. The hashes are kept apart from the totals and deleted two days later (only the counts stay); never anything sent. */
 export class Seen {
   constructor(storage) { this.s = storage; let q = Promise.resolve(); this.one = fn => { const r = q.then(fn, fn); q = r.catch(() => {}); return r; }; }
-  mark(group, h) { return this.one(async () => {
-    const k = "seen:" + String(group).slice(0, 12), list = (await this.s.get(k)) || [];
+  // platform: a second list for the group's students on that kind of device (a student on two kinds counts in both)
+  mark(group, h, platform) { return this.one(async () => {
+    const k = "seen:" + String(group).slice(0, 12) + (platform ? "@" + String(platform).slice(0, 12) : ""), list = (await this.s.get(k)) || [];
     if (list.includes(h)) return false;
     list.push(h); await this.s.put(k, list);
     try { if (this.s.getAlarm && !(await this.s.getAlarm())) await this.s.setAlarm(Date.now() + 2 * 86400000); } catch (e) {}
@@ -286,23 +287,39 @@ export async function ownerUsage(request, env, deps) {
     addTasks(sum.tasks, d.tasks);
     // by group (paid, trial): students is the sum of each day's students (a student who came back on 3 days counts 3 times: "student-days")
     Object.entries(d.groups || {}).forEach(([g, v]) => { const x = sum.groups[g] || (sum.groups[g] = { jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {} });
-      ["jobs", "cost", "students", "limitHits", "poolFull"].forEach(f => { x[f] += v[f] || 0; }); addTasks(x.tasks, v.tasks); });
+      ["jobs", "cost", "students", "limitHits", "poolFull"].forEach(f => { x[f] += v[f] || 0; }); addTasks(x.tasks, v.tasks);
+      Object.entries(v.platforms || {}).forEach(([p, w]) => { const ps = x.platforms || (x.platforms = {}), y = ps[p] || (ps[p] = { jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0 });
+        ["jobs", "cost", "students", "limitHits", "poolFull"].forEach(f => { y[f] += w[f] || 0; }); }); });
   });
   const tasksUsd = t => t ? Object.fromEntries(Object.entries(t).sort((a, b) => b[1].jobs - a[1].jobs).map(([k, v]) => [k, { jobs: v.jobs, cost: usd(v.cost) }])) : undefined;
+  // each kind of device's jobs and cost, most costly first, with its share of the group's cost (costPct)
+  const platformsUsd = v => v.platforms ? Object.fromEntries(Object.entries(v.platforms).sort((a, b) => b[1].cost - a[1].cost)
+    .map(([p, w]) => [p, { ...w, cost: usd(w.cost), costPct: v.cost > 0 ? Math.round(1000 * w.cost / v.cost) / 10 : 0 }])) : undefined;
   const show = t => ({ ...t, cost: usd(t.cost), kinds: Object.fromEntries(Object.entries(t.kinds || {}).map(([k, v]) => [k, { ...v, cost: usd(v.cost) }])), tasks: tasksUsd(t.tasks),
-    groups: t.groups ? Object.fromEntries(Object.entries(t.groups).map(([g, v]) => [g, { ...v, cost: usd(v.cost), tasks: tasksUsd(v.tasks) }])) : undefined });
+    groups: t.groups ? Object.fromEntries(Object.entries(t.groups).map(([g, v]) => [g, { ...v, cost: usd(v.cost), tasks: tasksUsd(v.tasks), platforms: platformsUsd(v) }])) : undefined });
   // the free weeks' calendar month so far, against its ceiling (from the shared meter, reservations included)
   let freeWeeksMonth;
   try { const tc = trialConfig(env), st = await deps.meter(POOL_ID).status(poolLimits(tc)); freeWeeksMonth = { on: tc.on, ceiling: tc.month, usedPct: st.usedPct, used: Math.round(tc.month * st.usedPct) / 100 }; } catch (e) { freeWeeksMonth = undefined; }
-  return json({ days: days.map(show), total: show(sum), freeWeeksMonth, note: "Costs are what Studyboard AI computed from each provider's usage report, in US dollars; compare with your Anthropic Console (or Cloudflare) bill. unreported: jobs that came back without a usage report (charged at their worst case). groups: paid Pro and trial (the free weeks' taste); students: distinct students who used the AI each day (summed over days: student-days); limitHits: a student reached today's or the week's limit; poolFull: the free weeks' shared daily ceiling was reached. Counts only: nothing a student sent, and no one's id." });
+  return json({ days: days.map(show), total: show(sum), freeWeeksMonth, note: "Costs are what Studyboard AI computed from each provider's usage report, in US dollars; compare with your Anthropic Console (or Cloudflare) bill. unreported: jobs that came back without a usage report (charged at their worst case). groups: paid Pro and trial (the free weeks' taste); students: distinct students who used the AI each day (summed over days: student-days); limitHits: a student reached today's or the week's limit; poolFull: the free weeks' shared daily ceiling was reached. platforms: each group by the kind of device (iphone-ai: iOS 27 or later with Apple Intelligence on, the iPhones that could use Apple's models; iphone-ai26: iOS 26 with it on; iphone: the rest; the same for ipad; mac-app, win-app, linux-app: the desktop app; web-*: a browser; unknown: an older app), with costPct, its share of the group's cost; a student on two kinds of device counts in both. Counts only: nothing a student sent, and no one's id." });
 }
-const record = (deps, kind, task, usage, cost, group) => { if (!deps.totals) return Promise.resolve(); const p = deps.totals(dayOf(deps.now ? deps.now() : Date.now())).add(kind, task, usage, cost, group).catch(() => {}); if (deps.defer) deps.defer(p); return p; };
-// The day's counts for a group: a student who used the AI today (counted once, see Seen), a limit reached, the shared ceiling reached
-const tally = (deps, group, field) => { if (!deps.totals) return Promise.resolve(); const p = deps.totals(dayOf(deps.now ? deps.now() : Date.now())).tally(group, field).catch(() => {}); if (deps.defer) deps.defer(p); return p; };
-async function markSeen(deps, group, uid) {
+// The kind of device a request came from, from the app's X-Studyboard-Platform header (01-ai.js, aiPlatform), for the owner's
+// usage summary only: never for limits, since the app could say anything. An older app sends none: "unknown".
+//   iphone-ai: an iPhone on iOS 27 or later with Apple Intelligence on (could use Apple's models), iphone-ai26: iOS 26 with it on
+//   (on-device only), iphone: the rest; the same for ipad; android; mac-app, win-app, linux-app (the desktop app); web-*: a browser
+export const PLATFORMS = ["iphone-ai", "iphone-ai26", "iphone", "ipad-ai", "ipad-ai26", "ipad", "android", "mac-app", "win-app", "linux-app",
+  "web-iphone", "web-ipad", "web-android", "web-mac", "web-windows", "web-other"];
+const platformOf = request => { const p = String(request.headers.get("X-Studyboard-Platform") || "").trim().toLowerCase(); return PLATFORMS.includes(p) ? p : "unknown"; };
+const record = (deps, kind, task, usage, cost, group, platform) => { if (!deps.totals) return Promise.resolve(); const p = deps.totals(dayOf(deps.now ? deps.now() : Date.now())).add(kind, task, usage, cost, group, platform).catch(() => {}); if (deps.defer) deps.defer(p); return p; };
+// The day's counts for a group: a student who used the AI today (counted once, see Seen), a limit reached, the shared ceiling reached.
+// With platform, the same count for the group's row for that kind of device as well.
+const tally = (deps, group, field, platform) => { if (!deps.totals) return Promise.resolve(); const t = deps.totals(dayOf(deps.now ? deps.now() : Date.now()));
+  const p = (async () => { await t.tally(group, field); if (platform) await t.tally(group, field, platform); })().catch(() => {}); if (deps.defer) deps.defer(p); return p; };
+async function markSeen(deps, group, uid, platform) {
   if (!deps.seen || !deps.totals) return;
   const day = dayOf(deps.now ? deps.now() : Date.now());
-  const p = (async () => { if (await deps.seen(day).mark(group, await dayHash(day, uid))) await deps.totals(day).tally(group, "students"); })().catch(() => {});
+  const p = (async () => { const h = await dayHash(day, uid), seen = deps.seen(day), t = deps.totals(day);
+    if (await seen.mark(group, h)) await t.tally(group, "students");
+    if (platform && await seen.mark(group, h, platform)) await t.tally(group, "students", platform); })().catch(() => {});
   if (deps.defer) deps.defer(p);
   return p;
 }
@@ -374,9 +391,10 @@ export async function handle(request, env, deps) {
   // the free weeks: nothing runs in the background (automatic AI starts with Pro; the app plans by itself until then)
   if (tier === "trial" && body && body.auto === true) return json({ on: false, error: "not_pro" }, 403);
   const r = await runJob(body, { meter: jobMeter, lim, claude: deps.claude, defer: deps.defer, autoEffort: cfg.autoEffort, safety });
-  if (r.spent) { record(deps, "claude", r.spent.task, r.spent.usage, r.spent.cost, tier); markSeen(deps, tier, user.id); }
+  const plat = platformOf(request);
+  if (r.spent) { record(deps, "claude", r.spent.task, r.spent.usage, r.spent.cost, tier, plat); markSeen(deps, tier, user.id, plat); }
   // a limit reached: the student's own (today's or the week's), or the free weeks' shared ceiling
-  if (r.status === 402) tally(deps, tier, r.body && r.body.error === "pool" ? "poolFull" : "limitHits");
+  if (r.status === 402) tally(deps, tier, r.body && r.body.error === "pool" ? "poolFull" : "limitHits", plat);
   // the free weeks' month: tell the owner as it nears the ceiling
   if (tier === "trial" && (r.spent || r.status === 402)) { const p = poolAlert(deps, trialConfig(env), r.status === 402 && r.body && r.body.error === "pool").catch(() => {}); if (deps.defer) deps.defer(p); }
   return json(r.body, r.status);

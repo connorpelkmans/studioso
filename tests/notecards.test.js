@@ -148,12 +148,10 @@ t("the source of the module follows the repo conventions", () => {
   const mod = src.slice(src.indexOf("module: 97-notecards.js"), src.indexOf("module: 97-breakdown.js"));
   assert(/srcNote: noteId/.test(mod), "new cards carry srcNote");
 });
-t("AI cards that copy the notes word for word are left out", () => {
+t("AI cards in the notes' own wording are kept", () => {
   const src = "Osmosis is the movement of water across a semipermeable membrane from an area of low solute concentration to high solute concentration.";
-  const v = NC.vetAi([{front: "What is osmosis?", back: "Osmosis is the movement of water across a semipermeable membrane from an area of low solute concentration", quote: "Osmosis is the movement of water"},
-    {front: "What is osmosis?", back: "Water moves across a semipermeable membrane toward higher solute concentration.", quote: "Osmosis is the movement of water across a semipermeable membrane"}], src);
-  assert.strictEqual(v.dropped.copied, 1); assert.strictEqual(v.cards.length, 1);
-  assert(/toward higher/.test(v.cards[0].back));
+  const v = NC.vetAi([{front: "What is osmosis?", back: "Osmosis is the movement of water across a semipermeable membrane from an area of low solute concentration", quote: "Osmosis is the movement of water"}], src);
+  assert.strictEqual(v.dropped.copied, 0); assert.strictEqual(v.cards.length, 1);
 });
 t("a back too long for one card is cut, and the card says so", () => {
   const long = "Osmosis - " + "water moves across a membrane toward the side with more dissolved solute. ".repeat(14).trim();

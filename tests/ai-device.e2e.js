@@ -56,7 +56,7 @@ function fakeChrome(opts){
     const ctx = await b.newContext({viewport: {width: 1100, height: 900}, serviceWorkers: "block"}), net = [];
     await ctx.route(/generativelanguage\.googleapis\.com|anthropic|openai/, r => { net.push(r.request().url()); r.abort(); });
     await ctx.addInitScript(([o, fake]) => { window.__SB_TEST = true; window.__SB_DEV16 = true; if (o.optIn) window.__SB_DEVICE_AI_TEST = true; (0, eval)(`(${fake})`)(o);
-      localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.8"}));
+      localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
       localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, tasks: [], files: [], notes: [], events: [], decks: [], settings: {}, courses: [{id: "c1", name: "Biology", code: "BIO 110", color: "#3B6FE0"}]}));
       if (o.had) localStorage.setItem("studyboard:devAIHad", "2026-11-01");
       if (o.key) { localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } },
@@ -171,7 +171,7 @@ function fakeChrome(opts){
       const plugin = {availability: async () => ({status: "available", contextSize: 4096, images: false}),
         generate: async o => { log.calls.push(o); if (full && o.prompt.length > 3000) { full = false; throw Object.assign(new Error("context"), {code: "context"}); } return {json: JSON.stringify({answer: "from Apple", n: o.prompt.length})}; }};
       window.Capacitor = {isNativePlatform: () => true, getPlatform: () => "ios", isPluginAvailable: n => n === "StudyboardOnDeviceAI", Plugins: {StudyboardOnDeviceAI: plugin}, registerPlugin: () => ({})};
-      localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.8"})); });
+      localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"})); });
     const p = await ctx.newPage(); const errs = []; p.on("pageerror", e => errs.push(e.message));
     await p.goto(`http://127.0.0.1:${port}/index.html`); await p.waitForFunction(() => window.__sbDevAI, null, {timeout: 20000}); await p.waitForTimeout(500);
     const c = await p.evaluate(() => { const c = window.__sbDevAI.cfg(); return c.provider + "/" + c.model; });
@@ -186,12 +186,56 @@ function fakeChrome(opts){
     ok(!errs.length, "no page errors: " + errs.join(" | "));
     await ctx.close(); }
 
+  // 6b. The iPhone app on iOS 27 (plugin version 2): the model is warmed up ahead of the first question, the answer streams in as
+  //     it's written, Stop cancels it on the phone, pictures go to the model itself, and a request too long for the phone goes to
+  //     Apple's cloud model only when the build may use it and the apple_cloud switch is on (the phone's own model when the day's
+  //     allowance runs out)
+  { const ctx = await b.newContext({viewport: {width: 390, height: 844}, serviceWorkers: "block"});
+    await ctx.addInitScript(() => { window.__SB_TEST = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true;
+      const log = window.__appleLog = {calls: [], warm: 0, cancel: [], subs: 0}; const L = {};
+      window.__appleQuota = "ok";
+      const plugin = {availability: async () => ({status: "available", contextSize: 8192, images: true, api: 2, os: 27, cloud: {status: "available", contextSize: 32768, quota: "ok"}}),
+        prewarm: async () => { log.warm++; },
+        addListener: async (n, fn) => { L[n] = fn; log.subs++; return {remove: () => { delete L[n]; }}; },
+        cancel: async o => { log.cancel.push(o.id); },
+        generate: o => { log.calls.push(o);
+          if (o.prompt === "hang") return new Promise(() => {});
+          if (o.engine === "cloud" && window.__appleQuota === "out") return Promise.reject(Object.assign(new Error("quota"), {code: "quota"}));
+          if (o.stream && L.partial) { L.partial({id: o.id, json: '{"answer":"Hello there, this is'}); L.partial({id: "other", json: '{"answer":"not this one at all, no"}'}); }
+          return Promise.resolve({json: JSON.stringify({answer: "Hello there, this is Apple"}), engine: o.engine, quota: o.engine === "cloud" ? "near" : undefined}); }};
+      window.Capacitor = {isNativePlatform: () => true, getPlatform: () => "ios", isPluginAvailable: n => n === "StudyboardOnDeviceAI", Plugins: {StudyboardOnDeviceAI: plugin}, registerPlugin: () => ({})};
+      localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"})); });
+    const p = await ctx.newPage(); const errs = []; p.on("pageerror", e => errs.push(e.message));
+    await p.goto(`http://127.0.0.1:${port}/index.html`); await p.waitForFunction(() => window.__sbDevAI, null, {timeout: 20000}); await p.waitForTimeout(500);
+    ok(await p.evaluate(() => window.__appleLog.warm >= 1), "the model is warmed up as soon as it's there");
+    const s1 = await p.evaluate(async () => { const live = []; const x = await window.__sbDevAI.call({system: "Chat.", parts: [{text: "hi"}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}, onPartial: t => live.push(t)}); const c = window.__appleLog.calls.slice(-1)[0]; return {live, a: x.data.answer, model: x.model, stream: c.stream, engine: c.engine, subs: window.__appleLog.subs}; });
+    ok(s1.stream && s1.live.length === 1 && s1.live[0] === "Hello there, this is" && s1.a === "Hello there, this is Apple", "the answer streams in as it's written (only this request's): " + JSON.stringify(s1.live));
+    ok(s1.engine === "device" && s1.model === "apple-on-device", "a short request stays on the phone");
+    const s2 = await p.evaluate(async () => { const ac = new AbortController(); const pr = window.__sbDevAI.call({system: "Chat.", parts: [{text: "hang"}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}, signal: ac.signal}); await new Promise(r => setTimeout(r, 200)); ac.abort(); const e = await pr.catch(e => e); return {code: e && e.code, cancel: window.__appleLog.cancel.slice(), id: window.__appleLog.calls.slice(-1)[0].id}; });
+    ok(s2.code === "aborted" && s2.cancel.includes(s2.id), "Stop cancels the request on the phone too: " + JSON.stringify(s2));
+    const long = "The cell cycle has phases. ".repeat(1600);
+    const s3 = await p.evaluate(async t => { const x = await window.__sbDevAI.call({system: "Make cards.", parts: [{text: t}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}}); return {engine: window.__appleLog.calls.slice(-1)[0].engine, truncated: x.truncated}; }, long);
+    ok(s3.engine === "device" && s3.truncated, "with the apple_cloud switch off, a long request is cut to fit the phone's model, not sent to the cloud");
+    await p.evaluate(() => { localStorage.setItem("studyboard:appFlags", JSON.stringify({at: Date.now(), v: {apple_cloud: true}})); });
+    await p.reload(); await p.waitForFunction(() => window.__sbDevAI, null, {timeout: 20000}); await p.waitForTimeout(500);
+    const s4 = await p.evaluate(async t => { const x = await window.__sbDevAI.call({system: "Make cards.", parts: [{text: t}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}}); const c = window.__appleLog.calls.slice(-1)[0]; return {engine: c.engine, model: x.model, truncated: x.truncated, len: c.prompt.length, quota: window.__sbDevAI.state.cloud.quota}; }, long);
+    ok(s4.engine === "cloud" && s4.model === "apple-cloud" && !s4.truncated && s4.quota === "near", "switched on, a request too long for the phone goes whole to Apple's cloud model: " + JSON.stringify(s4));
+    const s5 = await p.evaluate(async t => { window.__appleQuota = "out"; const x = await window.__sbDevAI.call({system: "Make cards.", parts: [{text: t}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}}); const c = window.__appleLog.calls.slice(-2); return {engines: c.map(y => y.engine), truncated: x.truncated, quota: window.__sbDevAI.state.cloud.quota}; }, long);
+    ok(s5.engines.join() === "cloud,device" && s5.truncated && s5.quota === "out", "the day's cloud allowance used up: the phone's own model answers, cut to fit: " + JSON.stringify(s5));
+    // the kind of device sent with Studyboard AI requests (X-Studyboard-Platform), for the owner's usage summary
+    const pl = await p.evaluate(() => { const D = window.__sbDevAI.state, out = [window.__sbDevAI.platform(), localStorage.getItem("studyboard:aiPlatform")];
+      D.os = 26; out.push(window.__sbDevAI.platform()); D.status = "unavailable"; out.push(window.__sbDevAI.platform()); D.status = ""; out.push(window.__sbDevAI.platform()); D.status = "available"; D.os = 27; return out; });
+    ok(pl.join() === "iphone-ai,iphone-ai,iphone-ai26,iphone,iphone", "an iPhone on iOS 27 with Apple Intelligence is iphone-ai (iOS 26: iphone-ai26; off: iphone; before the check, the last answer): " + pl.join());
+    ok(!errs.length, "no page errors: " + errs.join(" | "));
+    await ctx.close(); }
+
   // 7. Telling the student why Chrome's built-in AI isn't there: removed to free disk space (it downloads again on next use, or can't
   //    until there's room), or this computer can't run it
   const sheetText = async p => { await p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-setup"; document.body.appendChild(x); x.click(); x.remove(); }); await p.waitForTimeout(300); const t = await p.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || ""); await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); return t; };
   const toastText = p => p.evaluate(() => [...document.querySelectorAll(".toast, [role=status], .tst")].map(x => x.innerText).join(" | "));
   { const R = await open({status: "available"});
     ok(await R.p.evaluate(() => !!localStorage.getItem("studyboard:devAIHad")), "when it's ready, Studyboard remembers it was");
+    ok(/^web-/.test(await R.p.evaluate(() => window.__sbDevAI.platform())), "a browser is web-something");
     await R.ctx.close(); }
   { const R = await open({status: "downloadable", had: true}); await R.p.waitForTimeout(600);
     ok(/removed its built-in AI from this computer to free up disk space\. It downloads again/.test(await toastText(R.p)), "it was ready and Chrome removed it: the student is told once, and that it downloads again");

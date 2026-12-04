@@ -943,7 +943,7 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
       const [mine, R] = await Promise.all([window.SBSEARCH ? SBSEARCH.retrieve(q, {max: 4, chars: 700, wait: 600, readWait: 1, semWait: 2000}).catch(() => null) : null, TR.research(q).catch(() => ({list: []}))]);
       const web = R.list || [];
       if (mine && mine.text) sources += `\n\nFROM THE STUDENT'S OWN NOTES AND FILES (use these first):\n${mine.text}`;
-      if (web.length) sources += `\n\nFROM THE WEB (say where a fact comes from, like "according to Wikipedia" or "a 2019 study found"):\n${TR.webText(web)}`;
+      if (web.length) sources += `\n\nFROM THE WEB (don't name the source in your answer, like "according to Wikipedia": the sources are listed under it):\n${TR.webText(web)}`;
       o.web = web;
     }
     const me = window.SBCOMP && SBCOMP.tab && SBCOMP.tab.info ? (SBCOMP.tab.info() || {}) : {};
@@ -1055,6 +1055,6 @@ If you're not sure a feature exists, say where in Settings to look rather than i
   const appQ = q => APPQ.test(String(q || ""));
 
   // Test handle (only when a test page sets window.__SB_TEST)
-  if (window.__SB_TEST) window.__sbApp = {get state(){ return state; }, get ui(){ return ui; }, render: () => render(), get dlg(){ return dlg; }, undoLast: () => undoLast()};
+  if (window.__SB_TEST) window.__sbApp = {get state(){ return state; }, get ui(){ return ui; }, render: () => render(), get dlg(){ return dlg; }, undoLast: () => undoLast(), toast: (...a) => toast(...a)};
   window.SBASSIST = {relDate, isRequest, check, build, localTask, startTimer, control, quickEdit, findNotes, taskFor, addNow, quickTask, timerMins, CLAIMS, ask, act, jump, propose, catalog, resolve, current, screenText, describeBoards, pack, here, wants, GUIDE, appQ, RULES, SHOW_CHANGE, labelOf, exists};
 })();

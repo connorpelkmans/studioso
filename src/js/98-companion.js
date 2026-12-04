@@ -123,6 +123,9 @@
   // Accessories, drawn around (0,0) at the anchor and scaled by the anchor's third number
   const at = (a, inner) => { if (!pt(a)) return ""; const s = num(a[2]) ? a[2] : 1, r = num(a[3]) ? a[3] : 0; return `<g transform="translate(${a[0]} ${a[1]})${r ? ` rotate(${r})` : ""}${s !== 1 ? ` scale(${s})` : ""}">${inner}</g>`; };
   const WEAR = `style="fill:var(--cp-wear,#5B7FD6)"`;
+  // a part drawn only when the accessory has a pattern (98-comp-acc.js PO: the fabric of a piece whose own look isn't the wear colour,
+  // like the Galaxy Scarf's band): hidden by an attribute, so stills drawn as pictures leave it out too
+  const PAT_ONLY = ' data-patonly="1" display="none"';
   // The scarf, the cape and its collar are drawn to a half-width hw, so they wrap the whole body (anchors.neck's 5th number: the body's width there)
   const scarfArt = hw => { const k = f1(hw * 0.45 - 9.5), e = f1(hw + 4), h = f1(hw - 2);
     return `<path d="M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z" ${WEAR} ${OUT(2.4)}/><path d="M${-h} -1.5Q0 5 ${h} -1.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/><g${k ? ` transform="translate(${k} 0)"` : ""}><path d="M6 4L9 21L18 19.5L13 3Z" ${WEAR} ${OUT(2.4)}/><path d="M10.5 14.5L16 13.6" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path d="M10 21.4l-.4 2.6M13.4 20.8l-.2 2.6M16.6 20.2l.2 2.6" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/><circle cx="9.5" cy="4" r="4.4" ${WEAR} ${OUT(2.4)}/></g>`; };
@@ -147,7 +150,7 @@
   // The colour these were drawn in (the others follow the theme colour)
   const ACC_DEF = {star: "#FFD35A", medal: "#FFD35A", crown: "#FFD35A", beanie: "#E5484D", cap: "#4A4366", glasses: "#2B2233"};
   // Clothing patterns (Pro) go on these (the list grows with the fabric ones below)
-  const PAT_PROPS = ["hat", "beanie", "scarf", "bowtie", "cape"];
+  const PAT_PROPS = ["hat", "beanie", "scarf", "bowtie", "cape", "cap"];
   // Where lenses sit on a face: the eyes' centres and a lens radius R, kept a little apart where the eyes are close together,
   // and ext, how far past the lenses a strap, wing or visor may reach: on a face whose eyes sit at its edge (a frog's) only a little,
   // so nothing sticks out into the air (the body's width at the neck stands in for the head's)
@@ -305,7 +308,10 @@
   const shade = (h, to, t) => { const n = parseInt(String(h).slice(1), 16); if (!(n >= 0)) return h; const a = [n >> 16, (n >> 8) & 255, n & 255], b = to === "w" ? [255, 255, 255] : [20, 16, 40]; return "#" + a.map((x, i) => Math.round(x + (b[i] - x) * t).toString(16).padStart(2, "0")).join(""); };
   const starPath = (x, y, r) => { let p = ""; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; p += (i ? "L" : "M") + (x + rr * Math.cos(a)).toFixed(2) + " " + (y + rr * Math.sin(a)).toFixed(2); } return p + "Z"; };
   function patDef(pid, kind, c){
-    const l = shade(c, "w", .55), d = shade(c, "d", .45);
+    // the marks are a lighter tone of the fabric; on white or very light fabric (a chef's hat, a bib) a lighter tone is invisible,
+    // so there they're a soft darker tone instead
+    const n = parseInt(String(c).slice(1), 16), lum = n >= 0 ? (.299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255)) / 255 : 0;
+    const l = lum > .8 ? shade(c, "d", .2) : shade(c, "w", .55), d = shade(c, "d", .45);
     const P = (w, h, body, tr) => `<pattern id="${pid}" patternUnits="userSpaceOnUse" width="${w}" height="${h}"${tr ? ` patternTransform="${tr}"` : ""}><rect width="${w}" height="${h}" fill="${c}"/>${body}</pattern>`;
     switch (kind) {
       case "stripes": return P(6, 6, `<rect width="2.6" height="6" fill="${l}"/>`, "rotate(40)");
@@ -319,7 +325,7 @@
   }
   const patsNow = () => { if (!pro()) return {}; const p = cfg().pat || {}, o = {}; PAT_PROPS.forEach(k => { if (PATS.some(x => x[0] === p[k])) o[k] = p[k]; }); return o; };
   // a prop's art with its fabric patterned: the fill that follows the prop's colour becomes the pattern
-  const withPat = (art, id, kind, col) => { if (!kind || !col) return art; const pid = `cpp-${id}-${kind}-${col.replace("#", "")}`; return `<defs>${patDef(pid, kind, col)}</defs>` + String(art).split(WEAR).join(`style="fill:url(#${pid})"`); };
+  const withPat = (art, id, kind, col) => { if (!kind || !col) return art; const pid = `cpp-${id}-${kind}-${col.replace("#", "")}`; return `<defs>${patDef(pid, kind, col)}</defs>` + String(art).split(PAT_ONLY).join("").split(WEAR).join(`style="fill:url(#${pid})"`); };
   // A prop's picture on its own, centred (the wardrobe's tiles and the new-prop reveal)
   /* Every accessory's icon is fitted to its circle or tile: what it draws is measured once (twinkles left out), then centred and
      scaled to fill about the same space, so a tall hat, a wide scarf and a small pin all sit in the middle at a matching size */
@@ -368,7 +374,9 @@
   const themeKey = id => REG[id] ? id : photoSet(id) ? id : "plain";
   const setOf = id => { const base = photoSet(id) || (REG[themeKey(id)] || REG.plain || {list: []}).list; return extrasOn() ? base.concat(EXTRA) : base; };
   const compTier = c => itemTier("comp", c.id);
-  // The plain set
+  // The plain set: Hilo, Sum and Packy are bought with Studyboard Credits (98-0study-credits.js), and kept for good once bought
+  const COMP_PRICE = {"plain-hilo": 200, "plain-sum": 400, "plain-packy": 600};
+  // They used to unlock by studying (or with Pro): whoever had already unlocked one keeps it (compGrandfather, below)
   const EARN = {
     "plain-hilo": {n: 5, have: () => hours(), how: "Focus 5 hours", left: v => v < 1 ? Math.max(1, Math.round(v * 60)) + " min" : (Math.ceil(v * 10) / 10) + " h"},
     "plain-sum": {n: 20, have: () => earnedCounts().q, how: "Pass 20 quizzes (5+ questions, 80%+)", left: v => Math.ceil(v) + (Math.ceil(v) === 1 ? " quiz" : " quizzes")},
@@ -382,7 +390,19 @@
     return {q: Math.max(Number(e.q) || 0, q), c: Math.max(Number(e.c) || 0, c)};
   }
   const SET_ORDER = ["plain-mochi", "plain-inky", "plain-owl", "plain-hilo", "plain-sum", "plain-packy"];
-  const focusLeft = c => !c || !(c.id in EARN) || pro() ? 0 : Math.max(0, EARN[c.id].n - EARN[c.id].have());
+  // its price while it isn't bought yet (0 once it's yours)
+  const focusLeft = c => !c || !(c.id in COMP_PRICE) || (SC() && SC().owns(c.id)) ? 0 : COMP_PRICE[c.id];
+  /* Grandfathering, once: a plain companion already unlocked the old way (its study goal reached, or with Pro) becomes owned for good,
+     at no cost. Waits until the plan is known (so Pro counts), then notes it's done (comp.buyFrom); a sync that brings in older
+     settings without the note runs it again with the fuller data */
+  function compGrandfather(){
+    try {
+      if (cfg().buyFrom || !SC()) return;
+      const settled = typeof PLAN === "undefined" || !PLAN || typeof PLAN.settled !== "function" || PLAN.settled();
+      Object.keys(COMP_PRICE).forEach(id => { const e = EARN[id]; if ((settled && pro()) || (e && e.have() >= e.n)) SC().grant(id); });
+      if (settled) setCfg({buyFrom: Date.now()});
+    } catch (e) { console.warn("companion: grandfather", e); }
+  }
   const canComp = c => !!c && owns("comp", c.id) && !focusLeft(c);
   const canSlot = slot => canComp(setOf(skinId())[slot]);
   // APPLY-time gate
@@ -2739,6 +2759,17 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     } catch (e) { console.warn("companion: revoke", e); }
   }
   hook("boot", () => setTimeout(revokeUnbought, 4000));
+  hook("boot", () => setTimeout(compGrandfather, 3000));
+  hook("render", () => { if (!cfg().buyFrom) setTimeout(compGrandfather, 2500); });
+  // Buying Hilo, Sum or Packy: paid in credits, then it's your companion straight away
+  function compBuy(id){
+    const c = BYID[id], price = COMP_PRICE[id]; if (!c || !price || !SC()) return;
+    if (!SC().owns(id) && !SC().buy(id, price)) { toast(`${c.name} costs ${creditsTxt(price)}. You have ${creditsTxt(credits())}: keep studying to earn the rest!`); return; }
+    const slot = setOf(skinId()).findIndex(x => x.id === id);
+    if (slot >= 0) setCfg({pick: {[themeKey(skinId())]: slot}, on: true});
+    curSig = ""; build(); try { refreshPicker(); } catch (e) {}
+    sbHaptic("success", {force: true}); sfxPlay("buy"); toast(`${c.name} is yours!`);
+  }
   hook("render", () => { if (cfg().earned) setTimeout(revokeUnbought, 2000); });
   // once the page has settled after opening, it takes its default spot (the first placement can come before the page is laid out)
   // (straight there, without walking: it's only just appeared)
@@ -2984,6 +3015,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const c = current(); if (!c) return;
     const id = tile.dataset.acc || "", now = wearOf(c), a = ACC.find(x => x.id === id);
     const next = !id ? [] : now.includes(id) ? now : now.filter(x => slotOf(x) !== slotOf(id)).concat(id), key = c.id + ":" + next.join(",");
+    // (a tap on one they don't have yet is remembered: the tap opens its sheet and the wardrobe redraws, which drew it fresh with
+    // nothing tried on; one they have is put on or taken off, so the preview simply shows what's worn)
+    if (accTouch) ACC_TRY = id && a && !isEarned(a) ? {cid: c.id, id} : null;
     if (box.dataset.k === key) return; box.dataset.k = key;
     const art = box.querySelector(".cp-acc-prev-art"), t = box.querySelector(".cp-acc-prev-t");
     if (art) art.innerHTML = previewHtml(c, next, 110);
@@ -3001,15 +3035,30 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   // ...and once the pointer (or focus) leaves the tiles, it goes back to what you're wearing: it used to stay on the last one pointed
   // at, so the companion seemed to wear it (or nothing, after passing over Nothing). Going straight to another tile previews that one
   const ACC_PREV_REST = "Point at an accessory to try it on";
+  // (a phone has nothing to point with: "Tap")
+  const accRestTxt = () => { try { return matchMedia("(hover: none)").matches ? "Tap an accessory to try it on" : ACC_PREV_REST; } catch (e) { return ACC_PREV_REST; } };
   function accPreviewRest(tile){
     const box = tile && tile.closest(".cp-accs") && tile.closest("dialog, .cpt3, body").querySelector(".cp-acc-prev"); if (!box) return;
     const c = current(); if (!c) return;
     const now = wearOf(c), key = c.id + ":" + now.join(",") + ":rest"; if (box.dataset.k === key) return; box.dataset.k = key;
     const art = box.querySelector(".cp-acc-prev-art"), t = box.querySelector(".cp-acc-prev-t");
     if (art) art.innerHTML = previewHtml(c, now, 110);
-    if (t) t.textContent = ACC_PREV_REST;
+    if (t) t.textContent = accRestTxt();
   }
+  // On a touch screen a tap tries it on and it stays on: the tap opens the item's sheet, which took focus from the tile, and that
+  // focusout (or the tap's own mouseout) put the companion straight back in what it was wearing, so it flashed on and off. It stays
+  // until another tile is tapped (Nothing shows it with nothing on) or the wardrobe redraws.
+  let accTouch = false, ACC_TRY = null;
+  // what the wardrobe's preview first shows: what's worn, or the one just tapped to try on
+  function accPrevStart(c, wear){
+    const tr = accTouch && ACC_TRY && ACC_TRY.cid === c.id ? ACC.find(x => x.id === ACC_TRY.id) : null;
+    if (!tr || isEarned(tr)) return {wear, txt: accRestTxt()};
+    return {wear: wear.filter(x => slotOf(x) !== slotOf(tr.id)).concat(tr.id), txt: `${tr.name} (${creditsTxt(tr.price)})`, k: c.id + ":" + wear.filter(x => slotOf(x) !== slotOf(tr.id)).concat(tr.id).join(",")};
+  }
+  document.addEventListener("pointerdown", e => { accTouch = e.pointerType === "touch" || e.pointerType === "pen";
+    if (accTouch) { const t = e.target && e.target.closest && e.target.closest(".cp-acc-tile"); if (t) accPreview(t); } }, true);
   [["mouseout", "relatedTarget"], ["focusout", "relatedTarget"]].forEach(([ev, k]) => document.addEventListener(ev, e => {
+    if (accTouch) return;
     const t = e.target && e.target.closest && e.target.closest(".cp-acc-tile"); if (!t) return;
     const to = e[k]; if (to && to.closest && to.closest(".cp-acc-tile")) return;
     accPreviewRest(t);
@@ -3017,7 +3066,40 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   function previewHtml(c, wear, px){
     return `<span class="cp-prev cp-${c.pose}" style="--px:${px}px;--cp-wear:${wearColor(c)}"><span class="cp-shadow"></span><span class="cp-move"><span class="cp-breathe">${rigSvg(c, {wear})}</span></span></span>`;
   }
+  // the wardrobe's open tab (an index into ACC_GROUPS), kept across redraws
+  let ACC_TAB = 0;
+  /* The paragraph on how accessories are worn and priced shows the first 3 times the accessories are opened, then not again.
+     An opening is counted once when they come into view (the Wardrobe tab or the companion sheet), and again only after
+     they've been closed */
+  const ACC_INTRO_K = "studyboard:accIntroSeen", ACC_INTRO_MAX = 3;
+  let accShown = false, accIntroKeep = true;
+  // while they stay open the paragraph stays as it was when they opened (a redraw after picking a colour doesn't take it away)
+  const accIntroOn = () => accShown ? accIntroKeep : accIntroN() < ACC_INTRO_MAX;
+  const accIntroN = () => { try { return Number(localStorage.getItem(ACC_INTRO_K)) || 0; } catch (e) { return ACC_INTRO_MAX; } };
+  function accSeen(){
+    const here = !!document.querySelector(".cp-acc-tabs");
+    if (!here) { accShown = false; return; }
+    if (accShown) return;
+    accShown = true; const n = accIntroN(); accIntroKeep = n < ACC_INTRO_MAX;
+    try { localStorage.setItem(ACC_INTRO_K, String(n + 1)); } catch (e) {}
+  }
+  hook("render", () => requestAnimationFrame(accSeen));
+  dlg.addEventListener("close", () => requestAnimationFrame(accSeen));
+  document.addEventListener("click", e => {
+    const t = e.target.closest && e.target.closest("[data-acc-tab]"); if (!t) return;
+    ACC_TAB = Number(t.dataset.accTab) || 0;
+    const box = t.closest(".cp-acc-tabs").parentElement;
+    box.querySelectorAll("[data-acc-tab]").forEach(b => b.setAttribute("aria-selected", String(b === t)));
+    box.querySelectorAll(".cp-acc-panel").forEach(p => { p.hidden = p.id !== "cpap-" + ACC_TAB; });
+  });
+  document.addEventListener("keydown", e => {
+    // Left and Right move between the tabs, as tabs do
+    const t = e.target.closest && e.target.closest("[data-acc-tab]"); if (!t || !/^Arrow(Left|Right)$/.test(e.key)) return;
+    const all = [...t.parentElement.querySelectorAll("[data-acc-tab]")], n = all[(all.indexOf(t) + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
+    e.preventDefault(); n.focus(); n.click();
+  });
   function pickerBody(){
+    requestAnimationFrame(accSeen);
     const list = setOf(skinId()), c = current(), key = themeKey(skinId());
     const lockedMsg = paywall() && !pro();
     const ord = id => { const k = SET_ORDER.indexOf(id); return k < 0 ? 99 : k; };
@@ -3027,7 +3109,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         ${previewHtml(x, on ? wearOf(x) : "", 92)}
         <div class="cp-tile-t"><b>${esc(on ? nameOf(x) : ownName(x.id) || x.name)}</b>${x.theme === "extra" || earn || (pro() && !tagPro()) ? "" : compTier(x) === "pro" ? PRO_BADGE : FREE_BADGE}</div>
         <p class="cp-bio">${esc(x.bio || "")}</p>
-        ${earn ? (pct => `<span class="cp-earn">${esc(EARN[x.id].how)} to unlock</span><span class="cp-earn-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Progress to unlock ${esc(x.name)}"><i style="width:${pct}%"></i></span><span class="mini">${esc(EARN[x.id].left(left))} to go</span><button type="button" class="link-btn cp-earn-pro" data-act="comp-pick" data-slot="${i}">Or Get It With Pro</button>`)(Math.max(0, Math.min(99, Math.floor((1 - left / EARN[x.id].n) * 100))))
+        ${earn ? `<span class="cp-earn">${coinHtml(16)} ${esc(creditsTxt(left))}</span><button type="button" class="btn small primary" data-act="comp-buy-c" data-id="${esc(x.id)}"${credits() >= left ? "" : ` aria-disabled="true"`}>Buy</button>${credits() >= left ? "" : `<span class="mini">${esc(creditsTxt(left - credits()))} to go</span>`}`
           : locked ? `<button type="button" class="btn small" data-act="comp-pick" data-slot="${i}">🔒 Go Pro</button>` : on ? `<span class="cp-chosen shop-inuse" role="status">✓ In Use</span>` : `<button type="button" class="btn small primary" data-act="comp-pick" data-slot="${i}">Use</button>`}
       </div>`;
     }).join("");
@@ -3050,15 +3132,24 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return `<div class="cp-tiles">${tiles}</div>
       ${c ? `<label class="cp-name"><span>Name</span><span class="cp-name-row"><input type="text" id="cpName" maxlength="${NAME_MAX}" value="${esc(nameOf(c))}" aria-label="Companion name" data-noenter><button type="button" class="btn small" data-act="comp-rename">Save</button></span></label>` : ""}
       <h3 class="fsec cp-acc-h">Accessories ${SC() ? SC().pill() : ""}</h3>
-      ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110)}</span><span class="mini cp-acc-prev-t">${ACC_PREV_REST}</span></div>` : ""}
-      <p class="mini" style="margin:0">Buy little things to wear with Studyboard Credits, the gold coins you earn by studying. The rarer a thing is, the more it costs: Common ${PRICE.common}, Uncommon ${PRICE.uncommon}, Rare ${PRICE.rare}, Epic ${PRICE.exotic} and Legendary ${PRICE.legendary.toLocaleString()}. ${nGot} of ${ACC.length} are yours so far, and what you buy is yours to keep.</p>
+      ${c ? (st => `<div class="cp-acc-prev" data-cid="${esc(c.id)}"${st.k ? ` data-k="${esc(st.k)}"` : ""}><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, st.wear, 110)}</span><span class="mini cp-acc-prev-t">${esc(st.txt)}</span></div>`)(accPrevStart(c, wear)) : ""}
+      ${(() => {
+        // one tab per place it's worn (Hats, Eyewear, Neckwear, Chest), so you don't scroll past every hat to reach the scarves;
+        // each tab's items are all in the page (only the chosen one shows), so switching is instant
+        const groups = ACC_GROUPS.map(([label, slots], gi) => ({label, gi, list: ACC.filter(a => slots.includes(slotOf(a.id)) && (!a.gift || isEarned(a))).sort((x, y) => RARITY.indexOf(rarityOf(x)) - RARITY.indexOf(rarityOf(y)))})).filter(g => g.list.length);
+        if (!groups.some(g => g.gi === ACC_TAB)) ACC_TAB = groups.length ? groups[0].gi : 0;
+        const wornIn = g => g.list.some(a => wear.includes(a.id));
+        return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}${wornIn(g) ? '<i class="cp-acc-tab-dot" aria-hidden="true"></i>' : ""}</button>`).join("")}</div>
+          ${wear.length ? `<button type="button" class="link-btn cp-acc-off" data-act="comp-wear" data-acc="" aria-pressed="false">Take Off All</button>` : ""}
+          ${groups.map(g => {
+            // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
+            const w = g.list.filter(a => wear.includes(a.id)).map(a => a.id), pw = w.filter(id => PAT_PROPS.includes(id));
+            const cust = w.length ? `<div class="cp-acc-cust"><h3 class="fsec">Color</h3><div class="cp-tints">${w.map(tintRow).join("")}</div>${pw.length ? `<h3 class="fsec">Pattern${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>` : ""}</div>` : "";
+            return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}>${cust}<div class="cp-accs">${g.list.map(accTile).join("")}</div></div>`;
+          }).join("")}`;
+      })()}
+      ${!accIntroOn() ? "" : `<p class="mini cp-acc-intro" style="margin:0">Wear one prop each on the head, face, neck and chest. A new one in the same spot swaps it. Buy them with Studyboard Credits, the gold coins you earn by studying. The rarer a thing is, the more it costs: Common ${PRICE.common}, Uncommon ${PRICE.uncommon}, Rare ${PRICE.rare}, Epic ${PRICE.exotic} and Legendary ${PRICE.legendary.toLocaleString()}. ${nGot} of ${ACC.length} are yours so far, and what you buy is yours to keep.</p>`}
       ${SC() && SC().proSpinHtml ? SC().proSpinHtml() : ""}
-      <div class="cp-accs"><button type="button" class="cp-acc-tile${wear.length ? "" : " on"}" data-act="comp-wear" data-acc="" aria-pressed="${!wear.length}"><span class="cp-acc-ic cp-none"></span><span class="cp-acc-n">Nothing</span><span class="mini">${wear.length ? "Take Off All" : "Wearing"}</span></button></div>
-      ${ACC_GROUPS.map(([label, slots]) => { const list = ACC.filter(a => slots.includes(slotOf(a.id)) && (!a.gift || isEarned(a))).sort((x, y) => RARITY.indexOf(rarityOf(x)) - RARITY.indexOf(rarityOf(y)));
-        return list.length ? `<h4 class="cp-acc-grp">${label} <span class="mini">${list.filter(isEarned).length} of ${list.length}</span></h4><div class="cp-accs">${list.map(accTile).join("")}</div>` : ""; }).join("")}
-      <p class="mini" style="margin:0">Wear one prop each on the head, face, neck and chest. A new one in the same spot swaps it.</p>
-      ${wear.length ? `<h3 class="fsec">Colors</h3><div class="cp-tints">${wear.map(tintRow).join("")}</div>` : ""}
-      ${(pw => pw.length ? `<h3 class="fsec">Patterns${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>` : "")(wear.filter(id => PAT_PROPS.includes(id)))}
       <h3 class="fsec">How to Earn Credits</h3><p class="mini" style="margin:0">${nGot === ACC.filter(a => !a.gift || isEarned(a)).length ? "Your companion has every accessory. Wow! " : ""}Harder work earns more. Credits are separate from Studyboard Bucks, which buy themes in the Style Shop.</p>${SC() ? SC().howHtml() : ""}
       <h3 class="fsec">Options</h3>
       <div class="cap-row"><span style="flex:1;font-weight:600">Show Companion<span class="sub">Turn it off to hide it everywhere.</span></span><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="on" ${isOn() ? "checked" : ""}> On</label></div>
@@ -3196,7 +3287,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const slot = Number(el.dataset.slot) || 0;
       const pickC = setOf(skinId())[slot];
       if (!pickC) return true;
-      if (!canComp(pickC)) { if (focusLeft(pickC) && owns("comp", pickC.id) && typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(`${pickC.name} unlocks when you ${EARN[pickC.id].how.replace(/^./, ch => ch.toLowerCase())}, or right away with Studyboard Pro.`); else shopUnlock("comp", pickC.id); return true; }
+      if (!canComp(pickC)) { if (focusLeft(pickC) && owns("comp", pickC.id)) { compBuy(pickC.id); return true; } else shopUnlock("comp", pickC.id); return true; }
       setCfg({pick: {[themeKey(skinId())]: slot}, on: true});
       curSig = ""; build(); refreshPicker();
       later(() => { if (act) { act.eyes("happy"); act.motion("hop"); spawnFx("heart", 2); later(() => act && act.eyes("open"), 1400); } }, 300);
@@ -3210,6 +3301,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       if (id && next.includes(id) && act) { act.motion("bounce"); spawnFx("sparkle", 2); }
       return true;
     }
+    if (a === "comp-buy-c") { compBuy(el.dataset.id); return true; }
     if (a === "comp-buy") { buyNow(ACC.find(x => x.id === el.dataset.acc), el); return true; }
     if (a === "comp-buy-back") { const b = buyBack; buyBack = ""; if (b === "picker") openPicker(); else if (b === "shop") styleShop("companions"); else if (dlg.open) dlg.close(); return true; }
     if (a === "comp-pat") {

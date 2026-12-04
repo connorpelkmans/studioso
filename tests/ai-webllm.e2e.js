@@ -44,7 +44,7 @@ const stubs = o => {
   const open = async (o = {}) => {
     const ctx = await b.newContext({viewport: {width: 1100, height: 900}, serviceWorkers: "block"});
     await ctx.addInitScript({content: `(${stubs})(${JSON.stringify(o)}); window.__SB_TEST = true; window.__SB_DEVICE_AI_TEST = true; window.__csp = []; document.addEventListener("securitypolicyviolation", e => window.__csp.push(e.violatedDirective + " " + e.blockedURI));`});
-    await ctx.addInitScript(() => { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.8"})); });
+    await ctx.addInitScript(() => { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"})); });
     const p = await ctx.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message));
     await p.goto(`http://127.0.0.1:${port}/index.html`); await p.waitForFunction(() => window.__sbDevAI, null, {timeout: 30000}); await p.waitForTimeout(600);
     return {ctx, p};

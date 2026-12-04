@@ -8,8 +8,8 @@
 @media (prefers-reduced-motion:reduce){.check.sb-pop{animation:none}.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){transition:none}}
 /* The toast looks the same at every size (a tick for something done, a boxed Undo); only where it sits changes.
    It takes the theme's colours: the side menu's colour tinted with the theme's accent, and its buttons in that accent (a fixed yellow
-   and, in dark mode, a flat grey used to sit apart from every theme), with a soft glow in that accent so it's noticed */
-:root{--toast-glow:0 0 22px 2px color-mix(in srgb,var(--accent) 55%,transparent),0 12px 30px -8px rgba(8,20,50,.4);--toast-bg:color-mix(in srgb,var(--accent) 22%,var(--spine));--toast-ink:#fff;--toast-btn:color-mix(in srgb,var(--accent) 18%,#fff)}
+   and, in dark mode, a flat grey used to sit apart from every theme), with a faint, tight edge and glow in that accent so it's noticed (a wider one looked hazy on dark backgrounds) */
+:root{--toast-glow:0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent),0 0 6px 0 color-mix(in srgb,var(--accent) 18%,transparent),0 4px 12px -4px rgba(8,20,50,.3);--toast-bg:color-mix(in srgb,var(--accent) 22%,var(--spine));--toast-ink:#fff;--toast-btn:color-mix(in srgb,var(--accent) 18%,#fff)}
 #toast.toast{align-items:center;border-radius:16px;background:var(--toast-bg);color:var(--toast-ink);box-shadow:var(--toast-glow)}
 #toast.toast-done::before{content:"";flex:none;width:26px;height:26px;border-radius:50%;background:var(--leaf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/15px no-repeat}
 #toast.toast button:not(.toast-x){flex:none;min-height:40px;padding:0 12px;border-radius:10px;color:var(--toast-btn);font-weight:800}
@@ -524,4 +524,13 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .gp-gpa-foot .mini{font-size:.74rem;line-height:1.3;flex:1 1 auto;min-width:0}
   #view .gp-gpa-foot .spacer{display:none}
   #view .gp-gpa-foot .btn{flex:none}
+}
+/* A group's coloured band on a phone: its kind ("Study Group", "Group Project") on the left, beside its buttons on the right, on one
+   line, the words centred with the buttons (a little lower than the band's top edge). A project's two buttons used to drop below the
+   words, which sat in the corner; now the words take two lines if they must, and the buttons stay beside them */
+@media (max-width:719px){
+  #view .g2-head .g2-band{flex-wrap:nowrap;align-items:center}
+  #view .g2-head .g2-band > .g2-kick{flex:0 1 auto;min-width:0;overflow-wrap:break-word}
+  #view .g2-head .g2-band > .row-actions{flex:none;flex-wrap:nowrap;margin-left:auto!important;max-width:none;justify-content:flex-end}
+  #view .g2-head .g2-band > .row-actions > *{flex:none;white-space:nowrap}
 }

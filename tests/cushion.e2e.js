@@ -78,7 +78,7 @@ const data = (tasks, settings) => JSON.stringify({v: 2, updated: 1, courses: [{i
         if (!dark) {
           ok(c.state === "short" && c.mins < -60 && c.by === D(4) && c.noEst === 1, `${w}px red, over an hour short: ` + JSON.stringify(c));
           ok(p && /^(\d+h )?\d+m short by Mon$|^\d+h short by Mon$/.test(p.text) && /cush-short/.test(p.cls) && p.oneLine && !p.over && p.right <= w, `${w}px short: "… short by Mon": ` + JSON.stringify(p));
-          const heads = await page.evaluate(() => /you're about .* short for what's due by then/.test(document.querySelector("section.plan").textContent));
+          const heads = await page.evaluate(() => /About .* short for what's due/.test(document.querySelector("section.plan").textContent));
           ok(heads, `${w}px short: the Heads Up shortfall line is still there`);
         }
         await shot("short", p);

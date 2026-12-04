@@ -164,12 +164,18 @@ var SBEST = (() => {
     (foot.querySelector(".pf-toggles") || foot).insertAdjacentHTML("afterbegin", links);
     foot.after(box);
   });
-  // Tap to open one; tap it again to close it
+  // Tap to open one (closing whichever was open); tap it again to close it
   const ptPick = b => {
     ui.planTab = ui.planTab === b.dataset.k ? "" : b.dataset.k;
     const plan = b.closest("section.plan") || document;
     plan.querySelectorAll(".pt-tab").forEach(t => t.setAttribute("aria-expanded", String(t.dataset.k === ui.planTab)));
     plan.querySelectorAll(".pt-panel").forEach(p => { p.hidden = p.dataset.k !== ui.planTab; });
+    // one open at a time: opening a tab closes Full Ranking and How This Is Ranked
+    if (ui.planTab && (ui.planMore || ui.planHow)) {
+      ui.planMore = false; ui.planHow = false;
+      ["more", "how"].forEach(s => { const p = document.getElementById("plan-" + s); if (p) p.hidden = true; });
+      plan.querySelectorAll('[data-act="plan-sec"]').forEach(x => x.setAttribute("aria-expanded", "false"));
+    }
   };
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".pt-tab"); if (b) ptPick(b); });
 

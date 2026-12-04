@@ -47,6 +47,15 @@ const CASES = [
       await page.goto(base); await page.waitForFunction(() => typeof window.SBESS !== "undefined", null, {timeout: 40000}); await page.waitForTimeout(2500);
       await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "ai-setup"; b.style.display = "none"; document.body.appendChild(b); b.click(); b.remove(); });
       await page.waitForSelector("dialog[open] .ai-tiers", {timeout: 8000}); await page.waitForTimeout(400);
+      if (c.phone) {
+        // phones: no laptop levels, just Studyboard AI Free (Apple Intelligence, in the iPhone app) and Studyboard AI Pro
+        const ph = await page.evaluate(() => { const tiers = [...document.querySelectorAll("dialog[open] .ai-tier")]; const f = tiers[0]; if (f) f.open = true;
+          return {names: tiers.map(t => t.querySelector("b").textContent.trim()), pct: f ? f.querySelector(".ai-tier-pct").textContent : "", tag: (f && f.querySelector(".ai-tier-na") || {}).textContent || "", more: f ? f.textContent : ""}; });
+        ok(ph.names.join("|") === "Studyboard AI Free|Studyboard AI Pro" && /65%/.test(ph.pct), `${c.name}: only Studyboard AI Free (~65%) and Studyboard AI Pro are listed: ` + JSON.stringify(ph.names) + ph.pct);
+        ok(/iPhone App/.test(ph.tag) && /Siri/.test(ph.more) && !/Gemma/.test(ph.more), `${c.name}: the free one is marked as in the iPhone app, and runs on Apple Intelligence (Siri), not Gemma`);
+        ok(!errs.length, `${c.name}: no page errors ` + errs.join(" | "));
+        await ctx.close(); continue;
+      }
       const r = await page.evaluate(() => {
         const tiers = [...document.querySelectorAll("dialog[open] .ai-tier")], row = tiers.find(t => /16GB/.test(t.querySelector("b").textContent));
         const tag = row && row.querySelector(".ai-tier-na"), others = tiers.filter(t => t !== row).some(t => t.querySelector(".ai-tier-na"));

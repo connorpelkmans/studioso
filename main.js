@@ -1,5 +1,5 @@
 // Studyboard desktop app (formerly Studioso)
-const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, Menu, nativeTheme, Tray, Notification, nativeImage, powerMonitor, screen, session, safeStorage, clipboard, desktopCapturer, globalShortcut, systemPreferences } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, Menu, nativeTheme, Tray, Notification, nativeImage, powerMonitor, screen, session, safeStorage, clipboard, desktopCapturer, globalShortcut, systemPreferences, powerSaveBlocker } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const fsp = fs.promises;
@@ -812,17 +812,21 @@ ipcMain.handle("shot:calc", e => { if (!fromMain(e) || shotBusy || (shotWin && !
 /* The stronger on-device AI (Gemma 4 E4B, src/js/01-ai-device.js): downloaded by the app itself, not the page, once the student
    agrees. It carries on with the window closed (the app stays in the tray), resumes after sleep or a lost connection from where it
    stopped, is checked against its SHA-256 when done, and lives in the app's own folder, where nothing clears it. The page reads it
-   from app://studioso/__ai-model/e4b.litertlm (served below). Only E4B files from litert-community's repository on Hugging Face (its LiteRT-LM build of Google's Gemma) can be downloaded. */
+   from app://studioso/__ai-model/e4b.litertlm (served below). Only E4B files from litert-community's repository on Hugging Face (its LiteRT-LM
+   build of Google's Gemma) can be asked for; they come from Studyboard's own copy of that file when it has it (checked against the same SHA-256). */
 const os = require("os"), crypto = require("crypto");
 const AIM_URL = /^https:\/\/huggingface\.co\/litert-community\/gemma-4-E4B-it-litert-lm\/resolve\/main\/[\w.-]+\.litertlm$/;
 const aimDir = () => path.join(app.getPath("userData"), "ai-models");
 const aimFile = () => path.join(aimDir(), "gemma-4-e4b.litertlm"), aimPart = () => aimFile() + ".partial", aimMeta = () => path.join(aimDir(), "gemma-4-e4b.json");
 let aimJob = null, aimRetry = null, aimLastSent = 0;
+// Studyboard's own copy of the model (cloudflare/ai-model): <AIM_MIRROR><first 8 of its SHA-256>/c0000.bin, c0001.bin, ... 16 MiB each
+const AIM_MIRROR = "https://studyboard-ai-model.connor-pelkmans.workers.dev/e4b/", AIM_CHUNK = 16 * 1024 * 1024, AIM_PARALLEL = 4;
+const aimInFlight = {};
 const aimReadMeta = () => { try { return JSON.parse(fs.readFileSync(aimMeta(), "utf8")); } catch (e) { return null; } };
 const aimSize = p => { try { return fs.statSync(p).size; } catch (e) { return 0; } };
 function aimInfo(){
   const m = aimReadMeta(), done = !!(m && m.verified && aimSize(aimFile()) === m.size);
-  return { ram: os.totalmem(), size: m ? m.size : 0, have: done ? m.size : aimSize(aimPart()), done, running: !!aimJob, paused: !!(m && m.paused) };
+  return { ram: os.totalmem(), size: m ? m.size : 0, have: done ? m.size : Math.min(m ? m.size : 0, aimSize(aimPart()) + Object.values(aimInFlight).reduce((t, x) => t + x, 0)), done, running: !!aimJob, paused: !!(m && m.paused) };
 }
 function aimTell(force){
   if (!force && Date.now() - aimLastSent < 1000) return; aimLastSent = Date.now();
@@ -833,21 +837,51 @@ async function aimRun(){
   const m = aimReadMeta(); if (!m || m.paused || aimJob) return;
   if (aimInfo().done) { aimTell(true); return; }
   const ac = new AbortController(); aimJob = ac;
+  // While it downloads, macOS mustn't put Studyboard to sleep: with its window closed it's an app nobody can see, and App Nap then
+  // slows its network and timers to a crawl (why the same download took far longer on a Mac than on Windows). Ends with the download
+  let awake = -1; try { awake = powerSaveBlocker.start("prevent-app-suspension"); } catch (e) {}
   try {
     await fsp.mkdir(aimDir(), { recursive: true });
     let have = aimSize(aimPart());
     if (have > m.size) { await fsp.unlink(aimPart()).catch(() => {}); have = 0; }
     if (have < m.size) {
-      const r = await net.fetch(m.url, { headers: have ? { Range: `bytes=${have}-` } : {}, signal: ac.signal });
-      if (!(r.status === 206 || (r.status === 200 && !have))) throw new Error("HTTP " + r.status);
-      const out = fs.createWriteStream(aimPart(), { flags: "a" }), reader = r.body.getReader();
-      try {
-        for (;;) {
-          const { done, value } = await reader.read(); if (done) break;
-          if (!out.write(Buffer.from(value))) await new Promise(res => out.once("drain", res));
-          have += value.length; aimTell();
+      // From Studyboard's own copy (the same file in 16 MiB pieces on Cloudflare, cloudflare/ai-model), four pieces at a time: one
+      // connection to Hugging Face is often far slower than the student's internet, which made this 3.3 GB download take hours.
+      // A piece the copy can't give comes from Hugging Face instead. Pieces are added to the file in order, so a download that
+      // stops picks up at the last whole piece (and the SHA-256 check below catches anything wrong)
+      const C = AIM_CHUNK; if (have % C) { await fsp.truncate(aimPart(), have - (have % C)); have -= have % C; }
+      const n = Math.ceil(m.size / C), mirror = m.sha256 ? `${AIM_MIRROR}${m.sha256.slice(0, 8)}/` : "";
+      const piece = async k => {
+        const a = k * C, want = Math.min(m.size, a + C) - a;
+        for (let t = 0; t < 4; t++) {
+          if (ac.signal.aborted) throw new Error("paused");
+          const fromMirror = mirror && t % 2 === 0, cut = new AbortController(), stop = () => cut.abort();
+          let stall = setTimeout(stop, 60000); ac.signal.addEventListener("abort", stop, { once: true });
+          try {
+            const r = await net.fetch(fromMirror ? `${mirror}c${String(k).padStart(4, "0")}.bin` : m.url, { headers: fromMirror ? {} : { Range: `bytes=${a}-${a + want - 1}` }, signal: cut.signal });
+            if (!(r.status === 200 || r.status === 206)) throw new Error("HTTP " + r.status);
+            const parts = [], reader = r.body.getReader(); let got = 0;
+            for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(Buffer.from(value)); got += value.length; aimInFlight[k] = got; clearTimeout(stall); stall = setTimeout(stop, 60000); aimTell(); }
+            if (got !== want) throw new Error("short piece");
+            return Buffer.concat(parts, got);
+          } catch (e) {
+            if (ac.signal.aborted) throw e;
+            await new Promise(res => setTimeout(res, [1000, 15000, 60000, 60000][t]));
+          } finally { clearTimeout(stall); ac.signal.removeEventListener("abort", stop); delete aimInFlight[k]; }
         }
-      } finally { await new Promise(res => out.end(res)); }
+        throw new Error("piece " + k);
+      };
+      const out = fs.createWriteStream(aimPart(), { flags: "a" }), ahead = new Map();
+      let next = have / C;
+      const ask = k => { if (k < n && !ahead.has(k)) { const p = piece(k); p.catch(() => {}); ahead.set(k, p); } };
+      try {
+        for (; next < n; next++) {
+          for (let k = next; k < next + AIM_PARALLEL; k++) ask(k);
+          const buf = await ahead.get(next); ahead.delete(next);
+          if (!out.write(buf)) await new Promise(res => out.once("drain", res));
+          aimTell();
+        }
+      } finally { for (const p of ahead.values()) p.catch(() => {}); await new Promise(res => out.end(res)); }
     }
     if (aimSize(aimPart()) !== m.size) throw new Error("incomplete");
     // the whole file, checked against the published fingerprint: a damaged download starts over
@@ -857,7 +891,7 @@ async function aimRun(){
     aimTell(true);
   } catch (e) {
     if (!ac.signal.aborted) { clearTimeout(aimRetry); aimRetry = setTimeout(() => aimRun().catch(() => {}), 60000); }
-  } finally { aimJob = null; aimTell(true); }
+  } finally { aimJob = null; try { if (awake >= 0 && powerSaveBlocker.isStarted(awake)) powerSaveBlocker.stop(awake); } catch (e) {} aimTell(true); }
 }
 ipcMain.handle("ai:model:info", e => fromMain(e) ? aimInfo() : null);
 ipcMain.handle("ai:model:start", async (e, o) => {

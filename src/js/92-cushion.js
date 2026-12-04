@@ -98,15 +98,18 @@ hook("render", tab => {
   const c = cur(); if (!c || c.state === "none" || c.offToday) return;
   const html = pillHtml(c);
   document.querySelectorAll(".bv-hours > .hours-ctl").forEach(h => h.insertAdjacentHTML("beforebegin", html));
-  // on a phone it goes in the Time Today row, or on its own line under it when the row has no room for it
+  // on a phone it goes in the Time Today row, beside the time
   document.querySelectorAll(".plan .fh-ctl > .hours-ctl").forEach(h => {
     const lb = h.querySelector(".mini"); if (!lb) return;
     lb.insertAdjacentHTML("afterend", html);
     const p = lb.nextElementSibling;
     if (!h.offsetWidth) return;
     const g = document.createRange(); g.selectNodeContents(lb);
-    const btn = h.querySelector('[data-act="today-h"]'), pr = p.getBoundingClientRect();
-    if (h.scrollWidth > h.clientWidth + 1 || g.getClientRects().length > 1 || (btn && pr.right > btn.getBoundingClientRect().left + 1) || pr.height > 34) { p.classList.add("cush-below"); h.after(p); }
+    const btn = h.querySelector('[data-act="today-h"]');
+    const tight = () => { const r = p.getBoundingClientRect(); return h.scrollWidth > h.clientWidth + 1 || g.getClientRects().length > 1 || (btn && r.right > btn.getBoundingClientRect().left + 1) || r.height > 34; };
+    // no room for all three: the pill takes the label's place, beside the time it's about (the row keeps its name for screen
+    // readers, and the pill says what it is); only if even that doesn't fit does it go on its own line
+    if (tight()) { h.classList.add("cush-in"); if (tight()) { h.classList.remove("cush-in"); p.classList.add("cush-below"); h.after(p); } }
   });
   document.querySelectorAll(".plan .pt-hours").forEach(h => h.insertAdjacentHTML("beforeend", html));
 });

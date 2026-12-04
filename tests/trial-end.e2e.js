@@ -50,7 +50,7 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       await page.evaluate(() => StudyboardPlan.trialEnded()); await page.waitForSelector("#qod.te-pop.in"); await page.waitForTimeout(400);
       const t = await popText(page);
       ok(/Your Free Weeks of Pro Have Ended/.test(t) && /using Studyboard AI Pro/.test(t) && /about 10× as much every week/.test(t), `${W}px${dark ? " dark" : ""}: says it ended, that they used Studyboard AI Pro, and 10×`);
-      ok(await page.locator("#qod .te-bar").count() === 3 && /~60%/.test(t) && /~75%/.test(t) && /~99%/.test(t) && await page.locator("#qod .te-bar.pro .te-used").count() === 1, "the three AIs compared, Studyboard AI Pro marked You used this");
+      ok((mobile ? await page.locator("#qod .te-bar").count() === 2 && /~65%/.test(t) && !/~60%/.test(t) : await page.locator("#qod .te-bar").count() === 3 && /~60%/.test(t) && /~75%/.test(t)) && /~99%/.test(t) && await page.locator("#qod .te-bar.pro .te-used").count() === 1, (mobile ? "phone: the free AI and AI Pro compared" : "the three AIs compared") + ", Studyboard AI Pro marked You used this");
       ok(/Everything you made stays, and your planner stays free/.test(t), "that nothing is lost");
       ok(await page.locator("#qod .te-perks li").count() === 6 && /Best flashcards and quizzes/.test(t) && /Lecture transcripts/.test(t) && /Animated themes/.test(t) && /Autopilot/.test(t), "six short Pro features");
       ok(await page.evaluate(() => { const q = document.querySelector("#qod .qod"); return q.scrollHeight <= innerHeight - 30 || innerWidth < 500; }), "it fits on the screen without scrolling (desktop)");
@@ -59,7 +59,7 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(btns.join("|") === "Continue Without Pro|Get Pro", "two buttons: " + btns.join(" | "));
       ok((await page.textContent("#qod .te-pro-btn")).includes("$4.99/month or $44.99/year"), "Get Pro says the monthly price too");
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "nothing scrolls sideways");
-      { const L = await oneLine(page, "#qod .te-name"); ok(L.length === 3 && L.every(x => x.ok) && L[0].t.startsWith("Studyboard AI Free 8GB") && L[1].t.startsWith("Studyboard AI Free 16GB"), `${W}px: the AI names (Studyboard AI Free 8GB, Free 16GB, Pro) are each on one line: ` + JSON.stringify(L)); }
+      { const L = await oneLine(page, "#qod .te-name"); ok(L.every(x => x.ok) && (mobile ? L.length === 2 && L[0].t === "Studyboard AI Free" : L.length === 3 && L[0].t.startsWith("Studyboard AI Free 8GB") && L[1].t.startsWith("Studyboard AI Free 16GB")), `${W}px: the AI names (Studyboard AI Free 8GB, Free 16GB, Pro) are each on one line: ` + JSON.stringify(L)); }
       if (SHOTS) {
         await page.screenshot({path: path.join(SHOTS, `trial-end-${W}${dark ? "-dark" : ""}.png`)});
         await page.evaluate(() => { const q = document.querySelector("#qod .qod"); q.scrollTop = q.scrollHeight; }); await page.waitForTimeout(150);
@@ -171,7 +171,7 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       await page.evaluate(() => { const d = __SB_AITASTE.dev; d.e4bNo = true; d.e4bNoWhy = "This device can't run it."; });
       await page.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-setup"; document.body.appendChild(x); x.click(); x.remove(); }); await page.waitForTimeout(600);
       const L = await oneLine(page, "dialog[open] .ai-tier-top > b");
-      ok(L.length === 3 && L.every(x => x.ok) && L[0].t === "Studyboard AI Free 8GB" && L[1].t === "Studyboard AI Free 16GB", `${W}px AI Features: each AI's name on one line, even with "Unavailable on Your Device": ` + JSON.stringify(L));
+      ok(L.every(x => x.ok) && (W < 640 ? L.length === 2 && L[0].t === "Studyboard AI Free" : L.length === 3 && L[0].t === "Studyboard AI Free 8GB" && L[1].t === "Studyboard AI Free 16GB"), `${W}px AI Features: each AI's name on one line, even with a tag: ` + JSON.stringify(L));
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${W}px AI Features: nothing scrolls sideways`);
       ok(await page.evaluate(() => [...document.querySelectorAll("dialog[open] .ai-tier-top")].every(top => { const b = top.querySelector(":scope > b").getBoundingClientRect(), p = top.querySelector(".ai-tier-pct").getBoundingClientRect(); return Math.abs((b.top + b.bottom) / 2 - (p.top + p.bottom) / 2) < 8; })), `${W}px AI Features: each percentage sits on its name's line`);
       if (SHOTS) { await page.evaluate(() => { const c = document.querySelector("dialog[open] .ai-tiers"); if (c) c.scrollIntoView({block: "center"}); }); await page.waitForTimeout(150); await page.screenshot({path: path.join(SHOTS, `ai-levels-${W}.png`)}); }
@@ -179,30 +179,30 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       if (W === 320) {
         await page.evaluate(() => StudyboardPlan.trialEnded()); await page.waitForSelector("#qod.te-pop.in"); await page.waitForTimeout(400);
         const B = await oneLine(page, "#qod .te-name");
-        ok(B.length === 3 && B.every(x => x.ok), "320px trial-end popup: the AI names are each on one line: " + JSON.stringify(B));
+        ok(B.length === 2 && B.every(x => x.ok), "320px trial-end popup: the AI names are each on one line: " + JSON.stringify(B));
         ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "320px trial-end popup: nothing scrolls sideways");
         if (SHOTS) await page.screenshot({path: path.join(SHOTS, "trial-end-320.png")});
       }
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
-    // Cards from notes on the free AI: not on the 8GB one (it says why, and Pro is the way); the 16GB one's are a Free AI Draft
+    // Cards from notes on the free AI: not on the 8GB one (it says why, and Pro is the way); the 16GB one's say they were made by Studyboard AI Free
     for (const [W, mobile, dark] of [[1280, false, false], [390, true, false], [390, true, true]]) {
       const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W, H: 844, mobile, dark, trialUntil: Date.now() - 30 * 864e5, ai: {on: false, tier: ""}});
       await page.evaluate(() => { window.__SB_DEVICE_AI_TEST = true; const d = __SB_AITASTE.dev; d.kind = "chrome"; d.status = "available"; });
       ok(await page.evaluate(() => __SB_AITASTE.weak()), `${W}px: on Studyboard AI Free 8GB`);
       await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-ai"; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForTimeout(500);
       const t = await page.evaluate(() => (document.querySelector("dialog[open] .ai-n16") || {}).innerText || "");
-      ok(/Cards From Your Notes/i.test(t) && /only about half of them right/.test(t) && /about 99%/.test(t) && !/Choose Files/.test(t), `${W}px: making cards from notes on the 8GB AI explains why, and offers Pro: ` + t.slice(0, 160));
+      ok(/Cards From Your Notes/i.test(t) && /only about half of them right/.test(t) && /about 99 in every 100 right/.test(t) && !/Choose Files/.test(t), `${W}px: making cards from notes on the 8GB AI explains why, and offers Pro: ` + t.slice(0, 160));
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${W}px: nothing scrolls sideways`);
       if (SHOTS) await page.screenshot({path: path.join(SHOTS, `notes16-${W}${dark ? "-dark" : ""}.png`)});
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
-      // the 16GB AI: allowed, and what it made is a Free AI Draft
+      // the 16GB AI: allowed, and what it made says it was made by Studyboard AI Free
       await page.evaluate(() => { const d = __SB_AITASTE.dev; d.kind = "litert"; });
       ok(await page.evaluate(() => !__SB_AITASTE.weak()), `${W}px: Studyboard AI Free 16GB makes them`);
       await page.evaluate(() => __SB_AITASTE.review({cards: [{front: "What does mitochondria produce?", back: "ATP, the cell's energy, through cellular respiration."}, {front: "Where does glycolysis happen?", back: "In the cytoplasm."}], questions: [], cases: [], draft: true, notes: []})); await page.waitForTimeout(400);
       const d = await page.evaluate(() => (document.querySelector("dialog[open] .ai-draft") || {}).innerText || "");
-      ok(/Free AI Draft/i.test(d) && /Give these a quick look before you study/.test(d) && /Studyboard AI Pro makes them from your notes at about 99%/.test(d) && /See Pro/.test(d), `${W}px: the 16GB AI's cards are labelled a Free AI Draft, with Pro's 99%: ` + d);
+      ok(/Made by Studyboard AI Free/i.test(d) && !/Free AI Draft/i.test(d) && /Look these over before you study/.test(d) && /Studyboard AI Pro gets about 99 in every 100 right/.test(d) && /See Pro/.test(d), `${W}px: the 16GB AI's cards say they were made by Studyboard AI Free (not "Free AI Draft", which read like a free sample of Pro), with Pro's 99%: ` + d);
       if (SHOTS) await page.screenshot({path: path.join(SHOTS, `draft-${W}${dark ? "-dark" : ""}.png`)});
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();

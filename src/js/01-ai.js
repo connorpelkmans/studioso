@@ -258,7 +258,34 @@ function aiDeviceId(){
   if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); try { localStorage.setItem("studyboard:deviceId", id); } catch(e) {} }
   return id;
 }
-const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId()});
+/* The kind of device, sent as X-Studyboard-Platform, so the owner's usage summary shows how much of the AI (the free weeks' above
+   all) comes from iPhones that could use Apple's own models: "iphone-ai" is iOS 27 or later with Apple Intelligence on. Only a
+   label for the totals: it changes nothing about limits or what runs. Before the Apple model check has answered (just after
+   launch), the last answer this install got. */
+const AI_PLAT_LS = "studyboard:aiPlatform";
+function aiPlatform(){
+  try {
+    const C = window.Capacitor, nat = !!(C && C.isNativePlatform && C.isNativePlatform()), os = nat && C.getPlatform ? C.getPlatform() : "";
+    const ua = navigator.userAgent || "", touch = (navigator.maxTouchPoints || 0) > 1, wide = Math.min(screen.width || 0, screen.height || 0) >= 600;
+    if (os === "ios") {
+      const dev = wide ? "ipad" : "iphone", D = typeof DEVAI !== "undefined" ? DEVAI : null;
+      if (!D || D.kind !== "apple" || !D.status) { const last = localStorage.getItem(AI_PLAT_LS); return last && last.indexOf(dev) === 0 ? last : dev; }
+      const p = D.status === "available" ? (D.os >= 27 ? dev + "-ai" : dev + "-ai26") : dev;
+      try { localStorage.setItem(AI_PLAT_LS, p); } catch(e) {}
+      return p;
+    }
+    if (os === "android") return "android";
+    const desk = window.studiosoDesktop;
+    if (desk && desk.platform) return desk.platform === "darwin" ? "mac-app" : desk.platform === "win32" ? "win-app" : "linux-app";
+    if (/Android/i.test(ua)) return "web-android";
+    if (/iPhone|iPod/.test(ua)) return "web-iphone";
+    if (/iPad/.test(ua) || (/Macintosh/.test(ua) && touch)) return "web-ipad";
+    if (/Macintosh|Mac OS X/.test(ua)) return "web-mac";
+    if (/Windows/.test(ua)) return "web-windows";
+    return "web-other";
+  } catch(e) { return "web-other"; }
+}
+const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId(), "X-Studyboard-Platform": aiPlatform()});
 // On the free weeks' taste of Studyboard AI (the server says tier "trial")
 const aiProTrial = () => { try { return (aiProGet() || {}).tier === "trial"; } catch(e) { return false; } };
 /* The free weeks with the taste of Studyboard AI Pro: nothing to download yet. The on-device AI is offered when the free weeks
@@ -633,10 +660,12 @@ function aiGroundNote(text, corpus){
   if (words.length >= 4 && words.filter(w => corpus.words.has(w) || corpus.words.has(w.replace(/(ies|es|s|ed|ing)$/, ""))).length / words.length < 0.4) return "Mostly not in your material";
   return "";
 }
-// Copy check: an item that repeats 8 or more words in a row from the student's material is copied, not restated
-const AI_COPY_RUN = 8;
+// Copy check: an item that repeats 8 or more words in a row from the student's material. Off: study items keep the material's own
+// wording now (AI_COPY), so nothing is left out or marked for it; aiCopyIndex gives no index and aiCopied is never true
+const AI_COPY_RUN = 8, AI_COPY_CHECK = false;
 const aiCopyWords = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019']/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 function aiCopyIndex(texts){
+  if (!AI_COPY_CHECK) return null;
   const idx = new Set();
   (Array.isArray(texts) ? texts : [texts]).forEach(t => { const w = aiCopyWords(t); for (let i = 0; i + AI_COPY_RUN <= w.length; i++) idx.add(w.slice(i, i + AI_COPY_RUN).join(" ")); });
   return idx.size ? idx : null;
@@ -662,6 +691,9 @@ function aiDefers(back){
   const rest = AI_DEFERS.reduce((x, r) => x.replace(new RegExp(r.source, "gi"), " "), t).replace(/\b(the|a|an|of|for|this|that|it|is|in|on|and|to|stage|step|part|section|notes?|slides?|material|respiration)\b/gi, " ");
   return (rest.match(/[\p{L}\p{N}]{3,}/gu) || []).length < 4;
 }
+const AI_VAGUE_FRONT = /^what (?:does|do|did) (?:the |these |this |your )?(?:notes?|text|material|passage|lecture|reading|slides?|document)\b/i;
+// a text's longer words cut to their first 5 letters, so "functions" and "functional" match
+const aiStems = t => [...new Set((String(t || "").toLowerCase().match(/[a-z]{4,}/g) || []).filter(w => !/^(that|this|with|from|they|their|them|which|what|where|when|into|also|than|then|have|does|about|cell's)$/.test(w)).map(w => w.slice(0, 5)))];
 function aiGateCards(list, opts){
   opts = opts || {}; const max = opts.max > 0 ? opts.max : 60, seen = [], keys = new Set(), out = [], dropped = {dup: 0, long: 0, empty: 0, copied: 0, vague: 0};
   (Array.isArray(list) ? list : []).forEach(c => {
@@ -672,9 +704,13 @@ function aiGateCards(list, opts){
     if (front.length > 300 || back.length > 700) { dropped.long++; return; }
     if (aiDefers(back)) { dropped.vague++; return; }
     if (aiCopied(front, opts.copy) || aiCopied(back, opts.copy)) { dropped.copied++; return; }
-    const key = ft.slice().sort().join(" ");
+    // "What does the notes state about life?": asks about the notes, not a fact
+    if (AI_VAGUE_FRONT.test(front)) { dropped.vague++; return; }
+    const key = ft.slice().sort().join(" "), bs = aiStems(back);
+    // "What is the nucleus?" and "What is the nucleus responsible for?" with the same answer reworded: one card, not two
+    if (ft.length && seen.some(x => x.ft.length && (ft.every(t => x.ft.includes(t)) || x.ft.every(t => ft.includes(t))) && aiJaccard(bs, x.bs) >= 0.5)) { dropped.dup++; return; }
     if (keys.has(key) || seen.some(x => aiJaccard(ft, x.ft) >= 0.8 || (x.back === back.toLowerCase() && aiJaccard(ft, x.ft) >= 0.3))) { dropped.dup++; return; }
-    keys.add(key); seen.push({ft, back: back.toLowerCase()});
+    keys.add(key); seen.push({ft, bs, back: back.toLowerCase()});
     const hint = aiTidyText(c.hint || "").slice(0, 300);
     out.push({front, back, source, hint, check: typeof c.check === "string" && c.check ? c.check : opts.corpus ? aiGroundNote(front + " " + back, opts.corpus) : ""});
   });
@@ -775,9 +811,10 @@ function fetchT(url, opts, ms, signal){
 const offlineErr = who => aiErr("offline", navigator.onLine === false ? "You're offline. AI features need an internet connection." : `Couldn't reach ${who}. Check your connection and try again.`);
 async function errMsg(res){ try { const e = await res.json(); return (e.error && (e.error.message || e.error.type)) || e.message || ""; } catch(e) { return ""; } }
 
-// Course material belongs to its authors: anything AI makes from it is written in its own words
-const AI_COPY = "Copyright rule (always follow it, even if asked otherwise): the student's course material (slides, handouts, readings, textbook pages, an instructor's notes) belongs to its authors. Write everything you produce in your own words. Restate the facts and ideas; never copy the material's sentences or distinctive phrases, and never repeat more than a few words in a row from it. Technical terms, names, numbers, formulas, dates and short labels may stay exact. Never reproduce or closely imitate questions from an instructor's tests, quizzes or exams or a textbook's problem sets; write new questions that test the same ideas. You may follow an exam's format, length and difficulty, but not its wording. The only exception is the student's own words: their own lecture recording or their own handwriting may be transcribed as they are.";
-const AI_COPY_TASKS = new Set(["cards", "quiz", "cases", "practice", "explain", "summary", "tutor", "topics", "photo", "ask"]);
+// Study material follows the student's material's own wording (terms, definitions, phrasing), so what they study matches what they're
+// tested on: a small model that rewords loses the specifics ("fuel" for ATP)
+const AI_COPY = "Wording rule: what you make is for studying this exact material, so use the material's own wording. Keep its terms, definitions, phrasing and key sentences as written, and answer with the words the material uses; don't paraphrase a definition or fact into different words. Questions may be worded as questions, but their answers use the material's wording.";
+const AI_COPY_TASKS = new Set(["cards", "quiz", "quiz-light", "cases", "practice", "summary", "topics"]);
 const aiCopyRule = (system, task) => AI_COPY_TASKS.has(task) && typeof system === "string" && !system.includes(AI_COPY) ? system + " " + AI_COPY : system;
 /* One call, any provider */
 // How many AI requests the student is waiting on right now; the companion listens for "sb-ai-wait"
@@ -1265,7 +1302,7 @@ async function docxText(buf){
 }
 const AI_IMG = {png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", heic: "image/heic", heif: "image/heif"};
 // Returns {name, kind, size, part} where part is a Gemini content part
-// The plain text of a PDF, kept on this device only to check that AI restated it instead of copying it
+// The plain text of a PDF, kept on this device only (for the copy check, which is off: AI_COPY_CHECK)
 async function aiPdfText(u8){
   try {
     if (typeof loadPdfJs !== "function") return "";
@@ -1469,10 +1506,10 @@ function aiCleanQuestions(list, tidy){
   return out;
 }
 const AI_RULES = "Use only the provided course material (and standard facts that agree with it). If the material is thin on a topic, skip it rather than invent details. Match the student's requested style exactly. Write clearly for a university student. Return JSON only.";
-const AI_QUIZ_SYSTEM = "You write high-quality practice exam questions. Question types: 'single' (one best answer, usually 4 options), 'multiple' (select all that apply: 5 or 6 options, 2 or more correct; start or end the stem with 'Select all that apply.'), 'order' (4 to 6 steps listed in scrambled order; 'correct' lists the option indexes in the right order), 'truefalse' (options exactly ['True','False']), and 'short' (a brief typed answer in 'answer'). 'correct' holds zero-based option indexes. Every question gets a rationale explaining why the answer is right and why the others are wrong, and 'optionNotes' with one short note per option. The student's style instructions decide the mix of question types, the stem length and format (passages, vignettes, case data, calculations) and the difficulty, so follow them exactly, including a custom format they describe in their own words. If they name an exam (AP, MCAT, USMLE, NCLEX, HESI, bar exam, CPA, FE, a professor's midterm and so on), follow that exam's format and conventions, but write new questions: never reuse or closely imitate real questions from that exam, an instructor's tests or a textbook; for example, NCLEX style uses client-centered stems about what the nurse should do, with priority, first-action, safety and delegation questions and select-all-that-apply items. When no style is given, mix types sensibly. Avoid trivia and 'all of the above' or 'none of the above'. Spread questions across the whole material. Put the slide or page in 'source'. " + AI_RULES;
+const AI_QUIZ_SYSTEM = "You write high-quality practice exam questions. Question types: 'single' (one best answer, usually 4 options), 'multiple' (select all that apply: 5 or 6 options, 2 or more correct; start or end the stem with 'Select all that apply.'), 'order' (4 to 6 steps listed in scrambled order; 'correct' lists the option indexes in the right order), 'truefalse' (options exactly ['True','False']), and 'short' (a brief typed answer in 'answer'). 'correct' holds zero-based option indexes. Every question gets a rationale explaining why the answer is right and why the others are wrong, and 'optionNotes' with one short note per option. The student's style instructions decide the mix of question types, the stem length and format (passages, vignettes, case data, calculations) and the difficulty, so follow them exactly, including a custom format they describe in their own words. If they name an exam (AP, MCAT, USMLE, NCLEX, HESI, bar exam, CPA, FE, a professor's midterm and so on), follow that exam's format and conventions; for example, NCLEX style uses client-centered stems about what the nurse should do, with priority, first-action, safety and delegation questions and select-all-that-apply items. When no style is given, mix types sensibly. Avoid trivia and 'all of the above' or 'none of the above'. Spread questions across the whole material. Write the questions, answers and rationales with the material's own terms, definitions and phrasing, so they read like the student's notes and slides. Put the slide or page in 'source'. " + AI_RULES;
 // One more try when the answer came back garbled or cut off to nothing
 async function aiRetry(fn){ try { return await fn(); } catch(e) { if (e && (e.code === "bad" || e.code === "long")) return await fn(); throw e; } }
-const AI_GROUND = "Ground every item in the facts of the material above, but write it in your own words: restate each fact or idea instead of copying the material's sentences or phrases (its technical terms, names, numbers and formulas are fine). Never add a fact, number, date, example or definition that is not in the material, and skip a topic rather than guess. Write in the same language as the material. Plain text only (no markdown or HTML). Write simple chemistry and math directly, like H₂O, CO₂, x², Δ, →; write anything harder (fractions, roots, integrals, sums, limits, vectors, matrices, reactions with conditions) in LaTeX between single dollar signs, like $\\frac{a}{b}$, $\\int_0^1 x\\,dx$ or $\\ce{2H2 + O2 -> 2H2O}$, because the app draws it as math. The 'source' field is required: the slide number or page (like 'Slide 12' or 'p. 4'), or the section heading when the material has no pages.";
+const AI_GROUND = "Ground every item in the facts of the material above, in the material's own wording: keep its terms, definitions and phrasing as written. Never add a fact, number, date, example or definition that is not in the material, and skip a topic rather than guess. Write in the same language as the material. Plain text only (no markdown or HTML). Write simple chemistry and math directly, like H₂O, CO₂, x², Δ, →; write anything harder (fractions, roots, integrals, sums, limits, vectors, matrices, reactions with conditions) in LaTeX between single dollar signs, like $\\frac{a}{b}$, $\\int_0^1 x\\,dx$ or $\\ce{2H2 + O2 -> 2H2O}$, because the app draws it as math. The 'source' field is required: the slide number or page (like 'Slide 12' or 'p. 4'), or the section heading when the material has no pages.";
 /* The study set pipeline (with 01-ai-sections.js). Material read on this device is split into sections; each section is its own
    short request ("make 3 cards from this part"), at most 3 at a time; every card goes through the same gates as before
    (aiGateCards / aiGateQuestions: copied, repeated, incomplete, unsupported by the section); a section that comes back thin is
@@ -1534,7 +1571,7 @@ const DEV_CARD_SCHEMA = {type: "OBJECT", properties: {
 /* The key terms in a part of the notes, found by plain code (no AI), so a small model can't leave the vocabulary out: a slide's short
    term line followed by its definition ("Preconscious" / "Contains material that..."), "Term: definition" and "Term - definition"
    lines, **bold** words, and "X is a/an/the..." sentences. The model is told to name each one on a card; any it skipped gets one
-   short follow-up request. The definitions still come from the model, in its own words. */
+   short follow-up request. The definitions come from the notes, in their own wording. */
 const AI_TERM_SKIP = /^(objectives?|overview|summary|introduction|conclusion|review|questions?|case study|audience response questions?|implications?( for \w+)?|focus on|notes?|slide \d+|chapter \d+|example|examples|(the )?(cont\.?|continued)|key (points|terms)|learning outcomes?|agenda|references|foundations?|prioriti[sz]ing|best candidates?|(newer|older|main|other|more|new) [\w -]+)$/i;
 function aiKeyTerms(text, max){
   const out = [], seen = new Set(), lines = String(text || "").split(/\n+/).map(l => l.replace(/^[\s•▪●◦*\-–—>]+/, "").trim()).filter(Boolean);
@@ -1552,7 +1589,7 @@ function aiKeyTerms(text, max){
   });
   return out.slice(0, max || 12);
 }
-const DEV_CARD_SYSTEM = "You make flashcards from a student's notes. Each card tests one fact from the notes. front: a short, specific question about that fact (at most 15 words) that names the term, theory or person it's about (\"What is the preconscious?\", not \"What information can be brought to mind?\"), never a vague one like 'What does the text say about X?'. Skip case-study details such as a patient's name or length of stay. back: only the answer, in one short sentence, in your own words. Every card is about a different fact: go through the notes in order and cover all of their facts. Use only facts that are in the notes.";
+const DEV_CARD_SYSTEM = "You make flashcards from a student's notes. Each card tests one fact from the notes. front: a short, specific question about that fact (at most 15 words) that names the term, theory or person it's about (\"What is the preconscious?\", not \"What information can be brought to mind?\"), never a vague one like 'What does the text say about X?'. Skip case-study details such as a patient's name or length of stay. back: only the answer, in one short sentence, using the notes' own wording: their terms, names, numbers and phrasing exactly as written (say 'ATP', not 'fuel'). Every card is about a different fact: go through the notes in order and cover all of their facts. Use only facts that are in the notes.";
 const DEV_CARD_EXAMPLE = `
 
 Example. Notes: "Osmosis is the diffusion of water across a selectively permeable membrane. Water moves toward the side with the higher solute concentration. A red blood cell placed in a hypotonic solution gains water and can burst."
@@ -1586,7 +1623,7 @@ async function aiDevCheckCards(section, cards, signal){
   try {
     const r = await aiCall({task: "check", signal, maxTokens: 1500, schema: DEV_CHECK_SCHEMA,
       system: "You are a strict, fair teacher checking a student's flashcards against their notes. Judge only by the notes.",
-      parts: [{text: `Notes:\n${section.text}\n\nFlashcards:\n${cards.map((c, i) => `${i + 1}. Front: ${c.front}\n   Back: ${c.back}`).join("\n")}\n\nGive one verdict per card, by its number. keep: the back correctly and completely answers the front, according to the notes. fix: the back is wrong, incomplete or unclear; write the corrected back, 1 or 2 sentences in your own words, from the notes. drop: trivia, not answerable from the notes, or the front gives its own answer away.`}]});
+      parts: [{text: `Notes:\n${section.text}\n\nFlashcards:\n${cards.map((c, i) => `${i + 1}. Front: ${c.front}\n   Back: ${c.back}`).join("\n")}\n\nGive one verdict per card, by its number. keep: the back correctly and completely answers the front, according to the notes. fix: the back is wrong, incomplete or unclear; write the corrected back, 1 or 2 sentences in the notes' own wording. drop: trivia, not answerable from the notes, or the front gives its own answer away.`}]});
     const by = new Map((r.data.checks || []).map(x => [Number(x.n), x])), drops = cards.filter((c, i) => (by.get(i + 1) || {}).verdict === "drop").length, mayDrop = drops <= Math.floor(cards.length / 2);
     let fixed = 0, dropped = 0;
     const out = cards.flatMap((c, i) => { const v = by.get(i + 1); if (!v) return [c];
@@ -1621,8 +1658,8 @@ async function aiDevCheckQuiz(section, qs, signal){
 const DEV_FACTS_SCHEMA = {type: "OBJECT", properties: {facts: {type: "ARRAY", items: {type: "STRING"}}}, required: ["facts"]};
 const DEV_FACT_CARDS_SCHEMA = {type: "OBJECT", properties: {deckTitle: {type: "STRING", description: "Short name for these cards, 2 to 6 words"}, cards: {type: "ARRAY", items: {type: "OBJECT", properties: {
   n: {type: "INTEGER"}, front: {type: "STRING"}, back: {type: "STRING"}, hint: {type: "STRING", description: "A one-sentence nudge that helps recall the back without using its words"}}, required: ["n", "front", "back"]}}}, required: ["cards"]};
-const DEV_FACTS_SYSTEM = "You list the facts in a student's notes. Each fact is one short, complete sentence that makes sense on its own: name what it is about (never start with 'it' or 'this'). Include definitions, numbers, names, dates, causes and effects, steps, comparisons and examples. Keep the notes' order. Leave out filler such as titles, page numbers and 'in this lecture'. Use only what the notes say.";
-const DEV_FACT_CARDS_SYSTEM = "You turn facts into flashcards. For each numbered fact, write one card with the same number. front: a specific question that the fact answers, at most 15 words, that doesn't contain the answer. back: just the answer, short, in your own words. Example: fact \"Glycolysis takes place in the cytoplasm and does not need oxygen.\" gives front \"Where in the cell does glycolysis happen?\" and back \"In the cytoplasm (it doesn't need oxygen).\"";
+const DEV_FACTS_SYSTEM = "You list the facts in a student's notes. Each fact is one short, complete sentence that makes sense on its own, in the notes' own wording (their terms and phrasing as written): name what it is about (never start with 'it' or 'this'). Include definitions, numbers, names, dates, causes and effects, steps, comparisons and examples. Keep the notes' order. Leave out filler such as titles, page numbers and 'in this lecture'. Use only what the notes say.";
+const DEV_FACT_CARDS_SYSTEM = "You turn facts into flashcards. For each numbered fact, write one card with the same number. front: a specific question that the fact answers, at most 15 words, that doesn't contain the answer. back: just the answer, short, using the fact's own wording: its terms, names, numbers and phrasing exactly as written (say 'ATP', not 'fuel'; 'holds the DNA', not 'manages the cell'). Example: fact \"Glycolysis takes place in the cytoplasm and does not need oxygen.\" gives front \"Where in the cell does glycolysis happen?\" and back \"In the cytoplasm (it doesn't need oxygen).\"";
 // The facts in one part of the notes, checked against it, without repeats, spread across the part. Listed once per part and
 // shared by its cards and its quiz questions
 function aiDevFacts(x, o, cap){
@@ -1657,7 +1694,7 @@ async function aiDevFactCards(x, o, corpus){
    numbers). Then the model takes its own quiz (aiDevCheckQuiz) as before. */
 const DEV_FACT_QUIZ_SCHEMA = {type: "OBJECT", properties: {title: {type: "STRING"}, questions: {type: "ARRAY", items: {type: "OBJECT", properties: {
   n: {type: "INTEGER"}, stem: {type: "STRING"}, answer: {type: "STRING"}, wrong: {type: "ARRAY", items: {type: "STRING"}}, why: {type: "STRING"}}, required: ["n", "stem", "answer", "wrong", "why"]}}}, required: ["questions"]};
-const DEV_FACT_QUIZ_SYSTEM = "You write multiple-choice practice questions from facts. For each numbered fact, write one question with the same number. stem: a clear question that the fact answers, without giving the answer away. answer: the correct answer, short. wrong: three wrong answers that a student who hasn't studied could believe: the same kind of thing and about the same length as the answer, but clearly wrong according to the facts. why: one sentence on why the answer is right. Example: fact \"Glycolysis takes place in the cytoplasm.\" gives stem \"Where in the cell does glycolysis take place?\", answer \"The cytoplasm\", wrong [\"The mitochondrial matrix\", \"The nucleus\", \"The inner mitochondrial membrane\"], why \"Glycolysis happens in the cytoplasm, before anything enters the mitochondria.\"";
+const DEV_FACT_QUIZ_SYSTEM = "You write multiple-choice practice questions from facts. For each numbered fact, write one question with the same number. stem: a clear question that the fact answers, using the fact's own terms, without giving the answer away. answer: the correct answer, short, in the fact's own words. wrong: three wrong answers that a student who hasn't studied could believe: the same kind of thing and about the same length as the answer, but clearly wrong according to the facts. why: one sentence on why the answer is right. Example: fact \"Glycolysis takes place in the cytoplasm.\" gives stem \"Where in the cell does glycolysis take place?\", answer \"The cytoplasm\", wrong [\"The mitochondrial matrix\", \"The nucleus\", \"The inner mitochondrial membrane\"], why \"Glycolysis happens in the cytoplasm, before anything enters the mitochondria.\"";
 async function aiDevFactQuiz(x, o){
   const F = await aiDevFacts(x, o, Math.max(x.count, 1)), facts = F.facts.slice(0, Math.max(x.count, 1));
   if (!facts.length) return null;
@@ -1706,7 +1743,7 @@ async function aiCardsBySection(o){
   const live = dev && o.onStatus ? m => { const w = /writing… (\d+) words?/.exec(m); if (w) o.onStatus(`Making flashcards: ${made} card${made === 1 ? "" : "s"} so far, part ${Math.min(done + 1, n)} of ${n} (writing ${w[1]} words)`); } : undefined;
   const ask = (x, i, again) => aiRetry(() => aiCall({task: o.light ? "cards-light" : "cards", signal: o.signal, onStatus: live, maxTokens: 6000, schema: dev ? DEV_CARD_SCHEMA : CARD_SCHEMA, system: dev ? DEV_CARD_SYSTEM + DEV_CARD_EXAMPLE : o.system,
     parts: dev ? [{text: `${o.devCtx || o.ctx}\n\nNotes${SBSECT.label(x.section) ? ` (${SBSECT.label(x.section)})` : ""}:\n${x.section.text}\n\nMake exactly ${x.count} flashcard${x.count === 1 ? "" : "s"} from these notes, each about a different fact: the most important ones, spread across all of these notes.${(x.terms || []).length ? ` Key terms here (name each one on the front of a card): ${x.terms.join("; ")}.` : ""}${again ? " Your last answer had too few usable cards: give each card a real question and a complete answer." : ""}`}]
-      : [{text: `${o.ctx}\n\n${AI_PART(x, i, n)}`}].concat(aiFigParts(x), {text: `Make exactly ${x.count} flashcard${x.count === 1 ? "" : "s"} from this part only: its most important ideas, one idea per card. Other parts of the material are covered separately, so stay within this one.${aiFigAsk(x)}${again ? " Your last answer had too few usable cards: write complete cards, each restating one fact from this part in your own words." : ""}`})}));
+      : [{text: `${o.ctx}\n\n${AI_PART(x, i, n)}`}].concat(aiFigParts(x), {text: `Make exactly ${x.count} flashcard${x.count === 1 ? "" : "s"} from this part only: its most important ideas, one idea per card. Other parts of the material are covered separately, so stay within this one.${aiFigAsk(x)}${again ? " Your last answer had too few usable cards: write complete cards, each testing one fact from this part in its own wording." : ""}`})}));
   const res = await aiPool(plan, dev ? 1 : 3, async (x0, i) => {
     let unsup = 0;
     const x = fit(x0), corpus = aiCorpus([x.section.text]);
@@ -1714,7 +1751,10 @@ async function aiCardsBySection(o){
     if (dev && i === 0) tell();
     if (dev && DEV_STEPS.facts && o.facts) { const f = await aiDevFactCards(x, o, corpus).catch(e => { if (e && (e.name === "AbortError" || e.code === "aborted")) throw e; return null; });
       if (f && f.cards.length >= Math.min(2, x.count)) { done++; made += f.cards.length; if (dev) tell(); else if (o.onStatus) o.onStatus(`Making flashcards: ${done} of ${n} parts done`); f.cards.forEach(c => { c.source = c.source || x.section.title.slice(0, 60); }); if (o.onCards) try { o.onCards(f.cards); } catch (e) {} return f; } }
-    const gate = r => { const list = (r.data.cards || []).filter(c => !dev || (c && aiBasisOk(c.basis, x.section.text)) || (unsup++, false)); return aiGateCards(list, {max: x.count + 2, corpus, copy: o.copy}); };
+    // on the device each card's basis is checked against the notes first, so the word-overlap test (which marks reworded but true
+    // cards "Mostly not in your material") is left out: only a number or name that isn't in the notes earns a Check mark
+    const devCheck = c => aiBasisOk(c.front + " " + c.back, x.section.text) || !/\d|(?<=[a-z,;:] )[A-Z]/.test(c.front + " " + c.back) ? "" : (aiGroundNote(c.front + " " + c.back, corpus) || "Check this against your material");
+    const gate = r => { const list = (r.data.cards || []).filter(c => !dev || (c && aiBasisOk(c.basis, x.section.text)) || (unsup++, false)); const g0 = aiGateCards(list, {max: x.count + 2, corpus: dev ? null : corpus, copy: o.copy}); if (dev) g0.cards.forEach(c => { c.check = devCheck(c); }); return g0; };
     let r = await ask(x, i), g = gate(r);
     if (g.cards.length < Math.ceil(x.count / 2) && x.count >= 2) { try { unsup = 0; const r2 = await ask(x, i, true), g2 = gate(r2); if (g2.cards.length > g.cards.length) { r = r2; g = g2; } } catch (e) {} }
     let cards = g.cards, checked = {fixed: 0, dropped: 0};
@@ -1886,19 +1926,20 @@ async function aiDevReadSources(sources, onStatus, signal){
 /* Flashcards, quizzes and case studies from notes are what the free on-device AI does least well (about half right on the 8GB one,
    about two thirds on the 16GB one; Studyboard AI Pro about 99%). So the 8GB (and Lite) AI doesn't make them: the student is told
    why, and Pro is the way to them (a new student's free first deck, made in the cloud, still comes). The 16GB AI makes them,
-   marked as a Free AI Draft to look over, with a line that Pro makes them at about 99%. */
+   marked as made by Studyboard AI Free, to look over, with a line that Pro makes them at about 99%. */
 // (tests of the on-device pipeline: window.__SB_DEV16 has the test AI stand in for the 16GB one)
 const aiDevWeak = () => { try { if (window.__SB_TEST && window.__SB_DEV16) return false; return aiOnDevice() && typeof devTier === "function" && ["8", "lite"].includes(devTier()); } catch (e) { return false; } };
 const AI_NOTES16_MSG = "Flashcards and quizzes from your notes need Studyboard AI Pro on this computer: Studyboard AI Free 8GB gets only about half of them right.";
-const aiDraftHtml = () => `<div class="ai-draft"><span class="ai-draft-tag">Free AI Draft</span><span class="ai-draft-t"><b>Give these a quick look before you study.</b> <span>Studyboard AI Pro makes them from your notes at about 99%.</span> <button type="button" class="link-btn" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes at about 99%.">See Pro</button></span></div>`;
+// (named for the AI that made them: "Free AI Draft" read like a free sample of Pro)
+const aiDraftHtml = () => `<div class="ai-draft"><span class="ai-draft-tag">Made by Studyboard AI Free</span><span class="ai-draft-t"><b>Look these over before you study:</b> <span>the free AI gets some cards wrong. Studyboard AI Pro gets about 99 in every 100 right.</span> <button type="button" class="link-btn" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes, and gets about 99 in every 100 right.">See Pro</button></span></div>`;
 function aiNotes16Sheet(){
   openSheet(`<form class="sheet ai-n16">${head("Cards From Your Notes")}
     <div class="sheet-body">
       <p style="margin:0">Making flashcards and quizzes from notes is the hardest job for an AI. <b>Studyboard AI Free 8GB</b> gets only about half of them right, so it doesn't make them here: we'd rather you study from cards you can trust.</p>
-      <div class="ai-n16-pro"><span class="ai-draft-tag">Pro</span><span><b>Studyboard AI Pro</b> makes them from your notes, slides and readings at about 99%, on any device.</span></div>
+      <div class="ai-n16-pro"><span class="ai-draft-tag">Pro</span><span><b>Studyboard AI Pro</b> makes them from your notes, slides and readings, and gets about 99 in every 100 right, on any device.</span></div>
       <p class="mini" style="margin:0">Studyboard AI Free still helps with your planner and quick questions, and you can always make a deck yourself or quiz yourself from one you have.</p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes at about 99%.">See Pro</button></div>
+    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes, and gets about 99 in every 100 right.">See Pro</button></div>
   </form>`);
 }
 async function aiMakeStudySet(opts, onStatus){
@@ -1907,7 +1948,7 @@ async function aiMakeStudySet(opts, onStatus){
   if (aiDevWeak() && (cards || quiz || cases) && !(cards && opts.first && typeof aiFirstDeckOk === "function" && aiFirstDeckOk())) throw Object.assign(aiErr("needs-pro", AI_NOTES16_MSG), {notes16: true});
   const readNotes = aiOnDevice() ? await aiDevReadSources(sources, onStatus, signal) : [];
   const diff = difficulty === "easier" ? "Keep it approachable: core facts and main ideas." : difficulty === "harder" ? "Make it challenging: application, analysis and tricky distinctions." : "Mix easier recall with harder application.";
-  const ctx = `Course: ${courseName || "not given"}. Student's style and instructions (follow them exactly; if they name an exam or describe a professor's format, match its structure and difficulty with new questions in your own words, never copying or closely imitating its actual questions; where they conflict with your defaults, they win): ${style || "Clear, exam-focused study material."} Difficulty: ${diff}`;
+  const ctx = `Course: ${courseName || "not given"}. Student's style and instructions (follow them exactly; if they name an exam or describe a professor's format, match its structure and difficulty, using the material's own wording; where they conflict with your defaults, they win): ${style || "Clear, exam-focused study material."} Difficulty: ${diff}`;
   // the AI on this device gets only what changes its cards: the course, and the student's own style and difficulty if they set them
   const devCtx = `Course: ${courseName || "not given"}.${style && style !== "Clear, exam-focused study material." ? ` The student asked for: ${String(style).slice(0, 400)}` : ""}${difficulty === "easier" ? " Keep it approachable." : difficulty === "harder" ? " Make it challenging: include how and why, not only what." : ""}`;
   const parts = sources.map(s => s.part);
@@ -2617,6 +2658,12 @@ const AI_LEVELS = [
   {id: "8", name: "Studyboard AI Free 8GB", where: "Free, runs on your laptop. Needs 8 GB of memory or more.", pct: 60, cats: [69, 49, 84, 63, 61, 34]},
   {id: "16", name: "Studyboard AI Free 16GB", where: "Free, runs on your laptop. Needs 16 GB of memory or more.", pct: 75, cats: [77, 66, 96, 72, 72, 66]},
   {id: "pro", name: "Studyboard AI Pro", where: "With Pro, on any device. Runs on Claude in the cloud.", pct: 99, cats: [100, 100, 100, 100, 100, 98]}];
+/* Phones (and the iPhone and iPad app) don't run the laptop models: their one free level is Apple Intelligence, the on-device model
+   behind Siri, in the Studyboard app. It sits between the laptop ones (~65%); it hasn't been through the chat test by kind of
+   question yet, so it has no cats */
+const AI_LEVEL_PHONE = {id: "free", name: "Studyboard AI Free", pct: 65};
+const aiOnPhone = () => (typeof DEVAI !== "undefined" && DEVAI.kind === "apple") || (typeof devPhone === "function" && devPhone());
+const aiLevels = () => aiOnPhone() ? [Object.assign({}, AI_LEVEL_PHONE, {where: typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "Free, runs on your phone with Apple Intelligence, the AI behind Siri." : "Free in the Studyboard iPhone app, with Apple Intelligence, the AI behind Siri."}), AI_LEVELS[2]] : AI_LEVELS;
 // the 8GB level's model on this browser: Chrome's or Edge's own built-in AI, otherwise Google's Gemma 4 E2B
 function aiLevel8Model(){
   const ua = navigator.userAgent || "", edge = typeof devBrowser === "function" && devBrowser() === "Edge";
@@ -2629,7 +2676,7 @@ function aiLevel8Model(){
 // marked as what they used
 function aiTiersCard(o){
   o = o || {};
-  const c = aiCfg(), now = o.trial ? (o.mine ? "pro" : "") : c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
+  const c = aiCfg(), now = o.trial ? (o.mine ? "pro" : "") : c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "free" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
   const fact = (h, t) => `<div class="ai-tier-fact"><b>${h}</b><span>${t}</span></div>`;
   const PRIVATE = fact("Private", "It runs entirely on your laptop. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.");
   const hasPro = (typeof aiProAvail === "function" && aiProAvail()) || (typeof aiProUser === "function" && aiProUser());
@@ -2639,6 +2686,10 @@ function aiTiersCard(o){
     const cats = t.cats && t.cats.length === AI_CATS.length ? `<div class="ai-tier-cats">${AI_CATS.map((n, i) => `<div class="ai-tier-cat"><span>${n}</span><span class="ai-tier-bar sm" role="img" aria-label="${t.cats[i]}%"><i style="width:${t.cats[i]}%"></i></span><b>${t.cats[i]}%</b></div>`).join("")}</div>`
       : `<span class="ai-tier-soon">Results for each kind of question are coming soon.</span>`;
     const byCat = `<div class="ai-tier-fact"><b>By Kind of Question</b>${cats}<span class="ai-tier-src">${esc(AI_TEST_NOTE)}</span></div>`;
+    if (t.id === "free") return (naFree ? fact("On This Device", esc(typeof devAppleWhy === "function" && devAppleWhy() || "It runs in the Studyboard app on an iPhone with Apple Intelligence.") + " Studyboard AI Pro works on any device.") : "")
+      + fact("Model", "Apple Intelligence, the on-device AI behind Siri. It's built into the iPhone, so there's nothing to download.")
+      + fact("Private", "It runs entirely on your phone. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.")
+      + (naFree && typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "" : fact("Setup", "Turn on Apple Intelligence in the iPhone's Settings, under Apple Intelligence &amp; Siri. It needs an iPhone 15 Pro or newer on iOS 26 or later.")) + byCat;
     if (t.id === "8") return fact("Model", `${esc(aiLevel8Model())}. Chrome uses its built-in AI, Edge uses its own, and other browsers use Google's Gemma 4 E2B.`) + PRIVATE
       + fact("Setup", "Nothing to set up in Chrome or Edge, which download their own AI. Gemma 4 E2B is a one-time download of about 2.8 GB, then it also works offline.") + byCat;
     if (t.id === "16") return (na16 ? fact("On This Device", esc(DEVAI.e4bNoWhy || "This device can't run it.") + (DEVAI.e4bNoKind === "mobile" ? " Studyboard AI Pro works on any device." : " The 8GB AI may run here instead, and Studyboard AI Pro works on any device.")) : "") + fact("Model", "Google's Gemma 4 E4B, a stronger model for laptops with more memory.") + PRIVATE
@@ -2652,15 +2703,17 @@ function aiTiersCard(o){
   // the 16GB AI on a device that certainly can't run it (01-ai-device.js e4bCantHere: never guessed, so a computer that could run it
   // is never marked); the reason goes in its details
   const na16 = typeof DEVAI !== "undefined" && DEVAI.e4bNo === true && now !== "16";
+  // the phone's free level when Apple Intelligence can't run here (a phone's browser, or it's off or unsupported on this iPhone)
+  const naFree = now !== "free" && !(typeof DEVAI !== "undefined" && DEVAI.kind === "apple" && ["available", "downloading"].includes(DEVAI.status));
   const hid = o.trial ? "aiTiersEndH" : "aiTiersH";
   return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">How Much Each AI Can Answer</p>
-    ${AI_LEVELS.map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "16" && na16) || t.id === now ? `<span class="ai-tier-tags">${t.id === "16" && na16 ? `<span class="ai-tier-na">Unavailable on Your Device</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}<span class="ai-tier-pct">~${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "16" && na16) || (t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${(t.id === "16" && na16) || (t.id === "free" && naFree) ? `<span class="ai-tier-na">${t.id === "free" && !(typeof DEVAI !== "undefined" && DEVAI.kind === "apple") ? "In the iPhone App" : "Unavailable on Your Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}<span class="ai-tier-pct">~${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
       <div class="ai-tier-bar" role="img" aria-label="About ${t.pct}% of common student questions"><i style="width:${t.pct}%"></i></div><span class="mini ai-tier-where">${t.where}</span></summary>
       <div class="ai-tier-more">${more(t)}</div></details>`).join("")}
     <p class="mini ai-tiers-foot">Share of common student questions each one answers correctly. Tap one for more.</p></div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('[data-act="ai-level-pro"]'); if (!b || typeof PLAN === "undefined" || !PLAN || !PLAN.openSheetPick) return;
-  e.preventDefault(); const d = b.closest("dialog"); try { if (d) d.close(); } catch (x) {} PLAN.openSheetPick("Studyboard AI Pro answers 99% of common student questions, on any device."); });
+  e.preventDefault(); const d = b.closest("dialog"); try { if (d) d.close(); } catch (x) {} PLAN.openSheetPick("Studyboard AI Pro gets about 99 in every 100 common student questions right, on any device."); });
 function aiRow(){
   const on = aiReady(), c = aiCfg();
   if (on && c.provider === "anthropic" && c.model === "studyboard") { const v = ownView(); return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${aiProUser() ? "On, using Studyboard AI Pro with your own key, matched to each job." : "On, using your Claude key in Studyboard AI Pro Mode: Claude Haiku 5.5, matched to each job."}${v.usedPct ? ` ${v.usedPct}% of the limit used over the last 7 days.` : ""}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " During your free weeks, Today's Plan uses Studyboard's own planning, so all of your free AI is kept for what you ask. Automatic AI starts with Pro." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`; }
@@ -2742,8 +2795,8 @@ function aiSetupSheet(fromFeature, opts){
         <div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small primary" data-act="web-ai-get">Download Free AI</button><span class="mini" id="webAiMsg" aria-live="polite"></span></div></div>` : ""}
       ${!pro && DEVAI.kind === "chrome" && DEVAI.why && !devNoneShow() ? `<p class="mini ai-device-why" style="margin:0">${esc(keyTxt(devWhyText()))}</p>` : ""}
       ${!pro && c.provider !== "device" && !c.key && devNoneShow() ? `<p class="mini ai-device-why" style="margin:0">${esc(keyTxt(devNoneText()))}</p>` : ""}
-      ${!pro && c.provider !== "device" && DEVAI.kind === "apple" && DEVAI.reason === "notEnabled" ? `<p class="mini ai-device-off" style="margin:0"><b>Free AI with no setup:</b> turn on Apple Intelligence in the iPhone's Settings, and Studyboard can use it right on your phone, with nothing sent anywhere.</p>` : ""}
-      ${!pro && !gemOk && c.provider !== "device" && !(DEVAI.e4b && DEVAI.e4b !== "") ? `<p class="mini" style="margin:0">Studyboard's free AI runs on your own computer where it can (Chrome's built-in AI or Google's Gemma). Studyboard AI Pro comes with Pro and works everywhere.</p>` : ""}
+      ${!pro && c.provider !== "device" && DEVAI.kind === "apple" && devAppleWhy() ? `<p class="mini ai-device-off" style="margin:0"><b>Free AI with no setup:</b> ${esc(devAppleWhy())}</p>` : ""}
+      ${!pro && !gemOk && c.provider !== "device" && !(DEVAI.e4b && DEVAI.e4b !== "") && !aiOnPhone() ? `<p class="mini" style="margin:0">Studyboard's free AI runs on your own computer where it can (Chrome's built-in AI or Google's Gemma). Studyboard AI Pro comes with Pro and works everywhere.</p>` : ""}
       ${!pro && !gemOk && !inPreview() && !(typeof sbUser !== "undefined" && sbUser) ? `<div class="ai-disclaimer ai-signin" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><p class="mini" style="margin:0;flex:1;min-width:12rem"><b>Want AI with a free key?</b> Sign in to your free Studyboard account first. Free keys are for students 18 and older, and your account is how Studyboard checks.</p><button type="button" class="btn small primary" data-act="${SB_HOSTED ? "sb-signin" : "sb-connect"}">${SB_HOSTED ? "Sign In" : "Set Up Sync"}</button></div>` : ""}
       ${pro || !gemOk ? "" : `<details class="ai-gem-adv" ${c.keys.gemini || c.provider !== "device" ? "open" : ""}><summary>Use Your Own Gemini API Key (Advanced)</summary><div class="ai-paid-body">
       <p class="mini ai-disclaimer ai-gem-18" style="margin:0"><b>You must be 18 or older to use a Gemini API key.</b> It's your own agreement with Google, under the <a href="${GEMINI_TERMS}" target="_blank" rel="noopener noreferrer">Gemini API Terms of Service</a>, and what you send goes to Google.</p>
