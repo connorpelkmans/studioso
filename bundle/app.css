@@ -9187,7 +9187,7 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
   nav.tabs .in [data-tab="companion"]{position:relative;overflow:visible;justify-content:flex-end;font-size:0!important;line-height:0!important}
   html[data-ts] nav.tabs .in [data-tab="companion"]{font-size:0!important;line-height:0!important}
   nav.tabs .in [data-tab="companion"]::after{content:"";position:absolute;left:50%;top:-16px;width:56px;height:56px;margin-left:-28px;border-radius:50%;background:color-mix(in srgb,var(--accent-band,var(--accent)) 14%,#fff);box-shadow:0 0 0 3px var(--accent-band,var(--accent)),0 0 0 6px color-mix(in srgb,var(--spine-bg,var(--spine)) 94%,transparent),0 8px 18px rgba(8,20,50,.28);z-index:-1;pointer-events:none}
-  nav.tabs .in [data-tab="companion"] svg{position:absolute;left:50%;top:-3px;margin-left:-14px;width:28px;height:28px;color:var(--accent)}
+  nav.tabs .in [data-tab="companion"] svg{position:absolute;left:50%;top:0;margin-left:-14px;width:28px;height:28px;color:var(--accent)}
   nav.tabs .in [data-tab="companion"][aria-current="page"]{background:transparent}
   nav.tabs,nav.tabs *{-webkit-tap-highlight-color:transparent}
   /* the tabs either side of the seat (.ph-nl / .ph-nr, set by 101-phone-v2.js arrangeBar, whichever tabs those are) */
