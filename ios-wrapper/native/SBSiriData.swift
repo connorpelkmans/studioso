@@ -296,10 +296,13 @@ enum SBSay {
         return " That's from when you last opened \(name), \(days) day\(days == 1 ? "" : "s") ago."
     }
 
-    // The app's name in what Siri says and shows: written "Studyboard", as the brand is. (Siri's voice may say "stewdyboard";
-    // "Study Board" and a zero-width space were tried, and the app's name stays as written by choice.) Siri's own phrases use
-    // CFBundleSpokenName and INAlternativeAppNames in Info.plist.
-    static let name = "Studyboard"
+    // The app's name in what Siri says. Siri's voice reads "Studyboard" as one unknown word ("stewdyboard"). A zero-width space
+    // between the two words didn't fix it on a device: it isn't whitespace to the voice, which drops it and reads one word again.
+    // A hair space (U+200A) is real whitespace, so the voice hears "study" and "board", and on screen it's about a pixel wide,
+    // so the name still reads as Studyboard. If a device test shows Siri still says it wrong, change this one line to
+    // "Study board". Siri's own phrases ("Studyboard hasn't added support…") use CFBundleSpokenName and INAlternativeAppNames
+    // in Info.plist instead.
+    static let name = "Study\u{200A}board"
 
     // Any "Studyboard" in a reply (the server's "Added to Studyboard: …", or the model's answer), as Siri should say it
     static func spoken(_ s: String) -> String { s.replacingOccurrences(of: "Studyboard", with: name) }
