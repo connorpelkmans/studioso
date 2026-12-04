@@ -4,7 +4,7 @@ const fs = require("fs"), path = require("path"), assert = require("assert");
 const src = require("../scripts/app-files").source();
 const a = src.indexOf("/* SIRI-START"), b = src.indexOf("/* SIRI-PURE-END */");
 assert.ok(a > 0 && b > a && src.indexOf("/* SIRI-END */") > b, "markers present");
-const {siriSnapshot, siriUpdated} = new Function(src.slice(a, b) + "; return {siriSnapshot, siriUpdated};")();
+const {siriSnapshot, siriUpdated, siriLibrary, siriChunks, SIRI_LIB_CHARS} = new Function(src.slice(a, b) + "; return {siriSnapshot, siriUpdated, siriLibrary, siriChunks, SIRI_LIB_CHARS};")();
 let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok -", name); };
 
 const courses = [{id: "c1", name: "Biology", code: "BIO 101", room: "Room 204", instructor: "Dr. Ana Ruiz", office: "Tue 2–3 PM · Room 5", credits: 4,
@@ -22,6 +22,8 @@ const base = over => Object.assign({now: 1762300000000, today: "2026-11-03", gra
   gradeItems: [{id: "t2", pct: 90, mark: "45/50", letter: "A-"}],
   courseGrade: c => c.id === "c2" ? {pct: 90, letter: "A-", marked: 25} : null,
   timesText: c => c.id === "c1" ? "Mon, Wed · 10–10:50 AM" : "",
+  events: [{id: "e1", title: "Study group", courseId: "c1", label: "Meeting", date: "2026-11-06", start: "19:00", end: "20:30", allDay: false, where: "Library room 3", notes: "Bring chapter 4 questions"},
+    {id: "e2", title: "Career fair", courseId: "", date: "2026-11-10", allDay: true, where: "Gym"}, {id: "e3", title: "", date: "2026-11-10"}],
   classes: [{courseId: "c1", kind: "Lecture", date: "2026-11-05", start: "10:00", end: "10:50", where: "Room 204"}, {courseId: "c1", kind: "Lab", date: "2026-11-04", start: "14:00", end: "16:00", where: ""}, {courseId: "c3", kind: "Lecture", date: "2026-11-04", start: "09:00", end: "10:00"}, {courseId: "c1", date: "bad", start: "1", end: "2"}]
 }, over || {});
 
@@ -51,6 +53,11 @@ t("archived courses, and classes of unknown courses or with bad times, are dropp
 t("text is cleaned: no tags or control characters; a course that's gone is blank", () => {
   const x = siriSnapshot(base()).tasks.find(y => y.id === "t7");
   assert.strictEqual(x.title, "No date b x /b"); assert.strictEqual(x.course, ""); assert.strictEqual(x.due, ""); assert.strictEqual(x.time, "");
+});
+t("where a course stands goes in only with grades on", () => {
+  const st = c => c.id === "c1" ? "BIO 101: current 84% (B). For each letter, on the remaining 40%: A (90%): needs 99% on the rest" : "";
+  assert.ok(/needs 99%/.test(siriSnapshot(base({standing: st})).courses[0].standing));
+  assert.ok(!("standing" in siriSnapshot(base({standing: st, grades: false})).courses[0]));
 });
 t("a throwing grade or times helper doesn't break the copy", () => {
   const s = siriSnapshot(base({courseGrade: () => { throw new Error("x"); }, timesText: () => { throw new Error("y"); }}));
@@ -114,6 +121,63 @@ t("course details from the school: teacher, teaching team with school emails, of
   assert.ok(!("instructor" in c2) && !("staff" in c2) && !("office" in c2) && !("credits" in c2), "nothing made up for a course without them");
   const many = siriSnapshot(base({courses: [{id: "c9", name: "Big", bb: {staff: Array.from({length: 20}, (_, i) => ({name: "Person " + i, role: "TA"}))}}]})).courses[0];
   assert.strictEqual(many.staff.length, 6, "at most 6 people per course");
+});
+t("calendar events go in the copy with where they are and their notes", () => {
+  const s = siriSnapshot(base());
+  assert.deepStrictEqual(s.events, [{id: "e1", title: "Study group", course: "c1", kind: "Meeting", date: "2026-11-06", start: "19:00", end: "20:30", where: "Library room 3", notes: "Bring chapter 4 questions"},
+    {id: "e2", title: "Career fair", course: "", kind: "", date: "2026-11-10", start: "", end: "", where: "Gym"}]);
+  assert.ok(!("events" in siriSnapshot(base({events: []}))), "none: no key (older copies have none either)");
+});
+const libBase = over => Object.assign({now: 1762300000000, grades: true, courses: [{id: "c1", name: "Biology", code: "BIO 101"}, {id: "c9", name: "Old Course", archived: true}],
+  tasks: [{id: "t1", title: "Lab report", courseId: "c1", type: "Assignment", due: "2026-11-06", time: "17:00", status: "todo", notes: "Use the template", checklist: [{text: "Graph", done: true}, {text: "Discussion"}]},
+    {id: "t2", title: "Midterm", courseId: "c1", type: "Exam", due: "2026-10-01", status: "done"}, {id: "t3", title: "Step", breakdownOf: "t1"}],
+  gradeItems: [{id: "t2", pct: 88, mark: "44/50", letter: "B+"}],
+  fbText: (t, marks) => t.id === "t2" ? (marks ? "Mark: 44 / 50. " : "") + "Comment from Dr. Ruiz: Great work on question 3." : "",
+  notes: [{id: "n1", text: "# Mitosis\nCells divide in prophase, metaphase, anaphase and telophase.", courseId: "c1"}, {id: "n2", text: "Whiteboard 1", board: true, typed: "Krebs cycle makes NADH", courseId: "c1"}, {id: "n3", text: ""}],
+  events: [{id: "e1", title: "Study group", courseId: "c1", label: "Meeting", date: "2026-11-06", start: "19:00", end: "20:30", where: "Library room 3", notes: "Bring chapter 4"}, {id: "e4", title: "Yoga", date: "2026-11-02", start: "07:00", end: "08:00", repeat: {days: ["mon", "wed"], until: "2026-12-20"}}],
+  files: [{id: "f1", name: "Lecture 5.pdf", courseId: "c1", desc: "Cell cycle slides", summary: {overview: "The cell cycle", keyPoints: ["G1, S, G2, M"], keyTerms: [{term: "Cyclin", definition: "a regulator protein"}]}, updated: 5}, {id: "f2", name: "Old.pdf", courseId: "c9", updated: 9}, {id: "f3", name: "Site", kind: "link", url: "https://khanacademy.org/x"}],
+  chunks: [{fid: "f1", label: "Page", page: 3, part: 1, text: "Checkpoints stop the cycle when DNA is damaged."}, {fid: "f2", label: "Page", page: 1, part: 1, text: "Old text"}, {fid: "gone", page: 1, part: 1, text: "orphan"}],
+  lectures: [{fid: "f1", part: 2, text: "Today we talk about cyclins."}],
+  decks: [{id: "d1", name: "Bio terms", courseId: "c1", cards: [{id: "k1", front: "Cyclin?", back: "A protein"}]}],
+  lms: [{site: "Canvas", news: [{courseId: "c1", title: "Lab moved", text: "Thursday's lab is in room 12.", date: "2026-11-01T10:00:00Z"}], syl: [{courseId: "c1", text: "Late work loses 10% a day."}]}],
+  courseLabel: c => c.code || c.name, daysLabel: d => d.join("/")}, over || {});
+t("the library: notes, whiteboards, events, tasks with the school's feedback, announcements, syllabi, files, cards, file pages, lectures", () => {
+  const L = siriLibrary(libBase()), by = k => L.docs.filter(d => d.k === k);
+  assert.strictEqual(L.v, 1); assert.strictEqual(L.grades, true);
+  assert.deepStrictEqual(L.docs.map(d => d.k), ["note", "board", "event", "event", "task", "task", "news", "syllabus", "file", "file", "file", "card", "page", "page", "lecture"], "kinds in order, archived course last in its kind; empty notes, steps and orphan pages left out");
+  assert.strictEqual(by("note")[0].t, "Mitosis"); assert.ok(/prophase/.test(by("note")[0].x) && by("note")[0].s === "Note in BIO 101");
+  assert.ok(by("board")[0].x === "Krebs cycle makes NADH" && by("board")[0].t === "Whiteboard 1");
+  const ev = by("event")[0]; assert.ok(/When: 2026-11-06, 19:00 to 20:30/.test(ev.x) && /Where: Library room 3/.test(ev.x) && /Notes: Bring chapter 4/.test(ev.x) && ev.d === "2026-11-06" && ev.c === "c1");
+  assert.ok(/Every mon\/wed from 2026-11-02 until 2026-12-20, 07:00 to 08:00/.test(by("event")[1].x) && !by("event")[1].d, "a repeating event says when it repeats");
+  const lab = by("task").find(d => d.id === "t1"), mid = by("task").find(d => d.id === "t2");
+  assert.ok(/Due: 2026-11-06 17:00/.test(lab.x) && /Steps: \[done\] Graph; Discussion/.test(lab.x) && /Notes: Use the template/.test(lab.x));
+  assert.ok(/Mark: 44\/50 \(88%, B\+\)/.test(mid.x) && /Comment from Dr. Ruiz: Great work/.test(mid.x), "the mark and the teacher's comment");
+  assert.ok(by("news")[0].d === "2026-11-01" && /room 12/.test(by("news")[0].x) && /on Canvas/.test(by("news")[0].s));
+  assert.ok(/10% a day/.test(by("syllabus")[0].x) && by("syllabus")[0].t === "BIO 101 syllabus");
+  const f1 = by("file").find(d => d.id === "f1"); assert.ok(/Cyclin: a regulator protein/.test(f1.x) && /About: Cell cycle slides/.test(f1.x));
+  assert.ok(/khanacademy\.org/.test(by("file").find(d => d.id === "f3").x));
+  assert.strictEqual(by("page")[0].s, "Lecture 5.pdf, page 3", "a file page says which page");
+  assert.strictEqual(by("page")[1].id, "f2:1:1", "the archived course's file after the active one's");
+  assert.ok(/Q: Cyclin\?\nA: A protein/.test(by("card")[0].x));
+  assert.ok(by("lecture")[0].s.includes("part 2"));
+});
+t("the library leaves out marks and scores when grades are off", () => {
+  const L = siriLibrary(libBase({grades: false})), j = JSON.stringify(L);
+  assert.ok(!/44\/50|88%|Mark:/.test(j), "no marks"); assert.ok(/Great work/.test(j), "the teacher's comment is still there");
+});
+t("the library stays under its size, most useful kinds first", () => {
+  const big = "word ".repeat(300), chunks = Array.from({length: 20000}, (_, k) => ({fid: "f1", label: "Page", page: k + 1, part: 1, text: big}));
+  const L = siriLibrary(libBase({chunks}));
+  const size = L.docs.reduce((a, d) => a + d.x.length + (d.t || "").length + (d.s || "").length + 40, 0);
+  assert.ok(size <= SIRI_LIB_CHARS, "within the budget: " + size);
+  assert.strictEqual(L.docs.filter(d => d.k === "page" && d.id.startsWith("f1:")).length, 160, "at most 160 passages from one file");
+  assert.ok(L.docs.some(d => d.k === "lecture") && L.docs.some(d => d.k === "note"), "a big file doesn't push out the rest");
+  const long = siriLibrary(libBase({notes: [{id: "n9", text: "Sentence about cells. ".repeat(400)}]})).docs.filter(d => d.k === "note");
+  assert.ok(long.length > 3 && long.every(d => d.x.length <= 1600) && long[1].id === "n9#1" && /part 2/.test(long[1].s), "a long note is split into passages");
+});
+t("passages are cut at sentences", () => {
+  const p = siriChunks("One sentence here. ".repeat(200), 300);
+  assert.ok(p.length > 5 && p.every(x => x.length <= 300 && /\.$/.test(x)), p[0]);
 });
 t("SBSiriData.swift decodes the same keys", () => {
   const sw = fs.readFileSync(path.join(__dirname, "..", "ios-wrapper", "native", "SBSiriData.swift"), "utf8");

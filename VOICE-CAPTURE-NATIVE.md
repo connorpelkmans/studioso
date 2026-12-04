@@ -59,7 +59,7 @@ Studyboard doesn't use sections, place reminders, repeats or images, but they ha
 | What's due | `WhatsDueIntent` (today / tomorrow / this week / overdue) | "What's due this week in Studyboard", "What's due in Studyboard" |
 | Due date | `AssignmentDueIntent` | "When is <assignment> due in Studyboard", "When is an assignment due in Studyboard" |
 | Assignment mark | `AssignmentGradeIntent` (unlock first) | No phrase since its slot went to Ask Studyboard; in the Shortcuts app, and Ask Studyboard answers it |
-| Anything else about your work | `AskStudyboardIntent` (`StudyboardAskAI.swift`, unlock first, needs Apple Intelligence) | "Ask Studyboard", then the question |
+| Anything else about your work | `AskStudyboardIntent` (`StudyboardAskAI.swift` and `StudyboardAskSearch.swift`, unlock first; best with Apple Intelligence) | "Ask Studyboard", then the question: what's due or on a day, a mark, what a note, file, slide or syllabus says, an event's details, a teacher's feedback, an announcement |
 | Course grade | `CourseGradeIntent` (unlock first) | "What's my grade in <course> in Studyboard" |
 | Course info | `ClassTimeIntent` | "When is <course> in Studyboard", "Where is <course> in Studyboard"; for every course: "Who are my teachers / TAs in Studyboard", "What are my teachers' emails / office hours / rooms / credits in Studyboard" (Apple allows one blank per phrase, so one course's teacher is Ask Studyboard's, or the Shortcuts app's, where both can be picked) |
 | Next class | `NextClassIntent` | "What's my next class in Studyboard" |

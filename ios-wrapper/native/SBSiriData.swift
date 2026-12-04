@@ -14,6 +14,25 @@ struct SBSnapshot: Codable {
     // Today's Plan (only for the day it was made) and your focus timer length; missing in copies from older app versions
     var plan: SBSnapPlan?
     var focus: Int?
+    // calendar events (not classes), two weeks back to four months ahead; missing in copies from older app versions
+    var events: [SBSnapEvent]?
+}
+
+struct SBSnapEvent: Codable {
+    var id: String
+    var title: String
+    var course: String
+    var kind: String?
+    var date: String
+    var start: String
+    var end: String
+    var place: String?
+    var notes: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, course, kind, date, start, end, notes
+        case place = "where"
+    }
 }
 
 struct SBSnapPlan: Codable {
@@ -68,6 +87,8 @@ struct SBSnapCourse: Codable {
     var office: String?
     var credits: Double?
     var staff: [SBSnapStaff]?
+    // the grade calculator's working (grades on only): pass mark, goal, what's needed on the rest for each letter
+    var standing: String?
 }
 
 // one of a course's teaching team, from the school: name, "Instructor" or "TA", school email
@@ -96,15 +117,16 @@ enum SBSiriStore {
     static let maxBytes = 1_500_000
 
     // In the App Group container (so a widget could read it later), else the app's own Application Support folder
-    static var fileURL: URL? {
+    static func url(for name: String) -> URL? {
         let fm = FileManager.default
         if let g = fm.containerURL(forSecurityApplicationGroupIdentifier: SBCaptureConfig.appGroupID) {
-            return g.appendingPathComponent(fileName)
+            return g.appendingPathComponent(name)
         }
         guard let dir = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent(fileName)
+        return dir.appendingPathComponent(name)
     }
+    static var fileURL: URL? { url(for: fileName) }
 
     // Only a copy that decodes is kept. Readable after the first unlock since boot (Siri on a locked phone), never backed up
     @discardableResult
@@ -131,6 +153,7 @@ enum SBSiriStore {
         guard let url = fileURL else { return }
         try? FileManager.default.removeItem(at: url)
         SBSiriUpdates.removeAll()
+        SBLibraryStore.clear()
     }
 
     // A change Siri made shows in Siri's next answer straight away (the app makes the real change when it opens)

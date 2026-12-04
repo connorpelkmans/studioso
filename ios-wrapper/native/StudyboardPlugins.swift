@@ -1,6 +1,7 @@
 // UNTESTED: written without compiler access
 import Foundation
 import Capacitor
+import UIKit
 
 @objc(StudyboardCaptureTokenPlugin)
 public class StudyboardCaptureTokenPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -37,6 +38,7 @@ public class StudyboardSiriDataPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "StudyboardSiriData"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveLibrary", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "drainUpdates", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ackUpdates", returnType: CAPPluginReturnPromise)
@@ -68,6 +70,22 @@ public class StudyboardSiriDataPlugin: CAPPlugin, CAPBridgedPlugin {
         guard let json = call.getString("json"), let data = json.data(using: .utf8), SBSiriStore.save(data) else { return call.reject("invalid") }
         scheduleReindex()
         call.resolve()
+    }
+
+    // The library Ask Studyboard searches (StudyboardAskSearch.swift); then its passages' meaning vectors, in the background (with
+    // the short extra time iOS gives an app going to the background; what isn't done is done after the next save)
+    @objc func saveLibrary(_ call: CAPPluginCall) {
+        guard let json = call.getString("json"), let data = json.data(using: .utf8), SBLibraryStore.save(data) else { return call.reject("invalid") }
+        call.resolve()
+        DispatchQueue.main.async {
+            var bg = UIBackgroundTaskIdentifier.invalid
+            bg = UIApplication.shared.beginBackgroundTask(withName: "studyboard.siri.embed") {
+                if bg != .invalid { UIApplication.shared.endBackgroundTask(bg); bg = .invalid }
+            }
+            SBEmbed.update(deadline: Date().addingTimeInterval(120)) {
+                DispatchQueue.main.async { if bg != .invalid { UIApplication.shared.endBackgroundTask(bg); bg = .invalid } }
+            }
+        }
     }
 
     @objc func clear(_ call: CAPPluginCall) {

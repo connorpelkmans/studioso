@@ -192,6 +192,25 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
   then asks "What do you want to know?" (a question can't be part of a phrase). It took Assignment Grade's App Shortcut slot (Apple
   allows 10); Assignment Grade is still in the Shortcuts app, and Ask Studyboard answers "what did I get on…" too. Below iOS 26 or
   without Apple Intelligence it says what it needs. Add it to the App target with the other Siri files: `StudyboardShortcuts.swift` doesn't build without it.
+* **What Ask Studyboard can search, `native/StudyboardAskSearch.swift`:** besides tasks, classes and grades, the app writes a second
+  file for Siri, the library (`siriLibrary` in `src/js/96-siri.js`, up to 3.5 million characters, in the app's own container, deleted on
+  sign-out): notes and whiteboards, calendar events with where they are and their notes, each task's details with what the school site
+  says (submitted, late, missing, the mark, the teacher's comments, the rubric), announcements, syllabi, each file's summary and key
+  terms, the text read from inside files page by page (PDF pages, slides, Word and text files), lecture transcripts and flashcards. It's
+  built from what the app's search has already read (`SBSEARCH.siriFiles` in `30-search.js`), so the first copy may not have every
+  file yet; the app starts reading the rest and the next copy has them. When grades are off for Siri, marks and scores are left out.
+  * Siri searches it on the phone two ways at once: by keyword (BM25, with light stemming and school abbreviations) and by meaning, with
+    Apple's built-in sentence embeddings (`NLEmbedding`, iOS 14+, no download, no Apple Intelligence needed). The passages' vectors are
+    worked out in the background each time the app saves the library (`SBEmbed.update`, a file beside it), so a question only embeds
+    itself. The best passages, each with where it's from, go to the on-device model with the rest of the student's data, and the model
+    says where an answer came from ("your Lecture 5 slides say...").
+  * It also works out what a question is about: the days it names (Apple's `NSDataDetector` reads "Friday", "Dec 5", "tomorrow", plus
+    "this week", "next week", "the weekend"), grades, what's due, the courses it names. Those come first in what the model reads.
+  * Without Apple Intelligence (or below iOS 26) it still answers from the student's own things: the days asked about read out, or the
+    passage that matches best with its one or two most relevant sentences ("Here's what I found in Lecture 5.pdf, page 3: ...").
+  * Checks on a device: ask about a note's content, a word only in a PDF's text, an event's location, a teacher's comment, the syllabus's
+    late policy, "what's on Friday", "what did I get on the midterm"; turn Siri grades off and ask for a mark; turn Apple Intelligence off
+    and ask about a note; ask right after installing (no vectors yet: keyword search still answers).
 * **How Siri says the name:** Siri's voice can read "Studyboard" as one unknown word ("stewdyboard"). Two fixes:
   * Siri's own phrases ("Studyboard hasn't added support…"): Info.plist gets `CFBundleSpokenName` = "Study board" and an
     `INAlternativeAppNames` entry ("Study Board", hint "study board"), from `Info.plist.additions.plist` (Apple's Technical Q&A

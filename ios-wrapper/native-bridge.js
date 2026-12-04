@@ -255,6 +255,13 @@
       if (!D || !snap || snap.v !== 1 || json.length > 1500000) return Promise.resolve(false);
       return D.save({ json: json }).then(function () { return true; }, function () { return false; });
     },
+    // the library Ask Studyboard searches (siriLibrary in src/js/96-siri.js): notes, events, feedback, file text...; up to 8 MB
+    saveLibrary: function (lib) {
+      var D = plugin("StudyboardSiriData"), json;
+      try { json = JSON.stringify(lib); } catch (e) { return Promise.resolve(false); }
+      if (!D || !lib || lib.v !== 1 || json.length > 8000000) return Promise.resolve(false);
+      return D.saveLibrary({ json: json }).then(function () { return true; }, function () { return false; });
+    },
     clear: function () {
       var D = plugin("StudyboardSiriData");
       if (!D) return Promise.resolve(false);
