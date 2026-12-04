@@ -124682,8 +124682,10 @@ window.SBMOMENT = {rowBtn, classBtn, used, T: {MOMENTS, classNow}};
 
 const css = document.createElement("style");
 css.textContent = `.pmo-card{border-left:4px solid var(--c,var(--accent))}
-.dtl-act{grid-column:1/-1;justify-self:start;max-width:100%;display:inline-flex;align-items:center;gap:5px;margin-top:3px;min-height:30px;padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 .78rem/1 var(--display);cursor:pointer;white-space:nowrap}
-.dtl-act i{width:8px;height:8px;border-radius:50%;background:#E5484D;flex:none}
+.dtl-act{grid-column:1/-1;justify-self:start;max-width:100%;display:inline-flex;align-items:center;gap:5px;margin-top:4px;min-height:24px;padding:3px 10px;position:relative;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 .78rem/1 var(--display);cursor:pointer;white-space:nowrap}
+/* a thin pill, with a taller invisible tap area so it's still easy to hit */
+.dtl-act::after{content:"";position:absolute;inset:-4px 0 -8px}
+.dtl-act i{width:7px;height:7px;border-radius:50%;background:#E5484D;flex:none}
 .dtl-act.rec{background:#E5484D;border-color:#E5484D;color:#fff}.dtl-act.rec i{background:#fff}
 .dtl-act.rec-live{border-color:#E5484D;color:#C62828}
 .dtl-act.rec-done{color:var(--leaf,#2E9E6E)}
