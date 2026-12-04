@@ -219,14 +219,13 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
   hours, and every class and calendar event in the next two weeks with its start, end and place (no marks). Signing out removes them.
   Subscribing to Studyboard's calendar feed in the Calendar app also puts classes where Siri looks. Checks on a device: search
   Spotlight for a course code and a class's room; ask Siri "when is <course code>?" and "where's <event>?" without saying Studyboard.
-* **How Siri says the name:** Siri's voice can read "Studyboard" as one unknown word ("stewdyboard"). Two fixes:
+* **How Siri says the name:** Siri's voice can read "Studyboard" as one unknown word ("stewdyboard"):
   * Siri's own phrases ("Studyboard hasn't added support…"): Info.plist gets `CFBundleSpokenName` = "Study board" and an
     `INAlternativeAppNames` entry ("Study Board", hint "study board"), from `Info.plist.additions.plist` (Apple's Technical Q&A
     QA1950). Developers report these don't always change Siri's voice.
-  * Studyboard's own replies, which name the app to confirm what was done ("Added bio lab report to Studyboard", "I marked it done
-    in Studyboard"), and Ask Studyboard's answers: every one says the name through `SBSay.name` (`SBSiriData.swift`), "Study Board".
-    A zero-width space ("Study" + U+200B + "board") looked right on screen but a device test showed Siri still said "stewdyboard", so
-    it's two words. The server's "Added to Studyboard: …" and the model's answers go through `SBSay.spoken`, which does the same.
+  * Studyboard's own replies and Ask Studyboard's answers write the name as "Studyboard" (`SBSay.name`, `SBSiriData.swift`), by
+    choice: "Study Board" and a zero-width space ("Study" + U+200B + "board") were tried, and the brand is kept as written even
+    though Siri's voice may say "stewdyboard".
   * Siri's own answers (asked without saying Studyboard) name the app from the system, not from us: that's `CFBundleSpokenName`.
     Check the built app's Info.plist has it (`npm run ios:stage` merges it in; it's skipped if the Xcode project wasn't staged).
 * **Test plan:** on a supported iPhone with no key, on iOS 26 and on iOS 27: make flashcards from a few pages of notes, from a photo
