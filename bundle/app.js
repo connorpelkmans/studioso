@@ -137199,6 +137199,7 @@ ui._day = todayISO();
   window.SBSMOOTH = Object.assign(window.SBSMOOTH || {}, {hold});
   HTMLDialogElement.prototype.showModal = function(){
     noAuto(this);
+    dropGhost(this);
     const r = showModal0.apply(this, arguments);
     hold(this);
     quietOpen(this);
@@ -137208,6 +137209,7 @@ ui._day = todayISO();
   // opened. The sheet itself closes at once (nothing in the app waits on it); a still copy of how it looked plays over the page, then goes.
   const close0 = HTMLDialogElement.prototype.close;
   const reduced = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  function dropGhost(d){ const g = d.__smGhost; if (g) { d.__smGhost = null; g.remove(); } }
   function sheetGhost(d){
     try {
       const phone = phoneW();
@@ -137231,6 +137233,8 @@ ui._day = todayISO();
       host.appendChild(c);
       return () => {
         document.body.appendChild(host); try { host.showPopover(); } catch (e) {}
+        // on a computer the fading copy goes the moment the same sheet opens again with something new (see dropGhost)
+        if (!phone) d.__smGhost = host;
         if (sc2) sc2.scrollTop = st;   // where it was scrolled to
         // it starts moving on the next frame, once the page's own work after closing (saving, redrawing the list) is done, so the
         // whole slide is seen rather than its last few frames
@@ -137261,10 +137265,10 @@ ui._day = todayISO();
   document.querySelectorAll("dialog").forEach(d => {
     if (!Object.prototype.hasOwnProperty.call(d, "showModal")) return;
     const f = d.showModal;
-    d.showModal = function(){ noAuto(this); const r = f.apply(this, arguments); hold(this); quietOpen(this); return r; };
+    d.showModal = function(){ noAuto(this); dropGhost(this); const r = f.apply(this, arguments); hold(this); quietOpen(this); return r; };
   });
 
-  // A tab (or course / plan view) changing shows the new page at once, with no fade in: it should look ready the moment it's tapped
+  // A tab (or course / plan view) changing: the new page is there at once and its contents ease in over 150 ms (99-feel.js)
 
   // Tab bar: the tapped tab shows as selected at once, so the highlight fades in with the tap instead of after the page is drawn
   document.addEventListener("pointerup", e => {
