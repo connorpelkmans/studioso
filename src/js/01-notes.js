@@ -1000,6 +1000,7 @@ function viewNoteBoard(){
       ${boardMaxBtn("nb-max")}
       <div class="nb-scroll" id="nbScroll">
         <div class="nb-sizer" id="nbSizer"><div class="nb-board" id="nbBoard" style="width:${W}px;height:${H}px">
+          <svg class="nb-dots" aria-hidden="true" focusable="false"><defs><pattern id="nbDotA" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4.5" cy="4.5" r="1.2" fill="rgb(90,55,20)" fill-opacity=".28"/></pattern><pattern id="nbDotB" x="5" y="7" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="6.5" cy="6.5" r="1.25" fill="rgb(255,235,200)" fill-opacity=".22"/></pattern></defs><rect width="100%" height="100%" fill="url(#nbDotA)"/><rect width="100%" height="100%" fill="url(#nbDotB)"/></svg>
           ${noteReadOrder(onBoard).map(noteHtml).join("")}
           ${!onBoard.length ? `<div class="nb-empty sb-es">${emptyArt("notes")}<strong>${curBoard ? esc(nbName(curBoard)) + " Is Empty" : "Your Board Is Empty"}</strong>Choose Add Note, or press and hold anywhere on the board, to pin a quick note.</div>` : ""}
         </div></div>

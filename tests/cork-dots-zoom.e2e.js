@@ -74,13 +74,16 @@ const SEED = {v: 2, courses: [], tasks: [], decks: [], files: [], events: [], se
       const z = await zoomTo(want), r = await dots(z);
       ok(Math.abs(z - want) < 0.02 && r.cnt > 200 && r.gap > 15, `zoomed to ${Math.round(z * 100)}%, the dots are still on the same spots of the board: ${r.gap.toFixed(1)}`);
     }
-    ok(await page.evaluate(() => getComputedStyle(document.getElementById("nbSizer")).backgroundImage === "none" && getComputedStyle(document.getElementById("nbBoard")).backgroundImage !== "none"),
+    ok(await page.evaluate(() => getComputedStyle(document.getElementById("nbSizer")).backgroundImage === "none" && !!document.querySelector("#nbBoard > svg.nb-dots")),
       "zoomed, the dots are drawn on the board itself, not the frame behind it");
     await zoomTo(1);
-    // one SVG image with the 9px and 13px dot patterns, covering the board (repeating CSS tiles left light seams on iPhone as it zoomed)
-    ok(await page.evaluate(() => { const b = getComputedStyle(document.getElementById("nbBoard")), u = b.backgroundImage.replace(/%20/g, " ");
-      return b.backgroundSize === "100% 100%" && b.backgroundRepeat === "no-repeat" && /width='9' height='9'/.test(u) && /width='13' height='13'/.test(u) && !/radial-gradient/.test(u); }),
-      "back at 100%, the cork pattern is the usual 9px and 13px dots, as one image with no tile seams");
+    // the 9px and 13px dot patterns as an inline SVG behind the notes: no repeating CSS tiles (light seams on iPhone as it zoomed)
+    // and no board-sized background image (drawn in pieces on iPhone, with a light one-pixel line between them)
+    ok(await page.evaluate(() => { const b = document.getElementById("nbBoard"), sv = b.querySelector(":scope > svg.nb-dots"), pats = sv ? [...sv.querySelectorAll("pattern")].map(p => p.getAttribute("width") + "x" + p.getAttribute("height")) : [];
+      const r = sv && sv.getBoundingClientRect(), br = b.getBoundingClientRect(), first = [...b.children].find(x => x.classList.contains("note"));
+      return getComputedStyle(b).backgroundImage === "none" && pats.join() === "9x9,13x13" && Math.abs(r.width - br.width) < 1 && Math.abs(r.height - br.height) < 1
+        && getComputedStyle(sv).pointerEvents === "none" && !!first && !!(sv.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING); }),
+      "back at 100%, the cork pattern is the usual 9px and 13px dots, drawn as shapes covering the board, under the notes, with no background image");
     ok(!errs.length, "no page errors" + (errs.length ? ": " + errs.join("; ") : ""));
     console.log(`\n${n} checks passed`);
   } catch (e) { console.error("FAIL:", e.message); process.exitCode = 1; }
