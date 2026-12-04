@@ -132,8 +132,8 @@ button.sync:hover,button.sync:focus-visible{background:color-mix(in srgb,#E0A030
 .tv-bar{position:relative;height:6px;border-radius:999px;background:color-mix(in srgb,var(--c) 10%,var(--line));touch-action:none;outline:none;margin:0 7px 6px}
 .tv-bar[role=slider]{cursor:pointer}
 .tv-bar::before{content:"";position:absolute;inset:-14px -7px}
-.tv-fill{position:absolute;left:0;top:0;bottom:0;width:var(--v);border-radius:inherit;background:color-mix(in srgb,var(--c) 70%,var(--surface));transition:width .12s ease}
-.tv-knob{position:absolute;top:50%;left:var(--v);width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--surface);border:2px solid color-mix(in srgb,var(--c) 75%,var(--surface));box-shadow:0 1px 2px rgba(0,0,0,.18);transition:left .12s ease,transform .12s ease}
+.tv-fill{position:absolute;left:0;top:0;bottom:0;width:var(--v);border-radius:inherit;background:color-mix(in srgb,var(--c) 70%,var(--surface));transition:width var(--mo-1) ease}
+.tv-knob{position:absolute;top:50%;left:var(--v);width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--surface);border:2px solid color-mix(in srgb,var(--c) 75%,var(--surface));box-shadow:0 1px 2px rgba(0,0,0,.18);transition:left var(--mo-1) ease,transform var(--mo-1) ease}
 .tv-bar.drag .tv-fill,.tv-bar.drag .tv-knob{transition:none}
 .tv-bar.drag .tv-knob,.tv-bar[role=slider]:hover .tv-knob{transform:scale(1.2)}
 .tv-bar:focus-visible .tv-knob{outline:3px solid color-mix(in srgb,var(--c) 40%,transparent);outline-offset:2px}

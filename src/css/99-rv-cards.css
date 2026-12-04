@@ -3,7 +3,7 @@
    A deck's cover is three fanned cards in the deck's own card style; a quiz's is its first question on a clipboard,
    with the best score stamped in the corner. On hover the card lifts, the deck fans out a little and the clipboard rises. */
 .rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:12px}
-.rv-card{position:relative;display:flex;flex-direction:column;border-radius:18px;background:var(--surface);border:1px solid color-mix(in srgb,var(--c) 26%,var(--line));box-shadow:0 1px 2px rgb(0 0 0/.05),0 6px 18px -10px color-mix(in srgb,var(--c) 45%,transparent);overflow:hidden;transition:translate .18s ease,box-shadow .18s ease;-webkit-touch-callout:none}
+.rv-card{position:relative;display:flex;flex-direction:column;border-radius:18px;background:var(--surface);border:1px solid color-mix(in srgb,var(--c) 26%,var(--line));box-shadow:0 1px 2px rgb(0 0 0/.05),0 6px 18px -10px color-mix(in srgb,var(--c) 45%,transparent);overflow:hidden;transition:translate var(--mo-3) ease,box-shadow var(--mo-3) ease;-webkit-touch-callout:none}
 .rv-card:hover{translate:0 -2px;box-shadow:0 2px 4px rgb(0 0 0/.06),0 14px 28px -14px color-mix(in srgb,var(--c) 60%,transparent)}
 .rv-peek{position:relative;display:block;width:100%;aspect-ratio:2.3/1;padding:0;margin:0;border:0;border-radius:0;cursor:pointer;overflow:hidden;font:inherit;color:inherit;background:radial-gradient(circle,color-mix(in srgb,var(--c) 16%,transparent) 1px,transparent 1.5px) 0 0/14px 14px,linear-gradient(160deg,color-mix(in srgb,var(--c) 14%,var(--surface)),color-mix(in srgb,var(--c) 5%,var(--surface)));border-bottom:1px solid color-mix(in srgb,var(--c) 18%,var(--line))}
 .rv-peek:focus-visible{outline:2px solid var(--accent,#2F6FE4);outline-offset:-3px}
@@ -13,7 +13,7 @@
 .rv-chip .fc-ic svg{width:12px;height:12px}
 .rv-count{position:absolute;right:10px;top:10px;z-index:3;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-size:.72rem;font-weight:800;color:color-mix(in srgb,var(--ink) 72%,transparent);box-shadow:0 1px 3px rgb(0 0 0/.08);white-space:nowrap}
 /* a deck: three cards, fanned, in the deck's card style */
-.rv-fan .face.rv-f{position:absolute;inset:auto;left:50%;top:44%;width:56%;height:auto;aspect-ratio:190/108;margin:0;padding:8px 14px;gap:0;box-sizing:border-box;backface-visibility:visible;-webkit-backface-visibility:visible;translate:-50% -50%;transition:transform .35s cubic-bezier(.2,.8,.2,1),translate .35s cubic-bezier(.2,.8,.2,1)}
+.rv-fan .face.rv-f{position:absolute;inset:auto;left:50%;top:44%;width:56%;height:auto;aspect-ratio:190/108;margin:0;padding:8px 14px;gap:0;box-sizing:border-box;backface-visibility:visible;-webkit-backface-visibility:visible;translate:-50% -50%;transition:transform var(--mo-5) cubic-bezier(.2,.8,.2,1),translate var(--mo-5) cubic-bezier(.2,.8,.2,1)}
 .rv-fan .rv-f1{transform:translateY(11px);box-shadow:0 8px 18px rgb(0 0 0/.14)}
 .rv-fan .rv-f2{width:53%;transform:translate(12px,15px) rotate(4deg);filter:brightness(.96);box-shadow:0 4px 10px rgb(0 0 0/.08)}
 .rv-fan .rv-f3{width:53%;transform:translate(-14px,17px) rotate(-6deg);filter:brightness(.93);box-shadow:0 4px 10px rgb(0 0 0/.08)}
@@ -32,7 +32,7 @@
 .rv-deck:hover .rv-f2{transform:translate(24px,15px) rotate(8deg)}
 .rv-deck:hover .rv-f3{transform:translate(-26px,17px) rotate(-10deg)}
 /* a quiz: its first question on a clipboard, and the best score stamped on it ("New" until it's taken) */
-.rv-board{position:absolute;left:50%;top:40px;width:58%;height:100%;translate:-50% 0;rotate:-3deg;border-radius:10px;background:#B98A5E linear-gradient(100deg,rgb(255 255 255/.08),transparent 40%,rgb(0 0 0/.06));box-shadow:0 8px 18px rgb(0 0 0/.16);transition:transform .35s cubic-bezier(.2,.8,.2,1),rotate .35s cubic-bezier(.2,.8,.2,1)}
+.rv-board{position:absolute;left:50%;top:40px;width:58%;height:100%;translate:-50% 0;rotate:-3deg;border-radius:10px;background:#B98A5E linear-gradient(100deg,rgb(255 255 255/.08),transparent 40%,rgb(0 0 0/.06));box-shadow:0 8px 18px rgb(0 0 0/.16);transition:transform var(--mo-5) cubic-bezier(.2,.8,.2,1),rotate var(--mo-5) cubic-bezier(.2,.8,.2,1)}
 .rv-clamp{position:absolute;left:50%;top:-7px;width:38%;height:15px;translate:-50% 0;border-radius:5px;background:linear-gradient(180deg,#E7E9EE,#B4BAC5);box-shadow:0 2px 3px rgb(0 0 0/.22);z-index:1}
 .rv-sheet{position:absolute;inset:10px 7px 0;display:flex;flex-direction:column;gap:4px;padding:12px 11px 0;border-radius:5px 5px 0 0;background:#fff;color:#2A2230;text-align:start;overflow:hidden}
 .rv-sheet .rv-qt{flex:none;padding-bottom:6px;text-align:center;margin-bottom:1px;border-bottom:1.5px solid color-mix(in srgb,var(--c) 45%,#E3DCE0)}
@@ -47,7 +47,7 @@
 .rv-opt{display:flex;align-items:center;gap:6px;min-width:0;font-size:.66rem;color:#5A4A55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv-opt i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--c);flex:none}
 .rv-ln{display:block;height:1px;margin-top:12px;background:#E3DCE0}
-.rv-stamp{position:absolute;right:8px;bottom:8px;z-index:2;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:2.5px solid var(--c);color:color-mix(in srgb,var(--c) 85%,var(--ink));background:color-mix(in srgb,var(--surface) 78%,transparent);font:800 .78rem/1 var(--display);rotate:-14deg;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.rv-stamp{position:absolute;right:8px;bottom:8px;z-index:2;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:2.5px solid var(--c);color:color-mix(in srgb,var(--c) 85%,var(--ink));background:color-mix(in srgb,var(--surface) 78%,transparent);font:800 .78rem/1 var(--display);rotate:-14deg;transition:transform var(--mo-5) cubic-bezier(.2,.8,.2,1)}
 .rv-stamp.new{border-color:color-mix(in srgb,var(--muted) 70%,transparent);color:var(--muted);font-size:.6rem;letter-spacing:.06em;text-transform:uppercase}
 .rv-quiz:hover .rv-board{transform:translateY(-5px);rotate:-1.5deg}
 .rv-quiz:hover .rv-stamp{transform:scale(1.06)}

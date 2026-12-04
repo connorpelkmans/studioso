@@ -3,7 +3,7 @@
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
 .check.sb-pop{background:var(--c,var(--leaf));border-color:var(--c,var(--leaf));animation:sbPop .18s ease-out}
 .check.sb-pop svg{opacity:1}
-.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink) 45%,transparent);opacity:.55;transition:opacity .12s ease-out .14s}
+.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink) 45%,transparent);opacity:.55;transition:opacity var(--mo-1) ease-out .14s}
 .acc-s{display:none}
 @media (prefers-reduced-motion:reduce){.check.sb-pop{animation:none}.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){transition:none}}
 /* The toast looks the same at every size (a tick for something done, a boxed Undo); only where it sits changes.
@@ -27,7 +27,7 @@
   #toast.toast-done #toastMsg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   body:has(#toast.show) .fab{transform:translateY(calc(-8px - var(--toast-h,52px)))}
   body:has(.acc-chip:not([hidden])) .fab{opacity:0;pointer-events:none}
-  .fab{transition:transform .2s ease,opacity .15s ease}
+  .fab{transition:transform var(--mo-3) ease,opacity var(--mo-2) ease}
   .acc-chip{left:12px;right:12px;width:auto;transform:none;bottom:var(--sb-snack-b);gap:8px;padding:10px 4px 10px 14px;border-radius:18px;box-shadow:0 14px 34px -12px rgba(8,20,50,.38)}
   body:has(#toast.show) .acc-chip{bottom:calc(var(--sb-snack-b) + var(--toast-h,52px) + 8px)}
   .acc-chip .acc-q{flex:1 1 0;min-width:0;display:flex;white-space:nowrap;font:700 .92rem/1.3 var(--display)}
@@ -316,7 +316,7 @@
    when it opens. Sections laid out with the arrow at the far right keep it there. Select boxes get the same chevron. */
 :root details > summary{list-style:none}
 :root details > summary::-webkit-details-marker{display:none}
-:root details > summary:not(:has(> svg:last-child))::after{content:"";display:inline-block;flex:none;box-sizing:border-box;width:7px;height:7px;margin-left:.5em;border:solid var(--muted);border-width:0 2px 2px 0;border-radius:0 0 1px 0;background:none;color:inherit;opacity:1;vertical-align:.12em;align-self:center;transform:translateY(.8px) rotate(45deg);transition:transform .15s ease}
+:root details > summary:not(:has(> svg:last-child))::after{content:"";display:inline-block;flex:none;box-sizing:border-box;width:7px;height:7px;margin-left:.5em;border:solid var(--muted);border-width:0 2px 2px 0;border-radius:0 0 1px 0;background:none;color:inherit;opacity:1;vertical-align:.12em;align-self:center;transform:translateY(.8px) rotate(45deg);transition:transform var(--mo-2) ease}
 :root details[open] > summary:not(:has(> svg:last-child))::after{transform:translateY(3.2px) rotate(-135deg)}
 :root :is(.ann-rest,.plan-extra,.pe-item,.bs-hs,.cpt3-how,.ph-grp,.ph-cpg) > summary::after{margin-left:auto}
 :root :is(details.adv,details.pp-group) > summary::before{content:none}
@@ -411,7 +411,7 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
 /* iPad (and other larger screens) with the keyboard up: a sheet such as Sign In centres itself in the part of the screen the
    keyboard leaves visible, and scrolls inside if it's taller than that, so the box being typed in is never behind the keyboard */
 @media (min-width:640px){
-  html.kb-open dialog#dlg[open]{position:fixed;inset:calc(8px + env(safe-area-inset-top,0px)) 0 calc(var(--kb-h,0px) + 8px) 0;margin:auto;max-height:calc(var(--vv-h,100dvh) - env(safe-area-inset-top,0px) - 16px);transition:inset .3s cubic-bezier(.32,.72,0,1)}
+  html.kb-open dialog#dlg[open]{position:fixed;inset:calc(8px + env(safe-area-inset-top,0px)) 0 calc(var(--kb-h,0px) + 8px) 0;margin:auto;max-height:calc(var(--vv-h,100dvh) - env(safe-area-inset-top,0px) - 16px);transition:inset var(--mo-4) cubic-bezier(.32,.72,0,1)}
 }
 
 /* Sideways iPad (no top bar): a short fade in the theme's colour behind the clock and battery, so the page fades out before

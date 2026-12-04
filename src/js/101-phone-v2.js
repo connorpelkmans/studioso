@@ -136,8 +136,10 @@
   // Phones: iOS paints the strip behind the clock and battery in the page's theme colour
   function barTint(){
     const m = document.querySelector('meta[name="theme-color"]'); if (!m) return;
-    const probe = document.createElement("i"); probe.style.cssText = "position:absolute;width:0;height:0;color:var(" + (isPhone() ? "--paper" : "--spine") + ")";
-    document.body.appendChild(probe); const c = getComputedStyle(probe).color; probe.remove();
+    // one probe kept in the page (hidden, out of the layout): adding and removing one each time made the browser lay the page out again
+    let probe = barTint.probe; if (!probe || !probe.isConnected) { probe = barTint.probe = document.createElement("i"); probe.setAttribute("aria-hidden", "true"); probe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;contain:strict"; document.body.appendChild(probe); }
+    const want = "var(" + (isPhone() ? "--paper" : "--spine") + ")"; if (probe.style.color !== want) probe.style.color = want;
+    const c = getComputedStyle(probe).color;
     if (c && m.getAttribute("content") !== c) m.setAttribute("content", c);
   }
   // Course pickers: a small flat coloured dot and just the course code, in a menu of our own (the phone's own picker
