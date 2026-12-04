@@ -117600,7 +117600,8 @@ var SBWB = null;
     }
     dirty();
     const pick = document.querySelector("[data-wb-pick]");
-    if (pick) pick.addEventListener("change", () => { const v = pick.value; if (v === "__new") { pick.value = id; newSheet(); return; } if (state.notes[v]) { ui.wbCur = v; render(); } });
+    // (the picker lets go of focus first: kept through the re-render, it went to the next button, All, which then showed its focus ring)
+    if (pick) pick.addEventListener("change", () => { const v = pick.value; try { pick.blur(); } catch (e) {} if (v === "__new") { pick.value = id; newSheet(); return; } if (state.notes[v]) { ui.wbCur = v; render(); } });
   }
   hook("render", tab => {
     if (tab === "notes" && on()) {
@@ -118076,7 +118077,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
   .wb-stage .wb-max{top:7px;right:7px;width:30px;height:30px;background:none!important;border-color:transparent!important;box-shadow:none!important;z-index:4}
   .wb-stage .wb-max svg{width:14px;height:14px}
   /* phones: the board picker with its options (⋯) on one row, then All Boards, Export and Notes and Cards evenly on the next */
-  .tl-controls.wb-head{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,.85fr) minmax(0,1.45fr) 42px;gap:6px!important;align-items:center}
+  .tl-controls.wb-head{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,.85fr) minmax(0,1.45fr) 42px;gap:6px!important;align-items:center;overflow:visible!important}
   .tl-controls.wb-head>*{margin:0!important;min-width:0;max-width:none!important;width:auto!important;flex:none!important}
   .tl-controls.wb-head>h2{grid-column:1/-1;order:0}
   .tl-controls.wb-head>.wb-pick{grid-column:1/4;order:1}
