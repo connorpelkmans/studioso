@@ -10725,9 +10725,12 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
 #view .view-head.sess-head{display:block}
 .sess-t{min-width:0}
 .sess-kick{display:block;font:800 .72rem/1.2 var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
-#view .sess-head .sess-t > h2{display:block;width:auto!important;max-width:none;margin:0;font:700 1.45rem/1.2 var(--display);text-wrap:balance;overflow-wrap:anywhere}
+#view .sess-head .sess-t > h2{display:block;width:auto!important;max-width:none;margin:0;font:700 1.45rem/1.2 var(--display);text-wrap:wrap;overflow-wrap:break-word}
 .sess-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 .sess-meta > .fc-undo,.sess-meta > [data-act="fc-exit"]:not(.fc-undo ~ *){margin-left:auto}
+/* a deck's or quiz's name fills each line before going to the next (balanced lines, the default for headings, broke a long name
+   early and left it bunched on the left) */
+#view :is(.sess-head,.deck-head,.qz-res .view-head) h2{text-wrap:wrap}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
