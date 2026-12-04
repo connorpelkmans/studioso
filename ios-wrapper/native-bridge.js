@@ -259,7 +259,10 @@
     saveLibrary: function (lib) {
       var D = plugin("StudyboardSiriData"), json;
       try { json = JSON.stringify(lib); } catch (e) { return Promise.resolve(false); }
-      if (!D || !lib || lib.v !== 1 || json.length > 8000000) return Promise.resolve(false);
+      if (!D || !lib || lib.v !== 1) return Promise.resolve(false);
+      // the phone keeps up to 16 MB (StudyboardAskSearch.swift maxBytes), counted in UTF-8 bytes
+      var bytes = typeof TextEncoder === "function" ? new TextEncoder().encode(json).length : json.length * 3;
+      if (bytes > 16000000) return Promise.resolve(false);
       return D.saveLibrary({ json: json }).then(function () { return true; }, function () { return false; });
     },
     clear: function () {

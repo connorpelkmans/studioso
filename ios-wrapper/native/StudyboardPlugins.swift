@@ -77,16 +77,19 @@ public class StudyboardSiriDataPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func saveLibrary(_ call: CAPPluginCall) {
         guard let json = call.getString("json"), let data = json.data(using: .utf8), SBLibraryStore.save(data) else { return call.reject("invalid") }
         call.resolve()
-        DispatchQueue.main.async {
-            var bg = UIBackgroundTaskIdentifier.invalid
-            bg = UIApplication.shared.beginBackgroundTask(withName: "studyboard.siri.embed") {
-                if bg != .invalid { UIApplication.shared.endBackgroundTask(bg); bg = .invalid }
-            }
-            SBEmbed.update(deadline: Date().addingTimeInterval(120)) {
-                DispatchQueue.main.async { if bg != .invalid { UIApplication.shared.endBackgroundTask(bg); bg = .invalid } }
-            }
-        }
+        Self.embed()
     }
+
+    // Work out the passages' vectors: after a save, and whenever the app comes back to the screen (what a short background run didn't
+    // finish). iOS gives an app going to the background about 30 seconds; the run stops before that, or when iOS asks for the time back.
+    override public func load() {
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            SBEmbedRun.start()
+        }
+        Self.embed()
+    }
+
+    static func embed() { DispatchQueue.main.async { SBEmbedRun.start() } }
 
     @objc func clear(_ call: CAPPluginCall) {
         SBSiriStore.clear()
@@ -132,5 +135,27 @@ public class StudyboardSharedQueuePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func ack(_ call: CAPPluginCall) {
         for id in call.getArray("ids", String.self) ?? [] { SBCapture.remove(id: id) }
         call.resolve()
+    }
+}
+
+// One vectors run, with the background time iOS gives it (on the main thread)
+final class SBEmbedRun {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    static func start() {
+        let run = SBEmbedRun()
+        run.id = UIApplication.shared.beginBackgroundTask(withName: "studyboard.siri.embed") {
+            SBEmbed.cancel()
+            run.end()
+        }
+        SBEmbed.update(deadline: Date().addingTimeInterval(25)) {
+            DispatchQueue.main.async { run.end() }
+        }
+    }
+
+    private func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

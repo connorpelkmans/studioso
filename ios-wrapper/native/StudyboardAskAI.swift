@@ -46,7 +46,7 @@ struct AskStudyboardIntent: AppIntent {
         guard let snap = SBAsk.snapshot() else { return .result(value: SBAsk.noData, dialog: IntentDialog(stringLiteral: SBAsk.noData)) }
         // below iOS 26 there's no Apple model: an answer straight from the student's things when there is one
         let said: String
-        if #available(iOS 26.0, *) { said = await SBAskAI.answer(q, snap) } else { said = SBAskAI.withoutModel(q, snap) ?? SBAskAI.needsNewer }
+        if #available(iOS 26.0, *) { said = await SBAskAI.answer(q, snap) } else { said = SBAskAI.withoutModel(q, snap, ctx: SBAskAI.context(q, snap)) ?? SBAskAI.needsNewer }
         return .result(value: said, dialog: IntentDialog(stringLiteral: said))
     }
 }
@@ -56,22 +56,32 @@ enum SBAskAI {
     static let notReady = "I need Apple Intelligence to answer that. Turn it on in Settings, under Apple Intelligence & Siri. You can still ask me what's due, your next class, or your grade in a course."
     static let failed = "I couldn't work that out just now. Try asking what's due, or open \(SBSay.name)."
 
+    // what the question is about and the passages that match it: worked out once per question
+    struct Ctx {
+        let plan: SBAskPlan
+        let hits: [SBHit]
+    }
+    static func context(_ q: String, _ snap: SBSnapshot, now: Date = Date()) -> Ctx {
+        let plan = SBAskRoute.plan(q, snap: snap, now: now)
+        return Ctx(plan: plan, hits: SBSearch.search(q, prefer: plan.courses, limit: 10))
+    }
+
     @available(iOS 26.0, *)
     static func answer(_ q: String, _ snap: SBSnapshot, now: Date = Date()) async -> String {
+        let ctx = context(q, snap, now: now)
         #if canImport(FoundationModels)
         let model = SystemLanguageModel.default
-        guard case .available = model.availability, model.supportsLocale(Locale.current) else { return withoutModel(q, snap, now: now) ?? notReady }
+        guard case .available = model.availability, model.supportsLocale(Locale.current) else { return withoutModel(q, snap, ctx: ctx, now: now) ?? notReady }
         // the model's whole memory holds the instructions, the student's data, the question and the answer: the data gets what's left
         let room = max(1800, (model.contextSize - 1000) * 3)
-        let lib = SBLibraryStore.load()
-        let data = facts(snap, q: q, lib: lib, now: now, room: room)
+        let data = facts(snap, q: q, ctx: ctx, now: now, room: room)
         let prompt = { (d: String) in "STUDENT DATA:\n\(d)\n\nQUESTION: \(q)" }
         let opts = GenerationOptions(temperature: 0.2)
         do {
             let session = LanguageModelSession(instructions: instructions(now: now, grades: snap.grades))
             let r = try await session.respond(to: prompt(data), options: opts)
             let a = clean(r.content)
-            return a.isEmpty ? (withoutModel(q, snap, now: now) ?? failed) : a + SBSay.staleNote(snap, now: now)
+            return a.isEmpty ? (withoutModel(q, snap, ctx: ctx, now: now) ?? failed) : a + SBSay.staleNote(snap, now: now)
         } catch {
             let code = StudyboardOnDeviceAIPlugin.code(for: error)
             // Siri runs this with the app in the background, where the model can be busy for a moment: once more after a second
@@ -82,22 +92,22 @@ enum SBAskAI {
                     let a = clean(r.content)
                     if !a.isEmpty { return a + SBSay.staleNote(snap, now: now) }
                 }
-                return withoutModel(q, snap, now: now) ?? "I'm a bit busy right now. Try again in a moment."
+                return withoutModel(q, snap, ctx: ctx, now: now) ?? "I'm a bit busy right now. Try again in a moment."
             }
             if code == "context" {
                 // too much after all: once more with half the data
                 let s2 = LanguageModelSession(instructions: instructions(now: now, grades: snap.grades))
-                if let r = try? await s2.respond(to: prompt(facts(snap, q: q, lib: lib, now: now, room: room / 2)), options: opts) {
+                if let r = try? await s2.respond(to: prompt(facts(snap, q: q, ctx: ctx, now: now, room: room / 2)), options: opts) {
                     let a = clean(r.content)
                     if !a.isEmpty { return a + SBSay.staleNote(snap, now: now) }
                 }
             }
             if code == "guardrail" || code == "refusal" { return "I can only help with your schoolwork in \(SBSay.name)." }
-            if code == "unavailable" || code == "language" { return withoutModel(q, snap, now: now) ?? notReady }
-            return withoutModel(q, snap, now: now) ?? failed
+            if code == "unavailable" || code == "language" { return withoutModel(q, snap, ctx: ctx, now: now) ?? notReady }
+            return withoutModel(q, snap, ctx: ctx, now: now) ?? failed
         }
         #else
-        return withoutModel(q, snap, now: now) ?? notReady
+        return withoutModel(q, snap, ctx: ctx, now: now) ?? notReady
         #endif
     }
 
@@ -125,18 +135,24 @@ enum SBAskAI {
             .joined(separator: "\n")
     }
 
-    static func passages(_ q: String, _ snap: SBSnapshot, _ lib: SBLibrary?, plan: SBAskPlan, limit: Int) -> [SBHit] {
-        guard let lib = lib else { return [] }
-        return SBSearch.search(q, in: lib, prefer: plan.courses, limit: limit)
+    // an event's start and end, said out loud ("tomorrow at 7 PM to 8:30 PM", "on Friday, all day")
+    static func eventWhen(_ e: SBSnapEvent, now: Date) -> String {
+        let timed = e.start.count == 5
+        if timed, let st = SBSay.at(e.date, e.start) {
+            var s = SBSay.dayWords(st, now: now) + " at " + SBSay.time(st)
+            if e.end.count == 5, let en = SBSay.at(e.date, e.end) { s += " to " + SBSay.time(en) }
+            return s
+        }
+        return SBSay.day(e.date).map { SBSay.dayWords($0, now: now) + ", all day" } ?? ""
     }
 
     /* The student's data for this question, most useful first, until the room runs out:
        1. what the question is about (the days it names, grades, what's due, a course) and a short list of courses;
        2. the passages from their notes, files, calendar, feedback, announcements and syllabi that match it best;
        3. then the rest of their work (today's plan, overdue, coming up, the next events and classes...) while there's room. */
-    static func facts(_ snap: SBSnapshot, q: String, lib: SBLibrary?, now: Date, room: Int) -> String {
+    static func facts(_ snap: SBSnapshot, q: String, ctx: Ctx, now: Date, room: Int) -> String {
         let cal = Calendar.current, today = cal.startOfDay(for: now)
-        let plan = SBAskRoute.plan(q, snap: snap, now: now)
+        let plan = ctx.plan
         let courses = SBSiriLookup.courses(snap)
         let only = plan.courses
         func course(_ id: String?) -> String { id.flatMap { courses[$0] }.map { " [" + SBAsk.courseLabel($0) + "]" } ?? "" }
@@ -154,8 +170,8 @@ enum SBAskAI {
         func event(_ e: SBSnapEvent) -> String {
             var s = "- " + e.title + course(e.course)
             if let k = e.kind, !k.isEmpty { s += " (" + k + ")" }
-            if let st = SBSay.at(e.date, e.start) { s += ", " + SBSay.dayWords(st, now: now) + " at " + SBSay.time(st) + (SBSay.at(e.date, e.end).map { " to " + SBSay.time($0) } ?? "") }
-            else if let d = SBSay.day(e.date) { s += ", " + SBSay.dayWords(d, now: now) + ", all day" }
+            let w = eventWhen(e, now: now)
+            if !w.isEmpty { s += ", " + w }
             if let p = e.place, !p.isEmpty { s += ", at " + p }
             if let n = e.notes, !n.isEmpty { s += ". Notes: " + n }
             return s
@@ -171,19 +187,31 @@ enum SBAskAI {
         var first: [String] = [], rest: [String] = []
 
         // courses, short (with teacher, room and grade), the named ones only when the question names some
-        let cs = snap.courses.filter { inScope($0.id) }.map { c -> String in
-            var s = "- " + c.name + (c.code.map { $0.isEmpty || $0 == c.name ? "" : " (" + $0 + ")" } ?? "")
+        func person(_ p: SBSnapStaff) -> String {
+            guard let e = p.email, !e.isEmpty else { return p.name }
+            return p.name + " (" + e + ")"
+        }
+        func courseLine(_ c: SBSnapCourse) -> String {
+            var s = "- " + c.name
+            if let code = c.code, !code.isEmpty, code != c.name { s += " (" + code + ")" }
             if let t = c.times, !t.isEmpty { s += ", meets " + t }
             if let r = c.room, !r.isEmpty { s += ", room " + r }
             let te = SBAsk.teachers(c)
-            if !te.isEmpty { s += ", taught by " + te.map { $0.name + (($0.email ?? "").isEmpty ? "" : " (" + $0.email! + ")") }.joined(separator: ", ") }
+            if !te.isEmpty { s += ", taught by " + te.map(person).joined(separator: ", ") }
             let tas = (c.staff ?? []).filter { st in SBAsk.isTA(st) && !te.contains(where: { $0.name == st.name }) }
-            if !tas.isEmpty { s += ", TAs " + tas.map { $0.name + (($0.email ?? "").isEmpty ? "" : " (" + $0.email! + ")") }.joined(separator: ", ") }
+            if !tas.isEmpty { s += ", TAs " + tas.map(person).joined(separator: ", ") }
             if let o = c.office, !o.isEmpty { s += ", office hours " + o }
-            if let cr = c.credits, cr > 0 { s += ", \(cr == cr.rounded() ? String(Int(cr)) : String(cr)) credits" }
-            if snap.grades, let g = c.grade, let p = g.pct { s += ", current grade " + SBSay.pct(p) + (g.letter.map { " " + $0 } ?? "") }
+            if let cr = c.credits, cr > 0 {
+                let n = cr == cr.rounded() ? String(Int(cr)) : String(cr)
+                s += ", " + n + " credits"
+            }
+            if snap.grades, let g = c.grade, let p = g.pct {
+                s += ", current grade " + SBSay.pct(p)
+                if let l = g.letter { s += " " + l }
+            }
             return s
         }
+        let cs = snap.courses.filter { inScope($0.id) }.map(courseLine)
         if !cs.isEmpty { first.append("COURSES:\n" + cs.joined(separator: "\n")) }
 
         // the days it asks about: classes, events and what's due on each
@@ -213,7 +241,7 @@ enum SBAskAI {
         }
 
         // passages from their things that match the question
-        let hits = passages(q, snap, lib, plan: plan, limit: 10)
+        let hits = ctx.hits
         let strip = !snap.grades
         let found = hits.enumerated().map { (pair: (offset: Int, element: SBHit)) -> String in
             let i = pair.offset, h = pair.element
@@ -263,25 +291,64 @@ enum SBAskAI {
         return out.isEmpty ? "(nothing in Studyboard yet)" : out
     }
 
-    /* An answer without Apple's model (below iOS 26, Apple Intelligence off, or the model failed): the days asked about, read out;
-       or the passage that matches best, and its one or two sentences that say the most about the question. nil: nothing to say. */
-    static func withoutModel(_ q: String, _ snap: SBSnapshot, now: Date = Date()) -> String? {
-        let plan = SBAskRoute.plan(q, snap: snap, now: now)
+    /* An answer without Apple's model (below iOS 26, Apple Intelligence off, or the model failed), straight from the student's things:
+       the days asked about, read out; what's due or overdue; where a course stands; or the passage that matches best, and its one or two
+       sentences that say the most about the question. nil: nothing to say. */
+    static func withoutModel(_ q: String, _ snap: SBSnapshot, ctx: Ctx, now: Date = Date()) -> String? {
+        let plan = ctx.plan
         let courses = SBSiriLookup.courses(snap)
+        let today = Calendar.current.startOfDay(for: now)
+        func inScope(_ id: String?) -> Bool { plan.courses.isEmpty || plan.courses.contains(id ?? "") }
+        let stale = SBSay.staleNote(snap, now: now)
         if !plan.days.isEmpty {
             let df = DateFormatter(); df.locale = Locale.current; df.setLocalizedDateFormatFromTemplate("EEEEMMMMd")
             var said: [String] = []
             for d in plan.days.prefix(3) {
                 let key = iso(d)
                 var items: [String] = []
-                for c in snap.classes where c.date == key { if let st = SBSay.at(c.date, c.start), let co = courses[c.course] { items.append(SBAsk.courseLabel(co) + ((c.kind ?? "").isEmpty ? "" : " " + c.kind!.lowercased()) + " at " + SBSay.time(st)) } }
-                for e in snap.events ?? [] where e.date == key { items.append(e.title + (SBSay.at(e.date, e.start).map { " at " + SBSay.time($0) } ?? "") + ((e.place ?? "").isEmpty ? "" : ", " + e.place!)) }
-                for t in snap.tasks where t.due == key && !(t.done ?? false) { items.append(t.title + " due") }
-                said.append(df.string(from: d) + ": " + (items.isEmpty ? "nothing" : items.prefix(6).joined(separator: "; ")) + ".")
+                for c in snap.classes where c.date == key && inScope(c.course) {
+                    guard let st = SBSay.at(c.date, c.start), let co = courses[c.course] else { continue }
+                    let kind = (c.kind ?? "").isEmpty ? "" : " " + (c.kind ?? "").lowercased()
+                    items.append(SBAsk.courseLabel(co) + kind + " at " + SBSay.time(st))
+                }
+                for e in snap.events ?? [] where e.date == key && inScope(e.course) {
+                    var s = e.title
+                    if e.start.count == 5, let st = SBSay.at(e.date, e.start) { s += " at " + SBSay.time(st) } else { s += ", all day" }
+                    if let p = e.place, !p.isEmpty { s += ", " + p }
+                    items.append(s)
+                }
+                for t in snap.tasks where t.due == key && !(t.done ?? false) && inScope(t.course) { items.append(t.title + " due") }
+                let list = items.isEmpty ? "nothing" : items.prefix(6).joined(separator: "; ")
+                said.append(df.string(from: d) + ": " + list + ".")
             }
-            return SBSay.spoken(said.joined(separator: " ")) + SBSay.staleNote(snap, now: now)
+            return SBSay.spoken(said.joined(separator: " ")) + stale
         }
-        guard let lib = SBLibraryStore.load(), let h = passages(q, snap, lib, plan: plan, limit: 1).first else { return nil }
+        if plan.grades {
+            guard snap.grades else { return "Grades are turned off for Siri. You can turn them on in \(SBSay.name)'s settings." }
+            var lines: [String] = []
+            for c in snap.courses where inScope(c.id) {
+                if let g = c.grade, let p = g.pct { lines.append(SBAsk.courseLabel(c) + ": " + SBSay.pct(p) + (g.letter.map { " " + $0 } ?? "")) }
+            }
+            if !lines.isEmpty {
+                let lead = lines.count == 1 ? "Your grade in " : "Your grades: "
+                return SBSay.spoken(lead + lines.prefix(6).joined(separator: "; ") + ".") + stale
+            }
+        }
+        if plan.due {
+            let open = snap.tasks.filter { !($0.done ?? false) && inScope($0.course) }
+            let late = open.filter { SBSay.day($0.due).map { $0 < today } ?? false }
+            let soon = open.filter { SBSay.day($0.due).map { $0 >= today } ?? false }
+            func say(_ t: SBSnapTask) -> String {
+                let w = SBSay.when(t.due, t.time, now: now)
+                return t.title + (w.isEmpty ? "" : ", " + w)
+            }
+            var parts: [String] = []
+            if !late.isEmpty { parts.append("Overdue: " + late.prefix(3).map(say).joined(separator: "; ") + ".") }
+            if !soon.isEmpty { parts.append("Coming up: " + soon.prefix(4).map(say).joined(separator: "; ") + ".") }
+            if parts.isEmpty { return "Nothing's due in \(SBSay.name) right now." + stale }
+            return SBSay.spoken(parts.joined(separator: " ")) + stale
+        }
+        guard let h = ctx.hits.first else { return nil }
         let x = snap.grades ? h.doc.x : noMarks(h.doc.x)
         let from = h.doc.s ?? h.doc.t ?? "your \(SBSay.name)"
         return SBSay.spoken("Here's what I found in \(from): " + SBSearch.bestSentences(x, for: q))

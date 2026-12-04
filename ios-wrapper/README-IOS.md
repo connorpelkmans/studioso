@@ -200,14 +200,16 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
   built from what the app's search has already read (`SBSEARCH.siriFiles` in `30-search.js`), so the first copy may not have every
   file yet; the app starts reading the rest and the next copy has them. When grades are off for Siri, marks and scores are left out.
   * Siri searches it on the phone two ways at once: by keyword (BM25, with light stemming and school abbreviations) and by meaning, with
-    Apple's built-in sentence embeddings (`NLEmbedding`, iOS 14+, no download, no Apple Intelligence needed). The passages' vectors are
-    worked out in the background each time the app saves the library (`SBEmbed.update`, a file beside it), so a question only embeds
-    itself. The best passages, each with where it's from, go to the on-device model with the rest of the student's data, and the model
+    Apple's built-in sentence embeddings (`NLEmbedding`, iOS 14+, no download, no Apple Intelligence needed). The library is indexed for
+    keywords once per saved copy (`SBIndex`, kept in memory). The passages' vectors are worked out in the background (`SBEmbed.update`,
+    a file beside it, tagged with the model's language): after each save, and each time the app comes back to the screen, in runs of
+    up to 25 seconds that stop when iOS asks for the time back, so a big library is finished over a few visits and a question only
+    embeds itself. Signing out deletes both files and stops a run that's going. The best passages, each with where it's from, go to the on-device model with the rest of the student's data, and the model
     says where an answer came from ("your Lecture 5 slides say...").
   * It also works out what a question is about: the days it names (Apple's `NSDataDetector` reads "Friday", "Dec 5", "tomorrow", plus
     "this week", "next week", "the weekend"), grades, what's due, the courses it names. Those come first in what the model reads.
-  * Without Apple Intelligence (or below iOS 26) it still answers from the student's own things: the days asked about read out, or the
-    passage that matches best with its one or two most relevant sentences ("Here's what I found in Lecture 5.pdf, page 3: ...").
+  * Without Apple Intelligence (or below iOS 26) it still answers from the student's own things: the days asked about read out, what's
+    overdue and coming up, grades by course (or that grades are off), or the passage that matches best with its one or two most relevant sentences ("Here's what I found in Lecture 5.pdf, page 3: ...").
   * Checks on a device: ask about a note's content, a word only in a PDF's text, an event's location, a teacher's comment, the syllabus's
     late policy, "what's on Friday", "what did I get on the midterm"; turn Siri grades off and ask for a mark; turn Apple Intelligence off
     and ask about a note; ask right after installing (no vectors yet: keyword search still answers).
