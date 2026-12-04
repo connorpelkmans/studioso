@@ -135,6 +135,21 @@ window.SBFACTS = (() => {
     const c = courseIn(s);
     // "where do I go for psych", "where is bio": where the course meets next
     if (c && /\bwhere\b/.test(s) && !CQ.test(s)) s = s + " class";
+    // "what times is biol 1200 at", "when does bio meet", "what days is a&p", "bio schedule": the course's own weekly class times,
+    // every one (the AI was left to it and answered from two tasks, a Final Exam "in Room 214" and a lab due Saturday). Not a task:
+    // "when is the bio exam" is its due date. "When is my next bio class" is the one after this, below
+    if (c && !/\b(due|exams?|quiz(zes)?|tests?|midterms?|finals?|assignments?|homework|papers?|essays?|projects?|reports?|deadlines?|grades?|marks?|add|create|make|move|change|cancel|skip|delete|remove|reschedule)\b/.test(s) && !/\bnext\b/.test(s) && !dayIn(s, today)
+      && (/\b(what|which) (times?|days?|hours?)\b|\bwhat time\b|\bwhen (is|are|does|do)\b|\bwhen'?s\b|\bmeet(s|ing)?\b|\bschedule\b|\btimetable\b|\btimes\b/.test(s))
+      && !(/\b(class|lecture|lab|seminar|tutorial)\b/.test(s) && /\b(my|the) (class|lecture|lab|seminar|tutorial)\b/.test(s) && !/\b(times|days|schedule|meet)\b/.test(s))) {
+      const kind = (s.match(/\b(lab|lecture|tutorial|seminar|discussion|recitation)s?\b/) || [])[1];
+      let ms = []; try { ms = courseMeetings(c).filter(m => m && m.start && !/office/i.test(m.kind || "")); } catch (e) {}
+      if (kind && ms.some(m => new RegExp(kind, "i").test(m.kind || ""))) ms = ms.filter(m => new RegExp(kind, "i").test(m.kind || ""));
+      const DN = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+      const days = m => { if (Array.isArray(m.cyc) && m.cyc.length) { try { return cycLabel(m.cyc); } catch (e) { return ""; } } const d = WEEK_ORDER.filter(x => (m.days || []).includes(x)).map(x => DN[x]); return d.length > 1 ? d.slice(0, -1).join(", ") + " and " + d[d.length - 1] : d[0] || ""; };
+      if (!ms.length) return {answer: `${label(c)} doesn't have class times in Studyboard yet. Add them to the course (Courses, then the course, then Edit) and I'll know.`, show: []};
+      const now = nowHM(), nx = occsOn(today, addDays(today, 21)).find(o => o.type === "meet" && o.id === c.id && (o.date > today || (o.end || "") > now) && (!kind || new RegExp(kind, "i").test(o.label || "")));
+      return {answer: `${label(c)}${c.name && c.name !== label(c) ? ` (${c.name})` : ""} meets:\n${ms.map(m => `- ${m.kind || "Class"}: ${days(m)}, ${tm(m.start)}–${tm(m.end)}${m.where ? `, ${m.where}` : ""}`).join("\n")}${nx ? `\nNext: ${occLine(nx, today, true)}.` : ""}`, show: []};
+    }
     if (!CQ.test(s) || /\b(add|create|make|move|change|cancel|skip|delete|remove|reschedule)\b/.test(s)) return null;
     // who teaches it, where it meets, office hours
     if (c && /\b(who|teach|teaches|instructor|professor|prof|teacher|lecturer)\b/.test(s)) return {answer: c.instructor ? `${label(c)} is taught by ${c.instructor}.` : `${label(c)} doesn't list an instructor yet. Who teaches it? Say "it's Prof. ..." and I'll add it.`, show: []};
