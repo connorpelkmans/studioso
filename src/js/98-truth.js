@@ -486,7 +486,7 @@ window.SBTRUTH = (() => {
     if (!notes && !web.length) { const ow = await own(qAsk, o, level0(q)).catch(e => { if (e && /^(nokey|key|cancelled|no-consent|blocked)$/.test(String(e.code || ""))) throw e; return null; }); if (ow) return ow;
       return {answer: o.noWeb ? "I couldn't find anything about that in your Studyboard." : "I couldn't find anything about that in your notes, your files or on the web, and I'm not sure enough to answer from memory. Try other words, or add your notes on it.", sources: [], found: false}; }
     const deep = (st && /detail|step/.test(st.name)) || /^\s*(explain|describe|how (does|do|did|is|are|can)|why|walk me through|tell me about|compare|what('s| is) the difference)\b/i.test(q);
-    const sys = `You answer a student's question using only the sources given. Your first sentence answers exactly what they asked, directly. ${deep ? "Then explain it properly in 3 to 5 more sentences: the main parts or steps in order, how they connect, and why it matters, all from the sources." : "Then add 1 to 3 sentences with the most useful detail: how it works, why it matters, or a short example."} If the question asks for several things (what are the..., types, kinds, phases, stages, causes, steps, examples), list every one the sources give. If it asks for an example, give one. If the question could mean several things, answer the meaning that fits their notes and course. If the sources don't answer it, set found to false and say you couldn't find it. Never say where a fact came from ("your notes say", "according to Wikipedia", "from the web"): the sources are listed under the answer. Plain text, no markdown.`;
+    const sys = `You answer a student's question using only the sources given. Your first sentence answers exactly what they asked, directly. ${deep ? "Then explain it properly in 3 to 5 more sentences: the main parts or steps in order, how they connect, and why it matters, all from the sources." : "Then add 1 to 3 sentences with the most useful detail: how it works, why it matters, or a short example."} If the question asks for several things (what are the..., types, kinds, phases, stages, causes, steps, examples), list every one the sources give. If it asks for an example, give one. If the question could mean several things, answer the meaning that fits their notes and course. If the sources don't answer it, set found to false and say you couldn't find it. Never say where a fact came from ("your notes say", "according to Wikipedia", "from the web"): the sources are listed under the answer. The sources may include the student's flashcards and practice questions: use the facts in their answers, but never copy the questions or list them, and never write "Q:" or "A:". Write the answer as full sentences that explain it, keeping the material's own terms. Plain text, no markdown.`;
     const srcOf = () => `${useNotes ? `FROM THE STUDENT'S OWN STUDYBOARD: notes, files, tasks, events, courses (use these first):\n${useNotes}\n\n` : ""}${useWeb.length ? `FROM THE WEB:\n${webText(useWeb)}` : ""}`;
     // the level they ask for: "like I'm 12", "simply", "ELI5", "in plain English", "dumb it down"
     const simple = /\blike i'?m (a )?(\d{1,2}|five|ten|a kid|a child|in (middle|elementary) school)\b|\beli5\b|\bsimpl(e|y|er)( terms| words| way)?\b|\bplain english\b|\bdumb(ed)? (it )?down\b|\bfor (a )?(kid|beginner|dummies)\b|\bbasic terms\b/i.test(q);
@@ -504,7 +504,9 @@ window.SBTRUTH = (() => {
       // "what is X" for an idea: more than the one defining sentence (what it's made of, how it works, or an example)
       if (/^\s*(what'?s|whats|what (is|are)|tell me about)\b/i.test(q) && !listQ && !/\b(name|date|year|when|who|how (many|much|long|old))\b/i.test(q) && a.split(/(?<=[.!?])\s+(?=[A-Z])/).filter(x => x.split(/\s+/).length > 3).length < 2) return false;
       return true; };
-    const ok = (x, src, loose) => x && x.answer && x.found !== false && !nonAnswer(q, x.answer) && !unsupported(x.answer, src + "\n" + q).length && (loose || shape(x));
+    // an answer that's the sources' questions and answers listed back ("- What molecule does...?", "- Q: ...", "- A: ...") isn't one
+    const qaDump = a => (String(a).match(/(^|\n)\s*(?:[-•*]\s*)?(?:Q|A|Question|Answer)\s*:/g) || []).length >= 1 || (String(a).match(/(^|\n)\s*(?:[-•*]|\d+[.)])\s[^\n]*\?\s*(?=\n|$)/g) || []).length >= 2;
+    const ok = (x, src, loose) => x && x.answer && x.found !== false && !qaDump(x.answer) && !nonAnswer(q, x.answer) && !unsupported(x.answer, src + "\n" + q).length && (loose || shape(x));
     // one source at a time: the notes alone, then (when they don't fully answer it) the web alone, so each part of the answer says
     // where it came from. At most three model calls each
     const solve = async () => {
@@ -535,10 +537,15 @@ window.SBTRUTH = (() => {
     if (notes && (touches || o.noWeb || !web.length)) {
       useNotes = notes; useWeb = [];
       fromN = await solve();
-      // still thin for an explanation: the lines of their own notes that cover it, after the answer
+      // still thin for an explanation: the lines of their own notes that cover it, after the answer. Only notes, files and lectures:
+      // flashcards and practice questions are questions and answers, not explanation, and listed under the answer they read as
+      // "- What molecule does the organelle create?", "- Q: What is the mitochondrion's role?", "- A: It generates..." (the chat
+      // showed exactly that for "how does the mitochondria produce energy", and the web was never tried for a real explanation)
       if (fromN && (deep || listQ) && !shape(fromN) && covered && mine && mine.rows && mine.rows.length) {
         const kk = keys.map(k => k.length > 5 ? k.slice(0, k.length - 2) : k), lines = [];
-        mine.rows.forEach(r => String(r.text || (r.doc && r.doc.text) || "").split(/\n|(?<=\.)\s+(?=[A-Z])/).forEach(l => { l = l.trim(); if (l.length > 12 && l.length < 260 && !lines.includes(l) && kk.some(k => low(l).includes(k))) lines.push(l); }));
+        const prose = r => !r.doc || /^(note|board|chunk|lecture|file)$/.test(r.doc.type);
+        const qa = l => /\?\s*$/.test(l) || /^\s*(?:[-•*]\s*)?(?:q|a|question|answer|front|back)\s*[:.)]\s/i.test(l) || /^\s*(?:[-•*]\s*)?[a-e][.)]\s/i.test(l);
+        mine.rows.filter(prose).forEach(r => String(r.text || (r.doc && r.doc.text) || "").split(/\n|(?<=\.)\s+(?=[A-Z])/).forEach(l => { l = l.trim(); if (l.length > 12 && l.length < 260 && !qa(l) && !lines.includes(l) && kk.some(k => low(l).includes(k))) lines.push(l); }));
         const add = lines.filter(l => !low(fromN.answer).includes(low(l).slice(0, 40))).slice(0, 5);
         if (add.length) fromN = Object.assign({}, fromN, {answer: `${String(fromN.answer).trim()}\n${add.map(l => "- " + l).join("\n")}`});
       }
