@@ -139,17 +139,29 @@ document.addEventListener("click", e => {
 
 // base64 picture (from a part's inline_data) to a Blob, for Chrome
 const devBlob = (b64, type) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Blob([u], {type}); };
-// Rough tokens for text these models read (about 3.3 characters each, a little high on purpose)
-const devTokens = t => Math.ceil(String(t || "").length / 3.3);
-// Shorten the longest text parts until the request fits, keeping each one's start; says whether anything was cut
+// Rough tokens for text these models read (about 3.3 characters each, a little high on purpose; Japanese, Chinese and Korean
+// characters are about a token each, so notes in those were counted at a third of their size and sent over the limit)
+const DEV_WIDE = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]/g;
+const devTokens = t => { t = String(t || ""); const wide = (t.match(DEV_WIDE) || []).length; return Math.ceil((t.length - wide) / 3.3 + wide); };
+/* Shorten the longest text parts until the request fits; says whether anything was cut. The cut comes out of the MIDDLE of a part:
+   its start is kept, and so is its end, because the end is where the request itself is ("Notes: … Make exactly 6 flashcards from
+   these notes", "THE STUDENT'S PLANNER … STUDENT'S QUESTION: …"). Keeping only the start cut the question off, and the model
+   answered a request it never saw. */
+const DEV_CUT = "\n[…part of this was left out to fit…]\n";
 function devFit(parts, room){
   const texts = parts.filter(p => p && typeof p.text === "string");
   let over = texts.reduce((n, p) => n + devTokens(p.text), 0) - room, cut = false;
   while (over > 0) {
-    const big = texts.reduce((a, p) => devTokens(p.text) > devTokens(a.text) ? p : a, texts[0]); if (!big || devTokens(big.text) < 200) break;
-    const keep = Math.max(600, Math.floor((devTokens(big.text) - over - 40) * 3.3));
-    const t = big.text.slice(0, keep), end = Math.max(t.lastIndexOf(". "), t.lastIndexOf("\n"));
-    big.text = (end > keep * 0.6 ? t.slice(0, end + 1) : t) + "\n[…the rest was left out to fit]"; cut = true;
+    const big = texts.reduce((a, p) => devTokens(p.text) > devTokens(a.text) ? p : a, texts[0]), tok = big ? devTokens(big.text) : 0; if (!big || tok < 200) break;
+    const keep = Math.max(600, Math.floor(big.text.length * (tok - over - 40) / tok)); if (keep >= big.text.length) break;
+    // the end that's kept: the last paragraphs, up to a quarter of what's kept (the ask, and in a chat the last exchange before it)
+    const tailMax = Math.min(1500, Math.floor(keep * 0.25)); let tail = big.text.slice(-tailMax);
+    const para = tail.indexOf("\n\n"), line = tail.indexOf("\n"), sent = tail.indexOf(". "), word = tail.indexOf(" ");
+    if (para >= 0 && para < tailMax * 0.6) tail = tail.slice(para + 2); else if (line >= 0 && line < tailMax * 0.5) tail = tail.slice(line + 1);
+    else if (sent >= 0 && sent < tailMax * 0.5) tail = tail.slice(sent + 2); else if (word >= 0 && word < 40) tail = tail.slice(word + 1);
+    const headMax = Math.max(200, keep - tail.length - DEV_CUT.length); let head = big.text.slice(0, headMax);
+    const end = Math.max(head.lastIndexOf(". "), head.lastIndexOf("\n")); if (end > headMax * 0.6) head = head.slice(0, end + 1);
+    big.text = head + DEV_CUT + tail; cut = true;
     over = texts.reduce((n, p) => n + devTokens(p.text), 0) - room;
   }
   return cut;
@@ -159,7 +171,8 @@ function devFit(parts, room){
 const devOrdered = s => { if (!s || typeof s !== "object") return s; if (Array.isArray(s)) return s.map(devOrdered);
   const o = Object.assign({}, s); if (o.properties) { o.propertyOrder = Object.keys(o.properties); o.properties = Object.fromEntries(Object.entries(o.properties).map(([k, v]) => [k, devOrdered(v)])); }
   if (o.items) o.items = devOrdered(o.items); return o; };
-const DEV_TAIL = "\n\nAnswer with JSON only, in exactly the requested format. Finish every sentence you start. Everything you write must be suitable for a school student.";
+// (the language: these prompts and their examples are in English, and a small model follows them into English unless told)
+const DEV_TAIL = "\n\nAnswer with JSON only, in exactly the requested format. Finish every sentence you start. Write in the language of the student's own notes or message. Everything you write must be suitable for a school student.";
 async function devLookup({system, parts, search, urlContext, signal, onStatus}){
   const text = parts.filter(p => p && typeof p.text === "string").map(p => p.text).join("\n"), out = [];
   if (urlContext) {
@@ -217,11 +230,11 @@ async function devRun({system, parts, schema, maxTokens, temperature, signal, se
         : "Studyboard's stronger on-device AI (Gemma 4 E4B) didn't respond on this computer. It'll try again next time you open Studyboard."); } catch (x) {}
       if (DEVAI.status !== "available" || DEVAI.kind === "litert") throw e;
       if (DEVAI.kind === "apple") return devApple({sys, parts, json: devOrdered(json), out, temperature, signal, auto, onPartial});
-      if (DEVAI.kind === "webllm") return devWeb({sys, parts, json, out, temperature, signal, onStatus, auto});
+      if (DEVAI.kind === "webllm") return devWeb({sys, parts, json, out, temperature, signal, onStatus, onPartial, auto});
       return devChrome({sys, parts, json, out, signal, onStatus, onPartial, auto, pics: pics.length > 0});
     }
   }
-  if (DEVAI.kind === "webllm") return devWeb({sys, parts, json, out, temperature, signal, onStatus, auto});
+  if (DEVAI.kind === "webllm") return devWeb({sys, parts, json, out, temperature, signal, onStatus, onPartial, auto});
   return devChrome({sys, parts, json, out, signal, onStatus, onPartial, auto, pics: pics.length > 0});
 }
 /* A photo or PDF for the AI on this device: a PDF with real text gives its text; a photo or scanned page has its words read (Apple's
@@ -299,7 +312,7 @@ const WEBLLM_DIR = "vendor/webllm-0.2.89/", WEB_HF = "https://huggingface.co/mlc
 const WEB_MODELS = {
   big16: {id: "gemma-4-E2B-it-q4f16_1-MLC", lib: "gemma-4-E2B-it-q4f16_1_cs512-webgpu.wasm", gb: 2.8, name: "Gemma 4", vram: 3387.37, extra: {model_manifest: "mlc-model-manifest.json", buffer_size_required_bytes: 201326592, required_features: ["shader-f16"]}},
   big32: {id: "gemma-4-E2B-it-q4f32_1-MLC", lib: "gemma-4-E2B-it-q4f32_1_cs512-webgpu.wasm", gb: 2.8, name: "Gemma 4", vram: 3862.72, extra: {model_manifest: "mlc-model-manifest.json", buffer_size_required_bytes: 201326592}},
-  small: {id: "gemma3-1b-it-q4f16_1-MLC", lib: "gemma3-1b-it-q4f16_1_cs512-webgpu.wasm", gb: 0.6, name: "Gemma 3", vram: 711.07, small: true, extra: {required_features: ["shader-f16"]}, ov: {sliding_window_size: -1}}
+  small: {id: "gemma3-1b-it-q4f16_1-MLC", lib: "gemma3-1b-it-q4f16_1_cs512-webgpu.wasm", gb: 0.6, name: "Gemma 3", vram: 711.07, small: true, nosys: true, extra: {required_features: ["shader-f16"]}, ov: {sliding_window_size: -1}}
 };
 /* Studyboard's own trained models (ml/README.md): when one is set here, it replaces the stock model of the same size. It has the
    same architecture, so the same WebLLM library above runs it; only its weights (on Hugging Face) differ. Each entry:
@@ -382,7 +395,7 @@ async function webEngine(onStatus){
 }
 // unloaded after a few idle minutes, so the graphics memory is free again (it reloads from the cache in seconds)
 function webRest(){ clearTimeout(webIdle); webIdle = setTimeout(async () => { const e = webEng; webEng = null; try { (await e).unload(); } catch (x) {} }, 180000); }
-async function devWeb({sys, parts, json, out, temperature, signal, onStatus, auto}){
+async function devWeb({sys, parts, json, out, temperature, signal, onStatus, onPartial, auto}){
   const L = devLabel(), m = DEVAI.web;
   if (DEVAI.status !== "available" && !webEng) {
     if (auto) throw aiErr("auto-off", `${L} isn't downloaded yet.`);
@@ -403,18 +416,56 @@ async function devWeb({sys, parts, json, out, temperature, signal, onStatus, aut
     let truncated = devFit(parts, room());
     for (let tries = 0; ; tries++) {
       const user = parts.filter(p => p.text != null).map(p => p.text).join("\n\n");
-      let r;
-      try { r = await eng.chat.completions.create({messages: [{role: "system", content: sysF}, {role: "user", content: user}], temperature: temperature == null ? 0.3 : Math.min(0.7, temperature), max_tokens: o2, response_format: {type: "json_object", schema: JSON.stringify(json)}}); }
-      catch (e) {
+      // Gemma 3 has no system turn: WebLLM would put the instructions in front of the first turn, outside the chat format the model
+      // was trained on. Gemma's own format puts them at the top of the user's turn, so that's where they go
+      const messages = (DEVAI.web || m).nosys ? [{role: "user", content: sysF + "\n\n" + user}] : [{role: "system", content: sysF}, {role: "user", content: user}];
+      let text = "", finish = "";
+      try {
+        // streamed, so the student sees the answer being written (and a chat reply as it comes) instead of a still line, and a model
+        // that stalls or starts repeating itself is stopped, keeping the complete items it wrote
+        const r = await eng.chat.completions.create({messages, temperature: temperature == null ? 0.3 : Math.min(0.7, temperature), max_tokens: o2, response_format: {type: "json_object", schema: JSON.stringify(json)}, stream: true});
+        if (r && typeof r[Symbol.asyncIterator] === "function") { const got = await webStream(eng, r, onStatus, onPartial); text = got.text; finish = got.finish; }
+        else { const ch = (r && r.choices && r.choices[0]) || {}; text = (ch.message && ch.message.content) || ""; finish = ch.finish_reason || ""; }
         if (signal && signal.aborted) throw aiErr("aborted", "Stopped.");
+      } catch (e) {
+        if (signal && signal.aborted) throw aiErr("aborted", "Stopped.");
+        if (e && e.code === "device-stall") throw e;
         if (/context|too long|exceed.*(window|length)|prompt.*long/i.test(webErrText(e)) && tries < 2) { truncated = devFit(parts, Math.floor(room() * (0.66 - tries * 0.2))) || truncated; continue; }
         throw Object.assign(aiErr("device-failed", `${L} couldn't answer that. Try again.`), {detail: webErrText(e).slice(0, 300)});
       }
-      const ch = (r && r.choices && r.choices[0]) || {}, data = aiParseJson(ch.message && ch.message.content);
+      const data = aiParseJson(text);
       if (data == null || typeof data !== "object") throw aiErr("bad", `${L} sent back something Studyboard couldn't read. Try again.`);
-      return {data, model: m.id, provider: "device", truncated: truncated || ch.finish_reason === "length"};
+      return {data, model: m.id, provider: "device", truncated: truncated || finish === "length"};
     }
   } finally { if (signal) signal.removeEventListener("abort", stop); webRest(); }
+}
+// A WebLLM answer as it's written: the same care as Chrome's (devStream). New words are progress; nothing new for a while, or the
+// same few characters over and over, stops the answer and keeps the complete items written before that. The first words get
+// longer: an integrated graphics chip can read a full request for most of a minute before it writes
+async function webStream(eng, stream, onStatus, onPartial){
+  let text = "", finish = "", last = 0, lastChunk = Date.now(), any = false, ink = 0; const t0 = Date.now(), it = stream[Symbol.asyncIterator]();
+  let stalled; const stall = new Promise(r => { stalled = r; });
+  const firstMs = (window.__SB_TEST && window.__SB_STALL_MS) || 120000;
+  const dog = setInterval(() => { if (Date.now() - lastChunk > (any ? DEV_STALL_MS() : firstMs) || Date.now() - t0 > DEV_MAX_MS) stalled({stall: true}); }, 500);
+  const give = () => { try { eng.interruptGenerate(); } catch (e) {} try { it.return && Promise.resolve(it.return()).catch(() => {}); } catch (e) {}
+    const got = devSalvage(text); if (got) return {text: got, finish: "length"}; throw aiErr("device-stall", `${devLabel()} stopped answering.`); };
+  try {
+    for (;;) {
+      const step = await Promise.race([it.next(), stall]);
+      if (step.stall) return give();
+      if (step.done) break;
+      const ch = (step.value && step.value.choices && step.value.choices[0]) || {}, c = String((ch.delta && ch.delta.content) || "");
+      if (ch.finish_reason) finish = ch.finish_reason;
+      if (!c) continue;
+      text += c;
+      const n = text.replace(/\s+/g, "").length;
+      if (n > ink) { ink = n; if (devLooping(text)) return give(); lastChunk = Date.now(); any = true; }
+      if (Date.now() - last > 150) { last = Date.now();
+        if (onPartial) { const a = devPartial(text); if (a) onPartial(a); }
+        if (onStatus) { const w = (text.replace(/"[a-zA-Z]+"\s*:/g, " ").match(/[A-Za-z0-9\u00C0-\uFFFF]+/g) || []).length; onStatus(`${devLabel()} is writing… ${w} word${w === 1 ? "" : "s"} so far (${Math.round((Date.now() - t0) / 1000)}s)`); } }
+    }
+    return {text, finish};
+  } finally { clearInterval(dog); }
 }
 /* ---------- The stronger on-device AI: Gemma 4 E4B, for computers with 16 GB of memory or more ----------
    Google's Gemma 4 E4B (Apache 2.0, 3.3 GB), run by LiteRT-LM (vendor/litertlm-0.19.0) on the graphics chip. Clearly better than

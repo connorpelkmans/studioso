@@ -1550,6 +1550,9 @@ const AI_PART = (x, i, n) => `Part ${i + 1} of ${n} of the material${SBSECT.labe
 // The pictures of a section's figure pages, each named by its page, and a line asking the AI to use them
 const aiFigParts = x => (x.section.figs || []).flatMap(p => [{text: `Page ${p.n % 1000} of the material (a figure in this part):`}, {inline_data: {mime_type: "image/jpeg", data: p.img}}]);
 const aiFigAsk = x => (x.section.figs || []).length ? " Pictures of this part's pages with figures are attached: where they matter, include what the figures show (labels, parts, steps, trends), described in words so each card works without the picture." : "";
+/* (The example's backs use its notes' own words, as the instructions ask: a small model copies what the example DOES over what the
+   instructions say, and an example whose backs reworded their notes taught it to reword: "a membrane that lets only some substances
+   pass" for "selectively permeable membrane".) */
 /* Small on-device models (01-ai-device.js) write noticeably better cards with: a worked example to copy, short sections, the
    sentence each card comes from written first (so the card stays tied to the notes, and a made-up one can be caught), and a second
    pass where the model checks its own cards against the notes as a strict teacher. Quizzes: the model takes its own quiz from the
@@ -1562,7 +1565,7 @@ const aiOnDevice = () => { try { return aiCfg().provider === "device"; } catch (
 const DEV_CARD_SCHEMA = {type: "OBJECT", properties: {
   deckTitle: {type: "STRING", description: "Short name for these cards, 2 to 6 words"},
   cards: {type: "ARRAY", items: {type: "OBJECT", properties: {
-    basis: {type: "STRING", description: "3 to 8 words copied exactly from the sentence in the notes this card is based on"},
+    basis: {type: "STRING", description: "The sentence in the notes this card is based on, copied exactly"},
     front: {type: "STRING"}, back: {type: "STRING"},
     hint: {type: "STRING", description: "A one-sentence nudge that helps recall the back without using its words"}}, required: ["basis", "front", "back"]}}},
   required: ["cards"]};
@@ -1594,10 +1597,10 @@ const DEV_CARD_EXAMPLE = `
 
 Example. Notes: "Osmosis is the diffusion of water across a selectively permeable membrane. Water moves toward the side with the higher solute concentration. A red blood cell placed in a hypotonic solution gains water and can burst."
 Good cards:
-{"basis":"Osmosis is the diffusion of water across a selectively permeable membrane.","front":"What is osmosis?","back":"The movement of water by diffusion through a membrane that lets only some substances pass.","hint":"It's diffusion, but only for one very common molecule."}
-{"basis":"Water moves toward the side with the higher solute concentration.","front":"In osmosis, which way does water move?","back":"Toward the side with more dissolved solute.","hint":"Water flows to dilute the more crowded side."}
-{"basis":"A red blood cell placed in a hypotonic solution gains water and can burst.","front":"What happens to a red blood cell in a hypotonic solution?","back":"Water rushes in, so it swells and may burst.","hint":"Hypo- means the outside has less solute than the inside."}
-Bad cards (never write these): front "What does the text say about osmosis?" (vague); back "See the notes" (no answer); a front that already contains its answer; a card about the lecture title, date or instructor.`;
+{"basis":"Osmosis is the diffusion of water across a selectively permeable membrane.","front":"What is osmosis?","back":"The diffusion of water across a selectively permeable membrane.","hint":"It's diffusion, but only of one very common molecule."}
+{"basis":"Water moves toward the side with the higher solute concentration.","front":"In osmosis, which way does water move?","back":"Toward the side with the higher solute concentration.","hint":"Water flows to dilute the more crowded side."}
+{"basis":"A red blood cell placed in a hypotonic solution gains water and can burst.","front":"What happens to a red blood cell placed in a hypotonic solution?","back":"It gains water and can burst.","hint":"Hypo- means less solute outside the cell than inside it."}
+Bad cards (never write these): front "What does the text say about osmosis?" (vague); back "See the notes" (no answer); back "Water goes to the crowded side" (reworded: it lost the notes' term, solute concentration); a front that already contains its answer; a card about the lecture title, date or instructor.`;
 // Is the card's "basis" really in the notes? (most of its longer words are, in a run of at least 3 that matches the notes' wording)
 // Is a fact (or a card's source sentence) really from the notes? Small models reword what they restate ("ended slavery" for
 // "abolished slavery"), so word overlap alone throws out true facts (on the stand-in model it dropped a third of them). What gives
@@ -1659,7 +1662,7 @@ const DEV_FACTS_SCHEMA = {type: "OBJECT", properties: {facts: {type: "ARRAY", it
 const DEV_FACT_CARDS_SCHEMA = {type: "OBJECT", properties: {deckTitle: {type: "STRING", description: "Short name for these cards, 2 to 6 words"}, cards: {type: "ARRAY", items: {type: "OBJECT", properties: {
   n: {type: "INTEGER"}, front: {type: "STRING"}, back: {type: "STRING"}, hint: {type: "STRING", description: "A one-sentence nudge that helps recall the back without using its words"}}, required: ["n", "front", "back"]}}}, required: ["cards"]};
 const DEV_FACTS_SYSTEM = "You list the facts in a student's notes. Each fact is one short, complete sentence that makes sense on its own, in the notes' own wording (their terms and phrasing as written): name what it is about (never start with 'it' or 'this'). Include definitions, numbers, names, dates, causes and effects, steps, comparisons and examples. Keep the notes' order. Leave out filler such as titles, page numbers and 'in this lecture'. Use only what the notes say.";
-const DEV_FACT_CARDS_SYSTEM = "You turn facts into flashcards. For each numbered fact, write one card with the same number. front: a specific question that the fact answers, at most 15 words, that doesn't contain the answer. back: just the answer, short, using the fact's own wording: its terms, names, numbers and phrasing exactly as written (say 'ATP', not 'fuel'; 'holds the DNA', not 'manages the cell'). Example: fact \"Glycolysis takes place in the cytoplasm and does not need oxygen.\" gives front \"Where in the cell does glycolysis happen?\" and back \"In the cytoplasm (it doesn't need oxygen).\"";
+const DEV_FACT_CARDS_SYSTEM = "You turn facts into flashcards. For each numbered fact, write one card with the same number. front: a specific question that the fact answers, at most 15 words, that doesn't contain the answer. back: just the answer, short, using the fact's own wording: its terms, names, numbers and phrasing exactly as written (say 'ATP', not 'fuel'; 'holds the DNA', not 'manages the cell'). Example: fact \"Glycolysis takes place in the cytoplasm and does not need oxygen.\" gives front \"Where in the cell does glycolysis take place?\" and back \"In the cytoplasm (it does not need oxygen).\"";
 // The facts in one part of the notes, checked against it, without repeats, spread across the part. Listed once per part and
 // shared by its cards and its quiz questions
 function aiDevFacts(x, o, cap){

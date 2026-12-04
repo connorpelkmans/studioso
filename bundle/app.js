@@ -5849,6 +5849,9 @@ const AI_PART = (x, i, n) => `Part ${i + 1} of ${n} of the material${SBSECT.labe
 // The pictures of a section's figure pages, each named by its page, and a line asking the AI to use them
 const aiFigParts = x => (x.section.figs || []).flatMap(p => [{text: `Page ${p.n % 1000} of the material (a figure in this part):`}, {inline_data: {mime_type: "image/jpeg", data: p.img}}]);
 const aiFigAsk = x => (x.section.figs || []).length ? " Pictures of this part's pages with figures are attached: where they matter, include what the figures show (labels, parts, steps, trends), described in words so each card works without the picture." : "";
+/* (The example's backs use its notes' own words, as the instructions ask: a small model copies what the example DOES over what the
+   instructions say, and an example whose backs reworded their notes taught it to reword: "a membrane that lets only some substances
+   pass" for "selectively permeable membrane".) */
 /* Small on-device models (01-ai-device.js) write noticeably better cards with: a worked example to copy, short sections, the
    sentence each card comes from written first (so the card stays tied to the notes, and a made-up one can be caught), and a second
    pass where the model checks its own cards against the notes as a strict teacher. Quizzes: the model takes its own quiz from the
@@ -5861,7 +5864,7 @@ const aiOnDevice = () => { try { return aiCfg().provider === "device"; } catch (
 const DEV_CARD_SCHEMA = {type: "OBJECT", properties: {
   deckTitle: {type: "STRING", description: "Short name for these cards, 2 to 6 words"},
   cards: {type: "ARRAY", items: {type: "OBJECT", properties: {
-    basis: {type: "STRING", description: "3 to 8 words copied exactly from the sentence in the notes this card is based on"},
+    basis: {type: "STRING", description: "The sentence in the notes this card is based on, copied exactly"},
     front: {type: "STRING"}, back: {type: "STRING"},
     hint: {type: "STRING", description: "A one-sentence nudge that helps recall the back without using its words"}}, required: ["basis", "front", "back"]}}},
   required: ["cards"]};
@@ -5893,10 +5896,10 @@ const DEV_CARD_EXAMPLE = `
 
 Example. Notes: "Osmosis is the diffusion of water across a selectively permeable membrane. Water moves toward the side with the higher solute concentration. A red blood cell placed in a hypotonic solution gains water and can burst."
 Good cards:
-{"basis":"Osmosis is the diffusion of water across a selectively permeable membrane.","front":"What is osmosis?","back":"The movement of water by diffusion through a membrane that lets only some substances pass.","hint":"It's diffusion, but only for one very common molecule."}
-{"basis":"Water moves toward the side with the higher solute concentration.","front":"In osmosis, which way does water move?","back":"Toward the side with more dissolved solute.","hint":"Water flows to dilute the more crowded side."}
-{"basis":"A red blood cell placed in a hypotonic solution gains water and can burst.","front":"What happens to a red blood cell in a hypotonic solution?","back":"Water rushes in, so it swells and may burst.","hint":"Hypo- means the outside has less solute than the inside."}
-Bad cards (never write these): front "What does the text say about osmosis?" (vague); back "See the notes" (no answer); a front that already contains its answer; a card about the lecture title, date or instructor.`;
+{"basis":"Osmosis is the diffusion of water across a selectively permeable membrane.","front":"What is osmosis?","back":"The diffusion of water across a selectively permeable membrane.","hint":"It's diffusion, but only of one very common molecule."}
+{"basis":"Water moves toward the side with the higher solute concentration.","front":"In osmosis, which way does water move?","back":"Toward the side with the higher solute concentration.","hint":"Water flows to dilute the more crowded side."}
+{"basis":"A red blood cell placed in a hypotonic solution gains water and can burst.","front":"What happens to a red blood cell placed in a hypotonic solution?","back":"It gains water and can burst.","hint":"Hypo- means less solute outside the cell than inside it."}
+Bad cards (never write these): front "What does the text say about osmosis?" (vague); back "See the notes" (no answer); back "Water goes to the crowded side" (reworded: it lost the notes' term, solute concentration); a front that already contains its answer; a card about the lecture title, date or instructor.`;
 // Is the card's "basis" really in the notes? (most of its longer words are, in a run of at least 3 that matches the notes' wording)
 // Is a fact (or a card's source sentence) really from the notes? Small models reword what they restate ("ended slavery" for
 // "abolished slavery"), so word overlap alone throws out true facts (on the stand-in model it dropped a third of them). What gives
@@ -5958,7 +5961,7 @@ const DEV_FACTS_SCHEMA = {type: "OBJECT", properties: {facts: {type: "ARRAY", it
 const DEV_FACT_CARDS_SCHEMA = {type: "OBJECT", properties: {deckTitle: {type: "STRING", description: "Short name for these cards, 2 to 6 words"}, cards: {type: "ARRAY", items: {type: "OBJECT", properties: {
   n: {type: "INTEGER"}, front: {type: "STRING"}, back: {type: "STRING"}, hint: {type: "STRING", description: "A one-sentence nudge that helps recall the back without using its words"}}, required: ["n", "front", "back"]}}}, required: ["cards"]};
 const DEV_FACTS_SYSTEM = "You list the facts in a student's notes. Each fact is one short, complete sentence that makes sense on its own, in the notes' own wording (their terms and phrasing as written): name what it is about (never start with 'it' or 'this'). Include definitions, numbers, names, dates, causes and effects, steps, comparisons and examples. Keep the notes' order. Leave out filler such as titles, page numbers and 'in this lecture'. Use only what the notes say.";
-const DEV_FACT_CARDS_SYSTEM = "You turn facts into flashcards. For each numbered fact, write one card with the same number. front: a specific question that the fact answers, at most 15 words, that doesn't contain the answer. back: just the answer, short, using the fact's own wording: its terms, names, numbers and phrasing exactly as written (say 'ATP', not 'fuel'; 'holds the DNA', not 'manages the cell'). Example: fact \"Glycolysis takes place in the cytoplasm and does not need oxygen.\" gives front \"Where in the cell does glycolysis happen?\" and back \"In the cytoplasm (it doesn't need oxygen).\"";
+const DEV_FACT_CARDS_SYSTEM = "You turn facts into flashcards. For each numbered fact, write one card with the same number. front: a specific question that the fact answers, at most 15 words, that doesn't contain the answer. back: just the answer, short, using the fact's own wording: its terms, names, numbers and phrasing exactly as written (say 'ATP', not 'fuel'; 'holds the DNA', not 'manages the cell'). Example: fact \"Glycolysis takes place in the cytoplasm and does not need oxygen.\" gives front \"Where in the cell does glycolysis take place?\" and back \"In the cytoplasm (it does not need oxygen).\"";
 // The facts in one part of the notes, checked against it, without repeats, spread across the part. Listed once per part and
 // shared by its cards and its quiz questions
 function aiDevFacts(x, o, cap){
@@ -7746,17 +7749,29 @@ document.addEventListener("click", e => {
 
 // base64 picture (from a part's inline_data) to a Blob, for Chrome
 const devBlob = (b64, type) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Blob([u], {type}); };
-// Rough tokens for text these models read (about 3.3 characters each, a little high on purpose)
-const devTokens = t => Math.ceil(String(t || "").length / 3.3);
-// Shorten the longest text parts until the request fits, keeping each one's start; says whether anything was cut
+// Rough tokens for text these models read (about 3.3 characters each, a little high on purpose; Japanese, Chinese and Korean
+// characters are about a token each, so notes in those were counted at a third of their size and sent over the limit)
+const DEV_WIDE = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]/g;
+const devTokens = t => { t = String(t || ""); const wide = (t.match(DEV_WIDE) || []).length; return Math.ceil((t.length - wide) / 3.3 + wide); };
+/* Shorten the longest text parts until the request fits; says whether anything was cut. The cut comes out of the MIDDLE of a part:
+   its start is kept, and so is its end, because the end is where the request itself is ("Notes: … Make exactly 6 flashcards from
+   these notes", "THE STUDENT'S PLANNER … STUDENT'S QUESTION: …"). Keeping only the start cut the question off, and the model
+   answered a request it never saw. */
+const DEV_CUT = "\n[…part of this was left out to fit…]\n";
 function devFit(parts, room){
   const texts = parts.filter(p => p && typeof p.text === "string");
   let over = texts.reduce((n, p) => n + devTokens(p.text), 0) - room, cut = false;
   while (over > 0) {
-    const big = texts.reduce((a, p) => devTokens(p.text) > devTokens(a.text) ? p : a, texts[0]); if (!big || devTokens(big.text) < 200) break;
-    const keep = Math.max(600, Math.floor((devTokens(big.text) - over - 40) * 3.3));
-    const t = big.text.slice(0, keep), end = Math.max(t.lastIndexOf(". "), t.lastIndexOf("\n"));
-    big.text = (end > keep * 0.6 ? t.slice(0, end + 1) : t) + "\n[…the rest was left out to fit]"; cut = true;
+    const big = texts.reduce((a, p) => devTokens(p.text) > devTokens(a.text) ? p : a, texts[0]), tok = big ? devTokens(big.text) : 0; if (!big || tok < 200) break;
+    const keep = Math.max(600, Math.floor(big.text.length * (tok - over - 40) / tok)); if (keep >= big.text.length) break;
+    // the end that's kept: the last paragraphs, up to a quarter of what's kept (the ask, and in a chat the last exchange before it)
+    const tailMax = Math.min(1500, Math.floor(keep * 0.25)); let tail = big.text.slice(-tailMax);
+    const para = tail.indexOf("\n\n"), line = tail.indexOf("\n"), sent = tail.indexOf(". "), word = tail.indexOf(" ");
+    if (para >= 0 && para < tailMax * 0.6) tail = tail.slice(para + 2); else if (line >= 0 && line < tailMax * 0.5) tail = tail.slice(line + 1);
+    else if (sent >= 0 && sent < tailMax * 0.5) tail = tail.slice(sent + 2); else if (word >= 0 && word < 40) tail = tail.slice(word + 1);
+    const headMax = Math.max(200, keep - tail.length - DEV_CUT.length); let head = big.text.slice(0, headMax);
+    const end = Math.max(head.lastIndexOf(". "), head.lastIndexOf("\n")); if (end > headMax * 0.6) head = head.slice(0, end + 1);
+    big.text = head + DEV_CUT + tail; cut = true;
     over = texts.reduce((n, p) => n + devTokens(p.text), 0) - room;
   }
   return cut;
@@ -7766,7 +7781,8 @@ function devFit(parts, room){
 const devOrdered = s => { if (!s || typeof s !== "object") return s; if (Array.isArray(s)) return s.map(devOrdered);
   const o = Object.assign({}, s); if (o.properties) { o.propertyOrder = Object.keys(o.properties); o.properties = Object.fromEntries(Object.entries(o.properties).map(([k, v]) => [k, devOrdered(v)])); }
   if (o.items) o.items = devOrdered(o.items); return o; };
-const DEV_TAIL = "\n\nAnswer with JSON only, in exactly the requested format. Finish every sentence you start. Everything you write must be suitable for a school student.";
+// (the language: these prompts and their examples are in English, and a small model follows them into English unless told)
+const DEV_TAIL = "\n\nAnswer with JSON only, in exactly the requested format. Finish every sentence you start. Write in the language of the student's own notes or message. Everything you write must be suitable for a school student.";
 async function devLookup({system, parts, search, urlContext, signal, onStatus}){
   const text = parts.filter(p => p && typeof p.text === "string").map(p => p.text).join("\n"), out = [];
   if (urlContext) {
@@ -7824,11 +7840,11 @@ async function devRun({system, parts, schema, maxTokens, temperature, signal, se
         : "Studyboard's stronger on-device AI (Gemma 4 E4B) didn't respond on this computer. It'll try again next time you open Studyboard."); } catch (x) {}
       if (DEVAI.status !== "available" || DEVAI.kind === "litert") throw e;
       if (DEVAI.kind === "apple") return devApple({sys, parts, json: devOrdered(json), out, temperature, signal, auto, onPartial});
-      if (DEVAI.kind === "webllm") return devWeb({sys, parts, json, out, temperature, signal, onStatus, auto});
+      if (DEVAI.kind === "webllm") return devWeb({sys, parts, json, out, temperature, signal, onStatus, onPartial, auto});
       return devChrome({sys, parts, json, out, signal, onStatus, onPartial, auto, pics: pics.length > 0});
     }
   }
-  if (DEVAI.kind === "webllm") return devWeb({sys, parts, json, out, temperature, signal, onStatus, auto});
+  if (DEVAI.kind === "webllm") return devWeb({sys, parts, json, out, temperature, signal, onStatus, onPartial, auto});
   return devChrome({sys, parts, json, out, signal, onStatus, onPartial, auto, pics: pics.length > 0});
 }
 /* A photo or PDF for the AI on this device: a PDF with real text gives its text; a photo or scanned page has its words read (Apple's
@@ -7906,7 +7922,7 @@ const WEBLLM_DIR = "vendor/webllm-0.2.89/", WEB_HF = "https://huggingface.co/mlc
 const WEB_MODELS = {
   big16: {id: "gemma-4-E2B-it-q4f16_1-MLC", lib: "gemma-4-E2B-it-q4f16_1_cs512-webgpu.wasm", gb: 2.8, name: "Gemma 4", vram: 3387.37, extra: {model_manifest: "mlc-model-manifest.json", buffer_size_required_bytes: 201326592, required_features: ["shader-f16"]}},
   big32: {id: "gemma-4-E2B-it-q4f32_1-MLC", lib: "gemma-4-E2B-it-q4f32_1_cs512-webgpu.wasm", gb: 2.8, name: "Gemma 4", vram: 3862.72, extra: {model_manifest: "mlc-model-manifest.json", buffer_size_required_bytes: 201326592}},
-  small: {id: "gemma3-1b-it-q4f16_1-MLC", lib: "gemma3-1b-it-q4f16_1_cs512-webgpu.wasm", gb: 0.6, name: "Gemma 3", vram: 711.07, small: true, extra: {required_features: ["shader-f16"]}, ov: {sliding_window_size: -1}}
+  small: {id: "gemma3-1b-it-q4f16_1-MLC", lib: "gemma3-1b-it-q4f16_1_cs512-webgpu.wasm", gb: 0.6, name: "Gemma 3", vram: 711.07, small: true, nosys: true, extra: {required_features: ["shader-f16"]}, ov: {sliding_window_size: -1}}
 };
 /* Studyboard's own trained models (ml/README.md): when one is set here, it replaces the stock model of the same size. It has the
    same architecture, so the same WebLLM library above runs it; only its weights (on Hugging Face) differ. Each entry:
@@ -7989,7 +8005,7 @@ async function webEngine(onStatus){
 }
 // unloaded after a few idle minutes, so the graphics memory is free again (it reloads from the cache in seconds)
 function webRest(){ clearTimeout(webIdle); webIdle = setTimeout(async () => { const e = webEng; webEng = null; try { (await e).unload(); } catch (x) {} }, 180000); }
-async function devWeb({sys, parts, json, out, temperature, signal, onStatus, auto}){
+async function devWeb({sys, parts, json, out, temperature, signal, onStatus, onPartial, auto}){
   const L = devLabel(), m = DEVAI.web;
   if (DEVAI.status !== "available" && !webEng) {
     if (auto) throw aiErr("auto-off", `${L} isn't downloaded yet.`);
@@ -8010,18 +8026,56 @@ async function devWeb({sys, parts, json, out, temperature, signal, onStatus, aut
     let truncated = devFit(parts, room());
     for (let tries = 0; ; tries++) {
       const user = parts.filter(p => p.text != null).map(p => p.text).join("\n\n");
-      let r;
-      try { r = await eng.chat.completions.create({messages: [{role: "system", content: sysF}, {role: "user", content: user}], temperature: temperature == null ? 0.3 : Math.min(0.7, temperature), max_tokens: o2, response_format: {type: "json_object", schema: JSON.stringify(json)}}); }
-      catch (e) {
+      // Gemma 3 has no system turn: WebLLM would put the instructions in front of the first turn, outside the chat format the model
+      // was trained on. Gemma's own format puts them at the top of the user's turn, so that's where they go
+      const messages = (DEVAI.web || m).nosys ? [{role: "user", content: sysF + "\n\n" + user}] : [{role: "system", content: sysF}, {role: "user", content: user}];
+      let text = "", finish = "";
+      try {
+        // streamed, so the student sees the answer being written (and a chat reply as it comes) instead of a still line, and a model
+        // that stalls or starts repeating itself is stopped, keeping the complete items it wrote
+        const r = await eng.chat.completions.create({messages, temperature: temperature == null ? 0.3 : Math.min(0.7, temperature), max_tokens: o2, response_format: {type: "json_object", schema: JSON.stringify(json)}, stream: true});
+        if (r && typeof r[Symbol.asyncIterator] === "function") { const got = await webStream(eng, r, onStatus, onPartial); text = got.text; finish = got.finish; }
+        else { const ch = (r && r.choices && r.choices[0]) || {}; text = (ch.message && ch.message.content) || ""; finish = ch.finish_reason || ""; }
         if (signal && signal.aborted) throw aiErr("aborted", "Stopped.");
+      } catch (e) {
+        if (signal && signal.aborted) throw aiErr("aborted", "Stopped.");
+        if (e && e.code === "device-stall") throw e;
         if (/context|too long|exceed.*(window|length)|prompt.*long/i.test(webErrText(e)) && tries < 2) { truncated = devFit(parts, Math.floor(room() * (0.66 - tries * 0.2))) || truncated; continue; }
         throw Object.assign(aiErr("device-failed", `${L} couldn't answer that. Try again.`), {detail: webErrText(e).slice(0, 300)});
       }
-      const ch = (r && r.choices && r.choices[0]) || {}, data = aiParseJson(ch.message && ch.message.content);
+      const data = aiParseJson(text);
       if (data == null || typeof data !== "object") throw aiErr("bad", `${L} sent back something Studyboard couldn't read. Try again.`);
-      return {data, model: m.id, provider: "device", truncated: truncated || ch.finish_reason === "length"};
+      return {data, model: m.id, provider: "device", truncated: truncated || finish === "length"};
     }
   } finally { if (signal) signal.removeEventListener("abort", stop); webRest(); }
+}
+// A WebLLM answer as it's written: the same care as Chrome's (devStream). New words are progress; nothing new for a while, or the
+// same few characters over and over, stops the answer and keeps the complete items written before that. The first words get
+// longer: an integrated graphics chip can read a full request for most of a minute before it writes
+async function webStream(eng, stream, onStatus, onPartial){
+  let text = "", finish = "", last = 0, lastChunk = Date.now(), any = false, ink = 0; const t0 = Date.now(), it = stream[Symbol.asyncIterator]();
+  let stalled; const stall = new Promise(r => { stalled = r; });
+  const firstMs = (window.__SB_TEST && window.__SB_STALL_MS) || 120000;
+  const dog = setInterval(() => { if (Date.now() - lastChunk > (any ? DEV_STALL_MS() : firstMs) || Date.now() - t0 > DEV_MAX_MS) stalled({stall: true}); }, 500);
+  const give = () => { try { eng.interruptGenerate(); } catch (e) {} try { it.return && Promise.resolve(it.return()).catch(() => {}); } catch (e) {}
+    const got = devSalvage(text); if (got) return {text: got, finish: "length"}; throw aiErr("device-stall", `${devLabel()} stopped answering.`); };
+  try {
+    for (;;) {
+      const step = await Promise.race([it.next(), stall]);
+      if (step.stall) return give();
+      if (step.done) break;
+      const ch = (step.value && step.value.choices && step.value.choices[0]) || {}, c = String((ch.delta && ch.delta.content) || "");
+      if (ch.finish_reason) finish = ch.finish_reason;
+      if (!c) continue;
+      text += c;
+      const n = text.replace(/\s+/g, "").length;
+      if (n > ink) { ink = n; if (devLooping(text)) return give(); lastChunk = Date.now(); any = true; }
+      if (Date.now() - last > 150) { last = Date.now();
+        if (onPartial) { const a = devPartial(text); if (a) onPartial(a); }
+        if (onStatus) { const w = (text.replace(/"[a-zA-Z]+"\s*:/g, " ").match(/[A-Za-z0-9\u00C0-\uFFFF]+/g) || []).length; onStatus(`${devLabel()} is writing… ${w} word${w === 1 ? "" : "s"} so far (${Math.round((Date.now() - t0) / 1000)}s)`); } }
+    }
+    return {text, finish};
+  } finally { clearInterval(dog); }
 }
 /* ---------- The stronger on-device AI: Gemma 4 E4B, for computers with 16 GB of memory or more ----------
    Google's Gemma 4 E4B (Apache 2.0, 3.3 GB), run by LiteRT-LM (vendor/litertlm-0.19.0) on the graphics chip. Clearly better than
@@ -86496,7 +86550,11 @@ Careful, these are easy to mix up:
 - join_group when they have a code or say join; new_group only to start a new one.
 "join group ABC123" -> {"intent":"join_group","value":"ABC123"}
 "my friend sent me the code XK7P2M for her study group" -> {"intent":"join_group","value":"XK7P2M"}
-- open_page to go somewhere: "open my calendar" -> {"intent":"open_page","value":"calendar"}`;
+- open_page to go somewhere: "open my calendar" -> {"intent":"open_page","value":"calendar"}
+- find_notes ONLY to find or show notes. What a note says, or a summary of it, is a question.
+"find my notes on the cardiac cycle" -> {"intent":"find_notes","topic":"cardiac cycle"}
+"summarize my defense mechanisms note" -> {"intent":"question"}
+"what does my cardiac cycle note say about systole" -> {"intent":"question"}`;
   // carrying it out: null when it isn't an action (answered as a question or chat instead)
   async function intentAct(q, chat, att, preset){
     const r = await intentAct0(q, chat, att, preset);
@@ -86527,6 +86585,10 @@ Careful, these are easy to mix up:
       // time they have, not an event to add ("i have 4 hours tomorrow" made an event called "Work")
       if (d.intent === "add_event" && /\bi (?:have|got|'ve got|ve got)\s+(?:about\s+|like\s+|maybe\s+)?(?:\d+(?:\.\d+)?|an?|one|two|three|four|five|six|a few|some)\s*(?:hours?|hrs?|h|minutes?|mins?)\b/.test(w) && !/\b(add|put|schedule|book|block|calendar|event|appointment)\b/.test(w)) d.intent = "question";
       if (/^(mark_done|mark_in_progress)$/.test(d.intent) && /\b(delete|remove|cancel(l?ed)?|scratch|drop(ped)?|get rid|trash|no longer|not happening)\b/.test(w)) d.intent = "delete_task";
+      // what a note SAYS, or a summary or explanation of it, is a question answered from the note; find_notes is for finding or showing
+      // notes. A small model picks find_notes whenever "note" is in the message: "summarize my defense mechanisms note" got a clipped
+      // list of notes, and "what does my cardiac cycle note say about systole" got the note quoted back instead of the answer
+      if (d.intent === "find_notes" && /\b(summar(?:y|ies|i[sz]e|i[sz]ing)|sum up|tl;?dr|recap|explain|says?|said|means?|main (?:points?|ideas?)|key (?:points?|ideas?|takeaways?)|what (?:does|do|did|is|are|was|were)|according to|simplif(?:y|ied)|in short|break (?:it |this |that )?down)\b/.test(w) && !/\b(find|show|open|pull up|bring up|look for|search|where (?:is|are|did)|list)\b/.test(w)) d.intent = "question";
       // a concept map only when a map is asked for ("a mnemonic", "a summary", "an acronym" are answers to write, not maps)
       if (d.intent === "make_map" && !/\b(map|mind ?map|diagram|web of)\b/.test(w)) d.intent = "question";
       if ((d.intent === "make_flashcards" || d.intent === "make_quiz") && !/\b(flash ?cards?|cards?|deck|quiz(zes)?|quiz me|test me|practice (questions?|test|exam)|questions)\b/.test(w)) d.intent = "question";
@@ -87417,7 +87479,10 @@ ANSWERING
         // ("capital of brazil" then "what about turkey?": the capital of Turkey, not Turkey; "causes of WWI" then "what about WWII")
         const ofP = wa && tp && !/\b(of|in|for|on)\b/i.test(wa[1]) ? /^(.{3,50}?\b(?:of|in|for|on)\s+(?:the\s+)?)(.{2,50})$/i.exec(tp) : null;
         if (ofP && lq.toLowerCase().includes(tp.toLowerCase())) qRef = lq.replace(new RegExp(tp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), ofP[1] + wa[1]);
-        else if (wa && tp && tp.length < 80 && lq.toLowerCase().includes(tp.toLowerCase())) qRef = lq.replace(new RegExp(tp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), wa[1]);
+        // (only when the last topic was one word, "what is osmosis" then "what about diffusion?": swapping a longer topic whole lost
+        // its own noun, so "what are the dna bases" then "what about RNA?" was asked as "what are the RNA" and answered with what RNA is.
+        // A longer topic is left as typed: the follow-up step below answers it with the last question and answer in view)
+        else if (wa && tp && tp.length < 80 && !/\s/.test(tp.trim()) && lq.toLowerCase().includes(tp.toLowerCase())) qRef = lq.replace(new RegExp(tp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), wa[1]);
         else if (tp && tp.length < 60 && /^\s*(?:why|how|how so|why is that|why's that|how come|really)\s*\??\s*$/i.test(q)) qRef = `Why: ${lq.replace(/[?!.]+\s*$/, "")}?`;
         else if (tp && tp.length < 60 && short && /\b(it|its|that|this|they|them|their|those|these)\b/i.test(q) && !ACTY.test(q) && ISQ(q)) qRef = q.replace(/\b(it|that|this|they|them|those|these)\b/i, tp).replace(/\b(its|their)\b/i, `${tp}'s`);
       }
@@ -87912,9 +87977,14 @@ You can also DO things in Studyboard, but only when the student asks or what the
       // in character, whatever is asked: an opinion gets a pick and why; a game or role-play they start gets your turn
       const PERSONA = `\n\nWhen they ask your opinion, favourite or choice ("which class would you take", "would you rather", "what's your favourite"), pick one and say why in a sentence, as ${me.name || "their companion"}. When they start a game or role-play (20 questions, a riddle, a mock interview, talking like a pirate), play it: take your turn, ask your question, keep score. Never say you are an AI, a language model or a chatbot, or that you have no feelings or preferences.`;
       const system = system0 + PERSONA + CONVO + TALK + (careMode ? CARE.CARE_RULE : "") + (integ ? CARE.INTEGRITY_RULE : "");
+      // a small model follows what it read last: by the question it has ~1,500 tokens of rules behind it, and its habit when the
+      // planner doesn't hold the answer is "that isn't in your planner" ("how long will that take?", "which part is easiest?"). Tested
+      // with Gemma 4 E2B on those: with these lines after the question it gives an estimate or a first step, and still says a mark or
+      // date that isn't in the planner isn't there
+      const nudge = dev && !smallTalk && !careMode && !plan && !actOn ? `\n\n(How to reply: write the next line of this conversation, as their study buddy. Their own dates, marks, tasks and files come only from the planner above, so never guess those. If the planner doesn't hold the answer to anything else, don't tell them it isn't there: help anyway from what you know about this kind of schoolwork, with one specific suggestion or a rough estimate, and say when it's an estimate. Plain sentences, no bold.)` : "";
       // free: no answer format enforced, just asked for (decoded differently, so a placeholder can't come back the same way)
       const call = (fmt, free) => aiCall({quiet: true, onPartial: dev ? t => { T.live = t; drawStatus(); } : undefined, task: att.length ? "tutor" : "chat", maxTokens: dev ? (att.length ? 1200 : 700) : att.length ? 12000 : 6000, schema: free ? null : fmt || format, system: free ? system + FREE_RULE : system, temperature: free ? 0.5 : undefined, onStatus: s => { T.status = s; drawStatus(); },
-        parts: att.map(x => x.part).concat([{text: `THE STUDENT'S PLANNER (only what's relevant):\n${ctx.text}\n\n${cat ? "ITEMS YOU CAN SHOW OR CHANGE (with refs):\n" + cat.text + "\n\n" : ""}${seen ? seen.trim() + "\n\n" : ""}${hist ? "CONVERSATION SO FAR:\n" + hist + "\n\n" : ""}${att.length ? "THE STUDENT ATTACHED: " + att.map(x => x.name + " (" + x.kind + ")").join(", ") + "\n\n" : ""}STUDENT'S QUESTION: ${q}${plan ? "\n\nFirst list the key points in points, then write the answer covering each one in order, with a short concrete example where it helps." : ""}`}])});
+        parts: att.map(x => x.part).concat([{text: `THE STUDENT'S PLANNER (only what's relevant):\n${ctx.text}\n\n${cat ? "ITEMS YOU CAN SHOW OR CHANGE (with refs):\n" + cat.text + "\n\n" : ""}${seen ? seen.trim() + "\n\n" : ""}${hist ? "CONVERSATION SO FAR:\n" + hist + "\n\n" : ""}${att.length ? "THE STUDENT ATTACHED: " + att.map(x => x.name + " (" + x.kind + ")").join(", ") + "\n\n" : ""}STUDENT'S QUESTION: ${q}${nudge}${plan ? "\n\nFirst list the key points in points, then write the answer covering each one in order, with a short concrete example where it helps." : ""}`}])});
       // Always a real answer: the full format, then the simplest one, then a free reply; a moment between tries after an
       // error (busy, slow). If the AI still can't be reached, an answer is made on this device from what was found.
       let r = null, lastErr = null;

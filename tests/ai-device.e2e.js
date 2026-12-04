@@ -152,7 +152,14 @@ function fakeChrome(opts){
   { const R = await open({ctx: 1400});
     const r = await R.p.evaluate(async t => { const x = await window.__sbDevAI.call({system: "Summarize.", parts: [{text: t}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}}); return {truncated: x.truncated, len: window.__devLog.prompts[0].text.length}; }, NOTES.repeat(3));
     ok(r.truncated && r.len < NOTES.length, `long material is shortened to fit the model's context (${r.len} of ${NOTES.length * 3} characters) and marked as cut`);
-    ok(await R.p.evaluate(() => /the rest was left out to fit/.test(window.__devLog.prompts[0].text)), "the model is told the rest was left out");
+    ok(await R.p.evaluate(() => /part of this was left out to fit/.test(window.__devLog.prompts[0].text)), "the model is told part was left out");
+    await R.ctx.close(); }
+  // 4b. What's cut comes out of the middle: the request at the end of a long part (the question, "make 6 cards") always arrives
+  { const R = await open({ctx: 1400});
+    const r = await R.p.evaluate(async t => { await window.__sbDevAI.call({system: "Answer the student.", parts: [{text: "THE STUDENT'S PLANNER:\n" + t + "\n\nCONVERSATION SO FAR:\nStudent: hi\nCompanion: Hello!\n\nSTUDENT'S QUESTION: when is my chemistry lab due?"}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}}); return window.__devLog.prompts[0].text; }, NOTES.repeat(3));
+    ok(/STUDENT'S QUESTION: when is my chemistry lab due\?$/.test(r) && /^THE STUDENT'S PLANNER:/.test(r) && /part of this was left out to fit/.test(r), "a long request keeps its start and its question; the middle is what's left out: …" + r.slice(-120).replace(/\n/g, " "));
+    const f = await R.p.evaluate(() => { const jp = "細胞呼吸はグルコースを分解してATPを作る過程である。".repeat(120), parts = [{text: jp + "\n\nこのノートからカードを6枚作ってください。"}]; const cut = window.__sbDevAI.fit(parts, 700); return {cut, len: parts[0].text.length, end: parts[0].text.slice(-12)}; });
+    ok(f.cut && f.len < 900 && /作ってください。$/.test(f.end), `Japanese notes are counted a token a character, so they're cut to really fit (${f.len} characters), request kept`);
     await R.ctx.close(); }
 
   // 5. A student with their own key keeps using it; and in tests the device AI is off unless asked for (other tests stay as they were)

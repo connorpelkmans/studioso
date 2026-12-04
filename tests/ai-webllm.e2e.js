@@ -30,8 +30,14 @@ const stubs = o => {
       log.loads.push({id, cfg: JSON.parse(JSON.stringify(cfg.appConfig))});
       if (o.oomBig && /gemma-4/.test(id)) throw new Error("GPUDevice was lost: out of memory");
       cfg.initProgressCallback({progress: 0.4, text: "Fetching"}); cfg.initProgressCallback({progress: 1, text: "Done"});
-      return {chat: {completions: {create: async req => { log.reqs.push(JSON.parse(JSON.stringify(req))); return {choices: [{message: {content: JSON.stringify({answer: "from Gemma " + id})}, finish_reason: "stop"}]}; }}},
-        unload: async () => { log.unloads++; }, interruptGenerate(){}};
+      return {chat: {completions: {create: async req => { log.reqs.push(JSON.parse(JSON.stringify(req)));
+          // (o.stream: the answer comes in pieces, as the real engine sends it when asked to stream; o.loop: it gets stuck repeating)
+          if ((o.stream || o.loop) && req.stream) return (async function*(){
+            if (o.loop) { yield {choices: [{delta: {content: '{"cards":[{"front":"What is osmosis?","back":"The diffusion of water."},{"front":"'}}]}; for (let i = 0; i < 400 && !log.interrupted; i++) { yield {choices: [{delta: {content: "ha ha "}}]}; if (i % 40 === 0) await new Promise(r => setTimeout(r, 1)); } return; }
+            for (const c of ['{"ans', 'wer": "Water moves toward ', 'the side with the higher solute concentration."', '}']) { yield {choices: [{delta: {content: c}}]}; await new Promise(r => setTimeout(r, 180)); }
+            yield {choices: [{delta: {}, finish_reason: "stop"}]}; })();
+          return {choices: [{message: {content: JSON.stringify({answer: "from Gemma " + id})}, finish_reason: "stop"}]}; }}},
+        unload: async () => { log.unloads++; }, interruptGenerate(){ log.interrupted = true; }};
     }};
 };
 (async () => {
@@ -112,11 +118,29 @@ const stubs = o => {
     ok((await cfg(R.p)).kind !== "webllm", "no graphics chip access (WebGPU): not offered");
     await R.ctx.close(); }
 
+  // 3b. The answer is streamed: a chat reply shows as it's written, with a "writing" line, and comes back whole
+  { const R = await open({gpu: {f16: true}, cached: true, stream: true});
+    const r = await R.p.evaluate(async () => { const seen = [], said = []; const x = await window.__sbDevAI.call({system: "Answer.", parts: [{text: "Which way does water move?"}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}, onPartial: t => seen.push(t), onStatus: t => said.push(t)}); return {answer: x.data.answer, seen, said, truncated: !!x.truncated}; });
+    const q = await R.p.evaluate(() => window.__webLog.reqs[0]);
+    ok(q.stream === true && q.messages.length === 2 && q.messages[0].role === "system", "Gemma 4 is asked to stream, with its instructions in its system turn");
+    ok(r.answer === "Water moves toward the side with the higher solute concentration." && !r.truncated, "the streamed pieces come back as the whole answer: " + r.answer);
+    ok(r.seen.length >= 1 && r.seen.every(t => r.answer.startsWith(t)) && r.seen[0].length < r.answer.length, "the reply is shown as it's written: " + JSON.stringify(r.seen.slice(0, 2)));
+    ok(r.said.some(t => /is writing… \d+ words? so far/.test(t)), "and the status line counts the words as they come: " + r.said.slice(-1)[0]);
+    await R.ctx.close(); }
+  // 3c. A model stuck repeating itself is stopped, and the complete cards it wrote first are kept
+  { const R = await open({gpu: {f16: true}, cached: true, loop: true});
+    const r = await R.p.evaluate(async () => { try { const x = await window.__sbDevAI.call({system: "Cards.", parts: [{text: "Notes"}], schema: {type: "OBJECT", properties: {cards: {type: "ARRAY", items: {type: "OBJECT", properties: {front: {type: "STRING"}, back: {type: "STRING"}}}}}}}); return {cards: x.data.cards, truncated: !!x.truncated, stopped: !!window.__webLog.interrupted}; } catch (e) { return {err: e.code + ": " + e.message}; } });
+    ok(r.cards && r.cards.length === 1 && r.cards[0].front === "What is osmosis?" && r.truncated && r.stopped, "a repeating answer is stopped, its finished card kept and marked as cut short: " + JSON.stringify(r));
+    await R.ctx.close(); }
+
   // 4. Gemma 4 turns out too big when it loads: the small model, from then on
   { const R = await open({gpu: {f16: true}, oomBig: true});
     const pending = ask(R.p); await R.p.waitForSelector("dialog.web-ai-ask[open]"); await R.p.click("dialog.web-ai-ask [data-yes]");
     const r = await pending;
     ok(r.ok && /gemma3-1b/.test(r.answer), "Gemma 4 runs out of memory: Gemma 3 1B answers instead: " + JSON.stringify(r));
+    // Gemma 3 has no system turn: its instructions go at the top of the user's turn (Gemma's own format), not in front of the chat
+    const q3 = await R.p.evaluate(() => window.__webLog.reqs[window.__webLog.reqs.length - 1]);
+    ok(q3.messages.length === 1 && q3.messages[0].role === "user" && /^Say hi\./.test(q3.messages[0].content) && /JSON Schema exactly/.test(q3.messages[0].content) && /\n\nHello/.test(q3.messages[0].content), "Gemma 3 1B gets its instructions inside the user's turn, then the request");
     ok(await R.p.evaluate(() => localStorage.getItem("studyboard:webAISmall") === "1"), "and the small model is remembered for next time");
     await R.ctx.close(); }
 

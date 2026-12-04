@@ -1362,7 +1362,11 @@ Careful, these are easy to mix up:
 - join_group when they have a code or say join; new_group only to start a new one.
 "join group ABC123" -> {"intent":"join_group","value":"ABC123"}
 "my friend sent me the code XK7P2M for her study group" -> {"intent":"join_group","value":"XK7P2M"}
-- open_page to go somewhere: "open my calendar" -> {"intent":"open_page","value":"calendar"}`;
+- open_page to go somewhere: "open my calendar" -> {"intent":"open_page","value":"calendar"}
+- find_notes ONLY to find or show notes. What a note says, or a summary of it, is a question.
+"find my notes on the cardiac cycle" -> {"intent":"find_notes","topic":"cardiac cycle"}
+"summarize my defense mechanisms note" -> {"intent":"question"}
+"what does my cardiac cycle note say about systole" -> {"intent":"question"}`;
   // carrying it out: null when it isn't an action (answered as a question or chat instead)
   async function intentAct(q, chat, att, preset){
     const r = await intentAct0(q, chat, att, preset);
@@ -1393,6 +1397,10 @@ Careful, these are easy to mix up:
       // time they have, not an event to add ("i have 4 hours tomorrow" made an event called "Work")
       if (d.intent === "add_event" && /\bi (?:have|got|'ve got|ve got)\s+(?:about\s+|like\s+|maybe\s+)?(?:\d+(?:\.\d+)?|an?|one|two|three|four|five|six|a few|some)\s*(?:hours?|hrs?|h|minutes?|mins?)\b/.test(w) && !/\b(add|put|schedule|book|block|calendar|event|appointment)\b/.test(w)) d.intent = "question";
       if (/^(mark_done|mark_in_progress)$/.test(d.intent) && /\b(delete|remove|cancel(l?ed)?|scratch|drop(ped)?|get rid|trash|no longer|not happening)\b/.test(w)) d.intent = "delete_task";
+      // what a note SAYS, or a summary or explanation of it, is a question answered from the note; find_notes is for finding or showing
+      // notes. A small model picks find_notes whenever "note" is in the message: "summarize my defense mechanisms note" got a clipped
+      // list of notes, and "what does my cardiac cycle note say about systole" got the note quoted back instead of the answer
+      if (d.intent === "find_notes" && /\b(summar(?:y|ies|i[sz]e|i[sz]ing)|sum up|tl;?dr|recap|explain|says?|said|means?|main (?:points?|ideas?)|key (?:points?|ideas?|takeaways?)|what (?:does|do|did|is|are|was|were)|according to|simplif(?:y|ied)|in short|break (?:it |this |that )?down)\b/.test(w) && !/\b(find|show|open|pull up|bring up|look for|search|where (?:is|are|did)|list)\b/.test(w)) d.intent = "question";
       // a concept map only when a map is asked for ("a mnemonic", "a summary", "an acronym" are answers to write, not maps)
       if (d.intent === "make_map" && !/\b(map|mind ?map|diagram|web of)\b/.test(w)) d.intent = "question";
       if ((d.intent === "make_flashcards" || d.intent === "make_quiz") && !/\b(flash ?cards?|cards?|deck|quiz(zes)?|quiz me|test me|practice (questions?|test|exam)|questions)\b/.test(w)) d.intent = "question";
@@ -2283,7 +2291,10 @@ ANSWERING
         // ("capital of brazil" then "what about turkey?": the capital of Turkey, not Turkey; "causes of WWI" then "what about WWII")
         const ofP = wa && tp && !/\b(of|in|for|on)\b/i.test(wa[1]) ? /^(.{3,50}?\b(?:of|in|for|on)\s+(?:the\s+)?)(.{2,50})$/i.exec(tp) : null;
         if (ofP && lq.toLowerCase().includes(tp.toLowerCase())) qRef = lq.replace(new RegExp(tp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), ofP[1] + wa[1]);
-        else if (wa && tp && tp.length < 80 && lq.toLowerCase().includes(tp.toLowerCase())) qRef = lq.replace(new RegExp(tp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), wa[1]);
+        // (only when the last topic was one word, "what is osmosis" then "what about diffusion?": swapping a longer topic whole lost
+        // its own noun, so "what are the dna bases" then "what about RNA?" was asked as "what are the RNA" and answered with what RNA is.
+        // A longer topic is left as typed: the follow-up step below answers it with the last question and answer in view)
+        else if (wa && tp && tp.length < 80 && !/\s/.test(tp.trim()) && lq.toLowerCase().includes(tp.toLowerCase())) qRef = lq.replace(new RegExp(tp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), wa[1]);
         else if (tp && tp.length < 60 && /^\s*(?:why|how|how so|why is that|why's that|how come|really)\s*\??\s*$/i.test(q)) qRef = `Why: ${lq.replace(/[?!.]+\s*$/, "")}?`;
         else if (tp && tp.length < 60 && short && /\b(it|its|that|this|they|them|their|those|these)\b/i.test(q) && !ACTY.test(q) && ISQ(q)) qRef = q.replace(/\b(it|that|this|they|them|those|these)\b/i, tp).replace(/\b(its|their)\b/i, `${tp}'s`);
       }
@@ -2778,9 +2789,14 @@ You can also DO things in Studyboard, but only when the student asks or what the
       // in character, whatever is asked: an opinion gets a pick and why; a game or role-play they start gets your turn
       const PERSONA = `\n\nWhen they ask your opinion, favourite or choice ("which class would you take", "would you rather", "what's your favourite"), pick one and say why in a sentence, as ${me.name || "their companion"}. When they start a game or role-play (20 questions, a riddle, a mock interview, talking like a pirate), play it: take your turn, ask your question, keep score. Never say you are an AI, a language model or a chatbot, or that you have no feelings or preferences.`;
       const system = system0 + PERSONA + CONVO + TALK + (careMode ? CARE.CARE_RULE : "") + (integ ? CARE.INTEGRITY_RULE : "");
+      // a small model follows what it read last: by the question it has ~1,500 tokens of rules behind it, and its habit when the
+      // planner doesn't hold the answer is "that isn't in your planner" ("how long will that take?", "which part is easiest?"). Tested
+      // with Gemma 4 E2B on those: with these lines after the question it gives an estimate or a first step, and still says a mark or
+      // date that isn't in the planner isn't there
+      const nudge = dev && !smallTalk && !careMode && !plan && !actOn ? `\n\n(How to reply: write the next line of this conversation, as their study buddy. Their own dates, marks, tasks and files come only from the planner above, so never guess those. If the planner doesn't hold the answer to anything else, don't tell them it isn't there: help anyway from what you know about this kind of schoolwork, with one specific suggestion or a rough estimate, and say when it's an estimate. Plain sentences, no bold.)` : "";
       // free: no answer format enforced, just asked for (decoded differently, so a placeholder can't come back the same way)
       const call = (fmt, free) => aiCall({quiet: true, onPartial: dev ? t => { T.live = t; drawStatus(); } : undefined, task: att.length ? "tutor" : "chat", maxTokens: dev ? (att.length ? 1200 : 700) : att.length ? 12000 : 6000, schema: free ? null : fmt || format, system: free ? system + FREE_RULE : system, temperature: free ? 0.5 : undefined, onStatus: s => { T.status = s; drawStatus(); },
-        parts: att.map(x => x.part).concat([{text: `THE STUDENT'S PLANNER (only what's relevant):\n${ctx.text}\n\n${cat ? "ITEMS YOU CAN SHOW OR CHANGE (with refs):\n" + cat.text + "\n\n" : ""}${seen ? seen.trim() + "\n\n" : ""}${hist ? "CONVERSATION SO FAR:\n" + hist + "\n\n" : ""}${att.length ? "THE STUDENT ATTACHED: " + att.map(x => x.name + " (" + x.kind + ")").join(", ") + "\n\n" : ""}STUDENT'S QUESTION: ${q}${plan ? "\n\nFirst list the key points in points, then write the answer covering each one in order, with a short concrete example where it helps." : ""}`}])});
+        parts: att.map(x => x.part).concat([{text: `THE STUDENT'S PLANNER (only what's relevant):\n${ctx.text}\n\n${cat ? "ITEMS YOU CAN SHOW OR CHANGE (with refs):\n" + cat.text + "\n\n" : ""}${seen ? seen.trim() + "\n\n" : ""}${hist ? "CONVERSATION SO FAR:\n" + hist + "\n\n" : ""}${att.length ? "THE STUDENT ATTACHED: " + att.map(x => x.name + " (" + x.kind + ")").join(", ") + "\n\n" : ""}STUDENT'S QUESTION: ${q}${nudge}${plan ? "\n\nFirst list the key points in points, then write the answer covering each one in order, with a short concrete example where it helps." : ""}`}])});
       // Always a real answer: the full format, then the simplest one, then a free reply; a moment between tries after an
       // error (busy, slow). If the AI still can't be reached, an answer is made on this device from what was found.
       let r = null, lastErr = null;
