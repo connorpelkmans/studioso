@@ -15418,7 +15418,7 @@ function dayTimelineHtml(F, todayList, heroId){
     schOccurrences(todayISO(), todayISO()).forEach(o => {
       // work, shifts and other availability blocks show too, so the strip never calls a shift Free (protected time stays as Free)
       if ((o.type !== "meet" && o.type !== "event" && !(o.type === "avail" && o.avail && o.avail.kind !== "protected")) || o.skipped || o.allDay || !o.start || !o.end) return;
-      const s = toMin(o.start) + off, e = toMin(o.end) + off; if (e > s) items.push({k: "ev", s, e, title: o.title, label: o.label || (o.type === "meet" ? "Class" : "Event"), color: o.color || "var(--accent)", where: o.where || ""});
+      const s = toMin(o.start) + off, e = toMin(o.end) + off; if (e > s) items.push({k: "ev", s, e, title: o.title, label: o.label || (o.type === "meet" ? "Class" : "Event"), color: o.color || "var(--accent)", where: o.where || "", cid: o.type === "meet" && o.c && !off ? o.c.id : "", st: o.start});
     });
     // A timed exam or quiz sat in person today is on the strip too (the plan keeps that time clear)
     if (!sd.tail) tasksArr().forEach(t => {
@@ -15463,7 +15463,7 @@ function dayTimelineHtml(F, todayList, heroId){
     const cls = " dtl-c" + (past ? " past" : "") + (on ? " now" : ""), at = i === anchor ? " data-anchor" : "";
     // data-s/data-e: each card's times, so a block dragged along the strip (01-plan-move.js) knows the time under it
     if (x.k === "fr") return `<div class="dtl-c fr${past ? " past" : ""}" data-s="${x.s}" data-e="${x.e}" style="--m:${x.e - x.s}"${at}><span>Free</span><b>${esc(when)}</b></div>`;
-    if (x.k === "ev") return `<div class="${cls.trim()} ev" data-s="${x.s}" data-e="${x.e}" style="--c:${esc(x.color)};--m:${x.e - x.s}"${at}><span class="dtl-t">${dtlWhen(when)}</span><b class="dtl-n">${esc(x.title)}</b><span class="dtl-s">${esc(x.label)}${x.where ? " · " + esc(x.where) : ""}</span></div>`;
+    if (x.k === "ev") return `<div class="${cls.trim()} ev" data-s="${x.s}" data-e="${x.e}" style="--c:${esc(x.color)};--m:${x.e - x.s}"${at}><span class="dtl-t">${dtlWhen(when)}</span><b class="dtl-n">${esc(x.title)}</b><span class="dtl-s">${esc(x.label)}${x.where ? " · " + esc(x.where) : ""}</span>${x.cid && window.SBMOMENT ? SBMOMENT.classBtn(x.cid, x.st, x.s, x.e, nowM) : ""}</div>`;
     const hero = x.t.id === heroId;
     // A study block still to come can be moved: dragged along the strip, or with its Move To… menu (01-plan-move.js)
     if (!past && typeof planMoveCard === "function" && planPinHost(x.t)) return planMoveCard(x, {cls: cls.trim(), hero, on, when, len, at});
@@ -108162,7 +108162,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (out && cur) applyChanges([{kind: "file", id: fid, after: Object.assign(clone(cur), {updated: Date.now(), lec: Object.assign({}, cur.lec || {}, {[doc]: out.slice(0, doc === "sum" ? 20000 : 200000), at: Date.now()})})}], doc === "sum" ? "Summary written" : "Transcript organized");
     drawLecture(fid, doc);
   }
-  window.SBLEC = {btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
+  window.SBLEC = {live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
     ctx: lecContext, noteText: studyNoteText, clock, open: (fid, then) => { if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(fid, then), 0); }, redraw: fid => { if (dlg.open && dlg.querySelector(".lec-view")) drawLecture(fid, ""); }};
 
   /* Add Lecture > Upload a Recording An audio file made elsewhere */
@@ -124497,7 +124497,9 @@ document.head.appendChild(css);
        Mock Exam on an exam with a Prep Plan, 2 to 14 days away, that hasn't had a mock yet (on the exam's row or one of its study
        sessions, whichever comes first in the plan)
        Solve on the first homework-like task due today or tomorrow (not an essay, reading or project), with AI available
-   - A card at the top of the Board while a class on the student's schedule is on (from 10 minutes before it starts):
+   - Around each class on today's timeline (phones), on the class's own tile: Record from 15 minutes before and during it,
+     Recording while it records, Add Recording in the 3 hours after, and Transcript once it has one (classBtn below)
+   - Where that timeline isn't on screen (the Task Board view, or with Today's Plan folded), a card at the top of the Board while a class is on:
        "PHYS 101 is on now. Record it, and get a transcript and a summary when class ends."
    What keeps them from being pushy:
    - They are discovery, not ads: each stops for good once the feature has been used, or after it has been seen on 7 days
@@ -124545,7 +124547,16 @@ const MOMENTS = (() => {
     return ks.includes(key) || ks.length < CLASSES;
   }
   const shownClass = (rec, key) => { rec = Object.assign({}, rec); const k = Array.isArray(rec.classes) ? rec.classes.slice() : []; if (!k.includes(key)) k.push(key); rec.classes = k.slice(-10); return rec; };
-  return {SEEN_DAYS, CLASSES, NOT_NOW, daysTo, open, seen, solveLike, solveDue, mockDue, classOn, lectureCard, shownClass};
+  // a class on today's timeline, by the minute: "before" (15 minutes to go), "on", "after" (up to 3 hours after; 10 minutes of
+  // grace count as "on", for a class that runs over), or ""
+  function classPhase(now, s, e){
+    if (!(e > s)) return "";
+    if (now >= s - 15 && now < s) return "before";
+    if (now >= s && now < e + 10) return "on";
+    if (now >= e + 10 && now <= e + 180) return "after";
+    return "";
+  }
+  return {SEEN_DAYS, CLASSES, NOT_NOW, daysTo, open, seen, solveLike, solveDue, mockDue, classOn, lectureCard, shownClass, classPhase};
 })();
 /*MOMENTS-END*/
 
@@ -124589,7 +124600,36 @@ function rowBtn(t){
   return "";
 }
 
-/* the lecture card: a class on the schedule is on now */
+/* today's timeline (phones): each class's own tile carries what fits the moment
+   - 15 minutes before and during it: "Record" (one tap opens the recorder for that course)
+   - while recording it: "Rec · 12m" (the minutes so far), which opens the recorder again
+   - in the 3 hours after it, not recorded: "Add Recording" (a voice memo made on the phone's own recorder works too)
+   - once it has a recording: "Transcript", which opens the class with its recording, transcript and summary
+   Recording is offered on the free plan only with a free lecture left; the finished class's link always shows. */
+const MIC = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+function classBtn(cid, start, s, e, now){
+  if (quiet() || !window.SBLEC) return "";
+  const c = courseOf(cid); if (!c) return "";
+  const ph = MOMENTS.classPhase(now, s, e), name = courseLabel(c);
+  try {
+    const live = SBLEC.live && SBLEC.live();
+    if (live && live.cid === cid && (ph === "on" || ph === "before" || (ph === "after" && now <= e + 60))) {
+      const m = Math.max(0, Math.round((Date.now() - live.t0) / 60000));
+      return `<button type="button" class="dtl-act rec-live" data-act="pm-go" data-kind="lecture" data-id="${esc(cid)}" aria-label="Recording ${esc(name)}, ${m} minutes. Open the recorder"><i aria-hidden="true"></i>${live.paused ? "Paused" : "Rec"} · ${m}m</button>`;
+    }
+    const cls = window.SBCLS ? SBCLS.classesOf(c).find(y => y.date === todayISO() && y.start === start && !y.skipped) : null;
+    const I = cls ? SBCLS.itemsOf(cid, cls.key) : null;
+    if (I && I.recs.length) return `<button type="button" class="dtl-act rec-done" data-act="pm-cls" data-id="${esc(cid)}" data-key="${esc(cls.key)}" aria-label="Open today's ${esc(name)} class: its recording, transcript and summary">✓ Transcript</button>`;
+    if (!ph || !offerable("lecture") || !(SBLEC.canAdd && SBLEC.canAdd())) return "";
+    const free = locked() ? ` (${freeLeft("lecture")} free)` : "";
+    if (ph === "after") return `<button type="button" class="dtl-act" data-act="pm-up" data-id="${esc(cid)}" aria-label="Add a recording of today's ${esc(name)} class${esc(free)}">${MIC}Add Recording</button>`;
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return "";
+    return `<button type="button" class="dtl-act rec" data-act="pm-go" data-kind="lecture" data-id="${esc(cid)}" aria-label="Record ${esc(name)}${ph === "before" ? ", starting soon" : ", on now"}${esc(free)}"><i aria-hidden="true"></i>Record</button>`;
+  } catch (e) { return ""; }
+}
+
+/* the lecture card: a class on the schedule is on now. The class's tile on today's timeline says it, so the card shows only
+   where that timeline isn't on screen (the Task Board view, or with Today's Plan folded) */
 function classNow(){
   try {
     const today = todayISO(), d = new Date(), m = d.getHours() * 60 + d.getMinutes();
@@ -124618,6 +124658,7 @@ hook("render", tab => {
   pend = {}; shownMock = false; shownSolve = false;
   if (tab !== "board") return;
   const v = $("#view"); if (!v || v.querySelector(".gs-card, .sem-card-b") || dlg.open) return;
+  const rail = v.querySelector(".dtl"); if (rail && rail.getClientRects().length) return;
   const h = cardHtml(); if (!h) return;
   v.insertAdjacentHTML("afterbegin", h);
   const key = pend.lecture; pend = {};
@@ -124627,6 +124668,8 @@ hook("render", tab => {
 // a feature used is a feature found: its moment stops
 function used(kind){ const r = S()[kind] || {}; if (r.used) return; put(kind, Object.assign({}, r, {used: Date.now()})); }
 hook("act", (act, el) => {
+  if (act === "pm-up") { if (window.SBLEC && SBLEC.upload) { const L = plan(); if (locked() && !(freeLeft("lecture") > 0)) { if (L) L.runsGone("lecture", "Record a Lecture: record a class, then get a tidy transcript and a summary in the course's Lectures."); return true; } SBLEC.upload(el.dataset.id || ""); } return true; }
+  if (act === "pm-cls") { if (window.SBCLS) SBCLS.open(el.dataset.id, el.dataset.key); return true; }
   if (act !== "pm-go" && act !== "pm-no") return false;
   const kind = el && el.dataset ? el.dataset.kind : "", id = el && el.dataset ? el.dataset.id || "" : "";
   if (act === "pm-no") { const r = S().lecture || {}, x = classNow(); put("lecture", Object.assign({}, r, {no: (Number(r.no) || 0) + 1, lastNo: x ? x.key : ""})); render(); return true; }
@@ -124635,10 +124678,19 @@ hook("act", (act, el) => {
   else if (kind === "lecture") { const b = document.createElement("button"); b.dataset.course = id; fire("act", "lec-open", b, ""); }
   return true;
 });
-window.SBMOMENT = {rowBtn, used, T: {MOMENTS, classNow}};
+window.SBMOMENT = {rowBtn, classBtn, used, T: {MOMENTS, classNow}};
 
 const css = document.createElement("style");
-css.textContent = `.pmo-card{border-left:4px solid var(--c,var(--accent))}`;
+css.textContent = `.pmo-card{border-left:4px solid var(--c,var(--accent))}
+.dtl-act{grid-column:1/-1;justify-self:start;max-width:100%;display:inline-flex;align-items:center;gap:5px;margin-top:3px;min-height:30px;padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 .78rem/1 var(--display);cursor:pointer;white-space:nowrap}
+.dtl-act i{width:8px;height:8px;border-radius:50%;background:#E5484D;flex:none}
+.dtl-act.rec{background:#E5484D;border-color:#E5484D;color:#fff}.dtl-act.rec i{background:#fff}
+.dtl-act.rec-live{border-color:#E5484D;color:#C62828}
+.dtl-act.rec-done{color:var(--leaf,#2E9E6E)}
+@media (prefers-reduced-motion:no-preference){.dtl-act.rec-live i{animation:pmo-pulse 1.4s ease-in-out infinite}}
+@keyframes pmo-pulse{50%{opacity:.25}}
+.dtl-act:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dtl-c:has(> .dtl-act){min-width:132px}.dtl-c.past:has(.dtl-act){opacity:1}.dtl-c.past:has(.dtl-act) > :not(.dtl-act){opacity:.5}`;
 document.head.appendChild(css);
 })();
 /*LIVEDOC-START*/

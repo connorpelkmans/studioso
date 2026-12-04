@@ -752,7 +752,7 @@ function dayTimelineHtml(F, todayList, heroId){
     schOccurrences(todayISO(), todayISO()).forEach(o => {
       // work, shifts and other availability blocks show too, so the strip never calls a shift Free (protected time stays as Free)
       if ((o.type !== "meet" && o.type !== "event" && !(o.type === "avail" && o.avail && o.avail.kind !== "protected")) || o.skipped || o.allDay || !o.start || !o.end) return;
-      const s = toMin(o.start) + off, e = toMin(o.end) + off; if (e > s) items.push({k: "ev", s, e, title: o.title, label: o.label || (o.type === "meet" ? "Class" : "Event"), color: o.color || "var(--accent)", where: o.where || ""});
+      const s = toMin(o.start) + off, e = toMin(o.end) + off; if (e > s) items.push({k: "ev", s, e, title: o.title, label: o.label || (o.type === "meet" ? "Class" : "Event"), color: o.color || "var(--accent)", where: o.where || "", cid: o.type === "meet" && o.c && !off ? o.c.id : "", st: o.start});
     });
     // A timed exam or quiz sat in person today is on the strip too (the plan keeps that time clear)
     if (!sd.tail) tasksArr().forEach(t => {
@@ -797,7 +797,7 @@ function dayTimelineHtml(F, todayList, heroId){
     const cls = " dtl-c" + (past ? " past" : "") + (on ? " now" : ""), at = i === anchor ? " data-anchor" : "";
     // data-s/data-e: each card's times, so a block dragged along the strip (01-plan-move.js) knows the time under it
     if (x.k === "fr") return `<div class="dtl-c fr${past ? " past" : ""}" data-s="${x.s}" data-e="${x.e}" style="--m:${x.e - x.s}"${at}><span>Free</span><b>${esc(when)}</b></div>`;
-    if (x.k === "ev") return `<div class="${cls.trim()} ev" data-s="${x.s}" data-e="${x.e}" style="--c:${esc(x.color)};--m:${x.e - x.s}"${at}><span class="dtl-t">${dtlWhen(when)}</span><b class="dtl-n">${esc(x.title)}</b><span class="dtl-s">${esc(x.label)}${x.where ? " · " + esc(x.where) : ""}</span></div>`;
+    if (x.k === "ev") return `<div class="${cls.trim()} ev" data-s="${x.s}" data-e="${x.e}" style="--c:${esc(x.color)};--m:${x.e - x.s}"${at}><span class="dtl-t">${dtlWhen(when)}</span><b class="dtl-n">${esc(x.title)}</b><span class="dtl-s">${esc(x.label)}${x.where ? " · " + esc(x.where) : ""}</span>${x.cid && window.SBMOMENT ? SBMOMENT.classBtn(x.cid, x.st, x.s, x.e, nowM) : ""}</div>`;
     const hero = x.t.id === heroId;
     // A study block still to come can be moved: dragged along the strip, or with its Move To… menu (01-plan-move.js)
     if (!past && typeof planMoveCard === "function" && planPinHost(x.t)) return planMoveCard(x, {cls: cls.trim(), hero, on, when, len, at});

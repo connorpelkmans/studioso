@@ -32,4 +32,8 @@ ok(X.classOn({start: "10:00", end: "10:50"}, 9 * 60 + 50) && X.classOn({start: "
 ok(X.lectureCard({}, "a") && X.lectureCard({classes: ["a", "b"]}, "c") && !X.lectureCard({classes: ["a", "b", "c"]}, "d") && X.lectureCard({classes: ["a", "b", "c"]}, "c"), "three classes, and the one showing stays");
 ok(!X.lectureCard({no: 1, lastNo: "a"}, "a") && X.lectureCard({no: 1, lastNo: "a"}, "b") && !X.lectureCard({no: 2}, "c"), "Not Now hides it for that class; twice, for good");
 ok(!X.lectureCard({used: 1}, "a") && !X.lectureCard({off: 1}, "a"), "used: never again");
+// a class's tile on today's timeline: 15 minutes before, during (with 10 minutes' grace), and 3 hours after
+const P = m => X.classPhase(m, 600, 650);
+ok(P(584) === "" && P(585) === "before" && P(599) === "before" && P(600) === "on" && P(659) === "on" && P(660) === "after" && P(830) === "after" && P(831) === "", "before, on, after, and nothing outside them");
+ok(X.classPhase(600, 600, 600) === "", "a class with no length: nothing");
 console.log(`pro-moments.test.js: ${n} checks passed`);
