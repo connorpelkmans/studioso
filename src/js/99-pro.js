@@ -3581,6 +3581,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const c = $("#lecCourse"), cap = $("#lecCap");
     REC.cid = c ? c.value : REC.cid; REC.title = titleFor(REC.cid); REC.captions = !!(cap && cap.checked);
     try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
+    try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
     if (REC.free && !REC.counted && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
     let stream;
     REC.err = ""; REC.errBtn = "";
@@ -4157,6 +4158,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       pieces: [], marks: [], segs: [], chunks: [], mime, t0: Date.now(), draftId: "ld" + uid(), uploaded: true, free};
     if (free && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
     try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
+    try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
     const R = REC; sheet();
     let dur = await durationOf(blob), segs = [], err = "";
     if (blob.size <= 18e6) segs = [blob];

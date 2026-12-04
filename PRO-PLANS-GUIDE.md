@@ -150,6 +150,18 @@ update public.studyboard_config set value = value || '{"yearly": "price_1UhcSCFT
 4. **The last day:** a short note.
 5. **When they end:** one short popup that reads in a glance: that they used Studyboard AI Pro (about 10 times as much each week with Pro), three bars comparing the AIs, six Pro features with icons, the back-to-school or Just for You price when one is open, one line that everything they made stays, and the monthly and yearly price. Two buttons: **Get Pro**, or **Continue Without Pro**. On a computer that can run the free AI, the second opens a small popup offering Studyboard AI Free 16GB or 8GB (whichever fits), or no AI. The back-to-school popup doesn't show as well.
 
+### Pro Moments (Meeting Pro Features Where They Help)
+
+`src/js/99-pro-moments.js` puts Pro features where the student already is, at the moment they'd help, instead of only in lists and menus:
+
+| Where | When | What it opens |
+|---|---|---|
+| Today's Plan: a **Mock Exam** button on the exam's row, or on one of its study sessions (in Do This Next or the list) | An exam with a Prep Plan is 2 to 14 days away and hasn't had a mock | Mock Exam for that exam |
+| Today's Plan: a **Stuck?** button on one homework-like task (problem set, worksheet, lab, assignment; not an essay, reading or project) | It's due today or tomorrow and AI is available | Solve a Problem, on that task's course |
+| A **"PHYS 101 is on now"** card at the top of the Board | A class on the schedule is on (from 10 minutes before) | Record a Lecture for that course |
+
+**What keeps it from being pushy:** each one is for discovery, not selling. It stops for good once the feature is used, after it's been seen on 7 days (the class card after 3 classes), or after Not Now twice. It never shows on the free plan when there's no free use of that feature left (that would only be an ad), and it never shows a price or a Get Pro button: it opens the feature itself, with any free use mentioned quietly ("1 free"). At most one of each button a day, and the card is the only card it adds: it gives way to every other Board card and any open sheet, and on the free plan waits a day after any Pro sheet (`studyboard:proShownAt`, the same rule as offers and the companion's Pro mentions). None in a guest preview, Exam Mode or Essentials. Kept in `settings.moments`, so it syncs. Tests: `tests/pro-moments.test.js`, `tests/pro-moments.e2e.js`.
+
 ### Solve a Problem, Mock Exam and Ask a Parent
 
 **Solve a Problem** (`src/js/99-solve.js`): a photographed or typed question in any subject, taught step by step: the question as read, how to think about it, steps that open one at a time (each with its why, and "Explain this step more simply"), the answer, a check, the common mistake and a similar one to try. Saves as a note. Pro, with 3 free every two weeks (`RUN_RULES.solve`). Opened from the companion's chat, search and Getting Started. Tests: `tests/solve.test.js`, `tests/solve.e2e.js`.

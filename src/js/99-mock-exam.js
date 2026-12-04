@@ -197,6 +197,7 @@ function open(exId){
       d.aiQuizzes = (d.aiQuizzes || []).concat(qz); d.updated = Date.now();
       applyChanges([{kind: "deck", id: d.id, after: d}], null);
       if (locked() && PLAN.useRun) PLAN.useRun("mock", true, exId);
+      try { if (window.SBMOMENT) SBMOMENT.used("mock"); } catch (e) {}
       sheetDrop("mock");
       ready({exId, deckId: d.id, quizId: qz.id, qs, minutes, short: qs.length < S.n ? S.n : 0, unread: mat.unread, whole: mat.whole});
     } catch (e) {

@@ -96,7 +96,7 @@ function open(o){
   const KK = "solve";
   if (!o.file && !o.text && sheetResume(KK)) return;
   sheetDrop(KK);
-  const S = {srcs: [], urls: [], result: null, busy: false, ac: null, dropped: false, phone: null, shown: 0, simHint: false, simAns: false, more: {}, saved: false, course: ui.filter !== "all" && ui.filter ? ui.filter : ""};
+  const S = {srcs: [], urls: [], result: null, busy: false, ac: null, dropped: false, phone: null, shown: 0, simHint: false, simAns: false, more: {}, saved: false, course: o.courseId && courseOf(o.courseId) ? o.courseId : ui.filter !== "all" && ui.filter ? ui.filter : ""};
   const qr = typeof PHONE_CAM !== "undefined" && PHONE_CAM.can(), cam = !qr && phoneLike();
   const badge = locked() ? `<p class="mini slv-free" style="margin:0">${left()} free until ${esc(PLAN.runsBack("solve"))}. Unlimited with Pro.</p>` : "";
   openSheet(`<form class="sheet ai-sheet slv-sheet">${head("Solve a Problem")}
@@ -160,6 +160,7 @@ function open(o){
       S.result = R; S.typed = typed; S.shown = oneAtATime() ? 1 : R.steps.length;
       if (locked() && PLAN.useRun) PLAN.useRun("solve", true);
       try { if (window.SBGS) SBGS.mark("p_solve"); } catch (e) {}
+      try { if (window.SBMOMENT) SBMOMENT.used("solve"); } catch (e) {}
       draw(); sheetReady(KK, null, "Your worked solution is ready");
     } catch (e) {
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
