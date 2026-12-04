@@ -2439,7 +2439,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         const answer = cleanLine(res.answer, 650, BAD_ASK) || (res.changes.length ? "Here's the change. Check it, then tap Apply." : res.show.length ? "Here it is!" : "");
         if (!answer) return {why: ""};
         // (too hard for Studyboard AI Free: the bubble's button goes to Pro, or to AI Settings when they have it)
-        if (res.pro) return {answer, idea: {action: "pro", setup: !!res.pro.setup, kind: res.pro.kind, yes: res.pro.setup ? "AI Settings" : "See Pro"}};
+        if (res.pro && !res.pro.quiet) return {answer, idea: {action: "pro", setup: !!res.pro.setup, kind: res.pro.kind, yes: res.pro.setup ? "AI Settings" : "See Pro"}};
         return {answer, idea: null, go: res.changes.length || res.show.length ? shown => SBASSIST.act(res, {shown}) : null};
       } catch (e) { return {why: clip((e && e.message) || "I couldn't answer that just now. Try again in a bit?", 160)}; }
     }

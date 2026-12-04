@@ -223,15 +223,19 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     // (promo_until in the past), whatever the date; lifetime codes don't count. The app uses the same rule (codeOfferEnd).
     const codeDays = Number(pr.codeOfferDays) || 0, promoEnd = Date.parse(String(ent?.promo_until || "")) || 0;
     const codeOffer = introOn && codeDays > 0 && !!promoEnd && !ent?.promo_lifetime && d.now() >= promoEnd && d.now() <= promoEnd + codeDays * 86400_000;
-    const intro = inWindow || codeOffer;
+    // The welcome price (prices.welcomeIntro true): the same price all year round during the two free weeks (source "welcome",
+    // trial_until ahead), for locking the yearly plan in before they end. The app uses the same rule (10-plan.js welcomeOfferEnd).
+    const welcomeOffer = introOn && pr.welcomeIntro === true && ent?.source === "welcome" && (Date.parse(String(ent?.trial_until || "")) || 0) > d.now();
+    const intro = inWindow || codeOffer || welcomeOffer;
     const introCoupon = intro ? (COUPON_ID.test(String(sp.yearly_intro_coupon || "")) ? String(sp.yearly_intro_coupon) : d.env("STRIPE_COUPON_YEARLY_INTRO")) : "";
-    if (intro && !COUPON_ID.test(introCoupon)) throw new Error("the back-to-school offer is on but STRIPE_COUPON_YEARLY_INTRO is not set");   // never charge more than the app showed
+    if (intro && !COUPON_ID.test(introCoupon)) throw new Error("a first-year offer is on but STRIPE_COUPON_YEARLY_INTRO is not set");   // never charge more than the app showed
     // Locking in the offer while on free Pro (a code such as a campus card's free month, or a grant): the
     // first charge waits until that free Pro ends (a Stripe trial to that moment), so nobody loses free days by taking the
     // offer before the window closes. Stripe needs at least 48 hours; lifetime codes and grants don't defer. The app says so
     // (10-plan.js freeUntil). The coupon is "$5 off for 11 months", so it covers the first charge whenever it comes, never a renewal.
-    // Not the two free weeks: buying Pro during them starts Pro, and its payment, right away (the app's freeUntil says the same)
-    const freeEnd = inWindow && ent && !ent.promo_lifetime && !ent.grant_lifetime ? Math.max(0, ...[ent.source === "welcome" ? "" : ent.trial_until, ent.promo_until, ent.grant_until].map((v: unknown) => Date.parse(String(v || "")) || 0)) : 0;
+    // The two free weeks only with the welcome price on: without it, buying Pro during them starts Pro, and its payment, right
+    // away (the app's freeUntil says the same). With it, the yearly plan taken during them is charged when they end, in a window or not.
+    const freeEnd = (inWindow || welcomeOffer) && ent && !ent.promo_lifetime && !ent.grant_lifetime ? Math.max(0, ...[ent.source === "welcome" && !welcomeOffer ? "" : ent.trial_until, ent.promo_until, ent.grant_until].map((v: unknown) => Date.parse(String(v || "")) || 0)) : 0;
     const lockIn = freeEnd > d.now() + 48 * 3600_000 && freeEnd < d.now() + 700 * 86400_000 ? Math.floor(freeEnd / 1000) : 0;
     const session = await stripe(d, "checkout/sessions", {
       mode: "subscription",
