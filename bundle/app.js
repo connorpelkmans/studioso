@@ -6751,7 +6751,7 @@ function viewAiQuiz(){
   const label = {single: "Choose the best answer", truefalse: "True or false", multiple: "Select all that apply", order: "Put these in the correct order", short: "Type your answer"}[q.type];
   // Studyboard Credits so far: one per right answer (passing adds more at the end)
   const crLive = (() => { try { if (typeof SBSC === "undefined" || !SBSC) return ""; return SBSC.liveHtml(SBSC.quizTriesLeft("ai-" + (f.quizId || f.deckId)) ? f.ans.filter(x => x && x.correct).length : 0); } catch (e) { return ""; } })();
-  return `<div class="view-head"><h2>${esc(qz ? qz.title : "Quiz")}</h2><span class="mini">Question ${f.i + 1} of ${f.qs.length}</span>${crLive}<button class="btn small" data-act="fc-exit">Quit</button></div>
+  return `${sessHead(qz && qz.kind === "case" ? "Case Study" : "Quiz", qz ? qz.title : "Quiz", `<span class="mini">Question ${f.i + 1} of ${f.qs.length}</span>${crLive}<button class="btn small" data-act="fc-exit">Quit</button>`)}
     <div class="progress"><i style="width:${Math.round(f.i / f.qs.length * 100)}%"></i></div>
     <section class="q-card ai-q" style="--c:${esc(colorOf(d ? d.courseId : ""))}">
       <span class="face-label">${label}${q.topic ? ` · ${esc(q.topic)}` : ""}</span>
@@ -14266,6 +14266,12 @@ const taskList = (ts, opts) => `<ul class="tasks">${ts.map(t => taskRow(t, opts)
 function section(title, ts, cls = "", opts){
   if (!ts.length) return "";
   return `<h2 class="sec ${cls}"><span class="t">${esc(title)}</span><span class="n">${ts.length}</span></h2>${taskList(ts, opts)}`;
+}
+
+// the header of a study or quiz session: what it is ("Studying", "Quiz") over its name, on the whole width, and under them the progress,
+// credits and buttons in one row (the name squeezed into the corner beside them, wrapped after two words, looked like a mistake)
+function sessHead(kick, title, meta){
+  return `<div class="view-head sess-head"><div class="sess-t"><span class="sess-kick">${esc(kick)}</span><h2>${esc(title)}</h2></div><div class="sess-meta">${meta}</div></div>`;
 }
 /* ===== module: 01-sfx.js ===== */
 /* Sound effects for rewarding moments: coins counting up, chests opening, the prize wheel, buying and unlocking accessories, holiday
@@ -24229,7 +24235,7 @@ function viewStudy(){
   const buddy = fcBuddyHtml(d, c, f, `c|${it.deckId}|${it.cardId}`);
   // Studyboard Credits this session has earned so far (98-0study-credits.js): one a card, each card once
   const crLive = (() => { try { if (typeof SBSC === "undefined" || !SBSC || f.cr0 == null) return ""; return SBSC.liveHtml(SBSC.earned(true) - f.cr0); } catch (e) { return ""; } })();
-  return `<div class="view-head"><h2>Studying ${esc(title)}</h2><span class="mini">${f.i + 1} of ${f.q.length}</span>${crLive}${undoBtn(f, true)}<button class="btn small" data-act="fc-exit">End Session</button></div>
+  return `${sessHead("Studying", title, `<span class="mini">${f.i + 1} of ${f.q.length}</span>${crLive}${undoBtn(f, true)}<button class="btn small" data-act="fc-exit">End Session</button>`)}
     <div class="progress"><i style="width:${Math.round(f.i / f.q.length * 100)}%"></i></div>
     ${f.note ? `<p class="mini">${esc(f.note)}</p>` : ""}
     ${fcChipsHtml(c, f)}
@@ -24448,7 +24454,7 @@ function viewQuiz(){
       <div class="row-actions"><button class="btn primary" data-act="fc-next" id="qNext">${f.i + 1 < f.qs.length ? "Next Question" : "See Results"}</button></div>` : "";
   // Studyboard Credits so far: one per right answer (passing adds more at the end); the same quiz key finishQuiz uses
   const crLive = (() => { try { if (typeof SBSC === "undefined" || !SBSC) return ""; const key = "deck-" + [...new Set(f.qs.map(q => q.deckId))].sort().join("+"); return SBSC.liveHtml(SBSC.quizTriesLeft(key) ? f.ans.filter(x => x && x.correct).length : 0); } catch (e) { return ""; } })();
-  return `<div class="view-head"><h2>Quiz</h2><span class="mini">Question ${f.i + 1} of ${f.qs.length}</span>${crLive}<button class="btn small" data-act="fc-exit">Quit</button></div>
+  return `${sessHead("Quiz", (ids => ids.length === 1 && state.decks[ids[0]] ? state.decks[ids[0]].name : ids.length > 1 ? `${ids.length} Decks` : "Quiz")([...new Set(f.qs.map(q => q.deckId))]), `<span class="mini">Question ${f.i + 1} of ${f.qs.length}</span>${crLive}<button class="btn small" data-act="fc-exit">Quit</button>`)}
     <div class="progress"><i style="width:${Math.round(f.i / f.qs.length * 100)}%"></i></div>
     <section class="q-card" style="--c:${esc(colorOf(d ? d.courseId : ""))}">
       <span class="face-label">${q.type === "mc" ? `Pick the ${kind[1]}` : q.type === "tf" ? "True or false" : `Type the ${kind[1]}`}</span>
