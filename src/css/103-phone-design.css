@@ -554,3 +554,17 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
 /* a deck's or quiz's name fills each line before going to the next (balanced lines, the default for headings, broke a long name
    early and left it bunched on the left) */
 #view :is(.sess-head,.deck-head,.qz-res .view-head) h2{text-wrap:wrap}
+/* Course card footer on phones, the same in every card: progress and files on the left, then the due or late pill, then the grade
+   always at the right edge, on one line. (The grade and the pill each pushed themselves right: with room for both the grade floated
+   mid-row, and without it the pill dropped to a line of its own and the grade jumped to the edge) */
+@media (max-width:639px){
+  #view .c2-card .c2-foot{flex-wrap:nowrap;column-gap:10px}
+  #view .c2-card .c2-foot > .c2-grade{order:3;margin-left:auto!important}
+  #view .c2-card .c2-foot > .g2-pill{order:2;margin-left:auto!important}
+  #view .c2-card .c2-foot > .g2-pill ~ .c2-grade,#view .c2-card .c2-foot:has(> .g2-pill) > .c2-grade{margin-left:0!important}
+  #view .c2-card .c2-foot > .c2-mini:first-child{flex:0 1 auto;min-width:0}
+  #view .c2-card .c2-foot > .c2-mini:first-child i{width:auto;flex:0 1 40px;min-width:26px}
+}
+/* (large text, or the smallest phones: it wraps as before) */
+@media (max-width:359px){#view .c2-card .c2-foot{flex-wrap:wrap}}
+html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
