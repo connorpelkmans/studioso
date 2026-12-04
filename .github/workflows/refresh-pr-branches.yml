@@ -9,6 +9,10 @@ name: Refresh pull request branches
 on:
   push:
     branches: [main]
+  # every 30 minutes too: the pull_request_target runs above fail to start on this repository (startup_failure), so a pull request
+  # opened from a branch behind main would otherwise wait for the next change to main. A branch already up to date is left alone
+  schedule:
+    - cron: "7,37 * * * *"
   workflow_dispatch:       # run it by hand from the Actions tab
 
 permissions:
