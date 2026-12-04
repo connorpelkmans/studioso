@@ -56,10 +56,29 @@ const EASY = ["what is osmosis?", "who wrote Hamlet?", "define homeostasis", "wh
     ok(/Studyboard AI Pro/.test(a.text) && /weak answer/.test(a.text) && !/WEAK MODEL ANSWER/.test(a.text), "a worked problem says plainly that Pro does it properly:\n" + a.text);
     ok(a.pro && /step/.test(a.why), "with a See Pro button that opens the Pro sheet with why: " + a.why);
     ok(a.calls === c0, "and the model on the device isn't asked for a weak answer first");
+    // Pro is named once: the next hard question says only that it's too much for the device, with no Pro and no button
+    const c1 = a.calls;
+    a = await chat("prove that the sum of two odd numbers is even");
+    ok(/won't give you a weak answer/.test(a.text) && !/Studyboard AI Pro/.test(a.text) && !a.pro && !/WEAK MODEL ANSWER/.test(a.text) && a.calls === c1, "a second hard question the same week doesn't name Pro again:\n" + a.text);
+    ok(/shorter question/.test(a.text), "and still says what it can answer here");
+    // a week later it may be named again
+    const again = () => p.evaluate(() => { localStorage.setItem("studyboard:hardPitchAt", String(Date.now() - 8 * 864e5)); localStorage.removeItem("studyboard:proShownAt"); localStorage.removeItem("studyboard:reviewQuietUntil"); });
+    await again();
     a = await chat("compare and contrast mitosis and meiosis");
-    ok(/several steps of reasoning/.test(a.text) && a.pro, "a question with several steps of reasoning: the same, said for what it is:\n" + a.text);
+    ok(/several steps of reasoning/.test(a.text) && a.pro, "a week later, a question with several steps of reasoning names Pro, said for what it is:\n" + a.text);
+    await again();
     a = await chat("explain photosynthesis in detail");
     ok(/detailed explanation/.test(a.text) && a.pro, "a long, detailed explanation: the same:\n" + a.text);
+    // never within a day of a Pro sheet, or while the app is keeping quiet after a limit
+    await again(); await p.evaluate(() => localStorage.setItem("studyboard:proShownAt", String(Date.now() - 3600e3)));
+    a = await chat("prove that there are infinitely many primes");
+    ok(!a.pro && !/Studyboard AI Pro/.test(a.text), "not within a day of a Pro sheet: " + a.text.split("\n")[0]);
+    await again(); await p.evaluate(() => localStorage.setItem("studyboard:reviewQuietUntil", String(Date.now() + 864e5)));
+    a = await chat("analyze the themes of power in Macbeth");
+    ok(!a.pro && !/Studyboard AI Pro/.test(a.text), "nor while the app is keeping quiet after a limit: " + a.text.split("\n")[0]);
+    await again();
+    a = await chat("explain the Krebs cycle in detail");
+    ok(a.pro, "then it's named again");
     a = await chat("what's 15% of 80?");
     ok(/\b12\b/.test(a.text) && !a.pro, "maths the app works out itself is still answered: " + a.text.split("\n")[0]);
     a = await chat("hi mochi");
@@ -71,9 +90,12 @@ const EASY = ["what is osmosis?", "who wrote Hamlet?", "define homeostasis", "wh
     ok(await p.evaluate(() => !!document.querySelector("dialog[open] .plan-sheet")), "See Pro opens the Pro sheet");
     await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
 
-    // Ask (the companion's bubble)
+    // Ask (the companion's bubble): the same count as the chat
+    const q0 = await p.evaluate(async () => { const x = await window.SBASSIST.ask("write an essay on the causes of the French Revolution", {screen: false}); return {answer: x.answer, quiet: !!(x.pro && x.pro.quiet)}; });
+    ok(q0.quiet && !/Studyboard AI Pro/.test(q0.answer) && /weak answer/.test(q0.answer), "Ask right after the chat named Pro doesn't name it again: " + q0.answer);
+    await again();
     const r = await p.evaluate(async () => { const x = await window.SBASSIST.ask("write an essay on the causes of the French Revolution", {screen: false}); return {answer: x.answer, pro: x.pro}; });
-    ok(/Studyboard AI Pro/.test(r.answer) && r.pro && r.pro.kind === "long", "Ask says the same, short: " + r.answer);
+    ok(/Studyboard AI Pro/.test(r.answer) && r.pro && !r.pro.quiet && r.pro.kind === "long", "Ask says the same, short: " + r.answer);
 
     ok(!errs.length, "no page errors" + (errs.length ? ": " + errs.join("; ") : ""));
     console.log(`hard-question-pro.e2e.js: ${n} checks passed`);

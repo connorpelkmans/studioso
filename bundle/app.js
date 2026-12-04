@@ -79670,7 +79670,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         const answer = cleanLine(res.answer, 650, BAD_ASK) || (res.changes.length ? "Here's the change. Check it, then tap Apply." : res.show.length ? "Here it is!" : "");
         if (!answer) return {why: ""};
         // (too hard for Studyboard AI Free: the bubble's button goes to Pro, or to AI Settings when they have it)
-        if (res.pro) return {answer, idea: {action: "pro", setup: !!res.pro.setup, kind: res.pro.kind, yes: res.pro.setup ? "AI Settings" : "See Pro"}};
+        if (res.pro && !res.pro.quiet) return {answer, idea: {action: "pro", setup: !!res.pro.setup, kind: res.pro.kind, yes: res.pro.setup ? "AI Settings" : "See Pro"}};
         return {answer, idea: null, go: res.changes.length || res.show.length ? shown => SBASSIST.act(res, {shown}) : null};
       } catch (e) { return {why: clip((e && e.message) || "I couldn't answer that just now. Try again in a bit?", 160)}; }
     }
@@ -82025,7 +82025,7 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
     }
     // a worked problem, several steps of reasoning or a long explanation on Studyboard AI Free: said plainly that Pro does it properly
     if (dev && TR && TR.hard && !isRequest(q.replace(/^(\s*(?:please\s+)?(?:(?:can|could|would) (?:you|u)\s+)?)write\b/i, "$1explain")) && !appQ(q) && typeof PLAN !== "undefined" && PLAN && PLAN.paywall()) { const kind = (() => { try { return window.SBMATH && SBMATH.solve(q) ? "" : TR.hard(q); } catch (e) { return TR.hard(q); } })();
-      if (kind) { const has = typeof aiProUser === "function" && aiProUser(); return {answer: TR.hardReply(kind, has).replace(/\n\n[^]*$/, ""), show: [], changes: [], local: true, pro: {kind, setup: has}}; } }
+      if (kind) { const has = typeof aiProUser === "function" && aiProUser(), quiet = !has && !(TR.hardPitch && TR.hardPitch()); return {answer: TR.hardReply(kind, has, quiet).replace(/\n\n[^]*$/, ""), show: [], changes: [], local: true, pro: {kind, setup: has, quiet}}; } }
     // a request the quick steps above didn't recognize, however it's worded: understood by the AI, done by the app (intentAct)
     // (the AI decides for anything but a plain question: what it is and what to do, however it's worded)
     if (!/^\s*(what|what's|whats|who|why|how|when|where|which|is|are|does|do|did)\b[^]*\?\s*$/i.test(q) && window.SBCOMPTAB && SBCOMPTAB.intent) {
@@ -84427,16 +84427,28 @@ window.SBTRUTH = (() => {
     if ((s.match(/\?/g) || []).length >= 3 || s.split(/\s+/).length > 60) return "reason";
     return "";
   }
-  // what to say instead (pro: they have Pro but chose Free on the device, so it's a switch in AI Settings, not a plan)
-  function hardReply(kind, pro){
+  // Pro is named, with its button, at most once every 7 days on a device, and never within a day of a Pro sheet or while the app is
+  // keeping quiet after a limit or the free weeks ending (reviewQuiet in 01-helpers.js). In between, the reply only says the question
+  // is too much for the model on the device. The chat and Ask share the one count. True when Pro may be named now (and counts it).
+  const PITCH_KEY = "studyboard:hardPitchAt", PITCH_EVERY = 7 * 864e5;
+  function hardPitch(){
+    try { const n = k => Number(localStorage.getItem(k)) || 0, now = Date.now(), last = n(PITCH_KEY);
+      if ((last <= now && now - last < PITCH_EVERY) || Math.abs(now - n("studyboard:proShownAt")) < 864e5 || now < n("studyboard:reviewQuietUntil")) return false;
+      localStorage.setItem(PITCH_KEY, String(now)); return true;
+    } catch (e) { return false; }
+  }
+  // what to say instead (pro: they have Pro but chose Free on the device, so it's a switch in AI Settings, not a plan;
+  // quiet: Pro isn't named this time, see hardPitch)
+  function hardReply(kind, pro, quiet){
     const what = {work: "Worked problems like this need careful step-by-step working, and Studyboard AI Free on your device often gets a step wrong.",
       reason: "This one takes several steps of reasoning, and Studyboard AI Free on your device can't do that reliably.",
       long: "A full, detailed explanation is more than Studyboard AI Free on your device does well: it tends to repeat itself or get details wrong."}[kind] || "";
+    if (quiet && !pro) return `${what} So I won't give you a weak answer.\n\nA shorter question on the same topic, like what something means, is one I can answer here.`;
     const pro2 = kind === "work" ? "works it through properly and shows each step" : kind === "long" ? "writes the full explanation properly, from your own material" : "works through it properly";
     return `${what} So rather than give you a weak answer, I'll point you to Studyboard AI Pro, which ${pro2}.${pro ? " You have Pro, so switch to it in AI Settings." : ""}\n\nA shorter question on the same topic, like what something means, is one I can answer here.`;
   }
 
-  return {norm, nonAnswer, knowledge, hard, hardReply, range, facts, followUp, afterThat, courseIn, steps, specifics, unsupported, web, webText, general, research, openAlex, wiktionary, courseNamed};
+  return {norm, nonAnswer, knowledge, hard, hardReply, hardPitch, range, facts, followUp, afterThat, courseIn, steps, specifics, unsupported, web, webText, general, research, openAlex, wiktionary, courseNamed};
 })();
 /* Maths the app's own solver (98-math.js) can't work out ("I study 45 min a day for 2 weeks...", "phone at 20% charges 1% every 2 min"):
    the AI writes the working with every calculation as [[expression]], and the app puts in each value, so the numbers are exact
@@ -87480,7 +87492,7 @@ ANSWERING
       // plainly that Pro does these properly, with a button to it, rather than a weak answer (only where Pro can be had)
       if (!made && !quick && !planA && !mathR && !(last && last.a && last.a.math) && dev && !att.length && !ctl && !me0 && !(window.SBCARE && (SBCARE.distress(q) || (SBCARE.risk && SBCARE.risk(q)))) && TR && TR.hard && !ACTX(q2) && !(window.SBASSIST && SBASSIST.appQ && SBASSIST.appQ(q2))) { try {
         const pw = typeof PLAN !== "undefined" && !!PLAN && PLAN.paywall(), kind = pw ? TR.hard(q2) : "";
-        if (kind) { const has = typeof aiProUser === "function" && aiProUser(); made = {answer: TR.hardReply(kind, has), sources: [], followUps: [], actions: [], pro: {kind, setup: has}, know: true}; }
+        if (kind) { const has = typeof aiProUser === "function" && aiProUser(), quiet = !has && !(TR.hardPitch && TR.hardPitch()); made = {answer: TR.hardReply(kind, has, quiet), sources: [], followUps: [], actions: [], pro: {kind, setup: has, quiet}, know: true}; }
       } catch (e) { console.warn("hard question", e); } }
       // "no, I meant the psych midterm" right after a change: that change undone, and the same done to what they meant
       if (fix && last && last.a.did && /^(move_task|mark_done|mark_in_progress|mark_not_done|set_priority|delete_task|rename_task|task_course)$/.test(last.a.did.intent) && window.SBASSIST && SBASSIST.control) {
@@ -88039,7 +88051,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const adds = m.a && m.a.changes && m.a.changes.length && m.a.changes.every(x => x.t && x.t.kind === "newtask");
     const chg = m.a && m.a.changes && m.a.changes.length ? `<div class="cpt-actions">${adds ? m.a.changes.map(x => `<div class="cpt-action"><span class="cpt-action-t">${esc(x.label)}${x.to ? `<span class="mini cpt-action-d"> · ${esc(x.to)}</span>` : ""}</span></div>`).join("") + `<div class="cpt-action">${m.a.changesDone ? `<span class="mini cpt-done">${esc(m.a.changesDone)}</span>` : `<button type="button" class="btn small primary" data-act="cpt-change" data-m="${esc(String(m.at))}">Add ${m.a.changes.length === 1 ? "Task" : m.a.changes.length + " Tasks"}</button>`}</div>`
       : `<div class="cpt-action"><span class="cpt-action-t">${m.a.changes.length === 1 ? esc(`${m.a.changes[0].what}: ${m.a.changes[0].label}`) : `${m.a.changes.length} changes`}</span>${m.a.changesDone ? `<span class="mini cpt-done">${esc(m.a.changesDone)}</span>` : `<button type="button" class="btn small primary" data-act="cpt-change" data-m="${esc(String(m.at))}">Review ${m.a.changes.length === 1 ? "Change" : "Changes"}</button>`}</div>`}</div>` : "";
-    const proBtn = m.a && m.a.pro ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Studyboard AI Pro</span>${m.a.pro.setup ? `<button type="button" class="btn small primary" data-act="ai-setup">Open AI Settings</button>` : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(PRO_WHY[m.a.pro.kind] || PRO_WHY.reason)}">See Pro</button>`}</div></div>` : "";
+    const proBtn = m.a && m.a.pro && !m.a.pro.quiet ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Studyboard AI Pro</span>${m.a.pro.setup ? `<button type="button" class="btn small primary" data-act="ai-setup">Open AI Settings</button>` : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(PRO_WHY[m.a.pro.kind] || PRO_WHY.reason)}">See Pro</button>`}</div></div>` : "";
     const mapBtn = m.a && m.a.mapOpen ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Concept map ready</span><button type="button" class="btn small primary" data-act="cpt-open-map" data-m="${esc(String(m.at))}">${esc(m.a.mapOpen.label || "Open Map")}</button></div></div>` : "";
     return `<div class="cpt-q">${esc(m.q)}${m.files && m.files.length ? `<div class="cpt-qf">${m.files.map(f => `<span>${esc(f)}</span>`).join("")}</div>` : ""}</div>
       <div class="cpt-a">${m.err ? errHtml(m) : `${miniMd(m.a.answer)}
