@@ -65,7 +65,8 @@
   "01-plan-move.css",
   "99-heatmap.css",
   "01-wrap-up.css",
-  "99-card-lift.css"
+  "99-card-lift.css",
+  "99-feel.css"
  ],
  "js": [
   "00-core.js",
@@ -322,6 +323,7 @@
   "99-essentials.js",
   "99-motion-a11y-tz.js",
   "99-smooth.js",
+  "99-feel.js",
   "99-feature-intros.js"
  ],
  "lazy": {

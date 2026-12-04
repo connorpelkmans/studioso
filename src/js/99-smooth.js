@@ -60,13 +60,14 @@
     quietOpen(this);
     return r;
   };
-  // Phones: a sheet slides back down when it closes. The sheet itself closes at once (nothing in the app waits on it);
-  // a still copy of how it looked slides down and fades over the page, then goes.
+  // A sheet slides back down when it closes (phones); a pop-up on a computer fades and settles a little, quicker than it
+  // opened. The sheet itself closes at once (nothing in the app waits on it); a still copy of how it looked plays over the page, then goes.
   const close0 = HTMLDialogElement.prototype.close;
   const reduced = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   function sheetGhost(d){
     try {
-      if (!d.open || !phoneW() || !on() || reduced() || !d.matches(":modal") || d.classList.contains("tour") || !document.body.showPopover) return null;
+      const phone = phoneW();
+      if (!d.open || !on() || reduced() || !d.matches(":modal") || d.classList.contains("tour") || !document.body.showPopover) return null;
       const r = d.getBoundingClientRect(); if (r.height < 40 || r.top >= innerHeight) return null;
       const dim = getComputedStyle(d, "::backdrop").backgroundColor;
       const host = document.createElement("div"); host.className = "sm-ghost sm-skip"; host.setAttribute("aria-hidden", "true"); host.inert = true; host.setAttribute("popover", "manual");
@@ -88,11 +89,12 @@
         document.body.appendChild(host); try { host.showPopover(); } catch (e) {}
         if (sc2) sc2.scrollTop = st;   // where it was scrolled to
         // it starts moving on the next frame, once the page's own work after closing (saving, redrawing the list) is done, so the
-        // whole slide is seen rather than its last few frames (phones only: pop-ups on computers close as they always have)
+        // whole slide is seen rather than its last few frames
         const done = () => host.remove(); setTimeout(done, 900);
         requestAnimationFrame(() => {
-          const ease = {duration: 300, easing: "cubic-bezier(.4,0,.6,1)", fill: "forwards"};
-          const a = c.animate([{transform: "translateY(0)"}, {transform: "translateY(" + Math.max(r.height, innerHeight - r.top) + "px)"}], ease);
+          const ease = phone ? {duration: 300, easing: "cubic-bezier(.4,0,.6,1)", fill: "forwards"} : {duration: 150, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards"};
+          const a = phone ? c.animate([{transform: "translateY(0)"}, {transform: "translateY(" + Math.max(r.height, innerHeight - r.top) + "px)"}], ease)
+            : c.animate([{opacity: 1, transform: "none"}, {opacity: 0, transform: "translateY(8px)"}], ease);
           host.firstChild.animate([{opacity: 1}, {opacity: 0}], ease);
           a.finished.then(done, done);
         });

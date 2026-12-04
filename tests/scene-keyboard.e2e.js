@@ -29,7 +29,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await page.setViewportSize({width: 402, height: 874}); await page.evaluate(() => document.documentElement.classList.remove("kb-open")); await page.waitForTimeout(900);
     const down = await look();
     ok(down.h === before.h && down.sig === before.sig, "keyboard down: still the same scene");
-    // switching tabs: the new page shows at once, fully drawn; no copy of the old page and no fade, and the scene stays live
+    // switching tabs: the new page is there at once (its contents ease in over 150 ms, 99-feel.js); no copy of the old page is
+    // left over it, the page's own box never goes see-through, and the scene stays live
     await page.waitForTimeout(400);
     await page.tap('nav.tabs [data-tab="notes"]');
     const vt = await page.evaluate(() => new Promise(res => requestAnimationFrame(() => {

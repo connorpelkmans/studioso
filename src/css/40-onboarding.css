@@ -9,7 +9,7 @@ dialog:has(.sheet.ob){width:min(640px,calc(100% - 24px))}
 .ob-skip{min-height:44px;padding:0 4px;margin:-10px 0}
 .ob-bar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;padding:0 20px 4px}
 .ob-seg{position:relative;height:18px;border:0;background:none;padding:0;cursor:pointer}
-.ob-seg::before{content:"";position:absolute;left:0;right:0;top:6px;height:6px;border-radius:3px;background:var(--line);transition:background .25s}
+.ob-seg::before{content:"";position:absolute;left:0;right:0;top:6px;height:6px;border-radius:3px;background:var(--line);transition:background var(--mo-3) var(--mo-ease)}
 .ob-seg.past::before{background:color-mix(in srgb,var(--accent) 55%,var(--line))}
 .ob-seg.cur::before{background:var(--accent)}
 .ob-seg:hover::before{filter:brightness(1.08)}

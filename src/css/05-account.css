@@ -9,7 +9,7 @@
 .pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-width:56px;min-height:40px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--accent);font:600 .85rem var(--body);cursor:pointer}
 .pw-eye:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .pw-meter{height:6px;margin:-4px 0 0;border-radius:99px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}
-.pw-meter i{display:block;height:100%;width:0;border-radius:inherit;background:var(--late);transition:width .2s,background-color .2s}
+.pw-meter i{display:block;height:100%;width:0;border-radius:inherit;background:var(--late);transition:width var(--mo-3) var(--mo-ease),background-color var(--mo-3) var(--mo-ease)}
 .pw-meter[data-s="1"] i{width:25%}
 .pw-meter[data-s="2"] i{width:55%;background:#D98A1F}
 .pw-meter[data-s="3"] i{width:80%;background:var(--leaf,#1E9E74)}

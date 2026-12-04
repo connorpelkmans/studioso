@@ -48,7 +48,7 @@ html:not([data-motion="static"]) details[open] > :not(summary){animation:sm-in .
 @media (hover:none){html:not([data-motion="static"]) :is(button,.btn):not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active{transform:scale(.97)}}
 /* a deck, quiz or presentation card's picture is a button that fills the top of the card: shrinking it alone showed its square
    corners inside the card's rounded frame, so the whole card gives a little instead */
-@media (hover:none){html:not([data-motion="static"]) .rv-card:has(.rv-peek:active){transform:scale(.985)}html:not([data-motion="static"]) .rv-card{transition:translate .18s ease,box-shadow .18s ease,transform .12s ease}}
+@media (hover:none){html:not([data-motion="static"]) .rv-card:has(.rv-peek:active){transform:scale(.985)}html:not([data-motion="static"]) .rv-card{transition:translate var(--mo-3) ease,box-shadow var(--mo-3) ease,transform var(--mo-1) ease}}
 dialog:focus,dialog:focus-visible{outline:none}
 dialog [tabindex="-1"]:focus,dialog [tabindex="-1"]:focus-visible{outline:none}
 /* a sheet focuses its heading on opening (99-smooth.js): no ring, it is not something to press */
@@ -60,12 +60,12 @@ html.sc-on #view :is(.fsec svg){filter:drop-shadow(0 0 3px var(--paper))}
 
 /* Selecting a tab or a choice: no tap flash, the highlight fades in and the icon lifts a touch */
 html:not([data-motion="static"]) :is(button,.btn,[role=button],[role=tab],summary){-webkit-tap-highlight-color:transparent}
-html:not([data-motion="static"]) nav.tabs .in button{transition:background-color .26s var(--sm-ease),color .22s ease,box-shadow .26s var(--sm-ease),transform .16s var(--sm-ease)!important}
-html:not([data-motion="static"]) nav.tabs .in button svg{transition:transform .28s var(--sm-ease),color .22s ease}
+html:not([data-motion="static"]) nav.tabs .in button{transition:background-color var(--mo-4) var(--sm-ease),color var(--mo-3) ease,box-shadow var(--mo-4) var(--sm-ease),transform var(--mo-2) var(--sm-ease)!important}
+html:not([data-motion="static"]) nav.tabs .in button svg{transition:transform var(--mo-4) var(--sm-ease),color var(--mo-3) ease}
 html:not([data-motion="static"]) nav.tabs .in button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 @media (hover:none){html:not([data-motion="static"]) nav.tabs .in button:active svg{opacity:.55}}
-html:not([data-motion="static"]) nav.tabs .in button svg{transition:transform .28s var(--sm-ease),color .22s ease,opacity .12s ease}
-html:not([data-motion="static"]) :is(.segb button,.chip,.ui-chip,.cf-pick,[role=tab],button[aria-pressed],button[aria-selected]){transition:background-color .22s var(--sm-ease),color .2s ease,border-color .22s ease,box-shadow .22s var(--sm-ease)}
+html:not([data-motion="static"]) nav.tabs .in button svg{transition:transform var(--mo-4) var(--sm-ease),color var(--mo-3) ease,opacity var(--mo-1) ease}
+html:not([data-motion="static"]) :is(.segb button,.chip,.ui-chip,.cf-pick,[role=tab],button[aria-pressed],button[aria-selected]){transition:background-color var(--mo-3) var(--sm-ease),color var(--mo-3) ease,border-color var(--mo-3) ease,box-shadow var(--mo-3) var(--sm-ease)}
 
 /* Text-only buttons: the label sits a hair lower so it looks centred in the pill */
 .btn:not(.small):not(:has(svg)):not(.icon-btn){padding-top:11px;padding-bottom:9px}
@@ -78,14 +78,14 @@ html:not([data-motion="static"]) :is(.segb button,.chip,.ui-chip,.cf-pick,[role=
 /* Desktop page tabs (Today's Plan / Task Board, Courses / Grades ...): one compact pill, the selected tab in the theme colour */
 @media (min-width:640px){
   #view .pg-tabs{box-sizing:border-box!important;width:max-content!important;max-width:100%!important;align-self:flex-start;padding:5px!important;gap:4px!important;margin:12px 0 16px!important;background:color-mix(in srgb,var(--surface) 92%,transparent)!important;border:1px solid color-mix(in srgb,var(--ink) 8%,transparent)!important;border-radius:999px!important;box-shadow:0 0 14px rgba(20,40,80,.14)!important}
-  #view .pg-tabs > button{flex:none!important;min-height:0!important;padding:9px 22px!important;margin:0!important;border:0!important;border-radius:999px!important;color:color-mix(in srgb,var(--ink) 68%,var(--surface))!important;font-size:1rem!important;font-weight:700!important;transition:background-color .24s var(--sm-ease),color .2s ease}
+  #view .pg-tabs > button{flex:none!important;min-height:0!important;padding:9px 22px!important;margin:0!important;border:0!important;border-radius:999px!important;color:color-mix(in srgb,var(--ink) 68%,var(--surface))!important;font-size:1rem!important;font-weight:700!important;transition:background-color var(--mo-3) var(--sm-ease),color var(--mo-3) ease}
   #view .pg-tabs > button:hover{color:var(--ink)!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important}
   /* the selected tab in the theme's own colour (its deeper accent, the one coloured headers use, so white text reads) */
   #view .pg-tabs > button[aria-selected="true"]{background:var(--accent-band,var(--accent))!important;color:#fff!important;box-shadow:0 2px 8px color-mix(in srgb,var(--accent-band,var(--accent)) 35%,transparent)!important}
 }
 /* Phones: the same selected tab in the theme colour as on desktop (the phone keeps its own full-width layout and sizes) */
 @media (max-width:639px){
-  #view .pg-tabs > button{color:color-mix(in srgb,var(--ink) 68%,var(--surface))!important;transition:background-color .24s var(--sm-ease),color .2s ease}
+  #view .pg-tabs > button{color:color-mix(in srgb,var(--ink) 68%,var(--surface))!important;transition:background-color var(--mo-3) var(--sm-ease),color var(--mo-3) ease}
   #view .pg-tabs > button[aria-selected="true"]{background:var(--accent-band,var(--accent))!important;color:#fff!important;box-shadow:0 2px 8px color-mix(in srgb,var(--accent-band,var(--accent)) 35%,transparent)!important}
 }
 /* The main button on a coloured page band (a deck's or a course's header): the primary-button glow layer painted it solid white
@@ -100,11 +100,11 @@ html body .deck.deck-fc{filter:drop-shadow(0 1px 2px rgb(0 0 0/.05)) drop-shadow
 /* Review's cards (decks, quizzes, Writing) and study groups' cards rise a little under the pointer, as concept map cards do; translate (not transform) so a deck
    being dragged to reorder keeps its own transform */
 @media (hover:hover){
-  html:not([data-motion="static"]) .deck.deck-fc,html:not([data-motion="static"]) .qz-card,html:not([data-motion="static"]) .wsr-card,html:not([data-motion="static"]) .grp-card.g2-card,html:not([data-motion="static"]) body #view .course-card.c2-card{transition:translate .18s ease,box-shadow .18s ease}
+  html:not([data-motion="static"]) .deck.deck-fc,html:not([data-motion="static"]) .qz-card,html:not([data-motion="static"]) .wsr-card,html:not([data-motion="static"]) .grp-card.g2-card,html:not([data-motion="static"]) body #view .course-card.c2-card{transition:translate var(--mo-3) ease,box-shadow var(--mo-3) ease}
   html:not([data-motion="static"]) .deck.deck-fc:hover,html:not([data-motion="static"]) .qz-card:hover,html:not([data-motion="static"]) .wsr-card:hover,html:not([data-motion="static"]) .grp-card.g2-card:hover,html:not([data-motion="static"]) body #view .course-card.c2-card:hover{translate:0 -2px;box-shadow:0 2px 4px rgb(0 0 0/.06),0 14px 28px -14px color-mix(in srgb,var(--c,#2F6FE4) 60%,transparent)}
   /* a deck is a stack of card faces in a see-through wrapper (its own shadow is off), so its glow follows the stack's shape instead */
   /* at rest the same two shadows, invisible and already in the course colour: fading from no filter at all started the glow grey */
-  html:not([data-motion="static"]) .deck.deck-fc{transition:translate .18s ease,filter .18s ease;filter:drop-shadow(0 1px 2px rgb(0 0 0/.05)) drop-shadow(0 10px 9px color-mix(in srgb,var(--c,#2F6FE4) 20%,transparent))}
+  html:not([data-motion="static"]) .deck.deck-fc{transition:translate var(--mo-3) ease,filter var(--mo-3) ease;filter:drop-shadow(0 1px 2px rgb(0 0 0/.05)) drop-shadow(0 10px 9px color-mix(in srgb,var(--c,#2F6FE4) 20%,transparent))}
   html:not([data-motion="static"]) .deck.deck-fc:hover{filter:drop-shadow(0 1px 2px rgb(0 0 0/.06)) drop-shadow(0 10px 9px color-mix(in srgb,var(--c,#2F6FE4) 48%,transparent))}
 }
 @media (prefers-reduced-motion:reduce){.deck.deck-fc:hover,.qz-card:hover,.wsr-card:hover,.grp-card.g2-card:hover,#view .course-card.c2-card:hover{translate:none}}

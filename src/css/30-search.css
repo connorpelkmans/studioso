@@ -105,7 +105,7 @@ dialog.sx-dlg[open]{display:flex}
 @keyframes sxFlash{0%,100%{box-shadow:0 0 0 0 transparent}20%,60%{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 55%,transparent)}}
 .sx-flash{animation:sxFlash 1.1s ease-in-out 2;border-radius:10px}
 /* Something Ask, the companion or Search found (see foundBox): the same highlight box found notes get */
-.sb-found{outline:3px solid var(--accent)!important;outline-offset:5px!important;animation:sbFoundIn .45s cubic-bezier(.2,.8,.2,1) both;transition:outline-color .5s ease}
+.sb-found{outline:3px solid var(--accent)!important;outline-offset:5px!important;animation:sbFoundIn .45s cubic-bezier(.2,.8,.2,1) both;transition:outline-color var(--mo-5) ease}
 .sb-found.sb-found-out{outline-color:transparent!important}
 @keyframes sbFoundIn{from{outline-offset:14px;outline-color:transparent}to{outline-offset:5px;outline-color:var(--accent)}}
 @media (prefers-reduced-motion:reduce){.sb-found{animation:none}}
