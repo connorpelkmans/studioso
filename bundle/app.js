@@ -88509,29 +88509,44 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const ready = aiOk();
     const gate = inPreview() ? `<div class="cpt-gate"><p class="mini" style="margin:0">Chat works in the Studyboard app and on your own Studyboard website. There's nothing to set up in this preview.</p></div>`
       : !ready ? `<div class="cpt-gate"><p style="margin:0"><b>Chat needs AI.</b> ${typeof aiProUser === "function" && aiProUser() ? "Set up AI to chat: Studyboard AI Pro comes with your Pro plan." : typeof aiOwnPaidOk === "function" && aiOwnPaidOk() ? "Set up AI to chat: a free Google Gemini key, Claude, ChatGPT, or Studyboard AI Pro with Pro." : typeof aiGemAllowed === "function" && !aiGemAllowed() ? "Set up AI to chat: the free AI on your computer, or Studyboard AI Pro with Pro." : "Set up AI to chat: a free Google Gemini key, or Studyboard AI Pro with Pro."}</p><button type="button" class="btn primary small" data-act="ai-setup">Set Up AI</button></div>` : "";
-    return `${gate}<div class="cpt-log" id="cptLog">${logHtml()}</div><div class="sr" id="cptSay" aria-live="polite"></div>
+    return `<div class="cpt-main">${gate}<div class="cpt-log" id="cptLog">${logHtml()}</div><div class="sr" id="cptSay" aria-live="polite"></div>
       <div class="cpt-att" id="cptAtt">${attHtml()}</div>
       <form class="cpt-form" data-cpt-form><button type="button" class="btn cpt-attach" data-act="cpt-attach" aria-label="Add attachment" title="Attach slides, a PDF, a document or photos" ${ready ? "" : "disabled"}>${ATT_IC}</button><textarea id="cptIn" rows="1" maxlength="1000" ${(info() || {}).name ? phPh("Ask " + info().name + " anything, or attach slides or photos…", "Ask " + info().name + " anything…") : phPh("Ask anything, or attach slides or photos…", "Ask anything…")} aria-label="Your question" ${ready ? "" : "disabled"}>${esc(T.draft || "")}</textarea><button type="submit" class="btn primary ai-btn cp-ask-go" id="cptGo" ${ready && !T.busy ? "" : "disabled"}>Ask</button></form>
       <input type="file" id="cptFile" multiple accept=".pdf,.pptx,.docx,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,.heic,application/pdf,image/*,text/plain" class="sr" tabindex="-1" aria-hidden="true">
-      <p class="mini cpt-priv">${esc((info() || {}).name || "Your companion")} is an AI and can get things wrong. Each question sends only the planner parts it needs, plus attachments, to your AI provider. ${T.id ? `<button type="button" class="link-btn" data-act="cpt-new">New Chat</button>` : ""}</p>`;
+      <p class="mini cpt-priv">${esc((info() || {}).name || "Your companion")} is an AI and can get things wrong. Each question sends only the planner parts it needs, plus attachments, to your AI provider. ${T.id ? `<button type="button" class="link-btn" data-act="cpt-new">New Chat</button>` : ""}${(info() || {}).name ? "" : ` <button type="button" class="link-btn cpt-histlink" data-act="cpt-side" aria-expanded="${!!T.side}">Chat History</button>`}</p></div>${sideHtml()}`;
   }
-  function historyHtml(){
+  /* Chat history, beside the chat on the right (as in the Claude app): New Chat, a search, then Recents, newest first, one line
+     each, the open chat marked. On a phone or tablet it slides in from the right, from the Chat History button */
+  const H_PLUS = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
+  const H_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>`;
+  const H_FIND = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`;
+  function histItems(){
     const chats = rd();
-    if (!chats.length) return `<div class="empty"><strong>No Chats Yet</strong>Your chats with your companion are kept here, and the newest ones sync to your other devices.<br><button type="button" class="btn primary small" data-act="cpt-tab" data-id="chat" style="margin-top:10px">Start a Chat</button></div>`;
-    return `<ul class="cpt-hist">${chats.map(c => { const last = c.msgs[c.msgs.length - 1], a = last && last.a ? last.a.answer : ""; return `<li class="cpt-h"><button type="button" class="cpt-hmain" data-act="cpt-open" data-id="${esc(c.id)}"><b>${esc(c.title)}</b><span class="mini">${esc(clip(a, 110))}</span><span class="mini">${esc(new Date(c.at).toLocaleDateString(undefined, {month: "short", day: "numeric"}))} · ${c.msgs.length} message${c.msgs.length === 1 ? "" : "s"}</span></button><button type="button" class="icon-btn sm" data-act="cpt-del" data-id="${esc(c.id)}" aria-label="Delete this chat" title="Delete">${CLOSE}</button></li>`; }).join("")}</ul>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-act="cpt-clear">Delete All Chats</button><span class="mini" style="align-self:center">Chats are kept on this device and the newest ones sync to your other devices.</span></div>`;
+    if (!chats.length) return `<p class="mini cpt-side-none">Your chats show here. The newest ones sync to your other devices.</p>`;
+    return `<ul class="cpt-hist">${chats.map(c => `<li class="cpt-h${c.id === T.id ? " on" : ""}" data-q="${esc(String(c.title || "").toLowerCase())}"><button type="button" class="cpt-hmain" data-act="cpt-open" data-id="${esc(c.id)}"${c.id === T.id ? ` aria-current="true"` : ""} title="${esc(c.title)}">${esc(c.title)}</button><button type="button" class="cpt-hdel" data-act="cpt-del" data-id="${esc(c.id)}" aria-label="Delete the chat ${esc(c.title)}">${CLOSE}</button></li>`).join("")}</ul>`;
+  }
+  function sideHtml(){
+    const n = rd().length;
+    return `<div class="cpt-side-bd" data-act="cpt-side-x" aria-hidden="true"></div><aside class="cpt-side${T.side ? " open" : ""}" id="cptSide" aria-label="Chat history"><div class="cpt-side-in">
+      <div class="cpt-side-top"><button type="button" class="cpt-side-new" data-act="cpt-new">${H_PLUS}<span>New Chat</span></button><button type="button" class="icon-btn sm cpt-side-x" data-act="cpt-side-x" aria-label="Close chat history">${CLOSE}</button></div>
+      ${n > 3 ? `<label class="cpt-side-find">${H_FIND}<input type="search" id="cptFind" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>` : ""}
+      <div class="cpt-side-h">Recents</div>
+      <div class="cpt-side-list" id="cptSideList">${histItems()}</div>
+      ${n ? `<button type="button" class="link-btn cpt-side-clear" data-act="cpt-clear">Delete All Chats</button>` : ""}
+    </div></aside>`;
   }
   function view(){
-    const me = info(), tab = ["chat", "history", "wardrobe"].includes(T.tab) ? T.tab : "chat";
+    const me = info(), tab = T.tab === "wardrobe" && me ? "wardrobe" : "chat";
     const wc = (SBCOMP.wearColor && SBCOMP.wearColor()) || "#E5604D";
     const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><span class="cpt3-wip" title="The companion chat is still being improved">Work in Progress</span><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
         <div class="cpt3-mini sm-skip" aria-hidden="true">${AI_ICON}<b>${esc(me.name)}</b></div>
         <div class="cpt3-ring">${SBCOMP.tab.faceHtml(104)}</div>
         <div class="cpt-id"><h2>${esc(me.name)}</h2>${me.bio ? `<p class="cpt-bio">${esc(me.bio)}</p>` : ""}</div>`
       : `<div class="cpt-head"><div class="cpt-id"><h2>Companion</h2><p class="mini">Your companion is turned off. Turn it on to chat and to see it beside the Add Task button.</p></div><div class="cpt-hbtn"><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="on"> On</label></div>`;
-    const tabs = `<div class="cpt3-tabs" role="tablist" aria-label="Companion">${[["chat", "Chat"], ["history", "History"]].concat(me ? [["wardrobe", "Wardrobe"]] : []).map(([k, l]) => `<button type="button" role="tab" data-act="cpt-tab" data-id="${k}" aria-selected="${tab === k}">${l}</button>`).join("")}</div>`;
-    const pane = tab === "chat" ? chatHtml() : tab === "history" ? historyHtml() : `<section class="cpt3-ward">${SBCOMP.wardrobe()}</section>`;
-    return `<section class="cpt" aria-label="Companion">${head}${tabs}</div><div class="cpt-pane">${pane}</div></section>`;
+    const tabs = `<div class="cpt3-tabs" role="tablist" aria-label="Companion">${[["chat", "Chat"]].concat(me ? [["wardrobe", "Wardrobe"]] : []).map(([k, l]) => `<button type="button" role="tab" data-act="cpt-tab" data-id="${k}" aria-selected="${tab === k}">${l}</button>`).join("")}</div>`;
+    const pane = tab === "chat" ? chatHtml() : `<section class="cpt3-ward">${SBCOMP.wardrobe()}</section>`;
+    const histBtn = me && tab === "chat" ? `<button type="button" class="icon-btn cpt-histbtn" data-act="cpt-side" aria-label="Chat history" aria-expanded="${!!T.side}" title="Chat history">${H_ICON}</button>` : "";
+    return `<section class="cpt" aria-label="Companion">${head}${tabs}${histBtn}</div><div class="cpt-pane${tab === "chat" ? " cpt-chat" : ""}">${pane}</div></section>`;
   }
   VIEWS.companion = view;
 
@@ -88546,10 +88561,12 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (typeof e4bWarm === "function") try { e4bWarm(); } catch (e) {}
     const log = $("#cptLog");
     if (!log || T.tab !== "chat") { render(); return; }
-    log.innerHTML = logHtml(); say();
+    log.innerHTML = logHtml(); say(); drawSide();
     const go = $("#cptGo"); if (go) go.disabled = !aiOk() || !!T.busy;
     toLatest(log); requestAnimationFrame(() => { if (log.isConnected) toLatest(log); });
   }
+  function drawSide(){ const l = $("#cptSideList"); if (!l) return; const sig = rd().map(c => c.id + c.title).join("|") + "#" + T.id; if (sig === T.sideSig && l.innerHTML) return; T.sideSig = sig; l.innerHTML = histItems(); findChats(); }
+  function findChats(){ const f = $("#cptFind"), q = f ? f.value.trim().toLowerCase() : ""; document.querySelectorAll("#cptSideList .cpt-h").forEach(li => { li.hidden = !!q && !li.dataset.q.includes(q); }); }
   // Screen readers hear only the newest reply (the chat log itself is redrawn whole, so it can't be a live region)
   function say(){
     const el = $("#cptSay"), c = rd().find(x => x.id === T.id), m = c && c.msgs[c.msgs.length - 1];
@@ -88582,12 +88599,17 @@ You can also DO things in Studyboard, but only when the student asks or what the
       log.addEventListener("scroll", keep, {passive: true});
     }
     const cin = $("#cptIn"); if (cin && cin.value) cptGrow(cin);
+    // the chat history beside the chat: its search, and Escape closes it where it slides in (phones and tablets)
+    const fd = $("#cptFind"); if (fd) fd.addEventListener("input", findChats);
+    const sd = $("#cptSide"); if (sd) { T.sideSig = null; sd.addEventListener("keydown", e => { if (e.key === "Escape" && T.side && getComputedStyle(sd).position === "fixed") { e.stopPropagation(); T.side = false; sd.classList.remove("open"); const b = document.querySelector('[data-act="cpt-side"]'); if (b) { b.setAttribute("aria-expanded", "false"); b.focus(); } } }); }
   });
 
   /* Actions */
   hook("act", (act, el, id) => {
     switch (act) {
-      case "cpt-tab": T.tab = id; render(); return true;
+      case "cpt-tab": T.tab = id; T.side = false; render(); return true;
+      case "cpt-side": T.side = !T.side; { const sd = $("#cptSide"); if (!sd) { render(); return true; } sd.classList.toggle("open", T.side); document.querySelectorAll('[data-act="cpt-side"]').forEach(b => b.setAttribute("aria-expanded", T.side)); if (T.side) setTimeout(() => { const b = sd.querySelector(".cpt-side-new"); if (b && getComputedStyle(sd).position === "fixed") b.focus(); }, 60); } return true;
+      case "cpt-side-x": T.side = false; { const sd = $("#cptSide"); if (sd) sd.classList.remove("open"); document.querySelectorAll('[data-act="cpt-side"]').forEach(b => b.setAttribute("aria-expanded", "false")); } return true;
       case "cpt-attach": { const f = $("#cptFile"); if (f) f.click(); return true; }
       case "cpt-att-rm": T.att.splice(Number(id), 1); drawAtt(); return true;
       case "cpt-do": runAction(el); return true;
@@ -88610,8 +88632,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
       }
       case "cpt-open-deck": ui.tab = "flashcards"; ui.fc = null; ui.deckId = id; render(); window.scrollTo(0, 0); return true;
       case "cpt-ask": T.tab = "chat"; if (ui.tab === "companion") ask(el.dataset.q); return true;
-      case "cpt-new": T.id = null; T.draft = ""; T.tab = "chat"; render(); setTimeout(() => { const i = $("#cptIn"); if (i) i.focus(); }, 30); return true;
-      case "cpt-open": T.id = id; T.tab = "chat"; render(); return true;
+      case "cpt-new": T.id = null; T.draft = ""; T.tab = "chat"; T.side = false; render(); setTimeout(() => { const i = $("#cptIn"); if (i) i.focus(); }, 30); return true;
+      case "cpt-open": T.id = id; T.tab = "chat"; T.side = false; render(); return true;
       case "cpt-del": { const gone = rd().find(c => c.id === id); if (gone) idbDel(gone.msgs.filter(m => m.files).map(m => String(m.at))); const a = rd().filter(c => c.id !== id); wr(a); if (T.id === id) T.id = null; render(); return true; }
       case "cpt-clear": askBox({title: "Delete All Chats?", text: "All your chats with your companion are deleted. This can't be undone.", yes: "Delete All", danger: true}).then(yes => { if (!yes) return; idbKeys().then(ks => ks && ks.length && idbDel(ks)); wr([]); T.id = null; render(); }); return true;
       case "cpt-note": {
@@ -88643,7 +88665,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   window.SBCOMPTAB = {intent: (q, att) => intentAct(q, (() => { try { return ui.tab === "companion" || T.busy ? rd().find(x => x.id === T.id) || null : null; } catch (e) { return null; } })(), att || []), self: q => { try { return selfAnswer(q); } catch (e) { return ""; } }, open: q => { try { if (window.SBSEARCH && SBSEARCH.warm) SBSEARCH.warm(); } catch (e) {} ui.tab = "companion"; ui.courseId = null; T.tab = "chat"; render(); window.scrollTo(0, 0); if (q) ask(q); }, chats: rd};
 
   const st = document.createElement("style");
-  st.textContent = `.cpt{display:grid;gap:12px;max-width:860px;margin:0 auto}
+  st.textContent = `.cpt{display:grid;gap:12px}
 .cpt-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .cpt-face{flex:none;width:104px;height:104px;display:grid;place-items:center}
 .cpt-id{flex:1 1 220px;min-width:0;display:grid;gap:3px}
@@ -88696,10 +88718,52 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-err{display:grid;gap:8px;font-size:.92rem}
 .cpt-err.cpt-banner{padding:10px 12px;border:1px solid color-mix(in srgb,var(--late) 45%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--late) 9%,var(--surface))}
 .cpt-err.cpt-banner .btn{justify-self:start}
-.cpt-hist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.cpt-h{display:flex;align-items:stretch;gap:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:2px 6px 2px 0}
-.cpt-hmain{flex:1;min-width:0;border:0;background:none;color:var(--ink);text-align:left;display:grid;gap:2px;padding:10px 12px;cursor:pointer}
-.cpt-hmain b{font:700 .95rem var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpt-main{display:grid;gap:10px;min-width:0}
+/* Chat history (sideHtml): on a computer, a column on the right as tall as the chat; on phones and tablets it slides in from the right */
+.cpt-side-in{display:flex;flex-direction:column;gap:4px;min-height:0}
+.cpt-side-top{display:flex;align-items:center;gap:6px}
+.cpt-side-new{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:42px;padding:6px 8px;border:0;border-radius:12px;background:none;color:var(--ink);font:700 .95rem var(--display);text-align:left;cursor:pointer}
+.cpt-side-new svg{flex:none;width:28px;height:28px;padding:5px;border-radius:50%;background:var(--accent);color:var(--accent-ink,#fff)}
+@media (hover:hover){.cpt-side-new:hover{background:var(--soft)}}
+.cpt-side-find{display:flex;align-items:center;gap:8px;margin:2px 0 4px;padding:0 10px;min-height:38px;border:1px solid var(--line);border-radius:10px;color:var(--muted);background:color-mix(in srgb,var(--soft) 60%,transparent)}
+.cpt-side-find input{flex:1;min-width:0;border:0!important;background:none!important;box-shadow:none!important;padding:6px 0!important;min-height:0!important;color:var(--ink);font-size:.9rem;outline:none}
+.cpt-side-find:focus-within{border-color:var(--accent)}
+.cpt-side-h{padding:8px 10px 4px;font:700 .72rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cpt-side-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.cpt-side-none{margin:0;padding:4px 10px}
+.cpt-hist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
+.cpt-h{position:relative;display:flex;align-items:center;border-radius:10px}
+.cpt-h[hidden]{display:none}
+@media (hover:hover){.cpt-h:hover{background:var(--soft)}}
+.cpt-h:focus-within{background:var(--soft)}
+.cpt-h.on{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.cpt-hmain{flex:1;min-width:0;min-height:36px;padding:7px 10px;border:0;background:none;color:var(--ink);text-align:left;font-size:.9rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.cpt-h.on .cpt-hmain{font-weight:700}
+.cpt-hdel{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;opacity:0;pointer-events:none}
+.cpt-hdel svg{width:14px;height:14px}
+.cpt-hdel:hover{color:var(--late,#C62828);background:color-mix(in srgb,var(--late,#C62828) 10%,transparent)}
+.cpt-h:hover .cpt-hdel,.cpt-h:focus-within .cpt-hdel{opacity:1;pointer-events:auto}
+.cpt-h:hover .cpt-hmain,.cpt-h:focus-within .cpt-hmain{padding-right:38px}
+@media (hover:none){.cpt-hdel{opacity:.75;pointer-events:auto}.cpt-hmain{padding-right:38px}}
+.cpt-side-clear{align-self:flex-start;margin-top:4px;padding:6px 10px;font-size:.8rem;color:var(--muted)}
+.cpt-head{position:relative}
+.cpt-histbtn{position:absolute;right:12px;bottom:14px;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%;color:var(--ink)}
+@media (min-width:980px){
+  .cpt-pane.cpt-chat{grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:stretch}
+  .cpt-side{position:relative;min-height:340px}
+  .cpt-side-in{position:absolute;inset:0;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+  .cpt-histbtn,.cpt-histlink,.cpt-side-x,.cpt-side-bd{display:none!important}
+}
+@media (max-width:979px){
+  .cpt-main{display:contents}
+  .cpt-side{position:fixed;top:0;right:0;bottom:0;z-index:1000;width:min(86vw,340px);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);background:linear-gradient(var(--surface),var(--surface)),var(--paper,var(--bg,#fff));background-color:var(--bg,#fff);border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(0,0,0,.25);transform:translateX(105%);visibility:hidden;transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s linear .3s}
+  .cpt-side.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.32,.72,0,1)}
+  .cpt-side-in{flex:1 1 auto}
+  .cpt-side-bd{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .3s ease}
+  .cpt-pane:has(.cpt-side.open) .cpt-side-bd{opacity:1;pointer-events:auto}
+  .cpt-hmain{min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){.cpt-side,.cpt-side.open,.cpt-side-bd{transition:none}}
 .cpt-manage{display:grid;gap:10px}
 @media (max-width:600px){.cpt-head{padding:12px}.cpt-face{width:84px;height:84px}.cpt-q,.cpt-a{max-width:96%}.cpt-log{max-height:50vh}}`;
   document.head.appendChild(st);

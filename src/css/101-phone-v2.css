@@ -247,8 +247,8 @@
   html.ph-lock #view > .cpt{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin:0!important}
   html.ph-lock #view > .cpt > .cpt-head{flex:none}
   html.ph-lock #view .cpt-pane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-  html.ph-lock #view .cpt-pane > *{flex:none}
-  html.ph-lock #view .cpt-pane > .cpt-log{flex:1 1 auto;min-height:0!important;max-height:none!important;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  html.ph-lock #view .cpt-pane > *,html.ph-lock #view .cpt-pane > .cpt-main > *{flex:none}
+  html.ph-lock #view .cpt-pane > .cpt-log,html.ph-lock #view .cpt-pane > .cpt-main > .cpt-log{flex:1 1 auto;min-height:0!important;max-height:none!important;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   html.ph-lock #view .cpt-form{position:static!important}
   @media (max-height:700px){html.ph-lock #view .cpt-priv{display:none}}
   /* the starter questions always stack (the chat scrolls if there's no room) */

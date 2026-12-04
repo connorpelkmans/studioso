@@ -103,9 +103,8 @@ const stored = p => p.evaluate(() => JSON.parse(localStorage.getItem("coursework
       await p.click('[data-act="cpt-ask"]'); await p.waitForTimeout(1500);
       ok(/lab report/i.test(await p.textContent(".cpt-a")), "the companion answers in the chat");
       ok((await p.inputValue("#cptIn")) === "", "the question box is cleared after asking");
-      await act(p, "cpt-tab", "history");
-      ok((await p.locator(".cpt-h").count()) === 1, "the chat is kept under Chats");
-      ok((await p.$$eval(".cpt3-tabs [data-act=cpt-tab]", bs => bs.map(b => b.dataset.id).join())) === "chat,history,wardrobe", "the Companion tabs are Chat, History and Wardrobe");
+      ok((await p.locator(".cpt-side .cpt-h").count()) === 1, "the chat is kept in the chat history beside the chat");
+      ok((await p.$$eval(".cpt3-tabs [data-act=cpt-tab]", bs => bs.map(b => b.dataset.id).join())) === "chat,wardrobe", "the Companion tabs are Chat and Wardrobe (the history is beside the chat, not a tab)");
       await p.click(".cpt-head .cpt-dress"); await p.waitForTimeout(400);
       ok(await vis("#dlg[open] .cp-changebody .cp-tile") && await vis("#dlg[open] #cpName"), "Change opens the companion picker with the companions and the name");
       ok(await p.$eval("#cpName", i => i.maxLength) === 12, "a companion's name is at most 12 characters");
