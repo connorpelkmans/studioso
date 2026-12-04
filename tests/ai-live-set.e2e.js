@@ -115,6 +115,10 @@ function fakeChrome(opts){
     const counts = await p.evaluate(() => window.__counts), nq = await p.evaluate(() => document.querySelectorAll(".qzd-q").length);
     ok(nq >= 2 && new Set(counts.map(c => c[1]).filter(Boolean)).size >= 2, "questions appeared as parts finished: " + JSON.stringify(counts));
     await p.screenshot({path: path.join(SHOTS, "ai-live-quiz.png")});
+    // the free AI's note on what it made: a quiz says questions and quizzes, never cards or flashcards
+    const dr = await p.evaluate(() => ({quiz: document.createRange().createContextualFragment(window.__aiDraftHtml("quiz")).textContent, cards: document.createRange().createContextualFragment(window.__aiDraftHtml("cards")).textContent}));
+    ok(/Look this quiz over/.test(dr.quiz) && /some questions wrong/.test(dr.quiz) && /higher-quality quizzes/.test(dr.quiz) && !/cards?\b|flashcards/i.test(dr.quiz) && !/\d/.test(dr.quiz), "a quiz's free-AI note is about the quiz: " + dr.quiz);
+    ok(/some cards wrong/.test(dr.cards) && /higher-quality flashcards/.test(dr.cards), "and a deck's is about its cards: " + dr.cards);
     ok(!p.errs.length, "no page errors: " + p.errs.join(" | "));
     await R.ctx.close(); }
 
