@@ -47,16 +47,19 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
   a = await chat("How am I doing in my courses?");
   ok(/CHEM 211/.test(a) && !/^REVC 101 doesn't have/.test(a), "\"how am I doing in my courses\" covers them all: " + a);
   await p.evaluate(() => { window.__kq = []; const k = SBTRUTH.knowledge; SBTRUTH.knowledge = (q, o) => { window.__kq.push(q); return k(q, o); }; });
+  // (asked in detail on Studyboard AI Free, the device's model, it's said plainly that Pro does long explanations properly: what's
+  // checked is the question it was read as, src/js/98-truth.js hard)
+  const lastAsk = () => p.evaluate(() => { const u = window.__sbApp.ui.cpt, c = SBCOMPTAB.chats().find(x => x.id === u.id), m = c && c.msgs[c.msgs.length - 1]; return m ? m.ask || m.q : ""; });
   a = await chat("what is osmosis?"); a = await chat("be more detailed");
-  let kq = await p.evaluate(() => window.__kq);
-  ok(/detail/i.test(kq[1] || "") && /osmosis/i.test(kq[1] || ""), "\"be more detailed\" asks about the last question again, in detail: " + JSON.stringify(kq));
+  let kq = [await lastAsk()];
+  ok(/detail/i.test(kq[0] || "") && /osmosis/i.test(kq[0] || "") && /Studyboard AI Pro/.test(a), "\"be more detailed\" asks about the last question again, in detail (Pro, on Free): " + JSON.stringify(kq) + " " + a.slice(0, 80));
   for (const [say, want] of [["A more detailed explanation", /^Explain in detail: .*osmosis/i], ["Give the full long detailed version", /^Explain in detail: .*osmosis/i], ["can you make it way simpler", /^Explain simply: .*osmosis/i], ["bullet points please", /^Explain step by step: .*osmosis/i]]) {
-    const k0 = (await p.evaluate(() => window.__kq)).length; a = await chat(say); const kk = await p.evaluate(() => window.__kq);
-    ok(want.test(kk[k0] || ""), `"${say}" asks the last question again, that way (never looked up on its own): ` + JSON.stringify(kk[k0]));
+    const k0 = (await p.evaluate(() => window.__kq)).length; a = await chat(say); const kk = await p.evaluate(() => window.__kq), asked = /detail/i.test(say) ? await lastAsk() : kk[k0];
+    ok(want.test(asked || ""), `"${say}" asks the last question again, that way (never looked up on its own): ` + JSON.stringify(asked));
   }
   await p.evaluate(() => { window.__kq = []; }); a = await chat("what is osmosis?"); await chat("be more detailed");
   a = await chat("give me an example"); kq = await p.evaluate(() => window.__kq);
-  ok(/example/i.test(kq[2] || "") && /osmosis/i.test(kq[2] || ""), "\"give me an example\" too: " + kq[2]);
+  ok(/example/i.test(kq[kq.length - 1] || "") && /osmosis/i.test(kq[kq.length - 1] || ""), "\"give me an example\" too: " + kq[kq.length - 1]);
   a = await chat("mark lab 4 done, start a 10 min timer");
   const two = await p.evaluate(() => ({done: window.__sbSync.state.tasks.t1.status, pomo: JSON.parse(localStorage.getItem("studioso:pomo") || "{}")}));
   ok(two.done === "done" && two.pomo.running, "two things in one message are both done: " + a);

@@ -79370,6 +79370,7 @@ var COMP_ACC_MORE = K => {
     if (i.action === "exam") return !!(window.SBEXAM && SBEXAM.ideaValid(i.taskId));
     if (i.action === "focus") return !!(i.taskId && state.tasks[i.taskId] && state.tasks[i.taskId].status !== "done" && canDoNow(state.tasks[i.taskId]));
     if (i.action === "review") { try { return allDueCount() > 0; } catch (e) { return false; } }
+    if (i.action === "pro") return true;
     return false;
   }
   const IDEA_KEY = "studyboard:comp:idea";
@@ -79383,6 +79384,7 @@ var COMP_ACC_MORE = K => {
     else if (i.action === "prep") { try { SBPREP.runIdea(i.taskId); } catch (e) { console.warn("companion idea", e); } }
     else if (i.action === "exam") { try { SBEXAM.study(i.taskId); } catch (e) { console.warn("companion idea", e); } }
     else if (i.action === "focus") { try { openPomo(i.taskId); } catch (e) { console.warn("companion idea", e); } }
+    else if (i.action === "pro") { try { if (i.setup) aiSetupSheet(false); else PLAN.openSheet({work: "Studyboard AI Pro works through problems step by step and shows each step.", long: "Studyboard AI Pro writes full, detailed explanations from your own material."}[i.kind] || "Studyboard AI Pro handles questions that take several steps of reasoning."); } catch (e) { console.warn("companion idea", e); } }
     else if (i.action === "review") { try { startStudy(decksArr().filter(d => d.cards.some(cardDue)).map(d => d.id)); } catch (e) { ui.tab = "flashcards"; render(); } }
     if (act) { act.eyes("happy"); act.motion("hop"); later(() => act && act.eyes(mood === "doze" ? "sleepy" : "open"), 1200); }
   }
@@ -79392,7 +79394,7 @@ var COMP_ACC_MORE = K => {
     const i = bubbleIdea;
     if (b.dataset.cp === "ask") { openAsk(); return; }
     if (b.dataset.cp === "yes") runIdea(i);
-    else { try { if (i && i.action === "estimate") estMark(); else if (i && i.action === "crunch") SBCRUNCH.dismiss(i.week); else localStorage.setItem(IDEA_KEY, todayISO()); } catch (err) {} hideBubble(); if (act) { act.eyes("happy"); later(() => act && act.eyes("open"), 900); } }
+    else { try { if (i && i.action === "pro") {} else if (i && i.action === "estimate") estMark(); else if (i && i.action === "crunch") SBCRUNCH.dismiss(i.week); else localStorage.setItem(IDEA_KEY, todayISO()); } catch (err) {} hideBubble(); if (act) { act.eyes("happy"); later(() => act && act.eyes("open"), 900); } }
   }
 
   /* The AI layer (optional) */
@@ -79657,6 +79659,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         { const w = 1000 + Math.random() * 800 - (Date.now() - t0); if (w > 0 && !(window.__SB_TEST && !window.__SB_PACE)) await new Promise(r => setTimeout(r, w)); }
         const answer = cleanLine(res.answer, 650, BAD_ASK) || (res.changes.length ? "Here's the change. Check it, then tap Apply." : res.show.length ? "Here it is!" : "");
         if (!answer) return {why: ""};
+        // (too hard for Studyboard AI Free: the bubble's button goes to Pro, or to AI Settings when they have it)
+        if (res.pro) return {answer, idea: {action: "pro", setup: !!res.pro.setup, kind: res.pro.kind, yes: res.pro.setup ? "AI Settings" : "See Pro"}};
         return {answer, idea: null, go: res.changes.length || res.show.length ? shown => SBASSIST.act(res, {shown}) : null};
       } catch (e) { return {why: clip((e && e.message) || "I couldn't answer that just now. Try again in a bit?", 160)}; }
     }
@@ -82049,6 +82053,9 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
         return {answer: qe.map(c => c.field === "delete" ? `Deleted ${c.label}` : c.field === "status" && c.value === "done" ? `Nice work! I marked ${c.label} done` : `${c.label}: ${c.what.toLowerCase()} is now ${c.to}`).join(". ") + `. Say "undo" to take it back.`, show: qe[0].field !== "delete" && exists(qe[0].t) ? [{kind: "task", id: qe[0].t.id, label: qe[0].label}] : [], changes: [], local: true, edits: qe.map(c => ({field: c.field, value: c.value, label: c.label, kind: c.t && c.t.kind}))}; } }
       if (qe && qe.length) return {answer: qe.length === 1 && qe[0].field === "delete" ? `Delete ${qe[0].label}? Tap Review Change to confirm.` : `${qe[0].label}: ${qe.map(c => `${c.what.toLowerCase()} ${c.from ? c.from + " → " : ""}${c.to}`).join(", ")}. Tap Review Change to confirm.`, show: [], changes: qe, local: true};
     }
+    // a worked problem, several steps of reasoning or a long explanation on Studyboard AI Free: said plainly that Pro does it properly
+    if (dev && TR && TR.hard && !isRequest(q.replace(/^(\s*(?:please\s+)?(?:(?:can|could|would) (?:you|u)\s+)?)write\b/i, "$1explain")) && !appQ(q) && typeof PLAN !== "undefined" && PLAN && PLAN.paywall()) { const kind = (() => { try { return window.SBMATH && SBMATH.solve(q) ? "" : TR.hard(q); } catch (e) { return TR.hard(q); } })();
+      if (kind) { const has = typeof aiProUser === "function" && aiProUser(); return {answer: TR.hardReply(kind, has).replace(/\n\n[^]*$/, ""), show: [], changes: [], local: true, pro: {kind, setup: has}}; } }
     // a request the quick steps above didn't recognize, however it's worded: understood by the AI, done by the app (intentAct)
     // (the AI decides for anything but a plain question: what it is and what to do, however it's worded)
     if (!/^\s*(what|what's|whats|who|why|how|when|where|which|is|are|does|do|did)\b[^]*\?\s*$/i.test(q) && window.SBCOMPTAB && SBCOMPTAB.intent) {
@@ -84135,7 +84142,34 @@ window.SBTRUTH = (() => {
     if (/^\s*(please\s+)?((can|could|would|will) (you|u)\s+)?(add|move|make|create|start|stop|set|delete|remove|remind|schedule|plan|mark|rename|open|show me my|find my|quiz me|test me|generate|write me|draw|put|save|change|turn)\b/i.test(q)) return false;
     return true; };
 
-  return {norm, nonAnswer, knowledge, range, facts, followUp, afterThat, courseIn, steps, specifics, unsupported, web, webText, general, research, openAlex, wiktionary, courseNamed};
+  /* ---------- a question too hard for the free model on the device: said plainly, with Pro, instead of a weak answer ---------- */
+  // worked problems, several steps of reasoning, or a long, detailed explanation. A quick question, a definition, the planner,
+  // maths the app works out itself and app actions never count. o.math: a sum the app's own maths step couldn't do
+  const HARD_MINE = /\b(?:my|our|this week'?s?|today'?s?)\s+(?:grades?|marks?|gpa|tasks?|to-?dos?|schedule|week|day|calendar|classes|courses?|exams?|deadlines?|assignments?|homework|study time|focus|progress|streak|plan|essays?|papers?|reports?|projects?|labs?|readings?)\b|^\s*(?:please\s+)?(?:add|remind|schedule|put|move|mark|delete|remove|rename|set)\b/i;
+  const HARD_WORK = /\b(?:solve|calculate|compute|work out|find (?:the )?(?:value|derivative|integral|limit|area|volume|probability|roots?|slope|gradient|mass|velocity|speed|acceleration|force|energy|concentration|molarity|ph|equilibrium)|differentiate|integrate|simplify|factori[sz]e|evaluate)\b/i;
+  const HARD_PROOF = /\b(?:derive|derivation of|prove|proof (?:that|of)|show that)\b/i;
+  const HARD_REASON = /\b(?:compare and contrast|compare\b[^?.]{2,80}\b(?:and|with|to|against)\b|analy[sz]e|analysis of|critically|critique|to what extent|assess|justify|argue (?:for|against|that|whether)|pros and cons|advantages and disadvantages|strengths and weaknesses|implications of|what would happen if|walk me through|reason through)\b/i;
+  const HARD_LONG = /^\s*explain in detail:|\b(?:in (?:great |full |more |a lot of )?detail|in[- ]depth|thoroughly|detailed (?:explanation|answer|summary|overview|breakdown)|comprehensive|full explanation|everything (?:about|on)|essays?|(?:a|an|two|three|few) paragraphs?|long answer|\d{3,4}[- ]words?)\b/i;
+  function hard(q, o){
+    o = o || {};
+    const s = String(q || "").replace(STYLE_RE, m => /detail/i.test(m) ? "explain in detail: " : "");
+    if (!s.trim() || HARD_MINE.test(s)) return "";
+    if (o.math || HARD_PROOF.test(s) || (HARD_WORK.test(s) && (/\d/.test(s) || /\b(?:for|of) [a-z]\b|\b[a-z]\s*[=^]|\b[xyz]\b/i.test(s))) || /^\s*explain step by step:[^]*(?:\d|\b(?:solve|calculate|equation|problem)\b)/i.test(String(q || ""))) return "work";
+    if (HARD_REASON.test(s)) return "reason";
+    if (HARD_LONG.test(s) || /^\s*explain in detail:/i.test(s)) return "long";
+    if ((s.match(/\?/g) || []).length >= 3 || s.split(/\s+/).length > 60) return "reason";
+    return "";
+  }
+  // what to say instead (pro: they have Pro but chose Free on the device, so it's a switch in AI Settings, not a plan)
+  function hardReply(kind, pro){
+    const what = {work: "Worked problems like this need careful step-by-step working, and Studyboard AI Free on your device often gets a step wrong.",
+      reason: "This one takes several steps of reasoning, and Studyboard AI Free on your device can't do that reliably.",
+      long: "A full, detailed explanation is more than Studyboard AI Free on your device does well: it tends to repeat itself or get details wrong."}[kind] || "";
+    const pro2 = kind === "work" ? "works it through properly and shows each step" : kind === "long" ? "writes the full explanation properly, from your own material" : "works through it properly";
+    return `${what} So rather than give you a weak answer, I'll point you to Studyboard AI Pro, which ${pro2}.${pro ? " You have Pro, so switch to it in AI Settings." : ""}\n\nA shorter question on the same topic, like what something means, is one I can answer here.`;
+  }
+
+  return {norm, nonAnswer, knowledge, hard, hardReply, range, facts, followUp, afterThat, courseIn, steps, specifics, unsupported, web, webText, general, research, openAlex, wiktionary, courseNamed};
 })();
 /* Maths the app's own solver (98-math.js) can't work out ("I study 45 min a day for 2 weeks...", "phone at 20% charges 1% every 2 min"):
    the AI writes the working with every calculation as [[expression]], and the app puts in each value, so the numbers are exact
@@ -87175,6 +87209,12 @@ ANSWERING
       // (upd0: any change at all, edits too, not only new things; what the items say, not a time, which a test clock can hold still)
       const sig = () => { try { const s = JSON.stringify([state.tasks, state.events, state.decks, state.notes, state.courses]); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + ":" + h; } catch (e) { return String(state.updated); } };
       const ids0 = snapIds(), upd0 = sig();
+      // a worked problem, several steps of reasoning or a long, detailed explanation on Studyboard AI Free (on the device): said
+      // plainly that Pro does these properly, with a button to it, rather than a weak answer (only where Pro can be had)
+      if (!made && !quick && !planA && !mathR && !(last && last.a && last.a.math) && dev && !att.length && !ctl && !me0 && !(window.SBCARE && (SBCARE.distress(q) || (SBCARE.risk && SBCARE.risk(q)))) && TR && TR.hard && !ACTX(q2) && !(window.SBASSIST && SBASSIST.appQ && SBASSIST.appQ(q2))) { try {
+        const pw = typeof PLAN !== "undefined" && !!PLAN && PLAN.paywall(), kind = pw ? TR.hard(q2) : "";
+        if (kind) { const has = typeof aiProUser === "function" && aiProUser(); made = {answer: TR.hardReply(kind, has), sources: [], followUps: [], actions: [], pro: {kind, setup: has}, know: true}; }
+      } catch (e) { console.warn("hard question", e); } }
       // "no, I meant the psych midterm" right after a change: that change undone, and the same done to what they meant
       if (fix && last && last.a.did && /^(move_task|mark_done|mark_in_progress|mark_not_done|set_priority|delete_task|rename_task|task_course)$/.test(last.a.did.intent) && window.SBASSIST && SBASSIST.control) {
         try { SBASSIST.control("undo"); } catch (e) {}
@@ -87207,7 +87247,7 @@ ANSWERING
       // the last answer said another way ("shorter", "simpler", "as bullet points", "put it in a timeline", "in a table", "translate it to
       // spanish", "make it rhyme"): that answer rewritten, nothing looked up and nothing about the planner (round 6: "put it in a timeline"
       // showed the class schedule, "translate ... to spanish" today's plan, "shorter" and "simpler" a Wikipedia paragraph)
-      if (!made && last && last.a && String(last.a.answer || "").length > 60 && !last.a.cardsMade && !att.length && !ctl && typeof aiCall === "function") {
+      if (!made && last && last.a && String(last.a.answer || "").length > 60 && !last.a.cardsMade && !last.a.pro && !/^\s*I (?:couldn't|could not|can't) find\b/i.test(String(last.a.answer)) && !att.length && !ctl && typeof aiCall === "function") {
         const RW = /^\s*(?:(?:can you|could you|please|pls|now|ok(?:ay)?|and|ok now)\s+)*(?:make it |put it |say it |write it |turn it into |do it |give it to me |explain it )?(?:(shorter|briefer|more concise|in (?:one|1|two|2|three|3) (?:sentences?|lines?|words?)|simpler|easier|in simple(?:r)? (?:terms|words)|like i'?m (?:\d+|five|a kid)|eli5|(?:as |in )?(?:bullet ?points?|bullets|a list|a table|a timeline|a chart|steps|numbered steps|an outline)|(?:into |in )?(?:a )?(?:rhyme|poem|song|rap|haiku|story)|(?:in|into|to) (spanish|french|german|italian|portuguese|chinese|mandarin|japanese|korean|arabic|hindi|tagalog|vietnamese|russian|english)|translate(?: it| that| this)?(?: to| into)? (spanish|french|german|italian|portuguese|chinese|mandarin|japanese|korean|arabic|hindi|tagalog|vietnamese|russian|english)))\s*(?:please|pls)?\s*[.!?]*$/i;
         const m0 = RW.exec(q) || (/^\s*translate\b/i.test(q) && /\b(spanish|french|german|italian|portuguese|chinese|mandarin|japanese|korean|arabic|hindi|tagalog|vietnamese|russian)\b/i.exec(q) ? [q, q] : null);
         if (m0) { const how = String(m0[1] || q).toLowerCase(), prevA = String(last.a.answer).replace(/\n*Looked at \d+ things?[\s\S]*$/, "").slice(0, 3000);
@@ -87724,6 +87764,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const fix = /^(key|nokey|no-consent)$/.test(m.errCode || "");
     return `<div class="${fix ? "cpt-err cpt-banner" : "cpt-err"}" role="alert"><p style="margin:0">${esc(m.err)}</p>${aiDetailHtml({detail: m.errDetail})}${fix ? `<button type="button" class="btn small primary" data-act="ai-setup">Open AI Settings</button>` : ""}</div>`;
   }
+  const PRO_WHY = {work: "Studyboard AI Pro works through problems step by step and shows each step.", reason: "Studyboard AI Pro handles questions that take several steps of reasoning.", long: "Studyboard AI Pro writes full, detailed explanations from your own material."};
   function msgHtml(m){
     const me = info() || {};
     const acts = m.a && m.a.actions && m.a.actions.length ? `<div class="cpt-actions">${m.a.actions.map((a, i) => `<div class="cpt-action"><span class="cpt-action-t">${esc(a.label)}</span>${a.done ? `<span class="mini cpt-done">${esc(a.done)}</span>` : `<button type="button" class="btn small primary" data-act="cpt-do" data-m="${esc(String(m.at))}" data-i="${i}">${ACT_BTN[a.type] || "Make It"}</button>`}${a.deckId && state.decks[a.deckId] ? `<button type="button" class="btn small" data-act="cpt-open-deck" data-id="${esc(a.deckId)}">Open Deck</button>` : ""}</div>`).join("")}</div>` : "";
@@ -87731,10 +87772,11 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const adds = m.a && m.a.changes && m.a.changes.length && m.a.changes.every(x => x.t && x.t.kind === "newtask");
     const chg = m.a && m.a.changes && m.a.changes.length ? `<div class="cpt-actions">${adds ? m.a.changes.map(x => `<div class="cpt-action"><span class="cpt-action-t">${esc(x.label)}${x.to ? `<span class="mini cpt-action-d"> · ${esc(x.to)}</span>` : ""}</span></div>`).join("") + `<div class="cpt-action">${m.a.changesDone ? `<span class="mini cpt-done">${esc(m.a.changesDone)}</span>` : `<button type="button" class="btn small primary" data-act="cpt-change" data-m="${esc(String(m.at))}">Add ${m.a.changes.length === 1 ? "Task" : m.a.changes.length + " Tasks"}</button>`}</div>`
       : `<div class="cpt-action"><span class="cpt-action-t">${m.a.changes.length === 1 ? esc(`${m.a.changes[0].what}: ${m.a.changes[0].label}`) : `${m.a.changes.length} changes`}</span>${m.a.changesDone ? `<span class="mini cpt-done">${esc(m.a.changesDone)}</span>` : `<button type="button" class="btn small primary" data-act="cpt-change" data-m="${esc(String(m.at))}">Review ${m.a.changes.length === 1 ? "Change" : "Changes"}</button>`}</div>`}</div>` : "";
+    const proBtn = m.a && m.a.pro ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Studyboard AI Pro</span>${m.a.pro.setup ? `<button type="button" class="btn small primary" data-act="ai-setup">Open AI Settings</button>` : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(PRO_WHY[m.a.pro.kind] || PRO_WHY.reason)}">See Pro</button>`}</div></div>` : "";
     const mapBtn = m.a && m.a.mapOpen ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Concept map ready</span><button type="button" class="btn small primary" data-act="cpt-open-map" data-m="${esc(String(m.at))}">${esc(m.a.mapOpen.label || "Open Map")}</button></div></div>` : "";
     return `<div class="cpt-q">${esc(m.q)}${m.files && m.files.length ? `<div class="cpt-qf">${m.files.map(f => `<span>${esc(f)}</span>`).join("")}</div>` : ""}</div>
       <div class="cpt-a">${m.err ? errHtml(m) : `${miniMd(m.a.answer)}
-        ${(srcU => srcU.length ? `<details class="cpt-srcd"><summary>Looked at ${srcU.length} ${srcU.length === 1 ? "thing" : "things"}</summary><div class="cpt-src">${srcU.map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div></details>` : "")(uniqSrc(m.a.sources))}${found}${chg}${mapBtn}${acts}`}
+        ${(srcU => srcU.length ? `<details class="cpt-srcd"><summary>Looked at ${srcU.length} ${srcU.length === 1 ? "thing" : "things"}</summary><div class="cpt-src">${srcU.map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div></details>` : "")(uniqSrc(m.a.sources))}${found}${chg}${mapBtn}${proBtn}${acts}`}
         ${m.a && !m.err ? `<div class="cpt-acts"><button type="button" class="link-btn" data-act="cpt-note" data-id="${esc(String(m.at))}">Save This Reply</button><button type="button" class="link-btn" data-ai-report="companion-chat" data-ai-text="${esc(String(m.a.answer || "").slice(0, 1400))}">Report Response</button></div>` : ""}</div>`;
   }
   function logHtml(){

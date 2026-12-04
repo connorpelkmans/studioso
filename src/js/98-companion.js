@@ -2149,6 +2149,7 @@
     if (i.action === "exam") return !!(window.SBEXAM && SBEXAM.ideaValid(i.taskId));
     if (i.action === "focus") return !!(i.taskId && state.tasks[i.taskId] && state.tasks[i.taskId].status !== "done" && canDoNow(state.tasks[i.taskId]));
     if (i.action === "review") { try { return allDueCount() > 0; } catch (e) { return false; } }
+    if (i.action === "pro") return true;
     return false;
   }
   const IDEA_KEY = "studyboard:comp:idea";
@@ -2162,6 +2163,7 @@
     else if (i.action === "prep") { try { SBPREP.runIdea(i.taskId); } catch (e) { console.warn("companion idea", e); } }
     else if (i.action === "exam") { try { SBEXAM.study(i.taskId); } catch (e) { console.warn("companion idea", e); } }
     else if (i.action === "focus") { try { openPomo(i.taskId); } catch (e) { console.warn("companion idea", e); } }
+    else if (i.action === "pro") { try { if (i.setup) aiSetupSheet(false); else PLAN.openSheet({work: "Studyboard AI Pro works through problems step by step and shows each step.", long: "Studyboard AI Pro writes full, detailed explanations from your own material."}[i.kind] || "Studyboard AI Pro handles questions that take several steps of reasoning."); } catch (e) { console.warn("companion idea", e); } }
     else if (i.action === "review") { try { startStudy(decksArr().filter(d => d.cards.some(cardDue)).map(d => d.id)); } catch (e) { ui.tab = "flashcards"; render(); } }
     if (act) { act.eyes("happy"); act.motion("hop"); later(() => act && act.eyes(mood === "doze" ? "sleepy" : "open"), 1200); }
   }
@@ -2171,7 +2173,7 @@
     const i = bubbleIdea;
     if (b.dataset.cp === "ask") { openAsk(); return; }
     if (b.dataset.cp === "yes") runIdea(i);
-    else { try { if (i && i.action === "estimate") estMark(); else if (i && i.action === "crunch") SBCRUNCH.dismiss(i.week); else localStorage.setItem(IDEA_KEY, todayISO()); } catch (err) {} hideBubble(); if (act) { act.eyes("happy"); later(() => act && act.eyes("open"), 900); } }
+    else { try { if (i && i.action === "pro") {} else if (i && i.action === "estimate") estMark(); else if (i && i.action === "crunch") SBCRUNCH.dismiss(i.week); else localStorage.setItem(IDEA_KEY, todayISO()); } catch (err) {} hideBubble(); if (act) { act.eyes("happy"); later(() => act && act.eyes("open"), 900); } }
   }
 
   /* The AI layer (optional) */
@@ -2436,6 +2438,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         { const w = 1000 + Math.random() * 800 - (Date.now() - t0); if (w > 0 && !(window.__SB_TEST && !window.__SB_PACE)) await new Promise(r => setTimeout(r, w)); }
         const answer = cleanLine(res.answer, 650, BAD_ASK) || (res.changes.length ? "Here's the change. Check it, then tap Apply." : res.show.length ? "Here it is!" : "");
         if (!answer) return {why: ""};
+        // (too hard for Studyboard AI Free: the bubble's button goes to Pro, or to AI Settings when they have it)
+        if (res.pro) return {answer, idea: {action: "pro", setup: !!res.pro.setup, kind: res.pro.kind, yes: res.pro.setup ? "AI Settings" : "See Pro"}};
         return {answer, idea: null, go: res.changes.length || res.show.length ? shown => SBASSIST.act(res, {shown}) : null};
       } catch (e) { return {why: clip((e && e.message) || "I couldn't answer that just now. Try again in a bit?", 160)}; }
     }

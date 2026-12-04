@@ -628,5 +628,32 @@ window.SBTRUTH = (() => {
     if (/^\s*(please\s+)?((can|could|would|will) (you|u)\s+)?(add|move|make|create|start|stop|set|delete|remove|remind|schedule|plan|mark|rename|open|show me my|find my|quiz me|test me|generate|write me|draw|put|save|change|turn)\b/i.test(q)) return false;
     return true; };
 
-  return {norm, nonAnswer, knowledge, range, facts, followUp, afterThat, courseIn, steps, specifics, unsupported, web, webText, general, research, openAlex, wiktionary, courseNamed};
+  /* ---------- a question too hard for the free model on the device: said plainly, with Pro, instead of a weak answer ---------- */
+  // worked problems, several steps of reasoning, or a long, detailed explanation. A quick question, a definition, the planner,
+  // maths the app works out itself and app actions never count. o.math: a sum the app's own maths step couldn't do
+  const HARD_MINE = /\b(?:my|our|this week'?s?|today'?s?)\s+(?:grades?|marks?|gpa|tasks?|to-?dos?|schedule|week|day|calendar|classes|courses?|exams?|deadlines?|assignments?|homework|study time|focus|progress|streak|plan|essays?|papers?|reports?|projects?|labs?|readings?)\b|^\s*(?:please\s+)?(?:add|remind|schedule|put|move|mark|delete|remove|rename|set)\b/i;
+  const HARD_WORK = /\b(?:solve|calculate|compute|work out|find (?:the )?(?:value|derivative|integral|limit|area|volume|probability|roots?|slope|gradient|mass|velocity|speed|acceleration|force|energy|concentration|molarity|ph|equilibrium)|differentiate|integrate|simplify|factori[sz]e|evaluate)\b/i;
+  const HARD_PROOF = /\b(?:derive|derivation of|prove|proof (?:that|of)|show that)\b/i;
+  const HARD_REASON = /\b(?:compare and contrast|compare\b[^?.]{2,80}\b(?:and|with|to|against)\b|analy[sz]e|analysis of|critically|critique|to what extent|assess|justify|argue (?:for|against|that|whether)|pros and cons|advantages and disadvantages|strengths and weaknesses|implications of|what would happen if|walk me through|reason through)\b/i;
+  const HARD_LONG = /^\s*explain in detail:|\b(?:in (?:great |full |more |a lot of )?detail|in[- ]depth|thoroughly|detailed (?:explanation|answer|summary|overview|breakdown)|comprehensive|full explanation|everything (?:about|on)|essays?|(?:a|an|two|three|few) paragraphs?|long answer|\d{3,4}[- ]words?)\b/i;
+  function hard(q, o){
+    o = o || {};
+    const s = String(q || "").replace(STYLE_RE, m => /detail/i.test(m) ? "explain in detail: " : "");
+    if (!s.trim() || HARD_MINE.test(s)) return "";
+    if (o.math || HARD_PROOF.test(s) || (HARD_WORK.test(s) && (/\d/.test(s) || /\b(?:for|of) [a-z]\b|\b[a-z]\s*[=^]|\b[xyz]\b/i.test(s))) || /^\s*explain step by step:[^]*(?:\d|\b(?:solve|calculate|equation|problem)\b)/i.test(String(q || ""))) return "work";
+    if (HARD_REASON.test(s)) return "reason";
+    if (HARD_LONG.test(s) || /^\s*explain in detail:/i.test(s)) return "long";
+    if ((s.match(/\?/g) || []).length >= 3 || s.split(/\s+/).length > 60) return "reason";
+    return "";
+  }
+  // what to say instead (pro: they have Pro but chose Free on the device, so it's a switch in AI Settings, not a plan)
+  function hardReply(kind, pro){
+    const what = {work: "Worked problems like this need careful step-by-step working, and Studyboard AI Free on your device often gets a step wrong.",
+      reason: "This one takes several steps of reasoning, and Studyboard AI Free on your device can't do that reliably.",
+      long: "A full, detailed explanation is more than Studyboard AI Free on your device does well: it tends to repeat itself or get details wrong."}[kind] || "";
+    const pro2 = kind === "work" ? "works it through properly and shows each step" : kind === "long" ? "writes the full explanation properly, from your own material" : "works through it properly";
+    return `${what} So rather than give you a weak answer, I'll point you to Studyboard AI Pro, which ${pro2}.${pro ? " You have Pro, so switch to it in AI Settings." : ""}\n\nA shorter question on the same topic, like what something means, is one I can answer here.`;
+  }
+
+  return {norm, nonAnswer, knowledge, hard, hardReply, range, facts, followUp, afterThat, courseIn, steps, specifics, unsupported, web, webText, general, research, openAlex, wiktionary, courseNamed};
 })();
