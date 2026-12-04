@@ -74,6 +74,13 @@ let checks = 0; const ok = (c, m) => { checks++; assert(c, m); };
     await page.screenshot({path: shots + "/rm-snooze.png"});
     await page.click('dialog[open] [data-snz="0"]'); await page.waitForTimeout(400);
     ok(await page.evaluate(() => JSON.parse(localStorage.getItem("studyboard:remSnooze") || "[]").some(s => s.taskId === "t1" && s.at > Date.now() + 9 * 60000 && s.at < Date.now() + 11 * 60000)), "10 Minutes snoozes for 10 minutes");
+    // An event reminder shown in the app has a ✕ to dismiss it, at the top right beside the message
+    await page.evaluate(() => window.studyboardReminders.show({id: "r:ev:x", title: "Intramural Volleyball", body: "Starts at 7:00 PM · Personal · Rec Centre", taskId: ""}, true));
+    await page.waitForSelector("#toast.show #toastX:not([hidden])");
+    const tx = await page.evaluate(() => { const x = document.getElementById("toastX").getBoundingClientRect(), m = document.getElementById("toastMsg").getBoundingClientRect(), s = document.getElementById("toastExtra2") || document.getElementById("toastExtra"); const b = s.getBoundingClientRect(); return {xTop: x.top < m.bottom, below: b.top >= m.bottom - 1}; });
+    ok(tx.xTop && tx.below, "an event reminder has a ✕ beside its message, with Snooze under them: " + JSON.stringify(tx));
+    await page.click("#toastX"); await page.waitForTimeout(400);
+    ok(!(await page.evaluate(() => document.getElementById("toast").classList.contains("show"))), "the ✕ dismisses the reminder");
     ok(errs.length === 0, "no page errors: " + errs.join(" | "));
     await ctx.close();
   } finally { await browser.close(); }

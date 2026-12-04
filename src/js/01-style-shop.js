@@ -2012,7 +2012,19 @@ const STYLE_ACTS = {
       const e = glide && opening && document.querySelector(".env:not(.closed)");
       if (e) e.animate([{translate: "0 48px", opacity: 0}, {translate: "0 0", opacity: 1}], {duration: 360, easing: ease});
     };
-    if (glide && !opening) { env.animate([{translate: "0 0", opacity: 1}, {translate: "0 48px", opacity: 0}], {duration: 220, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards"}).finished.then(flip, flip); return; }
+    // Closing: the Stickers button is drawn straight away and a copy of the drawer sinks away over it (waiting for the drawer to
+    // finish before drawing the button left a gap with neither on a slower phone)
+    if (glide && !opening) {
+      const r0 = env.getBoundingClientRect(), ghost = env.cloneNode(true);
+      ghost.classList.add("env-ghost"); ghost.setAttribute("aria-hidden", "true"); ghost.inert = true;
+      ghost.style.cssText += `;position:fixed;left:${r0.left}px;top:${r0.top}px;width:${r0.width}px;height:${r0.height}px;right:auto;bottom:auto;margin:0;max-height:none;pointer-events:none;z-index:46`;
+      const bs = env.querySelector(".env-body"), gb = ghost.querySelector(".env-body");
+      document.body.appendChild(ghost); if (bs && gb) gb.scrollTop = bs.scrollTop;
+      flip();
+      const gone = () => ghost.remove();
+      ghost.animate([{translate: "0 0", opacity: 1}, {translate: "0 48px", opacity: 0}], {duration: 220, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards"}).finished.then(gone, gone);
+      return;
+    }
     flip();
   }
 };

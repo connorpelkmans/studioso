@@ -1,0 +1,53 @@
+// node tests/shop-redraw.e2e.js (Playwright + Chromium): picking things in the Style Shop updates the page in place: previews that
+// stay the same aren't made again (they'd blank and flicker) and the page doesn't jump; a sticker pack you have opens a look at its stickers
+const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
+const {chromium, executablePath} = require("./pw");
+const root = path.join(__dirname, "..");
+const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2"};
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, "http://x").pathname); if (p === "/") p = "/index.html";
+  const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; }
+  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(res);
+});
+let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
+(async () => {
+  await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/index.html";
+  const browser = await chromium.launch({executablePath});
+  try {
+    const ctx = await browser.newContext({serviceWorkers: "block", viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+    await ctx.addInitScript(() => { window.__SB_TEST = true; try { localStorage.setItem("studyboard:paywall-test", "1"); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); } catch (e) {} });
+    const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
+    await page.goto(base); await page.waitForFunction(() => window.__sbApp, null, {timeout: 40000}); await page.waitForTimeout(800);
+    const act = (a, d) => page.evaluate(([a, d]) => { const b = document.createElement("button"); b.dataset.act = a; Object.assign(b.dataset, d || {}); b.hidden = true; document.body.appendChild(b); b.click(); b.hidden = true; }, [a, d]);
+    await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+    await act("shop"); await page.waitForSelector("#dlg .sbh-row-h");
+    const watch = () => page.evaluate(() => { window.__rm = 0; window.__mo = new MutationObserver(ms => ms.forEach(m => m.removedNodes.forEach(x => { if (x.nodeType === 1 && (x.matches(".skin-prev, img") || x.querySelector(".skin-prev, img"))) window.__rm++; }))); window.__mo.observe(document.querySelector("#dlg"), {childList: true, subtree: true}); });
+    const removed = () => page.evaluate(() => { window.__mo.disconnect(); return window.__rm; });
+    const body = () => page.evaluate(() => document.querySelector("#dlg .sheet-body").scrollTop);
+
+    // Build Your Look
+    await act("sbh-go", {id: "look"}); await page.waitForSelector(".sbh-slot-h"); await page.waitForTimeout(500);
+    await watch(); await page.click('[data-act="sbh-slot"][data-id="card"]'); await page.waitForTimeout(250);
+    ok(await removed() === 0, "Build Your Look: opening a piece's choices makes no preview again");
+    await watch(); await (await page.$$('.sbh-opt[data-slot="card"]'))[3].click(); await page.waitForTimeout(250);
+    ok(await removed() === 0, "Build Your Look: picking a flashcard style makes no preview again");
+    ok(await page.evaluate(() => document.querySelector("#dlg .sheet-body").classList.contains("sbh-body") && document.querySelector("#dlg .sheet-body").dataset.sbh === "look"), "the page keeps its own settings while it's updated");
+
+    // Yours: using a theme keeps the page where it was
+    await act("sbh-go", {id: "yours"}); await page.waitForSelector(".sbh-now", {state: "attached"}); await page.waitForTimeout(500);
+    const ys = await page.$$(".sbh-tile.sbh-k-skin"); await ys[2].scrollIntoViewIfNeeded(); await page.waitForTimeout(100);
+    const y0 = await body(); await watch(); await ys[2].click(); await page.waitForTimeout(400);
+    const rm = await removed(), y1 = await body();
+    ok(Math.abs(y1 - y0) < 3, `Yours: using a theme keeps the page where it was (${y0} to ${y1})`);
+    ok(rm <= 6, "Yours: only the previews that changed are made again: " + rm);
+
+    // Stickers: a pack you have shows its stickers
+    const st = await page.$(".sbh-tile.sbh-k-sticker"); await st.scrollIntoViewIfNeeded();
+    await watch(); await st.click(); await page.waitForSelector(".sbh-stkpeek"); await page.waitForTimeout(300);
+    ok(await page.locator(".sbh-stkpeek-c").count() >= 4 && await removed() === 0, "a sticker pack you have opens a look at its stickers, without the page flickering");
+    await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+    ok(await page.locator(".sbh-stkpeek").count() === 0 && await page.evaluate(() => document.querySelector("#dlg").open), "Escape closes the sticker look, not the shop");
+    ok(!errs.length, "no page errors " + errs.join(" | "));
+  } finally { await browser.close(); server.close(); }
+  console.log(`shop-redraw.e2e.js: ${n} checks passed`);
+})().catch(e => { console.error(e); process.exit(1); });

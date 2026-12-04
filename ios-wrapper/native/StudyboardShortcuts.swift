@@ -36,7 +36,6 @@ struct StudyboardShortcuts: AppShortcutsProvider {
             phrases: [
                 "When is \(\.$assignment) due in \(.applicationName)",
                 "When's my \(\.$assignment) due in \(.applicationName)",
-                "Ask \(.applicationName) when something is due",
                 "When is an assignment due in \(.applicationName)"
             ],
             shortTitle: "When Is It Due",
@@ -47,21 +46,24 @@ struct StudyboardShortcuts: AppShortcutsProvider {
             phrases: [
                 "What's my grade in \(\.$course) in \(.applicationName)",
                 "What's my \(\.$course) grade in \(.applicationName)",
-                "Ask \(.applicationName) for my grade",
                 "What are my grades in \(.applicationName)"
             ],
             shortTitle: "Course Grade",
             systemImageName: "graduationcap"
         )
+        // An open question, answered by Apple Intelligence on the phone (StudyboardAskAI.swift). A question can't be part of a
+        // phrase (only entities and choices can), so Siri asks for it: "What do you want to know?". Without Apple Intelligence it
+        // says so. (In place of Assignment Grade's phrases, which this answers too; that intent is still in the Shortcuts app.)
         AppShortcut(
-            intent: AssignmentGradeIntent(),
+            intent: AskStudyboardIntent(),
             phrases: [
-                "What did I get on \(\.$assignment) in \(.applicationName)",
-                "What's my mark on \(\.$assignment) in \(.applicationName)",
-                "Ask \(.applicationName) what I got on an assignment"
+                "Ask \(.applicationName)",
+                "Ask \(.applicationName) a question",
+                "I have a question for \(.applicationName)",
+                "Help me with my schoolwork in \(.applicationName)"
             ],
-            shortTitle: "Assignment Grade",
-            systemImageName: "checkmark.seal"
+            shortTitle: "Ask Studyboard",
+            systemImageName: "bubble.left.and.text.bubble.right"
         )
         AppShortcut(
             intent: ClassTimeIntent(),
@@ -71,9 +73,15 @@ struct StudyboardShortcuts: AppShortcutsProvider {
                 "Where is \(\.$course) in \(.applicationName)",
                 "What's my next class in \(.applicationName)",
                 "When is my next class in \(.applicationName)",
-                "\(.applicationName) next class"
+                "\(.applicationName) next class",
+                // a detail ("who are my teachers", "what are my office hours"): Apple allows one blank per phrase, so these name the
+                // detail and answer for every course; one course's ("who teaches chem") is Ask Studyboard's, or the Shortcuts app's
+                "Who's my \(\.$detail) in \(.applicationName)",
+                "Who are my \(\.$detail) in \(.applicationName)",
+                "What's my \(\.$detail) in \(.applicationName)",
+                "What are my \(\.$detail) in \(.applicationName)"
             ],
-            shortTitle: "Class Times",
+            shortTitle: "Course Info",
             systemImageName: "clock"
         )
         AppShortcut(

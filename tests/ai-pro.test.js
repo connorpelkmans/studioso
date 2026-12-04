@@ -670,5 +670,26 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     ok(tg && tg.trial.students === g.students && tg.trial.poolFull === 1 && tg.paid.students === 1 && typeof tg.trial.cost === "number" && tg.trial.tasks.remote, "the owner's summary: each group's students, limits, cost and tasks: " + JSON.stringify(tg));
   }
 
+  /* The kind of device (X-Studyboard-Platform): each group's jobs, cost and students by platform, for the owner only */
+  {
+    const totals = new Map(), seenMap = new Map(), pd = Date.UTC(2027, 1, 3, 12);
+    const tot = d => { if (!totals.has(d)) totals.set(d, new P.Totals(mem())); return totals.get(d); }, sn = d => { if (!seenMap.has(d)) seenMap.set(d, new P.Seen(mem())); return seenMap.get(d); };
+    const on = (k, plat) => { const Hx = harness({now: () => pd + k * 61000, user: {id: `1c6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a${String(k).padStart(2, "0")}`, confirmed: true, anonymous: false}}); Object.assign(Hx.deps, {totals: tot, seen: sn}); return call(Hx, job(), {headers: plat == null ? {} : {"X-Studyboard-Platform": plat}}); };
+    await on(1, "iphone-ai"); await on(1, "iphone-ai"); await on(2, "iphone-ai"); await on(3, "web-mac"); await on(4, "IPHONE-AI26 "); await on(5, "<script>"); await on(6, null); await on(1, "web-mac");
+    await new Promise(r => setTimeout(r, 30));
+    const gp = (await tot(P.dayOf(pd)).read()).groups.paid, pl = gp.platforms;
+    eq(Object.keys(pl).sort(), ["iphone-ai", "iphone-ai26", "unknown", "web-mac"], "jobs are kept by kind of device; anything not on the list (or none, an older app) is unknown");
+    eq([pl["iphone-ai"].jobs, pl["iphone-ai"].students, pl["web-mac"].jobs, pl["web-mac"].students, pl.unknown.jobs], [3, 2, 2, 2, 2], "each kind's jobs, and its students counted once a day");
+    eq([gp.jobs, gp.students], [8, 6], "the group's own counts are unchanged (a student on two kinds of device is still one student)");
+    ok(Math.abs(Object.values(pl).reduce((a, v) => a + v.cost, 0) - gp.cost) < 1e-6, "the kinds' costs add up to the group's");
+    const OWN = {...ENV, OWNER_TOKEN: "p".repeat(30)}, Ho = harness({now: () => pd}); Object.assign(Ho.deps, {totals: tot, seen: sn});
+    const r = await J(await P.handle(new Request("https://w.example/v1/owner/usage?days=2", {headers: {Authorization: "Bearer " + "p".repeat(30)}}), OWN, Ho.deps));
+    const op = r.j.total.groups.paid.platforms;
+    eq([Object.keys(op)[0], op["iphone-ai"].jobs, op["iphone-ai"].costPct, typeof op["web-mac"].cost], ["iphone-ai", 3, 37.5, "number"], "the owner's summary: by kind of device, most costly first, with its share of the group's cost");
+    ok(/iphone-ai: iOS 27/.test(r.j.note), "and the note says what the kinds mean");
+    eq(P.PLATFORMS.every(p => p.length <= 12), true, "every kind's name fits the 12 characters the totals keep");
+    ok(/X-Studyboard-Platform/.test((await call(harness(), null, {method: "OPTIONS"})).headers.get("Access-Control-Allow-Headers")), "the app may send it (CORS)");
+  }
+
   console.log(`ai-pro: ${n} checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });

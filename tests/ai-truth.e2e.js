@@ -61,7 +61,7 @@ function fake(){
   ok(wiki.length >= 2 && r.prompts.some(t => /FROM THE WEB/.test(t) && /Osmosis is the spontaneous/.test(t)), "a general question: Wikipedia is searched with the question, the passages go to the model: " + wiki.join(", "));
   r = await ask("what does research say about how plants take up water?", [{__wiki: true}]);
   ok(oa.length >= 1 && r.prompts.some(t => /Research paper: Aquaporins speed water transport in plant roots \(2019\)/.test(t) && /about 40 percent/.test(t)), "a research question also searches scholarly papers (OpenAlex) and gives their findings as sources: " + oa.join(", "));
-  ok(/According to Wikipedia/.test(r.answer) && r.sources && r.sources[0].url === "https://en.wikipedia.org/wiki/Osmosis", "the answer comes from it, with the link: " + r.answer);
+  ok(/osmosis/i.test(r.answer) && !/according to|wikipedia|from the web|your notes/i.test(r.answer) && r.sources && r.sources[0].url === "https://en.wikipedia.org/wiki/Osmosis", "the answer comes from it, with the link listed under it, not named in the answer: " + r.answer);
   // 5. an on-device request that wants the web: the model writes a query, Wikipedia is searched, the result is a source
   const w = await p.evaluate(async () => { window.__asked = []; window.__replies = [{query: "osmosis definition"}, {answer: "ok"}]; const x = await window.__sbDevAI.call({system: "Answer the question.", parts: [{text: "What is osmosis?"}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}, search: true}); return {data: x.data, prompts: window.__asked.map(a => a.text)}; });
   ok(w.prompts.length === 2 && /WEB SOURCES/.test(w.prompts[1]) && /Osmosis is the spontaneous/.test(w.prompts[1]), "a web request on the device: a query first, then the answer from what Wikipedia found");
@@ -104,7 +104,12 @@ function fake(){
   c = await chat("do it then", [{center: "Cell Parts", concepts: [{name: "Nucleus"}, {name: "Mitochondria"}], links: [{from: "Cell Parts", to: "Nucleus"}, {from: "Cell Parts", to: "Mitochondria"}]}]);
   ok(/Open Map/.test(c.last), "\"do it\" after a map request makes it: " + c.last.slice(0, 90));
   c = await chat("find my notes on diffusion", NONE);
-  ok(c.asked.length === 0 && /diffusion/i.test(c.last) && /Dye spreads/.test(c.last), "find my notes on a topic: the notes themselves, no model: " + c.last.replace(/\n/g, " ").slice(0, 120));
+  // (asked to find them, it then goes to Notes and picks the first out; the answer stays in the chat)
+  await p.waitForFunction(() => window.__sbSync.ui.tab === "notes", null, {timeout: 5000}).catch(() => {});
+  const fd = await p.evaluate(() => { const cs = JSON.parse(localStorage.getItem("studyboard:comp:chats") || "[]"), m = cs[0] && cs[0].msgs.slice(-1)[0]; return {tab: window.__sbSync.ui.tab, last: m && m.a ? m.a.answer : ""}; });
+  ok(c.asked.length === 0 && /diffusion/i.test(fd.last) && /Dye spreads/.test(fd.last), "find my notes on a topic: the notes themselves, no model: " + fd.last.replace(/\n/g, " ").slice(0, 120));
+  ok(fd.tab === "notes", "and it goes to Notes to show them");
+  await p.evaluate(() => SBCOMPTAB.open()); await p.waitForSelector("#cptIn");
   r = await ask("which notes talk about mitochondria?", NONE);
   ok(r.asked === 0 && /couldn't find a note about mitochondria/.test(r.answer), "and says so plainly when there's none: " + r.answer);
   c = await chat("Start a new 5 min timer, I'm working on my bio lab report", NONE);

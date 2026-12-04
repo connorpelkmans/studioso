@@ -80,6 +80,20 @@ Without the secret the check is off; without the site key the app can't get toke
 
 **Usage, by group, without content.** The owner summary (`/v1/owner/usage`) splits each day and the whole period into `groups`: `paid` and `trial`. For each: jobs, cost, jobs by task (cards, quiz, chat and so on, most-used first), `students` (distinct students who used the AI that day; summed over days it's student-days), `limitHits` (a student reached today's or the free weeks' limit) and `poolFull` (the shared ceiling was reached). Distinct students are counted with a one-way hash of the day and the student's id, kept apart from the totals and deleted after two days; only the counts stay. Nothing a student sent is stored, and no one's id or device id is in the totals.
 
+**Usage by kind of device.** Each group also has `platforms`: its jobs, cost, students, limit hits and `costPct` (that kind's share of the group's cost), most costly first. The app says which kind it is with the `X-Studyboard-Platform` header (`aiPlatform` in `src/js/01-ai.js`); the Worker keeps only names on its list (`PLATFORMS` in `src/pro.js`) and counts anything else, or none (an older app), as `unknown`. It's a label for this summary only, never used for limits.
+
+| Kind | What it is |
+| --- | --- |
+| `iphone-ai` | the iPhone app on iOS 27 or later with Apple Intelligence on: the iPhones that could use Apple's own models (on the phone, and Private Cloud Compute) |
+| `iphone-ai26` | iOS 26 with Apple Intelligence on (Apple's on-device model only) |
+| `iphone` | any other iPhone (an older iPhone, Apple Intelligence off, or not checked yet on its first launch) |
+| `ipad-ai`, `ipad-ai26`, `ipad` | the same for an iPad |
+| `android` | the Android app |
+| `mac-app`, `win-app`, `linux-app` | the desktop app |
+| `web-iphone`, `web-ipad`, `web-android`, `web-mac`, `web-windows`, `web-other` | a browser (the website, or the app installed from it) |
+
+To see how much of the free weeks could move to Apple's models, read `total.groups.trial.platforms["iphone-ai"]`: its `costPct` is that share of the free weeks' cost, and `students` its student-days. A student on two kinds of device in a day counts in both rows (once in the group).
+
 ## Students under 18
 
 Anthropic allows products used by minors when they add safeguards ([guidelines for organizations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors)). The Worker reads the student's age with their own sign-in (`my_age`, from the birthday asked at sign-up). When they're under 18, or no birthday is on record, `MINOR_SAFETY` in `src/pro.js` goes first in every request's instructions. It keeps content age-appropriate, refuses harmful instructions, and on any mention of self-harm, abuse or danger points the student to a trusted adult and a crisis line. Schoolwork is unchanged. Adults' requests are exactly as the app sends them. The app can't add or remove the rules (they're added here, outside the app's own instructions). Redeploy the Worker after changing them.

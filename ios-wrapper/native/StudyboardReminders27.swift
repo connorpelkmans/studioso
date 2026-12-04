@@ -294,7 +294,7 @@ struct SBCreateReminderIntent {
             return .result(value: made, dialog: IntentDialog("I didn't catch a task. Try again."))
         }
         let when = dt.map { " " + SBSay.when($0.day, $0.time) } ?? ""
-        let added = IntentDialog(stringLiteral: "Added \(title) to Studyboard\(when.isEmpty ? "" : ", due" + when).")
+        let added = IntentDialog(stringLiteral: "Added \(title) to \(SBSay.name)\(when.isEmpty ? "" : ", due" + when).")
         do {
             _ = try await Self.sendWithRetry(clean)
             return .result(value: made, dialog: added)
@@ -307,7 +307,7 @@ struct SBCreateReminderIntent {
                 try await continueInForeground(nil, alwaysConfirm: false)
                 return .result(value: made, dialog: added)
             } catch {
-                return .result(value: made, dialog: IntentDialog(stringLiteral: "Got it. \(title) will be on your board the next time you open Studyboard."))
+                return .result(value: made, dialog: IntentDialog(stringLiteral: "Got it. \(title) will be on your board the next time you open \(SBSay.name)."))
             }
         }
     }
@@ -348,7 +348,7 @@ struct SBUpdateReminderIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<SBTaskReminder> & ProvidesDialog {
         // a task Siri only just added has no Studyboard id yet
         guard !target.id.hasPrefix("new-") else {
-            return .result(value: target, dialog: IntentDialog("Open Studyboard once so that task is on your board, then try again."))
+            return .result(value: target, dialog: IntentDialog(stringLiteral: "Open \(SBSay.name) once so that task is on your board, then try again."))
         }
         var u = SBSiriUpdate(task: target.id)
         var said: [String] = []
@@ -358,12 +358,12 @@ struct SBUpdateReminderIntent {
         if let f = isFlagged { u.flagged = f; said.append(f ? "made it high priority" : "took it off high priority") }
         if let l = list, l.id != target.list.id { u.course = l.id; said.append("moved it to \(l.id == SBCourseList.inboxID ? "no course" : l.name)") }
         if said.isEmpty {
-            return .result(value: target, dialog: IntentDialog("Studyboard can change a task's name, due date, done, priority or course."))
+            return .result(value: target, dialog: IntentDialog(stringLiteral: "\(SBSay.name) can change a task's name, due date, done, priority or course."))
         }
         SBSiriUpdates.add(u)
         SBSiriStore.apply(u)
         let now = (try? await SBTaskReminderQuery().entities(for: [target.id]).first) ?? target
-        let line = "For \(target.title), I " + SBSay.list(said) + ". Studyboard will sync it the next time it's open."
+        let line = "For \(target.title), I " + SBSay.list(said) + ". \(SBSay.name) will sync it the next time it's open."
         return .result(value: now, dialog: IntentDialog(stringLiteral: line))
     }
 }

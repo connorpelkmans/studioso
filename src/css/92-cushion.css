@@ -17,6 +17,8 @@
 .plan .fh-ctl .hours-ctl .cush-pill{margin-inline:2px auto;min-height:24px;padding:2px 9px 2px 7px;font-size:.76rem}
 .plan .fh-ctl .hours-ctl .mini:has(+ .cush-pill){margin-right:6px!important}
 .plan .fh-ctl .hours-ctl:has(.cush-pill) .hc-row > b:not(.hc-ring){min-width:38px!important}
+.plan .fh-ctl .hours-ctl.cush-in > .mini{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0!important}
+.plan .fh-ctl .hours-ctl.cush-in .cush-pill{margin-inline:0 auto}
 .plan .fh-ctl > .cush-pill.cush-below{display:flex;width:max-content;max-width:100%;margin:6px 0 0!important;min-height:26px;padding:2px 10px 2px 8px;font-size:.78rem}
 .plan .pt-hours .cush-pill{margin-top:4px;min-height:24px;padding:2px 8px;font-size:.74rem}
 

@@ -372,6 +372,20 @@ function cleanFile(r) {
     }));
   };
   window.SBLMS_HASFB = t => { const L = t && FIELDS.map(f => t[f]).find(Boolean); return !!(L && (fbHas(L.fb) || L.rub || (L.fb && L.fb.cls))); };
+  // For Siri: everything the school site says about a task, as plain text (submitted, late, missing, the mark, the teacher's
+  // comments, rubric scores and the rubric itself). marks: false leaves out the mark and scores (Siri's grades setting off)
+  window.SBLMS_FBTEXT = (t, marks) => {
+    const L = t && FIELDS.map(f => t[f]).find(Boolean); if (!L) return "";
+    const out = [], st = L.st, fb = L.fb, rub = L.rub, n = v => String(Math.round(Number(v) * 100) / 100);
+    if (st) { if (st.excused) out.push("Excused."); else if (st.subAt) out.push("Submitted " + String(st.subAt).slice(0, 10) + "."); if (st.late) out.push("Marked late."); if (st.missing && !st.subAt && t.status !== "done") out.push("Marked missing."); if (st.ext) out.push("Has an extension" + (st.was ? " (was due " + String(st.was).slice(0, 10) + ")" : "") + "."); }
+    if (fb && marks !== false) { if (fb.sc != null) out.push("Mark: " + n(fb.sc) + (fb.of != null ? " / " + n(fb.of) : "") + (fb.g && fb.g !== String(fb.sc) ? " (" + fb.g + ")" : "") + "."); else if (fb.g) out.push("Mark: " + fb.g + "."); }
+    if (fb) (fb.c || []).filter(m => m && m.t).forEach(m => out.push((m.mine ? "Your comment" : "Comment from " + (m.by || "your teacher")) + ": " + String(m.t).replace(/\s+/g, " ").trim()));
+    if (fb && marks !== false) (fb.ra || []).forEach(r => out.push("Rubric score, " + (r.c || "criterion") + ": " + (r.pts != null ? n(r.pts) + (r.of != null ? " / " + n(r.of) : "") : "") + (r.lv ? " " + r.lv : "") + (r.t ? ". " + r.t : "")));
+    if (rub && Array.isArray(rub.cr) && rub.cr.length) out.push("Rubric" + (rub.name && rub.name !== "Rubric" ? " (" + rub.name + ")" : "") + ": " + rub.cr.map(x => x.t + (x.pts ? " (" + x.pts + " pts)" : "") + (x.d ? ": " + x.d : "")).join("; "));
+    return out.join(" ");
+  };
+  // For Siri: every school site's announcements and syllabi
+  window.SBLMS_SIRI = () => { const out = []; ALL().forEach(L => { try { if (L && L.siriParts) out.push(L.siriParts()); } catch (e) {} }); return out; };
   window.SBLMS_FBBODY = t => {
     if (!t) return "";
     const L = FIELDS.map(f => t[f]).find(Boolean) || {};
@@ -2511,7 +2525,17 @@ function cleanFile(r) {
     if (moved) save({dropped: d});
   });
 
-  return {P, cfg, save, connected, consented, askConsent, statusLine, shortStatus, bsSheet, connectSheet, syncNow, canSync: () => !!howNow(), autoTick, phonePrefs, isRunning: () => !!running, courseCard, staffHtml, local,
+  // For Siri (src/js/96-siri.js): this school site's announcements and syllabi, each with the Studyboard course it belongs to
+  function siriParts(){
+    const c = cfg(), b = bulk(), all = Object.values(state.courses || {});
+    const cid = ou => { const m = c.map && c.map[ou]; if (m && m !== "skip" && m !== "new" && state.courses[m]) return m; const x = all.find(k => k && k[F] && String(k[F].ou) === String(ou)); return x ? x.id : ""; };
+    const skip = ou => c.map && c.map[ou] === "skip";
+    return {site: P.name,
+      news: (c.newsItems || []).filter(n => n && !skip(n.ou)).slice(0, 40).map(n => ({courseId: cid(n.ou), title: String(n.title || ""), text: String(n.text || ""), date: String(n.date || "")})),
+      syl: Object.entries(b.syl || {}).filter(([k, v]) => k.startsWith(P.id + "|") && v && v.text && !skip(k.slice(P.id.length + 1))).map(([k, v]) => ({courseId: cid(k.slice(P.id.length + 1)), text: String(v.text)}))};
+  }
+
+  return {P, cfg, save, connected, consented, askConsent, statusLine, shortStatus, bsSheet, connectSheet, syncNow, siriParts, canSync: () => !!howNow(), autoTick, phonePrefs, isRunning: () => !!running, courseCard, staffHtml, local,
     fromApi: P.fromApi, fromFeed, plan, applyPlan, cleanTitle, titleKey, codeOf, mapping, reviewSheet, scanNews, doLogin, feedConnect, importGrab, setLocal,
     lastRead: () => bulk().lastRead || null, linkTask, courseDeleted, repoint, startFresh, freshPlan, drop: (key, why) => { const c = cfg(); if (!(c.dropped || []).includes(key)) save({dropped: (c.dropped || []).concat(key).slice(-400)}); if (why === "merge" && !(c.mergedDrops || []).includes(key)) save({mergedDrops: (cfg().mergedDrops || []).concat(key).slice(-200)}); }};
   }
@@ -2929,7 +2953,8 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
       if (EXT.on) extPost({type: "flags", bbInternal: appFlag("bb_internal"), marks: markSwitches()});
     } catch (e) {}
   }
-  window.SBFLAGS = {get: appFlag, load: () => { FLAGS.at = 0; return loadFlags(); }};
+  // on: a switch that's off unless the table sets it to true (a new feature turned on remotely, like Apple's cloud model)
+  window.SBFLAGS = {get: appFlag, on: k => !!(FLAGS.v && FLAGS.v[k] === true), refresh: () => loadFlags(), load: () => { FLAGS.at = 0; return loadFlags(); }};
 
   /* Connecting a school site in the extension: three short steps, shown once when the extension first turns up with nothing connected
      (and opened by the extension itself when it's installed), and in a school's Connect sheet while it's installed but not connected.

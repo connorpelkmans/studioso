@@ -22,9 +22,9 @@ export class StudentMeter extends DurableObject {
 // which delete themselves two days later (alarm), leaving only the counts in the day's totals.
 export class DayTotals extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.t = new Totals(ctx.storage); this.a = new FreeAllowance(ctx.storage, () => this.t.read()); this.seenSet = new Seen(ctx.storage); }
-  add(kind, task, usage, cost, group) { return this.t.add(kind, task, usage, cost, group); }
-  tally(group, field) { return this.t.tally(group, field); }
-  mark(group, h) { return this.seenSet.mark(group, h); }
+  add(kind, task, usage, cost, group, platform) { return this.t.add(kind, task, usage, cost, group, platform); }
+  tally(group, field, platform) { return this.t.tally(group, field, platform); }
+  mark(group, h, platform) { return this.seenSet.mark(group, h, platform); }
   read() { return this.t.read(); }
   // The day's Workers AI ledger (and, by other names, the free first deck's per-device and per-network limits): see first-deck.js
   hold(id, n) { return this.a.hold(id, n); }

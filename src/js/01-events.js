@@ -136,7 +136,14 @@ document.addEventListener("click", e => {
     case "plan-tile": ui.planTile = id && ui.planTile !== id ? id : ""; render(); requestAnimationFrame(() => { const l = ui.planTile && document.querySelector("#view .plan .plan-past, #view .plan #planListLbl"); if (l && l.scrollIntoView) l.scrollIntoView({block: "nearest", behavior: "smooth"}); }); break;
     case "move-date": moveDateSheet(id); break;
     case "undated-open": undatedSheet(); break;
-    case "plan-sec": { const k = id === "how" ? "planHow" : "planMore"; ui[k] = !ui[k]; const p = document.getElementById("plan-" + id); if (p) p.hidden = !ui[k]; el.setAttribute("aria-expanded", String(ui[k])); break; }
+    case "plan-sec": {
+      // one open at a time among the links under Today's Plan: opening this closes the other one and any Free Time / Calendar /
+      // Flashcards / Exam Prep tab (92-estimates.js)
+      const k = id === "how" ? "planHow" : "planMore", on = !ui[k];
+      ui.planHow = id === "how" && on; ui.planMore = id !== "how" && on;
+      [["more", ui.planMore], ["how", ui.planHow]].forEach(([s, o]) => { const p = document.getElementById("plan-" + s); if (p) p.hidden = !o; document.querySelectorAll(`[data-act="plan-sec"][data-id="${s}"]`).forEach(b => b.setAttribute("aria-expanded", String(o))); });
+      if (on && ui.planTab) { ui.planTab = ""; document.querySelectorAll(".pt-tab").forEach(t => t.setAttribute("aria-expanded", "false")); document.querySelectorAll(".pt-panel").forEach(x => { x.hidden = true; }); }
+      break; }
     case "plan-why": { ui.planWhy = ui.planWhy || {}; const on = !ui.planWhy[id]; if (on) ui.planWhy[id] = 1; else delete ui.planWhy[id]; const p = document.getElementById("pw-" + id); if (p) p.hidden = !on; el.setAttribute("aria-expanded", String(on)); const li = el.closest(".plan-row"); if (li) li.classList.toggle("why-open", on); break; }
     case "show-old": ui.showOldDone = true; render(); break;
     case "hide-old": ui.showOldDone = false; render(); break;
@@ -382,6 +389,8 @@ $("#searchInput").addEventListener("keydown", e => { if (e.key === "Escape") tog
 /* Drag: board cards and timeline bars (mouse, pen and touch) */
 let drag = null;
 document.addEventListener("pointerdown", e => {
+  // a drag left open (its finger's end never came through) is finished by the next tap, so the page never stays stuck
+  if (drag && e.pointerId !== drag.pid) { clearTimeout(drag.timer); if (drag.started) { endDrag(drag.kind === "card"); return; } drag = null; }
   if (drag || (e.pointerType === "mouse" && e.button !== 0)) return;
   if (e.target.closest && e.target.closest(".lms-go, .card-check")) return;
   const rotEl = e.target.closest && e.target.closest(".note-rot");
@@ -424,6 +433,8 @@ document.addEventListener("pointerup", e => { if (!drag || e.pointerId !== drag.
 // On phones the browser can cancel a long-press drag part way
 document.addEventListener("pointercancel", e => { if (!drag || e.pointerId !== drag.pid) return; clearTimeout(drag.timer); if (drag.started) endDrag(drag.kind === "card" && drag.touch); else drag = null; });
 document.addEventListener("touchend", () => { if (drag && drag.started && drag.touch && drag.kind === "card") { clearTimeout(drag.timer); endDrag(true); } });
+// iOS can end a touch it took over with touchcancel instead of touchend: a drag still open then is finished, never left stuck
+document.addEventListener("touchcancel", e => { if (drag && drag.started && drag.touch && !(e.touches && e.touches.length)) { clearTimeout(drag.timer); endDrag(drag.kind === "card"); } });
 document.addEventListener("touchmove", e => { if (drag && drag.started) e.preventDefault(); }, {passive: false});
 document.addEventListener("contextmenu", e => { if (drag) e.preventDefault(); });
 window.addEventListener("keydown", e => { if (e.key === "Escape" && drag && drag.started) endDrag(false); });

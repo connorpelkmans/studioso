@@ -60,7 +60,7 @@ struct TodayPlanIntent: AppIntent {
         let now = Date(), late = SBPlanSay.overdue(snap, now: now)
         let lateNote = late == 0 ? "" : late == 1 ? " You also have 1 overdue task." : " You also have \(late) overdue tasks."
         guard let items = SBPlanSay.todayItems(snap) else {
-            return .result(dialog: IntentDialog(stringLiteral: "Open Studyboard once today so I can see today's plan." + lateNote))
+            return .result(dialog: IntentDialog(stringLiteral: "Open \(SBSay.name) once today so I can see today's plan." + lateNote))
         }
         let doneMins = snap.plan?.done ?? 0
         var s: String
@@ -98,14 +98,14 @@ struct MarkTaskDoneIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let snap = SBAsk.snapshot() else { return .result(dialog: IntentDialog(stringLiteral: SBAsk.noData)) }
         guard let t = snap.tasks.first(where: { $0.id == assignment.id }) else {
-            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(assignment.title) in Studyboard anymore."))
+            return .result(dialog: IntentDialog(stringLiteral: "I couldn't find \(assignment.title) in \(SBSay.name) anymore."))
         }
         if t.done ?? false { return .result(dialog: IntentDialog(stringLiteral: "\(t.title) is already done.")) }
         // waits on the phone; the app makes the change (undoable) when it opens, and Siri's next answers count it done already
         let u = SBSiriUpdate(task: t.id, done: true)
         SBSiriUpdates.add(u)
         SBSiriStore.apply(u)
-        return .result(dialog: IntentDialog(stringLiteral: "Done. I marked \(t.title) done."))
+        return .result(dialog: IntentDialog(stringLiteral: "Done. I marked \(t.title) done in \(SBSay.name)."))
     }
 }
 
@@ -180,9 +180,9 @@ struct StartFocusIntent: AppIntent {
         if length == nil, let p = picked?.planMins, p >= 5 { mins = min(usual, Int((Double(p) / 5).rounded()) * 5) }
         await SBFocusLive.queue(["a": "start", "t": Date().timeIntervalSince1970 * 1000, "task": picked?.id ?? "", "mins": mins])
         let s: String
-        if let p = picked { s = "Starting \(SBPlanSay.duration(mins)) on \(p.title)." }
-        else if let c = course { s = "Starting a \(mins)-minute focus session for \(c.name)." }
-        else { s = "Starting a \(mins)-minute focus session." }
+        if let p = picked { s = "Starting \(SBPlanSay.duration(mins)) on \(p.title) in \(SBSay.name)." }
+        else if let c = course { s = "Starting a \(mins)-minute \(SBSay.name) focus session for \(c.name)." }
+        else { s = "Starting a \(mins)-minute \(SBSay.name) focus session." }
         return .result(dialog: IntentDialog(stringLiteral: s))
     }
 }
@@ -216,15 +216,15 @@ struct FocusControlIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let before = SBFocusMirror.load()
         guard let b = before, b.active else {
-            return .result(dialog: IntentDialog("There's no focus session going. Say \"start studying in Studyboard\" to start one."))
+            return .result(dialog: IntentDialog(stringLiteral: "There's no focus session going. Say \"start studying in \(SBSay.name)\" to start one."))
         }
         let ok = await SBFocusLive.apply(action == .pause ? "pause" : action == .resume ? "play" : "reset")
         let left = SBPlanSay.duration(Int((Double(SBFocusMirror.load()?.secondsLeft ?? b.secondsLeft) / 60).rounded(.up)))
         let s: String
         switch action {
-        case .pause: s = ok ? "Paused, with \(left) left." : "Your focus session is already paused."
+        case .pause: s = ok ? "Paused your \(SBSay.name) timer, with \(left) left." : "Your focus session is already paused."
         case .resume: s = ok ? "Back to it. \(left) left." : "Your focus session is already running, with \(left) left."
-        case .stop: s = ok ? "Stopped your focus session." : "I couldn't stop it. Open Studyboard to stop the timer."
+        case .stop: s = ok ? "Stopped your \(SBSay.name) focus session." : "I couldn't stop it. Open \(SBSay.name) to stop the timer."
         }
         return .result(dialog: IntentDialog(stringLiteral: s))
     }
