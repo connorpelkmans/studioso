@@ -502,11 +502,15 @@ window.__sbPlanObj = () => PLAN;
       ["Animated themes", I('<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>')]];
     const lv = typeof aiLevels === "function" ? aiLevels() : typeof AI_LEVELS !== "undefined" ? AI_LEVELS : [];
     const bars = lv.length ? `<div class="te-bars" role="group" aria-label="How much each AI can answer">${lv.map(l => `<div class="te-bar${l.id === "pro" ? " pro" : ""}"><span class="te-bar-n"><span class="te-name">${esc(l.name)}</span>${l.id === "pro" && tasted ? `<i class="te-used">You used this</i>` : ""}</span><span class="te-bar-t" role="img" aria-label="About ${l.pct}%"><i style="width:${l.pct}%"></i></span><b>~${l.pct}%</b></div>`).join("")}<p class="te-bars-cap">Share of student questions each AI answers well</p></div>` : "";
+    // what they tried while it was free (the Getting Started card's Pro list, 97-getting-started.js); the AI is in the lead already
+    let tried = []; try { tried = (window.SBGS && SBGS.tried ? SBGS.tried() : []).filter(x => !(tasted && x === "Studyboard AI Pro")); } catch (e) {}
+    const triedLine = tried.length ? `<p class="te-tried">In your free weeks you used ${esc(tried.length > 1 ? tried.slice(0, -1).join(", ") + " and " + tried[tried.length - 1] : tried[0])}. ${tried.length > 1 ? "They're" : "It's"} part of Pro.</p>` : "";
     qodPop(`<div class="qod-eyebrow">Your Free Weeks</div><h2 id="qodT">Your Free Weeks of Pro Have Ended</h2>
       <p class="te-lead">${tasted ? `You've been using <b>Studyboard AI Pro</b>. With Pro, you get <b class="te-x">about ${x}× as much</b> every week.` : `Pro includes <b class="te-x">Studyboard AI Pro</b>, the AI that answers the most student questions.`}</p>
       ${bars}
       <ul class="te-perks" aria-label="With Pro">${perks.map(([t, ic]) => `<li>${ic}<span>${esc(t)}</span></li>`).join("")}</ul>
       ${yi ? `<div class="te-deal"><span class="te-deal-tag">${introName(yi)}</span><span><s>${esc(yi.regular)}</s> <b>${esc(yi.price)}</b> your first year, until ${esc(yi.until)}</span></div>` : ""}
+      ${triedLine}
       <p class="te-keep-line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Everything you made stays, and your planner stays free.</p>
       <div class="qod-foot te-foot"><button type="button" class="btn" data-qod-close data-te="none"><b>Continue Without Pro</b></button><button type="button" class="btn te-pro-btn" data-qod-close data-te="pro"><b>Get Pro</b><span>${mo ? (yi ? `${esc(yi.price)} first year, or ${esc(mo)}/month` : `${esc(mo)}/month or ${esc(prx().yearly)}/year`) : yi ? `${esc(yi.price)} your first year` : "Studyboard AI Pro, Right ~99% of the Time"}</span></button></div>`, "reward te-pop qod-plain");
     const pop = document.getElementById("qod"); if (!pop) return;

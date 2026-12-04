@@ -1340,6 +1340,7 @@ Return JSON only.`;
       const qs = r.questions.filter(q => ["single", "truefalse", "short"].includes(q.type)).slice(0, 5);
       if (!qs.length) throw aiErr("empty", "Couldn't write questions from this material. Try asking about something your notes cover in more detail.");
       Object.assign(tu, {state: "ready", qs});
+      try { if (window.SBGS) SBGS.mark("p_quiz"); } catch(e) {}
       if (proLocked() && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("quiz", true); tu.free = true; } // counted now, said on the Finished screen: a toast here would land on question 1
     } catch(e) { if (S.tutor !== tu) return; Object.assign(tu, {state: "error", err: e.message || "Couldn't write questions right now. Try again."}); }
     draw();

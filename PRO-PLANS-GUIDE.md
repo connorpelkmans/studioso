@@ -150,6 +150,19 @@ update public.studyboard_config set value = value || '{"yearly": "price_1UhcSCFT
 4. **The last day:** a short note.
 5. **When they end:** one short popup that reads in a glance: that they used Studyboard AI Pro (about 10 times as much each week with Pro), three bars comparing the AIs, six Pro features with icons, the back-to-school or Just for You price when one is open, one line that everything they made stays, and the monthly and yearly price. Two buttons: **Get Pro**, or **Continue Without Pro**. On a computer that can run the free AI, the second opens a small popup offering Studyboard AI Free 16GB or 8GB (whichever fits), or no AI. The back-to-school popup doesn't show as well.
 
+### While Pro Is Free (Getting the Free Weeks Used)
+
+During the two free weeks the **Getting Started** card on the Board (`src/js/97-getting-started.js`) carries a short **While Pro Is Free** list under its setup steps: up to four Pro things to try, each opened in one tap and ticked from real use.
+
+| Item | Offered when | Ticks when |
+| --- | --- | --- |
+| Ask Studyboard AI Pro | the free weeks' AI is on (`TRIAL_AI`) | Studyboard AI Pro answers something the student asked |
+| See your Exam Day Forecast | an upcoming exam has a prep plan | it's opened from the list |
+| Get quizzed on your notes | AI is available and a course has about 400 characters of notes | Quiz Me's questions are ready |
+| Try a Pro theme | always (not in Essentials) | a Pro theme is worn |
+
+**The rules that keep it quiet:** it lives in that one card and nowhere else (no popup, no note, no badge, no email). Hiding the card hides it for good. An item only shows when the student already has what it needs, so nothing asks them to do setup work for Pro's sake. It never holds up Getting Started (its count is the setup steps alone); once setup is done the card carries on as "While Pro Is Free" until those are tried, then finishes as before. It goes when the free weeks end, and stays for a plan locked in during them until the first payment. The "free weeks have ended" popup then names what they tried ("In your free weeks you used Quiz Me and a Pro theme"). Other modules mark an item with `SBGS.mark("p_ai")` / `SBGS.mark("p_quiz")`. `tests/try-pro.e2e.js` checks all of this.
+
 ### The Free Weeks' AI and Turnstile
 
 The free weeks' AI checks for a real person once a day with Cloudflare Turnstile (invisible: real students don't see it), so scripts making accounts can't use it. Setup steps are in cloudflare/ai-pro/README.md ("A real person, once a day"). Sign-up itself has no CAPTCHA: Supabase's CAPTCHA setting would also apply to every sign-in, password reset and email resend, and the free weeks themselves cost nothing.

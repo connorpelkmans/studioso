@@ -62,6 +62,48 @@
   }
   const doneOf = it => { try { return !!it.done(); } catch (e) { return false; } };
 
+  /* While Pro Is Free: up to four Pro things to try during the two free weeks (or with a plan locked in during them, until its
+     first payment), so the free weeks get used. They live in this card and nowhere else: no popup, no note, no badge, and hiding
+     the card hides them. Each is offered only when the student has what it needs (an exam with a plan, a course with notes, the
+     free weeks' AI), opens the real feature in one tap, and ticks itself from real use. They never hold up Getting Started: its
+     count is the setup steps alone. When the free weeks end they go, and the "free weeks have ended" popup names what was tried
+     (SBGS.tried). */
+  const trialEnd = () => {
+    try {
+      if (typeof PLAN === "undefined" || !PLAN || !PLAN.paywall() || !sbUser || sbUser.is_anonymous) return 0;
+      const e = PLAN.entitlement(), t = e && (e.source === "welcome" || e.source === "stripe") && e.trial_until ? Date.parse(e.trial_until) : 0;
+      return t > Date.now() ? t : 0;
+    } catch (x) { return 0; }
+  };
+  const tasteOn = () => { try { const t = aiProGet(); return !!t && t.on && t.tier === "trial"; } catch (e) { return false; } };
+  const aiHere = () => { try { return tasteOn() || aiReady(); } catch (e) { return false; } };
+  // the soonest exam that has a forecast to show
+  const fcExam = () => { try { const today = todayISO(); return tasksArr().filter(t => MILESTONE(t.type) && t.status !== "done" && t.due && t.due >= today && window.SBPREP && SBPREP.forecast(t)).sort((a, b) => a.due.localeCompare(b.due))[0] || null; } catch (e) { return null; } };
+  // the course with the most written in its notes, when that's enough to write questions from
+  const quizOn = () => {
+    try {
+      const by = {}; notesArr().forEach(n => { if (n.courseId && state.courses[n.courseId] && !state.courses[n.courseId].archived) by[n.courseId] = (by[n.courseId] || 0) + String(n.text || "").trim().length; });
+      const id = Object.keys(by).sort((a, b) => by[b] - by[a])[0];
+      return id && by[id] >= 400 ? state.courses[id] : null;
+    } catch (e) { return null; }
+  };
+  const cName = c => c ? c.code || c.name || "" : "";
+  const proSkin = () => { try { const id = ((state.settings && state.settings.style) || {}).skin, s = SKINS.find(x => x.id === id); return !!s && s.tier === "pro"; } catch (e) { return false; } };
+  const PRO_ITEMS = [
+    {id: "p_ai", name: "Studyboard AI Pro", t: "Ask Studyboard AI Pro", s: () => "Stuck on a problem from class? Ask it here. You get some every day of your free weeks.",
+      here: tasteOn, done: () => !!get().p_ai, go: () => { if (dlg.open) dlg.close(); if (window.SBCOMPTAB && SBCOMPTAB.open) SBCOMPTAB.open(); }},
+    {id: "p_fc", full: true, name: "the Exam Day Forecast", t: "See your Exam Day Forecast", s: () => { const e = fcExam(); return e ? `How ready you'll be for ${e.title} if you keep to your plan.` : ""; },
+      here: () => !!fcExam(), done: () => !!get().p_fc, go: () => { const e = fcExam(); if (!e) return; set({p_fc: Date.now()}); if (dlg.open) dlg.close(); SBPREP.open(e.id); }},
+    {id: "p_quiz", full: true, name: "Quiz Me", t: "Get quizzed on your notes", s: () => { const c = quizOn(); return c ? `Quiz Me writes 5 questions from your ${cName(c)} notes.` : ""; },
+      here: () => aiHere() && !!quizOn() && !!(window.SBSEARCH && SBSEARCH.quizCourse), done: () => !!get().p_quiz,
+      go: () => { const c = quizOn(); if (c) SBSEARCH.quizCourse(c.id, `What are the main ideas in my ${cName(c)} notes?`); }},
+    {id: "p_theme", full: true, name: "a Pro theme", t: "Try a Pro theme", s: () => "Every theme is unlocked while Pro is free.",
+      here: () => typeof styleShop === "function", done: () => !!get().p_theme || proSkin(), go: () => { if (dlg.open) dlg.close(); styleShop("themes"); }}
+  ];
+  // (a thing already tried stays on the list, ticked, even once what it needed is gone)
+  const proList = () => trialEnd() ? PRO_ITEMS.filter(it => { try { return !(it.full && ess()) && (doneOf(it) || it.here()); } catch (e) { return false; } }) : [];
+  const untilStr = () => new Date(trialEnd()).toLocaleDateString(undefined, {month: "short", day: "numeric"});
+
   // Shown for the first 30 days after the welcome setup, until it's finished or hidden.
   // It gives way to the semester card; the backups and A Few More Things cards wait for it, so only one card sits on the Board at a time.
   function showing(){
@@ -78,9 +120,29 @@
   const PLUS = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
   const CLOSE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
+  const rowHtml = (it, done, next) => `<li class="gs-row${done ? " ok" : ""}${next ? " next" : ""}">
+      <button type="button" class="gs-btn" data-act="gs-go" data-id="${it.id}"${done ? ' aria-disabled="true"' : ""}>
+        <span class="gs-ck" aria-hidden="true">${done ? CHECK : ""}</span>
+        <span class="gs-tx"><b>${esc(it.t)}</b>${next ? `<span class="mini">${esc(typeof it.s === "function" ? it.s() : it.s)}</span>` : ""}</span>
+        <span class="gs-sr">${done ? "(done)" : ""}</span>${done ? "" : `<span class="gs-chev" aria-hidden="true">${CHEV}</span>`}
+      </button></li>`;
   function cardHtml(){
     const L = list(), st = L.map(doneOf), n = st.filter(Boolean).length, all = n === L.length, open = get().open !== false;
     const pct = Math.round(n / L.length * 100);
+    const PL = proList(), pst = PL.map(doneOf), pn = pst.filter(Boolean).length, pnext = pst.indexOf(false);
+    // set up, with Pro things still to try: the card carries on as those alone
+    if (all && pnext >= 0) return `<section class="gs-card gs-pro-only${open ? "" : " shut"}" aria-labelledby="gsT">
+      <div class="gs-head">
+        <button type="button" class="gs-toggle" data-act="gs-toggle" aria-expanded="${open}" aria-controls="gsProList" title="${open ? "Hide the list" : "Show the list"}">
+          <span class="gs-ring" style="--p:${Math.round(pn / PL.length * 100)}" aria-hidden="true"><span>${pn}/${PL.length}</span></span>
+          <span class="gs-ht"><b id="gsT">While Pro Is Free</b><span class="mini">${pn} of ${PL.length} tried · free until ${esc(untilStr())}${open ? "" : ` · Next: ${esc(PL[pnext].t.toLowerCase())}`}</span></span>
+          <span class="gs-fold" aria-hidden="true">${CHEV}</span>
+        </button>
+        <button type="button" class="icon-btn gs-x" data-act="gs-hide" aria-label="Hide this list">${CLOSE}</button>
+      </div>
+      <ul class="gs-list" id="gsProList"${open ? "" : " hidden"}>${PL.map((it, k) => rowHtml(it, pst[k], k === pnext)).join("")}</ul>
+    </section>`;
+    const proHtml = PL.length && pnext >= 0 ? `<div class="gs-pro"><h3 class="gs-unl-h" id="gsProH"><span class="pro-badge">PRO</span> While Pro is free, until ${esc(untilStr())}</h3><ul class="gs-list" aria-labelledby="gsProH">${PL.map((it, k) => rowHtml(it, pst[k], k === pnext)).join("")}</ul></div>` : "";
     if (all) return `<section class="gs-card gs-all" aria-labelledby="gsT"><div class="gs-head"><span class="gs-party" aria-hidden="true">🎉</span><div class="gs-ht"><b id="gsT">You're All Set Up</b><span class="mini">You've tried the main parts of Studyboard. Nice work.</span></div>
       <button type="button" class="btn small primary" data-act="gs-fin">Done</button></div></section>`;
     const next = st.indexOf(false);
@@ -100,7 +162,7 @@
         <button type="button" class="icon-btn gs-x" data-act="gs-hide" aria-label="Hide Getting Started">${CLOSE}</button>
       </div>
       <div class="gs-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
-      <ul class="gs-list" id="gsList"${open ? "" : " hidden"}>${rows}</ul>${open ? unlocksHtml() : ""}
+      <ul class="gs-list" id="gsList"${open ? "" : " hidden"}>${rows}</ul>${open ? proHtml + unlocksHtml() : ""}
     </section>`;
   }
 
@@ -117,7 +179,7 @@
     if (act === "gs-toggle") { set({open: get().open === false}); render(); return true; }
     if (act === "gs-unl") { const u = UNLOCKS.find(x => x.id === (el && el.dataset ? el.dataset.id : "")); if (u) u.go(); return true; }
     if (act === "gs-go") {
-      const id = el && el.dataset ? el.dataset.id : "", it = list().find(x => x.id === id);
+      const id = el && el.dataset ? el.dataset.id : "", it = list().concat(proList()).find(x => x.id === id);
       if (it && !doneOf(it)) it.go();
       return true;
     }
@@ -127,5 +189,11 @@
   // Starting the timer counts, even if the session isn't finished
   hook("focus", e => { if (e && e.type === "start" && e.mode === "focus" && !get().focus) set({focus: Date.now()}); });
 
-  window.SBGS = {showing, mark: id => set({[id]: Date.now()}), items: () => list().map(it => ({id: it.id, done: doneOf(it)}))};
+  // a Pro theme counts once it's been worn, even if they go back to a plain one
+  hook("render", () => { try { if (!get().p_theme && trialEnd() && proSkin()) set({p_theme: Date.now()}); } catch (e) {} });
+
+  // mark: a step done from elsewhere in the app; a Pro thing (p_...) only while Pro is free. tried: what was tried, by name.
+  window.SBGS = {showing, mark: id => { if (/^p_/.test(id) && (get()[id] || !trialEnd())) return; set({[id]: Date.now()}); if (/^p_/.test(id) && ui.tab === "board") { try { scheduleRender(); } catch (e) {} } },
+    items: () => list().map(it => ({id: it.id, done: doneOf(it)})), proItems: () => proList().map(it => ({id: it.id, done: doneOf(it)})),
+    tried: () => { const m = get(); return PRO_ITEMS.filter(it => m[it.id]).map(it => it.name); }};
 })();

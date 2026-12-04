@@ -2927,6 +2927,7 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .te-perks li{display:flex;align-items:center;gap:8px;font-size:.86rem;font-weight:600;line-height:1.25}
 .te-perks svg{flex:none;width:28px;height:28px;padding:6px;border-radius:9px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
 .te-pop .te-deal{margin:0 0 12px}
+.te-tried{margin:0 0 10px;font-size:.88rem;line-height:1.4;text-align:center}
 .te-keep-line{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;font-size:.84rem;color:var(--muted)}
 .te-keep-line svg{flex:none;width:16px;height:16px;fill:none;stroke:var(--ok,#1f9d55);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .te-pop .te-foot{margin-top:16px}
@@ -7621,6 +7622,10 @@ details.pp-group[open]>summary::before{content:"▾"}
 .gs-row.ok .gs-ck{width:20px;height:20px;margin-inline:2px}
 #view .gs-list li{border:0}
 /* Essentials: what turns on as you go, as small links under the list */
+/* While Pro Is Free: the Pro things to try, under the setup steps */
+.gs-pro{margin:8px 0 2px;padding:10px 0 0;border-top:1px solid color-mix(in srgb,var(--accent) 18%,var(--line))}
+.gs-pro .gs-unl-h{display:flex;align-items:center;gap:6px;padding-inline:8px}
+.gs-pro .gs-list{margin-top:4px}
 .gs-unl{margin:8px 0 2px;padding:10px 8px 2px;border-top:1px solid color-mix(in srgb,var(--accent) 18%,var(--line))}
 .gs-unl-h{margin:0 0 6px;font:800 .72rem/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .gs-unl-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
