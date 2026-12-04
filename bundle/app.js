@@ -29762,6 +29762,7 @@ window.__sbPlanObj = () => PLAN;
     try { await loadConfig(); if (paywall() && sbUser) { await loadEntitlement(); P.entDone = true; } } finally { P.loading = false; P.lastLoad = Date.now(); }
     if (P.sessionPro == null && paywall() && sbUser && P.entDone) P.sessionPro = paid();
     changed();
+    ageCheck();
     welcomeNotes();
     btsSoon();
     oldNoteSeen();
@@ -30184,6 +30185,56 @@ window.__sbPlanObj = () => PLAN;
       return null;
     } catch (e) { return null; }
   }
+  /* Ask a Parent (accounts under 18 only, website checkout only): many students under 18 have no card of their own. The student
+     picks a plan and sends a parent the Stripe checkout page for it, made for the student's own account (create-checkout, the same
+     call as Get Pro), so paying there turns Pro on here by itself. Nothing about the student is put in the link or the message
+     beyond what they choose to send; the page is Stripe's and works for 24 hours.
+     Under 18 comes from the birthday every account gives once (my_age on the server, 96-usernames.js), kept per account on this
+     device as a yes or no, never the birthday or the age. Not in the store apps (their in-app purchase has the stores' own family
+     approval), and not for a guest. */
+  const K_U18 = "studyboard:u18";
+  const under18 = () => { const r = read(K_U18); return !!r && !!sbUser && r.uid === sbUser.id && r.v === true; };
+  function ageCheck(){
+    try {
+      if (!sbUser || sbUser.is_anonymous || !window.SBUNAME || !SBUNAME.ageNow) return;
+      const r = read(K_U18); if (r && r.uid === sbUser.id && now() - (r.at || 0) < 30 * 864e5) return;
+      const uid = sbUser.id;
+      SBUNAME.ageNow().then(a => { if (typeof a === "number" && sbUser && sbUser.id === uid) { const was = under18(); write(K_U18, {uid, v: a < 18, at: now()}); if (was !== under18()) changed(); } }).catch(() => {});
+    } catch (e) {}
+  }
+  const parentOk = () => paywall() && route() !== "store" && !nativeStore() && !!sb && !!sbUser && !sbUser.is_anonymous && under18();
+  // what the message says the plan costs, from the same prices the sheet shows
+  function parentTerms(period){
+    const pr = prx(), yi = period === "yearly" ? yearlyIntro() : null;
+    if (period === "yearly") return yi ? `${yi.price} for the first year, then ${pr.yearly} a year${yi.chargeOn ? `. Nothing is charged until ${yi.chargeOn}` : ""}` : `${pr.yearly} a year`;
+    return period === "quarterly" ? `${qPrice()} every 3 months` : `${pr.monthly} a month`;
+  }
+  function askParent(period){
+    period = ["monthly", "quarterly", "yearly"].includes(period) ? period : "yearly";
+    if (period === "quarterly" && !quarterlyOn()) period = "monthly";
+    if (!parentOk() || P.buying) return;
+    P.buying = true; toast("Making your link…");
+    track("buy", P.reason);
+    directCheckout(period).then(r => {
+      if (!(r && r.url)) { toast((r && r.message) || "Couldn't make the link. Check your connection and try again."); return; }
+      const msg = `I use Studyboard to plan my schoolwork and study for exams, and I'd like Studyboard Pro. It's ${parentTerms(period)}, and it can be cancelled any time. You can pay securely here (the link works for 24 hours):`;
+      const canShare = typeof navigator.share === "function";
+      openSheet(`<div class="sheet plan-sheet parent-sheet">${head("Ask a Parent")}
+        <div class="sheet-body">
+          <p style="margin:0">Send this to a parent or guardian. When they pay on the page it opens, Pro turns on here by itself.</p>
+          <div class="parent-msg" id="parentMsg" tabindex="0">${esc(msg)}<br><span class="parent-url">${esc(r.url.length > 64 ? r.url.slice(0, 61) + "…" : r.url)}</span></div>
+          <p class="mini" style="margin:0">The page is Stripe's secure checkout for your account. The link stops working after 24 hours; you can make a new one any time.</p>
+        </div>
+        <div class="sheet-foot"><button type="button" class="btn" id="parentCopy">Copy Message</button><span class="spacer"></span>${canShare ? `<button type="button" class="btn primary" id="parentShare">Share…</button>` : ""}</div></div>`);
+      const full = msg + " " + r.url, done = () => { toast("Sent. Pro turns on here by itself once they've paid."); watchPurchase(); };
+      const copy = async () => { try { await navigator.clipboard.writeText(full); toast("Copied. Paste it in a message to your parent."); watchPurchase(); } catch (e) { const el = $("#parentMsg"); if (el) { const s = getSelection(), g = document.createRange(); g.selectNodeContents(el); s.removeAllRanges(); s.addRange(g); } toast("Select the message and copy it."); } };
+      const cb = $("#parentCopy"), sh = $("#parentShare");
+      if (cb) cb.addEventListener("click", copy);
+      if (sh) sh.addEventListener("click", () => { navigator.share({title: "Studyboard Pro", text: msg, url: r.url}).then(done).catch(() => {}); });
+      if (!canShare && cb) cb.classList.add("primary");
+      if (window.__SB_TEST) window.__sbParentLink = full;
+    }).finally(() => { P.buying = false; });
+  }
   function buy(period){
     period = ["monthly", "quarterly", "yearly", "plus"].includes(period) ? period : "monthly";
     if (period === "plus" && !plusOn()) { toast("Studyboard Plus isn't available here. Choose a Pro plan."); return false; }
@@ -30516,6 +30567,7 @@ window.__sbPlanObj = () => PLAN;
           : `${save ? `<span class="pp-flag">Save ${save}%</span>` : ""}<span class="pp-name">Yearly</span><span class="pp-amt">${esc(pr.yearly)}<small> / year</small></span><span class="pp-sub">${esc([trial, y && "Just " + per(y, 12, pr.yearly)].filter(Boolean).join(" · "))}</span>`)}
       </div>
       <button type="button" class="btn primary plan-go" data-act="plan-buy" data-id="${pick}">${trial ? "Start Free Trial" : "Get Pro"} · ${esc(NAME[pick])}, ${esc(AMT[pick])}</button>
+      ${parentOk() ? `<button type="button" class="btn plan-parent" data-act="plan-parent">Ask a Parent to Pay</button>` : ""}
       <p class="plan-fine mini">${trial ? `Try Pro free for ${trialDaysShown()} days. Cancel any time before it ends and you won't be charged.` : yi && yi.chargeOn ? `With Yearly, nothing is charged until ${yi.chargeOn}: cancel before then and you pay nothing. Studyboard AI Pro starts with that first payment; Monthly${qm ? " and Quarterly" : ""} start today. Cancel any time.` : "Cancel any time. You keep Pro until the end of the time you paid for."}${cfg.app_trial && sbUser && !(ent() && ent().trial_until) ? ` <button type="button" class="link-btn" data-act="plan-trial">Try It Without a Card</button>` : ""}${sbUser ? ` <button type="button" class="link-btn" data-act="plan-devices">Your Devices</button>` : ""}</p>
       ${plusOfferHtml()}
       ${renewalText(pr, trial)}`;
@@ -30657,6 +30709,7 @@ window.__sbPlanObj = () => PLAN;
     switch (act) {
       case "plan-open": if (el.dataset.pick) P.pick = el.dataset.pick; proSheet(id === "devices" ? `The free plan syncs on up to ${lims("free").devices} devices` : el.dataset.reason || ""); return true;
       case "plan-buy": buy(id); return true;
+      case "plan-parent": { const go = (el.closest(".plan-sheet") || dlg).querySelector(".plan-go"); askParent(go ? go.dataset.id : "yearly"); return true; }
       case "plan-pick": {
         // pick a plan: the tiles and the button follow, without redrawing the sheet
         P.pick = id;
@@ -46405,7 +46458,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
 `;
   document.head.appendChild(css);
   const save = v => call("set_username", {p_name: v}).then(n => { keep(String(n || v)); return String(n || v); }, e => { throw new Error(rpcErr(e)); });
-  window.SBUNAME = {problem: UNAME.problem, live, save, ensure, sheet, field, wireCheck, cached, ensureAge, ageCached, bdayField, bdayOf, yearsOld, refused, refuse, NO_ACCOUNT, ageReady, T: {UNAME}};
+  window.SBUNAME = {ageNow, problem: UNAME.problem, live, save, ensure, sheet, field, wireCheck, cached, ensureAge, ageCached, bdayField, bdayOf, yearsOld, refused, refuse, NO_ACCOUNT, ageReady, T: {UNAME}};
 })();
 
 /* ===== module: 81-friends.js ===== */
