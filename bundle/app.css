@@ -11838,7 +11838,9 @@ button.pr-stat{cursor:pointer}
 .pr-card-go .pr-play{margin-top:0}
 @media (max-height:780px){.pr-card-go{bottom:-14px;margin-bottom:-14px;padding-bottom:12px}}
 /* narrow screens: the whole Ready panel scrolls (not the card), so play pins to the bottom of the screen */
-@media (max-width:860px){.pr-card{overflow:visible}.pr-card-go{bottom:-20px}}
+/* (phones: the card scrolls inside itself, so play pins to the card's own bottom edge. When the whole overlay scrolled instead, its
+   padding and the home bar's room left a strip under play where the card's rows showed through) */
+@media (max-width:860px){.pr-card{overflow:auto;overscroll-behavior:contain;max-height:calc(100vh - 86px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 86px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}}
 .prg-team li.prg-ns{border-left-style:dashed;border-left-color:color-mix(in srgb,currentColor 25%,transparent);opacity:.92}
 .prg-ns-add{padding:4px 10px;font-size:.76rem;min-height:0;flex:none}
 .pr-card .prg-ns-add{background:rgba(255,255,255,.1);color:#EEF2FA;border-color:rgba(255,255,255,.22)}
@@ -11867,6 +11869,81 @@ button.pr-stat{cursor:pointer}
 .rv-pres:hover .rv-stamp{transform:scale(1.06)}
 @media (prefers-reduced-motion:reduce){.rv-pres .pr-scr,.rv-pres .rv-stamp{transition:none}.rv-pres:hover .pr-scr,.rv-pres:hover .rv-stamp{transform:none}}
 html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv-pres:hover .rv-stamp{transform:none}
+/* ---- light stage (generated) ---- */
+/* The practice stage in light mode (pr-day, set from the app's theme in 99-present.js): every dark surface and light text of the
+   stage swapped for the app's own light colours. Slides, and the chips and buttons laid over a slide or video, keep their look.
+   Written by scripts/present-light.py from the rules above: run it again after changing a colour there */
+.pr-stage.pr-day{color-scheme:light}
+.pr-stage.pr-day .pr-card .pr-step,.pr-stage.pr-day .pr-th.on .pr-th-t{color:var(--ink)}
+.pr-stage.pr-day .pr-frame{box-shadow:0 18px 44px rgba(20,30,50,.18)}
+.pr-stage.pr-day :is(.pr-plan-btn,.pr-plan .btn,.pr-card .btn){color:var(--ink)}
+/* (the coloured Plan button stays coloured: placed after the generated rules for buttons) */
+.pr-stage.pr-day{background:var(--bg,#F3F6FB);color:var(--ink)}
+.pr-stage.pr-day .pr-clock span{color:var(--muted)}
+.pr-stage.pr-day .pr-end,.pr-stage.pr-day .pr-pp{border:1px solid color-mix(in srgb,var(--ink) 20%,transparent)}
+.pr-stage.pr-day .pr-notes{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.pr-stage.pr-day .pr-nav{border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.pr-stage.pr-day .pr-cap{background:rgba(20,30,50,.14);color:var(--ink)}
+.pr-stage.pr-day .pr-th-bar{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.pr-stage.pr-day .pr-th-t{color:var(--muted)}
+.pr-stage.pr-day .pr-ready{background:color-mix(in srgb,var(--bg,#F3F6FB) 78%,transparent)}
+.pr-stage.pr-day .pr-ready-x{border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);background:color-mix(in srgb,var(--surface,#fff) 88%,transparent);color:var(--ink)}
+.pr-stage.pr-day .pr-ready-x:hover{background:var(--surface,#fff)}
+.pr-stage.pr-day .pr-card{background:var(--surface,#fff);border:1px solid color-mix(in srgb,var(--ink) 10%,transparent);box-shadow:0 24px 60px rgba(20,30,50,.14)}
+.pr-stage.pr-day .pr-card-row > span{color:var(--muted)}
+.pr-stage.pr-day .pr-card .pr-step{border-color:color-mix(in srgb,var(--ink) 20%,transparent)}
+.pr-stage.pr-day .pr-card-sub{color:var(--muted)}
+.pr-stage.pr-day .pr-card-note{color:color-mix(in srgb,var(--ink) 75%,var(--muted))}
+.pr-stage.pr-day .pr-card .segb{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.pr-stage.pr-day .pr-card .segb button{color:color-mix(in srgb,var(--ink) 75%,var(--muted))}
+.pr-stage.pr-day .pr-tog{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.pr-stage.pr-day .pr-tog em{color:var(--muted)}
+.pr-stage.pr-day .pr-card-link{color:color-mix(in srgb,var(--ink) 75%,var(--muted))}
+.pr-stage.pr-day .pr-plan-btn{background:color-mix(in srgb,var(--ink) 6%,transparent);border-color:color-mix(in srgb,var(--ink) 16%,transparent)}
+.pr-stage.pr-day .pr-plan{background:var(--surface,#fff);border:1px solid color-mix(in srgb,var(--ink) 10%,transparent);box-shadow:0 24px 60px rgba(20,30,50,.14)}
+.pr-stage.pr-day .pr-plan .mini,.pr-stage.pr-day .pr-plan .link-btn{color:color-mix(in srgb,var(--ink) 75%,var(--muted))}
+.pr-stage.pr-day .pr-plan-sec{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.pr-stage.pr-day .pr-plan-sec select{background:var(--bg,#F3F6FB);border:1px solid color-mix(in srgb,var(--ink) 16%,transparent)}
+.pr-stage.pr-day .pr-spk-ed{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.pr-stage.pr-day .pr-x{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.pr-stage.pr-day .pr-sptot{color:color-mix(in srgb,var(--ink) 75%,var(--muted))}
+.pr-stage.pr-day .pr-pl{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.pr-stage.pr-day .pr-pl-n{color:var(--muted)}
+.pr-stage.pr-day .pr-step.sm{border-color:color-mix(in srgb,var(--ink) 20%,transparent)}
+.pr-stage.pr-day .pr-secname{color:var(--muted)}
+.pr-stage.pr-day .pr-ib{border:1px solid color-mix(in srgb,var(--ink) 20%,transparent)}
+.pr-stage.pr-day .pr-qa{background:var(--surface,#fff);border:1px solid color-mix(in srgb,var(--ink) 10%,transparent)}
+.pr-stage.pr-day .pr-qa-face{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.pr-stage.pr-day .pr-qa-t{color:var(--muted)}
+.pr-stage.pr-day .pr-rm-card{background:var(--surface,#fff);border:1px solid color-mix(in srgb,var(--ink) 11%,transparent);box-shadow:0 20px 50px rgba(20,30,50,.14)}
+.pr-stage.pr-day .pr-rm-card .mini{color:color-mix(in srgb,var(--ink) 75%,var(--muted))}
+.pr-stage.pr-day .pr-plan .btn,.pr-stage.pr-day .pr-card .btn{background:color-mix(in srgb,var(--ink) 8%,transparent);border-color:color-mix(in srgb,var(--ink) 20%,transparent)}
+.pr-stage.pr-day .pr-plan .btn:hover,.pr-stage.pr-day .pr-card .btn:hover{background:color-mix(in srgb,var(--ink) 13%,transparent)}
+.pr-stage.pr-day .pr-card .prg-team{background:color-mix(in srgb,var(--ink) 5%,transparent);border-color:color-mix(in srgb,var(--ink) 10%,transparent)}
+.pr-stage.pr-day .pr-steps{background:var(--surface,#fff);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);box-shadow:0 6px 18px rgba(20,30,50,.14)}
+.pr-stage.pr-day .pr-steps i{background:color-mix(in srgb,var(--ink) 22%,transparent)}
+.pr-stage.pr-day .pr-steps b{color:var(--ink)}
+.pr-stage.pr-day .pr-steps em{color:var(--muted)}
+.pr-stage.pr-day .pr-mv.on{box-shadow:0 10px 30px rgba(20,30,50,.14)}
+.pr-stage.pr-day .pr-plan-pages{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.pr-stage.pr-day .pr-plan-vids li{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.pr-stage.pr-day .pr-vlen{border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.pr-stage.pr-day .pr-vadd-in select,.pr-stage.pr-day .pr-vadd-in input{border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.pr-stage.pr-day .pr-card .pr-tgt-v[role=button]:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.pr-stage.pr-day,.pr-stage.pr-day *{scrollbar-color:color-mix(in srgb,var(--ink) 16%,transparent) transparent}
+.pr-stage.pr-day ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.pr-stage.pr-day ::-webkit-scrollbar-thumb:hover{background-color:color-mix(in srgb,var(--ink) 26%,transparent)}
+.pr-stage.pr-day .pr-rm-card .btn{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 18%,transparent)}
+.pr-stage.pr-day .pr-rm-card .btn:hover{background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.pr-stage.pr-day .pr-card-go{background:linear-gradient(to bottom,transparent,var(--surface,#fff) 18px)}
+.pr-stage.pr-day .pr-card .prg-ns-add{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 18%,transparent)}
+.pr-stage.pr-day .pr-fr-code{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent);border:1px dashed color-mix(in srgb,var(--ink) 20%,transparent)}
+.pr-stage.pr-day .pr-nav-next{border:0;background:var(--pc,var(--accent,#7A4FD6));color:#fff}
+.pr-stage.pr-day .pr-pace.p-ok,.pr-stage.pr-day .pr-pace.p-ahead{color:#13703F;background:rgba(46,158,107,.16)}
+.pr-stage.pr-day .pr-pace.p-behind{color:#8A5200;background:rgba(232,163,58,.2)}
+.pr-stage.pr-day .pr-pace.p-over{color:#B42318;background:rgba(224,86,91,.16)}
+.pr-stage.pr-day .pr-rec{color:#B42318;background:rgba(224,86,91,.14)}
+.pr-stage.pr-day .pr-hero,.pr-stage.pr-day .pr-hero.btn,.pr-stage.pr-day .pr-card .pr-hero.btn:hover{background:var(--pc-grad) border-box no-repeat;color:var(--pc-ink);border-color:transparent}
 /* ===== module: 99-shop-home.css ===== */
 /* The Style Shop's front: Shop home, Yours, Build Your Look, and the way back from a See All page */
 .sheet.shop.sbh-on .shop-rail{display:none}

@@ -131404,10 +131404,15 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     plan(S); textsOf(S.d).then(() => { if (STG === S && !S.started) paintPlan(); }).catch(() => {});
     stageBuild();
   }
+  const prDark = () => { try { return typeof isDark === "function" ? !!isDark() : document.documentElement.dataset.theme === "dark"; } catch (e) { return true; } };
+  // (the theme changed while practicing: the stage follows)
+  try { new MutationObserver(() => { const el = document.getElementById("prStage"); if (el && !el.classList.contains("pr-light")) el.classList.toggle("pr-day", !prDark()); }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]}); } catch (e) {}
   function stageBuild(){
     const S = STG; if (!S) return;
     const p = S.p, c = courseOf(p.courseId);
     S.el.classList.remove("pr-light");
+    // the app in light mode: the stage too (it was always dark); the slides themselves look the same either way
+    S.el.classList.toggle("pr-day", !prDark());
     const idx = Array.from({length: S.d.n}, (_, i) => i).filter(i => inSec(S, i));
     S.el.innerHTML = `<div class="pr-top">
         ${c ? `<span class="pr-course" style="--c:${esc(colorOf(p.courseId))}">${esc(courseLabel(c))}</span>` : ""}
@@ -131441,7 +131446,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     if (S.started) { box.hidden = true; box.innerHTML = ""; return; }
     if (S.follow) {
       box.hidden = false;
-      box.innerHTML = `<button type="button" class="pr-ready-x" data-act="pr-close" aria-label="Leave" title="Leave">×</button><div class="pr-ready-in"><div class="pr-card" role="group" aria-label="Rehearsing together"><b class="pr-card-h">Rehearsing Together</b>
+      box.innerHTML = `<button type="button" class="pr-ready-x" data-act="pr-close" aria-label="Leave" title="Leave"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="pr-ready-in"><div class="pr-card" role="group" aria-label="Rehearsing together"><b class="pr-card-h">Rehearsing Together</b>
         <p class="pr-card-sub">${esc(S.follow.host || "Someone in your group")} is leading. The slides and the clock follow them, and you can move the slides when it's your turn.</p>
         <p class="pr-card-note mini" id="prFollowState">${S.fSeen ? "Waiting for the rehearsal to start…" : "Connecting…"}</p>
         <div class="pr-card-go"><button type="button" class="pr-play" data-act="pr-play" aria-label="Start the rehearsal for everyone">${IC.play}</button><span class="pr-card-sub">Anyone can start it.</span></div></div></div>`;
@@ -131450,7 +131455,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const p = S.p, lk = locked(), canRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof window.MediaRecorder === "function");
     const g = grp(p), hasNotes = S.d.notes.some(Boolean);
     box.hidden = false;
-    box.innerHTML = `<button type="button" class="pr-ready-x" data-act="pr-close" aria-label="Close" title="Close">×</button><div class="pr-ready-in">
+    box.innerHTML = `<button type="button" class="pr-ready-x" data-act="pr-close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="pr-ready-in">
       <div class="pr-card" role="group" aria-label="Ready to practice">
         <b class="pr-card-h">Ready When You Are</b>
         ${S.sec ? `<div class="pr-card-row"><span>Section: slides ${S.sec[0] + 1} to ${S.sec[1] + 1}</span>${stepper(S.secTgt, "pr-sectgt", "prSecT", "this section")}</div><button type="button" class="link-btn pr-card-link" data-act="pr-sec-off">Practice the Whole Talk Instead</button>`
