@@ -191,7 +191,7 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
   "Ask Studyboard", "Ask Studyboard a question", "I have a question for Studyboard", "Help me with my schoolwork in Studyboard"; Siri
   then asks "What do you want to know?" (a question can't be part of a phrase). It took Assignment Grade's App Shortcut slot (Apple
   allows 10); Assignment Grade is still in the Shortcuts app, and Ask Studyboard answers "what did I get on…" too. Below iOS 26 or
-  without Apple Intelligence it says what it needs. Add it to the App target with the other Siri files: `StudyboardShortcuts.swift` doesn't build without it.
+  without Apple Intelligence it says what it needs. `npm run ios:stage` adds it to the App target for you (`scripts/ios-native-app-files.js`), with `StudyboardAskSearch.swift`: `StudyboardShortcuts.swift`, `StudyboardPlugins.swift` and `SBSiriData.swift` don't build without them.
 * **What Ask Studyboard can search, `native/StudyboardAskSearch.swift`:** besides tasks, classes and grades, the app writes a second
   file for Siri, the library (`siriLibrary` in `src/js/96-siri.js`, up to 3.5 million characters, in the app's own container, deleted on
   sign-out): notes and whiteboards, calendar events with where they are and their notes, each task's details with what the school site
