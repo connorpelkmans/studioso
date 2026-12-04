@@ -10474,6 +10474,9 @@ dialog > .sheet:has(> :is(.occv-band,.g2-sheet-head):first-child){border-radius:
   #view .nu-acts,#dlg .cls-acts,#view .gn-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   :is(#view .nu-acts,#dlg .cls-acts,#view .gn-acts) > .btn{width:100%;min-width:0;margin:0;justify-content:center;white-space:nowrap}
   :is(#view .nu-acts,#dlg .cls-acts) > .btn:first-child:nth-last-child(odd){grid-column:1/-1}
+  /* Do This Next: the focus button always takes the full row ("Start a 25m Focus" doesn't fit half a phone), and a button left alone after it does too */
+  #view .nu-acts > .btn.primary:first-child{grid-column:1/-1}
+  #view .nu-acts > .btn.primary:first-child ~ .btn:last-child:nth-child(even){grid-column:1/-1}
   #view .gn-acts > :nth-child(3){grid-column:1/-1;justify-self:center;min-height:44px}
   #view .gr-headrow{flex-wrap:wrap;row-gap:10px}
   #view .gr-headrow > h3{flex:1 0 100%}
