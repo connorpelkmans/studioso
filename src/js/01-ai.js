@@ -824,10 +824,15 @@ function aiJobFailed(){ try { document.dispatchEvent(new CustomEvent("sb-ai-job"
 // The status line of a sheet scrolls into view when it changes, so a message is never hidden below the fold
 function aiShowStatus(el){ try { if (el && el.textContent.trim() && el.isConnected) el.scrollIntoView({block: "nearest", behavior: "smooth"}); } catch (e) {} }
 function aiWaiting(d){ AI_WAITING = Math.max(0, AI_WAITING + d); try { document.dispatchEvent(new CustomEvent("sb-ai-wait", {detail: AI_WAITING})); } catch (e) {} }
-async function aiCall({system, parts, schema, maxTokens = 24000, temperature = 0.4, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false}){
+// On the device, work that copies from the student's material (cards, quizzes, summaries, reading a photo, sorting, picking an
+// intent) is written at a low temperature unless the caller sets one: a small model at 0.4 rewords and drifts more than a big one
+// does, and these answers are checked against the material's own wording. Talk and explanations keep 0.4.
+const DEV_EXACT_TASK = /^(cards|cards-light|quiz|cases|topics|summary|classify|ocr|transcribe|transcript|photo|capture|syllabus|title|linknotes|outline|check|grade|rubric|ask-pdf|quickadd|task|triage|mathread|estimate)$/;
+async function aiCall({system, parts, schema, maxTokens = 24000, temperature, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false}){
   const arguments0 = arguments[0];
   let cfg = aiCfg();
   try { if (window.SBAREA) system = SBAREA.aiSystem(system); } catch (e) {}
+  const devTemp = temperature == null ? (DEV_EXACT_TASK.test(task) ? 0.2 : 0.4) : temperature; if (temperature == null) temperature = 0.4;
   system = aiCopyRule(system, task);
   if (auto) { const a = autoState(); if (!a.on) throw aiErr("auto-off", "Automatic AI is off."); cfg = a.cfg; }
   if (inPreview()) throw aiErr("preview", "AI features work in the Studyboard app and on your website, not in this preview.");
@@ -853,7 +858,7 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature = 0
       catch (e) { if (e && e.out && backup && !(signal && signal.aborted) && aiProUsedUp()) { if (!auto) aiWaiting(-1); clearTimeout(slow); try { return await aiCall(arguments0); } finally { if (!auto) aiWaiting(1); } } throw e; }
     }
     // The AI on this device: nothing is sent anywhere (01-ai-device.js)
-    if (cfg.provider === "device") return await devCall({system, parts, schema, maxTokens, temperature, signal, search, urlContext, onStatus, onPartial, auto});
+    if (cfg.provider === "device") return await devCall({system, parts, schema, maxTokens, temperature: devTemp, signal, search, urlContext, onStatus, onPartial, auto});
     // Claude only ever runs as Studyboard AI Pro does (Haiku 5.5, thinking per job, its limits), whatever model was saved
     if (cfg.provider === "anthropic") return await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, own: cfg.key});
     if (cfg.provider === "openai") return await openaiCall(cfg, {system, parts, schema, maxTokens, ms, signal, search, urlContext});
@@ -1551,6 +1556,9 @@ const AI_PART = (x, i, n) => `Part ${i + 1} of ${n} of the material${SBSECT.labe
 // The pictures of a section's figure pages, each named by its page, and a line asking the AI to use them
 const aiFigParts = x => (x.section.figs || []).flatMap(p => [{text: `Page ${p.n % 1000} of the material (a figure in this part):`}, {inline_data: {mime_type: "image/jpeg", data: p.img}}]);
 const aiFigAsk = x => (x.section.figs || []).length ? " Pictures of this part's pages with figures are attached: where they matter, include what the figures show (labels, parts, steps, trends), described in words so each card works without the picture." : "";
+/* (The example's backs use its notes' own words, as the instructions ask: a small model copies what the example DOES over what the
+   instructions say, and an example whose backs reworded their notes taught it to reword: "a membrane that lets only some substances
+   pass" for "selectively permeable membrane".) */
 /* Small on-device models (01-ai-device.js) write noticeably better cards with: a worked example to copy, short sections, the
    sentence each card comes from written first (so the card stays tied to the notes, and a made-up one can be caught), and a second
    pass where the model checks its own cards against the notes as a strict teacher. Quizzes: the model takes its own quiz from the
@@ -1563,7 +1571,7 @@ const aiOnDevice = () => { try { return aiCfg().provider === "device"; } catch (
 const DEV_CARD_SCHEMA = {type: "OBJECT", properties: {
   deckTitle: {type: "STRING", description: "Short name for these cards, 2 to 6 words"},
   cards: {type: "ARRAY", items: {type: "OBJECT", properties: {
-    basis: {type: "STRING", description: "3 to 8 words copied exactly from the sentence in the notes this card is based on"},
+    basis: {type: "STRING", description: "The sentence in the notes this card is based on, copied exactly"},
     front: {type: "STRING"}, back: {type: "STRING"},
     hint: {type: "STRING", description: "A one-sentence nudge that helps recall the back without using its words"}}, required: ["basis", "front", "back"]}}},
   required: ["cards"]};
@@ -1595,10 +1603,10 @@ const DEV_CARD_EXAMPLE = `
 
 Example. Notes: "Osmosis is the diffusion of water across a selectively permeable membrane. Water moves toward the side with the higher solute concentration. A red blood cell placed in a hypotonic solution gains water and can burst."
 Good cards:
-{"basis":"Osmosis is the diffusion of water across a selectively permeable membrane.","front":"What is osmosis?","back":"The movement of water by diffusion through a membrane that lets only some substances pass.","hint":"It's diffusion, but only for one very common molecule."}
-{"basis":"Water moves toward the side with the higher solute concentration.","front":"In osmosis, which way does water move?","back":"Toward the side with more dissolved solute.","hint":"Water flows to dilute the more crowded side."}
-{"basis":"A red blood cell placed in a hypotonic solution gains water and can burst.","front":"What happens to a red blood cell in a hypotonic solution?","back":"Water rushes in, so it swells and may burst.","hint":"Hypo- means the outside has less solute than the inside."}
-Bad cards (never write these): front "What does the text say about osmosis?" (vague); back "See the notes" (no answer); a front that already contains its answer; a card about the lecture title, date or instructor.`;
+{"basis":"Osmosis is the diffusion of water across a selectively permeable membrane.","front":"What is osmosis?","back":"The diffusion of water across a selectively permeable membrane.","hint":"It's diffusion, but only of one very common molecule."}
+{"basis":"Water moves toward the side with the higher solute concentration.","front":"In osmosis, which way does water move?","back":"Toward the side with the higher solute concentration.","hint":"Water flows to dilute the more crowded side."}
+{"basis":"A red blood cell placed in a hypotonic solution gains water and can burst.","front":"What happens to a red blood cell placed in a hypotonic solution?","back":"It gains water and can burst.","hint":"Hypo- means less solute outside the cell than inside it."}
+Bad cards (never write these): front "What does the text say about osmosis?" (vague); back "See the notes" (no answer); back "Water goes to the crowded side" (reworded: it lost the notes' term, solute concentration); a front that already contains its answer; a card about the lecture title, date or instructor.`;
 // Is the card's "basis" really in the notes? (most of its longer words are, in a run of at least 3 that matches the notes' wording)
 // Is a fact (or a card's source sentence) really from the notes? Small models reword what they restate ("ended slavery" for
 // "abolished slavery"), so word overlap alone throws out true facts (on the stand-in model it dropped a third of them). What gives
@@ -1660,7 +1668,7 @@ const DEV_FACTS_SCHEMA = {type: "OBJECT", properties: {facts: {type: "ARRAY", it
 const DEV_FACT_CARDS_SCHEMA = {type: "OBJECT", properties: {deckTitle: {type: "STRING", description: "Short name for these cards, 2 to 6 words"}, cards: {type: "ARRAY", items: {type: "OBJECT", properties: {
   n: {type: "INTEGER"}, front: {type: "STRING"}, back: {type: "STRING"}, hint: {type: "STRING", description: "A one-sentence nudge that helps recall the back without using its words"}}, required: ["n", "front", "back"]}}}, required: ["cards"]};
 const DEV_FACTS_SYSTEM = "You list the facts in a student's notes. Each fact is one short, complete sentence that makes sense on its own, in the notes' own wording (their terms and phrasing as written): name what it is about (never start with 'it' or 'this'). Include definitions, numbers, names, dates, causes and effects, steps, comparisons and examples. Keep the notes' order. Leave out filler such as titles, page numbers and 'in this lecture'. Use only what the notes say.";
-const DEV_FACT_CARDS_SYSTEM = "You turn facts into flashcards. For each numbered fact, write one card with the same number. front: a specific question that the fact answers, at most 15 words, that doesn't contain the answer. back: just the answer, short, using the fact's own wording: its terms, names, numbers and phrasing exactly as written (say 'ATP', not 'fuel'; 'holds the DNA', not 'manages the cell'). Example: fact \"Glycolysis takes place in the cytoplasm and does not need oxygen.\" gives front \"Where in the cell does glycolysis happen?\" and back \"In the cytoplasm (it doesn't need oxygen).\"";
+const DEV_FACT_CARDS_SYSTEM = "You turn facts into flashcards. For each numbered fact, write one card with the same number. front: a specific question that the fact answers, at most 15 words, that doesn't contain the answer. back: just the answer, short, using the fact's own wording: its terms, names, numbers and phrasing exactly as written (say 'ATP', not 'fuel'; 'holds the DNA', not 'manages the cell'). Example: fact \"Glycolysis takes place in the cytoplasm and does not need oxygen.\" gives front \"Where in the cell does glycolysis take place?\" and back \"In the cytoplasm (it does not need oxygen).\"";
 // The facts in one part of the notes, checked against it, without repeats, spread across the part. Listed once per part and
 // shared by its cards and its quiz questions
 function aiDevFacts(x, o, cap){

@@ -226,9 +226,11 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
   * Siri's own phrases ("Studyboard hasn't added support…"): Info.plist gets `CFBundleSpokenName` = "Study board" and an
     `INAlternativeAppNames` entry ("Study Board", hint "study board"), from `Info.plist.additions.plist` (Apple's Technical Q&A
     QA1950). Developers report these don't always change Siri's voice.
-  * Studyboard's own replies and Ask Studyboard's answers write the name as "Studyboard" (`SBSay.name`, `SBSiriData.swift`), by
-    choice: "Study Board" and a zero-width space ("Study" + U+200B + "board") were tried, and the brand is kept as written even
-    though Siri's voice may say "stewdyboard".
+  * Studyboard's own replies, which name the app to confirm what was done ("Added bio lab report to Studyboard", "I marked it done
+    in Studyboard"): every one uses `SBSay.name` (`SBSiriData.swift`), "Study" + a hair space (U+200A) + "board". It looks almost the same
+    on screen (a gap about a pixel wide), and the voice should hear two words; a zero-width space was tried first and Siri still said
+    "stewdyboard". The server's "Added to Studyboard: …" and Ask Studyboard's answers go through
+    `SBSay.spoken`, which does the same. If a device test shows Siri still says it wrong, change `SBSay.name` to "Study board".
   * Siri's own answers (asked without saying Studyboard) name the app from the system, not from us: that's `CFBundleSpokenName`.
     Check the built app's Info.plist has it (`npm run ios:stage` merges it in; it's skipped if the Xcode project wasn't staged).
 * **Test plan:** on a supported iPhone with no key, on iOS 26 and on iOS 27: make flashcards from a few pages of notes, from a photo
