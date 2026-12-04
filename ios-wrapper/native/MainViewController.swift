@@ -6,6 +6,7 @@ import AuthenticationServices
 import CryptoKit
 import StoreKit
 import BackgroundTasks
+import AVFoundation
 
 class MainViewController: CAPBridgeViewController, WKScriptMessageHandler {
     private var offsetWatch: NSKeyValueObservation?
@@ -13,7 +14,7 @@ class MainViewController: CAPBridgeViewController, WKScriptMessageHandler {
 
     override func capacitorDidLoad() {
         // Studyboard's own plugins, each only if its file is in the project (so this file builds whatever you've added)
-        for name in ["StudyboardFocusActivityPlugin", "StudyboardHomeWidgetsPlugin", "StudyboardCaptureTokenPlugin", "StudyboardSharedQueuePlugin", "StudyboardSiriDataPlugin", "StudyboardLmsPlugin", "StudyboardSignInPlugin", "StudyboardStorePlugin", "StudyboardHapticsPlugin", "StudyboardOnDeviceAIPlugin", "StudyboardFocusGuardPlugin", "StudyboardNotifActionsPlugin"] {
+        for name in ["StudyboardFocusActivityPlugin", "StudyboardHomeWidgetsPlugin", "StudyboardCaptureTokenPlugin", "StudyboardSharedQueuePlugin", "StudyboardSiriDataPlugin", "StudyboardLmsPlugin", "StudyboardSignInPlugin", "StudyboardStorePlugin", "StudyboardHapticsPlugin", "StudyboardSoundsPlugin", "StudyboardOnDeviceAIPlugin", "StudyboardFocusGuardPlugin", "StudyboardNotifActionsPlugin"] {
             // (ios:stage also lists them for Capacitor, which then connects them itself; never twice)
             if let type = NSClassFromString(name) as? CAPPlugin.Type, let plugin = (type as NSObject.Type).init() as? CAPPlugin,
                bridge?.plugin(withName: (plugin as? CAPBridgedPlugin)?.jsName ?? "") == nil {
@@ -282,6 +283,82 @@ public class StudyboardHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
             self.selection = nil
             call.resolve()
         }
+    }
+}
+
+// Sound effects (src/js/01-sfx.js), played by the app rather than the page: iOS mutes a page's sound while the phone is on silent,
+// and most students keep it there, so in the app they were never heard. These play on silent too, over whatever else is playing
+// (music keeps going: .mixWithOthers), at the level the page asks for. A sound is a recording from the app's own sounds/ folder
+// (public/sounds/<file>.mp3) or a short WAV the page made (the prize wheel's ticks, and stand-ins), kept here under its key so
+// it's sent once.
+@objc(StudyboardSoundsPlugin)
+public class StudyboardSoundsPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDelegate {
+    public let identifier = "StudyboardSoundsPlugin"
+    public let jsName = "StudyboardSounds"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "play", returnType: CAPPluginReturnPromise)
+    ]
+    private var cache: [String: Data] = [:]
+    private var playing: [AVAudioPlayer] = []
+
+    private static func fileData(_ name: String) -> Data? {
+        guard name.range(of: "^[a-z0-9][a-z0-9/-]{0,60}$", options: .regularExpression) != nil, !name.contains("..") else { return nil }
+        guard let base = Bundle.main.resourceURL else { return nil }
+        return try? Data(contentsOf: base.appendingPathComponent("public/sounds/" + name + ".mp3"))
+    }
+    private static func num(_ v: Any?) -> Double? {
+        if let n = v as? NSNumber { return n.doubleValue }
+        if let d = v as? Double { return d }
+        return nil
+    }
+    // the app's sound: plays on silent, mixed with other apps' sound (set again each time: the page's own audio can change it)
+    private func takeSound() {
+        let s = AVAudioSession.sharedInstance()
+        if s.category != .playback || !s.categoryOptions.contains(.mixWithOthers) {
+            try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        }
+        try? s.setActive(true)
+    }
+
+    @objc func play(_ call: CAPPluginCall) {
+        let parts = call.getArray("parts", JSObject.self) ?? []
+        DispatchQueue.main.async {
+            self.takeSound()
+            var played = 0
+            var missing: [String] = []
+            for p in parts {
+                var data: Data? = nil
+                if let f = p["file"] as? String {
+                    data = self.cache["f:" + f] ?? Self.fileData(f)
+                    if let d = data { self.cache["f:" + f] = d }
+                } else if let k = p["key"] as? String {
+                    if let w = p["wav"] as? String, let d = Data(base64Encoded: w), d.count < 3_000_000 { self.cache["k:" + k] = d }
+                    data = self.cache["k:" + k]
+                    if data == nil { missing.append(k) }
+                    // sent ahead of when it's needed (the prize wheel's ticks): kept, not played
+                    if (p["prime"] as? Bool) == true { continue }
+                }
+                guard let d = data, let pl = try? AVAudioPlayer(data: d) else { continue }
+                pl.delegate = self
+                pl.volume = Float(max(0, min(1, Self.num(p["gain"]) ?? 1)))
+                if let r = Self.num(p["rate"]), abs(r - 1) > 0.001 { pl.enableRate = true; pl.rate = Float(max(0.5, min(2, r))) }
+                if let pan = Self.num(p["pan"]) { pl.pan = Float(max(-1, min(1, pan))) }
+                pl.prepareToPlay()
+                let delay = max(0, Self.num(p["delay"]) ?? 0)
+                let ok = delay > 0.001 ? pl.play(atTime: pl.deviceCurrentTime + delay) : pl.play()
+                if ok {
+                    played += 1
+                    self.playing.append(pl)
+                    // (a burst of coins can't pile up without end)
+                    if self.playing.count > 32 { self.playing.removeFirst().stop() }
+                }
+            }
+            call.resolve(["played": played, "missing": missing])
+        }
+    }
+
+    public func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        DispatchQueue.main.async { self.playing.removeAll { $0 === player } }
     }
 }
 

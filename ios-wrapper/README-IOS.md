@@ -184,6 +184,9 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
 * **Web pages (Cards From a Link):** `readPage` opens the page in an invisible WKWebView on the phone (a private data store, nothing
   kept, 15 seconds at most), lets its scripts run, and returns the HTML; the app extracts its text (`src/js/01-page-text.js`). If it
   fails, the app fetches the page directly, then asks the website's `/api/page-text`.
+* **Sound effects, `StudyboardSoundsPlugin` in `native/MainViewController.swift`:** the app plays the sound effects
+  (`src/js/01-sfx.js`) itself, from its own copy of `sounds/`, because iOS mutes a page's sound while the phone is on silent.
+  They play on silent too, mixed over any music. Nothing to add: it's in `MainViewController.swift`, which is always built in.
 * **Ask Studyboard (Siri), `native/StudyboardAskAI.swift`:** an App Intent that takes an open question ("what should I do first
   tonight?", "anything for chem this week?") and has the on-device model answer it in a sentence or two, out loud, with the app
   closed, from the same on-device copy the other Siri answers use (`SBSiriData.swift`; grades only if allowed). It only reads: adding,
