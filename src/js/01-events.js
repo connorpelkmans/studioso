@@ -54,8 +54,9 @@ function todayCleared(){
   } catch (e) { return false; }
 }
 if (window.__SB_TEST) window.__sbHaptic = {device: () => hapticDevice(), cleared: () => todayCleared(), del: id => deleteTask(id), task: id => clone(state.tasks[id] || null), today: () => todayISO(), apply: ch => applyChanges(ch, null)};
-// Switching tabs shows the new page at once, fully drawn: no fade, and no copy of the old page left over it while the new one appears
-function tabSwap(changed, go){ go(); }
+// Switching tabs draws the new page at once (no copy of the old page is left over it); a tab changed by hand fades its content
+// in quickly as it lands (99-feel.js)
+function tabSwap(changed, go){ if (changed && window.SBFEEL) SBFEEL.askFade("tab"); go(); }
 // Where a press on the screen began: a tap that starts inside the note being edited is a tap in the note, even when the note
 // moves under the finger before it lifts (on a phone, tapping back in the text box hides the note's options at once, so the
 // sheet shrinks and the end of the tap lands on the dimmed page behind it; that used to close the note)

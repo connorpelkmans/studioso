@@ -14,7 +14,7 @@
 .gs-fold{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;color:var(--muted);transform:rotate(-90deg)}
 .gs-card.shut .gs-fold{transform:rotate(90deg)}
 .gs-toggle:hover .gs-fold{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
-@media (prefers-reduced-motion:no-preference){.gs-fold{transition:transform .2s}}
+@media (prefers-reduced-motion:no-preference){.gs-fold{transition:transform var(--mo-3) var(--mo-ease)}}
 .gs-bar{display:none}
 .gs-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
 .gs-btn{width:100%;display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 8px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
@@ -34,11 +34,15 @@
 .gs-all .gs-ht{flex:1}
 .gs-party{font-size:1.6rem;line-height:1}
 .gs-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (prefers-reduced-motion:no-preference){.gs-ring{transition:background .3s}}
+@media (prefers-reduced-motion:no-preference){.gs-ring{transition:background var(--mo-4) var(--mo-ease)}}
 .gs-row.ok .gs-btn{min-height:36px;padding-block:4px}
 .gs-row.ok .gs-ck{width:20px;height:20px;margin-inline:2px}
 #view .gs-list li{border:0}
 /* Essentials: what turns on as you go, as small links under the list */
+/* While Pro Is Free: the Pro things to try, under the setup steps */
+.gs-pro{margin:8px 0 2px;padding:10px 0 0;border-top:1px solid color-mix(in srgb,var(--accent) 18%,var(--line))}
+.gs-pro .gs-unl-h{display:flex;align-items:center;gap:6px;padding-inline:8px}
+.gs-pro .gs-list{margin-top:4px}
 .gs-unl{margin:8px 0 2px;padding:10px 8px 2px;border-top:1px solid color-mix(in srgb,var(--accent) 18%,var(--line))}
 .gs-unl-h{margin:0 0 6px;font:800 .72rem/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .gs-unl-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
@@ -51,3 +55,7 @@
 .gs-unl-t{display:flex;flex-direction:column;min-width:0;line-height:1.25}
 .gs-unl-t b{font-size:.9rem;color:var(--ink)}
 .gs-unl-t .mini{color:var(--muted)}
+
+/* "Show N More": the rest of a long list */
+.gs-more-li{padding:2px 8px 4px 44px}
+.gs-more{min-height:32px;font-weight:700}

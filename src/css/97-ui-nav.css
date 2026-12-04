@@ -3,7 +3,7 @@
    97-ui-nav.js sets data-fit on nav.tabs to the roomiest level where every button fits:
    1 tighter spacing, 2 tools as a grid of icons, 3 small tab labels, 4 icon-only tabs, 5 smallest windows. */
 @media (min-width:980px){
-  nav.tabs .in button,nav.tabs .nav-tool{transition:background .15s,color .15s}
+  nav.tabs .in button,nav.tabs .nav-tool{transition:background var(--mo-2) var(--mo-ease),color var(--mo-2) var(--mo-ease)}
 
   /* 1: a little tighter */
   nav.tabs:is([data-fit="1"],[data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]){gap:8px;padding-top:12px}

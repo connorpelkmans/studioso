@@ -1051,6 +1051,7 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
     aiProSet(auto && j.error === "today" ? Object.assign({}, j, {error: ""}) : j);
   }
   if (res.ok && j.data && typeof j.data === "object") {
+    if (!auto && !own) { try { if (window.SBGS) SBGS.mark("p_ai"); } catch(e) {} }
     if (j.soft && !own && !(aiProGet() || {}).softTold) { try { const t = aiProGet(); t.softTold = true; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} if (!auto) setTimeout(() => toast("You've used most of your Studyboard AI Pro for now. Everyday jobs now think a little less so the rest lasts."), 600); }
     return {data: j.data, model: own ? aiModelName("anthropic", "studyboard") : "Studyboard AI Pro", provider: own ? "anthropic" : "studyboard", truncated: !!j.truncated};
   }

@@ -9,6 +9,15 @@ name: Refresh pull request branches
 on:
   push:
     branches: [main]
+  # a pull request opened from a branch that's already behind main (and conflicts on the generated files): bring it up to date now
+  # rather than at the next change to main. pull_request_target runs this file from main; only branches in this repository are touched.
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, ready_for_review]
+  # every 30 minutes too: the pull_request_target runs fail to start on this repository (startup_failure), so a pull request
+  # opened from a branch behind main would otherwise wait for the next change to main. A branch already up to date is left alone
+  schedule:
+    - cron: "7,37 * * * *"
   workflow_dispatch:       # run it by hand from the Actions tab
 
 permissions:

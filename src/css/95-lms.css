@@ -78,7 +78,7 @@
 .bs-hs{border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--surface)}
 .bs-hs>summary{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:12px 2px;cursor:pointer;list-style:none;min-height:44px;box-sizing:border-box}
 .bs-hs>summary::-webkit-details-marker{display:none}
-.bs-hs>summary::after{content:"";margin-left:auto;align-self:center;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s;opacity:.6}
+.bs-hs>summary::after{content:"";margin-left:auto;align-self:center;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform var(--mo-2) var(--mo-ease);opacity:.6}
 .bs-hs[open]>summary::after{transform:rotate(225deg)}
 .bs-hs>.bs-plist{padding:0 0 12px}
 .bs-pmain{flex:1;min-width:0}

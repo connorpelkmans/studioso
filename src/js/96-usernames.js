@@ -256,6 +256,6 @@
 `;
   document.head.appendChild(css);
   const save = v => call("set_username", {p_name: v}).then(n => { keep(String(n || v)); return String(n || v); }, e => { throw new Error(rpcErr(e)); });
-  window.SBUNAME = {problem: UNAME.problem, live, save, ensure, sheet, field, wireCheck, cached, ensureAge, ageCached, bdayField, bdayOf, yearsOld, refused, refuse, NO_ACCOUNT, ageReady, T: {UNAME}};
+  window.SBUNAME = {ageNow, problem: UNAME.problem, live, save, ensure, sheet, field, wireCheck, cached, ensureAge, ageCached, bdayField, bdayOf, yearsOld, refused, refuse, NO_ACCOUNT, ageReady, T: {UNAME}};
 })();
 

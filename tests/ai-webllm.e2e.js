@@ -4,7 +4,7 @@
 // falling back to the small model, saying Not Now and getting it later. The real vendored WebLLM files are loaded too, under the
 // website's own security headers (_headers), to check they load and nothing is blocked.
 const {chromium, executablePath} = require("./pw");
-const path = require("path"), fs = require("fs"), http = require("http");
+const path = require("path"), fs = require("fs"), http = require("http"), crypto = require("crypto");
 const ROOT = path.join(__dirname, "..");
 const MIME = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".wasm": "application/wasm"};
 const H = fs.readFileSync(path.join(ROOT, "_headers"), "utf8");
@@ -25,10 +25,13 @@ const stubs = o => {
   if (o.gpu) window.__SB_GPU_STUB = {requestAdapter: async () => ({features: new Set(o.gpu.f16 ? ["shader-f16"] : []), limits: {maxBufferSize: o.gpu.buf || 4e9, maxStorageBufferBindingSize: o.gpu.bind || 2e9}})};
   if (o.chrome) window.LanguageModel = {availability: async () => "available", create: async () => ({contextWindow: 6000, contextUsage: 100, destroy(){}, prompt: async () => JSON.stringify({answer: "from Chrome"})})};
   const log = window.__webLog = {loads: [], reqs: [], unloads: 0};
-  window.__SB_WEBLLM_STUB = {stubWorker: true, cached: !!o.cached,
+  window.__SB_WEBLLM_STUB = {stubWorker: true, cached: !!o.cached, sums: o.sums,
     CreateWebWorkerMLCEngine: async (w, id, cfg) => {
       log.loads.push({id, cfg: JSON.parse(JSON.stringify(cfg.appConfig))});
       if (o.oomBig && /gemma-4/.test(id)) throw new Error("GPUDevice was lost: out of memory");
+      // (o.files: what the stand-in "downloads" into the browser's cache, where WebLLM keeps a model's files)
+      if (o.files) { const at = cfg.appConfig.model_list.find(x => x.model_id === id).model;
+        for (const [f, body] of Object.entries(o.files)) await (await caches.open(f === "mlc-chat-config.json" ? "webllm/config" : "webllm/model")).put(at + f, new Response(body)); }
       cfg.initProgressCallback({progress: 0.4, text: "Fetching"}); cfg.initProgressCallback({progress: 1, text: "Done"});
       return {chat: {completions: {create: async req => { log.reqs.push(JSON.parse(JSON.stringify(req)));
           // (o.stream: the answer comes in pieces, as the real engine sends it when asked to stream; o.loop: it gets stuck repeating)
@@ -72,7 +75,10 @@ const stubs = o => {
     ok(r.ok && /from Gemma gemma-4-E2B-it-q4f16_1-MLC/.test(r.answer), "after Download, the request is answered by Gemma on the computer: " + JSON.stringify(r));
     const L = await R.p.evaluate(() => window.__webLog);
     const m = L.loads[0].cfg.model_list.find(x => x.model_id === "gemma-4-E2B-it-q4f16_1-MLC");
-    ok(m && m.model === "https://huggingface.co/mlc-ai/gemma-4-E2B-it-q4f16_1-MLC" && /\/vendor\/webllm-0\.2\.89\/libs\/gemma-4-E2B-it-q4f16_1_cs512-webgpu\.wasm$/.test(m.model_lib), "the model files come from Hugging Face; its engine is Studyboard's own copy, not GitHub's");
+    ok(m && m.model === "https://huggingface.co/mlc-ai/gemma-4-E2B-it-q4f16_1-MLC/resolve/633df598b7a473759367855273c63912c9e2bc9a/" && /\/vendor\/webllm-0\.2\.89\/libs\/gemma-4-E2B-it-q4f16_1_cs512-webgpu\.wasm$/.test(m.model_lib), "the model files come from one pinned commit on Hugging Face; its engine is Studyboard's own copy, not GitHub's: " + (m && m.model));
+    { const lib = crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, "vendor/webllm-0.2.89/libs/gemma-4-E2B-it-q4f16_1_cs512-webgpu.wasm"))).digest("base64");
+      ok(m && m.integrity && m.integrity.onFailure === "error" && m.integrity.model_lib === "sha256-" + lib && /^sha256-/.test(m.integrity.config) && /^sha256-/.test(m.integrity.tokenizer["tokenizer.json"]),
+        "WebLLM checks the engine (matching the vendored file), the settings and the tokenizer against their SHA-256s, and stops if one is wrong"); }
     const q = L.reqs[0];
     ok(q.response_format.type === "json_object" && /"answer"/.test(q.response_format.schema) && /JSON Schema exactly/.test(q.messages[0].content) && /suitable for a school student/.test(q.messages[0].content), "the answer's shape is enforced and spelled out, and kept suitable for a school student");
     ok(q.max_tokens <= 1200 && q.temperature <= 0.7, "fitted to its 4,096-token window, with steady answers");
@@ -102,6 +108,30 @@ const stubs = o => {
     const r = await ask(R.p);
     ok(r.ok && !(await R.p.$("dialog.web-ai-ask[open]")), "the first AI request just uses it, with no Turn On Free AI? question");
     ok(await R.p.evaluate(() => localStorage.getItem("studyboard:webAIReady") === "gemma-4-E2B-it-q4f16_1-MLC"), "and the note is written back");
+    await R.ctx.close(); }
+
+  // 2c. Every weight file is checked before the first answer: a copy that matches is used (and not checked again), one that doesn't
+  //     is removed and the student is told; nothing it would have said is used
+  { const sha = s => crypto.createHash("sha256").update(s).digest("hex");
+    const good = {"mlc-chat-config.json": "{}", "params_shard_0.bin": "weights", "params_shard_1.bin": "more weights"};
+    const sums = {rev: "abc123", lib: sha("lib"), files: {"mlc-chat-config.json": sha("{}")}, shards: sha("weights") + sha("more weights")};
+    const consent = async R => { const pending = ask(R.p); await R.p.waitForSelector("dialog.web-ai-ask[open]"); await R.p.click("dialog.web-ai-ask [data-yes]"); return pending; };
+    const left = p => p.evaluate(async () => { let n = 0; for (const c of ["webllm/model", "webllm/config"]) if (await caches.has(c)) n += (await (await caches.open(c)).keys()).length; return n; });
+    let R = await open({gpu: {f16: true}, sums, files: good});
+    let r = await consent(R);
+    ok(r.ok && await R.p.evaluate(() => localStorage.getItem("studyboard:webAIChecked:gemma-4-E2B-it-q4f16_1-MLC") === "https://huggingface.co/mlc-ai/gemma-4-E2B-it-q4f16_1-MLC/resolve/abc123/"), "a download whose every file matches is used, and noted as checked: " + JSON.stringify(r));
+    await R.ctx.close();
+    R = await open({gpu: {f16: true}, sums, files: Object.assign({}, good, {"params_shard_1.bin": "changed weights"})});
+    r = await consent(R);
+    ok(!r.ok && /didn't match the files Studyboard expects, so Studyboard removed it/.test(r.msg) && (await left(R.p)) === 0, "a weight file that doesn't match: nothing is answered, the download is removed, and the student is told: " + JSON.stringify(r));
+    await R.ctx.close();
+    R = await open({gpu: {f16: true}, sums, files: Object.assign({}, good, {"extra.bin": "something else"})});
+    r = await consent(R);
+    ok(!r.ok && (await left(R.p)) === 0, "a file that isn't on the list: removed the same way");
+    await R.ctx.close();
+    R = await open({gpu: {f16: true}, sums, files: {"mlc-chat-config.json": "{}", "params_shard_0.bin": "weights"}});
+    r = await consent(R);
+    ok(!r.ok && (await left(R.p)) === 0, "a weight file missing from the browser's copy (so never checked): removed too");
     await R.ctx.close(); }
 
   // 3. Which model for which computer

@@ -719,14 +719,26 @@ window.SBTRUTH = (() => {
     if ((s.match(/\?/g) || []).length >= 3 || s.split(/\s+/).length > 60) return "reason";
     return "";
   }
-  // what to say instead (pro: they have Pro but chose Free on the device, so it's a switch in AI Settings, not a plan)
-  function hardReply(kind, pro){
+  // Pro is named, with its button, at most once every 7 days on a device, and never within a day of a Pro sheet or while the app is
+  // keeping quiet after a limit or the free weeks ending (reviewQuiet in 01-helpers.js). In between, the reply only says the question
+  // is too much for the model on the device. The chat and Ask share the one count. True when Pro may be named now (and counts it).
+  const PITCH_KEY = "studyboard:hardPitchAt", PITCH_EVERY = 7 * 864e5;
+  function hardPitch(){
+    try { const n = k => Number(localStorage.getItem(k)) || 0, now = Date.now(), last = n(PITCH_KEY);
+      if ((last <= now && now - last < PITCH_EVERY) || Math.abs(now - n("studyboard:proShownAt")) < 864e5 || now < n("studyboard:reviewQuietUntil")) return false;
+      localStorage.setItem(PITCH_KEY, String(now)); return true;
+    } catch (e) { return false; }
+  }
+  // what to say instead (pro: they have Pro but chose Free on the device, so it's a switch in AI Settings, not a plan;
+  // quiet: Pro isn't named this time, see hardPitch)
+  function hardReply(kind, pro, quiet){
     const what = {work: "Worked problems like this need careful step-by-step working, and Studyboard AI Free on your device often gets a step wrong.",
       reason: "This one takes several steps of reasoning, and Studyboard AI Free on your device can't do that reliably.",
       long: "A full, detailed explanation is more than Studyboard AI Free on your device does well: it tends to repeat itself or get details wrong."}[kind] || "";
+    if (quiet && !pro) return `${what} So I won't give you a weak answer.\n\nA shorter question on the same topic, like what something means, is one I can answer here.`;
     const pro2 = kind === "work" ? "works it through properly and shows each step" : kind === "long" ? "writes the full explanation properly, from your own material" : "works through it properly";
     return `${what} So rather than give you a weak answer, I'll point you to Studyboard AI Pro, which ${pro2}.${pro ? " You have Pro, so switch to it in AI Settings." : ""}\n\nA shorter question on the same topic, like what something means, is one I can answer here.`;
   }
 
-  return {norm, nonAnswer, knowledge, hard, hardReply, range, facts, followUp, afterThat, courseIn, steps, specifics, unsupported, web, webText, general, research, openAlex, wiktionary, courseNamed};
+  return {norm, nonAnswer, knowledge, hard, hardReply, hardPitch, range, facts, followUp, afterThat, courseIn, steps, specifics, unsupported, web, webText, general, research, openAlex, wiktionary, courseNamed};
 })();

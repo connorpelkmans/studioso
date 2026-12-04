@@ -1,0 +1,77 @@
+/* ===== module: 99-feel.css: how the app feels to use (motion values, press states, gestures, desktop manners) ===== */
+
+/* Motion values: five lengths and two curves, used by every transition in the app (and by 99-feel.js).
+   --mo-1 a press or a tick · --mo-2 a hover or colour change · --mo-3 a small reveal · --mo-4 something moving across the
+   page · --mo-5 a sheet. --mo-ease for most things; --mo-ease-emph (a quick start, a long settle) for things that travel. */
+:root{--mo-1:.1s;--mo-2:.15s;--mo-3:.2s;--mo-4:.3s;--mo-5:.4s;--mo-ease:cubic-bezier(.2,0,0,1);--mo-ease-emph:cubic-bezier(.2,.8,.2,1)}
+
+/* Buttons answer a press: they give a little under the pointer or the finger, and ease back when let go.
+   (:where keeps these at no weight, so any button with motion of its own keeps it.) */
+:where(html:not([data-motion="static"])) :where(.btn,.icon-btn,.fab,.pomo-btn){transition:transform var(--mo-1) var(--mo-ease),background-color var(--mo-2) var(--mo-ease),border-color var(--mo-2) var(--mo-ease),color var(--mo-2) var(--mo-ease),box-shadow var(--mo-2) var(--mo-ease),opacity var(--mo-2) var(--mo-ease)}
+@media (hover:hover){
+  html:not([data-motion="static"]) :is(.btn,.icon-btn,.fab,.pomo-btn):not([disabled]):not([data-sortable] > [data-sort-id] > button):active{transform:scale(.97)}
+  html[data-motion="static"] :is(.btn,.icon-btn,.fab,.pomo-btn):not([disabled]):active{filter:brightness(.94)}
+}
+
+/* The app's own controls aren't text to select: dragging across the menu or a row of buttons (or Select All) no longer
+   highlights them like a web page. What you wrote and what you read still selects as before. */
+nav.tabs,nav.tabs *,button,.btn,[role=tab],[role=button],summary,.pg-tabs,.segb,.chip,.ui-chip,.tag,.pro-badge,.fab,.sheet-head,.view-head > h2,label.cf-pick,.cp-hit,.sb-dd{-webkit-user-select:none;user-select:none}
+nav.tabs a,nav.tabs img,button img,.btn img,a.btn,a.site-link,nav.tabs svg{-webkit-user-drag:none}
+
+/* The app window on Windows and Linux shows where the page is scrolled to (a slim bar in the theme's colours); the Mac draws
+   its own over the page while scrolling */
+html.desk:not(.mac){scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 30%,transparent) transparent}
+html.desk:not(.mac)::-webkit-scrollbar{display:block;width:10px;height:10px}
+html.desk:not(.mac)::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--ink) 28%,transparent);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+html.desk:not(.mac)::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--ink) 45%,transparent);border:2px solid transparent;background-clip:padding-box}
+html.desk:not(.mac)::-webkit-scrollbar-track{background:transparent}
+
+/* The menu on a task (right-click, or touch and hold) */
+.feel-menu{min-width:190px;max-width:min(300px,calc(100vw - 16px));z-index:2147483000}
+.feel-menu .sb-dd-opt{min-height:36px}
+@media (pointer:coarse){.feel-menu .sb-dd-opt{min-height:44px;font-size:1rem}}
+.feel-menu-sep{height:1px;margin:5px 8px;background:var(--line)}
+.feel-menu .feel-danger{color:var(--late,#c0392b)}
+html:not([data-motion="static"]) .feel-menu{animation:sm-pop var(--mo-2) var(--mo-ease-emph) backwards}
+
+/* Phones: a task row follows the finger sideways; what the swipe will do shows in the space it leaves */
+@media (max-width:639px){
+  #view :is(li.plan-row,li.task){touch-action:pan-y}
+  dialog .sheet-head{touch-action:none}
+}
+.feel-swiping{position:relative;z-index:1;will-change:transform}
+.feel-swipe{position:fixed;z-index:5;display:flex;align-items:center;overflow:hidden;pointer-events:none;border-radius:12px;color:#fff;background:var(--leaf,#1E9E74);transition:opacity var(--mo-2) var(--mo-ease)}
+.feel-swipe[data-side="del"]{background:var(--late,#c0392b);justify-content:flex-end}
+.feel-swipe > span{display:none;flex:none;width:52px;place-items:center;opacity:.7;transform:scale(.85);transition:transform var(--mo-2) var(--mo-ease-emph),opacity var(--mo-2) var(--mo-ease)}
+.feel-swipe[data-side="done"] > .feel-swipe-done,.feel-swipe[data-side="del"] > .feel-swipe-del{display:grid}
+.feel-swipe.far > span{opacity:1;transform:scale(1.1)}
+
+/* Phones: a sheet being pulled down by its top bar; the dimmed page behind lightens as it goes */
+dialog.feel-dragging{transition:none!important;animation:none!important}
+dialog.feel-dragging::backdrop{opacity:var(--feel-dim,1)}
+
+/* iPhone and iPad app: the arrow that follows a swipe in from the left edge */
+.feel-back{position:fixed;left:0;top:0;z-index:2147483000;width:44px;height:44px;border-radius:999px;display:grid;place-items:center;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 6px 18px rgba(14,26,52,.22);opacity:0}
+.feel-back.far{background:var(--accent);color:var(--accent-ink,#fff);border-color:var(--accent)}
+
+/* Phones: the smallest text (the tab bar's labels, the date under the name) is never under 11 points */
+@media (max-width:639px){
+  #todayLabel :is(.wd,.md,.nd-sd){font-size:max(11px,1em)}
+}
+@media (min-width:390px) and (max-width:639px){
+  html nav.tabs .in button{font-size:max(11px,.62rem)!important}
+}
+
+/* In-between window sizes (wider than a phone, narrower than the sidebar layout, where the tab bar floats at the bottom).
+   Nothing here applies at phone or full sizes. */
+/* Today's Plan / Task Board: when the Time Today controls (or the board's filters) don't fit beside the tabs they take the
+   line under them, at the right, instead of sitting on top of the second tab */
+@media (min-width:640px) and (max-width:799px){
+  #view > .bview-row:has(> .pg-tabs) > :is(.bv-hours,.board-ctl){position:static;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+}
+/* The strip of page that showed under and around the floating tab bar is softened, so half-seen rows don't read as controls */
+@media (min-width:640px) and (max-width:979px){
+  .feel-scrim{position:fixed;left:0;right:0;bottom:0;height:calc(86px + env(safe-area-inset-bottom,0px));z-index:5;pointer-events:none;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 55%);mask-image:linear-gradient(to bottom,transparent,#000 55%)}
+}
+@media not ((min-width:640px) and (max-width:979px)){.feel-scrim{display:none}}
+html.board-max .feel-scrim,body.desk.fs .feel-scrim{display:none}
