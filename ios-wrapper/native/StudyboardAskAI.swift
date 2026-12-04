@@ -26,7 +26,7 @@ import FoundationModels
 // (not marked iOS 26 itself: it's in StudyboardShortcuts, which runs on every iOS the app supports; below iOS 26 it says what it needs)
 struct AskStudyboardIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask Studyboard"
-    static let description = IntentDescription("Ask anything about your assignments, classes, plan and grades. Apple Intelligence answers on your iPhone, from what's in Studyboard.")
+    static let description = IntentDescription("Ask anything about your assignments, classes, plan and grades. Answered on your device, from what's in Studyboard.")
     static let openAppWhenRun: Bool = false
     // what's due and your marks are private: Siri asks for Face ID or the passcode first on a locked phone
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
