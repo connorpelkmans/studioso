@@ -454,6 +454,9 @@ function openSheet(html, onSubmit){
   const first = dlg.querySelector("[autofocus]");
   if (first && window.matchMedia("(min-width:601px)").matches) first.focus();
 }
+// A sheet's first box, ready to type in, as [autofocus] does: on a computer only. On a phone, focusing it as the sheet slides up
+// scrolled the page under it, so the sheet jumped up and back down (and the keyboard can't open without a tap anyway)
+const sheetFocus = el => { if (!el || !window.matchMedia("(min-width:601px)").matches) return; try { el.focus(); if (el.select) el.select(); } catch (e) {} };
 // A backdrop tap closes a sheet only when it both started and ended on the backdrop (not a text selection dragged out)
 const backdropClose = (d, close) => { let down = false; d.addEventListener("pointerdown", e => { down = e.target === d; }); d.addEventListener("click", e => { const was = down; down = false; if (e.target === d && was) close(); }); };
 backdropClose(dlg, () => { keepAway = true; dlgClose(); setTimeout(() => { if (dlg.open) keepAway = false; }, 0); }); backdropClose($("#pomoDlg"), () => $("#pomoDlg").close());

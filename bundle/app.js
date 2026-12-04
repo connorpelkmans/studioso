@@ -5113,7 +5113,7 @@ async function errMsg(res){ try { const e = await res.json(); return (e.error &&
 // Study material follows the student's material's own wording (terms, definitions, phrasing), so what they study matches what they're
 // tested on: a small model that rewords loses the specifics ("fuel" for ATP)
 const AI_COPY = "Wording rule: what you make is for studying this exact material, so use the material's own wording. Keep its terms, definitions, phrasing and key sentences as written, and answer with the words the material uses; don't paraphrase a definition or fact into different words. Questions may be worded as questions, but their answers use the material's wording.";
-const AI_COPY_TASKS = new Set(["cards", "quiz", "cases", "practice", "summary", "topics"]);
+const AI_COPY_TASKS = new Set(["cards", "quiz", "quiz-light", "cases", "practice", "summary", "topics"]);
 const aiCopyRule = (system, task) => AI_COPY_TASKS.has(task) && typeof system === "string" && !system.includes(AI_COPY) ? system + " " + AI_COPY : system;
 /* One call, any provider */
 // How many AI requests the student is waiting on right now; the companion listens for "sb-ai-wait"
@@ -5805,7 +5805,7 @@ function aiCleanQuestions(list, tidy){
   return out;
 }
 const AI_RULES = "Use only the provided course material (and standard facts that agree with it). If the material is thin on a topic, skip it rather than invent details. Match the student's requested style exactly. Write clearly for a university student. Return JSON only.";
-const AI_QUIZ_SYSTEM = "You write high-quality practice exam questions. Question types: 'single' (one best answer, usually 4 options), 'multiple' (select all that apply: 5 or 6 options, 2 or more correct; start or end the stem with 'Select all that apply.'), 'order' (4 to 6 steps listed in scrambled order; 'correct' lists the option indexes in the right order), 'truefalse' (options exactly ['True','False']), and 'short' (a brief typed answer in 'answer'). 'correct' holds zero-based option indexes. Every question gets a rationale explaining why the answer is right and why the others are wrong, and 'optionNotes' with one short note per option. The student's style instructions decide the mix of question types, the stem length and format (passages, vignettes, case data, calculations) and the difficulty, so follow them exactly, including a custom format they describe in their own words. If they name an exam (AP, MCAT, USMLE, NCLEX, HESI, bar exam, CPA, FE, a professor's midterm and so on), follow that exam's format and conventions, but write new questions: never reuse or closely imitate real questions from that exam, an instructor's tests or a textbook; for example, NCLEX style uses client-centered stems about what the nurse should do, with priority, first-action, safety and delegation questions and select-all-that-apply items. When no style is given, mix types sensibly. Avoid trivia and 'all of the above' or 'none of the above'. Spread questions across the whole material. Put the slide or page in 'source'. " + AI_RULES;
+const AI_QUIZ_SYSTEM = "You write high-quality practice exam questions. Question types: 'single' (one best answer, usually 4 options), 'multiple' (select all that apply: 5 or 6 options, 2 or more correct; start or end the stem with 'Select all that apply.'), 'order' (4 to 6 steps listed in scrambled order; 'correct' lists the option indexes in the right order), 'truefalse' (options exactly ['True','False']), and 'short' (a brief typed answer in 'answer'). 'correct' holds zero-based option indexes. Every question gets a rationale explaining why the answer is right and why the others are wrong, and 'optionNotes' with one short note per option. The student's style instructions decide the mix of question types, the stem length and format (passages, vignettes, case data, calculations) and the difficulty, so follow them exactly, including a custom format they describe in their own words. If they name an exam (AP, MCAT, USMLE, NCLEX, HESI, bar exam, CPA, FE, a professor's midterm and so on), follow that exam's format and conventions; for example, NCLEX style uses client-centered stems about what the nurse should do, with priority, first-action, safety and delegation questions and select-all-that-apply items. When no style is given, mix types sensibly. Avoid trivia and 'all of the above' or 'none of the above'. Spread questions across the whole material. Write the questions, answers and rationales with the material's own terms, definitions and phrasing, so they read like the student's notes and slides. Put the slide or page in 'source'. " + AI_RULES;
 // One more try when the answer came back garbled or cut off to nothing
 async function aiRetry(fn){ try { return await fn(); } catch(e) { if (e && (e.code === "bad" || e.code === "long")) return await fn(); throw e; } }
 const AI_GROUND = "Ground every item in the facts of the material above, in the material's own wording: keep its terms, definitions and phrasing as written. Never add a fact, number, date, example or definition that is not in the material, and skip a topic rather than guess. Write in the same language as the material. Plain text only (no markdown or HTML). Write simple chemistry and math directly, like H₂O, CO₂, x², Δ, →; write anything harder (fractions, roots, integrals, sums, limits, vectors, matrices, reactions with conditions) in LaTeX between single dollar signs, like $\\frac{a}{b}$, $\\int_0^1 x\\,dx$ or $\\ce{2H2 + O2 -> 2H2O}$, because the app draws it as math. The 'source' field is required: the slide number or page (like 'Slide 12' or 'p. 4'), or the section heading when the material has no pages.";
@@ -5993,7 +5993,7 @@ async function aiDevFactCards(x, o, corpus){
    numbers). Then the model takes its own quiz (aiDevCheckQuiz) as before. */
 const DEV_FACT_QUIZ_SCHEMA = {type: "OBJECT", properties: {title: {type: "STRING"}, questions: {type: "ARRAY", items: {type: "OBJECT", properties: {
   n: {type: "INTEGER"}, stem: {type: "STRING"}, answer: {type: "STRING"}, wrong: {type: "ARRAY", items: {type: "STRING"}}, why: {type: "STRING"}}, required: ["n", "stem", "answer", "wrong", "why"]}}}, required: ["questions"]};
-const DEV_FACT_QUIZ_SYSTEM = "You write multiple-choice practice questions from facts. For each numbered fact, write one question with the same number. stem: a clear question that the fact answers, without giving the answer away. answer: the correct answer, short. wrong: three wrong answers that a student who hasn't studied could believe: the same kind of thing and about the same length as the answer, but clearly wrong according to the facts. why: one sentence on why the answer is right. Example: fact \"Glycolysis takes place in the cytoplasm.\" gives stem \"Where in the cell does glycolysis take place?\", answer \"The cytoplasm\", wrong [\"The mitochondrial matrix\", \"The nucleus\", \"The inner mitochondrial membrane\"], why \"Glycolysis happens in the cytoplasm, before anything enters the mitochondria.\"";
+const DEV_FACT_QUIZ_SYSTEM = "You write multiple-choice practice questions from facts. For each numbered fact, write one question with the same number. stem: a clear question that the fact answers, using the fact's own terms, without giving the answer away. answer: the correct answer, short, in the fact's own words. wrong: three wrong answers that a student who hasn't studied could believe: the same kind of thing and about the same length as the answer, but clearly wrong according to the facts. why: one sentence on why the answer is right. Example: fact \"Glycolysis takes place in the cytoplasm.\" gives stem \"Where in the cell does glycolysis take place?\", answer \"The cytoplasm\", wrong [\"The mitochondrial matrix\", \"The nucleus\", \"The inner mitochondrial membrane\"], why \"Glycolysis happens in the cytoplasm, before anything enters the mitochondria.\"";
 async function aiDevFactQuiz(x, o){
   const F = await aiDevFacts(x, o, Math.max(x.count, 1)), facts = F.facts.slice(0, Math.max(x.count, 1));
   if (!facts.length) return null;
@@ -6225,19 +6225,20 @@ async function aiDevReadSources(sources, onStatus, signal){
 /* Flashcards, quizzes and case studies from notes are what the free on-device AI does least well (about half right on the 8GB one,
    about two thirds on the 16GB one; Studyboard AI Pro about 99%). So the 8GB (and Lite) AI doesn't make them: the student is told
    why, and Pro is the way to them (a new student's free first deck, made in the cloud, still comes). The 16GB AI makes them,
-   marked as a Free AI Draft to look over, with a line that Pro makes them at about 99%. */
+   marked as made by Studyboard AI Free, to look over, with a line that Pro makes them at about 99%. */
 // (tests of the on-device pipeline: window.__SB_DEV16 has the test AI stand in for the 16GB one)
 const aiDevWeak = () => { try { if (window.__SB_TEST && window.__SB_DEV16) return false; return aiOnDevice() && typeof devTier === "function" && ["8", "lite"].includes(devTier()); } catch (e) { return false; } };
 const AI_NOTES16_MSG = "Flashcards and quizzes from your notes need Studyboard AI Pro on this computer: Studyboard AI Free 8GB gets only about half of them right.";
-const aiDraftHtml = () => `<div class="ai-draft"><span class="ai-draft-tag">Free AI Draft</span><span class="ai-draft-t"><b>Give these a quick look before you study.</b> <span>Studyboard AI Pro makes them from your notes at about 99%.</span> <button type="button" class="link-btn" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes at about 99%.">See Pro</button></span></div>`;
+// (named for the AI that made them: "Free AI Draft" read like a free sample of Pro)
+const aiDraftHtml = () => `<div class="ai-draft"><span class="ai-draft-tag">Made by Studyboard AI Free</span><span class="ai-draft-t"><b>Look these over before you study:</b> <span>the free AI gets some cards wrong. Studyboard AI Pro gets about 99 in every 100 right.</span> <button type="button" class="link-btn" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes, and gets about 99 in every 100 right.">See Pro</button></span></div>`;
 function aiNotes16Sheet(){
   openSheet(`<form class="sheet ai-n16">${head("Cards From Your Notes")}
     <div class="sheet-body">
       <p style="margin:0">Making flashcards and quizzes from notes is the hardest job for an AI. <b>Studyboard AI Free 8GB</b> gets only about half of them right, so it doesn't make them here: we'd rather you study from cards you can trust.</p>
-      <div class="ai-n16-pro"><span class="ai-draft-tag">Pro</span><span><b>Studyboard AI Pro</b> makes them from your notes, slides and readings at about 99%, on any device.</span></div>
+      <div class="ai-n16-pro"><span class="ai-draft-tag">Pro</span><span><b>Studyboard AI Pro</b> makes them from your notes, slides and readings, and gets about 99 in every 100 right, on any device.</span></div>
       <p class="mini" style="margin:0">Studyboard AI Free still helps with your planner and quick questions, and you can always make a deck yourself or quiz yourself from one you have.</p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes at about 99%.">See Pro</button></div>
+    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes, and gets about 99 in every 100 right.">See Pro</button></div>
   </form>`);
 }
 async function aiMakeStudySet(opts, onStatus){
@@ -6246,7 +6247,7 @@ async function aiMakeStudySet(opts, onStatus){
   if (aiDevWeak() && (cards || quiz || cases) && !(cards && opts.first && typeof aiFirstDeckOk === "function" && aiFirstDeckOk())) throw Object.assign(aiErr("needs-pro", AI_NOTES16_MSG), {notes16: true});
   const readNotes = aiOnDevice() ? await aiDevReadSources(sources, onStatus, signal) : [];
   const diff = difficulty === "easier" ? "Keep it approachable: core facts and main ideas." : difficulty === "harder" ? "Make it challenging: application, analysis and tricky distinctions." : "Mix easier recall with harder application.";
-  const ctx = `Course: ${courseName || "not given"}. Student's style and instructions (follow them exactly; if they name an exam or describe a professor's format, match its structure and difficulty with new questions in your own words, never copying or closely imitating its actual questions; where they conflict with your defaults, they win): ${style || "Clear, exam-focused study material."} Difficulty: ${diff}`;
+  const ctx = `Course: ${courseName || "not given"}. Student's style and instructions (follow them exactly; if they name an exam or describe a professor's format, match its structure and difficulty, using the material's own wording; where they conflict with your defaults, they win): ${style || "Clear, exam-focused study material."} Difficulty: ${diff}`;
   // the AI on this device gets only what changes its cards: the course, and the student's own style and difficulty if they set them
   const devCtx = `Course: ${courseName || "not given"}.${style && style !== "Clear, exam-focused study material." ? ` The student asked for: ${String(style).slice(0, 400)}` : ""}${difficulty === "easier" ? " Keep it approachable." : difficulty === "harder" ? " Make it challenging: include how and why, not only what." : ""}`;
   const parts = sources.map(s => s.part);
@@ -7011,7 +7012,7 @@ function aiTiersCard(o){
     <p class="mini ai-tiers-foot">Share of common student questions each one answers correctly. Tap one for more.</p></div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('[data-act="ai-level-pro"]'); if (!b || typeof PLAN === "undefined" || !PLAN || !PLAN.openSheetPick) return;
-  e.preventDefault(); const d = b.closest("dialog"); try { if (d) d.close(); } catch (x) {} PLAN.openSheetPick("Studyboard AI Pro answers 99% of common student questions, on any device."); });
+  e.preventDefault(); const d = b.closest("dialog"); try { if (d) d.close(); } catch (x) {} PLAN.openSheetPick("Studyboard AI Pro gets about 99 in every 100 common student questions right, on any device."); });
 function aiRow(){
   const on = aiReady(), c = aiCfg();
   if (on && c.provider === "anthropic" && c.model === "studyboard") { const v = ownView(); return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${aiProUser() ? "On, using Studyboard AI Pro with your own key, matched to each job." : "On, using your Claude key in Studyboard AI Pro Mode: Claude Haiku 5.5, matched to each job."}${v.usedPct ? ` ${v.usedPct}% of the limit used over the last 7 days.` : ""}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " During your free weeks, Today's Plan uses Studyboard's own planning, so all of your free AI is kept for what you ask. Automatic AI starts with Pro." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`; }
@@ -14393,6 +14394,26 @@ const SFX = (() => {
       return AC;
     } catch (e) { return null; }
   }
+  // The sound system woken (a promise of a running one, or null). iOS can leave it stuck, "interrupted" or suspended for good,
+  // after a phone call, Siri, another app's sound or the app being in the background, and then nothing would play again until
+  // the app was restarted: if it hasn't started within 0.4 s it's closed and a new one is made (the recordings stay loaded,
+  // they belong to no one sound system)
+  function wake(c){
+    if (!c) return Promise.resolve(null);
+    if (c.state === "running") return Promise.resolve(c);
+    return new Promise(res => {
+      let done = false; const fin = x => { if (!done) { done = true; res(x); } };
+      try { c.resume().then(() => { if (c.state === "running") fin(c); }, () => {}); } catch (e) {}
+      setTimeout(() => {
+        if (done) return; if (c.state === "running") return fin(c);
+        try { if (AC === c) { AC = null; bus = null; sbus = null; const q = c.close(); if (q && q.catch) q.catch(() => {}); } } catch (e) {}
+        const n = ctx(); if (!n) return fin(null);
+        if (n.state === "running") return fin(n);
+        try { n.resume().then(() => fin(n.state === "running" ? n : null), () => fin(null)); } catch (e) { fin(null); }
+        setTimeout(() => fin(n.state === "running" ? n : null), 700);
+      }, 400);
+    });
+  }
   // one gentle compressor and a short room reverb shared by every sound
   function chain(c){
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
@@ -14516,11 +14537,18 @@ const SFX = (() => {
       if (window.__SB_TEST) { const tag = opts && (opts.rarity || opts.level || opts.id || opts.n || (opts.coins && "coins")); (window.__sfxLog = window.__sfxLog || []).push(name + (tag ? ":" + tag : "")); }
       const c = ctx(); if (!c) return false;
       const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
-      // the sound system still starting (its first sound, or after the device paused it): played once it runs, if that's soon
-      // enough to still match what's on screen; a wheel tick or a coin that would come late is left out, never played behind
+      // the sound system still starting (its first sound, or after it was put to sleep): played once it runs, if that's soon
+      // enough to still match what's on screen (iOS can take most of a second to start it); a wheel tick, a coin or an animation's
+      // event that would come late is left out, never played behind. A recording not loaded yet loads meanwhile (its Web Audio
+      // version plays if it can't be)
       if (c.state !== "running") {
-        const asked = performance.now(), late = name === "tick" || name === "coin" ? 90 : 600;
-        c.resume().then(() => { if (performance.now() - asked > (name === "ev" ? 90 : late) || document.hidden) return; if (!parts) synth(c, name, o); else if (parts.every(p => BUF.has(p[0]))) parts.forEach(p => voice(c, sampleBus(c), p, c.currentTime + 0.01)); }, () => {});
+        const asked = performance.now(), late = name === "tick" || name === "coin" || name === "ev" ? 150 : 1200;
+        if (parts) warm();
+        Promise.all([wake(c), parts ? Promise.all(parts.map(p => load(p[0]))) : null]).then(([w, bs]) => {
+          if (!w || document.hidden || performance.now() - asked > late) return;
+          if (!parts || !bs || bs.some(b => !b)) { synth(w, name, o); return; }
+          const t = w.currentTime + 0.01; parts.forEach(p => voice(w, sampleBus(w), p, t));
+        }, () => {});
         return true;
       }
       if (!parts) return synth(c, name, o);
@@ -14543,7 +14571,7 @@ const SFX = (() => {
       const c = ctx(); if (!c) return false;
       const go = () => voice(c, sampleBus(c), [file, 0, vol == null ? 1 : vol], c.currentTime + 0.02);
       // (still starting: once it runs, if that's soon enough; as play() does)
-      if (c.state !== "running") { const asked = performance.now(); Promise.all([c.resume(), load(file)]).then(([, b]) => { if (b && performance.now() - asked < 700 && !document.hidden) go(); }, () => {}); return true; }
+      if (c.state !== "running") { const asked = performance.now(); Promise.all([wake(c), load(file)]).then(([w, b]) => { if (w && b && performance.now() - asked < 1200 && !document.hidden) voice(w, sampleBus(w), [file, 0, vol == null ? 1 : vol], w.currentTime + 0.02); }, () => {}); return true; }
       if (BUF.has(file)) { go(); return true; }
       const asked = performance.now(); load(file).then(b => { if (b && performance.now() - asked < 700) go(); });
       return true;
@@ -19325,6 +19353,9 @@ function openSheet(html, onSubmit){
   const first = dlg.querySelector("[autofocus]");
   if (first && window.matchMedia("(min-width:601px)").matches) first.focus();
 }
+// A sheet's first box, ready to type in, as [autofocus] does: on a computer only. On a phone, focusing it as the sheet slides up
+// scrolled the page under it, so the sheet jumped up and back down (and the keyboard can't open without a tap anyway)
+const sheetFocus = el => { if (!el || !window.matchMedia("(min-width:601px)").matches) return; try { el.focus(); if (el.select) el.select(); } catch (e) {} };
 // A backdrop tap closes a sheet only when it both started and ended on the backdrop (not a text selection dragged out)
 const backdropClose = (d, close) => { let down = false; d.addEventListener("pointerdown", e => { down = e.target === d; }); d.addEventListener("click", e => { const was = down; down = false; if (e.target === d && was) close(); }); };
 backdropClose(dlg, () => { keepAway = true; dlgClose(); setTimeout(() => { if (dlg.open) keepAway = false; }, 0); }); backdropClose($("#pomoDlg"), () => $("#pomoDlg").close());
@@ -29744,7 +29775,7 @@ window.__sbPlanObj = () => PLAN;
     const x = typeof AI_PRO_X_TRIAL === "number" ? AI_PRO_X_TRIAL : 10;
     const why = yi ? (yi.kind === "code" ? `Just for you: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.` : `Back to school: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.`) : "Your two free weeks of Pro have ended. Keep Pro with any plan below.";
     track("shown", "trial-end");
-    const mo = route() === "store" ? "" : cfg.prices.monthly || "";
+    const mo = route() === "store" ? "" : prx().monthly || "";
     // Kept short on purpose: one message (what they had), one picture (how the AIs compare), what Pro brings in a glance, that
     // nothing is lost, and one choice. The full list is one tap away in the Pro sheet.
     const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -29763,7 +29794,7 @@ window.__sbPlanObj = () => PLAN;
       <ul class="te-perks" aria-label="With Pro">${perks.map(([t, ic]) => `<li>${ic}<span>${esc(t)}</span></li>`).join("")}</ul>
       ${yi ? `<div class="te-deal"><span class="te-deal-tag">${yi.kind === "code" ? "Just for You" : "Back to School"}</span><span><s>${esc(yi.regular)}</s> <b>${esc(yi.price)}</b> your first year, until ${esc(yi.until)}</span></div>` : ""}
       <p class="te-keep-line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Everything you made stays, and your planner stays free.</p>
-      <div class="qod-foot te-foot"><button type="button" class="btn" data-qod-close data-te="none"><b>Continue Without Pro</b></button><button type="button" class="btn te-pro-btn" data-qod-close data-te="pro"><b>Get Pro</b><span>${mo ? (yi ? `${esc(yi.price)} first year, or ${esc(mo)}/month` : `${esc(mo)}/month or ${esc(cfg.prices.yearly)}/year`) : yi ? `${esc(yi.price)} your first year` : "Studyboard AI Pro, ~99%"}</span></button></div>`, "reward te-pop qod-plain");
+      <div class="qod-foot te-foot"><button type="button" class="btn" data-qod-close data-te="none"><b>Continue Without Pro</b></button><button type="button" class="btn te-pro-btn" data-qod-close data-te="pro"><b>Get Pro</b><span>${mo ? (yi ? `${esc(yi.price)} first year, or ${esc(mo)}/month` : `${esc(mo)}/month or ${esc(prx().yearly)}/year`) : yi ? `${esc(yi.price)} your first year` : "Studyboard AI Pro, Right ~99% of the Time"}</span></button></div>`, "reward te-pop qod-plain");
     const pop = document.getElementById("qod"); if (!pop) return;
     // the popup itself takes the focus (not its first button, which would look picked)
     try { const q = pop.querySelector(".qod"); q.tabIndex = -1; q.focus({preventScroll: true}); q.scrollTop = 0; } catch (e) {}
@@ -30230,7 +30261,56 @@ window.__sbPlanObj = () => PLAN;
     device: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="14" height="10" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 18h6M10 14v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="16" y="9" width="5.5" height="11" rx="1.3" fill="var(--surface)" stroke="currentColor" stroke-width="2"/></svg>'
   };
   const dateStr = v => { const t = ts(v); return t ? new Date(t).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}) : ""; };
-  const price = s => { const n = parseFloat(String(s || "").replace(/[^\d.]/g, "")); return isFinite(n) ? n : null; };
+  // A price's amount from its text, in any currency's way of writing it: "$4.99", "€5,49", "CA$6.99", "1.299,00 kr", "¥800"
+  const price = s => {
+    let t = String(s || "").replace(/[^\d.,]/g, ""); if (!t) return null;
+    const lc = t.lastIndexOf(","), ld = t.lastIndexOf(".");
+    // the last separator with 1 or 2 digits after it is the decimal point; any other is grouping
+    const dec = Math.max(lc, ld), tail = dec >= 0 ? t.length - dec - 1 : 0;
+    if (dec >= 0 && tail >= 1 && tail <= 2) t = t.slice(0, dec).replace(/[.,]/g, "") + "." + t.slice(dec + 1); else t = t.replace(/[.,]/g, "");
+    const n = parseFloat(t); return isFinite(n) ? n : null;
+  };
+  // An amount written the way a price is ("€5,49" and 1.83 give "€1,83"; "¥800" and 66.7 give "¥67")
+  const priceLike = (s, n) => {
+    const str = String(s || ""), m = /\d[\d.,\s\u00a0]*/.exec(str); if (!m) return "";
+    const num = m[0].trim(), comma = /,\d{1,2}$/.test(num), decimals = /[.,]\d{1,2}$/.test(num);
+    let out = decimals ? n.toFixed(2) : String(Math.round(n)); if (comma) out = out.replace(".", ",");
+    return str.slice(0, m.index) + out + str.slice(m.index + num.length);
+  };
+  /* Prices in the person's own currency.
+     In the App Store and Google Play: the store's own prices ("€5,49", "CA$6.99"), read through RevenueCat by native-bridge.js
+     (StudyboardNative.storePrices), exactly what the store charges. On the website: studyboard_config prices.local, a set of
+     prices for each currency ({"CAD": {"monthly": "CA$6.99", "quarterly": "CA$15.99", "yearly": "CA$59.99"}, "EUR": {...}}),
+     matched to the person's country; the Stripe prices need the same amounts as currency options, so what's shown is what's
+     charged. With no prices for their currency, US dollar prices say so ("US$4.99"), never a bare "$" that reads as theirs. */
+  const REGION_CUR = {US: "USD", CA: "CAD", GB: "GBP", AU: "AUD", NZ: "NZD", IN: "INR", JP: "JPY", KR: "KRW", CN: "CNY", HK: "HKD", TW: "TWD", SG: "SGD", MY: "MYR", PH: "PHP", ID: "IDR", TH: "THB", VN: "VND",
+    MX: "MXN", BR: "BRL", AR: "ARS", CL: "CLP", CO: "COP", PE: "PEN", ZA: "ZAR", NG: "NGN", KE: "KES", EG: "EGP", AE: "AED", SA: "SAR", IL: "ILS", TR: "TRY", PK: "PKR",
+    SE: "SEK", NO: "NOK", DK: "DKK", CH: "CHF", PL: "PLN", CZ: "CZK", HU: "HUF", RO: "RON",
+    IE: "EUR", DE: "EUR", FR: "EUR", ES: "EUR", IT: "EUR", NL: "EUR", BE: "EUR", AT: "EUR", PT: "EUR", FI: "EUR", GR: "EUR", LU: "EUR", SK: "EUR", SI: "EUR", EE: "EUR", LV: "EUR", LT: "EUR", MT: "EUR", CY: "EUR", HR: "EUR"};
+  const A3 = {USA: "US", CAN: "CA", GBR: "GB", AUS: "AU", NZL: "NZ", IND: "IN", JPN: "JP", KOR: "KR", CHN: "CN", HKG: "HK", TWN: "TW", SGP: "SG", MYS: "MY", PHL: "PH", IDN: "ID", THA: "TH", VNM: "VN", MEX: "MX", BRA: "BR", ARG: "AR", CHL: "CL", COL: "CO", PER: "PE", ZAF: "ZA", NGA: "NG", KEN: "KE", EGY: "EG", ARE: "AE", SAU: "SA", ISR: "IL", TUR: "TR", PAK: "PK", SWE: "SE", NOR: "NO", DNK: "DK", CHE: "CH", POL: "PL", CZE: "CZ", HUN: "HU", ROU: "RO", IRL: "IE", DEU: "DE", FRA: "FR", ESP: "ES", ITA: "IT", NLD: "NL", BEL: "BE", AUT: "AT", PRT: "PT", FIN: "FI", GRC: "GR", LUX: "LU", SVK: "SK", SVN: "SI", EST: "EE", LVA: "LV", LTU: "LT", MLT: "MT", CYP: "CY", HRV: "HR"};
+  // the person's country: their App Store country in the iPhone app, else their device's region ("en-CA" is Canada)
+  const regionOf = () => {
+    try { const sf = window.StudyboardNative && window.StudyboardNative.storefront; if (sf && A3[sf]) return A3[sf]; } catch (e) {}
+    try { if (window.__SB_TEST && window.__SB_REGION) return window.__SB_REGION; } catch (e) {}
+    const ls = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""]);
+    for (const l of ls) { const m = /^[a-z]{2,3}[-_](?:[A-Za-z]{4}[-_])?([A-Z]{2})\b/i.exec(String(l || "")); if (m) return m[1].toUpperCase(); }
+    return "";
+  };
+  const localCur = () => REGION_CUR[regionOf()] || "";
+  const storePx = () => { try { const sp = window.StudyboardNative && window.StudyboardNative.storePrices; return sp && typeof sp === "object" ? sp : null; } catch (e) { return null; } };
+  const usd = v => typeof v === "string" && /^\$\s?\d/.test(v.trim()) ? "US" + v.trim() : v;
+  function prx(){
+    const out = Object.assign({}, cfg.prices);
+    if (route() === "store") {
+      const sp = storePx();
+      if (sp) { if (sp.monthly) out.monthly = sp.monthly; if (sp.yearly) out.yearly = sp.yearly; if (sp.quarterly) out.storeQuarterly = sp.quarterly; return out; }
+    }
+    const cur = localCur(), loc = cfg.prices.local && typeof cfg.prices.local === "object" ? cfg.prices.local[cur] : null;
+    if (loc && typeof loc === "object") { ["monthly", "quarterly", "yearly", "yearlyIntro", "plusMonthly", "storeQuarterly"].forEach(k => { if (typeof loc[k] === "string" && loc[k]) out[k] = loc[k]; }); return out; }
+    if (cur && cur !== "USD") ["monthly", "quarterly", "yearly", "yearlyIntro", "plusMonthly", "storeQuarterly"].forEach(k => { out[k] = usd(out[k]); });
+    return out;
+  }
+  window.addEventListener("studyboard:store-prices", () => { try { if (dlg.open && dlg.querySelector(".plan-sheet")) proSheet(P.reason); } catch (e) {} });
   const lims = t => cfg.limits[t];
   const num = (v, unit) => v === Infinity || v == null ? "Unlimited" : `${v}${unit || ""}`;
   function compareRows(){
@@ -30280,7 +30360,7 @@ window.__sbPlanObj = () => PLAN;
   // The quarterly plan renews every 3 months. On the website it's on once prices.quarterly is set; in the App Store and
   // Google Play (a 3-month auto-renewing subscription) once its price is set in studyboard_config prices.storeQuarterly
   // (see PRO-PLANS-GUIDE.md)
-  const qPrice = () => route() === "store" ? cfg.prices.storeQuarterly : cfg.prices.quarterly;
+  const qPrice = () => { const px = prx(); return route() === "store" ? (cfg.prices.storeQuarterly ? px.storeQuarterly : "") : px.quarterly; };
   const quarterlyOn = () => typeof qPrice() === "string" && !!qPrice();
   const cardTrialOk = () => { const e = ent(); return +cfg.prices.checkoutTrialDays > 0 && !(e && (e.trial_until || e.source === "stripe" || e.paidBefore)); };
   const trialDaysShown = () => route() === "store" ? +(cfg.prices.storeTrialDays != null ? cfg.prices.storeTrialDays : cfg.prices.trialDays) || 0 : cardTrialOk() ? +cfg.prices.checkoutTrialDays : 0;
@@ -30320,11 +30400,11 @@ window.__sbPlanObj = () => PLAN;
   };
   // the first-year offer open now: kind "code" (just for you; it wins when both are open) or "school" (back to school)
   const yearlyIntro = () => {
-    const pi = cfg.prices.yearlyIntro, a = price(pi), b = price(cfg.prices.yearly);
+    const px = prx(), pi = px.yearlyIntro, a = price(pi), b = price(px.yearly);
     if (route() === "store" || typeof pi !== "string" || !pi || !a || !b || a >= b) return null;
     const w = introWindow(), ce = codeOfferEnd(); if (!w && !ce) return null;
     const we = w ? Date.parse(w.end + "T23:59:59Z") : 0, endsAt = Math.max(we, ce), fu = w ? freeUntil() : 0;
-    return {price: pi, regular: cfg.prices.yearly, kind: ce ? "code" : "school", chargeOn: fu ? dayOf(fu) : "", endsAt, windowEnd: we, freeEnd: fu, codeKey: ce ? String(ent().promo_until) : "",
+    return {price: pi, regular: px.yearly, kind: ce ? "code" : "school", chargeOn: fu ? dayOf(fu) : "", endsAt, windowEnd: we, freeEnd: fu, codeKey: ce ? String(ent().promo_until) : "",
       until: new Date(endsAt).toLocaleDateString(undefined, {month: "short", day: "numeric", timeZone: ce && ce >= we ? undefined : "UTC"})};
   };
   function renewalText(pr, trial){
@@ -30338,9 +30418,9 @@ window.__sbPlanObj = () => PLAN;
   function priceButtons(){
     if (regionOff()) return `<p class="plan-fine mini">${esc(REGION_OFF_MSG)}</p>`;
     if (nativeBuyOff()) return `<p class="plan-fine mini">Buying Pro in the app isn't available in this build yet.</p>`;
-    const pr = cfg.prices, yi = yearlyIntro(), m = price(pr.monthly), y = price(yi ? yi.price : pr.yearly), qm = quarterlyOn() ? price(qPrice()) : null;
+    const pr = prx(), yi = yearlyIntro(), m = price(pr.monthly), y = price(yi ? yi.price : pr.yearly), qm = quarterlyOn() ? price(qPrice()) : null;
     const save = m && y && y < m * 12 ? Math.round((1 - y / (m * 12)) * 100) : 0;
-    const per = (amt, months, s) => amt ? `${String(s).replace(/[\d.,]+/, (amt / months).toFixed(2))} a month` : "";
+    const per = (amt, months, s) => amt ? `${priceLike(s, amt / months)} a month` : "";
     const trial = trialDaysShown() ? `${trialDaysShown()}-Day Free Trial` : "";
     // one plan is picked from the start (Yearly, the best value), and one clear button buys it; tapping a tile only picks it
     const ids = ["monthly"].concat(qm ? ["quarterly"] : [], ["yearly"]), pick = ids.includes(P.pick) ? P.pick : "yearly";
@@ -30359,7 +30439,7 @@ window.__sbPlanObj = () => PLAN;
       ${renewalText(pr, trial)}`;
   }
   // Studyboard Plus: offered under the Pro prices (Pro stays the main choice), on the website checkout only
-  const plusPrice = () => typeof cfg.prices.plusMonthly === "string" ? cfg.prices.plusMonthly : "";
+  const plusPrice = () => { const v = prx().plusMonthly; return typeof v === "string" ? v : ""; };
   const plusOn = () => !!cfg.plus_plan && !!plusPrice() && route() !== "store";
   function plusOfferHtml(){
     if (!plusOn()) return "";
@@ -35418,7 +35498,7 @@ Return JSON only.`;
     return {kind: "paid", ok: sxCfg().paidOk === `${c.provider}|${c.model}`, name: aiModelName(c.provider, c.model), P: AI_PROVIDERS[c.provider], sig: `${c.provider}|${c.model}`};
   }
   const planOk = p => !!p && !(p.kind === "paid" && !p.ok);
-  // Answers from the student's files restate them in the AI's own words (the copyright rule in aiCall), on every route
+  // The wording rule in aiCall (keep the material's own wording) on every route, for the jobs it covers
   const callPlan = (plan, args) => { args = Object.assign({}, args, {task: args.task || "ask"}); args.system = aiCopyRule(args.system, args.task); return plan.kind === "gemini" ? geminiCall(plan.cfg, Object.assign({ms: args.timeout || 90000}, args)) : aiCall(args); };
   const proLocked = () => !!(window.SBPRO && SBPRO.locked && SBPRO.locked());
   // free plan: a couple of Quiz Me sessions every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
@@ -80115,6 +80195,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const c = current(); if (!c) return;
     const id = tile.dataset.acc || "", now = wearOf(c), a = ACC.find(x => x.id === id);
     const next = !id ? [] : now.includes(id) ? now : now.filter(x => slotOf(x) !== slotOf(id)).concat(id), key = c.id + ":" + next.join(",");
+    // (a tap on one they don't have yet is remembered: the tap opens its sheet and the wardrobe redraws, which drew it fresh with
+    // nothing tried on; one they have is put on or taken off, so the preview simply shows what's worn)
+    if (accTouch) ACC_TRY = id && a && !isEarned(a) ? {cid: c.id, id} : null;
     if (box.dataset.k === key) return; box.dataset.k = key;
     const art = box.querySelector(".cp-acc-prev-art"), t = box.querySelector(".cp-acc-prev-t");
     if (art) art.innerHTML = previewHtml(c, next, 110);
@@ -80132,15 +80215,30 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   // ...and once the pointer (or focus) leaves the tiles, it goes back to what you're wearing: it used to stay on the last one pointed
   // at, so the companion seemed to wear it (or nothing, after passing over Nothing). Going straight to another tile previews that one
   const ACC_PREV_REST = "Point at an accessory to try it on";
+  // (a phone has nothing to point with: "Tap")
+  const accRestTxt = () => { try { return matchMedia("(hover: none)").matches ? "Tap an accessory to try it on" : ACC_PREV_REST; } catch (e) { return ACC_PREV_REST; } };
   function accPreviewRest(tile){
     const box = tile && tile.closest(".cp-accs") && tile.closest("dialog, .cpt3, body").querySelector(".cp-acc-prev"); if (!box) return;
     const c = current(); if (!c) return;
     const now = wearOf(c), key = c.id + ":" + now.join(",") + ":rest"; if (box.dataset.k === key) return; box.dataset.k = key;
     const art = box.querySelector(".cp-acc-prev-art"), t = box.querySelector(".cp-acc-prev-t");
     if (art) art.innerHTML = previewHtml(c, now, 110);
-    if (t) t.textContent = ACC_PREV_REST;
+    if (t) t.textContent = accRestTxt();
   }
+  // On a touch screen a tap tries it on and it stays on: the tap opens the item's sheet, which took focus from the tile, and that
+  // focusout (or the tap's own mouseout) put the companion straight back in what it was wearing, so it flashed on and off. It stays
+  // until another tile is tapped (Nothing shows it with nothing on) or the wardrobe redraws.
+  let accTouch = false, ACC_TRY = null;
+  // what the wardrobe's preview first shows: what's worn, or the one just tapped to try on
+  function accPrevStart(c, wear){
+    const tr = accTouch && ACC_TRY && ACC_TRY.cid === c.id ? ACC.find(x => x.id === ACC_TRY.id) : null;
+    if (!tr || isEarned(tr)) return {wear, txt: accRestTxt()};
+    return {wear: wear.filter(x => slotOf(x) !== slotOf(tr.id)).concat(tr.id), txt: `${tr.name} (${creditsTxt(tr.price)})`, k: c.id + ":" + wear.filter(x => slotOf(x) !== slotOf(tr.id)).concat(tr.id).join(",")};
+  }
+  document.addEventListener("pointerdown", e => { accTouch = e.pointerType === "touch" || e.pointerType === "pen";
+    if (accTouch) { const t = e.target && e.target.closest && e.target.closest(".cp-acc-tile"); if (t) accPreview(t); } }, true);
   [["mouseout", "relatedTarget"], ["focusout", "relatedTarget"]].forEach(([ev, k]) => document.addEventListener(ev, e => {
+    if (accTouch) return;
     const t = e.target && e.target.closest && e.target.closest(".cp-acc-tile"); if (!t) return;
     const to = e[k]; if (to && to.closest && to.closest(".cp-acc-tile")) return;
     accPreviewRest(t);
@@ -80214,7 +80312,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return `<div class="cp-tiles">${tiles}</div>
       ${c ? `<label class="cp-name"><span>Name</span><span class="cp-name-row"><input type="text" id="cpName" maxlength="${NAME_MAX}" value="${esc(nameOf(c))}" aria-label="Companion name" data-noenter><button type="button" class="btn small" data-act="comp-rename">Save</button></span></label>` : ""}
       <h3 class="fsec cp-acc-h">Accessories ${SC() ? SC().pill() : ""}</h3>
-      ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110)}</span><span class="mini cp-acc-prev-t">${ACC_PREV_REST}</span></div>` : ""}
+      ${c ? (st => `<div class="cp-acc-prev" data-cid="${esc(c.id)}"${st.k ? ` data-k="${esc(st.k)}"` : ""}><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, st.wear, 110)}</span><span class="mini cp-acc-prev-t">${esc(st.txt)}</span></div>`)(accPrevStart(c, wear)) : ""}
       ${(() => {
         // one tab per place it's worn (Hats, Eyewear, Neckwear, Chest), so you don't scroll past every hat to reach the scarves;
         // each tab's items are all in the page (only the chosen one shows), so switching is instant
@@ -103675,7 +103773,7 @@ var SBPRO = null;
   /* Settings > Studyboard Pro */
   const FEATURES = [];
   function addFeature(f){ if (f && f.id && !FEATURES.some(x => x.id === f.id)) FEATURES.push(f); }
-  addFeature({id: "sbai", name: "Studyboard AI Pro", where: "Settings, AI", act: "ai-setup", free: "On-Device AI: ~60 to 75%", pro: "~99%, on Any Device", icon: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'});
+  addFeature({id: "sbai", name: "Studyboard AI Pro", where: "Settings, AI", act: "ai-setup", free: "On-Device AI: Right ~60 to 75% of the Time", pro: "Right ~99% of the Time, on Any Device", icon: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'});
   addFeature({id: "forecast", name: "Exam Day Forecast", where: "In an exam's Prep Plan: where your readiness is heading by exam day, and the topic to work on next", act: "prep-plan", icon: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'});
   addFeature({id: "insights", name: "Insights", where: "In Courses, Grades and Weekly Review", act: "pro-ins-open", icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'});
   const early = () => isPro() && !!S().early;
@@ -117145,7 +117243,7 @@ var SBWB = null;
       create(name, fd.get("start") === "tpl" ? String(fd.get("tpl") || "blank") : "blank", String(fd.get("courseId") || "")); render();
     });
     dlg.querySelectorAll('input[name="start"]').forEach(r => r.addEventListener("change", () => { const pick = dlg.querySelector(".wb-tpl-pick"); if (pick) pick.hidden = dlg.querySelector('input[name="start"]:checked').value !== "tpl"; }));
-    setTimeout(() => { const i = dlg.querySelector('input[name="name"]'); if (i) { i.focus(); i.select(); } }, 30);
+    setTimeout(() => sheetFocus(dlg.querySelector('input[name="name"]')), 30);
   }
   function optsSheet(){
     const id = curId(), n = state.notes[id]; if (!n) return;
@@ -129246,7 +129344,7 @@ function newMapSheet(cid, o){
   matWire(matBox); matDraw(); root.querySelector("#cmCourse").addEventListener("change", matDraw);
   root.addEventListener("change", e => { if (e.target.name === "cmStart") { sync(); if (e.target.value === "describe") { const d = root.querySelector("#cmDesc"); if (d) d.focus(); } } });
   root.querySelectorAll("[data-eg]").forEach(b => b.addEventListener("click", () => { const d = root.querySelector("#cmDesc"); d.value = b.dataset.eg; d.focus(); }));
-  sync(); if (nm && !o.desc) { nm.focus(); nm.select(); }
+  sync(); if (nm && !o.desc) sheetFocus(nm);
 }
 async function createFromSheet(){
   const root = dlg.querySelector(".cm-new-sheet"); if (!root) return;
@@ -129367,7 +129465,7 @@ function renameSheet(cid, mid){
     const into = Object.assign(clone(dest), {maps: mapsOf(dest).concat([renamed(m)])}); delete into.cmap;
     applyChanges([{kind: "course", id: c.id, after: from}, {kind: "course", id: dest.id, after: into}], `Moved the map ${name} to ${isGen(dest) ? "General" : courseLabel(dest)}`, null, {quiet: true});
   });
-  const nm = dlg.querySelector("#cmName"); if (nm) { nm.focus(); nm.select(); }
+  sheetFocus(dlg.querySelector("#cmName"));
 }
 function delMap(cid, mid){
   const c = state.courses[cid], m = mapsOf(c).find(x => x.id === mid); if (!m) return;
@@ -130960,7 +131058,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     if (S.started) { box.hidden = true; box.innerHTML = ""; return; }
     if (S.follow) {
       box.hidden = false;
-      box.innerHTML = `<div class="pr-ready-in"><div class="pr-card" role="group" aria-label="Rehearsing together"><b class="pr-card-h">Rehearsing Together</b>
+      box.innerHTML = `<button type="button" class="pr-ready-x" data-act="pr-close" aria-label="Leave" title="Leave">×</button><div class="pr-ready-in"><div class="pr-card" role="group" aria-label="Rehearsing together"><b class="pr-card-h">Rehearsing Together</b>
         <p class="pr-card-sub">${esc(S.follow.host || "Someone in your group")} is leading. The slides and the clock follow them, and you can move the slides when it's your turn.</p>
         <p class="pr-card-note mini" id="prFollowState">${S.fSeen ? "Waiting for the rehearsal to start…" : "Connecting…"}</p>
         <div class="pr-card-go"><button type="button" class="pr-play" data-act="pr-play" aria-label="Start the rehearsal for everyone">${IC.play}</button><span class="pr-card-sub">Anyone can start it.</span></div></div></div>`;
@@ -130969,7 +131067,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const p = S.p, lk = locked(), canRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof window.MediaRecorder === "function");
     const g = grp(p), hasNotes = S.d.notes.some(Boolean);
     box.hidden = false;
-    box.innerHTML = `<div class="pr-ready-in">
+    box.innerHTML = `<button type="button" class="pr-ready-x" data-act="pr-close" aria-label="Close" title="Close">×</button><div class="pr-ready-in">
       <div class="pr-card" role="group" aria-label="Ready to practice">
         <b class="pr-card-h">Ready When You Are</b>
         ${S.sec ? `<div class="pr-card-row"><span>Section: slides ${S.sec[0] + 1} to ${S.sec[1] + 1}</span>${stepper(S.secTgt, "pr-sectgt", "prSecT", "this section")}</div><button type="button" class="link-btn pr-card-link" data-act="pr-sec-off">Practice the Whole Talk Instead</button>`

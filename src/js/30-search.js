@@ -1160,7 +1160,7 @@ Return JSON only.`;
     return {kind: "paid", ok: sxCfg().paidOk === `${c.provider}|${c.model}`, name: aiModelName(c.provider, c.model), P: AI_PROVIDERS[c.provider], sig: `${c.provider}|${c.model}`};
   }
   const planOk = p => !!p && !(p.kind === "paid" && !p.ok);
-  // Answers from the student's files restate them in the AI's own words (the copyright rule in aiCall), on every route
+  // The wording rule in aiCall (keep the material's own wording) on every route, for the jobs it covers
   const callPlan = (plan, args) => { args = Object.assign({}, args, {task: args.task || "ask"}); args.system = aiCopyRule(args.system, args.task); return plan.kind === "gemini" ? geminiCall(plan.cfg, Object.assign({ms: args.timeout || 90000}, args)) : aiCall(args); };
   const proLocked = () => !!(window.SBPRO && SBPRO.locked && SBPRO.locked());
   // free plan: a couple of Quiz Me sessions every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)

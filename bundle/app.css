@@ -1098,7 +1098,9 @@ ul.tasks,.plan-list,.flist,.fc-list{box-shadow:var(--shadow);border-color:var(--
 .da-name b{overflow-wrap:anywhere}
 .deck-grid + .hint-line{margin-top:30px}
 /* Decks and quizzes in your own order: the grip, the lifted tile and the gap it leaves */
-.deck-grid > .deck-fc,.qz-grid > .qz-card{-webkit-touch-callout:none}
+/* (no text selection either: holding a tile to drag it started selecting its title, and iOS showed its magnifier) */
+.rv-grid > .rv-card,.rv-grid > .rv-card *,.deck-grid > .deck-fc,.qz-grid > .qz-card,.deck-grid > .deck-fc *,.qz-grid > .qz-card *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+:is(.rv-grid > .rv-card,.deck-grid > .deck-fc,.qz-grid > .qz-card) :is(input,textarea,[contenteditable]){-webkit-user-select:text;user-select:text}
 .rv-ph{box-sizing:border-box;border-radius:16px;min-height:120px}
 .rv-ghost{position:fixed!important;margin:0!important;z-index:9000;filter:drop-shadow(0 16px 22px rgba(0,0,0,.3))}
 body.rv-dragging,body.rv-dragging *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
@@ -10701,6 +10703,15 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .gp-gpa-foot .spacer{display:none}
   #view .gp-gpa-foot .btn{flex:none}
 }
+/* A group's coloured band on a phone: its kind ("Study Group", "Group Project") on the left, beside its buttons on the right, on one
+   line, the words centred with the buttons (a little lower than the band's top edge). A project's two buttons used to drop below the
+   words, which sat in the corner; now the words take two lines if they must, and the buttons stay beside them */
+@media (max-width:719px){
+  #view .g2-head .g2-band{flex-wrap:nowrap;align-items:center}
+  #view .g2-head .g2-band > .g2-kick{flex:0 1 auto;min-width:0;overflow-wrap:break-word}
+  #view .g2-head .g2-band > .row-actions{flex:none;flex-wrap:nowrap;margin-left:auto!important;max-width:none;justify-content:flex-end}
+  #view .g2-head .g2-band > .row-actions > *{flex:none;white-space:nowrap}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
@@ -11414,8 +11425,13 @@ p.pr-wait{flex-direction:row}
 .pr-th-t{font:600 .72rem var(--display);color:#9AA7C2;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pr-th.on .pr-th-t{color:#fff}
 /* before the clock starts */
-.pr-ready{position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:20px;background:rgba(8,12,24,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);overflow:auto}
+.pr-ready{position:absolute;inset:0;z-index:2;display:flex;padding:calc(20px + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px));background:rgba(8,12,24,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);overflow:auto}
 .pr-ready[hidden]{display:none}
+/* centred while it fits; a taller card starts at the top (below the Dynamic Island) and scrolls, instead of being cut off above */
+.pr-ready > .pr-ready-in{margin:auto}
+/* a way out before starting: the bar with End sits under this card */
+.pr-ready-x{position:absolute;z-index:3;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(255,255,255,.22);background:rgba(16,23,42,.78);color:#EEF2FA;font-size:1.5rem;line-height:1;cursor:pointer}
+.pr-ready-x:hover{background:rgba(40,50,80,.9)}
 .pr-card{width:min(420px,100%);display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:22px;border-radius:20px;background:#1A2340;border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 60px rgba(0,0,0,.4);box-sizing:border-box}
 .pr-card-h{font:700 1.25rem var(--display);text-align:center}
 .pr-card-row{display:flex;flex-direction:column;gap:6px}
@@ -11526,7 +11542,7 @@ p.pr-wait{flex-direction:row}
 .pr-pl-tm{display:flex;align-items:center;gap:6px}
 .pr-pl-tm b{min-width:3.2em;text-align:center;font:700 .95rem var(--display);font-variant-numeric:tabular-nums}
 .pr-step.sm{width:30px;height:30px;font-size:1.05rem;background:transparent;border-color:rgba(255,255,255,.25);color:#fff}
-@media (max-width:860px){.pr-ready-in{flex-direction:column;align-items:center}.pr-plan{width:min(560px,100%);flex:none;max-height:none}.pr-card,.pr-ready{max-height:none}.pr-pl{grid-template-columns:48px 20px minmax(0,1fr) auto}.pr-pl-pic{width:48px}.pr-pl-sp{grid-column:3;justify-self:start}}
+@media (max-width:860px){.pr-ready-in{flex-direction:column;align-items:center;justify-content:flex-start;max-height:none}.pr-ready{padding-top:calc(66px + env(safe-area-inset-top,0px))}.pr-plan{width:min(560px,100%);flex:none;max-height:none}.pr-card,.pr-ready{max-height:none}.pr-pl{grid-template-columns:48px 20px minmax(0,1fr) auto}.pr-pl-pic{width:48px}.pr-pl-sp{grid-column:3;justify-self:start}}
 
 /* ---------- running: speaker, nudges, wrap-up, Q&A, remote ---------- */
 .pr-secname{font-weight:500;color:#9AA7C2}
