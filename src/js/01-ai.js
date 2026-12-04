@@ -1046,6 +1046,7 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
     aiProSet(auto && j.error === "today" ? Object.assign({}, j, {error: ""}) : j);
   }
   if (res.ok && j.data && typeof j.data === "object") {
+    if (!auto && !own) { try { if (window.SBGS) SBGS.mark("p_ai"); } catch(e) {} }
     if (j.soft && !own && !(aiProGet() || {}).softTold) { try { const t = aiProGet(); t.softTold = true; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} if (!auto) setTimeout(() => toast("You've used most of your Studyboard AI Pro for now. Everyday jobs now think a little less so the rest lasts."), 600); }
     return {data: j.data, model: own ? aiModelName("anthropic", "studyboard") : "Studyboard AI Pro", provider: own ? "anthropic" : "studyboard", truncated: !!j.truncated};
   }
@@ -1929,17 +1930,20 @@ async function aiDevReadSources(sources, onStatus, signal){
    marked as made by Studyboard AI Free, to look over, with a line that Pro makes them at about 99%. */
 // (tests of the on-device pipeline: window.__SB_DEV16 has the test AI stand in for the 16GB one)
 const aiDevWeak = () => { try { if (window.__SB_TEST && window.__SB_DEV16) return false; return aiOnDevice() && typeof devTier === "function" && ["8", "lite"].includes(devTier()); } catch (e) { return false; } };
-const AI_NOTES16_MSG = "Flashcards and quizzes from your notes need Studyboard AI Pro on this computer: Studyboard AI Free 8GB gets only about half of them right.";
+const AI_NOTES16_MSG = "Flashcards and quizzes from your notes need Studyboard AI Pro on this computer: Studyboard AI Free 8GB gets too many of them wrong.";
 // (named for the AI that made them: "Free AI Draft" read like a free sample of Pro)
-const aiDraftHtml = () => `<div class="ai-draft"><span class="ai-draft-tag">Made by Studyboard AI Free</span><span class="ai-draft-t"><b>Look these over before you study:</b> <span>the free AI gets some cards wrong. Studyboard AI Pro gets about 99 in every 100 right.</span> <button type="button" class="link-btn" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes, and gets about 99 in every 100 right.">See Pro</button></span></div>`;
+// (said for what was made: a quiz says questions, never cards)
+const aiDraftHtml = kind => { const w = kind === "quiz" ? ["some questions wrong", "higher-quality quizzes"] : kind === "both" ? ["some cards and questions wrong", "higher-quality flashcards and quizzes"] : ["some cards wrong", "higher-quality flashcards"];
+  return `<div class="ai-draft"><span class="ai-draft-tag">Made by Studyboard AI Free</span><span class="ai-draft-t"><b>Look ${kind === "quiz" ? "this quiz" : "these"} over before you study:</b> <span>the free AI gets ${w[0]}. Studyboard AI Pro makes ${w[1]}.</span> <button type="button" class="link-btn" data-act="plan-open" data-reason="Studyboard AI Pro makes ${w[1]} from your notes.">See Pro</button></span></div>`; };
+if (window.__SB_TEST) window.__aiDraftHtml = aiDraftHtml;
 function aiNotes16Sheet(){
   openSheet(`<form class="sheet ai-n16">${head("Cards From Your Notes")}
     <div class="sheet-body">
-      <p style="margin:0">Making flashcards and quizzes from notes is the hardest job for an AI. <b>Studyboard AI Free 8GB</b> gets only about half of them right, so it doesn't make them here: we'd rather you study from cards you can trust.</p>
-      <div class="ai-n16-pro"><span class="ai-draft-tag">Pro</span><span><b>Studyboard AI Pro</b> makes them from your notes, slides and readings, and gets about 99 in every 100 right, on any device.</span></div>
+      <p style="margin:0">Making flashcards and quizzes from notes is the hardest job for an AI. <b>Studyboard AI Free 8GB</b> gets too many of them wrong, so it doesn't make them here: we'd rather you study from cards you can trust.</p>
+      <div class="ai-n16-pro"><span class="ai-draft-tag">Pro</span><span><b>Studyboard AI Pro</b> makes high-quality ones from your notes, slides and readings, on any device.</span></div>
       <p class="mini" style="margin:0">Studyboard AI Free still helps with your planner and quick questions, and you can always make a deck yourself or quiz yourself from one you have.</p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Studyboard AI Pro makes flashcards and quizzes from your notes, and gets about 99 in every 100 right.">See Pro</button></div>
+    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Studyboard AI Pro makes higher-quality flashcards and quizzes from your notes.">See Pro</button></div>
   </form>`);
 }
 async function aiMakeStudySet(opts, onStatus){
@@ -2195,7 +2199,7 @@ const aiLiveOn = id => !!(AI_LIVE[id] && !AI_LIVE[id].done);
 function aiLiveStart(o){ const L = Object.assign({n: 0, nq: 0, status: "", ids: [], notes: [], t0: Date.now()}, o); AI_LIVE[o.deckId] = L; return L; }
 function aiLiveBar(id){
   const L = AI_LIVE[id]; if (!L) return "";
-  if (L.done) return `<section class="ai-live-bar done" data-live-id="${esc(id)}"><div class="ai-callout">${AI_ICON}<span><b>${esc(L.summary)}</b>${L.notes.length ? " " + esc(L.notes.join(" ")) : ""}</span><button type="button" class="x-btn" data-live-ok="${esc(id)}" aria-label="Dismiss">${CLOSE}</button></div>${L.draft ? aiDraftHtml() : ""}</section>`;
+  if (L.done) return `<section class="ai-live-bar done" data-live-id="${esc(id)}"><div class="ai-callout">${AI_ICON}<span><b>${esc(L.summary)}</b>${L.notes.length ? " " + esc(L.notes.join(" ")) : ""}</span><button type="button" class="x-btn" data-live-ok="${esc(id)}" aria-label="Dismiss">${CLOSE}</button></div>${L.draft ? aiDraftHtml(L.n ? (L.nq ? "both" : "cards") : "quiz") : ""}</section>`;
   return `<section class="ai-live-bar" data-live-id="${esc(id)}" role="status"><div class="ai-callout"><span class="ai-spin" aria-hidden="true"></span><span><b>${esc(aiWho("AI"))} is writing ${esc(L.what)}.</b> <span class="ai-live-msg">${esc(aiLiveCount(L) || L.status || "Reading your material…")}</span> They appear here as each part is done; you can study or edit them right away.</span><button type="button" class="btn small" data-live-stop="${esc(id)}">Stop</button></div></section>`;
 }
 const aiLiveCount = L => [L.n && `${L.n} card${L.n === 1 ? "" : "s"}`, L.nq && `${L.nq} question${L.nq === 1 ? "" : "s"}`].filter(Boolean).join(" and ") + (L.n || L.nq ? " so far." + (L.status ? " " + L.status.replace(/^Making flashcards: \d+ cards? so far, /, "").replace(/^./, c => c.toUpperCase()) : "") : "");
@@ -2292,7 +2296,7 @@ function aiReviewSheet(r, ctx){
   const nCheck = cards.filter(c => c.check).length + qs.filter(q => q.check).length;
   const chk = x => x.check ? `<span class="pill ar-chk" title="${esc(x.check)}">Check: ${esc(x.check)}</span>` : "";
   openSheet(`<form class="sheet ai-sheet">${head("Review Before Saving")}
-    <div class="sheet-body">${r.draft ? aiDraftHtml() : ""}
+    <div class="sheet-body">${r.draft ? aiDraftHtml(cards.length ? (qs.length || cs.length ? "both" : "cards") : "quiz") : ""}
       <p style="margin:0">${cards.length ? `<b>${cards.length}</b> flashcard${cards.length === 1 ? "" : "s"}` : ""}${cards.length && qs.length ? " and " : ""}${qs.length ? `<b>${qs.length}</b> quiz question${qs.length === 1 ? "" : "s"}` : ""}${(cards.length || qs.length) && cs.length ? " and " : ""}${cs.length ? `<b>${cs.length}</b> case stud${cs.length === 1 ? "y" : "ies"}` : ""} ready. Edit or remove anything, then save.${r.truncated ? " (The AI ran out of room, so the last few may be missing. Everything complete was kept.)" : ""}${r.partial ? ` Part of it couldn't be made: ${esc(r.partial)}` : ""}${(r.notes || []).length ? " " + esc(r.notes.join(" ")) : ""}</p>
       ${nCheck ? `<p class="mini ar-check-note" style="margin:0"><b>${nCheck}</b> item${nCheck === 1 ? "" : "s"} marked <b>Check</b>: ${nCheck === 1 ? "it says" : "they say"} something that doesn't clearly appear in your material, so verify against your notes. <button type="button" class="link-btn" id="arDropChk">Remove ${nCheck === 1 ? "it" : "them"}</button></p>` : ""}
       ${ctx.deck ? `<p class="mini" style="margin:0">Saving to <b>${esc(ctx.deck.name)}</b>.</p>` : quizOnly ? `<label class="f"><span class="lh">Course</span><select id="arQzCourse">${courseSelectHtml(ctx.courseId || "")}</select></label>` : `<div class="two"><label class="f"><span class="lh">Save To</span><select id="arDeck"><option value="">A new deck</option>${decks.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</select></label><label class="f" id="arNameL"><span class="lh">New Deck Name ${REQ}</span><input type="text" id="arName" maxlength="120" value="${esc(defName)}"></label></div>`}
@@ -2452,7 +2456,7 @@ function viewAiQuiz(){
   const label = {single: "Choose the best answer", truefalse: "True or false", multiple: "Select all that apply", order: "Put these in the correct order", short: "Type your answer"}[q.type];
   // Studyboard Credits so far: one per right answer (passing adds more at the end)
   const crLive = (() => { try { if (typeof SBSC === "undefined" || !SBSC) return ""; return SBSC.liveHtml(SBSC.quizTriesLeft("ai-" + (f.quizId || f.deckId)) ? f.ans.filter(x => x && x.correct).length : 0); } catch (e) { return ""; } })();
-  return `<div class="view-head"><h2>${esc(qz ? qz.title : "Quiz")}</h2><span class="mini">Question ${f.i + 1} of ${f.qs.length}</span>${crLive}<button class="btn small" data-act="fc-exit">Quit</button></div>
+  return `${sessHead(qz && qz.kind === "case" ? "Case Study" : "Quiz", qz ? qz.title : "Quiz", `<span class="mini">Question ${f.i + 1} of ${f.qs.length}</span>${crLive}<button class="btn small" data-act="fc-exit">Quit</button>`)}
     <div class="progress"><i style="width:${Math.round(f.i / f.qs.length * 100)}%"></i></div>
     <section class="q-card ai-q" style="--c:${esc(colorOf(d ? d.courseId : ""))}">
       <span class="face-label">${label}${q.topic ? ` · ${esc(q.topic)}` : ""}</span>
@@ -2713,7 +2717,7 @@ function aiTiersCard(o){
     <p class="mini ai-tiers-foot">Share of common student questions each one answers correctly. Tap one for more.</p></div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('[data-act="ai-level-pro"]'); if (!b || typeof PLAN === "undefined" || !PLAN || !PLAN.openSheetPick) return;
-  e.preventDefault(); const d = b.closest("dialog"); try { if (d) d.close(); } catch (x) {} PLAN.openSheetPick("Studyboard AI Pro gets about 99 in every 100 common student questions right, on any device."); });
+  e.preventDefault(); const d = b.closest("dialog"); try { if (d) d.close(); } catch (x) {} PLAN.openSheetPick("Studyboard AI Pro gives more accurate, higher-quality answers, on any device."); });
 function aiRow(){
   const on = aiReady(), c = aiCfg();
   if (on && c.provider === "anthropic" && c.model === "studyboard") { const v = ownView(); return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${aiProUser() ? "On, using Studyboard AI Pro with your own key, matched to each job." : "On, using your Claude key in Studyboard AI Pro Mode: Claude Haiku 5.5, matched to each job."}${v.usedPct ? ` ${v.usedPct}% of the limit used over the last 7 days.` : ""}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " During your free weeks, Today's Plan uses Studyboard's own planning, so all of your free AI is kept for what you ask. Automatic AI starts with Pro." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`; }
@@ -3095,7 +3099,7 @@ const AI_NEED_RX = {
   plan: /\b(next|today|tonight|right now|plan|planned|should i|after (that|this|i finish|everything)|priorit(y|ies|i[sz]e)|first|focus|work on|start on|study time|free time|time left|how much time|busy|behind|catch up|rough week|crunch|on track|workload|my week|weekend|overwhelmed|stressed)\b/i,
   tasks: /\b(due|deadlines?|to-?dos?|homework|overdue|late|submit(ted)?|this week|next week|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|left|remaining|coming up|upcoming|finished|done|completed)\b/i,
   work: /\b(assignments?|tasks?|essays?|papers?|projects?|labs?|readings?|reflections?|portfolio|discussions?|posts?|exams?|quiz(zes)?|midterms?|finals?|tests?)\b/i,
-  schedule: /\b(class(es)?|lectures?|seminars?|clinicals?|placements?|tutorials?|when is|where is|what time|rooms?|office hours|instructors?|professors?|profs?|teach(es|er)?|calendar|schedule|events?|study group|orientation|what do i have|what(?:'s| is) on|free|busy|my day|look like|tomorrow|tmrw|tonight|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday|this week|next week|weekend)\b/i,
+  schedule: /\b(class(es)?|lectures?|seminars?|clinicals?|placements?|tutorials?|when is|where is|what times?|what days?|when (?:does|do) [^?]{0,40}\bmeet|meets?|meeting times?|class times?|timetable|rooms?|office hours|instructors?|professors?|profs?|teach(es|er)?|calendar|schedule|events?|study group|orientation|what do i have|what(?:'s| is) on|free|busy|my day|look like|tomorrow|tmrw|tonight|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday|this week|next week|weekend)\b/i,
   cards: /\b(flash ?cards?|decks?|cards?|review|quiz me|memori[sz]e|spaced)\b/i,
   notes: /\b(notes?|wrote|jotted|sticky|boards?)\b/i,
   files: /\b(files?|pdfs?|slides?|syllabus|documents?|chapters?|uploads?)\b/i

@@ -819,3 +819,9 @@ function section(title, ts, cls = "", opts){
   if (!ts.length) return "";
   return `<h2 class="sec ${cls}"><span class="t">${esc(title)}</span><span class="n">${ts.length}</span></h2>${taskList(ts, opts)}`;
 }
+
+// the header of a study or quiz session: what it is ("Studying", "Quiz") over its name, on the whole width, and under them the progress,
+// credits and buttons in one row (the name squeezed into the corner beside them, wrapped after two words, looked like a mistake)
+function sessHead(kick, title, meta){
+  return `<div class="view-head sess-head"><div class="sess-t"><span class="sess-kick">${esc(kick)}</span><h2>${esc(title)}</h2></div><div class="sess-meta">${meta}</div></div>`;
+}

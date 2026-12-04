@@ -153,10 +153,14 @@ export const MINOR_SAFETY = "Safety rules for this student, who may be under 18.
 // promo code, a lapsed plan, a free account, and Studyboard Plus (ai_included false: Pro without Studyboard AI). A grant or code sets
 // its own columns (grant_*, promo_*), never plan and pro_until; ai_included is written only by the billing webhook.
 // opts.trial (TRIAL_AI on): an account on its two free weeks (source "welcome", trial_until ahead) is "trial": a small daily taste
-// of Studyboard AI (trialConfig). A code's free month, a grant and Plus still get none.
+// of Studyboard AI (trialConfig), and so is one that locked a plan in during free Pro, until its first payment. A code's free
+// month, a grant and Plus still get none.
 export function tierOf(e, now = Date.now(), opts = {}) {
   if (!e || typeof e !== "object") return "none";
-  if (e.ai_included === false) return "none";
+  // Subscribed with the first charge still ahead (the yearly plan locked in during free Pro: the billing webhook sets ai_included
+  // false and trial_until while the subscription is trialing): the same small taste until that payment, so locking in early
+  // never takes the free weeks' AI away. Studyboard Plus has no trial_until ahead, so it still gets none.
+  if (e.ai_included === false) return opts.trial && e.plan === "pro" && e.source === "stripe" && Date.parse(e.trial_until) > now ? "trial" : "none";
   if (e.plan === "lifetime" || (e.plan === "pro" && (e.pro_until == null || (Date.parse(e.pro_until) > now)))) return "paid";
   if (opts.trial && e.source === "welcome" && Date.parse(e.trial_until) > now) return "trial";
   return "none";

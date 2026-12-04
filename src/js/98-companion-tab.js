@@ -2342,6 +2342,12 @@ ANSWERING
       // (upd0: any change at all, edits too, not only new things; what the items say, not a time, which a test clock can hold still)
       const sig = () => { try { const s = JSON.stringify([state.tasks, state.events, state.decks, state.notes, state.courses]); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + ":" + h; } catch (e) { return String(state.updated); } };
       const ids0 = snapIds(), upd0 = sig();
+      // a worked problem, several steps of reasoning or a long, detailed explanation on Studyboard AI Free (on the device): said
+      // plainly that Pro does these properly, with a button to it, rather than a weak answer (only where Pro can be had)
+      if (!made && !quick && !planA && !mathR && !(last && last.a && last.a.math) && dev && !att.length && !ctl && !me0 && !(window.SBCARE && (SBCARE.distress(q) || (SBCARE.risk && SBCARE.risk(q)))) && TR && TR.hard && !ACTX(q2) && !(window.SBASSIST && SBASSIST.appQ && SBASSIST.appQ(q2))) { try {
+        const pw = typeof PLAN !== "undefined" && !!PLAN && PLAN.paywall(), kind = pw ? TR.hard(q2) : "";
+        if (kind) { const has = typeof aiProUser === "function" && aiProUser(), quiet = !has && !(TR.hardPitch && TR.hardPitch()); made = {answer: TR.hardReply(kind, has, quiet), sources: [], followUps: [], actions: [], pro: {kind, setup: has, quiet}, know: true}; }
+      } catch (e) { console.warn("hard question", e); } }
       // "no, I meant the psych midterm" right after a change: that change undone, and the same done to what they meant
       if (fix && last && last.a.did && /^(move_task|mark_done|mark_in_progress|mark_not_done|set_priority|delete_task|rename_task|task_course)$/.test(last.a.did.intent) && window.SBASSIST && SBASSIST.control) {
         try { SBASSIST.control("undo"); } catch (e) {}
@@ -2374,7 +2380,7 @@ ANSWERING
       // the last answer said another way ("shorter", "simpler", "as bullet points", "put it in a timeline", "in a table", "translate it to
       // spanish", "make it rhyme"): that answer rewritten, nothing looked up and nothing about the planner (round 6: "put it in a timeline"
       // showed the class schedule, "translate ... to spanish" today's plan, "shorter" and "simpler" a Wikipedia paragraph)
-      if (!made && last && last.a && String(last.a.answer || "").length > 60 && !last.a.cardsMade && !att.length && !ctl && typeof aiCall === "function") {
+      if (!made && last && last.a && String(last.a.answer || "").length > 60 && !last.a.cardsMade && !last.a.pro && !/^\s*I (?:couldn't|could not|can't) find\b/i.test(String(last.a.answer)) && !att.length && !ctl && typeof aiCall === "function") {
         const RW = /^\s*(?:(?:can you|could you|please|pls|now|ok(?:ay)?|and|ok now)\s+)*(?:make it |put it |say it |write it |turn it into |do it |give it to me |explain it )?(?:(shorter|briefer|more concise|in (?:one|1|two|2|three|3) (?:sentences?|lines?|words?)|simpler|easier|in simple(?:r)? (?:terms|words)|like i'?m (?:\d+|five|a kid)|eli5|(?:as |in )?(?:bullet ?points?|bullets|a list|a table|a timeline|a chart|steps|numbered steps|an outline)|(?:into |in )?(?:a )?(?:rhyme|poem|song|rap|haiku|story)|(?:in|into|to) (spanish|french|german|italian|portuguese|chinese|mandarin|japanese|korean|arabic|hindi|tagalog|vietnamese|russian|english)|translate(?: it| that| this)?(?: to| into)? (spanish|french|german|italian|portuguese|chinese|mandarin|japanese|korean|arabic|hindi|tagalog|vietnamese|russian|english)))\s*(?:please|pls)?\s*[.!?]*$/i;
         const m0 = RW.exec(q) || (/^\s*translate\b/i.test(q) && /\b(spanish|french|german|italian|portuguese|chinese|mandarin|japanese|korean|arabic|hindi|tagalog|vietnamese|russian)\b/i.exec(q) ? [q, q] : null);
         if (m0) { const how = String(m0[1] || q).toLowerCase(), prevA = String(last.a.answer).replace(/\n*Looked at \d+ things?[\s\S]*$/, "").slice(0, 3000);
@@ -2891,6 +2897,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const fix = /^(key|nokey|no-consent)$/.test(m.errCode || "");
     return `<div class="${fix ? "cpt-err cpt-banner" : "cpt-err"}" role="alert"><p style="margin:0">${esc(m.err)}</p>${aiDetailHtml({detail: m.errDetail})}${fix ? `<button type="button" class="btn small primary" data-act="ai-setup">Open AI Settings</button>` : ""}</div>`;
   }
+  const PRO_WHY = {work: "Studyboard AI Pro works through problems step by step and shows each step.", reason: "Studyboard AI Pro handles questions that take several steps of reasoning.", long: "Studyboard AI Pro writes full, detailed explanations from your own material."};
   function msgHtml(m){
     const me = info() || {};
     const acts = m.a && m.a.actions && m.a.actions.length ? `<div class="cpt-actions">${m.a.actions.map((a, i) => `<div class="cpt-action"><span class="cpt-action-t">${esc(a.label)}</span>${a.done ? `<span class="mini cpt-done">${esc(a.done)}</span>` : `<button type="button" class="btn small primary" data-act="cpt-do" data-m="${esc(String(m.at))}" data-i="${i}">${ACT_BTN[a.type] || "Make It"}</button>`}${a.deckId && state.decks[a.deckId] ? `<button type="button" class="btn small" data-act="cpt-open-deck" data-id="${esc(a.deckId)}">Open Deck</button>` : ""}</div>`).join("")}</div>` : "";
@@ -2898,10 +2905,11 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const adds = m.a && m.a.changes && m.a.changes.length && m.a.changes.every(x => x.t && x.t.kind === "newtask");
     const chg = m.a && m.a.changes && m.a.changes.length ? `<div class="cpt-actions">${adds ? m.a.changes.map(x => `<div class="cpt-action"><span class="cpt-action-t">${esc(x.label)}${x.to ? `<span class="mini cpt-action-d"> · ${esc(x.to)}</span>` : ""}</span></div>`).join("") + `<div class="cpt-action">${m.a.changesDone ? `<span class="mini cpt-done">${esc(m.a.changesDone)}</span>` : `<button type="button" class="btn small primary" data-act="cpt-change" data-m="${esc(String(m.at))}">Add ${m.a.changes.length === 1 ? "Task" : m.a.changes.length + " Tasks"}</button>`}</div>`
       : `<div class="cpt-action"><span class="cpt-action-t">${m.a.changes.length === 1 ? esc(`${m.a.changes[0].what}: ${m.a.changes[0].label}`) : `${m.a.changes.length} changes`}</span>${m.a.changesDone ? `<span class="mini cpt-done">${esc(m.a.changesDone)}</span>` : `<button type="button" class="btn small primary" data-act="cpt-change" data-m="${esc(String(m.at))}">Review ${m.a.changes.length === 1 ? "Change" : "Changes"}</button>`}</div>`}</div>` : "";
+    const proBtn = m.a && m.a.pro && !m.a.pro.quiet ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Studyboard AI Pro</span>${m.a.pro.setup ? `<button type="button" class="btn small primary" data-act="ai-setup">Open AI Settings</button>` : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(PRO_WHY[m.a.pro.kind] || PRO_WHY.reason)}">See Pro</button>`}</div></div>` : "";
     const mapBtn = m.a && m.a.mapOpen ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Concept map ready</span><button type="button" class="btn small primary" data-act="cpt-open-map" data-m="${esc(String(m.at))}">${esc(m.a.mapOpen.label || "Open Map")}</button></div></div>` : "";
     return `<div class="cpt-q">${esc(m.q)}${m.files && m.files.length ? `<div class="cpt-qf">${m.files.map(f => `<span>${esc(f)}</span>`).join("")}</div>` : ""}</div>
       <div class="cpt-a">${m.err ? errHtml(m) : `${miniMd(m.a.answer)}
-        ${(srcU => srcU.length ? `<details class="cpt-srcd"><summary>Looked at ${srcU.length} ${srcU.length === 1 ? "thing" : "things"}</summary><div class="cpt-src">${srcU.map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div></details>` : "")(uniqSrc(m.a.sources))}${found}${chg}${mapBtn}${acts}`}
+        ${(srcU => srcU.length ? `<details class="cpt-srcd"><summary>Looked at ${srcU.length} ${srcU.length === 1 ? "thing" : "things"}</summary><div class="cpt-src">${srcU.map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div></details>` : "")(uniqSrc(m.a.sources))}${found}${chg}${mapBtn}${proBtn}${acts}`}
         ${m.a && !m.err ? `<div class="cpt-acts"><button type="button" class="link-btn" data-act="cpt-note" data-id="${esc(String(m.at))}">Save This Reply</button><button type="button" class="link-btn" data-ai-report="companion-chat" data-ai-text="${esc(String(m.a.answer || "").slice(0, 1400))}">Report Response</button></div>` : ""}</div>`;
   }
   function logHtml(){
@@ -2910,6 +2918,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (!msgs.length && !busy) {
       const me = info() || {};
       return `<div class="cpt-empty"><p><b>${esc(me.name ? "Hi, I'm " + me.name + "!" : "Hi!")}</b> I'm your AI study companion. Ask about your deadlines, courses, notes or anything you're studying.</p>
+        ${window.SBSOLVE && !inPreview() ? `<button type="button" class="btn cpt-solve" data-act="solve-open"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Solve a Problem From a Photo${SBSOLVE.tag() ? ` <span class="mini">${esc(SBSOLVE.tag())}</span>` : ""}</button>` : ""}
         ${aiOk() ? `<div class="cpt-chips">${starters().map(s => `<button type="button" class="chip" data-act="cpt-ask" data-q="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}</div>`;
     }
     return msgs.map(msgHtml).join("") + (busy ? `<div class="cpt-q">${esc(busy.q)}</div><div class="cpt-a cpt-wait"><p><span class="ai-spin" aria-hidden="true"></span> <span id="cptStatus">${esc(T.status || "Thinking…")}</span></p></div>` : "")
@@ -3073,7 +3082,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function view(){
     const me = info(), tab = ["chat", "history", "wardrobe"].includes(T.tab) ? T.tab : "chat";
     const wc = (SBCOMP.wearColor && SBCOMP.wearColor()) || "#E5604D";
-    const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
+    const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><span class="cpt3-wip" title="The companion chat is still being improved">Work in Progress</span><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
         <div class="cpt3-mini sm-skip" aria-hidden="true">${AI_ICON}<b>${esc(me.name)}</b></div>
         <div class="cpt3-ring">${SBCOMP.tab.faceHtml(104)}</div>
         <div class="cpt-id"><h2>${esc(me.name)}</h2>${me.bio ? `<p class="cpt-bio">${esc(me.bio)}</p>` : ""}</div>`
@@ -3215,6 +3224,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-srcd[open]>summary::after{transform:translateY(1px) rotate(-135deg)}
 .cpt-srcd .cpt-src{margin-top:4px}
 .cpt-chips.fu{margin-top:2px}
+.cpt-solve{display:inline-flex;align-items:center;gap:8px;margin:2px auto 10px}
 .cpt-acts{margin-top:4px;display:flex;gap:16px;flex-wrap:wrap}
 .cpt-empty{display:grid;gap:10px;align-content:center;min-height:220px;text-align:center;justify-items:center}
 .cpt-empty p{margin:0;max-width:44ch}

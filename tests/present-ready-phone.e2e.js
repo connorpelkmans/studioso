@@ -1,6 +1,7 @@
 // node tests/present-ready-phone.e2e.js (Playwright + Chromium): on a phone, the "Ready When You Are" card before a rehearsal has a
 // way out (a close button: the bar with End is under it), starts below the top (the Dynamic Island cut its title off), and
-// a card taller than the screen scrolls from its own top
+// a card taller than the screen scrolls from its own top; its close X is centred in its circle; the card scrolls inside itself so
+// nothing shows under the play bar; and in light mode the stage is light (it was always dark)
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const root = path.join(__dirname, ".."), FX = path.join(__dirname, "fixtures");
@@ -36,6 +37,23 @@ const SEED = {v: 2, updated: 1, tasks: [], files: [], notes: [], events: [], dec
     ok(r.x && r.xOnTop, "there's a close button on the card, on top and tappable");
     ok(r.titleTop >= 20, `the card's title sits below the top of the screen (${Math.round(r.titleTop)}px), not under the status bar`);
     ok(r.safe, "the card's padding keeps clear of the Dynamic Island (safe area)");
+    // the X is drawn, centred in its circle (a "×" letter sat off to one side)
+    const xc = await p.evaluate(() => { const b = document.querySelector("#prReady .pr-ready-x").getBoundingClientRect(), g = document.querySelector("#prReady .pr-ready-x svg"); if (!g) return null; const r = g.getBoundingClientRect(); return {dx: (r.left + r.width / 2) - (b.left + b.width / 2), dy: (r.top + r.height / 2) - (b.top + b.height / 2)}; });
+    ok(xc && Math.abs(xc.dx) <= 1 && Math.abs(xc.dy) <= 1, "the X is centred in its button: " + JSON.stringify(xc));
+    // the card scrolls inside itself: partway down, play's bar is the card's bottom edge, with nothing of the card under it
+    const sc = await p.evaluate(async () => { const c = document.querySelector("#prReady .pr-card"); c.scrollTop = Math.round((c.scrollHeight - c.clientHeight) / 2); await new Promise(r => setTimeout(r, 120));
+      const cr = c.getBoundingClientRect(), g = c.querySelector(".pr-card-go").getBoundingClientRect(); return {scrolls: c.scrollHeight > c.clientHeight + 4, gap: Math.round(cr.bottom - g.bottom), inView: cr.bottom <= innerHeight + 1}; });
+    ok(sc.scrolls && Math.abs(sc.gap) <= 1 && sc.inView, "on a phone the card scrolls inside itself and play's bar is its bottom edge, on screen: " + JSON.stringify(sc));
+    await p.screenshot({path: path.join(require("os").tmpdir(), "pr-ready-light.png")});
+    // light mode: a light stage and card; dark mode: dark
+    const look = () => p.evaluate(() => { const st = document.getElementById("prStage"), c = st.querySelector(".pr-card"); return {day: st.classList.contains("pr-day"), stage: getComputedStyle(st).backgroundColor, card: getComputedStyle(c).backgroundColor}; });
+    const lum = c => { const m = c.match(/[\d.]+/g).map(Number); return (m[0] * .3 + m[1] * .59 + m[2] * .11); };
+    await p.evaluate(() => { document.documentElement.dataset.theme = "light"; try { localStorage.setItem("studioso:theme", "light"); } catch (e) {} }); await p.waitForTimeout(200);
+    let L = await look();
+    ok(L.day && lum(L.stage) > 180 && lum(L.card) > 180, "light mode: the stage and the card are light: " + JSON.stringify(L));
+    await p.evaluate(() => { try { localStorage.setItem("studioso:theme", "dark"); } catch (e) {} document.documentElement.dataset.theme = "dark"; }); await p.waitForTimeout(200);
+    L = await look();
+    ok(!L.day && lum(L.stage) < 60 && lum(L.card) < 70, "dark mode: dark as before: " + JSON.stringify(L));
     await p.tap("#prReady .pr-ready-x"); await p.waitForTimeout(500);
     ok(await p.evaluate(() => !document.getElementById("prStage")), "tapping it closes the rehearsal");
     ok(!errs.length, "no page errors " + errs.join(" | "));

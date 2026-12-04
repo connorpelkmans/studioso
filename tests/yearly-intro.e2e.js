@@ -130,6 +130,74 @@ const cfgWith = prices => ({rows: {paywall: true, prices: Object.assign({monthly
       ok(await page.locator("#qod").count() === 0, "outside the windows: no popup");
       await ctx.close();
     }
+    // the welcome price (prices.welcomeIntro): on the two free weeks, all year round, the first-year price for locking Yearly in
+    // before they end, with nothing to pay until then. On the welcome popup, in the Pro sheet, and in a note near the end.
+    {
+      const UID = "00000000-0000-4000-8000-000000000001";
+      const welcome = async (prices, daysLeft, seen) => {
+        const end = Date.now() + daysLeft * 864e5;
+        const ctx = await browser.newContext({serviceWorkers: "block", viewport: {width: 390, height: 900}, locale: "en-US"});
+        await ctx.routeWebSocket(/supabase\.co/, ws => ws.close()); await ctx.route(/supabase\.co/, r => r.abort());
+        await ctx.addInitScript(([cfg, UID, end, seen]) => { window.__SB_TEST = true; try { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1"); localStorage.setItem("studyboard:paywall-test", "1"); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:plancfg", JSON.stringify(cfg));
+          localStorage.setItem("studioso-auth", JSON.stringify({access_token: "x.y.z", refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: {id: UID, aud: "authenticated", role: "authenticated"}}));
+          if (seen) localStorage.setItem("studyboard:welcomeWeek", JSON.stringify({[UID]: seen}));
+          localStorage.setItem("studyboard:plan", JSON.stringify({uid: UID, ent: {plan: "free", source: "welcome", trial_until: new Date(end).toISOString(), lite: true}, at: Date.now()})); } catch (e) {} },
+          [cfgWith(prices), UID, end, seen || null]);
+        const page = await ctx.newPage(); page.errs = []; page.on("pageerror", e => page.errs.push(e.message));
+        await page.goto(base); await page.waitForFunction(() => window.StudyboardPlan && window.StudyboardPlan.openSheet, null, {timeout: 40000});
+        // (with the server out of reach the app's own refresh never finishes, so the notes are asked for here)
+        await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); localStorage.removeItem("studyboard:proShownAt"); StudyboardPlan.welcomeNotes(); });
+        return {ctx, page, day: new Date(end).toLocaleDateString("en-US", {month: "short", day: "numeric"})};
+      };
+      const ON = {yearlyIntro: "$39.99", yearlyIntroWindows: [FAR_WIN], welcomeIntro: true};
+      {
+        const {ctx, page, day} = await welcome(ON, 13.9);
+        await page.waitForSelector("#qod .wl-deal", {timeout: 15000});
+        const pop = await page.evaluate(() => document.querySelector("#qod").innerText.replace(/\s+/g, " "));
+        ok(/Welcome to Studyboard!/.test(pop) && /No card needed/.test(pop), "the welcome popup still gives the two free weeks with no card: " + pop);
+        ok(/WELCOME PRICE/i.test(pop) && /Your first year of Pro for \$44\.99 \$39\.99, about \$3\.33 a month against \$4\.99 paid monthly/.test(pop) && pop.includes(`before your free weeks end on ${day}`), "and offers the welcome price beside it: the price, what that is a month, and when it ends");
+        ok(pop.includes(`Nothing to pay until ${day}, and nothing at all if you cancel before then`), "with nothing to pay until the free weeks end, or at all if cancelled before then");
+        ok(await page.evaluate(() => { const b = [...document.querySelectorAll("#qod .qod-foot .btn")].slice(-2); return b.length === 2 && b[0].textContent === "See the Welcome Price" && b[1].textContent === "Let's Go" && b[1].classList.contains("primary") && document.querySelector("#qod").scrollWidth <= innerWidth; }), "Let's Go stays the main button; the offer is the other one, and it fits a phone");
+        await page.click('#qod [data-act="plan-open"]'); await page.waitForSelector(".plan-sheet .plan-prices");
+        const t = await page.evaluate(() => ({all: document.querySelector(".plan-sheet").textContent, tile: document.querySelector('.plan-price[data-id="yearly"]').innerText.replace(/\s+/g, " "), was: (document.querySelector('.plan-price[data-id="yearly"] s') || {}).textContent, picked: document.querySelectorAll('.plan-price[data-id="yearly"][aria-checked="true"]').length, go: document.querySelector(".plan-go").textContent, fine: document.querySelector(".plan-fine").textContent, legal: document.querySelector("#planLegal").textContent}));
+        ok(t.picked === 1 && t.all.includes(`Your welcome price: Pro Yearly is $39.99 for your first year if you lock it in by ${day}. Nothing to pay until ${day}.`), "it opens the Pro sheet on Yearly, saying why");
+        ok(/Welcome Price/.test(t.tile) && !/Back to School/.test(t.tile) && t.was === "$44.99" && /\$39\.99 \/ first year/.test(t.tile) && t.tile.includes("until " + day) && t.tile.includes(`Nothing to pay until ${day}, when your free Pro ends`) && /then \$44\.99 a year/.test(t.tile), "the yearly tile: Welcome Price, $39.99 first year, nothing to pay until the free weeks end: " + t.tile);
+        ok(t.go.includes(`charged ${day}`) && t.legal.includes(`(your welcome price, until ${day}; first charged on ${day}, when your free Pro ends), then $44.99 per year`), "the button and the terms say when it's charged and what it renews at");
+        ok(t.fine.includes(`With Yearly, nothing is charged until ${day}: cancel before then and you pay nothing. Studyboard AI Pro starts with that first payment; Monthly and Quarterly start today.`), "the fine print says what waits and what doesn't: " + t.fine);
+        await page.click('.plan-price[data-id="monthly"]');
+        ok(!/charged/.test(await page.textContent(".plan-go")), "Monthly isn't said to wait");
+        ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
+        await ctx.close();
+      }
+      // three days left: one more note while there's still nothing to pay yet
+      {
+        const {ctx, page, day} = await welcome(ON, 3.2, {start: Date.now() - 10 * 864e5});
+        await page.waitForFunction(() => /left on your welcome price/.test(document.body.innerText), null, {timeout: 15000});
+        const txt = await page.evaluate(() => document.body.innerText.replace(/\s+/g, " "));
+        ok(txt.includes(`3 days left on your welcome price: $39.99 for your first year of Pro. Lock it in now and there's nothing to pay until ${day}.`), "with 3 days left: a note that the welcome price is ending, once");
+        ok(await page.evaluate(uid => !!(JSON.parse(localStorage.getItem("studyboard:welcomeWeek") || "{}")[uid] || {}).lock3, UID), "and it's remembered, so it shows once");
+        await ctx.close();
+      }
+      // the last day: the price is still on, but the charge can't wait (under the checkout's 48 hours), so nothing says it does
+      {
+        const {ctx, page} = await welcome(ON, 0.8, {start: Date.now() - 13 * 864e5});
+        await page.waitForFunction(() => /end tomorrow, and so does your welcome price/.test(document.body.innerText), null, {timeout: 15000});
+        await page.evaluate(() => StudyboardPlan.openSheet("")); await page.waitForSelector(".plan-sheet .plan-prices");
+        const t = await page.evaluate(() => ({tile: document.querySelector('.plan-price[data-id="yearly"]').innerText.replace(/\s+/g, " "), fine: document.querySelector(".plan-fine").textContent}));
+        ok(/Welcome Price/.test(t.tile) && /\$39\.99 \/ first year/.test(t.tile) && !/Nothing to pay/.test(t.tile) && !/nothing is charged/.test(t.fine), "on the last day: the last-day note names the welcome price, and nothing promises a later charge: " + t.tile);
+        await ctx.close();
+      }
+      // welcomeIntro off: the welcome popup and the sheet as before
+      {
+        const {ctx, page} = await welcome({yearlyIntro: "$39.99", yearlyIntroWindows: [FAR_WIN]}, 13.9);
+        await page.waitForFunction(() => /Welcome to Studyboard!/.test((document.querySelector("#qod") || {}).innerText || ""), null, {timeout: 15000});
+        ok(await page.locator("#qod .wl-deal").count() === 0 && /See What's Included/.test(await page.textContent("#qod .qod-foot")), "welcomeIntro off: the welcome popup has no offer");
+        await page.click('#qod [data-act="plan-open"]'); await page.waitForSelector(".plan-sheet .plan-prices");
+        const tile = await page.evaluate(() => document.querySelector('.plan-price[data-id="yearly"]').innerText.replace(/\s+/g, " "));
+        ok(/\$44\.99 \/ year/.test(tile) && !/first year/.test(tile), "and Yearly is the regular $44.99: " + tile);
+        await ctx.close();
+      }
+    }
     {
       const {ctx, page, get} = await sheet(cfgWith({}), 390);
       const s = await get();

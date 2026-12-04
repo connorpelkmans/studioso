@@ -145,6 +145,43 @@ const SFX = (() => {
       }, 400);
     });
   }
+  // In the iPhone app the sounds are played by the app itself (StudyboardSounds in MainViewController.swift): iOS mutes a page's
+  // sound while the phone is on silent, and most students keep it there, so they were never heard. The app's own play on silent
+  // too, over any music. Recordings go by name (the app has sounds/ too); a sound made here (the wheel's ticks, stand-ins) is
+  // made once as a WAV and sent once, then played by its key.
+  let natReg = null; const natSent = new Set(), natMaking = new Map();
+  function nat(){
+    try {
+      const C = window.Capacitor; if (!iosApp() || !C || (C.isPluginAvailable && !C.isPluginAvailable("StudyboardSounds"))) return null;
+      if (C.Plugins && C.Plugins.StudyboardSounds) return C.Plugins.StudyboardSounds;
+      if (!natReg && typeof C.registerPlugin === "function") natReg = C.registerPlugin("StudyboardSounds");
+      return natReg;
+    } catch (e) { return null; }
+  }
+  const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = rej; r.readAsDataURL(blob); });
+  // the recordings' level here matches the page's (sampleBus): about 17 dB under full, times the slider
+  const natGain = g => Math.max(0, Math.min(1, 0.125 * gainOf() * (g == null ? 1 : g)));
+  function natSend(P, parts){ try { const q = P.play({parts}); if (q && q.then) return q.then(r => r || {}, () => ({})); } catch (e) {} return Promise.resolve({}); }
+  // a sound made here: its WAV (made once), sent the first time, then only its key
+  // (prime: sent to be kept, not played, ahead of when it's needed)
+  function natMade(P, name, o, prime){
+    const key = name + ":" + JSON.stringify(Object.assign({}, o, {gap: undefined})).slice(0, 120);
+    const send = wav => natSend(P, [Object.assign({key}, wav ? {wav} : null, prime ? {prime: true} : null)]).then(r => { if (r.missing && r.missing.length && !wav) { natSent.delete(key); return natMade(P, name, o, prime); } return r; });
+    if (natSent.has(key)) return prime ? Promise.resolve({}) : send(null);
+    // (one already being made: this one is left out rather than played late, as the wheel's ticks would be)
+    if (natMaking.has(key)) return Promise.resolve({});
+    natMaking.set(key, render(name, o).then(bl => bl ? b64(bl) : null).catch(() => null));
+    return natMaking.get(key).then(wav => { natMaking.delete(key); if (!wav) return {}; natSent.add(key); return send(wav); });
+  }
+  function natPlay(P, name, o){
+    const parts = REC[name] ? REC[name](o) : null;
+    if (!parts) { natMade(P, name, o); return true; }
+    natSend(P, parts.map(p => ({file: p[0], delay: p[1] || 0, gain: natGain(p[2]), rate: p[3] || 1, pan: p[4] || 0}))).then(r => {
+      // a recording the app doesn't have: the Web Audio version, made here
+      if (r && r.played === 0 && S[name]) natMade(P, name, o);
+    });
+    return true;
+  }
   // one gentle compressor and a short room reverb shared by every sound
   function chain(c){
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
@@ -266,6 +303,7 @@ const SFX = (() => {
       const now = performance.now() / 1000, gap = opts && opts.gap != null ? opts.gap : GAP[name] == null ? 0.12 : GAP[name];
       if (lastAt[key] && now - lastAt[key] < gap) return false; lastAt[key] = now;
       if (window.__SB_TEST) { const tag = opts && (opts.rarity || opts.level || opts.id || opts.n || (opts.coins && "coins")); (window.__sfxLog = window.__sfxLog || []).push(name + (tag ? ":" + tag : "")); }
+      const P = nat(); if (P) return natPlay(P, name, opts || {});
       const c = ctx(); if (!c) return false;
       const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
       // the sound system still starting (its first sound, or after it was put to sleep): played once it runs, if that's soon
@@ -299,6 +337,7 @@ const SFX = (() => {
   function playFile(file, vol){
     try {
       if (document.hidden) return false;
+      const P = nat(); if (P) { natSend(P, [{file, gain: natGain(vol == null ? 1 : vol)}]); return true; }
       const c = ctx(); if (!c) return false;
       const go = () => voice(c, sampleBus(c), [file, 0, vol == null ? 1 : vol], c.currentTime + 0.02);
       // (still starting: once it runs, if that's soon enough; as play() does)
@@ -327,6 +366,8 @@ const SFX = (() => {
   function ready(names){
     try {
       if (!on() || !level()) return;
+      // (in the iPhone app the app plays them: the wheel's ticks are made now, so the first one isn't late)
+      const P = nat(); if (P) { const want = names || ["tick", "whoosh"]; ["tick", "whoosh"].filter(n => want.indexOf(n) >= 0).forEach(n => natMade(P, n, {}, true).catch(() => {})); return; }
       const c = ctx(); if (!c) return;
       if (!bus || bus.context !== c) bus = chain(c);
       sampleBus(c);

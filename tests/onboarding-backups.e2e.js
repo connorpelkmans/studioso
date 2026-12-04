@@ -41,7 +41,7 @@ const spinAway = async pg => { await pg.waitForSelector(".scr-wh .wh-go", {timeo
     await page.waitForSelector(".scr-wh .wh-go", {timeout: 8000}); ok(/Welcome to Studyboard/.test(await page.textContent(".scr-wh .scr-head")), "the welcome setup ends with a free welcome spin on the prize wheel");
     await spinAway(page);
     ok(await page.locator(".ob-more-b").count() === 0 && await page.locator(".sem-card-b").count() === 0 && await page.locator(".ob-bk-b").count() === 0, "nothing more is pushed on the same day: no A Few More Things card, no backups card and no second setup card");
-    ok(await page.locator(".gs-card").count() === 1 && /1 of [56] done/.test(await page.textContent(".gs-card")) && (await page.evaluate(() => SBGS.items().find(i => i.id === "courses").done)), "the Getting Started checklist is on the Board, with the course already ticked");
+    ok(await page.locator(".gs-card").count() === 1 && /1 of [34] done/.test(await page.textContent(".gs-card")) && (await page.evaluate(() => SBGS.items().find(i => i.id === "courses").done)), "the Getting Started checklist is on the Board, with the course already ticked");
     const setAt = (pg, days) => pg.evaluate(d => { const k = "sb:onboarded:more", m = JSON.parse(localStorage.getItem(k) || "{}"); m.at = Date.now() - d * 864e5; localStorage.setItem(k, JSON.stringify(m)); }, days);
     const board = async pg => { await pg.click('nav.tabs [data-tab="courses"]'); await pg.waitForTimeout(150); await pg.click('nav.tabs [data-tab="board"]'); await pg.waitForTimeout(250); };
     const later = async (pg, keepList) => { await pg.waitForTimeout(1600); if (await pg.evaluate(() => window.SBTOUR && SBTOUR.active())) { await pg.keyboard.press("Escape"); await pg.waitForTimeout(300); }

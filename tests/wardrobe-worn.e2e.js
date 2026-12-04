@@ -1,6 +1,6 @@
-// node tests/wardrobe-tap-try.e2e.js (Playwright + Chromium): on a phone, tapping an accessory tries it on and it stays on, while its
-// sheet is open and after it's closed (the sheet taking focus put the companion back in what it was wearing, so it flashed on and off);
-// with a mouse it still tries on while pointed at and goes back when the pointer leaves
+// node tests/wardrobe-worn.e2e.js (Playwright + Chromium): the companion beside the wardrobe shows only what it's wearing (owned and on),
+// never one tried on: tapping or pointing at one they don't own leaves it as it is (a preview looked like theirs). Each piece worn is
+// listed by name with a dot in its rarity's colour
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const root = path.join(__dirname, "..");
@@ -27,26 +27,18 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       // an accessory they don't have yet (opens its sheet to buy)
       const tile = page.locator(".cp-acc-panel:not([hidden]) .cp-acc-tile.off").first();
       const id = await tile.getAttribute("data-acc");
-      const prev = () => page.evaluate(() => { const b = document.querySelector(".cp-acc-prev"); return {k: b.dataset.k || "", t: b.querySelector(".cp-acc-prev-t").textContent}; });
-      if (touch) {
-        ok(/^Tap an accessory/.test((await prev()).t), "phone: the preview says to tap, not point: " + (await prev()).t);
-        await tile.tap(); await page.waitForTimeout(500);
-        const a = await prev();
-        ok(a.k.includes(id), `phone: tapping ${id} puts it on the companion above the list: ${a.k} / ${a.t}`);
-        const sheet = await page.evaluate(() => !!document.querySelector("dialog[open]"));
-        if (sheet) { await page.waitForTimeout(600); ok((await prev()).k.includes(id), "phone: it stays on while the item's sheet is open");
-          await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); await page.waitForTimeout(400); }
-        ok((await prev()).k.includes(id), "phone: and it's still on after the sheet closes");
-      } else {
-        ok(/^Point at an accessory/.test((await prev()).t), "computer: the preview says to point at one");
-        await tile.hover(); await page.waitForTimeout(250);
-        ok((await prev()).k.includes(id), `computer: pointing at ${id} tries it on`);
-        await page.mouse.move(5, 5); await page.waitForTimeout(250);
-        ok(!(await prev()).k.includes(id), "computer: moving away goes back to what's worn");
-      }
+      const prev = () => page.evaluate(() => { const b = document.querySelector(".cp-acc-prev"); return {art: b.querySelector(".cp-acc-prev-art").innerHTML.length, txt: b.innerText, items: [...b.querySelectorAll(".cp-acc-worn li")].map(li => ({name: li.innerText.trim(), dot: getComputedStyle(li.querySelector(".cp-rdot")).backgroundColor, w: li.querySelector(".cp-rdot").getBoundingClientRect().width}))}; });
+      const hatName = await page.evaluate(() => { const t = document.querySelector('.cp-acc-tile[data-acc="hat"] .cp-acc-n'); return t ? t.textContent : ""; });
+      const p0 = await prev();
+      ok(p0.items.length === 1 && p0.items[0].name.startsWith(hatName) && p0.items[0].w >= 8 && p0.items[0].dot !== "rgba(0, 0, 0, 0)", `${touch ? "phone" : "computer"}: the worn piece is listed with its rarity dot: ${JSON.stringify(p0.items)}`);
+      ok(!/try it on|\(\d[\d,]* (credits|bucks)\)/i.test(p0.txt), "no try-on prompt and no price in it: " + p0.txt.replace(/\n/g, " | "));
+      if (touch) { await tile.tap(); await page.waitForTimeout(500); await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); await page.waitForTimeout(300); }
+      else { await tile.hover(); await page.waitForTimeout(300); }
+      const p1 = await prev();
+      ok(JSON.stringify(p1.items) === JSON.stringify(p0.items) && !p1.txt.includes(await tile.locator(".cp-acc-n").textContent()), `${touch ? "tapping" : "pointing at"} ${id}, not owned, doesn't put it on the companion`);
       ok(!errs.length, "no page errors " + errs.join(" | "));
       await ctx.close();
     }
   } finally { await browser.close(); server.close(); }
-  console.log(`wardrobe-tap-try.e2e.js: ${n} checks passed`);
+  console.log(`wardrobe-worn.e2e.js: ${n} checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });

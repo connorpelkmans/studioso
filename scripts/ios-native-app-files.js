@@ -1,7 +1,10 @@
 // Native files that belong only to the App target, put into the iPhone app's Xcode project by npm run ios:stage, so a feature isn't
-// silently off because its file was never added by hand in Xcode. Each one stands on its own (it uses no other Studyboard file).
+// silently off (or the build broken) because its file was never added by hand in Xcode.
 //
 //   StudyboardOnDeviceAI.swift: Apple Intelligence (the on-device AI behind Siri) for Studyboard AI Free, plus reading text in photos
+//   StudyboardAskAI.swift: Ask Studyboard, the Siri question App Intent (AskStudyboardIntent) and its answers
+//   StudyboardAskSearch.swift: what Ask Studyboard searches (the saved library, its keyword index and meaning vectors);
+//     StudyboardPlugins.swift and SBSiriData.swift use it, so the app doesn't build without it
 //
 // The file is copied into ios/App/App (as Xcode's "Copy items" would) and added to the App target's sources; ios:stage keeps that
 // copy up to date. A file already in the project some other way (added by hand, referenced in place) is left where it is and only
@@ -9,7 +12,7 @@
 "use strict";
 const fs = require("fs"), path = require("path");
 
-const FILES = ["StudyboardOnDeviceAI.swift"];
+const FILES = ["StudyboardOnDeviceAI.swift", "StudyboardAskAI.swift", "StudyboardAskSearch.swift"];
 const unq = s => String(s || "").replace(/^"|"$/g, "");
 
 function setupAppFiles(wrap, log){
