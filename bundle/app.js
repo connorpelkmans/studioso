@@ -17290,12 +17290,31 @@ function availSummary(b){
   const c = availCfg(), tb = b.bufB == null ? c.defBuf : b.bufB, ta = b.bufA == null ? c.defBuf : b.bufA;
   return `${when} · ${t}${!b.allDay && (tb || ta) ? ` · travel ${tb || 0}/${ta || 0} min` : ""}`;
 }
+/* Schedule Settings: Availability and School Schedule, two tabs in one sheet. Each tab is its own form with its own Save;
+   switching tabs keeps the sheet open, and changes made on the tab being left are saved first (if they can't be, it stays) */
+function schSetTabs(on){
+  return `<div class="pview-tabs pg-tabs sst-tabs" role="tablist" aria-label="Schedule settings"><button type="button" role="tab" data-act="sst-tab" data-id="avail" aria-selected="${on === "avail"}">Availability</button><button type="button" role="tab" data-act="sst-tab" data-id="school" aria-selected="${on === "school"}">School Schedule</button></div>`;
+}
+function schSetWire(){
+  const f = dlg.querySelector("form"); if (!f) return;
+  const mark = e => { if (!e.target.closest(".sst-tabs")) f.dataset.dirty = "1"; };
+  f.addEventListener("input", mark); f.addEventListener("change", mark);
+  f.querySelector(".sheet-body") && f.querySelector(".sheet-body").addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.dataset.act) f.dataset.dirty = "1"; });
+}
+function schSetOpen(which){
+  if (which === "school" && window.SBSCHOOLUI) SBSCHOOLUI.open(""); else availManager();
+}
+function schSetSwitch(which){
+  const f = dlg.querySelector("form");
+  if (f && f.dataset.dirty) { const b = f.querySelector("[data-submit]"); if (b) b.click(); if (dlg.open && dlg.querySelector("form") === f) return; }
+  schSetOpen(which);
+}
 function availManager(){
   const a = availState(), c = a.cfg;
   const rows = a.blocks.length ? a.blocks.map(b => `<li class="av-row" style="--c:${esc(b.color)}"><span class="av-dot" aria-hidden="true"></span><span class="av-rt"><b>${esc(b.title)}</b> <span class="mini">${esc(AVAIL.TYPES[b.type].label)}</span><br><span class="mini">${esc(availSummary(b))}</span></span>
       <span class="av-ra"><button type="button" class="btn small" data-act="avail-edit" data-id="${esc(b.id)}" aria-label="Edit ${esc(b.title)}">Edit</button><button type="button" class="btn small" data-act="avail-dup" data-id="${esc(b.id)}" aria-label="Duplicate ${esc(b.title)}">Duplicate</button><button type="button" class="btn small danger" data-act="avail-del" data-id="${esc(b.id)}" aria-label="Delete ${esc(b.title)}">Delete</button></span></li>`).join("")
     : `<li class="mini av-none">Nothing added yet. Your course classes and calendar events already count as busy time.</li>`;
-  openSheet(`<form class="sheet av-form">${head("Availability")}
+  openSheet(`<form class="sheet av-form sst-sheet">${head("Schedule Settings")}${schSetTabs("avail")}
     <div class="sheet-body">
       <p class="mini" style="margin:0">Add work, shifts, placements, travel and time the planner must never use. Today's Plan only schedules into the free time left. Your classes and calendar events already count.</p>
       <ul class="av-list">${rows}</ul>
@@ -17318,6 +17337,7 @@ function availManager(){
     const cfg = {dayStart: ds, dayEnd: de, minChunk: Number(fd.get("minChunk")), maxSession: Number(fd.get("maxSession")), breakMin: Number(fd.get("breakMin")), defBuf: Number(fd.get("defBuf")), recover: !!fd.get("recover"), set: true};
     availCommit({blocks: availBlocks(), cfg}, "Availability settings saved");
   });
+  schSetWire();
 }
 function availForm(block, preset){
   const cfg = availCfg(), today = todayISO(), isNew = !block || !availBlocks().some(x => x.id === block.id);
@@ -18834,6 +18854,10 @@ const schPhone = () => !!(window.matchMedia && matchMedia("(max-width:700px)").m
 const schModeCtl = month => schPhone()
   ? `<button class="btn small" data-act="sch-mode" data-id="${month ? "week" : "month"}">${month ? "Week View" : "Month View"}</button>`
   : `<div class="segb sch-mode" role="group" aria-label="View"><button data-act="sch-mode" data-id="week" aria-pressed="${!month}">Week</button><button data-act="sch-mode" data-id="month" aria-pressed="${month}">Month</button></div>`;
+// Computers (980px and wider): the Schedule's buttons sit level with its Schedule / Due Dates / Crunch tabs, at the right (schPillsFit), and the
+// week's (or month's) arrows are built into the top of the schedule itself
+const schDesk = () => !!(window.matchMedia && matchMedia("(min-width:980px)").matches);
+{ let was = null; try { const q = matchMedia("(min-width:980px)"), f = () => { if (was !== null && was !== q.matches && typeof ui !== "undefined" && ui.tab === "schedule") scheduleRender(); was = q.matches; }; f(); if (q.addEventListener) q.addEventListener("change", f); } catch (e) {} }
 const SCH_ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 // (each icon's drawing is centred in its 24 x 24 box, so it sits in the middle of its colour dot: tests/sch-month-keep.e2e.js)
 // What kind of thing an event or class is, for its icon in the Schedule's month (drawn like a task's icon on Due Dates):
@@ -18910,20 +18934,22 @@ function viewScheduleMonth(){
     cells += `<button class="day${out ? " out" : ""}${k === today ? " is-today" : ""}${k < today ? " past" : ""}${d.getDay() === 0 || d.getDay() === 6 ? " wkend" : ""}${hl.length ? (hl.some(h => h.off) ? " hol hol-off" : " hol") : ""}" data-act="sch-mpick" data-id="${k}" tabindex="${k === pick ? 0 : -1}" aria-pressed="${k === pick}" aria-label="${esc(d.toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"}))}${holTxt ? ", " + esc(holTxt) : ""}, ${evs.length ? `${evs.length} event${evs.length === 1 ? "" : "s"}` : "no events"}"><span class="num">${d.getDate()}${k === today ? `<span class="num-t"> Today</span>` : ""}</span>${holTxt ? `<span class="day-hol${hl.some(h => h.off) ? " off" : ""}" title="${esc(holTxt)}" aria-hidden="true">${esc(holTxt)}</span>` : ""}<span class="dots" aria-hidden="true">${cellEvs.slice(0, per).map(o => `<span class="ci-row${o.kind === "exam" ? " big" : ""}" style="--c:${esc(o.color)}"><i class="ci" data-kind="${o.kind}" title="${esc((EV_KINDS[o.kind] || EV_KINDS.event)[0])}: ${esc(evName(o))}" style="--c:${esc(o.color)}">${evIcon(o.kind)}</i><span class="ci-t">${o.allDay ? "" : `<b class="smc-tm">${esc(evTime(o))}</b> `}${esc(o.title)}</span></span>`).join("")}${cellEvs.length > per ? `<b class="ci-more">+${cellEvs.length - per}<span class="ci-mw"> more</span></b>` : ""}</span></button>`;
   }
   const dayEvs = evBy[pick] || [], dayHol = hol[pick] || [], dayLabel = parse(pick).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"});
-  const isNow = monthKey === today.slice(0, 7);
-  const nav = `<div class="view-head sch-top">
+  const isNow = monthKey === today.slice(0, 7), desk = schDesk();
+  const mBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-mprev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</span><button class="icon-btn" data-act="sch-mnext" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-mtoday" ${isNow ? 'disabled aria-pressed="true" title="You are viewing this month"' : 'aria-pressed="false"'}>This Month</button></div>`;
+  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${schModeCtl(true)}<button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
+</div></div>` : `<div class="view-head sch-top">
     <div class="sch-nav"><button class="icon-btn" data-act="sch-mprev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button>
     <span class="sch-range">${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</span>
     <button class="icon-btn" data-act="sch-mnext" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>
     <button class="btn small" data-act="sch-mtoday" ${isNow ? 'disabled aria-pressed="true" title="You are viewing this month"' : 'aria-pressed="false"'}>This Month</button>${schModeCtl(true)}
-    <button class="btn small" data-act="avail-open" title="Add or edit work, shifts, travel and protected time so Today's Plan only uses free time">Availability</button><button class="btn small" data-act="school-open" title="Holidays, reading week and snow days, and a rotating schedule (Day 1 to 6, A/B days)">School Days</button>${proBtns("schedule")}
+    <button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
 </div></div>`;
   // Notices, as on the week: the month's summary and any course still without class times
   const withEv = new Set(eventsArr().map(e => e.courseId).filter(Boolean)), missingM = coursesArr().filter(c => !courseMeetings(c).length && !withEv.has(c.id));
   schNoticeHtml = `<p style="margin:0">${nMonth} event${nMonth === 1 ? "" : "s"} and classes in ${esc(m.toLocaleDateString(undefined, {month: "long"}))}. Tap a day to see it, or See Week to change a class.</p>${missingM.length ? `<div class="sch-ntc"><b>No class times yet</b><span class="mini">Add them so these courses show on your Schedule.</span><div class="sch-missing">${missingM.map(c => `<button class="chip" style="--c:${esc(c.color)}" data-act="edit-course" data-id="${esc(c.id)}"><span class="dot"></span>${esc(courseLabel(c))}: Add Class Times</button>`).join("")}</div></div>` : ""}`;
   const ntcBtnM = `<button class="btn small sch-ntc-btn" data-act="sch-notices" title="This month's summary${missingM.length ? " and courses missing class times" : ""}">Notices${missingM.length ? `<span class="sch-ntc-n">${missingM.length}</span>` : ""}</button>`;
   return nav.replace(/<\/div><\/div>$/, ntcBtnM + "</div></div>") + `
-    <div class="cal sch-month" role="group" aria-label="${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}, ${nMonth} event${nMonth === 1 ? "" : "s"}. Arrow keys move between days.">${dows.join("")}${cells}</div>
+    <div class="cal sch-month" role="group" aria-label="${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}, ${nMonth} event${nMonth === 1 ? "" : "s"}. Arrow keys move between days.">${desk ? mBar : ""}${dows.join("")}${cells}</div>
     ${kinds.size ? `<div class="tl-legend smc-legend">${Object.keys(EV_KINDS).filter(k => kinds.has(k)).map(k => `<span><i class="tl-ic key">${evIcon(k)}</i>${esc(EV_KINDS[k][0])}</span>`).join("")}</div>` : ""}
     <h2 class="sec${pick === today ? " hl" : ""}"><span class="t">${esc(dayLabel)}</span><span class="n">${dayEvs.length || ""}</span><span class="spacer"></span><button type="button" class="btn small smc-week" data-act="sch-mweek" data-id="${pick}">See Week</button></h2>
     ${dayHol.length ? `<p class="mini smc-hol${dayHol.some(h => h.off) ? " off" : ""}">${esc(dayHol.map(h => h.name).join(", "))}${dayHol.some(h => h.off) ? " · no classes" : ""}</p>` : ""}
@@ -18933,13 +18959,15 @@ function viewScheduleMonth(){
 function viewSchedule(){
   if (ui.schMode === "month") return viewScheduleMonth();
   const today = todayISO(), mon = ui.schWeek || mondayOf(today);
-  const cs = coursesArr();
-  const nav = `<div class="view-head sch-top">
+  const cs = coursesArr(), desk = schDesk();
+  const wBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-prev" aria-label="Previous week">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(fmtShort(mon))} – ${esc(fmtShort(addDays(mon, 6)))}</span><button class="icon-btn" data-act="sch-next" aria-label="Next week">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-today" ${mon === mondayOf(today) && ui.schDay == null ? 'disabled aria-pressed="true" title="You are viewing this week"' : 'aria-pressed="false"'}>This Week</button></div>`;
+  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${schModeCtl(false)}<button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
+</div></div>` : `<div class="view-head sch-top">
     <div class="sch-nav"><button class="icon-btn" data-act="sch-prev" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
     <span class="sch-range">${esc(fmtShort(mon))} – ${esc(fmtShort(addDays(mon, 6)))}</span>
     <button class="icon-btn" data-act="sch-next" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
     <button class="btn small" data-act="sch-today" ${mon === mondayOf(today) && ui.schDay == null ? 'disabled aria-pressed="true" title="You are viewing this week"' : 'aria-pressed="false"'}>This Week</button>${schModeCtl(false)}
-    <button class="btn small" data-act="avail-open" title="Add or edit work, shifts, travel and protected time so Today's Plan only uses free time">Availability</button><button class="btn small" data-act="school-open" title="Holidays, reading week and snow days, and a rotating schedule (Day 1 to 6, A/B days)">School Days</button>${proBtns("schedule")}
+    <button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
 </div></div>`;
   const withEvents = new Set(eventsArr().map(e => e.courseId).filter(Boolean));
   const missing = cs.filter(c => !courseMeetings(c).length && !withEvents.has(c.id));
@@ -19030,7 +19058,7 @@ function viewSchedule(){
   const ntcBtn = `<button class="btn small sch-ntc-btn" data-act="sch-notices" title="This week's summary${missing.length ? " and courses missing class times" : ""}">Notices${missing.length ? `<span class="sch-ntc-n">${missing.length}</span>` : ""}</button>`;
   return nav.replace(/<\/div><\/div>$/, ntcBtn + "</div></div>") + setup + holAsk + `
     <div class="sch-pills" role="group" aria-label="Day">${pills}</div>
-    <div class="sch-wrap" style="--n:${days.length}">
+    <div class="sch-wrap" style="--n:${days.length}">${desk ? wBar : ""}
       <div class="sch-grid" data-h0="${h0}" data-h1="${h1}" data-pph="${PPH}">
         <div class="sch-corner"></div>${heads}
         <div class="sch-gutter" style="height:${H}px">${gutter}</div>${cols.map(c => c.html).join("")}
@@ -19099,6 +19127,24 @@ function pgFit(){
   if (over()) { v.classList.add("pg-short"); if (over()) w.classList.add("pg-below"); }
 }
 addEventListener("resize", () => requestAnimationFrame(pgFit));
+// Schedule on a computer: its buttons sit at the right, level with the Schedule / Due Dates / Crunch tabs, their bottoms in line
+// with the tabs' bottom (as the Flashcards page's buttons are); where they don't fit beside the tabs, they're on their own line under
+// them, still at the right
+function schPillsFit(){
+  const v = document.getElementById("view"), top = v && v.querySelector(":scope > .sch-top.sch-desk"), tabs = v && v.querySelector(":scope > .pview-tabs");
+  if (!top || !tabs) return;
+  const nav = top.querySelector(".sch-nav"); if (!nav) return;
+  top.classList.remove("sch-beside", "sch-below"); top.style.removeProperty("--sch-l"); top.style.removeProperty("--sch-up");
+  const tr = (tabs.querySelector(".pg-tabs") || tabs).getBoundingClientRect(), vr = v.getBoundingClientRect(), w = nav.scrollWidth;
+  // (at the right, ending where the page ends)
+  const left = vr.width - w;
+  if (left < tr.right - vr.left + 16) { top.classList.add("sch-below"); return; }
+  top.classList.add("sch-beside"); top.style.setProperty("--sch-l", left + "px");
+  // (the holder's top is under the tabs: the buttons' bottom goes up by that gap, to the tabs' bottom)
+  top.style.setProperty("--sch-up", Math.max(0, top.getBoundingClientRect().top - tr.bottom) + "px");
+}
+hook("render", tab => { if (tab === "schedule") requestAnimationFrame(schPillsFit); });
+addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "schedule") requestAnimationFrame(schPillsFit); });
 // Pages without tabs: the same big title, then the content
 function soloHeadUp(v, phone){
   const head = v.firstElementChild;
@@ -28899,6 +28945,9 @@ document.addEventListener("click", e => {
     case "sch-add": { if (el.dataset.date) { eventForm(null, {date: el.dataset.date}); break; } if (ui.schMode === "month" && ui.schPick) { eventForm(null, {date: ui.schPick < todayISO() && ui.schPick.slice(0, 7) === todayISO().slice(0, 7) ? todayISO() : ui.schPick}); break; } const wk = ui.schWeek || mondayOf(todayISO()); eventForm(null, {date: wk === mondayOf(todayISO()) ? todayISO() : wk}); break; }
     case "avail-add": if (dlg.open) dlg.close(); setTimeout(() => availForm(null), 30); break;
     case "avail-open": if (dlg.open) dlg.close(); setTimeout(availManager, 30); break;
+    // Schedule Settings: Availability and School Schedule, as two tabs of one sheet
+    case "sch-settings": if (dlg.open) dlg.close(); setTimeout(availManager, 30); break;
+    case "sst-tab": schSetSwitch(el.dataset.id); break;
     case "avail-edit": { const b = availBlocks().find(x => x.id === id); if (b) { if (dlg.open) dlg.close(); setTimeout(() => availForm(b), 30); } break; }
     case "avail-dup": if (dlg.open) dlg.close(); availDuplicate(id); break;
     case "avail-del": if (dlg.open) dlg.close(); availDelete(id); break;
@@ -104020,7 +104069,7 @@ window.SBSEM = {
           <p class="mini sd-why">Classes show on your Schedule between these days only, so finals week and the break stay clear.</p>
           <div class="two"><label class="f"><span class="lh">First Class</span><input type="date" name="sdTermFrom" value="${esc(t0.from)}"></label><label class="f"><span class="lh">Last Class</span><input type="date" name="sdTermUntil" value="${esc(t0.until)}"></label></div>
         </section>` : "";
-    openSheet(`<form class="sheet sd-sheet">${head("School Days")}
+    openSheet(`<form class="sheet sd-sheet sst-sheet">${head("Schedule Settings")}${typeof schSetTabs === "function" ? schSetTabs("school") : ""}
       <div class="sheet-body">
         ${termHtml}
         <section class="sd-sec"><h3 class="fsec">Days Off</h3>
@@ -104062,6 +104111,7 @@ window.SBSEM = {
       save({off, cycle, pub, ans}, tch.length ? "" : "School days saved");
       if (tch.length) applyChanges(tch, tf ? `School days saved. Classes run ${fmtShort(tf)} to ${fmtShort(tu)}.` : "School days saved. Term dates cleared.");
     });
+    if (typeof schSetWire === "function") schSetWire();
     const f = dlg.querySelector(".sd-sheet"), $f = q => f.querySelector(q);
     const drawK = () => { const sel = $f("#sdK"); k = Math.min(k, draft.n); sel.innerHTML = Array.from({length: draft.n}, (_, i) => `<option value="${i + 1}"${i + 1 === k ? " selected" : ""}>${esc(cycName(draft.names, i + 1))}</option>`).join(""); $f("#sdRefL").textContent = refText(); };
     const drawOff = () => { $f("#sdList").innerHTML = offRows(); $f("#sdToday").hidden = !isSchoolToday(); $f("#sdRefL").textContent = refText(); };

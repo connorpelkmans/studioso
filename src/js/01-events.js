@@ -184,6 +184,9 @@ document.addEventListener("click", e => {
     case "sch-add": { if (el.dataset.date) { eventForm(null, {date: el.dataset.date}); break; } if (ui.schMode === "month" && ui.schPick) { eventForm(null, {date: ui.schPick < todayISO() && ui.schPick.slice(0, 7) === todayISO().slice(0, 7) ? todayISO() : ui.schPick}); break; } const wk = ui.schWeek || mondayOf(todayISO()); eventForm(null, {date: wk === mondayOf(todayISO()) ? todayISO() : wk}); break; }
     case "avail-add": if (dlg.open) dlg.close(); setTimeout(() => availForm(null), 30); break;
     case "avail-open": if (dlg.open) dlg.close(); setTimeout(availManager, 30); break;
+    // Schedule Settings: Availability and School Schedule, as two tabs of one sheet
+    case "sch-settings": if (dlg.open) dlg.close(); setTimeout(availManager, 30); break;
+    case "sst-tab": schSetSwitch(el.dataset.id); break;
     case "avail-edit": { const b = availBlocks().find(x => x.id === id); if (b) { if (dlg.open) dlg.close(); setTimeout(() => availForm(b), 30); } break; }
     case "avail-dup": if (dlg.open) dlg.close(); availDuplicate(id); break;
     case "avail-del": if (dlg.open) dlg.close(); availDelete(id); break;
