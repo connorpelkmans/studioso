@@ -103967,6 +103967,17 @@ window.SBSEM = {
         <span class="gs-tx"><b>${esc(it.t)}</b>${next ? `<span class="mini">${esc(typeof it.s === "function" ? it.s() : it.s)}</span>` : ""}</span>
         <span class="gs-sr">${done ? "(done)" : ""}</span>${done ? "" : `<span class="gs-chev" aria-hidden="true">${CHEV}</span>`}
       </button></li>`;
+  // A long list shows what's next (the first two not done) with the rest behind "Show N More", so the setup steps and the Pro list
+  // each stay short and neither pushes the other out of sight. Opening one opens both (kept: marks().more).
+  const SHOW = 2;
+  function foldRows(items, st, next, what){
+    const row = k => rowHtml(items[k], st[k], k === next), idx = items.map((_, k) => k);
+    if (get().more) return idx.map(row).join("") + (items.length > SHOW + 1 ? `<li class="gs-more-li"><button type="button" class="link-btn gs-more" data-act="gs-more" aria-expanded="true">Show Fewer</button></li>` : "");
+    const top = idx.filter(k => !st[k]).slice(0, SHOW), rest = idx.filter(k => !top.includes(k));
+    if (rest.length < 2) return idx.map(row).join("");
+    const nd = rest.filter(k => st[k]).length, label = nd === rest.length ? `Show ${nd} Done` : nd ? `Show ${rest.length} More (${nd} done)` : `Show ${rest.length} More`;
+    return top.map(row).join("") + `<li class="gs-more-li"><button type="button" class="link-btn gs-more" data-act="gs-more" aria-expanded="false" aria-label="${label} of ${what}">${label}</button></li>`;
+  }
   function cardHtml(){
     const L = list(), st = L.map(doneOf), n = st.filter(Boolean).length, all = n === L.length, open = get().open !== false;
     const pct = Math.round(n / L.length * 100);
@@ -103983,16 +103994,11 @@ window.SBSEM = {
       </div>
       <ul class="gs-list" id="gsProList"${open ? "" : " hidden"}>${PL.map((it, k) => rowHtml(it, pst[k], k === pnext)).join("")}</ul>
     </section>`;
-    const proHtml = PL.length && pnext >= 0 ? `<div class="gs-pro"><h3 class="gs-unl-h" id="gsProH"><span class="pro-badge">PRO</span> While Pro is free, until ${esc(untilStr())}</h3><ul class="gs-list" aria-labelledby="gsProH">${PL.map((it, k) => rowHtml(it, pst[k], k === pnext)).join("")}</ul></div>` : "";
+    const proHtml = PL.length && pnext >= 0 ? `<div class="gs-pro"><h3 class="gs-unl-h" id="gsProH"><span class="pro-badge">PRO</span> While Pro is free, until ${esc(untilStr())}</h3><ul class="gs-list" aria-labelledby="gsProH">${foldRows(PL, pst, pnext, "the Pro things to try")}</ul></div>` : "";
     if (all) return `<section class="gs-card gs-all" aria-labelledby="gsT"><div class="gs-head"><span class="gs-party" aria-hidden="true">🎉</span><div class="gs-ht"><b id="gsT">You're All Set Up</b><span class="mini">You've tried the main parts of Studyboard. Nice work.</span></div>
       <button type="button" class="btn small primary" data-act="gs-fin">Done</button></div></section>`;
     const next = st.indexOf(false);
-    const rows = L.map((it, k) => `<li class="gs-row${st[k] ? " ok" : ""}${k === next ? " next" : ""}">
-      <button type="button" class="gs-btn" data-act="gs-go" data-id="${it.id}"${st[k] ? ' aria-disabled="true"' : ""}>
-        <span class="gs-ck" aria-hidden="true">${st[k] ? CHECK : ""}</span>
-        <span class="gs-tx"><b>${esc(it.t)}</b>${k === next ? `<span class="mini">${esc(it.s)}</span>` : ""}</span>
-        <span class="gs-sr">${st[k] ? "(done)" : ""}</span>${st[k] ? "" : `<span class="gs-chev" aria-hidden="true">${CHEV}</span>`}
-      </button></li>`).join("");
+    const rows = foldRows(L, st, next, "the setup steps");
     return `<section class="gs-card${open ? "" : " shut"}" aria-labelledby="gsT">
       <div class="gs-head">
         <button type="button" class="gs-toggle" data-act="gs-toggle" aria-expanded="${open}" aria-controls="gsList" title="${open ? "Hide the list" : "Show the list"}">
@@ -104017,6 +104023,7 @@ window.SBSEM = {
     if (!/^gs-/.test(act)) return false;
     if (act === "gs-hide") { set({hide: Date.now()}); render(); toast("Getting Started hidden. Everything on it is still in the app."); return true; }
     if (act === "gs-fin") { set({fin: Date.now()}); render(); return true; }
+    if (act === "gs-more") { set({more: !get().more}); render(); return true; }
     if (act === "gs-toggle") { set({open: get().open === false}); render(); return true; }
     if (act === "gs-unl") { const u = UNLOCKS.find(x => x.id === (el && el.dataset ? el.dataset.id : "")); if (u) u.go(); return true; }
     if (act === "gs-go") {

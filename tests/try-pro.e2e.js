@@ -72,6 +72,12 @@ const UID = "00000000-0000-4000-8000-000000000001";
         st.notes = Object.assign({}, st.notes, {n1: {id: "n1", courseId: "c1", text: "Mitosis has four phases. ".repeat(30), createdAt: Date.now(), updatedAt: Date.now()}}); window.__sbProStudy.render(); });
       await page.waitForTimeout(300);
       let c = await card(page);
+      // a long list folds: the next two of each part show, the rest are behind Show N More, so the Pro list is never pushed out of sight
+      ok(JSON.stringify(c.pro.map(r => r.t)) === JSON.stringify(["Ask Studyboard AI Pro", "Solve a homework problem from a photo"]) && /Show 3 More/.test(await page.evaluate(() => document.querySelector(".gs-pro .gs-more").textContent)), "five Pro things: the next two show, with Show 3 More");
+      ok(await page.evaluate(() => { const r = document.querySelectorAll("#gsList .gs-row").length, m = document.querySelector("#gsList .gs-more"); return r <= 3 && (r < 3 ? !!m : true) && !!document.querySelector(".gs-pro .gs-row"); }), "the setup steps fold the same way, and the Pro list stays in view under them");
+      await page.click(".gs-pro .gs-more"); await page.waitForTimeout(200);
+      ok(await page.evaluate(() => document.querySelector(".gs-pro .gs-more").textContent === "Show Fewer" && document.querySelectorAll("#gsList .gs-row").length === 4), "Show 3 More opens the whole checklist, with Show Fewer to fold it again");
+      c = await card(page);
       ok(JSON.stringify(c.pro.map(r => r.t)) === JSON.stringify(["Ask Studyboard AI Pro", "Solve a homework problem from a photo", "Record a lecture", "Get quizzed on your notes", "Try a Pro theme"]) && c.pro[0].next && /Quiz Me|Stuck on a problem/.test(c.text), "with the free AI and a course with notes: the AI, Solve a Problem, Record a Lecture, Quiz Me, then the theme: " + JSON.stringify(c.pro.map(r => r.t)));
       await page.setViewportSize({width: 390, height: 900}); await page.waitForTimeout(300); await page.screenshot({path: (process.env.SHOT || "/dev/null").replace(".png", "-full.png")}).catch(() => {}); await page.setViewportSize({width: 1100, height: 900}); await page.waitForTimeout(300);
       ok(/\d of \d done/.test(c.text) && !/of 7 done|of 8 done|of 9 done/.test(c.text) && c.flat, "Getting Started's count leaves them out, and it fits a wide screen");

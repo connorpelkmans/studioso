@@ -55,3 +55,7 @@
 .gs-unl-t{display:flex;flex-direction:column;min-width:0;line-height:1.25}
 .gs-unl-t b{font-size:.9rem;color:var(--ink)}
 .gs-unl-t .mini{color:var(--muted)}
+
+/* "Show N More": the rest of a long list */
+.gs-more-li{padding:2px 8px 4px 44px}
+.gs-more{min-height:32px;font-weight:700}

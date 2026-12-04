@@ -171,6 +171,8 @@ During the two free weeks the **Getting Started** card on the Board (`src/js/97-
 | Get quizzed on your notes | AI is available and a course has about 400 characters of notes | Quiz Me's questions are ready |
 | Try a Pro theme | always (not in Essentials) | a Pro theme is worn |
 
+**Folding:** while the setup steps and the Pro list share the card, each part shows its next two items with the rest behind "Show N More" (one tap opens both parts; "Show Fewer" folds them again), so the Pro list always stays in view under the setup steps. Once setup is done and the card is the Pro list alone, it shows in full.
+
 **The rules that keep it quiet:** it lives in that one card and nowhere else (no popup, no note, no badge, no email). Hiding the card hides it for good. An item only shows when the student already has what it needs, so nothing asks them to do setup work for Pro's sake. It never holds up Getting Started (its count is the setup steps alone); once setup is done the card carries on as "While Pro Is Free" until those are tried, then finishes as before. It goes when the free weeks end, and stays for a plan locked in during them until the first payment. The "free weeks have ended" popup then names what they tried ("In your free weeks you used Quiz Me and a Pro theme"). Other modules mark an item with `SBGS.mark("p_ai")` / `SBGS.mark("p_quiz")`. `tests/try-pro.e2e.js` checks all of this.
 
 ### The Free Weeks' AI and Turnstile
