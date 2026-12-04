@@ -47,13 +47,16 @@ const UID = "00000000-0000-4000-8000-000000000001";
       const {ctx, page} = await open(welcome);
       let c = await card(page);
       ok(c && /Getting Started/.test(c.text) && /1 of 4 done/.test(c.text) && !/Set up backups|Select a theme/.test(c.text), "the Getting Started card is on the Board, counting its own steps only: " + (c && c.text));
-      ok(c.text.toLowerCase().includes(`while pro is free, until ${day(13.5)}`.toLowerCase()) && c.pro.length === 1 && c.pro[0].t === "Try a Pro theme" && c.pro[0].next, "under them, While Pro Is Free: with no notes, exam or AI yet, only the theme: " + JSON.stringify(c.pro));
-      ok(/Every theme is unlocked while Pro is free/.test(c.text) && c.flat, "it says why, and fits a phone");
+      ok(c.text.toLowerCase().includes(`while pro is free, until ${day(13.5)}`.toLowerCase()) && c.pro.length === 2 && c.pro[0].t === "Record a lecture" && c.pro[0].next && c.pro[1].t === "Try a Pro theme", "under them, While Pro Is Free: with a course but no notes, exam or AI yet, Record a lecture and the theme: " + JSON.stringify(c.pro));
+      ok(/Record your next class, or upload a recording/.test(c.text) && c.flat, "it says why, and fits a phone");
       ok(await page.evaluate(() => !document.querySelector("dialog[open]") && !document.querySelector(".toast.show, #toast.show")), "no popup and no note come with it");
       // one tap opens the real thing
       await page.click('.gs-pro [data-id="p_theme"]'); await page.waitForSelector("dialog[open] .shop", {timeout: 8000});
       ok(true, "tapping it opens the Style Shop");
-      c = await card(page); ok(!c.pro[0].ok, "opening the shop isn't trying a theme: it stays unticked");
+      await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); }); await page.click('.gs-pro [data-id="p_lec"]'); await page.waitForSelector("dialog[open] .lec-body", {timeout: 8000});
+      ok(!(await page.evaluate(() => SBGS.proItems().find(i => i.id === "p_lec").done)), "Record a lecture opens the recorder; opening it isn't trying it");
+      await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); SBGS.mark("p_lec"); window.__sbProStudy.render(); }); await page.waitForTimeout(200);
+      c = await card(page); ok(c.pro[0].ok && !c.pro[1].ok && c.pro[1].next, "a recording started ticks Record a lecture; opening the shop isn't trying a theme: it stays unticked");
       // wearing a Pro theme ticks it, and it stays ticked on a plain one
       await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const st = window.__sbProStudy.state(); st.settings = Object.assign({}, st.settings, {style: Object.assign({}, st.settings.style, {skin: "winter"})}); window.__sbProStudy.render(); });
       await page.waitForTimeout(200); await page.evaluate(() => { const st = window.__sbProStudy.state(); st.settings = Object.assign({}, st.settings, {style: Object.assign({}, st.settings.style, {skin: "classic"})}); window.__sbProStudy.render(); });
@@ -69,15 +72,15 @@ const UID = "00000000-0000-4000-8000-000000000001";
         st.notes = Object.assign({}, st.notes, {n1: {id: "n1", courseId: "c1", text: "Mitosis has four phases. ".repeat(30), createdAt: Date.now(), updatedAt: Date.now()}}); window.__sbProStudy.render(); });
       await page.waitForTimeout(300);
       let c = await card(page);
-      ok(JSON.stringify(c.pro.map(r => r.t)) === JSON.stringify(["Ask Studyboard AI Pro", "Solve a homework problem from a photo", "Get quizzed on your notes", "Try a Pro theme"]) && c.pro[0].next && /Quiz Me|Stuck on a problem/.test(c.text), "with the free AI and a course with notes: the AI, Solve a Problem, Quiz Me, then the theme: " + JSON.stringify(c.pro.map(r => r.t)));
+      ok(JSON.stringify(c.pro.map(r => r.t)) === JSON.stringify(["Ask Studyboard AI Pro", "Solve a homework problem from a photo", "Record a lecture", "Get quizzed on your notes", "Try a Pro theme"]) && c.pro[0].next && /Quiz Me|Stuck on a problem/.test(c.text), "with the free AI and a course with notes: the AI, Solve a Problem, Record a Lecture, Quiz Me, then the theme: " + JSON.stringify(c.pro.map(r => r.t)));
       await page.setViewportSize({width: 390, height: 900}); await page.waitForTimeout(300); await page.screenshot({path: (process.env.SHOT || "/dev/null").replace(".png", "-full.png")}).catch(() => {}); await page.setViewportSize({width: 1100, height: 900}); await page.waitForTimeout(300);
       ok(/\d of \d done/.test(c.text) && !/of 7 done|of 8 done|of 9 done/.test(c.text) && c.flat, "Getting Started's count leaves them out, and it fits a wide screen");
       await page.click('.gs-pro [data-id="p_ai"]'); await page.waitForTimeout(500);
       ok(await page.evaluate(() => __sbProStudy.ui.tab === "companion") && !(await page.evaluate(() => SBGS.proItems().find(i => i.id === "p_ai").done)), "Ask Studyboard AI Pro opens the companion's chat; opening it isn't using it");
       // the app marks them when they're really used (01-ai.js on an answer, 30-search.js when Quiz Me's questions are ready)
-      await page.evaluate(() => { SBGS.mark("p_ai"); SBGS.mark("p_solve"); SBGS.mark("p_quiz"); __sbProStudy.ui.tab = "board"; window.__sbProStudy.render(); }); await page.waitForTimeout(300);
+      await page.evaluate(() => { SBGS.mark("p_ai"); SBGS.mark("p_solve"); SBGS.mark("p_lec"); SBGS.mark("p_quiz"); __sbProStudy.ui.tab = "board"; window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       c = await card(page);
-      ok(c.pro[0].ok && c.pro[1].ok && c.pro[2].ok && !c.pro[3].ok && c.pro[3].next, "an answer from the AI, a solved problem and a Quiz Me tick theirs; the theme is next");
+      ok(c.pro[0].ok && c.pro[1].ok && c.pro[2].ok && c.pro[3].ok && !c.pro[4].ok && c.pro[4].next, "an answer from the AI, a solved problem, a lecture and a Quiz Me tick theirs; the theme is next");
       // hiding the card hides all of it, and nothing else brings it back
       await page.click('.gs-card [data-act="gs-hide"]'); await page.waitForTimeout(600);
       ok(await page.locator(".gs-card").count() === 0 && await page.locator(".gs-pro").count() === 0, "hiding Getting Started hides the Pro list with it");
@@ -93,9 +96,9 @@ const UID = "00000000-0000-4000-8000-000000000001";
       await page.waitForTimeout(300);
       ok(await page.evaluate(() => SBGS.items().every(i => i.done)), "every setup step is done");
       let c = await card(page);
-      ok(c && /While Pro Is Free/.test(c.text) && /0 of 3 tried · free until /.test(c.text) && c.pro.length === 3 && !/Getting Started/.test(c.text), "once set up, the card is While Pro Is Free alone: " + (c && c.text));
+      ok(c && /While Pro Is Free/.test(c.text) && /0 of 4 tried · free until /.test(c.text) && c.pro.length === 4 && !/Getting Started/.test(c.text), "once set up, the card is While Pro Is Free alone: " + (c && c.text));
       await page.screenshot({path: process.env.SHOT || "/dev/null"}).catch(() => {});
-      await page.evaluate(() => { SBGS.mark("p_ai"); SBGS.mark("p_solve"); SBGS.mark("p_theme"); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
+      await page.evaluate(() => { SBGS.mark("p_ai"); SBGS.mark("p_solve"); SBGS.mark("p_lec"); SBGS.mark("p_theme"); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       c = await card(page); ok(/You're All Set Up/.test(c.text), "with those tried too, it finishes as before");
       await ctx.close();
     }

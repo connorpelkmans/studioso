@@ -91,6 +91,8 @@
       here: tasteOn, done: () => !!get().p_ai, go: () => { if (dlg.open) dlg.close(); if (window.SBCOMPTAB && SBCOMPTAB.open) SBCOMPTAB.open(); }},
     {id: "p_solve", name: "Solve a Problem", t: "Solve a homework problem from a photo", s: () => "Snap any question and get it worked step by step, with the reason for each step.",
       here: () => aiHere() && !!window.SBSOLVE, done: () => !!get().p_solve, go: () => { if (dlg.open) dlg.close(); SBSOLVE.open({}); }},
+    {id: "p_lec", full: true, name: "Record a Lecture", t: "Record a lecture", s: () => "Record your next class, or upload a recording. You get a tidy transcript and a summary.",
+      here: () => coursesArr().length > 0 && !!window.SBPRO && !!(navigator.mediaDevices || window.File), done: () => !!get().p_lec, go: () => { if (dlg.open) dlg.close(); fire("act", "lec-open", document.body, ""); }},
     {id: "p_fc", full: true, name: "the Exam Day Forecast", t: "See your Exam Day Forecast", s: () => { const e = fcExam(); return e ? `How ready you'll be for ${e.title} if you keep to your plan.` : ""; },
       here: () => !!fcExam(), done: () => !!get().p_fc, go: () => { const e = fcExam(); if (!e) return; set({p_fc: Date.now()}); if (dlg.open) dlg.close(); SBPREP.open(e.id); }},
     {id: "p_quiz", full: true, name: "Quiz Me", t: "Get quizzed on your notes", s: () => { const c = quizOn(); return c ? `Quiz Me writes 5 questions from your ${cName(c)} notes.` : ""; },

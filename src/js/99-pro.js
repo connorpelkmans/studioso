@@ -3580,6 +3580,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     sbHaptic("lift");
     const c = $("#lecCourse"), cap = $("#lecCap");
     REC.cid = c ? c.value : REC.cid; REC.title = titleFor(REC.cid); REC.captions = !!(cap && cap.checked);
+    try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
     if (REC.free && !REC.counted && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
     let stream;
     REC.err = ""; REC.errBtn = "";
@@ -4155,6 +4156,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     REC = {view: "busy", busy: "Opening the recording…", cid: courseOf(cid) ? cid : "", fixed: !!courseOf(cid), title: (String(file.name || "").replace(/\.[^.]+$/, "").trim() || titleFor(cid)).slice(0, 120),
       pieces: [], marks: [], segs: [], chunks: [], mime, t0: Date.now(), draftId: "ld" + uid(), uploaded: true, free};
     if (free && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
+    try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
     const R = REC; sheet();
     let dur = await durationOf(blob), segs = [], err = "";
     if (blob.size <= 18e6) segs = [blob];
