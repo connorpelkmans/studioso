@@ -59,7 +59,7 @@
   }
   const doneOf = it => { try { return !!it.done(); } catch (e) { return false; } };
 
-  /* While Pro Is Free: up to four Pro things to try during the two free weeks (or with a plan locked in during them, until its
+  /* While Pro Is Free: up to five Pro things to try during the two free weeks (or with a plan locked in during them, until its
      first payment), so the free weeks get used. They live in this card and nowhere else: no popup, no note, no badge, and hiding
      the card hides them. Each is offered only when the student has what it needs (an exam with a plan, a course with notes, the
      free weeks' AI), opens the real feature in one tap, and ticks itself from real use. They never hold up Getting Started: its
@@ -89,6 +89,8 @@
   const PRO_ITEMS = [
     {id: "p_ai", name: "Studyboard AI Pro", t: "Ask Studyboard AI Pro", s: () => "Stuck on a problem from class? Ask it here. You get some every day of your free weeks.",
       here: tasteOn, done: () => !!get().p_ai, go: () => { if (dlg.open) dlg.close(); if (window.SBCOMPTAB && SBCOMPTAB.open) SBCOMPTAB.open(); }},
+    {id: "p_solve", name: "Solve a Problem", t: "Solve a homework problem from a photo", s: () => "Snap any question and get it worked step by step, with the reason for each step.",
+      here: () => aiHere() && !!window.SBSOLVE, done: () => !!get().p_solve, go: () => { if (dlg.open) dlg.close(); SBSOLVE.open({}); }},
     {id: "p_fc", full: true, name: "the Exam Day Forecast", t: "See your Exam Day Forecast", s: () => { const e = fcExam(); return e ? `How ready you'll be for ${e.title} if you keep to your plan.` : ""; },
       here: () => !!fcExam(), done: () => !!get().p_fc, go: () => { const e = fcExam(); if (!e) return; set({p_fc: Date.now()}); if (dlg.open) dlg.close(); SBPREP.open(e.id); }},
     {id: "p_quiz", full: true, name: "Quiz Me", t: "Get quizzed on your notes", s: () => { const c = quizOn(); return c ? `Quiz Me writes 5 questions from your ${cName(c)} notes.` : ""; },

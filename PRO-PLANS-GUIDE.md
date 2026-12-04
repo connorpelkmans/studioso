@@ -152,11 +152,12 @@ update public.studyboard_config set value = value || '{"yearly": "price_1UhcSCFT
 
 ### While Pro Is Free (Getting the Free Weeks Used)
 
-During the two free weeks the **Getting Started** card on the Board (`src/js/97-getting-started.js`) carries a short **While Pro Is Free** list under its setup steps: up to four Pro things to try, each opened in one tap and ticked from real use.
+During the two free weeks the **Getting Started** card on the Board (`src/js/97-getting-started.js`) carries a short **While Pro Is Free** list under its setup steps: up to five Pro things to try, each opened in one tap and ticked from real use.
 
 | Item | Offered when | Ticks when |
 | --- | --- | --- |
 | Ask Studyboard AI Pro | the free weeks' AI is on (`TRIAL_AI`) | Studyboard AI Pro answers something the student asked |
+| Solve a homework problem from a photo | AI is available | Solve a Problem gives a worked solution |
 | See your Exam Day Forecast | an upcoming exam has a prep plan | it's opened from the list |
 | Get quizzed on your notes | AI is available and a course has about 400 characters of notes | Quiz Me's questions are ready |
 | Try a Pro theme | always (not in Essentials) | a Pro theme is worn |

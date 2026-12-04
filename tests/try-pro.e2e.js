@@ -69,15 +69,15 @@ const UID = "00000000-0000-4000-8000-000000000001";
         st.notes = Object.assign({}, st.notes, {n1: {id: "n1", courseId: "c1", text: "Mitosis has four phases. ".repeat(30), createdAt: Date.now(), updatedAt: Date.now()}}); window.__sbProStudy.render(); });
       await page.waitForTimeout(300);
       let c = await card(page);
-      ok(JSON.stringify(c.pro.map(r => r.t)) === JSON.stringify(["Ask Studyboard AI Pro", "Get quizzed on your notes", "Try a Pro theme"]) && c.pro[0].next && /Quiz Me|Stuck on a problem/.test(c.text), "with the free AI and a course with notes: the AI first, then Quiz Me, then the theme: " + JSON.stringify(c.pro.map(r => r.t)));
+      ok(JSON.stringify(c.pro.map(r => r.t)) === JSON.stringify(["Ask Studyboard AI Pro", "Solve a homework problem from a photo", "Get quizzed on your notes", "Try a Pro theme"]) && c.pro[0].next && /Quiz Me|Stuck on a problem/.test(c.text), "with the free AI and a course with notes: the AI, Solve a Problem, Quiz Me, then the theme: " + JSON.stringify(c.pro.map(r => r.t)));
       await page.setViewportSize({width: 390, height: 900}); await page.waitForTimeout(300); await page.screenshot({path: (process.env.SHOT || "/dev/null").replace(".png", "-full.png")}).catch(() => {}); await page.setViewportSize({width: 1100, height: 900}); await page.waitForTimeout(300);
       ok(/\d of \d done/.test(c.text) && !/of 7 done|of 8 done|of 9 done/.test(c.text) && c.flat, "Getting Started's count leaves them out, and it fits a wide screen");
       await page.click('.gs-pro [data-id="p_ai"]'); await page.waitForTimeout(500);
       ok(await page.evaluate(() => __sbProStudy.ui.tab === "companion") && !(await page.evaluate(() => SBGS.proItems().find(i => i.id === "p_ai").done)), "Ask Studyboard AI Pro opens the companion's chat; opening it isn't using it");
       // the app marks them when they're really used (01-ai.js on an answer, 30-search.js when Quiz Me's questions are ready)
-      await page.evaluate(() => { SBGS.mark("p_ai"); SBGS.mark("p_quiz"); __sbProStudy.ui.tab = "board"; window.__sbProStudy.render(); }); await page.waitForTimeout(300);
+      await page.evaluate(() => { SBGS.mark("p_ai"); SBGS.mark("p_solve"); SBGS.mark("p_quiz"); __sbProStudy.ui.tab = "board"; window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       c = await card(page);
-      ok(c.pro[0].ok && c.pro[1].ok && !c.pro[2].ok && c.pro[2].next, "an answer from the AI and a Quiz Me tick theirs; the theme is next");
+      ok(c.pro[0].ok && c.pro[1].ok && c.pro[2].ok && !c.pro[3].ok && c.pro[3].next, "an answer from the AI, a solved problem and a Quiz Me tick theirs; the theme is next");
       // hiding the card hides all of it, and nothing else brings it back
       await page.click('.gs-card [data-act="gs-hide"]'); await page.waitForTimeout(600);
       ok(await page.locator(".gs-card").count() === 0 && await page.locator(".gs-pro").count() === 0, "hiding Getting Started hides the Pro list with it");
@@ -93,9 +93,9 @@ const UID = "00000000-0000-4000-8000-000000000001";
       await page.waitForTimeout(300);
       ok(await page.evaluate(() => SBGS.items().every(i => i.done)), "every setup step is done");
       let c = await card(page);
-      ok(c && /While Pro Is Free/.test(c.text) && /0 of 2 tried · free until /.test(c.text) && c.pro.length === 2 && !/Getting Started/.test(c.text), "once set up, the card is While Pro Is Free alone: " + (c && c.text));
+      ok(c && /While Pro Is Free/.test(c.text) && /0 of 3 tried · free until /.test(c.text) && c.pro.length === 3 && !/Getting Started/.test(c.text), "once set up, the card is While Pro Is Free alone: " + (c && c.text));
       await page.screenshot({path: process.env.SHOT || "/dev/null"}).catch(() => {});
-      await page.evaluate(() => { SBGS.mark("p_ai"); SBGS.mark("p_theme"); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
+      await page.evaluate(() => { SBGS.mark("p_ai"); SBGS.mark("p_solve"); SBGS.mark("p_theme"); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       c = await card(page); ok(/You're All Set Up/.test(c.text), "with those tried too, it finishes as before");
       await ctx.close();
     }
