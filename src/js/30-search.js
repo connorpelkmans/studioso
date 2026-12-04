@@ -221,6 +221,7 @@
       add("Create Flashcards with AI", "Make cards and practice questions from your slides or notes", tabAct("flashcards", "fc-ai"), "study set quiz generate");
       add("Photo to Note", "Turn a photo of the board or a slide into a note", tabAct("notes", "note-photo"), "camera picture");
       add("Solve a Problem", "Photograph or type a homework question and get it worked step by step", act("solve-open"), "homework photo snap camera math answer steps stuck question explain");
+      add("Mock Exam", "Sit a timed, exam-length paper from your own notes, marked by topic", act("mock-open"), "mock exam practice paper past midterm final timed test simulate");
       add("Set Up AI", typeof aiGemAllowed === "function" && aiGemAllowed() ? "Add your free Google Gemini key, or another AI" : "Turn on the free AI on your computer, or Studyboard AI Pro", act("ai-setup"), "gemini key api settings ai");
     }
     if (caps.assets) add("Upload Files", "Add PDFs, slides and documents", tabAct("files", "f-upload"), "add");
