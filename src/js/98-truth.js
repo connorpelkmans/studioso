@@ -18,8 +18,9 @@ window.SBTRUTH = (() => {
   /* ---------- facts: the planner's own answers ---------- */
   function range(s, today){
     let m;
-    if (/\b(overdue|late|missed|past due|forgot|forget|miss(ed)? (any|anything|a deadline|deadlines)|behind on|behind)\b/.test(s)) return {from: "0000-00-00", to: addDays(today, -1), label: "overdue"};
+    if (/\b(overdue|late|missed|past due|forgot|forget|miss(ed)? (any|anything|a deadline|deadlines)|did i miss|behind on|behind)\b/.test(s)) return {from: "0000-00-00", to: addDays(today, -1), label: "overdue"};
     if (/\btoday|tonight\b/.test(s)) return {from: today, to: today, label: "today"};
+    if (/\b(rn|right now)\b/.test(s) && /\bdue\b/.test(s)) return {from: today, to: today, label: "today"};
     if (/\bday after tomorrow\b/.test(s)) return {from: addDays(today, 2), to: addDays(today, 2), label: "the day after tomorrow"};
     if (/\btomorrow\b/.test(s)) return {from: addDays(today, 1), to: addDays(today, 1), label: "tomorrow"};
     if (/\b(week after next|the week after next)\b/.test(s)) { const d0 = new Date(today + "T12:00:00").getDay(), start = addDays(today, (7 - d0 + 1) % 7 || 7) ; return {from: addDays(start, 7), to: addDays(start, 13), label: "the week after next"}; }
@@ -28,7 +29,7 @@ window.SBTRUTH = (() => {
     if ((m = s.match(/\b(?:on )?the (\d{1,2})(?:st|nd|rd|th)\b/))) { const day = Number(m[1]), now = new Date(today + "T12:00:00"); let y = now.getFullYear(), mo = now.getMonth(); if (day < now.getDate()) { mo++; if (mo > 11) { mo = 0; y++; } } const d = `${y}-${String(mo + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`; return {from: d, to: d, label: "on the " + m[1] + (["th", "st", "nd", "rd"][(day % 10 > 3 || [11, 12, 13].includes(day % 100)) ? 0 : day % 10])}; }
     if (/\bnext week\b/.test(s)) { const d0 = new Date(today + "T12:00:00").getDay(), start = addDays(today, 7 - d0 + 1 > 7 ? 1 : 7 - d0 + 1); return {from: start, to: addDays(start, 6), label: "next week"}; }
     if (/\b(this week|the week|rest of the week|7 days|seven days|coming up|upcoming|soon)\b/.test(s)) return {from: today, to: addDays(today, 6), label: "in the next 7 days"};
-    if ((m = s.match(/\b(?:on |this |next )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/))) { const w = WD.indexOf(m[1]), d0 = new Date(today + "T12:00:00").getDay(); let k = (w - d0 + 7) % 7; if (k === 0 && !/\btoday\b/.test(s)) k = 7; const d = addDays(today, k); return {from: d, to: d, label: "on " + m[1][0].toUpperCase() + m[1].slice(1)}; }
+    if ((m = s.match(/\b(?:on |this |next )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/))) { const w = WD.indexOf(m[1]), d0 = new Date(today + "T12:00:00").getDay(); let k = (w - d0 + 7) % 7; if (k === 0 && /\bnext\b/.test(s)) k = 7; const d = addDays(today, k); return {from: d, to: d, label: "on " + m[1][0].toUpperCase() + m[1].slice(1)}; }
     return null;
   }
   // a task the question names, by its title words (the best match, and only a clear one)
@@ -106,14 +107,14 @@ window.SBTRUTH = (() => {
       return {answer: `In progress: ${dg.map(t => L ? L.taskLine(t).replace(/\*\*/g, "") : t.title).join("; ")}.`, show: dg.slice(0, 3).map(t => ({kind: "task", id: t.id}))}; }
     // "everything due before the psych midterm": from today until that task
     { const bm = /\b(?:due |left |to do |have )?(?:before|until|ahead of|leading up to|by the time of)\s+(?:the\s+|my\s+)?(.{3,60})$/.exec(s);
-      if (bm && /\b(due|left|to do|have|everything|anything|tasks?|what)\b/.test(s)) { const tk = taskNamed(bm[1]); if (tk && tk.due) {
+      if (bm && /\b(due|left|to do|have|everything|anything|tasks?|what)\b/.test(s) && !/\bhow (much time|long|many days)\b/.test(s)) { const tk = taskNamed(bm[1]); if (tk && tk.due) {
         const list = tasksArr().filter(t => t.status !== "done" && t.id !== tk.id && t.due && t.due < tk.due).sort((a, b) => (a.due + (a.time || "")).localeCompare(b.due + (b.time || "")));
         return {answer: list.length ? `${list.length} task${list.length === 1 ? "" : "s"} due before ${tk.title} (${fmtDate(tk.due)}):\n${list.slice(0, 12).map(t => "- " + (L ? L.taskLine(t).replace(/\*\*/g, "") : t.title)).join("\n")}` : `Nothing else is due before ${tk.title} (${fmtDate(tk.due)}).`, show: []}; } } }
     // study advice built from their planner (98-advice.js): priorities, a plan, how to study for an exam
-    { const A = window.SBADVICE; if (A && (A.ADVICE.test(s) || (A.timePlan && A.timePlan(s)))) { const r = A.answer(s); if (r) return r; } }
+    { const A = window.SBADVICE, sa = s.replace(/\bwhat'?s important (this week|today|right now)\b/, "what should i focus on $1"); if (A && (A.ADVICE.test(sa) || (A.timePlan && A.timePlan(sa)))) { const r = A.answer(sa); if (r) return r; } }
     // the wider set of planner questions (98-facts.js): averages, best and worst, classes, the next exam, counts, cards due
     // (a window said in so many words, "due next week", is listed below, not answered with the single next deadline)
-    { const X = window.SBFACTS; if (X && !(/\b(due|deadlines?|have)\b/.test(s) && range(s, today)) && !/\b(say|said|says|mention(ed|s)?|told|tell us|talk(ed)? about|explain(ed)?)\b/.test(s) && !(WRITE.test(s) && !/^\s*(what|when|which|how many|do i|is there|are there|have i|am i)\b/.test(s))) { const r = X.answer(q); if (r) return r; } }
+    { const X = window.SBFACTS; if (X && !(/\b(due|deadlines?|have)\b/.test(s) && range(s, today) && !/^\s*is\b|\bhow (long|many days|much time)\b/.test(s) && !(/\bhave\b/.test(s) && !/\b(due|deadlines?)\b/.test(s) && /\b(class|classes|lectures?|labs?|anything|events?|free|time|schedule|look like|plans?|exams?|tests?|midterms?|finals?|on|for)\b/.test(s))) && !/\b(say|said|says|mention(ed|s)?|told|tell us|talk(ed)? about|explain(ed)?)\b/.test(s) && !(WRITE.test(s.replace(/\bproblem sets?\b|\b(?:my |the |class |weekly )schedule\b/g, " ")) && !/^\s*(what|when|which|how many|how long|do i|did i|is|are|is there|are there|have i|am i|my)\b/.test(s))) { const r = X.answer(q); if (r) return r; } }
     // an action, not a question ("add a task due tomorrow", "move my exam"): the AI's job
     // about the app itself, hello and thanks (98-apphelp.js): from the app's own guide
     { const H = window.SBAPPHELP; if (H) { const r = H.answer(s); if (r) return r; } }
@@ -126,10 +127,11 @@ window.SBTRUTH = (() => {
       const verdict = line => { if (!passQ) return line; const cur = Number((line.match(/current ([\d.]+)%/) || [])[1]), pm = Number((line.match(/pass mark ([\d.]+)%/) || [])[1]);
         if (!isFinite(cur) || !cur && cur !== 0) return line; if (!isFinite(pm) || !pm) return line;
         return (cur >= pm ? `Yes, you're passing: ${cur}% so far, and the pass mark is ${pm}%. ` : `Not yet: ${cur}% so far, below the pass mark of ${pm}%. `) + line; };
+      { const X = window.SBFACTS; if (X && X.mark) { let r = null; try { r = X.mark(s); } catch (e) {} if (r) return r; } }
       const G = window.SBGRADES; if (!G) return null;
       let items = []; try { items = G.items ? G.items() : []; } catch (e) {}
       const it = (() => { const qw = words(s); let best = null, bs = 0; items.forEach(x => { const tw = words(x.title); const hit = tw.filter(w => qw.includes(w)).length; const sc = tw.length ? hit / tw.length : 0; if (hit && sc > bs) { bs = sc; best = x; } }); return bs >= 0.6 ? best : null; })();
-      if (it) return {answer: `You got ${it.mark} on ${it.title}${it.course ? " (" + it.course + ")" : ""}: ${it.pct}%${it.letter ? ", " + it.letter : ""}.`, show: []};
+      if (it) return {answer: /%\s*$/.test(String(it.mark)) ? `You got ${it.mark}${it.letter ? " (" + it.letter + ")" : ""} on ${it.title}${it.course ? " (" + it.course + ")" : ""}.` : `You got ${it.mark} on ${it.title}${it.course ? " (" + it.course + ")" : ""}: ${it.pct}%${it.letter ? ", " + it.letter : ""}.`, show: []};
       const c = courseNamed(s); let lines = []; try { lines = G.lines ? G.lines() : []; } catch (e) {}
       if (c) { const k = [c.code, c.name].filter(Boolean).map(low); const line = lines.find(x => k.some(y => y && low(x).includes(y))); if (line) return {answer: verdict(line.replace(/\*\*/g, "")), show: []}; return {answer: `${courseLabel(c)} doesn't have any marks in Studyboard yet.`, show: []}; }
       if (/\b(all|my|each|every)\b.*\bgrades?\b|\bgpa\b/.test(s) && lines.length) return {answer: lines.slice(0, 12).map(x => "- " + x.replace(/\*\*/g, "")).join("\n"), show: []};
@@ -141,9 +143,9 @@ window.SBTRUTH = (() => {
       if (t) return {answer: L ? L.taskLine(t).replace(/\*\*/g, "") + "." : `${t.title}: ${t.due ? "due " + t.due : "no due date"}.`, show: [{kind: "task", id: t.id}]};
     }
     // what's due in a window, or overdue
-    if (/\b(due|left|to do|todo|have|homework|assignments?|tasks?|exams?|quiz(zes)?|tests?|labs?|essays?|papers?|readings?|projects?|anything|deadlines?|overdue|late)\b/.test(s)) {
+    if (/\b(due|left|to do|todo|have|homework|assignments?|tasks?|exams?|quiz(zes)?|tests?|labs?|essays?|papers?|readings?|projects?|anything|deadlines?|overdue|late|miss)\b/.test(s)) {
       const r = range(s.replace(/\bcoming up\b/, "this week"), today) || (/\b(coming up|upcoming|soon|any)\b/.test(s) && /\b(labs?|essays?|papers?|readings?|projects?|exams?|quiz(zes)?|tests?)\b/.test(s) ? {from: today, to: addDays(today, 13), label: "in the next two weeks"} : null); if (!r) return null;
-      const kind = /\bexams?|tests?|midterms?|finals?\b/.test(s) ? t => /exam|midterm|final|test/i.test(t.type + " " + t.title) : /\bquiz(zes)?\b/.test(s) ? t => /quiz/i.test(t.type + " " + t.title) : /\blabs?\b/.test(s) ? t => /\blab\b/i.test(t.type + " " + t.title) : /\bessays?|papers?\b/.test(s) ? t => /essay|paper/i.test(t.title) : /\breadings?\b/.test(s) ? t => /read/i.test(t.type + " " + t.title) : /\bprojects?\b/.test(s) ? t => /project/i.test(t.type + " " + t.title) : () => true;
+      const kind = /\bexams?|tests?|midterms?|finals?\b/.test(s) ? t => /exam|midterm|final|test/i.test(t.type + " " + t.title) : /\bquiz(zes)?\b/.test(s) ? t => /quiz/i.test(t.type + " " + t.title) : /\blabs?\b/.test(s) ? t => /\blab\b/i.test(t.type || "") || /^lab\b/i.test(t.title) : /\bessays?|papers?\b/.test(s) ? t => /essay|paper/i.test(t.title) : /\breadings?\b/.test(s) ? t => /read/i.test(t.type + " " + t.title) : /\bprojects?\b/.test(s) ? t => /project/i.test(t.type + " " + t.title) : () => true;
       const c = courseNamed(s);
       const list = tasksArr().filter(t => t.status !== "done" && t.due && t.due >= r.from && t.due <= r.to && kind(t) && (!c || t.courseId === c.id)).sort((a, b) => (a.due + (a.time || "")).localeCompare(b.due + (b.time || "")));
       const what = /\bexams?|tests?\b/.test(s) ? "exams" : /\bquiz/.test(s) ? "quizzes" : "tasks";
@@ -154,7 +156,7 @@ window.SBTRUTH = (() => {
       if (!list.length && evs) return {answer: `Nothing is due ${r.label}${c ? " for " + courseLabel(c) : ""}.${evs}`, show: []};
       if (list.length && evs) return {answer: `${list.length} ${list.length === 1 ? "task" : "tasks"} due ${r.label}:\n${list.slice(0, 12).map(t => "- " + (L ? L.taskLine(t).replace(/\*\*/g, "") : t.title)).join("\n")}${evs}`, show: []};
       if (!list.length) return {answer: `${what === "tasks" ? "Nothing" : "No " + what} ${r.label === "overdue" ? (what === "tasks" ? "is" : "are") + " overdue" : (what === "tasks" ? "is" : "are") + " due " + r.label}${c ? " for " + courseLabel(c) : ""}.${r.label === "overdue" ? " You're all caught up!" : ""}`, show: []};
-      const head = r.label === "overdue" ? `${list.length} ${list.length === 1 ? what.replace(/s$/, "") + " is" : what + " are"} overdue` : `${list.length} ${list.length === 1 ? what.replace(/s$/, "") : what} due ${r.label}${c ? " for " + courseLabel(c) : ""}`;
+      const head = r.label === "overdue" ? `${list.length} ${list.length === 1 ? what.replace(/zes$|s$/, "") + " is" : what + " are"} overdue` : `${list.length} ${list.length === 1 ? what.replace(/zes$|s$/, "") : what} due ${r.label}${c ? " for " + courseLabel(c) : ""}`;
       return {answer: head + ":\n" + list.slice(0, 12).map(t => "- " + (L ? L.taskLine(t).replace(/\*\*/g, "") : t.title)).join("\n") + (list.length > 12 ? `\n…and ${list.length - 12} more.` : ""), show: []};
     }
     return null;
@@ -180,6 +182,9 @@ window.SBTRUTH = (() => {
     // (a hello or a question about the app isn't a planner question to follow on from: "hi!" then "what's left in BSNC 1055?")
     { const H = window.SBAPPHELP; try { if (H && H.answer(L)) return ""; } catch (e) {} }
     if (AFTER.test(s)) return "__AFTER__";
+    // (a question the planner answers on its own isn't a follow-up: "what room is english in" after "what classes do i have today"
+    // was asked as "what classes do i have today for engl 1101")
+    if (!/^\s*(and|ok|okay|so|but|what about|how about|what of|for|then|also)\b/.test(s)) { let own = null; try { own = facts(q); } catch (e) {} if (own) return ""; }
     // "who teaches that class", "what's my grade in that course": the course the last answer was about
     if (/\b(that|this|the same|its) (class|course)\b/.test(s)) { const tail = String(said || "").slice(-700), cs = coursesArr().map(c => ({c, i: Math.max(tail.lastIndexOf(c.code || "\u0000"), low(tail).lastIndexOf(low(c.name)))})).filter(x => x.i >= 0).sort((a, b) => b.i - a.i);
       if (cs.length) return s.replace(/\b(that|this|the same|its) (class|course)\b/, cs[0].c.code || cs[0].c.name); }
@@ -432,6 +437,64 @@ window.SBTRUTH = (() => {
     const top = hits.filter(h => h.sc === hits[0].sc).slice(0, 3);
     return {answer: `${top.map(h => `- ${h.l === h.head ? h.l : `${h.head}: ${h.l}`}`).join("\n")}`, sources: [], found: true, fromNotes: true, notesSrc: [...new Set(top.map(h => h.head.slice(0, 40)))]};
   }
+  /* ---------- a concept question, answered with its source: the passage word for word, one line from the AI before it ---------- */
+  // the part of their notes on it: from the first line that names the topic, on through that paragraph (about 650 characters at most),
+  // the note holding the most of the question's topic words winning. Flashcard and practice lines (questions, "Q:", "A:") aren't explanation
+  function notePassage(topic, longest, stem){
+    const kk = [...new Set(topic.map(stem))], lng = stem(longest), need = Math.max(1, Math.ceil(kk.length / 2));
+    const qa = l => /\?\s*$/.test(l) || /^\s*(?:[-•*]\s*)?(?:q|a|question|answer|front|back)\s*[:.)]\s/i.test(l) || /^\s*(?:[-•*]\s*)?[a-e][.)]\s/i.test(l);
+    let best = null;
+    Object.values(state.notes || {}).filter(n => n && !n.archived && n.text).forEach(n => {
+      const lines = String(n.text).replace(/\r/g, "").split("\n"), head = lines[0].replace(/^\s*#+\s*/, "").trim();
+      lines.forEach((l, i) => {
+        if (!i || !low(l).includes(lng) || qa(l)) return;
+        // (a line that only names it, a sub-heading like "Osmosis" or "## Osmosis:", starts the passage, and the lines under it follow)
+        const out = []; let len = 0;
+        for (let j = i; j < lines.length; j++) { const x = lines[j].replace(/^\s*#+\s*/, "").trimEnd();
+          if (!x.trim()) { if (len >= 200) break; continue; }
+          if (qa(x)) { if (len >= 120) break; continue; }
+          if (j > i && /^\s*#/.test(lines[j]) && len >= 120) break;
+          if (len + x.length > 700 && len >= 120) break;
+          out.push(x); len += x.length; }
+        let text = out.join("\n").trim();
+        if (text.length > 700) { const cut = text.slice(0, 700), e = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf(".\n"), cut.lastIndexOf("! "), cut.lastIndexOf("? ")); text = e > 200 ? cut.slice(0, e + 1) : cut.replace(/\s+\S*$/, "") + "…"; }
+        if (text.replace(/[^a-z]/gi, "").length < 60) return;
+        const L = low(head + " " + text), sc = kk.filter(k => L.includes(k)).length;
+        if (sc < need) return;
+        const s = sc * 10 - i / 100;
+        if (!best || s > best.s) best = {s, text, head: head.slice(0, 60)}; }); });
+    return best;
+  }
+  // Wikipedia's passage on it: whole sentences (a passage from partway through an article starts at its next sentence), 650 characters at most
+  function webPassage(list, longest, stem){
+    const lng = stem(longest);
+    const x = list.find(w => (!w.src || w.src === "Wikipedia") && low(w.text).includes(lng)) || list.find(w => !w.src || w.src === "Wikipedia");
+    if (!x) return null;
+    let t = String(x.text || "").replace(/\s+/g, " ").trim();
+    if (x.part) { const k = t.search(/[.!?]\s+(?=[A-Z])/); if (k < 0) return null; t = t.slice(k + 1).trim(); }
+    if (t.length > 650) { const cut = t.slice(0, 650), e = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? ")); t = e > 150 ? cut.slice(0, e + 1) : cut.replace(/\s+\S*$/, "") + "…"; }
+    else if (!/[.!?]$/.test(t)) { const e = t.lastIndexOf(". "); if (e > 150) t = t.slice(0, e + 1); }
+    return t.length >= 80 ? {text: t, title: x.title, url: x.url} : null;
+  }
+  async function framed(q, o, c){
+    let p = c.notes ? notePassage(c.topic, c.longest, c.stem) : null, w = null;
+    if (!p) { if (o.noWeb) return null; w = webPassage(await c.getWeb(), c.longest, c.stem); if (!w) return null; }
+    const src = p ? p.text : w.text, where = p ? `the student's own notes, "${p.head}"` : `Wikipedia, "${w.title}"`;
+    if (o.onStatus) o.onStatus(p ? "Finding it in your notes…" : "Reading Wikipedia…");
+    let lead = "";
+    try {
+      const r = await aiCall({task: "assist", fast: true, maxTokens: 90, temperature: 0.2, quiet: true, signal: o.signal, schema: {type: "OBJECT", properties: {lead: {type: "STRING"}}, required: ["lead"]},
+        system: "A student asked a question. The passage below answers it, and it will be shown to them word for word right after your line. Write ONE short sentence, under 25 words, that answers their question in plain words and leads into the passage. Use only facts in the passage. No quotation marks, no markdown, and don't mention \"the passage\".",
+        parts: [{text: `PASSAGE (from ${where}):\n${src}\n\nTHE STUDENT ASKS: ${q}`}]});
+      let l = clip(r && r.data && r.data.lead, 300).replace(/^["'“]+|["'”]+$/g, "").trim();
+      l = (l.split(/(?<=[.!?])\s+(?=[A-Z])/)[0] || "").trim();
+      const n = l.split(/\s+/).length;
+      if (n >= 4 && n <= 35 && !/\bpassage\b/i.test(l) && !FILLER.test(l) && !unsupported(l, src + "\n" + q).length && !low(src).includes(low(l).slice(0, 60))) lead = /[.!?:]$/.test(l) ? l : l + ".";
+    } catch (e) { if (e && /^(nokey|key|cancelled|no-consent|blocked)$/.test(String(e.code || ""))) throw e; }
+    if (!lead) lead = p ? `Here's what your notes on ${p.head} say:` : `Here's how Wikipedia explains it, from ${w.title}:`;
+    else lead = lead.replace(/[.!]$/, "") + (p ? `. From your notes on ${p.head}:` : `. From Wikipedia, ${w.title}:`);
+    return {answer: `${lead}\n\n${src}`, sources: w ? [{title: w.title, url: w.url, src: "Wikipedia"}] : [], fromNotes: !!p, found: true, notesSrc: p ? [p.head] : [], framed: true};
+  }
   async function knowledge(q, o){
     o = o || {};
     // asked a particular way ("Explain in detail: ..."): looked up and matched on the question itself, answered that way
@@ -536,6 +599,16 @@ window.SBTRUTH = (() => {
     const nWords = notes ? [...new Set(low(notes).match(/[a-z]{6,}/g) || [])] : [];
     const has = k => low(notes).includes(stem(k)) || (k.length >= 7 && nWords.some(x => x.slice(0, 6) === k.slice(0, 6) && Math.abs(x.length - k.length) <= 3));
     const touches = notes && (topic.length ? has(longest) && topic.filter(has).length >= Math.ceil(topic.length / 2) : keys.some(has));
+    // a concept question on Studyboard AI Free, on the device ("how does dialysis work", "explain osmosis", "why does ice float"): the
+    // source itself, word for word (the part of their own notes that covers it, or Wikipedia's), after one line from the AI leading into
+    // it. A small model's explanation drifts from the material, and the material's own wording is what they're tested on
+    if (!st && !prevTxt && !o.noFrame && topic.length && typeof aiOnDevice === "function" && aiOnDevice()
+      && /^\s*(?:how (?:does|do|did|is|are|can|could)\b|why (?:does|do|is|are|did|was|were)\b|explain\b|describe\b|walk me through\b|tell me about\b)/i.test(q)
+      && !/\b(difference|differ|compare|contrast|vs\.?|versus|similarit(?:y|ies)|types?|kinds?|list|examples?)\b/i.test(q)
+      && !/\blike i'?m\b|\beli5\b|\bsimpl(?:e|y|er)\b|\bplain english\b|\bdumb(?:ed)? (?:it )?down\b|\bin detail\b|\bstep by step\b/i.test(q)) {
+      const fr = await framed(q, o, {notes: touches || o.noWeb ? notes : "", topic, longest, stem, getWeb}).catch(e => { if (e && /^(nokey|key|cancelled|no-consent|blocked)$/.test(String(e.code || ""))) throw e; return null; });
+      if (fr) return fr;
+    }
     if (notes && !touches && !o.noWeb) { web = web.length ? web : await getWeb(); }
     if (notes && (touches || o.noWeb || !web.length)) {
       useNotes = notes; useWeb = [];
