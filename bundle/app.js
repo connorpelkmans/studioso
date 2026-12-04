@@ -37140,11 +37140,17 @@ document.head.appendChild(AREA_CSS);
     queue = queue.concat(ok).slice(0, 12);
     nextSyllabus();
   }
-  // The course colour: the standard course colours only, the same ones the course editor offers for free (any colour is part
-  // of Pro there, so it's only offered here when it would be allowed later too)
+  // The course colour. Any colour on Pro, and in the first run on the two free weeks a new account starts with (also while they're
+  // still being confirmed, or the account's plan is still loading): the colours picked here stay when the free weeks end (after
+  // them, on the free plan, the course editor offers the standard colours only). Not for an account already past its free weeks,
+  // or with no account at all (no free weeks)
+  const anyColorHere = () => { if (!anyColorLocked()) return true; if (mode !== "first") return false;
+    try { const e = typeof PLAN !== "undefined" && PLAN && PLAN.entitlement ? PLAN.entitlement() : null;
+      if (e) return !!e.trial_until && Date.parse(e.trial_until) > Date.now(); } catch (x) { return false; }
+    return !!(sbUser && !sbUser.is_anonymous); };
   function colPick(){
     const c = nextColor();
-    if (!anyColorLocked()) return `<span class="ob-colpick" style="--c:${esc(c)}" title="Course colour"><input type="color" name="obColor" value="${esc(c)}" aria-label="Course colour"></span>`;
+    if (anyColorHere()) return `<span class="ob-colpick" style="--c:${esc(c)}" title="Course colour"><input type="color" name="obColor" value="${esc(c)}" aria-label="Course colour"></span>`;
     const i = COURSE_COLORS.findIndex(x => x.toLowerCase() === c.toLowerCase());
     return `<span class="ob-colwrap"><button type="button" class="ob-colpick" data-ob="colors" style="--c:${esc(c)}" title="Course colour" aria-label="Course colour: ${esc(COURSE_COLOR_NAMES[i] || "")}" aria-expanded="false" aria-haspopup="true"></button>
       <span class="ob-colmenu" role="group" aria-label="Course colour" hidden>${COURSE_COLORS.map((x, j) => `<button type="button" class="ob-colsw" data-ob="color" data-id="${x}" style="--c:${x}" aria-label="${esc(COURSE_COLOR_NAMES[j] || "Colour " + (j + 1))}" aria-pressed="${j === i}" title="${esc(COURSE_COLOR_NAMES[j] || "")}"></button>`).join("")}</span></span>`;
@@ -37333,6 +37339,8 @@ document.head.appendChild(AREA_CSS);
   /* Backups are asked about on their own, 3 days after the welcome setup, once there's work worth keeping */
   const bkDue = () => { const m = moreGet(), b = bkGet(); return !!m.at && !b.hide && !b.done && Date.now() - m.at > 3 * 864e5 && isDone() && backupsHere() && !bkOnText()
     && allTasks().length + coursesArr().length >= 3 && !(window.SBSEM && SBSEM.cardDue && SBSEM.cardDue()) && !(window.SBGS && SBGS.showing()); };
+  // tests: open the first run without waiting for an account's sync (there's no network in a test)
+  if (window.__SB_TEST) window.SBOB.T.start = k => { try { dlg.close(); } catch (e) {} start(k); };
   window.SBOB.backupDue = bkDue;
   window.SBOB.backupsHere = backupsHere;
   window.SBOB.backupOn = () => !!bkOnText();
