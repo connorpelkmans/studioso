@@ -9944,6 +9944,12 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
 #view .view-head.vh-stack{flex-wrap:wrap;align-items:center;row-gap:10px}
 #view .view-head.vh-stack > h2{flex:1 1 100%!important;width:100%;max-width:none;margin-right:0}
 #view .view-head.vh-stack > :last-child:not(h2){margin-left:auto}
+/* the companion chat isn't finished: a small label on the left of its colour band, in the row with Change so they line up (phone and
+   computer; it hides with Change while typing on a phone) */
+.cpt3-band > .cpt3-acts{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
+.cpt3-wip{margin-right:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font:800 .7rem/1.1 var(--display);letter-spacing:.07em;text-transform:uppercase;color:#fff;opacity:.92;text-shadow:0 1px 2px rgba(0,0,0,.28);white-space:nowrap}
+/* (a phone: the avatar's ring rises into the middle of the band, so the label keeps to the space left of it, on two lines if needed) */
+@media (max-width:639px){.cpt3-wip{white-space:normal;max-width:calc(50% - 76px);line-height:1.25;text-align:start}}
 /* ===== module: 102-qol.css ===== */
 /* Toasts: a problem stays until dismissed */
 /* a long message wraps in a wide box (not a narrow column), with its buttons beside it or below it */
