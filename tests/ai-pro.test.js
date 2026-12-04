@@ -544,6 +544,11 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     eq(P.tierOf({...fw, trial_until: new Date(d0 - DAY).toISOString()}, d0, {trial: true}), "none", "not once they've ended");
     eq(P.tierOf({plan: "free", source: "code", trial_until: fw.trial_until}, d0, {trial: true}), "none", "a code's free month isn't the free weeks");
     eq(P.tierOf({plan: "pro", pro_until: fw.trial_until, source: "welcome", trial_until: fw.trial_until}, d0, {trial: true}), "paid", "paying wins");
+    // locked in during the free weeks (subscribed, first charge ahead): the taste carries on until that payment
+    const lk = {plan: "pro", pro_until: fw.trial_until, source: "stripe", ai_included: false, trial_until: fw.trial_until};
+    eq([P.tierOf(lk, d0, {trial: true}), P.tierOf(lk, d0)], ["trial", "none"], "locked in early: the taste stays (with TRIAL_AI on)");
+    eq(P.tierOf({...lk, trial_until: null}, d0, {trial: true}), "none", "Studyboard Plus (no first charge ahead) still gets none");
+    eq(P.tierOf({...lk, trial_until: new Date(d0 - DAY).toISOString()}, d0, {trial: true}), "none", "nor a subscription whose first charge has passed without Studyboard AI Pro");
     eq([P.trialConfig({}).on, P.trialConfig(TE).pool, P.trialConfig(TE).total], [false, 0, 0.09], "off unless TRIAL_AI is set; no shared ceiling unless set; 9 cents in all");
     // the day's allowance: more on the first 3 days and the last 2
     const endIn = days => new Date(d0 + days * DAY).toISOString();

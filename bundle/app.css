@@ -2877,6 +2877,11 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .te-deal{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:10px 12px;border-radius:12px;font-size:.92rem;
   background:color-mix(in srgb,var(--pro-a) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--pro-a) 40%,var(--line))}
 .te-deal s{color:var(--muted);margin-right:2px}
+/* the welcome price on the welcome popup: the same box, its words in lines */
+.wl-deal{--pro-a:#FFB443;--pro-b:#FF5C8A;display:flex;flex-direction:column;align-items:center;gap:6px;margin:12px 0 0;padding:10px 12px;border-radius:12px;font-size:.9rem;line-height:1.45;text-align:center;
+  background:color-mix(in srgb,var(--pro-a) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--pro-a) 40%,var(--line))}
+.wl-deal s{color:var(--muted);font-weight:400}
+.wl-deal-tag{font:800 .66rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:#fff;padding:3px 8px;border-radius:99px;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
 .te-deal-tag{font:800 .66rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:#fff;padding:3px 8px;border-radius:99px;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
 .te-pop .ai-tiers{text-align:start}
 .te-pop .ai-tier.pro.on{border-color:transparent;background:linear-gradient(color-mix(in srgb,var(--pro-a) 7%,var(--surface)),color-mix(in srgb,var(--pro-a) 7%,var(--surface))) padding-box,linear-gradient(135deg,var(--pro-a),var(--pro-b)) border-box}
