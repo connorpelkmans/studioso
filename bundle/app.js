@@ -4182,18 +4182,21 @@ const SBPOLICY = (() => {
 
   /* Totals for the owner: one day's usage, added up from the providers' usage reports. Counts only, never content.
      storage: like Meter's. Each add happens on its own, one at a time. */
+  const platRow = (x, platform) => { const ps = x.platforms || (x.platforms = {}), p = String(platform).slice(0, 12); return ps[p] || (ps[p] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0}); };
   class Totals {
     constructor(storage){ this.s = storage; this.one = serial(); }
     // group: who the job was for ("paid", "trial"), for the owner's view by group (jobs, cost and jobs by task)
-    add(kind, task, usage, cost, group){ return this.one(() => this._add(kind, task, usage, cost, group)); }
-    // a count for a group: students (distinct, once a day), limitHits, poolFull
-    tally(group, field){ return this.one(async () => {
+    // platform: the kind of device the job came from ("iphone-ai", "web-mac"...: see the Worker's PLATFORMS), kept within its group
+    add(kind, task, usage, cost, group, platform){ return this.one(() => this._add(kind, task, usage, cost, group, platform)); }
+    // a count for a group: students (distinct, once a day), limitHits, poolFull. With platform: that count for the group's
+    // platform row only (the caller counts the group itself separately)
+    tally(group, field, platform){ return this.one(async () => {
       if (!["students", "limitHits", "poolFull"].includes(field)) return false;
       const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}}, gs = t.groups || (t.groups = {}), g = String(group || "other").slice(0, 12);
-      const x = gs[g] || (gs[g] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {}});
+      const x0 = gs[g] || (gs[g] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {}}), x = platform ? platRow(x0, platform) : x0;
       x[field] = (x[field] || 0) + 1; await this.s.put("t", t); return true;
     }); }
-    async _add(kind, task, usage, cost, group){
+    async _add(kind, task, usage, cost, group, platform){
       const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}};
       const n = k => Math.max(0, Number(usage && usage[k]) || 0);
       const k = t.kinds[kind] || (t.kinds[kind] = {jobs: 0, cost: 0, unreported: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, searches: 0});
@@ -4207,6 +4210,7 @@ const SBPOLICY = (() => {
         const gs = t.groups || (t.groups = {}), g = String(group).slice(0, 12), x = gs[g] || (gs[g] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {}});
         x.jobs++; x.cost += Math.max(0, cost || 0);
         if (task) { const tk = String(task).slice(0, 24), y = x.tasks[tk] || (x.tasks[tk] = {jobs: 0, cost: 0}); y.jobs++; y.cost += Math.max(0, cost || 0); }
+        if (platform) { const y = platRow(x, platform); y.jobs++; y.cost += Math.max(0, cost || 0); }
       }
       await this.s.put("t", t);
       return true;
@@ -4553,7 +4557,34 @@ function aiDeviceId(){
   if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); try { localStorage.setItem("studyboard:deviceId", id); } catch(e) {} }
   return id;
 }
-const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId()});
+/* The kind of device, sent as X-Studyboard-Platform, so the owner's usage summary shows how much of the AI (the free weeks' above
+   all) comes from iPhones that could use Apple's own models: "iphone-ai" is iOS 27 or later with Apple Intelligence on. Only a
+   label for the totals: it changes nothing about limits or what runs. Before the Apple model check has answered (just after
+   launch), the last answer this install got. */
+const AI_PLAT_LS = "studyboard:aiPlatform";
+function aiPlatform(){
+  try {
+    const C = window.Capacitor, nat = !!(C && C.isNativePlatform && C.isNativePlatform()), os = nat && C.getPlatform ? C.getPlatform() : "";
+    const ua = navigator.userAgent || "", touch = (navigator.maxTouchPoints || 0) > 1, wide = Math.min(screen.width || 0, screen.height || 0) >= 600;
+    if (os === "ios") {
+      const dev = wide ? "ipad" : "iphone", D = typeof DEVAI !== "undefined" ? DEVAI : null;
+      if (!D || D.kind !== "apple" || !D.status) { const last = localStorage.getItem(AI_PLAT_LS); return last && last.indexOf(dev) === 0 ? last : dev; }
+      const p = D.status === "available" ? (D.os >= 27 ? dev + "-ai" : dev + "-ai26") : dev;
+      try { localStorage.setItem(AI_PLAT_LS, p); } catch(e) {}
+      return p;
+    }
+    if (os === "android") return "android";
+    const desk = window.studiosoDesktop;
+    if (desk && desk.platform) return desk.platform === "darwin" ? "mac-app" : desk.platform === "win32" ? "win-app" : "linux-app";
+    if (/Android/i.test(ua)) return "web-android";
+    if (/iPhone|iPod/.test(ua)) return "web-iphone";
+    if (/iPad/.test(ua) || (/Macintosh/.test(ua) && touch)) return "web-ipad";
+    if (/Macintosh|Mac OS X/.test(ua)) return "web-mac";
+    if (/Windows/.test(ua)) return "web-windows";
+    return "web-other";
+  } catch(e) { return "web-other"; }
+}
+const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId(), "X-Studyboard-Platform": aiPlatform()});
 // On the free weeks' taste of Studyboard AI (the server says tier "trial")
 const aiProTrial = () => { try { return (aiProGet() || {}).tier === "trial"; } catch(e) { return false; } };
 /* The free weeks with the taste of Studyboard AI Pro: nothing to download yet. The on-device AI is offered when the free weeks
@@ -8675,7 +8706,7 @@ hook("act", act => {
     .catch(e => { if (b) b.disabled = false; const m = msg(); if (m) m.textContent = "Couldn't download it: " + webErrText(e).slice(0, 120) + ". Try again, or add a free key below."; });
   return true;
 });
-if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o)};
+if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: devFit, webGet, cfg: () => aiCfg(), call: o => aiCall(o), platform: () => aiPlatform()};
 // (tests only: the free weeks' deferral of the download, tests/trial-end.e2e.js)
 if (window.__SB_TEST) window.__SB_AITASTE = {human: () => aiHumanToken(), notes16: () => aiNotes16Sheet(), weak: () => aiDevWeak(), review: r => aiReviewSheet(r, {sources: ["Lecture 5.pdf"], courseId: ""}), consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState(), cfg: () => { const c = aiCfg(); return {p: c.provider, key: !!c.key, gem: !!(c.keys && c.keys.gemini)}; }};
 // (tests only: the texts that used to point students to a Gemini key, tests/ai-gemini-adults.e2e.js)

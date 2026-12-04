@@ -222,6 +222,10 @@ function fakeChrome(opts){
     ok(s4.engine === "cloud" && s4.model === "apple-cloud" && !s4.truncated && s4.quota === "near", "switched on, a request too long for the phone goes whole to Apple's cloud model: " + JSON.stringify(s4));
     const s5 = await p.evaluate(async t => { window.__appleQuota = "out"; const x = await window.__sbDevAI.call({system: "Make cards.", parts: [{text: t}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}}); const c = window.__appleLog.calls.slice(-2); return {engines: c.map(y => y.engine), truncated: x.truncated, quota: window.__sbDevAI.state.cloud.quota}; }, long);
     ok(s5.engines.join() === "cloud,device" && s5.truncated && s5.quota === "out", "the day's cloud allowance used up: the phone's own model answers, cut to fit: " + JSON.stringify(s5));
+    // the kind of device sent with Studyboard AI requests (X-Studyboard-Platform), for the owner's usage summary
+    const pl = await p.evaluate(() => { const D = window.__sbDevAI.state, out = [window.__sbDevAI.platform(), localStorage.getItem("studyboard:aiPlatform")];
+      D.os = 26; out.push(window.__sbDevAI.platform()); D.status = "unavailable"; out.push(window.__sbDevAI.platform()); D.status = ""; out.push(window.__sbDevAI.platform()); D.status = "available"; D.os = 27; return out; });
+    ok(pl.join() === "iphone-ai,iphone-ai,iphone-ai26,iphone,iphone", "an iPhone on iOS 27 with Apple Intelligence is iphone-ai (iOS 26: iphone-ai26; off: iphone; before the check, the last answer): " + pl.join());
     ok(!errs.length, "no page errors: " + errs.join(" | "));
     await ctx.close(); }
 
@@ -231,6 +235,7 @@ function fakeChrome(opts){
   const toastText = p => p.evaluate(() => [...document.querySelectorAll(".toast, [role=status], .tst")].map(x => x.innerText).join(" | "));
   { const R = await open({status: "available"});
     ok(await R.p.evaluate(() => !!localStorage.getItem("studyboard:devAIHad")), "when it's ready, Studyboard remembers it was");
+    ok(/^web-/.test(await R.p.evaluate(() => window.__sbDevAI.platform())), "a browser is web-something");
     await R.ctx.close(); }
   { const R = await open({status: "downloadable", had: true}); await R.p.waitForTimeout(600);
     ok(/removed its built-in AI from this computer to free up disk space\. It downloads again/.test(await toastText(R.p)), "it was ready and Chrome removed it: the student is told once, and that it downloads again");
