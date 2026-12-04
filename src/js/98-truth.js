@@ -74,7 +74,10 @@ window.SBTRUTH = (() => {
     q = norm(q);
     const s = low(q).replace(/[?!.]+$/, ""), today = todayISO(), L = window.SBLOCALANS;
     if (!s || s.length > 160) return null;
-    if (/^\s*(?:yo|hey|hi|hello|ok|so)?[,\s]*(?:what'?s|whats|wats|wuts|wassup|sup)(?: up| good| new)?(?: with you| packy| mochi| bramble)?\s*$/.test(s)) return null; // ("whats up" is hello)
+    // ("whats up" is hello, with the companion's name before or after it too: "hi packy what's up", "what's up mochi")
+    { let me = ""; try { me = low((window.SBCOMP && SBCOMP.tab && SBCOMP.tab.info && (SBCOMP.tab.info() || {}).name) || ""); } catch (e) {}
+      const NM = "(?:" + ["packy", "mochi", "bramble", "buddy", "bud", "dude", "friend"].concat(me ? [me.replace(/[^a-z0-9 ]/g, "")] : []).filter(Boolean).join("|") + ")";
+      if (new RegExp(`^\\s*(?:(?:yo|hey+|hi+|hello|ok|okay|so)[,!\\s]+)?(?:${NM}[,!\\s]+)?(?:what'?s|whats|wats|wuts|wassup|sup)(?:\\s+(?:up|good|new))?(?:[,!\\s]+(?:with\\s+)?(?:you|u|${NM}))?[\\s!]*$`).test(s)) return null; }
     // plain arithmetic ("what is 3x3", "12% of 80", "(4+5)*2"): worked out here, exactly
     { const m = /^\s*(?:what(?:'s| is)|whats|calculate|compute|solve|how much is)?\s*([-+*/x×÷^().\d\s]+|[\d.]+\s*%\s*of\s*[\d.]+)\s*[=?]*\s*$/i.exec(s);
       if (m && /\d\s*[-+*/x×÷^%]\s*[\d(]|%\s*of/i.test(m[1])) {

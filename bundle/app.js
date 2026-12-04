@@ -82311,12 +82311,19 @@ window.SBFACTS = (() => {
   // "what's on today", "what's happening this week": classes, events and what's due, by day
   function agenda(s, today){
     if (s.length > 70 || /\b(patient|someone|somebody|person|he|she|they|client|child|kid)\b/.test(s)) return null;
-    if (!/\bwhat'?s (happening|on|up|going on|planned)\b|\bagenda\b|\bmy (day|week) (look|looking)\b|\bwhat does my (day|week) look\b/.test(s)) return null;
+    // ("what's up" alone is hello, "hi packy what's up" too: only "what's up today", "what's up this week" asks about the day)
+    const WHEN = /\b(today|tonight|tomorrow|this (week|weekend|morning|afternoon|evening)|next week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/;
+    if (!(/\bwhat'?s (happening|on|going on|planned)\b|\bagenda\b|\bmy (day|week) (look|looking)\b|\bwhat does my (day|week) look\b/.test(s) || (/\bwhat'?s up\b/.test(s) && WHEN.test(s)))) return null;
     const week = /\bweek\b/.test(s), from = week ? today : (dayIn(s, today) || today), to = week ? addDays(today, 6) : from;
     const occ = occsOn(from, to), due = tasksArr().filter(t => t.status !== "done" && t.due && t.due >= from && t.due <= to);
     if (!occ.length && !due.length) return {answer: `Nothing is scheduled ${week ? "this week" : dayName(from, today)}, and nothing is due.`, show: []};
-    const days = []; for (let d = from; d <= to; d = addDays(d, 1)) { const o = occ.filter(x => x.date === d), t = due.filter(x => x.due === d); if (o.length || t.length) days.push(`${dayName(d, today)[0].toUpperCase() + dayName(d, today).slice(1)}: ${[...o.map(x => occLine(x, today, false)), ...t.map(x => "due: " + x.title)].join("; ")}`); }
-    return {answer: days.join("\n"), show: []};
+    // one line each, under each day ("Today:", then "- 11:30 AM–12:50 PM: PSYC 1010 lecture (Hall C 101)"), what's due last; a place
+    // already in the name isn't said twice ("Part-time Shift (Campus Bookstore) (Bookstore)")
+    const line = x => { const t = occLine(Object.assign({}, x, {where: x.where && low(x.title).includes(low(x.where)) ? "" : x.where}), today, false); return "- " + t; };
+    const cap = d => { const n = dayName(d, today); return n[0].toUpperCase() + n.slice(1); };
+    const days = []; for (let d = from; d <= to; d = addDays(d, 1)) { const o = occ.filter(x => x.date === d), t = due.filter(x => x.due === d);
+      if (o.length || t.length) days.push(`${cap(d)}:${o.length ? "\n" + o.map(line).join("\n") : ""}${t.length ? `\n- Due: ${t.map(x => x.title + (x.time ? " at " + tm(x.time) : "")).join(", ")}` : ""}`); }
+    return {answer: days.join("\n\n"), show: []};
   }
   function classes(s, today){
     const CQ = /\b(class|classes|lecture|lectures|lab|labs|seminar|tutorial|calendar|schedule|timetable|events?|free|busy|meetings?|office hours)\b/;
@@ -83574,7 +83581,10 @@ window.SBTRUTH = (() => {
     q = norm(q);
     const s = low(q).replace(/[?!.]+$/, ""), today = todayISO(), L = window.SBLOCALANS;
     if (!s || s.length > 160) return null;
-    if (/^\s*(?:yo|hey|hi|hello|ok|so)?[,\s]*(?:what'?s|whats|wats|wuts|wassup|sup)(?: up| good| new)?(?: with you| packy| mochi| bramble)?\s*$/.test(s)) return null; // ("whats up" is hello)
+    // ("whats up" is hello, with the companion's name before or after it too: "hi packy what's up", "what's up mochi")
+    { let me = ""; try { me = low((window.SBCOMP && SBCOMP.tab && SBCOMP.tab.info && (SBCOMP.tab.info() || {}).name) || ""); } catch (e) {}
+      const NM = "(?:" + ["packy", "mochi", "bramble", "buddy", "bud", "dude", "friend"].concat(me ? [me.replace(/[^a-z0-9 ]/g, "")] : []).filter(Boolean).join("|") + ")";
+      if (new RegExp(`^\\s*(?:(?:yo|hey+|hi+|hello|ok|okay|so)[,!\\s]+)?(?:${NM}[,!\\s]+)?(?:what'?s|whats|wats|wuts|wassup|sup)(?:\\s+(?:up|good|new))?(?:[,!\\s]+(?:with\\s+)?(?:you|u|${NM}))?[\\s!]*$`).test(s)) return null; }
     // plain arithmetic ("what is 3x3", "12% of 80", "(4+5)*2"): worked out here, exactly
     { const m = /^\s*(?:what(?:'s| is)|whats|calculate|compute|solve|how much is)?\s*([-+*/x×÷^().\d\s]+|[\d.]+\s*%\s*of\s*[\d.]+)\s*[=?]*\s*$/i.exec(s);
       if (m && /\d\s*[-+*/x×÷^%]\s*[\d(]|%\s*of/i.test(m[1])) {

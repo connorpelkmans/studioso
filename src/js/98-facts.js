@@ -123,12 +123,19 @@ window.SBFACTS = (() => {
   // "what's on today", "what's happening this week": classes, events and what's due, by day
   function agenda(s, today){
     if (s.length > 70 || /\b(patient|someone|somebody|person|he|she|they|client|child|kid)\b/.test(s)) return null;
-    if (!/\bwhat'?s (happening|on|up|going on|planned)\b|\bagenda\b|\bmy (day|week) (look|looking)\b|\bwhat does my (day|week) look\b/.test(s)) return null;
+    // ("what's up" alone is hello, "hi packy what's up" too: only "what's up today", "what's up this week" asks about the day)
+    const WHEN = /\b(today|tonight|tomorrow|this (week|weekend|morning|afternoon|evening)|next week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/;
+    if (!(/\bwhat'?s (happening|on|going on|planned)\b|\bagenda\b|\bmy (day|week) (look|looking)\b|\bwhat does my (day|week) look\b/.test(s) || (/\bwhat'?s up\b/.test(s) && WHEN.test(s)))) return null;
     const week = /\bweek\b/.test(s), from = week ? today : (dayIn(s, today) || today), to = week ? addDays(today, 6) : from;
     const occ = occsOn(from, to), due = tasksArr().filter(t => t.status !== "done" && t.due && t.due >= from && t.due <= to);
     if (!occ.length && !due.length) return {answer: `Nothing is scheduled ${week ? "this week" : dayName(from, today)}, and nothing is due.`, show: []};
-    const days = []; for (let d = from; d <= to; d = addDays(d, 1)) { const o = occ.filter(x => x.date === d), t = due.filter(x => x.due === d); if (o.length || t.length) days.push(`${dayName(d, today)[0].toUpperCase() + dayName(d, today).slice(1)}: ${[...o.map(x => occLine(x, today, false)), ...t.map(x => "due: " + x.title)].join("; ")}`); }
-    return {answer: days.join("\n"), show: []};
+    // one line each, under each day ("Today:", then "- 11:30 AM–12:50 PM: PSYC 1010 lecture (Hall C 101)"), what's due last; a place
+    // already in the name isn't said twice ("Part-time Shift (Campus Bookstore) (Bookstore)")
+    const line = x => { const t = occLine(Object.assign({}, x, {where: x.where && low(x.title).includes(low(x.where)) ? "" : x.where}), today, false); return "- " + t; };
+    const cap = d => { const n = dayName(d, today); return n[0].toUpperCase() + n.slice(1); };
+    const days = []; for (let d = from; d <= to; d = addDays(d, 1)) { const o = occ.filter(x => x.date === d), t = due.filter(x => x.due === d);
+      if (o.length || t.length) days.push(`${cap(d)}:${o.length ? "\n" + o.map(line).join("\n") : ""}${t.length ? `\n- Due: ${t.map(x => x.title + (x.time ? " at " + tm(x.time) : "")).join(", ")}` : ""}`); }
+    return {answer: days.join("\n\n"), show: []};
   }
   function classes(s, today){
     const CQ = /\b(class|classes|lecture|lectures|lab|labs|seminar|tutorial|calendar|schedule|timetable|events?|free|busy|meetings?|office hours)\b/;
