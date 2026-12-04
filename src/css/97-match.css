@@ -10,7 +10,7 @@ dialog:has(.sheet.mt-sheet){width:min(780px,calc(100% - 24px))}
 @keyframes mtPen{0%{opacity:0;transform:translateY(6px)}20%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
 .mt-help{margin:0}
 .mt-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(104px,1fr);gap:10px;position:relative}
-.mt-tile{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--field,var(--surface));color:var(--ink);font:600 1rem/1.25 var(--body);text-align:center;cursor:pointer;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s ease,border-color .15s ease,background-color .15s ease,box-shadow .15s ease}
+.mt-tile{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--field,var(--surface));color:var(--ink);font:600 1rem/1.25 var(--body);text-align:center;cursor:pointer;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform var(--mo-2) ease,border-color var(--mo-2) ease,background-color var(--mo-2) ease,box-shadow var(--mo-2) ease}
 .mt-tile.is-def{font-weight:500}
 .mt-tile:hover:not(:disabled){border-color:var(--accent)}
 .mt-tile:focus-visible{outline:3px solid var(--accent);outline-offset:2px}

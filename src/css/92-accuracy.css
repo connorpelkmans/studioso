@@ -15,7 +15,7 @@
 .acc-hint{margin:0;color:var(--muted)}
 /* it steps up above a message (#toast only: the Syncing and download pills used to push it up and down too), gliding rather than
    jumping; on computers it sits in line with the message (beside the sidebar) all the time, so it never slides sideways when one shows */
-.acc-chip{transition:bottom .2s ease,background-color .15s,color .15s,border-radius .15s}
+.acc-chip{transition:bottom var(--mo-3) ease,background-color var(--mo-2) var(--mo-ease),color var(--mo-2) var(--mo-ease),border-radius var(--mo-2) var(--mo-ease)}
 body:has(#toast.show) .acc-chip{bottom:calc(168px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px))}
 @media (min-width:980px){.acc-chip{bottom:24px;left:calc(50% + 68px);width:min(620px,calc(100vw - 300px))}body:has(#toast.show) .acc-chip{bottom:calc(42px + var(--toast-h,44px))}html[dir="rtl"] .acc-chip{left:calc(50% - 68px)}}
 @media (prefers-reduced-motion:reduce){.acc-chip{transition:none}}

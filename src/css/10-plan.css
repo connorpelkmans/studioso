@@ -61,7 +61,7 @@ dialog:has(.plan-sheet){width:min(600px,calc(100% - 24px))}
 .plan-prices.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:560px){.plan-prices.three{grid-template-columns:1fr 1fr}.plan-prices.three .plan-price.best{grid-column:1/-1}}
 .plan-price{position:relative;display:grid;gap:3px;justify-items:start;text-align:start;min-height:96px;padding:14px 14px 12px;border-radius:16px;cursor:pointer;
-  border:1.5px solid var(--line);background:var(--surface);color:var(--ink);transition:transform .15s,box-shadow .2s,border-color .2s}
+  border:1.5px solid var(--line);background:var(--surface);color:var(--ink);transition:transform var(--mo-2) var(--mo-ease),box-shadow var(--mo-3) var(--mo-ease),border-color var(--mo-3) var(--mo-ease)}
 .plan-price:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--line));transform:translateY(-1px)}
 .plan-price:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px}
 .plan-price[aria-checked="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
