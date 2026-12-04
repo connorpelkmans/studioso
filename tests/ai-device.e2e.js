@@ -24,7 +24,7 @@ function fakeChrome(opts){
   window.LanguageModel = {
     availability: async () => status,
     create: async o => {
-      log.creates.push({system: ((o.initialPrompts || [])[0] || {}).content || "", activation: !!(navigator.userActivation && navigator.userActivation.isActive), monitor: !!o.monitor});
+      log.creates.push({system: ((o.initialPrompts || [])[0] || {}).content || "", activation: !!(navigator.userActivation && navigator.userActivation.isActive), monitor: !!o.monitor, mode: o.samplingMode || ""});
       if (status !== "available") { const m = new EventTarget(); if (o.monitor) o.monitor(m); for (const x of [0.25, 0.5, 1]) { await new Promise(r => setTimeout(r, 120)); const e = new Event("downloadprogress"); e.loaded = x; m.dispatchEvent(e); } status = "available"; }
       const system = ((o.initialPrompts || [])[0] || {}).content || "";
       return {contextWindow: opts.ctx || 6000, contextUsage: Math.ceil(system.length / 4), destroy(){},
@@ -98,6 +98,10 @@ function fakeChrome(opts){
     const sch = await R.p.evaluate(() => window.__devLog.prompts[0].schema);
     ok(/"type":"object"/.test(sch) && /"answer"/.test(sch), "the answer's shape is enforced with Chrome's responseConstraint (as JSON Schema)");
     ok(await R.p.evaluate(() => /suitable for a school student/.test(window.__devLog.creates[0].system)), "the instructions keep it suitable for a school student");
+    // Chrome's own setting for how settled the wording is: asked for on the first session; this stand-in browser doesn't have it
+    // (its sessions report no samplingMode), so it's left off from then on
+    const modes = await R.p.evaluate(async () => { await window.__sbDevAI.call({system: "Another.", parts: [{text: "y"}], temperature: 0, schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}}); return window.__devLog.creates.map(c => c.mode); });
+    ok(modes[0] === "predictable" && modes[modes.length - 1] === "", "the browser is asked for predictable wording, and not again once it shows it has no such setting: " + JSON.stringify(modes));
     const web = await R.p.evaluate(async () => { try { await window.__sbDevAI.call({system: "x", parts: [{text: "y"}], search: true}); return ""; } catch (e) { return e.code + ": " + e.message; } });
     ok(/^device-web/.test(web) && /couldn't find anything on the web/.test(web), "a web lookup that finds nothing says so plainly (no made-up answer): " + web);
     const pdf = await R.p.evaluate(async () => { try { await window.__sbDevAI.call({system: "x", parts: [{inline_data: {mime_type: "application/pdf", data: "JVBERg=="}}]}); return ""; } catch (e) { return e.code; } });

@@ -5123,10 +5123,15 @@ function aiJobFailed(){ try { document.dispatchEvent(new CustomEvent("sb-ai-job"
 // The status line of a sheet scrolls into view when it changes, so a message is never hidden below the fold
 function aiShowStatus(el){ try { if (el && el.textContent.trim() && el.isConnected) el.scrollIntoView({block: "nearest", behavior: "smooth"}); } catch (e) {} }
 function aiWaiting(d){ AI_WAITING = Math.max(0, AI_WAITING + d); try { document.dispatchEvent(new CustomEvent("sb-ai-wait", {detail: AI_WAITING})); } catch (e) {} }
-async function aiCall({system, parts, schema, maxTokens = 24000, temperature = 0.4, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false}){
+// On the device, work that copies from the student's material (cards, quizzes, summaries, reading a photo, sorting, picking an
+// intent) is written at a low temperature unless the caller sets one: a small model at 0.4 rewords and drifts more than a big one
+// does, and these answers are checked against the material's own wording. Talk and explanations keep 0.4.
+const DEV_EXACT_TASK = /^(cards|cards-light|quiz|cases|topics|summary|classify|ocr|transcribe|transcript|photo|capture|syllabus|title|linknotes|outline|check|grade|rubric|ask-pdf|quickadd|task|triage|mathread|estimate)$/;
+async function aiCall({system, parts, schema, maxTokens = 24000, temperature, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false}){
   const arguments0 = arguments[0];
   let cfg = aiCfg();
   try { if (window.SBAREA) system = SBAREA.aiSystem(system); } catch (e) {}
+  const devTemp = temperature == null ? (DEV_EXACT_TASK.test(task) ? 0.2 : 0.4) : temperature; if (temperature == null) temperature = 0.4;
   system = aiCopyRule(system, task);
   if (auto) { const a = autoState(); if (!a.on) throw aiErr("auto-off", "Automatic AI is off."); cfg = a.cfg; }
   if (inPreview()) throw aiErr("preview", "AI features work in the Studyboard app and on your website, not in this preview.");
@@ -5152,7 +5157,7 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature = 0
       catch (e) { if (e && e.out && backup && !(signal && signal.aborted) && aiProUsedUp()) { if (!auto) aiWaiting(-1); clearTimeout(slow); try { return await aiCall(arguments0); } finally { if (!auto) aiWaiting(1); } } throw e; }
     }
     // The AI on this device: nothing is sent anywhere (01-ai-device.js)
-    if (cfg.provider === "device") return await devCall({system, parts, schema, maxTokens, temperature, signal, search, urlContext, onStatus, onPartial, auto});
+    if (cfg.provider === "device") return await devCall({system, parts, schema, maxTokens, temperature: devTemp, signal, search, urlContext, onStatus, onPartial, auto});
     // Claude only ever runs as Studyboard AI Pro does (Haiku 5.5, thinking per job, its limits), whatever model was saved
     if (cfg.provider === "anthropic") return await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, own: cfg.key});
     if (cfg.provider === "openai") return await openaiCall(cfg, {system, parts, schema, maxTokens, ms, signal, search, urlContext});
@@ -7841,11 +7846,11 @@ async function devRun({system, parts, schema, maxTokens, temperature, signal, se
       if (DEVAI.status !== "available" || DEVAI.kind === "litert") throw e;
       if (DEVAI.kind === "apple") return devApple({sys, parts, json: devOrdered(json), out, temperature, signal, auto, onPartial});
       if (DEVAI.kind === "webllm") return devWeb({sys, parts, json, out, temperature, signal, onStatus, onPartial, auto});
-      return devChrome({sys, parts, json, out, signal, onStatus, onPartial, auto, pics: pics.length > 0});
+      return devChrome({sys, parts, json, out, temperature, signal, onStatus, onPartial, auto, pics: pics.length > 0});
     }
   }
   if (DEVAI.kind === "webllm") return devWeb({sys, parts, json, out, temperature, signal, onStatus, onPartial, auto});
-  return devChrome({sys, parts, json, out, signal, onStatus, onPartial, auto, pics: pics.length > 0});
+  return devChrome({sys, parts, json, out, temperature, signal, onStatus, onPartial, auto, pics: pics.length > 0});
 }
 /* A photo or PDF for the AI on this device: a PDF with real text gives its text; a photo or scanned page has its words read (Apple's
    Vision on the iPhone, Tesseract.js elsewhere). A picture with no words at all (a diagram) stays a picture only where the model can
@@ -8506,8 +8511,23 @@ document.addEventListener("click", e => {
    instructions and examples are read once, not again for every part of the notes (on a laptop running the model on its processor
    that reading takes several seconds a request). Each copy is thrown away after its answer, so requests never see each other. */
 const devBase = new Map();
-async function devSession(sys, pics, signal){
-  const key = (pics ? "p:" : "t:") + sys, make = () => self.LanguageModel.create(Object.assign(devOpts(pics), {initialPrompts: [{role: "system", content: sys}]}));
+/* How settled the wording is. Chrome's and Edge's built-in model takes no temperature from a web page (that's for extensions only):
+   it takes a samplingMode, where the browser offers it. Without one, everything runs at "balanced", the same setting for picking an
+   intent or copying a fact onto a card as for telling a joke. So what each request asks for (0 for routing, low for cards, higher for
+   chat) is passed on as the nearest mode. A browser without the option ignores it: found out from the first session, then left off. */
+let devSampling = null;
+const devMode = t => { t = t == null ? 0.3 : Number(t); return t <= 0.15 ? "most-predictable" : t <= 0.45 ? "predictable" : t <= 0.6 ? "slightly-predictable" : "balanced"; };
+async function devCreate(sys, pics, signal, temperature){
+  const base = Object.assign(devOpts(pics), {initialPrompts: [{role: "system", content: sys}]}, signal ? {signal} : {});
+  if (devSampling === false) return self.LanguageModel.create(base);
+  let s;
+  try { s = await self.LanguageModel.create(Object.assign({samplingMode: devMode(temperature)}, base)); }
+  catch (e) { if (signal && signal.aborted) throw e; devSampling = false; return self.LanguageModel.create(base); }
+  if (devSampling == null) devSampling = !!s && "samplingMode" in s;
+  return s;
+}
+async function devSession(sys, pics, signal, temperature){
+  const key = (pics ? "p:" : "t:") + (devSampling ? devMode(temperature) + "|" : "") + sys, make = () => devCreate(sys, pics, null, temperature);
   let b = devBase.get(key);
   if (!b) {
     b = {p: make()}; devBase.set(key, b); b.p.catch(() => devBase.delete(key));
@@ -8516,7 +8536,7 @@ async function devSession(sys, pics, signal){
   clearTimeout(b.t); b.t = setTimeout(() => { if (devBase.get(key) === b) devBase.delete(key); b.p.then(x => x.destroy()).catch(() => {}); }, 180000);
   const base = await b.p;
   if (typeof base.clone === "function") { try { return await base.clone({signal}); } catch (e) { if (signal && signal.aborted) throw e; } }
-  return self.LanguageModel.create(Object.assign(devOpts(pics), {initialPrompts: [{role: "system", content: sys}], signal}));
+  return devCreate(sys, pics, signal, temperature);
 }
 // The answer as it's written, so the student sees it moving ("Writing… 120 words so far") instead of a frozen status. Chrome has
 // sent each piece on its own (newer) or the whole answer so far (older): both are handled
@@ -8593,7 +8613,7 @@ function devAsk(){
     setTimeout(() => { const b = d.querySelector("[data-yes]"); if (b) b.focus(); }, 30);
   });
 }
-async function devChrome({sys, parts, json, out, signal, onStatus, onPartial, auto, pics}){
+async function devChrome({sys, parts, json, out, temperature, signal, onStatus, onPartial, auto, pics}){
   const L = devLabel();
   if (DEVAI.status !== "available") {
     if (auto) throw aiErr("auto-off", `${L} isn't ready yet.`);
@@ -8613,7 +8633,7 @@ async function devChrome({sys, parts, json, out, signal, onStatus, onPartial, au
     try { if (!(await w)) { await devProbe(); throw aiErr("device-failed", DEVAI.why === "removed-full" || DEVAI.why === "cant" ? devWhyText() : `${L} couldn't finish downloading. Check your connection and that there's at least 22 GB free, then try again.`); } } finally { clearInterval(iv); }
   }
   let s;
-  try { s = await devSession(sys, pics, signal); }
+  try { s = await devSession(sys, pics, signal, temperature); }
   catch (e) { if (signal && signal.aborted) throw aiErr("aborted", "Stopped."); devProbe(); throw Object.assign(aiErr("device-failed", `${L} couldn't start. Try again in a moment.`), {detail: String(e && e.message || e)}); }
   try {
     const content = () => parts.map(p => p.inline_data ? {type: "image", value: devBlob(p.inline_data.data, p.inline_data.mime_type)} : {type: "text", value: p.text});
@@ -8633,7 +8653,7 @@ async function devChrome({sys, parts, json, out, signal, onStatus, onPartial, au
         // too long after all: cut a third more and try again
         if (e && (e.name === "QuotaExceededError" || /quota|too large|context/i.test(e.message || "")) && tries < 2) { truncated = devFit(parts, Math.floor(room() * (0.66 - tries * 0.2))) || truncated; continue; }
         // stalled: once more, on a fresh session (not a copy), before giving up on this request
-        if (e && e.code === "device-stall" && tries < 1) { try { s.destroy(); } catch (x) {} s = await self.LanguageModel.create(Object.assign(devOpts(pics), {initialPrompts: [{role: "system", content: sys}], signal})); continue; }
+        if (e && e.code === "device-stall" && tries < 1) { try { s.destroy(); } catch (x) {} s = await devCreate(sys, pics, signal, temperature); continue; }
         if (e && e.code) throw e;
         throw Object.assign(aiErr(/NotSupported|language/i.test((e && e.name) + (e && e.message)) ? "device-lang" : "device-failed", /NotSupported|language/i.test((e && e.name) + (e && e.message)) ? `${L} doesn't read this language yet.` : `${L} couldn't answer that. Try again.`), {detail: String(e && e.message || e)});
       }
