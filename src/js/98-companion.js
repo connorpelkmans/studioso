@@ -3012,21 +3012,6 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     setTimeout(primeStills, 50);
     return `<img class="cp-still" data-still="${esc(c.id)}" src="${ready || stillUrl(c)}" width="${w}" height="${w}" style="margin:${-o}px" alt="" decoding="async" loading="lazy" draggable="false">`;
   };
-  // Trying an accessory on: pointing at (or tabbing to) a tile shows the companion wearing it, beside the list
-  // (what the preview box shows is noted on the box itself, so a redrawn wardrobe always starts fresh)
-  function accPreview(tile){
-    const box = tile && tile.closest(".cp-accs") && tile.closest("dialog, .cpt3, body").querySelector(".cp-acc-prev"); if (!box) return;
-    const c = current(); if (!c) return;
-    const id = tile.dataset.acc || "", now = wearOf(c), a = ACC.find(x => x.id === id);
-    const next = !id ? [] : now.includes(id) ? now : now.filter(x => slotOf(x) !== slotOf(id)).concat(id), key = c.id + ":" + next.join(",");
-    // (a tap on one they don't have yet is remembered: the tap opens its sheet and the wardrobe redraws, which drew it fresh with
-    // nothing tried on; one they have is put on or taken off, so the preview simply shows what's worn)
-    if (accTouch) ACC_TRY = id && a && !isEarned(a) ? {cid: c.id, id} : null;
-    if (box.dataset.k === key) return; box.dataset.k = key;
-    const art = box.querySelector(".cp-acc-prev-art"), t = box.querySelector(".cp-acc-prev-t");
-    if (art) art.innerHTML = previewHtml(c, next, 110);
-    if (t) t.textContent = !id ? "Nothing on" : `${a ? a.name : "This"}${isEarned(a) ? "" : a ? ` (${creditsTxt(a.price)})` : ""}`;
-  }
   /* Animated accessories keep time with the page, not with their own drawing: the companion is drawn afresh whenever it redraws (a
      new look, the page redrawing), and each fresh drawing started its animation over, so the Aurora Scarf's colours or the Hologram
      Shades' shimmer snapped back to the start at odd moments. Every accessory animation is set to have started with the page, so a
@@ -3035,38 +3020,13 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (!/^cpa-/.test(e.animationName || "")) return;
     try { e.target.getAnimations().forEach(a => { if (a.animationName === e.animationName && a.startTime !== 0) a.startTime = 0; }); } catch (x) {}
   }, true);
-  ["mouseover", "focusin"].forEach(ev => document.addEventListener(ev, e => { const t = e.target && e.target.closest && e.target.closest(".cp-acc-tile"); if (t) accPreview(t); }));
-  // ...and once the pointer (or focus) leaves the tiles, it goes back to what you're wearing: it used to stay on the last one pointed
-  // at, so the companion seemed to wear it (or nothing, after passing over Nothing). Going straight to another tile previews that one
-  const ACC_PREV_REST = "Point at an accessory to try it on";
-  // (a phone has nothing to point with: "Tap")
-  const accRestTxt = () => { try { return matchMedia("(hover: none)").matches ? "Tap an accessory to try it on" : ACC_PREV_REST; } catch (e) { return ACC_PREV_REST; } };
-  function accPreviewRest(tile){
-    const box = tile && tile.closest(".cp-accs") && tile.closest("dialog, .cpt3, body").querySelector(".cp-acc-prev"); if (!box) return;
-    const c = current(); if (!c) return;
-    const now = wearOf(c), key = c.id + ":" + now.join(",") + ":rest"; if (box.dataset.k === key) return; box.dataset.k = key;
-    const art = box.querySelector(".cp-acc-prev-art"), t = box.querySelector(".cp-acc-prev-t");
-    if (art) art.innerHTML = previewHtml(c, now, 110);
-    if (t) t.textContent = accRestTxt();
+  /* The companion beside the wardrobe shows only what it's wearing (owned and on), never one tried on: a preview of one they didn't
+     own looked like theirs. Under it, each piece worn, with a dot in its rarity's colour */
+  function wornHtml(wear){
+    const on = wear.map(id => ACC.find(x => x.id === id)).filter(Boolean);
+    if (!on.length) return `<span class="mini cp-acc-prev-t">Nothing on</span>`;
+    return `<ul class="cp-acc-worn">${on.map(a => { const r = rarityOf(a), rn = RARITY_NAME[r] || r; return `<li title="${esc(rn)}"><i class="cp-rdot cp-rd-${r}" aria-hidden="true"></i><span>${esc(a.name)}</span><span class="sr">, ${esc(rn)}</span></li>`; }).join("")}</ul>`;
   }
-  // On a touch screen a tap tries it on and it stays on: the tap opens the item's sheet, which took focus from the tile, and that
-  // focusout (or the tap's own mouseout) put the companion straight back in what it was wearing, so it flashed on and off. It stays
-  // until another tile is tapped (Nothing shows it with nothing on) or the wardrobe redraws.
-  let accTouch = false, ACC_TRY = null;
-  // what the wardrobe's preview first shows: what's worn, or the one just tapped to try on
-  function accPrevStart(c, wear){
-    const tr = accTouch && ACC_TRY && ACC_TRY.cid === c.id ? ACC.find(x => x.id === ACC_TRY.id) : null;
-    if (!tr || isEarned(tr)) return {wear, txt: accRestTxt()};
-    return {wear: wear.filter(x => slotOf(x) !== slotOf(tr.id)).concat(tr.id), txt: `${tr.name} (${creditsTxt(tr.price)})`, k: c.id + ":" + wear.filter(x => slotOf(x) !== slotOf(tr.id)).concat(tr.id).join(",")};
-  }
-  document.addEventListener("pointerdown", e => { accTouch = e.pointerType === "touch" || e.pointerType === "pen";
-    if (accTouch) { const t = e.target && e.target.closest && e.target.closest(".cp-acc-tile"); if (t) accPreview(t); } }, true);
-  [["mouseout", "relatedTarget"], ["focusout", "relatedTarget"]].forEach(([ev, k]) => document.addEventListener(ev, e => {
-    if (accTouch) return;
-    const t = e.target && e.target.closest && e.target.closest(".cp-acc-tile"); if (!t) return;
-    const to = e[k]; if (to && to.closest && to.closest(".cp-acc-tile")) return;
-    accPreviewRest(t);
-  }));
   function previewHtml(c, wear, px){
     return `<span class="cp-prev cp-${c.pose}" style="--px:${px}px;--cp-wear:${wearColor(c)}"><span class="cp-shadow"></span><span class="cp-move"><span class="cp-breathe">${rigSvg(c, {wear})}</span></span></span>`;
   }
@@ -3136,7 +3096,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return `<div class="cp-tiles">${tiles}</div>
       ${c ? `<label class="cp-name"><span>Name</span><span class="cp-name-row"><input type="text" id="cpName" maxlength="${NAME_MAX}" value="${esc(nameOf(c))}" aria-label="Companion name" data-noenter><button type="button" class="btn small" data-act="comp-rename">Save</button></span></label>` : ""}
       <h3 class="fsec cp-acc-h">Accessories ${SC() ? SC().pill() : ""}</h3>
-      ${c ? (st => `<div class="cp-acc-prev" data-cid="${esc(c.id)}"${st.k ? ` data-k="${esc(st.k)}"` : ""}><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, st.wear, 110)}</span><span class="mini cp-acc-prev-t">${esc(st.txt)}</span></div>`)(accPrevStart(c, wear)) : ""}
+      ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110)}</span>${wornHtml(wear)}</div>` : ""}
       ${(() => {
         // one tab per place it's worn (Hats, Eyewear, Neckwear, Chest), so you don't scroll past every hat to reach the scarves;
         // each tab's items are all in the page (only the chosen one shows), so switching is instant
