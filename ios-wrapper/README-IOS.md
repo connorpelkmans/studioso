@@ -213,6 +213,12 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
   * Checks on a device: ask about a note's content, a word only in a PDF's text, an event's location, a teacher's comment, the syllabus's
     late policy, "what's on Friday", "what did I get on the midterm"; turn Siri grades off and ask for a mark; turn Apple Intelligence off
     and ask about a note; ask right after installing (no vectors yet: keyword search still answers).
+* **Class times and events for Siri's own answers (`SBSpotlight` in `native/StudyboardEntities.swift`):** asked without "Studyboard"
+  ("when is BIOL 1200?"), Siri searches the phone's calendar, mail, notes, messages and what apps put in Spotlight. The course App
+  Entities only carry a name, so each new copy also puts into Spotlight: every course with its weekly times, room, teacher and office
+  hours, and every class and calendar event in the next two weeks with its start, end and place (no marks). Signing out removes them.
+  Subscribing to Studyboard's calendar feed in the Calendar app also puts classes where Siri looks. Checks on a device: search
+  Spotlight for a course code and a class's room; ask Siri "when is <course code>?" and "where's <event>?" without saying Studyboard.
 * **How Siri says the name:** Siri's voice can read "Studyboard" as one unknown word ("stewdyboard"). Two fixes:
   * Siri's own phrases ("Studyboard hasn't added support…"): Info.plist gets `CFBundleSpokenName` = "Study board" and an
     `INAlternativeAppNames` entry ("Study Board", hint "study board"), from `Info.plist.additions.plist` (Apple's Technical Q&A
