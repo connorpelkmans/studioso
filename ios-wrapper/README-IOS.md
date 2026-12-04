@@ -221,8 +221,9 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
     `INAlternativeAppNames` entry ("Study Board", hint "study board"), from `Info.plist.additions.plist` (Apple's Technical Q&A
     QA1950). Developers report these don't always change Siri's voice.
   * Studyboard's own replies, which name the app to confirm what was done ("Added bio lab report to Studyboard", "I marked it done
-    in Studyboard"): every one uses `SBSay.name` (`SBSiriData.swift`), "Study" + a zero-width space + "board". It looks the same on
-    screen, and the voice should hear two words. The server's "Added to Studyboard: …" and Ask Studyboard's answers go through
+    in Studyboard"): every one uses `SBSay.name` (`SBSiriData.swift`), "Study" + a hair space (U+200A) + "board". It looks almost the same
+    on screen (a gap about a pixel wide), and the voice should hear two words; a zero-width space was tried first and Siri still said
+    "stewdyboard". The server's "Added to Studyboard: …" and Ask Studyboard's answers go through
     `SBSay.spoken`, which does the same. If a device test shows Siri still says it wrong, change `SBSay.name` to "Study board".
 * **Test plan:** on a supported iPhone with no key, on iOS 26 and on iOS 27: make flashcards from a few pages of notes, from a photo
   of handwritten notes and from a scanned PDF, from a link to a Wikipedia article, a quiz, a Hint, and ask the companion something
