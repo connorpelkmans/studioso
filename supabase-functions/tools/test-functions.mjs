@@ -535,6 +535,33 @@ await test("checkout: back to school while on free Pro (a campus card's month, t
   const far = { ...intro, yearlyIntroWindows: ["08-25..09-25"] };
   for (const plan of ["monthly", "yearly"]) assert.ok(!("subscription_data[trial_end]" in await run({ plan: "free", source: "welcome", trial_until: at(9) }, plan, far)), plan);
 });
+await test("checkout: the welcome price: yearly locked in during the two free weeks, all year round, charged when they end", async () => {
+  // NOW is 2027-01-15; the only window is months away
+  const pr = { trialDays: 14, checkoutTrialDays: 0, yearly: "$44.99", yearlyIntro: "$39.99", yearlyIntroWindows: ["08-25..09-25"], welcomeIntro: true }, env = { STRIPE_COUPON_YEARLY_INTRO: "YEAR1_INTRO" };
+  const at = days => new Date(NOW + days * 86400_000).toISOString(), sec = days => String(Math.floor((NOW + days * 86400_000) / 1000));
+  const run = async (ent, plan = "yearly", prices = pr) => { const x = coDeps({ prices, ent, env }); assert.equal((await co.handle(coReq({ plan }), x.deps)).status, 200); return parse(x.stripeBodies.find(b => b[0] === "session")[1]); };
+  // on the free weeks, outside every window: the coupon, and the first charge waits for the free weeks to end
+  let s = await run({ plan: "free", source: "welcome", trial_until: at(13) });
+  assert.equal(s["discounts[0][coupon]"], "YEAR1_INTRO"); assert.equal(s["subscription_data[trial_end]"], sec(13)); assert.ok(!("allow_promotion_codes" in s)); assert.ok(!("subscription_data[trial_period_days]" in s));
+  // under Stripe's 48 hours: still the price, charged now
+  s = await run({ plan: "free", source: "welcome", trial_until: at(1) }); assert.equal(s["discounts[0][coupon]"], "YEAR1_INTRO"); assert.ok(!("subscription_data[trial_end]" in s));
+  // monthly and quarterly during the free weeks: as before, no coupon, charged now
+  s = await run({ plan: "free", source: "welcome", trial_until: at(13) }, "monthly"); assert.ok(!("discounts[0][coupon]" in s)); assert.ok(!("subscription_data[trial_end]" in s)); assert.equal(s.allow_promotion_codes, "true");
+  // once the free weeks have ended, for a free account that never had them, or for a code's month: the regular price
+  for (const ent of [{ plan: "free", source: "welcome", trial_until: at(-1) }, null, { plan: "free", source: "code", trial_until: at(13) }, { plan: "free", source: "code", promo_until: at(13) }]) {
+    s = await run(ent); assert.ok(!("discounts[0][coupon]" in s), JSON.stringify(ent)); assert.ok(!("subscription_data[trial_end]" in s), JSON.stringify(ent));
+  }
+  // welcomeIntro off (not set, or anything but true), or no yearlyIntro price: no welcome price, and no waiting
+  for (const prices of [{ ...pr, welcomeIntro: undefined }, { ...pr, welcomeIntro: "true" }, { ...pr, yearlyIntro: "" }]) {
+    s = await run({ plan: "free", source: "welcome", trial_until: at(13) }, "yearly", prices); assert.ok(!("discounts[0][coupon]" in s)); assert.ok(!("subscription_data[trial_end]" in s));
+  }
+  // inside a back-to-school window with the welcome price on: the same coupon, and the free weeks now wait too
+  s = await run({ plan: "free", source: "welcome", trial_until: at(9) }, "yearly", { ...pr, yearlyIntroWindows: ["01-05..02-05"] });
+  assert.equal(s["discounts[0][coupon]"], "YEAR1_INTRO"); assert.equal(s["subscription_data[trial_end]"], sec(9));
+  // the offer is on but the coupon is missing: no checkout at a higher price than the app showed
+  const miss = coDeps({ prices: pr, ent: { plan: "free", source: "welcome", trial_until: at(13) } }); assert.equal((await co.handle(coReq({ plan: "yearly" }), miss.deps)).status, 500);
+  assert.ok(!miss.stripeBodies.some(b => b[0] === "session"));
+});
 await test("checkout: the yearly price and the coupon can come from studyboard_config.stripe_prices, ahead of the secrets", async () => {
   const pr = { trialDays: 7, checkoutTrialDays: 0, yearly: "$44.99", yearlyIntro: "$39.99", yearlyIntroWindows: ["01-05..02-05"] };
   const x = coDeps({ prices: pr, cfg: [{ key: "stripe_prices", value: { yearly: "price_DBYEAR", yearly_intro_coupon: "DB_COUPON" } }] });

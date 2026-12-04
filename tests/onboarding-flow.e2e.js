@@ -90,7 +90,7 @@ const day = k => { const d = new Date(); d.setDate(d.getDate() + k); return d.to
       ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
-    /* Free plan: the course colour dot offers only the standard course colours (any colour is part of Pro later too) */
+    /* No account (so no free weeks of Pro): the course colour dot offers only the standard course colours (signup-colors.e2e.js: an account on its free weeks picks any colour) */
     {
       const ctx = await browser.newContext({viewport: {width: 390, height: 844}}); const page = await ctx.newPage(); page.errs = [];
       page.on("pageerror", e => page.errs.push(e.message));

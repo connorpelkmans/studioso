@@ -2346,7 +2346,7 @@ ANSWERING
       // plainly that Pro does these properly, with a button to it, rather than a weak answer (only where Pro can be had)
       if (!made && !quick && !planA && !mathR && !(last && last.a && last.a.math) && dev && !att.length && !ctl && !me0 && !(window.SBCARE && (SBCARE.distress(q) || (SBCARE.risk && SBCARE.risk(q)))) && TR && TR.hard && !ACTX(q2) && !(window.SBASSIST && SBASSIST.appQ && SBASSIST.appQ(q2))) { try {
         const pw = typeof PLAN !== "undefined" && !!PLAN && PLAN.paywall(), kind = pw ? TR.hard(q2) : "";
-        if (kind) { const has = typeof aiProUser === "function" && aiProUser(); made = {answer: TR.hardReply(kind, has), sources: [], followUps: [], actions: [], pro: {kind, setup: has}, know: true}; }
+        if (kind) { const has = typeof aiProUser === "function" && aiProUser(), quiet = !has && !(TR.hardPitch && TR.hardPitch()); made = {answer: TR.hardReply(kind, has, quiet), sources: [], followUps: [], actions: [], pro: {kind, setup: has, quiet}, know: true}; }
       } catch (e) { console.warn("hard question", e); } }
       // "no, I meant the psych midterm" right after a change: that change undone, and the same done to what they meant
       if (fix && last && last.a.did && /^(move_task|mark_done|mark_in_progress|mark_not_done|set_priority|delete_task|rename_task|task_course)$/.test(last.a.did.intent) && window.SBASSIST && SBASSIST.control) {
@@ -2905,7 +2905,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const adds = m.a && m.a.changes && m.a.changes.length && m.a.changes.every(x => x.t && x.t.kind === "newtask");
     const chg = m.a && m.a.changes && m.a.changes.length ? `<div class="cpt-actions">${adds ? m.a.changes.map(x => `<div class="cpt-action"><span class="cpt-action-t">${esc(x.label)}${x.to ? `<span class="mini cpt-action-d"> · ${esc(x.to)}</span>` : ""}</span></div>`).join("") + `<div class="cpt-action">${m.a.changesDone ? `<span class="mini cpt-done">${esc(m.a.changesDone)}</span>` : `<button type="button" class="btn small primary" data-act="cpt-change" data-m="${esc(String(m.at))}">Add ${m.a.changes.length === 1 ? "Task" : m.a.changes.length + " Tasks"}</button>`}</div>`
       : `<div class="cpt-action"><span class="cpt-action-t">${m.a.changes.length === 1 ? esc(`${m.a.changes[0].what}: ${m.a.changes[0].label}`) : `${m.a.changes.length} changes`}</span>${m.a.changesDone ? `<span class="mini cpt-done">${esc(m.a.changesDone)}</span>` : `<button type="button" class="btn small primary" data-act="cpt-change" data-m="${esc(String(m.at))}">Review ${m.a.changes.length === 1 ? "Change" : "Changes"}</button>`}</div>`}</div>` : "";
-    const proBtn = m.a && m.a.pro ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Studyboard AI Pro</span>${m.a.pro.setup ? `<button type="button" class="btn small primary" data-act="ai-setup">Open AI Settings</button>` : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(PRO_WHY[m.a.pro.kind] || PRO_WHY.reason)}">See Pro</button>`}</div></div>` : "";
+    const proBtn = m.a && m.a.pro && !m.a.pro.quiet ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Studyboard AI Pro</span>${m.a.pro.setup ? `<button type="button" class="btn small primary" data-act="ai-setup">Open AI Settings</button>` : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(PRO_WHY[m.a.pro.kind] || PRO_WHY.reason)}">See Pro</button>`}</div></div>` : "";
     const mapBtn = m.a && m.a.mapOpen ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Concept map ready</span><button type="button" class="btn small primary" data-act="cpt-open-map" data-m="${esc(String(m.at))}">${esc(m.a.mapOpen.label || "Open Map")}</button></div></div>` : "";
     return `<div class="cpt-q">${esc(m.q)}${m.files && m.files.length ? `<div class="cpt-qf">${m.files.map(f => `<span>${esc(f)}</span>`).join("")}</div>` : ""}</div>
       <div class="cpt-a">${m.err ? errHtml(m) : `${miniMd(m.a.answer)}
@@ -2918,6 +2918,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (!msgs.length && !busy) {
       const me = info() || {};
       return `<div class="cpt-empty"><p><b>${esc(me.name ? "Hi, I'm " + me.name + "!" : "Hi!")}</b> I'm your AI study companion. Ask about your deadlines, courses, notes or anything you're studying.</p>
+        ${window.SBSOLVE && !inPreview() ? `<button type="button" class="btn cpt-solve" data-act="solve-open"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Solve a Problem From a Photo${SBSOLVE.tag() ? ` <span class="mini">${esc(SBSOLVE.tag())}</span>` : ""}</button>` : ""}
         ${aiOk() ? `<div class="cpt-chips">${starters().map(s => `<button type="button" class="chip" data-act="cpt-ask" data-q="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}</div>`;
     }
     return msgs.map(msgHtml).join("") + (busy ? `<div class="cpt-q">${esc(busy.q)}</div><div class="cpt-a cpt-wait"><p><span class="ai-spin" aria-hidden="true"></span> <span id="cptStatus">${esc(T.status || "Thinking…")}</span></p></div>` : "")
@@ -3223,6 +3224,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-srcd[open]>summary::after{transform:translateY(1px) rotate(-135deg)}
 .cpt-srcd .cpt-src{margin-top:4px}
 .cpt-chips.fu{margin-top:2px}
+.cpt-solve{display:inline-flex;align-items:center;gap:8px;margin:2px auto 10px}
 .cpt-acts{margin-top:4px;display:flex;gap:16px;flex-wrap:wrap}
 .cpt-empty{display:grid;gap:10px;align-content:center;min-height:220px;text-align:center;justify-items:center}
 .cpt-empty p{margin:0;max-width:44ch}

@@ -837,8 +837,8 @@ ipcMain.handle("shot:calc", e => { if (!fromMain(e) || shotBusy || (shotWin && !
 /* The stronger on-device AI (Gemma 4 E4B, src/js/01-ai-device.js): downloaded by the app itself, not the page, once the student
    agrees. It carries on with the window closed (the app stays in the tray), resumes after sleep or a lost connection from where it
    stopped, is checked against its SHA-256 when done, and lives in the app's own folder, where nothing clears it. The page reads it
-   from app://studioso/__ai-model/e4b.litertlm (served below). Only Google's E4B files on Hugging Face can be asked for; they come from Studyboard's own copy of
-   that file when it has it (checked against the same SHA-256). */
+   from app://studioso/__ai-model/e4b.litertlm (served below). Only E4B files from litert-community's repository on Hugging Face (its LiteRT-LM
+   build of Google's Gemma) can be asked for; they come from Studyboard's own copy of that file when it has it (checked against the same SHA-256). */
 const os = require("os"), crypto = require("crypto");
 const AIM_URL = /^https:\/\/huggingface\.co\/litert-community\/gemma-4-E4B-it-litert-lm\/resolve\/main\/[\w.-]+\.litertlm$/;
 const aimDir = () => path.join(app.getPath("userData"), "ai-models");

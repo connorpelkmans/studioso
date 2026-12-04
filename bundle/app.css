@@ -2877,6 +2877,11 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .te-deal{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:10px 12px;border-radius:12px;font-size:.92rem;
   background:color-mix(in srgb,var(--pro-a) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--pro-a) 40%,var(--line))}
 .te-deal s{color:var(--muted);margin-right:2px}
+/* the welcome price on the welcome popup: the same box, its words in lines */
+.wl-deal{--pro-a:#FFB443;--pro-b:#FF5C8A;display:flex;flex-direction:column;align-items:center;gap:6px;margin:12px 0 0;padding:10px 12px;border-radius:12px;font-size:.9rem;line-height:1.45;text-align:center;
+  background:color-mix(in srgb,var(--pro-a) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--pro-a) 40%,var(--line))}
+.wl-deal s{color:var(--muted);font-weight:400}
+.wl-deal-tag{font:800 .66rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:#fff;padding:3px 8px;border-radius:99px;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
 .te-deal-tag{font:800 .66rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:#fff;padding:3px 8px;border-radius:99px;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
 .te-pop .ai-tiers{text-align:start}
 .te-pop .ai-tier.pro.on{border-color:transparent;background:linear-gradient(color-mix(in srgb,var(--pro-a) 7%,var(--surface)),color-mix(in srgb,var(--pro-a) 7%,var(--surface))) padding-box,linear-gradient(135deg,var(--pro-a),var(--pro-b)) border-box}
@@ -2922,6 +2927,7 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .te-perks li{display:flex;align-items:center;gap:8px;font-size:.86rem;font-weight:600;line-height:1.25}
 .te-perks svg{flex:none;width:28px;height:28px;padding:6px;border-radius:9px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
 .te-pop .te-deal{margin:0 0 12px}
+.te-tried{margin:0 0 10px;font-size:.88rem;line-height:1.4;text-align:center}
 .te-keep-line{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;font-size:.84rem;color:var(--muted)}
 .te-keep-line svg{flex:none;width:16px;height:16px;fill:none;stroke:var(--ok,#1f9d55);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .te-pop .te-foot{margin-top:16px}
@@ -3050,6 +3056,10 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 /* Studyboard Pro sheet, Your Devices, and the Settings row */
 dialog:has(.plan-sheet){width:min(600px,calc(100% - 24px))}
 @media (max-width:600px){dialog:has(.plan-sheet){width:100%}}
+/* Ask a Parent (under 18): the second button under Get Pro, and its message */
+.plan-parent{width:100%;margin-top:8px}
+.parent-msg{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--field);line-height:1.45;user-select:text;-webkit-user-select:text}
+.parent-url{display:block;margin-top:6px;color:var(--accent);word-break:break-all;font-size:.86rem}
 .plan-sheet{--pro-a:#FFB443;--pro-b:#FF5C8A;--pro-glow:color-mix(in srgb,var(--pro-b) 22%,transparent)}
 .plan-sheet .sheet-body{display:flex;flex-direction:column;gap:14px}
 .plan-sheet .sheet-body > *{flex:none}
@@ -7616,6 +7626,10 @@ details.pp-group[open]>summary::before{content:"▾"}
 .gs-row.ok .gs-ck{width:20px;height:20px;margin-inline:2px}
 #view .gs-list li{border:0}
 /* Essentials: what turns on as you go, as small links under the list */
+/* While Pro Is Free: the Pro things to try, under the setup steps */
+.gs-pro{margin:8px 0 2px;padding:10px 0 0;border-top:1px solid color-mix(in srgb,var(--accent) 18%,var(--line))}
+.gs-pro .gs-unl-h{display:flex;align-items:center;gap:6px;padding-inline:8px}
+.gs-pro .gs-list{margin-top:4px}
 .gs-unl{margin:8px 0 2px;padding:10px 8px 2px;border-top:1px solid color-mix(in srgb,var(--accent) 18%,var(--line))}
 .gs-unl-h{margin:0 0 6px;font:800 .72rem/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .gs-unl-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
@@ -7628,6 +7642,10 @@ details.pp-group[open]>summary::before{content:"▾"}
 .gs-unl-t{display:flex;flex-direction:column;min-width:0;line-height:1.25}
 .gs-unl-t b{font-size:.9rem;color:var(--ink)}
 .gs-unl-t .mini{color:var(--muted)}
+
+/* "Show N More": the rest of a long list */
+.gs-more-li{padding:2px 8px 4px 44px}
+.gs-more{min-height:32px;font-weight:700}
 /* ===== module: 99-motion-a11y-tz.css ===== */
 /* Text size: everything in rem scales with the root */
 html{font-size:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -10456,6 +10474,9 @@ dialog > .sheet:has(> :is(.occv-band,.g2-sheet-head):first-child){border-radius:
   #view .nu-acts,#dlg .cls-acts,#view .gn-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   :is(#view .nu-acts,#dlg .cls-acts,#view .gn-acts) > .btn{width:100%;min-width:0;margin:0;justify-content:center;white-space:nowrap}
   :is(#view .nu-acts,#dlg .cls-acts) > .btn:first-child:nth-last-child(odd){grid-column:1/-1}
+  /* Do This Next: the focus button always takes the full row ("Start a 25m Focus" doesn't fit half a phone), and a button left alone after it does too */
+  #view .nu-acts > .btn.primary:first-child{grid-column:1/-1}
+  #view .nu-acts > .btn.primary:first-child ~ .btn:last-child:nth-child(even){grid-column:1/-1}
   #view .gn-acts > :nth-child(3){grid-column:1/-1;justify-self:center;min-height:44px}
   #view .gr-headrow{flex-wrap:wrap;row-gap:10px}
   #view .gr-headrow > h3{flex:1 0 100%}
