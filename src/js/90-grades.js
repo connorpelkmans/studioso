@@ -1065,6 +1065,7 @@
       </div>
       ${ptsNote(gr)}
       ${g.pf ? "" : goalAsk(gr) || goalField(c, gr)}
+      ${g.pf || !window.SBFIX ? "" : SBFIX.btnHtml(gr)}
       ${gradeBar(gr)}
       ${need.length ? `<div class="gr-sub"><h4>What You Need</h4><ul class="gr-need">${need.map(x => `<li>${x}</li>`).join("")}</ul></div>` : ""}
       ${breakdownHtml(gr)}
@@ -2417,7 +2418,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
   window.SBGRADES.math = {courseGrade, letterOf, markPct, fmtP, gradingOf};
   // The rest of the grade math, for the insights modules (90-grade-insights.js and the ones after it)
   Object.assign(window.SBGRADES.math, {grades, wOf, GRULES, holdOf, gset, saveG, termStats, typePl, fmtW, fmtN, fmtG, fmtCr, gpaMax, isFinal, excused, closed,
-    inDanger, zeroed, nowOf, finalOf, terms, gradeLine, markSheet, r1});
+    inDanger, zeroed, nowOf, finalOf, terms, gradeLine, markSheet, r1, goalShort});
   // An "Add Mark" toast button for an exam or quiz just marked done; the later "Got a Mark Back?" prompt is skipped for it
   window.SBGRADES.offerMark = id => { const t = state.tasks[id]; if (!t || t.mark || t.prepFor) return undefined; setAsked(id); return {label: "Add Mark", fn: () => markSheet(id)}; };
   window.__sbGrades = {parseMark, parseScale, cleanScale, vetSchool, schoolHosts, courseGrade: id => courseGrade(courseOf(id)), rwPlan, showPrompt,

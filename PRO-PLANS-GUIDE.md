@@ -16,17 +16,27 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
 - **PDF and Office reading with highlights:** Read on any PDF, Word, PowerPoint or Excel file; Mark Up with the four highlight colours, underline and strike-through; turn a highlight into a note; the Highlights list and Copy. Comments, cards from highlights, Add to Paper, Edit, Pen, Ask and Study, Turn In and the download options stay Pro (`PDR_PRO` in `src/js/99-pro.js`; Edit is also refused in `99-pdf-edit.js`).
 - **Photos in notes** (up to 12 a note). The free plan's 20 MB of cloud files is the limit. Linking other files from a note stays Pro.
 - **Term Recap**, with every card saved as an image marked "Made with Studyboard", and a line on each card to Insights (PRO on free).
-- **Free tastes of Pro**, never more often than every two weeks (`RUN_RULES` in `src/js/10-plan.js`; counted in `settings.freeRuns`, so they follow the account):
+- **Free tastes of Pro** (`RUN_RULES` in `src/js/10-plan.js`; counted in `settings.freeRuns`, so they follow the account). After the free weeks, the core job (turning a slipping grade into a plan) keeps a small allowance of its own: Fix This Grade and Rubric Check. Writing Studio, presentations, picture flashcards and the other extras get no free tries.
 
   | | Free plan |
   |---|---|
+  | **Fix This Grade** | 1 a month for each course (opening it again the same day doesn't count again) |
+  | **Rubric Check** | 1 check for each paper (it can be opened again to read; a second check on the same paper needs Pro). On the free plan it opens on its own, not inside Writing Studio, which stays Pro |
   | Quiz Me | 2 sessions every two weeks |
   | Teach It Back | 2 checks every two weeks |
-  | Rubric Check | 1 check every two weeks |
   | Record a Lecture (or Upload a Recording) | 1 lecture every two weeks, counted when recording starts; a recording thrown away in its first two minutes gives it back |
   | Exam Day Forecast | 1 exam a term, picked by the student (Use My Free Forecast Here); that exam's forecast stays open all term |
 
-  Two weeks start on every other Monday (from `RUN_EPOCH`, January 5, 2026); a term is `SBPRO.termRange()`. Messages say when the next one comes ("until Mon, Dec 14").
+  Two weeks start on every other Monday (from `RUN_EPOCH`, January 5, 2026); a month is the calendar month; a term is `SBPRO.termRange()`. Messages say when the next one comes ("until Mon, Dec 14"; "The next one for this course comes on Fri, Jan 1").
+
+  **Changing the counts from the server:** add a `free_runs` row to `studyboard_config` with a whole number from 0 to 20 for any kind (`fix`, `rubric`, `quiz`, `teach`, `lecture`, `forecast`, `solve`, `mock`); a kind left out keeps the default above (`fix` 1, `rubric` 1). For example:
+
+  ```sql
+  insert into public.studyboard_config (key, value) values ('free_runs', '{"fix": 1, "rubric": 1}')
+  on conflict (key) do update set value = excluded.value, updated_at = now();
+  ```
+
+  Only the number changes; how often it comes back (a month for each course, each paper) is set in the app. 0 turns a free use off.
 - **Ask Your Course** with any AI key: course scoping, cited answers from the student's own material, Answer From General Knowledge, follow-ups, Make Flashcards and Save as Note (like Create with AI, which is free too).
 - The 14 plain color themes, and the free card styles, note shapes, pins and sticker packs.
 - **Collection previews:** a free account can try **3 different** Pro Theme Collections for **5 minutes each** (a **Preview 5 Min** button on each collection in the Style Shop). The collection's theme, stickers, pins and flashcard style work during the preview, then the earlier theme comes back by itself; after 3 previews there are no more, and a collection can't be previewed twice. The count lives in the account's settings (`settings.collPreview`) so it follows the person to other devices. It is cosmetic only, like the rest of the shop.
@@ -84,7 +94,7 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
 - **Teach It Back:** on each topic in an exam's Prep Plan (and on teach-back and recall sessions), explain the topic in your own words, typed or spoken where the browser can listen. AI checks it against the topic's own linked cards, notes and files, and lists what you got right and what you missed or got wrong, each with its source. One tap sets the suggested Shaky, OK or Strong (with Undo), and Make Cards From What I Missed adds draft cards to the topic's deck to check first. A topic with nothing linked asks you to link material, or checks against general knowledge with a clear label.
 - **Formula and Diagram Sheet (on hold, hidden in the app):** for an exam, every formula (LaTeX shown readably), term-and-definition card or note line, and picture card (labels numbered) linked to its topics, plus lecture cards Exam Prep pulls in by date, on one dense printable sheet grouped by topic, with duplicates removed. From the exam's Prep Plan, or as the fifth page in Print and PDF. No AI needed.
 - **Version History:** earlier versions of every note and deck from the last 30 days, saved at most every 10 minutes while editing and always right before something risky (deleting cards, an import, an AI rewrite); reviews never count. In the note's Versions sheet and under Earlier Versions in Edit Deck, together with versions from online backups. Preview first, restore with Undo; restoring a deck brings deleted cards back, and cards with only small fixes keep their review schedule. Free accounts keep the note history they have today (the last 20 versions, on this device).
-- **Rubric Check:** "Check Against Rubric" on an assignment, project, lab or paper reviews the draft (pasted, uploaded as PDF, Word or text, or picked from Files) against the rubric, which fills itself in from the school site, an attached rubric file or the task's notes. Each criterion gets Strong, OK, Weak or Missing, a short quote from the draft and one suggestion, and weak spots can become checklist steps on the task. It needs the student's own AI key (the draft goes only to their provider) and gives feedback only: it never writes or rewrites their work.
+- **Rubric Check** (1 free check for each paper on the free plan): "Check Against Rubric" on an assignment, project, lab or paper reviews the draft (pasted, uploaded as PDF, Word or text, or picked from Files) against the rubric, which fills itself in from the school site, an attached rubric file or the task's notes. Each criterion gets Strong, OK, Weak or Missing, a short quote from the draft and one suggestion, and weak spots can become checklist steps on the task. It needs the student's own AI key (the draft goes only to their provider) and gives feedback only: it never writes or rewrites their work.
 - **Writing Studio:** "Writing Studio" on a paper, essay, project or lab. A reference manager for that paper:
   - **Citations** are made on the device by citeproc-js (the CSL engine Zotero uses; `vendor/citeproc-2.4.63`) with real CSL styles: APA 7, MLA 9, Chicago author-date and notes-bibliography, IEEE, Harvard (Cite Them Right), AMA and ASA come with the app and work offline; **More styles…** searches the 10,000+ styles in the Zotero Style Repository and keeps the ones added on the device. Sources are CSL-JSON: 18 item types, authors, editors and translators (people or organisations), editions, series and identifiers. The style the assignment names (APA, MLA…) is picked by itself.
   - **Adding sources:** paste a DOI or arXiv ID (looked up at doi.org, Crossref as a fallback), an ISBN (Open Library) or a link (its citation tags when the site allows; otherwise filled in by hand); add a PDF from Studyboard (its DOI is found in the text); type one; **Import File** (BibTeX, RIS or CSL-JSON, from Zotero, Mendeley, EndNote or Google Scholar); **My Library** (sources in the student's other papers). Duplicates are skipped.
@@ -164,6 +174,28 @@ update public.studyboard_config set value = value || '{"yearly": "price_1UhcSCFT
 | A **"PHYS 101 is on now"** card, only where the timeline isn't on screen (Task Board view) | A class is on | Record a Lecture for that course |
 
 **What keeps it from being pushy:** each one is for discovery, not selling. It stops for good once the feature is used, after it's been seen on 7 days (the class card after 3 classes; the timeline tile is part of the schedule and doesn't retire), or after Not Now twice. It never shows on the free plan when there's no free use of that feature left (that would only be an ad), and it never shows a price or a Get Pro button: it opens the feature itself, with any free use mentioned quietly ("1 free"). At most one of each button a day, and the card is the only card it adds: it gives way to every other Board card and any open sheet, and on the free plan waits a day after any Pro sheet (`studyboard:proShownAt`, the same rule as offers and the companion's Pro mentions). None in a guest preview, Exam Mode or Essentials. Kept in `settings.moments`, so it syncs. Tests: `tests/pro-moments.test.js`, `tests/pro-moments.e2e.js`.
+
+### Fix This Grade
+
+`src/js/99-fix-grade.js`. On a course's Grades tab, under Target Grade, a **Fix This Grade** button shows while the course is under its goal (or needs better than its average so far on the rest to reach it). It opens a sheet worked out on the device from the student's own data, with no AI:
+
+1. **Where You Are:** the current grade and letter, the goal, the average needed on what's left, and how much of the course is still to come, all from the Grades tab's own math (weights, category weights, drop rules, bonus and extra credit).
+2. **Where the Points Went:** course points lost so far (an item worth 25% marked 78% lost 5.5 of the course's 100), grouped by type (Exams, Quizzes, Labs, Assignments, Missed work), largest first, each item with its weight and mark. The same points as the Grades tab's Where Your Points Went.
+3. **What Went With Your Better Marks:** only when the data is there. Marks on work started 3 or more days before it was due against work started the day before or on the day (start dates from focus sessions, logged time and moves out of To Do). This course's marks when each side has 2 or more, else all courses'; left out with fewer, or when starting early didn't go with marks at least 5 points better. It says it's what went together, not a cause.
+4. **Your Plan:** the graded work due in the next 3 weeks with the biggest payoff (its share of the course × the room above the usual mark on that kind of work in that course), up to 3 items, sooner due dates placed first. Each gets 1 to 3 sessions of up to an hour (1 for every 2 course points of payoff; fewer when Exam Prep or an earlier Fix This Grade already planned some), spread over the 14 days before it's due, at most one a day, in free time inside the student's study hours with classes, events, availability blocks, days off and other pinned study around them, within the day's study budget. **Add N Sessions to My Calendar** makes them Study tasks pinned at those times, in one step with Undo.
+
+It never gives a probability. Pro, unlimited in the free weeks; then 1 a month for each course. Tests: `tests/fix-grade.test.js`, `tests/fix-grade.e2e.js`.
+
+### Upgrade Prompts at the Moments That Matter
+
+On the free plan (never in Pro or the free weeks), the Pro sheet opens by itself with a reason at two moments of the core job:
+
+| Reason | When | Reason line (as counted in the upgrade stats) |
+|---|---|---|
+| Under goal | On a course's Grades tab, while it's under its goal and its free Fix This Grade this month is used. The Fix This Grade button there carries a PRO badge and a plain line | "“PHYS 101” is under your goal. Fix This Grade shows where the points went and plans study sessions to close the gap. Unlimited, for every course, with Studyboard Pro." (the quoted name is left out of the count) |
+| Finals week | In the 14 days before a final exam (an Exam with "final" in its title) | "Finals week: Fix This Grade for all your courses, plus the Exam Day Forecast and Mock Exams for your finals, with Studyboard Pro." |
+
+Each at most once a day (`settings.upPrompts`, synced), never over another sheet or popup, never in a guest preview or Exam Mode, and not within 30 minutes of another Pro sheet. They use the ordinary Pro sheet, so `studyboard_upgrade_stats` counts them under their reason lines. Exam Prep itself stays free, so the finals line doesn't sell it.
 
 ### Solve a Problem, Mock Exam and Ask a Parent
 

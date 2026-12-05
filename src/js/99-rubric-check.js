@@ -97,9 +97,12 @@ const RBC = (() => {
 /*RUBRIC-END*/
 
 const PRO_WHY = "Rubric Check is part of Studyboard Pro: see which rubric criteria your draft misses before you submit.";
-// free plan: one check every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
+// after the free weeks: one free check for each paper, with the student's own AI key (PLAN.runsLeft("rubric", task id), RUN_RULES
+// in 10-plan.js). Writing Studio stays Pro, so on the free plan the check opens in its own sheet (open below), not in the Studio.
 const locked = () => !!(window.SBPRO && SBPRO.locked());
-const left = () => { try { return PLAN.runsLeft("rubric"); } catch (e) { return 0; } };
+const left = id => { try { return PLAN.runsLeft("rubric", id); } catch (e) { return 0; } };
+// a free account can open it for this paper: a free check left for it, or the check it already got (to read again)
+const canFree = id => !locked() || left(id) > 0 || (R.tid === id && !!(R.res || R.busy));
 const LMS_F = ["cv", "bs", "bb", "md", "sg", "gc"];
 const R = {tid: "", view: "form", rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, err: "", busy: false, cut: null, saved: 0, ac: null, el: null};
 // A check that's still running is set aside (not stopped) when you tap away, and comes back when you open Rubric Check again
@@ -114,8 +117,10 @@ const isDoc = f => f && f.kind !== "link" && /^(pdf|docx|txt|md|markdown)$/.test
 const RUB_NAME = /rubric|criteria|marking|grading|scoring|assessment guide/i;
 function taskBtn(t){
   if (!t || inPreview() || !RBC.eligible(t) || !window.SBPRO) return "";
-  return `<button type="button" class="btn ai-btn" data-act="rb-check" data-id="${esc(t.id)}">${AI_ICON}<span class="rb-long">Check Against Rubric</span><span class="rb-short">Rubric Check</span>${locked() && left() > 0 ? "" : locked() || tagPro() ? ' <span class="pro-badge">PRO</span>' : ""}</button>`;
+  return `<button type="button" class="btn ai-btn" data-act="rb-check" data-id="${esc(t.id)}">${AI_ICON}<span class="rb-long">Check Against Rubric</span><span class="rb-short">Rubric Check</span>${locked() && left(t.id) > 0 ? ' <span class="mini rb-free">1 free</span>' : locked() || tagPro() ? ' <span class="pro-badge">PRO</span>' : ""}</button>`;
 }
+// On the free plan, beside Writing Studio's PRO button in a task's sheet: Rubric Check on its own, while this paper has its free check
+const freeBtn = t => t && locked() && RBC.eligible(t) && canFree(t.id) ? taskBtn(t) : "";
 // The rubric a task already has: from the school site, an attached rubric file, or notes that read like one
 async function autoRubric(t){
   for (const f of LMS_F) { const x = t[f] && t[f].rub && RBC.lmsText(t[f].rub); if (x) return {text: x, src: "From the rubric your school site sent with this task."}; }
@@ -137,7 +142,7 @@ async function fileText(file){
 function open(id){
   const t = state.tasks[id]; if (!t) return;
   // a check already done for this task can always be opened again; starting a new one needs a free run (or Pro)
-  if (locked() && left() <= 0 && !(R.tid === id && (R.res || R.busy))) { PLAN.runsGone("rubric", "Rubric Check: see which rubric criteria your draft misses before you submit."); return; }
+  if (!canFree(id)) { PLAN.runsGone("rubric", "Rubric Check: see which rubric criteria your draft misses before you submit."); return; }
   if (sheetResume(KEY(id))) return;
   if (R.tid !== id) { if (R.tid) sheetDrop(KEY(R.tid)); Object.assign(R, {tid: id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, cut: null}); }
   Object.assign(R, {view: own() ? (R.res ? "result" : "form") : "nokey", err: "", busy: false, saved: 0});
@@ -242,7 +247,7 @@ function wire(t){
 async function run(id){
   const t = state.tasks[id]; if (!t || R.busy) return;
   if (!own()) { R.view = "nokey"; draw(); return; }
-  if (locked() && left() <= 0) { PLAN.runsGone("rubric"); return; }
+  if (locked() && left(id) <= 0) { PLAN.runsGone("rubric"); return; }
   if (!R.rubric.trim()) { R.err = "Add the rubric first: paste it, or choose the file."; draw(); return; }
   if (R.draft.trim().split(/\s+/).length < 30) { R.err = R.draft.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or pick a file." : "Add your draft first: paste it, upload it or pick a file."; draw(); return; }
   const cr = crits(), draft = RBC.clip(R.draft, 60000), c = courseOf(t.courseId);
@@ -255,7 +260,7 @@ async function run(id){
     const out = RBC.parse(res && res.data, cr, draft.text);
     if (!out) throw Object.assign(new Error("The AI's answer didn't make sense. Try again."), {code: "bad"});
     Object.assign(R, {res: out, cut: draft, view: "result", saved: 0});
-    if (locked() && PLAN.useRun) PLAN.useRun("rubric");
+    if (locked() && PLAN.useRun) PLAN.useRun("rubric", false, id);
   } catch (e) {
     if ((ac && ac.signal.aborted) || (e && e.code === "cancelled")) return;
     R.err = (e && e.message) || "Couldn't check your draft right now. Try again.";
@@ -281,10 +286,11 @@ function save(id){
 hook("act", (act, el, id) => {
   if (act !== "rb-check") return false;
   if (dlg.open) dlg.close();
-  if (window.SBWRITE) SBWRITE.open(id, "rubric"); else open(id);
+  // the free plan has no Writing Studio: its free check for this paper opens on its own
+  if (window.SBWRITE && !locked()) SBWRITE.open(id, "rubric"); else open(id);
   return true;
 });
-if (window.SBPRO) SBPRO.addFeature({id: "rubric", name: "Rubric Check", free: "—", pro: "Included", where: "In Writing Studio, its Rubric tab: feedback on your paper against the assignment's rubric before you submit", icon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'});
+if (window.SBPRO) SBPRO.addFeature({id: "rubric", name: "Rubric Check", free: "1 for each paper", pro: "Included", where: "In Writing Studio, its Rubric tab: feedback on your paper against the assignment's rubric before you submit", icon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'});
 
 const css = document.createElement("style");
 css.textContent = `
@@ -313,5 +319,5 @@ css.textContent = `
 `;
 document.head.appendChild(css);
 
-window.SBRUBRIC = {taskBtn, open, RBC, state: () => R, tab, tabWire, tabOff};
+window.SBRUBRIC = {taskBtn, freeBtn, canFree, open, RBC, state: () => R, tab, tabWire, tabOff};
 })();
