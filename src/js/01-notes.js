@@ -559,7 +559,8 @@ const NOTE_COLORS = [["yellow","#FFE680"],["pink","#FFB8CC"],["blue","#AED6FF"],
 const NOTE_COLORS_SHOWN = NOTE_COLORS.map((c, i, a) => a[i === 0 ? 2 : i === 2 ? 0 : i]);
 // A note keeps the colour you picked on every theme
 const noteColor = k => /^#[0-9a-f]{6}$/i.test(k || "") ? k : NOTE_COLORS[Math.max(0, NOTE_COLORS.findIndex(c => c[0] === k))][1];
-// Picking any colour (a course's or a note's own colour, beyond the set ones) is part of Studyboard Pro. Colours chosen before stay.
+// Any colour for a course or a note is free on every plan. Beyond the set colours, a concept map's and the companion's clothes' own
+// colours are part of Studyboard Pro (chosen before, they stay).
 const anyColorLocked = () => { try { return typeof PLAN !== "undefined" && !!PLAN && PLAN.paywall() && !PLAN.isPro(); } catch (e) { return false; } };
 const anyColorPro = what => { try { PLAN.openSheet(`Picking any ${what} color is part of Studyboard Pro`); } catch (e) {} };
 // A dark note colour gets light text
@@ -669,9 +670,8 @@ function noteHtml(n){
     ? `<textarea class="note-text" id="noteText" maxlength="8000" aria-label="Note text" placeholder="Write a note…">${esc(n.text)}</textarea>${window.SBPRO && SBPRO.noteExtra ? SBPRO.noteExtra(n) : ""}
        <div class="note-tools">
          <div class="note-colors" role="group" aria-label="Note color">${NOTE_COLORS_SHOWN.map(([k, hex]) => `<button type="button" class="nc ${k === n.color ? "on" : ""}" style="background:${noteColor(k)}" data-act="note-color" data-id="${esc(n.id)}" data-color="${k}" aria-label="${k}"></button>`).join("")}${(() => {
-           const own = /^#[0-9a-f]{6}$/i.test(n.color || ""), cv = own ? n.color : "#FFD6A5", lk = anyColorLocked();
-           return lk ? `<button type="button" class="nc nc-any locked ${own ? "on" : ""}" style="--c:${esc(cv)}" data-act="nc-pro" title="Any color (Pro)" aria-label="Any color, part of Studyboard Pro"><i class="pro-badge">PRO</i></button>`
-             : `<label class="nc nc-any ${own ? "on" : ""}" style="--c:${esc(cv)}" title="Any color"><input type="color" class="nc-pick" data-id="${esc(n.id)}" value="${esc(cv)}" aria-label="Pick any note color"></label>`;
+           const own = /^#[0-9a-f]{6}$/i.test(n.color || ""), cv = own ? n.color : "#FFD6A5";
+           return `<label class="nc nc-any ${own ? "on" : ""}" style="--c:${esc(cv)}" title="Any color"><input type="color" class="nc-pick" data-id="${esc(n.id)}" value="${esc(cv)}" aria-label="Pick any note color"></label>`;
          })()}</div>
          <select class="note-task" data-id="${esc(n.id)}" aria-label="Attach to a task">${noteTaskOpts(n)}</select>
          <select class="note-course" data-id="${esc(n.id)}" aria-label="Course">${`<option value="">No course</option>` + coursesArr().map(x => `<option value="${esc(x.id)}" ${x.id === n.courseId ? "selected" : ""}>${esc(courseLabel(x))}</option>`).join("")}</select>
@@ -1020,11 +1020,10 @@ function noteFreeSpot(rects, view, w, h){
 /*NOTESPOT-END*/
 const NOTE_COLOR_KEY = "studyboard:noteColor";
 if (window.__SB_TEST) window.__sbAnyColor = {course: c => courseForm(c), note: id => { noteEditing = id; render(); }, locked: () => anyColorLocked()};
-// A note's own colour from the colour picker (Pro): saved when the picker closes, like tapping a colour
+// A note's own colour from the colour picker (free on every plan): saved when the picker closes, like tapping a colour
 document.addEventListener("change", e => {
   const pk = e.target; if (!pk || !pk.classList || !pk.classList.contains("nc-pick")) return;
   const n = state.notes[pk.dataset.id]; if (!n || !/^#[0-9a-f]{6}$/i.test(pk.value)) return;
-  if (anyColorLocked()) { anyColorPro("note"); return; }
   const t = $("#noteText");
   applyChanges([{kind: "note", id: n.id, after: Object.assign(clone(n), {color: pk.value.toLowerCase(), text: t ? t.value : n.text})}], "");
 });

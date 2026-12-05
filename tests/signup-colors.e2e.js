@@ -52,12 +52,12 @@ const STD = ["#DC2626", "#9F1239", "#D6386F", "#7A1F6E", "#9A4FD1", "#1E3A8A", "
       await page.evaluate(UID => { localStorage.setItem("studyboard:plan", JSON.stringify({uid: UID, ent: {plan: "free", source: "welcome", trial_until: new Date(Date.now() - 864e5).toISOString()}, at: Date.now()})); localStorage.setItem("sb:onboarded", "1"); }, UID);
       await page.reload(); await page.waitForFunction(() => window.__sbAnyColor && window.__sbApp, null, {timeout: 40000});
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
-      ok(await page.evaluate(() => window.__sbAnyColor.locked()), "after the free weeks, on the free plan, any colour is locked again");
+      ok(await page.evaluate(() => window.__sbAnyColor.locked()), "after the free weeks, on the free plan, the Pro-only colours (concept maps, the companion's clothes) are locked again");
       cs = await courses(page);
       ok(cs[0].color.toLowerCase() === "#ff8800", "the course keeps the colour picked while signing up");
       await page.evaluate(() => { const c = Object.values(window.__sbApp.state.courses)[0]; window.__sbAnyColor.course(c); });
-      await page.waitForSelector(".cc-custom.locked .pro-badge");
-      ok(await page.evaluate(() => document.querySelector("#ccRadio").checked && document.querySelector("#ccPick").disabled), "the course editor shows it as the course's colour, with picking a new one locked (PRO)");
+      await page.waitForSelector(".cc-custom");
+      ok(await page.evaluate(() => document.querySelector("#ccRadio").checked && !document.querySelector("#ccPick").disabled && !document.querySelector(".cc-custom .pro-badge")), "the course editor shows it as the course's colour, and any colour stays free to pick on the free plan");
       ok(await page.evaluate(() => [...document.querySelectorAll('.cc-sw input[name="color"]:not(#ccRadio)')].every(r => !r.disabled)), "the standard colours stay free to pick");
       await page.click('#dlg button[type="submit"], #dlg .sheet-foot .primary'); await page.waitForTimeout(400);
       cs = await courses(page);
