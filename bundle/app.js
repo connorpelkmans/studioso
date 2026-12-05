@@ -88567,7 +88567,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
   /* Chat history, beside the chat on the right (as in the Claude app): New Chat, a search, then Recents, newest first, one line
      each, the open chat marked. On a phone or tablet it slides in from the right, from the Chat History button */
   const H_PLUS = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
-  const H_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>`;
+  // two rounded bars, one above the other: opens the chats sidebar on phones and tablets
+  const H_MENU = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg>`;
   const H_FIND = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`;
   function histItems(){
     const chats = rd();
@@ -88578,7 +88579,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const n = rd().length;
     return `<div class="cpt-side-bd" data-act="cpt-side-x" aria-hidden="true"></div><aside class="cpt-side${T.side ? " open" : ""}" id="cptSide" aria-label="Chat history"><div class="cpt-side-in">
       <div class="cpt-side-top"><button type="button" class="cpt-side-new" data-act="cpt-new">${H_PLUS}<span>New Chat</span></button><button type="button" class="icon-btn sm cpt-side-x" data-act="cpt-side-x" aria-label="Close chat history">${CLOSE}</button></div>
-      ${n > 3 ? `<label class="cpt-side-find">${H_FIND}<input type="search" id="cptFind" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>` : ""}
+      ${n ? `<label class="cpt-side-find">${H_FIND}<input type="search" id="cptFind" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>` : ""}
       <div class="cpt-side-h">Recents</div>
       <div class="cpt-side-list" id="cptSideList">${histItems()}</div>
       ${n ? `<button type="button" class="link-btn cpt-side-clear" data-act="cpt-clear">Delete All Chats</button>` : ""}
@@ -88587,15 +88588,14 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function view(){
     const me = info(), tab = T.tab === "wardrobe" && me ? "wardrobe" : "chat";
     const wc = (SBCOMP.wearColor && SBCOMP.wearColor()) || "#E5604D";
-    const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><span class="cpt3-wip" title="The companion chat is still being improved">Work in Progress</span><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
+    const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><button type="button" class="btn cpt-menubtn" data-act="cpt-side" aria-label="Chats" aria-controls="cptSide" aria-expanded="${!!T.side}" title="Chats">${H_MENU}</button><span class="cpt3-wip" title="The companion chat is still being improved">Work in Progress</span><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
         <div class="cpt3-mini sm-skip" aria-hidden="true">${AI_ICON}<b>${esc(me.name)}</b></div>
         <div class="cpt3-ring">${SBCOMP.tab.faceHtml(104)}</div>
         <div class="cpt-id"><h2>${esc(me.name)}</h2>${me.bio ? `<p class="cpt-bio">${esc(me.bio)}</p>` : ""}</div>`
       : `<div class="cpt-head"><div class="cpt-id"><h2>Companion</h2><p class="mini">Your companion is turned off. Turn it on to chat and to see it beside the Add Task button.</p></div><div class="cpt-hbtn"><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="on"> On</label></div>`;
     const tabs = `<div class="cpt3-tabs" role="tablist" aria-label="Companion">${[["chat", "Chat"]].concat(me ? [["wardrobe", "Wardrobe"]] : []).map(([k, l]) => `<button type="button" role="tab" data-act="cpt-tab" data-id="${k}" aria-selected="${tab === k}">${l}</button>`).join("")}</div>`;
     const pane = tab === "chat" ? chatHtml() : `<section class="cpt3-ward">${SBCOMP.wardrobe()}</section>`;
-    const histBtn = me && tab === "chat" ? `<button type="button" class="icon-btn cpt-histbtn" data-act="cpt-side" aria-label="Chat history" aria-expanded="${!!T.side}" title="Chat history">${H_ICON}</button>` : "";
-    return `<section class="cpt" aria-label="Companion">${head}${tabs}${histBtn}</div><div class="cpt-pane${tab === "chat" ? " cpt-chat" : ""}">${pane}</div></section>`;
+    return `<section class="cpt" aria-label="Companion">${head}${tabs}</div><div class="cpt-pane${tab === "chat" ? " cpt-chat" : ""}">${pane}</div></section>`;
   }
   VIEWS.companion = view;
 
@@ -88657,7 +88657,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   hook("act", (act, el, id) => {
     switch (act) {
       case "cpt-tab": T.tab = id; T.side = false; render(); return true;
-      case "cpt-side": T.side = !T.side; { const sd = $("#cptSide"); if (!sd) { render(); return true; } sd.classList.toggle("open", T.side); document.querySelectorAll('[data-act="cpt-side"]').forEach(b => b.setAttribute("aria-expanded", T.side)); if (T.side) setTimeout(() => { const b = sd.querySelector(".cpt-side-new"); if (b && getComputedStyle(sd).position === "fixed") b.focus(); }, 60); } return true;
+      case "cpt-side": T.side = !T.side; { const sd = $("#cptSide"); if (!sd) { T.tab = "chat"; T.side = true; render(); return true; } sd.classList.toggle("open", T.side); document.querySelectorAll('[data-act="cpt-side"]').forEach(b => b.setAttribute("aria-expanded", T.side)); if (T.side) setTimeout(() => { const b = sd.querySelector(".cpt-side-new"); if (b && getComputedStyle(sd).position === "fixed") b.focus(); }, 60); } return true;
       case "cpt-side-x": T.side = false; { const sd = $("#cptSide"); if (sd) sd.classList.remove("open"); document.querySelectorAll('[data-act="cpt-side"]').forEach(b => b.setAttribute("aria-expanded", "false")); } return true;
       case "cpt-attach": { const f = $("#cptFile"); if (f) f.click(); return true; }
       case "cpt-att-rm": T.att.splice(Number(id), 1); drawAtt(); return true;
@@ -88795,17 +88795,19 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-h:hover .cpt-hmain,.cpt-h:focus-within .cpt-hmain{padding-right:38px}
 @media (hover:none){.cpt-hdel{opacity:.75;pointer-events:auto}.cpt-hmain{padding-right:38px}}
 .cpt-side-clear{align-self:flex-start;margin-top:4px;padding:6px 10px;font-size:.8rem;color:var(--muted)}
-.cpt-head{position:relative}
-.cpt-histbtn{position:absolute;right:12px;bottom:14px;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%;color:var(--ink)}
+/* the chats button in the colour band, round, where Work in Progress shows on a computer */
+.cpt3-band .btn.cpt-menubtn{flex:none;width:38px;min-width:38px;height:38px;padding:0!important;display:grid;place-items:center;border-radius:50%;margin-right:auto}
+.cpt3-band .btn.cpt-menubtn svg{display:block}
 @media (min-width:980px){
   .cpt-pane.cpt-chat{grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:stretch}
   .cpt-side{position:relative;min-height:340px}
   .cpt-side-in{position:absolute;inset:0;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
-  .cpt-histbtn,.cpt-histlink,.cpt-side-x,.cpt-side-bd{display:none!important}
+  .cpt-menubtn,.cpt-histlink,.cpt-side-x,.cpt-side-bd{display:none!important}
 }
 @media (max-width:979px){
   .cpt-main{display:contents}
-  .cpt-side{position:fixed;top:0;right:0;bottom:0;z-index:1000;width:min(86vw,340px);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);background:linear-gradient(var(--surface),var(--surface)),var(--paper,var(--bg,#fff));background-color:var(--bg,#fff);border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(0,0,0,.25);transform:translateX(105%);visibility:hidden;transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s linear .3s}
+  .cpt3-wip{display:none!important}
+  .cpt-side{position:fixed;top:0;left:0;bottom:0;z-index:1000;width:min(86vw,340px);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);background:linear-gradient(var(--surface),var(--surface)),var(--paper,var(--bg,#fff));background-color:var(--bg,#fff);border-right:1px solid var(--line);box-shadow:12px 0 40px rgba(0,0,0,.25);transform:translateX(-105%);visibility:hidden;transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s linear .3s}
   .cpt-side.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.32,.72,0,1)}
   .cpt-side-in{flex:1 1 auto}
   .cpt-side-bd{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .3s ease}

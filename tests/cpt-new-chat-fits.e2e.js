@@ -23,7 +23,7 @@ const CHATS = [{id: "c1", title: "What is mitosis", at: Date.now(), msgs: [{q: "
       const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
       await page.goto(base); await page.waitForFunction(() => window.SBCOMPTAB, null, {timeout: 40000}); await page.waitForTimeout(600);
       await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); SBCOMPTAB.open(); });
-      await page.waitForSelector(".cpt-histbtn"); await page.click(".cpt-histbtn"); await page.waitForTimeout(400);
+      await page.waitForSelector(".cpt-menubtn"); await page.click(".cpt-menubtn"); await page.waitForTimeout(400);
       await page.waitForSelector('[data-act="cpt-open"]'); await page.click('[data-act="cpt-open"]');
       await page.waitForSelector('[data-act="cpt-new"]'); await page.waitForTimeout(700);
       const r = await page.evaluate(() => { const g = document.createRange(); g.selectNodeContents(document.querySelector('[data-act="cpt-new"]')); const b = g.getClientRects(), last = b[b.length - 1], p = document.querySelector(".cpt-priv").getBoundingClientRect(), nav = document.querySelector("nav.tabs").getBoundingClientRect(); return {b: last.bottom, t: last.top, p: p.bottom, nav: nav.top}; });
