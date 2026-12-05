@@ -3003,6 +3003,14 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .ai-n16-pro{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#FFB443 9%,var(--surface));border:1px solid color-mix(in srgb,#FFB443 35%,var(--line))}
 .ai-draft .link-btn{padding:0;min-height:0;line-height:inherit;vertical-align:baseline}
 @media (max-width:480px){.ai-draft{flex-direction:column;gap:6px}}
+/* The "would you miss it?" survey (99-pmf.js) */
+.pmf-q{border:0;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:8px}
+.pmf-q legend{font-weight:700;font-size:1.05rem;line-height:1.35;margin-bottom:8px;padding:0}
+.pmf-opt{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:11px 13px;cursor:pointer;background:var(--surface)}
+.pmf-opt:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.pmf-opt input{margin:0;accent-color:var(--accent)}
+.pmf-call{display:flex;gap:10px;align-items:flex-start;margin:4px 0 10px;line-height:1.4}
+.pmf-call input{margin-top:3px;accent-color:var(--accent)}
 /* ===== module: 05-account.css ===== */
 /* Studyboard account sheets */
 .sb-acct .sb-code{letter-spacing:.35em;font-size:1.25rem;text-align:center;font-variant-numeric:tabular-nums}
