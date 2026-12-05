@@ -1914,7 +1914,7 @@ async function aiDevReadSources(sources, onStatus, signal){
     if (d && /^image\//.test(mime)) {
       if (onStatus) onStatus(`Reading the words in ${s.name || "your picture"} on this device…`);
       const r = await SBOCR.readImage(d, {signal, onProgress: x => onStatus && onStatus(`Reading the words in ${s.name || "your picture"} on this device… ${Math.round(x * 100)}%`)});
-      if (r.text.length < 15 || r.conf < OCR.unreadable) throw devUnreadable(r, "picture");
+      if (r.text.length < 15 || SBOCR.unreadable(r)) throw devUnreadable(r, "picture");
       s.part = {text: `${s.name ? s.name + " (a photo)" : "A photo"}:\n\n${r.text}`}; s.copyText = r.text;
       if (r.conf < OCR.hard) notes.push(`Parts of ${s.name || "your photo"} were hard to read, so check the cards against it.`);
       continue;
@@ -1924,7 +1924,7 @@ async function aiDevReadSources(sources, onStatus, signal){
       const words = pages.reduce((n, p) => n + p.lines.reduce((m, l) => m + SBSECT.words(l.text), 0), 0);
       if (pages.length && words >= pages.length * 25) continue;
       const r = await SBOCR.readPdf(s.pdfBytes, {onStatus, signal, name: s.name});
-      if (r.text.length < 30 || r.conf < OCR.unreadable) throw devUnreadable(r, "file");
+      if (r.text.length < 30 || SBOCR.unreadable(r)) throw devUnreadable(r, "file");
       s.ocrPages = r.pages; s.part = {text: r.text}; s.copyText = r.text;
       if (r.cut) notes.push(`${s.name || "Your PDF"} is long, so only its first ${r.pages.length} of ${r.total} pages were read on this device.`);
       if (r.conf < OCR.hard) notes.push(`Parts of ${s.name || "your scan"} were hard to read, so check the cards against it.`);

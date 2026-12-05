@@ -6213,7 +6213,7 @@ async function aiDevReadSources(sources, onStatus, signal){
     if (d && /^image\//.test(mime)) {
       if (onStatus) onStatus(`Reading the words in ${s.name || "your picture"} on this device…`);
       const r = await SBOCR.readImage(d, {signal, onProgress: x => onStatus && onStatus(`Reading the words in ${s.name || "your picture"} on this device… ${Math.round(x * 100)}%`)});
-      if (r.text.length < 15 || r.conf < OCR.unreadable) throw devUnreadable(r, "picture");
+      if (r.text.length < 15 || SBOCR.unreadable(r)) throw devUnreadable(r, "picture");
       s.part = {text: `${s.name ? s.name + " (a photo)" : "A photo"}:\n\n${r.text}`}; s.copyText = r.text;
       if (r.conf < OCR.hard) notes.push(`Parts of ${s.name || "your photo"} were hard to read, so check the cards against it.`);
       continue;
@@ -6223,7 +6223,7 @@ async function aiDevReadSources(sources, onStatus, signal){
       const words = pages.reduce((n, p) => n + p.lines.reduce((m, l) => m + SBSECT.words(l.text), 0), 0);
       if (pages.length && words >= pages.length * 25) continue;
       const r = await SBOCR.readPdf(s.pdfBytes, {onStatus, signal, name: s.name});
-      if (r.text.length < 30 || r.conf < OCR.unreadable) throw devUnreadable(r, "file");
+      if (r.text.length < 30 || SBOCR.unreadable(r)) throw devUnreadable(r, "file");
       s.ocrPages = r.pages; s.part = {text: r.text}; s.copyText = r.text;
       if (r.cut) notes.push(`${s.name || "Your PDF"} is long, so only its first ${r.pages.length} of ${r.total} pages were read on this device.`);
       if (r.conf < OCR.hard) notes.push(`Parts of ${s.name || "your scan"} were hard to read, so check the cards against it.`);
@@ -7872,14 +7872,14 @@ async function devReadParts(parts, {onStatus, signal, auto}){
       let r;
       try { r = await SBOCR.readPdf(u8, {onStatus, signal}); }
       catch (e) { if (e && (e.code === "aborted" || e.code === "ocr-failed")) throw e; throw Object.assign(aiErr("device-files", `${L} couldn't open this PDF. It may be damaged or locked.`), {detail: String(e && e.message || e)}); }
-      if (r.text.length < 30 || r.conf < OCR.unreadable) throw devUnreadable(r, "file");
+      if (r.text.length < 30 || SBOCR.unreadable(r)) throw devUnreadable(r, "file");
       out.push({text: `${DEV_OCR_SAID} (a scanned PDF${r.conf < OCR.hard ? "; parts were hard to read, so a few words may be wrong" : ""}${r.cut ? `; only its first ${r.pages.length} of ${r.total} pages` : ""}):\n\n${r.text}`});
       continue;
     }
     if (!/^image\//.test(mime)) throw aiErr("device-files", `${L} can't read this kind of file. Studyboard AI Pro or an AI key in Settings, AI Features can.`);
     if (onStatus) onStatus("Reading the words in your picture on this device…");
     const r = await SBOCR.readImage(d, {signal, onProgress: x => onStatus && onStatus(`Reading the words in your picture on this device… ${Math.round(x * 100)}%`)});
-    if (r.text.length >= 15 && r.conf >= OCR.unreadable) { if (onStatus) onStatus(`Read the words in your picture. ${devLabel()} is writing it up now…`); out.push({text: `${DEV_OCR_SAID}${r.conf < OCR.hard ? " (parts were hard to read, so a few words may be wrong)" : ""}:\n\n${r.text}`}); continue; }
+    if (r.text.length >= 15 && !SBOCR.unreadable(r)) { if (onStatus) onStatus(`Read the words in your picture. ${devLabel()} is writing it up now…`); out.push({text: `${DEV_OCR_SAID}${r.conf < OCR.hard ? " (parts were hard to read, so a few words may be wrong)" : ""}:\n\n${r.text}`}); continue; }
     // no readable words: the model looks at the picture itself if it can (a diagram), else the student is told
     if (DEVAI.images && r.text.length < 15) { out.push(p); continue; }
     throw devUnreadable(r, "picture");
@@ -8969,7 +8969,7 @@ hook("act", (act, el) => {
    paragraphs here, and taller lines stay on their own, so a scanned page's headings still split notes into sections.
    API: SBOCR.readImage({data, mime_type} | Blob | canvas, opts), SBOCR.readPdf(bytes, opts), SBOCR.textOf(lines), SBOCR.supported() ===== */
 const OCR_DIR = "vendor/tesseract-7.0.0/";
-const OCR = {maxPages: 40, pagePx: 2000, minSide: 1400, maxSide: 2600, idleMs: 90000, junk: 40, hard: 60, unreadable: 35};
+const OCR = {maxPages: 40, pagePx: 2000, minSide: 1400, maxSide: 2600, idleMs: 90000, junk: 40, hard: 60, unreadable: 35, unreadableApple: 30};
 const SBOCR = (() => {
   const abs = p => new URL(p, location.href).href;
   const native = () => { try { const N = typeof devNative === "function" ? devNative() : null; return N && typeof N.recognizeText === "function" ? N : null; } catch (e) { return null; } };
@@ -9029,8 +9029,11 @@ const SBOCR = (() => {
       return {engine: "tesseract", lines: out};
     } finally { report = null; cv.width = cv.height = 0; rest(); }
   }
-  // Leave out what isn't text: very unsure lines that are mostly symbols (smudges, lines of a diagram, page edges)
-  const real = l => { const t = l.text.trim(); if (!t) return false; const al = (t.match(/[\p{L}\p{N}]/gu) || []).length / t.length;
+  // Leave out what isn't text: very unsure lines that are mostly symbols (smudges, lines of a diagram, page edges). Spaces don't
+  // count, and maths signs count as text, so "x² + y² + z² = 2" is a line of text, not a smudge
+  const MATH = /[+\-−–=×÷*/^()[\]{}<>≤≥≈≠√π∑∫∞%°.,:;!?]/u;
+  const real = l => { const t = l.text.trim(); if (!t) return false; const ch = [...t.replace(/\s+/g, "")];
+    const al = ch.filter(c => /[\p{L}\p{N}]/u.test(c) || MATH.test(c)).length / (ch.length || 1);
     return !(l.conf < 25 || (l.conf < OCR.junk && (al < 0.6 || t.length < 4)) || al < 0.3); };
   const median = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
   // Lines back into paragraphs, each with its height (the tallest line in it): a new paragraph at a gap or a heading (a line clearly
@@ -9054,6 +9057,9 @@ const SBOCR = (() => {
     const r = await lines(src, opts); stop(opts.signal);
     return {text: textOf(r.lines), conf: confOf(r.lines), engine: r.engine, lines: r.lines.filter(real)};
   }
+  // Too unsure to use. Apple's Vision gives only a few coarse confidences, and 0.3 for much that it reads correctly but that isn't
+  // dictionary words (an equation, a code, a name), so its bar sits at that; Tesseract's is finer
+  const unreadable = r => !r || r.conf < (r.engine === "apple" ? OCR.unreadableApple : OCR.unreadable);
   // A scanned PDF, page by page: each page drawn on the device and read. Returns pages shaped like aiPdfPages' ({n, lines: [{text,
   // size}]}), so the sections work the same way as for a PDF with real text
   async function readPdf(u8, opts){
@@ -9073,13 +9079,14 @@ const SBOCR = (() => {
       pages.push({n: i, lines: paras(r.lines).map(p => ({text: p.text, size: p.h})), conf: r.conf});
     }
     try { doc.destroy && doc.destroy(); } catch (e) {}
+    const engine = native() ? "apple" : "tesseract";
     const text = pages.map(p => p.lines.map(l => l.text).join("\n\n")).join("\n\n"), all = pages.filter(p => p.lines.length);
-    return {pages, text, conf: all.length ? Math.round(all.reduce((a, p) => a + p.conf, 0) / all.length) : 0, cut: total > n, total};
+    return {engine, pages, text, conf: all.length ? Math.round(all.reduce((a, p) => a + p.conf, 0) / all.length) : 0, cut: total > n, total};
   }
   // Started when a screen that reads pictures opens, so the reader is ready by the time the student presses the button (the first
   // start loads its engine and English data). Apple's reader needs no start. It closes again after a while idle, as usual
   function warm(){ try { if (devNative && devNative() && DEVAI.kind === "apple") return; tessWorker().then(rest, () => {}); } catch (e) {} }
-  return {supported, readImage, readPdf, textOf, paras, confOf, OCR, warm};
+  return {supported, readImage, readPdf, textOf, paras, confOf, unreadable, OCR, warm};
 })();
 if (window.__SB_TEST) window.SBOCR = SBOCR;
 /* ===== module: 01-phone-cam.js: photos from your phone on a computer (a QR code and the photo relay), for Scan to PDF and Photo to Note ===== */
