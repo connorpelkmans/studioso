@@ -1698,6 +1698,17 @@ nav.tabs [data-tab="flashcards"]{position:relative}
 /* cards-due count: a small pill tucked on the icon's corner, ringed in the sidebar colour */
 .fc-navdue{position:absolute;top:4px;left:50%;margin-left:3px;min-width:17px;height:17px;box-sizing:border-box;border-radius:999px;background:linear-gradient(180deg,color-mix(in srgb,var(--late) 82%,#fff),var(--late));color:#fff;font:700 .62rem/17px var(--display);letter-spacing:-.01em;font-variant-numeric:tabular-nums;text-align:center;padding:0 5px;pointer-events:none;box-shadow:0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)}
 @media (max-width:979px){.fc-navdue{top:2px;box-shadow:0 0 0 2px var(--surface),0 2px 5px rgba(0,0,0,.2)}}
+/* The Groups count looks like the Review count: the same red, and the same outline in the colour behind it, so it cuts into
+   the icon; on the open tab the outline takes that tab's highlight colour */
+nav.tabs .nav-groups .grp-dot{background:linear-gradient(180deg,color-mix(in srgb,var(--late) 82%,#fff),var(--late));box-shadow:0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)}
+@media (min-width:980px){nav.tabs .in button[aria-current="page"] :is(.fc-navdue,.grp-dot){box-shadow:0 0 0 2px var(--spine-hi),0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)}}
+/* on a phone or tablet the tab bar is dark too, so every count cuts into its icon in the bar's colour (it was a light ring) */
+@media (max-width:979px){
+  nav.tabs .in :is(.fc-navdue,.grp-dot){box-shadow:0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)!important}
+  nav.tabs .in button[aria-current="page"] :is(.fc-navdue,.grp-dot){box-shadow:0 0 0 2px var(--spine-hi),0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)!important}
+}
+@media (max-width:639px){nav.tabs .in :is(.fc-navdue,.grp-dot){box-shadow:0 0 0 1.5px var(--spine,#0E2A56),0 1px 3px rgba(0,0,0,.2)!important}
+  nav.tabs .in button[aria-current="page"] :is(.fc-navdue,.grp-dot){box-shadow:0 0 0 1.5px var(--spine-hi),0 0 0 1.5px var(--spine,#0E2A56),0 1px 3px rgba(0,0,0,.2)!important}}
 .aiq-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .ai-callout .aiq-btns{flex:none}
 .aiq-list li.is-case{border-left-color:var(--tomato)}
