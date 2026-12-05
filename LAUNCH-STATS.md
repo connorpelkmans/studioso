@@ -23,6 +23,8 @@ All of this lives in `supabase-launch.sql` (the database) and `src/js/99-launch.
 | Coming back (1, 7, 30 days) | Of each day's new accounts, how many were active again 1, 7 and 30 days later |
 | Decks studied, quizzes taken | Decks with a card reviewed that day; quizzes finished that day |
 | Joined a group or added a deck, joined from an invite | Group joins, shared decks added, new accounts from an invite link |
+| Getting set up | Of each day's new accounts, how many were **set up**: within 24 hours, at least one course and three real deadlines (tasks with a due date that aren't Study sessions). Then, 7 and 30 days later, how many of the set-up accounts came back, against the others. This is the activation measure in POSITIONING.md: the goal is a higher set-up share, and set-up accounts coming back more often. Earlier days' set-up counts were filled in from saved data when this was added; the 7- and 30-day split starts from then. |
+| Would they miss it? | The answers to "How would you feel if you could no longer use Studyboard?" (asked once in the app; see below), what people named as the main benefit and what would make it better, and the emails of those who agreed to a 15-minute call. |
 
 Days are UTC. Each night at 00:20 the job saves yesterday's totals and deletes the "active today" notes. The stats are totals only, and nothing is kept per person.
 
@@ -98,3 +100,12 @@ When you release, add an entry for the new version at the top of `NOTES` in `src
   - the stats page refuses anyone not on the list;
   - the nightly job deletes the activity notes;
   - Delete My Account removes everything.
+
+## The "would you miss it?" survey
+
+Sean Ellis's product-market-fit question, asked once per account in the app (`src/js/99-pmf.js`), only of signed-in accounts at least 14 days old that have used Studyboard on 3 or more days. Answers go to `studyboard_pmf_responses` through `studyboard_pmf_submit` (one per account; the first answer stands). Students can't read anyone's answers; the stats page shows them to the stats viewers only. Deleting an account deletes its answer.
+
+How to read it: the common bar is **40% "Very disappointed"**, and it means little under about 40 answers. While there are fewer, use the "Happy to Talk" list for 15-minute calls instead: ask what they use it for, what they did before, and what the main benefit is. Use their words in the website and store copy.
+
+Testing the SQL: `PGHOST=… PGPORT=… PGUSER=… node tests/launch-setup.test.js` runs `supabase-launch.sql` on a throwaway database of a local Postgres (it skips when `PGHOST` isn't set).
+

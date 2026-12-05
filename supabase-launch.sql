@@ -276,6 +276,30 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
+-- Set up = within 24 hours of making the account, at least one course and at least three real deadlines (tasks with a due date
+-- that aren't Study sessions). The activation measure in POSITIONING.md; counted in totals only (studyboard_stats_setup).
+create or replace function public.studyboard_set_up(p_uid uuid, p_since timestamptz) returns boolean
+language sql stable security definer set search_path = '' as $$
+  with lim as (select (extract(epoch from p_since + interval '24 hours') * 1000)::bigint ms)
+  select exists (select 1 from public.items c, lim where c.user_id = p_uid and c.kind = 'course'
+                   and (c.data ->> 'created') ~ '^\d{10,14}$' and (c.data ->> 'created')::bigint < lim.ms)
+     and (select count(*) from (select 1 from public.items t, lim where t.user_id = p_uid and t.kind = 'task'
+            and nullif(t.data ->> 'due', '') is not null and coalesce(t.data ->> 'type', '') <> 'Study'
+            and (t.data ->> 'created') ~ '^\d{10,14}$' and (t.data ->> 'created')::bigint < lim.ms limit 3) x) >= 3
+$$;
+revoke all on function public.studyboard_set_up(uuid, timestamptz) from public, anon, authenticated;
+-- Per day of new accounts: how many there were, how many got set up, and how many of each group were back 7 and 30 days later
+create table if not exists public.studyboard_stats_setup (
+  cohort date primary key,
+  signups int not null default 0,
+  set_up int not null default 0,
+  d7_set_up int, d7_other int,
+  d30_set_up int, d30_other int,
+  computed_at timestamptz not null default now()
+);
+alter table public.studyboard_stats_setup enable row level security;
+revoke all on public.studyboard_stats_setup from public, anon, authenticated;
+
 -- The counts for one day (UTC). Active = the app checked in signed in, or the account saved something that day.
 create or replace function public.studyboard_stats_for(d date) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -310,7 +334,16 @@ language sql stable security definer set search_path = '' as $$
     'invite_joins', (select count(*) from public.studyboard_referrals f, lo where f.created_at >= lo.t0 and f.created_at < lo.t1),
     'cohorts', coalesce((select jsonb_object_agg(cohort, n) from (
         select u.created_at::date cohort, count(*) n from act join auth.users u on u.id = act.user_id
-        where u.created_at::date between d - 60 and d group by 1) x), '{}'::jsonb)
+        where u.created_at::date between d - 60 and d group by 1) x), '{}'::jsonb),
+    -- Getting set up (studyboard_set_up, above): of the accounts made the day before (each has had a full 24 hours by the end of d), how many
+    -- were set up; of those made 7 and 30 days before, how many of the set-up ones and of the others were active on d
+    'setup', jsonb_build_object(
+      'd1', (select jsonb_build_object('cohort', d - 1, 'signups', count(*), 'set_up', count(*) filter (where public.studyboard_set_up(u.id, u.created_at)))
+             from auth.users u where u.created_at::date = d - 1),
+      'd7', (select jsonb_build_object('cohort', d - 7, 'set_up', count(*) filter (where s), 'other', count(*) filter (where not s))
+             from (select public.studyboard_set_up(u.id, u.created_at) s from act join auth.users u on u.id = act.user_id where u.created_at::date = d - 7) x),
+      'd30', (select jsonb_build_object('cohort', d - 30, 'set_up', count(*) filter (where s), 'other', count(*) filter (where not s))
+              from (select public.studyboard_set_up(u.id, u.created_at) s from act join auth.users u on u.id = act.user_id where u.created_at::date = d - 30) x))
   )
 $$;
 revoke all on function public.studyboard_stats_for(date) from public, anon, authenticated;
@@ -332,9 +365,18 @@ begin
   insert into public.studyboard_stats_cohorts as c (day, cohort, active)
     select p_day, k::date, v::int from jsonb_each_text(s -> 'cohorts') e(k, v)
   on conflict (day, cohort) do update set active = greatest(c.active, excluded.active);
+  insert into public.studyboard_stats_setup as t (cohort, signups, set_up)
+    values ((s #>> '{setup,d1,cohort}')::date, (s #>> '{setup,d1,signups}')::int, (s #>> '{setup,d1,set_up}')::int)
+  on conflict (cohort) do update set signups = excluded.signups, set_up = greatest(t.set_up, excluded.set_up), computed_at = now();
+  insert into public.studyboard_stats_setup as t (cohort, d7_set_up, d7_other)
+    values ((s #>> '{setup,d7,cohort}')::date, (s #>> '{setup,d7,set_up}')::int, (s #>> '{setup,d7,other}')::int)
+  on conflict (cohort) do update set d7_set_up = greatest(coalesce(t.d7_set_up, 0), excluded.d7_set_up), d7_other = greatest(coalesce(t.d7_other, 0), excluded.d7_other), computed_at = now();
+  insert into public.studyboard_stats_setup as t (cohort, d30_set_up, d30_other)
+    values ((s #>> '{setup,d30,cohort}')::date, (s #>> '{setup,d30,set_up}')::int, (s #>> '{setup,d30,other}')::int)
+  on conflict (cohort) do update set d30_set_up = greatest(coalesce(t.d30_set_up, 0), excluded.d30_set_up), d30_other = greatest(coalesce(t.d30_other, 0), excluded.d30_other), computed_at = now();
   delete from public.studyboard_active_days where day <= p_day;
   delete from public.studyboard_daily_checkins where day < current_date - 400;
-  return s - 'cohorts';
+  return s - 'cohorts' - 'setup';
 end $$;
 revoke all on function public.studyboard_stats_save(date) from public, anon, authenticated;
 create or replace function public.studyboard_stats_snapshot(p_day date default current_date - 1) returns jsonb
@@ -344,6 +386,68 @@ begin
   return public.studyboard_stats_save(p_day);
 end $$;
 revoke all on function public.studyboard_stats_snapshot(date) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------------------------------------------------------
+-- 4. "How would you feel if you could no longer use Studyboard?" (the Sean Ellis product-market-fit question)
+-- ---------------------------------------------------------------------------------------------------------------------------
+-- Asked once in the app, only of accounts at least 14 days old that have been active on 3 or more days (src/js/99-pmf.js).
+-- One answer per account. The stats page shows the totals, the benefits people named, and the emails of those who said yes
+-- to a short call (that's what they agreed to). Deleting the account deletes the answer.
+create table if not exists public.studyboard_pmf_responses (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  answer text not null check (answer in ('very', 'somewhat', 'not', 'na')),
+  benefit text check (char_length(benefit) <= 500),
+  missing text check (char_length(missing) <= 500),
+  call_ok boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.studyboard_pmf_responses enable row level security;   -- no policies: only the functions below
+revoke all on public.studyboard_pmf_responses from public, anon, authenticated;
+
+create or replace function public.studyboard_pmf_submit(p_answer text, p_benefit text default null, p_missing text default null, p_call boolean default false) returns text
+language plpgsql volatile security definer set search_path = '' as $$
+declare me uuid := auth.uid(); made timestamptz;
+begin
+  if me is null then return 'signed_out'; end if;
+  if p_answer is null or p_answer not in ('very', 'somewhat', 'not', 'na') then return 'bad_answer'; end if;
+  select u.created_at into made from auth.users u where u.id = me;
+  if made is null or made > now() - interval '14 days' then return 'too_new'; end if;
+  insert into public.studyboard_pmf_responses (user_id, answer, benefit, missing, call_ok)
+  values (me, p_answer, nullif(left(btrim(coalesce(p_benefit, '')), 500), ''), nullif(left(btrim(coalesce(p_missing, '')), 500), ''), coalesce(p_call, false))
+  on conflict (user_id) do nothing;
+  return 'ok';
+end $$;
+revoke all on function public.studyboard_pmf_submit(text, text, text, boolean) from public, anon;
+grant execute on function public.studyboard_pmf_submit(text, text, text, boolean) to authenticated;
+-- Whether this account has answered (so the app never asks twice, even on another device)
+create or replace function public.studyboard_pmf_done() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.studyboard_pmf_responses r where r.user_id = auth.uid())
+$$;
+revoke all on function public.studyboard_pmf_done() from public, anon;
+grant execute on function public.studyboard_pmf_done() to authenticated;
+-- For the stats page only (called inside studyboard_launch_stats, which checks the viewer)
+create or replace function public.studyboard_pmf_results() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'answers', (select count(*) from public.studyboard_pmf_responses where answer <> 'na'),
+    'very', (select count(*) from public.studyboard_pmf_responses where answer = 'very'),
+    'somewhat', (select count(*) from public.studyboard_pmf_responses where answer = 'somewhat'),
+    'not', (select count(*) from public.studyboard_pmf_responses where answer = 'not'),
+    'na', (select count(*) from public.studyboard_pmf_responses where answer = 'na'),
+    'benefits', coalesce((select jsonb_agg(jsonb_build_object('answer', r.answer, 'benefit', r.benefit, 'missing', r.missing, 'day', r.created_at::date) order by r.created_at desc)
+                          from public.studyboard_pmf_responses r where r.benefit is not null or r.missing is not null), '[]'::jsonb),
+    'calls', coalesce((select jsonb_agg(jsonb_build_object('email', u.email, 'answer', r.answer, 'day', r.created_at::date) order by r.created_at desc)
+                       from public.studyboard_pmf_responses r join auth.users u on u.id = r.user_id where r.call_ok), '[]'::jsonb))
+$$;
+revoke all on function public.studyboard_pmf_results() from public, anon, authenticated;
+
+-- Earlier days' new accounts: how many got set up can still be worked out from what they saved (coming back 7 and 30 days later
+-- can't: the daily "was active" notes are deleted each night). Fills in only days not saved yet, so it can be run again.
+insert into public.studyboard_stats_setup (cohort, signups, set_up)
+  select u.created_at::date, count(*), count(*) filter (where public.studyboard_set_up(u.id, u.created_at))
+  from auth.users u where u.created_at::date < current_date - 1 and u.created_at::date >= current_date - 400 group by 1
+on conflict (cohort) do nothing;
 
 -- Who may open the stats page (website/stats/): the emails in studyboard_config 'stats_viewers'.
 --   insert into public.studyboard_config (key, value) values ('stats_viewers', '["you@example.com"]')
@@ -367,6 +471,8 @@ begin
     'days', coalesce((select jsonb_agg(to_jsonb(s) - 'computed_at' order by s.day) from public.studyboard_stats_daily s where s.day >= current_date - n), '[]'::jsonb),
     'cohorts', coalesce((select jsonb_agg(jsonb_build_object('day', x.day, 'cohort', x.cohort, 'active', x.active)) from public.studyboard_stats_cohorts x
                           where x.cohort >= current_date - n and x.day - x.cohort in (1, 7, 30)), '[]'::jsonb),
+    'setup', coalesce((select jsonb_agg(to_jsonb(x) - 'computed_at' order by x.cohort) from public.studyboard_stats_setup x where x.cohort >= current_date - n), '[]'::jsonb),
+    'survey', public.studyboard_pmf_results(),
     'totals', jsonb_build_object('accounts', (select count(*) from auth.users), 'invite_rewards', (select count(*) from public.studyboard_ref_rewards)),
     'versions', (select value from public.app_flags where key = 'version_policy'));
 end $$;
