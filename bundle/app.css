@@ -9172,7 +9172,8 @@ body.sorting,body.sorting *{cursor:grabbing!important;user-select:none!important
 .sheet.shop .sheet-head.shop-band{position:relative;display:block;padding:16px 64px 16px 20px!important;background:linear-gradient(135deg,color-mix(in srgb,var(--accent-band,var(--accent)) 86%,#000),var(--accent-band,var(--accent)))!important;color:#fff;border-bottom:0!important}
 .shop-band h2{color:#fff!important;margin:0;font:800 1.35rem var(--display)!important}
 .shop-band .shop-sub{margin:3px 0 0;font-size:.84rem;opacity:.92;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.shop-band > .icon-btn{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.5)!important;color:#fff!important}
+.shop-band > .icon-btn{position:absolute;right:14px;top:0;bottom:0;margin:auto 0;transform:none;background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.5)!important;color:#fff!important}
+/* centred with margins, not a half-pixel transform: Safari on iPhone drew the X twice, a stale copy beside the real one */
 .shop-wrap{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:0;flex:1}
 .shop-wrap > .sheet-body{min-height:0;overflow:auto}
 .shop-rail{display:grid;gap:4px;align-content:start;padding:14px 12px;border-right:1px solid var(--line);background:color-mix(in srgb,var(--soft) 40%,var(--surface));overflow:auto}
