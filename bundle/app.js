@@ -79377,16 +79377,90 @@ var COMP_ACC_MORE = K => {
   }
   // The first time it's out each local day (or right after signing in), it says hello by name
   const HELLO_KEY = "studyboard:comp:helloDay";
+  /* The daily hello: "Happy Monday, Sam!" (a few ways for each day of the week), and on a holiday its own greeting instead
+     ("Merry Christmas, Sam!"). Holidays: fixed dates, Easter and the moving ones by year (2026 to 2030); July 4th and Thanksgiving
+     by the home country (SBSCHOOL.country(): the United States or Canada), the rest for everyone. Without a name, the same
+     lines without it. hello(iso) gives the lines for a date (for tests and previews). */
+  const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const DAY_LINES = {
+    0: ["Happy Sunday, {n}! A calm day to get ready for the week.", "Happy Sunday, {n}! Rest counts too."],
+    1: ["Happy Monday, {n}! Fresh week, fresh start.", "Happy Monday, {n}! Let's ease into the week together."],
+    2: ["Happy Tuesday, {n}! Monday's done. We've got this.", "Happy Tuesday, {n}! Let's keep it rolling."],
+    3: ["Happy Wednesday, {n}! Halfway through the week!", "Happy hump day, {n}!"],
+    4: ["Happy Thursday, {n}! The weekend's in sight.", "Happy Thursday, {n}! Almost there."],
+    5: ["Happy Friday, {n}! You made it!", "Happy Friday, {n}! Weekend's nearly here."],
+    6: ["Happy Saturday, {n}! Something light today?", "Happy Saturday, {n}! A little study, a lot of rest."]
+  };
+  const DAY_ANY = ["Happy {d}, {n}!", "Hey {n}, happy {d}!", "Happy {d}, {n}! Glad you're here.", "Happy {d}, {n}! Let's make it a good one."];
+  // moving holidays by year: Lunar New Year, Ramadan's first day, Eid al-Fitr, Holi, Mid-Autumn, Diwali and Hanukkah's first day
+  const MOVING = {
+    lunar: {2026: "02-17", 2027: "02-06", 2028: "01-26", 2029: "02-13", 2030: "02-03"},
+    ramadan: {2026: "02-18", 2027: "02-08", 2028: "01-28", 2029: "01-16", 2030: "01-05"},
+    eid: {2026: "03-20", 2027: "03-10", 2028: "02-27", 2029: "02-15", 2030: "02-05"},
+    holi: {2026: "03-04", 2027: "03-22", 2028: "03-11", 2029: "03-01", 2030: "03-20"},
+    midautumn: {2026: "09-25", 2027: "09-15", 2028: "10-03", 2029: "09-22", 2030: "09-12"},
+    diwali: {2026: "11-08", 2027: "10-29", 2028: "10-17", 2029: "11-05", 2030: "10-26"},
+    hanukkah: {2026: "12-05", 2027: "12-25", 2028: "12-13", 2029: "12-02", 2030: "12-21"}
+  };
+  const HOL_LINES = {
+    newyear: ["Happy New Year, {n}!", "Happy New Year, {n}! Here's to a great one.", "Happy New Year, {n}! New year, fresh pages."],
+    nye: ["Happy New Year's Eve, {n}!", "Happy New Year's Eve, {n}! Almost a fresh start.", "Last day of the year, {n}! Happy New Year's Eve!"],
+    lunar: ["Happy Lunar New Year, {n}!", "Happy Lunar New Year, {n}! Wishing you luck all year.", "Happy Lunar New Year, {n}! A lucky year to you."],
+    valentines: ["Happy Valentine's Day, {n}!", "Happy Valentine's Day, {n}! You're my favorite study buddy.", "Happy Valentine's Day, {n}! Sending you a heart."],
+    ramadan: ["Ramadan Mubarak, {n}!", "Ramadan Mubarak, {n}! Wishing you a peaceful month."],
+    eid: ["Eid Mubarak, {n}!", "Eid Mubarak, {n}! Wishing you a joyful Eid.", "Eid Mubarak, {n}! Enjoy the celebrations."],
+    holi: ["Happy Holi, {n}!", "Happy Holi, {n}! A colorful day to you.", "Happy Holi, {n}! Have a bright one."],
+    stpatricks: ["Happy St. Patrick's Day, {n}!", "Happy St. Patrick's Day, {n}! Feeling lucky?", "Happy St. Paddy's Day, {n}!"],
+    easter: ["Happy Easter, {n}!", "Happy Easter, {n}! Hope it's a sweet one.", "Happy Easter, {n}! Enjoy the day."],
+    canada: ["Happy Canada Day, {n}!", "Happy Canada Day, {n}! Enjoy the fireworks.", "Happy Canada Day, {n}! Have a great one."],
+    july4: ["Happy Fourth of July, {n}!", "Happy 4th, {n}! Enjoy the fireworks.", "Happy Independence Day, {n}!"],
+    midautumn: ["Happy Mid-Autumn Festival, {n}!", "Happy Mid-Autumn Festival, {n}! Enjoy the mooncakes.", "Happy Moon Festival, {n}!"],
+    halloween: ["Happy Halloween, {n}!", "Boo! Happy Halloween, {n}!", "Happy Halloween, {n}! A spooky study session?"],
+    muertos: ["Feliz Día de Muertos, {n}!", "Feliz Día de Muertos, {n}. Remembering with love today."],
+    diwali: ["Happy Diwali, {n}!", "Happy Diwali, {n}! Wishing you a bright one.", "Happy Diwali, {n}! Light and joy to you."],
+    thanksgiving: ["Happy Thanksgiving, {n}!", "Happy Thanksgiving, {n}! I'm thankful for you.", "Happy Thanksgiving, {n}! Enjoy the feast."],
+    hanukkah: ["Happy Hanukkah, {n}!", "Chag sameach, {n}! Happy Hanukkah!", "Happy Hanukkah, {n}! Wishing you a bright night."],
+    xmaseve: ["Merry Christmas Eve, {n}!", "Merry Christmas Eve, {n}! Almost here!", "Merry Christmas Eve, {n}! Cozy night ahead."],
+    xmas: ["Merry Christmas, {n}!", "Merry Christmas, {n}! I hope it's a cozy one.", "Merry Christmas, {n}! Rest is the best present today."]
+  };
+  // the holiday on a date (YYYY-MM-DD), or "": one a day (Christmas before Hanukkah on the day they share)
+  function holidayOn(iso){
+    const y = +iso.slice(0, 4), m = iso.slice(5), cc = (() => { try { return window.SBSCHOOL ? SBSCHOOL.country() : ""; } catch (e) { return ""; } })();
+    const days = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5);
+    const on = (k, len) => { const d = MOVING[k][y]; if (!d) return false; const n = days(y + "-" + d, iso); return n >= 0 && n < (len || 1); };
+    const easter = (() => { try { return window.SBSCHOOL && SBSCHOOL.easter ? SBSCHOOL.easter(y) : ""; } catch (e) { return ""; } })();
+    const nthDay = (mo, wd, n) => { const f = new Date(Date.UTC(y, mo - 1, 1)), d = 1 + (wd - f.getUTCDay() + 7) % 7 + (n - 1) * 7; return String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0"); };
+    if (m === "12-25") return "xmas";
+    if (m === "01-01") return "newyear";
+    if (m === "12-31") return "nye";
+    if (m === "12-24") return "xmaseve";
+    if (m === "02-14") return "valentines";
+    if (m === "03-17") return "stpatricks";
+    if (m === "10-31") return "halloween";
+    if (m === "11-02") return "muertos";
+    if (cc === "US" && m === "07-04") return "july4";
+    if (cc === "CA" && m === "07-01") return "canada";
+    if ((cc === "US" && m === nthDay(11, 4, 4)) || (cc === "CA" && m === nthDay(10, 1, 2))) return "thanksgiving";
+    if (easter === iso) return "easter";
+    for (const k of ["lunar", "eid", "holi", "midautumn", "diwali", "ramadan"]) if (on(k)) return k;
+    if (on("hanukkah", 8)) return "hanukkah";
+    return "";
+  }
+  // the lines for a date: the holiday's, else that day of the week's (its own ways and the ones every day has)
+  function hello(iso, n){
+    const h = holidayOn(iso), d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10))).getUTCDay();
+    const pool = h ? HOL_LINES[h] : DAY_LINES[d].concat(DAY_ANY);
+    // without a name: the same line with ", {n}" (or " {n}") taken out
+    return {holiday: h, lines: pool.map(l => l.replace(/\{d\}/g, DAYS[d]).replace(/\{n\}/g, n || "\u0000").replace(/,? ?\u0000/g, "").replace(/^Hey, /, "Hey, ").replace(/\s+([!.?])/g, "$1"))};
+  }
   function dailyHello(){
     try {
       if (!talkOn() || !act || !cur || !box || box.hidden || document.hidden || mood !== "idle") return;
       if (window.SBESS && !SBESS.shows("companion-lines")) return;
-      const t = todayISO(), n = userName(); if (!n || localStorage.getItem(HELLO_KEY) === t) return;
+      const t = todayISO(), n = userName(); if (localStorage.getItem(HELLO_KEY) === t) return;
       localStorage.setItem(HELLO_KEY, t);
-      const h = new Date().getHours();
-      const pool = h >= 22 || h < 5 ? [`Still up, ${n}? Let's keep it gentle tonight.`, `Hi ${n}. A little night study?`]
-        : h < 11 ? [`Good morning, ${n}!`, `Morning, ${n}! Ready for today?`] : h < 17 ? [`Good afternoon, ${n}!`, `Hi ${n}! Good to see you.`] : [`Good evening, ${n}!`, `Hi ${n}! How was your day?`];
-      say(pick(pool), {again: true, name: false});
+      const g = hello(t, n);
+      say(pick(g.lines), {again: true, name: false, cheer: !!g.holiday});
     } catch (e) {}
   }
   function say(text, opts){
@@ -81533,6 +81607,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     reveal: id => { const a = ACC.find(x => x.id === id); if (a && !revealQ.some(x => x.id === a.id)) { revealQ.push(a); revealSoon(); } return !!a; },
     tap: () => react(), cheer: k => { lastCheer = 0; cheer(k || "task"); }, greet: () => { try { sessionStorage.removeItem(GREET_KEY); } catch (e) {} greet(); },
     say: (t, o) => say(t, Object.assign({again: true}, o)),
+    // the daily hello's lines for a date ("Happy Monday, Sam!", or a holiday's), and saying it now as if it were a new day
+    hello: (iso, n) => hello(iso || todayISO(), n === undefined ? userName() : n), helloNow: () => { try { localStorage.removeItem(HELLO_KEY); } catch (e) {} dailyHello(); },
     // A trip to a corner or any point (clamped into the allowed range), in a chosen style
     trip: (x, y, style) => {
       if (!box || !cur) return false;
@@ -128844,7 +128920,8 @@ function reviewHtml(){
   const card = t => {
     const w = wsOf(t), c = courseOf(t.courseId), ck = w.chk && w.draft && w.chk.h === w.draft.h ? w.chk : null, open = `data-act="ws-open" data-id="${esc(t.id)}"`;
     const line = hasData(t) ? [plural(w.src.length, "source"), plural(w.q.length, "quote"), !w.draft ? "no draft yet" : !ck ? "not checked yet" : ck.err ? `last check: ${ck.err} to fix` : "last check: all good"].join(" · ") : "Not started in Writing Studio";
-    const badge = pro ? ["pro", "Pro"] : !hasData(t) ? ["new", "Not Started"] : !w.draft ? ["none", "No Draft Yet"] : !ck ? ["wait", "Not Checked"] : ck.err ? ["bad", `${ck.err} to Fix`] : ck.warn ? ["warn", `${ck.warn} to Look At`] : ["good", "All Good ✓"];
+    // the free plan: this term's free paper shows as it does on Pro; others say "1 Free" while it's unused, else Pro
+    const badge = pro && lockedFor(t.id) ? (freeLeft() > 0 ? ["good", "1 Free"] : ["pro", "Pro"]) : !hasData(t) ? ["new", "Not Started"] : !w.draft ? ["none", "No Draft Yet"] : !ck ? ["wait", "Not Checked"] : ck.err ? ["bad", `${ck.err} to Fix`] : ck.warn ? ["warn", `${ck.warn} to Look At`] : ["good", "All Good ✓"];
     const PP = w.draft ? paperParts(w.draft.t) : null;
     const snip = PP ? esc(cut(PP.body, 340)).replace(/\([^()]{2,70}?(?:1[5-9]\d\d|20\d\d|n\.d\.)[a-z]?(?:,[^()]{0,20})?\)/g, m => `<mark>${m}</mark>`) : "";
     const ldIc = w.ld ? (w.ld.p === "google" ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#4285F4"/><path d="M14 2v5h5z" fill="#A1C2FA"/><path d="M8 12h8M8 15h8M8 18h5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>' : WORD_ICON.replace(/width="22" height="22"/, 'width="18" height="18"')) : "";

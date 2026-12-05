@@ -297,13 +297,15 @@ const OL = {"ISBN:9780374275631": {title: "Thinking, Fast and Slow", authors: [{
   ok(pp.errs.length === 0, "no console errors (phone): " + pp.errs.join(" | "));
   await pctx.close();
 
-  /* Free plan: Writing Studio stays Pro */
+  /* Free plan: one paper a term */
   const fctx = await mkCtx(); await fctx.addInitScript(() => { try { localStorage.setItem("studyboard:paywall-test", "1"); } catch (e) {} });
   const fp = await open(fctx);
   await fp.click('nav.tabs [data-tab="courses"]'); await fp.waitForTimeout(300); await act(fp, "cf-view", "writing"); await fp.waitForSelector(".wsr-card");
-  ok(/^Pro$/i.test((await fp.textContent(".wsr-card .wsr-badge")).trim()) && !/PRO/.test(await fp.textContent(".wsr-card .btn")), "free accounts see PRO in the card's corner (not on Open)");
-  await fp.click(".wsr-card .btn >> nth=0"); await fp.waitForSelector("#dlg[open] .plan-sheet");
-  ok(/Writing Studio is part of Studyboard Pro/.test(await fp.textContent("#dlg[open]")), "which opens the Pro sheet");
+  ok(/^1 Free$/i.test((await fp.textContent(".wsr-card .wsr-badge")).trim()) && !/PRO/.test(await fp.textContent(".wsr-card .btn")), "free accounts see 1 Free in the card's corner while this term's paper is unused (not on Open)");
+  await fp.click(".wsr-card .btn >> nth=0"); await fp.waitForSelector("#askDlg[open]");
+  ok(/one paper a term/.test(await fp.textContent("#askDlg")), "which offers this term's free paper first");
+  await fp.click("#askDlg #askAlt"); await fp.waitForSelector("#dlg[open] .plan-sheet");
+  ok(/Writing Studio is part of Studyboard Pro/.test(await fp.textContent("#dlg[open]")), "See Pro opens the Pro sheet");
   await fctx.close();
 
   await browser.close(); server.close();
