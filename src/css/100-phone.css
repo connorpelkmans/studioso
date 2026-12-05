@@ -559,14 +559,6 @@ h2.sec.c2-bh{align-items:center}
 /* Companion ring a little smaller so the companion fills it */
 .cpt3-ring{width:116px!important;height:116px!important;margin-top:-58px!important}
 .cpt3-ring .cpt-face{width:98px!important;height:98px!important}
-/* Wider than a phone: the header kept short so more of the chat shows (the ring and the companion stay their size: the ring sits
-   higher in a shorter band, and the name, its line and the tabs sit closer) */
-@media (min-width:640px){
-  .cpt3-band{height:70px}
-  .cpt-head.cpt3{gap:2px;padding-bottom:8px}
-  .cpt3-ring{margin-top:-52px!important}
-  .cpt3-tabs{margin-top:2px}
-}
 /* Change Companion */
 .cp-oth-d{border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--surface)}
 .cp-oth-d > summary{cursor:pointer;min-height:46px;display:flex;align-items:center;font:700 .95rem var(--display)}
@@ -997,9 +989,9 @@ nav.tabs svg :is(path,rect,circle,line,polyline,polygon,ellipse){vector-effect:n
   :root[data-theme="light"] :is(.nu-chip.late,.g2-pill.late,.tl-dl em){color:color-mix(in srgb,var(--late) 80%,#000)!important}
 }
 /* Companion chat */
-.cpt-log{max-height:max(240px,calc(100dvh - 414px))!important}
+.cpt-log{max-height:max(240px,calc(100dvh - 456px))!important}
 .cpt-form{position:sticky;bottom:12px;z-index:3;padding:6px;margin-inline:0;border-radius:18px;background:color-mix(in srgb,var(--paper,var(--bg)) 86%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-@media (max-width:979px){.cpt-log{max-height:max(220px,calc(100dvh - 478px))!important}.cpt-form{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:979px){.cpt-log{max-height:max(220px,calc(100dvh - 520px))!important}.cpt-form{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
 .fc-arch-btn{display:inline-flex;align-items:center;gap:6px}
 /* Review, Quizzes */
 .qz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:12px}
