@@ -17,7 +17,7 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
 - **Apple Pencil writing (iPad app):** the Pen on PDFs, Draw on a note, and the pen on whiteboards. Details under Pen and handwriting below.
 - **Photos in notes** (up to 12 a note). The free plan's 20 MB of cloud files is the limit. Linking other files from a note stays Pro.
 - **Term Recap**, with every card saved as an image marked "Made with Studyboard", and a line on each card to Insights (PRO on free).
-- **Free tastes of Pro** (`RUN_RULES` in `src/js/10-plan.js`; counted in `settings.freeRuns`, so they follow the account). After the free weeks, the core job (turning a slipping grade into a plan) keeps a small allowance of its own: Fix This Grade and Rubric Check. Writing Studio, presentations, picture flashcards and the other extras get no free tries.
+- **Free tastes of Pro** (`RUN_RULES` in `src/js/10-plan.js`; counted on the server by `supabase-free-runs.sql`, so they follow the account; see How the counts are kept below). After the free weeks, the core job (turning a slipping grade into a plan) keeps a small allowance of its own: Fix This Grade and Rubric Check. A few more get a small taste: whiteboard pictures, Print and PDF, and the presentation practice extras (and Two-Way Calendar Sync has a free month, below). Writing Studio, picture flashcards and the other extras get no free tries. None of it counts during the free weeks or on Pro, and no free-use note ever opens the Pro sheet by itself: it opens only when the student taps something whose free uses are spent.
 
   | | Free plan |
   |---|---|
@@ -33,6 +33,10 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
   | Edit PDF | 3 PDFs in all, never reset (`pdfedit`, per `"ever"`). Counted on a PDF the first time Edit opens on it; that PDF stays editable (with Download and Turn In) for good. The reader's Edit button says how many are left |
   | Photo to Note | 3 a month (`photo`), taken when the photos are sent; the sheet says how many are left. Turn Into Typed Notes (a Pencil drawing) is one too |
   | Smart Reminders | a two-week trial, once (`smart`, per `"ever"`: the server keeps when it was taken, and the two weeks run from then). Try Free for 2 Weeks in Reminders and Notifications; after that the row says the free two weeks are over |
+  | Whiteboard pictures (Add a Picture) | 2 pictures a term, counted when a picture is on the board (a picker closed without one costs nothing; a dropped, pasted or replacement picture counts the same). Draw and the drawing styles stay Pro. The tool says "2 free" until they're used, then PRO |
+  | Print and PDF | 2 in all, for good (they don't come back). The sheet opens and previews freely while one is left; a use is counted when Print is pressed |
+  | Presentation practice extras (Record Me, Phone Remote, Pace and Filler Words, Coach Feedback) | 1 run-through a term. Switching Record Me or the Phone Remote on before a run asks for it; it's counted when that run starts with one on (a run under 2 seconds gives it back). That run is marked `trial`, so its stats and coach feedback stay open afterwards; every other run, of any presentation, is locked until next term |
+  | Two-Way Calendar Sync | A free month, once per account and email address (signed in, not a guest): **Try Two-Way Sync Free for a Month** in Calendar Sync, Two-Way. See below |
 
   **How the counts are kept (`supabase-free-runs.sql`).** The server keeps every free use, not the app:
   - A free use is taken from the server *before* the work starts (`PLAN.takeRun`), under a lock, so two devices can't both take the last one. A job that fails gives it back (`studyboard_refund_run`), once a period for each kind.
@@ -44,9 +48,9 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
   - The rules are in two places, the SQL and `RUN_RULES`; `tests/free-runs.test.js` fails if they differ. `studyboard_config` `free_runs` changes how many in both.
   - **What it can't stop:** someone who changes the app's own code in their browser can skip any check that runs on their device. This is true of every Pro feature that runs on the device (and every web app), and it's why the work that costs money (Studyboard AI, calendar sync, cloud storage) is checked on the server as well. Free uses run with the student's own AI key or on their device, so for them the server's count is the strongest check there is.
 
-  Two weeks start on every other Monday (from `RUN_EPOCH`, January 5, 2026); a month is the calendar month; a term is `SBPRO.termRange()`. Messages say when the next one comes ("until Mon, Dec 14"; "The next one for this course comes on Fri, Jan 1").
+  Two weeks start on every other Monday (from `RUN_EPOCH`, January 5, 2026); a month is the calendar month; a term is `SBPRO.termRange()`; Print and PDF's `"ever"` never starts again. Messages say when the next one comes ("until Mon, Dec 14"; "The next one for this course comes on Fri, Jan 1").
 
-  **Changing the counts from the server:** add a `free_runs` row to `studyboard_config` with a whole number from 0 to 20 for any kind (`fix`, `rubric`, `quiz`, `teach`, `lecture`, `forecast`, `solve`, `mock`); a kind left out keeps the default above (`fix` 1, `rubric` 1). For example:
+  **Changing the counts from the server:** add a `free_runs` row to `studyboard_config` with a whole number from 0 to 20 for any kind (`fix`, `rubric`, `quiz`, `teach`, `lecture`, `forecast`, `solve`, `mock`, `wbpic`, `print`, `present`); a kind left out keeps the default above (`fix` 1, `rubric` 1). For example:
 
   ```sql
   insert into public.studyboard_config (key, value) values ('free_runs', '{"fix": 1, "rubric": 1}')
@@ -54,6 +58,8 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
   ```
 
   Only the number changes; how often it comes back (a month for each course, a month in all) is set in the app. 0 turns a free use off.
+
+  **Two-Way Calendar Sync's free month** (server-enforced, `supabase-calsync.sql`): `calsync_trial_start()` records the account's start once in `calsync_trials`, and against the email's hash in `calsync_trial_emails`, which isn't deleted with the account, so signing up again with the same email gets the old month back, not a new one (never reset; it refuses guests, signed-out callers, and accounts that already have two-way sync through Pro, the free weeks or no paywall, so the month isn't wasted) and returns when it ends; `calsync_trial_status()` gives the app the dates. `calsync_allowed()` is also true while `now()` is within 30 days of the start, so the `calendar-sync` edge function needs no change. In the app the pane says "Free Trial: N Days Left" during the month; when it ends syncing stops (the server refuses with `pro_required`), and the pane says so: what's already in the student's "Studyboard" calendar in Google or Outlook stays there. After updating, run `supabase-calsync.sql` again.
 - **Ask Your Course** with any AI key: course scoping, cited answers from the student's own material, Answer From General Knowledge, follow-ups, Make Flashcards and Save as Note (like Create with AI, which is free too).
 - The 14 plain color themes, and the free card styles, note shapes, pins and sticker packs.
 - **Collection previews:** a free account can try **3 different** Pro Theme Collections for **5 minutes each** (a **Preview 5 Min** button on each collection in the Style Shop). The collection's theme, stickers, pins and flashcard style work during the preview, then the earlier theme comes back by itself; after 3 previews there are no more, and a collection can't be previewed twice. The count lives in the account's settings (`settings.collPreview`) so it follows the person to other devices. It is cosmetic only, like the rest of the shop.

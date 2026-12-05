@@ -1816,14 +1816,21 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const build = () => { const o = PR.opts; return PR.kind === "week" ? weekHtml(o) : PR.kind === "term" ? termHtml(o) : PR.kind === "grades" ? gradesHtml(o) : PR.kind === "sheet" ? (window.SBEXAMSHEET ? SBEXAMSHEET.html(PR.exam, o) : "") : prepHtml(o); };
 
   /* The sheet */
+  /* The free plan (after the free weeks) has two prints in all, for good (PLAN.runsLeft("print"), per "ever" in 10-plan.js):
+     the sheet opens and previews while one is left, and a use is counted only when Print is pressed */
+  const PRINT_WHY = "Print and Save as PDF: a week agenda, the term calendar, a grade report or an exam prep plan, on paper or as a PDF.";
+  const printLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("print") : 0; } catch (e) { return 0; } };
+  const printShut = () => P.locked() && !(printLeft() > 0);
+  const printGone = () => { if (typeof PLAN !== "undefined" && PLAN && PLAN.runsGone) PLAN.runsGone("print", PRINT_WHY); else proWhy("Print and Save as PDF are part of Studyboard Pro."); };
   function openPrint(kind, exam){
-    if (P.locked()) { proWhy("Print and Save as PDF are part of Studyboard Pro."); return; }
+    if (printShut()) { printGone(); return; }
     const ex = examsWithPrep();
     PR = Object.assign({kind: "week", week: monday(todayISO()), paper: S().printPaper || (/^en-(US|CA)|^es-(US|MX)/.test(navigator.language || "") ? "letter" : "a4"), opts: Object.assign({classes: true, tasks: true, lines: true, color: false}, S().printOpts || {}), exam: ex[0] ? ex[0].id : ""}, PR && PR.keep ? PR : {}, kind ? {kind} : {}, exam ? {exam} : {});
     if (!kinds().some(k => k[0] === PR.kind)) PR.kind = "week";
     if (dlg.open) dlg.close();
     openSheet(`<div class="sheet pro-sheet">${head("Print or Save as PDF")}<div class="sheet-body pr-body"></div><div class="sheet-foot"><span class="mini pr-tip">${/Mac|iPhone|iPad/.test(navigator.userAgent || "") ? "To save a PDF, choose PDF in the print dialog." : "To save a PDF, choose Save as PDF (or Microsoft Print to PDF) as the printer."}</span><span class="spacer"></span><button type="button" class="btn primary" data-act="pro-pr-go">Print</button></div></div>`);
     drawPrint();
+    if (P.locked()) { const left = printLeft(), tip = dlg.querySelector(".pr-tip"); if (tip) tip.insertAdjacentHTML("beforebegin", `<span class="mini pr-free" role="note"><b>${left} free ${left === 1 ? "print" : "prints"} left.</b> Printing or saving a PDF uses one. Unlimited with Pro.</span>`); }
   }
   function drawPrint(){
     const b = dlg.querySelector(".pr-body"); if (!b || !PR) return;
@@ -1866,8 +1873,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (o.mode === "save") toast("In the print window, choose Save as PDF as the printer.");
     setTimeout(() => { try { window.print(); } catch (err) { toast("Printing isn't available here."); } setTimeout(done, 1500); }, 60);
   }
-  function doPrint(){
+  async function doPrint(){
     if (!PR) return;
+    if (P.locked()) { if (!(printLeft() > 0)) { printGone(); return; } if (!(typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("print")) || !PR) return; }
     const keep = Object.assign({}, PR, {keep: true});
     printRaw(build(), PR.paper, PR.opts.color);
     PR = keep;
@@ -1881,8 +1889,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     }
     return false;
   });
-  hook("menu", () => inPreview() ? "" : `<button data-act="pro-pr-open" data-group="study"><span>Print or Save as PDF${P.locked() || tagPro() ? " " + PRO_BADGE : ""}<span class="sub">A week agenda, the term calendar, a grade report or an exam prep plan</span></span></button>`);
-  P.addFeature({id: "print", name: "Print and PDF", where: "In Schedule, Due Dates, Grades and Settings: a week agenda, term calendar, grade report or exam prep plan", act: "pro-pr-open", icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'});
+  hook("menu", () => inPreview() ? "" : `<button data-act="pro-pr-open" data-group="study"><span>Print or Save as PDF${P.locked() && printLeft() > 0 ? ` <span class="mini pr-free-tag">${printLeft()} free</span>` : P.locked() || tagPro() ? " " + PRO_BADGE : ""}<span class="sub">A week agenda, the term calendar, a grade report or an exam prep plan</span></span></button>`);
+  P.addFeature({id: "print", name: "Print and PDF", free: "2 prints", pro: "Unlimited", where: "In Schedule, Due Dates, Grades and Settings: a week agenda, term calendar, grade report or exam prep plan", act: "pro-pr-open", icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'});
   Object.assign(P, {openPrint, printRaw, printHtml: () => PR ? build() : "", redrawPrint: () => { if (PR && dlg.open && dlg.querySelector(".pr-body")) drawPrint(); }});
 
   const css = document.createElement("style");
@@ -1896,6 +1904,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pr-lbl{font-weight:700;font-size:.92rem}
 .pr-opts{display:grid;gap:2px}
 .pr-tip{max-width:60%}
+.sheet-foot:has(.pr-free){flex-wrap:wrap;row-gap:6px}
+.pr-free{flex:1 1 100%}
 /* the whole page shows in the preview, scaled down (the sheet scrolls if it needs to); a printout of several pages scrolls inside it */
 .pr-prev{flex:none;height:auto;min-height:min(500px,80vh);max-height:max(500px,72vh);overflow:auto;padding:12px 0;border:1px solid var(--line);border-radius:10px;background:#E9EDF3;position:relative}
 .gx-rep-sheet .pr-prev{height:auto;min-height:0;max-height:62vh;overflow:auto;padding:12px 0}
@@ -4653,7 +4663,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   /*CALSYNC-END*/
 
   /* Talking to the calendar-sync function */
-  const T = {transport: null};
+  const T = {transport: null, rpc: null, user: undefined};
   const ready = () => !!T.transport || (typeof sbActive === "function" && sbActive());
   async function call(body){
     if (T.transport) return T.transport(body);
@@ -4667,7 +4677,45 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const cache = () => { try { return JSON.parse(localStorage.getItem(LS) || "null") || {accounts: [], providers: {}, at: 0}; } catch (e) { return {accounts: [], providers: {}, at: 0}; } };
   const setCache = c => { try { localStorage.setItem(LS, JSON.stringify(Object.assign(cache(), c, {at: Date.now()}))); } catch (e) {} };
   const connected = () => (cache().accounts || []).filter(a => a.status === "ok").map(a => a.provider).filter(p => PROVS.includes(p));
-  const U = {loading: false, err: "", start: {}, wait: 0, confirm: "", busy: {}, msg: {}, noRead: {}};
+  const U = {loading: false, err: "", start: {}, wait: 0, confirm: "", busy: {}, msg: {}, noRead: {}, trialBusy: false};
+  /* The free month: on the free plan (after the free weeks), a signed-in account (not a guest) can try two-way sync free for
+     a month, once (calsync_trial_start in supabase-calsync.sql; the server's calsync_allowed lets it sync until the month ends,
+     and refuses after). Its dates are kept here per account, from calsync_trial_status. Pro and the free weeks don't need it */
+  const LT = "studyboard:calsyncTrial";
+  // the signed-in account (T.user stands in for it in tests, like T.transport for the function)
+  const who = () => { try { return T.user !== undefined ? T.user : sbUser; } catch (e) { return null; } };
+  const uidNow = () => { const u = who(); return (u && u.id) || ""; };
+  const realUser = () => { try { const u = who(); return !!u && !u.is_anonymous && !(typeof inPreview === "function" && inPreview()); } catch (e) { return false; } };
+  const trialRec = () => { try { const t = JSON.parse(localStorage.getItem(LT) || "null"); return t && t.uid && t.uid === uidNow() ? t : null; } catch (e) { return null; } };
+  const setTrial = t => { try { localStorage.setItem(LT, JSON.stringify(Object.assign({uid: uidNow(), at: Date.now()}, t))); } catch (e) {} };
+  const trialEnds = () => { const t = trialRec(); return t && t.ends ? Date.parse(t.ends) || 0 : 0; };
+  const trialOn = () => trialEnds() > Date.now();
+  const trialDays = () => Math.max(1, Math.ceil((trialEnds() - Date.now()) / 864e5));
+  // locked for two-way sync: the free plan, unless its free month is on
+  const shut = () => P.locked() && !trialOn();
+  async function rpc(fn){
+    if (T.rpc) return T.rpc(fn);
+    const {data, error} = await sb.rpc(fn);
+    if (error) throw error;
+    return data;
+  }
+  async function loadTrial(){
+    if (!realUser() || (!T.rpc && !(typeof sbActive === "function" && sbActive()))) return;
+    try { const d = await rpc("calsync_trial_status"); setTrial(d && d.ends_at ? {ends: d.ends_at} : {none: true}); } catch (e) { return; }
+    paint();
+  }
+  async function startTrial(){
+    if (U.trialBusy || !realUser()) return;
+    U.trialBusy = true; paint();
+    let ends = null; try { ends = await rpc("calsync_trial_start"); } catch (e) { ends = undefined; }
+    U.trialBusy = false;
+    if (ends === undefined) { toast("Couldn't start the free month. Check your connection and try again."); paint(); return; }
+    if (!ends) { toast("The free month isn't available for this account."); paint(); return; }
+    setTrial({ends: typeof ends === "string" ? ends : new Date(ends).toISOString()});
+    if (trialOn()) { U.start = {}; U.msg = {}; toast(`Your free month of Two-Way sync has started. It runs until ${new Date(trialEnds()).toLocaleDateString(undefined, {month: "long", day: "numeric"})}. Connect your calendar below.`); }
+    else toast("This account has already had its free month of Two-Way sync.");
+    paint(); loadStatus();
+  }
   async function loadStatus(){
     if (!ready()) return;
     U.loading = true; paint();
@@ -4694,7 +4742,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   let syncing = false, lastAt = 0, timer = 0;
   async function syncAll(o){
     o = o || {};
-    if (syncing || !ready() || P.locked()) return null;
+    if (syncing || !ready() || shut()) return null;
     const provs = o.provider ? [o.provider] : connected(); if (!provs.length) return null;
     syncing = true; lastAt = Date.now();
     const out = {};
@@ -4789,10 +4837,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const clearBusy = provider => { const ch = eventsArr().filter(e => e.src === SRC[provider]).map(e => ({kind: "event", id: e.id, after: null})); if (ch.length) applyChanges(ch, null); };
   const soon = ms => { clearTimeout(timer); timer = setTimeout(() => { if (!document.hidden) syncAll({quiet: true}); }, ms); };
   hook("changed", changes => {
-    if (syncing || !connected().length || P.locked()) return;
+    if (syncing || !connected().length || shut()) return;
     if (changes.some(c => (c.kind === "task" || c.kind === "course" || (c.kind === "event" && !(c.after && SRCS.includes(c.after.src)) && !(c.after === null && /^cs[gm]/.test(c.id)))))) soon(90000);
   });
-  setTimeout(() => { if (connected().length) syncAll({quiet: true}); }, 9000);
+  setTimeout(async () => { if (connected().length) { if (P.locked() && trialRec()) await loadTrial(); syncAll({quiet: true}); } }, 9000);
   window.addEventListener("focus", () => { if (U.wait && Date.now() - U.wait < 5 * 60000) arrived(); else if (Date.now() - lastAt > 10 * 60000) syncAll({quiet: true}); });
   setInterval(() => { if (!document.hidden && Date.now() - lastAt > 20 * 60000) syncAll({quiet: true}); }, 60000);
   window.addEventListener("sb:secrets-wiped", () => { try { localStorage.removeItem(LS); } catch (e) {} });
@@ -4803,11 +4851,19 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const TWO_WAY_WHAT = `<p style="margin:0" class="cs-long-p">Connects your Google or Outlook account. Your deadlines, exams and classes go into a calendar there called “Studyboard”, and it works both ways: move or edit something in either place and the other updates. Your own events can come in too, so your plan works around them.</p><p style="margin:0" class="cs-short-p">Your work goes into a “Studyboard” calendar in Google or Outlook. Change it in either place and the other updates.</p>`;
   const ago = s => { if (!s) return "not yet"; const m = Math.round((Date.now() - Date.parse(s)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
   // shown to everyone: on the free plan it carries a small PRO badge, and its pane explains what Pro adds
-  function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${P.locked() ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button>`; }
+  function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${shut() ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button>`; }
   const reads = p => { const r = cache().reads || {}; return r[p] !== false; };
   function paneHtml(){
-    if (P.locked()) return `${TWO_WAY_WHAT}<p class="mini" style="margin:0">Two-Way sync is part of Studyboard Pro.</p><div class="cs-row"><button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button></div>`;
+    if (shut()) {
+      const t = trialRec();
+      // the free month has ended: syncing stopped; what's in the Studyboard calendar stays
+      if (t && t.ends) return `${TWO_WAY_WHAT}<div class="cs-note"><b class="cs-note-t">Your Free Month Has Ended</b><p>Two-Way sync has stopped. Everything it already put in the “Studyboard” calendar in your Google Calendar or Outlook stays there, but it won't update any more. Keep it syncing with Studyboard Pro.</p></div><div class="cs-row"><button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button></div>`;
+      // never tried: a free month, once, for a signed-in account (the button only does something when it's tapped)
+      const can = realUser() && !(t && t.ends);
+      return `${TWO_WAY_WHAT}<p class="mini" style="margin:0">Two-Way sync is part of Studyboard Pro.${can ? " You can try it free for a month, once, with nothing to pay." : ""}</p><div class="cs-row">${can ? `<button type="button" class="btn small primary" data-act="csy-trial"${U.trialBusy ? " disabled" : ""}>${U.trialBusy ? "Starting…" : "Try Two-Way Sync Free for a Month"}</button><button type="button" class="btn small" data-act="csy-pro">See Studyboard Pro</button>` : `<button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button>`}</div>`;
+    }
     const c = cache(), pr = prefs();
+    const trialNote = P.locked() && trialOn() ? `<div class="cs-note csy-trial"><b class="cs-note-t">Free Trial: ${trialDays()} ${trialDays() === 1 ? "Day" : "Days"} Left</b><p>Two-Way sync is free until ${esc(new Date(trialEnds()).toLocaleDateString(undefined, {month: "long", day: "numeric"}))}. When the month ends, syncing stops; what's already in your “Studyboard” calendar stays there.</p></div>` : "";
     if (!ready()) return `<div class="cs-note"><b class="cs-note-t">Sign In First</b><p>Two-way sync connects your Studyboard account to Google Calendar or Outlook. Sign in to your Studyboard account to use it.</p></div>`;
     const provs = PROVS.filter(p => (c.providers || {})[p]);
     const card = p => {
@@ -4824,7 +4880,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     };
     const chk = (k, label, sub) => `<label class="csy-chk"><input type="checkbox" data-csy-send="${k}"${pr.send[k] !== false ? " checked" : ""}><span><b>${label}</b><span class="mini">${sub}</span></span></label>`;
     const rad = (v, label) => `<label><input type="radio" name="csyBring" value="${v}"${pr.bring === v ? " checked" : ""}> ${label}</label>`;
-    return `${TWO_WAY_WHAT}
+    return `${TWO_WAY_WHAT}${trialNote}
       ${U.err ? `<div class="cs-note warn"><p>${esc(U.err)}</p><div class="cs-row"><button type="button" class="btn small" data-act="csy-reload">Try Again</button></div></div>` : ""}
       ${U.loading && !provs.length ? `<p class="mini"><span class="ai-spin" aria-hidden="true"></span> Loading…</p>` : provs.map(card).join("")}
       ${U.wait ? `<p class="mini" aria-live="polite">Finish in the page that opened, then come back here.</p>` : ""}
@@ -4837,7 +4893,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       <p class="mini">Deleting a Studyboard event in your calendar only takes it out of that calendar. Deadlines from your school site keep their dates.</p>`;
   }
   function paint(){ const pane = document.getElementById("csPane"); if (pane && pane.dataset.csPane === "two") { const y = document.getElementById("csRoot") ? document.getElementById("csRoot").scrollTop : 0; pane.innerHTML = paneHtml(); const r = document.getElementById("csRoot"); if (r) r.scrollTop = y; } }
-  function pane(){ setTimeout(() => { if (!U.loading && (Date.now() - cache().at > 30000 || !cache().at)) loadStatus(); else prefetch(); }, 0); return paneHtml(); }
+  function pane(){ if (P.locked() && realUser()) setTimeout(loadTrial, 0); setTimeout(() => { if (shut()) return; if (!U.loading && (Date.now() - cache().at > 30000 || !cache().at)) loadStatus(); else prefetch(); }, 0); return paneHtml(); }
   let poll = 0;
   const arrived = () => loadStatus().then(() => { const before = U.had || [], now = connected(), fresh = now.find(p => !before.includes(p)); if (fresh) { U.wait = 0; clearInterval(poll); toast(`${NAMES[fresh]} is connected`); syncAll({quiet: false, provider: fresh}); } });
   document.addEventListener("click", e => {
@@ -4853,6 +4909,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   hook("act", (act, el, id) => {
     switch (act) {
       case "csy-pro": proWhy("Two-way sync with Google Calendar and Outlook is part of Studyboard Pro."); return true;
+      case "csy-trial": startTrial(); return true;
       case "csy-reload": U.err = ""; loadStatus(); return true;
       case "csy-sync": syncAll({provider: id}); return true;
       case "csy-ask-off": U.confirm = id; paint(); return true;
@@ -4877,8 +4934,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     return true;
   };
   P.calTab = tabHtml; P.calPane = pane;
-  P.addFeature({id: "calsync", name: "Two-Way Calendar Sync", where: "Calendar Sync, Two-Way: Google Calendar or Outlook, both directions", act: "cal-sync", icon: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/><path d="M9 14h6l-2-2M15 17H9l2 2"/>'});
-  Object.assign(window.__sbProStudy || {}, {calsync: {T, wantList, busyEvent, syncAll, cache, setCache, prefs, loadStatus, U}});
+  P.addFeature({id: "calsync", name: "Two-Way Calendar Sync", free: "A free month, once", pro: "Included", where: "Calendar Sync, Two-Way: Google Calendar or Outlook, both directions", act: "cal-sync", icon: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/><path d="M9 14h6l-2-2M15 17H9l2 2"/>'});
+  Object.assign(window.__sbProStudy || {}, {calsync: {T, wantList, busyEvent, syncAll, cache, setCache, prefs, loadStatus, U, shut, loadTrial, trialRec}});
 
   const css = document.createElement("style");
   css.textContent = `

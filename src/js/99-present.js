@@ -33,6 +33,21 @@
   const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   const locked = () => { try { return !!(window.SBPRO && SBPRO.locked && SBPRO.locked()); } catch (e) { return false; } };
   const proWhy = why => { try { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); } catch (e) {} };
+  /* The practice extras (Record Me, Phone Remote, Pace and Filler Words, Coach Feedback) on the free plan, after the free weeks:
+     one run-through a term (PLAN.runsLeft("present"), RUN_RULES in 10-plan.js). Switching Record Me or the Phone Remote on asks
+     for it (S.trial); it's counted when that run starts with an extra on (S.trialOn), and the run is marked trial: true, so its
+     stats and coach feedback stay open afterwards. Every other run, of any presentation, is locked again until next term.
+     Pro and the free weeks have no count (runsLeft is Infinity, and locked() is false) */
+  const presLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("present") : 0; } catch (e) { return 0; } };
+  const EXTRAS_WHY = "Practice extras: record each run-through, read what you said, see your pace and filler words, get coach feedback, and use your phone as the remote.";
+  const presGone = why => { try { if (typeof PLAN !== "undefined" && PLAN && PLAN.runsGone) PLAN.runsGone("present", why || EXTRAS_WHY); else proWhy(why || EXTRAS_WHY); } catch (e) {} };
+  const freeTag = () => { const n = presLeft(); return `<span class="pr-free-tag">${n} free run-through${n === 1 ? "" : "s"} this term</span>`; };
+  // the extras' tag: nothing on Pro, the free run-through while it's left, else PRO
+  const extrasTag = () => !locked() ? "" : presLeft() > 0 ? " " + freeTag() : ` ${PRO_BADGE}`;
+  // a run's results (stats, coach feedback) are open on Pro, and for the one run that used the free run-through
+  const runOpen = run => !locked() || !!(run && run.trial);
+  // tapping a locked result: with the free run-through still left, how to use it (no Pro sheet); once it's used, the Pro sheet
+  const extrasLocked = why => { if (presLeft() > 0) toast("Turn on Record Me before your next run-through to see your pace, filler words and coach feedback. Your free run-through with extras this term is waiting."); else presGone(why); };
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const clickAct = act => { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = act; document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
   const SP_COLORS = ["#7A4FD6", "#E07A2E", "#1E9E74", "#2F6FE4", "#D9467A", "#B8860B"];
@@ -831,13 +846,14 @@
           : `<div class="pr-card-row"><span>Time Goal</span>${stepper(p.target, "pr-tgt", "prTgtS")}</div>`}
         <span class="pr-card-sub">${p.split === "custom" ? "Your own time for each slide" : `Each slide: ${fmt(p.target * 1000 / S.d.n)}`} · ${S.d.n} slides</span>
         <button type="button" class="btn small pr-plan-btn pr-hero" data-act="pr-plan" aria-expanded="${S.planOpen}">${S.planOpen ? "Hide the Plan" : "Plan: Slide Times, Speakers, Sections"}</button>
-        <label class="pr-tog"><span><b>Record Me${lk ? ` ${PRO_BADGE}` : ""}</b><em>Listen back, read what you said, and get feedback</em></span><input type="checkbox" id="prRecOn" ${S.rec ? "checked" : ""} ${canRec ? "" : "disabled"}></label>
+        <label class="pr-tog"><span><b>Record Me${lk && !S.trial ? extrasTag() : ""}</b><em>Listen back, read what you said, and get feedback</em></span><input type="checkbox" id="prRecOn" ${S.rec ? "checked" : ""} ${canRec ? "" : "disabled"}></label>
         <label class="pr-tog"><span><b>Speaker Notes</b><em>${hasNotes ? "Below each slide, only for you" : "These slides have none"}</em></span><input type="checkbox" id="prNotesOn" ${S.showNotes && hasNotes ? "checked" : ""} ${hasNotes ? "" : "disabled"}></label>
         <label class="pr-tog"><span><b>Pace Nudges</b><em>A glow when a slide runs long, and a wrap-up warning</em></span><input type="checkbox" id="prNudgeOn" ${S.nudge ? "checked" : ""}></label>
         ${S.sec ? "" : `<label class="pr-tog"><span><b>Q&amp;A After the Last Slide</b><em>Your companion asks 3 questions an audience might</em></span><input type="checkbox" id="prQaOn" ${S.qaOn ? "checked" : ""}></label>`}
         ${fire("pr-ready-extra", p, S).filter(Boolean).join("")}
         <button type="button" class="btn small pr-plan-btn" data-act="pr-friend">${IC.users} Rehearse With a Friend</button>
-        <button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote${lk ? ` ${PRO_BADGE}` : ""}</button>
+        <button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote${lk && !S.trial ? extrasTag() : ""}</button>
+        ${lk && S.trial ? `<p class="mini pr-card-note pr-trial-note" role="note">This run-through uses your free extras for this term: recording, the Phone Remote, pace and filler words, and coach feedback. It counts when you press play.</p>` : ""}
         ${p.source === "gslides" && p.gid ? `<button type="button" class="btn small" data-act="pr-gfresh">Get Latest From Google Slides</button>` : ""}
         ${p.source === "canva" && p.cid ? `<button type="button" class="btn small" data-act="pr-cfresh">Get Latest From Canva</button>` : ""}
         ${S.note ? `<p class="mini pr-card-note">${esc(S.note)}</p>` : ""}
@@ -846,7 +862,13 @@
       </div>
       <div class="pr-plan" id="prPlan" ${S.planOpen ? "" : "hidden"}></div></div>`;
     const bind = (sel, fn) => { const x = box.querySelector(sel); if (x) x.addEventListener("change", () => fn(x)); };
-    bind("#prRecOn", r => { if (r.checked && locked()) { r.checked = false; proWhy("Recording a practice run is part of Studyboard Pro: listen back to each slide, read what you said, and get feedback."); return; } S.rec = r.checked; p.rec = r.checked; save(); });
+    bind("#prRecOn", r => {
+      if (locked()) {
+        // the free plan: the term's free run-through with extras (kept for this run only, not saved as the presentation's setting)
+        if (r.checked && !(presLeft() > 0)) { r.checked = false; presGone("Recording a practice run: listen back to each slide, read what you said, and get feedback."); return; }
+        S.rec = r.checked; S.trial = r.checked || !!(RM && !RM.friend); paintReady(); return;
+      }
+      S.rec = r.checked; p.rec = r.checked; save(); });
     bind("#prNotesOn", n => { S.showNotes = n.checked; p.notes = n.checked; save(); drawCur(); });
     bind("#prNudgeOn", n => { S.nudge = n.checked; p.nudge = n.checked; save(); });
     bind("#prQaOn", n => { S.qaOn = n.checked; p.qa = n.checked; save(); });
@@ -971,20 +993,32 @@
   let tick = 0, remTick = 0;
   const loop = () => { clearInterval(tick); tick = setInterval(() => { if (!STG || !STG.el.isConnected) { clearInterval(tick); return; } paint(); srKeep(STG); if (++remTick % 4 === 0) remoteSend(); }, 250); };
   async function play(){
-    const S = STG; if (!S || S.running) return;
+    const S = STG; if (!S || S.running || S.starting) return;
     if (S.follow) { liveCmd(S, "start"); return; }
     if (!S.started) {
-      if (S.rec) await recStart(S);
-      if (STG !== S) return;
-      S.started = true; S.startedAt = Date.now(); paintReady();
-      S.open = {i: S.i, a: 0};
-      wake(true);
-      if (S.qaOn && !S.sec) qaPrepare(S);
+      S.starting = true;
+      try { if (!(await begin(S))) return; } finally { S.starting = false; }
     }
     S.t0 = now(); S.running = true;
     if (S.mr && S.mr.state === "paused") try { S.mr.resume(); } catch (e) {}
     srRun(S);
     setPlayBtn(); loop(); paint(); drawCur();
+  }
+  // the first press of play: the recording starts, the free run-through is taken, the run is marked started (false: it was closed)
+  async function begin(S){
+    if (S.rec) await recStart(S);
+    if (STG !== S) return false;
+    // the free plan's run-through with extras: counted now, as it starts with an extra on (a microphone that didn't start and no
+    // Phone Remote: nothing to count)
+    if (S.trial && locked()) {
+      if ((S.recOn || (RM && !RM.friend)) && presLeft() > 0 && typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("present", S.p.id, {quiet: true})) { if (STG !== S) return false; S.trialOn = true; }
+      else { S.trial = false; if (RM && !RM.friend) remoteEnd(); }
+    }
+    S.started = true; S.startedAt = Date.now(); paintReady();
+    S.open = {i: S.i, a: 0};
+    wake(true);
+    if (S.qaOn && !S.sec) qaPrepare(S);
+    return true;
   }
   function pause(){
     const S = STG; if (!S || (!S.running && !S.follow)) return;
@@ -1242,7 +1276,7 @@
       else stageClose();
       return;
     }
-    if (!S.started || clockMs(S) < 2000) { liveEnd(S, null); stageClose(); return; }
+    if (!S.started || clockMs(S) < 2000) { if (S.trialOn && typeof PLAN !== "undefined" && PLAN && PLAN.refundRun) PLAN.refundRun("present"); liveEnd(S, null); stageClose(); return; }
     if (S.running) { S.acc = clockMs(S); S.running = false; }
     if (S.open) { S.seg.push({i: S.open.i, a: S.open.a, b: S.acc}); S.open = null; }
     if (S.qa) { const g = S.qa.seg[S.qa.seg.length - 1]; if (g.b == null) g.b = S.acc; }
@@ -1259,7 +1293,7 @@
       seg: S.seg.map(x => [x.i, Math.round(x.a), Math.round(x.b)]), tr: S.tr, audio: false, mime: blob ? blob.type : "", sec: S.sec ? S.sec.slice() : null,
       sp: g ? {sp: g.sp.map(s => ({id: s.id, name: s.name, c: s.c})), by: (g.by || []).slice()} : null,
       qa: S.qa ? {qs: S.qa.qs.slice(), seg: S.qa.seg.map(x => [x.q, Math.round(x.a), Math.round(x.b == null ? S.acc : x.b)])} : null,
-      vskip: S.vskip.length ? S.vskip.slice(0, 100) : null, early: early || undefined};
+      vskip: S.vskip.length ? S.vskip.slice(0, 100) : null, early: early || undefined, trial: S.trialOn || undefined};
     if (early) {
       if (S.lv) run.live = true;
       liveEnd(S, run);
@@ -1404,7 +1438,11 @@
   async function remoteStart(mode){
     const S = STG; if (!S) return;
     const friend = mode === "friend";
-    if (!friend && locked()) { proWhy("Using your phone as a remote is part of Studyboard Pro: the clock, your notes and the next slide in your hand."); return; }
+    if (!friend && locked() && !S.trialOn) {
+      // the free plan: before the run starts, the term's free run-through with extras covers it; otherwise the Pro sheet
+      if (!S.started && presLeft() > 0) { S.trial = true; paintReady(); }
+      else { presGone("Using your phone as a remote: the clock, your notes and the next slide in your hand."); return; }
+    }
     if (RM && !!RM.friend === friend) { RM.hide = false; remotePanel(); return; }
     if (RM) remoteEnd();
     const R = RM = {linked: false, err: "", url: "", friend, people: new Map()};
@@ -1525,7 +1563,7 @@
   function reviewDraw(){
     const R = RV; if (!R) return;
     const {p, run, idx} = R, d = run.total - run.target * 1000, max = Math.max(...idx.map(k => Math.max(run.times[k], run.budgets[k]))) * 1.05 || 1;
-    const when = new Date(run.at), num = p.runs.length - p.runs.indexOf(run), lk = locked(), st = stats(run), hasTr = (run.tr || []).length > 0;
+    const when = new Date(run.at), num = p.runs.length - p.runs.indexOf(run), lk = !runOpen(run), st = stats(run), hasTr = (run.tr || []).length > 0;
     const chip = Math.abs(d) <= 5000 ? ["ok", "Right on time"] : d > 0 ? [d > 30000 ? "over" : "warn", `${fmt(d)} over`] : ["ok", `${fmt(-d)} under`];
     const sp = run.sp && run.sp.sp.length ? run.sp : null;
     const spRows = sp ? sp.sp.map(s => { const ks = idx.filter(k => (sp.by[k] || sp.sp[0].id) === s.id), t = ks.reduce((a, k) => a + run.times[k], 0), b = ks.reduce((a, k) => a + run.budgets[k], 0); return {s, t, b}; }).filter(x => x.b > 0) : [];
@@ -1537,9 +1575,9 @@
         <button type="button" class="btn" data-act="pr-close">Close</button>
         <button type="button" class="btn primary pr-hero" data-act="pr-again">${run.sec ? "Practice This Section Again" : "Practice Again"}</button>
       </div>
-      ${hasTr ? `<div class="pr-stats">${lk ? `<button type="button" class="pr-stat pr-stat-pro" data-act="pr-pro-stats"><b>Pace and Filler Words</b><span>See words a minute and every um, like and so, slide by slide ${PRO_BADGE}</span></button>`
+      ${hasTr ? `<div class="pr-stats">${lk ? `<button type="button" class="pr-stat pr-stat-pro" data-act="pr-pro-stats"><b>Pace and Filler Words</b><span>See words a minute and every um, like and so, slide by slide${extrasTag()}</span></button>`
         : `<div class="pr-stat"><span>Pace</span><b>${st.wpm ? st.wpm + " wpm" : "—"}</b><em>${st.wpm > 175 ? "Quite fast. Try pausing between points." : st.wpm && st.wpm < 110 ? "On the slow side" : st.wpm ? "A comfortable speed" : ""}</em></div><div class="pr-stat"><span>Filler words</span><b>${fillN(st.fill)}</b><em>${esc(fillTxt(st.fill) || "None picked up")}</em></div><div class="pr-stat"><span>Words</span><b>${st.wc}</b><em>${run.qa ? "Before Q&amp;A" : "In the whole run"}</em></div>`}
-        <button type="button" class="pr-stat pr-coach-btn" data-act="pr-coach">${IC.spark}<b>${run.coach ? "Coach Feedback" : "Get Coach Feedback"}</b><span>${lk ? `Clarity, rushed slides and what to cut ${PRO_BADGE}` : run.coach ? "Clarity, rushed slides and what to cut" : "AI reads your run and suggests what to change"}</span></button></div>` : ""}
+        <button type="button" class="pr-stat pr-coach-btn" data-act="pr-coach">${IC.spark}<b>${run.coach ? "Coach Feedback" : "Get Coach Feedback"}</b><span>${lk ? `Clarity, rushed slides and what to cut${extrasTag()}` : run.coach ? "Clarity, rushed slides and what to cut" : "AI reads your run and suggests what to change"}</span></button></div>` : ""}
       <div class="pr-coach" id="prCoach" ${run.coach ? "" : "hidden"}></div>
       ${fire("pr-review-extra", p, run).filter(Boolean).join("")}
       <div class="pr-rbody">
@@ -1565,7 +1603,7 @@
   function detailDraw(){
     const R = RV; if (!R) return; const box = R.el.querySelector("#prDetail"); if (!box) return;
     if (R.qi >= 0) { qaDetail(box); return; }
-    const {run} = R, i = R.i, t = run.times[i], b = run.budgets[i], diff = t - b, lk = locked();
+    const {run} = R, i = R.i, t = run.times[i], b = run.budgets[i], diff = t - b, lk = !runOpen(run);
     const segs = segsOf(run, i), said = wordsIn(run, segs).map(x => x.s).join(" ");
     const wc = said.split(/\s+/).filter(Boolean).length, wpm = t > 5000 && wc ? Math.round(wc / (t / 60000)) : 0, fm = fillers(said);
     const notes = R.d ? R.d.notes[i] : "", chk = notes && said ? notesCheck(notes, said) : [];
@@ -1627,7 +1665,7 @@
   const COACH_SCHEMA = {type: "OBJECT", properties: {summary: {type: "STRING"}, clarity: {type: "STRING"}, rushed: {type: "ARRAY", items: {type: "OBJECT", properties: {slide: {type: "INTEGER"}, why: {type: "STRING"}}, required: ["slide", "why"]}}, cuts: {type: "ARRAY", items: {type: "OBJECT", properties: {slide: {type: "INTEGER"}, cut: {type: "STRING"}}, required: ["slide", "cut"]}}, tip: {type: "STRING"}}, required: ["summary", "clarity", "rushed", "cuts", "tip"]};
   async function coach(){
     const R = RV; if (!R) return; const box = R.el.querySelector("#prCoach"); if (!box) return;
-    if (locked()) { proWhy("Coach feedback is part of Studyboard Pro: how clear your run was, the slides you rushed, and what to cut where you ran long."); return; }
+    if (!runOpen(R.run)) { extrasLocked("Coach feedback: how clear your run was, the slides you rushed, and what to cut where you ran long."); return; }
     if (R.run.coach) { box.hidden = !box.hidden; if (!box.hidden) coachDraw(); return; }
     if (typeof aiReady !== "function" || !aiReady()) { toast("Set up AI first, then try again.", null, {label: "Set Up AI", fn: () => { stageClose(); clickAct("ai-setup"); }}); return; }
     box.hidden = false; box.innerHTML = `<p class="pr-busy"><span class="ai-spin" aria-hidden="true"></span>Your coach is listening back…</p>`;
@@ -1741,7 +1779,7 @@
       case "pr-rqa": reviewSelect(Number(d.i) || 0, true); return true;
       case "pr-aplay": audioToggle(); return true;
       case "pr-coach": coach(); return true;
-      case "pr-pro-stats": proWhy("Pace and filler words are part of Studyboard Pro: words a minute and every um, like and so, slide by slide."); return true;
+      case "pr-pro-stats": extrasLocked("Pace and filler words: words a minute and every um, like and so, slide by slide."); return true;
       case "pr-remote": remoteStart(); return true;
       case "pr-friend": remoteStart("friend"); return true;
       case "pr-join-code": { const w = window.open(SITE() + "/present-remote.html", "_blank", "noopener"); if (!w) location.href = SITE() + "/present-remote.html"; return true; }
@@ -1779,7 +1817,7 @@
   window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (STG && STG.d) drawCur(); else if (RV) detailDraw(); }, 150); });
 
   if (window.SBPRO && SBPRO.addFeature) {
-    SBPRO.addFeature({id: "present", name: "Presentation Practice Extras", free: "Timing, Plans, Groups, Q&A", pro: "Recording, Stats, Coach, Phone Remote", where: "Review, Presentations", icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>'});
+    SBPRO.addFeature({id: "present", name: "Presentation Practice Extras", free: "Timing, Plans, Groups, Q&A; the extras for 1 run-through a term", pro: "Recording, Stats, Coach, Phone Remote", where: "Review, Presentations", icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>'});
   }
   window.SBPRESENT = {listHtml, open: stageOpen, add: newSheet, list: () => LIST.slice(), loaded: () => LOADED, todayHtml: () => fire("pr-today").filter(Boolean).join(""), taskHtml: t => fire("pr-task", t).filter(Boolean).join(""),
     // for 99-present-groups.js

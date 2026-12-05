@@ -106557,14 +106557,21 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const build = () => { const o = PR.opts; return PR.kind === "week" ? weekHtml(o) : PR.kind === "term" ? termHtml(o) : PR.kind === "grades" ? gradesHtml(o) : PR.kind === "sheet" ? (window.SBEXAMSHEET ? SBEXAMSHEET.html(PR.exam, o) : "") : prepHtml(o); };
 
   /* The sheet */
+  /* The free plan (after the free weeks) has two prints in all, for good (PLAN.runsLeft("print"), per "ever" in 10-plan.js):
+     the sheet opens and previews while one is left, and a use is counted only when Print is pressed */
+  const PRINT_WHY = "Print and Save as PDF: a week agenda, the term calendar, a grade report or an exam prep plan, on paper or as a PDF.";
+  const printLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("print") : 0; } catch (e) { return 0; } };
+  const printShut = () => P.locked() && !(printLeft() > 0);
+  const printGone = () => { if (typeof PLAN !== "undefined" && PLAN && PLAN.runsGone) PLAN.runsGone("print", PRINT_WHY); else proWhy("Print and Save as PDF are part of Studyboard Pro."); };
   function openPrint(kind, exam){
-    if (P.locked()) { proWhy("Print and Save as PDF are part of Studyboard Pro."); return; }
+    if (printShut()) { printGone(); return; }
     const ex = examsWithPrep();
     PR = Object.assign({kind: "week", week: monday(todayISO()), paper: S().printPaper || (/^en-(US|CA)|^es-(US|MX)/.test(navigator.language || "") ? "letter" : "a4"), opts: Object.assign({classes: true, tasks: true, lines: true, color: false}, S().printOpts || {}), exam: ex[0] ? ex[0].id : ""}, PR && PR.keep ? PR : {}, kind ? {kind} : {}, exam ? {exam} : {});
     if (!kinds().some(k => k[0] === PR.kind)) PR.kind = "week";
     if (dlg.open) dlg.close();
     openSheet(`<div class="sheet pro-sheet">${head("Print or Save as PDF")}<div class="sheet-body pr-body"></div><div class="sheet-foot"><span class="mini pr-tip">${/Mac|iPhone|iPad/.test(navigator.userAgent || "") ? "To save a PDF, choose PDF in the print dialog." : "To save a PDF, choose Save as PDF (or Microsoft Print to PDF) as the printer."}</span><span class="spacer"></span><button type="button" class="btn primary" data-act="pro-pr-go">Print</button></div></div>`);
     drawPrint();
+    if (P.locked()) { const left = printLeft(), tip = dlg.querySelector(".pr-tip"); if (tip) tip.insertAdjacentHTML("beforebegin", `<span class="mini pr-free" role="note"><b>${left} free ${left === 1 ? "print" : "prints"} left.</b> Printing or saving a PDF uses one. Unlimited with Pro.</span>`); }
   }
   function drawPrint(){
     const b = dlg.querySelector(".pr-body"); if (!b || !PR) return;
@@ -106607,8 +106614,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (o.mode === "save") toast("In the print window, choose Save as PDF as the printer.");
     setTimeout(() => { try { window.print(); } catch (err) { toast("Printing isn't available here."); } setTimeout(done, 1500); }, 60);
   }
-  function doPrint(){
+  async function doPrint(){
     if (!PR) return;
+    if (P.locked()) { if (!(printLeft() > 0)) { printGone(); return; } if (!(typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("print")) || !PR) return; }
     const keep = Object.assign({}, PR, {keep: true});
     printRaw(build(), PR.paper, PR.opts.color);
     PR = keep;
@@ -106622,8 +106630,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     }
     return false;
   });
-  hook("menu", () => inPreview() ? "" : `<button data-act="pro-pr-open" data-group="study"><span>Print or Save as PDF${P.locked() || tagPro() ? " " + PRO_BADGE : ""}<span class="sub">A week agenda, the term calendar, a grade report or an exam prep plan</span></span></button>`);
-  P.addFeature({id: "print", name: "Print and PDF", where: "In Schedule, Due Dates, Grades and Settings: a week agenda, term calendar, grade report or exam prep plan", act: "pro-pr-open", icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'});
+  hook("menu", () => inPreview() ? "" : `<button data-act="pro-pr-open" data-group="study"><span>Print or Save as PDF${P.locked() && printLeft() > 0 ? ` <span class="mini pr-free-tag">${printLeft()} free</span>` : P.locked() || tagPro() ? " " + PRO_BADGE : ""}<span class="sub">A week agenda, the term calendar, a grade report or an exam prep plan</span></span></button>`);
+  P.addFeature({id: "print", name: "Print and PDF", free: "2 prints", pro: "Unlimited", where: "In Schedule, Due Dates, Grades and Settings: a week agenda, term calendar, grade report or exam prep plan", act: "pro-pr-open", icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'});
   Object.assign(P, {openPrint, printRaw, printHtml: () => PR ? build() : "", redrawPrint: () => { if (PR && dlg.open && dlg.querySelector(".pr-body")) drawPrint(); }});
 
   const css = document.createElement("style");
@@ -106637,6 +106645,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pr-lbl{font-weight:700;font-size:.92rem}
 .pr-opts{display:grid;gap:2px}
 .pr-tip{max-width:60%}
+.sheet-foot:has(.pr-free){flex-wrap:wrap;row-gap:6px}
+.pr-free{flex:1 1 100%}
 /* the whole page shows in the preview, scaled down (the sheet scrolls if it needs to); a printout of several pages scrolls inside it */
 .pr-prev{flex:none;height:auto;min-height:min(500px,80vh);max-height:max(500px,72vh);overflow:auto;padding:12px 0;border:1px solid var(--line);border-radius:10px;background:#E9EDF3;position:relative}
 .gx-rep-sheet .pr-prev{height:auto;min-height:0;max-height:62vh;overflow:auto;padding:12px 0}
@@ -109394,7 +109404,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   /*CALSYNC-END*/
 
   /* Talking to the calendar-sync function */
-  const T = {transport: null};
+  const T = {transport: null, rpc: null, user: undefined};
   const ready = () => !!T.transport || (typeof sbActive === "function" && sbActive());
   async function call(body){
     if (T.transport) return T.transport(body);
@@ -109408,7 +109418,45 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const cache = () => { try { return JSON.parse(localStorage.getItem(LS) || "null") || {accounts: [], providers: {}, at: 0}; } catch (e) { return {accounts: [], providers: {}, at: 0}; } };
   const setCache = c => { try { localStorage.setItem(LS, JSON.stringify(Object.assign(cache(), c, {at: Date.now()}))); } catch (e) {} };
   const connected = () => (cache().accounts || []).filter(a => a.status === "ok").map(a => a.provider).filter(p => PROVS.includes(p));
-  const U = {loading: false, err: "", start: {}, wait: 0, confirm: "", busy: {}, msg: {}, noRead: {}};
+  const U = {loading: false, err: "", start: {}, wait: 0, confirm: "", busy: {}, msg: {}, noRead: {}, trialBusy: false};
+  /* The free month: on the free plan (after the free weeks), a signed-in account (not a guest) can try two-way sync free for
+     a month, once (calsync_trial_start in supabase-calsync.sql; the server's calsync_allowed lets it sync until the month ends,
+     and refuses after). Its dates are kept here per account, from calsync_trial_status. Pro and the free weeks don't need it */
+  const LT = "studyboard:calsyncTrial";
+  // the signed-in account (T.user stands in for it in tests, like T.transport for the function)
+  const who = () => { try { return T.user !== undefined ? T.user : sbUser; } catch (e) { return null; } };
+  const uidNow = () => { const u = who(); return (u && u.id) || ""; };
+  const realUser = () => { try { const u = who(); return !!u && !u.is_anonymous && !(typeof inPreview === "function" && inPreview()); } catch (e) { return false; } };
+  const trialRec = () => { try { const t = JSON.parse(localStorage.getItem(LT) || "null"); return t && t.uid && t.uid === uidNow() ? t : null; } catch (e) { return null; } };
+  const setTrial = t => { try { localStorage.setItem(LT, JSON.stringify(Object.assign({uid: uidNow(), at: Date.now()}, t))); } catch (e) {} };
+  const trialEnds = () => { const t = trialRec(); return t && t.ends ? Date.parse(t.ends) || 0 : 0; };
+  const trialOn = () => trialEnds() > Date.now();
+  const trialDays = () => Math.max(1, Math.ceil((trialEnds() - Date.now()) / 864e5));
+  // locked for two-way sync: the free plan, unless its free month is on
+  const shut = () => P.locked() && !trialOn();
+  async function rpc(fn){
+    if (T.rpc) return T.rpc(fn);
+    const {data, error} = await sb.rpc(fn);
+    if (error) throw error;
+    return data;
+  }
+  async function loadTrial(){
+    if (!realUser() || (!T.rpc && !(typeof sbActive === "function" && sbActive()))) return;
+    try { const d = await rpc("calsync_trial_status"); setTrial(d && d.ends_at ? {ends: d.ends_at} : {none: true}); } catch (e) { return; }
+    paint();
+  }
+  async function startTrial(){
+    if (U.trialBusy || !realUser()) return;
+    U.trialBusy = true; paint();
+    let ends = null; try { ends = await rpc("calsync_trial_start"); } catch (e) { ends = undefined; }
+    U.trialBusy = false;
+    if (ends === undefined) { toast("Couldn't start the free month. Check your connection and try again."); paint(); return; }
+    if (!ends) { toast("The free month isn't available for this account."); paint(); return; }
+    setTrial({ends: typeof ends === "string" ? ends : new Date(ends).toISOString()});
+    if (trialOn()) { U.start = {}; U.msg = {}; toast(`Your free month of Two-Way sync has started. It runs until ${new Date(trialEnds()).toLocaleDateString(undefined, {month: "long", day: "numeric"})}. Connect your calendar below.`); }
+    else toast("This account has already had its free month of Two-Way sync.");
+    paint(); loadStatus();
+  }
   async function loadStatus(){
     if (!ready()) return;
     U.loading = true; paint();
@@ -109435,7 +109483,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   let syncing = false, lastAt = 0, timer = 0;
   async function syncAll(o){
     o = o || {};
-    if (syncing || !ready() || P.locked()) return null;
+    if (syncing || !ready() || shut()) return null;
     const provs = o.provider ? [o.provider] : connected(); if (!provs.length) return null;
     syncing = true; lastAt = Date.now();
     const out = {};
@@ -109530,10 +109578,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const clearBusy = provider => { const ch = eventsArr().filter(e => e.src === SRC[provider]).map(e => ({kind: "event", id: e.id, after: null})); if (ch.length) applyChanges(ch, null); };
   const soon = ms => { clearTimeout(timer); timer = setTimeout(() => { if (!document.hidden) syncAll({quiet: true}); }, ms); };
   hook("changed", changes => {
-    if (syncing || !connected().length || P.locked()) return;
+    if (syncing || !connected().length || shut()) return;
     if (changes.some(c => (c.kind === "task" || c.kind === "course" || (c.kind === "event" && !(c.after && SRCS.includes(c.after.src)) && !(c.after === null && /^cs[gm]/.test(c.id)))))) soon(90000);
   });
-  setTimeout(() => { if (connected().length) syncAll({quiet: true}); }, 9000);
+  setTimeout(async () => { if (connected().length) { if (P.locked() && trialRec()) await loadTrial(); syncAll({quiet: true}); } }, 9000);
   window.addEventListener("focus", () => { if (U.wait && Date.now() - U.wait < 5 * 60000) arrived(); else if (Date.now() - lastAt > 10 * 60000) syncAll({quiet: true}); });
   setInterval(() => { if (!document.hidden && Date.now() - lastAt > 20 * 60000) syncAll({quiet: true}); }, 60000);
   window.addEventListener("sb:secrets-wiped", () => { try { localStorage.removeItem(LS); } catch (e) {} });
@@ -109544,11 +109592,19 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const TWO_WAY_WHAT = `<p style="margin:0" class="cs-long-p">Connects your Google or Outlook account. Your deadlines, exams and classes go into a calendar there called “Studyboard”, and it works both ways: move or edit something in either place and the other updates. Your own events can come in too, so your plan works around them.</p><p style="margin:0" class="cs-short-p">Your work goes into a “Studyboard” calendar in Google or Outlook. Change it in either place and the other updates.</p>`;
   const ago = s => { if (!s) return "not yet"; const m = Math.round((Date.now() - Date.parse(s)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
   // shown to everyone: on the free plan it carries a small PRO badge, and its pane explains what Pro adds
-  function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${P.locked() ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button>`; }
+  function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${shut() ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button>`; }
   const reads = p => { const r = cache().reads || {}; return r[p] !== false; };
   function paneHtml(){
-    if (P.locked()) return `${TWO_WAY_WHAT}<p class="mini" style="margin:0">Two-Way sync is part of Studyboard Pro.</p><div class="cs-row"><button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button></div>`;
+    if (shut()) {
+      const t = trialRec();
+      // the free month has ended: syncing stopped; what's in the Studyboard calendar stays
+      if (t && t.ends) return `${TWO_WAY_WHAT}<div class="cs-note"><b class="cs-note-t">Your Free Month Has Ended</b><p>Two-Way sync has stopped. Everything it already put in the “Studyboard” calendar in your Google Calendar or Outlook stays there, but it won't update any more. Keep it syncing with Studyboard Pro.</p></div><div class="cs-row"><button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button></div>`;
+      // never tried: a free month, once, for a signed-in account (the button only does something when it's tapped)
+      const can = realUser() && !(t && t.ends);
+      return `${TWO_WAY_WHAT}<p class="mini" style="margin:0">Two-Way sync is part of Studyboard Pro.${can ? " You can try it free for a month, once, with nothing to pay." : ""}</p><div class="cs-row">${can ? `<button type="button" class="btn small primary" data-act="csy-trial"${U.trialBusy ? " disabled" : ""}>${U.trialBusy ? "Starting…" : "Try Two-Way Sync Free for a Month"}</button><button type="button" class="btn small" data-act="csy-pro">See Studyboard Pro</button>` : `<button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button>`}</div>`;
+    }
     const c = cache(), pr = prefs();
+    const trialNote = P.locked() && trialOn() ? `<div class="cs-note csy-trial"><b class="cs-note-t">Free Trial: ${trialDays()} ${trialDays() === 1 ? "Day" : "Days"} Left</b><p>Two-Way sync is free until ${esc(new Date(trialEnds()).toLocaleDateString(undefined, {month: "long", day: "numeric"}))}. When the month ends, syncing stops; what's already in your “Studyboard” calendar stays there.</p></div>` : "";
     if (!ready()) return `<div class="cs-note"><b class="cs-note-t">Sign In First</b><p>Two-way sync connects your Studyboard account to Google Calendar or Outlook. Sign in to your Studyboard account to use it.</p></div>`;
     const provs = PROVS.filter(p => (c.providers || {})[p]);
     const card = p => {
@@ -109565,7 +109621,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     };
     const chk = (k, label, sub) => `<label class="csy-chk"><input type="checkbox" data-csy-send="${k}"${pr.send[k] !== false ? " checked" : ""}><span><b>${label}</b><span class="mini">${sub}</span></span></label>`;
     const rad = (v, label) => `<label><input type="radio" name="csyBring" value="${v}"${pr.bring === v ? " checked" : ""}> ${label}</label>`;
-    return `${TWO_WAY_WHAT}
+    return `${TWO_WAY_WHAT}${trialNote}
       ${U.err ? `<div class="cs-note warn"><p>${esc(U.err)}</p><div class="cs-row"><button type="button" class="btn small" data-act="csy-reload">Try Again</button></div></div>` : ""}
       ${U.loading && !provs.length ? `<p class="mini"><span class="ai-spin" aria-hidden="true"></span> Loading…</p>` : provs.map(card).join("")}
       ${U.wait ? `<p class="mini" aria-live="polite">Finish in the page that opened, then come back here.</p>` : ""}
@@ -109578,7 +109634,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       <p class="mini">Deleting a Studyboard event in your calendar only takes it out of that calendar. Deadlines from your school site keep their dates.</p>`;
   }
   function paint(){ const pane = document.getElementById("csPane"); if (pane && pane.dataset.csPane === "two") { const y = document.getElementById("csRoot") ? document.getElementById("csRoot").scrollTop : 0; pane.innerHTML = paneHtml(); const r = document.getElementById("csRoot"); if (r) r.scrollTop = y; } }
-  function pane(){ setTimeout(() => { if (!U.loading && (Date.now() - cache().at > 30000 || !cache().at)) loadStatus(); else prefetch(); }, 0); return paneHtml(); }
+  function pane(){ if (P.locked() && realUser()) setTimeout(loadTrial, 0); setTimeout(() => { if (shut()) return; if (!U.loading && (Date.now() - cache().at > 30000 || !cache().at)) loadStatus(); else prefetch(); }, 0); return paneHtml(); }
   let poll = 0;
   const arrived = () => loadStatus().then(() => { const before = U.had || [], now = connected(), fresh = now.find(p => !before.includes(p)); if (fresh) { U.wait = 0; clearInterval(poll); toast(`${NAMES[fresh]} is connected`); syncAll({quiet: false, provider: fresh}); } });
   document.addEventListener("click", e => {
@@ -109594,6 +109650,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   hook("act", (act, el, id) => {
     switch (act) {
       case "csy-pro": proWhy("Two-way sync with Google Calendar and Outlook is part of Studyboard Pro."); return true;
+      case "csy-trial": startTrial(); return true;
       case "csy-reload": U.err = ""; loadStatus(); return true;
       case "csy-sync": syncAll({provider: id}); return true;
       case "csy-ask-off": U.confirm = id; paint(); return true;
@@ -109618,8 +109675,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     return true;
   };
   P.calTab = tabHtml; P.calPane = pane;
-  P.addFeature({id: "calsync", name: "Two-Way Calendar Sync", where: "Calendar Sync, Two-Way: Google Calendar or Outlook, both directions", act: "cal-sync", icon: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/><path d="M9 14h6l-2-2M15 17H9l2 2"/>'});
-  Object.assign(window.__sbProStudy || {}, {calsync: {T, wantList, busyEvent, syncAll, cache, setCache, prefs, loadStatus, U}});
+  P.addFeature({id: "calsync", name: "Two-Way Calendar Sync", free: "A free month, once", pro: "Included", where: "Calendar Sync, Two-Way: Google Calendar or Outlook, both directions", act: "cal-sync", icon: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/><path d="M9 14h6l-2-2M15 17H9l2 2"/>'});
+  Object.assign(window.__sbProStudy || {}, {calsync: {T, wantList, busyEvent, syncAll, cache, setCache, prefs, loadStatus, U, shut, loadTrial, trialRec}});
 
   const css = document.createElement("style");
   css.textContent = `
@@ -118978,6 +119035,21 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
   const locked = () => P.locked();
   const WHY = "Pictures on the whiteboard are part of Studyboard Pro: add photos and diagrams, write around them, and have AI redraw them.";
   const upsell = () => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(WHY); };
+  /* Add a Picture on the free plan (after the free weeks): two pictures a term (PLAN.runsLeft("wbpic"), RUN_RULES in
+     10-plan.js), each counted when it's actually on the board (a picker closed without a picture costs nothing). The rest of
+     the picture tools (Draw, the drawing styles) stay Pro. Pro and the free weeks have no count (runsLeft is Infinity) */
+  const picLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("wbpic") : 0; } catch (e) { return 0; } };
+  const picShut = () => locked() && !(picLeft() > 0);
+  const picGone = () => { if (typeof PLAN !== "undefined" && PLAN && PLAN.runsGone) PLAN.runsGone("wbpic", WHY); else upsell(); };
+  const freeTerm = n => `${n} free this term`;
+  // takes one free picture from the server (on the free plan only) before it's stored; a picture that then can't be stored gives it back
+  const picTake = async () => !locked() || (typeof PLAN !== "undefined" && PLAN && PLAN.takeRun ? await PLAN.takeRun("wbpic", null, {quiet: true, why: WHY}) : false);
+  const picBack = () => { if (locked() && typeof PLAN !== "undefined" && PLAN && PLAN.refundRun) PLAN.refundRun("wbpic"); };
+  const picSay = k => {
+    if (!k || !locked()) return;
+    const left = picLeft();
+    toast(left > 0 ? `${left} free ${left === 1 ? "picture" : "pictures"} left this term. Pro adds as many as you like.` : "That was your last free picture this term. The next ones come next term, or add as many as you like with Pro.", null, {label: "See Pro", fn: upsell});
+  };
   const IO = {upload: (l, o) => uploadFiles(l, o), bytes: id => assetBytes(id), ai: null};
   const SV = p => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const PIC = SV('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8.5 8.5"/>');
@@ -119092,7 +119164,8 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
   hook("wb-paint-items", ({ctx, list, dark}) => Promise.all(list.map(async it => { const im = await imageOf(it); if (!im) return; try { let src = it.r && it.tint ? tinted(im, W.penHex(it.tint, !dark)) : im; if (it.er && it.er.length) src = erased(src, it); if (it.fade) src = faded(src); ctx.drawImage(src, it.x, it.y, it.w, it.h); } catch (e) {} })));
 
   /* Adding pictures */
-  hook("wb-tools", () => `<button type="button" class="wb-tool wb-pic" data-wb="pic" aria-label="Add a Picture${locked() ? " (Studyboard Pro)" : ""}" title="Add a Picture${locked() ? " (Pro)" : ""}">${PIC}${locked() ? '<span class="wb-pro">PRO</span>' : ""}</button>`);
+  hook("wb-tools", () => { const lk = locked(), left = lk ? picLeft() : 0, free = lk && left > 0;
+    return `<button type="button" class="wb-tool wb-pic" data-wb="pic" aria-label="Add a Picture${free ? ` (${freeTerm(left)})` : lk ? " (Studyboard Pro)" : ""}" title="Add a Picture${free ? ` (${freeTerm(left)})` : lk ? " (Pro)" : ""}">${PIC}${free ? `<span class="wb-pro wb-free">${left} free</span>` : lk ? '<span class="wb-pro">PRO</span>' : ""}</button>`; });
   const count = () => ((W.board() || {}).items || []).filter(it => it.k === "i").length;
   function shrink(file){
     return new Promise(res => {
@@ -119109,7 +119182,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
   // Pictures on a study group's board are seen by everyone in the group: confirm once per board that they're yours to share
   const groupOk = new Set();
   async function add(files, at){
-    if (locked()) { upsell(); return; }
+    if (picShut()) { picGone(); return; }
     const b = W.board(); if (!b) return;
     { const nb = state.notes[b.id], sh = window.SBGROUPS && SBGROUPS.share;
       if (nb && nb.wb && nb.wb.g && !groupOk.has(b.id) && sh && sh.confirmRights) { const list = [...files]; sh.confirmRights(() => { groupOk.add(b.id); add(list, at); }, "pic"); return; } }
@@ -119117,19 +119190,26 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
     if (!files.length) { toast("Choose a picture (JPG, PNG, GIF or WebP)."); return; }
     const room = MAX - count(); if (room <= 0) { toast(`A board can hold ${MAX} pictures.`); return; }
     if (files.length > room) toast(`Only ${room} more picture${room === 1 ? "" : "s"} fit on this board.`);
+    // the free plan: no more than its free pictures left this term
+    const cap = locked() ? Math.min(room, picLeft()) : room;
+    if (cap < room && files.length > cap) toast(`You have ${cap} free ${cap === 1 ? "picture" : "pictures"} left this term, so the first ${cap === 1 ? "one goes" : cap + " go"} on the board.`);
     const n = state.notes[b.id], cam = W.cam(), st = W.stage().querySelector(".wb-frame"), fw = st.clientWidth, fh = st.clientHeight;
     const cx = at ? at[0] : (fw / 2 - cam.x) / cam.z, cy = at ? at[1] : (fh / 2 - cam.y) / cam.z;
     const ids = [];
     let k = 0;
-    for (const file of files.slice(0, room)) {
+    let free = 0;
+    for (const file of files.slice(0, cap)) {
       const s = await shrink(file); if (!s) { toast(`Couldn't read ${file.name || "that picture"}.`); continue; }
       const name = String(file.name || "Picture").replace(/\.[a-z0-9]+$/i, "") + ".webp";
-      const f = await store(s, name, n); if (!f) continue;
+      if (!(await picTake())) break;
+      const f = await store(s, name, n); if (!f) { picBack(); continue; }
       const vw = fw / cam.z, vh = fh / cam.z, w = Math.min(vw * 0.38, vh * 0.5 * s.w / s.h), h = w * s.h / s.w, id = uid();
       W.set("i", id, {id, k: "i", x: Math.round(cx - w / 2 + k * 30), y: Math.round(cy - h / 2 + k * 30), w: Math.round(w), h: Math.round(h), f: f.id, at: Date.now()});
       ids.push("i" + id); k++;
+      if (locked()) free++;
     }
     if (ids.length) { W.setTool("select"); W.select(ids); }
+    picSay(free);
   }
   // Saves a shrunk picture as a file in the board's course. Adding it can be undone on the board itself, so the upload's own
   // Undo is left out: it would take the file away and leave the picture on the board with nothing to show
@@ -119141,17 +119221,19 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
   }
   // A picture whose file can't be found anywhere: put a new one in its place (same spot and width)
   async function replace(id, file){
-    if (locked()) { upsell(); return; }
+    if (picShut()) { picGone(); return; }
     const b = W.board(), it = W.getI(id); if (!b || !it || it.k !== "i") return;
     const s = await shrink(file); if (!s) { toast(`Couldn't read ${file.name || "that picture"}.`); return; }
-    const f = await store(s, String(file.name || "Picture").replace(/\.[a-z0-9]+$/i, "") + ".webp", state.notes[b.id]); if (!f) return;
+    if (!(await picTake())) return;
+    const f = await store(s, String(file.name || "Picture").replace(/\.[a-z0-9]+$/i, "") + ".webp", state.notes[b.id]); if (!f) { picBack(); return; }
     const cur = W.getI(id); if (!cur) return;
     const o = Object.assign({}, cur, {f: f.id, h: Math.round(cur.w * s.h / s.w), at: Date.now()}); ["r", "o", "tint", "er", "src"].forEach(k => delete o[k]);
+    if (locked()) { W.change(set => set("i", id, o)); W.setTool("select"); W.select(["i" + id]); picSay(1); return; }
     W.change(set => set("i", id, o)); W.select(["i" + id]);
     toast("Picture replaced", () => W.undo());
   }
   function choose(id){
-    if (locked()) { upsell(); return; }
+    if (picShut()) { picGone(); return; }
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = !id; inp.className = "sr"; inp.tabIndex = -1;
     inp.addEventListener("change", () => { const fs = [...(inp.files || [])]; inp.remove(); if (fs.length) { if (id) replace(id, fs[0]); else add(fs); } });
     document.body.appendChild(inp); inp.click();
@@ -119537,6 +119619,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
 .wb-pic{position:relative}
 .wb-pro{position:absolute;right:-2px;top:-3px;font:800 8px/1 var(--display);letter-spacing:.04em;background:linear-gradient(135deg,#F5B83D,#E8833A);color:#fff;border-radius:5px;padding:2px 3px}
 .wb-pic .wb-pro{top:auto;bottom:-3px;right:1px}
+.wb-pic .wb-free{white-space:nowrap;right:-4px;background:var(--accent,#3B6FE0)}
 .wb-selbar .pro-badge{margin-left:2px}
 .wb-selbar .wb-ai-btn{background:color-mix(in srgb,#8B5CF6 12%,transparent);color:#6D3FD8;box-shadow:inset 0 0 0 1px color-mix(in srgb,#8B5CF6 40%,transparent);gap:6px}
 .wb-selbar .wb-ai-btn:hover{background:color-mix(in srgb,#8B5CF6 20%,transparent)}
@@ -132774,6 +132857,21 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   const locked = () => { try { return !!(window.SBPRO && SBPRO.locked && SBPRO.locked()); } catch (e) { return false; } };
   const proWhy = why => { try { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); } catch (e) {} };
+  /* The practice extras (Record Me, Phone Remote, Pace and Filler Words, Coach Feedback) on the free plan, after the free weeks:
+     one run-through a term (PLAN.runsLeft("present"), RUN_RULES in 10-plan.js). Switching Record Me or the Phone Remote on asks
+     for it (S.trial); it's counted when that run starts with an extra on (S.trialOn), and the run is marked trial: true, so its
+     stats and coach feedback stay open afterwards. Every other run, of any presentation, is locked again until next term.
+     Pro and the free weeks have no count (runsLeft is Infinity, and locked() is false) */
+  const presLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("present") : 0; } catch (e) { return 0; } };
+  const EXTRAS_WHY = "Practice extras: record each run-through, read what you said, see your pace and filler words, get coach feedback, and use your phone as the remote.";
+  const presGone = why => { try { if (typeof PLAN !== "undefined" && PLAN && PLAN.runsGone) PLAN.runsGone("present", why || EXTRAS_WHY); else proWhy(why || EXTRAS_WHY); } catch (e) {} };
+  const freeTag = () => { const n = presLeft(); return `<span class="pr-free-tag">${n} free run-through${n === 1 ? "" : "s"} this term</span>`; };
+  // the extras' tag: nothing on Pro, the free run-through while it's left, else PRO
+  const extrasTag = () => !locked() ? "" : presLeft() > 0 ? " " + freeTag() : ` ${PRO_BADGE}`;
+  // a run's results (stats, coach feedback) are open on Pro, and for the one run that used the free run-through
+  const runOpen = run => !locked() || !!(run && run.trial);
+  // tapping a locked result: with the free run-through still left, how to use it (no Pro sheet); once it's used, the Pro sheet
+  const extrasLocked = why => { if (presLeft() > 0) toast("Turn on Record Me before your next run-through to see your pace, filler words and coach feedback. Your free run-through with extras this term is waiting."); else presGone(why); };
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const clickAct = act => { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = act; document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
   const SP_COLORS = ["#7A4FD6", "#E07A2E", "#1E9E74", "#2F6FE4", "#D9467A", "#B8860B"];
@@ -133572,13 +133670,14 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
           : `<div class="pr-card-row"><span>Time Goal</span>${stepper(p.target, "pr-tgt", "prTgtS")}</div>`}
         <span class="pr-card-sub">${p.split === "custom" ? "Your own time for each slide" : `Each slide: ${fmt(p.target * 1000 / S.d.n)}`} · ${S.d.n} slides</span>
         <button type="button" class="btn small pr-plan-btn pr-hero" data-act="pr-plan" aria-expanded="${S.planOpen}">${S.planOpen ? "Hide the Plan" : "Plan: Slide Times, Speakers, Sections"}</button>
-        <label class="pr-tog"><span><b>Record Me${lk ? ` ${PRO_BADGE}` : ""}</b><em>Listen back, read what you said, and get feedback</em></span><input type="checkbox" id="prRecOn" ${S.rec ? "checked" : ""} ${canRec ? "" : "disabled"}></label>
+        <label class="pr-tog"><span><b>Record Me${lk && !S.trial ? extrasTag() : ""}</b><em>Listen back, read what you said, and get feedback</em></span><input type="checkbox" id="prRecOn" ${S.rec ? "checked" : ""} ${canRec ? "" : "disabled"}></label>
         <label class="pr-tog"><span><b>Speaker Notes</b><em>${hasNotes ? "Below each slide, only for you" : "These slides have none"}</em></span><input type="checkbox" id="prNotesOn" ${S.showNotes && hasNotes ? "checked" : ""} ${hasNotes ? "" : "disabled"}></label>
         <label class="pr-tog"><span><b>Pace Nudges</b><em>A glow when a slide runs long, and a wrap-up warning</em></span><input type="checkbox" id="prNudgeOn" ${S.nudge ? "checked" : ""}></label>
         ${S.sec ? "" : `<label class="pr-tog"><span><b>Q&amp;A After the Last Slide</b><em>Your companion asks 3 questions an audience might</em></span><input type="checkbox" id="prQaOn" ${S.qaOn ? "checked" : ""}></label>`}
         ${fire("pr-ready-extra", p, S).filter(Boolean).join("")}
         <button type="button" class="btn small pr-plan-btn" data-act="pr-friend">${IC.users} Rehearse With a Friend</button>
-        <button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote${lk ? ` ${PRO_BADGE}` : ""}</button>
+        <button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote${lk && !S.trial ? extrasTag() : ""}</button>
+        ${lk && S.trial ? `<p class="mini pr-card-note pr-trial-note" role="note">This run-through uses your free extras for this term: recording, the Phone Remote, pace and filler words, and coach feedback. It counts when you press play.</p>` : ""}
         ${p.source === "gslides" && p.gid ? `<button type="button" class="btn small" data-act="pr-gfresh">Get Latest From Google Slides</button>` : ""}
         ${p.source === "canva" && p.cid ? `<button type="button" class="btn small" data-act="pr-cfresh">Get Latest From Canva</button>` : ""}
         ${S.note ? `<p class="mini pr-card-note">${esc(S.note)}</p>` : ""}
@@ -133587,7 +133686,13 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       </div>
       <div class="pr-plan" id="prPlan" ${S.planOpen ? "" : "hidden"}></div></div>`;
     const bind = (sel, fn) => { const x = box.querySelector(sel); if (x) x.addEventListener("change", () => fn(x)); };
-    bind("#prRecOn", r => { if (r.checked && locked()) { r.checked = false; proWhy("Recording a practice run is part of Studyboard Pro: listen back to each slide, read what you said, and get feedback."); return; } S.rec = r.checked; p.rec = r.checked; save(); });
+    bind("#prRecOn", r => {
+      if (locked()) {
+        // the free plan: the term's free run-through with extras (kept for this run only, not saved as the presentation's setting)
+        if (r.checked && !(presLeft() > 0)) { r.checked = false; presGone("Recording a practice run: listen back to each slide, read what you said, and get feedback."); return; }
+        S.rec = r.checked; S.trial = r.checked || !!(RM && !RM.friend); paintReady(); return;
+      }
+      S.rec = r.checked; p.rec = r.checked; save(); });
     bind("#prNotesOn", n => { S.showNotes = n.checked; p.notes = n.checked; save(); drawCur(); });
     bind("#prNudgeOn", n => { S.nudge = n.checked; p.nudge = n.checked; save(); });
     bind("#prQaOn", n => { S.qaOn = n.checked; p.qa = n.checked; save(); });
@@ -133712,20 +133817,32 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   let tick = 0, remTick = 0;
   const loop = () => { clearInterval(tick); tick = setInterval(() => { if (!STG || !STG.el.isConnected) { clearInterval(tick); return; } paint(); srKeep(STG); if (++remTick % 4 === 0) remoteSend(); }, 250); };
   async function play(){
-    const S = STG; if (!S || S.running) return;
+    const S = STG; if (!S || S.running || S.starting) return;
     if (S.follow) { liveCmd(S, "start"); return; }
     if (!S.started) {
-      if (S.rec) await recStart(S);
-      if (STG !== S) return;
-      S.started = true; S.startedAt = Date.now(); paintReady();
-      S.open = {i: S.i, a: 0};
-      wake(true);
-      if (S.qaOn && !S.sec) qaPrepare(S);
+      S.starting = true;
+      try { if (!(await begin(S))) return; } finally { S.starting = false; }
     }
     S.t0 = now(); S.running = true;
     if (S.mr && S.mr.state === "paused") try { S.mr.resume(); } catch (e) {}
     srRun(S);
     setPlayBtn(); loop(); paint(); drawCur();
+  }
+  // the first press of play: the recording starts, the free run-through is taken, the run is marked started (false: it was closed)
+  async function begin(S){
+    if (S.rec) await recStart(S);
+    if (STG !== S) return false;
+    // the free plan's run-through with extras: counted now, as it starts with an extra on (a microphone that didn't start and no
+    // Phone Remote: nothing to count)
+    if (S.trial && locked()) {
+      if ((S.recOn || (RM && !RM.friend)) && presLeft() > 0 && typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("present", S.p.id, {quiet: true})) { if (STG !== S) return false; S.trialOn = true; }
+      else { S.trial = false; if (RM && !RM.friend) remoteEnd(); }
+    }
+    S.started = true; S.startedAt = Date.now(); paintReady();
+    S.open = {i: S.i, a: 0};
+    wake(true);
+    if (S.qaOn && !S.sec) qaPrepare(S);
+    return true;
   }
   function pause(){
     const S = STG; if (!S || (!S.running && !S.follow)) return;
@@ -133983,7 +134100,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       else stageClose();
       return;
     }
-    if (!S.started || clockMs(S) < 2000) { liveEnd(S, null); stageClose(); return; }
+    if (!S.started || clockMs(S) < 2000) { if (S.trialOn && typeof PLAN !== "undefined" && PLAN && PLAN.refundRun) PLAN.refundRun("present"); liveEnd(S, null); stageClose(); return; }
     if (S.running) { S.acc = clockMs(S); S.running = false; }
     if (S.open) { S.seg.push({i: S.open.i, a: S.open.a, b: S.acc}); S.open = null; }
     if (S.qa) { const g = S.qa.seg[S.qa.seg.length - 1]; if (g.b == null) g.b = S.acc; }
@@ -134000,7 +134117,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       seg: S.seg.map(x => [x.i, Math.round(x.a), Math.round(x.b)]), tr: S.tr, audio: false, mime: blob ? blob.type : "", sec: S.sec ? S.sec.slice() : null,
       sp: g ? {sp: g.sp.map(s => ({id: s.id, name: s.name, c: s.c})), by: (g.by || []).slice()} : null,
       qa: S.qa ? {qs: S.qa.qs.slice(), seg: S.qa.seg.map(x => [x.q, Math.round(x.a), Math.round(x.b == null ? S.acc : x.b)])} : null,
-      vskip: S.vskip.length ? S.vskip.slice(0, 100) : null, early: early || undefined};
+      vskip: S.vskip.length ? S.vskip.slice(0, 100) : null, early: early || undefined, trial: S.trialOn || undefined};
     if (early) {
       if (S.lv) run.live = true;
       liveEnd(S, run);
@@ -134145,7 +134262,11 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   async function remoteStart(mode){
     const S = STG; if (!S) return;
     const friend = mode === "friend";
-    if (!friend && locked()) { proWhy("Using your phone as a remote is part of Studyboard Pro: the clock, your notes and the next slide in your hand."); return; }
+    if (!friend && locked() && !S.trialOn) {
+      // the free plan: before the run starts, the term's free run-through with extras covers it; otherwise the Pro sheet
+      if (!S.started && presLeft() > 0) { S.trial = true; paintReady(); }
+      else { presGone("Using your phone as a remote: the clock, your notes and the next slide in your hand."); return; }
+    }
     if (RM && !!RM.friend === friend) { RM.hide = false; remotePanel(); return; }
     if (RM) remoteEnd();
     const R = RM = {linked: false, err: "", url: "", friend, people: new Map()};
@@ -134266,7 +134387,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   function reviewDraw(){
     const R = RV; if (!R) return;
     const {p, run, idx} = R, d = run.total - run.target * 1000, max = Math.max(...idx.map(k => Math.max(run.times[k], run.budgets[k]))) * 1.05 || 1;
-    const when = new Date(run.at), num = p.runs.length - p.runs.indexOf(run), lk = locked(), st = stats(run), hasTr = (run.tr || []).length > 0;
+    const when = new Date(run.at), num = p.runs.length - p.runs.indexOf(run), lk = !runOpen(run), st = stats(run), hasTr = (run.tr || []).length > 0;
     const chip = Math.abs(d) <= 5000 ? ["ok", "Right on time"] : d > 0 ? [d > 30000 ? "over" : "warn", `${fmt(d)} over`] : ["ok", `${fmt(-d)} under`];
     const sp = run.sp && run.sp.sp.length ? run.sp : null;
     const spRows = sp ? sp.sp.map(s => { const ks = idx.filter(k => (sp.by[k] || sp.sp[0].id) === s.id), t = ks.reduce((a, k) => a + run.times[k], 0), b = ks.reduce((a, k) => a + run.budgets[k], 0); return {s, t, b}; }).filter(x => x.b > 0) : [];
@@ -134278,9 +134399,9 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
         <button type="button" class="btn" data-act="pr-close">Close</button>
         <button type="button" class="btn primary pr-hero" data-act="pr-again">${run.sec ? "Practice This Section Again" : "Practice Again"}</button>
       </div>
-      ${hasTr ? `<div class="pr-stats">${lk ? `<button type="button" class="pr-stat pr-stat-pro" data-act="pr-pro-stats"><b>Pace and Filler Words</b><span>See words a minute and every um, like and so, slide by slide ${PRO_BADGE}</span></button>`
+      ${hasTr ? `<div class="pr-stats">${lk ? `<button type="button" class="pr-stat pr-stat-pro" data-act="pr-pro-stats"><b>Pace and Filler Words</b><span>See words a minute and every um, like and so, slide by slide${extrasTag()}</span></button>`
         : `<div class="pr-stat"><span>Pace</span><b>${st.wpm ? st.wpm + " wpm" : "—"}</b><em>${st.wpm > 175 ? "Quite fast. Try pausing between points." : st.wpm && st.wpm < 110 ? "On the slow side" : st.wpm ? "A comfortable speed" : ""}</em></div><div class="pr-stat"><span>Filler words</span><b>${fillN(st.fill)}</b><em>${esc(fillTxt(st.fill) || "None picked up")}</em></div><div class="pr-stat"><span>Words</span><b>${st.wc}</b><em>${run.qa ? "Before Q&amp;A" : "In the whole run"}</em></div>`}
-        <button type="button" class="pr-stat pr-coach-btn" data-act="pr-coach">${IC.spark}<b>${run.coach ? "Coach Feedback" : "Get Coach Feedback"}</b><span>${lk ? `Clarity, rushed slides and what to cut ${PRO_BADGE}` : run.coach ? "Clarity, rushed slides and what to cut" : "AI reads your run and suggests what to change"}</span></button></div>` : ""}
+        <button type="button" class="pr-stat pr-coach-btn" data-act="pr-coach">${IC.spark}<b>${run.coach ? "Coach Feedback" : "Get Coach Feedback"}</b><span>${lk ? `Clarity, rushed slides and what to cut${extrasTag()}` : run.coach ? "Clarity, rushed slides and what to cut" : "AI reads your run and suggests what to change"}</span></button></div>` : ""}
       <div class="pr-coach" id="prCoach" ${run.coach ? "" : "hidden"}></div>
       ${fire("pr-review-extra", p, run).filter(Boolean).join("")}
       <div class="pr-rbody">
@@ -134306,7 +134427,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   function detailDraw(){
     const R = RV; if (!R) return; const box = R.el.querySelector("#prDetail"); if (!box) return;
     if (R.qi >= 0) { qaDetail(box); return; }
-    const {run} = R, i = R.i, t = run.times[i], b = run.budgets[i], diff = t - b, lk = locked();
+    const {run} = R, i = R.i, t = run.times[i], b = run.budgets[i], diff = t - b, lk = !runOpen(run);
     const segs = segsOf(run, i), said = wordsIn(run, segs).map(x => x.s).join(" ");
     const wc = said.split(/\s+/).filter(Boolean).length, wpm = t > 5000 && wc ? Math.round(wc / (t / 60000)) : 0, fm = fillers(said);
     const notes = R.d ? R.d.notes[i] : "", chk = notes && said ? notesCheck(notes, said) : [];
@@ -134368,7 +134489,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   const COACH_SCHEMA = {type: "OBJECT", properties: {summary: {type: "STRING"}, clarity: {type: "STRING"}, rushed: {type: "ARRAY", items: {type: "OBJECT", properties: {slide: {type: "INTEGER"}, why: {type: "STRING"}}, required: ["slide", "why"]}}, cuts: {type: "ARRAY", items: {type: "OBJECT", properties: {slide: {type: "INTEGER"}, cut: {type: "STRING"}}, required: ["slide", "cut"]}}, tip: {type: "STRING"}}, required: ["summary", "clarity", "rushed", "cuts", "tip"]};
   async function coach(){
     const R = RV; if (!R) return; const box = R.el.querySelector("#prCoach"); if (!box) return;
-    if (locked()) { proWhy("Coach feedback is part of Studyboard Pro: how clear your run was, the slides you rushed, and what to cut where you ran long."); return; }
+    if (!runOpen(R.run)) { extrasLocked("Coach feedback: how clear your run was, the slides you rushed, and what to cut where you ran long."); return; }
     if (R.run.coach) { box.hidden = !box.hidden; if (!box.hidden) coachDraw(); return; }
     if (typeof aiReady !== "function" || !aiReady()) { toast("Set up AI first, then try again.", null, {label: "Set Up AI", fn: () => { stageClose(); clickAct("ai-setup"); }}); return; }
     box.hidden = false; box.innerHTML = `<p class="pr-busy"><span class="ai-spin" aria-hidden="true"></span>Your coach is listening back…</p>`;
@@ -134482,7 +134603,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       case "pr-rqa": reviewSelect(Number(d.i) || 0, true); return true;
       case "pr-aplay": audioToggle(); return true;
       case "pr-coach": coach(); return true;
-      case "pr-pro-stats": proWhy("Pace and filler words are part of Studyboard Pro: words a minute and every um, like and so, slide by slide."); return true;
+      case "pr-pro-stats": extrasLocked("Pace and filler words: words a minute and every um, like and so, slide by slide."); return true;
       case "pr-remote": remoteStart(); return true;
       case "pr-friend": remoteStart("friend"); return true;
       case "pr-join-code": { const w = window.open(SITE() + "/present-remote.html", "_blank", "noopener"); if (!w) location.href = SITE() + "/present-remote.html"; return true; }
@@ -134520,7 +134641,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (STG && STG.d) drawCur(); else if (RV) detailDraw(); }, 150); });
 
   if (window.SBPRO && SBPRO.addFeature) {
-    SBPRO.addFeature({id: "present", name: "Presentation Practice Extras", free: "Timing, Plans, Groups, Q&A", pro: "Recording, Stats, Coach, Phone Remote", where: "Review, Presentations", icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>'});
+    SBPRO.addFeature({id: "present", name: "Presentation Practice Extras", free: "Timing, Plans, Groups, Q&A; the extras for 1 run-through a term", pro: "Recording, Stats, Coach, Phone Remote", where: "Review, Presentations", icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>'});
   }
   window.SBPRESENT = {listHtml, open: stageOpen, add: newSheet, list: () => LIST.slice(), loaded: () => LOADED, todayHtml: () => fire("pr-today").filter(Boolean).join(""), taskHtml: t => fire("pr-task", t).filter(Boolean).join(""),
     // for 99-present-groups.js

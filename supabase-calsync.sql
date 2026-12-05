@@ -30,7 +30,26 @@ alter table public.calsync_accounts enable row level security;
 alter table public.calsync_map enable row level security;
 revoke all on public.calsync_accounts, public.calsync_map from public, anon, authenticated;
 
--- Pro, or no paywall yet (works whether or not supabase-plans.sql has been run)
+-- The free month: an account on the free plan can try two-way sync free for 30 days, once. Started from the app
+-- (calsync_trial_start); never reset, so a second month can't be had by starting again. The app can't read or write the
+-- table itself, only through the two functions below.
+create table if not exists public.calsync_trials (
+  user_id    uuid primary key references auth.users(id) on delete cascade,
+  started_at timestamptz not null default now()
+);
+alter table public.calsync_trials enable row level security;
+revoke all on public.calsync_trials from public, anon, authenticated;
+-- The same month, kept against the account's email (plans_email_hash in supabase-plans.sql: Gmail dots and +tags count as one
+-- address) and not deleted with the account, so deleting the account and signing up again with the same email doesn't give a
+-- second month. Only the hash is kept.
+create table if not exists public.calsync_trial_emails (
+  who        text primary key,
+  started_at timestamptz not null default now()
+);
+alter table public.calsync_trial_emails enable row level security;
+revoke all on public.calsync_trial_emails from public, anon, authenticated;
+
+-- Pro, or no paywall yet (works whether or not supabase-plans.sql has been run), or the account's free month still running
 create or replace function public.calsync_allowed(p_uid uuid) returns boolean
 language plpgsql stable security definer set search_path = pg_catalog, public as $$
 declare pw boolean := false; pro boolean := true;
@@ -38,8 +57,39 @@ begin
   if to_regprocedure('public.studyboard_paywall()') is not null then execute 'select public.studyboard_paywall()' into pw; end if;
   if not coalesce(pw, false) then return true; end if;
   if to_regprocedure('public.studyboard_is_pro(uuid)') is not null then execute 'select public.studyboard_is_pro($1)' into pro using p_uid; end if;
-  return coalesce(pro, false);
+  if coalesce(pro, false) then return true; end if;
+  return exists (select 1 from public.calsync_trials t where t.user_id = p_uid and now() < t.started_at + interval '30 days');
 end $$;
+
+-- Start the signed-in account's free month (once: starting again changes nothing). Returns when it ends, or null when nobody
+-- is signed in, the account is a guest, or two-way sync is already open to it (Pro, the free weeks, no paywall), so the month
+-- isn't spent while it isn't needed.
+create or replace function public.calsync_trial_start() returns timestamptz
+language plpgsql volatile security definer set search_path = pg_catalog, public as $$
+declare uid uuid := auth.uid(); s timestamptz; guest boolean := false; w text;
+begin
+  if uid is null then return null; end if;
+  select started_at into s from public.calsync_trials where user_id = uid;
+  if s is not null then return s + interval '30 days'; end if;
+  select coalesce((to_jsonb(u) ->> 'is_anonymous')::boolean, false) into guest from auth.users u where u.id = uid;
+  if not found or guest then return null; end if;
+  if public.calsync_allowed(uid) then return null; end if;
+  if to_regprocedure('public.plans_email_hash(text)') is not null then
+    execute 'select public.plans_email_hash(u.email) from auth.users u where u.id = $1' into w using uid;
+  end if;
+  -- this email had its month on an account since deleted: the same month (usually long over), not a new one
+  if w is not null then select e.started_at into s from public.calsync_trial_emails e where e.who = w; end if;
+  insert into public.calsync_trials (user_id, started_at) values (uid, coalesce(s, now())) on conflict (user_id) do nothing;
+  select started_at into s from public.calsync_trials where user_id = uid;
+  if w is not null then insert into public.calsync_trial_emails (who, started_at) values (w, s) on conflict (who) do nothing; end if;
+  return s + interval '30 days';
+end $$;
+-- The signed-in account's free month: {started_at, ends_at, active}, or null if it never started one
+create or replace function public.calsync_trial_status() returns jsonb
+language sql stable security definer set search_path = pg_catalog, public as $$
+  select jsonb_build_object('started_at', t.started_at, 'ends_at', t.started_at + interval '30 days', 'active', now() < t.started_at + interval '30 days')
+  from public.calsync_trials t where t.user_id = auth.uid();
+$$;
 
 -- One sync at a time per account and provider
 create or replace function public.calsync_lock(p_uid uuid, p_provider text, p_secs int default 120) returns boolean
@@ -118,6 +168,8 @@ begin
 end $$;
 
 -- Who may call what
+revoke all on function public.calsync_trial_start(), public.calsync_trial_status() from public, anon, authenticated;
+grant execute on function public.calsync_trial_start(), public.calsync_trial_status() to authenticated;
 revoke all on function public.calsync_allowed(uuid), public.calsync_lock(uuid, text, int), public.calsync_unlock(uuid, text, boolean), public.calsync_account(uuid, text),
   public.calsync_status(uuid), public.calsync_connect(uuid, text, text, text, text), public.calsync_update(uuid, text, text, text, text), public.calsync_disconnect(uuid, text),
   public.calsync_map_get(uuid, text), public.calsync_map_save(uuid, text, jsonb, text[]) from public, anon, authenticated;

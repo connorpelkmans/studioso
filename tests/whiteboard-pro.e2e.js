@@ -18,7 +18,7 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
     const ctx = await browser.newContext({viewport: {width: 1280, height: 900}});
     await ctx.routeWebSocket(/supabase\.co/, ws => ws.close());   // route() does not cover WebSockets: keep the fake token off the real Realtime server
     await ctx.route(/supabase\.co|googleapis\.com/, r => r.abort());
-    await ctx.addInitScript(([seed, free]) => { try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("studyboard:notesView", "wb"); localStorage.setItem("studioso:sb", JSON.stringify("local")); }
+    await ctx.addInitScript(([seed, free]) => { window.__SB_TEST = true; try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("studyboard:notesView", "wb"); localStorage.setItem("studioso:sb", JSON.stringify("local")); }
       if (free) localStorage.setItem("studyboard:paywall-test", "1"); } catch (e) {} }, [seed || SEED, free]);
     const page = await ctx.newPage(); page.errs = []; page.on("pageerror", e => page.errs.push(e.message));
     await page.goto(base); await page.waitForFunction(() => window.__sbProStudy && window.__sbNotePhotos && window.SBWB && SBWB.pictures);
@@ -51,6 +51,7 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
       const f = await page.evaluate(id => state.files[id], it && it.f);
       ok(it && f && /\.webp$/.test(f.name) && f.folderId === "notes" && f.courseId === "c1", "Add a Picture stores it as a file (WebP, in the board's course): " + (f && f.name));
       ok(Math.abs(it.w / it.h - 4 / 3) < 0.02, "it keeps its shape: " + it.w + " x " + it.h);
+      ok(await page.evaluate(() => !((state.settings.freeRuns || {}).wbpic)), "Pro: adding a picture counts no free use");
       ok(await page.locator(".wb-imgs .wb-img img").count() === 1 && await page.locator(".wb-selbar:not([hidden])").count() === 1 && await page.evaluate(() => SBWB.tool()) === "select", "it shows on the board, selected, with Select on");
       ok((await page.locator('.wb-selbar [data-wb="restyle-menu"]').textContent()).includes("Draw"), "its menu offers Draw (which opens the drawing styles)");
       await page.evaluate(async () => {
@@ -175,10 +176,32 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
       const {ctx, page} = await mk(true, seed);
       await page.evaluate(b => { Object.entries(b).forEach(([k, v]) => { window.__bytes[k] = new Uint8Array(v); }); SBWB.pictures.retry(); }, saved.bytes);
       await page.waitForTimeout(400);
-      ok(await page.locator('.wb-tray [data-wb="pic"] .wb-pro').count() === 1, "free: the Picture tool shows a Pro badge");
+      const tool = page.locator('.wb-tray [data-wb="pic"]');
+      const used = () => page.evaluate(() => ((state.settings.freeRuns || {}).wbpic || {}).n || 0);
       ok(await page.locator(".wb-imgs .wb-img img").count() === 1, "free: a picture already on the board still shows");
+      ok(await page.locator('.wb-tray [data-wb="pic"] .wb-free').textContent() === "2 free" && /2 free this term/.test(await tool.getAttribute("aria-label")) && /2 free this term/.test((await tool.getAttribute("title")) || (await tool.getAttribute("data-tipfull"))), "free: the Picture tool says 2 free this term (no PRO badge)");
+      ok(await page.locator("dialog[open]").count() === 0, "free: nothing opens by itself");
+      // the picker opening (and closing without a picture) costs nothing
+      const [fc0] = await Promise.all([page.waitForEvent("filechooser"), tool.click()]);
+      await fc0.setFiles([]); await page.waitForTimeout(250);
+      ok(await used() === 0 && await page.locator("dialog[open]").count() === 0, "free: the picker opens, and closing it without a picture uses nothing");
+      const png = Buffer.from(await page.evaluate(async () => Array.from(new Uint8Array(await (await window.__pic()).arrayBuffer()))));
+      const [fc1] = await Promise.all([page.waitForEvent("filechooser"), page.click('.wb-tray [data-wb="pic"]')]);
+      await fc1.setFiles({name: "one.png", mimeType: "image/png", buffer: png}); await page.waitForTimeout(700);
+      ok(await page.locator(".wb-imgs .wb-img img").count() === 2 && await used() === 1, "free: a picture is added, and counted once it's on the board");
+      ok(await page.locator('.wb-tray [data-wb="pic"] .wb-free').textContent() === "1 free", "free: the tool now says 1 free");
+      // two at once with one left: only the first goes on
+      await page.evaluate(async () => { await SBWB.pictures.add([await window.__pic(), await window.__pic()]); }); await page.waitForTimeout(500);
+      ok(await page.locator(".wb-imgs .wb-img img").count() === 3 && await used() === 2, "free: with one left, only one more goes on");
+      ok(await page.locator('.wb-tray [data-wb="pic"] .wb-pro:not(.wb-free)').count() === 1 && /Studyboard Pro/.test(await page.locator('.wb-tray [data-wb="pic"]').getAttribute("aria-label")), "free: spent, the tool shows a PRO badge");
+      ok(await page.locator("dialog[open]").count() === 0, "free: spent, still nothing opens by itself");
       await page.click('.wb-tray [data-wb="pic"]'); await page.waitForTimeout(300);
-      ok(await page.locator("dialog[open]").count() === 1 && /Pictures on the whiteboard/.test(await page.locator("dialog[open]").textContent()), "free: the Picture tool opens the Pro sheet");
+      const reason = await page.locator("dialog[open] .plan-reason").textContent().catch(() => "");
+      ok(/You've used your 2 free whiteboard pictures a term\. The next one comes next term/.test(reason) && /Pictures on the whiteboard/.test(reason), "free: spent, tapping it opens the Pro sheet with the reason: " + reason.trim());
+      await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+      // Draw (the AI redraw) stays Pro
+      await page.evaluate(() => { const it = SBWB.board().items.find(i => i.k === "i"); SBWB.select(["i" + it.id]); }); await page.waitForTimeout(150);
+      ok(await page.locator('.wb-selbar [data-wb="restyle"] .pro-badge').count() === 1, "free: Draw keeps its PRO badge");
       ok(!page.errs.length, "no page errors (free): " + page.errs.join(" | "));
       await ctx.close();
     }
