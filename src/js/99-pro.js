@@ -339,7 +339,23 @@ var SBPRO = null;
         ${window.SBEARLY && SBEARLY.kind() ? "" : `<li><span class="pf-t"><b>Show My Badge in Groups</b><span class="mini">A small star beside your name in study groups, so others know you support Studyboard.</span></span>${sw("pro-badge", S().badge, "Show my supporter badge in groups")}</li>`}</ul>` : "";
     return `<details class="pro-all"><summary>Show All</summary>${lead || ""}<h3 class="fsec pro-all-h">Every Pro Feature</h3><ul class="pro-feats">${rows}</ul></details>${extras}`;
   }
-  const compareRows = () => FEATURES.filter(f => f.compare !== false && TOP.includes(f.id)).sort((a, b) => TOP.indexOf(a.id) - TOP.indexOf(b.id)).map(f => [f.name, f.free || "—", f.pro || "Included"]);
+  // The Free and Pro table. A feature the free plan has a few free uses of shows them, worked out from the same rule that counts
+  // them (PLAN.runsCell: RUN_RULES and the server's free_runs), and Unlimited for Pro; the free uses with no feature row of their
+  // own (Quiz Me, Photo to Note…) follow the top ones
+  const RUN_OF = {forecast: "forecast", reader: "pdfedit", lecture: "lecture", rubric: "rubric", fixgrade: "fix", print: "print", present: "present", teachback: "teach", smartremind: "smart"};
+  const MORE_RUNS = ["quiz", "solve", "mock", "photo", "link", "wbpic"];
+  const cell = k => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsCell ? PLAN.runsCell(k) : ""; } catch (e) { return ""; } };
+  const compareRows = () => {
+    const top = TOP.concat(["fixgrade", "teachback", "present", "print", "smartremind"]);
+    const rows = FEATURES.filter(f => f.compare !== false && top.includes(f.id)).sort((a, b) => top.indexOf(a.id) - top.indexOf(b.id)).map(f => {
+      const k = RUN_OF[f.id], c = k ? cell(k) : "";
+      if (f.id === "calsync") return [f.name, "A Free Month, Once", "Included"];
+      return c ? [f.name, c, k === "smart" ? "Included" : "Unlimited"] : [f.name, f.free || "—", f.pro || "Included"];
+    });
+    const name = k => k === "wbpic" ? "Whiteboard Pictures" : (() => { try { return PLAN.runName(k); } catch (e) { return ""; } })();
+    MORE_RUNS.forEach(k => { const c = cell(k), n = name(k); if (c && n && !rows.some(r => r[0] === n)) rows.push([n, c, "Unlimited"]); });
+    return rows;
+  };
   // The same features as buttons on the tabs they belong to
   function tabBtns(where){
     const b = (act, id, label, icon, tip, tag) => `<button type="button" class="btn small pro-tab-btn" data-act="${act}"${id ? ` data-id="${id}"` : ""} title="${esc(tip)}" aria-label="${esc(label)}">${ico(icon)}<span>${esc(label)}</span>${tag ? PRO_BADGE : ""}</button>`;

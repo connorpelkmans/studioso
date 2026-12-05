@@ -30109,6 +30109,18 @@ window.__sbPlanObj = () => PLAN;
     return false;
   }
   // the free allowance, in words: "1 free Quiz Me session every two weeks", "1 free Rubric Check a month"
+  // the free plan's allowance as a table cell, from the same rule (and the server's count): "1 Forecast a Term", "3 PDFs in All",
+  // "1 Plan a Month per Course"; "—" for none (the Free and Pro table, so it can't fall out of step with what's counted)
+  function runsCell(kind){
+    const r = ruleOf(kind); if (!r) return "";
+    if (!r.n) return "—";
+    if (kind === "smart") return "A 2-Week Trial";
+    const cap = t => String(t).replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase()), w = cap(RUN_NAMES[kind] ? RUN_NAMES[kind][r.n === 1 ? 1 : 2] : runWords(kind, r.n));
+    const per = r.per === 14 ? "Every 2 Weeks" : r.per === "month" ? (r.each ? "a Month per Course" : "a Month") : r.per === "term" ? "a Term" : r.per === "ever" ? "in All" : r.per === "item" ? "per Paper" : `Every ${r.per} Days`;
+    return `${r.n} ${w} ${per}`;
+  }
+  // a kind's name, for a table row ("Quiz Me", "Photo to Note")
+  const runName = kind => (RUN_NAMES[kind] || [""])[0];
   function runsRule(kind){ const r = ruleOf(kind); return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}`.trim() : ""; }
   // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
@@ -31151,7 +31163,7 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
-    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, runRule: ruleOf, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
@@ -105080,7 +105092,23 @@ var SBPRO = null;
         ${window.SBEARLY && SBEARLY.kind() ? "" : `<li><span class="pf-t"><b>Show My Badge in Groups</b><span class="mini">A small star beside your name in study groups, so others know you support Studyboard.</span></span>${sw("pro-badge", S().badge, "Show my supporter badge in groups")}</li>`}</ul>` : "";
     return `<details class="pro-all"><summary>Show All</summary>${lead || ""}<h3 class="fsec pro-all-h">Every Pro Feature</h3><ul class="pro-feats">${rows}</ul></details>${extras}`;
   }
-  const compareRows = () => FEATURES.filter(f => f.compare !== false && TOP.includes(f.id)).sort((a, b) => TOP.indexOf(a.id) - TOP.indexOf(b.id)).map(f => [f.name, f.free || "—", f.pro || "Included"]);
+  // The Free and Pro table. A feature the free plan has a few free uses of shows them, worked out from the same rule that counts
+  // them (PLAN.runsCell: RUN_RULES and the server's free_runs), and Unlimited for Pro; the free uses with no feature row of their
+  // own (Quiz Me, Photo to Note…) follow the top ones
+  const RUN_OF = {forecast: "forecast", reader: "pdfedit", lecture: "lecture", rubric: "rubric", fixgrade: "fix", print: "print", present: "present", teachback: "teach", smartremind: "smart"};
+  const MORE_RUNS = ["quiz", "solve", "mock", "photo", "link", "wbpic"];
+  const cell = k => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsCell ? PLAN.runsCell(k) : ""; } catch (e) { return ""; } };
+  const compareRows = () => {
+    const top = TOP.concat(["fixgrade", "teachback", "present", "print", "smartremind"]);
+    const rows = FEATURES.filter(f => f.compare !== false && top.includes(f.id)).sort((a, b) => top.indexOf(a.id) - top.indexOf(b.id)).map(f => {
+      const k = RUN_OF[f.id], c = k ? cell(k) : "";
+      if (f.id === "calsync") return [f.name, "A Free Month, Once", "Included"];
+      return c ? [f.name, c, k === "smart" ? "Included" : "Unlimited"] : [f.name, f.free || "—", f.pro || "Included"];
+    });
+    const name = k => k === "wbpic" ? "Whiteboard Pictures" : (() => { try { return PLAN.runName(k); } catch (e) { return ""; } })();
+    MORE_RUNS.forEach(k => { const c = cell(k), n = name(k); if (c && n && !rows.some(r => r[0] === n)) rows.push([n, c, "Unlimited"]); });
+    return rows;
+  };
   // The same features as buttons on the tabs they belong to
   function tabBtns(where){
     const b = (act, id, label, icon, tip, tag) => `<button type="button" class="btn small pro-tab-btn" data-act="${act}"${id ? ` data-id="${id}"` : ""} title="${esc(tip)}" aria-label="${esc(label)}">${ico(icon)}<span>${esc(label)}</span>${tag ? PRO_BADGE : ""}</button>`;

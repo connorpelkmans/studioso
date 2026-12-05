@@ -483,6 +483,18 @@ window.__sbPlanObj = () => PLAN;
     return false;
   }
   // the free allowance, in words: "1 free Quiz Me session every two weeks", "1 free Rubric Check a month"
+  // the free plan's allowance as a table cell, from the same rule (and the server's count): "1 Forecast a Term", "3 PDFs in All",
+  // "1 Plan a Month per Course"; "—" for none (the Free and Pro table, so it can't fall out of step with what's counted)
+  function runsCell(kind){
+    const r = ruleOf(kind); if (!r) return "";
+    if (!r.n) return "—";
+    if (kind === "smart") return "A 2-Week Trial";
+    const cap = t => String(t).replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase()), w = cap(RUN_NAMES[kind] ? RUN_NAMES[kind][r.n === 1 ? 1 : 2] : runWords(kind, r.n));
+    const per = r.per === 14 ? "Every 2 Weeks" : r.per === "month" ? (r.each ? "a Month per Course" : "a Month") : r.per === "term" ? "a Term" : r.per === "ever" ? "in All" : r.per === "item" ? "per Paper" : `Every ${r.per} Days`;
+    return `${r.n} ${w} ${per}`;
+  }
+  // a kind's name, for a table row ("Quiz Me", "Photo to Note")
+  const runName = kind => (RUN_NAMES[kind] || [""])[0];
   function runsRule(kind){ const r = ruleOf(kind); return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}`.trim() : ""; }
   // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
@@ -1525,7 +1537,7 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
-    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, runRule: ruleOf, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
