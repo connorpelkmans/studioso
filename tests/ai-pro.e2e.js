@@ -133,9 +133,13 @@ const STUB = () => {
     ok(sent && sent.model === "claude-haiku-5-5" && sent.output_config.effort === "high", "the server ran it on Haiku 5.5 at high effort");
     ok((await A.page.$$eval("#bdList [data-f=title]", e => e.map(x => x.value)))[0] === STAGES.stages[0].title, "and the answer is used");
     ok(A.ctx.google === 0, "nothing went to Google");
+    // Do This Next asks the AI only when the student taps Ask AI on the card (never by itself in the background)
+    await A.page.waitForTimeout(3000);
+    ok(!aiPosts(A.ctx).some(c => c.body && c.body.task === "plan"), "nothing is sent for Do This Next by itself");
+    await A.page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "nu-ai"; document.body.appendChild(b); b.click(); b.remove(); });
     for (let i = 0; i < 40 && !aiPosts(A.ctx).some(c => c.body && c.body.task === "plan"); i++) await A.page.waitForTimeout(250);
     const planJob = aiPosts(A.ctx).find(c => c.body && c.body.task === "plan"), planSent = W.sent.find(r => /expert study planner/i.test(JSON.stringify(r.system || "")));
-    ok(planJob && planJob.body.auto === true && planSent && planSent.output_config.effort === "medium", "the automatic plan is sent as automatic, and runs on Haiku 5.5 at medium");
+    ok(planJob && planJob.body.auto !== true && planSent && planSent.output_config.effort === "medium", "Ask AI on Do This Next goes as the student's own request, and runs at medium effort");
 
     // 3. The allowance used up: the student is told, and no request is sent (filled two days ago, inside the last 7)
     const m = deps.meter("0b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a5b"); m.now = () => Date.now() - 2 * 86400000;
