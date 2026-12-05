@@ -7133,7 +7133,7 @@ function aiSetupSheet(fromFeature, opts){
       <label class="f"${noKeys ? " hidden" : ""}><span class="lh">Default Model <span class="hint">you can also switch in any AI window</span></span><select id="aiDefault">${modelOpts()}</select></label>
       <fieldset class="ai-auto"><legend>Automatic AI</legend>
         <label class="mi-check"><input type="checkbox" id="aiAuto" ${(ai => ai.auto !== undefined ? ai.auto : isAutoFree(c.provider, c.model))((state.settings && state.settings.ai) || {}) ? "checked" : ""}> Improve Today's Plan and study sessions automatically</label>
-        <p class="mini" style="margin:0">AI helps in the background, like picking <b>Do This Next</b> and estimating hours. It never changes anything without a tap. Choose the parts in <button type="button" class="link-btn" data-act="auto-panel">What Each Part Does</button>.</p>
+        <p class="mini" style="margin:0">AI helps in the background, like tuning study sessions and flagging important announcements, and picks <b>Do This Next</b> when you tap Ask AI. It never changes anything without a tap. Choose the parts in <button type="button" class="link-btn" data-act="auto-panel">What Each Part Does</button>.</p>
         <label class="f"${noKeys ? " hidden" : ""}><span class="lh">Model for Automatic AI</span><select id="aiAutoModel"><option value="free" ${((state.settings.ai || {}).autoModel || "free") === "free" ? "selected" : ""}>Free Gemini (no cost)</option><option value="default" ${(state.settings.ai || {}).autoModel === "default" ? "selected" : ""}>My default model</option></select></label>
         <p class="ai-disclaimer mini" id="aiAutoWarn" hidden style="margin:0"></p>
         <button type="button" class="btn small" data-act="auto-panel">What Automatic AI Is Doing</button>
@@ -7234,7 +7234,7 @@ function aiSetupSheet(fromFeature, opts){
     if (prev.ownKey) next.ownKey = true;
     const e = autoEngine(), paid = !isAutoFree(e.provider, e.model), tag = `${e.provider}|${e.model}`;
     const keep = Object.assign({}, recv, aiBlockedKeys()); Object.keys(keep).forEach(p => { if (!k[p]) k[p] = keep[p]; });
-    const finish = msg => { aiKeysSetLocal(k); state.settings = Object.assign({}, state.settings, {ai: next}); saveSettings(); AUTO.sig = ""; AUTO.planAt = 0; autoErr = null; autoSave(); if (dlg.open) dlg.close(); toast(msg); scheduleRender();
+    const finish = msg => { aiKeysSetLocal(k); state.settings = Object.assign({}, state.settings, {ai: next}); saveSettings(); AUTO.planAt = 0; autoErr = null; autoSave(); if (dlg.open) dlg.close(); toast(msg); scheduleRender();
       const pv = next.provider; if (k[pv] && !aiConsented(pv)) setTimeout(() => aiConsentAsk(pv), 300); };
     if (next.auto && paid && next.autoPaidOk !== tag) {
       autoPaidConfirmSheet(e, ok => { if (ok) { next.autoPaidOk = tag; finish("AI settings saved. Automatic AI will use your paid model."); } else { next.auto = false; finish("AI settings saved. Automatic AI is off."); } });
@@ -9582,10 +9582,9 @@ function nuScore(F){
   nuStick(scored);
   return {pool, scored, gapMin, gapWhat, focusLen, now};
 }
-// The automatic AI's stored pick, if it's still open and doesn't jump something more pressing
+// The AI's pick from the student's last Ask AI, while the task list is unchanged, if it's still open and doesn't jump something more pressing
 function nuAiPick(scored, exm){
-  const today = todayISO();
-  let ai = !exm && autoPlanOn() && AUTO.next && AUTO.next.day === today && Date.now() - (AUTO.next.at || 0) < 8 * 3600000 ? (AUTO.next.list || []).find(x => scored.some(y => y.x.t.id === x.id)) : null;
+  let ai = !exm && nuAiFresh() ? (AUTO.next.list || []).find(x => scored.some(y => y.x.t.id === x.id)) : null;
   if (ai) {
     const idx = scored.findIndex(y => y.x.t.id === ai.id), y = scored[idx], top = scored[0];
     const urgent = top.x.dl <= 0 && top.x.R > 0 && (top.x.behind > 0 || top.x.rho >= 0.9) && y.x.dl > 0;
@@ -9659,16 +9658,18 @@ function nextUpStudy(F, top, pool, focusLen){
   ui.nextShown = "study:" + t.id;
   return {x: ex, why, step: null, mins: ex.dl <= 1 ? Math.min(focusLen, 30) : focusLen, left: pool.length, ai: false, study: true, hasPlan, label: "Study for " + t.title};
 }
-// Heads Up: things the automatic AI noticed that are easy to miss
+// Heads Up: things the AI noticed that are easy to miss, from the student's last Ask AI on Do This Next
 const HEADS_HIDE = "studyboard:heads:hide";
 const headKey = h => h.id ? "t:" + h.id : "x:" + String(h.text || "").toLowerCase().replace(/[^a-z]+/g, " ").trim().slice(0, 40);
 function headsHtml(){
-  if (!autoPlanOn() || !AUTO.heads || AUTO.heads.day !== todayISO()) return "";
+  if (!AUTO.heads || !AUTO.heads.asked || AUTO.heads.day !== todayISO() || !autoFeatOn("plan")) return "";
   let hid = {}; try { hid = JSON.parse(localStorage.getItem(HEADS_HIDE) || "{}") || {}; } catch(e) {}
   const list = (AUTO.heads.list || []).filter(h => !(Date.now() - (hid[headKey(h)] || 0) < 7 * 864e5) && (!h.id || (state.tasks[h.id] && state.tasks[h.id].status !== "done")));
   if (!list.length) return "";
   return `<div class="plan-heads" role="note"><span class="ph-label">Heads Up</span><ul>${list.map(h => `<li><span>${esc(h.text)}</span>${h.id ? `<button class="link-btn" data-act="edit-task" data-id="${esc(h.id)}">Open</button>` : ""}<button class="icon-btn sm ph-x" data-act="heads-hide" data-id="${esc(headKey(h))}" aria-label="Dismiss">${CLOSE}</button></li>`).join("")}</ul></div>`;
 }
+// Ask AI: the only way the AI picks Do This Next (nuAskAi, 01-ai-auto.js); until then it's the app's own ranking
+const nuAiBtn = () => nuAiBusy ? ` <span class="nu-who" role="status"><span class="ai-spin" aria-hidden="true"></span> Asking${aiWho() ? " " + esc(aiWho()) : " the AI"}…</span>` : nuAiOffer() ? ` <button type="button" class="link-btn nu-who nu-ask" data-act="nu-ai" title="Ask the AI to pick what to do now. Uses one AI request.">${AI_ICON} Ask AI</button>` : "";
 const nuBackBtn = () => ui.skipNext && ui.skipNext.day === todayISO() && ui.skipNext.ids.length ? `<button class="btn small" data-act="nu-back" title="Back to the suggestion before this one">Go Back</button>` : "";
 // On phones the reasons and next step sit behind a Details toggle so the card stays short
 const NU_CHEV = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
@@ -9708,7 +9709,7 @@ function nextUpHtml(F, pre){
     </div>
   </div>`;
   return `<div class="next-up${nuOpenCls()}" style="--c:${esc(colorOf(t.courseId))}">
-    <div class="nu-top"><span class="nu-label">Do This Next${n.ai ? ` <span class="nu-who">${AI_ICON} ${aiWho() ? esc(aiWho()) + "'s pick" : "AI pick"}</span>` : ""}</span>${n.x.alloc > 0 ? `<span class="nu-alloc" title="Suggested time today">${fmtHM(n.x.alloc)}<span class="nu-td"> today</span></span>` : ""}</div>
+    <div class="nu-top"><span class="nu-label">Do This Next${n.ai ? ` <span class="nu-who">${AI_ICON} ${aiWho() ? esc(aiWho()) + "'s pick" : "AI pick"}</span>` : nuAiBtn()}</span>${n.x.alloc > 0 ? `<span class="nu-alloc" title="Suggested time today">${fmtHM(n.x.alloc)}<span class="nu-td"> today</span></span>` : ""}</div>
     <div class="nu-row">
       ${t.gt ? `<span class="check gt-dot" aria-hidden="true"></span>` : `<button class="check" data-act="toggle" data-id="${esc(t.id)}" aria-label="Mark complete: ${esc(t.title)}">${CHECK}</button>`}
       <div class="nu-body">
@@ -10329,11 +10330,25 @@ function planCoreSig(){
   let extra = ""; try { const n = typeof window.SBLMS_NEWS === "function" ? window.SBLMS_NEWS(7) : []; extra = n.length + ":" + (n[0] ? n[0].date : "") + ":" + eventsArr().length + ":" + coursesArr().map(c => (c.meetings || []).length).join(","); } catch(e) {}
   return extra + "#g" + grp + "#" + todayISO() + "#" + open.map(t => [t.id, t.status, t.due, t.time, t.hours, t.weight, t.priority, t.difficulty, (t.checklist || []).length, MILESTONE(t.type) ? remoteOf(t).v || "?" : ""].join(",")).join(";") + "#" + dailyHours();
 }
-function planSig(){
-  const open = tasksArr().filter(t => t.status !== "done" && t.due).sort((a, b) => a.due < b.due ? -1 : 1).slice(0, 40);
-  let grp = ""; try { grp = window.SBGROUPTASKS ? window.SBGROUPTASKS.mine().map(x => [x.id, x.status, x.due, x.priority].join(",")).join(";") : ""; } catch(e) {}
-  let extra = ""; try { const n = typeof window.SBLMS_NEWS === "function" ? window.SBLMS_NEWS(7) : []; extra = n.length + ":" + (n[0] ? n[0].date : "") + ":" + eventsArr().length + ":" + coursesArr().map(c => (c.meetings || []).length).join(","); } catch(e) {}
-  return extra + "#g" + grp + "#" + todayISO() + dayPartOf(new Date().getHours()) + "#" + open.map(t => [t.id, t.status, t.due, t.time, t.hours, t.pct, t.weight, t.priority, t.difficulty, Number(t.focusMin) || 0, (t.checklist || []).filter(i => i.done).length, (t.checklist || []).length, MILESTONE(t.type) ? remoteOf(t).v || "?" : ""].join(",")).join(";") + "#" + dailyHours() + "#" + todayHours();
+// (read on every draw of Do This Next, so worked out again only after a change or a few seconds)
+let PLAN_CORE = {k: "", at: 0, sig: ""};
+function planCoreNow(){
+  const k = (state.updated || 0) + "|" + todayISO();
+  if (PLAN_CORE.k !== k || Date.now() - PLAN_CORE.at > 5000) PLAN_CORE = {k, at: Date.now(), sig: planCoreSig()};
+  return PLAN_CORE.sig;
+}
+/* Do This Next with the AI: only when the student taps Ask AI on the card (never in the background or on a timer). Today's Plan
+   uses the app's own ranking until then. The answer (its pick, plus the estimates, Heads Up and readiness that come with it) is
+   kept until the task list changes (planCoreSig), so a redraw, a reload or the clock moving never asks again. */
+let nuAiBusy = false;
+const nuAiFresh = () => !!(AUTO.next && AUTO.next.asked && AUTO.next.core === planCoreNow());
+const nuAiOffer = () => !nuAiFresh() && autoFeatOn("plan") && aiReady() && tasksArr().some(t => t.status !== "done" && t.due);
+async function nuAskAi(){
+  if (nuAiBusy || nuAiFresh()) return;
+  nuAiBusy = true; scheduleRender();
+  try { await autoPlan(); AUTO.planAt = Date.now(); autoSave(); }
+  catch(e) { if (e && e.code !== "cancel") toast((e && e.message) || "The AI couldn't pick just now. Today's Plan's own pick stays."); }
+  finally { nuAiBusy = false; scheduleRender(); }
 }
 const NEXT_SCHEMA = {type: "OBJECT", properties: {
   next: {type: "ARRAY", items: {type: "OBJECT", properties: {ref: {type: "STRING"}, why: {type: "STRING", description: "One sentence, why this and why now"}, step: {type: "STRING", description: "The concrete first thing to do, under 80 characters"}, minutes: {type: "INTEGER"}}, required: ["ref", "why"]}, description: "Up to 5 tasks in the order to work on them right now. Never a task marked FIXED EVENT"},
@@ -10343,8 +10358,9 @@ const NEXT_SCHEMA = {type: "OBJECT", properties: {
   headsUp: {type: "ARRAY", items: {type: "OBJECT", properties: {ref: {type: "STRING", description: "The task it's about (t1...), or empty"}, text: {type: "STRING", description: "Under 140 characters, specific and actionable"}}, required: ["text"]}, description: "Up to 3 things the student could easily miss, only if real: an earlier step or sooner deadline hidden in instructions, an announcement that changes a task, a crunch or a full day coming, a course near its pass mark. Empty if nothing stands out."},
   difficulty: {type: "ARRAY", items: {type: "OBJECT", properties: {ref: {type: "STRING"}, level: {type: "STRING", enum: ["easy", "med", "hard"]}}, required: ["ref", "level"]}, description: "For tasks marked 'difficulty not set', how demanding the task looks from its title, type, weight and instructions"}},
   required: ["next"]};
-async function autoPlan(a){
-  const F = FOCUS || computeFocus(), L = learned(), now = new Date(), today = todayISO();
+// Only when the student taps Ask AI (nuAskAi): it goes as their own request, never as background work
+async function autoPlan(){
+  const F = FOCUS || computeFocus(), L = learned(), now = new Date(), today = todayISO(), core = planCoreSig();
   const open = tasksArr().filter(t => t.status !== "done" && t.due).sort((x, y) => x.due < y.due ? -1 : 1).slice(0, 40);
   if (!open.length) return;
   const ref = {}, back = {};
@@ -10390,18 +10406,18 @@ async function autoPlan(a){
   const fbw = nufbWeights(nufbLoad(), Date.now());
   const skipped = Object.entries(fbw.type).filter(e => e[1] <= -1.5).map(e => e[0]), liked = Object.entries(fbw.type).filter(e => e[1] >= 1.5).map(e => e[0]);
   const doneTodayN = allTasks().filter(t => t.status === "done" && t.doneAt && t.doneAt >= new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()).length;
-  const r = await aiCall({task: "plan", auto: true, fast: true, maxTokens: 6000, temperature: 0.2, schema: NEXT_SCHEMA, parts: [{text: `Now: ${now.toLocaleDateString("en-US", {weekday: "long"})} ${today} ${pad(now.getHours())}:${pad(now.getMinutes())}${tz ? " (" + tz + ")" : ""}, ${dayPartOf(now.getHours())}. Study time left today: ${fmtHM(F.th)}${F.doneToday >= 0.25 ? ` (already focused ${fmtHM(F.doneToday)} today)` : ""}; usual per day: ${fmtHM(F.dh)}.${doneTodayN ? ` ${doneTodayN} task${doneTodayN === 1 ? "" : "s"} finished today.` : ""}\nThe next few days:\n${week}\nCourse standings: ${standings}\nRecent announcements from the school site:\n${newsTxt}\nThis student's history: ${hist}. They usually take ${L.ratio.toFixed(2)}x their own estimates.${paceBy}${peak ? ` They usually study around ${peak}.` : ""}${skipped.length ? ` They often skip suggestions of these types: ${skipped.join(", ")}.` : ""}${liked.length ? ` They usually accept: ${liked.join(", ")}.` : ""}\nOpen tasks (already ranked by the planner; "rank" 1 is its top choice; days are counted from today):\n${lines}${gLines ? `\n\nGroup project tasks assigned to this student (teammates are waiting on them; they use the same study time as the tasks above; they have refs g1, g2... which must never appear in "next" or anywhere else in your answer):\n${gLines}` : ""}`}],
+  const r = await aiCall({task: "plan", fast: true, maxTokens: 6000, temperature: 0.2, schema: NEXT_SCHEMA, parts: [{text: `Now: ${now.toLocaleDateString("en-US", {weekday: "long"})} ${today} ${pad(now.getHours())}:${pad(now.getMinutes())}${tz ? " (" + tz + ")" : ""}, ${dayPartOf(now.getHours())}. Study time left today: ${fmtHM(F.th)}${F.doneToday >= 0.25 ? ` (already focused ${fmtHM(F.doneToday)} today)` : ""}; usual per day: ${fmtHM(F.dh)}.${doneTodayN ? ` ${doneTodayN} task${doneTodayN === 1 ? "" : "s"} finished today.` : ""}\nThe next few days:\n${week}\nCourse standings: ${standings}\nRecent announcements from the school site:\n${newsTxt}\nThis student's history: ${hist}. They usually take ${L.ratio.toFixed(2)}x their own estimates.${paceBy}${peak ? ` They usually study around ${peak}.` : ""}${skipped.length ? ` They often skip suggestions of these types: ${skipped.join(", ")}.` : ""}${liked.length ? ` They usually accept: ${liked.join(", ")}.` : ""}\nOpen tasks (already ranked by the planner; "rank" 1 is its top choice; days are counted from today):\n${lines}${gLines ? `\n\nGroup project tasks assigned to this student (teammates are waiting on them; they use the same study time as the tasks above; they have refs g1, g2... which must never appear in "next" or anywhere else in your answer):\n${gLines}` : ""}`}],
     system: (gLines ? "The student also has group project tasks (GROUP TASK lines). They can't be picked for 'next', but count them as real work that competes for today's time: when one is due today or tomorrow, favor shorter tasks for 'next' so there is time for it, and in the reasons you may say a group task is due soon. " : "") + "You're an expert study planner working quietly inside a student's planner app. The tasks come pre-ranked by the app's own planner (rank, planner score, days away); treat that ranking as a strong default and only move a task up or down with a concrete reason from the data, never invent a task or id. Using the tasks, the time of day, the time left today and the student's own history: (1) choose up to 5 tasks to work on right now, best first (deadlines come first: never put a task due weeks away ahead of one due in the next few days that still needs work, unless the far one is a big task that needs most of the time left before it; grade weight only breaks ties between similar deadlines), each with a one-sentence reason that cites the evidence in the data (due day, grade weight, hours left, what it unblocks; never just repeat the title or say it is merely important), a concrete first step, and sensible session minutes (an exam or quiz may be chosen only if its line says TAKE-HOME; a line saying FIXED EVENT happens in person at a set time, so never choose it, pick its study tasks instead, and still judge its readiness); skip BLOCKED tasks. (2) Estimate total hours for tasks marked 'no estimate', leaning on how long this student's past tasks took. (3) For started tasks, estimate hours of work left, counting their focus time and progress and their tendency to underestimate. (4) For each exam or quiz, judge readiness 0 to 100 from study sessions done, flashcard mastery and quiz scores, with a short note. (5) Heads up: up to 3 real things the student could miss, read from the instructions, the announcements, the schedule and the standings (an earlier draft or pre-lab deadline, a changed due date or room, a full clinical day right before a deadline, a course near its pass mark); leave it empty rather than state the obvious. Word a grade heads-up in plain language a student gets at a glance, in one or two short sentences: say what the mark is, what is still to come and what it means for the next exam, for example 'You have 23% in BSNC 1020 so far, and 41% of the grade is still to come, including the final on Nov 26. You need a strong exam to reach the pass mark.' Never write 'standing', 'on 59% of grade' or other shorthand. Every heads-up must name the specific task, course, day or number it is based on (for example 'Bio lab pre-quiz is due Wed, a day before the report') and must never be general advice like 'stay organized' or 'plan ahead'. (6) Rate how demanding tasks marked 'difficulty not set' look. Consider the schedule: long class or clinical days leave little study time, so plan around them and favour short tasks just before a class. Late submissions: a task that still accepts late work is less urgent than one that closes at the due time, but never suggest planning to be late. Use the refs exactly (t1, t2...). Return JSON only."});
   const d = r.data || {}, changes = [];
   const qctx = {titles: open.map(t => t.title), courses: coursesArr().map(c => courseLabel(c))};
   const next = autoCleanNext(d.next, back, id => { const t = state.tasks[id]; return !!t && t.status !== "done" && canDoNow(t) && !blockers(t).length; }, (id, why, step) => AINS.cleanPickText(why, step, (state.tasks[id] || {}).title, qctx));
-  AUTO.next = {day: today, at: Date.now(), list: next, model: r.model};
+  AUTO.next = {day: today, at: Date.now(), list: next, model: r.model, core, asked: true};
   const patch = (id, fn) => { const cur = changes.find(c => c.id === id); const n = cur ? cur.after : clone(state.tasks[id]); if (fn(n) !== false && !cur) changes.push({kind: "task", id, after: n}); };
   (d.estimates || []).forEach(x => { const id = back[x.ref], t = id && state.tasks[id]; if (!t || MILESTONE(t.type) || isNum(t.hours)) return; const h = AINS.hoursSane(x.hours, localEstimate(t).hours); if (!h) return; if (t.aiHours && Math.abs(t.aiHours.h - h) / h < 0.15) return; patch(id, n => { n.aiHours = {h: Math.round(h * 4) / 4, at: Date.now()}; }); });
   (d.remaining || []).forEach(x => { const id = back[x.ref], t = id && state.tasks[id], h = Number(x.hours); if (!t || MILESTONE(t.type) || !(h >= 0) || h > 40) return; const sig = leftSig(t); if (t.aiLeft && t.aiLeft.sig === sig && Math.abs(t.aiLeft.h - h) < 0.25) return; patch(id, n => { n.aiLeft = {h: Math.round(h * 4) / 4, sig, at: Date.now()}; }); });
   let seenTxt = []; try { seenTxt = autoLiveInsights().map(e => insText(e).t); } catch(e) {}
   const heads = AINS.cleanHeads(d.headsUp, back, Object.assign({titleOf: id => (state.tasks[id] || {}).title, visible: seenTxt, openCount: open.length, countOn: dow => open.filter(t => dayDiff(today, t.due) >= 0 && dayDiff(today, t.due) <= 7 && parse(t.due).getDay() === dow).length, hasSource: id => !!(id && state.tasks[id] && String(state.tasks[id].notes || "").length > 30) || news.length > 0}, qctx));
-  AUTO.heads = {day: today, at: Date.now(), list: heads};
+  AUTO.heads = {day: today, at: Date.now(), list: heads, core, asked: true};
   (d.difficulty || []).forEach(x => { const id = back[x.ref], t = id && state.tasks[id]; if (!t || (t.difficulty && t.difficulty !== "med") || MILESTONE(t.type) || !["easy", "med", "hard"].includes(x.level)) return; if (t.aiDiff && t.aiDiff.level === x.level) return; patch(id, n => { n.aiDiff = {level: x.level, at: Date.now()}; }); });
   (d.readiness || []).forEach(x => { const id = back[x.ref], t = id && state.tasks[id], p = Math.max(0, Math.min(100, Math.round(Number(x.pct)))); if (!t || !MILESTONE(t.type) || isNaN(p)) return;
     // Which decks and quizzes this exam covers (used for its readiness when you haven't chosen them yourself)
@@ -10460,15 +10476,8 @@ async function autoRun(){
   if (autoBudget(a.paid, sb) <= 0) return;
   const today = todayISO(), tomorrow = addDays(today, 1);
   let job = null;
-  const sig = planSig(), core = planCoreSig();
-  // On Studyboard AI Pro (or a Claude key in its mode), to make its allowance last without the plan thinking any less:
-  // a change to the tasks waits 3 minutes so a burst of edits makes one run, a change in progress or the time of day alone
-  // waits 45 minutes (ticking focus minutes and checklists barely move the plan), and with nothing changed it refreshes
-  // every 4 hours. The app's own ranking updates at once either way; only the AI's reasons and estimates come later.
-  const gap = sb ? (AUTO.core === core ? 45 * 60000 : 3 * 60000) : 90000, idle = (sb ? 4 : 3) * 3600000;
-  if (autoFeatOn("plan") && tasksArr().some(t => t.status !== "done" && t.due) && (AUTO.sig !== sig ? Date.now() - (AUTO.planAt || 0) > gap : Date.now() - (AUTO.planAt || 0) > idle))
-    job = async () => { const prev = AUTO.sig, prevAt = AUTO.planAt, prevCore = AUTO.core; AUTO.sig = sig; AUTO.core = core; AUTO.planAt = Date.now(); try { await autoPlan(a); } catch(e) { AUTO.sig = prev; AUTO.core = prevCore; AUTO.planAt = prevAt; throw e; } };
-  if (!job && autoFeatOn("sessions")) { const t = tasksArr().find(x => x.type === "Study" && x.prepFor && x.status !== "done" && (x.due === today || x.due === tomorrow) && !x.aiTuned); if (t) job = () => autoTune(t); }
+  // (Do This Next isn't one of these jobs: the AI picks it only when the student taps Ask AI, nuAskAi above)
+  if (autoFeatOn("sessions")) { const t = tasksArr().find(x => x.type === "Study" && x.prepFor && x.status !== "done" && (x.due === today || x.due === tomorrow) && !x.aiTuned); if (t) job = () => autoTune(t); }
   if (!job && autoFeatOn("sessions")) { const t = tasksArr().find(x => x.type === "Study" && x.studyKind === "practice" && x.status !== "done" && x.due && dayDiff(today, x.due) <= 2 && dayDiff(today, x.due) >= 0 && !x.practiceQuiz); if (t) job = () => autoPractice(t); }
   if (!job) { try { job = autoExtraJob(a); } catch(e) { console.warn("Automatic AI:", e); } }
   if (!job) return;
@@ -10482,6 +10491,8 @@ async function autoRun(){
 setInterval(() => autoKick(0), 10 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) autoKick(1500); });
 window.addEventListener("online", () => autoKick(1500));
+// For tests: whether automatic AI is on, a run of its background jobs now, and the stored Do This Next pick
+if (window.__SB_TEST) window.__sbAuto = {on: () => AUTO_ON, run: () => autoRun(), next: () => AUTO.next || null};
 function autoChipHtml(){
   const a = autoState();
   if (a.reason === "confirm") return `<button class="ai-chip paused" data-act="ai-setup" title="Automatic AI is paused because it would use a paid model">Automatic AI Paused: Confirm</button>`;
@@ -10492,7 +10503,7 @@ function autoPaidConfirmSheet(cfg, onDone){
   const P = AI_PROVIDERS[cfg.provider], name = aiModelName(cfg.provider, cfg.model);
   openSheet(`<form class="sheet">${head("Use a Paid Model Automatically?")}
     <div class="sheet-body">
-      <p class="ai-disclaimer" style="margin:0"><b>This costs money.</b> Automatic AI would use <b>${esc(name)}</b>, billed per use to your ${esc(P.label.split(" ")[0])} account. It runs in the background whenever your tasks change and a few times a day: up to 12 requests a day on a paid model. Each request is small (your task list, new announcements or a few tasks, no files), except the occasional practice test. Smaller extras (tidying new tasks, announcement alerts, exam study plans, a weekly review) only run while plenty of the day's requests are left, and each can be turned off under Suggestions, Manage.</p>
+      <p class="ai-disclaimer" style="margin:0"><b>This costs money.</b> Automatic AI would use <b>${esc(name)}</b>, billed per use to your ${esc(P.label.split(" ")[0])} account. It runs in the background a few times a day: up to 12 requests a day on a paid model. Each request is small (new announcements or a few tasks, no files), except the occasional practice test. Do This Next only asks the AI when you tap Ask AI. Smaller extras (tidying new tasks, announcement alerts, exam study plans, a weekly review) only run while plenty of the day's requests are left, and each can be turned off under Suggestions, Manage.</p>
       ${typeof aiGemAllowed === "function" && aiGemAllowed() ? `<p style="margin:0">To use it for free instead, add a Gemini key and choose "Free Gemini" for automatic AI.</p>` : ""}
       <label class="mi-check"><input type="checkbox" id="apOk"> I understand automatic AI will use my paid ${esc(P.short)} account in the background and may cost money.</label>
     </div>
@@ -11120,7 +11131,7 @@ function remoteQuestions(){
 window.__sbRemote = {of: id => { const t = state.tasks[id]; return t ? Object.assign({can: canDoNow(t)}, remoteOf(t)) : null; }, cands: () => remoteCands(9).map(t => t.id), questions: () => remoteQuestions().map(e => e.tid), auto: () => AUTO.rmt || {}, why: () => AUTO.rmtWhy || {}};
 
 const AUTO_FEATS = [
-  {id: "plan", name: "Smarter Today's Plan", ai: true, core: true, desc: "Chooses Do This Next, estimates hours for tasks that have none, and flags a couple of things you could easily miss.", ex: "Heads up: Bio lab pre-quiz is due Wed, a day before the report.", fb: "Today's Plan still ranks your tasks by deadline, grade weight and effort."},
+  {id: "plan", name: "Smarter Today's Plan", ai: true, core: true, asked: true, desc: "Only when you tap Ask AI on Do This Next: chooses what to do now, estimates hours for tasks that have none, and flags a couple of things you could easily miss. It never runs by itself.", ex: "Heads up: Bio lab pre-quiz is due Wed, a day before the report.", fb: "Today's Plan still ranks your tasks by deadline, grade weight and effort."},
   {id: "sessions", name: "Tune Study Sessions", ai: true, core: true, desc: "Tomorrow's exam-plan sessions get steps that target your weak flashcards, and practice sessions get a practice test.", ex: "20m: redo the 6 cards you missed on glycolysis.", fb: "Sessions keep the steps they were created with."},
   {id: "triage", name: "Fix Vague Tasks", ai: true, cap: 3, desc: "Offers a clearer title, type, hours or course for new tasks that are vague or missing details.", ex: "\u201chw3\u201d \u2192 \u201cHomework 3: Chapter 3 problems\u201d.", fb: "Nothing is offered."},
   {id: "news", name: "Important Announcements", ai: true, cap: 4, desc: "Flags exam, deadline, cancellation and room changes in announcements.", ex: "Midterm moved to Fri Oct 17: add it to your calendar.", fb: "Plain keyword rules still flag the obvious changes."},
@@ -11131,7 +11142,9 @@ const AUTO_FEATS = [
   {id: "nudge", name: "Crowded Days and Overdue Work", ai: false, desc: "Spots days with 3 or more deadlines, crunch weeks 2 to 6 weeks out, tasks stuck for 5 days and overdue work, and offers to move work to a lighter day.", ex: "Thursday has 3 deadlines (Bio lab, Stats HW, Essay draft)."},
   {id: "grades", name: "Grade Risk Alerts", ai: false, desc: "Warns when a course may miss its pass mark, from the marks you've entered.", ex: "Chemistry is at 52% so far; you'd need 68% on the rest to pass."}
 ];
-const autoPlanOn = () => AUTO_ON && autoFeatOn("plan");
+// What the AI added to the plan (estimates, difficulty, readiness) is used while this is on: with automatic AI, or once the student has
+// asked for it with Ask AI on Do This Next (the only time it is asked now)
+const autoPlanOn = () => autoFeatOn("plan") && (AUTO_ON || !!(AUTO.next && AUTO.next.asked));
 const autoFeatOn = id => !(((state.settings && state.settings.autoFeat) || {})[id] === false);
 const autoFeatUse = id => { AUTO.feat = AUTO.feat || {}; const f = AUTO.feat[id] = AUTO.feat[id] || {}, d = todayISO(); if (f.day !== d) { f.day = d; f.n = 0; } return f; };
 const TRIAGE_SCHEMA = {type: "OBJECT", properties: {items: {type: "ARRAY", items: {type: "OBJECT", properties: {
@@ -11366,11 +11379,11 @@ function autoPanelSheet(){
   const a = autoState(), sb = !!a.cfg && aiSbMode(a.cfg), lim = a.paid ? 12 : sb ? 24 : 40; autoBudget(a.paid, sb); const used = AUTO.n || 0;
   const row = f => { const u = (AUTO.feat || {})[f.id] || {}, on = autoFeatOn(f.id);
     const snz = Object.keys(INS_FEAT).filter(k => INS_FEAT[k] === f.id && insSnoozed(k)).map(k => AUTO.snz[k]).sort()[0];
-    const last = snz ? `Paused until ${fmtShort(iso(new Date(snz)))} because you dismissed several. Turn it off and on to resume.` : f.core ? (u.at || (f.id === "plan" && AUTO.planAt) ? `Last ran ${agoText(u.at || AUTO.planAt)}` : "Runs when your tasks change") : f.ai ? (u.at ? `Last ran ${agoText(u.at)}${u.day === todayISO() ? `, ${u.n || 0} of ${f.cap} runs today` : ""}${u.err ? `. Last problem: ${u.err}` : ""}` : "Hasn't run yet") : (u.at ? `Last checked ${agoText(u.at)}, uses no AI requests` : "Checks live, uses no AI requests");
+    const last = snz ? `Paused until ${fmtShort(iso(new Date(snz)))} because you dismissed several. Turn it off and on to resume.` : f.core ? (u.at || (f.id === "plan" && AUTO.planAt) ? `Last ran ${agoText(u.at || AUTO.planAt)}` : f.asked ? "Runs when you tap Ask AI" : "Runs when your tasks change") : f.ai ? (u.at ? `Last ran ${agoText(u.at)}${u.day === todayISO() ? `, ${u.n || 0} of ${f.cap} runs today` : ""}${u.err ? `. Last problem: ${u.err}` : ""}` : "Hasn't run yet") : (u.at ? `Last checked ${agoText(u.at)}, uses no AI requests` : "Checks live, uses no AI requests");
     return `<div class="ap-row"><label class="mi-check"><input type="checkbox" data-feat="${f.id}" ${on ? "checked" : ""}> <b>${esc(f.name)}</b> <span class="auto-badge">${f.ai ? "Uses AI" : "No AI"}</span></label><p class="mini" style="margin:2px 0 0 26px">${esc(f.desc)}</p><p class="mini" style="margin:2px 0 0 26px"><i>Example: ${esc(f.ex)}</i>${f.fb ? ` Without AI: ${esc(f.fb)}` : ""}</p><p class="mini ap-last" style="margin:2px 0 0 26px">${esc(on ? last : "Turned off")}</p></div>`; };
   openSheet(`<form class="sheet">${head("What Automatic AI Is Doing")}
     <div class="sheet-body">
-      <p class="mini" style="margin:0">${a.on ? `Automatic AI is on${a.paid ? " (paid model)" : " (free)"}. ${used} of ${lim} automatic requests used today. Nothing changes without a tap.` : a.reason === "confirm" ? "Automatic AI is paused until you confirm paid use." : "Automatic AI is off, so none of these run."} <button type="button" class="link-btn" data-act="ai-setup">AI Settings</button></p>
+      <p class="mini" style="margin:0">${a.on ? `Automatic AI is on${a.paid ? " (paid model)" : " (free)"}. ${used} of ${lim} automatic requests used today. Nothing changes without a tap.` : a.reason === "confirm" ? "Automatic AI is paused until you confirm paid use." : "Automatic AI is off, so none of these run by themselves."} <button type="button" class="link-btn" data-act="ai-setup">AI Settings</button></p>
       ${AUTO_FEATS.map(row).join("")}
     </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></form>`);
   $$("[data-feat]", dlg).forEach(i => i.addEventListener("change", () => {
@@ -13634,6 +13647,7 @@ const AI_ACTS = {
   "nu-skip": el => { nuSkips().ids.push(el.dataset.id); nuSkipSave(); if (!/^study:/.test(el.dataset.id)) nufbAdd("skip", state.tasks[el.dataset.id]); render(); },
   "nu-more": el => { ui.nuMore = !ui.nuMore; const c = el.closest(".next-up"); if (c) c.classList.toggle("nu-open", ui.nuMore); el.setAttribute("aria-expanded", String(!!ui.nuMore)); },
   "nu-enough": el => { const t = state.tasks[el.dataset.id]; if (!t) return; const n = clone(t); n.history = (n.history || []).concat({at: Date.now(), text: "Enough for today"}).slice(-30); const inv = applyChanges([{kind: "task", id: t.id, after: n}], ""); toast(t.due === todayISO() && t.status !== "done" ? `Okay, moving on from “${t.title}” for today. It's still due today${t.time ? " at " + fmtTime(t.time) : ""}.` : `Okay, moving on from “${t.title}” for today. It stays on your list.`, inv ? () => { applyChanges(inv, null); toast("Undone"); } : undefined); render(); },
+  "nu-ai": () => { nuAskAi(); },
   "nu-back": () => { const id = nuSkips().ids.pop(); nuSkipSave(); ui.nuLast = null; if (id && !/^study:/.test(id)) nufbDrop("skip", id); render(); },
   "heads-hide": el => { let h = {}; try { h = JSON.parse(localStorage.getItem(HEADS_HIDE) || "{}") || {}; } catch(e) {} Object.keys(h).forEach(k => { if (Date.now() - h[k] > 8 * 864e5 || h[k] === 1) delete h[k]; }); h[el.dataset.id] = Date.now(); try { localStorage.setItem(HEADS_HIDE, JSON.stringify(h)); } catch(e) {} render(); },
   "ai-explain": el => runExplain(el.dataset.key, el.dataset.given),
@@ -79398,7 +79412,6 @@ var COMP_ACC_MORE = K => {
     BR.energy = clamp01(baseEnergy(new Date().getHours()) + (DAY_MOOD[BR.dayMood] || 0) - Math.min(0.3, idleMin * 0.03) + (BR.taskDone && Date.now() - BR.taskDone.at < 20 * 60000 ? 0.12 : 0));
     if (mood === "idle" && !running && idleMin >= 4 && !busy()) setMood("nap");
     aiSeen();
-    if ((aiRead().queue || []).length) aiFlush();
   }
   let tickT = 0;
   const startTick = () => { clearInterval(tickT); tickT = setInterval(() => { if (!document.hidden && act) { dailyHello(); think(); } }, 60000); };
@@ -79502,7 +79515,7 @@ var COMP_ACC_MORE = K => {
     const running = typeof pomo !== "undefined" && pomo && pomo.running;
     setMood(keepMood || (running ? (pomo.mode === "focus" ? (c.sleepy ? "doze" : "study") : "break") : "idle"));
     startTick();
-    if (first) { setTimeout(greet, 1500); setTimeout(dailyHello, 2600); setTimeout(() => { welcomeBack(); weekCheck(); aiMaybe("open"); }, 6000); }
+    if (first) { setTimeout(greet, 1500); setTimeout(dailyHello, 2600); }
   }
   function applyVars(){
     if (!layer || !cur) return;
@@ -79852,14 +79865,6 @@ var COMP_ACC_MORE = K => {
     return "";
   }
   function tapLineRaw(){
-    const m = momentLine(); if (m) return m;
-    const plan = aiPlan(), kinds = contextKinds();
-    if (plan) {
-      const special = plan.lines.filter(l => l.trigger !== "tap" && kinds.includes(l.trigger)).map(l => l.text);
-      const general = plan.lines.filter(l => l.trigger === "tap").map(l => l.text);
-      if (special.length && Math.random() < 0.55) return pickFrom("ai:s", special);
-      if (general.length && Math.random() < 0.6) return pickFrom("ai:g", general);
-    }
     if (mood === "study" || mood === "doze") return pickFrom(cur.id + ":focus", ownLines("focus"));
     if (mood === "break") return pickFrom(cur.id + ":break", ownLines("break"));
     if (!helloSaid) { helloSaid = true; return pickFrom(cur.id + ":hello", ownLines("hello")); }
@@ -79875,9 +79880,7 @@ var COMP_ACC_MORE = K => {
   function ideaNow(){
     if (typeof pomo !== "undefined" && pomo && pomo.running) return null;
     if (dismissedIdea()) return null;
-    const plan = aiPlan();
     const est = estIdea(); if (est) return est;
-    if (plan && plan.idea) { const i = plan.idea; if (ideaValid(i)) return i; }
     try {
       const F = FOCUS || computeFocus(), top = F && F.ranked && F.ranked.find(x => x.alloc > 0 && x.t.status !== "done" && canDoNow(x.t) && !x.t.xs);
       if (top) return {text: fitsT(top.t.title, 30) ? `I picked ${cleanT(top.t.title)} for you! Focus on it together?` : "I picked your next task! Want to focus on it together?", action: "focus", taskId: top.t.id, local: true};
@@ -79931,16 +79934,17 @@ var COMP_ACC_MORE = K => {
   }
 
   /* The AI layer (optional) */
-  const AI_KEY = "studyboard:comp:ai", LITE_MAX = 50, PAID_MAX = 4, GAP_MS = 2 * 60000;
+  // The AI is only asked when the student asks the companion something (Ask Me). Its chatter (taps, idle, after a task or a focus
+  // session, greetings) is always its own built-in lines (ownLines, GENERIC, memoryLines): it used to ask the AI for a day of lines and
+  // for lines for each moment, which sent a summary of the day with no visible gain
+  const AI_KEY = "studyboard:comp:ai", LITE_MAX = 50, PAID_MAX = 4;
   const LITE = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"].filter(m => typeof AI_MODELS === "undefined" || AI_MODELS.includes(m));
-  const TRIGGERS = ["tap", "focus", "task", "morning", "evening", "exam", "streak", "rest"];
-  const ABOUT = ["task", "focus", "welcome", "exam", "week", "tap"];
-  const MOODS = Object.keys(DAY_MOOD);
   const aiRead = () => { try { const s = JSON.parse(localStorage.getItem(AI_KEY) || "{}"); return s && typeof s === "object" ? s : {}; } catch (e) { return {}; } };
   const aiWrite = s => { try { localStorage.setItem(AI_KEY, JSON.stringify(s)); } catch (e) {} };
   const today0 = s => { const d = todayISO(); if (s.day !== d) { s.day = d; s.n = 0; s.used = {}; } return s; };
-  let awayMs = (() => { const s = aiRead(); return s.seen ? Date.now() - s.seen : Infinity; })();
   function aiSeen(){ const s = aiRead(); s.seen = Date.now(); aiWrite(s); }
+  // (what the old AI-written lines left behind)
+  { const s = aiRead(); if (s.plan || s.moments || s.queue) { delete s.plan; delete s.moments; delete s.queue; delete s.weekDay; aiWrite(s); } }
   addEventListener("pagehide", aiSeen);
   const smartOn = () => cfg().ai !== false;
   function aiMode(){
@@ -79962,11 +79966,6 @@ var COMP_ACC_MORE = K => {
     if (Date.now() - (s.last || 0) < gap) return false;
     return m;
   }
-  function aiPlan(){
-    const s = aiRead(), p = s.plan;
-    if (!p || p.day !== todayISO() || !cur || p.comp !== cur.id || !smartOn()) return null;
-    return p;
-  }
   const BAD = /\b(fail\w*|lazy|stupid|dumb|disappoint\w*|should have|behind|blood|needle\w*|inject\w*|patient\w*|diagnos\w*|death|die|dying|kill\w*|suicid\w*|shame\w*|guilt\w*|hate|worthless|weight|diet)\b/i;
   const BAD_ASK = /\b(stupid|dumb|lazy|worthless|shame\w*|guilt\w*|hate|suicid\w*|kill yourself)\b/i;
   function cleanLine(s, max, bad){
@@ -79983,35 +79982,6 @@ var COMP_ACC_MORE = K => {
     const text = cleanLine(d.text, 70), taskId = d.action === "focus" ? refs[String(d.ref || "").trim()] : null;
     return text && (d.action === "review" || taskId) ? {text, action: d.action, taskId} : null;
   }
-  function cleanPlan(d, refs){
-    if (!d || typeof d !== "object") return null;
-    const seen = new Set(), lines = [];
-    (Array.isArray(d.lines) ? d.lines : []).forEach(l => {
-      if (!l || !TRIGGERS.includes(l.trigger)) return;
-      const t = cleanLine(l.text, 60); if (!t || seen.has(t.toLowerCase())) return;
-      seen.add(t.toLowerCase()); lines.push({trigger: l.trigger, text: t});
-    });
-    if (lines.length < 3) return null;
-    return {mood: MOODS.includes(d.mood) ? d.mood : "calm", lines: lines.slice(0, 14), idea: cleanIdea(d.idea, refs)};
-  }
-  function cleanPack(d){
-    if (!d || typeof d !== "object") return [];
-    const seen = new Set(), out = [];
-    (Array.isArray(d.lines) ? d.lines : []).forEach(l => {
-      if (!l || !ABOUT.includes(l.about)) return;
-      const t = cleanLine(l.text, 60); if (!t || seen.has(t.toLowerCase())) return;
-      seen.add(t.toLowerCase()); out.push({about: l.about, text: t});
-    });
-    return out.slice(0, 10);
-  }
-  const PLAN_SCHEMA = {type: "OBJECT", properties: {
-    mood: {type: "STRING", enum: MOODS, description: "The companion's mood for today"},
-    lines: {type: "ARRAY", description: "8 to 12 short lines", items: {type: "OBJECT", properties: {trigger: {type: "STRING", enum: TRIGGERS}, text: {type: "STRING", description: "Under 60 characters, in character"}}, required: ["trigger", "text"]}},
-    idea: {type: "OBJECT", description: "Optional: one small thing to offer if the student taps the companion", properties: {text: {type: "STRING", description: "A question under 70 characters"}, action: {type: "STRING", enum: ["focus", "review", "none"]}, ref: {type: "STRING", description: "t1, t2 or t3 for a focus idea"}}}
-  }, required: ["mood", "lines"]};
-  const PACK_SCHEMA = {type: "OBJECT", properties: {
-    lines: {type: "ARRAY", description: "2 short lines for each moment listed, plus 3 fresh tap lines if asked", items: {type: "OBJECT", properties: {about: {type: "STRING", enum: ABOUT}, text: {type: "STRING", description: "Under 60 characters, in character"}}, required: ["about", "text"]}}
-  }, required: ["lines"]};
   const ASK_SCREEN_SCHEMA = {type: "OBJECT", properties: {
     answer: {type: "STRING", description: "A clear answer about what's on screen, 1 to 4 short sentences, under 600 characters"},
     action: {type: "STRING", enum: ["focus", "review", "none"]},
@@ -80050,10 +80020,6 @@ var COMP_ACC_MORE = K => {
   const VOICE = `You are the voice of a small, cute study companion character who lives in a student planner app used by students of all subjects. You get a summary of the student's day and the character's personality. Reply with JSON only.
 Rules for every line: natural spoken English with lots of genuine enthusiasm, like the student's biggest, most excited fan. Bubbly, upbeat and celebratory, with the character's personality and its own little sounds where they fit (one per line at most). Exclamation marks are welcome (one or two per line). Celebrate finished work BIG. During focus sessions and late at night, stay excited but softer. Short and clear: every line must make sense on its own, with no inside jokes, no strained or forced puns (a light pun only if it lands instantly), no slang or meme speak, no baby talk, no flirting. Keep it friendly and clean: nothing sexual or suggestive (no double meanings), no insults or teasing the student, no stereotypes, nothing about alcohol, drugs, violence or death. Never nag, never guilt, never mention failing, being behind, grades or weight. No em dashes or en dashes, no ellipses, no lists, no emoji, no quotes, plain text only.
 Good examples: "WOO! That's one off the list!" "Bio quiz tomorrow! Quick card round together?" "Good morning! Let's make today awesome!" "Go go go! I'm cheering right here!" "It's late! Rest is a win too."`;
-  const PLAN_SYSTEM = VOICE + `
-Write 8 to 12 short lines, each tagged with when to say it: tap (any time the student taps it), focus (during a focus session), task (just after finishing a task), morning, evening, exam (an exam or quiz is close), streak (the student has a study streak), rest (late at night or after lots of focus: gently suggest a break or sleep). Each under 60 characters, specific to the summary when it helps ("Bio quiz tomorrow. Want a quick card round?"). Nothing clinical or medical (no patients, blood, needles, illness). Pick a mood for the day. Optionally offer one small idea the student could say yes to: a focus session on one of the next deadlines (action "focus" with its ref, like t1), or reviewing flashcards (action "review"); use "none" if nothing fits.`;
-  const PACK_SYSTEM = VOICE + `
-Write lines for the moments listed under "Moments", 2 lines for each, tagged with its "about" value. Each under 60 characters and specific to the moment (name the finished task in a friendly short way, like "Bio cards DONE! That was a big one!"). Nothing clinical or medical.`;
   const ASK_SYSTEM = VOICE + `
 The student typed a short question to the companion. Answer in one or two short sentences, under 200 characters, in character and full of excitement to help. Use the summary for questions about what to do next (suggest one of the next deadlines, and set action "focus" with its ref, or "review" for flashcards). If they ask to be quizzed, ask one short study question that fits one of their courses or deadlines, and don't give the answer yet. Be accurate and gentle; for anything about their health, safety or real clinical decisions, kindly suggest they talk to their instructor or a professional. Don't make things up about their schedule. If a block "FOUND IN THEIR FILES, NOTES AND CARDS" is given, answer questions about their files, notes, flashcards or course material from it, and say so if it does not have the answer (up to 3 short sentences, under 380 characters, for those).`;
 
@@ -80089,17 +80055,16 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   let aiBusy = false;
   async function aiRun(kind, build){
     const s = aiRead();
-    let mode = aiRoom(s, kind === "ask" ? 0 : GAP_MS);
+    let mode = aiRoom(s, 0);
     if (kind === "ask" && askMode() === "manual" && isOn() && cur && !aiPaused(s) && navigator.onLine !== false) mode = "manual";
     if (!mode || aiBusy) return null;
-    if (mode === "paid" && kind !== "plan") return null;
-    if (mode === "paid") { try { if (autoBudget(true) <= 0) return null; AUTO.n = (AUTO.n || 0) + 1; autoSave(); } catch (e) { return null; } }
+    if (mode === "paid") return null;
     if (mode !== "manual") s.n = (s.n || 0) + 1;
     s.last = Date.now(); s.calls = (s.calls || []).concat({at: Date.now(), kind}).slice(-60); aiWrite(s);
     aiBusy = true;
     const req = build();
     try {
-      const r = mode === "lite" ? await liteCall(req) : await aiCall({quiet: true, task: mode === "studyboard" ? (kind === "ask" ? "explain" : "line") : "rewrite", auto: mode !== "manual", fast: true, maxTokens: req.maxTokens || 2000, temperature: 0.8, schema: req.schema, system: req.system, parts: [{text: req.text}]});
+      const r = mode === "lite" ? await liteCall(req) : await aiCall({quiet: true, task: mode === "studyboard" ? "explain" : "rewrite", auto: mode !== "manual", fast: true, maxTokens: req.maxTokens || 2000, temperature: 0.8, schema: req.schema, system: req.system, parts: [{text: req.text}]});
       const s2 = aiRead(); delete s2.err; s2.model = r && r.model; aiWrite(s2);
       return r && r.data;
     } catch (e) {
@@ -80110,67 +80075,13 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       return null;
     } finally { aiBusy = false; }
   }
-  // The day plan
-  async function aiMaybe(reason, force){
-    if (!cur || !aiMode()) return false;
-    const s = aiRead(), today = todayISO(), now = Date.now();
-    const fresh = s.plan && s.plan.day === today && s.plan.comp === cur.id;
-    const back = awayMs >= 3 * 3600000;
-    if (fresh && !force && !(back && now - (s.plan.at || 0) >= 3 * 3600000)) return aiFlush();
-    if (aiMode() === "paid" && s.plan && s.plan.day === today && now - (s.plan.at || 0) < 3600000) return false;
-    const comp = cur.id; let sum;
-    const d = await aiRun("plan", () => { sum = aiSummary(); return {system: PLAN_SYSTEM, text: sum.text, schema: PLAN_SCHEMA, maxTokens: 2000}; });
-    awayMs = 0;
-    const plan = d ? cleanPlan(d, sum.refs) : null;
-    const s2 = aiRead();
-    if (plan) { s2.plan = Object.assign(plan, {day: today, at: Date.now(), comp}); BR.dayMood = plan.mood; }
-    else if (d) s2.err = "bad";
-    aiWrite(s2);
-    return !!plan;
-  }
-  // Moments waiting for lines; one call writes lines for all of them
-  const MOMENT_TTL = {task: 45 * 60000, focus: 45 * 60000, welcome: 40 * 60000, exam: 12 * 3600000, week: 12 * 3600000, tap: 12 * 3600000};
-  function queueMoment(m){
-    if (!aiMode() || aiMode() === "paid") return;
-    const s = aiRead(); s.queue = (s.queue || []).filter(x => x.about !== m.about).concat(Object.assign({at: Date.now()}, m)).slice(-6); aiWrite(s);
-    later(aiFlush, 1500);
-  }
-  async function aiFlush(){
-    const s = aiRead();
-    const q = (s.queue || []).filter(x => Date.now() - x.at < (MOMENT_TTL[x.about] || 3600000));
-    if (!q.length || !cur) return false;
-    let sum;
-    const comp = cur.id;
-    const d = await aiRun("pack", () => { sum = aiSummary(); const moments = q.map(x => `- ${x.about}: ${x.detail || ""}`).join("\n"); return {system: PACK_SYSTEM, text: `${sum.text}\n\nMoments:\n${moments}`, schema: PACK_SCHEMA, maxTokens: 1200}; });
-    if (!d) return false;
-    const want = new Set(q.map(x => x.about).concat("tap"));
-    const lines = cleanPack(d).filter(l => want.has(l.about));
-    const s2 = aiRead();
-    s2.queue = (s2.queue || []).filter(x => !q.some(y => y.about === x.about && y.at === x.at));
-    s2.moments = (s2.moments || []).filter(x => Date.now() - x.at < (MOMENT_TTL[x.about] || 3600000)).concat(lines.map(l => Object.assign({at: Date.now(), comp}, l))).slice(-30);
-    aiWrite(s2);
-    return lines.length > 0;
-  }
-  // A fresh, unused moment line for right now
-  function momentLine(){
-    const s = aiRead(); if (!cur || !smartOn()) return "";
-    const pri = ["task", "focus", "welcome", "exam", "week", "tap"];
-    const fresh = (s.moments || []).filter(x => x.comp === cur.id && !x.used && Date.now() - x.at < (MOMENT_TTL[x.about] || 3600000));
-    fresh.sort((a, b) => (b.at - a.at) || (pri.indexOf(a.about) - pri.indexOf(b.about)));
-    const pickL = fresh.find(x => x.about !== "tap") || (Math.random() < 0.5 ? fresh.find(x => x.about === "tap") : null);
-    if (!pickL) return "";
-    (s.moments || []).forEach(x => { if (x === pickL || (pickL.about !== "tap" && x.about === pickL.about && x.at === pickL.at)) x.used = true; });
-    aiWrite(s);
-    if (fresh.filter(x => x.about === "tap" && !x.used).length < 2) later(() => { const s3 = aiRead(); if (!(s3.queue || []).some(x => x.about === "tap")) queueMoment({about: "tap", detail: "a few fresh tap lines for later today"}); }, 800);
-    return SPEECH.ok(pickL.text) ? pickL.text : "";
-  }
   // Ask Me
   // Ask Me works with any AI: free Gemini and Studyboard AI Pro share the daily allowance for lines; with another key (Claude, ChatGPT, or
   // Gemini with automatic AI off) each question is an ordinary request the student makes, on their own key
   const askMode = () => { const m = aiMode(); if (m === "lite" || m === "studyboard") return m; try { return smartOn() && aiReady() ? "manual" : ""; } catch (e) { return ""; } };
   const linesAsk = () => { const s = aiRead(), m = askMode(); return !!m && !aiPaused(s) && (m === "manual" || (today0(s).n || 0) < LITE_MAX) && navigator.onLine !== false; };
   // Ask is the student's own request: with AI set up it's always there (it doesn't share the companion's daily lines,
-  // or stop when they're paused or Smart Lines are off). Without AI, the bubble still offers it, and it opens AI setup.
+  // or stop when they're paused or Ask Me is off). Without AI, the bubble still offers it, and it opens AI setup.
   const aiSetUp = () => { try { return aiReady(); } catch (e) { return false; } };
   const askAvailable = () => navigator.onLine !== false && (aiSetUp() || linesAsk());
   function askShown(){ return navigator.onLine !== false; }
@@ -80178,7 +80089,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const clean = String(q).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
     if (!clean) return null;
     const viaAssist = !!window.SBASSIST && (!sc || sc.kind !== "Task") && aiSetUp();
-    if (!viaAssist && !linesAsk()) return {why: aiPaused(aiRead()) ? "I'm out of answers for today. Ask me again tomorrow?" : "Ask Me needs Smart Lines and AI set up (Settings, AI Features)."};
+    if (!viaAssist && !linesAsk()) return {why: aiPaused(aiRead()) ? "I'm out of answers for today. Ask me again tomorrow?" : "Ask Me needs to be on, with AI set up (Settings, AI Features)."};
     const s0 = aiRead();
     if (Date.now() - (s0.lastAsk || 0) < 8000) return {why: "One sec, I'm still thinking. Ask again in a moment?"};
     for (let i = 0; aiBusy && i < 80; i++) await new Promise(r => setTimeout(r, 250));
@@ -80207,9 +80118,6 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const idea = cleanIdea({text: d.action === "focus" ? "Start a focus on it?" : "Review some flashcards?", action: d.action, ref: d.ref}, sum.refs);
     return {answer, idea: idea && ideaValid(idea) ? Object.assign(idea, {yes: d.action === "focus" ? "Start Focus" : "Review"}) : null};
   }
-  function welcomeBack(){ if (awayMs >= 30 * 60000 && awayMs < 3 * 3600000) queueMoment({about: "welcome", detail: `the student is back after ${Math.round(awayMs / 60000)} minutes away`}); }
-  // Once a day: a busy week gets its own lines
-  function weekCheck(){ const s = aiRead(); if (s.weekDay === todayISO() || !cur) return; const n = aiSummary().dueWeek; if (n >= 8) { s.weekDay = todayISO(); aiWrite(s); queueMoment({about: "week", detail: `a busy week: ${n} things due in the next 7 days`}); } }
   function aiUsage(){ const s = today0(aiRead()); return {n: s.n || 0, max: aiMax(), paused: aiPaused(s), mode: aiMode()}; }
 
   /* Pointer: tap, hover, long press, right click, and drag and drop (pick it up, carry it anywhere on the page, and it plops
@@ -80432,7 +80340,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (!layer) return;
     [layer, front].forEach(el => el && el.classList.toggle("cp-paused", document.hidden));
     if (document.hidden) { clearTimers(); if (act) act.stopAll(); aiSeen(); }
-    else { const s = aiRead(); awayMs = s.seen ? Date.now() - s.seen : 0; noteInput(); schedule(); welcomeBack(); aiMaybe("back"); sAt = 0; guardSoon("visible"); }
+    else { noteInput(); schedule(); sAt = 0; guardSoon("visible"); }
   });
   if (mq) (mq.addEventListener ? mq.addEventListener("change", () => { applyVars(); if (act) act.stopAll(); schedule(); }) : mq.addListener(() => { applyVars(); schedule(); }));
   let refreshT = 0;
@@ -80544,8 +80452,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       if (c.kind !== "task" || !c.after) return;
       if (!known.has(c.id)) { known.add(c.id); fresh = true; }
       if (!BR.doneIds) BR.doneIds = new Set();
-      if (c.after.status === "done" && !BR.doneIds.has(c.id) && (!BR.taskDone || BR.taskDone.id !== c.id)) { BR.taskDone = {id: c.id, title: c.after.title, at: Date.now()}; afterTask(); queueMoment({about: "task", detail: `just finished "${shortT(c.after.title, 50)}" (${c.after.type || "task"})`}); }
-      if (fresh && c.after.status !== "done" && /exam|quiz|test|midterm|final/i.test((c.after.type || "") + " " + (c.after.title || "")) && c.after.due) queueMoment({about: "exam", detail: `a new ${c.after.type || "exam"} was added: "${shortT(c.after.title, 50)}" due ${c.after.due}`});
+      if (c.after.status === "done" && !BR.doneIds.has(c.id) && (!BR.taskDone || BR.taskDone.id !== c.id)) { BR.taskDone = {id: c.id, title: c.after.title, at: Date.now()}; afterTask(); }
     });
     changes.forEach(c => { if (c.kind === "task") { if (c.after && c.after.status === "done") BR.doneIds.add(c.id); else BR.doneIds.delete(c.id); } });
     if (fresh && act && mood === "idle") { noteInput(); hold(1200); act.eyes("open"); spawnFx("bang", 1); if (!still()) act.motion(partSvg(cur.parts.head) ? "headTilt" : "bounce"); }
@@ -80562,7 +80469,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     } else if (e.type === "pause" || e.type === "stop") setMood("idle");
     else if (e.type === "end") {
       setMood("idle");
-      if (e.mode === "focus" && !e.missed) { cheer("done", 350); doneTalk(); const t = typeof pomo !== "undefined" && pomo && pomo.taskId && state.tasks[pomo.taskId]; queueMoment({about: "focus", detail: `a ${e.minutes || 25} minute focus session just ended${t ? ` (on "${shortT(t.title, 50)}")` : ""}; ${focusToday()} min of focus today`}); }
+      if (e.mode === "focus" && !e.missed) { cheer("done", 350); doneTalk(); }
       if (e.auto) later(() => { if (!act) return; if (e.next === "focus") setMood(studyMood); else { setMood("break"); act.motion("stretch"); } }, 2600);
     }
   });
@@ -80581,16 +80488,15 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   function doneTalk(){
     clearTimeout(doneTalkT);
     let tries = 0;
-    const go = () => { if (++tries > 20) return; if (quietNow() || bubbleOpen()) { doneTalkT = setTimeout(go, 3000); return; } say(momentLine() || pickFrom(cur.id + ":done", ownLines("done")), {cheer: true}); chatMark(); };
+    const go = () => { if (++tries > 20) return; if (quietNow() || bubbleOpen()) { doneTalkT = setTimeout(go, 3000); return; } say(pickFrom(cur.id + ":done", ownLines("done")), {cheer: true}); chatMark(); };
     doneTalkT = setTimeout(go, 2500);
   }
   function afterTask(){
     clearTimeout(taskTalkT);
     taskTalkT = setTimeout(() => {
       if (quietNow()) return;
-      const m = momentLine();
       const d = BR.taskDone, named = d && fitsT(d.title) && Date.now() - d.at < 60000 && Math.random() < 0.35 ? `Woohoo! ${cleanT(d.title)} is done!` : "";
-      say(m || named || pickFrom(cur.id + ":task", ownLines("task")), {cheer: true});
+      say(named || pickFrom(cur.id + ":task", ownLines("task")), {cheer: true});
       chatMark();
     }, 15000);
   }
@@ -80925,13 +80831,14 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   function smartRow(){
     const on = autoOn(), u = aiUsage(), paid = on && smartOn() && u.mode === "paid";
-    const sends = "the time of day, how many tasks are due today, this week and overdue, your next 3 deadlines (titles, course codes and dates), the titles of tasks you finished in the last 2 days (and the one you just finished), " + (STREAK_HIDDEN ? "" : "your streak, ") + "your focus minutes, how far off your next exam is, your companion's name and personality, and any question you type into Ask Me (plus, only when you ask about it, the card, note, task, file text or course that's on your screen)";
-    const sub = !on ? "Needs automatic AI (Settings, AI Features). Until then it uses its own built-in lines, and nothing is sent anywhere."
-      : paid ? `Your automatic AI uses a paid model, so Smart Lines keeps to ${PAID_MAX} small updates a day. Ask Me answers with your AI when you ask. It sends only: ${sends}.`
-      : u.mode === "studyboard" ? `Studyboard AI Pro writes fresh lines and answers Ask Me (tap it, then Ask), up to ${LITE_MAX} a day. It sends only: ${sends}. Nothing is sent while this is off.`
-      : `Your free Gemini key writes fresh lines and answers Ask Me (${LITE_MAX} a day, separate from other AI features). It sends only: ${sends}. Nothing is sent while this is off.`;
-    const use = on && smartOn() ? `<span class="cp-use">Smart Lines today: ${u.n} of ${u.max}${u.paused ? (u.mode === "studyboard" ? ". Resting for now." : ". Resting until Gemini's free allowance resets.") : ""}</span>` : "";
-    return `<div class="cap-row"><span style="flex:1;font-weight:600">Smart Lines and Ask Me<span class="sub">${esc(sub)}</span>${use}</span><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="ai" ${on && smartOn() ? "checked" : ""} ${on ? "" : "disabled"}> On</label></div>`;
+    const sends = "the time of day, how many tasks are due today, this week and overdue, your next 3 deadlines (titles, course codes and dates), the titles of tasks you finished in the last 2 days, " + (STREAK_HIDDEN ? "" : "your streak, ") + "your focus minutes, how far off your next exam is, your companion's name and personality, and your question (plus, only when you ask about it, the card, note, task, file text or course that's on your screen)";
+    const built = "Its everyday lines (when you tap it, finish a task or step away) are built in and send nothing.";
+    const sub = !on ? `Needs automatic AI (Settings, AI Features). ${built}`
+      : paid ? `Ask Me answers with your AI when you ask. ${built} When you ask, it sends only: ${sends}.`
+      : u.mode === "studyboard" ? `Studyboard AI Pro answers Ask Me (tap it, then Ask), up to ${LITE_MAX} a day. ${built} When you ask, it sends only: ${sends}. Nothing is sent while this is off.`
+      : `Your free Gemini key answers Ask Me (${LITE_MAX} a day, separate from other AI features). ${built} When you ask, it sends only: ${sends}. Nothing is sent while this is off.`;
+    const use = on && smartOn() && !paid ? `<span class="cp-use">Ask Me today: ${u.n} of ${u.max}${u.paused ? (u.mode === "studyboard" ? ". Resting for now." : ". Resting until Gemini's free allowance resets.") : ""}</span>` : "";
+    return `<div class="cap-row"><span style="flex:1;font-weight:600">Ask Me<span class="sub">${esc(sub)}</span>${use}</span><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="ai" ${on && smartOn() ? "checked" : ""} ${on ? "" : "disabled"}> On</label></div>`;
   }
   function wirePreviews(scope){
     stopPreviews();
@@ -81047,7 +80954,6 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const k = el.dataset.key; if (k !== "on" && k !== "talk" && k !== "ai" && k !== "still") return true;
       setCfg({[k]: !!el.checked}); curSig = ""; build();
       if (k === "still") { homeSig = ""; placeSoon(0, true); }
-      if (k === "ai" && el.checked) aiMaybe("setting");
       if (k === "on" && el.checked) later(() => { if (act) { act.motion("hop"); spawnFx("heart", 2); } }, 300);
       return true;
     }
@@ -81476,10 +81382,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     plan: () => ({paywall: paywall(), pro: pro()}), pomoMinutes: () => Number((state.settings.pomo || {}).focus) || 25,
     home: () => ({home, rect: box && !box.hidden ? box.getBoundingClientRect().toJSON() : null}),
     brain: () => ({mood, energy: BR.energy, taskDone: BR.taskDone && BR.taskDone.title, context: contextKinds()}),
-    ai: () => aiRead(), aiRun: force => aiMaybe("test", !!force), think, idle: ms => { BR.input = Date.now() - ms; think(); },
+    ai: () => aiRead(), think, idle: ms => { BR.input = Date.now() - ms; think(); },
     _speech: SPEECH, _speechGuard: speechGuard, line: () => tapLine(), idea: () => ideaNow(), offer: () => { const i = ideaNow(); if (i) say(i.text, {idea: i}); return i ? i.text : ""; },
     peek: () => screenPeek(), askScreen: async q => aiAsk(q, await screenCtx()),
-    usage: () => aiUsage(), flush: () => aiFlush(), queue: m => queueMoment(m), ask: q => aiAsk(q), askOpen: () => { say("Hi!", {ask: askShown()}); openAsk(); }, askAvailable: () => askAvailable(),
+    usage: () => aiUsage(), ask: q => aiAsk(q), askOpen: () => { say("Hi!", {ask: askShown()}); openAsk(); }, askAvailable: () => askAvailable(),
     setPomo: min => { state.settings = Object.assign({}, state.settings, {pomo: Object.assign({}, state.settings.pomo, {focus: min})}); saveSettings(); },
     chatTick: () => chatTick(true), bubble: () => { const b = front && front.querySelector(".cp-bubble.on"); return b ? b.textContent : ""; },
     openTask: () => { const t = Object.values(state.tasks).find(x => x.status !== "done"); return t ? t.id : ""; },
@@ -87688,6 +87594,9 @@ ANSWERING
       try { const m = MO.indexOf(mo.toLowerCase()); let y = Number(t.slice(0, 4)); let iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(dd).padStart(2, "0")}`; if (iso < addDays(t, -120)) iso = `${y + 1}${iso.slice(4)}`;
         const k = parse(iso).getDay(); if (isNaN(k)) return x; const right = wl ? LONG[k] : LONG[k].slice(0, 3); return right + sp + mo + mo2 + dd; } catch (e) { return x; } });
   }
+  // accessories by kind, and talk about wearing, the wardrobe or what things cost (claudeTurn sends the wardrobe only then)
+  const AG_ACCW = /\b(hat|hats|cap|beanie|toque|crown|tiara|glasses|specs|sunglasses|scarf|tie|bow ?tie|medal|necklace|cape|cloak|badge|star|accessor(?:y|ies)|outfit|everything|shades|goggles|monocle|visor|mask|pearls|lei|boa|collar|bandana|lanyard|headphones|helmet|halo|horns?|beret|ruff|stole|amulet|pendant|backpack|wings|guitar|umbrella|balloon|jetpack|quiver|sword|kite|skateboard|staff|brooch|patch|rosette|pennant)\b/i;
+  const AG_WEARTALK = /\b(wear\w*|put (?:it |them |that |this |one |some )?on(?! (?:my|the|a|an|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|tomorrow|today|tonight|calendar|board|list|hold)\b)|take (?:it |them |that |this )?off|dress\w*|outfits?|clothes|clothing|accessor(?:y|ies)|wardrobe|credits?|coins?|unlock\w*|buy|bought|price\w*|cost\w*|afford|recolou?r\w*|how do (?:i|you|u) look|festive|holiday look)\b/i;
   const agWords = s => (String(s || "").toLowerCase().match(/[a-z0-9&]{3,}/g) || []).filter(w => !/^(the|and|for|with|from|this|that|deck|card|task|event|class|note|course)$/.test(w));
   const agLabel = t => { let s = ""; try { s = window.SBASSIST.labelOf(t); if (t.kind === "course" || t.kind === "class") { const c = state.courses[t.id]; if (c) s += " " + c.name + " " + (c.code || ""); } } catch (e) {} return s; };
   async function claudeTurn(q, c){
@@ -87710,6 +87619,11 @@ ANSWERING
     const recent = [q].concat(past.slice(-2).map(x => x.q || "")).join(" ");
     const planTalk = /\b(plan|next|now|today|tonight|tomorrow|this week|weekend|should i|first|priorit\w*|focus|free|time|hours?|minutes?|schedule|busy|study|studying|work on|do now|due|behind|catch up|overdue|late|deadline|start|finish|timer|pomodoro|session|after (that|this|dinner|class))\b/i.test(recent);
     let facts = ""; if (planTalk) try { facts = aiPlannerFacts({grades: false, plan: true}) || ""; } catch (e) {}
+    // the wardrobe (what the companion owns, and every other accessory with its price: about 4,000 characters) only when the talk is
+    // about clothes, credits or what it can wear; what it's wearing now always goes, it's short and keeps it from making up a hat
+    const accAll = (() => { try { return SBCOMP.unlockWays ? SBCOMP.unlockWays() : []; } catch (e) { return []; } })();
+    const lastA = past.length && past[past.length - 1].a ? String(past[past.length - 1].a.answer || "") + " " + ((past[past.length - 1].a.log || []).join(" ")) : "";
+    const wardTalk = [recent, lastA].some(s => AG_WEARTALK.test(s) || AG_ACCW.test(s.replace(/\beverything\b/gi, "")) || accAll.some(x => x.name && new RegExp("\\b" + x.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(s)));
     let skins = []; try { skins = (SKINS || []).filter(x => typeof owns !== "function" || owns("skin", x.id)).map(x => x.name).slice(0, 12); } catch (e) {}
     // the other companions they have (a student calls them by those names too: "evening packy", "who's bramble?")
     // every companion in Studyboard, and which the student has ("who's bramble?" when Bramble isn't theirs got "I don't know a Bramble")
@@ -87719,7 +87633,7 @@ ANSWERING
     const guide = A.GUIDE ? "\n\n" + A.GUIDE : "";
     const hist = past.map(x => `Student: ${x.q}\nYou: ${x.a ? clip(x.a.answer, 1500) : "(no reply: " + clip(x.err, 80) + ")"}${x.a && x.a.log && x.a.log.length ? `\n[Studyboard changed: ${x.a.log.join("; ")}]` : ""}`).join("\n\n");
     const CARE = window.SBCARE, careMode = !!CARE && (CARE.distress(q) || past.slice(-4).some(x => x.a && x.a.care)), integ = !!CARE && [q].concat(past.slice(-3).map(x => x.q || "")).some(x => CARE.integrity(x));
-    const system = `You are ${me.name || "a study companion"}${me.kind ? ", a " + me.kind : ""}, the student's friendly study companion living inside their Studyboard planner. Stay in character; if they sincerely ask whether you're an AI, real or alive, say honestly and warmly that you're an AI study companion in Studyboard, with no feelings or life of your own, and carry on in character.${me.bio ? "About you: " + clip(me.bio, 160) + " " : ""}${worn.length ? `RIGHT NOW YOU'RE WEARING: ${worn.join(", ")} (nothing else). ` : "RIGHT NOW YOU'RE WEARING NOTHING: no hat, no accessories at all. "}${owned.length ? `Accessories you've unlocked (in your wardrobe, NOT being worn unless listed as worn just above): ${owned.join(", ")}. ` : ""}Recolouring an accessory doesn't put it on. ${(() => { try { const u = (SBCOMP.unlockWays ? SBCOMP.unlockWays() : []).filter(x => !x.have && x.ways.length); return u.length ? `Accessories you don't have yet are bought in the Wardrobe with Studyboard Credits, gold coins the student earns by studying (focus time, flashcards, practice quizzes, finished tasks, presentation practice; harder work earns more). The student has ${SBCOMP.credits ? SBCOMP.credits() : 0} credits. Prices: ${u.map(x => `${x.name} ${x.price} credits`).join("; ")}. Studyboard Bucks (green bills bought with money) are only for the Style Shop, not accessories. ` : ""; } catch (e) { return ""; } })()}${pals.length ? `The other study companions in Studyboard (the student can switch in Companion settings): ${pals.join(", ")}. If they call you by one of those names, they're greeting you (maybe used to that one): answer warmly as yourself, and if they ask about one, say who it is in a sentence. ` : ""}When they ask your opinion or favourite, pick one and say why, in character.\n\n${AGENT_RULES}${careMode ? CARE.CARE_RULE : ""}${integ ? CARE.INTEGRITY_RULE : ""}`;
+    const system = `You are ${me.name || "a study companion"}${me.kind ? ", a " + me.kind : ""}, the student's friendly study companion living inside their Studyboard planner. Stay in character; if they sincerely ask whether you're an AI, real or alive, say honestly and warmly that you're an AI study companion in Studyboard, with no feelings or life of your own, and carry on in character.${me.bio ? "About you: " + clip(me.bio, 160) + " " : ""}${worn.length ? `RIGHT NOW YOU'RE WEARING: ${worn.join(", ")} (nothing else). ` : "RIGHT NOW YOU'RE WEARING NOTHING: no hat, no accessories at all. "}${!wardTalk ? "Your wardrobe isn't listed here because this message isn't about clothes, so don't say what else you have, haven't unlocked or what anything costs. " : owned.length ? `Accessories you've unlocked (in your wardrobe, NOT being worn unless listed as worn just above): ${owned.join(", ")}. ` : ""}Recolouring an accessory doesn't put it on. ${(() => { try { const u = wardTalk ? accAll.filter(x => !x.have && x.ways.length) : []; return u.length ? `Accessories you don't have yet are bought in the Wardrobe with Studyboard Credits, gold coins the student earns by studying (focus time, flashcards, practice quizzes, finished tasks, presentation practice; harder work earns more). The student has ${SBCOMP.credits ? SBCOMP.credits() : 0} credits. Prices: ${u.map(x => `${x.name} ${x.price} credits`).join("; ")}. Studyboard Bucks (green bills bought with money) are only for the Style Shop, not accessories. ` : ""; } catch (e) { return ""; } })()}${pals.length ? `The other study companions in Studyboard (the student can switch in Companion settings): ${pals.join(", ")}. If they call you by one of those names, they're greeting you (maybe used to that one): answer warmly as yourself, and if they ask about one, say who it is in a sentence. ` : ""}When they ask your opinion or favourite, pick one and say why, in character.\n\n${AGENT_RULES}${careMode ? CARE.CARE_RULE : ""}${integ ? CARE.INTEGRITY_RULE : ""}`;
     const text = `${agCalendar()}\n${agTimer()}\n${agLook()}\nNOTE BOARDS: ${boards}${skins.length ? `\nTHEMES THEY HAVE: ${skins.join(", ")}` : ""}\n\nTHE STUDENT'S PLANNER (everything, with refs):\n${cat.text}${facts ? "\n\n" + facts : ""}${guide}\n\n${hist ? "CONVERSATION SO FAR:\n" + hist + "\n\n" : ""}THE STUDENT'S NEW MESSAGE: ${q}\n\n(Reply to exactly this, as the next line of the conversation. Small talk or feelings: answer them alone, with no tasks, deadlines or plans unless they bring up school. A request: do it in the JSON. A short follow-up ("like what", "guess", "another one", "of me?") continues what you just said: "another one" right after you explained or gave an example of something is another example of that same thing. "Ask me" or "quiz me": ask the question only. Answering a quiz question you asked: first work out the right answer to that exact question, then say right or wrong. A plan: only the days before things are due, about what they asked. Never write ref codes like T3 or N1 in the answer.)`;
     const call = extra => aiCall({quiet: true, task: "agent", system: system + (extra || ""), parts: [{text}], schema: AGENT_SCHEMA, maxTokens: 8000, onStatus: s => { T.status = s; drawStatus(); }});
     // (a dropped connection or a busy moment: tried once more before anything else)
@@ -87830,7 +87744,7 @@ ANSWERING
     // (only an accessory it has: asked for a beanie it hasn't unlocked, it said "Tiny Hat is on")
     // (and the one the student named, in this message or the one before: "put it on then" after asking about the crown is the crown,
     // and "darker" after "make packy purple" is about the companion itself, never the Tiny Hat it reached for instead)
-    const ACCW = /\b(hat|hats|cap|beanie|toque|crown|tiara|glasses|specs|sunglasses|scarf|tie|bow ?tie|medal|necklace|cape|cloak|badge|star|accessor(?:y|ies)|outfit|everything|shades|goggles|monocle|visor|mask|pearls|lei|boa|collar|bandana|lanyard|headphones|helmet|halo|horns?|beret|ruff|stole|amulet|pendant|backpack|wings|guitar|umbrella|balloon|jetpack|quiver|sword|kite|skateboard|staff|brooch|patch|rosette|pennant)\b/i;
+    const ACCW = AG_ACCW;
     const named = [q].concat((past || []).slice(-1).map(x => x.q || "")).map(s => (ACCW.exec(String(s)) || [])[0]).find(Boolean) || "";
     arr("wear").forEach(x => { let it = String(x.item || "").trim(); if (!it || !window.SBCOMP) return;
       if (!named) { extra.push(x.color ? "My own colour can't change, only my accessories' colours. Which one should I change?" : "Which accessory should I put on?"); return; }
