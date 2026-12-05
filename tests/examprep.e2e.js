@@ -233,11 +233,12 @@ const dlgScroll = page => page.evaluate(() => { const d = document.querySelector
       const first = await page.evaluate(() => [...document.querySelectorAll("[data-pn]")].map(i => i.value));
       ctx.aiReply = {sessions: []};
       const plan = await page.evaluate(() => ({sessions: SBPREP._state().out.sessions}));
-      ctx.aiReply = {sessions: plan.sessions.slice(0, 2).map((s, i) => ({id: s.id, text: i ? "Do not change this: " : "Sketch the cardiac cycle from memory, then label each drug's site of action."})).map((x, i) => i ? {id: x.id, text: "Stay organized and keep up the good work!"} : x)};
+      ctx.aiReply = {sessions: plan.sessions.slice(0, 2).map((s, i) => ({id: i ? s.id : "S1", text: i ? "Do not change this: " : "Sketch the cardiac cycle from memory, then label each drug's site of action."})).map((x, i) => i ? {id: x.id, text: "Stay organized and keep up the good work!"} : x)};
       const before = plan.sessions[0];
       await page.click("#ppCreate"); await page.waitForTimeout(1000);
       ok(ctx.aiCalls.length === 1 && /examplan|Sessions \(id/.test(JSON.stringify(ctx.aiCalls[0])), "one AI call, for wording only");
       ok(/never change them/.test(JSON.stringify(ctx.aiCalls[0].systemInstruction)), "the prompt tells the model the dates, lengths and material are fixed");
+      ok(/\\nS1 \| /.test(JSON.stringify(ctx.aiCalls[0])) && !JSON.stringify(ctx.aiCalls[0]).includes(before.id + " |"), "sessions go to the AI as short ids (S1, S2…), so an id with \"|\" in it can't come back cut");
       const ss = await sessions(page); const first1 = ss.find(t => t.due === before.date && t.kind === before.kind && t.topicId === (before.topicIds[0]));
       ok(first1 && /Sketch the cardiac cycle/.test(first1.notes) && Math.round(first1.hours * 60) === before.min && first1.due === before.date, "AI wording replaces the instruction but never the date or the minutes");
       ok(ss.filter(t => /Stay organized/.test(t.notes)).length === 0, "generic AI filler is rejected and the standard line kept");

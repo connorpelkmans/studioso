@@ -144,6 +144,12 @@ ok(dates(mk(14))[0] === T0 && dates(mk(14)).length >= 6, "14 days starts today")
   ok(m.notes[0].id === "n1", "note by heading"); ok(m.files[0].id === "f1", "file by name (lecture word and extension ignored)"); ok(m.quizzes.some(q => q.id === "q1" && q.deckId === "d1"), "quiz of the matching deck");
   ok(m.decks.some(d => d.id === "d5"), "an uncoursed deck with the exact name is allowed");
   const fz = E.matchTopic("Cardio drug", mat, "c1"); ok(fz.decks[0] && fz.decks[0].id === "d1", "fuzzy: alias and stemming (cardio~cardiac, drug~drugs)");
+  { // a word many topics share ("system") never links material on its own: "Reproductive system" isn't the urinary note
+    const um = {decks: [{id: "du", name: "Urinary System", courseId: "b", cards: [{id: "x", front: "Functional unit of the kidney", back: "Nephron"}]}], notes: [{id: "nu", courseId: "b", text: "Unit 6: Urinary system\nNephron, GFR, ADH, aldosterone. Body system that filters blood."}], files: []};
+    ok(!E.flatLinks(E.matchTopic("Reproductive system", um, "b")).length, "shared word alone: no link");
+    ok(!E.flatLinks(E.matchTopic("Nervous system", um, "b")).length, "shared word alone: no link (2)");
+    ok(E.flatLinks(E.matchTopic("Urinary system", um, "b")).length === 2, "the topic's own word still links both");
+  }
   const k = E.matchTopic("Kidney function", mat, "c1"); ok(k.notes[0] && k.notes[0].id === "n4", "note heading"); ok(k.decks.some(d => d.id === "d2"), "alias: kidney~renal deck");
   const g = E.matchTopic("Glomerular filtration", mat, "c1"); ok(g.decks.some(d => d.id === "d4" && d.cardIds && d.cardIds.length === 4), "deck matched by its cards carries the matching card ids");
   ok(E.flatLinks(E.matchTopic("Quantum chromodynamics", mat, "c1")).length === 0, "nothing for an unrelated topic");

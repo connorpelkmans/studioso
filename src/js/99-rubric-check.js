@@ -90,7 +90,9 @@ const RBC = (() => {
     n: {type: "INTEGER"}, criterion: {type: "STRING"}, status: {type: "STRING", enum: STATUSES}, evidence: {type: "STRING"}, suggestion: {type: "STRING"}}, required: ["criterion", "status", "suggestion"]}}}, required: ["summary", "criteria"]};
   function prompt(o){
     const cr = o.crits.length ? `RUBRIC CRITERIA (judge every one, in this order; n is its number):\n${o.crits.map((c, i) => `${i + 1}. ${c.t}${c.pts != null ? ` (${c.pts} points)` : ""}`).join("\n")}\n\nTHE FULL RUBRIC:\n` : "RUBRIC (find its criteria, at most 15, and judge each one):\n";
-    return `ASSIGNMENT: ${o.title}${o.course ? ` (${o.course})` : ""}\n\n${cr}${o.rubric.slice(0, 15000)}\n\nSTUDENT DRAFT (about ${o.draft.total} words${o.draft.cut ? `; shortened to its first and last parts, about ${o.draft.kept} words, so don't mark something Missing only because it could be in the left-out middle: say so in the suggestion instead` : ""}):\n<<<\n${o.draft.text}\n>>>`;
+    // (the task's own instructions, without the rubric: a required length or number of sources the rubric itself may not state)
+    const brief = String(o.brief || "").trim().slice(0, 2000);
+    return `ASSIGNMENT: ${o.title}${o.course ? ` (${o.course})` : ""}\n${brief ? `ASSIGNMENT INSTRUCTIONS (from the student's task; if the draft is far from a required length or count given here, say so first in the summary):\n${brief}\n` : ""}\n${cr}${o.rubric.slice(0, 15000)}\n\nSTUDENT DRAFT (about ${o.draft.total} words${o.draft.cut ? `; shortened to its first and last parts, about ${o.draft.kept} words, so don't mark something Missing only because it could be in the left-out middle: say so in the suggestion instead` : ""}):\n<<<\n${o.draft.text}\n>>>`;
   }
   return {STATUSES, eligible, criteria, lmsText, clip, quote, parse, steps, prompt, SYSTEM, SCHEMA, ptsOf};
 })();
@@ -108,6 +110,8 @@ const shown = () => !!R.el && dlg.open && dlg.contains(R.el);
 const lines = text => window.SBGXP && SBGXP.rubricLines ? SBGXP.rubricLines(text) : String(text || "").split("\n").map(s => s.replace(/^\s*([-*•]|\d{1,2}[.)])\s+/, "").trim()).filter(s => s.length >= 6 && s.length <= 200);
 const crits = () => RBC.criteria(R.rubric, lines);
 const own = () => { try { return aiReady(); } catch (e) { return false; } };
+// (Studyboard AI Pro runs on Studyboard's own account, not a key of the student's)
+const ownKey = () => { try { return aiCfg().provider !== "studyboard"; } catch (e) { return true; } };
 const who = () => { try { const c = aiCfg(); return (AI_WHO[c.provider] || {}).company ? `${AI_WHO[c.provider].company} (${AI_WHO[c.provider].product})` : "your AI provider"; } catch (e) { return "your AI provider"; } };
 const docExt = n => (String(n || "").split(".").pop() || "").toLowerCase();
 const isDoc = f => f && f.kind !== "link" && /^(pdf|docx|txt|md|markdown)$/.test(docExt((f.revs && f.revs.length && f.revs[f.revs.length - 1].name) || (f.cloud && f.cloud.name) || f.name));
@@ -123,8 +127,20 @@ async function autoRubric(t){
   if (rf && window.SBFILETEXT) { try { const x = await SBFILETEXT(rf.id, 20000); if (x && x.trim()) return {text: x.trim(), src: `From the attached file ${rf.name}.`, fid: rf.id}; } catch (e) {} }
   const notes = String(t.notes || "");
   if (RBC.criteria(notes, lines).length >= 2) return {text: notes.trim(), src: "From this task's notes."};
+  const inl = inlineRubric(notes); if (inl) return {text: inl, src: "From the rubric in this task's notes."};
   return null;
 }
+// "…words). Rubric: Thesis (20): clear, arguable. Evidence (25): at least 5 sources…": a rubric pasted in one run, as school sites
+// often give it, one criterion a line, with its points said as points
+const SCORE = /\((\d{1,3})(?:\s*(?:points?|pts|marks?|%))?\)/;
+function inlineRubric(notes){
+  const m = /\b(?:grading\s+)?rubric\b\s*[:\-–]?\s*([\s\S]{20,})$/i.exec(String(notes || "")); if (!m) return "";
+  const body = m[1].replace(new RegExp("([.;:])\\s+(?=[A-Z][^.;:()\\n]{1,40}" + SCORE.source + ")", "g"), "$1\n")
+    .split("\n").map(l => l.trim().replace(SCORE, (x, n) => `(${n} points)`)).filter(Boolean);
+  return body.filter(l => SCORE.test(l)).length >= 2 ? body.map(l => "- " + l).join("\n") : "";
+}
+// the task's instructions without a rubric pasted into them (for the check's prompt)
+const briefOf = t => { const n = String((t && t.notes) || ""); return (inlineRubric(n) ? n.replace(/\b(?:grading\s+)?rubric\b\s*[:\-–]?[\s\S]*$/i, "") : n).trim(); };
 async function fileText(file){
   const ext = docExt(file.name);
   if (file.size > 30 * 1024 * 1024) throw new Error("That file is too big. Use one under 30 MB.");
@@ -155,7 +171,7 @@ function formHtml(t){
     <div class="rbx-row"><span class="mini" data-rb-rubsrc>${esc(R.rubSrc)}</span><label class="btn small rbx-pick">Choose a File<input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" data-rb-rubfile class="sr" tabindex="-1" aria-label="Choose the rubric file"></label></div>
     ${draftPart != null ? draftPart : `<label class="f"><span class="lh">Your Draft <span class="hint" data-rb-n>${n ? `about ${n} words` : ""}</span></span><textarea data-rb-draft rows="8" data-noenter placeholder="Paste your draft here">${esc(R.draft)}</textarea></label>
     <div class="rbx-row"><span class="mini" data-rb-draftsrc>${esc(R.draftSrc)}</span><label class="btn small rbx-pick">Upload Draft<input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" data-rb-draftfile class="sr" tabindex="-1" aria-label="Choose your draft file"></label>${files.length ? `<select data-rb-draftpick aria-label="Use a file in Studyboard"><option value="">Or use a file in Studyboard</option>${files.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>` : ""}</div>`}
-    <p class="mini rbx-priv" style="margin:0">Your draft is sent only to ${esc(who())}, with your own AI key, to check it. Studyboard doesn't keep a copy.</p>
+    <p class="mini rbx-priv" style="margin:0">Your draft is sent only to ${esc(who())}${ownKey() ? ", with your own AI key," : ""} to check it. Studyboard doesn't keep a copy.</p>
     ${R.err ? `<p class="mini rbx-err" role="alert" style="margin:0">${esc(R.err)}</p>` : ""}`;
 }
 function resultHtml(t){
@@ -250,7 +266,7 @@ async function run(id){
   R.ac = ac; R.busy = true; R.err = ""; draw();
   try {
     const res = await aiCall({task: "rubric", system: RBC.SYSTEM, schema: RBC.SCHEMA, maxTokens: 8000, temperature: 0.2, timeout: 150000, signal: ac ? ac.signal : undefined,
-      parts: [{text: RBC.prompt({title: t.title, course: c ? courseLabel(c) : "", crits: cr, rubric: R.rubric, draft})}]});
+      parts: [{text: RBC.prompt({title: t.title, course: c ? courseLabel(c) : "", crits: cr, rubric: R.rubric, draft, brief: briefOf(t)})}]});
     if (ac && ac.signal.aborted) return;
     const out = RBC.parse(res && res.data, cr, draft.text);
     if (!out) throw Object.assign(new Error("The AI's answer didn't make sense. Try again."), {code: "bad"});

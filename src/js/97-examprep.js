@@ -120,8 +120,13 @@ const EXAMPREP = (() => {
 
   /* matching material to a topic */
   function mkDoc(title, body, extra){ return {t: new Set(tokens(title + " " + (extra || ""), null)), b: new Set(tokens(body || "", null))}; }
+  // words that many topics share ("Reproductive system", "Urinary system"): on their own they never make a match, so a topic
+  // needs at least one of its own words in the material (unless it has none, like "Systems")
+  const GENERIC = new Set("system systems unit units chapter chapters balance function functions structure structures process processes basic basics intro introduction overview part parts type types concept concepts principle principles theory section sections module modules topic topics week weeks control regulation disorder disorders".split(" ").map(w => stem(w)));
+  const core = T => T.filter(w => !GENERIC.has(w));
   function scoreDoc(T, d){
     if (!T.length) return 0;
+    const C = core(T); if (C.length && !C.some(w => d.t.has(w) || d.b.has(w))) return 0;
     let ti = 0, bi = 0; T.forEach(w => { if (d.t.has(w)) ti++; if (d.t.has(w) || d.b.has(w)) bi++; });
     const tS = ti / T.length, bS = bi / T.length;
     return tS + 0.5 * bS + (T.length >= 2 && bS === 1 ? 0.2 : 0);
@@ -136,7 +141,8 @@ const EXAMPREP = (() => {
       const cards = d.cards || [], nameDoc = mkDoc(d.name, "", (d.tags || []).join(" "));
       let s = scoreDoc(T, nameDoc), cardIds = null;
       const need = Math.max(1, Math.ceil(T.length / 2));
-      const hit = cards.filter(c => { const cd = mkDoc((c.front || "") + " " + (c.tags || []).join(" "), c.back || ""); let n = 0; T.forEach(w => { if (cd.t.has(w) || cd.b.has(w)) n++; }); return n >= need && (T.length < 2 || n >= 2 || cd.t.size <= 2 || T.length === 2); });
+      const C = core(T);
+      const hit = cards.filter(c => { const cd = mkDoc((c.front || "") + " " + (c.tags || []).join(" "), c.back || ""); if (C.length && !C.some(w => cd.t.has(w) || cd.b.has(w))) return false; let n = 0; T.forEach(w => { if (cd.t.has(w) || cd.b.has(w)) n++; }); return n >= need && (T.length < 2 || n >= 2 || cd.t.size <= 2 || T.length === 2); });
       if (s < SCORE_OK && cards.length && (hit.length >= 3 || hit.length / cards.length >= 0.25)) { s = 0.7 + Math.min(0.3, hit.length / cards.length / 2); cardIds = hit.map(c => c.id).slice(0, 300); }
       if (scoped(d.courseId, courseId, s)) out.decks.push({k: "deck", id: d.id, title: d.name, total: cardIds ? cardIds.length : cards.length, cardIds, score: Math.round(s * 100) / 100});
       (d.quizzes || []).forEach(q => { const qs = scoreDoc(T, mkDoc(q.title || d.name, "", "")); const sc = Math.max(qs, s >= SCORE_OK && !cardIds ? s * 0.8 : 0); if (scoped(d.courseId, courseId, sc)) out.quizzes.push({k: "quiz", id: q.id, deckId: d.id, title: q.title || d.name, score: Math.round(sc * 100) / 100}); });
@@ -669,12 +675,14 @@ async function aiWords(ex, out, P, status){
   if (!aiReady() || !out.sessions.length) return 0;
   const c = courseOf(ex.courseId), list = out.sessions.slice(0, 40);
   const r = await aiCall({task: "examplan", maxTokens: 6000, schema: PREP_SCHEMA, onStatus: m => { if (status) status(m); },
-    parts: [{text: `Course: ${c ? c.name : "not given"}\nExam: ${ex.title}\nFormat: ${[P.style.join(", "), P.styleText].filter(Boolean).join("; ") || "not given"}\nWhat it covers (student's notes): ${ex.notes || "not given"}\nSessions (id | kind | topic | minutes | material):\n${list.map(s => `${s.id} | ${s.kind} | ${s.topic || "all topics"} | ${s.min}m | ${s.mat ? s.mat.title : "none"}`).join("\n")}`}],
+    parts: [{text: `Course: ${c ? c.name : "not given"}\nExam: ${ex.title}\nFormat: ${[P.style.join(", "), P.styleText].filter(Boolean).join("; ") || "not given"}\nWhat it covers (student's notes): ${ex.notes || "not given"}\nSessions (id | kind | topic | minutes | material):\n${list.map((s, i) => `S${i + 1} | ${s.kind} | ${s.topic || "all topics"} | ${s.min}m | ${s.mat ? s.mat.title : "none"}`).join("\n")}`}],
     system: "You word one-line instructions for a student's exam study sessions. The app already chose every date, length and material; never change them. For each session id, write one concrete active-learning instruction (draw it from memory, work problems, teach it aloud, compare similar ideas; never just 'reread'), specific to the topic and the named material when there is one, under 160 characters, plain text. Use only the topics given. Return JSON only."});
-  const ok = new Map(list.map(s => [s.id, s])); let n = 0;
+  // (each session goes to the AI as a short id, S1, S2…: the app's own ids hold "|", the column mark, so the AI's copy of
+  // one could come back cut, and its instruction was then dropped. Its own id is still taken if it sends that back)
+  const ok = new Map(list.flatMap((s, i) => [["S" + (i + 1), s], [s.id, s]])); let n = 0;
   // the AI on this device: an instruction naming something that isn't in the exam's material (a topic it made up) is left out
   const known = aiOnDevice() ? [ex.title, ex.notes, (c || {}).name, P.styleText].concat(list.map(s => JSON.stringify(s))).join(" ").toLowerCase() : "";
-  ((r.data || {}).sessions || []).forEach(x => { const s = ok.get(String(x.id)); if (!s) return; const t = AINS.clean(x.text, 170);
+  ((r.data || {}).sessions || []).forEach(x => { const s = ok.get(String(x.id || "").trim().toUpperCase().replace(/^S(?=\d)/, "S")) || ok.get(String(x.id || "").trim()); if (!s) return; const t = AINS.clean(x.text, 170);
     if (known && (t.match(/(?<=[a-z,;:] )[A-Z][\p{L}'-]{3,}/gu) || []).some(nm => !known.includes(nm.toLowerCase().slice(0, 5)))) return; if (t.length < 15 || AINS.generic(t) || /^(re-?read|review|study|go over|look over)\b[^,.;:]{0,30}$/i.test(t)) return; s.text = t; n++; });
   return n;
 }

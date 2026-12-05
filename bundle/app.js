@@ -85187,14 +85187,21 @@ A: x = 4.
   // each [[expression]] becomes its value (a model that nests brackets, "[[1/6]*[1/6]]" or "[[120+60]/2]]", means parentheses)
   const fill = a => {
     let bad = 0, out = "", s = String(a || ""), i = 0;
-    const calc = (e, money) => { try { const v = evaluate(e.replace(/,(?=\d{3})/g, "").replace(/\$/g, "")); if (!isFinite(v)) throw 0; return money ? (Math.round(v * 100) / 100).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : fmt(v); } catch (x) { bad++; return e.replace(/[()]/g, ""); } };
+    // ("6.022e23": e-notation is a power of ten, never the letter e, which the evaluator would otherwise misread)
+    const clean = e => e.replace(/,(?=\d{3})/g, "").replace(/\$/g, "").replace(/(\d(?:\.\d+)?)[eE]([+-]?\d{1,3})(?![\d.])/g, "($1*10^($2))");
+    const calc = (e, money) => { try { const v = evaluate(clean(e)); if (!isFinite(v)) throw 0; return money ? (Math.round(v * 100) / 100).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : fmt(v); } catch (x) { bad++; return e.replace(/[()]/g, ""); } };
+    const sig = (e, n) => { n = Math.min(12, Math.max(1, n)); const b0 = bad, v0 = calc(e); if (bad > b0) return v0; const v = evaluate(clean(e)), a = Math.abs(v);
+      if (!a) return fmt(v); const p = v.toPrecision(n); if (a < 1e-4 || a >= 1e9) return fmt(Number(p)); return /e/.test(p) ? fmt(Number(p)) : p; };
     // from each "[[" to where its brackets balance, every [ ] read as ( )
     while (i < s.length) {
       const j = s.indexOf("[[", i); if (j < 0) { out += s.slice(i); break; }
       out += s.slice(i, j); let d = 0, k = j;
       for (; k < s.length; k++) { if (s[k] === "[") d++; else if (s[k] === "]") { d--; if (!d) break; } }
-      const body = s.slice(j, Math.min(k + 1, s.length)).replace(/\[/g, "(").replace(/\]/g, ")") + ")".repeat(Math.max(0, d));
-      out += calc(body, /\$\s*$/.test(out)); i = k + 1; while (s[i] === "]") i++;
+      let raw = s.slice(j, Math.min(k + 1, s.length));
+      // "[[0.215*0.0821*300/2.50|3]]": that many significant figures, trailing zeros kept (0.300), as science answers are marked
+      const sf = /\|\s*(\d{1,2})\s*\]+$/.exec(raw); if (sf) raw = raw.slice(0, sf.index) + "]]";
+      const body = raw.replace(/\[/g, "(").replace(/\]/g, ")") + ")".repeat(Math.max(0, d));
+      out += sf ? sig(body, Number(sf[1])) : calc(body, /\$\s*$/.test(out)); i = k + 1; while (s[i] === "]") i++;
     }
     // "3 = 3 = 3", "90 = 90 miles": a value said twice once filled in
     out = out.replace(/(-?\$?[\d,]*\.?\d+)(?:\s*=\s*\1)+(?!\d|\.\d)/g, "$1").replace(/(\d)\$(?=[\s.,]|$)/g, "$1").replace(/\$\s+(?=\d)/g, "$");
@@ -97145,8 +97152,13 @@ const EXAMPREP = (() => {
 
   /* matching material to a topic */
   function mkDoc(title, body, extra){ return {t: new Set(tokens(title + " " + (extra || ""), null)), b: new Set(tokens(body || "", null))}; }
+  // words that many topics share ("Reproductive system", "Urinary system"): on their own they never make a match, so a topic
+  // needs at least one of its own words in the material (unless it has none, like "Systems")
+  const GENERIC = new Set("system systems unit units chapter chapters balance function functions structure structures process processes basic basics intro introduction overview part parts type types concept concepts principle principles theory section sections module modules topic topics week weeks control regulation disorder disorders".split(" ").map(w => stem(w)));
+  const core = T => T.filter(w => !GENERIC.has(w));
   function scoreDoc(T, d){
     if (!T.length) return 0;
+    const C = core(T); if (C.length && !C.some(w => d.t.has(w) || d.b.has(w))) return 0;
     let ti = 0, bi = 0; T.forEach(w => { if (d.t.has(w)) ti++; if (d.t.has(w) || d.b.has(w)) bi++; });
     const tS = ti / T.length, bS = bi / T.length;
     return tS + 0.5 * bS + (T.length >= 2 && bS === 1 ? 0.2 : 0);
@@ -97161,7 +97173,8 @@ const EXAMPREP = (() => {
       const cards = d.cards || [], nameDoc = mkDoc(d.name, "", (d.tags || []).join(" "));
       let s = scoreDoc(T, nameDoc), cardIds = null;
       const need = Math.max(1, Math.ceil(T.length / 2));
-      const hit = cards.filter(c => { const cd = mkDoc((c.front || "") + " " + (c.tags || []).join(" "), c.back || ""); let n = 0; T.forEach(w => { if (cd.t.has(w) || cd.b.has(w)) n++; }); return n >= need && (T.length < 2 || n >= 2 || cd.t.size <= 2 || T.length === 2); });
+      const C = core(T);
+      const hit = cards.filter(c => { const cd = mkDoc((c.front || "") + " " + (c.tags || []).join(" "), c.back || ""); if (C.length && !C.some(w => cd.t.has(w) || cd.b.has(w))) return false; let n = 0; T.forEach(w => { if (cd.t.has(w) || cd.b.has(w)) n++; }); return n >= need && (T.length < 2 || n >= 2 || cd.t.size <= 2 || T.length === 2); });
       if (s < SCORE_OK && cards.length && (hit.length >= 3 || hit.length / cards.length >= 0.25)) { s = 0.7 + Math.min(0.3, hit.length / cards.length / 2); cardIds = hit.map(c => c.id).slice(0, 300); }
       if (scoped(d.courseId, courseId, s)) out.decks.push({k: "deck", id: d.id, title: d.name, total: cardIds ? cardIds.length : cards.length, cardIds, score: Math.round(s * 100) / 100});
       (d.quizzes || []).forEach(q => { const qs = scoreDoc(T, mkDoc(q.title || d.name, "", "")); const sc = Math.max(qs, s >= SCORE_OK && !cardIds ? s * 0.8 : 0); if (scoped(d.courseId, courseId, sc)) out.quizzes.push({k: "quiz", id: q.id, deckId: d.id, title: q.title || d.name, score: Math.round(sc * 100) / 100}); });
@@ -97694,12 +97707,14 @@ async function aiWords(ex, out, P, status){
   if (!aiReady() || !out.sessions.length) return 0;
   const c = courseOf(ex.courseId), list = out.sessions.slice(0, 40);
   const r = await aiCall({task: "examplan", maxTokens: 6000, schema: PREP_SCHEMA, onStatus: m => { if (status) status(m); },
-    parts: [{text: `Course: ${c ? c.name : "not given"}\nExam: ${ex.title}\nFormat: ${[P.style.join(", "), P.styleText].filter(Boolean).join("; ") || "not given"}\nWhat it covers (student's notes): ${ex.notes || "not given"}\nSessions (id | kind | topic | minutes | material):\n${list.map(s => `${s.id} | ${s.kind} | ${s.topic || "all topics"} | ${s.min}m | ${s.mat ? s.mat.title : "none"}`).join("\n")}`}],
+    parts: [{text: `Course: ${c ? c.name : "not given"}\nExam: ${ex.title}\nFormat: ${[P.style.join(", "), P.styleText].filter(Boolean).join("; ") || "not given"}\nWhat it covers (student's notes): ${ex.notes || "not given"}\nSessions (id | kind | topic | minutes | material):\n${list.map((s, i) => `S${i + 1} | ${s.kind} | ${s.topic || "all topics"} | ${s.min}m | ${s.mat ? s.mat.title : "none"}`).join("\n")}`}],
     system: "You word one-line instructions for a student's exam study sessions. The app already chose every date, length and material; never change them. For each session id, write one concrete active-learning instruction (draw it from memory, work problems, teach it aloud, compare similar ideas; never just 'reread'), specific to the topic and the named material when there is one, under 160 characters, plain text. Use only the topics given. Return JSON only."});
-  const ok = new Map(list.map(s => [s.id, s])); let n = 0;
+  // (each session goes to the AI as a short id, S1, S2…: the app's own ids hold "|", the column mark, so the AI's copy of
+  // one could come back cut, and its instruction was then dropped. Its own id is still taken if it sends that back)
+  const ok = new Map(list.flatMap((s, i) => [["S" + (i + 1), s], [s.id, s]])); let n = 0;
   // the AI on this device: an instruction naming something that isn't in the exam's material (a topic it made up) is left out
   const known = aiOnDevice() ? [ex.title, ex.notes, (c || {}).name, P.styleText].concat(list.map(s => JSON.stringify(s))).join(" ").toLowerCase() : "";
-  ((r.data || {}).sessions || []).forEach(x => { const s = ok.get(String(x.id)); if (!s) return; const t = AINS.clean(x.text, 170);
+  ((r.data || {}).sessions || []).forEach(x => { const s = ok.get(String(x.id || "").trim().toUpperCase().replace(/^S(?=\d)/, "S")) || ok.get(String(x.id || "").trim()); if (!s) return; const t = AINS.clean(x.text, 170);
     if (known && (t.match(/(?<=[a-z,;:] )[A-Z][\p{L}'-]{3,}/gu) || []).some(nm => !known.includes(nm.toLowerCase().slice(0, 5)))) return; if (t.length < 15 || AINS.generic(t) || /^(re-?read|review|study|go over|look over)\b[^,.;:]{0,30}$/i.test(t)) return; s.text = t; n++; });
   return n;
 }
@@ -100033,7 +100048,10 @@ function expandNew(task){
 const BD_SCHEMA = {type: "OBJECT", properties: {kind: {type: "STRING", enum: BD.ORDER}, stages: {type: "ARRAY", items: {type: "OBJECT", properties: {
   title: {type: "STRING", description: "Specific verb phrase under 60 characters"}, steps: {type: "ARRAY", items: {type: "STRING"}}, done: {type: "STRING", description: "How the student knows this step is finished"},
   weight: {type: "NUMBER", description: "Relative share of the total effort"}, kind: {type: "STRING", enum: ["reading", "project"]}}, required: ["title", "weight"]}}}, required: ["kind", "stages"]};
-async function aiStages(S, onStatus){
+// the AI's steps for the same assignment text, kept while the app is open: the sheet opened again (or kept, then reopened) shows
+// the same plan again rather than asking (and paying) for a new one. Asked for again by hand, it's a new one
+const BD_MEMO = new Map();
+async function aiStages(S, onStatus, fresh){
   const text = String(S.text || "").slice(0, 6000), hours = S.hoursEff, n = BD.nFor(hours), c = courseOf(S.courseId);
   const system = `You split ONE big college assignment into ordered milestones for a student planner. Return JSON only.
 Rules:
@@ -100043,14 +100061,18 @@ Rules:
 - weight: the relative share of the total effort for each milestone (any positive numbers).
 - NEVER output dates or deadlines. The app picks them.
 - Do not invent requirements. Only mention a number of sources, pages, sections or slides if the assignment text states it.
+- A lab report, write-up or reflection is written after the lab or event: its data and observations already exist, so the steps work with them (organise, analyse, explain) and never redo the experiment or collect the data again.
 - kind: one of ${BD.ORDER.join(", ")}.
 Return JSON only.`;
   const prompt = `Assignment title: ${S.title}\nCourse: ${c ? c.name : "not given"}\nType: ${S.type}\nEstimated total effort: ${hours} hours\nLikely kind: ${S.kind || "unknown"}\n\nAssignment text:\n"""\n${text || "(no text was given, only the title)"}\n"""`;
+  const mk = system + "\n" + prompt;
+  if (!fresh && BD_MEMO.has(mk)) return JSON.parse(BD_MEMO.get(mk));
   return await aiRetry(async () => {
     const r = await aiCall({task: "breakdown", maxTokens: 4000, temperature: 0.3, onStatus, signal: S.ac ? S.ac.signal : undefined, schema: BD_SCHEMA, system, parts: [{text: prompt}]});
     const v = BD.vetAi(r.data, {text, title: S.title, kind: S.kind, hours});
     if (!v.ok) { const e = new Error("The AI's plan wasn't usable, so the simple template is used."); e.code = "bad"; e.vet = v; throw e; }
-    return v;
+    if (BD_MEMO.size >= 30) BD_MEMO.delete(BD_MEMO.keys().next().value);
+    BD_MEMO.set(mk, JSON.stringify(v)); return v;
   });
 }
 const aiOkNow = () => { try { return aiReady() && aiConsented(aiCfg().provider); } catch (e) { return false; } };
@@ -100264,7 +100286,7 @@ async function runAi(S, manual){
   S.ac = typeof AbortController === "function" ? new AbortController() : null;
   msg.textContent = "Making the steps specific to your assignment…";
   try {
-    const v = await aiStages(S, m => { if (msg) msg.textContent = m; });
+    const v = await aiStages(S, m => { if (msg) msg.textContent = m; }, manual);
     if (S.dropped) return;
     // finished while set aside: used when the sheet comes back, and a toast says so
     if (CUR !== S || !dlg.open || !dlg.contains(S.root)) { if (sheetKept(S.key)) { S.pendingAi = {v, manual}; S.aiBusy = false; sheetReady(S.key, null, `AI steps for ${S.title || "your assignment"} are ready`); } return; }
@@ -123687,7 +123709,9 @@ const RBC = (() => {
     n: {type: "INTEGER"}, criterion: {type: "STRING"}, status: {type: "STRING", enum: STATUSES}, evidence: {type: "STRING"}, suggestion: {type: "STRING"}}, required: ["criterion", "status", "suggestion"]}}}, required: ["summary", "criteria"]};
   function prompt(o){
     const cr = o.crits.length ? `RUBRIC CRITERIA (judge every one, in this order; n is its number):\n${o.crits.map((c, i) => `${i + 1}. ${c.t}${c.pts != null ? ` (${c.pts} points)` : ""}`).join("\n")}\n\nTHE FULL RUBRIC:\n` : "RUBRIC (find its criteria, at most 15, and judge each one):\n";
-    return `ASSIGNMENT: ${o.title}${o.course ? ` (${o.course})` : ""}\n\n${cr}${o.rubric.slice(0, 15000)}\n\nSTUDENT DRAFT (about ${o.draft.total} words${o.draft.cut ? `; shortened to its first and last parts, about ${o.draft.kept} words, so don't mark something Missing only because it could be in the left-out middle: say so in the suggestion instead` : ""}):\n<<<\n${o.draft.text}\n>>>`;
+    // (the task's own instructions, without the rubric: a required length or number of sources the rubric itself may not state)
+    const brief = String(o.brief || "").trim().slice(0, 2000);
+    return `ASSIGNMENT: ${o.title}${o.course ? ` (${o.course})` : ""}\n${brief ? `ASSIGNMENT INSTRUCTIONS (from the student's task; if the draft is far from a required length or count given here, say so first in the summary):\n${brief}\n` : ""}\n${cr}${o.rubric.slice(0, 15000)}\n\nSTUDENT DRAFT (about ${o.draft.total} words${o.draft.cut ? `; shortened to its first and last parts, about ${o.draft.kept} words, so don't mark something Missing only because it could be in the left-out middle: say so in the suggestion instead` : ""}):\n<<<\n${o.draft.text}\n>>>`;
   }
   return {STATUSES, eligible, criteria, lmsText, clip, quote, parse, steps, prompt, SYSTEM, SCHEMA, ptsOf};
 })();
@@ -123705,6 +123729,8 @@ const shown = () => !!R.el && dlg.open && dlg.contains(R.el);
 const lines = text => window.SBGXP && SBGXP.rubricLines ? SBGXP.rubricLines(text) : String(text || "").split("\n").map(s => s.replace(/^\s*([-*•]|\d{1,2}[.)])\s+/, "").trim()).filter(s => s.length >= 6 && s.length <= 200);
 const crits = () => RBC.criteria(R.rubric, lines);
 const own = () => { try { return aiReady(); } catch (e) { return false; } };
+// (Studyboard AI Pro runs on Studyboard's own account, not a key of the student's)
+const ownKey = () => { try { return aiCfg().provider !== "studyboard"; } catch (e) { return true; } };
 const who = () => { try { const c = aiCfg(); return (AI_WHO[c.provider] || {}).company ? `${AI_WHO[c.provider].company} (${AI_WHO[c.provider].product})` : "your AI provider"; } catch (e) { return "your AI provider"; } };
 const docExt = n => (String(n || "").split(".").pop() || "").toLowerCase();
 const isDoc = f => f && f.kind !== "link" && /^(pdf|docx|txt|md|markdown)$/.test(docExt((f.revs && f.revs.length && f.revs[f.revs.length - 1].name) || (f.cloud && f.cloud.name) || f.name));
@@ -123720,8 +123746,20 @@ async function autoRubric(t){
   if (rf && window.SBFILETEXT) { try { const x = await SBFILETEXT(rf.id, 20000); if (x && x.trim()) return {text: x.trim(), src: `From the attached file ${rf.name}.`, fid: rf.id}; } catch (e) {} }
   const notes = String(t.notes || "");
   if (RBC.criteria(notes, lines).length >= 2) return {text: notes.trim(), src: "From this task's notes."};
+  const inl = inlineRubric(notes); if (inl) return {text: inl, src: "From the rubric in this task's notes."};
   return null;
 }
+// "…words). Rubric: Thesis (20): clear, arguable. Evidence (25): at least 5 sources…": a rubric pasted in one run, as school sites
+// often give it, one criterion a line, with its points said as points
+const SCORE = /\((\d{1,3})(?:\s*(?:points?|pts|marks?|%))?\)/;
+function inlineRubric(notes){
+  const m = /\b(?:grading\s+)?rubric\b\s*[:\-–]?\s*([\s\S]{20,})$/i.exec(String(notes || "")); if (!m) return "";
+  const body = m[1].replace(new RegExp("([.;:])\\s+(?=[A-Z][^.;:()\\n]{1,40}" + SCORE.source + ")", "g"), "$1\n")
+    .split("\n").map(l => l.trim().replace(SCORE, (x, n) => `(${n} points)`)).filter(Boolean);
+  return body.filter(l => SCORE.test(l)).length >= 2 ? body.map(l => "- " + l).join("\n") : "";
+}
+// the task's instructions without a rubric pasted into them (for the check's prompt)
+const briefOf = t => { const n = String((t && t.notes) || ""); return (inlineRubric(n) ? n.replace(/\b(?:grading\s+)?rubric\b\s*[:\-–]?[\s\S]*$/i, "") : n).trim(); };
 async function fileText(file){
   const ext = docExt(file.name);
   if (file.size > 30 * 1024 * 1024) throw new Error("That file is too big. Use one under 30 MB.");
@@ -123752,7 +123790,7 @@ function formHtml(t){
     <div class="rbx-row"><span class="mini" data-rb-rubsrc>${esc(R.rubSrc)}</span><label class="btn small rbx-pick">Choose a File<input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" data-rb-rubfile class="sr" tabindex="-1" aria-label="Choose the rubric file"></label></div>
     ${draftPart != null ? draftPart : `<label class="f"><span class="lh">Your Draft <span class="hint" data-rb-n>${n ? `about ${n} words` : ""}</span></span><textarea data-rb-draft rows="8" data-noenter placeholder="Paste your draft here">${esc(R.draft)}</textarea></label>
     <div class="rbx-row"><span class="mini" data-rb-draftsrc>${esc(R.draftSrc)}</span><label class="btn small rbx-pick">Upload Draft<input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" data-rb-draftfile class="sr" tabindex="-1" aria-label="Choose your draft file"></label>${files.length ? `<select data-rb-draftpick aria-label="Use a file in Studyboard"><option value="">Or use a file in Studyboard</option>${files.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>` : ""}</div>`}
-    <p class="mini rbx-priv" style="margin:0">Your draft is sent only to ${esc(who())}, with your own AI key, to check it. Studyboard doesn't keep a copy.</p>
+    <p class="mini rbx-priv" style="margin:0">Your draft is sent only to ${esc(who())}${ownKey() ? ", with your own AI key," : ""} to check it. Studyboard doesn't keep a copy.</p>
     ${R.err ? `<p class="mini rbx-err" role="alert" style="margin:0">${esc(R.err)}</p>` : ""}`;
 }
 function resultHtml(t){
@@ -123847,7 +123885,7 @@ async function run(id){
   R.ac = ac; R.busy = true; R.err = ""; draw();
   try {
     const res = await aiCall({task: "rubric", system: RBC.SYSTEM, schema: RBC.SCHEMA, maxTokens: 8000, temperature: 0.2, timeout: 150000, signal: ac ? ac.signal : undefined,
-      parts: [{text: RBC.prompt({title: t.title, course: c ? courseLabel(c) : "", crits: cr, rubric: R.rubric, draft})}]});
+      parts: [{text: RBC.prompt({title: t.title, course: c ? courseLabel(c) : "", crits: cr, rubric: R.rubric, draft, brief: briefOf(t)})}]});
     if (ac && ac.signal.aborted) return;
     const out = RBC.parse(res && res.data, cr, draft.text);
     if (!out) throw Object.assign(new Error("The AI's answer didn't make sense. Try again."), {code: "bad"});
@@ -124305,7 +124343,7 @@ How to teach it:
 
 How to write: short sentences and everyday words, speaking to the student as "you". Explain any technical word the first time, in a few words. No praise, no filler, no "let's". Write in the language of the question. Plain text only (no markdown or HTML).
 
-Maths: write simple maths and chemistry directly, like x², H₂O, →. Write anything harder (fractions, roots, integrals, vectors, reactions with conditions) in LaTeX between single dollar signs, like $\\frac{a}{b}$. For arithmetic with numbers only, write the calculation as [[expression]] in plain text and do NOT write its result yourself: the app works it out exactly. Example: "F = 12 × 9.8 = [[12*9.8]] N". Never put [[ ]] inside $...$, and never put letters or units inside [[ ]].
+Maths: write simple maths and chemistry directly, like x², H₂O, →. Write anything harder (fractions, roots, integrals, vectors, reactions with conditions) in LaTeX between single dollar signs, like $\\frac{a}{b}$. For arithmetic with numbers only, write the calculation as [[expression]] in plain text and do NOT write its result yourself: the app works it out exactly. Example: "F = 12 × 9.8 = [[12*9.8]] N". Never put [[ ]] inside $...$, and never put letters or units inside [[ ]]. When the question gives measured values (science: masses, volumes, temperatures, pressures, concentrations), add the number of significant figures after a bar, [[expression|N]], so the app rounds it the way teachers mark it: N is the fewest significant figures in the given measurements (for the final answer) or one more (for a step), like "P = [[0.300*0.0821*300/2.50|3]] atm". Pure maths questions keep [[expression]] with no bar.
 
 Be honest: if the photo holds several questions, do the one the student names, otherwise the first, and say which in "note". If it can't be read or isn't a question, set readable to false and say in "note" what to retake or type. If it depends on a figure, table or text you can't see, say so in "note" and do not guess its values. Never invent data. Return JSON only.`;
 

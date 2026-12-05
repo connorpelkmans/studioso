@@ -33,6 +33,8 @@ function SEED(){
       {id: "t2", title: "Policy memo", courseId: "c2", type: "Assignment", due: day(9), start: day(1), status: "todo", priority: "med", notes: "", created: 6,
         cv: {id: "77", url: "https://canvas.example/courses/2/assignments/77", rub: {name: "Memo Rubric", pts: 30, cr: [{t: "Recommendation is stated first", d: "One sentence, in the opening paragraph", pts: 10, lv: []}, {t: "Evidence supports the recommendation", d: "", pts: 20, lv: []}]}}},
       {id: "t3", title: "Midterm", courseId: "c2", type: "Exam", due: day(12), status: "todo", priority: "med", created: 7},
+      {id: "t5", title: "Op-ed final draft", courseId: "c2", type: "Assignment", due: day(8), status: "todo", priority: "med", created: 9,
+        notes: "Final draft (900-1100 words). Rubric: Thesis (20): clear and arguable. Evidence (25): at least 3 sources. Style & mechanics (15)."},
       {id: "t4", title: "Reading response 3", courseId: "c2", type: "Assignment", due: day(-2), status: "done", priority: "med", created: 8}],
     notes: [], decks: [], files: [], events: []};
 }
@@ -127,6 +129,10 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   await openRub(page, "t2"); await page.waitForFunction(() => { const r = document.querySelector("[data-rb-rub]"); return r && /Recommendation is stated first \(10 points\)/.test(r.value); });
   ok(/school site/.test(await page.textContent("[data-rb-rubsrc]")), "a Canvas rubric fills the rubric in");
+  // a rubric pasted in one run into the task's notes, as school sites often give it
+  await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+  await openRub(page, "t5"); await page.waitForFunction(() => { const r = document.querySelector("[data-rb-rub]"); return r && /Evidence \(25 points\)/.test(r.value); });
+  ok(/rubric in this task's notes/.test(await page.textContent("[data-rb-rubsrc]")) && (await page.textContent("[data-rb-cr]")).trim() === "3 criteria found" && !/900-1100/.test(await page.inputValue("[data-rb-rub]")), "an inline rubric in the notes fills in, one criterion a line, without the instructions before it");
   // an old Check Against Rubric link opens Writing Studio's Rubric tab
   await page.keyboard.press("Escape"); await page.waitForTimeout(200); await act(page, "rb-check", "t1"); await page.waitForSelector('#dlg[open] [data-ws-tab="rubric"][aria-selected="true"]');
   ok(true, "an old Check Against Rubric link opens Writing Studio's Rubric tab");
