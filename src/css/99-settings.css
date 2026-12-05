@@ -97,12 +97,6 @@
 button.ob-colpick{border:0;padding:0}
 button.ob-colpick:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 /* the standard course colours, under the dot (any colour is part of Pro) */
-.ob-colwrap{position:relative;flex:none;display:flex}
-.ob-colmenu{position:absolute;top:calc(100% + 10px);left:-6px;z-index:5;display:grid;grid-template-columns:repeat(5,30px);gap:8px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
-.ob-colmenu[hidden]{display:none}
-.ob-colsw{width:30px;height:30px;border-radius:50%;border:0;padding:0;background:var(--c);cursor:pointer}
-.ob-colsw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--c)}
-.ob-colsw:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .ob-code > label{font:600 14.08px/21.12px var(--body);margin-bottom:5px}
 .ob-code > label{padding-inline-start:38px}
 /* Trying an accessory on: the companion wearing the one pointed at */

@@ -202,7 +202,7 @@ const iso = k => { const d = new Date(); d.setDate(d.getDate() + k); return `${d
       ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
-    /* No account (so no free weeks of Pro): the course colour dot offers only the standard course colours (signup-colors.e2e.js: an account on its free weeks picks any colour) */
+    /* No account: the course colour dot still picks any colour (colours are free on every plan) */
     {
       const ctx = await browser.newContext({viewport: {width: 390, height: 844}}); const page = await ctx.newPage(); page.errs = [];
       page.on("pageerror", e => page.errs.push(e.message));
@@ -210,17 +210,12 @@ const iso = k => { const d = new Date(); d.setDate(d.getDate() + k); return `${d
       await page.goto(base); await page.waitForSelector('.sb-welc [data-sbm="signin"]', {timeout: 20000});
       await page.click('dialog[open] .sheet-head [data-act="close"]'); await page.waitForSelector(".sheet.ob", {timeout: 10000});
       await page.click(".ob-go"); await page.waitForTimeout(300);
-      ok(await page.locator('.ob-code input[type="color"]').count() === 0 && await page.locator('.ob-colpick[data-ob="colors"]').count() === 1, "on the free plan the course colour dot has no any-colour picker");
-      await page.click(".ob-colpick"); await page.waitForTimeout(150);
-      const STD = ["#DC2626", "#9F1239", "#D6386F", "#7A1F6E", "#9A4FD1", "#1E3A8A", "#3B6FE0", "#1D9BB8", "#0F766E", "#1E9E74", "#65A30D", "#CDB022", "#B7860B", "#E0673B", "#5E6B7E"];   // COURSE_COLORS, 01-calendar.js
-      const sw = await page.$$eval(".ob-colmenu:not([hidden]) .ob-colsw", b => b.map(x => x.dataset.id));
-      ok(sw.length === 15 && sw.every(x => STD.includes(x)), "the dot opens the 15 standard course colours");
-      await page.click('.ob-colsw[data-id="#0F766E"]'); await page.waitForTimeout(150);
-      ok(await page.locator(".ob-colmenu[hidden]").count() === 1, "picking a colour closes the swatches");
+      ok(await page.locator('.ob-code input[type="color"]').count() === 1, "with no account the course colour dot picks any colour");
+      await page.$eval('.ob-code input[type="color"]', i => { i.value = "#ff8800"; i.dispatchEvent(new Event("input", {bubbles: true})); i.dispatchEvent(new Event("change", {bubbles: true})); });
       await page.fill("#obCode", "BIO 101"); await page.fill("#obName", "Biology"); await page.press("#obName", "Enter"); await page.waitForTimeout(300);
       await page.fill("#obCode", "HIS 110"); await page.press("#obCode", "Enter"); await page.fill("#obName", "History"); await page.press("#obName", "Enter"); await page.waitForTimeout(300);
       const cols = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("coursework:v2")).courses || {}).map(c => c.color));
-      ok(cols[0] === "#0F766E" && cols.length === 2 && cols.every(c => STD.includes(c)), "the picked colour is saved, and auto-picked colours are standard ones too: " + cols.join(", "));
+      ok(cols.length === 2 && cols[0].toLowerCase() === "#ff8800" && cols[1].toLowerCase() !== "#ff8800", "the picked colour is saved, and the next course gets its own: " + cols.join(", "));
       ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }

@@ -494,8 +494,6 @@
   function wire(form){
     form.addEventListener("click", onClick);
     form.addEventListener("keydown", e => {
-      if (e.key === "Escape" && e.target.closest && e.target.closest(".ob-colwrap")) { const w = e.target.closest(".ob-colwrap"), m = w.querySelector(".ob-colmenu"), pk = w.querySelector(".ob-colpick");
-        if (m && !m.hidden) { e.preventDefault(); e.stopPropagation(); m.hidden = true; pk.setAttribute("aria-expanded", "false"); pk.focus({preventScroll: true}); return; } }
       const t = e.target, typing = t.tagName === "INPUT" && !["radio", "checkbox", "button"].includes(t.type) || t.tagName === "TEXTAREA" || t.tagName === "SELECT";
       // Enter in the code goes on to the name; Enter in the name (or Add) adds the course
       if (e.key === "Enter" && t.id === "obCode" && !e.isComposing) { e.preventDefault(); const nm = $("#obName"); if (nm) nm.focus(); return; }
@@ -526,18 +524,12 @@
   }
 
   function onClick(e){
-    // a tap anywhere else closes the course colour swatches
-    dlg.querySelectorAll(".ob-colmenu:not([hidden])").forEach(m => { if (!m.parentElement.contains(e.target)) { m.hidden = true; const pk = m.parentElement.querySelector(".ob-colpick"); if (pk) pk.setAttribute("aria-expanded", "false"); } });
     const ab = e.target.closest("[data-ob-area]");
     if (ab) { e.preventDefault(); e.stopPropagation(); SBAREA.set(ab.dataset.obArea, ""); show(step); const t = dlg.querySelector(`[data-ob-area="${ab.dataset.obArea}"]`); if (t) t.focus({preventScroll: true}); return; }
     const b = e.target.closest("[data-ob]"); if (!b) return;
     const a = b.dataset.ob, id = b.dataset.id;
     e.preventDefault(); e.stopPropagation();
     switch (a) {
-      case "colors": { const m = b.parentElement.querySelector(".ob-colmenu"); if (m) { m.hidden = !m.hidden; b.setAttribute("aria-expanded", String(!m.hidden)); if (!m.hidden) { const on = m.querySelector('[aria-pressed="true"]') || m.querySelector("button"); if (on) on.focus({preventScroll: true}); } } break; }
-      case "color": { newColor = id; const w = b.closest(".ob-colwrap"); if (w) { const pk = w.querySelector(".ob-colpick"), m = w.querySelector(".ob-colmenu"), j = COURSE_COLORS.indexOf(id);
-        pk.style.setProperty("--c", id); pk.setAttribute("aria-label", "Course colour: " + (COURSE_COLOR_NAMES[j] || "")); pk.setAttribute("aria-expanded", "false");
-        m.querySelectorAll(".ob-colsw").forEach(x => x.setAttribute("aria-pressed", String(x === b))); m.hidden = true; pk.focus({preventScroll: true}); } break; }
       case "next": if (step < STEPS.length - 1) go(step + 1); break;
       case "back": if (step > 0) go(step - 1); break;
       case "goto": go(Number(id)); break;
@@ -596,20 +588,10 @@
     queue = queue.concat(ok).slice(0, 12);
     nextSyllabus();
   }
-  // The course colour. Any colour on Pro, and in the first run on the two free weeks a new account starts with (also while they're
-  // still being confirmed, or the account's plan is still loading): the colours picked here stay when the free weeks end (after
-  // them, on the free plan, the course editor offers the standard colours only). Not for an account already past its free weeks,
-  // or with no account at all (no free weeks)
-  const anyColorHere = () => { if (!anyColorLocked()) return true; if (mode !== "first") return false;
-    try { const e = typeof PLAN !== "undefined" && PLAN && PLAN.entitlement ? PLAN.entitlement() : null;
-      if (e) return !!e.trial_until && Date.parse(e.trial_until) > Date.now(); } catch (x) { return false; }
-    return !!(sbUser && !sbUser.is_anonymous); };
+  // The course colour: any colour, on every plan
   function colPick(){
     const c = nextColor();
-    if (anyColorHere()) return `<span class="ob-colpick" style="--c:${esc(c)}" title="Course colour"><input type="color" name="obColor" value="${esc(c)}" aria-label="Course colour"></span>`;
-    const i = COURSE_COLORS.findIndex(x => x.toLowerCase() === c.toLowerCase());
-    return `<span class="ob-colwrap"><button type="button" class="ob-colpick" data-ob="colors" style="--c:${esc(c)}" title="Course colour" aria-label="Course colour: ${esc(COURSE_COLOR_NAMES[i] || "")}" aria-expanded="false" aria-haspopup="true"></button>
-      <span class="ob-colmenu" role="group" aria-label="Course colour" hidden>${COURSE_COLORS.map((x, j) => `<button type="button" class="ob-colsw" data-ob="color" data-id="${x}" style="--c:${x}" aria-label="${esc(COURSE_COLOR_NAMES[j] || "Colour " + (j + 1))}" aria-pressed="${j === i}" title="${esc(COURSE_COLOR_NAMES[j] || "")}"></button>`).join("")}</span></span>`;
+    return `<span class="ob-colpick" style="--c:${esc(c)}" title="Course colour"><input type="color" name="obColor" value="${esc(c)}" aria-label="Course colour"></span>`;
   }
   // the colour the next course gets: the one picked with the dot, else the next unused one
   function nextColor(){ return newColor || autoColor(); }
