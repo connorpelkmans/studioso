@@ -264,10 +264,9 @@ function nuScore(F){
   nuStick(scored);
   return {pool, scored, gapMin, gapWhat, focusLen, now};
 }
-// The automatic AI's stored pick, if it's still open and doesn't jump something more pressing
+// The AI's pick from the student's last Ask AI, while the task list is unchanged, if it's still open and doesn't jump something more pressing
 function nuAiPick(scored, exm){
-  const today = todayISO();
-  let ai = !exm && autoPlanOn() && AUTO.next && AUTO.next.day === today && Date.now() - (AUTO.next.at || 0) < 8 * 3600000 ? (AUTO.next.list || []).find(x => scored.some(y => y.x.t.id === x.id)) : null;
+  let ai = !exm && nuAiFresh() ? (AUTO.next.list || []).find(x => scored.some(y => y.x.t.id === x.id)) : null;
   if (ai) {
     const idx = scored.findIndex(y => y.x.t.id === ai.id), y = scored[idx], top = scored[0];
     const urgent = top.x.dl <= 0 && top.x.R > 0 && (top.x.behind > 0 || top.x.rho >= 0.9) && y.x.dl > 0;
@@ -341,16 +340,18 @@ function nextUpStudy(F, top, pool, focusLen){
   ui.nextShown = "study:" + t.id;
   return {x: ex, why, step: null, mins: ex.dl <= 1 ? Math.min(focusLen, 30) : focusLen, left: pool.length, ai: false, study: true, hasPlan, label: "Study for " + t.title};
 }
-// Heads Up: things the automatic AI noticed that are easy to miss
+// Heads Up: things the AI noticed that are easy to miss, from the student's last Ask AI on Do This Next
 const HEADS_HIDE = "studyboard:heads:hide";
 const headKey = h => h.id ? "t:" + h.id : "x:" + String(h.text || "").toLowerCase().replace(/[^a-z]+/g, " ").trim().slice(0, 40);
 function headsHtml(){
-  if (!autoPlanOn() || !AUTO.heads || AUTO.heads.day !== todayISO()) return "";
+  if (!AUTO.heads || !AUTO.heads.asked || AUTO.heads.day !== todayISO() || !autoFeatOn("plan")) return "";
   let hid = {}; try { hid = JSON.parse(localStorage.getItem(HEADS_HIDE) || "{}") || {}; } catch(e) {}
   const list = (AUTO.heads.list || []).filter(h => !(Date.now() - (hid[headKey(h)] || 0) < 7 * 864e5) && (!h.id || (state.tasks[h.id] && state.tasks[h.id].status !== "done")));
   if (!list.length) return "";
   return `<div class="plan-heads" role="note"><span class="ph-label">Heads Up</span><ul>${list.map(h => `<li><span>${esc(h.text)}</span>${h.id ? `<button class="link-btn" data-act="edit-task" data-id="${esc(h.id)}">Open</button>` : ""}<button class="icon-btn sm ph-x" data-act="heads-hide" data-id="${esc(headKey(h))}" aria-label="Dismiss">${CLOSE}</button></li>`).join("")}</ul></div>`;
 }
+// Ask AI: the only way the AI picks Do This Next (nuAskAi, 01-ai-auto.js); until then it's the app's own ranking
+const nuAiBtn = () => nuAiBusy ? ` <span class="nu-who" role="status"><span class="ai-spin" aria-hidden="true"></span> Asking${aiWho() ? " " + esc(aiWho()) : " the AI"}…</span>` : nuAiOffer() ? ` <button type="button" class="link-btn nu-who nu-ask" data-act="nu-ai" title="Ask the AI to pick what to do now. Uses one AI request.">${AI_ICON} Ask AI</button>` : "";
 const nuBackBtn = () => ui.skipNext && ui.skipNext.day === todayISO() && ui.skipNext.ids.length ? `<button class="btn small" data-act="nu-back" title="Back to the suggestion before this one">Go Back</button>` : "";
 // On phones the reasons and next step sit behind a Details toggle so the card stays short
 const NU_CHEV = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
@@ -390,7 +391,7 @@ function nextUpHtml(F, pre){
     </div>
   </div>`;
   return `<div class="next-up${nuOpenCls()}" style="--c:${esc(colorOf(t.courseId))}">
-    <div class="nu-top"><span class="nu-label">Do This Next${n.ai ? ` <span class="nu-who">${AI_ICON} ${aiWho() ? esc(aiWho()) + "'s pick" : "AI pick"}</span>` : ""}</span>${n.x.alloc > 0 ? `<span class="nu-alloc" title="Suggested time today">${fmtHM(n.x.alloc)}<span class="nu-td"> today</span></span>` : ""}</div>
+    <div class="nu-top"><span class="nu-label">Do This Next${n.ai ? ` <span class="nu-who">${AI_ICON} ${aiWho() ? esc(aiWho()) + "'s pick" : "AI pick"}</span>` : nuAiBtn()}</span>${n.x.alloc > 0 ? `<span class="nu-alloc" title="Suggested time today">${fmtHM(n.x.alloc)}<span class="nu-td"> today</span></span>` : ""}</div>
     <div class="nu-row">
       ${t.gt ? `<span class="check gt-dot" aria-hidden="true"></span>` : `<button class="check" data-act="toggle" data-id="${esc(t.id)}" aria-label="Mark complete: ${esc(t.title)}">${CHECK}</button>`}
       <div class="nu-body">
