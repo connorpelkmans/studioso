@@ -3,7 +3,9 @@
    your next real free window ("You have 2h free tonight and this needs about 3h by Thursday. Start now?"). The plan is worked out
    here and handed to the reminders list (60-reminders.js, gather() → RM_CORE.compute input "smart"), so it goes out the same ways
    as every other reminder: in the app, the desktop app and the push queue. At most one per task per day and two a day in all,
-   never in quiet hours, never on a task you've already worked on today. */
+   never in quiet hours, never on a task you've already worked on today.
+   Free trial: on the free plan they can be tried once, for two weeks from the day Try Free is tapped (settings.smartTrial, the
+   ISO day it started, so it follows the account). After that they're Pro again, and the row says the trial is over. */
 var SBSMART = null;
 /*@@SMR-CORE*/
 // The pure part: no DOM and no app state (tests/smart-remind.test.js extracts this block)
@@ -129,7 +131,21 @@ const SMR_CORE = (() => {
 
 (() => {
   const LS_SENT = "studyboard:smartSent";
-  const locked = () => !!(SBPRO && SBPRO.locked());
+  // the two-week trial (see the top of this module)
+  const TRIAL_DAYS = 14;
+  const trialStart = () => { const s = state.settings && state.settings.smartTrial; return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ""; };
+  const trialEnds = () => trialStart() ? addDays(trialStart(), TRIAL_DAYS) : "";
+  const inTrial = () => !!trialStart() && todayISO() < trialEnds();
+  const paywalled = () => !!(SBPRO && SBPRO.locked());
+  const locked = () => paywalled() && !inTrial();
+  const endsWords = () => { const e = trialEnds(); return e ? parse(addDays(e, -1)).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : ""; };
+  function startTrial(){
+    if (!paywalled() || trialStart()) return false;
+    state.settings = Object.assign({}, state.settings, {smartTrial: todayISO(), reminders: Object.assign({}, (state.settings && state.settings.reminders) || {}, {smart: true})});
+    saveSettings();
+    toast(`Smart Reminders are on, free until ${endsWords()}`);
+    return true;
+  }
   const lsGet = () => { try { const v = JSON.parse(localStorage.getItem(LS_SENT) || "null"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } };
   const lsSet = v => { try { localStorage.setItem(LS_SENT, JSON.stringify(v)); } catch (e) {} };
   const weekday = s => parse(s).toLocaleDateString(undefined, {weekday: "long"});
@@ -174,15 +190,18 @@ const SMR_CORE = (() => {
   }
   // One row in Reminders and Notifications
   function row(c){
-    if (locked()) return `<button type="button" class="pro-linkrow" data-act="smr-pro"><span>Smart Reminders</span>${PRO_BADGE}</button>`;
-    return `<div class="rm-row"><label class="mi-check"><input type="checkbox" data-rm="smart" ${c.smart ? "checked" : ""}> Smart Reminders${tagPro() ? " " + PRO_BADGE : ""}</label></div>
-      <p class="mini" style="margin:0">When a task due this week needs most of your free time before it, a nudge comes at the start of your next free time. Uses your Availability, or your class times and daily study hours.</p>`;
+    const what = "When a task due this week needs most of your free time before it, a nudge comes at the start of your next free time. Uses your Availability, or your class times and daily study hours.";
+    if (paywalled() && !trialStart()) return `<div class="rm-row smr-try"><span>Smart Reminders</span><button type="button" class="btn small primary" data-act="smr-trial">Try Free for 2 Weeks</button></div>
+      <p class="mini" style="margin:0">${what} Free for two weeks, then part of Studyboard Pro.</p>`;
+    if (locked()) return `<button type="button" class="pro-linkrow" data-act="smr-pro"><span>Smart Reminders <span class="mini" style="font-weight:400;color:var(--muted)">(your free two weeks are over)</span></span>${PRO_BADGE}</button>`;
+    return `<div class="rm-row"><label class="mi-check"><input type="checkbox" data-rm="smart" ${c.smart ? "checked" : ""}> Smart Reminders${!inTrial() && tagPro() ? " " + PRO_BADGE : ""}</label></div>
+      <p class="mini" style="margin:0">${what}${inTrial() ? ` <b>Free trial until ${esc(endsWords())}.</b>` : ""}</p>`;
   }
   hook("act", act => {
     if (act !== "smr-pro") return false;
-    if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Smart Reminders are part of Studyboard Pro: a nudge at the start of your free time when a task needs most of the time you have left.");
+    if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(`${trialStart() ? "Your two free weeks of Smart Reminders are over. They" : "Smart Reminders"} are part of Studyboard Pro: a nudge at the start of your free time when a task needs most of the time you have left.`);
     return true;
   });
   if (SBPRO) SBPRO.addFeature({id: "smartremind", name: "Smart Reminders", where: "In Settings, Reminders and Notifications: nudges timed to your free time", act: "rm-open", icon: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M12 2v1"/>'});
-  SBSMART = {list, seen, action, row, core: SMR_CORE};
+  SBSMART = {list, seen, action, row, startTrial, inTrial, core: SMR_CORE};
 })();

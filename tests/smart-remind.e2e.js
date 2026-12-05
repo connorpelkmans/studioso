@@ -96,15 +96,27 @@ const SEED = ([avail, free]) => {
     ok(/^This needs about \d+h( \d+m)? by Wednesday, and your plan has about \d+h( \d+m)? of study time until then\. Start now\?$/.test(ds[0].body), "daily-hours message: " + ds[0].body);
     ok(!d.errs.length, "no console errors (daily hours): " + d.errs.join(" | "));
 
-    // Free plan with the paywall on: no smart reminders, a PRO row that opens the Pro sheet
+    // Free plan with the paywall on: nothing planned until the two-week trial is started
     const f = await open({free: true});
-    ok((await smart(f)).length === 0, "locked: nothing is planned");
+    ok((await smart(f)).length === 0, "locked: nothing is planned before the trial");
     await act(f, "rm-open"); await f.waitForSelector("dialog[open] .rm-sheet");
-    ok(await f.locator('.rm-sheet input[data-rm="smart"]').count() === 0 && await f.locator('.rm-sheet [data-act="smr-pro"] .pro-badge').count() === 1, "locked: a Smart Reminders row with a PRO badge");
-    ok(await overflow(f) <= 0, "locked: no horizontal overflow at 390px");
+    ok(await f.locator('.rm-sheet input[data-rm="smart"]').count() === 0 && await f.locator('.rm-sheet [data-act="smr-trial"]').count() === 1, "free: a Try Free for 2 Weeks button, no switch yet");
+    ok(/Free for two weeks, then part of Studyboard Pro/.test(await f.locator(".rm-sheet").innerText()), "free: says what the trial is");
+    ok(await overflow(f) <= 0, "free: no horizontal overflow at 390px");
+    await f.click('.rm-sheet [data-act="smr-trial"]'); await f.waitForTimeout(400); await f.clock.runFor(600);
+    ok(await f.locator('.rm-sheet input[data-rm="smart"]:checked').count() === 1, "trial: the switch is on");
+    ok(/Free trial until Sun, Nov 15/.test(await f.locator(".rm-sheet").innerText()), "trial: says when it ends: " + (await f.locator(".rm-sheet .mini").allInnerTexts()).join(" / "));
+    ok(await f.evaluate(() => window.__sbProStudy.state().settings.smartTrial) === "2026-11-02", "trial: the start day is kept in settings (it follows the account)");
+    const fs1 = await smart(f);
+    ok(fs1.length === 1 && fs1[0].taskId === "t1", "trial: smart reminders are planned: " + JSON.stringify(fs1));
+    await f.evaluate(() => { const T = window.__sbProStudy; if (T.dlg().open) T.dlg().close(); T.state().settings.smartTrial = "2026-10-18"; window.studyboardReminders.refresh(); });
+    ok((await smart(f)).length === 0, "after two weeks: nothing is planned");
+    await act(f, "rm-open"); await f.waitForSelector("dialog[open] .rm-sheet");
+    ok(await f.locator('.rm-sheet [data-act="smr-trial"]').count() === 0 && await f.locator('.rm-sheet [data-act="smr-pro"] .pro-badge').count() === 1, "after two weeks: a PRO row, and no second trial");
+    ok(/your free two weeks are over/.test(await f.locator('.rm-sheet [data-act="smr-pro"]').innerText()), "after two weeks: says the trial is over");
     await f.click('.rm-sheet [data-act="smr-pro"]'); await f.waitForTimeout(400);
-    ok(await f.locator("dialog[open] .plan-sheet").count() === 1, "locked: tapping it opens the Pro sheet");
-    ok(!f.errs.length, "no console errors (locked): " + f.errs.join(" | "));
+    ok(await f.locator("dialog[open] .plan-sheet").count() === 1, "after two weeks: tapping it opens the Pro sheet");
+    ok(!f.errs.length, "no console errors (free): " + f.errs.join(" | "));
 
     // Listed under Studyboard Pro
     ok(await p.evaluate(() => /Smart Reminders/.test(window.SBPRO.sheetHtml(false))), "listed under Show All Pro Features");

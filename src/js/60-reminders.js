@@ -705,6 +705,7 @@ const RM_CORE = (() => {
   hook("act", (act, el, id) => {
     switch (act) {
       case "rm-open": setupSheet(); return true;
+      case "smr-trial": if (SBSMART && SBSMART.startTrial()) setupSheet(); return true;
       case "rm-reg-clear": rmSave({regDate: "", regNote: ""}, true); setTimeout(() => setupSheet(), 150); toast("Registration reminders cleared"); return true;
       case "rm-perm": askPermission().then(() => { if (dlg.open && dlg.querySelector(".rm-sheet")) setupSheet(); }); return true;
       case "rm-test": {
