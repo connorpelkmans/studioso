@@ -3177,6 +3177,10 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const cin = $("#cptIn"); if (cin && cin.value) cptGrow(cin);
     // the chat history beside the chat: its search, and Escape closes it where it slides in (phones and tablets)
     const fd = $("#cptFind"); if (fd) fd.addEventListener("input", findChats);
+    // on a computer the chats beside the chat end level with the bottom of the Ask box, not the line under it
+    const mn = document.querySelector(".cpt-main"), fm = document.querySelector(".cpt-form"), pn = document.querySelector(".cpt-pane.cpt-chat");
+    if (mn && fm && pn && window.ResizeObserver) { const foot = () => { pn.style.setProperty("--cpt-foot", Math.max(0, Math.round(mn.getBoundingClientRect().bottom - fm.getBoundingClientRect().bottom)) + "px"); };
+      foot(); if (T.footRO) T.footRO.disconnect(); T.footRO = new ResizeObserver(foot); T.footRO.observe(mn); }
     const sd = $("#cptSide"); if (sd) { T.sideSig = null; sd.addEventListener("keydown", e => { if (e.key === "Escape" && T.side && getComputedStyle(sd).position === "fixed") { e.stopPropagation(); T.side = false; sd.classList.remove("open"); const b = document.querySelector('[data-act="cpt-side"]'); if (b) { b.setAttribute("aria-expanded", "false"); b.focus(); } } }); }
   });
 
@@ -3334,7 +3338,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt3-band .btn.cpt-menubtn svg{display:block}
 @media (min-width:980px){
   .cpt-pane.cpt-chat{grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:stretch}
-  .cpt-side{position:relative;min-height:340px}
+  .cpt-side{position:relative;min-height:340px;margin-bottom:var(--cpt-foot,0px)}
   .cpt-side-in{position:absolute;inset:0;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
   .cpt-menubtn,.cpt-histlink,.cpt-side-x,.cpt-side-bd{display:none!important}
 }
