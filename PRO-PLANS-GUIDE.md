@@ -188,14 +188,14 @@ It never gives a probability. Pro, unlimited in the free weeks; then 1 a month f
 
 ### Upgrade Prompts at the Moments That Matter
 
-On the free plan (never in Pro or the free weeks), the Pro sheet opens by itself with a reason at two moments of the core job:
+Nothing opens by itself: free students are never interrupted with the Pro sheet. On the free plan (never in Pro or the free weeks), once a course's free Fix This Grade this month is used, the Fix This Grade button on its Grades tab carries a PRO badge and a plain line saying so ("...this month is used. Pro has it for every course, any time."; in the 14 days before a final exam, an Exam with "final" in its title: "...With finals close, Pro has it..."). Tapping it opens the ordinary Pro sheet with the reason, so `studyboard_upgrade_stats` counts it:
 
-| Reason | When | Reason line (as counted in the upgrade stats) |
-|---|---|---|
-| Under goal | On a course's Grades tab, while it's under its goal and its free Fix This Grade this month is used. The Fix This Grade button there carries a PRO badge and a plain line | "“PHYS 101” is under your goal. Fix This Grade shows where the points went and plans study sessions to close the gap. Unlimited, for every course, with Studyboard Pro." (the quoted name is left out of the count) |
-| Finals week | In the 14 days before a final exam (an Exam with "final" in its title) | "Finals week: Fix This Grade for all your courses, plus the Exam Day Forecast and Mock Exams for your finals, with Studyboard Pro." |
+| When tapped | Reason line (as counted in the upgrade stats, first 120 characters) |
+|---|---|
+| Any other time | "You've used this month's free Fix This Grade plan for this course (...). ... Fix This Grade shows where the points went and plans study sessions to close the gap." |
+| In the 14 days before a final | The same start, ending "Finals week: Fix This Grade for all your courses, plus the Exam Day Forecast and Mock Exams for your finals, with Studyboard Pro." |
 
-Each at most once a day (`settings.upPrompts`, synced), never over another sheet or popup, never in a guest preview or Exam Mode, and not within 30 minutes of another Pro sheet. They use the ordinary Pro sheet, so `studyboard_upgrade_stats` counts them under their reason lines. Exam Prep itself stays free, so the finals line doesn't sell it.
+Exam Prep itself stays free, so the finals line doesn't sell it.
 
 ### Solve a Problem, Mock Exam and Ask a Parent
 

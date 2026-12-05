@@ -29652,6 +29652,9 @@ window.__sbPlanObj = () => PLAN;
     features: {insights: false, ai_credits: false},
     // Cloudflare Turnstile's site key (studyboard_config turnstile_sitekey): the free weeks' AI checks for a real person once a day
     turnstile: "",
+    // Free uses of a few Pro tools after the free weeks (RUN_RULES below): studyboard_config free_runs can change how many,
+    // e.g. {"fix": 1, "rubric": 1} (a whole number from 0 to 20 for each kind; a kind left out keeps its default)
+    freeRuns: {},
     paywall: false
   };
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
@@ -29681,6 +29684,10 @@ window.__sbPlanObj = () => PLAN;
     ["app_trial", "item_purchases", "plus_plan", "paywall"].forEach(k => { if (typeof rows[k] === "boolean") c[k] = rows[k]; });
     if (typeof rows.turnstile_sitekey === "string" && /^[0-9A-Za-z_-]{10,80}$/.test(rows.turnstile_sitekey)) c.turnstile = rows.turnstile_sitekey;
     if (rows.features && typeof rows.features === "object") Object.keys(c.features).forEach(k => { if (typeof rows.features[k] === "boolean") c.features[k] = rows.features[k]; });
+    if (rows.free_runs && typeof rows.free_runs === "object" && !Array.isArray(rows.free_runs)) Object.keys(rows.free_runs).forEach(k => {
+      const raw = rows.free_runs[k], v = raw && typeof raw === "object" ? raw.n : raw;
+      if (/^[a-z]{2,12}$/.test(k) && typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 20) c.freeRuns[k] = v;
+    });
     return c;
   }
 
@@ -29928,24 +29935,42 @@ window.__sbPlanObj = () => PLAN;
     toast(msg, null, [{label: o.label || "See Pro", fn: o.fn || (() => proSheet(o.reason || ""))}, tellUsBtn(msg, "idea")]);
     return true;
   }
-  /* Free runs: a free account gets a taste of some Pro tools, so it can try them for real. Never more than every two weeks:
-     quiz (Quiz Me), teach (Teach It Back) and rubric (Rubric Check) use the student's own AI key; lecture is one recorded
-     (or uploaded) lecture; forecast is one exam's Exam Day Forecast a term. The counts are kept in settings, so they sync to
-     the account's other devices like the collection previews. A fortnight starts on a Monday (every other Monday from
-     RUN_EPOCH, local time); a term is SBPRO.termRange(). Pro has no count.
-     settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on]}} */
-  const RUN_RULES = {quiz: {n: 2, per: 14}, teach: {n: 2, per: 14}, rubric: {n: 1, per: 14}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}, solve: {n: 3, per: 14}, mock: {n: 1, per: "term"}};
-  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"]};
+  /* Free runs: a free account gets a taste of some Pro tools, so it can try them for real. quiz (Quiz Me) and teach (Teach It
+     Back) use the student's own AI key, a few every two weeks; lecture is one recorded (or uploaded) lecture every two weeks;
+     forecast is one exam's Exam Day Forecast a term. After the free weeks, the core tools for a course that's slipping keep a
+     small allowance of their own: fix is Fix This Grade, once a month for each course (each: counted per course), and rubric
+     is Rubric Check, once for each paper (per "item": counted per task, never resets). Writing Studio, presentations, picture
+     cards and the other extras have none. The counts are kept in settings, so they sync to the account's other devices like
+     the collection previews. A fortnight starts on a Monday (every other Monday from RUN_EPOCH, local time); a month is the
+     calendar month; a term is SBPRO.termRange(). Pro and the free weeks have no count. How many of each comes from
+     studyboard_config free_runs when the server sets it (cfg.freeRuns), else the n here.
+     settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on, once per use]}} */
+  const RUN_RULES = {quiz: {n: 2, per: 14}, teach: {n: 2, per: 14}, rubric: {n: 1, per: "item", how: "for each paper"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}, solve: {n: 3, per: 14}, mock: {n: 1, per: "term"},
+    fix: {n: 1, per: "month", each: true, how: "a month for each course"}};
+  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "plan", "plans"]};
   // how a count reads: "2 free Quiz Me sessions", "1 free recorded lecture"
-  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"]};
+  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"]};
   const runWords = (kind, n) => (RUN_PHRASE[kind] || ["run", "runs"])[n === 1 ? 0 : 1];
   const RUN_EPOCH = "2026-01-05";   // a Monday
-  // the period now: {key, ends (the first day of the next one, ISO), how ("every two weeks" / "a term")}
+  // a kind's rule, with the server's count when it sets one
+  function ruleOf(kind){
+    const r = RUN_RULES[kind]; if (!r) return null;
+    const n = cfg.freeRuns && Number.isInteger(cfg.freeRuns[kind]) ? cfg.freeRuns[kind] : r.n;
+    return Object.assign({}, r, {n});
+  }
+  // counted for each thing it's used on (a paper, a course), not in all
+  const perThing = rule => !!rule && (rule.each === true || rule.per === "item");
+  // the period now: {key, ends (the first day of the next one, ISO), how ("every two weeks" / "a term" / "a month for each course")}
   function runPeriod(kind){
     const rule = RUN_RULES[kind] || {per: 14};
+    if (rule.per === "item") return {key: "i", ends: "", how: rule.how || "for each one"};
     if (rule.per === "term") {
       let r = null; try { r = window.SBPRO && SBPRO.termRange ? SBPRO.termRange() : null; } catch (e) { r = null; }
-      return {key: "t:" + ((r && r.from) || "x"), ends: "", how: "a term"};
+      return {key: "t:" + ((r && r.from) || "x"), ends: "", how: rule.how || "a term"};
+    }
+    if (rule.per === "month") {
+      const d = new Date(), y = d.getFullYear(), m = d.getMonth(), p2 = n => String(n).padStart(2, "0");
+      return {key: "m:" + y + "-" + p2(m + 1), ends: (m === 11 ? y + 1 : y) + "-" + p2(m === 11 ? 1 : m + 2) + "-01", how: rule.how || "a month"};
     }
     const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
     const e = new Date(RUN_EPOCH + "T00:00:00"), wk = Math.round((d - e) / 6048e5), start = new Date(d); start.setDate(start.getDate() - (((wk % 2) + 2) % 2) * 7);
@@ -29961,38 +29986,45 @@ window.__sbPlanObj = () => PLAN;
     delete all.wk; Object.keys(RUN_RULES).forEach(k => { if (typeof all[k] === "number") delete all[k]; });   // the old weekly shape
     all[kind] = rec; state.settings = Object.assign({}, state.settings, {freeRuns: all}); saveSettings();
   }
-  // how many free runs of this kind are left in this period (Infinity when nothing's locked)
-  function runsLeft(kind){
+  // how many free runs of this kind are left in this period (Infinity when nothing's locked). A kind counted for each thing (a
+  // paper, a course) says how many are left for that one (id); with no id, how many a new one would have
+  function runsLeft(kind, id){
     if (!paywall() || isPro()) return Infinity;
-    return Math.max(0, ((RUN_RULES[kind] || {}).n || 0) - runRec(kind).n);
+    const rule = ruleOf(kind); if (!rule) return 0;
+    if (perThing(rule)) { if (id == null || id === "") return rule.n; const k = String(id); return Math.max(0, rule.n - runRec(kind).ids.filter(x => x === k).length); }
+    return Math.max(0, rule.n - runRec(kind).n);
   }
-  // when the next free run comes: "Mon, Dec 14" or "next term"
-  function runsBack(kind){ const p = runPeriod(kind); return p.ends ? new Date(p.ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : "next term"; }
+  // when the next free run comes: "Mon, Dec 14", "next term", or "" for a free use for each paper (it doesn't come back)
+  function runsBack(kind){ const r = RUN_RULES[kind] || {}, p = runPeriod(kind); return p.ends ? new Date(p.ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : r.per === "item" ? "" : "next term"; }
   // whether this period's free run of this kind was spent on this thing (e.g. the exam whose forecast it unlocked)
   const runUsedOn = (kind, id) => !!id && runRec(kind).ids.includes(String(id));
   // count one run (id: what it was used on); says how many are left once it's counted (quiet: the caller says it itself)
   function useRun(kind, quiet, id){
     if (!paywall() || isPro() || !RUN_RULES[kind]) return;
-    const r = runRec(kind); r.n += 1; if (id) r.ids = r.ids.concat([String(id)]).slice(-10);
+    const rule = ruleOf(kind), each = perThing(rule), r = runRec(kind); r.n += 1; if (id) r.ids = r.ids.concat([String(id)]).slice(each ? -400 : -10);
     saveRun(kind, r);
-    const left = runsLeft(kind), name = RUN_NAMES[kind][0];
+    const left = runsLeft(kind, each ? id : undefined), name = RUN_NAMES[kind][0], back = runsBack(kind);
     if (quiet) return;
-    setTimeout(() => toast(left ? `${left} free ${runWords(kind, left)} left until ${runsBack(kind)}` : `That was your free ${runWords(kind, 1)} for now. The next one comes ${RUN_RULES[kind].per === "term" ? "next term" : "on " + runsBack(kind)}.`, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
+    const used = each ? `That was your free ${runWords(kind, 1)} for ${rule.per === "item" ? "this paper" : "this course this month"}.` : `That was your free ${runWords(kind, 1)} for now.`;
+    const next = rule.per === "item" ? "" : ` The next one comes ${rule.per === "term" ? "next term" : "on " + back}.`;
+    setTimeout(() => toast(left ? `${left} free ${runWords(kind, left)} left${back ? " until " + back : ""}` : used + next, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
   }
   // give one back (a recording thrown away in its first two minutes)
   function refundRun(kind, id){
     if (!paywall() || isPro() || !RUN_RULES[kind]) return;
     const r = runRec(kind); if (!r.n) return;
-    r.n -= 1; if (id) r.ids = r.ids.filter(x => x !== String(id));
+    r.n -= 1; if (id) { const k = String(id), i = r.ids.lastIndexOf(k); if (i >= 0) r.ids = r.ids.slice(0, i).concat(r.ids.slice(i + 1)); }
     saveRun(kind, r);
   }
-  // the free allowance, in words: "2 free Quiz Me sessions every two weeks"
-  function runsRule(kind){ const r = RUN_RULES[kind]; return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}` : ""; }
+  // the free allowance, in words: "2 free Quiz Me sessions every two weeks", "1 free Rubric Check for each paper"
+  function runsRule(kind){ const r = ruleOf(kind); return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}` : ""; }
   // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
-    const term = (RUN_RULES[kind] || {}).per === "term";
+    const rule = RUN_RULES[kind] || {};
+    const used = rule.per === "item" ? `You've used this paper's free ${runWords(kind, 1)} (the free plan has ${runsRule(kind)}).` : rule.each ? `You've used this month's free ${runWords(kind, 1)} for this course (the free plan has ${runsRule(kind)}).` : `You've used your ${runsRule(kind)}.`;
+    const next = rule.per === "item" ? "Get" : rule.each ? `The next one for this course comes on ${runsBack(kind)}, or get` : rule.per === "term" ? "The next one comes next term, or get" : `The next one comes on ${runsBack(kind)}, or get`;
     reviewQuiet(3);
-    proSheet(`You've used your ${runsRule(kind)}. ${term ? "The next one comes next term" : `The next one comes on ${runsBack(kind)}`}, or get unlimited ${runWords(kind, 2)} with Pro. ${why || ""}`.trim());
+    proSheet(`${used} ${next} unlimited ${runWords(kind, 2)} with Pro. ${why || ""}`.trim());
   }
   function redeemSheet(){
     if (!sbUser) { toast("Sign in first, then redeem your code."); if (typeof sbAsk === "function") sbAsk(); return; }
@@ -31025,7 +31057,7 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
-    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, runRule: ruleOf, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
@@ -49299,6 +49331,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       </div>
       ${ptsNote(gr)}
       ${g.pf ? "" : goalAsk(gr) || goalField(c, gr)}
+      ${g.pf || !window.SBFIX ? "" : SBFIX.btnHtml(gr)}
       ${gradeBar(gr)}
       ${need.length ? `<div class="gr-sub"><h4>What You Need</h4><ul class="gr-need">${need.map(x => `<li>${x}</li>`).join("")}</ul></div>` : ""}
       ${breakdownHtml(gr)}
@@ -50651,7 +50684,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
   window.SBGRADES.math = {courseGrade, letterOf, markPct, fmtP, gradingOf};
   // The rest of the grade math, for the insights modules (90-grade-insights.js and the ones after it)
   Object.assign(window.SBGRADES.math, {grades, wOf, GRULES, holdOf, gset, saveG, termStats, typePl, fmtW, fmtN, fmtG, fmtCr, gpaMax, isFinal, excused, closed,
-    inDanger, zeroed, nowOf, finalOf, terms, gradeLine, markSheet, r1});
+    inDanger, zeroed, nowOf, finalOf, terms, gradeLine, markSheet, r1, goalShort});
   // An "Add Mark" toast button for an exam or quiz just marked done; the later "Got a Mark Back?" prompt is skipped for it
   window.SBGRADES.offerMark = id => { const t = state.tasks[id]; if (!t || t.mark || t.prepFor) return undefined; setAsked(id); return {label: "Add Mark", fn: () => markSheet(id)}; };
   window.__sbGrades = {parseMark, parseScale, cleanScale, vetSchool, schoolHosts, courseGrade: id => courseGrade(courseOf(id)), rwPlan, showPrompt,
@@ -123878,9 +123911,12 @@ const RBC = (() => {
 /*RUBRIC-END*/
 
 const PRO_WHY = "Rubric Check is part of Studyboard Pro: see which rubric criteria your draft misses before you submit.";
-// free plan: one check every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
+// after the free weeks: one free check for each paper, with the student's own AI key (PLAN.runsLeft("rubric", task id), RUN_RULES
+// in 10-plan.js). Writing Studio stays Pro, so on the free plan the check opens in its own sheet (open below), not in the Studio.
 const locked = () => !!(window.SBPRO && SBPRO.locked());
-const left = () => { try { return PLAN.runsLeft("rubric"); } catch (e) { return 0; } };
+const left = id => { try { return PLAN.runsLeft("rubric", id); } catch (e) { return 0; } };
+// a free account can open it for this paper: a free check left for it, or the check it already got (to read again)
+const canFree = id => !locked() || left(id) > 0 || (R.tid === id && !!(R.res || R.busy));
 const LMS_F = ["cv", "bs", "bb", "md", "sg", "gc"];
 const R = {tid: "", view: "form", rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, err: "", busy: false, cut: null, saved: 0, ac: null, el: null};
 // A check that's still running is set aside (not stopped) when you tap away, and comes back when you open Rubric Check again
@@ -123897,8 +123933,10 @@ const isDoc = f => f && f.kind !== "link" && /^(pdf|docx|txt|md|markdown)$/.test
 const RUB_NAME = /rubric|criteria|marking|grading|scoring|assessment guide/i;
 function taskBtn(t){
   if (!t || inPreview() || !RBC.eligible(t) || !window.SBPRO) return "";
-  return `<button type="button" class="btn ai-btn" data-act="rb-check" data-id="${esc(t.id)}">${AI_ICON}<span class="rb-long">Check Against Rubric</span><span class="rb-short">Rubric Check</span>${locked() && left() > 0 ? "" : locked() || tagPro() ? ' <span class="pro-badge">PRO</span>' : ""}</button>`;
+  return `<button type="button" class="btn ai-btn" data-act="rb-check" data-id="${esc(t.id)}">${AI_ICON}<span class="rb-long">Check Against Rubric</span><span class="rb-short">Rubric Check</span>${locked() && left(t.id) > 0 ? ' <span class="mini rb-free">1 free</span>' : locked() || tagPro() ? ' <span class="pro-badge">PRO</span>' : ""}</button>`;
 }
+// On the free plan, beside Writing Studio's PRO button in a task's sheet: Rubric Check on its own, while this paper has its free check
+const freeBtn = t => t && locked() && RBC.eligible(t) && canFree(t.id) ? taskBtn(t) : "";
 // The rubric a task already has: from the school site, an attached rubric file, or notes that read like one
 async function autoRubric(t){
   for (const f of LMS_F) { const x = t[f] && t[f].rub && RBC.lmsText(t[f].rub); if (x) return {text: x, src: "From the rubric your school site sent with this task."}; }
@@ -123932,7 +123970,7 @@ async function fileText(file){
 function open(id){
   const t = state.tasks[id]; if (!t) return;
   // a check already done for this task can always be opened again; starting a new one needs a free run (or Pro)
-  if (locked() && left() <= 0 && !(R.tid === id && (R.res || R.busy))) { PLAN.runsGone("rubric", "Rubric Check: see which rubric criteria your draft misses before you submit."); return; }
+  if (!canFree(id)) { PLAN.runsGone("rubric", "Rubric Check: see which rubric criteria your draft misses before you submit."); return; }
   if (sheetResume(KEY(id))) return;
   if (R.tid !== id) { if (R.tid) sheetDrop(KEY(R.tid)); Object.assign(R, {tid: id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, cut: null}); }
   Object.assign(R, {view: own() ? (R.res ? "result" : "form") : "nokey", err: "", busy: false, saved: 0});
@@ -124037,7 +124075,7 @@ function wire(t){
 async function run(id){
   const t = state.tasks[id]; if (!t || R.busy) return;
   if (!own()) { R.view = "nokey"; draw(); return; }
-  if (locked() && left() <= 0) { PLAN.runsGone("rubric"); return; }
+  if (locked() && left(id) <= 0) { PLAN.runsGone("rubric"); return; }
   if (!R.rubric.trim()) { R.err = "Add the rubric first: paste it, or choose the file."; draw(); return; }
   if (R.draft.trim().split(/\s+/).length < 30) { R.err = R.draft.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or pick a file." : "Add your draft first: paste it, upload it or pick a file."; draw(); return; }
   const cr = crits(), draft = RBC.clip(R.draft, 60000), c = courseOf(t.courseId);
@@ -124050,7 +124088,7 @@ async function run(id){
     const out = RBC.parse(res && res.data, cr, draft.text);
     if (!out) throw Object.assign(new Error("The AI's answer didn't make sense. Try again."), {code: "bad"});
     Object.assign(R, {res: out, cut: draft, view: "result", saved: 0});
-    if (locked() && PLAN.useRun) PLAN.useRun("rubric");
+    if (locked() && PLAN.useRun) PLAN.useRun("rubric", false, id);
   } catch (e) {
     if ((ac && ac.signal.aborted) || (e && e.code === "cancelled")) return;
     R.err = (e && e.message) || "Couldn't check your draft right now. Try again.";
@@ -124076,10 +124114,11 @@ function save(id){
 hook("act", (act, el, id) => {
   if (act !== "rb-check") return false;
   if (dlg.open) dlg.close();
-  if (window.SBWRITE) SBWRITE.open(id, "rubric"); else open(id);
+  // the free plan has no Writing Studio: its free check for this paper opens on its own
+  if (window.SBWRITE && !locked()) SBWRITE.open(id, "rubric"); else open(id);
   return true;
 });
-if (window.SBPRO) SBPRO.addFeature({id: "rubric", name: "Rubric Check", free: "—", pro: "Included", where: "In Writing Studio, its Rubric tab: feedback on your paper against the assignment's rubric before you submit", icon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'});
+if (window.SBPRO) SBPRO.addFeature({id: "rubric", name: "Rubric Check", free: "1 for each paper", pro: "Included", where: "In Writing Studio, its Rubric tab: feedback on your paper against the assignment's rubric before you submit", icon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'});
 
 const css = document.createElement("style");
 css.textContent = `
@@ -124108,7 +124147,325 @@ css.textContent = `
 `;
 document.head.appendChild(css);
 
-window.SBRUBRIC = {taskBtn, open, RBC, state: () => R, tab, tabWire, tabOff};
+window.SBRUBRIC = {taskBtn, freeBtn, canFree, open, RBC, state: () => R, tab, tabWire, tabOff};
+})();
+/* ===== module: 99-fix-grade.js ===== */
+/* Fix This Grade (Pro; after the free weeks, one free use a month for each course: PLAN.runsLeft("fix", course id)).
+   - Entry: a "Fix This Grade" button on a course's Grades tab, under Target Grade, while the course is under its goal (or needs better
+     than its average so far on the rest to reach it). No AI: everything is worked out on the device from the student's own data.
+   - The sheet says, in order:
+     1. Where you are: the current grade and its letter, the goal, the average needed on what's left, and how much of the course is
+        still to come. All from the Grades tab's own math (SBGRADES.math.courseGrade: weights, category weights, drop rules, bonus).
+     2. Why: the course points lost so far (an item worth 25% marked 78% lost 25 × 22% = 5.5 of the course's 100 points), grouped by
+        type (Exams, Quizzes, Labs, Assignments, and Missed work), largest first, each item with its weight and mark. The points are
+        the ones Where Your Points Went counts (SBGINS.lostOf), so dropped marks are left out and kept ones carry their real weight.
+     3. Habits, only when the data is there: marks on work started 3 or more days before it was due against work started the day
+        before or on the day, from the start dates Studyboard records (first focus or logged minutes, or the first move out of To Do;
+        the same as Your Patterns). This course's marks when each side has 2 or more, else all courses'; left out with fewer than 2
+        on a side, or when starting early didn't go with marks at least 5 points better.
+     4. A plan: study sessions for the graded work still to come in this course with the biggest payoff (its share of the course ×
+        the room above the student's usual mark on that kind of work), at most 3 items, sooner due dates placed first. Each gets 1 to
+        3 sessions of up to an hour (fewer when an Exam Prep plan or an earlier Fix This Grade already has sessions for it), spread
+        over the 14 days before it's due, in free time inside the student's study hours (Availability > Study Time) with classes,
+        events, availability blocks, days off and other pinned study around them (availFreeDay, as Today's Plan uses), within the
+        day's study budget. "Add N Sessions to My Calendar" makes them Study tasks pinned at those times, in one step with Undo.
+   - It never says how likely anything is: only the numbers above.
+   - Upgrade prompts (C): nothing opens by itself. On the free plan, once the course's free use this month is spent, the button's
+     line on the Grades tab says so (and that finals are close, in the 14 days before a final exam); tapping it opens the Pro sheet
+     with the reason ("finals" then, else the course's own), which studyboard_upgrade_stats counts.
+   The pure part is between FIXG-START and FIXG-END (tests/fix-grade.test.js). */
+(() => {
+/*FIXG-START*/
+const FIXG = (() => {
+  const isN = v => v != null && v !== "" && isFinite(Number(v));
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+  const dn = s => { const [y, m, d] = String(s).split("-").map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
+  const fromDn = n => new Date(n * 864e5).toISOString().slice(0, 10);
+  const add = (s, n) => fromDn(dn(s) + n);
+  const HAB_MIN = 2, HAB_GAP = 5, LEAD = 14, MAX_ITEMS = 3, MIN_LEN = 30, PREF = 15 * 60;
+
+  /* 2. Why. rows: [{id, title, cat, w (share of the course, %), pct (mark, %), pts (course points lost), late (of them, to a late
+     penalty), missed}] -> groups by type (missed work on its own), largest first, items largest first; total */
+  function why(rows){
+    const g = {};
+    (rows || []).forEach(r => { if (!r || !(Number(r.pts) > 0)) return; const k = r.missed ? "missed" : r.cat || "Other"; (g[k] = g[k] || {key: k, pts: 0, items: []}); g[k].pts += Number(r.pts); g[k].items.push(r); });
+    const groups = Object.values(g).filter(x => x.pts >= 0.05).map(x => Object.assign(x, {items: x.items.sort((a, b) => b.pts - a.pts)})).sort((a, b) => b.pts - a.pts);
+    return {groups, total: groups.reduce((s, x) => s + x.pts, 0)};
+  }
+
+  /* 3. Habits. marks: [{pct, lead (days from first working on it to its due date, or null)}]. Null when either side has fewer
+     than HAB_MIN, or starting early didn't go with marks at least HAB_GAP points better. */
+  function habit(marks, o){
+    o = o || {};
+    const min = o.min || HAB_MIN, gap = o.gap == null ? HAB_GAP : o.gap;
+    const L = (marks || []).filter(m => m && isN(m.pct) && isN(m.lead));
+    const early = L.filter(m => Number(m.lead) >= 3), late = L.filter(m => Number(m.lead) <= 1);
+    if (early.length < min || late.length < min) return null;
+    const a = mean(early.map(m => Number(m.pct))), b = mean(late.map(m => Number(m.pct)));
+    if (a - b < gap) return null;
+    return {early: a, late: b, ne: early.length, nl: late.length, gap: a - b};
+  }
+
+  /* 4a. What to work on. cands: [{id, title, type, due, share (% of the course), expect (the usual mark on that kind of work, %),
+     have (sessions it already has)}]. payoff: course points between the usual mark and full marks (share × room). The biggest
+     payoffs (sooner due date on a tie) are kept, then put in due-date order, so sooner deadlines get the first free time. k: the
+     sessions it gets, 1 for every 2 points of payoff, 1 to 3, less the ones it already has. */
+  function pick(cands, today, o){
+    o = o || {};
+    const horizon = o.horizon || 21;
+    return (cands || []).filter(c => c && c.due && c.due > today && dn(c.due) - dn(today) <= horizon && Number(c.share) > 0).map(c => {
+      const expect = isN(c.expect) ? clamp(Number(c.expect), 0, 100) : 75, room = 100 - expect, payoff = Number(c.share) * room / 100;
+      const want = clamp(Math.round(payoff / 2), 1, 3);
+      return Object.assign({}, c, {expect, room, payoff, want, k: Math.max(0, want - (Number(c.have) || 0))});
+    }).filter(c => c.payoff >= 0.1).sort((a, b) => b.payoff - a.payoff || a.due.localeCompare(b.due)).slice(0, o.max || MAX_ITEMS)
+      .sort((a, b) => a.due.localeCompare(b.due) || b.payoff - a.payoff);
+  }
+
+  // free windows [{s, e}] (minutes) less the taken intervals and a break on each side
+  function carve(windows, taken, brk){
+    let out = (windows || []).map(w => [w.s, w.e]);
+    (taken || []).forEach(t => { const a = t.s - brk, b = t.e + brk; out = out.flatMap(([x, y]) => b <= x || a >= y ? [[x, y]] : [[x, Math.min(y, a)], [Math.max(x, b), y]].filter(([p, q]) => q - p >= 5)); });
+    return out.map(([s, e]) => ({s, e}));
+  }
+  // a time for a session of len minutes (down to MIN_LEN when the day's budget is short): the first start at or after PREF (after
+  // class hours) that fits, else the earliest that fits. null when nothing fits.
+  function fit(windows, len, room){
+    const L = Math.min(len, Math.floor(room / 5) * 5);
+    if (!(L >= MIN_LEN)) return null;
+    const up5 = m => Math.ceil(m / 5) * 5;
+    const ws = (windows || []).map(w => ({s: up5(w.s), e: w.e})).filter(w => w.e - w.s >= L);
+    for (const w of ws) { const s = up5(Math.max(w.s, PREF)); if (s + L <= w.e) return {s, e: s + L, min: L}; }
+    return ws.length ? {s: ws[0].s, e: ws[0].s + L, min: L} : null;
+  }
+  /* 4b. When. items: pick()'s, in order. o: {today, len (minutes), lead, day(date) -> {windows: [{s, e}], room (minutes left in
+     the day's study budget)}}. Each item's sessions are spread over the days from `lead` days before it's due to the day before
+     (today at the earliest), one Fix This Grade session a day at most. -> {sessions: [{id, date, s, e, min}], short: [{id, want, got}]} */
+  function place(items, o){
+    const len = o.len || 60, lead = o.lead || LEAD, taken = {}, sessions = [], short = [], cache = {};
+    const dayOf = d => cache[d] || (cache[d] = o.day(d) || {windows: [], room: 0});
+    (items || []).forEach(it => {
+      if (!(it.k > 0)) return;
+      const last = add(it.due, -1), first = [o.today, add(it.due, -lead)].sort()[1], days = [];
+      for (let d = first; d <= last && days.length < 60; d = add(d, 1)) days.push(d);
+      let got = 0; const mine = new Set();
+      for (let i = 0; i < it.k && days.length; i++) {
+        const at = Math.min(days.length - 1, Math.floor((i + 0.5) * days.length / it.k));
+        for (let j = 0; j < days.length * 2; j++) {
+          const idx = at + (j % 2 ? -Math.ceil(j / 2) : j / 2); if (idx < 0 || idx >= days.length) continue;
+          const d = days[idx]; if (mine.has(d) || taken[d]) continue;
+          const D = dayOf(d), sl = fit(D.windows, len, Number(D.room) || 0);
+          if (!sl) continue;
+          taken[d] = true; mine.add(d); got++;
+          sessions.push({id: it.id, date: d, s: sl.s, e: sl.e, min: sl.min});
+          break;
+        }
+      }
+      if (got < it.k) short.push({id: it.id, want: it.k, got});
+    });
+    sessions.sort((a, b) => a.date.localeCompare(b.date) || a.s - b.s);
+    return {sessions, short};
+  }
+  return {why, habit, pick, place, carve, fit, HAB_MIN, HAB_GAP, LEAD, MIN_LEN};
+})();
+/*FIXG-END*/
+
+const M = () => window.SBGRADES && SBGRADES.math;
+const plan = () => (typeof PLAN !== "undefined" && PLAN ? PLAN : null);
+const locked = () => !!(window.SBPRO && SBPRO.locked());
+const left = cid => { try { return plan().runsLeft("fix", cid); } catch (e) { return 0; } };
+const r1 = v => Math.round(v * 10) / 10;
+const ptsTxt = v => `${r1(v)} ${r1(v) === 1 ? "pt" : "pts"}`;
+const WHY = "Fix This Grade shows where the points went and plans study sessions to close the gap.";
+const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>';
+
+// A course under its goal now, or needing better than its average so far on the rest to reach it (the goal note's own test)
+function fixable(gr){
+  const m = M(); if (!m || !gr || gr.g.pf || gr.unw || gr.done || gr.current == null || gr.g.goal == null || !gr.ts.length) return false;
+  const n = gr.need(gr.g.goal); if (n == null || n <= 0) return false;
+  return gr.current < gr.g.goal - 0.05 || !!(m.goalShort && m.goalShort(gr));
+}
+
+/* Upgrade prompts (C): never on their own. The Grades tab says, in the button's own line, when the free use is spent (and that
+   finals are close); the Pro sheet, with the reason, opens only when the student taps it. */
+const FINALS_REASON = "Finals week: Fix This Grade for all your courses, plus the Exam Day Forecast and Mock Exams for your finals, with Studyboard Pro.";
+// A final exam (an exam with "final" in its title) in the next 14 days
+function finalsSoon(){
+  const today = todayISO(), end = addDays(today, 14);
+  return tasksArr().some(t => t.type === "Exam" && !t.prepFor && t.status !== "done" && /\bfinal\b/i.test(t.title || "") && t.due && t.due >= today && t.due <= end);
+}
+
+/* The button on the Grades tab */
+function btnHtml(gr){
+  try {
+    if (!fixable(gr) || (typeof inPreview === "function" && inPreview())) return "";
+    const cid = gr.c.id, lk = locked(), n = lk ? left(cid) : Infinity, again = lk && usedToday(cid), gone = lk && n <= 0 && !again;
+    const tag = !lk ? (typeof tagPro === "function" && tagPro() ? ` ${PRO_BADGE}` : "") : gone ? ` ${PRO_BADGE}` : again ? "" : ` <span class="mini fx-free">1 free this month</span>`;
+    const sub = gone ? `Your free Fix This Grade for ${esc(courseLabel(gr.c))} this month is used.${finalsSoon() ? " With finals close, Pro" : " Pro"} has it for every course, any time.` : "See where the points went, and get study sessions that fit your week.";
+    return `<div class="fx-row" data-fix-cid="${esc(cid)}"${gone ? " data-fix-up" : ""}><button type="button" class="btn small fx-btn" data-act="fix-grade" data-id="${esc(cid)}">${ICON}<span>Fix This Grade</span>${tag}</button><span class="mini fx-sub">${sub}</span></div>`;
+  } catch (e) { console.warn("fix-grade", e); return ""; }
+}
+
+/* Opening it: Pro and the free weeks always; the free plan once a month for each course (opened again the same day for free) */
+const K_DAY = "studyboard:fixDay";
+const usedToday = cid => { try { const o = JSON.parse(localStorage.getItem(K_DAY) || "{}") || {}; return o[cid] === todayISO(); } catch (e) { return false; } };
+const markToday = cid => { try { const o = JSON.parse(localStorage.getItem(K_DAY) || "{}") || {}; o[cid] = todayISO(); Object.keys(o).forEach(k => { if (o[k] !== todayISO()) delete o[k]; }); localStorage.setItem(K_DAY, JSON.stringify(o)); } catch (e) {} };
+function open(cid){
+  const c = courseOf(cid), m = M(); if (!c || !m) return;
+  let free = false;
+  if (locked() && !usedToday(cid)) {
+    if (!(left(cid) > 0)) { plan().runsGone("fix", finalsSoon() ? FINALS_REASON : WHY); return; }
+    plan().useRun("fix", true, cid); markToday(cid); free = true;
+  }
+  sheet(cid, {free});
+}
+
+/* The numbers */
+function data(cid){
+  const m = M(), c = courseOf(cid), gr = m.courseGrade(c), g = gr.g, today = todayISO(), L = p => m.letterOf(p, g.scale);
+  const need = gr.need(g.goal);
+  const where = {cur: gr.current, letter: L(gr.current), goal: g.goal, goalLetter: L(g.goal), need, rem: gr.remaining, marked: gr.wMarked, maxFinal: gr.maxFinal, maxLetter: L(gr.maxFinal)};
+  // 2. why: Where Your Points Went's own points, with each item's weight and mark
+  const G = window.SBGINS, share = t => G && G.shareOf ? G.shareOf(gr, t) : m.wOf(t) / gr.D * 100;
+  const lost = G && G.lostOf ? G.lostOf(gr) : {items: []};
+  const rows = lost.items.map(x => { const t = state.tasks[x.id]; return t ? Object.assign({}, x, {w: x.missed ? m.wOf(t) / gr.D * 100 : share(t), pct: x.missed ? 0 : gr.pm.get(t.id)}) : null; }).filter(Boolean);
+  const why = FIXG.why(rows);
+  // 3. habits: this course's marks if there are enough, else every course's
+  let hab = null, habAll = false;
+  try {
+    const marks = G && G.habitsOf ? G.habitsOf(m.grades()).marks : [];
+    hab = FIXG.habit(marks.filter(x => x.gr && x.gr.c.id === cid));
+    if (!hab) { hab = FIXG.habit(marks); habAll = !!hab; }
+  } catch (e) { hab = null; }
+  // 4. the plan: the usual mark on each kind of work in this course (weighted by share), else the course's grade
+  const kind = {};
+  gr.marked.forEach(t => { if (gr.dropped.has(t.id)) return; const k = t.type || "Other", w = share(t); (kind[k] = kind[k] || {w: 0, e: 0}); kind[k].w += w; kind[k].e += w * gr.pm.get(t.id); });
+  const expectOf = t => kind[t.type || "Other"] && kind[t.type || "Other"].w > 0 ? kind[t.type || "Other"].e / kind[t.type || "Other"].w : gr.current;
+  const haveOf = t => allTasks().filter(x => (x.prepFor === t.id || x.fixFor === t.id) && x.type === "Study" && x.status !== "done" && x.due && x.due >= today).length;
+  const cands = gr.open.filter(t => t.status !== "done" && t.due && m.wOf(t) > 0 && !m.excused(t)).map(t => ({id: t.id, title: t.title, type: t.type, due: t.due, share: m.wOf(t) / gr.D * 100, expect: expectOf(t), have: haveOf(t)}));
+  const items = FIXG.pick(cands, today);
+  const cfg = availCfg(), len = Math.max(FIXG.MIN_LEN, Math.min(60, cfg.maxSession || 60));
+  const out = FIXG.place(items, {today, len, day: dayInfo(today, items.length ? items[items.length - 1].due : today)});
+  return {c, gr, where, why, hab, habAll, items, sessions: out.sessions, short: out.short, later: cands.filter(x => x.due > addDays(today, 21)).length};
+}
+// A day's free time for a session: study hours less classes, events, availability blocks and other pinned study (availFreeDay,
+// as Today's Plan has it), and the minutes left in the day's study budget once the work already spread over it is counted
+function dayInfo(from, to){
+  let ext = {}; try { ext = availExtMap(from, to); } catch (e) {}
+  let bd = {m: {}}; try { bd = busyDays(from, to); } catch (e) {}
+  const open = tasksArr().filter(t => t.status !== "done");
+  const load = workloadByDay(open), act = availActive(), dh = dailyHours(), sd = studyDay(), brk = availCfg().breakMin;
+  return date => {
+    if (dayIsOff(date)) return {windows: [], room: 0};
+    const f = availFreeDay(date, date === sd.date ? sd.now : null, ext);
+    // other study already at a set time that day: pinned blocks, and sessions with a time (Exam Prep's)
+    const taken = [];
+    open.forEach(t => {
+      (Array.isArray(t.pins) ? t.pins : []).forEach(p => { if (p && p.date === date && p.e > p.s) taken.push({s: p.s, e: p.e}); });
+      if (t.due === date && /^\d\d:\d\d$/.test(t.slot || "") && !(t.pins || []).some(p => p && p.date === date)) { const s = tToMin(t.slot); taken.push({s, e: s + Math.round((Number(t.hours) || 1) * 60)}); }
+    });
+    const windows = FIXG.carve(f.windows.map(w => ({s: w.s, e: w.e})), taken, brk);
+    const budget = act ? Math.floor(f.total * 0.85) : Math.floor(dh * 60 * busyFactor((bd.m && bd.m[date]) || 0));
+    return {windows, room: budget - Math.round((load[date] || 0) * 60)};
+  };
+}
+
+/* The sheet */
+const S = {cid: "", d: null, free: false};
+const when = s => `${new Date(s.date + "T12:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"})}, ${availRange(s.s, s.e)}`;
+function body(D){
+  const m = M(), w = D.where, c = D.c, nm = esc(courseLabel(c)), P = v => m.fmtP(v), lt = (p, l) => `<b>${P(p)}</b>${l ? ` (${esc(l)})` : ""}`;
+  const parts = [];
+  // 1. Where you are
+  const needLine = w.need > 100
+    ? `Your goal is out of reach now, even with full marks on everything left: the most you can still finish with is ${lt(w.maxFinal, w.maxLetter)}. Every mark from here still counts, and the plan below still lifts the grade you end with.`
+    : `To reach it, you need an average of <b>${m.fmtN(w.need)}</b> on what's left, and <b>${m.fmtW(w.rem)}</b> of the course is still to come.`;
+  parts.push(`<section class="fx-sec"><h3 class="fsec">Where You Are</h3><p>You have ${lt(w.cur, w.letter)} in ${nm}, on ${m.fmtW(w.marked)} of the course marked so far. Your goal is ${lt(w.goal, w.goalLetter)}${w.cur < w.goal ? `, ${ptsTxt(w.goal - w.cur)} above where you are` : ""}.</p><p>${needLine}</p></section>`);
+  // 2. Why
+  if (D.why.groups.length) {
+    const name = k => k === "missed" ? "Missed work" : m.typePl(k);
+    parts.push(`<section class="fx-sec"><h3 class="fsec">Where the Points Went</h3><p>So far you've lost <b>${ptsTxt(D.why.total)}</b> of the course's 100, out of the ${m.fmtW(w.marked)} marked. Largest first:</p>
+      <ul class="fx-why">${D.why.groups.map(g => `<li><div class="fx-why-h"><b>${esc(name(g.key))}</b><span>${ptsTxt(g.pts)}</span></div><ul>${g.items.map(x => `<li><span>${esc(x.title)}</span><span class="mini">worth ${m.fmtW(x.w)}, ${x.missed ? "missed (counts as 0)" : `marked ${P(x.pct)}`}${x.late > 0.05 ? `, ${ptsTxt(x.late)} of it a late penalty` : ""}</span><b class="fx-lost">−${r1(x.pts)}</b></li>`).join("")}</ul></li>`).join("")}</ul></section>`);
+  }
+  // 3. Habits
+  if (D.hab) {
+    const h = D.hab;
+    parts.push(`<section class="fx-sec"><h3 class="fsec">What Went With Your Better Marks</h3><p>${D.habAll ? "Across your courses, w" : "In this course, w"}ork you started 3 or more days before it was due averaged <b>${P(h.early)}</b> (${h.ne} ${h.ne === 1 ? "item" : "items"}). Work you started the day before or on the day averaged <b>${P(h.late)}</b> (${h.nl} ${h.nl === 1 ? "item" : "items"}).</p><p class="mini">From the start dates Studyboard records. It shows what went together, not what caused it, so starting early is worth a try, not a promise.</p></section>`);
+  }
+  // 4. The plan
+  const it = id => D.items.find(x => x.id === id), ss = D.sessions;
+  let pl = "";
+  if (!D.items.length) pl = `<p>${D.later ? "Nothing graded in this course is due in the next 3 weeks. Come back closer to the next due date and the plan will fill in." : "There's no graded work left with a due date in this course, so there's nothing to plan yet."}</p>`;
+  else {
+    pl = `<p>The work below has the biggest payoff: it's worth the most, with the most room above your usual mark. Sessions go in your free time before each due date, around your classes and inside your study hours.</p>
+      <ul class="fx-items">${D.items.map(x => { const mine = ss.filter(s => s.id === x.id), sh = D.short.find(s => s.id === x.id); return `<li><div class="fx-it-h"><b>${esc(x.title)}</b><span class="mini">worth ${m.fmtW(x.share)}, due ${esc(fmtShort(x.due))}. Every 10 points on it moves your final grade by ${r1(x.share / 10)}.</span></div>
+        ${mine.length ? `<ul class="fx-ss">${mine.map(s => `<li>${esc(when(s))}</li>`).join("")}</ul>` : ""}
+        ${x.k === 0 ? `<p class="mini">It already has ${x.have} study ${x.have === 1 ? "session" : "sessions"} planned.</p>` : sh ? `<p class="mini">${sh.got ? `Only ${sh.got} of ${sh.want} sessions fit` : "No session fits"} before it's due: your free time those days is already taken. Add study time in Availability, or move something.</p>` : ""}</li>`; }).join("")}</ul>`;
+  }
+  parts.push(`<section class="fx-sec"><h3 class="fsec">Your Plan</h3>${pl}</section>`);
+  if (S.free) parts.push(`<p class="mini fx-freeline">This is your free Fix This Grade for ${nm} this month. It's unlimited, for every course, with Pro. <button type="button" class="link-btn" data-fx-pro>See Pro</button></p>`);
+  return parts.join("");
+}
+function sheet(cid, o){
+  const c = courseOf(cid); if (!c) return;
+  S.cid = cid; S.free = !!(o && o.free); S.d = data(cid);
+  const n = S.d.sessions.length;
+  openSheet(`<div class="sheet fx-sheet">${bandHead("Fix This Grade", ICON, colorOf(cid), esc(courseLabel(c)))}<div class="sheet-body">${body(S.d)}</div>
+    <div class="sheet-foot"><button type="button" class="btn" data-act="close">${n ? "Not Now" : "Close"}</button><span class="spacer"></span>${n ? `<button type="button" class="btn primary" data-fx-add>Add ${n} ${n === 1 ? "Session" : "Sessions"} to My Calendar</button>` : ""}</div></div>`);
+  const el = dlg.querySelector(".fx-sheet"); if (!el) return;
+  const a = el.querySelector("[data-fx-add]"); if (a) a.addEventListener("click", () => add(cid));
+  const p = el.querySelector("[data-fx-pro]"); if (p) p.addEventListener("click", () => plan().openSheet(`${WHY} Unlimited, for every course, with Studyboard Pro.`));
+}
+// The sessions as Study tasks, pinned at their times, in one step with Undo
+function sessionTasks(D){
+  let order = nextOrder("todo");
+  return D.sessions.map(s => {
+    const x = D.items.find(i => i.id === s.id) || {}, exam = x.type === "Exam" || x.type === "Quiz";
+    const hm = n => String(Math.floor((n % 1440) / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
+    const t = newTask({title: `${exam ? "Study for" : "Work on"} ${x.title || "this"}`.slice(0, 190), type: "Study", courseId: D.c.id, start: s.date, due: s.date, hours: Math.round(s.min / 60 * 100) / 100, priority: "high", status: "todo", order,
+      notes: `Fix This Grade session for ${x.title} (worth ${r1(x.share)}% of ${courseLabel(D.c)}, due ${fmtShort(x.due)}). ${exam ? "Test yourself on what cost you points before: practice questions or flashcards, not rereading." : "Work through the parts worth the most marks first, and check it against the instructions or rubric."}`,
+      fixFor: x.id, slot: hm(s.s), pins: [{date: s.date, s: s.s, e: s.e}]});
+    order += 10;
+    return {kind: "task", id: t.id, after: t};
+  });
+}
+function add(cid){
+  const D = S.cid === cid && S.d ? S.d : data(cid); if (!D.sessions.length) return;
+  const ch = sessionTasks(D), n = ch.length;
+  if (dlg.open) dlg.close();
+  applyChanges(ch, `Added ${n} Fix This Grade ${n === 1 ? "session" : "sessions"} for ${courseLabel(D.c)}, starting ${fmtShort(D.sessions[0].date)}`);
+}
+
+hook("act", (act, el, id) => {
+  if (act !== "fix-grade") return false;
+  if (dlg.open) dlg.close();
+  open(id);
+  return true;
+});
+if (window.SBPRO) SBPRO.addFeature({id: "fixgrade", name: "Fix This Grade", free: "1 a month for each course", pro: "Unlimited", where: "On a course's Grades, when it's under your goal: where the points went, and study sessions that fit your week", icon: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'});
+
+const css = document.createElement("style");
+css.textContent = `
+.fx-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 0}
+.fx-btn svg{width:16px;height:16px}
+.fx-sub{flex:1 1 14em;min-width:0}
+.fx-sheet .sheet-body{display:grid;gap:12px}
+.fx-sec p{margin:0 0 6px}
+.fx-sec .fsec{margin:0 0 6px}
+.fx-why,.fx-items{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.fx-why>li,.fx-items>li{border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.fx-why-h{display:flex;justify-content:space-between;gap:8px}
+.fx-why ul{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:4px}
+.fx-why ul li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:baseline}
+.fx-why ul li .mini{grid-column:1}
+.fx-why ul li .fx-lost{grid-row:1/3;grid-column:2;color:var(--late,#B42318);font-weight:600}
+.fx-it-h{display:grid;gap:2px;min-width:0}
+.fx-ss{margin:6px 0 0;padding-left:18px}
+.fx-items p.mini{margin:4px 0 0}
+`;
+document.head.appendChild(css);
+
+window.SBFIX = {btnHtml, open, fixable, data, FIXG, sessionTasks, finalsSoon};
 })();
 /* ===== module: 99-teach-back.js ===== */
 /* Teach It Back (Pro, needs AI): on an Exam Prep topic, the student explains it in their own words (typed, or spoken where the browser
@@ -126868,7 +127225,9 @@ function taskBtn(t){
   // in a task's sheet the row is tight: the short label there (like Rubric Check's), the full name for the tooltip and screen readers
   if (m) return `<button type="button" class="btn ws-btn ws-ms${m.done ? " is-met" : ""}" data-act="ws-open" data-id="${esc(m.parent.id)}" data-ws-to="${m.tab}" title="Open ${esc(m.parent.title)} in Writing Studio" aria-label="Writing Studio: ${esc(m.label)}">${ICON}<span class="ws-long">Writing Studio</span><span class="ws-step">${m.done ? "✓ " : ""}${esc(m.label)}</span>${pro}</button>`;
   if (!eligible(t)) return "";
-  return `<button type="button" class="btn ws-btn" data-act="ws-open" data-id="${esc(t.id)}" title="Writing Studio" aria-label="Writing Studio">${ICON}<span class="ws-long">Writing Studio</span><span class="ws-short">Writing</span>${pro}</button>`;
+  // the free plan keeps one Rubric Check for each paper (not the Studio): it sits beside the Studio's PRO button while it's there
+  const rub = SBPRO.locked() && window.SBRUBRIC && SBRUBRIC.freeBtn ? SBRUBRIC.freeBtn(t) : "";
+  return `<button type="button" class="btn ws-btn" data-act="ws-open" data-id="${esc(t.id)}" title="Writing Studio" aria-label="Writing Studio">${ICON}<span class="ws-long">Writing Studio</span><span class="ws-short">Writing</span>${pro}</button>${rub}`;
 }
 // A small chip on Board cards and Do This Next, only for a paper that already has something in Writing Studio (cards stay uncluttered)
 function chip(t){
@@ -126966,7 +127325,11 @@ dlg.addEventListener("close", () => {
 
 function open(id, tab){
   const t = state.tasks[id]; if (!t) return;
-  if (window.SBPRO && SBPRO.locked()) { PLAN.openSheet(PRO_WHY); return; }
+  if (window.SBPRO && SBPRO.locked()) {
+    // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet; the rest of the Studio is Pro
+    if (tab === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) { SBRUBRIC.open(id); return; }
+    PLAN.openSheet(PRO_WHY); return;
+  }
   RD = null;
   if (W.tid !== id || W.hub) Object.assign(W, {tid: id, hub: "", paste: "", res: null, tab: "", found: null, show: null, diff: null, also: null, offerOff: false, okMsg: "", redo: false, attachFor: ""});
   Object.assign(W, {view: "", edit: null, err: "", busy: "", hlPick: null, imp: null, find: null, pick: null});

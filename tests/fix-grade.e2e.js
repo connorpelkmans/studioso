@@ -1,8 +1,8 @@
 // node tests/fix-grade.e2e.js (Playwright + Chromium; see tests/pw.js)
 // Fix This Grade on a course's Grades tab: the numbers against hand-worked values, the habit section (and leaving it out with too
 // little data), sessions placed before due dates, inside study hours and around a fixed commitment, added in one step with Undo;
-// free uses after the free weeks (once a month for each course, counted once, server-configurable); the upgrade prompts (under goal
-// once the free use is spent, finals week), each once a day and never over another sheet.
+// free uses after the free weeks (once a month for each course, counted once, server-configurable); the upgrade prompts (once the
+// free use is spent, and finals week) are never shown by themselves: the Grades tab says so and the Pro sheet opens on a tap.
 // The clock is fixed at Tuesday 8 December 2026, 9:00 AM.
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
@@ -50,7 +50,7 @@ const SEED = o => ({v: 2, updated: 1, settings: Object.assign({grades: {prompt: 
   const mkCtx = async (o = {}) => {
     const ctx = await browser.newContext({viewport: {width: o.w || 1280, height: o.h || 900}, serviceWorkers: "block"});
     await ctx.addInitScript(([seed, o]) => {
-      window.__sbTrackSink = []; if (o.prompts) window.__SB_UPPROMPT_TEST = true;
+      window.__sbTrackSink = [];
       try {
         if (!localStorage.getItem("coursework:v2")) {
           localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
@@ -172,53 +172,33 @@ const SEED = o => ({v: 2, updated: 1, settings: Object.assign({grades: {prompt: 
       await ctx4.close();
     }
 
-    /* 4. Upgrade prompt under goal: once the free use is spent, once a day, never over another sheet */
+    /* 4. Free use spent: the Grades tab says so in the button's line; the Pro sheet opens only on a tap, with the reason */
     {
       const spent = {freeRuns: {fix: {p: "m:2026-12", n: 1, ids: ["c1"]}}};
       const ctx = await mkCtx({prompts: true, settings: spent}), page = await open(ctx);
       await page.waitForTimeout(1600);
-      ok(await page.locator("dialog[open]").count() === 0, "nothing on the board (no final coming up)");
+      ok(await page.locator("dialog[open]").count() === 0, "nothing on the board");
       await goCourse(page, "c1", "grades"); await page.waitForTimeout(1800);
-      ok(await proOpen(page) === 1, "on the course's Grades tab, under goal with the free use spent, the Pro sheet opens");
-      ok(/“PHYS101” is under your goal\. Fix This Grade shows where the points went/.test(await page.textContent("dialog[open] .plan-reason")), "with its reason");
-      ok(await page.evaluate(() => window.__sbTrackSink.some(([e, r]) => e === "shown" && /^… is under your goal\. Fix This Grade shows where the points went/.test(r) && !/PHYS/.test(r))), "recorded for the upgrade stats under one reason (the course name left out)");
-      ok((await st(page)).settings.upPrompts.goal === TODAY, "the day is kept in settings");
-      await closeDlg(page);
-      await page.evaluate(() => localStorage.setItem("studyboard:proShownAt", "0"));
-      await goCourse(page, "c2", "grades"); await goCourse(page, "c1", "grades"); await page.waitForTimeout(1800);
-      ok(await page.locator("dialog[open]").count() === 0, "not twice in a day");
+      ok(await page.locator("dialog[open]").count() === 0, "on the Grades tab with the free use spent, nothing opens by itself");
+      ok(/this month is used\. Pro has it for every course/.test(await page.textContent('[data-fix-cid="c1"] .fx-sub')), "the button's line says the free use is spent");
+      await page.click('[data-act="fix-grade"][data-id="c1"]'); await page.waitForTimeout(600);
+      ok(await proOpen(page) === 1 && /Fix This Grade shows where the points went/.test(await page.textContent("dialog[open] .plan-reason")), "tapping it opens the Pro sheet, with its reason");
+      ok(await page.evaluate(() => window.__sbTrackSink.some(([e, r]) => e === "shown" && /^You.ve used this month.s free Fix This Grade/.test(r))), "recorded for the upgrade stats");
+      ok(!page.errs.length, "no console errors: " + page.errs.join(" | "));
       await ctx.close();
-      // the next day, it can show again, but never over another sheet
-      const ctx2 = await mkCtx({prompts: true, settings: Object.assign({upPrompts: {goal: day(-1)}}, spent)}), p2 = await open(ctx2);
-      await goCourse(p2, "c1", "grades");
-      await p2.click('.gr-card [data-act="g-course-set"][data-id="c1"]'); await p2.waitForTimeout(1800);
-      ok(await p2.locator("dialog[open]").count() === 1 && await proOpen(p2) === 0, "another sheet (Grade Settings) is open: no prompt over it");
-      await closeDlg(p2); await goCourse(p2, "c1", "grades"); await p2.waitForTimeout(1800);
-      ok(await proOpen(p2) === 1, "once it's closed, the prompt can show (a new day)");
-      ok(!p2.errs.length, "no console errors: " + p2.errs.join(" | "));
-      await ctx2.close();
     }
 
-    /* 5. Finals week */
+    /* 5. Finals week: still nothing by itself; the line and the reason mention finals */
     {
-      const ctx = await mkCtx({prompts: true, finalName: "Final Exam", finalIn: 10}), page = await open(ctx);
+      const spent = {freeRuns: {fix: {p: "m:2026-12", n: 1, ids: ["c1"]}}};
+      const ctx = await mkCtx({prompts: true, finalName: "Final Exam", finalIn: 10, settings: spent}), page = await open(ctx);
       await page.waitForTimeout(1800);
-      ok(await proOpen(page) === 1 && /^Finals week: Fix This Grade for all your courses/.test((await page.textContent("dialog[open] .plan-reason")).trim()), "a final in 10 days: the finals-week prompt");
-      ok(await page.evaluate(() => window.__sbTrackSink.some(([e, r]) => e === "shown" && /^Finals week/.test(r))), "recorded for the upgrade stats");
-      await closeDlg(page); await page.evaluate(() => localStorage.setItem("studyboard:proShownAt", "0"));
-      await goCourse(page, "c1", "grades"); await page.waitForTimeout(1800);
-      ok(await page.locator("dialog[open]").count() === 0, "not twice in a day");
+      ok(await page.locator("dialog[open]").count() === 0, "a final in 10 days: no sheet opens by itself");
+      await goCourse(page, "c1", "grades"); await page.waitForTimeout(1200);
+      ok(/With finals close, Pro has it/.test(await page.textContent('[data-fix-cid="c1"] .fx-sub')), "the button's line mentions finals");
+      await page.click('[data-act="fix-grade"][data-id="c1"]'); await page.waitForTimeout(600);
+      ok(await proOpen(page) === 1 && /Finals week: Fix This Grade for all your courses/.test(await page.textContent("dialog[open] .plan-reason")), "a tap opens the Pro sheet with the finals-week reason");
       await ctx.close();
-      const far = await mkCtx({prompts: true, finalName: "Final Exam", finalIn: 20}), pf = await open(far);
-      await pf.waitForTimeout(1800);
-      ok(await pf.locator("dialog[open]").count() === 0, "a final 20 days away: no prompt");
-      await far.close();
-      const pro = await mkCtx({prompts: true, finalName: "Final Exam", finalIn: 10}), pp = await pro.newPage();
-      await pp.clock.setFixedTime(NOW);
-      await pp.addInitScript(() => { const t = setInterval(() => { if (window.__sbPlanObj && window.__sbPlanObj()) { window.__sbPlanObj().isPro = () => true; clearInterval(t); } }, 5); });
-      await pp.goto(base); await pp.waitForSelector("#view", {state: "attached"}); await pp.waitForTimeout(2200);
-      ok(await pp.locator("dialog[open] .plan-sheet").count() === 0, "Pro or the free weeks: no prompt");
-      await pro.close();
     }
 
     /* 6. Phone width: the sheet fits */

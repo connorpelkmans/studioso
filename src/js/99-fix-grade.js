@@ -19,9 +19,9 @@
         events, availability blocks, days off and other pinned study around them (availFreeDay, as Today's Plan uses), within the
         day's study budget. "Add N Sessions to My Calendar" makes them Study tasks pinned at those times, in one step with Undo.
    - It never says how likely anything is: only the numbers above.
-   - Upgrade prompts (C): on the free plan, after the course's free use this month, the Pro sheet opens by itself on that course's
-     Grades tab (reason "goal"); and in the 14 days before a final exam (reason "finals"). Each at most once a day (settings.upPrompts,
-     synced), never over another sheet, never in a guest preview or Exam Mode, and not within 30 minutes of another Pro sheet.
+   - Upgrade prompts (C): nothing opens by itself. On the free plan, once the course's free use this month is spent, the button's
+     line on the Grades tab says so (and that finals are close, in the 14 days before a final exam); tapping it opens the Pro sheet
+     with the reason ("finals" then, else the course's own), which studyboard_upgrade_stats counts.
    The pure part is between FIXG-START and FIXG-END (tests/fix-grade.test.js). */
 (() => {
 /*FIXG-START*/
@@ -135,46 +135,14 @@ function fixable(gr){
   return gr.current < gr.g.goal - 0.05 || !!(m.goalShort && m.goalShort(gr));
 }
 
-/* Daily-limited upgrade prompts (C): the Pro sheet with a reason, so studyboard_upgrade_stats counts it */
-const UP_GAP = 30 * 60000;
-const upSeen = () => (state.settings && state.settings.upPrompts && typeof state.settings.upPrompts === "object" ? state.settings.upPrompts : {});
-function upAllowed(id){
-  const L = plan(); if (!L || !L.paywall() || !L.settled() || L.isPro()) return false;
-  if (typeof inPreview === "function" && inPreview()) return false;
-  // a browser driven by a test never gets it (it would cover what the test taps), unless the test asks for it
-  if (navigator.webdriver && !window.__SB_UPPROMPT_TEST) return false;
-  try { if (window.SBEXAM && SBEXAM.current && SBEXAM.current()) return false; } catch (e) {}
-  if (dlg.open || document.querySelector("dialog[open]")) return false;
-  if (upSeen()[id] === todayISO()) return false;
-  try { if (Date.now() - (Number(localStorage.getItem("studyboard:proShownAt")) || 0) < UP_GAP) return false; } catch (e) {}
-  return true;
-}
-function upShow(id, reason){
-  if (!upAllowed(id)) return false;
-  state.settings = Object.assign({}, state.settings, {upPrompts: Object.assign({}, upSeen(), {[id]: todayISO()})}); saveSettings();
-  plan().openSheet(reason);
-  return true;
-}
-const goalReason = c => `“${courseLabel(c)}” is under your goal. ${WHY} Unlimited, for every course, with Studyboard Pro.`;
+/* Upgrade prompts (C): never on their own. The Grades tab says, in the button's own line, when the free use is spent (and that
+   finals are close); the Pro sheet, with the reason, opens only when the student taps it. */
 const FINALS_REASON = "Finals week: Fix This Grade for all your courses, plus the Exam Day Forecast and Mock Exams for your finals, with Studyboard Pro.";
 // A final exam (an exam with "final" in its title) in the next 14 days
 function finalsSoon(){
   const today = todayISO(), end = addDays(today, 14);
   return tasksArr().some(t => t.type === "Exam" && !t.prepFor && t.status !== "done" && /\bfinal\b/i.test(t.title || "") && t.due && t.due >= today && t.due <= end);
 }
-let upT = 0;
-function upSoon(){
-  clearTimeout(upT);
-  upT = setTimeout(() => {
-    try {
-      // the course's Grades tab, under goal, its free use spent: on that tab only
-      const el = document.querySelector("[data-fix-cid][data-fix-up]"), c = el && courseOf(el.dataset.fixCid);
-      if (c && upShow("goal", goalReason(c))) return;
-      if (finalsSoon()) upShow("finals", FINALS_REASON);
-    } catch (e) { console.warn("fix-grade prompt", e); }
-  }, 1200);
-}
-hook("render", () => { if (locked()) upSoon(); });
 
 /* The button on the Grades tab */
 function btnHtml(gr){
@@ -182,7 +150,7 @@ function btnHtml(gr){
     if (!fixable(gr) || (typeof inPreview === "function" && inPreview())) return "";
     const cid = gr.c.id, lk = locked(), n = lk ? left(cid) : Infinity, again = lk && usedToday(cid), gone = lk && n <= 0 && !again;
     const tag = !lk ? (typeof tagPro === "function" && tagPro() ? ` ${PRO_BADGE}` : "") : gone ? ` ${PRO_BADGE}` : again ? "" : ` <span class="mini fx-free">1 free this month</span>`;
-    const sub = gone ? `Your free Fix This Grade for ${esc(courseLabel(gr.c))} this month is used. Pro has it for every course, any time.` : "See where the points went, and get study sessions that fit your week.";
+    const sub = gone ? `Your free Fix This Grade for ${esc(courseLabel(gr.c))} this month is used.${finalsSoon() ? " With finals close, Pro" : " Pro"} has it for every course, any time.` : "See where the points went, and get study sessions that fit your week.";
     return `<div class="fx-row" data-fix-cid="${esc(cid)}"${gone ? " data-fix-up" : ""}><button type="button" class="btn small fx-btn" data-act="fix-grade" data-id="${esc(cid)}">${ICON}<span>Fix This Grade</span>${tag}</button><span class="mini fx-sub">${sub}</span></div>`;
   } catch (e) { console.warn("fix-grade", e); return ""; }
 }
@@ -195,7 +163,7 @@ function open(cid){
   const c = courseOf(cid), m = M(); if (!c || !m) return;
   let free = false;
   if (locked() && !usedToday(cid)) {
-    if (!(left(cid) > 0)) { plan().runsGone("fix", WHY); return; }
+    if (!(left(cid) > 0)) { plan().runsGone("fix", finalsSoon() ? FINALS_REASON : WHY); return; }
     plan().useRun("fix", true, cid); markToday(cid); free = true;
   }
   sheet(cid, {free});
@@ -346,5 +314,5 @@ css.textContent = `
 `;
 document.head.appendChild(css);
 
-window.SBFIX = {btnHtml, open, fixable, data, FIXG, sessionTasks, finalsSoon, upAllowed, prompt: upSoon};
+window.SBFIX = {btnHtml, open, fixable, data, FIXG, sessionTasks, finalsSoon};
 })();
