@@ -2460,7 +2460,8 @@ dialog:has(.sheet.shop){width:min(960px,calc(100% - 24px))}
 .cs-demo{position:relative;aspect-ratio:5/3;margin:4px 8px 10px}
 .cs-demo .face{position:absolute;inset:0;padding:22px 12px 12px;backface-visibility:visible;-webkit-backface-visibility:visible}
 .cs-demo .face-text{font-size:1.05rem}
-.cs-demo.cs-polaroid .face{border-width:9px;border-bottom-width:30px}
+.cs-demo.cs-polaroid{aspect-ratio:5/4}
+.cs-demo.cs-polaroid .face{border-width:9px;border-bottom-width:30px;padding:20px 10px 8px}
 .cs-demo.cs-ticket .face{padding-left:34px;padding-right:34px}
 .cs-demo.cs-chalk .face{border-width:7px}
 .ns-demo{height:170px;display:grid;place-items:center;background-color:#C69C6D;background-image:radial-gradient(rgba(90,55,20,.25) 1px,transparent 1.4px);background-size:9px 9px;border-radius:10px;overflow:hidden}
@@ -12274,7 +12275,9 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .sheet.shop.sbh-on :is(.shop-tile,.shop-pack,.ui-col){padding:10px!important;border:1px solid var(--line)!important;border-radius:16px!important;background:var(--surface)!important;box-shadow:0 1px 2px rgba(14,42,86,.05)!important;transition:border-color var(--mo-2) var(--mo-ease),transform var(--mo-2) var(--mo-ease),box-shadow var(--mo-2) var(--mo-ease)}
 @media (hover:hover){.sheet.shop.sbh-on :is(.shop-tile,.ui-col):hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important;transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)!important}}
 .sheet.shop.sbh-on .shop-tile.on{border:2px solid var(--accent)!important;padding:9px!important}
-.sheet.shop.sbh-on .shop-tile > :is(.skin-prev,.cs-demo,.ns-demo):first-child,.sheet.shop.sbh-on .ui-col-prev{border-radius:11px;overflow:hidden}
+.sheet.shop.sbh-on .shop-tile > :is(.skin-prev,.ns-demo):first-child,.sheet.shop.sbh-on .ui-col-prev{border-radius:11px;overflow:hidden}
+/* a flashcard style sits straight on the tile in its own shape (round, ticket, polaroid…), its shadow included: nothing clips it to a box */
+.sheet.shop.sbh-on .shop-tile > .cs-demo:first-child{border-radius:0;overflow:visible}
 .sheet.shop.sbh-on .shop-tile .shop-name b,.sheet.shop.sbh-on .shop-pack .shop-name b{font:800 .95rem var(--display)}
 .sheet.shop.sbh-on .shop-tile p.mini{color:var(--muted);font-size:.78rem;line-height:1.35;margin:2px 0 8px}
 .sheet.shop.sbh-on :is(.shop-tile,.ui-col-act) .btn.small{width:100%;min-height:38px;border-radius:999px;font-weight:800}

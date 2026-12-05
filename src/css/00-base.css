@@ -2460,7 +2460,8 @@ dialog:has(.sheet.shop){width:min(960px,calc(100% - 24px))}
 .cs-demo{position:relative;aspect-ratio:5/3;margin:4px 8px 10px}
 .cs-demo .face{position:absolute;inset:0;padding:22px 12px 12px;backface-visibility:visible;-webkit-backface-visibility:visible}
 .cs-demo .face-text{font-size:1.05rem}
-.cs-demo.cs-polaroid .face{border-width:9px;border-bottom-width:30px}
+.cs-demo.cs-polaroid{aspect-ratio:5/4}
+.cs-demo.cs-polaroid .face{border-width:9px;border-bottom-width:30px;padding:20px 10px 8px}
 .cs-demo.cs-ticket .face{padding-left:34px;padding-right:34px}
 .cs-demo.cs-chalk .face{border-width:7px}
 .ns-demo{height:170px;display:grid;place-items:center;background-color:#C69C6D;background-image:radial-gradient(rgba(90,55,20,.25) 1px,transparent 1.4px);background-size:9px 9px;border-radius:10px;overflow:hidden}
