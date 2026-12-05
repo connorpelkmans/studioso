@@ -3509,8 +3509,8 @@ function sbWelcomeHtml(){
     <h3>Hi! I'm Mochi.<br>What are you studying?</h3>
     <p>Let's plan your semester. No account needed.</p>
     <ul>
-      <li>${ic('<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/>')}Add courses and deadlines in minutes</li>
-      <li>${ic('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>')}See exactly what to do next</li>
+      <li>${ic('<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/>')}Bring in deadlines from Canvas, Brightspace or Blackboard</li>
+      <li>${ic('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>')}See what to do tonight, and why</li>
       <li>${ic('<rect x="3" y="7" width="14" height="11" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v9"/>')}Flashcards and quizzes from your own notes</li>
     </ul>
     <button type="button" class="btn primary sb-welc-go sb-welc-skip" data-act="close">Plan My Semester</button>
@@ -102831,7 +102831,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
 
   const ABOUT = () => `
     <div class="about-top"><div class="about-name">Studyboard</div><div class="about-ver">Version ${VERSION}${DESK && DESK.version ? ` (desktop ${esc(String(DESK.version))})` : ""}</div></div>
-    <p>A calm student planner for courses, deadlines, study sessions and flashcards. It works without an account and without internet.</p>
+    <p>A student planner that turns your courses, deadlines and grades into a plan for tonight, then helps you study. It works without an account and without internet.</p>
     <p class="mini">© ${year()} Connor Pelkmans (Studyboard). All rights reserved.</p>
     <p class="mini">Build ${esc(typeof BUILD_ID === "string" ? BUILD_ID : "")}. Anonymous crash reports are ${window.SBERR && SBERR.enabled() ? "on" : "off"}; change this in Settings, Send Anonymous Crash Reports.</p>
     <h3>Learn More</h3>
