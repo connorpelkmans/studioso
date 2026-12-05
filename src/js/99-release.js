@@ -194,7 +194,7 @@
 
   const ABOUT = () => `
     <div class="about-top"><div class="about-name">Studyboard</div><div class="about-ver">Version ${VERSION}${DESK && DESK.version ? ` (desktop ${esc(String(DESK.version))})` : ""}</div></div>
-    <p>A calm student planner for courses, deadlines, study sessions and flashcards. It works without an account and without internet.</p>
+    <p>A student planner that turns your courses, deadlines and grades into a plan for tonight, then helps you study. It works without an account and without internet.</p>
     <p class="mini">© ${year()} Connor Pelkmans (Studyboard). All rights reserved.</p>
     <p class="mini">Build ${esc(typeof BUILD_ID === "string" ? BUILD_ID : "")}. Anonymous crash reports are ${window.SBERR && SBERR.enabled() ? "on" : "off"}; change this in Settings, Send Anonymous Crash Reports.</p>
     <h3>Learn More</h3>
