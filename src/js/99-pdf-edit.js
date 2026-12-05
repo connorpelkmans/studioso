@@ -2548,10 +2548,28 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     }
     repaint(); bar();
   }
+  // Free plan: the editor works on 3 PDFs, for good (PLAN.runsLeft("pdfedit"), per "ever"). One is counted on a PDF the first time
+  // it's edited, and that PDF stays editable (with Download and Turn In) from then on; after the third, Edit is Pro.
+  // "pro": no limit; "open": this PDF used one; "left": it hasn't, and some are left; "": none left
+  const PL = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+  function freeEdit(fid){
+    if (!P.locked()) return "pro";
+    const L = PL(); if (!L || !fid) return "";
+    try { if (L.runUsedOn && L.runUsedOn("pdfedit", fid)) return "open"; return L.runsLeft("pdfedit") > 0 ? "left" : ""; } catch (e) { return ""; }
+  }
+  const EDIT_WHY = "Editing PDFs is part of Studyboard Pro: retype text, fill and sign forms, add pages, and the rest of the PDF tools. Reading and highlighting are free.";
   hook("act", (act, el, id) => {
     if (!act.startsWith("pde-")) return false;
-    // free plan: reading and highlighting are free; editing a PDF is Pro (the reader doesn't draw Edit on free, this catches the rest)
-    if ((act === "pde-edit" || act === "pde-mode") && P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Editing PDFs is part of Studyboard Pro: retype text, fill and sign forms, add pages, and the rest of the PDF tools. Reading and highlighting are free."); return true; }
+    // free plan: reading and highlighting are free; editing is free on 3 PDFs (freeEdit), then Pro
+    if ((act === "pde-edit" || act === "pde-mode") && P.locked()) {
+      const r = R(), fid = act === "pde-edit" ? id : r && r.fid, fe = freeEdit(fid), L = PL();
+      if (!fe) { if (L) { if (L.runsGone) L.runsGone("pdfedit", EDIT_WHY); else L.openSheet(EDIT_WHY); } return true; }
+      if (fe === "left") {
+        L.useRun("pdfedit", false, fid);
+        const pg = r && r.fid === fid ? r.cur : 0;
+        if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); return true;
+      }
+    }
     if (act === "pde-edit") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id), 0); return true; }
     if (act === "pde-scan") { if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Scan to PDF is part of Studyboard Pro: photos of your pages, straightened into one PDF."); } else scanOpen(null); return true; }
     const S = session(); if (!S) return true;
@@ -3747,7 +3765,10 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       setTimeout(() => { const el = dlg.querySelector(".pde-e.editing"); if (el && el.scrollIntoView) el.scrollIntoView({block: "center", inline: "nearest", behavior: "smooth"}); }, 120);
     }).observe(document.documentElement, {attributes: true, attributeFilter: ["class"]}); }
   SBPDE = window.SBPDE = {
-    readerBtn: () => `<button type="button" class="btn small pde-mode" data-act="pde-mode" aria-pressed="false" id="pdeBtn">${ico(IC.edit)}Edit<b class="pdr-badge" hidden></b></button>`,
+    readerBtn: note => `<button type="button" class="btn small pde-mode" data-act="pde-mode" aria-pressed="false" id="pdeBtn">${ico(IC.edit)}Edit${note ? `<span class="mini pde-free">${esc(note)}</span>` : ""}<b class="pdr-badge" hidden></b></button>`,
+    // the free plan's 3 PDFs to edit (see freeEdit)
+    freeEdit,
+    freeLeft: () => { try { return PL() ? PL().runsLeft("pdfedit") : 0; } catch (e) { return 0; } },
     // how to draw a page: with fillable fields, the fields are typed into on the page, so the picture leaves them out
     async renderOpts(page){ const S = session(); if (!S || !window.pdfjsLib) return {}; const anns = await annsOf(page); return anns.length ? {annotationMode: window.pdfjsLib.AnnotationMode.ENABLE_FORMS} : {}; },
     // a page was drawn: keep its text positions, and draw the edits and fields on it
@@ -3782,6 +3803,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   const css = document.createElement("style");
   css.textContent = `
 .pde-mode{display:inline-flex;align-items:center;gap:6px}
+.pde-mode .pde-free{font-weight:700;color:var(--muted)}.pde-mode[aria-pressed="true"] .pde-free{display:none}
 .pde-mode[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
 .pde-mode[aria-pressed="true"] .pdr-badge{background:var(--surface);color:var(--accent)}
 .pde-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}

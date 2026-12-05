@@ -29939,17 +29939,21 @@ window.__sbPlanObj = () => PLAN;
      Back) use the student's own AI key, a few every two weeks; lecture is one recorded (or uploaded) lecture every two weeks;
      forecast is one exam's Exam Day Forecast a term. After the free weeks, the core tools for a course that's slipping keep a
      small allowance of their own: fix is Fix This Grade, once a month for each course (each: counted per course), and rubric
-     is Rubric Check, once a month in all (any paper). Writing Studio, presentations, picture
-     cards and the other extras have none. The counts are kept in settings, so they sync to the account's other devices like
+     is Rubric Check, once a month in all (any paper). A few more get a small taste: wbpic is Add a Picture on the whiteboard,
+     two pictures a term; print is Print and PDF, two in all (per "ever": they never come back); present is one presentation
+     run-through a term with the practice extras on (recording, Phone Remote, pace and filler words, coach feedback); link is Cards
+     From a Link, one a term; pdfedit is the PDF editor on 3 PDFs in all (per "ever"; each PDF that used one stays editable). Writing
+     Studio, picture cards and the other extras have none. The counts are kept in settings, so they sync to the account's other devices like
      the collection previews. A fortnight starts on a Monday (every other Monday from RUN_EPOCH, local time); a month is the
-     calendar month; a term is SBPRO.termRange(). Pro and the free weeks have no count. How many of each comes from
+     calendar month; a term is SBPRO.termRange(); "ever" never starts again. Pro and the free weeks have no count. How many of each comes from
      studyboard_config free_runs when the server sets it (cfg.freeRuns), else the n here.
      settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on, once per use]}} */
   const RUN_RULES = {quiz: {n: 1, per: 14}, teach: {n: 1, per: 14}, rubric: {n: 1, per: "month", how: "a month"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}, solve: {n: 2, per: 14}, mock: {n: 1, per: "term"},
-    fix: {n: 1, per: "month", each: true, how: "a month for each course"}};
-  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "plan", "plans"]};
+    fix: {n: 1, per: "month", each: true, how: "a month for each course"}, wbpic: {n: 2, per: "term"}, print: {n: 2, per: "ever", how: ""}, present: {n: 1, per: "term", more: "the extras on every run-through"},
+    link: {n: 1, per: "term"}, pdfedit: {n: 3, per: "ever", how: "", more: "editing on every PDF"}};
+  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "plan", "plans"], wbpic: ["Add a Picture", "picture", "pictures"], print: ["Print and PDF", "print", "prints"], present: ["Practice Extras", "run-through", "run-throughs"], link: ["Cards From a Link", "link", "links"], pdfedit: ["Edit PDF", "PDF", "PDFs"]};
   // how a count reads: "1 free Quiz Me session", "1 free recorded lecture"
-  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"]};
+  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"], wbpic: ["whiteboard picture", "whiteboard pictures"], print: ["print", "prints"], present: ["run-through with extras", "run-throughs with extras"], link: ["set of cards from a link", "sets of cards from a link"], pdfedit: ["PDF to edit", "PDFs to edit"]};
   const runWords = (kind, n) => (RUN_PHRASE[kind] || ["run", "runs"])[n === 1 ? 0 : 1];
   const RUN_EPOCH = "2026-01-05";   // a Monday
   // a kind's rule, with the server's count when it sets one
@@ -29964,6 +29968,7 @@ window.__sbPlanObj = () => PLAN;
   function runPeriod(kind){
     const rule = RUN_RULES[kind] || {per: 14};
     if (rule.per === "item") return {key: "i", ends: "", how: rule.how || "for each one"};
+    if (rule.per === "ever") return {key: "e", ends: "", how: rule.how || ""};
     if (rule.per === "term") {
       let r = null; try { r = window.SBPRO && SBPRO.termRange ? SBPRO.termRange() : null; } catch (e) { r = null; }
       return {key: "t:" + ((r && r.from) || "x"), ends: "", how: rule.how || "a term"};
@@ -29994,8 +29999,8 @@ window.__sbPlanObj = () => PLAN;
     if (perThing(rule)) { if (id == null || id === "") return rule.n; const k = String(id); return Math.max(0, rule.n - runRec(kind).ids.filter(x => x === k).length); }
     return Math.max(0, rule.n - runRec(kind).n);
   }
-  // when the next free run comes: "Mon, Dec 14", "next term", or "" for a free use per item (it doesn't come back)
-  function runsBack(kind){ const r = RUN_RULES[kind] || {}, p = runPeriod(kind); return p.ends ? new Date(p.ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : r.per === "item" ? "" : "next term"; }
+  // when the next free run comes: "Mon, Dec 14", "next term", or "" for a free use per item or for good ("ever": it doesn't come back)
+  function runsBack(kind){ const r = RUN_RULES[kind] || {}, p = runPeriod(kind); return p.ends ? new Date(p.ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : r.per === "item" || r.per === "ever" ? "" : "next term"; }
   // whether this period's free run of this kind was spent on this thing (e.g. the exam whose forecast it unlocked)
   const runUsedOn = (kind, id) => !!id && runRec(kind).ids.includes(String(id));
   // count one run (id: what it was used on); says how many are left once it's counted (quiet: the caller says it itself)
@@ -30005,8 +30010,8 @@ window.__sbPlanObj = () => PLAN;
     saveRun(kind, r);
     const left = runsLeft(kind, each ? id : undefined), name = RUN_NAMES[kind][0], back = runsBack(kind);
     if (quiet) return;
-    const used = each ? `That was your free ${runWords(kind, 1)} for ${rule.per === "item" ? "this paper" : "this course this month"}.` : `That was your free ${runWords(kind, 1)} for now.`;
-    const next = rule.per === "item" ? "" : ` The next one comes ${rule.per === "term" ? "next term" : "on " + back}.`;
+    const used = each ? `That was your free ${runWords(kind, 1)} for ${rule.per === "item" ? "this paper" : "this course this month"}.` : rule.per === "ever" ? `That was your last free ${runWords(kind, 1)}.` : `That was your free ${runWords(kind, 1)} for now.`;
+    const next = rule.per === "item" || rule.per === "ever" ? "" : ` The next one comes ${rule.per === "term" ? "next term" : "on " + back}.`;
     setTimeout(() => toast(left ? `${left} free ${runWords(kind, left)} left${back ? " until " + back : ""}` : used + next, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
   }
   // give one back (a recording thrown away in its first two minutes)
@@ -30017,14 +30022,14 @@ window.__sbPlanObj = () => PLAN;
     saveRun(kind, r);
   }
   // the free allowance, in words: "1 free Quiz Me session every two weeks", "1 free Rubric Check a month"
-  function runsRule(kind){ const r = ruleOf(kind); return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}` : ""; }
+  function runsRule(kind){ const r = ruleOf(kind); return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}`.trim() : ""; }
   // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
     const rule = RUN_RULES[kind] || {};
     const used = rule.per === "item" ? `You've used this paper's free ${runWords(kind, 1)} (the free plan has ${runsRule(kind)}).` : rule.each ? `You've used this month's free ${runWords(kind, 1)} for this course (the free plan has ${runsRule(kind)}).` : `You've used your ${runsRule(kind)}.`;
-    const next = rule.per === "item" ? "Get" : rule.each ? `The next one for this course comes on ${runsBack(kind)}, or get` : rule.per === "term" ? "The next one comes next term, or get" : `The next one comes on ${runsBack(kind)}, or get`;
+    const next = rule.per === "item" || rule.per === "ever" ? "Get" : rule.each ? `The next one for this course comes on ${runsBack(kind)}, or get` : rule.per === "term" ? "The next one comes next term, or get" : `The next one comes on ${runsBack(kind)}, or get`;
     reviewQuiet(3);
-    proSheet(`${used} ${next} unlimited ${runWords(kind, 2)} with Pro. ${why || ""}`.trim());
+    proSheet(`${used} ${next} ${rule.more || "unlimited " + runWords(kind, 2)} with Pro. ${why || ""}`.trim());
   }
   function redeemSheet(){
     if (!sbUser) { toast("Sign in first, then redeem your code."); if (typeof sbAsk === "function") sbAsk(); return; }
@@ -107328,11 +107333,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!isPdf(f) && !isOffice(f)) { fileSheet(f); return; }
     close();
     const rev = curRev(f), ofc = isOffice(f), PDE = ofc ? null : window.SBPDE;
+    // the free plan can edit 3 PDFs (SBPDE.freeEdit): "open" when this one used one (Edit and Download are drawn), "left" when it can
+    const edit = free && PDE && PDE.freeEdit ? PDE.freeEdit(fid) : "", lite = free && edit !== "open";
+    const freeNote = edit === "left" ? (n => `${n} free`)(PDE.freeLeft()) : "";
     R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: Math.max(1, page || lastPage(rev.assetId) || 1), side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free};
     // Word, PowerPoint and Excel files have no PDF tools, so Highlights and Download sit in the top row and the second row is left out
-    const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`, ofcTop = (ofc || free) && !view;
+    const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`, ofcTop = (ofc || lite) && !view;
     // on a phone the bottom row is the mode switch, its tools and Ask and Study, so Highlights joins Download in the top row
-    const hlTop = !view && !ofc && !free && !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
+    const hlTop = !view && !ofc && !lite && !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
     openSheet(`<div class="sheet pdr-sheet" data-mode="read"${view ? ` data-view="1"` : ""}${free ? ` data-free="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
       <div class="pdr-bar" role="toolbar" aria-label="Reader">
         <span class="pdr-nav"><button type="button" class="icon-btn" data-act="pdr-go" data-id="-1" aria-label="Previous page">${ico('<path d="M15 6l-6 6 6 6"/>')}</button>
@@ -107340,14 +107348,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
           <button type="button" class="icon-btn" data-act="pdr-go" data-id="1" aria-label="Next page">${ico('<path d="M9 6l6 6-6 6"/>')}</button></span>
         <span class="pdr-zoom" role="group" aria-label="Zoom"><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="-1" aria-label="Zoom out" title="Zoom Out (-)">${ico('<path d="M5 12h14"/>')}</button><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="1" aria-label="Zoom in" title="Zoom In (+)">${ico('<path d="M12 5v14M5 12h14"/>')}</button><button type="button" class="btn small pdr-fit" data-act="pdr-fit" id="pdrFit" aria-pressed="${R.fitMode === "page"}" title="Fit the whole page on screen">Fit<span class="pdr-fit-p"> Page</span></button></span>
         <span class="spacer"></span>
-        ${view ? "" : `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}Read</button><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="mark" aria-pressed="false">${ico('<path d="M5 19h6M14 4l6 6-8 8H8v-4z"/>')}Mark Up</button>${PDE && !free ? PDE.readerBtn() : ""}</span>`}
+        ${view ? "" : `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}Read</button><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="mark" aria-pressed="false">${ico('<path d="M5 19h6M14 4l6 6-8 8H8v-4z"/>')}Mark Up</button>${PDE && (!free || edit) ? PDE.readerBtn(freeNote) : ""}</span>`}
         <span class="spacer"></span>
-        ${view ? "" : `${PDE && PDE.readerAi && !free ? PDE.readerAi() : ""}<span class="pdr-out">${PDE && PDE.dlBtns && !free ? PDE.dlBtns() : ""}${ofcTop ? `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>${hlBtn}` : hlTop ? hlBtn : ""}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>`}
+        ${view ? "" : `${PDE && PDE.readerAi && !free ? PDE.readerAi() : ""}<span class="pdr-out">${PDE && PDE.dlBtns && !lite ? PDE.dlBtns() : ""}${ofcTop ? `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>${hlBtn}` : hlTop ? hlBtn : ""}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>`}
       </div>
       <div class="pdr-bar2" role="toolbar" aria-label="Tools">
-        <span class="pdr-g-read">${free ? `<span class="mini pdr-viewnote">Edit, Ask and Study, Turn In and cards from highlights come with Pro.</span><button type="button" class="btn small" data-act="pdr-pro">More With Pro ${PRO_BADGE}</button>` : PDE && PDE.readerTools ? PDE.readerTools() : ""}</span>
+        <span class="pdr-g-read">${free ? `<span class="mini pdr-viewnote">${edit === "open" ? "Ask and Study, Listen and cards from highlights come with Pro." : edit === "left" ? `Edit is free on ${PDE.freeLeft() === 1 ? "1 more PDF" : PDE.freeLeft() + " more PDFs"}. Ask and Study and cards from highlights come with Pro.` : "Edit, Ask and Study, Turn In and cards from highlights come with Pro."}</span><button type="button" class="btn small" data-act="pdr-pro">More With Pro ${PRO_BADGE}</button>` : PDE && PDE.readerTools ? PDE.readerTools() : ""}</span>
         <span class="pdr-g-mark"><span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span>
-        ${free ? "" : `<button type="button" class="icon-btn pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" aria-label="Add a comment" title="Add a Comment">${NOTE_ICO}</button>${window.SBINK ? SBINK.readerBtn() : ""}`}<span class="mini pdr-markhint">Select text, then pick a color to highlight it</span></span>
+        ${free ? "" : `<button type="button" class="icon-btn pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" aria-label="Add a comment" title="Add a Comment">${NOTE_ICO}</button>`}${window.SBINK ? SBINK.readerBtn() : ""}<span class="mini pdr-markhint">Select text, then pick a color to highlight it</span></span>
         <span class="spacer"></span>
         ${ofcTop || hlTop ? "" : hlBtn}
       </div>
@@ -114924,10 +114932,28 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     }
     repaint(); bar();
   }
+  // Free plan: the editor works on 3 PDFs, for good (PLAN.runsLeft("pdfedit"), per "ever"). One is counted on a PDF the first time
+  // it's edited, and that PDF stays editable (with Download and Turn In) from then on; after the third, Edit is Pro.
+  // "pro": no limit; "open": this PDF used one; "left": it hasn't, and some are left; "": none left
+  const PL = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+  function freeEdit(fid){
+    if (!P.locked()) return "pro";
+    const L = PL(); if (!L || !fid) return "";
+    try { if (L.runUsedOn && L.runUsedOn("pdfedit", fid)) return "open"; return L.runsLeft("pdfedit") > 0 ? "left" : ""; } catch (e) { return ""; }
+  }
+  const EDIT_WHY = "Editing PDFs is part of Studyboard Pro: retype text, fill and sign forms, add pages, and the rest of the PDF tools. Reading and highlighting are free.";
   hook("act", (act, el, id) => {
     if (!act.startsWith("pde-")) return false;
-    // free plan: reading and highlighting are free; editing a PDF is Pro (the reader doesn't draw Edit on free, this catches the rest)
-    if ((act === "pde-edit" || act === "pde-mode") && P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Editing PDFs is part of Studyboard Pro: retype text, fill and sign forms, add pages, and the rest of the PDF tools. Reading and highlighting are free."); return true; }
+    // free plan: reading and highlighting are free; editing is free on 3 PDFs (freeEdit), then Pro
+    if ((act === "pde-edit" || act === "pde-mode") && P.locked()) {
+      const r = R(), fid = act === "pde-edit" ? id : r && r.fid, fe = freeEdit(fid), L = PL();
+      if (!fe) { if (L) { if (L.runsGone) L.runsGone("pdfedit", EDIT_WHY); else L.openSheet(EDIT_WHY); } return true; }
+      if (fe === "left") {
+        L.useRun("pdfedit", false, fid);
+        const pg = r && r.fid === fid ? r.cur : 0;
+        if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); return true;
+      }
+    }
     if (act === "pde-edit") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id), 0); return true; }
     if (act === "pde-scan") { if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Scan to PDF is part of Studyboard Pro: photos of your pages, straightened into one PDF."); } else scanOpen(null); return true; }
     const S = session(); if (!S) return true;
@@ -116123,7 +116149,10 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       setTimeout(() => { const el = dlg.querySelector(".pde-e.editing"); if (el && el.scrollIntoView) el.scrollIntoView({block: "center", inline: "nearest", behavior: "smooth"}); }, 120);
     }).observe(document.documentElement, {attributes: true, attributeFilter: ["class"]}); }
   SBPDE = window.SBPDE = {
-    readerBtn: () => `<button type="button" class="btn small pde-mode" data-act="pde-mode" aria-pressed="false" id="pdeBtn">${ico(IC.edit)}Edit<b class="pdr-badge" hidden></b></button>`,
+    readerBtn: note => `<button type="button" class="btn small pde-mode" data-act="pde-mode" aria-pressed="false" id="pdeBtn">${ico(IC.edit)}Edit${note ? `<span class="mini pde-free">${esc(note)}</span>` : ""}<b class="pdr-badge" hidden></b></button>`,
+    // the free plan's 3 PDFs to edit (see freeEdit)
+    freeEdit,
+    freeLeft: () => { try { return PL() ? PL().runsLeft("pdfedit") : 0; } catch (e) { return 0; } },
     // how to draw a page: with fillable fields, the fields are typed into on the page, so the picture leaves them out
     async renderOpts(page){ const S = session(); if (!S || !window.pdfjsLib) return {}; const anns = await annsOf(page); return anns.length ? {annotationMode: window.pdfjsLib.AnnotationMode.ENABLE_FORMS} : {}; },
     // a page was drawn: keep its text positions, and draw the edits and fields on it
@@ -116158,6 +116187,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   const css = document.createElement("style");
   css.textContent = `
 .pde-mode{display:inline-flex;align-items:center;gap:6px}
+.pde-mode .pde-free{font-weight:700;color:var(--muted)}.pde-mode[aria-pressed="true"] .pde-free{display:none}
 .pde-mode[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
 .pde-mode[aria-pressed="true"] .pdr-badge{background:var(--surface);color:var(--accent)}
 .pde-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
@@ -136242,12 +136272,15 @@ const LINKCARDS = (() => {
   const P = typeof SBPRO !== "undefined" ? SBPRO : null;
   const locked = () => !!(P && P.locked());
   const WHY = "Cards From a Link is part of Studyboard Pro: paste a YouTube video or an article, and get draft flashcards and a summary note for the course.";
-  const proWhy = () => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(WHY); };
+  // the free plan gets one a term (PLAN.runsLeft("link")), counted when the cards are made
+  const left = () => { try { return PLAN.runsLeft("link"); } catch (e) { return 0; } };
+  const blocked = () => locked() && !(left() > 0);
+  const proWhy = () => { if (typeof PLAN === "undefined" || !PLAN) return; if (locked() && PLAN.runsGone) PLAN.runsGone("link", WHY); else PLAN.openSheet(WHY); };
 
   /* In the Create with AI sheet */
   function html(){
     if (inPreview()) return "";
-    return `<details id="aiLinkD" class="cl-link"><summary>Or From a YouTube Video or Web Page${locked() || tagPro() ? ` <i class="pro-badge">PRO</i>` : ""}</summary>
+    return `<details id="aiLinkD" class="cl-link"><summary>Or From a YouTube Video or Web Page${blocked() || (!locked() && tagPro()) ? ` <i class="pro-badge">PRO</i>` : locked() ? ` <span class="mini cl-free">1 free this term</span>` : ""}</summary>
       <div class="cl-in"><label class="f"><span class="lh">Link</span><input type="url" id="aiLink" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="https://www.youtube.com/watch?v=… or an article's address" data-noenter></label>
       <p class="mini cl-hint" id="aiLinkHint" aria-live="polite">Draft flashcards plus a summary note for the course, written in the AI's own words, with the source credited. For a YouTube video, you paste its transcript.</p>
       <div class="cl-yt" id="aiYtWay" hidden>
@@ -136286,7 +136319,7 @@ const LINKCARDS = (() => {
   // instead of the share becoming a task. Returns false when the share isn't just a video.
   function fromShare(s){
     const v = LINKCARDS.videoFromShare(s); if (!v) return false;
-    if (locked()) { proWhy(); return true; }
+    if (blocked()) { proWhy(); return true; }
     if (typeof aiStudySheet !== "function") return false;
     aiStudySheet(null, "cards");
     let n = 0;
@@ -136302,7 +136335,7 @@ const LINKCARDS = (() => {
   }
   const claims = root => { const i = (root || document).querySelector("#aiLink"); return !!(i && i.value.trim()); };
   document.addEventListener("toggle", e => {
-    const d = e.target; if (!d || d.id !== "aiLinkD" || !d.open || !locked()) return;
+    const d = e.target; if (!d || d.id !== "aiLinkD" || !d.open || !blocked()) return;
     d.open = false; proWhy();
   }, true);
   // A YouTube link: the student pastes the video's transcript, and their AI reads only that. Gemini no longer watches videos: Google's
@@ -136488,7 +136521,7 @@ const LINKCARDS = (() => {
     const say = (msg, btns) => { st.innerHTML = esc(msg) + (btns || ""); };
     const PASTE = ` <button type="button" class="btn small" data-cl="paste">Paste the Text Instead</button>`;
     if (!L.ok) { say(L.msg, L.why === "local" ? PASTE : ""); inp.focus(); return; }
-    if (locked()) { proWhy(); return; }
+    if (blocked()) { proWhy(); return; }
     let pasted = String(o.pasted || "").trim(); const prov = aiCfg().provider;
     if (pasted && L.kind !== "youtube") pasted = SBPAGE.cleanText(pasted);
     if (L.kind === "youtube" && ytPaste()) {
@@ -136528,6 +136561,8 @@ const LINKCARDS = (() => {
       if (d.archived) (r.notes = r.notes || []).unshift(`Made from the Internet Archive's copy of this page from ${aiArchDate(d.archived.date)}, because the site doesn't let apps read it. It may be a little out of date.`);
       try { aiRememberStyle(o.custom); } catch (e) {}
       job.busy = false;
+      // the free plan's one a term is spent once something was made (a failed link costs nothing)
+      if (locked() && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) PLAN.useRun("link", false, L.url);
       const show = ctx => o.keepKey ? sheetReady(o.keepKey, () => aiReviewSheet(r, ctx), aiReadyMsg(r)) : aiReviewSheet(r, ctx);
       show({deck: o.deck, courseId: o.courseId, style: o.style, styleName: o.styleName, sources: [title], mode: o.mode, keepKey: o.keepKey, withSave: deck => {
         const cid = deck.courseId || o.courseId || "";

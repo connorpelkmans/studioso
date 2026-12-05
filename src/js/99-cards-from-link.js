@@ -108,12 +108,15 @@ const LINKCARDS = (() => {
   const P = typeof SBPRO !== "undefined" ? SBPRO : null;
   const locked = () => !!(P && P.locked());
   const WHY = "Cards From a Link is part of Studyboard Pro: paste a YouTube video or an article, and get draft flashcards and a summary note for the course.";
-  const proWhy = () => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(WHY); };
+  // the free plan gets one a term (PLAN.runsLeft("link")), counted when the cards are made
+  const left = () => { try { return PLAN.runsLeft("link"); } catch (e) { return 0; } };
+  const blocked = () => locked() && !(left() > 0);
+  const proWhy = () => { if (typeof PLAN === "undefined" || !PLAN) return; if (locked() && PLAN.runsGone) PLAN.runsGone("link", WHY); else PLAN.openSheet(WHY); };
 
   /* In the Create with AI sheet */
   function html(){
     if (inPreview()) return "";
-    return `<details id="aiLinkD" class="cl-link"><summary>Or From a YouTube Video or Web Page${locked() || tagPro() ? ` <i class="pro-badge">PRO</i>` : ""}</summary>
+    return `<details id="aiLinkD" class="cl-link"><summary>Or From a YouTube Video or Web Page${blocked() || (!locked() && tagPro()) ? ` <i class="pro-badge">PRO</i>` : locked() ? ` <span class="mini cl-free">1 free this term</span>` : ""}</summary>
       <div class="cl-in"><label class="f"><span class="lh">Link</span><input type="url" id="aiLink" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="https://www.youtube.com/watch?v=… or an article's address" data-noenter></label>
       <p class="mini cl-hint" id="aiLinkHint" aria-live="polite">Draft flashcards plus a summary note for the course, written in the AI's own words, with the source credited. For a YouTube video, you paste its transcript.</p>
       <div class="cl-yt" id="aiYtWay" hidden>
@@ -152,7 +155,7 @@ const LINKCARDS = (() => {
   // instead of the share becoming a task. Returns false when the share isn't just a video.
   function fromShare(s){
     const v = LINKCARDS.videoFromShare(s); if (!v) return false;
-    if (locked()) { proWhy(); return true; }
+    if (blocked()) { proWhy(); return true; }
     if (typeof aiStudySheet !== "function") return false;
     aiStudySheet(null, "cards");
     let n = 0;
@@ -168,7 +171,7 @@ const LINKCARDS = (() => {
   }
   const claims = root => { const i = (root || document).querySelector("#aiLink"); return !!(i && i.value.trim()); };
   document.addEventListener("toggle", e => {
-    const d = e.target; if (!d || d.id !== "aiLinkD" || !d.open || !locked()) return;
+    const d = e.target; if (!d || d.id !== "aiLinkD" || !d.open || !blocked()) return;
     d.open = false; proWhy();
   }, true);
   // A YouTube link: the student pastes the video's transcript, and their AI reads only that. Gemini no longer watches videos: Google's
@@ -354,7 +357,7 @@ const LINKCARDS = (() => {
     const say = (msg, btns) => { st.innerHTML = esc(msg) + (btns || ""); };
     const PASTE = ` <button type="button" class="btn small" data-cl="paste">Paste the Text Instead</button>`;
     if (!L.ok) { say(L.msg, L.why === "local" ? PASTE : ""); inp.focus(); return; }
-    if (locked()) { proWhy(); return; }
+    if (blocked()) { proWhy(); return; }
     let pasted = String(o.pasted || "").trim(); const prov = aiCfg().provider;
     if (pasted && L.kind !== "youtube") pasted = SBPAGE.cleanText(pasted);
     if (L.kind === "youtube" && ytPaste()) {
@@ -394,6 +397,8 @@ const LINKCARDS = (() => {
       if (d.archived) (r.notes = r.notes || []).unshift(`Made from the Internet Archive's copy of this page from ${aiArchDate(d.archived.date)}, because the site doesn't let apps read it. It may be a little out of date.`);
       try { aiRememberStyle(o.custom); } catch (e) {}
       job.busy = false;
+      // the free plan's one a term is spent once something was made (a failed link costs nothing)
+      if (locked() && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) PLAN.useRun("link", false, L.url);
       const show = ctx => o.keepKey ? sheetReady(o.keepKey, () => aiReviewSheet(r, ctx), aiReadyMsg(r)) : aiReviewSheet(r, ctx);
       show({deck: o.deck, courseId: o.courseId, style: o.style, styleName: o.styleName, sources: [title], mode: o.mode, keepKey: o.keepKey, withSave: deck => {
         const cid = deck.courseId || o.courseId || "";

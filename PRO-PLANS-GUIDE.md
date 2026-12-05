@@ -29,6 +29,9 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
   | Mock Exam | 1 a term |
   | Record a Lecture (or Upload a Recording) | 1 lecture every two weeks, counted when recording starts; a recording thrown away in its first two minutes gives it back |
   | Exam Day Forecast | 1 exam a term, picked by the student (Use My Free Forecast Here); that exam's forecast stays open all term |
+  | Cards From a Link | 1 a term (`link`), counted when the cards are made; a link that fails costs nothing |
+  | Edit PDF | 3 PDFs in all, never reset (`pdfedit`, per `"ever"`). Counted on a PDF the first time Edit opens on it; that PDF stays editable (with Download and Turn In) for good. The reader's Edit button says how many are left |
+  | Smart Reminders | a two-week trial, once (not a count: `settings.smartTrial` keeps the day it started). Try Free for 2 Weeks in Reminders and Notifications; after that the row says the free two weeks are over |
 
   Two weeks start on every other Monday (from `RUN_EPOCH`, January 5, 2026); a month is the calendar month; a term is `SBPRO.termRange()`. Messages say when the next one comes ("until Mon, Dec 14"; "The next one for this course comes on Fri, Jan 1").
 

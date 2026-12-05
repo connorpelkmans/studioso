@@ -219,12 +219,19 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     ok(pc.errs.length === 0, "no console errors with Claude: " + pc.errs.join(" | "));
     await pc.context().close();
 
-    /* The free plan */
+    /* The free plan: one a term */
     const pf = await mkPage({free: true});
     await openCreate(pf);
-    ok(await pf.locator("#aiLinkD summary .pro-badge").count() === 1, "free: the link input shows it's Pro");
+    ok(await pf.locator("#aiLinkD summary .pro-badge").count() === 0 && /1 free this term/.test(await pf.locator("#aiLinkD summary").innerText()), "free: the link input says 1 free this term");
+    await useLink(pf, "www.khanacademy.org/science/biology/membranes/active-transport");
+    ok(await pf.evaluate(() => !window.__sbSync.dlg.querySelector(".plan-sheet")), "free: it opens (no Pro sheet)");
+    await pf.click("#aiGo"); await pf.waitForSelector("#arSave", {timeout: 15000});
+    ok(await pf.evaluate(() => window.__sbPlanObj().runsLeft("link")) === 0, "free: making cards uses the term's one");
+    await openCreate(pf);
+    ok(await pf.locator("#aiLinkD summary .pro-badge").count() === 1, "free: after that, the link input shows it's Pro");
+    const sent = pf.context().gem.length;
     await pf.click("#aiLinkD summary"); await pf.waitForTimeout(300);
-    ok(await pf.evaluate(() => !!window.__sbSync.dlg.querySelector(".plan-sheet")) && pf.context().gem.length === 0, "free: opening it shows the Pro sheet, and nothing is sent");
+    ok(await pf.evaluate(() => !!window.__sbSync.dlg.querySelector(".plan-sheet") && /used your 1 free set of cards from a link a term/.test(window.__sbSync.dlg.textContent)) && pf.context().gem.length === sent, "free: opening it shows the Pro sheet, and nothing is sent");
     ok(pf.errs.length === 0, "no console errors (free): " + pf.errs.join(" | "));
     await pf.context().close();
 

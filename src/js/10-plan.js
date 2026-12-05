@@ -321,17 +321,21 @@ window.__sbPlanObj = () => PLAN;
      Back) use the student's own AI key, a few every two weeks; lecture is one recorded (or uploaded) lecture every two weeks;
      forecast is one exam's Exam Day Forecast a term. After the free weeks, the core tools for a course that's slipping keep a
      small allowance of their own: fix is Fix This Grade, once a month for each course (each: counted per course), and rubric
-     is Rubric Check, once a month in all (any paper). Writing Studio, presentations, picture
-     cards and the other extras have none. The counts are kept in settings, so they sync to the account's other devices like
+     is Rubric Check, once a month in all (any paper). A few more get a small taste: wbpic is Add a Picture on the whiteboard,
+     two pictures a term; print is Print and PDF, two in all (per "ever": they never come back); present is one presentation
+     run-through a term with the practice extras on (recording, Phone Remote, pace and filler words, coach feedback); link is Cards
+     From a Link, one a term; pdfedit is the PDF editor on 3 PDFs in all (per "ever"; each PDF that used one stays editable). Writing
+     Studio, picture cards and the other extras have none. The counts are kept in settings, so they sync to the account's other devices like
      the collection previews. A fortnight starts on a Monday (every other Monday from RUN_EPOCH, local time); a month is the
-     calendar month; a term is SBPRO.termRange(). Pro and the free weeks have no count. How many of each comes from
+     calendar month; a term is SBPRO.termRange(); "ever" never starts again. Pro and the free weeks have no count. How many of each comes from
      studyboard_config free_runs when the server sets it (cfg.freeRuns), else the n here.
      settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on, once per use]}} */
   const RUN_RULES = {quiz: {n: 1, per: 14}, teach: {n: 1, per: 14}, rubric: {n: 1, per: "month", how: "a month"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}, solve: {n: 2, per: 14}, mock: {n: 1, per: "term"},
-    fix: {n: 1, per: "month", each: true, how: "a month for each course"}};
-  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "plan", "plans"]};
+    fix: {n: 1, per: "month", each: true, how: "a month for each course"}, wbpic: {n: 2, per: "term"}, print: {n: 2, per: "ever", how: ""}, present: {n: 1, per: "term", more: "the extras on every run-through"},
+    link: {n: 1, per: "term"}, pdfedit: {n: 3, per: "ever", how: "", more: "editing on every PDF"}};
+  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "plan", "plans"], wbpic: ["Add a Picture", "picture", "pictures"], print: ["Print and PDF", "print", "prints"], present: ["Practice Extras", "run-through", "run-throughs"], link: ["Cards From a Link", "link", "links"], pdfedit: ["Edit PDF", "PDF", "PDFs"]};
   // how a count reads: "1 free Quiz Me session", "1 free recorded lecture"
-  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"]};
+  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"], wbpic: ["whiteboard picture", "whiteboard pictures"], print: ["print", "prints"], present: ["run-through with extras", "run-throughs with extras"], link: ["set of cards from a link", "sets of cards from a link"], pdfedit: ["PDF to edit", "PDFs to edit"]};
   const runWords = (kind, n) => (RUN_PHRASE[kind] || ["run", "runs"])[n === 1 ? 0 : 1];
   const RUN_EPOCH = "2026-01-05";   // a Monday
   // a kind's rule, with the server's count when it sets one
@@ -346,6 +350,7 @@ window.__sbPlanObj = () => PLAN;
   function runPeriod(kind){
     const rule = RUN_RULES[kind] || {per: 14};
     if (rule.per === "item") return {key: "i", ends: "", how: rule.how || "for each one"};
+    if (rule.per === "ever") return {key: "e", ends: "", how: rule.how || ""};
     if (rule.per === "term") {
       let r = null; try { r = window.SBPRO && SBPRO.termRange ? SBPRO.termRange() : null; } catch (e) { r = null; }
       return {key: "t:" + ((r && r.from) || "x"), ends: "", how: rule.how || "a term"};
@@ -376,8 +381,8 @@ window.__sbPlanObj = () => PLAN;
     if (perThing(rule)) { if (id == null || id === "") return rule.n; const k = String(id); return Math.max(0, rule.n - runRec(kind).ids.filter(x => x === k).length); }
     return Math.max(0, rule.n - runRec(kind).n);
   }
-  // when the next free run comes: "Mon, Dec 14", "next term", or "" for a free use per item (it doesn't come back)
-  function runsBack(kind){ const r = RUN_RULES[kind] || {}, p = runPeriod(kind); return p.ends ? new Date(p.ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : r.per === "item" ? "" : "next term"; }
+  // when the next free run comes: "Mon, Dec 14", "next term", or "" for a free use per item or for good ("ever": it doesn't come back)
+  function runsBack(kind){ const r = RUN_RULES[kind] || {}, p = runPeriod(kind); return p.ends ? new Date(p.ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : r.per === "item" || r.per === "ever" ? "" : "next term"; }
   // whether this period's free run of this kind was spent on this thing (e.g. the exam whose forecast it unlocked)
   const runUsedOn = (kind, id) => !!id && runRec(kind).ids.includes(String(id));
   // count one run (id: what it was used on); says how many are left once it's counted (quiet: the caller says it itself)
@@ -387,8 +392,8 @@ window.__sbPlanObj = () => PLAN;
     saveRun(kind, r);
     const left = runsLeft(kind, each ? id : undefined), name = RUN_NAMES[kind][0], back = runsBack(kind);
     if (quiet) return;
-    const used = each ? `That was your free ${runWords(kind, 1)} for ${rule.per === "item" ? "this paper" : "this course this month"}.` : `That was your free ${runWords(kind, 1)} for now.`;
-    const next = rule.per === "item" ? "" : ` The next one comes ${rule.per === "term" ? "next term" : "on " + back}.`;
+    const used = each ? `That was your free ${runWords(kind, 1)} for ${rule.per === "item" ? "this paper" : "this course this month"}.` : rule.per === "ever" ? `That was your last free ${runWords(kind, 1)}.` : `That was your free ${runWords(kind, 1)} for now.`;
+    const next = rule.per === "item" || rule.per === "ever" ? "" : ` The next one comes ${rule.per === "term" ? "next term" : "on " + back}.`;
     setTimeout(() => toast(left ? `${left} free ${runWords(kind, left)} left${back ? " until " + back : ""}` : used + next, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
   }
   // give one back (a recording thrown away in its first two minutes)
@@ -399,14 +404,14 @@ window.__sbPlanObj = () => PLAN;
     saveRun(kind, r);
   }
   // the free allowance, in words: "1 free Quiz Me session every two weeks", "1 free Rubric Check a month"
-  function runsRule(kind){ const r = ruleOf(kind); return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}` : ""; }
+  function runsRule(kind){ const r = ruleOf(kind); return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}`.trim() : ""; }
   // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
     const rule = RUN_RULES[kind] || {};
     const used = rule.per === "item" ? `You've used this paper's free ${runWords(kind, 1)} (the free plan has ${runsRule(kind)}).` : rule.each ? `You've used this month's free ${runWords(kind, 1)} for this course (the free plan has ${runsRule(kind)}).` : `You've used your ${runsRule(kind)}.`;
-    const next = rule.per === "item" ? "Get" : rule.each ? `The next one for this course comes on ${runsBack(kind)}, or get` : rule.per === "term" ? "The next one comes next term, or get" : `The next one comes on ${runsBack(kind)}, or get`;
+    const next = rule.per === "item" || rule.per === "ever" ? "Get" : rule.each ? `The next one for this course comes on ${runsBack(kind)}, or get` : rule.per === "term" ? "The next one comes next term, or get" : `The next one comes on ${runsBack(kind)}, or get`;
     reviewQuiet(3);
-    proSheet(`${used} ${next} unlimited ${runWords(kind, 2)} with Pro. ${why || ""}`.trim());
+    proSheet(`${used} ${next} ${rule.more || "unlimited " + runWords(kind, 2)} with Pro. ${why || ""}`.trim());
   }
   function redeemSheet(){
     if (!sbUser) { toast("Sign in first, then redeem your code."); if (typeof sbAsk === "function") sbAsk(); return; }
