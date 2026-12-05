@@ -88568,6 +88568,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
      each, the open chat marked. On a phone or tablet it slides in from the right, from the Chat History button */
   const H_PLUS = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
   // two rounded bars, one above the other: opens the chats sidebar on phones and tablets
+  const H_TRASH = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>`;
   const H_MENU = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg>`;
   const H_FIND = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`;
   function histItems(){
@@ -88578,11 +88579,12 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function sideHtml(){
     const n = rd().length;
     return `<div class="cpt-side-bd" data-act="cpt-side-x" aria-hidden="true"></div><aside class="cpt-side${T.side ? " open" : ""}" id="cptSide" aria-label="Chat history"><div class="cpt-side-in">
-      <div class="cpt-side-top"><button type="button" class="cpt-side-new" data-act="cpt-new">${H_PLUS}<span>New Chat</span></button><button type="button" class="icon-btn sm cpt-side-x" data-act="cpt-side-x" aria-label="Close chat history">${CLOSE}</button></div>
+      <div class="cpt-side-hd"><b>${esc((info() || {}).name || "Companion")}</b><button type="button" class="cpt-side-x" data-act="cpt-side-x" aria-label="Close chats">${CLOSE}</button></div>
       ${n ? `<label class="cpt-side-find">${H_FIND}<input type="search" id="cptFind" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>` : ""}
+      <div class="cpt-side-top"><button type="button" class="cpt-side-new" data-act="cpt-new">${H_PLUS}<span>New Chat</span></button></div>
       <div class="cpt-side-h">Recents</div>
       <div class="cpt-side-list" id="cptSideList">${histItems()}</div>
-      ${n ? `<button type="button" class="link-btn cpt-side-clear" data-act="cpt-clear">Delete All Chats</button>` : ""}
+      ${n ? `<div class="cpt-side-ft"><button type="button" class="cpt-side-clear" data-act="cpt-clear">${H_TRASH}<span>Delete All Chats</span></button></div>` : ""}
     </div></aside>`;
   }
   function view(){
@@ -88769,32 +88771,39 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-err.cpt-banner .btn{justify-self:start}
 .cpt-main{display:grid;gap:10px;min-width:0}
 /* Chat history (sideHtml): on a computer, a column on the right as tall as the chat; on phones and tablets it slides in from the right */
-.cpt-side-in{display:flex;flex-direction:column;gap:4px;min-height:0}
+.cpt-side-in{display:flex;flex-direction:column;gap:2px;min-height:0}
+.cpt-side-hd{display:none}
 .cpt-side-top{display:flex;align-items:center;gap:6px}
-.cpt-side-new{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:42px;padding:6px 8px;border:0;border-radius:12px;background:none;color:var(--ink);font:700 .95rem var(--display);text-align:left;cursor:pointer}
+.cpt-side-new{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border:0;border-radius:12px;background:none;color:var(--ink);font:700 .95rem var(--display);text-align:left;cursor:pointer}
 .cpt-side-new svg{flex:none;width:28px;height:28px;padding:5px;border-radius:50%;background:var(--accent);color:var(--accent-ink,#fff)}
 @media (hover:hover){.cpt-side-new:hover{background:var(--soft)}}
-.cpt-side-find{display:flex;align-items:center;gap:8px;margin:2px 0 4px;padding:0 10px;min-height:38px;border:1px solid var(--line);border-radius:10px;color:var(--muted);background:color-mix(in srgb,var(--soft) 60%,transparent)}
-.cpt-side-find input{flex:1;min-width:0;border:0!important;background:none!important;box-shadow:none!important;padding:6px 0!important;min-height:0!important;color:var(--ink);font-size:.9rem;outline:none}
-.cpt-side-find:focus-within{border-color:var(--accent)}
-.cpt-side-h{padding:8px 10px 4px;font:700 .72rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cpt-side-new:active{background:var(--soft)}
+.cpt-side-find{display:flex;align-items:center;gap:10px;margin:2px 0 6px;padding:0 14px;min-height:42px;border:1px solid transparent;border-radius:999px;color:var(--muted);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.cpt-side-find input{flex:1;min-width:0;border:0!important;background:none!important;box-shadow:none!important;padding:6px 0!important;min-height:0!important;color:var(--ink);font-size:.92rem;outline:none}
+.cpt-side-find input::-webkit-search-cancel-button{display:none}
+.cpt-side-find:focus-within{border-color:color-mix(in srgb,var(--accent) 60%,transparent);background:var(--surface)}
+.cpt-side-h{padding:14px 10px 6px;font:600 .78rem var(--display);color:var(--muted)}
 .cpt-side-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .cpt-side-none{margin:0;padding:4px 10px}
-.cpt-hist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
-.cpt-h{position:relative;display:flex;align-items:center;border-radius:10px}
+.cpt-hist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.cpt-h{position:relative;display:flex;align-items:center;border-radius:12px}
 .cpt-h[hidden]{display:none}
 @media (hover:hover){.cpt-h:hover{background:var(--soft)}}
 .cpt-h:focus-within{background:var(--soft)}
-.cpt-h.on{background:color-mix(in srgb,var(--accent) 16%,transparent)}
-.cpt-hmain{flex:1;min-width:0;min-height:36px;padding:7px 10px;border:0;background:none;color:var(--ink);text-align:left;font-size:.9rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-.cpt-h.on .cpt-hmain{font-weight:700}
-.cpt-hdel{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;opacity:0;pointer-events:none}
+.cpt-h.on{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.cpt-hmain{flex:1;min-width:0;min-height:40px;padding:8px 10px;border:0;background:none;color:color-mix(in srgb,var(--ink) 86%,transparent);text-align:left;font-size:.93rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.cpt-h.on .cpt-hmain{color:var(--ink);font-weight:600}
+.cpt-hdel{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;opacity:0;pointer-events:none}
 .cpt-hdel svg{width:14px;height:14px}
 .cpt-hdel:hover{color:var(--late,#C62828);background:color-mix(in srgb,var(--late,#C62828) 10%,transparent)}
 .cpt-h:hover .cpt-hdel,.cpt-h:focus-within .cpt-hdel{opacity:1;pointer-events:auto}
-.cpt-h:hover .cpt-hmain,.cpt-h:focus-within .cpt-hmain{padding-right:38px}
-@media (hover:none){.cpt-hdel{opacity:.75;pointer-events:auto}.cpt-hmain{padding-right:38px}}
-.cpt-side-clear{align-self:flex-start;margin-top:4px;padding:6px 10px;font-size:.8rem;color:var(--muted)}
+.cpt-h:hover .cpt-hmain,.cpt-h:focus-within .cpt-hmain{padding-right:40px}
+/* on a touch screen only the open chat shows its delete button, so the list stays calm */
+@media (hover:none){.cpt-h.on .cpt-hdel{opacity:.7;pointer-events:auto}.cpt-h.on .cpt-hmain{padding-right:40px}}
+.cpt-side-ft{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
+.cpt-side-clear{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:6px 10px;border:0;border-radius:12px;background:none;color:var(--muted);font-size:.88rem;font-weight:600;text-align:left;cursor:pointer}
+.cpt-side-clear svg{flex:none;width:18px;height:18px}
+@media (hover:hover){.cpt-side-clear:hover{background:color-mix(in srgb,var(--late,#C62828) 8%,transparent);color:var(--late,#C62828)}}
 /* the chats button in the colour band, round, where Work in Progress shows on a computer */
 .cpt3-band .btn.cpt-menubtn{flex:none;width:38px;min-width:38px;height:38px;padding:0!important;display:grid;place-items:center;border-radius:50%;margin-right:auto}
 .cpt3-band .btn.cpt-menubtn svg{display:block}
@@ -88807,12 +88816,17 @@ You can also DO things in Studyboard, but only when the student asks or what the
 @media (max-width:979px){
   .cpt-main{display:contents}
   .cpt3-wip{display:none!important}
-  .cpt-side{position:fixed;top:0;left:0;bottom:0;z-index:1000;width:min(86vw,340px);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);background:linear-gradient(var(--surface),var(--surface)),var(--paper,var(--bg,#fff));background-color:var(--bg,#fff);border-right:1px solid var(--line);box-shadow:12px 0 40px rgba(0,0,0,.25);transform:translateX(-105%);visibility:hidden;transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s linear .3s}
+  .cpt-side{position:fixed;top:0;left:0;bottom:0;z-index:1000;width:min(84vw,330px);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 14px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);border-radius:0 22px 22px 0;background:linear-gradient(var(--surface),var(--surface)),var(--paper,var(--bg,#fff));background-color:var(--bg,#fff);border-right:1px solid var(--line);box-shadow:16px 0 48px rgba(0,0,0,.22);transform:translateX(-105%);visibility:hidden;transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s linear .3s}
   .cpt-side.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.32,.72,0,1)}
   .cpt-side-in{flex:1 1 auto}
-  .cpt-side-bd{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .3s ease}
+  .cpt-side-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 12px 10px}
+  .cpt-side-hd b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:800 1.35rem/1.2 var(--display);color:var(--ink)}
+  .cpt-side-x{flex:none;width:38px;height:38px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer}
+  .cpt-side-x:active{background:var(--soft)}
+  .cpt-side-x svg{width:20px;height:20px}
+  .cpt-side-bd{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .3s ease}
   .cpt-pane:has(.cpt-side.open) .cpt-side-bd{opacity:1;pointer-events:auto}
-  .cpt-hmain{min-height:44px}
+  .cpt-hmain{min-height:44px;font-size:.98rem}
 }
 @media (prefers-reduced-motion:reduce){.cpt-side,.cpt-side.open,.cpt-side-bd{transition:none}}
 .cpt-manage{display:grid;gap:10px}
