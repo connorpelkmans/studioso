@@ -9673,8 +9673,12 @@ const nuMeta = (c, extra) => `<span class="nu-meta">${c ? `<span class="tag nu-t
 const nuMoreBtn = () => `<button type="button" class="nu-more" data-act="nu-more" aria-expanded="${!!ui.nuMore}">Details${NU_CHEV}</button>`;
 // While the timer is on this very task, its button says so (and opens the timer) instead of offering to start another session
 function nuFocusBtn(t, mins, label, study){
-  if (pomo.taskId === t.id && (pomo.running || pomo.left > 0)) return `<button class="btn primary small nu-focusing" data-act="pomo-open">${TOMATO}${pomo.running ? (pomo.mode === "focus" ? "Focusing" : "On a Break") : "Paused"} · <span data-pomo-time>${fmtClock(pomoLeft())}</span></button>`;
-  return `<button class="btn primary small" data-act="pomo-task"${study ? ` data-study="1"` : ""} data-id="${esc(t.id)}" data-mins="${mins}">${TOMATO}${label}</button>`;
+  // (on a phone in a shorter form, "Focus 24:59", so it fits half the row)
+  if (pomo.taskId === t.id && (pomo.running || pomo.left > 0)) { const st = pomo.running ? (pomo.mode === "focus" ? ["Focusing", "Focus"] : ["On a Break", "Break"]) : ["Paused", "Paused"];
+    return `<button class="btn primary small nu-focusing" data-act="pomo-open">${TOMATO}<span class="nu-long">${st[0]} · </span><span class="nu-short">${st[1]} </span><span data-pomo-time>${fmtClock(pomoLeft())}</span></button>`; }
+  // on a phone the button shares its row, so "Start a 25m Focus" reads "25m Focus" there (CSS shows one of the two)
+  const lbl = /^Start a \d+m Focus$/.test(label) ? `<span class="nu-long">${label}</span><span class="nu-short">${mins}m Focus</span>` : label;
+  return `<button class="btn primary small" data-act="pomo-task"${study ? ` data-study="1"` : ""} data-id="${esc(t.id)}" data-mins="${mins}">${TOMATO}${lbl}</button>`;
 }
 // the timer started, stopped or changed task: redraw Do This Next if it shows a focus button
 // (only when the button would change: which task the timer is on, and whether it's on at all; not at boot)

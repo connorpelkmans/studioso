@@ -273,9 +273,10 @@
   #view .nu-acts,#dlg .cls-acts,#view .gn-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   :is(#view .nu-acts,#dlg .cls-acts,#view .gn-acts) > .btn{width:100%;min-width:0;margin:0;justify-content:center;white-space:nowrap}
   :is(#view .nu-acts,#dlg .cls-acts) > .btn:first-child:nth-last-child(odd){grid-column:1/-1}
-  /* Do This Next: the focus button always takes the full row ("Start a 25m Focus" doesn't fit half a phone), and a button left alone after it does too */
-  #view .nu-acts > .btn.primary:first-child{grid-column:1/-1}
-  #view .nu-acts > .btn.primary:first-child ~ .btn:last-child:nth-child(even){grid-column:1/-1}
+  /* Do This Next: two to a row (four buttons make two rows, not three). The focus button says "25m Focus" here so it fits half
+     the row; with an odd number of buttons it takes the first row on its own (the rule above) */
+  #view .nu-acts .nu-long{display:none}
+  #view .nu-acts > .btn{padding-inline:10px!important}
   #view .gn-acts > :nth-child(3){grid-column:1/-1;justify-self:center;min-height:44px}
   #view .gr-headrow{flex-wrap:wrap;row-gap:10px}
   #view .gr-headrow > h3{flex:1 0 100%}
@@ -296,6 +297,11 @@
   #dlg .sheet-foot.tf-foot > .btn.focus-btn{order:3}
   #dlg .sheet-foot.tf-foot > .btn.primary,#dlg .sheet-foot.tf-foot > [data-submit]{order:4}
   #dlg .sheet-foot.tf-foot > .btn:not(.danger):not(.focus-btn):not(.primary):not([data-submit]):not([data-act="close"]){order:0;flex-basis:100%}
+}
+/* a very narrow phone: a little smaller, so "Enough for Today" still fits half the row */
+@media (max-width:359px){
+  #view .nu-acts > .btn{padding-inline:5px!important;font-size:.76rem!important}
+  #view .nu-acts svg{margin-right:2px}
 }
 
 /* Desktop: a task's sheet footer like every other sheet: tools on the left, Mark Done and Edit on the right, one row */

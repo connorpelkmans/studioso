@@ -1974,6 +1974,8 @@ li.task .pp-row-btn:last-child{margin-right:12px}
 .nu-acts{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .nu-acts svg{width:16px;height:16px;margin-right:4px;vertical-align:-3px}
 .nu-acts .btn.primary svg{color:var(--tomato);filter:drop-shadow(0 0 1px #fff)}
+.nu-acts .nu-short{display:none}
+@media (max-width:480px){#view .nu-acts .nu-short{display:inline}}
 /* the rest of today */
 .plan-sub{margin:16px 0 0;font:700 .72rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .plan .plan-list{list-style:none;margin:4px 0 0;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible}
