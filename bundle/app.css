@@ -8454,6 +8454,14 @@ h2.sec.c2-bh{align-items:center}
 /* Companion ring a little smaller so the companion fills it */
 .cpt3-ring{width:116px!important;height:116px!important;margin-top:-58px!important}
 .cpt3-ring .cpt-face{width:98px!important;height:98px!important}
+/* Wider than a phone: the header kept short so more of the chat shows (the ring and the companion stay their size: the ring sits
+   higher in a shorter band, and the name, its line and the tabs sit closer) */
+@media (min-width:640px){
+  .cpt3-band{height:70px}
+  .cpt-head.cpt3{gap:2px;padding-bottom:8px}
+  .cpt3-ring{margin-top:-52px!important}
+  .cpt3-tabs{margin-top:2px}
+}
 /* Change Companion */
 .cp-oth-d{border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--surface)}
 .cp-oth-d > summary{cursor:pointer;min-height:46px;display:flex;align-items:center;font:700 .95rem var(--display)}
@@ -8884,9 +8892,9 @@ nav.tabs svg :is(path,rect,circle,line,polyline,polygon,ellipse){vector-effect:n
   :root[data-theme="light"] :is(.nu-chip.late,.g2-pill.late,.tl-dl em){color:color-mix(in srgb,var(--late) 80%,#000)!important}
 }
 /* Companion chat */
-.cpt-log{max-height:max(240px,calc(100dvh - 456px))!important}
+.cpt-log{max-height:max(240px,calc(100dvh - 414px))!important}
 .cpt-form{position:sticky;bottom:12px;z-index:3;padding:6px;margin-inline:0;border-radius:18px;background:color-mix(in srgb,var(--paper,var(--bg)) 86%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-@media (max-width:979px){.cpt-log{max-height:max(220px,calc(100dvh - 520px))!important}.cpt-form{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:979px){.cpt-log{max-height:max(220px,calc(100dvh - 478px))!important}.cpt-form{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
 .fc-arch-btn{display:inline-flex;align-items:center;gap:6px}
 /* Review, Quizzes */
 .qz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:12px}
@@ -9314,16 +9322,18 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
   .ph-menu .btn{justify-content:flex-start;width:100%;min-height:44px;border:0;box-shadow:none;background:transparent;border-radius:10px;text-align:start}
   .ph-menu .btn:hover,.ph-menu .btn:focus-visible{background:var(--soft)}
   /* Companion page */
-  .cpt-head.cpt3{padding-bottom:10px}
+  .cpt-head.cpt3{padding-bottom:6px;gap:2px}
   /* as tall as the Change button plus the same gap above and below it */
   .cpt3-band{height:auto!important;min-height:0!important;padding-block:12px!important}
   .cpt3-band .cpt3-acts .btn{min-height:34px;padding:4px 14px;font-size:.86rem}
-  .cpt3-ring{width:96px!important;height:96px!important;margin-top:-50px!important}
+  .cpt3-ring{width:96px!important;height:96px!important;margin-top:-62px!important}
   .cpt3-ring .cpt-face{width:82px!important;height:82px!important}
-  .cpt-id{margin-top:4px!important}
+  .cpt-id{margin-top:0!important}
   .cpt-id h2{font-size:1.35rem!important;line-height:1.15!important;margin:0!important}
   .cpt-id .cpt-bio{font-size:.82rem!important;line-height:1.3!important;margin:2px 12px 0!important}
-  .cpt3-tabs{margin-top:8px!important;gap:4px!important}
+  .cpt3-tabs{margin-top:4px!important;gap:4px!important}
+  /* the chat history button, level with Chat / Wardrobe and clear of the line above */
+  .cpt-head .cpt-histbtn{width:40px;height:40px;bottom:3px}
   .cpt3-tabs button{min-height:34px!important;padding:4px 14px!important;font-size:.9rem!important}
   .cpt-pane{gap:8px!important}
   .cpt-gate{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:10px;padding:10px 12px!important}
