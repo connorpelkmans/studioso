@@ -4,8 +4,8 @@
    here and handed to the reminders list (60-reminders.js, gather() → RM_CORE.compute input "smart"), so it goes out the same ways
    as every other reminder: in the app, the desktop app and the push queue. At most one per task per day and two a day in all,
    never in quiet hours, never on a task you've already worked on today.
-   Free trial: on the free plan they can be tried once, for two weeks from the day Try Free is tapped (settings.smartTrial, the
-   ISO day it started, so it follows the account). After that they're Pro again, and the row says the trial is over. */
+   Free trial: on the free plan they can be tried once, for two weeks from the day Try Free is tapped. The server keeps when it
+   started (the free run "smart", supabase-free-runs.sql), so it follows the account and can't be started again. After that they're Pro again, and the row says the trial is over. */
 var SBSMART = null;
 /*@@SMR-CORE*/
 // The pure part: no DOM and no app state (tests/smart-remind.test.js extracts this block)
@@ -133,14 +133,22 @@ const SMR_CORE = (() => {
   const LS_SENT = "studyboard:smartSent";
   // the two-week trial (see the top of this module)
   const TRIAL_DAYS = 14;
-  const trialStart = () => { const s = state.settings && state.settings.smartTrial; return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ""; };
+  // the day it started: from the server (PLAN.runSince("smart"), when the trial was taken there), never the device; tests keep it in settings
+  const PL = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+  const trialStart = () => {
+    const L = PL();
+    if (L && L.runsKnown && L.runsKnown()) { const t = L.runSince("smart"); if (!t) return ""; const d = new Date(t), p2 = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; }
+    if (sbUser || (!window.__SB_TEST && STORE.enforcedByApp)) return "";   // tests only (a test build, signed out)
+    const s = state.settings && state.settings.smartTrial; return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
+  };
   const trialEnds = () => trialStart() ? addDays(trialStart(), TRIAL_DAYS) : "";
   const inTrial = () => !!trialStart() && todayISO() < trialEnds();
   const paywalled = () => !!(SBPRO && SBPRO.locked());
   const locked = () => paywalled() && !inTrial();
   const endsWords = () => { const e = trialEnds(); return e ? parse(addDays(e, -1)).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : ""; };
-  function startTrial(){
+  async function startTrial(){
     if (!paywalled() || trialStart()) return false;
+    const L = PL(); if (!L || !(await L.takeRun("smart", null, {quiet: true, why: "Smart Reminders: a nudge at the start of your free time when a task needs most of the time you have left."}))) return false;
     state.settings = Object.assign({}, state.settings, {smartTrial: todayISO(), reminders: Object.assign({}, (state.settings && state.settings.reminders) || {}, {smart: true})});
     saveSettings();
     toast(`Smart Reminders are on, free until ${endsWords()}`);
@@ -203,5 +211,5 @@ const SMR_CORE = (() => {
     return true;
   });
   if (SBPRO) SBPRO.addFeature({id: "smartremind", name: "Smart Reminders", where: "In Settings, Reminders and Notifications: nudges timed to your free time", act: "rm-open", icon: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M12 2v1"/>'});
-  SBSMART = {list, seen, action, row, startTrial, inTrial, core: SMR_CORE};
+  SBSMART = window.SBSMART = {list, seen, action, row, startTrial, inTrial, core: SMR_CORE};
 })();

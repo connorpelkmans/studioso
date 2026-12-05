@@ -149,6 +149,9 @@ function open(o){
     const go = $("#slvGo"), typed = ($("#slvText").value || "").trim();
     if (!S.srcs.length && typed.length < 8) { fail("Add a photo of the question, or type it."); return; }
     if (S.srcs.reduce((s, x) => s + aiSourceBytes(x), 0) > AI_LIMIT_BYTES) { fail("That photo is too big to send. Try a smaller one."); return; }
+    // the free plan's free problem is taken on the server before the AI starts; a failed one is given back
+    let took = false;
+    if (locked()) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("solve", null, {quiet: true}); S.busy = false; if (!ok) return; took = true; }
     phoneStop(); go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${S.srcs.length ? "Reading the question…" : "Working it through…"}`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -158,11 +161,11 @@ function open(o){
       S.busy = false; if (S.dropped) return;
       if (!SOLVE.ok(R)) throw aiErr("empty", R.note || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
       S.result = R; S.typed = typed; S.shown = oneAtATime() ? 1 : R.steps.length;
-      if (locked() && PLAN.useRun) PLAN.useRun("solve", true);
       try { if (window.SBGS) SBGS.mark("p_solve"); } catch (e) {}
       try { if (window.SBMOMENT) SBMOMENT.used("solve"); } catch (e) {}
       draw(); sheetReady(KK, null, "Your worked solution is ready");
     } catch (e) {
+      if (took) PLAN.refundRun("solve");
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept(KK)) toast("Couldn't solve that one. Open Solve a Problem again to see why.", null, {label: "Open", fn: () => sheetResume(KK)}, {error: true});

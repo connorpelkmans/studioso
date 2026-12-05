@@ -266,6 +266,9 @@ async function run(id){
   if (locked() && left(id) <= 0) { PLAN.runsGone("rubric"); return; }
   if (!R.rubric.trim()) { R.err = "Add the rubric first: paste it, or choose the file."; draw(); return; }
   if (R.draft.trim().split(/\s+/).length < 30) { R.err = R.draft.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or pick a file." : "Add your draft first: paste it, upload it or pick a file."; draw(); return; }
+  // the free plan's free check is taken on the server before the AI starts; a failed one is given back
+  let took = false;
+  if (locked()) { R.busy = true; const ok = await PLAN.takeRun("rubric", id); R.busy = false; if (!ok) { draw(); return; } took = true; }
   const cr = crits(), draft = RBC.clip(R.draft, 60000), c = courseOf(t.courseId);
   const ac = typeof AbortController === "function" ? new AbortController() : null;
   R.ac = ac; R.busy = true; R.err = ""; draw();
@@ -276,8 +279,8 @@ async function run(id){
     const out = RBC.parse(res && res.data, cr, draft.text);
     if (!out) throw Object.assign(new Error("The AI's answer didn't make sense. Try again."), {code: "bad"});
     Object.assign(R, {res: out, cut: draft, view: "result", saved: 0});
-    if (locked() && PLAN.useRun) PLAN.useRun("rubric", false, id);
   } catch (e) {
+    if (took) PLAN.refundRun("rubric");
     if ((ac && ac.signal.aborted) || (e && e.code === "cancelled")) return;
     R.err = (e && e.message) || "Couldn't check your draft right now. Try again.";
     if (e && e.code === "nokey") R.view = "nokey";

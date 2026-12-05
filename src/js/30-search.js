@@ -1334,7 +1334,10 @@ Return JSON only.`;
     if (!T) return;
     if (proLocked() && quizLeft() <= 0) { close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("quiz", "Quiz Me asks one question at a time from your material, checked and explained."); return; }
     if (!aiReady()) { close(); aiSetupSheet(true); return; }
-    const tu = S.tutor = {ti: turnIx(T), state: "loading", qs: [], i: 0, ans: []}; draw();
+    // the free plan's free session is taken on the server before the AI starts (said on the Finished screen); a failed one is given back
+    let took = false;
+    if (proLocked()) { if (typeof PLAN === "undefined" || !PLAN || !(await PLAN.takeRun("quiz", null, {quiet: true, why: "Quiz Me asks one question at a time from your material, checked and explained."}))) { close(); return; } took = true; }
+    const tu = S.tutor = {ti: turnIx(T), state: "loading", qs: [], i: 0, ans: [], free: took}; draw();
     const c = courseOf(studyCid(T)), text = studyText(T);
     try {
       const r = await aiMakeStudySet({sources: [textSource(T, text)], style: TUTOR_STYLE, difficulty: "mixed", cards: false, quiz: true, quizCount: "5", courseName: c ? c.name : ""});
@@ -1343,8 +1346,7 @@ Return JSON only.`;
       if (!qs.length) throw aiErr("empty", "Couldn't write questions from this material. Try asking about something your notes cover in more detail.");
       Object.assign(tu, {state: "ready", qs});
       try { if (window.SBGS) SBGS.mark("p_quiz"); } catch(e) {}
-      if (proLocked() && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("quiz", true); tu.free = true; } // counted now, said on the Finished screen: a toast here would land on question 1
-    } catch(e) { if (S.tutor !== tu) return; Object.assign(tu, {state: "error", err: e.message || "Couldn't write questions right now. Try again."}); }
+    } catch(e) { if (took) PLAN.refundRun("quiz"); if (S.tutor !== tu) return; Object.assign(tu, {state: "error", err: e.message || "Couldn't write questions right now. Try again."}); }
     draw();
   }
   async function tutorAnswer(given){

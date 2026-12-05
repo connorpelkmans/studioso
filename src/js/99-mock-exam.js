@@ -171,6 +171,9 @@ function open(exId){
     if (locked() && left() <= 0) { sheetDrop("mock"); if (dlg.open) dlg.close(); PLAN.runsGone("mock", WHY); return; }
     const go = $("#mkGo"), minutes = Math.round(Number($("#mkMin").value));
     if (!(minutes >= 5 && minutes <= 300)) { fail("Set the time allowed, from 5 to 300 minutes."); return; }
+    // the free plan's free mock is taken on the server before the AI starts; a failed one is given back
+    let took = false;
+    if (locked()) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("mock", exId, {quiet: true, why: WHY}); S.busy = false; if (!ok) return; took = true; }
     go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your material…`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -196,11 +199,11 @@ function open(exId){
       const qz = {id: uid(), title: uniqueQuizTitle(`Mock Exam: ${ex.title}`.slice(0, 110)), style: fmtLine || "", created: Date.now(), sources: ["Your exam's linked material"].concat(S.past ? [S.past.name] : S.style ? [S.style.name] : []), questions: qs, results: [], kind: "mock", mock: {examId: exId, minutes}};
       d.aiQuizzes = (d.aiQuizzes || []).concat(qz); d.updated = Date.now();
       applyChanges([{kind: "deck", id: d.id, after: d}], null);
-      if (locked() && PLAN.useRun) PLAN.useRun("mock", true, exId);
       try { if (window.SBMOMENT) SBMOMENT.used("mock"); } catch (e) {}
       sheetDrop("mock");
       ready({exId, deckId: d.id, quizId: qz.id, qs, minutes, short: qs.length < S.n ? S.n : 0, unread: mat.unread, whole: mat.whole});
     } catch (e) {
+      if (took) PLAN.refundRun("mock");
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept("mock")) toast("Couldn't write your mock exam. Open it again to see why.", null, {label: "Open", fn: () => sheetResume("mock")}, {error: true});

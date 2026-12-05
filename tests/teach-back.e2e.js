@@ -180,7 +180,7 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       const {ctx, page} = await F.mk(browser, 390, 844, {ai: true, free: true});
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
       ok(/1 free until /.test(await page.locator('#ppBody [data-act="tb-open"]').first().textContent()), "free: Teach It Back says how many free checks are left, and until when");
-      await page.evaluate(() => { StudyboardPlan.useRun("teach", true); });
+      await page.evaluate(async () => { await StudyboardPlan.takeRun("teach", null, {quiet: true}); });
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
       ok(await page.locator('#ppBody [data-act="tb-open"] .pro-badge').count() === 4, "free: with the free checks used, each Teach It Back (3 topics and the teach-back session) shows a PRO badge");
       await page.click('#ppBody .pp-covs [data-act="tb-open"][data-topic="t1"]'); await page.waitForTimeout(600);

@@ -159,12 +159,14 @@ function btnHtml(gr){
 const K_DAY = "studyboard:fixDay";
 const usedToday = cid => { try { const o = JSON.parse(localStorage.getItem(K_DAY) || "{}") || {}; return o[cid] === todayISO(); } catch (e) { return false; } };
 const markToday = cid => { try { const o = JSON.parse(localStorage.getItem(K_DAY) || "{}") || {}; o[cid] = todayISO(); Object.keys(o).forEach(k => { if (o[k] !== todayISO()) delete o[k]; }); localStorage.setItem(K_DAY, JSON.stringify(o)); } catch (e) {} };
-function open(cid){
+// The server keeps the count (PLAN.takeRun): a course that used its free one this month opens again for free all month
+async function open(cid){
   const c = courseOf(cid), m = M(); if (!c || !m) return;
   let free = false;
-  if (locked() && !usedToday(cid)) {
-    if (!(left(cid) > 0)) { plan().runsGone("fix", finalsSoon() ? FINALS_REASON : WHY); return; }
-    plan().useRun("fix", true, cid); markToday(cid); free = true;
+  if (locked()) {
+    if (!(left(cid) > 0) && !usedToday(cid) && !(plan().runUsedOn && plan().runUsedOn("fix", cid))) { plan().runsGone("fix", finalsSoon() ? FINALS_REASON : WHY); return; }
+    if (!(await plan().takeRun("fix", cid, {quiet: true, why: finalsSoon() ? FINALS_REASON : WHY}))) return;
+    markToday(cid); free = true;
   }
   sheet(cid, {free});
 }

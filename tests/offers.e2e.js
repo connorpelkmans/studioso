@@ -34,7 +34,7 @@ const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStud
       ok(!(await card(page)), "once used, the card is gone");
 
       // the free sessions used up, the exam more than 3 days away: the follow-up, with the quarterly plan picked
-      await page.evaluate(() => { StudyboardPlan.useRun("quiz", true); StudyboardPlan.useRun("quiz", true); }); await redraw(page); await page.waitForTimeout(200);
+      await page.evaluate(async () => { await StudyboardPlan.takeRun("quiz", null, {quiet: true}); }); await redraw(page); await page.waitForTimeout(200);
       const f = await card(page);
       ok(f && f.kind === "fu" && /Pro through the end of term/.test(f.text), "free runs used up: the follow-up card: " + (f && f.text));
       await openNotices(page); await page.waitForTimeout(150); await page.click('.offer-card [data-act="offer-go"]'); await page.waitForSelector("dialog[open] .plan-sheet");

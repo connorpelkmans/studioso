@@ -313,8 +313,12 @@ const PHOTO_SCHEMA = {type: "OBJECT", properties: {
 // A phone or tablet (a touch screen as the main pointer)
 const phoneLike = () => { try { return window.matchMedia("(pointer:coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ""); } catch (e) { return false; } };
 // Tapping outside the sheet sets it aside with its photos (and a note being read, or read and not saved) until Save or Cancel
+// The free plan has 3 a month (PLAN.takeRun("photo"), counted on the server when the photos are sent)
+const PN_WHY = "Photo to Note turns photos of the whiteboard, slides and handwritten notes into typed notes, with any dates as tasks.";
+const pnLocked = () => !!(window.SBPRO && SBPRO.locked()) && typeof PLAN !== "undefined" && !!PLAN;
 function photoNoteSheet(file){
   if (!aiReady()) { aiSetupSheet(true, {feature: "Photo to Note"}); return; }
+  if (pnLocked() && !(PLAN.runsLeft("photo") > 0)) { PLAN.runsGone("photo", PN_WHY); return; }
   const KK = "photo-note";
   if (file) sheetDrop(KK); else if (sheetResume(KK)) return;
   const S = {srcs: [], files: [], urls: [], result: null, busy: false, ac: null, dropped: false, phone: null};
@@ -324,7 +328,7 @@ function photoNoteSheet(file){
   const IMG_IC = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg>`;
   openSheet(`<form class="sheet ai-sheet">${head("Photo to Note")}
     <div class="sheet-body pnote-intake" id="pnBody">
-      <p class="mini" style="margin:0">Take or choose photos of the whiteboard, a slide, or handwritten notes. They become clean, typed notes on your board, and dates written in them can be added as tasks.${qr ? " Photos from your phone come here locked, through Studyboard's relay." : ""}</p>
+      <p class="mini" style="margin:0">Take or choose photos of the whiteboard, a slide, or handwritten notes. They become clean, typed notes on your board, and dates written in them can be added as tasks.${pnLocked() ? (n => ` <b>${n} free ${n === 1 ? "note" : "notes"} left this month.</b>`)(PLAN.runsLeft("photo")) : ""}${qr ? " Photos from your phone come here locked, through Studyboard's relay." : ""}</p>
       <div class="row-actions pnote-acts">${qr ? `<button type="button" class="btn primary" id="pnPhone" aria-pressed="false">${CAM_IC}Take Photos</button>` : cam ? `<button type="button" class="btn primary" id="pnTake">${CAM_IC}Take Photo</button>` : ""}<button type="button" class="btn${qr || cam ? "" : " primary"}" id="pnPick">${IMG_IC}Choose Photos</button></div>
       <input type="file" id="pnFile" accept="image/*,application/pdf" multiple class="sr" tabindex="-1">${cam ? `<input type="file" id="pnCam" accept="image/*" capture="environment" class="sr" tabindex="-1">` : ""}
       <div id="pnPhoneP"></div>
@@ -382,6 +386,9 @@ function photoNoteSheet(file){
     const go = $("#pnGo");
     if (!S.srcs.length) { fail("Add a photo first."); return; }
     if (S.srcs.reduce((s, x) => s + aiSourceBytes(x), 0) > AI_LIMIT_BYTES) { fail("Those photos are too big to send at once. Try fewer."); return; }
+    // the free plan's free one is taken on the server before the photos are sent; a failed one is given back
+    let took = false;
+    if (pnLocked()) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("photo", null, {why: PN_WHY}); S.busy = false; if (!ok) return; took = true; }
     phoneStop(); go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your photos…`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -394,6 +401,7 @@ function photoNoteSheet(file){
       S.busy = false; if (S.dropped) return;
       review(); sheetReady(KK, null, "Your note from the photos is ready to check");
     } catch(e) {
+      if (took) PLAN.refundRun("photo");
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept(KK)) toast("Couldn't read those photos. Open Photo to Note again to see why.", null, {label: "Open", fn: () => sheetResume(KK)}, {error: true});

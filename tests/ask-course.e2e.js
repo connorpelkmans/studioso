@@ -226,7 +226,7 @@ function reply(ctx, t){
   ok(/1 free until /.test(await fp.locator('#sxAnswer [data-sx="quiz"]').textContent()) && await fp.locator('#sxAnswer [data-sx="quiz"] .pro-badge').count() === 0, "free: Quiz Me says how many free sessions are left, and until when");
   ok(await fp.evaluate(() => StudyboardPlan.runsLeft("quiz") === 1), "free: 1 free Quiz Me session every two weeks");
   // the free sessions used up: back to the PRO badge and the Pro sheet
-  await fp.evaluate(() => { StudyboardPlan.useRun("quiz", true); });
+  await fp.evaluate(async () => { await StudyboardPlan.takeRun("quiz", null, {quiet: true}); });
   ok(await fp.evaluate(() => StudyboardPlan.runsLeft("quiz") === 0), "free: none left once it's used");
   ok(await fp.evaluate(() => { const s = document.querySelector("#sxDlg .sx"); return s.scrollWidth <= s.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1; }), "no sideways scrolling at 390px");
   await fp.click('#sxAnswer [data-sx="quiz"]');

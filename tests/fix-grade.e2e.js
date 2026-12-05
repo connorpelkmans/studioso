@@ -51,6 +51,7 @@ const SEED = o => ({v: 2, updated: 1, settings: Object.assign({grades: {prompt: 
     const ctx = await browser.newContext({viewport: {width: o.w || 1280, height: o.h || 900}, serviceWorkers: "block"});
     await ctx.addInitScript(([seed, o]) => {
       window.__sbTrackSink = [];
+      window.__SB_TEST = true;   // free uses counted on the device, the way the server does (signed out, there'd be none)
       try {
         if (!localStorage.getItem("coursework:v2")) {
           localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");

@@ -560,7 +560,7 @@ function forecastOf(ex){
 const FC_WHY = "The Exam Day Forecast is part of Studyboard Pro: where your readiness is heading by exam day, and the topic to work on next.";
 function forecastHtml(ex){
   const F = forecastOf(ex); if (!F || F.full == null) return "";
-  // free plan: one exam's forecast a term, picked by the student (PLAN.useRun "forecast" with the exam's id); that exam stays open
+  // free plan: one exam's forecast a term, picked by the student (PLAN.takeRun "forecast" with the exam's id); that exam stays open
   const P0 = typeof PLAN !== "undefined" && PLAN ? PLAN : null, freeHere = !!(P0 && P0.runUsedOn && P0.runUsedOn("forecast", ex.id));
   const locked = !!(window.SBPRO && SBPRO.locked()) && !freeHere, freeLeft = locked && P0 && P0.runsLeft ? P0.runsLeft("forecast") : 0;
   // one number for exam day: at your pace once a session has come due, otherwise if you do every session
@@ -1184,8 +1184,12 @@ hook("act", (act, el, id) => {
   // free plan: spend this term's free forecast on this exam (it stays open for this exam until the term ends)
   if (act === "pp-fc-free") {
     if (typeof PLAN === "undefined" || !PLAN || !(PLAN.runsLeft("forecast") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("forecast", FC_WHY); return true; }
-    PLAN.useRun("forecast", true, id); toast("Here's your forecast. It stays open for this exam all term.");
-    if (S && dlg.open && dlg.querySelector("#ppBody")) draw(); else scheduleRender();
+    // taken on the server; it stays open for this exam all term (PLAN.runUsedOn)
+    PLAN.takeRun("forecast", id, {quiet: true, why: FC_WHY}).then(ok => {
+      if (!ok) return;
+      toast("Here's your forecast. It stays open for this exam all term.");
+      if (S && dlg.open && dlg.querySelector("#ppBody")) draw(); else scheduleRender();
+    });
     return true;
   }
   switch (act) {

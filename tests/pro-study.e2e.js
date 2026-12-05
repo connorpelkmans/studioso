@@ -580,7 +580,7 @@ function SEED(){
     await act(free, "lec-open"); await free.waitForTimeout(300);
     if (await free.evaluate(() => !!dlg.querySelector(".lec-body"))) ok(await free.evaluate(() => !!dlg.querySelector(".lec-body .lec-free") && !dlg.querySelector(".plan-sheet")), "free: the recorder opens, saying it's the free lecture for these two weeks");
     await free.evaluate(() => dlg.open && dlg.close());
-    await free.evaluate(() => StudyboardPlan.useRun("lecture", true));
+    await free.evaluate(async () => await StudyboardPlan.takeRun("lecture", null, {quiet: true}));
     ok(await free.evaluate(() => StudyboardPlan.runsLeft("lecture") === 0), "free: once it's used, none are left until the next two weeks");
     await act(free, "lec-open"); await free.waitForTimeout(300);
     ok(await free.evaluate(() => !!dlg.querySelector(".plan-sheet") && /1 free recorded lecture every two weeks/.test(dlg.textContent)), "free: with the free lecture used, the recorder opens the Pro sheet, saying when the next one comes");

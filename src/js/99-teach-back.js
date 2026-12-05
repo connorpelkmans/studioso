@@ -83,6 +83,9 @@ async function check(){
   if (words < 12) { me.msg = "Say a bit more: a few sentences, as if teaching a friend who missed the class."; draw(); return; }
   if (!aiReady()) { DRAFT.set(key(), me.text); const back = [me.exId, me.topicId]; aiSetupSheet(true, {back: () => open(back[0], back[1])}); return; }
   if (locked() && left() <= 0) { DRAFT.set(key(), me.text); PLAN.runsGone("teach"); return; }
+  // the free plan's free check is taken on the server before the AI starts; a failed one is given back
+  let took = false;
+  if (locked()) { if (me.busy) return; DRAFT.set(key(), me.text); me.busy = true; const ok = await PLAN.takeRun("teach"); me.busy = false; if (!ok) { draw(); return; } took = true; }
   micStop();
   const kk = me.exId + "|" + me.topicId, ac = typeof AbortController === "function" ? new AbortController() : null;
   me.busy = true; me.msg = ""; me.ac = ac; draw();
@@ -105,9 +108,9 @@ async function check(){
     if (me.dropped) return;
     me.res = Object.assign(parse(r && r.data, items), {general: me.general, at: Date.now(), text: me.text, unread});
     LAST.set(kk, me.res); DRAFT.set(kk, me.text);
-    if (locked() && PLAN.useRun) PLAN.useRun("teach");
     try { finishSession(me); } catch (e) {}
   } catch (e) {
+    if (took) PLAN.refundRun("teach");
     if (me.dropped) return;
     me.msg = e && e.code === "cancelled" ? "" : (e && e.message) || "The AI couldn't check that right now. Try again.";
   }

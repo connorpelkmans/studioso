@@ -88,7 +88,7 @@ const SEED = () => ({v: 2, updated: 1, decks: [], tasks: [], notes: [],
     await act("pde-edit", "f2"); await page.waitForSelector('.pdr-sheet #pdeBtn[aria-pressed="true"]', {timeout: 15000}); await page.waitForTimeout(300);
     ok(await page.locator("dialog[open] .plan-sheet").count() === 0 && await left() === 2, "free: editing the same PDF again costs nothing");
     await closeAll(); await page.waitForTimeout(200);
-    await page.evaluate(() => { const L = window.__sbPlanObj(); L.useRun("pdfedit", true, "x1"); L.useRun("pdfedit", true, "x2"); });
+    await page.evaluate(async () => { const L = window.__sbPlanObj(); await L.takeRun("pdfedit", "x1", {quiet: true}); await L.takeRun("pdfedit", "x2", {quiet: true}); });
     ok(await left() === 0, "free: after 3 PDFs, none left");
     await act("pde-edit", "f1"); await page.waitForTimeout(400);
     ok(await page.locator("dialog[open] .plan-sheet").count() === 1 && /used your 3 free PDFs to edit/.test(await dlgText()) && /editing on every PDF/.test(await dlgText()), "free: a 4th PDF opens the Pro sheet: " + (await dlgText()).slice(0, 160));

@@ -31,7 +31,18 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
   | Exam Day Forecast | 1 exam a term, picked by the student (Use My Free Forecast Here); that exam's forecast stays open all term |
   | Cards From a Link | 1 a term (`link`), counted when the cards are made; a link that fails costs nothing |
   | Edit PDF | 3 PDFs in all, never reset (`pdfedit`, per `"ever"`). Counted on a PDF the first time Edit opens on it; that PDF stays editable (with Download and Turn In) for good. The reader's Edit button says how many are left |
-  | Smart Reminders | a two-week trial, once (not a count: `settings.smartTrial` keeps the day it started). Try Free for 2 Weeks in Reminders and Notifications; after that the row says the free two weeks are over |
+  | Photo to Note | 3 a month (`photo`), taken when the photos are sent; the sheet says how many are left. Turn Into Typed Notes (a Pencil drawing) is one too |
+  | Smart Reminders | a two-week trial, once (`smart`, per `"ever"`: the server keeps when it was taken, and the two weeks run from then). Try Free for 2 Weeks in Reminders and Notifications; after that the row says the free two weeks are over |
+
+  **How the counts are kept (`supabase-free-runs.sql`).** The server keeps every free use, not the app:
+  - A free use is taken from the server *before* the work starts (`PLAN.takeRun`), under a lock, so two devices can't both take the last one. A job that fails gives it back (`studyboard_refund_run`), once a period for each kind.
+  - The table can't be read or written by the app (row level security, no policies); only the functions touch it.
+  - Periods come from the server's clock in UTC, not the device's: two weeks from a Monday, the calendar month, terms of January–April, May–August and September–December, or ever.
+  - Counts go with the account's email (Gmail dots and +tags count as one address), so deleting the account and signing up again with the same email doesn't start them again. Anonymous accounts get none.
+  - Signed out, there are no free uses ("Sign in to use your free …"). Offline, or when the server can't be reached, none is taken.
+  - Only a verified plan (the signed token, or the server's own row) skips the server; the "was Pro last time" hint on the device never does. The server checks Pro itself (`studyboard_is_pro`).
+  - The rules are in two places, the SQL and `RUN_RULES`; `tests/free-runs.test.js` fails if they differ. `studyboard_config` `free_runs` changes how many in both.
+  - **What it can't stop:** someone who changes the app's own code in their browser can skip any check that runs on their device. This is true of every Pro feature that runs on the device (and every web app), and it's why the work that costs money (Studyboard AI, calendar sync, cloud storage) is checked on the server as well. Free uses run with the student's own AI key or on their device, so for them the server's count is the strongest check there is.
 
   Two weeks start on every other Monday (from `RUN_EPOCH`, January 5, 2026); a month is the calendar month; a term is `SBPRO.termRange()`. Messages say when the next one comes ("until Mon, Dec 14"; "The next one for this course comes on Fri, Jan 1").
 

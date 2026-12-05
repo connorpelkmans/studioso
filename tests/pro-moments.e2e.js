@@ -101,10 +101,10 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       ok(await page.evaluate(() => /1 free/.test(document.querySelector('.pm-btn[data-kind="mock"]').getAttribute("aria-label"))) && /1 free/.test(await page.evaluate(() => document.querySelector(".dtl-act.rec").getAttribute("aria-label"))), "and say how much is free, quietly");
       await page.evaluate(() => { const st = window.__sbProStudy.state(); st.tasks.es1.status = "done"; st.tasks.s3.status = "done"; window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       ok(await page.evaluate(() => /2 free/.test(document.querySelector('.pm-btn[data-kind="solve"]').getAttribute("aria-label"))), "Stuck? too, with its 2 free");
-      await page.evaluate(() => { const st = window.__sbProStudy.state(); st.tasks.s3.status = "todo"; StudyboardPlan.useRun("mock", true, "x"); for (let i = 0; i < 3; i++) StudyboardPlan.useRun("solve", true, "y" + i); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
+      await page.evaluate(async () => { const st = window.__sbProStudy.state(); st.tasks.s3.status = "todo"; await StudyboardPlan.takeRun("mock", "x", {quiet: true}); for (let i = 0; i < 3; i++) await StudyboardPlan.takeRun("solve", "y" + i, {quiet: true}); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       b = await btns(page);
       ok(!b.some(x => x.k === "mock") && !b.some(x => x.k === "solve"), "with no free use left, they don't show: that would only be an ad");
-      await page.evaluate(() => { StudyboardPlan.useRun("lecture", true, "z"); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
+      await page.evaluate(async () => { await StudyboardPlan.takeRun("lecture", "z", {quiet: true}); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       ok(await page.locator(".dtl-act").count() === 0, "nor Record, with no free lecture left");
       await ctx.close();
     }

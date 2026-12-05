@@ -2565,9 +2565,10 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       const r = R(), fid = act === "pde-edit" ? id : r && r.fid, fe = freeEdit(fid), L = PL();
       if (!fe) { if (L) { if (L.runsGone) L.runsGone("pdfedit", EDIT_WHY); else L.openSheet(EDIT_WHY); } return true; }
       if (fe === "left") {
-        L.useRun("pdfedit", false, fid);
+        // taken on the server; this PDF stays editable from then on
         const pg = r && r.fid === fid ? r.cur : 0;
-        if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); return true;
+        L.takeRun("pdfedit", fid, {why: EDIT_WHY}).then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); });
+        return true;
       }
     }
     if (act === "pde-edit") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id), 0); return true; }

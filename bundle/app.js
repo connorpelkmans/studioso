@@ -10077,8 +10077,12 @@ const PHOTO_SCHEMA = {type: "OBJECT", properties: {
 // A phone or tablet (a touch screen as the main pointer)
 const phoneLike = () => { try { return window.matchMedia("(pointer:coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ""); } catch (e) { return false; } };
 // Tapping outside the sheet sets it aside with its photos (and a note being read, or read and not saved) until Save or Cancel
+// The free plan has 3 a month (PLAN.takeRun("photo"), counted on the server when the photos are sent)
+const PN_WHY = "Photo to Note turns photos of the whiteboard, slides and handwritten notes into typed notes, with any dates as tasks.";
+const pnLocked = () => !!(window.SBPRO && SBPRO.locked()) && typeof PLAN !== "undefined" && !!PLAN;
 function photoNoteSheet(file){
   if (!aiReady()) { aiSetupSheet(true, {feature: "Photo to Note"}); return; }
+  if (pnLocked() && !(PLAN.runsLeft("photo") > 0)) { PLAN.runsGone("photo", PN_WHY); return; }
   const KK = "photo-note";
   if (file) sheetDrop(KK); else if (sheetResume(KK)) return;
   const S = {srcs: [], files: [], urls: [], result: null, busy: false, ac: null, dropped: false, phone: null};
@@ -10088,7 +10092,7 @@ function photoNoteSheet(file){
   const IMG_IC = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg>`;
   openSheet(`<form class="sheet ai-sheet">${head("Photo to Note")}
     <div class="sheet-body pnote-intake" id="pnBody">
-      <p class="mini" style="margin:0">Take or choose photos of the whiteboard, a slide, or handwritten notes. They become clean, typed notes on your board, and dates written in them can be added as tasks.${qr ? " Photos from your phone come here locked, through Studyboard's relay." : ""}</p>
+      <p class="mini" style="margin:0">Take or choose photos of the whiteboard, a slide, or handwritten notes. They become clean, typed notes on your board, and dates written in them can be added as tasks.${pnLocked() ? (n => ` <b>${n} free ${n === 1 ? "note" : "notes"} left this month.</b>`)(PLAN.runsLeft("photo")) : ""}${qr ? " Photos from your phone come here locked, through Studyboard's relay." : ""}</p>
       <div class="row-actions pnote-acts">${qr ? `<button type="button" class="btn primary" id="pnPhone" aria-pressed="false">${CAM_IC}Take Photos</button>` : cam ? `<button type="button" class="btn primary" id="pnTake">${CAM_IC}Take Photo</button>` : ""}<button type="button" class="btn${qr || cam ? "" : " primary"}" id="pnPick">${IMG_IC}Choose Photos</button></div>
       <input type="file" id="pnFile" accept="image/*,application/pdf" multiple class="sr" tabindex="-1">${cam ? `<input type="file" id="pnCam" accept="image/*" capture="environment" class="sr" tabindex="-1">` : ""}
       <div id="pnPhoneP"></div>
@@ -10146,6 +10150,9 @@ function photoNoteSheet(file){
     const go = $("#pnGo");
     if (!S.srcs.length) { fail("Add a photo first."); return; }
     if (S.srcs.reduce((s, x) => s + aiSourceBytes(x), 0) > AI_LIMIT_BYTES) { fail("Those photos are too big to send at once. Try fewer."); return; }
+    // the free plan's free one is taken on the server before the photos are sent; a failed one is given back
+    let took = false;
+    if (pnLocked()) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("photo", null, {why: PN_WHY}); S.busy = false; if (!ok) return; took = true; }
     phoneStop(); go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your photos…`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -10158,6 +10165,7 @@ function photoNoteSheet(file){
       S.busy = false; if (S.dropped) return;
       review(); sheetReady(KK, null, "Your note from the photos is ready to check");
     } catch(e) {
+      if (took) PLAN.refundRun("photo");
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept(KK)) toast("Couldn't read those photos. Open Photo to Note again to see why.", null, {label: "Open", fn: () => sheetResume(KK)}, {error: true});
@@ -29948,12 +29956,13 @@ window.__sbPlanObj = () => PLAN;
      calendar month; a term is SBPRO.termRange(); "ever" never starts again. Pro and the free weeks have no count. How many of each comes from
      studyboard_config free_runs when the server sets it (cfg.freeRuns), else the n here.
      settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on, once per use]}} */
-  const RUN_RULES = {quiz: {n: 1, per: 14}, teach: {n: 1, per: 14}, rubric: {n: 1, per: "month", how: "a month"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}, solve: {n: 2, per: 14}, mock: {n: 1, per: "term"},
-    fix: {n: 1, per: "month", each: true, how: "a month for each course"}, wbpic: {n: 2, per: "term"}, print: {n: 2, per: "ever", how: ""}, present: {n: 1, per: "term", more: "the extras on every run-through"},
-    link: {n: 1, per: "term"}, pdfedit: {n: 3, per: "ever", how: "", more: "editing on every PDF"}};
-  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "plan", "plans"], wbpic: ["Add a Picture", "picture", "pictures"], print: ["Print and PDF", "print", "prints"], present: ["Practice Extras", "run-through", "run-throughs"], link: ["Cards From a Link", "link", "links"], pdfedit: ["Edit PDF", "PDF", "PDFs"]};
+  const RUN_RULES = {quiz: {n: 1, per: 14}, teach: {n: 1, per: 14}, rubric: {n: 1, per: "month", how: "a month"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term", reuse: true}, solve: {n: 2, per: 14}, mock: {n: 1, per: "term"},
+    fix: {n: 1, per: "month", each: true, how: "a month for each course", reuse: true}, wbpic: {n: 2, per: "term"}, print: {n: 2, per: "ever", how: ""}, present: {n: 1, per: "term", more: "the extras on every run-through"},
+    link: {n: 1, per: "term"}, pdfedit: {n: 3, per: "ever", how: "", more: "editing on every PDF", reuse: true},
+    photo: {n: 3, per: "month", how: "a month"}, smart: {n: 1, per: "ever", how: ""}};
+  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "plan", "plans"], wbpic: ["Add a Picture", "picture", "pictures"], print: ["Print and PDF", "print", "prints"], present: ["Practice Extras", "run-through", "run-throughs"], link: ["Cards From a Link", "link", "links"], pdfedit: ["Edit PDF", "PDF", "PDFs"], photo: ["Photo to Note", "note", "notes"], smart: ["Smart Reminders", "trial", "trials"]};
   // how a count reads: "1 free Quiz Me session", "1 free recorded lecture"
-  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"], wbpic: ["whiteboard picture", "whiteboard pictures"], print: ["print", "prints"], present: ["run-through with extras", "run-throughs with extras"], link: ["set of cards from a link", "sets of cards from a link"], pdfedit: ["PDF to edit", "PDFs to edit"]};
+  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"], wbpic: ["whiteboard picture", "whiteboard pictures"], print: ["print", "prints"], present: ["run-through with extras", "run-throughs with extras"], link: ["set of cards from a link", "sets of cards from a link"], pdfedit: ["PDF to edit", "PDFs to edit"], photo: ["Photo to Note", "Photo to Notes"], smart: ["Smart Reminders trial", "Smart Reminders trials"]};
   const runWords = (kind, n) => (RUN_PHRASE[kind] || ["run", "runs"])[n === 1 ? 0 : 1];
   const RUN_EPOCH = "2026-01-05";   // a Monday
   // a kind's rule, with the server's count when it sets one
@@ -29982,6 +29991,40 @@ window.__sbPlanObj = () => PLAN;
     const end = new Date(start); end.setDate(end.getDate() + rule.per);
     return {key: "f:" + iso(start), ends: iso(end), how: "every two weeks"};
   }
+  /* The counts live on the server (supabase-free-runs.sql): a signed-in free account's free runs are taken there with takeRun,
+     before the work starts, under the server's clock, and can't be changed from the app. SRV holds what the server last said, to
+     show "1 free" labels. Signed out there are none (sign in to use them: they go with the account). With no connection a free
+     run can't be taken. Tests (runsLocal) count in the settings instead, the way the server does. */
+  // the signed-in account and its Supabase client (tests can stand in a server: window.__sbRunsTest, test builds only)
+  let RT = null;
+  const U = () => RT ? RT.user : sbUser, C = () => RT ? RT.client : sb;
+  if (window.__SB_TEST) window.__sbRunsTest = (client, user) => { RT = client ? {client, user} : null; SRV.uid = ""; SRV.kinds = null; };
+  const SRV = {uid: "", kinds: null, at: 0, busy: null};
+  // tests only: a test build (PRO_ENFORCED false, the paywall forced on with "studyboard:paywall-test") or window.__SB_TEST, signed out.
+  // A real build has PRO_ENFORCED true, so this is never on there
+  const runsLocal = () => !U() && (!!window.__SB_TEST || !STORE.enforcedByApp);
+  const srvLive = () => !!(U() && SRV.kinds && SRV.uid === U().id);
+  function loadRuns(force){
+    if (!U() || !C() || !paywall() || isPro() || inPreview()) return Promise.resolve();
+    if (!force && SRV.uid === U().id && Date.now() - SRV.at < 5 * 60000) return Promise.resolve();
+    if (SRV.busy) return SRV.busy;
+    const uid = U().id;
+    SRV.busy = (async () => {
+      try {
+        const {data, error} = await C().rpc("studyboard_free_runs");
+        if (!error && data && typeof data === "object" && data.kinds && typeof data.kinds === "object" && U() && U().id === uid) {
+          const was = JSON.stringify(SRV.kinds); SRV.uid = uid; SRV.kinds = data.kinds; SRV.at = Date.now();
+          if (was !== JSON.stringify(data.kinds)) setTimeout(() => { try { render(); } catch (e) {} }, 0);
+        }
+      } catch (e) {} finally { SRV.busy = null; }
+    })();
+    return SRV.busy;
+  }
+  const srvKind = kind => srvLive() && SRV.kinds[kind] && typeof SRV.kinds[kind] === "object" ? SRV.kinds[kind] : null;
+  const srvItems = k => Array.isArray(k && k.items) ? k.items.map(String) : [];
+  // when this period's first one of a kind was taken (ms, the server's clock): the start of a trial. 0: none, or not known yet
+  const runSince = kind => { const k = srvKind(kind), t = k && k.since ? Date.parse(k.since) : 0; return t > 0 ? t : 0; };
+  // tests only: the record in settings (see above)
   function runRec(kind){
     const all = state && state.settings && state.settings.freeRuns, r = all && typeof all === "object" ? all[kind] : null, p = runPeriod(kind);
     return r && typeof r === "object" && r.p === p.key ? {p: r.p, n: Number(r.n) || 0, ids: Array.isArray(r.ids) ? r.ids : []} : {p: p.key, n: 0, ids: []};
@@ -29992,34 +30035,78 @@ window.__sbPlanObj = () => PLAN;
     all[kind] = rec; state.settings = Object.assign({}, state.settings, {freeRuns: all}); saveSettings();
   }
   // how many free runs of this kind are left in this period (Infinity when nothing's locked). A kind counted for each thing (a
-  // paper, a course) says how many are left for that one (id); with no id, how many a new one would have
+  // course) says how many are left for that one (id); with no id, how many a new one would have. It only says what to show:
+  // takeRun decides. Signed out: 0 (they need an account); before the server has answered: the full allowance.
   function runsLeft(kind, id){
     if (!paywall() || isPro()) return Infinity;
     const rule = ruleOf(kind); if (!rule) return 0;
-    if (perThing(rule)) { if (id == null || id === "") return rule.n; const k = String(id); return Math.max(0, rule.n - runRec(kind).ids.filter(x => x === k).length); }
+    if (!U() && !runsLocal()) return 0;
+    const k = srvKind(kind);
+    if (k) {
+      const n = Number.isInteger(k.n) ? k.n : rule.n;
+      if (perThing(rule)) { if (id == null || id === "") return n; const x = String(id); return Math.max(0, n - srvItems(k).filter(i => i === x).length); }
+      return Math.max(0, n - (Number(k.used) || 0));
+    }
+    if (U()) { loadRuns(); return rule.n; }
+    if (perThing(rule)) { if (id == null || id === "") return rule.n; const x = String(id); return Math.max(0, rule.n - runRec(kind).ids.filter(i => i === x).length); }
     return Math.max(0, rule.n - runRec(kind).n);
   }
-  // when the next free run comes: "Mon, Dec 14", "next term", or "" for a free use per item or for good ("ever": it doesn't come back)
-  function runsBack(kind){ const r = RUN_RULES[kind] || {}, p = runPeriod(kind); return p.ends ? new Date(p.ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : r.per === "item" || r.per === "ever" ? "" : "next term"; }
+  // when the next free run comes: "Mon, Dec 14", "next term", or "" for a free use for good ("ever": it doesn't come back)
+  function runsBack(kind){
+    const r = RUN_RULES[kind] || {}, k = srvKind(kind), ends = k && typeof k.ends === "string" && /^\d{4}-\d{2}-\d{2}$/.test(k.ends) ? k.ends : runPeriod(kind).ends;
+    return ends ? new Date(ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : r.per === "item" || r.per === "ever" ? "" : "next term";
+  }
   // whether this period's free run of this kind was spent on this thing (e.g. the exam whose forecast it unlocked)
-  const runUsedOn = (kind, id) => !!id && runRec(kind).ids.includes(String(id));
-  // count one run (id: what it was used on); says how many are left once it's counted (quiet: the caller says it itself)
-  function useRun(kind, quiet, id){
-    if (!paywall() || isPro() || !RUN_RULES[kind]) return;
-    const rule = ruleOf(kind), each = perThing(rule), r = runRec(kind); r.n += 1; if (id) r.ids = r.ids.concat([String(id)]).slice(each ? -400 : -10);
-    saveRun(kind, r);
-    const left = runsLeft(kind, each ? id : undefined), name = RUN_NAMES[kind][0], back = runsBack(kind);
-    if (quiet) return;
+  const runUsedOn = (kind, id) => { if (!id) return false; const k = srvKind(kind); return k ? srvItems(k).includes(String(id)) : runsLocal() && runRec(kind).ids.includes(String(id)); };
+  const signInFor = kind => { toast(`Sign in to use your free ${runWords(kind, 1)}. Free uses go with your account.`, null, {label: "Sign In", fn: () => { try { sbAsk(); } catch (e) {} }}); };
+  // what's left, said after one is taken (quiet: the caller says it itself)
+  function sayLeft(kind, left){
+    const rule = ruleOf(kind) || {}, each = perThing(rule), name = RUN_NAMES[kind][0], back = runsBack(kind);
     const used = each ? `That was your free ${runWords(kind, 1)} for ${rule.per === "item" ? "this paper" : "this course this month"}.` : rule.per === "ever" ? `That was your last free ${runWords(kind, 1)}.` : `That was your free ${runWords(kind, 1)} for now.`;
     const next = rule.per === "item" || rule.per === "ever" ? "" : ` The next one comes ${rule.per === "term" ? "next term" : "on " + back}.`;
-    setTimeout(() => toast(left ? `${left} free ${runWords(kind, left)} left${back ? " until " + back : ""}` : used + next, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
+    setTimeout(() => toast(left ? `${left} free ${runWords(kind, left)} left${back && rule.per !== "ever" ? " until " + back : ""}` : used + next, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
   }
-  // give one back (a recording thrown away in its first two minutes)
-  function refundRun(kind, id){
-    if (!paywall() || isPro() || !RUN_RULES[kind]) return;
-    const r = runRec(kind); if (!r.n) return;
-    r.n -= 1; if (id) { const k = String(id), i = r.ids.lastIndexOf(k); if (i >= 0) r.ids = r.ids.slice(0, i).concat(r.ids.slice(i + 1)); }
-    saveRun(kind, r);
+  // Take one free run of this kind (on id: the course, exam or PDF, where it matters), before the work starts. Resolves true when
+  // the work may go ahead: Pro, or a free run was taken (or this thing already had one, for a kind that reopens). Resolves false,
+  // having said why (sign in, no connection, none left: the Pro sheet with why), when it may not. o: {quiet, why}
+  async function takeRun(kind, id, o){
+    o = o || {};
+    // only a verified plan (the signed token or the server's row) skips the server; the quick "was Pro last time" hint doesn't
+    if (!paywall() || paid()) return true;
+    const rule = ruleOf(kind); if (!rule) return false;
+    const item = id == null ? "" : String(id).slice(0, 200);
+    if (runsLocal()) {
+      if (rule.reuse && item && runRec(kind).ids.includes(item)) return true;
+      if (!(runsLeft(kind, perThing(rule) ? item : undefined) > 0)) { runsGone(kind, o.why); return false; }
+      const r = runRec(kind); r.n += 1; if (item) r.ids = r.ids.concat([item]).slice(perThing(rule) ? -400 : -20); saveRun(kind, r);
+      if (!o.quiet) sayLeft(kind, runsLeft(kind, perThing(rule) ? item : undefined));
+      return true;
+    }
+    if (!U() || !C()) { signInFor(kind); return false; }
+    if (navigator.onLine === false) { toast(`Connect to the internet to use your free ${runWords(kind, 1)}.`); return false; }
+    let r = null;
+    try { const {data, error} = await C().rpc("studyboard_take_run", {p_kind: kind, p_item: item}); if (error) throw error; r = data; } catch (e) { r = null; }
+    if (!r || typeof r !== "object") { toast(`Couldn't reach Studyboard to use your free ${runWords(kind, 1)}. Check your connection and try again.`); return false; }
+    if (r.ok && r.pro) { refresh(); return true; }   // the server says Pro (the app catches up)
+    if (!r.ok) {
+      if (r.why === "signin") signInFor(kind);
+      else if (r.why === "none") { await loadRuns(true); runsGone(kind, o.why); }
+      else toast("That can't be used on the free plan.");
+      return false;
+    }
+    const k = srvKind(kind);
+    if (k && !r.reused) { k.used = (Number(k.used) || 0) + 1; if (item) k.items = srvItems(k).concat([item]); }
+    loadRuns(true);
+    if (!o.quiet && !r.reused) sayLeft(kind, Number.isInteger(r.left) ? r.left : runsLeft(kind, perThing(rule) ? item : undefined));
+    return true;
+  }
+  // give the last one back (a recording thrown away in its first two minutes, a job that failed); the server allows one a period
+  async function refundRun(kind){
+    if (!paywall() || isPro() || !RUN_RULES[kind]) return false;
+    if (runsLocal()) { const r = runRec(kind); if (!r.n) return false; r.n -= 1; r.ids = r.ids.slice(0, -1); saveRun(kind, r); return true; }
+    if (!U() || !C()) return false;
+    try { const {data, error} = await C().rpc("studyboard_refund_run", {p_kind: kind}); if (!error && data === true) { await loadRuns(true); return true; } } catch (e) {}
+    return false;
   }
   // the free allowance, in words: "1 free Quiz Me session every two weeks", "1 free Rubric Check a month"
   function runsRule(kind){ const r = ruleOf(kind); return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}`.trim() : ""; }
@@ -30060,6 +30147,7 @@ window.__sbPlanObj = () => PLAN;
     if (P.loading || inPreview()) return;
     P.loading = true;
     try { await loadConfig(); if (paywall() && sbUser) { await loadEntitlement(); P.entDone = true; } } finally { P.loading = false; P.lastLoad = Date.now(); }
+    if (paywall() && sbUser && !isPro()) loadRuns(true);
     if (P.sessionPro == null && paywall() && sbUser && P.entDone) P.sessionPro = paid();
     changed();
     ageCheck();
@@ -31043,6 +31131,7 @@ window.__sbPlanObj = () => PLAN;
     const back = () => { if (document.hidden || !sbUser || !paywall() || navigator.onLine === false) return; if ((P.awaiting && Date.now() < P.awaiting) || Date.now() - P.lastLoad > 15 * 60000) refresh(); };
     document.addEventListener("visibilitychange", back);
     window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) loadRuns(); });
     document.addEventListener("visibilitychange", () => { if (document.hidden) bump(now()); });
   });
   loadCachedToken();
@@ -31062,13 +31151,13 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
-    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, runRule: ruleOf, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, runRule: ruleOf, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
     fmtMB
   };
-  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, useRun, backToSchool: () => btsTry(), trialEnded: () => { endTries = 0; trialEndPop(); }, welcomeNotes: () => welcomeNotes(), refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
+  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, takeRun, backToSchool: () => btsTry(), trialEnded: () => { endTries = 0; trialEndPop(); }, welcomeNotes: () => welcomeNotes(), refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
 })();
 
 
@@ -36107,7 +36196,10 @@ Return JSON only.`;
     if (!T) return;
     if (proLocked() && quizLeft() <= 0) { close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("quiz", "Quiz Me asks one question at a time from your material, checked and explained."); return; }
     if (!aiReady()) { close(); aiSetupSheet(true); return; }
-    const tu = S.tutor = {ti: turnIx(T), state: "loading", qs: [], i: 0, ans: []}; draw();
+    // the free plan's free session is taken on the server before the AI starts (said on the Finished screen); a failed one is given back
+    let took = false;
+    if (proLocked()) { if (typeof PLAN === "undefined" || !PLAN || !(await PLAN.takeRun("quiz", null, {quiet: true, why: "Quiz Me asks one question at a time from your material, checked and explained."}))) { close(); return; } took = true; }
+    const tu = S.tutor = {ti: turnIx(T), state: "loading", qs: [], i: 0, ans: [], free: took}; draw();
     const c = courseOf(studyCid(T)), text = studyText(T);
     try {
       const r = await aiMakeStudySet({sources: [textSource(T, text)], style: TUTOR_STYLE, difficulty: "mixed", cards: false, quiz: true, quizCount: "5", courseName: c ? c.name : ""});
@@ -36116,8 +36208,7 @@ Return JSON only.`;
       if (!qs.length) throw aiErr("empty", "Couldn't write questions from this material. Try asking about something your notes cover in more detail.");
       Object.assign(tu, {state: "ready", qs});
       try { if (window.SBGS) SBGS.mark("p_quiz"); } catch(e) {}
-      if (proLocked() && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("quiz", true); tu.free = true; } // counted now, said on the Finished screen: a toast here would land on question 1
-    } catch(e) { if (S.tutor !== tu) return; Object.assign(tu, {state: "error", err: e.message || "Couldn't write questions right now. Try again."}); }
+    } catch(e) { if (took) PLAN.refundRun("quiz"); if (S.tutor !== tu) return; Object.assign(tu, {state: "error", err: e.message || "Couldn't write questions right now. Try again."}); }
     draw();
   }
   async function tutorAnswer(given){
@@ -40158,7 +40249,7 @@ const RM_CORE = (() => {
   hook("act", (act, el, id) => {
     switch (act) {
       case "rm-open": setupSheet(); return true;
-      case "smr-trial": if (SBSMART && SBSMART.startTrial()) setupSheet(); return true;
+      case "smr-trial": if (SBSMART) SBSMART.startTrial().then(ok => { if (ok) setupSheet(); }); return true;
       case "rm-reg-clear": rmSave({regDate: "", regNote: ""}, true); setTimeout(() => setupSheet(), 150); toast("Registration reminders cleared"); return true;
       case "rm-perm": askPermission().then(() => { if (dlg.open && dlg.querySelector(".rm-sheet")) setupSheet(); }); return true;
       case "rm-test": {
@@ -97713,7 +97804,7 @@ function forecastOf(ex){
 const FC_WHY = "The Exam Day Forecast is part of Studyboard Pro: where your readiness is heading by exam day, and the topic to work on next.";
 function forecastHtml(ex){
   const F = forecastOf(ex); if (!F || F.full == null) return "";
-  // free plan: one exam's forecast a term, picked by the student (PLAN.useRun "forecast" with the exam's id); that exam stays open
+  // free plan: one exam's forecast a term, picked by the student (PLAN.takeRun "forecast" with the exam's id); that exam stays open
   const P0 = typeof PLAN !== "undefined" && PLAN ? PLAN : null, freeHere = !!(P0 && P0.runUsedOn && P0.runUsedOn("forecast", ex.id));
   const locked = !!(window.SBPRO && SBPRO.locked()) && !freeHere, freeLeft = locked && P0 && P0.runsLeft ? P0.runsLeft("forecast") : 0;
   // one number for exam day: at your pace once a session has come due, otherwise if you do every session
@@ -98337,8 +98428,12 @@ hook("act", (act, el, id) => {
   // free plan: spend this term's free forecast on this exam (it stays open for this exam until the term ends)
   if (act === "pp-fc-free") {
     if (typeof PLAN === "undefined" || !PLAN || !(PLAN.runsLeft("forecast") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("forecast", FC_WHY); return true; }
-    PLAN.useRun("forecast", true, id); toast("Here's your forecast. It stays open for this exam all term.");
-    if (S && dlg.open && dlg.querySelector("#ppBody")) draw(); else scheduleRender();
+    // taken on the server; it stays open for this exam all term (PLAN.runUsedOn)
+    PLAN.takeRun("forecast", id, {quiet: true, why: FC_WHY}).then(ok => {
+      if (!ok) return;
+      toast("Here's your forecast. It stays open for this exam all term.");
+      if (S && dlg.open && dlg.querySelector("#ppBody")) draw(); else scheduleRender();
+    });
     return true;
   }
   switch (act) {
@@ -108231,7 +108326,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     REC.cid = c ? c.value : REC.cid; REC.title = titleFor(REC.cid); REC.captions = !!(cap && cap.checked);
     try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
     try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
-    if (REC.free && !REC.counted && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
+    // the free plan's free lecture is taken on the server before recording starts
+    if (REC.free && !REC.counted) { const R0 = REC, ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("lecture", null, {quiet: true, why: LEC_WHY}); if (!ok || REC !== R0) return; REC.counted = true; }
     let stream;
     REC.err = ""; REC.errBtn = "";
     REC.aiCaps = REC.captions && capsKind() === "ai";
@@ -108803,9 +108899,11 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (!mime) { toast("Choose an audio file, like MP3, M4A or WAV."); return; }
     if (file.size > 400 * 1048576) { toast("That recording is over 400 MB. Split it into shorter parts, then upload each one."); return; }
     const blob = file.type === mime ? file : new Blob([file], {type: mime});
+    // the free plan's free lecture is taken on the server first
+    if (free && !(typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("lecture", null, {quiet: true, why: LEC_WHY}))) return;
     REC = {view: "busy", busy: "Opening the recording…", cid: courseOf(cid) ? cid : "", fixed: !!courseOf(cid), title: (String(file.name || "").replace(/\.[^.]+$/, "").trim() || titleFor(cid)).slice(0, 120),
       pieces: [], marks: [], segs: [], chunks: [], mime, t0: Date.now(), draftId: "ld" + uid(), uploaded: true, free};
-    if (free && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
+    if (free) REC.counted = true;
     try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
     try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
     const R = REC; sheet();
@@ -114949,9 +115047,10 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       const r = R(), fid = act === "pde-edit" ? id : r && r.fid, fe = freeEdit(fid), L = PL();
       if (!fe) { if (L) { if (L.runsGone) L.runsGone("pdfedit", EDIT_WHY); else L.openSheet(EDIT_WHY); } return true; }
       if (fe === "left") {
-        L.useRun("pdfedit", false, fid);
+        // taken on the server; this PDF stays editable from then on
         const pg = r && r.fid === fid ? r.cur : 0;
-        if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); return true;
+        L.takeRun("pdfedit", fid, {why: EDIT_WHY}).then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); });
+        return true;
       }
     }
     if (act === "pde-edit") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id), 0); return true; }
@@ -124105,6 +124204,9 @@ async function run(id){
   if (locked() && left(id) <= 0) { PLAN.runsGone("rubric"); return; }
   if (!R.rubric.trim()) { R.err = "Add the rubric first: paste it, or choose the file."; draw(); return; }
   if (R.draft.trim().split(/\s+/).length < 30) { R.err = R.draft.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or pick a file." : "Add your draft first: paste it, upload it or pick a file."; draw(); return; }
+  // the free plan's free check is taken on the server before the AI starts; a failed one is given back
+  let took = false;
+  if (locked()) { R.busy = true; const ok = await PLAN.takeRun("rubric", id); R.busy = false; if (!ok) { draw(); return; } took = true; }
   const cr = crits(), draft = RBC.clip(R.draft, 60000), c = courseOf(t.courseId);
   const ac = typeof AbortController === "function" ? new AbortController() : null;
   R.ac = ac; R.busy = true; R.err = ""; draw();
@@ -124115,8 +124217,8 @@ async function run(id){
     const out = RBC.parse(res && res.data, cr, draft.text);
     if (!out) throw Object.assign(new Error("The AI's answer didn't make sense. Try again."), {code: "bad"});
     Object.assign(R, {res: out, cut: draft, view: "result", saved: 0});
-    if (locked() && PLAN.useRun) PLAN.useRun("rubric", false, id);
   } catch (e) {
+    if (took) PLAN.refundRun("rubric");
     if ((ac && ac.signal.aborted) || (e && e.code === "cancelled")) return;
     R.err = (e && e.message) || "Couldn't check your draft right now. Try again.";
     if (e && e.code === "nokey") R.view = "nokey";
@@ -124337,12 +124439,14 @@ function btnHtml(gr){
 const K_DAY = "studyboard:fixDay";
 const usedToday = cid => { try { const o = JSON.parse(localStorage.getItem(K_DAY) || "{}") || {}; return o[cid] === todayISO(); } catch (e) { return false; } };
 const markToday = cid => { try { const o = JSON.parse(localStorage.getItem(K_DAY) || "{}") || {}; o[cid] = todayISO(); Object.keys(o).forEach(k => { if (o[k] !== todayISO()) delete o[k]; }); localStorage.setItem(K_DAY, JSON.stringify(o)); } catch (e) {} };
-function open(cid){
+// The server keeps the count (PLAN.takeRun): a course that used its free one this month opens again for free all month
+async function open(cid){
   const c = courseOf(cid), m = M(); if (!c || !m) return;
   let free = false;
-  if (locked() && !usedToday(cid)) {
-    if (!(left(cid) > 0)) { plan().runsGone("fix", finalsSoon() ? FINALS_REASON : WHY); return; }
-    plan().useRun("fix", true, cid); markToday(cid); free = true;
+  if (locked()) {
+    if (!(left(cid) > 0) && !usedToday(cid) && !(plan().runUsedOn && plan().runUsedOn("fix", cid))) { plan().runsGone("fix", finalsSoon() ? FINALS_REASON : WHY); return; }
+    if (!(await plan().takeRun("fix", cid, {quiet: true, why: finalsSoon() ? FINALS_REASON : WHY}))) return;
+    markToday(cid); free = true;
   }
   sheet(cid, {free});
 }
@@ -124579,6 +124683,9 @@ async function check(){
   if (words < 12) { me.msg = "Say a bit more: a few sentences, as if teaching a friend who missed the class."; draw(); return; }
   if (!aiReady()) { DRAFT.set(key(), me.text); const back = [me.exId, me.topicId]; aiSetupSheet(true, {back: () => open(back[0], back[1])}); return; }
   if (locked() && left() <= 0) { DRAFT.set(key(), me.text); PLAN.runsGone("teach"); return; }
+  // the free plan's free check is taken on the server before the AI starts; a failed one is given back
+  let took = false;
+  if (locked()) { if (me.busy) return; DRAFT.set(key(), me.text); me.busy = true; const ok = await PLAN.takeRun("teach"); me.busy = false; if (!ok) { draw(); return; } took = true; }
   micStop();
   const kk = me.exId + "|" + me.topicId, ac = typeof AbortController === "function" ? new AbortController() : null;
   me.busy = true; me.msg = ""; me.ac = ac; draw();
@@ -124601,9 +124708,9 @@ async function check(){
     if (me.dropped) return;
     me.res = Object.assign(parse(r && r.data, items), {general: me.general, at: Date.now(), text: me.text, unread});
     LAST.set(kk, me.res); DRAFT.set(kk, me.text);
-    if (locked() && PLAN.useRun) PLAN.useRun("teach");
     try { finishSession(me); } catch (e) {}
   } catch (e) {
+    if (took) PLAN.refundRun("teach");
     if (me.dropped) return;
     me.msg = e && e.code === "cancelled" ? "" : (e && e.message) || "The AI couldn't check that right now. Try again.";
   }
@@ -124960,6 +125067,9 @@ function open(o){
     const go = $("#slvGo"), typed = ($("#slvText").value || "").trim();
     if (!S.srcs.length && typed.length < 8) { fail("Add a photo of the question, or type it."); return; }
     if (S.srcs.reduce((s, x) => s + aiSourceBytes(x), 0) > AI_LIMIT_BYTES) { fail("That photo is too big to send. Try a smaller one."); return; }
+    // the free plan's free problem is taken on the server before the AI starts; a failed one is given back
+    let took = false;
+    if (locked()) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("solve", null, {quiet: true}); S.busy = false; if (!ok) return; took = true; }
     phoneStop(); go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${S.srcs.length ? "Reading the question…" : "Working it through…"}`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -124969,11 +125079,11 @@ function open(o){
       S.busy = false; if (S.dropped) return;
       if (!SOLVE.ok(R)) throw aiErr("empty", R.note || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
       S.result = R; S.typed = typed; S.shown = oneAtATime() ? 1 : R.steps.length;
-      if (locked() && PLAN.useRun) PLAN.useRun("solve", true);
       try { if (window.SBGS) SBGS.mark("p_solve"); } catch (e) {}
       try { if (window.SBMOMENT) SBMOMENT.used("solve"); } catch (e) {}
       draw(); sheetReady(KK, null, "Your worked solution is ready");
     } catch (e) {
+      if (took) PLAN.refundRun("solve");
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept(KK)) toast("Couldn't solve that one. Open Solve a Problem again to see why.", null, {label: "Open", fn: () => sheetResume(KK)}, {error: true});
@@ -125237,6 +125347,9 @@ function open(exId){
     if (locked() && left() <= 0) { sheetDrop("mock"); if (dlg.open) dlg.close(); PLAN.runsGone("mock", WHY); return; }
     const go = $("#mkGo"), minutes = Math.round(Number($("#mkMin").value));
     if (!(minutes >= 5 && minutes <= 300)) { fail("Set the time allowed, from 5 to 300 minutes."); return; }
+    // the free plan's free mock is taken on the server before the AI starts; a failed one is given back
+    let took = false;
+    if (locked()) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("mock", exId, {quiet: true, why: WHY}); S.busy = false; if (!ok) return; took = true; }
     go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your material…`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -125262,11 +125375,11 @@ function open(exId){
       const qz = {id: uid(), title: uniqueQuizTitle(`Mock Exam: ${ex.title}`.slice(0, 110)), style: fmtLine || "", created: Date.now(), sources: ["Your exam's linked material"].concat(S.past ? [S.past.name] : S.style ? [S.style.name] : []), questions: qs, results: [], kind: "mock", mock: {examId: exId, minutes}};
       d.aiQuizzes = (d.aiQuizzes || []).concat(qz); d.updated = Date.now();
       applyChanges([{kind: "deck", id: d.id, after: d}], null);
-      if (locked() && PLAN.useRun) PLAN.useRun("mock", true, exId);
       try { if (window.SBMOMENT) SBMOMENT.used("mock"); } catch (e) {}
       sheetDrop("mock");
       ready({exId, deckId: d.id, quizId: qz.id, qs, minutes, short: qs.length < S.n ? S.n : 0, unread: mat.unread, whole: mat.whole});
     } catch (e) {
+      if (took) PLAN.refundRun("mock");
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept("mock")) toast("Couldn't write your mock exam. Open it again to see why.", null, {label: "Open", fn: () => sheetResume("mock")}, {error: true});
@@ -135961,8 +136074,8 @@ document.head.appendChild(css);
    here and handed to the reminders list (60-reminders.js, gather() → RM_CORE.compute input "smart"), so it goes out the same ways
    as every other reminder: in the app, the desktop app and the push queue. At most one per task per day and two a day in all,
    never in quiet hours, never on a task you've already worked on today.
-   Free trial: on the free plan they can be tried once, for two weeks from the day Try Free is tapped (settings.smartTrial, the
-   ISO day it started, so it follows the account). After that they're Pro again, and the row says the trial is over. */
+   Free trial: on the free plan they can be tried once, for two weeks from the day Try Free is tapped. The server keeps when it
+   started (the free run "smart", supabase-free-runs.sql), so it follows the account and can't be started again. After that they're Pro again, and the row says the trial is over. */
 var SBSMART = null;
 /*@@SMR-CORE*/
 // The pure part: no DOM and no app state (tests/smart-remind.test.js extracts this block)
@@ -136090,14 +136203,22 @@ const SMR_CORE = (() => {
   const LS_SENT = "studyboard:smartSent";
   // the two-week trial (see the top of this module)
   const TRIAL_DAYS = 14;
-  const trialStart = () => { const s = state.settings && state.settings.smartTrial; return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ""; };
+  // the day it started: from the server (PLAN.runSince("smart"), when the trial was taken there), never the device; tests keep it in settings
+  const PL = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+  const trialStart = () => {
+    const L = PL();
+    if (L && L.runsKnown && L.runsKnown()) { const t = L.runSince("smart"); if (!t) return ""; const d = new Date(t), p2 = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; }
+    if (sbUser || (!window.__SB_TEST && STORE.enforcedByApp)) return "";   // tests only (a test build, signed out)
+    const s = state.settings && state.settings.smartTrial; return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
+  };
   const trialEnds = () => trialStart() ? addDays(trialStart(), TRIAL_DAYS) : "";
   const inTrial = () => !!trialStart() && todayISO() < trialEnds();
   const paywalled = () => !!(SBPRO && SBPRO.locked());
   const locked = () => paywalled() && !inTrial();
   const endsWords = () => { const e = trialEnds(); return e ? parse(addDays(e, -1)).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : ""; };
-  function startTrial(){
+  async function startTrial(){
     if (!paywalled() || trialStart()) return false;
+    const L = PL(); if (!L || !(await L.takeRun("smart", null, {quiet: true, why: "Smart Reminders: a nudge at the start of your free time when a task needs most of the time you have left."}))) return false;
     state.settings = Object.assign({}, state.settings, {smartTrial: todayISO(), reminders: Object.assign({}, (state.settings && state.settings.reminders) || {}, {smart: true})});
     saveSettings();
     toast(`Smart Reminders are on, free until ${endsWords()}`);
@@ -136160,7 +136281,7 @@ const SMR_CORE = (() => {
     return true;
   });
   if (SBPRO) SBPRO.addFeature({id: "smartremind", name: "Smart Reminders", where: "In Settings, Reminders and Notifications: nudges timed to your free time", act: "rm-open", icon: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M12 2v1"/>'});
-  SBSMART = {list, seen, action, row, startTrial, inTrial, core: SMR_CORE};
+  SBSMART = window.SBSMART = {list, seen, action, row, startTrial, inTrial, core: SMR_CORE};
 })();
 /* ===== module: 99-cards-from-link.js ===== */
 /* Cards From a Link (Studyboard Pro, needs AI): one more input in Create with AI / Make Flashcards with AI ("Or From a YouTube Video or
@@ -136530,6 +136651,9 @@ const LINKCARDS = (() => {
       pasted = LINKCARDS.cleanTranscript(tr).text || tr;
     }
     if (!pasted && L.kind === "youtube" && prov !== "gemini" && !(aiCfg().keys || {}).gemini && !aiProYoutube()) { say(`YouTube links need a Gemini key: only Google's Gemini can watch YouTube videos, and you're using ${prov === "anthropic" ? aiClaudeName() : prov === "studyboard" ? "Studyboard AI Pro" : "ChatGPT"}. ${typeof aiGemAllowed === "function" && !aiGemAllowed() ? "Studyboard AI Pro (with Pro) can watch them, or paste" : "Add a free Gemini key in Settings, AI Features, or paste"} the video's transcript (on YouTube, open the description and choose Show Transcript).`, PASTE); return; }
+    // the free plan's one a term is taken on the server before anything is sent; a link that fails gives it back
+    let took = false;
+    if (locked()) { if (o.job.busy) return; o.job.busy = true; const ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("link", null, {why: WHY}); o.job.busy = false; if (!ok) return; took = true; }
     const job = o.job; job.busy = true; go.disabled = true; go.classList.add("busy");
     const ac = typeof AbortController === "function" ? new AbortController() : null;
     job.ac = ac;
@@ -136561,8 +136685,6 @@ const LINKCARDS = (() => {
       if (d.archived) (r.notes = r.notes || []).unshift(`Made from the Internet Archive's copy of this page from ${aiArchDate(d.archived.date)}, because the site doesn't let apps read it. It may be a little out of date.`);
       try { aiRememberStyle(o.custom); } catch (e) {}
       job.busy = false;
-      // the free plan's one a term is spent once something was made (a failed link costs nothing)
-      if (locked() && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) PLAN.useRun("link", false, L.url);
       const show = ctx => o.keepKey ? sheetReady(o.keepKey, () => aiReviewSheet(r, ctx), aiReadyMsg(r)) : aiReviewSheet(r, ctx);
       show({deck: o.deck, courseId: o.courseId, style: o.style, styleName: o.styleName, sources: [title], mode: o.mode, keepKey: o.keepKey, withSave: deck => {
         const cid = deck.courseId || o.courseId || "";
@@ -136573,6 +136695,7 @@ const LINKCARDS = (() => {
         return [{kind: "note", id: n.id, after: n}];
       }});
     } catch (e) {
+      if (took) PLAN.refundRun("link");
       if (e && e.code === "cancelled") return;
       if (!(e && e.link)) console.warn(e);
       done();

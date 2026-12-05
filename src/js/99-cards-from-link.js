@@ -366,6 +366,9 @@ const LINKCARDS = (() => {
       pasted = LINKCARDS.cleanTranscript(tr).text || tr;
     }
     if (!pasted && L.kind === "youtube" && prov !== "gemini" && !(aiCfg().keys || {}).gemini && !aiProYoutube()) { say(`YouTube links need a Gemini key: only Google's Gemini can watch YouTube videos, and you're using ${prov === "anthropic" ? aiClaudeName() : prov === "studyboard" ? "Studyboard AI Pro" : "ChatGPT"}. ${typeof aiGemAllowed === "function" && !aiGemAllowed() ? "Studyboard AI Pro (with Pro) can watch them, or paste" : "Add a free Gemini key in Settings, AI Features, or paste"} the video's transcript (on YouTube, open the description and choose Show Transcript).`, PASTE); return; }
+    // the free plan's one a term is taken on the server before anything is sent; a link that fails gives it back
+    let took = false;
+    if (locked()) { if (o.job.busy) return; o.job.busy = true; const ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("link", null, {why: WHY}); o.job.busy = false; if (!ok) return; took = true; }
     const job = o.job; job.busy = true; go.disabled = true; go.classList.add("busy");
     const ac = typeof AbortController === "function" ? new AbortController() : null;
     job.ac = ac;
@@ -397,8 +400,6 @@ const LINKCARDS = (() => {
       if (d.archived) (r.notes = r.notes || []).unshift(`Made from the Internet Archive's copy of this page from ${aiArchDate(d.archived.date)}, because the site doesn't let apps read it. It may be a little out of date.`);
       try { aiRememberStyle(o.custom); } catch (e) {}
       job.busy = false;
-      // the free plan's one a term is spent once something was made (a failed link costs nothing)
-      if (locked() && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) PLAN.useRun("link", false, L.url);
       const show = ctx => o.keepKey ? sheetReady(o.keepKey, () => aiReviewSheet(r, ctx), aiReadyMsg(r)) : aiReviewSheet(r, ctx);
       show({deck: o.deck, courseId: o.courseId, style: o.style, styleName: o.styleName, sources: [title], mode: o.mode, keepKey: o.keepKey, withSave: deck => {
         const cid = deck.courseId || o.courseId || "";
@@ -409,6 +410,7 @@ const LINKCARDS = (() => {
         return [{kind: "note", id: n.id, after: n}];
       }});
     } catch (e) {
+      if (took) PLAN.refundRun("link");
       if (e && e.code === "cancelled") return;
       if (!(e && e.link)) console.warn(e);
       done();
