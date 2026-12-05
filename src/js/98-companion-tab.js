@@ -3104,7 +3104,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function sideHtml(){
     const n = rd().length;
     return `<div class="cpt-side-bd" data-act="cpt-side-x" aria-hidden="true"></div><aside class="cpt-side${T.side ? " open" : ""}" id="cptSide" aria-label="Chat history"><div class="cpt-side-in">
-      <div class="cpt-side-hd"><b>${esc((info() || {}).name || "Companion")}</b><button type="button" class="cpt-side-x" data-act="cpt-side-x" aria-label="Close chats">${CLOSE}</button></div>
+      <div class="cpt-side-hd"><span class="cpt-side-me">${(info() || {}).name ? AI_ICON : ""}<b>${esc((info() || {}).name || "Companion")}</b></span><button type="button" class="cpt-side-x" data-act="cpt-side-x" aria-label="Close chats">${CLOSE}</button></div>
       ${n ? `<label class="cpt-side-find">${H_FIND}<input type="search" id="cptFind" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>` : ""}
       <div class="cpt-side-top"><button type="button" class="cpt-side-new" data-act="cpt-new">${H_PLUS}<span>New Chat</span></button></div>
       <div class="cpt-side-h">Recents</div>
@@ -3345,6 +3345,9 @@ You can also DO things in Studyboard, but only when the student asks or what the
   .cpt-side.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.32,.72,0,1)}
   .cpt-side-in{flex:1 1 auto}
   .cpt-side-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 12px 10px}
+  .cpt-side-me{display:flex;align-items:center;gap:8px;min-width:0}
+  .cpt-side-me > .ai-ic{flex:none;width:34px!important;height:34px!important}
+  .cpt-side-me > .ai-ic svg:not(.ai-ic-orig){width:100%;height:100%;display:block}
   .cpt-side-hd b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:800 1.35rem/1.2 var(--display);color:var(--ink)}
   .cpt-side-x{flex:none;width:38px;height:38px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer}
   .cpt-side-x:active{background:var(--soft)}
