@@ -3318,15 +3318,21 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-h{position:relative;display:flex;align-items:center;border-radius:12px}
 .cpt-h[hidden]{display:none}
 @media (hover:hover){.cpt-h:hover{background:var(--soft)}}
-.cpt-h:focus-within{background:var(--soft)}
+.cpt-h:has(:focus-visible){background:var(--soft)}
 .cpt-h.on{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .cpt-hmain{flex:1;min-width:0;min-height:40px;padding:8px 10px;border:0;background:none;color:color-mix(in srgb,var(--ink) 86%,transparent);text-align:left;font-size:.93rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .cpt-h.on .cpt-hmain{color:var(--ink);font-weight:600}
 .cpt-hdel{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;opacity:0;pointer-events:none}
 .cpt-hdel svg{width:14px;height:14px}
-.cpt-hdel:hover{color:var(--late,#C62828);background:color-mix(in srgb,var(--late,#C62828) 10%,transparent)}
-.cpt-h:hover .cpt-hdel,.cpt-h:focus-within .cpt-hdel{opacity:1;pointer-events:auto}
-.cpt-h:hover .cpt-hmain,.cpt-h:focus-within .cpt-hmain{padding-right:40px}
+/* the delete button shows on hover only where there is a mouse: on an iPhone a hover that reveals something makes the first tap
+   only "hover", so a chat took two taps to open. A keyboard user still sees it on the row they reach with Tab */
+@media (hover:hover){
+  .cpt-hdel:hover{color:var(--late,#C62828);background:color-mix(in srgb,var(--late,#C62828) 10%,transparent)}
+  .cpt-h:hover .cpt-hdel{opacity:1;pointer-events:auto}
+  .cpt-h:hover .cpt-hmain{padding-right:40px}
+}
+.cpt-h:has(:focus-visible) .cpt-hdel{opacity:1;pointer-events:auto}
+.cpt-h:has(:focus-visible) .cpt-hmain{padding-right:40px}
 /* on a touch screen only the open chat shows its delete button, so the list stays calm */
 @media (hover:none){.cpt-h.on .cpt-hdel{opacity:.7;pointer-events:auto}.cpt-h.on .cpt-hmain{padding-right:40px}}
 .cpt-side-ft{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
