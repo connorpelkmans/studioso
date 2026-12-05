@@ -556,9 +556,9 @@ h2.sec.c2-bh{align-items:center}
 .cr3 .cr-items{display:grid;gap:8px}
 .cr3 .cr-items > li{border:1px solid var(--line);border-left:4px solid var(--c,var(--line));border-radius:12px;padding:10px 12px;background:var(--surface)}
 .cr3 .cr-items .ttl .link-btn{font-weight:700;color:var(--ink);text-align:start}
-/* Companion ring a little smaller so the companion fills it */
-.cpt3-ring{width:116px!important;height:116px!important;margin-top:-58px!important}
-.cpt3-ring .cpt-face{width:98px!important;height:98px!important}
+/* Companion ring: big enough to show the companion off, with the companion filling it */
+.cpt3-ring{width:140px!important;height:140px!important;margin-top:-68px!important}
+.cpt3-ring .cpt-face{width:120px!important;height:120px!important}
 /* Change Companion */
 .cp-oth-d{border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--surface)}
 .cp-oth-d > summary{cursor:pointer;min-height:46px;display:flex;align-items:center;font:700 .95rem var(--display)}
@@ -994,8 +994,8 @@ nav.tabs svg :is(path,rect,circle,line,polyline,polygon,ellipse){vector-effect:n
 @media (max-width:979px){.cpt-log{max-height:max(220px,calc(100dvh - 520px))!important}.cpt-form{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
 /* The chat box reaches down to near the bottom of the screen even when the chat is short, like Notes and the whiteboard
    (on a computer down to the page's foot, on a tablet down to just above the tab bar) */
-@media (min-width:980px){.cpt-log{height:max(260px,calc(100dvh - 440px));max-height:max(260px,calc(100dvh - 440px))!important}}
-@media (min-width:640px) and (max-width:979px){.cpt-log{height:max(260px,calc(100dvh - 572px));max-height:max(260px,calc(100dvh - 572px))!important}}
+@media (min-width:980px){.cpt-log{height:max(260px,calc(100dvh - 464px));max-height:max(260px,calc(100dvh - 464px))!important}}
+@media (min-width:640px) and (max-width:979px){.cpt-log{height:max(260px,calc(100dvh - 596px));max-height:max(260px,calc(100dvh - 596px))!important}}
 .fc-arch-btn{display:inline-flex;align-items:center;gap:6px}
 /* Review, Quizzes */
 .qz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:12px}
