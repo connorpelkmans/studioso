@@ -34,8 +34,9 @@ revoke all on table public.studyboard_free_runs from public, anon, authenticated
 revoke all on sequence public.studyboard_free_runs_id_seq from public, anon, authenticated;
 
 -- The rules: how many (n), how often (per: a number of days, 'month', 'term' or 'ever'), counted for each thing it's used on (each),
--- and whether opening the same thing again is free (reuse: -1 all period, like an exam's forecast or a PDF being edited; a number
--- of hours, like Fix This Grade opened again the same day; 0 never)
+-- and whether opening the same thing again is free (reuse: -1 all period, like an exam's forecast; -2 for good, in later periods
+-- too, like the PDF being edited or the paper in the Writing Studio; a number of hours, like Fix This Grade opened again the same
+-- day; 0 never)
 create or replace function public.studyboard_run_rules()
 returns table (kind text, n int, per text, each boolean, reuse int)
 language plpgsql stable security definer set search_path = public, pg_temp as $$
@@ -53,10 +54,11 @@ begin
       ('mock',     1, 'term',  false,  0),
       ('fix',      1, 'month', true, 24),
       ('wbpic',    2, 'term',  false,  0),
-      ('print',    2, 'ever',  false,  0),
+      ('print',    1, 'term',  false,  0),
       ('present',  1, 'term',  false,  0),
       ('link',     1, 'term',  false,  0),
-      ('pdfedit',  3, 'ever',  false, -1),
+      ('pdfedit',  1, 'term',  false, -2),
+      ('writing',  1, 'term',  false, -2),
       ('photo',    3, 'month', false,  0),
       ('smart',    1, 'ever',  false,  0)
     ) r(k, n, per, each, reuse)
@@ -119,7 +121,10 @@ begin
       'n', r.n, 'per', r.per, 'each', r.each, 'ends', public.studyboard_run_ends(r.per),
       'used', (select count(*) from public.studyboard_free_runs f where f.who = w and f.kind = r.kind and f.period = p and not f.refunded),
       'items', coalesce((select jsonb_agg(f.item order by f.at) from public.studyboard_free_runs f where f.who = w and f.kind = r.kind and f.period = p and not f.refunded and f.item <> ''), '[]'::jsonb),
-      'since', (select min(f.at) from public.studyboard_free_runs f where f.who = w and f.kind = r.kind and f.period = p and not f.refunded)));
+      'since', (select min(f.at) from public.studyboard_free_runs f where f.who = w and f.kind = r.kind and f.period = p and not f.refunded),
+      -- what a kind kept for good was used on in any period (the PDFs and papers that stay open)
+      'kept', case when r.reuse = -2 then coalesce((select jsonb_agg(distinct f.item) from public.studyboard_free_runs f
+                where f.who = w and f.kind = r.kind and not f.refunded and f.item <> ''), '[]'::jsonb) else '[]'::jsonb end));
   end loop;
   return jsonb_build_object('kinds', res);
 end $$;
@@ -140,8 +145,8 @@ begin
   p := public.studyboard_run_period(r.per);
   -- one at a time for this account and kind: two devices can't both take the last one
   perform pg_advisory_xact_lock(hashtextextended('sbrun|' || w || '|' || p_kind, 0));
-  if r.reuse <> 0 and it <> '' and exists (select 1 from public.studyboard_free_runs f where f.who = w and f.kind = p_kind and f.period = p and f.item = it and not f.refunded
-      and (r.reuse < 0 or f.at > now() - make_interval(hours => r.reuse))) then
+  if r.reuse <> 0 and it <> '' and exists (select 1 from public.studyboard_free_runs f where f.who = w and f.kind = p_kind and f.item = it and not f.refunded
+      and (r.reuse = -2 or f.period = p) and (r.reuse < 0 or f.at > now() - make_interval(hours => r.reuse))) then
     return jsonb_build_object('ok', true, 'reused', true);
   end if;
   select count(*) into used from public.studyboard_free_runs f

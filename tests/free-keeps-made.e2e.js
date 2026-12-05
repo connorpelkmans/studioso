@@ -62,7 +62,7 @@ const SEED = () => ({v: 2, updated: 1, decks: [], tasks: [], notes: [],
     await act("pdr-open", "f1"); await page.waitForSelector('.pdr-page[data-p="1"] .pdr-cv', {timeout: 15000}); await page.waitForTimeout(400);
     ok(await page.evaluate(() => !!document.querySelector('.pdr-sheet[data-free]') && !document.querySelector('.pdr-sheet [data-act="pde-ask"]') && !document.querySelector('.pdr-sheet [data-act="pdr-cm-mode"]')), "free: the reader opens without Ask, Study or comments");
     ok(await page.locator('.pdr-sheet .pdr-modes [data-act="pdr-mode"]').count() === 2, "free: Read and Mark Up modes");
-    ok(/3 free/.test(await page.locator('.pdr-sheet .pdr-modes [data-act="pde-mode"]').innerText()), "free: Edit is there, with 3 free PDFs to edit");
+    ok(/1 free this term/.test(await page.locator('.pdr-sheet .pdr-modes [data-act="pde-mode"]').innerText()), "free: Edit is there, with 1 free PDF to edit this term");
     ok(await page.locator('.pdr-page[data-p="1"] [data-h="h1"]').count() > 0, "free: the highlight already made is shown on the page");
     ok(/come with Pro/.test(await dlgText()), "free: it says what comes with Pro");
     await page.click('[data-act="pdr-side"]'); await page.waitForTimeout(250);
@@ -78,26 +78,35 @@ const SEED = () => ({v: 2, updated: 1, decks: [], tasks: [], notes: [],
     await act("pdr-hl-card", "h1"); await page.waitForTimeout(400);
     ok(await page.locator("dialog[open] .plan-sheet").count() === 1 && /Reading and highlighting are free/.test(await dlgText()), "free: a card from a highlight opens the Pro sheet");
     await closeAll(); await page.waitForTimeout(200);
-    // the PDF editor: free on 3 PDFs in all, and a PDF that used one stays editable
+    // the PDF editor: free on one PDF a term (asked first), and that PDF stays editable for good
     const left = () => page.evaluate(() => window.__sbPlanObj().runsLeft("pdfedit"));
-    ok(await left() === 3, "free: 3 PDFs to edit");
-    await act("pde-edit", "f2"); await page.waitForSelector('.pdr-sheet #pdeBtn[aria-pressed="true"]', {timeout: 15000}); await page.waitForTimeout(300);
-    ok(await page.locator("dialog[open] .plan-sheet").count() === 0 && await left() === 2, "free: Edit on a PDF opens the editor and uses 1 of the 3");
+    ok(await left() === 1, "free: 1 PDF to edit this term");
+    await act("pde-edit", "f2"); await page.waitForSelector("#askDlg[open]", {timeout: 5000});
+    ok(/one PDF a term/.test(await page.textContent("#askDlg")) && await left() === 1, "free: Edit asks first, and nothing is used yet");
+    await page.click("#askDlg #askNo"); await page.waitForTimeout(250);
+    ok(await left() === 1 && await page.locator('.pdr-sheet #pdeBtn[aria-pressed="true"]').count() === 0, "free: Not Now uses nothing and doesn't open the editor");
+    await act("pde-edit", "f2"); await page.waitForSelector("#askDlg[open]", {timeout: 5000}); await page.click("#askDlg #askYes");
+    await page.waitForSelector('.pdr-sheet #pdeBtn[aria-pressed="true"]', {timeout: 15000}); await page.waitForTimeout(300);
+    ok(await page.locator("dialog[open] .plan-sheet").count() === 0 && await left() === 0, "free: Edit This PDF opens the editor and uses this term's one");
     ok(await page.locator('.pdr-sheet [data-act="pde-dl"]').count() === 1, "free: a PDF being edited can be downloaded with its edits");
     await closeAll(); await page.waitForTimeout(200);
     await act("pde-edit", "f2"); await page.waitForSelector('.pdr-sheet #pdeBtn[aria-pressed="true"]', {timeout: 15000}); await page.waitForTimeout(300);
-    ok(await page.locator("dialog[open] .plan-sheet").count() === 0 && await left() === 2, "free: editing the same PDF again costs nothing");
+    ok(await page.locator("dialog[open] .plan-sheet, #askDlg[open]").count() === 0 && await left() === 0, "free: editing the same PDF again costs nothing and asks nothing");
     await closeAll(); await page.waitForTimeout(200);
-    await page.evaluate(async () => { const L = window.__sbPlanObj(); await L.takeRun("pdfedit", "x1", {quiet: true}); await L.takeRun("pdfedit", "x2", {quiet: true}); });
-    ok(await left() === 0, "free: after 3 PDFs, none left");
     await act("pde-edit", "f1"); await page.waitForTimeout(400);
-    ok(await page.locator("dialog[open] .plan-sheet").count() === 1 && /used your 3 free PDFs to edit/.test(await dlgText()) && /editing on every PDF/.test(await dlgText()), "free: a 4th PDF opens the Pro sheet: " + (await dlgText()).slice(0, 160));
+    ok(await page.locator("dialog[open] .plan-sheet").count() === 1 && /this term.s free PDF to edit/.test(await dlgText()) && /editing on every PDF/.test(await dlgText()), "free: a second PDF this term opens the Pro sheet: " + (await dlgText()).slice(0, 160));
     await closeAll(); await page.waitForTimeout(200);
     await act("pdr-open", "f1"); await page.waitForSelector('.pdr-page[data-p="1"] .pdr-cv', {timeout: 15000}); await page.waitForTimeout(300);
     ok(await page.locator('.pdr-sheet [data-act="pde-mode"]').count() === 0, "free: with none left, a new PDF's reader has no Edit");
     await closeAll(); await page.waitForTimeout(200);
     await act("pde-edit", "f2"); await page.waitForSelector('.pdr-sheet #pdeBtn[aria-pressed="true"]', {timeout: 15000}); await page.waitForTimeout(300);
-    ok(await page.locator("dialog[open] .plan-sheet").count() === 0, "free: a PDF that used one is still editable after the 3 are gone");
+    ok(await page.locator("dialog[open] .plan-sheet").count() === 0, "free: the PDF that used this term's one stays editable");
+    await closeAll(); await page.waitForTimeout(200);
+    // next term: that PDF stays editable for good, and there's a new free one
+    await page.evaluate(() => { const st = window.__sbProStudy.state(), fr = st.settings.freeRuns; fr.pdfedit = Object.assign({}, fr.pdfedit, {p: "t:2020-01-01"}); });
+    ok(await left() === 1, "free: a new term brings a new free PDF");
+    await act("pde-edit", "f2"); await page.waitForSelector('.pdr-sheet #pdeBtn[aria-pressed="true"]', {timeout: 15000}); await page.waitForTimeout(300);
+    ok(await page.locator("dialog[open] .plan-sheet, #askDlg[open]").count() === 0 && await left() === 1, "free: last term's PDF opens in the editor for good, without asking or using the new one");
     await closeAll(); await page.waitForTimeout(200);
 
     // a lecture recording: its transcript opens

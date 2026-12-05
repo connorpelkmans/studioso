@@ -2548,8 +2548,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     }
     repaint(); bar();
   }
-  // Free plan: the editor works on 3 PDFs, for good (PLAN.runsLeft("pdfedit"), per "ever"). One is counted on a PDF the first time
-  // it's edited, and that PDF stays editable (with Download and Turn In) from then on; after the third, Edit is Pro.
+  // Free plan: the editor works on one PDF a term (PLAN.runsLeft("pdfedit"), per "term", kept). It's counted on a PDF the first time
+  // it's edited (asked first), and that PDF stays editable (with Download and Turn In) for good, later terms too; any other is Pro.
   // "pro": no limit; "open": this PDF used one; "left": it hasn't, and some are left; "": none left
   const PL = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
   function freeEdit(fid){
@@ -2560,14 +2560,16 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   const EDIT_WHY = "Editing PDFs is part of Studyboard Pro: retype text, fill and sign forms, add pages, and the rest of the PDF tools. Reading and highlighting are free.";
   hook("act", (act, el, id) => {
     if (!act.startsWith("pde-")) return false;
-    // free plan: reading and highlighting are free; editing is free on 3 PDFs (freeEdit), then Pro
+    // free plan: reading and highlighting are free; editing is free on one PDF a term (freeEdit), then Pro
     if ((act === "pde-edit" || act === "pde-mode") && P.locked()) {
       const r = R(), fid = act === "pde-edit" ? id : r && r.fid, fe = freeEdit(fid), L = PL();
       if (!fe) { if (L) { if (L.runsGone) L.runsGone("pdfedit", EDIT_WHY); else L.openSheet(EDIT_WHY); } return true; }
       if (fe === "left") {
         // taken on the server; this PDF stays editable from then on
-        const pg = r && r.fid === fid ? r.cur : 0;
-        L.takeRun("pdfedit", fid, {why: EDIT_WHY}).then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); });
+        const pg = r && r.fid === fid ? r.cur : 0, f = state.files[fid];
+        askBox({title: "Edit This PDF for Free?", text: `The free plan edits one PDF a term. Use it on ${f && f.name ? f.name : "this PDF"}? You can edit this one as much as you like, for good. Your next free PDF comes next term.`, yes: "Edit This PDF", alt: "See Pro", no: "Not Now"})
+          .then(a => a === "alt" ? (L.openSheet(EDIT_WHY), false) : a === true && L.takeRun("pdfedit", fid, {quiet: true, why: EDIT_WHY}))
+          .then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); });
         return true;
       }
     }
@@ -3767,7 +3769,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     }).observe(document.documentElement, {attributes: true, attributeFilter: ["class"]}); }
   SBPDE = window.SBPDE = {
     readerBtn: note => `<button type="button" class="btn small pde-mode" data-act="pde-mode" aria-pressed="false" id="pdeBtn">${ico(IC.edit)}Edit${note ? `<span class="mini pde-free">${esc(note)}</span>` : ""}<b class="pdr-badge" hidden></b></button>`,
-    // the free plan's 3 PDFs to edit (see freeEdit)
+    // the free plan's PDF to edit this term (see freeEdit)
     freeEdit,
     freeLeft: () => { try { return PL() ? PL().runsLeft("pdfedit") : 0; } catch (e) { return 0; } },
     // how to draw a page: with fillable fields, the fields are typed into on the page, so the picture leaves them out

@@ -1257,6 +1257,25 @@ const zItem = (x, lib) => { const c = CITE.clean(Object.assign({}, x.csljson || 
 const BETA = true;
 const betaHead = html => BETA ? html.replace(/(<span class="sh-kick">[^<]*)(<\/span>)/, '$1<span class="sb-beta" title="Beta: still being improved">Beta</span>$2').replace(/(<span class="g2-ring sh-ring"[^>]*>)/, '$1<span class="sb-beta sb-beta-alt" aria-hidden="true">Beta</span>') : html;
 const PRO_WHY = "Writing Studio is part of Studyboard Pro: a reference manager for every paper, with Zotero's citation engine and thousands of styles, quotes from your highlights, an outline and a citation check.";
+
+/* The free plan: the whole Studio on one paper a term (PLAN "writing" in 10-plan.js, kept for good). The paper that used it opens as it
+   does on Pro, for good, and stays open in later terms; any other paper (and My Library and Zotero without a paper) is Pro. */
+const wsPlan = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+const freeHere = id => { const L = wsPlan(); try { return !!(id && L && L.runUsedOn && L.runUsedOn("writing", id)); } catch (e) { return false; } };
+const freeLeft = () => { const L = wsPlan(); try { return L && L.runsLeft ? L.runsLeft("writing") : 0; } catch (e) { return 0; } };
+// locked for this paper (no id: anything without a paper)
+const lockedFor = id => !!(window.SBPRO && SBPRO.locked()) && !freeHere(id);
+// what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
+const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ' <span class="mini rb-free">1 free this term</span>' : ' <span class="pro-badge">PRO</span>';
+// offer this term's free paper (asked first: it's one a term); resolves true once it's this paper's
+async function useFree(id){
+  const t = state.tasks[id], L = wsPlan(); if (!t || !L) return false;
+  if (!(freeLeft() > 0)) { if (L.runsGone) L.runsGone("writing", PRO_WHY); else L.openSheet(PRO_WHY); return false; }
+  const a = await askBox({title: "Use Your Free Paper?", text: `The free plan gets the whole Writing Studio on one paper a term: sources, quotes from your highlights, an outline and a citation check. Use it on ${t.title}? It stays open for this paper for good, as much as you like. Your next free paper comes next term.`, yes: "Use It Here", alt: "See Pro", no: "Not Now"});
+  if (a === "alt") { L.openSheet(PRO_WHY); return false; }
+  if (a !== true) return false;
+  return !!(await L.takeRun("writing", id, {quiet: true, why: PRO_WHY}));
+}
 const ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 1.5zM4 19.5A2 2 0 0 0 6 21h12"/><path d="M9 7h6M9 11h4"/></svg>';
 const WRITING = /\b(essay|paper|report|presentation|thesis|dissertation|draft|write[- ]?up|reflection|proposal|review|portfolio|speech|article|memo|brief|research|annotated|bibliography|literature)\b/i;
 // a paper that already has something in Writing Studio: sources, quotes or a saved draft
@@ -1362,13 +1381,12 @@ function milestoneOf(t){
 }
 function taskBtn(t){
   if (!t || inPreview() || !window.SBPRO) return "";
-  const pro = SBPRO.locked() ? ' <span class="pro-badge">PRO</span>' : "";
-  const m = milestoneOf(t);
+  const m = milestoneOf(t), pro = badgeFor(m ? m.parent.id : t.id);
   // in a task's sheet the row is tight: the short label there (like Rubric Check's), the full name for the tooltip and screen readers
   if (m) return `<button type="button" class="btn ws-btn ws-ms${m.done ? " is-met" : ""}" data-act="ws-open" data-id="${esc(m.parent.id)}" data-ws-to="${m.tab}" title="Open ${esc(m.parent.title)} in Writing Studio" aria-label="Writing Studio: ${esc(m.label)}">${ICON}<span class="ws-long">Writing Studio</span><span class="ws-step">${m.done ? "✓ " : ""}${esc(m.label)}</span>${pro}</button>`;
   if (!eligible(t)) return "";
   // the free plan keeps one Rubric Check a month (not the Studio): it sits beside the Studio's PRO button while it's there
-  const rub = SBPRO.locked() && window.SBRUBRIC && SBRUBRIC.freeBtn ? SBRUBRIC.freeBtn(t) : "";
+  const rub = lockedFor(t.id) && window.SBRUBRIC && SBRUBRIC.freeBtn ? SBRUBRIC.freeBtn(t) : "";
   return `<button type="button" class="btn ws-btn" data-act="ws-open" data-id="${esc(t.id)}" title="Writing Studio" aria-label="Writing Studio">${ICON}<span class="ws-long">Writing Studio</span><span class="ws-short">Writing</span>${pro}</button>${rub}`;
 }
 // A small chip on Board cards and Do This Next, only for a paper that already has something in Writing Studio (cards stay uncluttered)
@@ -1408,7 +1426,7 @@ async function enrich(tid, sid, fid, getText){
 }
 function addQuote(tid, fid, h, o){
   const t = state.tasks[tid], f = state.files[fid]; if (!t || !f || !h || !h.t) return false;
-  if (window.SBPRO && SBPRO.locked()) { PLAN.openSheet(PRO_WHY); return false; }
+  if (lockedFor(tid)) { PLAN.openSheet(PRO_WHY); return false; }
   const w = wsOf(t); w.style = w.style || styleOf(t, w);
   if (w.q.some(q => q.hl === h.id && q.fid === fid)) { toast(`Already in ${t.title}`, null, {label: "Open", fn: () => open(tid, "quotes")}); return false; }
   if (w.q.length >= MAX_Q) { toast("This paper has as many quotes as it can hold."); return false; }
@@ -1438,15 +1456,15 @@ function readerTarget(fid){
   return ps.length === 1 ? {t: ps[0], studio: false, n: 0} : null;
 }
 function readerBar(fid){
-  if (!window.SBPRO || SBPRO.locked() || inPreview()) return "";
-  const x = readerTarget(fid); if (!x) return "";
+  if (!window.SBPRO || inPreview()) return "";
+  const x = readerTarget(fid); if (!x || lockedFor(x.t.id)) return "";
   if (RD && RD.fid === fid) RD.shown = true;
   return `<div class="pdr-ws" role="note">${ICON}<span class="pdr-ws-t">Writing Studio: <b>${esc(x.t.title)}</b></span><span class="mini" id="pdrWsN">${x.n ? `${x.n} quote${x.n === 1 ? "" : "s"} added` : "Highlight a passage to add it as a quote"}</span><span class="spacer"></span><button type="button" class="btn small" data-act="pdr-ws-back" data-id="${esc(x.t.id)}">${x.studio ? "Back to Writing Studio" : "Open"}</button></div>`;
 }
 // What the reader shows by a highlight just made, when it can go straight to a paper
 function hlPop(fid, h){
-  if (!h || h.m || !window.SBPRO || SBPRO.locked() || quotedIn(fid, h.id)) return "";
-  const x = readerTarget(fid); if (!x) return "";
+  if (!h || h.m || !window.SBPRO || quotedIn(fid, h.id)) return "";
+  const x = readerTarget(fid); if (!x || lockedFor(x.t.id)) return "";
   return `<span class="mini pdr-pop-lbl">Highlighted.</span><button type="button" class="btn small primary" data-act="pdr-paper-to" data-id="${esc(h.id)}" data-t="${esc(x.t.id)}" title="Add it to ${esc(x.t.title)}">Add as Quote</button>`;
 }
 function openReader(tid, fid, page){
@@ -1467,10 +1485,12 @@ dlg.addEventListener("close", () => {
 
 function open(id, tab){
   const t = state.tasks[id]; if (!t) return;
-  if (window.SBPRO && SBPRO.locked()) {
-    // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet; the rest of the Studio is Pro
+  if (lockedFor(id)) {
+    // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet
     if (tab === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) { SBRUBRIC.open(id); return; }
-    PLAN.openSheet(PRO_WHY); return;
+    // this term's free paper, offered for this one; else the Pro sheet
+    useFree(id).then(ok => { if (ok) open(id, tab); });
+    return;
   }
   RD = null;
   if (W.tid !== id || W.hub) Object.assign(W, {tid: id, hub: "", paste: "", res: null, tab: "", found: null, show: null, diff: null, also: null, offerOff: false, okMsg: "", redo: false, attachFor: ""});
@@ -2710,12 +2730,32 @@ function planNote(inView){
   const today = todayISO(), last = addDays(today, CHECK_DAYS);
   const t = allTasks().filter(x => x.status !== "done" && x.due && x.due >= today && x.due <= last && eligible(x) && (!inView || inView(x))).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
     .find(x => { const w = wsOf(x); return w.draft && (!w.chk || w.chk.h !== w.draft.h); });
-  if (!t) return null;
+  if (!t) return freeNote(inView);
   const w = wsOf(t), n = dayDiff(today, t.due), when = n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
   const what = w.chk ? "has changed since its last citation check" : "hasn't had a citation check yet";
   const why = n === 0 ? "a last look catches a missing reference before you hand it in." : "checking now leaves time to find a missing source or fix a reference.";
   return {k: "ready", main: `<b>${esc(t.title)}</b> is due ${when}. Your saved draft ${what}: ${why}`,
     acts: `<button class="btn small primary" data-act="ws-open" data-id="${esc(t.id)}" data-ws-to="check">Check Citations</button>`};
+}
+
+/* The free plan's paper this term, offered when an essay or paper is coming up and it's still unused. Only for a task that is clearly
+   a written paper: its title names an essay, a research or term paper, a thesis, a literature review, an annotated bibliography, a
+   report to write (book, research) or a kind of essay (argumentative, persuasive, expository...), and not an exam paper, a practice or
+   past paper, a numbered paper (IB's Paper 1) or homework. Due in 2 to 21 days: soon enough to matter, early enough for sources. One
+   row, the soonest; Not Now hides it for that paper. */
+const ESSAY = /\b(essays?|(research|term|position|reaction|response|reflection|reflective|discussion|seminar|concept|final|course|argument|analysis)\s+papers?|papers?|thesis|dissertation|lit(erature)?\.?\s+reviews?|annotated\s+bibliograph(y|ies)|(book|research)\s+reports?|critical\s+(analysis|review|response)|argumentative|persuasive|expository|op-?ed|close\s+reading|literary\s+analysis|rhetorical\s+analysis|compare(\s+and|\s*&)?\s+contrast)\b/i;
+const NOT_ESSAY = /\b(past|practice|exam|question|mock|sample|specimen)\s+papers?\b|\bpapers?\s*(\d|i{1,3}\b|one\b|two\b|three\b)|\bpaper\s+(airplanes?|towns?|chromatography|mach[eé]|cut|craft|plates?|chain)|\b(homework|hw|worksheet|problem\s+sets?|psets?|quiz|exam|midterm|final\s+exam|test)\b/i;
+const isEssay = t => !!t && !t.prepFor && !t.breakdownOf && t.type !== "Lab" && ESSAY.test(String(t.title || "")) && !NOT_ESSAY.test(String(t.title || ""));
+const FREE_HIDE = "studyboard:wsFreeHide";
+function freeNote(inView){
+  if (!window.SBPRO || !SBPRO.locked() || inPreview() || !(freeLeft() > 0)) return null;
+  const today = todayISO(), hid = (() => { try { return JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; } catch (e) { return {}; } })();
+  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 2 && dayDiff(today, x.due) <= 21 && eligible(x) && isEssay(x) && !hid[x.id] && (!inView || inView(x)))
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))[0];
+  if (!t) return null;
+  const n = dayDiff(today, t.due), c = courseOf(t.courseId);
+  return {k: "ws", main: `<b>${esc(t.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is due in ${n} days. Your free Writing Studio paper this term is unused: sources, quotes, an outline and a citation check, all in one place.`,
+    acts: `<button class="btn small primary" data-act="ws-open" data-id="${esc(t.id)}">Use It on This Paper</button><button class="btn small" data-act="ws-free-hide" data-id="${esc(t.id)}">Not Now</button>`};
 }
 
 /* ---------- Wiring ---------- */
@@ -3039,11 +3079,18 @@ hook("changed", changes => {
 });
 hook("act", (act, el, id) => {
   if (act === "ws-lib" || act === "ws-zot") { if (dlg.open) dlg.close(); openHub(act === "ws-zot" ? "zotero" : "library"); return true; }
+  if (act === "ws-free-hide") { try { const o = JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(FREE_HIDE, JSON.stringify(o)); } catch (e) {} scheduleRender(); return true; }
   if (act !== "ws-open") return false;
+  const to = el && el.dataset ? el.dataset.wsTo : "";
+  // offering this term's free paper: the sheet underneath stays open, so Not Now leaves the student where they were
+  if (lockedFor(id) && !(to === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) && freeLeft() > 0) {
+    useFree(id).then(ok => { if (!ok) return; if (dlg.open) dlg.close(); open(id, to); });
+    return true;
+  }
   if (dlg.open) dlg.close();
-  open(id, el && el.dataset ? el.dataset.wsTo : ""); return true;
+  open(id, to); return true;
 });
-if (window.SBPRO) SBPRO.addFeature({id: "writing", name: "Writing Studio", free: "—", pro: "Included", where: "On a paper, essay or project: sources (with Zotero), citations in 10,000+ styles, quotes from your highlights, an outline and a citation check", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 1.5zM4 19.5A2 2 0 0 0 6 21h12"/><path d="M9 7h6M9 11h4"/>'});
+if (window.SBPRO) SBPRO.addFeature({id: "writing", name: "Writing Studio", free: "1 paper a term", pro: "Unlimited", where: "On a paper, essay or project: sources (with Zotero), citations in 10,000+ styles, quotes from your highlights, an outline and a citation check", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 1.5zM4 19.5A2 2 0 0 0 6 21h12"/><path d="M9 7h6M9 11h4"/>'});
 
 const css = document.createElement("style");
 css.textContent = `
@@ -3325,5 +3372,5 @@ svg.ws-zic{display:block;flex:none}
 `;
 document.head.appendChild(css);
 
-window.SBWRITE = {taskBtn, chip, open, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, milestoneOf, reviewHtml, planNote};
+window.SBWRITE = {taskBtn, chip, open, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, milestoneOf, reviewHtml, planNote};
 })();

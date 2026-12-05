@@ -342,7 +342,7 @@ var SBPRO = null;
   // The Free and Pro table. A feature the free plan has a few free uses of shows them, worked out from the same rule that counts
   // them (PLAN.runsCell: RUN_RULES and the server's free_runs), and Unlimited for Pro; the free uses with no feature row of their
   // own (Quiz Me, Photo to Note…) follow the top ones
-  const RUN_OF = {forecast: "forecast", reader: "pdfedit", lecture: "lecture", rubric: "rubric", fixgrade: "fix", print: "print", present: "present", teachback: "teach", smartremind: "smart"};
+  const RUN_OF = {writing: "writing", forecast: "forecast", reader: "pdfedit", lecture: "lecture", rubric: "rubric", fixgrade: "fix", print: "print", present: "present", teachback: "teach", smartremind: "smart"};
   const MORE_RUNS = ["quiz", "solve", "mock", "photo", "link", "wbpic"];
   const cell = k => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsCell ? PLAN.runsCell(k) : ""; } catch (e) { return ""; } };
   const compareRows = () => {
@@ -1832,7 +1832,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const build = () => { const o = PR.opts; return PR.kind === "week" ? weekHtml(o) : PR.kind === "term" ? termHtml(o) : PR.kind === "grades" ? gradesHtml(o) : PR.kind === "sheet" ? (window.SBEXAMSHEET ? SBEXAMSHEET.html(PR.exam, o) : "") : prepHtml(o); };
 
   /* The sheet */
-  /* The free plan (after the free weeks) has two prints in all, for good (PLAN.runsLeft("print"), per "ever" in 10-plan.js):
+  /* The free plan (after the free weeks) has one print a term (PLAN.runsLeft("print"), per "term" in 10-plan.js):
      the sheet opens and previews while one is left, and a use is counted only when Print is pressed */
   const PRINT_WHY = "Print and Save as PDF: a week agenda, the term calendar, a grade report or an exam prep plan, on paper or as a PDF.";
   const printLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("print") : 0; } catch (e) { return 0; } };
@@ -1906,7 +1906,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return false;
   });
   hook("menu", () => inPreview() ? "" : `<button data-act="pro-pr-open" data-group="study"><span>Print or Save as PDF${P.locked() && printLeft() > 0 ? ` <span class="mini pr-free-tag">${printLeft()} free</span>` : P.locked() || tagPro() ? " " + PRO_BADGE : ""}<span class="sub">A week agenda, the term calendar, a grade report or an exam prep plan</span></span></button>`);
-  P.addFeature({id: "print", name: "Print and PDF", free: "2 prints", pro: "Unlimited", where: "In Schedule, Due Dates, Grades and Settings: a week agenda, term calendar, grade report or exam prep plan", act: "pro-pr-open", icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'});
+  P.addFeature({id: "print", name: "Print and PDF", free: "1 print a term", pro: "Unlimited", where: "In Schedule, Due Dates, Grades and Settings: a week agenda, term calendar, grade report or exam prep plan", act: "pro-pr-open", icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'});
   Object.assign(P, {openPrint, printRaw, printHtml: () => PR ? build() : "", redrawPrint: () => { if (PR && dlg.open && dlg.querySelector(".pr-body")) drawPrint(); }});
 
   const css = document.createElement("style");
@@ -2713,9 +2713,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!isPdf(f) && !isOffice(f)) { fileSheet(f); return; }
     close();
     const rev = curRev(f), ofc = isOffice(f), PDE = ofc ? null : window.SBPDE;
-    // the free plan can edit 3 PDFs (SBPDE.freeEdit): "open" when this one used one (Edit and Download are drawn), "left" when it can
+    // the free plan can edit one PDF a term (SBPDE.freeEdit): "open" when this one used one (Edit and Download are drawn), "left" when it can
     const edit = free && PDE && PDE.freeEdit ? PDE.freeEdit(fid) : "", lite = free && edit !== "open";
-    const freeNote = edit === "left" ? (n => `${n} free`)(PDE.freeLeft()) : "";
+    const freeNote = edit === "left" ? "1 free this term" : "";
     R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: Math.max(1, page || lastPage(rev.assetId) || 1), side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free};
     // Word, PowerPoint and Excel files have no PDF tools, so Highlights and Download sit in the top row and the second row is left out
     const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`, ofcTop = (ofc || lite) && !view;

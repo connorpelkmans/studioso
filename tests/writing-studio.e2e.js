@@ -294,9 +294,40 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
   /* ---------- Locked ---------- */
   const lctx = await mkCtx({free: true}), lp = await open(lctx);
   await act(lp, "edit-task", "t1"); await lp.waitForSelector('#dlg[open] [data-act="ws-open"]');
-  ok(/PRO/.test(await lp.textContent('#dlg[open] [data-act="ws-open"]')), "free accounts see a PRO badge");
+  // which tasks count as an essay or paper, for the Today's Plan offer (the title has to say so)
+  const essays = await lp.evaluate(() => {
+    const T = (title, type) => SBWRITE.isEssay({id: "z", title, type: type || "Assignment"});
+    const yes = ["Research paper: urban heat", "Essay 2: Macbeth and ambition", "Argumentative Essay", "Term Paper draft", "Literature Review", "Lit review – CRISPR ethics", "Annotated Bibliography", "Book report: Animal Farm", "Final paper", "Position paper on carbon tax", "Reflection paper week 6", "Compare and contrast essay", "Rhetorical analysis", "Thesis chapter 1", "Op-ed assignment", "Persuasive essay outline"];
+    const no = ["Problem set 4", "Paper 1 practice", "Past papers 2019", "Practice paper", "Lab report 3", "Paper airplane challenge", "Essay quiz", "Midterm exam", "Chapter 5 reading", "Presentation slides", "Homework 7", "Paper chromatography lab", "Discussion post week 3"];
+    return {miss: yes.filter(x => !T(x)), wrong: no.filter(x => T(x, /lab/i.test(x) ? "Lab" : "Assignment"))};
+  });
+  ok(!essays.miss.length && !essays.wrong.length, "essays and papers are told apart from exams, practice papers, labs and homework: " + JSON.stringify(essays));
+  const note = await lp.evaluate(() => { const r = SBWRITE.freeNote(); return r ? r.main + " | " + r.acts : ""; });
+  ok(/Research paper: urban heat/.test(note) && /free Writing Studio paper this term is unused/.test(note) && /Use It on This Paper/.test(note), "Today's Plan offers this term's free paper for the essay coming up: " + note.slice(0, 120));
+  await lp.evaluate(() => { const st = window.__sbProStudy.state(); st.tasks.t8 = {id: "t8", title: "Essay: Hamlet's delay", courseId: "c2", type: "Assignment", due: new Date(Date.now() + 864e5).toISOString().slice(0, 10), status: "todo", priority: "med", created: 8}; });
+  ok(/Research paper/.test(await lp.evaluate(() => SBWRITE.freeNote().main)), "an essay due tomorrow is too late for the offer (2 to 21 days ahead)");
+  await act(lp, "ws-free-hide", "t1"); await lp.waitForTimeout(200);
+  ok(await lp.evaluate(() => SBWRITE.freeNote()) === null, "Not Now hides the offer for that paper");
+  await lp.evaluate(() => { localStorage.removeItem("studyboard:wsFreeHide"); delete window.__sbProStudy.state().tasks.t8; });
+  ok(/1 free this term/.test(await lp.textContent('#dlg[open] [data-act="ws-open"]')), "free accounts see 1 free paper this term on the button");
+  await lp.click('#dlg[open] [data-act="ws-open"]'); await lp.waitForSelector("#askDlg[open]");
+  ok(/one paper a term/.test(await lp.textContent("#askDlg")) && /Research paper: urban heat/.test(await lp.textContent("#askDlg")), "it asks before using this term's free paper");
+  await lp.click("#askDlg #askNo"); await lp.waitForTimeout(250);
+  ok(await lp.evaluate(() => StudyboardPlan.runsLeft("writing")) === 1 && await lp.locator("#dlg[open] .ws-tabs").count() === 0, "Not Now uses nothing");
+  await lp.click('#dlg[open] [data-act="ws-open"]'); await lp.waitForSelector("#askDlg[open]"); await lp.click("#askDlg #askYes");
+  await lp.waitForSelector("#dlg[open] .ws-tabs", {timeout: 8000});
+  ok(await lp.evaluate(() => StudyboardPlan.runsLeft("writing")) === 0, "Use It Here opens the whole Studio on this paper");
+  ok(await lp.evaluate(() => SBWRITE.freeNote()) === null, "once it's used, Today's Plan stops offering it");
+  await act(lp, "edit-task", "t1"); await lp.waitForSelector('#dlg[open] [data-act="ws-open"]');
+  ok(!/PRO|free this term/.test(await lp.textContent('#dlg[open] [data-act="ws-open"]')), "the paper's button has no badge any more");
+  await lp.click('#dlg[open] [data-act="ws-open"]'); await lp.waitForSelector("#dlg[open] .ws-tabs", {timeout: 8000});
+  ok(await lp.locator("#askDlg[open]").count() === 0, "and it opens again without asking, as often as they like");
+  // a second paper this term: Pro
+  await lp.evaluate(() => { const st = window.__sbProStudy.state(); st.tasks.t9 = {id: "t9", title: "Essay: The Great Gatsby and the American Dream", courseId: "c2", type: "Assignment", due: new Date(Date.now() + 864e6).toISOString().slice(0, 10), status: "todo", priority: "med", created: 9}; });
+  await act(lp, "edit-task", "t9"); await lp.waitForSelector('#dlg[open] [data-act="ws-open"]');
+  ok(/PRO/.test(await lp.textContent('#dlg[open] [data-act="ws-open"]')), "another paper shows PRO once this term's is used");
   await lp.click('#dlg[open] [data-act="ws-open"]'); await lp.waitForSelector("#dlg[open] .plan-sheet");
-  ok(/Writing Studio is part of Studyboard Pro/.test(await lp.textContent("#dlg[open]")), "which opens the Pro sheet");
+  ok(/Writing Studio/.test(await lp.textContent("#dlg[open]")) && /next term/.test(await lp.textContent("#dlg[open]")), "which opens the Pro sheet, saying the next free paper comes next term");
   await act(lp, "cm-open", "c1", {kind: "course"}); await lp.waitForSelector("#dlg[open] .cm-sheet");
   ok(await lp.locator("#dlg[open] .plan-sheet").count() === 0, "while Concept Maps are free for everyone");
   await lctx.close();

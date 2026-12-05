@@ -231,7 +231,7 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     ok(await pf.locator("#aiLinkD summary .pro-badge").count() === 1, "free: after that, the link input shows it's Pro");
     const sent = pf.context().gem.length;
     await pf.click("#aiLinkD summary"); await pf.waitForTimeout(300);
-    ok(await pf.evaluate(() => !!window.__sbSync.dlg.querySelector(".plan-sheet") && /used your 1 free set of cards from a link a term/.test(window.__sbSync.dlg.textContent)) && pf.context().gem.length === sent, "free: opening it shows the Pro sheet, and nothing is sent");
+    ok(await pf.evaluate(() => !!window.__sbSync.dlg.querySelector(".plan-sheet") && /used this term.s free set of cards from a link/.test(window.__sbSync.dlg.textContent)) && pf.context().gem.length === sent, "free: opening it shows the Pro sheet, and nothing is sent");
     ok(pf.errs.length === 0, "no console errors (free): " + pf.errs.join(" | "));
     await pf.context().close();
 

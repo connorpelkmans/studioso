@@ -893,7 +893,7 @@ function ribbonHtml(week, pick, late){
    - Closed work (past due, late work not accepted): it gets no time, and is mentioned until you mark it done or tap Got It. */
 const CLOSED_LS = "studyboard:closedSeen", BUSY_LS = "studyboard:busyHide", GAPHIDE_LS = "studyboard:gapHide";
 const lsObj = k => { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } };
-const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713"})[k] || "i";
+const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713", ws: "\u270E"})[k] || "i";
 function planNotes(F, inView, crunchMain){
   const rows = [], today = todayISO();
   // Short of time comes first: it changes what to do today
@@ -930,7 +930,8 @@ function planNotes(F, inView, crunchMain){
     rows.push({k: "late", main: `<button class="link-btn" data-act="edit-task" data-id="${esc(t.id)}">${esc(t.title)}</button> is past due, and late work isn't accepted <span class="mini">(due ${esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""})</span>. It isn't in today's plan. Talk to your instructor if you still want to hand it in.`,
       acts: `<button class="btn small" data-act="toggle" data-id="${esc(t.id)}">Mark Done</button><button class="btn small" data-act="closed-ok" data-id="${esc(t.id)}">Got It</button>`}); });
   if (closed.length > 2) rows.push({k: "late", main: `${closed.length - 2} more past due with no late work accepted, on the Task Board.`});
-  // Writing Studio: a paper due today or tomorrow whose saved draft hasn't been checked since it changed (one row at most)
+  // Writing Studio: a paper due soon whose saved draft hasn't been checked since it changed; else, on the free plan, this term's free
+  // paper offered for an essay coming up (one row at most)
   { const w = window.SBWRITE && SBWRITE.planNote ? SBWRITE.planNote(t => inView({t})) : null; if (w) rows.push(w); }
   return rows;
 }

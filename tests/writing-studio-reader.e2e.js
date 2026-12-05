@@ -136,7 +136,7 @@ const DOI_CSL = {DOI: "10.1037/0003-066x.59.1.29", type: "journal-article", titl
   /* Free plan */
   const fctx = await mkCtx(null, {free: true}), fp = await open(fctx);
   await act(fp, "edit-task", "m1"); await fp.waitForSelector(stepBtn);
-  ok(/PRO/.test(await fp.textContent(stepBtn)), "free accounts see PRO on a milestone's button");
+  ok(/1 free this term/.test(await fp.textContent(stepBtn)), "free accounts see this term's free paper on a milestone's button");
   await fctx.close();
 
   await browser.close(); server.close();

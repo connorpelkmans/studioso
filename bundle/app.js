@@ -15778,7 +15778,7 @@ function ribbonHtml(week, pick, late){
    - Closed work (past due, late work not accepted): it gets no time, and is mentioned until you mark it done or tap Got It. */
 const CLOSED_LS = "studyboard:closedSeen", BUSY_LS = "studyboard:busyHide", GAPHIDE_LS = "studyboard:gapHide";
 const lsObj = k => { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } };
-const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713"})[k] || "i";
+const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713", ws: "\u270E"})[k] || "i";
 function planNotes(F, inView, crunchMain){
   const rows = [], today = todayISO();
   // Short of time comes first: it changes what to do today
@@ -15815,7 +15815,8 @@ function planNotes(F, inView, crunchMain){
     rows.push({k: "late", main: `<button class="link-btn" data-act="edit-task" data-id="${esc(t.id)}">${esc(t.title)}</button> is past due, and late work isn't accepted <span class="mini">(due ${esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""})</span>. It isn't in today's plan. Talk to your instructor if you still want to hand it in.`,
       acts: `<button class="btn small" data-act="toggle" data-id="${esc(t.id)}">Mark Done</button><button class="btn small" data-act="closed-ok" data-id="${esc(t.id)}">Got It</button>`}); });
   if (closed.length > 2) rows.push({k: "late", main: `${closed.length - 2} more past due with no late work accepted, on the Task Board.`});
-  // Writing Studio: a paper due today or tomorrow whose saved draft hasn't been checked since it changed (one row at most)
+  // Writing Studio: a paper due soon whose saved draft hasn't been checked since it changed; else, on the free plan, this term's free
+  // paper offered for an essay coming up (one row at most)
   { const w = window.SBWRITE && SBWRITE.planNote ? SBWRITE.planNote(t => inView({t})) : null; if (w) rows.push(w); }
   return rows;
 }
@@ -29948,21 +29949,23 @@ window.__sbPlanObj = () => PLAN;
      forecast is one exam's Exam Day Forecast a term. After the free weeks, the core tools for a course that's slipping keep a
      small allowance of their own: fix is Fix This Grade, once a month for each course (each: counted per course), and rubric
      is Rubric Check, once a month in all (any paper). A few more get a small taste: wbpic is Add a Picture on the whiteboard,
-     two pictures a term; print is Print and PDF, two in all (per "ever": they never come back); present is one presentation
-     run-through a term with the practice extras on (recording, Phone Remote, pace and filler words, coach feedback); link is Cards
-     From a Link, one a term; pdfedit is the PDF editor on 3 PDFs in all (per "ever"; each PDF that used one stays editable). Writing
-     Studio, picture cards and the other extras have none. The counts are kept in settings, so they sync to the account's other devices like
+     two pictures a term; print is Print and PDF, one a term; present is one presentation run-through a term with the practice
+     extras on (recording, Phone Remote, pace and filler words, coach feedback); link is Cards From a Link, one a term; pdfedit is the
+     PDF editor on one PDF a term, and writing is the Writing Studio on one paper a term. A kind with keep: the PDF or paper that used
+     one stays open for good, edited as much as the student likes, in later terms too (reuse across every period). Picture cards and
+     the other extras have none. The counts are kept in settings, so they sync to the account's other devices like
      the collection previews. A fortnight starts on a Monday (every other Monday from RUN_EPOCH, local time); a month is the
      calendar month; a term is SBPRO.termRange(); "ever" never starts again. Pro and the free weeks have no count. How many of each comes from
      studyboard_config free_runs when the server sets it (cfg.freeRuns), else the n here.
      settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on, once per use]}} */
   const RUN_RULES = {quiz: {n: 1, per: 14}, teach: {n: 1, per: 14}, rubric: {n: 1, per: "month", how: "a month"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term", reuse: true}, solve: {n: 2, per: 14}, mock: {n: 1, per: "term"},
-    fix: {n: 1, per: "month", each: true, how: "a month for each course", reuse: 24}, wbpic: {n: 2, per: "term"}, print: {n: 2, per: "ever", how: ""}, present: {n: 1, per: "term", more: "the extras on every run-through"},
-    link: {n: 1, per: "term"}, pdfedit: {n: 3, per: "ever", how: "", more: "editing on every PDF", reuse: true},
+    fix: {n: 1, per: "month", each: true, how: "a month for each course", reuse: 24}, wbpic: {n: 2, per: "term"}, print: {n: 1, per: "term"}, present: {n: 1, per: "term", more: "the extras on every run-through"},
+    link: {n: 1, per: "term"}, pdfedit: {n: 1, per: "term", more: "editing on every PDF", reuse: true, keep: true},
+    writing: {n: 1, per: "term", more: "the Writing Studio on every paper", reuse: true, keep: true},
     photo: {n: 3, per: "month", how: "a month"}, smart: {n: 1, per: "ever", how: ""}};
-  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "plan", "plans"], wbpic: ["Add a Picture", "picture", "pictures"], print: ["Print and PDF", "print", "prints"], present: ["Practice Extras", "run-through", "run-throughs"], link: ["Cards From a Link", "link", "links"], pdfedit: ["Edit PDF", "PDF", "PDFs"], photo: ["Photo to Note", "note", "notes"], smart: ["Smart Reminders", "trial", "trials"]};
+  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "plan", "plans"], wbpic: ["Add a Picture", "picture", "pictures"], print: ["Print and PDF", "print", "prints"], present: ["Practice Extras", "run-through", "run-throughs"], link: ["Cards From a Link", "link", "links"], pdfedit: ["Edit PDF", "PDF", "PDFs"], writing: ["Writing Studio", "paper", "papers"], photo: ["Photo to Note", "note", "notes"], smart: ["Smart Reminders", "trial", "trials"]};
   // how a count reads: "1 free Quiz Me session", "1 free recorded lecture"
-  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"], wbpic: ["whiteboard picture", "whiteboard pictures"], print: ["print", "prints"], present: ["run-through with extras", "run-throughs with extras"], link: ["set of cards from a link", "sets of cards from a link"], pdfedit: ["PDF to edit", "PDFs to edit"], photo: ["Photo to Note", "Photo to Notes"], smart: ["Smart Reminders trial", "Smart Reminders trials"]};
+  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"], wbpic: ["whiteboard picture", "whiteboard pictures"], print: ["print", "prints"], present: ["run-through with extras", "run-throughs with extras"], link: ["set of cards from a link", "sets of cards from a link"], pdfedit: ["PDF to edit", "PDFs to edit"], writing: ["Writing Studio paper", "Writing Studio papers"], photo: ["Photo to Note", "Photo to Notes"], smart: ["Smart Reminders trial", "Smart Reminders trials"]};
   const runWords = (kind, n) => (RUN_PHRASE[kind] || ["run", "runs"])[n === 1 ? 0 : 1];
   const RUN_EPOCH = "2026-01-05";   // a Monday
   // a kind's rule, with the server's count when it sets one
@@ -30027,7 +30030,9 @@ window.__sbPlanObj = () => PLAN;
   // tests only: the record in settings (see above)
   function runRec(kind){
     const all = state && state.settings && state.settings.freeRuns, r = all && typeof all === "object" ? all[kind] : null, p = runPeriod(kind);
-    return r && typeof r === "object" && r.p === p.key ? {p: r.p, n: Number(r.n) || 0, ids: Array.isArray(r.ids) ? r.ids : []} : {p: p.key, n: 0, ids: []};
+    // keep: what a kind with keep (a PDF, a paper) was ever used on, carried into later periods: it stays open for good
+    const keep = r && typeof r === "object" && Array.isArray(r.keep) ? r.keep : [];
+    return r && typeof r === "object" && r.p === p.key ? {p: r.p, n: Number(r.n) || 0, ids: Array.isArray(r.ids) ? r.ids : [], keep} : {p: p.key, n: 0, ids: [], keep};
   }
   function saveRun(kind, rec){
     const all = Object.assign({}, state.settings && typeof state.settings.freeRuns === "object" ? state.settings.freeRuns : {});
@@ -30057,7 +30062,12 @@ window.__sbPlanObj = () => PLAN;
     return ends ? new Date(ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : r.per === "item" || r.per === "ever" ? "" : "next term";
   }
   // whether this period's free run of this kind was spent on this thing (e.g. the exam whose forecast it unlocked)
-  const runUsedOn = (kind, id) => { if (!id) return false; const k = srvKind(kind); return k ? srvItems(k).includes(String(id)) : runsLocal() && runRec(kind).ids.includes(String(id)); };
+  // (for a kind with keep, in any period: the PDF or paper stays open for good; the server lists those as kept)
+  const runUsedOn = (kind, id) => {
+    if (!id) return false; const x = String(id), k = srvKind(kind);
+    if (k) return srvItems(k).includes(x) || (Array.isArray(k.kept) && k.kept.map(String).includes(x));
+    if (!runsLocal()) return false; const r = runRec(kind); return r.ids.includes(x) || !!((RUN_RULES[kind] || {}).keep && r.keep.includes(x));
+  };
   const signInFor = kind => { toast(`Sign in to use your free ${runWords(kind, 1)}. Free uses go with your account.`, null, {label: "Sign In", fn: () => { try { sbAsk(); } catch (e) {} }}); };
   // what's left, said after one is taken (quiet: the caller says it itself)
   function sayLeft(kind, left){
@@ -30076,9 +30086,11 @@ window.__sbPlanObj = () => PLAN;
     const rule = ruleOf(kind); if (!rule) return false;
     const item = id == null ? "" : String(id).slice(0, 200);
     if (runsLocal()) {
-      if (rule.reuse && item && runRec(kind).ids.includes(item)) return true;
+      if (rule.reuse && item && (runRec(kind).ids.includes(item) || (rule.keep && runRec(kind).keep.includes(item)))) return true;
       if (!(runsLeft(kind, perThing(rule) ? item : undefined) > 0)) { runsGone(kind, o.why); return false; }
-      const r = runRec(kind); r.n += 1; if (item) r.ids = r.ids.concat([item]).slice(perThing(rule) ? -400 : -20); saveRun(kind, r);
+      const r = runRec(kind); r.n += 1; if (item) r.ids = r.ids.concat([item]).slice(perThing(rule) ? -400 : -20);
+      if (rule.keep && item) r.keep = r.keep.concat([item]).slice(-200); else if (!r.keep.length) delete r.keep;
+      saveRun(kind, r);
       if (!o.quiet) sayLeft(kind, runsLeft(kind, perThing(rule) ? item : undefined));
       return true;
     }
@@ -30109,7 +30121,7 @@ window.__sbPlanObj = () => PLAN;
     return false;
   }
   // the free allowance, in words: "1 free Quiz Me session every two weeks", "1 free Rubric Check a month"
-  // the free plan's allowance as a table cell, from the same rule (and the server's count): "1 Forecast a Term", "3 PDFs in All",
+  // the free plan's allowance as a table cell, from the same rule (and the server's count): "1 Forecast a Term", "1 PDF a Term",
   // "1 Plan a Month per Course"; "—" for none (the Free and Pro table, so it can't fall out of step with what's counted)
   function runsCell(kind){
     const r = ruleOf(kind); if (!r) return "";
@@ -30125,7 +30137,7 @@ window.__sbPlanObj = () => PLAN;
   // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
     const rule = RUN_RULES[kind] || {};
-    const used = rule.per === "item" ? `You've used this paper's free ${runWords(kind, 1)} (the free plan has ${runsRule(kind)}).` : rule.each ? `You've used this month's free ${runWords(kind, 1)} for this course (the free plan has ${runsRule(kind)}).` : `You've used your ${runsRule(kind)}.`;
+    const used = rule.per === "item" ? `You've used this paper's free ${runWords(kind, 1)} (the free plan has ${runsRule(kind)}).` : rule.each ? `You've used this month's free ${runWords(kind, 1)} for this course (the free plan has ${runsRule(kind)}).` : rule.n === 1 && rule.per === "term" ? `You've used this term's free ${runWords(kind, 1)}.` : rule.n === 1 && rule.per === "month" ? `You've used this month's free ${runWords(kind, 1)}.` : `You've used your ${runsRule(kind)}.`;
     const next = rule.per === "item" || rule.per === "ever" ? "Get" : rule.each ? `The next one for this course comes on ${runsBack(kind)}, or get` : rule.per === "term" ? "The next one comes next term, or get" : `The next one comes on ${runsBack(kind)}, or get`;
     reviewQuiet(3);
     proSheet(`${used} ${next} ${rule.more || "unlimited " + runWords(kind, 2)} with Pro. ${why || ""}`.trim());
@@ -105112,7 +105124,7 @@ var SBPRO = null;
   // The Free and Pro table. A feature the free plan has a few free uses of shows them, worked out from the same rule that counts
   // them (PLAN.runsCell: RUN_RULES and the server's free_runs), and Unlimited for Pro; the free uses with no feature row of their
   // own (Quiz Me, Photo to Note…) follow the top ones
-  const RUN_OF = {forecast: "forecast", reader: "pdfedit", lecture: "lecture", rubric: "rubric", fixgrade: "fix", print: "print", present: "present", teachback: "teach", smartremind: "smart"};
+  const RUN_OF = {writing: "writing", forecast: "forecast", reader: "pdfedit", lecture: "lecture", rubric: "rubric", fixgrade: "fix", print: "print", present: "present", teachback: "teach", smartremind: "smart"};
   const MORE_RUNS = ["quiz", "solve", "mock", "photo", "link", "wbpic"];
   const cell = k => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsCell ? PLAN.runsCell(k) : ""; } catch (e) { return ""; } };
   const compareRows = () => {
@@ -106602,7 +106614,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const build = () => { const o = PR.opts; return PR.kind === "week" ? weekHtml(o) : PR.kind === "term" ? termHtml(o) : PR.kind === "grades" ? gradesHtml(o) : PR.kind === "sheet" ? (window.SBEXAMSHEET ? SBEXAMSHEET.html(PR.exam, o) : "") : prepHtml(o); };
 
   /* The sheet */
-  /* The free plan (after the free weeks) has two prints in all, for good (PLAN.runsLeft("print"), per "ever" in 10-plan.js):
+  /* The free plan (after the free weeks) has one print a term (PLAN.runsLeft("print"), per "term" in 10-plan.js):
      the sheet opens and previews while one is left, and a use is counted only when Print is pressed */
   const PRINT_WHY = "Print and Save as PDF: a week agenda, the term calendar, a grade report or an exam prep plan, on paper or as a PDF.";
   const printLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("print") : 0; } catch (e) { return 0; } };
@@ -106676,7 +106688,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return false;
   });
   hook("menu", () => inPreview() ? "" : `<button data-act="pro-pr-open" data-group="study"><span>Print or Save as PDF${P.locked() && printLeft() > 0 ? ` <span class="mini pr-free-tag">${printLeft()} free</span>` : P.locked() || tagPro() ? " " + PRO_BADGE : ""}<span class="sub">A week agenda, the term calendar, a grade report or an exam prep plan</span></span></button>`);
-  P.addFeature({id: "print", name: "Print and PDF", free: "2 prints", pro: "Unlimited", where: "In Schedule, Due Dates, Grades and Settings: a week agenda, term calendar, grade report or exam prep plan", act: "pro-pr-open", icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'});
+  P.addFeature({id: "print", name: "Print and PDF", free: "1 print a term", pro: "Unlimited", where: "In Schedule, Due Dates, Grades and Settings: a week agenda, term calendar, grade report or exam prep plan", act: "pro-pr-open", icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'});
   Object.assign(P, {openPrint, printRaw, printHtml: () => PR ? build() : "", redrawPrint: () => { if (PR && dlg.open && dlg.querySelector(".pr-body")) drawPrint(); }});
 
   const css = document.createElement("style");
@@ -107483,9 +107495,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!isPdf(f) && !isOffice(f)) { fileSheet(f); return; }
     close();
     const rev = curRev(f), ofc = isOffice(f), PDE = ofc ? null : window.SBPDE;
-    // the free plan can edit 3 PDFs (SBPDE.freeEdit): "open" when this one used one (Edit and Download are drawn), "left" when it can
+    // the free plan can edit one PDF a term (SBPDE.freeEdit): "open" when this one used one (Edit and Download are drawn), "left" when it can
     const edit = free && PDE && PDE.freeEdit ? PDE.freeEdit(fid) : "", lite = free && edit !== "open";
-    const freeNote = edit === "left" ? (n => `${n} free`)(PDE.freeLeft()) : "";
+    const freeNote = edit === "left" ? "1 free this term" : "";
     R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: Math.max(1, page || lastPage(rev.assetId) || 1), side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free};
     // Word, PowerPoint and Excel files have no PDF tools, so Highlights and Download sit in the top row and the second row is left out
     const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`, ofcTop = (ofc || lite) && !view;
@@ -115132,8 +115144,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     }
     repaint(); bar();
   }
-  // Free plan: the editor works on 3 PDFs, for good (PLAN.runsLeft("pdfedit"), per "ever"). One is counted on a PDF the first time
-  // it's edited, and that PDF stays editable (with Download and Turn In) from then on; after the third, Edit is Pro.
+  // Free plan: the editor works on one PDF a term (PLAN.runsLeft("pdfedit"), per "term", kept). It's counted on a PDF the first time
+  // it's edited (asked first), and that PDF stays editable (with Download and Turn In) for good, later terms too; any other is Pro.
   // "pro": no limit; "open": this PDF used one; "left": it hasn't, and some are left; "": none left
   const PL = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
   function freeEdit(fid){
@@ -115144,14 +115156,16 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   const EDIT_WHY = "Editing PDFs is part of Studyboard Pro: retype text, fill and sign forms, add pages, and the rest of the PDF tools. Reading and highlighting are free.";
   hook("act", (act, el, id) => {
     if (!act.startsWith("pde-")) return false;
-    // free plan: reading and highlighting are free; editing is free on 3 PDFs (freeEdit), then Pro
+    // free plan: reading and highlighting are free; editing is free on one PDF a term (freeEdit), then Pro
     if ((act === "pde-edit" || act === "pde-mode") && P.locked()) {
       const r = R(), fid = act === "pde-edit" ? id : r && r.fid, fe = freeEdit(fid), L = PL();
       if (!fe) { if (L) { if (L.runsGone) L.runsGone("pdfedit", EDIT_WHY); else L.openSheet(EDIT_WHY); } return true; }
       if (fe === "left") {
         // taken on the server; this PDF stays editable from then on
-        const pg = r && r.fid === fid ? r.cur : 0;
-        L.takeRun("pdfedit", fid, {why: EDIT_WHY}).then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); });
+        const pg = r && r.fid === fid ? r.cur : 0, f = state.files[fid];
+        askBox({title: "Edit This PDF for Free?", text: `The free plan edits one PDF a term. Use it on ${f && f.name ? f.name : "this PDF"}? You can edit this one as much as you like, for good. Your next free PDF comes next term.`, yes: "Edit This PDF", alt: "See Pro", no: "Not Now"})
+          .then(a => a === "alt" ? (L.openSheet(EDIT_WHY), false) : a === true && L.takeRun("pdfedit", fid, {quiet: true, why: EDIT_WHY}))
+          .then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); });
         return true;
       }
     }
@@ -116351,7 +116365,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     }).observe(document.documentElement, {attributes: true, attributeFilter: ["class"]}); }
   SBPDE = window.SBPDE = {
     readerBtn: note => `<button type="button" class="btn small pde-mode" data-act="pde-mode" aria-pressed="false" id="pdeBtn">${ico(IC.edit)}Edit${note ? `<span class="mini pde-free">${esc(note)}</span>` : ""}<b class="pdr-badge" hidden></b></button>`,
-    // the free plan's 3 PDFs to edit (see freeEdit)
+    // the free plan's PDF to edit this term (see freeEdit)
     freeEdit,
     freeLeft: () => { try { return PL() ? PL().runsLeft("pdfedit") : 0; } catch (e) { return 0; } },
     // how to draw a page: with fillable fields, the fields are typed into on the page, so the picture leaves them out
@@ -127383,6 +127397,25 @@ const zItem = (x, lib) => { const c = CITE.clean(Object.assign({}, x.csljson || 
 const BETA = true;
 const betaHead = html => BETA ? html.replace(/(<span class="sh-kick">[^<]*)(<\/span>)/, '$1<span class="sb-beta" title="Beta: still being improved">Beta</span>$2').replace(/(<span class="g2-ring sh-ring"[^>]*>)/, '$1<span class="sb-beta sb-beta-alt" aria-hidden="true">Beta</span>') : html;
 const PRO_WHY = "Writing Studio is part of Studyboard Pro: a reference manager for every paper, with Zotero's citation engine and thousands of styles, quotes from your highlights, an outline and a citation check.";
+
+/* The free plan: the whole Studio on one paper a term (PLAN "writing" in 10-plan.js, kept for good). The paper that used it opens as it
+   does on Pro, for good, and stays open in later terms; any other paper (and My Library and Zotero without a paper) is Pro. */
+const wsPlan = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+const freeHere = id => { const L = wsPlan(); try { return !!(id && L && L.runUsedOn && L.runUsedOn("writing", id)); } catch (e) { return false; } };
+const freeLeft = () => { const L = wsPlan(); try { return L && L.runsLeft ? L.runsLeft("writing") : 0; } catch (e) { return 0; } };
+// locked for this paper (no id: anything without a paper)
+const lockedFor = id => !!(window.SBPRO && SBPRO.locked()) && !freeHere(id);
+// what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
+const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ' <span class="mini rb-free">1 free this term</span>' : ' <span class="pro-badge">PRO</span>';
+// offer this term's free paper (asked first: it's one a term); resolves true once it's this paper's
+async function useFree(id){
+  const t = state.tasks[id], L = wsPlan(); if (!t || !L) return false;
+  if (!(freeLeft() > 0)) { if (L.runsGone) L.runsGone("writing", PRO_WHY); else L.openSheet(PRO_WHY); return false; }
+  const a = await askBox({title: "Use Your Free Paper?", text: `The free plan gets the whole Writing Studio on one paper a term: sources, quotes from your highlights, an outline and a citation check. Use it on ${t.title}? It stays open for this paper for good, as much as you like. Your next free paper comes next term.`, yes: "Use It Here", alt: "See Pro", no: "Not Now"});
+  if (a === "alt") { L.openSheet(PRO_WHY); return false; }
+  if (a !== true) return false;
+  return !!(await L.takeRun("writing", id, {quiet: true, why: PRO_WHY}));
+}
 const ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 1.5zM4 19.5A2 2 0 0 0 6 21h12"/><path d="M9 7h6M9 11h4"/></svg>';
 const WRITING = /\b(essay|paper|report|presentation|thesis|dissertation|draft|write[- ]?up|reflection|proposal|review|portfolio|speech|article|memo|brief|research|annotated|bibliography|literature)\b/i;
 // a paper that already has something in Writing Studio: sources, quotes or a saved draft
@@ -127488,13 +127521,12 @@ function milestoneOf(t){
 }
 function taskBtn(t){
   if (!t || inPreview() || !window.SBPRO) return "";
-  const pro = SBPRO.locked() ? ' <span class="pro-badge">PRO</span>' : "";
-  const m = milestoneOf(t);
+  const m = milestoneOf(t), pro = badgeFor(m ? m.parent.id : t.id);
   // in a task's sheet the row is tight: the short label there (like Rubric Check's), the full name for the tooltip and screen readers
   if (m) return `<button type="button" class="btn ws-btn ws-ms${m.done ? " is-met" : ""}" data-act="ws-open" data-id="${esc(m.parent.id)}" data-ws-to="${m.tab}" title="Open ${esc(m.parent.title)} in Writing Studio" aria-label="Writing Studio: ${esc(m.label)}">${ICON}<span class="ws-long">Writing Studio</span><span class="ws-step">${m.done ? "✓ " : ""}${esc(m.label)}</span>${pro}</button>`;
   if (!eligible(t)) return "";
   // the free plan keeps one Rubric Check a month (not the Studio): it sits beside the Studio's PRO button while it's there
-  const rub = SBPRO.locked() && window.SBRUBRIC && SBRUBRIC.freeBtn ? SBRUBRIC.freeBtn(t) : "";
+  const rub = lockedFor(t.id) && window.SBRUBRIC && SBRUBRIC.freeBtn ? SBRUBRIC.freeBtn(t) : "";
   return `<button type="button" class="btn ws-btn" data-act="ws-open" data-id="${esc(t.id)}" title="Writing Studio" aria-label="Writing Studio">${ICON}<span class="ws-long">Writing Studio</span><span class="ws-short">Writing</span>${pro}</button>${rub}`;
 }
 // A small chip on Board cards and Do This Next, only for a paper that already has something in Writing Studio (cards stay uncluttered)
@@ -127534,7 +127566,7 @@ async function enrich(tid, sid, fid, getText){
 }
 function addQuote(tid, fid, h, o){
   const t = state.tasks[tid], f = state.files[fid]; if (!t || !f || !h || !h.t) return false;
-  if (window.SBPRO && SBPRO.locked()) { PLAN.openSheet(PRO_WHY); return false; }
+  if (lockedFor(tid)) { PLAN.openSheet(PRO_WHY); return false; }
   const w = wsOf(t); w.style = w.style || styleOf(t, w);
   if (w.q.some(q => q.hl === h.id && q.fid === fid)) { toast(`Already in ${t.title}`, null, {label: "Open", fn: () => open(tid, "quotes")}); return false; }
   if (w.q.length >= MAX_Q) { toast("This paper has as many quotes as it can hold."); return false; }
@@ -127564,15 +127596,15 @@ function readerTarget(fid){
   return ps.length === 1 ? {t: ps[0], studio: false, n: 0} : null;
 }
 function readerBar(fid){
-  if (!window.SBPRO || SBPRO.locked() || inPreview()) return "";
-  const x = readerTarget(fid); if (!x) return "";
+  if (!window.SBPRO || inPreview()) return "";
+  const x = readerTarget(fid); if (!x || lockedFor(x.t.id)) return "";
   if (RD && RD.fid === fid) RD.shown = true;
   return `<div class="pdr-ws" role="note">${ICON}<span class="pdr-ws-t">Writing Studio: <b>${esc(x.t.title)}</b></span><span class="mini" id="pdrWsN">${x.n ? `${x.n} quote${x.n === 1 ? "" : "s"} added` : "Highlight a passage to add it as a quote"}</span><span class="spacer"></span><button type="button" class="btn small" data-act="pdr-ws-back" data-id="${esc(x.t.id)}">${x.studio ? "Back to Writing Studio" : "Open"}</button></div>`;
 }
 // What the reader shows by a highlight just made, when it can go straight to a paper
 function hlPop(fid, h){
-  if (!h || h.m || !window.SBPRO || SBPRO.locked() || quotedIn(fid, h.id)) return "";
-  const x = readerTarget(fid); if (!x) return "";
+  if (!h || h.m || !window.SBPRO || quotedIn(fid, h.id)) return "";
+  const x = readerTarget(fid); if (!x || lockedFor(x.t.id)) return "";
   return `<span class="mini pdr-pop-lbl">Highlighted.</span><button type="button" class="btn small primary" data-act="pdr-paper-to" data-id="${esc(h.id)}" data-t="${esc(x.t.id)}" title="Add it to ${esc(x.t.title)}">Add as Quote</button>`;
 }
 function openReader(tid, fid, page){
@@ -127593,10 +127625,12 @@ dlg.addEventListener("close", () => {
 
 function open(id, tab){
   const t = state.tasks[id]; if (!t) return;
-  if (window.SBPRO && SBPRO.locked()) {
-    // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet; the rest of the Studio is Pro
+  if (lockedFor(id)) {
+    // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet
     if (tab === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) { SBRUBRIC.open(id); return; }
-    PLAN.openSheet(PRO_WHY); return;
+    // this term's free paper, offered for this one; else the Pro sheet
+    useFree(id).then(ok => { if (ok) open(id, tab); });
+    return;
   }
   RD = null;
   if (W.tid !== id || W.hub) Object.assign(W, {tid: id, hub: "", paste: "", res: null, tab: "", found: null, show: null, diff: null, also: null, offerOff: false, okMsg: "", redo: false, attachFor: ""});
@@ -128836,12 +128870,32 @@ function planNote(inView){
   const today = todayISO(), last = addDays(today, CHECK_DAYS);
   const t = allTasks().filter(x => x.status !== "done" && x.due && x.due >= today && x.due <= last && eligible(x) && (!inView || inView(x))).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
     .find(x => { const w = wsOf(x); return w.draft && (!w.chk || w.chk.h !== w.draft.h); });
-  if (!t) return null;
+  if (!t) return freeNote(inView);
   const w = wsOf(t), n = dayDiff(today, t.due), when = n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
   const what = w.chk ? "has changed since its last citation check" : "hasn't had a citation check yet";
   const why = n === 0 ? "a last look catches a missing reference before you hand it in." : "checking now leaves time to find a missing source or fix a reference.";
   return {k: "ready", main: `<b>${esc(t.title)}</b> is due ${when}. Your saved draft ${what}: ${why}`,
     acts: `<button class="btn small primary" data-act="ws-open" data-id="${esc(t.id)}" data-ws-to="check">Check Citations</button>`};
+}
+
+/* The free plan's paper this term, offered when an essay or paper is coming up and it's still unused. Only for a task that is clearly
+   a written paper: its title names an essay, a research or term paper, a thesis, a literature review, an annotated bibliography, a
+   report to write (book, research) or a kind of essay (argumentative, persuasive, expository...), and not an exam paper, a practice or
+   past paper, a numbered paper (IB's Paper 1) or homework. Due in 2 to 21 days: soon enough to matter, early enough for sources. One
+   row, the soonest; Not Now hides it for that paper. */
+const ESSAY = /\b(essays?|(research|term|position|reaction|response|reflection|reflective|discussion|seminar|concept|final|course|argument|analysis)\s+papers?|papers?|thesis|dissertation|lit(erature)?\.?\s+reviews?|annotated\s+bibliograph(y|ies)|(book|research)\s+reports?|critical\s+(analysis|review|response)|argumentative|persuasive|expository|op-?ed|close\s+reading|literary\s+analysis|rhetorical\s+analysis|compare(\s+and|\s*&)?\s+contrast)\b/i;
+const NOT_ESSAY = /\b(past|practice|exam|question|mock|sample|specimen)\s+papers?\b|\bpapers?\s*(\d|i{1,3}\b|one\b|two\b|three\b)|\bpaper\s+(airplanes?|towns?|chromatography|mach[eé]|cut|craft|plates?|chain)|\b(homework|hw|worksheet|problem\s+sets?|psets?|quiz|exam|midterm|final\s+exam|test)\b/i;
+const isEssay = t => !!t && !t.prepFor && !t.breakdownOf && t.type !== "Lab" && ESSAY.test(String(t.title || "")) && !NOT_ESSAY.test(String(t.title || ""));
+const FREE_HIDE = "studyboard:wsFreeHide";
+function freeNote(inView){
+  if (!window.SBPRO || !SBPRO.locked() || inPreview() || !(freeLeft() > 0)) return null;
+  const today = todayISO(), hid = (() => { try { return JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; } catch (e) { return {}; } })();
+  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 2 && dayDiff(today, x.due) <= 21 && eligible(x) && isEssay(x) && !hid[x.id] && (!inView || inView(x)))
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))[0];
+  if (!t) return null;
+  const n = dayDiff(today, t.due), c = courseOf(t.courseId);
+  return {k: "ws", main: `<b>${esc(t.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is due in ${n} days. Your free Writing Studio paper this term is unused: sources, quotes, an outline and a citation check, all in one place.`,
+    acts: `<button class="btn small primary" data-act="ws-open" data-id="${esc(t.id)}">Use It on This Paper</button><button class="btn small" data-act="ws-free-hide" data-id="${esc(t.id)}">Not Now</button>`};
 }
 
 /* ---------- Wiring ---------- */
@@ -129165,11 +129219,18 @@ hook("changed", changes => {
 });
 hook("act", (act, el, id) => {
   if (act === "ws-lib" || act === "ws-zot") { if (dlg.open) dlg.close(); openHub(act === "ws-zot" ? "zotero" : "library"); return true; }
+  if (act === "ws-free-hide") { try { const o = JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(FREE_HIDE, JSON.stringify(o)); } catch (e) {} scheduleRender(); return true; }
   if (act !== "ws-open") return false;
+  const to = el && el.dataset ? el.dataset.wsTo : "";
+  // offering this term's free paper: the sheet underneath stays open, so Not Now leaves the student where they were
+  if (lockedFor(id) && !(to === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) && freeLeft() > 0) {
+    useFree(id).then(ok => { if (!ok) return; if (dlg.open) dlg.close(); open(id, to); });
+    return true;
+  }
   if (dlg.open) dlg.close();
-  open(id, el && el.dataset ? el.dataset.wsTo : ""); return true;
+  open(id, to); return true;
 });
-if (window.SBPRO) SBPRO.addFeature({id: "writing", name: "Writing Studio", free: "—", pro: "Included", where: "On a paper, essay or project: sources (with Zotero), citations in 10,000+ styles, quotes from your highlights, an outline and a citation check", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 1.5zM4 19.5A2 2 0 0 0 6 21h12"/><path d="M9 7h6M9 11h4"/>'});
+if (window.SBPRO) SBPRO.addFeature({id: "writing", name: "Writing Studio", free: "1 paper a term", pro: "Unlimited", where: "On a paper, essay or project: sources (with Zotero), citations in 10,000+ styles, quotes from your highlights, an outline and a citation check", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 1.5zM4 19.5A2 2 0 0 0 6 21h12"/><path d="M9 7h6M9 11h4"/>'});
 
 const css = document.createElement("style");
 css.textContent = `
@@ -129451,7 +129512,7 @@ svg.ws-zic{display:block;flex:none}
 `;
 document.head.appendChild(css);
 
-window.SBWRITE = {taskBtn, chip, open, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, milestoneOf, reviewHtml, planNote};
+window.SBWRITE = {taskBtn, chip, open, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, milestoneOf, reviewHtml, planNote};
 })();
 /* ===== module: 99-concept-map-packs.js ===== */
 /* Concept map styles (Pro): a whole look for a map in one pick — the background, the main idea's box, the other ideas' boxes and the lines.

@@ -20,8 +20,8 @@ const RUN_RULES = Function(`"use strict"; ${block} return RUN_RULES;`)();
 eq(Object.keys(sqlRules).sort(), Object.keys(RUN_RULES).sort(), "the same kinds in the SQL and in RUN_RULES");
 for (const k of Object.keys(RUN_RULES)) {
   const a = RUN_RULES[k], b = sqlRules[k];
-  // reuse: true in the app is -1 in the SQL (all period), a number is hours, none is 0
-  ok(a.n === b.n && a.per === b.per && !!a.each === b.each && (a.reuse === true ? -1 : a.reuse || 0) === b.reuse, `${k}: the same rule in both (${JSON.stringify(a)} / ${JSON.stringify(b)})`);
+  // reuse: true in the app is -1 in the SQL (all period), -2 with keep (for good), a number is hours, none is 0
+  ok(a.n === b.n && a.per === b.per && !!a.each === b.each && (a.reuse === true ? (a.keep ? -2 : -1) : a.reuse || 0) === b.reuse, `${k}: the same rule in both (${JSON.stringify(a)} / ${JSON.stringify(b)})`);
 }
 
 if (!process.env.PGHOST) { console.log(`free-runs: ${n} checks passed (the database part skipped: set PGHOST, PGPORT and PGUSER to a Postgres server to run it)`); process.exit(0); }
@@ -81,12 +81,22 @@ try {
   ok(psql(`select count(*) from public.studyboard_free_runs where kind = 'fix'`) === "2", "Fix This Grade: still 2 counted");
   psql(`update public.studyboard_free_runs set at = now() - interval '25 hours' where kind = 'fix' and item = 'c1'`);
   ok(take(B, "fix", "c1").why === "none", "Fix This Grade: the next day, the same course needs Pro");
-  ok(take(B, "pdfedit", "f1").left === 2 && take(B, "pdfedit", "f2").left === 1, "Edit PDF: 2 PDFs, 1 left");
-  eq(take(B, "pdfedit", "f1"), {ok: true, reused: true}, "Edit PDF: a PDF already counted opens again for free");
-  ok(take(B, "pdfedit", "f3").left === 0 && take(B, "pdfedit", "f4").why === "none", "Edit PDF: a 4th PDF is refused");
-  ok(take(B, "pdfedit", "f2").reused === true, "Edit PDF: the 3 counted stay editable after that");
-  const st = state(B).kinds;
-  ok(st.pdfedit.used === 3 && JSON.stringify(st.pdfedit.items) === '["f1","f2","f3"]' && st.pdfedit.ends === null, "the state lists the PDFs, with no end for 'ever'");
+  ok(take(B, "pdfedit", "f1").left === 0, "Edit PDF: one PDF a term, taken");
+  eq(take(B, "pdfedit", "f1"), {ok: true, reused: true}, "Edit PDF: that PDF opens again for free, as often as they like");
+  ok(take(B, "pdfedit", "f2").why === "none", "Edit PDF: a second PDF this term is refused");
+  ok(take(B, "writing", "p1").left === 0 && take(B, "writing", "p1").reused === true && take(B, "writing", "p2").why === "none", "Writing Studio: one paper a term, opened again for free; a second refused");
+  ok(take(B, "print").left === 0 && take(B, "print").why === "none", "Print: one a term");
+  let st = state(B).kinds;
+  ok(st.pdfedit.used === 1 && JSON.stringify(st.pdfedit.items) === '["f1"]' && JSON.stringify(st.pdfedit.kept) === '["f1"]' && /^\d{4}-\d{2}-01$/.test(st.pdfedit.ends), "the state lists the PDF, kept, with the term's end");
+  ok(st.print.per === "term" && st.writing.n === 1 && JSON.stringify(st.writing.kept) === '["p1"]' && JSON.stringify(st.quiz.kept) === "[]", "print a term; the Writing Studio paper kept; other kinds keep nothing");
+  // next term: the PDF and the paper from last term stay open, and there's a new one of each
+  psql(`update public.studyboard_free_runs set period = 't:2001-1' where kind in ('pdfedit', 'writing', 'print')`);
+  eq(take(B, "pdfedit", "f1"), {ok: true, reused: true}, "Edit PDF: last term's PDF stays editable for good");
+  eq(take(B, "writing", "p1"), {ok: true, reused: true}, "Writing Studio: last term's paper stays open for good");
+  ok(take(B, "pdfedit", "f2").left === 0 && take(B, "pdfedit", "f3").why === "none", "Edit PDF: a new term brings one new PDF");
+  ok(take(B, "print").ok === true, "Print: a new term brings a new print");
+  st = state(B).kinds;
+  ok(JSON.stringify(st.pdfedit.kept.sort()) === '["f1","f2"]' && st.pdfedit.used === 1, "kept lists every term's PDF; used counts this term's");
   ok(st.photo.n === 3 && st.photo.per === "month" && /^\d{4}-\d{2}-01$/.test(st.photo.ends), "Photo to Note: 3 a month, ending on the 1st");
 
   /* Giving one back */

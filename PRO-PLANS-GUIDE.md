@@ -22,7 +22,7 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
   | | Free plan |
   |---|---|
   | **Fix This Grade** | 1 a month for each course (opening it again the same day doesn't count again) |
-  | **Rubric Check** | 1 check a month, on any paper (its result can be opened again to read; another check that month needs Pro). On the free plan it opens on its own, not inside Writing Studio, which stays Pro |
+  | **Rubric Check** | 1 check a month, on any paper (its result can be opened again to read; another check that month needs Pro). On the free plan it opens on its own, beside Writing Studio's free paper |
   | Quiz Me | 1 session every two weeks |
   | Teach It Back | 1 check every two weeks |
   | Solve a Problem | 2 problems every two weeks |
@@ -30,11 +30,12 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
   | Record a Lecture (or Upload a Recording) | 1 lecture every two weeks, counted when recording starts; a recording thrown away in its first two minutes gives it back |
   | Exam Day Forecast | 1 exam a term, picked by the student (Use My Free Forecast Here); that exam's forecast stays open all term |
   | Cards From a Link | 1 a term (`link`), counted when the cards are made; a link that fails costs nothing |
-  | Edit PDF | 3 PDFs in all, never reset (`pdfedit`, per `"ever"`). Counted on a PDF the first time Edit opens on it; that PDF stays editable (with Download and Turn In) for good. The reader's Edit button says how many are left |
+  | Edit PDF | 1 PDF a term (`pdfedit`, per `"term"`, `keep`). Edit asks first ("Edit This PDF for Free?"), then counts the PDF; that PDF stays editable (with Download and Turn In) as much as the student likes, for good, in later terms too. Any other PDF that term needs Pro. The reader's Edit button says "1 free this term" |
+  | Writing Studio | 1 paper a term (`writing`, per `"term"`, `keep`). The paper's button says "1 free this term"; opening it asks first ("Use Your Free Paper?", with Not Now and See Pro), then the whole Studio works on that paper for good, in later terms too. Other papers, My Library and Zotero need Pro. Today's Plan suggests it when an essay or paper is coming up and this term's is unused |
   | Photo to Note | 3 a month (`photo`), taken when the photos are sent; the sheet says how many are left. Turn Into Typed Notes (a Pencil drawing) is one too |
   | Smart Reminders | a two-week trial, once (`smart`, per `"ever"`: the server keeps when it was taken, and the two weeks run from then). Try Free for 2 Weeks in Reminders and Notifications; after that the row says the free two weeks are over |
   | Whiteboard pictures (Add a Picture) | 2 pictures a term, counted when a picture is on the board (a picker closed without one costs nothing; a dropped, pasted or replacement picture counts the same). Draw and the drawing styles stay Pro. The tool says "2 free" until they're used, then PRO |
-  | Print and PDF | 2 in all, for good (they don't come back). The sheet opens and previews freely while one is left; a use is counted when Print is pressed |
+  | Print and PDF | 1 a term. The sheet opens and previews freely while one is left; a use is counted when Print is pressed |
   | Presentation practice extras (Record Me, Phone Remote, Pace and Filler Words, Coach Feedback) | 1 run-through a term. Switching Record Me or the Phone Remote on before a run asks for it; it's counted when that run starts with one on (a run under 2 seconds gives it back). That run is marked `trial`, so its stats and coach feedback stay open afterwards; every other run, of any presentation, is locked until next term |
   | Two-Way Calendar Sync | A free month, once per account and email address (signed in, not a guest): **Try Two-Way Sync Free for a Month** in Calendar Sync, Two-Way. See below |
 
@@ -48,9 +49,9 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
   - The rules are in two places, the SQL and `RUN_RULES`; `tests/free-runs.test.js` fails if they differ. `studyboard_config` `free_runs` changes how many in both.
   - **What it can't stop:** someone who changes the app's own code in their browser can skip any check that runs on their device. This is true of every Pro feature that runs on the device (and every web app), and it's why the work that costs money (Studyboard AI, calendar sync, cloud storage) is checked on the server as well. Free uses run with the student's own AI key or on their device, so for them the server's count is the strongest check there is.
 
-  Two weeks start on every other Monday (from `RUN_EPOCH`, January 5, 2026); a month is the calendar month; a term is `SBPRO.termRange()`; Print and PDF's `"ever"` never starts again. Messages say when the next one comes ("until Mon, Dec 14"; "The next one for this course comes on Fri, Jan 1").
+  Two weeks start on every other Monday (from `RUN_EPOCH`, January 5, 2026); a month is the calendar month; a term is `SBPRO.termRange()`; `"ever"` (Smart Reminders' trial) never starts again. A kind with `keep` (Edit PDF, Writing Studio) keeps the PDF or paper it was used on open for good: the server's `reuse` of -2 matches it in any period, and `studyboard_free_runs()` lists them as `kept`. Messages say when the next one comes ("until Mon, Dec 14"; "The next one for this course comes on Fri, Jan 1").
 
-  **Changing the counts from the server:** add a `free_runs` row to `studyboard_config` with a whole number from 0 to 20 for any kind (`fix`, `rubric`, `quiz`, `teach`, `lecture`, `forecast`, `solve`, `mock`, `wbpic`, `print`, `present`); a kind left out keeps the default above (`fix` 1, `rubric` 1). For example:
+  **Changing the counts from the server:** add a `free_runs` row to `studyboard_config` with a whole number from 0 to 20 for any kind (`fix`, `rubric`, `quiz`, `teach`, `lecture`, `forecast`, `solve`, `mock`, `wbpic`, `print`, `present`, `link`, `pdfedit`, `writing`, `photo`); a kind left out keeps the default above (`fix` 1, `rubric` 1). For example:
 
   ```sql
   insert into public.studyboard_config (key, value) values ('free_runs', '{"fix": 1, "rubric": 1}')

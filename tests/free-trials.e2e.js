@@ -55,33 +55,29 @@ const NOW = new Date(2026, 11, 8, 9, 0);
     /* 1. Print and PDF on the free plan */
     {
       const page = await open();
-      ok(await page.evaluate(() => SBPRO.locked() && StudyboardPlan.runsLeft("print") === 2), "free plan: 2 free prints");
+      ok(await page.evaluate(() => SBPRO.locked() && StudyboardPlan.runsLeft("print") === 1), "free plan: 1 free print a term");
       ok(await page.locator("dialog[open]").count() === 0, "nothing opens by itself");
       await act(page, "pro-pr-open", "week"); await page.waitForTimeout(300);
       ok(await page.locator("dialog[open] .pr-body .pr-prev").count() === 1 && await proOpen(page) === 0, "the Print sheet opens, with its preview");
-      ok(/2 free prints left\./.test(await page.textContent("dialog[open] .pr-free")), "it says 2 free prints left");
+      ok(/1 free print left\./.test(await page.textContent("dialog[open] .pr-free")), "it says 1 free print left");
       await act(page, "pro-pr-kind", "term"); await page.waitForTimeout(150);
       await closeDlg(page);
       ok(await runs(page, "print") === 0, "opening and previewing it uses nothing");
       await act(page, "pro-pr-open", "week"); await page.waitForTimeout(250);
       await page.click('dialog[open] [data-act="pro-pr-go"]'); await page.waitForTimeout(900);
       ok(await runs(page, "print") === 1 && await page.evaluate(() => window.__printed) === 1, "pressing Print prints, and counts one");
-      await act(page, "pro-pr-open", "grades"); await page.waitForTimeout(250);
-      ok(/1 free print left\./.test(await page.textContent("dialog[open] .pr-free")), "then 1 free print left");
-      await page.click('dialog[open] [data-act="pro-pr-go"]'); await page.waitForTimeout(900);
-      ok(await runs(page, "print") === 2 && await page.evaluate(() => window.__printed) === 2, "the second print counts too");
       ok(await page.locator("dialog[open]").count() === 0, "spent: nothing opens by itself");
       await act(page, "pro-pr-open", "week"); await page.waitForTimeout(300);
       ok(await page.locator("dialog[open] .pr-body").count() === 0 && await proOpen(page) === 1, "spent: tapping Print opens the Pro sheet instead");
       const r = await reason(page);
-      ok(/^You've used your 2 free prints\. Get unlimited prints with Pro\. Print and Save as PDF/.test(r.trim()), "with the reason: " + r.trim());
+      ok(/free print/.test(r) && /next term/i.test(r) && /Print and Save as PDF/.test(r), "with the reason, and when the next one comes: " + r.trim());
       ok(!page.errs.length, "no page errors (print, free): " + page.errs.join(" | "));
       await page.ctx.close();
     }
     {
-      // two years on, still used: they never come back
-      const page = await open({settings: {freeRuns: {print: {p: "e", n: 2, ids: []}}}, when: new Date(2028, 8, 1, 9, 0)});
-      ok(await page.evaluate(() => StudyboardPlan.runsLeft("print")) === 0 && await page.evaluate(() => window.__sbPlanObj().runsRule("print")) === "2 free prints", "free prints don't come back in a later term or year");
+      // a print used in an earlier term: a new term brings a new one
+      const page = await open({settings: {freeRuns: {print: {p: "t:2020-01-01", n: 1, ids: []}}}});
+      ok(await page.evaluate(() => StudyboardPlan.runsLeft("print")) === 1, "a new term brings a new free print");
       await page.ctx.close();
     }
     {
@@ -136,7 +132,7 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       ok(await page.locator("dialog[open]").count() === 0, "and nothing opens by itself");
       await page.click("#prRecOn"); await page.waitForTimeout(300);
       const rr = await reason(page);
-      ok(await proOpen(page) === 1 && !(await page.evaluate(() => document.querySelector("#prRecOn").checked)) && /^You've used your 1 free run-through with extras a term\. The next one comes next term, or get the extras on every run-through with Pro\./.test(rr.trim()), "tapping it opens the Pro sheet with the reason: " + rr.trim());
+      ok(await proOpen(page) === 1 && !(await page.evaluate(() => document.querySelector("#prRecOn").checked)) && /^You've used this term's free run-through with extras\. The next one comes next term, or get the extras on every run-through with Pro\./.test(rr.trim()), "tapping it opens the Pro sheet with the reason: " + rr.trim());
       await closeDlg(page);
       await page.click('#prReady [data-act="pr-remote"]'); await page.waitForTimeout(300);
       ok(await proOpen(page) === 1 && /phone as a remote/.test(await reason(page)), "the Phone Remote too");
