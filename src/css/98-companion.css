@@ -83,7 +83,7 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-bubble .cp-b-t.cp-thinking{display:flex}
 .cp-thinking i{display:block;flex:none}
 .cp-bubble .cp-b-acts{display:flex;gap:6px;justify-content:center;margin-top:8px;flex-wrap:wrap}
-.cp-bubble .cp-b-acts .btn{min-height:34px;font-size:.8rem}
+.cp-bubble .cp-b-acts .btn{min-height:34px;font-size:.8rem;display:inline-flex;align-items:center;justify-content:center;padding-top:0!important;padding-bottom:0!important;line-height:1}
 .cp-bubble.asking{pointer-events:auto;padding:8px}
 .cp-ask{display:flex;gap:6px;align-items:center}
 .cp-ask input{flex:1;min-width:0;width:236px;text-overflow:ellipsis;font:500 .86rem var(--body);padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--field,var(--surface));color:var(--ink)}

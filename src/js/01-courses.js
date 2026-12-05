@@ -1383,12 +1383,31 @@ function availSummary(b){
   const c = availCfg(), tb = b.bufB == null ? c.defBuf : b.bufB, ta = b.bufA == null ? c.defBuf : b.bufA;
   return `${when} · ${t}${!b.allDay && (tb || ta) ? ` · travel ${tb || 0}/${ta || 0} min` : ""}`;
 }
+/* Schedule Settings: Availability and School Schedule, two tabs in one sheet. Each tab is its own form with its own Save;
+   switching tabs keeps the sheet open, and changes made on the tab being left are saved first (if they can't be, it stays) */
+function schSetTabs(on){
+  return `<div class="pview-tabs pg-tabs sst-tabs" role="tablist" aria-label="Schedule settings"><button type="button" role="tab" data-act="sst-tab" data-id="avail" aria-selected="${on === "avail"}">Availability</button><button type="button" role="tab" data-act="sst-tab" data-id="school" aria-selected="${on === "school"}">School Schedule</button></div>`;
+}
+function schSetWire(){
+  const f = dlg.querySelector("form"); if (!f) return;
+  const mark = e => { if (!e.target.closest(".sst-tabs")) f.dataset.dirty = "1"; };
+  f.addEventListener("input", mark); f.addEventListener("change", mark);
+  f.querySelector(".sheet-body") && f.querySelector(".sheet-body").addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.dataset.act) f.dataset.dirty = "1"; });
+}
+function schSetOpen(which){
+  if (which === "school" && window.SBSCHOOLUI) SBSCHOOLUI.open(""); else availManager();
+}
+function schSetSwitch(which){
+  const f = dlg.querySelector("form");
+  if (f && f.dataset.dirty) { const b = f.querySelector("[data-submit]"); if (b) b.click(); if (dlg.open && dlg.querySelector("form") === f) return; }
+  schSetOpen(which);
+}
 function availManager(){
   const a = availState(), c = a.cfg;
   const rows = a.blocks.length ? a.blocks.map(b => `<li class="av-row" style="--c:${esc(b.color)}"><span class="av-dot" aria-hidden="true"></span><span class="av-rt"><b>${esc(b.title)}</b> <span class="mini">${esc(AVAIL.TYPES[b.type].label)}</span><br><span class="mini">${esc(availSummary(b))}</span></span>
       <span class="av-ra"><button type="button" class="btn small" data-act="avail-edit" data-id="${esc(b.id)}" aria-label="Edit ${esc(b.title)}">Edit</button><button type="button" class="btn small" data-act="avail-dup" data-id="${esc(b.id)}" aria-label="Duplicate ${esc(b.title)}">Duplicate</button><button type="button" class="btn small danger" data-act="avail-del" data-id="${esc(b.id)}" aria-label="Delete ${esc(b.title)}">Delete</button></span></li>`).join("")
     : `<li class="mini av-none">Nothing added yet. Your course classes and calendar events already count as busy time.</li>`;
-  openSheet(`<form class="sheet av-form">${head("Availability")}
+  openSheet(`<form class="sheet av-form sst-sheet">${head("Schedule Settings")}${schSetTabs("avail")}
     <div class="sheet-body">
       <p class="mini" style="margin:0">Add work, shifts, placements, travel and time the planner must never use. Today's Plan only schedules into the free time left. Your classes and calendar events already count.</p>
       <ul class="av-list">${rows}</ul>
@@ -1411,6 +1430,7 @@ function availManager(){
     const cfg = {dayStart: ds, dayEnd: de, minChunk: Number(fd.get("minChunk")), maxSession: Number(fd.get("maxSession")), breakMin: Number(fd.get("breakMin")), defBuf: Number(fd.get("defBuf")), recover: !!fd.get("recover"), set: true};
     availCommit({blocks: availBlocks(), cfg}, "Availability settings saved");
   });
+  schSetWire();
 }
 function availForm(block, preset){
   const cfg = availCfg(), today = todayISO(), isNew = !block || !availBlocks().some(x => x.id === block.id);

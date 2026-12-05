@@ -46,7 +46,10 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
   await page.waitForFunction(() => (JSON.parse(localStorage.getItem("coursework:v2")).tasks || []).some(t => t.title === "Cells Exam" && t.due === "2030-05-03"));
   ok(true, "edit_tasks moved the exam");
   await page.reload(); await page.waitForFunction(() => window.SBCOMPTAB); await page.evaluate(() => SBCOMPTAB.open());
-  await page.click('[data-act="cpt-tab"][data-id="history"]'); await page.click(".cpt-hmain");
+  // the chat history is beside the chat (on a narrower screen it slides in from the Chat History button)
+  await page.waitForSelector(".cpt-side", {state: "attached"});
+  if (await page.evaluate(() => getComputedStyle(document.querySelector(".cpt-side")).position === "fixed")) { await page.click('[data-act="cpt-side"]'); await page.waitForTimeout(400); }
+  await page.click(".cpt-hmain");
   await page.waitForSelector('[data-act="cpt-do"][data-i="2"]');
   await page.click('[data-act="cpt-do"][data-i="2"]');
   await page.waitForSelector('[data-act="cpt-open-deck"]');

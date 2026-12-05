@@ -17290,12 +17290,31 @@ function availSummary(b){
   const c = availCfg(), tb = b.bufB == null ? c.defBuf : b.bufB, ta = b.bufA == null ? c.defBuf : b.bufA;
   return `${when} · ${t}${!b.allDay && (tb || ta) ? ` · travel ${tb || 0}/${ta || 0} min` : ""}`;
 }
+/* Schedule Settings: Availability and School Schedule, two tabs in one sheet. Each tab is its own form with its own Save;
+   switching tabs keeps the sheet open, and changes made on the tab being left are saved first (if they can't be, it stays) */
+function schSetTabs(on){
+  return `<div class="pview-tabs pg-tabs sst-tabs" role="tablist" aria-label="Schedule settings"><button type="button" role="tab" data-act="sst-tab" data-id="avail" aria-selected="${on === "avail"}">Availability</button><button type="button" role="tab" data-act="sst-tab" data-id="school" aria-selected="${on === "school"}">School Schedule</button></div>`;
+}
+function schSetWire(){
+  const f = dlg.querySelector("form"); if (!f) return;
+  const mark = e => { if (!e.target.closest(".sst-tabs")) f.dataset.dirty = "1"; };
+  f.addEventListener("input", mark); f.addEventListener("change", mark);
+  f.querySelector(".sheet-body") && f.querySelector(".sheet-body").addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.dataset.act) f.dataset.dirty = "1"; });
+}
+function schSetOpen(which){
+  if (which === "school" && window.SBSCHOOLUI) SBSCHOOLUI.open(""); else availManager();
+}
+function schSetSwitch(which){
+  const f = dlg.querySelector("form");
+  if (f && f.dataset.dirty) { const b = f.querySelector("[data-submit]"); if (b) b.click(); if (dlg.open && dlg.querySelector("form") === f) return; }
+  schSetOpen(which);
+}
 function availManager(){
   const a = availState(), c = a.cfg;
   const rows = a.blocks.length ? a.blocks.map(b => `<li class="av-row" style="--c:${esc(b.color)}"><span class="av-dot" aria-hidden="true"></span><span class="av-rt"><b>${esc(b.title)}</b> <span class="mini">${esc(AVAIL.TYPES[b.type].label)}</span><br><span class="mini">${esc(availSummary(b))}</span></span>
       <span class="av-ra"><button type="button" class="btn small" data-act="avail-edit" data-id="${esc(b.id)}" aria-label="Edit ${esc(b.title)}">Edit</button><button type="button" class="btn small" data-act="avail-dup" data-id="${esc(b.id)}" aria-label="Duplicate ${esc(b.title)}">Duplicate</button><button type="button" class="btn small danger" data-act="avail-del" data-id="${esc(b.id)}" aria-label="Delete ${esc(b.title)}">Delete</button></span></li>`).join("")
     : `<li class="mini av-none">Nothing added yet. Your course classes and calendar events already count as busy time.</li>`;
-  openSheet(`<form class="sheet av-form">${head("Availability")}
+  openSheet(`<form class="sheet av-form sst-sheet">${head("Schedule Settings")}${schSetTabs("avail")}
     <div class="sheet-body">
       <p class="mini" style="margin:0">Add work, shifts, placements, travel and time the planner must never use. Today's Plan only schedules into the free time left. Your classes and calendar events already count.</p>
       <ul class="av-list">${rows}</ul>
@@ -17318,6 +17337,7 @@ function availManager(){
     const cfg = {dayStart: ds, dayEnd: de, minChunk: Number(fd.get("minChunk")), maxSession: Number(fd.get("maxSession")), breakMin: Number(fd.get("breakMin")), defBuf: Number(fd.get("defBuf")), recover: !!fd.get("recover"), set: true};
     availCommit({blocks: availBlocks(), cfg}, "Availability settings saved");
   });
+  schSetWire();
 }
 function availForm(block, preset){
   const cfg = availCfg(), today = todayISO(), isNew = !block || !availBlocks().some(x => x.id === block.id);
@@ -18834,6 +18854,10 @@ const schPhone = () => !!(window.matchMedia && matchMedia("(max-width:700px)").m
 const schModeCtl = month => schPhone()
   ? `<button class="btn small" data-act="sch-mode" data-id="${month ? "week" : "month"}">${month ? "Week View" : "Month View"}</button>`
   : `<div class="segb sch-mode" role="group" aria-label="View"><button data-act="sch-mode" data-id="week" aria-pressed="${!month}">Week</button><button data-act="sch-mode" data-id="month" aria-pressed="${month}">Month</button></div>`;
+// Computers (980px and wider): the Schedule's buttons sit level with its Schedule / Due Dates / Crunch tabs, at the right (schPillsFit), and the
+// week's (or month's) arrows are built into the top of the schedule itself
+const schDesk = () => !!(window.matchMedia && matchMedia("(min-width:980px)").matches);
+{ let was = null; try { const q = matchMedia("(min-width:980px)"), f = () => { if (was !== null && was !== q.matches && typeof ui !== "undefined" && ui.tab === "schedule") scheduleRender(); was = q.matches; }; f(); if (q.addEventListener) q.addEventListener("change", f); } catch (e) {} }
 const SCH_ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 // (each icon's drawing is centred in its 24 x 24 box, so it sits in the middle of its colour dot: tests/sch-month-keep.e2e.js)
 // What kind of thing an event or class is, for its icon in the Schedule's month (drawn like a task's icon on Due Dates):
@@ -18910,20 +18934,22 @@ function viewScheduleMonth(){
     cells += `<button class="day${out ? " out" : ""}${k === today ? " is-today" : ""}${k < today ? " past" : ""}${d.getDay() === 0 || d.getDay() === 6 ? " wkend" : ""}${hl.length ? (hl.some(h => h.off) ? " hol hol-off" : " hol") : ""}" data-act="sch-mpick" data-id="${k}" tabindex="${k === pick ? 0 : -1}" aria-pressed="${k === pick}" aria-label="${esc(d.toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"}))}${holTxt ? ", " + esc(holTxt) : ""}, ${evs.length ? `${evs.length} event${evs.length === 1 ? "" : "s"}` : "no events"}"><span class="num">${d.getDate()}${k === today ? `<span class="num-t"> Today</span>` : ""}</span>${holTxt ? `<span class="day-hol${hl.some(h => h.off) ? " off" : ""}" title="${esc(holTxt)}" aria-hidden="true">${esc(holTxt)}</span>` : ""}<span class="dots" aria-hidden="true">${cellEvs.slice(0, per).map(o => `<span class="ci-row${o.kind === "exam" ? " big" : ""}" style="--c:${esc(o.color)}"><i class="ci" data-kind="${o.kind}" title="${esc((EV_KINDS[o.kind] || EV_KINDS.event)[0])}: ${esc(evName(o))}" style="--c:${esc(o.color)}">${evIcon(o.kind)}</i><span class="ci-t">${o.allDay ? "" : `<b class="smc-tm">${esc(evTime(o))}</b> `}${esc(o.title)}</span></span>`).join("")}${cellEvs.length > per ? `<b class="ci-more">+${cellEvs.length - per}<span class="ci-mw"> more</span></b>` : ""}</span></button>`;
   }
   const dayEvs = evBy[pick] || [], dayHol = hol[pick] || [], dayLabel = parse(pick).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"});
-  const isNow = monthKey === today.slice(0, 7);
-  const nav = `<div class="view-head sch-top">
+  const isNow = monthKey === today.slice(0, 7), desk = schDesk();
+  const mBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-mprev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</span><button class="icon-btn" data-act="sch-mnext" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-mtoday" ${isNow ? 'disabled aria-pressed="true" title="You are viewing this month"' : 'aria-pressed="false"'}>This Month</button></div>`;
+  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${schModeCtl(true)}<button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
+</div></div>` : `<div class="view-head sch-top">
     <div class="sch-nav"><button class="icon-btn" data-act="sch-mprev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button>
     <span class="sch-range">${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</span>
     <button class="icon-btn" data-act="sch-mnext" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>
     <button class="btn small" data-act="sch-mtoday" ${isNow ? 'disabled aria-pressed="true" title="You are viewing this month"' : 'aria-pressed="false"'}>This Month</button>${schModeCtl(true)}
-    <button class="btn small" data-act="avail-open" title="Add or edit work, shifts, travel and protected time so Today's Plan only uses free time">Availability</button><button class="btn small" data-act="school-open" title="Holidays, reading week and snow days, and a rotating schedule (Day 1 to 6, A/B days)">School Days</button>${proBtns("schedule")}
+    <button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
 </div></div>`;
   // Notices, as on the week: the month's summary and any course still without class times
   const withEv = new Set(eventsArr().map(e => e.courseId).filter(Boolean)), missingM = coursesArr().filter(c => !courseMeetings(c).length && !withEv.has(c.id));
   schNoticeHtml = `<p style="margin:0">${nMonth} event${nMonth === 1 ? "" : "s"} and classes in ${esc(m.toLocaleDateString(undefined, {month: "long"}))}. Tap a day to see it, or See Week to change a class.</p>${missingM.length ? `<div class="sch-ntc"><b>No class times yet</b><span class="mini">Add them so these courses show on your Schedule.</span><div class="sch-missing">${missingM.map(c => `<button class="chip" style="--c:${esc(c.color)}" data-act="edit-course" data-id="${esc(c.id)}"><span class="dot"></span>${esc(courseLabel(c))}: Add Class Times</button>`).join("")}</div></div>` : ""}`;
   const ntcBtnM = `<button class="btn small sch-ntc-btn" data-act="sch-notices" title="This month's summary${missingM.length ? " and courses missing class times" : ""}">Notices${missingM.length ? `<span class="sch-ntc-n">${missingM.length}</span>` : ""}</button>`;
   return nav.replace(/<\/div><\/div>$/, ntcBtnM + "</div></div>") + `
-    <div class="cal sch-month" role="group" aria-label="${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}, ${nMonth} event${nMonth === 1 ? "" : "s"}. Arrow keys move between days.">${dows.join("")}${cells}</div>
+    <div class="cal sch-month" role="group" aria-label="${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}, ${nMonth} event${nMonth === 1 ? "" : "s"}. Arrow keys move between days.">${desk ? mBar : ""}${dows.join("")}${cells}</div>
     ${kinds.size ? `<div class="tl-legend smc-legend">${Object.keys(EV_KINDS).filter(k => kinds.has(k)).map(k => `<span><i class="tl-ic key">${evIcon(k)}</i>${esc(EV_KINDS[k][0])}</span>`).join("")}</div>` : ""}
     <h2 class="sec${pick === today ? " hl" : ""}"><span class="t">${esc(dayLabel)}</span><span class="n">${dayEvs.length || ""}</span><span class="spacer"></span><button type="button" class="btn small smc-week" data-act="sch-mweek" data-id="${pick}">See Week</button></h2>
     ${dayHol.length ? `<p class="mini smc-hol${dayHol.some(h => h.off) ? " off" : ""}">${esc(dayHol.map(h => h.name).join(", "))}${dayHol.some(h => h.off) ? " · no classes" : ""}</p>` : ""}
@@ -18933,13 +18959,15 @@ function viewScheduleMonth(){
 function viewSchedule(){
   if (ui.schMode === "month") return viewScheduleMonth();
   const today = todayISO(), mon = ui.schWeek || mondayOf(today);
-  const cs = coursesArr();
-  const nav = `<div class="view-head sch-top">
+  const cs = coursesArr(), desk = schDesk();
+  const wBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-prev" aria-label="Previous week">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(fmtShort(mon))} – ${esc(fmtShort(addDays(mon, 6)))}</span><button class="icon-btn" data-act="sch-next" aria-label="Next week">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-today" ${mon === mondayOf(today) && ui.schDay == null ? 'disabled aria-pressed="true" title="You are viewing this week"' : 'aria-pressed="false"'}>This Week</button></div>`;
+  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${schModeCtl(false)}<button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
+</div></div>` : `<div class="view-head sch-top">
     <div class="sch-nav"><button class="icon-btn" data-act="sch-prev" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
     <span class="sch-range">${esc(fmtShort(mon))} – ${esc(fmtShort(addDays(mon, 6)))}</span>
     <button class="icon-btn" data-act="sch-next" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
     <button class="btn small" data-act="sch-today" ${mon === mondayOf(today) && ui.schDay == null ? 'disabled aria-pressed="true" title="You are viewing this week"' : 'aria-pressed="false"'}>This Week</button>${schModeCtl(false)}
-    <button class="btn small" data-act="avail-open" title="Add or edit work, shifts, travel and protected time so Today's Plan only uses free time">Availability</button><button class="btn small" data-act="school-open" title="Holidays, reading week and snow days, and a rotating schedule (Day 1 to 6, A/B days)">School Days</button>${proBtns("schedule")}
+    <button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
 </div></div>`;
   const withEvents = new Set(eventsArr().map(e => e.courseId).filter(Boolean));
   const missing = cs.filter(c => !courseMeetings(c).length && !withEvents.has(c.id));
@@ -19030,7 +19058,7 @@ function viewSchedule(){
   const ntcBtn = `<button class="btn small sch-ntc-btn" data-act="sch-notices" title="This week's summary${missing.length ? " and courses missing class times" : ""}">Notices${missing.length ? `<span class="sch-ntc-n">${missing.length}</span>` : ""}</button>`;
   return nav.replace(/<\/div><\/div>$/, ntcBtn + "</div></div>") + setup + holAsk + `
     <div class="sch-pills" role="group" aria-label="Day">${pills}</div>
-    <div class="sch-wrap" style="--n:${days.length}">
+    <div class="sch-wrap" style="--n:${days.length}">${desk ? wBar : ""}
       <div class="sch-grid" data-h0="${h0}" data-h1="${h1}" data-pph="${PPH}">
         <div class="sch-corner"></div>${heads}
         <div class="sch-gutter" style="height:${H}px">${gutter}</div>${cols.map(c => c.html).join("")}
@@ -19099,6 +19127,24 @@ function pgFit(){
   if (over()) { v.classList.add("pg-short"); if (over()) w.classList.add("pg-below"); }
 }
 addEventListener("resize", () => requestAnimationFrame(pgFit));
+// Schedule on a computer: its buttons sit at the right, level with the Schedule / Due Dates / Crunch tabs, their bottoms in line
+// with the tabs' bottom (as the Flashcards page's buttons are); where they don't fit beside the tabs, they're on their own line under
+// them, still at the right
+function schPillsFit(){
+  const v = document.getElementById("view"), top = v && v.querySelector(":scope > .sch-top.sch-desk"), tabs = v && v.querySelector(":scope > .pview-tabs");
+  if (!top || !tabs) return;
+  const nav = top.querySelector(".sch-nav"); if (!nav) return;
+  top.classList.remove("sch-beside", "sch-below"); top.style.removeProperty("--sch-l"); top.style.removeProperty("--sch-up");
+  const tr = (tabs.querySelector(".pg-tabs") || tabs).getBoundingClientRect(), vr = v.getBoundingClientRect(), w = nav.scrollWidth;
+  // (at the right, ending where the page ends)
+  const left = vr.width - w;
+  if (left < tr.right - vr.left + 16) { top.classList.add("sch-below"); return; }
+  top.classList.add("sch-beside"); top.style.setProperty("--sch-l", left + "px");
+  // (the holder's top is under the tabs: the buttons' bottom goes up by that gap, to the tabs' bottom)
+  top.style.setProperty("--sch-up", Math.max(0, top.getBoundingClientRect().top - tr.bottom) + "px");
+}
+hook("render", tab => { if (tab === "schedule") requestAnimationFrame(schPillsFit); });
+addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "schedule") requestAnimationFrame(schPillsFit); });
 // Pages without tabs: the same big title, then the content
 function soloHeadUp(v, phone){
   const head = v.firstElementChild;
@@ -28899,6 +28945,9 @@ document.addEventListener("click", e => {
     case "sch-add": { if (el.dataset.date) { eventForm(null, {date: el.dataset.date}); break; } if (ui.schMode === "month" && ui.schPick) { eventForm(null, {date: ui.schPick < todayISO() && ui.schPick.slice(0, 7) === todayISO().slice(0, 7) ? todayISO() : ui.schPick}); break; } const wk = ui.schWeek || mondayOf(todayISO()); eventForm(null, {date: wk === mondayOf(todayISO()) ? todayISO() : wk}); break; }
     case "avail-add": if (dlg.open) dlg.close(); setTimeout(() => availForm(null), 30); break;
     case "avail-open": if (dlg.open) dlg.close(); setTimeout(availManager, 30); break;
+    // Schedule Settings: Availability and School Schedule, as two tabs of one sheet
+    case "sch-settings": if (dlg.open) dlg.close(); setTimeout(availManager, 30); break;
+    case "sst-tab": schSetSwitch(el.dataset.id); break;
     case "avail-edit": { const b = availBlocks().find(x => x.id === id); if (b) { if (dlg.open) dlg.close(); setTimeout(() => availForm(b), 30); } break; }
     case "avail-dup": if (dlg.open) dlg.close(); availDuplicate(id); break;
     case "avail-del": if (dlg.open) dlg.close(); availDelete(id); break;
@@ -88524,29 +88573,46 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const ready = aiOk();
     const gate = inPreview() ? `<div class="cpt-gate"><p class="mini" style="margin:0">Chat works in the Studyboard app and on your own Studyboard website. There's nothing to set up in this preview.</p></div>`
       : !ready ? `<div class="cpt-gate"><p style="margin:0"><b>Chat needs AI.</b> ${typeof aiProUser === "function" && aiProUser() ? "Set up AI to chat: Studyboard AI Pro comes with your Pro plan." : typeof aiOwnPaidOk === "function" && aiOwnPaidOk() ? "Set up AI to chat: a free Google Gemini key, Claude, ChatGPT, or Studyboard AI Pro with Pro." : typeof aiGemAllowed === "function" && !aiGemAllowed() ? "Set up AI to chat: the free AI on your computer, or Studyboard AI Pro with Pro." : "Set up AI to chat: a free Google Gemini key, or Studyboard AI Pro with Pro."}</p><button type="button" class="btn primary small" data-act="ai-setup">Set Up AI</button></div>` : "";
-    return `${gate}<div class="cpt-log" id="cptLog">${logHtml()}</div><div class="sr" id="cptSay" aria-live="polite"></div>
+    return `<div class="cpt-main">${gate}<div class="cpt-log" id="cptLog">${logHtml()}</div><div class="sr" id="cptSay" aria-live="polite"></div>
       <div class="cpt-att" id="cptAtt">${attHtml()}</div>
       <form class="cpt-form" data-cpt-form><button type="button" class="btn cpt-attach" data-act="cpt-attach" aria-label="Add attachment" title="Attach slides, a PDF, a document or photos" ${ready ? "" : "disabled"}>${ATT_IC}</button><textarea id="cptIn" rows="1" maxlength="1000" ${(info() || {}).name ? phPh("Ask " + info().name + " anything, or attach slides or photos…", "Ask " + info().name + " anything…") : phPh("Ask anything, or attach slides or photos…", "Ask anything…")} aria-label="Your question" ${ready ? "" : "disabled"}>${esc(T.draft || "")}</textarea><button type="submit" class="btn primary ai-btn cp-ask-go" id="cptGo" ${ready && !T.busy ? "" : "disabled"}>Ask</button></form>
       <input type="file" id="cptFile" multiple accept=".pdf,.pptx,.docx,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,.heic,application/pdf,image/*,text/plain" class="sr" tabindex="-1" aria-hidden="true">
-      <p class="mini cpt-priv">${esc((info() || {}).name || "Your companion")} is an AI and can get things wrong. Each question sends only the planner parts it needs, plus attachments, to your AI provider. ${T.id ? `<button type="button" class="link-btn" data-act="cpt-new">New Chat</button>` : ""}</p>`;
+      <p class="mini cpt-priv">${esc((info() || {}).name || "Your companion")} is an AI and can get things wrong. Each question sends only the planner parts it needs, plus attachments, to your AI provider. ${T.id ? `<button type="button" class="link-btn" data-act="cpt-new">New Chat</button>` : ""}${(info() || {}).name ? "" : ` <button type="button" class="link-btn cpt-histlink" data-act="cpt-side" aria-expanded="${!!T.side}">Chat History</button>`}</p></div>${sideHtml()}`;
   }
-  function historyHtml(){
+  /* Chat history, beside the chat on the right (as in the Claude app): New Chat, a search, then Recents, newest first, one line
+     each, the open chat marked. On a phone or tablet it slides in from the right, from the Chat History button */
+  const H_PLUS = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
+  // two rounded bars, one above the other: opens the chats sidebar on phones and tablets
+  const H_TRASH = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>`;
+  const H_MENU = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg>`;
+  const H_FIND = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`;
+  function histItems(){
     const chats = rd();
-    if (!chats.length) return `<div class="empty"><strong>No Chats Yet</strong>Your chats with your companion are kept here, and the newest ones sync to your other devices.<br><button type="button" class="btn primary small" data-act="cpt-tab" data-id="chat" style="margin-top:10px">Start a Chat</button></div>`;
-    return `<ul class="cpt-hist">${chats.map(c => { const last = c.msgs[c.msgs.length - 1], a = last && last.a ? last.a.answer : ""; return `<li class="cpt-h"><button type="button" class="cpt-hmain" data-act="cpt-open" data-id="${esc(c.id)}"><b>${esc(c.title)}</b><span class="mini">${esc(clip(a, 110))}</span><span class="mini">${esc(new Date(c.at).toLocaleDateString(undefined, {month: "short", day: "numeric"}))} · ${c.msgs.length} message${c.msgs.length === 1 ? "" : "s"}</span></button><button type="button" class="icon-btn sm" data-act="cpt-del" data-id="${esc(c.id)}" aria-label="Delete this chat" title="Delete">${CLOSE}</button></li>`; }).join("")}</ul>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-act="cpt-clear">Delete All Chats</button><span class="mini" style="align-self:center">Chats are kept on this device and the newest ones sync to your other devices.</span></div>`;
+    if (!chats.length) return `<p class="mini cpt-side-none">Your chats show here. The newest ones sync to your other devices.</p>`;
+    return `<ul class="cpt-hist">${chats.map(c => `<li class="cpt-h${c.id === T.id ? " on" : ""}" data-q="${esc(String(c.title || "").toLowerCase())}"><button type="button" class="cpt-hmain" data-act="cpt-open" data-id="${esc(c.id)}"${c.id === T.id ? ` aria-current="true"` : ""} title="${esc(c.title)}">${esc(c.title)}</button><button type="button" class="cpt-hdel" data-act="cpt-del" data-id="${esc(c.id)}" aria-label="Delete the chat ${esc(c.title)}">${CLOSE}</button></li>`).join("")}</ul>`;
+  }
+  function sideHtml(){
+    const n = rd().length;
+    return `<div class="cpt-side-bd" data-act="cpt-side-x" aria-hidden="true"></div><aside class="cpt-side${T.side ? " open" : ""}" id="cptSide" aria-label="Chat history"><div class="cpt-side-in">
+      <div class="cpt-side-hd"><span class="cpt-side-me">${(info() || {}).name ? AI_ICON : ""}<b>${esc((info() || {}).name || "Companion")}</b></span><button type="button" class="cpt-side-x" data-act="cpt-side-x" aria-label="Close chats">${CLOSE}</button></div>
+      ${n ? `<label class="cpt-side-find">${H_FIND}<input type="search" id="cptFind" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>` : ""}
+      <div class="cpt-side-top"><button type="button" class="cpt-side-new" data-act="cpt-new">${H_PLUS}<span>New Chat</span></button></div>
+      <div class="cpt-side-h">Recents</div>
+      <div class="cpt-side-list" id="cptSideList">${histItems()}</div>
+      ${n ? `<div class="cpt-side-ft"><button type="button" class="cpt-side-clear" data-act="cpt-clear">${H_TRASH}<span>Delete All Chats</span></button></div>` : ""}
+    </div></aside>`;
   }
   function view(){
-    const me = info(), tab = ["chat", "history", "wardrobe"].includes(T.tab) ? T.tab : "chat";
+    const me = info(), tab = T.tab === "wardrobe" && me ? "wardrobe" : "chat";
     const wc = (SBCOMP.wearColor && SBCOMP.wearColor()) || "#E5604D";
-    const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><span class="cpt3-wip" title="The companion chat is still being improved">Work in Progress</span><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
+    const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><button type="button" class="btn cpt-menubtn" data-act="cpt-side" aria-label="Chats" aria-controls="cptSide" aria-expanded="${!!T.side}" title="Chats">${H_MENU}</button><span class="cpt3-wip" title="The companion chat is still being improved">Work in Progress</span><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
         <div class="cpt3-mini sm-skip" aria-hidden="true">${AI_ICON}<b>${esc(me.name)}</b></div>
         <div class="cpt3-ring">${SBCOMP.tab.faceHtml(104)}</div>
         <div class="cpt-id"><h2>${esc(me.name)}</h2>${me.bio ? `<p class="cpt-bio">${esc(me.bio)}</p>` : ""}</div>`
       : `<div class="cpt-head"><div class="cpt-id"><h2>Companion</h2><p class="mini">Your companion is turned off. Turn it on to chat and to see it beside the Add Task button.</p></div><div class="cpt-hbtn"><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="on"> On</label></div>`;
-    const tabs = `<div class="cpt3-tabs" role="tablist" aria-label="Companion">${[["chat", "Chat"], ["history", "History"]].concat(me ? [["wardrobe", "Wardrobe"]] : []).map(([k, l]) => `<button type="button" role="tab" data-act="cpt-tab" data-id="${k}" aria-selected="${tab === k}">${l}</button>`).join("")}</div>`;
-    const pane = tab === "chat" ? chatHtml() : tab === "history" ? historyHtml() : `<section class="cpt3-ward">${SBCOMP.wardrobe()}</section>`;
-    return `<section class="cpt" aria-label="Companion">${head}${tabs}</div><div class="cpt-pane">${pane}</div></section>`;
+    const tabs = `<div class="cpt3-tabs" role="tablist" aria-label="Companion">${[["chat", "Chat"]].concat(me ? [["wardrobe", "Wardrobe"]] : []).map(([k, l]) => `<button type="button" role="tab" data-act="cpt-tab" data-id="${k}" aria-selected="${tab === k}">${l}</button>`).join("")}</div>`;
+    const pane = tab === "chat" ? chatHtml() : `<section class="cpt3-ward">${SBCOMP.wardrobe()}</section>`;
+    return `<section class="cpt" aria-label="Companion">${head}${tabs}</div><div class="cpt-pane${tab === "chat" ? " cpt-chat" : ""}">${pane}</div></section>`;
   }
   VIEWS.companion = view;
 
@@ -88561,10 +88627,12 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (typeof e4bWarm === "function") try { e4bWarm(); } catch (e) {}
     const log = $("#cptLog");
     if (!log || T.tab !== "chat") { render(); return; }
-    log.innerHTML = logHtml(); say();
+    log.innerHTML = logHtml(); say(); drawSide();
     const go = $("#cptGo"); if (go) go.disabled = !aiOk() || !!T.busy;
     toLatest(log); requestAnimationFrame(() => { if (log.isConnected) toLatest(log); });
   }
+  function drawSide(){ const l = $("#cptSideList"); if (!l) return; const sig = rd().map(c => c.id + c.title).join("|") + "#" + T.id; if (sig === T.sideSig && l.innerHTML) return; T.sideSig = sig; l.innerHTML = histItems(); findChats(); }
+  function findChats(){ const f = $("#cptFind"), q = f ? f.value.trim().toLowerCase() : ""; document.querySelectorAll("#cptSideList .cpt-h").forEach(li => { li.hidden = !!q && !li.dataset.q.includes(q); }); }
   // Screen readers hear only the newest reply (the chat log itself is redrawn whole, so it can't be a live region)
   function say(){
     const el = $("#cptSay"), c = rd().find(x => x.id === T.id), m = c && c.msgs[c.msgs.length - 1];
@@ -88597,12 +88665,21 @@ You can also DO things in Studyboard, but only when the student asks or what the
       log.addEventListener("scroll", keep, {passive: true});
     }
     const cin = $("#cptIn"); if (cin && cin.value) cptGrow(cin);
+    // the chat history beside the chat: its search, and Escape closes it where it slides in (phones and tablets)
+    const fd = $("#cptFind"); if (fd) fd.addEventListener("input", findChats);
+    // on a computer the chats beside the chat end level with the bottom of the Ask box, not the line under it
+    const mn = document.querySelector(".cpt-main"), fm = document.querySelector(".cpt-form"), pn = document.querySelector(".cpt-pane.cpt-chat");
+    if (mn && fm && pn && window.ResizeObserver) { const foot = () => { pn.style.setProperty("--cpt-foot", Math.max(0, Math.round(mn.getBoundingClientRect().bottom - fm.getBoundingClientRect().bottom)) + "px"); };
+      foot(); if (T.footRO) T.footRO.disconnect(); T.footRO = new ResizeObserver(foot); T.footRO.observe(mn); }
+    const sd = $("#cptSide"); if (sd) { T.sideSig = null; sd.addEventListener("keydown", e => { if (e.key === "Escape" && T.side && getComputedStyle(sd).position === "fixed") { e.stopPropagation(); T.side = false; sd.classList.remove("open"); const b = document.querySelector('[data-act="cpt-side"]'); if (b) { b.setAttribute("aria-expanded", "false"); b.focus(); } } }); }
   });
 
   /* Actions */
   hook("act", (act, el, id) => {
     switch (act) {
-      case "cpt-tab": T.tab = id; render(); return true;
+      case "cpt-tab": T.tab = id; T.side = false; render(); return true;
+      case "cpt-side": T.side = !T.side; { const sd = $("#cptSide"); if (!sd) { T.tab = "chat"; T.side = true; render(); return true; } sd.classList.toggle("open", T.side); document.querySelectorAll('[data-act="cpt-side"]').forEach(b => b.setAttribute("aria-expanded", T.side)); if (T.side) setTimeout(() => { const b = sd.querySelector(".cpt-side-new"); if (b && getComputedStyle(sd).position === "fixed") b.focus(); }, 60); } return true;
+      case "cpt-side-x": T.side = false; { const sd = $("#cptSide"); if (sd) sd.classList.remove("open"); document.querySelectorAll('[data-act="cpt-side"]').forEach(b => b.setAttribute("aria-expanded", "false")); } return true;
       case "cpt-attach": { const f = $("#cptFile"); if (f) f.click(); return true; }
       case "cpt-att-rm": T.att.splice(Number(id), 1); drawAtt(); return true;
       case "cpt-do": runAction(el); return true;
@@ -88625,8 +88702,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
       }
       case "cpt-open-deck": ui.tab = "flashcards"; ui.fc = null; ui.deckId = id; render(); window.scrollTo(0, 0); return true;
       case "cpt-ask": T.tab = "chat"; if (ui.tab === "companion") ask(el.dataset.q); return true;
-      case "cpt-new": T.id = null; T.draft = ""; T.tab = "chat"; render(); setTimeout(() => { const i = $("#cptIn"); if (i) i.focus(); }, 30); return true;
-      case "cpt-open": T.id = id; T.tab = "chat"; render(); return true;
+      case "cpt-new": T.id = null; T.draft = ""; T.tab = "chat"; T.side = false; render(); setTimeout(() => { const i = $("#cptIn"); if (i) i.focus(); }, 30); return true;
+      case "cpt-open": T.id = id; T.tab = "chat"; T.side = false; render(); return true;
       case "cpt-del": { const gone = rd().find(c => c.id === id); if (gone) idbDel(gone.msgs.filter(m => m.files).map(m => String(m.at))); const a = rd().filter(c => c.id !== id); wr(a); if (T.id === id) T.id = null; render(); return true; }
       case "cpt-clear": askBox({title: "Delete All Chats?", text: "All your chats with your companion are deleted. This can't be undone.", yes: "Delete All", danger: true}).then(yes => { if (!yes) return; idbKeys().then(ks => ks && ks.length && idbDel(ks)); wr([]); T.id = null; render(); }); return true;
       case "cpt-note": {
@@ -88658,7 +88735,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   window.SBCOMPTAB = {intent: (q, att) => intentAct(q, (() => { try { return ui.tab === "companion" || T.busy ? rd().find(x => x.id === T.id) || null : null; } catch (e) { return null; } })(), att || []), self: q => { try { return selfAnswer(q); } catch (e) { return ""; } }, open: q => { try { if (window.SBSEARCH && SBSEARCH.warm) SBSEARCH.warm(); } catch (e) {} ui.tab = "companion"; ui.courseId = null; T.tab = "chat"; render(); window.scrollTo(0, 0); if (q) ask(q); }, chats: rd};
 
   const st = document.createElement("style");
-  st.textContent = `.cpt{display:grid;gap:12px;max-width:860px;margin:0 auto}
+  st.textContent = `.cpt{display:grid;gap:12px}
 .cpt-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .cpt-face{flex:none;width:104px;height:104px;display:grid;place-items:center}
 .cpt-id{flex:1 1 220px;min-width:0;display:grid;gap:3px}
@@ -88711,10 +88788,69 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-err{display:grid;gap:8px;font-size:.92rem}
 .cpt-err.cpt-banner{padding:10px 12px;border:1px solid color-mix(in srgb,var(--late) 45%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--late) 9%,var(--surface))}
 .cpt-err.cpt-banner .btn{justify-self:start}
-.cpt-hist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.cpt-h{display:flex;align-items:stretch;gap:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:2px 6px 2px 0}
-.cpt-hmain{flex:1;min-width:0;border:0;background:none;color:var(--ink);text-align:left;display:grid;gap:2px;padding:10px 12px;cursor:pointer}
-.cpt-hmain b{font:700 .95rem var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpt-main{display:grid;gap:10px;min-width:0}
+/* Chat history (sideHtml): on a computer, a column on the right as tall as the chat; on phones and tablets it slides in from the right */
+.cpt-side-in{display:flex;flex-direction:column;gap:2px;min-height:0}
+.cpt-side-hd{display:none}
+.cpt-side-top{display:flex;align-items:center;gap:6px}
+.cpt-side-new{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border:0;border-radius:12px;background:none;color:var(--ink);font:700 .95rem var(--display);text-align:left;cursor:pointer}
+.cpt-side-new svg{flex:none;width:28px;height:28px;padding:5px;border-radius:50%;background:var(--accent);color:var(--accent-ink,#fff)}
+@media (hover:hover){.cpt-side-new:hover{background:var(--soft)}}
+.cpt-side-new:active{background:var(--soft)}
+.cpt-side-find{display:flex;align-items:center;gap:10px;margin:2px 0 6px;padding:0 14px;min-height:42px;border:1px solid transparent;border-radius:999px;color:var(--muted);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.cpt-side-find input{flex:1;min-width:0;border:0!important;background:none!important;box-shadow:none!important;padding:6px 0!important;min-height:0!important;color:var(--ink);font-size:.92rem;outline:none}
+.cpt-side-find input::-webkit-search-cancel-button{display:none}
+.cpt-side-find:focus-within{border-color:color-mix(in srgb,var(--accent) 60%,transparent);background:var(--surface)}
+.cpt-side-h{padding:14px 10px 6px;font:600 .78rem var(--display);color:var(--muted)}
+.cpt-side-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.cpt-side-none{margin:0;padding:4px 10px}
+.cpt-hist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.cpt-h{position:relative;display:flex;align-items:center;border-radius:12px}
+.cpt-h[hidden]{display:none}
+@media (hover:hover){.cpt-h:hover{background:var(--soft)}}
+.cpt-h:focus-within{background:var(--soft)}
+.cpt-h.on{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.cpt-hmain{flex:1;min-width:0;min-height:40px;padding:8px 10px;border:0;background:none;color:color-mix(in srgb,var(--ink) 86%,transparent);text-align:left;font-size:.93rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.cpt-h.on .cpt-hmain{color:var(--ink);font-weight:600}
+.cpt-hdel{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;opacity:0;pointer-events:none}
+.cpt-hdel svg{width:14px;height:14px}
+.cpt-hdel:hover{color:var(--late,#C62828);background:color-mix(in srgb,var(--late,#C62828) 10%,transparent)}
+.cpt-h:hover .cpt-hdel,.cpt-h:focus-within .cpt-hdel{opacity:1;pointer-events:auto}
+.cpt-h:hover .cpt-hmain,.cpt-h:focus-within .cpt-hmain{padding-right:40px}
+/* on a touch screen only the open chat shows its delete button, so the list stays calm */
+@media (hover:none){.cpt-h.on .cpt-hdel{opacity:.7;pointer-events:auto}.cpt-h.on .cpt-hmain{padding-right:40px}}
+.cpt-side-ft{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
+.cpt-side-clear{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:6px 10px;border:0;border-radius:12px;background:none;color:var(--muted);font-size:.88rem;font-weight:600;text-align:left;cursor:pointer}
+.cpt-side-clear svg{flex:none;width:18px;height:18px}
+@media (hover:hover){.cpt-side-clear:hover{background:color-mix(in srgb,var(--late,#C62828) 8%,transparent);color:var(--late,#C62828)}}
+/* the chats button in the colour band, round, where Work in Progress shows on a computer */
+.cpt3-band .btn.cpt-menubtn{flex:none;width:38px;min-width:38px;height:38px;padding:0!important;display:grid;place-items:center;border-radius:50%;margin-right:auto}
+.cpt3-band .btn.cpt-menubtn svg{display:block}
+@media (min-width:980px){
+  .cpt-pane.cpt-chat{grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:stretch}
+  .cpt-side{position:relative;min-height:340px;margin-bottom:var(--cpt-foot,0px)}
+  .cpt-side-in{position:absolute;inset:0;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+  .cpt-menubtn,.cpt-histlink,.cpt-side-x,.cpt-side-bd{display:none!important}
+}
+@media (max-width:979px){
+  .cpt-main{display:contents}
+  .cpt3-wip{display:none!important}
+  .cpt-side{position:fixed;top:0;left:0;bottom:0;z-index:1000;width:min(84vw,330px);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 14px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);border-radius:0 22px 22px 0;background:linear-gradient(var(--surface),var(--surface)),var(--paper,var(--bg,#fff));background-color:var(--bg,#fff);border-right:1px solid var(--line);box-shadow:16px 0 48px rgba(0,0,0,.22);transform:translateX(-105%);visibility:hidden;transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s linear .3s}
+  .cpt-side.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.32,.72,0,1)}
+  .cpt-side-in{flex:1 1 auto}
+  .cpt-side-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 12px 10px}
+  .cpt-side-me{display:flex;align-items:center;gap:8px;min-width:0}
+  .cpt-side-me > .ai-ic{flex:none;width:34px!important;height:34px!important}
+  .cpt-side-me > .ai-ic svg:not(.ai-ic-orig){width:100%;height:100%;display:block}
+  .cpt-side-hd b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:800 1.35rem/1.2 var(--display);color:var(--ink)}
+  .cpt-side-x{flex:none;width:38px;height:38px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer}
+  .cpt-side-x:active{background:var(--soft)}
+  .cpt-side-x svg{width:20px;height:20px}
+  .cpt-side-bd{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .3s ease}
+  .cpt-pane:has(.cpt-side.open) .cpt-side-bd{opacity:1;pointer-events:auto}
+  .cpt-hmain{min-height:44px;font-size:.98rem}
+}
+@media (prefers-reduced-motion:reduce){.cpt-side,.cpt-side.open,.cpt-side-bd{transition:none}}
 .cpt-manage{display:grid;gap:10px}
 @media (max-width:600px){.cpt-head{padding:12px}.cpt-face{width:84px;height:84px}.cpt-q,.cpt-a{max-width:96%}.cpt-log{max-height:50vh}}`;
   document.head.appendChild(st);
@@ -103971,7 +104107,7 @@ window.SBSEM = {
           <p class="mini sd-why">Classes show on your Schedule between these days only, so finals week and the break stay clear.</p>
           <div class="two"><label class="f"><span class="lh">First Class</span><input type="date" name="sdTermFrom" value="${esc(t0.from)}"></label><label class="f"><span class="lh">Last Class</span><input type="date" name="sdTermUntil" value="${esc(t0.until)}"></label></div>
         </section>` : "";
-    openSheet(`<form class="sheet sd-sheet">${head("School Days")}
+    openSheet(`<form class="sheet sd-sheet sst-sheet">${head("Schedule Settings")}${typeof schSetTabs === "function" ? schSetTabs("school") : ""}
       <div class="sheet-body">
         ${termHtml}
         <section class="sd-sec"><h3 class="fsec">Days Off</h3>
@@ -104013,6 +104149,7 @@ window.SBSEM = {
       save({off, cycle, pub, ans}, tch.length ? "" : "School days saved");
       if (tch.length) applyChanges(tch, tf ? `School days saved. Classes run ${fmtShort(tf)} to ${fmtShort(tu)}.` : "School days saved. Term dates cleared.");
     });
+    if (typeof schSetWire === "function") schSetWire();
     const f = dlg.querySelector(".sd-sheet"), $f = q => f.querySelector(q);
     const drawK = () => { const sel = $f("#sdK"); k = Math.min(k, draft.n); sel.innerHTML = Array.from({length: draft.n}, (_, i) => `<option value="${i + 1}"${i + 1 === k ? " selected" : ""}>${esc(cycName(draft.names, i + 1))}</option>`).join(""); $f("#sdRefL").textContent = refText(); };
     const drawOff = () => { $f("#sdList").innerHTML = offRows(); $f("#sdToday").hidden = !isSchoolToday(); $f("#sdRefL").textContent = refText(); };
