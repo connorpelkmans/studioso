@@ -19,7 +19,7 @@ const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStud
       const {ctx, page} = await F.mk(browser, 390, 844, {free: true, ai: true});
       await page.waitForTimeout(500);
       const c = await card(page);
-      ok(c && c.kind === "ex" && /Midterm in \d+ days\. Try Quiz Me on it: you have 2 free sessions until \w{3}, \w{3} \d{1,2}\./.test(c.text) && /Quiz Me on/.test(c.text), "free: the exam trial card on Today's Plan: " + (c && c.text));
+      ok(c && c.kind === "ex" && /Midterm in \d+ days\. Try Quiz Me on it: you have 1 free session until \w{3}, \w{3} \d{1,2}\./.test(c.text) && /Quiz Me on/.test(c.text), "free: the exam trial card on Today's Plan: " + (c && c.text));
       ok(await page.evaluate(() => { const c = document.querySelector(".offer-card"), qa = document.querySelector("#view > .qa-wrap"); return !!c && c.parentElement.id === "view" && c.classList.contains("bn-shut") && !!(c.compareDocumentPosition(qa) & Node.DOCUMENT_POSITION_FOLLOWING) && !c.closest(".focus"); }), "it sits under the Notices dropdown (closed), not inside Today's Plan");
       await openNotices(page); await page.waitForTimeout(150);
       ok(await page.evaluate(() => { const c = document.querySelector(".offer-card"); return !!c && !c.classList.contains("bn-shut") && c.offsetHeight > 0; }), "opening Notices shows it");

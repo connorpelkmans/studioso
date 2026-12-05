@@ -27,9 +27,9 @@ const txt = (page, q) => page.evaluate(q => { const e = document.querySelector(q
       const {ctx, page} = await F.mk(browser, 390, 844, {free: true, ai: true});
       // its front doors: the companion's chat and search
       await page.evaluate(() => SBCOMPTAB.open()); await page.waitForTimeout(400);
-      ok(/Solve a Problem From a Photo/.test(await txt(page, ".cpt-solve")) && /3 free/.test(await txt(page, ".cpt-solve")), "the companion's chat offers Solve a Problem From a Photo, with what's free: " + await txt(page, ".cpt-solve"));
+      ok(/Solve a Problem From a Photo/.test(await txt(page, ".cpt-solve")) && /2 free/.test(await txt(page, ".cpt-solve")), "the companion's chat offers Solve a Problem From a Photo, with what's free: " + await txt(page, ".cpt-solve"));
       await page.click(".cpt-solve"); await page.waitForSelector(".slv-sheet");
-      ok(/Solve a Problem/.test(await txt(page, ".slv-sheet")) && /Any subject/.test(await txt(page, ".slv-sheet")) && /3 free until/.test(await txt(page, ".slv-free")), "the sheet takes a photo or a typed question, in any subject, and says what's free");
+      ok(/Solve a Problem/.test(await txt(page, ".slv-sheet")) && /Any subject/.test(await txt(page, ".slv-sheet")) && /2 free until/.test(await txt(page, ".slv-free")), "the sheet takes a photo or a typed question, in any subject, and says what's free");
       await page.click("#slvGo"); ok(/Add a photo of the question, or type it/.test(await txt(page, "#slvStatus")), "with nothing given it asks for a photo or the question");
       // a typed biology question
       ctx.aiReply = BIO;
@@ -58,7 +58,7 @@ const txt = (page, q) => page.evaluate(q => { const e = document.querySelector(q
       const notes = Object.values((await F.store(page)).notes).map(x => x.text || "");
       ok(notes.some(x => x.startsWith("Solved: Explain why enzymes") && x.includes("Why: No fit means no reaction.") && x.includes("Answer: High temperatures break")), "Save as a Note keeps the worked solution in Notes");
       ok(/Saved to Notes/.test(await txt(page, ".slv-sheet .sheet-foot")), "and says so");
-      ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === 2, "on the free plan it used one of the three");
+      ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === 1, "on the free plan it used one of the two");
       // a calculation, from a photo: the arithmetic is worked out by the app, and every step shows at once after Show All Steps
       await page.click("#slvNew"); await page.waitForSelector("#slvFile", {state: "attached"});
       await page.setInputFiles("#slvFile", {name: "q4.png", mimeType: "image/png", buffer: png}); await page.waitForSelector("#slvSrcs li");
@@ -69,6 +69,9 @@ const txt = (page, q) => page.evaluate(q => { const e = document.querySelector(q
       t = await txt(page, ".slv-out");
       ok(await page.locator(".slv-step").count() === 2 && /W = 12 × 9\.8 = 117\.6 N/.test(t) && /ANSWER 117\.6 N/i.test(t) && !/\[\[/.test(t), "Show All Steps opens them all; the app works out each calculation: " + t.slice(0, 300));
       ok(await page.locator(".slv-step .mth").count() >= 1, "a formula is drawn as maths");
+      // (both free ones are used now; one is given back so the rest of this walk-through can go on)
+      ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === 0, "the second problem used the last free one");
+      await page.evaluate(() => window.__sbPlanObj().refundRun("solve"));
       // unreadable: said plainly, and it costs nothing
       await page.click("#slvNew"); await page.waitForSelector("#slvText"); const before = await page.evaluate(() => StudyboardPlan.runsLeft("solve"));
       ctx.aiReply = {readable: false, question: "", steps: [], answer: "", note: "The photo is too blurry to read. Retake it closer, with just the one question."};
@@ -79,9 +82,9 @@ const txt = (page, q) => page.evaluate(q => { const e = document.querySelector(q
       ok(await page.locator(".slv-step").count() === 3, "having chosen Show All Steps once, the next one opens with every step");
       // the free ones run out: the Pro sheet, saying when the next comes
       await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); });
-      ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === 0, "three used");
+      ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === 0, "both used");
       await F.act(page, "solve-open"); await page.waitForSelector("dialog[open] .plan-sheet");
-      ok(/You've used your 3 free solved problems every two weeks/.test(await txt(page, ".plan-sheet")) && /Solve a Problem: photograph or type any homework question/.test(await txt(page, ".plan-sheet")), "out of free ones: the Pro sheet says so and when the next comes");
+      ok(/You've used your 2 free solved problems every two weeks/.test(await txt(page, ".plan-sheet")) && /Solve a Problem: photograph or type any homework question/.test(await txt(page, ".plan-sheet")), "out of free ones: the Pro sheet says so and when the next comes");
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }

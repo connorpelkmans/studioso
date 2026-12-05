@@ -327,10 +327,10 @@ window.__sbPlanObj = () => PLAN;
      calendar month; a term is SBPRO.termRange(). Pro and the free weeks have no count. How many of each comes from
      studyboard_config free_runs when the server sets it (cfg.freeRuns), else the n here.
      settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on, once per use]}} */
-  const RUN_RULES = {quiz: {n: 2, per: 14}, teach: {n: 2, per: 14}, rubric: {n: 1, per: "month", how: "a month"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}, solve: {n: 3, per: 14}, mock: {n: 1, per: "term"},
+  const RUN_RULES = {quiz: {n: 1, per: 14}, teach: {n: 1, per: 14}, rubric: {n: 1, per: "month", how: "a month"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}, solve: {n: 2, per: 14}, mock: {n: 1, per: "term"},
     fix: {n: 1, per: "month", each: true, how: "a month for each course"}};
   const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "plan", "plans"]};
-  // how a count reads: "2 free Quiz Me sessions", "1 free recorded lecture"
+  // how a count reads: "1 free Quiz Me session", "1 free recorded lecture"
   const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"]};
   const runWords = (kind, n) => (RUN_PHRASE[kind] || ["run", "runs"])[n === 1 ? 0 : 1];
   const RUN_EPOCH = "2026-01-05";   // a Monday
@@ -398,7 +398,7 @@ window.__sbPlanObj = () => PLAN;
     r.n -= 1; if (id) { const k = String(id), i = r.ids.lastIndexOf(k); if (i >= 0) r.ids = r.ids.slice(0, i).concat(r.ids.slice(i + 1)); }
     saveRun(kind, r);
   }
-  // the free allowance, in words: "2 free Quiz Me sessions every two weeks", "1 free Rubric Check a month"
+  // the free allowance, in words: "1 free Quiz Me session every two weeks", "1 free Rubric Check a month"
   function runsRule(kind){ const r = ruleOf(kind); return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}` : ""; }
   // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){

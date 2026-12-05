@@ -22,8 +22,10 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
   |---|---|
   | **Fix This Grade** | 1 a month for each course (opening it again the same day doesn't count again) |
   | **Rubric Check** | 1 check a month, on any paper (its result can be opened again to read; another check that month needs Pro). On the free plan it opens on its own, not inside Writing Studio, which stays Pro |
-  | Quiz Me | 2 sessions every two weeks |
-  | Teach It Back | 2 checks every two weeks |
+  | Quiz Me | 1 session every two weeks |
+  | Teach It Back | 1 check every two weeks |
+  | Solve a Problem | 2 problems every two weeks |
+  | Mock Exam | 1 a term |
   | Record a Lecture (or Upload a Recording) | 1 lecture every two weeks, counted when recording starts; a recording thrown away in its first two minutes gives it back |
   | Exam Day Forecast | 1 exam a term, picked by the student (Use My Free Forecast Here); that exam's forecast stays open all term |
 
@@ -199,7 +201,7 @@ Exam Prep itself stays free, so the finals line doesn't sell it.
 
 ### Solve a Problem, Mock Exam and Ask a Parent
 
-**Solve a Problem** (`src/js/99-solve.js`): a photographed or typed question in any subject, taught step by step: the question as read, how to think about it, steps that open one at a time (each with its why, and "Explain this step more simply"), the answer, a check, the common mistake and a similar one to try. Saves as a note. Pro, with 3 free every two weeks (`RUN_RULES.solve`). Opened from the companion's chat, search and Getting Started. Tests: `tests/solve.test.js`, `tests/solve.e2e.js`.
+**Solve a Problem** (`src/js/99-solve.js`): a photographed or typed question in any subject, taught step by step: the question as read, how to think about it, steps that open one at a time (each with its why, and "Explain this step more simply"), the answer, a check, the common mistake and a similar one to try. Saves as a note. Pro, with 2 free every two weeks (`RUN_RULES.solve`). Opened from the companion's chat, search and Getting Started. Tests: `tests/solve.test.js`, `tests/solve.e2e.js`.
 
 **Mock Exam** (`src/js/99-mock-exam.js`): from an exam's Prep Plan, a timed paper of 10 to 40 questions written from the material linked to the exam's topics (the whole course when nothing is linked). The length defaults from the plan's exam format ("60 questions, 2 hours"). The student can add **a past midterm or final** as a format and wording example: the AI follows its style, reuses none of its questions, and returns a short description of the format, which is kept per course (`settings.mockStyles`) so later mocks follow it without the file. The file itself is not stored. The paper shows no answers until it is handed in (or the clock runs out), then it is marked by topic with a review, saved as a quiz (`kind: "mock"`) for Retry the Missed, and kept on the exam (`ex.mock`). Each topic's mock score counts as a quiz score in the plan's readiness, so it moves the Exam Day Forecast (`readyFor` in `97-examprep.js`). Pro, with 1 free a term (`RUN_RULES.mock`); sitting the last paper again is always free. Tests: `tests/mock-exam.test.js`, `tests/mock-exam.e2e.js`.
 
@@ -238,7 +240,7 @@ New students aren't offered a Gemini API key anywhere: the free AI is the one th
 
 - **Exam Day Forecast (Pro)**, in each exam's Prep Plan: "Today 43% → Exam day ~72%". The exam-day number is at the student's pace (today's readiness moved toward finishing the plan by the share of sessions done so far), or, before any session has come due, for doing every session. It uses the plan's own readiness math and never says more than 95%. One tip when finishing the plan would add 5 points or more, and the weakest topic with Teach It Back when one would still lag. Free accounts get one exam's forecast a term (Use My Free Forecast Here), and on every other exam see their own forecast with the exam-day number and the weakest topic blurred, and today's readiness clear (`src/js/97-examprep.js`, `forecastOf`).
 - **Offers on Today's Plan** (free plan only, `src/js/99-offers.js`), one card at a time, each on one day only, remembered in settings:
-  1. 3 to 10 days before an exam with a prep plan, while Quiz Me has free sessions left (2 every two weeks): "PHYS 101 Midterm in 10 days. Try Quiz Me on it: you have 2 free sessions until Mon, Dec 14." The button opens Ask Your Course on the exam and starts Quiz Me on the answer.
+  1. 3 to 10 days before an exam with a prep plan, while Quiz Me has free sessions left (1 every two weeks): "PHYS 101 Midterm in 10 days. Try Quiz Me on it: you have 1 free session until Mon, Dec 14." The button opens Ask Your Course on the exam and starts Quiz Me on the answer.
   2. Once this week's free Quiz Me sessions are used and that exam is still more than 3 days away: Pro through the end of term, opening the Pro sheet with Quarterly picked.
   3. In the first week of a term: the quarterly plan.
   Never on Pro or the free weeks, in Exam Mode, within 2 days of the exam, during the review prompt's quiet periods, or a day after a Pro sheet. For a discount, create a Stripe promotion code and allow promotion codes on the checkout; the cards don't change prices.

@@ -167,7 +167,7 @@ const SEED = o => ({v: 2, updated: 1, settings: Object.assign({grades: {prompt: 
       await ctx3.close();
       // server config: studyboard_config free_runs
       const ctx4 = await mkCtx({cfg: {free_runs: {fix: 2, rubric: {n: 3}, quiz: "lots"}}}), p4 = await open(ctx4);
-      ok(await p4.evaluate(() => StudyboardPlan.runsLeft("fix", "c1") === 2 && StudyboardPlan.runsLeft("rubric", "t1") === 3 && StudyboardPlan.runsLeft("quiz") === 2), "free_runs from the server sets the counts (and ignores what it can't read)");
+      ok(await p4.evaluate(() => StudyboardPlan.runsLeft("fix", "c1") === 2 && StudyboardPlan.runsLeft("rubric", "t1") === 3 && StudyboardPlan.runsLeft("quiz") === 1), "free_runs from the server sets the counts (and ignores what it can't read)");
       ok(await p4.evaluate(() => window.__sbPlanObj().runsRule("fix") === "2 free Fix This Grade plans a month for each course" && window.__sbPlanObj().runsRule("rubric") === "3 free Rubric Checks a month"), "and says them in words");
       await ctx4.close();
     }
