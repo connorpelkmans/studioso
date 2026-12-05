@@ -34,30 +34,31 @@ revoke all on table public.studyboard_free_runs from public, anon, authenticated
 revoke all on sequence public.studyboard_free_runs_id_seq from public, anon, authenticated;
 
 -- The rules: how many (n), how often (per: a number of days, 'month', 'term' or 'ever'), counted for each thing it's used on (each),
--- and whether opening the same thing again in the same period is free (reuse: an exam's forecast, a PDF being edited)
+-- and whether opening the same thing again is free (reuse: -1 all period, like an exam's forecast or a PDF being edited; a number
+-- of hours, like Fix This Grade opened again the same day; 0 never)
 create or replace function public.studyboard_run_rules()
-returns table (kind text, n int, per text, each boolean, reuse boolean)
+returns table (kind text, n int, per text, each boolean, reuse int)
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare o jsonb; v jsonb;
 begin
   select c.value into o from public.studyboard_config c where c.key = 'free_runs';
   for kind, n, per, each, reuse in
     select * from (values
-      ('quiz',     1, '14',    false, false),
-      ('teach',    1, '14',    false, false),
-      ('rubric',   1, 'month', false, false),
-      ('lecture',  1, '14',    false, false),
-      ('forecast', 1, 'term',  false, true),
-      ('solve',    2, '14',    false, false),
-      ('mock',     1, 'term',  false, false),
-      ('fix',      1, 'month', true,  true),
-      ('wbpic',    2, 'term',  false, false),
-      ('print',    2, 'ever',  false, false),
-      ('present',  1, 'term',  false, false),
-      ('link',     1, 'term',  false, false),
-      ('pdfedit',  3, 'ever',  false, true),
-      ('photo',    3, 'month', false, false),
-      ('smart',    1, 'ever',  false, false)
+      ('quiz',     1, '14',    false,  0),
+      ('teach',    1, '14',    false,  0),
+      ('rubric',   1, 'month', false,  0),
+      ('lecture',  1, '14',    false,  0),
+      ('forecast', 1, 'term',  false, -1),
+      ('solve',    2, '14',    false,  0),
+      ('mock',     1, 'term',  false,  0),
+      ('fix',      1, 'month', true, 24),
+      ('wbpic',    2, 'term',  false,  0),
+      ('print',    2, 'ever',  false,  0),
+      ('present',  1, 'term',  false,  0),
+      ('link',     1, 'term',  false,  0),
+      ('pdfedit',  3, 'ever',  false, -1),
+      ('photo',    3, 'month', false,  0),
+      ('smart',    1, 'ever',  false,  0)
     ) r(k, n, per, each, reuse)
   loop
     v := case when o is null or jsonb_typeof(o) <> 'object' then null
@@ -139,7 +140,8 @@ begin
   p := public.studyboard_run_period(r.per);
   -- one at a time for this account and kind: two devices can't both take the last one
   perform pg_advisory_xact_lock(hashtextextended('sbrun|' || w || '|' || p_kind, 0));
-  if r.reuse and it <> '' and exists (select 1 from public.studyboard_free_runs f where f.who = w and f.kind = p_kind and f.period = p and f.item = it and not f.refunded) then
+  if r.reuse <> 0 and it <> '' and exists (select 1 from public.studyboard_free_runs f where f.who = w and f.kind = p_kind and f.period = p and f.item = it and not f.refunded
+      and (r.reuse < 0 or f.at > now() - make_interval(hours => r.reuse))) then
     return jsonb_build_object('ok', true, 'reused', true);
   end if;
   select count(*) into used from public.studyboard_free_runs f

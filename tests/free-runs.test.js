@@ -13,14 +13,15 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); console.log("ok 
 /* The rules agree */
 const sql = fs.readFileSync(path.join(root, "supabase-free-runs.sql"), "utf8");
 const sqlRules = {};
-for (const m of sql.matchAll(/\('([a-z]+)',\s*(\d+),\s*'([a-z0-9]+)',\s*(true|false),\s*(true|false)\)/g)) sqlRules[m[1]] = {n: +m[2], per: /^\d+$/.test(m[3]) ? +m[3] : m[3], each: m[4] === "true", reuse: m[5] === "true"};
+for (const m of sql.matchAll(/\('([a-z]+)',\s*(\d+),\s*'([a-z0-9]+)',\s*(true|false),\s*(-?\d+)\)/g)) sqlRules[m[1]] = {n: +m[2], per: /^\d+$/.test(m[3]) ? +m[3] : m[3], each: m[4] === "true", reuse: +m[5]};
 const js = fs.readFileSync(path.join(root, "src/js/10-plan.js"), "utf8");
 const block = js.slice(js.indexOf("const RUN_RULES = {"), js.indexOf("};", js.indexOf("const RUN_RULES = {")) + 2);
 const RUN_RULES = Function(`"use strict"; ${block} return RUN_RULES;`)();
 eq(Object.keys(sqlRules).sort(), Object.keys(RUN_RULES).sort(), "the same kinds in the SQL and in RUN_RULES");
 for (const k of Object.keys(RUN_RULES)) {
   const a = RUN_RULES[k], b = sqlRules[k];
-  ok(a.n === b.n && a.per === b.per && !!a.each === b.each && !!a.reuse === b.reuse, `${k}: the same rule in both (${JSON.stringify(a)} / ${JSON.stringify(b)})`);
+  // reuse: true in the app is -1 in the SQL (all period), a number is hours, none is 0
+  ok(a.n === b.n && a.per === b.per && !!a.each === b.each && (a.reuse === true ? -1 : a.reuse || 0) === b.reuse, `${k}: the same rule in both (${JSON.stringify(a)} / ${JSON.stringify(b)})`);
 }
 
 if (!process.env.PGHOST) { console.log(`free-runs: ${n} checks passed (the database part skipped: set PGHOST, PGPORT and PGUSER to a Postgres server to run it)`); process.exit(0); }
@@ -76,8 +77,10 @@ try {
   /* Each and reuse */
   ok(take(B, "fix", "").why === "item", "Fix This Grade needs a course");
   ok(take(B, "fix", "c1").ok && take(B, "fix", "c2").ok, "Fix This Grade: one for each course");
-  eq(take(B, "fix", "c1"), {ok: true, reused: true}, "Fix This Grade: the same course opens again for free this month");
+  eq(take(B, "fix", "c1"), {ok: true, reused: true}, "Fix This Grade: the same course opens again for free within the day");
   ok(psql(`select count(*) from public.studyboard_free_runs where kind = 'fix'`) === "2", "Fix This Grade: still 2 counted");
+  psql(`update public.studyboard_free_runs set at = now() - interval '25 hours' where kind = 'fix' and item = 'c1'`);
+  ok(take(B, "fix", "c1").why === "none", "Fix This Grade: the next day, the same course needs Pro");
   ok(take(B, "pdfedit", "f1").left === 2 && take(B, "pdfedit", "f2").left === 1, "Edit PDF: 2 PDFs, 1 left");
   eq(take(B, "pdfedit", "f1"), {ok: true, reused: true}, "Edit PDF: a PDF already counted opens again for free");
   ok(take(B, "pdfedit", "f3").left === 0 && take(B, "pdfedit", "f4").why === "none", "Edit PDF: a 4th PDF is refused");
