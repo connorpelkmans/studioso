@@ -156,24 +156,24 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   ok(np.errs.length === 0, "no console errors (no key): " + np.errs.join(" | "));
   await nctx.close();
 
-  /* Free (after the free weeks): Writing Studio is Pro, but each paper keeps one free Rubric Check, in its own sheet */
+  /* Free (after the free weeks): Writing Studio is Pro, but there's one free Rubric Check a month, in its own sheet */
   const fctx = await mkCtx({key: true, free: true}), fp = await open(fctx);
   await act(fp, "edit-task", "t1"); await fp.waitForSelector('#dlg[open] [data-act="ws-open"]');
-  ok(/PRO/.test(await fp.textContent('#dlg[open] [data-act="ws-open"]')) && /1 free/.test(await fp.textContent('#dlg[open] [data-act="rb-check"]')), "free: Writing Studio has a PRO badge, and Rubric Check sits beside it with 1 free");
-  ok(await fp.evaluate(() => StudyboardPlan.runsLeft("rubric", "t1") === 1 && StudyboardPlan.runsLeft("rubric", "t2") === 1), "one free check for each paper");
+  ok(/PRO/.test(await fp.textContent('#dlg[open] [data-act="ws-open"]')) && /1 free this month/.test(await fp.textContent('#dlg[open] [data-act="rb-check"]')), "free: Writing Studio has a PRO badge, and Rubric Check sits beside it with 1 free this month");
+  ok(await fp.evaluate(() => StudyboardPlan.runsLeft("rubric", "t1") === 1 && StudyboardPlan.runsLeft("rubric", "t2") === 1), "one free check a month");
   await openRub(fp, "t1"); await fp.waitForSelector("#dlg[open] .rbx-sheet [data-rb-rub]");
   ok(await fp.locator("#dlg[open] .ws-tabs").count() === 0 && await fp.locator("#dlg[open] [data-rb-draft]").count() === 1, "the Rubric tab link opens Rubric Check on its own, not Writing Studio");
   await fp.waitForFunction(() => /Clear, arguable thesis/.test(document.querySelector("[data-rb-rub]").value));
   await fp.fill("[data-rb-draft]", DRAFT); await fp.click("[data-rb-go]"); await fp.waitForSelector("#dlg[open] .rbx-list .rbx-item");
   ok(fctx.bodies.filter(x => /review a student's draft/.test(x)).length === 1, "the free check runs");
-  ok(await fp.evaluate(() => StudyboardPlan.runsLeft("rubric", "t1") === 0 && StudyboardPlan.runsLeft("rubric", "t2") === 1), "it's counted for this paper only");
+  ok(await fp.evaluate(() => StudyboardPlan.runsLeft("rubric", "t1") === 0 && StudyboardPlan.runsLeft("rubric", "t2") === 0), "it's counted for the month, on any paper");
   await fp.keyboard.press("Escape"); await fp.waitForTimeout(200);
   await openRub(fp, "t1"); await fp.waitForSelector("#dlg[open] .rbx-list .rbx-item");
   ok(true, "its result can be opened again");
   await fp.click("#dlg[open] [data-rb-back]"); await fp.waitForSelector("[data-rb-go]");
   const sentBefore = fctx.bodies.filter(x => /review a student's draft/.test(x)).length;
   await fp.click("[data-rb-go]"); await fp.waitForSelector("#dlg[open] .plan-sheet"); await fp.waitForTimeout(300);
-  ok(/this paper's free Rubric Check/.test(await fp.textContent("#dlg[open] .plan-reason")) && fctx.bodies.filter(x => /review a student's draft/.test(x)).length === sentBefore, "a second check on the same paper opens the Pro sheet and sends nothing");
+  ok(/used your 1 free Rubric Check a month/.test(await fp.textContent("#dlg[open] .plan-reason")) && fctx.bodies.filter(x => /review a student's draft/.test(x)).length === sentBefore, "a second check that month opens the Pro sheet and sends nothing");
   await fp.keyboard.press("Escape"); await fp.waitForTimeout(200);
   await act(fp, "ws-open", "t2"); await fp.waitForSelector("#dlg[open] .plan-sheet");
   ok(/Writing Studio is part of Studyboard Pro/.test(await fp.textContent("#dlg[open] .plan-reason")), "Writing Studio itself stays Pro (no free tries)");

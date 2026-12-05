@@ -99,7 +99,7 @@ const RBC = (() => {
 /*RUBRIC-END*/
 
 const PRO_WHY = "Rubric Check is part of Studyboard Pro: see which rubric criteria your draft misses before you submit.";
-// after the free weeks: one free check for each paper, with the student's own AI key (PLAN.runsLeft("rubric", task id), RUN_RULES
+// after the free weeks: one free check a month (any paper), with the student's own AI key (PLAN.runsLeft("rubric", task id), RUN_RULES
 // in 10-plan.js). Writing Studio stays Pro, so on the free plan the check opens in its own sheet (open below), not in the Studio.
 const locked = () => !!(window.SBPRO && SBPRO.locked());
 const left = id => { try { return PLAN.runsLeft("rubric", id); } catch (e) { return 0; } };
@@ -121,7 +121,7 @@ const isDoc = f => f && f.kind !== "link" && /^(pdf|docx|txt|md|markdown)$/.test
 const RUB_NAME = /rubric|criteria|marking|grading|scoring|assessment guide/i;
 function taskBtn(t){
   if (!t || inPreview() || !RBC.eligible(t) || !window.SBPRO) return "";
-  return `<button type="button" class="btn ai-btn" data-act="rb-check" data-id="${esc(t.id)}">${AI_ICON}<span class="rb-long">Check Against Rubric</span><span class="rb-short">Rubric Check</span>${locked() && left(t.id) > 0 ? ' <span class="mini rb-free">1 free</span>' : locked() || tagPro() ? ' <span class="pro-badge">PRO</span>' : ""}</button>`;
+  return `<button type="button" class="btn ai-btn" data-act="rb-check" data-id="${esc(t.id)}">${AI_ICON}<span class="rb-long">Check Against Rubric</span><span class="rb-short">Rubric Check</span>${locked() && left(t.id) > 0 ? ' <span class="mini rb-free">1 free this month</span>' : locked() || tagPro() ? ' <span class="pro-badge">PRO</span>' : ""}</button>`;
 }
 // On the free plan, beside Writing Studio's PRO button in a task's sheet: Rubric Check on its own, while this paper has its free check
 const freeBtn = t => t && locked() && RBC.eligible(t) && canFree(t.id) ? taskBtn(t) : "";
@@ -306,7 +306,7 @@ hook("act", (act, el, id) => {
   if (window.SBWRITE && !locked()) SBWRITE.open(id, "rubric"); else open(id);
   return true;
 });
-if (window.SBPRO) SBPRO.addFeature({id: "rubric", name: "Rubric Check", free: "1 for each paper", pro: "Included", where: "In Writing Studio, its Rubric tab: feedback on your paper against the assignment's rubric before you submit", icon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'});
+if (window.SBPRO) SBPRO.addFeature({id: "rubric", name: "Rubric Check", free: "1 a month", pro: "Included", where: "In Writing Studio, its Rubric tab: feedback on your paper against the assignment's rubric before you submit", icon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'});
 
 const css = document.createElement("style");
 css.textContent = `

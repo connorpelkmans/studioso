@@ -29939,13 +29939,13 @@ window.__sbPlanObj = () => PLAN;
      Back) use the student's own AI key, a few every two weeks; lecture is one recorded (or uploaded) lecture every two weeks;
      forecast is one exam's Exam Day Forecast a term. After the free weeks, the core tools for a course that's slipping keep a
      small allowance of their own: fix is Fix This Grade, once a month for each course (each: counted per course), and rubric
-     is Rubric Check, once for each paper (per "item": counted per task, never resets). Writing Studio, presentations, picture
+     is Rubric Check, once a month in all (any paper). Writing Studio, presentations, picture
      cards and the other extras have none. The counts are kept in settings, so they sync to the account's other devices like
      the collection previews. A fortnight starts on a Monday (every other Monday from RUN_EPOCH, local time); a month is the
      calendar month; a term is SBPRO.termRange(). Pro and the free weeks have no count. How many of each comes from
      studyboard_config free_runs when the server sets it (cfg.freeRuns), else the n here.
      settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on, once per use]}} */
-  const RUN_RULES = {quiz: {n: 2, per: 14}, teach: {n: 2, per: 14}, rubric: {n: 1, per: "item", how: "for each paper"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}, solve: {n: 3, per: 14}, mock: {n: 1, per: "term"},
+  const RUN_RULES = {quiz: {n: 2, per: 14}, teach: {n: 2, per: 14}, rubric: {n: 1, per: "month", how: "a month"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}, solve: {n: 3, per: 14}, mock: {n: 1, per: "term"},
     fix: {n: 1, per: "month", each: true, how: "a month for each course"}};
   const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "plan", "plans"]};
   // how a count reads: "2 free Quiz Me sessions", "1 free recorded lecture"
@@ -29994,7 +29994,7 @@ window.__sbPlanObj = () => PLAN;
     if (perThing(rule)) { if (id == null || id === "") return rule.n; const k = String(id); return Math.max(0, rule.n - runRec(kind).ids.filter(x => x === k).length); }
     return Math.max(0, rule.n - runRec(kind).n);
   }
-  // when the next free run comes: "Mon, Dec 14", "next term", or "" for a free use for each paper (it doesn't come back)
+  // when the next free run comes: "Mon, Dec 14", "next term", or "" for a free use per item (it doesn't come back)
   function runsBack(kind){ const r = RUN_RULES[kind] || {}, p = runPeriod(kind); return p.ends ? new Date(p.ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : r.per === "item" ? "" : "next term"; }
   // whether this period's free run of this kind was spent on this thing (e.g. the exam whose forecast it unlocked)
   const runUsedOn = (kind, id) => !!id && runRec(kind).ids.includes(String(id));
@@ -30016,7 +30016,7 @@ window.__sbPlanObj = () => PLAN;
     r.n -= 1; if (id) { const k = String(id), i = r.ids.lastIndexOf(k); if (i >= 0) r.ids = r.ids.slice(0, i).concat(r.ids.slice(i + 1)); }
     saveRun(kind, r);
   }
-  // the free allowance, in words: "2 free Quiz Me sessions every two weeks", "1 free Rubric Check for each paper"
+  // the free allowance, in words: "2 free Quiz Me sessions every two weeks", "1 free Rubric Check a month"
   function runsRule(kind){ const r = ruleOf(kind); return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}` : ""; }
   // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
@@ -123911,7 +123911,7 @@ const RBC = (() => {
 /*RUBRIC-END*/
 
 const PRO_WHY = "Rubric Check is part of Studyboard Pro: see which rubric criteria your draft misses before you submit.";
-// after the free weeks: one free check for each paper, with the student's own AI key (PLAN.runsLeft("rubric", task id), RUN_RULES
+// after the free weeks: one free check a month (any paper), with the student's own AI key (PLAN.runsLeft("rubric", task id), RUN_RULES
 // in 10-plan.js). Writing Studio stays Pro, so on the free plan the check opens in its own sheet (open below), not in the Studio.
 const locked = () => !!(window.SBPRO && SBPRO.locked());
 const left = id => { try { return PLAN.runsLeft("rubric", id); } catch (e) { return 0; } };
@@ -123933,7 +123933,7 @@ const isDoc = f => f && f.kind !== "link" && /^(pdf|docx|txt|md|markdown)$/.test
 const RUB_NAME = /rubric|criteria|marking|grading|scoring|assessment guide/i;
 function taskBtn(t){
   if (!t || inPreview() || !RBC.eligible(t) || !window.SBPRO) return "";
-  return `<button type="button" class="btn ai-btn" data-act="rb-check" data-id="${esc(t.id)}">${AI_ICON}<span class="rb-long">Check Against Rubric</span><span class="rb-short">Rubric Check</span>${locked() && left(t.id) > 0 ? ' <span class="mini rb-free">1 free</span>' : locked() || tagPro() ? ' <span class="pro-badge">PRO</span>' : ""}</button>`;
+  return `<button type="button" class="btn ai-btn" data-act="rb-check" data-id="${esc(t.id)}">${AI_ICON}<span class="rb-long">Check Against Rubric</span><span class="rb-short">Rubric Check</span>${locked() && left(t.id) > 0 ? ' <span class="mini rb-free">1 free this month</span>' : locked() || tagPro() ? ' <span class="pro-badge">PRO</span>' : ""}</button>`;
 }
 // On the free plan, beside Writing Studio's PRO button in a task's sheet: Rubric Check on its own, while this paper has its free check
 const freeBtn = t => t && locked() && RBC.eligible(t) && canFree(t.id) ? taskBtn(t) : "";
@@ -124118,7 +124118,7 @@ hook("act", (act, el, id) => {
   if (window.SBWRITE && !locked()) SBWRITE.open(id, "rubric"); else open(id);
   return true;
 });
-if (window.SBPRO) SBPRO.addFeature({id: "rubric", name: "Rubric Check", free: "1 for each paper", pro: "Included", where: "In Writing Studio, its Rubric tab: feedback on your paper against the assignment's rubric before you submit", icon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'});
+if (window.SBPRO) SBPRO.addFeature({id: "rubric", name: "Rubric Check", free: "1 a month", pro: "Included", where: "In Writing Studio, its Rubric tab: feedback on your paper against the assignment's rubric before you submit", icon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'});
 
 const css = document.createElement("style");
 css.textContent = `
@@ -127225,7 +127225,7 @@ function taskBtn(t){
   // in a task's sheet the row is tight: the short label there (like Rubric Check's), the full name for the tooltip and screen readers
   if (m) return `<button type="button" class="btn ws-btn ws-ms${m.done ? " is-met" : ""}" data-act="ws-open" data-id="${esc(m.parent.id)}" data-ws-to="${m.tab}" title="Open ${esc(m.parent.title)} in Writing Studio" aria-label="Writing Studio: ${esc(m.label)}">${ICON}<span class="ws-long">Writing Studio</span><span class="ws-step">${m.done ? "✓ " : ""}${esc(m.label)}</span>${pro}</button>`;
   if (!eligible(t)) return "";
-  // the free plan keeps one Rubric Check for each paper (not the Studio): it sits beside the Studio's PRO button while it's there
+  // the free plan keeps one Rubric Check a month (not the Studio): it sits beside the Studio's PRO button while it's there
   const rub = SBPRO.locked() && window.SBRUBRIC && SBRUBRIC.freeBtn ? SBRUBRIC.freeBtn(t) : "";
   return `<button type="button" class="btn ws-btn" data-act="ws-open" data-id="${esc(t.id)}" title="Writing Studio" aria-label="Writing Studio">${ICON}<span class="ws-long">Writing Studio</span><span class="ws-short">Writing</span>${pro}</button>${rub}`;
 }
