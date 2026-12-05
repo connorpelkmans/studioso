@@ -6,6 +6,20 @@
   const locked = () => P.locked();
   const WHY = "Pictures on the whiteboard are part of Studyboard Pro: add photos and diagrams, write around them, and have AI redraw them.";
   const upsell = () => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(WHY); };
+  /* Add a Picture on the free plan (after the free weeks): two pictures a term (PLAN.runsLeft("wbpic"), RUN_RULES in
+     10-plan.js), each counted when it's actually on the board (a picker closed without a picture costs nothing). The rest of
+     the picture tools (Draw, the drawing styles) stay Pro. Pro and the free weeks have no count (runsLeft is Infinity) */
+  const picLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("wbpic") : 0; } catch (e) { return 0; } };
+  const picShut = () => locked() && !(picLeft() > 0);
+  const picGone = () => { if (typeof PLAN !== "undefined" && PLAN && PLAN.runsGone) PLAN.runsGone("wbpic", WHY); else upsell(); };
+  const freeTerm = n => `${n} free this term`;
+  // counts one free picture (on the free plan only), and says how many are left once a batch is in
+  const picUsed = () => { if (locked() && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) PLAN.useRun("wbpic", true); };
+  const picSay = k => {
+    if (!k || !locked()) return;
+    const left = picLeft();
+    toast(left > 0 ? `${left} free ${left === 1 ? "picture" : "pictures"} left this term. Pro adds as many as you like.` : "That was your last free picture this term. The next ones come next term, or add as many as you like with Pro.", null, {label: "See Pro", fn: upsell});
+  };
   const IO = {upload: (l, o) => uploadFiles(l, o), bytes: id => assetBytes(id), ai: null};
   const SV = p => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const PIC = SV('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8.5 8.5"/>');
@@ -120,7 +134,8 @@
   hook("wb-paint-items", ({ctx, list, dark}) => Promise.all(list.map(async it => { const im = await imageOf(it); if (!im) return; try { let src = it.r && it.tint ? tinted(im, W.penHex(it.tint, !dark)) : im; if (it.er && it.er.length) src = erased(src, it); if (it.fade) src = faded(src); ctx.drawImage(src, it.x, it.y, it.w, it.h); } catch (e) {} })));
 
   /* Adding pictures */
-  hook("wb-tools", () => `<button type="button" class="wb-tool wb-pic" data-wb="pic" aria-label="Add a Picture${locked() ? " (Studyboard Pro)" : ""}" title="Add a Picture${locked() ? " (Pro)" : ""}">${PIC}${locked() ? '<span class="wb-pro">PRO</span>' : ""}</button>`);
+  hook("wb-tools", () => { const lk = locked(), left = lk ? picLeft() : 0, free = lk && left > 0;
+    return `<button type="button" class="wb-tool wb-pic" data-wb="pic" aria-label="Add a Picture${free ? ` (${freeTerm(left)})` : lk ? " (Studyboard Pro)" : ""}" title="Add a Picture${free ? ` (${freeTerm(left)})` : lk ? " (Pro)" : ""}">${PIC}${free ? `<span class="wb-pro wb-free">${left} free</span>` : lk ? '<span class="wb-pro">PRO</span>' : ""}</button>`; });
   const count = () => ((W.board() || {}).items || []).filter(it => it.k === "i").length;
   function shrink(file){
     return new Promise(res => {
@@ -137,7 +152,7 @@
   // Pictures on a study group's board are seen by everyone in the group: confirm once per board that they're yours to share
   const groupOk = new Set();
   async function add(files, at){
-    if (locked()) { upsell(); return; }
+    if (picShut()) { picGone(); return; }
     const b = W.board(); if (!b) return;
     { const nb = state.notes[b.id], sh = window.SBGROUPS && SBGROUPS.share;
       if (nb && nb.wb && nb.wb.g && !groupOk.has(b.id) && sh && sh.confirmRights) { const list = [...files]; sh.confirmRights(() => { groupOk.add(b.id); add(list, at); }, "pic"); return; } }
@@ -145,19 +160,25 @@
     if (!files.length) { toast("Choose a picture (JPG, PNG, GIF or WebP)."); return; }
     const room = MAX - count(); if (room <= 0) { toast(`A board can hold ${MAX} pictures.`); return; }
     if (files.length > room) toast(`Only ${room} more picture${room === 1 ? "" : "s"} fit on this board.`);
+    // the free plan: no more than its free pictures left this term
+    const cap = locked() ? Math.min(room, picLeft()) : room;
+    if (cap < room && files.length > cap) toast(`You have ${cap} free ${cap === 1 ? "picture" : "pictures"} left this term, so the first ${cap === 1 ? "one goes" : cap + " go"} on the board.`);
     const n = state.notes[b.id], cam = W.cam(), st = W.stage().querySelector(".wb-frame"), fw = st.clientWidth, fh = st.clientHeight;
     const cx = at ? at[0] : (fw / 2 - cam.x) / cam.z, cy = at ? at[1] : (fh / 2 - cam.y) / cam.z;
     const ids = [];
     let k = 0;
-    for (const file of files.slice(0, room)) {
+    let free = 0;
+    for (const file of files.slice(0, cap)) {
       const s = await shrink(file); if (!s) { toast(`Couldn't read ${file.name || "that picture"}.`); continue; }
       const name = String(file.name || "Picture").replace(/\.[a-z0-9]+$/i, "") + ".webp";
       const f = await store(s, name, n); if (!f) continue;
       const vw = fw / cam.z, vh = fh / cam.z, w = Math.min(vw * 0.38, vh * 0.5 * s.w / s.h), h = w * s.h / s.w, id = uid();
       W.set("i", id, {id, k: "i", x: Math.round(cx - w / 2 + k * 30), y: Math.round(cy - h / 2 + k * 30), w: Math.round(w), h: Math.round(h), f: f.id, at: Date.now()});
       ids.push("i" + id); k++;
+      if (locked()) { picUsed(); free++; }
     }
     if (ids.length) { W.setTool("select"); W.select(ids); }
+    picSay(free);
   }
   // Saves a shrunk picture as a file in the board's course. Adding it can be undone on the board itself, so the upload's own
   // Undo is left out: it would take the file away and leave the picture on the board with nothing to show
@@ -169,17 +190,18 @@
   }
   // A picture whose file can't be found anywhere: put a new one in its place (same spot and width)
   async function replace(id, file){
-    if (locked()) { upsell(); return; }
+    if (picShut()) { picGone(); return; }
     const b = W.board(), it = W.getI(id); if (!b || !it || it.k !== "i") return;
     const s = await shrink(file); if (!s) { toast(`Couldn't read ${file.name || "that picture"}.`); return; }
     const f = await store(s, String(file.name || "Picture").replace(/\.[a-z0-9]+$/i, "") + ".webp", state.notes[b.id]); if (!f) return;
     const cur = W.getI(id); if (!cur) return;
     const o = Object.assign({}, cur, {f: f.id, h: Math.round(cur.w * s.h / s.w), at: Date.now()}); ["r", "o", "tint", "er", "src"].forEach(k => delete o[k]);
+    if (locked()) { W.change(set => set("i", id, o)); picUsed(); W.setTool("select"); W.select(["i" + id]); picSay(1); return; }
     W.change(set => set("i", id, o)); W.select(["i" + id]);
     toast("Picture replaced", () => W.undo());
   }
   function choose(id){
-    if (locked()) { upsell(); return; }
+    if (picShut()) { picGone(); return; }
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = !id; inp.className = "sr"; inp.tabIndex = -1;
     inp.addEventListener("change", () => { const fs = [...(inp.files || [])]; inp.remove(); if (fs.length) { if (id) replace(id, fs[0]); else add(fs); } });
     document.body.appendChild(inp); inp.click();
@@ -565,6 +587,7 @@
 .wb-pic{position:relative}
 .wb-pro{position:absolute;right:-2px;top:-3px;font:800 8px/1 var(--display);letter-spacing:.04em;background:linear-gradient(135deg,#F5B83D,#E8833A);color:#fff;border-radius:5px;padding:2px 3px}
 .wb-pic .wb-pro{top:auto;bottom:-3px;right:1px}
+.wb-pic .wb-free{white-space:nowrap;right:-4px;background:var(--accent,#3B6FE0)}
 .wb-selbar .pro-badge{margin-left:2px}
 .wb-selbar .wb-ai-btn{background:color-mix(in srgb,#8B5CF6 12%,transparent);color:#6D3FD8;box-shadow:inset 0 0 0 1px color-mix(in srgb,#8B5CF6 40%,transparent);gap:6px}
 .wb-selbar .wb-ai-btn:hover{background:color-mix(in srgb,#8B5CF6 20%,transparent)}
