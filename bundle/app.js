@@ -63757,7 +63757,8 @@ var SBSTATS = (() => {
    The daily caps keep a timer left running or a list of tiny tasks from shortcutting that.
 
    Where they come from: everything except presentations is worked out from what's already saved (decks, quizzes, tasks, focus
-   minutes), so credits sync with the rest of a student's work and include what they did before this existed. Each kind keeps
+   minutes), so credits sync with the rest of a student's work. A task finished before it was ever on Studyboard (school work
+   already handed in when a first sync brings it in) earns nothing; a new student gets 200 welcome credits instead. Each kind keeps
    its highest total (state.settings.sc.hw), so deleting an old deck or finished task never takes credits back. Presentations live
    on one device (99-present.js, IndexedDB), so each run's credits are written down once (sc.ev, by run id).
    Spending: sc.own {accessoryId: price}. The balance is everything earned minus everything spent, never below zero.
@@ -63770,6 +63771,8 @@ var SBSC = (() => {
   /* ---------- What each kind of work earns ---------- */
   const TASK_PTS = {Exam: 40, Project: 30, Quiz: 20, Assignment: 12, Lab: 12, Reading: 6, Study: 6, Other: 4};
   const TASK_STEP = 3, TASKS_A_DAY = 8, FOCUS_MIN_A_DAY = 180;
+  // A new student's welcome gift: the same for everyone, once (sc.wel), given with the welcome spin
+  const WELCOME = 200;
   // Quizzes: 1 per right answer, +5 for passing (70%+ of 3 or more questions), +5 more for a perfect score; up to 3 tries of a quiz a day
   const QUIZ_PASS = 5, QUIZ_PERFECT = 5, QUIZ_TRIES_A_DAY = 3;
   // Presentations: 3 for each slide inside its time, +20 when the whole run lands on target, +30 more the first time it does; 2 runs a day each
@@ -63809,13 +63812,16 @@ var SBSC = (() => {
   const dayOf = ms => { const d = new Date(Number(ms) || 0); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const tr = (f, dflt = 0) => { try { return f(); } catch (e) { return dflt; } };
   const taskPts = t => t.breakdownOf ? TASK_STEP : TASK_PTS[t.type] || TASK_PTS.Other;
+  // Finished before it was ever on Studyboard (a first school sync bringing in work already handed in, with its real hand-in
+  // day): it earns nothing. Credits are for work done while using Studyboard; a new student gets the welcome gift instead
+  const fromBefore = t => { const c = Number(t.created) || 0, d = Number(t.doneAt) || 0; return c > 0 && d > 0 && d < c - 60000; };
 
   // What's saved now, per kind (in credits, before rounding)
   const quizPts = (right, total) => (total >= 3 && right / total >= 0.7 ? QUIZ_PASS + (right >= total ? QUIZ_PERFECT : 0) : 0) + Math.max(0, right);
   // quizzes taken before they were written down one by one (each deck keeps only its last 20 results, so they're counted once, at the start)
   const savedQuizPts = () => { let n = 0; tr(() => Object.values(state.decks || {}).forEach(d => (d.quizzes || []).forEach(r => { n += quizPts(Number(r && r.score) || 0, Number(r && r.total) || 0); }))); return n; };
   function current(){
-    const out = {focus: 0, task: 0};
+    const out = {focus: 0, task: 0, taskAll: 0};
     // focus: each day's minutes up to FOCUS_MIN_A_DAY (minutes only kept on tasks, from before days were logged, count as they are)
     out.focus = tr(() => {
       if (typeof SBSTATS === "undefined") return 0;
@@ -63825,12 +63831,16 @@ var SBSC = (() => {
     });
     tr(() => {
       // finished tasks, by the day they were finished: the biggest ones first, at most TASKS_A_DAY a day
-      const per = {};
-      Object.values(state.tasks || {}).forEach(t => { if (!t || t.status !== "done") return; const k = t.doneAt ? dayOf(t.doneAt) : "?"; (per[k] = per[k] || []).push(taskPts(t)); });
-      Object.values(per).forEach(l => { out.task += l.sort((a, b) => b - a).slice(0, TASKS_A_DAY).reduce((n, x) => n + x, 0); });
+      // (taskAll: with work from before Studyboard counted too, as it once was; only used to set sc.tb, below)
+      const per = {}, perAll = {}, sum = m => Object.values(m).reduce((n, l) => n + l.sort((a, b) => b - a).slice(0, TASKS_A_DAY).reduce((n2, x) => n2 + x, 0), 0);
+      Object.values(state.tasks || {}).forEach(t => { if (!t || t.status !== "done") return; const k = t.doneAt ? dayOf(t.doneAt) : "?"; (perAll[k] = perAll[k] || []).push(taskPts(t)); if (!fromBefore(t)) (per[k] = per[k] || []).push(taskPts(t)); });
+      out.task = sum(per); out.taskAll = sum(perAll);
     });
     return out;
   }
+  // Students from when work finished before Studyboard still counted keep what it gave them: the difference is noted once
+  // (sc.tb) and added to their task credits from then on. A student with no task credits saved yet starts at 0
+  const taskBase = cur => { const hw = sc().hw || {}; return sc().tb != null ? Number(sc().tb) || 0 : hw.task != null ? Math.max(0, Math.max(Number(hw.task) || 0, cur.taskAll || 0) - (cur.task || 0)) : 0; };
   // Card reviews: those from before they were counted by day are counted once (sc.cbase, every card's lifetime reviews then);
   // since then each review is added to its day as it's rated (in memory first, saved every few cards and at the session's end)
   const seenSum = () => { let n = 0; tr(() => Object.values(state.decks || {}).forEach(d => (d.cards || []).forEach(c => { n += Number(c && c.seen) || 0; }))); return n; };
@@ -63867,7 +63877,8 @@ var SBSC = (() => {
   function totals(){
     const now = Date.now(); if (cache && now - cacheAt < 1500) return cache;
     const cur = current(), hw = sc().hw || {}, by = {};
-    DERIVED.forEach(k => { by[k] = Math.max(Number(hw[k]) || 0, cur[k] || 0); });
+    DERIVED.forEach(k => { by[k] = Math.max(Number(hw[k]) || 0, (cur[k] || 0) + (k === "task" ? taskBase(cur) : 0)); });
+    by.welcome = Number(sc().wel) || 0;
     by.quiz = (sc().qbase != null ? Number(sc().qbase) || 0 : Math.max(Number(hw.quiz) || 0, savedQuizPts())) + evSum("quiz");
     by.pres = evSum("pres");
     by.learn = evSum("learn");
@@ -63890,8 +63901,10 @@ var SBSC = (() => {
   function keepHigh(force){
     if (!force && Date.now() - hwAt < 60000) return;
     const t = totals(), hw = sc().hw || {}, up = {};
-    DERIVED.forEach(k => { const v = Math.floor(t.cur[k] * 10) / 10; if (v > (Number(hw[k]) || 0)) up[k] = v; });
+    const tb = taskBase(t.cur);
+    DERIVED.forEach(k => { const v = Math.floor((t.cur[k] + (k === "task" ? tb : 0)) * 10) / 10; if (v > (Number(hw[k]) || 0)) up[k] = v; });
     const patch = Object.keys(up).length ? {hw: up} : {};
+    if (sc().tb == null && (up.task != null || hw.task != null)) patch.tb = tb;
     if (sc().qbase == null) patch.qbase = Math.max(Number(hw.quiz) || 0, savedQuizPts());
     if (sc().cbase == null) patch.cbase = Math.max(Number(hw.cards) || 0, seenSum());
     if (!Object.keys(patch).length) return;
@@ -64084,9 +64097,11 @@ var SBSC = (() => {
     const good = Object.values(state.tasks || {}).filter(t => t && t.id && t.type === "Exam" && (gradePct(t) || 0) >= 80);
     const seenList = sc().wg;
     if (!Array.isArray(seenList)) { setSc({wg: good.map(t => t.id).slice(-800)}); return; }
-    const seen = new Set(seenList), fresh = good.filter(t => !seen.has(t.id));
-    if (!fresh.length) return;
-    const ids = seenList.concat(fresh.map(t => t.id)).slice(-800);
+    const seen = new Set(seenList), unseen = good.filter(t => !seen.has(t.id));
+    if (!unseen.length) return;
+    // an exam written before it was ever on Studyboard is noted, with no spin
+    const ids = seenList.concat(unseen.map(t => t.id)).slice(-800), fresh = unseen.filter(t => !fromBefore(t));
+    if (!fresh.length) { setSc({wg: ids}); return; }
     // more than 3 at once: a sync or an import catching up, not grades just earned
     if (fresh.length > 3) { setSc({wg: ids}); return; }
     const wk = weekKey(), used = Number((sc().wsw || {})[wk]) || 0, n = Math.max(0, Math.min(fresh.length, SPINS_A_WEEK - used));
@@ -64107,11 +64122,11 @@ var SBSC = (() => {
     setSc({wpro: {[wk]: 1}, wsq: spinQueue().concat([{id: uid(), pro: true}])});
     setTimeout(spinSoon, 600);
   }
-  // A new student's welcome spin: once, when they first get into the app (the welcome setup done, and the App Tour finished or
+  // A new student's welcome gift (WELCOME credits) and spin: once, when they first get into the app (the welcome setup done, and the App Tour finished or
   // skipped if they took it). 40-onboarding.js and 49-apptour.js call it; sc.wwel marks it given, so it never comes twice
   function welcomeSpin(){
     if (sc().wwel || spinQueue().some(x => x.welcome)) return false;
-    setSc({wwel: 1, wsq: spinQueue().concat([{id: uid(), welcome: true}])});
+    setSc({wwel: 1, wel: WELCOME, wsq: spinQueue().concat([{id: uid(), welcome: true}])}); invalidate();
     setTimeout(spinSoon, 900);
     return true;
   }
@@ -64205,7 +64220,7 @@ var SBSC = (() => {
     if (o.showPopover) o.setAttribute("popover", "manual");
     const list = prizes.slice().sort((a, b) => a.p - b.p), x2 = proNow(), X2 = `<span class="wh-x2">(x2) <span class="pro-badge">PRO</span></span>`;
     o.innerHTML = `<div class="scr-dim"></div><div class="scr-card wh-card">
-      <div class="scr-head">${sp.welcome ? `<span class="scr-kick">Welcome to Studyboard!</span><h2 id="scrWhT">A free spin to start you off</h2>` : sp.pro ? `<span class="scr-kick scr-kick-pro">Weekly Pro Spin</span><h2 id="scrWhT">Your free spin this week</h2>` : `<span class="scr-kick">Great Exam Grade!</span><h2 id="scrWhT">${sp.pct}% on ${esc(sp.title || "your work")}</h2><p class="mini wh-sub">Spin the prize wheel. ${spinsLeftThisWeek() ? "" : "That's this week's last spin."}</p>`}</div>
+      <div class="scr-head">${sp.welcome ? `<span class="scr-kick">Welcome to Studyboard!</span><h2 id="scrWhT">${WELCOME} credits and a free spin to start you off</h2><p class="mini wh-sub">The credits are already yours, to spend on accessories for your companion.</p>` : sp.pro ? `<span class="scr-kick scr-kick-pro">Weekly Pro Spin</span><h2 id="scrWhT">Your free spin this week</h2>` : `<span class="scr-kick">Great Exam Grade!</span><h2 id="scrWhT">${sp.pct}% on ${esc(sp.title || "your work")}</h2><p class="mini wh-sub">Spin the prize wheel. ${spinsLeftThisWeek() ? "" : "That's this week's last spin."}</p>`}</div>
       <div class="wh-stage"><span class="wh-ptr" aria-hidden="true"></span><div class="wh-clip"><div class="wh-rot">${wheelSvg(prizes)}</div></div></div>
       <div class="wh-result" aria-live="polite"></div>
       ${x2 ? `<p class="wh-x2-line">Accessory chances ${X2}</p>` : ""}
@@ -77432,7 +77447,7 @@ var COMP_ACC_MORE = K => {
     // Legendary: a scarf in moving northern lights
     {id: "aurorascarf", name: "Aurora Scarf", rarity: "legendary", def: "#4CFFB0", anim: true, art: hw => {
       const k = f(hw * .45 - 9.5), e = f(hw + 4), band = `M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z`, tail = `M${f(+k + 6)} 4L${f(+k + 9)} 21L${f(+k + 18)} 19.5L${f(+k + 13)} 3Z`;
-      return `<defs><linearGradient id="cpaAur" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="24" y2="6" spreadMethod="reflect"><stop offset="0" style="stop-color:var(--cp-wear,#4CFFB0)"/><stop offset=".5" stop-color="#4FD6FF"/><stop offset="1" stop-color="#C77BFF"/></linearGradient><clipPath id="cpaAurC"><path d="${band}"/><path d="${tail}"/></clipPath></defs>
+      return `<defs><linearGradient id="cpaAur" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="21.6" y2="7.2" spreadMethod="reflect"><stop offset="0" style="stop-color:var(--cp-wear,#4CFFB0)"/><stop offset=".5" stop-color="#4FD6FF"/><stop offset="1" stop-color="#C77BFF"/></linearGradient><clipPath id="cpaAurC"><path d="${band}"/><path d="${tail}"/></clipPath></defs>
         <path d="${band}" fill="#2A1F5C"/><path d="${tail}" fill="#2A1F5C"/><g clip-path="url(#cpaAurC)">${A("flow", `<rect x="${f(-hw - 60)}" y="-8" width="${f(hw * 2 + 120)}" height="34" fill="url(#cpaAur)"/>`)}</g>
         <path d="${band}" fill="none" ${OUT(2.4)}/><path d="${tail}" fill="none" ${OUT(2.4)}/><path d="M${f(-hw + 2)} -1.5Q0 5 ${f(hw - 2)} -1.5" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
         <circle cx="${f(+k + 9.5)}" cy="4" r="4.4" fill="#2A1F5C" ${OUT(2.4)}/><circle cx="${f(+k + 9.5)}" cy="4" r="2.2" ${WF}/>${tw(f(-hw - 3), -6, 2.8, 0)}${tw(f(+k + 20), 22, 2.6, 1)}${tw(f(hw * .2), 11, 2, 1.7)}`; }}
@@ -77442,7 +77457,7 @@ var COMP_ACC_MORE = K => {
     // shades with a rainbow shimmer sweeping across the lenses
     {id: "holoshades", name: "Hologram Shades", rarity: "legendary", def: "#C0C6D4", anim: true, art: g => {
       const lens = R => `M${f(-R * 1.1)} ${f(-R * .7)}H${f(R * 1.05)}Q${f(R * 1.15)} ${f(R * .4)} ${f(R * .4)} ${f(R * .9)}Q${f(-R * .4)} ${f(R * 1.1)} ${f(-R * .95)} ${f(R * .5)}Q${f(-R * 1.2)} ${f(-R * .1)} ${f(-R * 1.1)} ${f(-R * .7)}Z`;
-      return `<defs><linearGradient id="cpaHolo" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="24" y2="8" spreadMethod="reflect"><stop offset="0" stop-color="#FF7AC8"/><stop offset=".33" stop-color="#7CF5FF"/><stop offset=".66" stop-color="#B7FF7A"/><stop offset="1" stop-color="#B57BFF"/></linearGradient><clipPath id="cpaHoloC"><path d="${lens(g.R)}"/></clipPath></defs>
+      return `<defs><linearGradient id="cpaHolo" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="21.6" y2="7.2" spreadMethod="reflect"><stop offset="0" stop-color="#FF7AC8"/><stop offset=".33" stop-color="#7CF5FF"/><stop offset=".66" stop-color="#B7FF7A"/><stop offset="1" stop-color="#B57BFF"/></linearGradient><clipPath id="cpaHoloC"><path d="${lens(g.R)}"/></clipPath></defs>
         ${bridge(g, 2.4, 1.6, WS("#C0C6D4"))}${temples(g, 1.4, WS("#C0C6D4"))}${pair(g, R => `<path d="${lens(R)}" fill="#3A3450"/><g clip-path="url(#cpaHoloC)">${A("flow", `<rect x="${f(-R * 6)}" y="${f(-R * 2)}" width="${f(R * 12)}" height="${f(R * 4)}" fill="url(#cpaHolo)" opacity=".85"/>`, "animation-duration:4s")}${A("sweep", `<path d="M${f(-R * .5)} ${f(-R * 1.2)}L${f(R * .1)} ${f(-R * 1.2)}L${f(-R * .5)} ${f(R * 1.2)}L${f(-R * 1.1)} ${f(R * 1.2)}Z" fill="#fff" opacity=".85"/>`, `--sw:${f(R * 2.6)}px`)}</g><path d="${lens(R)}" fill="none" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="${lens(R)}" fill="none" ${WS("#C0C6D4")} stroke-width="1.8" stroke-linejoin="round"/>${shine(R)}`)}
         ${tw(g.lx - g.R * 1.6, g.y - g.R * 1.3, 2.6, 0)}${tw(g.rx + g.R * 1.6, g.y + g.R, 2.2, 1)}`; }}
   );
