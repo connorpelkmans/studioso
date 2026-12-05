@@ -34,6 +34,9 @@ window.__sbPlanObj = () => PLAN;
     features: {insights: false, ai_credits: false},
     // Cloudflare Turnstile's site key (studyboard_config turnstile_sitekey): the free weeks' AI checks for a real person once a day
     turnstile: "",
+    // Free uses of a few Pro tools after the free weeks (RUN_RULES below): studyboard_config free_runs can change how many,
+    // e.g. {"fix": 1, "rubric": 1} (a whole number from 0 to 20 for each kind; a kind left out keeps its default)
+    freeRuns: {},
     paywall: false
   };
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
@@ -63,6 +66,10 @@ window.__sbPlanObj = () => PLAN;
     ["app_trial", "item_purchases", "plus_plan", "paywall"].forEach(k => { if (typeof rows[k] === "boolean") c[k] = rows[k]; });
     if (typeof rows.turnstile_sitekey === "string" && /^[0-9A-Za-z_-]{10,80}$/.test(rows.turnstile_sitekey)) c.turnstile = rows.turnstile_sitekey;
     if (rows.features && typeof rows.features === "object") Object.keys(c.features).forEach(k => { if (typeof rows.features[k] === "boolean") c.features[k] = rows.features[k]; });
+    if (rows.free_runs && typeof rows.free_runs === "object" && !Array.isArray(rows.free_runs)) Object.keys(rows.free_runs).forEach(k => {
+      const raw = rows.free_runs[k], v = raw && typeof raw === "object" ? raw.n : raw;
+      if (/^[a-z]{2,12}$/.test(k) && typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 20) c.freeRuns[k] = v;
+    });
     return c;
   }
 
@@ -310,24 +317,42 @@ window.__sbPlanObj = () => PLAN;
     toast(msg, null, [{label: o.label || "See Pro", fn: o.fn || (() => proSheet(o.reason || ""))}, tellUsBtn(msg, "idea")]);
     return true;
   }
-  /* Free runs: a free account gets a taste of some Pro tools, so it can try them for real. Never more than every two weeks:
-     quiz (Quiz Me), teach (Teach It Back) and rubric (Rubric Check) use the student's own AI key; lecture is one recorded
-     (or uploaded) lecture; forecast is one exam's Exam Day Forecast a term. The counts are kept in settings, so they sync to
-     the account's other devices like the collection previews. A fortnight starts on a Monday (every other Monday from
-     RUN_EPOCH, local time); a term is SBPRO.termRange(). Pro has no count.
-     settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on]}} */
-  const RUN_RULES = {quiz: {n: 2, per: 14}, teach: {n: 2, per: 14}, rubric: {n: 1, per: 14}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}, solve: {n: 3, per: 14}, mock: {n: 1, per: "term"}};
-  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"]};
+  /* Free runs: a free account gets a taste of some Pro tools, so it can try them for real. quiz (Quiz Me) and teach (Teach It
+     Back) use the student's own AI key, a few every two weeks; lecture is one recorded (or uploaded) lecture every two weeks;
+     forecast is one exam's Exam Day Forecast a term. After the free weeks, the core tools for a course that's slipping keep a
+     small allowance of their own: fix is Fix This Grade, once a month for each course (each: counted per course), and rubric
+     is Rubric Check, once for each paper (per "item": counted per task, never resets). Writing Studio, presentations, picture
+     cards and the other extras have none. The counts are kept in settings, so they sync to the account's other devices like
+     the collection previews. A fortnight starts on a Monday (every other Monday from RUN_EPOCH, local time); a month is the
+     calendar month; a term is SBPRO.termRange(). Pro and the free weeks have no count. How many of each comes from
+     studyboard_config free_runs when the server sets it (cfg.freeRuns), else the n here.
+     settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on, once per use]}} */
+  const RUN_RULES = {quiz: {n: 2, per: 14}, teach: {n: 2, per: 14}, rubric: {n: 1, per: "item", how: "for each paper"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term"}, solve: {n: 3, per: 14}, mock: {n: 1, per: "term"},
+    fix: {n: 1, per: "month", each: true, how: "a month for each course"}};
+  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "plan", "plans"]};
   // how a count reads: "2 free Quiz Me sessions", "1 free recorded lecture"
-  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"]};
+  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"]};
   const runWords = (kind, n) => (RUN_PHRASE[kind] || ["run", "runs"])[n === 1 ? 0 : 1];
   const RUN_EPOCH = "2026-01-05";   // a Monday
-  // the period now: {key, ends (the first day of the next one, ISO), how ("every two weeks" / "a term")}
+  // a kind's rule, with the server's count when it sets one
+  function ruleOf(kind){
+    const r = RUN_RULES[kind]; if (!r) return null;
+    const n = cfg.freeRuns && Number.isInteger(cfg.freeRuns[kind]) ? cfg.freeRuns[kind] : r.n;
+    return Object.assign({}, r, {n});
+  }
+  // counted for each thing it's used on (a paper, a course), not in all
+  const perThing = rule => !!rule && (rule.each === true || rule.per === "item");
+  // the period now: {key, ends (the first day of the next one, ISO), how ("every two weeks" / "a term" / "a month for each course")}
   function runPeriod(kind){
     const rule = RUN_RULES[kind] || {per: 14};
+    if (rule.per === "item") return {key: "i", ends: "", how: rule.how || "for each one"};
     if (rule.per === "term") {
       let r = null; try { r = window.SBPRO && SBPRO.termRange ? SBPRO.termRange() : null; } catch (e) { r = null; }
-      return {key: "t:" + ((r && r.from) || "x"), ends: "", how: "a term"};
+      return {key: "t:" + ((r && r.from) || "x"), ends: "", how: rule.how || "a term"};
+    }
+    if (rule.per === "month") {
+      const d = new Date(), y = d.getFullYear(), m = d.getMonth(), p2 = n => String(n).padStart(2, "0");
+      return {key: "m:" + y + "-" + p2(m + 1), ends: (m === 11 ? y + 1 : y) + "-" + p2(m === 11 ? 1 : m + 2) + "-01", how: rule.how || "a month"};
     }
     const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
     const e = new Date(RUN_EPOCH + "T00:00:00"), wk = Math.round((d - e) / 6048e5), start = new Date(d); start.setDate(start.getDate() - (((wk % 2) + 2) % 2) * 7);
@@ -343,38 +368,45 @@ window.__sbPlanObj = () => PLAN;
     delete all.wk; Object.keys(RUN_RULES).forEach(k => { if (typeof all[k] === "number") delete all[k]; });   // the old weekly shape
     all[kind] = rec; state.settings = Object.assign({}, state.settings, {freeRuns: all}); saveSettings();
   }
-  // how many free runs of this kind are left in this period (Infinity when nothing's locked)
-  function runsLeft(kind){
+  // how many free runs of this kind are left in this period (Infinity when nothing's locked). A kind counted for each thing (a
+  // paper, a course) says how many are left for that one (id); with no id, how many a new one would have
+  function runsLeft(kind, id){
     if (!paywall() || isPro()) return Infinity;
-    return Math.max(0, ((RUN_RULES[kind] || {}).n || 0) - runRec(kind).n);
+    const rule = ruleOf(kind); if (!rule) return 0;
+    if (perThing(rule)) { if (id == null || id === "") return rule.n; const k = String(id); return Math.max(0, rule.n - runRec(kind).ids.filter(x => x === k).length); }
+    return Math.max(0, rule.n - runRec(kind).n);
   }
-  // when the next free run comes: "Mon, Dec 14" or "next term"
-  function runsBack(kind){ const p = runPeriod(kind); return p.ends ? new Date(p.ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : "next term"; }
+  // when the next free run comes: "Mon, Dec 14", "next term", or "" for a free use for each paper (it doesn't come back)
+  function runsBack(kind){ const r = RUN_RULES[kind] || {}, p = runPeriod(kind); return p.ends ? new Date(p.ends + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : r.per === "item" ? "" : "next term"; }
   // whether this period's free run of this kind was spent on this thing (e.g. the exam whose forecast it unlocked)
   const runUsedOn = (kind, id) => !!id && runRec(kind).ids.includes(String(id));
   // count one run (id: what it was used on); says how many are left once it's counted (quiet: the caller says it itself)
   function useRun(kind, quiet, id){
     if (!paywall() || isPro() || !RUN_RULES[kind]) return;
-    const r = runRec(kind); r.n += 1; if (id) r.ids = r.ids.concat([String(id)]).slice(-10);
+    const rule = ruleOf(kind), each = perThing(rule), r = runRec(kind); r.n += 1; if (id) r.ids = r.ids.concat([String(id)]).slice(each ? -400 : -10);
     saveRun(kind, r);
-    const left = runsLeft(kind), name = RUN_NAMES[kind][0];
+    const left = runsLeft(kind, each ? id : undefined), name = RUN_NAMES[kind][0], back = runsBack(kind);
     if (quiet) return;
-    setTimeout(() => toast(left ? `${left} free ${runWords(kind, left)} left until ${runsBack(kind)}` : `That was your free ${runWords(kind, 1)} for now. The next one comes ${RUN_RULES[kind].per === "term" ? "next term" : "on " + runsBack(kind)}.`, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
+    const used = each ? `That was your free ${runWords(kind, 1)} for ${rule.per === "item" ? "this paper" : "this course this month"}.` : `That was your free ${runWords(kind, 1)} for now.`;
+    const next = rule.per === "item" ? "" : ` The next one comes ${rule.per === "term" ? "next term" : "on " + back}.`;
+    setTimeout(() => toast(left ? `${left} free ${runWords(kind, left)} left${back ? " until " + back : ""}` : used + next, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
   }
   // give one back (a recording thrown away in its first two minutes)
   function refundRun(kind, id){
     if (!paywall() || isPro() || !RUN_RULES[kind]) return;
     const r = runRec(kind); if (!r.n) return;
-    r.n -= 1; if (id) r.ids = r.ids.filter(x => x !== String(id));
+    r.n -= 1; if (id) { const k = String(id), i = r.ids.lastIndexOf(k); if (i >= 0) r.ids = r.ids.slice(0, i).concat(r.ids.slice(i + 1)); }
     saveRun(kind, r);
   }
-  // the free allowance, in words: "2 free Quiz Me sessions every two weeks"
-  function runsRule(kind){ const r = RUN_RULES[kind]; return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}` : ""; }
+  // the free allowance, in words: "2 free Quiz Me sessions every two weeks", "1 free Rubric Check for each paper"
+  function runsRule(kind){ const r = ruleOf(kind); return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}` : ""; }
   // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
-    const term = (RUN_RULES[kind] || {}).per === "term";
+    const rule = RUN_RULES[kind] || {};
+    const used = rule.per === "item" ? `You've used this paper's free ${runWords(kind, 1)} (the free plan has ${runsRule(kind)}).` : rule.each ? `You've used this month's free ${runWords(kind, 1)} for this course (the free plan has ${runsRule(kind)}).` : `You've used your ${runsRule(kind)}.`;
+    const next = rule.per === "item" ? "Get" : rule.each ? `The next one for this course comes on ${runsBack(kind)}, or get` : rule.per === "term" ? "The next one comes next term, or get" : `The next one comes on ${runsBack(kind)}, or get`;
     reviewQuiet(3);
-    proSheet(`You've used your ${runsRule(kind)}. ${term ? "The next one comes next term" : `The next one comes on ${runsBack(kind)}`}, or get unlimited ${runWords(kind, 2)} with Pro. ${why || ""}`.trim());
+    proSheet(`${used} ${next} unlimited ${runWords(kind, 2)} with Pro. ${why || ""}`.trim());
   }
   function redeemSheet(){
     if (!sbUser) { toast("Sign in first, then redeem your code."); if (typeof sbAsk === "function") sbAsk(); return; }
@@ -1407,7 +1439,7 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
-    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, runRule: ruleOf, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,

@@ -305,6 +305,7 @@
   "99-calc-snip.js",
   "99-version-history.js",
   "99-rubric-check.js",
+  "99-fix-grade.js",
   "99-teach-back.js",
   "99-solve.js",
   "99-mock-exam.js",
