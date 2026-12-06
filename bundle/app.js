@@ -128616,7 +128616,13 @@ const CITE = (() => {
     const order = Object.keys(refs || {}), todo = sources.filter(s => refs && refs[s.id] && !has(s)).sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id)), already = sources.filter(s => has(s)).map(s => s.id), entry = s => o.num ? refs[s.id] : unnum(refs[s.id]);
     if (!todo.length) return {edits: [], added: [], already};
     if (!ref) return {edits: [refAppend(draft, o.head || "References", todo.map(entry))], added: todo.map(s => s.id), already, made: true};
-    if (isNumbered(ents)) return {edits: [], added: [], already, numbered: true, left: todo.map(s => s.id)};
+    if (isNumbered(ents)) {
+      const last = ents[ents.length - 1], nums = ents.map(e => { const k = /^\s*(?:\[(\d{1,3})\]|(\d{1,3})[.)])/.exec(e.t); return k ? Number(k[1] || k[2]) : 0; });
+      const br = /^\s*\[\d/.test(last.t), dot = (/^\s*\d{1,3}([.)])/.exec(last.t) || [])[1] || ".", sep = ents.length >= 2 && /^\s*\n\s*\n/.test(draft.slice(ents[ents.length - 2].at + ents[ents.length - 2].len, last.at)) ? "\n\n" : "\n";
+      let n = Math.max(0, ...nums);
+      const to = todo.map(s => { n++; return sep + (br ? `[${n}] ` : `${n}${dot} `) + unnum(refs[s.id]); }).join("");
+      return {edits: [{at: last.at + last.len, len: 0, from: "", to, k: "~num"}], added: todo.map(s => s.id), already, numberedEnd: true};
+    }
     return {edits: todo.map(s => refInsert(draft, ref, ents, entry(s))).filter(Boolean), added: todo.map(s => s.id), already};
   }
   function capDraft(s, max){
@@ -129278,6 +129284,20 @@ function alsoHtml(t){
   const ps = otherPapers(t); if (!ps.length) return "";
   return `<div class="ws-also" role="status"><span class="mini">Also add ${W.also.ids.length === 1 ? "it" : "them"} to another paper?</span>${ps.map(p => `<button type="button" class="btn small" data-ws-also="${esc(p.id)}">${esc(cut(p.title, 34))}</button>`).join("")}<button type="button" class="link-btn" data-ws-alsono>No Thanks</button></div>`;
 }
+/* Your References, on Sources and Check: the state of the draft's reference list against the paper's sources, with the one step
+   that fixes it: Make My References (no list yet: a heading in the style's own name, then every source, in the style's order),
+   Add N Missing (each in its place: alphabetical, or numbered on from the last), or nothing to do. It writes only the list. */
+function refsRowHtml(t, w){
+  if (!w.src.length) return "";
+  const st = styleOf(t, w), head = CITE.headingOf(st, styleFmt(st));
+  if (!w.draft) return `<div class="ws-reflist" role="note"><span class="ws-reflist-t"><b>Your ${esc(head)}</b><span class="mini">Add your draft on the Check tab, and Studyboard makes its ${esc(head)} list from your ${plural(w.src.length, "source")}, or adds the ones it's missing.</span></span></div>`;
+  const B = bibOf(t, w); if (!B.ready) return "";
+  let a = null; try { a = CITE.refAdd(w.draft.t, w.src, refsMap(t, w), {num: styleFmt(st) === "numeric", head}); } catch (e) { return ""; }
+  const n = a.added.length;
+  const msg = a.made ? `Your draft has no ${esc(head)} list yet.` : n ? `${n === 1 ? "1 source isn't" : n + " sources aren't"} in your ${esc(head)} yet.` : `All ${plural(a.already.length, "source")} ${a.already.length === 1 ? "is" : "are"} in your ${esc(head)} ✓`;
+  const sub = a.made ? `Make it from your ${plural(n, "source")}, in ${esc(styleName(st))} order, at the end of your draft.` : n ? (a.numberedEnd ? "They go at the end, numbered on from your last entry." : "Each goes in its place, in alphabetical order.") : "";
+  return `<div class="ws-reflist${n ? "" : " ok"}" role="status"><span class="ws-reflist-t"><b>${msg}</b>${sub ? `<span class="mini">${sub}</span>` : ""}</span>${n ? `<button type="button" class="btn small primary" data-ws-refadd ${W.busy ? "disabled" : ""}>${a.made ? `Make My ${esc(head)}` : `Add ${n} Missing`}</button>` : ""}</div>`;
+}
 function sourcesHtml(t, w){
   const files = Object.values(state.files).filter(f => isPdfFile(f) && (f.taskIds.includes(t.id) || (t.courseId && f.courseId === t.courseId)) && !w.src.some(s => s.fid === f.id)).slice(0, 40);
   const B = bibOf(t, w), st = B.st, z = zcred(), lib = library(t.id).filter(s => !CITE.dupOf(s, w.src)).length, U = usage(t, w);
@@ -129285,7 +129305,7 @@ function sourcesHtml(t, w){
   // which sources the draft's list already has (so each other one can be added to it on its own)
   const inList = w.draft && B.ready ? (() => { try { return new Set(CITE.refAdd(w.draft.t, w.src, refsMap(t, w), {num: styleFmt(st) === "numeric"}).already); } catch (e) { return null; } })() : null;
   const useTxt = s => { const n = w.q.filter(q => q.sid === s.id).length; return [n ? `Quoted ${n === 1 ? "once" : n + " times"}` : "No quotes yet", w.draft ? (U.cited.has(s.id) ? '<span class="ws-yes">Cited in draft ✓</span>' : '<span class="ws-no">Not cited yet</span>') : "", inList ? (inList.has(s.id) ? '<span class="ws-yes">In your list ✓</span>' : '<span class="ws-no">Not in your list</span>') : ""].filter(Boolean).join(" · "); };
-  return `${goalHtml(t, w)}<div class="ws-add"><label class="f ws-grow"><span class="lh">Add a source</span><input type="text" data-ws-in placeholder="Paste a DOI, arXiv ID, ISBN or link" value="${esc(W.inp || "")}" autocomplete="off" spellcheck="false" data-noenter></label>
+  return `${goalHtml(t, w)}${refsRowHtml(t, w)}<div class="ws-add"><label class="f ws-grow"><span class="lh">Add a source</span><input type="text" data-ws-in placeholder="Paste a DOI, arXiv ID, ISBN or link" value="${esc(W.inp || "")}" autocomplete="off" spellcheck="false" data-noenter></label>
       <button type="button" class="btn primary" data-ws-add ${W.busy ? "disabled" : ""}>${W.busy === "add" ? "Looking Up…" : "Add"}</button></div>
     <div class="ws-row ws-src-row"><button type="button" class="btn small ws-zbtn" data-ws-zot aria-label="${z ? "From Zotero" : "Connect Zotero"}">${ZICON} <span class="ws-l">${z ? "From Zotero" : "Connect Zotero"}</span><span class="ws-s">Zotero</span></button><button type="button" class="btn small" data-ws-imp aria-label="Import File"><span class="ws-l">Import File</span><span class="ws-s">Import</span></button><button type="button" class="btn small" data-ws-manual>Add by Hand</button>${lib ? `<button type="button" class="btn small" data-ws-lib>My Library <span class="ws-n">${lib}</span></button>` : ""}${files.length ? `<select data-ws-file aria-label="Add a PDF in Studyboard as a source"><option value="">Add a PDF from Studyboard…</option>${files.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>` : ""}</div>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.okMsg ? `<p class="mini ws-ok" role="status">${esc(W.okMsg)}</p>` : ""}${draftOfferHtml(w, inList)}${alsoHtml(t)}
@@ -129593,6 +129613,7 @@ function checkResHtml(t, w, h){
     ${W.show === "all" ? draftView(d.t, null) : ""}</div>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.okMsg ? `<p class="mini ws-ok" role="status">${esc(W.okMsg)}</p>` : ""}
     ${W.diff ? `<p class="ws-diff" role="status">${W.diff.fixed || W.diff.fresh ? `Since your last check: <b>${W.diff.fixed} fixed</b>, ${W.diff.fresh} new.` : "Nothing changed since your last check."}</p>` : ""}
+    ${refsRowHtml(t, w)}
     ${foundHtml(t, w)}
     <div class="ws-res"><p class="ws-sum"><span class="ws-sum-t"><b>${r.total ? `${r.cited} of ${r.total} source${r.total === 1 ? "" : "s"} cited` : "No sources to check against"}</b> · ${r.issues.filter(x => x.k === "err").length} to fix · ${r.issues.filter(x => x.k === "warn").length} to look at</span>${(() => { const f = r.issues.filter(x => x.edits && x.edits.length).length; return f ? `<button type="button" class="btn small primary ws-fixall" data-ws-fixall>Fix All${f > 1 ? ` (${f})` : ""}</button>` : ""; })()}</p>
       <ul class="ws-issues">${r.issues.map((x, i) => issueHtml(x, i, d.t)).join("")}</ul></div>`;
@@ -129710,7 +129731,7 @@ function footHtml(t, w){
   if (W.view === "library") return cancel + `<button type="button" class="btn primary" data-wl-add>Add Selected</button>`;
   if (W.view) return cancel;
   if (W.tab === "sources" && W.edit) return `<button type="button" class="btn" data-ws-cancel>Cancel</button><span class="spacer"></span><button type="button" class="btn primary" data-ws-esave>Save Source</button>`;
-  if (W.tab === "sources") return back + (w.src.length ? `<button type="button" class="btn" data-ws-bibcopy>Copy List</button>${w.draft ? `<button type="button" class="btn" data-ws-refadd title="Put every source in your draft's ${esc(listOf(CITE.headingOf(styleOf(t, w), styleFmt(styleOf(t, w)))))} (made if there isn't one)">Add All to My Draft</button>` : ""}<button type="button" class="btn primary" data-ws-export>Export…</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`);
+  if (W.tab === "sources") return back + (w.src.length ? `<button type="button" class="btn" data-ws-bibcopy>Copy List</button>${w.draft ? `<button type="button" class="btn" data-ws-refadd title="Put every source in your draft's ${esc(listOf(CITE.headingOf(styleOf(t, w), styleFmt(styleOf(t, w)))))} (made if there isn't one)">Update My ${esc(CITE.headingOf(styleOf(t, w), styleFmt(styleOf(t, w))))}</button>` : ""}<button type="button" class="btn primary" data-ws-export>Export…</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`);
   if (W.tab === "quotes" && W.hlPick) return `<button type="button" class="btn" data-ws-hlcancel>Cancel</button><span class="spacer"></span>${W.hlPick.length ? `<button type="button" class="btn primary" data-ws-hladd ${W.busy ? "disabled" : ""}>${W.busy === "hl" ? "Adding…" : "Add Quotes"}</button>` : ""}`;
   if (W.tab === "outline") return back + (w.out.length || w.q.length ? `<button type="button" class="btn primary" data-ws-export>Export…</button>` : "");
   if (W.tab === "rubric") return W.rbFoot || back;
@@ -130638,7 +130659,7 @@ function wire(t){
   qa("[data-ws-show]").forEach(b => b.addEventListener("click", () => { const i = b.dataset.wsShow; W.show = String(W.show) === i ? null : i; draw(); }));
   qa("[data-ws-fix]").forEach(b => b.addEventListener("click", async () => { const w = ws(), res = usage(cur(), w).res, x = res && res.issues[Number(b.dataset.wsFix)]; if (!x || !x.edits) return; b.disabled = true; await fixDraft(cur(), x.edits); }));
   on("[data-ws-fixall]", "click", async e => { e.currentTarget.disabled = true; await fixAll(cur()); });
-  on("[data-ws-refadd]", "click", async e => { e.currentTarget.disabled = true; W.err = ""; await addToDraftRefs(cur()); });
+  qa("[data-ws-refadd]").forEach(b => b.addEventListener("click", async e => { e.currentTarget.disabled = true; W.err = ""; await addToDraftRefs(cur()); }));
   on("[data-ws-doffer]", "click", async e => { const ids = e.currentTarget.dataset.wsDoffer.split(","); e.currentTarget.disabled = true; W.dOffer = null; W.err = ""; await addToDraftRefs(cur(), ids); });
   on("[data-ws-doffno]", "click", () => { W.dOffer = null; draw(); });
   qa("[data-ws-refadd1]").forEach(b => b.addEventListener("click", async () => { b.disabled = true; W.err = ""; await addToDraftRefs(cur(), [b.dataset.wsRefadd1]); }));
@@ -130974,6 +130995,9 @@ svg.ws-zic{display:block;flex:none}
 .ws-sp.bad{color:#B42318;font-weight:600}.ws-sp.good{color:color-mix(in srgb,#1D6B3D 85%,var(--ink))}
 .ws-dot{color:var(--muted);opacity:.6}
 .ws-goal{display:grid;gap:4px}
+.ws-reflist{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.ws-reflist.ok{border-color:color-mix(in srgb,var(--leaf) 40%,var(--line));background:color-mix(in srgb,var(--leaf) 7%,var(--surface))}
+.ws-reflist-t{display:grid;gap:2px;flex:1 1 16em;min-width:0}
 .ws-meter{display:block;height:6px;border-radius:99px;background:color-mix(in srgb,var(--ink) 9%,var(--surface));overflow:hidden}
 .ws-meter i{display:block;height:100%;border-radius:inherit;background:var(--accent,#2F6FE4);transition:width .3s}
 .ws-goal.met .ws-meter i{background:#2E8A52}
