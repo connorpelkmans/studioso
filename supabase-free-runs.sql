@@ -46,7 +46,7 @@ begin
   for kind, n, per, each, reuse in
     select * from (values
       ('quiz',     1, '14',    false,  0),
-      ('teach',    1, '14',    false,  0),
+      ('teach',    1, '21',    false,  0),
       ('rubric',   1, 'month', false,  0),
       ('lecture',  1, '14',    false,  0),
       ('forecast', 1, 'term',  false, -1),

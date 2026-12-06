@@ -331,7 +331,7 @@ window.__sbPlanObj = () => PLAN;
      calendar month; a term is SBPRO.termRange(); "ever" never starts again. Pro and the free weeks have no count. How many of each comes from
      studyboard_config free_runs when the server sets it (cfg.freeRuns), else the n here.
      settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on, once per use]}} */
-  const RUN_RULES = {quiz: {n: 1, per: 14}, teach: {n: 1, per: 14}, rubric: {n: 1, per: "month", how: "a month"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term", reuse: true}, solve: {n: 2, per: 14}, mock: {n: 1, per: "term"},
+  const RUN_RULES = {quiz: {n: 1, per: 14}, teach: {n: 1, per: 21}, rubric: {n: 1, per: "month", how: "a month"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term", reuse: true}, solve: {n: 2, per: 14}, mock: {n: 1, per: "term"},
     fix: {n: 1, per: "month", each: true, how: "a month for each course", reuse: 24}, wbpic: {n: 2, per: "term"}, print: {n: 1, per: "term"}, present: {n: 1, per: "term", more: "the extras on every run-through"},
     link: {n: 1, per: "term"}, pdfedit: {n: 1, per: "term", more: "editing on every PDF", reuse: true, keep: true},
     writing: {n: 1, per: "term", more: "the Writing Studio on every paper", reuse: true, keep: true},
@@ -350,6 +350,7 @@ window.__sbPlanObj = () => PLAN;
   // counted for each thing it's used on (a paper, a course), not in all
   const perThing = rule => !!rule && (rule.each === true || rule.per === "item");
   // the period now: {key, ends (the first day of the next one, ISO), how ("every two weeks" / "a term" / "a month for each course")}
+  const perWords = n => n === 7 ? "a week" : n % 7 === 0 ? `every ${["", "", "two", "three", "four"][n / 7] || n / 7} weeks` : `every ${n} days`;
   function runPeriod(kind){
     const rule = RUN_RULES[kind] || {per: 14};
     if (rule.per === "item") return {key: "i", ends: "", how: rule.how || "for each one"};
@@ -362,10 +363,11 @@ window.__sbPlanObj = () => PLAN;
       const d = new Date(), y = d.getFullYear(), m = d.getMonth(), p2 = n => String(n).padStart(2, "0");
       return {key: "m:" + y + "-" + p2(m + 1), ends: (m === 11 ? y + 1 : y) + "-" + p2(m === 11 ? 1 : m + 2) + "-01", how: rule.how || "a month"};
     }
-    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
-    const e = new Date(RUN_EPOCH + "T00:00:00"), wk = Math.round((d - e) / 6048e5), start = new Date(d); start.setDate(start.getDate() - (((wk % 2) + 2) % 2) * 7);
-    const end = new Date(start); end.setDate(end.getDate() + rule.per);
-    return {key: "f:" + iso(start), ends: iso(end), how: "every two weeks"};
+    // blocks of rule.per days from RUN_EPOCH, as the server counts them (studyboard_run_period)
+    const d = new Date(); d.setHours(0, 0, 0, 0);
+    const e = new Date(RUN_EPOCH + "T00:00:00"), per = Math.max(1, rule.per), k = Math.floor(Math.round((d - e) / 864e5) / per), start = new Date(e); start.setDate(start.getDate() + k * per);
+    const end = new Date(start); end.setDate(end.getDate() + per);
+    return {key: "f:" + iso(start), ends: iso(end), how: perWords(per)};
   }
   /* The counts live on the server (supabase-free-runs.sql): a signed-in free account's free runs are taken there with takeRun,
      before the work starts, under the server's clock, and can't be changed from the app. SRV holds what the server last said, to
@@ -533,7 +535,7 @@ window.__sbPlanObj = () => PLAN;
     if (!r.n) return "—";
     if (kind === "smart") return "A 2-Week Trial";
     const cap = t => String(t).replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase()), w = cap(RUN_NAMES[kind] ? RUN_NAMES[kind][r.n === 1 ? 1 : 2] : runWords(kind, r.n));
-    const per = r.per === 14 ? "Every 2 Weeks" : r.per === "month" ? (r.each ? "a Month for Each Course" : "a Month") : r.per === "term" ? "a Term" : r.per === "ever" ? "in All" : r.per === "item" ? "per Paper" : `Every ${r.per} Days`;
+    const per = typeof r.per === "number" && r.per % 7 === 0 ? (r.per === 7 ? "a Week" : `Every ${r.per / 7} Weeks`) : r.per === "month" ? (r.each ? "a Month for Each Course" : "a Month") : r.per === "term" ? "a Term" : r.per === "ever" ? "in All" : r.per === "item" ? "per Paper" : `Every ${r.per} Days`;
     return `${r.n} ${w} ${per}`;
   }
   // a kind's name, for a table row ("Quiz Me", "Photo to Note")

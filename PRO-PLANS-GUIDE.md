@@ -24,7 +24,7 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
   | **Fix This Grade** | 1 a month for each course (opening it again the same day doesn't count again) |
   | **Rubric Check** | 1 check a month, on any paper (its result can be opened again to read; another check that month needs Pro). On the free plan it opens on its own, beside Writing Studio's free paper |
   | Quiz Me | 1 session every two weeks |
-  | Teach It Back | 1 check every two weeks |
+  | Teach It Back | 1 check every three weeks |
   | Solve a Problem | 2 problems every two weeks |
   | Mock Exam | 1 a term |
   | Record a Lecture (or Upload a Recording) | 1 lecture every two weeks, counted when recording starts; a recording thrown away in its first two minutes gives it back |

@@ -184,7 +184,7 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
       ok(await page.locator('#ppBody [data-act="tb-open"] .pro-badge').count() === 4, "free: with the free checks used, each Teach It Back (3 topics and the teach-back session) shows a PRO badge");
       await page.click('#ppBody .pp-covs [data-act="tb-open"][data-topic="t1"]'); await page.waitForTimeout(600);
-      ok(/used your 1 free Teach It Back check every two weeks/.test(await dlgText(page)) && await page.locator("#tbText").count() === 0, "free: it opens the Pro sheet with the reason");
+      ok(/used your 1 free Teach It Back check every three weeks/.test(await dlgText(page)) && await page.locator("#tbText").count() === 0, "free: it opens the Pro sheet with the reason");
       ok(tbCalls(ctx).length === 0, "free: no AI call");
       ok(page.errs.length === 0, "no console errors (free): " + page.errs.join(" | "));
       await ctx.close();

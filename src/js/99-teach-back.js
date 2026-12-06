@@ -9,7 +9,7 @@
    own task sheets. Nothing is stored except the confidence the student chooses to set and the cards they keep. */
 (() => {
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
-// free plan: a couple of checks every two weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
+// free plan: 1 check every three weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
 const left = () => { try { return PLAN.runsLeft("teach"); } catch (e) { return 0; } };
 const WHY = "Teach It Back is part of Studyboard Pro: explain a topic in your own words, and AI checks it against your own decks, notes and files.";
 const CONF = {weak: "Shaky", ok: "OK", strong: "Strong"};
