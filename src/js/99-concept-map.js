@@ -750,11 +750,12 @@ function rebuild(keepView){
   if (!keepView) fit();
   return true;
 }
-function fit(){
+// all: the Fit button, the student asking to see the whole map, which may go smaller on a phone (down to about 6px labels)
+function fit(all){
   const b = bounds(); if (!b) return;
   const cv = M.el && M.el.querySelector(".cm-canvas"), W = cv ? cv.clientWidth : 900, H = cv ? cv.clientHeight : 600;
   // on a small screen the whole map would be too small to read: keep labels legible (about 11px) and centre on the middle node; the rest is a drag away
-  const k0 = Math.min(W / (b.w + 120), H / (b.h + 120)), floor = W < 700 ? 0.85 : 0.3, k = Math.max(floor, Math.min(1.4, k0));
+  const k0 = Math.min(W / (b.w + 120), H / (b.h + 120)), floor = W < 700 && !all ? 0.85 : W < 700 ? 0.45 : 0.3, k = Math.max(floor, Math.min(1.4, k0));
   // centred on the middle of everything; when that can't all fit, as much as fits, with the course (or exam) in the centre still on screen
   const c = [b.x + b.w / 2, b.y + b.h / 2];
   if (k0 < floor) { const r = M.pos.root || [0, 0], mx = W * 0.32 / k, my = H * 0.32 / k; c[0] = Math.max(r[0] - mx, Math.min(r[0] + mx, c[0])); c[1] = Math.max(r[1] - my, Math.min(r[1] + my, c[1])); }
@@ -1653,7 +1654,7 @@ async function onClick(e){
     case "export": exportMap(b.dataset.v); return;
     case "in": zoomAt(1.25); break;
     case "out": zoomAt(0.8); break;
-    case "fit": fit(); paint(); break;
+    case "fit": fit(true); paint(); break;
     case "know": if (b.checked && isLocked()) { b.checked = false; PLAN.openSheet(PRO_KNOW); return; } M.know = b.checked; M.kc = null; paint(); break;
     case "cards": cardsPanel(); break;
     case "cards-x": M.cardsOpen = false; panel(); break;
