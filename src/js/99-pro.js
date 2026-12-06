@@ -342,6 +342,7 @@ var SBPRO = null;
     RC = {T, slides, i: 0};
     markSeen(T.key); setS({recapLast: {key: T.key, from: T.from, to: T.to, name: T.name}});
     openSheet(`<div class="sheet pro-recap">${head(`${T.name}, Wrapped`)}<div class="sheet-body pro-recap-body"></div><div class="sheet-foot"><button type="button" class="btn prc-share-btn" data-act="pro-recap-share"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg> Share</button><span class="spacer"></span><button type="button" class="btn" data-act="pro-recap-step" data-id="-1" id="proRcBack">Back</button><button type="button" class="btn primary" data-act="pro-recap-step" data-id="1" id="proRcNext">Next</button></div></div>`);
+    { const h = $(".pro-recap .sheet-head h2"); if (h) h.innerHTML = `<span class="prc-ttl"><span class="prc-ttl-s" aria-hidden="true">✦</span>${esc(T.name)} <i>Wrapped</i></span>`; }
     drawRecap();
     scheduleRender();
   }
@@ -452,18 +453,33 @@ var SBPRO = null;
     // soft blobs, as on screen
     [[W * 0.92, 160, 300, th[2], 0.22], [-40, H * 0.62, 340, "#FFFFFF", 0.1], [W * 0.75, H - 60, 260, th[2], 0.16]].forEach(([x, y, r, c, a]) => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); });
     g.globalAlpha = 1;
-    g.fillStyle = "rgba(255,255,255,.88)"; g.font = font(600, 40); g.fillText(`${RC.T.name}, wrapped`, 96, 150);
+    // the title as a glassy pill: a sparkle, the term, then WRAPPED in the card's accent
+    { const a = RC.T.name.toUpperCase(), b = "WRAPPED", ls = (px) => { try { g.letterSpacing = px; } catch (e) {} };
+      g.font = font(800, 34); ls("3px"); const aw = g.measureText(a).width, bw = g.measureText(b).width; ls("0px");
+      const x = 96, y = 96, h = 72, dot = 44, pad = 16, gap = 18, sep = 22, w = pad + dot + gap + aw + sep * 2 + bw + 28;
+      g.fillStyle = "rgba(255,255,255,.14)"; g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 2;
+      g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, h / 2); else g.rect(x, y, w, h); g.fill(); g.stroke();
+      g.fillStyle = th[2]; g.beginPath(); g.arc(x + pad + dot / 2, y + h / 2, dot / 2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = th[0]; g.font = font(800, 26); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("\u2726", x + pad + dot / 2, y + h / 2 + 1);
+      g.textAlign = "left"; g.font = font(800, 34); ls("3px"); let tx = x + pad + dot + gap;
+      g.fillStyle = "#FFFFFF"; g.fillText(a, tx, y + h / 2 + 2); tx += aw + sep;
+      g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(tx - 1, y + 20, 2, h - 40); tx += sep;
+      g.fillStyle = th[2]; g.fillText(b, tx, y + h / 2 + 2); ls("0px"); g.textBaseline = "alphabetic"; }
     g.save(); g.translate(W - 230, 330); g.rotate(-0.18); g.font = `150px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(th[3], 0, 0); g.restore();
+    // long cards (a big line that wraps, a top three) move up so nothing runs into the logo at the foot
+    const lines = (text, px, w) => { g.font = font(w, px); const out = []; let line = ""; for (const wd of String(text).split(/\s+/)) { const t = line ? line + " " + wd : wd; if (g.measureText(t).width > W - 192 && line) { out.push(line); line = wd; } else line = t; } if (line) out.push(line); return out; };
+    const bpx = s.big.length > 24 ? 84 : s.big.length > 14 ? 96 : 124, bl = lines(s.big, bpx, 800), tl = lines(s.line, 46, 500), nl = (s.list || []).length;
+    const end = 590 + bpx * 1.2 + bl.length * bpx * 1.12 + (tl.length - 1) * 64 + 30 + nl * 76, lift = Math.max(0, Math.min(200, end - (H - 250)));
+    g.save(); g.translate(0, -lift);
     g.fillStyle = "#FFFFFF"; g.font = font(500, 46); g.fillText(th[4], 96, 420);
     // the kind as a tilted pill, as on screen
     { const k = s.k.toUpperCase(); g.font = font(800, 40); const kw = g.measureText(k).width; g.save(); g.translate(96, 560); g.rotate(-0.035); g.fillStyle = th[2]; g.beginPath(); if (g.roundRect) g.roundRect(-4, -50, kw + 48, 70, 35); else g.rect(-4, -50, kw + 48, 70); g.fill(); g.fillStyle = th[0]; g.fillText(k, 20, 0); g.restore(); }
-    const lines = (text, px, w) => { g.font = font(w, px); const out = []; let line = ""; for (const wd of String(text).split(/\s+/)) { const t = line ? line + " " + wd : wd; if (g.measureText(t).width > W - 192 && line) { out.push(line); line = wd; } else line = t; } if (line) out.push(line); return out; };
-    const bpx = s.big.length > 24 ? 84 : s.big.length > 14 ? 96 : 124, bl = lines(s.big, bpx, 800);
     let y = 590 + bpx * 1.2;
     bl.forEach(t => { g.font = font(800, bpx); g.fillStyle = "#FFFFFF"; g.fillText(t, 96, y); y += bpx * 1.12; });
-    g.fillStyle = "rgba(255,255,255,.92)"; lines(s.line, 46, 500).forEach(t => { g.fillText(t, 96, y + 30); y += 64; });
+    g.fillStyle = "rgba(255,255,255,.92)"; g.font = font(500, 46); tl.forEach(t => { g.fillText(t, 96, y + 30); y += 64; });
     // a top three, as rows
     (s.list || []).forEach((x, i) => { y += 36; g.fillStyle = th[2]; g.font = font(800, 52); g.fillText(String(i + 1), 96, y + 30); g.fillStyle = "#FFFFFF"; g.font = font(700, 48); g.fillText(x.n, 170, y + 30); g.fillStyle = "rgba(255,255,255,.8)"; g.font = font(500, 40); g.textAlign = "right"; g.fillText(x.s, W - 96, y + 30); g.textAlign = "left"; y += 40; });
+    g.restore();
     if (RC_LOGO && RC_LOGO.complete && RC_LOGO.naturalWidth) { const lh = 64, lw = lh * RC_LOGO.naturalWidth / RC_LOGO.naturalHeight; g.drawImage(RC_LOGO, 96, H - 80 - lh, lw, lh); }
     else { g.fillStyle = "#FFFFFF"; g.font = font(800, 44); g.fillText("Studyboard", 96, H - 96); }
     return cv;
@@ -690,7 +706,10 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 .pro-recap[data-pat="zigzag"]::before{background:linear-gradient(135deg,rgba(255,255,255,.08) 25%,transparent 25%) -22px 0/44px 44px,linear-gradient(225deg,rgba(255,255,255,.08) 25%,transparent 25%) -22px 0/44px 44px}
 .pro-recap[data-pat="holo"]::before{background:conic-gradient(from 30deg at 50% 45%,#FF7AB6,#7DD3FC,#A7F3D0,#FDE047,#FF7AB6);opacity:.22}
 .pro-recap .sheet-head,.pro-recap .sheet-foot{background:transparent !important;border:0 !important;color:#fff;position:relative;z-index:2;flex:none;width:100%;max-width:620px;margin:0 auto;box-sizing:border-box}
-.pro-recap .sheet-head h2{color:#fff}
+.pro-recap .sheet-head h2{color:#fff;display:flex;align-items:center;min-width:0}
+.prc-ttl{display:inline-flex;align-items:center;gap:8px;padding:7px 15px 7px 11px;border-radius:999px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.18);font-size:14px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;line-height:1.1;white-space:nowrap}
+.prc-ttl i{font-style:normal;color:var(--rca,#FDE047);padding-left:8px;border-left:1.5px solid rgba(255,255,255,.3)}
+.prc-ttl-s{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--rca,#FDE047);color:var(--rc1,#1E1B4B);font-size:11px;letter-spacing:0}
 .pro-recap .sheet-head .icon-btn{color:#fff;background:rgba(255,255,255,.14)}
 .pro-recap .sheet-foot .btn{background:rgba(255,255,255,.16);color:#fff;border-color:transparent}
 .pro-recap .sheet-foot .btn.primary{background:#fff;color:var(--rc1);font-weight:700}
