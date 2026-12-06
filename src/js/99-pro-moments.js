@@ -84,7 +84,9 @@ function quiet(){
 }
 // may this feature be offered: on Pro or the free weeks, or with free use of it left
 const offerable = kind => !locked() || freeLeft(kind) > 0;
-const freeTag = kind => locked() ? `, ${freeLeft(kind)} free` : "";
+// the free count, in the one format every free count uses (PLAN.freeLabel): ", 1 free · next one Mon, Nov 23"
+const freeWords = kind => { try { return plan() && plan().freeLabel ? plan().freeLabel(kind, {n: freeLeft(kind)}) : `${freeLeft(kind)} free`; } catch (e) { return ""; } };
+const freeTag = kind => locked() ? `, ${freeWords(kind)}` : "";
 
 /* the buttons on Today's Plan rows: at most one Mock Exam and one Solve on a render */
 let shownMock = false, shownSolve = false, pend = {};
@@ -128,7 +130,7 @@ function classBtn(cid, start, s, e, now){
     const I = cls ? SBCLS.itemsOf(cid, cls.key) : null;
     if (I && I.recs.length) return `<button type="button" class="dtl-act rec-done" data-act="pm-cls" data-id="${esc(cid)}" data-key="${esc(cls.key)}" aria-label="Open today's ${esc(name)} class: its recording, transcript and summary">✓ Transcript</button>`;
     if (!ph || !offerable("lecture") || !(SBLEC.canAdd && SBLEC.canAdd())) return "";
-    const free = locked() ? ` (${freeLeft("lecture")} free)` : "";
+    const free = freeTag("lecture");
     if (ph === "after") return `<button type="button" class="dtl-act" data-act="pm-up" data-id="${esc(cid)}" aria-label="Add a recording of today's ${esc(name)} class${esc(free)}">${MIC}Add Recording</button>`;
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return "";
     return `<button type="button" class="dtl-act rec" data-act="pm-go" data-kind="lecture" data-id="${esc(cid)}" aria-label="Record ${esc(name)}${ph === "before" ? ", starting soon" : ", on now"}${esc(free)}"><i aria-hidden="true"></i>Record</button>`;
@@ -151,7 +153,7 @@ function cardHtml(){
   const x = classNow(); if (!x || !MOMENTS.lectureCard(S().lecture, x.key)) return "";
   pend.lecture = x.key;
   const name = courseLabel(x.c);
-  return `<section class="sem-card-b pmo-card" aria-labelledby="pmT" style="--c:${esc(colorOf(x.c.id))}"><div class="sem-cb-t"><b id="pmT">${esc(name)} is on now</b><span>Record it, and get a transcript and a summary when class ends${locked() ? ` (${freeLeft("lecture")} free)` : ""}.</span></div>
+  return `<section class="sem-card-b pmo-card" aria-labelledby="pmT" style="--c:${esc(colorOf(x.c.id))}"><div class="sem-cb-t"><b id="pmT">${esc(name)} is on now</b><span>Record it, and get a transcript and a summary when class ends.${locked() ? ` <span class="free-tag">${esc(freeWords("lecture"))}</span>` : ""}</span></div>
     <div class="sem-cb-b"><button type="button" class="btn primary" data-act="pm-go" data-kind="lecture" data-id="${esc(x.c.id)}">Record This Class</button><button type="button" class="link-btn" data-act="pm-no" data-kind="lecture">Not Now</button></div></section>`;
 }
 

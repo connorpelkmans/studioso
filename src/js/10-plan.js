@@ -336,9 +336,9 @@ window.__sbPlanObj = () => PLAN;
     link: {n: 1, per: "term"}, pdfedit: {n: 1, per: "term", more: "editing on every PDF", reuse: true, keep: true},
     writing: {n: 1, per: "term", more: "the Writing Studio on every paper", reuse: true, keep: true},
     photo: {n: 3, per: "month", how: "a month"}, smart: {n: 1, per: "ever", how: ""}};
-  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "plan", "plans"], wbpic: ["Add a Picture", "picture", "pictures"], print: ["Print and PDF", "print", "prints"], present: ["Practice Extras", "run-through", "run-throughs"], link: ["Cards From a Link", "link", "links"], pdfedit: ["Edit PDF", "PDF", "PDFs"], writing: ["Writing Studio", "paper", "papers"], photo: ["Photo to Note", "note", "notes"], smart: ["Smart Reminders", "trial", "trials"]};
+  const RUN_NAMES = {quiz: ["Quiz Me", "session", "sessions"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Record a Lecture", "lecture", "lectures"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "use", "uses"], wbpic: ["Add a Picture", "picture", "pictures"], print: ["Print and PDF", "print", "prints"], present: ["Record Me and Practice Extras", "run-through", "run-throughs"], link: ["Cards From a Link", "link", "links"], pdfedit: ["Edit PDF", "PDF", "PDFs"], writing: ["Writing Studio", "paper", "papers"], photo: ["Photo to Note", "note", "notes"], smart: ["Smart Reminders", "trial", "trials"]};
   // how a count reads: "1 free Quiz Me session", "1 free recorded lecture"
-  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"], wbpic: ["whiteboard picture", "whiteboard pictures"], print: ["print", "prints"], present: ["run-through with extras", "run-throughs with extras"], link: ["set of cards from a link", "sets of cards from a link"], pdfedit: ["PDF to edit", "PDFs to edit"], writing: ["Writing Studio paper", "Writing Studio papers"], photo: ["Photo to Note", "Photo to Notes"], smart: ["Smart Reminders trial", "Smart Reminders trials"]};
+  const RUN_PHRASE = {quiz: ["Quiz Me session", "Quiz Me sessions"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["recorded lecture", "recorded lectures"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"], wbpic: ["whiteboard picture", "whiteboard pictures"], print: ["print", "prints"], present: ["run-through with extras", "run-throughs with extras"], link: ["set of cards from a link", "sets of cards from a link"], pdfedit: ["PDF to edit", "PDFs to edit"], writing: ["Writing Studio paper", "Writing Studio papers"], photo: ["photo note", "photo notes"], smart: ["Smart Reminders trial", "Smart Reminders trials"]};
   const runWords = (kind, n) => (RUN_PHRASE[kind] || ["run", "runs"])[n === 1 ? 0 : 1];
   const RUN_EPOCH = "2026-01-05";   // a Monday
   // a kind's rule, with the server's count when it sets one
@@ -442,12 +442,44 @@ window.__sbPlanObj = () => PLAN;
     if (!runsLocal()) return false; const r = runRec(kind); return r.ids.includes(x) || !!((RUN_RULES[kind] || {}).keep && r.keep.includes(x));
   };
   const signInFor = kind => { toast(`Sign in to use your free ${runWords(kind, 1)}. Free uses go with your account.`, null, {label: "Sign In", fn: () => { try { sbAsk(); } catch (e) {} }}); };
-  // what's left, said after one is taken (quiet: the caller says it itself)
+  /* How a free count reads, everywhere: on a button, in a sheet's note, and in the toast after one is used. One format:
+       "1 free"                          nothing to say about when more come (a free use for good, or one for each paper)
+       "1 free · next one Mon, Nov 23"   it comes back on a date (every two weeks)
+       "1 free this term" / "this month" the term or the calendar month is the unit
+     A kind shared by everything it's used on says so (a Rubric Check: "shared by all papers").
+     o.n: the count (else runsLeft(kind, o.id)); o.as: "badge" (the default, as above), "short" (just "2 free", for a tag too
+     small for more, with the badge in its label), "line" (a sentence for a sheet: "2 free photo
+     notes left. More on Tue, Dec 1."), "used" (the toast after one is used: the line, or with none left "That was your free Rubric
+     Check. The next one comes Tue, Dec 1."). "" on Pro and the free weeks (nothing is counted). */
+  const RUN_SHARED = {rubric: "shared by all papers"};
+  function freeLabel(kind, o){
+    o = o || {};
+    const rule = ruleOf(kind); if (!rule) return "";
+    const n = o.n != null ? Number(o.n) : runsLeft(kind, o.id); if (!Number.isFinite(n)) return "";
+    const per = rule.per, back = runsBack(kind), dated = (per === "month" || typeof per === "number") && !!back;
+    const shared = RUN_SHARED[kind] || "", w = k => runWords(kind, k);
+    if (o.as === "short") return `${n} free`;
+    if (!o.as || o.as === "badge") {
+      const when = per === "term" ? " this term" : per === "month" ? " this month" : dated ? ` · next ${n === 1 ? "one" : "ones"} ${back.replace(/ /g, "\u00a0")}` : "";
+      return `${n} free${when}${shared ? (dated && per !== "month" ? " · " : ", ") + shared : ""}`;
+    }
+    const tail = per === "term" ? " this term." : dated ? `. More on ${back}.` : ".";
+    const whose = perThing(rule) ? ` for this ${per === "item" ? "paper" : "course"}` : shared ? `, ${shared}` : "";
+    if (o.as === "used" && n <= 0) {
+      const next = per === "term" ? " The next one comes next term." : dated ? ` The next one comes ${back}.` : "";
+      return `That was your free ${w(1)}${per === "term" ? " for this term" : perThing(rule) ? whose : ""}.${next}`;
+    }
+    return n > 0 ? `${n} free ${w(n)} left${whose}${tail}` : `No free ${w(2)} left${whose}${tail}`;
+  }
+  // the toast after a free use: what's left, in freeLabel's words (takeRun says it itself unless quiet; a quiet caller says it
+  // with freeUsed once the work has started well)
   function sayLeft(kind, left){
-    const rule = ruleOf(kind) || {}, each = perThing(rule), name = RUN_NAMES[kind][0], back = runsBack(kind);
-    const used = each ? `That was your free ${runWords(kind, 1)} for ${rule.per === "item" ? "this paper" : "this course this month"}.` : rule.per === "ever" ? `That was your last free ${runWords(kind, 1)}.` : `That was your free ${runWords(kind, 1)} for now.`;
-    const next = rule.per === "item" || rule.per === "ever" ? "" : ` The next one comes ${rule.per === "term" ? "next term" : "on " + back}.`;
-    setTimeout(() => toast(left ? `${left} free ${runWords(kind, left)} left${back && rule.per !== "ever" ? " until " + back : ""}` : used + next, null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
+    const name = RUN_NAMES[kind][0];
+    setTimeout(() => toast(freeLabel(kind, {as: "used", n: left}), null, {label: "See Pro", fn: () => proSheet(`${name} is unlimited with Studyboard Pro.`)}), 600);
+  }
+  function freeUsed(kind, id){
+    if (!paywall() || isPro() || !RUN_RULES[kind]) return;
+    sayLeft(kind, runsLeft(kind, perThing(ruleOf(kind)) ? id : undefined));
   }
   // Take one free run of this kind (on id: the course, exam or PDF, where it matters), before the work starts. Resolves true when
   // the work may go ahead: Pro, or a free run was taken (or this thing already had one, for a kind that reopens). Resolves false,
@@ -495,13 +527,13 @@ window.__sbPlanObj = () => PLAN;
   }
   // the free allowance, in words: "1 free Quiz Me session every two weeks", "1 free Rubric Check a month"
   // the free plan's allowance as a table cell, from the same rule (and the server's count): "1 Forecast a Term", "1 PDF a Term",
-  // "1 Plan a Month per Course"; "—" for none (the Free and Pro table, so it can't fall out of step with what's counted)
+  // "1 Use a Month for Each Course"; "—" for none (the Free and Pro table, so it can't fall out of step with what's counted)
   function runsCell(kind){
     const r = ruleOf(kind); if (!r) return "";
     if (!r.n) return "—";
     if (kind === "smart") return "A 2-Week Trial";
     const cap = t => String(t).replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase()), w = cap(RUN_NAMES[kind] ? RUN_NAMES[kind][r.n === 1 ? 1 : 2] : runWords(kind, r.n));
-    const per = r.per === 14 ? "Every 2 Weeks" : r.per === "month" ? (r.each ? "a Month per Course" : "a Month") : r.per === "term" ? "a Term" : r.per === "ever" ? "in All" : r.per === "item" ? "per Paper" : `Every ${r.per} Days`;
+    const per = r.per === 14 ? "Every 2 Weeks" : r.per === "month" ? (r.each ? "a Month for Each Course" : "a Month") : r.per === "term" ? "a Term" : r.per === "ever" ? "in All" : r.per === "item" ? "per Paper" : `Every ${r.per} Days`;
     return `${r.n} ${w} ${per}`;
   }
   // a kind's name, for a table row ("Quiz Me", "Photo to Note")
@@ -571,7 +603,7 @@ window.__sbPlanObj = () => PLAN;
       <p class="qod-q" style="font-size:1.05rem">Your first two weeks of Pro are on us.</p>
       <p class="mini">Every Pro theme and feature is yours until ${esc(dateStr(until))}${typeof aiTasteAhead === "function" && aiTasteAhead() && typeof aiProGet === "function" && (aiProGet() || {}).tier === "trial" ? ", with some Studyboard AI Pro every day" : ""}. No card needed, and nothing you make goes away when the two weeks end.</p>
       ${welcomeDealHtml()}
-      <div class="qod-foot">${welcomeDeal() ? `<button type="button" class="btn" data-qod-close data-act="plan-open" data-pick="yearly" data-reason="${esc(welcomeWhy())}">See the Welcome Price</button>` : `<button type="button" class="btn" data-qod-close data-act="plan-open">See What's Included</button>`}<button type="button" class="btn primary" data-qod-close>Let's Go</button></div>`, "reward");
+      <div class="qod-foot">${welcomeDeal() ? `<button type="button" class="btn" data-qod-close data-act="plan-open" data-pick="yearly" data-reason="${esc(welcomeWhy())}">See the Welcome Price</button>` : `<button type="button" class="btn" data-qod-close data-act="plan-open">See What's Included</button>`}<button type="button" class="btn primary" data-qod-close>Let's Go</button></div>`, "reward qod-plain");
   }
   /* The welcome price, on the welcome popup and in the notes near the end of the free weeks: the yearly plan's first year at the
      lower price for locking it in before the free weeks end. Its reasons, all true of the checkout: the lowest price there is (and
@@ -1548,13 +1580,13 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
-    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
     fmtMB
   };
-  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, takeRun, backToSchool: () => btsTry(), trialEnded: () => { endTries = 0; trialEndPop(); }, welcomeNotes: () => welcomeNotes(), refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
+  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, takeRun, freeLabel, backToSchool: () => btsTry(), trialEnded: () => { endTries = 0; trialEndPop(); }, welcomeNotes: () => welcomeNotes(), refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
 })();
 
 

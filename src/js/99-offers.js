@@ -1,8 +1,8 @@
 /* ===== module: 99-offers.js ===== */
-/* Offers in the board's Notices for the free plan, timed to the school calendar. At most one card at a time, each shown on one day only
+/* Offers on the board for the free plan, above the folded Notices (never folded away), timed to the school calendar. At most one card at a time, each shown on one day only
    (it stays that day until it's acted on or dismissed), remembered in settings so another device doesn't show it again:
    1. Exam trial: 3 to 10 days before an exam that has a prep plan, while Quiz Me has free sessions left (1 every two weeks):
-      "BIO101 Final in 10 days. Try Quiz Me on it: you have 1 free session until Mon, Dec 14." The button opens Ask Your Course on that
+      "BIO101 Final in 10 days. Try Quiz Me on it. 1 free Quiz Me session left. More on Mon, Dec 14." The button opens Ask Your Course on that
       course and starts Quiz Me on the answer (with no AI set up yet, it opens AI setup first). The free runs make it a real trial.
    2. Exam follow-up: the free Quiz Me sessions are used up and an exam that had the trial card is still more than 3 days
       away: Pro through the end of term, the quarterly plan picked on the Pro sheet.
@@ -84,7 +84,7 @@
     const e = x.ex, c = courseOf(e.courseId), d = daysTo(e.due), when = d === 1 ? "tomorrow" : `in ${d} days`, name = [label(c), e.title].filter(Boolean).join(" ");
     if (x.kind === "fu") { const s = qLine("Pro through the end of term"); return card("fu", e.id, `<b>${esc(name)} ${esc(when)}.</b> ${esc(s.text)}`, s.btn); }
     const left = plan().runsLeft("quiz");
-    return card("ex", e.id, `<b>${esc(name)} ${esc(when)}.</b> Try Quiz Me on it: you have ${left} free session${left === 1 ? "" : "s"} until ${esc(plan().runsBack("quiz"))}.`, `Quiz Me on ${label(c) || "It"}`);
+    return card("ex", e.id, `<b>${esc(name)} ${esc(when)}.</b> Try Quiz Me on it. ${esc(plan().freeLabel("quiz", {as: "line", n: left}))}`, `Quiz Me on ${label(c) || "It"}`);
   }
 
   function go(kind, id){
@@ -110,7 +110,7 @@
     render();
   }
 
-  // shown with the board's other notices (under the Notices dropdown above the add bar), not inside Today's Plan
+  // shown with the board's notices, above the add bar and kept out of the Notices fold (99-motion-a11y-tz.js), not inside Today's Plan
   window.SBOFFERS = {noticeHtml: () => { try { return html(); } catch (e) { console.warn("offers", e); return ""; } }};
   hook("act", (act, el, id) => {
     if (act !== "offer-go" && act !== "offer-x") return false;

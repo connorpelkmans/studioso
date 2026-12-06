@@ -352,7 +352,7 @@ var SBPRO = null;
       if (f.id === "calsync") return [f.name, "A Free Month, Once", "Included"];
       return c ? [f.name, c, k === "smart" ? "Included" : "Unlimited"] : [f.name, f.free || "—", f.pro || "Included"];
     });
-    const name = k => k === "wbpic" ? "Whiteboard Pictures" : (() => { try { return PLAN.runName(k); } catch (e) { return ""; } })();
+    const name = k => k === "wbpic" ? "Whiteboard: Add a Picture" : (() => { try { return PLAN.runName(k); } catch (e) { return ""; } })();
     MORE_RUNS.forEach(k => { const c = cell(k), n = name(k); if (c && n && !rows.some(r => r[0] === n)) rows.push([n, c, "Unlimited"]); });
     return rows;
   };
@@ -1846,7 +1846,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (dlg.open) dlg.close();
     openSheet(`<div class="sheet pro-sheet">${head("Print or Save as PDF")}<div class="sheet-body pr-body"></div><div class="sheet-foot"><span class="mini pr-tip">${/Mac|iPhone|iPad/.test(navigator.userAgent || "") ? "To save a PDF, choose PDF in the print dialog." : "To save a PDF, choose Save as PDF (or Microsoft Print to PDF) as the printer."}</span><span class="spacer"></span><button type="button" class="btn primary" data-act="pro-pr-go">Print</button></div></div>`);
     drawPrint();
-    if (P.locked()) { const left = printLeft(), tip = dlg.querySelector(".pr-tip"); if (tip) tip.insertAdjacentHTML("beforebegin", `<span class="mini pr-free" role="note"><b>${left} free ${left === 1 ? "print" : "prints"} left.</b> Printing or saving a PDF uses one. Unlimited with Pro.</span>`); }
+    if (P.locked()) { const left = printLeft(), tip = dlg.querySelector(".pr-tip"); if (tip) tip.insertAdjacentHTML("beforebegin", `<span class="mini pr-free" role="note"><b>${esc(PLAN.freeLabel("print", {as: "line", n: left}))}</b> Printing or saving a PDF uses one. Unlimited with Pro.</span>`); }
   }
   function drawPrint(){
     const b = dlg.querySelector(".pr-body"); if (!b || !PR) return;
@@ -1905,7 +1905,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     }
     return false;
   });
-  hook("menu", () => inPreview() ? "" : `<button data-act="pro-pr-open" data-group="study"><span>Print or Save as PDF${P.locked() && printLeft() > 0 ? ` <span class="mini pr-free-tag">${printLeft()} free</span>` : P.locked() || tagPro() ? " " + PRO_BADGE : ""}<span class="sub">A week agenda, the term calendar, a grade report or an exam prep plan</span></span></button>`);
+  hook("menu", () => inPreview() ? "" : `<button data-act="pro-pr-open" data-group="data"><span>Print or Save as PDF${P.locked() && printLeft() > 0 ? ` <span class="mini pr-free-tag free-tag">${esc(PLAN.freeLabel("print", {n: printLeft()}))}</span>` : P.locked() || tagPro() ? " " + PRO_BADGE : ""}<span class="sub">A week agenda, the term calendar, a grade report or an exam prep plan</span></span></button>`);
   P.addFeature({id: "print", name: "Print and PDF", free: "1 print a term", pro: "Unlimited", where: "In Schedule, Due Dates, Grades and Settings: a week agenda, term calendar, grade report or exam prep plan", act: "pro-pr-open", icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'});
   Object.assign(P, {openPrint, printRaw, printHtml: () => PR ? build() : "", redrawPrint: () => { if (PR && dlg.open && dlg.querySelector(".pr-body")) drawPrint(); }});
 
@@ -2715,7 +2715,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const rev = curRev(f), ofc = isOffice(f), PDE = ofc ? null : window.SBPDE;
     // the free plan can edit one PDF a term (SBPDE.freeEdit): "open" when this one used one (Edit and Download are drawn), "left" when it can
     const edit = free && PDE && PDE.freeEdit ? PDE.freeEdit(fid) : "", lite = free && edit !== "open";
-    const freeNote = edit === "left" ? "1 free this term" : "";
+    const freeNote = edit === "left" && typeof PLAN !== "undefined" && PLAN ? PLAN.freeLabel("pdfedit") : "";
     R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: Math.max(1, page || lastPage(rev.assetId) || 1), side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free};
     // Word, PowerPoint and Excel files have no PDF tools, so Highlights and Download sit in the top row and the second row is left out
     const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`, ofcTop = (ofc || lite) && !view;
@@ -2733,7 +2733,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         ${view ? "" : `${PDE && PDE.readerAi && !free ? PDE.readerAi() : ""}<span class="pdr-out">${PDE && PDE.dlBtns && !lite ? PDE.dlBtns() : ""}${ofcTop ? `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>${hlBtn}` : hlTop ? hlBtn : ""}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>`}
       </div>
       <div class="pdr-bar2" role="toolbar" aria-label="Tools">
-        <span class="pdr-g-read">${free ? `<span class="mini pdr-viewnote">${edit === "open" ? "Ask and Study, Listen and cards from highlights come with Pro." : edit === "left" ? `Edit is free on ${PDE.freeLeft() === 1 ? "1 more PDF" : PDE.freeLeft() + " more PDFs"}. Ask and Study and cards from highlights come with Pro.` : "Edit, Ask and Study, Turn In and cards from highlights come with Pro."}</span><button type="button" class="btn small" data-act="pdr-pro">More With Pro ${PRO_BADGE}</button>` : PDE && PDE.readerTools ? PDE.readerTools() : ""}</span>
+        <span class="pdr-g-read">${free ? `<span class="mini pdr-viewnote">${edit === "open" ? "Ask and Study, Listen and cards from highlights come with Pro." : edit === "left" ? `Edit: ${esc(freeNote)}. Ask and Study and cards from highlights come with Pro.` : "Edit, Ask and Study, Turn In and cards from highlights come with Pro."}</span><button type="button" class="btn small" data-act="pdr-pro">More With Pro ${PRO_BADGE}</button>` : PDE && PDE.readerTools ? PDE.readerTools() : ""}</span>
         <span class="pdr-g-mark"><span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span>
         ${free ? "" : `<button type="button" class="icon-btn pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" aria-label="Add a comment" title="Add a Comment">${NOTE_ICO}</button>`}${window.SBINK ? SBINK.readerBtn() : ""}<span class="mini pdr-markhint">Select text, then pick a color to highlight it</span></span>
         <span class="spacer"></span>
@@ -3465,6 +3465,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode),.pdr-bar.c4 .pdr-modes > :is(.pdr-mode,.pde-mode){font-size:0;gap:0;padding:0 9px;min-height:40px;height:40px}
   .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode) svg{width:18px;height:18px}
   .pdr-sheet .pdr-bar .pdr-modes .pdr-badge{font-size:.72rem}
+  /* the free plan, with a free PDF to edit left: Edit keeps its word, with the free count under it, so the switch is wider and
+     the bottom row keeps just More With Pro (the line about what Pro adds has no room beside it) */
+  .pdr-sheet[data-free]{--pdr-dr:0px}
+  .pdr-sheet[data-free]:has(.pde-free){--pdr-dl:194px}
+  .pdr-sheet[data-free] .pdr-bar .pdr-modes > .pde-mode:has(.pde-free){display:inline-grid;grid-template-columns:auto auto;grid-template-areas:"i t" "i f";align-items:center;align-content:center;column-gap:5px;row-gap:1px;padding:0 8px;font-size:.82rem;line-height:1.05;text-align:left}
+  .pdr-sheet[data-free] .pdr-bar .pdr-modes > .pde-mode:has(.pde-free) svg{grid-area:i}
+  .pdr-sheet[data-free] .pdr-bar .pdr-modes > .pde-mode .pde-free{grid-area:f;font-size:.62rem;white-space:nowrap}
+  .pdr-sheet[data-free]:has(.pde-free) > .pdr-bar2 .pdr-viewnote{display:none}
   /* the bottom row */
   .pdr-sheet > .pdr-main{order:1}
   .pdr-sheet > :is(.pdr-bar2,.pde-bar){order:2;border-bottom:0;border-top:1px solid var(--line)}
@@ -3634,6 +3642,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const mk = () => new MediaRecorder(stream, mime ? {mimeType: mime, audioBitsPerSecond: 32000} : {audioBitsPerSecond: 32000});
     REC.draftId = "ld" + uid(); REC.nc = 0; REC.ns = 0; D.meta(draftMeta(REC));
     REC.mr = mk(); REC.mr.ondataavailable = e => { if (e.data && e.data.size && REC) { REC.chunks.push(e.data); D.part(REC.draftId, "c" + pad(REC.nc++), e.data); D.meta(draftMeta(REC)); } }; REC.mr.start(10000);
+    if (REC.free && REC.counted && !REC.saidFree) { REC.saidFree = true; PLAN.freeUsed("lecture"); }
     const seg = () => { if (!REC || !REC.stream) return; const r = mk(), parts = []; r.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); }; r.onstop = () => { if (parts.length && REC) { const b = new Blob(parts, {type: r.mimeType || mime}); REC.segs.push(b); D.part(REC.draftId, "s" + pad(REC.ns++), b); } }; try { r.start(); REC.seg = r; REC.segAt.push(elapsed()); } catch (e) { REC.seg = null; REC.noSeg = true; } };
     seg();
     REC.segTimer = setInterval(() => { if (!REC || REC.view !== "rec" || REC.pauseAt || REC.noSeg) return; try { REC.seg.stop(); } catch (e) {} seg(); }, SEG_MS);
@@ -3936,7 +3945,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const fc = REC.fixed && courseOf(REC.cid);
       b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the lecture when you stop.</p>` : courseSel()}
         ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
-        ${REC.free ? `<p class="lec-free mini" role="note"><b>Your free lecture.</b> The free plan records one lecture every two weeks (the next comes ${esc(PLAN.runsBack("lecture"))}), or every class with Pro. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
+        ${REC.free ? `<p class="lec-free mini" role="note">${REC.counted ? `<b>This is your free lecture.</b> The next one comes ${esc(PLAN.runsBack("lecture"))}.` : `<b>Recording uses your free lecture.</b> ${esc(PLAN.freeLabel("lecture", {as: "line"}))}`} Pro records every class. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
         <p class="mini">Ask your instructor before you record a class. The microphone is on only while you record, and you can keep using Studyboard: close this window and a Recording button stays on screen.</p>`;
       f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary lec-go" data-act="lec-start"><i class="lec-dot" aria-hidden="true"></i>Start Recording</button>`;
       const cs = $("#lecCourse"); if (cs) cs.addEventListener("change", () => { REC.cid = cs.value; REC.title = titleFor(cs.value); });
@@ -4188,7 +4197,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (free && !(typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("lecture", null, {quiet: true, why: LEC_WHY}))) return;
     REC = {view: "busy", busy: "Opening the recording…", cid: courseOf(cid) ? cid : "", fixed: !!courseOf(cid), title: (String(file.name || "").replace(/\.[^.]+$/, "").trim() || titleFor(cid)).slice(0, 120),
       pieces: [], marks: [], segs: [], chunks: [], mime, t0: Date.now(), draftId: "ld" + uid(), uploaded: true, free};
-    if (free) REC.counted = true;
+    if (free) { REC.counted = true; REC.saidFree = true; PLAN.freeUsed("lecture"); }
     try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
     try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
     const R = REC; sheet();

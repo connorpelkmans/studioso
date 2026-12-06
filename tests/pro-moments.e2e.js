@@ -87,7 +87,7 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       // the free plan, Task Board view: no card for a day after a Pro sheet
       const {ctx, page} = await F.mk(browser, 1280, 860, {ai: true, free: true, seed: seed()});
       await page.click('[data-act="bview"][data-id="board"]'); await page.waitForSelector(".pmo-card");
-      ok(/\(1 free\)/.test(await page.evaluate(() => document.querySelector(".pmo-card").innerText)), "free plan: the card mentions the 1 free lecture");
+      ok(/1 free · next one \w{3}, \w{3} \d{1,2}/.test(await page.evaluate(() => document.querySelector(".pmo-card").innerText.replace(/\u00a0/g, " "))), "free plan: the card mentions the 1 free lecture, and when the next one comes");
       await page.evaluate(() => { localStorage.setItem("studyboard:proShownAt", String(Date.now())); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       ok(await page.locator(".pmo-card").count() === 0, "for a day after a Pro sheet, no card");
       await ctx.close();

@@ -121,7 +121,7 @@ const isDoc = f => f && f.kind !== "link" && /^(pdf|docx|txt|md|markdown)$/.test
 const RUB_NAME = /rubric|criteria|marking|grading|scoring|assessment guide/i;
 function taskBtn(t){
   if (!t || inPreview() || !RBC.eligible(t) || !window.SBPRO) return "";
-  return `<button type="button" class="btn ai-btn" data-act="rb-check" data-id="${esc(t.id)}">${AI_ICON}<span class="rb-long">Check Against Rubric</span><span class="rb-short">Rubric Check</span>${locked() && left(t.id) > 0 ? ' <span class="mini rb-free">1 free this month</span>' : locked() || tagPro() ? ' <span class="pro-badge">PRO</span>' : ""}</button>`;
+  return `<button type="button" class="btn ai-btn" data-act="rb-check" data-id="${esc(t.id)}">${AI_ICON}<span class="rb-long">Check Against Rubric</span><span class="rb-short">Rubric Check</span>${locked() && left(t.id) > 0 ? ` <span class="mini rb-free free-tag">${esc(PLAN.freeLabel("rubric", {id: t.id}))}</span>` : locked() || tagPro() ? ' <span class="pro-badge">PRO</span>' : ""}</button>`;
 }
 // On the free plan, beside Writing Studio's PRO button in a task's sheet: Rubric Check on its own, while this paper has its free check
 const freeBtn = t => t && locked() && RBC.eligible(t) && canFree(t.id) ? taskBtn(t) : "";

@@ -159,7 +159,7 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   /* Free (after the free weeks): Writing Studio is Pro, but there's one free Rubric Check a month, in its own sheet */
   const fctx = await mkCtx({key: true, free: true}), fp = await open(fctx);
   await act(fp, "edit-task", "t1"); await fp.waitForSelector('#dlg[open] [data-act="ws-open"]');
-  ok(/1 free this term/.test(await fp.textContent('#dlg[open] [data-act="ws-open"]')) && /1 free this month/.test(await fp.textContent('#dlg[open] [data-act="rb-check"]')), "free: Writing Studio has its free paper this term, and Rubric Check sits beside it with 1 free this month");
+  ok(/1 free this term/.test(await fp.textContent('#dlg[open] [data-act="ws-open"]')) && /1 free this month, shared by all papers/.test(await fp.textContent('#dlg[open] [data-act="rb-check"]')), "free: Writing Studio has its free paper this term, and Rubric Check sits beside it with 1 free this month");
   ok(await fp.evaluate(() => StudyboardPlan.runsLeft("rubric", "t1") === 1 && StudyboardPlan.runsLeft("rubric", "t2") === 1), "one free check a month");
   await openRub(fp, "t1"); await fp.waitForSelector("#dlg[open] .rbx-sheet [data-rb-rub]");
   ok(await fp.locator("#dlg[open] .ws-tabs").count() === 0 && await fp.locator("#dlg[open] [data-rb-draft]").count() === 1, "the Rubric tab link opens Rubric Check on its own, not Writing Studio");

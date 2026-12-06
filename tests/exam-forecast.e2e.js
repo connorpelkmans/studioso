@@ -75,7 +75,14 @@ const seedWith = done => {
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
       await F.act(page, "exam-plan", "ex1"); await page.waitForSelector("#ppBody .pp-fc");
       ok(await page.locator('#ppBody [data-act="pp-fc-free"]').count() === 1 && await page.evaluate(() => StudyboardPlan.runsLeft("forecast") === 1), "free: one free forecast a term, offered on the locked card");
-      await page.click('#ppBody [data-act="pp-fc-free"]'); await page.waitForTimeout(400);
+      ok(/1 free this term/.test(await page.textContent("#ppBody .pp-fc-h")) && await page.locator("#ppBody .pp-fc-h .pro-badge").count() === 0, "free: the card's header says 1 free this term, not PRO");
+      // asked first: it's the term's only one
+      await page.click('#ppBody [data-act="pp-fc-free"]'); await page.waitForSelector("#askDlg[open]");
+      ok(/Use your free forecast for this term on PHYS 101 Midterm\?/.test(await page.textContent("#askDlg")), "free: it asks first: " + (await page.textContent("#askDlg .sheet-body")).trim());
+      await page.click("#askNo"); await page.waitForTimeout(300);
+      ok(await page.locator("#ppBody .pp-fc-lock").count() === 1 && await page.evaluate(() => StudyboardPlan.runsLeft("forecast") === 1), "free: Not Now spends nothing");
+      await page.click('#ppBody [data-act="pp-fc-free"]'); await page.waitForSelector("#askDlg[open]"); await page.click("#askYes"); await page.waitForTimeout(500);
+      ok(/That was your free Exam Day Forecast for this term\. The next one comes next term\. This one stays open for PHYS 101 Midterm all term\./.test(await page.evaluate(() => (document.querySelector("#toast.show") || {}).textContent || "")), "free: a toast says that was the term's free one");
       ok(await page.locator("#ppBody .pp-fc-lock").count() === 0 && await page.locator("#ppBody .pp-fc-hid").count() === 0 && new RegExp("~" + day + "%").test(await dlgText(page)) && /Your Free Forecast This Term/.test(await dlgText(page)), "free: using it shows this exam's whole forecast, marked as the free one");
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("forecast") === 0), "free: none left this term");
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));

@@ -144,8 +144,15 @@ const SEED = o => ({v: 2, updated: 1, settings: Object.assign({grades: {prompt: 
       const btn = page.locator('.gr-card [data-act="fix-grade"][data-id="c1"]');
       ok(/1 free this month/.test(await btn.textContent()), "free plan: the button says 1 free this month");
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("fix", "c1") === 1 && StudyboardPlan.runsLeft("fix", "c2") === 1), "one free use for each course");
-      await btn.click(); await page.waitForSelector("dialog[open] .fx-sheet");
+      // asked first, so a curious tap doesn't spend the month
+      await btn.click(); await page.waitForSelector("#askDlg[open]");
+      ok(/Use Your Free Fix This Grade\?/.test(await page.textContent("#askDlg")) && /Use this month's on PHYS101\?/.test(await page.textContent("#askDlg")), "tapping it asks first: " + (await page.textContent("#askDlg .sheet-body")).trim());
+      await page.click("#askNo"); await page.waitForTimeout(300);
+      ok(await page.locator("dialog[open] .fx-sheet").count() === 0 && !((await st(page)).settings.freeRuns || {}).fix, "Not Now: nothing opens and nothing is counted");
+      await btn.click(); await page.waitForSelector("#askDlg[open]"); await page.click("#askYes"); await page.waitForSelector("dialog[open] .fx-sheet");
       ok(/This is your free Fix This Grade for PHYS101 this month/.test(await sheetText(page)), "the sheet says it's the free one");
+      await page.waitForFunction(() => /That was your free Fix This Grade for this course\. The next one comes \w{3}, \w{3} \d{1,2}\./.test((document.querySelector("#toast.show") || {}).textContent || ""), null, {timeout: 3000}).catch(() => {});
+      ok(/That was your free Fix This Grade for this course\. The next one comes/.test(await page.evaluate(() => (document.querySelector("#toast.show") || {}).textContent || "")), "and a toast says the free use is spent, and when the next one comes");
       let fr = (await st(page)).settings.freeRuns.fix;
       ok(fr.p === "m:2026-12" && fr.n === 1 && fr.ids.join() === "c1", "counted once, for this course, this month: " + JSON.stringify(fr));
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("fix", "c1") === 0 && StudyboardPlan.runsLeft("fix", "c2") === 1), "none left for PHYS101; ART100 still has its own");

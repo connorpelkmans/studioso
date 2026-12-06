@@ -1383,6 +1383,13 @@
   function hideBubble(){ clearTimeout(bubbleT); bubbleIdea = null; bubbleAsk = false; askFlow = false; if (front) { const b = front.querySelector(".cp-bubble"); if (b) b.classList.remove("on", "has-idea", "asking", "cp-think"); } guardSoon("bubble", 300);
     // still waiting on the AI (a tap said something over the dots): the dots come back
     try { if (thinkWant) aiThinkingAgain(); } catch (e) {} }
+  /* A line said on its own (the daily hello: say with ambient) gives way: a toast coming up hides it (the bubble sits where the
+     toast goes, by the bottom bar), and so does the student scrolling, so it never stays over a notice or what they're reading.
+     While a toast is up, the hello waits for it to go. */
+  const toastUp = () => { try { return typeof TOAST_EL !== "undefined" && TOAST_EL.isConnected && TOAST_EL.classList.contains("show"); } catch (e) { return false; } };
+  const plainBubble = () => { const b = front && front.querySelector(".cp-bubble.on.cp-ambient"); return !!b && !bubbleIdea && !bubbleAsk && !b.classList.contains("asking") && !b.classList.contains("cp-think") && !b.classList.contains("has-idea"); };
+  document.addEventListener("sb-toast", () => { if (plainBubble()) hideBubble(); });
+  ["wheel", "touchmove"].forEach(ev => document.addEventListener(ev, () => { if (plainBubble()) hideBubble(); }, {passive: true, capture: true}));
   let bRects = null, bRectsAt = 0;
   const bubbleRects = () => { const n = performance.now(); if (!bRects || n - bRectsAt > 700) { try { bRects = contentRects({t: 0, b: innerHeight}); } catch (e) { bRects = []; } bRectsAt = n; } return bRects; };
   // Where the bubble goes
@@ -1519,20 +1526,24 @@
       if (!talkOn() || !act || !cur || !box || box.hidden || document.hidden || mood !== "idle") return;
       if (window.SBESS && !SBESS.shows("companion-lines")) return;
       const t = todayISO(), n = userName(); if (localStorage.getItem(HELLO_KEY) === t) return;
+      // a toast is up where the bubble would go: say hello once it's gone
+      if (toastUp()) { setTimeout(dailyHello, 2500); return; }
       localStorage.setItem(HELLO_KEY, t);
       const g = hello(t, n);
-      say(pick(g.lines), {again: true, name: false, cheer: !!g.holiday});
+      say(pick(g.lines), {again: true, name: false, cheer: !!g.holiday, ambient: true});
     } catch (e) {}
   }
   function say(text, opts){
     if (!front || !cur || !box || box.hidden || document.hidden || !text) return;
     askFlow = false; // a new line isn't Ask's (Ask's answer marks itself again once it's said)
     opts = opts || {};
+    if (opts.ambient && toastUp()) return;
     text = withName(text, opts);
     if (!opts.again && !SPEECH.ok(text)) return;
     SPEECH.note(text, opts.cat || pickedCat[SPEECH.norm(text)]);
     const b = front.querySelector(".cp-bubble");
     b.classList.remove("on", "has-idea", "asking", "long", "cheer", "cp-think");
+    b.classList.toggle("cp-ambient", !!opts.ambient);
     if (opts && opts.long) b.classList.add("long");
     if (opts.cheer || /^(WOO|YES|YAY|Woohoo|Yay|Hooray)\b/.test(text)) b.classList.add("cheer");
     b.innerHTML = `<span class="cp-b-t"></span>`;

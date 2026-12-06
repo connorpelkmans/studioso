@@ -41,7 +41,7 @@
   const presLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("present") : 0; } catch (e) { return 0; } };
   const EXTRAS_WHY = "Practice extras: record each run-through, read what you said, see your pace and filler words, get coach feedback, and use your phone as the remote.";
   const presGone = why => { try { if (typeof PLAN !== "undefined" && PLAN && PLAN.runsGone) PLAN.runsGone("present", why || EXTRAS_WHY); else proWhy(why || EXTRAS_WHY); } catch (e) {} };
-  const freeTag = () => { const n = presLeft(); return `<span class="pr-free-tag">${n} free run-through${n === 1 ? "" : "s"} this term</span>`; };
+  const freeTag = () => { const n = presLeft(); return `<span class="pr-free-tag free-tag">${esc(PLAN.freeLabel("present", {n}))}</span>`; };
   // the extras' tag: nothing on Pro, the free run-through while it's left, else PRO
   const extrasTag = () => !locked() ? "" : presLeft() > 0 ? " " + freeTag() : ` ${PRO_BADGE}`;
   // a run's results (stats, coach feedback) are open on Pro, and for the one run that used the free run-through
@@ -1011,7 +1011,7 @@
     // the free plan's run-through with extras: counted now, as it starts with an extra on (a microphone that didn't start and no
     // Phone Remote: nothing to count)
     if (S.trial && locked()) {
-      if ((S.recOn || (RM && !RM.friend)) && presLeft() > 0 && typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("present", S.p.id, {quiet: true})) { if (STG !== S) return false; S.trialOn = true; }
+      if ((S.recOn || (RM && !RM.friend)) && presLeft() > 0 && typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("present", S.p.id, {quiet: true})) { if (STG !== S) return false; S.trialOn = true; PLAN.freeUsed("present"); }
       else { S.trial = false; if (RM && !RM.friend) remoteEnd(); }
     }
     S.started = true; S.startedAt = Date.now(); paintReady();
@@ -1817,7 +1817,7 @@
   window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (STG && STG.d) drawCur(); else if (RV) detailDraw(); }, 150); });
 
   if (window.SBPRO && SBPRO.addFeature) {
-    SBPRO.addFeature({id: "present", name: "Presentation Practice Extras", free: "Timing, Plans, Groups, Q&A; the extras for 1 run-through a term", pro: "Recording, Stats, Coach, Phone Remote", where: "Review, Presentations", icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>'});
+    SBPRO.addFeature({id: "present", name: "Record Me and Practice Extras", free: "Timing, Plans, Groups, Q&A; the extras for 1 run-through a term", pro: "Recording, Stats, Coach, Phone Remote", where: "Review, Presentations", icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>'});
   }
   window.SBPRESENT = {listHtml, open: stageOpen, add: newSheet, list: () => LIST.slice(), loaded: () => LOADED, todayHtml: () => fire("pr-today").filter(Boolean).join(""), taskHtml: t => fire("pr-task", t).filter(Boolean).join(""),
     // for 99-present-groups.js

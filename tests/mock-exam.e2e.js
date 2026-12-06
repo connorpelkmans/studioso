@@ -25,7 +25,7 @@ const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Wh
       ok(/Mock Exam/.test(await txt(page, ".pp-mock")) && /1 free this term/.test(await txt(page, ".pp-mock")) && /Sit a Mock Exam/.test(await txt(page, ".pp-mock")), "the Prep Plan offers a Mock Exam, with what's free: " + await txt(page, ".pp-mock"));
       await page.click('.pp-mock [data-act="mock-open"]'); await page.waitForSelector(".mock-setup");
       let t = await txt(page, ".mock-setup");
-      ok(/Midterm/.test(t) && /across 3 topics/.test(t) && /No answers until you hand it in/.test(t) && /A Past Exam to Follow/i.test(t) && /free Mock Exam for the term/.test(t), "the setup names the exam, its topics, the rules, the past exam option and the free one");
+      ok(/Midterm/.test(t) && /across 3 topics/.test(t) && /No answers until you hand it in/.test(t) && /A Past Exam to Follow/i.test(t) && /uses your free Mock Exam for this term/.test(t), "the setup names the exam, its topics, the rules, the past exam option and the free one");
       ok(await page.locator('[data-mk-n="20"][aria-pressed="true"]').count() === 1 && await page.inputValue("#mkMin") === "30", "20 questions in 30 minutes by default");
       await page.click('[data-mk-n="10"]'); ok(await page.inputValue("#mkMin") === "15", "fewer questions scales the time: 10 in 15 minutes");
       // a past midterm to follow

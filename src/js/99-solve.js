@@ -98,7 +98,7 @@ function open(o){
   sheetDrop(KK);
   const S = {srcs: [], urls: [], result: null, busy: false, ac: null, dropped: false, phone: null, shown: 0, simHint: false, simAns: false, more: {}, saved: false, course: o.courseId && courseOf(o.courseId) ? o.courseId : ui.filter !== "all" && ui.filter ? ui.filter : ""};
   const qr = typeof PHONE_CAM !== "undefined" && PHONE_CAM.can(), cam = !qr && phoneLike();
-  const badge = locked() ? `<p class="mini slv-free" style="margin:0">${left()} free until ${esc(PLAN.runsBack("solve"))}. Unlimited with Pro.</p>` : "";
+  const badge = locked() ? `<p class="mini slv-free" style="margin:0">${esc(PLAN.freeLabel("solve", {as: "line"}))} Unlimited with Pro.</p>` : "";
   openSheet(`<form class="sheet ai-sheet slv-sheet">${head("Solve a Problem")}
     <div class="sheet-body pnote-intake" id="slvBody">
       <p class="mini" style="margin:0">Take a photo of one question, or type it. Any subject. You get the thinking behind it step by step, not just the answer.${qr ? " Photos from your phone come here locked, through Studyboard's relay." : ""}</p>
@@ -163,6 +163,7 @@ function open(o){
       S.result = R; S.typed = typed; S.shown = oneAtATime() ? 1 : R.steps.length;
       try { if (window.SBGS) SBGS.mark("p_solve"); } catch (e) {}
       try { if (window.SBMOMENT) SBMOMENT.used("solve"); } catch (e) {}
+      if (took) PLAN.freeUsed("solve");
       draw(); sheetReady(KK, null, "Your worked solution is ready");
     } catch (e) {
       if (took) PLAN.refundRun("solve");
@@ -225,7 +226,7 @@ function open(o){
 }
 
 // (on the free plan: how many are left, where the tool is offered)
-const tag = () => locked() ? (left() > 0 ? `${left()} free` : "Pro") : "";
+const tag = () => locked() ? (left() > 0 ? PLAN.freeLabel("solve") : "Pro") : "";
 window.SBSOLVE = {open, tag, T: {SOLVE}};
 hook("act", (act, el) => { if (act !== "solve-open") return false; open({text: el && el.dataset ? el.dataset.q || "" : ""}); return true; });
 

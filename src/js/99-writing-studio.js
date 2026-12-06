@@ -1266,7 +1266,7 @@ const freeLeft = () => { const L = wsPlan(); try { return L && L.runsLeft ? L.ru
 // locked for this paper (no id: anything without a paper)
 const lockedFor = id => !!(window.SBPRO && SBPRO.locked()) && !freeHere(id);
 // what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
-const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ' <span class="mini rb-free">1 free this term</span>' : ' <span class="pro-badge">PRO</span>';
+const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">PRO</span>';
 // offer this term's free paper (asked first: it's one a term); resolves true once it's this paper's
 async function useFree(id){
   const t = state.tasks[id], L = wsPlan(); if (!t || !L) return false;

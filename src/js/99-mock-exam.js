@@ -148,7 +148,7 @@ function open(exId){
         <div id="mkPast"></div>
         <input type="file" id="mkFile" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,.heic,application/pdf,image/*,text/plain" class="sr" tabindex="-1">
       </fieldset>
-      ${locked() ? `<p class="mini" style="margin:0">${left() > 0 ? "This is your free Mock Exam for the term. Unlimited with Pro." : "Sitting your last paper again is free. A new paper comes with Pro."}</p>` : ""}
+      ${locked() ? `<p class="mini" style="margin:0">${left() > 0 ? "This paper uses your free Mock Exam for this term. Unlimited with Pro." : "Sitting your last paper again is free. A new paper comes with Pro."}</p>` : ""}
       <p class="status-msg" id="mkStatus" style="margin:0" aria-live="polite"></p>
     </div>
     <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="mkGo">${AI_ICON} Write My Mock Exam</button></div></form>`);
@@ -200,6 +200,7 @@ function open(exId){
       d.aiQuizzes = (d.aiQuizzes || []).concat(qz); d.updated = Date.now();
       applyChanges([{kind: "deck", id: d.id, after: d}], null);
       try { if (window.SBMOMENT) SBMOMENT.used("mock"); } catch (e) {}
+      if (took) PLAN.freeUsed("mock", exId);
       sheetDrop("mock");
       ready({exId, deckId: d.id, quizId: qz.id, qs, minutes, short: qs.length < S.n ? S.n : 0, unread: mat.unread, whole: mat.whole});
     } catch (e) {
@@ -333,7 +334,7 @@ function results(){
 /* where it's offered: the Prep Plan (a row under the forecast, and on its Timed Practice sessions) and search */
 function planHtml(ex){
   if (!ex || !ex.due || ex.due < todayISO()) return "";
-  const m = ex.mock, tag = locked() ? (left() > 0 ? `<span class="mini">1 free this term</span>` : !lastOf(ex) ? (typeof PRO_BADGE === "string" ? PRO_BADGE : "") : "") : "";
+  const m = ex.mock, tag = locked() ? (left() > 0 ? `<span class="mini free-tag">${esc(PLAN.freeLabel("mock"))}</span>` : !lastOf(ex) ? (typeof PRO_BADGE === "string" ? PRO_BADGE : "") : "") : "";
   return `<div class="pp-mock"><div class="pp-mock-t"><b>Mock Exam</b> ${tag}<span class="mini">${m ? `Last one: ${m.pct}% (${m.right} of ${m.total}). It counts in your readiness.` : "A timed paper from your own material, in your past exams' style, marked by topic."}</span></div><button type="button" class="btn small${m ? "" : " primary"}" data-act="mock-open" data-id="${esc(ex.id)}">${m ? "Sit Another" : "Sit a Mock Exam"}</button></div>`;
 }
 const sessBtn = t => t && t.kind === "past" && t.prepFor && t.status !== "done" && state.tasks[t.prepFor] ? `<button type="button" class="btn small pp-open" data-act="mock-open" data-id="${esc(t.prepFor)}">Mock Exam</button>` : "";

@@ -71,6 +71,27 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
       ok(!/Friday/.test(await page.evaluate(() => (document.querySelector(".cp-bubble.on") || {}).textContent || "")), "opening it again the same day doesn't say it again");
       ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
       await ctx.close(); }
+    // 4. the hello gives way: a toast coming up hides it, so does scrolling, and with a toast up it waits for it to go
+    { const {ctx, page} = await open(new Date("2027-01-15T16:00:00-05:00"));
+      const up = () => page.evaluate(() => !!document.querySelector(".cp-bubble.on.cp-ambient"));
+      await page.waitForFunction(() => document.querySelector(".cp-bubble.on.cp-ambient"), null, {timeout: 15000}).catch(() => {});
+      ok(await up(), "the hello is up");
+      await page.evaluate(() => { document.getElementById("toast").classList.add("show"); document.dispatchEvent(new Event("sb-toast")); });
+      await page.waitForTimeout(100);
+      ok(!(await up()), "a toast coming up hides it");
+      await page.evaluate(() => localStorage.removeItem("studyboard:comp:helloDay")); await page.reload(); await page.waitForFunction(() => window.SBCOMP);
+      await page.waitForFunction(() => document.querySelector(".cp-bubble.on.cp-ambient"), null, {timeout: 15000}).catch(() => {});
+      await page.mouse.move(400, 400); await page.mouse.wheel(0, 200); await page.waitForTimeout(100);
+      ok(!(await up()), "scrolling the page hides it");
+      await page.evaluate(() => localStorage.removeItem("studyboard:comp:helloDay"));
+      await page.addInitScript(() => { const t = () => { const el = document.getElementById("toast"); if (el) el.classList.add("show"); else setTimeout(t, 20); }; t(); window.__toastOff = () => document.getElementById("toast").classList.remove("show"); });
+      await page.reload(); await page.waitForFunction(() => window.SBCOMP); await page.waitForTimeout(6000);
+      ok(!(await up()) && !(await page.evaluate(() => localStorage.getItem("studyboard:comp:helloDay"))), "with a toast up, the hello waits");
+      await page.evaluate(() => window.__toastOff());
+      await page.waitForFunction(() => document.querySelector(".cp-bubble.on.cp-ambient"), null, {timeout: 15000}).catch(() => {});
+      ok(await up(), "and says it once the toast has gone");
+      ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
+      await ctx.close(); }
   } finally { await browser.close(); server.close(); }
   console.log(`companion-hello: ${n} checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });

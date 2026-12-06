@@ -255,7 +255,7 @@ function open(exId, topicId, name, sess){
 }
 
 /* entry points */
-const badge = () => locked() && left() > 0 ? ` <span class="mini">${left()} free until ${esc(PLAN.runsBack("teach"))}</span>` : locked() || tagPro() ? " " + PRO_BADGE : "";
+const badge = () => locked() && left() > 0 ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("teach"))}</span>` : locked() || tagPro() ? " " + PRO_BADGE : "";
 function btn(ex, t){
   if (!ex || !t || ex.status === "done" || !ex.due || ex.due < todayISO()) return "";
   return `<button type="button" class="link-btn tb-go" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">Teach It Back${badge()}</button>`;
@@ -291,6 +291,10 @@ window.SBTEACH = {open, btn, sessionBtn, taskHtml, parse, _state: () => TB};
 const css = document.createElement("style");
 css.textContent = `
 .pp-links .tb-go{margin-left:8px;font-size:inherit}
+/* the session's button with its free count (Do This Next on a phone is two columns): the count goes on a line of its own,
+   so the button keeps to its column */
+#view .nu-acts > .tb-sess:has(.free-tag){white-space:normal!important;flex-wrap:wrap;align-content:center;gap:2px 3px;height:auto;min-width:0;font-size:.84rem;line-height:1.15;padding:6px 8px!important}
+#view .nu-acts > .tb-sess .free-tag{flex:1 0 100%;font-size:.7rem;line-height:1.2;text-align:center;white-space:normal}
 .tb-topic{margin:0;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
 .tb-mat{margin:0;overflow-wrap:anywhere}
 .tb-none,.tb-gen{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;background:var(--surface)}
