@@ -1646,7 +1646,7 @@ function refsRowHtml(t, w){
   const B = bibOf(t, w); if (!B.ready) return "";
   let a = null; try { a = CITE.refAdd(w.draft.t, w.src, refsMap(t, w), {num: styleFmt(st) === "numeric", head}); } catch (e) { return ""; }
   const n = a.added.length;
-  const msg = a.made ? `Your draft has no ${esc(head)} list yet.` : n ? `${n === 1 ? "1 source isn't" : n + " sources aren't"} in your ${esc(head)} yet.` : `All ${plural(a.already.length, "source")} ${a.already.length === 1 ? "is" : "are"} in your ${esc(head)} ✓`;
+  const msg = a.made ? `Your draft has no ${esc(head)} list yet.` : n ? `${n === 1 ? "1 source isn't" : n + " sources aren't"} in your ${esc(head)} yet.` : `${a.already.length === 1 ? "Your source is" : a.already.length === 2 ? "Both sources are" : "All " + a.already.length + " sources are"} in your ${esc(head)} ✓`;
   const sub = a.made ? `Make it from your ${plural(n, "source")}, in ${esc(styleName(st))} order, at the end of your draft.` : n ? (a.numberedEnd ? "They go at the end, numbered on from your last entry." : "Each goes in its place, in alphabetical order.") : "";
   return `<div class="ws-reflist${n ? "" : " ok"}" role="status"><span class="ws-reflist-t"><b>${msg}</b>${sub ? `<span class="mini">${sub}</span>` : ""}</span>${n ? `<button type="button" class="btn small primary" data-ws-refadd ${W.busy ? "disabled" : ""}>${a.made ? `Make My ${esc(head)}` : `Add ${n} Missing`}</button>` : ""}</div>`;
 }
