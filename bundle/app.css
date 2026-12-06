@@ -10684,7 +10684,9 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .plan-row > .plan-side > :is(.alloc,.score){grid-column:1;grid-row:1 / span 2}
   #view .plan-row > .plan-side > .focus-go:not(.lt-go){grid-column:2;grid-row:1}
   #view .plan-row > .plan-side > .lt-go{grid-column:2;grid-row:2}
-  #view .plan-row > .plan-side > :not(.alloc):not(.score):not(.focus-go){grid-row:1 / span 2}
+  /* anything else on the row (Mock Exam, Teach It Back, materials) goes on its own line underneath, so the side stays narrow and a
+     long session name isn't squeezed into a few letters a line */
+  #view .plan-row > .plan-side > :not(.alloc):not(.score):not(.focus-go){grid-column:1 / -1;grid-row:3;justify-self:end}
 }
 
 /* Heads Up on phones: the icon sits to the left of its text, centred against it, and the buttons are centred under both */
