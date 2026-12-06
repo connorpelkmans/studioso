@@ -202,6 +202,80 @@ var SBPRO = null;
     if (tasksArr().some(t => t.status !== "done" && t.due && t.due >= today && dayDiff(today, t.due) <= 14)) return null;
     return {key: "c:" + r.from, from: r.from, to: last, name: termName(r.from)};
   }
+  // More of the term, the way Wrapped tells it: when and where you studied, your streak, how you handle a deadline,
+  // the card on repeat and the one that kept beating you, then a study type that sums it all up. Only true facts, from
+  // the student's own data; a fact with too little behind it is left out.
+  const HOUR = h => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
+  const DAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+  const clip = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trim() + "…" : s; };
+  function funFacts(T, R, log, done){
+    const out = [], trait = {};
+    // the course you gave the most time to, like a top artist, with the next two
+    const byC = {}; log.forEach(x => { if (x.c) byC[x.c] = (byC[x.c] || 0) + Number(x.m); });
+    const cs = Object.entries(byC).map(([id, m]) => ({c: allCourses().find(c => c.id === id), m})).filter(x => x.c).sort((a, b) => b.m - a.m);
+    if (cs.length >= 2 && cs[0].m >= 120) {
+      const share = Math.round(cs[0].m / cs.reduce((s, x) => s + x.m, 0) * 100);
+      out.push({id: "rotation", k: "Most Studied", big: courseLabel(cs[0].c), line: `${share}% of your focus time went to ${courseLabel(cs[0].c)}. You two were inseparable.`,
+        list: cs.slice(0, 3).map(x => ({n: courseLabel(x.c), s: x.m >= 120 ? `${Math.round(x.m / 60)} hours` : `${Math.round(x.m)} min`}))});
+    }
+    // when you study: the hour you started most sessions, and the type that goes with it
+    const hs = log.filter(x => Number.isInteger(x.h));
+    if (hs.length >= 8) {
+      const at = {}; hs.forEach(x => { at[x.h] = (at[x.h] || 0) + 1; });
+      const fav = Number(Object.entries(at).sort((a, b) => b[1] - a[1])[0][0]);
+      const night = hs.filter(x => x.h >= 21 || x.h < 4).length, early = hs.filter(x => x.h >= 4 && x.h < 10).length, n = hs.length;
+      const type = night / n >= 0.35 ? "owl" : early / n >= 0.35 ? "bird" : "day";
+      trait.time = type;
+      out.push(type === "owl" ? {id: "clock", emoji: "🦉", k: "Study Hours", big: "Night Owl", line: `${night} of your sessions started after 9 PM, and ${HOUR(fav)} was your favourite hour. The library is quieter then anyway.`}
+        : type === "bird" ? {id: "clock", emoji: "🌅", k: "Study Hours", big: "Early Bird", line: `${early} of your sessions started before 10 AM, and ${HOUR(fav)} was your favourite hour. Done before most people wake up.`}
+        : {id: "clock", emoji: "☀️", k: "Study Hours", big: `${HOUR(fav)}`, line: `Your favourite hour to study. A daytime studier, steady and sensible.`});
+    }
+    // the day of the week you studied most
+    const wd = [0, 0, 0, 0, 0, 0, 0]; log.forEach(x => { wd[parse(x.d).getDay()] += Number(x.m); });
+    const top = wd.indexOf(Math.max(...wd)), studyDays = new Set(log.map(x => x.d)).size;
+    if (studyDays >= 8 && wd[top] >= 120) out.push({id: "weekday", k: "Favourite Day", big: DAYS[top], line: `${Math.round(wd[top] / 60)} hours of focus on ${DAYS[top]} alone.${top === 0 || top === 6 ? " Weekend warrior." : top === 5 ? " Friday? Respect." : ""}`});
+    // the longest run of days in a row with some study: focus, flashcards or something done
+    const days = new Set(log.map(x => x.d)); Object.keys(S().fcDays || {}).forEach(d => { if (inR(d, R)) days.add(d); }); done.forEach(t => days.add(doneDay(t)));
+    const sorted = [...days].filter(Boolean).sort(); let best = {n: 0}, run = null;
+    sorted.forEach(d => { run = run && addDays(run.to, 1) === d ? {from: run.from, to: d, n: run.n + 1} : {from: d, to: d, n: 1}; if (run.n > best.n) best = run; });
+    if (best.n >= 4) out.push({id: "streak", k: "Longest Streak", big: `${best.n} days in a row`, line: `From ${fmtShort(best.from)} to ${fmtShort(best.to)}, you showed up every single day.${best.n >= 14 ? " That's discipline." : ""}`});
+    // how you handle a deadline
+    const dl = done.filter(t => t.due).map(t => dayDiff(doneDay(t), t.due));
+    if (dl.length >= 5) {
+      const onDay = dl.filter(x => x === 0).length, early = dl.filter(x => x >= 1), avg = dl.filter(x => x >= 0).reduce((s, x) => s + x, 0) / Math.max(1, dl.filter(x => x >= 0).length);
+      if (onDay / dl.length >= 0.4) { trait.dl = "clutch"; out.push({id: "deadline", emoji: "⏰", k: "Deadline Style", big: "Clutch", line: `${plural(onDay, "thing")} finished on the day ${onDay === 1 ? "it was" : "they were"} due. You like a little pressure, and it worked.`}); }
+      else if (avg >= 1 && early.length / dl.length >= 0.5) { trait.dl = "planner"; out.push({id: "deadline", emoji: "📅", k: "Deadline Style", big: "Ahead of Schedule", line: `On average you finished ${Math.round(avg * 10) / 10} days early. Future you says thanks.`}); }
+      else { trait.dl = "steady"; out.push({id: "deadline", emoji: "🎯", k: "Deadline Style", big: "Right on Time", line: `${plural(dl.filter(x => x >= 0).length, "thing")} in before the deadline, without the drama.`}); }
+    }
+    // the latest you finished something (after 9 PM, counting past midnight as later still)
+    const late = done.filter(t => t.doneAt).map(t => { const d = new Date(t.doneAt), m = d.getHours() * 60 + d.getMinutes(); return {t, d, k: (m - 300 + 1440) % 1440}; }).sort((a, b) => b.k - a.k)[0];
+    if (late && late.k >= 16 * 60) { const hh = late.d.getHours(), mm = String(late.d.getMinutes()).padStart(2, "0");
+      out.push({id: "late", hype: hh >= 21 && hh < 23 ? "Working the night shift." : "", k: "Latest Finish", big: `${hh % 12 || 12}:${mm} ${hh < 12 ? "AM" : "PM"}`, line: `"${clip(late.t.title, 48)}", done on ${fmtShort(iso(late.d))}. ${hh < 5 ? "Please get some sleep." : hh >= 23 || hh < 1 ? "Midnight oil, officially burned." : "Night shift, clocked."}`}); }
+    // the card on repeat, and the one that kept getting you
+    const cards = Object.values(state.decks || {}).flatMap(d => (d.cards || []).filter(c => inR(c.last, R) && c.front).map(c => ({c, d})));
+    const rep = cards.slice().sort((a, b) => (b.c.seen || 0) - (a.c.seen || 0))[0];
+    if (rep && (rep.c.seen || 0) >= 8) out.push({id: "repeat", k: "On Repeat", big: clip(rep.c.front, 60), line: `You played this card ${rep.c.seen} times${rep.c.right ? ` and got it right ${rep.c.right}` : ""}. From ${rep.d.name}.`});
+    const foe = cards.filter(x => x !== rep).sort((a, b) => (b.c.wrong || 0) - (a.c.wrong || 0))[0];
+    if (foe && (foe.c.wrong || 0) >= 3) out.push({id: "nemesis", k: "Your Nemesis", big: clip(foe.c.front, 60), line: `This one got you ${foe.c.wrong} times.${(foe.c.box || 0) >= 4 ? " But you beat it in the end." : " Rematch next term?"}`});
+    // long sessions or short bursts
+    if (log.length >= 8) { const avg = log.reduce((s, x) => s + Number(x.m), 0) / log.length; trait.len = avg >= 50 ? "long" : avg <= 25 ? "short" : ""; }
+    const reviews = Object.entries(S().fcDays || {}).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
+    if (reviews >= 300) trait.cards = true;
+    return {out, trait};
+  }
+  // the finale: a study type from the traits above, the way Wrapped ends on your listening personality
+  function studyType(tr){
+    const first = {owl: "Night Owl", bird: "Early Bird", day: "Daylight"}[tr.time];
+    const noun = tr.dl === "clutch" ? "Closer" : tr.dl === "planner" ? "Planner" : tr.cards ? "Card Shark" : tr.len === "long" ? "Marathoner" : tr.len === "short" ? "Sprinter" : tr.dl === "steady" ? "Steady Hand" : "";
+    if (!first || !noun) return null;
+    const bits = [{owl: "does their best work after dark", bird: "gets it done before breakfast", day: "keeps sensible hours"}[tr.time],
+      {clutch: "thrives on a deadline", planner: "finishes early", steady: "never misses a due date"}[tr.dl],
+      tr.len === "long" ? "goes deep in long sessions" : tr.len === "short" ? "studies in quick bursts" : "", tr.cards ? "lives in their flashcards" : ""].filter(Boolean);
+    const emoji = {owl: "🦉", bird: "🐦", day: "🌞"}[tr.time];
+    return {id: "type", emoji, k: "Your Study Type", big: `The ${first} ${noun}`, line: `Someone who ${bits.slice(0, -1).join(", ")}${bits.length > 1 ? " and " : ""}${bits[bits.length - 1]}.`};
+  }
+  // the order the cards play in: an opener, the big numbers, the habits, the fun ones, the grades, and the study type last
+  const RC_PLAY = ["intro", "time", "rotation", "clock", "weekday", "streak", "done", "deadline", "late", "cards", "repeat", "nemesis", "tough", "climb", "top", "gpa", "best", "worked", "type"];
   function slidesFor(T){
     const R = {from: T.from, to: T.to}, out = [];
     const log = focusLog().filter(x => inR(x.d, R));
@@ -239,6 +313,13 @@ var SBPRO = null;
     else { const best = climbs.sort((a, b) => b.t.cur - a.t.cur)[0]; if (best) out.push({id: "top", k: "Top Course", big: courseLabel(best.c), line: `Finishing at ${Math.round(best.t.cur)}%${best.t.letter ? ` (${best.t.letter})` : ""}.`}); }
     // the term in grades: GPA against last term, the best mark, and the study pattern that went with better marks (90-grade-habits.js)
     try { if (window.SBGINS && SBGINS.recapSlides) out.push(...SBGINS.recapSlides(T)); } catch (e) { console.warn("recap: grades", e); }
+    let trait = {};
+    try { const F = funFacts(T, R, log, done); out.push(...F.out); trait = F.trait; } catch (e) { console.warn("recap: fun facts", e); }
+    if (out.length < 2) return out;
+    const ty = studyType(trait); if (ty) out.push(ty);
+    const rank = x => { const i = RC_PLAY.indexOf(x.id); return i < 0 ? 50 : i; };
+    out.sort((a, b) => rank(a) - rank(b));
+    out.unshift({id: "intro", k: "Your Term, Wrapped", big: T.name, line: `Your term in ${out.length} cards: the hours, the habits${out.some(x => x.id === "nemesis") ? " and the one flashcard that wouldn't quit" : " and the highs"}. Tap to keep going.`});
     return out;
   }
   const seenRecap = () => Array.isArray(S().recapSeen) ? S().recapSeen : [];
@@ -273,14 +354,27 @@ var SBPRO = null;
     top: ["#1E40AF", "#7C3AED", "#FDE047", "🏆", "Your standout class."],
     gpa: ["#3730A3", "#0E7490", "#FDE047", "🎓", "The big one."],
     best: ["#B45309", "#BE123C", "#FEF3C7", "🌟", "Your best moment."],
-    worked: ["#0E2A56", "#0F766E", "#FFB443", "💡", "Here's what worked."]};
+    worked: ["#0E2A56", "#0F766E", "#FFB443", "💡", "Here's what worked."],
+    intro: ["#111827", "#6D28D9", "#F9A8D4", "📚", "Ready? Here's your term."],
+    rotation: ["#1D4ED8", "#BE185D", "#FDE047", "🎧", "Your heavy rotation."],
+    clock: ["#1E1B4B", "#4338CA", "#A5B4FC", "🕰️", "Let's talk about your timing."],
+    weekday: ["#0369A1", "#6D28D9", "#FDE68A", "🗓️", "Your favourite day to grind."],
+    streak: ["#B91C1C", "#C2410C", "#FDE047", "🔥", "You were on a roll."],
+    deadline: ["#065F46", "#0E7490", "#FCD34D", "⏰", "How you handle a deadline."],
+    late: ["#0F172A", "#312E81", "#C4B5FD", "🌙", "Burning the midnight oil."],
+    repeat: ["#9D174D", "#6D28D9", "#F9A8D4", "🔁", "On repeat."],
+    nemesis: ["#7F1D1D", "#1F2937", "#FCA5A5", "😤", "Every story needs a villain."],
+    type: ["#6D28D9", "#BE185D", "#FDE047", "✨", "And finally, your study type."]};
   const RC_ORDER = Object.keys(RC_THEME);
   const rcTheme = (s, i) => RC_THEME[s.id] || RC_THEME[RC_ORDER[i % RC_ORDER.length]];
+  // a card can bring its own sticker and set-up line (a night owl gets an owl)
+  const rcLook = (s, i) => { const t = rcTheme(s, i).slice(); if (s.emoji) t[3] = s.emoji; if (s.hype) t[4] = s.hype; return t; };
   const calm = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
   // "72 hours", "1,204 reviews", "3.62", "94%": the number counts up from zero, the rest stays put
   const NUM_RX = /^(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?=\D|$)/;
   function countUp(el){
     const full = el.dataset.full || "", m = NUM_RX.exec(full); if (!m || calm()) return;
+    if (/^[:\d]/.test(full.slice(m[0].length))) return;
     const whole = m[1], dec = m[2] ? m[2].length - 1 : 0, to = parseFloat(whole.replace(/,/g, "") + (m[2] || "")), rest = full.slice(m[0].length);
     if (!(to > 0)) return;
     const fmt = v => { let t = v.toFixed(dec); if (whole.includes(",")) { const [a, b] = t.split("."); t = a.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (b ? "." + b : ""); } return t + rest; };
@@ -292,7 +386,7 @@ var SBPRO = null;
     return `<i style="--x:${x}%;--d:${d}s;--r:${r}deg;--w:${w}px;--c:${cols[i % cols.length]}"></i>`; }).join("");
   function drawRecap(){
     const b = dlg.querySelector(".pro-recap-body"), sh = dlg.querySelector(".pro-recap"); if (!b || !RC) return;
-    const s = RC.slides[RC.i], th = rcTheme(s, RC.i), last = RC.i >= RC.slides.length - 1, big = String(s.big);
+    const s = RC.slides[RC.i], th = rcLook(s, RC.i), last = RC.i >= RC.slides.length - 1, big = String(s.big);
     if (sh) { sh.style.setProperty("--rc1", th[0]); sh.style.setProperty("--rc2", th[1]); sh.style.setProperty("--rca", th[2]); }
     const size = big.length > 24 ? "xl" : big.length > 14 ? "l" : "";
     b.innerHTML = `<div class="prc-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -303,6 +397,7 @@ var SBPRO = null;
         <span class="prc-k">${esc(s.k)}</span>
         <b class="prc-big${size ? " prc-" + size : ""}"><span class="prc-sr">${esc(big)}</span><span class="prc-n" aria-hidden="true" data-full="${esc(big)}">${esc(big)}</span></b>
         <p>${esc(s.line)}</p>
+        ${s.list ? `<ol class="prc-list">${s.list.map((x, i) => `<li><span class="prc-rank">${i + 1}</span><b>${esc(x.n)}</b><span>${esc(x.s)}</span></li>`).join("")}</ol>` : ""}
         ${last ? `<span class="prc-wrap">🎉 That's a wrap on ${esc(RC.T.name)}</span>` : ""}
       </div>
       ${last ? `<div class="prc-confetti" aria-hidden="true">${confetti([th[2], "#fff", "#FF7AB6", "#7DD3FC", "#A7F3D0"])}</div>` : ""}
@@ -315,7 +410,7 @@ var SBPRO = null;
   // One card as a picture (1080 x 1350), drawn on a canvas in the card's own colours
   function recapImage(){
     if (!RC) return;
-    const s = RC.slides[RC.i], th = rcTheme(s, RC.i), W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const s = RC.slides[RC.i], th = rcLook(s, RC.i), W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const g = cv.getContext("2d"), font = (w, px) => `${w} ${px}px Lexend, "Avenir Next", "Segoe UI", system-ui, sans-serif`;
     const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, th[0]); bg.addColorStop(1, th[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H);
     // soft blobs, as on screen
@@ -330,7 +425,9 @@ var SBPRO = null;
     const bpx = s.big.length > 24 ? 84 : s.big.length > 14 ? 96 : 124, bl = lines(s.big, bpx, 800);
     let y = 590 + bpx * 1.2;
     bl.forEach(t => { g.font = font(800, bpx); const w = g.measureText(t).width; g.fillStyle = th[2]; g.globalAlpha = 0.55; g.fillRect(90, y - bpx * 0.32, w + 12, bpx * 0.34); g.globalAlpha = 1; g.fillStyle = "#FFFFFF"; g.fillText(t, 96, y); y += bpx * 1.12; });
-    g.fillStyle = "rgba(255,255,255,.92)"; lines(s.line, 46, 500).forEach(t => { y += 0; g.fillText(t, 96, y + 30); y += 64; });
+    g.fillStyle = "rgba(255,255,255,.92)"; lines(s.line, 46, 500).forEach(t => { g.fillText(t, 96, y + 30); y += 64; });
+    // a top three, as rows
+    (s.list || []).forEach((x, i) => { y += 36; g.fillStyle = th[2]; g.font = font(800, 52); g.fillText(String(i + 1), 96, y + 30); g.fillStyle = "#FFFFFF"; g.font = font(700, 48); g.fillText(x.n, 170, y + 30); g.fillStyle = "rgba(255,255,255,.8)"; g.font = font(500, 40); g.textAlign = "right"; g.fillText(x.s, W - 96, y + 30); g.textAlign = "left"; y += 40; });
     g.fillStyle = "rgba(255,255,255,.75)"; g.font = font(600, 34); g.fillText("Made with Studyboard", 96, H - 96);
     cv.toBlob(blob => { if (blob) saveBlob(`studyboard-recap-${RC.i + 1}.png`, blob, "image/png"); }, "image/png");
   }
@@ -510,7 +607,7 @@ var SBPRO = null;
 .prc-slide > :nth-child(6){animation-delay:.9s}
 @keyframes prcRise{from{opacity:0;transform:translateY(18px)}}
 @keyframes prcPop{from{opacity:0;transform:scale(.2) rotate(-30deg)}}
-.prc-hype{font:600 1.15rem var(--display);color:#fff;opacity:.92}
+.prc-hype{font:600 1.15rem var(--display);color:#fff;opacity:.92;padding-right:84px}
 .prc-sticker{position:absolute;right:2px;top:0;font-size:4.2rem;line-height:1;transform:rotate(-10deg);filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}
 .prc-k{justify-self:start;font:800 .82rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--rc1);background:var(--rca);padding:5px 10px;border-radius:999px;transform:rotate(-2deg)}
 .prc-big{font:800 3.3rem/1.02 var(--display);letter-spacing:-.02em;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.12)}
@@ -518,13 +615,19 @@ var SBPRO = null;
 .prc-big.prc-xl{font-size:2rem;line-height:1.1}
 .prc-n{background:linear-gradient(transparent 62%,color-mix(in srgb,var(--rca) 60%,transparent) 62%);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 4px;margin-left:-4px;font-variant-numeric:tabular-nums}
 .prc-slide p{margin:0;font-size:1.12rem;line-height:1.45;color:rgba(255,255,255,.94);max-width:34ch}
+.prc-list{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:8px}
+.prc-list li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.13);animation:prcRise .5s cubic-bezier(.2,.8,.2,1.2) both}
+.prc-list li:nth-child(1){animation-delay:.7s}.prc-list li:nth-child(2){animation-delay:.85s}.prc-list li:nth-child(3){animation-delay:1s}
+.prc-rank{font:800 1.3rem var(--display);color:var(--rca);min-width:1ch}
+.prc-list b{font:700 1.05rem var(--display)}
+.prc-list li > span:last-child{color:rgba(255,255,255,.85);font-size:.95rem}
 .prc-wrap{justify-self:start;margin-top:6px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.95);color:var(--rc1);font:800 1rem var(--display);transform:rotate(1.5deg);box-shadow:0 6px 0 rgba(0,0,0,.15)}
 .prc-confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
 .prc-confetti i{position:absolute;left:var(--x);top:-20px;width:var(--w);height:calc(var(--w) * 1.6);background:var(--c);border-radius:2px;transform:rotate(var(--r));animation:prcDrop 2.6s cubic-bezier(.3,.6,.5,1) var(--d) both}
 @keyframes prcDrop{0%{opacity:0;transform:translateY(0) rotate(var(--r))}10%{opacity:1}100%{opacity:0;transform:translateY(520px) rotate(calc(var(--r) + 540deg))}}
 .prc-ins{position:relative;z-index:1;justify-self:center;display:inline-flex;align-items:center;gap:8px;margin:0 auto 4px;padding:8px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font:600 .9rem var(--display);cursor:pointer}
 .prc-ins:hover{background:rgba(255,255,255,.26)}
-@media (prefers-reduced-motion: reduce){.pro-recap,.prc-blobs i,.prc-dots i.now::after,.prc-slide > *,.prc-confetti i{animation:none !important;transition:none}.prc-confetti{display:none}}
+@media (prefers-reduced-motion: reduce){.pro-recap,.prc-blobs i,.prc-dots i.now::after,.prc-slide > *,.prc-list li,.prc-confetti i{animation:none !important;transition:none}.prc-confetti{display:none}}
 .pro-tab-btn{display:inline-flex;align-items:center;gap:6px}
 .pro-tab-btn svg{width:15px;height:15px;flex:none}
 .pro-all{margin:0}

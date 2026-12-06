@@ -164,7 +164,7 @@ function SEED(){
     await p2.click('.pro-recap-card [data-act="pro-recap-open"]'); await p2.waitForTimeout(400);
     const n1 = await p2.locator(".prc-dots i").count();
     ok(n1 >= 3, "the recap has several cards (" + n1 + ")");
-    ok(/TIME FOCUSED|Time Focused/i.test(await p2.locator(".prc-k").textContent()), "the first card is time focused");
+    ok(/Your Term, Wrapped/i.test(await p2.locator(".prc-k").textContent()), "the first card opens the recap"); await p2.click("#proRcNext"); await p2.waitForTimeout(200); ok(/TIME FOCUSED|Time Focused/i.test(await p2.locator(".prc-k").textContent()), "then time focused"); await p2.click("#proRcBack"); await p2.waitForTimeout(200);
     await p2.click("#proRcNext"); await p2.waitForTimeout(200);
     ok(await p2.locator(".prc-dots i.on").count() === 2, "Next steps to the second card");
     await noOverflow(p2, "in the recap");
