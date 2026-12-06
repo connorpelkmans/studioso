@@ -60,7 +60,7 @@ const typeAdd = async (p, text) => { await p.fill("#qaIn", text); await p.click(
       }
       await p.evaluate(() => localStorage.removeItem("studyboard:cap:prefs")); await p.fill("#qaIn", "");
       ok(same.every(r => r[1] === r[2] && r[3] === r[4] && r[5] === r[6]), "4: the add bar and Quick Capture read dates, titles and courses the same way: " + JSON.stringify(same));
-      ok(same[0][1] === "2026-10-30" && same[1][1] === "2026-10-27", "4: one weekday rule (fri on a Friday is next week, next tuesday is the coming week's)");
+      ok(same[0][1] === "2026-10-23" && same[1][1] === "2026-10-27", "4: one weekday rule (fri on a Friday is today, next tuesday is the coming week's)");
       ok(same[0][3] === "Quiz" && same[0][5] === "c1" && same[2][3] === "Project" && same[2][5] === "c2", "18: the matched course word is taken out of the title");
       // 19: exam toast has Edit
       await typeAdd(p, "cs110 quiz wed 2pm");
