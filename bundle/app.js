@@ -105496,8 +105496,9 @@ var SBPRO = null;
   // the term recap, at the top of Today's Plan once the term is over (01-board.js): the day's headline, above "All done"
   function recapHtml(){
     const T = recapTerm(); if (!T || seenRecap().includes(T.key)) return "";
-    if (slidesFor(T).length < 2) return "";
-    return `<div class="pro-recap-card"><span class="prc-ic">${STAR}</span><b class="prc-t">Your ${esc(T.name)} term, wrapped</b><button type="button" class="btn small" data-act="pro-recap-open">Open</button><button type="button" class="prc-x" data-act="pro-recap-hide" aria-label="Hide the term recap">${CLOSE}</button></div>`;
+    const n = slidesFor(T).length; if (n < 2) return "";
+    // a little ticket for the Wrapped story: the same gradient, sunburst and stickers as the cards inside
+    return `<div class="pro-recap-card"><span class="prc-stk" aria-hidden="true">\uD83C\uDF89</span><span class="prc-tx"><span class="prc-kick">Your term, wrapped</span><b class="prc-t">${esc(T.name)}</b><span class="prc-sub">${n - 1} cards about how you studied</span></span><button type="button" class="prc-go" data-act="pro-recap-open" aria-label="Open your ${esc(T.name)} term, wrapped">Let's go</button><button type="button" class="prc-x" data-act="pro-recap-hide" aria-label="Hide the term recap">${CLOSE}</button></div>`;
   }
   // Today's Plan cards below its head (the commute's Listen card adds itself here, further down)
   const todayHtml = () => "";
@@ -105770,14 +105771,26 @@ var SBPRO = null;
 .pro-linkrow{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:0;background:none;padding:6px 0;font:inherit;font-weight:700;color:var(--accent);text-align:left;cursor:pointer}
 .pro-linkrow .spacer{flex:1}
 .pro-ins-card{display:grid;gap:6px}
-.pro-recap-card{display:flex;align-items:center;gap:12px;background:var(--navy,#0E2A56);color:#fff;border-radius:14px;padding:10px 10px 10px 12px;margin:0 0 14px;position:relative}
-.pro-recap-card .prc-ic{width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.1);display:grid;place-items:center;flex:none}
-.pro-recap-card .prc-t{flex:1;min-width:0;font-size:1rem;line-height:1.25}
-.pro-recap-card .btn{background:#fff;color:#0E2A56;border-color:#fff;flex:none}
-/* the × in the row, quiet on the navy */
-.pro-recap-card .prc-x{position:static;flex:none;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
-.pro-recap-card .prc-x:hover{background:rgba(255,255,255,.22)}
-.pro-recap-card .prc-x svg{width:12px;height:12px}
+.pro-recap-card{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:16px 38px 16px 14px;border-radius:20px;color:#fff;background:linear-gradient(120deg,#5B21B6,#BE185D 70%,#F97316);box-shadow:0 10px 24px -10px rgba(190,24,93,.55)}
+.pro-recap-card::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-conic-gradient(from 0deg at 92% 50%,rgba(255,255,255,.1) 0 8deg,transparent 8deg 18deg)}
+.pro-recap-card::after{content:"";position:absolute;width:140px;height:140px;right:-40px;top:-60px;border-radius:50%;background:#FDE047;opacity:.22;pointer-events:none}
+.pro-recap-card > *{position:relative;z-index:1}
+.pro-recap-card .prc-stk{flex:none;width:52px;height:52px;display:grid;place-items:center;font-size:30px;border-radius:16px;background:rgba(255,255,255,.18);transform:rotate(-8deg);animation:prcWig 2.4s ease-in-out infinite}
+@keyframes prcWig{0%,80%,100%{transform:rotate(-8deg)}86%{transform:rotate(8deg) scale(1.08)}93%{transform:rotate(-12deg)}}
+.pro-recap-card .prc-tx{flex:1;min-width:0;display:grid;gap:1px}
+.pro-recap-card .prc-kick{justify-self:start;font:800 .66rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:#5B21B6;background:#FDE047;padding:3px 8px;border-radius:999px;transform:rotate(-2deg);margin-bottom:3px}
+.pro-recap-card .prc-t{font:800 1.45rem/1.05 var(--display);letter-spacing:-.01em}
+.pro-recap-card .prc-sub{font-size:.85rem;color:rgba(255,255,255,.88)}
+.pro-recap-card .prc-go{flex:none;border:0;border-radius:999px;padding:10px 16px;background:#fff;color:#7C1D6F;font:800 .95rem var(--display);cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.18);transition:transform .15s}
+.pro-recap-card .prc-go:hover{transform:translateY(-1px) rotate(-2deg)}
+.pro-recap-card .prc-go:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.pro-recap-card .prc-x{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.18);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer;z-index:2}
+.pro-recap-card .prc-x:hover{background:rgba(0,0,0,.3)}
+.pro-recap-card .prc-x svg{width:10px;height:10px}
+.pro-recap-card .prc-kick,.pro-recap-card .prc-t{white-space:nowrap}
+/* a phone: the button gets its own row under the words */
+@media (max-width:600px){.pro-recap-card{flex-wrap:wrap;padding-right:14px}.pro-recap-card .prc-tx{flex:1 1 0;padding-right:22px}.pro-recap-card .prc-go{flex:1 1 100%;padding:12px 16px}}
+@media (prefers-reduced-motion: reduce){.pro-recap-card .prc-stk{animation:none}}
 dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;width:100vw !important;max-width:none !important;height:100vh !important;height:100dvh !important;max-height:none !important;margin:0 !important;border-radius:0 !important;transform:none !important;background:#111}
 .sheet.pro-recap{--rc1:#5B21B6;--rc2:#BE185D;--rca:#FDE047;position:relative;display:flex;flex-direction:column;width:100%;max-width:none;height:100%;max-height:none;border-radius:0 !important;background:linear-gradient(155deg,var(--rc1),var(--rc2));color:#fff;overflow:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
 .pro-recap::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:1}
