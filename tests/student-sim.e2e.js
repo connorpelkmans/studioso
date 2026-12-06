@@ -34,7 +34,7 @@ const act = (page, a, id, extra) => page.evaluate(([a, i, x]) => { const b = doc
 const dialogs = page => page.evaluate(() => [...document.querySelectorAll("dialog[open]")].map(d => {
   const h = d.querySelector("h2, h1, .sheet-head, .al-title, .qod-eyebrow");
   return {id: d.id || "", cls: ((d.querySelector(".sheet, .alarm-card, .qod, form, div") || {}).className || "").toString().slice(0, 60), head: h ? h.innerText.replace(/\s+/g, " ").trim().slice(0, 80) : "",
-    text: (d.innerText || "").replace(/\s+/g, " ").trim().slice(0, 240), pro: !!d.querySelector(".plan-sheet"), reason: ((d.querySelector(".plan-reason") || {}).innerText || "").replace(/\s+/g, " ").trim().slice(0, 240)};
+    text: (d.innerText || "").replace(/\s+/g, " ").trim().slice(0, 240), pro: !!d.querySelector(".plan-sheet"), aiPro: !!d.querySelector(".ai-pro-first"), reason: ((d.querySelector(".plan-reason") || {}).innerText || "").replace(/\s+/g, " ").trim().slice(0, 240)};
 }));
 const toastText = page => page.evaluate(() => { const t = document.querySelector("#toast"); return t && t.classList.contains("show") ? t.innerText.replace(/\s+/g, " ").trim().slice(0, 200) : ""; });
 const appState = page => page.evaluate(() => { const s = window.__sbProStudy.state(); return {tasks: Object.values(s.tasks).map(t => ({id: t.id, title: t.title, type: t.type, due: t.due, time: t.time, courseId: t.courseId, status: t.status, weight: t.weight, hours: t.hours, prepFor: t.prepFor || "", focusMin: t.focusMin || 0, mark: t.mark || null, created: t.created})), courses: Object.values(s.courses).map(c => ({id: c.id, code: c.code, archived: c.archived || null})), decks: Object.values(s.decks || {}).map(d => ({id: d.id, courseId: d.courseId, n: (d.cards || []).length}))}; });
@@ -108,9 +108,23 @@ async function simulate(browser, base, p){
 
   const fail = (d, what, e) => log.actionsFailed.push({d, what, err: String(e && e.message || e).slice(0, 200)});
   // pop-ups in the way: recorded, then closed the way a student would (Escape, then the close button)
+  // a second stream for choices the earlier rounds didn't have, so the rest of each student's semester stays comparable
+  const R2 = T.rng("sim2:" + p.id);
   const clearDialogs = async (d, why) => {
     for (let i = 0; i < 3; i++) {
       const ds = await dialogs(page); if (!ds.length) return;
+      // AI setup opened from a feature leads with Studyboard AI Pro: some students look (a Pro sheet view); the rest close it
+      const ai = i === 0 && ds.find(x => x.aiPro);
+      if (ai) {
+        const look = R2() < 0.25 + 0.35 * p.prof.ai;
+        log.proSeen.push({d, kinds: ["aisetup"], urgent: false});
+        if (look && await page.locator('dialog[open] .ai-pro-first [data-act="plan-open"]').first().click({timeout: 2000}).then(() => true, () => false)) {
+          await sleep(400); const pw = (await dialogs(page)).find(x => x.pro);
+          if (pw) log.paywalls.push({d, date: T.addDaysIso(start, d), context: "AI setup: " + why, reason: pw.reason, head: pw.head});
+          log.proActs.push({d, k: "aisetup", a: "open"}); continue;
+        }
+        log.proActs.push({d, k: "aisetup", a: "ignore"});
+      }
       ds.forEach(x => { if (x.pro) log.paywalls.push({d, date: T.addDaysIso(start, d), context: why, reason: x.reason, head: x.head, auto: true}); });
       await page.keyboard.press("Escape").catch(() => {}); await sleep(150);
       if (i === 2) { const left = await dialogs(page); if (left.length) { fr(d, "dialog would not close with Escape", left.map(x => x.head || x.cls).join(" | ")); await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(x => x.close())).catch(() => {}); } }
@@ -591,7 +605,7 @@ async function simulate(browser, base, p){
       const pro = await page.evaluate(() => {
         const out = [];
         document.querySelectorAll(".plan-notes li").forEach(li => { const k = (li.className.match(/pn-(\w+)/) || [])[1] || "", acts = [...li.querySelectorAll("[data-act]")].map(b => b.dataset.act);
-          if (k === "ftg") out.push(acts.includes("ftg-pro") ? "up:ftg" : "ftg"); if (k === "ws" && acts.includes("ws-open")) out.push("ws"); if (k === "ws" && acts.includes("ws-pro")) out.push("up:ws"); });
+          if (k === "ftg") out.push(acts.includes("ftg-pro") ? "up:ftg" : "ftg"); if (k === "ws" && acts.includes("ws-open")) out.push("ws"); if (k === "ws" && acts.includes("ws-pro")) out.push("up:ws"); if (k === "finals") out.push(acts.includes("mock-open") ? "finals" : "up:finals"); });
         document.querySelectorAll(".offer-card").forEach(c => out.push("offer:" + (c.dataset.offer || "?")));
         document.querySelectorAll(".pm-btn, [data-moment]").forEach(b => out.push("moment:" + (b.dataset.kind || b.dataset.moment || "?")));
         document.querySelectorAll('#view [data-act="tb-open"]').forEach(() => out.push("moment:teach"));
@@ -625,6 +639,20 @@ async function simulate(browser, base, p){
         if (R() < 0.3) { if (await press(`.plan-notes [data-act="ws-pro"][data-id="${id}"]`, "Writing Studio Pro")) { const pw = (await dialogs(page)).find(x => x.pro); if (pw) log.paywalls.push({d, date: T.addDaysIso(start, d), context: "Writing Studio (Heads Up, Pro)", reason: pw.reason, head: pw.head}); log.proActs.push({d, k: "up:ws", a: "open"}); await clearDialogs(d, "ws pro"); } }
         else if (R() < 0.5) { if (await press(`.plan-notes [data-act="ws-free-hide"][data-id="${id}"]`, "Writing Studio Not Now")) log.proActs.push({d, k: "up:ws", a: "no"}); }
         else log.proActs.push({d, k: "up:ws", a: "ignore"});
+      }
+      // finals season (once a term): the free Mock Exam, or Pro once it's spent
+      const fin = row("finals");
+      if (fin) {
+        const up = !fin.ids.some(x => /^mock-open:/.test(x)), k = up ? "up:finals" : "finals", id = (fin.ids.find(x => /^mock-open:/.test(x)) || "").split(":")[1];
+        if (R2() < (up ? 0.3 : 0.3 + 0.4 * p.prof.ai)) {
+          if (await press(up ? '.plan-notes .pn-finals [data-act="plan-open"]' : `.plan-notes [data-act="mock-open"][data-id="${id}"]`, "Heads Up finals")) {
+            await sleep(400); const ds = await dialogs(page), pw = ds.find(x => x.pro);
+            if (pw) log.paywalls.push({d, date: T.addDaysIso(start, d), context: up ? "Finals (Heads Up, Pro)" : "Finals: Mock Exam (Heads Up)", reason: pw.reason, head: pw.head});
+            log.proActs.push({d, k, a: "open", view: ds.map(x => x.head).join(" | ").slice(0, 120)}); rec.acts.push("heads up: finals");
+            await clearDialogs(d, "heads up finals");
+          }
+        } else if (R2() < 0.5) { if (await press('.plan-notes [data-act="finals-hide"]', "Heads Up finals Not Now")) log.proActs.push({d, k, a: "no"}); }
+        else log.proActs.push({d, k, a: "ignore"});
       }
       const owl = row("owl");
       if (owl && !log.owl) {

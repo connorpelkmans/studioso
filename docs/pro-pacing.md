@@ -46,6 +46,14 @@ No published study tests a specific weekly cap or cooldown against churn. The nu
 
    In production, judge any change by retention and complaints as well as conversion, over months (Pandora; Duolingo's guardrails).
 
+## Round 2: the paywalls students weren't reaching
+
+In the first rerun, every free student met a suggestion, and 78.6% reached a Pro sheet, all of them through Writing Studio. Mock Exam, Quiz Me and the other AI features never led to Pro. A student without device AI who tapped them was sent to "Set Up AI", a setup screen with no mention of Pro, so the moment they wanted the feature most was spent on a chore. Three changes, each at a moment the student chose or that the term itself creates:
+
+1. **AI setup leads with Pro.** When a feature (Mock Exam, Quiz Me, Solve and the rest) opens AI setup on the free plan, the top of the sheet says "Use Mock Exam now, no setup", with See Pro; free setup is still right below. This adds no new interruption: the student already asked for the feature. A ready-made answer at the point of intent beats a lock (Koch & Benlian; Zhang & Duan).
+2. **Finals season, once a term.** When the first final is 3 to 14 days away, Heads Up offers the free Mock Exam if it's unused, or Pro once it's spent: unlimited Mock Exams and Studyboard AI Pro. A final means an exam with "final" in its title, or else each course's last exam, 2 or more within 14 days and 7 weeks or more into the term. The row is paced like the others. It doesn't show within 3 days of a Pro sheet or in exam week itself (Knowt's backlash came from pitching during exams), and Not Now ends it for the term. In education, most purchases come late, not on day 0 (RevenueCat: 28.5% on day 0), and finals are the term's highest-need moment.
+3. **The free paper goes on the first real paper.** Papers known to be under 5% are skipped, so the term's biggest paper, usually later, is the one that meets Pro.
+
 ## Sources
 - RevenueCat, State of Subscription Apps 2026: https://www.revenuecat.com/blog/growth/subscription-app-trends-benchmarks-2026.md and https://www.revenuecat.com/state-of-subscription-apps-2026-education
 - Adapty, education benchmarks: https://adapty.io/blog/education-app-subscription-benchmarks/

@@ -451,6 +451,22 @@ function computeFocus(){
   FOCUS_FOR = {F, rev, st, min};
   return F;
 }
+// Do This Next shouldn't flip between two close calls from one day to the next: that reads as the app changing its mind, and work
+// started yesterday gets left half done. Yesterday's top pick, still open with work left, stays on top today unless the new one
+// scores 15% more or is due by tomorrow (or yesterday's is now due-now work's to lose: it never jumps ahead of anything in the
+// due-now tier). Kept per device (studyboard:topPick: today's date, today's pick and yesterday's).
+const TOP_LS = "studyboard:topPick";
+function keepTop(ranked, today){
+  if (!ranked.length) return;
+  let rec = null; try { rec = JSON.parse(localStorage.getItem(TOP_LS) || "null"); } catch (e) { rec = null; }
+  const y = rec && rec.d === today ? rec.y : rec && rec.d && rec.d >= addDays(today, -2) ? rec.id : "";
+  const top = ranked[0];
+  if (y && top.t.id !== y && !top.tier && !(top.t.due && top.t.due <= addDays(today, 1))) {
+    const i = ranked.findIndex(x => x.t.id === y), p = ranked[i];
+    if (p && !p.dead && p.R > 0 && p.t.status !== "done" && !p.drop && p.score >= top.score * 0.85) { ranked.splice(i, 1); ranked.unshift(p); p.kept = true; }
+  }
+  if (!rec || rec.d !== today || rec.id !== ranked[0].t.id) try { localStorage.setItem(TOP_LS, JSON.stringify({d: today, id: ranked[0].t.id, y: y || ""})); } catch (e) {}
+}
 function computeFocusNow(){
   const today = todayISO(), dh0 = dailyHours(), thSet = todayHours(), now = new Date();
   const dh = dh0 * (accOf() ? accOf().capScale() : 1);
@@ -601,6 +617,7 @@ function computeFocusNow(){
   ranked.sort((a, b) => b.score - a.score);
   deadlineGuard(ranked, x => x, "score");
   ranked.sort((a, b) => b.score - a.score);
+  keepTop(ranked, today);
   ranked.forEach(x => {
     const t = x.t, R = x.R;
     let n = 0, flat = 0;
@@ -914,7 +931,7 @@ function ribbonHtml(week, pick, late){
    - Closed work (past due, late work not accepted): it gets no time, and is mentioned until you mark it done or tap Got It. */
 const CLOSED_LS = "studyboard:closedSeen", BUSY_LS = "studyboard:busyHide", GAPHIDE_LS = "studyboard:gapHide";
 const lsObj = k => { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } };
-const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713", ws: "\u270E", owl: "\u263E", ftg: "\u2197"})[k] || "i";
+const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713", ws: "\u270E", owl: "\u263E", ftg: "\u2197", finals: "\u2605"})[k] || "i";
 function planNotes(F, inView, crunchMain){
   const rows = [], today = todayISO();
   // Short of time comes first: it changes what to do today
@@ -958,6 +975,8 @@ function planNotes(F, inView, crunchMain){
   // Writing Studio: a paper due soon whose saved draft hasn't been checked since it changed; else, on the free plan, this term's free
   // paper offered for an essay coming up (one row at most)
   { const w = window.SBWRITE && SBWRITE.planNote ? SBWRITE.planNote(t => inView({t})) : null; if (w) rows.push(w); }
+  // Finals season on the free plan, once a term: the free Mock Exam, or Pro once it's spent (99-mock-exam.js)
+  { let f = null; try { f = window.SBMOCK && SBMOCK.finalsNote ? SBMOCK.finalsNote(t => inView({t})) : null; } catch (e) { f = null; } if (f) rows.push(f); }
   return rows;
 }
 // The study day ends at 11 PM until it's changed (Schedule Settings > Study Time), so a student who studies late got plans for only part

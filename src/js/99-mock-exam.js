@@ -345,7 +345,47 @@ function openAny(){
   const today = todayISO(), ex = tasksArr().filter(t => MILESTONE(t.type) && t.status !== "done" && t.due && t.due >= today && allTasks().some(s => s.prepFor === t.id)).sort((a, b) => a.due.localeCompare(b.due))[0];
   if (ex) open(ex.id); else toast("A mock exam is written for an exam that has a Prep Plan. Add your exam and make its plan first.", null, window.SBPREP ? {label: "Exam Prep", fn: () => fire("act", "prep-plan", document.body, "")} : null);
 }
-window.SBMOCK = {open, openAny, planHtml, sessBtn, topicScores, T: {MOCK, material, run: () => RUN}};
+/* Finals season, once a term, in Heads Up (01-board.js planNotes). Finals are when a free student most needs exam help and is most
+   willing to pay for it, and nothing else in the app reaches them then: Mock Exam is a button on a Prep Plan, which many never open.
+   So when the first final (an exam called "final", or else each course's last exam, 2 or more within 14 days, late in the term) is 3 to
+   14 days away:
+   - with this term's free Mock Exam unused, a free taste first: "Sit a Mock Exam" for that final (paced as "finals");
+   - with it spent, Pro once: unlimited Mock Exams and Studyboard AI Pro for every final (paced as "up:finals", 99-pro-pace.js).
+   Shown on at most one term's finals (studyboard:finalsRow, the day it was first shown; the row stays for that day), not within 3 days
+   of another Pro sheet, never in exam week itself (under 3 days out, a pitch only adds stress), and Not Now ends it for the term. */
+const FIN_LS = "studyboard:finalsRow";
+function finalsNote(inView){
+  if (!window.SBPRO || !SBPRO.locked() || (typeof inPreview === "function" && inPreview())) return null;
+  const today = todayISO(); let rec = null; try { rec = JSON.parse(localStorage.getItem(FIN_LS) || "null"); } catch (e) { rec = null; }
+  if (rec && rec.d && rec.d !== today && rec.d > addDays(today, -90)) return null;
+  if (rec && rec.no) return null;
+  if (!(rec && rec.d === today)) { try { const at = Number(localStorage.getItem("studyboard:proShownAt") || 0); if (at && Date.now() - at < 3 * 864e5) return null; } catch (e) {} }
+  const exam = t => t && t.status !== "done" && !t.prepFor && t.due && (t.type === "Exam" || (window.SBEXAM && SBEXAM.EXAMMODE && SBEXAM.EXAMMODE.isExam(t) && t.type !== "Quiz"));
+  const soon = tasksArr().filter(t => exam(t) && dayDiff(today, t.due) >= 0 && dayDiff(today, t.due) <= 14 && (!inView || inView(t))).sort((a, b) => a.due.localeCompare(b.due));
+  // without "final" in a title: each course's last exam on the board, 2 or more of them within 14 days, 7 weeks or more into the term
+  // (so a midterm week isn't taken for finals)
+  const lastOf = t => !tasksArr().some(x => x !== t && x.courseId === t.courseId && exam(x) && x.due > t.due);
+  const into = (() => { try { return dayDiff(SBPRO.termRange().from, today); } catch (e) { return 0; } })();
+  const fin = soon.filter(t => /\bfinals?\b/i.test(t.title || "")), ends = into >= 49 ? soon.filter(lastOf) : [];
+  const list = fin.length ? fin : ends.length >= 2 ? ends : [];
+  const first = list[0]; if (!first || dayDiff(today, first.due) < 3) return null;
+  const free = left() > 0, kind = free ? "finals" : "up:finals";
+  if (window.SBPACE && !SBPACE.take(kind)) return null;
+  if (!(rec && rec.d === today)) try { localStorage.setItem(FIN_LS, JSON.stringify({d: today})); } catch (e) {}
+  const n = dayDiff(today, first.due), c = courseOf(first.courseId), more = list.length - 1;
+  const what = `<b>${esc(first.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is in ${n} days${more > 0 ? `, and ${more} more exam${more === 1 ? "" : "s"} after it` : ""}.`;
+  return free
+    ? {k: "finals", main: `${what} Your free Mock Exam this term is unused: a timed paper from your own notes, marked by topic, so you know what to study next.`,
+        acts: `<button class="btn small primary" data-act="mock-open" data-id="${esc(first.id)}">Sit a Mock Exam</button><button class="btn small" data-act="finals-hide">Not Now</button>`}
+    : {k: "finals", up: true, main: `${what} With Pro you can sit a Mock Exam for every one, as many times as you like, and Studyboard AI Pro works through your notes with you, no setup.`,
+        acts: `<button class="btn small primary" data-act="plan-open" data-reason="${esc("Finals: unlimited Mock Exams for every exam, and Studyboard AI Pro with no setup.")}">See Pro</button><button class="btn small" data-act="finals-hide">Not Now</button>`};
+}
+hook("act", act => {
+  if (act !== "finals-hide") return false;
+  try { if (window.SBPACE) SBPACE.no(left() > 0 ? "finals" : "up:finals"); localStorage.setItem(FIN_LS, JSON.stringify({d: todayISO(), no: 1})); } catch (e) {}
+  scheduleRender(); return true;
+});
+window.SBMOCK = {open, openAny, planHtml, sessBtn, topicScores, finalsNote, T: {MOCK, material, run: () => RUN}};
 hook("act", (act, el) => { if (act !== "mock-open") return false; const id = el && el.dataset ? el.dataset.id || "" : ""; if (id) open(id); else openAny(); return true; });
 
 const css = document.createElement("style");

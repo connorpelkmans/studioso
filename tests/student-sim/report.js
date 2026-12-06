@@ -132,24 +132,26 @@ function metrics(logs, run){
   // reach most free students (>= 85% see a Pro suggestion or paywall), about 2 views before a decision, never more than 1 proactive
   // suggestion a day or 3 in a week, and back off after Not Now
   {
-    const free = logs.filter(lg => lg.plan === "free"), P = {students: free.length, reach: 0, upsellReach: 0, paywallReach: 0, views: 0, weeks: 0, maxDay: 0, max7: 0, urgentViews: 0, notNow: 0, opened: 0, firstDay: [], perStudent: {}, byFeature: {}, tried: {}};
+    const free = logs.filter(lg => lg.plan === "free"), P = {students: free.length, reach: 0, upsellReach: 0, paywallReach: 0, views: 0, weeks: 0, maxDay: 0, max7: 0, urgentViews: 0, notNow: 0, opened: 0, firstDay: [], aiSetup: 0, sheetViews: 0, perStudent: {}, byFeature: {}, tried: {}};
     free.forEach(lg => {
-      const seen = (lg.proSeen || []).map(x => ({d: x.d, urgent: x.urgent, kinds: x.kinds.filter(k => !/^moment:/.test(k))})).filter(x => x.kinds.length);
+      const seen = (lg.proSeen || []).map(x => ({d: x.d, urgent: x.urgent, kinds: x.kinds.filter(k => !/^moment:/.test(k) && k !== "aisetup")})).filter(x => x.kinds.length);
       const pw = (lg.paywalls || []).filter(pw => !pw.auto);
       const v = seen.reduce((s, x) => s + x.kinds.length, 0);
       if (seen.length || pw.length) P.reach++;
-      if (seen.some(x => x.kinds.some(k => /^up:/.test(k))) || pw.length) P.upsellReach++;
+      const ai = (lg.proSeen || []).some(x => x.kinds.includes("aisetup")); if (ai) P.aiSetup++;
+      if (seen.some(x => x.kinds.some(k => /^up:/.test(k))) || pw.length || ai) P.upsellReach++;
+      P.sheetViews += pw.length;
       if (pw.length) P.paywallReach++;
       P.views += v; P.weeks += lg.days.length / 7;
       seen.forEach(x => { P.maxDay = Math.max(P.maxDay, x.kinds.length); if (x.urgent) P.urgentViews += x.kinds.length; });
       seen.forEach(x => { const w = seen.filter(y => y.d >= x.d && y.d < x.d + 7).reduce((s, y) => s + y.kinds.length, 0); P.max7 = Math.max(P.max7, w); });
       if (seen.length) P.firstDay.push(seen[0].d);
       const acts = lg.proActs || []; P.notNow += acts.filter(a => a.a === "no").length; P.opened += acts.filter(a => a.a === "open").length;
-      pw.forEach(x => { const f = String(x.context || "?").replace(/ \(.*\)$/, "").replace(/^Pro button: /, ""); (P.byFeature[f] = P.byFeature[f] || new Set()).add(lg.id); });
+      pw.forEach(x => { const f = String(x.context || "?").replace(/ \(.*\)$/, "").replace(/^Pro button: /, "").replace(/^AI setup: .*/, "AI setup"); (P.byFeature[f] = P.byFeature[f] || new Set()).add(lg.id); });
       (lg.proActs || []).forEach(a => { const f = a.k.replace(/^(moment|up|offer):/, ""); (P.tried[f] = P.tried[f] || new Set()).add(lg.id); });
       P.perStudent[lg.id] = {views: v, days: seen.length, paywalls: pw.length, kinds: [...new Set(seen.flatMap(x => x.kinds))].join(" "), moments: (lg.proSeen || []).filter(x => x.kinds.some(k => /^moment:/.test(k))).length};
     });
-    M.totals.pace = {freeStudents: P.students, reachPct: pct(P.reach, P.students), upsellReachPct: pct(P.upsellReach, P.students), paywallReachPct: pct(P.paywallReach, P.students),
+    M.totals.pace = {freeStudents: P.students, reachPct: pct(P.reach, P.students), upsellReachPct: pct(P.upsellReach, P.students), paywallReachPct: pct(P.paywallReach, P.students), aiSetupReachPct: pct(P.aiSetup, P.students), proSheetsPerStudent: P.students ? r1(P.sheetViews / P.students) : 0,
       viewsPerStudentWeek: P.weeks ? Math.round(P.views / P.weeks * 100) / 100 : 0, viewsPerStudent: P.students ? r1(P.views / P.students) : 0, maxInADay: P.maxDay, maxIn7Days: P.max7,
       onUrgentDaysPct: pct(P.urgentViews, P.views), notNow: P.notNow, openedFromSuggestion: P.opened, firstSeenDayMedian: q(P.firstDay, 0.5), perStudent: P.perStudent,
       paywallByFeature: Object.fromEntries(Object.entries(P.byFeature).map(([k, v]) => [k, pct(v.size, P.students)])), triedByFeature: Object.fromEntries(Object.entries(P.tried).map(([k, v]) => [k, pct(v.size, P.students)]))};
@@ -177,7 +179,7 @@ function summary(M){
     `Churn: top task changed on ${t.churn.topChanged}% of next-day opens (${t.churn.changedWhilePrevOpen}% while the old one was still open)`,
     `Quick add (${t.quickAdd.n}): date ${t.quickAdd.dueOk}%, course ${t.quickAdd.courseOk}%, type ${t.quickAdd.typeOk}%, title ${t.quickAdd.titleOk}%`,
     `Grades: ${t.grades.coursesCompared} courses compared, ${t.grades.within0_5} within 0.5 points; max diff ${t.grades.maxAbsDiff}`,
-    `Pro pacing (free students, ${t.pace.freeStudents}): ${t.pace.reachPct}% met a Pro suggestion or paywall, ${t.pace.upsellReachPct}% met Pro itself (${t.pace.paywallReachPct}% a Pro sheet); ${t.pace.viewsPerStudentWeek} suggestions a student-week, at most ${t.pace.maxInADay} in a day and ${t.pace.maxIn7Days} in 7 days; ${t.pace.onUrgentDaysPct}% on days with work due; ${t.pace.notNow} Not Now, ${t.pace.openedFromSuggestion} opened; Pro sheet reach by feature: ${Object.entries(t.pace.paywallByFeature).map(([k, v]) => k + " " + v + "%").join(", ") || "none"}`,
+    `Pro pacing (free students, ${t.pace.freeStudents}): ${t.pace.reachPct}% met a Pro suggestion or paywall, ${t.pace.upsellReachPct}% met Pro itself (${t.pace.paywallReachPct}% a Pro sheet, ${t.pace.proSheetsPerStudent} sheets each; ${t.pace.aiSetupReachPct}% met Pro in AI setup); ${t.pace.viewsPerStudentWeek} suggestions a student-week, at most ${t.pace.maxInADay} in a day and ${t.pace.maxIn7Days} in 7 days; ${t.pace.onUrgentDaysPct}% on days with work due; ${t.pace.notNow} Not Now, ${t.pace.openedFromSuggestion} opened; Pro sheet reach by feature: ${Object.entries(t.pace.paywallByFeature).map(([k, v]) => k + " " + v + "%").join(", ") || "none"}`,
     `Time asked when done: shown ${t.timeAsk.shown}, answered ${t.timeAsk.answered} (${t.timeAsk.hours}h); the app knows ${t.timeAsk.knownPct}% of hours worked. Night owl offers: ${t.owl.map(o => o.id + " " + o.a).join(", ") || "none"}`,
     `Paywalls: ${t.paywalls}; page errors ${t.pageErrors}; console errors ${t.consoleErrors}; failed actions ${t.failedActions}; time logged ${t.loggedPct}% of work`].join("\n");
 }

@@ -14,8 +14,7 @@ const server = http.createServer((req, res) => {
 });
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const addD = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
-// "friday" is the next Friday from today, today included
-const nextFri = () => { const d = new Date(), k = (5 - d.getDay() + 7) % 7; return addD(k); };
+const nextFri = () => { const d = new Date(), k = (5 - d.getDay() + 7) % 7 || 7; return addD(k); };
 const DUE10 = (() => { const d = new Date(); d.setDate(d.getDate() + 10); return iso(d); })();
 const SEED = {v: 2, courses: [{id: "c1", name: "Intro Biology", code: "BIO101", color: "#3B6FE0"}, {id: "c2", name: "Organic Chemistry", code: "CHEM201", color: "#1E9E74"}], tasks: [], settings: {capacity: 15}, updated: 1};
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };

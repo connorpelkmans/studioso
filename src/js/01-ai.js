@@ -2790,8 +2790,12 @@ function aiSetupSheet(fromFeature, opts){
   // opened from a feature that needs AI (opts.feature, e.g. "Photo to Note"), the title says what it's for
   // and opts.alt ({text, label, act, id}) is the way to do it without AI, so the sheet isn't a dead end
   const alt = opts.alt && !aiReady() ? `<p class="ai-alt mini" style="margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:12rem"><b>Without AI:</b> ${esc(opts.alt.text)}</span><button type="button" class="btn small" data-act="${esc(opts.alt.act)}"${opts.alt.id ? ` data-id="${esc(opts.alt.id)}"` : ""}>${esc(opts.alt.label)}</button></p>` : "";
+  // opened from a feature by a free student with no AI ready here: the no-setup way comes first (Studyboard AI Pro runs it on any
+  // device), then the free ways to set it up. This is the moment they want the feature, so it's where Pro is worth saying.
+  const proFirst = opts.feature && !pro && !aiReady() && !inPreview() && typeof PLAN !== "undefined" && PLAN && PLAN.paywall && PLAN.paywall() && !(PLAN.isPro && PLAN.isPro())
+    ? `<div class="ai-disclaimer ai-pro-first" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><p style="margin:0;flex:1;min-width:12rem"><b>Use ${esc(opts.feature)} now, no setup.</b> Studyboard AI Pro runs it on any device, along with every other AI feature.</p><button type="button" class="btn small primary" data-act="plan-open" data-reason="${esc(opts.feature + " with no setup: Studyboard AI Pro runs every AI feature on any device.")}">See Pro</button></div><p class="mini" style="margin:0">Or set up free AI below.</p>` : "";
   openSheet(`<form class="sheet">${head(opts.feature ? "Set Up AI to Use " + opts.feature : "AI Features")}
-    <div class="sheet-body">${alt}
+    <div class="sheet-body">${alt}${proFirst}
       ${aiProAvail() ? `<div class="ai-disclaimer" style="display:grid;gap:10px">${aiUseCard()}<p style="margin:0"><b>Studyboard AI Pro is included with your Pro plan.</b> Nothing to set up: it works in every AI feature${c.provider === "studyboard" ? "" : " when it's on"}.</p>
         <p class="mini" style="margin:0">Studyboard AI Pro runs on Anthropic's Claude, through Studyboard's server on Cloudflare. Recordings are transcribed on Cloudflare.</p>
         <label class="anim-tog" style="justify-self:start"><input type="checkbox" id="aiUsePro" ${aiProDeclined() ? "" : "checked"}> Use Studyboard AI Pro</label>

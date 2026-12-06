@@ -51,15 +51,16 @@ const CAP = (() => {
   }
 
   /* time and date words */
-  const WEEKDAY_RULE = "a weekday name means the next one from today, and today's own weekday means today ('due friday' written on a Friday is today), and 'next <weekday>' means that weekday of next week, with weeks starting on Monday";
+  const WEEKDAY_RULE = "a weekday name means the next one after today, so today's own weekday means a week from today ('due friday' written on a Friday is next Friday), 'this <weekday>' written on that day means today, and 'next <weekday>' means that weekday of next week, with weeks starting on Monday";
   // A plain weekday (or "this <weekday>") is the next one from today, today included: "due friday" typed on a Friday is today.
   // "next <weekday>" is that weekday of the following Monday-to-Sunday week, so "next fri" on a Friday is a week out.
   function weekdayDate(today, k, mod){
     const cur = dow(today);
     if (mod === "next") { const monOff = (cur + 6) % 7, nextMon = addDays(today, 7 - monOff); return addDays(nextMon, (k + 6) % 7); }
-    // "coming friday": the next one to come (this week's, or a week out when typed on a Friday)
-    if (mod === "coming") return addDays(today, (k - cur + 7) % 7 || 7);
-    return addDays(today, (k - cur + 7) % 7);
+    // "this friday" typed on a Friday is today; a bare "friday" or "coming friday" is the next one to come, a week out on a Friday
+    // (homework set in Thursday's class "due thurs" is next Thursday; the semester simulation showed that is what students mean)
+    if (mod === "this") return addDays(today, (k - cur + 7) % 7);
+    return addDays(today, (k - cur + 7) % 7 || 7);
   }
   function monthDay(mo, day, today, year){
     if (mo < 0 || mo > 11 || !day) return "";

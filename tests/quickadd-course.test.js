@@ -23,8 +23,8 @@ const P = (s, cs) => CAP.parseLine(s, {today: TODAY, courses: cs || courses});
 const row = (s, cs) => { const d = P(s, cs); return [d.courseId, d.title, d.due]; };
 
 t("initials of a course's name", () => {
-  assert.deepStrictEqual(row("os quiz friday"), ["os", "Quiz", TODAY], "os is Operating Systems, and friday on a Friday is today");
-  assert.deepStrictEqual(row("dsa hw 3 fri"), ["dsa", "Homework 3", TODAY], "dsa is Data Structures and Algorithms");
+  assert.deepStrictEqual(row("os quiz friday"), ["os", "Quiz", "2026-12-11"], "os is Operating Systems, and friday on a Friday is next Friday");
+  assert.deepStrictEqual(row("dsa hw 3 fri"), ["dsa", "Homework 3", "2026-12-11"], "dsa is Data Structures and Algorithms");
   assert.strictEqual(P("finish the os assignment mon").courseId, "os", "initials in the middle of the sentence");
   assert.strictEqual(CAP.matchCourse("os", [{id: "x", name: "Intro to Operating Systems"}]).course.id, "x", "Intro to is skipped");
   assert.strictEqual(CAP.matchCourse("oc quiz", [{id: "x", name: "Organic Chemistry"}]).course.id, "x");
@@ -48,7 +48,7 @@ t("calc: one calculus course is matched, two need the level", () => {
   assert.strictEqual(P("calc hw fri", one).courseId, "c2");
   const amb = CAP.matchCourse("calc hw", courses); assert.strictEqual(amb.course, null, "Calculus I and II: no guess"); assert.deepStrictEqual(amb.ambiguous.sort(), ["c1", "c2"]);
   assert.ok(P("calc hw fri").flags.includes("course") && !P("calc hw fri").confident, "and the student is asked");
-  assert.deepStrictEqual(row("calc 2 hw fri"), ["c2", "Homework", TODAY], "calc 2 is Calculus II");
+  assert.deepStrictEqual(row("calc 2 hw fri"), ["c2", "Homework", "2026-12-11"], "calc 2 is Calculus II");
   assert.strictEqual(P("calc ii hw fri").courseId, "c2"); assert.strictEqual(P("calc 1 hw fri").courseId, "c1");
 });
 
@@ -82,15 +82,15 @@ t("existing matching still works", () => {
   [["bio quiz fri", "c1"], ["chem201 pset fri", "c2"], ["organic quiz fri", "c2"], ["calculus hw fri", "c3"], ["calc hw fri", "c3"], ["orgo hw fri", "c2"], ["math140 hw fri", "c3"]].forEach(([s, id]) => assert.strictEqual(P(s, cs).courseId, id, s));
 });
 
-t("a weekday typed on that weekday is today; next <weekday> is a week out", () => {
-  [["essay due friday", TODAY], ["essay due fri", TODAY], ["quiz Friday 2pm", TODAY], ["quiz this friday", TODAY], ["quiz next friday", "2026-12-11"], ["quiz next fri", "2026-12-11"],
+t("a weekday typed on that weekday is a week out (this <weekday> is today); next <weekday> is a week out", () => {
+  [["essay due friday", "2026-12-11"], ["essay due fri", "2026-12-11"], ["quiz Friday 2pm", "2026-12-11"], ["quiz this friday", TODAY], ["quiz next friday", "2026-12-11"], ["quiz next fri", "2026-12-11"],
    ["quiz sat", "2026-12-05"], ["quiz thursday", "2026-12-10"], ["quiz mon", "2026-12-07"], ["quiz next mon", "2026-12-07"]].forEach(([s, due]) => assert.strictEqual(P(s).due, due, s));
-  assert.ok(!P("essay due friday").flags.includes("past"));
+  assert.ok(!P("essay due this friday").flags.includes("past"));
   // every weekday on its own day
   ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"].forEach(day => {
     const name = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][CAP.dow(day)];
-    assert.strictEqual(CAP.parseLine("hw " + name, {today: day, courses: []}).due, day, name + " on a " + name);
-    assert.strictEqual(CAP.parseLine("hw " + name.slice(0, 3), {today: day, courses: []}).due, day, name.slice(0, 3) + " on a " + name);
+    assert.strictEqual(CAP.parseLine("hw this " + name, {today: day, courses: []}).due, day, "this " + name + " on a " + name);
+    assert.strictEqual(CAP.parseLine("hw " + name.slice(0, 3), {today: day, courses: []}).due, CAP.addDays(day, 7), name.slice(0, 3) + " on a " + name + " is a week out");
     assert.strictEqual(CAP.parseLine("hw next " + name, {today: day, courses: []}).due, CAP.addDays(day, 7), "next " + name + " on a " + name);
   });
 });

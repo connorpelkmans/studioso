@@ -107,10 +107,9 @@ const SEED = {v: 2, updated: 1, settings: {},
         if ((await tasks()).filter(t => t.id !== "h1").length) { await page.evaluate(() => { document.dispatchEvent(new KeyboardEvent("keydown", {key: "z", ctrlKey: true, bubbles: true})); }); await page.waitForTimeout(300); }
 
         // 6. a reading with pages: "30 pages · about 1h 30m" at the default 3 min a page
-        // thursday typed on a Thursday is today
         const r6 = await add("engl read chapter 4 pages 30 thursday");
         T = (await tasks()).filter(t => t.id !== "h1");
-        ok(T.length === 1 && T[0].title === "Read Chapter 4" && T[0].pages === 30 && T[0].type === "Reading" && T[0].courseId === "c1" && T[0].due === "2026-11-26", `${tag}: "Read Chapter 4" with 30 pages: ` + JSON.stringify(T.map(t => [t.title, t.pages, t.type, t.due, t.hours])));
+        ok(T.length === 1 && T[0].title === "Read Chapter 4" && T[0].pages === 30 && T[0].type === "Reading" && T[0].courseId === "c1" && T[0].due === "2026-12-03", `${tag}: "Read Chapter 4" with 30 pages: ` + JSON.stringify(T.map(t => [t.title, t.pages, t.type, t.due, t.hours])));
         ok(T[0].hours == null, `${tag}: no hours stored, so the time follows the reading pace`);
         ok(/30 pages · about 1h 30m/.test(r6.live), `${tag}: the line under the bar shows the pages and time: ${r6.live}`);
         const rid = T[0].id;

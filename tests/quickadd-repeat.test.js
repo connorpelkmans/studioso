@@ -38,7 +38,7 @@ t("a table of sentences: title, first due date, rule and pages", () => {
     ["hw every fri until the end of the month", "Homework", "2026-11-27", "7|5|2026-11-30", 0],
     ["reading weekdays starting dec 1", "Reading", "2026-12-01", "7|12345|", 0],
     ["engl essay draft every fri 5pm", "Essay Draft", "2026-11-27", "7|5|", 0],
-    ["read chapter 4 pages 30 thursday", "Read Chapter 4", "2026-11-26", "", 30], // thursday typed on a Thursday is today
+    ["read chapter 4 pages 30 thursday", "Read Chapter 4", "2026-12-03", "", 30],
     ["read ch 4 30 pages fri", "Read Chapter 4", "2026-11-27", "", 30],
     ["read pp. 45-80 fri", "Read", "2026-11-27", "", 36],
     ["read pp 45–80 fri", "Read", "2026-11-27", "", 36],
