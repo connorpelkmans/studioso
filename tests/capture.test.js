@@ -47,6 +47,7 @@ t("one weekday rule: a plain weekday on the same day means today, next <weekday>
   assert.strictEqual(F("bio quiz fri 2pm"), "2026-10-23"); assert.strictEqual(F("essay due friday"), "2026-10-23"); assert.strictEqual(F("essay due Friday."), "2026-10-23");
   assert.strictEqual(F("quiz this fri"), "2026-10-23");
   assert.strictEqual(F("quiz next fri"), "2026-10-30", "next friday on a Friday is a week out"); assert.strictEqual(F("quiz next friday"), "2026-10-30");
+  assert.strictEqual(F("quiz this coming friday"), "2026-10-30", "coming friday typed on a Friday is the next one, a week out"); assert.strictEqual(F("essay coming mon"), "2026-10-26", "coming monday is the next Monday");
   assert.strictEqual(F("quiz thu"), "2026-10-29", "a weekday already gone this week is next week's"); assert.strictEqual(F("quiz sat"), "2026-10-24");
   assert.strictEqual(F("essay due next tuesday"), "2026-10-27");
   assert.ok(!CAP.parseLine("bio quiz fri 2pm", {today: "2026-10-23", courses}).flags.includes("past"), "today is not in the past");

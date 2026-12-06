@@ -57,6 +57,8 @@ const CAP = (() => {
   function weekdayDate(today, k, mod){
     const cur = dow(today);
     if (mod === "next") { const monOff = (cur + 6) % 7, nextMon = addDays(today, 7 - monOff); return addDays(nextMon, (k + 6) % 7); }
+    // "coming friday": the next one to come (this week's, or a week out when typed on a Friday)
+    if (mod === "coming") return addDays(today, (k - cur + 7) % 7 || 7);
     return addDays(today, (k - cur + 7) % 7);
   }
   function monthDay(mo, day, today, year){
@@ -156,7 +158,7 @@ const CAP = (() => {
       if (!d && k >= 0) { [y, mo] = parts(today); const c = isoOf(y, mo, n); d = validISO(c) && c >= today ? c : ""; if (!d) { mo = mo % 12 + 1; if (mo === 1) y++; const c2 = isoOf(y, mo, n); d = validISO(c2) ? c2 : ""; } if (d) out.flags.push("date"); }
       if (!d) { out.flags.push("date"); return false; } out.due = d;
     }) ||
-    take(wd, m => { out.due = weekdayDate(today, WD.findIndex(a => a.includes(m[2].toLowerCase())), (m[1] || "").toLowerCase().replace("coming", "next")); }) ||
+    take(wd, m => { out.due = weekdayDate(today, WD.findIndex(a => a.includes(m[2].toLowerCase())), (m[1] || "").toLowerCase()); }) ||
     // "next week" with no day: the Monday it starts (the earliest it could be), flagged so the date is checked before it's added
     take(/\bnext\s+week\b/i, () => { out.due = weekdayDate(today, 1, "next"); out.flags.push("week"); });
     if (out.due && diff(today, out.due) > 800) { out.due = ""; out.flags.push("date"); }
