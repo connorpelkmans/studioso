@@ -156,6 +156,7 @@ async function check(){
     if (me.dropped) return;
     me.res = Object.assign(parse(r && r.data, items), {general: me.general, at: Date.now(), text: me.text, ans: me.ans.slice(), unread});
     LAST.set(kk, me.res); DRAFT.set(kk, me.text);
+    try { record(me); } catch (e) {}
     try { finishSession(me); } catch (e) {}
   } catch (e) {
     if (took) PLAN.refundRun("teach");
@@ -205,7 +206,11 @@ function scopeSheet(exId, then, paste){
   const since = W.prev ? `since ${esc(W.prev.title)} (${esc(fmtDay(W.prev.due))})` : W.cum ? "this term" : W.from ? `since ${esc(fmtDay(W.from))}` : "this term";
   const ticked = i => sc.at ? !off.has(i.k + ":" + i.id) && (i.on || on.has(i.k + ":" + i.id)) : i.on;
   const IC = {deck: "Deck", note: "Note", file: "File"};
+  const plan = topicsOf(ex);
   openSheet(`<form class="sheet tb-scope">${head(`What's on Your ${ex.title}?`)}<div class="sheet-body">
+    ${plan.length ? `<section class="tb-sc-tp" aria-labelledby="tbScT"><h3 class="tb-sc-h" id="tbScT">Topics</h3><p class="mini tb-sc-why">Studyboard rates you on every topic here, so make sure none is missing. The study guide adds any that are.</p>
+      <ul class="tb-sc-have">${plan.map(x => `<li>${esc(x.name)}</li>`).join("")}</ul><div id="tbSugT" class="tb-sc-sug"></div></section>
+    <h3 class="tb-sc-h">Your Material</h3>` : ""}
     <p class="tb-sc-lead">${items.length ? `From what you've studied${c ? " in <b>" + esc(courseLabel(c)) + "</b>" : ""} ${since}. Untick anything that isn't on it.` : `There's nothing for${c ? " " + esc(courseLabel(c)) : " this course"} yet. Paste your study guide so Teach It Back asks about the right things.`}</p>
     ${items.length ? `<ul class="tb-sc-list">${items.map(i => `<li><label><input type="checkbox" data-sc="${esc(i.k + ":" + i.id)}"${ticked(i) ? " checked" : ""}><span class="tb-sc-k">${IC[i.k]}</span><span class="tb-sc-t"><b>${esc(i.title)}</b><span class="mini">${esc(i.meta)}${i.why ? " · " + esc(i.why) : ""}</span></span></label></li>`).join("")}</ul>` : ""}
     <details class="tb-sc-guide"${paste || sc.guide || !items.length ? " open" : ""}><summary>Paste Study Guide</summary>
@@ -215,10 +220,31 @@ function scopeSheet(exId, then, paste){
     const offL = [], onL = [];
     box.querySelectorAll("[data-sc]").forEach(i => { const it = items.find(x => x.k + ":" + x.id === i.dataset.sc); if (!it) return; if (!i.checked) offL.push(i.dataset.sc); else if (!it.on) onL.push(i.dataset.sc); });
     const guide = String((box.querySelector("#tbGuide") || {}).value || "").trim().slice(0, 8000);
+    const adds = [...box.querySelectorAll("[data-st]")].filter(i => i.checked).map(i => i.dataset.st);
     const ne = clone(cur); ne.scope = {at: Date.now(), on: onL, off: offL, guide};
     applyChanges([{kind: "task", id: exId, after: normTask(ne)}], guide && !sc.guide ? "Study guide saved" : `Saved what's on your ${cur.title}`);
+    if (adds.length && window.SBPREP && SBPREP.addToPlan) SBPREP.addToPlan(exId, adds);
     if (then) setTimeout(then, 0);
   });
+  const form = dlg.querySelector(".tb-scope"), ta = form && form.querySelector("#tbGuide"), slot = form && form.querySelector("#tbSugT");
+  if (ta && slot) { let tm = 0; const paint = () => { const off = new Set([...slot.querySelectorAll("[data-st]")].filter(i => !i.checked).map(i => i.dataset.st)), names = guideTopics(ta.value, plan);
+      slot.innerHTML = names.length ? `<p class="mini tb-sc-new">From your study guide, not in your plan yet:</p><ul class="tb-sc-list">${names.map(n => `<li><label><input type="checkbox" data-st="${esc(n)}"${off.has(n) ? "" : " checked"}><span class="tb-sc-k">Topic</span><span class="tb-sc-t"><b>${esc(n)}</b><span class="mini">adds it to your Prep Plan</span></span></label></li>`).join("")}</ul>` : ""; };
+    paint(); ta.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(paint, 250); }); }
+}
+/* Topics named in a study guide: one per line or list item ("Midterm covers: kinematics, Newton's laws; waves"), chapters too,
+   without the ones already in the plan */
+function guideTopics(text, plan){
+  const EP = window.SBPREP && SBPREP.EXAMPREP; if (!EP) return [];
+  const have = new Set((plan || []).map(t => EP.keyOf(t.name))), planToks = (plan || []).map(t => EP.keyOf(t.name).split(" ").filter(Boolean)), out = [], seen = new Set();
+  const put = n => { n = EP.cleanName(String(n || "").replace(/\([^)]*\)/g, " ").replace(/^[\s\-*•\d.)]+/, "").replace(/[.!?:]+$/, "").replace(/\s+/g, " ").trim()); if (n.length < 3 || n.length > 60 || n.split(" ").length > 7) return; const k = EP.keyOf(n); if (!k || have.has(k) || seen.has(k) || planToks.some(T => T.length && T.every(x => k.split(" ").includes(x)))) return; seen.add(k); out.push(n.charAt(0).toUpperCase() + n.slice(1)); };
+  String(text || "").slice(0, 8000).split(/\n|•|;/).forEach(line => {
+    let l = line.trim(); if (!l) return;
+    const m = l.match(/^[^:]{0,40}\b(covers?|topics?|includes?|on it|chapters?|units?|know|review)\b[^:]*:\s*(.*)$/i); if (m) l = m[2];
+    EP.chaptersIn(l).forEach(put);
+    if (/\?\s*$/.test(l)) return;
+    l.split(/,(?![^(]*\))/).forEach(put);
+  });
+  return out.slice(0, 20);
 }
 
 /* Three questions from the student's own material, hardest first: the cards they miss most, then their notes and study guide.
@@ -273,6 +299,17 @@ function readIn(){
 }
 
 /* acting on the result */
+/* A check is evidence: it's kept on the exam (ex.tbChecks, by topic) and moves the topic on the exam's topic map, and the topic's
+   confidence follows, so the plan gives a Shaky topic more time. One toast, with Undo. */
+function record(me){
+  const ex = state.tasks[me.exId], t = ex && findTopic(ex, me.topicId), R = me.res; if (!t || !R) return;
+  const tot = R.right.length + R.missed.length; if (!tot) return;
+  const ne = clone(ex), nt = findTopic(ne, me.topicId), was = t.conf || "ok";
+  ne.tbChecks = Object.assign({}, ne.tbChecks || {}, {[t.id]: {at: Date.now(), right: R.right.length, total: tot, conf: R.conf, general: !!R.general}});
+  nt.conf = R.conf; if (Array.isArray(ne.planTopics)) ne.planTopics = ne.prep.topics.map(x => ({name: x.name, conf: x.conf}));
+  me.was = was;
+  applyChanges([{kind: "task", id: ex.id, after: normTask(ne)}], `${t.name}: ${CONF[R.conf]} on your ${ex.title} topics`);
+}
 function setConf(v){
   const ex = state.tasks[TB.exId], t = ex && findTopic(ex, TB.topicId); if (!t || !CONF[v]) return;
   const ne = clone(ex), nt = findTopic(ne, TB.topicId); nt.conf = v;
@@ -393,7 +430,7 @@ function draw(){
   const top = `<div class="tb-hero" style="--c:${esc(typeof colorOf === "function" ? colorOf(ex.courseId) : "var(--accent)")}">
       ${locked() && !R && left(TB.exId) > 0 ? `<span class="tb-free-tag">Free check for this exam</span>` : ""}<ol class="tb-steps" aria-label="Steps"><li class="${R ? "done" : "on"}"${R ? "" : ' aria-current="step"'}><i>1</i> Explain</li><li class="${R ? "on" : ""}"${R ? ' aria-current="step"' : ""}><i>2</i> See How You Did</li></ol>
       <p class="tb-topic"><b>${esc(t.name)}</b></p>
-      <p class="tb-meta">${c ? `<span class="tb-course">${esc(courseLabel(c))}</span>` : ""}<span>${esc(ex.title)}</span><span class="tb-dot" aria-hidden="true">·</span><span>Your confidence: ${confChip(t.conf)}</span></p>
+      <p class="tb-meta">${c ? `<span class="tb-course">${esc(courseLabel(c))}</span>` : ""}<span>${esc(ex.title)}</span><span class="tb-dot" aria-hidden="true">·</span><span>${(() => { const v = window.SBPREP && SBPREP.verdicts ? SBPREP.verdicts(ex).find(x => x.t.id === t.id) : null, l = v ? v.lvl : "none"; return `On your topics: <span class="tb-conf c-${esc(l === "none" ? "none" : l)}">${esc(window.SBPREP ? SBPREP.LV[l] : "Not checked")}</span>`; })()}</span></p>
     </div>`;
   if (!R) {
     body.innerHTML = `${top}
@@ -424,24 +461,24 @@ function draw(){
       <div class="tb-score-t"><p class="tb-sum"><b>${plural(R.right.length, "point")} right, ${plural(R.missed.length, "point")} to fix.</b></p><p class="tb-verdict">${esc(verdict)}</p>
         <div class="tb-pips" aria-hidden="true">${R.right.map(() => `<i class="ok"></i>`).join("")}${R.missed.map(m => `<i class="${m.kind === "wrong" ? "wrong" : "miss"}"></i>`).join("")}</div></div>
     </div>
-    <div class="tb-sug"><div><span class="mini">Suggested confidence</span><b>${confChip(R.conf)}</b>${R.reason ? `<span class="mini">${esc(R.reason)}</span>` : ""}</div>
-      ${same ? `<span class="mini tb-same">✓ Matches what you set</span>` : `<button type="button" class="btn small primary" data-tb="conf" data-v="${R.conf}">Change ${esc(CONF[t.conf] || "OK")} to ${esc(CONF[R.conf])}</button>`}</div>
+    ${mapHtml(ex, t, R)}
     ${R.missed.length ? `<section class="tb-sec"><h3 class="tb-h miss"><span class="tb-ic" aria-hidden="true">!</span>To Fix <span class="tb-n">${R.missed.length}</span></h3><ul class="tb-list tb-miss">${R.missed.map((x, i) => `<li><i class="tb-k ${x.kind}">${x.kind === "wrong" ? "Wrong" : "Missed"}</i><span>${esc(x.point)}</span>${srcBtn(x, i, "m")}</li>`).join("")}</ul>
       ${n ? `<div class="tb-row"><button type="button" class="btn small tb-cards" data-tb="cards">Make Cards From What I Missed (${n})</button>${TB.made ? `<span class="mini">Made ${plural(TB.made, "draft card")}.</span>` : ""}</div>` : ""}</section>` : ""}
     ${R.right.length ? `<section class="tb-sec"><h3 class="tb-h ok"><span class="tb-ic" aria-hidden="true">✓</span>Got Right <span class="tb-n">${R.right.length}</span></h3><ul class="tb-list tb-ok">${R.right.map((x, i) => `<li><span>${esc(x.point)}</span>${srcBtn(x, i, "r")}</li>`).join("")}</ul></section>` : ""}
-    ${moreHtml(ex, t)}
     <details class="tb-yours"><summary>Your Explanation</summary><p>${esc(R.text)}</p></details>`;
   foot.innerHTML = `<button type="button" class="btn" data-tb="back">Back to Prep Plan</button><span class="spacer"></span><button type="button" class="btn primary" data-tb="again">Try Again${spent(TB.exId) ? " " + PRO_BADGE : ""}</button>`;
 }
 // after the free check: the exam's other topics, with how sure the student is of each, and Pro to check them
-function moreHtml(ex, t){
-  if (!spent(ex.id)) return "";
-  const ts = topicsOf(ex), rest = ts.filter(x => x.id !== t.id); if (!rest.length) return "";
-  return `<section class="tb-more" aria-label="More topics to check">
-    <p class="tb-more-h">${PRO_BADGE} <b>${plural(rest.length, ex.title + " topic")} not checked yet</b></p>
-    <div class="tb-more-bar" role="img" aria-label="${esc(`1 of ${ts.length} topics checked`)}">${ts.map(x => `<i class="${x.id === t.id ? "on" : ""} c-${esc(x.conf || "ok")}"></i>`).join("")}</div>
-    <p class="tb-more-l">${rest.map(x => `<span>${esc(x.name)} <i class="tb-conf c-${esc(x.conf || "ok")}">${esc(CONF[x.conf] || "OK")}</i></span>`).join("")}</p>
-    <button type="button" class="btn small tb-more-go" data-tb="pro">Check Them With Pro</button>
+/* After a check: the topic's new place on the exam's topic map, how much of the exam is checked, and the topic to do next
+   (Pro once the free check is used) */
+function mapHtml(ex, t, R){
+  const SP = window.SBPREP; if (!SP || !SP.mapOf) return "";
+  const M = SP.mapOf(ex), me = M.V.find(v => v.t.id === t.id), lvl = me ? me.lvl : R.conf, nx = M.V.filter(v => v.t.id !== t.id).sort(SP.byNeed).find(v => v.lvl !== "strong");
+  const was = TB && TB.was && TB.was !== R.conf ? ` (was ${CONF[TB.was]})` : "";
+  return `<section class="tb-sug tb-map${spent(ex.id) ? " tb-more" : ""}" aria-label="Your ${esc(ex.title)} topics">
+    <div class="tb-map-top"><span class="mini">${esc(t.name)} on your ${esc(ex.title)} topics</span><b><span class="tb-conf c-${esc(lvl === "none" ? "ok" : lvl)}">${esc(SP.LV[lvl] || "OK")}</span>${esc(was)}</b>${R.reason ? `<span class="mini">${esc(R.reason)}</span>` : ""}</div>
+    ${M.total > 1 ? `${SP.mapBar(M, "tb-map-bar")}<p class="mini tb-map-l">${esc(SP.mapLine(M))}</p>` : ""}
+    <div class="tb-row">${nx ? `<button type="button" class="btn small${spent(ex.id) ? " tb-more-go" : " primary"}" data-tb="next" data-topic="${esc(nx.t.id)}">Check ${esc(nx.t.name)} Next${spent(ex.id) ? " " + PRO_BADGE : ""}</button>` : ""}<button type="button" class="link-btn" data-tb="map">See All Topics</button></div>
   </section>`;
 }
 function onClick(e){
@@ -457,6 +494,8 @@ function onClick(e){
     case "pro": upsell(TB.exId); return;
     case "again": if (spent(TB.exId)) { upsell(TB.exId); return; } TB.ans = (TB.res && TB.res.ans) || TB.ans; TB.text = (TB.res && TB.res.text) || TB.text; TB.res = null; TB.made = 0; TB.msg = ""; LAST.delete(key()); draw(); { const fo = () => { const t = $("#tbA0") || $("#tbText"); if (t) t.focus(); }; fo(); kickQs(fo); } return;
     case "conf": setConf(b.dataset.v); return;
+    case "next": { const id = TB.exId; if (spent(id)) { upsell(id); return; } const tid = b.dataset.topic; if (dlg.open) dlg.close(); setTimeout(() => open(id, tid), 0); return; }
+    case "map": { const id = TB.exId; if (dlg.open) dlg.close(); if (window.SBPREP) setTimeout(() => SBPREP.open(id), 0); return; }
     case "cards": makeCards(); return;
     case "src": { const list = b.dataset.l === "r" ? TB.res.right : TB.res.missed; openSource(list[Number(b.dataset.i)]); return; }
   }
@@ -497,9 +536,9 @@ function open(exId, topicId, name, sess){
 
 /* entry points */
 const badge = exId => locked() && left(exId) > 0 ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("teach", {id: exId}))}</span>` : locked() || tagPro() ? " " + PRO_BADGE : "";
-function btn(ex, t){
+function btn(ex, t, label){
   if (!ex || !t || ex.status === "done" || !ex.due || ex.due < todayISO()) return "";
-  return `<button type="button" class="link-btn tb-go" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">Teach It Back${badge(ex.id)}</button>`;
+  return `<button type="button" class="link-btn tb-go" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">${esc(label || "Teach It Back")}${badge(ex.id)}</button>`;
 }
 // A teach-back or recall session's main button (Today's Plan, Next Up, the Prep Plan): explaining it is the session
 function sessionBtn(s){
@@ -552,6 +591,10 @@ css.textContent = `
 .tb-sug{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
 .tb-sug>div{display:grid;gap:2px;min-width:0;flex:1 1 200px}
 .tb-sug b{font-size:1.05rem}
+.tb-sug.tb-map{display:grid;justify-content:stretch}
+.tb-map .tm-bar{display:flex;gap:3px}
+.tb-map .tm-bar i{display:block;flex:1;height:8px}
+.tb-conf.c-none{background:var(--field);color:var(--muted)}
 .tb-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .tb-list li{display:grid;gap:2px;border-left:3px solid var(--line);padding:2px 0 2px 10px;overflow-wrap:anywhere}
 .tb-ok li{border-left-color:var(--ok,#1E9E74)}
@@ -642,6 +685,18 @@ css.textContent = `
 .tb-scope-btn{order:9;margin-left:auto;font-size:.82rem}
 .tb-scope .sheet-body{display:grid;gap:12px}
 .tb-sc-lead{margin:0}
+.tb-sc-h{margin:4px 0 0;font:700 .95rem var(--display)}
+.tb-sc-tp{display:grid;gap:6px}
+.tb-sc-why,.tb-sc-new{margin:0;color:var(--muted)}
+.tb-sc-have{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.tb-sc-have li{padding:3px 10px;border-radius:999px;background:var(--field);border:1px solid var(--line);font-size:.85rem}
+.tb-sc-have li::before{content:"✓ ";color:var(--leaf);font-weight:700}
+.tb-sc-sug{display:grid;gap:6px}
+.tb-sc-sug:empty{display:none}
+.tb-map{display:grid;gap:8px}
+.tb-map-top{display:grid;gap:2px}
+.tb-map-l{margin:0}
+.tb-map .tb-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .tb-sc-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .tb-sc-list label{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:pointer}
 .tb-sc-list input{width:20px;height:20px;flex:none;accent-color:var(--accent)}

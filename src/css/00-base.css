@@ -3100,3 +3100,29 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 /* "Day ends 11:00 PM" on the day's last free block: a quiet link to change it (01-board.js eodLink) */
 .dtl-c .dtl-eod{display:block;margin-top:2px;padding:0;font-size:.74rem;font-weight:500;opacity:.75;text-align:left;white-space:nowrap}
 .dtl-c .dtl-eod:hover,.dtl-c .dtl-eod:focus-visible{opacity:1;text-decoration:underline}
+/* the topic map on the Prep Plan (97-examprep.js, topicMapHtml): every topic on the exam, rated from evidence, in the order to work on them */
+.tm{display:grid;gap:8px}
+.tm-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tm-head .pp-sec{margin:0}
+.tm-sum{color:var(--muted)}
+.tm-bar{display:flex;gap:3px}
+.tm-bar i{flex:1;height:8px;border-radius:4px;background:var(--line)}
+.tm-bar i.l-weak{background:var(--warn)}
+.tm-bar i.l-ok{background:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.tm-bar i.l-strong{background:var(--leaf)}
+.tm-from{margin:0;color:var(--muted)}
+.tm-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tm-row{display:grid;gap:3px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;background:var(--surface)}
+.tm-row.l-weak{border-left-color:var(--warn)}
+.tm-row.l-ok{border-left-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.tm-row.l-strong{border-left-color:var(--leaf)}
+.tm-row.is-next{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
+.tm-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tm-name{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.tm-lvl{font:700 .7rem var(--display);padding:2px 8px;border-radius:999px;background:var(--field);color:var(--muted)}
+.tm-lvl.l-weak{background:color-mix(in srgb,var(--warn) 18%,var(--surface));color:color-mix(in srgb,var(--warn) 70%,var(--ink))}
+.tm-lvl.l-ok{background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:color-mix(in srgb,var(--accent) 75%,var(--ink))}
+.tm-lvl.l-strong{background:color-mix(in srgb,var(--leaf) 18%,var(--surface));color:color-mix(in srgb,var(--leaf) 70%,var(--ink))}
+.tm-nexttag{font:700 .68rem var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+.tm-basis{margin:0;color:var(--muted)}
+.tm-acts{display:flex;gap:14px;flex-wrap:wrap;align-items:center}

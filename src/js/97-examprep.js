@@ -812,6 +812,68 @@ function lessonHtml(out){
 /* the Prep plan view, top to bottom the way a student reads it: which exam and how far along you are, where you're
    heading (the forecast), your sessions day by day with the next one marked, extra practice, then your topics */
 const WK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/* The topic map: every topic on the exam, one rating each, worked out from evidence, never from a guess.
+   Evidence: recall on the topic's flashcards, its quiz and mock exam scores, and its last Teach It Back check (weighted most: it's
+   the student explaining it). With none, the topic is "Not checked", and the student's own guess is shown as just that.
+   The rows are in the order to work on them (Shaky, Not checked, OK, Strong), each with the one thing to do next. */
+const LV = {weak: "Shaky", none: "Not checked", ok: "OK", strong: "Strong"}, LV_ORDER = {weak: 0, none: 1, ok: 2, strong: 3};
+function verdicts(ex){
+  const P = prepOf(ex), r = readyMemo(ex), checks = ex.tbChecks && typeof ex.tbChecks === "object" ? ex.tbChecks : {};
+  return P.topics.map((t, i) => {
+    const b = r.byTopic[t.id] || {}, tb = checks[t.id], sig = [];
+    // Teach It Back counts at the level the check gave (it weighs which points matter), its points otherwise
+    if (tb && Number(tb.total) > 0) sig.push({w: 1.5, v: {weak: 40, ok: 68, strong: 90}[tb.conf] || Math.round(Number(tb.right) / Number(tb.total) * 100), txt: `Teach It Back on ${fmtDate(iso(new Date(Number(tb.at))))} (${tb.right} of ${tb.total} points)`});
+    if (b.quiz != null) sig.push({w: 1.2, v: b.quiz, txt: `quiz ${b.quiz}%`});
+    if (b.mastery != null) sig.push({w: 1, v: b.mastery, txt: `flashcards ${b.mastery}% known`});
+    const score = sig.length ? Math.round(sig.reduce((a, x) => a + x.w * x.v, 0) / sig.reduce((a, x) => a + x.w, 0)) : null;
+    const lvl = score == null ? "none" : score >= 80 ? "strong" : score >= 55 ? "ok" : "weak";
+    return {t, i, lvl, score, basis: sig.map(x => x.txt), guess: t.conf || "ok", links: liveLinks(t.links), cov: b.cov || 0, tb: tb || null};
+  });
+}
+// the order to work on topics: Shaky, then not checked (the ones you said are Shaky first), then OK, then Strong
+const GUESS = {weak: 0, ok: 1, strong: 2};
+const byNeed = (a, b) => LV_ORDER[a.lvl] - LV_ORDER[b.lvl] || (a.lvl === "none" ? (GUESS[a.guess] ?? 1) - (GUESS[b.guess] ?? 1) : 0) || a.i - b.i;
+function mapOf(ex){
+  const V = verdicts(ex), n = k => V.filter(v => v.lvl === k).length;
+  return {V, total: V.length, checked: V.length - n("none"), weak: n("weak"), none: n("none"), ok: n("ok"), strong: n("strong"),
+    next: V.slice().sort(byNeed).find(v => v.lvl !== "strong") || null,
+    from: ex.scope && ex.scope.guide ? "guide" : ex.scope && ex.scope.at ? "confirmed" : "plan"};
+}
+function mapLine(M){ return M.total ? `${M.checked} of ${M.total} topics checked${M.weak ? ` · ${M.weak} Shaky` : ""}${M.strong ? ` · ${M.strong} Strong` : ""}` : ""; }
+function mapBar(M, cls){ return `<div class="tm-bar${cls ? " " + cls : ""}" role="img" aria-label="${esc(mapLine(M))}">${M.V.map(v => `<i class="l-${v.lvl}" title="${esc(v.t.name + ": " + LV[v.lvl])}"></i>`).join("")}</div>`; }
+// the one thing to do next on a topic
+function nextStep(ex, v){
+  const deck = v.links.find(l => l.k === "deck"), tb = window.SBTEACH && SBTEACH.btn ? SBTEACH.btn(ex, v.t, v.lvl === "strong" ? "Check Again" : v.lvl === "none" ? "Check It" : "Teach It Back") : "";
+  const cards = deck ? `<button type="button" class="link-btn" data-pp="deck" data-deck="${esc(deck.id)}">Review ${esc(deck.title)}</button>` : "";
+  const make = v.links.length ? "" : `<button type="button" class="link-btn" data-pp="gen" aria-label="Make flashcards for ${esc(v.t.name)} from your notes">Make Flashcards</button>`;
+  if (v.lvl === "weak") return [tb, cards, make].filter(Boolean).join("");
+  if (v.lvl === "none") return [tb, make].filter(Boolean).join("");
+  if (v.lvl === "ok") return [tb, cards].filter(Boolean).join("");
+  return tb;
+}
+function topicMapHtml(ex){
+  const M = mapOf(ex); if (!M.total) return "";
+  const from = M.from === "guide" ? "From your study guide." : M.from === "confirmed" ? "The topics you confirmed." : "From your Prep Plan. Add the study guide so nothing on the exam is missing.";
+  const rows = M.V.slice().sort(byNeed).map(v => `<li class="tm-row l-${v.lvl}${M.next && v === M.next ? " is-next" : ""}">
+      <div class="tm-top"><b class="tm-name">${esc(v.t.name)}</b><span class="tm-lvl l-${v.lvl}">${esc(LV[v.lvl])}</span>${M.next && v === M.next ? `<span class="tm-nexttag">Do Next</span>` : ""}</div>
+      <p class="tm-basis mini">${v.basis.length ? "Based on " + esc(v.basis.join(", ")) : `No checks yet${v.guess !== "ok" ? ` · you said ${esc(LV[v.guess])}` : ""}${v.links.length ? "" : " · nothing to study it with yet"}`}</p>
+      <div class="tm-acts">${nextStep(ex, v)}</div></li>`).join("");
+  return `<section class="tm" aria-labelledby="tmH"><div class="tm-head"><h3 class="fsec pp-sec" id="tmH">What's on Your ${esc(ex.title)}</h3><span class="mini tm-sum">${esc(mapLine(M))}</span></div>
+    ${mapBar(M)}
+    <p class="mini tm-from">${esc(from)} <button type="button" class="link-btn" data-pp="scope">${M.from === "plan" ? "Add Study Guide" : "Change What's On It"}</button></p>
+    <ul class="tm-list">${rows}</ul></section>`;
+}
+// topics the student says are on the exam (the study guide, "What's on your exam?"), added to the plan with their material
+function addToPlan(id, names){
+  const ex = state.tasks[id]; if (!ex || !ex.prep) return 0;
+  const ne = clone(ex), have = new Set((ne.prep.topics || []).map(t => EXAMPREP.keyOf(t.name))), mat = materialFor(); let n = 0;
+  names.map(x => EXAMPREP.cleanName(x)).filter(x => x && x.length >= 3).forEach(name => { const k = EXAMPREP.keyOf(name); if (have.has(k)) return; have.add(k); n++;
+    ne.prep.topics.push({id: uid(), name: name.slice(0, 80), conf: "ok", weight: null, done: false, edited: true, links: autoLinksFor(name, ex.courseId || "", mat)}); });
+  if (!n) return 0;
+  if (Array.isArray(ne.planTopics)) ne.planTopics = ne.prep.topics.map(x => ({name: x.name, conf: x.conf}));
+  applyChanges([{kind: "task", id, after: normTask(ne)}], `Added ${n} topic${n === 1 ? "" : "s"} to ${ex.title}`);
+  return n;
+}
 function drawView(){
   const ex = exOf(); if (!ex) { dlg.close(); return; }
   const body = $("#ppBody"), foot = $("#ppFoot"); if (!body) return;
@@ -830,7 +892,7 @@ function drawView(){
       <p class="pp-hero-d">${esc(fmtDate(ex.due))}${ex.time ? ` at ${esc(fmtTime(ex.time))}` : ""}</p>
       <div class="pp-head"><p class="pp-line"><b>${esc(sm.line)}</b></p>
         <div class="pp-segs" role="img" aria-label="${esc(sm.line)}">${segs}</div>
-        ${r.gate ? `<p class="mini pp-ready">Readiness is worked out from ${esc(evTxt)}.</p>` : `<p class="mini pp-ready">Finish a session, review a linked deck or score a quiz, and your readiness shows here.</p>`}</div>
+        ${r.gate ? `<p class="mini pp-ready">Readiness is worked out from ${esc(evTxt)}. ${esc(mapLine(mapOf(ex)))}.</p>` : `<p class="mini pp-ready">Check a topic, finish a session or review a linked deck, and your readiness shows here.</p>`}</div>
     </div>`;
   const notes = [
     sm.moved && !past ? `<p class="pp-note"><b>The exam date changed</b> (${esc(fmtDate(P.examDue))} to ${esc(fmtDate(ex.due))}). <button type="button" class="link-btn" data-pp="catch">Re-Plan to the New Date</button></p>` : "",
@@ -848,18 +910,15 @@ function drawView(){
   // extra practice: the mock exam, the concept map and the formula sheet, together
   const extra = [past || !window.SBMOCK ? "" : SBMOCK.planHtml(ex)].join("");
   const extraBtns = [window.SBEXAMSHEET ? SBEXAMSHEET.btn(ex) : "", window.SBCMAP ? SBCMAP.examBtn(ex) : ""].filter(Boolean).join("");
-  const topicRows = P.topics.map(t => { const b = r.byTopic[t.id] || {cov: 0, pct: 0}, ls = liveLinks(t.links), cf = (CONF3.find(x => x[0] === t.conf) || ["ok", "OK"]);
-    return `<li class="pp-cov"><div class="pp-cov-top"><b>${esc(t.name)}</b><span class="pp-conf c-${esc(cf[0])}">${esc(cf[1])}${t.done ? ", studied" : ""}</span><span class="spacer"></span><span class="mini">${b.cov}% covered${b.mastery != null ? `, cards ${b.mastery}%` : ""}${b.quiz != null ? `, quiz ${b.quiz}%` : ""}</span></div>
-      <div class="pp-bar" role="img" aria-label="${esc(t.name)}: ${b.cov}% of its sessions done"><i style="width:${b.cov}%"></i></div>
-      <div class="pp-links"><span class="pp-links-k">Study with</span>${ls.length ? ls.map(l => `<span class="pp-mchip">${esc(linkIcon(l.k))}: <b>${esc(l.title)}</b></span>`).join("") : `<span class="pp-mnone">Nothing linked yet</span>`}</div>
-      <div class="pp-cov-acts">${window.SBTEACH ? SBTEACH.btn(ex, t) : ""}${ls.length ? "" : `<button type="button" class="link-btn" data-pp="gen" aria-label="Make flashcards for ${esc(t.name)} from your notes">Make Flashcards</button>`}</div></li>`; }).join("");
-  body.innerHTML = `${hero}${notes}
+  const M = mapOf(ex), bare = M.V.filter(v => !ss.some(x => x.topicId === v.t.id) && !v.t.done).length;
+  const notes2 = bare && !past && !P.manual ? `<p class="pp-note"><b>${bare === 1 ? "1 topic has" : bare + " topics have"} no sessions yet.</b> <button type="button" class="link-btn" data-pp="replan">Re-Plan to Fit ${bare === 1 ? "It" : "Them"} In</button></p>` : "";
+  body.innerHTML = `${hero}${notes}${notes2}
+    ${topicMapHtml(ex)}
     ${past ? "" : forecastHtml(ex)}
     <h3 class="fsec pp-sec">Your Sessions</h3><ol class="pp-agenda">${agenda}</ol>
-    ${extra || extraBtns ? `<h3 class="fsec pp-sec">Extra Practice</h3><div class="pp-extra">${extra}${extraBtns ? `<div class="pp-extra-btns">${extraBtns}</div>` : ""}</div>` : ""}
-    <h3 class="fsec pp-sec">Topics</h3><ul class="pp-covs">${topicRows}</ul>`;
+    ${extra || extraBtns ? `<h3 class="fsec pp-sec">Extra Practice</h3><div class="pp-extra">${extra}${extraBtns ? `<div class="pp-extra-btns">${extraBtns}</div>` : ""}</div>` : ""}`;
   // the × in the header closes; the footer holds what changes the plan
-  foot.innerHTML = `${P.manual ? "" : `<button type="button" class="btn" data-pp="edit">Edit Topics</button>`}${sm.missed && !past ? `<button type="button" class="btn" data-pp="catch">Catch Up</button>` : ""}${P.manual ? `<button type="button" class="btn" data-pp="replan">Let Studyboard Plan It</button><button type="button" class="btn primary" data-pp="manual">Add Sessions</button>` : `<button type="button" class="btn primary" data-pp="replan">Re-Plan</button>`}`;
+  foot.innerHTML = `${P.manual ? "" : `<button type="button" class="btn" data-pp="edit">Edit Plan</button>`}${sm.missed && !past ? `<button type="button" class="btn" data-pp="catch">Catch Up</button>` : ""}${P.manual ? `<button type="button" class="btn" data-pp="replan">Let Studyboard Plan It</button><button type="button" class="btn primary" data-pp="manual">Add Sessions</button>` : `<button type="button" class="btn primary" data-pp="replan">Re-Plan</button>`}`;
   const t = $("#ppTitle"); if (t) t.textContent = "Prep Plan";
 }
 /* First, for an exam with no plan yet: Studyboard plans it, or the student makes their own */
@@ -1008,6 +1067,8 @@ async function onClick(e){
   if (a === "replan") { S = Object.assign(stateFor(ex, prepOf(ex)), {replan: true}); autoSeed(ex); draw(); return; }
   if (a === "catch") { catchUp(ex.id); return; }
   if (a === "wrap") { wrapUp(ex.id); return; }
+  if (a === "deck") { if (dlg.open) dlg.close(); ui.tab = "flashcards"; ui.fc = null; ui.deckId = b.dataset.deck; render(); window.scrollTo(0, 0); return; }
+  if (a === "scope") { const id = ex.id; if (window.SBTEACH && SBTEACH.scopeSheet) SBTEACH.scopeSheet(id, () => open(id), !(ex.scope && ex.scope.guide)); return; }
   if (a === "gen") { if (dlg.open) dlg.close(); ui.tab = "flashcards"; ui.fc = null; ui.deckId = null; render(); runAct("fc-ai"); return; }
   if (S.step !== "plan") return;
   readForm();
@@ -1242,6 +1303,6 @@ hook("changed", changes => {
     });
   } catch (e) { console.warn("prep changed", e); }
 });
-window.SBPREP = {open, forecast: forecastOf, todayHtml, formHtml, rowBtn, rowLine, courseHtml, courseExams, matBtn, pct: pctOf, summary: summaryOf, offer, offered, ideaValid, runIdea, catchUp, replanChanges, sessions: sessionsOf, EXAMPREP, _state: () => S, _plan: id => { const ex = state.tasks[id], P = prepOf(ex); return EXAMPREP.plan(inputFor(ex, P, P.topics, ex.due)); }};
+window.SBPREP = {open, forecast: forecastOf, verdicts, byNeed, mapOf, mapLine, mapBar, addToPlan, LV, todayHtml, formHtml, rowBtn, rowLine, courseHtml, courseExams, matBtn, pct: pctOf, summary: summaryOf, offer, offered, ideaValid, runIdea, catchUp, replanChanges, sessions: sessionsOf, EXAMPREP, _state: () => S, _plan: id => { const ex = state.tasks[id], P = prepOf(ex); return EXAMPREP.plan(inputFor(ex, P, P.topics, ex.due)); }};
 })();
 

@@ -24,7 +24,7 @@ const box = async page => { await page.waitForFunction(() => !document.querySele
 const say = async (page, t) => { const b = await box(page); await page.fill(b, t); if (b === "#tbA0") { await page.fill("#tbA1", ""); await page.fill("#tbA2", ""); } };
 const said = async page => page.locator(await box(page)).inputValue();
 const dlgText = page => page.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || "");
-const openTopic = async (page, tid) => { await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400); await page.click(`#ppBody .pp-covs [data-act="tb-open"][data-topic="${tid}"]`); await pass(page); };
+const openTopic = async (page, tid) => { await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400); await page.click(`#ppBody .tm-list [data-act="tb-open"][data-topic="${tid}"]`); await pass(page); };
 // Other AI features may call on load; only count Teach It Back's own calls
 const tbCalls = ctx => ctx.aiCalls.filter(c => /<explanation>/.test(JSON.stringify(c)));
 const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t => t.id === tid).conf;
@@ -38,11 +38,11 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       const {ctx, page} = await mk(browser, W, H, {ai: true});
       ctx.aiReply = REPLY;
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
-      ok(await page.locator('#ppBody .pp-covs [data-act="tb-open"]').count() === 3, "each topic in the Prep Plan has a quiet Teach It Back link");
+      ok(await page.locator('#ppBody .tm-list [data-act="tb-open"]').count() === 3, "each topic in the Prep Plan has a quiet Teach It Back link");
       ok(await page.locator('#ppBody [data-act="tb-open"] .pro-badge').count() === 0, "no PRO badge for Pro");
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "no horizontal scroll in the Prep Plan");
       await page.screenshot({path: path.join(OUT, `prep-${W}.png`)});
-      await page.click('#ppBody .pp-covs [data-act="tb-open"][data-topic="t1"]'); await pass(page);
+      await page.click('#ppBody .tm-list [data-act="tb-open"][data-topic="t1"]'); await pass(page);
       ok(/Teach It Back/.test(await page.locator("#dlg .sheet-head h2").textContent()) && /Kinematics/.test(await dlgText(page)), "the sheet opens on the topic");
       ok(/Deck: Mechanics \(3 cards\)/.test(await dlgText(page)) && /Note: Motion definitions/.test(await dlgText(page)), "it says what the explanation is checked against");
       await say(page, "Kinematics is motion."); await page.click('[data-tb="check"]'); await page.waitForTimeout(200);
@@ -60,16 +60,17 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       const srcs = await page.locator(".tb-src").allTextContents();
       ok(srcs.some(s => /^Card: Final velocity/.test(s)) && srcs.some(s => /^Card: What is a vector/.test(s)) && srcs.some(s => /^Note: Motion definitions/.test(s)), "each point names its source: " + srcs.join(" | "));
       ok(await page.locator(".tb-k.wrong").count() === 1, "a wrong point is marked Wrong");
-      ok(/Suggested confidence\s*Shaky/.test(t) && await page.locator('[data-tb="conf"][data-v="weak"]').count() === 1, "suggests Shaky, with one tap to set it");
+      // the check is evidence: the topic moves on the exam's topic map, and its confidence follows (with Undo)
+      ok(await topicConf(page, "t1") === "weak" && (await F.exam(page)).planTopics.find(x => x.name === "Kinematics").conf === "weak", "the topic is now Shaky (and planTopics follow)");
+      const chk = ((await F.exam(page)).tbChecks || {}).t1;
+      ok(chk && chk.right === 2 && chk.total === 4 && chk.conf === "weak", "the check is kept on the exam");
+      ok(/Kinematics on your Midterm topics\s*Shaky\s*\(was OK\)/.test(await dlgText(page)) && /1 of 3 topics checked/.test(await dlgText(page)), "the result shows the topic's place on the exam's topics");
+      ok(await page.locator('.tb-map [data-tb="next"][data-topic="t2"]').count() === 1, "and the topic to check next (Forces, Shaky by guess, before Waves)");
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "no horizontal scroll in the result");
       await page.screenshot({path: path.join(OUT, `result-${W}.png`)});
-      // set the confidence, with Undo
-      await page.click('[data-tb="conf"]'); await page.waitForTimeout(300);
-      ok(await topicConf(page, "t1") === "weak" && (await F.exam(page)).planTopics.find(x => x.name === "Kinematics").conf === "weak", "the topic is now Shaky (and planTopics follow)");
-      ok(/Matches what you set/.test(await dlgText(page)), "the result says it matches now");
-      ok(/Kinematics marked Shaky/.test(await page.locator("#toastMsg").textContent()), "a toast offers Undo");
+      ok(/Kinematics: Shaky on your Midterm topics/.test(await page.locator("#toastMsg").textContent()), "a toast offers Undo");
       await page.click("#toastUndo"); await page.waitForTimeout(300);
-      ok(await topicConf(page, "t1") === "ok" && await page.locator('[data-tb="conf"]').count() === 1, "Undo puts it back to OK, and the button returns");
+      ok(await topicConf(page, "t1") === "ok" && !((await F.exam(page)).tbChecks || {}).t1, "Undo takes the check off and puts the topic back to OK");
       // draft cards from what was missed
       await page.click('[data-tb="cards"]'); await page.waitForTimeout(500);
       const d1 = await F.deck(page, "d1"), made = d1.cards.filter(c => c.src === "Teach It Back");
@@ -108,7 +109,7 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       ok(await page.locator('#ppBody .pp-sess [data-act="prep-open-mat"][data-id="s1"]').count() === 0 && await page.locator('#ppBody .pp-sess [data-act="prep-open-mat"][data-id="s2"]').count() === 1, "it replaces the material button there; a flashcards session keeps Open Deck");
       ok(await page.evaluate(() => /data-sess="s1"/.test(SBPREP.matBtn(SBPREP.sessions("ex1").find(t => t.id === "s1")))), "the same button wherever the session shows (Today's Plan, Next Up)");
       // opened from a topic link, a check doesn't tick a session that isn't due yet
-      await page.click('#ppBody .pp-covs [data-act="tb-open"][data-topic="t1"]'); await pass(page);
+      await page.click('#ppBody .tm-list [data-act="tb-open"][data-topic="t1"]'); await pass(page);
       await say(page, EXPLAIN); await page.click('[data-tb="check"]'); await page.waitForSelector(".tb-sug", {timeout: 8000});
       ok((await F.store(page)).tasks.find(t => t.id === "s1").status === "todo", "from a topic link, tomorrow's session stays to do");
       await page.keyboard.press("Escape"); await page.waitForTimeout(300);
@@ -179,7 +180,7 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       await tryWith({status: 500, body: {error: {message: "internal"}}}, /busy/, "a server error says the AI is busy");
       ctx.aiReply = Object.assign({}, REPLY, {confidence: "excellent"});
       await page.click('[data-tb="check"]'); await page.waitForSelector(".tb-sug", {timeout: 15000});
-      ok(/Suggested confidence\s*(Shaky|OK)/.test(await dlgText(page)), "an unknown confidence falls back to one worked out from the points");
+      ok(/on your Midterm topics\s*(Shaky|OK)/.test(await dlgText(page)), "an unknown confidence falls back to one worked out from the points");
       ok(page.errs.length === 0, "no console errors (errors): " + page.errs.join(" | "));
       await ctx.close();
     }
@@ -199,13 +200,13 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       ctx.aiReply = REPLY;
       await say(page, EXPLAIN); await page.click('[data-tb="check"]'); await page.waitForSelector(".tb-sug", {timeout: 15000});
       ok(tbCalls(ctx).length === 1, "free: the free check runs the AI once");
-      ok(await page.locator(".tb-more").count() === 1 && /2 Midterm topics not checked yet/.test(await page.locator(".tb-more").textContent()), "free: the result lists the exam's other topics, with Pro to check them");
+      ok(/1 of 3 topics checked/.test(await page.locator(".tb-more").textContent()) && await page.locator('.tb-more [data-tb="next"] .pro-badge').count() === 1, "free: the result shows how much of the exam is checked, with Pro to check the next topic");
       ok(await page.locator('#tbFoot [data-tb="again"] .pro-badge').count() === 1, "free: Try Again carries a PRO badge");
       await page.click('[data-tb="again"]'); await page.waitForTimeout(600);
       ok(/used your free Teach It Back check for this exam/.test(await dlgText(page)) && await page.locator("#tbText, .tb-a").count() === 0, "free: Try Again opens the Pro sheet with the reason");
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
       ok(await page.locator('#ppBody [data-act="tb-open"] .pro-badge').count() === 4, "free: with the exam's free check used, each Teach It Back (3 topics and the teach-back session) shows a PRO badge");
-      await page.click('#ppBody .pp-covs [data-act="tb-open"][data-topic="t1"]'); await page.waitForTimeout(600);
+      await page.click('#ppBody .tm-list [data-act="tb-open"][data-topic="t1"]'); await page.waitForTimeout(600);
       // the Pro sheet comes once a week for the same reason; a second tap that week gets a short note with See Pro
       ok(/used your free Teach It Back check for this exam/.test(await page.evaluate(() => document.body.innerText)) && await page.locator("#tbText, .tb-a").count() === 0, "free: another topic says the free check is used, with Pro");
       ok(tbCalls(ctx).length === 1, "free: no more AI calls");
@@ -229,7 +230,7 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       const {ctx, page} = await mk(browser, 1280, 800, {ai: true, seed});
       ctx.aiReply = REPLY;
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
-      await page.click('#ppBody .pp-covs [data-act="tb-open"][data-topic="t3"]'); await page.waitForTimeout(400);
+      await page.click('#ppBody .tm-list [data-act="tb-open"][data-topic="t3"]'); await page.waitForTimeout(400);
       const sheet = await dlgText(page);
       ok(await page.locator(".tb-scope").count() === 1 && /What's on Your Midterm\?/.test(sheet), "the first time, it asks what's on the exam");
       ok(/Waves Review[\s\S]*studied in the last 2 weeks/.test(sheet) && await page.locator('.tb-scope [data-sc="deck:d3"]').isChecked(), "a deck of the course studied in the last two weeks is listed and ticked");
@@ -284,6 +285,43 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       await page.selectOption('#dlg select[name="courseId"]', ""); await page.fill('#dlg input[name="name"]', "PHYS 101 waves"); await page.waitForTimeout(200);
       ok(await page.locator('#dlg select[name="courseId"]').inputValue() === "", "once the student picks a course themselves, the guess stops");
       ok(page.errs.length === 0, "no console errors (deck course): " + page.errs.join(" | "));
+      await ctx.close();
+    }
+
+    // The topic map on the Prep Plan: every topic, one rating from evidence, in the order to work on them, with the next step
+    {
+      const {ctx, page} = await mk(browser, 1280, 800, {ai: true});
+      ctx.aiReply = REPLY;
+      await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(500);
+      const rows = page.locator(".tm-row");
+      ok(await rows.count() === 3 && /0 of 3 topics checked/.test(await page.locator(".tm-sum").textContent()), "the map lists every topic, and how many are checked");
+      ok(await page.locator(".tm-row.l-none").count() === 3 && /Not checked/.test(await rows.first().textContent()), "with no checks, quiz scores or reviewed cards, a topic is Not checked (not a guess)");
+      ok(/Forces/.test(await rows.first().textContent()) && await page.locator(".tm-row.is-next").count() === 1 && /Forces/.test(await page.locator(".tm-row.is-next").textContent()), "the topic you said is Shaky comes first, marked Do Next");
+      ok(/you said Shaky/.test(await rows.first().textContent()), "your own guess is shown as just that");
+      ok(/nothing to study it with yet/.test(await page.locator(".tm-row", {hasText: "Waves"}).textContent()) && await page.locator('.tm-row', {hasText: "Waves"}).locator('[data-pp="gen"]').count() === 1, "a topic with no material offers to make flashcards");
+      ok(/Add the study guide/.test(await page.locator(".tm-from").textContent()), "it says the list is from the plan, and asks for the study guide");
+      // a check moves the topic
+      await page.click('.tm [data-act="tb-open"][data-topic="t1"]'); await pass(page);
+      await say(page, EXPLAIN); await page.click('[data-tb="check"]'); await page.waitForSelector(".tb-map", {timeout: 8000});
+      await page.click('[data-tb="map"]'); await page.waitForTimeout(600);
+      const k = page.locator(".tm-row", {hasText: "Kinematics"});
+      ok(await k.evaluate(e => e.classList.contains("l-weak")) && /Teach It Back on .* \(2 of 4 points\)/.test(await k.textContent()), "See All Topics opens the map: Kinematics is Shaky, based on the check");
+      ok(/1 of 3 topics checked · 1 Shaky/.test(await page.locator(".tm-sum").textContent()) && /Kinematics/.test(await rows.first().textContent()), "the count follows, and the Shaky topic moves to the top");
+      ok(await k.locator('[data-pp="deck"]').count() === 1, "a Shaky topic with a deck offers to review it");
+      // the study guide adds the topics that are missing
+      await page.click('.tm-from [data-pp="scope"]'); await page.waitForTimeout(400);
+      await page.fill("#tbGuide", "Midterm covers: kinematics, forces and Newton's laws, momentum and impulse, waves.\nKnow: free-body diagrams");
+      await page.waitForTimeout(500);
+      const sug = await page.locator("[data-st]").evaluateAll(es => es.map(e => e.dataset.st));
+      ok(sug.join("|") === "Momentum and impulse|Free-body diagrams", "the guide's topics not in the plan are suggested, not ones it already has: " + sug.join("|"));
+      await page.uncheck('[data-st="Free-body diagrams"]'); await page.click(".tb-scope [data-submit]"); await page.waitForTimeout(800);
+      const names = (await F.exam(page)).prep.topics.map(t => t.name);
+      ok(names.includes("Momentum and impulse") && !names.includes("Free-body diagrams") && names.length === 4, "a ticked one is added to the plan, an unticked one isn't");
+      ok(await page.locator(".tm-row").count() === 4 && /From your study guide/.test(await page.locator(".tm-from").textContent()), "the map now has it, from the study guide");
+      ok(/1 topic has no sessions yet/.test(await dlgText(page)) && await page.locator('#ppBody [data-pp="replan"]').count() >= 1, "and offers to re-plan to fit it in");
+      ok(await F.noHScroll(page) && await F.dlgScroll(page), "no horizontal scroll (map)");
+      await page.screenshot({path: path.join(OUT, "map-1280.png")});
+      ok(page.errs.length === 0, "no console errors (map): " + page.errs.join(" | "));
       await ctx.close();
     }
     console.log(`\nteach-back.e2e: ${n} checks passed`);

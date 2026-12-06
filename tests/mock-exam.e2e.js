@@ -80,8 +80,8 @@ const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Wh
       // it feeds readiness and the forecast
       await page.click("#mkPlan"); await page.waitForSelector(".pp-mock");
       ok(/Last one: 70% \(7 of 10\)/.test(await txt(page, ".pp-mock")) && /Sit Another/.test(await txt(page, ".pp-mock")), "the Prep Plan shows the last mock");
-      const cov = await page.evaluate(() => [...document.querySelectorAll(".pp-cov")].map(li => li.innerText.replace(/\s+/g, " ").trim()));
-      ok(/quiz 100%/.test(cov[0]) && /quiz 50%/.test(cov[1]) && /quiz 67%/.test(cov[2]), "each topic's readiness now counts its mock score: " + cov.map(c => c.slice(0, 70)).join(" | "));
+      const cov = await page.evaluate(() => [...document.querySelectorAll(".tm-row")].map(li => li.innerText.replace(/\s+/g, " ").trim()));
+      ok(cov.some(c => /quiz 100%/.test(c)) && cov.some(c => /quiz 50%/.test(c)) && cov.some(c => /quiz 67%/.test(c)) && /quiz 50%/.test(cov[0]), "each topic on the map is rated from its mock score, the weakest first: " + cov.map(c => c.slice(0, 70)).join(" | "));
       // the free plan: sitting that paper again is free, a new one is Pro
       await page.click('.pp-mock [data-act="mock-open"]'); await page.waitForSelector(".mock-setup");
       ok(/Last mock: 70%/.test(await txt(page, ".mock-last")) && /Sitting your last paper again is free/.test(await txt(page, ".mock-setup")), "a second visit offers the last paper again, free");
