@@ -29,7 +29,7 @@ const txt = (page, q) => page.evaluate(q => { const e = document.querySelector(q
       await page.evaluate(() => SBCOMPTAB.open()); await page.waitForTimeout(400);
       ok(/Solve a Problem From a Photo/.test(await txt(page, ".cpt-solve")) && /2 free/.test(await txt(page, ".cpt-solve")), "the companion's chat offers Solve a Problem From a Photo, with what's free: " + await txt(page, ".cpt-solve"));
       await page.click(".cpt-solve"); await page.waitForSelector(".slv-sheet");
-      ok(/Solve a Problem/.test(await txt(page, ".slv-sheet")) && /Any subject/.test(await txt(page, ".slv-sheet")) && /2 free until/.test(await txt(page, ".slv-free")), "the sheet takes a photo or a typed question, in any subject, and says what's free");
+      ok(/Solve a Problem/.test(await txt(page, ".slv-sheet")) && /Any subject/.test(await txt(page, ".slv-sheet")) && /2 free solved problems left\. More on \w{3}, \w{3} \d{1,2}\./.test(await txt(page, ".slv-free")), "the sheet takes a photo or a typed question, in any subject, and says what's free");
       await page.click("#slvGo"); ok(/Add a photo of the question, or type it/.test(await txt(page, "#slvStatus")), "with nothing given it asks for a photo or the question");
       // a typed biology question
       ctx.aiReply = BIO;

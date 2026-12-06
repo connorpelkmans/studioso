@@ -32,7 +32,7 @@
       lead: "How Today's Plan fits your work into your week.",
       sum: () => safe(() => `${dailyHours()} h a day`, "Study hours and planning")},
     {k: "ai", t: "AI and Tools",
-      lead: "AI helpers, search, the calculator and printing.",
+      lead: "AI helpers, search and the calculator.",
       sum: () => safe(() => `AI ${aiReady() ? "on" : "off"}`, "AI, search and tools")},
     {k: "school", t: "School and Calendar",
       lead: "Bring in your school's deadlines, sync your calendar and study with classmates.",
@@ -41,7 +41,7 @@
       lead: "Reminders, widgets, quick ways to add tasks, and installing the app.",
       sum: () => "Reminders, widgets and quick capture"},
     {k: "data", t: "Data and Backups",
-      lead: "Keep a copy of your work safe, bring work in, and start fresh each term.",
+      lead: "Keep a copy of your work safe, bring work in, print it, and start fresh each term.",
       sum: () => "Backups, import, export and cleanup"},
     {k: "app", t: "Help and About",
       lead: "Getting started, feedback, and the small print.",
@@ -55,10 +55,10 @@
     appearance: [["Style Shop", ["shop"]], ["What You See", ["ess-toggle"]], ["Theme", ["theme-set", "scene-moment"]], ["Companion", ["comp-open", "comp-set"]], ["Motion and Extras", ["anim-toggle", "anim-mode", "haptics", "haptic-try", "sfx", "sfxVol", "alarmVol", "fx-sounds", "daily-quote"]]],
     access: [["Reading", ["text-size", "a11y-contrast"]], ["Language", ["lang-set", "spell-set"]]],
     study: [["Your Time", ["area-open", "dailyIn", "capIn", "avail-open"]], ["Smart Planning", ["acc-toggle", "exm-toggle", "wrap-toggle", "ap-mode", "ap-pro"]], ["Progress", ["g-grades", "wkr-open", "fgs-open", "sbk-open", "snd-settings"]]],
-    ai: [["AI", ["ai-setup", "aivault-open"]], ["Tools", ["sx-settings", "bd-new-course", "calc-open", "pro-pr-open"]]],
+    ai: [["AI", ["ai-setup", "aivault-open"]], ["Tools", ["sx-settings", "bd-new-course", "calc-open"]]],
     school: [["School", ["sem-open", "lms-open", "import-syllabus", "school-open"]], ["Calendar", ["cal-export", "cal-sync"]], ["Study Groups", ["grp-page", "room-notices"]]],
     capture: [["Reminders", ["rm-open", "tz-shift"]], ["Quick Capture and Widgets", ["cap-try", "sbw-open"]], ["Install", ["pwa-install", "install", "desk-version"]]],
-    data: [["Backups", ["cbk-go", "cbk-now", "cbk-stop", "fsb-choose", "fsb-resume", "fsb-stop", "desk-open", "desk-choose", "folder", "backup-now", "storage-protect", "restore"]], ["Import and Export", ["export", "export-json", "export-full", "import", "ia-open", "export-data"]], ["Cleanup", ["new-term", "archive-open", "trash-open"]], ["Start Over", ["clear-all"]]],
+    data: [["Backups", ["cbk-go", "cbk-now", "cbk-stop", "fsb-choose", "fsb-resume", "fsb-stop", "desk-open", "desk-choose", "folder", "backup-now", "storage-protect", "restore"]], ["Import and Export", ["export", "export-json", "export-full", "import", "ia-open", "export-data", "pro-pr-open"]], ["Cleanup", ["new-term", "archive-open", "trash-open"]], ["Start Over", ["clear-all"]]],
     app: [["Getting Started", ["ob-replay", "tour-open", "tips-set", "kbd-help", "invite-friends"]], ["Feedback", ["bug-open", "errrep-toggle"]], ["About", ["legal-about", "legal-privacy", "legal-terms"]]]
   };
   const ORDER = Object.fromEntries(Object.entries(SUBS).map(([c, gs]) => [c, gs.flatMap(g => g[1])]));

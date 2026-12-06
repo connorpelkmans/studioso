@@ -571,11 +571,11 @@ function forecastHtml(ex){
      and unselectable, and the words around them say what they are without giving them away. */
   if (locked) {
     const W = F.weakest && F.weakest.full < 85 ? F.weakest : null;
-    return `<div class="pp-fc pp-fc-lock"><div class="pp-fc-h"><b>Exam Day Forecast</b> ${typeof PRO_BADGE === "string" ? PRO_BADGE : ""}<span class="mini">${esc(when)}</span></div>
+    return `<div class="pp-fc pp-fc-lock"><div class="pp-fc-h"><b>Exam Day Forecast</b> ${freeLeft > 0 && P0.freeLabel ? `<span class="mini free-tag">${esc(P0.freeLabel("forecast", {n: freeLeft}))}</span>` : typeof PRO_BADGE === "string" ? PRO_BADGE : ""}<span class="mini">${esc(when)}</span></div>
     <div class="pp-fc-big" role="img" aria-label="${F.now != null ? `Ready today: ${F.now} percent. ` : ""}Your exam-day forecast comes with Studyboard Pro">${F.now != null ? `<span class="pp-fc-n"><small>Today</small>${F.now}%</span><span class="pp-fc-arrow" aria-hidden="true">→</span>` : ""}<span class="pp-fc-n pp-fc-day"><small>Exam day</small><span class="pro-blur pp-fc-hid">~${day}%</span></span></div>
     <p class="pp-fc-why">Your forecast for ${esc(fmtDate(ex.due))} is ready, worked out from your plan and how you've kept up with it.</p>${W ? `<p class="pp-fc-why">Topic to work on next: <span class="pro-blur pp-fc-hid" aria-hidden="true">${esc(W.name)}</span></p>` : ""}
     ${freeLeft > 0 ? `<p class="pp-fc-why">You get one free forecast a term. Use it on the exam that matters most.</p><span class="pp-fc-btns"><button type="button" class="btn small primary" data-act="pp-fc-free" data-id="${esc(ex.id)}">Use My Free Forecast Here</button><button type="button" class="btn small" data-act="pp-fc-pro">Every Exam With Pro</button></span>`
-      : `<button type="button" class="btn small primary" data-act="pp-fc-pro">See My Forecast</button>`}</div>`;
+      : `<button type="button" class="btn small primary" data-act="pp-fc-free" data-id="${esc(ex.id)}">See My Forecast</button>`}</div>`;
   }
   const why = F.pace != null ? `At your pace: you've done ${F.doneSoFar} of the ${F.dueSoFar} session${F.dueSoFar === 1 ? "" : "s"} so far.`
     : F.rate != null ? "You haven't done a session yet, so this is if you start with today's."
@@ -1184,12 +1184,15 @@ hook("act", (act, el, id) => {
   // free plan: spend this term's free forecast on this exam (it stays open for this exam until the term ends)
   if (act === "pp-fc-free") {
     if (typeof PLAN === "undefined" || !PLAN || !(PLAN.runsLeft("forecast") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("forecast", FC_WHY); return true; }
-    // taken on the server; it stays open for this exam all term (PLAN.runUsedOn)
-    PLAN.takeRun("forecast", id, {quiet: true, why: FC_WHY}).then(ok => {
-      if (!ok) return;
-      toast("Here's your forecast. It stays open for this exam all term.");
-      if (S && dlg.open && dlg.querySelector("#ppBody")) draw(); else scheduleRender();
-    });
+    // asked first: it's the term's only one. Taken on the server; it stays open for this exam all term (PLAN.runUsedOn)
+    const ex = state.tasks[id], nm = ex ? [courseOf(ex.courseId) ? courseLabel(courseOf(ex.courseId)) : "", ex.title].filter(Boolean).join(" ") : "this exam";
+    askBox({title: "Use Your Free Forecast?", text: `The free plan has one Exam Day Forecast a term. Use your free forecast for this term on ${nm}? It stays open for this exam all term.`, yes: "Use It Here", alt: "See Pro", no: "Not Now"})
+      .then(a => a === "alt" ? (PLAN.openSheet(FC_WHY), false) : a === true && PLAN.takeRun("forecast", id, {quiet: true, why: FC_WHY}))
+      .then(ok => {
+        if (!ok) return;
+        toast(`${PLAN.freeLabel("forecast", {as: "used", n: PLAN.runsLeft("forecast")})} This one stays open for ${nm} all term.`, null, {label: "See Pro", fn: () => PLAN.openSheet(FC_WHY)});
+        if (S && dlg.open && dlg.querySelector("#ppBody")) draw(); else scheduleRender();
+      });
     return true;
   }
   switch (act) {

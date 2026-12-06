@@ -539,6 +539,8 @@ function toast(msg, undoFn, extra, opts){
   toastMs = toastLen(msg, undoFn, more.length); toastAt = Date.now();
   if (err || t.contains(document.activeElement)) clearTimeout(toastT); else toastTimer(toastMs);
   toastMeasure();
+  // the companion's bubble gives way to it (98-companion.js)
+  try { document.dispatchEvent(new Event("sb-toast")); } catch (e) {}
 }
 function toastTimer(ms){
   clearTimeout(toastT);

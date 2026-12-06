@@ -149,7 +149,7 @@ function btnHtml(gr){
   try {
     if (!fixable(gr) || (typeof inPreview === "function" && inPreview())) return "";
     const cid = gr.c.id, lk = locked(), n = lk ? left(cid) : Infinity, again = lk && usedToday(cid), gone = lk && n <= 0 && !again;
-    const tag = !lk ? (typeof tagPro === "function" && tagPro() ? ` ${PRO_BADGE}` : "") : gone ? ` ${PRO_BADGE}` : again ? "" : ` <span class="mini fx-free">1 free this month</span>`;
+    const tag = !lk ? (typeof tagPro === "function" && tagPro() ? ` ${PRO_BADGE}` : "") : gone ? ` ${PRO_BADGE}` : again ? "" : ` <span class="mini fx-free free-tag">${esc(plan().freeLabel("fix", {id: cid, n}))}</span>`;
     const sub = gone ? `Your free Fix This Grade for ${esc(courseLabel(gr.c))} this month is used.${finalsSoon() ? " With finals close, Pro" : " Pro"} has it for every course, any time.` : "See where the points went, and get study sessions that fit your week.";
     return `<div class="fx-row" data-fix-cid="${esc(cid)}"${gone ? " data-fix-up" : ""}><button type="button" class="btn small fx-btn" data-act="fix-grade" data-id="${esc(cid)}">${ICON}<span>Fix This Grade</span>${tag}</button><span class="mini fx-sub">${sub}</span></div>`;
   } catch (e) { console.warn("fix-grade", e); return ""; }
@@ -164,9 +164,16 @@ async function open(cid){
   const c = courseOf(cid), m = M(); if (!c || !m) return;
   let free = false;
   if (locked()) {
-    if (!(left(cid) > 0) && !usedToday(cid)) { plan().runsGone("fix", finalsSoon() ? FINALS_REASON : WHY); return; }
-    if (!(await plan().takeRun("fix", cid, {quiet: true, why: finalsSoon() ? FINALS_REASON : WHY}))) return;
-    markToday(cid); free = true;
+    const why = finalsSoon() ? FINALS_REASON : WHY, again = usedToday(cid);
+    if (!(left(cid) > 0) && !again) { plan().runsGone("fix", why); return; }
+    // asked first, so a curious tap doesn't spend the course's month (opened again the same day it's free, so no question then)
+    if (!again) {
+      const a = await askBox({title: "Use Your Free Fix This Grade?", text: `The free plan has one Fix This Grade a month for each course. Use this month's on ${courseLabel(c)}? You can open it again today for free.`, yes: "Fix This Grade", alt: "See Pro", no: "Not Now"});
+      if (a === "alt") { plan().openSheet(why); return; }
+      if (a !== true) return;
+    }
+    if (!(await plan().takeRun("fix", cid, {quiet: true, why}))) return;
+    markToday(cid); free = true; if (!again) plan().freeUsed("fix", cid);
   }
   sheet(cid, {free});
 }

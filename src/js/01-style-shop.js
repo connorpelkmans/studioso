@@ -1585,7 +1585,7 @@ function cpBtn(id){ return cpCanStart(id) ? `<button type="button" class="btn sm
 function cpNote(){
   if (cpIsPro()) return "";
   const a = cpActive(), n = cpLeft();
-  return `<p class="mini cp-note">${a ? "A preview is running." : n ? `Free previews left: <b>${n} of ${CP_MAX}</b>. Try a Pro collection for 5 minutes, once each.` : `You've used all ${CP_MAX} free previews. Go Pro to use any collection.`}</p>`;
+  return `<p class="mini cp-note">${a ? "A preview is running." : n ? `<b>${n} free ${n === 1 ? "preview" : "previews"} left.</b> Try a Pro collection for 5 minutes, once each.` : `You've used all ${CP_MAX} free previews. Go Pro to use any collection.`}</p>`;
 }
 function cpBanner(){
   let el = document.getElementById("cpBanner"); const a = cpActive();

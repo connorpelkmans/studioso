@@ -5,8 +5,7 @@ const assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const F = require("./exam-study-fixture");
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
-// the offers sit in the board's Notices: open the dropdown first (it remembers being open until the board is left)
-const openNotices = page => page.evaluate(() => { const b = document.querySelector('#view [data-act="bn-more"][aria-expanded="false"]'); if (b) b.click(); });
+// the offer card sits above the board's Notices fold, never folded away (Notices can still be opened)
 const card = page => page.evaluate(() => { const c = document.querySelector(".offer-card"); return c ? {kind: c.dataset.offer, text: c.innerText.replace(/\s+/g, " ").trim()} : null; });
 const redraw = page => page.evaluate(() => { window.__sbProStudy.render(); });
 const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStudy.state(); st.settings = Object.assign({}, st.settings, p); window.__sbProStudy.render(); }, patch);
@@ -19,16 +18,25 @@ const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStud
       const {ctx, page} = await F.mk(browser, 390, 844, {free: true, ai: true});
       await page.waitForTimeout(500);
       const c = await card(page);
-      ok(c && c.kind === "ex" && /Midterm in \d+ days\. Try Quiz Me on it: you have 1 free session until \w{3}, \w{3} \d{1,2}\./.test(c.text) && /Quiz Me on/.test(c.text), "free: the exam trial card on Today's Plan: " + (c && c.text));
-      ok(await page.evaluate(() => { const c = document.querySelector(".offer-card"), qa = document.querySelector("#view > .qa-wrap"); return !!c && c.parentElement.id === "view" && c.classList.contains("bn-shut") && !!(c.compareDocumentPosition(qa) & Node.DOCUMENT_POSITION_FOLLOWING) && !c.closest(".focus"); }), "it sits under the Notices dropdown (closed), not inside Today's Plan");
-      await openNotices(page); await page.waitForTimeout(150);
-      ok(await page.evaluate(() => { const c = document.querySelector(".offer-card"); return !!c && !c.classList.contains("bn-shut") && c.offsetHeight > 0; }), "opening Notices shows it");
+      ok(c && c.kind === "ex" && /Midterm in \d+ days\. Try Quiz Me on it\. 1 free Quiz Me session left\. More on \w{3}, \w{3} \d{1,2}\./.test(c.text) && /Quiz Me on/.test(c.text), "free: the exam trial card on Today's Plan: " + (c && c.text));
+      ok(await page.evaluate(() => { const c = document.querySelector(".offer-card"), qa = document.querySelector("#view > .qa-wrap"); return !!c && c.parentElement.id === "view" && !c.classList.contains("bn-shut") && c.offsetHeight > 0 && !!(c.compareDocumentPosition(qa) & Node.DOCUMENT_POSITION_FOLLOWING) && !c.closest(".focus"); }), "it shows above the add bar without opening Notices (never folded away), not inside Today's Plan");
+      ok(await page.evaluate(() => { const c = document.querySelector(".offer-card"), r = c.getBoundingClientRect(); return document.querySelectorAll(".offer-card").length === 1 && r.top < innerHeight; }), "one offer at a time, on the first screen");
       ok(await F.noHScroll(page), "it fits at 390px");
+      // every free count reads one way (PLAN.freeLabel): today is Sun, Oct 4 2026, the fortnight ends Mon, Oct 12, the month Sun, Nov 1
+      const L = await page.evaluate(() => { const P = StudyboardPlan, f = (k, o) => P.freeLabel(k, o).replace(/ /g, " ");
+        return {quiz: f("quiz"), rubric: f("rubric"), print: f("print"), smart: f("smart"), fix: f("fix", {id: "c1"}), short: f("wbpic", {as: "short"}), photo: f("photo", {as: "line", n: 2}), lecture: f("lecture", {as: "line"}),
+          usedRubric: f("rubric", {as: "used", n: 0}), usedPrint: f("print", {as: "used", n: 0}), usedFix: f("fix", {as: "used", n: 0}), usedWb: f("wbpic", {as: "used", n: 1}), none: f("quiz", {as: "line", n: 0})}; });
+      const want = {quiz: "1 free · next one Mon, Oct 12", rubric: "1 free this month, shared by all papers", print: "1 free this term", smart: "1 free", fix: "1 free this month", short: "2 free",
+        photo: "2 free photo notes left. More on Sun, Nov 1.", lecture: "1 free recorded lecture left. More on Mon, Oct 12.", usedRubric: "That was your free Rubric Check. The next one comes Sun, Nov 1.",
+        usedPrint: "That was your free print for this term. The next one comes next term.", usedFix: "That was your free Fix This Grade for this course. The next one comes Sun, Nov 1.",
+        usedWb: "1 free whiteboard picture left this term.", none: "No free Quiz Me sessions left. More on Mon, Oct 12."};
+      for (const k of Object.keys(want)) ok(L[k] === want[k], `the free count reads one way (${k}): ${L[k]}`);
+      ok(!Object.values(L).some(t => /until|for now/.test(t)), "never \"until\" a reset date, never \"for now\"");
       await page.waitForTimeout(300);
       ok(await page.evaluate(() => { const o = window.__sbProStudy.state().settings.offers; return !!(o && o.ex && o.ex.ex1 && o.ex.ex1.d); }), "it's remembered as shown today (in settings, so other devices know)");
       await redraw(page); await page.waitForTimeout(200);
       ok((await card(page) || {}).kind === "ex", "and it stays for the rest of today");
-      await openNotices(page); await page.waitForTimeout(150); await page.click('.offer-card [data-act="offer-go"]'); await page.waitForTimeout(800);
+      await page.click('.offer-card [data-act="offer-go"]'); await page.waitForTimeout(800);
       ok(await page.evaluate(() => { const d = document.querySelector("#sxDlg"); return !!(d && d.open && d.classList.contains("is-ask")); }) && /What do I need to know for Midterm/.test(await page.evaluate(() => document.querySelector("#sxQ").value)), "the button opens Ask Your Course on the exam, to start Quiz Me on the answer");
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); await redraw(page); await page.waitForTimeout(200);
       ok(!(await card(page)), "once used, the card is gone");
@@ -37,7 +45,7 @@ const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStud
       await page.evaluate(async () => { await StudyboardPlan.takeRun("quiz", null, {quiet: true}); }); await redraw(page); await page.waitForTimeout(200);
       const f = await card(page);
       ok(f && f.kind === "fu" && /Pro through the end of term/.test(f.text), "free runs used up: the follow-up card: " + (f && f.text));
-      await openNotices(page); await page.waitForTimeout(150); await page.click('.offer-card [data-act="offer-go"]'); await page.waitForSelector("dialog[open] .plan-sheet");
+      await page.click('.offer-card [data-act="offer-go"]'); await page.waitForSelector("dialog[open] .plan-sheet");
       ok(await page.evaluate(() => { const b = document.querySelector('dialog[open] [data-act="plan-pick"][aria-checked="true"]'); return b ? b.dataset.id : ""; }) === "quarterly", "it opens the Pro sheet with Quarterly picked");
       ok(/Quarterly/.test(await page.textContent("dialog[open] .plan-go")), "and the buy button says Quarterly");
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); await redraw(page); await page.waitForTimeout(200);
@@ -48,7 +56,7 @@ const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStud
     // Not now: dismissed for good
     {
       const {ctx, page} = await F.mk(browser, 1280, 800, {free: true, ai: true});
-      await page.waitForSelector(".offer-card", {state: "attached"}); await openNotices(page); await page.waitForTimeout(150); await page.click('.offer-card [data-act="offer-x"]'); await page.waitForTimeout(300);
+      await page.waitForSelector(".offer-card", {state: "attached"}); await page.click('.offer-card [data-act="offer-x"]'); await page.waitForTimeout(300);
       ok(!(await card(page)), "Not Now dismisses it");
       await ctx.close();
     }
@@ -73,7 +81,7 @@ const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStud
       const {ctx, page} = await F.mk(browser, 390, 844, {free: true, seed: s});
       const c = await card(page);
       ok(c && c.kind === "term" && /New term, fresh start\./.test(c.text) && /Pro for the whole term: \$11\.99 every 3 months \(renews, cancel any time\)\./.test(c.text), "first week of term: the new-term card: " + (c && c.text));
-      await openNotices(page); await page.waitForTimeout(150); await page.click('.offer-card [data-act="offer-go"]'); await page.waitForSelector("dialog[open] .plan-sheet");
+      await page.click('.offer-card [data-act="offer-go"]'); await page.waitForSelector("dialog[open] .plan-sheet");
       ok(await page.evaluate(() => (document.querySelector('dialog[open] [data-act="plan-pick"][aria-checked="true"]') || {dataset: {}}).dataset.id) === "quarterly", "it opens the Pro sheet with Quarterly picked");
       ok(page.errs.length === 0, "no page errors (term): " + page.errs.join(" | "));
       await ctx.close();
