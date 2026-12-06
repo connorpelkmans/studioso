@@ -137,6 +137,13 @@ const SEED = () => ({v: 2, updated: 1, settings: {grades: {prompt: false}},
     const close = await page.evaluate(() => { localStorage.removeItem("studyboard:finalsRow"); localStorage.setItem("studyboard:proShownAt", String(Date.now())); return window.SBMOCK.finalsNote(); });
     ok(!close, "not within 3 days of another Pro sheet");
     await page.close();
+    // a locked feature tapped again in the same week: a short note with See Pro, not the full sheet again
+    page = await open(when(31, 10));
+    const g1 = await page.evaluate(() => { localStorage.removeItem("studyboard:goneAt"); window.__sbPlanObj().runsGone("writing", "Why."); return !!document.querySelector("dialog[open] .plan-sheet"); });
+    ok(g1, "the first locked tap opens the Pro sheet");
+    const g2 = await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); window.__sbPlanObj().runsGone("writing", "Why."); const t = document.querySelector("#toast"); return {sheet: !!document.querySelector("dialog[open] .plan-sheet"), toast: t ? t.innerText : ""}; });
+    ok(!g2.sheet && /Writing Studio is unlimited with Pro/.test(g2.toast) && /See Pro/.test(g2.toast), "a second tap that week shows a short note with See Pro: " + g2.toast.replace(/\s+/g, " "));
+    await page.close();
     page = await open(when(38, 10));
     ok(await page.evaluate(() => { localStorage.removeItem("studyboard:pace"); localStorage.removeItem("studyboard:finalsRow"); localStorage.removeItem("studyboard:proShownAt"); return !window.SBMOCK.finalsNote(); }), "never in exam week (the final 2 days away)");
     await page.close();

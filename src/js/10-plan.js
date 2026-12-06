@@ -545,7 +545,14 @@ window.__sbPlanObj = () => PLAN;
     const used = rule.per === "item" ? `You've used this paper's free ${runWords(kind, 1)} (the free plan has ${runsRule(kind)}).` : rule.each ? `You've used this month's free ${runWords(kind, 1)} for this course (the free plan has ${runsRule(kind)}).` : rule.n === 1 && rule.per === "term" ? `You've used this term's free ${runWords(kind, 1)}.` : rule.n === 1 && rule.per === "month" ? `You've used this month's free ${runWords(kind, 1)}.` : `You've used your ${runsRule(kind)}.`;
     const next = rule.per === "item" || rule.per === "ever" ? "Get" : rule.each ? `The next one for this course comes on ${runsBack(kind)}, or get` : rule.per === "term" ? "The next one comes next term, or get" : `The next one comes on ${runsBack(kind)}, or get`;
     reviewQuiet(3);
-    proSheet(`${used} ${next} ${rule.more || "unlimited " + runWords(kind, 2)} with Pro. ${why || ""}`.trim());
+    const msg = `${used} ${next} ${rule.more || "unlimited " + runWords(kind, 2)} with Pro. ${why || ""}`.trim();
+    // The full Pro sheet once a week per feature: a student who taps the feature again in that week (a new paper, say) gets a short
+    // note with See Pro instead of the same sheet again. Each tap is still answered; only the repeat sheet goes (studyboard:goneAt).
+    let at = {}; try { at = JSON.parse(localStorage.getItem("studyboard:goneAt") || "{}") || {}; } catch (e) { at = {}; }
+    const key = kind + ":" + String(why || "").slice(0, 40);
+    if (at[key] && Date.now() - at[key] < 7 * 864e5) { toast(`${used} ${runName(kind) || "This"} is unlimited with Pro.`, null, {label: "See Pro", fn: () => proSheet(msg)}); return; }
+    at[key] = Date.now(); try { localStorage.setItem("studyboard:goneAt", JSON.stringify(at)); } catch (e) {}
+    proSheet(msg);
   }
   function redeemSheet(){
     if (!sbUser) { toast("Sign in first, then redeem your code."); if (typeof sbAsk === "function") sbAsk(); return; }
