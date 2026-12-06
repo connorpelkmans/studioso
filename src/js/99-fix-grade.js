@@ -317,4 +317,39 @@ css.textContent = `
 document.head.appendChild(css);
 
 window.SBFIX = {btnHtml, open, fixable, data, FIXG, sessionTasks, finalsSoon};
+/* Today's Plan (Heads Up): a course well below its goal (5 points or more under, with at least 15% of the course marked and 20% still
+   to come, so there's something to fix it with) is pointed at Fix This Grade once, the course furthest under first. Only while it can be
+   used: Pro, or this month's free use for that course not spent (never an ad). Not Now hides that course for 21 days
+   (studyboard:ftgHide); a course that opened Fix This Grade this month isn't asked again. */
+const FTG_HIDE = "studyboard:ftgHide";
+function planNote(){
+  const m = M(); if (!m || !plan()) return null;
+  let hide = {}; try { hide = JSON.parse(localStorage.getItem(FTG_HIDE) || "{}") || {}; } catch (e) { hide = {}; }
+  const today = todayISO(), since = addDays(today, -21);
+  const best = coursesArr().map(c => { try { return {c, gr: m.courseGrade(c)}; } catch (e) { return null; } })
+    .filter(o => o && (hide[o.c.id] == null || hide[o.c.id] < since))
+    .filter(o => fixable(o.gr) && o.gr.current <= o.gr.g.goal - 5 && o.gr.wMarked >= 15 && (o.gr.remaining == null || o.gr.remaining >= 20))
+    .sort((a, z) => (z.gr.g.goal - z.gr.current) - (a.gr.g.goal - a.gr.current))[0];
+  if (!best) return null;
+  const c = best.c, gr = best.gr, L = p => m.letterOf(p, gr.g.scale), lbl = c.code || c.name || "This course";
+  const head = `<b>${esc(lbl)} is at ${m.fmtP(gr.current)}${L(gr.current) ? " (" + esc(L(gr.current)) + ")" : ""}, under your goal of ${m.fmtP(gr.g.goal)}.</b>`;
+  const notNow = `<button class="btn small" data-act="ftg-hide" data-id="${esc(c.id)}">Not Now</button>`;
+  // on the free plan with this month's use for the course spent: Pro, once in a while (99-pro-pace.js), never a locked button
+  if (locked() && !(left(c.id) > 0)) {
+    if (window.SBPACE && !SBPACE.take("up:ftg")) return null;
+    return {k: "ftg", main: `${head} You've used this month's free Fix This Grade for it. With Pro, plan as many fixes as you need, for every course.`,
+      acts: `<button class="btn small primary" data-act="ftg-pro" data-id="${esc(c.id)}">See Pro</button>${notNow}`, cid: c.id, up: true};
+  }
+  if (window.SBPACE && !SBPACE.take("ftg")) return null;
+  const free = locked() ? " Your free one for this course this month is ready." : "";
+  return {k: "ftg", main: `${head} Fix This Grade shows where the points went and plans sessions to close the gap.${free}`,
+    acts: `<button class="btn small primary" data-act="fix-grade" data-id="${esc(c.id)}">Fix This Grade</button>${notNow}`, cid: c.id};
+}
+hook("act", (act, el, id) => {
+  if (act === "ftg-pro") { try { plan().openSheet(`Fix This Grade, unlimited: plans for every course, every month, with Studyboard Pro.`); } catch (e) {} return true; }
+  if (act === "ftg-hide") { try { if (window.SBPACE) SBPACE.no(locked() && !(left(id) > 0) ? "up:ftg" : "ftg"); } catch (e) {} try { const o = JSON.parse(localStorage.getItem(FTG_HIDE) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(FTG_HIDE, JSON.stringify(o)); } catch (e) {} scheduleRender(); return true; }
+  if (act === "fix-grade" && id) { try { const o = JSON.parse(localStorage.getItem(FTG_HIDE) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(FTG_HIDE, JSON.stringify(o)); } catch (e) {} }
+  return undefined;
+});
+window.SBFIX.planNote = planNote;
 })();

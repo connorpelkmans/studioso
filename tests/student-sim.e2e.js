@@ -63,7 +63,7 @@ const snapshot = page => page.evaluate(() => {
 /* ---------- one student's term ---------- */
 async function simulate(browser, base, p){
   const R = T.rng("sim:" + p.id), start = p.start;
-  const log = {id: p.id, name: p.name, blurb: p.blurb, plan: p.plan, device: p.device, style: p.prof.style, start, days: [], quickAdds: [], paywalls: [], errors: [], friction: [], tools: [], grades: [], marksEntered: [], warnings: {}, actionsFailed: [], blockedHosts: {}, timing: []};
+  const log = {id: p.id, name: p.name, blurb: p.blurb, plan: p.plan, device: p.device, style: p.prof.style, start, days: [], quickAdds: [], paywalls: [], proSeen: [], proActs: [], timeAsk: {shown: 0, answered: 0, h: 0}, owl: null, errors: [], friction: [], tools: [], grades: [], marksEntered: [], warnings: {}, actionsFailed: [], blockedHosts: {}, timing: []};
   const fr = (d, what, detail) => log.friction.push({d, date: T.addDaysIso(start, d), what, detail: detail || ""});
   const sts = p.items.map(it => ({it, due: it.d, known: it.known === "syl", appId: it.known === "syl" ? "t-" + it.key : null, inApp: it.known === "syl" ? "seeded" : null,
     prog: 0, studied: 0, submitted: null, completeDay: null, lateDays: 0, score: null, returnDay: null, entered: false, markedDone: false, dropped: false, offH: 0, logged: 0, fc: false, prepPlan: false}));
@@ -220,6 +220,18 @@ async function simulate(browser, base, p){
       const now = (await appState(page)).tasks.find(t => t.id === st.appId);
       if (now && now.status === "done") { st.markedDone = true; st.markedDay = d; st.markedFrom = vis ? "plan" : "elsewhere"; }
       else fail(d, "mark done did not stick", st.it.title);
+      // "About how long did it take?": one tap, roughly the real time, by students who'd bother (more than log time themselves)
+      await sleep(500);
+      const asked = await page.locator("#timeAsk:not([hidden])").count().catch(() => 0);
+      if (asked) {
+        log.timeAsk.shown++;
+        const worked = st.it.exam ? 0 : Math.max(0, st.prog - st.logged);
+        if (worked > 0 && R() < 0.35 + 0.5 * p.prof.log) {
+          const opts = [0.25, 0.5, 1, 2, 4], pick = opts.reduce((b, o) => Math.abs(o - worked) < Math.abs(b - worked) ? o : b, opts[0]);
+          const okd = await page.click(`#timeAsk [data-ta="${pick * 60}"]`, {timeout: 2000}).then(() => true, () => false);
+          if (okd) { log.timeAsk.answered++; log.timeAsk.h += pick; st.logged += pick; }
+        } else await page.click('#timeAsk [data-ta="x"]', {timeout: 1500}).catch(() => {});
+      }
     } catch (e) { fail(d, "mark done", e); await clearDialogs(d, "mark done"); }
   }
   async function enterMark(d, st, inSheet){
@@ -572,6 +584,51 @@ async function simulate(browser, base, p){
     for (const c of p.courses) {
       const slipped = sts.find(s => s.it.course === c.code && s.gradeDropSeen === d);
       if (slipped && !ui.fixTried.has(c.code)) { ui.fixTried.add(c.code); await fixGrade(d, c, "mark came back low: " + slipped.it.title); rec.acts.push("fix this grade: " + c.code); }
+    }
+    // 8b. Heads Up rows the fixes added, and every Pro suggestion on screen today (for the pacing report)
+    snap = await snapshot(page);
+    {
+      const pro = await page.evaluate(() => {
+        const out = [];
+        document.querySelectorAll(".plan-notes li").forEach(li => { const k = (li.className.match(/pn-(\w+)/) || [])[1] || "", acts = [...li.querySelectorAll("[data-act]")].map(b => b.dataset.act);
+          if (k === "ftg") out.push(acts.includes("ftg-pro") ? "up:ftg" : "ftg"); if (k === "ws" && acts.includes("ws-open")) out.push("ws"); if (k === "ws" && acts.includes("ws-pro")) out.push("up:ws"); });
+        document.querySelectorAll(".offer-card").forEach(c => out.push("offer:" + (c.dataset.offer || "?")));
+        document.querySelectorAll(".pm-btn, [data-moment]").forEach(b => out.push("moment:" + (b.dataset.kind || b.dataset.moment || "?")));
+        return [...new Set(out)];
+      }).catch(() => []);
+      if (pro.length) log.proSeen.push({d, kinds: pro, urgent: sts.some(x => !x.it.exam && x.appId && x.submitted == null && x.due === d && x.prog < x.it.E)});
+      const row = k => snap.notes.find(n => n.k === k);
+      const press = async (sel, what) => { const okd = await page.click(sel, {timeout: 2500}).then(() => true, () => false); if (!okd) fail(d, what, "button not clickable"); await sleep(400); return okd; };
+      const ftg = row("ftg");
+      if (ftg) {
+        const up = ftg.ids.some(x => /^ftg-pro:/.test(x)), cid = (ftg.ids.find(x => /^(fix-grade|ftg-pro):/.test(x)) || "").split(":")[1];
+        const want = R() < (up ? 0.25 : 0.25 + 0.5 * p.prof.ai);
+        if (want && await press(`.plan-notes [data-act="${up ? "ftg-pro" : "fix-grade"}"][data-id="${cid}"]`, "Heads Up Fix This Grade")) {
+          const ds = await dialogs(page), pw = ds.find(x => x.pro);
+          if (pw) log.paywalls.push({d, date: T.addDaysIso(start, d), context: up ? "Fix This Grade (Heads Up, Pro)" : "Fix This Grade (Heads Up)", reason: pw.reason, head: pw.head});
+          log.proActs.push({d, k: up ? "up:ftg" : "ftg", a: "open", view: ds.map(x => x.head).join(" | ").slice(0, 120)}); rec.acts.push("heads up: fix this grade");
+          if (!up && p.courses.some(c => c.id === cid)) ui.fixTried.add(p.courses.find(c => c.id === cid).code);
+          await clearDialogs(d, "heads up fix grade");
+        } else if (R() < 0.5) { if (await press(`.plan-notes [data-act="ftg-hide"][data-id="${cid}"]`, "Heads Up Fix This Grade Not Now")) log.proActs.push({d, k: up ? "up:ftg" : "ftg", a: "no"}); }
+        else log.proActs.push({d, k: up ? "up:ftg" : "ftg", a: "ignore"});
+      }
+      const wsUp = snap.notes.find(n => n.k === "ws" && n.ids.some(x => /^ws-pro:/.test(x)));
+      if (wsUp) {
+        const id = (wsUp.ids.find(x => /^ws-pro:/.test(x)) || "").split(":")[1];
+        if (R() < 0.3) { if (await press(`.plan-notes [data-act="ws-pro"][data-id="${id}"]`, "Writing Studio Pro")) { const pw = (await dialogs(page)).find(x => x.pro); if (pw) log.paywalls.push({d, date: T.addDaysIso(start, d), context: "Writing Studio (Heads Up, Pro)", reason: pw.reason, head: pw.head}); log.proActs.push({d, k: "up:ws", a: "open"}); await clearDialogs(d, "ws pro"); } }
+        else if (R() < 0.5) { if (await press(`.plan-notes [data-act="ws-free-hide"][data-id="${id}"]`, "Writing Studio Not Now")) log.proActs.push({d, k: "up:ws", a: "no"}); }
+        else log.proActs.push({d, k: "up:ws", a: "ignore"});
+      }
+      const owl = row("owl");
+      if (owl && !log.owl) {
+        const late = (p.prof.openHour || [0, 0])[1] >= 21;
+        const id = (owl.ids.find(x => /^owl-move:/.test(x)) || "").split(":")[1];
+        if (late && R() < 0.75) { if (await press(`.plan-notes [data-act="owl-move"][data-id="${id}"]`, "night owl move")) { log.owl = {d, a: "move", to: Number(id)}; rec.acts.push("moved end of day"); } }
+        else if (await press('.plan-notes [data-act="owl-hide"]', "night owl not now")) log.owl = {d, a: "no"};
+      }
+      // a tidy student deals with "How did it go?" now and then: Skip (reflecting is its own flow)
+      const wrap = row("wrap");
+      if (wrap && R() < p.prof.careful * 0.35) { const id = (wrap.ids.find(x => /^ewr-skip:/.test(x)) || "").split(":")[1]; if (id) await press(`.plan-notes [data-act="ewr-skip"][data-id="${id}"]`, "wrap skip"); }
     }
     snap = await snapshot(page);
     // 9. work: follow the app (Do This Next, then the plan's rows) or the student's own way

@@ -48,11 +48,13 @@
     for (const e of exams()) { if (shownToday(fu[e.id])) return {kind: "fu", ex: e}; if (shownToday(ex[e.id])) return {kind: "ex", ex: e}; }
     const key = termKey(); if (key && shownToday(tm[key])) return {kind: "term", key};
     // 2. follow-up: the free sessions are used up, and an exam that had the trial card is still more than 3 days away
-    if (quizLeft === 0) { const e = exams().find(e => ex[e.id] && fresh(fu[e.id]) && daysTo(e.due) > 3); if (e) return {kind: "fu", ex: e, first: true}; }
+    // a new card waits its turn with the app's other Pro suggestions (99-pro-pace.js): the trial is a free taste, the others sell Pro
+    const paced = (k, r) => !window.SBPACE || SBPACE.take(k) ? r : null;
+    if (quizLeft === 0) { const e = exams().find(e => ex[e.id] && fresh(fu[e.id]) && daysTo(e.due) > 3); if (e) return paced("up:quiz", {kind: "fu", ex: e, first: true}); }
     // 1. exam trial: 3 to 10 days out, with free Quiz Me sessions left
-    if (quizLeft > 0) { const e = exams().find(e => fresh(ex[e.id]) && daysTo(e.due) >= 3 && daysTo(e.due) <= 10); if (e) return {kind: "ex", ex: e, first: true}; }
+    if (quizLeft > 0) { const e = exams().find(e => fresh(ex[e.id]) && daysTo(e.due) >= 3 && daysTo(e.due) <= 10); if (e) return paced("offer:quiz", {kind: "ex", ex: e, first: true}); }
     // 3. new term: its first week
-    if (key && fresh(tm[key]) && termDay() < 7) return {kind: "term", key, first: true};
+    if (key && fresh(tm[key]) && termDay() < 7) return paced("up:term", {kind: "term", key, first: true});
     return null;
   }
   // the term: from the scrapbook's term or the usual start dates (SBPRO.termRange)
@@ -105,6 +107,7 @@
     plan().openSheetPick(kind === "term" ? "Pro for the whole term: Studyboard AI Pro, the Exam Day Forecast, unlimited Quiz Me and more." : "Keep Quiz Me unlimited through your exams with Pro.", "quarterly");
   }
   function dismiss(kind, id){
+    try { if (window.SBPACE) SBPACE.no(kind === "ex" ? "offer:quiz" : kind === "fu" ? "up:quiz" : "up:term"); } catch (e) {}
     const o = S(), rec = Object.assign({}, (o[kind] || {})[id] || {d: todayISO()}, {x: 1});
     save({[kind]: Object.assign({}, o[kind], {[id]: rec})});
     render();

@@ -1207,6 +1207,8 @@
   window.SBGRADES.rulesText = r => rulesText(GRULES.norm(r));
   // a syllabus's breakdown by type, as Grade Settings' category weights (01-syllabus keeps it on the course to offer there)
   window.SBGRADES.catsFrom = catsFrom;
+  // a task's share from its course's category weights (Grade Settings), or null when the course has none or the task's type isn't one
+  window.SBGRADES.catShare = t => { try { const c = t && t.courseId && !t.prepFor ? courseOf(t.courseId) : null; if (!c || !catsOf(c).length) return null; gradeShare(t); const e = EFFW.get(t.id); return e && e.how === "cat" ? e.w : null; } catch (e) { return null; } };
   // excused work (left out of the grade) and work that can't be handed in any more (counted as 0), for other modules
   window.SBGRADES.excused = excused; window.SBGRADES.closed = closed; window.SBGRADES.latePenFor = latePenFor;
   window.SBGRADES.snapCount = ids => ids.filter(id => { const c = state.courses[id]; return c && courseGrade(c).current != null; }).length;

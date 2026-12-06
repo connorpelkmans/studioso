@@ -9484,6 +9484,28 @@ function addWork(n, min, kind, day, at){
   n.history = (n.history || []).concat({at, text: kind === "log" ? `Logged time: ${min}m` : `Focus session: ${min}m`}).slice(-30);
   return n;
 }
+/* "About how long did it take?": work marked done with no time logged gets a small bar with one-tap answers, so the plan learns how
+   long things really take without asking anyone to time themselves. It goes by itself after 12 seconds or with the X, never for exams
+   or study sessions, and not again for the same task. The answer is logged time for today (addWork). */
+const TIME_OPTS = [15, 30, 60, 120, 240];
+function askTimeTaken(id){
+  const t = state.tasks[id];
+  if (!t || t.status !== "done" || MILESTONE(t.type) || t.prepFor || t.xs || t.gt || workEntries(t).length || (Number(t.focusMin) || 0) > 0) return;
+  let bar = document.getElementById("timeAsk");
+  if (!bar) { bar = document.createElement("div"); bar.id = "timeAsk"; bar.setAttribute("role", "group"); document.body.appendChild(bar); }
+  clearTimeout(bar._t);
+  const lbl = m => m < 60 ? `${m}m` : m === 240 ? "4h+" : `${m / 60}h`;
+  bar.setAttribute("aria-label", "How long it took");
+  bar.innerHTML = `<span class="ta-q">About how long did <b>${esc(t.title)}</b> take?</span><span class="ta-opts">${TIME_OPTS.map(m => `<button type="button" class="btn small" data-ta="${m}">${lbl(m)}</button>`).join("")}</span><button type="button" class="ta-x" data-ta="x" aria-label="Not now">\u00D7</button>`;
+  bar.dataset.id = id; bar.hidden = false;
+  bar.onclick = e => {
+    const b = e.target.closest("[data-ta]"); if (!b) return;
+    bar.hidden = true; clearTimeout(bar._t);
+    const m = Number(b.dataset.ta), x = state.tasks[bar.dataset.id]; if (!(m > 0) || !x) return;
+    applyChanges([{kind: "task", id: x.id, after: addWork(clone(x), m, "log")}], `Logged ${lbl(m).replace("+", "")} on ${x.title}`);
+  };
+  bar._t = setTimeout(() => { bar.hidden = true; }, 12000);
+}
 // Minutes per day for one task, newest day first: [{d, min, focus, logged, items}]
 function workByDay(t){
   const by = {};
@@ -15037,14 +15059,23 @@ const weightGuessed = t => hasWeight(t) && ["bs", "cv", "bb", "md", "sg", "gc"].
 const WEIGHT_GUESS_TIP = "Your school site didn't show a weight for this, so Studyboard split the course by points. Check your syllabus and type in the real weight.";
 // The note above a list of marks when some weights are estimates
 const weightGuessNote = list => { const n = list.filter(weightGuessed).length; return n ? `<div class="w-est-note" role="note"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><b>${n === 1 ? "1 weight is an estimate" : n + " weights are estimates"}.</b> Your school site didn't show ${n === 1 ? "a weight for it" : "weights for them"}, so Studyboard split the course by points. Numbers in red may be wrong: check your syllabus and tap an item to type in the real weight.</span></div>` : ""; };
+// Big written work that's worth starting early: an essay, paper, report or project (by type or title), not problem sets or readings
+const BIG_WORK = t => t && (t.type === "Project" || /\b(essay|paper|report|project|thesis|dissertation|portfolio|proposal|research|presentation|capstone|business plan|case study|lit(erature)? review)\b/i.test(t.title || ""));
+// An Exam Prep session (prepFor) whose exam is done, has passed or was deleted: there's nothing left to prepare for, so Today's Plan
+// leaves it out (Exam Prep's Wrap Up tidies the sessions away). The exam's own day still counts: a session can be done that morning.
+const prepOver = (t, today) => { if (!t || !t.prepFor) return false; const ex = state.tasks[t.prepFor]; return !ex || ex.status === "done" || (!!ex.due && ex.due < (today || todayISO())); };
 // An exam's study entry ranks by the exam's weight (rankW), but never shows it as its own: see shownWeight
-const weightOf = t => t.xs && isNum(t.rankW) ? Number(t.rankW) : hasWeight(t) && !(weightGuessed(t) && PTS_W[t.id]) ? Number(t.weight) : t.prepFor && state.tasks[t.prepFor] ? Math.max(typeDef(t).w, weightOf(state.tasks[t.prepFor]) * 0.5) : (PTS_W[t.id] || typeDef(t).w);
+// A share set by category in Grade Settings ("Quizzes 20%" shared by every quiz): the grades page's own number (SBGRADES.catShare,
+// 90-grades.js), so Today's Plan ranks and labels category-weighted work as the Grades page counts it. null when the course has none.
+const catW = t => { if (!t || t.prepFor || t.xs || !t.courseId) return null; try { const v = window.SBGRADES && SBGRADES.catShare ? SBGRADES.catShare(t) : null; return isNum(v) && v > 0 ? Number(v) : null; } catch (e) { return null; } };
+const weightOf = t => t.xs && isNum(t.rankW) ? Number(t.rankW) : catW(t) != null ? catW(t) : hasWeight(t) && !(weightGuessed(t) && PTS_W[t.id]) ? Number(t.weight) : t.prepFor && state.tasks[t.prepFor] ? Math.max(typeDef(t).w, weightOf(state.tasks[t.prepFor]) * 0.5) : (PTS_W[t.id] || typeDef(t).w);
 // The weight to tell the student: one typed in, from the syllabus or the school site, or split from the site's points (est).
 // Never the type defaults above, which only help rank work. A study session says its exam's weight. {w, est, pts} or null.
 function shownWeight(t){
   if (!t) return null;
   const ex = t.xs ? state.tasks[t.xs.id] : t.prepFor ? state.tasks[t.prepFor] : null;
   if (t.xs || t.prepFor) return ex && ex !== t && !ex.prepFor ? shownWeight(ex) : null;
+  const cw = catW(t); if (cw != null) return {w: cw, est: false, cat: true};
   if (hasWeight(t)) return weightGuessed(t) && PTS_W[t.id] ? {w: PTS_W[t.id], est: true} : {w: Number(t.weight), est: weightGuessed(t)};
   return PTS_W[t.id] ? {w: PTS_W[t.id], est: true, pts: true} : null;
 }
@@ -15340,7 +15371,8 @@ function computeFocusNow(){
   // Past-due work from a course whose term is over isn't planned (or counted by Crunch): the term-over card says so instead
   let overF = null; try { overF = typeof SBCLS !== "undefined" && SBCLS && SBCLS.overOf ? SBCLS.overOf(today) : null; } catch(e) { overF = null; }
   const over = [];
-  const open = tasksArr().filter(t => { if (t.status === "done" || !t.due) return false; if (overF && overF(t)) { over.push(t); return false; } return true; }).concat(groupPlanTasks(), examStudyTasks(today));
+  // a study session whose exam is done, past or deleted has nothing left to prepare for (prepOver): it isn't planned
+  const open = tasksArr().filter(t => { if (t.status === "done" || !t.due || prepOver(t, today)) return false; if (overF && overF(t)) { over.push(t); return false; } return true; }).concat(groupPlanTasks(), examStudyTasks(today));
   prereqDue(open, today, dh);
   const info = {};
   const horizon = Math.min(90, Math.max(14, open.reduce((m, t) => Math.max(m, dayDiff(today, t.due)), 0) + 1));
@@ -15403,6 +15435,12 @@ function computeFocusNow(){
     const hl = t.history || [];
     x.stale = !t.xs && t.status === "doing" && hl.length && Date.now() - hl[hl.length - 1].at > 5 * 864e5;
     if (x.stale && on && x.dl <= 14) mul(1.05);
+    // Big written work (an essay, paper or project worth 15% or more, with 3 hours or more left) gets started early instead of crammed:
+    // over its last 3 weeks it rises with the pace it needs (hours left over the days left before the day it's due), so it gets time
+    // from the start, and Do This Next says why ("Start your 30% project: 11 hours left over 8 days")
+    if (!ms && on && !t.xs && !t.prepFor && W >= 15 && x.R >= 3 && x.dl >= 2 && x.dl <= 21 && BIG_WORK(t)) {
+      const pace = x.R / Math.max(1, x.dl - 1); mul(1 + Math.min(0.6, 0.25 + pace * 0.35)); x.bigStart = {W, R: x.R, days: x.dl, p};
+    }
     if (accOf() && x.dl >= 1 && x.dl <= 6 && x.R > 0 && p === 0 && !(Number(t.focusMin) > 0)) { const nz = accOf().startNudge(t); if (nz > 1) { mul(nz); x.nudged = true; } }
     x.score = score * 100;
     x.W = W; x.p = p;
@@ -15558,6 +15596,8 @@ function computeFocusNow(){
     if (t.dueFor) { const d = state.tasks[t.dueFor] || info[t.dueFor] && info[t.dueFor].t; r.push([85, `No due date, but ${d ? d.title : "another task"} needs it first, so aim to finish by ${fmtDate(t.due)}`]); }
     // Only a real weight is said as "% of your grade" ("About" when split from points); the type defaults behind x.W only rank.
     // Big work with no weight says so, so a student isn't led by a number the app made up.
+    if (x.bigStart && x.dl >= 2) { const b = x.bigStart, kind = t.type === "Project" || /project/i.test(t.title || "") ? "project" : /presentation/i.test(t.title || "") ? "presentation" : /report/i.test(t.title || "") ? "report" : /paper/i.test(t.title || "") ? "paper" : "essay";
+      r.push([79, `${b.p > 0 ? "Keep going on" : "Start"} your ${Math.round(b.W)}% ${kind}: ${fmtHM(b.R)} left over ${b.days} days`]); }
     if (sw) r.push([50 + x.W, `${sw.est ? "About " : ""}${Math.round(sw.w * 10) / 10}% of your grade${sw.pts ? " (from its points)" : ""}${t.xs || t.prepFor ? ", the exam this is for" : ""}`]);
     else if (!t.xs && !t.prepFor && t.courseId && x.W >= 10) r.push([48, "No grade weight yet: open the task to add one"]);
     if (x.fullDay) r.push([72, `${dayDiff(today, x.fullDay) === 1 ? "Tomorrow" : parse(x.fullDay).toLocaleDateString(undefined, {weekday: "long"})} is a full day${(B.what[x.fullDay] || [])[0] ? ` (${B.what[x.fullDay][0]})` : ""}, so it helps to get ahead`]);
@@ -15778,7 +15818,7 @@ function ribbonHtml(week, pick, late){
    - Closed work (past due, late work not accepted): it gets no time, and is mentioned until you mark it done or tap Got It. */
 const CLOSED_LS = "studyboard:closedSeen", BUSY_LS = "studyboard:busyHide", GAPHIDE_LS = "studyboard:gapHide";
 const lsObj = k => { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } };
-const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713", ws: "\u270E"})[k] || "i";
+const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713", ws: "\u270E", owl: "\u263E", ftg: "\u2197"})[k] || "i";
 function planNotes(F, inView, crunchMain){
   const rows = [], today = todayISO();
   // Short of time comes first: it changes what to do today
@@ -15804,8 +15844,8 @@ function planNotes(F, inView, crunchMain){
     rows.push({k: "ready", main: `<b>${esc(t.title)}</b> (${gap.x.dl === 0 ? "today" : gap.x.dl === 1 ? "tomorrow" : "in " + gap.x.dl + " days"}): ${r.gap > 0 ? `you feel ${r.self}% ready, but your results say about ${r.measured}%. Testing yourself on what you miss closes the gap fastest.` : `your results say about ${r.measured}%, more than the ${r.self}% you feel. You may be further along than you think.`}`,
       acts: `${hasCards && r.gap > 0 ? `<button class="btn small primary" data-act="fc-study-course" data-course="${esc(t.courseId)}">Test Yourself</button>` : ""}<button class="btn small" data-act="edit-task" data-id="${esc(t.id)}">Open</button><button class="btn small" data-act="gap-hide" data-id="${esc(t.id)}">Got It</button>`});
   }
-  // A mark came in for an exam you haven't reflected on yet
-  (window.SBWRAP && SBWRAP.pending ? SBWRAP.pending() : []).filter(t => inView({t})).slice(0, 2).forEach(t => {
+  // A mark came in for an exam you haven't reflected on yet: asked on 3 days at most (SBWRAP.fresh)
+  (window.SBWRAP && SBWRAP.pending ? SBWRAP.pending() : []).filter(t => inView({t}) && (!SBWRAP.fresh || SBWRAP.fresh(t))).slice(0, 2).forEach(t => {
     const m = SBWRAP.markOf(t);
     rows.push({k: "wrap", main: `<b>How did ${esc(t.title)} go?</b> You got ${m}%. A quick look back helps next time.`,
       acts: `<button class="btn small primary" data-act="ewr-open" data-id="${esc(t.id)}">Reflect</button><button class="btn small" data-act="ewr-skip" data-id="${esc(t.id)}">Skip</button>`});
@@ -15815,11 +15855,40 @@ function planNotes(F, inView, crunchMain){
     rows.push({k: "late", main: `<button class="link-btn" data-act="edit-task" data-id="${esc(t.id)}">${esc(t.title)}</button> is past due, and late work isn't accepted <span class="mini">(due ${esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""})</span>. It isn't in today's plan. Talk to your instructor if you still want to hand it in.`,
       acts: `<button class="btn small" data-act="toggle" data-id="${esc(t.id)}">Mark Done</button><button class="btn small" data-act="closed-ok" data-id="${esc(t.id)}">Got It</button>`}); });
   if (closed.length > 2) rows.push({k: "late", main: `${closed.length - 2} more past due with no late work accepted, on the Task Board.`});
+  // A course well below its goal: Fix This Grade, while it can be used (99-fix-grade.js)
+  { let f = null; try { f = window.SBFIX && SBFIX.planNote ? SBFIX.planNote() : null; } catch (e) { f = null; } if (f) rows.push(f); }
+  // Night owls: opened in the last hour of the study day, or after it ended, on 3 days in two weeks, while the day ends by midnight
+  { const o = owlNote(); if (o) rows.push(o); }
   // Writing Studio: a paper due soon whose saved draft hasn't been checked since it changed; else, on the free plan, this term's free
   // paper offered for an essay coming up (one row at most)
   { const w = window.SBWRITE && SBWRITE.planNote ? SBWRITE.planNote(t => inView({t})) : null; if (w) rows.push(w); }
   return rows;
 }
+// The study day ends at 11 PM until it's changed (Schedule Settings > Study Time), so a student who studies late got plans for only part
+// of their evening. Each open in the day's last hour or after its end (until 5 AM) is noted (studyboard:lateOpens, the evening's date and
+// the minute); on 3 such days in 14, Heads Up offers once to move the end to an hour after their latest open (1:00 to 2:00 AM).
+// Not Now keeps it quiet for 30 days (studyboard:owlAsked); an end already past midnight never asks.
+const OWL_LS = "studyboard:lateOpens", OWL_ASK = "studyboard:owlAsked";
+function owlNote(now){
+  now = now || new Date();
+  let sd; try { sd = studyDay(now); } catch (e) { return null; }
+  if (!sd || sd.end > 1440) return null;
+  const m = now.getHours() * 60 + now.getMinutes(), late = m >= sd.end - 60 || m < 300, day = m < 300 ? addDays(todayISO(), -1) : todayISO(), rel = m < 300 ? m + 1440 : m;
+  let list = []; try { list = JSON.parse(localStorage.getItem(OWL_LS) || "[]") || []; } catch (e) { list = []; }
+  if (late) { const e = list.find(x => x.d === day); if (e) e.m = Math.max(e.m, rel); else list.push({d: day, m: rel}); }
+  const from = addDays(todayISO(), -14); list = list.filter(x => x && x.d >= from);
+  try { localStorage.setItem(OWL_LS, JSON.stringify(list)); } catch (e) {}
+  if (list.length < 3) return null;
+  try { const a = localStorage.getItem(OWL_ASK); if (a && a > addDays(todayISO(), -30)) return null; } catch (e) {}
+  const to = Math.min(1560, Math.max(1500, Math.ceil((Math.max(...list.map(x => x.m)) + 60) / 60) * 60)), lbl = to === 1500 ? "1:00 AM" : "2:00 AM";
+  return {k: "owl", main: `<b>You often study late.</b> Your day ends at ${owlClock(sd.end)}, so plans leave out your evening. Move the end of your day to ${lbl}?`,
+    acts: `<button class="btn small primary" data-act="owl-move" data-id="${to}">Move to ${lbl}</button><button class="btn small" data-act="owl-hide">Not Now</button>`};
+}
+const owlClock = mins => { const h = Math.floor(mins / 60) % 24, mm = mins % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+hook("act", (act, el, id) => {
+  if (act === "owl-move") { const a = availState(), to = Number(id) % 1440; availCommit({blocks: availBlocks(), cfg: Object.assign({}, a.cfg, {dayEnd: to})}, `Your day now ends at ${owlClock(Number(id))}`); try { localStorage.setItem(OWL_ASK, todayISO()); } catch (e) {} return true; }
+  if (act === "owl-hide") { try { localStorage.setItem(OWL_ASK, todayISO()); } catch (e) {} scheduleRender(); toast("OK. You can change it any time in Schedule Settings."); return true; }
+});
 function planNotesHtml(F, inView, crunchMain){
   const rows = planNotes(F, inView, crunchMain); if (!rows.length) return "";
   return `<section class="plan-notes" aria-label="Heads up"><h3 class="pn-h">Heads Up</h3><ul>${rows.map(r => `<li class="pn pn-${r.k}${r.cls ? " " + r.cls : ""}"><span class="pn-ic" aria-hidden="true">${pnIcon(r.k)}</span><span class="pn-main">${r.main}</span>${r.acts ? `<span class="pn-acts">${r.acts}</span>` : ""}</li>`).join("")}</ul></section>`;
@@ -28812,6 +28881,8 @@ function toggleTask(id, el, extra){
   n.order = nextOrder(n.status);
   if (n.status === "done") { celebrate("check", {sound: true}); popDone(el); if (ui.nextShown === id) { nufbAdd("accept", t); ui.nextShown = null; } }
   applyChanges([{kind:"task", id, after:n}], n.status === "done" ? `Completed ${t.title}` : `Moved ${t.title} back to To Do`, n.status === "done" ? extra : undefined, n.status === "done" ? {done: true} : undefined);
+  if (n.status === "done") { try { if (!extra) setTimeout(() => askTimeTaken(id), 400); } catch (e) {} }
+  else { const b = document.getElementById("timeAsk"); if (b && b.dataset.id === id) b.hidden = true; }
   if (n.status === "done") { const cleared = todayCleared(); sbHaptic(cleared ? "success" : "tap"); if (cleared) fire("good-moment", "plan"); }
 }
 // "Did you take X?" → Move Date: a small picker (tomorrow, the course's next class, or any date) instead of the whole edit sheet
@@ -49604,6 +49675,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   window.SBGRADES.rulesText = r => rulesText(GRULES.norm(r));
   // a syllabus's breakdown by type, as Grade Settings' category weights (01-syllabus keeps it on the course to offer there)
   window.SBGRADES.catsFrom = catsFrom;
+  // a task's share from its course's category weights (Grade Settings), or null when the course has none or the task's type isn't one
+  window.SBGRADES.catShare = t => { try { const c = t && t.courseId && !t.prepFor ? courseOf(t.courseId) : null; if (!c || !catsOf(c).length) return null; gradeShare(t); const e = EFFW.get(t.id); return e && e.how === "cat" ? e.w : null; } catch (e) { return null; } };
   // excused work (left out of the grade) and work that can't be handed in any more (counted as 0), for other modules
   window.SBGRADES.excused = excused; window.SBGRADES.closed = closed; window.SBGRADES.latePenFor = latePenFor;
   window.SBGRADES.snapCount = ids => ids.filter(id => { const c = state.courses[id]; return c && courseGrade(c).current != null; }).length;
@@ -99118,13 +99191,21 @@ function pending(){
   return Object.values(state.tasks || {}).filter(t => isExam(t) && !t.wrap && !skip[t.id] && markOf(t) != null && (t.due || "") >= from && (t.status === "done" || (t.due || "") <= todayISO()))
     .sort((a, b) => (b.due || "").localeCompare(a.due || ""));
 }
+// Heads Up asks once a mark is in, for 3 days from the first day it asked (studyboard:wrapSeen, exam id -> that day); after that
+// the question stays in the exam's details, not on Today's Plan, so old "How did it go?" rows don't pile up.
+const SEEN_LS = "studyboard:wrapSeen", ASK_DAYS = 3;
+function fresh(t){
+  const seen = lsGet(SEEN_LS, {}), today = todayISO();
+  if (!seen[t.id]) { seen[t.id] = today; Object.keys(seen).forEach(k => { if (seen[k] < addDays(today, -60)) delete seen[k]; }); lsSet(SEEN_LS, seen); }
+  return seen[t.id] > addDays(today, -ASK_DAYS);
+}
 const skip = id => { const k = lsGet(SKIP_LS, {}); k[id] = Date.now(); lsSet(SKIP_LS, k); };
 hook("act", (act, el, id) => {
   if (act === "ewr-open") { if (dlg.open) dlg.close(); setTimeout(() => open(id), 30); return true; }
   if (act === "xr-decks") { if (dlg.open) dlg.close(); setTimeout(() => decksSheet(id), 30); return true; }
   if (act === "ewr-skip") { skip(id); scheduleRender(); toast("Skipped. You can still reflect from the exam's details."); return true; }
 });
-window.SBWRAP = {open, should, viewHtml, lastWrap, patternsOf, readOf, tipOf, pending, markOf, METHODS};
+window.SBWRAP = {open, should, viewHtml, lastWrap, patternsOf, readOf, tipOf, pending, fresh, markOf, METHODS};
 })();
 /* ===== module: 97-notecards.js ===== */
 /* Notes to Flashcards (see the comment above the UI code below). The pure engine is between NOTECARDS-START and NOTECARDS-END and is unit-tested in tests/notecards.test.js. */
@@ -110940,11 +111021,13 @@ const HM = (() => {
     for (const e of exams()) { if (shownToday(fu[e.id])) return {kind: "fu", ex: e}; if (shownToday(ex[e.id])) return {kind: "ex", ex: e}; }
     const key = termKey(); if (key && shownToday(tm[key])) return {kind: "term", key};
     // 2. follow-up: the free sessions are used up, and an exam that had the trial card is still more than 3 days away
-    if (quizLeft === 0) { const e = exams().find(e => ex[e.id] && fresh(fu[e.id]) && daysTo(e.due) > 3); if (e) return {kind: "fu", ex: e, first: true}; }
+    // a new card waits its turn with the app's other Pro suggestions (99-pro-pace.js): the trial is a free taste, the others sell Pro
+    const paced = (k, r) => !window.SBPACE || SBPACE.take(k) ? r : null;
+    if (quizLeft === 0) { const e = exams().find(e => ex[e.id] && fresh(fu[e.id]) && daysTo(e.due) > 3); if (e) return paced("up:quiz", {kind: "fu", ex: e, first: true}); }
     // 1. exam trial: 3 to 10 days out, with free Quiz Me sessions left
-    if (quizLeft > 0) { const e = exams().find(e => fresh(ex[e.id]) && daysTo(e.due) >= 3 && daysTo(e.due) <= 10); if (e) return {kind: "ex", ex: e, first: true}; }
+    if (quizLeft > 0) { const e = exams().find(e => fresh(ex[e.id]) && daysTo(e.due) >= 3 && daysTo(e.due) <= 10); if (e) return paced("offer:quiz", {kind: "ex", ex: e, first: true}); }
     // 3. new term: its first week
-    if (key && fresh(tm[key]) && termDay() < 7) return {kind: "term", key, first: true};
+    if (key && fresh(tm[key]) && termDay() < 7) return paced("up:term", {kind: "term", key, first: true});
     return null;
   }
   // the term: from the scrapbook's term or the usual start dates (SBPRO.termRange)
@@ -110997,6 +111080,7 @@ const HM = (() => {
     plan().openSheetPick(kind === "term" ? "Pro for the whole term: Studyboard AI Pro, the Exam Day Forecast, unlimited Quiz Me and more." : "Keep Quiz Me unlimited through your exams with Pro.", "quarterly");
   }
   function dismiss(kind, id){
+    try { if (window.SBPACE) SBPACE.no(kind === "ex" ? "offer:quiz" : kind === "fu" ? "up:quiz" : "up:term"); } catch (e) {}
     const o = S(), rec = Object.assign({}, (o[kind] || {})[id] || {d: todayISO()}, {x: 1});
     save({[kind]: Object.assign({}, o[kind], {[id]: rec})});
     render();
@@ -124815,6 +124899,41 @@ css.textContent = `
 document.head.appendChild(css);
 
 window.SBFIX = {btnHtml, open, fixable, data, FIXG, sessionTasks, finalsSoon};
+/* Today's Plan (Heads Up): a course well below its goal (5 points or more under, with at least 15% of the course marked and 20% still
+   to come, so there's something to fix it with) is pointed at Fix This Grade once, the course furthest under first. Only while it can be
+   used: Pro, or this month's free use for that course not spent (never an ad). Not Now hides that course for 21 days
+   (studyboard:ftgHide); a course that opened Fix This Grade this month isn't asked again. */
+const FTG_HIDE = "studyboard:ftgHide";
+function planNote(){
+  const m = M(); if (!m || !plan()) return null;
+  let hide = {}; try { hide = JSON.parse(localStorage.getItem(FTG_HIDE) || "{}") || {}; } catch (e) { hide = {}; }
+  const today = todayISO(), since = addDays(today, -21);
+  const best = coursesArr().map(c => { try { return {c, gr: m.courseGrade(c)}; } catch (e) { return null; } })
+    .filter(o => o && (hide[o.c.id] == null || hide[o.c.id] < since))
+    .filter(o => fixable(o.gr) && o.gr.current <= o.gr.g.goal - 5 && o.gr.wMarked >= 15 && (o.gr.remaining == null || o.gr.remaining >= 20))
+    .sort((a, z) => (z.gr.g.goal - z.gr.current) - (a.gr.g.goal - a.gr.current))[0];
+  if (!best) return null;
+  const c = best.c, gr = best.gr, L = p => m.letterOf(p, gr.g.scale), lbl = c.code || c.name || "This course";
+  const head = `<b>${esc(lbl)} is at ${m.fmtP(gr.current)}${L(gr.current) ? " (" + esc(L(gr.current)) + ")" : ""}, under your goal of ${m.fmtP(gr.g.goal)}.</b>`;
+  const notNow = `<button class="btn small" data-act="ftg-hide" data-id="${esc(c.id)}">Not Now</button>`;
+  // on the free plan with this month's use for the course spent: Pro, once in a while (99-pro-pace.js), never a locked button
+  if (locked() && !(left(c.id) > 0)) {
+    if (window.SBPACE && !SBPACE.take("up:ftg")) return null;
+    return {k: "ftg", main: `${head} You've used this month's free Fix This Grade for it. With Pro, plan as many fixes as you need, for every course.`,
+      acts: `<button class="btn small primary" data-act="ftg-pro" data-id="${esc(c.id)}">See Pro</button>${notNow}`, cid: c.id, up: true};
+  }
+  if (window.SBPACE && !SBPACE.take("ftg")) return null;
+  const free = locked() ? " Your free one for this course this month is ready." : "";
+  return {k: "ftg", main: `${head} Fix This Grade shows where the points went and plans sessions to close the gap.${free}`,
+    acts: `<button class="btn small primary" data-act="fix-grade" data-id="${esc(c.id)}">Fix This Grade</button>${notNow}`, cid: c.id};
+}
+hook("act", (act, el, id) => {
+  if (act === "ftg-pro") { try { plan().openSheet(`Fix This Grade, unlimited: plans for every course, every month, with Studyboard Pro.`); } catch (e) {} return true; }
+  if (act === "ftg-hide") { try { if (window.SBPACE) SBPACE.no(locked() && !(left(id) > 0) ? "up:ftg" : "ftg"); } catch (e) {} try { const o = JSON.parse(localStorage.getItem(FTG_HIDE) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(FTG_HIDE, JSON.stringify(o)); } catch (e) {} scheduleRender(); return true; }
+  if (act === "fix-grade" && id) { try { const o = JSON.parse(localStorage.getItem(FTG_HIDE) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(FTG_HIDE, JSON.stringify(o)); } catch (e) {} }
+  return undefined;
+});
+window.SBFIX.planNote = planNote;
 })();
 /* ===== module: 99-teach-back.js ===== */
 /* Teach It Back (Pro, needs AI): on an Exam Prep topic, the student explains it in their own words (typed, or spoken where the browser
@@ -125985,6 +126104,49 @@ css.textContent = `.pmo-card{border-left:4px solid var(--c,var(--accent))}
 .dtl-act:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .dtl-c:has(> .dtl-act){min-width:132px}.dtl-c.past:has(.dtl-act){opacity:1}.dtl-c.past:has(.dtl-act) > :not(.dtl-act){opacity:.5}`;
 document.head.appendChild(css);
+})();
+/* ===== module: 99-pro-pace.js ===== */
+/* Pacing for Pro suggestions the app makes by itself (not ones the student taps into), so the free plan meets Pro often enough to
+   matter and never so often that it nags. The evidence it follows (sources in docs/pro-pacing.md):
+   - Apps that convert well show every user at least one paywall, and users typically see one about twice before buying (Superwall,
+     top 25 apps); a free taste of the feature first converts better than a lock (Koch & Benlian 2017; Zhang & Duan 2025).
+   - Annoyance builds up over months and short tests miss it (Pandora's 21-month ad-load experiment; Google's "Focusing on the
+     Long-term"); a well-run app caps its paywall at about once a week (FitnessAI, via Superwall).
+   So, for suggestions shown without being asked for (Heads Up rows, the Notices offer card, Pro after a free use is spent):
+   - At most 1 a day and 3 in any 7 days, counted by kind and day (one row seen on several opens that day counts once).
+   - A Not Now quiets that kind for 14 days and every kind for 3 days.
+   - Pro itself (an upsell, after the free use is spent: "up:" kinds) at most once a week, and each feature's at most once in 60 days.
+   - What's already showing today keeps showing today, so a row doesn't blink away between opens.
+   Free tastes come first (they're the better first contact); the Pro moments' small in-row buttons aren't counted here (they have
+   their own limit of 7 days each, 99-pro-moments.js), and nothing the student opens themselves is ever held back.
+   Kept on the device (studyboard:pace); SBPACE.log() lists what was shown, for tests and the semester simulation. */
+(() => {
+  const LS = "studyboard:pace", DAY_MAX = 1, WEEK_MAX = 3, UP_WEEK = 1, UP_GAP = 60, NO_ONE = 14, NO_ALL = 3;
+  const read = () => { try { const o = JSON.parse(localStorage.getItem(LS) || "{}") || {}; return {seen: Array.isArray(o.seen) ? o.seen : [], no: o.no && typeof o.no === "object" ? o.no : {}}; } catch (e) { return {seen: [], no: {}}; } };
+  const write = o => { try { localStorage.setItem(LS, JSON.stringify(o)); } catch (e) {} };
+  const up = k => /^up:/.test(k);
+  function ok(kind){
+    const o = read(), today = todayISO(), wk = addDays(today, -6);
+    if (o.seen.some(x => x.d === today && x.k === kind)) return true;
+    const noK = o.no[kind]; if (noK && noK > addDays(today, -NO_ONE)) return false;
+    if (Object.values(o.no).some(d => d > addDays(today, -NO_ALL))) return false;
+    const week = o.seen.filter(x => x.d >= wk);
+    if (o.seen.filter(x => x.d === today).length >= DAY_MAX) return false;
+    if (week.length >= WEEK_MAX) return false;
+    if (up(kind)) {
+      if (week.filter(x => up(x.k)).length >= UP_WEEK) return false;
+      if (o.seen.some(x => x.k === kind && x.d > addDays(today, -UP_GAP))) return false;
+    }
+    return true;
+  }
+  function seen(kind){
+    const o = read(), today = todayISO(); if (o.seen.some(x => x.d === today && x.k === kind)) return;
+    o.seen.push({d: today, k: kind}); o.seen = o.seen.filter(x => x.d >= addDays(today, -120)); write(o);
+  }
+  // ask and record in one step: true when it may show (and it now counts as shown today)
+  const take = kind => { if (!ok(kind)) return false; seen(kind); return true; };
+  function no(kind){ const o = read(); o.no[kind] = todayISO(); write(o); }
+  window.SBPACE = {ok, seen, take, no, log: () => read(), LIMITS: {DAY_MAX, WEEK_MAX, UP_WEEK, UP_GAP, NO_ONE, NO_ALL}};
 })();
 /*LIVEDOC-START*/
 /* A Google Doc or a Word file linked to a paper in Writing Studio: its text, and Writing Studio's fixes made in the document itself.
@@ -128965,14 +129127,31 @@ const NOT_ESSAY = /\b(past|practice|exam|question|mock|sample|specimen)\s+papers
 const isEssay = t => !!t && !t.prepFor && !t.breakdownOf && t.type !== "Lab" && ESSAY.test(String(t.title || "")) && !NOT_ESSAY.test(String(t.title || ""));
 const FREE_HIDE = "studyboard:wsFreeHide";
 function freeNote(inView){
-  if (!window.SBPRO || !SBPRO.locked() || inPreview() || !(freeLeft() > 0)) return null;
+  if (!window.SBPRO || !SBPRO.locked() || inPreview()) return null;
+  if (!(freeLeft() > 0)) return upNote(inView);
   const today = todayISO(), hid = (() => { try { return JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; } catch (e) { return {}; } })();
-  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 2 && dayDiff(today, x.due) <= 21 && eligible(x) && isEssay(x) && !hid[x.id] && (!inView || inView(x)))
-    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))[0];
-  if (!t) return null;
-  const n = dayDiff(today, t.due), c = courseOf(t.courseId);
-  return {k: "ws", main: `<b>${esc(t.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is due in ${n} days. Your free Writing Studio paper this term is unused: sources, quotes, an outline and a citation check, all in one place.`,
+  // the paper worth the most of the grade among those due in the next 5 weeks (the sooner one on a tie); offered once it's due within
+  // 3 weeks, so the term's one free paper isn't spent on a 2% response when a 30% essay comes later
+  const share = x => { try { const v = window.SBGRADES && SBGRADES.catShare ? SBGRADES.catShare(x) : null; if (v > 0) return v; } catch (e) {} return isNum(x.weight) && Number(x.weight) > 0 ? Number(x.weight) : 0; };
+  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 2 && dayDiff(today, x.due) <= 35 && eligible(x) && isEssay(x) && !hid[x.id] && (!inView || inView(x)))
+    .sort((a, b) => share(b) - share(a) || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))[0];
+  if (!t || dayDiff(today, t.due) > 21) return null;
+  if (window.SBPACE && !SBPACE.take("ws")) return null;
+  const n = dayDiff(today, t.due), c = courseOf(t.courseId), w = share(t);
+  return {k: "ws", main: `<b>${esc(t.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is due in ${n} days${w ? `, worth ${Math.round(w * 10) / 10}% of your grade` : ""}. Your free Writing Studio paper this term is unused: sources, quotes, an outline and a citation check, all in one place.`,
     acts: `<button class="btn small primary" data-act="ws-open" data-id="${esc(t.id)}">Use It on This Paper</button><button class="btn small" data-act="ws-free-hide" data-id="${esc(t.id)}">Not Now</button>`};
+}
+
+// The free paper is spent and a big one (15% or more) is due in 3 to 14 days: Pro, at most once in a while (99-pro-pace.js)
+function upNote(inView){
+  const today = todayISO(), hid = (() => { try { return JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; } catch (e) { return {}; } })();
+  const share = x => { try { const v = window.SBGRADES && SBGRADES.catShare ? SBGRADES.catShare(x) : null; if (v > 0) return v; } catch (e) {} return isNum(x.weight) && Number(x.weight) > 0 ? Number(x.weight) : 0; };
+  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 3 && dayDiff(today, x.due) <= 14 && eligible(x) && isEssay(x) && share(x) >= 15 && !hid[x.id] && lockedFor(x.id) && (!inView || inView(x)))
+    .sort((a, b) => share(b) - share(a))[0];
+  if (!t || (window.SBPACE && !SBPACE.take("up:ws"))) return null;
+  const c = courseOf(t.courseId);
+  return {k: "ws", main: `<b>${esc(t.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is worth ${Math.round(share(t) * 10) / 10}% of your grade. You've used this term's free Writing Studio paper; with Pro it works on every paper: sources, quotes, an outline and a citation check.`,
+    acts: `<button class="btn small primary" data-act="ws-pro" data-id="${esc(t.id)}">See Pro</button><button class="btn small" data-act="ws-free-hide" data-id="${esc(t.id)}">Not Now</button>`, up: true};
 }
 
 /* ---------- Wiring ---------- */
@@ -129296,7 +129475,8 @@ hook("changed", changes => {
 });
 hook("act", (act, el, id) => {
   if (act === "ws-lib" || act === "ws-zot") { if (dlg.open) dlg.close(); openHub(act === "ws-zot" ? "zotero" : "library"); return true; }
-  if (act === "ws-free-hide") { try { const o = JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(FREE_HIDE, JSON.stringify(o)); } catch (e) {} scheduleRender(); return true; }
+  if (act === "ws-pro") { try { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("The Writing Studio on every paper, with Studyboard Pro."); } catch (e) {} return true; }
+  if (act === "ws-free-hide") { try { if (window.SBPACE) SBPACE.no(freeLeft() > 0 ? "ws" : "up:ws"); } catch (e) {} try { const o = JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(FREE_HIDE, JSON.stringify(o)); } catch (e) {} scheduleRender(); return true; }
   if (act !== "ws-open") return false;
   const to = el && el.dataset ? el.dataset.wsTo : "";
   // offering this term's free paper: the sheet underneath stays open, so Not Now leaves the student where they were

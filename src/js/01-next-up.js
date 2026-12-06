@@ -166,6 +166,28 @@ function addWork(n, min, kind, day, at){
   n.history = (n.history || []).concat({at, text: kind === "log" ? `Logged time: ${min}m` : `Focus session: ${min}m`}).slice(-30);
   return n;
 }
+/* "About how long did it take?": work marked done with no time logged gets a small bar with one-tap answers, so the plan learns how
+   long things really take without asking anyone to time themselves. It goes by itself after 12 seconds or with the X, never for exams
+   or study sessions, and not again for the same task. The answer is logged time for today (addWork). */
+const TIME_OPTS = [15, 30, 60, 120, 240];
+function askTimeTaken(id){
+  const t = state.tasks[id];
+  if (!t || t.status !== "done" || MILESTONE(t.type) || t.prepFor || t.xs || t.gt || workEntries(t).length || (Number(t.focusMin) || 0) > 0) return;
+  let bar = document.getElementById("timeAsk");
+  if (!bar) { bar = document.createElement("div"); bar.id = "timeAsk"; bar.setAttribute("role", "group"); document.body.appendChild(bar); }
+  clearTimeout(bar._t);
+  const lbl = m => m < 60 ? `${m}m` : m === 240 ? "4h+" : `${m / 60}h`;
+  bar.setAttribute("aria-label", "How long it took");
+  bar.innerHTML = `<span class="ta-q">About how long did <b>${esc(t.title)}</b> take?</span><span class="ta-opts">${TIME_OPTS.map(m => `<button type="button" class="btn small" data-ta="${m}">${lbl(m)}</button>`).join("")}</span><button type="button" class="ta-x" data-ta="x" aria-label="Not now">\u00D7</button>`;
+  bar.dataset.id = id; bar.hidden = false;
+  bar.onclick = e => {
+    const b = e.target.closest("[data-ta]"); if (!b) return;
+    bar.hidden = true; clearTimeout(bar._t);
+    const m = Number(b.dataset.ta), x = state.tasks[bar.dataset.id]; if (!(m > 0) || !x) return;
+    applyChanges([{kind: "task", id: x.id, after: addWork(clone(x), m, "log")}], `Logged ${lbl(m).replace("+", "")} on ${x.title}`);
+  };
+  bar._t = setTimeout(() => { bar.hidden = true; }, 12000);
+}
 // Minutes per day for one task, newest day first: [{d, min, focus, logged, items}]
 function workByDay(t){
   const by = {};

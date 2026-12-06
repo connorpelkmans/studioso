@@ -152,14 +152,23 @@ const weightGuessed = t => hasWeight(t) && ["bs", "cv", "bb", "md", "sg", "gc"].
 const WEIGHT_GUESS_TIP = "Your school site didn't show a weight for this, so Studyboard split the course by points. Check your syllabus and type in the real weight.";
 // The note above a list of marks when some weights are estimates
 const weightGuessNote = list => { const n = list.filter(weightGuessed).length; return n ? `<div class="w-est-note" role="note"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><b>${n === 1 ? "1 weight is an estimate" : n + " weights are estimates"}.</b> Your school site didn't show ${n === 1 ? "a weight for it" : "weights for them"}, so Studyboard split the course by points. Numbers in red may be wrong: check your syllabus and tap an item to type in the real weight.</span></div>` : ""; };
+// Big written work that's worth starting early: an essay, paper, report or project (by type or title), not problem sets or readings
+const BIG_WORK = t => t && (t.type === "Project" || /\b(essay|paper|report|project|thesis|dissertation|portfolio|proposal|research|presentation|capstone|business plan|case study|lit(erature)? review)\b/i.test(t.title || ""));
+// An Exam Prep session (prepFor) whose exam is done, has passed or was deleted: there's nothing left to prepare for, so Today's Plan
+// leaves it out (Exam Prep's Wrap Up tidies the sessions away). The exam's own day still counts: a session can be done that morning.
+const prepOver = (t, today) => { if (!t || !t.prepFor) return false; const ex = state.tasks[t.prepFor]; return !ex || ex.status === "done" || (!!ex.due && ex.due < (today || todayISO())); };
 // An exam's study entry ranks by the exam's weight (rankW), but never shows it as its own: see shownWeight
-const weightOf = t => t.xs && isNum(t.rankW) ? Number(t.rankW) : hasWeight(t) && !(weightGuessed(t) && PTS_W[t.id]) ? Number(t.weight) : t.prepFor && state.tasks[t.prepFor] ? Math.max(typeDef(t).w, weightOf(state.tasks[t.prepFor]) * 0.5) : (PTS_W[t.id] || typeDef(t).w);
+// A share set by category in Grade Settings ("Quizzes 20%" shared by every quiz): the grades page's own number (SBGRADES.catShare,
+// 90-grades.js), so Today's Plan ranks and labels category-weighted work as the Grades page counts it. null when the course has none.
+const catW = t => { if (!t || t.prepFor || t.xs || !t.courseId) return null; try { const v = window.SBGRADES && SBGRADES.catShare ? SBGRADES.catShare(t) : null; return isNum(v) && v > 0 ? Number(v) : null; } catch (e) { return null; } };
+const weightOf = t => t.xs && isNum(t.rankW) ? Number(t.rankW) : catW(t) != null ? catW(t) : hasWeight(t) && !(weightGuessed(t) && PTS_W[t.id]) ? Number(t.weight) : t.prepFor && state.tasks[t.prepFor] ? Math.max(typeDef(t).w, weightOf(state.tasks[t.prepFor]) * 0.5) : (PTS_W[t.id] || typeDef(t).w);
 // The weight to tell the student: one typed in, from the syllabus or the school site, or split from the site's points (est).
 // Never the type defaults above, which only help rank work. A study session says its exam's weight. {w, est, pts} or null.
 function shownWeight(t){
   if (!t) return null;
   const ex = t.xs ? state.tasks[t.xs.id] : t.prepFor ? state.tasks[t.prepFor] : null;
   if (t.xs || t.prepFor) return ex && ex !== t && !ex.prepFor ? shownWeight(ex) : null;
+  const cw = catW(t); if (cw != null) return {w: cw, est: false, cat: true};
   if (hasWeight(t)) return weightGuessed(t) && PTS_W[t.id] ? {w: PTS_W[t.id], est: true} : {w: Number(t.weight), est: weightGuessed(t)};
   return PTS_W[t.id] ? {w: PTS_W[t.id], est: true, pts: true} : null;
 }
@@ -455,7 +464,8 @@ function computeFocusNow(){
   // Past-due work from a course whose term is over isn't planned (or counted by Crunch): the term-over card says so instead
   let overF = null; try { overF = typeof SBCLS !== "undefined" && SBCLS && SBCLS.overOf ? SBCLS.overOf(today) : null; } catch(e) { overF = null; }
   const over = [];
-  const open = tasksArr().filter(t => { if (t.status === "done" || !t.due) return false; if (overF && overF(t)) { over.push(t); return false; } return true; }).concat(groupPlanTasks(), examStudyTasks(today));
+  // a study session whose exam is done, past or deleted has nothing left to prepare for (prepOver): it isn't planned
+  const open = tasksArr().filter(t => { if (t.status === "done" || !t.due || prepOver(t, today)) return false; if (overF && overF(t)) { over.push(t); return false; } return true; }).concat(groupPlanTasks(), examStudyTasks(today));
   prereqDue(open, today, dh);
   const info = {};
   const horizon = Math.min(90, Math.max(14, open.reduce((m, t) => Math.max(m, dayDiff(today, t.due)), 0) + 1));
@@ -518,6 +528,12 @@ function computeFocusNow(){
     const hl = t.history || [];
     x.stale = !t.xs && t.status === "doing" && hl.length && Date.now() - hl[hl.length - 1].at > 5 * 864e5;
     if (x.stale && on && x.dl <= 14) mul(1.05);
+    // Big written work (an essay, paper or project worth 15% or more, with 3 hours or more left) gets started early instead of crammed:
+    // over its last 3 weeks it rises with the pace it needs (hours left over the days left before the day it's due), so it gets time
+    // from the start, and Do This Next says why ("Start your 30% project: 11 hours left over 8 days")
+    if (!ms && on && !t.xs && !t.prepFor && W >= 15 && x.R >= 3 && x.dl >= 2 && x.dl <= 21 && BIG_WORK(t)) {
+      const pace = x.R / Math.max(1, x.dl - 1); mul(1 + Math.min(0.6, 0.25 + pace * 0.35)); x.bigStart = {W, R: x.R, days: x.dl, p};
+    }
     if (accOf() && x.dl >= 1 && x.dl <= 6 && x.R > 0 && p === 0 && !(Number(t.focusMin) > 0)) { const nz = accOf().startNudge(t); if (nz > 1) { mul(nz); x.nudged = true; } }
     x.score = score * 100;
     x.W = W; x.p = p;
@@ -673,6 +689,8 @@ function computeFocusNow(){
     if (t.dueFor) { const d = state.tasks[t.dueFor] || info[t.dueFor] && info[t.dueFor].t; r.push([85, `No due date, but ${d ? d.title : "another task"} needs it first, so aim to finish by ${fmtDate(t.due)}`]); }
     // Only a real weight is said as "% of your grade" ("About" when split from points); the type defaults behind x.W only rank.
     // Big work with no weight says so, so a student isn't led by a number the app made up.
+    if (x.bigStart && x.dl >= 2) { const b = x.bigStart, kind = t.type === "Project" || /project/i.test(t.title || "") ? "project" : /presentation/i.test(t.title || "") ? "presentation" : /report/i.test(t.title || "") ? "report" : /paper/i.test(t.title || "") ? "paper" : "essay";
+      r.push([79, `${b.p > 0 ? "Keep going on" : "Start"} your ${Math.round(b.W)}% ${kind}: ${fmtHM(b.R)} left over ${b.days} days`]); }
     if (sw) r.push([50 + x.W, `${sw.est ? "About " : ""}${Math.round(sw.w * 10) / 10}% of your grade${sw.pts ? " (from its points)" : ""}${t.xs || t.prepFor ? ", the exam this is for" : ""}`]);
     else if (!t.xs && !t.prepFor && t.courseId && x.W >= 10) r.push([48, "No grade weight yet: open the task to add one"]);
     if (x.fullDay) r.push([72, `${dayDiff(today, x.fullDay) === 1 ? "Tomorrow" : parse(x.fullDay).toLocaleDateString(undefined, {weekday: "long"})} is a full day${(B.what[x.fullDay] || [])[0] ? ` (${B.what[x.fullDay][0]})` : ""}, so it helps to get ahead`]);
@@ -893,7 +911,7 @@ function ribbonHtml(week, pick, late){
    - Closed work (past due, late work not accepted): it gets no time, and is mentioned until you mark it done or tap Got It. */
 const CLOSED_LS = "studyboard:closedSeen", BUSY_LS = "studyboard:busyHide", GAPHIDE_LS = "studyboard:gapHide";
 const lsObj = k => { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } };
-const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713", ws: "\u270E"})[k] || "i";
+const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713", ws: "\u270E", owl: "\u263E", ftg: "\u2197"})[k] || "i";
 function planNotes(F, inView, crunchMain){
   const rows = [], today = todayISO();
   // Short of time comes first: it changes what to do today
@@ -919,8 +937,8 @@ function planNotes(F, inView, crunchMain){
     rows.push({k: "ready", main: `<b>${esc(t.title)}</b> (${gap.x.dl === 0 ? "today" : gap.x.dl === 1 ? "tomorrow" : "in " + gap.x.dl + " days"}): ${r.gap > 0 ? `you feel ${r.self}% ready, but your results say about ${r.measured}%. Testing yourself on what you miss closes the gap fastest.` : `your results say about ${r.measured}%, more than the ${r.self}% you feel. You may be further along than you think.`}`,
       acts: `${hasCards && r.gap > 0 ? `<button class="btn small primary" data-act="fc-study-course" data-course="${esc(t.courseId)}">Test Yourself</button>` : ""}<button class="btn small" data-act="edit-task" data-id="${esc(t.id)}">Open</button><button class="btn small" data-act="gap-hide" data-id="${esc(t.id)}">Got It</button>`});
   }
-  // A mark came in for an exam you haven't reflected on yet
-  (window.SBWRAP && SBWRAP.pending ? SBWRAP.pending() : []).filter(t => inView({t})).slice(0, 2).forEach(t => {
+  // A mark came in for an exam you haven't reflected on yet: asked on 3 days at most (SBWRAP.fresh)
+  (window.SBWRAP && SBWRAP.pending ? SBWRAP.pending() : []).filter(t => inView({t}) && (!SBWRAP.fresh || SBWRAP.fresh(t))).slice(0, 2).forEach(t => {
     const m = SBWRAP.markOf(t);
     rows.push({k: "wrap", main: `<b>How did ${esc(t.title)} go?</b> You got ${m}%. A quick look back helps next time.`,
       acts: `<button class="btn small primary" data-act="ewr-open" data-id="${esc(t.id)}">Reflect</button><button class="btn small" data-act="ewr-skip" data-id="${esc(t.id)}">Skip</button>`});
@@ -930,11 +948,40 @@ function planNotes(F, inView, crunchMain){
     rows.push({k: "late", main: `<button class="link-btn" data-act="edit-task" data-id="${esc(t.id)}">${esc(t.title)}</button> is past due, and late work isn't accepted <span class="mini">(due ${esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""})</span>. It isn't in today's plan. Talk to your instructor if you still want to hand it in.`,
       acts: `<button class="btn small" data-act="toggle" data-id="${esc(t.id)}">Mark Done</button><button class="btn small" data-act="closed-ok" data-id="${esc(t.id)}">Got It</button>`}); });
   if (closed.length > 2) rows.push({k: "late", main: `${closed.length - 2} more past due with no late work accepted, on the Task Board.`});
+  // A course well below its goal: Fix This Grade, while it can be used (99-fix-grade.js)
+  { let f = null; try { f = window.SBFIX && SBFIX.planNote ? SBFIX.planNote() : null; } catch (e) { f = null; } if (f) rows.push(f); }
+  // Night owls: opened in the last hour of the study day, or after it ended, on 3 days in two weeks, while the day ends by midnight
+  { const o = owlNote(); if (o) rows.push(o); }
   // Writing Studio: a paper due soon whose saved draft hasn't been checked since it changed; else, on the free plan, this term's free
   // paper offered for an essay coming up (one row at most)
   { const w = window.SBWRITE && SBWRITE.planNote ? SBWRITE.planNote(t => inView({t})) : null; if (w) rows.push(w); }
   return rows;
 }
+// The study day ends at 11 PM until it's changed (Schedule Settings > Study Time), so a student who studies late got plans for only part
+// of their evening. Each open in the day's last hour or after its end (until 5 AM) is noted (studyboard:lateOpens, the evening's date and
+// the minute); on 3 such days in 14, Heads Up offers once to move the end to an hour after their latest open (1:00 to 2:00 AM).
+// Not Now keeps it quiet for 30 days (studyboard:owlAsked); an end already past midnight never asks.
+const OWL_LS = "studyboard:lateOpens", OWL_ASK = "studyboard:owlAsked";
+function owlNote(now){
+  now = now || new Date();
+  let sd; try { sd = studyDay(now); } catch (e) { return null; }
+  if (!sd || sd.end > 1440) return null;
+  const m = now.getHours() * 60 + now.getMinutes(), late = m >= sd.end - 60 || m < 300, day = m < 300 ? addDays(todayISO(), -1) : todayISO(), rel = m < 300 ? m + 1440 : m;
+  let list = []; try { list = JSON.parse(localStorage.getItem(OWL_LS) || "[]") || []; } catch (e) { list = []; }
+  if (late) { const e = list.find(x => x.d === day); if (e) e.m = Math.max(e.m, rel); else list.push({d: day, m: rel}); }
+  const from = addDays(todayISO(), -14); list = list.filter(x => x && x.d >= from);
+  try { localStorage.setItem(OWL_LS, JSON.stringify(list)); } catch (e) {}
+  if (list.length < 3) return null;
+  try { const a = localStorage.getItem(OWL_ASK); if (a && a > addDays(todayISO(), -30)) return null; } catch (e) {}
+  const to = Math.min(1560, Math.max(1500, Math.ceil((Math.max(...list.map(x => x.m)) + 60) / 60) * 60)), lbl = to === 1500 ? "1:00 AM" : "2:00 AM";
+  return {k: "owl", main: `<b>You often study late.</b> Your day ends at ${owlClock(sd.end)}, so plans leave out your evening. Move the end of your day to ${lbl}?`,
+    acts: `<button class="btn small primary" data-act="owl-move" data-id="${to}">Move to ${lbl}</button><button class="btn small" data-act="owl-hide">Not Now</button>`};
+}
+const owlClock = mins => { const h = Math.floor(mins / 60) % 24, mm = mins % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+hook("act", (act, el, id) => {
+  if (act === "owl-move") { const a = availState(), to = Number(id) % 1440; availCommit({blocks: availBlocks(), cfg: Object.assign({}, a.cfg, {dayEnd: to})}, `Your day now ends at ${owlClock(Number(id))}`); try { localStorage.setItem(OWL_ASK, todayISO()); } catch (e) {} return true; }
+  if (act === "owl-hide") { try { localStorage.setItem(OWL_ASK, todayISO()); } catch (e) {} scheduleRender(); toast("OK. You can change it any time in Schedule Settings."); return true; }
+});
 function planNotesHtml(F, inView, crunchMain){
   const rows = planNotes(F, inView, crunchMain); if (!rows.length) return "";
   return `<section class="plan-notes" aria-label="Heads up"><h3 class="pn-h">Heads Up</h3><ul>${rows.map(r => `<li class="pn pn-${r.k}${r.cls ? " " + r.cls : ""}"><span class="pn-ic" aria-hidden="true">${pnIcon(r.k)}</span><span class="pn-main">${r.main}</span>${r.acts ? `<span class="pn-acts">${r.acts}</span>` : ""}</li>`).join("")}</ul></section>`;

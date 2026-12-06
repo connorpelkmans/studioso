@@ -2749,14 +2749,31 @@ const NOT_ESSAY = /\b(past|practice|exam|question|mock|sample|specimen)\s+papers
 const isEssay = t => !!t && !t.prepFor && !t.breakdownOf && t.type !== "Lab" && ESSAY.test(String(t.title || "")) && !NOT_ESSAY.test(String(t.title || ""));
 const FREE_HIDE = "studyboard:wsFreeHide";
 function freeNote(inView){
-  if (!window.SBPRO || !SBPRO.locked() || inPreview() || !(freeLeft() > 0)) return null;
+  if (!window.SBPRO || !SBPRO.locked() || inPreview()) return null;
+  if (!(freeLeft() > 0)) return upNote(inView);
   const today = todayISO(), hid = (() => { try { return JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; } catch (e) { return {}; } })();
-  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 2 && dayDiff(today, x.due) <= 21 && eligible(x) && isEssay(x) && !hid[x.id] && (!inView || inView(x)))
-    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))[0];
-  if (!t) return null;
-  const n = dayDiff(today, t.due), c = courseOf(t.courseId);
-  return {k: "ws", main: `<b>${esc(t.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is due in ${n} days. Your free Writing Studio paper this term is unused: sources, quotes, an outline and a citation check, all in one place.`,
+  // the paper worth the most of the grade among those due in the next 5 weeks (the sooner one on a tie); offered once it's due within
+  // 3 weeks, so the term's one free paper isn't spent on a 2% response when a 30% essay comes later
+  const share = x => { try { const v = window.SBGRADES && SBGRADES.catShare ? SBGRADES.catShare(x) : null; if (v > 0) return v; } catch (e) {} return isNum(x.weight) && Number(x.weight) > 0 ? Number(x.weight) : 0; };
+  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 2 && dayDiff(today, x.due) <= 35 && eligible(x) && isEssay(x) && !hid[x.id] && (!inView || inView(x)))
+    .sort((a, b) => share(b) - share(a) || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))[0];
+  if (!t || dayDiff(today, t.due) > 21) return null;
+  if (window.SBPACE && !SBPACE.take("ws")) return null;
+  const n = dayDiff(today, t.due), c = courseOf(t.courseId), w = share(t);
+  return {k: "ws", main: `<b>${esc(t.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is due in ${n} days${w ? `, worth ${Math.round(w * 10) / 10}% of your grade` : ""}. Your free Writing Studio paper this term is unused: sources, quotes, an outline and a citation check, all in one place.`,
     acts: `<button class="btn small primary" data-act="ws-open" data-id="${esc(t.id)}">Use It on This Paper</button><button class="btn small" data-act="ws-free-hide" data-id="${esc(t.id)}">Not Now</button>`};
+}
+
+// The free paper is spent and a big one (15% or more) is due in 3 to 14 days: Pro, at most once in a while (99-pro-pace.js)
+function upNote(inView){
+  const today = todayISO(), hid = (() => { try { return JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; } catch (e) { return {}; } })();
+  const share = x => { try { const v = window.SBGRADES && SBGRADES.catShare ? SBGRADES.catShare(x) : null; if (v > 0) return v; } catch (e) {} return isNum(x.weight) && Number(x.weight) > 0 ? Number(x.weight) : 0; };
+  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 3 && dayDiff(today, x.due) <= 14 && eligible(x) && isEssay(x) && share(x) >= 15 && !hid[x.id] && lockedFor(x.id) && (!inView || inView(x)))
+    .sort((a, b) => share(b) - share(a))[0];
+  if (!t || (window.SBPACE && !SBPACE.take("up:ws"))) return null;
+  const c = courseOf(t.courseId);
+  return {k: "ws", main: `<b>${esc(t.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is worth ${Math.round(share(t) * 10) / 10}% of your grade. You've used this term's free Writing Studio paper; with Pro it works on every paper: sources, quotes, an outline and a citation check.`,
+    acts: `<button class="btn small primary" data-act="ws-pro" data-id="${esc(t.id)}">See Pro</button><button class="btn small" data-act="ws-free-hide" data-id="${esc(t.id)}">Not Now</button>`, up: true};
 }
 
 /* ---------- Wiring ---------- */
@@ -3080,7 +3097,8 @@ hook("changed", changes => {
 });
 hook("act", (act, el, id) => {
   if (act === "ws-lib" || act === "ws-zot") { if (dlg.open) dlg.close(); openHub(act === "ws-zot" ? "zotero" : "library"); return true; }
-  if (act === "ws-free-hide") { try { const o = JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(FREE_HIDE, JSON.stringify(o)); } catch (e) {} scheduleRender(); return true; }
+  if (act === "ws-pro") { try { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("The Writing Studio on every paper, with Studyboard Pro."); } catch (e) {} return true; }
+  if (act === "ws-free-hide") { try { if (window.SBPACE) SBPACE.no(freeLeft() > 0 ? "ws" : "up:ws"); } catch (e) {} try { const o = JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(FREE_HIDE, JSON.stringify(o)); } catch (e) {} scheduleRender(); return true; }
   if (act !== "ws-open") return false;
   const to = el && el.dataset ? el.dataset.wsTo : "";
   // offering this term's free paper: the sheet underneath stays open, so Not Now leaves the student where they were
