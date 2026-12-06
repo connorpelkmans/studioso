@@ -242,11 +242,14 @@ var SBPRO = null;
     return out;
   }
   const seenRecap = () => Array.isArray(S().recapSeen) ? S().recapSeen : [];
-  function todayHtml(){
+  // the term recap, at the top of Today's Plan once the term is over (01-board.js): the day's headline, above "All done"
+  function recapHtml(){
     const T = recapTerm(); if (!T || seenRecap().includes(T.key)) return "";
     if (slidesFor(T).length < 2) return "";
-    return `<div class="pro-recap-card"><span class="prc-ic">${STAR}</span><span class="prc-t"><b>Your ${esc(T.name)} term, wrapped</b><span>A few cards. About a minute.</span></span><button type="button" class="btn small" data-act="pro-recap-open">Open</button><button type="button" class="prc-x" data-act="pro-recap-hide" aria-label="Hide the term recap">${CLOSE}</button></div>`;
+    return `<div class="pro-recap-card"><span class="prc-ic">${STAR}</span><b class="prc-t">Your ${esc(T.name)} term, wrapped</b><button type="button" class="btn small" data-act="pro-recap-open">Open</button><button type="button" class="prc-x" data-act="pro-recap-hide" aria-label="Hide the term recap">${CLOSE}</button></div>`;
   }
+  // Today's Plan cards below its head (the commute's Listen card adds itself here, further down)
+  const todayHtml = () => "";
   const markSeen = key => { if (key && !seenRecap().includes(key)) setS({recapSeen: seenRecap().concat([key]).slice(-12)}); };
   let RC = null;
   function openRecap(T){
@@ -423,15 +426,14 @@ var SBPRO = null;
 .pro-linkrow{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:0;background:none;padding:6px 0;font:inherit;font-weight:700;color:var(--accent);text-align:left;cursor:pointer}
 .pro-linkrow .spacer{flex:1}
 .pro-ins-card{display:grid;gap:6px}
-.pro-recap-card{display:flex;align-items:center;gap:12px;background:var(--navy,#0E2A56);color:#fff;border-radius:14px;padding:12px 14px;margin:0 0 12px;position:relative}
-.pro-recap-card .prc-ic{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.1);display:grid;place-items:center;flex:none}
-.pro-recap-card .prc-t{display:grid;gap:2px;flex:1;min-width:0}
-.pro-recap-card .prc-t span{font-size:.85rem;color:#C9D7F2}
-.pro-recap-card .btn{background:#fff;color:#0E2A56;border-color:#fff}
-.pro-recap-card .prc-x{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);display:grid;place-items:center;padding:0}
+.pro-recap-card{display:flex;align-items:center;gap:12px;background:var(--navy,#0E2A56);color:#fff;border-radius:14px;padding:10px 10px 10px 12px;margin:0 0 14px;position:relative}
+.pro-recap-card .prc-ic{width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.1);display:grid;place-items:center;flex:none}
+.pro-recap-card .prc-t{flex:1;min-width:0;font-size:1rem;line-height:1.25}
+.pro-recap-card .btn{background:#fff;color:#0E2A56;border-color:#fff;flex:none}
+/* the × in the row, quiet on the navy */
+.pro-recap-card .prc-x{position:static;flex:none;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
+.pro-recap-card .prc-x:hover{background:rgba(255,255,255,.22)}
 .pro-recap-card .prc-x svg{width:12px;height:12px}
-/* the × sits inside the card's corner: leave it room */
-.pro-recap-card{padding-right:42px}
 .pro-recap .sheet-body{background:#0E2A56;color:#fff}
 .prc-dots{display:flex;gap:5px;margin-bottom:24px}
 .prc-dots i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.25)}
@@ -474,7 +476,7 @@ var SBPRO = null;
 `;
   document.head.appendChild(css);
 
-  SBPRO = {isPro, locked, peek, reasonsHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, reviewHtml, todayHtml, sheetHtml, compareRows, openInsights, openRecap, compute, slidesFor, recapTerm};
+  SBPRO = {isPro, locked, peek, reasonsHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, reviewHtml, todayHtml, recapHtml, sheetHtml, compareRows, openInsights, openRecap, compute, slidesFor, recapTerm};
   window.SBPRO = SBPRO;
 })();
 
