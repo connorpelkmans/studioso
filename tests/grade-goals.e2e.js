@@ -20,7 +20,7 @@ const SEED = () => ({v: 2, updated: 1, settings: {grades: {prompt: false}}, cour
   {id: "c3", name: "Organic Chemistry", code: "CHM220", color: "#C0563A", grading: {goal: 90}},
   {id: "c4", name: "Art History", code: "ART100", color: "#C79A12", grading: {goal: 70}}], tasks: [
   T("b1", "Quiz 1", "c1", day(-30), 10, 76), T("b2", "Lab report 1", "c1", day(-20), 15, 80), T("b3", "Midterm", "c1", day(-10), 25, 78),
-  T("b4", "Lab report 2", "c1", day(6), 15, null), T("b5", "Final exam", "c1", day(12), 35, null, {type: "Exam", hours: undefined}),
+  T("b4", "Lab 2", "c1", day(6), 15, null), T("b5", "Final exam", "c1", day(12), 35, null, {type: "Exam", hours: undefined}),
   T("b6", "Final exam review", "c1", day(5), null, null, {type: "Study", prepFor: "b5", hours: 1}),
   T("s1", "Problem set 1", "c2", day(-30), 10, 77), T("s2", "Problem set 2", "c2", day(-20), 15, 79), T("s3", "Midterm", "c2", day(-10), 25, 78),
   T("s4", "Problem set 3", "c2", day(6), 15, null), T("s5", "Final exam", "c2", day(12), 35, null, {type: "Exam", hours: undefined}),

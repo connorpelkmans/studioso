@@ -43,6 +43,9 @@ const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStud
 
       // the free sessions used up, the exam more than 3 days away: the follow-up, with the quarterly plan picked
       await page.evaluate(async () => { await StudyboardPlan.takeRun("quiz", null, {quiet: true}); }); await redraw(page); await page.waitForTimeout(200);
+      // the app's other Pro suggestions are paced (99-pro-pace.js): one a day, so the follow-up waits for another day
+      ok(!(await card(page)), "the same day as the trial card, the follow-up waits (one Pro suggestion a day)");
+      await page.evaluate(() => { const k = "studyboard:pace", o = JSON.parse(localStorage.getItem(k) || "{}"); (o.seen || []).forEach(x => { x.d = "2000-01-01"; }); localStorage.setItem(k, JSON.stringify(o)); }); await redraw(page); await page.waitForTimeout(200);
       const f = await card(page);
       ok(f && f.kind === "fu" && /Pro through the end of term/.test(f.text), "free runs used up: the follow-up card: " + (f && f.text));
       await page.click('.offer-card [data-act="offer-go"]'); await page.waitForSelector("dialog[open] .plan-sheet");
