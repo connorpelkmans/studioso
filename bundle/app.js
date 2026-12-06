@@ -105386,7 +105386,7 @@ var SBPRO = null;
     if (cs.length >= 2 && cs[0].m >= 120) {
       const share = Math.round(cs[0].m / cs.reduce((s, x) => s + x.m, 0) * 100);
       out.push({id: "rotation", k: "Most Studied", big: courseLabel(cs[0].c), line: `${share}% of your focus time went to ${courseLabel(cs[0].c)}. You two were inseparable.`,
-        list: cs.slice(0, 3).map(x => ({n: courseLabel(x.c), s: x.m >= 120 ? `${Math.round(x.m / 60)} hours` : `${Math.round(x.m)} min`}))});
+        list: cs.slice(0, 3).map(x => ({w: x.m / cs[0].m, n: courseLabel(x.c), s: x.m >= 120 ? `${Math.round(x.m / 60)} hours` : `${Math.round(x.m)} min`}))});
     }
     // when you study: the hour you started most sessions, and the type that goes with it
     const hs = log.filter(x => Number.isInteger(x.h));
@@ -105403,12 +105403,12 @@ var SBPRO = null;
     // the day of the week you studied most
     const wd = [0, 0, 0, 0, 0, 0, 0]; log.forEach(x => { wd[parse(x.d).getDay()] += Number(x.m); });
     const top = wd.indexOf(Math.max(...wd)), studyDays = new Set(log.map(x => x.d)).size;
-    if (studyDays >= 8 && wd[top] >= 120) out.push({id: "weekday", k: "Favourite Day", big: DAYS[top], line: `${Math.round(wd[top] / 60)} hours of focus on ${DAYS[top]} alone.${top === 0 || top === 6 ? " Weekend warrior." : top === 5 ? " Friday? Respect." : ""}`});
+    if (studyDays >= 8 && wd[top] >= 120) out.push({id: "weekday", week: wd, top, k: "Favourite Day", big: DAYS[top], line: `${Math.round(wd[top] / 60)} hours of focus on ${DAYS[top]} alone.${top === 0 || top === 6 ? " Weekend warrior." : top === 5 ? " Friday? Respect." : ""}`});
     // the longest run of days in a row with some study: focus, flashcards or something done
     const days = new Set(log.map(x => x.d)); Object.keys(S().fcDays || {}).forEach(d => { if (inR(d, R)) days.add(d); }); done.forEach(t => days.add(doneDay(t)));
     const sorted = [...days].filter(Boolean).sort(); let best = {n: 0}, run = null;
     sorted.forEach(d => { run = run && addDays(run.to, 1) === d ? {from: run.from, to: d, n: run.n + 1} : {from: d, to: d, n: 1}; if (run.n > best.n) best = run; });
-    if (best.n >= 4) out.push({id: "streak", k: "Longest Streak", big: `${best.n} days in a row`, line: `From ${fmtShort(best.from)} to ${fmtShort(best.to)}, you showed up every single day.${best.n >= 14 ? " That's discipline." : ""}`});
+    if (best.n >= 4) out.push({id: "streak", n: best.n, k: "Longest Streak", big: `${best.n} days in a row`, line: `From ${fmtShort(best.from)} to ${fmtShort(best.to)}, you showed up every single day.${best.n >= 14 ? " That's discipline." : ""}`});
     // how you handle a deadline
     const dl = done.filter(t => t.due).map(t => dayDiff(doneDay(t), t.due));
     if (dl.length >= 5) {
@@ -105424,9 +105424,9 @@ var SBPRO = null;
     // the card on repeat, and the one that kept getting you
     const cards = Object.values(state.decks || {}).flatMap(d => (d.cards || []).filter(c => inR(c.last, R) && c.front).map(c => ({c, d})));
     const rep = cards.slice().sort((a, b) => (b.c.seen || 0) - (a.c.seen || 0))[0];
-    if (rep && (rep.c.seen || 0) >= 8) out.push({id: "repeat", k: "On Repeat", big: clip(rep.c.front, 60), line: `You played this card ${rep.c.seen} times${rep.c.right ? ` and got it right ${rep.c.right}` : ""}. From ${rep.d.name}.`});
+    if (rep && (rep.c.seen || 0) >= 8) out.push({id: "repeat", count: `\u00D7${rep.c.seen}`, k: "On Repeat", big: clip(rep.c.front, 60), line: `You played this card ${rep.c.seen} times${rep.c.right ? ` and got it right ${rep.c.right}` : ""}. From ${rep.d.name}.`});
     const foe = cards.filter(x => x !== rep).sort((a, b) => (b.c.wrong || 0) - (a.c.wrong || 0))[0];
-    if (foe && (foe.c.wrong || 0) >= 3) out.push({id: "nemesis", k: "Your Nemesis", big: clip(foe.c.front, 60), line: `This one got you ${foe.c.wrong} times.${(foe.c.box || 0) >= 4 ? " But you beat it in the end." : " Rematch next term?"}`});
+    if (foe && (foe.c.wrong || 0) >= 3) out.push({id: "nemesis", count: `${foe.c.wrong} misses`, k: "Your Nemesis", big: clip(foe.c.front, 60), line: `This one got you ${foe.c.wrong} times.${(foe.c.box || 0) >= 4 ? " But you beat it in the end." : " Rematch next term?"}`});
     // long sessions or short bursts
     if (log.length >= 8) { const avg = log.reduce((s, x) => s + Number(x.m), 0) / log.length; trait.len = avg >= 50 ? "long" : avg <= 25 ? "short" : ""; }
     const reviews = Object.entries(S().fcDays || {}).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
@@ -105442,7 +105442,7 @@ var SBPRO = null;
       {clutch: "thrives on a deadline", planner: "finishes early", steady: "never misses a due date"}[tr.dl],
       tr.len === "long" ? "goes deep in long sessions" : tr.len === "short" ? "studies in quick bursts" : "", tr.cards ? "lives in their flashcards" : ""].filter(Boolean);
     const emoji = {owl: "🦉", bird: "🐦", day: "🌞"}[tr.time];
-    return {id: "type", emoji, k: "Your Study Type", big: `The ${first} ${noun}`, line: `Someone who ${bits.slice(0, -1).join(", ")}${bits.length > 1 ? " and " : ""}${bits[bits.length - 1]}.`};
+    return {id: "type", traits: bits, emoji, k: "Your Study Type", big: `The ${first} ${noun}`, line: `Someone who ${bits.slice(0, -1).join(", ")}${bits.length > 1 ? " and " : ""}${bits[bits.length - 1]}.`};
   }
   // the order the cards play in: an opener, the big numbers, the habits, the fun ones, the grades, and the study type last
   const RC_PLAY = ["intro", "time", "rotation", "clock", "weekday", "streak", "done", "deadline", "late", "cards", "repeat", "nemesis", "tough", "climb", "top", "gpa", "best", "worked", "type"];
@@ -105479,7 +105479,7 @@ var SBPRO = null;
     }
     const climbs = coursesArr().map(c => ({c, t: trendOf(c)})).filter(x => x.t && x.t.cur != null);
     const up = climbs.filter(x => x.t.cur - x.t.first >= 2).sort((a, b) => (b.t.cur - b.t.first) - (a.t.cur - a.t.first))[0];
-    if (up) out.push({id: "climb", k: "Biggest Climb", big: courseLabel(up.c), line: `From ${Math.round(up.t.first)}% to ${Math.round(up.t.cur)}%${up.t.letter ? ` (${up.t.letter})` : ""}. That came from the work you put in.`});
+    if (up) out.push({id: "climb", from: Math.round(up.t.first), to: Math.round(up.t.cur), k: "Biggest Climb", big: courseLabel(up.c), line: `From ${Math.round(up.t.first)}% to ${Math.round(up.t.cur)}%${up.t.letter ? ` (${up.t.letter})` : ""}. That came from the work you put in.`});
     else { const best = climbs.sort((a, b) => b.t.cur - a.t.cur)[0]; if (best) out.push({id: "top", k: "Top Course", big: courseLabel(best.c), line: `Finishing at ${Math.round(best.t.cur)}%${best.t.letter ? ` (${best.t.letter})` : ""}.`}); }
     // the term in grades: GPA against last term, the best mark, and the study pattern that went with better marks (90-grade-habits.js)
     try { if (window.SBGINS && SBGINS.recapSlides) out.push(...SBGINS.recapSlides(T)); } catch (e) { console.warn("recap: grades", e); }
@@ -105543,6 +105543,7 @@ var SBPRO = null;
   // "72 hours", "1,204 reviews", "3.62", "94%": the number counts up from zero, the rest stays put
   const NUM_RX = /^(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?=\D|$)/;
   function countUp(el){
+    if (!el) return;
     const full = el.dataset.full || "", m = NUM_RX.exec(full); if (!m || calm()) return;
     if (/^[:\d]/.test(full.slice(m[0].length))) return;
     const whole = m[1], dec = m[2] ? m[2].length - 1 : 0, to = parseFloat(whole.replace(/,/g, "") + (m[2] || "")), rest = full.slice(m[0].length);
@@ -105554,20 +105555,48 @@ var SBPRO = null;
   // confetti for the last card: the same pieces every time (no Math.random, so it looks the same in a screenshot)
   const confetti = (cols) => Array.from({length: 30}, (_, i) => { const x = (i * 37) % 100, d = (i * 53) % 9 / 10, r = (i * 71) % 360, w = 6 + (i % 3) * 3;
     return `<i style="--x:${x}%;--d:${d}s;--r:${r}deg;--w:${w}px;--c:${cols[i % cols.length]}"></i>`; }).join("");
+  // Every kind of card is laid out its own way, on its own background pattern: a giant number, a podium, a week
+  // chart, a streak chain, a stamp, a digital clock, a flashcard, a poster, a climb, a quote, a badge to finish
+  const RC_LAYOUT = {intro: ["cover", "rays"], time: ["giant", "rings"], rotation: ["podium", "stripes"], clock: ["orbit", "stars"],
+    weekday: ["week", "grid"], streak: ["chain", "checker"], done: ["giant", "dots"], deadline: ["stamp", "tape"], late: ["digital", "stars"],
+    cards: ["giant", "waves"], repeat: ["flash", "dots"], nemesis: ["flash", "zigzag"], tough: ["poster", "zigzag"], climb: ["climb", "grid"],
+    top: ["orbit", "rays"], gpa: ["giant", "rings"], best: ["orbit", "rays"], worked: ["quote", "stripes"], type: ["badge", "holo"]};
+  const LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
+  function rcMain(s, L, big){
+    const sr = `<span class="prc-sr">${esc(big)}</span>`;
+    if (L === "giant" || L === "chain") {
+      const m = NUM_RX.exec(big);
+      if (m) { const rest = big.slice(m[0].length), pct = rest[0] === "%", num = m[0] + (pct ? "%" : ""), unit = (pct ? rest.slice(1) : rest).trim();
+        const head = `<b class="prc-big prc-giant">${sr}<span class="prc-n" aria-hidden="true" data-full="${esc(num)}">${esc(num)}</span>${unit ? `<span class="prc-unit" aria-hidden="true">${esc(unit)}</span>` : ""}</b>`;
+        if (L === "giant") return head;
+        const n = Math.min(s.n || 0, 35);
+        return head + `<div class="prc-chain" aria-hidden="true">${Array.from({length: n}, (_, i) => `<i style="--i:${i}">${i === n - 1 ? "🔥" : ""}</i>`).join("")}</div>`; }
+    }
+    const plain = `<b class="prc-big${big.length > 24 ? " prc-xl" : big.length > 14 ? " prc-l" : ""}">${sr}<span class="prc-n" aria-hidden="true" data-full="${esc(big)}">${esc(big)}</span></b>`;
+    if (L === "stamp") return `<b class="prc-stamp">${esc(big)}</b>`;
+    if (L === "digital") { const m = /^(.*?)\s*(AM|PM)$/.exec(big); return `<b class="prc-digital">${sr}<span aria-hidden="true">${esc(m ? m[1] : big)}</span>${m ? `<small aria-hidden="true">${m[2]}</small>` : ""}</b>`; }
+    if (L === "flash") return `<div class="prc-card"><span class="prc-card-q" aria-hidden="true">Q</span><b>${esc(big)}</b><span class="prc-card-n">${esc(s.count || "")}</span></div>`;
+    if (L === "poster") return `<b class="prc-poster">${big.split(/\s+to\s+/).map((x, i) => `<span>${i ? "to " : ""}${esc(x)}</span>`).join("")}</b>`;
+    if (L === "quote") return `<b class="prc-quote">${esc(big)}</b>`;
+    if (L === "podium") return plain + `<ol class="prc-list">${(s.list || []).map((x, i) => `<li style="--w:${Math.max(28, Math.round((x.w || 1) * 100))}%"><span class="prc-rank">${i + 1}</span><b>${esc(x.n)}</b><span>${esc(x.s)}</span></li>`).join("")}</ol>`;
+    if (L === "week") { const mx = Math.max(...s.week, 1); return plain + `<div class="prc-week" aria-hidden="true">${s.week.map((m, i) => `<span class="${i === s.top ? "top" : ""}"><i style="--h:${Math.max(6, Math.round(m / mx * 100))}%;--i:${i}"></i><b>${LETTERS[i]}</b></span>`).join("")}</div>`; }
+    if (L === "climb") return plain + `<div class="prc-climb" aria-hidden="true"><span>${s.from}%</span><i></i><span class="to">${s.to}%</span></div>`;
+    if (L === "badge") return `<div class="prc-badge"><span class="prc-badge-e" aria-hidden="true">${s.emoji || "✨"}</span>${plain}<div class="prc-traits">${(s.traits || []).map(t => `<span>${esc(t)}</span>`).join("")}</div></div>`;
+    return plain;
+  }
   function drawRecap(){
     const b = dlg.querySelector(".pro-recap-body"), sh = dlg.querySelector(".pro-recap"); if (!b || !RC) return;
     const s = RC.slides[RC.i], th = rcLook(s, RC.i), last = RC.i >= RC.slides.length - 1, big = String(s.big);
-    if (sh) { sh.style.setProperty("--rc1", th[0]); sh.style.setProperty("--rc2", th[1]); sh.style.setProperty("--rca", th[2]); }
-    const size = big.length > 24 ? "xl" : big.length > 14 ? "l" : "";
+    const [L, pat] = RC_LAYOUT[s.id] || ["giant", "dots"];
+    if (sh) { sh.style.setProperty("--rc1", th[0]); sh.style.setProperty("--rc2", th[1]); sh.style.setProperty("--rca", th[2]); sh.dataset.pat = pat; }
     b.innerHTML = `<div class="prc-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="prc-dots" aria-hidden="true">${RC.slides.map((x, i) => `<i class="${i < RC.i ? "on" : i === RC.i ? "on now" : ""}"></i>`).join("")}</div>
-      <div class="prc-slide${last ? " last" : ""}" data-act="pro-recap-tap" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}">
+      <div class="prc-slide prc-L-${L}${last ? " last" : ""}" data-act="pro-recap-tap" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}">
         <span class="prc-hype">${esc(th[4])}</span>
-        <span class="prc-sticker" aria-hidden="true">${th[3]}</span>
+        ${L === "badge" ? "" : `<span class="prc-sticker" aria-hidden="true">${th[3]}</span>`}
         <span class="prc-k">${esc(s.k)}</span>
-        <b class="prc-big${size ? " prc-" + size : ""}"><span class="prc-sr">${esc(big)}</span><span class="prc-n" aria-hidden="true" data-full="${esc(big)}">${esc(big)}</span></b>
-        <p>${esc(s.line)}</p>
-        ${s.list ? `<ol class="prc-list">${s.list.map((x, i) => `<li><span class="prc-rank">${i + 1}</span><b>${esc(x.n)}</b><span>${esc(x.s)}</span></li>`).join("")}</ol>` : ""}
+        ${rcMain(s, L, big)}
+        ${L === "badge" ? "" : `<p>${esc(s.line)}</p>`}
         ${last ? `<span class="prc-wrap">🎉 That's a wrap on ${esc(RC.T.name)}</span>` : ""}
       </div>
       ${last ? `<div class="prc-confetti" aria-hidden="true">${confetti([th[2], "#fff", "#FF7AB6", "#7DD3FC", "#A7F3D0"])}</div>` : ""}
@@ -105594,7 +105623,7 @@ var SBPRO = null;
     const lines = (text, px, w) => { g.font = font(w, px); const out = []; let line = ""; for (const wd of String(text).split(/\s+/)) { const t = line ? line + " " + wd : wd; if (g.measureText(t).width > W - 192 && line) { out.push(line); line = wd; } else line = t; } if (line) out.push(line); return out; };
     const bpx = s.big.length > 24 ? 84 : s.big.length > 14 ? 96 : 124, bl = lines(s.big, bpx, 800);
     let y = 590 + bpx * 1.2;
-    bl.forEach(t => { g.font = font(800, bpx); const w = g.measureText(t).width; g.fillStyle = th[2]; g.globalAlpha = 0.55; g.fillRect(90, y - bpx * 0.32, w + 12, bpx * 0.34); g.globalAlpha = 1; g.fillStyle = "#FFFFFF"; g.fillText(t, 96, y); y += bpx * 1.12; });
+    bl.forEach(t => { g.font = font(800, bpx); g.fillStyle = "#FFFFFF"; g.fillText(t, 96, y); y += bpx * 1.12; });
     g.fillStyle = "rgba(255,255,255,.92)"; lines(s.line, 46, 500).forEach(t => { g.fillText(t, 96, y + 30); y += 64; });
     // a top three, as rows
     (s.list || []).forEach((x, i) => { y += 36; g.fillStyle = th[2]; g.font = font(800, 52); g.fillText(String(i + 1), 96, y + 30); g.fillStyle = "#FFFFFF"; g.font = font(700, 48); g.fillText(x.n, 170, y + 30); g.fillStyle = "rgba(255,255,255,.8)"; g.font = font(500, 40); g.textAlign = "right"; g.fillText(x.s, W - 96, y + 30); g.textAlign = "left"; y += 40; });
@@ -105749,26 +105778,40 @@ var SBPRO = null;
 .pro-recap-card .prc-x{position:static;flex:none;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
 .pro-recap-card .prc-x:hover{background:rgba(255,255,255,.22)}
 .pro-recap-card .prc-x svg{width:12px;height:12px}
-.pro-recap{--rc1:#5B21B6;--rc2:#BE185D;--rca:#FDE047;background:linear-gradient(150deg,var(--rc1),var(--rc2));color:#fff;transition:background .5s}
-.pro-recap .sheet-head,.pro-recap .sheet-foot{background:transparent !important;border-color:rgba(255,255,255,.18);color:#fff;position:relative;z-index:2}
+dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;width:100vw !important;max-width:none !important;height:100vh !important;height:100dvh !important;max-height:none !important;margin:0 !important;border-radius:0 !important;transform:none !important;background:#111}
+.sheet.pro-recap{--rc1:#5B21B6;--rc2:#BE185D;--rca:#FDE047;position:relative;display:flex;flex-direction:column;width:100%;max-width:none;height:100%;max-height:none;border-radius:0 !important;background:linear-gradient(155deg,var(--rc1),var(--rc2));color:#fff;overflow:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
+.pro-recap::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:1}
+.pro-recap[data-pat="rays"]::before{background:repeating-conic-gradient(from 0deg at 50% 42%,rgba(255,255,255,.09) 0 8deg,transparent 8deg 18deg)}
+.pro-recap[data-pat="rings"]::before{background:repeating-radial-gradient(circle at 88% 18%,rgba(255,255,255,.09) 0 2px,transparent 2px 30px)}
+.pro-recap[data-pat="stripes"]::before{background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 16px,transparent 16px 40px)}
+.pro-recap[data-pat="stars"]::before{background:radial-gradient(rgba(255,255,255,.7) 1px,transparent 1.6px) 0 0/38px 38px,radial-gradient(rgba(255,255,255,.35) 1px,transparent 1.6px) 19px 23px/38px 38px}
+.pro-recap[data-pat="grid"]::before{background:linear-gradient(rgba(255,255,255,.08) 1px,transparent 1px) 0 0/30px 30px,linear-gradient(90deg,rgba(255,255,255,.08) 1px,transparent 1px) 0 0/30px 30px}
+.pro-recap[data-pat="checker"]::before{background:conic-gradient(rgba(255,255,255,.07) 25%,transparent 0 50%,rgba(255,255,255,.07) 0 75%,transparent 0) 0 0/56px 56px}
+.pro-recap[data-pat="dots"]::before{background:radial-gradient(rgba(255,255,255,.16) 2.5px,transparent 3px) 0 0/24px 24px}
+.pro-recap[data-pat="tape"]::before{background:repeating-linear-gradient(-45deg,rgba(0,0,0,.16) 0 26px,transparent 26px 52px)}
+.pro-recap[data-pat="waves"]::before{background:repeating-radial-gradient(circle at 0 100%,transparent 0 20px,rgba(255,255,255,.08) 20px 23px)}
+.pro-recap[data-pat="zigzag"]::before{background:linear-gradient(135deg,rgba(255,255,255,.08) 25%,transparent 25%) -22px 0/44px 44px,linear-gradient(225deg,rgba(255,255,255,.08) 25%,transparent 25%) -22px 0/44px 44px}
+.pro-recap[data-pat="holo"]::before{background:conic-gradient(from 30deg at 50% 45%,#FF7AB6,#7DD3FC,#A7F3D0,#FDE047,#FF7AB6);opacity:.22}
+.pro-recap .sheet-head,.pro-recap .sheet-foot{background:transparent !important;border:0 !important;color:#fff;position:relative;z-index:2;flex:none;width:100%;max-width:620px;margin:0 auto;box-sizing:border-box}
 .pro-recap .sheet-head h2{color:#fff}
 .pro-recap .sheet-head .icon-btn{color:#fff;background:rgba(255,255,255,.14)}
 .pro-recap .sheet-foot .btn{background:rgba(255,255,255,.16);color:#fff;border-color:transparent}
 .pro-recap .sheet-foot .btn.primary{background:#fff;color:var(--rc1);font-weight:700}
-.pro-recap .sheet-body{background:transparent;color:#fff;position:relative;overflow:hidden}
-.pro-recap-body{display:grid}
+.pro-recap .sheet-body{flex:1;min-height:0;background:transparent;color:#fff;position:relative;overflow:hidden auto;width:100%;max-width:620px;margin:0 auto;box-sizing:border-box;max-height:none}
+.pro-recap-body{display:flex;flex-direction:column}
 .prc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.prc-blobs i{position:absolute;border-radius:50%;filter:blur(2px);pointer-events:none;animation:prcFloat 7s ease-in-out infinite alternate}
-.prc-blobs i:nth-child(1){width:210px;height:210px;right:-70px;top:-50px;background:var(--rca);opacity:.25}
-.prc-blobs i:nth-child(2){width:160px;height:160px;left:-60px;top:45%;background:#fff;opacity:.1;animation-duration:9s}
-.prc-blobs i:nth-child(3){width:120px;height:120px;right:12%;bottom:-40px;background:var(--rca);opacity:.18;animation-duration:6s}
+.prc-blobs{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.prc-blobs i{position:absolute;border-radius:50%;filter:blur(2px);animation:prcFloat 7s ease-in-out infinite alternate}
+.prc-blobs i:nth-child(1){width:240px;height:240px;right:-80px;top:8%;background:var(--rca);opacity:.22}
+.prc-blobs i:nth-child(2){width:180px;height:180px;left:-70px;top:48%;background:#fff;opacity:.08;animation-duration:9s}
+.prc-blobs i:nth-child(3){width:140px;height:140px;right:14%;bottom:-40px;background:var(--rca);opacity:.16;animation-duration:6s}
 @keyframes prcFloat{to{transform:translate(-18px,22px) scale(1.08)}}
-.prc-dots{display:flex;gap:5px;margin-bottom:18px;position:relative;z-index:1}
-.prc-dots i{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden;position:relative}
+.prc-dots{display:flex;gap:4px;margin-bottom:10px;position:relative;z-index:1;flex:none}
+.prc-dots i{flex:1;height:4px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden;position:relative}
 .prc-dots i.on::after{content:"";position:absolute;inset:0;background:#fff;border-radius:inherit}
 .prc-dots i.now::after{animation:prcFill .6s ease-out both}
 @keyframes prcFill{from{transform:translateX(-100%)}}
-.prc-slide{position:relative;z-index:1;display:grid;gap:12px;padding:12px 4px 30px;min-height:330px;align-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.prc-slide{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:12px 4px 24px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .prc-slide > *{animation:prcRise .55s cubic-bezier(.2,.8,.2,1.2) both}
 .prc-slide > :nth-child(2){animation:prcPop .7s cubic-bezier(.2,1.6,.4,1) .15s both}
 .prc-slide > :nth-child(3){animation-delay:.25s}
@@ -105777,27 +105820,89 @@ var SBPRO = null;
 .prc-slide > :nth-child(6){animation-delay:.9s}
 @keyframes prcRise{from{opacity:0;transform:translateY(18px)}}
 @keyframes prcPop{from{opacity:0;transform:scale(.2) rotate(-30deg)}}
-.prc-hype{font:600 1.15rem var(--display);color:#fff;opacity:.92;padding-right:84px}
-.prc-sticker{position:absolute;right:2px;top:0;font-size:4.2rem;line-height:1;transform:rotate(-10deg);filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}
-.prc-k{justify-self:start;font:800 .82rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--rc1);background:var(--rca);padding:5px 10px;border-radius:999px;transform:rotate(-2deg)}
+.prc-hype{font:600 1.2rem var(--display);color:#fff;opacity:.92;padding-right:84px}
+.prc-sticker{position:absolute;right:2px;top:12%;font-size:4.4rem;line-height:1;transform:rotate(-10deg);filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}
+.prc-k{align-self:flex-start;font:800 .82rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--rc1);background:var(--rca);padding:5px 10px;border-radius:999px;transform:rotate(-2deg)}
 .prc-big{font:800 3.3rem/1.02 var(--display);letter-spacing:-.02em;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.12)}
 .prc-big.prc-l{font-size:2.5rem}
 .prc-big.prc-xl{font-size:2rem;line-height:1.1}
-.prc-n{background:linear-gradient(transparent 62%,color-mix(in srgb,var(--rca) 60%,transparent) 62%);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 4px;margin-left:-4px;font-variant-numeric:tabular-nums}
-.prc-slide p{margin:0;font-size:1.12rem;line-height:1.45;color:rgba(255,255,255,.94);max-width:34ch}
-.prc-list{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:8px}
-.prc-list li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.13);animation:prcRise .5s cubic-bezier(.2,.8,.2,1.2) both}
-.prc-list li:nth-child(1){animation-delay:.7s}.prc-list li:nth-child(2){animation-delay:.85s}.prc-list li:nth-child(3){animation-delay:1s}
-.prc-rank{font:800 1.3rem var(--display);color:var(--rca);min-width:1ch}
+.prc-n{font-variant-numeric:tabular-nums}
+.prc-slide p{margin:0;font-size:1.15rem;line-height:1.45;color:rgba(255,255,255,.94);max-width:34ch}
+/* giant: the number fills the width, the unit underneath */
+.prc-giant{display:flex;flex-direction:column;line-height:.9}
+.prc-giant .prc-n{font-size:clamp(5.5rem,30vw,9.5rem);letter-spacing:-.05em;color:var(--rca);text-shadow:0 6px 0 rgba(0,0,0,.18)}
+.prc-unit{font-size:2.2rem;letter-spacing:-.01em;margin-top:6px}
+/* cover and orbit: everything centred, the sticker big in the middle */
+.prc-L-cover,.prc-L-orbit,.prc-L-badge{align-items:center;text-align:center}
+.prc-L-cover .prc-hype,.prc-L-orbit .prc-hype{padding-right:0;order:-2}
+.prc-L-cover .prc-sticker,.prc-L-orbit .prc-sticker{position:static;order:-1;font-size:6.5rem;transform:none;animation:prcPop .7s cubic-bezier(.2,1.6,.4,1) .15s both,prcBob 3s ease-in-out 1s infinite alternate}
+.prc-L-cover .prc-k,.prc-L-orbit .prc-k{align-self:center}
+.prc-L-cover p,.prc-L-orbit p{margin:0 auto}
+.prc-L-cover .prc-big{font-size:clamp(3.6rem,17vw,5.6rem);line-height:.95;text-transform:uppercase;-webkit-text-stroke:2px #fff;color:transparent;text-shadow:none}
+.prc-L-orbit .prc-sticker{width:150px;height:150px;display:grid;place-items:center;border-radius:50%;border:3px dashed rgba(255,255,255,.45);margin:0 auto 6px}
+@keyframes prcBob{to{transform:translateY(-8px) rotate(6deg)}}
+/* podium: a top three with bars as wide as the time */
+.prc-list{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:10px}
+.prc-list li{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.14);animation:prcRise .5s cubic-bezier(.2,.8,.2,1.2) both}
+.prc-list li::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:rgba(255,255,255,.18);border-radius:inherit;animation:prcGrow .9s cubic-bezier(.2,.8,.2,1) .9s both;transform-origin:left}
+.prc-list li > *{position:relative}
+.prc-list li:nth-child(1){animation-delay:.7s;font-size:1.15em}.prc-list li:nth-child(2){animation-delay:.85s}.prc-list li:nth-child(3){animation-delay:1s}
+@keyframes prcGrow{from{transform:scaleX(0)}}
+.prc-rank{font:800 1.5rem var(--display);color:var(--rca);min-width:1ch}
 .prc-list b{font:700 1.05rem var(--display)}
-.prc-list li > span:last-child{color:rgba(255,255,255,.85);font-size:.95rem}
-.prc-wrap{justify-self:start;margin-top:6px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.95);color:var(--rc1);font:800 1rem var(--display);transform:rotate(1.5deg);box-shadow:0 6px 0 rgba(0,0,0,.15)}
-.prc-confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
-.prc-confetti i{position:absolute;left:var(--x);top:-20px;width:var(--w);height:calc(var(--w) * 1.6);background:var(--c);border-radius:2px;transform:rotate(var(--r));animation:prcDrop 2.6s cubic-bezier(.3,.6,.5,1) var(--d) both}
-@keyframes prcDrop{0%{opacity:0;transform:translateY(0) rotate(var(--r))}10%{opacity:1}100%{opacity:0;transform:translateY(520px) rotate(calc(var(--r) + 540deg))}}
-.prc-ins{position:relative;z-index:1;justify-self:center;display:inline-flex;align-items:center;gap:8px;margin:0 auto 4px;padding:8px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font:600 .9rem var(--display);cursor:pointer}
+.prc-list li > span:last-child{color:rgba(255,255,255,.88);font-size:.95rem}
+/* week: a bar for every day, the favourite lit up */
+.prc-week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:130px;margin-top:6px}
+.prc-week span{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.prc-week i{width:100%;height:var(--h);border-radius:8px 8px 3px 3px;background:rgba(255,255,255,.3);animation:prcUp .7s cubic-bezier(.2,.8,.2,1.1) calc(.6s + var(--i) * .07s) both;transform-origin:bottom}
+.prc-week .top i{background:var(--rca);box-shadow:0 0 18px color-mix(in srgb,var(--rca) 60%,transparent)}
+.prc-week b{font:700 .85rem var(--display);opacity:.8}.prc-week .top b{opacity:1;color:var(--rca)}
+@keyframes prcUp{from{transform:scaleY(0)}}
+/* chain: one link a day */
+.prc-chain{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.prc-chain i{width:18px;height:18px;border-radius:50%;background:var(--rca);display:grid;place-items:center;font-size:15px;font-style:normal;animation:prcPop .4s cubic-bezier(.2,1.6,.4,1) calc(.7s + var(--i) * .04s) both}
+/* stamp: the verdict, inked */
+.prc-stamp{align-self:flex-start;font:900 clamp(2.6rem,13vw,4.2rem)/1 var(--display);text-transform:uppercase;letter-spacing:.02em;color:var(--rca);border:6px solid var(--rca);border-radius:14px;padding:10px 18px;transform:rotate(-7deg);animation:prcStamp .5s cubic-bezier(.3,1.6,.5,1) .35s both !important;mix-blend-mode:screen}
+@keyframes prcStamp{from{opacity:0;transform:scale(2.2) rotate(-14deg)}}
+/* digital: a glowing bedside clock */
+.prc-digital{align-self:flex-start;display:flex;align-items:baseline;gap:10px;padding:14px 22px;border-radius:18px;background:rgba(0,0,0,.45);box-shadow:inset 0 0 0 2px rgba(255,255,255,.12);font:700 clamp(3.4rem,17vw,5rem)/1 ui-monospace,"SF Mono",Menlo,monospace;color:var(--rca);text-shadow:0 0 18px var(--rca)}
+.prc-digital small{font-size:1.4rem}
+/* flash: the card itself */
+.prc-card{position:relative;align-self:stretch;min-height:170px;display:grid;place-items:center;text-align:center;padding:30px 22px;border-radius:18px;background:#fff;color:#1F2937;box-shadow:0 14px 0 rgba(0,0,0,.18),0 24px 40px rgba(0,0,0,.25);transform:rotate(-2.5deg)}
+.prc-card b{font:800 1.6rem/1.2 var(--display)}
+.prc-card-q{position:absolute;left:14px;top:10px;font:900 1rem var(--display);color:var(--rc1)}
+.prc-card-n{position:absolute;right:-10px;top:-14px;padding:6px 12px;border-radius:999px;background:var(--rca);color:var(--rc1);font:900 1.1rem var(--display);transform:rotate(8deg);box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.prc-L-flash .prc-hype{padding-right:84px}
+.prc-slide:not(.prc-L-flash) .prc-card{display:none}
+.pro-recap[data-pat="zigzag"] .prc-L-flash .prc-card{animation:prcRise .55s cubic-bezier(.2,.8,.2,1.2) .35s both,prcShake .5s ease-in-out 1.1s 2}
+@keyframes prcShake{25%{transform:rotate(-5deg) translateX(-6px)}75%{transform:rotate(1deg) translateX(6px)}}
+/* poster: big, loud and stacked */
+.prc-poster{display:flex;flex-direction:column;font:900 clamp(3rem,15vw,4.8rem)/.92 var(--display);text-transform:uppercase;letter-spacing:-.03em}
+.prc-poster span:nth-child(2){color:transparent;-webkit-text-stroke:2px #fff}
+/* climb: from where you were to where you finished */
+.prc-climb{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin-top:4px;font:800 2.2rem var(--display)}
+.prc-climb span{opacity:.75}.prc-climb .to{opacity:1;color:var(--rca);font-size:2.8rem}
+.prc-climb i{height:6px;border-radius:3px;background:linear-gradient(90deg,rgba(255,255,255,.35),var(--rca));position:relative;animation:prcGrow .9s cubic-bezier(.2,.8,.2,1) .7s both;transform-origin:left}
+.prc-climb i::after{content:"";position:absolute;right:-4px;top:50%;width:14px;height:14px;border:solid var(--rca);border-width:5px 5px 0 0;transform:translateY(-50%) rotate(45deg)}
+/* quote: what worked, said like a pull quote */
+.prc-quote{position:relative;font:800 2.5rem/1.08 var(--display);padding-left:4px;margin-top:2.6rem}
+.prc-quote::before{content:"“";position:absolute;left:-6px;top:-.5em;font-size:6rem;color:var(--rca);opacity:.85}
+/* badge: the shareable study type card */
+.prc-badge{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 20px;border-radius:24px;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.5);backdrop-filter:blur(6px);box-shadow:0 20px 40px rgba(0,0,0,.25);animation:prcPop .8s cubic-bezier(.2,1.4,.4,1) .3s both !important}
+.prc-badge-e{font-size:5.5rem;line-height:1;animation:prcBob 3s ease-in-out 1s infinite alternate}
+.prc-badge .prc-big{font-size:2.3rem;line-height:1.05}
+.prc-traits{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.prc-traits span{padding:6px 12px;border-radius:999px;background:var(--rca);color:var(--rc1);font:700 .9rem var(--display)}
+.prc-L-badge .prc-k{align-self:center}
+.prc-L-badge .prc-hype{padding-right:0}
+.prc-wrap{align-self:flex-start;margin-top:6px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.95);color:var(--rc1);font:800 1rem var(--display);transform:rotate(1.5deg);box-shadow:0 6px 0 rgba(0,0,0,.15)}
+.prc-L-badge .prc-wrap{align-self:center}
+.prc-confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.prc-confetti i{position:absolute;left:var(--x);top:-20px;width:var(--w);height:calc(var(--w) * 1.6);background:var(--c);border-radius:2px;transform:rotate(var(--r));animation:prcDrop 2.8s cubic-bezier(.3,.6,.5,1) var(--d) both}
+@keyframes prcDrop{0%{opacity:0;transform:translateY(0) rotate(var(--r))}10%{opacity:1}100%{opacity:0;transform:translateY(100vh) rotate(calc(var(--r) + 540deg))}}
+.prc-ins{position:relative;z-index:1;flex:none;align-self:center;display:inline-flex;align-items:center;gap:8px;margin:0 auto 4px;padding:8px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font:600 .9rem var(--display);cursor:pointer}
 .prc-ins:hover{background:rgba(255,255,255,.26)}
-@media (prefers-reduced-motion: reduce){.pro-recap,.prc-blobs i,.prc-dots i.now::after,.prc-slide > *,.prc-list li,.prc-confetti i{animation:none !important;transition:none}.prc-confetti{display:none}}
+@media (prefers-reduced-motion: reduce){.prc-blobs i,.prc-dots i.now::after,.prc-slide > *,.prc-slide *,.prc-list li,.prc-list li::before,.prc-confetti i{animation:none !important;transition:none}.prc-confetti{display:none}}
 .pro-tab-btn{display:inline-flex;align-items:center;gap:6px}
 .pro-tab-btn svg{width:15px;height:15px;flex:none}
 .pro-all{margin:0}
