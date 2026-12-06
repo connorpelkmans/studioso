@@ -683,6 +683,11 @@ function pdeSigned(L, doc){
   try { return doc.getForm().getFields().filter(f => f instanceof L.PDFSignature && f.acroField.dict.get(L.PDFName.of("V"))).length; } catch (e) { return 0; }
 }
 // Every change is marked as made with Studyboard: the file says it was edited, and when
+// a stand-in Helvetica (WinAnsi) can draw, for a letter it can't: ≈ as ~, ≤ as <=, Greek letters by name, anything else as ?
+const PDE_PLAIN = {"≈": "~", "≤": "<=", "≥": ">=", "≠": "!=", "→": "->", "←": "<-", "⇒": "=>", "√": "sqrt", "∞": "inf", "∑": "sum", "∆": "delta", "Δ": "Delta", "π": "pi", "θ": "theta", "λ": "lambda", "α": "alpha", "β": "beta", "γ": "gamma", "σ": "sigma", "Ω": "Ohm", "ω": "omega", "−": "-", "⋅": "·", "∙": "·", "′": "'", "″": "\""};
+function pdePlain(v){
+  return Array.from(String(v)).map(ch => { const k = ch.codePointAt(0); if ((k >= 32 && k <= 126) || (k >= 160 && k <= 255) || k === 10 || k === 13 || "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ".includes(ch)) return ch; return PDE_PLAIN[ch] || "?"; }).join("");
+}
 function pdeStamp(doc){ try { doc.setProducer("Studyboard (pdf-lib)"); doc.setModificationDate(new Date()); } catch (e) {} }
 
 /* Writing the edited PDF
@@ -854,7 +859,7 @@ async function pdeBake(L, bytes, edits, opts){
         } catch (err) { report.fieldsSkipped++; }
       }
       // field pictures in Helvetica; when a value has letters it can't draw, PDF apps are asked to draw them instead
-      try { form.updateFieldAppearances(); } catch (err) { try { form.acroForm.dict.set(L.PDFName.of("NeedAppearances"), L.PDFBool.True); } catch (e2) {} }
+      try { form.updateFieldAppearances(); } catch (err) { report.needApp = true; try { form.acroForm.dict.set(L.PDFName.of("NeedAppearances"), L.PDFBool.True); } catch (e2) {} }
     }
   }
   for (const a of opts.annots || []) { const page = pages[a.p - 1]; if (page) { try { pdeAnnot(L, doc, page, a, !!opts.flatten); report.annots++; } catch (err) {} } }
@@ -863,10 +868,18 @@ async function pdeBake(L, bytes, edits, opts){
   const wm = edits.find(e => e.k === "m"); if (wm) pdeWatermark(L, doc, wm, await stdFont("HelveticaBold"));
   const ol = edits.find(e => e.k === "o"); if (ol) pdeOutline(L, doc, ol.items || []);
   // locked: form answers become part of the page
-  if (opts.flatten) { try { const form = doc.getForm(); if (form.getFields().length) { try { form.updateFieldAppearances(); } catch (e) {} form.flatten(); report.flattened = true; } } catch (err) {} }
+  // (an answer with a letter Helvetica can't draw, like ≈, gets a plain stand-in here: once flattened, no PDF app can draw it instead)
+  if (opts.flatten) { try { const form = doc.getForm(); if (form.getFields().length) {
+    try { form.updateFieldAppearances(); } catch (e) {
+      form.getFields().forEach(f => { try { if (f instanceof L.PDFTextField) { const v = f.getText(); if (v) f.setText(pdePlain(v)); } } catch (e2) {} });
+      try { form.updateFieldAppearances(); } catch (e2) {}
+    }
+    form.flatten(); report.flattened = true; report.needApp = false; } } catch (err) {} }
   if (opts.compress && opts.recode) report.compress = await pdeCompress(L, doc, opts.compress, opts.recode);
   pdeStamp(doc);
-  const out = await doc.save({useObjectStreams: !!opts.compress});
+  // the field pictures were drawn above (or PDF apps were asked to draw them): save mustn't draw them again, which throws on a letter
+  // Helvetica can't draw (≈ in an answer) and lost the whole download
+  const out = await doc.save({useObjectStreams: !!opts.compress, updateFieldAppearances: false});
   return {bytes: out, report};
 }
 
