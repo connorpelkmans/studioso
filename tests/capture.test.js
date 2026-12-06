@@ -12,7 +12,7 @@ const many = [{id: "a", code: "BIO101", name: "Biology I"}, {id: "b", code: "BIO
 t("date matrix (today is Sat 2026-10-03)", () => {
   const cases = [["quiz fri", "2026-10-09"], ["quiz next tue", "2026-10-06"], ["quiz tue", "2026-10-06"], ["oct 28 reading", "2026-10-28"], ["10/28 hw", "2026-10-28"], ["hw by monday 5pm", "2026-10-05"],
     ["hw tomorrow", "2026-10-04"], ["hw in 3 days", "2026-10-06"], ["hw in two weeks", "2026-10-17"], ["report end of the month", "2026-10-31"], ["paper eom", "2026-10-31"], ["wk 9 problem set", "2026-10-30"],
-    ["exam 12/5 9am", "2026-12-05"], ["essay 28 oct", "2026-10-28"], ["essay 2026-11-03", "2026-11-03"], ["essay today", "2026-10-03"], ["essay sat", "2026-10-10"], ["essay this sat", "2026-10-03"], ["hw jan 5", "2027-01-05"], ["hw 10/28/27", "2027-10-28"]];
+    ["exam 12/5 9am", "2026-12-05"], ["essay 28 oct", "2026-10-28"], ["essay 2026-11-03", "2026-11-03"], ["essay today", "2026-10-03"], ["essay sat", "2026-10-03"], ["essay this sat", "2026-10-03"], ["essay next sat", "2026-10-10"], ["hw jan 5", "2027-01-05"], ["hw 10/28/27", "2027-10-28"]];
   cases.forEach(([s, due]) => assert.strictEqual(P(s).due, due, s));
 });
 t("times and durations", () => {
@@ -42,10 +42,18 @@ t("the matched course word is taken out of the title", () => {
   assert.strictEqual(CAP.fromText("finish paper next week\nbio quiz fri 2pm", ctx).drafts.length, 2, "a course-and-type line is its own task, not a date for the line above");
   assert.ok(!P("quiz fri").confident, "a bare type with no course is not clear");
 });
-t("one weekday rule: a plain weekday on the same day means next week", () => {
-  assert.strictEqual(CAP.parseLine("bio quiz fri 2pm", {today: "2026-10-23", courses}).due, "2026-10-30");
-  assert.strictEqual(CAP.parseLine("quiz this fri", {today: "2026-10-23", courses}).due, "2026-10-23");
-  assert.strictEqual(CAP.parseLine("essay due next tuesday", {today: "2026-10-23", courses}).due, "2026-10-27");
+t("one weekday rule: a plain weekday on the same day means today, next <weekday> means next week's", () => {
+  const F = s => CAP.parseLine(s, {today: "2026-10-23", courses}).due; // a Friday
+  assert.strictEqual(F("bio quiz fri 2pm"), "2026-10-23"); assert.strictEqual(F("essay due friday"), "2026-10-23"); assert.strictEqual(F("essay due Friday."), "2026-10-23");
+  assert.strictEqual(F("quiz this fri"), "2026-10-23");
+  assert.strictEqual(F("quiz next fri"), "2026-10-30", "next friday on a Friday is a week out"); assert.strictEqual(F("quiz next friday"), "2026-10-30");
+  assert.strictEqual(F("quiz thu"), "2026-10-29", "a weekday already gone this week is next week's"); assert.strictEqual(F("quiz sat"), "2026-10-24");
+  assert.strictEqual(F("essay due next tuesday"), "2026-10-27");
+  assert.ok(!CAP.parseLine("bio quiz fri 2pm", {today: "2026-10-23", courses}).flags.includes("past"), "today is not in the past");
+  assert.strictEqual(CAP.parseLine("hw mon", {today: "2026-10-26", courses}).due, "2026-10-26", "monday on a Monday");
+  assert.strictEqual(CAP.parseLine("hw next mon", {today: "2026-10-26", courses}).due, "2026-11-02", "next monday on a Monday");
+  assert.strictEqual(CAP.parseLine("hw sun", {today: "2026-10-25", courses}).due, "2026-10-25", "sunday on a Sunday");
+  assert.match(CAP.WEEKDAY_RULE, /means today/);
   assert.match(CAP.WEEKDAY_RULE, /next <weekday>/); assert.ok(CAP.visionSystem().includes(CAP.WEEKDAY_RULE));
 });
 t("course matching: code, spaced code, nickname, number, name word, ambiguity", () => {
