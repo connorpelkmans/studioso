@@ -331,7 +331,7 @@ window.__sbPlanObj = () => PLAN;
      calendar month; a term is SBPRO.termRange(); "ever" never starts again. Pro and the free weeks have no count. How many of each comes from
      studyboard_config free_runs when the server sets it (cfg.freeRuns), else the n here.
      settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on, once per use]}} */
-  const RUN_RULES = {quiz: {n: 1, per: 14}, teach: {n: 1, per: 21}, rubric: {n: 1, per: "month", how: "a month"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term", reuse: true}, solve: {n: 2, per: 14}, mock: {n: 1, per: "term"},
+  const RUN_RULES = {quiz: {n: 1, per: 14}, teach: {n: 1, per: "ever", each: true, how: "for each exam", thing: "exam", more: "unlimited checks on any topic"}, rubric: {n: 1, per: "month", how: "a month"}, lecture: {n: 1, per: 14}, forecast: {n: 1, per: "term", reuse: true}, solve: {n: 2, per: 14}, mock: {n: 1, per: "term"},
     fix: {n: 1, per: "month", each: true, how: "a month for each course", reuse: 24}, wbpic: {n: 2, per: "term"}, print: {n: 1, per: "term"}, present: {n: 1, per: "term", more: "the extras on every run-through"},
     link: {n: 1, per: "term"}, pdfedit: {n: 1, per: "term", more: "editing on every PDF", reuse: true, keep: true},
     writing: {n: 1, per: "term", more: "the Writing Studio on every paper", reuse: true, keep: true},
@@ -466,7 +466,7 @@ window.__sbPlanObj = () => PLAN;
       return `${n} free${when}${shared ? (dated && per !== "month" ? " · " : ", ") + shared : ""}`;
     }
     const tail = per === "term" ? " this term." : dated ? `. More on ${back}.` : ".";
-    const whose = perThing(rule) ? ` for this ${per === "item" ? "paper" : "course"}` : shared ? `, ${shared}` : "";
+    const whose = perThing(rule) ? ` for this ${rule.thing || (per === "item" ? "paper" : "course")}` : shared ? `, ${shared}` : "";
     if (o.as === "used" && n <= 0) {
       const next = per === "term" ? " The next one comes next term." : dated ? ` The next one comes ${back}.` : "";
       return `That was your free ${w(1)}${per === "term" ? " for this term" : perThing(rule) ? whose : ""}.${next}`;
@@ -544,7 +544,7 @@ window.__sbPlanObj = () => PLAN;
   // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
     const rule = RUN_RULES[kind] || {};
-    const used = rule.per === "item" ? `You've used this paper's free ${runWords(kind, 1)} (the free plan has ${runsRule(kind)}).` : rule.each ? `You've used this month's free ${runWords(kind, 1)} for this course (the free plan has ${runsRule(kind)}).` : rule.n === 1 && rule.per === "term" ? `You've used this term's free ${runWords(kind, 1)}.` : rule.n === 1 && rule.per === "month" ? `You've used this month's free ${runWords(kind, 1)}.` : `You've used your ${runsRule(kind)}.`;
+    const used = rule.thing ? `You've used your free ${runWords(kind, 1)} for this ${rule.thing}.` : rule.per === "item" ? `You've used this paper's free ${runWords(kind, 1)} (the free plan has ${runsRule(kind)}).` : rule.each ? `You've used this month's free ${runWords(kind, 1)} for this course (the free plan has ${runsRule(kind)}).` : rule.n === 1 && rule.per === "term" ? `You've used this term's free ${runWords(kind, 1)}.` : rule.n === 1 && rule.per === "month" ? `You've used this month's free ${runWords(kind, 1)}.` : `You've used your ${runsRule(kind)}.`;
     const next = rule.per === "item" || rule.per === "ever" ? "Get" : rule.each ? `The next one for this course comes on ${runsBack(kind)}, or get` : rule.per === "term" ? "The next one comes next term, or get" : `The next one comes on ${runsBack(kind)}, or get`;
     reviewQuiet(3);
     const msg = `${used} ${next} ${rule.more || "unlimited " + runWords(kind, 2)} with Pro. ${why || ""}`.trim();

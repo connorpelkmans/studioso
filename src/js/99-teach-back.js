@@ -9,8 +9,10 @@
    own task sheets. Nothing is stored except the confidence the student chooses to set and the cards they keep. */
 (() => {
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
-// free plan: 1 check every three weeks with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js)
-const left = () => { try { return PLAN.runsLeft("teach"); } catch (e) { return 0; } };
+// free plan: 1 check for each exam, with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js). It's offered on
+// Today's Plan a few days before the exam, on its weakest topic; Try Again and the exam's other topics are Pro
+const left = exId => { try { return PLAN.runsLeft("teach", exId || ""); } catch (e) { return 0; } };
+const spent = exId => locked() && left(exId) <= 0;
 const WHY = "Teach It Back is part of Studyboard Pro: explain a topic in your own words, and AI checks it against your own decks, notes and files.";
 const CONF = {weak: "Shaky", ok: "OK", strong: "Strong"};
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
@@ -82,10 +84,10 @@ async function check(){
   const words = me.text.trim().split(/\s+/).filter(Boolean).length;
   if (words < 12) { me.msg = "Say a bit more: a few sentences, as if teaching a friend who missed the class."; draw(); return; }
   if (!aiReady()) { DRAFT.set(key(), me.text); const back = [me.exId, me.topicId]; aiSetupSheet(true, {back: () => open(back[0], back[1])}); return; }
-  if (locked() && left() <= 0) { DRAFT.set(key(), me.text); PLAN.runsGone("teach"); return; }
+  if (spent(me.exId)) { DRAFT.set(key(), me.text); upsell(me.exId); return; }
   // the free plan's free check is taken on the server before the AI starts; a failed one is given back
   let took = false;
-  if (locked()) { if (me.busy) return; DRAFT.set(key(), me.text); me.busy = true; const ok = await PLAN.takeRun("teach"); me.busy = false; if (!ok) { draw(); return; } took = true; }
+  if (locked()) { if (me.busy) return; DRAFT.set(key(), me.text); me.busy = true; const ok = await PLAN.takeRun("teach", me.exId); me.busy = false; if (!ok) { draw(); return; } took = true; }
   micStop();
   const kk = me.exId + "|" + me.topicId, ac = typeof AbortController === "function" ? new AbortController() : null;
   me.busy = true; me.msg = ""; me.ac = ac; draw();
@@ -175,6 +177,41 @@ function mic(){
   draw();
 }
 
+/* the free plan: the Pro sheet, said for this exam */
+const daysTo = d => Math.round((new Date(d + "T00:00:00") - new Date(todayISO() + "T00:00:00")) / 864e5);
+const inDays = n => n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
+function upsell(exId){
+  const ex = state.tasks[exId], n = ex && ex.due ? daysTo(ex.due) : -1;
+  const why = ex && n >= 0 ? `Your ${ex.title} is ${inDays(n)}: check every topic, and try again until you've got it.` : WHY.replace(/^[^:]*: /, "Teach It Back: ");
+  try { PLAN.runsGone("teach", why); } catch (e) {}
+}
+/* Today's Plan, free plan: the exam's free check, offered 2 to 10 days before it on its weakest topic (Shaky first, then OK).
+   Later hides it for two days; it goes once the check is used */
+const LATER = "studyboard:tbOfferLater";
+const laterMap = () => { try { return JSON.parse(localStorage.getItem(LATER) || "{}") || {}; } catch (e) { return {}; } };
+function offerPick(){
+  if (!locked()) return null;
+  const today = todayISO(), later = laterMap();
+  const exams = tasksArr().filter(x => x.status !== "done" && x.due && x.prep && topicsOf(x).length && daysTo(x.due) >= 2 && daysTo(x.due) <= 10 && !(later[x.id] && later[x.id] > today) && left(x.id) > 0)
+    .sort((a, b) => a.due.localeCompare(b.due));
+  for (const ex of exams) {
+    const ts = topicsOf(ex), t = ts.find(x => x.conf === "weak") || ts.find(x => x.conf !== "strong");
+    if (t) return {ex, t};
+  }
+  return null;
+}
+function offerHtml(){
+  let o; try { o = offerPick(); } catch (e) { return ""; } if (!o) return "";
+  const {ex, t} = o, c = typeof courseOf === "function" ? courseOf(ex.courseId) : null, n = daysTo(ex.due);
+  const why = t.conf === "weak" ? `you marked ${esc(t.name)} as Shaky` : `${esc(t.name)} isn't Strong yet`;
+  return `<div class="tb-offer" role="region" aria-label="Free Teach It Back check">
+    <div class="tb-offer-top"><span class="tb-offer-tag">Free check</span><span class="tb-offer-sub">1 for each exam</span></div>
+    <b class="tb-offer-t">Do you really know ${esc(t.name)}?</b>
+    <p class="tb-offer-p">Your ${c ? esc(courseLabel(c)) + " " : ""}${esc(ex.title)} is ${inDays(n)}, and ${why}. Explain it in your own words and see what you'd miss on the test.</p>
+    <div class="tb-offer-acts"><button type="button" class="btn small tb-offer-go" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">Check ${esc(t.name)} · 3 min</button><button type="button" class="btn small tb-offer-later" data-act="tb-offer-later" data-id="${esc(ex.id)}">Later</button></div>
+  </div>`;
+}
+
 /* the sheet */
 const key = () => TB.exId + "|" + TB.topicId;
 const srcBtn = (x, i, list) => x.src ? `<button type="button" class="link-btn tb-src" data-tb="src" data-l="${list}" data-i="${i}">${esc(x.src.label)}</button>` : "";
@@ -187,7 +224,7 @@ function draw(){
   const confChip = v => `<span class="tb-conf c-${esc(v || "ok")}">${esc(CONF[v] || "OK")}</span>`;
   // the top of every step: what you're explaining, for which exam, how sure you said you are, and which step this is
   const top = `<div class="tb-hero" style="--c:${esc(typeof colorOf === "function" ? colorOf(ex.courseId) : "var(--accent)")}">
-      <ol class="tb-steps" aria-label="Steps"><li class="${R ? "done" : "on"}"${R ? "" : ' aria-current="step"'}><i>1</i> Explain</li><li class="${R ? "on" : ""}"${R ? ' aria-current="step"' : ""}><i>2</i> See How You Did</li></ol>
+      ${locked() && !R && left(TB.exId) > 0 ? `<span class="tb-free-tag">Free check for this exam</span>` : ""}<ol class="tb-steps" aria-label="Steps"><li class="${R ? "done" : "on"}"${R ? "" : ' aria-current="step"'}><i>1</i> Explain</li><li class="${R ? "on" : ""}"${R ? ' aria-current="step"' : ""}><i>2</i> See How You Did</li></ol>
       <p class="tb-topic"><b>${esc(t.name)}</b></p>
       <p class="tb-meta">${c ? `<span class="tb-course">${esc(courseLabel(c))}</span>` : ""}<span>${esc(ex.title)}</span><span class="tb-dot" aria-hidden="true">·</span><span>Your confidence: ${confChip(t.conf)}</span></p>
     </div>`;
@@ -203,6 +240,7 @@ function draw(){
       ${SRC() ? `<div class="tb-row"><button type="button" class="btn small tb-mic${TB.sr ? " on" : ""}" data-tb="mic" aria-pressed="${!!TB.sr}"${TB.busy ? " disabled" : ""}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> ${TB.sr ? "Stop Listening" : "Speak Instead"}</button>${TB.sr ? `<span class="mini" role="status">Listening… talk it through, then Stop.</span>` : ""}</div>` : ""}
       <p class="status-msg tb-msg" id="tbStatus" role="status" aria-live="polite">${TB.busy ? `<span class="ai-spin" aria-hidden="true"></span> Checking ${TB.general ? "against general knowledge" : "against your material"}…` : esc(TB.msg || "")}</p>`;
     const can = has || TB.general;
+    if (locked() && left(TB.exId) > 0) body.insertAdjacentHTML("beforeend", `<p class="mini tb-free-note">This is your free check for ${esc(ex.title)}. Pro checks any topic, any time.</p>`);
     foot.innerHTML = `<button type="button" class="btn" data-tb="back">Back to Prep Plan</button><span class="spacer"></span><button type="button" class="btn primary ai-btn" data-tb="check"${TB.busy || !can ? " disabled" : ""}>${AI_ICON} ${TB.busy ? "Checking…" : "Check My Explanation"}</button>`;
     return;
   }
@@ -222,8 +260,20 @@ function draw(){
     ${R.missed.length ? `<section class="tb-sec"><h3 class="tb-h miss"><span class="tb-ic" aria-hidden="true">!</span>To Fix <span class="tb-n">${R.missed.length}</span></h3><ul class="tb-list tb-miss">${R.missed.map((x, i) => `<li><i class="tb-k ${x.kind}">${x.kind === "wrong" ? "Wrong" : "Missed"}</i><span>${esc(x.point)}</span>${srcBtn(x, i, "m")}</li>`).join("")}</ul>
       ${n ? `<div class="tb-row"><button type="button" class="btn small tb-cards" data-tb="cards">Make Cards From What I Missed (${n})</button>${TB.made ? `<span class="mini">Made ${plural(TB.made, "draft card")}.</span>` : ""}</div>` : ""}</section>` : ""}
     ${R.right.length ? `<section class="tb-sec"><h3 class="tb-h ok"><span class="tb-ic" aria-hidden="true">✓</span>Got Right <span class="tb-n">${R.right.length}</span></h3><ul class="tb-list tb-ok">${R.right.map((x, i) => `<li><span>${esc(x.point)}</span>${srcBtn(x, i, "r")}</li>`).join("")}</ul></section>` : ""}
+    ${moreHtml(ex, t)}
     <details class="tb-yours"><summary>Your Explanation</summary><p>${esc(R.text)}</p></details>`;
-  foot.innerHTML = `<button type="button" class="btn" data-tb="back">Back to Prep Plan</button><span class="spacer"></span><button type="button" class="btn primary" data-tb="again">Try Again</button>`;
+  foot.innerHTML = `<button type="button" class="btn" data-tb="back">Back to Prep Plan</button><span class="spacer"></span><button type="button" class="btn primary" data-tb="again">Try Again${spent(TB.exId) ? " " + PRO_BADGE : ""}</button>`;
+}
+// after the free check: the exam's other topics, with how sure the student is of each, and Pro to check them
+function moreHtml(ex, t){
+  if (!spent(ex.id)) return "";
+  const ts = topicsOf(ex), rest = ts.filter(x => x.id !== t.id); if (!rest.length) return "";
+  return `<section class="tb-more" aria-label="More topics to check">
+    <p class="tb-more-h">${PRO_BADGE} <b>${plural(rest.length, ex.title + " topic")} not checked yet</b></p>
+    <div class="tb-more-bar" role="img" aria-label="${esc(`1 of ${ts.length} topics checked`)}">${ts.map(x => `<i class="${x.id === t.id ? "on" : ""} c-${esc(x.conf || "ok")}"></i>`).join("")}</div>
+    <p class="tb-more-l">${rest.map(x => `<span>${esc(x.name)} <i class="tb-conf c-${esc(x.conf || "ok")}">${esc(CONF[x.conf] || "OK")}</i></span>`).join("")}</p>
+    <button type="button" class="btn small tb-more-go" data-tb="pro">Check Them With Pro</button>
+  </section>`;
 }
 function onClick(e){
   const b = e.target.closest && e.target.closest("[data-tb]"); if (!b || !TB || b.tagName === "INPUT") return;
@@ -234,16 +284,19 @@ function onClick(e){
     case "setup": { DRAFT.set(key(), TB.text); micStop(); const back = [TB.exId, TB.topicId]; aiSetupSheet(true, {back: () => open(back[0], back[1])}); return; }
     case "link": { DRAFT.set(key(), TB.text); const id = TB.exId; micStop(); SBPREP.open(id, {edit: true}); return; }
     case "back": { DRAFT.set(key(), TB.text); const id = TB.exId; micStop(); SBPREP.open(id); return; }
-    case "again": TB.text = (TB.res && TB.res.text) || TB.text; TB.res = null; TB.made = 0; TB.msg = ""; LAST.delete(key()); draw(); { const t = $("#tbText"); if (t) t.focus(); } return;
+    case "pro": upsell(TB.exId); return;
+    case "again": if (spent(TB.exId)) { upsell(TB.exId); return; } TB.text = (TB.res && TB.res.text) || TB.text; TB.res = null; TB.made = 0; TB.msg = ""; LAST.delete(key()); draw(); { const t = $("#tbText"); if (t) t.focus(); } return;
     case "conf": setConf(b.dataset.v); return;
     case "cards": makeCards(); return;
     case "src": { const list = b.dataset.l === "r" ? TB.res.right : TB.res.missed; openSource(list[Number(b.dataset.i)]); return; }
   }
 }
 function open(exId, topicId, name, sess){
-  if (locked() && left() <= 0) { if (dlg.open) dlg.close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("teach", WHY.replace(/^[^:]*: /, "Teach It Back: ")); return; }
   const ex = state.tasks[exId], t = ex && findTopic(ex, topicId, name);
   if (!t) { toast("That topic isn't in the exam's plan any more."); return; }
+  // the free check for this exam is used: its result can still be read for a while, anything new is Pro
+  const seen = LAST.get(exId + "|" + t.id);
+  if (spent(exId) && !(seen && Date.now() - seen.at < 3 * 3600000)) { if (dlg.open) dlg.close(); upsell(exId); return; }
   micStop();
   const kk = "teach:" + exId + "|" + t.id;
   if (sheetResume(kk)) return;
@@ -267,16 +320,16 @@ function open(exId, topicId, name, sess){
 }
 
 /* entry points */
-const badge = () => locked() && left() > 0 ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("teach"))}</span>` : locked() || tagPro() ? " " + PRO_BADGE : "";
+const badge = exId => locked() && left(exId) > 0 ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("teach", {id: exId}))}</span>` : locked() || tagPro() ? " " + PRO_BADGE : "";
 function btn(ex, t){
   if (!ex || !t || ex.status === "done" || !ex.due || ex.due < todayISO()) return "";
-  return `<button type="button" class="link-btn tb-go" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">Teach It Back${badge()}</button>`;
+  return `<button type="button" class="link-btn tb-go" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">Teach It Back${badge(ex.id)}</button>`;
 }
 // A teach-back or recall session's main button (Today's Plan, Next Up, the Prep Plan): explaining it is the session
 function sessionBtn(s){
   if (!s || !s.prepFor || s.status === "done" || !(s.kind === "teach" || s.kind === "recall")) return "";
   const ex = state.tasks[s.prepFor], t = ex && findTopic(ex, s.topicId, s.topic); if (!t || ex.status === "done" || !ex.due || ex.due < todayISO()) return "";
-  return `<button type="button" class="btn small ai-btn pp-open tb-sess" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}" data-sess="${esc(s.id)}">${AI_ICON} Teach It Back${badge()}</button>`;
+  return `<button type="button" class="btn small ai-btn pp-open tb-sess" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}" data-sess="${esc(s.id)}">${AI_ICON} Teach It Back${badge(ex.id)}</button>`;
 }
 // A check that came back counts as doing the session: the one it was opened from, else this topic's teach-back or recall
 // session that's due (today or missed). One at most, through the usual Completed toast with its Undo.
@@ -290,15 +343,16 @@ function finishSession(me){
 function taskHtml(s){
   if (!s || !s.prepFor || s.status === "done" || !(s.kind === "teach" || s.kind === "recall")) return "";
   const ex = state.tasks[s.prepFor], t = ex && findTopic(ex, s.topicId, s.topic); if (!t || ex.status === "done") return "";
-  return `<div class="pp-form"><div><b>Teach It Back</b><span class="mini"> Explain ${esc(t.name)} in your own words, and AI checks it against your linked material.</span></div><button type="button" class="btn small ai-btn" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">${AI_ICON} Teach It Back${badge()}</button></div>`;
+  return `<div class="pp-form"><div><b>Teach It Back</b><span class="mini"> Explain ${esc(t.name)} in your own words, and AI checks it against your linked material.</span></div><button type="button" class="btn small ai-btn" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">${AI_ICON} Teach It Back${badge(ex.id)}</button></div>`;
 }
 hook("act", (act, el, id) => {
+  if (act === "tb-offer-later") { const m = laterMap(); m[id] = addDays(todayISO(), 2); try { localStorage.setItem(LATER, JSON.stringify(m)); } catch (e) {} render(); return true; }
   if (act === "tb-open") { open(id, el && el.dataset ? el.dataset.topic : "", el && el.dataset ? el.dataset.name : "", el && el.dataset ? el.dataset.sess : ""); return true; }
   return false;
 });
 hook("changed", changes => { try { if (TB && TB.res && (changes || []).some(c => c.kind === "task" && c.id === TB.exId)) draw(); } catch (e) {} });
 if (window.SBPRO) SBPRO.addFeature({id: "teachback", name: "Teach It Back", where: "In an exam's Prep Plan, on each topic: explain it in your own words and AI checks it against your own material (needs AI)", icon: '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'});
-window.SBTEACH = {open, btn, sessionBtn, taskHtml, parse, _state: () => TB};
+window.SBTEACH = {open, btn, sessionBtn, taskHtml, parse, offerHtml, _state: () => TB};
 
 const css = document.createElement("style");
 css.textContent = `
@@ -377,6 +431,27 @@ css.textContent = `
 .tb-sheet .tb-src{font-size:.82rem;padding:3px 10px;border-radius:999px;background:var(--field);border:1px solid var(--line);text-decoration:none}
 .tb-cards{width:100%;justify-content:center}
 .tb-yours{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+/* the free plan: the offer on Today's Plan, the free check's tag, and what Pro adds after it */
+.tb-offer{display:grid;gap:8px;margin:0 0 14px;padding:16px 18px;border-radius:20px;color:#fff;background:linear-gradient(150deg,#1A60D0,#2B4FB8);box-shadow:0 6px 18px rgba(26,96,208,.22)}
+.tb-offer-top{display:flex;align-items:center;gap:8px}
+.tb-offer-tag{font:800 .7rem var(--display);letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:#FDE047;color:#3F2E00}
+.tb-offer-sub{font-size:.78rem;color:#D6E2FB}
+.tb-offer-t{font:800 1.2rem/1.25 var(--display)}
+.tb-offer-p{margin:0;font-size:.9rem;line-height:1.5;color:#E3EBFC}
+.tb-offer-acts{display:flex;flex-wrap:wrap;gap:8px}
+.tb-offer .tb-offer-go{background:#fff;color:#1A4FAE;border-color:#fff;font-weight:700}
+.tb-offer .tb-offer-later{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
+.tb-free-tag{justify-self:start;font:800 .68rem var(--display);letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:#FDE047;color:#3F2E00;margin-bottom:4px}
+.tb-free-note{margin:0;text-align:center}
+.tb-more{display:grid;gap:10px;padding:14px 16px;border-radius:16px;background:#0F1F3D;color:#fff}
+.tb-more-h{margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tb-more-bar{display:flex;gap:4px}
+.tb-more-bar i{flex:1;height:8px;border-radius:4px;background:#34456A}
+.tb-more-bar i.on{background:#F08A4B}
+.tb-more-l{margin:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.88rem;color:#C9D6F2}
+.tb-more-l span{display:inline-flex;align-items:center;gap:6px}
+.tb-more .tb-conf{font-style:normal}
+.tb-more-go{justify-self:start;background:#FDE047;color:#3F2E00;border-color:#FDE047;font-weight:800}
 .tb-yours summary{font-weight:700;cursor:pointer}
 `;
 document.head.appendChild(css);

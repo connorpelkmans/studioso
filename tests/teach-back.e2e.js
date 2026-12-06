@@ -175,17 +175,33 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       await ctx.close();
     }
 
-    // Free account with Pro switched on: PRO badge, the Pro sheet, no AI call
+    // Free account with Pro switched on: one free check for each exam, offered on Today's Plan; after it, Try Again and the
+    // exam's other topics are Pro
     {
       const {ctx, page} = await F.mk(browser, 390, 844, {ai: true, free: true});
+      await page.waitForTimeout(400);
+      const offer = await page.locator(".tb-offer").textContent().catch(() => "");
+      ok(/Free check/i.test(offer) && /Do you really know Forces\?/.test(offer) && /marked Forces as Shaky/.test(offer), "free: Today's Plan offers the exam's free check on its weakest topic");
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
-      ok(/1 free · next one /.test(await page.locator('#ppBody [data-act="tb-open"]').first().textContent()), "free: Teach It Back says how many free checks are left, and when the next one comes");
-      await page.evaluate(async () => { await StudyboardPlan.takeRun("teach", null, {quiet: true}); });
+      ok(/1 free/.test(await page.locator('#ppBody [data-act="tb-open"]').first().textContent()), "free: Teach It Back on the Prep Plan says it's free");
+      await page.evaluate(() => { const d = document.querySelector("dialog[open]"); if (d) d.close(); }); await page.waitForTimeout(300);
+      await page.click(".tb-offer-go"); await page.waitForSelector("#tbText");
+      ok(/Free check for this exam/i.test(await dlgText(page)), "free: the sheet says this is the exam's free check");
+      ctx.aiReply = REPLY;
+      await page.fill("#tbText", EXPLAIN); await page.click('[data-tb="check"]'); await page.waitForSelector(".tb-sug", {timeout: 15000});
+      ok(tbCalls(ctx).length === 1, "free: the free check runs the AI once");
+      ok(await page.locator(".tb-more").count() === 1 && /2 Midterm topics not checked yet/.test(await page.locator(".tb-more").textContent()), "free: the result lists the exam's other topics, with Pro to check them");
+      ok(await page.locator('#tbFoot [data-tb="again"] .pro-badge').count() === 1, "free: Try Again carries a PRO badge");
+      await page.click('[data-tb="again"]'); await page.waitForTimeout(600);
+      ok(/used your free Teach It Back check for this exam/.test(await dlgText(page)) && await page.locator("#tbText").count() === 0, "free: Try Again opens the Pro sheet with the reason");
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
-      ok(await page.locator('#ppBody [data-act="tb-open"] .pro-badge').count() === 4, "free: with the free checks used, each Teach It Back (3 topics and the teach-back session) shows a PRO badge");
+      ok(await page.locator('#ppBody [data-act="tb-open"] .pro-badge').count() === 4, "free: with the exam's free check used, each Teach It Back (3 topics and the teach-back session) shows a PRO badge");
       await page.click('#ppBody .pp-covs [data-act="tb-open"][data-topic="t1"]'); await page.waitForTimeout(600);
-      ok(/used your 1 free Teach It Back check every three weeks/.test(await dlgText(page)) && await page.locator("#tbText").count() === 0, "free: it opens the Pro sheet with the reason");
-      ok(tbCalls(ctx).length === 0, "free: no AI call");
+      // the Pro sheet comes once a week for the same reason; a second tap that week gets a short note with See Pro
+      ok(/used your free Teach It Back check for this exam/.test(await page.evaluate(() => document.body.innerText)) && await page.locator("#tbText").count() === 0, "free: another topic says the free check is used, with Pro");
+      ok(tbCalls(ctx).length === 1, "free: no more AI calls");
+      await page.evaluate(() => { const d = document.querySelector("dialog[open]"); if (d) d.close(); }); await page.waitForTimeout(300);
+      ok(await page.locator(".tb-offer").count() === 0, "free: the offer goes once the exam's check is used");
       ok(page.errs.length === 0, "no console errors (free): " + page.errs.join(" | "));
       await ctx.close();
     }
