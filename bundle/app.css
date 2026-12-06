@@ -1884,6 +1884,76 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 .pp-sess.is-missed .pp-sess-t .mini{color:var(--late)}
 .pp-check{flex:none}
 .pp-sess.is-done .pp-check{background:var(--leaf);border-color:var(--leaf)}
+/* Prep Plan, laid out to read top to bottom: the exam, the forecast, your sessions, extra practice, topics */
+#ppBody{display:grid;gap:14px}
+.pp-hero{position:relative;display:grid;gap:4px;padding:16px 16px 14px;border-radius:16px;background:linear-gradient(150deg,color-mix(in srgb,var(--c) 14%,var(--surface)),var(--surface) 75%);border:1px solid color-mix(in srgb,var(--c) 30%,var(--line))}
+.pp-hero-top{display:flex;align-items:center;gap:8px}
+.pp-hero-c{font:700 .72rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 75%,var(--ink));background:color-mix(in srgb,var(--c) 14%,var(--surface));padding:3px 8px;border-radius:999px}
+.pp-when{margin-left:auto;font:700 .8rem var(--display);padding:3px 10px;border-radius:999px;background:var(--field);color:var(--ink)}
+.pp-when.soon{background:color-mix(in srgb,var(--warn) 18%,var(--surface));color:color-mix(in srgb,var(--warn) 70%,var(--ink))}
+.pp-when.past{color:var(--muted)}
+.pp-hero-t{margin:4px 0 0;font:800 1.45rem/1.15 var(--display)}
+.pp-hero-d{margin:0;color:var(--muted);font-size:.92rem}
+.pp-hero .pp-head{margin-top:10px;gap:6px}
+.pp-hero .pp-line{font-size:.95rem}
+.pp-segs{display:flex;gap:4px;height:10px}
+.pp-segs i{flex:1;border-radius:999px;background:var(--field);border:1px solid var(--line)}
+.pp-segs i.done{background:var(--leaf);border-color:var(--leaf)}
+.pp-segs i.missed{background:color-mix(in srgb,var(--late) 35%,var(--surface));border-color:color-mix(in srgb,var(--late) 50%,var(--line))}
+.pp-segs i.next{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 15%,var(--surface))}
+.pp-ready{margin:0;color:var(--muted)}
+#ppBody .pp-fc{margin-top:0;border-radius:16px}
+#ppBody .pp-fc-h > .mini:last-child{display:none}
+#ppBody .pp-fc-next{padding-top:10px;margin-top:2px;border-top:1px solid var(--line)}
+.pp-sec{margin:6px 0 -4px}
+/* sessions: a date column, then the day's sessions */
+#ppBody .pp-agenda{gap:12px}
+#ppBody .pp-day{background:none;border:0;padding:0;box-shadow:none;display:grid;grid-template-columns:48px 1fr;column-gap:12px}
+#ppBody .pp-day .ep-day-head{display:contents}
+.pp-dcol{grid-row:1 / span 2;align-self:start;display:grid;justify-items:center;padding:6px 0;border-radius:12px;background:var(--field);border:1px solid var(--line);line-height:1}
+.pp-dcol small{font:700 .66rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pp-dcol span{font:800 1.3rem var(--display);margin-top:3px}
+.pp-day.is-today .pp-dcol{background:var(--accent);border-color:var(--accent);color:#fff}
+.pp-day.is-today .pp-dcol small{color:rgba(255,255,255,.85)}
+#ppBody .pp-day.is-today{border:0;box-shadow:none}
+.pp-dlabel{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.pp-day .pp-badge{display:none}
+.pp-dmin{grid-column:2;grid-row:1;justify-self:end;align-self:center;display:none}
+#ppBody .pp-day ul{grid-column:2;grid-row:1 / span 2;margin:0;gap:8px}
+#ppBody .pp-sess{position:relative;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);display:grid;gap:6px}
+#ppBody .pp-sess.is-next{border-color:var(--accent);border-left-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.pp-next-tag{justify-self:start;font:800 .66rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--accent);padding:3px 8px;border-radius:999px}
+#ppBody .pp-sess-top{flex-wrap:nowrap;align-items:flex-start}
+#ppBody .pp-sess-t{flex:1}
+#ppBody .pp-sess-t .mini{line-height:1.35}
+.pp-sess-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-left:34px}
+.pp-sess-acts:empty{display:none}
+.pp-edit{position:absolute;top:10px;right:12px;font-size:.85rem;padding:2px 0}
+#ppBody .pp-sess-t{padding-right:34px}
+#ppBody .pp-sess.is-done{opacity:.7}
+/* extra practice */
+.pp-extra{display:grid;gap:10px}
+#ppBody .pp-mock{margin:0;border-radius:14px}
+.pp-extra-btns{display:flex;gap:8px;flex-wrap:wrap}
+.pp-extra-btns .btn,.pp-extra-btns .link-btn{flex:1 1 auto;justify-content:center}
+/* topics */
+#ppBody .pp-covs{gap:0;border:1px solid var(--line);border-radius:14px}
+#ppBody .pp-cov:first-child{border-radius:13px 13px 0 0}
+#ppBody .pp-cov:last-child{border-radius:0 0 13px 13px}
+#ppBody .pp-cov:only-child{border-radius:13px}
+#ppBody .pp-cov{padding:12px 14px;gap:6px;background:var(--surface)}
+#ppBody .pp-cov + .pp-cov{border-top:1px solid var(--line)}
+.pp-conf{font:700 .7rem var(--display);padding:2px 8px;border-radius:999px;background:var(--field);color:var(--muted)}
+.pp-conf.c-weak{background:color-mix(in srgb,var(--warn) 18%,var(--surface));color:color-mix(in srgb,var(--warn) 70%,var(--ink))}
+.pp-conf.c-strong{background:color-mix(in srgb,var(--leaf) 18%,var(--surface));color:color-mix(in srgb,var(--leaf) 70%,var(--ink))}
+.pp-links{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
+.pp-links > span{flex:1 1 auto;min-width:0}
+.pp-links .link-btn{padding:0}
+/* the footer: what changes the plan, in one row */
+.sheet-foot.pp-foot{display:flex;gap:8px;flex-wrap:nowrap}
+.sheet-foot.pp-foot .btn{flex:1 1 0;min-width:0;margin:0}
+.sheet-foot.pp-foot .btn.primary{flex-grow:1.4}
+@media (min-width:601px){.sheet-foot.pp-foot{justify-content:flex-end}.sheet-foot.pp-foot .btn{flex:0 0 auto}}
 .pp-today{display:grid;gap:6px;margin:8px 0}
 .pp-today-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .pp-today-t{flex:1 1 220px}

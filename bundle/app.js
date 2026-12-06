@@ -98471,33 +98471,56 @@ function lessonHtml(out){
   if (!lines.length) return "";
   return `<div class="pp-lesson" role="note"><b>From your reflection on ${esc(L.title || "your last exam")}</b><ul>${lines.map(l => `<li>${l}</li>`).join("")}</ul></div>`;
 }
-/* the Prep plan view */
+/* the Prep plan view, top to bottom the way a student reads it: which exam and how far along you are, where you're
+   heading (the forecast), your sessions day by day with the next one marked, extra practice, then your topics */
+const WK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function drawView(){
   const ex = exOf(); if (!ex) { dlg.close(); return; }
   const body = $("#ppBody"), foot = $("#ppFoot"); if (!body) return;
   const today = todayISO(), ss = sessionsOf(ex.id), sm = summaryOf(ex), r = readyMemo(ex), P = prepOf(ex);
   const past = ex.due < today, byDate = {}; ss.forEach(s => { (byDate[s.due] = byDate[s.due] || []).push(s); });
   const ev = r.evidence, evTxt = [ev.sessions ? `${ev.sessions} finished session${ev.sessions === 1 ? "" : "s"}` : "", ev.cards ? `flashcard mastery in ${ev.cards} topic${ev.cards === 1 ? "" : "s"}` : "", ev.quizzes ? `${ev.quizzes} quiz score${ev.quizzes === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
-  const topicRows = P.topics.map(t => { const b = r.byTopic[t.id] || {cov: 0, pct: 0}, ls = liveLinks(t.links);
-    return `<li class="pp-cov"><div class="pp-cov-top"><b>${esc(t.name)}</b><span class="mini">${esc((CONF3.find(c => c[0] === t.conf) || [0, "OK"])[1])}${t.done ? ", studied" : ""}</span><span class="spacer"></span><span class="mini">${b.cov}% covered${b.mastery != null ? `, cards ${b.mastery}%` : ""}${b.quiz != null ? `, quiz ${b.quiz}%` : ""}</span></div>
-      <div class="pp-bar" role="img" aria-label="${esc(t.name)}: ${b.cov}% of its sessions done"><i style="width:${b.cov}%"></i></div>
-      <div class="mini pp-links">${ls.length ? ls.map(l => esc(linkIcon(l.k) + ": " + l.title)).join(" · ") : "No linked material. "}${ls.length ? "" : `<button type="button" class="link-btn" data-pp="gen">Make Flashcards from Your Notes</button>`}${window.SBTEACH ? SBTEACH.btn(ex, t) : ""}</div></li>`; }).join("");
-  const agenda = Object.keys(byDate).sort().map(d => `<li class="pp-day${d === today ? " is-today" : ""}${d < today ? " is-past" : ""}" ${d === today ? 'aria-current="date"' : ""}><div class="ep-day-head"><b>${esc(fmtDate(d))}</b>${d === today ? `<span class="pp-badge">Today</span>` : ""}<span class="mini">${fmtHM(byDate[d].reduce((a, x) => a + minOf(x), 0) / 60)}</span></div>
-      <ul>${byDate[d].map(s => `<li class="pp-sess${s.status === "done" ? " is-done" : ""}${s.status !== "done" && d < today ? " is-missed" : ""}" style="--c:${esc(colorOf(ex.courseId))}">
+  const order = ss.slice().sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : String(a.slot || "").localeCompare(String(b.slot || "")));
+  const next = past ? null : order.find(s => s.status !== "done" && s.due >= today);
+  const days = dayDiff(today, ex.due), when = past ? "Done" : days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
+  const c = courseOf(ex.courseId), col = colorOf(ex.courseId);
+  // the hero: the exam, when it is, and one bar with a piece for every session
+  const segs = order.map(s => `<i class="${s.status === "done" ? "done" : s.due < today ? "missed" : s === next ? "next" : ""}"></i>`).join("");
+  const hero = `<div class="pp-hero" style="--c:${esc(col)}">
+      <div class="pp-hero-top">${c ? `<span class="pp-hero-c">${esc(courseLabel(c))}</span>` : ""}<span class="pp-when${past ? " past" : days <= 3 ? " soon" : ""}">${esc(when)}</span></div>
+      <h3 class="pp-hero-t">${esc(ex.title)}</h3>
+      <p class="pp-hero-d">${esc(fmtDate(ex.due))}${ex.time ? ` at ${esc(fmtTime(ex.time))}` : ""}</p>
+      <div class="pp-head"><p class="pp-line"><b>${esc(sm.line)}</b></p>
+        <div class="pp-segs" role="img" aria-label="${esc(sm.line)}">${segs}</div>
+        ${r.gate ? `<p class="mini pp-ready">Readiness is worked out from ${esc(evTxt)}.</p>` : `<p class="mini pp-ready">Finish a session, review a linked deck or score a quiz, and your readiness shows here.</p>`}</div>
+    </div>`;
+  const notes = [
+    sm.moved && !past ? `<p class="pp-note"><b>The exam date changed</b> (${esc(fmtDate(P.examDue))} to ${esc(fmtDate(ex.due))}). <button type="button" class="link-btn" data-pp="catch">Re-Plan to the New Date</button></p>` : "",
+    sm.missed && !past ? `<p class="pp-note"><b>${sm.missed} session${sm.missed === 1 ? "" : "s"} slipped.</b> ${P.manual ? "Move them to the days that are left, as you planned them." : "No problem: spread them over the days that are left."} <button type="button" class="link-btn" data-pp="catch">Catch Up</button></p>` : "",
+    past ? `<p class="pp-note"><b>${esc(ex.title)} was on ${esc(fmtDate(ex.due))}.</b> How did it go? <button type="button" class="link-btn" data-pp="wrap">Add My Mark and Wrap Up</button></p>` : ""].join("");
+  // sessions: a date column on the left, the day's sessions on the right, the next one marked Up Next
+  const agenda = Object.keys(byDate).sort().map(d => { const D = parse(d), mins = byDate[d].reduce((a, x) => a + minOf(x), 0) / 60;
+    return `<li class="pp-day${d === today ? " is-today" : ""}${d < today ? " is-past" : ""}" ${d === today ? 'aria-current="date"' : ""}>
+      <div class="ep-day-head"><span class="pp-dcol" aria-hidden="true"><small>${WK[D.getDay()]}</small><span>${D.getDate()}</span></span><b class="pp-dlabel">${esc(fmtDate(d))}</b>${d === today ? `<span class="pp-badge">Today</span>` : ""}<span class="mini pp-dmin">${fmtHM(mins)}</span></div>
+      <ul>${byDate[d].map(s => `<li class="pp-sess${s.status === "done" ? " is-done" : ""}${s.status !== "done" && d < today ? " is-missed" : ""}${s === next ? " is-next" : ""}" style="--c:${esc(col)}">
+        ${s === next ? `<span class="pp-next-tag">Up Next</span>` : ""}
         <div class="pp-sess-top"><button type="button" class="check pp-check" data-act="prep-done" data-id="${esc(s.id)}" aria-label="${s.status === "done" ? "Mark not done" : "Mark done"}: ${esc(s.title)}">${CHECK}</button>
-          <span class="pp-sess-t"><b>${esc(s.kind === "past" || s.kind === "light" ? EXAMPREP.KIND_LABEL[s.kind] : (s.topic || "Topic") + ": " + (KLOW[s.kind] || s.kind))}</b><span class="mini">${minOf(s)} min${s.slot ? " · " + esc(fmtTime(s.slot)) : ""}${s.status !== "done" && d < today ? " · missed" : ""}</span></span>${matBtn(s)}<button type="button" class="btn small" data-act="edit-task" data-edit="1" data-id="${esc(s.id)}">Edit</button></div>
-        <p class="pp-sess-x">${esc(s.notes || "")}</p></li>`).join("")}</ul></li>`).join("");
-  body.innerHTML = `
-    <div class="pp-head"><p class="pp-line"><b>${esc(sm.line)}</b></p>
-      ${r.gate ? `<p class="mini" style="margin:0">Readiness is worked out from ${esc(evTxt)}.</p>` : `<p class="mini" style="margin:0">Readiness shows once you finish a session, progress on a linked deck or score a quiz.</p>`}
-      <div class="pp-bar big" role="img" aria-label="${r.pct == null ? "Readiness not yet known" : "Readiness " + r.pct + " percent"}"><i style="width:${r.pct == null ? Math.round(sm.done / Math.max(1, sm.total) * 100) : r.pct}%"></i></div>
-    ${past ? "" : forecastHtml(ex)}${past || !window.SBMOCK ? "" : SBMOCK.planHtml(ex)}</div>
-    ${sm.moved && !past ? `<p class="pp-note"><b>The exam date changed</b> (${esc(fmtDate(P.examDue))} to ${esc(fmtDate(ex.due))}). <button type="button" class="link-btn" data-pp="catch">Re-Plan to the New Date</button></p>` : ""}
-    ${sm.missed && !past ? `<p class="pp-note"><b>${sm.missed} session${sm.missed === 1 ? "" : "s"} slipped.</b> ${P.manual ? "Move them to the days that are left, as you planned them." : "No problem: spread them over the days that are left."} <button type="button" class="link-btn" data-pp="catch">Catch Up</button></p>` : ""}
-    ${past ? `<p class="pp-note"><b>${esc(ex.title)} was on ${esc(fmtDate(ex.due))}.</b> How did it go? <button type="button" class="link-btn" data-pp="wrap">Add My Mark and Wrap Up</button></p>` : ""}
-    <h3 class="fsec">Day by Day</h3><ol class="pp-agenda">${agenda}</ol>
-    <h3 class="fsec">Topics</h3>${window.SBEXAMSHEET ? SBEXAMSHEET.btn(ex) : ""}${window.SBCMAP ? SBCMAP.examBtn(ex) : ""}<ul class="pp-covs">${topicRows}</ul>`;
-  foot.innerHTML = `<button type="button" class="btn" data-act="close">Close</button><span class="spacer"></span>${P.manual ? "" : `<button type="button" class="btn" data-pp="edit">Edit Topics</button>`}${sm.missed && !past ? `<button type="button" class="btn" data-pp="catch">Catch Up</button>` : ""}${P.manual ? `<button type="button" class="btn" data-pp="replan">Let Studyboard Plan It</button><button type="button" class="btn primary" data-pp="manual">Add Sessions</button>` : `<button type="button" class="btn primary" data-pp="replan">Re-Plan</button>`}`;
+          <span class="pp-sess-t"><b>${esc(s.kind === "past" || s.kind === "light" ? EXAMPREP.KIND_LABEL[s.kind] : (s.topic || "Topic") + ": " + (KLOW[s.kind] || s.kind))}</b><span class="mini">${minOf(s)} min${s.slot ? " · " + esc(fmtTime(s.slot)) : ""}${s.status !== "done" && d < today ? " · missed" : ""}${s.notes ? " · " + esc(s.notes) : ""}</span></span></div>
+        <button type="button" class="link-btn pp-edit" data-act="edit-task" data-edit="1" data-id="${esc(s.id)}" aria-label="Edit ${esc(s.title)}">Edit</button><div class="pp-sess-acts">${matBtn(s)}</div></li>`).join("")}</ul></li>`; }).join("");
+  // extra practice: the mock exam, the concept map and the formula sheet, together
+  const extra = [past || !window.SBMOCK ? "" : SBMOCK.planHtml(ex)].join("");
+  const extraBtns = [window.SBEXAMSHEET ? SBEXAMSHEET.btn(ex) : "", window.SBCMAP ? SBCMAP.examBtn(ex) : ""].filter(Boolean).join("");
+  const topicRows = P.topics.map(t => { const b = r.byTopic[t.id] || {cov: 0, pct: 0}, ls = liveLinks(t.links), cf = (CONF3.find(x => x[0] === t.conf) || ["ok", "OK"]);
+    return `<li class="pp-cov"><div class="pp-cov-top"><b>${esc(t.name)}</b><span class="pp-conf c-${esc(cf[0])}">${esc(cf[1])}${t.done ? ", studied" : ""}</span><span class="spacer"></span><span class="mini">${b.cov}% covered${b.mastery != null ? `, cards ${b.mastery}%` : ""}${b.quiz != null ? `, quiz ${b.quiz}%` : ""}</span></div>
+      <div class="pp-bar" role="img" aria-label="${esc(t.name)}: ${b.cov}% of its sessions done"><i style="width:${b.cov}%"></i></div>
+      <div class="mini pp-links"><span>${ls.length ? ls.map(l => esc(linkIcon(l.k) + ": " + l.title)).join(" · ") : "No linked material."}</span>${ls.length ? "" : `<button type="button" class="link-btn" data-pp="gen">Make Flashcards from Your Notes</button>`}${window.SBTEACH ? SBTEACH.btn(ex, t) : ""}</div></li>`; }).join("");
+  body.innerHTML = `${hero}${notes}
+    ${past ? "" : forecastHtml(ex)}
+    <h3 class="fsec pp-sec">Your Sessions</h3><ol class="pp-agenda">${agenda}</ol>
+    ${extra || extraBtns ? `<h3 class="fsec pp-sec">Extra Practice</h3><div class="pp-extra">${extra}${extraBtns ? `<div class="pp-extra-btns">${extraBtns}</div>` : ""}</div>` : ""}
+    <h3 class="fsec pp-sec">Topics</h3><ul class="pp-covs">${topicRows}</ul>`;
+  // the × in the header closes; the footer holds what changes the plan
+  foot.innerHTML = `${P.manual ? "" : `<button type="button" class="btn" data-pp="edit">Edit Topics</button>`}${sm.missed && !past ? `<button type="button" class="btn" data-pp="catch">Catch Up</button>` : ""}${P.manual ? `<button type="button" class="btn" data-pp="replan">Let Studyboard Plan It</button><button type="button" class="btn primary" data-pp="manual">Add Sessions</button>` : `<button type="button" class="btn primary" data-pp="replan">Re-Plan</button>`}`;
   const t = $("#ppTitle"); if (t) t.textContent = "Prep Plan";
 }
 /* First, for an exam with no plan yet: Studyboard plans it, or the student makes their own */
@@ -98595,7 +98618,7 @@ function manualCreate(ex){
   applyChanges(changes, `Added ${n} prep session${n === 1 ? "" : "s"} for ${ex.title}`);
   S.m = null; S.step = "view"; draw();
 }
-function draw(){ if (!S) return; if (S.step === "view") drawView(); else if (S.step === "choose") drawChoose(); else if (S.step === "manual") drawManual(); else drawPlan(); }
+function draw(){ if (!S) return; { const f = $("#ppFoot"); if (f) f.classList.toggle("pp-foot", S.step === "view"); } if (S.step === "view") drawView(); else if (S.step === "choose") drawChoose(); else if (S.step === "manual") drawManual(); else drawPlan(); }
 function sheet(){
   openSheet(`<form class="sheet ai-sheet ep pp"><div class="sheet-head"><h2 id="ppTitle">Exam Prep</h2><button type="button" class="icon-btn" data-act="close" aria-label="Close">${CLOSE}</button></div><div class="sheet-body" id="ppBody"></div><div class="sheet-foot" id="ppFoot"></div></form>`);
   const form = dlg.querySelector("form");
