@@ -594,6 +594,7 @@ async function simulate(browser, base, p){
           if (k === "ftg") out.push(acts.includes("ftg-pro") ? "up:ftg" : "ftg"); if (k === "ws" && acts.includes("ws-open")) out.push("ws"); if (k === "ws" && acts.includes("ws-pro")) out.push("up:ws"); });
         document.querySelectorAll(".offer-card").forEach(c => out.push("offer:" + (c.dataset.offer || "?")));
         document.querySelectorAll(".pm-btn, [data-moment]").forEach(b => out.push("moment:" + (b.dataset.kind || b.dataset.moment || "?")));
+        document.querySelectorAll('#view [data-act="tb-open"]').forEach(() => out.push("moment:teach"));
         return [...new Set(out)];
       }).catch(() => []);
       if (pro.length) log.proSeen.push({d, kinds: pro, urgent: sts.some(x => !x.it.exam && x.appId && x.submitted == null && x.due === d && x.prog < x.it.E)});
@@ -625,6 +626,22 @@ async function simulate(browser, base, p){
         const id = (owl.ids.find(x => /^owl-move:/.test(x)) || "").split(":")[1];
         if (late && R() < 0.75) { if (await press(`.plan-notes [data-act="owl-move"][data-id="${id}"]`, "night owl move")) { log.owl = {d, a: "move", to: Number(id)}; rec.acts.push("moved end of day"); } }
         else if (await press('.plan-notes [data-act="owl-hide"]', "night owl not now")) log.owl = {d, a: "no"};
+      }
+      // the Pro buttons in the plan's own rows (Mock Exam, Solve, Record, Teach It Back) and the Quiz Me offer: a student who likes
+      // AI tools tries one now and then, which spends free uses and, once they're gone, meets the Pro sheet
+      {
+        const btns = await page.evaluate(() => [...document.querySelectorAll('#view .pm-btn[data-act="pm-go"], #view [data-act="tb-open"], #view .offer-card [data-act="offer-go"], .plan-notes [data-act="offer-go"]')]
+          .filter(b => b.offsetParent).map(b => ({act: b.dataset.act, kind: b.dataset.kind || (b.dataset.act === "tb-open" ? "teach" : "offer"), id: b.dataset.id || ""}))).catch(() => []);
+        if (btns.length && R() < 0.15 + 0.35 * p.prof.ai) {
+          const b = btns[Math.floor(R() * btns.length)];
+          const sel = `[data-act="${b.act}"]${b.id ? `[data-id="${b.id.replace(/"/g, '\\"')}"]` : ""}`;
+          if (await press(`#view ${sel}, .plan-notes ${sel}`, "Pro button " + b.kind)) {
+            await sleep(500); const ds = await dialogs(page), pw = ds.find(x => x.pro);
+            if (pw) log.paywalls.push({d, date: T.addDaysIso(start, d), context: "Pro button: " + b.kind, reason: pw.reason, head: pw.head});
+            log.proActs.push({d, k: "moment:" + b.kind, a: pw ? "paywall" : "open", view: ds.map(x => x.head).join(" | ").slice(0, 100)}); rec.acts.push("pro button: " + b.kind);
+            await clearDialogs(d, "pro button");
+          }
+        }
       }
       // a tidy student deals with "How did it go?" now and then: Skip (reflecting is its own flow)
       const wrap = row("wrap");

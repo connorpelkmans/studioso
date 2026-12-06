@@ -5,7 +5,7 @@
 // 3. "How did X go?" in Heads Up is asked on 3 days at most.
 // 4. Night owls: after opens late in the evening on 3 days, Heads Up offers once to move the end of the day; Move saves it.
 // 5. A course well below its goal points to Fix This Grade (free plan, with the course's free use left); Not Now hides it.
-// 6. The free Writing Studio paper is offered for the paper worth the most, not the one due first.
+// 6. The free Writing Studio paper is offered for the first real paper coming up (not a tiny weekly response).
 // The clock starts on Tuesday 8 December 2026, 9:00 AM.
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
@@ -41,6 +41,7 @@ const SEED = () => ({v: 2, updated: 1, settings: {grades: {prompt: false}},
     task("h3", "Final exam", "his", "Exam", day(40), {weight: 30}),
     // 6. two papers: a 2% response due first, a 30% research essay later
     task("e1", "Response paper 4", "eng", "Assignment", day(4), {weight: 2}),
+    task("e3", "Close reading essay", "eng", "Assignment", day(8), {weight: 10}),
     task("e2", "Research essay", "eng", "Assignment", day(15), {weight: 30})]});
 (async () => {
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
@@ -103,7 +104,7 @@ const SEED = () => ({v: 2, updated: 1, settings: {grades: {prompt: false}},
     ok(log.seen.length === 1 && log.seen[0].k === "ftg" && log.no.ftg, "the pacing log has the one suggestion shown and its Not Now");
     await page.evaluate(() => localStorage.removeItem("studyboard:pace")); await page.close(); page = await open(when(0, 10));
     const ws = (await notes(page)).find(r => r.k === "pn-ws");
-    ok(ws && /Research essay/.test(ws.t) && /worth 30% of your grade/.test(ws.t), "the free paper is offered for the 30% research essay, not the 2% response: " + (ws && ws.t));
+    ok(ws && /Close reading essay/.test(ws.t) && /worth 10% of your grade/.test(ws.t), "the free paper goes on the first real paper (10%), not the 2% response, leaving the 30% one for Pro: " + (ws && ws.t));
     await page.close();
     // 3 days on, the wrap question is gone from Heads Up
     page = await open(when(3, 9));

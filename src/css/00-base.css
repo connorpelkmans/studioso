@@ -3019,3 +3019,7 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 #timeAsk .ta-q{flex:1 1 220px;min-width:0}
 #timeAsk .ta-opts{display:flex;gap:6px;flex-wrap:wrap}
 #timeAsk .ta-x{position:absolute;top:6px;right:8px;border:0;background:none;font-size:1.2rem;line-height:1;color:inherit;opacity:.6;cursor:pointer;padding:4px}
+
+/* "Day ends 11:00 PM" on the day's last free block: a quiet link to change it (01-board.js eodLink) */
+.dtl-c .dtl-eod{display:block;margin-top:2px;padding:0;font-size:.74rem;font-weight:500;opacity:.75;text-align:left;white-space:nowrap}
+.dtl-c .dtl-eod:hover,.dtl-c .dtl-eod:focus-visible{opacity:1;text-decoration:underline}

@@ -2752,12 +2752,13 @@ function freeNote(inView){
   if (!window.SBPRO || !SBPRO.locked() || inPreview()) return null;
   if (!(freeLeft() > 0)) return upNote(inView);
   const today = todayISO(), hid = (() => { try { return JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; } catch (e) { return {}; } })();
-  // the paper worth the most of the grade among those due in the next 5 weeks (the sooner one on a tie); offered once it's due within
-  // 3 weeks, so the term's one free paper isn't spent on a 2% response when a 30% essay comes later
+  // the first real paper coming up (due in 2 to 21 days), so the free one is a full taste of the Studyboard Writing Studio, and the
+  // term's biggest paper, usually later, meets Pro when it matters most. A paper known to be worth under 5% (a weekly response) is
+  // skipped: it's too small to show what the Writing Studio does. Unknown weights count, as most papers have one only on the syllabus.
   const share = x => { try { const v = window.SBGRADES && SBGRADES.catShare ? SBGRADES.catShare(x) : null; if (v > 0) return v; } catch (e) {} return isNum(x.weight) && Number(x.weight) > 0 ? Number(x.weight) : 0; };
-  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 2 && dayDiff(today, x.due) <= 35 && eligible(x) && isEssay(x) && !hid[x.id] && (!inView || inView(x)))
-    .sort((a, b) => share(b) - share(a) || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))[0];
-  if (!t || dayDiff(today, t.due) > 21) return null;
+  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 2 && dayDiff(today, x.due) <= 21 && eligible(x) && isEssay(x) && !hid[x.id] && !(share(x) > 0 && share(x) < 5) && (!inView || inView(x)))
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : share(b) - share(a)))[0];
+  if (!t) return null;
   if (window.SBPACE && !SBPACE.take("ws")) return null;
   const n = dayDiff(today, t.due), c = courseOf(t.courseId), w = share(t);
   return {k: "ws", main: `<b>${esc(t.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is due in ${n} days${w ? `, worth ${Math.round(w * 10) / 10}% of your grade` : ""}. Your free Writing Studio paper this term is unused: sources, quotes, an outline and a citation check, all in one place.`,
