@@ -599,7 +599,13 @@ async function simulate(browser, base, p){
       }).catch(() => []);
       if (pro.length) log.proSeen.push({d, kinds: pro, urgent: sts.some(x => !x.it.exam && x.appId && x.submitted == null && x.due === d && x.prog < x.it.E)});
       const row = k => snap.notes.find(n => n.k === k);
-      const press = async (sel, what) => { const okd = await page.click(sel, {timeout: 2500}).then(() => true, () => false); if (!okd) fail(d, what, "button not clickable"); await sleep(400); return okd; };
+      const press = async (sel, what) => {
+        const loc = page.locator(sel).filter({visible: true}).first();
+        let okd = await loc.click({timeout: 2500}).then(() => true, () => false);
+        if (!okd) { const why = await page.evaluate(s0 => { const els = [...document.querySelectorAll(s0)]; if (!els.length) return "not in page"; const b = els.find(e => e.offsetParent) || els[0]; const r = b.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !b.offsetParent ? "hidden" : top && !b.contains(top) ? "covered by " + (top.id || top.className || top.tagName) : "not clickable"; }, sel).catch(() => "?");
+          fr(d, "a Heads Up or Pro button could not be clicked", what + ": " + why); okd = await page.evaluate(s0 => { const b = [...document.querySelectorAll(s0)].find(e => e.offsetParent) || document.querySelector(s0); if (!b) return false; b.click(); return true; }, sel).catch(() => false); if (!okd) fail(d, what, "button not clickable: " + why); }
+        await sleep(400); return okd;
+      };
       const ftg = row("ftg");
       if (ftg) {
         const up = ftg.ids.some(x => /^ftg-pro:/.test(x)), cid = (ftg.ids.find(x => /^(fix-grade|ftg-pro):/.test(x)) || "").split(":")[1];

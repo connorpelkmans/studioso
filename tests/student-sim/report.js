@@ -150,7 +150,7 @@ function metrics(logs, run){
       P.perStudent[lg.id] = {views: v, days: seen.length, paywalls: pw.length, kinds: [...new Set(seen.flatMap(x => x.kinds))].join(" "), moments: (lg.proSeen || []).filter(x => x.kinds.some(k => /^moment:/.test(k))).length};
     });
     M.totals.pace = {freeStudents: P.students, reachPct: pct(P.reach, P.students), upsellReachPct: pct(P.upsellReach, P.students), paywallReachPct: pct(P.paywallReach, P.students),
-      viewsPerStudentWeek: P.weeks ? r1(P.views / P.weeks * 10) / 10 : 0, viewsPerStudent: P.students ? r1(P.views / P.students) : 0, maxInADay: P.maxDay, maxIn7Days: P.max7,
+      viewsPerStudentWeek: P.weeks ? Math.round(P.views / P.weeks * 100) / 100 : 0, viewsPerStudent: P.students ? r1(P.views / P.students) : 0, maxInADay: P.maxDay, maxIn7Days: P.max7,
       onUrgentDaysPct: pct(P.urgentViews, P.views), notNow: P.notNow, openedFromSuggestion: P.opened, firstSeenDayMedian: q(P.firstDay, 0.5), perStudent: P.perStudent,
       paywallByFeature: Object.fromEntries(Object.entries(P.byFeature).map(([k, v]) => [k, pct(v.size, P.students)])), triedByFeature: Object.fromEntries(Object.entries(P.tried).map(([k, v]) => [k, pct(v.size, P.students)]))};
     const ta = logs.reduce((o, lg) => { const t = lg.timeAsk || {}; o.shown += t.shown || 0; o.answered += t.answered || 0; o.h += t.h || 0; return o; }, {shown: 0, answered: 0, h: 0});

@@ -9505,6 +9505,8 @@ function askTimeTaken(id){
     applyChanges([{kind: "task", id: x.id, after: addWork(clone(x), m, "log")}], `Logged ${lbl(m).replace("+", "")} on ${x.title}`);
   };
   bar._t = setTimeout(() => { bar.hidden = true; }, 12000);
+  // any tap elsewhere puts it away, so it never sits over the work under it
+  if (!bar._away) { bar._away = true; document.addEventListener("pointerdown", e => { if (!bar.hidden && !bar.contains(e.target)) { bar.hidden = true; clearTimeout(bar._t); } }, true); }
 }
 // Minutes per day for one task, newest day first: [{d, min, focus, logged, items}]
 function workByDay(t){
