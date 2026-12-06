@@ -185,9 +185,10 @@ function SEED(){
     await p3.click('.pro-recap [data-act="pro-recap-share"]'); await p3.waitForTimeout(500);
     const sh = await p3.evaluate(() => { const m = document.querySelector(".pro-recap .prc-share"); return m ? {t: m.innerText, hrefs: [...m.querySelectorAll("a")].map(a => a.href), img: !!m.querySelector("img.prc-sh-prev")} : null; });
     ok(sh && /Save Image/.test(sh.t) && /Copy Caption/.test(sh.t) && /Messages/.test(sh.t) && /WhatsApp/.test(sh.t) && sh.img && sh.hrefs.some(h => /wa\.me/.test(h) && /studyboardapp\.com/.test(decodeURIComponent(h))), "free: Share offers save, copy, messages and social links, with a preview of the card: " + (sh ? sh.t.replace(/\s+/g, " ").slice(0, 160) : "no menu"));
-    const madeWith = await p3.evaluate(() => new Promise(res => { const orig = CanvasRenderingContext2D.prototype.fillText, seen = []; CanvasRenderingContext2D.prototype.fillText = function (t) { seen.push(String(t)); return orig.apply(this, arguments); };
-      document.querySelector('.pro-recap [data-act="pro-recap-img"]').click(); setTimeout(() => { CanvasRenderingContext2D.prototype.fillText = orig; res(seen); }, 300); }));
-    ok(madeWith.includes("Made with Studyboard"), "free: the saved image says Made with Studyboard");
+    const drawn = await p3.evaluate(() => new Promise(res => { const P = CanvasRenderingContext2D.prototype, of = P.fillText, od = P.drawImage, seen = {t: [], img: []};
+      P.fillText = function (t) { seen.t.push(String(t)); return of.apply(this, arguments); }; P.drawImage = function (im) { seen.img.push(String(im && im.src || "").slice(0, 22)); return od.apply(this, arguments); };
+      document.querySelector('.pro-recap [data-act="pro-recap-img"]').click(); setTimeout(() => { P.fillText = of; P.drawImage = od; res(seen); }, 400); }));
+    ok(drawn.img.some(s => s.startsWith("data:image/webp")) && !drawn.t.some(t => /Made with/.test(t)), "free: the saved image is signed with the Studyboard logo");
     await p3.click('.pro-recap [data-act="pro-recap-share-x"]'); await p3.waitForTimeout(200);
     ok(await p3.locator(".pro-recap .prc-share").count() === 0, "free: the share menu closes");
     await p3.click('.pro-recap .prc-ins'); await p3.waitForTimeout(400);
