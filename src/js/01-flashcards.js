@@ -584,7 +584,7 @@ function deckSheet(d){
   openSheet(`<form class="sheet">${bandHead(isNew ? "New Deck" : "Edit Deck", SH_IC.card, "var(--accent-band,var(--accent))", "", isNew ? "" : esc(d.name))}
     <div class="sheet-body">${REQ_NOTE}
       <label class="f"><span class="lh">Deck Name ${REQ}</span><input type="text" name="name" required maxlength="120" value="${esc(d.name)}" autofocus placeholder="e.g. Population ecology"></label>
-      <label class="f">Course<select name="courseId">${courseSelectHtml(d.courseId)}</select></label>
+      <label class="f"><span class="lh">Course <span class="hint" id="dkCHint">${d.courseId ? "" : "so it counts toward that course's exams"}</span></span><select name="courseId">${courseSelectHtml(d.courseId)}</select></label>
       ${!isNew && window.SBXR ? SBXR.countsHtml(d, "") : ""}
       <label class="f"><span class="lh">Card Style <span class="hint">how cards look while you study</span></span><select name="cardStyle"><option value="">${esc((CARD_STYLES.find(x => x.id === deckDefaultStyle(d)) || CARD_STYLES[0]).name)} (default)</option>${cardStyleGroups().map(([label, list]) => `<optgroup label="${esc(label)}">${list.map(x => `<option value="${x.id}" ${d.cardStyle === x.id ? "selected" : ""} ${owns("card", x.id) ? "" : "disabled"}>${esc(x.name)}${x.tier === "pro" ? " ✦" : ""}</option>`).join("")}</optgroup>`).join("")}</select></label>
     </div>
@@ -596,6 +596,12 @@ function deckSheet(d){
     else { const links = window.SBXR ? SBXR.countsChanges(dlg, d.id, "") : []; saveDeck(Object.assign(clone(state.decks[d.id]), {name, courseId: fd.get("courseId") || "", cardStyle: cs}), "Deck saved"); if (links.length) applyChanges(links, null); }
   });
   const del = $("#dkDel");
+  // a new deck with no course: guess one from its name ("Bio 110 cell parts", "Physics forces") as the student types
+  if (isNew) { const nm = dlg.querySelector('input[name="name"]'), sel = dlg.querySelector('select[name="courseId"]'), hint = dlg.querySelector("#dkCHint"); let touched = !!(sel && sel.value);
+    if (sel) sel.addEventListener("change", () => { touched = true; if (hint) hint.textContent = sel.value ? "" : "so it counts toward that course's exams"; });
+    if (nm && sel) nm.addEventListener("input", () => { if (touched) return; const v = " " + nm.value.toLowerCase().replace(/[^a-z0-9]+/g, " ") + " ";
+      const hit = coursesArr().find(c => [c.code, c.name].concat(String(c.name || "").split(/\s+/).filter(w => w.length >= 5)).filter(Boolean).some(w => { const k = String(w).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); return k.length >= 3 && v.includes(" " + k + " "); }));
+      sel.value = hit ? hit.id : ""; if (hint) hint.textContent = hit ? "guessed from the name" : "so it counts toward that course's exams"; }); }
   if (del) del.addEventListener("click", () => { dlg.close(); ui.deckId = null; applyChanges([{kind: "deck", id: d.id, after: null}], `Deleted ${d.name}`); });
 }
 function cardSheet(d, cardId){
