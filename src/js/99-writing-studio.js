@@ -792,7 +792,9 @@ const CITE = (() => {
     const Q = /[“"]([^”"\n]{30,500})[”"]/g;
     while ((m = Q.exec(body))) {
       const after = body.slice(m.index + m[0].length, m.index + m[0].length + 160), before = body.slice(Math.max(0, m.index - 200), m.index);
-      const sAfter = after.split(/(?<=[.?!])\s+(?=[\p{Lu}“"])/u)[0], sBefore = before.split(/[.?!]\s+(?=[\p{Lu}“"])/u).pop();
+      // a quote that ends its sentence inside the marks (…in first period.") has nothing after it in that sentence: the next
+      // sentence's citation belongs to the next sentence
+      const sAfter = /[.?!]$/.test(m[1]) && /^\s+[\p{Lu}“"]/u.test(after) ? "" : after.split(/(?<=[.?!])\s+(?=[\p{Lu}“"])/u)[0], sBefore = before.split(/[.?!]\s+(?=[\p{Lu}“"])/u).pop();
       const has = s => /\([^()]*(\d|n\.\s?d\.)[^()]*\)/.test(s) || /\[\d{1,3}/.test(s) || /^[.,;:]?\s*\d{1,3}\b/.test(s) || /^[.,;:]?\s*[⁰¹²³⁴⁵⁶⁷⁸⁹]/.test(s) || (kind === "author" && named.some(x => famRe(keyName(x)).test(s)));
       if (!has(sAfter) && !has(sBefore)) bare.push([m[1].split(/\s+/).slice(0, 8).join(" "), m.index, m[0].length]);
     }
@@ -1848,7 +1850,17 @@ function readerHtml(t, w){
     <div class="ws-rdwrap"><div class="ws-rd${laid ? " is-doc" : ""}" data-ws-rd aria-label="Your paper: click to cite, select to quote"${laid ? ` style="${esc(`font-family:${fontCss(L.lay.base.font)};font-size:${Math.round(L.lay.base.size * 4 / 3 * 10) / 10}px`)}"` : ""}>${paras}</div></div>`;
 }
 // The citations a click can put in: each source's own (in brackets) and the form for the middle of a sentence
-function citeForms(t, w, sid){ const paren = CITE.runsText(citeOf(t, w, sid, "")).trim(); return {paren, narr: CITE.narrOf(paren)}; }
+// Cited right after a direct quote that's one of the source's saved quotes with a page, the citation carries that page ("(Rivera and
+// Okafor 53)"), as MLA and APA ask for a quotation. at: where the citation goes in the draft.
+function quotePage(w, sid, at){
+  const text = w.draft && w.draft.t || ""; if (!(at > 0)) return "";
+  const head = text.slice(Math.max(0, at - 600), at), m = /[“"]([^”"\n]{8,500})[”"]\s*[.,;:]?\s*$/.exec(head);
+  if (!m) return "";
+  const said = normText(m[1]);
+  const x = (w.q || []).find(y => y.sid === sid && y.p && said && (normText(y.t).includes(said) || said.includes(normText(y.t))));
+  return x ? String(x.p) : "";
+}
+function citeForms(t, w, sid, at){ const paren = CITE.runsText(citeOf(t, w, sid, quotePage(w, sid, at))).trim(); return {paren, narr: CITE.narrOf(paren)}; }
 // the menu at a click or a selection: Cite Here (or Cite After It), Add Quote; then which source, each showing exactly what goes in
 function popHtml(t, w){
   const P = W.pop; if (!P) return "";
@@ -1856,9 +1868,9 @@ function popHtml(t, w){
   const srcs = w.src.filter(s => CITE.keyName(s));
   if (P.mode === "cite" || P.mode === "quote") {
     if (!srcs.length) return `<div class="ws-pop-h">No sources yet</div><p class="mini">Add your sources on the Sources tab first.</p><button type="button" class="btn small" data-ws-go="sources">Go to Sources</button>`;
-    const ctx = sid => { const s0 = srcs.find(x => x.id === sid), f = citeForms(t, w, s0.id), pl = CITE.citePlace(d.t, P.b, f), e = pl.edit, a0 = Math.max(0, e.at - 48), b0 = Math.min(d.t.length, e.at + e.len + 36), cl = x => esc(x.replace(/\s+/g, " ")); return `${a0 > 0 ? "…" : ""}${cl(d.t.slice(a0, e.at))}${e.len ? `<del>${cl(d.t.slice(e.at, e.at + e.len))}</del>` : ""}<ins>${cl(e.to)}</ins>${cl(d.t.slice(e.at + e.len, b0))}${b0 < d.t.length ? "…" : ""}`; };
+    const ctx = sid => { const s0 = srcs.find(x => x.id === sid), f = citeForms(t, w, s0.id, P.b), pl = CITE.citePlace(d.t, P.b, f), e = pl.edit, a0 = Math.max(0, e.at - 48), b0 = Math.min(d.t.length, e.at + e.len + 36), cl = x => esc(x.replace(/\s+/g, " ")); return `${a0 > 0 ? "…" : ""}${cl(d.t.slice(a0, e.at))}${e.len ? `<del>${cl(d.t.slice(e.at, e.at + e.len))}</del>` : ""}<ins>${cl(e.to)}</ins>${cl(d.t.slice(e.at + e.len, b0))}${b0 < d.t.length ? "…" : ""}`; };
     const rows = srcs.map(s => {
-      const f = citeForms(t, w, s.id), pl = P.mode === "cite" ? CITE.citePlace(d.t, P.b, f) : null;
+      const f = citeForms(t, w, s.id, P.b), pl = P.mode === "cite" ? CITE.citePlace(d.t, P.b, f) : null;
       return `<button type="button" class="ws-pop-s" data-ws-pops="${esc(s.id)}"${pl ? ` data-ctx="${esc(ctx(s.id))}"` : ""}><b>${esc(pl ? (pl.kind === "mid" ? f.narr : f.paren) : CITE.keyName(s) + (CITE.yearOf(s) ? ` (${CITE.yearOf(s)})` : ""))}</b><span class="mini">${esc(cut(s.title || "", 70))}</span></button>`;
     }).join("");
     const how = P.mode === "quote" ? "Which source is it from?" : CITE.citePlace(d.t, P.b, {paren: "(A)", narr: "A"}).kind === "mid" ? "In the middle of a sentence: the authors go in it" : "At the end of a sentence: in brackets, before the full stop";
@@ -1875,7 +1887,7 @@ function popHtml(t, w){
 // Cite Here: the citation in the paper (the draft, its note, or its linked doc, as a fix is), then checked again
 async function citeHere(t, sid){
   const w = wsOf(state.tasks[t.id]), P = W.pop; if (!w.draft || !P) return;
-  const f = citeForms(t, w, sid), pl = CITE.citePlace(w.draft.t, P.b, f), what = pl.kind === "mid" ? f.narr : f.paren, l = ldOf(w);
+  const f = citeForms(t, w, sid, P.b), pl = CITE.citePlace(w.draft.t, P.b, f), what = pl.kind === "mid" ? f.narr : f.paren, l = ldOf(w);
   W.pop = null;
   const n = await fixDraft(state.tasks[t.id], [pl.edit], `Added ${what} to your paper`);
   if (n) W.okMsg = `Added ${what} ${pl.kind === "mid" ? "in the sentence" : pl.quote ? "after the quotation" : "at the end of the sentence"}${l ? `, in ${l.name || "your " + ldName(l)}` : ""}.`;
