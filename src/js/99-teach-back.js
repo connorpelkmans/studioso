@@ -183,16 +183,22 @@ function draw(){
   const ex = state.tasks[TB.exId], t = ex && findTopic(ex, TB.topicId), body = TB.el.querySelector("#tbBody"), foot = TB.el.querySelector("#tbFoot");
   if (!t || !body) { if (dlg.open) dlg.close(); return; }
   const ta = TB.el.querySelector("#tbText"); if (ta && !TB.res) TB.text = ta.value;
-  const ls = liveLinks(t), has = ls.length > 0, R = TB.res;
-  const top = `<p class="tb-topic"><b>${esc(t.name)}</b><span class="mini"> ${esc(ex.title)} · now ${esc(CONF[t.conf] || "OK")}</span></p>`;
+  const ls = liveLinks(t), has = ls.length > 0, R = TB.res, c = typeof courseOf === "function" ? courseOf(ex.courseId) : null;
+  const confChip = v => `<span class="tb-conf c-${esc(v || "ok")}">${esc(CONF[v] || "OK")}</span>`;
+  // the top of every step: what you're explaining, for which exam, how sure you said you are, and which step this is
+  const top = `<div class="tb-hero" style="--c:${esc(typeof colorOf === "function" ? colorOf(ex.courseId) : "var(--accent)")}">
+      <ol class="tb-steps" aria-label="Steps"><li class="${R ? "done" : "on"}"${R ? "" : ' aria-current="step"'}><i>1</i> Explain</li><li class="${R ? "on" : ""}"${R ? ' aria-current="step"' : ""}><i>2</i> See How You Did</li></ol>
+      <p class="tb-topic"><b>${esc(t.name)}</b></p>
+      <p class="tb-meta">${c ? `<span class="tb-course">${esc(courseLabel(c))}</span>` : ""}<span>${esc(ex.title)}</span><span class="tb-dot" aria-hidden="true">·</span><span>Your confidence: ${confChip(t.conf)}</span></p>
+    </div>`;
   if (!R) {
     body.innerHTML = `${top}
-      ${has ? `<p class="mini tb-mat">Checked against what's linked: ${esc(linkLine(ls))}</p>`
+      ${has ? `<div class="tb-mat"><span class="tb-lbl">Checked against</span>${ls.map(l => `<span class="tb-mchip">${l.k === "deck" ? `Deck: <b>${esc(l.title)}</b> (${esc(plural(l.cards.length, "card"))})` : `${l.k === "note" ? "Note" : "File"}: <b>${esc(l.title)}</b>`}</span>`).join("")}</div>`
         : `<div class="tb-none"><p style="margin:0"><b>Nothing is linked to this topic yet.</b> Teach It Back checks your explanation against your own decks, notes and files, so link them first.</p>
           <div class="tb-row"><button type="button" class="btn small" data-tb="link">Link Material</button></div>
           <label class="mi-check"><input type="checkbox" data-tb="general"${TB.general ? " checked" : ""}> Check against general knowledge instead <span class="mini">(not your course's material)</span></label></div>`}
       ${aiReady() ? "" : `<p class="mini tb-ai">Checking uses AI. <button type="button" class="link-btn" data-tb="setup">Set Up AI</button> first; what you write here is kept.</p>`}
-      <label class="f"><span class="lh">Explain It in Your Own Words <span class="hint">as if teaching a friend who missed the class, without notes</span></span>
+      <label class="f tb-write"><span class="lh">Explain ${esc(t.name)} in Your Own Words</span><span class="tb-hint">Pretend you're teaching a friend who missed the class. No notes.</span>
         <textarea id="tbText" rows="8" maxlength="6000" placeholder="Start with what ${esc(t.name)} is, then how it works and why it matters…"${TB.busy ? " disabled" : ""}${TB.sr ? " readonly" : ""}>${esc(TB.text)}</textarea></label>
       ${SRC() ? `<div class="tb-row"><button type="button" class="btn small tb-mic${TB.sr ? " on" : ""}" data-tb="mic" aria-pressed="${!!TB.sr}"${TB.busy ? " disabled" : ""}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> ${TB.sr ? "Stop Listening" : "Speak Instead"}</button>${TB.sr ? `<span class="mini" role="status">Listening… talk it through, then Stop.</span>` : ""}</div>` : ""}
       <p class="status-msg tb-msg" id="tbStatus" role="status" aria-live="polite">${TB.busy ? `<span class="ai-spin" aria-hidden="true"></span> Checking ${TB.general ? "against general knowledge" : "against your material"}…` : esc(TB.msg || "")}</p>`;
@@ -200,18 +206,24 @@ function draw(){
     foot.innerHTML = `<button type="button" class="btn" data-tb="back">Back to Prep Plan</button><span class="spacer"></span><button type="button" class="btn primary ai-btn" data-tb="check"${TB.busy || !can ? " disabled" : ""}>${AI_ICON} ${TB.busy ? "Checking…" : "Check My Explanation"}</button>`;
     return;
   }
-  const same = t.conf === R.conf, n = R.missed.filter(m => m.front && m.back).length;
+  const same = t.conf === R.conf, n = R.missed.filter(m => m.front && m.back).length, tot = R.right.length + R.missed.length;
+  const share = tot ? R.right.length / tot : 0;
+  const verdict = !R.missed.length ? "You know this one. Nice work." : share >= 0.6 ? "Nearly there. Fix the points below and you've got it." : share > 0 ? "A good start. Go over the points below, then try again." : "This one needs another look. Start with the points below.";
   body.innerHTML = `${top}
     ${R.general ? `<p class="tb-gen"><b>Checked against general knowledge, not your course's material.</b> Your class may teach it differently. Link your notes or a deck to this topic for a check against them.</p>` : ""}
     ${R.unread && R.unread.length ? `<p class="mini" style="margin:0">Couldn't read ${esc(R.unread.join(", "))}, so it wasn't part of the check.</p>` : ""}
-    <p class="tb-sum"><b>${plural(R.right.length, "point")} right, ${plural(R.missed.length, "point")} to fix.</b></p>
-    <div class="tb-sug"><div><span class="mini">Suggested confidence</span><b>${esc(CONF[R.conf])}</b>${R.reason ? `<span class="mini">${esc(R.reason)}</span>` : ""}</div>
-      ${same ? `<span class="mini tb-same">Matches what you set</span>` : `<button type="button" class="btn small primary" data-tb="conf" data-v="${R.conf}">Set to ${esc(CONF[R.conf])}</button>`}</div>
-    ${R.right.length ? `<h3 class="fsec">What You Got Right</h3><ul class="tb-list tb-ok">${R.right.map((x, i) => `<li><span>${esc(x.point)}</span>${srcBtn(x, i, "r")}</li>`).join("")}</ul>` : ""}
-    ${R.missed.length ? `<h3 class="fsec">What You Missed or Got Wrong</h3><ul class="tb-list tb-miss">${R.missed.map((x, i) => `<li><span><i class="tb-k ${x.kind}">${x.kind === "wrong" ? "Wrong" : "Missed"}</i> ${esc(x.point)}</span>${srcBtn(x, i, "m")}</li>`).join("")}</ul>` : ""}
-    ${n ? `<div class="tb-row"><button type="button" class="btn small" data-tb="cards">Make Cards From What I Missed (${n})</button>${TB.made ? `<span class="mini">Made ${plural(TB.made, "draft card")}.</span>` : ""}</div>` : ""}
+    <div class="tb-score">
+      <div class="tb-big" aria-hidden="true"><b>${R.right.length}</b><span>/ ${tot}</span></div>
+      <div class="tb-score-t"><p class="tb-sum"><b>${plural(R.right.length, "point")} right, ${plural(R.missed.length, "point")} to fix.</b></p><p class="tb-verdict">${esc(verdict)}</p>
+        <div class="tb-pips" aria-hidden="true">${R.right.map(() => `<i class="ok"></i>`).join("")}${R.missed.map(m => `<i class="${m.kind === "wrong" ? "wrong" : "miss"}"></i>`).join("")}</div></div>
+    </div>
+    <div class="tb-sug"><div><span class="mini">Suggested confidence</span><b>${confChip(R.conf)}</b>${R.reason ? `<span class="mini">${esc(R.reason)}</span>` : ""}</div>
+      ${same ? `<span class="mini tb-same">✓ Matches what you set</span>` : `<button type="button" class="btn small primary" data-tb="conf" data-v="${R.conf}">Change ${esc(CONF[t.conf] || "OK")} to ${esc(CONF[R.conf])}</button>`}</div>
+    ${R.missed.length ? `<section class="tb-sec"><h3 class="tb-h miss"><span class="tb-ic" aria-hidden="true">!</span>To Fix <span class="tb-n">${R.missed.length}</span></h3><ul class="tb-list tb-miss">${R.missed.map((x, i) => `<li><i class="tb-k ${x.kind}">${x.kind === "wrong" ? "Wrong" : "Missed"}</i><span>${esc(x.point)}</span>${srcBtn(x, i, "m")}</li>`).join("")}</ul>
+      ${n ? `<div class="tb-row"><button type="button" class="btn small tb-cards" data-tb="cards">Make Cards From What I Missed (${n})</button>${TB.made ? `<span class="mini">Made ${plural(TB.made, "draft card")}.</span>` : ""}</div>` : ""}</section>` : ""}
+    ${R.right.length ? `<section class="tb-sec"><h3 class="tb-h ok"><span class="tb-ic" aria-hidden="true">✓</span>Got Right <span class="tb-n">${R.right.length}</span></h3><ul class="tb-list tb-ok">${R.right.map((x, i) => `<li><span>${esc(x.point)}</span>${srcBtn(x, i, "r")}</li>`).join("")}</ul></section>` : ""}
     <details class="tb-yours"><summary>Your Explanation</summary><p>${esc(R.text)}</p></details>`;
-  foot.innerHTML = `<button type="button" class="btn" data-tb="back">Back to Prep Plan</button><span class="spacer"></span><button type="button" class="btn" data-tb="again">Try Again</button>`;
+  foot.innerHTML = `<button type="button" class="btn" data-tb="back">Back to Prep Plan</button><span class="spacer"></span><button type="button" class="btn primary" data-tb="again">Try Again</button>`;
 }
 function onClick(e){
   const b = e.target.closest && e.target.closest("[data-tb]"); if (!b || !TB || b.tagName === "INPUT") return;
@@ -317,6 +329,55 @@ css.textContent = `
 .tb-k{font-style:normal;font-weight:700;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
 .tb-k.wrong{color:var(--danger,#C0392B)}
 .tb-yours p{white-space:pre-wrap;margin:6px 0 0;overflow-wrap:anywhere}
+.tb-sheet #tbBody{display:grid;gap:14px}
+.tb-hero{display:grid;gap:4px;padding:14px 16px;border-radius:16px;background:linear-gradient(150deg,color-mix(in srgb,var(--c) 14%,var(--surface)),var(--surface) 75%);border:1px solid color-mix(in srgb,var(--c) 30%,var(--line))}
+.tb-steps{list-style:none;margin:0 0 6px;padding:0;display:flex;gap:6px;flex-wrap:wrap}
+.tb-steps li{display:inline-flex;align-items:center;gap:6px;font:700 .75rem var(--display);color:var(--muted);padding:3px 10px 3px 3px;border-radius:999px;background:var(--field)}
+.tb-steps i{font-style:normal;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--line);color:var(--muted);font-size:.7rem}
+.tb-steps li.on{background:var(--accent);color:#fff}.tb-steps li.on i{background:#fff;color:var(--accent)}
+.tb-steps li.done i{background:var(--leaf,#1E9E74);color:#fff}
+.tb-topic{margin:0;display:block}
+.tb-topic b{font:800 1.45rem/1.15 var(--display)}
+.tb-meta{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;color:var(--muted);font-size:.88rem}
+.tb-course{font:700 .7rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 75%,var(--ink));background:color-mix(in srgb,var(--c) 14%,var(--surface));padding:2px 8px;border-radius:999px}
+.tb-conf{display:inline-block;font:700 .78rem var(--display);padding:2px 9px;border-radius:999px;background:var(--field);color:var(--ink)}
+.tb-conf.c-weak{background:color-mix(in srgb,var(--warn,#C47A00) 18%,var(--surface));color:color-mix(in srgb,var(--warn,#C47A00) 70%,var(--ink))}
+.tb-conf.c-strong{background:color-mix(in srgb,var(--leaf,#1E9E74) 18%,var(--surface));color:color-mix(in srgb,var(--leaf,#1E9E74) 70%,var(--ink))}
+.tb-mat{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.82rem}
+.tb-lbl{font:700 .68rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.tb-mchip{padding:3px 9px;border-radius:999px;background:var(--field);border:1px solid var(--line);color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-mchip b{color:var(--ink);font-weight:600}
+.tb-write{display:grid;gap:4px}
+.tb-write .lh{font:700 1rem var(--display)}
+.tb-hint{font-size:.85rem;color:var(--muted);margin-bottom:4px}
+/* results: the score first */
+.tb-score{display:flex;align-items:center;gap:16px;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:var(--surface)}
+.tb-big{flex:none;display:flex;align-items:baseline;gap:4px;font-family:var(--display)}
+.tb-big b{font-size:2.8rem;font-weight:800;line-height:1;color:var(--accent)}
+.tb-big span{font-size:1.2rem;font-weight:700;color:var(--muted)}
+.tb-score-t{display:grid;gap:4px;min-width:0}
+.tb-score .tb-sum{margin:0;font-size:1rem}
+.tb-verdict{margin:0;color:var(--muted);font-size:.9rem}
+.tb-pips{display:flex;gap:4px;margin-top:4px}
+.tb-pips i{width:22px;height:6px;border-radius:3px;background:var(--line)}
+.tb-pips i.ok{background:var(--leaf,#1E9E74)}.tb-pips i.miss{background:var(--warn,#C47A00)}.tb-pips i.wrong{background:var(--danger,#C0392B)}
+.tb-sug b{font-size:1rem}
+.tb-same{color:var(--leaf,#1E9E74);font-weight:700}
+.tb-sec{display:grid;gap:8px}
+.tb-h{margin:4px 0 0;display:flex;align-items:center;gap:8px;font:800 1.02rem var(--display)}
+.tb-ic{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:.8rem}
+.tb-h.ok .tb-ic{background:var(--leaf,#1E9E74)}.tb-h.miss .tb-ic{background:var(--warn,#C47A00)}
+.tb-n{font:700 .75rem var(--display);padding:1px 8px;border-radius:999px;background:var(--field);color:var(--muted)}
+.tb-sheet .tb-list{gap:8px}
+.tb-sheet .tb-list li{display:grid;gap:6px;justify-items:start;padding:10px 12px;border-radius:12px;border:1px solid var(--line);border-left-width:4px;background:var(--surface)}
+.tb-sheet .tb-ok li{border-left-color:var(--leaf,#1E9E74)}
+.tb-sheet .tb-miss li{border-left-color:var(--warn,#C47A00);background:color-mix(in srgb,var(--warn,#C47A00) 4%,var(--surface))}
+.tb-sheet .tb-k{margin:0;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--warn,#C47A00) 16%,var(--surface));color:color-mix(in srgb,var(--warn,#C47A00) 75%,var(--ink));font-size:.66rem}
+.tb-sheet .tb-k.wrong{background:color-mix(in srgb,var(--danger,#C0392B) 14%,var(--surface));color:var(--danger,#C0392B)}
+.tb-sheet .tb-src{font-size:.82rem;padding:3px 10px;border-radius:999px;background:var(--field);border:1px solid var(--line);text-decoration:none}
+.tb-cards{width:100%;justify-content:center}
+.tb-yours{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tb-yours summary{font-weight:700;cursor:pointer}
 `;
 document.head.appendChild(css);
 })();
