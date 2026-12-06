@@ -125320,22 +125320,19 @@ window.SBRUBRIC = {taskBtn, freeBtn, canFree, open, RBC, state: () => R, tab, ta
 /* Fix This Grade (Pro; after the free weeks, one free use a month for each course: PLAN.runsLeft("fix", course id)).
    - Entry: a "Fix This Grade" button on a course's Grades tab, under Target Grade, while the course is under its goal (or needs better
      than its average so far on the rest to reach it). No AI: everything is worked out on the device from the student's own data.
-   - The sheet says, in order:
-     1. Where you are: the current grade and its letter, the goal, the average needed on what's left, and how much of the course is
-        still to come. All from the Grades tab's own math (SBGRADES.math.courseGrade: weights, category weights, drop rules, bonus).
-     2. Why: the course points lost so far (an item worth 25% marked 78% lost 25 × 22% = 5.5 of the course's 100 points), grouped by
-        type (Exams, Quizzes, Labs, Assignments, and Missed work), largest first, each item with its weight and mark. The points are
-        the ones Where Your Points Went counts (SBGINS.lostOf), so dropped marks are left out and kept ones carry their real weight.
-     3. Habits, only when the data is there: marks on work started 3 or more days before it was due against work started the day
-        before or on the day, from the start dates Studyboard records (first focus or logged minutes, or the first move out of To Do;
-        the same as Your Patterns). This course's marks when each side has 2 or more, else all courses'; left out with fewer than 2
-        on a side, or when starting early didn't go with marks at least 5 points better.
-     4. A plan: study sessions for the graded work still to come in this course with the biggest payoff (its share of the course ×
-        the room above the student's usual mark on that kind of work), at most 3 items, sooner due dates placed first. Each gets 1 to
-        3 sessions of up to an hour (fewer when an Exam Prep plan or an earlier Fix This Grade already has sessions for it), spread
-        over the 14 days before it's due, in free time inside the student's study hours (Availability > Study Time) with classes,
-        events, availability blocks, days off and other pinned study around them (availFreeDay, as Today's Plan uses), within the
-        day's study budget. "Add N Sessions to My Calendar" makes them Study tasks pinned at those times, in one step with Undo.
+   - The sheet, in the order a student acts on it (see body()):
+     1. The deal: now, the goal and how much is still to come, and the average needed on it, as a lift above the usual marks.
+        From the Grades tab's own math (SBGRADES.math.courseGrade: weights, category weights, drop rules, bonus).
+     2. Your Targets: a mark to aim for on every graded item still to come (FIXG.targets: the same lift above the student's usual
+        mark on that kind of work, capped at 100), each with its plan: an exam's Prep Plan and topic map (or Make a Prep Plan),
+        work's habit reason (marks on work started 3+ days early against the day before, from the start dates Studyboard records,
+        this course's when each side has 2+, else all courses'; left out when there's too little or no gap of 5+ points), and the
+        study sessions that fit before it's due (FIXG.pick and FIXG.place: the biggest payoffs in the next 3 weeks, 1 to 3 sessions
+        of up to an hour in free time inside study hours, around classes, events and other pinned study).
+     3. Where the points went, folded into one line (SBGINS.lostOf: dropped marks left out, kept ones at their real weight).
+   - "Add N Sessions and Track" makes the sessions (Study tasks pinned at their times) and keeps the targets on the course (c.fix),
+     in one step with Undo. The Grades tab then shows Your Fix in place of the button (trackHtml): each target against the mark that
+     came in, the sessions done for the rest, and what's needed now; End takes it off.
    - It never says how likely anything is: only the numbers above.
    - Upgrade prompts (C): nothing opens by itself. On the free plan, once the course's free use this month is spent, the button's
      line on the Grades tab says so (and that finals are close, in the 14 days before a final exam); tapping it opens the Pro sheet
@@ -125433,7 +125430,19 @@ const FIXG = (() => {
     sessions.sort((a, b) => a.date.localeCompare(b.date) || a.s - b.s);
     return {sessions, short};
   }
-  return {why, habit, pick, place, carve, fit, HAB_MIN, HAB_GAP, LEAD, MIN_LEN};
+  /* Targets. items: [{id, share (% of the course), expect (the usual mark on that kind of work, %)}], need: the average needed on
+     them (%). The same lift d above each item's usual mark, capped at 100 (a capped item's shortfall goes to the others), solved so
+     the weighted average is need. need above 100: full marks on everything (out of reach). Each target is rounded up to a whole %. */
+  function targets(items, need){
+    const L = (items || []).filter(x => x && Number(x.share) > 0).map(x => Object.assign({}, x, {expect: isN(x.expect) ? clamp(Number(x.expect), 0, 100) : 75}));
+    const W = L.reduce((s, x) => s + Number(x.share), 0); if (!W || need == null) return {items: [], lift: 0, reach: true};
+    const avg = d => L.reduce((s, x) => s + Number(x.share) * clamp(x.expect + d, 0, 100), 0) / W;
+    if (need > 100) return {items: L.map(x => Object.assign(x, {target: 100})), lift: null, reach: false};
+    let lo = -100, hi = 100; for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (avg(mid) < need) lo = mid; else hi = mid; }
+    const d = Math.max(0, hi);
+    return {items: L.map(x => Object.assign(x, {target: Math.min(100, Math.ceil(clamp(x.expect + d, 0, 100) - 1e-9))})), lift: d, reach: true};
+  }
+  return {why, habit, pick, place, carve, fit, targets, HAB_MIN, HAB_GAP, LEAD, MIN_LEN};
 })();
 /*FIXG-END*/
 
@@ -125465,7 +125474,9 @@ function finalsSoon(){
 /* The button on the Grades tab */
 function btnHtml(gr){
   try {
-    if (!fixable(gr) || (typeof inPreview === "function" && inPreview())) return "";
+    if (typeof inPreview === "function" && inPreview()) return "";
+    const tr = trackHtml(gr); if (tr) return tr;
+    if (!fixable(gr)) return "";
     const cid = gr.c.id, lk = locked(), n = lk ? left(cid) : Infinity, again = lk && usedToday(cid), gone = lk && n <= 0 && !again;
     const tag = !lk ? (typeof tagPro === "function" && tagPro() ? ` ${PRO_BADGE}` : "") : gone ? ` ${PRO_BADGE}` : again ? "" : ` <span class="mini fx-free free-tag">${esc(plan().freeLabel("fix", {id: cid, n}))}</span>`;
     const sub = gone ? `Your free Fix This Grade for ${esc(courseLabel(gr.c))} this month is used.${finalsSoon() ? " With finals close, Pro" : " Pro"} has it for every course, any time.` : "See where the points went, and get study sessions that fit your week.";
@@ -125522,7 +125533,9 @@ function data(cid){
   const items = FIXG.pick(cands, today);
   const cfg = availCfg(), len = Math.max(FIXG.MIN_LEN, Math.min(60, cfg.maxSession || 60));
   const out = FIXG.place(items, {today, len, day: dayInfo(today, items.length ? items[items.length - 1].due : today)});
-  return {c, gr, where, why, hab, habAll, items, sessions: out.sessions, short: out.short, later: cands.filter(x => x.due > addDays(today, 21)).length};
+  const tg = FIXG.targets(cands.map(x => ({id: x.id, title: x.title, type: x.type, due: x.due, share: x.share, expect: x.expect})), need);
+  tg.items.sort((a, b) => a.due.localeCompare(b.due));
+  return {c, gr, where, why, hab, habAll, items, tg, sessions: out.sessions, short: out.short, later: cands.filter(x => x.due > addDays(today, 21)).length};
 }
 // A day's free time for a session: study hours less classes, events, availability blocks and other pinned study (availFreeDay,
 // as Today's Plan has it), and the minutes left in the day's study budget once the work already spread over it is counted
@@ -125549,36 +125562,53 @@ function dayInfo(from, to){
 /* The sheet */
 const S = {cid: "", d: null, free: false};
 const when = s => `${new Date(s.date + "T12:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"})}, ${availRange(s.s, s.e)}`;
+/* The sheet, in the order a student acts on it:
+   1. The deal: the grade to finish with and the average that takes on what's left
+   2. Your Targets: a mark to aim for on each graded item still to come (the same lift above the usual mark on that kind of work),
+      each with its plan: its Prep Plan and topics for an exam, when to start for work (from the habit, when there is one), and the
+      sessions that fit before it's due
+   3. Where the points went, folded into one line (it explains the targets; it can't be changed)
+   "Add Sessions and Track" puts the sessions in the calendar and keeps the targets on the course (c.fix): the Grades tab then shows
+   each target against the mark that comes in, and what's needed on the rest. */
+const isTest = t => t === "Exam" || t === "Quiz";
+function prepLine(id){
+  const ex = state.tasks[id]; if (!ex || !window.SBPREP) return "";
+  const has = ex.prep && SBPREP.sessions(id).length, M = has && SBPREP.mapOf ? SBPREP.mapOf(ex) : null;
+  return has ? `<p class="fx-tg-plan">Prep Plan: ${esc(M && M.total ? SBPREP.mapLine(M) : "planned")}. <button type="button" class="link-btn" data-act="exam-plan" data-id="${esc(id)}">Open Prep Plan</button></p>`
+    : `<p class="fx-tg-plan">No Prep Plan yet: it spreads review over the days before and checks every topic. <button type="button" class="link-btn" data-act="exam-plan" data-id="${esc(id)}">Make a Prep Plan</button></p>`;
+}
 function body(D){
   const m = M(), w = D.where, c = D.c, nm = esc(courseLabel(c)), P = v => m.fmtP(v), lt = (p, l) => `<b>${P(p)}</b>${l ? ` (${esc(l)})` : ""}`;
-  const parts = [];
-  // 1. Where you are
-  const needLine = w.need > 100
-    ? `Your goal is out of reach now, even with full marks on everything left: the most you can still finish with is ${lt(w.maxFinal, w.maxLetter)}. Every mark from here still counts, and the plan below still lifts the grade you end with.`
-    : `To reach it, you need an average of <b>${m.fmtN(w.need)}</b> on what's left, and <b>${m.fmtW(w.rem)}</b> of the course is still to come.`;
-  parts.push(`<section class="fx-sec"><h3 class="fsec">Where You Are</h3><p>You have ${lt(w.cur, w.letter)} in ${nm}, on ${m.fmtW(w.marked)} of the course marked so far. Your goal is ${lt(w.goal, w.goalLetter)}${w.cur < w.goal ? `, ${ptsTxt(w.goal - w.cur)} above where you are` : ""}.</p><p>${needLine}</p></section>`);
-  // 2. Why
+  const parts = [], T = D.tg, ss = D.sessions;
+  // 1. the deal
+  const deal = w.need > 100
+    ? `Your goal of ${lt(w.goal, w.goalLetter)} is out of reach now: the most you can still finish with is ${lt(w.maxFinal, w.maxLetter)}. Every mark from here still counts, so aim high on what's left.`
+    : T.lift > 0.5 ? `To finish with ${lt(w.goal, w.goalLetter)}, you need <b>${m.fmtN(w.need)}</b> on the <b>${m.fmtW(w.rem)}</b> of ${nm} still to come: about <b>${Math.round(T.lift)} points</b> above your usual marks on each.`
+    : `To finish with ${lt(w.goal, w.goalLetter)}, you need <b>${m.fmtN(w.need)}</b> on the <b>${m.fmtW(w.rem)}</b> of ${nm} still to come. Your usual marks get you there: keep them up.`;
+  parts.push(`<div class="fx-deal"><div class="fx-chips"><span><small>Now</small>${lt(w.cur, w.letter)}</span><span class="fx-arrow" aria-hidden="true">→</span><span><small>Goal</small>${lt(w.goal, w.goalLetter)}</span><span><small>Still to come</small><b>${m.fmtW(w.rem)}</b></span></div><p>${deal}</p></div>`);
+  // 2. targets, each with its plan
+  if (T.items.length) {
+    const kindPl = t => m.typePl(t || "Other").toLowerCase();
+    const rows = T.items.map(x => {
+      const mine = ss.filter(s => s.id === x.id), sh = D.short.find(s => s.id === x.id), pk = D.items.find(i => i.id === x.id), up = x.target - x.expect;
+      const hab = !isTest(x.type) && D.hab ? `<p class="fx-tg-why">Start early: your work started 3 or more days before it was due averaged ${P(D.hab.early)}, against ${P(D.hab.late)} for work started the day before.</p>` : "";
+      const sess = mine.length ? `<p class="fx-tg-ss"><b>Sessions:</b> ${mine.map(s => esc(when(s))).join(" · ")}</p>`
+        : pk && pk.k === 0 ? `<p class="mini">It already has ${pk.have} study ${pk.have === 1 ? "session" : "sessions"} planned.</p>`
+        : sh ? `<p class="mini">${sh.got ? `Only ${sh.got} of ${sh.want} sessions fit` : "No session fits"} before it's due: your free time those days is taken. Add study time in Availability.</p>`
+        : !pk ? `<p class="mini">${x.due > addDays(todayISO(), 21) ? "Sessions for it come closer to the date." : "Small enough that your usual plan covers it."}</p>` : "";
+      return `<li class="fx-tg-it"><div class="fx-tg-h"><b>${esc(x.title)}</b><span class="mini">worth ${m.fmtW(x.share)} · due ${esc(fmtShort(x.due))}</span></div>
+        <div class="fx-tg-aim"><span class="fx-tg-n"><small>Aim for</small>${x.target}%</span><span class="mini">${up >= 1 ? `${Math.round(up)} above` : "the same as"} your usual ${Math.round(x.expect)}% on ${esc(kindPl(x.type))}</span>
+          <span class="fx-tg-bar" aria-hidden="true"><i class="u" style="width:${Math.round(x.expect)}%"></i><i class="t" style="left:${x.target}%"></i></span></div>
+        ${isTest(x.type) ? prepLine(x.id) : hab}${sess}</li>`;
+    }).join("");
+    parts.push(`<section class="fx-sec"><h3 class="fsec">Your Targets</h3><ul class="fx-tg">${rows}</ul></section>`);
+  } else parts.push(`<p>There's no graded work left with a due date in ${nm}, so there's nothing to aim for yet.</p>`);
+  // 3. where the points went, as one line
   if (D.why.groups.length) {
-    const name = k => k === "missed" ? "Missed work" : m.typePl(k);
-    parts.push(`<section class="fx-sec"><h3 class="fsec">Where the Points Went</h3><p>So far you've lost <b>${ptsTxt(D.why.total)}</b> of the course's 100, out of the ${m.fmtW(w.marked)} marked. Largest first:</p>
-      <ul class="fx-why">${D.why.groups.map(g => `<li><div class="fx-why-h"><b>${esc(name(g.key))}</b><span>${ptsTxt(g.pts)}</span></div><ul>${g.items.map(x => `<li><span>${esc(x.title)}</span><span class="mini">worth ${m.fmtW(x.w)}, ${x.missed ? "missed (counts as 0)" : `marked ${P(x.pct)}`}${x.late > 0.05 ? `, ${ptsTxt(x.late)} of it a late penalty` : ""}</span><b class="fx-lost">−${r1(x.pts)}</b></li>`).join("")}</ul></li>`).join("")}</ul></section>`);
+    const name = k => k === "missed" ? "Missed work" : m.typePl(k), top = D.why.groups[0];
+    parts.push(`<details class="fx-why-d"><summary>You've lost <b>${ptsTxt(D.why.total)}</b> so far, most on ${esc(name(top.key).toLowerCase())} (${ptsTxt(top.pts)}). See where</summary>
+      <ul class="fx-why">${D.why.groups.map(g => `<li><div class="fx-why-h"><b>${esc(name(g.key))}</b><span>${ptsTxt(g.pts)}</span></div><ul>${g.items.map(x => `<li><span>${esc(x.title)}</span><span class="mini">worth ${m.fmtW(x.w)}, ${x.missed ? "missed (counts as 0)" : `marked ${P(x.pct)}`}</span><span class="fx-lost">−${r1(x.pts)}</span></li>`).join("")}</ul></li>`).join("")}</ul></details>`);
   }
-  // 3. Habits
-  if (D.hab) {
-    const h = D.hab;
-    parts.push(`<section class="fx-sec"><h3 class="fsec">What Went With Your Better Marks</h3><p>${D.habAll ? "Across your courses, w" : "In this course, w"}ork you started 3 or more days before it was due averaged <b>${P(h.early)}</b> (${h.ne} ${h.ne === 1 ? "item" : "items"}). Work you started the day before or on the day averaged <b>${P(h.late)}</b> (${h.nl} ${h.nl === 1 ? "item" : "items"}).</p><p class="mini">From the start dates Studyboard records. It shows what went together, not what caused it, so starting early is worth a try, not a promise.</p></section>`);
-  }
-  // 4. The plan
-  const it = id => D.items.find(x => x.id === id), ss = D.sessions;
-  let pl = "";
-  if (!D.items.length) pl = `<p>${D.later ? "Nothing graded in this course is due in the next 3 weeks. Come back closer to the next due date and the plan will fill in." : "There's no graded work left with a due date in this course, so there's nothing to plan yet."}</p>`;
-  else {
-    pl = `<p>The work below has the biggest payoff: it's worth the most, with the most room above your usual mark. Sessions go in your free time before each due date, around your classes and inside your study hours.</p>
-      <ul class="fx-items">${D.items.map(x => { const mine = ss.filter(s => s.id === x.id), sh = D.short.find(s => s.id === x.id); return `<li><div class="fx-it-h"><b>${esc(x.title)}</b><span class="mini">worth ${m.fmtW(x.share)}, due ${esc(fmtShort(x.due))}. Every 10 points on it moves your final grade by ${r1(x.share / 10)}.</span></div>
-        ${mine.length ? `<ul class="fx-ss">${mine.map(s => `<li>${esc(when(s))}</li>`).join("")}</ul>` : ""}
-        ${x.k === 0 ? `<p class="mini">It already has ${x.have} study ${x.have === 1 ? "session" : "sessions"} planned.</p>` : sh ? `<p class="mini">${sh.got ? `Only ${sh.got} of ${sh.want} sessions fit` : "No session fits"} before it's due: your free time those days is already taken. Add study time in Availability, or move something.</p>` : ""}</li>`; }).join("")}</ul>`;
-  }
-  parts.push(`<section class="fx-sec"><h3 class="fsec">Your Plan</h3>${pl}</section>`);
   if (S.free) parts.push(`<p class="mini fx-freeline">This is your free Fix This Grade for ${nm} this month. It's unlimited, for every course, with Pro. <button type="button" class="link-btn" data-fx-pro>See Pro</button></p>`);
   return parts.join("");
 }
@@ -125587,7 +125617,7 @@ function sheet(cid, o){
   S.cid = cid; S.free = !!(o && o.free); S.d = data(cid);
   const n = S.d.sessions.length;
   openSheet(`<div class="sheet fx-sheet">${bandHead("Fix This Grade", ICON, colorOf(cid), esc(courseLabel(c)))}<div class="sheet-body">${body(S.d)}</div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">${n ? "Not Now" : "Close"}</button><span class="spacer"></span>${n ? `<button type="button" class="btn primary" data-fx-add>Add ${n} ${n === 1 ? "Session" : "Sessions"} to My Calendar</button>` : ""}</div></div>`);
+    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span>${S.d.tg.items.length ? `<button type="button" class="btn primary" data-fx-add>${n ? `Add ${n} ${n === 1 ? "Session" : "Sessions"} and Track` : "Track These Targets"}</button>` : ""}</div></div>`);
   const el = dlg.querySelector(".fx-sheet"); if (!el) return;
   const a = el.querySelector("[data-fx-add]"); if (a) a.addEventListener("click", () => add(cid));
   const p = el.querySelector("[data-fx-pro]"); if (p) p.addEventListener("click", () => plan().openSheet(`${WHY} Unlimited, for every course, with Studyboard Pro.`));
@@ -125606,13 +125636,38 @@ function sessionTasks(D){
   });
 }
 function add(cid){
-  const D = S.cid === cid && S.d ? S.d : data(cid); if (!D.sessions.length) return;
-  const ch = sessionTasks(D), n = ch.length;
+  const D = S.cid === cid && S.d ? S.d : data(cid); if (!D.tg.items.length) return;
+  const ch = sessionTasks(D), n = ch.length, c = state.courses[cid];
+  // the targets, kept on the course for the Grades tab to follow
+  if (c) { const nc = clone(c); nc.fix = {at: Date.now(), goal: D.where.goal, need: D.where.need, targets: D.tg.items.map(x => ({id: x.id, target: x.target}))}; ch.push({kind: "course", id: cid, after: nc}); }
   if (dlg.open) dlg.close();
-  applyChanges(ch, `Added ${n} Fix This Grade ${n === 1 ? "session" : "sessions"} for ${courseLabel(D.c)}, starting ${fmtShort(D.sessions[0].date)}`);
+  applyChanges(ch, n ? `Added ${n} Fix This Grade ${n === 1 ? "session" : "sessions"} for ${courseLabel(D.c)}, starting ${fmtShort(D.sessions[0].date)}. Your targets are on its Grades tab.` : `Your ${courseLabel(D.c)} targets are on its Grades tab`);
+}
+/* On the Grades tab while a fix is on: each target against the mark that came in, the sessions done for the ones still to come,
+   and what the rest now needs */
+function trackHtml(gr){
+  const c = gr && gr.c, F = c && c.fix; if (!F || !Array.isArray(F.targets) || !F.targets.length) return "";
+  const m = M(), rows = F.targets.map(x => ({x, t: state.tasks[x.id]})).filter(r => r.t);
+  if (!rows.length) return "";
+  const markOf = id => gr.pm && gr.pm.get(id) != null ? gr.pm.get(id) : null, open = rows.filter(r => markOf(r.t.id) == null);
+  // a fix whose targets are all marked stays two weeks, then goes
+  if (!open.length && Date.now() - Math.max(...rows.map(r => Number(r.t.doneAt) || 0), Number(F.at) || 0) > 14 * 864e5) return "";
+  const need = gr.need(F.goal), P = v => m.fmtP(v);
+  const li = rows.map(({x, t}) => {
+    const got = markOf(t.id);
+    const ses = allTasks().filter(s => s.fixFor === t.id && s.type === "Study"), dn = ses.filter(s => s.status === "done").length;
+    const st = got != null ? (got >= x.target - 0.05 ? `<span class="fx-st ok">Got ${P(got)} ✓</span>` : `<span class="fx-st miss">Got ${P(got)}, ${r1(x.target - got)} under</span>`)
+      : `<span class="mini">due ${esc(fmtShort(t.due))}${ses.length ? ` · ${dn} of ${ses.length} sessions done` : ""}</span>`;
+    return `<li><span class="fx-tr-t">${esc(t.title)}</span><span class="fx-tr-aim">Aim ${x.target}%</span>${st}</li>`;
+  }).join("");
+  const now = !open.length ? (gr.current >= F.goal - 0.05 ? `You reached your goal of ${P(F.goal)}.` : `Every target is marked. You finished the fix at ${P(gr.current)}.`)
+    : need == null ? "" : need > 100 ? `Your goal is out of reach now; the most you can finish with is ${P(gr.maxFinal)}.` : `Now you need ${m.fmtN(need)} on what's left${need > F.need + 0.5 ? ", up from " + m.fmtN(F.need) : need < F.need - 0.5 ? ", down from " + m.fmtN(F.need) : ""}.`;
+  return `<div class="fx-track" data-fix-track="${esc(c.id)}"><div class="fx-tr-h">${ICON}<b>Your Fix: ${P(F.goal)}</b><span class="spacer"></span><button type="button" class="link-btn" data-act="fix-grade" data-id="${esc(c.id)}">Update</button><button type="button" class="link-btn" data-act="fix-end" data-id="${esc(c.id)}">End</button></div>
+    <ul class="fx-tr">${li}</ul>${now ? `<p class="mini fx-tr-now">${esc(now)}</p>` : ""}</div>`;
 }
 
 hook("act", (act, el, id) => {
+  if (act === "fix-end") { const c = state.courses[id]; if (!c || !c.fix) return true; const nc = clone(c); delete nc.fix; applyChanges([{kind: "course", id, after: nc}], `Ended the fix for ${courseLabel(c)}`); return true; }
   if (act !== "fix-grade") return false;
   if (dlg.open) dlg.close();
   open(id);
@@ -125638,10 +125693,43 @@ css.textContent = `
 .fx-it-h{display:grid;gap:2px;min-width:0}
 .fx-ss{margin:6px 0 0;padding-left:18px}
 .fx-items p.mini{margin:4px 0 0}
+.fx-deal{display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
+.fx-deal p{margin:0}
+.fx-chips{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 14px}
+.fx-chips>span{display:grid}
+.fx-chips small{font-size:.72rem;color:var(--muted);font-weight:600}
+.fx-chips b{font-size:1.15rem}
+.fx-arrow{align-self:center;color:var(--muted)}
+.fx-tg{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.fx-tg-it{display:grid;gap:6px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.fx-tg-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.fx-tg-aim{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 12px}
+.fx-tg-n{display:grid;grid-row:1/3;font:800 1.5rem var(--display);line-height:1}
+.fx-tg-n small{font:600 .7rem var(--body,inherit);color:var(--muted)}
+.fx-tg-bar{position:relative;height:8px;border-radius:4px;background:var(--field);border:1px solid var(--line)}
+.fx-tg-bar .u{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.fx-tg-bar .t{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--accent)}
+.fx-tg p{margin:0}
+.fx-tg-plan,.fx-tg-why,.fx-tg-ss{font-size:.9rem}
+.fx-why-d{border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.fx-why-d summary{cursor:pointer}
+.fx-why-d .fx-why{margin-top:8px}
+.fx-track{margin:10px 0 0;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));background:color-mix(in srgb,var(--accent) 5%,var(--surface));display:grid;gap:6px}
+.fx-tr-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fx-tr-h svg{width:16px;height:16px;color:var(--accent)}
+.fx-tr-h .spacer{flex:1}
+.fx-tr{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.fx-tr li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:baseline}
+.fx-tr-t{overflow-wrap:anywhere}
+.fx-tr-aim{font-weight:700}
+.fx-tr li>:nth-child(3){grid-column:1/-1}
+.fx-st.ok{color:var(--leaf);font-weight:600;font-size:.85rem}
+.fx-st.miss{color:var(--late,#B42318);font-weight:600;font-size:.85rem}
+.fx-tr-now{margin:0}
 `;
 document.head.appendChild(css);
 
-window.SBFIX = {btnHtml, open, fixable, data, FIXG, sessionTasks, finalsSoon};
+window.SBFIX = {btnHtml, open, fixable, data, FIXG, sessionTasks, finalsSoon, trackHtml};
 /* Today's Plan (Heads Up): a course well below its goal (5 points or more under, with at least 15% of the course marked and 20% still
    to come, so there's something to fix it with) is pointed at Fix This Grade once, the course furthest under first. Only while it can be
    used: Pro, or this month's free use for that course not spent (never an ad). Not Now hides that course for 21 days

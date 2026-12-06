@@ -59,4 +59,15 @@ ok(tight.sessions.length === 1 && tight.sessions[0].min === 45 && tight.short[0]
 ok(X.place([{id: "q", due: "2026-12-08", k: 1}], {today: T, len: 60, day: () => ({windows: [{s: 900, e: 920}], room: 300})}).sessions.length === 0, "under 30 free minutes: no session");
 ok(X.carve([{s: 480, e: 1380}], [{s: 600, e: 660}], 10).map(w => w.s + "-" + w.e).join() === "480-590,670-1380", "other pinned study is cut out with a break on each side");
 
+// Targets: the same lift above each item's usual mark, capped at 100, solved for the average needed
+{
+  const T = X.targets([{id: "p3", share: 10, expect: 71}, {id: "fin", share: 20, expect: 75}], 2570 / 30);
+  ok(T.reach && T.items.map(x => x.target).join() === "83,87" && Math.round(T.lift) === 12, "targets: 12 points above 71% and 75% -> 83%, 87%");
+  const C = X.targets([{id: "a", share: 10, expect: 95}, {id: "b", share: 10, expect: 60}], 90);
+  ok(C.items.find(x => x.id === "a").target === 100 && C.items.find(x => x.id === "b").target === 80, "a capped item's shortfall goes to the other: 100% and 80% average 90%");
+  const K = X.targets([{id: "a", share: 10, expect: 90}], 80);
+  ok(K.items[0].target === 90 && K.lift === 0, "the usual mark already gets there: aim for the usual");
+  const O = X.targets([{id: "a", share: 10, expect: 70}], 104);
+  ok(!O.reach && O.items[0].target === 100, "out of reach: full marks");
+}
 console.log(`\n${n} passed`);

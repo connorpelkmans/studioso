@@ -94,19 +94,20 @@ const SEED = o => ({v: 2, updated: 1, settings: Object.assign({grades: {prompt: 
       await goCourse(page, "c1", "grades");
       await btn.click(); await page.waitForSelector("dialog[open] .fx-sheet");
       const tx = (await sheetText(page)).replace(/\s+/g, " ");
-      ok(/You have 77\.6% \(C\+\) in PHYS101, on 70% of the course marked so far\. Your goal is 80% \(B-\), 2\.4 pts above where you are\./.test(tx), "Where You Are: 77.6% (C+), goal 80%, 2.4 pts: " + tx.slice(0, 200));
-      ok(/you need an average of 85\.7% on what's left, and 30% of the course is still to come/.test(tx), "the average needed (85.7%) and what's still to come (30%)");
-      ok(/you've lost 15\.7 pts of the course's 100/.test(tx), "points lost in all: 15.7");
+      ok(/Now 77\.6% \(C\+\) → Goal 80% \(B-\) Still to come 30%/.test(tx), "the deal at the top: now 77.6% (C+), goal 80% (B-), 30% still to come: " + tx.slice(0, 200));
+      ok(/To finish with 80% \(B-\), you need 85\.7% on the 30% of PHYS101 still to come: about 12 points above your usual marks on each\./.test(tx), "the average needed (85.7%), as a lift above the usual marks");
+      const tg = await page.$$eval("dialog[open] .fx-tg-it", ls => ls.map(l => ({t: l.querySelector(".fx-tg-h b").textContent, aim: l.querySelector(".fx-tg-n").innerText.replace(/\s+/g, " ").trim(), tx: l.innerText.replace(/\s+/g, " ")})));
+      ok(tg.map(x => x.t + "=" + x.aim).join("|") === "Problem Set 3=Aim for 83%|Exam 2=Aim for 87%", "a target for each item still to come, the same lift above the usual mark (71% on assignments, 75% on exams): " + tg.map(x => x.t + "=" + x.aim).join("|"));
+      ok(/12 above your usual 71% on assignments/.test(tg[0].tx) && /12 above your usual 75% on exams/.test(tg[1].tx), "each says how far above the usual mark it is");
+      ok(/Start early: your work started 3 or more days before it was due averaged 88%, against 71%/.test(tg[0].tx) && !/Start early/.test(tg[1].tx), "the habit is the reason on the assignment, from this course's start dates (88% vs 71%)");
+      ok(/No Prep Plan yet/.test(tg[1].tx) && await page.locator('dialog[open] .fx-tg [data-act="exam-plan"][data-id="fin"]').count() === 1, "the exam points to its Prep Plan");
+      ok(/Sessions: Thu, Dec 10/.test(tg[0].tx) && (tg[1].tx.match(/PM/g) || []).length === 3, "sessions under each: Problem Set 3 (1), the exam (3)");
+      ok(/You've lost 15\.7 pts so far, most on assignments \(5\.8 pts\)/.test(tx), "the points lost, in one line");
       const groups = await page.$$eval("dialog[open] .fx-why > li", ls => ls.map(l => l.querySelector(".fx-why-h").textContent.replace(/\s+/g, " ").trim()));
-      ok(groups.join("|").replace(/\s/g, "") === "Assignments5.8pts|Exams5pts|Quizzes2.5pts|Labs2.4pts", "grouped by type, largest first: " + groups.join(" | "));
-      ok(/Problem Set 2 worth 10%, marked 70% −3/.test(tx) && /Midterm worth 20%, marked 75% −5/.test(tx) && /Quiz 1 worth 5%, marked 70% −1\.5/.test(tx), "each item with its weight, mark and points lost");
-      ok(/In this course, work you started 3 or more days before it was due averaged 88% \(2 items\)\. Work you started the day before or on the day averaged 71% \(2 items\)\./.test(tx), "the habit section, from this course's start dates: 88% vs 71%");
+      ok(groups.join("|").replace(/\s/g, "") === "Assignments5.8pts|Exams5pts|Quizzes2.5pts|Labs2.4pts", "folded under it, grouped by type, largest first: " + groups.join(" | "));
       ok(!/likely|chance|probab|\d+% sure/i.test(tx), "no probabilities");
-      const items = await page.$$eval("dialog[open] .fx-items > li", ls => ls.map(l => ({t: l.querySelector("b").textContent, ss: [...l.querySelectorAll(".fx-ss li")].map(x => x.textContent)})));
-      ok(items.map(x => x.t).join() === "Problem Set 3,Exam 2" && items[0].ss.length === 1 && items[1].ss.length === 3, "plan: Problem Set 3 (1 session), then the exam (3 sessions): " + JSON.stringify(items));
-      ok(/Every 10 points on it moves your final grade by 2/.test(tx), "the exam's swing: every 10 points moves the final grade by 2");
       const add = page.locator("dialog[open] [data-fx-add]");
-      ok((await add.textContent()).trim() === "Add 4 Sessions to My Calendar", "the button says how many");
+      ok((await add.textContent()).trim() === "Add 4 Sessions and Track", "the button says how many");
       await add.click(); await page.waitForTimeout(500);
       ok(await page.locator("dialog[open]").count() === 0, "the sheet closes");
       ok(/Added 4 Fix This Grade sessions for PHYS101/.test(await page.textContent("#toast")), "a toast confirms it, with Undo");
@@ -121,6 +122,18 @@ const SEED = o => ({v: 2, updated: 1, settings: Object.assign({grades: {prompt: 
       await page.click("#toastUndo"); await page.waitForTimeout(500);
       ok(Object.values((await st(page)).tasks).filter(t => t.fixFor).length === 0, "Undo takes all 4 back");
       ok(!((await st(page)).settings.freeRuns || {}).fix, "no free use is counted in the free weeks");
+      // tracking: the targets stay on the Grades tab, and follow the marks that come in
+      await btn.click(); await page.waitForSelector("dialog[open] .fx-sheet"); await add.click(); await page.waitForTimeout(500);
+      const fx = (await st(page)).courses.find ? (await st(page)).courses.find(c => c.id === "c1").fix : (await st(page)).courses.c1.fix;
+      ok(fx && fx.goal === 80 && fx.targets.map(x => x.id + ":" + x.target).join() === "p3:83,fin:87", "the targets are kept on the course");
+      const tr = page.locator(".gr-card .fx-track");
+      ok(await tr.count() === 1 && await page.locator('.gr-card .fx-btn').count() === 0, "the Grades tab shows Your Fix in place of the button");
+      ok(/Your Fix: 80%/.test(await tr.textContent()) && /Problem Set 3\s*Aim 83%\s*due Dec 13 · 0 of 1 sessions done/.test(await tr.innerText()) && /Now you need 85\.7% on what's left/.test(await tr.textContent()), "each target with its sessions done, and what's needed now: " + (await tr.innerText()).replace(/\s+/g, " "));
+      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("coursework:v2")); const t = (Array.isArray(s.tasks) ? s.tasks : Object.values(s.tasks)).find(x => x.id === "p3"); t.mark = {got: 90, outOf: 100}; t.status = "done"; t.doneAt = Date.now(); s.updated = Date.now(); localStorage.setItem("coursework:v2", JSON.stringify(s)); });
+      await page.reload(); await page.waitForTimeout(1200); await goCourse(page, "c1", "grades");
+      ok(/Problem Set 3\s*Aim 83%\s*Got 90% ✓/.test(await tr.innerText()) && /Now you need 83\.5% on what's left, down from 85\.7%/.test(await tr.textContent()), "a mark that hits its target is ticked, and the need on the rest drops: " + (await tr.innerText()).replace(/\s+/g, " "));
+      await page.click('.fx-track [data-act="fix-end"]'); await page.waitForTimeout(400);
+      ok(await tr.count() === 0 && await page.locator('.gr-card [data-act="fix-grade"]').count() === 1, "End takes the fix off, and the button comes back");
       ok(!page.errs.length, "no console errors: " + page.errs.join(" | "));
       await ctx.close();
     }
@@ -132,7 +145,7 @@ const SEED = o => ({v: 2, updated: 1, settings: Object.assign({grades: {prompt: 
       await goCourse(page, "c1", "grades");
       await page.click('[data-act="fix-grade"][data-id="c1"]'); await page.waitForSelector("dialog[open] .fx-sheet");
       const tx = await sheetText(page);
-      ok(!/What Went With Your Better Marks|started 3 or more days/.test(tx) && /Where the Points Went/.test(tx), "with no start dates the habit section is left out, the rest stays");
+      ok(!/Start early|started 3 or more days/.test(tx) && /Your Targets/.test(tx) && /lost 15\.7 pts/.test(tx), "with no start dates the habit reason is left out, the rest stays");
       ok(!page.errs.length, "no console errors: " + page.errs.join(" | "));
       await ctx.close();
     }
