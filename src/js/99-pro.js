@@ -341,7 +341,7 @@ var SBPRO = null;
     // free on every plan: the recap is shared as images marked "Made with Studyboard"
     RC = {T, slides, i: 0};
     markSeen(T.key); setS({recapLast: {key: T.key, from: T.from, to: T.to, name: T.name}});
-    openSheet(`<div class="sheet pro-recap">${head(`${T.name}, Wrapped`)}<div class="sheet-body pro-recap-body"></div><div class="sheet-foot"><button type="button" class="btn" data-act="pro-recap-img">Save as Image</button><span class="spacer"></span><button type="button" class="btn" data-act="pro-recap-step" data-id="-1" id="proRcBack">Back</button><button type="button" class="btn primary" data-act="pro-recap-step" data-id="1" id="proRcNext">Next</button></div></div>`);
+    openSheet(`<div class="sheet pro-recap">${head(`${T.name}, Wrapped`)}<div class="sheet-body pro-recap-body"></div><div class="sheet-foot"><button type="button" class="btn prc-share-btn" data-act="pro-recap-share"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg> Share</button><span class="spacer"></span><button type="button" class="btn" data-act="pro-recap-step" data-id="-1" id="proRcBack">Back</button><button type="button" class="btn primary" data-act="pro-recap-step" data-id="1" id="proRcNext">Next</button></div></div>`);
     drawRecap();
     scheduleRender();
   }
@@ -417,6 +417,7 @@ var SBPRO = null;
   }
   function drawRecap(){
     const b = dlg.querySelector(".pro-recap-body"), sh = dlg.querySelector(".pro-recap"); if (!b || !RC) return;
+    shareClose();
     const s = RC.slides[RC.i], th = rcLook(s, RC.i), last = RC.i >= RC.slides.length - 1, big = String(s.big);
     const [L, pat] = RC_LAYOUT[s.id] || ["giant", "dots"];
     if (sh) { sh.style.setProperty("--rc1", th[0]); sh.style.setProperty("--rc2", th[1]); sh.style.setProperty("--rca", th[2]); sh.dataset.pat = pat; }
@@ -433,13 +434,16 @@ var SBPRO = null;
       ${last ? `<div class="prc-confetti" aria-hidden="true">${confetti([th[2], "#fff", "#FF7AB6", "#7DD3FC", "#A7F3D0"])}</div>` : ""}
       <button type="button" class="prc-ins" data-act="pro-ins-open">See what drove your grades with Insights${locked() ? " " + PRO_BADGE : ""}</button>`;
     countUp(b.querySelector(".prc-n"));
+    // the card's picture, made now so Share can open the phone's share sheet straight from the tap
+    { const me = RC, i = RC.i; me.pic = null; setTimeout(() => { if (RC === me && me.i === i) recapBlob().then(bl => { if (RC === me && me.i === i && bl) me.pic = {i, b: bl}; }); }, 350); }
     const nx = $("#proRcNext"); if (nx) nx.textContent = last ? "Start Again" : "Next";
     // nothing comes before the first card
     const bk = $("#proRcBack"); if (bk) bk.hidden = RC.i === 0;
   }
   // One card as a picture (1080 x 1350), drawn on a canvas in the card's own colours
-  function recapImage(){
-    if (!RC) return;
+  function recapImage(){ recapBlob().then(b => { if (b) saveBlob(`studyboard-recap-${RC.i + 1}.png`, b, "image/png"); }); }
+  function recapCanvas(){
+    if (!RC) return null;
     const s = RC.slides[RC.i], th = rcLook(s, RC.i), W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const g = cv.getContext("2d"), font = (w, px) => `${w} ${px}px Lexend, "Avenir Next", "Segoe UI", system-ui, sans-serif`;
     const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, th[0]); bg.addColorStop(1, th[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H);
@@ -459,8 +463,52 @@ var SBPRO = null;
     // a top three, as rows
     (s.list || []).forEach((x, i) => { y += 36; g.fillStyle = th[2]; g.font = font(800, 52); g.fillText(String(i + 1), 96, y + 30); g.fillStyle = "#FFFFFF"; g.font = font(700, 48); g.fillText(x.n, 170, y + 30); g.fillStyle = "rgba(255,255,255,.8)"; g.font = font(500, 40); g.textAlign = "right"; g.fillText(x.s, W - 96, y + 30); g.textAlign = "left"; y += 40; });
     g.fillStyle = "rgba(255,255,255,.75)"; g.font = font(600, 34); g.fillText("Made with Studyboard", 96, H - 96);
-    cv.toBlob(blob => { if (blob) saveBlob(`studyboard-recap-${RC.i + 1}.png`, blob, "image/png"); }, "image/png");
+    return cv;
   }
+  /* Sharing a card: on a phone, the phone's own share sheet with the card as a picture (Instagram, TikTok, Snapchat,
+     Messages, WhatsApp, AirDrop…); anywhere that can't share a picture, a small menu: save it, copy a caption, or send
+     it to a friend or post it through the sites' own share links */
+  const SITE = "https://studyboardapp.com";
+  const recapBlob = () => new Promise(res => { const cv = recapCanvas(); if (!cv) return res(null); cv.toBlob(b => res(b), "image/png"); });
+  function recapCaption(){
+    if (!RC) return "";
+    const s = RC.slides[RC.i];
+    const what = s.id === "intro" ? `My ${RC.T.name} term, wrapped` : s.id === "type" ? `My study type this term: ${s.big}` : `${s.k}: ${s.big}`;
+    return `${what} 📚 My ${RC.T.name} on Studyboard. Get yours: ${SITE}`;
+  }
+  async function shareRecap(){
+    if (!RC) return;
+    const i = RC.i, blob = RC.pic && RC.pic.i === i ? RC.pic.b : await recapBlob(), text = recapCaption(), name = `studyboard-recap-${RC.i + 1}.png`;
+    let file = null; try { file = blob ? new File([blob], name, {type: "image/png"}) : null; } catch (e) {}
+    if (file && navigator.canShare && navigator.share) {
+      try { if (navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: `${RC.T.name}, Wrapped`, text}); return; } }
+      catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    shareMenu(blob);
+  }
+  function shareMenu(blob){
+    const sh = dlg.querySelector(".pro-recap"); if (!sh) return;
+    let m = sh.querySelector(".prc-share"); if (m) m.remove();
+    const text = recapCaption(), u = encodeURIComponent(text), url = blob ? URL.createObjectURL(blob) : "";
+    const link = (href, label, ic) => `<a class="prc-sh-o" href="${esc(href)}" target="_blank" rel="noopener"><span class="prc-sh-i" aria-hidden="true">${ic}</span>${label}</a>`;
+    sh.insertAdjacentHTML("beforeend", `<div class="prc-share" role="dialog" aria-label="Share this card">
+      <div class="prc-sh-card"><div class="prc-sh-h"><b>Share This Card</b><button type="button" class="prc-sh-x" data-act="pro-recap-share-x" aria-label="Close sharing">${CLOSE}</button></div>
+        ${url ? `<img class="prc-sh-prev" src="${url}" alt="This card as a picture">` : ""}
+        <div class="prc-sh-grid">
+          <button type="button" class="prc-sh-o" data-act="pro-recap-img"><span class="prc-sh-i" aria-hidden="true">⬇️</span>Save Image</button>
+          <button type="button" class="prc-sh-o" data-act="pro-recap-copy"><span class="prc-sh-i" aria-hidden="true">📋</span>Copy Caption</button>
+          ${link(`sms:?&body=${u}`, "Messages", "💬")}
+          ${link(`https://wa.me/?text=${u}`, "WhatsApp", "🟢")}
+          ${link(`https://twitter.com/intent/tweet?text=${u}`, "X", "𝕏")}
+          ${link(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(SITE)}&quote=${u}`, "Facebook", "📘")}
+          ${link(`https://www.reddit.com/submit?url=${encodeURIComponent(SITE)}&title=${u}`, "Reddit", "👽")}
+          ${link(`mailto:?subject=${encodeURIComponent(RC.T.name + ", Wrapped")}&body=${u}`, "Email", "✉️")}
+        </div>
+        <p class="prc-sh-tip">Posting to Instagram, TikTok or Snapchat? Save the image, then add it to your story from the app.</p></div></div>`);
+    const x = sh.querySelector(".prc-sh-x"); if (x) x.focus();
+  }
+  const shareClose = () => { const m = dlg.querySelector(".prc-share"); if (m) { const img = m.querySelector("img"); if (img && img.src.startsWith("blob:")) URL.revokeObjectURL(img.src); m.remove(); } };
+
 
   /* Settings > Studyboard Pro */
   const FEATURES = [];
@@ -559,6 +607,9 @@ var SBPRO = null;
       case "pro-recap-hide": { const T = recapTerm(); if (T) markSeen(T.key); scheduleRender(); toast("Hidden. Your recap stays in Settings, Studyboard Pro."); return true; }
       case "pro-recap-step": if (RC) { const n = RC.i + (Number(id) || 1); RC.i = n >= RC.slides.length ? 0 : Math.max(0, n); drawRecap(); } return true;
       case "pro-recap-img": recapImage(); return true;
+      case "pro-recap-share": shareRecap(); return true;
+      case "pro-recap-share-x": shareClose(); return true;
+      case "pro-recap-copy": { const t = recapCaption(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Caption copied. Paste it with your picture."), () => toast(t)); return true; }
       // a tap on the card moves on, as in a story (Back stays in the footer)
       case "pro-recap-tap": if (RC && RC.i < RC.slides.length - 1) { RC.i++; drawRecap(); } return true;
       case "pro-early": setS({early: !S().early}); redrawPlan(); scheduleRender(); toast(S().early ? "Preview features are on. Thanks for trying them!" : "Preview features are off."); return true;
@@ -745,6 +796,20 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 @keyframes prcDrop{0%{opacity:0;transform:translateY(0) rotate(var(--r))}10%{opacity:1}100%{opacity:0;transform:translateY(100vh) rotate(calc(var(--r) + 540deg))}}
 .prc-ins{position:relative;z-index:1;flex:none;align-self:center;display:inline-flex;align-items:center;gap:8px;margin:0 auto 4px;padding:8px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font:600 .9rem var(--display);cursor:pointer}
 .prc-ins:hover{background:rgba(255,255,255,.26)}
+.pro-recap .sheet-foot .prc-share-btn{display:inline-flex;align-items:center;gap:6px}
+.prc-share{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45);animation:prcFade .2s both}
+@keyframes prcFade{from{opacity:0}}
+.prc-sh-card{width:100%;max-width:520px;max-height:92%;overflow:auto;box-sizing:border-box;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));border-radius:22px 22px 0 0;background:var(--surface);color:var(--ink);display:grid;gap:12px;animation:prcRise .3s cubic-bezier(.2,.8,.2,1) both}
+.prc-sh-h{display:flex;align-items:center;justify-content:space-between}
+.prc-sh-h b{font:800 1.1rem var(--display)}
+.prc-sh-x{width:32px;height:32px;border-radius:50%;border:0;background:var(--field);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.prc-sh-x svg{width:12px;height:12px}
+.prc-sh-prev{justify-self:center;width:42%;max-width:180px;border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,.25);transform:rotate(-2deg)}
+.prc-sh-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px}
+.prc-sh-o{display:grid;justify-items:center;gap:6px;padding:4px 2px;border:0;background:none;color:var(--ink);font:600 .78rem var(--display);text-decoration:none;cursor:pointer;text-align:center}
+.prc-sh-i{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-size:22px;background:var(--field);border:1px solid var(--line)}
+.prc-sh-o:hover .prc-sh-i{background:color-mix(in srgb,var(--accent) 12%,var(--field))}
+.prc-sh-tip{margin:0;font-size:.82rem;color:var(--muted);text-align:center}
 @media (prefers-reduced-motion: reduce){.prc-blobs i,.prc-dots i.now::after,.prc-slide > *,.prc-slide *,.prc-list li,.prc-list li::before,.prc-confetti i{animation:none !important;transition:none}.prc-confetti{display:none}}
 .pro-tab-btn{display:inline-flex;align-items:center;gap:6px}
 .pro-tab-btn svg{width:15px;height:15px;flex:none}
