@@ -987,8 +987,8 @@ function cleanFile(r) {
   /* Matching the platform courses to yours */
   function autoMatch(bc, not){
     const code = bc.code || codeOf(bc.name);
-    // your active courses first; an archived one before ever making a second copy of a course you already have
-    for (const cs0 of [coursesArr(), allCourses().filter(c => c.archived)]) {
+    // your active courses first; an archived or dropped one before ever making a second copy of a course you already have
+    for (const cs0 of [coursesArr(), allCourses().filter(c => c.archived || c.dropped)]) {
       const cs = not ? cs0.filter(c => c.id !== not) : cs0;
       if (code) { const k = codeKey(code); const c = cs.find(c => c.code && codeKey(c.code) === k) || cs.find(c => codeKey(c.name).includes(k) || (c.code && codeKey(c.code).includes(k))); if (c) return c.id; }
       const nm = courseName(bc.name, code).toLowerCase();

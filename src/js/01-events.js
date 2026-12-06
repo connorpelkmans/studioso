@@ -161,6 +161,8 @@ document.addEventListener("click", e => {
     case "arch-all": ui.archAll = true; render(); break;
     case "arch-restore": restoreTask(id, el.dataset.status); break;
     case "arch-course-restore": restoreCourse(id); break;
+    case "drop-course": dropCourse(id); break;
+    case "course-undrop": undropCourse(id); break;
     case "new-term": if (dlg.open) dlg.close(); setTimeout(newTermSheet, 30); break;
     case "sch-prev": case "sch-next": ui.schWeek = addDays(ui.schWeek || mondayOf(todayISO()), act === "sch-prev" ? -7 : 7); render(); break;
     case "sch-notices": openSheet(`<div class="sheet">${head("Notices")}<div class="sheet-body sch-ntc-body">${schNoticeHtml}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`); break;

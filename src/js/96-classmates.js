@@ -10,7 +10,7 @@
   function cmPayload(courses){
     const out = [], seen = new Set();
     (courses || []).forEach(c => {
-      if (!c || c.archived || !c.id || seen.has(String(c.id))) return;
+      if (!c || c.archived || c.dropped || !c.id || seen.has(String(c.id))) return;
       for (const f of Object.keys(CM_SITES)) {
         const L = c[f], ou = L && L.ou != null ? String(L.ou).trim() : "";
         if (!ou || ou.length > 120) continue;
