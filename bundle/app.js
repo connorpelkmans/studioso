@@ -52194,11 +52194,11 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
     const m = M(); if (!m) return [];
     const all = m.grades(), S = m.termStats(all), out = [];
     const g = S.gpaProj != null ? S.gpaProj : S.gpaNow, prev = S.T.length ? S.past[0].gpa : null;
-    if (S.max && g != null) out.push({k: tr("rc.gpa", "Term GPA"), big: m.fmtG(g), line: prev != null ? (g >= prev + 0.05 ? tr("rc.gpaUp", "Up from {p} last term. That's real progress.", {p: m.fmtG(prev)}) : g <= prev - 0.05 ? tr("rc.gpaDn", "{p} last term. One term doesn't define you, and you know more now than you did.", {p: m.fmtG(prev)}) : tr("rc.gpaSame", "Right in line with last term's {p}.", {p: m.fmtG(prev)})) : tr("rc.gpaFirst", "Out of {max}, across {n} courses.", {max: m.fmtG(S.max), n: S.n})});
+    if (S.max && g != null) out.push({id: "gpa", k: tr("rc.gpa", "Term GPA"), big: m.fmtG(g), line: prev != null ? (g >= prev + 0.05 ? tr("rc.gpaUp", "Up from {p} last term. That's real progress.", {p: m.fmtG(prev)}) : g <= prev - 0.05 ? tr("rc.gpaDn", "{p} last term. One term doesn't define you, and you know more now than you did.", {p: m.fmtG(prev)}) : tr("rc.gpaSame", "Right in line with last term's {p}.", {p: m.fmtG(prev)})) : tr("rc.gpaFirst", "Out of {max}, across {n} courses.", {max: m.fmtG(S.max), n: S.n})});
     const best = all.flatMap(gr => gr.marked.map(t => ({t, gr, p: gr.pm.get(t.id), w: m.wOf(t)}))).filter(x => x.p != null && x.w >= 3).sort((a, b) => b.p - a.p || b.w - a.w)[0];
-    if (best) out.push({k: tr("rc.best", "Best Mark"), big: P(best.p), line: tr("rc.bestL", "On {title} in {c}.", {title: best.t.title, c: courseLabel(best.gr.c)})});
+    if (best) out.push({id: "best", k: tr("rc.best", "Best Mark"), big: P(best.p), line: tr("rc.bestL", "On {title} in {c}.", {title: best.t.title, c: courseLabel(best.gr.c)})});
     const H = habitsOf(all).list.find(h => (h.key === "lead" || h.key === "time" || h.key === "night") && h.gap > 0) || habitsOf(all).list.find(h => h.key === "ready" && h.err <= 8);
-    if (H) { const x = habitText(H, all); if (x) out.push({k: tr("rc.worked", "What Worked"), big: x.title, line: x.say}); }
+    if (H) { const x = habitText(H, all); if (x) out.push({id: "worked", k: tr("rc.worked", "What Worked"), big: x.title, line: x.say}); }
     return out;
   }
   X().judge(all => {
@@ -105378,7 +105378,7 @@ var SBPRO = null;
     fm = Math.max(fm, log.reduce((s, x) => s + Number(x.m), 0));
     if (fm >= 30) {
       const longest = log.slice().sort((a, b) => b.m - a.m)[0];
-      out.push({k: "Time Focused", big: fm >= 120 ? `${SBI18N.fmtN(Math.round(fm / 60))} hours` : `${fm} minutes`,
+      out.push({id: "time", k: "Time Focused", big: fm >= 120 ? `${SBI18N.fmtN(Math.round(fm / 60))} hours` : `${fm} minutes`,
         line: (fm >= 24 * 60 ? `About ${plural(Math.round(fm / 60 / 24 * 10) / 10, "full day")}. ` : "") + (longest ? `Your longest session was ${mins(longest.m)}, on ${fmtShort(longest.d)}.` : "Every minute in the Focus timer counted.")});
     }
     const done = allTasks().filter(t => t.status === "done" && inR(doneDay(t), R));
@@ -105386,26 +105386,26 @@ var SBPRO = null;
       const onTime = done.filter(t => !t.due || doneDay(t) <= t.due).length, wk = {};
       done.forEach(t => { const w = weekStart(doneDay(t)); wk[w] = (wk[w] || 0) + 1; });
       const best = Object.entries(wk).sort((a, b) => b[1] - a[1])[0];
-      out.push({k: "Work Done", big: plural(done.length, "task"), line: `${SBI18N.fmtN(onTime)} of them on time.${best && best[1] >= 3 ? ` Your best week started ${fmtShort(best[0])}, with ${best[1]} things done.` : ""}`});
+      out.push({id: "done", k: "Work Done", big: plural(done.length, "task"), line: `${SBI18N.fmtN(onTime)} of them on time.${best && best[1] >= 3 ? ` Your best week started ${fmtShort(best[0])}, with ${best[1]} things done.` : ""}`});
     }
     let reviews = Object.entries(S().fcDays || {}).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
     const decks = Object.values(state.decks || {}).map(d => ({d, n: (d.cards || []).filter(c => inR(c.last, R)).length})).filter(x => x.n).sort((a, b) => b.n - a.n);
     if (!reviews) reviews = decks.reduce((s, x) => s + x.n, 0);
     if (reviews >= 10) {
       const top = decks[0], seen = top ? top.d.cards.reduce((s, c) => s + (c.seen || 0), 0) : 0, right = top ? top.d.cards.reduce((s, c) => s + (c.right || 0), 0) : 0;
-      out.push({k: "Flashcards", big: plural(reviews, "review"), line: top ? `${top.d.name} was your most-studied deck${seen >= 10 ? `, and you knew ${Math.round(right / seen * 100)}% of it` : ""}.` : "Every review made the next one easier."});
+      out.push({id: "cards", k: "Flashcards", big: plural(reviews, "review"), line: top ? `${top.d.name} was your most-studied deck${seen >= 10 ? `, and you knew ${Math.round(right / seen * 100)}% of it` : ""}.` : "Every review made the next one easier."});
     }
     const due = allTasks().filter(t => t.due && inR(t.due, R)), wk = {};
     due.forEach(t => { const w = weekStart(t.due); (wk[w] = wk[w] || []).push(t); });
     const tough = Object.entries(wk).sort((a, b) => b[1].length - a[1].length)[0];
     if (tough && tough[1].length >= 3) {
       const ex = tough[1].filter(t => MILESTONE(t.type)).length, other = tough[1].length - ex;
-      out.push({k: "Toughest Week", big: `${fmtShort(tough[0])} to ${fmtShort(addDays(tough[0], 6))}`, line: `${[ex ? plural(ex, "exam or quiz", "exams and quizzes") : "", other ? plural(other, "other deadline") : ""].filter(Boolean).join(" and ")} in one week. You got through all of it.`});
+      out.push({id: "tough", k: "Toughest Week", big: `${fmtShort(tough[0])} to ${fmtShort(addDays(tough[0], 6))}`, line: `${[ex ? plural(ex, "exam or quiz", "exams and quizzes") : "", other ? plural(other, "other deadline") : ""].filter(Boolean).join(" and ")} in one week. You got through all of it.`});
     }
     const climbs = coursesArr().map(c => ({c, t: trendOf(c)})).filter(x => x.t && x.t.cur != null);
     const up = climbs.filter(x => x.t.cur - x.t.first >= 2).sort((a, b) => (b.t.cur - b.t.first) - (a.t.cur - a.t.first))[0];
-    if (up) out.push({k: "Biggest Climb", big: courseLabel(up.c), line: `From ${Math.round(up.t.first)}% to ${Math.round(up.t.cur)}%${up.t.letter ? ` (${up.t.letter})` : ""}. That came from the work you put in.`});
-    else { const best = climbs.sort((a, b) => b.t.cur - a.t.cur)[0]; if (best) out.push({k: "Top Course", big: courseLabel(best.c), line: `Finishing at ${Math.round(best.t.cur)}%${best.t.letter ? ` (${best.t.letter})` : ""}.`}); }
+    if (up) out.push({id: "climb", k: "Biggest Climb", big: courseLabel(up.c), line: `From ${Math.round(up.t.first)}% to ${Math.round(up.t.cur)}%${up.t.letter ? ` (${up.t.letter})` : ""}. That came from the work you put in.`});
+    else { const best = climbs.sort((a, b) => b.t.cur - a.t.cur)[0]; if (best) out.push({id: "top", k: "Top Course", big: courseLabel(best.c), line: `Finishing at ${Math.round(best.t.cur)}%${best.t.letter ? ` (${best.t.letter})` : ""}.`}); }
     // the term in grades: GPA against last term, the best mark, and the study pattern that went with better marks (90-grade-habits.js)
     try { if (window.SBGINS && SBGINS.recapSlides) out.push(...SBGINS.recapSlides(T)); } catch (e) { console.warn("recap: grades", e); }
     return out;
@@ -105432,29 +105432,75 @@ var SBPRO = null;
     drawRecap();
     scheduleRender();
   }
+  // Each kind of card has its own look: two gradient colours, a highlight colour, a sticker and a line that sets it up
+  const RC_THEME = {
+    time: ["#5B21B6", "#BE185D", "#FDE047", "⏱️", "Okay, let's talk hours."],
+    done: ["#047857", "#1D4ED8", "#BEF264", "✅", "You got things done."],
+    cards: ["#C2410C", "#BE185D", "#FEF08A", "🧠", "Your brain did reps."],
+    tough: ["#9F1239", "#4C1D95", "#FDBA74", "💪", "Remember this week?"],
+    climb: ["#0F766E", "#1D4ED8", "#6EE7B7", "📈", "Look at you go."],
+    top: ["#1E40AF", "#7C3AED", "#FDE047", "🏆", "Your standout class."],
+    gpa: ["#3730A3", "#0E7490", "#FDE047", "🎓", "The big one."],
+    best: ["#B45309", "#BE123C", "#FEF3C7", "🌟", "Your best moment."],
+    worked: ["#0E2A56", "#0F766E", "#FFB443", "💡", "Here's what worked."]};
+  const RC_ORDER = Object.keys(RC_THEME);
+  const rcTheme = (s, i) => RC_THEME[s.id] || RC_THEME[RC_ORDER[i % RC_ORDER.length]];
+  const calm = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
+  // "72 hours", "1,204 reviews", "3.62", "94%": the number counts up from zero, the rest stays put
+  const NUM_RX = /^(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?=\D|$)/;
+  function countUp(el){
+    const full = el.dataset.full || "", m = NUM_RX.exec(full); if (!m || calm()) return;
+    const whole = m[1], dec = m[2] ? m[2].length - 1 : 0, to = parseFloat(whole.replace(/,/g, "") + (m[2] || "")), rest = full.slice(m[0].length);
+    if (!(to > 0)) return;
+    const fmt = v => { let t = v.toFixed(dec); if (whole.includes(",")) { const [a, b] = t.split("."); t = a.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (b ? "." + b : ""); } return t + rest; };
+    const t0 = performance.now(), dur = 1100, step = now => { if (!el.isConnected) return; const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = k >= 1 ? full : fmt(to * e); if (k < 1) requestAnimationFrame(step); };
+    el.textContent = fmt(0); requestAnimationFrame(step);
+  }
+  // confetti for the last card: the same pieces every time (no Math.random, so it looks the same in a screenshot)
+  const confetti = (cols) => Array.from({length: 30}, (_, i) => { const x = (i * 37) % 100, d = (i * 53) % 9 / 10, r = (i * 71) % 360, w = 6 + (i % 3) * 3;
+    return `<i style="--x:${x}%;--d:${d}s;--r:${r}deg;--w:${w}px;--c:${cols[i % cols.length]}"></i>`; }).join("");
   function drawRecap(){
-    const b = dlg.querySelector(".pro-recap-body"); if (!b || !RC) return;
-    const s = RC.slides[RC.i];
-    b.innerHTML = `<div class="prc-dots" aria-hidden="true">${RC.slides.map((x, i) => `<i class="${i <= RC.i ? "on" : ""}"></i>`).join("")}</div>
-      <div class="prc-slide" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}"><span class="prc-k">${esc(s.k)}</span><b class="prc-big">${esc(s.big)}</b><p>${esc(s.line)}</p></div>
+    const b = dlg.querySelector(".pro-recap-body"), sh = dlg.querySelector(".pro-recap"); if (!b || !RC) return;
+    const s = RC.slides[RC.i], th = rcTheme(s, RC.i), last = RC.i >= RC.slides.length - 1, big = String(s.big);
+    if (sh) { sh.style.setProperty("--rc1", th[0]); sh.style.setProperty("--rc2", th[1]); sh.style.setProperty("--rca", th[2]); }
+    const size = big.length > 24 ? "xl" : big.length > 14 ? "l" : "";
+    b.innerHTML = `<div class="prc-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="prc-dots" aria-hidden="true">${RC.slides.map((x, i) => `<i class="${i < RC.i ? "on" : i === RC.i ? "on now" : ""}"></i>`).join("")}</div>
+      <div class="prc-slide${last ? " last" : ""}" data-act="pro-recap-tap" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}">
+        <span class="prc-hype">${esc(th[4])}</span>
+        <span class="prc-sticker" aria-hidden="true">${th[3]}</span>
+        <span class="prc-k">${esc(s.k)}</span>
+        <b class="prc-big${size ? " prc-" + size : ""}"><span class="prc-sr">${esc(big)}</span><span class="prc-n" aria-hidden="true" data-full="${esc(big)}">${esc(big)}</span></b>
+        <p>${esc(s.line)}</p>
+        ${last ? `<span class="prc-wrap">🎉 That's a wrap on ${esc(RC.T.name)}</span>` : ""}
+      </div>
+      ${last ? `<div class="prc-confetti" aria-hidden="true">${confetti([th[2], "#fff", "#FF7AB6", "#7DD3FC", "#A7F3D0"])}</div>` : ""}
       <button type="button" class="prc-ins" data-act="pro-ins-open">See what drove your grades with Insights${locked() ? " " + PRO_BADGE : ""}</button>`;
-    const nx = $("#proRcNext"); if (nx) nx.textContent = RC.i >= RC.slides.length - 1 ? "Start Again" : "Next";
+    countUp(b.querySelector(".prc-n"));
+    const nx = $("#proRcNext"); if (nx) nx.textContent = last ? "Start Again" : "Next";
     // nothing comes before the first card
     const bk = $("#proRcBack"); if (bk) bk.hidden = RC.i === 0;
   }
-  // One card as a picture (1080 x 1350), drawn on a canvas
+  // One card as a picture (1080 x 1350), drawn on a canvas in the card's own colours
   function recapImage(){
     if (!RC) return;
-    const s = RC.slides[RC.i], W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const s = RC.slides[RC.i], th = rcTheme(s, RC.i), W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const g = cv.getContext("2d"), font = (w, px) => `${w} ${px}px Lexend, "Avenir Next", "Segoe UI", system-ui, sans-serif`;
-    g.fillStyle = "#0E2A56"; g.fillRect(0, 0, W, H);
-    g.fillStyle = "#FFB443"; g.beginPath(); const cx = 140, cy = 220, R = 46; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R * 0.45 : R; g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } g.closePath(); g.fill();
-    g.fillStyle = "#C9D7F2"; g.font = font(600, 40); g.fillText(`${RC.T.name}, wrapped`, 96, 360);
-    g.fillStyle = "#FFB443"; g.font = font(600, 44); g.fillText(s.k.toUpperCase(), 96, 520);
-    const wrap = (text, px, w, y, lh, color) => { g.font = font(w, px); g.fillStyle = color; const words = String(text).split(/\s+/); let line = ""; for (const wd of words) { const t = line ? line + " " + wd : wd; if (g.measureText(t).width > W - 192 && line) { g.fillText(line, 96, y); y += lh; line = wd; } else line = t; } if (line) g.fillText(line, 96, y); return y + lh; };
-    let y = wrap(s.big, 104, 700, 650, 118, "#FFFFFF");
-    wrap(s.line, 46, 400, y + 30, 64, "#DCE6F7");
-    g.fillStyle = "#93A3C2"; g.font = font(600, 34); g.fillText("Made with Studyboard", 96, H - 96);
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, th[0]); bg.addColorStop(1, th[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    // soft blobs, as on screen
+    [[W * 0.92, 160, 300, th[2], 0.22], [-40, H * 0.62, 340, "#FFFFFF", 0.1], [W * 0.75, H - 60, 260, th[2], 0.16]].forEach(([x, y, r, c, a]) => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); });
+    g.globalAlpha = 1;
+    g.fillStyle = "rgba(255,255,255,.88)"; g.font = font(600, 40); g.fillText(`${RC.T.name}, wrapped`, 96, 150);
+    g.save(); g.translate(W - 230, 330); g.rotate(-0.18); g.font = `150px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(th[3], 0, 0); g.restore();
+    g.fillStyle = "#FFFFFF"; g.font = font(500, 46); g.fillText(th[4], 96, 420);
+    // the kind as a tilted pill, as on screen
+    { const k = s.k.toUpperCase(); g.font = font(800, 40); const kw = g.measureText(k).width; g.save(); g.translate(96, 560); g.rotate(-0.035); g.fillStyle = th[2]; g.beginPath(); if (g.roundRect) g.roundRect(-4, -50, kw + 48, 70, 35); else g.rect(-4, -50, kw + 48, 70); g.fill(); g.fillStyle = th[0]; g.fillText(k, 20, 0); g.restore(); }
+    const lines = (text, px, w) => { g.font = font(w, px); const out = []; let line = ""; for (const wd of String(text).split(/\s+/)) { const t = line ? line + " " + wd : wd; if (g.measureText(t).width > W - 192 && line) { out.push(line); line = wd; } else line = t; } if (line) out.push(line); return out; };
+    const bpx = s.big.length > 24 ? 84 : s.big.length > 14 ? 96 : 124, bl = lines(s.big, bpx, 800);
+    let y = 590 + bpx * 1.2;
+    bl.forEach(t => { g.font = font(800, bpx); const w = g.measureText(t).width; g.fillStyle = th[2]; g.globalAlpha = 0.55; g.fillRect(90, y - bpx * 0.32, w + 12, bpx * 0.34); g.globalAlpha = 1; g.fillStyle = "#FFFFFF"; g.fillText(t, 96, y); y += bpx * 1.12; });
+    g.fillStyle = "rgba(255,255,255,.92)"; lines(s.line, 46, 500).forEach(t => { y += 0; g.fillText(t, 96, y + 30); y += 64; });
+    g.fillStyle = "rgba(255,255,255,.75)"; g.font = font(600, 34); g.fillText("Made with Studyboard", 96, H - 96);
     cv.toBlob(blob => { if (blob) saveBlob(`studyboard-recap-${RC.i + 1}.png`, blob, "image/png"); }, "image/png");
   }
 
@@ -105555,6 +105601,8 @@ var SBPRO = null;
       case "pro-recap-hide": { const T = recapTerm(); if (T) markSeen(T.key); scheduleRender(); toast("Hidden. Your recap stays in Settings, Studyboard Pro."); return true; }
       case "pro-recap-step": if (RC) { const n = RC.i + (Number(id) || 1); RC.i = n >= RC.slides.length ? 0 : Math.max(0, n); drawRecap(); } return true;
       case "pro-recap-img": recapImage(); return true;
+      // a tap on the card moves on, as in a story (Back stays in the footer)
+      case "pro-recap-tap": if (RC && RC.i < RC.slides.length - 1) { RC.i++; drawRecap(); } return true;
       case "pro-early": setS({early: !S().early}); redrawPlan(); scheduleRender(); toast(S().early ? "Preview features are on. Thanks for trying them!" : "Preview features are off."); return true;
       case "pro-badge": setS({badge: !S().badge}); redrawPlan(); fire("pro-badge", !!S().badge); toast(S().badge ? "Your supporter badge shows in your groups." : "Your supporter badge is hidden."); return true;
     }
@@ -105603,17 +105651,49 @@ var SBPRO = null;
 .pro-recap-card .prc-x{position:static;flex:none;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
 .pro-recap-card .prc-x:hover{background:rgba(255,255,255,.22)}
 .pro-recap-card .prc-x svg{width:12px;height:12px}
-.pro-recap .sheet-body{background:#0E2A56;color:#fff}
-.prc-dots{display:flex;gap:5px;margin-bottom:24px}
-.prc-dots i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.25)}
-.prc-dots i.on{background:#fff}
-.prc-slide{display:grid;gap:14px;padding:24px 4px 40px;min-height:260px;align-content:center}
-.prc-k{font:600 .95rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:#FFB443}
-.prc-big{font:700 2.6rem/1.1 var(--display)}
-.prc-slide p{margin:0;font-size:1.1rem;line-height:1.45;color:#DCE6F7}
-.prc-ins{justify-self:center;display:inline-flex;align-items:center;gap:8px;margin:0 auto 4px;padding:8px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#DCE6F7;font:600 .9rem var(--display);cursor:pointer}
-.prc-ins:hover{background:rgba(255,255,255,.18);color:#fff}
+.pro-recap{--rc1:#5B21B6;--rc2:#BE185D;--rca:#FDE047;background:linear-gradient(150deg,var(--rc1),var(--rc2));color:#fff;transition:background .5s}
+.pro-recap .sheet-head,.pro-recap .sheet-foot{background:transparent !important;border-color:rgba(255,255,255,.18);color:#fff;position:relative;z-index:2}
+.pro-recap .sheet-head h2{color:#fff}
+.pro-recap .sheet-head .icon-btn{color:#fff;background:rgba(255,255,255,.14)}
+.pro-recap .sheet-foot .btn{background:rgba(255,255,255,.16);color:#fff;border-color:transparent}
+.pro-recap .sheet-foot .btn.primary{background:#fff;color:var(--rc1);font-weight:700}
+.pro-recap .sheet-body{background:transparent;color:#fff;position:relative;overflow:hidden}
 .pro-recap-body{display:grid}
+.prc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.prc-blobs i{position:absolute;border-radius:50%;filter:blur(2px);pointer-events:none;animation:prcFloat 7s ease-in-out infinite alternate}
+.prc-blobs i:nth-child(1){width:210px;height:210px;right:-70px;top:-50px;background:var(--rca);opacity:.25}
+.prc-blobs i:nth-child(2){width:160px;height:160px;left:-60px;top:45%;background:#fff;opacity:.1;animation-duration:9s}
+.prc-blobs i:nth-child(3){width:120px;height:120px;right:12%;bottom:-40px;background:var(--rca);opacity:.18;animation-duration:6s}
+@keyframes prcFloat{to{transform:translate(-18px,22px) scale(1.08)}}
+.prc-dots{display:flex;gap:5px;margin-bottom:18px;position:relative;z-index:1}
+.prc-dots i{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden;position:relative}
+.prc-dots i.on::after{content:"";position:absolute;inset:0;background:#fff;border-radius:inherit}
+.prc-dots i.now::after{animation:prcFill .6s ease-out both}
+@keyframes prcFill{from{transform:translateX(-100%)}}
+.prc-slide{position:relative;z-index:1;display:grid;gap:12px;padding:12px 4px 30px;min-height:330px;align-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.prc-slide > *{animation:prcRise .55s cubic-bezier(.2,.8,.2,1.2) both}
+.prc-slide > :nth-child(2){animation:prcPop .7s cubic-bezier(.2,1.6,.4,1) .15s both}
+.prc-slide > :nth-child(3){animation-delay:.25s}
+.prc-slide > :nth-child(4){animation-delay:.35s}
+.prc-slide > :nth-child(5){animation-delay:.6s}
+.prc-slide > :nth-child(6){animation-delay:.9s}
+@keyframes prcRise{from{opacity:0;transform:translateY(18px)}}
+@keyframes prcPop{from{opacity:0;transform:scale(.2) rotate(-30deg)}}
+.prc-hype{font:600 1.15rem var(--display);color:#fff;opacity:.92}
+.prc-sticker{position:absolute;right:2px;top:0;font-size:4.2rem;line-height:1;transform:rotate(-10deg);filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}
+.prc-k{justify-self:start;font:800 .82rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--rc1);background:var(--rca);padding:5px 10px;border-radius:999px;transform:rotate(-2deg)}
+.prc-big{font:800 3.3rem/1.02 var(--display);letter-spacing:-.02em;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.12)}
+.prc-big.prc-l{font-size:2.5rem}
+.prc-big.prc-xl{font-size:2rem;line-height:1.1}
+.prc-n{background:linear-gradient(transparent 62%,color-mix(in srgb,var(--rca) 60%,transparent) 62%);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 4px;margin-left:-4px;font-variant-numeric:tabular-nums}
+.prc-slide p{margin:0;font-size:1.12rem;line-height:1.45;color:rgba(255,255,255,.94);max-width:34ch}
+.prc-wrap{justify-self:start;margin-top:6px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.95);color:var(--rc1);font:800 1rem var(--display);transform:rotate(1.5deg);box-shadow:0 6px 0 rgba(0,0,0,.15)}
+.prc-confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.prc-confetti i{position:absolute;left:var(--x);top:-20px;width:var(--w);height:calc(var(--w) * 1.6);background:var(--c);border-radius:2px;transform:rotate(var(--r));animation:prcDrop 2.6s cubic-bezier(.3,.6,.5,1) var(--d) both}
+@keyframes prcDrop{0%{opacity:0;transform:translateY(0) rotate(var(--r))}10%{opacity:1}100%{opacity:0;transform:translateY(520px) rotate(calc(var(--r) + 540deg))}}
+.prc-ins{position:relative;z-index:1;justify-self:center;display:inline-flex;align-items:center;gap:8px;margin:0 auto 4px;padding:8px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font:600 .9rem var(--display);cursor:pointer}
+.prc-ins:hover{background:rgba(255,255,255,.26)}
+@media (prefers-reduced-motion: reduce){.pro-recap,.prc-blobs i,.prc-dots i.now::after,.prc-slide > *,.prc-confetti i{animation:none !important;transition:none}.prc-confetti{display:none}}
 .pro-tab-btn{display:inline-flex;align-items:center;gap:6px}
 .pro-tab-btn svg{width:15px;height:15px;flex:none}
 .pro-all{margin:0}
