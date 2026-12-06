@@ -1946,9 +1946,16 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 .pp-conf{font:700 .7rem var(--display);padding:2px 8px;border-radius:999px;background:var(--field);color:var(--muted)}
 .pp-conf.c-weak{background:color-mix(in srgb,var(--warn) 18%,var(--surface));color:color-mix(in srgb,var(--warn) 70%,var(--ink))}
 .pp-conf.c-strong{background:color-mix(in srgb,var(--leaf) 18%,var(--surface));color:color-mix(in srgb,var(--leaf) 70%,var(--ink))}
-.pp-links{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
-.pp-links > span{flex:1 1 auto;min-width:0}
-.pp-links .link-btn{padding:0}
+#ppBody .pp-cov{gap:8px}
+#ppBody .pp-cov-top b{font-size:1.02rem}
+.pp-links{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.82rem}
+.pp-links-k{font:700 .68rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.pp-mchip{display:inline-flex;gap:4px;align-items:baseline;max-width:100%;padding:3px 9px;border-radius:999px;background:var(--field);border:1px solid var(--line);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-mchip b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.pp-mnone{color:var(--muted);font-style:italic}
+.pp-cov-acts{display:flex;gap:8px;flex-wrap:wrap}
+.pp-cov-acts .link-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--surface));font-size:.85rem;font-weight:700;text-decoration:none}
+.pp-cov-acts .link-btn:hover{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
 /* the footer: what changes the plan, in one row */
 .sheet-foot.pp-foot{display:flex;gap:8px;flex-wrap:nowrap}
 .sheet-foot.pp-foot .btn{flex:1 1 0;min-width:0;margin:0}

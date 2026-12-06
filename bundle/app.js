@@ -98513,7 +98513,8 @@ function drawView(){
   const topicRows = P.topics.map(t => { const b = r.byTopic[t.id] || {cov: 0, pct: 0}, ls = liveLinks(t.links), cf = (CONF3.find(x => x[0] === t.conf) || ["ok", "OK"]);
     return `<li class="pp-cov"><div class="pp-cov-top"><b>${esc(t.name)}</b><span class="pp-conf c-${esc(cf[0])}">${esc(cf[1])}${t.done ? ", studied" : ""}</span><span class="spacer"></span><span class="mini">${b.cov}% covered${b.mastery != null ? `, cards ${b.mastery}%` : ""}${b.quiz != null ? `, quiz ${b.quiz}%` : ""}</span></div>
       <div class="pp-bar" role="img" aria-label="${esc(t.name)}: ${b.cov}% of its sessions done"><i style="width:${b.cov}%"></i></div>
-      <div class="mini pp-links"><span>${ls.length ? ls.map(l => esc(linkIcon(l.k) + ": " + l.title)).join(" · ") : "No linked material."}</span>${ls.length ? "" : `<button type="button" class="link-btn" data-pp="gen">Make Flashcards from Your Notes</button>`}${window.SBTEACH ? SBTEACH.btn(ex, t) : ""}</div></li>`; }).join("");
+      <div class="pp-links"><span class="pp-links-k">Study with</span>${ls.length ? ls.map(l => `<span class="pp-mchip">${esc(linkIcon(l.k))}: <b>${esc(l.title)}</b></span>`).join("") : `<span class="pp-mnone">Nothing linked yet</span>`}</div>
+      <div class="pp-cov-acts">${window.SBTEACH ? SBTEACH.btn(ex, t) : ""}${ls.length ? "" : `<button type="button" class="link-btn" data-pp="gen" aria-label="Make flashcards for ${esc(t.name)} from your notes">Make Flashcards</button>`}</div></li>`; }).join("");
   body.innerHTML = `${hero}${notes}
     ${past ? "" : forecastHtml(ex)}
     <h3 class="fsec pp-sec">Your Sessions</h3><ol class="pp-agenda">${agenda}</ol>
