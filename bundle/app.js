@@ -13796,14 +13796,20 @@ function replaceAllChanges(courses, tasks, files, notes, decks, events){
 const ARCHIVE_DAYS = 14;
 const doneTime = t => t.doneAt || (t.due ? parse(t.due).getTime() + 864e5 : (t.created || Date.now()));
 const autoArchived = t => t.status === "done" && Date.now() - doneTime(t) > ARCHIVE_DAYS * 864e5;
-const isArchived = t => !!t.archivedTerm || autoArchived(t);
+// A dropped course (Drop Course: c.dropped is the day it was dropped) keeps its tasks and marks for its grade record, but its
+// work is out of the board, plans and reminders, like archived work
+const courseDropped = id => { const c = id && state.courses[id]; return !!(c && c.dropped); };
+const isArchived = t => !!t.archivedTerm || autoArchived(t) || courseDropped(t.courseId);
 const allTasks = () => Object.values(state.tasks);
 const tasksArr = () => allTasks().filter(t => !isArchived(t));
 // Courses keep the order you dragged them into (order), then the order they were added
 const courseOrd = c => typeof c.order === "number" ? c.order : 1e15 + (c.created || 0);
 // c.gen: the hidden "General" record that holds concept maps with no course; it is never listed as a course
 const allCourses = () => Object.values(state.courses).filter(c => c && !c.gen).sort((a, b) => (courseOrd(a) - courseOrd(b)) || String(a.name).localeCompare(String(b.name)));
-const coursesArr = () => allCourses().filter(c => !c.archived);
+// The courses you're taking now: not archived from a past term, not dropped
+const coursesArr = () => allCourses().filter(c => !c.archived && !c.dropped);
+// Dropped this term and not archived yet (they're listed apart, as Dropped (W))
+const droppedCourses = () => allCourses().filter(c => !c.archived && c.dropped);
 const courseOf = id => id ? state.courses[id] : null;
 const colorOf = id => { const c = courseOf(id); return c ? c.color : "#8A94A6"; };
 /* Course colours in small labels: the course's own hue, deepened (or lifted, on dark) only as far as it takes to read at
@@ -16185,7 +16191,7 @@ function viewCourses(){
   const cs = coursesArr();
   const imp = `<button class="btn small" data-act="import-syllabus">Import a Syllabus</button>`;
   // no courses yet: the same "Your Courses" heading as the full page, so the page head (title over the tab switch) is built the same way
-  if (!cs.length) return `<div class="view-head"><h2>Your Courses</h2>${proBtns("courses")}</div><div class="empty sb-es" style="margin-top:18px">${emptyArt("courses")}<strong>No Courses Yet</strong>Sync your school site to bring in every class at once, or add them another way.<br><div class="row-actions"><button class="btn primary" data-act="lms-open">Sync School Site</button> ${imp} <button class="btn small" data-act="new-course">Add a Course</button></div></div>${(n => n ? `<div class="term-bar"><span>${ARCHIVE_SM}${n} course${n === 1 ? " is" : "s are"} in the Archive from past terms.</span><button class="btn small" data-act="archive-open">Open Archive (${n})</button></div>` : "")(allCourses().filter(c => c.archived).length)}`;
+  if (!cs.length) return `<div class="view-head"><h2>Your Courses</h2>${proBtns("courses")}</div><div class="empty sb-es" style="margin-top:18px">${emptyArt("courses")}<strong>No Courses Yet</strong>Sync your school site to bring in every class at once, or add them another way.<br><div class="row-actions"><button class="btn primary" data-act="lms-open">Sync School Site</button> ${imp} <button class="btn small" data-act="new-course">Add a Course</button></div></div>${(n => n ? `<div class="term-bar"><span>${ARCHIVE_SM}${n} course${n === 1 ? " is" : "s are"} in the Archive from past terms.</span><button class="btn small" data-act="archive-open">Open Archive (${n})</button></div>` : "")(allCourses().filter(c => c.archived).length)}${droppedBar()}`;
   const today = todayISO();
   const cards = cs.map(c => {
     const ts = courseTasks(c);
@@ -16208,7 +16214,7 @@ function viewCourses(){
   // and the Archive is a header button once something is in it
   const nArch = allCourses().filter(c => c.archived).length, all = tasksArr().filter(t => !t.prepFor && !t.xs), dues = all.map(t => t.due).filter(Boolean).sort();
   const ending = all.length >= 5 && all.filter(t => t.status === "done").length / all.length >= 0.6 && (!dues.length || dayDiff(todayISO(), dues[dues.length - 1]) <= 7);
-  return `<div class="view-head"><h2>Your Courses</h2>${proBtns("courses")}<!--sites-->${!ending && nArch ? `<button class="btn small trash-btn arch-btn" data-act="archive-open" aria-label="Archive (${nArch})" title="Archive (${nArch})">${ARCHIVE.replace('width="26" height="26"', 'width="17" height="17"').replace('stroke-width="1.8"', 'stroke-width="2"')}<span>${nArch}</span></button>` : ""}${trashBtn("course")}</div><div class="course-list" data-sortable="courses">${cards}</div>
+  return `<div class="view-head"><h2>Your Courses</h2>${proBtns("courses")}<!--sites-->${!ending && nArch ? `<button class="btn small trash-btn arch-btn" data-act="archive-open" aria-label="Archive (${nArch})" title="Archive (${nArch})">${ARCHIVE.replace('width="26" height="26"', 'width="17" height="17"').replace('stroke-width="1.8"', 'stroke-width="2"')}<span>${nArch}</span></button>` : ""}${trashBtn("course")}</div><div class="course-list" data-sortable="courses">${cards}</div>${droppedBar()}
     <!--term-->${ending ? `<div class="term-bar"><span>${ARCHIVE_SM}Term over?</span><button class="btn small" data-act="new-term">Start a New Term</button><button class="btn small" data-act="archive-open">Open Archive${nArch ? ` (${nArch})` : ""}</button></div>` : ""}`;
 }
 // The line under a course's name
@@ -16566,7 +16572,8 @@ const c2Box = (ic, title, n, body, cls) => `<section class="c2-card2 c2-box${cls
 // Every task of a course this term, including finished work the Board has tucked away
 const courseTasks = c => allTasks().filter(t => t.courseId === c.id && !t.archivedTerm);
 function viewCourseDetail(c){
-  const ts = tasksArr().filter(t => t.courseId === c.id && matchesQ(t));
+  // a dropped course's tasks are out of tasksArr, but its own page still lists them
+  const ts = (c.dropped ? allTasks().filter(t => !t.archivedTerm && !autoArchived(t)) : tasksArr()).filter(t => t.courseId === c.id && matchesQ(t));
   const exams = new Set(window.SBPREP && SBPREP.courseExams ? SBPREP.courseExams(c).map(t => t.id) : []);
   const by = k => ts.filter(t => t.status === k && !exams.has(t.id)).sort(sortTasks);
   const old = courseTasks(c).filter(t => autoArchived(t) && matchesQ(t)).sort(sortTasks), showOld = ui.cdOld === c.id;
@@ -16581,6 +16588,7 @@ function viewCourseDetail(c){
         <div class="g2-txt"><h2>${esc(c.name)}</h2><div class="g2-meta"><span>${esc(courseMetaLine(c))}</span></div></div></div>
       <!--cd-tabs--></div><!--cd-body-->
     <div class="c2-cols" style="--c:${esc(c.color)}"><div class="c2-main">
+    ${c.dropped ? `<div class="term-bar drop-bar" role="note"><span><b>Dropped${isDate(c.dropped) ? " " + esc(fmtDropDay(c.dropped)) : ""}.</b> Its tasks and marks are kept here and on Grades as Dropped (W), left out of your GPA, your plan and reminders.</span><button class="btn small" data-act="course-undrop" data-id="${esc(c.id)}">Restore Course</button></div>` : ""}
     ${c.notes ? c2Box("notes", "Notes", "", `<p class="notes">${esc(c.notes)}</p>`) : ""}
     ${searchNote()}
     ${window.SBPREP ? SBPREP.courseHtml(c) : ""}
@@ -16714,17 +16722,18 @@ function seasonGuess(){
   return `${m <= 4 ? "Spring" : m <= 7 ? "Summer" : "Fall"} ${d.getFullYear()}`;
 }
 function newTermSheet(){
-  const cs = coursesArr();
+  // courses dropped this term are put away with it too, keeping their Dropped (W)
+  const cs = coursesArr().concat(droppedCourses());
   const loose = tasksArr().filter(t => !courseOf(t.courseId)).length;
   if (!cs.length && !loose) { toast("There's nothing to archive yet"); return; }
-  const cnt = c => tasksArr().filter(t => t.courseId === c.id).length, today = todayISO();
+  const cnt = c => courseTasks(c).filter(t => !autoArchived(t)).length, today = todayISO();
   const ahead = t => t.status !== "done" && !!t.due && t.due > today, nAhead = tasksArr().filter(ahead).length;
   openSheet(`<form class="sheet">${head("Start a New Term")}
     <div class="sheet-body">${REQ_NOTE}
       <p style="margin:0">This puts the finished term's courses, tasks, flashcards and sticky notes in the Archive, so your board, timeline and plan start clean. Nothing is deleted, and you can bring anything back later.</p>
       <label class="f"><span class="lh">Name of the Term That's Ending ${REQ}</span><input type="text" name="term" required maxlength="40" value="${esc(seasonGuess())}"></label>
       <fieldset><legend>Courses to Archive</legend><div class="nt-list">
-        ${cs.map(c => `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(c.name)}</b> <span class="mini">${esc(c.code || "")} · ${cnt(c)} task${cnt(c) === 1 ? "" : "s"}</span></span></label>`).join("")}
+        ${cs.map(c => `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(c.name)}</b> <span class="mini">${esc(c.code || "")} · ${cnt(c)} task${cnt(c) === 1 ? "" : "s"}${c.dropped ? " · dropped (W)" : ""}</span></span></label>`).join("")}
         ${loose ? `<label class="mi-check nt-row"><input type="checkbox" name="loose" checked><span class="sd" style="--c:#8A94A6"></span><span><b>Tasks with no course</b> <span class="mini">${loose} task${loose === 1 ? "" : "s"}</span></span></label>` : ""}
       </div></fieldset>
       <fieldset><legend>Also Archive</legend>
@@ -16768,6 +16777,31 @@ function restoreCourse(id){
   allTasks().filter(t => t.courseId === id && t.archivedTerm).forEach(t => ch.push({kind: "task", id: t.id, after: Object.assign(clone(t), {archivedTerm: null, archivedAt: null})}));
   Object.values(state.decks || {}).filter(d => d.courseId === id && d.archived).forEach(d => ch.push({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: null})}));
   applyChanges(ch, `Restored ${c.name}`);
+}
+/* Drop Course (withdrawing from it): the course is marked dropped with the day, and everything in it is kept. It leaves your
+   course lists, board, plan and reminders (coursesArr and isArchived skip it), and shows as Dropped (W) on Grades and in Past
+   Terms, left out of the GPA. Restore Course brings it all back as it was. */
+const fmtDropDay = d => isDate(d) ? parse(d).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}) : "";
+function dropCourse(id){
+  const c = state.courses[id]; if (!c || c.dropped) return;
+  const open = allTasks().filter(t => t.courseId === id && t.status !== "done" && !t.archivedTerm).length;
+  const marks = allTasks().filter(t => t.courseId === id && t.mark).length;
+  confirmSheet("Drop Course?", `${c.name} will be marked as dropped today. Its tasks${marks ? ` and ${marks} mark${marks === 1 ? "" : "s"}` : ""} are kept, and it shows as Dropped (W) on Grades, left out of your GPA.${open ? ` Its ${open} open task${open === 1 ? " leaves" : "s leave"} your board, plan and reminders.` : ""} You can restore it any time.`, "Drop Course", () => {
+    if (ui.filter === id) ui.filter = "all";
+    applyChanges([{kind: "course", id, after: Object.assign(clone(c), {dropped: todayISO()})}], `Dropped ${c.name}`);
+  });
+}
+function undropCourse(id){
+  const c = state.courses[id]; if (!c || !c.dropped) return;
+  if (dlg.open) dlg.close();
+  applyChanges([{kind: "course", id, after: Object.assign(clone(c), {dropped: null})}], `Restored ${c.name}`);
+}
+if (window.__SB_TEST) window.__sbCourses = {active: () => coursesArr().map(c => c.id), dropped: () => droppedCourses().map(c => c.id), open: () => tasksArr().map(t => t.id),
+  qaCourse: text => (m => m ? m.course.id : "")(qaCourse(text)), view: id => taskView(state.tasks[id]), drop: id => dropCourse(id), undrop: id => undropCourse(id), newTerm: () => newTermSheet()};
+// The dropped courses under the course list, each with Restore Course
+function droppedBar(){
+  const ds = droppedCourses(); if (!ds.length) return "";
+  return `<div class="term-bar drop-bar" role="note"><span><b>Dropped</b> ${ds.map(c => `<button type="button" class="link-btn" data-act="open-course" data-id="${esc(c.id)}">${esc(courseLabel(c))}</button> <span class="mini">(W${c.dropped && isDate(c.dropped) ? ", " + esc(fmtDropDay(c.dropped)) : ""})</span>`).join(", ")}</span>${ds.length === 1 ? `<button class="btn small" data-act="course-undrop" data-id="${esc(ds[0].id)}">Restore Course</button>` : ""}</div>`;
 }
 
 
@@ -19872,6 +19906,7 @@ function taskView(t0){
         <div class="occv-tags">${tags}</div>
         <ul class="occv-rows">${rows.map(([i, a, b]) => `<li><span class="occv-ri">${i}</span><div><b>${a}</b>${b ? `<span>${b}</span>` : ""}</div></li>`).join("")}</ul>
         ${window.SBBREAK && SBBREAK.offerHtml ? SBBREAK.offerHtml(t) : ""}
+        ${window.SBGRADES && SBGRADES.stakesHtml ? SBGRADES.stakesHtml(t) : ""}
         ${cl}
         ${prog}
       </div>
@@ -20388,7 +20423,7 @@ function courseForm(c){
       <label class="f"><span class="lh">Links <span class="hint">one per line, optionally "Label | url"</span></span><textarea name="links" placeholder="Syllabus | https://…&#10;Canvas | https://…">${esc(linksText)}</textarea></label>
       <label class="f">Notes<textarea name="notes" maxlength="10000" placeholder="Grading breakdown, exam dates, TA contact…">${esc(c.notes)}</textarea></label>
     </div>
-    <div class="sheet-foot">${isNew ? "" : `<button type="button" class="btn danger" data-act="delete-course" data-id="${esc(c.id)}">Delete</button>`}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>${isNew ? "Add Course" : "Save Course"}</button></div>
+    <div class="sheet-foot">${isNew ? "" : `<button type="button" class="btn danger" data-act="delete-course" data-id="${esc(c.id)}">Delete</button>${c.dropped ? `<button type="button" class="btn" data-act="course-undrop" data-id="${esc(c.id)}">Restore Course</button>` : `<button type="button" class="btn" data-act="drop-course" data-id="${esc(c.id)}" title="Keeps its tasks and marks, shown as Dropped (W) on Grades">Drop Course</button>`}`}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>${isNew ? "Add Course" : "Save Course"}</button></div>
   </form>`, fd => {
     const name = String(fd.get("name") || "").trim();
     if (!name) return false;
@@ -26046,7 +26081,7 @@ function renderPomo(){
   const openTasks = (FOCUS ? FOCUS.ranked.map(x => x.t).filter(t => !t.xs) : []).concat(tasksArr().filter(t => t.status !== "done").sort(sortTasks)).filter((t, i, a) => a.indexOf(t) === i && t.status !== "done" && (canDoNow(t) || t.id === pomo.taskId));
   // first the course, then that course's tasks (No particular task logs the time for the course in general)
   const curCourse = pomoCourse(), pomoTasks = curCourse ? openTasks.filter(t => t.courseId === curCourse) : openTasks;
-  const pomoCourses = allCourses().filter(c => !c.archived || c.id === curCourse);
+  const pomoCourses = allCourses().filter(c => (!c.archived && !c.dropped) || c.id === curCourse);
   const every = Number(cfg.every) || 4, inCycle = pomo.cycle % every;
   const fa = d.contains(document.activeElement) ? document.activeElement : null;
   const keep = !fa ? "" : fa.closest(".pomo-ctl .big") ? ".pomo-ctl .big" : fa.id ? "#" + fa.id : fa.dataset.act ? `[data-act="${fa.dataset.act}"]${fa.dataset.id ? `[data-id="${fa.dataset.id}"]` : ""}` : "";
@@ -29030,6 +29065,8 @@ document.addEventListener("click", e => {
     case "arch-all": ui.archAll = true; render(); break;
     case "arch-restore": restoreTask(id, el.dataset.status); break;
     case "arch-course-restore": restoreCourse(id); break;
+    case "drop-course": dropCourse(id); break;
+    case "course-undrop": undropCourse(id); break;
     case "new-term": if (dlg.open) dlg.close(); setTimeout(newTermSheet, 30); break;
     case "sch-prev": case "sch-next": ui.schWeek = addDays(ui.schWeek || mondayOf(todayISO()), act === "sch-prev" ? -7 : 7); render(); break;
     case "sch-notices": openSheet(`<div class="sheet">${head("Notices")}<div class="sheet-body sch-ntc-body">${schNoticeHtml}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`); break;
@@ -39092,7 +39129,7 @@ const SBICS = (() => {
     const list = x => Array.isArray(x) ? x : x && typeof x === "object" ? Object.values(x) : [];
     const settings = (data && data.settings) || {};
     const courses = {}; list(data && data.courses).forEach(c => { if (c && c.id) courses[c.id] = c; });
-    const courseOk = id => { const c = id && courses[id]; if (!c) return !hide.has(NONE); return !c.archived && !hide.has(String(c.id)); };
+    const courseOk = id => { const c = id && courses[id]; if (!c) return !hide.has(NONE); return !c.archived && !c.dropped && !hide.has(String(c.id)); };
     const label = c => String(c.code || c.name || "").trim();
     const link = (kind, id) => o.appUrl ? o.appUrl + (o.appUrl.includes("?") ? "&" : "?") + kind + "=" + encodeURIComponent(id) : "";
     const local = (d, t) => d.replace(/-/g, "") + "T" + t.replace(":", "") + "00";
@@ -39141,7 +39178,7 @@ const SBICS = (() => {
     if (o.classes) {
       const until = o.classesUntil || addD(today, 112);
       Object.values(courses).forEach(c => {
-        if (!c || !c.id || c.archived || hide.has(String(c.id))) return;
+        if (!c || !c.id || c.archived || c.dropped || hide.has(String(c.id))) return;
         const created = typeof c.created === "number" && isFinite(c.created) ? todayIn(tz, c.created) : "";
         const start = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28));
         meetingsOf(c).forEach(m => {
@@ -39282,7 +39319,7 @@ let csSaveTimer = null;
 // The calendar link uses the HOME zone
 const csTz = () => { try { const h = window.SBTZ && SBTZ.schoolZone(); if (h && SBICS.validTz(h)) return h; const z = Intl.DateTimeFormat().resolvedOptions().timeZone; return SBICS.validTz(z) ? z : "America/Vancouver"; } catch (e) { return "America/Vancouver"; } };
 const csAppUrl = () => /^https?:$/.test(location.protocol) ? location.origin + location.pathname : "";
-const csCourses = () => Object.values(state.courses || {}).filter(c => c && !c.archived && !c.gen).sort((a, b) => courseLabel(a).localeCompare(courseLabel(b)));
+const csCourses = () => Object.values(state.courses || {}).filter(c => c && !c.archived && !c.dropped && !c.gen).sort((a, b) => courseLabel(a).localeCompare(courseLabel(b)));
 const csHasImported = () => Object.values(state.events || {}).some(e => e && e.src === "ics");
 const csStudyList = () => { const s = state.settings || {}; const l = s.studyPlan && typeof s.studyPlan === "object" ? s.studyPlan.sessions : s.studySessions; return Array.isArray(l) ? l : l && typeof l === "object" ? Object.values(l) : []; };
 // A guess at when classes end
@@ -48793,8 +48830,24 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // a points course says so once, above its marks, instead of counting "estimated weights"
   // Weights over 100%: said in the warning style, with the question that usually explains it (extra credit)
   const overNote = gr => gr.wAll > 100.5 ? `<div class="w-est-note gr-over-note" role="note"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><b>Weights add up to ${fmtW(gr.wAll)}.</b> A course is out of 100%, so for now each item is scaled down to fit. Is some of it extra credit? <span class="gr-over-acts"><button type="button" class="btn small" data-act="g-xc" data-id="${esc(gr.c.id)}">Yes, Some Is Extra Credit</button><button type="button" class="btn small" data-act="${gr.cats.length ? "g-course-set" : "g-xc-fix"}" data-id="${esc(gr.c.id)}">No, Fix the Weights</button></span></span></div>` : "";
-  const ptsNote = gr => overNote(gr) + (gr.unw ? unwNote(gr) : gr.pts ? `<div class="w-est-note" role="note"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><b>Graded by points.</b> Your school site doesn't show weights for this course, so each item counts by its share of all the points (${gr.ts.length} ${gr.ts.length === 1 ? "item" : "items"} with points so far). If your syllabus gives weights, tap an item to type in the real one.</span></div>` : weightGuessNote(gr.ts));
+  const ptsNote = gr => overNote(gr) + (gr.rest ? restNote(gr) : "") + (gr.unw ? unwNote(gr) : gr.pts ? `<div class="w-est-note" role="note"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><b>Graded by points.</b> Your school site doesn't show weights for this course, so each item counts by its share of all the points (${gr.ts.length} ${gr.ts.length === 1 ? "item" : "items"} with points so far). If your syllabus gives weights, tap an item to type in the real one.</span></div>` : weightGuessNote(gr.ts));
   const unwNote = gr => `<div class="w-est-note gr-unw-note" role="note"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><b>Unweighted average.</b> Nothing in this course has a grade weight yet, so ${gr.unw === 1 ? "your one mark counts" : `each of your ${gr.unw} marks counts`} the same. Add the weights from your course outline (in Grade Settings, or on each task) to make it exact. <button type="button" class="link-btn" data-act="g-course-set" data-id="${esc(gr.c.id)}">Add Weights</button></span></div>`;
+  // Items like each other in a series: "Response paper 3" and "Response Paper #4" are both "response paper"
+  const seriesKey = t => String(t.title || "").toLowerCase().replace(/[#№]|\b(no|part|week|wk)\b\.?/g, " ").replace(/\d+|[^a-z]+/g, " ").replace(/\s+/g, " ").trim();
+  // The unweighted items of a course weighted item by item, and the weight they share: {its, w}
+  function restOf(mine, share, cats, unw){
+    const none = {its: [], w: 0};
+    if (share || cats.length || unw.length || !mine.some(t => hasWeight(t) && !excused(t))) return none;
+    const free = t => !hasWeight(t) && !excused(t) && !bonusItem(t);
+    const marked = mine.filter(t => free(t) && markPct(t) != null); if (!marked.length) return none;
+    const w = 100 - mine.filter(hasWeight).reduce((s, t) => s + Number(t.weight), 0);
+    if (w <= 0.5) return none;
+    const keys = new Set(marked.map(seriesKey).filter(k => k.length >= 3));
+    const its = mine.filter(t => free(t) && (markPct(t) != null || (keys.has(seriesKey(t)) && !t.archivedTerm)));
+    return {its, w};
+  }
+  // Items with no weight of their own in a course weighted item by item: said once, above the marks, with how they're counted
+  const restNote = gr => `<div class="w-est-note gr-rest-note" role="note"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><b>${gr.rest === 1 ? "1 item has" : gr.rest + " items have"} no weight of ${gr.rest === 1 ? "its" : "their"} own.</b> Your other weights add up to ${fmtW(100 - gr.restW)}, so ${gr.rest === 1 ? "it counts for" : "they share"} the ${fmtW(gr.restW)} left${gr.rest === 1 ? "" : `, ${fmtW(gr.restW / gr.rest)} each`}. Tap an item to type in its real weight.</span></div>`;
   function courseGrade(c, asOf, pretend){
     const g = gradingOf(c), R = rulesOf(c), cats = catsOf(c);
     const all0 = allTasks().filter(t => t.courseId === c.id && !t.prepFor), xcs = all0.filter(t => isXc(t) && !excused(t)), mine = all0.filter(t => !isXc(t));
@@ -48805,6 +48858,12 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // Marks in a course with no weights anywhere: an unweighted average, each mark the same, until weights are added
     const unw = !share && !cats.length && !mine.some(hasWeight) ? mine.filter(t => !excused(t) && markPct(t) != null) : [];
     unw.forEach(t => EFFW.set(t.id, {w: 100 / unw.length, how: "unw"}));
+    // Weights on some items but not all (each item weighted on its own, and a few quick-added with none, like "Response paper 3"):
+    // the part of 100% the weights leave unlisted is what those items must make up between them, so the marked ones share it
+    // equally, with any unmarked items of the same series ("Response paper 4"). When the weights already fill 100% there's no
+    // share left to give, so those marks stay listed but not counted until they have a weight.
+    const rest = restOf(mine, share, cats, unw);
+    rest.its.forEach(t => EFFW.set(t.id, {w: rest.w / rest.its.length, how: "rest", of: rest.w}));
     const ts = mine.filter(t => !excused(t) && wOf(t) != null);
     // excused work with its own weight: the course is graded out of what's left
     const wExc = share || unw.length ? 0 : mine.filter(t => excused(t) && hasWeight(t) && !(cats.length && catKey(t, cats))).reduce((s, t) => s + Number(t.weight), 0);
@@ -48841,7 +48900,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       projected = cu.pct == null ? null : remaining > 0.01 ? GRULES.finalWith(items, RU, D, cu.pct) : minFinal;
     }
     const loose = mine.filter(t => wOf(t) == null && !excused(t) && markPct(t) != null);
-    const gr = {c, g, R, xc: xcs, xcGot, xcOpen, ruled, dropped: cu.out, ew: cu.ew, pm, items, ts, loose, marked, open, missed, exc: mine.filter(excused), wExc, cats, pts: !!share, unw: unw.length,
+    const gr = {c, g, R, xc: xcs, xcGot, xcOpen, ruled, dropped: cu.out, ew: cu.ew, pm, items, ts, loose, marked, open, missed, exc: mine.filter(excused), wExc, cats, pts: !!share, unw: unw.length, rest: rest.its.length, restW: rest.w,
       wMarked: wMarked / D * 100, earned, wAll, D, remaining: remaining / D * 100, wMissed: wZ / D * 100, unlisted, current, base: cu.pct, minFinal, maxFinal, projected, need, done: remaining <= 0.01,
       finish: fill => GRULES.finalWith(items, RU, D, fill)};
     // an unweighted average says where you are, not what's left: there's no total to finish
@@ -48956,10 +49015,13 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const t = state.tasks[id]; if (!t) return;
     const c = courseOf(t.courseId), g = gradingOf(c), sc = gradingOf(c, true).scale;
     const pen0 = t.mark && t.mark.pen ? penTxt(t.mark.pen) : "";
+    // Work with no weight, in a course that doesn't give it one by its type: what it's worth is asked right here (optional)
+    const askW = !!c && !hasWeight(t) && !shareCat(t) && !isXc(t) && !t.prepFor && !bonusItem(t);
     openSheet(`<form class="sheet">${head(t.mark ? "Edit Your Mark" : "Add Your Mark")}
       <div class="sheet-body">
-        <p style="margin:0"><b>${esc(t.title)}</b>${c ? ` <span class="tag">${esc(courseLabel(c))}</span>` : ""}<br><span class="mini">${shareCat(t) ? `Worth ${fmtW(gradeShare(t))} of your course grade (a share of ${esc(shareCat(t) === "Final" ? "the Final Exam" : typePl(shareCat(t)))}).` : hasWeight(t) ? (weightGuessed(t) ? `<span class="w-est">Worth about ${fmtW(Number(t.weight))} of your course grade (estimated).</span> ${esc(WEIGHT_GUESS_TIP)}` : `Worth ${fmtW(Number(t.weight))} of your course grade.`) : "This task has no grade weight yet, so the mark is saved but won't count toward the course grade."}</span></p>
+        <p style="margin:0"><b>${esc(t.title)}</b>${c ? ` <span class="tag">${esc(courseLabel(c))}</span>` : ""}<br><span class="mini">${shareCat(t) ? `Worth ${fmtW(gradeShare(t))} of your course grade (a share of ${esc(shareCat(t) === "Final" ? "the Final Exam" : typePl(shareCat(t)))}).` : hasWeight(t) ? (weightGuessed(t) ? `<span class="w-est">Worth about ${fmtW(Number(t.weight))} of your course grade (estimated).</span> ${esc(WEIGHT_GUESS_TIP)}` : `Worth ${fmtW(Number(t.weight))} of your course grade.`) : askW ? "No grade weight yet. Add what it's worth if you know it, or leave it blank." : "This task has no grade weight yet, so the mark is saved but won't count toward the course grade."}</span></p>
         <label class="f"><span class="lh">Your Mark <span class="hint">a score like 43/50, a percent like 86%, or a letter like B+</span></span><input type="text" id="gmIn" autocomplete="off" maxlength="24" value="${esc(baseInput(t.mark))}" placeholder="e.g. 43/50" autofocus></label>
+        ${askW ? `<label class="f gr-w-ask"><span class="lh">What's It Worth? <span class="hint">optional: its share of your course grade, from your course outline</span></span><span class="gr-w-row"><input type="text" id="gmW" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="e.g. 5" aria-describedby="gmWHint"><span aria-hidden="true">%</span></span><span class="mini" id="gmWHint">Skip it if you don't know yet.</span></label>` : ""}
         <div class="chips gr-mk-chips" role="group" aria-label="Other kinds of mark"><button type="button" class="chip" data-gm="Pass">Pass</button><button type="button" class="chip" data-gm="Fail">Fail</button><button type="button" class="chip" data-gm="Excused" title="It won't count toward your grade">Excused / Doesn't Count</button></div>
         <details class="gr-pen"${pen0 ? " open" : ""}><summary>Late Penalty</summary><label class="f"><span class="lh">Taken Off for Being Late <span class="hint">a percent of the mark like 10%, or points like 2</span></span><input type="text" id="gmPen" autocomplete="off" maxlength="12" value="${esc(pen0)}" placeholder="e.g. 10%"></label></details>
         <p class="gr-preview" id="gmOut" aria-live="polite"></p>
@@ -48967,16 +49029,20 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       <div class="sheet-foot">${t.mark ? `<button type="button" class="btn danger" id="gmDel">Remove Mark</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Mark</button></div></form>`, () => {
       const v = read();
       if (v === undefined) { toast(penIn($("#gmPen").value) === undefined ? "Enter the late penalty like 10% or 2" : "Enter the mark like 43/50, 86% or B+"); $(penIn($("#gmPen").value) === undefined ? "#gmPen" : "#gmIn").focus(); return false; }
+      if (readW() === undefined) { toast("Enter what it's worth as a percent, like 5, or leave it blank"); $("#gmW").focus(); return false; }
       // over 100% is allowed (bonus marks), but asked about once, so a typo like 70/50 isn't saved without a second look
       if (overHundred(v) && okOver !== $("#gmIn").value.trim()) { okOver = $("#gmIn").value.trim(); out(); toast("That's over 100%. Tap Save again if it includes bonus marks."); return false; }
-      save(v); return false;
+      save(v, readW()); return false;
     });
     let okOver = "";
+    // the weight typed in What's It Worth?: a number from 0 to 100 (0 or blank: none), undefined when it can't be read
+    const readW = () => { const el = $("#gmW"); if (!el) return 0; const x = el.value.trim().replace(/,/g, ".").replace(/%$/, "").trim(); if (!x) return 0; const n = Number(x); return isFinite(n) && n >= 0 && n <= 100 ? n : undefined; };
     const read = () => { const p = penIn($("#gmPen").value), s = $("#gmIn").value.trim(); if (p === undefined) return undefined; const v = parseMark(p && s ? `${s} - ${p}` : s, sc); return v && v.ex ? {ex: true} : v; };
-    const save = v => {
+    const save = (v, w) => {
       const cur = state.tasks[id]; if (!cur) return;
-      if (!v && !cur.mark) { dlg.close(); if (back) setTimeout(back, 40); return; }
+      if (!v && !cur.mark && !(w > 0)) { dlg.close(); if (back) setTimeout(back, 40); return; }
       const n = clone(cur); n.mark = v;
+      if (w > 0 && !hasWeight(cur)) n.weight = Math.round(w * 100) / 100;
       // Removing an excused mark puts the item back in the grade; the school site's excused flag is its own
       if (!v || !v.ex) delete n.excused;
       // a late penalty taken as a percent is kept on the task as its penalty per day, so Today's Plan's late-cost guesses learn from it
@@ -48984,13 +49050,13 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       // A marked task has been handed in: finish it, the way Paste Grades does
       if (v && n.status !== "done") { n.status = "done"; n.doneAt = Date.now(); n.pct = 100; }
       dlg.close();
-      applyChanges([{kind: "task", id, after: n}], v ? (v.ex ? "Marked excused: it won't count toward your grade" : `Mark saved: ${fmtMark(v)}`) : "Mark removed");
+      applyChanges([{kind: "task", id, after: n}], v ? (v.ex ? "Marked excused: it won't count toward your grade" : `Mark saved: ${fmtMark(v)}${n.weight !== cur.weight ? `, worth ${fmtW(n.weight)}` : ""}`) : cur.mark ? "Mark removed" : `Weight saved: ${fmtW(n.weight)}`);
       // After an exam or quiz's first mark: a one-minute reflection (the exam wrapper), then back to where you were
       if (v && !v.ex && !cur.mark && window.SBWRAP && SBWRAP.should(id)) setTimeout(() => SBWRAP.open(id, back), 60);
       else if (back) setTimeout(back, 40);
     };
-    const out = () => { const v = read(); $("#gmOut").innerHTML = penIn($("#gmPen").value) === undefined ? `<span class="late">Type the late penalty like 10% or 2.</span>` : markPreview(v, t, g, okOver && okOver === $("#gmIn").value.trim()); };
-    $("#gmIn").addEventListener("input", out); $("#gmPen").addEventListener("input", out); out();
+    const out = () => { const v = read(); $("#gmOut").innerHTML = penIn($("#gmPen").value) === undefined ? `<span class="late">Type the late penalty like 10% or 2.</span>` : markPreview(v, t, g, okOver && okOver === $("#gmIn").value.trim(), readW()); };
+    $("#gmIn").addEventListener("input", out); $("#gmPen").addEventListener("input", out); if ($("#gmW")) $("#gmW").addEventListener("input", out); out();
     dlg.querySelectorAll("[data-gm]").forEach(b => b.addEventListener("click", () => { $("#gmIn").value = b.dataset.gm; out(); $("#gmIn").focus(); }));
     const del = $("#gmDel"); if (del) del.addEventListener("click", () => save(null));
   }
@@ -49081,7 +49147,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     $("#pgOut").addEventListener("input", e => { const w = e.target.dataset && e.target.dataset.pgW; if (w != null) { edits[w] = e.target.value.trim(); sumLine(); } });
     $("#pgOut").addEventListener("change", e => { if (e.target.dataset && e.target.dataset.pgOn != null) sumLine(); });
   }
-  function markPreview(v, t, g, asked){
+  function markPreview(v, t, g, asked, wTyped){
     if (v === null) return "";
     if (v === undefined) return `<span class="late">Type it like 43/50, 86% or B+.</span>`;
     if (v.ex) return `<b>Excused.</b> It won't count toward your grade: the rest of the course makes up its share, the way your school works it out.`;
@@ -49090,7 +49156,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const late = isNum(v.before) ? ` That's after the late penalty: ${esc(Number(v.outOf) === 100 ? r2(v.before) + "%" : r2(v.before) + "/" + r2(v.outOf))} before it.` : "";
     // over 100% doesn't "add 28 of the 20 points": it's said, and Save asks once
     if (overHundred(v)) return `${what}. <span class="late">That's over 100%. Is this bonus?${asked ? " Tap Save again to keep it." : ""}</span>${late}`;
-    return `${what}${wOf(t) != null ? `, which adds ${r1(wOf(t) * p / 100)} of the ${r1(wOf(t))} points this is worth` : ""}.${late}`;
+    const w = wTyped > 0 ? wTyped : wOf(t);
+    return `${what}${w != null ? `, which adds ${r1(w * p / 100)} of the ${r1(w)} points this is worth` : ""}.${late}`;
   }
 
   /* Task form: a compact Mark field */
@@ -49451,6 +49518,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const e = EFFW.get(t.id) || {};
     if (e.how === "unw") return `<span class="w-est" title="Nothing in this course has a weight yet, so every mark counts the same.">counted equally</span>`;
     if (e.how === "cat") return `worth ${fmtW(e.w)} <span class="mini">(a share of ${esc(e.cat === "Final" ? "the Final Exam" : typePl(e.cat))})</span>`;
+    if (e.how === "rest") return `<span class="w-est" title="It has no weight of its own, so it shares the ${esc(fmtW(e.of))} your other weights leave with the other items like it.">worth ~${fmtW(e.w)} (a share of what's left)</span>`;
     if (inPts(t)) return `<span class="w-est" title="This course has no weights, so it's graded by points: each item counts by its share of all the points.">worth ~${fmtW(wOf(t))} (by points)</span>`;
     return hasWeight(t) ? (weightGuessed(t) ? `<span class="w-est" title="${esc(WEIGHT_GUESS_TIP)}">worth ~${fmtW(Number(t.weight))} (estimated)</span>` : `worth ${fmtW(Number(t.weight))}`) : "not counted yet";
   }
@@ -49515,7 +49583,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   hook("render", () => { try { newMarkBadges(); } catch (e) { console.warn("new marks", e); } });
   window.SBGRADES_NEW = {list: newMarks, badges: newMarkBadges};
   // What an item is worth, for the AI: an estimated weight is said as one, so advice built on it says so too
-  const aiWorth = t => inPts(t) ? `worth about ${fmtW(wOf(t))} (graded by points: its share of the course's points, not a weight from the school)` : weightGuessed(t) ? `worth about ${fmtW(wOf(t))} (estimated from points, not from the school)` : `worth ${fmtW(wOf(t))}`;
+  const aiWorth = t => howOf(t) === "rest" ? `worth about ${fmtW(wOf(t))} (no weight of its own: a share of the weight the course's other items leave)` : inPts(t) ? `worth about ${fmtW(wOf(t))} (graded by points: its share of the course's points, not a weight from the school)` : weightGuessed(t) ? `worth about ${fmtW(wOf(t))} (estimated from points, not from the school)` : `worth ${fmtW(wOf(t))}`;
   const aiEstNote = gr => gr.pts ? " WEIGHTS ARE ESTIMATES: the school site shows no weights for this course, so each item counts by its share of the points." : gr.ts.some(weightGuessed) ? ` Some weights are estimates from points, not from the school (${gr.ts.filter(weightGuessed).length} of ${gr.ts.length}).` : "";
   window.SBGRADES = {lines: () => grades().filter(gr => gr.ts.length).map(gr => `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${aiEstNote(gr)}${zeroed(gr) ? " LOOKS WRONG: every mark in this course is 0%, which usually means the marks weren't entered or came from the school site as 0; check them before treating it as failing." : ""}`)};
   /* For Siri (src/js/96-siri.js): each course's grade worked out here, where the maths is exact, so Ask Studyboard never has to
@@ -49652,7 +49720,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     if (mb >= 0) {
       const tabsM = courseTabs(tab, [["info", "Overview"], ["grades", "Grades"]].concat(window.SBLEC ? [["lectures", "Lectures"]] : []));
       const head = html.slice(0, mb).replace("<!--cd-tabs-->", tabsM), body = html.slice(mb);
-      if (tab === "grades") { try { return head + gradeCard(c); } catch (err) { console.warn("grades: card", err); return html; } }
+      if (tab === "grades") { try { return head + (c.dropped ? `<p class="mini gr-drop-note" role="note" style="margin:0 0 10px"><b>Dropped (W).</b> This course is left out of your average and GPA. Its marks are kept here.</p>` : "") + gradeCard(c); } catch (err) { console.warn("grades: card", err); return html; } }
       if (tab === "lectures") return head + (window.SBCLS ? SBCLS.listHtml(c) + SBLEC.listHtml(c, {quiet: true, title: "Other Recordings", skip: new Set(lecturesSkip(c))}) : SBLEC.listHtml(c));
       return head + body;
     }
@@ -49661,7 +49729,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const head = html.slice(0, e + 6), rest = html.slice(e + 6);
     const tabs = courseTabs(tab, [["info", "Overview"], ["grades", "Grades"]].concat(window.SBLEC ? [["lectures", "Lectures"]] : []));
     if (tab === "lectures") return head + tabs + (window.SBCLS ? SBCLS.listHtml(c) + SBLEC.listHtml(c, {quiet: true, title: "Other Recordings", skip: new Set(lecturesSkip(c))}) : SBLEC.listHtml(c));
-    if (tab === "grades") { try { return head + tabs + gradeCard(c); } catch (err) { console.warn("grades: card", err); return html; } }
+    if (tab === "grades") { try { return head + tabs + (c.dropped ? `<p class="mini gr-drop-note" role="note" style="margin:0 0 10px"><b>Dropped (W).</b> This course is left out of your average and GPA. Its marks are kept here.</p>` : "") + gradeCard(c); } catch (err) { console.warn("grades: card", err); return html; } }
     return head + tabs + rest;
   };
   const origCourses = viewCourses;
@@ -49670,7 +49738,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     if (ui.courseId) return html;
     // Writing Studio sits in Courses, beside Files
     if (ui.courseTab === "writing" && typeof rvWriting === "function" && rvWriting()) return SBWRITE.reviewHtml();
-    if (!coursesArr().length) return html;
+    if (!coursesArr().length && !droppedCourses().length) return html;
     if (ui.courseTab === "grades") { try { return gradesPage(); } catch (err) { console.warn("grades: page", err); return html; } }
     return html;
   };
@@ -49707,6 +49775,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // A term record from courses' grades now: finals, or projected finals where marks are still to come
   function termRecord(name, ids){
     const courses = ids.map(id => state.courses[id]).filter(Boolean).map(c => {
+      // a dropped course is kept as W (withdrawn): no GPA points, so it's left out of the GPA
+      if (c.dropped) return {name: c.name || courseLabel(c), code: c.code || "", credits: isNum(c.credits) ? Number(c.credits) : null, pct: null, letter: "W", est: false, dropped: String(c.dropped)};
       const gr = courseGrade(c), p = finalOf(gr); if (p == null) return null;
       return {name: c.name || courseLabel(c), code: c.code || "", credits: isNum(c.credits) ? Number(c.credits) : null, pct: r1(p), letter: letterOf(p, gr.g.scale), est: !gr.final};
     }).filter(Boolean);
@@ -49727,7 +49797,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   window.SBGRADES.catShare = t => { try { const c = t && t.courseId && !t.prepFor ? courseOf(t.courseId) : null; if (!c || !catsOf(c).length) return null; gradeShare(t); const e = EFFW.get(t.id); return e && e.how === "cat" ? e.w : null; } catch (e) { return null; } };
   // excused work (left out of the grade) and work that can't be handed in any more (counted as 0), for other modules
   window.SBGRADES.excused = excused; window.SBGRADES.closed = closed; window.SBGRADES.latePenFor = latePenFor;
-  window.SBGRADES.snapCount = ids => ids.filter(id => { const c = state.courses[id]; return c && courseGrade(c).current != null; }).length;
+  window.SBGRADES.snapCount = ids => ids.filter(id => { const c = state.courses[id]; return c && (!!c.dropped || courseGrade(c).current != null); }).length;
   window.SBGRADES.snapTerm = (name, ids) => { const r = termRecord(name, ids); if (r) saveTerm(r); return !!r; };
 
   function gpaStrip(S){
@@ -49775,14 +49845,14 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   }
   // Save this term's grades to Past Terms
   function termSaveSheet(){
-    const list = coursesArr().map(c => ({c, gr: courseGrade(c)})).filter(x => x.gr.current != null);
+    const list = coursesArr().concat(droppedCourses()).map(c => ({c, gr: courseGrade(c)})).filter(x => x.c.dropped || x.gr.current != null);
     if (!list.length) { toast("Add a mark first. Past Terms keeps each course's final grade."); return; }
     const guess = typeof seasonGuess === "function" ? seasonGuess() : "";
     openSheet(`<form class="sheet">${head("Save This Term")}<div class="sheet-body">
       <p class="mini" style="margin:0">Keeps a record of each course's grade for your cumulative GPA. Courses with marks still to come use their projected final; you can change any of it later. Your courses stay as they are.</p>
       <label class="f"><span class="lh">Term Name ${REQ}</span><input type="text" name="term" required maxlength="40" value="${esc(guess)}"></label>
       <fieldset><legend>Courses</legend><div class="nt-list">${list.map(({c, gr}) => { const p = finalOf(gr), L = letterOf(p, gr.g.scale);
-        return `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(courseLabel(c))}</b> <span class="mini">${fmtP(p)}${L ? " " + esc(L) : ""}${gr.final ? ", final" : gr.done ? ", so far" : ", projected"}${isNum(c.credits) ? `, ${fmtCr(c.credits)} credit${Number(c.credits) === 1 ? "" : "s"}` : ""}</span></span></label>`; }).join("")}</div></fieldset></div>
+        return `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(courseLabel(c))}</b> <span class="mini">${c.dropped ? "W, dropped, not in GPA" : `${fmtP(p)}${L ? " " + esc(L) : ""}${gr.final ? ", final" : gr.done ? ", so far" : ", projected"}`}${isNum(c.credits) ? `, ${fmtCr(c.credits)} credit${Number(c.credits) === 1 ? "" : "s"}` : ""}</span></span></label>`; }).join("")}</div></fieldset></div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Term</button></div></form>`, fd => {
       const ids = fd.getAll("c"); if (!ids.length) { toast("Pick at least one course"); return false; }
       const name = String(fd.get("term") || "").trim(), had = terms().some(t => !t.manual && t.name.toLowerCase() === name.toLowerCase());
@@ -49945,11 +50015,23 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const rows = cs.map(c => {
       const gr = courseGrade(c), p = finalOf(gr), L = p != null ? letterOf(p, gr.g.scale) : "", isSaved = saved.has(termKey({code: c.code || "", name: c.name || courseLabel(c)}));
       const list = gr.ts.concat(gr.loose).filter(t => markPct(t) != null).concat(gr.exc);
-      return `<li class="gp-past-c" style="--c:${esc(c.color)}"><details><summary><span class="gp-past-n"><b>${esc(c.name || courseLabel(c))}</b><span class="mini">${esc(courseLabel(c))}${typeof c.archived === "string" ? " · " + esc(c.archived) : ""}${isSaved ? " · in Past Terms" : ""}</span></span><span class="gp-past-g">${p != null ? `<b>${fmtP(p)}</b>${L ? `<span class="c2-letter">${esc(L)}</span>` : ""}<span class="mini">${gr.final ? "final" : gr.unw ? "unweighted" : "so far"}</span>` : `<span class="mini">No marks</span>`}</span></summary>
+      return `<li class="gp-past-c" style="--c:${esc(c.color)}"><details><summary><span class="gp-past-n"><b>${esc(c.name || courseLabel(c))}</b><span class="mini">${esc(courseLabel(c))}${typeof c.archived === "string" ? " · " + esc(c.archived) : ""}${isSaved ? " · in Past Terms" : ""}</span></span><span class="gp-past-g">${c.dropped ? `<b class="gp-w">W</b><span class="mini">dropped</span>` : p != null ? `<b>${fmtP(p)}</b>${L ? `<span class="c2-letter">${esc(L)}</span>` : ""}<span class="mini">${gr.final ? "final" : gr.unw ? "unweighted" : "so far"}</span>` : `<span class="mini">No marks</span>`}</span></summary>
         ${list.length ? `<ul class="gr-work">${gradeRows(list, null, gr.dropped)}</ul>` : `<p class="mini" style="margin:6px 0 0">No marks were added for this course.</p>`}
-        ${!isSaved && p != null ? `<button type="button" class="btn small" data-act="gp-past-save" data-id="${esc(c.id)}">Save to Past Terms</button>` : ""}</details></li>`;
+        ${!isSaved && (p != null || c.dropped) ? `<button type="button" class="btn small" data-act="gp-past-save" data-id="${esc(c.id)}">Save to Past Terms</button>` : ""}</details></li>`;
     }).join("");
     return `<details class="gp-past"${ui.gpPastOpen ? " open" : ""}><summary><h3 class="fsec">Past Courses <span class="n">${cs.length}</span></h3></summary><ul class="gp-past-list">${rows}</ul></details>`;
+  }
+  // Dropped courses (Drop Course) this term: W, with their marks kept, left out of the average and the GPA, and Restore Course
+  function droppedHtml(){
+    const cs = droppedCourses(); if (!cs.length) return "";
+    const rows = cs.map(c => {
+      const gr = courseGrade(c), list = gr.ts.concat(gr.loose).filter(t => markPct(t) != null).concat(gr.exc);
+      const day = isDate(c.dropped) && typeof fmtDropDay === "function" ? " " + fmtDropDay(c.dropped) : "";
+      return `<li class="gp-past-c gp-dropped" style="--c:${esc(c.color)}"><details><summary><span class="gp-past-n"><b>${esc(c.name || courseLabel(c))}</b><span class="mini">${esc(courseLabel(c))} · dropped${esc(day)}${gr.current != null ? ` · ${fmtP(gr.current)} at the time` : ""}</span></span><span class="gp-past-g"><b class="gp-w">W</b><span class="mini">not in GPA</span></span></summary>
+        ${list.length ? `<ul class="gr-work">${gradeRows(list, null, gr.dropped)}</ul>` : `<p class="mini" style="margin:6px 0 0">No marks were added for this course.</p>`}
+        <button type="button" class="btn small" data-act="course-undrop" data-id="${esc(c.id)}">Restore Course</button></details></li>`;
+    }).join("");
+    return `<details class="gp-past gp-drops" open><summary><h3 class="fsec">Dropped <span class="n">${cs.length}</span></h3></summary><p class="mini" style="margin:0 0 6px">Shown as W (withdrawn). Their marks are kept, but they're left out of your average and GPA.</p><ul class="gp-past-list">${rows}</ul></details>`;
   }
   // Saving one past course adds it to its term in Past Terms (made if it isn't there), keeping the courses already saved there
   function savePast(id){
@@ -50022,7 +50104,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     }).join("");
     const wait = waiting.length ? `<h3 class="fsec">Waiting for a Mark</h3><ul class="gs-wait">${waiting.slice(0, 40).map(t => { const c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><span class="gs-name">${esc(t.title)}<span class="mini">${c ? esc(courseLabel(c)) + ", " : ""}worth ${esc(fmtW(wOf(t)))}, ${waitAgo(t)}</span></span><button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">Add Mark</button></li>`; }).join("")}</ul>` : "";
     return `<section class="gp" aria-label="Grades"><div class="view-head"><h2>Grades</h2>${proBtns("grades")}<button type="button" class="btn small pro-tab-btn" data-act="gp-opts" title="Default pass mark, GPA scale and other grade settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Options</span></button></div>
-      <div class="gp-hero">${hero}${gpaStrip(S)}<ul class="gp-list">${rows}</ul></div>${low}${wait}${comingUpHtml(all)}${aiHtml(all)}${pastHtml()}${histHtml(S)}
+      <div class="gp-hero">${hero}${gpaStrip(S)}<ul class="gp-list">${rows}</ul></div>${low}${wait}${comingUpHtml(all)}${aiHtml(all)}${droppedHtml()}${pastHtml()}${histHtml(S)}
       </section>`;
   }
   document.addEventListener("change", e => { const t = e.target; if (t && t.classList && t.classList.contains("gp-calc-c")) { ui.gpCalc = {cid: t.value}; render(); } });
@@ -50934,6 +51016,23 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
 
   // For tests and other modules
   window.SBGRADES.math = {courseGrade, letterOf, markPct, fmtP, gradingOf};
+  /* A big item's stakes, on its task sheet: the course grade's letter now, and with this item at 90% or at 60%. Only for work worth
+     10% or more of a course graded by weight (not Pass/Fail, not an unweighted average) that has a grade so far and no mark here yet. */
+  const STAKES = [90, 60], dispL = L => String(L).replace(/-$/, "\u2212");
+  function stakesHtml(t){
+    if (!t || t.prepFor || t.xs || isXc(t) || excused(t) || markPct(t) != null) return "";
+    const c = t.courseId ? courseOf(t.courseId) : null; if (!c || c.dropped) return "";
+    const gr = courseGrade(c);
+    if (gr.g.pf || gr.unw || gr.current == null || !gr.ts.includes(t)) return "";
+    const w = Math.max(gradeShare(t), wOf(t) || 0); if (w < 10) return "";
+    const L = p => p == null ? "" : letterOf(p, gr.g.scale), now = L(gr.current); if (!now) return "";
+    const to = STAKES.map(v => L(courseGrade(c, null, {[t.id]: v}).current));
+    courseGrade(c); // leave the course's shares as they are
+    if (to.some(x => !x)) return "";
+    const part = (lead, v, x) => `${lead} (${v}%): ${x === now ? `stays <b>${esc(dispL(now))}</b>` : `<b>${esc(dispL(now))} \u2192 ${esc(dispL(x))}</b>`}.`;
+    return `<p class="gr-stakes" role="note">${part("If this goes well", STAKES[0], to[0])} ${part("If it goes badly", STAKES[1], to[1])}</p>`;
+  }
+  window.SBGRADES.stakesHtml = t => { try { return stakesHtml(t); } catch (e) { console.warn("grades: stakes", e); return ""; } };
   // The rest of the grade math, for the insights modules (90-grade-insights.js and the ones after it)
   Object.assign(window.SBGRADES.math, {grades, wOf, GRULES, holdOf, gset, saveG, termStats, typePl, fmtW, fmtN, fmtG, fmtCr, gpaMax, isFinal, excused, closed,
     inDanger, zeroed, nowOf, finalOf, terms, gradeLine, markSheet, r1, goalShort});
@@ -53465,8 +53564,8 @@ function cleanFile(r) {
   /* Matching the platform courses to yours */
   function autoMatch(bc, not){
     const code = bc.code || codeOf(bc.name);
-    // your active courses first; an archived one before ever making a second copy of a course you already have
-    for (const cs0 of [coursesArr(), allCourses().filter(c => c.archived)]) {
+    // your active courses first; an archived or dropped one before ever making a second copy of a course you already have
+    for (const cs0 of [coursesArr(), allCourses().filter(c => c.archived || c.dropped)]) {
       const cs = not ? cs0.filter(c => c.id !== not) : cs0;
       if (code) { const k = codeKey(code); const c = cs.find(c => c.code && codeKey(c.code) === k) || cs.find(c => codeKey(c.name).includes(k) || (c.code && codeKey(c.code).includes(k))); if (c) return c.id; }
       const nm = courseName(bc.name, code).toLowerCase();
@@ -93931,7 +94030,7 @@ var SOUNDS_HOOK = hook;
   function cmPayload(courses){
     const out = [], seen = new Set();
     (courses || []).forEach(c => {
-      if (!c || c.archived || !c.id || seen.has(String(c.id))) return;
+      if (!c || c.archived || c.dropped || !c.id || seen.has(String(c.id))) return;
       for (const f of Object.keys(CM_SITES)) {
         const L = c[f], ou = L && L.ou != null ? String(L.ou).trim() : "";
         if (!ou || ou.length > 120) continue;
@@ -96509,7 +96608,7 @@ const siriNum = v => typeof v === "number" && isFinite(v) ? Math.round(v * 10) /
 function siriSnapshot(i){
   const grades = !!i.grades, today = i.today, marks = new Map();
   if (grades) (i.gradeItems || []).forEach(g => { if (g && g.id && siriNum(g.pct) != null) marks.set(g.id, {pct: siriNum(g.pct), text: siriStr(g.mark, 24), letter: siriStr(g.letter, 4)}); });
-  const courses = (i.courses || []).filter(c => c && c.id && !c.archived).map(c => {
+  const courses = (i.courses || []).filter(c => c && c.id && !c.archived && !c.dropped).map(c => {
     const o = {id: String(c.id), name: siriStr(c.name || c.code, 80) || "Course", code: siriStr(c.code, 24), room: siriStr(c.room, 60), times: ""};
     try { o.times = siriStr(i.timesText ? i.timesText(c) : "", 120); } catch (e) { o.times = ""; }
     // who teaches it and how to reach them (from Canvas, Blackboard, Brightspace and the rest, or typed in), so Siri can say
@@ -96607,7 +96706,7 @@ function siriChunks(text, n){
 function siriLibrary(i){
   const grades = !!i.grades, courses = new Map((i.courses || []).filter(c => c && c.id).map(c => [String(c.id), c]));
   const label = id => { const c = courses.get(String(id || "")); if (!c) return ""; try { return siriStr(i.courseLabel ? i.courseLabel(c) : c.code || c.name, 60); } catch (e) { return siriStr(c.code || c.name, 60); } };
-  const active = id => { const c = courses.get(String(id || "")); return !c || !c.archived; };
+  const active = id => { const c = courses.get(String(id || "")); return !c || (!c.archived && !c.dropped); };
   const marks = new Map(); if (grades) (i.gradeItems || []).forEach(g => { if (g && g.id && siriNum(g.pct) != null) marks.set(g.id, g); });
   const buckets = [[], [], [], [], [], [], [], [], []];
   const add = (b, d) => { const x = siriClean(d.x).slice(0, SIRI_LIB_DOC); if (!x && !d.t) return; const o = {k: d.k, id: String(d.id), t: siriStr(d.t, 140)}; const c = String(d.c || ""); if (courses.has(c)) o.c = c; if (siriDate(d.d)) o.d = d.d; if (d.s) o.s = siriStr(d.s, 120); o.x = x; buckets[b].push(o); };
@@ -96686,7 +96785,7 @@ function siriLibrary(i){
     try {
       const F = typeof FOCUS !== "undefined" && FOCUS && FOCUS.today === today ? FOCUS : computeFocus();
       if (F && Array.isArray(F.ranked)) plan = {hours: F.planned, doneHours: F.doneToday,
-        items: F.ranked.filter(x => x && x.t && x.alloc > 0 && x.t.status !== "done" && !x.t.archivedTerm && !(x.t.courseId && courseOf(x.t.courseId) && courseOf(x.t.courseId).archived)).map(x => ({id: x.t.id, title: x.t.title, courseId: x.t.courseId, hours: x.alloc}))};
+        items: F.ranked.filter(x => x && x.t && x.alloc > 0 && x.t.status !== "done" && !x.t.archivedTerm && !(x.t.courseId && courseOf(x.t.courseId) && (courseOf(x.t.courseId).archived || courseOf(x.t.courseId).dropped))).map(x => ({id: x.t.id, title: x.t.title, courseId: x.t.courseId, hours: x.alloc}))};
     } catch (e) { plan = null; }
     let focusMins = 0; try { focusMins = pomoCfg().focus; } catch (e) {}
     let events = [];
