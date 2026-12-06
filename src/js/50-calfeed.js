@@ -301,7 +301,7 @@ const SBICS = (() => {
     const list = x => Array.isArray(x) ? x : x && typeof x === "object" ? Object.values(x) : [];
     const settings = (data && data.settings) || {};
     const courses = {}; list(data && data.courses).forEach(c => { if (c && c.id) courses[c.id] = c; });
-    const courseOk = id => { const c = id && courses[id]; if (!c) return !hide.has(NONE); return !c.archived && !hide.has(String(c.id)); };
+    const courseOk = id => { const c = id && courses[id]; if (!c) return !hide.has(NONE); return !c.archived && !c.dropped && !hide.has(String(c.id)); };
     const label = c => String(c.code || c.name || "").trim();
     const link = (kind, id) => o.appUrl ? o.appUrl + (o.appUrl.includes("?") ? "&" : "?") + kind + "=" + encodeURIComponent(id) : "";
     const local = (d, t) => d.replace(/-/g, "") + "T" + t.replace(":", "") + "00";
@@ -350,7 +350,7 @@ const SBICS = (() => {
     if (o.classes) {
       const until = o.classesUntil || addD(today, 112);
       Object.values(courses).forEach(c => {
-        if (!c || !c.id || c.archived || hide.has(String(c.id))) return;
+        if (!c || !c.id || c.archived || c.dropped || hide.has(String(c.id))) return;
         const created = typeof c.created === "number" && isFinite(c.created) ? todayIn(tz, c.created) : "";
         const start = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28));
         meetingsOf(c).forEach(m => {
@@ -491,7 +491,7 @@ let csSaveTimer = null;
 // The calendar link uses the HOME zone
 const csTz = () => { try { const h = window.SBTZ && SBTZ.schoolZone(); if (h && SBICS.validTz(h)) return h; const z = Intl.DateTimeFormat().resolvedOptions().timeZone; return SBICS.validTz(z) ? z : "America/Vancouver"; } catch (e) { return "America/Vancouver"; } };
 const csAppUrl = () => /^https?:$/.test(location.protocol) ? location.origin + location.pathname : "";
-const csCourses = () => Object.values(state.courses || {}).filter(c => c && !c.archived && !c.gen).sort((a, b) => courseLabel(a).localeCompare(courseLabel(b)));
+const csCourses = () => Object.values(state.courses || {}).filter(c => c && !c.archived && !c.dropped && !c.gen).sort((a, b) => courseLabel(a).localeCompare(courseLabel(b)));
 const csHasImported = () => Object.values(state.events || {}).some(e => e && e.src === "ics");
 const csStudyList = () => { const s = state.settings || {}; const l = s.studyPlan && typeof s.studyPlan === "object" ? s.studyPlan.sessions : s.studySessions; return Array.isArray(l) ? l : l && typeof l === "object" ? Object.values(l) : []; };
 // A guess at when classes end

@@ -101,14 +101,20 @@ function replaceAllChanges(courses, tasks, files, notes, decks, events){
 const ARCHIVE_DAYS = 14;
 const doneTime = t => t.doneAt || (t.due ? parse(t.due).getTime() + 864e5 : (t.created || Date.now()));
 const autoArchived = t => t.status === "done" && Date.now() - doneTime(t) > ARCHIVE_DAYS * 864e5;
-const isArchived = t => !!t.archivedTerm || autoArchived(t);
+// A dropped course (Drop Course: c.dropped is the day it was dropped) keeps its tasks and marks for its grade record, but its
+// work is out of the board, plans and reminders, like archived work
+const courseDropped = id => { const c = id && state.courses[id]; return !!(c && c.dropped); };
+const isArchived = t => !!t.archivedTerm || autoArchived(t) || courseDropped(t.courseId);
 const allTasks = () => Object.values(state.tasks);
 const tasksArr = () => allTasks().filter(t => !isArchived(t));
 // Courses keep the order you dragged them into (order), then the order they were added
 const courseOrd = c => typeof c.order === "number" ? c.order : 1e15 + (c.created || 0);
 // c.gen: the hidden "General" record that holds concept maps with no course; it is never listed as a course
 const allCourses = () => Object.values(state.courses).filter(c => c && !c.gen).sort((a, b) => (courseOrd(a) - courseOrd(b)) || String(a.name).localeCompare(String(b.name)));
-const coursesArr = () => allCourses().filter(c => !c.archived);
+// The courses you're taking now: not archived from a past term, not dropped
+const coursesArr = () => allCourses().filter(c => !c.archived && !c.dropped);
+// Dropped this term and not archived yet (they're listed apart, as Dropped (W))
+const droppedCourses = () => allCourses().filter(c => !c.archived && c.dropped);
 const courseOf = id => id ? state.courses[id] : null;
 const colorOf = id => { const c = courseOf(id); return c ? c.color : "#8A94A6"; };
 /* Course colours in small labels: the course's own hue, deepened (or lifted, on dark) only as far as it takes to read at

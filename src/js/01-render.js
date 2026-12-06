@@ -582,6 +582,7 @@ function taskView(t0){
         <div class="occv-tags">${tags}</div>
         <ul class="occv-rows">${rows.map(([i, a, b]) => `<li><span class="occv-ri">${i}</span><div><b>${a}</b>${b ? `<span>${b}</span>` : ""}</div></li>`).join("")}</ul>
         ${window.SBBREAK && SBBREAK.offerHtml ? SBBREAK.offerHtml(t) : ""}
+        ${window.SBGRADES && SBGRADES.stakesHtml ? SBGRADES.stakesHtml(t) : ""}
         ${cl}
         ${prog}
       </div>
@@ -1098,7 +1099,7 @@ function courseForm(c){
       <label class="f"><span class="lh">Links <span class="hint">one per line, optionally "Label | url"</span></span><textarea name="links" placeholder="Syllabus | https://…&#10;Canvas | https://…">${esc(linksText)}</textarea></label>
       <label class="f">Notes<textarea name="notes" maxlength="10000" placeholder="Grading breakdown, exam dates, TA contact…">${esc(c.notes)}</textarea></label>
     </div>
-    <div class="sheet-foot">${isNew ? "" : `<button type="button" class="btn danger" data-act="delete-course" data-id="${esc(c.id)}">Delete</button>`}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>${isNew ? "Add Course" : "Save Course"}</button></div>
+    <div class="sheet-foot">${isNew ? "" : `<button type="button" class="btn danger" data-act="delete-course" data-id="${esc(c.id)}">Delete</button>${c.dropped ? `<button type="button" class="btn" data-act="course-undrop" data-id="${esc(c.id)}">Restore Course</button>` : `<button type="button" class="btn" data-act="drop-course" data-id="${esc(c.id)}" title="Keeps its tasks and marks, shown as Dropped (W) on Grades">Drop Course</button>`}`}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>${isNew ? "Add Course" : "Save Course"}</button></div>
   </form>`, fd => {
     const name = String(fd.get("name") || "").trim();
     if (!name) return false;
