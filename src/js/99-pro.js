@@ -551,15 +551,12 @@ var SBPRO = null;
     focus: "Save focus routines, see your focus history, and block distracting sites on desktop.",
     cards: "Deck stats, and picture flashcards made from your own files.",
     print: "Print or save a week agenda, term calendar, grade report or exam prep plan.",
-    notephotos: "Link any file in Studyboard from a note. Photos in notes are free.",
     listen: "Hear your flashcards read aloud, made for a commute.",
-    ink: "Write on PDFs and draw on notes with Apple Pencil.",
     versions: "Bring back an earlier note or deck from the last 30 days.",
     teachback: "Explain a topic in your own words and AI checks it against your notes.",
     smartremind: "Nudges at the start of your free time when a big task needs it.",
     "cards-link": "Turn a YouTube video or web page into flashcards and a summary note.",
     examsheet: "Every formula, definition and diagram for an exam on one printable sheet.",
-    email: "Forward school emails and Studyboard finds the deadlines in them.",
     present: "Record your practice talks, see your stats, get coaching, and use your phone as a remote. Timing, plans and group practice stay free."
   };
   // The few that matter most stay in the Free and Pro table; the rest are under Show All
@@ -2595,8 +2592,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const CAM = ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>');
   const LINK = ico('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>');
   const IO = {upload: (l, o) => uploadFiles(l, o), bytes: id => assetBytes(id)};
-  const locked = () => P.locked();
-  const upsell = why => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); };
   const isImg = f => f && f.kind === "file" && f.revs.length && /^image\//.test(curRev(f).type || "") ;
   const photoFiles = n => (Array.isArray(n.photos) ? n.photos : []).map(id => state.files[id]).filter(isImg);
   const liveText = id => { const t = $("#noteText"); return t && noteEditing === id ? t.value : null; };
@@ -2628,8 +2623,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   hook("render", () => { if (document.querySelector("img[data-np-asset]")) fill(); });
 
   /* Adding, removing and viewing */
-  // Photos in notes are free on every plan: the free plan's 20 MB of cloud files is the limit (sbAssets.upload in 10-plan.js),
-  // and linking other files from a note stays Pro (linkSheet)
+  // Photos in notes and links to files are free on every plan: the free plan's 20 MB of cloud files is the only limit
+  // (sbAssets.upload in 10-plan.js). Typing [[ links a file too, so the Link a File button is the same thing with a picker.
   async function addPhotos(id, list){
     const n = state.notes[id]; if (!n) return;
     const room = MAX - photoFiles(n).length;
@@ -2668,7 +2663,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 
   /* Link a File */
   function linkSheet(id){
-    if (locked()) { upsell("Linking files in notes is part of Studyboard Pro."); return; }
     const t = $("#noteText"); const caret = t ? [t.selectionStart, t.selectionEnd] : null;
     const files = Object.values(state.files || {}).filter(f => f && f.name).sort((a, b) => (b.created || 0) - (a.created || 0));
     if (!files.length) { toast("You don't have any files yet. Add them in Courses > Files."); return; }
@@ -2700,8 +2694,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return thumbs(n, true) + (baseExtra ? baseExtra(n) : "");
   };
   P.noteBar = n => {
-    const badge = locked() || tagPro() ? ` ${PRO_BADGE}` : "";
-    return `<div class="np-bar"><button type="button" class="btn small" data-act="np-add" data-id="${esc(n.id)}">${CAM}Add Photo</button><button type="button" class="btn small" data-act="np-link" data-id="${esc(n.id)}">${LINK}Link a File${badge}</button></div>`;
+    return `<div class="np-bar"><button type="button" class="btn small" data-act="np-add" data-id="${esc(n.id)}">${CAM}Add Photo</button><button type="button" class="btn small" data-act="np-link" data-id="${esc(n.id)}">${LINK}Link a File</button></div>`;
   };
   P.notePhotos = n => thumbs(n, false);
   document.addEventListener("paste", e => {
@@ -2721,7 +2714,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     else return false;
     return true;
   });
-  P.addFeature({id: "notephotos", name: "Files in Notes", where: "In Notes: link any file in the app from a note (photos in notes are free)", icon: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'});
   window.__sbNotePhotos = {URLS, IO, addPhotos, linkSheet, photoFiles, normFile};
 
   const css = document.createElement("style");
