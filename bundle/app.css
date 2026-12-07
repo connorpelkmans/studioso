@@ -7095,7 +7095,15 @@ html[data-hc="1"] .gt-line{stroke-width:2.8}
 .gi-fc-bar{display:flex;height:22px;border-radius:8px;overflow:hidden;gap:2px;background:var(--soft)}
 .gi-fc-bar > span{display:grid;place-items:center;font:700 .72rem var(--display);color:var(--ink);min-width:0;overflow:hidden;white-space:nowrap}
 .gi-fc-bar > span.on{outline:2px solid var(--ink);outline-offset:-2px}
-.gi-fc-lines{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:.9rem}
+.gi-fc-lines{margin:4px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:minmax(0,max-content) minmax(90px,1fr) auto auto;align-items:center;gap:10px 12px;font-size:.9rem}
+.gi-fc-lines > li{display:contents}
+.gi-fc-c{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:14ch}
+.gi-fc-trk{position:relative;height:10px;border-radius:99px;background:var(--soft)}
+.gi-fc-band{position:absolute;top:0;bottom:0;border-radius:99px;background:var(--c);opacity:.55;min-width:6px}
+.gi-fc-mid{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--c)}
+.gi-fc-l{min-width:2.6em;text-align:center;padding:2px 8px;border-radius:99px;font:800 .82rem var(--display);background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--ink)}
+.gi-fc-r{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:520px){.gi-fc-lines{grid-template-columns:minmax(0,max-content) minmax(70px,1fr) auto}.gi-fc-r{display:none}}
 .gi-fc-why{font-size:.86rem;color:var(--muted)}
 .gi-fc-early{font-size:.9rem;color:var(--muted)}
 
@@ -7177,7 +7185,7 @@ html[data-hc="1"] .gt-line{stroke-width:2.8}
 .gi-rc-tile .v{font:800 1.3rem var(--display)}
 .gi-rc-tile .s{font-size:.82rem;color:var(--muted)}
 
-@media (forced-colors:active){.gi-lost-bar > i,.gi-fc-bar > span{forced-color-adjust:none}.gi-tl-dot{fill:Highlight}.gi-tl-avg{stroke:CanvasText}.gi-st-in::before,.gi-st-rng,.gi-st-box{background:GrayText}.gi-st-mid{background:CanvasText}.gi-st-me{background:Highlight;box-shadow:0 0 0 2px Canvas}}
+@media (forced-colors:active){.gi-lost-bar > i,.gi-fc-bar > span,.gi-fc-band,.gi-fc-mid{forced-color-adjust:none}.gi-tl-dot{fill:Highlight}.gi-tl-avg{stroke:CanvasText}.gi-st-in::before,.gi-st-rng,.gi-st-box{background:GrayText}.gi-st-mid{background:CanvasText}.gi-st-me{background:Highlight;box-shadow:0 0 0 2px Canvas}}
 
 /* What to Shore Up */
 .gi-su-lead{margin:0;font-size:.93rem}
