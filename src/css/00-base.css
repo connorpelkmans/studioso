@@ -125,6 +125,10 @@ li.is-done .task-title{text-decoration:line-through;color:var(--muted);font-weig
 @media (prefers-reduced-motion:reduce){.fab-menu .fm-list button{transition:none}.fab-menu .fm-list button:hover{transform:none}}
 .empty .btn{margin-top:12px}
 .link-btn{border:0;background:none;color:var(--accent);font-weight:600;padding:4px 0}
+.link-btn.danger{color:var(--late)}
+/* Edit Deck: Delete Deck is a link at the end of the sheet, so the footer is only Cancel and Save */
+.dk-del{margin:4px 0 0;text-align:start}
+.dk-del .link-btn{min-height:36px}
 
 /* Board */
 body.wide .wrap{max-width:1180px}
