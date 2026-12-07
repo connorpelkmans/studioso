@@ -31,66 +31,32 @@ const AUTOPILOT = (() => {
   const q = s => "“" + String(s || "Untitled").slice(0, 60) + "”";
   const byDue = (a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) || (parseInt(a.step, 10) || 0) - (parseInt(b.step, 10) || 0) || String(a.id).localeCompare(String(b.id));
   const forward = (lo, hi) => { const r = []; for (let d = lo, i = 0; d <= hi && i < 120; d = add(d, 1), i++) r.push(d); return r; };
-  // Nearest days to `c` first (the day before, the day after, two before...), within lo..hi
-  const around = (c, lo, hi) => { const r = []; for (let k = 1; k <= 60; k++) [add(c, -k), add(c, k)].forEach(d => { if (d >= lo && d <= hi) r.push(d); }); return r; };
-  const whyPrep = (why, from, today, off) => why === "moved" ? "The exam date changed, so prep was re-planned"
-    : why === "missed" ? (from < today ? "Missed, moved to a free day before the exam" : "Shifted to make room for the missed sessions")
-    : off[from] ? "Your day off" : "Shifted around your day off";
-
   // inp: {today, tasks, off: {date: 1}, cap: {date: free study hours}, dh (hours on a day missing from cap), horizon,
   //   only (a date: just what is planned that day, for Take a Day Off),
-  //   replanExam(exam, why) -> {ok, changes: [{kind:"task", id, after}], notes: [text]} | {ok:false, warn}: the app's own Catch Up plan}
-  // out: {changes (one batch), moves: [{id, title, from, to, kind, why}], short: [{id, title, kind, text}], exams: [{id, why, missed}]}
+  //   replanExam(exam, why) -> {ok, changes: [{kind:"task", id, after}]} | {ok:false}: the app's own Catch Up plan. Autopilot never
+  //   applies it: it only counts the sessions that plan would hold, and when that is more than the plan has now, asks (asked)}
+  // out: {changes (one batch), moves: [{id, title, from, to, kind, why, g, gt, gk, h, sk, topic}], short: [{id, title, kind, text, g}],
+  //   exams: [{id, why, missed}], asked: [{id, title, add, have, why}],
+  //   groups: [{id, title, kind, n, missed, fits, until, perDay (minutes), days: [{d, b, a}] (soft minutes planned that day before → after)}]}
+  // Autopilot only moves: a session that needs it (missed, on a day off, on or after a moved exam date) goes to the nearest day
+  // with room, later first. Nothing else in a plan moves, nothing is added, and a session only goes earlier when no later day
+  // before its deadline has room (its reason says so).
   function plan(inp){
     inp = inp || {};
     const today = inp.today, off = inp.off || {}, cap = inp.cap || {}, dh = inp.dh != null ? Math.max(0, Number(inp.dh) || 0) : 3;
     const horizon = inp.horizon || HORIZON, only = isDate(inp.only) ? inp.only : "";
-    const out = {changes: [], moves: [], short: [], exams: []};
+    const out = {changes: [], moves: [], short: [], exams: [], asked: [], groups: []};
     if (!isDate(today)) return out;
     const T = {}; (inp.tasks || []).forEach(t => { if (t && t.id) T[t.id] = t; });
     const orig = Object.values(T);
     const isOff = d => !!off[d];
     const touched = d => only ? d === only : d < today || isOff(d);
 
-    // 1. Exam prep: re-spread (as Catch Up does) when a session slipped, the exam moved, or a session sits on a day off
-    orig.filter(ex => isMs(ex) && open(ex) && isDate(ex.due) && ex.due > today).sort(byDue).forEach(ex => {
-      const ss = orig.filter(t => t.prepFor === ex.id && kindOf(t) === "prep");
-      if (!ss.length) return;
-      const missed = ss.filter(s => s.due < today), offS = ss.filter(s => s.due >= today && isOff(s.due));
-      const moved = !only && !!(ex.prep && isDate(ex.prep.examDue) && ex.prep.examDue !== ex.due);
-      if (only ? !ss.some(s => s.due === only) : !missed.length && !offS.length && !moved) return;
-      const why = moved ? "moved" : missed.length && !only ? "missed" : "dayoff";
-      const r = inp.replanExam ? inp.replanExam(ex, why) : null;
-      const skip = text => out.short.push({id: ex.id, title: ex.title, kind: "prep", text});
-      if (!r || !r.ok) { skip(((r && r.warn) || "There's no room left before the exam.") + " Its prep sessions stay where they are."); return; }
-      const ch = (r.changes || []).filter(c => c && c.id);
-      const bad = ch.some(c => c.after && c.after.prepFor === ex.id && c.after.status !== "done" && (!isDate(c.after.due) || c.after.due < today || c.after.due >= ex.due || isOff(c.after.due)));
-      if (!ch.length || bad) { skip("There's no free time left before the exam. Its prep sessions stay where they are."); return; }
-      const adds = [], gone = [];
-      ch.forEach(c => {
-        const b = T[c.id], a = c.after;
-        out.changes.push(c);
-        if (c.id !== ex.id) {
-          if (b && a && b.due !== a.due) out.moves.push({id: c.id, title: a.title, from: b.due, to: a.due, kind: "prep", why: whyPrep(why, b.due, today, off)});
-          else if (!b && a) adds.push(a); else if (b && !a) gone.push(b);
-        }
-        if (a) T[c.id] = a; else delete T[c.id];
-      });
-      // A session the new plan replaced with another one (same topic first) reads as one move
-      gone.sort(byDue).forEach(b => {
-        const i = adds.findIndex(a => a.topicId && a.topicId === b.topicId), a = adds.splice(i >= 0 ? i : 0, adds.length ? 1 : 0)[0];
-        if (a && a.due === b.due) return;
-        out.moves.push(a ? {id: a.id, title: a.title, from: b.due, to: a.due, kind: "prep", why: whyPrep(why, b.due, today, off)} : {id: b.id, title: b.title, from: b.due, to: "", kind: "prep", why: "Not needed in the re-spread plan"});
-      });
-      adds.forEach(a => out.moves.push({id: a.id, title: a.title, from: "", to: a.due, kind: "prep", why: "Added to fit the days before the exam"}));
-      out.exams.push({id: ex.id, why, missed: missed.length});
-      (r.notes || []).forEach(text => out.short.push({id: ex.id, title: ex.title, kind: "note", text}));
-    });
-
     // Room left on each day: free study hours less the soft work already on it
     const used = {};
     const use = (t, sign) => { if (kindOf(t) && t.due >= today) used[t.due] = (used[t.due] || 0) + sign * hrs(t); };
     Object.values(T).forEach(t => use(t, 1));
+    const used0 = Object.assign({}, used);
     // Real work due sooner (overdue, today or tomorrow) takes its time first, so a moved step or study task doesn't push
     // it out of the day (Today's Plan ranks a moved item as due that day, ahead of what is really due). Only when no day
     // before its deadline has room after that work does it go where it would otherwise.
@@ -102,14 +68,48 @@ const AUTOPILOT = (() => {
     // The first day it fits, or else the lightest day with at least half an hour free
     const pickBy = (room, cands, h) => cands.find(d => d >= today && !isOff(d) && room(d) >= Math.max(0.25, Math.min(h, NEED)) - 1e-9) || cands.filter(d => d >= today && !isOff(d) && room(d) >= 0.5 - 1e-9).sort((a, b) => room(b) - room(a) || (a < b ? -1 : 1))[0];
     const pick = (cands, h) => pickBy(roomOf(true), cands, h) || pickBy(roomOf(false), cands, h);
-    const place = (t, d, kind, why) => {
+    const place = (t, d, kind, why, grp) => {
       const a = Object.assign({}, t, {due: d});
-      if (kind === "step" || (a.start && a.start > d)) a.start = d;
+      if (kind === "step" || kind === "prep" || (a.start && a.start > d)) a.start = d;
       if (a.slot) a.slot = "";
       use(t, -1); use(a, 1); T[t.id] = a;
       out.changes.push({kind: "task", id: t.id, after: a});
-      out.moves.push({id: t.id, title: t.title, from: t.due, to: d, kind, why});
+      out.moves.push(Object.assign({id: t.id, title: t.title, from: t.due, to: d, kind, why, h: hrs(t)}, grp, kind === "prep" ? {sk: t.kind || "", topic: t.topic || ""} : {}));
     };
+    // Later days first (to `hi`), then earlier ones back to today: a session only goes earlier when nothing later has room
+    const laterFirst = (c, hi, lo) => { lo = lo && lo > today ? lo : today; const r = forward(c < lo ? lo : add(c, 1), hi); for (let d = add(c > hi ? add(hi, 1) : c, -1), i = 0; d >= lo && i < 120; d = add(d, -1), i++) r.push(d); return r; };
+    const offWhy = (from, to, what) => to > from ? "Your day off" : `Your day off. No later day before ${what} had room, so it moved earlier`;
+
+    // 1. Exam prep: only the sessions that need it move
+    orig.filter(ex => isMs(ex) && open(ex) && isDate(ex.due) && ex.due > today).sort(byDue).forEach(ex => {
+      const ss = Object.values(T).filter(t => t.prepFor === ex.id && kindOf(t) === "prep").sort(byDue);
+      if (!ss.length) return;
+      const last = add(ex.due, -1), grp = {g: ex.id, gt: ex.title, gk: "exam"};
+      const missed = ss.filter(s => s.due < today), late = ss.filter(s => s.due > last), offS = ss.filter(s => s.due >= today && s.due <= last && isOff(s.due));
+      const moved = !only && !!(ex.prep && isDate(ex.prep.examDue) && ex.prep.examDue !== ex.due);
+      const go = only ? ss.filter(s => s.due === only) : missed.concat(offS, late);
+      if (!go.length && !moved) return;
+      const why = moved ? "moved" : missed.length && !only ? "missed" : "dayoff";
+      let stuck = 0;
+      go.forEach(s => {
+        const d = pick(laterFirst(s.due, last), hrs(s));
+        if (!d) { stuck++; return; }
+        const w = s.due > last ? "The exam is earlier now, so this moved to a free day before it"
+          : s.due < today ? "Missed, moved to a free day before the exam"
+          : offWhy(s.due, d, "the exam");
+        place(s, d, "prep", w, grp);
+      });
+      if (stuck) out.short.push({id: ex.id, title: ex.title, kind: "prep", g: ex.id, text: `There's no free time left before the exam, so ${stuck === 1 ? "one session stays where it is" : stuck + " sessions stay where they are"}.`});
+      // the plan now matches the exam's date, so it stops asking to re-plan
+      if (moved && !stuck) { const a = Object.assign({}, T[ex.id], {prep: Object.assign({}, ex.prep, {examDue: ex.due})}); T[ex.id] = a; out.changes.push({kind: "task", id: ex.id, after: a}); }
+      // A plan that would need more sessions to fit everything is a question, never a change
+      if (!only && inp.replanExam) {
+        let r = null; try { r = inp.replanExam(ex, why); } catch (e) { r = null; }
+        const have = ss.length, size = r && r.ok ? (r.changes || []).filter(c => c && c.after && c.after.prepFor === ex.id && c.after.status !== "done").length : 0;
+        if (size > have) out.asked.push({id: ex.id, title: ex.title, add: size - have, have, why});
+      }
+      out.exams.push({id: ex.id, why, missed: missed.length});
+    });
 
     // 2. Steps of a broken-down assignment: in order, between the step before and the next one, and before the due date
     const groups = {};
@@ -118,26 +118,46 @@ const AUTOPILOT = (() => {
       const list = groups[pid].sort(byDue), p = T[pid];
       const tg = list.filter(k => touched(k.due));
       if (!tg.length || !p || !open(p) || !isDate(p.due)) return;
-      if (p.due < today) { out.short.push({id: p.id, title: p.title, kind: "step", text: `${q(p.title)} was due before today, so its ${tg.length === 1 ? "step stays" : tg.length + " steps stay"} where ${tg.length === 1 ? "it is" : "they are"}.`}); return; }
+      if (p.due < today) { out.short.push({id: p.id, title: p.title, kind: "step", g: pid, text: `${q(p.title)} was due before today, so its ${tg.length === 1 ? "step stays" : tg.length + " steps stay"} where ${tg.length === 1 ? "it is" : "they are"}.`}); return; }
       const lastOk = p.due > today ? add(p.due, -1) : p.due;
       tg.forEach(k0 => {
         const i = list.findIndex(x => x.id === k0.id), k = T[k0.id];
         const prev = i > 0 ? T[list[i - 1].id].due : today, lo = prev > today ? prev : today;
         const next = list.slice(i + 1).map(x => T[x.id]).find(x => !touched(x.due));
         const hi = next && next.due < lastOk ? next.due : lastOk;
-        const d = pick(k.due >= today ? around(k.due, lo, hi) : forward(lo, hi), hrs(k));
-        if (!d) { out.short.push({id: k.id, title: k.title, kind: "step", text: `There's no free time left before ${q(p.title)} is due, so this step stays where it is. A shorter version, or more study time, would help.`}); return; }
-        place(k, d, "step", k.due < today ? `Missed step, moved to free time before ${q(p.title)} is due` : "Your day off");
+        const d = pick(k.due >= today ? laterFirst(k.due, hi, lo) : forward(lo, hi), hrs(k));
+        if (!d) { out.short.push({id: k.id, title: k.title, kind: "step", g: pid, text: `There's no free time left before ${q(p.title)} is due, so this step stays where it is. A shorter version, or more study time, would help.`}); return; }
+        place(k, d, "step", k.due < today ? `Missed step, moved to free time before ${q(p.title)} is due` : offWhy(k.due, d, next ? "the next step" : `${q(p.title)} is due`), {g: pid, gt: p.title, gk: "step"});
         list[i] = T[k.id];
       });
     });
 
     // 3. Your own Study tasks: the next free day
     Object.values(T).filter(t => kindOf(t) === "study" && touched(t.due)).sort(byDue).forEach(t => {
-      const cands = t.due >= today ? around(t.due, today, add(t.due, horizon)) : forward(today, add(today, horizon - 1));
+      const cands = t.due >= today ? laterFirst(t.due, add(t.due, horizon)) : forward(today, add(today, horizon - 1));
       const d = pick(cands, hrs(t));
-      if (!d) { out.short.push({id: t.id, title: t.title, kind: "study", text: `There's no free time in the next ${horizon} days, so it stays where it is.`}); return; }
-      place(t, d, "study", t.due < today ? "Missed, moved to your next free time" : "Your day off");
+      if (!d) { out.short.push({id: t.id, title: t.title, kind: "study", g: "own", text: `There's no free time in the next ${horizon} days, so it stays where it is.`}); return; }
+      place(t, d, "study", t.due < today ? "Missed, moved to your next free time" : offWhy(t.due, d, "the next two weeks"), {g: "own", gt: "Your own study tasks", gk: "study"});
+    });
+
+    // One summary per exam or assignment: what moved, the minutes planned on the days it touched (before → after), and
+    // for an exam, about how much a day its plan holds until the day before it
+    const G = {};
+    out.moves.forEach(m => { const g = G[m.g] || (G[m.g] = {id: m.g, title: m.gt, kind: m.gk, n: 0, missed: 0, fits: true, until: "", perDay: 0, dd: new Set()}); g.n++; if (m.from && m.from < today) g.missed++; [m.from, m.to].forEach(d => { if (isDate(d) && d >= today) g.dd.add(d); }); });
+    out.short.forEach(s => { if (G[s.g]) G[s.g].fits = false; });
+    Object.values(G).forEach(g => {
+      g.days = [...g.dd].sort().slice(0, 7).map(d => ({d, b: Math.round((used0[d] || 0) * 60), a: Math.round((used[d] || 0) * 60)}));
+      delete g.dd;
+      const ex = g.kind === "exam" ? T[g.id] : g.kind === "step" ? T[g.id] : null;
+      if (ex && isDate(ex.due) && ex.due > today) {
+        g.until = add(ex.due, -1);
+        if (g.kind === "exam") {
+          const mins = Object.values(T).filter(t => t.prepFor === ex.id && open(t) && isDate(t.due) && t.due >= today && t.due <= g.until).reduce((a, t) => a + hrs(t) * 60, 0);
+          const days = forward(today, g.until).filter(d => !isOff(d)).length;
+          g.perDay = days ? Math.round(mins / days) : 0;
+        }
+      }
+      out.groups.push(g);
     });
     return out;
   }
