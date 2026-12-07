@@ -192,7 +192,7 @@ var SBCLS = null;
     const list = all.filter(x => !pick || x.kind === pick);
     const termLine = `${day(T.from, {month: "short", day: "numeric"})} – ${day(T.until, {month: "short", day: "numeric", year: "numeric"})}`;
     const hasNow = list.some(x => mondayOf(x.date) === mondayOf(today));
-    const top = `<div class="cls-top">${c2Head("classes", "Classes", all.filter(x => !x.skipped).length || "")}${hasNow ? `<button type="button" class="btn small cls-now" data-act="cls-now">This Week</button>` : ""}</div>
+    const top = `<div class="cls-top">${c2Head("classes", "Classes", all.filter(x => !x.skipped).length || "")}${hasNow && ui.clsPast && ui.clsPast[c.id] ? `<button type="button" class="btn small cls-now" data-act="cls-now">This Week</button>` : ""}</div>
       <p class="mini cls-term">${T.set ? "" : "About "}${esc(termLine)} <button type="button" class="link-btn" data-act="cls-dates" data-cid="${esc(c.id)}">${T.set ? "Change" : "Set Term Dates"}</button></p>`;
     if (!all.length) return `<section class="c2-card2 c2-box cls-tab" style="--c:${esc(c.color)}">${top}<div class="empty"><strong>No Class Times Yet</strong>Add this course's class times (lectures, labs, discussions, office hours) and every class of the term shows here, each with a page for its notes and recording. <div class="row-actions" style="justify-content:center;margin-top:10px"><button type="button" class="btn small primary" data-act="edit-course" data-id="${esc(c.id)}">Add Class Times</button></div></div></section>`;
     const chips = kinds.length > 1 ? `<div class="cls-kinds ep-days" role="group" aria-label="Show">${[["", "All"]].concat(kinds.map(k => [k, k === "Office Hours" ? k : /(s|x|z|ch|sh)$/i.test(k) ? k + "es" : k + "s"])).map(([k, l]) => `<button type="button" data-act="cls-kind" data-cid="${esc(c.id)}" data-k="${esc(k)}" aria-pressed="${pick === k}">${esc(l)}</button>`).join("")}</div>` : "";
@@ -206,11 +206,19 @@ var SBCLS = null;
         <span class="cls-main"><b>${esc(x.title)}${isToday ? ` <span class="cls-pill">Today</span>` : isNext ? ` <span class="cls-pill k-next">Next</span>` : ""}</b><span class="mini">${x.skipped ? "No class this week" : esc([x.name, `${fmtTime(x.start)}–${fmtTime(x.end)}`, x.where, x.moved ? "Moved" : ""].filter(Boolean).join(" · "))}</span></span>
         <span class="cls-has">${badges(I)}</span></button></li>`;
     };
-    const body = [...weeks.entries()].map(([w, xs]) => {
-      const wn = Math.floor(dayDiff(wk0, w) / 7) + 1;
-      return `<div class="cls-week${w === nowW ? " is-now" : ""}"><h3 class="cls-wk"><span>Week ${wn}</span><span class="mini">${esc(day(w, {month: "short", day: "numeric"}))} – ${esc(day(addDays(w, 6), {month: "short", day: "numeric"}))}</span>${w === nowW ? `<span class="cls-pill">This Week</span>` : ""}</h3><ul class="cls-list">${xs.map(row).join("")}</ul></div>`;
-    }).join("");
-    return `<section class="c2-card2 c2-box cls-tab" style="--c:${esc(c.color)}">${top}${chips}${body}</section>`;
+    const wkNo = w => Math.floor(dayDiff(wk0, w) / 7) + 1;
+    const weekHtml = ([w, xs]) => `<div class="cls-week${w === nowW ? " is-now" : ""}"><h3 class="cls-wk"><span>Week ${wkNo(w)}</span><span class="mini">${esc(day(w, {month: "short", day: "numeric"}))} – ${esc(day(addDays(w, 6), {month: "short", day: "numeric"}))}</span>${w === nowW ? `<span class="cls-pill">This Week</span>` : ""}</h3><ul class="cls-list">${xs.map(row).join("")}</ul></div>`;
+    // Weeks already over fold into one row above this week, so the tab opens on what's happening now (and still opens at the top);
+    // a term that has ended, or hasn't started, shows every week
+    const W = [...weeks.entries()], past = W.some(([w]) => w >= nowW) ? W.filter(([w]) => w < nowW) : [];
+    const rest = W.slice(past.length);
+    let earlier = "";
+    if (past.length) {
+      const xs = past.flatMap(([, v]) => v).filter(x => !x.skipped), withN = xs.filter(x => itemsOf(c.id, x.key).n).length;
+      const open = !!(ui.clsPast && ui.clsPast[c.id]);
+      earlier = `<details class="cls-earlier" data-cid="${esc(c.id)}"${open ? " open" : ""}><summary><span class="cls-e-t"><b>Earlier Weeks</b><span class="mini">${past.length > 1 ? `Weeks ${wkNo(past[0][0])}–${wkNo(past[past.length - 1][0])}` : `Week ${wkNo(past[0][0])}`} · ${xs.length} ${xs.length === 1 ? "class" : "classes"}${withN ? ` · ${withN} with notes or recordings` : ""}</span></span></summary>${past.map(weekHtml).join("")}</details>`;
+    }
+    return `<section class="c2-card2 c2-box cls-tab" style="--c:${esc(c.color)}">${top}${chips}${earlier}${rest.map(weekHtml).join("")}</section>`;
   }
   // Recordings that don't belong to any class, kept under the class list
   const looseRecs = c => Object.values(state.files || {}).filter(f => f.courseId === c.id && isLec(f) && !recKeyOf(f)).map(f => f.id);
@@ -540,7 +548,8 @@ var SBCLS = null;
     return true;
   });
 
-  // The Lectures tab opens at the top; the This Week button jumps down to the current week
+  // The Lectures tab opens at the top, on this week (the weeks before it folded away); Earlier Weeks stays open across redraws
+  document.addEventListener("toggle", e => { const d = e.target; if (d && d.matches && d.matches(".cls-earlier") && d.dataset.cid && !!(ui.clsPast && ui.clsPast[d.dataset.cid]) !== d.open) { ui.clsPast = Object.assign({}, ui.clsPast, {[d.dataset.cid]: d.open}); scheduleRender(); } }, true);
 
   // Back to top: once the class list is scrolled well down, a round arrow sits just above the add button (or in its corner
   // when there is none); a tap glides back to the top of the page

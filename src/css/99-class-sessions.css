@@ -95,3 +95,11 @@
 .cls-totop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .cls-totop:active{transform:scale(.94)}
 @media (prefers-reduced-motion:reduce){.cls-totop,.cls-totop.on{transition:none;transform:none}}
+/* Earlier Weeks: the weeks already over, folded into one row above this week */
+.cls-earlier{margin-top:14px}
+.cls-earlier > summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;border:1px dashed color-mix(in srgb,var(--c,var(--accent)) 35%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--c,var(--accent)) 5%,transparent);cursor:pointer}
+.cls-earlier > summary::-webkit-details-marker{display:none}
+.cls-earlier > summary:hover{background:color-mix(in srgb,var(--c,var(--accent)) 9%,transparent)}
+.cls-e-t{flex:1;min-width:0;display:grid;gap:1px}
+.cls-e-t b{font:700 .95rem/1.25 var(--display)}
+.cls-earlier[open] > summary{margin-bottom:4px}
