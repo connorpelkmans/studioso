@@ -9121,6 +9121,11 @@ html.sb-apple .cc-custom{position:relative}
 html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:pointer;-webkit-appearance:none;appearance:none;border:0;padding:0;margin:0}
 /* a block being dragged shows its time label above it (overflow visible), so its coloured band keeps the block's rounded top itself */
 .sch-b.dragging > .sch-band{border-radius:9px 9px 0 0}
+/* Crunch chart: a column too narrow for "36h 30m" over its bar shows "37h", so neighbouring labels never run together
+   (phones, and Whole Term on any screen); the full figure stays in the column's label and the week's sheet */
+.cr2-col{container-type:inline-size}
+.cr2-hs{display:none}
+@container (max-width:64px){.cr2-h .cr2-hl{display:none}.cr2-h .cr2-hs{display:inline}}
 /* ===== module: 101-phone-v2.css ===== */
 /* a file row's ⋯ menu is for phones; computers keep the row's own buttons */
 .fr-more{display:none}
@@ -10181,6 +10186,19 @@ dialog > .sheet:has(> :is(.occv-band,.g2-sheet-head):first-child){border-radius:
 #toast.toast.toast-stack:has(> .toast-x:not([hidden])) > #toastMsg{flex-basis:calc(100% - 48px);order:0}
 #toast.toast.toast-stack:has(> .toast-x:not([hidden])) > .toast-x{order:1;align-self:flex-start;margin:-2px -8px 0 auto}
 #toast.toast.toast-stack:has(> .toast-x:not([hidden])) > button:not(.toast-x){order:2}
+/* Today's Plan footer on phones: what's inside the plan (Free Time, Calendar, Flashcards, Exam Prep) as chips with their counts,
+   then, on a line of their own, the quieter links about the plan itself (Full Ranking, How This Is Ranked) and Take Today Off,
+   so a tab, a reference page and an action no longer look like seven of the same grey buttons */
+@media (max-width:600px){
+  .plan .plan-foot:has(> .pf-toggles){gap:8px;margin-top:14px;padding:12px 0 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:0;background:none}
+  .plan .plan-foot:has(> .pf-toggles)::before{content:"";order:2;flex-basis:100%;height:0}
+  .plan .plan-foot .pf-link.pf-link.pt-tab{order:1;flex:0 0 auto;gap:6px;min-height:38px;padding:0 12px 0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:700 .84rem var(--body);box-shadow:none}
+  .plan .plan-foot .pf-link.pf-link.pt-tab .pe-dot{margin:0;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+  .plan .plan-foot .pf-link.pf-link.pt-tab[aria-expanded="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+  .plan .plan-foot .pf-link.pf-link.pt-tab[aria-expanded="true"] .pe-dot{background:color-mix(in srgb,var(--accent-ink) 22%,transparent);color:var(--accent-ink)}
+  .plan .plan-foot .pf-link.pf-link:not(.pt-tab){order:3;flex:0 1 auto;justify-content:flex-start;text-align:start;min-height:36px;padding:0 2px;margin:0 10px 0 0;background:none;box-shadow:none;color:var(--muted);font:600 .8rem var(--body);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--muted) 40%,transparent);text-underline-offset:3px}
+  .plan .plan-foot .pf-link.pf-link:not(.pt-tab)[aria-expanded="true"],.plan .plan-foot .pf-link.pf-link:not(.pt-tab)[aria-pressed="true"]{background:none;box-shadow:none;color:var(--ink);text-decoration-color:currentColor}
+}
 /* ===== module: 103-phone-design.css ===== */
 /* Done bar and the compact time prompt */
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
