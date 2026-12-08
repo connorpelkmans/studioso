@@ -593,22 +593,22 @@ function figsOf(F){
 }
 function forecastHtml(ex){
   const F = forecastOf(ex); if (!F || F.full == null) return "";
-  // free plan: one exam's forecast a term, picked by the student (PLAN.takeRun "forecast" with the exam's id); that exam stays open
-  const P0 = typeof PLAN !== "undefined" && PLAN ? PLAN : null, freeHere = !!(P0 && P0.runUsedOn && P0.runUsedOn("forecast", ex.id));
-  const locked = !!(window.SBPRO && SBPRO.locked()) && !freeHere, freeLeft = locked && P0 && P0.runsLeft ? P0.runsLeft("forecast") : 0;
+  // free plan: open on the term's free exam (PLAN.unlocked: "one of each", 10-plan.js), else the locked look
+  const P0 = typeof PLAN !== "undefined" && PLAN ? PLAN : null, freeHere = !!(P0 && P0.freeOn && P0.freeOn(ex.id));
+  const locked = !!(window.SBPRO && SBPRO.locked()) && !(P0 && P0.unlocked && P0.unlocked(ex.id));
   const left = F.left + F.slipped;
   const when = F.days === 0 ? "Today" : F.days === 1 ? "Tomorrow" : `In ${F.days} days`;
   const figs = figsOf(F), noPace = F.pace == null ? (F.rate == null ? "Your pace shows once a session has come due." : "") : "";
-  const fig = (f, hide) => `<span class="pp-fc-n${f.day ? " pp-fc-day" : ""} pp-fc-${f.k}"><small>${esc(f.label)}</small>${hide && f.k !== "now" ? `<span class="pro-blur pp-fc-hid">~${f.v}%</span>` : `${f.k === "now" ? "" : "~"}${f.v}%`}</span>`;
-  /* Free plan: the student's real forecast, with the parts that are Pro blurred. Today's readiness is free (it's on the plan's
-     summary too) and stays clear; the exam-day numbers are drawn but blurred, hidden from screen readers and unselectable, and
-     the words around them say what they are without giving them away. */
+  const fig = f => `<span class="pp-fc-n${f.day ? " pp-fc-day" : ""} pp-fc-${f.k}"><small>${esc(f.label)}</small>${f.k === "now" ? "" : "~"}${f.v}%</span>`;
+  /* Free plan: the shared locked look (SBPRO.lockedLook) over the student's real exam-day figures. Today's readiness is free (it's on
+     the plan's summary too) and stays clear above it; the rest is drawn but blurred, hidden from screen readers and unselectable. */
   if (locked) {
-    return `<div class="pp-fc pp-fc-lock"><div class="pp-fc-h"><b>Exam Day Forecast</b> ${freeLeft > 0 && P0.freeLabel ? `<span class="mini free-tag">${esc(P0.freeLabel("forecast", {n: freeLeft}))}</span>` : typeof PRO_BADGE === "string" ? PRO_BADGE : ""}<span class="mini">${esc(when)}</span></div>
-    <div class="pp-fc-big" role="img" aria-label="${F.now != null ? `Ready today: ${F.now} percent. ` : ""}Your exam-day forecast comes with Studyboard Pro">${figs.map(f => fig(f, true)).join("")}</div>
-    <p class="pp-fc-why">Your forecast for ${esc(fmtDate(ex.due))} is ready, worked out from your plan and how you've kept up with it.</p>
-    ${freeLeft > 0 ? `<p class="pp-fc-why">You get one free forecast a term. Use it on the exam that matters most.</p><span class="pp-fc-btns"><button type="button" class="btn small" data-act="pp-fc-free" data-id="${esc(ex.id)}">Use My Free Forecast Here</button><button type="button" class="btn small" data-act="pp-fc-pro">Every Exam With Pro</button></span>`
-      : `<button type="button" class="btn small" data-act="pp-fc-free" data-id="${esc(ex.id)}">See My Forecast</button>`}</div>`;
+    const now = figs.find(f => f.k === "now"), day = figs.filter(f => f.k !== "now");
+    const look = window.SBPRO && SBPRO.lockedLook ? SBPRO.lockedLook(`<div class="pp-fc-big">${day.map(fig).join("")}</div>`, {taskId: ex.id, feature: "forecast", why: FC_WHY, say: `Your forecast for ${fmtDate(ex.due)} is ready: where you'll be on the day at your pace, and if you finish the plan.`}) : "";
+    // (the PRO badge is the locked look's own, so the header carries none; while this term's free exam is unused it says so)
+    const can = !!(P0 && P0.canUnlock && P0.canUnlock(ex.id));
+    return `<div class="pp-fc pp-fc-lock"><div class="pp-fc-h"><b>Exam Day Forecast</b>${can ? ` <span class="mini free-tag">Free on 1 exam a term</span>` : ""}<span class="mini">${esc(when)}</span></div>
+    ${now ? `<p class="pp-fc-today" aria-label="${esc(now.aria)}">Ready today: <b>${now.v}%</b></p>` : ""}${look}</div>`;
   }
   const day = F.pace != null ? F.pace : F.full;
   const why = F.pace != null ? `At your pace: you've done ${F.doneSoFar} of the ${F.dueSoFar} session${F.dueSoFar === 1 ? "" : "s"} so far.`
@@ -619,8 +619,8 @@ function forecastHtml(ex){
   // the best next move: the topic map's Do Next, with its own step (a quiet button: the sheet's main button is in its footer)
   const M = mapOf(ex), nx = M.next, st = nx ? stepBtn(ex, nx, {cls: "btn small", label: (stepFor(ex, nx) || {}).kind === "teach" ? "Teach It Back" : "Start Quick Check"}) : "";
   const nextH = nx && st ? `<div class="pp-fc-next"><span>Do Next: <b>${esc(nx.t.name)}</b> <span class="mini">${esc(LV[nx.lvl])}</span></span>${st}</div>` : "";
-  return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b>${freeHere && window.SBPRO && SBPRO.locked() ? `<span class="pill">Your Free Forecast This Term</span>` : ""}<span class="mini">${esc(when)}</span></div>
-    <div class="pp-fc-big" role="img" aria-label="${esc(figs.map(f => f.aria).join(". "))}">${figs.map(f => fig(f, false)).join("")}</div>
+  return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b>${freeHere && window.SBPRO && SBPRO.locked() ? `<span class="pill">Free on This Exam</span>` : ""}<span class="mini">${esc(when)}</span></div>
+    <div class="pp-fc-big" role="img" aria-label="${esc(figs.map(f => f.aria).join(". "))}">${figs.map(fig).join("")}</div>
     <p class="pp-fc-why">${esc(why)}</p>${tip ? `<p class="pp-fc-tip">${tip}</p>` : ""}${nextH}</div>`;
 }
 /* The need line: the mark this exam needs for the course's goal (SBNEED.for, the Grades tab's own maths), beside the forecast.
@@ -628,7 +628,7 @@ function forecastHtml(ex){
 function needHtml(ex){
   let N = null; try { N = window.SBNEED ? SBNEED.for(ex.id) : null; } catch (e) { N = null; } if (!N) return "";
   const c = courseOf(N.courseId), F = forecastOf(ex), day = F ? (F.pace != null ? F.pace : F.full) : null;
-  const P0 = typeof PLAN !== "undefined" && PLAN ? PLAN : null, open = !(window.SBPRO && SBPRO.locked()) || !!(P0 && P0.runUsedOn && P0.runUsedOn("forecast", ex.id));
+  const P0 = typeof PLAN !== "undefined" && PLAN ? PLAN : null, open = !(window.SBPRO && SBPRO.locked()) || !!(P0 && P0.unlocked && P0.unlocked(ex.id));
   const need = Math.ceil(N.need - 0.05), gap = day == null || !open ? "" : day >= need ? "Your forecast clears it." : `Your forecast is ${Math.round(need - day)} point${Math.round(need - day) === 1 ? "" : "s"} short.`;
   const what = N.reach === false ? `Even full marks on this leave you under your ${esc(N.goalLabel)} goal in ${esc(c ? courseLabel(c) : "this course")}.` : `You need ${esc(String(need))}% on this for your ${esc(N.goalLabel)} in ${esc(c ? courseLabel(c) : "this course")}.`;
   return `<p class="pp-need"><b>${what}</b>${gap ? ` <span>${esc(gap)}</span>` : ""}</p>`;
@@ -1281,6 +1281,7 @@ function drawView(){
       <div class="pp-hero-top">${c ? `<span class="pp-hero-c">${esc(courseLabel(c))}</span>` : ""}<span class="pp-when${past ? " past" : days <= 3 ? " soon" : ""}">${esc(when)}</span></div>
       <h3 class="pp-hero-t">${esc(ex.title)}</h3>
       <p class="pp-hero-d">${esc(fmtDate(ex.due))}${ex.time ? ` at ${esc(fmtTime(ex.time))}` : ""}</p>
+      ${(ul => ul ? `<p class="pp-unlocked free-unlocked" role="note">${esc(ul)}</p>` : "")(typeof PLAN !== "undefined" && PLAN && PLAN.unlockLine ? PLAN.unlockLine(ex.id) : "")}
       <div class="pp-head"><p class="pp-line"><b>${esc(sm.line)}</b></p>
         <div class="pp-segs" role="img" aria-label="${esc(sm.line)}">${segs}</div>
         ${r.gate ? `<p class="mini pp-ready">Readiness is worked out from ${esc(evTxt)}. ${esc(mapLine(mapOf(ex)))}.</p>` : `<p class="mini pp-ready">Check a topic, finish a session or review a linked deck, and your readiness shows here.</p>`}
@@ -1595,6 +1596,8 @@ function open(id, o){
   if (sheetResume("prep:" + ex.id)) return;
   const P = prepOf(ex), have = hasPlan(ex);
   S = stateFor(ex, P);
+  // AI in the free taste: Studyboard AI Pro works on the term's free exam, up to its fair-use cap (PLAN.aiFree)
+  try { if (typeof PLAN !== "undefined" && PLAN && PLAN.aiItem) PLAN.aiItem(ex.id); } catch (e) {}
 
   if (ex.due <= todayISO() && !have) { toast("That exam is today or has passed, so there's nothing left to plan before it."); S = null; return; }
   sheet();
@@ -1661,20 +1664,14 @@ const ideaValid = id => { const t = state.tasks[id]; return !!t && t.status !== 
 function runIdea(id){ const t = state.tasks[id]; if (!t) return; if (t.matKind) openMaterial(t); else { ui.tab = "board"; render(); taskForm(t); } }
 
 /* actions */
+// an exam unlocked for free (PLAN.unlock, from any of its locked looks): the open Prep Plan shows what's open now
+hook("unlocked", id => { if (S && S.exId === id && dlg.open && dlg.querySelector("#ppBody")) draw(); });
 hook("act", (act, el, id) => {
   if (act === "pp-fc-pro") { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(FC_WHY); return true; }
-  // free plan: spend this term's free forecast on this exam (it stays open for this exam until the term ends)
+  // free plan: put this term's free exam on this one ("one of each", PLAN.unlock): every Pro tool for it until its date
   if (act === "pp-fc-free") {
-    if (typeof PLAN === "undefined" || !PLAN || !(PLAN.runsLeft("forecast") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("forecast", FC_WHY); return true; }
-    // asked first: it's the term's only one. Taken on the server; it stays open for this exam all term (PLAN.runUsedOn)
-    const ex = state.tasks[id], nm = ex ? [courseOf(ex.courseId) ? courseLabel(courseOf(ex.courseId)) : "", ex.title].filter(Boolean).join(" ") : "this exam";
-    askBox({title: "Use Your Free Forecast?", text: `The free plan has one Exam Day Forecast a term. Use your free forecast for this term on ${nm}? It stays open for this exam all term.`, yes: "Use It Here", alt: "See Pro", no: "Not Now"})
-      .then(a => a === "alt" ? (PLAN.openSheet(FC_WHY), false) : a === true && PLAN.takeRun("forecast", id, {quiet: true, why: FC_WHY}))
-      .then(ok => {
-        if (!ok) return;
-        toast(`${PLAN.freeLabel("forecast", {as: "used", n: PLAN.runsLeft("forecast")})} This one stays open for ${nm} all term.`, null, {label: "See Pro", fn: () => PLAN.openSheet(FC_WHY)});
-        if (S && dlg.open && dlg.querySelector("#ppBody")) draw(); else scheduleRender();
-      });
+    if (typeof PLAN === "undefined" || !PLAN) return true;
+    if (PLAN.canUnlock && PLAN.canUnlock(id)) PLAN.unlock(id, {why: FC_WHY}); else PLAN.openSheet(FC_WHY);
     return true;
   }
   switch (act) {

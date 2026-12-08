@@ -38,7 +38,10 @@
 
   /* ---------- small helpers ---------- */
   const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
-  const locked = () => { try { return !!(window.SBPRO && SBPRO.locked && SBPRO.locked()); } catch (e) { return false; } };
+  // locked: the free plan, except on the term's free presentation ("one of each", PLAN.unlocked): the talk being rehearsed or
+  // reviewed (RV, STG) or added (ADD) is open for every extra, with no count, until its date
+  const talkOpen = () => { try { const p = (typeof RV !== "undefined" && RV && RV.p) || (typeof STG !== "undefined" && STG && STG.p) || null, tid = p ? p.taskId : typeof ADD !== "undefined" && ADD ? ADD.taskId : ""; return !!(tid && typeof PLAN !== "undefined" && PLAN && PLAN.freeOn && PLAN.freeOn(tid)); } catch (e) { return false; } };
+  const locked = () => { try { return !!(window.SBPRO && SBPRO.locked && SBPRO.locked()) && !talkOpen(); } catch (e) { return false; } };
   const proWhy = why => { try { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); } catch (e) {} };
   /* The practice extras (Record Me, Phone Remote, Pace and Filler Words, Coach Feedback) on the free plan, after the free weeks:
      one run-through a term (PLAN.runsLeft("present"), RUN_RULES in 10-plan.js). Switching Record Me or the Phone Remote on asks
@@ -47,7 +50,7 @@
      Pro and the free weeks have no count (runsLeft is Infinity, and locked() is false) */
   const presLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("present") : 0; } catch (e) { return 0; } };
   const EXTRAS_WHY = "Practice extras: record each run-through, read what you said, see your pace and filler words, get coach feedback, and use your phone as the remote.";
-  const presGone = why => { try { if (typeof PLAN !== "undefined" && PLAN && PLAN.runsGone) PLAN.runsGone("present", why || EXTRAS_WHY); else proWhy(why || EXTRAS_WHY); } catch (e) {} };
+  const presGone = why => { try { const p = (typeof RV !== "undefined" && RV && RV.p) || (typeof STG !== "undefined" && STG && STG.p) || null; if (p && p.taskId && typeof PLAN !== "undefined" && PLAN && PLAN.canUnlock && PLAN.canUnlock(p.taskId)) { PLAN.unlock(p.taskId, {why: why || EXTRAS_WHY}); return; } } catch (e) {} try { if (typeof PLAN !== "undefined" && PLAN && PLAN.runsGone) PLAN.runsGone("present", why || EXTRAS_WHY); else proWhy(why || EXTRAS_WHY); } catch (e) {} };
   const freeTag = () => { const n = presLeft(); return `<span class="pr-free-tag free-tag">${esc(PLAN.freeLabel("present", {n}))}</span>`; };
   // the extras' tag: nothing on Pro, the free run-through while it's left, else PRO
   const extrasTag = () => !locked() ? "" : presLeft() > 0 ? " " + freeTag() : ` ${PRO_BADGE}`;
@@ -1584,6 +1587,8 @@
     const idx = run.times.map((_, i) => i).filter(i => !run.sec || (i >= run.sec[0] && i <= run.sec[1]));
     const worst = idx.reduce((m, k) => run.times[k] - run.budgets[k] > run.times[m] - run.budgets[m] ? k : m, idx[0]);
     const R = RV = {p, run, idx, i: worst, el, d: null, qi: -1};
+    // AI in the free taste: coach feedback on the term's free presentation uses Studyboard AI Pro (PLAN.aiFree)
+    try { if (p.taskId && typeof PLAN !== "undefined" && PLAN && PLAN.aiItem) PLAN.aiItem(p.taskId); } catch (e) {}
     try { R.d = await deckFor(p); textsOf(R.d).then(() => { if (RV === R) detailDraw(); }).catch(() => {}); } catch (e) {}
     if (RV !== R) return;
     if (temp && temp.blob) { run.audio = true; R.url = URL.createObjectURL(temp.blob); R.audio = new Audio(); R.audio.preload = "auto"; R.audio.src = R.url; R.audio.addEventListener("timeupdate", audioTick); R.audio.addEventListener("ended", () => { R.playing = false; paintAudio(); }); }
@@ -1625,11 +1630,15 @@
     const inner = `<div class="pr-stats pr-peek-stats"><div class="pr-stat"><span>Pace</span><b>·· wpm</b><em>How fast you spoke</em></div><div class="pr-stat"><span>Filler words</span><b>·· a minute</b><em>um, like, so</em></div><div class="pr-stat"><span>Words</span><b>···</b><em>In the whole run</em></div></div>
       ${pts.length ? `<div class="pr-check"><b>Your Notes</b><ul>${pts.map(x => `<li>${IC.check}<span>${esc(x.slice(0, 90))}</span></li>`).join("")}</ul></div>` : ""}<div class="pr-trans"><b>What You Said</b><p>········ ······ ·········· ····· ········</p></div>`;
     const left = presLeft() > 0;
-    return `<div class="pro-peek pr-rv-peek"><div class="pro-peek-in" inert aria-hidden="true">${inner}</div><div class="pro-peek-cta"><p>Record a run to see your pace, your filler words, what you said on each slide and which notes you skipped.</p>${left
-      ? `<button type="button" class="btn small" data-act="pr-again-rec">Record My Next Run</button>` : `<button type="button" class="btn small" data-act="pro-peek" data-reason="${esc(EXTRAS_WHY)}">See It With Pro</button>`}</div></div>`;
+    // the shared locked look: "Try Free on This Presentation" while the term's free one is there for its task, else the free
+    // run-through while it's left ("Record My Next Run"), else Unlock with Pro
+    return SBPRO.lockedLook(inner, {cls: "pr-rv-peek", feature: "rehearse", taskId: R.p.taskId || "", why: EXTRAS_WHY,
+      say: "Record a run to see your pace, your filler words, what you said on each slide and which notes you skipped.", label: left ? "Record My Next Run" : "", act: left ? "pr-again-rec" : ""});
   }
   // the words of a recorded run (before Q&A), for Rubric Check
   const saidOf = run => (run.tr || []).filter(x => !run.qa || x.t < run.total).map(x => x.s).join(" ").replace(/\s+/g, " ").trim();
+  // the term's free presentation unlocked from a locked look (PLAN.unlock): what's open shows at once
+  hook("unlocked", id => { try { if (RV && RV.p && RV.p.taskId === id) reviewDraw(); else if (STG && STG.p && STG.p.taskId === id && !STG.started) paintReady(); } catch (e) {} });
   function reviewDraw(){
     const R = RV; if (!R) return;
     const {p, run, idx} = R, d = run.total - run.target * 1000, max = Math.max(...idx.map(k => Math.max(run.times[k], run.budgets[k]))) * 1.05 || 1;

@@ -92,10 +92,21 @@ const fill = s => { try { return window.SBMATHAI && /\[\[/.test(s) ? SBMATHAI.fi
 const ONE_KEY = "studyboard:solve:one";   // "0" when the student chose to see every step at once
 const oneAtATime = () => { try { return localStorage.getItem(ONE_KEY) !== "0"; } catch (e) { return true; } };
 
+/* The free problems spent: Stuck? still opens where it lives (tagged PRO), with the shared locked look (SBPRO.lockedLook) over how
+   the worked answer to this task's question would be laid out, and Unlock with Pro (the same as Mock Exam) */
+function lockedSheet(o){
+  const tk = o.taskId && state.tasks[o.taskId], name = tk ? tk.title : "your question";
+  const inner = `<div class="slv-out"><section><b>The Question</b><p>${esc(String(o.text || name).slice(0, 140))}</p></section><section><b>How to Think About It</b><p>········ ······ ········· ····· ········</p></section>
+    <section><b>Step 1</b><p>······ ········ ····· ·········</p></section><section><b>Step 2</b><p>········ ····· ·······</p></section><section><b>The Answer</b><p>·········</p></section></div>`;
+  const look = window.SBPRO && SBPRO.lockedLook ? SBPRO.lockedLook(inner, {feature: "solve", primary: true, why: WHY,
+    say: `You've used your free problems${left() <= 0 && PLAN.runsBack && PLAN.runsBack("solve") ? `. More come ${PLAN.runsBack("solve")}` : ""}. With Pro, get every question on ${name} worked step by step.`}) : "";
+  openSheet(`<div class="sheet slv-sheet slv-locked">${head("Stuck?")}<div class="sheet-body">${look}</div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
+}
 function open(o){
   o = o || {};
   if (typeof inPreview === "function" && inPreview()) { toast("Stuck? works in the Studyboard app, not in this preview."); return; }
-  if (locked() && left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("solve", WHY); return; }
+  if (locked() && left() <= 0) { lockedSheet(o); return; }
   if (!aiReady()) { aiSetupSheet(true, {feature: "Stuck?"}); return; }
   const KK = "solve";
   if (!o.file && !o.text && sheetResume(KK)) return;
@@ -268,6 +279,7 @@ hook("act", (act, el) => { if (act !== "solve-open") return false; const d = (el
 const css = document.createElement("style");
 css.textContent = `
 .slv-out{display:flex;flex-direction:column;gap:12px}
+.slv-locked .slv-out section{display:grid;gap:4px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}.slv-locked .slv-out p{margin:0}.slv-locked .sb-locked{min-height:260px}
 .slv-lab{display:block;margin-bottom:4px;font:800 .7rem/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .slv-q{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--field);line-height:1.5}
 .slv-note{margin:6px 0 0}
