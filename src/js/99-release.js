@@ -4,7 +4,7 @@
   const VERSION = "1.15.9";
   // The support address shown in the policies and About
   const SUPPORT = "support@studyboardapp.com";
-  const UPDATED = "December 1, 2026", TERMS_UPDATED = "November 16, 2026";
+  const UPDATED = "December 8, 2026", TERMS_UPDATED = "December 8, 2026";
   const FIRST_YEAR = 2026;
   const contact = () => `<a href="mailto:${esc(SUPPORT)}">${esc(SUPPORT)}</a>`;
   const year = () => { const y = new Date().getFullYear(); return y > FIRST_YEAR ? FIRST_YEAR + "–" + y : String(FIRST_YEAR); };

@@ -14,7 +14,9 @@
     forms.forEach(function (x) { $(x).hidden = x !== f; });
     var tabs = { "form-signin": "tab-signin", "form-signup": "tab-signup", "form-reset": "tab-reset" };
     ["tab-signin", "tab-signup", "tab-reset"].forEach(function (t) {
-      var on = tabs[f] === t; $(t).setAttribute("aria-selected", String(on)); $(t).tabIndex = on ? 0 : -1;
+      var on = tabs[f] === t; $(t).setAttribute("aria-selected", String(on));
+      // the tab row stays reachable by keyboard while the code form (no tab of its own) is showing
+      $(t).tabIndex = on || (!tabs[f] && t === "tab-signin") ? 0 : -1;
     });
     $("auth-msg").hidden = true; $("link-expired").hidden = true;
     if ($("oauth")) $("oauth").hidden = !(f === "form-signin" || f === "form-signup");
@@ -265,6 +267,17 @@
     $("tab-signin").addEventListener("click", function () { showForm("form-signin"); });
     $("tab-signup").addEventListener("click", function () { showForm("form-signup"); });
     $("tab-reset").addEventListener("click", function () { showForm("form-reset"); });
+    // Arrow keys, Home and End move between the tabs (the standard tab pattern)
+    var tabIds = ["tab-signin", "tab-signup", "tab-reset"];
+    tabIds.forEach(function (t, i) {
+      $(t).addEventListener("keydown", function (e) {
+        var j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabIds.length - 1 : null;
+        if (j === null) return;
+        e.preventDefault();
+        var next = tabIds[(j + tabIds.length) % tabIds.length];
+        showForm(next.replace("tab-", "form-")); $(next).focus();
+      });
+    });
     $("code-back").addEventListener("click", function () { showForm("form-signin"); });
     $("btn-signout").addEventListener("click", function () { state.sb.auth.signOut().then(function () { state.session = null; show("v-auth"); showForm("form-signin"); }); });
     $("buy-monthly").addEventListener("click", function () { startCheckout("monthly"); });

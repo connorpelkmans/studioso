@@ -62,21 +62,21 @@
         <p class="oa-or" role="separator"><span>or use your email</span></p>
       </div>
 
-      <form id="form-signin" novalidate>
+      <form id="form-signin" role="tabpanel" aria-labelledby="tab-signin" novalidate>
         <label class="f">Email<input type="email" name="email" autocomplete="email" required inputmode="email"></label>
         <label class="f">Password<input type="password" name="password" autocomplete="current-password" required></label>
         <button class="btn primary block" type="submit">Sign in</button>
         <p class="muted">Use the same sign-in as in the Studyboard app.</p>
       </form>
 
-      <form id="form-signup" hidden novalidate>
+      <form id="form-signup" role="tabpanel" aria-labelledby="tab-signup" hidden novalidate>
         <label class="f">Email<input type="email" name="email" autocomplete="email" required inputmode="email"></label>
         <label class="f">Password<span class="hint">At least 8 characters.</span><input type="password" name="password" autocomplete="new-password" required minlength="8"></label>
         <button class="btn primary block" type="submit">Create account</button>
         <p class="muted">By creating an account you agree to the <a href="../terms">Terms</a> and <a href="../privacy">Privacy Policy</a>. We email you a code to confirm your address.</p>
       </form>
 
-      <form id="form-reset" hidden novalidate>
+      <form id="form-reset" role="tabpanel" aria-labelledby="tab-reset" hidden novalidate>
         <label class="f">Email<span class="hint">We'll send a code and a link to set a new password.</span><input type="email" name="email" autocomplete="email" required inputmode="email"></label>
         <button class="btn primary block" type="submit">Send reset email</button>
       </form>

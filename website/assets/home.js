@@ -204,8 +204,8 @@
     tabs.forEach(function (t, i) {
       t.addEventListener("click", function () { pick(t, false); });
       t.addEventListener("keydown", function (e) {
-        var j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1;
-        if (j < 0) return; e.preventDefault(); pick(tabs[(j + tabs.length) % tabs.length], true);
+        var j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
+        if (j === null) return; e.preventDefault(); pick(tabs[(j + tabs.length) % tabs.length], true);
       });
     });
   })();
