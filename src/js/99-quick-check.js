@@ -12,7 +12,10 @@
 (() => {
 const N = 5;
 const WHY = "Quick Check asks 5 questions on one exam topic from your own cards and notes, each checked and explained.";
-const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
+const lockedBase = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
+// on the term's free exam ("one of each", PLAN.unlocked) Quick Check is open with no count; elsewhere the free plan's allowance
+const openOn = exId => { try { return !!(exId && typeof PLAN !== "undefined" && PLAN && PLAN.unlocked && PLAN.unlocked(exId)); } catch (e) { return false; } };
+const locked = exId => lockedBase() && !openOn(exId !== undefined ? exId : Q && Q.exId);
 const left = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("quiz") : 0; } catch (e) { return 0; } };
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 const clip = (s, n) => { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s\S*$/, "") + "…" : s; };
@@ -166,7 +169,7 @@ async function begin(me){
     if (!me.general && !me.items.length && !me.again.length) { me.state = "empty"; draw(); return; }
     if (!aiReady()) { const a = [me.exId, me.topicId, me.opts]; if (dlg.open) dlg.close(); aiSetupSheet(true, {back: () => open(a[0], a[1], a[2])}); return; }
     // the free plan's Quick Check is taken on the server before the AI starts, and given back if the questions don't come
-    if (locked() && !me.took) {
+    if (locked(me.exId) && !me.took) {
       if (left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("quiz", WHY); return; }
       if (!(await PLAN.takeRun("quiz", null, {quiet: true, why: WHY}))) { if (dlg.open && Q === me) dlg.close(); return; }
       me.took = true;
@@ -239,7 +242,9 @@ function open(examId, topicId, opts){
     t = tid ? topicOf(ex, tid) : null;
   }
   if (!free && !t) { toast("That topic isn't in the exam's plan any more."); return; }
-  if (locked() && left() <= 0) { if (dlg.open) dlg.close(); try { PLAN.runsGone("quiz", WHY); } catch (e) {} return; }
+  if (locked(ex ? ex.id : "") && left() <= 0) { if (dlg.open) dlg.close(); try { PLAN.runsGone("quiz", WHY); } catch (e) {} return; }
+  // AI in the free taste: on the term's free exam, Studyboard AI Pro asks the questions (PLAN.aiFree)
+  try { if (ex && typeof PLAN !== "undefined" && PLAN && PLAN.aiItem) PLAN.aiItem(ex.id); } catch (e) {}
   // a free-form check that found its topic asks about the topic too, with the text as one more source
   const me = Q = {exId: ex ? ex.id : "", topicId: t ? t.id : "", courseId: opts.courseId || (ex && ex.courseId) || "", sess: opts.sess || "", free, title: opts.title || "", opts,
     items: null, again: [], qs: null, i: 0, ans: [], state: "loading", msg: "", took: false, general: false, el: null, dropped: false};
@@ -250,11 +255,11 @@ function open(examId, topicId, opts){
   dlg.addEventListener("close", () => { if (Q === me) { me.dropped = me.state !== "done"; Q = null; try { render(); } catch (e) {} } }, {once: true});
   begin(me);
 }
-const badge = () => locked() && left() > 0 && typeof PLAN !== "undefined" && PLAN.freeLabel ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("quiz", {n: left()}))}</span>` : locked() || (typeof tagPro === "function" && tagPro()) ? " " + PRO_BADGE : "";
+const badge = exId => locked(exId || "") && left() > 0 && typeof PLAN !== "undefined" && PLAN.freeLabel ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("quiz", {n: left()}))}</span>` : locked(exId || "") || (typeof tagPro === "function" && tagPro()) ? " " + PRO_BADGE : "";
 // a topic's Check It / Check Again (a link on the topic map; cls for a button)
 function btn(ex, t, label, cls){
   if (!ex || !t || ex.status === "done" || !ex.due || ex.due < todayISO()) return "";
-  return `<button type="button" class="${esc(cls || "link-btn")} qc-go" data-act="qc-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}">${esc(label || "Check It")}${badge()}</button>`;
+  return `<button type="button" class="${esc(cls || "link-btn")} qc-go" data-act="qc-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}">${esc(label || "Check It")}${badge(ex.id)}</button>`;
 }
 /* Undo of Save as Practice Quiz puts the button back */
 hook("render", () => { const me = Q; if (me && me.saved && !savedQuiz(me) && here(me)) { me.saved = null; draw(); } });

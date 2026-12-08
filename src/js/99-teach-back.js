@@ -8,11 +8,13 @@
    result says so plainly. Entry points: Teach It Back on each topic in the exam's Prep Plan, and on teach-back and recall sessions'
    own task sheets. Nothing is stored except the confidence the student chooses to set and the cards they keep. */
 (() => {
-const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
+const lockedBase = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
+// on the term's free exam ("one of each", PLAN.unlocked) Teach It Back is open with no count; elsewhere one free check an exam
+const locked = exId => lockedBase() && !((ex => { try { return !!(ex && typeof PLAN !== "undefined" && PLAN && PLAN.unlocked && PLAN.unlocked(ex)); } catch (e) { return false; } })(exId !== undefined ? exId : TB && TB.exId));
 // free plan: 1 check for each exam, with the student's own AI key (PLAN.runsLeft, RUN_RULES in 10-plan.js). It's offered on
 // Today's Plan a few days before the exam, on its weakest topic; Try Again and the exam's other topics are Pro
 const left = exId => { try { return PLAN.runsLeft("teach", exId || ""); } catch (e) { return 0; } };
-const spent = exId => locked() && left(exId) <= 0;
+const spent = exId => locked(exId) && left(exId) <= 0;
 const WHY = "Teach It Back is part of Studyboard Pro: explain a topic in your own words, and AI checks it against your own decks, notes and files.";
 const CONF = {weak: "Shaky", ok: "OK", strong: "Strong"};
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
@@ -133,7 +135,7 @@ async function check(){
   if (spent(me.exId)) { DRAFT.set(key(), me.text); upsell(me.exId); return; }
   // the free plan's free check is taken on the server before the AI starts; a failed one is given back
   let took = false;
-  if (locked()) { if (me.busy) return; DRAFT.set(key(), me.text); me.busy = true; const ok = await PLAN.takeRun("teach", me.exId); me.busy = false; if (!ok) { draw(); return; } took = true; dlg.addEventListener("close", () => { try { render(); } catch (e) {} }, {once: true}); }
+  if (locked(me.exId)) { if (me.busy) return; DRAFT.set(key(), me.text); me.busy = true; const ok = await PLAN.takeRun("teach", me.exId); me.busy = false; if (!ok) { draw(); return; } took = true; dlg.addEventListener("close", () => { try { render(); } catch (e) {} }, {once: true}); }
   micStop();
   const kk = me.exId + "|" + me.topicId, ac = typeof AbortController === "function" ? new AbortController() : null;
   me.busy = true; me.msg = ""; me.ac = ac; draw();
@@ -516,6 +518,8 @@ function open(exId, topicId, name, sess){
   micStop();
   const kk = "teach:" + exId + "|" + t.id;
   if (sheetResume(kk)) return;
+  // AI in the free taste: on the term's free exam, Studyboard AI Pro checks the explanation (PLAN.aiFree)
+  try { if (typeof PLAN !== "undefined" && PLAN && PLAN.aiItem) PLAN.aiItem(exId); } catch (e) {}
   TB = {exId, topicId: t.id, sess: sess || "", k: kk, text: "", ans: [], qs: null, qBusy: false, fi: 0, general: false, busy: false, res: null, msg: "", made: 0, sr: null, el: null, ac: null, dropped: false};
   TB.text = DRAFT.get(key()) || ""; TB.ans = (DRAFT_A.get(key()) || []).slice();
   const last = LAST.get(key()); if (last && Date.now() - last.at < 3 * 3600000) { TB.res = last; TB.general = last.general; }
@@ -540,7 +544,7 @@ function open(exId, topicId, name, sess){
 }
 
 /* entry points */
-const badge = exId => locked() && left(exId) > 0 ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("teach", {id: exId}))}</span>` : locked() || tagPro() ? " " + PRO_BADGE : "";
+const badge = exId => locked(exId) && left(exId) > 0 ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("teach", {id: exId}))}</span>` : locked(exId) || tagPro() ? " " + PRO_BADGE : "";
 function btn(ex, t, label, cls){
   if (!ex || !t || ex.status === "done" || !ex.due || ex.due < todayISO()) return "";
   return `<button type="button" class="${esc(cls || "link-btn")} tb-go" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">${esc(label || "Teach It Back")}${badge(ex.id)}</button>`;
