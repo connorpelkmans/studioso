@@ -60,6 +60,9 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     // The clock stands still until the test moves it, so the state before the run can be read
     await p.clock.install({time: new Date(new Date(NOW).getTime() - 1000)}); await p.clock.pauseAt(new Date(NOW));
     await p.addInitScript(SEED, [o.mode || "", !!o.free, !!o.elsewhere]);
+    // the free overdue line is one of several unasked offers sharing one a day (99-pro-pace.js): mark it as already shown today,
+    // so an exam's own offer doesn't take the day's slot first
+    if (o.free) await p.addInitScript(day => { try { localStorage.setItem("studyboard:pace", JSON.stringify({seen: [{d: day, k: "up:autopilot"}], no: {}})); } catch (e) {} }, NOW.slice(0, 10));
     await p.goto(base); await p.waitForSelector("#view", {state: "attached"});
     await p.clock.runFor(1500); await settle(p, 200);
     p.pre = await tasks(p); p.preRun = ((await settings(p)).autopilot || {}).run || null;
