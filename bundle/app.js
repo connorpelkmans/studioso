@@ -136796,6 +136796,8 @@ const AUTOPILOT = (() => {
     $("#trSum").textContent = all.length ? `${all.length} deleted ${all.length === 1 ? "entry" : "entries"} (${nItems} item${nItems === 1 ? "" : "s"}). Each is kept for ${TB.KEEP_DAYS} days, then removed for good.` : `Nothing here. Anything you delete waits here for ${TB.KEEP_DAYS} days so you can get it back.`;
     $("#trChips").innerHTML = kinds.length > 1 ? [["", "All"], ...kinds.map(k => [k, TB.KIND_TITLE[k]])].map(([k, l]) => `<button type="button" class="chip${S.kind === k ? " on" : ""}" data-k="${k}" aria-pressed="${S.kind === k}">${esc(l)}${k ? ` (${all.filter(e => e.kind === k).length})` : ""}</button>`).join("") : "";
     $("#trEmpty").innerHTML = all.length ? `<button type="button" class="btn small danger" data-em="ask">Empty Bin</button>` : "";
+    // nothing deleted: no search box with nothing to search
+    $("#trQ").hidden = !all.length;
     const groups = TB.KINDS.filter(k => list.some(e => e.kind === k));
     $("#trList").innerHTML = groups.map(k => `<section class="tr-group" aria-label="${esc(TB.KIND_TITLE[k])}"><h3 class="tr-h">${esc(TB.KIND_TITLE[k])} <span class="n">${list.filter(e => e.kind === k).length}</span></h3>${list.filter(e => e.kind === k).map(rowHtml).join("")}</section>`).join("")
       || (all.length ? `<p class="status-msg">No deleted items match.</p>` : "");

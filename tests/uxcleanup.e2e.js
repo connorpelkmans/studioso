@@ -33,7 +33,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok(await page.locator(".note.ns-classic").count() === 1 && await page.locator(".note.ns-scallop").count() === 0, "the note is drawn square");
       ok(await page.locator('.tl-controls [data-act="note-archive-open"]').count() === 0, "no Archive button in the top row");
       ok(await page.locator('.tl-controls [data-act="trash-open"]').count() === 0, "no Recently Deleted button in the top row");
-      await page.locator('.nb-target.trash').click(); await page.waitForSelector("#dlg[open] #trQ");
+      await page.locator('.nb-target.trash').click(); await page.waitForSelector("#dlg[open] #trQ", {state: "attached"});
       ok(/Recently Deleted/.test(await page.textContent("#dlg .sheet-head")), "the trash can opens Recently Deleted");
       await page.keyboard.press("Escape");
       await page.evaluate(() => { ui.tab = "flashcards"; ui.deckId = null; render(); });
