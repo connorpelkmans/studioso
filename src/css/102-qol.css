@@ -264,3 +264,6 @@ form.sheet details.rm-more > summary.rm-sum::after{margin-left:auto}
 .aiq-sec .ws-t{flex:1;min-width:0;display:grid;gap:1px}
 .aiq-sec .ws-t b{font-family:var(--display)}
 .aiq-sec .ws-row .btn{flex:none;min-height:40px;padding-inline:16px}
+
+/* Computer: a page whose tab bar holds a single tab already says its name in the title above it, so the lone tab is hidden */
+@media (min-width:640px){#view > .pg-head + .pview-tabs:not(.ph-solo):has(> [role=tab]:only-child){display:none}}
