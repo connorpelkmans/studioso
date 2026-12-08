@@ -257,3 +257,10 @@ form.sheet details.rm-more > summary.rm-sum .hint{font-weight:500;color:var(--mu
 form.sheet details.rm-more[open] > summary.rm-sum{border-bottom:1px solid var(--line);margin-bottom:10px}
 form.sheet details.rm-more > .rm-in{display:grid;gap:8px;padding-bottom:12px}
 form.sheet details.rm-more > summary.rm-sum::after{margin-left:auto}
+
+/* Deck page: Weak Spots on its own row, above the AI offer */
+.aiq-sec .ws-row{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:10px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 2px 8px rgba(14,42,86,.06)}
+.aiq-sec .ws-ic{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#C8352E;background:color-mix(in srgb,#C8352E 12%,var(--surface))}
+.aiq-sec .ws-t{flex:1;min-width:0;display:grid;gap:1px}
+.aiq-sec .ws-t b{font-family:var(--display)}
+.aiq-sec .ws-row .btn{flex:none;min-height:40px;padding-inline:16px}
