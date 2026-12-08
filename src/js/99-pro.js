@@ -58,9 +58,7 @@ var SBPRO = null;
   const inR = (d, r) => !!d && d >= r.from && d <= r.to;
   const doneDay = t => t.doneAt ? iso(new Date(t.doneAt)) : "";
 
-  /* Insights */
-  const PARTS = [["morning", "Morning", h => h >= 5 && h < 12], ["afternoon", "Afternoon", h => h >= 12 && h < 17], ["evening", "Evening", h => h >= 17 && h < 21], ["late", "Late", h => h >= 21 || h < 5]];
-  const partOf = h => PARTS.findIndex(p => p[2](h));
+  /* Grade trends (Coach, 99-coach.js) */
   // The running grade after each marked item, oldest first (the Grade Tracker's own math)
   function trendOf(c){
     const m = window.SBGRADES && SBGRADES.math; if (!m) return null;
@@ -71,123 +69,20 @@ var SBPRO = null;
       items.forEach(it => { ids.add(it.id); const v = m.courseGrade(c, new Set(ids)).current; if (v != null && isFinite(v)) pts.push(Number(v)); });
       if (!pts.length) return null;
       const w = pts.slice(-4), d = w[w.length - 1] - w[0];
-      return {cur: pts[pts.length - 1], first: pts[0], letter: m.letterOf(pts[pts.length - 1], gr.g.scale), dir: Math.abs(d) < 1 ? "flat" : d > 0 ? "up" : "down", delta: d};
+      return {cur: pts[pts.length - 1], first: pts[0], from: w[0], n: w.length, letter: m.letterOf(pts[pts.length - 1], gr.g.scale), dir: Math.abs(d) < 1 ? "flat" : d > 0 ? "up" : "down", delta: d};
     } catch (e) { return null; }
   }
-  function rangeFor(kind){
-    const today = todayISO();
-    return kind === "week" ? {from: addDays(today, -6), to: today} : termRange();
+  /* Coach (was Insights): the Insights sheet is retired. Coach's moves live in the Weekly Review (99-coach.js), and the same
+     time-against-grade finding is a row in Grades' Your Patterns. Every old Insights button lands there. */
+  function openInsights(){
+    if (window.SBCOACH) { SBCOACH.open(); return; }
+    if (window.SBREVIEW) SBREVIEW.open(true);
   }
-  function compute(kind){
-    const r = rangeFor(kind), log = focusLog().filter(x => inR(x.d, r)), hasLog = focusLog().length > 0;
-    const courses = coursesArr().map(c => {
-      let m = log.filter(x => x.c === c.id).reduce((s, x) => s + Number(x.m), 0);
-      if (!hasLog) m = allTasks().filter(t => t.courseId === c.id && !t.archivedTerm).reduce((s, t) => s + (Number(t.focusMin) || 0), 0);
-      return {c, min: m, tr: trendOf(c)};
-    }).filter(x => x.min > 0 || x.tr);
-    const maxMin = Math.max(1, ...courses.map(x => x.min));
-    courses.sort((a, b) => b.min - a.min);
-    let studySay = "";
-    const graded = courses.filter(x => x.tr);
-    const downs = graded.filter(x => x.tr.dir === "down").sort((a, b) => a.min - b.min);
-    if (courses.length >= 2 && downs.length) {
-      const d0 = downs[0], least = courses[courses.length - 1];
-      studySay = d0 === least ? `${courseLabel(d0.c)} got the least study time and its grade is going down. A little more time there each week would likely help.`
-        : `${courseLabel(d0.c)}'s grade is going down. It got ${mins(d0.min)} of focus${kind === "week" ? " this week" : " this term"}.`;
-    } else if (courses.length >= 2 && courses[0].tr && courses[0].tr.dir === "up") studySay = `Your most-studied course, ${courseLabel(courses[0].c)}, is also climbing. The time is paying off.`;
-    else if (courses.length >= 2 && courses[0].min > 0) {
-      const top = courses[0], least = courses[courses.length - 1];
-      if (!least.min) studySay = `${courseLabel(least.c)} got no focus time${kind === "week" ? " this week" : " this term"}, while ${courseLabel(top.c)} got ${mins(top.min)}.`;
-      else if (least.min * 4 <= top.min) studySay = `You spent ${Math.round(top.min / least.min)}× longer on ${courseLabel(top.c)} than on ${courseLabel(least.c)}.`;
-    }
-    const grid = PARTS.map(() => [0, 0, 0, 0, 0, 0, 0]), byPart = PARTS.map(() => ({n: 0, m: 0}));
-    log.forEach(x => { const p = partOf(Number(x.h) || 0), wd = (parse(x.d).getDay() + 6) % 7; if (p < 0) return; grid[p][wd] += Number(x.m); byPart[p].n++; byPart[p].m += Number(x.m); });
-    let bestSay = "";
-    if (log.length >= 5) {
-      const avg = byPart.map((b, i) => ({i, a: b.n ? b.m / b.n : 0, n: b.n})).filter(b => b.n >= 2).sort((a, b) => b.a - a.a);
-      if (avg.length) {
-        const top = avg[0], low = avg[avg.length - 1];
-        bestSay = `Your longest sessions are in the ${PARTS[top.i][1].toLowerCase()}, about ${mins(top.a)} each.` + (avg.length > 1 && low.a < top.a * 0.6 ? ` ${PARTS[low.i][1]} sessions average ${mins(low.a)}.` : "");
-      }
-    }
-    const gridMax = Math.max(1, ...grid.flat());
-    const today = todayISO();
-    const exams = tasksArr().filter(t => MILESTONE(t.type) && t.status !== "done" && t.due && t.due >= today).sort((a, b) => a.due.localeCompare(b.due));
-    let prep = null;
-    for (const ex of exams) {
-      const ss = allTasks().filter(t => t.prepFor === ex.id && !t.archivedTerm);
-      if (!ss.length) continue;
-      const due = ss.filter(t => !t.due || t.due <= today), done = ss.filter(t => t.status === "done");
-      const weak = ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics.filter(x => x.conf === "weak").map(x => x.name) : [];
-      prep = {ex, total: ss.length, done: done.length, dueSoFar: due.length, doneSoFar: due.filter(t => t.status === "done").length, weak};
-      break;
-    }
-    const fin = allTasks().filter(t => t.status === "done" && !MILESTONE(t.type) && t.due && t.doneAt && inR(doneDay(t), r));
-    let early = null;
-    if (fin.length >= 3) {
-      const diffs = fin.map(t => dayDiff(doneDay(t), t.due));
-      early = {avg: diffs.reduce((s, x) => s + x, 0) / diffs.length, late: diffs.filter(x => x < 0).length, n: fin.length};
-    }
-    return {kind, r, courses, maxMin, studySay, grid, gridMax, bestSay, logN: log.length, prep, early};
-  }
-  function headline(I){
-    if (I.studySay) return I.studySay;
-    if (I.bestSay) return I.bestSay;
-    if (I.prep) return `${I.prep.ex.title}: ${I.prep.doneSoFar} of ${I.prep.dueSoFar || I.prep.total} prep sessions done so far.`;
-    if (I.early) return I.early.avg >= 0.5 ? `You finish work about ${SBI18N.fmtN(Math.round(I.early.avg * 10) / 10)} days early on average.` : I.early.late ? `${plural(I.early.late, "task was", "tasks were")} finished after the due date.` : "";
-    return "";
-  }
-  const arrow = d => d === "up" ? "↑" : d === "down" ? "↓" : "→";
-  const gradeTxt = tr => tr ? `${tr.letter || Math.round(tr.cur) + "%"} ${arrow(tr.dir)}` : "";
-  function insightsBody(I, preview){
-    const empty = `<p class="mini">Not enough to go on yet. Insights fill in as you use Focus sessions, finish tasks and get grades back.</p>`;
-    const sec = (title, body) => `<section class="pro-card"><h3>${esc(title)}</h3>${body}</section>`;
-    const study = I.courses.length ? I.courses.slice(0, 8).map(x => `<div class="pro-cr"><span class="pro-cn"><i style="background:${esc(colorOf(x.c.id))}"></i>${esc(courseLabel(x.c))}</span><span class="pro-bar" aria-hidden="true"><i style="width:${x.min > 0 ? Math.max(2, Math.round(x.min / I.maxMin * 100)) : 0}%;background:${esc(colorOf(x.c.id))}"></i></span><span class="pro-cv">${esc(mins(x.min))}</span><span class="pro-cg${x.tr && x.tr.dir === "down" ? " down" : ""}">${esc(gradeTxt(x.tr))}</span></div>`).join("")
-      + (I.studySay ? `<p class="pro-say">${esc(I.studySay)}</p>` : I.courses.every(x => !(x.min > 0)) ? `<p class="mini">No Focus time logged yet.</p>` : "") : empty;
-    const heatTxt = I.logN >= 5 ? `<div class="pro-heat" role="img" aria-label="${esc(I.bestSay)}"><span></span>${["M", "T", "W", "T", "F", "S", "S"].map(d => `<span class="ph-d">${d}</span>`).join("")}${PARTS.map((p, i) => `<span class="ph-l">${p[1]}</span>${I.grid[i].map(v => `<span class="ph-c" style="--a:${v ? Math.round(20 + v / I.gridMax * 80) : 0}%"></span>`).join("")}`).join("")}</div><p class="pro-say">${esc(I.bestSay)}</p>`
-      : `<p class="mini">After five Focus timer sessions, this shows when in the day your sessions last longest.</p>`;
-    const prep = I.prep ? `<div class="pro-row2"><b>${esc(I.prep.ex.title)}</b><span class="mini">${esc(fmtShort(I.prep.ex.due))} · ${I.prep.done} of ${I.prep.total} sessions done</span></div><span class="pro-bar wide" aria-hidden="true"><i style="width:${Math.round(I.prep.done / I.prep.total * 100)}%"></i></span><p class="pro-say">${esc(I.prep.dueSoFar ? `${I.prep.doneSoFar} of the ${I.prep.dueSoFar} sessions planned so far are done.` : "The first session is still ahead.")}${I.prep.weak.length ? esc(` ${I.prep.weak.slice(0, 2).join(" and ")} ${I.prep.weak.length === 1 ? "is" : "are"} still marked Shaky.`) : ""}</p>`
-      : `<p class="mini">Make an exam prep plan (open an exam, then Plan My Prep) to see how it's going here.</p>`;
-    const early = I.early ? `<div class="pro-early"><b>${esc(SBI18N.fmtN(Math.round(Math.abs(I.early.avg) * 10) / 10))}</b><span>${esc(I.early.avg >= 0 ? "days early, on average, when you finish an assignment." : "days late, on average, when you finish an assignment.")}${I.early.late ? esc(` ${plural(I.early.late, "was", "were")} late.`) : ""}</span></div>`
-      : `<p class="mini">Shows up once you've finished a few assignments with due dates.</p>`;
-    // the week's Focus Garden (free, 01-focus-sprout.js) follows the first card
-    const garden = I.kind === "week" && typeof SBSPROUT !== "undefined" ? SBSPROUT.gardenHtml("ins") : "";
-    // the Study Heatmap (free, 99-heatmap.js) sits right after it, in both periods
-    const heat = typeof SBHEAT !== "undefined" ? SBHEAT.insightsHtml() : "";
-    if (preview) {
-      // free plan: the first card is real, from the student's own planner. The others are the student's real cards, blurred,
-      // once there's enough to show (a peek); before that they say what they'd show, with nothing made up
-      const lockSec = (title, what, body, say) => `<section class="pro-card pro-lockcard${body ? " pro-peekcard" : ""}"><h3>${esc(title)} ${PRO_BADGE}</h3>${body ? peek(body, {say, btn: false}) : `<p class="mini">${esc(what)}</p>`}</section>`;
-      return sec("Study Time and Grades", study) + garden + heat
-        + lockSec("When You Focus Best", "Which part of the day your Focus sessions last longest, day by day.", I.logN >= 5 ? heatTxt : "", `Worked out from your ${plural(I.logN, "Focus session")}.`)
-        + lockSec("Exam Prep Follow-Through", "How many of your exam prep sessions you've done so far, and the topics still marked shaky.", I.prep ? prep : "", I.prep ? `How your prep for ${I.prep.ex.title} is going.` : "")
-        + lockSec("Finishing Early", "How many days before the due date you usually finish, and anything that slipped past it.", I.early ? early : "", I.early ? `Worked out from ${plural(I.early.n, "finished assignment")}.` : "")
-        + `<button type="button" class="btn pro-ins-go" data-act="pro-ins-pro">See Every Insight With Pro</button>`;
-    }
-    return sec("Study Time and Grades", study) + garden + heat + sec("When You Focus Best", heatTxt) + sec("Exam Prep Follow-Through", prep) + sec("Finishing Early", early);
-  }
-  let INS = {kind: "week"};
-  const INS_WHY = "Insights are part of Studyboard Pro: how your study time, focus and prep line up with your grades.";
-  function openInsights(kind){
-    // free plan: a preview built from the student's own planner (the first card), the rest with Pro
-    const preview = locked();
-    INS.kind = kind === "term" ? "term" : INS.kind || "week";
-    const draw = () => {
-      const I = compute(INS.kind), b = dlg.querySelector(".pro-ins-body"); if (!b) return;
-      b.innerHTML = `<div class="segb" role="group" aria-label="Period"><button type="button" data-act="pro-ins-kind" data-id="week" aria-pressed="${INS.kind === "week"}">This Week</button><button type="button" data-act="pro-ins-kind" data-id="term" aria-pressed="${INS.kind === "term"}">This Term</button></div>${insightsBody(I, preview)}<p class="mini">Worked out on this device from your own planner. Nothing is sent anywhere.</p>`;
-      if (typeof SBHEAT !== "undefined") SBHEAT.mount(b);
-    };
-    if (!(dlg.open && dlg.querySelector(".pro-ins-body"))) openSheet(`<div class="sheet pro-sheet">${head("Insights")}<div class="sheet-body pro-ins-body"></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
-    draw();
-  }
-  function reviewHtml(){
-    if (!allTasks().length) return "";
-    let line = "";
-    try { line = headline(compute("week")); } catch (e) { line = ""; }
-    // free plan: this week's one-line insight is free too; the full breakdown is a preview with the rest on Pro
-    if (locked()) return line ? `<section class="wkr-sec pro-ins-card"><h3>This Week's Insight</h3><p style="margin:0">${esc(line)}</p><button type="button" class="pro-linkrow" data-act="pro-ins-open"><span>See All Insights</span>${PRO_BADGE}<span class="spacer"></span>${NEXT}</button></section>`
-      : `<section class="wkr-sec"><button type="button" class="pro-linkrow" data-act="pro-ins-open"><span>Insights</span>${PRO_BADGE}<span class="spacer"></span>${NEXT}</button></section>`;
-    return `<section class="wkr-sec pro-ins-card"><h3>This Week's Insight${tagPro() ? " " + PRO_BADGE : ""}</h3><p style="margin:0">${esc(line || "Not much to go on this week yet. Insights fill in as you focus, finish tasks and get grades back.")}</p><button type="button" class="pro-linkrow" data-act="pro-ins-open"><span>See All Insights</span><span class="spacer"></span>${NEXT}</button></section>`;
+  // From the Grades tab: Your Patterns, on the Grades page, when it's there; otherwise Coach in the Weekly Review
+  function openCoachGrades(){
+    const el = document.querySelector("section.gp .gi-hab");
+    if (el) { try { el.scrollIntoView({block: "start", behavior: "smooth"}); } catch (e) { el.scrollIntoView(); } el.setAttribute("tabindex", "-1"); el.focus({preventScroll: true}); return; }
+    openInsights();
   }
 
   /* Term Recap (free on every plan; shared images say "Made with Studyboard") */
@@ -433,7 +328,7 @@ var SBPRO = null;
         ${last ? `<span class="prc-wrap">🎉 That's a wrap on ${esc(RC.T.name)}</span>` : ""}
       </div>
       ${last ? `<div class="prc-confetti" aria-hidden="true">${confetti([th[2], "#fff", "#FF7AB6", "#7DD3FC", "#A7F3D0"])}</div>` : ""}
-      <button type="button" class="prc-ins" data-act="pro-ins-open">See what drove your grades with Insights${locked() ? " " + PRO_BADGE : ""}</button>`;
+      <button type="button" class="prc-ins" data-act="pro-ins-open">See your moves for next week in Coach${locked() ? " " + PRO_BADGE : ""}</button>`;
     countUp(b.querySelector(".prc-n"));
     // the card's picture, made now so Share can open the phone's share sheet straight from the tap
     { const me = RC, i = RC.i; me.pic = null; setTimeout(() => { if (RC === me && me.i === i) recapBlob().then(bl => { if (RC === me && me.i === i && bl) me.pic = {i, b: bl}; }); }, 350); }
@@ -534,7 +429,7 @@ var SBPRO = null;
   function addFeature(f){ if (f && f.id && !FEATURES.some(x => x.id === f.id)) FEATURES.push(f); }
   addFeature({id: "sbai", name: "Studyboard AI Pro", where: "Settings, AI", act: "ai-setup", free: "Free AI on Your Own Computer", pro: "Any Device, Stronger With Files and Photos", icon: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'});
   addFeature({id: "forecast", name: "Exam Day Forecast", where: "In an exam's Prep Plan: where your readiness is heading by exam day, and the topic to work on next", act: "prep-plan", icon: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'});
-  addFeature({id: "insights", name: "Insights", where: "In Courses, Grades and Weekly Review", act: "pro-ins-open", icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'});
+  addFeature({id: "insights", name: "Coach", where: "In the Weekly Review, and Your Patterns in Grades", act: "pro-ins-open", icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'});
   const early = () => isPro() && !!S().early;
   // What each Pro feature does, in a line, for Show All (where it lives is in f.where)
   const DESC = {
@@ -548,8 +443,8 @@ var SBPRO = null;
     cmap: "Concept maps are free for everyone. Pro adds every theme and subject style, pictures, videos, any colour, PDF and lecture links, Scan a Drawing and Colour by Knowledge.",
     autopilot: "Runs the first time you open Studyboard each day: missed study sessions move into your free time, and a bigger plan is asked about first. Due dates never move.",
     rubric: "Feedback on your draft against the rubric before you submit.",
-    insights: "Where your time goes, how each course is trending, and what's worth a closer look.",
-    focus: "Save focus routines, see your focus history, and block distracting sites on desktop.",
+    insights: "Up to 3 moves for next week from your own study time, grades and focus, each applied in one tap, and what happened after.",
+    focus: "Focus History: planned against actual study time for each course, Monday to Sunday. Save up to 6 focus routines, and block distracting sites on desktop.",
     cards: "Deck stats, and picture flashcards made from your own files.",
     print: "Print or save as PDF a week agenda, term calendar, progress report or exam prep plan, from where each one lives.",
     listen: "Hear your flashcards read aloud, made for a commute.",
@@ -604,11 +499,13 @@ var SBPRO = null;
     const recap = !!(recapTerm() || (S().recapLast && S().recapLast.from));
     // Print is on its tab for everyone: free users see what it costs them ("1 free this term"), Pro users just print (printBtn below)
     const print = kind => FEATURES.some(x => x.id === "print") && SBPRO.printBtn ? SBPRO.printBtn(kind) : "";
-    // free plan: Insights still shows, tagged PRO, and opens as a preview; Term Recap is free (the rest of these stay Pro only)
-    if (locked() || !isPro()) return where === "courses" || where === "grades" ? b("pro-ins-open", "", "Insights", f("insights"), "A preview of Insights: study time against grades, with the rest in Studyboard Pro", true) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "")
+    // Coach (was Insights): from Courses it opens the Weekly Review's moves, from Grades the Your Patterns section. Free users see
+    // it tagged PRO and get the first move in full; Term Recap is free (the rest of these stay Pro only)
+    const coach = (where, tag) => where === "grades" ? b("pro-coach-grades", "", "Coach", f("insights"), "Your Patterns: what went with your better marks, with moves to apply", tag) : b("pro-ins-open", "", "Coach", f("insights"), "Moves for next week from your own study time, grades and focus", tag);
+    if (locked() || !isPro()) return where === "courses" || where === "grades" ? coach(where, true) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "")
       : where === "timeline" ? print("term") : where === "schedule" ? print("week") : "";
     switch (where) {
-      case "courses": case "grades": return b("pro-ins-open", "", "Insights", f("insights"), "Study time against grades, when you focus best, and more") + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "");
+      case "courses": case "grades": return coach(where) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "");
       case "timeline": return print("term");
       case "schedule": return print("week");
     }
@@ -618,9 +515,8 @@ var SBPRO = null;
 
   hook("act", (act, el, id) => {
     switch (act) {
-      case "pro-ins-open": if (dlg.open && !dlg.querySelector(".pro-ins-body")) dlg.close(); openInsights(); return true;
-      case "pro-ins-kind": INS.kind = id === "term" ? "term" : "week"; openInsights(INS.kind); return true;
-      case "pro-ins-pro": proSheet(INS_WHY); return true;
+      case "pro-ins-open": openInsights(); return true;
+      case "pro-coach-grades": openCoachGrades(); return true;
       case "pro-peek": proSheet((el && el.dataset.reason) || ""); return true;
       case "pro-recap-open": if (dlg.open) dlg.close(); openRecap(); return true;
       case "pro-recap-hide": { const T = recapTerm(); if (T) markSeen(T.key); scheduleRender(); toast("Hidden. Your recap stays in Settings, Studyboard Pro."); return true; }
@@ -651,26 +547,11 @@ var SBPRO = null;
 .pro-peek-cta p{margin:0;font-size:.9rem;line-height:1.4}
 .pro-blur{display:inline-block;filter:blur(7px);user-select:none;-webkit-user-select:none}
 .pp-fc-why .pro-blur{filter:blur(4px);font-weight:600}
-.pro-ins-go{justify-self:stretch;width:100%;min-height:44px}
 .pro-say{margin:0;line-height:1.45}
-.pro-cr{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:.92rem}
-.pro-cn{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pro-cn i{width:9px;height:9px;border-radius:50%;flex:none}
-.pro-cv{color:var(--muted);font-size:.85rem}
-.pro-cg{font-weight:700;min-width:3.4em;text-align:right}
-.pro-cg.down{color:var(--late)}
 .pro-bar{display:block;height:10px;border-radius:5px;background:var(--soft);overflow:hidden}
 .pro-bar i{display:block;height:100%;background:var(--accent);border-radius:5px}
-.pro-row2{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
-.pro-heat{display:grid;grid-template-columns:auto repeat(7,minmax(14px,22px));gap:4px;align-items:center;font-size:.75rem;color:var(--muted)}
-.pro-heat .ph-d{text-align:center}
-.pro-heat .ph-l{padding-right:6px}
-.pro-heat .ph-c{aspect-ratio:1;border-radius:4px;background:color-mix(in srgb,var(--accent) var(--a),var(--soft))}
-.pro-early{display:flex;gap:12px;align-items:center}
-.pro-early b{font:600 1.8rem var(--display)}
 .pro-linkrow{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:0;background:none;padding:6px 0;font:inherit;font-weight:700;color:var(--accent);text-align:left;cursor:pointer}
 .pro-linkrow .spacer{flex:1}
-.pro-ins-card{display:grid;gap:6px}
 .pro-recap-card{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:16px 38px 16px 14px;border-radius:20px;color:#fff;background:linear-gradient(120deg,#5B21B6,#BE185D 70%,#F97316);box-shadow:0 10px 24px -10px rgba(190,24,93,.55)}
 .pro-recap-card::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-conic-gradient(from 0deg at 92% 50%,rgba(255,255,255,.1) 0 8deg,transparent 8deg 18deg)}
 .pro-recap-card::after{content:"";position:absolute;width:140px;height:140px;right:-40px;top:-60px;border-radius:50%;background:#FDE047;opacity:.22;pointer-events:none}
@@ -864,7 +745,7 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 `;
   document.head.appendChild(css);
 
-  SBPRO = {isPro, locked, peek, reasonsHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, reviewHtml, todayHtml, recapHtml, sheetHtml, compareRows, openInsights, openRecap, compute, slidesFor, recapTerm};
+  SBPRO = {isPro, locked, peek, reasonsHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, todayHtml, recapHtml, sheetHtml, compareRows, openInsights, openCoach: openInsights, trend: trendOf, openRecap, slidesFor, recapTerm};
   window.SBPRO = SBPRO;
 })();
 
@@ -956,62 +837,84 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
       blk = `<div class="pr-block"><span class="pr-bt"><b>Block Distracting Sites${lk || tagPro() ? " " + PRO_BADGE : ""}</b><span class="mini">${active ? `Blocked until ${esc(hhmm(BK.until))}. ` : BK.until ? "A block from an earlier session is still on. " : ""}${esc(cfg.sites.slice(0, 2).join(", "))}${cfg.sites.length > 2 ? ` +${cfg.sites.length - 2}` : ""} while you focus. <button type="button" class="link-btn" data-act="pro-blk-sites">Edit</button>${BK.until ? ` · <button type="button" class="link-btn" data-act="pro-blk-clear">Unblock Now</button>` : ""}</span></span>
         <button type="button" class="pro-sw" role="switch" aria-checked="${cfg.on && !lk}" data-act="pro-blk-on" aria-label="Block distracting sites during focus sessions"><i></i></button></div>`;
     }
-    return `<div class="pr-wrap"><div class="pr-lbl">Routine</div><div class="pr-chips segb" role="group" aria-label="Focus routines">${all().map(chip).join("")}<button type="button" class="rt-chip pr-new" data-act="pro-rt-new"><b>New${canAdd() && !(tagPro() && custom().length >= FREE_OWN) ? "" : " " + PRO_BADGE}</b><span>Your own</span></button></div>${blk}</div>`;
+    return `<div class="pr-wrap"><div class="pr-lbl">Routine</div><div class="pr-chips segb" role="group" aria-label="Focus routines">${all().map(chip).join("")}<button type="button" class="rt-chip pr-new" data-act="pro-rt-new" aria-label="New routine from the current settings" title="New routine"><b><span class="pr-plus" aria-hidden="true">+</span>${canAdd() && !(tagPro() && custom().length >= FREE_OWN) ? "" : " " + PRO_BADGE}</b></button></div>${blk}</div>`;
   }
   // Routines open from the Focus timer: closing the sheet (after Add, Remove or Close) goes back to the timer, so the setup isn't lost
   let rtBack = false;
   dlg.addEventListener("close", () => { if (rtBack) setTimeout(() => { if (!rtBack || dlg.open) return; rtBack = false; const pd = $("#pomoDlg"); renderPomo(); if (!pd.open) pd.showModal();
     const on = pd.querySelector(".rt-chip.on"); if (on) try { on.scrollIntoView({block: "nearest", inline: "nearest"}); } catch (e) {} }, 0); });
+  // "Save Current Settings as a Routine": the timer's own settings are the routine, so there's no second form of numbers to fill in
   function routineSheet(){
     const pd = $("#pomoDlg"); if (pd && pd.open) { pd.close(); rtBack = true; }
-    const mine = custom(), more = !canAdd();
+    const mine = custom(), more = !canAdd(), c = pomoCfg(), cur = current();
+    const desc = r => `${r.focus} min focus, ${r.short} min breaks, a ${r.long} min break after ${r.every}`;
+    const now = {focus: int(c.focus, 1, 120, 25), short: int(c.short, 1, 60, 5), long: int(c.long, 1, 90, 15), every: int(c.every, 2, 8, 4)};
     openSheet(`<form class="sheet">${head("Your Routines")}<div class="sheet-body">
-      ${mine.length ? `<ul class="pro-feats">${mine.map(r => `<li><span class="pf-t"><b>${esc(r.name)}</b><span class="mini">${r.focus} min focus, ${r.short} min breaks, a ${r.long} min break after ${r.every}</span></span><button type="button" class="btn small" data-act="pro-rt-del" data-id="${esc(r.id)}">Remove</button></li>`).join("")}</ul>` : ""}
-      ${mine.length >= 6 ? `<p class="mini" style="margin:0">You have 6 routines. Remove one to add another.</p>` : more ? `<p class="mini" style="margin:0">Your free routine is saved. Studyboard Pro saves up to 6, or remove this one to make a different one.</p>` : `<h3 class="fsec">New Routine</h3>
-      <label class="f"><span class="lh">Name</span><input type="text" name="name" maxlength="24" required placeholder="e.g. Morning Reading"></label>
-      <div class="two"><label class="f"><span class="lh">Focus <span class="hint">min</span></span><input type="number" name="focus" min="1" max="120" value="40"></label>
-      <label class="f"><span class="lh">Short Break <span class="hint">min</span></span><input type="number" name="short" min="1" max="60" value="8"></label></div>
-      <div class="two"><label class="f"><span class="lh">Long Break <span class="hint">min</span></span><input type="number" name="long" min="1" max="90" value="20"></label>
-      <label class="f"><span class="lh">Long Break After <span class="hint">sessions</span></span><input type="number" name="every" min="2" max="8" value="3"></label></div>`}</div>
-      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>${mine.length >= 6 ? "" : more ? `<button type="button" class="btn primary" data-act="pro-rt-more">Get More With Pro</button>` : `<button type="button" class="btn primary" data-submit>Add Routine</button>`}</div></form>`, fd => {
+      ${mine.length ? `<ul class="pro-feats">${mine.map(r => `<li><span class="pf-t"><b>${esc(r.name)}</b><span class="mini">${desc(r)}</span></span><button type="button" class="btn small" data-act="pro-rt-del" data-id="${esc(r.id)}">Remove</button></li>`).join("")}</ul>` : ""}
+      ${mine.length >= 6 ? `<p class="mini" style="margin:0">You have 6 routines. Remove one to add another.</p>` : more ? `<p class="mini" style="margin:0">Your free routine is saved. Studyboard Pro saves up to 6, or remove this one to make a different one.</p>` : `<h3 class="fsec">Save Current Settings as a Routine</h3>
+      <p class="mini" style="margin:0">${esc(desc(now))}${cur ? `. These are the same as ${esc(cur.name)}.` : "."} To change them, use the timer's settings first.</p>
+      <label class="f"><span class="lh">Name</span><input type="text" name="name" maxlength="24" required placeholder="e.g. Morning Reading"></label>`}</div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>${mine.length >= 6 ? "" : more ? `<button type="button" class="btn primary" data-act="pro-rt-more">Get More With Pro</button>` : `<button type="button" class="btn primary" data-submit>Save Routine</button>`}</div></form>`, fd => {
       if (!canAdd()) { proWhy("Studyboard Pro saves up to 6 routines of your own. Your first one is free."); return true; }
       const name = String(fd.get("name") || "").trim().slice(0, 24); if (!name) return false;
-      const r = {id: "r" + uid(), name, focus: int(fd.get("focus"), 1, 120, 40), short: int(fd.get("short"), 1, 60, 8), long: int(fd.get("long"), 1, 90, 20), every: int(fd.get("every"), 2, 8, 3)};
+      const r = Object.assign({id: "r" + uid(), name}, now);
       setS({routines: custom().map(({custom: c, ...x}) => x).concat([r]).slice(0, 6)});
-      toast(`Added ${name}`); apply(r);
+      toast(`Saved ${name}`); apply(r);
       return true;
     });
   }
 
-  /* Focus History */
+  /* Focus History: the one study-time record (SBTIME.study), so its totals match the Weekly Review and Coach. Week is Monday to
+     Sunday; Month the last 30 days; Term by week. The week adds planned against actual study time for each course, each course's
+     tasks a tap away. Sessions are the focus timer's own (the focus log), each opening its task. */
   let FH = {kind: "week"};
   function historyData(kind){
-    const today = todayISO(), log = P.focusLog(), days = (S().focusDays) || {};
-    const r = kind === "week" ? {from: addDays(today, -6), to: today} : kind === "month" ? {from: addDays(today, -29), to: today} : P.termRange();
+    const today = todayISO(), log = P.focusLog(), T = window.SBTIME;
+    const r = kind === "week" ? (T && T.week ? T.week(today) : {from: addDays(today, -6), to: today}) : kind === "month" ? {from: addDays(today, -29), to: today} : P.termRange();
     const inR = d => d >= r.from && d <= r.to, L = log.filter(x => inR(x.d));
     const keyOf = d => { if (kind !== "term") return d; const x = parse(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); };
     const keys = []; for (let d = kind === "term" ? keyOf(r.from) : r.from; d <= r.to; d = addDays(d, kind === "term" ? 7 : 1)) keys.push(d);
     const B = Object.fromEntries(keys.map(k => [k, {}])), C = {};
-    L.forEach(x => { const k = keyOf(x.d); if (!B[k]) return; const c = x.c && state.courses[x.c] ? x.c : "_"; B[k][c] = (B[k][c] || 0) + Number(x.m); C[c] = (C[c] || 0) + Number(x.m); });
-    Object.entries(days).forEach(([d, m]) => { if (!inR(d)) return; const k = keyOf(d); if (!B[k]) return; const logged = L.filter(x => x.d === d).reduce((s, x) => s + Number(x.m), 0), extra = Number(m) - logged; if (extra > 0) { B[k]._ = (B[k]._ || 0) + extra; C._ = (C._ || 0) + extra; } });
+    const st = T && T.study ? T.study(r.from, r.to < today ? r.to : today) : {cells: {}};
+    Object.entries(st.cells || {}).forEach(([dc, m]) => { const [d, c0] = dc.split("|"), k = keyOf(d), c = c0 && state.courses[c0] ? c0 : "_"; if (!B[k] || !(m > 0)) return; B[k][c] = (B[k][c] || 0) + m; C[c] = (C[c] || 0) + m; });
     const total = Object.values(C).reduce((s, v) => s + v, 0);
-    return {kind, r, keys, B, C, total, L, max: Math.max(1, ...keys.map(k => Object.values(B[k]).reduce((s, v) => s + v, 0)))};
+    const plan = kind === "week" && T && T.planned ? T.planned(r.from, r.to) : {};
+    return {kind, r, keys, B, C, total, L, plan, max: Math.max(1, ...keys.map(k => Object.values(B[k]).reduce((s, v) => s + v, 0)))};
+  }
+  // planned against actual, per course, for the week; each course's study tasks this week open from its row
+  function planRows(H){
+    const ids = new Set(Object.keys(H.plan).concat(Object.keys(H.C)).filter(c => c && c !== "_" && state.courses[c]));
+    if (!ids.size) return "";
+    const rows = [...ids].map(c => ({c, plan: H.plan[c] || 0, did: Math.round(H.C[c] || 0)})).sort((a, b) => b.plan - a.plan || b.did - a.did);
+    const max = Math.max(1, ...rows.map(x => Math.max(x.plan, x.did)));
+    const tasksOf = c => tasksArr().filter(t => (t.courseId || "") === c && ((t.type === "Study" && t.due >= H.r.from && t.due <= H.r.to) || (typeof workEntries === "function" && workEntries(t).some(e => e.d >= H.r.from && e.d <= H.r.to)))).slice(0, 4);
+    return `<section class="pro-card"><h3>Planned and Done</h3><ul class="fh-pl">${rows.map(x => { const ts = tasksOf(x.c); return `<li><span class="fh-pn"><i style="background:${esc(colorOf(x.c))}"></i><b>${esc(courseLabel(state.courses[x.c]))}</b><span class="mini">${x.plan ? `${esc(x.did ? mins(x.did) : "None")} of ${esc(mins(x.plan))} planned` : `${esc(mins(x.did))}, none planned`}</span></span>
+      <span class="fh-pb" role="img" aria-label="${esc(`${courseLabel(state.courses[x.c])}: ${mins(x.did)} done${x.plan ? ` of ${mins(x.plan)} planned` : ""}`)}">${x.plan ? `<i class="pl" style="width:${(x.plan / max * 100).toFixed(1)}%"></i>` : ""}<i class="dn" style="width:${(x.did / max * 100).toFixed(1)}%;background:${esc(colorOf(x.c))}"></i></span>
+      ${ts.length ? `<span class="fh-pt">${ts.map(t => `<button type="button" class="link-btn" data-act="edit-task" data-id="${esc(t.id)}">${esc(t.title.length > 40 ? t.title.slice(0, 39) + "…" : t.title)}</button>`).join("")}</span>` : ""}</li>`; }).join("")}</ul></section>`;
   }
   function historyBody(){
-    const H = historyData(FH.kind), col = c => c === "_" ? "var(--muted)" : colorOf(c), name = c => c === "_" ? "Other" : courseLabel(state.courses[c]);
+    const H = historyData(FH.kind), col = c => c === "_" ? "var(--muted)" : colorOf(c), name = c => c === "_" ? "Not tied to a course" : courseLabel(state.courses[c]);
     const lab = k => H.kind === "week" ? parse(k).toLocaleDateString(undefined, {weekday: "narrow"}) : H.kind === "month" ? (parse(k).getDate() % 5 === 1 ? String(parse(k).getDate()) : "") : fmtShort(k).replace(/\s.*/, "") === fmtShort(addDays(k, -7)).replace(/\s.*/, "") ? "" : fmtShort(k).replace(/\s.*/, "");
     const bars = H.keys.map(k => { const parts = Object.entries(H.B[k]).filter(([, v]) => v > 0); const sum = parts.reduce((s, [, v]) => s + v, 0);
       return `<span class="fh-col" title="${esc((H.kind === "term" ? "Week of " : "") + fmtShort(k))}: ${esc(mins(sum))}"><span class="fh-stack">${parts.map(([c, v]) => `<i style="height:${(v / H.max * 100).toFixed(1)}%;background:${esc(col(c))}"></i>`).join("")}</span><span class="fh-x">${esc(lab(k))}</span></span>`; }).join("");
     const legend = Object.entries(H.C).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<span class="fh-lg"><i style="background:${esc(col(c))}"></i>${esc(name(c))} ${esc(mins(v))}</span>`).join("");
     const rt = id => { const r = all().find(x => x.id === id); return r ? r.name : ""; };
-    const sess = H.L.slice().sort((a, b) => (b.d + String(b.h).padStart(2, "0")).localeCompare(a.d + String(a.h).padStart(2, "0"))).slice(0, 12).map(x => { const t = x.t && state.tasks[x.t]; return `<li><i style="background:${esc(col(x.c && state.courses[x.c] ? x.c : "_"))}"></i><span class="fh-st"><b>${esc(t ? t.title : x.c && state.courses[x.c] ? courseLabel(state.courses[x.c]) : "Focus session")}</b><span class="mini">${esc(fmtShort(x.d))}, ${esc(hhmm(new Date(`${x.d}T${String(x.h).padStart(2, "0")}:00`).getTime()))}${rt(x.r) ? " · " + esc(rt(x.r)) : ""}</span></span><b>${esc(mins(x.m))}</b></li>`; }).join("");
+    const sess = H.L.slice().sort((a, b) => (b.d + String(b.h).padStart(2, "0")).localeCompare(a.d + String(a.h).padStart(2, "0"))).slice(0, 12).map(x => { const t = x.t && state.tasks[x.t], lbl = t ? t.title : x.c && state.courses[x.c] ? courseLabel(state.courses[x.c]) : "Focus session";
+      const inner = `<i style="background:${esc(col(x.c && state.courses[x.c] ? x.c : "_"))}"></i><span class="fh-st"><b>${esc(lbl)}</b><span class="mini">${esc(fmtShort(x.d))}, ${esc(hhmm(new Date(`${x.d}T${String(x.h).padStart(2, "0")}:00`).getTime()))}${rt(x.r) ? " · " + esc(rt(x.r)) : ""}</span></span><b>${esc(mins(x.m))}</b>`;
+      return `<li>${t ? `<button type="button" class="fh-row" data-act="edit-task" data-id="${esc(t.id)}" aria-label="${esc(`Open ${t.title}`)}">${inner}</button>` : `<span class="fh-row">${inner}</span>`}</li>`; }).join("");
     const avg = H.L.length ? H.L.reduce((s, x) => s + Number(x.m), 0) / H.L.length : 0;
+    const range = H.kind === "week" ? `${fmtShort(H.r.from)} to ${fmtShort(H.r.to)}` : H.kind === "month" ? "The last 30 days" : "This term, by week";
     return `<div class="segb" role="group" aria-label="Period">${[["week", "Week"], ["month", "Month"], ["term", "Term"]].map(([k, l]) => `<button type="button" data-act="pro-fh-kind" data-id="${k}" aria-pressed="${FH.kind === k}">${l}</button>`).join("")}</div>
-      <section class="pro-card"><div class="fh-tot"><span><b>${esc(mins(H.total))}</b><span class="mini">focused</span></span><span><b>${H.L.length}</b><span class="mini">sessions</span></span><span><b>${esc(avg ? mins(avg) : "—")}</b><span class="mini">average</span></span></div>
-        ${H.total ? `<div class="fh-chart${H.kind === "month" ? " thin" : ""}" role="img" aria-label="${esc(`Focus time by ${H.kind === "term" ? "week" : "day"}: ${mins(H.total)} in all`)}">${bars}</div><div class="fh-legend">${legend}</div>` : `<p class="mini" style="margin:0">No focus time yet in this period. Start the Focus timer on a task and it shows up here.</p>`}</section>
+      <p class="mini fh-range">${esc(range)}</p>
+      <section class="pro-card"><div class="fh-tot"><span><b>${esc(mins(H.total))}</b><span class="mini">studied</span></span><span><b>${H.L.length}</b><span class="mini">focus sessions</span></span><span><b>${esc(avg ? mins(avg) : "None")}</b><span class="mini">average session</span></span></div>
+        ${H.total ? `<div class="fh-chart${H.kind === "month" ? " thin" : ""}" role="img" aria-label="${esc(`Study time by ${H.kind === "term" ? "week" : "day"}: ${mins(H.total)} in all`)}">${bars}</div><div class="fh-legend">${legend}</div>` : `<p class="mini" style="margin:0">No study time yet in this period. Start the Focus timer on a task and it shows up here.</p>`}</section>
+      ${H.kind === "week" ? planRows(H) : ""}
       ${sess ? `<section class="pro-card"><h3>Sessions</h3><ul class="fh-list">${sess}</ul></section>` : ""}`;
   }
-  const FH_WHY = "Focus History is part of Studyboard Pro: every focus session, by day and by course, for the week, the month or the term.";
+  // Opened from the Focus timer, Done (or closing) goes back to the timer
+  let fhBack = false;
+  dlg.addEventListener("close", () => { if (fhBack) setTimeout(() => { if (!fhBack || dlg.open) return; fhBack = false; const pd = $("#pomoDlg"); if (!pd) return; renderPomo(); if (!pd.open) pd.showModal(); }, 0); });
+  const FH_WHY = "Focus History is part of Studyboard Pro: your study time by day and by course, planned against done for the week, and every focus session.";
   function openHistory(){
     // free plan: the student's own history as a peek (the week, or the term when the week is empty); with none yet, the Pro sheet
     const lk = P.locked();
@@ -1019,8 +922,8 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
       if (!(historyData("term").total > 0)) { proWhy(FH_WHY); return; }
       FH.kind = historyData("week").total > 0 ? "week" : "term";
     }
-    const pd = $("#pomoDlg"); if (pd && pd.open) pd.close();
-    if (!(dlg.open && dlg.querySelector(".pro-fh-body"))) openSheet(`<div class="sheet pro-sheet">${head("Focus History")}<div class="sheet-body pro-fh-body"></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
+    const pd = $("#pomoDlg"); if (pd && pd.open) { pd.close(); fhBack = true; }
+    if (!(dlg.open && dlg.querySelector(".pro-fh-body"))) openSheet(`<div class="sheet pro-sheet">${head("Focus History")}<div class="sheet-body pro-fh-body"></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">${fhBack ? "Back to Timer" : "Done"}</button></div></div>`);
     const b = dlg.querySelector(".pro-fh-body"); if (!b) return;
     if (!lk) { b.innerHTML = historyBody(); return; }
     b.innerHTML = P.peek(historyBody(), {say: `Your focus ${FH.kind === "week" ? "this week" : "this term"}, by day and by course, with every session.`, why: FH_WHY, btn: "See My Focus History"});
@@ -1041,7 +944,7 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
     }
     return false;
   });
-  P.addFeature({id: "focus", name: "Focus Routines and History", where: "In the Focus timer. Site blocking in the desktop app.", act: "pro-fh-open", icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'});
+  P.addFeature({id: "focus", name: "Focus History and Site Blocking", where: "In the Focus timer. Site blocking in the desktop app.", act: "pro-fh-open", icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'});
   Object.assign(P, {pomoHtml, openHistory, routines: all, historyData});
 
   const css = document.createElement("style");
@@ -1057,6 +960,11 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 .pr-chips .rt-chip.on{background:var(--btn-bg,var(--accent));border-color:transparent;color:var(--accent-ink,#fff)}
 .pr-chips .rt-chip.on span{color:inherit;opacity:.8}
 .pr-chips .rt-chip.pr-new{border-style:dashed}
+.pr-chips .pr-plus{font-size:1.3rem;line-height:1;font-weight:600}
+/* every width: the routines wrap onto a second row rather than squeezing or scrolling out of sight; "+" stays small */
+.pr-chips.segb{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(6.4rem,1fr));border-radius:16px}
+.pr-chips.segb > .rt-chip{border-radius:12px!important}
+.pr-chips.segb > .rt-chip.pr-new{align-content:center}
 .pr-chips .rt-chip .pro-badge{color:#fff;font-size:.62rem;opacity:1}
 .pr-chips .rt-chip::before{display:none}
 /* phones: the routines look like the Focus / Short Break / Long Break switch above them, the chosen one on a white pill
@@ -1073,6 +981,19 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 .pr-block{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 12px}
 .pr-bt{display:grid;gap:2px;flex:1;min-width:0}
 .pr-bt b{display:flex;align-items:center;gap:6px;font-size:.92rem}
+.fh-range{margin:-2px 0 0}
+.fh-pl{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.fh-pl li{display:grid;gap:5px}
+.fh-pn{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.fh-pn i{width:9px;height:9px;border-radius:50%;flex:none;align-self:center}
+.fh-pb{position:relative;display:block;height:10px;border-radius:5px;background:var(--soft);overflow:hidden}
+.fh-pb i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.fh-pb i.pl{background:color-mix(in srgb,var(--muted) 30%,transparent)}
+.fh-pt{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:.85rem}
+.fh-row{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left}
+button.fh-row{cursor:pointer}
+button.fh-row:hover .fh-st b{text-decoration:underline}
+.fh-row>i{width:9px;height:9px;border-radius:50%;flex:none}
 .fh-tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .fh-tot>span{display:grid}
 .fh-tot b{font:600 1.35rem var(--display)}
@@ -1086,7 +1007,7 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 .fh-lg{display:flex;align-items:center;gap:5px;font-size:.8rem;color:var(--muted)}
 .fh-lg i{width:9px;height:9px;border-radius:50%}
 .fh-list{list-style:none;margin:0;padding:0}
-.fh-list li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.fh-list li{display:block;padding:2px 0;border-top:1px solid var(--line)}
 .fh-list li:first-child{border-top:0}
 .fh-list li>i{width:9px;height:9px;border-radius:50%;flex:none}
 .fh-st{display:grid;flex:1;min-width:0}

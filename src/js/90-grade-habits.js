@@ -107,10 +107,13 @@
     return null;
   }
   function habitsHtml(all){
-    const H = habitsOf(all); if (H.marks.length < 4) return "";
+    // Coach's time-against-grade finding (99-coach.js), with the same buttons as in the Weekly Review
+    let coach = ""; try { coach = window.SBCOACH && SBCOACH.patternRow ? SBCOACH.patternRow() || "" : ""; } catch (e) { coach = ""; }
+    const H = habitsOf(all);
+    if (H.marks.length < 4) return coach ? `<section class="gi-card gi-hab" aria-labelledby="giHabH"><h3 id="giHabH">${esc(tr("hb.title", "Your Patterns"))}</h3><ul class="gi-hab-list">${coach}</ul></section>` : "";
     const items = H.list.map(h => Object.assign({h}, habitText(h, all))).filter(x => x.say).slice(0, 3);
     const bar = ([label, v, n], i) => `<div class="gi-hab-bar${i ? " b" : ""}"><span>${esc(label)}</span><span aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, v))}%"></i></span><b>${esc(P(v))}</b></div>`;
-    const body = items.length ? `<ul class="gi-hab-list">${items.map(x => `<li><b>${esc(x.title)}</b><span>${esc(x.say)}</span>${x.bars ? `<div class="gi-hab-bars" role="img" aria-label="${esc(x.bars.map(b => `${b[0]}: ${P(b[1])} over ${b[2]}`).join(", "))}">${x.bars.map(bar).join("")}</div>` : ""}${x.act ? `<button type="button" class="btn small gi-hab-do" data-act="${esc(x.act.act)}" data-id="${esc(x.act.id)}" data-v="${esc(x.act.v)}">${esc(x.act.label)}</button>` : ""}</li>`).join("")}</ul>`
+    const body = items.length || coach ? `<ul class="gi-hab-list">${coach}${items.map(x => `<li><b>${esc(x.title)}</b><span>${esc(x.say)}</span>${x.bars ? `<div class="gi-hab-bars" role="img" aria-label="${esc(x.bars.map(b => `${b[0]}: ${P(b[1])} over ${b[2]}`).join(", "))}">${x.bars.map(bar).join("")}</div>` : ""}${x.act ? `<button type="button" class="btn small gi-hab-do" data-act="${esc(x.act.act)}" data-id="${esc(x.act.id)}" data-v="${esc(x.act.v)}">${esc(x.act.label)}</button>` : ""}</li>`).join("")}</ul>`
       : `<p class="gi-hab-empty">${esc(tr("hb.empty", "No clear patterns yet. They show up once there are at least {n} marks on each side of a comparison (like work started early and work started late), with a gap of {g} points or more.", {n: G().MIN_N, g: G().MIN_GAP}))}</p>`;
     return `<section class="gi-card gi-hab" aria-labelledby="giHabH"><h3 id="giHabH">${esc(tr("hb.title", "Your Patterns"))}</h3><p class="gi-sub">${esc(trn("hb.sub", H.marks.length, "From {n} mark, with the focus time, start dates and hand-in times Studyboard already keeps. These show what went with your better marks, not what caused them.|From {n} marks, with the focus time, start dates and hand-in times Studyboard already keeps. These show what went with your better marks, not what caused them."))}</p>${body}</section>`;
   }

@@ -1,6 +1,7 @@
 /* ===== module: 99-heatmap.js ===== */
 /* Study Heatmap (free): a year of days, coloured in 5 steps by how much the student studied each day, with the current and longest
-   run of study days and the total this term. Shown in Insights (next to the Focus Garden) and, for one course, on its course page.
+   run of study days and the total this term. For one course, on its course page. The year card (insightsHtml) sat in Insights,
+   which is retired (Coach lives in the Weekly Review); it has no screen of its own now.
    Built only from history already kept on this device; nothing new is tracked:
    - focus minutes: SBSTATS (state.settings.focusDays, timer, rooms and logged time), Insights' focus log (state.settings.focusLog,
      which knows the course) and each task's time log (workLog, or its "Focus session: 25m" / "Logged time: 25m" history lines).

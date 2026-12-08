@@ -19,7 +19,7 @@ function pomoLoad(){
 }
 let pomo = pomoLoad(), pomoTimer = null;
 // The course this focus time counts for: the task's course, or the course picked with No particular task (studying for the
-// course in general). Focus events carry it, so Insights' focus log and the Study Days heatmap count the time for that course
+// course in general). Focus events carry it, so the focus log (Coach, Focus History) and the Study Days heatmap count the time for that course
 function pomoCourse(){
   const t = pomo.taskId && state.tasks[pomo.taskId];
   if (t) return t.courseId || "";
