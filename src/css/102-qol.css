@@ -310,3 +310,9 @@ form.sheet .fs-url > .btn{flex:none;min-height:44px;gap:6px;display:inline-flex;
 /* a segmented choice whose label has parts (Make a Quiz: "Front → Back") keeps them on one line */
 .seg label > span > span:not(.sr){display:inline-block!important;min-height:0!important;line-height:1.2;padding:0!important;border-radius:0;font-size:inherit;font-weight:inherit;background:none;box-shadow:none}
 .seg label > span:has(> span[aria-hidden]){display:flex;flex-direction:row;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+/* School sites sheet: High School Sites is one row, name with its platforms under it and the arrow on the right
+   (the arrow wrapped alone onto a second line on phones) */
+.bs-hs > summary{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;row-gap:1px;align-items:center}
+.bs-hs > summary > b{grid-column:1}
+.bs-hs > summary > .mini{grid-column:1;grid-row:2}
+.bs-hs > summary::after{grid-column:2;grid-row:1 / span 2;margin:0 4px 0 0}
