@@ -613,3 +613,13 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .c2-head .g2-meta.c2-meta > span{white-space:nowrap;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--ink-2,var(--ink));font-size:.82rem;font-weight:600;line-height:1.35}
 /* titles that wrap split evenly ("Anatomy & / Physiology I"), never leaving one short word alone on the last line */
 .g2-txt h2,.gp-who .gp-name,.cc-name,.course-card h3,.grp-card h3,.sheet-head h2,.view-head h2,.c2-box h3,.dk-title,.tc-title{text-wrap:balance}
+/* group Sessions and Meetings: Find a Time is one row you tap, not a card titled "Find a Time" with a "Find a Time" button */
+#grpDetail .grp-sec.gx-find{padding:0;overflow:hidden}
+#grpDetail .gx-find-row{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;min-height:64px;border:0;background:none;color:var(--ink);text-align:start;font:inherit;cursor:pointer}
+#grpDetail .gx-find-row:hover{background:color-mix(in srgb,var(--c,var(--accent)) 6%,transparent)}
+#grpDetail .gx-find-ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--c,var(--accent)) 14%,var(--surface));color:var(--c,var(--accent))}
+#grpDetail .gx-find-ic svg{width:20px;height:20px}
+#grpDetail .gx-find-t{flex:1;min-width:0;display:grid;gap:2px}
+#grpDetail .gx-find-t b{font-family:var(--display);font-size:1.02rem}
+#grpDetail .gx-find-t .mini{color:var(--muted);font-size:.84rem;line-height:1.4}
+#grpDetail .gx-find-go{flex:none;color:var(--muted)}
