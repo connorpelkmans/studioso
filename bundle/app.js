@@ -102094,7 +102094,7 @@ function openStreak(){
   if (dlg.open) dlg.close();
   SG = true;
   openSheet(`<div class="sheet fgs-sheet">${head(tr("streak.title", "Study Streak"))}<div class="sheet-body fgs-body"></div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">${esc(tr("review.close", "Close"))}</button></div></div>`);
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${esc(tr("review.close", "Close"))}</button></div></div>`);
   drawStreak();
 }
 dlg.addEventListener("close", () => { SG = false; });
