@@ -721,3 +721,9 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .sch-tile > span{font-size:.8rem;color:var(--muted)}
 .sch-ntc-body .sch-tip{margin:10px 0 0}
 .sch-ntc-body .sch-tiles + .sch-tip + .sch-ntc{margin-top:12px}
+/* Settings rows with both an action and a switch (Wrap Up Today, Weekly Review): the switch sits at the right like
+   every other switch, and the action goes under the description */
+.us-pane .cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child){display:grid!important;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:8px;align-items:center}
+.us-pane .cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > span:first-child{grid-column:1;grid-row:1;min-width:0!important}
+.us-pane .cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > .anim-tog{grid-column:2;grid-row:1;margin:0}
+.us-pane .cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > .btn.small{grid-column:1;grid-row:2;justify-self:start;margin:0}
