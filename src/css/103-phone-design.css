@@ -759,3 +759,6 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .ra-menu .btn{white-space:nowrap}
 /* This Week in Grades: a mark's name wraps to a second line instead of being cut off ("Research Essay: Out…") */
 .gi-dg-t b{white-space:normal;text-wrap:pretty;overflow:visible;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* Insights: This Week / This Term spans the sheet, the two halves equal, like the other two-way choices in sheets */
+.segb.pro-ins-seg{display:flex;width:100%;box-sizing:border-box}
+.segb.pro-ins-seg > button{flex:1 1 0;min-width:0}
