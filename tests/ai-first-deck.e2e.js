@@ -31,7 +31,7 @@ function fakeChrome(){
     await ctx.addInitScript(([fake, pre]) => { window.__SB_TEST = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true; window.__SB_FIRST_TEST = true; (0, eval)(`(${fake})`)();
       localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
       if (!localStorage.getItem("coursework:v2")) localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, tasks: [], files: [], notes: [], events: [], decks: [], settings: {}, courses: [{id: "c1", name: "Biology", code: "BIO 110", color: "#3B6FE0"}]}));
-      Object.entries(pre || {}).forEach(([k, v]) => localStorage.setItem(k, v)); }, [fakeChrome.toString(), pre]);
+      Object.entries(pre || {}).forEach(([k, v]) => { if (k === "__adult") window.__SB_ADULT = true; else localStorage.setItem(k, v); }); }, [fakeChrome.toString(), pre]);
     const p = await ctx.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message));
     await p.goto(`http://127.0.0.1:${port}/index.html`); await p.waitForFunction(() => window.__sbSync && window.__sbDevAI, null, {timeout: 20000}); await p.waitForTimeout(300);
     return {ctx, p, hits};
@@ -86,8 +86,8 @@ function fakeChrome(){
   // 5. With a key of their own, or after 3 tries, it's never used
   { const R = await open(() => CLOUD, {"sb-first-tries": "3"}); await sheet(R.p); await make(R.p);
     ok(R.hits.length === 0, "after 3 tries it isn't offered again"); await R.ctx.close(); }
-  { const R = await open(() => CLOUD, {"studyboard:aiKeys": JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"}), "studyboard:aiConsent": JSON.stringify({gemini: {v: 1, at: 1}})});
-    await sheet(R.p); ok(!/cloud AI/.test(await R.p.evaluate(() => document.querySelector("dialog[open]").innerText)), "a student with their own key never sees it"); await R.ctx.close(); }
+  { const R = await open(() => CLOUD, {"__adult": "1", "studyboard:aiKeys": JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"}), "studyboard:aiConsent": JSON.stringify({gemini: {v: 1, at: 1}})});
+    await sheet(R.p); ok(!/cloud AI/.test(await R.p.evaluate(() => document.querySelector("dialog[open]").innerText)), "a student with their own key (an allowed account) never sees it"); await R.ctx.close(); }
 
   await b.close(); server.close();
   console.log(`\n${n - fails}/${n} passed`); process.exit(fails ? 1 : 0);

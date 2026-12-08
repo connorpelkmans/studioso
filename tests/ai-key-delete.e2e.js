@@ -20,7 +20,7 @@ const KEY = "AIzaTESTTESTTESTTESTTESTTEST12345";
   try {
     const ctx = await browser.newContext({viewport: {width: 1100, height: 900}, serviceWorkers: "block"});
     await ctx.addInitScript(k => {
-      window.__SB_TEST = true;
+      window.__SB_TEST = true; window.__SB_ADULT = true;   // an allowed adult: keys of their own need Studyboard's go-ahead
       if (localStorage.getItem("coursework:v2")) return;
       localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, tasks: [], files: [], notes: [], settings: {capacity: 15, ai: {provider: "gemini", model: "auto"}}, courses: [], decks: []}));
       localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");

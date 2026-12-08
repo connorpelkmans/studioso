@@ -416,9 +416,9 @@ function aiHeldKeys(){
    or Studyboard AI Pro; a Gemini key that reaches them (saved before, another device, the key sync) is ignored. Signed out: none. */
 function aiGemAllowed(){
   try {
-    // (tests only: a test page's "adult" stands for an allowed account, as in the tests written before this rule)
-    if (window.__SB_TEST && window.__SB_ADULT) return true;
-    return aiOwnPaidOk();
+    if (typeof sbUser !== "undefined" && sbUser && !sbUser.is_anonymous) return aiOwnPaidOk();
+    // (tests only: a signed-out test page's "adult" stands for an allowed account, as in the tests written before this rule)
+    return !!(window.__SB_TEST && window.__SB_ADULT);
   } catch (e) { return false; }
 }
 // Paid keys saved on this device that this account may not use
