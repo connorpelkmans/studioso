@@ -10232,6 +10232,10 @@ form.sheet details.rm-more > summary.rm-sum::after{margin-left:auto}
 
 /* Computer: a page whose tab bar holds a single tab already says its name in the title above it, so the lone tab is hidden */
 @media (min-width:640px){#view > .pg-head + .pview-tabs:not(.ph-solo):has(> [role=tab]:only-child){display:none}}
+@media (max-width:600px){
+  /* the plan's chips in an even two-column grid: same width each, label left, count right */
+  .plan .plan-foot .pf-link.pf-link.pt-tab{flex:0 0 calc(50% - 4px);box-sizing:border-box;justify-content:space-between;min-height:42px;min-width:0}
+}
 /* ===== module: 103-phone-design.css ===== */
 /* Done bar and the compact time prompt */
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
