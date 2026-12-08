@@ -28564,6 +28564,11 @@ function moveDateSheet(id){
   try { const o = schOccurrences(tmr, addDays(today, 28)).filter(o => o.type === "meet" && o.id === t.courseId && !o.skipped && o.m.kind !== "Office Hours").sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0)[0]; next = o ? o.date : ""; } catch (e) {}
   const day = d => parse(d).toLocaleDateString(undefined, {weekday: "long", month: "short", day: "numeric"});
   const opt = (d, label) => `<button type="button" data-md="${d}"><span class="fm-t"><b>${label}</b><span class="sub">${esc(day(d))}</span></span></button>`;
+  // the quick picks: tomorrow, the next class, the coming weekend and next Monday, each date once and in order
+  const dow = parse(today).getDay(), sat = addDays(today, ((6 - dow + 7) % 7) || 7), mon = addDays(today, ((8 - dow) % 7) || 7);
+  const quick = [];
+  [[tmr, next === tmr ? "Tomorrow (next class)" : "Tomorrow"], [next, "Next Class"], [sat, dow === 6 || dow === 0 ? "Next Weekend" : "This Weekend"], [mon, "Next Week"]].forEach(([d, l]) => { if (d && !quick.some(q => q[0] === d)) quick.push([d, l]); });
+  quick.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
   const move = d => {
     const x = state.tasks[id]; if (!isDate(d) || !x) return;
     const n = clone(x); n.due = d; if (n.start && n.start > d) n.start = d;
@@ -28571,7 +28576,7 @@ function moveDateSheet(id){
     applyChanges([{kind: "task", id, after: n}], `${t.due ? "Moved" : "Dated"} ${t.title} to ${fmtShort(d)}`);
   };
   openSheet(`<form class="sheet md-sheet">${head((t.due ? "Move " : "Add a Date: ") + t.title)}<div class="sheet-body">
-      <div class="menu-list md-list">${opt(tmr, next === tmr ? "Tomorrow (next class)" : "Tomorrow")}${next && next !== tmr ? opt(next, "Next Class") : ""}</div>
+      <div class="menu-list md-list">${quick.map(([d, l]) => opt(d, l)).join("")}</div>
       <label class="f"><span class="lh">Or Pick a Date</span><input type="date" name="due" min="${today}"></label></div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Move</button></div></form>`, fd => {
     const d = String(fd.get("due") || "");
