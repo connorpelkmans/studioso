@@ -197,11 +197,11 @@ css.textContent = `
 .mk-ex-note{margin:0;color:var(--muted)}
 .mk-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .mk-kind{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;font-weight:600;font-size:.92rem;line-height:1.2;min-width:0}
-.mk-kind span{min-width:0;overflow-wrap:anywhere}
+.mk-kind span{min-width:0;overflow-wrap:normal;hyphens:none}
 .mk-kind input{width:18px;height:18px;margin:0;flex:none}
 .mk-kind.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 .mk-kind[hidden]{display:none}
-@media (max-width:480px){.mk-kind{padding:8px;gap:6px;font-size:.86rem}}
+@media (max-width:480px){.mk-kinds{grid-template-columns:1fr;gap:6px}.mk-kind{min-height:44px;padding:8px 12px}}
 .mk-cust{border:1px solid var(--line);border-radius:12px;padding:0 12px}
 .mk-cust > summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:700 .95rem var(--display)}
 .mk-cust > summary .mini{font-weight:400;color:var(--muted)}
@@ -209,6 +209,10 @@ css.textContent = `
 .mk-cust .ai-make{margin:0}
 .mk-cust .ai-make > .lh{font-weight:600;min-width:0}
 @media (max-width:600px){.ai-sheet .mk-cust .ai-make{grid-template-columns:minmax(0,1fr)}.ai-sheet .mk-cust .ai-make > .seg{justify-self:start;max-width:100%;overflow-x:auto}}
+.mk-pane-badge{display:none;margin:0 0 6px}
+/* while the finished bar offers Approve All and Review for the new drafts, the deck page does not repeat them in its drafts banner */
+body:has(.ai-live-bar .mk-approve-row) .lc-drafts{display:none}
+@media (max-width:600px){.mk-tab .cl-free,.mk-tab .pro-badge{display:none}.mk-pane-badge{display:block}}
 .mk-cust .ai-make[hidden],.mk-cust .ai-fmts-f[hidden]{display:none}
 .mk-approve-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
 .mk-course{margin:0 0 12px}

@@ -183,7 +183,7 @@ const LINKCARDS = (() => {
     const v = inp.value.trim(), L = LINKCARDS.parse(v), prov = aiCfg().provider;
     const yt = !!v && L.ok && L.kind === "youtube", way = document.getElementById("aiYtWay"), box = document.getElementById("aiYtTrBox");
     const phone = typeof phoneLike === "function" && phoneLike();
-    if (way) way.hidden = !yt; if (box) box.hidden = !yt;
+    if (way) way.hidden = !yt || phone; if (box) box.hidden = !yt;
     h.classList.remove("cl-warn");
     if (yt) {
       const who = prov === "studyboard" ? "Studyboard AI Pro" : aiWho("Your AI");

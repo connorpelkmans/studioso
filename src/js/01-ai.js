@@ -2070,7 +2070,7 @@ function aiStudySheet(deckId, mode, ctx){
       </div></div>
       <div class="mk-pane" id="mkPane-paste" role="tabpanel" aria-labelledby="mkTab-paste" data-mk-pane="paste" hidden>
         <label class="f" id="aiPasteD"><span class="lh">Notes or Text</span><textarea id="aiPaste" style="min-height:130px" placeholder="Paste lecture notes, a study guide or a chapter summary…" data-noenter></textarea></label></div>
-      ${linkOn ? `<div class="mk-pane" id="mkPane-link" role="tabpanel" aria-labelledby="mkTab-link" data-mk-pane="link" hidden>${SBLINKCARDS.html()}</div>` : ""}
+      ${linkOn ? `<div class="mk-pane" id="mkPane-link" role="tabpanel" aria-labelledby="mkTab-link" data-mk-pane="link" hidden>${(b => b ? `<p class="mk-pane-badge">${b}</p>` : "")(SBLINKCARDS.badge ? SBLINKCARDS.badge() : "")}${SBLINKCARDS.html()}</div>` : ""}
       <div class="mk-pane" id="mkPane-photo" role="tabpanel" aria-labelledby="mkTab-photo" data-mk-pane="photo" hidden>
         <div class="drop"><p style="margin:0 0 10px"><strong>Photos of your notes, slides or the board.</strong><br><span class="mini">Each photo is read like a page, handwriting too. Take one now or pick from your photos.</span></p>
         <div class="row-actions" style="justify-content:center"><button type="button" class="btn" id="mkPhotoPick">Take or Choose Photos</button></div>
@@ -2610,13 +2610,13 @@ document.addEventListener("keydown", e => {
 function deckAiBar(d){
   const w = weakSpots([d.id]), nq = (d.aiQuizzes || []).filter(q => q && q.questions && q.questions.length).length;
   if (inPreview() && !w.n && !nq) return "";
-  const btns = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Create with ${esc(aiWho("AI"))}</button>`}</span>`;
+  const btns = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button>`}</span>`;
   return `<section class="aiq-sec"><div class="ai-callout">${AI_ICON}<span>${inPreview() ? "" : `Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards for this deck.`}${nq ? ` ${nq === 1 ? "Its quiz is" : `Its ${nq} quizzes are`} in <button class="link-btn" data-act="rv-view" data-id="quizzes">Quizzes</button>.` : ""}</span>${btns}</div></section>`;
 }
 function aiQuizzesHtml(d){
   const list = d.aiQuizzes || [];
   const w = weakSpots([d.id]);
-  const btn = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${d.cards.length >= 3 && !inPreview() ? `<button class="btn small ai-btn" data-act="fc-case" data-id="${esc(d.id)}">${AI_ICON} Case Study from Cards</button>` : ""}<button class="btn small ai-btn" data-act="fc-ai" data-id="${esc(d.id)}">${AI_ICON} Create with ${esc(aiWho("AI"))}</button></span>`;
+  const btn = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${d.cards.length >= 3 && !inPreview() ? `<button class="btn small ai-btn" data-act="fc-case" data-id="${esc(d.id)}">${AI_ICON} Case Study from Cards</button>` : ""}<button class="btn small ai-btn" data-act="fc-ai" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button></span>`;
   if (!list.length) return `<div class="ai-callout">${AI_ICON}<span>Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards and practice questions in the style you want, like an AP exam or your professor's midterm, with rationales.</span>${btn}</div>`;
   return `<h3 class="fsec">${AI_ICON}Practice Quizzes<span class="n">${list.length}</span><span class="spacer"></span>${btn}</h3>
     <ul class="aiq-list">${list.slice().reverse().map(qz => { const last = (qz.results || [])[qz.results.length - 1];

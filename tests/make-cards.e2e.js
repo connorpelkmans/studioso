@@ -49,6 +49,8 @@ const NOTES = "Waves carry energy, not matter. Wavelength is the distance betwee
     ok((await F.deck(page, "d1")).cards.slice(12).every(c => c.draft), "Undo puts them back as drafts");
     // the deck page and the course page
     await page.evaluate(() => { const T = window.__sbProStudy; T.ui.tab = "flashcards"; T.ui.deckId = "d1"; T.render(); });
+    ok(await page.locator(".ai-live-bar .mk-approve-row").isVisible() && !(await page.locator(".lc-drafts").first().isVisible()), "while the finished bar offers Approve All, the deck page doesn't repeat it");
+    await page.click(".ai-live-bar [data-live-ok]"); await page.waitForTimeout(200);
     await page.waitForSelector('.lc-drafts [data-act="mk-approve"]');
     ok(/4 draft/.test(await page.textContent(".lc-drafts")), "the deck page says how many drafts there are, with Approve All");
     await page.evaluate(() => { const T = window.__sbProStudy; T.ui.tab = "courses"; T.ui.courseId = "c1"; T.render(); });

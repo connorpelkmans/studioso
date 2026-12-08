@@ -47,7 +47,7 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
   const browser = await chromium.launch({executablePath});
   const mkPage = async o => {
     o = o || {};
-    const ctx = await browser.newContext({viewport: o.phone ? {width: 390, height: 844} : {width: 1280, height: 900}, serviceWorkers: "block"});
+    const ctx = await browser.newContext(Object.assign({viewport: o.phone ? {width: 390, height: 844} : {width: 1280, height: 900}, serviceWorkers: "block"}, o.touch ? {hasTouch: true, isMobile: true, deviceScaleFactor: o.dsf || 1} : {}));
     ctx.gem = []; ctx.claude = [];
     await ctx.route(/generativelanguage\.googleapis\.com/, route => {
       const body = route.request().postData() || ""; ctx.gem.push(body);
@@ -245,6 +245,13 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     f = await fits(pp); ok(f.dlg <= 1 && f.page <= 0, "at 390px the sheet with a link and an error fits: " + JSON.stringify(f));
     ok(pp.errs.length === 0, "no console errors (phone): " + pp.errs.join(" | "));
     await pp.context().close();
+
+    /* A real phone (touch) with a YouTube link: says once, plainly, that the transcript is copied on a computer; no computer steps */
+    const pt = await mkPage({phone: true, touch: true});
+    await openCreate(pt, "fc-ai-cards"); await useLink(pt, "https://www.youtube.com/watch?v=aBcDeFgHiJk"); await pt.waitForTimeout(200);
+    const ph = await pt.textContent("#aiLinkHint");
+    ok(/has to be copied on a computer/.test(ph) && /paste an article's link instead/.test(ph) && await pt.$eval("#aiYtWay", e => e.hidden), "on a phone, a YouTube link says the transcript has to be copied on a computer, without the computer steps");
+    await pt.context().close();
 
     /* A YouTube video shared to Studyboard opens Make Flashcards with AI with its link in; its pasted transcript is tidied */
     const ps = await mkPage({phone: true});
