@@ -545,7 +545,7 @@ var SBPRO = null;
     pdftools: "Page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks, a password, comparing versions and converting files. In Files and under the Reader's More.",
     lecture: "Record a class, or add photos of the board or slides. You get a summary, study notes and draft cards that count toward your next exam.",
     writing: "Sources, citations in 10,000+ styles, quotes from your highlights, an outline, and a citation check that fixes what it can, right in your Google Doc or Word file.",
-    cmap: "Concept maps are free for everyone. Pro adds every theme and subject style, pictures, videos, any colour, PDF and lecture links, Scan a Drawing and Colour by Knowledge.",
+    cmap: "Concept maps are free for everyone. Pro adds every theme and subject style, pictures, videos, any colour, PDF and lecture links, Scan a Drawing, and matching your cards to ideas. Colour by Knowledge is free.",
     autopilot: "Runs the first time you open Studyboard each day: missed study sessions move into your free time, and a bigger plan is asked about first. Due dates never move.",
     rubric: "Feedback on your draft against the rubric before you submit.",
     insights: "Where your time goes, how each course is trending, and what's worth a closer look.",
@@ -557,7 +557,8 @@ var SBPRO = null;
     teachback: "Explain a topic in your own words and AI checks it against your notes.",
     smartremind: "Tight on Time: Today's Plan and a nudge say so when a task needs more time than you have free, with Plan Time.",
     "cards-link": "Turn a YouTube video or web page into flashcards and a summary note.",
-    examsheet: "Every formula, definition and diagram for an exam on one printable sheet.",
+    mock: "For each exam: a timed paper from your own notes, in your past exams' style, booked into your Prep Plan and marked by topic. What it finds goes straight into your plan.",
+    lastlook: "For each exam: the things most likely to cost you marks, from the cards you miss and the questions you got wrong, to go through on the day or print.",
     present: "Record your practice talks, see your stats, get coaching, and use your phone as a remote. Timing, plans and group practice stay free."
   };
   // The few that matter most stay in the Free and Pro table; the rest are under Show All
@@ -2153,8 +2154,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const P = SBPRO;
   const proWhy = why => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); };
   const S = () => state.settings || {};
-  const KINDS = [["week", "Week Agenda", "Classes, tasks, space for notes"], ["term", "Term Calendar", "Every deadline and exam"], ["grades", "Progress Report", "Each course, with what you need"], ["prep", "Exam Prep Plan", "Day by day, with topics"], ["sheet", "Formula and Diagram Sheet", "An exam's formulas, terms and diagrams"]];
-  // the Formula and Diagram Sheet is on hold: its layout shows only while its module is switched on
+  const KINDS = [["week", "Week Agenda", "Classes, tasks, space for notes"], ["term", "Term Calendar", "Every deadline and exam"], ["grades", "Progress Report", "Each course, with what you need"], ["prep", "Exam Prep Plan", "Day by day, with topics"], ["sheet", "Last Look", "What could cost you marks on an exam"]];
+  // Last Look (99-exam-sheet.js): its layout shows only while its module is there
   const kinds = () => KINDS.filter(k => k[0] !== "sheet" || window.SBEXAMSHEET);
   let PR = null;
   const monday = d => { const x = parse(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); };
@@ -2318,7 +2319,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   // The Print button where each printout lives (Schedule, Due Dates, Grades, a Prep Plan). Free users see it too, with what's left.
   const PRINT_ICON = '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>';
-  const TIPS = {week: "Print this week's agenda, or save it as a PDF", term: "Print the term calendar, or save it as a PDF", grades: "Print a progress report, or save it as a PDF", prep: "Print this prep plan, or save it as a PDF"};
+  const TIPS = {week: "Print this week's agenda, or save it as a PDF", term: "Print the term calendar, or save it as a PDF", grades: "Print a progress report, or save it as a PDF", prep: "Print this prep plan, or save it as a PDF", sheet: "Print this Last Look, or save it as a PDF"};
   function printBtn(kind, exam){
     if (inPreview()) return "";
     const left = P.locked() ? printLeft() : Infinity;
