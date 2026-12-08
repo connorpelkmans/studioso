@@ -11076,6 +11076,11 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .segb.pro-ins-seg > button{flex:1 1 0;min-width:0}
 /* Files, signed out: the note about uploads ends in a Sign In link you can tap */
 #fmeter .fm-signin{font:inherit;font-weight:700;color:var(--accent);padding:0 2px;min-height:0;text-decoration:underline;text-underline-offset:3px}
+/* Photo to Note, before the first photo: an icon, a title and what to do, like Scan to PDF */
+.pnote-empty{gap:4px;padding:14px;text-wrap:pretty}
+.pnote-empty > b{color:var(--ink);font-size:1rem}
+.pnote-ic{display:grid;place-items:center;width:46px;height:46px;margin-bottom:6px;border-radius:14px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent)}
+.pnote-ic svg{width:24px;height:24px}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
