@@ -106,7 +106,11 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       await page.waitForTimeout(600);
       // a test run is seconds long: under a quarter of the real target it wouldn't count (and the free run would be given back)
       await page.evaluate(() => { const s = window.SBPRESENT.px.stage(); if (s) s.tgt = 1000; });
-      await page.click('#prStage [data-act="pr-end"]'); await page.waitForSelector(".pr-rrow", {timeout: 15000}); await page.waitForTimeout(400);
+      await page.click('#prStage [data-act="pr-end"]');
+      // a talk with no due date: its first counted run asks for the date before it can be the free one
+      await page.waitForSelector(".pr-rrow, #prDueDlg[open]", {timeout: 15000});
+      if (await page.locator("#prDueDlg[open]").count()) { await page.fill("#prDueIn", await page.evaluate(() => { const d = new Date(Date.now() + 9 * 864e5); return d.toISOString().slice(0, 10); })); await page.click("#prDueYes"); }
+      await page.waitForSelector(".pr-rrow", {timeout: 15000}); await page.waitForTimeout(400);
       // the Studyboard Credits note for the run (98-0study-credits.js) sits on top: out of the way
       await page.waitForTimeout(1200); await page.evaluate(() => document.querySelectorAll(".scr-rw").forEach(x => { try { x.hidePopover(); } catch (e) {} x.remove(); }));
     };
@@ -123,7 +127,7 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       const pid = await page.evaluate(() => window.SBPRESENT.list()[0].id);
       ok(await runs(page, "present") === 1, "the first counted run claims this term's free presentation (kind present, counted once)");
       const cl = await page.evaluate(() => window.SBPRESENT.free.claims());
-      ok(cl.length === 1 && cl[0].presentationId === pid && cl[0].taskId === "" && /^t:/.test(cl[0].term) && cl[0].claimedAt > 0 && cl[0].dueAtClaim === "" && Array.isArray(cl[0].swaps), "the claim: {term, taskId, presentationId, claimedAt, dueAtClaim}: " + JSON.stringify(cl));
+      ok(cl.length === 1 && cl[0].presentationId === pid && cl[0].taskId === "" && /^t:/.test(cl[0].term) && cl[0].claimedAt > 0 && /^\d{4}-\d{2}-\d{2}$/.test(cl[0].dueAtClaim) && Array.isArray(cl[0].swaps), "the claim: {term, taskId, presentationId, claimedAt, dueAtClaim}: " + JSON.stringify(cl));
       const r1 = await page.evaluate(() => window.SBPRESENT.list()[0].runs[0]);
       ok(r1 && r1.free === true && (r1.tr || []).length > 0, "the run is marked free, with its transcript");
       ok(await page.locator(".pr-rv-peek").count() === 0 && /wpm|—/.test(await page.textContent(".pr-stats")) && /Filler words/.test(await page.textContent(".pr-stats")), "its pace and filler words show");
@@ -192,7 +196,7 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       await newDeck(page);
       await page.evaluate(() => document.querySelector("#prStage [data-act=pr-close], #prStage .pr-ready-x").click()); await page.waitForTimeout(200);
       const pid = await page.evaluate(() => window.SBPRESENT.list()[0].id);
-      ok(await runs(page, "present") === 0 && await page.evaluate(id => window.SBPRESENT.free.canClaim(id), pid), "set up but never run: nothing counted, it can still be the free one");
+      ok(await runs(page, "present") === 0 && await page.evaluate(id => window.SBPRESENT.free.open(id), pid), "set up but never run: nothing counted, it can still be the free one (its due date is asked for when it claims)");
       await page.ctx.close();
     }
     {
