@@ -77,10 +77,22 @@ ok(dates(mk(14))[0] === T0 && dates(mk(14)).length >= 6, "14 days starts today")
   const r = mk(10), last = E.add(T0, 9), L = r.sessions.filter(x => x.date === last);
   ok(L.length === 1 && L[0].kind === "light" && L[0].min <= 30, "the day before is one light review of at most 30 min");
   ok(/no new material/i.test(L[0].text) && /sleep/i.test(L[0].text), "light review says no new material and sleep");
-  const p = r.sessions.filter(x => x.kind === "past"); ok(p.length === 1 && E.diff(p[0].date, E.add(T0, 10)) >= 3 && E.diff(p[0].date, E.add(T0, 10)) <= 5, "one past paper 3 to 5 days out: " + (p[0] && p[0].date));
+  const p = r.sessions.filter(x => x.kind === "past"); ok(p.length === 1 && E.diff(p[0].date, E.add(T0, 10)) === 5 && r.summary.paper === p[0].date, "one Mock Exam booked 5 days before: " + (p[0] && p[0].date));
   const nl = mk(10, {light: false}); ok(!nl.sessions.some(x => x.kind === "light"), "light review can be turned off");
   const rest = mk(10, {rest: true}); ok(!rest.sessions.some(x => x.date === last), "rest day keeps the day before free"); ok(rest.sessions.some(x => x.kind === "light" && x.date === E.add(T0, 8)), "light review moves back a day");
   ok(!mk(4).sessions.some(x => x.kind === "past"), "no past paper when there are few days");
+  // the Mock Exam is booked: 6 or more days out, always one about 5 days before; a final (or 25%+) gets a second 2 days before
+  [6, 7, 9, 14, 21].forEach(d => { const ps = mk(d).sessions.filter(x => x.kind === "past"); ok(ps.length === 1 && E.diff(ps[0].date, E.add(T0, d)) === 5, `${d} days out: one Mock Exam 5 days before: ` + ps.map(x => x.date)); });
+  const two = mk(14, {mock2: true}), p2 = two.sessions.filter(x => x.kind === "past").map(x => E.diff(x.date, E.add(T0, 14))).sort();
+  ok(JSON.stringify(p2) === "[2,5]" && two.summary.paper2 === E.add(T0, 12), "a final: Mock Exams 5 and 2 days before: " + p2);
+  ok(mk(14, {mock2: true, rest: true}).sessions.filter(x => x.kind === "past").map(x => E.diff(x.date, E.add(T0, 14))).sort().join() === "3,5", "with a rest day (the light review on day 2), the second one moves to 3 days before");
+  const full5 = mk(14, {dayInfo: d => d === E.add(T0, 9) ? {blocked: true, cap: 0} : {}}).sessions.filter(x => x.kind === "past");
+  ok(full5.length === 1 && [4, 6].includes(E.diff(full5[0].date, E.add(T0, 14))), "5 days before blocked: the day next to it: " + full5.map(x => x.date));
+  const one1 = E.plan({today: T0, due: E.add(T0, 8), topics: [topics()[1]], intensity: 90});
+  ok(one1.sessions.filter(x => x.kind === "past").length === 1, "a one-topic exam 8 days out gets its Mock Exam too");
+  ok(!mk(14, {paper: false}).sessions.some(x => x.kind === "past"), "paper: false books none");
+  const doneP = mk(14, {mock2: true, done: [{topicId: "", kind: "past", min: 60, date: T0}]}).sessions.filter(x => x.kind === "past").map(x => E.diff(x.date, E.add(T0, 14)));
+  ok(doneP.join() === "2", "a re-plan after a Mock Exam was done books only what's still missing: " + doneP);
 }
 
 // blocked days, chosen days, free minutes
@@ -301,6 +313,6 @@ ok(dates(mk(14))[0] === T0 && dates(mk(14)).length >= 6, "14 days starts today")
   const q = r => r.sessions.filter(x => x.kind === "questions").length;
   ok(q(mk(14, {favor: "questions"})) > q(mk(14)), `more practice questions: ${q(mk(14, {favor: "questions"}))} vs ${q(mk(14))}`);
   const one = d => E.plan({today: T0, due: E.add(T0, d), topics: [topics()[1]], intensity: 90});
-  ok(!one(7).summary.paper && E.plan({today: T0, due: E.add(T0, 7), topics: [topics()[1]], intensity: 90, favor: "questions"}).summary.paper, "a one-topic exam gets a timed practice run when questions are favored");
+  ok(!one(5).summary.paper && E.plan({today: T0, due: E.add(T0, 5), topics: [topics()[1]], intensity: 90, favor: "questions"}).summary.paper, "a one-topic exam under 6 days out gets a timed practice run when questions are favored");
 }
 console.log(`examprep.test.js: ${n} checks passed`);

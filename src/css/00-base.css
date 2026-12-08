@@ -3165,3 +3165,38 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .tm-nexttag{font:700 .68rem var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
 .tm-basis{margin:0;color:var(--muted)}
 .tm-acts{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+/* List / Map: the map draws the topics round the exam, coloured by level, with their linked material as small satellites */
+.tm-head .tm-sw{margin-left:auto;display:inline-flex}
+.tm-sw button{min-width:56px;padding-top:4px;padding-bottom:4px;font-size:.82rem}
+.tm-map{display:grid;gap:8px}
+.tm-svg{display:block;width:100%;max-width:520px;height:auto;margin:0 auto;overflow:visible;font-family:var(--display)}
+.tm-edge{stroke:var(--line);stroke-width:1.5}
+.tm-exam circle{fill:var(--sel,var(--ink));stroke:none}
+.tm-exam text{fill:var(--sel-ink,var(--surface));font-size:10.5px;font-weight:700;text-anchor:middle}
+.tm-exam .tm-exam-d{font-size:9px;font-weight:500;opacity:.85}
+.tm-node{cursor:pointer;outline:none}
+.tm-dot{fill:var(--field,var(--soft));stroke:var(--muted);stroke-width:2;stroke-dasharray:4 3}
+.tm-node.l-weak .tm-dot{fill:color-mix(in srgb,var(--warn) 28%,var(--surface));stroke:var(--warn);stroke-dasharray:none}
+.tm-node.l-ok .tm-dot{fill:color-mix(in srgb,var(--accent) 22%,var(--surface));stroke:color-mix(in srgb,var(--accent) 70%,var(--line));stroke-dasharray:none}
+.tm-node.l-strong .tm-dot{fill:color-mix(in srgb,var(--leaf) 28%,var(--surface));stroke:var(--leaf);stroke-dasharray:none}
+.tm-node.is-on .tm-dot{stroke-width:3.5}
+.tm-node:focus-visible .tm-dot{stroke:var(--accent);stroke-width:4}
+.tm-ring{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:3 3}
+.tm-in{fill:var(--muted);font-size:13px;font-weight:800;text-anchor:middle;pointer-events:none}
+.tm-lab{fill:var(--ink);font-size:11.5px;font-weight:600;text-anchor:middle}
+.tm-node.is-on .tm-lab{font-weight:800}
+.tm-sat circle{fill:var(--surface);stroke:var(--muted);stroke-width:1.2}
+.tm-sat text{fill:var(--muted);font-size:8px;font-weight:800;text-anchor:middle;pointer-events:none}
+.tm-sat.k-deck circle{stroke:var(--accent)}.tm-sat.k-deck text{fill:var(--accent)}
+.tm-sat.k-class circle{stroke:var(--leaf)}.tm-sat.k-class text{fill:var(--leaf)}
+.tm-more{fill:var(--muted);font-size:9px;text-anchor:middle}
+.tm-key{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;margin:0;color:var(--muted)}
+.tm-key span{display:inline-flex;align-items:center;gap:5px}
+.tm-key i{width:10px;height:10px;border-radius:50%;border:2px solid var(--muted);background:var(--field,var(--soft))}
+.tm-key i.l-weak{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 28%,var(--surface))}
+.tm-key i.l-ok{border-color:color-mix(in srgb,var(--accent) 70%,var(--line));background:color-mix(in srgb,var(--accent) 22%,var(--surface))}
+.tm-key i.l-strong{border-color:var(--leaf);background:color-mix(in srgb,var(--leaf) 28%,var(--surface))}
+.tm-key i.l-none{border-style:dashed}
+.tm-key-s{flex-basis:100%;justify-content:center}
+.tm-links{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;color:var(--muted)}
+.tm-lk{overflow-wrap:anywhere}
