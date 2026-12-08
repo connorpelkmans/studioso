@@ -10950,6 +10950,15 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .c2-box > .pp-exams li{flex-wrap:nowrap}
 .c2-box > .pp-exams .pp-ex-main{flex:1 1 auto;min-width:0}
 .c2-box > .pp-exams li > .btn{flex:none;white-space:nowrap}
+/* Writing Studio on phones: the tabs scroll sideways; the last one was simply cut ("Outlin"). Tighter tabs show more,
+   and the edge fades so the strip reads as one that scrolls. The fade goes once you reach the end */
+@property --ws-fade{syntax:"<length>";inherits:false;initial-value:32px}
+@keyframes ws-fade{to{--ws-fade:0px}}
+@media (max-width:560px){
+  .ws-bar .ws-tabs{gap:0;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - var(--ws-fade) - 1px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - var(--ws-fade) - 1px),transparent)}
+  .ws-bar .ws-tabs .ws-tab{padding:9px 5px}
+  @supports (animation-timeline:scroll()){.ws-bar .ws-tabs{animation:ws-fade linear both;animation-timeline:scroll(self inline);animation-range:calc(100% - 40px) 100%}}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
