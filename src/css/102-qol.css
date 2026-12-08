@@ -304,3 +304,6 @@ form.sheet .fs-url > .btn{flex:none;min-height:44px;gap:6px;display:inline-flex;
 #dlg .md-sheet .md-list:has(> button:nth-child(3)){display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #dlg .md-sheet .md-list:has(> button:nth-child(3)) > button{margin:0;min-width:0}
 #dlg .md-sheet .md-list:has(> button:nth-child(3)) > button:last-child:nth-child(odd){grid-column:1/-1}
+/* Edit Card: Reset Progress sits beside the progress line it resets */
+.cd-prog{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cd-prog .link-btn{min-height:40px;font-size:.88rem}
