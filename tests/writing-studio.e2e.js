@@ -302,7 +302,7 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
     return {miss: yes.filter(x => !T(x)), wrong: no.filter(x => T(x, /lab/i.test(x) ? "Lab" : "Assignment"))};
   });
   ok(!essays.miss.length && !essays.wrong.length, "essays and papers are told apart from exams, practice papers, labs and homework: " + JSON.stringify(essays));
-  const note = await lp.evaluate(() => { const r = SBWRITE.freeNote(); return r ? r.main + " | " + r.acts : ""; });
+  const note = await lp.evaluate(() => { localStorage.removeItem("studyboard:pace"); /* the exam's offer may have taken today's one unasked offer */ const r = SBWRITE.freeNote(); return r ? r.main + " | " + r.acts : ""; });
   ok(/Research paper: urban heat/.test(note) && /free Writing Studio paper this term is unused/.test(note) && /Use It on This Paper/.test(note), "Today's Plan offers this term's free paper for the essay coming up: " + note.slice(0, 120));
   await lp.evaluate(() => { const st = window.__sbProStudy.state(); st.tasks.t8 = {id: "t8", title: "Essay: Hamlet's delay", courseId: "c2", type: "Assignment", due: new Date(Date.now() + 864e5).toISOString().slice(0, 10), status: "todo", priority: "med", created: 8}; });
   ok(/Research paper/.test(await lp.evaluate(() => SBWRITE.freeNote().main)), "an essay due tomorrow is too late for the offer (2 to 21 days ahead)");
