@@ -37,4 +37,17 @@
 #st-msg pre{white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:10px;font-size:13px}
 #st-foot{margin-top:14px}
 #st-foot code{font-size:12.5px}
+.st-split{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-top:14px}
+.st-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
+.st-card h3{margin:0;font-size:15px}
+.st-card>p{margin:2px 0 10px;font-size:12.5px;color:var(--muted)}
+.st-hb{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.st-hb li{display:grid;grid-template-columns:minmax(0,9.5em) 1fr auto;align-items:center;gap:10px;font-size:13.5px}
+.st-hb .st-hl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-hb .st-ht{height:10px;border-radius:0 4px 4px 0;background:transparent;position:relative}
+.st-hb .st-hf{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0;background:var(--accent);min-width:2px}
+.st-hb .st-hv{font-variant-numeric:tabular-nums;color:var(--ink);text-align:right;min-width:5.5em}
+.st-hb .st-hv small{color:var(--muted);font-size:12px;margin-left:4px}
+.st-empty{color:var(--muted);font-size:13.5px;margin:4px 0}
 @media (max-width:420px){.st-tiles{grid-template-columns:1fr 1fr;gap:10px}.st-tile{padding:12px 13px}.st-v{font-size:26px}}
+.st-table td.st-wrap{white-space:normal;text-align:left;min-width:16em}

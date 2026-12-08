@@ -24,6 +24,26 @@ All of this lives in `supabase-launch.sql` (the database) and `src/js/99-launch.
 | Decks studied, quizzes taken | Decks with a card reviewed that day; quizzes finished that day |
 | Joined a group or added a deck, joined from an invite | Group joins, shared decks added, new accounts from an invite link |
 
+### Usage totals (added December 2026)
+
+| Section | Where it comes from | What it's for |
+|---|---|---|
+| First Day Setup | Of each day's new accounts, how many have a course, a task or a deck at that night's count | Whether onboarding gets people started; a low deck number says the flashcard intro isn't landing |
+| Plans | Paying accounts (Pro, Plus or lifetime, bought) and accounts on a free trial, counted each night | Conversion over time, next to the Upgrade Offers table |
+| Parts of Studyboard | Devices with **Share Anonymous Usage Totals** on send, once the next day, the list of parts they used (a tab opened, or a feature's button) | What to polish, promote or retire |
+| Focus Minutes, Flashcards Reviewed | The same daily report: two totals per device, capped (1,440 minutes, 20,000 cards) | Headline numbers for the website and socials, and whether studying grows |
+| Kinds of Device | The check-in (already collected; now shown) | Where to spend testing time |
+| App Versions | The check-in now adds one to a total for its version | How fast an update reaches everyone, before using the update switch |
+| Browser Languages | The daily report: the browser's first language, two letters | Which translation to do after Spanish |
+| Upgrade Offers | `studyboard_upgrade_stats` (supabase-plans.sql, already collected; now shown) | Which Pro features people want |
+| Crash Reports by Version | `client_errors` (supabase-error-reports.sql, already collected; now shown) with the version counts | Whether a release is worse than the last one |
+
+The daily usage report (`studyboard_usage_report`) holds the day, the list of parts used (names like `tab_flashcards`, `focus`, `exam_prep`; no counts and no times), the language and the two totals. No account id, device id or IP address is sent or kept; it's on by default, off with Do Not Track or Global Privacy Control, and switched in Settings. Like the check-in, a report can't be checked, so a number can read high if someone sends reports on purpose; a day takes at most 150 different names of a kind, the rest count as "other".
+
+To count another part of Studyboard, call `SBUSE.mark("name")` where it's used (letters, digits and `_`, up to 24), or add a button prefix to `ACTS` in `src/js/99-launch.js`, and give it a readable name in `FEATURES` in `website/stats/stats.js`. Totals older than 400 days are deleted by the nightly job.
+
+What was deliberately left out: anything per person or per device (no event streams, no session replay, no time of day), anything students wrote, school names, and third-party analytics tools.
+
 Days are UTC. Each night at 00:20 the job saves yesterday's totals and deletes the "active today" notes. The stats are totals only, and nothing is kept per person.
 
 **Devices without an account are devices, not people.** Someone using the website and the phone app counts twice, and clearing browser data counts as a new device the next day. Treat the number as a trend, not a head count. The count isn't protected against someone calling the check-in on purpose to inflate it. It can't touch anyone's data; at worst a day's number reads high.
@@ -90,7 +110,7 @@ When you release, add an entry for the new version at the top of `NOTES` in `src
 
 ## Tested
 
-- `tests/launch.e2e.js`: the check-in, the update switch, invite links, Invite Friends and What's New, on desktop and phone.
+- `tests/launch.e2e.js`: the check-in, the update switch, invite links, Invite Friends, What's New and the usage report (sent once, the next day, with no id; off in Settings and with Global Privacy Control), on desktop and phone.
 - The SQL was run on PostgreSQL 16 with these checks:
   - invites are claimed and refused correctly;
   - the reward is given after the third friend comes back;

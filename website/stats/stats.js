@@ -32,6 +32,29 @@
   }
 
   function tile(label, value, sub) { return '<div class="st-tile"><span class="st-l">' + esc(label) + '</span><b class="st-v">' + value + "</b>" + (sub ? '<span class="st-s">' + sub + "</span>" : "") + "</div>"; }
+  // a ranked list of horizontal bars (one colour; the label names each bar and the value is written beside it)
+  function hbars(items, opts) {
+    opts = opts || {};
+    items = items.filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v; });
+    if (!items.length) return '<p class="st-empty">' + esc(opts.empty || "Nothing yet.") + "</p>";
+    var more = items.slice(opts.max || 12), max = items[0].v;
+    items = items.slice(0, opts.max || 12);
+    if (more.length) items.push({label: "Other (" + more.length + ")", v: more.reduce(function (a, x) { return a + x.v; }, 0), sub: ""});
+    return '<ul class="st-hb">' + items.map(function (x) {
+      return '<li><span class="st-hl" title="' + esc(x.label) + '">' + esc(x.label) + '</span><span class="st-ht"><span class="st-hf" data-w="' + Math.max(0.5, Math.min(100, 100 * x.v / max)).toFixed(1) + '"></span></span>' +
+        '<span class="st-hv">' + (opts.fmt ? opts.fmt(x.v) : fmt(x.v)) + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</span></li>";
+    }).join("") + "</ul>";
+  }
+  var FEATURES = {tab_board: "Board", tab_calendar: "Calendar", tab_schedule: "Schedule", tab_timeline: "Timeline", tab_courses: "Courses", tab_flashcards: "Flashcards tab",
+    tab_notes: "Notes", tab_groups: "Groups", tab_companion: "Companion", tab_files: "Files", tab_emails: "Emails", tab_scrapbook: "Scrapbook", tab_archive: "Archive",
+    study_cards: "Reviewed flashcards", focus: "Focus timer", ai: "AI features", study_room: "Study rooms", learn: "Learn mode", match: "Match game", exam_prep: "Exam Prep",
+    writing_studio: "Writing Studio", concept_map: "Concept Maps", whiteboard: "Whiteboard", presentations: "Presentations", breakdown: "Task Breakdown",
+    exam_sheet: "Exam Sheet", teach_back: "Teach Back", pdf_tools: "PDF Tools", invites: "Invite Friends"};
+  var PLATFORMS = {web: "Website", app: "Installed web app", desktop: "Desktop app", ios: "iPhone and iPad", android: "Android", other: "Other"};
+  var LANGS = {en: "English", es: "Spanish", fr: "French", de: "German", pt: "Portuguese", it: "Italian", nl: "Dutch", zh: "Chinese", ja: "Japanese", ko: "Korean",
+    ar: "Arabic", hi: "Hindi", ru: "Russian", tr: "Turkish", pl: "Polish", vi: "Vietnamese", id: "Indonesian", th: "Thai", sv: "Swedish", uk: "Ukrainian", unknown: "Not given"};
+  var share = function (a, b) { return b ? (a / b * 100 >= 10 ? Math.round(a / b * 100) : Math.round(a / b * 1000) / 10) + "%" : "–"; };
+
   // a bar chart of one measure (one series, one colour), with the value of the bar under the pointer
   function chart(title, key, rows, note) {
     var W = 640, H = 180, P = {l: 34, r: 6, t: 10, b: 24}, n = rows.length, max = 1;
@@ -76,13 +99,73 @@
     });
     $("st-ret").innerHTML = ret.map(function (r) { return tile("After " + (r.k === 1 ? "1 Day" : r.k + " Days"), pct(r.back, r.made), r.made ? fmt(r.back) + " of " + fmt(r.made) + " new accounts" : "Not enough days yet"); }).join("");
 
+    // first day setup: only days the nightly count has measured (new_with_* is empty on days saved before this was added)
+    var measured = rows.filter(function (r) { return r.new_with_course != null; }), made = measured.reduce(function (a, r) { return a + (Number(r.signups) || 0); }, 0);
+    $("st-setup").innerHTML = [["new_with_course", "Added a Course"], ["new_with_task", "Added a Task"], ["new_with_deck", "Added a Deck"]].map(function (c) {
+      var k = measured.reduce(function (a, r) { return a + (Number(r[c[0]]) || 0); }, 0);
+      return tile(c[1], pct(k, made), made ? fmt(k) + " of " + fmt(made) + " new accounts" : "Not enough days yet");
+    }).join("");
+
+    // plans: the latest night's count, and the change over the period
+    var planRows = rows.filter(function (r) { return r.paying != null; }), pl = planRows[planRows.length - 1] || {}, pf = planRows[0] || {};
+    var delta = function (k) { if (planRows.length < 2) return ""; var d = (Number(pl[k]) || 0) - (Number(pf[k]) || 0); return (d > 0 ? "+" : "") + fmt(d) + " since " + dayName(pf.day); };
+    $("st-plans").innerHTML = tile("Paying Now", fmt(t.paying), delta("paying")) + tile("On a Free Trial", fmt(t.trials), delta("trials")) +
+      tile("Paying, of All Accounts", pct(t.paying, (data.totals || {}).accounts), fmt((data.totals || {}).accounts) + " accounts");
+
+    // usage totals: features, focus and flashcards from devices that share them; versions and device kinds from the check-in
+    var U = (data.usage && data.usage.rows) || [], since = rows.length ? rows[0].day : "", byKind = {}, perDay = {};
+    U.forEach(function (u) { if (since && u.day < since) return; var m = byKind[u.kind] = byKind[u.kind] || {}; m[u.key] = (m[u.key] || 0) + Number(u.n || 0);
+      if (u.kind === "sum") (perDay[u.day] = perDay[u.day] || {})[u.key] = Number(u.n || 0); });
+    var sums = byKind.sum || {}, reports = sums.reports || 0;
+    rows.forEach(function (r) { var p = perDay[r.day] || {}; r.focus_minutes = p.focus_minutes || 0; r.cards_reviewed = p.cards_reviewed || 0; r.reports = p.reports || 0; });
+    $("st-use-note").textContent = reports ? "From " + fmt(reports) + " daily reports by devices with Share Anonymous Usage Totals on (" + fmt(Math.round(reports / Math.max(1, Object.keys(perDay).length))) + " a day on average). Each device sends one list a day, so these are devices, not people."
+      : "No usage reports yet. They come from versions with Share Anonymous Usage Totals, the day after each device uses Studyboard.";
+    $("st-use-tiles").innerHTML = tile("Focus Minutes", fmt(sums.focus_minutes), reports ? fmt(Math.round((sums.focus_minutes || 0) / reports)) + " per reporting device a day" : "") +
+      tile("Flashcards Reviewed", fmt(sums.cards_reviewed), reports ? fmt(Math.round((sums.cards_reviewed || 0) / reports)) + " per reporting device a day" : "") +
+      tile("Devices Reporting", fmt(reports), "Device-days in this period");
+    $("st-features").innerHTML = hbars(Object.keys(byKind.feature || {}).map(function (k) { return {label: FEATURES[k] || k, v: byKind.feature[k], sub: ""}; }),
+      {max: 40, fmt: function (v) { return share(v, reports); }, empty: "No usage reports yet."});
+    var plat = {};
+    (data.platforms || []).forEach(function (c) { if (since && c.day < since) return; plat[c.platform] = (plat[c.platform] || 0) + Number(c.n || 0); });
+    var platAll = Object.keys(plat).reduce(function (a, k) { return a + plat[k]; }, 0);
+    $("st-platforms").innerHTML = hbars(Object.keys(plat).map(function (k) { return {label: PLATFORMS[k] || k, v: plat[k], sub: share(plat[k], platAll)}; }));
+    var vdays = U.filter(function (u) { return u.kind === "version"; }).map(function (u) { return u.day; }).sort(), vday = vdays[vdays.length - 1], vers = {};
+    U.forEach(function (u) { if (u.kind === "version" && u.day === vday) vers[u.key] = Number(u.n || 0); });
+    var vAll = Object.keys(vers).reduce(function (a, k) { return a + vers[k]; }, 0);
+    $("st-ver-note").textContent = vday ? "Devices that checked in on " + dayName(vday, true) + (vday === new Date().toISOString().slice(0, 10) ? " (so far)" : "") : "Devices that checked in on the latest day";
+    $("st-versions").innerHTML = hbars(Object.keys(vers).map(function (k) { return {label: k === "other" ? "Unknown" : k, v: vers[k], sub: share(vers[k], vAll)}; }), {empty: "No check-ins with a version yet."});
+    var lg = byKind.lang || {}, lAll = Object.keys(lg).reduce(function (a, k) { return a + lg[k]; }, 0);
+    $("st-langs").innerHTML = hbars(Object.keys(lg).map(function (k) { return {label: LANGS[k] || k, v: lg[k], sub: share(lg[k], lAll)}; }), {max: 10, empty: "No usage reports yet."});
+
+    // upgrade offers (studyboard_upgrade_stats) and crash reports (client_errors), when set up
+    var up = {};
+    ((data.usage && data.usage.upgrades) || []).forEach(function (x) { var r = up[x.reason] = up[x.reason] || {shown: 0, note: 0, buy: 0, purchased: 0}; r[x.event] = (r[x.event] || 0) + Number(x.n || 0); });
+    var upKeys = Object.keys(up).sort(function (a, b) { return up[b].shown - up[a].shown; }).slice(0, 25);
+    $("st-upgrades").innerHTML = "<thead><tr><th>Offer</th><th>Shown</th><th>Price Tapped</th><th>Bought</th><th>Tapped</th></tr></thead><tbody>" +
+      (upKeys.length ? upKeys.map(function (k) { var r = up[k]; return '<tr><td class="st-wrap">' + esc(k) + "</td><td>" + fmt(r.shown) + "</td><td>" + fmt(r.buy) + "</td><td>" + fmt(r.purchased) + "</td><td>" + pct(r.buy, r.shown) + "</td></tr>"; }).join("")
+        : '<tr><td colspan="5" class="st-dim">No offers counted in this period (or Pro isn\'t on sale).</td></tr>') + "</tbody>";
+    var er = {}, verAll = {};
+    ((data.usage && data.usage.errors) || []).forEach(function (x) { var r = er[x.release] = er[x.release] || {n: 0, kinds: 0}; r.n += Number(x.n || 0); r.kinds = Math.max(r.kinds, Number(x.kinds || 0)); });
+    U.forEach(function (u) { if (u.kind === "version" && (!since || u.day >= since)) verAll[u.key] = (verAll[u.key] || 0) + Number(u.n || 0); });
+    var erKeys = Object.keys(er).sort(function (a, b) { return er[b].n - er[a].n; }).slice(0, 15);
+    $("st-errors").innerHTML = "<thead><tr><th>Version</th><th>Reports</th><th>Different Bugs (Most in a Day)</th><th>Per 100 Devices</th></tr></thead><tbody>" +
+      (erKeys.length ? erKeys.map(function (k) { var dv = verAll[String(k).split("+")[0]] || verAll[k] || 0;
+        return "<tr><td>" + esc(k) + "</td><td>" + fmt(er[k].n) + "</td><td>" + fmt(er[k].kinds) + "</td><td>" + (dv ? (Math.round(er[k].n / dv * 1000) / 10).toLocaleString() : "–") + "</td></tr>"; }).join("")
+        : '<tr><td colspan="4" class="st-dim">No crash reports in this period.</td></tr>') + "</tbody>";
+
+    // the page's security rules refuse style="" in markup, so the bars' widths are set here
+    Array.prototype.forEach.call(document.querySelectorAll(".st-hf[data-w]"), function (el) { el.style.width = el.getAttribute("data-w") + "%"; });
+
     $("st-charts").innerHTML =
       chart("Accounts Active", "active_accounts", rows, "Opened Studyboard or saved something") +
       chart("Devices Without an Account", "devices_no_account", rows, "Counted once a day per device, nothing kept") +
       chart("New Accounts", "signups", rows, "Accounts made that day") +
       chart("Decks Studied", "decks_studied", rows, "Decks with a card reviewed that day") +
       chart("Quizzes Taken", "quizzes", rows, "Quizzes finished that day") +
-      chart("Joined From an Invite", "invite_joins", rows, "New accounts that opened a friend's link");
+      chart("Joined From an Invite", "invite_joins", rows, "New accounts that opened a friend's link") +
+      chart("Focus Minutes", "focus_minutes", rows, "From devices that share usage totals") +
+      chart("Flashcards Reviewed", "cards_reviewed", rows, "From devices that share usage totals") +
+      chart("Paying Accounts", "paying", rows, "Counted each night");
     wireTips(rows);
 
     var cr = Object.keys(size).sort().reverse();
@@ -92,7 +175,9 @@
         : '<tr><td colspan="5" class="st-dim">No finished days yet.</td></tr>') + "</tbody>";
 
     var cols = [["active_accounts", "Accounts Active"], ["devices_no_account", "Devices, No Account"], ["devices_account", "Devices, Signed In"], ["signups", "New Accounts"],
-      ["people_studied", "People Who Studied"], ["decks_studied", "Decks Studied"], ["quizzes", "Quizzes"], ["group_joins", "Group Joins"], ["deck_adds", "Decks Added"], ["invite_joins", "From Invites"]];
+      ["people_studied", "People Who Studied"], ["decks_studied", "Decks Studied"], ["quizzes", "Quizzes"], ["group_joins", "Group Joins"], ["deck_adds", "Decks Added"], ["invite_joins", "From Invites"],
+      ["new_with_course", "New, Added a Course"], ["new_with_task", "New, Added a Task"], ["new_with_deck", "New, Added a Deck"], ["paying", "Paying"], ["trials", "On a Trial"],
+      ["reports", "Usage Reports"], ["focus_minutes", "Focus Minutes"], ["cards_reviewed", "Cards Reviewed"]];
     $("st-days-table").innerHTML = "<thead><tr><th>Day</th>" + cols.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "</tr></thead><tbody>" +
       rows.slice().reverse().map(function (r) { return "<tr><td>" + esc(dayName(r.day, true)) + "</td>" + cols.map(function (c) { return "<td>" + fmt(r[c[0]]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody>";
 

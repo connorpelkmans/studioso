@@ -48,7 +48,10 @@ const STUB = () => {
     ctx.checkins = []; ctx.policy = {};
     await ctx.route(/supabase\.co\/rest\/v1\/rpc\/studyboard_checkin/, route => { ctx.checkins.push(JSON.parse(route.request().postData() || "{}"));
       route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({policy: ctx.policy})}); });
-    await ctx.route(/supabase\.co\/(?!rest\/v1\/rpc\/studyboard_checkin)/, route => route.fulfill({status: 200, contentType: "application/json", body: "[]"}));
+    ctx.usage = [];
+    await ctx.route(/supabase\.co\/rest\/v1\/rpc\/studyboard_usage_report/, route => { ctx.usage.push(JSON.parse(route.request().postData() || "{}"));
+      route.fulfill({status: 204, body: ""}); });
+    await ctx.route(/supabase\.co\/(?!rest\/v1\/rpc\/studyboard_(checkin|usage_report))/, route => route.fulfill({status: 200, contentType: "application/json", body: "[]"}));
     const page = await ctx.newPage(); page.errs = [];
     page.on("pageerror", e => page.errs.push(e.message));
     await page.goto(APP + p);
@@ -139,6 +142,41 @@ const STUB = () => {
   { const {ctx, page} = await device({seed: null, extra: `window.__SB_WHATSNEW_TEST = true;`});
     await page.waitForTimeout(5000);
     ok(!(await page.$("dialog[open] .wn-sheet")), "a brand-new student doesn't get What's New");
+    await ctx.close(); }
+
+  // 5. Anonymous usage totals: yesterday's tally is sent once, the next day, with no id of any kind; today's starts fresh;
+  //    Settings turns it off (and forgets the tally), and Global Privacy Control means off unless turned on
+  const YESTERDAY = `const _d = new Date(Date.now() - 864e5), _y = _d.getFullYear() + "-" + String(_d.getMonth() + 1).padStart(2, "0") + "-" + String(_d.getDate()).padStart(2, "0");`;
+  { const {ctx, page} = await device({extra: `localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"})); ${YESTERDAY}
+      localStorage.setItem("studyboard:usage", JSON.stringify({day: _y, f: {tab_board: 1, focus: 1, study_cards: 1}, focus: 25, cards: 12}));`});
+    await page.waitForTimeout(4200);
+    ok(ctx.usage.length === 1, "yesterday's usage is sent once, after the check-in: " + ctx.usage.length);
+    const u = ctx.usage[0];
+    ok(Object.keys(u).sort().join() === "p_cards,p_day,p_features,p_focus,p_lang",
+      "it sends only the day, the parts used, the language and two totals (no id of any kind): " + JSON.stringify(u));
+    ok(u.p_features.sort().join() === "focus,study_cards,tab_board" && u.p_focus === 25 && u.p_cards === 12 && /^[a-z]{2,3}$|^$/.test(u.p_lang), "with yesterday's parts and totals");
+    ok(await page.evaluate(() => localStorage.getItem("studyboard:usageSend") === null), "and then forgets it");
+    const t = await page.evaluate(() => SBUSE.tally());
+    ok(t && t.day !== u.p_day && t.f.tab_board === 1 && !t.f.focus, "today's tally starts fresh, with the tab that's open: " + JSON.stringify(t));
+    await page.evaluate(() => SBINVITE.checkin());
+    await page.waitForTimeout(400);
+    ok(ctx.usage.length === 1, "a later check-in the same day sends nothing more");
+    await page.evaluate(() => document.querySelector('[data-act="lrn-start"], body').dispatchEvent(new MouseEvent("click", {bubbles: true})));
+    await page.evaluate(() => { const b = document.createElement("button"); b.setAttribute("data-act", "cm-open"); b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
+    ok(await page.evaluate(() => SBUSE.tally().f.concept_map === 1), "a feature's button counts as using it (Concept Maps)");
+    ok(await page.evaluate(() => SBUSE.on() === true), "on by default");
+    await page.evaluate(() => { const b = document.createElement("button"); b.setAttribute("data-act", "usage-toggle"); document.body.appendChild(b); b.click(); b.remove(); });
+    ok(await page.evaluate(() => SBUSE.on() === false && localStorage.getItem("studyboard:usage") === null), "Settings turns it off and forgets today's tally");
+    await page.evaluate(() => SBUSE.mark("ai"));
+    ok(await page.evaluate(() => localStorage.getItem("studyboard:usage") === null), "and nothing is noted while it's off");
+    ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
+    await ctx.close(); }
+  { const {ctx, page} = await device({extra: `localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"})); ${YESTERDAY}
+      Object.defineProperty(navigator, "globalPrivacyControl", {get: () => true});
+      localStorage.setItem("studyboard:usage", JSON.stringify({day: _y, f: {tab_board: 1}, focus: 0, cards: 0}));`});
+    await page.waitForTimeout(4200);
+    ok(ctx.checkins.length === 1 && ctx.usage.length === 0, "with Global Privacy Control, the version check still runs but no usage is sent");
+    ok(await page.evaluate(() => SBUSE.on() === false && localStorage.getItem("studyboard:usageSend") === null), "and the waiting tally is dropped");
     await ctx.close(); }
 
   await browser.close();
