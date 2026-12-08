@@ -1910,6 +1910,9 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 #ppBody .pp-fc-h > .mini:last-child{display:none}
 #ppBody .pp-fc-next{padding-top:10px;margin-top:2px;border-top:1px solid var(--line)}
 .pp-sec{margin:6px 0 -4px}
+/* the Prep Plan's own Print button sits at the end of the Your Sessions heading (99-pro.js printBtn) */
+.pp-sec-print{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.pp-sec-print .pr-btn{font-family:var(--body);text-transform:none;letter-spacing:0}
 /* sessions: a date column, then the day's sessions */
 #ppBody .pp-agenda{gap:12px}
 #ppBody .pp-day{background:none;border:0;padding:0;box-shadow:none;display:grid;grid-template-columns:48px 1fr;column-gap:12px}
