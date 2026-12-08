@@ -54,7 +54,7 @@ const TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/jav
   const toast = page => page.evaluate(() => (document.querySelector("#toastMsg") || {}).textContent || "");
   const closeAll = page => page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); });
   const openAi = async page => { await page.waitForTimeout(1500); await closeAll(page);
-    await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "ai-setup"; document.body.appendChild(b); b.click(); b.remove(); });
+    await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "ai-settings"; document.body.appendChild(b); b.click(); b.remove(); });
     await page.waitForSelector('[data-key="gemini"]'); };
 
   try {

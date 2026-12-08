@@ -95,7 +95,7 @@ const STUB = () => {
     return {ctx, page};
   };
   const aiPosts = ctx => ctx.calls.filter(c => c.path === "/v1/ai");
-  const openAi = async page => { await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const b = document.createElement("button"); b.dataset.act = "ai-setup"; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForSelector("#dlg[open] #aiSave"); };
+  const openAi = async page => { await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const b = document.createElement("button"); b.dataset.act = "ai-settings"; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForSelector("#dlg[open] #aiSave"); };
   const openTask = async (page, id) => {
     const row = page.locator(`#view [data-act="edit-task"][data-id="${id}"]:visible`);
     if (!(await row.count())) await page.evaluate(() => { const b = document.querySelector('[data-act="bview"][data-id="board"]'); if (b) b.click(); });

@@ -57,7 +57,7 @@ const stubs = o => {
   };
   const cfg = p => p.evaluate(() => { const c = window.__sbDevAI.cfg(); return {provider: c.provider, kind: window.__sbDevAI.state.kind, status: window.__sbDevAI.state.status, model: (window.__sbDevAI.state.web || {}).id}; });
   const ask = p => p.evaluate(async () => { try { const r = await window.__sbDevAI.call({system: "Say hi.", parts: [{text: "Hello"}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}}); return {ok: true, answer: r.data.answer}; } catch (e) { return {ok: false, code: e.code, msg: e.message}; } });
-  const sheet = async p => { await p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-setup"; document.body.appendChild(x); x.click(); x.remove(); }); await p.waitForTimeout(300); return p.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || ""); };
+  const sheet = async p => { await p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-settings"; document.body.appendChild(x); x.click(); x.remove(); }); await p.waitForTimeout(300); return p.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || ""); };
 
   // 1. No Chrome model, a capable graphics chip: Gemma 4, asked before downloading
   { const R = await open({gpu: {f16: true}});

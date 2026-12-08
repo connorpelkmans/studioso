@@ -1670,6 +1670,18 @@ html .btn.primary:has(.ai-ic):disabled{opacity:.55}
 .ai-tier-bar i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
 .ai-tier-where{color:var(--muted)}
 .ai-tiers-foot{margin:0;color:var(--muted)}
+/* Turn On AI (01-ai.js aiTurnOnSheet): one recommended way, then the other ways as plain rows */
+.ai-on-rec{display:grid;gap:6px;padding:14px;border-radius:14px;border:1.5px solid color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.ai-on-eyebrow{font:800 .66rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.ai-on-t{font:700 1.08rem var(--display)}
+.ai-on-s{margin:0;font-size:.92rem;line-height:1.45;color:var(--ink)}
+.ai-on-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}
+.ai-on-or{margin:4px 0 -4px;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ai-on-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ai-on-list li{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.ai-on-txt{flex:1;min-width:0;display:grid;gap:2px}
+.ai-on-list .btn{flex:none}
+@media (max-width:480px){.ai-on-list li{flex-wrap:wrap}.ai-on-list .btn{margin-inline-start:auto}}
 .ai-disclaimer{background:color-mix(in srgb,var(--warn) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warn) 35%,var(--line));border-radius:10px;padding:8px 10px}
 /* Studyboard AI usage, in the AI menu: percentages only. Month bar blue into purple, Today and the icon in the AI purple */
 .sbai-use{--sb-warn:#C77700;--sb-out:#C2410C;display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
@@ -3034,6 +3046,10 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .te-bar.pro .te-bar-t i{background:linear-gradient(90deg,var(--pro-a),var(--pro-b))}
 .te-used{font:800 .58rem var(--display);font-style:normal;letter-spacing:.05em;text-transform:uppercase;color:#fff;padding:2px 6px;border-radius:99px;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
 .te-bars-cap{grid-column:1/-1;margin:2px 0 0;font-size:.72rem;color:var(--muted)}
+/* The free weeks' ending: the two kinds of AI in plain words (no figures) */
+.te-bars:has(.te-bar-plain){grid-template-columns:1fr;gap:10px}
+.te-bar-plain{display:grid;gap:2px}
+.te-bar-w{font-size:.82rem;font-weight:400;color:var(--muted)}
 .te-perks{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;text-align:start}
 .te-perks li{display:flex;align-items:center;gap:8px;font-size:.86rem;font-weight:600;line-height:1.25}
 .te-perks svg{flex:none;width:28px;height:28px;padding:6px;border-radius:9px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}

@@ -30,7 +30,7 @@ const KEY = "AIzaTESTTESTTESTTESTTESTTEST12345";
     const page = await ctx.newPage(), errs = [];
     page.on("pageerror", e => errs.push(e.message));
     await page.goto(base); await page.waitForFunction(() => window.__sbSync); await page.waitForTimeout(500);
-    const openAi = () => page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const b = document.createElement("button"); b.dataset.act = "ai-setup"; document.body.appendChild(b); b.click(); b.remove(); });
+    const openAi = () => page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const b = document.createElement("button"); b.dataset.act = "ai-settings"; document.body.appendChild(b); b.click(); b.remove(); });
     const noKey = () => page.evaluate(() => [...document.querySelectorAll("#dlg [data-key]")].every(i => !i.value));
     await openAi(); await page.waitForSelector('#dlg[open] [data-key="gemini"]');
     ok(await page.inputValue('#dlg [data-key="gemini"]') === KEY, "the saved Gemini key shows in AI settings");
