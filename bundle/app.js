@@ -18846,7 +18846,9 @@ function viewSchedule(){
   const pills = days.map(d => `<button data-act="sch-day" data-id="${d.i}" aria-pressed="${d.i === sel}" class="${d.iso === today ? "is-today" : ""}${offOf(d.iso) ? " is-off" : ""}"${offOf(d.iso) ? ` title="${esc(schoolDayText(d.iso) || "Day off")}"` : ""}><span>${esc(parse(d.iso).toLocaleDateString(undefined, {weekday: "narrow"}))}</span><b>${parse(d.iso).getDate()}</b></button>`).join("");
   const nEv = occ.filter(o => o.type === "event" && !o.skipped).length;
   const avKinds = AV_ORDER.filter(k => occ.some(o => o.type === "avail" && o.avail.kind === k));
-  schNoticeHtml = `<p style="margin:0">${fmtHM(classMin / 60) || "0m"} of class this week${availMinSum >= 15 ? `, ${fmtHM(availMinSum / 60)} of work and shifts` : ""}${nEv ? `, ${nEv} event${nEv === 1 ? "" : "s"}` : ""}${weekTasks.length ? `, ${weekTasks.length} deadline${weekTasks.length === 1 ? "" : "s"}` : ""}. Tap a class to change just this week, or drag it to a new time.</p>${missing.length ? `<div class="sch-ntc"><b>No class times yet</b><span class="mini">Add them so these courses show on your Schedule.</span><div class="sch-missing">${missing.map(c => `<button class="chip" style="--c:${esc(c.color)}" data-act="edit-course" data-id="${esc(c.id)}"><span class="dot"></span>${esc(courseLabel(c))}: Add Class Times</button>`).join("")}</div></div>` : ""}`;
+  // the week at a glance: one tile per kind of thing, then the tip
+  const tile = (n, label) => `<div class="sch-tile"><b>${n}</b><span>${label}</span></div>`;
+  schNoticeHtml = `<div class="sch-tiles">${tile(esc(fmtHM(classMin / 60) || "0m"), "of class")}${availMinSum >= 15 ? tile(esc(fmtHM(availMinSum / 60)), "of work and shifts") : ""}${tile(nEv, nEv === 1 ? "event" : "events")}${tile(weekTasks.length, weekTasks.length === 1 ? "deadline" : "deadlines")}</div><p class="mini sch-tip">Tap a class to change just this week, or drag it to a new time.</p>${missing.length ? `<div class="sch-ntc"><b>No class times yet</b><span class="mini">Add them so these courses show on your Schedule.</span><div class="sch-missing">${missing.map(c => `<button class="chip" style="--c:${esc(c.color)}" data-act="edit-course" data-id="${esc(c.id)}"><span class="dot"></span>${esc(courseLabel(c))}: Add Class Times</button>`).join("")}</div></div>` : ""}`;
   const ntcBtn = `<button class="btn small sch-ntc-btn" data-act="sch-notices" title="This week's summary${missing.length ? " and courses missing class times" : ""}">Notices${missing.length ? `<span class="sch-ntc-n">${missing.length}</span>` : ""}</button>`;
   return nav.replace(/<\/div><\/div>$/, ntcBtn + "</div></div>") + setup + holAsk + `
     <div class="sch-pills" role="group" aria-label="Day">${pills}</div>
@@ -28703,7 +28705,7 @@ document.addEventListener("click", e => {
     case "arch-course-restore": restoreCourse(id); break;
     case "new-term": if (dlg.open) dlg.close(); setTimeout(newTermSheet, 30); break;
     case "sch-prev": case "sch-next": ui.schWeek = addDays(ui.schWeek || mondayOf(todayISO()), act === "sch-prev" ? -7 : 7); render(); break;
-    case "sch-notices": openSheet(`<div class="sheet">${head("Notices")}<div class="sheet-body sch-ntc-body">${schNoticeHtml}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`); break;
+    case "sch-notices": openSheet(`<div class="sheet">${head(/sch-tiles/.test(schNoticeHtml) ? "This Week" : "Notices")}<div class="sheet-body sch-ntc-body">${schNoticeHtml}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`); break;
     case "sch-today": ui.schWeek = mondayOf(todayISO()); ui.schDay = null; render(); break;
     case "sch-day": ui.schDay = Number(id); render(); break;
     case "sch-mode": {

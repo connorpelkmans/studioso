@@ -11026,6 +11026,13 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   .grp-item-btns > [data-act="grp-rsvp"][data-s="no"]{border-radius:0 999px 999px 0;margin-right:8px}
   .grp-item-btns > [data-act="grp-rsvp"]:is(:hover,:focus-visible,[aria-pressed="true"]){z-index:1}
 }
+/* Schedule, Notices: the week reads as tiles (class time, events, deadlines) instead of one long sentence */
+.sch-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.sch-tile{display:grid;gap:2px;padding:12px;border-radius:12px;background:var(--soft);text-align:start}
+.sch-tile > b{font-size:1.35rem;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--ink)}
+.sch-tile > span{font-size:.8rem;color:var(--muted)}
+.sch-ntc-body .sch-tip{margin:10px 0 0}
+.sch-ntc-body .sch-tiles + .sch-tip + .sch-ntc{margin-top:12px}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}

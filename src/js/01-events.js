@@ -167,7 +167,7 @@ document.addEventListener("click", e => {
     case "arch-course-restore": restoreCourse(id); break;
     case "new-term": if (dlg.open) dlg.close(); setTimeout(newTermSheet, 30); break;
     case "sch-prev": case "sch-next": ui.schWeek = addDays(ui.schWeek || mondayOf(todayISO()), act === "sch-prev" ? -7 : 7); render(); break;
-    case "sch-notices": openSheet(`<div class="sheet">${head("Notices")}<div class="sheet-body sch-ntc-body">${schNoticeHtml}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`); break;
+    case "sch-notices": openSheet(`<div class="sheet">${head(/sch-tiles/.test(schNoticeHtml) ? "This Week" : "Notices")}<div class="sheet-body sch-ntc-body">${schNoticeHtml}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`); break;
     case "sch-today": ui.schWeek = mondayOf(todayISO()); ui.schDay = null; render(); break;
     case "sch-day": ui.schDay = Number(id); render(); break;
     case "sch-mode": {
