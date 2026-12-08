@@ -669,3 +669,6 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > :is([data-act=wkr-later],[data-act=wkr-skip]){order:2}
   #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > [data-act=wkr-later]{margin-left:-8px}
 }
+/* Do This Next, Details: a long note sat between the tags and split them into a column of one tag per line.
+   The tags come first and pack together; the notes follow underneath as plain lines */
+.next-up .nu-why > .nu-note{order:1}
