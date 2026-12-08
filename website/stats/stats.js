@@ -49,7 +49,7 @@
     tab_notes: "Notes", tab_groups: "Groups", tab_companion: "Companion", tab_files: "Files", tab_emails: "Emails", tab_scrapbook: "Scrapbook", tab_archive: "Archive",
     study_cards: "Reviewed flashcards", focus: "Focus timer", ai: "AI features", study_room: "Study rooms", learn: "Learn mode", match: "Match game", exam_prep: "Exam Prep",
     writing_studio: "Writing Studio", concept_map: "Concept Maps", whiteboard: "Whiteboard", presentations: "Presentations", breakdown: "Task Breakdown",
-    exam_sheet: "Exam Sheet", teach_back: "Teach Back", pdf_tools: "PDF Tools", invites: "Invite Friends"};
+    exam_sheet: "Exam Sheet", teach_back: "Teach Back", pdf_tools: "PDF Tools", invites: "Invite Friends", school_sync: "School Sync", review_asked: "Asked for a review"};
   var PLATFORMS = {web: "Website", app: "Installed web app", desktop: "Desktop app", ios: "iPhone and iPad", android: "Android", other: "Other"};
   var LANGS = {en: "English", es: "Spanish", fr: "French", de: "German", pt: "Portuguese", it: "Italian", nl: "Dutch", zh: "Chinese", ja: "Japanese", ko: "Korean",
     ar: "Arabic", hi: "Hindi", ru: "Russian", tr: "Turkish", pl: "Polish", vi: "Vietnamese", id: "Indonesian", th: "Thai", sv: "Swedish", uk: "Ukrainian", unknown: "Not given"};
@@ -99,6 +99,12 @@
     });
     $("st-ret").innerHTML = ret.map(function (r) { return tile("After " + (r.k === 1 ? "1 Day" : r.k + " Days"), pct(r.back, r.made), r.made ? fmt(r.back) + " of " + fmt(r.made) + " new accounts" : "Not enough days yet"); }).join("");
 
+    // weekly and monthly actives (saved in the nightly count)
+    var wk = rows.filter(function (r) { return r.active_30d != null; }), wl = wk[wk.length - 1] || {};
+    $("st-active").innerHTML = tile("Active in the Last 7 Days", wl.day ? fmt(wl.active_7d) : "–", wl.day ? "Up to " + dayName(wl.day) : "Counted from tonight") +
+      tile("Active in the Last 30 Days", wl.day ? fmt(wl.active_30d) : "–", wl.day ? "Up to " + dayName(wl.day) : "") +
+      tile("Daily ÷ Monthly", wl.day ? pct(wl.active_accounts, wl.active_30d) : "–", wl.day ? "20% or more is healthy for a study app" : "");
+
     // first day setup: only days the nightly count has measured (new_with_* is empty on days saved before this was added)
     var measured = rows.filter(function (r) { return r.new_with_course != null; }), made = measured.reduce(function (a, r) { return a + (Number(r.signups) || 0); }, 0);
     $("st-setup").innerHTML = [["new_with_course", "Added a Course"], ["new_with_task", "Added a Task"], ["new_with_deck", "Added a Deck"]].map(function (c) {
@@ -123,7 +129,13 @@
     $("st-use-tiles").innerHTML = tile("Focus Minutes", fmt(sums.focus_minutes), reports ? fmt(Math.round((sums.focus_minutes || 0) / reports)) + " per reporting device a day" : "") +
       tile("Flashcards Reviewed", fmt(sums.cards_reviewed), reports ? fmt(Math.round((sums.cards_reviewed || 0) / reports)) + " per reporting device a day" : "") +
       tile("Devices Reporting", fmt(reports), "Device-days in this period");
-    $("st-features").innerHTML = hbars(Object.keys(byKind.feature || {}).map(function (k) { return {label: FEATURES[k] || k, v: byKind.feature[k], sub: ""}; }),
+    var F = byKind.feature || {}, obStart = F.ob_started || 0;
+    $("st-ob").innerHTML = hbars([{label: "Started", v: obStart, sub: ""}, {label: "Finished", v: F.ob_finished || 0, sub: share(F.ob_finished || 0, obStart)},
+      {label: "Skipped", v: F.ob_skipped || 0, sub: share(F.ob_skipped || 0, obStart)}], {empty: "No setups reported yet."});
+    var skips = Object.keys(F).filter(function (k) { return /^ob_skip_at_/.test(k); }), skipAll = skips.reduce(function (a, k) { return a + F[k]; }, 0);
+    var STEPS = {welcome: "Welcome", area: "Your Studies", courses: "Courses", theme: "Theme", hours: "Study Hours", reminders: "Reminders", ai: "AI", app: "Get the App", backups: "Backups", pro: "Free Pro Weeks"};
+    $("st-ob-skip").innerHTML = hbars(skips.map(function (k) { var id = k.replace(/^ob_skip_at_/, ""); return {label: STEPS[id] || id, v: F[k], sub: share(F[k], skipAll)}; }), {empty: "No skips reported yet."});
+    $("st-features").innerHTML = hbars(Object.keys(byKind.feature || {}).filter(function (k) { return !/^ob_/.test(k); }).map(function (k) { return {label: FEATURES[k] || k, v: byKind.feature[k], sub: ""}; }),
       {max: 40, fmt: function (v) { return share(v, reports); }, empty: "No usage reports yet."});
     var plat = {};
     (data.platforms || []).forEach(function (c) { if (since && c.day < since) return; plat[c.platform] = (plat[c.platform] || 0) + Number(c.n || 0); });
@@ -136,6 +148,39 @@
     $("st-versions").innerHTML = hbars(Object.keys(vers).map(function (k) { return {label: k === "other" ? "Unknown" : k, v: vers[k], sub: share(vers[k], vAll)}; }), {empty: "No check-ins with a version yet."});
     var lg = byKind.lang || {}, lAll = Object.keys(lg).reduce(function (a, k) { return a + lg[k]; }, 0);
     $("st-langs").innerHTML = hbars(Object.keys(lg).map(function (k) { return {label: LANGS[k] || k, v: lg[k], sub: share(lg[k], lAll)}; }), {max: 10, empty: "No usage reports yet."});
+
+    // what accounts have, invites, credits and health
+    var X = data.usage || {}, lib = X.library || {}, kinds = lib.kinds || {}, acc = (data.totals || {}).accounts || 0, st = lib.storage || {};
+    var gb = function (b) { b = Number(b) || 0; return b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.round(b / 1e3) + " KB"; };
+    $("st-lib-tiles").innerHTML = tile("In a Study Group", fmt(lib.in_groups), pct(lib.in_groups, acc) + " of accounts" + (lib.group_count != null ? ", " + fmt(lib.group_count) + " groups" : "")) +
+      (lib.reminders != null ? tile("Reminders On", fmt(lib.reminders), pct(lib.reminders, acc) + " of accounts get push reminders") : "") +
+      (lib.storage ? tile("Storage Used", gb((st.data_bytes || 0) + (st.file_bytes || 0) + (st.backup_bytes || 0)), gb(st.file_bytes) + " of files, from " + fmt(st.with_files) + " accounts") : "");
+    var KN = {course: "A course", task: "A task", deck: "A flashcard deck", note: "A note", event: "A calendar event"};
+    $("st-lib").innerHTML = hbars(Object.keys(KN).map(function (k) { return {label: KN[k], v: Number(kinds[k]) || 0, sub: pct(kinds[k], acc)}; }));
+    var iv = X.invites || {};
+    $("st-inv").innerHTML = hbars([{label: "Joined", v: Number(iv.joined) || 0, sub: ""}, {label: "Counted", v: Number(iv.counted) || 0, sub: pct(iv.counted, iv.joined)},
+      {label: "Still waiting", v: Number(iv.waiting) || 0, sub: pct(iv.waiting, iv.joined)}, {label: "Held (own account)", v: Number(iv.held) || 0, sub: pct(iv.held, iv.joined)}], {empty: "No one joined from an invite in this period."});
+    var cr = {earned: 0, bought: 0, spent: 0}, crDay = {};
+    (X.credits || []).forEach(function (c) { if (since && c.day < since) return; ["earned", "bought", "spent"].forEach(function (k) { cr[k] += Number(c[k]) || 0; }); crDay[c.day] = Number(c.spent) || 0; });
+    rows.forEach(function (r) { r.credits_spent = crDay[r.day] || 0; });
+    $("st-credits").innerHTML = tile("Earned by Studying", fmt(cr.earned), "") + tile("Bought", fmt(cr.bought), "") +
+      tile("Spent in the Shop", fmt(cr.spent), cr.earned + cr.bought ? pct(cr.spent, cr.earned + cr.bought) + " of what came in" : "");
+    var ld = byKind.load || {}, ldAll = Object.keys(ld).reduce(function (a, k) { return a + ld[k]; }, 0);
+    var LD = [["under_1s", "Under 1 second"], ["1_2s", "1 to 2 seconds"], ["2_4s", "2 to 4 seconds"], ["4_8s", "4 to 8 seconds"], ["over_8s", "Over 8 seconds"]];
+    // in order of speed, not size (a ranked list would scramble the ranges)
+    $("st-load").innerHTML = ldAll ? '<ul class="st-hb">' + LD.map(function (x) { var v = ld[x[0]] || 0, m = Math.max.apply(null, LD.map(function (y) { return ld[y[0]] || 0; }));
+      return '<li><span class="st-hl">' + x[1] + '</span><span class="st-ht"><span class="st-hf" data-w="' + (v ? Math.max(0.5, 100 * v / m).toFixed(1) : 0) + '"></span></span><span class="st-hv">' + share(v, ldAll) + "<small>" + fmt(v) + "</small></span></li>"; }).join("") + "</ul>"
+      : '<p class="st-empty">No usage reports yet.</p>';
+    var dl = byKind.deleted || {}, dlAll = Object.keys(dl).reduce(function (a, k) { return a + dl[k]; }, 0);
+    var DL = {same_day: "The same day", first_week: "In the first week", first_month: "In the first month", older: "Older"};
+    $("st-deleted").innerHTML = hbars(Object.keys(dl).map(function (k) { return {label: DL[k] || k, v: dl[k], sub: share(dl[k], dlAll)}; }), {empty: "No accounts deleted in this period."});
+    var fb = X.feedback || [], fbAll = fb.reduce(function (a, x) { return a + Number(x.n || 0); }, 0), fbOpen = fb.reduce(function (a, x) { return a + Number(x.open || 0); }, 0);
+    $("st-feedback").innerHTML = hbars(fb.map(function (x) { return {label: x.category.charAt(0).toUpperCase() + x.category.slice(1), v: Number(x.n) || 0, sub: x.open ? "(" + fmt(x.open) + ")" : ""}; }), {empty: "No feedback in this period."});
+    var signedUp = rows.reduce(function (a, r) { return a + (Number(r.signups) || 0); }, 0), fast = (ld.under_1s || 0) + (ld["1_2s"] || 0);
+    $("st-health-tiles").innerHTML = tile("Opens in Under 2 Seconds", ldAll ? pct(fast, ldAll) : "–", ldAll ? fmt(ldAll) + " openings measured" : "") +
+      tile("Accounts Deleted", fmt(dlAll), signedUp ? "vs " + fmt(signedUp) + " made" : "") +
+      tile("Feedback Waiting", fmt(fbOpen), fmt(fbAll) + " sent this period") +
+      tile("Review Prompts Shown", fmt(F.review_asked), "In the phone and Mac apps");
 
     // upgrade offers (studyboard_upgrade_stats) and crash reports (client_errors), when set up
     var up = {};
@@ -165,7 +210,9 @@
       chart("Joined From an Invite", "invite_joins", rows, "New accounts that opened a friend's link") +
       chart("Focus Minutes", "focus_minutes", rows, "From devices that share usage totals") +
       chart("Flashcards Reviewed", "cards_reviewed", rows, "From devices that share usage totals") +
-      chart("Paying Accounts", "paying", rows, "Counted each night");
+      chart("Paying Accounts", "paying", rows, "Counted each night") +
+      chart("Active in the Last 7 Days", "active_7d", rows, "Accounts that saved something that week") +
+      chart("Credits Spent", "credits_spent", rows, "In the companion shop");
     wireTips(rows);
 
     var cr = Object.keys(size).sort().reverse();
@@ -177,7 +224,7 @@
     var cols = [["active_accounts", "Accounts Active"], ["devices_no_account", "Devices, No Account"], ["devices_account", "Devices, Signed In"], ["signups", "New Accounts"],
       ["people_studied", "People Who Studied"], ["decks_studied", "Decks Studied"], ["quizzes", "Quizzes"], ["group_joins", "Group Joins"], ["deck_adds", "Decks Added"], ["invite_joins", "From Invites"],
       ["new_with_course", "New, Added a Course"], ["new_with_task", "New, Added a Task"], ["new_with_deck", "New, Added a Deck"], ["paying", "Paying"], ["trials", "On a Trial"],
-      ["reports", "Usage Reports"], ["focus_minutes", "Focus Minutes"], ["cards_reviewed", "Cards Reviewed"]];
+      ["active_7d", "Active, 7 Days"], ["active_30d", "Active, 30 Days"], ["reports", "Usage Reports"], ["focus_minutes", "Focus Minutes"], ["cards_reviewed", "Cards Reviewed"]];
     $("st-days-table").innerHTML = "<thead><tr><th>Day</th>" + cols.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "</tr></thead><tbody>" +
       rows.slice().reverse().map(function (r) { return "<tr><td>" + esc(dayName(r.day, true)) + "</td>" + cols.map(function (c) { return "<td>" + fmt(r[c[0]]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody>";
 

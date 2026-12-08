@@ -276,6 +276,9 @@ alter table public.studyboard_stats_daily add column if not exists new_with_task
 alter table public.studyboard_stats_daily add column if not exists new_with_deck int;
 alter table public.studyboard_stats_daily add column if not exists paying int;
 alter table public.studyboard_stats_daily add column if not exists trials int;
+-- Accounts that saved something in the 7 and 30 days up to that day (for how many come back each week and month)
+alter table public.studyboard_stats_daily add column if not exists active_7d int;
+alter table public.studyboard_stats_daily add column if not exists active_30d int;
 -- How many of the accounts made on "cohort" were active on "day" (for coming back after 1 day, 7 days, 30 days)
 create table if not exists public.studyboard_stats_cohorts (
   day date not null,
@@ -356,6 +359,11 @@ begin
     new_with_course = coalesce(t.new_with_course, excluded.new_with_course), new_with_task = coalesce(t.new_with_task, excluded.new_with_task),
     new_with_deck = coalesce(t.new_with_deck, excluded.new_with_deck), paying = coalesce(t.paying, excluded.paying), trials = coalesce(t.trials, excluded.trials),
     computed_at = now();
+  -- weekly and monthly actives: only in the nightly save (they read 30 days of saves), and kept from the first count
+  update public.studyboard_stats_daily t set
+    active_7d = coalesce(t.active_7d, (select count(distinct i.user_id) from public.items i where i.updated_at >= (p_day - 6)::timestamptz and i.updated_at < (p_day + 1)::timestamptz)),
+    active_30d = coalesce(t.active_30d, (select count(distinct i.user_id) from public.items i where i.updated_at >= (p_day - 29)::timestamptz and i.updated_at < (p_day + 1)::timestamptz))
+    where t.day = p_day;
   insert into public.studyboard_stats_cohorts as c (day, cohort, active)
     select p_day, k::date, v::int from jsonb_each_text(s -> 'cohorts') e(k, v)
   on conflict (day, cohort) do update set active = greatest(c.active, excluded.active);
@@ -412,13 +420,17 @@ grant execute on function public.studyboard_launch_stats(int) to authenticated;
 -- kind 'feature':  devices that used that part of Studyboard that day (tab_flashcards, focus, ai, exam_prep...)
 -- kind 'lang':     devices by their browser's language (two letters), for which translation to do next
 -- kind 'sum':      reports (devices that sent a day's usage), focus_minutes, cards_reviewed
+-- kind 'load':     devices by how long the app took to open, the first time that day (under_1s, 1_2s, 2_4s, 4_8s, over_8s)
+-- kind 'deleted':  accounts deleted that day, by how old they were (same_day, first_week, first_month, older)
 create table if not exists public.studyboard_usage_daily (
   day date not null,
-  kind text not null check (kind in ('version', 'feature', 'lang', 'sum')),
+  kind text not null,
   key text not null check (char_length(key) between 1 and 24),
   n bigint not null default 0,
   primary key (day, kind, key)
 );
+alter table public.studyboard_usage_daily drop constraint if exists studyboard_usage_daily_kind_check;
+alter table public.studyboard_usage_daily add constraint studyboard_usage_daily_kind_check check (kind in ('version', 'feature', 'lang', 'sum', 'load', 'deleted'));
 alter table public.studyboard_usage_daily enable row level security;
 revoke all on public.studyboard_usage_daily from public, anon, authenticated;
 
@@ -440,7 +452,8 @@ revoke all on function public.studyboard_usage_add(date, text, text, bigint) fro
 
 -- A device's usage for one finished day, sent once the next day (only with Share Anonymous Usage Totals on). Takes nothing that
 -- says who or which device: no account, no device id, no IP. Like the check-in it can't be checked, so a number can read high.
-create or replace function public.studyboard_usage_report(p_day date, p_features text[], p_lang text default '', p_focus int default 0, p_cards int default 0) returns void
+drop function if exists public.studyboard_usage_report(date, text[], text, int, int);
+create or replace function public.studyboard_usage_report(p_day date, p_features text[], p_lang text default '', p_focus int default 0, p_cards int default 0, p_load text default '') returns void
 language plpgsql volatile security definer set search_path = '' as $$
 declare f text; l text := lower(coalesce(p_lang, ''));
 begin
@@ -452,16 +465,62 @@ begin
   perform public.studyboard_usage_add(p_day, 'lang', case when l ~ '^[a-z]{2,3}$' then l else 'unknown' end, 1);
   perform public.studyboard_usage_add(p_day, 'sum', 'focus_minutes', least(greatest(coalesce(p_focus, 0), 0), 1440));
   perform public.studyboard_usage_add(p_day, 'sum', 'cards_reviewed', least(greatest(coalesce(p_cards, 0), 0), 20000));
+  if p_load in ('under_1s', '1_2s', '2_4s', '4_8s', 'over_8s') then perform public.studyboard_usage_add(p_day, 'load', p_load, 1); end if;
 end $$;
-revoke all on function public.studyboard_usage_report(date, text[], text, int, int) from public;
-grant execute on function public.studyboard_usage_report(date, text[], text, int, int) to anon, authenticated;
+revoke all on function public.studyboard_usage_report(date, text[], text, int, int, text) from public;
+grant execute on function public.studyboard_usage_report(date, text[], text, int, int, text) to anon, authenticated;
+
+-- Account deletions per day, by the account's age: a count, nothing about who (the account is gone)
+create or replace function public.studyboard_count_deletion() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.studyboard_usage_add(current_date, 'deleted', case when old.created_at > now() - interval '1 day' then 'same_day'
+    when old.created_at > now() - interval '7 days' then 'first_week' when old.created_at > now() - interval '30 days' then 'first_month' else 'older' end, 1);
+  return old;
+exception when others then return old;   -- a count must never stop an account from being deleted
+end $$;
+revoke all on function public.studyboard_count_deletion() from public, anon, authenticated;
+drop trigger if exists studyboard_count_deletion on auth.users;
+create trigger studyboard_count_deletion after delete on auth.users for each row execute function public.studyboard_count_deletion();
 
 -- For the stats page (studyboard_launch_stats): the usage totals, the upgrade offers' counts (supabase-plans.sql) and crash reports
 -- per day and version (supabase-error-reports.sql), each only if that part is set up
 create or replace function public.studyboard_usage_since(p_from date) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare up jsonb := '[]'::jsonb; er jsonb := '[]'::jsonb;
+declare up jsonb := '[]'::jsonb; er jsonb := '[]'::jsonb; cr jsonb := '[]'::jsonb; fb jsonb := '[]'::jsonb; lib jsonb; inv jsonb; k bigint;
 begin
+  -- credits per day: earned (study rewards and gifts), bought, and spent in the shop
+  if to_regclass('public.studyboard_credit_ledger') is not null then
+    execute 'select coalesce(jsonb_agg(jsonb_build_object(''day'', d, ''earned'', e, ''bought'', b, ''spent'', s)), ''[]''::jsonb) from (
+               select created_at::date d,
+                 coalesce(sum(delta) filter (where delta > 0 and reason !~* ''^(buy|order|reverse)''), 0) e,
+                 coalesce(sum(delta) filter (where delta > 0 and reason ~* ''^(buy|order)''), 0) b,
+                 coalesce(-sum(delta) filter (where delta < 0 and reason !~* ''^reverse''), 0) s
+               from public.studyboard_credit_ledger where created_at >= $1 group by 1) x' into cr using p_from::timestamptz;
+  end if;
+  -- feedback and bug reports per category (the messages themselves stay in bug_reports)
+  if to_regclass('public.bug_reports') is not null then
+    execute 'select coalesce(jsonb_agg(jsonb_build_object(''category'', c, ''n'', n, ''open'', o)), ''[]''::jsonb) from (
+               select coalesce(nullif(category, ''''), ''other'') c, count(*) n, count(*) filter (where status = ''new'') o
+               from public.bug_reports where created_at >= $1 group by 1) x' into fb using p_from::timestamptz;
+  end if;
+  -- what accounts have now: at least one of each kind, study groups, reminders on, and storage
+  lib := jsonb_build_object(
+    'kinds', coalesce((select jsonb_object_agg(kind, n) from (select i.kind, count(distinct i.user_id) n from public.items i
+                        where i.kind in ('course', 'task', 'deck', 'note', 'event') group by 1) x), '{}'::jsonb),
+    'in_groups', (select count(distinct m.user_id) from public.group_members m),
+    'storage', case when to_regclass('public.studyboard_usage') is not null then (select to_jsonb(x) from (select coalesce(sum(data_bytes), 0) data_bytes, coalesce(sum(file_bytes), 0) file_bytes,
+                 coalesce(sum(backup_bytes), 0) backup_bytes, count(*) filter (where file_bytes > 0) with_files from public.studyboard_usage) x) end);
+  if to_regclass('public.study_groups') is not null then
+    execute 'select count(*) from public.study_groups' into k; lib := lib || jsonb_build_object('group_count', k);
+  end if;
+  if to_regclass('public.push_subscriptions') is not null then
+    execute 'select count(distinct user_id) from public.push_subscriptions' into k; lib := lib || jsonb_build_object('reminders', k);
+  end if;
+  -- invites in this period: joined, counted, held as the inviter's own (alias, same device), still waiting
+  inv := (select jsonb_build_object('joined', count(*), 'counted', count(*) filter (where f.qualified_at is not null),
+            'held', count(*) filter (where f.hold is not null), 'waiting', count(*) filter (where f.qualified_at is null and f.hold is null and current_date <= f.first_day + 30))
+          from public.studyboard_referrals f where f.created_at >= p_from::timestamptz);
   if to_regclass('public.studyboard_upgrade_stats') is not null then
     execute 'select coalesce(jsonb_agg(jsonb_build_object(''reason'', reason, ''event'', event, ''n'', n)), ''[]''::jsonb)
              from (select reason, event, sum(n) n from public.studyboard_upgrade_stats where day >= $1 group by 1, 2) x' into up using p_from;
@@ -473,7 +532,7 @@ begin
   end if;
   return jsonb_build_object(
     'rows', coalesce((select jsonb_agg(jsonb_build_object('day', u.day, 'kind', u.kind, 'key', u.key, 'n', u.n)) from public.studyboard_usage_daily u where u.day >= p_from), '[]'::jsonb),
-    'upgrades', up, 'errors', er);
+    'upgrades', up, 'errors', er, 'credits', cr, 'feedback', fb, 'library', lib, 'invites', inv);
 end $$;
 revoke all on function public.studyboard_usage_since(date) from public, anon, authenticated;
 

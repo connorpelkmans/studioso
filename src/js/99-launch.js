@@ -10,7 +10,7 @@
    4. What's New: after an update, one short card of the 2 or 3 biggest changes, once, when the student isn't busy.
    5. Anonymous usage totals (Settings, Share Anonymous Usage Totals; off with Do Not Track or Global Privacy Control). During the day
       the device notes which parts of Studyboard were used (a list of names like "flashcards" or "focus", no counts per part), how
-      many focus minutes and how many flashcard reviews. The next day it sends that once, with the browser's language (two letters),
+      many focus minutes and how many flashcard reviews, and how long the day's first opening took (a range, like "1 to 2 seconds"). The next day it sends that once, with the browser's language (two letters),
       and forgets it. The server adds each to that day's totals. No account id, device id, content, times or IP address is sent or kept. */
 (() => {
   const DAY_KEY = "studyboard:checkinDay", POL_KEY = "studyboard:versionPolicy", REF_KEY = "studyboard:ref", MYREF_KEY = "studyboard:myRef",
@@ -155,7 +155,7 @@
     if (!useOn() || !(Date.parse(todayISO()) - Date.parse(t.day) <= 3 * 864e5)) { ls.del(USE_SEND); return; }   // too old: dropped, not sent late
     const c = cfg(); if (!c || !c.url || !c.key) return;
     const lang = String((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase().split("-")[0];
-    const args = {p_day: t.day, p_features: Object.keys(t.f || {}).slice(0, 40), p_lang: /^[a-z]{2,3}$/.test(lang) ? lang : "", p_focus: Number(t.focus) || 0, p_cards: Number(t.cards) || 0};
+    const args = {p_day: t.day, p_features: Object.keys(t.f || {}).slice(0, 40), p_lang: /^[a-z]{2,3}$/.test(lang) ? lang : "", p_focus: Number(t.focus) || 0, p_cards: Number(t.cards) || 0, p_load: typeof t.load === "string" ? t.load : ""};
     sending = true;
     try {
       let okd = false;
@@ -169,7 +169,21 @@
     } catch (e) {} finally { sending = false; }
   }
   // what counts as using a part of Studyboard: opening its tab, or one of its buttons (by the start of the button's action name)
-  hook("render", tab => { if (typeof tab === "string" && tab) mark("tab_" + tab); });
+  hook("render", tab => { if (typeof tab === "string" && tab) mark("tab_" + tab); noteLoad(); });
+  // how long the app took to open, the day's first opening, as a range (a tab opened in the background is slow for its own reasons)
+  const shownAtStart = document.visibilityState === "visible";
+  let loadNoted = false;
+  function noteLoad(){
+    if (loadNoted) return; loadNoted = true;
+    if (!shownAtStart || !useOn() || quiet()) return;
+    try {
+      const t = tally(); if (t.load) return;
+      const ms = performance.now();
+      t.load = ms < 1000 ? "under_1s" : ms < 2000 ? "1_2s" : ms < 4000 ? "2_4s" : ms < 8000 ? "4_8s" : "over_8s";
+      ls.set(USE_KEY, JSON.stringify(t));
+    } catch (e) {}
+  }
+  hook("lms-connect", () => { mark("school_sync"); });
   hook("fc-rated", () => mark("study_cards", {cards: 1}));
   hook("stats-focus", e => { if (e && e.minutes > 0) mark("focus", {focus: Number(e.minutes) || 0}); });
   hook("room", e => { if (e && e.type === "join") mark("study_room"); });

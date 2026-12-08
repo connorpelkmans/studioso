@@ -36,9 +36,18 @@ All of this lives in `supabase-launch.sql` (the database) and `src/js/99-launch.
 | App Versions | The check-in now adds one to a total for its version | How fast an update reaches everyone, before using the update switch |
 | Browser Languages | The daily report: the browser's first language, two letters | Which translation to do after Spanish |
 | Upgrade Offers | `studyboard_upgrade_stats` (supabase-plans.sql, already collected; now shown) | Which Pro features people want |
+| Active in the Last 7 / 30 Days, Daily ÷ Monthly | The nightly count: accounts that saved something in that window | Stickiness: how much of the month's audience comes on a typical day |
+| First Setup, Where Setup Was Skipped | The daily report: `ob_started`, `ob_finished`, `ob_skipped`, `ob_skip_at_<step>` | Which welcome step loses people |
+| What Accounts Have | Live totals: accounts with a course, task, deck, note or event; in a study group; with push reminders; storage used (`studyboard_usage`) | Feature adoption across everyone, and hosting cost |
+| Invites This Period | `studyboard_referrals`: joined, counted, still waiting, held as the inviter's own | Whether invites work, and how much gaming is caught |
+| Credits | `studyboard_credit_ledger`, summed per day: earned, bought, spent | Whether the shop economy is balanced (spent near what comes in) |
+| Opening Speed | The daily report: how long the day's first opening took, as a range | Catching a slow release; aim for most under 2 seconds |
+| Accounts Deleted | A trigger on account deletion adds one to that day's total, by account age (nothing else kept) | Churn, and whether people leave right after trying it |
+| Feedback and Bug Reports | `bug_reports`, counted by category, with how many are still `new` | What's waiting for you |
+| Review Prompts Shown, School Sync | The daily report: `review_asked`, `school_sync` | How often the store rating prompt appears; how many open School Sync |
 | Crash Reports by Version | `client_errors` (supabase-error-reports.sql, already collected; now shown) with the version counts | Whether a release is worse than the last one |
 
-The daily usage report (`studyboard_usage_report`) holds the day, the list of parts used (names like `tab_flashcards`, `focus`, `exam_prep`; no counts and no times), the language and the two totals. No account id, device id or IP address is sent or kept; it's on by default, off with Do Not Track or Global Privacy Control, and switched in Settings. Like the check-in, a report can't be checked, so a number can read high if someone sends reports on purpose; a day takes at most 150 different names of a kind, the rest count as "other".
+The daily usage report (`studyboard_usage_report`) holds the day, the list of parts used (names like `tab_flashcards`, `focus`, `exam_prep`; no counts and no times), the language, the two totals and the opening-speed range. No account id, device id or IP address is sent or kept; it's on by default, off with Do Not Track or Global Privacy Control, and switched in Settings. Like the check-in, a report can't be checked, so a number can read high if someone sends reports on purpose; a day takes at most 150 different names of a kind, the rest count as "other".
 
 To count another part of Studyboard, call `SBUSE.mark("name")` where it's used (letters, digits and `_`, up to 24), or add a button prefix to `ACTS` in `src/js/99-launch.js`, and give it a readable name in `FEATURES` in `website/stats/stats.js`. Totals older than 400 days are deleted by the nightly job.
 

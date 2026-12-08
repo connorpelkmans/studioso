@@ -37,7 +37,7 @@
 #st-msg pre{white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:10px;font-size:13px}
 #st-foot{margin-top:14px}
 #st-foot code{font-size:12.5px}
-.st-split{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-top:14px}
+.st-split{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-top:14px}
 .st-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
 .st-card h3{margin:0;font-size:15px}
 .st-card>p{margin:2px 0 10px;font-size:12.5px;color:var(--muted)}
@@ -51,3 +51,4 @@
 .st-empty{color:var(--muted);font-size:13.5px;margin:4px 0}
 @media (max-width:420px){.st-tiles{grid-template-columns:1fr 1fr;gap:10px}.st-tile{padding:12px 13px}.st-v{font-size:26px}}
 .st-table td.st-wrap{white-space:normal;text-align:left;min-width:16em}
+.st-gap{margin-top:14px}

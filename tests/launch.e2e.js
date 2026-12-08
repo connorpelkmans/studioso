@@ -148,16 +148,17 @@ const STUB = () => {
   //    Settings turns it off (and forgets the tally), and Global Privacy Control means off unless turned on
   const YESTERDAY = `const _d = new Date(Date.now() - 864e5), _y = _d.getFullYear() + "-" + String(_d.getMonth() + 1).padStart(2, "0") + "-" + String(_d.getDate()).padStart(2, "0");`;
   { const {ctx, page} = await device({extra: `localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"})); ${YESTERDAY}
-      localStorage.setItem("studyboard:usage", JSON.stringify({day: _y, f: {tab_board: 1, focus: 1, study_cards: 1}, focus: 25, cards: 12}));`});
+      localStorage.setItem("studyboard:usage", JSON.stringify({day: _y, f: {tab_board: 1, focus: 1, study_cards: 1}, focus: 25, cards: 12, load: "1_2s"}));`});
     await page.waitForTimeout(4200);
     ok(ctx.usage.length === 1, "yesterday's usage is sent once, after the check-in: " + ctx.usage.length);
     const u = ctx.usage[0];
-    ok(Object.keys(u).sort().join() === "p_cards,p_day,p_features,p_focus,p_lang",
-      "it sends only the day, the parts used, the language and two totals (no id of any kind): " + JSON.stringify(u));
-    ok(u.p_features.sort().join() === "focus,study_cards,tab_board" && u.p_focus === 25 && u.p_cards === 12 && /^[a-z]{2,3}$|^$/.test(u.p_lang), "with yesterday's parts and totals");
+    ok(Object.keys(u).sort().join() === "p_cards,p_day,p_features,p_focus,p_lang,p_load",
+      "it sends only the day, the parts used, the language, two totals and a speed range (no id of any kind): " + JSON.stringify(u));
+    ok(u.p_features.sort().join() === "focus,study_cards,tab_board" && u.p_focus === 25 && u.p_cards === 12 && u.p_load === "1_2s" && /^[a-z]{2,3}$|^$/.test(u.p_lang), "with yesterday's parts and totals");
     ok(await page.evaluate(() => localStorage.getItem("studyboard:usageSend") === null), "and then forgets it");
     const t = await page.evaluate(() => SBUSE.tally());
     ok(t && t.day !== u.p_day && t.f.tab_board === 1 && !t.f.focus, "today's tally starts fresh, with the tab that's open: " + JSON.stringify(t));
+    ok(/^(under_1s|1_2s|2_4s|4_8s|over_8s)$/.test(t.load), "and how long today's opening took, as a range: " + t.load);
     await page.evaluate(() => SBINVITE.checkin());
     await page.waitForTimeout(400);
     ok(ctx.usage.length === 1, "a later check-in the same day sends nothing more");
