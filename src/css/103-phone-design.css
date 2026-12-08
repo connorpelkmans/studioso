@@ -607,3 +607,4 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .av-form .av-num{position:relative;display:block}
 .av-form .av-num input{width:100%;padding-right:46px;box-sizing:border-box}
 .av-form .av-num i{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:.85rem;color:var(--muted);pointer-events:none}
+.cr3-chg .cr3-chg-k{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}

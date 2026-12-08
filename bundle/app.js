@@ -95012,7 +95012,16 @@ function showSheet(){
   if (!W.past && sug.moves.length) {
     const pv = SH.pv && SH.pv.length ? SH.pv : null, n = sug.moves.length;
     const bI = C.LEVELS.indexOf(sug.before.level), aI = C.LEVELS.indexOf(sug.after.level);
-    box = `<div class="cr-box cr3-box${SH.focus ? " focus" : ""}" id="crSug"><div class="cr3-bh"><h3>Ease This Week</h3><span class="cr3-chg"><span class="cr-pill lv${bI}">${esc(LV_WORD[bI])}</span><span aria-hidden="true">→</span><span class="cr-pill lv${aI}">${esc(LV_WORD[aI])}</span></span></div>
+    // when the level word stays the same ("Crunch → Crunch" said nothing), show the load itself going down
+    const sameLv = aI === bI, B = sug.before || {}, A = sug.after || {};
+    const useScore = !sameLv || Math.abs((B.score || 0) - (A.score || 0)) >= 0.05;
+    // scaled to the numbers this sheet already shows (the suggester's model counts load a little differently)
+    const shown = useScore ? (W.capacity > 0 ? W.demand / W.capacity : W.score) : W.peak, b0 = useScore ? B.score : B.peak, a0 = useScore ? A.score : A.peak;
+    const aShown = b0 > 0 ? shown * a0 / b0 : a0;
+    const bTxt = sameLv ? ratioText(shown) : LV_WORD[bI], aTxt = sameLv ? ratioText(aShown) : LV_WORD[aI];
+    const chgLbl = sameLv ? `${useScore ? "Week load" : "Busiest day"} ${bTxt} to ${aTxt}, still ${LV_WORD[aI]}` : `${LV_WORD[bI]} to ${LV_WORD[aI]}`;
+    const chg = `<span class="cr3-chg" role="img" aria-label="${esc(chgLbl)}">${sameLv ? `<span class="cr3-chg-k">${useScore ? "Load" : "Busiest Day"}</span>` : ""}<span class="cr-pill lv${bI}">${esc(bTxt)}</span><span aria-hidden="true">→</span><span class="cr-pill lv${aI}">${esc(aTxt)}</span></span>`;
+    box = `<div class="cr-box cr3-box${SH.focus ? " focus" : ""}" id="crSug"><div class="cr3-bh"><h3>Ease This Week</h3>${chg}</div>
       <p class="mini" style="margin:0">${n === 1 ? "Start one task earlier" : `Start ${n} tasks earlier`}${aI === bI ? " to make this week a little lighter" : ""}. Due dates stay as they are.</p>
       <ul class="cr3-moves">${sug.moves.map(x => { const t = state.tasks[x.id]; return `<li style="--c:${esc(colorOf(t && t.courseId))}"><b>${esc(x.title)}</b><span class="mini">${esc(moveText(x))}</span></li>`; }).join("")}</ul>
       ${pv ? previewHtml(ws, pv) : ""}
