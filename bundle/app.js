@@ -9776,7 +9776,7 @@ function nextUpHtml(F, pre){
         ${n.step ? `<span class="nu-step">Next step: ${esc(n.step.text)}</span>` : ""}${(w => w ? `<span class="nu-ws">${w}</span>` : "")(window.SBWRITE ? SBWRITE.chip(t, {stage: true}) : "")}${window.SBSMART && SBSMART.chipHtml ? SBSMART.chipHtml(t) : ""}
       </div>
       ${lmsGoBtn(t)}
-      <div class="nu-acts">${nuFocusBtn(t, n.mins, `Start a ${n.mins}m Focus`)}${window.SBPREP ? SBPREP.matBtn(t) : ""}${window.SBMOMENT ? SBMOMENT.rowBtn(t) : ""}${t.type === "Study" && (t.studyDecks || []).length && !t.matKind ? `<button class="btn small" data-act="fc-study-plan" data-id="${esc(t.id)}">Study Cards</button>` : ""}${t.gt ? "" : `<button class="btn small" data-act="log-time" data-id="${esc(t.id)}" title="Type in time you worked on this">Log Time</button><button class="btn small" data-act="nu-enough" data-id="${esc(t.id)}" title="You have done enough on this today, so move on. It stays on your list.">Enough for Today</button>`}${nuBackBtn()}</div>
+      <div class="nu-acts">${(rb => rb ? rb + nuFocusBtn(t, n.mins, `Start a ${n.mins}m Focus`).replace('class="btn primary small"', 'class="btn small"') : nuFocusBtn(t, n.mins, `Start a ${n.mins}m Focus`))(window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "row") : "")}${window.SBPREP ? SBPREP.matBtn(t) : ""}${window.SBMOMENT ? SBMOMENT.rowBtn(t) : ""}${t.type === "Study" && (t.studyDecks || []).length && !t.matKind ? `<button class="btn small" data-act="fc-study-plan" data-id="${esc(t.id)}">Study Cards</button>` : ""}${t.gt ? "" : `<button class="btn small" data-act="log-time" data-id="${esc(t.id)}" title="Type in time you worked on this">Log Time</button><button class="btn small" data-act="nu-enough" data-id="${esc(t.id)}" title="You have done enough on this today, so move on. It stays on your list.">Enough for Today</button>`}${nuBackBtn()}</div>
     </div>
   </div>`;
 }
@@ -15837,7 +15837,7 @@ function planRow(x, i, showScore, noRank){
     ${t.gt || t.xs ? `<span class="check gt-dot" aria-hidden="true"></span>` : `<button class="check" data-act="toggle" data-id="${esc(t.id)}" aria-label="Mark complete: ${esc(t.title)}">${CHECK}</button>`}
     <button class="plan-main" ${gtOpenAttrs(t)}${rs.length ? ` data-why="${esc(JSON.stringify(planWhyData(rs)))}"` : ""}><span class="task-title">${esc(t.title)}</span>${t.gt ? `<span class="pr-chip gt-chip">${esc(t.gt.name)}</span>` : ""}${c ? `<span class="pr-chip">${esc(courseLabel(c))}</span>` : ""}${MILESTONE(t.type) && window.SBPREP && SBPREP.chip ? SBPREP.chip(t) : ""}</button>${c ? `<span class="pr-chip pr-chip-out">${esc(courseLabel(c))}</span>` : ""}
     ${lead ? rest.length ? `<button class="pr-why${/^(Overdue|Past due)/.test(lead) ? " late" : ""}" data-act="plan-why" data-id="${esc(key)}" aria-expanded="${open}" aria-controls="pw-${esc(key)}" title="${short ? esc(lead) + ". " : ""}Show all ${rs.length} reasons"><span class="pr-lead">${esc(lead)}</span>${short ? `<span class="pr-n" aria-hidden="true">+${rest.length} more</span>` : `<svg class="pf-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`}</button>` : `<span class="pr-why${/^(Overdue|Past due)/.test(lead) ? " late" : ""}"><span class="pr-lead">${esc(lead)}</span></span>` : `<span class="pr-why"></span>`}
-    <span class="plan-side">${lmsGoBtn(t)}${window.SBPREP ? SBPREP.matBtn(t) : ""}${!showScore && window.SBMOMENT ? SBMOMENT.rowBtn(t) : ""}${side}${showScore || !canDoNow(t) ? "" : `<button class="focus-go" data-act="pomo-task" ${focusAttrs(t)} aria-label="Start a focus session on ${esc(t.title)}" title="Start a focus session">${TOMATO}</button>`}${showScore || t.gt ? "" : `<button class="focus-go lt-go" data-act="log-time" data-id="${esc(planTaskId(t))}" aria-label="Log time on ${esc(t.title)}" title="Log time you worked on this">${CLOCK_IC}</button>`}</span>
+    <span class="plan-side">${lmsGoBtn(t)}${!showScore && window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "row") : ""}${window.SBPREP ? SBPREP.matBtn(t) : ""}${!showScore && window.SBMOMENT ? SBMOMENT.rowBtn(t) : ""}${side}${showScore || !canDoNow(t) ? "" : `<button class="focus-go" data-act="pomo-task" ${focusAttrs(t)} aria-label="Start a focus session on ${esc(t.title)}" title="Start a focus session">${TOMATO}</button>`}${showScore || t.gt ? "" : `<button class="focus-go lt-go" data-act="log-time" data-id="${esc(planTaskId(t))}" aria-label="Log time on ${esc(t.title)}" title="Log time you worked on this">${CLOCK_IC}</button>`}</span>
     ${((sl, ws) => !showScore && ((sl && sl.length) || x.moved > 0.05 || ws) ? `<span class="pr-slot">${sl && sl.length ? `<b>${esc(availSlotText(sl))}</b>` : ""}${x.moved > 0.05 ? `${sl && sl.length ? " " : ""}<span class="mini">${esc(fmtHM(x.moved))} moved to a lighter day</span>` : ""}${ws}</span>` : "")(FOCUS && FOCUS.slotsBy ? FOCUS.slotsBy[t.id] : null, !showScore && window.SBWRITE && SBWRITE.planLine ? SBWRITE.planLine(t, x) : "")}
     ${!showScore && window.SBSMART && SBSMART.chipHtml ? SBSMART.chipHtml(t) : ""}
     ${rest.length ? `<ul class="pr-more" id="pw-${esc(key)}"${open ? "" : " hidden"}>${rest.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
@@ -19966,19 +19966,22 @@ function taskView(t0){
       ${hint ? `<p class="mini tv-hint">${esc(hint)}</p>` : ""}</div>`;
     const cl = items.length ? `<div class="tv-cl"><h3>${esc(cfg.checklist || "Checklist")} <span class="mini">${items.filter(i => i.done).length}/${items.length}</span></h3><ul>${items.map((i, k) => `<li class="${i.done ? "done" : ""}"><label><input type="checkbox" data-tv-cl="${k}" ${i.done ? "checked" : ""}><span>${esc(i.text)}</span></label></li>`).join("")}</ul></div>` : "";
     const prepBtn = ms && t.due > today && !done ? (ps => `<button type="button" class="btn" data-act="exam-plan" data-id="${esc(id)}">${ps.length ? `Prep Plan (${ps.filter(x => x.status === "done").length}/${ps.length})` : "Plan My Prep"}</button>`)(planSessions(id)) : "";
+    // a task with its reading attached opens it from here: the sheet's one primary button (Edit steps back)
+    const readGo = window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "sheet") : "";
     const keep = document.activeElement && document.activeElement.id === "tvBar" && dlg.contains(document.activeElement), sc = dlg.querySelector(".occv-body"), top = sc ? sc.scrollTop : 0;
     openSheet(`<div class="sheet occv tv" style="--c:${esc(colorOf(t.courseId))}">
       <div class="occv-band">${band}${(off => off ? `<button type="button" class="icon-btn occv-x occv-resync" data-act="lms-resync" data-id="${esc(id)}" aria-label="Resync with ${esc(off.site)}" title="You moved this, so ${esc(off.site)} no longer updates it. Resync puts it back to ${esc(statusLabels(t.type)[off.ss] || off.ss)} and keeps it in step.">${RESYNC_IC}</button>` : "")(window.SBLMS_OFF ? SBLMS_OFF(t) : null)}<button type="button" class="icon-btn occv-x" data-act="close" aria-label="Close">${CLOSE}</button></div>
       <div class="sheet-body occv-body">
         <h2 class="occv-title">${esc(t.title)}</h2>
         <div class="occv-tags">${tags}</div>
+        ${readGo ? `<div class="tv-next">${readGo}</div>` : ""}
         <ul class="occv-rows">${rows.map(([i, a, b]) => `<li><span class="occv-ri">${i}</span><div><b>${a}</b>${b ? `<span>${b}</span>` : ""}</div></li>`).join("")}</ul>
         ${window.SBBREAK && SBBREAK.offerHtml ? SBBREAK.offerHtml(t) : ""}
         ${window.SBGRADES && SBGRADES.stakesHtml ? SBGRADES.stakesHtml(t) : ""}
         ${cl}
         ${prog}
       </div>
-      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn primary" id="tvEdit">Edit</button></div></div>`)(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}`)}
+      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn${readGo && !done ? "" : " primary"}" id="tvEdit">Edit</button></div></div>`)(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}`)}
     </div>`);
     const sc2 = dlg.querySelector(".occv-body"); if (sc2) sc2.scrollTop = top;
     $("#tvEdit").addEventListener("click", () => { const x = state.tasks[id]; if (x) taskForm(x); });
@@ -22327,7 +22330,7 @@ function fileRowMore(f, read, pv){
   if (f.summary && !inPreview()) it.push(`<button type="button" class="btn" role="menuitem" data-act="f-summarize" data-id="${esc(f.id)}">${FR_IC.sum}Summary</button>`);
   if (read) {
     it.push(`<button type="button" class="btn" role="menuitem" data-act="pdr-open" data-id="${esc(f.id)}">${FR_IC.read}Read</button>`);
-    if (fileKind(f) === "pdf") it.push(`<button type="button" class="btn" role="menuitem" data-act="pde-edit" data-id="${esc(f.id)}">${FR_IC.edit}Edit</button>`);
+    if (fileKind(f) === "pdf") it.push(`<button type="button" class="btn" role="menuitem" data-act="pde-edit" data-id="${esc(f.id)}">${FR_IC.edit}Edit PDF</button>`);
   } else if (pv) it.push(`<button type="button" class="btn" role="menuitem" data-act="f-preview" data-id="${esc(f.id)}">${FR_IC.read}Preview</button>`);
   else it.push(`<a class="btn" role="menuitem" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${FR_IC.open}Open</a>`);
   return `<details class="ph-more fr-more"><summary class="btn small" aria-label="Actions for ${esc(f.name)}" title="More"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></summary><div class="ph-menu" role="menu">${it.join("")}</div></details>`;
@@ -22417,7 +22420,7 @@ function fileSheet(f){
   const isLink = f.kind === "link" || f.kind === "cloud", isCloud = f.kind === "cloud";
   // What you can do with the file, in one row under its name (Read and Edit for PDFs, Summarize, Open)
   const pdf = !isLink && window.SBPRO && SBPRO.canRead && SBPRO.canRead(f);
-  const fileActs = `<div class="fs-acts">${!isLink && window.SBPRO && SBPRO.fileBtns ? SBPRO.fileBtns(f) : ""}${pdf && fileKind(f) === "pdf" && window.SBPDE ? `<button type="button" class="btn" data-act="pde-edit" data-id="${esc(f.id)}">Edit PDF</button>` : ""}${canPreview(f) && !(window.SBPRO && SBPRO.canRead && SBPRO.canRead(f)) ? `<button type="button" class="btn" data-act="f-preview" data-id="${esc(f.id)}">Preview</button>` : ""}${(!isLink || isCloud) && !inPreview() && readableFile(f) ? `<button type="button" class="btn ai-btn" data-act="f-summarize" data-id="${esc(f.id)}">${AI_ICON} ${f.summary ? "Summary" : "Summarize"}</button>` : ""}${!isLink && !DESK && fvPhone() && fvKind(f) ? `${fvKind(f) !== "office" && !pdf ? `<button type="button" class="btn primary" data-act="f-view" data-id="${esc(f.id)}">Open</button>` : ""}<button type="button" class="btn" data-act="f-save" data-id="${esc(f.id)}">${nativeShell() ? "Share or Open In…" : "Download"}</button>` : `<a class="btn" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${pdf && fileKind(f) === "pdf" ? (DESK ? "Open in Another App" : "Open in Browser") : (pdf || canPreview(f)) && !DESK ? "Download" : "Open"}</a>`}</div>`;
+  const fileActs = `<div class="fs-acts">${!isLink && window.SBPRO && SBPRO.fileBtns ? SBPRO.fileBtns(f) : ""}${pdf && fileKind(f) === "pdf" && window.SBPDE ? `<button type="button" class="btn" data-act="pde-edit" data-id="${esc(f.id)}">Edit PDF</button><button type="button" class="btn" data-act="pde-ptools-open" data-id="${esc(f.id)}">PDF Tools</button>` : ""}${canPreview(f) && !(window.SBPRO && SBPRO.canRead && SBPRO.canRead(f)) ? `<button type="button" class="btn" data-act="f-preview" data-id="${esc(f.id)}">Preview</button>` : ""}${(!isLink || isCloud) && !inPreview() && readableFile(f) ? `<button type="button" class="btn ai-btn" data-act="f-summarize" data-id="${esc(f.id)}">${AI_ICON} ${f.summary ? "Summary" : "Summarize"}</button>` : ""}${!isLink && !DESK && fvPhone() && fvKind(f) ? `${fvKind(f) !== "office" && !pdf ? `<button type="button" class="btn primary" data-act="f-view" data-id="${esc(f.id)}">Open</button>` : ""}<button type="button" class="btn" data-act="f-save" data-id="${esc(f.id)}">${nativeShell() ? "Share or Open In…" : "Download"}</button>` : `<a class="btn" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${pdf && fileKind(f) === "pdf" ? (DESK ? "Open in Another App" : "Open in Browser") : (pdf || canPreview(f)) && !DESK ? "Download" : "Open"}</a>`}</div>`;
   openSheet(`<form class="sheet">${head(isCloud ? CLOUD_NAMES[f.cloud.p] + " File" : isLink ? "Link" : "File")}
     <div class="sheet-body">
       <label class="f"><span class="lh">Name ${REQ}</span><input type="text" name="name" required maxlength="200" value="${esc(f.name)}"></label>
@@ -106156,7 +106159,8 @@ var SBPRO = null;
     sbai: "AI built in, no key needed: flashcards, quizzes, summaries and more.",
     forecast: "For each exam: how ready you'll be on the day at your pace, what finishing your prep plan gets you, and the topic to work on next.",
     calsync: "Your classes and shifts come in from Google Calendar or Outlook, so study is never booked over them. Your deadlines and sessions go out.",
-    reader: "Read PDFs and Office files, highlight, turn highlights into notes and cards, and fix a PDF's text.",
+    reader: "Open a reading from its task and pick up where you left off. Reading, highlighting and notes from highlights are free; Pro adds Ask, Study and cards from your highlights.",
+    pdftools: "Page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks, a password, comparing versions and converting files. In Files and under the Reader's More.",
     lecture: "Record a class, or add photos of the board or slides. You get a summary, study notes and draft cards that count toward your next exam.",
     writing: "Sources, citations in 10,000+ styles, quotes from your highlights, an outline, and a citation check that fixes what it can, right in your Google Doc or Word file.",
     cmap: "Concept maps are free for everyone. Pro adds every theme and subject style, pictures, videos, any colour, PDF and lecture links, Scan a Drawing and Colour by Knowledge.",
@@ -106197,8 +106201,8 @@ var SBPRO = null;
   // The Free and Pro table. A feature the free plan has a few free uses of shows them, worked out from the same rule that counts
   // them (PLAN.runsCell: RUN_RULES and the server's free_runs), and Unlimited for Pro; the free uses with no feature row of their
   // own (Quiz Me, Photo to Note…) follow the top ones
-  const RUN_OF = {writing: "writing", forecast: "forecast", reader: "pdfedit", lecture: "lecture", rubric: "rubric", fixgrade: "fix", print: "print", present: "present", teachback: "teach", smartremind: "smart"};
-  const MORE_RUNS = ["quiz", "solve", "mock", "photo", "link", "wbpic"];
+  const RUN_OF = {writing: "writing", forecast: "forecast", lecture: "lecture", rubric: "rubric", fixgrade: "fix", print: "print", present: "present", teachback: "teach", smartremind: "smart"};
+  const MORE_RUNS = ["quiz", "solve", "mock", "pdfedit", "photo", "link", "wbpic"];
   const cell = k => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsCell ? PLAN.runsCell(k) : ""; } catch (e) { return ""; } };
   const compareRows = () => {
     const top = TOP.concat(["fixgrade", "teachback", "present", "print", "smartremind"]);
@@ -108736,11 +108740,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   let R = null;
   const fileOf = () => R && state.files[R.fid];
   const hlOf = f => (Array.isArray(f && f.hl) ? f.hl : []).filter(h => h && h.id && Array.isArray(h.r));
-  const READ_WHY = "Reading and highlighting are free. Studyboard Pro adds comments, flashcards from your highlights, Edit, Ask and Study, Turn In and the rest of the PDF tools.";
+  const READ_WHY = "Reading and highlighting are free, and so are notes from your highlights. Studyboard Pro adds Ask, Study, cards from your highlights, comments, Read Aloud, Edit PDF and PDF Tools.";
   // what a free plan can't do in the reader: make highlights, comments, notes or cards (proWhy opens the Pro sheet instead)
   // Free plan: reading, highlighting (colours, underline, strike-through), notes from highlights, the Highlights list and Copy are free.
-  // These stay Pro: comments, cards from highlights, Add to Paper (Writing Studio), and the Edit, Pen, Ask and Study and download tools
-  // (those aren't drawn on the free plan; this set catches the rest). Editing a comment made on Pro stays open (pdr-cm).
+  // These stay Pro: comments, cards from highlights, Add to Paper (Writing Studio), and Ask, Study, Read Aloud, Edit PDF and PDF Tools
+  // (those show on the free plan with the Pro tag, and open the Pro sheet). Editing a comment made on Pro stays open (pdr-cm).
   const PDR_PRO = new Set(["pdr-pro", "pdr-sel-paper", "pdr-paper", "pdr-paper-to", "pdr-sel-cm", "pdr-cm-mode", "pdr-sel-card", "pdr-hl-card", "pdr-card-ai", "pdr-card-save"]);
   const mine = () => { const f = fileOf(); return hlOf(f).filter(h => h.a === R.rev); };
   function saveHl(list, label){
@@ -108762,7 +108766,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const fitPref = () => { try { return localStorage.getItem(FIT_KEY) === "page" ? "page" : "width"; } catch (e) { return "width"; } };
 
   /* Opening */
-  async function open(fid, page){
+  // o.task: the task it's opened from (its reading), so the pages read count for it
+  async function open(fid, page, o){
     const f = state.files[fid]; if (!f) return;
     // Free plan (R.free): reading and highlighting; the Pro tools aren't drawn (see PDR_PRO). R.view (view only) is no longer used.
     const view = false, free = P.locked();
@@ -108772,30 +108777,30 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     // the free plan can edit one PDF a term (SBPDE.freeEdit): "open" when this one used one (Edit and Download are drawn), "left" when it can
     const edit = free && PDE && PDE.freeEdit ? PDE.freeEdit(fid) : "", lite = free && edit !== "open";
     const freeNote = edit === "left" && typeof PLAN !== "undefined" && PLAN ? PLAN.freeLabel("pdfedit") : "";
-    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: Math.max(1, page || lastPage(rev.assetId) || 1), side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free};
-    // Word, PowerPoint and Excel files have no PDF tools, so Highlights and Download sit in the top row and the second row is left out
-    const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`, ofcTop = (ofc || lite) && !view;
-    // on a phone the bottom row is the mode switch, its tools and Ask and Study, so Highlights joins Download in the top row
-    const hlTop = !view && !ofc && !lite && !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
-    openSheet(`<div class="sheet pdr-sheet" data-mode="read"${view ? ` data-view="1"` : ""}${free ? ` data-free="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
+    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: 1, side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free, task: taskFor(f, o && o.task), tv: o && o.pageView ? false : null};
+    { const t = R.task && state.tasks[R.task], tr = readOn(t, fid); R.cur = Math.max(1, page || lastPage(rev.assetId) || (tr ? Math.round(Number(tr.last) || Number(tr.p)) : 0) || 1); }
+    const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`;
+    // on a phone the second row is the reading tools (Read Aloud, Find, Comment, Pen), so Highlights sits with the page number and More
+    const hlTop = !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
+    openSheet(`<div class="sheet pdr-sheet" data-mode="read"${free ? ` data-free="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
       <div class="pdr-bar" role="toolbar" aria-label="Reader">
         <span class="pdr-nav"><button type="button" class="icon-btn" data-act="pdr-go" data-id="-1" aria-label="Previous page">${ico('<path d="M15 6l-6 6 6 6"/>')}</button>
           <label class="pdr-pg"><span class="sr">Page</span><input type="text" inputmode="numeric" id="pdrPg" value="${R.cur}" aria-label="Page"></label><span class="mini" id="pdrOf">of …</span>
           <button type="button" class="icon-btn" data-act="pdr-go" data-id="1" aria-label="Next page">${ico('<path d="M9 6l6 6-6 6"/>')}</button></span>
         <span class="pdr-zoom" role="group" aria-label="Zoom"><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="-1" aria-label="Zoom out" title="Zoom Out (-)">${ico('<path d="M5 12h14"/>')}</button><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="1" aria-label="Zoom in" title="Zoom In (+)">${ico('<path d="M12 5v14M5 12h14"/>')}</button><button type="button" class="btn small pdr-fit" data-act="pdr-fit" id="pdrFit" aria-pressed="${R.fitMode === "page"}" title="Fit the whole page on screen">Fit<span class="pdr-fit-p"> Page</span></button></span>
         <span class="spacer"></span>
-        ${view ? "" : `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}Read</button><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="mark" aria-pressed="false">${ico('<path d="M5 19h6M14 4l6 6-8 8H8v-4z"/>')}Mark Up</button>${PDE && (!free || edit) ? PDE.readerBtn(freeNote) : ""}</span>`}
+        ${PDE ? `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/>')}Read</button>${!free || edit ? PDE.readerBtn(lite, freeNote) : ""}</span>` : ""}
         <span class="spacer"></span>
-        ${view ? "" : `${PDE && PDE.readerAi && !free ? PDE.readerAi() : ""}<span class="pdr-out">${PDE && PDE.dlBtns && !lite ? PDE.dlBtns() : ""}${ofcTop ? `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>${hlBtn}` : hlTop ? hlBtn : ""}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>`}
+        ${PDE && PDE.readerAi ? PDE.readerAi(free) : ""}<span class="pdr-out">${hlTop ? hlBtn : ""}${PDE && PDE.dlBtns ? PDE.dlBtns(lite, f) : `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>`}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>
       </div>
-      <div class="pdr-bar2" role="toolbar" aria-label="Tools">
-        <span class="pdr-g-read">${free ? `<span class="mini pdr-viewnote">${edit === "open" ? "Ask and Study, Listen and cards from highlights come with Pro." : edit === "left" ? `Edit: ${esc(freeNote)}. Ask and Study and cards from highlights come with Pro.` : "Edit, Ask and Study, Turn In and cards from highlights come with Pro."}</span><button type="button" class="btn small" data-act="pdr-pro">More With Pro ${PRO_BADGE}</button>` : PDE && PDE.readerTools ? PDE.readerTools() : ""}</span>
+      <div class="pdr-bar2" role="toolbar" aria-label="Reading tools">
+        <span class="pdr-g-read">${ofc ? "" : `<button type="button" class="btn small pdr-tvbtn" data-act="pdr-tv" id="pdrTvBtn" aria-pressed="false">${ico('<path d="M4 6h16M4 10h16M4 14h10M4 18h12"/>')}<span class="pde-lbl">Text View</span></button>`}${PDE && PDE.readerTools ? PDE.readerTools(free) : ""}</span>
         <span class="pdr-g-mark"><span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span>
-        ${free ? "" : `<button type="button" class="icon-btn pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" aria-label="Add a comment" title="Add a Comment">${NOTE_ICO}</button>`}${window.SBINK ? SBINK.readerBtn() : ""}<span class="mini pdr-markhint">Select text, then pick a color to highlight it</span></span>
+        <button type="button" class="btn small pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" title="Put a comment anywhere on the page">${NOTE_ICO}<span class="pde-lbl">Comment</span>${free ? PRO_BADGE : ""}</button>${free ? "" : window.SBINK ? SBINK.readerBtn() : ""}<span class="mini pdr-markhint">Select text to highlight it, comment on it, or make a note or a card</span></span>
         <span class="spacer"></span>
-        ${ofcTop || hlTop ? "" : hlBtn}
+        ${hlTop ? "" : hlBtn}
       </div>
-      ${view || free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
+      ${free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
       <div class="pdr-main"><div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside></div>
     </div>`);
     const my = R;
@@ -108843,6 +108848,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   function close(){
     if (!R) return;
+    try { taskSave(); } catch (e) {}
     if (window.SBINK) SBINK.readerClose();
     if (window.SBPDE) SBPDE.readerClose();
     try { if (R.io) R.io.disconnect(); } catch (e) {}
@@ -108866,6 +108872,12 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const tx = !O && R.fitMode !== "page" && matchMedia("(max-width:760px)").matches ? await textSpan(first, base) : null;
     if (!R || !R.doc) return;
     if (tx) R.fit = Math.min(2.5, (box.clientWidth - 28) / (tx.w + 16));
+    // Text View: a page fitted to the phone's width can still draw its body text far too small to read (a letter page's 11pt text
+    // comes out at 7 or 8px), so on a phone the words are laid out again at a readable size, page by page (Page View is a tap away)
+    if (R.tv == null) R.tv = !O && tvPref() !== "page" && matchMedia("(max-width:760px)").matches && tx && tx.fs > 0 && tx.fs * R.fit < 12;
+    tvBtn();
+    box.classList.remove("pdr-tvbox");
+    if (R.tv) { tvLayout(box, target); return; }
     const s = R.fit * R.zoom, w = Math.round(base.width * s), h = Math.round(base.height * s);
     const size = i => O ? `width:${Math.round(O.pages[i].w * s)}px;height:${Math.round(O.pages[i].h * s)}px` : `width:${w}px;height:${h}px`;
     const label = i => O && O.pages[i].label ? O.pages[i].label : `Page ${i + 1}`;
@@ -108885,20 +108897,137 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (R.tx !== undefined) return R.tx;
     let out = null;
     try {
-      const tc = await pg.getTextContent(); let l = 1e9, r = -1e9, n = 0;
+      const tc = await pg.getTextContent(); let l = 1e9, r = -1e9, n = 0; const hs = [];
       for (const it of tc.items) {
         if (!it.str || !it.str.trim() || !it.transform) continue;
+        if (it.str.trim().length > 3) hs.push(Math.hypot(it.transform[2], it.transform[3]) || it.height || 0);
         const a = vp.convertToViewportPoint(it.transform[4], it.transform[5]), b = vp.convertToViewportPoint(it.transform[4] + (it.width || 0), it.transform[5]);
         l = Math.min(l, a[0], b[0]); r = Math.max(r, a[0], b[0]); n++;
       }
       l = Math.max(0, l); r = Math.min(vp.width, r);
-      if (n >= 3 && r - l > vp.width * 0.3 && r - l < vp.width * 0.9) out = {l, w: r - l};
+      hs.sort((a, b) => a - b);
+      if (n >= 3 && r - l > vp.width * 0.3 && r - l < vp.width * 0.9) out = {l, w: r - l, fs: hs.length ? hs[hs.length >> 1] : 0};
     } catch (e) {}
     if (R) R.tx = out;
     return out;
   }
+  /* Text View (phones): each page's words laid out again as paragraphs at a readable size. Highlights stay tied to the page: a
+     selection is turned back into the page's own rectangles (from where each run of text sits on the page), so a highlight made
+     here shows in Page View and the other way round. What draws on the page itself (Edit PDF, Pen, a comment placed anywhere,
+     Read Aloud, Find and Ask's page marks) switches to Page View first. */
+  const TV_KEY = "studyboard:pdrView";
+  const tvPref = () => { try { return localStorage.getItem(TV_KEY) || ""; } catch (e) { return ""; } };
+  function tvBtn(){
+    const b = $("#pdrTvBtn"); if (!b || !R) return;
+    b.hidden = !!(R.doc && R.doc.office);
+    b.setAttribute("aria-pressed", String(!!R.tv));
+    const l = b.querySelector(".pde-lbl"); if (l) l.textContent = R.tv ? "Page View" : "Text View";
+    b.title = R.tv ? "Show the pages as they are printed" : "Show the words at a size you can read";
+    const sh = dlg.querySelector(".pdr-sheet"); if (sh) sh.toggleAttribute("data-tv", !!R.tv);
+  }
+  function tvSet(on){
+    if (!R || !R.doc || R.doc.office || !!R.tv === !!on) return;
+    try { localStorage.setItem(TV_KEY, on ? "text" : "page"); } catch (e) {}
+    hidePop(); R.tv = !!on; R.zoom = 1; const box = $("#pdrPages"); if (box) box.style.removeProperty("--pdr-tvz");
+    layout(R.cur);
+  }
+  P.readerPageView = () => { if (R && R.tv) tvSet(false); };
+  // the tools that draw on the page itself need the page
+  const PAGE_ONLY = /^(pde-mode|pde-say|pde-rfind|pde-cite|pde-ptool|pde-ptools|pdr-cm-mode|ink-mode)$/;
+  document.addEventListener("click", e => {
+    const b = R && R.tv && e.target.closest && e.target.closest("[data-act]");
+    if (b && dlg.contains(b) && PAGE_ONLY.test(b.dataset.act)) tvSet(false);
+  }, true);
+  function tvLayout(box, target){
+    if (R.io) { R.io.disconnect(); R.io = null; }
+    box.classList.add("pdr-tvbox");
+    box.innerHTML = Array.from({length: R.doc.numPages}, (_, i) => `<section class="pdr-page pdr-tv" data-p="${i + 1}" aria-label="Page ${i + 1}"><p class="pdr-tv-n mini">Page ${i + 1}</p><div class="pdr-tv-body"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span></p></div></section>`).join("");
+    R.pages = Array.from(box.querySelectorAll(".pdr-page")).map((el, i) => ({n: i + 1, el, done: 0}));
+    R.tvItems = []; const of = $("#pdrOf"); if (of) of.textContent = `of ${R.doc.numPages}`; fitBar();
+    const my = R, n0 = Math.max(1, Math.min(R.doc.numPages, target || 1));
+    // the page you're going to first, then the rest in order; a page drawn above the one in view keeps your place
+    (async () => {
+      await tvDraw(n0); if (R !== my || !R.tv) return; goTo(n0, true);
+      const order = []; for (let k = 1; k <= Math.min(R.doc.numPages, 800); k++) if (k !== n0) order.push(k);
+      for (const k of order) { if (R !== my || !R.tv) return; await tvDraw(k); }
+    })();
+  }
+  async function tvDraw(n){
+    const pg = R.pages[n - 1]; if (!pg || pg.done) return;
+    pg.done = 1;
+    const my = R;
+    try {
+      const page = await R.doc.getPage(n); if (R !== my) return;
+      const vp = page.getViewport({scale: 1}), tc = await page.getTextContent(); if (R !== my) return;
+      const items = [];
+      for (const it of tc.items) {
+        if (!it.transform) continue;
+        const fh = Math.hypot(it.transform[2], it.transform[3]) || it.height || 0, a = vp.convertToViewportPoint(it.transform[4], it.transform[5]);
+        if (!it.str || !it.str.trim()) { if (it.hasEOL && items.length) items[items.length - 1].eol = true; continue; }
+        items.push({s: it.str, x: a[0] / vp.width, y: (a[1] - fh) / vp.height, w: (it.width || 0) / vp.width, h: fh / vp.height, fh, eol: !!it.hasEOL});
+      }
+      const hs = items.filter(x => x.s.trim().length > 3).map(x => x.fh).sort((a, b) => a - b), body = hs.length ? hs[hs.length >> 1] : 12;
+      // lines into paragraphs: a new one after a bigger gap than a line's, or when the text size changes (a heading)
+      let html = "", para = [], kind = "", lastY = null, lastH = 0;
+      const flush = () => { if (para.length) html += `<p class="pdr-tv-p${kind === "h" ? " pdr-tv-h" : ""}">${para.join("")}</p>`; para = []; };
+      items.forEach((it, i) => {
+        const k = it.fh > body * 1.18 ? "h" : "", base = it.y + it.h;
+        const newLine = lastY != null && Math.abs(base - lastY) > it.h * 0.5;
+        if (lastY == null || k !== kind || (newLine && (base - lastY > Math.max(it.h, lastH) * 1.75 || base < lastY - it.h))) { flush(); kind = k; }
+        else if (para.length && (newLine || items[i - 1].eol) && !/[\s-]$/.test(items[i - 1].s)) para.push(" ");
+        para.push(`<span data-i="${i}">${esc(it.s)}</span>`);
+        lastY = base; lastH = it.h;
+      });
+      flush();
+      R.tvItems[n - 1] = items;
+      const above = pg.el.getBoundingClientRect().bottom <= ($("#pdrPages") || pg.el).getBoundingClientRect().top + 2, h0 = pg.el.offsetHeight, box = $("#pdrPages");
+      pg.el.querySelector(".pdr-tv-body").innerHTML = html || `<p class="mini pdr-tv-none">No text on this page${n === 1 ? ". If it's a scan, Page View shows it as it is" : ""}.</p>`;
+      if (above && box) box.scrollTop += pg.el.offsetHeight - h0;
+      tvPaint(n);
+    } catch (e) { pg.done = 0; }
+  }
+  // the highlights on a page, marked on its words (each character whose middle falls in a highlight's rectangle)
+  function tvPaint(n){
+    if (!R || !R.tvItems) return;
+    const pages = n ? [R.pages[n - 1]] : R.pages, list = mine();
+    pages.forEach(pg => {
+      if (!pg) return; const items = R.tvItems[pg.n - 1]; if (!items) return;
+      const hs = list.filter(h => h.p === pg.n);
+      pg.el.querySelectorAll(".pdr-tv-body .pdr-note").forEach(x => x.remove());
+      pg.el.querySelectorAll(".pdr-tv-body span[data-i]").forEach(sp => {
+        const it = items[Number(sp.dataset.i)], L = it.s.length, mark = new Array(L).fill(null);
+        hs.forEach(h => { if (h.m === "n") return; (h.r || []).forEach(r => {
+          const ov = Math.min(r[1] + r[3], it.y + it.h) - Math.max(r[1], it.y); if (ov < it.h * 0.4) return;
+          for (let c = 0; c < L; c++) { const mid = it.x + it.w * (c + 0.5) / L; if (mid >= r[0] && mid <= r[0] + r[2]) mark[c] = h; }
+        }); });
+        let out = "", c = 0;
+        while (c < L) { const h = mark[c]; let e = c; while (e < L && mark[e] === h) e++; const t = esc(it.s.slice(c, e));
+          out += h ? `<mark data-h="${esc(h.id)}" class="${h.m ? "m-" + h.m : ""}${h.cm ? " cm" : ""}" style="--h:${markHex(h)}">${t}</mark>` : t; c = e; }
+        if (sp.innerHTML !== out) sp.innerHTML = out;
+      });
+      // a comment placed anywhere: its marker before the words at its spot
+      hs.filter(h => h.m === "n").forEach(h => { const y = h.r[0][1], i = items.findIndex(it => it.y + it.h >= y), sp = pg.el.querySelector(`.pdr-tv-body span[data-i="${i < 0 ? items.length - 1 : i}"]`);
+        if (sp) sp.insertAdjacentHTML("beforebegin", `<b class="pdr-note" data-h="${esc(h.id)}" title="${esc(h.cm || "Comment")}">${NOTE_ICO}</b>`); });
+    });
+  }
+  // a selection in Text View, as rectangles on the page: each run of text it covers, from the first to the last character chosen
+  function tvRects(pgEl, range){
+    const items = R.tvItems[Number(pgEl.dataset.p) - 1]; if (!items) return [];
+    const at = (sp, node, off) => { const r = document.createRange(); r.selectNodeContents(sp); r.setEnd(node, off); return r.toString().length; };
+    const out = [];
+    pgEl.querySelectorAll(".pdr-tv-body span[data-i]").forEach(sp => {
+      if (!range.intersectsNode(sp)) return;
+      const it = items[Number(sp.dataset.i)], L = it.s.length || 1;
+      const a = sp.contains(range.startContainer) ? at(sp, range.startContainer, range.startOffset) : 0, b = sp.contains(range.endContainer) ? at(sp, range.endContainer, range.endOffset) : L;
+      if (b <= a) return;
+      const q = v => Math.round(v * 10000) / 10000;
+      out.push([q(it.x + it.w * a / L), q(it.y), q(it.w * (b - a) / L), q(it.h)]);
+    });
+    return out.slice(0, 60);
+  }
   async function draw(n){
     if (!R || !R.doc) return;
+    if (R.tv) return;
     const pg = R.pages[n - 1], scale = R.fit * R.zoom; if (!pg || pg.done === scale) return;
     pg.done = scale;
     const my = R;
@@ -108956,6 +109085,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   function paint(n){
     if (!R) return;
+    if (R.tv) { tvPaint(n); return; }
     const list = mine(), pages = n ? [R.pages[n - 1]] : R.pages;
     pages.forEach(pg => { if (!pg) return; const L = pg.el.querySelector(".pdr-hl"); if (!L) return;
       L.innerHTML = list.filter(h => h.p === pg.n).map(h => h.m === "n"
@@ -108975,7 +109105,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const tabEl = pg.el.previousElementSibling, top = (tabEl && tabEl.classList.contains("pdr-tab") ? tabEl : pg.el).offsetTop - 12; box.scrollTo({top, behavior: instant || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
     R.going = {top, until: Date.now() + 1200};   // while the scroll travels there, the page number stays on where it's going
     R.cur = n; const inp = $("#pdrPg"); if (inp) inp.value = String(n);
-    keepPage(R.rev, n);
+    keepPage(R.rev, n); taskSeen();
     draw(n);
   }
   function trackPage(){
@@ -108984,7 +109114,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const top = box.scrollTop + box.clientHeight * 0.3;
     let cur = 1; for (const p of R.pages) { if (p.el.offsetTop <= top) cur = p.n; else break; }
     if (cur !== R.cur) { R.cur = cur; const inp = $("#pdrPg"); if (inp && document.activeElement !== inp) inp.value = String(cur); }
-    keepPage(R.rev, R.cur);
+    keepPage(R.rev, R.cur); taskSeen();
   }
 
   /* Selecting */
@@ -108993,6 +109123,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const sel = window.getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
     const range = sel.getRangeAt(0), pgEl = pageOfNode(range.startContainer); if (!pgEl || !$("#pdrPages") || !$("#pdrPages").contains(pgEl)) return null;
     const text = cleanSel(sel.toString()); if (!text) return null;
+    if (R.tv) { const r = tvRects(pgEl, range); return r.length ? {p: Number(pgEl.dataset.p), r, t: text, end: range.getBoundingClientRect()} : null; }
     const box = pgEl.getBoundingClientRect(), r = rectsOn(range.getClientRects(), box); if (!r.length) return null;
     return {p: Number(pgEl.dataset.p), r, t: text, end: range.getBoundingClientRect()};
   }
@@ -109014,7 +109145,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const s = selection();
     if (!s) return;
     PEND = s;
-    showPop(`${colorBtns("pdr-hl-add")}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-card">Card</button>${window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`}`, s.end);
+    showPop(`${colorBtns("pdr-hl-add")}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button><button type="button" class="btn small" data-act="pdr-sel-card">Card${R.free ? " " + PRO_BADGE : ""}</button>${R.free ? "" : window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`, s.end);
   }
   // a change to your highlights can be undone: Undo on its message, or Ctrl+Z (the app's own undo is off while the reader is open)
   function hlDone(before, label){
@@ -109054,10 +109185,15 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       setTimeout(() => cmEdit(h.id), 0); return;
     }
     const tapped = e.target.closest(".pdr-note"); if (tapped && tapped.dataset.h) { cmEdit(tapped.dataset.h); return; }
+    const mk = R.tv && e.target.closest("mark[data-h]");
+    if (R.tv) { const hh = mk && mine().find(z => z.id === mk.dataset.h); if (!hh) { hidePop(); return; } tvPop(hh, mk.getBoundingClientRect()); return; }
     const h = hitAt(mine(), Number(pgEl.dataset.p), x, y);
     if (!h) { hidePop(); return; }
     if (h.m === "n") { cmEdit(h.id); return; }
-    const r = h.r[h.r.length - 1], at = {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height};
+    const r = h.r[h.r.length - 1]; tvPop(h, {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height});
+  }
+  // a highlight's popup: its colours, comment, note, card and remove
+  function tvPop(h, at){
     showPop(`${h.m ? `<span class="mini">${MARKS[h.m][0]}</span>` : colorBtns("pdr-hl-color", h.c).replace(/data-id=/g, `data-h="${esc(h.id)}" data-id=`)}<span class="pdr-sep"></span>${R.free && !h.cm ? "" : `<button type="button" class="btn small" data-act="pdr-cm" data-id="${esc(h.id)}">${h.cm ? "Edit Comment" : "Comment"}</button>`}<button type="button" class="btn small" data-act="pdr-hl-note" data-id="${esc(h.id)}">${h.n && state.notes[h.n] ? "Open Note" : "Note"}</button>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>${!h.m && window.SBWRITE ? SBWRITE.readerBtn(R.fid, h) : ""}`}<button type="button" class="icon-btn pdr-del" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove highlight">${ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`, at);
   }
 
@@ -109065,7 +109201,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function cmEdit(id){
     const h = mine().find(x => x.id === id); if (!h) return;
     const pg = R.pages[h.p - 1]; if (!pg) return;
-    const b = pg.el.getBoundingClientRect(), r = h.r[h.r.length - 1], at = {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height};
+    const b = pg.el.getBoundingClientRect(), r = h.r[h.r.length - 1], mk = R.tv && pg.el.querySelector(`[data-h="${CSS.escape(h.id)}"]`);
+    const at = mk ? mk.getBoundingClientRect() : {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height};
     showPop(`<form class="pdr-cmf" data-cm="${esc(id)}"><label class="sr" for="pdrCm">Comment</label><textarea id="pdrCm" rows="3" maxlength="2000" placeholder="${h.m === "n" ? "Write a comment" : "Add a comment about this"}">${esc(h.cm || "")}</textarea>
       <div class="row-actions"><button type="button" class="icon-btn pdr-del" data-act="pdr-hl-del" data-id="${esc(id)}" aria-label="${h.m === "n" ? "Remove comment" : "Remove"}">${ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button><span class="spacer"></span><button type="submit" class="btn small primary">Save</button></div></form>`, at);
     setTimeout(() => { const t = $("#pdrCm"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 20);
@@ -109150,13 +109287,13 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const w = t.split(" "); return w.length <= 6 ? t.slice(0, 300) : w.slice(0, 6).join(" ") + "…";
   }
   function cardHtml(h){
-    const f = fileOf(), decks = deckListArr(), same = decks.filter(d => d.courseId && d.courseId === f.courseId), rest = decks.filter(d => !same.includes(d));
-    const c = courseOf(f.courseId), newName = `${c ? courseLabel(c) : "Readings"}: ${f.name.replace(/\.(pdf|docx|pptx|xlsx|csv)$/i, "")}`.slice(0, 80);
+    // the course's main deck first, and the exam topic it counts toward (anchorOf)
+    const f = fileOf(), a = R.anchor = anchorOf(f, h.t), newName = a.newName;
     return `<div class="pdr-card"><button type="button" class="link-btn" data-act="pdr-card-back">← Highlights</button><h3>New Flashcard</h3>
       <blockquote class="pdr-q" style="--h:${colorHex(h.c)}">${esc(h.t.slice(0, 400))}<span class="mini">Page ${h.p}</span></blockquote>
       <label class="f">Front<input type="text" id="pdrFront" maxlength="300" placeholder="A question or a term" value="${esc(frontGuess(h.t))}" autofocus></label>
       <label class="f">Back<textarea id="pdrBack" rows="4" maxlength="1200">${esc(h.t.slice(0, 1200))}</textarea></label>
-      <label class="f">Deck<select id="pdrDeck">${same.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}${rest.length ? `<optgroup label="Other decks">${rest.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</optgroup>` : ""}<option value="">New deck: ${esc(newName)}</option></select></label>
+      <label class="f">Deck<select id="pdrDeck">${deckOptions(f, a)}</select></label>${topicSelect(a, "pdrTopic")}${a.line ? `<p class="mini">${esc(a.line.replace(/^They count/, "It counts"))}</p>` : ""}
       <div class="row-actions">${aiReady() ? `<button type="button" class="btn small ai-btn" data-act="pdr-card-ai" data-id="${esc(h.id)}">${AI_ICON} Write the Question</button>` : ""}<span class="spacer"></span><button type="button" class="btn primary small" data-act="pdr-card-save" data-id="${esc(h.id)}" data-new="${esc(newName)}">Add Card</button></div>
       <p class="mini" id="pdrCardMsg" aria-live="polite"></p></div>`;
   }
@@ -109185,8 +109322,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!back || R.cardAi !== h.id || aiCopied(front + "\n" + back, aiCopyIndex(h.t))) card.copied = true;
     let d = did && state.decks[did] ? clone(state.decks[did]) : null;
     if (!d) d = normDeck({id: uid(), name: newName, courseId: f.courseId || "", created: Date.now(), cards: []});
-    d.cards = d.cards.concat([card]); d.updated = Date.now();
-    saveDeck(d, `Card added to ${d.name}`);
+    saveAnchored(d, [card], R.anchor, ($("#pdrTopic") || {}).value || "", `Card added to ${d.name}`);
     saveHl(mine().map(x => x.id === h.id ? Object.assign({}, x, {k: card.id}) : x));
     R.card = null; side();
   }
@@ -109206,7 +109342,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       ${list.length ? `<div class="row-actions"><button type="button" class="btn small" data-act="pdr-all-note">All to One Note</button><button type="button" class="btn small" data-act="pdr-copy">Copy</button></div>
         <ol class="pdr-list">${list.map(h => `<li style="--h:${markHex(h)}"><button type="button" class="pdr-li" data-act="pdr-go-h" data-id="${esc(h.id)}"><span class="mini">Page ${h.p}${h.m ? " · " + MARKS[h.m][0] : ""}</span>${h.t ? `<span class="pdr-lt${h.m === "s" ? " struck" : ""}">${esc(h.t)}</span>` : ""}${h.cm ? `<span class="pdr-lc">${esc(h.cm)}</span>` : ""}</button>
           <span class="pdr-la">${h.n && state.notes[h.n] ? `<span class="mini">Note made</span>` : `<button type="button" class="link-btn" data-act="pdr-hl-note" data-id="${esc(h.id)}">Note</button>`}${h.k ? `<span class="mini">Card made</span>` : `<button type="button" class="link-btn" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>`}<button type="button" class="link-btn" data-act="pdr-hl-del" data-id="${esc(h.id)}">Remove</button></span></li>`).join("")}</ol>`
-        : `<p class="mini">Select text on a page to highlight, underline or strike it through, or to comment on it, make a note or a flashcard from it. In Mark Up, the comment button in the toolbar puts a sticky note anywhere.</p>`}
+        : `<p class="mini">Select text on a page to highlight, underline or strike it through, or to comment on it, make a note or a flashcard from it. Comment in the toolbar puts a sticky note anywhere.</p>`}
       ${R.old ? `<p class="mini">${R.old} highlight${R.old === 1 ? " is" : "s are"} on an earlier version of this file.</p>` : ""}`;
   }
 
@@ -109267,7 +109403,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function zoomBy(step){
     const i = ZOOMS.findIndex(z => Math.abs(z - R.zoom) < 0.001), next = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? ZOOMS.indexOf(1) : i) + step))];
     if (next === R.zoom) return;
-    R.zoom = next; layout(R.cur);
+    R.zoom = next;
+    if (R.tv) { const box = $("#pdrPages"); if (box) box.style.setProperty("--pdr-tvz", String(next)); return; }
+    layout(R.cur);
   }
   // Pinch to zoom on a touch screen: the pages scale as you pinch and are drawn sharp when you let go
   let pinch = null;
@@ -109308,9 +109446,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   hook("act", (act, el, id) => {
     if (!act.startsWith("pdr-")) return false;
     if (act === "pdr-open") { if (dlg.open) dlg.close(); setTimeout(() => open(id, Number(el.dataset.page) || 0), 0); return true; }
+    // Open Reading / Continue Reading, from a task's sheet or its row
+    if (act === "pdr-task") { const t = state.tasks[id], f = readingOf(t); if (!f) return true; if (dlg.open) dlg.close(); setTimeout(() => open(f.id, 0, {task: t.id}), 0); return true; }
     if (!R) return true;
     // free plan: reading and highlighting are free; comments, cards, Add to Paper and the other tools are Pro (PDR_PRO)
-    if (R.free && (PDR_PRO.has(act) || (act === "pdr-mode" && el.dataset.id !== "read" && el.dataset.id !== "mark"))) { hidePop(); proWhy(READ_WHY); return true; }
+    if (R.free && PDR_PRO.has(act)) { hidePop(); proWhy(READ_WHY); return true; }
     const byId = x => mine().find(h => h.id === x);
     switch (act) {
       case "pdr-go": goTo(R.cur + (Number(id) || 1)); break;
@@ -109323,12 +109463,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       case "pdr-cm": cmEdit(id); break;
       case "pdr-cm-mode": hidePop(); setNoting(!R.noting); break;
       case "pdr-mode": {
-        // Read, Mark Up or Edit: the second row shows that mode's tools
-        const m = el.dataset.id === "mark" ? "mark" : "read"; R.mode = m;
+        // Read (highlight, comment, note, card and pen all live here): the way back from Edit PDF
+        R.mode = "read";
         if (window.SBPDE && SBPDE.active()) SBPDE.setOn(false);
-        if (m !== "mark") { if (R.noting) setNoting(false); const ink = $("#inkModeBtn"); if (ink && ink.getAttribute("aria-pressed") === "true") ink.click(); }
-        const sh = dlg.querySelector(".pdr-sheet"); if (sh) sh.dataset.mode = m;
-        dlg.querySelectorAll('[data-act="pdr-mode"]').forEach(x => x.setAttribute("aria-pressed", String(x.dataset.id === m)));
+        const sh = dlg.querySelector(".pdr-sheet"); if (sh) sh.dataset.mode = "read";
+        dlg.querySelectorAll('[data-act="pdr-mode"]').forEach(x => x.setAttribute("aria-pressed", "true"));
         break;
       }
       case "pdr-sel-note": { const h = addFromSel(R.color); if (h) hlNote(h); break; }
@@ -109350,13 +109489,155 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       case "pdr-card-back": R.card = null; side(); break;
       case "pdr-card-ai": { const h = byId(id); if (h) cardAi(h); break; }
       case "pdr-card-save": { const h = byId(id); if (h) cardSave(h, el.dataset.new || "Readings"); break; }
+      case "pdr-done": { const t = state.tasks[R.task], bar = dlg.querySelector(".pdr-done"); if (bar) bar.remove(); taskSave(); if (t && t.status !== "done") toggleTask(t.id); break; }
+      case "pdr-done-cards": doneCards(); break;
+      case "pdr-tv": tvSet(!R.tv); break;
+      case "pdr-done-x": { const bar = dlg.querySelector(".pdr-done"); if (bar) bar.remove(); break; }
     }
     return true;
   });
 
   P.canRead = f => isPdf(f) || isOffice(f);
   P.fileBtns = f => P.canRead(f) ? `<button type="button" class="btn" data-act="pdr-open" data-id="${esc(f.id)}">Read${hlOf(f).length ? ` <span class="pdr-badge">${hlOf(f).length}</span>` : ""}</button>` : "";
-  P.addFeature({id: "reader", name: "PDF Editor", where: "Open a PDF, Word, PowerPoint or Excel file in Files, then Read: highlight, make notes and cards, or Edit a PDF's text", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h4"/><path d="M15 16l2 2 4-4"/>'});
+
+  /* The reading a task is for: a Reading task's PDF or Office file, or the one readable file of any other task (exams and prep
+     sessions have their own buttons). It opens from the task: "Open Reading" / "Continue Reading, p. 14 of 32" at the top of the
+     task's sheet and on its row in Today's Plan. The furthest page read is kept on the task (t.read, synced with it) and sets its
+     progress; reaching the last page asks "Finished?" */
+  let RT = null;   // task id -> its readable files, rebuilt when anything changes
+  function readsOf(tid){
+    if (!RT || RT.files !== state.files || RT.at !== state.updated) {
+      RT = {files: state.files, at: state.updated, m: new Map()};
+      Object.values(state.files || {}).forEach(f => { if (f && Array.isArray(f.taskIds) && f.taskIds.length && P.canRead(f)) f.taskIds.forEach(id => { const l = RT.m.get(id) || []; l.push(f); RT.m.set(id, l); }); });
+    }
+    return RT.m.get(tid) || [];
+  }
+  function readingOf(t){
+    if (!t || t.gt || t.xs || t.prepFor || MILESTONE(t.type)) return null;
+    const fs = readsOf(t.id); if (!fs.length) return null;
+    if (/^reading$/i.test(t.type || "")) return fs.find(f => t.read && t.read.f === f.id) || fs[0];
+    return fs.length === 1 ? fs[0] : null;
+  }
+  const readOn = (t, fid) => t && t.read && typeof t.read === "object" && t.read.f === fid && Number(t.read.n) > 0 ? t.read : null;
+  // where to carry on: the page you were last on (this device first, then the task's, from any device)
+  function readLabel(t, f){
+    const r = readOn(t, f.id), at = Math.max(lastPage(curRev(f) ? curRev(f).assetId : "") || 0, r ? Math.round(Number(r.last) || Number(r.p) || 0) : 0);
+    const n = r ? Math.round(Number(r.n)) : (R && R.fid === f.id && R.doc ? R.doc.numPages : 0);
+    return t.status !== "done" && at > 1 && n ? {text: "Continue Reading", page: `p. ${Math.min(at, n)} of ${n}`, at} : {text: "Open Reading", page: "", at: at || 0};
+  }
+  const BOOK_ICO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/></svg>';
+  // where: "row" (Today's Plan) or "sheet" (the top of the task's sheet). The one primary button there, unless the task is done
+  P.readBtn = (t, where) => {
+    const f = readingOf(t); if (!f || (where === "row" && t.status === "done")) return "";
+    const L = readLabel(t, f), done = t.status === "done";
+    return `<button type="button" class="btn ${where === "row" ? "small " : ""}${done ? "" : "primary "}pdr-task-go" data-act="pdr-task" data-id="${esc(t.id)}" title="${esc(f.name)}">${BOOK_ICO}<span>${L.text}${L.page ? `<span class="pdr-tg-p">, ${esc(L.page)}</span>` : ""}</span></button>`;
+  };
+  P.readingOf = readingOf;
+  // the task the open reading counts for: the one it was opened from, else the file's one reading task still to do
+  function taskFor(f, tid){
+    const t = tid && state.tasks[tid];
+    if (t && readingOf(t) && readingOf(t).id === f.id) return t.id;
+    const ts = (f.taskIds || []).map(id => state.tasks[id]).filter(x => x && x.status !== "done" && readingOf(x) && readingOf(x).id === f.id);
+    return ts.length ? ts[0].id : "";
+  }
+  // progress: pages you've moved past (the last page counts once it's reached), unless the checklist sets it or you set it higher
+  // the Finished? bar comes up once the last page has stayed in view a moment (not on opening a one-page sheet to fill in)
+  function taskSeen(){ if (!R || !R.task || !R.doc) return; clearTimeout(R.taskT); R.taskT = setTimeout(() => { taskSave(); const t = R && state.tasks[R.task]; if (R && R.cur >= R.doc.numPages && (R.doc.numPages > 1 || (t && /read/i.test(t.type || "")))) doneBar(); }, 1200); }
+  function taskSave(){
+    if (!R || !R.task || !R.doc) return;
+    clearTimeout(R.taskT);
+    const t = state.tasks[R.task]; if (!t) return;
+    const n = R.doc.numPages, prev = readOn(t, R.fid), far = Math.min(n, Math.max(prev && prev.n === n ? Math.round(Number(prev.p)) || 0 : 0, R.cur));
+    if (prev && prev.p === far && prev.last === R.cur && prev.n === n) return;
+    const after = clone(t); after.read = {f: R.fid, p: far, n, last: R.cur, at: Date.now()};
+    const pct = far >= n ? 100 : Math.round((far - 1) / n * 100);
+    if (!(t.checklist || []).length && t.status !== "done" && pct > (Number(t.pct) || 0)) { after.pct = pct; if (t.status === "todo") after.status = "doing"; }
+    // saved quietly (no undo step for turning a page); it syncs like any change to the task
+    applyChanges([{kind: "task", id: t.id, after}], null);
+  }
+  // The course's next exam (SBPREP.examFor when it's there) and the exam topic a reading belongs to (linked to it, else SBPREP.topicFor,
+  // else the topic whose name shares the most words with the file's)
+  function examFor(cid){
+    if (!cid) return null;
+    try { if (window.SBPREP && SBPREP.examFor) { const id = SBPREP.examFor(cid, todayISO()); return id && state.tasks[id] ? state.tasks[id] : null; } } catch (e) {}
+    const today = todayISO();
+    return Object.values(state.tasks).filter(x => x.courseId === cid && MILESTONE(x.type) && !x.prepFor && x.status !== "done" && x.due && x.due >= today).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0)[0] || null;
+  }
+  const topicsOf = ex => ex && ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics.filter(x => x && x.id && x.name) : [];
+  function topicFor(ex, f, text){
+    const ts = topicsOf(ex); if (!ts.length) return null;
+    const linked = ts.find(x => (x.links || []).some(l => l && l.k === "file" && l.id === f.id)); if (linked) return linked;
+    try { if (window.SBPREP && SBPREP.topicFor) { const id = SBPREP.topicFor(ex.id, [f.name, text || ""].join(" ")); const hit = id && ts.find(x => x.id === id); if (hit) return hit; } } catch (e) {}
+    const words = s => new Set(String(s || "").toLowerCase().replace(/\.(pdf|docx|pptx|xlsx|csv)$/, "").split(/[^a-z0-9]+/).filter(w => w.length > 3));
+    const have = words(f.name + " " + String(text || "").slice(0, 600));
+    let best = null, bs = 0; ts.forEach(x => { const w = [...words(x.name)], s = w.length ? w.filter(y => have.has(y)).length / w.length : 0; if (s > bs) { bs = s; best = x; } });
+    return bs >= 0.5 ? best : null;
+  }
+  // The course's main deck for cards from a reading: SBCARDS.mainDeck when it's there, else the course's biggest deck that isn't a
+  // class recording's deck ("<Code> Lectures"); none: a new "<Code> Cards"
+  function mainDeckFor(cid){
+    if (!cid) return null;
+    try { if (window.SBCARDS && SBCARDS.mainDeck) { const d = SBCARDS.mainDeck(cid); if (d && state.decks[d.id || d]) return state.decks[d.id || d]; } } catch (e) {}
+    const lec = d => (d.origins || []).some(o => o && o.k === "lecture") || / Lectures$/.test(d.name || "");
+    return deckListArr().filter(d => (d.courseId || "") === cid && !lec(d)).sort((a, b) => b.cards.length - a.cards.length)[0] || null;
+  }
+  const newDeckName = cid => { const c = courseOf(cid); return `${c ? courseLabel(c) : "Reading"} Cards`.slice(0, 80); };
+  // What cards made from file f count toward: {deck (main, or null for a new one), newName, ex, topic, line}
+  function anchorOf(f, text){
+    const ex = examFor(f.courseId), topic = ex ? topicFor(ex, f, text) : null;
+    const when = ex && ex.due ? fmtShort(ex.due) : "";
+    return {deck: mainDeckFor(f.courseId), newName: newDeckName(f.courseId), ex, topic,
+      line: ex ? `They count toward your ${ex.title}${when ? `, ${when}` : ""}${topic ? `, in ${topic.name}` : ""}.` : ""};
+  }
+  // the deck choices, the main deck first and chosen
+  function deckOptions(f, a){
+    const decks = deckListArr(), main = a.deck, same = decks.filter(d => d !== main && d.courseId && d.courseId === f.courseId), rest = decks.filter(d => d !== main && !same.includes(d));
+    return `${main ? `<option value="${esc(main.id)}" selected>${esc(main.name)}</option>` : `<option value="" selected>New deck: ${esc(a.newName)}</option>`}${same.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}${main ? `<option value="">New deck: ${esc(a.newName)}</option>` : ""}${rest.length ? `<optgroup label="Other decks">${rest.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</optgroup>` : ""}`;
+  }
+  // the exam topic picker (only when the course's next exam has topics), the matching one chosen
+  function topicSelect(a, id){
+    const ts = topicsOf(a.ex); if (!ts.length) return "";
+    return `<label class="f"><span class="lh">Exam topic</span><select id="${id}"><option value="">None</option>${ts.map(x => `<option value="${esc(x.id)}"${a.topic && a.topic.id === x.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>`;
+  }
+  // Save new cards: tagged with the exam and topic, and the topic's link to the deck counts them, so readiness does. One undoable step
+  function saveAnchored(d, cards, a, topicId, label){
+    const ex = a && a.ex && state.tasks[a.ex.id], tp = ex && topicId ? topicsOf(ex).find(x => x.id === topicId) : null;
+    const tagged = cards.map(c => tp ? Object.assign({}, c, {examId: ex.id, topicId: tp.id}) : c);
+    d.cards = d.cards.concat(tagged); d.updated = Date.now();
+    const ch = [{kind: "deck", id: d.id, after: d}];
+    if (tp) {
+      const ex2 = clone(ex), t2 = ex2.prep.topics.find(x => x.id === tp.id), links = Array.isArray(t2.links) ? t2.links : (t2.links = []);
+      const l = links.find(x => x && x.k === "deck" && x.id === d.id), ids = tagged.map(c => c.id);
+      if (l) { if (Array.isArray(l.cardIds)) l.cardIds = [...new Set(l.cardIds.concat(ids))].slice(-300); }
+      else if (links.length < 8) links.push({k: "deck", id: d.id, title: d.name, cardIds: ids});
+      ch.push({kind: "task", id: ex2.id, after: ex2});
+    }
+    applyChanges(ch, label + (tp ? `, for ${tp.name}` : ""));
+    return tagged;
+  }
+  Object.assign(P, {readerAnchor: anchorOf, readerDeckOptions: deckOptions, readerTopicSelect: topicSelect, readerSaveCards: saveAnchored});
+
+  /* Finished? A small bar on the last page of a task's reading: Mark Done, and Make Cards from the highlights (or the reading) */
+  function doneBar(){
+    if (!R || !R.task || R.doneBar || !R.doc) return;
+    const t = state.tasks[R.task], f = fileOf(); if (!t || !f || t.status === "done") return;
+    const main = dlg.querySelector(".pdr-main"); if (!main) return;
+    R.doneBar = true;
+    const n = mine().filter(h => h.t).length, ex = examFor(f.courseId);
+    const el = document.createElement("div"); el.className = "pdr-done"; el.setAttribute("role", "status");
+    el.innerHTML = `<span class="pdr-done-t"><b>Finished?</b>${ex ? `<span class="mini">Cards count toward your ${esc(ex.title)}${ex.due ? `, ${esc(fmtShort(ex.due))}` : ""}.</span>` : ""}</span>
+      <button type="button" class="btn small primary" data-act="pdr-done">Mark Done</button><button type="button" class="btn small ai-btn" data-act="pdr-done-cards">${n ? `Make Cards From ${n} Highlight${n === 1 ? "" : "s"}` : "Make Cards"}${R.free ? " " + PRO_BADGE : ""}</button><button type="button" class="icon-btn pdr-done-x" data-act="pdr-done-x" aria-label="Hide">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`;
+    main.appendChild(el);
+  }
+  function doneCards(){
+    const f = fileOf(); if (!f || !R) return;
+    if (R.free) { proWhy(READ_WHY); return; }
+    const n = mine().filter(h => h.t).length, a = anchorOf(f, "");
+    if (window.SBCARDS && SBCARDS.make) { const o = {courseId: f.courseId || "", fileId: f.id, title: f.name}; if (n) o.text = mine().filter(h => h.t).sort((x, y) => x.p - y.p).map(h => h.t).join("\n").slice(0, 20000); if (a.ex) o.examId = a.ex.id; if (a.topic) o.topicId = a.topic.id; if (dlg.open) dlg.close(); SBCARDS.make(o); return; }
+    if (window.SBPDE && SBPDE.study) SBPDE.study({from: n ? "hl" : "all"});
+  }
+  P.addFeature({id: "reader", name: "Reader", where: "Open Reading on a reading's task, or any PDF, Word, PowerPoint or Excel file in Files", free: "Read, Highlight, Notes From Highlights", pro: "Ask, Study, Cards From Highlights", icon: '<path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/>'});
+  P.addFeature({id: "pdftools", name: "PDF Tools", where: "In Files, and under More in the Reader", act: "pdt-tools", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h4"/><path d="M15 16l2 2 4-4"/>'});
   let refitRaf = 0;
   Object.assign(P, {openReader: open, reader: () => R, readerBytes: () => R ? bytesOf(R.rev) : Promise.reject(new Error("closed")), readerGo: n => goTo(n),
     // a panel docked beside the page (99-pdf-edit.js) takes Highlights' place, and the pages refit once the column has changed width
@@ -109367,14 +109648,43 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const css = document.createElement("style");
   css.textContent = `
 dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400px)}
+.pdr-task-go{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.nu-acts .pdr-task-go > svg,.nu-acts .btn.primary.pdr-task-go > svg,.plan-side .pdr-task-go > svg{color:inherit;fill:none;stroke:currentColor;filter:none}
+/* Text View: the words of each page at a readable size (phones) */
+.pdr-tvbtn{display:inline-flex;align-items:center;gap:6px}
+@media (min-width:761px){ .pdr-sheet:not([data-tv]) .pdr-tvbtn{display:none} }
+.pdr-pages.pdr-tvbox{--pdr-tvz:1;background:var(--surface)}
+.pdr-page.pdr-tv{width:auto;height:auto;margin:0 auto;max-width:42rem;padding:8px 18px 18px;box-sizing:border-box;background:var(--surface);color:var(--ink);box-shadow:none;border-bottom:1px solid var(--line);font:400 calc(17px * var(--pdr-tvz)) / 1.6 Georgia,"Iowan Old Style","Times New Roman",serif;-webkit-user-select:text;user-select:text}
+.pdr-tv-n{margin:6px 0 4px;color:var(--muted);font-family:var(--body,system-ui)}
+.pdr-tv-p{margin:0 0 .85em;overflow-wrap:anywhere}
+.pdr-tv-h{font-weight:700;font-size:1.15em;line-height:1.35;margin-top:.4em}
+.pdr-tv mark{background:color-mix(in srgb,var(--h) 45%,transparent);color:inherit;border-radius:2px;cursor:pointer}
+.pdr-tv mark.m-u{background:none;text-decoration:underline 2px var(--h)}
+.pdr-tv mark.m-s{background:none;text-decoration:line-through 2px var(--h)}
+.pdr-tv mark.cm{box-shadow:inset 0 -2px 0 var(--h)}
+.pdr-tv .pdr-note{position:static;display:inline-block;vertical-align:middle;margin-right:4px;width:20px;height:20px}
+.pdr-tv .pdr-note svg{width:20px;height:20px}
+.pdr-task-go > svg{flex:none}
+.tv-next{display:flex;margin:10px 0 2px}
+.tv-next .pdr-task-go{min-height:44px;padding:0 16px;font-weight:700}
+.plan-side .pdr-task-go{min-height:32px}
+@media (max-width:560px){ .plan-side .pdr-task-go .pdr-tg-p{display:none} .tv-next .pdr-task-go{width:100%;justify-content:center} }
+@media (max-width:760px){ #view .next-up .nu-acts > .pdr-task-go{grid-column:1 / -1;flex:1 1 100%;justify-content:center} }
+.pdr-done{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px);box-sizing:border-box;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:0 8px 26px rgba(0,0,0,.18)}
+.pdr-done-t{display:grid;gap:1px;min-width:0}
+.pdr-done-t .mini{color:var(--muted)}
+.pdr-done-x{width:32px;height:32px}
+@media (max-width:760px){ .pdr-done{bottom:10px;width:calc(100% - 20px);padding:8px 10px} .pdr-done-t{flex:1 1 100%} }
+.pdr-main:has(.pde-on) .pdr-done{display:none}
 .pdr-sheet{height:100%}
 .pdr-bar{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;padding:6px 16px 10px;border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain}
 .pdr-bar > *{flex:none}
 .pdr-bar2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 16px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--ink) 3%,var(--surface));min-height:53px}   /* tall enough for the 40px comment button, so Read and Mark Up keep the same height and the page doesn't jump */
 .pdr-g-read,.pdr-g-mark{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.pdr-sheet:not([data-mode="mark"]) .pdr-g-mark{display:none}   /* Listen and Contents stay in Mark Up too: the row only gains the colours */
-.pdr-sheet[data-mode="edit"] .pdr-bar2{display:none}
-.pdr-sheet[data-office]:not([data-view])[data-mode="read"] .pdr-bar2{display:none}
+.pdr-sheet[data-mode="edit"] .pdr-bar2{display:none}   /* one reading mode: Read Aloud, Find, the colours, Comment and Pen share its row; Edit PDF has its own */
+.pdr-cmbtn{display:inline-flex;align-items:center;gap:6px}
+.pdr-cmbtn > svg{width:18px;height:18px;flex:none}
+.pdr-modes .pro-badge,.pdr-ai .pro-badge,.pdr-bar2 .pro-badge{margin-left:2px}
 .pdr-tab{flex:none;margin:0 auto -8px;max-width:none;font-weight:700;font-size:.9rem}
 .pdr-sheet[data-free] [data-act="pdr-hl-card"],.pdr-sheet[data-view] .pdr-modes,.pdr-sheet[data-view] [data-act="pdr-hl-note"],.pdr-sheet[data-view] [data-act="pdr-hl-card"],.pdr-sheet[data-view] [data-act="pdr-all-note"]{display:none}
 .pdr-viewnote{color:var(--muted)}
@@ -109402,6 +109712,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-bar.c3 .pdr-fit{display:none}
 .pdr-bar.c4 .pdr-modes .pdr-mode,.pdr-bar.c4 .pdr-modes .pde-mode{font-size:0;padding:0 11px;gap:0}
 .pdr-bar.c4 .pdr-modes .pdr-badge{font-size:.72rem}
+.pdr-bar.c4 .pdr-modes .pro-badge{display:none}
 .pdr-bar.c5{gap:4px;padding-left:10px;padding-right:10px}
 .pdr-bar.c5 .pdr-nav,.pdr-bar.c5 .pdr-zoom{gap:2px}
 .pdr-bar .pdr-fit{gap:0}
@@ -109465,8 +109776,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   dialog:has(.pdr-sheet){box-sizing:border-box;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
   .pdr-main.with-side{grid-template-columns:minmax(0,1fr)}
   .pdr-side{position:absolute;inset:auto 0 0 0;max-height:62%;border-left:0;border-top:1px solid var(--line);box-shadow:0 -10px 30px rgba(0,0,0,.18);border-radius:16px 16px 0 0;z-index:40}
-  /* two tidy rows on a phone, nothing off to the side: what you're doing (Read, Mark Up, Edit) with Ask and Study,
-     then where you are (page and zoom) with Download and Save */
+  /* a phone's rows (placed by the block below): where you are (page and zoom) with Highlights, More and Save at the top; under
+     the page, the reading tools, then what you're doing (Read or Edit PDF) with Ask and Study */
   .pdr-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 6px;padding:8px 10px 10px;overflow:visible}
   .pdr-bar::after{content:"";order:3;flex-basis:100%;height:0}
   .pdr-bar > .spacer{display:none}
@@ -109475,34 +109786,23 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   .pdr-bar > .pdr-nav{order:4;gap:2px}
   .pdr-bar > .pdr-zoom{order:5;gap:2px}
   .pdr-bar > .pdr-out{order:6;margin-left:auto}
-  .pdr-bar .pdr-ai .ai-btn{width:44px;height:44px;min-width:44px;padding:0;justify-content:center;border-radius:999px}
-  .pdr-bar .pdr-ai .ai-btn > svg{width:20px;height:20px}
+  .pdr-bar .pdr-ai .ai-btn{min-height:40px;height:40px;padding:0 12px;justify-content:center;border-radius:999px}
+  .pdr-bar .pdr-ai .ai-btn > svg{width:17px;height:17px}
+  .pdr-bar .pdr-ai .ai-btn .pde-lbl,.pdr-bar.c1 .ai-btn .pde-lbl{display:inline}
   .pdr-bar .pdr-nav .icon-btn,.pdr-bar .pdr-zoom .icon-btn{width:36px;height:36px}
   .pdr-bar .pdr-pg input{width:40px}
   .pdr-bar .pdr-fit{display:none}
-  /* room for the words on the mode switch (the one-row fitting may have turned them into icons) */
-  @media (min-width:380px){ .pdr-bar.c4 .pdr-modes :is(.pdr-mode,.pde-mode){font-size:inherit;padding:0 9px;gap:5px} }
-  /* small phones: the zoom buttons move up beside the mode icons, so the page controls, Download and Save fit below */
-  @media (max-width:379px){ .pdr-bar > .pdr-modes{order:0} .pdr-bar > .pdr-zoom{order:1} }
-  @media (max-width:339px){ .pdr-bar .pdr-ai .ai-btn{width:40px;height:40px;min-width:40px} }
   .pdr-bar2{gap:6px;padding:6px 10px}
-  /* Mark Up on a phone: Listen, Contents, the colours and Highlights stay on one row (the hint makes way) */
-  .pdr-sheet[data-mode="mark"] .pdr-bar2{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  .pdr-sheet[data-mode="mark"] .pdr-bar2 > *{flex-shrink:0}
-  .pdr-sheet[data-mode="mark"] :is(.pdr-markhint,#pdeFindBtn){display:none}   /* Find stays in Read */
-  .pdr-sheet[data-mode="mark"] :is(.pdr-g-read,.pdr-g-mark){flex-wrap:nowrap;gap:4px}
-  .pdr-sheet[data-mode="mark"] .pdr-cols{gap:4px}
-  .pdr-sheet[data-mode="mark"] .pdr-col{width:24px;height:24px}
   .pdr-bar .pdr-out .icon-btn{width:40px;height:40px}
   .pdr-fit{min-height:40px}
 }
-/* Phones: one compact row at the top (page, zoom, Download, Highlights and Save) and one at the bottom, by the thumb: the Read /
-   Mark Up / Edit switch, that mode's tools and, in Read, Ask and Study. The switch and Ask/Study stay in the top bar's markup and
-   are placed over the two ends of the bottom row, which keeps that room free (--pdr-dl, --pdr-dr); the page gets the rest.
-   Edit keeps to that one line too: the tools that fit beside the switch, and More for the rest (99-pdf-edit.js) */
+/* Phones: one compact row at the top (page, zoom, Highlights, More and Save) and two under the page, by the thumb: the tools of
+   what you're doing (the reading tools, or Edit PDF's), then the Read / Edit PDF switch with Ask and Study, all with their words.
+   The switch and Ask/Study stay in the top bar's markup and are placed over the bottom row, which the sheet keeps free for them
+   (its ::after). Edit PDF's tools keep to one line: the ones that fit, and More for the rest (99-pdf-edit.js) */
 @media (max-width:760px){
-  .pdr-sheet{--pdr-dl:112px;--pdr-dr:0px;--pdr-dock:60px}
-  .pdr-sheet[data-mode="read"]{--pdr-dr:96px}
+  .pdr-sheet{--pdr-dl:0px;--pdr-dr:0px;--pdr-dock:56px}
+  .pdr-sheet:not([data-office])::after{content:"";order:3;flex:none;height:var(--pdr-dock);border-top:1px solid var(--line);background:var(--surface)}
   .pdr-sheet > .sheet-head{padding-top:10px;padding-bottom:10px}
   .pdr-sheet > .sheet-head h2{min-width:0;font-size:1.1rem;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pdr-bar,.pdr-bar.c5{flex-wrap:nowrap;gap:6px;padding:6px 10px}
@@ -109517,25 +109817,28 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   .pdr-sheet .pdr-bar .pdr-fit{display:none}
   .pdr-sheet .pdr-bar :is(.pdr-nav,.pdr-zoom) .icon-btn{width:36px;height:36px;min-width:36px}
   .pdr-sheet .pdr-bar .pdr-pg input{width:36px}
-  /* the switch: just its icons, the one in use still marked */
-  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode),.pdr-bar.c4 .pdr-modes > :is(.pdr-mode,.pde-mode){font-size:0;gap:0;padding:0 9px;min-height:40px;height:40px}
-  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode) svg{width:18px;height:18px}
+  /* the switch keeps its words */
+  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode),.pdr-bar.c4 .pdr-modes > :is(.pdr-mode,.pde-mode){font-size:.88rem;gap:5px;padding:0 11px;min-height:40px;height:40px}
+  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode) svg{width:16px;height:16px}
   .pdr-sheet .pdr-bar .pdr-modes .pdr-badge{font-size:.72rem}
-  /* the free plan, with a free PDF to edit left: Edit keeps its word, with the free count under it, so the switch is wider and
-     the bottom row keeps just More With Pro (the line about what Pro adds has no room beside it) */
-  .pdr-sheet[data-free]{--pdr-dr:0px}
-  .pdr-sheet[data-free]:has(.pde-free){--pdr-dl:194px}
-  .pdr-sheet[data-free] .pdr-bar .pdr-modes > .pde-mode:has(.pde-free){display:inline-grid;grid-template-columns:auto auto;grid-template-areas:"i t" "i f";align-items:center;align-content:center;column-gap:5px;row-gap:1px;padding:0 8px;font-size:.82rem;line-height:1.05;text-align:left}
-  .pdr-sheet[data-free] .pdr-bar .pdr-modes > .pde-mode:has(.pde-free) svg{grid-area:i}
-  .pdr-sheet[data-free] .pdr-bar .pdr-modes > .pde-mode .pde-free{grid-area:f;font-size:.62rem;white-space:nowrap}
-  .pdr-sheet[data-free]:has(.pde-free) > .pdr-bar2 .pdr-viewnote{display:none}
+  .pdr-sheet .pdr-bar .pdr-modes .pro-badge,.pdr-bar.c4 .pdr-modes .pro-badge{display:inline-block}
+  /* free plan: three Pro tags share the row, so the pictures make way for the words */
+  .pdr-sheet[data-free] .pdr-bar :is(.pdr-modes,.pdr-ai) svg{display:none}
+  .pdr-sheet[data-free] .pdr-bar .pdr-ai .ai-btn{padding:0 9px}
+  .pdr-sheet[data-free] .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode){padding:0 9px}
   /* the bottom row */
   .pdr-sheet > .pdr-main{order:1}
   .pdr-sheet > :is(.pdr-bar2,.pde-bar){order:2;border-bottom:0;border-top:1px solid var(--line)}
-  .pdr-sheet > .pdr-bar2,.pdr-sheet[data-mode="mark"] > .pdr-bar2{min-height:var(--pdr-dock);flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:8px calc(var(--pdr-dr) + 14px) 8px calc(var(--pdr-dl) + 16px)}
+  .pdr-sheet > .pdr-bar2{min-height:var(--pdr-dock);flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:8px 10px}
   .pdr-sheet > .pdr-bar2 > *{flex-shrink:0}
-  .pdr-sheet > .pdr-bar2 :is(.pdr-g-read,.pdr-g-mark){flex-wrap:nowrap;gap:4px}
-  .pdr-sheet > .pdr-bar2 .pdr-markhint,.pdr-sheet[data-mode="mark"] > .pdr-bar2 #pdeTocBtn{display:none}
+  .pdr-sheet > .pdr-bar2 :is(.pdr-g-read,.pdr-g-mark){flex-wrap:nowrap;gap:6px}
+  /* the colours come up with the selection, and Contents is under More: the row is Read Aloud, Find, Comment and Pen, in words */
+  .pdr-sheet:not([data-office]) > .pdr-bar2 .pdr-cols,.pdr-sheet > .pdr-bar2 .pdr-markhint,.pdr-sheet > .pdr-bar2 #pdeTocBtn,.pdr-sheet > .pdr-bar2 #pdeFindBtn,.pdr-sheet > .pdr-bar2 > .spacer{display:none}   /* Find and Contents are under More */
+  /* the free plan: on a phone the reading row and the mode switch keep to their words (tapping Read Aloud or Comment says what Pro adds,
+     and Edit PDF asks before it uses the free edit), so the rows fit */
+  .pdr-sheet > .pdr-bar2 .pro-badge,.pdr-modes .pde-free{display:none}
+  .pdr-pop{flex-wrap:wrap;max-width:calc(100% - 12px);box-sizing:border-box}
+  .pdr-sheet > .pdr-bar2 .btn.small{min-height:40px;padding:0 10px}
   /* Highlights: its count, with a marker for the word */
   .pdr-sheet .pdr-out #pdrSideBtn{font-size:0;gap:4px;min-width:44px;min-height:40px;padding:0 10px}
   .pdr-sheet .pdr-out #pdrSideBtn::before{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:var(--pdr-hl-ico) center/contain no-repeat;mask:var(--pdr-hl-ico) center/contain no-repeat}
@@ -109543,9 +109846,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   .pdr-sheet[data-mode="edit"] .pdr-out #pdrSideBtn{display:none}   /* Save takes its place while editing */
   .pdr-sheet .pdr-out > a.btn{font-size:0;gap:0;min-width:40px;min-height:40px;padding:0 10px}   /* a Word or PowerPoint file's Download: its icon */
   .pdr-sheet{--pdr-hl-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 11l-6 6v3h9l3-3'/%3E%3Cpath d='M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4'/%3E%3C/svg%3E")}
-  /* a Word, PowerPoint or Excel file in Read has no tools row: the switch gets a row of its own */
-  .pdr-sheet[data-office]:not([data-view])[data-mode="read"]::after{content:"";order:3;flex:none;height:var(--pdr-dock);border-top:1px solid var(--line);background:color-mix(in srgb,var(--ink) 3%,var(--surface))}
-  html .pde-saybar{bottom:calc(var(--pdr-dock,60px) + 10px)}
+  html .pde-saybar{bottom:calc(var(--pdr-dock,56px) * 2 + 10px)}
 }
 `;
   document.head.appendChild(css);
@@ -116156,12 +116457,20 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   }
 
   /* The edit bar */
-  // the tools under More
-  const MORE = [["fill", "Quick Fill", IC.fill, "Your name, ID, class and date"], ["header", "Header", IC.header, "Name and page numbers on every page"], ["find", "Find", IC.find, "Find and replace"], ["pages", "Pages", IC.pages, "Turn, move, add, take out, scan"], ["ocr", "Recognize Text", IC.ocr, "Make a scan's words real text"],
-    ["fields", "Make Fillable", IC.fields, "Turn blanks and boxes into fields"], ["stamp", "Stamp", IC.stamp, "Draft, Graded, Approved…"], ["watermark", "Watermark", IC.wm, "Faint text across every page"], ["link", "Link", IC.link, "Link to a web page or a page"], ["history", "History", IC.hist, "Undo, redo, go back"],
-    ["eq", "Equation", '<path d="M18 5H7l5 7-5 7h11"/>', "Math or chemistry, placed like a picture"], ["toc", "Contents", IC.toc, "Bookmarks: see, add and edit them"]];
+  // the editing tools under More (what a student does to a worksheet or a handout)
+  const MORE = [["fill", "Quick Fill", IC.fill, "Your name, ID, class and date"], ["find", "Find", IC.find, "Find and replace"], ["pages", "Pages", IC.pages, "Turn, move, add, take out, scan"], ["ocr", "Recognize Text", IC.ocr, "Make a scan's words real text"],
+    ["history", "History", IC.hist, "Undo, redo, go back"], ["eq", "Equation", '<path d="M18 5H7l5 7-5 7h11"/>', "Math or chemistry, placed like a picture"]];
+  // PDF Tools: what changes the file itself rather than what's read or answered on it. They live behind one PDF Tools entry (the
+  // reader's More, the end of Edit PDF's More, and Files), not in the reading or editing rows
+  const PTOOLS = [["header", "Header and Page Numbers", IC.header, "Your name and page numbers on every page"], ["stamp", "Stamp", IC.stamp, "Draft, Graded, Approved and your own"], ["watermark", "Watermark", IC.wm, "Faint text across every page"],
+    ["fields", "Make Fillable", IC.fields, "Turn blanks and boxes into fields to type in"], ["link", "Links", IC.link, "Link to a web page or to another page"], ["toc", "Bookmarks", IC.toc, "The table of contents: add and edit its entries"],
+    ["pw", "Password", '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', "A copy that needs a password to open"], ["cmp", "Compare Versions", IC.cmp, "What changed between two versions of this file"],
+    ["convert", "Convert", '<path d="M20 11a8 8 0 0 0-14.9-3.9M4 13a8 8 0 0 0 14.9 3.9"/><path d="M4 4v4h4M20 20v-4h-4"/>', "PDF to Word or pictures, and Word, PowerPoint or pictures to PDF"]];
+  const PTOOLS_WHY = "PDF Tools are part of Studyboard Pro: page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks, a password, comparing versions and converting files. Reading and highlighting are free.";
+  // the PDF tool in use (a stamp being placed, a link being drawn, a panel open): More shows its name
+  const ptoolOn = () => { const k = E.ptool || E.tool, id = k === "field" ? "fields" : k; return PTOOLS.find(m => m[0] === id) || null; };
   // The edit row fills up with the most useful of these, as many as fit at the row's width; the rest stay under More
-  const ROW_ORDER = ["find", "eq", "fill", "pages", "fields", "header", "stamp", "ocr", "link", "watermark", "history", "toc"];
+  const ROW_ORDER = ["find", "eq", "fill", "pages", "ocr", "history"];
   const rowExtra = () => ROW_ORDER.slice(0, E.fit || 0).map(k => MORE.find(m => m[0] === k)).filter(Boolean);
   const menuOnly = () => { const on = new Set(rowExtra().map(m => m[0])); return MORE.filter(m => !on.has(m[0])); };
   const fitTool = ([k, label, icon]) => `<button type="button" class="btn small pde-tool${k === "ocr" ? " ai-btn" : ""}" data-act="pde-tool" data-id="${k}" data-fit="1" aria-pressed="${E.place ? k === "eq" && !!E.place.eq : E.tool === k && !E.ptool || E.ptool === k}" title="${esc(label)}">${k === "ocr" ? `<span class="pde-ocr-ai">${AI_ICON}</span>${ico(icon).replace("<svg ", '<svg class="pde-ocr-ic" ')}` : ico(icon)}<span class="pde-lbl">${esc(label)}</span></button>`;
@@ -116202,7 +116511,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     // row. On a phone, main tools give way to More too, so the row stays one line
     const F = E.fitW, N = CORE.length, more = F.wl.length - 1, sum = (w, a, z) => w.slice(a, z).reduce((t, x) => t + x + gap, 0);
     const main = (w, c) => CORE_KEEP.slice(0, c).reduce((t, k) => t + w[CORE.findIndex(x => x[0] === k)] + gap, 0) + (w[N] ? w[N] + gap : 0);
-    const fits = (w, c, k) => main(w, c) + sum(w, N + 1, N + 1 + k) + (c < N || k < ROW_ORDER.length ? w[more] : 0) <= avail;
+    const fits = (w, c, k) => main(w, c) + sum(w, N + 1, N + 1 + k) + w[more] <= avail;   // More is always there: PDF Tools is its last entry
     const compact = !fits(F.wl, N, 0), w = compact ? F.wc : F.wl; let c = N, k = 0;
     if (dock) while (c > 1 && !fits(w, c, 0)) c--;
     if (c === N) while (k < ROW_ORDER.length && fits(w, c, k + 1)) k++;
@@ -116252,7 +116561,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       <label class="pde-chk"><input type="checkbox" id="pdeFindMc"${E.find.mc ? " checked" : ""}> Match case</label><label class="pde-chk"><input type="checkbox" id="pdeFindWw"${E.find.ww ? " checked" : ""}> Whole words</label>
       <button type="button" class="icon-btn" data-act="pde-find-step" data-id="-1" aria-label="Previous match">${ico(IC.left)}</button><button type="button" class="icon-btn" data-act="pde-find-step" data-id="1" aria-label="Next match">${ico(IC.right)}</button>
       <span class="mini" id="pdeFindN" aria-live="polite"></span><button type="button" class="btn small" data-act="pde-find-all" disabled>Replace All</button></span>` : "";
-    return `<span class="pde-tools" role="group" aria-label="Edit tools">${coreRow().map(coreTool).join("")}${coreMenu().some(c => c[0] === "pic") ? `<input type="file" id="pdeImgFile" accept="image/png,image/jpeg,image/webp,image/gif" class="sr" tabindex="-1" aria-hidden="true">` : ""}${rowExtra().map(m => fitTool(m)).join("")}${rowExtra().length < MORE.length || coreMenu().length ? `<span class="pde-more-wrap"><button type="button" class="btn small pde-tool" data-act="pde-more" aria-haspopup="menu" aria-expanded="${!!E.more}" aria-pressed="${menuOnly().some(m => m[0] === (E.ptool || E.tool)) || coreMenu().some(c => corePressed(c[0]))}" title="More tools">${ico('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')}<span class="pde-lbl">${esc((menuOnly().find(m => m[0] === (E.ptool || E.tool)) || coreMenu().find(c => corePressed(c[0])) || [0, "More"])[1])}</span></button>${E.more ? `<div class="pde-menu" role="menu">${histMenu()}${coreMenu().map(([k, label, icon, sub]) => `<button type="button" role="menuitem" class="pde-mi" data-act="pde-tool" data-id="${k}">${ico(icon)}<span><b>${label}</b><span class="mini">${sub}</span></span></button>`).join("")}${menuOnly().map(([k, label, icon, sub]) => `<button type="button" role="menuitem" class="pde-mi${k === "ocr" ? " ai-mi" : ""}" data-act="pde-tool" data-id="${k}">${k === "ocr" ? AI_ICON : ico(icon)}<span><b>${label}</b><span class="mini">${sub}</span></span></button>`).join("")}</div>` : ""}</span>` : ""}${histBtns()}</span>
+    return `<span class="pde-tools" role="group" aria-label="Edit tools">${coreRow().map(coreTool).join("")}${coreMenu().some(c => c[0] === "pic") ? `<input type="file" id="pdeImgFile" accept="image/png,image/jpeg,image/webp,image/gif" class="sr" tabindex="-1" aria-hidden="true">` : ""}${rowExtra().map(m => fitTool(m)).join("")}${`<span class="pde-more-wrap"><button type="button" class="btn small pde-tool" data-act="pde-more" aria-haspopup="menu" aria-expanded="${!!E.more}" aria-pressed="${!!ptoolOn() || menuOnly().some(m => m[0] === (E.ptool || E.tool)) || coreMenu().some(c => corePressed(c[0]))}" title="More tools">${ico('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')}<span class="pde-lbl">${esc((ptoolOn() || menuOnly().find(m => m[0] === (E.ptool || E.tool)) || coreMenu().find(c => corePressed(c[0])) || [0, "More"])[1])}</span></button>${E.more ? `<div class="pde-menu" role="menu">${histMenu()}${coreMenu().map(([k, label, icon, sub]) => `<button type="button" role="menuitem" class="pde-mi" data-act="pde-tool" data-id="${k}">${ico(icon)}<span><b>${label}</b><span class="mini">${sub}</span></span></button>`).join("")}${menuOnly().map(([k, label, icon, sub]) => `<button type="button" role="menuitem" class="pde-mi${k === "ocr" ? " ai-mi" : ""}" data-act="pde-tool" data-id="${k}">${k === "ocr" ? AI_ICON : ico(icon)}<span><b>${label}</b><span class="mini">${sub}</span></span></button>`).join("")}<button type="button" role="menuitem" class="pde-mi pde-mi-pt" data-act="pde-ptools">${ico(IC.header)}<span><b>PDF Tools…</b><span class="mini">Page numbers, stamps, a watermark, fields, links, bookmarks, a password</span></span></button></div>` : ""}</span>`}${histBtns()}</span>
       <span class="spacer"></span>
 
       <div class="pde-sub">
@@ -116462,12 +116771,13 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   }
 
   /* Opening a PDF straight into Edit: the reader opens, then Edit turns on once its first page is drawn */
-  function openEdit(id, page){
+  // tool: a PDF tool to start in ("ptools" opens the PDF Tools list with the page still in Read)
+  function openEdit(id, page, tool){
     if (!P.openReader) return;
-    P.openReader(id, page || 0);
+    P.openReader(id, page || 0, {pageView: true});   // Edit PDF works on the page itself (not the phone's Text View)
     const until = Date.now() + 20000, tick = () => {
       const r = R(), S = r && r.fid === id ? session() : null;
-      if (S && S.pages.size && $("#pdeBtn")) { if (!S.on) setOn(true); return; }
+      if (S && S.pages.size && $("#pdeBtn")) { if (tool === "ptools") ptoolsPanel(); else if (tool) ptoolGo(tool); else if (!S.on) setOn(true); return; }
       if (Date.now() < until && dlg.open) setTimeout(tick, 120);
     };
     setTimeout(tick, 120);
@@ -116498,6 +116808,25 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     try { if (L.runUsedOn && L.runUsedOn("pdfedit", fid)) return "open"; return L.runsLeft("pdfedit") > 0 ? "left" : ""; } catch (e) { return ""; }
   }
   const EDIT_WHY = "Editing PDFs is part of Studyboard Pro: retype text, fill and sign forms, add pages, and the rest of the PDF tools. Reading and highlighting are free.";
+  // picking a tool in Edit PDF (the row, More, or PDF Tools)
+  function toolGo(S, id, el){
+    if (S.ed) commit(); S.place = null; if (S.more) { S.more = false; bar(); }
+    // a tool that opens a panel: back to Edit Text with nothing picked, and the tool shows as pressed while its panel is open
+    if (PANEL_TOOLS.includes(id)) { S.sel = null; S.multi = null; S.picSel = null; S.lineOnly = false; S.tool = "text"; S.ptoolNext = {id, at: Date.now()}; repaint(); }
+    // Picture from More (a phone row with no room for it): the file picker of the hidden input the row keeps for it
+    if (id === "pic") { const f = $("#pdeImgFile"); if (f) f.click(); return; }
+    if (id === "toc") { contentsPanel(); return; }
+    if (id === "sign") { signPanel(); return; }
+    if (id === "eq") { eqPlace(el); return; }
+    if (id === "pages") { pagesPanel(); return; }
+    if (id === "header") { headerPanel(); return; }
+    if (id === "ocr") { ocrPanel(); return; }
+    if (id === "fields") { fieldsPanel(); return; }
+    if (id === "watermark") { watermarkPanel(); return; }
+    if (id === "history") { historyPanel(); return; }
+    S.tool = S.tool === id && id === "find" ? "text" : id; S.sel = null; repaint(); bar();
+    if (S.tool === "find") setTimeout(() => { const q = $("#pdeFindQ"); if (q) q.focus(); }, 30);
+  }
   hook("act", (act, el, id) => {
     if (!act.startsWith("pde-")) return false;
     // free plan: reading and highlighting are free; editing is free on one PDF a term (freeEdit), then Pro
@@ -116513,6 +116842,9 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
         return true;
       }
     }
+    // free plan: these show in the Reader with the Pro tag, and say what they do (the one PDF a free plan edits keeps its PDF Tools)
+    if (P.locked() && PRO_ACTS[act] && !(/^pde-(ptool|ti$|cmp$)/.test(act) && freeEdit((R() || {}).fid) === "open")) { const L = PL(); if (L) L.openSheet(PRO_ACTS[act]); return true; }
+    if (act === "pde-ptools-open") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id, 0, el.dataset.tool || "ptools"), 0); return true; }
     if (act === "pde-edit") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id), 0); return true; }
     if (act === "pde-scan") { if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Scan to PDF is part of Studyboard Pro: photos of your pages, straightened into one PDF."); } else scanOpen(null); return true; }
     const S = session(); if (!S) return true;
@@ -116521,29 +116853,15 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       case "pde-dlmenu": {
         const wrap = el.closest(".pdr-split"), open = wrap.querySelector(".pdr-dlmenu");
         if (open) { open.remove(); el.setAttribute("aria-expanded", "false"); break; }
-        wrap.insertAdjacentHTML("beforeend", `<div class="pde-menu pdr-dlmenu" role="menu"><button type="button" role="menuitem" class="pde-mi" data-act="pde-dl">${ico(IC.down)}<span><b>Download PDF</b><span class="mini">This PDF with your edits</span></span></button><button type="button" role="menuitem" class="pde-mi" data-act="pde-ti">${ico('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4"/>')}<span><b>Turn In…</b><span class="mini">A copy to hand in: your name and the date at the top, page numbers, locked, under a size</span></span></button></div>`);
+        const free = P.locked() && freeEdit((R() || {}).fid) !== "open", tag = free ? " " + PRO_BADGE : "", f0 = fileOf(), toc = $("#pdeTocBtn");
+        wrap.insertAdjacentHTML("beforeend", `<div class="pde-menu pdr-dlmenu" role="menu">${free ? `<a role="menuitem" class="pde-mi pdr-mi-phone" href="${esc(fileHref(f0))}" ${fileAttr(f0)} target="_blank" rel="noopener noreferrer">${ico(IC.down)}<span><b>Download</b><span class="mini">This file as it is</span></span></a>` : `<button type="button" role="menuitem" class="pde-mi" data-act="pde-dl">${ico(IC.down)}<span><b>Download PDF</b><span class="mini">This PDF with your edits</span></span></button>`}<button type="button" role="menuitem" class="pde-mi" data-act="pde-ti">${ico('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4"/>')}<span><b>Turn In…${tag}</b><span class="mini">A copy to hand in: your name and the date at the top, page numbers, locked, under a size</span></span></button>${S.on ? "" : `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-rfind">${ico(IC.find)}<span><b>Find</b><span class="mini">A word or phrase in this reading</span></span></button>`}${!S.on && toc && !toc.hidden ? `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-toc">${ico(IC.toc)}<span><b>Contents</b><span class="mini">Jump to a chapter or section</span></span></button>` : ""}<button type="button" role="menuitem" class="pde-mi" data-act="pde-ptools">${ico(IC.header)}<span><b>PDF Tools…${tag}</b><span class="mini">Page numbers, stamps, a watermark, fields, links, bookmarks, a password</span></span></button></div>`);
         placeMenu(wrap.querySelector(".pdr-dlmenu"), wrap);
         el.setAttribute("aria-expanded", "true"); setTimeout(() => { const m = wrap.querySelector(".pdr-dlmenu .pde-mi"); if (m) m.focus({preventScroll: true}); }, 20); break;
       }
       case "pde-more": S.more = !S.more; bar(); if (S.more) setTimeout(() => { const m = [...dlg.querySelectorAll(".pde-menu .pde-mi")].find(x => x.offsetParent && !x.disabled); if (m) m.focus({preventScroll: true}); }, 20); break;
-      case "pde-tool":
-        if (S.ed) commit(); S.place = null; if (S.more) { S.more = false; bar(); }
-        // a tool that opens a panel: back to Edit Text with nothing picked, and the tool shows as pressed while its panel is open
-        if (PANEL_TOOLS.includes(id)) { S.sel = null; S.multi = null; S.picSel = null; S.lineOnly = false; S.tool = "text"; S.ptoolNext = {id, at: Date.now()}; repaint(); }
-        // Picture from More (a phone row with no room for it): the file picker of the hidden input the row keeps for it
-        if (id === "pic") { const f = $("#pdeImgFile"); if (f) f.click(); break; }
-        if (id === "toc") { contentsPanel(); break; }
-        if (id === "sign") { signPanel(); break; }
-        if (id === "eq") { eqPlace(el); break; }
-        if (id === "pages") { pagesPanel(); break; }
-        if (id === "header") { headerPanel(); break; }
-        if (id === "ocr") { ocrPanel(); break; }
-        if (id === "fields") { fieldsPanel(); break; }
-        if (id === "watermark") { watermarkPanel(); break; }
-        if (id === "history") { historyPanel(); break; }
-        S.tool = S.tool === id && id === "find" ? "text" : id; S.sel = null; repaint(); bar();
-        if (S.tool === "find") setTimeout(() => { const q = $("#pdeFindQ"); if (q) q.focus(); }, 30);
-        break;
+      case "pde-ptools": if (S.ed) commit(); if (S.more) { S.more = false; bar(); } ptoolsPanel(); break;
+      case "pde-ptool": ptoolGo(id); break;
+      case "pde-tool": toolGo(S, id, el); break;
       case "pde-size": { const e = selected(); if (e) restyle({fs: Math.max(2, Math.round((e.fs + (Number(id) || 1) * (e.fs >= 20 ? 2 : 0.5)) * 10) / 10)}); break; }
       case "pde-b": { const e = selected(); if (e) restyle({b: e.b ? 0 : 1}); break; }
       case "pde-i": { const e = selected(); if (e) restyle({i: e.i ? 0 : 1}); break; }
@@ -116570,10 +116888,10 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       case "pde-ask-stop": { const x = (S.ask || [])[Number(id)]; if (x && x.busy && x.ctl) { x.ctl.abort(); Object.assign(x, {busy: false, err: "Stopped."}); const l = $("#pdeAskLog"); if (l) l.innerHTML = askLog(); const qi = $("#pdeAskQ"); if (qi) { if (!qi.value.trim()) qi.value = x.q; qi.focus(); } } break; }
       case "pde-ask-retry": { const x = (S.ask || [])[Number(id)]; if (!x || x.busy) break; S.ask.splice(Number(id), 1); const qi = $("#pdeAskQ"); if (qi && qi.value.trim() === x.q) qi.value = ""; askGo(x.q); break; }
       case "pde-cite": citeGo(Number(id), el.dataset.q || ""); break;
-      case "pde-st": studyPanel(); break;
+      case "pde-st": studyPanel(el.dataset.from ? {from: el.dataset.from} : null); break;
       case "pde-st-go": studyGo(); break;
-      // the way forward without AI: Mark Up, to highlight and comment
-      case "pde-st-mark": { closePanel(); const mk = dlg.querySelector('[data-act="pdr-mode"][data-id="mark"]'); if (mk) mk.click(); break; }
+      // the way forward without AI: highlight some text and comment on it
+      case "pde-st-mark": closePanel(); toast("Select some text on the page, then choose Comment"); break;
       case "pde-st-add": cardsAdd(); break;
       case "pde-hist-step": S.more = false; histStep(Number(id) || -1); bar(); break;
       // back to just after change k: the later ones move to redo, newest last, so Redo brings them back in order
@@ -116650,18 +116968,43 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   hook("changed", changes => { if (E && changes.some(c => c.kind === "file" && c.id === E.fid)) { if (E.sel && !mine().some(e => e.id === E.sel) && !(E.ed && E.ed.e.id === E.sel)) E.sel = null; repaint(); for (const n of E.pages.keys()) paintForm(n); bar(); } });
 
 
-  /* Download: what goes into the copy (markup, locked answers, a smaller file) */
-  function downloadPanel(){
+  /* PDF Tools: one list of what changes the file itself. The page tools (header, stamp, watermark, fields, links, bookmarks) work in
+     Edit PDF, so picking one turns Edit on with that tool; the rest open their own panel */
+  function ptoolsPanel(){
+    const f = fileOf(), one = !f || f.revs.length < 2;
+    panel(`${panelHead("PDF Tools", "Changes to the file itself. What you read, highlight and write on it stays as it is.")}
+      <div class="pde-pb pde-ptlist">${PTOOLS.map(([k, label, icon, sub]) => `<button type="button" class="pde-mi pde-ptl" data-act="pde-ptool" data-id="${k}"${k === "cmp" && one ? " disabled" : ""}>${ico(icon)}<span><b>${esc(label)}</b><span class="mini">${esc(k === "cmp" && one ? "This file has one version so far" : sub)}</span></span></button>`).join("")}</div>`, "fonts ptools");
+  }
+  function ptoolGo(id){
+    const S = E; if (!S) return;
+    if (id === "cmp") { comparePanel(); return; }
+    if (id === "pw") { downloadPanel(true); return; }
+    if (id === "convert") { closePanel(); if (window.SBPDFT && SBPDFT.convert) SBPDFT.convert(); return; }
+    if (!PTOOLS.some(m => m[0] === id)) return;
+    closePanel(true);
+    if (!S.on) setOn(true);
+    toolGo(S, id, null);
+  }
+  // what each Pro part of the Reader does, said when a free plan taps it
+  const PRO_ACTS = {
+    "pde-ask": "Ask is part of Studyboard Pro: ask a question about this reading and get an answer from its own pages, with the page numbers. Reading and highlighting are free.",
+    "pde-st": "Study is part of Studyboard Pro: flashcards, a practice quiz or an outline made from this reading or from your highlights. Reading and highlighting are free.",
+    "pde-say": "Read Aloud is part of Studyboard Pro: hear the reading a sentence at a time, each one marked on the page. Reading and highlighting are free.",
+    "pde-ti": "Turn In is part of Studyboard Pro: a copy ready to hand in, with your name, page numbers and a size limit. Reading and highlighting are free.",
+    "pde-ptools": PTOOLS_WHY, "pde-ptool": PTOOLS_WHY, "pde-ptools-open": PTOOLS_WHY, "pde-cmp": PTOOLS_WHY};
+
+  /* Download: what goes into the copy (markup, locked answers, a smaller file). From PDF Tools, Password: the same copy, with a password */
+  function downloadPanel(pwMode){
     const marks = hasMarks(), anyForm = mine().some(e => e.k === "f") || [...E.pages.values()].some(pg => E.anns.has(pg.page));
     const pref = lsGet("studyboard:pdeDl") || {};
-    panel(`${panelHead("Download PDF", "A copy for sending, printing or turning in. Your file in Studyboard stays as it is.")}
+    panel(`${pwMode ? panelHead("Password-Protected Copy", "A copy that asks for a password before it opens. Your file in Studyboard stays without one.") : panelHead("Download PDF", "A copy for sending, printing or turning in. Your file in Studyboard stays as it is.")}
       <div class="pde-pb">
         ${marks ? `<label class="pde-chk"><input type="checkbox" id="pdeDlMarks"${pref.marks !== false ? " checked" : ""}> Include my highlights, comments and handwriting <span class="mini">(as standard PDF comments any PDF app shows)</span></label>` : ""}
         <label class="pde-chk"><input type="checkbox" id="pdeDlFlat"${pref.flat ? " checked" : ""}> Lock it: form answers and markup become part of the page${anyForm ? "" : " <span class=\"mini\">(nobody can change or remove them)</span>"}</label>
         <label class="f"><span class="lh">File size</span><select id="pdeDlSize"><option value="0">As it is</option><option value="150"${pref.size === 150 ? " selected" : ""}>Smaller (pictures at 150 dpi)</option><option value="100"${pref.size === 100 ? " selected" : ""}>Smallest (pictures at 100 dpi)</option></select></label>
         <p class="mini" style="margin:0">Making it smaller re-saves the pictures inside (photos and scans) at lower quality. Text stays sharp.</p>
-        <label class="pde-chk"><input type="checkbox" id="pdeDlPw"> Protect it with a password</label>
-        <div class="pde-pwbox" id="pdeDlPwBox" hidden><div class="pde-row2"><label class="f"><span class="lh">Password</span><input type="password" id="pdeDlPw1" autocomplete="new-password" maxlength="64"></label><label class="f"><span class="lh">Type it again</span><input type="password" id="pdeDlPw2" autocomplete="new-password" maxlength="64"></label></div>
+        <label class="pde-chk" hidden><input type="checkbox" id="pdeDlPw"${pwMode ? " checked" : ""}> Protect it with a password</label>
+        <div class="pde-pwbox" id="pdeDlPwBox"${pwMode ? "" : " hidden"}><div class="pde-row2"><label class="f"><span class="lh">Password</span><input type="password" id="pdeDlPw1" autocomplete="new-password" maxlength="64"></label><label class="f"><span class="lh">Type it again</span><input type="password" id="pdeDlPw2" autocomplete="new-password" maxlength="64"></label></div>
           <label class="pde-chk"><input type="checkbox" id="pdeDlPrint" checked> Allow printing</label><label class="pde-chk"><input type="checkbox" id="pdeDlCopy"> Allow copying text</label>
           <p class="mini" style="margin:0">Anyone opening it needs the password (AES-256). Studyboard doesn't keep it, so remember it. Your copy in Studyboard stays without a password.</p></div>
         <p class="mini bad" id="pdeDlMsg" aria-live="polite"></p>
@@ -116905,7 +117248,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const r = R(); if (!r || !r.doc) return;
     // contents changed here and not saved yet are what's shown (they go into the PDF when it's saved)
     const o = mine().find(e => e.k === "o"), outline = o ? o.items.map(it => ({title: it.t, dest: [it.p - 1], items: (it.kids || []).map(k => ({title: k.t, dest: [k.p - 1]}))})) : await r.doc.getOutline().catch(() => null);
-    if (!outline || !outline.length) { if (E.on) { tocEdit(); return; } closePanel(); toast("This PDF has no table of contents. Edit can add one (More, then Contents)."); return; }
+    if (!outline || !outline.length) { if (E.on) { tocEdit(); return; } closePanel(); toast("This PDF has no table of contents. PDF Tools can add one (More, then PDF Tools, then Bookmarks)."); return; }
     E.outline = [];
     const list = items => `<ul class="pde-toc">${items.slice(0, 500).map(it => { const k = E.outline.push(it.dest) - 1; return `<li><button type="button" class="pde-toc-item" data-act="pde-toc-go" data-id="${k}"><span class="pde-toc-t">${esc(it.title || "Untitled")}</span><span class="pde-toc-pg mini" data-k="${k}"></span></button>${it.items && it.items.length ? list(it.items) : ""}</li>`; }).join("")}</ul>`;
     const el = panel(`${panelHead("Contents", o ? "Your changes to the table of contents. They go into the PDF when you Save or Download." : "The PDF's own table of contents.")}<div class="pde-pb">${list(outline)}</div>${E.on ? `<div class="pde-pf"><span class="spacer"></span><button type="button" class="btn small" data-act="pde-toc-edit">Edit Contents</button></div>` : ""}`, "fonts toc");
@@ -117587,10 +117930,13 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   }
 
   /* Study: flashcards, a quiz or an outline note, from this PDF or from your highlights */
-  function studyPanel(){
+  // o.from: what to start from ("hl": your highlights, from the reader's Finished? bar)
+  function studyPanel(o){
     const r = R(), f = fileOf(), hls = (f.hl || []).filter(h => h && h.a === E.rev && (h.t || h.cm)), withCm = hls.filter(h => h.cm && h.t);
-    const decks = deckListArr(), same = decks.filter(d => d.courseId && d.courseId === f.courseId);
     const ok = aiReady(), W = ok ? aiWhoGets() : null, stuck = !ok && !withCm.length;
+    // the cards go to the course's main deck, and count toward its next exam (the matching topic chosen): 99-pro.js readerAnchor
+    const A = E.anchor = P.readerAnchor ? P.readerAnchor(f, (E.texts || []).slice(0, 2).map(p => p.t).join(" ")) : null;
+    const hlFirst = o && o.from === "hl" && hls.length;
     panel(`${panelHead("Study From This PDF", ok ? `Makes study material from this reading. The text of the pages you pick (or your highlights) is sent to ${esc(W.company)} ${esc(W.product)}.` : "With AI Features set up, this makes flashcards, a quiz or an outline from the reading. Without them, it makes flashcards from highlights you commented on.")}
       <div class="pde-pb">
         ${stuck ? `<div class="pde-st-stuck" role="note"><p style="margin:0"><b>Nothing to make it from yet.</b> There are two ways to start:</p>
@@ -117601,18 +117947,19 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
           <label class="pde-chk"><input type="radio" name="pdeStMake" value="quiz"${ok ? "" : " disabled"}> A practice quiz</label>
           <label class="pde-chk"><input type="radio" name="pdeStMake" value="outline"${ok ? "" : " disabled"}> An outline note</label></fieldset>
         <fieldset class="pde-radios"><legend class="lh">From</legend>
-          <label class="pde-chk"><input type="radio" name="pdeStFrom" value="all"${ok ? " checked" : " disabled"}> The whole PDF (${r.doc.numPages} page${r.doc.numPages === 1 ? "" : "s"})</label>
+          <label class="pde-chk"><input type="radio" name="pdeStFrom" value="all"${ok && !hlFirst ? " checked" : ok ? "" : " disabled"}> The whole PDF (${r.doc.numPages} page${r.doc.numPages === 1 ? "" : "s"})</label>
           <label class="pde-chk"><input type="radio" name="pdeStFrom" value="range"${ok ? "" : " disabled"}> Pages <input type="number" id="pdeStA" min="1" max="${r.doc.numPages}" value="1" style="width:5em"> to <input type="number" id="pdeStB" min="1" max="${r.doc.numPages}" value="${Math.min(r.doc.numPages, 10)}" style="width:5em"></label>
-          <label class="pde-chk"><input type="radio" name="pdeStFrom" value="hl"${hls.length ? "" : " disabled"}${!ok && hls.length ? " checked" : ""}> My highlights and comments (${hls.length})</label></fieldset>
+          <label class="pde-chk"><input type="radio" name="pdeStFrom" value="hl"${hls.length ? "" : " disabled"}${(!ok || hlFirst) && hls.length ? " checked" : ""}> My highlights and comments (${hls.length})</label></fieldset>
         <label class="f"><span class="lh">How many (flashcards or questions)</span><select id="pdeStN">${[5, 10, 15, 20, 30].map(v => `<option value="${v}"${v === 10 ? " selected" : ""}>${v}</option>`).join("")}</select></label>
-        <label class="f"><span class="lh">Deck</span><select id="pdeStDeck">${same.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}<option value="">New deck: ${esc(deckNameFor(f))}</option>${decks.filter(d => !same.includes(d)).length ? `<optgroup label="Other decks">${decks.filter(d => !same.includes(d)).map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</optgroup>` : ""}</select></label>
+        <label class="f"><span class="lh">Deck</span><select id="pdeStDeck">${A ? P.readerDeckOptions(f, A) : `<option value="">New deck: ${esc(deckNameFor(f))}</option>`}</select></label>
+        ${A ? P.readerTopicSelect(A, "pdeStTopic") : ""}${A && A.line ? `<p class="mini pde-st-for">${esc(A.line)}</p>` : ""}
         <p class="mini" id="pdeStMsg" aria-live="polite"></p>
       </div>
       <div class="pde-pf"><span class="spacer"></span><button type="button" class="btn" data-act="pde-panel-close">Cancel</button><button type="button" class="btn primary ai-btn" data-act="pde-st-go"${stuck ? " disabled" : ""}>${AI_ICON} Make It</button></div>`, "fonts");
   }
   // the cards, to look over before they're added: untick any you don't want, fix any wording
   function cardsPreview(d, cards){
-    E.stPrev = {d, cards};
+    E.stPrev = {d, cards, topicId: E.stTopic || ""};
     panel(`${panelHead("Check Your Flashcards", `${cards.length} card${cards.length === 1 ? "" : "s"} for ${esc(d.name)}. Untick any you don't want, and fix any wording, then add them.`)}
       <div class="pde-pb"><ol class="pde-cardprev">${cards.map((c, i) => `<li><label class="pde-cp-keep"><input type="checkbox" data-cp-keep="${i}" checked aria-label="Keep card ${i + 1}"></label>
         <div class="pde-cp-txt"><textarea data-cp-front="${i}" rows="2" maxlength="300" aria-label="Card ${i + 1} front">${esc(c.front)}</textarea><textarea data-cp-back="${i}" rows="2" maxlength="1200" aria-label="Card ${i + 1} back">${esc(c.back)}</textarea>${c.src && c.src.p ? `<span class="mini">Page ${c.src.p}</span>` : ""}</div></li>`).join("")}</ol></div>
@@ -117628,13 +117975,18 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     }).filter(Boolean);
     if (!keep.length) { toast("Tick at least one card to add"); return; }
     const d = pv.d; E.stPrev = null;
-    d.cards = d.cards.concat(keep); d.updated = Date.now(); saveDeck(d, `${keep.length} flashcard${keep.length === 1 ? "" : "s"} added to ${d.name}`); closePanel();
+    const label = `${keep.length} flashcard${keep.length === 1 ? "" : "s"} added to ${d.name}`;
+    if (P.readerSaveCards) P.readerSaveCards(d, keep, E.anchor, pv.topicId, label);
+    else { d.cards = d.cards.concat(keep); d.updated = Date.now(); saveDeck(d, label); }
+    closePanel();
   }
   document.addEventListener("change", ev => { const t = ev.target; if (!E || !E.stPrev || !t.dataset || t.dataset.cpKeep === undefined) return; const n = dlg.querySelectorAll("[data-cp-keep]:checked").length, b = $("#pdeCpAdd"); if (b) { b.textContent = `Add ${n} Card${n === 1 ? "" : "s"}`; b.disabled = !n; } const li = t.closest("li"); if (li) li.classList.toggle("off", !t.checked); });
-  const deckNameFor = f => { const c = courseOf(f.courseId); return `${c ? courseLabel(c) : "Readings"}: ${f.name.replace(/\.pdf$/i, "")}`.slice(0, 80); };
+  // a new deck: the course's cards deck ("BIOL 1200 Cards"), the same name the reader's highlights use
+  const deckNameFor = f => E && E.anchor ? E.anchor.newName : (c => `${c ? courseLabel(c) : "Reading"} Cards`.slice(0, 80))(courseOf(f.courseId));
   async function studyGo(){
     const f = fileOf(), msg = $("#pdeStMsg"), go = dlg.querySelector('[data-act="pde-st-go"]'), val = nm => (dlg.querySelector(`input[name="${nm}"]:checked`) || {}).value;
     const make = val("pdeStMake"), from = val("pdeStFrom"), n = Number($("#pdeStN").value) || 10, did = $("#pdeStDeck").value;
+    E.stTopic = ($("#pdeStTopic") || {}).value || "";
     if (!from) { if (msg) msg.textContent = "Pick what to make it from."; return; }
     if (go) go.disabled = true;
     const say = t => { if (msg) msg.innerHTML = t; };
@@ -117708,7 +118060,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       setTimeout(() => { const el = dlg.querySelector(".pde-e.editing"); if (el && el.scrollIntoView) el.scrollIntoView({block: "center", inline: "nearest", behavior: "smooth"}); }, 120);
     }).observe(document.documentElement, {attributes: true, attributeFilter: ["class"]}); }
   SBPDE = window.SBPDE = {
-    readerBtn: note => `<button type="button" class="btn small pde-mode" data-act="pde-mode" aria-pressed="false" id="pdeBtn">${ico(IC.edit)}Edit${note ? `<span class="mini pde-free">${esc(note)}</span>` : ""}<b class="pdr-badge" hidden></b></button>`,
+    // lite: the free plan on a PDF it hasn't used its free edit on; note: how many free edits are left ("1 free this term"), said only here
+    readerBtn: (lite, note) => `<button type="button" class="btn small pde-mode" data-act="pde-mode" aria-pressed="false" id="pdeBtn">${ico(IC.edit)}Edit PDF${note ? `<span class="mini pde-free">${esc(note)}</span>` : lite ? PRO_BADGE : ""}<b class="pdr-badge" hidden></b></button>`,
     // the free plan's PDF to edit this term (see freeEdit)
     freeEdit,
     freeLeft: () => { try { return PL() ? PL().runsLeft("pdfedit") : 0; } catch (e) { return 0; } },
@@ -117723,14 +118076,17 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       if (n === 1 || !S.barDone) { S.barDone = true; bar(); }
     },
     readerClose(){ if (E && E.ed) commit(true); if (SAY.on) sayStop(); E = null; },
-    // the reader's own tools: read aloud, the PDF's contents, and comparing versions
-    readerTools(){
-      const r = R(), f = r && state.files[r.fid];
-      return `<button type="button" class="btn small pde-rt" data-act="pde-say" id="pdeSayBtn" title="Read Aloud">${ico(IC.speak)}<span class="pde-lbl">Listen</span></button><button type="button" class="btn small pde-rt" data-act="pde-toc" id="pdeTocBtn" title="Contents" hidden>${ico(IC.toc)}<span class="pde-lbl">Contents</span></button><button type="button" class="btn small pde-rt" data-act="pde-rfind" id="pdeFindBtn" title="Find (${/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "") ? "⌘" : "Ctrl+"}F)" aria-pressed="false">${ico(IC.find)}<span class="pde-lbl">Find</span></button>${f && f.revs.length > 1 ? `<button type="button" class="btn small pde-rt" data-act="pde-cmp" title="Compare Versions">${ico(IC.cmp)}<span class="pde-lbl">Compare</span></button>` : ""}`;
+    // the reading tools: Read Aloud, the PDF's own contents (when it has them) and Find. Comparing versions is a PDF Tool
+    readerTools(free){
+      return `<button type="button" class="btn small pde-rt" data-act="pde-say" id="pdeSayBtn" title="Hear this reading, a sentence at a time">${ico(IC.speak)}<span class="pde-lbl">Read Aloud</span>${free ? PRO_BADGE : ""}</button><button type="button" class="btn small pde-rt" data-act="pde-toc" id="pdeTocBtn" title="Contents" hidden>${ico(IC.toc)}<span class="pde-lbl">Contents</span></button><button type="button" class="btn small pde-rt" data-act="pde-rfind" id="pdeFindBtn" title="Find (${/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "") ? "⌘" : "Ctrl+"}F)" aria-pressed="false">${ico(IC.find)}<span class="pde-lbl">Find</span></button>`;
     },
-    readerAi: () => `<span class="pdr-ai"><button type="button" class="btn small pde-rt ai-btn" data-act="pde-ask" title="Ask This PDF" aria-label="Ask This PDF">${ico(IC.ask)}<span class="pde-lbl">Ask</span></button><button type="button" class="btn small pde-rt ai-btn" data-act="pde-st" title="Study From This PDF" aria-label="Study From This PDF">${ico(IC.study)}<span class="pde-lbl">Study</span></button></span>`,
-    // Download, and its menu: Turn In (a copy ready to hand in)
-    dlBtns: () => `<span class="pdr-split"><button type="button" class="btn small" data-act="pde-dl" title="Download this PDF with your edits">${ico(IC.down)}<span class="pde-lbl">Download</span></button><button type="button" class="btn small pdr-dl-more" data-act="pde-dlmenu" aria-haspopup="menu" aria-expanded="false" aria-label="More ways to download" title="More ways to download">${ico('<path d="M7 10l5 5 5-5"/>')}</button></span>`,
+    readerAi: free => `<span class="pdr-ai"><button type="button" class="btn small pde-rt ai-btn" data-act="pde-ask" title="Ask This PDF" aria-label="Ask This PDF">${ico(IC.ask)}<span class="pde-lbl">Ask</span>${free ? PRO_BADGE : ""}</button><button type="button" class="btn small pde-rt ai-btn" data-act="pde-st" title="Study From This PDF" aria-label="Study From This PDF">${ico(IC.study)}<span class="pde-lbl">Study</span>${free ? PRO_BADGE : ""}</button></span>`,
+    // Download, and More: Turn In (a copy ready to hand in) and PDF Tools. On the free plan Download is the file as it is
+    dlBtns: (free, f) => `<span class="pdr-split">${free ? `<a class="btn small pdr-dl" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico(IC.down)}<span class="pde-lbl">Download</span></a>` : `<button type="button" class="btn small pdr-dl" data-act="pde-dl" title="Download this PDF with your edits">${ico(IC.down)}<span class="pde-lbl">Download</span></button>`}<button type="button" class="btn small pdr-dl-more" data-act="pde-dlmenu" aria-haspopup="menu" aria-expanded="false" title="Turn In and PDF Tools">${ico('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')}<span class="pde-lbl">More</span></button></span>`,
+    openTool: (fid, tool) => openEdit(fid, 0, tool || "ptools"),
+    // Study From This PDF, open in the reader (the reader's Finished? bar: o.from "hl" starts from the highlights)
+    study: o => { if (session()) studyPanel(o || null); },
+    ptools: () => PTOOLS.map(([k, label, icon, sub]) => ({id: k, label, icon, sub})),
     setOn: on => setOn(on),
     // the reader's Escape: closes an open panel (Contents, Ask, Study, Turn In…) and says whether there was one
     closePanel(){ if (!E || !E.panel) return false; closePanel(); return true; },
@@ -117806,13 +118162,12 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 @media (max-width:480px){ .pde-ur{display:none} .pde-menu .pde-mi-ur{display:flex} }
 .pde-bar.compact .pde-tools .pde-tool{padding:6px 8px;min-width:40px;justify-content:center}
 .pde-bar.compact .pde-tools .pde-lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-/* Recognize Text: the AI icon (the companion); on an iPad held upright, where it's an icon alone, a scan icon instead, still purple */
+/* Recognize Text: the AI icon (the companion); wherever the row is icons alone (an iPad held upright, a narrow window), a scan icon
+   instead, still purple */
 .pde-tool .pde-ocr-ai{display:contents}
 .pde-tool .pde-ocr-ic{display:none}
-@media (min-width:701px) and (max-width:1100px) and (orientation:portrait) and (pointer:coarse){
-  .pde-bar.compact .pde-tools .pde-ocr-ai{display:none}
-  .pde-bar.compact .pde-tools .pde-ocr-ic{display:block}
-}
+.pde-bar.compact .pde-tools .pde-ocr-ai{display:none}
+.pde-bar.compact .pde-tools .pde-ocr-ic{display:block}
 .pde-tools label.pde-tool{cursor:pointer}
 .pde-marks,.pde-al,.pde-find{display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap}
 .pde-shape-btn[aria-pressed="true"],.pde-al .btn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--surface));border-color:var(--accent);color:var(--accent)}
@@ -118031,7 +118386,19 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 .pde-cropbox polygon{fill:rgba(36,87,197,.12);stroke:#2457c5;stroke-width:.004;vector-effect:non-scaling-stroke}
 .pde-corner{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:rgba(255,255,255,.9);border:3px solid #2457c5;cursor:grab;touch-action:none}
 .pde-corner:focus-visible{outline:3px solid var(--ink)}
-@media (max-width:760px){ .pde-rt .pde-lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)} .pde-saybar{bottom:8px} }
+@media (max-width:760px){ .pde-saybar{bottom:8px} }
+.pde-ptlist{display:grid;gap:2px}
+.pde-ptlist .pde-ptl{width:100%}
+.pde-ptl:disabled{opacity:.55;cursor:default}
+.pdr-mi-phone{display:none}
+a.pde-mi{text-decoration:none}
+@media (max-width:760px){
+  .pdr-mi-phone{display:flex}
+  /* Download is under More on a phone, so the page row keeps to the page, Highlights, More and Save */
+  .pdr-sheet .pdr-split > .pdr-dl{display:none}
+  .pdr-sheet .pdr-split > .pdr-dl-more{min-height:40px;padding:0 10px}
+  .pdr-sheet .pdr-split > .pdr-dl-more .pde-lbl,.pdr-bar.c2 .pdr-split > .pdr-dl-more .pde-lbl{display:inline}
+}
 /* Phones, typing into the page: the reader keeps its full height and makes room for the keyboard at its bottom (in its own
    colour, so the page behind never shows as the keyboard slides), moving with the keyboard on the keyboard's own curve; the
    title, page and mode bars fold away at the top as it rises and unfold as it goes, so the line being typed has room. Only
@@ -118060,7 +118427,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   /* the bar sits at the bottom (99-pro.js) and is one line: the Read / Mark Up / Edit switch, then the tools that fit and More
      (measureFit). The chosen tool's options and notes float just above it, only while there are any */
   /* (above the page's edit layer, z-index 4: the More menu and the options float up over the page and are tapped there) */
-  .pdr-sheet > .pde-bar{position:relative;z-index:6;flex-wrap:nowrap;min-height:var(--pdr-dock,60px);padding:8px 10px 8px calc(var(--pdr-dl,0px) + 22px)}
+  .pdr-sheet > .pde-bar{position:relative;z-index:6;flex-wrap:nowrap;min-height:var(--pdr-dock,56px);padding:8px 10px}
   .pdr-sheet > .pde-bar > .spacer{display:none}
   .pdr-sheet > .pde-bar > .pde-sub{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);height:auto;min-height:48px;box-sizing:border-box;padding:4px 10px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 6px 20px rgba(0,0,0,.16)}
   .pdr-sheet > .pde-bar > .pde-sub:not(:has(> :not([hidden],.pde-note:empty))){display:none}
@@ -118069,20 +118436,21 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   html.kb-open .pdr-sheet:has(.pde-e.editing) > .pde-bar{min-height:0;padding-left:10px}
   html.kb-open .pdr-sheet:has(.pde-e.editing) > .pde-bar > .pde-sub{position:static;border:0;box-shadow:none;background:none;padding:0;flex:1 1 100%}
 }
-/* iPhone: Save is just its icon (no count), so Save and Download stay on the page row; and the Read / Mark Up / Edit switch is a
-   little narrower, so Ask This PDF and Study sit on its row */
+/* iPhone: Save has no count, so Save and More stay on the page row; and the Read / Edit PDF switch is a little narrower, so Ask
+   and Study sit on its row with their words */
 @media (max-width:480px){
   .pdr-sheet .pdr-save .pdr-badge{display:none}
-  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode){padding:0 7px;gap:4px}
+  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode){padding:0 10px;gap:5px}
   /* the count of edits waiting to be saved sits on the Edit icon's corner, so the switch keeps its width and never runs over
      the buttons beside it */
   .pdr-sheet .pdr-bar .pdr-modes > .pde-mode{position:relative}
   .pdr-sheet .pdr-bar .pdr-modes > .pde-mode .pdr-badge{position:absolute;top:1px;inset-inline-end:-2px;margin:0;min-width:17px;height:17px;padding:0 4px;font-size:.66rem;line-height:1;box-shadow:0 0 0 2px var(--surface);pointer-events:none}
 }
-/* the narrowest phones: a slimmer switch, so four tools and More still fit beside it in Edit */
+/* the narrowest phones: a slimmer switch, so Ask and Study still fit beside it */
 @media (max-width:380px){
-  dialog .pdr-sheet{--pdr-dl:100px}
-  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode){padding:0 5px}
+  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode){padding:0 8px}
+  .pdr-sheet .pdr-bar .pdr-ai .ai-btn{padding:0 9px}
+  .pdr-sheet .pdr-bar :is(.pdr-modes,.pdr-ai) svg{display:none}
 }
 /* while a panel is open, toasts show at the top, clear of its buttons */
 body:has(dialog[open] .pde-panel) #toast.toast{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
@@ -118673,21 +119041,52 @@ function reviewMemoryStore(){
   document.addEventListener("click", ev => {
     const b = ev.target.closest && ev.target.closest("[data-pdt]"); if (!b || b.tagName === "SELECT" || b.tagName === "INPUT") return;
     const d = b.closest("dialog"), k = b.dataset.pdt;
+    if (k === "tool") { toolGo(b.dataset.id); return; }
     if (k === "close") { if (d && d.dataset.busy) { if (d.id === "pdtConv") { CONV.stop = true; toast("Stopping…"); } else { BATCH.stop = true; toast("Stopping after this file…"); } return; } if (d) d.close(); }
     else if (k === "stop") CONV.stop = true;
     else if (k === "go") convertGo();
     else if (k === "run") batchRun();
     else if (k === "all" || k === "none") d.querySelectorAll("[data-pdt-f]").forEach(x => { x.checked = k === "all"; });
   });
+  /* PDF Tools, in Files: the one way in to everything that changes a file itself. Convert (and Batch) work on any file; the rest
+     work on one PDF, which opens in the Reader with that tool ready (99-pdf-edit.js) */
+  const TOOLS_WHY = "PDF Tools are part of Studyboard Pro: convert files, add page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks and a password, and compare versions. Reading and highlighting are free.";
+  const tIco = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const T_CONV = '<path d="M20 11a8 8 0 0 0-14.9-3.9M4 13a8 8 0 0 0 14.9 3.9"/><path d="M4 4v4h4M20 20v-4h-4"/>', T_TOOLS = '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h4"/><path d="M15 16l2 2 4-4"/>';
+  function toolsOpen(){
+    const free = P.locked(), list = pdfFiles().slice(0, 300), per = window.SBPDE && SBPDE.ptools ? SBPDE.ptools().filter(t => t.id !== "convert") : [];
+    const row = (attrs, icon, label, sub) => `<button type="button" class="pdt-tool" ${attrs}>${tIco(icon)}<span><b>${esc(label)}</b><span class="mini">${esc(sub)}</span></span></button>`;
+    dialogOf("pdtTools", `<div class="sheet">${head("PDF Tools", "")}
+      <div class="sheet-body pdt-body">
+        ${free ? `<p class="pdt-pro" role="note">${typeof PRO_BADGE === "string" ? PRO_BADGE : ""}<span>PDF Tools come with Studyboard Pro. Reading and highlighting a PDF are free.</span></p>` : ""}
+        <h3 class="pdt-h">Any File</h3>
+        <div class="pdt-tools">${row('data-pdt="tool" data-id="convert"', T_CONV, "Convert", "PDF to Word or pictures, and Word, PowerPoint or pictures to PDF")}${PDT_BATCH ? row('data-pdt="tool" data-id="batch"', T_TOOLS, "PDF Batch", "The same change to many PDFs at once") : ""}</div>
+        <h3 class="pdt-h">One PDF</h3>
+        ${list.length ? `<label class="f"><span class="lh">PDF</span><select data-pdt="tfile" id="pdtToolFile" aria-label="The PDF to change">${list.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select></label>
+        <div class="pdt-tools">${per.map(t => row(`data-pdt="tool" data-id="${esc(t.id)}"`, t.icon, t.label, t.sub)).join("")}</div>`
+          : `<p class="mini">Add a PDF to Files first. These tools then open it with page numbers, a stamp, a watermark, fields, links, bookmarks or a password ready to add.</p>`}
+      </div></div>`);
+  }
+  function toolGo(id){
+    const d = document.getElementById("pdtTools"), fid = d && d.querySelector("#pdtToolFile") ? d.querySelector("#pdtToolFile").value : "";
+    if (P.locked()) { if (d && d.open) d.close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(TOOLS_WHY); return; }
+    if (id === "convert" || id === "batch") { if (d && d.open) d.close(); if (!lib()) return; if (id === "convert") convertOpen(); else batchOpen(); return; }
+    if (!fid || !state.files[fid] || !(window.SBPDE && SBPDE.openTool)) return;
+    if (d && d.open) d.close();
+    SBPDE.openTool(fid, id);
+  }
   hook("act", (act) => {
-    if (act !== "pdt-convert" && act !== "pdt-batch") return false;
-    if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Convert and PDF Batch are part of Studyboard Pro."); return true; }
+    if (act !== "pdt-convert" && act !== "pdt-batch" && act !== "pdt-tools") return false;
+    // the list of tools opens for everyone (a free plan sees what each does); using one is Pro
+    if (act === "pdt-tools") { if (dlg.open) dlg.close(); toolsOpen(); return true; }
+    if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(TOOLS_WHY); return true; }
     if (!lib()) return true;
     if (act === "pdt-convert") convertOpen(); else batchOpen();
     return true;
   });
   SBPDFT = window.SBPDFT = {
-    filesBtns: () => P.locked() || inPreview() ? "" : `<button type="button" class="btn small" data-act="pdt-convert"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3.9M4 13a8 8 0 0 0 14.9 3.9"/><path d="M4 4v4h4M20 20v-4h-4"/></svg>Convert</button>${PDT_BATCH ? `<button type="button" class="btn small" data-act="pdt-batch">PDF Batch</button>` : ""}`,
+    filesBtns: () => inPreview() ? "" : `<button type="button" class="btn small" data-act="pdt-tools">${tIco(T_TOOLS)}PDF Tools${P.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button>`,
+    convert: () => { if (lib()) convertOpen(); },
     review: {on: REVIEW_ON, norm: reviewNorm, merge: reviewMerge, can: reviewCan, key: reviewKey, memoryStore: reviewMemoryStore}
   };
   const css = document.createElement("style");
@@ -118698,6 +119097,14 @@ function reviewMemoryStore(){
 .pdt-body select{max-width:100%}
 .pdt-files{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .pdt-files li{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pdt-h{margin:4px 0 0;font:600 .95rem var(--display)}
+.pdt-tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.pdt-tool{display:flex;align-items:flex-start;gap:10px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;min-height:56px}
+.pdt-tool:hover,.pdt-tool:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.pdt-tool svg{flex:none;margin-top:2px;color:var(--accent)}
+.pdt-tool > span{display:grid;gap:2px;min-width:0}
+.pdt-tool .mini{color:var(--muted)}
+.pdt-pro{display:flex;align-items:center;gap:8px;margin:0;padding:8px 12px;border-radius:10px;background:var(--soft);font-size:.9rem}
 `;
   document.head.appendChild(css);
 })();
@@ -141039,7 +141446,7 @@ const AUTOPILOT = (() => {
         nodes.forEach((b, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = "\u2003".repeat(depth(b)) + nm(b) + (cnt(b) ? ` (${cnt(b)})` : ""); if (b.dataset.c && b.dataset.c !== "all") o.dataset.course = b.dataset.c; if (b === cur) o.selected = true; sel.appendChild(o); });
         sel.addEventListener("change", () => { const b = nodes[Number(sel.value)]; if (b) b.click(); });
         // Scan to PDF and Convert don't fit beside the folder and sort on one line: with Cloud and Recently Deleted they go in a ⋯ More menu
-        const extra = ft ? [...ft.children].filter(c => c.matches(".pde-scan-btn, [data-act='pdt-convert'], [data-act='pdt-batch']")) : [];
+        const extra = ft ? [...ft.children].filter(c => c.matches(".pde-scan-btn, [data-act='pdt-tools'], [data-act='pdt-convert'], [data-act='pdt-batch']")) : [];
         if (ft) [...ft.children].filter(c => c.matches(".cl-btn, [data-act='trash-open'], .trash-btn")).forEach(c => {
           if (extra.length) { if (c.matches(".trash-btn")) { const l = document.createElement("span"); l.textContent = "Recently Deleted"; c.insertBefore(l, c.querySelector("span")); } extra.push(c); return; }
           c.classList.add("ph-ic"); row.appendChild(c);
