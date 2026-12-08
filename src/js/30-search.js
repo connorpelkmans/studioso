@@ -840,7 +840,7 @@
       if (ag) {
         const extra = [{doc: {g: "actions", type: "filter", id: "filter-board", title: `Filter the Board for “${q.trim()}”`, text: "Show only the Board cards that match"}, s: 0}];
         if (["files", "notes", "flashcards"].includes(ui.tab)) extra.push({doc: {g: "actions", type: "filter", id: "filter-page", tab: ui.tab, title: `Filter This Page for “${q.trim()}”`, text: "Keep the " + ui.tab + " page filtered by this"}, s: 0});
-        const askRow = {doc: {g: "actions", type: "ask", id: "ask", title: `Ask With AI: “${q.trim()}”`, text: semOn() ? "Find things by meaning, with a short answer" : aiReady() ? "Find related things and get a short answer" : "Find related things, even with different words"}, s: 0};
+        const askRow = {doc: {g: "actions", type: "ask", id: "ask", title: `Ask: “${q.trim()}”`, text: semOn() ? "Find things by meaning, with a short answer" : aiReady() ? "Find related things and get a short answer" : "Find related things, even with different words"}, s: 0};
         if (looksLikeQuestion(q)) { ag.list.unshift(askRow); ag.best = Math.max(ag.best, 99); } else extra.push(askRow);
         ag.list.push(...extra);
       }
@@ -1677,7 +1677,7 @@ Return JSON only.`;
   // Why search by meaning isn't working, in full, one line under Ask About (the footer only has room for the key hints)
   function semLine(){
     if (!semOn()) return "";
-    const t = navigator.onLine === false ? "Search by meaning needs internet. Until you're back online, Ask With AI matches your words." : SEM.err && !SEM.running ? SEM.err : "";
+    const t = navigator.onLine === false ? "Search by meaning needs internet. Until you're back online, Ask matches your words." : SEM.err && !SEM.running ? SEM.err : "";
     return t ? `<p class="sx-hint sx-semerr" role="status">${esc(t)}</p>` : "";
   }
   function scopeBar(){
@@ -1738,11 +1738,11 @@ Return JSON only.`;
     const ti = A ? turnIx(A) : -1;
     let h = "";
     if (ask) {
-      if (inPreview()) h += `<div class="sx-callout">${AI_ICON}<span>Ask With AI works in the Studyboard app and on your website. Here it matches the words you type.</span></div>`;
+      if (inPreview()) h += `<div class="sx-callout">${AI_ICON}<span>Ask works in the Studyboard app and on your website. Here it matches the words you type.</span></div>`;
       else if (!aiReady() && !semOn()) h += `<div class="sx-callout">${AI_ICON}<span>Set up AI (${typeof aiGemAllowed === "function" && aiGemAllowed() ? "free with a Gemini key" : "the free AI on your computer works"}) to search by meaning and get answers from your notes.</span><button type="button" class="btn small ai-btn" data-sx="setup">Set Up AI</button></div>`;
       // search by meaning runs on the device without AI, but nothing writes an answer: say so, or a question just lists matches
       else if (!aiReady()) h += `<div class="sx-callout">${AI_ICON}<span>Without AI, Ask answers dates and grades from your planner and finds the closest matches. Set up AI (${typeof aiGemAllowed === "function" && aiGemAllowed() ? "free with a Gemini key" : "the free AI on your computer works"}) to get answers from your notes too.</span><button type="button" class="btn small ai-btn" data-sx="setup">Set Up AI</button></div>`;
-      else if (!semOn() && aiReady()) h += `<div class="sx-callout">${AI_ICON}<span>${aiCfg().provider === "anthropic" ? `${aiClaudeName()} has no search-by-meaning service, so Ask With AI has ${aiClaudeName()} suggest related words and searches for those. A Gemini or OpenAI key adds full search by meaning.` : "Search by meaning is off. Your AI can still answer from what word search finds."}</span><button type="button" class="btn small" data-sx="setup">AI Settings</button></div>`;
+      else if (!semOn() && aiReady()) h += `<div class="sx-callout">${AI_ICON}<span>${aiCfg().provider === "anthropic" ? `${aiClaudeName()} has no search-by-meaning service, so Ask has ${aiClaudeName()} suggest related words and searches for those. A Gemini or OpenAI key adds full search by meaning.` : "Search by meaning is off. Your AI can still answer from what word search finds."}</span><button type="button" class="btn small" data-sx="setup">AI Settings</button></div>`;
       h += scopeBar() + semLine();
       if (!live) h += q ? `<p class="sx-hint">Press Enter to ask. You can describe it in your own words, like “the slide about photosynthesis and light”.</p>` : `${scopeC() ? `<p class="sx-hint">Ask anything about ${esc(courseLabel(scopeC()))}. Answers come from its notes, decks, files, lectures and tasks, with sources.</p>` : ""}${starters()}`;
     }
@@ -1846,7 +1846,7 @@ Return JSON only.`;
   function drawFoot(){
     const el = $("#sxFoot"); if (!el || !S.open) return;
     const st = footStatus();
-    el.innerHTML = `<span class="sx-keys"><kbd>↑</kbd><kbd>↓</kbd> Move <kbd>Enter</kbd> Open <kbd>${MAC ? "⌥" : "Alt"}+Enter</kbd> Ask With AI <kbd>Esc</kbd> ${S.q ? "Clear" : "Close"}</span><span class="sx-st" aria-live="polite">${st.join(" · ")}</span><button type="button" class="link-btn" data-sx="settings">Search Settings</button>`;
+    el.innerHTML = `<span class="sx-keys"><kbd>↑</kbd><kbd>↓</kbd> Move <kbd>Enter</kbd> Open <kbd>${MAC ? "⌥" : "Alt"}+Enter</kbd> Ask <kbd>Esc</kbd> ${S.q ? "Clear" : "Close"}</span><span class="sx-st" aria-live="polite">${st.join(" · ")}</span><button type="button" class="link-btn" data-sx="settings">Search Settings</button>`;
   }
   function setActive(i, scroll){
     if (!S.rows.length) return;
@@ -1865,7 +1865,8 @@ Return JSON only.`;
   }
   function setQuery(q){ const inp = $("#sxQ"); inp.value = q; S.q = q; S.active = 0; draw(); inp.focus(); }
   function syncModeUi(){
-    $$('#sxDlg [data-sx="mode"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.id === S.mode));
+    // one name for Ask everywhere (index.html still says "Ask With AI")
+    $$('#sxDlg [data-sx="mode"]').forEach(b => { b.setAttribute("aria-pressed", b.dataset.id === S.mode); if (b.dataset.id === "ask" && b.textContent !== "Ask") b.textContent = "Ask"; });
     $("#sxQ").placeholder = S.mode === "ask" ? (scopeC() ? `Ask about ${courseLabel(scopeC())}` : "Ask or describe what you're looking for") : "Search tasks, cards, notes and files";
     D().classList.toggle("is-ask", S.mode === "ask");
   }
@@ -1899,7 +1900,7 @@ Return JSON only.`;
     const c = sxCfg(), files = Object.values(state.files).filter(f => extKind(f));
     const read = files.filter(f => { const r = FT.recs.get(srcRev(f).assetId); return r && r.status === "ok"; }).length;
     const row = (key, title, sub, on) => `<div class="cap-row"><span style="flex:1;font-weight:600">${title}<span class="sub">${sub}</span></span><label class="anim-tog"><input type="checkbox" data-sxopt="${key}" ${on ? "checked" : ""}> On</label></div>`;
-    const semSub = inPreview() ? "Works in the Studyboard app and on your website." : !embKey() ? (aiReady() ? (typeof aiGemAllowed === "function" && aiGemAllowed() ? "Uses a Gemini key, an OpenAI key or Studyboard AI Pro (Settings, then AI Features)." : "Uses Studyboard AI Pro, with Pro.") + " With your current AI, Ask With AI widens word search with related words the AI suggests." : "Needs AI (Settings, then AI Features). Without it, Ask With AI uses word search and a list of common synonyms.") : `Uses ${embWho()} to understand what your things are about, so you can describe them in your own words.${SEM.loaded ? ` ${SEM.total ? Math.round((SEM.total - SEM.left) / SEM.total * 100) + "% ready." : ""}` : ""}`;
+    const semSub = inPreview() ? "Works in the Studyboard app and on your website." : !embKey() ? (aiReady() ? (typeof aiGemAllowed === "function" && aiGemAllowed() ? "Uses a Gemini key, an OpenAI key or Studyboard AI Pro (Settings, then AI Features)." : "Uses Studyboard AI Pro, with Pro.") + " With your current AI, Ask widens word search with related words the AI suggests." : "Needs AI (Settings, then AI Features). Without it, Ask uses word search and a list of common synonyms.") : `Uses ${embWho()} to understand what your things are about, so you can describe them in your own words.${SEM.loaded ? ` ${SEM.total ? Math.round((SEM.total - SEM.left) / SEM.total * 100) + "% ready." : ""}` : ""}`;
     openSheet(`<div class="sheet">${head("Search Settings")}<div class="sheet-body"><div class="menu-list">
       <button type="button" data-act="search"><span>Open Search<span class="sub">Press ${KEYS} anywhere, or the search button.</span></span></button>
       ${row("files", "Search Inside Files", `Reads the text of your PDFs, Word and PowerPoint files in the background and keeps it on this device. ${S.used ? `${read} of ${files.length} readable file${files.length === 1 ? "" : "s"} read.` : `${files.length} readable file${files.length === 1 ? "" : "s"}.`}`, c.files)}
