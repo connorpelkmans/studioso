@@ -11081,6 +11081,10 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .pnote-empty > b{color:var(--ink);font-size:1rem}
 .pnote-ic{display:grid;place-items:center;width:46px;height:46px;margin-bottom:6px;border-radius:14px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent)}
 .pnote-ic svg{width:24px;height:24px}
+/* Practice a Presentation: a source with nothing to pick (no slide files yet) reads as unavailable, not as one more live choice */
+.pr-srcb:has(select:disabled){background:var(--bg-soft, transparent);border-style:dashed;cursor:default}
+.pr-srcb:has(select:disabled) :is(b,svg){opacity:.5}
+.pr-srcb:has(select:disabled):hover{border-color:var(--line)}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
