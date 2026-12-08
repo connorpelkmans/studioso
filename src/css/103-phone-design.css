@@ -623,3 +623,8 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 #grpDetail .gx-find-t b{font-family:var(--display);font-size:1.02rem}
 #grpDetail .gx-find-t .mini{color:var(--muted);font-size:.84rem;line-height:1.4}
 #grpDetail .gx-find-go{flex:none;color:var(--muted)}
+/* phones: the Delete under Cancel and Save is a quiet red text action, not a third full-size button
+   (it still has its own row, and its tap height) */
+@media (max-width:480px){
+  #dlg .sheet-foot:not(.tv-foot):not(.tf-foot) > .btn.danger{min-height:40px;margin:-2px 0 -6px;padding-block:6px;border-color:transparent;background:none;box-shadow:none;font-size:.95rem}
+}
