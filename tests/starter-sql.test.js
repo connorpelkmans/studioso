@@ -1,6 +1,6 @@
 // node tests/starter-sql.test.js: supabase-starter.sql and supabase-starter-analytics.sql on a throwaway Postgres (skipped when
 // Postgres isn't installed). Supabase's auth schema, plans_email_hash and studyboard_config are stood in for here.
-//   - one Starter budget per email: a re-made account with the same email gets false
+//   - one Starter budget a person: the key is the account's first email's hash, the same for a re-made account or after an email change
 //   - the daily counts add up; students can't read or write them; only stats viewers get the figures; counts under 5 are "<5"
 const fs = require("fs"), os = require("os"), path = require("path"), assert = require("assert"), {execFileSync, spawn} = require("child_process");
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
@@ -31,10 +31,20 @@ const as_user = (uid, email, q) => sql(`begin; set local role authenticated; set
     ok(true, "both files apply");
     const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222", C = "33333333-3333-4333-8333-333333333333";
     sql(`insert into auth.users (id, email, email_confirmed_at) values ('${A}', 'sam.lee+x@gmail.com', now()), ('${B}', 'samlee@gmail.com', now()), ('${C}', 'owner@example.com', now())`);
-    ok(as_user(A, "", "select public.studyboard_starter_claim()").trim() === "t", "the first account with an email claims Starter AI");
-    ok(as_user(A, "", "select public.studyboard_starter_claim()").trim() === "t", "and keeps it");
+    const key = u => as_user(u, "", "select public.studyboard_starter_claim()").trim().split("\n").filter(Boolean).pop() || "";
+    const kA = key(A);
+    ok(/^e:[0-9a-f]{32}$/.test(kA), "an account's Starter key is its email's hash: " + kA);
+    sql(`update auth.users set email = 'someone.else@example.com' where id = '${A}'`);
+    ok(key(A) === kA, "changing the email keeps the same key (its first email)");
     sql(`delete from auth.users where id = '${A}'`);
-    ok(as_user(B, "", "select public.studyboard_starter_claim()").trim() === "f", "a re-made account with the same email (dots and +tags ignored) gets none");
+    ok(key(B) === kA, "a re-made account with the same email (dots and +tags ignored) gets the same key, so the same budget");
+    sql(`update auth.users set email_confirmed_at = null where id = '${C}'`);
+    ok(key(C) === "", "an unconfirmed email gets no key");
+    sql(`update auth.users set email_confirmed_at = now() where id = '${C}'`);
+    ok(/^e:/.test(as_user(C, "", "select public.studyboard_starter_claim(true)").trim()) && sql("select count(*) from public.studyboard_starter_firsts where user_id = '" + C + "'").trim() === "0", "a peek records nothing");
+    sql(`create function public.studyboard_owner_key(u uuid) returns text language sql as $$ select 'owner' || replace(u::text, '-', '') $$`);
+    ok(key(C) === "o:owner" + C.replace(/-/g, ""), "an owner key, when the database has one, comes first");
+    sql(`drop function public.studyboard_owner_key(uuid)`);
     let denied = false; try { as_user(B, "", "select count(*) from public.studyboard_starter_uses"); } catch (e) { denied = /permission denied/.test(String(e.stderr)); }
     ok(denied, "students can't read the claimed list");
     // the Worker's adds (service role) add up

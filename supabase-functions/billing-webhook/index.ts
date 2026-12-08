@@ -342,17 +342,20 @@ async function handleRevenueCat(req: Request, d: Deps, raw: string): Promise<Res
       // A store trial is not a payment; a price of 0 isn't either
       const paid = e.period_type !== "TRIAL" && !(typeof e.price === "number" && e.price <= 0) && !(typeof e.price_in_purchased_currency === "number" && e.price_in_purchased_currency <= 0);
       const bought = Number(e.purchased_at_ms) || 0;
+      // a store trial (nothing paid yet) doesn't include paid Pro's Studyboard AI; the first paid renewal turns it on
       return done({ ...base, event_id: e.id, state: "active", uid_hint: uid, pro_until: iso(exp + GRACE_MS), will_renew: true, external_id: ext,
         fresh: e.type === "INITIAL_PURCHASE", ...(e.period_type === "TRIAL" ? { trial_until: iso(exp) } : {}),
-        ...(paid ? { paid: true, term: termFromDays(bought && exp > bought ? (exp - bought) / 86400e3 : 0) } : {}) });
+        ...(paid ? { paid: true, term: termFromDays(bought && exp > bought ? (exp - bought) / 86400e3 : 0) } : { ai: false }) });
     }
     case "UNCANCELLATION":
     case "PRODUCT_CHANGE":
     case "SUBSCRIPTION_EXTENDED":
     case "TEMPORARY_ENTITLEMENT_GRANT":
       if (!exp) return json({ ignored: "no expiry on event" });
+      // a store trial, or a grant the store made without a payment: no paid Studyboard AI
       return done({ ...base, event_id: e.id, state: "active", uid_hint: uid, pro_until: iso(exp + GRACE_MS), will_renew: true, external_id: ext,
-        fresh: e.type === "INITIAL_PURCHASE", ...(e.period_type === "TRIAL" ? { trial_until: iso(exp) } : {}) });
+        fresh: e.type === "INITIAL_PURCHASE", ...(e.period_type === "TRIAL" ? { trial_until: iso(exp) } : {}),
+        ...(e.period_type === "TRIAL" || e.type === "TEMPORARY_ENTITLEMENT_GRANT" ? { ai: false } : {}) });
     case "NON_RENEWING_PURCHASE": {
       // The old store semester plan: paid once, Pro for 4 months from the purchase (the event has no expiry for it)
       if (isSemesterProduct(d, e.product_id)) {

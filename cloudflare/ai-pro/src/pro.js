@@ -86,7 +86,9 @@ export async function verifyUser(token, env, fetchFn = fetch, now = Date.now()) 
   if (!u || typeof u.id !== "string" || !/^[0-9a-f-]{36}$/i.test(u.id)) return null;
   const v = { id: u.id.toLowerCase(), confirmed: !!(u.email_confirmed_at || u.confirmed_at || u.phone_confirmed_at), anonymous: u.is_anonymous === true,
     // when the account was made (Starter AI: its first STARTER_DAYS days); 0 when Supabase didn't say
-    created: Date.parse(u.created_at || "") || 0 };
+    created: Date.parse(u.created_at || "") || 0,
+    // a confirmed email (Starter AI needs one: its budget is kept per email, not per account)
+    email: !!(u.email && u.email_confirmed_at) };
   if (seen.size > 4000) seen.clear();
   seen.set("u:" + token, { v, until: now + 2 * 60000 });
   return v;
@@ -157,12 +159,16 @@ export const MINOR_SAFETY = "Safety rules for this student, who may be under 18.
 // opts.trial (TRIAL_AI on): an account on its two free weeks (source "welcome", trial_until ahead) is "trial": a small daily taste
 // of Studyboard AI (trialConfig), and so is one that locked a plan in during free Pro, until its first payment. A code's free
 // month, a grant and Plus still get none.
+const STORE_SOURCES = new Set(["apple", "google", "revenuecat", "amazon"]), STORE_TRIAL_GRACE_MS = 5 * 86400000;
 export function tierOf(e, now = Date.now(), opts = {}) {
   if (!e || typeof e !== "object") return "none";
   // Subscribed with the first charge still ahead (the yearly plan locked in during free Pro: the billing webhook sets ai_included
   // false and trial_until while the subscription is trialing): the same small taste until that payment, so locking in early
   // never takes the free weeks' AI away. Studyboard Plus has no trial_until ahead, so it still gets none.
   if (e.ai_included === false) return opts.trial && e.plan === "pro" && e.source === "stripe" && Date.parse(e.trial_until) > now ? "trial" : "none";
+  // An App Store or Google Play free trial (RevenueCat): no payment yet, so not paid Pro's AI (Starter AI, when on, or none). Its
+  // pro_until is the trial's end plus the billing webhook's few days of grace; a paid period runs well past an older trial_until.
+  if (e.plan === "pro" && STORE_SOURCES.has(e.source) && Date.parse(e.trial_until) > now && !(Date.parse(e.pro_until) > Date.parse(e.trial_until) + STORE_TRIAL_GRACE_MS)) return "none";
   if (e.plan === "lifetime" || (e.plan === "pro" && (e.pro_until == null || (Date.parse(e.pro_until) > now)))) return "paid";
   if (opts.trial && e.source === "welcome" && Date.parse(e.trial_until) > now) return "trial";
   return "none";
@@ -299,10 +305,10 @@ export class Starter {
   async read() {
     const [gone, v0] = await Promise.all([this.s.get("gone"), this.s.get("starter")]), now = this.now(), v = v0 && typeof v0 === "object" ? v0 : {};
     return { gone: !!gone, now, exam: Math.max(0, Number(v.exam) || 0), paper: Math.max(0, Number(v.paper) || 0), shared: Math.max(0, Number(v.shared) || 0),
-      weeks: v.weeks && typeof v.weeks === "object" ? { ...v.weeks } : {}, start: Number(v.start) || 0, why: v.why || "", end: Number(v.end) || 0, bonus: !!v.bonus, rolled: !!v.rolled, claimed: !!v.claimed, items: v.items && typeof v.items === "object" ? { ...v.items } : {},
+      weeks: v.weeks && typeof v.weeks === "object" ? { ...v.weeks } : {}, start: Number(v.start) || 0, why: v.why || "", end: Number(v.end) || 0, born: Number(v.born) || 0, bonus: !!v.bonus, rolled: !!v.rolled, claimed: !!v.claimed, items: v.items && typeof v.items === "object" ? { ...v.items } : {},
       cohort: v.cohort && typeof v.cohort === "object" ? { ...v.cohort } : {}, flying: (v.flying || []).filter(f => now - f.at < 15 * 60000), stale: (v.flying || []).filter(f => now - f.at >= 15 * 60000), hits: (v.hits || []).filter(t => now - t < 60000) };
   }
-  write(r) { return this.s.put("starter", { exam: r.exam, paper: r.paper, shared: r.shared, weeks: r.weeks, start: r.start, why: r.why, end: r.end, bonus: r.bonus, rolled: r.rolled, claimed: r.claimed, items: r.items, cohort: r.cohort, flying: r.flying.concat(r.stale), hits: r.hits }); }
+  write(r) { return this.s.put("starter", { exam: r.exam, paper: r.paper, shared: r.shared, weeks: r.weeks, start: r.start, why: r.why, end: r.end, born: r.born, bonus: r.bonus, rolled: r.rolled, claimed: r.claimed, items: r.items, cohort: r.cohort, flying: r.flying.concat(r.stale), hits: r.hits }); }
   // The window's start: fixed at the first spend; until then, what it would be if the student used it now
   static startOf(r, lim) {
     if (r.start) return { start: r.start, why: r.why || "first" };
@@ -365,6 +371,9 @@ export class Starter {
   // This account's email has been claimed for Starter AI (studyboard_starter_claim): asked once, then kept
   isClaimed() { return this.one(async () => (await this.read()).claimed); }
   setClaimed() { return this.one(async () => { const r = await this.read(); if (r.gone) return false; r.claimed = true; await this.write(r); return true; }); }
+  /* The ledger is a person's, not an account's (keyed on the account's first email: starterKeyOf), so an account deleted and made
+     again continues it. Its window and limits count from the first account it saw: born keeps the earliest account's creation. */
+  bornAt(created) { return this.one(async () => { const r = await this.read(); if (created > 0 && (!r.born || created < r.born)) { r.born = created; await this.write(r); } return r.born || created; }); }
   // The setup bonus, once earned, stays (deleting the courses later doesn't take it back)
   hasBonus() { return this.one(async () => (await this.read()).bonus); }
   // For the owner's totals (never the amounts): the student's band, bonus, why the window started, rollover used
@@ -392,31 +401,53 @@ export class Starter {
 }
 // Starter's ledger as a meter for runJob (allMeters' first): the job's bucket is fixed for the request
 const starterMeter = (st, bucket, slim, onReserve) => ({ reserve: async cost => { const g = await st.reserve(cost, bucket, slim); if (onReserve) onReserve(g); return g; }, settle: (id, actual) => st.settle(id, actual), status: () => st.status(slim), touch: () => st.touch(slim) });
-/* An account deleted and made again with the same email gets no new Starter AI: studyboard_starter_claim (supabase-starter.sql)
-   records a hash of the email the first time an account uses Starter AI, and answers false for any other account with that email.
-   Asked with the student's own sign-in. true: this account may; false: its email had Starter AI on another account. When the
-   function isn't there yet (404) or can't be reached, true (the device meter still limits it), and the missing function is
-   logged once. Remembered for 10 minutes. */
+/* Whose Starter AI is this? One budget a person, not an account: studyboard_starter_claim (supabase-starter.sql), asked with the
+   student's own sign-in, answers the key of the account's FIRST email (a hash, kept the first time; the same after an email change)
+   or the account owner's key when the database has one; any account that comes back to that email, deleted and made again or
+   changed to it, gets the same key, so the same ledger: never a fresh budget. peek: only look (paid Pro: for the owner's
+   conversion counts), claiming nothing. Answers the ledger key ("e:<hash>", "o:<key>"), "" for none, or null when it couldn't be
+   read (the request is then refused as busy). An older function answering true/false: true is this account's own ledger. When the
+   function isn't there yet (404): this account's own ledger, logged once (the device meter and the ceiling still limit it).
+   Remembered for 10 minutes. */
 let claimMissingLogged = false;
-export async function claimOf(token, env, fetchFn = fetch, now = Date.now()) {
-  const hit = seen.get("k:" + token); if (hit && hit.until > now) return hit.v;
-  let v = true;
+const STARTER_KEY = /^[a-z]:[A-Za-z0-9_-]{8,128}$/;
+export async function starterKeyOf(token, uid, env, fetchFn = fetch, now = Date.now(), peek = false) {
+  const ck = (peek ? "kp:" : "k:") + token, hit = seen.get(ck); if (hit && hit.until > now) return hit.v;
+  const own = "u:" + String(uid || "").toLowerCase();
+  let v = null;
   try {
     const res = await fetchFn(String(env.SUPABASE_URL).replace(/\/+$/, "") + "/rest/v1/rpc/studyboard_starter_claim",
-      { method: "POST", headers: { apikey: env.SUPABASE_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" }, body: "{}" });
-    if (res.status === 404) { if (!claimMissingLogged) { claimMissingLogged = true; console.log("Starter AI: studyboard_starter_claim is missing; run supabase-starter.sql (until then only the device meter stops a re-made account)"); } }
-    else if (res.ok) v = (await res.json().catch(() => true)) !== false;
-  } catch (e) { v = true; }
-  if (seen.size > 4000) seen.clear();
-  seen.set("k:" + token, { v, until: now + 10 * 60000 });
+      { method: "POST", headers: { apikey: env.SUPABASE_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(peek ? { p_peek: true } : {}) });
+    if (res.status === 404) { if (!claimMissingLogged) { claimMissingLogged = true; console.log("Starter AI: studyboard_starter_claim is missing; run supabase-starter.sql (until then each account has its own budget, limited by the device meter and the ceiling)"); } v = peek ? own : own; }
+    else if (res.ok) {
+      const j = await res.json().catch(() => undefined);
+      v = j === true ? own : j === false || j == null ? "" : typeof j === "string" && STARTER_KEY.test(j) ? j : null;
+    }
+  } catch (e) { v = null; }
+  if (v != null) { if (seen.size > 4000) seen.clear(); seen.set(ck, { v, until: now + 10 * 60000 }); }
   return v;
 }
-// Starter AI for this account? (claimed once, kept in its ledger)
-async function starterClaim(st, deps, token) {
-  if (await st.isClaimed()) return true;
-  const v = deps.claim ? await deps.claim(token) : true;
-  if (v) await st.setClaimed();
-  return v;
+/* Starter AI and the free plan's free uses (a photo's notes, the week's plan, a lecture): a Starter job of one of those kinds takes
+   the account's server count first (studyboard_take_run, with the Worker's service key; the app can't take or give back runs for AI
+   work), and only the Worker gives it back, on a failure it saw (studyboard_give_run). Not installed yet (404) or no service key:
+   nothing taken (logged once). Answers {kind, ok}: ok false means none left this period. */
+export function starterRunKind(tool, task) {
+  if (task === "photo") return "photo";
+  if (task === "transcript" || tool === "capture") return "lecture";
+  if (tool === "week") return "week";
+  return "";
+}
+let runsMissingLogged = false;
+export async function takeRunOf(env, uid, kind, give = false, fetchFn = fetch) {
+  if (!kind || !env.SUPABASE_SERVICE_KEY) return { kind, ok: true, taken: false };
+  try {
+    const res = await fetchFn(String(env.SUPABASE_URL).replace(/\/+$/, "") + "/rest/v1/rpc/" + (give ? "studyboard_give_run" : "studyboard_take_run"),
+      { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ p_user: uid, p_kind: kind }) });
+    if (res.status === 404) { if (!runsMissingLogged) { runsMissingLogged = true; console.log("Starter AI: studyboard_take_run is missing; free uses aren't counted on the server yet"); } return { kind, ok: true, taken: false }; }
+    if (!res.ok) return { kind, ok: false, taken: false, busy: true };
+    const j = await res.json().catch(() => null);
+    return { kind, ok: j !== false, taken: j !== false };
+  } catch (e) { return { kind, ok: false, taken: false, busy: true }; }
 }
 // The setup bonus: does the student have any course or task in their synced data (a synced school site, a syllabus and a calendar
 // import all make them)? Read with their own sign-in (row-level security: only their rows), one row at most, nothing else.
@@ -565,7 +596,7 @@ async function starterFacts(deps, st, slim, uid) {
   if (!deps.seen) return;
   const day = dayOf(deps.now ? deps.now() : Date.now());
   const p = (async () => {
-    if (!(await deps.seen(day).mark("starter", await dayHash(day, uid)))) return;
+    if (!(await deps.seen(day).mark("starterFacts", await dayHash(day, uid)))) return;
     const f = await st.facts(), s2 = await st.status(slim);
     for (const k of ["all", "band:" + f.band, "bonus:" + (f.bonus ? "yes" : "no"), "why:" + (f.why || "first")].concat(f.rolled ? ["rolled"] : [])) await starterNote(deps, "students", k);
     await starterNote(deps, "pct", "sum", 0, s2.totalUsed || 0);
@@ -624,11 +655,12 @@ export async function handle(request, env, deps) {
   // first STARTER_DAYS days, and nothing after; the free weeks' daily taste ("trial") is replaced by it
   const sc = starterConfig(env), now = deps.now ? deps.now() : Date.now(), tool = starterTool(request.headers.get("X-Studyboard-Tool"));
   if (sc.on && tier !== "paid") {
-    if (starterIn(sc, user.created, now) && deps.starter) tier = "starter";
+    // (a confirmed email: the budget is kept per person, by email; anonymous accounts never get here)
+    if (user.email && starterIn(sc, user.created, now) && deps.starter) tier = "starter";
     else return json({ on: false, error: "not_pro", ...(user.created > 0 ? { starter: "ended" } : {}) }, isStatus ? 200 : 403);
   }
   // a Starter student who has become paid Pro: counted once for the owner's conversion figures (counts only)
-  if (sc.on && tier === "paid" && isStatus && deps.starter) { const p = (async () => { const c = await deps.starter(user.id).paid(); if (c) await starterCohort(deps, c, "paid"); })().catch(() => {}); if (deps.defer) deps.defer(p); }
+  if (sc.on && tier === "paid" && isStatus && deps.starter) { const p = (async () => { const k = deps.claim ? await deps.claim(token, user.id, true) : "u:" + user.id; if (!k) return; const c = await deps.starter(k).paid(); if (c) await starterCohort(deps, c, "paid"); })().catch(() => {}); if (deps.defer) deps.defer(p); }
   if (tier !== "paid" && tier !== "trial" && tier !== "starter") return json({ on: false, error: "not_pro" }, isStatus ? 200 : 403);
   const free = tier === "trial" || tier === "starter";
   // The free weeks and Starter AI: an allowance kept per account and per device (a second account on the same device shares it),
@@ -650,10 +682,17 @@ export async function handle(request, env, deps) {
   } else if (tier === "paid" && deps.cap) lim = withCap(lim, await deps.cap(token));
   // Starter AI: the account's ledger (reserves, shared part, its week), then the device's month, then all new students' ceiling
   // (the setup bonus: kept once earned; otherwise checked with the student's own sign-in)
-  const st = tier === "starter" ? deps.starter(user.id) : null;
-  // an email that had Starter AI on an earlier account (deleted and made again): none
-  if (st && !(await starterClaim(st, deps, token))) return json({ on: false, error: "not_pro", starter: "used" }, isStatus ? 200 : 403);
-  const slim = st ? starterLimits(sc, user.created, { termStart: request.headers.get("X-Studyboard-Term-Start"), itemDue: request.headers.get("X-Studyboard-Item-Due"), item: request.headers.get("X-Studyboard-Item"),
+  // one ledger a person (the account's first email): an account deleted and made again, or changed to an email that had it, continues it
+  let st = null, born = user.created;
+  if (tier === "starter") {
+    const key = deps.claim ? await deps.claim(token, user.id) : "u:" + user.id;
+    if (key == null) return json({ error: "busy" }, 503);
+    if (!key) return json({ on: false, error: "not_pro", starter: "used" }, isStatus ? 200 : 403);
+    st = deps.starter(key);
+    born = st.bornAt ? await st.bornAt(user.created) : user.created;
+    if (!starterIn(sc, born, now)) return json({ on: false, error: "not_pro", starter: "ended" }, isStatus ? 200 : 403);
+  }
+  const slim = st ? starterLimits(sc, born, { termStart: request.headers.get("X-Studyboard-Term-Start"), itemDue: request.headers.get("X-Studyboard-Item-Due"), item: request.headers.get("X-Studyboard-Item"),
     bonus: (await st.hasBonus()) || (deps.setup ? await deps.setup(token) : false) }) : null;
   if (isStatus) {
     if (request.method !== "GET") return json({ error: "method" }, 405);
@@ -695,7 +734,17 @@ export async function handle(request, env, deps) {
     jobMeter = allMeters(starterMeter(st, bucket, slim, g => { if (g && g.spilled) spilled = true; }), [{ meter: deps.meter(dev), lim: starterDeviceLimits(sc), why: r => r === "used_up" || r === "today" ? "device" : r },
       { meter: deps.meter(STARTER_POOL_ID), lim: poolLimits(sc), why: r => r === "rate" ? "rate" : "pool" }]);
   }
+  let run = null;
+  if (tier === "starter" && deps.takeRun) {
+    const kind = starterRunKind(tool, task);
+    if (kind) {
+      run = await deps.takeRun(user.id, kind);
+      if (run.busy) return json({ error: "busy" }, 503);
+      if (!run.ok) { starterNote(deps, "event", "runs:" + tool); return json({ on: true, tier, error: "runs", run: kind }, 402); }
+    }
+  }
   const r = await runJob(body, { meter: jobMeter, lim, claude: deps.claude, defer: deps.defer, autoEffort: cfg.autoEffort, safety });
+  if (run && run.taken && !(r.status === 200 && r.spent)) { const p = deps.takeRun(user.id, run.kind, true).catch(() => {}); if (deps.defer) deps.defer(p); }
   // Starter AI for the owner, counts only: jobs and cost by tool, task, bucket and kind of device; limit moments by tool; and once a
   // day each student's band, bonus, why their window started and whether a week used rolled-over room (students counted, never named)
   if (tier === "starter") {

@@ -35,6 +35,14 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
   eq(P.tierOf({plan: "pro", pro_until: later}, now0), "paid", "paid Pro");
   eq(P.tierOf({plan: "pro", pro_until: null}, now0), "paid", "Pro with no end date");
   eq(P.tierOf({plan: "lifetime"}, now0), "paid", "lifetime");
+  { // an App Store or Google Play free trial is not paid Pro (its pro_until: the trial's end plus a few days' grace)
+    const d = 86400000, iso = t => new Date(t).toISOString();
+    for (const src of ["apple", "google", "revenuecat"]) eq(P.tierOf({plan: "pro", source: src, ai_included: true, trial_until: iso(now0 + 7 * d), pro_until: iso(now0 + 10 * d)}, now0), "none", "a store's free trial (" + src + ") isn't paid Pro, even marked with AI");
+    eq(P.tierOf({plan: "pro", source: "apple", ai_included: false, trial_until: iso(now0 + 7 * d), pro_until: iso(now0 + 10 * d)}, now0, {trial: true}), "none", "nor the free weeks' taste");
+    eq(P.tierOf({plan: "pro", source: "apple", ai_included: true, trial_until: iso(now0 + 7 * d), pro_until: iso(now0 + 40 * d)}, now0), "paid", "a paid store month bought during the free weeks (an older trial_until) is paid");
+    eq(P.tierOf({plan: "pro", source: "apple", ai_included: true, trial_until: iso(now0 - d), pro_until: iso(now0 + 30 * d)}, now0), "paid", "a store trial that turned into a paid month is paid");
+    eq(P.tierOf({plan: "pro", source: "stripe", ai_included: true, trial_until: iso(now0 + 7 * d), pro_until: iso(now0 + 10 * d)}, now0), "paid", "Stripe is unchanged (its trial sends ai_included false)");
+  }
   eq(P.tierOf({plan: "pro", pro_until: past}, now0), "none", "lapsed Pro gets nothing");
   eq(P.tierOf({plan: "free", promo_until: later, promo_lifetime: true}, now0), "none", "Pro from a promo code: no Studyboard AI Pro");
   eq(P.tierOf({plan: "free", grant_lifetime: true, grant_until: later}, now0), "none", "Pro from a server grant: no Studyboard AI Pro");
@@ -509,7 +517,7 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     eq(calls.length, 2, "then asked again");
     const uid = "0b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a5b", good = "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ5In0." + "b".repeat(86);
     const v = await P.verifyUser(good, ENV, async () => new Response(JSON.stringify({id: uid, email_confirmed_at: "2026-01-01"}), {status: 200}), 1);
-    eq(v, {id: uid, confirmed: true, anonymous: false, created: 0}, "a good JWT still signs in (created: 0 when Supabase gives no created_at)");
+    eq(v, {id: uid, confirmed: true, anonymous: false, created: 0, email: false}, "a good JWT still signs in (created: 0 when Supabase gives no created_at; email: a confirmed email)");
   }
 
   /* Under 18: the safety rules come first in every request; adults' requests are unchanged */
@@ -773,8 +781,8 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     // the whole path
     clock = c0 + 3 * DAY;
     const DEV = d => ({"X-Studyboard-Device": "device-" + d + "-abcdefghijklmnop"});
-    const SH = (k, over = {}) => { const ledgers = new Map(), Hs = harness(Object.assign({tier: "none", now: () => clock, user: {id: `5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a${String(k).padStart(2, "0")}`, confirmed: true, anonymous: false, created: c0}}, over));
-      Hs.deps.starter = id => { if (!ledgers.has(id)) ledgers.set(id, new P.Starter(mem(), () => clock)); return ledgers.get(id); }; Hs.deps.setup = async () => !!Hs.setupDone; Hs.ledger = () => Hs.deps.starter(Hs.user.id); return Hs; };
+    const SH = (k, over = {}) => { const ledgers = new Map(), Hs = harness(Object.assign({tier: "none", now: () => clock, user: {id: `5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a${String(k).padStart(2, "0")}`, confirmed: true, anonymous: false, created: c0, email: true}}, over));
+      Hs.deps.starter = id => { if (!ledgers.has(id)) ledgers.set(id, new P.Starter(mem(), () => clock)); return ledgers.get(id); }; Hs.deps.setup = async () => !!Hs.setupDone; Hs.ledger = () => Hs.deps.starter("u:" + Hs.user.id); return Hs; };
     const sj = (extra = {}) => job(Object.assign({task: "summary"}, extra));
     let Hs = SH(1), x = await J(await call(Hs, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("s1")}));
     eq([x.j.on, x.j.tier, x.j.bonus, x.j.totalUsed, x.j.examLeft, x.j.paperLeft, x.j.weekLeft, typeof x.j.windowEnds, typeof x.j.weekResets, x.j.transcribe], [true, "starter", false, 0, 100, 100, 80, "string", "string", false], "status for a starter account: on, 'starter', the shares as percentages (this week: 2 of its 2.5 cents, as the shared part is 2 without setup), the dates");
@@ -783,7 +791,7 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     eq((await J(await call(SH(3, {tier: "trial", trialEnd: new Date(clock + 9 * DAY).toISOString()}), null, {path: "/v1/status", method: "GET", env: {...ENV, TRIAL_AI: "1"}, headers: DEV("s3")}))).j.tier, "trial", "STARTER_AI off with TRIAL_AI on: the free weeks' taste, as before");
     eq((await J(await call(SH(4, {tier: "trial"}), null, {path: "/v1/status", method: "GET", env: {...SE, TRIAL_AI: "1"}, headers: DEV("s4")}))).j.tier, "starter", "STARTER_AI on: the free weeks get Starter AI instead");
     eq((await J(await call(SH(5, {tier: "paid"}), null, {path: "/v1/status", method: "GET", env: SE}))).j.tier, "paid", "paid Pro is unchanged");
-    const old = SH(6, {user: {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a06", confirmed: true, anonymous: false, created: clock - 181 * DAY}});
+    const old = SH(6, {user: {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a06", confirmed: true, anonymous: false, created: clock - 181 * DAY, email: true}});
     x = await J(await call(old, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("s6")}));
     eq([x.j.on, x.j.error, x.j.starter], [false, "not_pro", "ended"], "an account made more than 180 days ago: none (and the app is told it ended)");
     Hs = SH(7); x = await J(await call(Hs, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "capture"}, DEV("s7"))}));
@@ -849,7 +857,7 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
       eq((await J(await call(SH(91), sj(), {env: {...SE, STARTER_AI: "true"}, headers: DEV("b2")}))).j.error, "not_pro", "STARTER_AI must be exactly \"1\": anything else is off");
       eq((await J(await call(SH(92), sj(), {env: ENV, headers: DEV("b3")}))).j.error, "not_pro", "and without it, none at all");
       // the account comes from the verified token: the created date can only be the auth user's
-      const H3 = SH(93, {user: {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a93", confirmed: true, anonymous: false, created: 0}});
+      const H3 = SH(93, {user: {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a93", confirmed: true, anonymous: false, created: 0, email: true}});
       eq((await J(await call(H3, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Created": String(clock)}, DEV("b4"))}))).j.error, "not_pro", "without a creation date from Supabase: none (the app can't supply one)");
       // no device id: none; a new device id doesn't refill the account
       const H4 = SH(94); eq((await J(await call(H4, sj(), {env: SE}))).j.error, "not_pro", "no device id: none (the strictest)");
@@ -869,17 +877,63 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
       eq((await H6.ledger().status(P.starterLimits(sc, c0))).windowStarts, new Date(c0 + 120 * DAY).toISOString(), "a term start in 2099 is held to 120 days after the account was made");
       clock = c0 + 181 * DAY; x1 = await J(await call(H6, job({task: "quiz"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "exam", "X-Studyboard-Item": "e9", "X-Studyboard-Item-Due": "2099-01-01"}, DEV("b6"))}));
       eq(x1.j.error, "not_pro", "and nothing after 180 days, whatever due date is sent");
-      // re-signup with the same email: no new budget
-      clock = c0 + 5 * DAY; const H7 = SH(97); H7.deps.claim = async () => false;
+      // one budget a person: the ledger is keyed on the account's first email (studyboard_starter_claim), not the account
+      clock = c0 + 5 * DAY; const H7 = SH(97); H7.deps.claim = async () => "";
       x1 = await J(await call(H7, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("b7")}));
-      eq([x1.j.on, x1.j.error, x1.j.starter], [false, "not_pro", "used"], "an email that had Starter AI on an earlier account: none");
+      eq([x1.j.on, x1.j.error, x1.j.starter], [false, "not_pro", "used"], "no key for the account (no confirmed email): none");
       eq((await J(await call(H7, sj(), {env: SE, headers: DEV("b7")}))).j.error, "not_pro", "and no jobs");
-      const H8 = SH(98); let asks = 0; H8.deps.claim = async () => { asks++; return true; };
-      await call(H8, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("b8")}); await call(H8, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("b8")});
-      eq(asks, 1, "a first account's claim is asked once, then kept");
-      let calledUrl = ""; const cv = await P.claimOf("tok-claim", ENV, async u => { calledUrl = u; return new Response("false", {status: 200}); }, 1);
-      ok(cv === false && /rpc\/studyboard_starter_claim$/.test(calledUrl), "the claim is studyboard_starter_claim, asked with the student's sign-in");
-      eq(await P.claimOf("tok-missing", ENV, async () => new Response("{}", {status: 404}), 1), true, "with the function not there yet: allowed (the device meter still limits it)");
+      H7.deps.claim = async () => null; eq((await call(H7, sj(), {env: SE, headers: DEV("b7")})).status, 503, "the key can't be read: refused as busy, never a fresh budget");
+      { const people = new Map(), led = k => { if (!people.has(k)) people.set(k, new P.Starter(mem(), () => clock)); return people.get(k); };
+        const first = SH(88), again = SH(89, {user: {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a89", confirmed: true, anonymous: false, created: c0 + 4 * DAY, email: true}});
+        let keys = []; for (const h of [first, again]) { h.deps.starter = led; h.deps.claim = async (t, uid) => { keys.push(uid); return "e:5a3f9c0d1e2b4a6c8d0e1f2a3b4c5d6e"; }; }
+        for (let i = 0; i < 3; i++) { clock += 61000; await call(first, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "capture"}, DEV("p1"))}); }
+        const used1 = (await J(await call(first, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("p1")}))).j.totalUsed;
+        const v2 = (await J(await call(again, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("p2")}))).j;
+        ok(used1 > 0 && v2.totalUsed === used1, `an account deleted and made again with the same email continues the same budget (${used1}% used), never a fresh one`);
+        eq(v2.windowEnds, (await J(await call(first, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("p1")}))).j.windowEnds, "and the same 2 months");
+        eq((await led("e:5a3f9c0d1e2b4a6c8d0e1f2a3b4c5d6e").bornAt(0)), c0, "its window counts from the first account");
+        const late = SH(87, {user: {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a87", confirmed: true, anonymous: false, created: c0 + 179 * DAY, email: true}}); late.deps.starter = led; late.deps.claim = first.deps.claim;
+        clock = c0 + 182 * DAY; eq((await J(await call(late, sj(), {env: SE, headers: DEV("p3")}))).j.error, "not_pro", "a re-made account 6 months on: the first account's 180 days hold, nothing new");
+        clock = c0 + 5 * DAY;
+      }
+      { // a confirmed email, a signed-in person: unconfirmed, phone-only and anonymous accounts get none
+        const u = SH(86, {user: {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a86", confirmed: false, anonymous: false, created: c0, email: false}});
+        eq((await J(await call(u, sj(), {env: SE, headers: DEV("u1")}))).j.error, "unconfirmed", "an unconfirmed email: none");
+        const ph = SH(85, {user: {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a85", confirmed: true, anonymous: false, created: c0, email: false}});
+        eq((await J(await call(ph, sj(), {env: SE, headers: DEV("u2")}))).j.error, "not_pro", "a phone sign-in with no confirmed email: none");
+        const an = SH(84, {user: {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a84", confirmed: true, anonymous: true, created: c0, email: true}});
+        eq((await call(an, sj(), {env: SE, headers: DEV("u3")})).status, 401, "an anonymous account: none");
+      }
+      let calledUrl = "", sent = "";
+      const kv = await P.starterKeyOf("tok-claim", "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", ENV, async (u, init) => { calledUrl = u; sent = init.headers.Authorization; return new Response(JSON.stringify("e:5a3f9c0d1e2b4a6c8d0e1f2a3b4c5d6e"), {status: 200}); }, 1);
+      ok(kv === "e:5a3f9c0d1e2b4a6c8d0e1f2a3b4c5d6e" && /rpc\/studyboard_starter_claim$/.test(calledUrl) && sent === "Bearer tok-claim", "the key comes from studyboard_starter_claim, asked with the student's sign-in");
+      eq(await P.starterKeyOf("tok-old-t", "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", ENV, async () => new Response("true", {status: 200}), 1), "u:5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", "an older function's true: the account's own ledger");
+      eq(await P.starterKeyOf("tok-old-f", "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", ENV, async () => new Response("false", {status: 200}), 1), "", "its false: none");
+      eq(await P.starterKeyOf("tok-null", "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", ENV, async () => new Response("null", {status: 200}), 1), "", "no key (no confirmed email): none");
+      eq(await P.starterKeyOf("tok-junk", "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", ENV, async () => new Response(JSON.stringify("x:../../evil key"), {status: 200}), 1), null, "a key in an odd shape is never used");
+      eq(await P.starterKeyOf("tok-down", "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", ENV, async () => new Response("{}", {status: 500}), 1), null, "the database down: no key (busy), never a fresh one");
+      eq(await P.starterKeyOf("tok-missing", "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", ENV, async () => new Response("{}", {status: 404}), 1), "u:5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", "with the function not there yet: the account's own (the device meter and the ceiling still limit it)");
+      { // the free plan's free uses (a photo's notes, the week's plan, a lecture): the Worker takes the server count, and gives it back
+        const R = SH(83), log = []; R.deps.takeRun = async (uid, kind, give) => { log.push([give ? "give" : "take", kind, uid, R.calls.length]); return give ? {ok: true} : {kind, ok: R.runsLeft !== false, taken: R.runsLeft !== false}; };
+        clock += 61000; x1 = await J(await call(R, job({task: "photo"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "notes"}, DEV("r1"))}));
+        eq([x1.s, log[0][0], log[0][1], log[0][2], log[0][3]], [200, "take", "photo", R.user.id, 0], "a photo job takes the account's free photo use first, before the model runs (whatever tool the app names)");
+        eq(log.length, 1, "and gives nothing back when it worked");
+        clock += 61000; R.reply = () => new Error("down"); await call(R, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "capture"}, DEV("r1"))});
+        eq(log.slice(1).map(l => l[0] + ":" + l[1]), ["take:lecture", "give:lecture"], "a lecture job that failed: the Worker gives the use back");
+        R.reply = () => ({content: [{type: "text", text: JSON.stringify({ok: 1})}], stop_reason: "end_turn", usage: {input_tokens: 1000, output_tokens: 200}});
+        R.runsLeft = false; const before = R.calls.length; clock += 61000;
+        x1 = await J(await call(R, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "week"}, DEV("r1"))}));
+        eq([x1.s, x1.j.error, x1.j.run, R.calls.length - before], [402, "runs", "week", 0], "none left this period: refused before any AI runs");
+        clock += 61000; const n0 = log.length; await call(R, job({task: "quiz"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "exam"}, DEV("r1"))});
+        eq(log.length, n0, "a Mock Exam takes no free use");
+        let u0 = "", b0 = "", h0 = "";
+        const t1 = await P.takeRunOf(Object.assign({}, ENV, {SUPABASE_SERVICE_KEY: "svc"}), "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", "photo", false, async (u, init) => { u0 = u; b0 = init.body; h0 = init.headers.Authorization; return new Response("true", {status: 200}); });
+        ok(t1.ok && t1.taken && /rpc\/studyboard_take_run$/.test(u0) && h0 === "Bearer svc" && JSON.parse(b0).p_kind === "photo", "taken with the Worker's service key, never the student's sign-in");
+        eq((await P.takeRunOf(Object.assign({}, ENV, {SUPABASE_SERVICE_KEY: "svc"}), "x", "photo", false, async () => new Response("false", {status: 200}))).ok, false, "none left: false");
+        eq((await P.takeRunOf(Object.assign({}, ENV, {SUPABASE_SERVICE_KEY: "svc"}), "x", "photo", true, async u => { u0 = u; return new Response("true", {status: 200}); })).ok && /studyboard_give_run$/.test(u0), true, "given back with studyboard_give_run");
+        eq((await P.takeRunOf(ENV, "x", "photo")).taken, false, "no service key: nothing taken");
+        eq([P.starterRunKind("exam", "photo"), P.starterRunKind("notes", "transcript"), P.starterRunKind("capture", "summary"), P.starterRunKind("week", "breakdown"), P.starterRunKind("exam", "quiz")], ["photo", "lecture", "lecture", "week", ""], "which jobs are free uses");
+      }
     }
     // the owner's figures: counts only, small groups hidden
     { const totals = new Map(), seenMap = new Map(), db = [], tot = d => { if (!totals.has(d)) totals.set(d, new P.Totals(mem())); return totals.get(d); }, sn = d => { if (!seenMap.has(d)) seenMap.set(d, new P.Seen(mem())); return seenMap.get(d); };

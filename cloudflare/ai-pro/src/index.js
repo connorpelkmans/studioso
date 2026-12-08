@@ -2,7 +2,7 @@
 import { DurableObject } from "cloudflare:workers";
 import Anthropic from "@anthropic-ai/sdk";
 import { FreeAllowance, FIRST_DECK_MODEL } from "./first-deck.js";
-import { Meter, Totals, Seen, Starter, handle, verifyUser, planOf, trialEndOf, ageOf, studentCapOf, setupOf, claimOf, starterCohort, WHISPER_MODEL, EMBED_MODEL, YT } from "./pro.js";
+import { Meter, Totals, Seen, Starter, handle, verifyUser, planOf, trialEndOf, ageOf, studentCapOf, setupOf, starterKeyOf, takeRunOf, starterCohort, WHISPER_MODEL, EMBED_MODEL, YT } from "./pro.js";
 
 // One per student, named by their Supabase user id
 export class StudentMeter extends DurableObject {
@@ -13,6 +13,7 @@ export class StudentMeter extends DurableObject {
   starterStatus(lim) { return this.st.status(lim); }
   starterTouch(lim) { return this.st.touch(lim); }
   starterBonus() { return this.st.hasBonus(); }
+  starterBorn(created) { return this.st.bornAt(created); }
   starterClaimed() { return this.st.isClaimed(); }
   starterSetClaimed() { return this.st.setClaimed(); }
   starterFacts() { return this.st.facts(); }
@@ -75,11 +76,13 @@ export default {
         age: token => ageOf(token, env),
         cap: token => studentCapOf(token, env),
         meter: id => env.STUDENT.getByName("u:" + id),
-        // Starter AI's ledger lives in the student's own meter
-        starter: id => { const s = env.STUDENT.getByName("u:" + id); return { reserve: (c, b, l) => s.starterReserve(c, b, l), settle: (i, a) => s.starterSettle(i, a), status: l => s.starterStatus(l),
-          touch: l => s.starterTouch(l), hasBonus: () => s.starterBonus(), isClaimed: () => s.starterClaimed(), setClaimed: () => s.starterSetClaimed(), facts: () => s.starterFacts(), paid: () => s.starterPaid() }; },
+        // Starter AI's ledger: one a person, in its own meter named by the key studyboard_starter_claim gives (the account's
+        // first email, hashed), not the account's: Delete My Account closes the account's meter, and the person's budget stays spent
+        starter: key => { const s = env.STUDENT.getByName("s:" + key); return { reserve: (c, b, l) => s.starterReserve(c, b, l), settle: (i, a) => s.starterSettle(i, a), status: l => s.starterStatus(l),
+          touch: l => s.starterTouch(l), hasBonus: () => s.starterBonus(), bornAt: c => s.starterBorn(c), isClaimed: () => s.starterClaimed(), setClaimed: () => s.starterSetClaimed(), facts: () => s.starterFacts(), paid: () => s.starterPaid() }; },
         setup: token => setupOf(token, env),
-        claim: token => claimOf(token, env),
+        claim: (token, uid, peek) => starterKeyOf(token, uid, env, fetch, Date.now(), !!peek),
+        takeRun: (uid, kind, give) => takeRunOf(env, uid, kind, !!give),
         starterDb: starterDb(env),
         totals: day => env.TOTALS.getByName("t:" + day),
         seen: day => env.TOTALS.getByName("s:" + day),

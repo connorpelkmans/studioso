@@ -325,6 +325,16 @@ await test("revenuecat: a paid purchase counts with its length; a store trial or
   ({ deps, applied } = whDeps());
   await wh.handle(rcReq({ ...base, id: "rcp3", type: "INITIAL_PURCHASE", period_type: "TRIAL", price: 0, expiration_at_ms: NOW + 7 * 86400e3 }), deps);
   assert.equal(applied[0].paid, undefined);
+  assert.equal(applied[0].ai, false, "a store's free trial doesn't include paid Pro's Studyboard AI");
+  ({ deps, applied } = whDeps());
+  await wh.handle(rcReq({ ...base, id: "rcp3t", type: "TEMPORARY_ENTITLEMENT_GRANT", expiration_at_ms: NOW + 2 * 86400e3 }), deps);
+  assert.equal(applied[0].ai, false, "nor a grant the store made without a payment");
+  ({ deps, applied } = whDeps());
+  await wh.handle(rcReq({ ...base, id: "rcp3u", type: "UNCANCELLATION", period_type: "TRIAL", expiration_at_ms: NOW + 5 * 86400e3 }), deps);
+  assert.equal(applied[0].ai, false, "nor a trial that was cancelled and then wasn't");
+  ({ deps, applied } = whDeps());
+  await wh.handle(rcReq({ ...base, id: "rcp3r", type: "RENEWAL", period_type: "NORMAL", price: 3.99, expiration_at_ms: NOW + 30 * 86400e3 }), deps);
+  assert.equal(applied[0].ai, undefined, "the first paid renewal: AI included as usual");
   ({ deps, applied } = whDeps());
   await wh.handle(rcReq({ ...base, id: "rcp4", type: "UNCANCELLATION", expiration_at_ms: NOW + 30 * 86400e3 }), deps);
   assert.equal(applied[0].paid, undefined);
