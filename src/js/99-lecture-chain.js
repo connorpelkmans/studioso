@@ -595,13 +595,13 @@ function lectureHtml(fid){
     if (note) s1 = step(1, true, "Study Notes", "In Notes, linked to this class", B("lc-open-note", note.id, "Open Note") + (window.SBONENOTE ? SBONENOTE.saveBtn(note.id) : ""));
     else if (BUSY["n" + fid] || AUTO[fid] === "notes") s1 = step(1, false, "Study Notes", `<span class="ai-spin" aria-hidden="true"></span> Writing them…`, "");
     else if (raw.length < 80) s1 = step(1, false, "Study Notes", raw ? "This class is too short for notes." : rec ? "Transcribe the recording first." : "Add this class's text first.", "");
-    else if (aiOn() && !free) s1 = step(1, false, "Study Notes", rec ? "From the transcript and any slides attached below" : "From this class's text and any slides attached below", B("lc-notes", fid, `${AI_ICON} Make Study Notes`, "ai-btn primary"));
+    else if (aiOn() && !free) s1 = step(1, false, "Study Notes", rec ? "From the transcript and any slides attached below" : "From this class's text and any slides attached below", B("lc-notes", fid, `${AI_ICON} Make Study Notes`, "ai-btn"));
     else if (free) s1 = step(1, false, "Study Notes", "Part of Studyboard Pro", B("lc-notes", fid, "Make Study Notes"));
-    else s1 = step(1, false, "Study Notes", mem().said ? "" : esc(rec ? "Study notes are written by AI with your own key. Without it, keep the transcript as a note." : "Study notes are written by AI with your own key. Without it, keep this class's text as a note."), B("lc-trnote", fid, rec ? "Keep the Transcript as a Note" : "Keep the Text as a Note", "primary") + `<button type="button" class="link-btn" data-act="lc-ai-setup">Set Up AI</button>`);
+    else s1 = step(1, false, "Study Notes", mem().said ? "" : esc(rec ? "Study notes are written by AI with your own key. Without it, keep the transcript as a note." : "Study notes are written by AI with your own key. Without it, keep this class's text as a note."), B("lc-trnote", fid, rec ? "Keep the Transcript as a Note" : "Keep the Text as a Note") + `<button type="button" class="link-btn" data-act="lc-ai-setup">Set Up AI</button>`);
     let s2;
-    if (cs.length) { const d = cs[0].d; s2 = step(2, !drafts.length, "Cards", esc(`${plural(cs.length, "card")} in ${d.name}${drafts.length ? `, ${drafts.length} to check` : ""}`), drafts.length ? B("lc-check", d.id, `Check ${plural(drafts.length, "Draft")}`, "primary") : B("lc-deck", d.id, "Open Deck")); }
+    if (cs.length) { const d = cs[0].d; s2 = step(2, !drafts.length, "Cards", esc(`${plural(cs.length, "card")} in ${d.name}${drafts.length ? `, ${drafts.length} to check` : ""}`), drafts.length ? B("lc-check", d.id, `Check ${plural(drafts.length, "Draft")}`) : B("lc-deck", d.id, "Open Deck")); }
     else if (BUSY["c" + (note && note.id)] || AUTO[fid] === "cards") s2 = step(2, false, "Cards", `<span class="ai-spin" aria-hidden="true"></span> Making them…`, "");
-    else if (note) s2 = step(2, false, "Cards", esc(aiOn() ? "Draft cards from the notes, for you to check" : "Made on this device from the notes"), B("lc-cards", note.id, (aiOn() && !locked() ? AI_ICON + " " : "") + esc(`Make Cards for ${codeOf(cid) || "the"} Deck`), aiOn() && !locked() ? "primary ai-btn" : "primary"));
+    else if (note) s2 = step(2, false, "Cards", esc(aiOn() ? "Draft cards from the notes, for you to check" : "Made on this device from the notes"), B("lc-cards", note.id, (aiOn() && !locked() ? AI_ICON + " " : "") + esc(`Make Cards for ${codeOf(cid) || "the"} Deck`), aiOn() && !locked() ? "ai-btn" : ""));
     else s2 = step(2, false, "Cards", "After the notes", "");
     // the last step is named for what it's all for: the exam and its date
     const st = status(fid) || {}, ex = st.exam, goal = ex ? esc(`${ex.title}, ${fmtShort(ex.due)}`) : "Exam Prep";
@@ -609,7 +609,7 @@ function lectureHtml(fid){
     if (!ex) s3 = step(3, false, goal, cs.length ? "No exam after this class yet. Its cards join the prep when you add one." : "No exam after this class yet.", B("lc-add-exam", cid, "Add the Exam"));
     else if (!cs.length) s3 = step(3, false, goal, esc(st.topic ? `This class counts toward it, under ${st.topic}, once its cards are made` : "This class counts toward it once its cards are made"), "");
     else if (st.linked) s3 = step(3, true, goal, esc(st.topic ? `In its Prep Plan, under ${st.topic}` : "In its Prep Plan"), B("lc-prep-open", ex.id, "Open Prep Plan"));
-    else s3 = step(3, false, goal, esc(st.topic ? `This class counts toward it. Its cards go under ${st.topic}.` : st.idea ? `This class counts toward it. Suggested new topic: ${st.idea}.` : "This class counts toward it."), B("lc-pull", ex.id, esc(`Add to ${ex.title} Prep`), "primary", ` data-f="${esc(fid)}"`));
+    else s3 = step(3, false, goal, esc(st.topic ? `This class counts toward it. Its cards go under ${st.topic}.` : st.idea ? `This class counts toward it. Suggested new topic: ${st.idea}.` : "This class counts toward it."), B("lc-pull", ex.id, esc(`Add to ${ex.title} Prep`), "", ` data-f="${esc(fid)}"`));
     return `<section class="lc-chain" data-lc="${esc(fid)}" aria-label="Class to exam"><h4 class="lc-h">From Class to Exam</h4><ol class="lc-steps">${s1}${s2}${s3}</ol></section>`;
   } catch (e) { console.warn("lecture chain: lecture", e); return ""; }
 }
