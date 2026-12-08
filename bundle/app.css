@@ -11069,6 +11069,8 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 /* More menus in page headers: each item on one line (Ask About This Course wrapped in the 190px menu) */
 .ra-menu{width:max-content;max-width:min(300px,calc(100vw - 32px))}
 .ra-menu .btn{white-space:nowrap}
+/* This Week in Grades: a mark's name wraps to a second line instead of being cut off ("Research Essay: Out…") */
+.gi-dg-t b{white-space:normal;text-wrap:pretty;overflow:visible;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
