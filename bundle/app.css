@@ -11039,6 +11039,13 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .us-pane .cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > span:first-child{grid-column:1;grid-row:1;min-width:0!important}
 .us-pane .cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > .anim-tog{grid-column:2;grid-row:1;margin:0}
 .us-pane .cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > .btn.small{grid-column:1;grid-row:2;justify-self:start;margin:0}
+/* Settings on phones: a choice that sits on its own line under its title (Text Size, Language, Spelling, Autopilot)
+   spans the row, its options sharing the width, instead of stopping at a different place on each row */
+@media (max-width:480px){
+  .us-pane .cap-row.sb-wide > .segb:last-child{flex:1 1 100%;width:100%;display:flex}
+  .us-pane .cap-row.sb-wide > .segb:last-child > button{flex:1 1 auto;min-width:0;padding-inline:4px;white-space:nowrap}
+  .us-pane .cap-row.sb-wide > .segb:last-child{max-width:100%;box-sizing:border-box;overflow:hidden}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
