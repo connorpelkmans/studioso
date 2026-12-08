@@ -553,6 +553,8 @@ function taskView(t0){
     const url = cfg.link && t.link ? safeUrl(t.link) : "";
     if (url) rows.push([I.link, `<button type="button" class="link-btn" data-act="lms-go" data-url="${esc(url)}">Open in ${esc(lmsSite(t) || "browser")}</button>`, esc(cfg.link)]);
     if (window.SBDOCS) DOCLINK.norm(t.docs).forEach(d => rows.push([SBDOCS.badge(d.app), `<button type="button" class="link-btn" data-act="dl-url" data-url="${esc(d.url)}">${esc(DOCLINK.shown(d))}</button>`, esc(DOCLINK.label(d.app))]));
+    // a paper's stage in Writing Studio ("Draft: 820 of 1,500 words"), a way in on that stage
+    { const wr = window.SBWRITE && SBWRITE.sheetRow ? SBWRITE.sheetRow(t) : null; if (wr) rows.push(wr); }
     const bl = blockers(t); if (bl.length && !done) rows.push([I.lock, esc(bl.map(x => x.title).join(", ")), "Finish first"]);
     if (t.seriesId) rows.push([I.rep, "Repeats", "Part of a repeating series"]);
     if (t.notes && t.notes.trim()) rows.push([I.note, `<span class="occv-notes">${esc(t.notes.trim())}</span>`, esc(cfg.notes)]);
@@ -586,7 +588,7 @@ function taskView(t0){
         ${cl}
         ${prog}
       </div>
-      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn primary" id="tvEdit">Edit</button></div></div>`)(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}`)}
+      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn primary" id="tvEdit">Edit</button></div></div>`)(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}`)}
     </div>`);
     const sc2 = dlg.querySelector(".occv-body"); if (sc2) sc2.scrollTop = top;
     $("#tvEdit").addEventListener("click", () => { const x = state.tasks[id]; if (x) taskForm(x); });
@@ -616,7 +618,8 @@ function taskView(t0){
   };
   const commit = v => {
     const x = state.tasks[id]; if (!x || !dlg.open || v === Math.round(Number(x.pct) || 0)) return;
-    const n = clone(x); n.pct = v;
+    // (when it was set by hand: a paper's draft only sets the progress again once the draft changes after this)
+    const n = clone(x); n.pct = v; n.pctAt = Date.now();
     let finished = false;
     if (!MILESTONE(x.type)) {
       const s = v >= 100 ? "done" : v > 0 ? "doing" : "todo";
@@ -742,6 +745,7 @@ function taskForm(t, preset = {}){
       const rv = String(fd.get("remote") || "");
       if (rv !== rxInit) { if (rv === "yes" || rv === "no") Object.assign(data, {remote: rv, remoteSrc: "user", remoteWhy: "You set this", remoteAt: Date.now(), remoteSig: ""}); else Object.assign(data, {remote: "", remoteSrc: "", remoteWhy: "", remoteAt: 0, remoteSig: ""}); }
     }
+    if (!isNew && data.pct !== Math.round(Number(t.pct) || 0)) data.pctAt = Date.now();
     if (cfg.single && !due) { toast(`Pick the ${type.toLowerCase()} date`); dlg.querySelector("input[name=due]").focus(); return false; }
     const pendNote = $("#tfNoteNew").value.trim(); if (pendNote) newNotes.push(pendNote);
     const noteChanges = notesArr().filter(n => noteSet.has(n.id) !== (n.taskId === t.id)).map(n => ({kind:"note", id: n.id, after: Object.assign(clone(n), {taskId: noteSet.has(n.id) ? t.id : ""})}));

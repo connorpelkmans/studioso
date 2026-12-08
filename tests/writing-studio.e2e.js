@@ -110,7 +110,7 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
   ok(await page.locator('#dlg[open] [data-act="ws-open"]').count() === 0, "no Writing Studio on an exam");
   await act(page, "edit-task", "t1"); await page.waitForSelector('#dlg[open] [data-act="ws-open"]');
   ok(/Writing Studio/.test(await page.textContent('#dlg[open] [data-act="ws-open"]')), "a paper has Writing Studio in its actions");
-  await page.click('#dlg[open] [data-act="ws-open"]'); await page.waitForSelector("#dlg[open] .ws-tabs"); ok(/^My Doc/.test(await page.textContent('#dlg[open] .ws-tab[aria-selected="true"]')), "it opens on My Doc"); await page.click('#dlg[open] [data-ws-tab="sources"]'); await page.waitForSelector("#dlg[open] .ws-refs");
+  await page.click('#dlg[open] [data-act="ws-open"]'); await page.waitForSelector("#dlg[open] .ws-tabs"); ok(/^Sources/.test(await page.textContent('#dlg[open] .ws-tab[aria-selected="true"]')) && /^Research/.test((await page.textContent("#dlg[open] .ws-stg-line")).trim()) && await page.getAttribute('#dlg[open] .ws-stg.is-now button', "data-ws-go") === "sources", "a paper with nothing yet opens on its stage, Research, on Sources"); await page.click('#dlg[open] [data-ws-tab="sources"]'); await page.waitForSelector("#dlg[open] .ws-refs");
   if (!NO_CP) {
     await page.waitForFunction(() => !/formatting/.test(document.querySelector(".ws-bibh").textContent), null, {timeout: 20000});
     const R = await refs(page);
