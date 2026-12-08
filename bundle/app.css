@@ -10289,6 +10289,9 @@ form.sheet .fs-url > .btn{flex:none;min-height:44px;gap:6px;display:inline-flex;
 .bs-hs > summary > b{grid-column:1}
 .bs-hs > summary > .mini{grid-column:1;grid-row:2}
 .bs-hs > summary::after{grid-column:2;grid-row:1 / span 2;margin:0 4px 0 0}
+/* a fieldset legend with a note ("Counts Toward  exams that this card helps…"): the note reads as quiet text, like field labels do,
+   instead of running on in bold as part of the name */
+legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0;text-transform:none;margin-left:4px}
 /* ===== module: 103-phone-design.css ===== */
 /* Done bar and the compact time prompt */
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
