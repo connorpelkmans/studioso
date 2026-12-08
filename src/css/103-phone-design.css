@@ -754,3 +754,6 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 /* Dark mode: paper-style flashcards (Index Card) keep their paper look but step down from pure white, so a page of them
    doesn't glare against the dark background */
 :root[data-theme="dark"] :is(.fc-list,.rv-fan).cs-index :is(.fc-face,.face){filter:brightness(.86) saturate(.9)}
+/* More menus in page headers: each item on one line (Ask About This Course wrapped in the 190px menu) */
+.ra-menu{width:max-content;max-width:min(300px,calc(100vw - 32px))}
+.ra-menu .btn{white-space:nowrap}
