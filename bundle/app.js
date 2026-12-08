@@ -9776,7 +9776,7 @@ function nextUpHtml(F, pre){
         ${n.step ? `<span class="nu-step">Next step: ${esc(n.step.text)}</span>` : ""}${(w => w ? `<span class="nu-ws">${w}</span>` : "")(window.SBWRITE ? SBWRITE.chip(t, {stage: true}) : "")}${window.SBSMART && SBSMART.chipHtml ? SBSMART.chipHtml(t) : ""}
       </div>
       ${lmsGoBtn(t)}
-      <div class="nu-acts">${(rb => rb ? rb + nuFocusBtn(t, n.mins, `Start a ${n.mins}m Focus`).replace('class="btn primary small"', 'class="btn small"') : nuFocusBtn(t, n.mins, `Start a ${n.mins}m Focus`))(window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "row") : "")}${window.SBPREP ? SBPREP.matBtn(t) : ""}${window.SBMOMENT ? SBMOMENT.rowBtn(t) : ""}${t.type === "Study" && (t.studyDecks || []).length && !t.matKind ? `<button class="btn small" data-act="fc-study-plan" data-id="${esc(t.id)}">Study Cards</button>` : ""}${t.gt ? "" : `<button class="btn small" data-act="log-time" data-id="${esc(t.id)}" title="Type in time you worked on this">Log Time</button><button class="btn small" data-act="nu-enough" data-id="${esc(t.id)}" title="You have done enough on this today, so move on. It stays on your list.">Enough for Today</button>`}${nuBackBtn()}</div>
+      <div class="nu-acts">${(rb => rb ? rb + nuFocusBtn(t, n.mins, `Start a ${n.mins}m Focus`).replace('class="btn primary small"', 'class="btn small"') : nuFocusBtn(t, n.mins, `Start a ${n.mins}m Focus`))((window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "row") : "") || (window.SBPRESENT && SBPRESENT.rowBtn ? SBPRESENT.rowBtn(t) : ""))}${window.SBPREP ? SBPREP.matBtn(t) : ""}${window.SBMOMENT ? SBMOMENT.rowBtn(t) : ""}${t.type === "Study" && (t.studyDecks || []).length && !t.matKind ? `<button class="btn small" data-act="fc-study-plan" data-id="${esc(t.id)}">Study Cards</button>` : ""}${t.gt ? "" : `<button class="btn small" data-act="log-time" data-id="${esc(t.id)}" title="Type in time you worked on this">Log Time</button><button class="btn small" data-act="nu-enough" data-id="${esc(t.id)}" title="You have done enough on this today, so move on. It stays on your list.">Enough for Today</button>`}${nuBackBtn()}</div>
     </div>
   </div>`;
 }
@@ -15837,7 +15837,7 @@ function planRow(x, i, showScore, noRank){
     ${t.gt || t.xs ? `<span class="check gt-dot" aria-hidden="true"></span>` : `<button class="check" data-act="toggle" data-id="${esc(t.id)}" aria-label="Mark complete: ${esc(t.title)}">${CHECK}</button>`}
     <button class="plan-main" ${gtOpenAttrs(t)}${rs.length ? ` data-why="${esc(JSON.stringify(planWhyData(rs)))}"` : ""}><span class="task-title">${esc(t.title)}</span>${t.gt ? `<span class="pr-chip gt-chip">${esc(t.gt.name)}</span>` : ""}${c ? `<span class="pr-chip">${esc(courseLabel(c))}</span>` : ""}${MILESTONE(t.type) && window.SBPREP && SBPREP.chip ? SBPREP.chip(t) : ""}</button>${c ? `<span class="pr-chip pr-chip-out">${esc(courseLabel(c))}</span>` : ""}
     ${lead ? rest.length ? `<button class="pr-why${/^(Overdue|Past due)/.test(lead) ? " late" : ""}" data-act="plan-why" data-id="${esc(key)}" aria-expanded="${open}" aria-controls="pw-${esc(key)}" title="${short ? esc(lead) + ". " : ""}Show all ${rs.length} reasons"><span class="pr-lead">${esc(lead)}</span>${short ? `<span class="pr-n" aria-hidden="true">+${rest.length} more</span>` : `<svg class="pf-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`}</button>` : `<span class="pr-why${/^(Overdue|Past due)/.test(lead) ? " late" : ""}"><span class="pr-lead">${esc(lead)}</span></span>` : `<span class="pr-why"></span>`}
-    <span class="plan-side">${lmsGoBtn(t)}${!showScore && window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "row") : ""}${window.SBPREP ? SBPREP.matBtn(t) : ""}${!showScore && window.SBMOMENT ? SBMOMENT.rowBtn(t) : ""}${side}${showScore || !canDoNow(t) ? "" : `<button class="focus-go" data-act="pomo-task" ${focusAttrs(t)} aria-label="Start a focus session on ${esc(t.title)}" title="Start a focus session">${TOMATO}</button>`}${showScore || t.gt ? "" : `<button class="focus-go lt-go" data-act="log-time" data-id="${esc(planTaskId(t))}" aria-label="Log time on ${esc(t.title)}" title="Log time you worked on this">${CLOCK_IC}</button>`}</span>
+    <span class="plan-side">${lmsGoBtn(t)}${!showScore ? (window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "row") : "") || (window.SBPRESENT && SBPRESENT.rowBtn ? SBPRESENT.rowBtn(t) : "") : ""}${window.SBPREP ? SBPREP.matBtn(t) : ""}${!showScore && window.SBMOMENT ? SBMOMENT.rowBtn(t) : ""}${side}${showScore || !canDoNow(t) ? "" : `<button class="focus-go" data-act="pomo-task" ${focusAttrs(t)} aria-label="Start a focus session on ${esc(t.title)}" title="Start a focus session">${TOMATO}</button>`}${showScore || t.gt ? "" : `<button class="focus-go lt-go" data-act="log-time" data-id="${esc(planTaskId(t))}" aria-label="Log time on ${esc(t.title)}" title="Log time you worked on this">${CLOCK_IC}</button>`}</span>
     ${((sl, ws) => !showScore && ((sl && sl.length) || x.moved > 0.05 || ws) ? `<span class="pr-slot">${sl && sl.length ? `<b>${esc(availSlotText(sl))}</b>` : ""}${x.moved > 0.05 ? `${sl && sl.length ? " " : ""}<span class="mini">${esc(fmtHM(x.moved))} moved to a lighter day</span>` : ""}${ws}</span>` : "")(FOCUS && FOCUS.slotsBy ? FOCUS.slotsBy[t.id] : null, !showScore && window.SBWRITE && SBWRITE.planLine ? SBWRITE.planLine(t, x) : "")}
     ${!showScore && window.SBSMART && SBSMART.chipHtml ? SBSMART.chipHtml(t) : ""}
     ${rest.length ? `<ul class="pr-more" id="pw-${esc(key)}"${open ? "" : " hidden"}>${rest.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
@@ -16032,7 +16032,7 @@ function focusHtml(){
     const fcN = allDueCount(), parts = [];
     const prepH = window.SBPREP ? SBPREP.todayHtml() : "", presH = window.SBPRESENT && SBPRESENT.todayHtml ? SBPRESENT.todayHtml() : "", headH = headsHtml(), insH = insightsHtml();
     const fcH = fcN ? `<div class="plan-fc">${FC_ICON}<span><b>${fcN}</b> flashcard${fcN === 1 ? "" : "s"} due for review</span><button class="btn small" data-act="fc-review-all">Review</button></div>` : "";
-    if (prepH) parts.push("Exam Prep"); if (presH) parts.push("Presentation Practice"); if (headH) parts.push("Heads Up"); if (insH) parts.push("Suggestions"); if (fcH) parts.push(fcN + " Flashcard" + (fcN === 1 ? "" : "s") + " Due");
+    if (prepH) parts.push("Exam Prep"); if (presH) parts.push("Rehearse"); if (headH) parts.push("Heads Up"); if (insH) parts.push("Suggestions"); if (fcH) parts.push(fcN + " Flashcard" + (fcN === 1 ? "" : "s") + " Due");
     if (parts.length) extraHtml = `<details class="plan-extra" id="planExtra"${ui.planExtraOpen ? " open" : ""}><summary><span class="pe-t">More for Today<i class="pe-dot" aria-hidden="true" style="margin-left:7px"></i></span><span class="pe-s">${esc(parts.join(", "))}</span></summary><div class="pe-b">${fcH}${prepH}${presH ? `<div class="pp-today prg-todays">${presH}</div>` : ""}${headH}${insH}</div></details>`;
   }
   const planH = todayList.reduce((s, x) => s + x.alloc, 0), freeMin = F.avail && F.avail.show && F.avail.res ? (F.avail.res.windows || []).reduce((s, w) => s + (w.min || 0), 0) : null;
@@ -19945,6 +19945,8 @@ function taskView(t0){
     if (window.SBDOCS) DOCLINK.norm(t.docs).forEach(d => rows.push([SBDOCS.badge(d.app), `<button type="button" class="link-btn" data-act="dl-url" data-url="${esc(d.url)}">${esc(DOCLINK.shown(d))}</button>`, esc(DOCLINK.label(d.app))]));
     // a paper's stage in Writing Studio ("Draft: 820 of 1,500 words"), a way in on that stage
     { const wr = window.SBWRITE && SBWRITE.sheetRow ? SBWRITE.sheetRow(t) : null; if (wr) rows.push(wr); }
+    // a talk: how rehearsing it is going (Rehearse, 99-present.js)
+    { const rr = window.SBPRESENT && SBPRESENT.sheetRow ? SBPRESENT.sheetRow(t) : null; if (rr) rows.push(rr); }
     const bl = blockers(t); if (bl.length && !done) rows.push([I.lock, esc(bl.map(x => x.title).join(", ")), "Finish first"]);
     if (t.seriesId) rows.push([I.rep, "Repeats", "Part of a repeating series"]);
     if (t.notes && t.notes.trim()) rows.push([I.note, `<span class="occv-notes">${esc(t.notes.trim())}</span>`, esc(cfg.notes)]);
@@ -19967,7 +19969,7 @@ function taskView(t0){
     const cl = items.length ? `<div class="tv-cl"><h3>${esc(cfg.checklist || "Checklist")} <span class="mini">${items.filter(i => i.done).length}/${items.length}</span></h3><ul>${items.map((i, k) => `<li class="${i.done ? "done" : ""}"><label><input type="checkbox" data-tv-cl="${k}" ${i.done ? "checked" : ""}><span>${esc(i.text)}</span></label></li>`).join("")}</ul></div>` : "";
     const prepBtn = ms && t.due > today && !done ? (ps => `<button type="button" class="btn" data-act="exam-plan" data-id="${esc(id)}">${ps.length ? `Prep Plan (${ps.filter(x => x.status === "done").length}/${ps.length})` : "Plan My Prep"}</button>`)(planSessions(id)) : "";
     // a task with its reading attached opens it from here: the sheet's one primary button (Edit steps back)
-    const readGo = window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "sheet") : "";
+    const readGo = (window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "sheet") : "") || (window.SBPRESENT && SBPRESENT.sheetBtn ? SBPRESENT.sheetBtn(t) : "");
     const keep = document.activeElement && document.activeElement.id === "tvBar" && dlg.contains(document.activeElement), sc = dlg.querySelector(".occv-body"), top = sc ? sc.scrollTop : 0;
     openSheet(`<div class="sheet occv tv" style="--c:${esc(colorOf(t.courseId))}">
       <div class="occv-band">${band}${(off => off ? `<button type="button" class="icon-btn occv-x occv-resync" data-act="lms-resync" data-id="${esc(id)}" aria-label="Resync with ${esc(off.site)}" title="You moved this, so ${esc(off.site)} no longer updates it. Resync puts it back to ${esc(statusLabels(t.type)[off.ss] || off.ss)} and keeps it in step.">${RESYNC_IC}</button>` : "")(window.SBLMS_OFF ? SBLMS_OFF(t) : null)}<button type="button" class="icon-btn occv-x" data-act="close" aria-label="Close">${CLOSE}</button></div>
@@ -19981,7 +19983,7 @@ function taskView(t0){
         ${cl}
         ${prog}
       </div>
-      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn${readGo && !done ? "" : " primary"}" id="tvEdit">Edit</button></div></div>`)(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}`)}
+      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn${readGo && !done ? "" : " primary"}" id="tvEdit">Edit</button></div></div>`)(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}${window.SBSOLVE && SBSOLVE.taskBtn ? SBSOLVE.taskBtn(t) : ""}`)}
     </div>`);
     const sc2 = dlg.querySelector(".occv-body"); if (sc2) sc2.scrollTop = top;
     $("#tvEdit").addEventListener("click", () => { const x = state.tasks[id]; if (x) taskForm(x); });
@@ -30188,7 +30190,7 @@ window.__sbPlanObj = () => PLAN;
     link: {n: 1, per: "term"}, pdfedit: {n: 1, per: "term", more: "editing on every PDF", reuse: true, keep: true},
     writing: {n: 1, per: "term", more: "the Writing Studio on every paper", reuse: true, keep: true},
     photo: {n: 3, per: "month", how: "a month"}, smart: {n: 1, per: "ever", how: ""}};
-  const RUN_NAMES = {quiz: ["Quick Check", "check", "checks"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Capture This Class", "class", "classes"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Solve a Problem", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "use", "uses"], wbpic: ["Add a Picture", "picture", "pictures"], print: ["Print and PDF", "print", "prints"], present: ["Record Me and Practice Extras", "run-through", "run-throughs"], link: ["Cards From a Link", "link", "links"], pdfedit: ["Edit PDF", "PDF", "PDFs"], writing: ["Writing Studio", "paper", "papers"], photo: ["Photo to Note", "note", "notes"], smart: ["Tight on Time", "trial", "trials"]};
+  const RUN_NAMES = {quiz: ["Quick Check", "check", "checks"], teach: ["Teach It Back", "check", "checks"], rubric: ["Rubric Check", "check", "checks"], lecture: ["Capture This Class", "class", "classes"], forecast: ["Exam Day Forecast", "forecast", "forecasts"], solve: ["Stuck?", "problem", "problems"], mock: ["Mock Exam", "mock exam", "mock exams"], fix: ["Fix This Grade", "use", "uses"], wbpic: ["Add a Picture", "picture", "pictures"], print: ["Print and PDF", "print", "prints"], present: ["Rehearse", "run-through", "run-throughs"], link: ["Cards From a Link", "link", "links"], pdfedit: ["Edit PDF", "PDF", "PDFs"], writing: ["Writing Studio", "paper", "papers"], photo: ["Photo to Note", "note", "notes"], smart: ["Tight on Time", "trial", "trials"]};
   // how a count reads: "1 free Quick Check", "1 free captured class"
   const RUN_PHRASE = {quiz: ["Quick Check", "Quick Checks"], teach: ["Teach It Back check", "Teach It Back checks"], rubric: ["Rubric Check", "Rubric Checks"], lecture: ["captured class", "captured classes"], forecast: ["Exam Day Forecast", "Exam Day Forecasts"], solve: ["solved problem", "solved problems"], mock: ["Mock Exam", "Mock Exams"], fix: ["Fix This Grade", "Fix This Grade plans"], wbpic: ["whiteboard picture", "whiteboard pictures"], print: ["print", "prints"], present: ["run-through with extras", "run-throughs with extras"], link: ["set of cards from a link", "sets of cards from a link"], pdfedit: ["PDF to edit", "PDFs to edit"], writing: ["Writing Studio paper", "Writing Studio papers"], photo: ["photo note", "photo notes"], smart: ["Tight on Time trial", "Tight on Time trials"]};
   const runWords = (kind, n) => (RUN_PHRASE[kind] || ["run", "runs"])[n === 1 ? 0 : 1];
@@ -35377,11 +35379,11 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
     add("Import a Calendar", "From Apple Calendar, Google Calendar or Outlook", tabAct("schedule", "sch-ics"), "ics");
     add("Review Due Flashcards", "Study every card that's due today", act("fc-review-all"), "study spaced");
     add("Focus Timer", "Pomodoro timer for a study session", act("pomo-open"), "pomodoro study");
-    add("Practice a Presentation", "Time yourself on your slides, slide by slide, and record a run", act("pr-new"), "presentation speech talk slides powerpoint google slides rehearse practice timer");
+    add("Rehearse a Presentation", "Time yourself on your slides, slide by slide, and record a run", act("pr-new"), "presentation speech talk slides powerpoint google slides rehearse practice timer");
     if (!inPreview()) {
       add("Create Flashcards with AI", "Make cards and practice questions from your slides or notes", tabAct("flashcards", "fc-ai"), "study set quiz generate");
       add("Photo to Note", "Turn a photo of the board or a slide into a note", tabAct("notes", "note-photo"), "camera picture");
-      add("Solve a Problem", "Photograph or type a homework question and get it worked step by step", act("solve-open"), "homework photo snap camera math answer steps stuck question explain");
+      add("Stuck?", "Stuck on a homework question? Photograph or type it and get it worked step by step", act("solve-open"), "homework photo snap camera math answer steps stuck question explain");
       add("Mock Exam", "Sit a timed, exam-length paper from your own notes, marked by topic", act("mock-open"), "mock exam practice paper past midterm final timed test simulate");
       add("Set Up AI", typeof aiGemAllowed === "function" && aiGemAllowed() ? "Add your free Google Gemini key, or another AI" : "Turn on the free AI on your computer, or Studyboard AI Pro", act("ai-setup"), "gemini key api settings ai");
     }
@@ -89195,7 +89197,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (!msgs.length && !busy) {
       const me = info() || {};
       return `<div class="cpt-empty"><p><b>${esc(me.name ? "Hi, I'm " + me.name + "!" : "Hi!")}</b> I'm your AI study companion. Ask about your deadlines, courses, notes or anything you're studying.</p>
-        ${window.SBSOLVE && !inPreview() ? `<button type="button" class="btn cpt-solve" data-act="solve-open"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Solve a Problem From a Photo${SBSOLVE.tag() ? ` <span class="mini">${esc(SBSOLVE.tag())}</span>` : ""}</button>` : ""}
+        ${window.SBSOLVE && !inPreview() ? `<button type="button" class="btn cpt-solve" data-act="solve-open"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Stuck? Solve a Question From a Photo${SBSOLVE.tag() ? ` <span class="mini">${esc(SBSOLVE.tag())}</span>` : ""}</button>` : ""}
         ${aiOk() ? `<div class="cpt-chips">${starters().map(s => `<button type="button" class="chip" data-act="cpt-ask" data-q="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}</div>`;
     }
     return msgs.map(msgHtml).join("") + (busy ? `<div class="cpt-q">${esc(busy.q)}</div><div class="cpt-a cpt-wait"><p><span class="ai-spin" aria-hidden="true"></span> <span id="cptStatus">${esc(T.status || "Thinking…")}</span></p></div>` : "")
@@ -105580,7 +105582,7 @@ window.SBSEM = {
   const PRO_ITEMS = [
     {id: "p_ai", name: "Studyboard AI Pro", t: "Ask Studyboard AI Pro", s: () => "Stuck on a problem from class? Ask it here. You get some every day of your free weeks.",
       here: tasteOn, done: () => !!get().p_ai, go: () => { if (dlg.open) dlg.close(); if (window.SBCOMPTAB && SBCOMPTAB.open) SBCOMPTAB.open(); }},
-    {id: "p_solve", name: "Solve a Problem", t: "Solve a homework problem from a photo", s: () => "Snap any question and get it worked step by step, with the reason for each step.",
+    {id: "p_solve", name: "Stuck?", t: "Solve a homework problem from a photo", s: () => "Snap any question and get it worked step by step, with the reason for each step.",
       here: () => aiHere() && !!window.SBSOLVE, done: () => !!get().p_solve, go: () => { if (dlg.open) dlg.close(); SBSOLVE.open({}); }},
     {id: "p_lec", full: true, name: "Capture This Class", t: "Capture a class", s: () => "Record your next class, or add photos or slides. You get a summary, study notes and cards for your next exam.",
       here: () => coursesArr().length > 0 && !!window.SBPRO && !!(navigator.mediaDevices || window.File), done: () => !!get().p_lec, go: () => { if (dlg.open) dlg.close(); fire("act", "lec-open", document.body, ""); }},
@@ -106151,7 +106153,7 @@ var SBPRO = null;
     smartremind: "Tight on Time: Today's Plan and a nudge say so when a task needs more time than you have free, with Plan Time.",
     "cards-link": "Turn a YouTube video or web page into flashcards and a summary note.",
     examsheet: "Every formula, definition and diagram for an exam on one printable sheet.",
-    present: "Record your practice talks, see your stats, get coaching, and use your phone as a remote. Timing, plans and group practice stay free."
+    present: "Rehearse a talk from its task: record each run, see your pace, filler words and the change since last time, get coaching, check it against the rubric, and use your phone as the remote. Timing, plans and group practice stay free."
   };
   // The few that matter most stay in the Free and Pro table; the rest are under Show All
   const TOP = ["sbai", "forecast", "calsync", "reader", "lecture", "writing", "cmap", "autopilot", "rubric", "insights"];
@@ -121829,16 +121831,43 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
     $("#wbaBody").innerHTML = `<label class="f"><span class="lh">Typed Notes</span><textarea id="wbaText" rows="14" maxlength="8000">${esc(title + "\n\n" + notes)}</textarea></label>
       <label class="f">Course<select id="wbaCourse2">${courseSelectHtml(cid)}</select></label>
       <p class="mini" style="margin:0">Check what the AI read, and fix anything that's off before saving.</p>`;
-    $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="wbaSave">${cards ? "Save Note and Make Cards" : "Save Note"}</button>`;
-
-    $("#wbaSave").addEventListener("click", () => {
+    // with a course whose next exam has a topic this board is about: Save to <Topic> (the note is linked to that topic in the
+    // exam's prep, so a study session on it opens the note and readiness counts it), with plain Save Note beside it
+    const foot = () => {
+      const T = topicOf($("#wbaCourse2").value, $("#wbaText").value);
+      $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span>${T ? `<button type="button" class="btn" id="wbaSave">Save Note</button><button type="button" class="btn primary" id="wbaTopic" title="Saved as a note and linked to ${esc(T.name)} in your ${esc(T.exam.title)} prep">Save to ${esc(T.name)}${cards ? " and Make Cards" : ""}</button>` : `<button type="button" class="btn primary" id="wbaSave">${cards ? "Save Note and Make Cards" : "Save Note"}</button>`}`;
+      $("#wbaSave").addEventListener("click", () => save(null));
+      const tb = $("#wbaTopic"); if (tb) tb.addEventListener("click", () => save(T));
+    };
+    const save = T => {
       const text = $("#wbaText").value.trim(); if (!text) return;
       const c2 = $("#wbaCourse2").value;
       dlg.close();
       const note = addNoteText(text, c2, "blue", {fromWb: id});
+      if (T) linkNote(T, note, text);
       if (cards && window.SBLC && SBLC.makeCards) { W.setView("board"); render(); SBLC.makeCards(note.id); return; }
-      toast("Typed notes saved to Notes", null, {label: "Open", fn: () => { W.setView("board"); render(); }});
-    });
+      if (!T) toast("Typed notes saved to Notes", null, {label: "Open", fn: () => { W.setView("board"); render(); }});
+    };
+    foot();
+    $("#wbaCourse2").addEventListener("change", foot);
+    let tt = 0; $("#wbaText").addEventListener("input", () => { clearTimeout(tt); tt = setTimeout(foot, 400); });
+  }
+  // the exam topic a board's notes are about: the course's next exam (SBPREP.examFor) and its best-matching topic (SBPREP.topicFor)
+  function topicOf(cid, text){
+    try {
+      if (!cid || !window.SBPREP || !SBPREP.examFor || !SBPREP.topicFor) return null;
+      const exId = SBPREP.examFor(cid, todayISO()), ex = exId && state.tasks[exId]; if (!ex || !ex.prep || !Array.isArray(ex.prep.topics)) return null;
+      const tid = SBPREP.topicFor(exId, text), tp = tid && ex.prep.topics.find(x => x.id === tid);
+      return tp ? {exam: ex, id: tp.id, name: tp.name} : null;
+    } catch (e) { return null; }
+  }
+  function linkNote(T, note, text){
+    const ex = state.tasks[T.exam.id]; if (!ex || !ex.prep) return;
+    const ne = clone(ex), tp = (ne.prep.topics || []).find(x => x.id === T.id); if (!tp) return;
+    const title = String(text).split("\n")[0].trim().slice(0, 80) || "Whiteboard notes";
+    if (!(tp.links || []).some(l => l.k === "note" && l.id === note.id)) tp.links = (tp.links || []).concat({k: "note", id: note.id, title, deckId: "", cardIds: null, total: 0}).slice(-8);
+    tp.edited = true;
+    applyChanges([{kind: "task", id: ex.id, after: normTask(ne)}], `Saved to ${T.name} in your ${ex.title} prep`);
   }
   hook("act", act => { if (act !== "wb-ai") return false; sheet(); return true; });
 
@@ -128296,7 +128325,9 @@ css.textContent = `
 document.head.appendChild(css);
 })();
 /* ===== module: 99-solve.js ===== */
-/* Solve a Problem (Studyboard Pro; a few free every two weeks with any AI set up, PLAN.runsLeft("solve")).
+/* Stuck? (was Solve a Problem; Studyboard Pro, a few free every two weeks with any AI set up, PLAN.runsLeft("solve")).
+   Its doorway is the problem it's for: "Stuck?" on a problem set or homework task's sheet and its row in Today's Plan
+   (99-pro-moments.js), as well as the companion's chat and Search.
    A student photographs or types one homework question, in any subject, and gets it worked the way a good tutor would:
    - The question, as the AI read it, so a misread photo is caught before the working is trusted.
    - How to think about it: what the question is really asking and the one idea or method that unlocks it.
@@ -128309,7 +128340,9 @@ document.head.appendChild(css);
    problem to do yourself (the worked-example effect and fading; Sweller and Cooper 1985, Renkl 2014), and a self-check.
    Numbers: each arithmetic calculation is written by the AI as [[expression]] and worked out by the app (SBMATHAI.fill), so the
    arithmetic is exact whatever the model.
-   The result can be saved as a note under a course. Nothing is saved otherwise, and the photo is not kept.
+   The result can be saved as a note under a course. With a course that has an exam coming up, the question and its answer go to
+   that exam's practice pool (SBPREP.poolAdd, src "solve"), and so does the similar one once the student says whether they could
+   do it (marked missed when they couldn't), so Quick Check asks them again and readiness counts them. The photo is not kept.
    The pure part (the note's text, cleaning the AI's reply) is between SOLVE-START and SOLVE-END and unit tested in tests/solve.test.js. */
 (() => {
 /*SOLVE-START*/
@@ -128344,7 +128377,7 @@ const SOLVE = (() => {
 
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
 const left = () => { try { return PLAN.runsLeft("solve"); } catch (e) { return 0; } };
-const WHY = "Solve a Problem: photograph or type any homework question and get it worked step by step, with the reason for each step and a similar one to try.";
+const WHY = "Stuck? Photograph or type any homework question and get it worked step by step, with the reason for each step and a similar one to try.";
 const SCHEMA = {type: "OBJECT", properties: {
   readable: {type: "BOOLEAN", description: "false when the question can't be read or isn't a question"},
   subject: {type: "STRING", description: "The subject in one or two words, like Biology or Algebra"},
@@ -128387,16 +128420,17 @@ const oneAtATime = () => { try { return localStorage.getItem(ONE_KEY) !== "0"; }
 
 function open(o){
   o = o || {};
-  if (typeof inPreview === "function" && inPreview()) { toast("Solve a Problem works in the Studyboard app, not in this preview."); return; }
+  if (typeof inPreview === "function" && inPreview()) { toast("Stuck? works in the Studyboard app, not in this preview."); return; }
   if (locked() && left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("solve", WHY); return; }
-  if (!aiReady()) { aiSetupSheet(true, {feature: "Solve a Problem"}); return; }
+  if (!aiReady()) { aiSetupSheet(true, {feature: "Stuck?"}); return; }
   const KK = "solve";
   if (!o.file && !o.text && sheetResume(KK)) return;
   sheetDrop(KK);
-  const S = {srcs: [], urls: [], result: null, busy: false, ac: null, dropped: false, phone: null, shown: 0, simHint: false, simAns: false, more: {}, saved: false, course: o.courseId && courseOf(o.courseId) ? o.courseId : ui.filter !== "all" && ui.filter ? ui.filter : ""};
+  const tk = o.taskId && state.tasks[o.taskId], cid0 = o.courseId || (tk && tk.courseId) || "";
+  const S = {srcs: [], urls: [], result: null, busy: false, ac: null, dropped: false, phone: null, shown: 0, simHint: false, simAns: false, more: {}, saved: false, pool: null, simGot: "", course: cid0 && courseOf(cid0) ? cid0 : ui.filter !== "all" && ui.filter ? ui.filter : ""};
   const qr = typeof PHONE_CAM !== "undefined" && PHONE_CAM.can(), cam = !qr && phoneLike();
   const badge = locked() ? `<p class="mini slv-free" style="margin:0">${esc(PLAN.freeLabel("solve", {as: "line"}))} Unlimited with Pro.</p>` : "";
-  openSheet(`<form class="sheet ai-sheet slv-sheet">${head("Solve a Problem")}
+  openSheet(`<form class="sheet ai-sheet slv-sheet">${head("Stuck?")}
     <div class="sheet-body pnote-intake" id="slvBody">
       <p class="mini" style="margin:0">Take a photo of one question, or type it. Any subject. You get the thinking behind it step by step, not just the answer.${qr ? " Photos from your phone come here locked, through Studyboard's relay." : ""}</p>
       <div class="row-actions pnote-acts">${qr ? `<button type="button" class="btn primary" id="slvPhone" aria-pressed="false">${CAM_IC}Take a Photo</button>` : cam ? `<button type="button" class="btn primary" id="slvTake">${CAM_IC}Take a Photo</button>` : ""}<button type="button" class="btn${qr || cam ? "" : " primary"}" id="slvPick">${IMG_IC}Choose a Photo</button></div>
@@ -128415,7 +128449,7 @@ function open(o){
   const phoneStop = () => { const ph = S.phone; if (!ph) return; S.phone = null; PHONE_CAM.stop(ph); phoneDraw(); };
   const phoneStart = () => { if (S.phone) return; const ph = S.phone = PHONE_CAM.start({kind: "notes", onPhoto: f => add([f]), onChange: phoneDraw, alive: () => S.phone === ph && !S.dropped && !S.busy && !S.result && form.isConnected && dlg.open && dlg.contains(form)}); phoneDraw(); };
   try { devPrewarm(); SBOCR.warm(); } catch (e) {}
-  sheetKeep(KK, {name: "Solve a Problem", dirty: () => S.srcs.length > 0 || !!S.result || !!(($("#slvText") || {}).value || "").trim(), busy: () => S.busy,
+  sheetKeep(KK, {name: "Stuck?", dirty: () => S.srcs.length > 0 || !!S.result || !!(($("#slvText") || {}).value || "").trim(), busy: () => S.busy,
     drop: () => { S.dropped = true; phoneStop(); S.urls.forEach(u => { if (u) try { URL.revokeObjectURL(u); } catch (e) {} }); if (S.ac) { try { S.ac.abort(); } catch (e) {} } },
     resume: () => { if (S.phone && S.phone.stopped) { S.phone = null; phoneDraw(); } }});
   const status = $("#slvStatus");
@@ -128457,7 +128491,8 @@ function open(o){
       const R = SOLVE.clean(r.data, fill);
       S.busy = false; if (S.dropped) return;
       if (!SOLVE.ok(R)) throw aiErr("empty", R.note || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
-      S.result = R; S.typed = typed; S.shown = oneAtATime() ? 1 : R.steps.length;
+      S.result = R; S.typed = typed; S.shown = oneAtATime() ? 1 : R.steps.length; S.simGot = "";
+      S.pool = toPool(S.course, R.question, R.answer, false);
       try { if (window.SBGS) SBGS.mark("p_solve"); } catch (e) {}
       try { if (window.SBMOMENT) SBMOMENT.used("solve"); } catch (e) {}
       if (took) PLAN.freeUsed("solve");
@@ -128466,7 +128501,7 @@ function open(o){
       if (took) PLAN.refundRun("solve");
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
-      if (sheetKept(KK)) toast("Couldn't solve that one. Open Solve a Problem again to see why.", null, {label: "Open", fn: () => sheetResume(KK)}, {error: true});
+      if (sheetKept(KK)) toast("Couldn't solve that one. Open Stuck? again to see why.", null, {label: "Open", fn: () => sheetResume(KK)}, {error: true});
     }
   });
 
@@ -128492,7 +128527,10 @@ function open(o){
         ${R.similar ? `<section class="slv-sim"><span class="slv-lab">Try a similar one</span><div>${rich(R.similar.question)}</div>
           ${S.simHint ? `<p class="slv-check"><b>Hint:</b> ${rich(R.similar.hint)}</p>` : ""}
           ${S.simAns ? `<p class="slv-check"><b>Answer:</b> ${rich(R.similar.answer)}</p>` : ""}
-          <div class="row-actions">${!S.simHint && !S.simAns && R.similar.hint ? `<button type="button" class="btn small" id="slvHint">Show a Hint</button>` : ""}${S.simAns ? "" : `<button type="button" class="btn small" id="slvSimAns">Show the Answer</button>`}</div></section>` : ""}` : ""}`;
+          <div class="row-actions">${!S.simHint && !S.simAns && R.similar.hint ? `<button type="button" class="btn small" id="slvHint">Show a Hint</button>` : ""}${S.simAns ? "" : `<button type="button" class="btn small" id="slvSimAns">Show the Answer</button>`}</div>
+          ${S.simAns && S.pool && !S.simGot ? `<div class="slv-got" role="group" aria-label="Could you do it?"><span>Could you do it on your own?</span><button type="button" class="btn small" data-slv-got="yes">I Got It</button><button type="button" class="btn small" data-slv-got="no">I Couldn't</button></div>` : ""}
+          ${S.simGot ? `<p class="mini slv-pool" role="status">${esc(S.simGot)}</p>` : ""}</section>` : ""}` : ""}
+      ${S.pool ? `<p class="mini slv-pool" role="status">${esc(poolLine(S.pool))}</p>` : ""}`;
     $(".sheet-foot").innerHTML = `<button type="button" class="btn" id="slvNew">Solve Another</button><span class="spacer"></span>${S.saved ? `<span class="mini" role="status">Saved to Notes</span>` : `<button type="button" class="btn${all ? " primary" : ""}" id="slvSave">Save as a Note</button>`}`;
     try { mathPending(form); } catch (e) {}
     const on = (q, fn) => { const el = $(q); if (el) el.addEventListener("click", fn); };
@@ -128504,6 +128542,12 @@ function open(o){
     on("#slvNew", () => { sheetDrop(KK); if (dlg.open) dlg.close(); setTimeout(() => open({}), 0); });
     on("#slvSave", () => { addNoteText(SOLVE.noteText(R), S.course, "yellow"); S.saved = true; draw(); toast("Saved to your notes", null, {label: "Open Notes", fn: () => { if (dlg.open) dlg.close(); ui.tab = "notes"; render(); }}); });
     form.querySelectorAll("[data-more]").forEach(b => b.addEventListener("click", () => explain(Number(b.dataset.more))));
+    // the similar one, done or not: saved to the exam's practice too (missed when they couldn't), so it comes back before the exam
+    form.querySelectorAll("[data-slv-got]").forEach(b => b.addEventListener("click", () => {
+      const got = b.dataset.slvGot === "yes", x = toPool(S.course, R.similar.question, R.similar.answer, !got);
+      S.simGot = !x ? (got ? "Nice work." : "That's fine. Try it again tomorrow.") : got ? `Nice work. It's in your ${x.title} practice too.` : `Saved to your ${x.title} practice, marked to try again${x.topic ? `, under ${x.topic}` : ""}.`;
+      draw();
+    }));
   }
   // one step again, more simply: a short second explanation in place
   async function explain(i){
@@ -128522,10 +128566,30 @@ function open(o){
   if (window.__SB_TEST) window.__sbSolve = {S, draw, show: R => { S.result = SOLVE.clean(R, fill); S.shown = oneAtATime() ? 1 : S.result.steps.length; draw(); }};
 }
 
+/* A worked question to the practice pool of the course's next exam (SBPREP.poolAdd, guarded: the exam spine may not be there).
+   Returns {exam, title, topic} when it was saved, else null. */
+function toPool(courseId, q, a, missed){
+  try {
+    if (!courseId || !window.SBPREP || !SBPREP.examFor || !SBPREP.poolAdd) return null;
+    const exId = SBPREP.examFor(courseId, todayISO()), ex = exId && state.tasks[exId]; if (!ex) return null;
+    if (!SBPREP.poolAdd(exId, {q, a, src: "solve", missed: !!missed})) return null;
+    const ex2 = state.tasks[exId], it = (SBPREP.pool ? SBPREP.pool(exId) : []).slice(-1)[0];
+    const tp = it && it.topicId && ex2.prep && Array.isArray(ex2.prep.topics) ? (ex2.prep.topics.find(x => x.id === it.topicId) || {}).name : "";
+    return {exam: exId, title: ex2.title, topic: tp || ""};
+  } catch (e) { console.warn("Stuck? practice pool", e); return null; }
+}
+const poolLine = x => `Saved to your ${x.title} practice${x.topic ? `, under ${x.topic}` : ""}. Quick Check will ask you one like it.`;
 // (on the free plan: how many are left, where the tool is offered)
 const tag = () => locked() ? (left() > 0 ? PLAN.freeLabel("solve") : "Pro") : "";
-window.SBSOLVE = {open, tag, T: {SOLVE}};
-hook("act", (act, el) => { if (act !== "solve-open") return false; open({text: el && el.dataset ? el.dataset.q || "" : ""}); return true; });
+// "Stuck?" in a problem set's or homework's sheet (01-render.js), for free and Pro alike: on the free plan with what's left, or PRO
+const solveLike = t => { try { return !!(window.SBMOMENT && SBMOMENT.T && SBMOMENT.T.MOMENTS.solveLike(t)); } catch (e) { return false; } };
+function taskBtn(t){
+  if (!t || t.status === "done" || (typeof inPreview === "function" && inPreview()) || !solveLike(t)) return "";
+  const lk = locked(), n = left();
+  return `<button type="button" class="btn slv-task" data-act="solve-open" data-id="${esc(t.id)}" title="Photograph or type the question you're stuck on and get it worked step by step" aria-label="Stuck on ${esc(t.title)}? Get a question worked step by step${lk ? n > 0 ? ", " + esc(PLAN.freeLabel("solve")) : ", Pro" : ""}">${CAM_IC}<span>Stuck?</span>${lk ? n > 0 ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("solve").replace(/,.*$/, ""))}</span>` : " " + PRO_BADGE : ""}</button>`;
+}
+window.SBSOLVE = {open, tag, taskBtn, solveLike, T: {SOLVE, toPool}};
+hook("act", (act, el) => { if (act !== "solve-open") return false; const d = (el && el.dataset) || {}; if (dlg.open && d.id) dlg.close(); open({text: d.q || "", taskId: d.id || ""}); return true; });
 
 const css = document.createElement("style");
 css.textContent = `
@@ -128551,6 +128615,10 @@ css.textContent = `
 .slv-sim{padding:12px 14px;border:1px dashed color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:12px;line-height:1.5;display:flex;flex-direction:column;gap:8px}
 .slv-sim .slv-lab{margin:0}
 .slv-open{display:inline-flex;align-items:center;gap:6px}
+.slv-got{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.slv-got > span{font-weight:600;margin-right:auto}
+.slv-pool{margin:0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
+.slv-task{display:inline-flex;align-items:center;gap:6px}
 `;
 document.head.appendChild(css);
 })();
@@ -128990,7 +129058,7 @@ document.head.appendChild(css);
    - On Today's Plan, in the row it helps with (or in Do This Next when that's where the task is) (a small button beside the row's own, like Teach It Back on a study session):
        Mock Exam on an exam with a Prep Plan, 2 to 14 days away, that hasn't had a mock yet (on the exam's row or one of its study
        sessions, whichever comes first in the plan)
-       Solve on the first homework-like task due today or tomorrow (not an essay, reading or project), with AI available
+       Stuck? on every problem set or homework row (not an essay, reading, project or talk): the doorway of Stuck?, so it isn't paced
    - Around each class on today's timeline (phones), on the class's own tile: Recording while it records, Add Recording in the 3
      hours after, and Transcript once it has one (classBtn below)
    - Capture This Class's doorway, the class card, in Today's Plan on phone and desktop (at the top of the Board where the plan isn't
@@ -129079,7 +129147,7 @@ const freeWords = kind => { try { return plan() && plan().freeLabel ? plan().fre
 const freeTag = kind => locked() ? `, ${freeWords(kind)}` : "";
 
 /* the buttons on Today's Plan rows: at most one Mock Exam and one Solve on a render */
-let shownMock = false, shownSolve = false, pend = {};
+let shownMock = false, pend = {};
 function rowBtn(t){
   if (!t || quiet()) return "";
   const today = todayISO(), M = S();
@@ -129091,9 +129159,11 @@ function rowBtn(t){
       shownMock = true; pend.mock = true;
       return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="mock" data-id="${esc(ex.id)}" title="Sit a timed mock exam for ${esc(ex.title)}, marked by topic${esc(freeTag("mock"))}" aria-label="Mock Exam for ${esc(ex.title)}${esc(freeTag("mock"))}">Mock Exam</button>`;
     }
-    if (!shownSolve && window.SBSOLVE && MOMENTS.solveLike(t) && MOMENTS.solveDue(t, today) && aiHere() && offerable("solve") && MOMENTS.open(M.solve, today)) {
-      shownSolve = true; pend.solve = true;
-      return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="solve" data-id="${esc(t.id)}" title="Stuck on a question? Photograph it and get it worked step by step${esc(freeTag("solve"))}" aria-label="Stuck on ${esc(t.title)}? Solve a problem from a photo${esc(freeTag("solve"))}">Stuck?</button>`;
+    // Stuck? is the doorway of the problem it's for, not a paced offer: on every problem set or homework row, free or Pro
+    // (on the free plan with what's left, or PRO once it's used, so the student can see what it does where it lives)
+    if (window.SBSOLVE && MOMENTS.solveLike(t)) {
+      const tag = locked() ? (freeLeft("solve") > 0 ? freeTag("solve") : ", Pro") : "";
+      return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="solve" data-id="${esc(t.id)}" title="Stuck on a question? Photograph it and get it worked step by step${esc(tag)}" aria-label="Stuck on ${esc(t.title)}? Get a question worked step by step${esc(tag)}">Stuck?${locked() && !(freeLeft("solve") > 0) ? " " + PRO_BADGE : ""}</button>`;
     }
   } catch (e) {}
   return "";
@@ -129195,9 +129265,8 @@ hook("render", tab => {
   const today = todayISO(), M = S();
   try {
     if (pend.mock) put("mock", MOMENTS.seen(M.mock, today));
-    if (pend.solve) put("solve", MOMENTS.seen(S().solve, today));
   } catch (e) {}
-  pend = {}; shownMock = false; shownSolve = false;
+  pend = {}; shownMock = false;
   if (tab !== "board") return;
   // where Today's Plan isn't showing (the Task Board view, or the plan folded), the card goes at the top of the Board
   // (a card inside the folded or hidden plan doesn't count, and makes way so its ids aren't on the page twice)
@@ -129221,7 +129290,7 @@ hook("act", (act, el) => {
   const kind = el && el.dataset ? el.dataset.kind : "", id = el && el.dataset ? el.dataset.id || "" : "";
   if (act === "pm-no") { const r = S().lecture || {}, x = classNow(); put("lecture", Object.assign({}, r, {lastNo: x ? x.key : ""})); render(); return true; }
   if (kind === "mock") fire("act", "mock-open", el, id);
-  else if (kind === "solve") { const t = state.tasks[id]; SBSOLVE.open({courseId: t ? t.courseId : ""}); }
+  else if (kind === "solve") { const t = state.tasks[id]; SBSOLVE.open({courseId: t ? t.courseId : "", taskId: t ? t.id : ""}); }
   else if (kind === "lecture") { const b = document.createElement("button"); b.dataset.course = id; fire("act", "lec-open", b, ""); }
   return true;
 });
@@ -130882,7 +130951,7 @@ const WRITING = /\b(essay|paper|report|presentation|thesis|dissertation|draft|wr
 const hasData = t => !!(t && t.ws && typeof t.ws === "object" && ((Array.isArray(t.ws.src) && t.ws.src.length) || (Array.isArray(t.ws.q) && t.ws.q.length) || (t.ws.draft && t.ws.draft.t)));
 // a problem set, worksheet or homework is an Assignment with nothing to write a paper for, unless its title says there's writing
 const NOT_WRITING = /\b(homework|hw\s*\d*|problem\s*sets?|psets?|p-?sets?|worksheets?|exercises?|problems?|quiz(z?es)?|practice)\b/i;
-const eligible = t => !!t && !t.prepFor && !t.breakdownOf && (hasData(t) || (t.status !== "done" && ((["Assignment", "Project", "Lab"].includes(t.type) && !(NOT_WRITING.test(String(t.title || "")) && !WRITING.test(String(t.title || "")))) || (t.type === "Other" && WRITING.test(String(t.title || ""))))));
+const eligible = t => !!t && !t.prepFor && !t.breakdownOf && (hasData(t) || (!(window.SBPRESENT && SBPRESENT.isTalk && SBPRESENT.isTalk(t)) && (t.status !== "done" && ((["Assignment", "Project", "Lab"].includes(t.type) && !(NOT_WRITING.test(String(t.title || "")) && !WRITING.test(String(t.title || "")))) || (t.type === "Other" && WRITING.test(String(t.title || "")))))));
 // The draft kept on the paper (t.ws.draft): its text (capped), where it came from and when; and the last check (t.ws.chk): when, on which version of
 // the draft, and what it found (the issues' titles, so the next check can say what changed)
 const MAX_SRC = 150, MAX_Q = 300, MAX_SEC = 30, MAX_DRAFT = 60000;
@@ -136571,7 +136640,14 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
      and read, with words a minute and filler words (Pro), a check of your speaker notes against what you said, and an AI coach
      summary (Pro). A phone can be the remote (Pro): it shows the clock, your notes and the next slide, linked through an encrypted
      live channel whose key only the QR code carries.
-   Everything (the slides, the runs, the recordings) stays on this device, in IndexedDB. */
+   Everything (the slides, the runs, the recordings) stays on this device, in IndexedDB.
+   Rehearse (the feature's one name): its doorway is the talk itself. A presentation task (named like one, or one a presentation
+   is linked to) has Rehearse as the primary button on its sheet and its row in Today's Plan. The first time, it opens the setup
+   with the task, course, attached slides and the time limit from the task's notes ("5 to 7 minutes") filled in (asked for when
+   the notes don't say); after that it opens the practice stage. Two rehearsal sessions can be booked before the due date (one
+   undoable batch, when the student says so), and a counted run ticks off the one due. Results lead with the time against the
+   limit and the change since the last run of the same talk; a recorded transcript can be checked against the task's rubric
+   (SBRUBRIC.open with the transcript as the draft). A run shorter than a quarter of its target isn't counted (no credits). */
 (() => {
   const DB = "studyboard-present", STORE = "k";
   let dbp = null;
@@ -136606,6 +136682,34 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   // tapping a locked result: with the free run-through still left, how to use it (no Pro sheet); once it's used, the Pro sheet
   const extrasLocked = why => { if (presLeft() > 0) toast("Turn on Record Me before your next run-through to see your pace, filler words and coach feedback. Your free run-through with extras this term is waiting."); else presGone(why); };
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+  /*REHEARSE-START*/
+  // The time limit a task's notes give a talk: "5 to 7 minutes", "a 10-minute presentation", "no more than 8 min", "90 seconds".
+  // {lo, hi, target, txt} in seconds (lo 0 when only a most is given), or null. The target is the middle of a range, the length
+  // given, or a little under a most.
+  const NUMW = {one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, "forty-five": 45, sixty: 60};
+  function talkLimit(text){
+    const s = " " + String(text || "").toLowerCase().replace(/[–—]/g, "-").replace(new RegExp(`\\b(${Object.keys(NUMW).join("|")})\\b`, "g"), w => String(NUMW[w])) + " ";
+    const U = "(minutes?|mins?|min\\.?|seconds?|secs?)\\b", secs = (v, u) => Math.round(Number(v) * (/^s/.test(u) ? 1 : 60));
+    const ok = x => x >= 20 && x <= 7200, mm = x => x % 60 ? `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}` : String(x / 60);
+    const unitTxt = (x, u) => /^s/.test(u) ? "seconds" : x === 60 ? "minute" : "minutes";
+    let m = s.match(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(?:-|to|and)\\s*(\\d+(?:\\.\\d+)?)[\\s-]*${U}`));
+    if (m) { const lo = secs(m[1], m[3]), hi = secs(m[2], m[3]); if (ok(lo) && ok(hi) && hi > lo) return {lo, hi, target: Math.round((lo + hi) / 2 / 15) * 15, txt: /^s/.test(m[3]) ? `${lo} to ${hi} seconds` : `${mm(lo)} to ${mm(hi)} minutes`}; }
+    m = s.match(new RegExp(`(no (?:more|longer) than|not (?:more|longer) than|max(?:imum)?(?: of)?|up to|under|at most|less than|within)?\\s*(\\d+(?:\\.\\d+)?)[\\s-]*${U}`));
+    if (m) { const v = secs(m[2], m[3]); if (!ok(v)) return null;
+      if (m[1]) return {lo: 0, hi: v, target: Math.max(15, Math.round(v * 0.9 / 15) * 15), txt: `up to ${/^s/.test(m[3]) ? v : mm(v)} ${unitTxt(v, m[3])}`};
+      return {lo: 0, hi: v, target: v, txt: `${/^s/.test(m[3]) ? v : mm(v)} ${unitTxt(v, m[3])}`, one: true}; }
+    return null;
+  }
+  // when to rehearse before a talk due on `due`, seen from `today`: two days (3 days before and the day before; closer in, the
+  // days that are left), never on or after the due day
+  function bookDays(today, due){
+    if (!due || due <= today) return [];
+    const last = addDays(due, -1); let first = addDays(due, -3);
+    if (first <= today) first = addDays(today, 1);
+    if (first >= last) first = today < last ? today : "";
+    return first ? [first, last] : [last];
+  }
+  /*REHEARSE-END*/
   const clickAct = act => { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = act; document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
   const SP_COLORS = ["#7A4FD6", "#E07A2E", "#1E9E74", "#2F6FE4", "#D9467A", "#B8860B"];
   const svg = (d, w) => `<svg viewBox="0 0 24 24" width="${w || 18}" height="${w || 18}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -136941,7 +137045,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       </button>
       <div class="rv-foot rv-foot-bar">
         <div class="rv-row"><span class="mini rv-sub">${meta}${runs.length ? ` · ${runs.length} run${runs.length === 1 ? "" : "s"}` : ""}</span>
-        <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="pr-del" data-id="${esc(p.id)}" aria-label="Delete ${nm}" title="Delete">${IC.trash}</button>${runs.length ? `<button class="icon-btn rv-ib" data-act="pr-hist" data-id="${esc(p.id)}" aria-label="History of ${nm}" title="History">${IC.history}</button>` : ""}<button class="btn small primary rv-go" data-act="pr-practice" data-id="${esc(p.id)}">Practice</button></div></div></div>
+        <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="pr-del" data-id="${esc(p.id)}" aria-label="Delete ${nm}" title="Delete">${IC.trash}</button>${runs.length ? `<button class="icon-btn rv-ib" data-act="pr-hist" data-id="${esc(p.id)}" aria-label="History of ${nm}" title="History">${IC.history}</button>` : ""}<button class="btn small primary rv-go" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse</button></div></div></div>
     </article>`;
   }
   // the card's strip: one piece per slide, as long as its target; coloured by how the last full run went on it
@@ -136964,7 +137068,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const head = `<div class="view-head" data-pr-list><h2>Presentations</h2><button class="btn small sm-btn" data-act="pr-join-code" title="Join a friend's rehearsal with the code they sent">${IC.users}<span class="sm-lbl">Join With a Code</span></button></div>${typeof chipsHtml === "function" ? chipsHtml() : ""}`;
     if (!LOADED) return head;
     const extra = fire("pr-list-extra").filter(Boolean).join("");
-    if (!list.length) return head + extra + `<div class="empty${LIST.length ? "" : " sb-es"}" style="margin-top:14px">${LIST.length ? "" : emptyArt("present")}<strong>${LIST.length ? "No Presentations Match" : "No Presentations Yet"}</strong>${LIST.length ? "Try another course or search." : "Add your slides and set a target time. Studyboard times each slide as you practice, and can record you so you can listen back and read what you said."}${LIST.length ? "" : `<div class="row-actions" style="justify-content:center;margin-top:12px"><button class="btn primary" data-act="pr-new">Practice a Presentation</button></div>`}</div>`;
+    if (!list.length) return head + extra + `<div class="empty${LIST.length ? "" : " sb-es"}" style="margin-top:14px">${LIST.length ? "" : emptyArt("present")}<strong>${LIST.length ? "No Presentations Match" : "No Presentations Yet"}</strong>${LIST.length ? "Try another course or search." : "Add your slides and set a target time, or press Rehearse on a presentation task. Studyboard times each slide as you practice, and can record you so you can listen back and read what you said."}${LIST.length ? "" : `<div class="row-actions" style="justify-content:center;margin-top:12px"><button class="btn primary" data-act="pr-new">Rehearse a Presentation</button></div>`}</div>`;
     return head + extra + `<div class="rv-grid pr-grid" data-rv-kind="pres">${list.map(cardHtml).join("")}</div>`;
   }
 
@@ -136974,7 +137078,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   const driveOn = () => { const C = window.SBCLOUD; return !!(C && C.canPickFiles && C.canPickFiles()); };
   function newSheet(courseId, opts){
     opts = opts || {};
-    ADD = Object.assign({courseId: courseId || (ui.filter && ui.filter !== "all" ? ui.filter : ""), target: 0, taskId: opts.taskId || ""}, opts.link ? {link: opts.link, title: opts.link.title, target: (opts.link.plan && opts.link.plan.target) || 0} : {});
+    ADD = Object.assign({courseId: courseId || (ui.filter && ui.filter !== "all" ? ui.filter : ""), target: 0, taskId: opts.taskId || "", limit: opts.limit || null, fromTask: !!opts.fromTask}, opts.link ? {link: opts.link, title: opts.link.title, target: (opts.link.plan && opts.link.plan.target) || 0} : {});
+    if (ADD.limit && !ADD.target) ADD.target = ADD.limit.target;
     if (ADD.taskId && state.tasks[ADD.taskId]) { const t = state.tasks[ADD.taskId]; ADD.courseId = ADD.courseId || t.courseId || ""; if (!ADD.title) ADD.title = t.title; }
     drawNew();
   }
@@ -136987,7 +137092,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const busy = A.busy ? `<p class="pr-busy"><span class="ai-spin" aria-hidden="true"></span>${esc(A.busy)}</p>` : "";
     const err = A.err ? `<p class="pr-err" role="alert">${esc(A.err)}</p>` : "";
     const tgt = A.target || (A.deck ? A.deck.n * 60 : 300);
-    openSheet(`<form class="sheet pr-sheet">${bandHead("Practice a Presentation", IC.present, "var(--accent)")}
+    openSheet(`<form class="sheet pr-sheet">${bandHead(A.fromTask && A.title ? `Rehearse ${A.title}` : "Rehearse a Presentation", IC.present, "var(--accent)")}
       <div class="sheet-body">
         <div class="pr-src" role="group" aria-label="Where your slides are">
           <label class="pr-srcb">${IC.upload}<b>Upload</b><span>PowerPoint or PDF</span><input type="file" id="prFile" accept=".pptx,.ppsx,.pptm,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" class="sr"></label>
@@ -137001,7 +137106,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
         <label class="f">Course<select name="courseId" id="prCourse">${courseSelectHtml(A.courseId)}</select></label>
         ${taskOpts(A.taskId) ? `<label class="f">For a Task <span class="hint">reminds you to practice before it's due</span><select id="prTask"><option value="">None</option>${taskOpts(A.taskId)}</select></label>` : ""}
         ${A.link ? `<p class="mini pr-linknote">${IC.users} This is your copy of <b>${esc(A.link.title)}</b> from ${esc(A.link.gname || "your group")}. Its plan and speakers come from the group.</p>` : ""}
-        <div class="f"><span class="lh">Time Goal</span>${stepper(tgt, "pr-tgt", "prTgtV")}<span class="mini pr-tgt-hint">${A.deck ? `Each slide starts with ${fmt(tgt * 1000 / A.deck.n)}. You can give any slide more or less before you start.` : "Add your slides to see the time per slide"}</span></div>
+        <div class="f${A.fromTask && !A.limit && !A.tgtSet ? " pr-tgt-ask" : ""}"><span class="lh">${A.fromTask && !A.limit ? "How Long Is Your Talk?" : "Time Goal"}</span>${A.limit ? `<span class="mini pr-limit">Your task says ${esc(A.limit.txt)}${A.limit.lo ? `, so you're aiming for ${fmt(A.limit.target * 1000)}` : ""}.</span>` : A.fromTask && !A.tgtSet ? `<span class="mini pr-limit">Your task doesn't say. Set the time you have.</span>` : ""}${stepper(tgt, "pr-tgt", "prTgtV")}<span class="mini pr-tgt-hint">${A.deck ? `Each slide starts with ${fmt(tgt * 1000 / A.deck.n)}. You can give any slide more or less before you start.` : "Add your slides to see the time per slide"}</span></div>
         <p class="mini">Your slides open here in Studyboard, so it knows the moment you move to the next one: use the arrow keys, Space, a presentation clicker, your phone (Pro), or tap the slide. They stay on this device.</p>
       </div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="pr-create" ${A.deck && !A.busy ? "" : "disabled"}>Continue</button></div></form>`);
@@ -137037,7 +137142,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       if (!keep || !secs) { out.textContent = was; if (keep && t && t !== was) toast("Type the time like 9 or 9:30."); return; }
       if (slide) { if (inPlan()) { setSlideSecs(STG.p, STG.d, clamp(Number(out.dataset.i) || 0, 0, STG.d.n - 1), roundTo(secs, 1)); save(); refreshPlan(); } return; }
       if (k === "pr-sectgt") { if (inPlan() && STG.sec) { STG.secTgt = clamp(secs, 15, 7200); refreshPlan(); } return; }
-      if (ADD && dlg.open && dlg.querySelector(".pr-sheet")) { ADD.target = clamp(secs, 30, 7200); drawNew(); return; }
+      if (ADD && dlg.open && dlg.querySelector(".pr-sheet")) { ADD.target = clamp(secs, 30, 7200); ADD.tgtSet = true; drawNew(); return; }
       if (inPlan()) { setTarget(STG.p, STG.d, secs); save(); refreshPlan(); }
     };
     inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); apply(true); } else if (e.key === "Escape") { e.preventDefault(); apply(false); } });
@@ -137152,7 +137257,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const p = {id: uid(), name: String(nm || A.title || "Presentation").trim().slice(0, 120) || "Presentation", title: A.first || "", courseId: co || "", kind: A.kind, source: A.source || "upload",
       gid: A.gid || "", cid: A.cid || "", fileId: A.fileId || "", slides: A.deck.n, target: A.target || A.deck.n * 60, split: "even", notesArr: A.kind === "pdf" && A.notesArr ? A.notesArr : null,
       rec: !locked(), notes: true, nudge: true, qa: false, runs: [], created: Date.now(), updated: Date.now(), taskId: A.taskId || ((dlg.querySelector("#prTask") || {}).value) || "",
-      pages: A.pages || null, pagesAuto: A.pages || null, steps: A.steps || null, vids: A.vids || {}};
+      pages: A.pages || null, pagesAuto: A.pages || null, steps: A.steps || null, vids: A.vids || {}, limit: A.limit || null};
     if (fitVideos(p, A.deck)) p.vfit = true;
     if (A.link) fire("pr-linked", p, A.link);
     try { await put("deck:" + p.id, A.bytes); } catch (e) { toast("There isn't room on this device for these slides.", null, null, {error: true}); return; }
@@ -137333,7 +137438,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     courseTint(el, p.courseId);
     el.innerHTML = `<p class="pr-wait"><span class="ai-spin" aria-hidden="true"></span>Opening your slides…</p>`;
     document.body.appendChild(el); document.body.classList.add("pr-on");
-    const S = STG = {p, el, d: null, i: 0, acc: 0, t0: 0, running: false, started: false, seg: [], open: null, tr: [], interim: "", rec: !!p.rec && !locked(), showNotes: p.notes !== false, nudge: p.nudge !== false, qaOn: !!p.qa, note: "", sec: (opts && opts.sec) || null, secTgt: (opts && opts.secTgt) || 0, planOpen: false, follow: (opts && opts.follow) || null, k: 0, vdone: {}, vskip: []};
+    const S = STG = {p, el, d: null, i: 0, acc: 0, t0: 0, running: false, started: false, seg: [], open: null, tr: [], interim: "", rec: !!p.rec && !locked(), showNotes: p.notes !== false, nudge: p.nudge !== false, qaOn: !!p.qa, note: "", fromTask: (opts && opts.task) || "", sec: (opts && opts.sec) || null, secTgt: (opts && opts.secTgt) || 0, planOpen: false, follow: (opts && opts.follow) || null, k: 0, vdone: {}, vskip: []};
     try { await Promise.all(fire("pr-open", p)); } catch (e) {}
     if (STG !== S) return;
     try { S.d = await deckFor(p); } catch (e) { if (STG !== S) return; el.innerHTML = `<div class="pr-wait"><p>${esc(String((e && e.message) || "Couldn't open these slides."))}</p><button type="button" class="btn" data-act="pr-close">Close</button></div>`; return; }
@@ -137401,15 +137506,15 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
         <b class="pr-card-h">Ready When You Are</b>
         ${S.sec ? `<div class="pr-card-row"><span>Section: slides ${S.sec[0] + 1} to ${S.sec[1] + 1}</span>${stepper(S.secTgt, "pr-sectgt", "prSecT", "this section")}</div><button type="button" class="link-btn pr-card-link" data-act="pr-sec-off">Practice the Whole Talk Instead</button>`
           : `<div class="pr-card-row"><span>Time Goal</span>${stepper(p.target, "pr-tgt", "prTgtS")}</div>`}
-        <span class="pr-card-sub">${p.split === "custom" ? "Your own time for each slide" : `Each slide: ${fmt(p.target * 1000 / S.d.n)}`} · ${S.d.n} slides</span>
+        <span class="pr-card-sub">${p.split === "custom" ? "Your own time for each slide" : `Each slide: ${fmt(p.target * 1000 / S.d.n)}`} · ${S.d.n} slides${p.limit && !S.sec ? ` · limit ${esc(p.limit.txt)}` : ""}</span>
         <button type="button" class="btn small pr-plan-btn pr-hero" data-act="pr-plan" aria-expanded="${S.planOpen}">${S.planOpen ? "Hide the Plan" : "Plan: Slide Times, Speakers, Sections"}</button>
+        <div class="pr-card-pair"><button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote${lk && !S.trial && !(presLeft() > 0) ? " " + PRO_BADGE : ""}</button><button type="button" class="btn small pr-plan-btn" data-act="pr-friend">${IC.users} Rehearse With a Friend</button></div>
+        ${S.sec ? "" : bookHtml(p, "ready")}
         <label class="pr-tog"><span><b>Record Me${lk && !S.trial ? extrasTag() : ""}</b><em>Listen back, read what you said, and get feedback</em></span><input type="checkbox" id="prRecOn" ${S.rec ? "checked" : ""} ${canRec ? "" : "disabled"}></label>
         <label class="pr-tog"><span><b>Speaker Notes</b><em>${hasNotes ? "Below each slide, only for you" : "These slides have none"}</em></span><input type="checkbox" id="prNotesOn" ${S.showNotes && hasNotes ? "checked" : ""} ${hasNotes ? "" : "disabled"}></label>
         <label class="pr-tog"><span><b>Pace Nudges</b><em>A glow when a slide runs long, and a wrap-up warning</em></span><input type="checkbox" id="prNudgeOn" ${S.nudge ? "checked" : ""}></label>
         ${S.sec ? "" : `<label class="pr-tog"><span><b>Q&amp;A After the Last Slide</b><em>Your companion asks 3 questions an audience might</em></span><input type="checkbox" id="prQaOn" ${S.qaOn ? "checked" : ""}></label>`}
         ${fire("pr-ready-extra", p, S).filter(Boolean).join("")}
-        <button type="button" class="btn small pr-plan-btn" data-act="pr-friend">${IC.users} Rehearse With a Friend</button>
-        <button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote${lk && !S.trial ? extrasTag() : ""}</button>
         ${lk && S.trial ? `<p class="mini pr-card-note pr-trial-note" role="note">This run-through uses your free extras for this term: recording, the Phone Remote, pace and filler words, and coach feedback. It counts when you press play.</p>` : ""}
         ${p.source === "gslides" && p.gid ? `<button type="button" class="btn small" data-act="pr-gfresh">Get Latest From Google Slides</button>` : ""}
         ${p.source === "canva" && p.cid ? `<button type="button" class="btn small" data-act="pr-cfresh">Get Latest From Canva</button>` : ""}
@@ -137843,19 +137948,23 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     S.el.innerHTML = `<p class="pr-wait"><span class="ai-spin" aria-hidden="true"></span>Saving your run…</p>`;
     const blob = S.recOn ? await recStop(S) : null;
     const t = Array(S.d.n).fill(0); S.seg.forEach(g => { t[g.i] += g.b - g.a; });
-    // ended early (before its last slide, or the section's): the summary still shows, but it isn't kept or counted
-    const last = S.sec ? S.sec[1] : S.d.n - 1, early = !S.qa && !S.seg.some(g => g.i === last);
+    // ended early (before its last slide, or the section's): the summary still shows, but it isn't kept or counted. Nor is a run
+    // shorter than a quarter of its target (clicking through the slides): no credits for it, and a free run-through is given back
+    // (a whole talk only: a section is a part on purpose)
     const total = S.qa ? S.qaStart : S.acc, g = grp(S.p);
+    const last = S.sec ? S.sec[1] : S.d.n - 1, short = !S.sec && total < S.tgt / 4, early = short || (!S.qa && !S.seg.some(g => g.i === last));
+    if (short && S.trialOn && typeof PLAN !== "undefined" && PLAN && PLAN.refundRun) PLAN.refundRun("present");
     const run = {id: uid(), at: S.startedAt || Date.now(), total: Math.round(total), times: t.map(Math.round), budgets: S.b.map(Math.round), target: Math.round(S.tgt / 1000),
       seg: S.seg.map(x => [x.i, Math.round(x.a), Math.round(x.b)]), tr: S.tr, audio: false, mime: blob ? blob.type : "", sec: S.sec ? S.sec.slice() : null,
       sp: g ? {sp: g.sp.map(s => ({id: s.id, name: s.name, c: s.c})), by: (g.by || []).slice()} : null,
       qa: S.qa ? {qs: S.qa.qs.slice(), seg: S.qa.seg.map(x => [x.q, Math.round(x.a), Math.round(x.b == null ? S.acc : x.b)])} : null,
-      vskip: S.vskip.length ? S.vskip.slice(0, 100) : null, early: early || undefined, trial: S.trialOn || undefined};
+      vskip: S.vskip.length ? S.vskip.slice(0, 100) : null, early: early || undefined, short: short || undefined, trial: S.trialOn && !short || undefined};
     if (early) {
       if (S.lv) run.live = true;
       liveEnd(S, run);
-      // not kept as a run, but the slides finished on time still earn their credits (98-0study-credits.js)
-      if (!S.qa) fire("pr-early", S.p, run);
+      // not kept as a run, but the slides finished on time still earn their credits (98-0study-credits.js); a run too short to
+      // count earns nothing
+      if (!S.qa && !short) fire("pr-early", S.p, run);
       STG = null;
       reviewOpen(S.p.id, run.id, S.el, {run, blob});
       return;
@@ -137867,6 +137976,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     p.runs.slice(30).forEach(r => { if (r.audio) del("audio:" + r.id); }); p.runs = p.runs.slice(0, 30);
     p.updated = Date.now(); save();
     fire("pr-finish", p, run);
+    if (!run.sec) { try { tickSession(p, S.fromTask); } catch (e) { console.warn("rehearsal session", e); } }
     STG = null;
     reviewOpen(p.id, run.id, S.el);
   }
@@ -138117,24 +138227,64 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const said = (run.tr || []).filter(x => !run.qa || x.t < run.total).map(x => x.s).join(" "), wc = said.split(/\s+/).filter(Boolean).length;
     return {wc, wpm: run.total > 5000 && wc ? Math.round(wc / (run.total / 60000)) : 0, fill: fillers(said)};
   }
+  // the change since the last counted run of the same talk: time, slides on time, and (with both recorded and open) pace and
+  // filler words a minute. "Fillers 4 a minute → 1 a minute"
+  const onTime = r => r.times.filter((t, k) => t > 0 && r.budgets[k] > 0 && tone(t, r.budgets[k]) === "ok").length;
+  const fillRate = r => { const s = stats(r); return r.total > 20000 && (r.tr || []).length ? Math.round(fillN(s.fill) / (r.total / 60000) * 10) / 10 : null; };
+  function sinceHtml(p, run, lk){
+    if (run.sec || run.early) return "";
+    const runs = fullOf(p), i = runs.indexOf(run), prev = i >= 0 ? runs[i + 1] : null; if (!prev) return "";
+    const bits = [`Time ${fmt(prev.total)} → ${fmt(run.total)}`];
+    if (prev.times.length === run.times.length) bits.push(`Slides on time ${onTime(prev)} → ${onTime(run)} of ${run.times.length}`);
+    if (!lk && runOpen(prev)) {
+      const a = stats(prev), b = stats(run); if (a.wpm && b.wpm) bits.push(`Pace ${a.wpm} → ${b.wpm} wpm`);
+      const fa = fillRate(prev), fb = fillRate(run); if (fa != null && fb != null) bits.push(`Fillers ${fa} a minute → ${fb} a minute`);
+    }
+    return `<div class="pr-since" role="note"><b>Since your last run</b>${bits.map(x => `<span>${esc(x)}</span>`).join("")}</div>`;
+  }
+  /* A run without a recording, on the free plan: what a recorded run would show, blurred (the app's peek style), with one button.
+     Only the labels and the slides' own speaker notes are there: no figure is made up, and the blurred part is hidden from
+     screen readers. */
+  function peekHtml(R){
+    const notes = R.d ? (R.d.notes[R.i] || R.d.notes.find(Boolean) || "") : "";
+    const pts = String(notes).split(/(?<=[.!?;])\s+|\n+/).map(x => x.trim()).filter(x => x.length > 8).slice(0, 3);
+    const inner = `<div class="pr-stats pr-peek-stats"><div class="pr-stat"><span>Pace</span><b>·· wpm</b><em>How fast you spoke</em></div><div class="pr-stat"><span>Filler words</span><b>·· a minute</b><em>um, like, so</em></div><div class="pr-stat"><span>Words</span><b>···</b><em>In the whole run</em></div></div>
+      ${pts.length ? `<div class="pr-check"><b>Your Notes</b><ul>${pts.map(x => `<li>${IC.check}<span>${esc(x.slice(0, 90))}</span></li>`).join("")}</ul></div>` : ""}<div class="pr-trans"><b>What You Said</b><p>········ ······ ·········· ····· ········</p></div>`;
+    const left = presLeft() > 0;
+    return `<div class="pro-peek pr-rv-peek"><div class="pro-peek-in" inert aria-hidden="true">${inner}</div><div class="pro-peek-cta"><p>Record a run to see your pace, your filler words, what you said on each slide and which notes you skipped.</p>${left
+      ? `<button type="button" class="btn small" data-act="pr-again-rec">Record My Next Run</button>` : `<button type="button" class="btn small" data-act="pro-peek" data-reason="${esc(EXTRAS_WHY)}">See It With Pro</button>`}</div></div>`;
+  }
+  // the words of a recorded run (before Q&A), for Rubric Check
+  const saidOf = run => (run.tr || []).filter(x => !run.qa || x.t < run.total).map(x => x.s).join(" ").replace(/\s+/g, " ").trim();
   function reviewDraw(){
     const R = RV; if (!R) return;
     const {p, run, idx} = R, d = run.total - run.target * 1000, max = Math.max(...idx.map(k => Math.max(run.times[k], run.budgets[k]))) * 1.05 || 1;
     const when = new Date(run.at), num = p.runs.length - p.runs.indexOf(run), lk = !runOpen(run), st = stats(run), hasTr = (run.tr || []).length > 0;
-    const chip = Math.abs(d) <= 5000 ? ["ok", "Right on time"] : d > 0 ? [d > 30000 ? "over" : "warn", `${fmt(d)} over`] : ["ok", `${fmt(-d)} under`];
+    // the time against the task's limit when it has one ("5 to 7 minutes"), else against the target
+    const lim = !run.sec && p.limit && p.limit.hi ? p.limit : null;
+    const chip = lim ? (run.total > lim.hi * 1000 + 5000 ? [run.total > lim.hi * 1000 + 30000 ? "over" : "warn", `${fmt(run.total - lim.hi * 1000)} over your limit`] : lim.lo && run.total < lim.lo * 1000 - 5000 ? ["warn", `${fmt(lim.lo * 1000 - run.total)} under your limit`] : ["ok", "Inside your limit"])
+      : Math.abs(d) <= 5000 ? ["ok", "Right on time"] : d > 0 ? [d > 30000 ? "over" : "warn", `${fmt(d)} over`] : ["ok", `${fmt(-d)} under`];
     const sp = run.sp && run.sp.sp.length ? run.sp : null;
     const spRows = sp ? sp.sp.map(s => { const ks = idx.filter(k => (sp.by[k] || sp.sp[0].id) === s.id), t = ks.reduce((a, k) => a + run.times[k], 0), b = ks.reduce((a, k) => a + run.budgets[k], 0); return {s, t, b}; }).filter(x => x.b > 0) : [];
     const spMax = Math.max(1, ...spRows.map(x => Math.max(x.t, x.b))) * 1.05;
+    const perMin = (m, ms) => ms > 20000 ? Math.round(fillN(m) / (ms / 60000) * 10) / 10 : null;
+    const fpm = hasTr ? perMin(st.fill, run.total) : null, task = p.taskId && state.tasks[p.taskId];
+    // a recorded talk against the task's rubric (Rubric Check reads the transcript as its draft)
+    const rub = hasTr && !lk && !run.short && task && window.SBRUBRIC && SBRUBRIC.open && ((SBRUBRIC.found && SBRUBRIC.found(task)) || (SBRUBRIC.lastRun && SBRUBRIC.lastRun(task)));
     R.el.innerHTML = `<div class="pr-rtop">
-        <div class="pr-rtitle"><span class="pr-eyebrow">${esc(p.name)} · ${run.early ? "Ended early, not counted" : `Run ${num}`}${run.sec ? ` · slides ${run.sec[0] + 1} to ${run.sec[1] + 1}` : ""} · ${esc(when.toLocaleDateString(undefined, {month: "short", day: "numeric"}))}, ${esc(when.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}))}</span><b>${fmt(run.total)} <span>of ${fmt(run.target * 1000)} ${run.sec ? "section target" : "target"}</span></b></div>
-        ${run.early ? `<span class="pr-chip c-early" title="It ended before the last slide, so it isn't in your history or best time">Ended early</span>` : `<span class="pr-chip c-${chip[0]}">${chip[1]}</span>`}
+        <div class="pr-rtitle"><span class="pr-eyebrow">${esc(p.name)} · ${run.short ? "Too short to count" : run.early ? "Ended early, not counted" : `Run ${num}`}${run.sec ? ` · slides ${run.sec[0] + 1} to ${run.sec[1] + 1}` : ""} · ${esc(when.toLocaleDateString(undefined, {month: "short", day: "numeric"}))}, ${esc(when.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}))}</span><b>${fmt(run.total)} <span>${lim ? `limit ${esc(lim.txt)}` : `of ${fmt(run.target * 1000)} ${run.sec ? "section target" : "target"}`}</span></b></div>
+        ${run.short ? `<span class="pr-chip c-early" title="Under a quarter of your target time, so it isn't in your history and earns nothing">Too short</span>` : run.early ? `<span class="pr-chip c-early" title="It ended before the last slide, so it isn't in your history or best time">Ended early</span>` : `<span class="pr-chip c-${chip[0]}"${lim ? ` title="Your target is ${fmt(run.target * 1000)}"` : ""}>${chip[1]}</span>`}
         ${(p.runs || []).length ? `<button type="button" class="btn" data-act="pr-hist" data-id="${esc(p.id)}">${IC.history} History</button>` : ""}
         <button type="button" class="btn" data-act="pr-close">Close</button>
-        <button type="button" class="btn primary pr-hero" data-act="pr-again">${run.sec ? "Practice This Section Again" : "Practice Again"}</button>
+        <button type="button" class="btn primary pr-hero" data-act="pr-again">${run.sec ? "Rehearse This Section Again" : "Rehearse Again"}</button>
       </div>
+      ${run.short ? `<p class="pr-since pr-short-note" role="note">This run was under a quarter of your ${fmt(run.target * 1000)} target, so it doesn't count as a run. Go through the whole talk to see how it went.</p>` : sinceHtml(p, run, lk)}
       ${hasTr ? `<div class="pr-stats">${lk ? `<button type="button" class="pr-stat pr-stat-pro" data-act="pr-pro-stats"><b>Pace and Filler Words</b><span>See words a minute and every um, like and so, slide by slide${extrasTag()}</span></button>`
-        : `<div class="pr-stat"><span>Pace</span><b>${st.wpm ? st.wpm + " wpm" : "—"}</b><em>${st.wpm > 175 ? "Quite fast. Try pausing between points." : st.wpm && st.wpm < 110 ? "On the slow side" : st.wpm ? "A comfortable speed" : ""}</em></div><div class="pr-stat"><span>Filler words</span><b>${fillN(st.fill)}</b><em>${esc(fillTxt(st.fill) || "None picked up")}</em></div><div class="pr-stat"><span>Words</span><b>${st.wc}</b><em>${run.qa ? "Before Q&amp;A" : "In the whole run"}</em></div>`}
-        <button type="button" class="pr-stat pr-coach-btn" data-act="pr-coach">${IC.spark}<b>${run.coach ? "Coach Feedback" : "Get Coach Feedback"}</b><span>${lk ? `Clarity, rushed slides and what to cut${extrasTag()}` : run.coach ? "Clarity, rushed slides and what to cut" : "AI reads your run and suggests what to change"}</span></button></div>` : ""}
+        : `<div class="pr-stat"><span>Pace</span><b>${st.wpm ? st.wpm + " wpm" : "—"}</b><em>${st.wpm > 175 ? "Quite fast. Try pausing between points." : st.wpm && st.wpm < 110 ? "On the slow side" : st.wpm ? "A comfortable speed" : ""}</em></div><div class="pr-stat"><span>Filler words</span><b>${fpm != null ? `${fpm} a minute` : fillN(st.fill)}</b><em>${esc(fillTxt(st.fill) || "None picked up")}</em></div><div class="pr-stat"><span>Words</span><b>${st.wc}</b><em>${run.qa ? "Before Q&amp;A" : "In the whole run"}</em></div>`}
+        <button type="button" class="pr-stat pr-coach-btn" data-act="pr-coach">${IC.spark}<b>${run.coach ? "Coach Feedback" : "Get Coach Feedback"}</b><span>${lk ? `Clarity, rushed slides and what to cut${extrasTag()}` : run.coach ? "Clarity, rushed slides and what to cut" : "AI reads your run and suggests what to change"}</span></button>
+        ${rub ? `<button type="button" class="pr-stat pr-rub-btn" data-act="pr-rubric" data-id="${esc(run.id)}">${IC.check}<b>Check Against Rubric</b><span>What you said, against the rubric for ${esc(task.title)}</span></button>` : ""}</div>`
+        : !run.short && locked() && !runOpen(run) ? peekHtml(R) : ""}
+      ${run.early ? "" : bookHtml(p, "review")}
       <div class="pr-coach" id="prCoach" ${run.coach ? "" : "hidden"}></div>
       ${fire("pr-review-extra", p, run).filter(Boolean).join("")}
       <div class="pr-rbody">
@@ -138256,7 +138406,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const chart = full.length > 1 ? `<svg class="pr-hchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Total time of each full run, against the target"><line x1="20" x2="${W - 10}" y1="${(H - 20 - tg / hi * (H - 40)).toFixed(1)}" y2="${(H - 20 - tg / hi * (H - 40)).toFixed(1)}" class="pr-h-tg"/><text x="${W - 12}" y="${(H - 26 - tg / hi * (H - 40)).toFixed(1)}" text-anchor="end" class="pr-h-lbl">target ${fmt(tg)}</text><polyline points="${full.map((r, k) => pt(r, k).map(v => v.toFixed(1)).join(",")).join(" ")}" class="pr-h-line"/>${full.map((r, k) => { const [x, y] = pt(r, k); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" class="pr-h-dot t-${tone(r.total, tg)}"/>`; }).join("")}</svg>` : "";
     const best = bestOf(p);
     el.innerHTML = `<div class="pr-rtop"><div class="pr-rtitle"><span class="pr-eyebrow">${esc(p.name)} · History</span><b>${runs.length} run${runs.length === 1 ? "" : "s"}${best != null ? ` <span>· best ${fmt(best)} of ${fmt(tg)}</span>` : ""}</b></div>
-        <button type="button" class="btn" data-act="pr-close">Close</button><button type="button" class="btn primary" data-act="pr-practice" data-id="${esc(p.id)}">Practice Again</button></div>
+        <button type="button" class="btn" data-act="pr-close">Close</button><button type="button" class="btn primary" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse Again</button></div>
       ${chart ? `<section class="pr-hcard"><b>Full Runs Over Time</b>${chart}</section>` : ""}
       <section class="pr-hcard"><ol class="pr-hlist">${runs.map((r, k) => { const dd = new Date(r.at), diff = r.total - r.target * 1000; return `<li><button type="button" data-act="pr-hrun" data-id="${esc(r.id)}"><span class="pr-hn">Run ${runs.length - k}</span><span class="pr-hd">${esc(dd.toLocaleDateString(undefined, {month: "short", day: "numeric"}))}, ${esc(dd.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}))}</span><span class="pr-hk">${r.sec ? `Slides ${r.sec[0] + 1}–${r.sec[1] + 1}` : "Whole talk"}${r.audio ? " · recorded" : ""}${r.qa ? " · Q&amp;A" : ""}${r.coach ? " · coached" : ""}</span><b class="t-${tone(r.total, r.target * 1000)}">${fmt(r.total)}</b><span class="pr-hdiff">${Math.abs(diff) < 5000 ? "on time" : (diff > 0 ? "+" : "−") + fmt(Math.abs(diff))}</span></button><button type="button" class="pr-x" data-act="pr-hdel" data-id="${esc(r.id)}" aria-label="Delete run ${runs.length - k}">×</button></li>`; }).join("")}</ol></section>`;
   }
@@ -138266,6 +138416,99 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     p.runs = p.runs.filter(x => x !== r); if (r.audio) del("audio:" + r.id); save();
     const el = document.getElementById("prStage");
     if (p.runs.length) historyOpen(p.id, el); else stageClose();
+  }
+
+  /* ---------- Rehearse from the task: the doorway, the booked sessions ---------- */
+  const TALK_RX = /\b(present(?:ation|ing)?s?|talks?|speech(?:es)?|pitch(?:es)?|slide ?decks?|slides|defen[cs]e|seminar|oral|viva|keynote|pecha ?kucha)\b/i;
+  const NOT_TALK = /\b(read(?:ing)?|watch|attend|notes on|feedback on|peer review|review of|quiz|exam|test|midterm)\b/i;
+  // the presentation practiced for a task (the newest, when there are several)
+  const presOf = t => t ? LIST.filter(p => p.taskId === t.id).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0] || null : null;
+  // a booked rehearsal session (a Study task with rehFor) belongs to its talk
+  const talkOf = t => t && t.rehFor && state.tasks[t.rehFor] ? state.tasks[t.rehFor] : t;
+  function isTalk(t){
+    if (!t || t.prepFor || t.breakdownOf || (typeof MILESTONE === "function" && MILESTONE(t.type))) return false;
+    if (t.rehFor) return !!state.tasks[t.rehFor];
+    if (presOf(t)) return true;
+    const s = String(t.title || "");
+    return t.type !== "Reading" && TALK_RX.test(s) && !NOT_TALK.test(s);
+  }
+  const fullOf = p => (p ? p.runs || [] : []).filter(r => !r.sec && !r.early);
+  const MIC_IC = svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', 16);
+  // the button's tooltip: where the talk stands
+  function talkWhere(t){
+    const k = talkOf(t), p = presOf(k), runs = fullOf(p), lim = p && p.limit ? p.limit : talkLimit(`${k.title} ${k.notes || ""}`);
+    if (!p) return `Practice ${k.title} on your slides, timed${lim ? `, ${lim.txt}` : ""}`;
+    return runs.length ? `${runs.length} run${runs.length === 1 ? "" : "s"}, last ${fmt(runs[0].total)} of ${lim ? lim.txt : fmt(p.target * 1000)}` : "Not rehearsed yet";
+  }
+  // Today's Plan row (and Do This Next): the one primary button of a talk and of its booked sessions
+  function rowBtn(t){
+    if (!t || t.status === "done" || !isTalk(t) || (typeof inPreview === "function" && inPreview())) return "";
+    return `<button type="button" class="btn small primary pr-reh-go" data-act="pr-rehearse" data-id="${esc(t.id)}" title="${esc(talkWhere(t))}" aria-label="Rehearse ${esc(talkOf(t).title)}">${MIC_IC}<span>Rehearse</span></button>`;
+  }
+  // the top of the task's sheet
+  function sheetBtn(t){
+    if (!t || !isTalk(t) || (typeof inPreview === "function" && inPreview())) return "";
+    const done = t.status === "done", p = presOf(talkOf(t));
+    if (done && !p) return "";
+    return `<button type="button" class="btn ${done ? "" : "primary "}pr-reh-go" data-act="pr-rehearse" data-id="${esc(t.id)}" title="${esc(talkWhere(t))}">${MIC_IC}<span>${done ? "See Your Rehearsals" : "Rehearse"}</span></button>`;
+  }
+  // a row in the task's sheet: how rehearsing is going, and the booked sessions
+  function sheetRow(t){
+    if (!t || t.rehFor || !isTalk(t)) return null;
+    const p = presOf(t), runs = fullOf(p), lim = p && p.limit ? p.limit : talkLimit(`${t.title} ${t.notes || ""}`);
+    const ss = tasksArr().filter(x => x.rehFor === t.id).sort((a, b) => String(a.due).localeCompare(String(b.due))), left = ss.filter(x => x.status !== "done");
+    const a = !p ? "Not set up yet" : runs.length ? `Rehearsed ${runs.length} time${runs.length === 1 ? "" : "s"}, last ${fmt(runs[0].total)}` : "Slides added, not rehearsed yet";
+    const b = [lim ? `Time limit ${lim.txt}` : "", left.length ? `next rehearsal ${dayWord(left[0].due)}` : ss.length ? `${ss.length} rehearsal${ss.length === 1 ? "" : "s"} done` : ""].filter(Boolean).join(" · ");
+    return [IC.present.replace(/width="22" height="22"/, 'width="18" height="18"'), esc(a), "Rehearse" + (b ? " · " + esc(b) : "")];
+  }
+  const dayWord = d => { const n = dayDiff(todayISO(), d); return n === 0 ? "today" : n === 1 ? "tomorrow" : n < 0 ? "overdue" : parse(d).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}); };
+  // Rehearse: the stage when the talk has a presentation, else the setup with what the task knows
+  function rehearse(id){
+    const t0 = state.tasks[id]; if (!t0) return;
+    const t = talkOf(t0), p = presOf(t);
+    if (dlg.open) dlg.close();
+    if (p) { if (t0.status === "done" && fullOf(p).length) { reviewOpen(p.id); return; } stageOpen(p.id, {task: t0.id}); return; }
+    if (!LOADED) { toast("Your presentations are still loading. Try again in a moment."); return; }
+    newSheet(t.courseId || "", {taskId: t.id, limit: talkLimit(`${t.title} ${t.notes || ""}`), fromTask: true});
+    // slides attached to the task come in by themselves
+    const f = (typeof filesOfTask === "function" ? filesOfTask(t.id) : []).find(x => x && x.kind === "file" && x.revs && x.revs.length && kindOfName(fileNameOf(x)));
+    if (f && ADD) fromCourseFile(f);
+  }
+  /* Booking: two rehearsal sessions before the due date, when the student says so (one undoable batch) */
+  function bookInfo(p){
+    const t = p && p.taskId && state.tasks[p.taskId];
+    if (!t || t.status === "done" || !t.due || p.bookNo || tasksArr().some(x => x.rehFor === t.id)) return null;
+    const days = bookDays(todayISO(), t.due); return days.length ? {t, days} : null;
+  }
+  const dayShort = d => { const n = dayDiff(todayISO(), d); return n === 0 ? "today" : n === 1 ? "tomorrow" : parse(d).toLocaleDateString(undefined, {weekday: "short"}); };
+  const andList = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  function bookHtml(p, where){
+    const B = bookInfo(p); if (!B) return "";
+    const n = B.days.length;
+    return `<div class="pr-book${where === "review" ? " pr-book-rv" : ""}" role="group" aria-label="Book rehearsals"><span><b>Book ${n === 1 ? "a Rehearsal" : `${n} Rehearsals`}</b><em>${esc(`${andList(B.days.map(dayShort)).replace(/^./, c => c.toUpperCase())}, before it's due ${dayShort(B.t.due) === "tomorrow" ? "tomorrow" : fmtShort(B.t.due)}. They go in Today's Plan.`)}</em></span><button type="button" class="btn small" data-act="pr-book" data-id="${esc(p.id)}">Book ${n === 1 ? "It" : "Them"}</button><button type="button" class="link-btn" data-act="pr-book-no" data-id="${esc(p.id)}">Not Now</button></div>`;
+  }
+  function book(pid){
+    const p = byId(pid), B = bookInfo(p); if (!B) return;
+    const min = clamp(Math.ceil((p.target || 300) * 3 / 60 / 5) * 5, 15, 60);
+    let order = nextOrder("todo");
+    const kids = B.days.map((d, i) => { const k = newTask({title: `Rehearse ${B.t.title}`.slice(0, 190), type: "Study", courseId: B.t.courseId || "", start: d, due: d, hours: Math.round(min / 60 * 100) / 100, priority: B.t.priority || "med", status: "todo", rehFor: B.t.id, notes: "Booked by Rehearse", order}); order += 10; return {kind: "task", id: k.id, after: k}; });
+    applyChanges(kids, `Booked ${kids.length === 1 ? "a rehearsal" : kids.length + " rehearsals"} for ${B.t.title}: ${andList(B.days.map(dayShort))}`);
+    if (STG && !STG.started) paintReady(); else if (RV) reviewDraw();
+  }
+  // the offer follows the tasks: booked (or undone) from anywhere, the Ready card or the results show it or not
+  hook("render", () => {
+    try {
+      if (STG && !STG.started && !STG.follow) { const has = !!STG.el.querySelector("#prReady .pr-book"); if (has !== (!STG.sec && !!bookInfo(STG.p))) paintReady(); }
+      else if (RV && RV.el && RV.p) { const has = !!RV.el.querySelector(".pr-book"); if (has !== (!(RV.run && RV.run.early) && !!bookInfo(RV.p))) reviewDraw(); }
+    } catch (e) {}
+  });
+  // a counted run ticks off the rehearsal it was for (the one opened, else the earliest due by today)
+  function tickSession(p, from){
+    const t = p.taskId && state.tasks[p.taskId]; if (!t) return;
+    const today = todayISO(), f = from && state.tasks[from];
+    const s = f && f.rehFor === t.id && f.status !== "done" ? f : tasksArr().filter(x => x.rehFor === t.id && x.status !== "done" && x.due && x.due <= today).sort((a, b) => a.due.localeCompare(b.due))[0];
+    if (!s) return;
+    applyChanges([{kind: "task", id: s.id, after: Object.assign(clone(s), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")})}], `Rehearsal done: ${t.title}`);
   }
 
   /* ---------- deleting ---------- */
@@ -138285,6 +138528,11 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     switch (act) {
       case "pr-view": if (dlg.open) dlg.close(); ui.tab = "flashcards"; ui.deckId = null; ui.fc = null; ui.qzOpen = null; if (typeof rvSet === "function") rvSet("present"); render(); window.scrollTo(0, 0); return true;
       case "pr-new": newSheet(d.course || ""); return true;
+      case "pr-rehearse": rehearse(id); return true;
+      case "pr-book": book(id); return true;
+      case "pr-book-no": { const p = byId(id); if (p) { p.bookNo = true; save(); if (STG && !STG.started) paintReady(); else if (RV) reviewDraw(); } return true; }
+      case "pr-rubric": { const R = RV; if (!R || !R.p.taskId || !window.SBRUBRIC) return true; const tid = R.p.taskId, text = saidOf(R.run); stageClose(); SBRUBRIC.open(tid, {draft: text, src: "Your recorded talk."}); return true; }
+      case "pr-again-rec": { const R = RV; if (!R) return true; const pid = R.p.id; reviewStop(); stageOpen(pid).then(() => { const S = STG; if (!S || S.p.id !== pid || !locked() || !(presLeft() > 0)) return; const box = S.el.querySelector("#prRecOn"); if (box && !box.disabled) { S.rec = true; S.trial = true; paintReady(); } }); return true; }
       case "pr-gslides": fromGoogle(); return true;
       case "pr-convert": convertViaGoogle(); return true;
       case "pr-create": create(); return true;
@@ -138296,7 +138544,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       case "pr-hdel": delRun(id); return true;
       case "pr-tgt": {
         const delta = Number(d.d) || 0;
-        if (ADD && dlg.open && dlg.querySelector(".pr-sheet")) { const n = ADD.deck ? ADD.deck.n : 5; ADD.target = clamp((ADD.target || n * 60) + delta, 30, 7200); drawNew(); return true; }
+        if (ADD && dlg.open && dlg.querySelector(".pr-sheet")) { const n = ADD.deck ? ADD.deck.n : 5; ADD.target = clamp((ADD.target || n * 60) + delta, 30, 7200); ADD.tgtSet = true; drawNew(); return true; }
         if (inPlan()) { setTarget(STG.p, STG.d, STG.p.target + delta); save(); refreshPlan(); }
         return true;
       }
@@ -138374,12 +138622,12 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (STG && STG.d) drawCur(); else if (RV) detailDraw(); }, 150); });
 
   if (window.SBPRO && SBPRO.addFeature) {
-    SBPRO.addFeature({id: "present", name: "Record Me and Practice Extras", free: "Timing, Plans, Groups, Q&A; the extras for 1 run-through a term", pro: "Recording, Stats, Coach, Phone Remote", where: "Review, Presentations", icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>'});
+    SBPRO.addFeature({id: "present", name: "Rehearse", free: "Timing, Plans, Groups, Q&A; the extras for 1 run-through a term", pro: "Recording, Stats, Coach, Phone Remote", where: "On a presentation task: Rehearse (and Review, Presentations)", icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>'});
   }
-  window.SBPRESENT = {listHtml, open: stageOpen, add: newSheet, list: () => LIST.slice(), loaded: () => LOADED, todayHtml: () => fire("pr-today").filter(Boolean).join(""), taskHtml: t => fire("pr-task", t).filter(Boolean).join(""),
+  window.SBPRESENT = {listHtml, open: stageOpen, add: newSheet, list: () => LIST.slice(), loaded: () => LOADED, todayHtml: () => fire("pr-today").filter(Boolean).join(""), taskHtml: t => fire("pr-task", t).filter(Boolean).join(""), isTalk, rowBtn, sheetBtn, sheetRow, rehearse, presOf, talkLimit,
     // for 99-present-groups.js
     px: {byId, all: () => LIST, save, refreshPlan: () => { if (STG) refreshPlan(); }, get, put, del, fmt, IC, tone, baseSecs, spOf, grp, splitEvenly, openDeck, createFrom, stageOpen, reviewOpen, historyOpen, newSheet, follow, liveHost, stage: () => STG, review: () => RV, refreshReady: () => { if (STG && !STG.started) { plan(STG); paintReady(); paint(); } }, rerenderList: () => { if (ui.tab === "flashcards" && ui.rvView === "present") render(); }, kindOfName, titleOf, textsOf, deckFor},
-    _: {notesCheck, fillers, baseSecs, setSlideSecs}};
+    _: {notesCheck, fillers, baseSecs, setSlideSecs, talkLimit, bookDays, bookInfo}};
 })();
 /* ===== module: 99-present-groups.js ===== */
 /* Presentation practice with a study group or a group project (99-present.js does the practicing).
@@ -138810,18 +139058,20 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   const dueOf = p => { const t = p.taskId && state.tasks[p.taskId]; return t && t.status !== "done" ? t.due : p.due || ""; };
   hook("pr-today", () => {
     const today = todayISO(), soon = addDays(today, 7);
-    const rows = X.all().map(p => ({p, due: dueOf(p)})).filter(x => x.due && x.due >= today && x.due <= soon).filter(x => { const last = (x.p.runs || [])[0]; return !last || Date.now() - last.at > 36 * 3600000 || x.due <= addDays(today, 1); }).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3);
+    // a talk with a booked rehearsal still to do has its own Rehearse row in the plan (99-present.js)
+    const booked = p => p.taskId && tasksArr().some(x => x.rehFor === p.taskId && x.status !== "done");
+    const rows = X.all().map(p => ({p, due: dueOf(p)})).filter(x => x.due && x.due >= today && x.due <= soon && !booked(x.p)).filter(x => { const last = (x.p.runs || [])[0]; return !last || Date.now() - last.at > 36 * 3600000 || x.due <= addDays(today, 1); }).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3);
     return rows.map(({p, due}) => { const runs = (p.runs || []).filter(r => !r.sec), best = runs.length ? Math.min(...runs.map(r => r.total)) : null;
-      return `<div class="pp-today-row prg-today"><span class="pp-today-t">${X.IC.present}<span>Practice <b>${esc(p.name)}</b>, due ${esc(due === today ? "today" : due === addDays(today, 1) ? "tomorrow" : fmtShort(due))}${best != null ? ` · best ${X.fmt(best)} of ${X.fmt(p.target * 1000)}` : " · not practiced yet"}</span></span><span class="pp-today-a"><button type="button" class="btn small primary" data-act="pr-practice" data-id="${esc(p.id)}">Practice</button></span></div>`; }).join("");
+      return `<div class="pp-today-row prg-today"><span class="pp-today-t">${X.IC.present}<span>Rehearse <b>${esc(p.name)}</b>, due ${esc(due === today ? "today" : due === addDays(today, 1) ? "tomorrow" : fmtShort(due))}${best != null ? ` · best ${X.fmt(best)} of ${X.fmt(p.target * 1000)}` : " · not rehearsed yet"}</span></span><span class="pp-today-a"><button type="button" class="btn small primary" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse</button></span></div>`; }).join("");
   });
   const PRES_RX = /present|talk|speech|pitch|slides|defen[cs]e|seminar|poster/i;
   hook("pr-task", t => {
     if (!t || !t.id) return "";
     const p = X.all().find(x => x.taskId === t.id);
     if (p) { const runs = (p.runs || []).filter(r => !r.sec), best = runs.length ? Math.min(...runs.map(r => r.total)) : null;
-      return `<div class="pp-form prg-task"><div><b>Presentation Practice</b><span class="mini"> ${esc(p.name)} · ${best != null ? `best ${X.fmt(best)} of ${X.fmt(p.target * 1000)}` : "not practiced yet"}${p.share ? ` · shared with ${esc(p.share.gname || "your group")}` : ""}</span></div><button type="button" class="btn small primary" data-act="pr-practice" data-id="${esc(p.id)}">Practice</button></div>`; }
+      return `<div class="pp-form prg-task"><div><b>Rehearse</b><span class="mini"> ${esc(p.name)} · ${best != null ? `best ${X.fmt(best)} of ${X.fmt(p.target * 1000)}` : "not practiced yet"}${p.share ? ` · shared with ${esc(p.share.gname || "your group")}` : ""}</span></div><button type="button" class="btn small primary" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse</button></div>`; }
     if (t.status === "done" || !PRES_RX.test(t.title || "")) return "";
-    return `<div class="pp-form prg-task"><div><b>Presentation Practice</b><span class="mini"> Add your slides to time yourself, slide by slide, before it's due.</span></div><button type="button" class="btn small" data-act="prg-task-new" data-id="${esc(t.id)}">Practice It</button></div>`;
+    return `<div class="pp-form prg-task"><div><b>Rehearse</b><span class="mini"> Add your slides to time yourself, slide by slide, before it's due.</span></div><button type="button" class="btn small" data-act="pr-rehearse" data-id="${esc(t.id)}">Rehearse It</button></div>`;
   });
 
   /* ---------- actions; refreshing while it matters ---------- */
