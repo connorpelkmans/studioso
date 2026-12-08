@@ -3071,7 +3071,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   let R = null;
   const fileOf = () => R && state.files[R.fid];
   const hlOf = f => (Array.isArray(f && f.hl) ? f.hl : []).filter(h => h && h.id && Array.isArray(h.r));
-  const READ_WHY = "Reading, highlighting and notes from your highlights are free. Studyboard Pro adds Ask, Study, cards from your highlights, comments, Read Aloud, Edit PDF and PDF Tools.";
+  const READ_WHY = "Reading and highlighting are free, and so are notes from your highlights. Studyboard Pro adds Ask, Study, cards from your highlights, comments, Read Aloud, Edit PDF and PDF Tools.";
   // what a free plan can't do in the reader: make highlights, comments, notes or cards (proWhy opens the Pro sheet instead)
   // Free plan: reading, highlighting (colours, underline, strike-through), notes from highlights, the Highlights list and Copy are free.
   // These stay Pro: comments, cards from highlights, Add to Paper (Writing Studio), and Ask, Study, Read Aloud, Edit PDF and PDF Tools
@@ -3120,7 +3120,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
           <button type="button" class="icon-btn" data-act="pdr-go" data-id="1" aria-label="Next page">${ico('<path d="M9 6l6 6-6 6"/>')}</button></span>
         <span class="pdr-zoom" role="group" aria-label="Zoom"><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="-1" aria-label="Zoom out" title="Zoom Out (-)">${ico('<path d="M5 12h14"/>')}</button><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="1" aria-label="Zoom in" title="Zoom In (+)">${ico('<path d="M12 5v14M5 12h14"/>')}</button><button type="button" class="btn small pdr-fit" data-act="pdr-fit" id="pdrFit" aria-pressed="${R.fitMode === "page"}" title="Fit the whole page on screen">Fit<span class="pdr-fit-p"> Page</span></button></span>
         <span class="spacer"></span>
-        ${PDE ? `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/>')}Read</button>${PDE.readerBtn(lite, freeNote)}</span>` : ""}
+        ${PDE ? `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/>')}Read</button>${!free || edit ? PDE.readerBtn(lite, freeNote) : ""}</span>` : ""}
         <span class="spacer"></span>
         ${PDE && PDE.readerAi ? PDE.readerAi(free) : ""}<span class="pdr-out">${hlTop ? hlBtn : ""}${PDE && PDE.dlBtns ? PDE.dlBtns(lite, f) : `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>`}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>
       </div>
@@ -3872,7 +3872,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return ts.length ? ts[0].id : "";
   }
   // progress: pages you've moved past (the last page counts once it's reached), unless the checklist sets it or you set it higher
-  function taskSeen(){ if (!R || !R.task || !R.doc) return; clearTimeout(R.taskT); R.taskT = setTimeout(taskSave, 1200); if (R.cur >= R.doc.numPages) doneBar(); }
+  // the Finished? bar comes up once the last page has stayed in view a moment (not on opening a one-page sheet to fill in)
+  function taskSeen(){ if (!R || !R.task || !R.doc) return; clearTimeout(R.taskT); R.taskT = setTimeout(() => { taskSave(); const t = R && state.tasks[R.task]; if (R && R.cur >= R.doc.numPages && (R.doc.numPages > 1 || (t && /read/i.test(t.type || "")))) doneBar(); }, 1200); }
   function taskSave(){
     if (!R || !R.task || !R.doc) return;
     clearTimeout(R.taskT);
@@ -4004,6 +4005,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-done-t .mini{color:var(--muted)}
 .pdr-done-x{width:32px;height:32px}
 @media (max-width:760px){ .pdr-done{bottom:10px;width:calc(100% - 20px);padding:8px 10px} .pdr-done-t{flex:1 1 100%} }
+.pdr-main:has(.pde-on) .pdr-done{display:none}
 .pdr-sheet{height:100%}
 .pdr-bar{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;padding:6px 16px 10px;border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain}
 .pdr-bar > *{flex:none}
