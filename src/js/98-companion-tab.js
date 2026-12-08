@@ -2942,7 +2942,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (!msgs.length && !busy) {
       const me = info() || {};
       return `<div class="cpt-empty"><p><b>${esc(me.name ? "Hi, I'm " + me.name + "!" : "Hi!")}</b> I'm your AI study companion. Ask about your deadlines, courses, notes or anything you're studying.</p>
-        ${window.SBSOLVE && !inPreview() ? `<button type="button" class="btn cpt-solve" data-act="solve-open"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Solve a Problem From a Photo${SBSOLVE.tag() ? ` <span class="mini">${esc(SBSOLVE.tag())}</span>` : ""}</button>` : ""}
+        ${window.SBSOLVE && !inPreview() ? `<button type="button" class="btn cpt-solve" data-act="solve-open"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Stuck? Solve a Question From a Photo${SBSOLVE.tag() ? ` <span class="mini">${esc(SBSOLVE.tag())}</span>` : ""}</button>` : ""}
         ${aiOk() ? `<div class="cpt-chips">${starters().map(s => `<button type="button" class="chip" data-act="cpt-ask" data-q="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}</div>`;
     }
     return msgs.map(msgHtml).join("") + (busy ? `<div class="cpt-q">${esc(busy.q)}</div><div class="cpt-a cpt-wait"><p><span class="ai-spin" aria-hidden="true"></span> <span id="cptStatus">${esc(T.status || "Thinking…")}</span></p></div>` : "")

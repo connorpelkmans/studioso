@@ -27,9 +27,9 @@ const txt = (page, q) => page.evaluate(q => { const e = document.querySelector(q
       const {ctx, page} = await F.mk(browser, 390, 844, {free: true, ai: true});
       // its front doors: the companion's chat and search
       await page.evaluate(() => SBCOMPTAB.open()); await page.waitForTimeout(400);
-      ok(/Solve a Problem From a Photo/.test(await txt(page, ".cpt-solve")) && /2 free/.test(await txt(page, ".cpt-solve")), "the companion's chat offers Solve a Problem From a Photo, with what's free: " + await txt(page, ".cpt-solve"));
+      ok(/Stuck\? Solve a Question From a Photo/.test(await txt(page, ".cpt-solve")) && /2 free/.test(await txt(page, ".cpt-solve")), "the companion's chat offers Stuck? Solve a Question From a Photo, with what's free: " + await txt(page, ".cpt-solve"));
       await page.click(".cpt-solve"); await page.waitForSelector(".slv-sheet");
-      ok(/Solve a Problem/.test(await txt(page, ".slv-sheet")) && /Any subject/.test(await txt(page, ".slv-sheet")) && /2 free solved problems left\. More on \w{3}, \w{3} \d{1,2}\./.test(await txt(page, ".slv-free")), "the sheet takes a photo or a typed question, in any subject, and says what's free");
+      ok(/Stuck\?/.test(await txt(page, ".slv-sheet")) && /Any subject/.test(await txt(page, ".slv-sheet")) && /2 free solved problems left\. More on \w{3}, \w{3} \d{1,2}\./.test(await txt(page, ".slv-free")), "the sheet takes a photo or a typed question, in any subject, and says what's free");
       await page.click("#slvGo"); ok(/Add a photo of the question, or type it/.test(await txt(page, "#slvStatus")), "with nothing given it asks for a photo or the question");
       // a typed biology question
       ctx.aiReply = BIO;
@@ -84,7 +84,7 @@ const txt = (page, q) => page.evaluate(q => { const e = document.querySelector(q
       await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); });
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === 0, "both used");
       await F.act(page, "solve-open"); await page.waitForSelector("dialog[open] .plan-sheet");
-      ok(/You've used your 2 free solved problems every two weeks/.test(await txt(page, ".plan-sheet")) && /Solve a Problem: photograph or type any homework question/.test(await txt(page, ".plan-sheet")), "out of free ones: the Pro sheet says so and when the next comes");
+      ok(/You've used your 2 free solved problems every two weeks/.test(await txt(page, ".plan-sheet")) && /Stuck\? Photograph or type any homework question/.test(await txt(page, ".plan-sheet")), "out of free ones: the Pro sheet says so and when the next comes");
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }

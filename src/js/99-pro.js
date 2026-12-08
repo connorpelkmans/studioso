@@ -453,7 +453,7 @@ var SBPRO = null;
     smartremind: "Tight on Time: Today's Plan and a nudge say so when a task needs more time than you have free, with Plan Time.",
     "cards-link": "Turn a YouTube video or web page into flashcards and a summary note.",
     examsheet: "Every formula, definition and diagram for an exam on one printable sheet.",
-    present: "Record your practice talks, see your stats, get coaching, and use your phone as a remote. Timing, plans and group practice stay free."
+    present: "Rehearse a talk from its task: record each run, see your pace, filler words and the change since last time, get coaching, check it against the rubric, and use your phone as the remote. Timing, plans and group practice stay free."
   };
   // The few that matter most stay in the Free and Pro table; the rest are under Show All
   const TOP = ["sbai", "forecast", "calsync", "reader", "lecture", "writing", "cmap", "autopilot", "rubric", "insights"];

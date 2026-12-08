@@ -427,18 +427,20 @@
   const dueOf = p => { const t = p.taskId && state.tasks[p.taskId]; return t && t.status !== "done" ? t.due : p.due || ""; };
   hook("pr-today", () => {
     const today = todayISO(), soon = addDays(today, 7);
-    const rows = X.all().map(p => ({p, due: dueOf(p)})).filter(x => x.due && x.due >= today && x.due <= soon).filter(x => { const last = (x.p.runs || [])[0]; return !last || Date.now() - last.at > 36 * 3600000 || x.due <= addDays(today, 1); }).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3);
+    // a talk with a booked rehearsal still to do has its own Rehearse row in the plan (99-present.js)
+    const booked = p => p.taskId && tasksArr().some(x => x.rehFor === p.taskId && x.status !== "done");
+    const rows = X.all().map(p => ({p, due: dueOf(p)})).filter(x => x.due && x.due >= today && x.due <= soon && !booked(x.p)).filter(x => { const last = (x.p.runs || [])[0]; return !last || Date.now() - last.at > 36 * 3600000 || x.due <= addDays(today, 1); }).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3);
     return rows.map(({p, due}) => { const runs = (p.runs || []).filter(r => !r.sec), best = runs.length ? Math.min(...runs.map(r => r.total)) : null;
-      return `<div class="pp-today-row prg-today"><span class="pp-today-t">${X.IC.present}<span>Practice <b>${esc(p.name)}</b>, due ${esc(due === today ? "today" : due === addDays(today, 1) ? "tomorrow" : fmtShort(due))}${best != null ? ` · best ${X.fmt(best)} of ${X.fmt(p.target * 1000)}` : " · not practiced yet"}</span></span><span class="pp-today-a"><button type="button" class="btn small primary" data-act="pr-practice" data-id="${esc(p.id)}">Practice</button></span></div>`; }).join("");
+      return `<div class="pp-today-row prg-today"><span class="pp-today-t">${X.IC.present}<span>Rehearse <b>${esc(p.name)}</b>, due ${esc(due === today ? "today" : due === addDays(today, 1) ? "tomorrow" : fmtShort(due))}${best != null ? ` · best ${X.fmt(best)} of ${X.fmt(p.target * 1000)}` : " · not rehearsed yet"}</span></span><span class="pp-today-a"><button type="button" class="btn small primary" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse</button></span></div>`; }).join("");
   });
   const PRES_RX = /present|talk|speech|pitch|slides|defen[cs]e|seminar|poster/i;
   hook("pr-task", t => {
     if (!t || !t.id) return "";
     const p = X.all().find(x => x.taskId === t.id);
     if (p) { const runs = (p.runs || []).filter(r => !r.sec), best = runs.length ? Math.min(...runs.map(r => r.total)) : null;
-      return `<div class="pp-form prg-task"><div><b>Presentation Practice</b><span class="mini"> ${esc(p.name)} · ${best != null ? `best ${X.fmt(best)} of ${X.fmt(p.target * 1000)}` : "not practiced yet"}${p.share ? ` · shared with ${esc(p.share.gname || "your group")}` : ""}</span></div><button type="button" class="btn small primary" data-act="pr-practice" data-id="${esc(p.id)}">Practice</button></div>`; }
+      return `<div class="pp-form prg-task"><div><b>Rehearse</b><span class="mini"> ${esc(p.name)} · ${best != null ? `best ${X.fmt(best)} of ${X.fmt(p.target * 1000)}` : "not practiced yet"}${p.share ? ` · shared with ${esc(p.share.gname || "your group")}` : ""}</span></div><button type="button" class="btn small primary" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse</button></div>`; }
     if (t.status === "done" || !PRES_RX.test(t.title || "")) return "";
-    return `<div class="pp-form prg-task"><div><b>Presentation Practice</b><span class="mini"> Add your slides to time yourself, slide by slide, before it's due.</span></div><button type="button" class="btn small" data-act="prg-task-new" data-id="${esc(t.id)}">Practice It</button></div>`;
+    return `<div class="pp-form prg-task"><div><b>Rehearse</b><span class="mini"> Add your slides to time yourself, slide by slide, before it's due.</span></div><button type="button" class="btn small" data-act="pr-rehearse" data-id="${esc(t.id)}">Rehearse It</button></div>`;
   });
 
   /* ---------- actions; refreshing while it matters ---------- */

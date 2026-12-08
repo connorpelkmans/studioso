@@ -89,7 +89,7 @@
   const PRO_ITEMS = [
     {id: "p_ai", name: "Studyboard AI Pro", t: "Ask Studyboard AI Pro", s: () => "Stuck on a problem from class? Ask it here. You get some every day of your free weeks.",
       here: tasteOn, done: () => !!get().p_ai, go: () => { if (dlg.open) dlg.close(); if (window.SBCOMPTAB && SBCOMPTAB.open) SBCOMPTAB.open(); }},
-    {id: "p_solve", name: "Solve a Problem", t: "Solve a homework problem from a photo", s: () => "Snap any question and get it worked step by step, with the reason for each step.",
+    {id: "p_solve", name: "Stuck?", t: "Solve a homework problem from a photo", s: () => "Snap any question and get it worked step by step, with the reason for each step.",
       here: () => aiHere() && !!window.SBSOLVE, done: () => !!get().p_solve, go: () => { if (dlg.open) dlg.close(); SBSOLVE.open({}); }},
     {id: "p_lec", full: true, name: "Capture This Class", t: "Capture a class", s: () => "Record your next class, or add photos or slides. You get a summary, study notes and cards for your next exam.",
       here: () => coursesArr().length > 0 && !!window.SBPRO && !!(navigator.mediaDevices || window.File), done: () => !!get().p_lec, go: () => { if (dlg.open) dlg.close(); fire("act", "lec-open", document.body, ""); }},

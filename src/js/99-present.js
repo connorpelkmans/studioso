@@ -14,7 +14,14 @@
      and read, with words a minute and filler words (Pro), a check of your speaker notes against what you said, and an AI coach
      summary (Pro). A phone can be the remote (Pro): it shows the clock, your notes and the next slide, linked through an encrypted
      live channel whose key only the QR code carries.
-   Everything (the slides, the runs, the recordings) stays on this device, in IndexedDB. */
+   Everything (the slides, the runs, the recordings) stays on this device, in IndexedDB.
+   Rehearse (the feature's one name): its doorway is the talk itself. A presentation task (named like one, or one a presentation
+   is linked to) has Rehearse as the primary button on its sheet and its row in Today's Plan. The first time, it opens the setup
+   with the task, course, attached slides and the time limit from the task's notes ("5 to 7 minutes") filled in (asked for when
+   the notes don't say); after that it opens the practice stage. Two rehearsal sessions can be booked before the due date (one
+   undoable batch, when the student says so), and a counted run ticks off the one due. Results lead with the time against the
+   limit and the change since the last run of the same talk; a recorded transcript can be checked against the task's rubric
+   (SBRUBRIC.open with the transcript as the draft). A run shorter than a quarter of its target isn't counted (no credits). */
 (() => {
   const DB = "studyboard-present", STORE = "k";
   let dbp = null;
@@ -49,6 +56,34 @@
   // tapping a locked result: with the free run-through still left, how to use it (no Pro sheet); once it's used, the Pro sheet
   const extrasLocked = why => { if (presLeft() > 0) toast("Turn on Record Me before your next run-through to see your pace, filler words and coach feedback. Your free run-through with extras this term is waiting."); else presGone(why); };
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+  /*REHEARSE-START*/
+  // The time limit a task's notes give a talk: "5 to 7 minutes", "a 10-minute presentation", "no more than 8 min", "90 seconds".
+  // {lo, hi, target, txt} in seconds (lo 0 when only a most is given), or null. The target is the middle of a range, the length
+  // given, or a little under a most.
+  const NUMW = {one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, "forty-five": 45, sixty: 60};
+  function talkLimit(text){
+    const s = " " + String(text || "").toLowerCase().replace(/[–—]/g, "-").replace(new RegExp(`\\b(${Object.keys(NUMW).join("|")})\\b`, "g"), w => String(NUMW[w])) + " ";
+    const U = "(minutes?|mins?|min\\.?|seconds?|secs?)\\b", secs = (v, u) => Math.round(Number(v) * (/^s/.test(u) ? 1 : 60));
+    const ok = x => x >= 20 && x <= 7200, mm = x => x % 60 ? `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}` : String(x / 60);
+    const unitTxt = (x, u) => /^s/.test(u) ? "seconds" : x === 60 ? "minute" : "minutes";
+    let m = s.match(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(?:-|to|and)\\s*(\\d+(?:\\.\\d+)?)[\\s-]*${U}`));
+    if (m) { const lo = secs(m[1], m[3]), hi = secs(m[2], m[3]); if (ok(lo) && ok(hi) && hi > lo) return {lo, hi, target: Math.round((lo + hi) / 2 / 15) * 15, txt: /^s/.test(m[3]) ? `${lo} to ${hi} seconds` : `${mm(lo)} to ${mm(hi)} minutes`}; }
+    m = s.match(new RegExp(`(no (?:more|longer) than|not (?:more|longer) than|max(?:imum)?(?: of)?|up to|under|at most|less than|within)?\\s*(\\d+(?:\\.\\d+)?)[\\s-]*${U}`));
+    if (m) { const v = secs(m[2], m[3]); if (!ok(v)) return null;
+      if (m[1]) return {lo: 0, hi: v, target: Math.max(15, Math.round(v * 0.9 / 15) * 15), txt: `up to ${/^s/.test(m[3]) ? v : mm(v)} ${unitTxt(v, m[3])}`};
+      return {lo: 0, hi: v, target: v, txt: `${/^s/.test(m[3]) ? v : mm(v)} ${unitTxt(v, m[3])}`, one: true}; }
+    return null;
+  }
+  // when to rehearse before a talk due on `due`, seen from `today`: two days (3 days before and the day before; closer in, the
+  // days that are left), never on or after the due day
+  function bookDays(today, due){
+    if (!due || due <= today) return [];
+    const last = addDays(due, -1); let first = addDays(due, -3);
+    if (first <= today) first = addDays(today, 1);
+    if (first >= last) first = today < last ? today : "";
+    return first ? [first, last] : [last];
+  }
+  /*REHEARSE-END*/
   const clickAct = act => { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = act; document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
   const SP_COLORS = ["#7A4FD6", "#E07A2E", "#1E9E74", "#2F6FE4", "#D9467A", "#B8860B"];
   const svg = (d, w) => `<svg viewBox="0 0 24 24" width="${w || 18}" height="${w || 18}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -384,7 +419,7 @@
       </button>
       <div class="rv-foot rv-foot-bar">
         <div class="rv-row"><span class="mini rv-sub">${meta}${runs.length ? ` · ${runs.length} run${runs.length === 1 ? "" : "s"}` : ""}</span>
-        <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="pr-del" data-id="${esc(p.id)}" aria-label="Delete ${nm}" title="Delete">${IC.trash}</button>${runs.length ? `<button class="icon-btn rv-ib" data-act="pr-hist" data-id="${esc(p.id)}" aria-label="History of ${nm}" title="History">${IC.history}</button>` : ""}<button class="btn small primary rv-go" data-act="pr-practice" data-id="${esc(p.id)}">Practice</button></div></div></div>
+        <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="pr-del" data-id="${esc(p.id)}" aria-label="Delete ${nm}" title="Delete">${IC.trash}</button>${runs.length ? `<button class="icon-btn rv-ib" data-act="pr-hist" data-id="${esc(p.id)}" aria-label="History of ${nm}" title="History">${IC.history}</button>` : ""}<button class="btn small primary rv-go" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse</button></div></div></div>
     </article>`;
   }
   // the card's strip: one piece per slide, as long as its target; coloured by how the last full run went on it
@@ -407,7 +442,7 @@
     const head = `<div class="view-head" data-pr-list><h2>Presentations</h2><button class="btn small sm-btn" data-act="pr-join-code" title="Join a friend's rehearsal with the code they sent">${IC.users}<span class="sm-lbl">Join With a Code</span></button></div>${typeof chipsHtml === "function" ? chipsHtml() : ""}`;
     if (!LOADED) return head;
     const extra = fire("pr-list-extra").filter(Boolean).join("");
-    if (!list.length) return head + extra + `<div class="empty${LIST.length ? "" : " sb-es"}" style="margin-top:14px">${LIST.length ? "" : emptyArt("present")}<strong>${LIST.length ? "No Presentations Match" : "No Presentations Yet"}</strong>${LIST.length ? "Try another course or search." : "Add your slides and set a target time. Studyboard times each slide as you practice, and can record you so you can listen back and read what you said."}${LIST.length ? "" : `<div class="row-actions" style="justify-content:center;margin-top:12px"><button class="btn primary" data-act="pr-new">Practice a Presentation</button></div>`}</div>`;
+    if (!list.length) return head + extra + `<div class="empty${LIST.length ? "" : " sb-es"}" style="margin-top:14px">${LIST.length ? "" : emptyArt("present")}<strong>${LIST.length ? "No Presentations Match" : "No Presentations Yet"}</strong>${LIST.length ? "Try another course or search." : "Add your slides and set a target time, or press Rehearse on a presentation task. Studyboard times each slide as you practice, and can record you so you can listen back and read what you said."}${LIST.length ? "" : `<div class="row-actions" style="justify-content:center;margin-top:12px"><button class="btn primary" data-act="pr-new">Rehearse a Presentation</button></div>`}</div>`;
     return head + extra + `<div class="rv-grid pr-grid" data-rv-kind="pres">${list.map(cardHtml).join("")}</div>`;
   }
 
@@ -417,7 +452,8 @@
   const driveOn = () => { const C = window.SBCLOUD; return !!(C && C.canPickFiles && C.canPickFiles()); };
   function newSheet(courseId, opts){
     opts = opts || {};
-    ADD = Object.assign({courseId: courseId || (ui.filter && ui.filter !== "all" ? ui.filter : ""), target: 0, taskId: opts.taskId || ""}, opts.link ? {link: opts.link, title: opts.link.title, target: (opts.link.plan && opts.link.plan.target) || 0} : {});
+    ADD = Object.assign({courseId: courseId || (ui.filter && ui.filter !== "all" ? ui.filter : ""), target: 0, taskId: opts.taskId || "", limit: opts.limit || null, fromTask: !!opts.fromTask}, opts.link ? {link: opts.link, title: opts.link.title, target: (opts.link.plan && opts.link.plan.target) || 0} : {});
+    if (ADD.limit && !ADD.target) ADD.target = ADD.limit.target;
     if (ADD.taskId && state.tasks[ADD.taskId]) { const t = state.tasks[ADD.taskId]; ADD.courseId = ADD.courseId || t.courseId || ""; if (!ADD.title) ADD.title = t.title; }
     drawNew();
   }
@@ -430,7 +466,7 @@
     const busy = A.busy ? `<p class="pr-busy"><span class="ai-spin" aria-hidden="true"></span>${esc(A.busy)}</p>` : "";
     const err = A.err ? `<p class="pr-err" role="alert">${esc(A.err)}</p>` : "";
     const tgt = A.target || (A.deck ? A.deck.n * 60 : 300);
-    openSheet(`<form class="sheet pr-sheet">${bandHead("Practice a Presentation", IC.present, "var(--accent)")}
+    openSheet(`<form class="sheet pr-sheet">${bandHead(A.fromTask && A.title ? `Rehearse ${A.title}` : "Rehearse a Presentation", IC.present, "var(--accent)")}
       <div class="sheet-body">
         <div class="pr-src" role="group" aria-label="Where your slides are">
           <label class="pr-srcb">${IC.upload}<b>Upload</b><span>PowerPoint or PDF</span><input type="file" id="prFile" accept=".pptx,.ppsx,.pptm,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" class="sr"></label>
@@ -444,7 +480,7 @@
         <label class="f">Course<select name="courseId" id="prCourse">${courseSelectHtml(A.courseId)}</select></label>
         ${taskOpts(A.taskId) ? `<label class="f">For a Task <span class="hint">reminds you to practice before it's due</span><select id="prTask"><option value="">None</option>${taskOpts(A.taskId)}</select></label>` : ""}
         ${A.link ? `<p class="mini pr-linknote">${IC.users} This is your copy of <b>${esc(A.link.title)}</b> from ${esc(A.link.gname || "your group")}. Its plan and speakers come from the group.</p>` : ""}
-        <div class="f"><span class="lh">Time Goal</span>${stepper(tgt, "pr-tgt", "prTgtV")}<span class="mini pr-tgt-hint">${A.deck ? `Each slide starts with ${fmt(tgt * 1000 / A.deck.n)}. You can give any slide more or less before you start.` : "Add your slides to see the time per slide"}</span></div>
+        <div class="f${A.fromTask && !A.limit && !A.tgtSet ? " pr-tgt-ask" : ""}"><span class="lh">${A.fromTask && !A.limit ? "How Long Is Your Talk?" : "Time Goal"}</span>${A.limit ? `<span class="mini pr-limit">Your task says ${esc(A.limit.txt)}${A.limit.lo ? `, so you're aiming for ${fmt(A.limit.target * 1000)}` : ""}.</span>` : A.fromTask && !A.tgtSet ? `<span class="mini pr-limit">Your task doesn't say. Set the time you have.</span>` : ""}${stepper(tgt, "pr-tgt", "prTgtV")}<span class="mini pr-tgt-hint">${A.deck ? `Each slide starts with ${fmt(tgt * 1000 / A.deck.n)}. You can give any slide more or less before you start.` : "Add your slides to see the time per slide"}</span></div>
         <p class="mini">Your slides open here in Studyboard, so it knows the moment you move to the next one: use the arrow keys, Space, a presentation clicker, your phone (Pro), or tap the slide. They stay on this device.</p>
       </div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="pr-create" ${A.deck && !A.busy ? "" : "disabled"}>Continue</button></div></form>`);
@@ -480,7 +516,7 @@
       if (!keep || !secs) { out.textContent = was; if (keep && t && t !== was) toast("Type the time like 9 or 9:30."); return; }
       if (slide) { if (inPlan()) { setSlideSecs(STG.p, STG.d, clamp(Number(out.dataset.i) || 0, 0, STG.d.n - 1), roundTo(secs, 1)); save(); refreshPlan(); } return; }
       if (k === "pr-sectgt") { if (inPlan() && STG.sec) { STG.secTgt = clamp(secs, 15, 7200); refreshPlan(); } return; }
-      if (ADD && dlg.open && dlg.querySelector(".pr-sheet")) { ADD.target = clamp(secs, 30, 7200); drawNew(); return; }
+      if (ADD && dlg.open && dlg.querySelector(".pr-sheet")) { ADD.target = clamp(secs, 30, 7200); ADD.tgtSet = true; drawNew(); return; }
       if (inPlan()) { setTarget(STG.p, STG.d, secs); save(); refreshPlan(); }
     };
     inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); apply(true); } else if (e.key === "Escape") { e.preventDefault(); apply(false); } });
@@ -595,7 +631,7 @@
     const p = {id: uid(), name: String(nm || A.title || "Presentation").trim().slice(0, 120) || "Presentation", title: A.first || "", courseId: co || "", kind: A.kind, source: A.source || "upload",
       gid: A.gid || "", cid: A.cid || "", fileId: A.fileId || "", slides: A.deck.n, target: A.target || A.deck.n * 60, split: "even", notesArr: A.kind === "pdf" && A.notesArr ? A.notesArr : null,
       rec: !locked(), notes: true, nudge: true, qa: false, runs: [], created: Date.now(), updated: Date.now(), taskId: A.taskId || ((dlg.querySelector("#prTask") || {}).value) || "",
-      pages: A.pages || null, pagesAuto: A.pages || null, steps: A.steps || null, vids: A.vids || {}};
+      pages: A.pages || null, pagesAuto: A.pages || null, steps: A.steps || null, vids: A.vids || {}, limit: A.limit || null};
     if (fitVideos(p, A.deck)) p.vfit = true;
     if (A.link) fire("pr-linked", p, A.link);
     try { await put("deck:" + p.id, A.bytes); } catch (e) { toast("There isn't room on this device for these slides.", null, null, {error: true}); return; }
@@ -776,7 +812,7 @@
     courseTint(el, p.courseId);
     el.innerHTML = `<p class="pr-wait"><span class="ai-spin" aria-hidden="true"></span>Opening your slides…</p>`;
     document.body.appendChild(el); document.body.classList.add("pr-on");
-    const S = STG = {p, el, d: null, i: 0, acc: 0, t0: 0, running: false, started: false, seg: [], open: null, tr: [], interim: "", rec: !!p.rec && !locked(), showNotes: p.notes !== false, nudge: p.nudge !== false, qaOn: !!p.qa, note: "", sec: (opts && opts.sec) || null, secTgt: (opts && opts.secTgt) || 0, planOpen: false, follow: (opts && opts.follow) || null, k: 0, vdone: {}, vskip: []};
+    const S = STG = {p, el, d: null, i: 0, acc: 0, t0: 0, running: false, started: false, seg: [], open: null, tr: [], interim: "", rec: !!p.rec && !locked(), showNotes: p.notes !== false, nudge: p.nudge !== false, qaOn: !!p.qa, note: "", fromTask: (opts && opts.task) || "", sec: (opts && opts.sec) || null, secTgt: (opts && opts.secTgt) || 0, planOpen: false, follow: (opts && opts.follow) || null, k: 0, vdone: {}, vskip: []};
     try { await Promise.all(fire("pr-open", p)); } catch (e) {}
     if (STG !== S) return;
     try { S.d = await deckFor(p); } catch (e) { if (STG !== S) return; el.innerHTML = `<div class="pr-wait"><p>${esc(String((e && e.message) || "Couldn't open these slides."))}</p><button type="button" class="btn" data-act="pr-close">Close</button></div>`; return; }
@@ -844,15 +880,15 @@
         <b class="pr-card-h">Ready When You Are</b>
         ${S.sec ? `<div class="pr-card-row"><span>Section: slides ${S.sec[0] + 1} to ${S.sec[1] + 1}</span>${stepper(S.secTgt, "pr-sectgt", "prSecT", "this section")}</div><button type="button" class="link-btn pr-card-link" data-act="pr-sec-off">Practice the Whole Talk Instead</button>`
           : `<div class="pr-card-row"><span>Time Goal</span>${stepper(p.target, "pr-tgt", "prTgtS")}</div>`}
-        <span class="pr-card-sub">${p.split === "custom" ? "Your own time for each slide" : `Each slide: ${fmt(p.target * 1000 / S.d.n)}`} · ${S.d.n} slides</span>
+        <span class="pr-card-sub">${p.split === "custom" ? "Your own time for each slide" : `Each slide: ${fmt(p.target * 1000 / S.d.n)}`} · ${S.d.n} slides${p.limit && !S.sec ? ` · limit ${esc(p.limit.txt)}` : ""}</span>
         <button type="button" class="btn small pr-plan-btn pr-hero" data-act="pr-plan" aria-expanded="${S.planOpen}">${S.planOpen ? "Hide the Plan" : "Plan: Slide Times, Speakers, Sections"}</button>
+        <div class="pr-card-pair"><button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote${lk && !S.trial && !(presLeft() > 0) ? " " + PRO_BADGE : ""}</button><button type="button" class="btn small pr-plan-btn" data-act="pr-friend">${IC.users} Rehearse With a Friend</button></div>
+        ${S.sec ? "" : bookHtml(p, "ready")}
         <label class="pr-tog"><span><b>Record Me${lk && !S.trial ? extrasTag() : ""}</b><em>Listen back, read what you said, and get feedback</em></span><input type="checkbox" id="prRecOn" ${S.rec ? "checked" : ""} ${canRec ? "" : "disabled"}></label>
         <label class="pr-tog"><span><b>Speaker Notes</b><em>${hasNotes ? "Below each slide, only for you" : "These slides have none"}</em></span><input type="checkbox" id="prNotesOn" ${S.showNotes && hasNotes ? "checked" : ""} ${hasNotes ? "" : "disabled"}></label>
         <label class="pr-tog"><span><b>Pace Nudges</b><em>A glow when a slide runs long, and a wrap-up warning</em></span><input type="checkbox" id="prNudgeOn" ${S.nudge ? "checked" : ""}></label>
         ${S.sec ? "" : `<label class="pr-tog"><span><b>Q&amp;A After the Last Slide</b><em>Your companion asks 3 questions an audience might</em></span><input type="checkbox" id="prQaOn" ${S.qaOn ? "checked" : ""}></label>`}
         ${fire("pr-ready-extra", p, S).filter(Boolean).join("")}
-        <button type="button" class="btn small pr-plan-btn" data-act="pr-friend">${IC.users} Rehearse With a Friend</button>
-        <button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote${lk && !S.trial ? extrasTag() : ""}</button>
         ${lk && S.trial ? `<p class="mini pr-card-note pr-trial-note" role="note">This run-through uses your free extras for this term: recording, the Phone Remote, pace and filler words, and coach feedback. It counts when you press play.</p>` : ""}
         ${p.source === "gslides" && p.gid ? `<button type="button" class="btn small" data-act="pr-gfresh">Get Latest From Google Slides</button>` : ""}
         ${p.source === "canva" && p.cid ? `<button type="button" class="btn small" data-act="pr-cfresh">Get Latest From Canva</button>` : ""}
@@ -1286,19 +1322,23 @@
     S.el.innerHTML = `<p class="pr-wait"><span class="ai-spin" aria-hidden="true"></span>Saving your run…</p>`;
     const blob = S.recOn ? await recStop(S) : null;
     const t = Array(S.d.n).fill(0); S.seg.forEach(g => { t[g.i] += g.b - g.a; });
-    // ended early (before its last slide, or the section's): the summary still shows, but it isn't kept or counted
-    const last = S.sec ? S.sec[1] : S.d.n - 1, early = !S.qa && !S.seg.some(g => g.i === last);
+    // ended early (before its last slide, or the section's): the summary still shows, but it isn't kept or counted. Nor is a run
+    // shorter than a quarter of its target (clicking through the slides): no credits for it, and a free run-through is given back
+    // (a whole talk only: a section is a part on purpose)
     const total = S.qa ? S.qaStart : S.acc, g = grp(S.p);
+    const last = S.sec ? S.sec[1] : S.d.n - 1, short = !S.sec && total < S.tgt / 4, early = short || (!S.qa && !S.seg.some(g => g.i === last));
+    if (short && S.trialOn && typeof PLAN !== "undefined" && PLAN && PLAN.refundRun) PLAN.refundRun("present");
     const run = {id: uid(), at: S.startedAt || Date.now(), total: Math.round(total), times: t.map(Math.round), budgets: S.b.map(Math.round), target: Math.round(S.tgt / 1000),
       seg: S.seg.map(x => [x.i, Math.round(x.a), Math.round(x.b)]), tr: S.tr, audio: false, mime: blob ? blob.type : "", sec: S.sec ? S.sec.slice() : null,
       sp: g ? {sp: g.sp.map(s => ({id: s.id, name: s.name, c: s.c})), by: (g.by || []).slice()} : null,
       qa: S.qa ? {qs: S.qa.qs.slice(), seg: S.qa.seg.map(x => [x.q, Math.round(x.a), Math.round(x.b == null ? S.acc : x.b)])} : null,
-      vskip: S.vskip.length ? S.vskip.slice(0, 100) : null, early: early || undefined, trial: S.trialOn || undefined};
+      vskip: S.vskip.length ? S.vskip.slice(0, 100) : null, early: early || undefined, short: short || undefined, trial: S.trialOn && !short || undefined};
     if (early) {
       if (S.lv) run.live = true;
       liveEnd(S, run);
-      // not kept as a run, but the slides finished on time still earn their credits (98-0study-credits.js)
-      if (!S.qa) fire("pr-early", S.p, run);
+      // not kept as a run, but the slides finished on time still earn their credits (98-0study-credits.js); a run too short to
+      // count earns nothing
+      if (!S.qa && !short) fire("pr-early", S.p, run);
       STG = null;
       reviewOpen(S.p.id, run.id, S.el, {run, blob});
       return;
@@ -1310,6 +1350,7 @@
     p.runs.slice(30).forEach(r => { if (r.audio) del("audio:" + r.id); }); p.runs = p.runs.slice(0, 30);
     p.updated = Date.now(); save();
     fire("pr-finish", p, run);
+    if (!run.sec) { try { tickSession(p, S.fromTask); } catch (e) { console.warn("rehearsal session", e); } }
     STG = null;
     reviewOpen(p.id, run.id, S.el);
   }
@@ -1560,24 +1601,64 @@
     const said = (run.tr || []).filter(x => !run.qa || x.t < run.total).map(x => x.s).join(" "), wc = said.split(/\s+/).filter(Boolean).length;
     return {wc, wpm: run.total > 5000 && wc ? Math.round(wc / (run.total / 60000)) : 0, fill: fillers(said)};
   }
+  // the change since the last counted run of the same talk: time, slides on time, and (with both recorded and open) pace and
+  // filler words a minute. "Fillers 4 a minute → 1 a minute"
+  const onTime = r => r.times.filter((t, k) => t > 0 && r.budgets[k] > 0 && tone(t, r.budgets[k]) === "ok").length;
+  const fillRate = r => { const s = stats(r); return r.total > 20000 && (r.tr || []).length ? Math.round(fillN(s.fill) / (r.total / 60000) * 10) / 10 : null; };
+  function sinceHtml(p, run, lk){
+    if (run.sec || run.early) return "";
+    const runs = fullOf(p), i = runs.indexOf(run), prev = i >= 0 ? runs[i + 1] : null; if (!prev) return "";
+    const bits = [`Time ${fmt(prev.total)} → ${fmt(run.total)}`];
+    if (prev.times.length === run.times.length) bits.push(`Slides on time ${onTime(prev)} → ${onTime(run)} of ${run.times.length}`);
+    if (!lk && runOpen(prev)) {
+      const a = stats(prev), b = stats(run); if (a.wpm && b.wpm) bits.push(`Pace ${a.wpm} → ${b.wpm} wpm`);
+      const fa = fillRate(prev), fb = fillRate(run); if (fa != null && fb != null) bits.push(`Fillers ${fa} a minute → ${fb} a minute`);
+    }
+    return `<div class="pr-since" role="note"><b>Since your last run</b>${bits.map(x => `<span>${esc(x)}</span>`).join("")}</div>`;
+  }
+  /* A run without a recording, on the free plan: what a recorded run would show, blurred (the app's peek style), with one button.
+     Only the labels and the slides' own speaker notes are there: no figure is made up, and the blurred part is hidden from
+     screen readers. */
+  function peekHtml(R){
+    const notes = R.d ? (R.d.notes[R.i] || R.d.notes.find(Boolean) || "") : "";
+    const pts = String(notes).split(/(?<=[.!?;])\s+|\n+/).map(x => x.trim()).filter(x => x.length > 8).slice(0, 3);
+    const inner = `<div class="pr-stats pr-peek-stats"><div class="pr-stat"><span>Pace</span><b>·· wpm</b><em>How fast you spoke</em></div><div class="pr-stat"><span>Filler words</span><b>·· a minute</b><em>um, like, so</em></div><div class="pr-stat"><span>Words</span><b>···</b><em>In the whole run</em></div></div>
+      ${pts.length ? `<div class="pr-check"><b>Your Notes</b><ul>${pts.map(x => `<li>${IC.check}<span>${esc(x.slice(0, 90))}</span></li>`).join("")}</ul></div>` : ""}<div class="pr-trans"><b>What You Said</b><p>········ ······ ·········· ····· ········</p></div>`;
+    const left = presLeft() > 0;
+    return `<div class="pro-peek pr-rv-peek"><div class="pro-peek-in" inert aria-hidden="true">${inner}</div><div class="pro-peek-cta"><p>Record a run to see your pace, your filler words, what you said on each slide and which notes you skipped.</p>${left
+      ? `<button type="button" class="btn small" data-act="pr-again-rec">Record My Next Run</button>` : `<button type="button" class="btn small" data-act="pro-peek" data-reason="${esc(EXTRAS_WHY)}">See It With Pro</button>`}</div></div>`;
+  }
+  // the words of a recorded run (before Q&A), for Rubric Check
+  const saidOf = run => (run.tr || []).filter(x => !run.qa || x.t < run.total).map(x => x.s).join(" ").replace(/\s+/g, " ").trim();
   function reviewDraw(){
     const R = RV; if (!R) return;
     const {p, run, idx} = R, d = run.total - run.target * 1000, max = Math.max(...idx.map(k => Math.max(run.times[k], run.budgets[k]))) * 1.05 || 1;
     const when = new Date(run.at), num = p.runs.length - p.runs.indexOf(run), lk = !runOpen(run), st = stats(run), hasTr = (run.tr || []).length > 0;
-    const chip = Math.abs(d) <= 5000 ? ["ok", "Right on time"] : d > 0 ? [d > 30000 ? "over" : "warn", `${fmt(d)} over`] : ["ok", `${fmt(-d)} under`];
+    // the time against the task's limit when it has one ("5 to 7 minutes"), else against the target
+    const lim = !run.sec && p.limit && p.limit.hi ? p.limit : null;
+    const chip = lim ? (run.total > lim.hi * 1000 + 5000 ? [run.total > lim.hi * 1000 + 30000 ? "over" : "warn", `${fmt(run.total - lim.hi * 1000)} over your limit`] : lim.lo && run.total < lim.lo * 1000 - 5000 ? ["warn", `${fmt(lim.lo * 1000 - run.total)} under your limit`] : ["ok", "Inside your limit"])
+      : Math.abs(d) <= 5000 ? ["ok", "Right on time"] : d > 0 ? [d > 30000 ? "over" : "warn", `${fmt(d)} over`] : ["ok", `${fmt(-d)} under`];
     const sp = run.sp && run.sp.sp.length ? run.sp : null;
     const spRows = sp ? sp.sp.map(s => { const ks = idx.filter(k => (sp.by[k] || sp.sp[0].id) === s.id), t = ks.reduce((a, k) => a + run.times[k], 0), b = ks.reduce((a, k) => a + run.budgets[k], 0); return {s, t, b}; }).filter(x => x.b > 0) : [];
     const spMax = Math.max(1, ...spRows.map(x => Math.max(x.t, x.b))) * 1.05;
+    const perMin = (m, ms) => ms > 20000 ? Math.round(fillN(m) / (ms / 60000) * 10) / 10 : null;
+    const fpm = hasTr ? perMin(st.fill, run.total) : null, task = p.taskId && state.tasks[p.taskId];
+    // a recorded talk against the task's rubric (Rubric Check reads the transcript as its draft)
+    const rub = hasTr && !lk && !run.short && task && window.SBRUBRIC && SBRUBRIC.open && ((SBRUBRIC.found && SBRUBRIC.found(task)) || (SBRUBRIC.lastRun && SBRUBRIC.lastRun(task)));
     R.el.innerHTML = `<div class="pr-rtop">
-        <div class="pr-rtitle"><span class="pr-eyebrow">${esc(p.name)} · ${run.early ? "Ended early, not counted" : `Run ${num}`}${run.sec ? ` · slides ${run.sec[0] + 1} to ${run.sec[1] + 1}` : ""} · ${esc(when.toLocaleDateString(undefined, {month: "short", day: "numeric"}))}, ${esc(when.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}))}</span><b>${fmt(run.total)} <span>of ${fmt(run.target * 1000)} ${run.sec ? "section target" : "target"}</span></b></div>
-        ${run.early ? `<span class="pr-chip c-early" title="It ended before the last slide, so it isn't in your history or best time">Ended early</span>` : `<span class="pr-chip c-${chip[0]}">${chip[1]}</span>`}
+        <div class="pr-rtitle"><span class="pr-eyebrow">${esc(p.name)} · ${run.short ? "Too short to count" : run.early ? "Ended early, not counted" : `Run ${num}`}${run.sec ? ` · slides ${run.sec[0] + 1} to ${run.sec[1] + 1}` : ""} · ${esc(when.toLocaleDateString(undefined, {month: "short", day: "numeric"}))}, ${esc(when.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}))}</span><b>${fmt(run.total)} <span>${lim ? `limit ${esc(lim.txt)}` : `of ${fmt(run.target * 1000)} ${run.sec ? "section target" : "target"}`}</span></b></div>
+        ${run.short ? `<span class="pr-chip c-early" title="Under a quarter of your target time, so it isn't in your history and earns nothing">Too short</span>` : run.early ? `<span class="pr-chip c-early" title="It ended before the last slide, so it isn't in your history or best time">Ended early</span>` : `<span class="pr-chip c-${chip[0]}"${lim ? ` title="Your target is ${fmt(run.target * 1000)}"` : ""}>${chip[1]}</span>`}
         ${(p.runs || []).length ? `<button type="button" class="btn" data-act="pr-hist" data-id="${esc(p.id)}">${IC.history} History</button>` : ""}
         <button type="button" class="btn" data-act="pr-close">Close</button>
-        <button type="button" class="btn primary pr-hero" data-act="pr-again">${run.sec ? "Practice This Section Again" : "Practice Again"}</button>
+        <button type="button" class="btn primary pr-hero" data-act="pr-again">${run.sec ? "Rehearse This Section Again" : "Rehearse Again"}</button>
       </div>
+      ${run.short ? `<p class="pr-since pr-short-note" role="note">This run was under a quarter of your ${fmt(run.target * 1000)} target, so it doesn't count as a run. Go through the whole talk to see how it went.</p>` : sinceHtml(p, run, lk)}
       ${hasTr ? `<div class="pr-stats">${lk ? `<button type="button" class="pr-stat pr-stat-pro" data-act="pr-pro-stats"><b>Pace and Filler Words</b><span>See words a minute and every um, like and so, slide by slide${extrasTag()}</span></button>`
-        : `<div class="pr-stat"><span>Pace</span><b>${st.wpm ? st.wpm + " wpm" : "—"}</b><em>${st.wpm > 175 ? "Quite fast. Try pausing between points." : st.wpm && st.wpm < 110 ? "On the slow side" : st.wpm ? "A comfortable speed" : ""}</em></div><div class="pr-stat"><span>Filler words</span><b>${fillN(st.fill)}</b><em>${esc(fillTxt(st.fill) || "None picked up")}</em></div><div class="pr-stat"><span>Words</span><b>${st.wc}</b><em>${run.qa ? "Before Q&amp;A" : "In the whole run"}</em></div>`}
-        <button type="button" class="pr-stat pr-coach-btn" data-act="pr-coach">${IC.spark}<b>${run.coach ? "Coach Feedback" : "Get Coach Feedback"}</b><span>${lk ? `Clarity, rushed slides and what to cut${extrasTag()}` : run.coach ? "Clarity, rushed slides and what to cut" : "AI reads your run and suggests what to change"}</span></button></div>` : ""}
+        : `<div class="pr-stat"><span>Pace</span><b>${st.wpm ? st.wpm + " wpm" : "—"}</b><em>${st.wpm > 175 ? "Quite fast. Try pausing between points." : st.wpm && st.wpm < 110 ? "On the slow side" : st.wpm ? "A comfortable speed" : ""}</em></div><div class="pr-stat"><span>Filler words</span><b>${fpm != null ? `${fpm} a minute` : fillN(st.fill)}</b><em>${esc(fillTxt(st.fill) || "None picked up")}</em></div><div class="pr-stat"><span>Words</span><b>${st.wc}</b><em>${run.qa ? "Before Q&amp;A" : "In the whole run"}</em></div>`}
+        <button type="button" class="pr-stat pr-coach-btn" data-act="pr-coach">${IC.spark}<b>${run.coach ? "Coach Feedback" : "Get Coach Feedback"}</b><span>${lk ? `Clarity, rushed slides and what to cut${extrasTag()}` : run.coach ? "Clarity, rushed slides and what to cut" : "AI reads your run and suggests what to change"}</span></button>
+        ${rub ? `<button type="button" class="pr-stat pr-rub-btn" data-act="pr-rubric" data-id="${esc(run.id)}">${IC.check}<b>Check Against Rubric</b><span>What you said, against the rubric for ${esc(task.title)}</span></button>` : ""}</div>`
+        : !run.short && locked() && !runOpen(run) ? peekHtml(R) : ""}
+      ${run.early ? "" : bookHtml(p, "review")}
       <div class="pr-coach" id="prCoach" ${run.coach ? "" : "hidden"}></div>
       ${fire("pr-review-extra", p, run).filter(Boolean).join("")}
       <div class="pr-rbody">
@@ -1699,7 +1780,7 @@
     const chart = full.length > 1 ? `<svg class="pr-hchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Total time of each full run, against the target"><line x1="20" x2="${W - 10}" y1="${(H - 20 - tg / hi * (H - 40)).toFixed(1)}" y2="${(H - 20 - tg / hi * (H - 40)).toFixed(1)}" class="pr-h-tg"/><text x="${W - 12}" y="${(H - 26 - tg / hi * (H - 40)).toFixed(1)}" text-anchor="end" class="pr-h-lbl">target ${fmt(tg)}</text><polyline points="${full.map((r, k) => pt(r, k).map(v => v.toFixed(1)).join(",")).join(" ")}" class="pr-h-line"/>${full.map((r, k) => { const [x, y] = pt(r, k); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" class="pr-h-dot t-${tone(r.total, tg)}"/>`; }).join("")}</svg>` : "";
     const best = bestOf(p);
     el.innerHTML = `<div class="pr-rtop"><div class="pr-rtitle"><span class="pr-eyebrow">${esc(p.name)} · History</span><b>${runs.length} run${runs.length === 1 ? "" : "s"}${best != null ? ` <span>· best ${fmt(best)} of ${fmt(tg)}</span>` : ""}</b></div>
-        <button type="button" class="btn" data-act="pr-close">Close</button><button type="button" class="btn primary" data-act="pr-practice" data-id="${esc(p.id)}">Practice Again</button></div>
+        <button type="button" class="btn" data-act="pr-close">Close</button><button type="button" class="btn primary" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse Again</button></div>
       ${chart ? `<section class="pr-hcard"><b>Full Runs Over Time</b>${chart}</section>` : ""}
       <section class="pr-hcard"><ol class="pr-hlist">${runs.map((r, k) => { const dd = new Date(r.at), diff = r.total - r.target * 1000; return `<li><button type="button" data-act="pr-hrun" data-id="${esc(r.id)}"><span class="pr-hn">Run ${runs.length - k}</span><span class="pr-hd">${esc(dd.toLocaleDateString(undefined, {month: "short", day: "numeric"}))}, ${esc(dd.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}))}</span><span class="pr-hk">${r.sec ? `Slides ${r.sec[0] + 1}–${r.sec[1] + 1}` : "Whole talk"}${r.audio ? " · recorded" : ""}${r.qa ? " · Q&amp;A" : ""}${r.coach ? " · coached" : ""}</span><b class="t-${tone(r.total, r.target * 1000)}">${fmt(r.total)}</b><span class="pr-hdiff">${Math.abs(diff) < 5000 ? "on time" : (diff > 0 ? "+" : "−") + fmt(Math.abs(diff))}</span></button><button type="button" class="pr-x" data-act="pr-hdel" data-id="${esc(r.id)}" aria-label="Delete run ${runs.length - k}">×</button></li>`; }).join("")}</ol></section>`;
   }
@@ -1709,6 +1790,99 @@
     p.runs = p.runs.filter(x => x !== r); if (r.audio) del("audio:" + r.id); save();
     const el = document.getElementById("prStage");
     if (p.runs.length) historyOpen(p.id, el); else stageClose();
+  }
+
+  /* ---------- Rehearse from the task: the doorway, the booked sessions ---------- */
+  const TALK_RX = /\b(present(?:ation|ing)?s?|talks?|speech(?:es)?|pitch(?:es)?|slide ?decks?|slides|defen[cs]e|seminar|oral|viva|keynote|pecha ?kucha)\b/i;
+  const NOT_TALK = /\b(read(?:ing)?|watch|attend|notes on|feedback on|peer review|review of|quiz|exam|test|midterm)\b/i;
+  // the presentation practiced for a task (the newest, when there are several)
+  const presOf = t => t ? LIST.filter(p => p.taskId === t.id).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0] || null : null;
+  // a booked rehearsal session (a Study task with rehFor) belongs to its talk
+  const talkOf = t => t && t.rehFor && state.tasks[t.rehFor] ? state.tasks[t.rehFor] : t;
+  function isTalk(t){
+    if (!t || t.prepFor || t.breakdownOf || (typeof MILESTONE === "function" && MILESTONE(t.type))) return false;
+    if (t.rehFor) return !!state.tasks[t.rehFor];
+    if (presOf(t)) return true;
+    const s = String(t.title || "");
+    return t.type !== "Reading" && TALK_RX.test(s) && !NOT_TALK.test(s);
+  }
+  const fullOf = p => (p ? p.runs || [] : []).filter(r => !r.sec && !r.early);
+  const MIC_IC = svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', 16);
+  // the button's tooltip: where the talk stands
+  function talkWhere(t){
+    const k = talkOf(t), p = presOf(k), runs = fullOf(p), lim = p && p.limit ? p.limit : talkLimit(`${k.title} ${k.notes || ""}`);
+    if (!p) return `Practice ${k.title} on your slides, timed${lim ? `, ${lim.txt}` : ""}`;
+    return runs.length ? `${runs.length} run${runs.length === 1 ? "" : "s"}, last ${fmt(runs[0].total)} of ${lim ? lim.txt : fmt(p.target * 1000)}` : "Not rehearsed yet";
+  }
+  // Today's Plan row (and Do This Next): the one primary button of a talk and of its booked sessions
+  function rowBtn(t){
+    if (!t || t.status === "done" || !isTalk(t) || (typeof inPreview === "function" && inPreview())) return "";
+    return `<button type="button" class="btn small primary pr-reh-go" data-act="pr-rehearse" data-id="${esc(t.id)}" title="${esc(talkWhere(t))}" aria-label="Rehearse ${esc(talkOf(t).title)}">${MIC_IC}<span>Rehearse</span></button>`;
+  }
+  // the top of the task's sheet
+  function sheetBtn(t){
+    if (!t || !isTalk(t) || (typeof inPreview === "function" && inPreview())) return "";
+    const done = t.status === "done", p = presOf(talkOf(t));
+    if (done && !p) return "";
+    return `<button type="button" class="btn ${done ? "" : "primary "}pr-reh-go" data-act="pr-rehearse" data-id="${esc(t.id)}" title="${esc(talkWhere(t))}">${MIC_IC}<span>${done ? "See Your Rehearsals" : "Rehearse"}</span></button>`;
+  }
+  // a row in the task's sheet: how rehearsing is going, and the booked sessions
+  function sheetRow(t){
+    if (!t || t.rehFor || !isTalk(t)) return null;
+    const p = presOf(t), runs = fullOf(p), lim = p && p.limit ? p.limit : talkLimit(`${t.title} ${t.notes || ""}`);
+    const ss = tasksArr().filter(x => x.rehFor === t.id).sort((a, b) => String(a.due).localeCompare(String(b.due))), left = ss.filter(x => x.status !== "done");
+    const a = !p ? "Not set up yet" : runs.length ? `Rehearsed ${runs.length} time${runs.length === 1 ? "" : "s"}, last ${fmt(runs[0].total)}` : "Slides added, not rehearsed yet";
+    const b = [lim ? `Time limit ${lim.txt}` : "", left.length ? `next rehearsal ${dayWord(left[0].due)}` : ss.length ? `${ss.length} rehearsal${ss.length === 1 ? "" : "s"} done` : ""].filter(Boolean).join(" · ");
+    return [IC.present.replace(/width="22" height="22"/, 'width="18" height="18"'), esc(a), "Rehearse" + (b ? " · " + esc(b) : "")];
+  }
+  const dayWord = d => { const n = dayDiff(todayISO(), d); return n === 0 ? "today" : n === 1 ? "tomorrow" : n < 0 ? "overdue" : parse(d).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}); };
+  // Rehearse: the stage when the talk has a presentation, else the setup with what the task knows
+  function rehearse(id){
+    const t0 = state.tasks[id]; if (!t0) return;
+    const t = talkOf(t0), p = presOf(t);
+    if (dlg.open) dlg.close();
+    if (p) { if (t0.status === "done" && fullOf(p).length) { reviewOpen(p.id); return; } stageOpen(p.id, {task: t0.id}); return; }
+    if (!LOADED) { toast("Your presentations are still loading. Try again in a moment."); return; }
+    newSheet(t.courseId || "", {taskId: t.id, limit: talkLimit(`${t.title} ${t.notes || ""}`), fromTask: true});
+    // slides attached to the task come in by themselves
+    const f = (typeof filesOfTask === "function" ? filesOfTask(t.id) : []).find(x => x && x.kind === "file" && x.revs && x.revs.length && kindOfName(fileNameOf(x)));
+    if (f && ADD) fromCourseFile(f);
+  }
+  /* Booking: two rehearsal sessions before the due date, when the student says so (one undoable batch) */
+  function bookInfo(p){
+    const t = p && p.taskId && state.tasks[p.taskId];
+    if (!t || t.status === "done" || !t.due || p.bookNo || tasksArr().some(x => x.rehFor === t.id)) return null;
+    const days = bookDays(todayISO(), t.due); return days.length ? {t, days} : null;
+  }
+  const dayShort = d => { const n = dayDiff(todayISO(), d); return n === 0 ? "today" : n === 1 ? "tomorrow" : parse(d).toLocaleDateString(undefined, {weekday: "short"}); };
+  const andList = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  function bookHtml(p, where){
+    const B = bookInfo(p); if (!B) return "";
+    const n = B.days.length;
+    return `<div class="pr-book${where === "review" ? " pr-book-rv" : ""}" role="group" aria-label="Book rehearsals"><span><b>Book ${n === 1 ? "a Rehearsal" : `${n} Rehearsals`}</b><em>${esc(`${andList(B.days.map(dayShort)).replace(/^./, c => c.toUpperCase())}, before it's due ${dayShort(B.t.due) === "tomorrow" ? "tomorrow" : fmtShort(B.t.due)}. They go in Today's Plan.`)}</em></span><button type="button" class="btn small" data-act="pr-book" data-id="${esc(p.id)}">Book ${n === 1 ? "It" : "Them"}</button><button type="button" class="link-btn" data-act="pr-book-no" data-id="${esc(p.id)}">Not Now</button></div>`;
+  }
+  function book(pid){
+    const p = byId(pid), B = bookInfo(p); if (!B) return;
+    const min = clamp(Math.ceil((p.target || 300) * 3 / 60 / 5) * 5, 15, 60);
+    let order = nextOrder("todo");
+    const kids = B.days.map((d, i) => { const k = newTask({title: `Rehearse ${B.t.title}`.slice(0, 190), type: "Study", courseId: B.t.courseId || "", start: d, due: d, hours: Math.round(min / 60 * 100) / 100, priority: B.t.priority || "med", status: "todo", rehFor: B.t.id, notes: "Booked by Rehearse", order}); order += 10; return {kind: "task", id: k.id, after: k}; });
+    applyChanges(kids, `Booked ${kids.length === 1 ? "a rehearsal" : kids.length + " rehearsals"} for ${B.t.title}: ${andList(B.days.map(dayShort))}`);
+    if (STG && !STG.started) paintReady(); else if (RV) reviewDraw();
+  }
+  // the offer follows the tasks: booked (or undone) from anywhere, the Ready card or the results show it or not
+  hook("render", () => {
+    try {
+      if (STG && !STG.started && !STG.follow) { const has = !!STG.el.querySelector("#prReady .pr-book"); if (has !== (!STG.sec && !!bookInfo(STG.p))) paintReady(); }
+      else if (RV && RV.el && RV.p) { const has = !!RV.el.querySelector(".pr-book"); if (has !== (!(RV.run && RV.run.early) && !!bookInfo(RV.p))) reviewDraw(); }
+    } catch (e) {}
+  });
+  // a counted run ticks off the rehearsal it was for (the one opened, else the earliest due by today)
+  function tickSession(p, from){
+    const t = p.taskId && state.tasks[p.taskId]; if (!t) return;
+    const today = todayISO(), f = from && state.tasks[from];
+    const s = f && f.rehFor === t.id && f.status !== "done" ? f : tasksArr().filter(x => x.rehFor === t.id && x.status !== "done" && x.due && x.due <= today).sort((a, b) => a.due.localeCompare(b.due))[0];
+    if (!s) return;
+    applyChanges([{kind: "task", id: s.id, after: Object.assign(clone(s), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")})}], `Rehearsal done: ${t.title}`);
   }
 
   /* ---------- deleting ---------- */
@@ -1728,6 +1902,11 @@
     switch (act) {
       case "pr-view": if (dlg.open) dlg.close(); ui.tab = "flashcards"; ui.deckId = null; ui.fc = null; ui.qzOpen = null; if (typeof rvSet === "function") rvSet("present"); render(); window.scrollTo(0, 0); return true;
       case "pr-new": newSheet(d.course || ""); return true;
+      case "pr-rehearse": rehearse(id); return true;
+      case "pr-book": book(id); return true;
+      case "pr-book-no": { const p = byId(id); if (p) { p.bookNo = true; save(); if (STG && !STG.started) paintReady(); else if (RV) reviewDraw(); } return true; }
+      case "pr-rubric": { const R = RV; if (!R || !R.p.taskId || !window.SBRUBRIC) return true; const tid = R.p.taskId, text = saidOf(R.run); stageClose(); SBRUBRIC.open(tid, {draft: text, src: "Your recorded talk."}); return true; }
+      case "pr-again-rec": { const R = RV; if (!R) return true; const pid = R.p.id; reviewStop(); stageOpen(pid).then(() => { const S = STG; if (!S || S.p.id !== pid || !locked() || !(presLeft() > 0)) return; const box = S.el.querySelector("#prRecOn"); if (box && !box.disabled) { S.rec = true; S.trial = true; paintReady(); } }); return true; }
       case "pr-gslides": fromGoogle(); return true;
       case "pr-convert": convertViaGoogle(); return true;
       case "pr-create": create(); return true;
@@ -1739,7 +1918,7 @@
       case "pr-hdel": delRun(id); return true;
       case "pr-tgt": {
         const delta = Number(d.d) || 0;
-        if (ADD && dlg.open && dlg.querySelector(".pr-sheet")) { const n = ADD.deck ? ADD.deck.n : 5; ADD.target = clamp((ADD.target || n * 60) + delta, 30, 7200); drawNew(); return true; }
+        if (ADD && dlg.open && dlg.querySelector(".pr-sheet")) { const n = ADD.deck ? ADD.deck.n : 5; ADD.target = clamp((ADD.target || n * 60) + delta, 30, 7200); ADD.tgtSet = true; drawNew(); return true; }
         if (inPlan()) { setTarget(STG.p, STG.d, STG.p.target + delta); save(); refreshPlan(); }
         return true;
       }
@@ -1817,10 +1996,10 @@
   window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (STG && STG.d) drawCur(); else if (RV) detailDraw(); }, 150); });
 
   if (window.SBPRO && SBPRO.addFeature) {
-    SBPRO.addFeature({id: "present", name: "Record Me and Practice Extras", free: "Timing, Plans, Groups, Q&A; the extras for 1 run-through a term", pro: "Recording, Stats, Coach, Phone Remote", where: "Review, Presentations", icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>'});
+    SBPRO.addFeature({id: "present", name: "Rehearse", free: "Timing, Plans, Groups, Q&A; the extras for 1 run-through a term", pro: "Recording, Stats, Coach, Phone Remote", where: "On a presentation task: Rehearse (and Review, Presentations)", icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>'});
   }
-  window.SBPRESENT = {listHtml, open: stageOpen, add: newSheet, list: () => LIST.slice(), loaded: () => LOADED, todayHtml: () => fire("pr-today").filter(Boolean).join(""), taskHtml: t => fire("pr-task", t).filter(Boolean).join(""),
+  window.SBPRESENT = {listHtml, open: stageOpen, add: newSheet, list: () => LIST.slice(), loaded: () => LOADED, todayHtml: () => fire("pr-today").filter(Boolean).join(""), taskHtml: t => fire("pr-task", t).filter(Boolean).join(""), isTalk, rowBtn, sheetBtn, sheetRow, rehearse, presOf, talkLimit,
     // for 99-present-groups.js
     px: {byId, all: () => LIST, save, refreshPlan: () => { if (STG) refreshPlan(); }, get, put, del, fmt, IC, tone, baseSecs, spOf, grp, splitEvenly, openDeck, createFrom, stageOpen, reviewOpen, historyOpen, newSheet, follow, liveHost, stage: () => STG, review: () => RV, refreshReady: () => { if (STG && !STG.started) { plan(STG); paintReady(); paint(); } }, rerenderList: () => { if (ui.tab === "flashcards" && ui.rvView === "present") render(); }, kindOfName, titleOf, textsOf, deckFor},
-    _: {notesCheck, fillers, baseSecs, setSlideSecs}};
+    _: {notesCheck, fillers, baseSecs, setSlideSecs, talkLimit, bookDays, bookInfo}};
 })();

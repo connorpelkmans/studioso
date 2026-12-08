@@ -3,7 +3,7 @@
    - On Today's Plan, in the row it helps with (or in Do This Next when that's where the task is) (a small button beside the row's own, like Teach It Back on a study session):
        Mock Exam on an exam with a Prep Plan, 2 to 14 days away, that hasn't had a mock yet (on the exam's row or one of its study
        sessions, whichever comes first in the plan)
-       Solve on the first homework-like task due today or tomorrow (not an essay, reading or project), with AI available
+       Stuck? on every problem set or homework row (not an essay, reading, project or talk): the doorway of Stuck?, so it isn't paced
    - Around each class on today's timeline (phones), on the class's own tile: Recording while it records, Add Recording in the 3
      hours after, and Transcript once it has one (classBtn below)
    - Capture This Class's doorway, the class card, in Today's Plan on phone and desktop (at the top of the Board where the plan isn't
@@ -92,7 +92,7 @@ const freeWords = kind => { try { return plan() && plan().freeLabel ? plan().fre
 const freeTag = kind => locked() ? `, ${freeWords(kind)}` : "";
 
 /* the buttons on Today's Plan rows: at most one Mock Exam and one Solve on a render */
-let shownMock = false, shownSolve = false, pend = {};
+let shownMock = false, pend = {};
 function rowBtn(t){
   if (!t || quiet()) return "";
   const today = todayISO(), M = S();
@@ -104,9 +104,11 @@ function rowBtn(t){
       shownMock = true; pend.mock = true;
       return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="mock" data-id="${esc(ex.id)}" title="Sit a timed mock exam for ${esc(ex.title)}, marked by topic${esc(freeTag("mock"))}" aria-label="Mock Exam for ${esc(ex.title)}${esc(freeTag("mock"))}">Mock Exam</button>`;
     }
-    if (!shownSolve && window.SBSOLVE && MOMENTS.solveLike(t) && MOMENTS.solveDue(t, today) && aiHere() && offerable("solve") && MOMENTS.open(M.solve, today)) {
-      shownSolve = true; pend.solve = true;
-      return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="solve" data-id="${esc(t.id)}" title="Stuck on a question? Photograph it and get it worked step by step${esc(freeTag("solve"))}" aria-label="Stuck on ${esc(t.title)}? Solve a problem from a photo${esc(freeTag("solve"))}">Stuck?</button>`;
+    // Stuck? is the doorway of the problem it's for, not a paced offer: on every problem set or homework row, free or Pro
+    // (on the free plan with what's left, or PRO once it's used, so the student can see what it does where it lives)
+    if (window.SBSOLVE && MOMENTS.solveLike(t)) {
+      const tag = locked() ? (freeLeft("solve") > 0 ? freeTag("solve") : ", Pro") : "";
+      return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="solve" data-id="${esc(t.id)}" title="Stuck on a question? Photograph it and get it worked step by step${esc(tag)}" aria-label="Stuck on ${esc(t.title)}? Get a question worked step by step${esc(tag)}">Stuck?${locked() && !(freeLeft("solve") > 0) ? " " + PRO_BADGE : ""}</button>`;
     }
   } catch (e) {}
   return "";
@@ -208,9 +210,8 @@ hook("render", tab => {
   const today = todayISO(), M = S();
   try {
     if (pend.mock) put("mock", MOMENTS.seen(M.mock, today));
-    if (pend.solve) put("solve", MOMENTS.seen(S().solve, today));
   } catch (e) {}
-  pend = {}; shownMock = false; shownSolve = false;
+  pend = {}; shownMock = false;
   if (tab !== "board") return;
   // where Today's Plan isn't showing (the Task Board view, or the plan folded), the card goes at the top of the Board
   // (a card inside the folded or hidden plan doesn't count, and makes way so its ids aren't on the page twice)
@@ -234,7 +235,7 @@ hook("act", (act, el) => {
   const kind = el && el.dataset ? el.dataset.kind : "", id = el && el.dataset ? el.dataset.id || "" : "";
   if (act === "pm-no") { const r = S().lecture || {}, x = classNow(); put("lecture", Object.assign({}, r, {lastNo: x ? x.key : ""})); render(); return true; }
   if (kind === "mock") fire("act", "mock-open", el, id);
-  else if (kind === "solve") { const t = state.tasks[id]; SBSOLVE.open({courseId: t ? t.courseId : ""}); }
+  else if (kind === "solve") { const t = state.tasks[id]; SBSOLVE.open({courseId: t ? t.courseId : "", taskId: t ? t.id : ""}); }
   else if (kind === "lecture") { const b = document.createElement("button"); b.dataset.course = id; fire("act", "lec-open", b, ""); }
   return true;
 });

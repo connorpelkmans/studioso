@@ -582,3 +582,29 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .pr-stage.pr-day .pr-pace.p-over{color:#B42318;background:rgba(224,86,91,.16)}
 .pr-stage.pr-day .pr-rec{color:#B42318;background:rgba(224,86,91,.14)}
 .pr-stage.pr-day .pr-hero,.pr-stage.pr-day .pr-hero.btn,.pr-stage.pr-day .pr-card .pr-hero.btn:hover{background:var(--pc-grad) border-box no-repeat;color:var(--pc-ink);border-color:transparent}
+
+/* ---------- Rehearse (from the task): remote and friend side by side, booking, since your last run, the free peek ---------- */
+.pr-card-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pr-card-pair .btn{min-width:0;white-space:normal;line-height:1.25;text-align:center;justify-content:center;padding-top:8px;padding-bottom:8px}
+@media (max-width:360px){.pr-card-pair{grid-template-columns:1fr}}
+.pr-book{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
+.pr-book > span{flex:1 1 100%;display:flex;flex-direction:column;gap:2px;font-size:.88rem;min-width:0}
+.pr-book em{font-style:normal;font-size:.78rem;color:#9AA7C2}
+.pr-card .pr-book .link-btn{color:#C8D2E6}
+.pr-book-rv{background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 7%,var(--surface));border-color:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 25%,var(--line))}
+.pr-book-rv em{color:var(--muted)}
+.pr-since{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 22%,var(--line));font-size:.9rem}
+.pr-since > b{flex-basis:100%;font:700 .74rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--pc,var(--accent,#7A4FD6))}
+.pr-since > span{white-space:nowrap}
+.pr-short-note{display:block}
+.pr-limit{margin:4px 0 0;color:var(--muted)}
+.pr-rv-peek{border-radius:16px;flex:none}
+.pr-rv-peek .pr-stats{pointer-events:none}
+.pr-rub-btn > b{font-size:1rem}
+.pr-rub-btn > span{font:400 .85rem var(--body);letter-spacing:0;text-transform:none;color:var(--muted)}
+.pr-rub-btn svg{color:var(--pc,var(--accent,#7A4FD6))}
+.pr-reh-go{display:inline-flex;align-items:center;gap:6px}
+.pr-stage.pr-day .pr-card .pr-book{background:color-mix(in srgb,var(--ink) 4%,transparent);border-color:color-mix(in srgb,var(--ink) 12%,transparent)}
+.pr-stage.pr-day .pr-card .pr-book em,.pr-stage.pr-day .pr-card .pr-book .link-btn{color:var(--muted)}
+/* a toast said while the practice stage is open (Booked 2 rehearsals, with Undo) shows above it */
+body:has(#prStage) #toast.toast{z-index:1001}
