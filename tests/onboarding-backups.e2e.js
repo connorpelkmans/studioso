@@ -67,7 +67,7 @@ const spinAway = async pg => { await pg.waitForSelector(".scr-wh .wh-go", {timeo
     ok(await page.locator('[data-ob="backup-folder"]').count() === 2 && await page.locator('[data-ob="backup-folder"][data-id="other"]').count() === 0 && /straight to your Google Drive or OneDrive/.test(bk) && !/Allow on every visit|folder on this computer/.test(bk), "it offers only Google Drive and OneDrive, with no computer folder");
     ok(/Make a free account, then connect your Google Drive/.test(bk), "without an account, it says a free account comes first");
     await page.click('[data-ob="backup-folder"][data-id="gdrive"]');
-    await page.waitForFunction(() => /Create Your Studyboard Account/.test((document.querySelector("dialog[open]") || {}).textContent || ""), null, {timeout: 15000});
+    await page.waitForFunction(() => /Create Your Account/.test((document.querySelector("dialog[open]") || {}).textContent || ""), null, {timeout: 15000});
     ok(await page.evaluate(() => !window.__picked), "choosing Google Drive without an account opens the sign-up form, not a folder picker");
     await ctx.close();
     const b = await open(true);

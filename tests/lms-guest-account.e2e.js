@@ -75,7 +75,7 @@ async function until(page, fn, ms){ const end = Date.now() + (ms || 10000); whil
       ok(/On a phone\?/.test(await page.evaluate(() => document.querySelector("dialog[open] .bs-how").textContent)), "and it says the Canvas phone app doesn't show it");
       await page.click("dialog[open] [data-act=cv-acct]");
       await page.waitForSelector("dialog[open] form.sb-acct[data-mode=signup]", {timeout: 10000});
-      ok(/Create Your Studyboard Account/.test(await text(page)), "Create a Free Account opens account creation (not Sign In)");
+      ok(/Create Your Account/.test(await text(page)), "Create a Free Account opens account creation (not Sign In)");
       await page.fill("dialog[open] [name=bday]", "2005-03-04").catch(() => {});
       await page.fill("dialog[open] [name=email]", "sam@example.com");
       await page.fill("dialog[open] [name=password]", "Correct-Horse-9-Battery");
