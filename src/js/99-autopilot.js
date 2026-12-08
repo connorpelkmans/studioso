@@ -37,7 +37,7 @@ const AUTOPILOT = (() => {
   //   applies it: it only counts the sessions that plan would hold, and when that is more than the plan has now, asks (asked)}
   // out: {changes (one batch), moves: [{id, title, from, to, kind, why, g, gt, gk, h, sk, topic}], short: [{id, title, kind, text, g}],
   //   exams: [{id, why, missed}], asked: [{id, title, add, have, why}],
-  //   groups: [{id, title, kind, n, missed, fits, until, perDay (minutes), days: [{d, b, a}] (soft minutes planned that day before → after)}]}
+  //   groups: [{id, title, kind, n, missed, fits, until, perDay (minutes), days: [{d, b, a}] (soft minutes planned that day before → after this plan's moves)}]}
   // Autopilot only moves: a session that needs it (missed, on a day off, on or after a moved exam date) goes to the nearest day
   // with room, later first. Nothing else in a plan moves, nothing is added, and a session only goes earlier when no later day
   // before its deadline has room (its reason says so).
@@ -145,11 +145,12 @@ const AUTOPILOT = (() => {
     // One summary per exam or assignment: what moved, the minutes planned on the days it touched (before → after), and
     // for an exam, about how much a day its plan holds until the day before it
     const G = {};
-    out.moves.forEach(m => { const g = G[m.g] || (G[m.g] = {id: m.g, title: m.gt, kind: m.gk, n: 0, missed: 0, fits: true, until: "", perDay: 0, dd: new Set()}); g.n++; if (m.from && m.from < today) g.missed++; [m.from, m.to].forEach(d => { if (isDate(d) && d >= today) g.dd.add(d); }); });
+    out.moves.forEach(m => { const g = G[m.g] || (G[m.g] = {id: m.g, title: m.gt, kind: m.gk, n: 0, missed: 0, fits: true, until: "", perDay: 0, dd: new Set(), dh: {}}); g.n++; if (m.from && m.from < today) g.missed++; [m.from, m.to].forEach((d, i) => { if (isDate(d) && d >= today) { g.dd.add(d); g.dh[d] = (g.dh[d] || 0) + (i ? 1 : -1) * (Number(m.h) || 0); } }); });
     out.short.forEach(s => { if (G[s.g]) G[s.g].fits = false; });
     Object.values(G).forEach(g => {
-      g.days = [...g.dd].sort().slice(0, 7).map(d => ({d, b: Math.round((used0[d] || 0) * 60), a: Math.round((used[d] || 0) * 60)}));
-      delete g.dd;
+      // this plan's own change on each day, on top of what that day held before Autopilot ran
+      g.days = [...g.dd].sort().slice(0, 7).map(d => ({d, b: Math.round((used0[d] || 0) * 60), a: Math.max(0, Math.round(((used0[d] || 0) + (g.dh[d] || 0)) * 60))}));
+      delete g.dd; delete g.dh;
       const ex = g.kind === "exam" ? T[g.id] : g.kind === "step" ? T[g.id] : null;
       if (ex && isDate(ex.due) && ex.due > today) {
         g.until = add(ex.due, -1);
@@ -300,10 +301,12 @@ const AUTOPILOT = (() => {
     setCfg({run: Object.assign({}, r, {undoneG: ug}, all ? {undone: true, seen: true} : {}), hist: histOf().map(h => h.id === r.id ? Object.assign({}, h, {g: (h.g || []).map(x => x.id === gid ? Object.assign({}, x, {un: 1}) : x)}) : h)});
     scheduleRender();
     const g = (r.groups || []).find(x => x.id === gid);
-    toast(kept.length ? `Undone, except ${things(kept.length)} you changed since.` : `Undone. ${g && g.kind !== "study" ? `${g.title} is` : "They're"} back as before.`);
+    toast(kept.length ? `Undone, except ${things(kept.length)} you changed since.` : `Undone. ${g && g.kind !== "study" ? `${cardTitle(g)} is` : "They're"} back as before.`);
     if (dlg.open && dlg.querySelector(".ap-sheet")) openChanges();
   }
   /* A plan that needs more sessions: asked, never done on its own */
+  // "BIO210 Final Exam", not just "Final Exam": the course first, unless the title already has it
+  const cardTitle = g => { const t = g.id && state.tasks[g.id], c = t && courseOf(t.courseId), L = c ? courseLabel(c) : "", T = String(g.title || ""); return L && !T.toLowerCase().includes(L.toLowerCase()) ? `${L} ${T}` : T; };
   const examLabel = id => { const ex = state.tasks[id], c = ex && courseOf(ex.courseId); return c ? courseLabel(c) : ex ? ex.title : "exam"; };
   const askText = a => `Your ${examLabel(a.id)} plan needs ${a.add} more session${a.add === 1 ? "" : "s"} to fit everything.`;
   const askBtn = a => `Add ${a.add} Session${a.add === 1 ? "" : "s"}`;
@@ -378,7 +381,7 @@ const AUTOPILOT = (() => {
     const over = overdue(); if (over.length < 3) return "";
     if (window.SBPACE && !SBPACE.take("up:autopilot")) return "";
     const ex = over.map(t => t.prepFor).find(id => id && state.tasks[id] && state.tasks[id].status !== "done" && state.tasks[id].due > todayISO());
-    return `<div class="ap-line ap-pain" role="status"><span class="ap-t">${over.length} study sessions are overdue. Catch Up by hand, or let Autopilot fix it.</span> <span class="ap-a">${ex ? `<button type="button" class="link-btn" data-act="prep-catch" data-id="${esc(ex)}">Catch Up</button><span aria-hidden="true"> · </span>` : ""}<button type="button" class="link-btn" data-act="ap-pain">Let Autopilot Fix It</button> ${PRO_BADGE}<button type="button" class="icon-btn sm" data-act="ap-pain-no" aria-label="Not now">${CLOSE}</button></span></div>`;
+    return `<div class="ap-line ap-pain" role="status"><span class="ap-t">${over.length} study sessions are overdue. Catch Up by hand, or let Autopilot fix it.</span> <span class="ap-a">${ex ? `<button type="button" class="link-btn" data-act="prep-catch" data-id="${esc(ex)}">Catch Up</button><span aria-hidden="true"> · </span>` : ""}<button type="button" class="link-btn" data-act="ap-pain">Let Autopilot Fix It</button> ${PRO_BADGE}</span><button type="button" class="icon-btn sm ap-x" data-act="ap-pain-no" aria-label="Not now">${CLOSE}</button></div>`;
   }
   function painSheet(){
     let n = 0; try { n = compute("").moves.filter(m => m.from && m.from < todayISO() && (m.kind === "prep" || m.kind === "study")).length; } catch (e) {}
@@ -417,7 +420,7 @@ const AUTOPILOT = (() => {
     const groups = cur ? (cur.groups && cur.groups.length ? cur.groups : moves.length ? [{id: "", title: "Your plan", kind: "", n: moves.length, missed: 0, fits: !short.length, days: []}] : []) : [];
     const cards = cur && !cur.undone ? groups.map(g => {
       const ms = g.id ? moves.filter(m => m.g === g.id) : moves, sh = g.id ? short.filter(x => x.g === g.id) : [], gone = !!ug[g.id];
-      return `<section class="ap-card${gone ? " undone" : ""}" data-g="${esc(g.id)}"><div class="ap-card-h"><h3>${esc(g.kind === "study" ? "Your own study tasks" : g.title)}</h3>${undoOk && g.id && !gone ? `<button type="button" class="btn small" data-act="ap-undo-g" data-id="${esc(g.id)}">Undo</button>` : ""}</div>
+      return `<section class="ap-card${gone ? " undone" : ""}" data-g="${esc(g.id)}"><div class="ap-card-h"><h3>${esc(g.kind === "study" ? "Your own study tasks" : cardTitle(g))}</h3>${undoOk && g.id && !gone ? `<button type="button" class="btn small" data-act="ap-undo-g" data-id="${esc(g.id)}">Undo</button>` : ""}</div>
         <p class="ap-sum">${gone ? "Undone: back as it was." : esc(groupSummary(g, ms))}</p>
         ${gone ? "" : daysHtml(g.days)}
         ${sh.map(x => `<p class="mini ap-short">${esc(x.text)}</p>`).join("")}
@@ -434,7 +437,7 @@ const AUTOPILOT = (() => {
       if (last) lead += ` It last ran ${dayWord(last.day) === "today" ? "today" : "on " + fmtDate(last.day)}${n ? ` and moved ${n} thing${n === 1 ? "" : "s"}` : " and nothing needed moving"}.`;
       let pv = null; try { pv = compute(""); } catch (e) {}
       const k = pv ? pv.moves.length : 0;
-      idle = `<section class="ap-card"><h3>If It Ran Now</h3><p class="ap-sum">${k ? `It would move ${esc(sessions(k, pv.moves.map(slim)))}: ${esc(andList([...new Set(pv.moves.map(m => m.gk === "study" ? "your own study tasks" : m.gt))].slice(0, 3)))}.` : "Nothing needs moving right now. No study sessions are missed."}</p>${k ? `<div class="ap-row"><button type="button" class="btn small" data-act="ap-apply">Move Them Now</button></div>` : ""}</section>`;
+      idle = `<section class="ap-card"><h3>If It Ran Now</h3><p class="ap-sum">${k ? `It would move ${esc(sessions(k, pv.moves.map(slim)))}: ${esc(andList([...new Set(pv.moves.map(m => m.gk === "study" ? "your own study tasks" : cardTitle({id: m.g, title: m.gt})))].slice(0, 3)))}.` : "Nothing needs moving right now. No study sessions are missed."}</p>${k ? `<div class="ap-row"><button type="button" class="btn small" data-act="ap-apply">Move Them Now</button></div>` : ""}</section>`;
     } else lead = cur.undone ? "Today's changes were undone." : ask ? "Nothing has moved yet. Apply to make these changes." : moves.length ? "Only missed sessions move. Real due dates, school sync and classes never do." : "Nothing needed moving today.";
     openSheet(`<div class="sheet ap-sheet">${head(ask ? "What Would Change" : "What Changed")}<div class="sheet-body">
       <p class="mini" style="margin:0 0 10px">${esc(lead)}</p>

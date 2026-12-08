@@ -36,4 +36,6 @@
 .ap-more .ap-list{margin:6px 0 0}
 .ap-ask .btn.small{white-space:nowrap}
 .ap-pain .pro-badge{margin-left:-2px}
+.ap-pain{position:relative;padding-right:44px}
+.ap-pain .ap-x{position:absolute;top:7px;right:6px}
 .ap-askme{display:flex;margin-top:6px;font-weight:400}
