@@ -319,6 +319,8 @@ function reviewHeroHtml(){
   }
   // on a phone the button is a round icon (the words stay its name), so Start Review can share its line
   const more = n.due || w.n ? `<button class="btn rv-more" data-act="fc-review-menu" aria-label="Review Options" title="Review Options"><svg class="rv-more-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="rv-more-t">Review Options</span></button>` : "";
+  // Read or Listen: the same cards read aloud (99-pro.js SBLISTEN), on a walk or a commute
+  const listen = ready && window.SBLISTEN && SBLISTEN.can() ? `<button class="btn rv-listen" data-act="ls-review" data-course="${esc(course)}" aria-label="Listen to these cards">${SBLISTEN.icon}<span>Listen</span>${window.SBPRO && SBPRO.locked && SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button>` : "";
   // the time reads "About 7 minutes", or "~7 min" where a phone keeps it to one line
   // the exam opens itself (its date, a jump to the Calendar), so the countdown connects to the planner
   const subHtml = sub.filter(Boolean).map((x, i) => i === 0 && mins ? `<span class="rv-min-l">${esc(x)}</span><span class="rv-min-s">~${mins} min</span>` : ex && x === exWords ? `<button type="button" class="link-btn rv-exam" data-act="edit-task" data-id="${esc(ex.id)}" title="Open ${esc(ex.title)}">${esc(x)}</button>` : esc(x)).join(" · ");
@@ -327,7 +329,7 @@ function reviewHeroHtml(){
     <div class="rv-t"><h3>${esc(title)}</h3><p>${subHtml}</p></div>
     ${reviewWeekHtml()}
     ${goalRingHtml()}
-    <div class="rv-cacts">${ready ? `<button class="btn primary rv-go" data-act="fc-review-start" data-course="${esc(course)}">Start Review</button>` : ""}${more}</div>
+    <div class="rv-cacts">${ready ? `<button class="btn primary rv-go" data-act="fc-review-start" data-course="${esc(course)}">Start Review</button>` : ""}${listen}${more}</div>
   </section>`;
 }
 function viewFlashcards(){

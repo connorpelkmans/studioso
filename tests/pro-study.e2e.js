@@ -162,9 +162,10 @@ function SEED(){
     ok(said.includes("Energy currency of the cell"), "then the back, after the pause");
     await page.click('[data-act="ls-play"]'); await page.waitForTimeout(100);
     ok(await page.locator('.ls-play[aria-label="Play"]').count() === 1, "pause");
-    await page.click('[data-act="ls-set"][data-k="set"][data-id="tricky"]'); await page.waitForTimeout(200);
-    ok(/Card 1 of 3/.test(await page.locator(".ls-deck").textContent()) && /Ribosome/.test(await page.locator(".ls-card").textContent()), "Tricky: the most-missed card first");
-    await page.click('[data-act="ls-set"][data-k="order"][data-id="back"]'); await page.waitForTimeout(200);
+    ok(/1 picture card skipped/.test(await page.locator(".ls-skip").textContent()), "the picture card is said to be skipped");
+    await page.click('[data-act="ls-set"][data-k="set"][data-id="weak"]'); await page.waitForTimeout(200);
+    ok(/Card 1 of 1/.test(await page.locator(".ls-deck").textContent()) && /Ribosome/.test(await page.locator(".ls-card").textContent()), "Weak Spots: the card you keep missing");
+    await page.click(".ls-opts summary"); await page.click('[data-act="ls-set"][data-k="order"][data-id="back"]'); await page.waitForTimeout(200);
     ok(/Makes proteins/.test(await page.locator(".ls-card .ls-a").textContent()), "Back first");
     await page.evaluate(() => dlg.close()); await page.waitForTimeout(150);
     ok(page.errs.length === 0, "no console errors (Pro): " + page.errs.join(" | "));
