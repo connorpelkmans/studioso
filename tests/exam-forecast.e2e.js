@@ -29,7 +29,8 @@ const seedWith = done => {
       const t = await dlgText(page);
       ok(/Exam Day Forecast/.test(t) && new RegExp("~" + f.full + "%").test(t) && /If you do all 3 sessions in your plan/.test(t), "with no pace yet, one exam-day number: if you do every session in the plan");
       ok(await page.locator("#ppBody .pp-fc .pp-fc-n").count() === 1 + (f.now != null ? 1 : 0), "one exam-day number (beside today's, once there is one)");
-      ok(await page.locator('#ppBody .pp-fc [data-act="tb-open"]').count() <= 1 && (f.weakest.full >= 85 || /Weakest topic/.test(t)), "it names the weakest topic only when one would still lag");
+      const nx = await page.evaluate(() => { const v = SBPREP.mapOf("ex1").next; return v ? (v.t ? v.t.name : v.name) || "" : ""; });
+      ok(await page.locator('#ppBody .pp-fc [data-act="tb-open"], #ppBody .pp-fc [data-act="qc-open"]').count() <= 1 && (!nx || new RegExp("Do Next[\\s\\S]*" + nx).test(t)), "then the best next move, the topic map's Do Next, with one button: " + nx);
       ok(await F.noHScroll(page) && await F.dlgScroll(page), `${W}px: nothing scrolls sideways`);
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
@@ -66,7 +67,7 @@ const seedWith = done => {
       }));
       ok(hid.length >= 1 && hid[0].t === `~${day}%`, "free: the blurred exam-day number is the student's real forecast: " + JSON.stringify(hid));
       ok(hid.every(h => h.blur && h.sel && h.hidden), "free: every blurred part is blurred, can't be selected and isn't read aloud");
-      ok(f.weakest && f.weakest.full < 85 ? hid.length === 2 && hid[1].t === f.weakest.name : hid.length === 1, "free: the weakest topic is blurred too, when there is one");
+      ok(hid.length === (f.pace != null ? 2 : 1) && await page.locator("#ppBody .pp-fc-lock .pp-fc-now .pp-fc-hid").count() === 0 && await page.locator("#ppBody .pp-fc-lock .pp-fc-next").count() === 0, "free: only the exam-day figures are blurred; ready today stays clear, and the locked card has no Do Next");
       ok(/Your exam-day forecast comes with Studyboard Pro/.test(await page.getAttribute("#ppBody .pp-fc-lock .pp-fc-big", "aria-label")), "free: screen readers hear what the blurred number is, without the number");
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "free: nothing scrolls sideways");
       await page.click('#ppBody [data-act="pp-fc-pro"]'); await page.waitForTimeout(400);

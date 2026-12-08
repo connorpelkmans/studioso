@@ -123,8 +123,8 @@ function reply(ctx, t){
   const chips = await page.$$eval("#sxAnswer .sx-from .sx-src", bs => bs.map(b => b.textContent));
   ok(chips.some(c => /Sticky note: Photosynthesis/.test(c)) && chips.some(c => /Lecture: Lecture 3 Photosynthesis/.test(c)), "source chips name the note and the lecture");
   ok(await page.locator('#sxAnswer .sx-fu [data-sx="fu"]').count() === 2, "two suggested follow-ups");
-  ok(await page.locator('#sxAnswer [data-sx="mk-cards"]').count() === 1 && await page.locator('#sxAnswer [data-sx="quiz"]').count() === 1 && await page.locator('#sxAnswer [data-sx="save-note"]').count() === 1, "Make Flashcards, Quiz Me and Save as Note under the answer");
-  ok(await page.locator('#sxAnswer [data-sx="quiz"] .pro-badge').count() === 0, "no PRO badge on Quiz Me for Pro");
+  ok(await page.locator('#sxAnswer [data-sx="mk-cards"]').count() === 1 && await page.locator('#sxAnswer [data-sx="quiz"]').count() === 1 && await page.locator('#sxAnswer [data-sx="save-note"]').count() === 1, "Make Flashcards, Quick Check and Save as Note under the answer");
+  ok(await page.locator('#sxAnswer [data-sx="quiz"] .pro-badge').count() === 0, "no PRO badge on Quick Check for Pro");
 
   const before = (await H(page)).notes.length;
   await page.click('#sxAnswer [data-sx="save-note"]');
@@ -160,28 +160,27 @@ function reply(ctx, t){
 
   await openSearch(page); await page.waitForSelector("#sxDlg[open]");
   await page.click('#sxAnswer [data-sx="quiz"]');
-  await page.waitForSelector("#sxAnswer .sx-tutor .sx-tq", {timeout: 10000});
-  ok(/Question 1 of 3/.test(await page.textContent("#sxAnswer .sx-tutor")), "Quiz Me asks question 1 of 3");
-  await page.click('#sxAnswer [data-sx="tq-opt"][data-id="0"]');
-  await page.waitForSelector("#sxAnswer .sx-tres.ok");
-  ok(await page.locator("#sxAnswer .sx-topt.ok").count() === 1 && await page.locator("#sxAnswer .sx-tutor .sx-from .sx-src").count() === 1, "a right answer is marked Correct, with the source it came from");
-  await page.click('#sxAnswer [data-sx="tq-next"]');
-  await page.waitForSelector("#sxTutorIn");
-  await page.fill("#sxTutorIn", "the green pigment in leaves"); await page.press("#sxTutorIn", "Enter");
-  await page.waitForSelector("#sxAnswer .sx-tres.ok");
+  // Quick Check replaces the in-palette quiz: it opens its own sheet on the answer
+  await page.waitForSelector(".qc-sheet .qc-stem", {timeout: 10000});
+  ok(!(await page.evaluate(() => document.querySelector("#sxDlg").open)) && /Quick Check/.test(await page.textContent(".qc-sheet .sheet-head")) && /Question 1 of 3/.test(await page.textContent(".qc-sheet")), "Quick Check opens in its own sheet, question 1 of 3");
+  ok(ctx.quizzes.length === 1 && /thylakoid/.test(ctx.quizzes[0]), "the questions are written from the answer and its sources");
+  await page.click('.qc-sheet [data-qc="opt"][data-k="0"]');
+  await page.waitForSelector(".qc-fb.ok");
+  ok(/Right\./.test(await page.textContent(".qc-fb")), "a right answer is marked right");
+  await page.click('.qc-sheet [data-qc="next"]');
+  await page.waitForSelector("#qcIn");
+  await page.fill("#qcIn", "the green pigment in leaves"); await page.press("#qcIn", "Enter");
+  await page.waitForSelector(".qc-fb.ok", {timeout: 8000});
   ok(ctx.judges.length === 1 && /EXPECTED ANSWER: Chlorophyll/.test(ctx.judges[0]) && /STUDENT'S ANSWER: the green pigment in leaves/.test(ctx.judges[0]), "a typed answer in other words is checked by the AI");
-  ok(/that green pigment is chlorophyll/.test(await page.textContent("#sxAnswer .sx-tutor")), "and explained");
-  await page.click('#sxAnswer [data-sx="tq-next"]');
-  await page.click('#sxAnswer [data-sx="tq-opt"][data-id="0"]');
-  await page.waitForSelector("#sxAnswer .sx-tres.no");
-  ok(/The answer is False/.test(await page.textContent("#sxAnswer .sx-tres")), "a wrong answer says what the right one is");
-  await page.click('#sxAnswer [data-sx="tq-next"]');
-  ok(/You got 2 of 3 right/.test(await page.textContent("#sxAnswer .sx-tutor")), "the score at the end");
-  await page.click('#sxAnswer [data-sx="tq-save"]');
-  await page.waitForSelector("dialog[open] #arSave");
-  await page.click("#arSave"); await page.waitForTimeout(300);
-  const qz = Object.values((await H(page)).decks).filter(d => d.courseId === "c1").flatMap(d => d.aiQuizzes || []);
-  ok(qz.length === 1 && qz[0].questions.length === 3, "Save as Practice Quiz saves the quiz in Biology (BIO101)");
+  ok(/that green pigment is chlorophyll/.test(await page.textContent(".qc-fb")), "and explained");
+  await page.click('.qc-sheet [data-qc="next"]');
+  await page.click('.qc-sheet [data-qc="opt"][data-k="0"]');
+  await page.waitForSelector(".qc-fb.no");
+  ok(/The answer is False/.test(await page.textContent(".qc-fb")), "a wrong answer says what the right one is");
+  await page.click('.qc-sheet [data-qc="next"]');
+  await page.waitForSelector(".qc-sheet .tb-score");
+  ok(/2 of 3 right/.test(await page.textContent(".qc-sheet .tb-score")), "the score at the end");
+  await closeAll(page);
 
   await openSearch(page); await page.waitForSelector("#sxDlg[open]");
   await page.click('#sxAnswer [data-sx="restart"]');
@@ -223,15 +222,15 @@ function reply(ctx, t){
   await ask(fp, "How does light get absorbed in photosynthesis?");
   await answered(fp, 1); await fp.waitForSelector("#sxAnswer .sx-cite");
   ok(await fp.locator('#sxAnswer [data-sx="mk-cards"]').count() === 1 && await fp.locator('#sxAnswer [data-sx="save-note"]').count() === 1, "free: cited answers, Make Flashcards and Save as Note");
-  ok(/1 free · next one /.test(await fp.locator('#sxAnswer [data-sx="quiz"]').textContent()) && await fp.locator('#sxAnswer [data-sx="quiz"] .pro-badge').count() === 0, "free: Quiz Me says how many free sessions are left, and when the next one comes");
-  ok(await fp.evaluate(() => StudyboardPlan.runsLeft("quiz") === 1), "free: 1 free Quiz Me session every two weeks");
+  ok(/1 free · next one /.test(await fp.locator('#sxAnswer [data-sx="quiz"]').textContent()) && await fp.locator('#sxAnswer [data-sx="quiz"] .pro-badge').count() === 0, "free: Quick Check says how many free checks are left, and when the next one comes");
+  ok(await fp.evaluate(() => StudyboardPlan.runsLeft("quiz") === 1), "free: 1 free Quick Check every two weeks");
   // the free sessions used up: back to the PRO badge and the Pro sheet
   await fp.evaluate(async () => { await StudyboardPlan.takeRun("quiz", null, {quiet: true}); });
   ok(await fp.evaluate(() => StudyboardPlan.runsLeft("quiz") === 0), "free: none left once it's used");
   ok(await fp.evaluate(() => { const s = document.querySelector("#sxDlg .sx"); return s.scrollWidth <= s.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1; }), "no sideways scrolling at 390px");
   await fp.click('#sxAnswer [data-sx="quiz"]');
   await fp.waitForSelector("dialog[open] .plan-sheet, dialog[open] .pro-sheet", {timeout: 5000}).catch(() => {});
-  ok(/used your 1 free Quiz Me session every two weeks/.test(await fp.evaluate(() => (document.querySelector("dialog[open]") || {}).textContent || "")), "free: Quiz Me opens the Pro sheet with the reason");
+  ok(/used your 1 free Quick Check/.test(await fp.evaluate(() => (document.querySelector("dialog[open]") || {}).textContent || "")), "free: Quick Check opens the Pro sheet with the reason");
   ok(fctx.quizzes.length === 0, "free: no quiz is written");
   ok(fp.errs.length === 0, "no page errors: " + fp.errs.join("; "));
   // planner answers follow the course picked under Ask About when the question names none

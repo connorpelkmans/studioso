@@ -78,15 +78,15 @@ const UID = "00000000-0000-4000-8000-000000000001";
       await page.click(".gs-pro .gs-more"); await page.waitForTimeout(200);
       ok(await page.evaluate(() => document.querySelector(".gs-pro .gs-more").textContent === "Show Fewer" && document.querySelectorAll("#gsList .gs-row").length === 4), "Show 3 More opens the whole checklist, with Show Fewer to fold it again");
       c = await card(page);
-      ok(JSON.stringify(c.pro.map(r => r.t)) === JSON.stringify(["Ask Studyboard AI Pro", "Solve a homework problem from a photo", "Record a lecture", "Get quizzed on your notes", "Try a Pro theme"]) && c.pro[0].next && /Quiz Me|Stuck on a problem/.test(c.text), "with the free AI and a course with notes: the AI, Solve a Problem, Record a Lecture, Quiz Me, then the theme: " + JSON.stringify(c.pro.map(r => r.t)));
+      ok(JSON.stringify(c.pro.map(r => r.t)) === JSON.stringify(["Ask Studyboard AI Pro", "Solve a homework problem from a photo", "Record a lecture", "Get quizzed on your notes", "Try a Pro theme"]) && c.pro[0].next && /Quick Check|Stuck on a problem/.test(c.text), "with the free AI and a course with notes: the AI, Solve a Problem, Record a Lecture, Quick Check, then the theme: " + JSON.stringify(c.pro.map(r => r.t)));
       await page.setViewportSize({width: 390, height: 900}); await page.waitForTimeout(300); await page.screenshot({path: (process.env.SHOT || "/dev/null").replace(".png", "-full.png")}).catch(() => {}); await page.setViewportSize({width: 1100, height: 900}); await page.waitForTimeout(300);
       ok(/\d of \d done/.test(c.text) && !/of 7 done|of 8 done|of 9 done/.test(c.text) && c.flat, "Getting Started's count leaves them out, and it fits a wide screen");
       await page.click('.gs-pro [data-id="p_ai"]'); await page.waitForTimeout(500);
       ok(await page.evaluate(() => __sbProStudy.ui.tab === "companion") && !(await page.evaluate(() => SBGS.proItems().find(i => i.id === "p_ai").done)), "Ask Studyboard AI Pro opens the companion's chat; opening it isn't using it");
-      // the app marks them when they're really used (01-ai.js on an answer, 30-search.js when Quiz Me's questions are ready)
+      // the app marks them when they're really used (01-ai.js on an answer, 30-search.js when Quick Check's questions are ready)
       await page.evaluate(() => { SBGS.mark("p_ai"); SBGS.mark("p_solve"); SBGS.mark("p_lec"); SBGS.mark("p_quiz"); __sbProStudy.ui.tab = "board"; window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       c = await card(page);
-      ok(c.pro[0].ok && c.pro[1].ok && c.pro[2].ok && c.pro[3].ok && !c.pro[4].ok && c.pro[4].next, "an answer from the AI, a solved problem, a lecture and a Quiz Me tick theirs; the theme is next");
+      ok(c.pro[0].ok && c.pro[1].ok && c.pro[2].ok && c.pro[3].ok && !c.pro[4].ok && c.pro[4].next, "an answer from the AI, a solved problem, a lecture and a Quick Check tick theirs; the theme is next");
       // hiding the card hides all of it, and nothing else brings it back
       await page.click('.gs-card [data-act="gs-hide"]'); await page.waitForTimeout(600);
       ok(await page.locator(".gs-card").count() === 0 && await page.locator(".gs-pro").count() === 0, "hiding Getting Started hides the Pro list with it");
@@ -128,7 +128,7 @@ const UID = "00000000-0000-4000-8000-000000000001";
       await page.evaluate(() => { localStorage.setItem("sb:gs", JSON.stringify({p_quiz: 1, p_theme: 1})); localStorage.removeItem("studyboard:proShownAt"); StudyboardPlan.trialEnded(); });
       await page.waitForSelector("#qod.te-pop", {timeout: 8000});
       const t = await page.evaluate(() => document.querySelector("#qod").innerText.replace(/\s+/g, " "));
-      ok(t.includes("In your free weeks you used Quiz Me and a Pro theme. They're part of Pro."), "the free-weeks-ended popup names what they tried: " + t.slice(0, 400));
+      ok(t.includes("In your free weeks you used Quick Check and a Pro theme. They're part of Pro."), "the free-weeks-ended popup names what they tried: " + t.slice(0, 400));
       ok(await page.evaluate(() => document.querySelector("#qod").scrollWidth <= innerWidth), "and still fits a phone");
       await ctx.close();
     }

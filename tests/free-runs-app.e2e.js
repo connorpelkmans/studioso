@@ -55,7 +55,7 @@ const UID = "11111111-1111-1111-1111-111111111111";
       await p2.goto(base); await p2.waitForSelector("#view", {state: "attached"}); await p2.waitForFunction(() => window.StudyboardPlan && window.SBPRO); await p2.waitForTimeout(400);
       ok(await p2.evaluate(() => !window.__sbRunsTest && SBPRO.locked()), "a real build: no test hook, the paywall on");
       ok(await p2.evaluate(() => StudyboardPlan.runsLeft("quiz")) === 0, "signed out: no free uses to show");
-      ok(await p2.evaluate(() => StudyboardPlan.takeRun("quiz")) === false && /Sign in to use your free Quiz Me session/.test(await p2.evaluate(() => document.getElementById("toastMsg").textContent)), "signed out: none taken, and it says to sign in");
+      ok(await p2.evaluate(() => StudyboardPlan.takeRun("quiz")) === false && /Sign in to use your free Quick Check\./.test(await p2.evaluate(() => document.getElementById("toastMsg").textContent)), "signed out: none taken, and it says to sign in");
       await c2.close();
     }
 
@@ -95,7 +95,7 @@ const UID = "11111111-1111-1111-1111-111111111111";
     /* None left: the Pro sheet, nothing taken */
     ok(await page.evaluate(() => StudyboardPlan.takeRun("quiz")) === false, "the server says none are left: refused");
     await page.waitForTimeout(300);
-    ok(await page.locator("dialog[open] .plan-sheet").count() === 1 && /used your 1 free Quiz Me session/.test(await dlgText()), "and the Pro sheet says so");
+    ok(await page.locator("dialog[open] .plan-sheet").count() === 1 && /used your 1 free Quick Check/.test(await dlgText()), "and the Pro sheet says so");
     await closeAll();
     ok(await page.evaluate(() => StudyboardPlan.runsLeft("quiz")) === 0, "the label follows the server: 0 left");
 

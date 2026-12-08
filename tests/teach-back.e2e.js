@@ -19,12 +19,14 @@ const EXPLAIN = "Kinematics is about how things move. Velocity is just how fast 
 const QREPLY = {questions: [{q: "Why is velocity a vector when speed isn't?", source: "S1"}, {q: "How do you find final velocity from starting velocity, acceleration and time?", source: "S2"}, {q: "What does acceleration measure?", source: "S3"}]};
 const isQ = ctx => /Write exactly 3 short/.test(JSON.stringify(ctx.aiCalls[ctx.aiCalls.length - 1] || {}));
 const mk = async (...a) => { const r = await F.mk(...a), c = r.ctx; let v; Object.defineProperty(c, "aiReply", {configurable: true, get: () => () => isQ(c) ? QREPLY : (typeof v === "function" ? v() : v), set: x => { v = x; }}); return r; };
-const pass = async page => { await page.waitForTimeout(250); if (await page.locator(".tb-scope").count()) { await page.click(".tb-scope [data-submit]"); await page.waitForTimeout(400); } };
+const pass = async page => { await page.waitForTimeout(250); for (let i = 0; i < 3 && await page.locator(".tb-scope [data-submit]").count(); i++) { await page.click(".tb-scope [data-submit]").catch(() => {}); await page.waitForTimeout(400); } };
 const box = async page => { await page.waitForFunction(() => !document.querySelector(".tb-qwait"), null, {timeout: 8000}).catch(() => {}); return (await page.locator("#tbA0").count()) ? "#tbA0" : "#tbText"; };
 const say = async (page, t) => { const b = await box(page); await page.fill(b, t); if (b === "#tbA0") { await page.fill("#tbA1", ""); await page.fill("#tbA2", ""); } };
 const said = async page => page.locator(await box(page)).inputValue();
 const dlgText = page => page.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || "");
-const openTopic = async (page, tid) => { await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400); await page.click(`#ppBody .tm-list [data-act="tb-open"][data-topic="${tid}"]`); await pass(page); };
+// Shaky topics carry a Teach It Back link on the map; the others get Quick Check's "Check It", so Teach It Back opens through its act
+const tbTopic = async (page, tid) => { const l = page.locator(`#ppBody .tm-list [data-act="tb-open"][data-topic="${tid}"]`); if (await l.count()) await l.first().click(); else { await F.act(page, "tb-open", "ex1", {topic: tid}); await page.waitForSelector(".tb-scope [data-submit], #tbText, #tbA0, .tb-a", {timeout: 5000}).catch(() => {}); await page.waitForTimeout(600); } };
+const openTopic = async (page, tid) => { await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400); await tbTopic(page, tid); await pass(page); };
 // Other AI features may call on load; only count Teach It Back's own calls
 const tbCalls = ctx => ctx.aiCalls.filter(c => /<explanation>/.test(JSON.stringify(c)));
 const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t => t.id === tid).conf;
@@ -38,11 +40,11 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       const {ctx, page} = await mk(browser, W, H, {ai: true});
       ctx.aiReply = REPLY;
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
-      ok(await page.locator('#ppBody .tm-list [data-act="tb-open"]').count() === 3, "each topic in the Prep Plan has a quiet Teach It Back link");
+      ok(await page.locator('#ppBody .tm-list [data-act="tb-open"][data-topic="t2"]').count() === 1 && await page.locator('#ppBody .tm-list [data-act="tb-open"], #ppBody .tm-list [data-act="qc-open"]').count() === 3, "each topic in the Prep Plan has a quiet check link: Teach It Back for the Shaky one, Check It for the rest");
       ok(await page.locator('#ppBody [data-act="tb-open"] .pro-badge').count() === 0, "no PRO badge for Pro");
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "no horizontal scroll in the Prep Plan");
       await page.screenshot({path: path.join(OUT, `prep-${W}.png`)});
-      await page.click('#ppBody .tm-list [data-act="tb-open"][data-topic="t1"]'); await pass(page);
+      await tbTopic(page, "t1"); await pass(page);
       ok(/Teach It Back/.test(await page.locator("#dlg .sheet-head h2").textContent()) && /Kinematics/.test(await dlgText(page)), "the sheet opens on the topic");
       ok(/Deck: Mechanics \(3 cards\)/.test(await dlgText(page)) && /Note: Motion definitions/.test(await dlgText(page)), "it says what the explanation is checked against");
       await say(page, "Kinematics is motion."); await page.click('[data-tb="check"]'); await page.waitForTimeout(200);
@@ -106,10 +108,10 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
       const sb = page.locator('#ppBody .pp-sess [data-act="tb-open"][data-sess="s1"]');
       ok(await sb.count() === 1 && /Teach It Back/.test(await sb.textContent()), "in the Prep Plan, the teach-back session's button is Teach It Back");
-      ok(await page.locator('#ppBody .pp-sess [data-act="prep-open-mat"][data-id="s1"]').count() === 0 && await page.locator('#ppBody .pp-sess [data-act="prep-open-mat"][data-id="s2"]').count() === 1, "it replaces the material button there; a flashcards session keeps Open Deck");
+      ok(await page.locator('#ppBody .pp-sess [data-act="prep-start"][data-id="s1"]').count() === 0 && await page.locator('#ppBody .pp-sess [data-act="prep-start"][data-id="s2"]').count() === 1, "it replaces the launcher there; a flashcards session keeps its own Start button");
       ok(await page.evaluate(() => /data-sess="s1"/.test(SBPREP.matBtn(SBPREP.sessions("ex1").find(t => t.id === "s1")))), "the same button wherever the session shows (Today's Plan, Next Up)");
       // opened from a topic link, a check doesn't tick a session that isn't due yet
-      await page.click('#ppBody .tm-list [data-act="tb-open"][data-topic="t1"]'); await pass(page);
+      await tbTopic(page, "t1"); await pass(page);
       await say(page, EXPLAIN); await page.click('[data-tb="check"]'); await page.waitForSelector(".tb-sug", {timeout: 8000});
       ok((await F.store(page)).tasks.find(t => t.id === "s1").status === "todo", "from a topic link, tomorrow's session stays to do");
       await page.keyboard.press("Escape"); await page.waitForTimeout(300);
@@ -205,8 +207,8 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       await page.click('[data-tb="again"]'); await page.waitForTimeout(600);
       ok(/used your free Teach It Back check for this exam/.test(await dlgText(page)) && await page.locator("#tbText, .tb-a").count() === 0, "free: Try Again opens the Pro sheet with the reason");
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
-      ok(await page.locator('#ppBody [data-act="tb-open"] .pro-badge').count() === 4, "free: with the exam's free check used, each Teach It Back (3 topics and the teach-back session) shows a PRO badge");
-      await page.click('#ppBody .tm-list [data-act="tb-open"][data-topic="t1"]'); await page.waitForTimeout(600);
+      ok(await page.locator('#ppBody [data-act="tb-open"]').count() >= 2 && await page.locator('#ppBody [data-act="tb-open"]:not(:has(.pro-badge))').count() === 0, "free: with the exam's free check used, each Teach It Back (the Shaky topic and the teach-back session) shows a PRO badge");
+      await tbTopic(page, "t1"); await page.waitForTimeout(600);
       // the Pro sheet comes once a week for the same reason; a second tap that week gets a short note with See Pro
       ok(/used your free Teach It Back check for this exam/.test(await page.evaluate(() => document.body.innerText)) && await page.locator("#tbText, .tb-a").count() === 0, "free: another topic says the free check is used, with Pro");
       ok(tbCalls(ctx).length === 1, "free: no more AI calls");
@@ -230,7 +232,7 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       const {ctx, page} = await mk(browser, 1280, 800, {ai: true, seed});
       ctx.aiReply = REPLY;
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
-      await page.click('#ppBody .tm-list [data-act="tb-open"][data-topic="t3"]'); await page.waitForTimeout(400);
+      await tbTopic(page, "t3"); await page.waitForTimeout(400);
       const sheet = await dlgText(page);
       ok(await page.locator(".tb-scope").count() === 1 && /What's on Your Midterm\?/.test(sheet), "the first time, it asks what's on the exam");
       ok(/Waves Review[\s\S]*studied in the last 2 weeks/.test(sheet) && await page.locator('.tb-scope [data-sc="deck:d3"]').isChecked(), "a deck of the course studied in the last two weeks is listed and ticked");
@@ -301,7 +303,8 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       ok(/nothing to study it with yet/.test(await page.locator(".tm-row", {hasText: "Waves"}).textContent()) && await page.locator('.tm-row', {hasText: "Waves"}).locator('[data-pp="gen"]').count() === 1, "a topic with no material offers to make flashcards");
       ok(/Add the study guide/.test(await page.locator(".tm-from").textContent()), "it says the list is from the plan, and asks for the study guide");
       // a check moves the topic
-      await page.click('.tm [data-act="tb-open"][data-topic="t1"]'); await pass(page);
+      ok(await page.locator('.tm [data-act="qc-open"][data-topic="t1"]').count() === 1 && await page.locator('.tm [data-act="tb-open"][data-topic="t2"]').count() === 1, "Kinematics (not Shaky) gets Check It; Forces (you said Shaky) gets Teach It Back");
+      await F.act(page, "tb-open", "ex1", {topic: "t1"}); await page.waitForTimeout(600); await pass(page);
       await say(page, EXPLAIN); await page.click('[data-tb="check"]'); await page.waitForSelector(".tb-map", {timeout: 8000});
       await page.click('[data-tb="map"]'); await page.waitForTimeout(600);
       const k = page.locator(".tm-row", {hasText: "Kinematics"});
