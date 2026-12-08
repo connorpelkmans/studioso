@@ -248,3 +248,12 @@ dialog > .sheet:has(> :is(.occv-band,.g2-sheet-head):first-child){border-radius:
 .ficon.k-link{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent)}
 .tf-files .ficon.k-link svg{width:15px;height:15px}
 @media (forced-colors:active){.ficon.k-link{border:1px solid CanvasText}}
+
+/* Task form: quiet section labels split the long form into what, when, planning and notes; extra reminders fold away */
+form.sheet .tf-sec{margin:14px 0 -2px;padding-top:12px;border-top:1px solid var(--line);font:800 .72rem/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+form.sheet details.rm-more{border:1px solid var(--line);border-radius:12px;padding:0 12px}
+form.sheet details.rm-more > summary.rm-sum{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:.92rem}
+form.sheet details.rm-more > summary.rm-sum .hint{font-weight:500;color:var(--muted)}
+form.sheet details.rm-more[open] > summary.rm-sum{border-bottom:1px solid var(--line);margin-bottom:10px}
+form.sheet details.rm-more > .rm-in{display:grid;gap:8px;padding-bottom:12px}
+form.sheet details.rm-more > summary.rm-sum::after{margin-left:auto}

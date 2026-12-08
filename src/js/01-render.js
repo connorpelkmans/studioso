@@ -643,10 +643,12 @@ function taskForm(t, preset = {}){
         <label class="f">Course<select name="courseId">${courseOpts}</select></label>
       </div>
       <label class="f" data-fld="reading"><span class="lbl">What to Read</span><input type="text" name="reading" maxlength="200" value="${esc(t.reading)}" placeholder="e.g. Ch. 4, pp. 101–130"></label>
+      <p class="tf-sec" aria-hidden="true">When</p>
       <div class="two">
         <label class="f"><span><span class="lbl" id="dueLbl">Due Date</span> <span class="req" id="dueReq" aria-hidden="true" hidden>*</span></span><input type="date" name="due" value="${esc(t.due)}"></label>
         <label class="f" data-fld="time"><span class="lbl">Due Time</span><input type="time" name="time" value="${esc(t.time)}"></label>
       </div>
+      <p class="tf-sec" aria-hidden="true">Planning and Grade</p>
       <div class="two">
         <label class="f" data-fld="start"><span class="lbl">Start Date</span><input type="date" name="start" value="${esc(isNew ? t.start : (t.start || startOf(t) || ""))}"></label>
         ${canRepeat ? `<label class="f" id="repeatWrap">Repeat<select name="repeat"><option value="">Doesn't repeat</option><option value="1">Every day</option><option value="7">Every week</option><option value="14">Every 2 weeks</option><option value="m">Every month</option></select></label>` : ""}
@@ -661,6 +663,7 @@ function taskForm(t, preset = {}){
       <label class="f" id="pctWrap" ${isNew ? "hidden" : ""}><span><span class="lbl" id="pctLbl">Progress</span> <span class="hint" id="pctOut">${t.pct}%</span></span><input type="range" name="pct" min="0" max="100" step="10" value="${t.pct}"><span class="mini" id="pctHint"></span></label>
       <p class="mini" id="pctFromCl" hidden style="margin:0"></p>
       ${!isNew && window.SBPREP ? SBPREP.formHtml(t) : ""}${!isNew && window.SBPRESENT && SBPRESENT.taskHtml ? SBPRESENT.taskHtml(t) : ""}
+      <p class="tf-sec" aria-hidden="true">Notes and Files</p>
       <label class="f"><span class="lbl" id="notesLbl">Notes</span><textarea name="notes" maxlength="5000">${esc(t.notes)}</textarea></label>
       ${window.SBDOCS ? SBDOCS.formHtml(t) : ""}
       ${!isNew && window.SBLMS_TASK ? SBLMS_TASK(t) : ""}
