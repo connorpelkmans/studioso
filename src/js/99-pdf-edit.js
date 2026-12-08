@@ -2229,12 +2229,20 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   }
 
   /* The edit bar */
-  // the tools under More
-  const MORE = [["fill", "Quick Fill", IC.fill, "Your name, ID, class and date"], ["header", "Header", IC.header, "Name and page numbers on every page"], ["find", "Find", IC.find, "Find and replace"], ["pages", "Pages", IC.pages, "Turn, move, add, take out, scan"], ["ocr", "Recognize Text", IC.ocr, "Make a scan's words real text"],
-    ["fields", "Make Fillable", IC.fields, "Turn blanks and boxes into fields"], ["stamp", "Stamp", IC.stamp, "Draft, Graded, Approved…"], ["watermark", "Watermark", IC.wm, "Faint text across every page"], ["link", "Link", IC.link, "Link to a web page or a page"], ["history", "History", IC.hist, "Undo, redo, go back"],
-    ["eq", "Equation", '<path d="M18 5H7l5 7-5 7h11"/>', "Math or chemistry, placed like a picture"], ["toc", "Contents", IC.toc, "Bookmarks: see, add and edit them"]];
+  // the editing tools under More (what a student does to a worksheet or a handout)
+  const MORE = [["fill", "Quick Fill", IC.fill, "Your name, ID, class and date"], ["find", "Find", IC.find, "Find and replace"], ["pages", "Pages", IC.pages, "Turn, move, add, take out, scan"], ["ocr", "Recognize Text", IC.ocr, "Make a scan's words real text"],
+    ["history", "History", IC.hist, "Undo, redo, go back"], ["eq", "Equation", '<path d="M18 5H7l5 7-5 7h11"/>', "Math or chemistry, placed like a picture"]];
+  // PDF Tools: what changes the file itself rather than what's read or answered on it. They live behind one PDF Tools entry (the
+  // reader's More, the end of Edit PDF's More, and Files), not in the reading or editing rows
+  const PTOOLS = [["header", "Header and Page Numbers", IC.header, "Your name and page numbers on every page"], ["stamp", "Stamp", IC.stamp, "Draft, Graded, Approved and your own"], ["watermark", "Watermark", IC.wm, "Faint text across every page"],
+    ["fields", "Make Fillable", IC.fields, "Turn blanks and boxes into fields to type in"], ["link", "Links", IC.link, "Link to a web page or to another page"], ["toc", "Bookmarks", IC.toc, "The table of contents: add and edit its entries"],
+    ["pw", "Password", '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', "A copy that needs a password to open"], ["cmp", "Compare Versions", IC.cmp, "What changed between two versions of this file"],
+    ["convert", "Convert", '<path d="M20 11a8 8 0 0 0-14.9-3.9M4 13a8 8 0 0 0 14.9 3.9"/><path d="M4 4v4h4M20 20v-4h-4"/>', "PDF to Word or pictures, and Word, PowerPoint or pictures to PDF"]];
+  const PTOOLS_WHY = "PDF Tools are part of Studyboard Pro: page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks, a password, comparing versions and converting files. Reading and highlighting are free.";
+  // the PDF tool in use (a stamp being placed, a link being drawn, a panel open): More shows its name
+  const ptoolOn = () => { const k = E.ptool || E.tool, id = k === "field" ? "fields" : k; return PTOOLS.find(m => m[0] === id) || null; };
   // The edit row fills up with the most useful of these, as many as fit at the row's width; the rest stay under More
-  const ROW_ORDER = ["find", "eq", "fill", "pages", "fields", "header", "stamp", "ocr", "link", "watermark", "history", "toc"];
+  const ROW_ORDER = ["find", "eq", "fill", "pages", "ocr", "history"];
   const rowExtra = () => ROW_ORDER.slice(0, E.fit || 0).map(k => MORE.find(m => m[0] === k)).filter(Boolean);
   const menuOnly = () => { const on = new Set(rowExtra().map(m => m[0])); return MORE.filter(m => !on.has(m[0])); };
   const fitTool = ([k, label, icon]) => `<button type="button" class="btn small pde-tool${k === "ocr" ? " ai-btn" : ""}" data-act="pde-tool" data-id="${k}" data-fit="1" aria-pressed="${E.place ? k === "eq" && !!E.place.eq : E.tool === k && !E.ptool || E.ptool === k}" title="${esc(label)}">${k === "ocr" ? `<span class="pde-ocr-ai">${AI_ICON}</span>${ico(icon).replace("<svg ", '<svg class="pde-ocr-ic" ')}` : ico(icon)}<span class="pde-lbl">${esc(label)}</span></button>`;
@@ -2275,7 +2283,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     // row. On a phone, main tools give way to More too, so the row stays one line
     const F = E.fitW, N = CORE.length, more = F.wl.length - 1, sum = (w, a, z) => w.slice(a, z).reduce((t, x) => t + x + gap, 0);
     const main = (w, c) => CORE_KEEP.slice(0, c).reduce((t, k) => t + w[CORE.findIndex(x => x[0] === k)] + gap, 0) + (w[N] ? w[N] + gap : 0);
-    const fits = (w, c, k) => main(w, c) + sum(w, N + 1, N + 1 + k) + (c < N || k < ROW_ORDER.length ? w[more] : 0) <= avail;
+    const fits = (w, c, k) => main(w, c) + sum(w, N + 1, N + 1 + k) + w[more] <= avail;   // More is always there: PDF Tools is its last entry
     const compact = !fits(F.wl, N, 0), w = compact ? F.wc : F.wl; let c = N, k = 0;
     if (dock) while (c > 1 && !fits(w, c, 0)) c--;
     if (c === N) while (k < ROW_ORDER.length && fits(w, c, k + 1)) k++;
@@ -2325,7 +2333,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       <label class="pde-chk"><input type="checkbox" id="pdeFindMc"${E.find.mc ? " checked" : ""}> Match case</label><label class="pde-chk"><input type="checkbox" id="pdeFindWw"${E.find.ww ? " checked" : ""}> Whole words</label>
       <button type="button" class="icon-btn" data-act="pde-find-step" data-id="-1" aria-label="Previous match">${ico(IC.left)}</button><button type="button" class="icon-btn" data-act="pde-find-step" data-id="1" aria-label="Next match">${ico(IC.right)}</button>
       <span class="mini" id="pdeFindN" aria-live="polite"></span><button type="button" class="btn small" data-act="pde-find-all" disabled>Replace All</button></span>` : "";
-    return `<span class="pde-tools" role="group" aria-label="Edit tools">${coreRow().map(coreTool).join("")}${coreMenu().some(c => c[0] === "pic") ? `<input type="file" id="pdeImgFile" accept="image/png,image/jpeg,image/webp,image/gif" class="sr" tabindex="-1" aria-hidden="true">` : ""}${rowExtra().map(m => fitTool(m)).join("")}${rowExtra().length < MORE.length || coreMenu().length ? `<span class="pde-more-wrap"><button type="button" class="btn small pde-tool" data-act="pde-more" aria-haspopup="menu" aria-expanded="${!!E.more}" aria-pressed="${menuOnly().some(m => m[0] === (E.ptool || E.tool)) || coreMenu().some(c => corePressed(c[0]))}" title="More tools">${ico('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')}<span class="pde-lbl">${esc((menuOnly().find(m => m[0] === (E.ptool || E.tool)) || coreMenu().find(c => corePressed(c[0])) || [0, "More"])[1])}</span></button>${E.more ? `<div class="pde-menu" role="menu">${histMenu()}${coreMenu().map(([k, label, icon, sub]) => `<button type="button" role="menuitem" class="pde-mi" data-act="pde-tool" data-id="${k}">${ico(icon)}<span><b>${label}</b><span class="mini">${sub}</span></span></button>`).join("")}${menuOnly().map(([k, label, icon, sub]) => `<button type="button" role="menuitem" class="pde-mi${k === "ocr" ? " ai-mi" : ""}" data-act="pde-tool" data-id="${k}">${k === "ocr" ? AI_ICON : ico(icon)}<span><b>${label}</b><span class="mini">${sub}</span></span></button>`).join("")}</div>` : ""}</span>` : ""}${histBtns()}</span>
+    return `<span class="pde-tools" role="group" aria-label="Edit tools">${coreRow().map(coreTool).join("")}${coreMenu().some(c => c[0] === "pic") ? `<input type="file" id="pdeImgFile" accept="image/png,image/jpeg,image/webp,image/gif" class="sr" tabindex="-1" aria-hidden="true">` : ""}${rowExtra().map(m => fitTool(m)).join("")}${`<span class="pde-more-wrap"><button type="button" class="btn small pde-tool" data-act="pde-more" aria-haspopup="menu" aria-expanded="${!!E.more}" aria-pressed="${!!ptoolOn() || menuOnly().some(m => m[0] === (E.ptool || E.tool)) || coreMenu().some(c => corePressed(c[0]))}" title="More tools">${ico('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')}<span class="pde-lbl">${esc((ptoolOn() || menuOnly().find(m => m[0] === (E.ptool || E.tool)) || coreMenu().find(c => corePressed(c[0])) || [0, "More"])[1])}</span></button>${E.more ? `<div class="pde-menu" role="menu">${histMenu()}${coreMenu().map(([k, label, icon, sub]) => `<button type="button" role="menuitem" class="pde-mi" data-act="pde-tool" data-id="${k}">${ico(icon)}<span><b>${label}</b><span class="mini">${sub}</span></span></button>`).join("")}${menuOnly().map(([k, label, icon, sub]) => `<button type="button" role="menuitem" class="pde-mi${k === "ocr" ? " ai-mi" : ""}" data-act="pde-tool" data-id="${k}">${k === "ocr" ? AI_ICON : ico(icon)}<span><b>${label}</b><span class="mini">${sub}</span></span></button>`).join("")}<button type="button" role="menuitem" class="pde-mi pde-mi-pt" data-act="pde-ptools">${ico(IC.header)}<span><b>PDF Tools…</b><span class="mini">Page numbers, stamps, a watermark, fields, links, bookmarks, a password</span></span></button></div>` : ""}</span>`}${histBtns()}</span>
       <span class="spacer"></span>
 
       <div class="pde-sub">
@@ -2535,12 +2543,13 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   }
 
   /* Opening a PDF straight into Edit: the reader opens, then Edit turns on once its first page is drawn */
-  function openEdit(id, page){
+  // tool: a PDF tool to start in ("ptools" opens the PDF Tools list with the page still in Read)
+  function openEdit(id, page, tool){
     if (!P.openReader) return;
-    P.openReader(id, page || 0);
+    P.openReader(id, page || 0, {pageView: true});   // Edit PDF works on the page itself (not the phone's Text View)
     const until = Date.now() + 20000, tick = () => {
       const r = R(), S = r && r.fid === id ? session() : null;
-      if (S && S.pages.size && $("#pdeBtn")) { if (!S.on) setOn(true); return; }
+      if (S && S.pages.size && $("#pdeBtn")) { if (tool === "ptools") ptoolsPanel(); else if (tool) ptoolGo(tool); else if (!S.on) setOn(true); return; }
       if (Date.now() < until && dlg.open) setTimeout(tick, 120);
     };
     setTimeout(tick, 120);
@@ -2571,6 +2580,25 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     try { if (L.runUsedOn && L.runUsedOn("pdfedit", fid)) return "open"; return L.runsLeft("pdfedit") > 0 ? "left" : ""; } catch (e) { return ""; }
   }
   const EDIT_WHY = "Editing PDFs is part of Studyboard Pro: retype text, fill and sign forms, add pages, and the rest of the PDF tools. Reading and highlighting are free.";
+  // picking a tool in Edit PDF (the row, More, or PDF Tools)
+  function toolGo(S, id, el){
+    if (S.ed) commit(); S.place = null; if (S.more) { S.more = false; bar(); }
+    // a tool that opens a panel: back to Edit Text with nothing picked, and the tool shows as pressed while its panel is open
+    if (PANEL_TOOLS.includes(id)) { S.sel = null; S.multi = null; S.picSel = null; S.lineOnly = false; S.tool = "text"; S.ptoolNext = {id, at: Date.now()}; repaint(); }
+    // Picture from More (a phone row with no room for it): the file picker of the hidden input the row keeps for it
+    if (id === "pic") { const f = $("#pdeImgFile"); if (f) f.click(); return; }
+    if (id === "toc") { contentsPanel(); return; }
+    if (id === "sign") { signPanel(); return; }
+    if (id === "eq") { eqPlace(el); return; }
+    if (id === "pages") { pagesPanel(); return; }
+    if (id === "header") { headerPanel(); return; }
+    if (id === "ocr") { ocrPanel(); return; }
+    if (id === "fields") { fieldsPanel(); return; }
+    if (id === "watermark") { watermarkPanel(); return; }
+    if (id === "history") { historyPanel(); return; }
+    S.tool = S.tool === id && id === "find" ? "text" : id; S.sel = null; repaint(); bar();
+    if (S.tool === "find") setTimeout(() => { const q = $("#pdeFindQ"); if (q) q.focus(); }, 30);
+  }
   hook("act", (act, el, id) => {
     if (!act.startsWith("pde-")) return false;
     // free plan: reading and highlighting are free; editing is free on one PDF a term (freeEdit), then Pro
@@ -2586,6 +2614,9 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
         return true;
       }
     }
+    // free plan: these show in the Reader with the Pro tag, and say what they do (the one PDF a free plan edits keeps its PDF Tools)
+    if (P.locked() && PRO_ACTS[act] && !(/^pde-(ptool|ti$|cmp$)/.test(act) && freeEdit((R() || {}).fid) === "open")) { const L = PL(); if (L) L.openSheet(PRO_ACTS[act]); return true; }
+    if (act === "pde-ptools-open") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id, 0, el.dataset.tool || "ptools"), 0); return true; }
     if (act === "pde-edit") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id), 0); return true; }
     if (act === "pde-scan") { if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Scan to PDF is part of Studyboard Pro: photos of your pages, straightened into one PDF."); } else scanOpen(null); return true; }
     const S = session(); if (!S) return true;
@@ -2594,29 +2625,15 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       case "pde-dlmenu": {
         const wrap = el.closest(".pdr-split"), open = wrap.querySelector(".pdr-dlmenu");
         if (open) { open.remove(); el.setAttribute("aria-expanded", "false"); break; }
-        wrap.insertAdjacentHTML("beforeend", `<div class="pde-menu pdr-dlmenu" role="menu"><button type="button" role="menuitem" class="pde-mi" data-act="pde-dl">${ico(IC.down)}<span><b>Download PDF</b><span class="mini">This PDF with your edits</span></span></button><button type="button" role="menuitem" class="pde-mi" data-act="pde-ti">${ico('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4"/>')}<span><b>Turn In…</b><span class="mini">A copy to hand in: your name and the date at the top, page numbers, locked, under a size</span></span></button></div>`);
+        const free = P.locked() && freeEdit((R() || {}).fid) !== "open", tag = free ? " " + PRO_BADGE : "", f0 = fileOf(), toc = $("#pdeTocBtn");
+        wrap.insertAdjacentHTML("beforeend", `<div class="pde-menu pdr-dlmenu" role="menu">${free ? `<a role="menuitem" class="pde-mi pdr-mi-phone" href="${esc(fileHref(f0))}" ${fileAttr(f0)} target="_blank" rel="noopener noreferrer">${ico(IC.down)}<span><b>Download</b><span class="mini">This file as it is</span></span></a>` : `<button type="button" role="menuitem" class="pde-mi" data-act="pde-dl">${ico(IC.down)}<span><b>Download PDF</b><span class="mini">This PDF with your edits</span></span></button>`}<button type="button" role="menuitem" class="pde-mi" data-act="pde-ti">${ico('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4"/>')}<span><b>Turn In…${tag}</b><span class="mini">A copy to hand in: your name and the date at the top, page numbers, locked, under a size</span></span></button>${S.on ? "" : `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-rfind">${ico(IC.find)}<span><b>Find</b><span class="mini">A word or phrase in this reading</span></span></button>`}${!S.on && toc && !toc.hidden ? `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-toc">${ico(IC.toc)}<span><b>Contents</b><span class="mini">Jump to a chapter or section</span></span></button>` : ""}<button type="button" role="menuitem" class="pde-mi" data-act="pde-ptools">${ico(IC.header)}<span><b>PDF Tools…${tag}</b><span class="mini">Page numbers, stamps, a watermark, fields, links, bookmarks, a password</span></span></button></div>`);
         placeMenu(wrap.querySelector(".pdr-dlmenu"), wrap);
         el.setAttribute("aria-expanded", "true"); setTimeout(() => { const m = wrap.querySelector(".pdr-dlmenu .pde-mi"); if (m) m.focus({preventScroll: true}); }, 20); break;
       }
       case "pde-more": S.more = !S.more; bar(); if (S.more) setTimeout(() => { const m = [...dlg.querySelectorAll(".pde-menu .pde-mi")].find(x => x.offsetParent && !x.disabled); if (m) m.focus({preventScroll: true}); }, 20); break;
-      case "pde-tool":
-        if (S.ed) commit(); S.place = null; if (S.more) { S.more = false; bar(); }
-        // a tool that opens a panel: back to Edit Text with nothing picked, and the tool shows as pressed while its panel is open
-        if (PANEL_TOOLS.includes(id)) { S.sel = null; S.multi = null; S.picSel = null; S.lineOnly = false; S.tool = "text"; S.ptoolNext = {id, at: Date.now()}; repaint(); }
-        // Picture from More (a phone row with no room for it): the file picker of the hidden input the row keeps for it
-        if (id === "pic") { const f = $("#pdeImgFile"); if (f) f.click(); break; }
-        if (id === "toc") { contentsPanel(); break; }
-        if (id === "sign") { signPanel(); break; }
-        if (id === "eq") { eqPlace(el); break; }
-        if (id === "pages") { pagesPanel(); break; }
-        if (id === "header") { headerPanel(); break; }
-        if (id === "ocr") { ocrPanel(); break; }
-        if (id === "fields") { fieldsPanel(); break; }
-        if (id === "watermark") { watermarkPanel(); break; }
-        if (id === "history") { historyPanel(); break; }
-        S.tool = S.tool === id && id === "find" ? "text" : id; S.sel = null; repaint(); bar();
-        if (S.tool === "find") setTimeout(() => { const q = $("#pdeFindQ"); if (q) q.focus(); }, 30);
-        break;
+      case "pde-ptools": if (S.ed) commit(); if (S.more) { S.more = false; bar(); } ptoolsPanel(); break;
+      case "pde-ptool": ptoolGo(id); break;
+      case "pde-tool": toolGo(S, id, el); break;
       case "pde-size": { const e = selected(); if (e) restyle({fs: Math.max(2, Math.round((e.fs + (Number(id) || 1) * (e.fs >= 20 ? 2 : 0.5)) * 10) / 10)}); break; }
       case "pde-b": { const e = selected(); if (e) restyle({b: e.b ? 0 : 1}); break; }
       case "pde-i": { const e = selected(); if (e) restyle({i: e.i ? 0 : 1}); break; }
@@ -2643,10 +2660,10 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       case "pde-ask-stop": { const x = (S.ask || [])[Number(id)]; if (x && x.busy && x.ctl) { x.ctl.abort(); Object.assign(x, {busy: false, err: "Stopped."}); const l = $("#pdeAskLog"); if (l) l.innerHTML = askLog(); const qi = $("#pdeAskQ"); if (qi) { if (!qi.value.trim()) qi.value = x.q; qi.focus(); } } break; }
       case "pde-ask-retry": { const x = (S.ask || [])[Number(id)]; if (!x || x.busy) break; S.ask.splice(Number(id), 1); const qi = $("#pdeAskQ"); if (qi && qi.value.trim() === x.q) qi.value = ""; askGo(x.q); break; }
       case "pde-cite": citeGo(Number(id), el.dataset.q || ""); break;
-      case "pde-st": studyPanel(); break;
+      case "pde-st": studyPanel(el.dataset.from ? {from: el.dataset.from} : null); break;
       case "pde-st-go": studyGo(); break;
-      // the way forward without AI: Mark Up, to highlight and comment
-      case "pde-st-mark": { closePanel(); const mk = dlg.querySelector('[data-act="pdr-mode"][data-id="mark"]'); if (mk) mk.click(); break; }
+      // the way forward without AI: highlight some text and comment on it
+      case "pde-st-mark": closePanel(); toast("Select some text on the page, then choose Comment"); break;
       case "pde-st-add": cardsAdd(); break;
       case "pde-hist-step": S.more = false; histStep(Number(id) || -1); bar(); break;
       // back to just after change k: the later ones move to redo, newest last, so Redo brings them back in order
@@ -2723,18 +2740,43 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   hook("changed", changes => { if (E && changes.some(c => c.kind === "file" && c.id === E.fid)) { if (E.sel && !mine().some(e => e.id === E.sel) && !(E.ed && E.ed.e.id === E.sel)) E.sel = null; repaint(); for (const n of E.pages.keys()) paintForm(n); bar(); } });
 
 
-  /* Download: what goes into the copy (markup, locked answers, a smaller file) */
-  function downloadPanel(){
+  /* PDF Tools: one list of what changes the file itself. The page tools (header, stamp, watermark, fields, links, bookmarks) work in
+     Edit PDF, so picking one turns Edit on with that tool; the rest open their own panel */
+  function ptoolsPanel(){
+    const f = fileOf(), one = !f || f.revs.length < 2;
+    panel(`${panelHead("PDF Tools", "Changes to the file itself. What you read, highlight and write on it stays as it is.")}
+      <div class="pde-pb pde-ptlist">${PTOOLS.map(([k, label, icon, sub]) => `<button type="button" class="pde-mi pde-ptl" data-act="pde-ptool" data-id="${k}"${k === "cmp" && one ? " disabled" : ""}>${ico(icon)}<span><b>${esc(label)}</b><span class="mini">${esc(k === "cmp" && one ? "This file has one version so far" : sub)}</span></span></button>`).join("")}</div>`, "fonts ptools");
+  }
+  function ptoolGo(id){
+    const S = E; if (!S) return;
+    if (id === "cmp") { comparePanel(); return; }
+    if (id === "pw") { downloadPanel(true); return; }
+    if (id === "convert") { closePanel(); if (window.SBPDFT && SBPDFT.convert) SBPDFT.convert(); return; }
+    if (!PTOOLS.some(m => m[0] === id)) return;
+    closePanel(true);
+    if (!S.on) setOn(true);
+    toolGo(S, id, null);
+  }
+  // what each Pro part of the Reader does, said when a free plan taps it
+  const PRO_ACTS = {
+    "pde-ask": "Ask is part of Studyboard Pro: ask a question about this reading and get an answer from its own pages, with the page numbers. Reading and highlighting are free.",
+    "pde-st": "Study is part of Studyboard Pro: flashcards, a practice quiz or an outline made from this reading or from your highlights. Reading and highlighting are free.",
+    "pde-say": "Read Aloud is part of Studyboard Pro: hear the reading a sentence at a time, each one marked on the page. Reading and highlighting are free.",
+    "pde-ti": "Turn In is part of Studyboard Pro: a copy ready to hand in, with your name, page numbers and a size limit. Reading and highlighting are free.",
+    "pde-ptools": PTOOLS_WHY, "pde-ptool": PTOOLS_WHY, "pde-ptools-open": PTOOLS_WHY, "pde-cmp": PTOOLS_WHY};
+
+  /* Download: what goes into the copy (markup, locked answers, a smaller file). From PDF Tools, Password: the same copy, with a password */
+  function downloadPanel(pwMode){
     const marks = hasMarks(), anyForm = mine().some(e => e.k === "f") || [...E.pages.values()].some(pg => E.anns.has(pg.page));
     const pref = lsGet("studyboard:pdeDl") || {};
-    panel(`${panelHead("Download PDF", "A copy for sending, printing or turning in. Your file in Studyboard stays as it is.")}
+    panel(`${pwMode ? panelHead("Password-Protected Copy", "A copy that asks for a password before it opens. Your file in Studyboard stays without one.") : panelHead("Download PDF", "A copy for sending, printing or turning in. Your file in Studyboard stays as it is.")}
       <div class="pde-pb">
         ${marks ? `<label class="pde-chk"><input type="checkbox" id="pdeDlMarks"${pref.marks !== false ? " checked" : ""}> Include my highlights, comments and handwriting <span class="mini">(as standard PDF comments any PDF app shows)</span></label>` : ""}
         <label class="pde-chk"><input type="checkbox" id="pdeDlFlat"${pref.flat ? " checked" : ""}> Lock it: form answers and markup become part of the page${anyForm ? "" : " <span class=\"mini\">(nobody can change or remove them)</span>"}</label>
         <label class="f"><span class="lh">File size</span><select id="pdeDlSize"><option value="0">As it is</option><option value="150"${pref.size === 150 ? " selected" : ""}>Smaller (pictures at 150 dpi)</option><option value="100"${pref.size === 100 ? " selected" : ""}>Smallest (pictures at 100 dpi)</option></select></label>
         <p class="mini" style="margin:0">Making it smaller re-saves the pictures inside (photos and scans) at lower quality. Text stays sharp.</p>
-        <label class="pde-chk"><input type="checkbox" id="pdeDlPw"> Protect it with a password</label>
-        <div class="pde-pwbox" id="pdeDlPwBox" hidden><div class="pde-row2"><label class="f"><span class="lh">Password</span><input type="password" id="pdeDlPw1" autocomplete="new-password" maxlength="64"></label><label class="f"><span class="lh">Type it again</span><input type="password" id="pdeDlPw2" autocomplete="new-password" maxlength="64"></label></div>
+        <label class="pde-chk" hidden><input type="checkbox" id="pdeDlPw"${pwMode ? " checked" : ""}> Protect it with a password</label>
+        <div class="pde-pwbox" id="pdeDlPwBox"${pwMode ? "" : " hidden"}><div class="pde-row2"><label class="f"><span class="lh">Password</span><input type="password" id="pdeDlPw1" autocomplete="new-password" maxlength="64"></label><label class="f"><span class="lh">Type it again</span><input type="password" id="pdeDlPw2" autocomplete="new-password" maxlength="64"></label></div>
           <label class="pde-chk"><input type="checkbox" id="pdeDlPrint" checked> Allow printing</label><label class="pde-chk"><input type="checkbox" id="pdeDlCopy"> Allow copying text</label>
           <p class="mini" style="margin:0">Anyone opening it needs the password (AES-256). Studyboard doesn't keep it, so remember it. Your copy in Studyboard stays without a password.</p></div>
         <p class="mini bad" id="pdeDlMsg" aria-live="polite"></p>
@@ -2978,7 +3020,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const r = R(); if (!r || !r.doc) return;
     // contents changed here and not saved yet are what's shown (they go into the PDF when it's saved)
     const o = mine().find(e => e.k === "o"), outline = o ? o.items.map(it => ({title: it.t, dest: [it.p - 1], items: (it.kids || []).map(k => ({title: k.t, dest: [k.p - 1]}))})) : await r.doc.getOutline().catch(() => null);
-    if (!outline || !outline.length) { if (E.on) { tocEdit(); return; } closePanel(); toast("This PDF has no table of contents. Edit can add one (More, then Contents)."); return; }
+    if (!outline || !outline.length) { if (E.on) { tocEdit(); return; } closePanel(); toast("This PDF has no table of contents. PDF Tools can add one (More, then PDF Tools, then Bookmarks)."); return; }
     E.outline = [];
     const list = items => `<ul class="pde-toc">${items.slice(0, 500).map(it => { const k = E.outline.push(it.dest) - 1; return `<li><button type="button" class="pde-toc-item" data-act="pde-toc-go" data-id="${k}"><span class="pde-toc-t">${esc(it.title || "Untitled")}</span><span class="pde-toc-pg mini" data-k="${k}"></span></button>${it.items && it.items.length ? list(it.items) : ""}</li>`; }).join("")}</ul>`;
     const el = panel(`${panelHead("Contents", o ? "Your changes to the table of contents. They go into the PDF when you Save or Download." : "The PDF's own table of contents.")}<div class="pde-pb">${list(outline)}</div>${E.on ? `<div class="pde-pf"><span class="spacer"></span><button type="button" class="btn small" data-act="pde-toc-edit">Edit Contents</button></div>` : ""}`, "fonts toc");
@@ -3660,10 +3702,13 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   }
 
   /* Study: flashcards, a quiz or an outline note, from this PDF or from your highlights */
-  function studyPanel(){
+  // o.from: what to start from ("hl": your highlights, from the reader's Finished? bar)
+  function studyPanel(o){
     const r = R(), f = fileOf(), hls = (f.hl || []).filter(h => h && h.a === E.rev && (h.t || h.cm)), withCm = hls.filter(h => h.cm && h.t);
-    const decks = deckListArr(), same = decks.filter(d => d.courseId && d.courseId === f.courseId);
     const ok = aiReady(), W = ok ? aiWhoGets() : null, stuck = !ok && !withCm.length;
+    // the cards go to the course's main deck, and count toward its next exam (the matching topic chosen): 99-pro.js readerAnchor
+    const A = E.anchor = P.readerAnchor ? P.readerAnchor(f, (E.texts || []).slice(0, 2).map(p => p.t).join(" ")) : null;
+    const hlFirst = o && o.from === "hl" && hls.length;
     panel(`${panelHead("Study From This PDF", ok ? `Makes study material from this reading. The text of the pages you pick (or your highlights) is sent to ${esc(W.company)} ${esc(W.product)}.` : "With AI Features set up, this makes flashcards, a quiz or an outline from the reading. Without them, it makes flashcards from highlights you commented on.")}
       <div class="pde-pb">
         ${stuck ? `<div class="pde-st-stuck" role="note"><p style="margin:0"><b>Nothing to make it from yet.</b> There are two ways to start:</p>
@@ -3674,18 +3719,19 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
           <label class="pde-chk"><input type="radio" name="pdeStMake" value="quiz"${ok ? "" : " disabled"}> A practice quiz</label>
           <label class="pde-chk"><input type="radio" name="pdeStMake" value="outline"${ok ? "" : " disabled"}> An outline note</label></fieldset>
         <fieldset class="pde-radios"><legend class="lh">From</legend>
-          <label class="pde-chk"><input type="radio" name="pdeStFrom" value="all"${ok ? " checked" : " disabled"}> The whole PDF (${r.doc.numPages} page${r.doc.numPages === 1 ? "" : "s"})</label>
+          <label class="pde-chk"><input type="radio" name="pdeStFrom" value="all"${ok && !hlFirst ? " checked" : ok ? "" : " disabled"}> The whole PDF (${r.doc.numPages} page${r.doc.numPages === 1 ? "" : "s"})</label>
           <label class="pde-chk"><input type="radio" name="pdeStFrom" value="range"${ok ? "" : " disabled"}> Pages <input type="number" id="pdeStA" min="1" max="${r.doc.numPages}" value="1" style="width:5em"> to <input type="number" id="pdeStB" min="1" max="${r.doc.numPages}" value="${Math.min(r.doc.numPages, 10)}" style="width:5em"></label>
-          <label class="pde-chk"><input type="radio" name="pdeStFrom" value="hl"${hls.length ? "" : " disabled"}${!ok && hls.length ? " checked" : ""}> My highlights and comments (${hls.length})</label></fieldset>
+          <label class="pde-chk"><input type="radio" name="pdeStFrom" value="hl"${hls.length ? "" : " disabled"}${(!ok || hlFirst) && hls.length ? " checked" : ""}> My highlights and comments (${hls.length})</label></fieldset>
         <label class="f"><span class="lh">How many (flashcards or questions)</span><select id="pdeStN">${[5, 10, 15, 20, 30].map(v => `<option value="${v}"${v === 10 ? " selected" : ""}>${v}</option>`).join("")}</select></label>
-        <label class="f"><span class="lh">Deck</span><select id="pdeStDeck">${same.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}<option value="">New deck: ${esc(deckNameFor(f))}</option>${decks.filter(d => !same.includes(d)).length ? `<optgroup label="Other decks">${decks.filter(d => !same.includes(d)).map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</optgroup>` : ""}</select></label>
+        <label class="f"><span class="lh">Deck</span><select id="pdeStDeck">${A ? P.readerDeckOptions(f, A) : `<option value="">New deck: ${esc(deckNameFor(f))}</option>`}</select></label>
+        ${A ? P.readerTopicSelect(A, "pdeStTopic") : ""}${A && A.line ? `<p class="mini pde-st-for">${esc(A.line)}</p>` : ""}
         <p class="mini" id="pdeStMsg" aria-live="polite"></p>
       </div>
       <div class="pde-pf"><span class="spacer"></span><button type="button" class="btn" data-act="pde-panel-close">Cancel</button><button type="button" class="btn primary ai-btn" data-act="pde-st-go"${stuck ? " disabled" : ""}>${AI_ICON} Make It</button></div>`, "fonts");
   }
   // the cards, to look over before they're added: untick any you don't want, fix any wording
   function cardsPreview(d, cards){
-    E.stPrev = {d, cards};
+    E.stPrev = {d, cards, topicId: E.stTopic || ""};
     panel(`${panelHead("Check Your Flashcards", `${cards.length} card${cards.length === 1 ? "" : "s"} for ${esc(d.name)}. Untick any you don't want, and fix any wording, then add them.`)}
       <div class="pde-pb"><ol class="pde-cardprev">${cards.map((c, i) => `<li><label class="pde-cp-keep"><input type="checkbox" data-cp-keep="${i}" checked aria-label="Keep card ${i + 1}"></label>
         <div class="pde-cp-txt"><textarea data-cp-front="${i}" rows="2" maxlength="300" aria-label="Card ${i + 1} front">${esc(c.front)}</textarea><textarea data-cp-back="${i}" rows="2" maxlength="1200" aria-label="Card ${i + 1} back">${esc(c.back)}</textarea>${c.src && c.src.p ? `<span class="mini">Page ${c.src.p}</span>` : ""}</div></li>`).join("")}</ol></div>
@@ -3701,13 +3747,18 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     }).filter(Boolean);
     if (!keep.length) { toast("Tick at least one card to add"); return; }
     const d = pv.d; E.stPrev = null;
-    d.cards = d.cards.concat(keep); d.updated = Date.now(); saveDeck(d, `${keep.length} flashcard${keep.length === 1 ? "" : "s"} added to ${d.name}`); closePanel();
+    const label = `${keep.length} flashcard${keep.length === 1 ? "" : "s"} added to ${d.name}`;
+    if (P.readerSaveCards) P.readerSaveCards(d, keep, E.anchor, pv.topicId, label);
+    else { d.cards = d.cards.concat(keep); d.updated = Date.now(); saveDeck(d, label); }
+    closePanel();
   }
   document.addEventListener("change", ev => { const t = ev.target; if (!E || !E.stPrev || !t.dataset || t.dataset.cpKeep === undefined) return; const n = dlg.querySelectorAll("[data-cp-keep]:checked").length, b = $("#pdeCpAdd"); if (b) { b.textContent = `Add ${n} Card${n === 1 ? "" : "s"}`; b.disabled = !n; } const li = t.closest("li"); if (li) li.classList.toggle("off", !t.checked); });
-  const deckNameFor = f => { const c = courseOf(f.courseId); return `${c ? courseLabel(c) : "Readings"}: ${f.name.replace(/\.pdf$/i, "")}`.slice(0, 80); };
+  // a new deck: the course's cards deck ("BIOL 1200 Cards"), the same name the reader's highlights use
+  const deckNameFor = f => E && E.anchor ? E.anchor.newName : (c => `${c ? courseLabel(c) : "Reading"} Cards`.slice(0, 80))(courseOf(f.courseId));
   async function studyGo(){
     const f = fileOf(), msg = $("#pdeStMsg"), go = dlg.querySelector('[data-act="pde-st-go"]'), val = nm => (dlg.querySelector(`input[name="${nm}"]:checked`) || {}).value;
     const make = val("pdeStMake"), from = val("pdeStFrom"), n = Number($("#pdeStN").value) || 10, did = $("#pdeStDeck").value;
+    E.stTopic = ($("#pdeStTopic") || {}).value || "";
     if (!from) { if (msg) msg.textContent = "Pick what to make it from."; return; }
     if (go) go.disabled = true;
     const say = t => { if (msg) msg.innerHTML = t; };
@@ -3781,7 +3832,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       setTimeout(() => { const el = dlg.querySelector(".pde-e.editing"); if (el && el.scrollIntoView) el.scrollIntoView({block: "center", inline: "nearest", behavior: "smooth"}); }, 120);
     }).observe(document.documentElement, {attributes: true, attributeFilter: ["class"]}); }
   SBPDE = window.SBPDE = {
-    readerBtn: note => `<button type="button" class="btn small pde-mode" data-act="pde-mode" aria-pressed="false" id="pdeBtn">${ico(IC.edit)}Edit${note ? `<span class="mini pde-free">${esc(note)}</span>` : ""}<b class="pdr-badge" hidden></b></button>`,
+    // lite: the free plan on a PDF it hasn't used its free edit on; note: how many free edits are left ("1 free this term"), said only here
+    readerBtn: (lite, note) => `<button type="button" class="btn small pde-mode" data-act="pde-mode" aria-pressed="false" id="pdeBtn">${ico(IC.edit)}Edit PDF${note ? `<span class="mini pde-free">${esc(note)}</span>` : lite ? PRO_BADGE : ""}<b class="pdr-badge" hidden></b></button>`,
     // the free plan's PDF to edit this term (see freeEdit)
     freeEdit,
     freeLeft: () => { try { return PL() ? PL().runsLeft("pdfedit") : 0; } catch (e) { return 0; } },
@@ -3796,14 +3848,17 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       if (n === 1 || !S.barDone) { S.barDone = true; bar(); }
     },
     readerClose(){ if (E && E.ed) commit(true); if (SAY.on) sayStop(); E = null; },
-    // the reader's own tools: read aloud, the PDF's contents, and comparing versions
-    readerTools(){
-      const r = R(), f = r && state.files[r.fid];
-      return `<button type="button" class="btn small pde-rt" data-act="pde-say" id="pdeSayBtn" title="Read Aloud">${ico(IC.speak)}<span class="pde-lbl">Listen</span></button><button type="button" class="btn small pde-rt" data-act="pde-toc" id="pdeTocBtn" title="Contents" hidden>${ico(IC.toc)}<span class="pde-lbl">Contents</span></button><button type="button" class="btn small pde-rt" data-act="pde-rfind" id="pdeFindBtn" title="Find (${/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "") ? "⌘" : "Ctrl+"}F)" aria-pressed="false">${ico(IC.find)}<span class="pde-lbl">Find</span></button>${f && f.revs.length > 1 ? `<button type="button" class="btn small pde-rt" data-act="pde-cmp" title="Compare Versions">${ico(IC.cmp)}<span class="pde-lbl">Compare</span></button>` : ""}`;
+    // the reading tools: Read Aloud, the PDF's own contents (when it has them) and Find. Comparing versions is a PDF Tool
+    readerTools(free){
+      return `<button type="button" class="btn small pde-rt" data-act="pde-say" id="pdeSayBtn" title="Hear this reading, a sentence at a time">${ico(IC.speak)}<span class="pde-lbl">Read Aloud</span>${free ? PRO_BADGE : ""}</button><button type="button" class="btn small pde-rt" data-act="pde-toc" id="pdeTocBtn" title="Contents" hidden>${ico(IC.toc)}<span class="pde-lbl">Contents</span></button><button type="button" class="btn small pde-rt" data-act="pde-rfind" id="pdeFindBtn" title="Find (${/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "") ? "⌘" : "Ctrl+"}F)" aria-pressed="false">${ico(IC.find)}<span class="pde-lbl">Find</span></button>`;
     },
-    readerAi: () => `<span class="pdr-ai"><button type="button" class="btn small pde-rt ai-btn" data-act="pde-ask" title="Ask This PDF" aria-label="Ask This PDF">${ico(IC.ask)}<span class="pde-lbl">Ask</span></button><button type="button" class="btn small pde-rt ai-btn" data-act="pde-st" title="Study From This PDF" aria-label="Study From This PDF">${ico(IC.study)}<span class="pde-lbl">Study</span></button></span>`,
-    // Download, and its menu: Turn In (a copy ready to hand in)
-    dlBtns: () => `<span class="pdr-split"><button type="button" class="btn small" data-act="pde-dl" title="Download this PDF with your edits">${ico(IC.down)}<span class="pde-lbl">Download</span></button><button type="button" class="btn small pdr-dl-more" data-act="pde-dlmenu" aria-haspopup="menu" aria-expanded="false" aria-label="More ways to download" title="More ways to download">${ico('<path d="M7 10l5 5 5-5"/>')}</button></span>`,
+    readerAi: free => `<span class="pdr-ai"><button type="button" class="btn small pde-rt ai-btn" data-act="pde-ask" title="Ask This PDF" aria-label="Ask This PDF">${ico(IC.ask)}<span class="pde-lbl">Ask</span>${free ? PRO_BADGE : ""}</button><button type="button" class="btn small pde-rt ai-btn" data-act="pde-st" title="Study From This PDF" aria-label="Study From This PDF">${ico(IC.study)}<span class="pde-lbl">Study</span>${free ? PRO_BADGE : ""}</button></span>`,
+    // Download, and More: Turn In (a copy ready to hand in) and PDF Tools. On the free plan Download is the file as it is
+    dlBtns: (free, f) => `<span class="pdr-split">${free ? `<a class="btn small pdr-dl" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico(IC.down)}<span class="pde-lbl">Download</span></a>` : `<button type="button" class="btn small pdr-dl" data-act="pde-dl" title="Download this PDF with your edits">${ico(IC.down)}<span class="pde-lbl">Download</span></button>`}<button type="button" class="btn small pdr-dl-more" data-act="pde-dlmenu" aria-haspopup="menu" aria-expanded="false" title="Turn In and PDF Tools">${ico('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')}<span class="pde-lbl">More</span></button></span>`,
+    openTool: (fid, tool) => openEdit(fid, 0, tool || "ptools"),
+    // Study From This PDF, open in the reader (the reader's Finished? bar: o.from "hl" starts from the highlights)
+    study: o => { if (session()) studyPanel(o || null); },
+    ptools: () => PTOOLS.map(([k, label, icon, sub]) => ({id: k, label, icon, sub})),
     setOn: on => setOn(on),
     // the reader's Escape: closes an open panel (Contents, Ask, Study, Turn In…) and says whether there was one
     closePanel(){ if (!E || !E.panel) return false; closePanel(); return true; },
@@ -4104,7 +4159,19 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 .pde-cropbox polygon{fill:rgba(36,87,197,.12);stroke:#2457c5;stroke-width:.004;vector-effect:non-scaling-stroke}
 .pde-corner{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:rgba(255,255,255,.9);border:3px solid #2457c5;cursor:grab;touch-action:none}
 .pde-corner:focus-visible{outline:3px solid var(--ink)}
-@media (max-width:760px){ .pde-rt .pde-lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)} .pde-saybar{bottom:8px} }
+@media (max-width:760px){ .pde-saybar{bottom:8px} }
+.pde-ptlist{display:grid;gap:2px}
+.pde-ptlist .pde-ptl{width:100%}
+.pde-ptl:disabled{opacity:.55;cursor:default}
+.pdr-mi-phone{display:none}
+a.pde-mi{text-decoration:none}
+@media (max-width:760px){
+  .pdr-mi-phone{display:flex}
+  /* Download is under More on a phone, so the page row keeps to the page, Highlights, More and Save */
+  .pdr-sheet .pdr-split > .pdr-dl{display:none}
+  .pdr-sheet .pdr-split > .pdr-dl-more{min-height:40px;padding:0 10px}
+  .pdr-sheet .pdr-split > .pdr-dl-more .pde-lbl,.pdr-bar.c2 .pdr-split > .pdr-dl-more .pde-lbl{display:inline}
+}
 /* Phones, typing into the page: the reader keeps its full height and makes room for the keyboard at its bottom (in its own
    colour, so the page behind never shows as the keyboard slides), moving with the keyboard on the keyboard's own curve; the
    title, page and mode bars fold away at the top as it rises and unfold as it goes, so the line being typed has room. Only
@@ -4133,7 +4200,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   /* the bar sits at the bottom (99-pro.js) and is one line: the Read / Mark Up / Edit switch, then the tools that fit and More
      (measureFit). The chosen tool's options and notes float just above it, only while there are any */
   /* (above the page's edit layer, z-index 4: the More menu and the options float up over the page and are tapped there) */
-  .pdr-sheet > .pde-bar{position:relative;z-index:6;flex-wrap:nowrap;min-height:var(--pdr-dock,60px);padding:8px 10px 8px calc(var(--pdr-dl,0px) + 22px)}
+  .pdr-sheet > .pde-bar{position:relative;z-index:6;flex-wrap:nowrap;min-height:var(--pdr-dock,56px);padding:8px 10px}
   .pdr-sheet > .pde-bar > .spacer{display:none}
   .pdr-sheet > .pde-bar > .pde-sub{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);height:auto;min-height:48px;box-sizing:border-box;padding:4px 10px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 6px 20px rgba(0,0,0,.16)}
   .pdr-sheet > .pde-bar > .pde-sub:not(:has(> :not([hidden],.pde-note:empty))){display:none}
@@ -4142,20 +4209,21 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   html.kb-open .pdr-sheet:has(.pde-e.editing) > .pde-bar{min-height:0;padding-left:10px}
   html.kb-open .pdr-sheet:has(.pde-e.editing) > .pde-bar > .pde-sub{position:static;border:0;box-shadow:none;background:none;padding:0;flex:1 1 100%}
 }
-/* iPhone: Save is just its icon (no count), so Save and Download stay on the page row; and the Read / Mark Up / Edit switch is a
-   little narrower, so Ask This PDF and Study sit on its row */
+/* iPhone: Save has no count, so Save and More stay on the page row; and the Read / Edit PDF switch is a little narrower, so Ask
+   and Study sit on its row with their words */
 @media (max-width:480px){
   .pdr-sheet .pdr-save .pdr-badge{display:none}
-  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode){padding:0 7px;gap:4px}
+  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode){padding:0 10px;gap:5px}
   /* the count of edits waiting to be saved sits on the Edit icon's corner, so the switch keeps its width and never runs over
      the buttons beside it */
   .pdr-sheet .pdr-bar .pdr-modes > .pde-mode{position:relative}
   .pdr-sheet .pdr-bar .pdr-modes > .pde-mode .pdr-badge{position:absolute;top:1px;inset-inline-end:-2px;margin:0;min-width:17px;height:17px;padding:0 4px;font-size:.66rem;line-height:1;box-shadow:0 0 0 2px var(--surface);pointer-events:none}
 }
-/* the narrowest phones: a slimmer switch, so four tools and More still fit beside it in Edit */
+/* the narrowest phones: a slimmer switch, so Ask and Study still fit beside it */
 @media (max-width:380px){
-  dialog .pdr-sheet{--pdr-dl:100px}
-  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode){padding:0 5px}
+  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode){padding:0 8px}
+  .pdr-sheet .pdr-bar .pdr-ai .ai-btn{padding:0 9px}
+  .pdr-sheet .pdr-bar :is(.pdr-modes,.pdr-ai) svg{display:none}
 }
 /* while a panel is open, toasts show at the top, clear of its buttons */
 body:has(dialog[open] .pde-panel) #toast.toast{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
