@@ -10840,6 +10840,11 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   /* the compact header's icon sits 5px higher, beside the name */
   :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-ring{position:relative;top:-5px}
 }
+/* the welcome's three promises read as a plain checklist, not as three grey buttons above the real ones */
+.sb-welc ul{gap:2px;margin:0 auto 20px;width:max-content;max-width:100%}
+.sb-welc li{background:none;padding:5px 0;border-radius:0;font-weight:500;font-size:.95rem;color:var(--ink-2,var(--ink));gap:10px}
+.sb-welc li i{width:22px;height:22px;border-radius:0;background:none}
+.sb-welc li svg{width:20px;height:20px}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
