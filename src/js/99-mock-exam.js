@@ -286,7 +286,11 @@ async function hand(timeUp){
   }
   if (RUN !== R) return;
   const ex0 = state.tasks[R.exId], topics = topicsOf(ex0), sc = MOCK.score(R.qs, marks, topics);
-  R.done = true; R.marking = false; R.res = {marks, notes, sc, secs, timeUp}; runSave();
+  // readiness before, to show how the mock moved it (SBPREP.pct: the plan's own figure, the same one everywhere)
+  const readyOf = () => { try { return window.SBPREP && SBPREP.pct ? SBPREP.pct(state.tasks[R.exId]) : null; } catch (e) { return null; } };
+  const lvlOf = () => { try { return window.SBPREP && SBPREP.verdicts ? Object.fromEntries(SBPREP.verdicts(R.exId).map(v => [v.t.id, v.lvl])) : {}; } catch (e) { return {}; } };
+  const before = readyOf(), lvBefore = lvlOf();
+  R.done = true; R.marking = false; R.res = {marks, notes, sc, secs, timeUp, before, lvBefore}; runSave();
   // one change: the quiz's result and each question's tries, the exam's mock result, and the plan's next Timed Practice ticked
   const ch = [], d0 = state.decks[R.deckId];
   if (d0) { const d = clone(d0), qz = (d.aiQuizzes || []).find(x => x.id === R.quizId);
@@ -294,17 +298,25 @@ async function hand(timeUp){
     d.quizzes = (d.quizzes || []).concat({at: Date.now(), score: sc.right, total: sc.total, ai: true}).slice(-20); d.updated = Date.now(); ch.push({kind: "deck", id: d.id, after: d}); }
   if (ex0) { const ex = clone(ex0), by = {}; sc.byTopic.forEach(b => { if (b.id !== "other" && b.total >= 2) by[b.id] = b.pct; });
     ex.mock = {at: Date.now(), pct: sc.pct, right: sc.right, total: sc.total, secs, minutes: R.minutes, byTopic: by, deckId: R.deckId, quizId: R.quizId, n: ((ex0.mock && ex0.mock.n) || 0) + 1};
-    ch.push({kind: "task", id: ex.id, after: ex});
+    // each topic's questions, kept as a "mock" check (SBPREP.record's store, ex.checks): readiness reads them where the topic had
+    // too few questions to count as its quiz score (ex.mock.byTopic needs 2)
+    ex.checks = Object.assign({}, ex.checks && typeof ex.checks === "object" ? ex.checks : {});
+    sc.byTopic.forEach(b => { if (b.id !== "other") ex.checks[b.id] = Object.assign({}, ex.checks[b.id] || {}, {mock: {at: Date.now(), right: b.right, total: b.total}}); });
+    // the questions missed go to the exam's practice pool: Quick Check asks them again, Last Look lists them
+    const ansOf = q => q.type === "short" ? q.answer : (q.correct || []).map(i => q.options[i]).join("; ");
+    try { if (window.SBPREP && SBPREP.poolPut) SBPREP.poolPut(ex, R.qs.filter(q => !marks[q.id]).map(q => ({q: q.stem, a: ansOf(q), topicId: MOCK.topicOf(q.topic, topics), src: "mock", missed: true}))); } catch (e) { console.warn("mock pool", e); }
+    ch.push({kind: "task", id: ex.id, after: typeof normTask === "function" ? normTask(ex) : ex});
     const today = todayISO(), sess = allTasks().filter(t => t.prepFor === ex.id && t.type === "Study" && t.kind === "past" && t.status !== "done").sort((a, b) => (a.due < b.due ? -1 : 1))[0];
     if (sess && sess.due <= addDays(today, 3)) { const s = clone(sess); s.status = "done"; s.pct = 100; ch.push({kind: "task", id: s.id, after: s}); } }
   if (ch.length) applyChanges(ch, `Mock exam marked: ${sc.pct}%`);
+  R.res.after = readyOf(); R.res.lvAfter = lvlOf();
   try { if (sc.pct >= 80) celebrate("check"); } catch (e) {}
   results();
 }
 
 function results(){
   const R = RUN; if (!R || !R.res) return;
-  const {marks, notes, sc, secs, timeUp} = R.res, ex = state.tasks[R.exId];
+  const {marks, notes, sc, secs, timeUp, before, after, lvBefore, lvAfter} = R.res, ex = state.tasks[R.exId];
   const missed = R.qs.filter(q => !marks[q.id]), weak = sc.byTopic.find(b => b.id !== "other" && b.total >= 2 && b.pct < 70);
   const msg = sc.pct >= 85 ? "Exam-ready on this material. Keep it warm with a short review." : sc.pct >= 70 ? "Solid. Close the gaps below and you're there." : sc.pct >= 50 ? "Getting there. The topics at the top of the list are where the marks are." : "This is what a mock is for: you now know exactly what to work on.";
   const ansText = q => q.type === "short" ? q.answer : q.correct.map(i => q.options[i]).join("; ");
@@ -313,22 +325,39 @@ function results(){
       <p class="mock-rv-a">${marks[q.id] ? `<b>Correct.</b> ${rich(given(q))}` : `<b>${given(q) ? "Your answer:" : "Not answered."}</b> ${rich(given(q))}`}</p>
       ${marks[q.id] ? "" : `<p class="mock-rv-a"><b>Answer:</b> ${rich(ansText(q))}</p>`}
       ${notes[q.id] ? `<p class="mini mock-rv-n">${esc(notes[q.id])}</p>` : ""}${q.rationale ? `<p class="mini mock-rv-n">${rich(q.rationale)}</p>` : ""}${!marks[q.id] && window.SBASK ? `<button type="button" class="btn small mock-exp" style="margin-top:6px" data-mock-exp="${i}">Explain</button>` : ""}</li>`;
+  // how readiness moved: the exam's readiness before the mock and after it, and each topic's level where it changed
+  const LVN = (window.SBPREP && SBPREP.LV) || {weak: "Shaky", none: "Not checked", ok: "OK", strong: "Strong"};
+  const move = before != null && after != null ? (after === before ? `Readiness stays at <b>${after}%</b>` : `Readiness <b>${before}%</b> <span aria-hidden="true">→</span><span class="sr"> to </span> <b>${after}%</b>`) : after != null ? `Readiness is now <b>${after}%</b>` : "";
+  const lvMove = id => { const a = (lvBefore || {})[id], b = (lvAfter || {})[id]; return a && b && a !== b ? `<span class="mock-lv"><span class="tm-lvl l-${a}">${esc(LVN[a])}</span> <span aria-hidden="true">→</span><span class="sr"> to </span> <span class="tm-lvl l-${b}">${esc(LVN[b])}</span></span>` : ""; };
+  // Work on next: the weakest topic, planned in one tap (a study session on the next free day and a re-check two days later)
+  const canPlan = !!(weak && ex && window.SBPREP && SBPREP.planTopic && ex.status !== "done" && ex.due && ex.due > todayISO());
+  const nextH = weak ? `<section class="mock-next" aria-label="Work on next"><p class="mock-next-t"><b>Work on next: ${esc(weak.name)}.</b> It's where you dropped the most marks (${weak.right} of ${weak.total}).</p>
+      ${canPlan ? `<p class="mini mock-next-s" id="mkPlanS">Adds a study session on ${esc(weak.name)} on your next free day, and a re-check two days later.</p><button type="button" class="btn primary" id="mkPlanT">Plan ${esc(weak.name)}</button>` : ""}</section>` : "";
   openSheet(`<div class="sheet mock-paper mock-done">${head("Mock Exam Marked")}
     <div class="sheet-body">
       <section class="mock-score"><p class="big-num">${sc.pct}%<span> ${sc.right} of ${sc.total} correct</span></p><div class="score-bar"><i style="width:${sc.pct}%"></i></div>
+        ${move ? `<p class="mock-move">${move}</p>` : ""}
         <p class="mini" style="margin:0">${timeUp ? "The time ran out" : `Handed in after ${esc(MOCK.spent(secs))}`} of ${R.minutes} minutes${ex ? ` · ${esc(ex.title)}` : ""}</p><p style="margin:6px 0 0">${msg}</p></section>
-      ${sc.byTopic.length > 1 || (sc.byTopic[0] && sc.byTopic[0].id !== "other") ? `<h3 class="fsec">By Topic <span class="mini">weakest first</span></h3><ul class="mock-topics">${sc.byTopic.map(b => `<li><div class="mock-tp"><b>${esc(b.name)}</b><span class="mini">${b.right} of ${b.total}</span></div><div class="pp-bar" role="img" aria-label="${esc(b.name)}: ${b.pct} percent"><i style="width:${b.pct}%"></i></div></li>`).join("")}</ul>` : ""}
-      ${weak ? `<p class="mock-next"><b>Work on next: ${esc(weak.name)}.</b> It's where you dropped the most marks.</p>` : ""}
-      <p class="mini" style="margin:0">This result now counts in ${ex ? esc(ex.title) + "'s" : "the exam's"} readiness and Exam Day Forecast.</p>
+      ${nextH}
+      ${sc.byTopic.length > 1 || (sc.byTopic[0] && sc.byTopic[0].id !== "other") ? `<h3 class="fsec">By Topic <span class="mini">weakest first</span></h3><ul class="mock-topics">${sc.byTopic.map(b => `<li><div class="mock-tp"><b>${esc(b.name)}</b>${lvMove(b.id)}<span class="mini">${b.right} of ${b.total}</span></div><div class="pp-bar" role="img" aria-label="${esc(b.name)}: ${b.pct} percent"><i style="width:${b.pct}%"></i></div></li>`).join("")}</ul>` : ""}
+      <p class="mini" style="margin:0">This result now counts in ${ex ? esc(ex.title) + "'s" : "the exam's"} readiness and Exam Day Forecast.${missed.length && ex ? ` The ${missed.length === 1 ? "question you missed is" : missed.length + " questions you missed are"} saved for Quick Check and Last Look.` : ""}</p>
       <h3 class="fsec">${missed.length ? `Review <span class="mini">${missed.length} to go over</span>` : "Review"}</h3>
       <ol class="mock-qs">${R.qs.map((q, i) => ({q, i})).sort((a, b) => (marks[a.q.id] ? 1 : 0) - (marks[b.q.id] ? 1 : 0) || a.i - b.i).map(x => row(x.q, x.i)).join("")}</ol>
     </div>
-    <div class="sheet-foot">${ex ? `<button type="button" class="btn" id="mkPlan">Prep Plan</button>` : ""}<span class="spacer"></span>${missed.length ? `<button type="button" class="btn primary" id="mkRetry">Retry the ${missed.length} Missed</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`}</div></div>`);
+    <div class="sheet-foot">${ex ? `<button type="button" class="btn" id="mkPlan">Prep Plan</button>` : ""}<span class="spacer"></span>${missed.length ? `<button type="button" class="btn${canPlan ? "" : " primary"}" id="mkRetry">Retry the ${missed.length} Missed</button>` : `<button type="button" class="btn${canPlan ? "" : " primary"}" data-act="close">Done</button>`}</div></div>`);
   try { mathPending(dlg); } catch (e) {}
   sheetDrop("mock");
   const on = (q, fn) => { const el = dlg.querySelector(q); if (el) el.addEventListener("click", fn); };
   on("#mkPlan", () => { if (window.SBPREP) SBPREP.open(R.exId); });
   on("#mkRetry", () => { if (dlg.open) dlg.close(); startAiQuiz(R.deckId, R.quizId, missed.map(q => q.id)); });
+  on("#mkPlanT", e => {
+    const b = e.currentTarget, r = SBPREP.planTopic(R.exId, weak.id), s = dlg.querySelector("#mkPlanS");
+    if (!r) { if (s) s.textContent = "There's no day left before the exam to plan it on."; return; }
+    const what = d => d === todayISO() ? "today" : d === addDays(todayISO(), 1) ? "tomorrow" : fmtDate(d);
+    const k = {cards: "flashcards", learn: "a reading", recall: "recall"}[r.studyKind] || "study";
+    if (s) { s.classList.remove("mini"); s.innerHTML = `<b>Planned.</b> ${esc(weak.name)}: ${k} ${esc(what(r.study))}${r.check ? `, then ${r.checkKind === "teach" ? "Teach It Back" : "a Quick Check"} ${esc(what(r.check))}` : ""}. It's in your Prep Plan and Today's Plan.`; s.setAttribute("role", "status"); }
+    b.remove(); const f = dlg.querySelector(".mock-done .sheet-foot .btn:last-child"); if (f) f.classList.add("primary");
+  });
   // Explain on a missed question: Ask opens over the results, on that question, from the course's own material
   dlg.querySelectorAll("[data-mock-exp]").forEach(b => b.addEventListener("click", () => {
     const q = R.qs[+b.dataset.mockExp]; if (!q || !window.SBASK) return;
@@ -339,10 +368,28 @@ function results(){
 }
 
 /* where it's offered: the Prep Plan (a row under the forecast, and on its Timed Practice sessions) and search */
+/* The Mock Exam card, directly under the Exam Day Forecast: each one booked in the plan (its day and length, Booked or Done with its
+   score) and the last result. A booked one that is due today starts from here (and is ticked when it's handed in); otherwise
+   one can be sat now. A plan with none booked can book one (SBPREP.bookMock: 5 days before, or the nearest day with room). */
 function planHtml(ex){
   if (!ex || !ex.due || ex.due < todayISO()) return "";
-  const m = ex.mock, tag = locked() ? (left() > 0 ? `<span class="mini free-tag">${esc(PLAN.freeLabel("mock"))}</span>` : !lastOf(ex) ? (typeof PRO_BADGE === "string" ? PRO_BADGE : "") : "") : "";
-  return `<div class="pp-mock"><div class="pp-mock-t"><b>Mock Exam</b> ${tag}<span class="mini">${m ? `Last one: ${m.pct}% (${m.right} of ${m.total}). It counts in your readiness.` : "A timed paper from your own material, in your past exams' style, marked by topic."}</span></div><button type="button" class="btn small${m ? "" : " primary"}" data-act="mock-open" data-id="${esc(ex.id)}">${m ? "Sit Another" : "Sit a Mock Exam"}</button></div>`;
+  const today = todayISO(), m = ex.mock, tag = locked() ? (left() > 0 ? `<span class="mini free-tag">${esc(PLAN.freeLabel("mock"))}</span>` : !lastOf(ex) ? (typeof PRO_BADGE === "string" ? PRO_BADGE : "") : "") : "";
+  const runs = allTasks().filter(t => t.prepFor === ex.id && t.type === "Study" && t.kind === "past").sort((a, b) => String(a.due).localeCompare(String(b.due)));
+  const mDay = m && m.at ? iso(new Date(m.at)) : "";
+  // the score goes on the done run nearest the day the last mock was handed in
+  const scored = m ? runs.filter(t => t.status === "done").sort((a, b) => Math.abs(dayDiff(a.due, mDay || a.due)) - Math.abs(dayDiff(b.due, mDay || b.due)))[0] : null;
+  const day = d => parse(d).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"});
+  const row = t => { const done = t.status === "done", min = Math.round((Number(t.hours) || 0) * 60);
+    return `<li class="pp-mock-run${done ? " is-done" : t.due < today ? " is-missed" : ""}"><span class="pp-mock-st">${done ? "Done" : t.due < today ? "Missed" : "Booked"}</span><span>${esc(day(t.due))}${min ? ` · ${min} min` : ""}${done && t === scored ? ` · <b>${m.pct}%</b> (${m.right} of ${m.total})` : ""}</span></li>`; };
+  const due = runs.find(t => t.status !== "done" && t.due <= today), next = runs.find(t => t.status !== "done" && t.due > today);
+  const line = m ? `Last one: ${m.pct}% (${m.right} of ${m.total}). It counts in your readiness.`
+    : runs.length ? "A timed paper from your own material, marked by topic. It counts in your readiness."
+    : "A timed paper from your own material, in your past exams' style, marked by topic.";
+  const canBook = !runs.some(t => t.status !== "done") && dayDiff(today, ex.due) >= 2 && window.SBPREP && SBPREP.bookMock;
+  const btn = due ? `<button type="button" class="btn small" data-act="prep-start" data-id="${esc(due.id)}" data-kind="mock">Start Mock Exam</button>`
+    : `<button type="button" class="btn small" data-act="mock-open" data-id="${esc(ex.id)}">${m ? "Sit Another" : next ? "Sit One Now" : "Sit a Mock Exam"}</button>`;
+  return `<section class="pp-mock" aria-label="Mock Exam"><div class="pp-mock-t"><b>Mock Exam</b> ${tag}<span class="mini">${line}</span>
+    ${runs.length ? `<ul class="pp-mock-runs">${runs.map(row).join("")}</ul>` : ""}${canBook ? `<button type="button" class="link-btn pp-mock-book" data-act="mock-book" data-id="${esc(ex.id)}">Book One${dayDiff(today, ex.due) >= 6 ? " 5 Days Before" : ""}</button>` : ""}</div>${btn}</section>`;
 }
 const sessBtn = t => t && t.kind === "past" && t.prepFor && t.status !== "done" && state.tasks[t.prepFor] ? `<button type="button" class="btn small pp-open" data-act="mock-open" data-id="${esc(t.prepFor)}">Mock Exam</button>` : "";
 // each topic's latest mock score, for readiness (97-examprep.js readyFor)
@@ -392,7 +439,9 @@ hook("act", act => {
   try { if (window.SBPACE) SBPACE.no(left() > 0 ? "finals" : "up:finals"); localStorage.setItem(FIN_LS, JSON.stringify({d: todayISO(), no: 1})); } catch (e) {}
   scheduleRender(); return true;
 });
+if (window.SBPRO && SBPRO.addFeature) SBPRO.addFeature({id: "mock", name: "Mock Exam", free: "1 a term", pro: "Unlimited", where: "In an exam's Prep Plan, under the forecast, and on its timed practice sessions: a timed paper from your own material, marked by topic", act: "mock-open", icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'});
 window.SBMOCK = {open, openAny, planHtml, sessBtn, topicScores, finalsNote, T: {MOCK, material, run: () => RUN}};
+hook("act", (act, el, id) => { if (act !== "mock-book") return false; if (window.SBPREP && SBPREP.bookMock) SBPREP.bookMock(id); return true; });
 hook("act", (act, el) => { if (act !== "mock-open") return false; const id = el && el.dataset ? el.dataset.id || "" : ""; if (id) open(id); else openAny(); return true; });
 
 const css = document.createElement("style");
@@ -428,7 +477,19 @@ css.textContent = `
 .mock-topics{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 #dlg .mock-topics li{border:0;padding:0}
 .mock-tp{display:flex;justify-content:space-between;gap:8px;margin-bottom:3px}
-.mock-next{margin:0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line))}
+.mock-next{margin:0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.mock-next p{margin:0;line-height:1.45}
+.mock-next .btn{max-width:100%;white-space:normal;text-align:center}
+.mock-move{margin:8px 0 2px;font-size:1.02rem}
+.mock-lv{margin-left:auto;margin-right:8px;display:inline-flex;align-items:center;gap:4px;font-size:.78rem;white-space:nowrap}
+.mock-explain{margin:4px 0 0 1.6em;font-size:.86rem}
+.pp-mock-runs{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:3px}
+#dlg .pp-mock-runs li{border:0;padding:0}
+.pp-mock-run{display:flex;gap:8px;align-items:baseline;font-size:.88rem;line-height:1.35}
+.pp-mock-st{flex:none;min-width:4.6em;font-size:.72rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--accent)}
+.pp-mock-run.is-done .pp-mock-st{color:var(--leaf,#2F9E44)}
+.pp-mock-run.is-missed .pp-mock-st{color:#C0392B}
+.pp-mock-book{margin-top:6px;font-size:.86rem}
 .mock-rv{padding-left:10px;border-left:4px solid var(--line)!important}
 .mock-rv.ok{border-left-color:var(--leaf)!important}.mock-rv.no{border-left-color:#D9534F!important}
 .mock-rv-a{margin:6px 0 0 1.6em;line-height:1.45}.mock-rv-n{margin:4px 0 0 1.6em}
