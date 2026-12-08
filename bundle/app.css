@@ -11060,6 +11060,9 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
    keep a thin bar of its color instead */
 .lane .lane-board .card.has-tab > .card-course{display:none!important}
 .lane .lane-board .card.has-tab{margin-top:10px;padding-top:12px!important;box-shadow:inset 0 3px 0 var(--c, var(--accent)),0 1px 3px rgba(14,42,86,.06)}
+/* A note being edited: its stickers step aside (hidden, and taps go through) so they don't sit on Link a File or the
+   other buttons; they come back when you tap Done */
+.note.editing > .stk{opacity:0;pointer-events:none;transition:opacity .15s}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
