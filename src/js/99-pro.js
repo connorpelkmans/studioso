@@ -471,7 +471,7 @@ var SBPRO = null;
     teachback: "Explain a topic in your own words and AI checks it against your notes.",
     smartremind: "Tight on Time: Today's Plan and a nudge say so when a task needs more time than you have free, with Plan Time.",
     "cards-link": "Turn a YouTube video or web page into flashcards and a summary note.",
-    present: "Rehearse a talk from its task: record each run, see your pace, filler words and the change since last time, get coaching, check it against the rubric, and use your phone as the remote. Timing, plans and group practice stay free.",
+    present: `Rehearse a talk from its task: time each slide, plan it, record each run, see your pace, filler words and the change since last time, get coaching, check it against the rubric, and use your phone as the remote. Rehearse is Pro, with ${(n => n === 1 ? "1 free presentation" : n + " free presentations")((typeof PLAN !== "undefined" && PLAN && PLAN.FREE_PRESENTATIONS) || 1)} a term.`,
     mock: "For each exam: a timed paper from your own notes, in your past exams' style, booked into your Prep Plan and marked by topic. What it finds goes straight into your plan.",
     lastlook: "For each exam: the things most likely to cost you marks, from the cards you miss and the questions you got wrong, to go through on the day or print.",
   };
@@ -506,11 +506,13 @@ var SBPRO = null;
     {id: "class", name: "Class Capture", line: "Every class and reading turned into notes, cards and answers.", act: "pro-go-capture", open: "Capture a Class",
       pieces: ["Capture This Class", "Classes", "Reader", "PDF Tools", "Make Cards", "Ask", "Explain"], i: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
     {id: "assign", name: "Assignment Coach", line: "For every paper, problem set and presentation: help while you work, feedback before you hand it in.", act: "pro-go-writing", open: "Open Writing Studio",
-      pieces: ["Writing Studio", "Citations", "Rubric Check", "Rehearse", "Stuck?"], i: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'},
+      pieces: ["Writing Studio", "Citations", "Rubric Check", "Rehearse", "Stuck?"], note: () => `Rehearse: ${presN() === 1 ? "1 free presentation" : presN() + " free presentations"} a term.`, i: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'},
     {id: "auto", name: "Autopilot", line: "Your plan keeps itself on track: missed sessions move, and tight weeks are flagged early.", act: "ap-settings", open: "Autopilot Settings",
       pieces: ["Autopilot", "Tight on Time", "Calendar Sync", "Coach"], i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'}
   ];
-  const productsHtml = () => `<ul class="pro-products" aria-label="What Pro adds">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(p.line)}</span><span class="pp-pieces">${p.pieces.map(x => `<span>${esc(x)}</span>`).join("")}</span></span></li>`).join("")}
+  // the free plan's presentations a term (PLAN.FREE_PRESENTATIONS)
+  const presN = () => { try { return (typeof PLAN !== "undefined" && PLAN && PLAN.FREE_PRESENTATIONS) || 1; } catch (e) { return 1; } };
+  const productsHtml = () => `<ul class="pro-products" aria-label="What Pro adds">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(p.line)}</span><span class="pp-pieces">${p.pieces.map(x => `<span>${esc(x)}</span>`).join("")}</span>${p.note ? `<span class="mini pp-note">${esc(p.note())}</span>` : ""}</span></li>`).join("")}
     <li class="pp-prod pp-also"><span class="pr-ic">${ico(REASONS[0].i)}</span><span class="pr-t"><b>Also in Pro</b><span class="mini">Studyboard AI Pro runs all of it with nothing to set up. Plus every theme and style in the shop, Earlier Versions, Print, more devices and more storage.</span></span></li></ul>`;
 
   /* The line the Pro sheet opens with, from what's next on the student's own calendar: the next exam, paper, presentation or class.

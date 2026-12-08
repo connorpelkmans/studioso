@@ -2,8 +2,10 @@
 // Free-plan tastes of three Pro tools, after the free weeks (RUN_RULES in 10-plan.js), and the free month of Two-Way Calendar Sync:
 //  - Print and PDF: 2 in all, for good. The sheet opens and previews while one is left; a use is counted when Print is pressed;
 //    once both are used, tapping it opens the Pro sheet with the reason. A later year doesn't bring them back.
-//  - Presentation practice extras: one run-through a term. Record Me (or the Phone Remote) asks for it, it's counted when that run
-//    starts, the run is marked trial and keeps its stats; the next run is locked again (the Pro sheet only on a tap).
+//  - Rehearse: 1 free presentation a term. The first counted run claims it (kind present, {term, taskId, presentationId,
+//    claimedAt, dueAtClaim}); that talk keeps every Rehearse tool, with unlimited runs; another talk keeps timing, the slide plan
+//    and the Ready card, with recording, stats, coaching and Since your last run behind the shared locked look; the Phone Remote
+//    never needs Pro; after the window the free talk's history stays open; deleting it after a counted run gives nothing back.
 //  - Two-Way Calendar Sync: "Try Two-Way Sync Free for a Month" (signed-in accounts, not guests), days left while it runs, and a
 //    plain "ended" pane (with what stays in the Studyboard calendar) once it's over; syncing stops.
 // Pro and the free weeks count nothing and show none of it. Whiteboard pictures are in tests/whiteboard-pro.e2e.js.
@@ -89,11 +91,11 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       await page.ctx.close();
     }
 
-    /* 2. Presentation practice extras: one run-through a term */
+    /* 2. Rehearse: 1 free presentation a term, with every tool; other talks keep the basics */
     const newDeck = async page => {
       await page.evaluate(() => { const S = window.__sbProStudy; S.ui.tab = "flashcards"; S.render(); }); await page.waitForTimeout(300);
       await page.click('.rv-tabs [data-id="present"]'); await page.waitForTimeout(300);
-      await page.click('#view [data-act="pr-new"]'); await page.waitForSelector("#prFile", {state: "attached"});
+      await page.evaluate(() => window.SBPRESENT.add("")); await page.waitForSelector("#prFile", {state: "attached"});
       await page.setInputFiles("#prFile", path.join(__dirname, "fixtures", "present-deck.pptx"));
       await page.waitForSelector(".pr-picked", {timeout: 15000});
       await page.click('[data-act="pr-create"]'); await page.waitForSelector("#prStage .pr-play", {timeout: 15000}); await page.waitForTimeout(500);
@@ -112,57 +114,85 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       const page = await open();
       await newDeck(page);
       const recLbl = () => page.textContent("#prReady .pr-tog:has(#prRecOn) b");
-      ok(!(await page.evaluate(() => document.querySelector("#prRecOn").checked)), "free plan: Record Me starts off");
-      ok(/1 free this term/.test(await recLbl()) && !/PRO/.test(await recLbl()), "Record Me says 1 free this term");
-      // the one free run-through is told once on the Ready screen (on Record Me), not again on the Phone Remote
-      ok(!/free this term/.test(await page.textContent('#prReady [data-act="pr-remote"]')) && (await page.textContent("#prReady")).match(/free this term/g).length === 1, "the free run-through shows once, on Record Me, not again on the Phone Remote");
-      ok(await page.locator("dialog[open]").count() === 0, "nothing opens by itself");
-      await page.click("#prRecOn"); await page.waitForTimeout(200);
-      ok(await page.evaluate(() => document.querySelector("#prRecOn").checked) && await page.locator("#prReady .pr-trial-note").count() === 1 && await proOpen(page) === 0, "switching Record Me on asks for the free run-through (and says what it covers)");
-      ok(await runs(page, "present") === 0, "not counted before the run starts");
+      // before this term's free presentation is claimed, every Rehearse tool is open on a talk, and nothing is counted yet
+      ok(await page.evaluate(() => document.querySelector("#prRecOn").checked) && !/PRO|free/.test(await recLbl()), "free plan, nothing claimed yet: Record Me is on, with no badge");
+      // the free presentation is told once on the Ready card, not on the Phone Remote
+      ok(!/free/.test(await page.textContent('#prReady [data-act="pr-remote"]')) && (await page.textContent("#prReady")).match(/free presentation this term/g).length === 1, "the free presentation is said once on the Ready card: " + await page.textContent("#prReady .pr-free-note"));
+      ok(await page.locator("dialog[open]").count() === 0 && await runs(page, "present") === 0, "nothing opens by itself, and nothing is counted before a run");
       await runThrough(page);
-      ok(await runs(page, "present") === 1, "counted once the run started with Record Me on");
+      const pid = await page.evaluate(() => window.SBPRESENT.list()[0].id);
+      ok(await runs(page, "present") === 1, "the first counted run claims this term's free presentation (kind present, counted once)");
+      const cl = await page.evaluate(() => window.SBPRESENT.free.claims());
+      ok(cl.length === 1 && cl[0].presentationId === pid && cl[0].taskId === "" && /^t:/.test(cl[0].term) && cl[0].claimedAt > 0 && cl[0].dueAtClaim === "" && Array.isArray(cl[0].swaps), "the claim: {term, taskId, presentationId, claimedAt, dueAtClaim}: " + JSON.stringify(cl));
       const r1 = await page.evaluate(() => window.SBPRESENT.list()[0].runs[0]);
-      ok(r1 && r1.trial === true && (r1.tr || []).length > 0, "the run is marked as the free one, with its transcript");
-      ok(await page.locator(".pr-stats .pr-stat-pro").count() === 0 && /wpm|—/.test(await page.textContent(".pr-stats")) && /Filler words/.test(await page.textContent(".pr-stats")), "its pace and filler words show");
+      ok(r1 && r1.free === true && (r1.tr || []).length > 0, "the run is marked free, with its transcript");
+      ok(await page.locator(".pr-rv-peek").count() === 0 && /wpm|—/.test(await page.textContent(".pr-stats")) && /Filler words/.test(await page.textContent(".pr-stats")), "its pace and filler words show");
       ok(!/PRO/.test(await page.textContent(".pr-coach-btn")), "and Coach Feedback is open for it");
       await page.click(".pr-coach-btn"); await page.waitForTimeout(300);
-      ok(await proOpen(page) === 0, "tapping Coach Feedback for the free run doesn't open the Pro sheet");
+      ok(await proOpen(page) === 0, "tapping Coach Feedback on the free talk doesn't open the Pro sheet");
       await closeDlg(page);
-      // the next run-through: locked again
+      // unlimited runs on the free talk
       await page.click('#prStage [data-act="pr-again"]'); await page.waitForSelector("#prStage .pr-play", {timeout: 15000}); await page.waitForTimeout(400);
-      ok(/PRO/.test(await recLbl()) && !(await page.evaluate(() => document.querySelector("#prRecOn").checked)), "the next run-through: Record Me is locked again (PRO)");
-      ok(await page.locator("dialog[open]").count() === 0, "and nothing opens by itself");
+      ok(await page.evaluate(() => document.querySelector("#prRecOn").checked) && !/PRO/.test(await recLbl()), "the next run of the free talk: Record Me still on, no badge");
+      ok(/Your free presentation this term: every Rehearse tool/.test(await page.textContent("#prReady .pr-free-note")), "the Ready card says it's the free presentation");
+      await page.click('#prReady [data-act="pr-remote"]'); await page.waitForTimeout(300);
+      ok(await proOpen(page) === 0, "the Phone Remote never needs Pro");
+      await page.evaluate(() => { const x = document.querySelector('#prRemote [data-act="pr-remote-off"]'); if (x) x.click(); });
+      await runThrough(page);
+      ok(await runs(page, "present") === 1, "a second run of the free talk counts nothing more");
+      ok(/Since your last run/.test(await page.textContent(".pr-since")) && /Slides on time/.test(await page.textContent(".pr-since")), "Since your last run shows on the free talk: " + await page.textContent(".pr-since"));
+      await page.evaluate(() => document.querySelector("#prStage [data-act=pr-close]").click()); await page.waitForTimeout(300);
+      // a second talk: the basics stay free, the rest is Pro
+      await newDeck(page);
+      ok(!(await page.evaluate(() => document.querySelector("#prRecOn").checked)) && /PRO/.test(await recLbl()), "a second talk: Record Me is off, tagged PRO");
+      ok(await page.locator("#prReady .pr-free-note").count() === 0 && await page.locator('#prReady [data-act="pr-plan"]').count() === 1, "no free line, and the slide plan is there");
       await page.click("#prRecOn"); await page.waitForTimeout(300);
       const rr = await reason(page);
-      ok(await proOpen(page) === 1 && !(await page.evaluate(() => document.querySelector("#prRecOn").checked)) && /^You've used this term's free run-through with extras\. The next one comes next term, or get the extras on every run-through with Pro\./.test(rr.trim()), "tapping it opens the Pro sheet with the reason: " + rr.trim());
+      ok(await proOpen(page) === 1 && !(await page.evaluate(() => document.querySelector("#prRecOn").checked)) && /^You've used this term's free presentation\./.test(rr.trim()), "tapping it opens the Pro sheet with the reason: " + rr.trim());
       await closeDlg(page);
       await page.click('#prReady [data-act="pr-remote"]'); await page.waitForTimeout(300);
-      ok(await proOpen(page) === 1 && /phone as a remote/.test(await reason(page)), "the Phone Remote too");
-      await closeDlg(page);
+      ok(await proOpen(page) === 0, "the Phone Remote on the second talk: still no Pro sheet");
+      await page.evaluate(() => { const x = document.querySelector('#prRemote [data-act="pr-remote-off"]'); if (x) x.click(); });
       await runThrough(page);
-      ok(await runs(page, "present") === 1, "a run without extras counts nothing");
+      ok(await runs(page, "present") === 1, "a run of the second talk counts nothing");
       const r2 = await page.evaluate(() => window.SBPRESENT.list()[0].runs[0]);
-      ok(r2 && !r2.trial && !(r2.tr || []).length, "and isn't recorded");
-      // the free run's results stay open afterwards
-      await page.evaluate(id => { document.querySelector("#prStage [data-act=pr-close]").click(); }, null); await page.waitForTimeout(300);
-      await page.evaluate(() => { const L = window.SBPRESENT.list()[0]; const b = document.createElement("button"); b.dataset.act = "pr-hist"; b.dataset.id = L.id; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForTimeout(500);
-      ok(await page.locator("#prStage").count() === 1, "History opens");
+      ok(r2 && !r2.free && !r2.trial && !(r2.tr || []).length, "and isn't recorded or free");
+      const pk = await page.evaluate(() => { const p = document.querySelector(".pr-rv-peek"); return p ? {inert: p.querySelector(".pro-peek-in").hasAttribute("inert"), btns: [...p.querySelectorAll(".pro-peek-cta button")].map(b => b.textContent.trim()), labels: [...p.querySelectorAll(".pr-stat > span:first-child, .pr-stat > b")].map(x => x.textContent.trim()), digits: /\d/.test([...p.querySelectorAll(".pr-stat b")].map(b => b.textContent).join(""))} : null; });
+      ok(pk && pk.inert && pk.btns.length === 1 && pk.btns[0] === "Unlock with Pro" && ["Pace", "Filler words", "Words", "Coach Feedback"].every(l => pk.labels.includes(l)) && !pk.digits, "its results: the shared locked look over its real tile labels, no figures, one button: " + JSON.stringify(pk));
+      ok(await page.locator(".pr-rrow").count() === 6 && await page.locator(".pr-stats:not(.pr-peek-stats)").count() === 0, "the time on each slide stays free; pace, fillers and coaching are behind it");
+      await page.click('#prStage [data-act="pr-again"]'); await page.waitForSelector("#prStage .pr-play", {timeout: 15000}); await page.waitForTimeout(400);
+      await runThrough(page);
+      ok(await page.locator(".pr-rv-peek .pr-peek-since").count() === 1 && await page.locator(".pr-since:not(.pr-peek-since)").count() === 0, "Since your last run is behind the locked look too");
+      // talks set up before: a run made under the old free run-through keeps its results
+      await page.evaluate(() => { const L = window.SBPRESENT.list()[0]; L.runs = L.runs.concat([{id: "old", at: Date.now() - 864e5, total: 60000, times: [10000, 10000, 10000, 10000, 10000, 10000], budgets: [10000, 10000, 10000, 10000, 10000, 10000], target: 60, seg: [[0, 0, 10000]], tr: [{t: 0, e: 2000, s: "um hello there"}], audio: false, sec: null, trial: true}]); });
+      await act(page, "pr-hrun", "old"); await page.waitForTimeout(600);
+      ok(await page.locator(".pr-rv-peek").count() === 0 && /Filler words/.test(await page.textContent(".pr-stats")), "an older run that used the free run-through keeps its pace and filler words");
+      // the free talk after its window: the history stays viewable, new runs follow the non-free rules
+      await page.evaluate(() => document.querySelector("#prStage [data-act=pr-close]").click()); await page.waitForTimeout(300);
+      await page.evaluate(() => { const S = window.__sbProStudy, st = S.state(); st.settings = Object.assign({}, st.settings, {presClaims: st.settings.presClaims.map(c => Object.assign({}, c, {dueAtClaim: "2026-11-01"}))}); });
+      ok(await page.evaluate(id => !window.SBPRESENT.free.isFree(id), pid), "the free talk's window closed (due Nov 1, plus a day)");
+      await act(page, "pr-hist", pid); await page.waitForTimeout(500);
       await act(page, "pr-hrun", r1.id); await page.waitForTimeout(600);
-      ok(await page.locator(".pr-stats .pr-stat-pro").count() === 0 && /Filler words/.test(await page.textContent(".pr-stats")) && !/PRO/.test(await page.textContent(".pr-coach-btn")), "later, the free run's pace, filler words and coach feedback are still open");
+      ok(await page.locator(".pr-rv-peek").count() === 0 && /Filler words/.test(await page.textContent(".pr-stats")), "after the window, the free talk's runs still show their pace and filler words");
+      ok(/PRO/.test(await page.textContent(".pr-coach-btn")), "but new coaching on it is Pro");
+      await page.click('#prStage [data-act="pr-again"]'); await page.waitForSelector("#prStage .pr-play", {timeout: 15000}); await page.waitForTimeout(400);
+      ok(/PRO/.test(await recLbl()), "and a new run of it: Record Me tagged PRO");
+      await page.evaluate(() => document.querySelector("#prStage [data-act=pr-close], #prStage .pr-ready-x").click()); await page.waitForTimeout(300);
+      // deleting the free talk after a counted run doesn't give it back
+      await page.evaluate(id => { window.__sbProStudy.ui.tab = "flashcards"; window.__sbProStudy.render(); }, pid); await page.waitForTimeout(200);
+      await act(page, "pr-del", pid); await page.waitForTimeout(300);
+      await page.evaluate(() => { const b = document.querySelector("dialog[open] [data-submit]"); if (b) b.click(); }); await page.waitForTimeout(400);
+      ok(await page.evaluate(id => !window.SBPRESENT.list().some(p => p.id === id), pid) && await runs(page, "present") === 1 && await page.evaluate(() => window.SBPRESENT.free.claims().length) === 1, "deleting the free talk after a run counted: the free presentation stays used");
       ok(!page.errs.length, "no page errors (present, free): " + page.errs.join(" | "));
       await page.ctx.close();
     }
     {
-      // a stats tap on an older recorded run while the term's free run-through is still left: a hint, not the Pro sheet
-      const page = await open();
+      // deleting a talk that claimed nothing gives nothing back (there's nothing to give); a claim with no counted run is refunded
+      const page = await open({settings: {freeRuns: {present: {p: "", n: 0, ids: []}}}});
       await newDeck(page);
-      await page.click('#prStage [data-act="pr-close"]').catch(() => {}); await page.waitForTimeout(200);
-      await page.evaluate(() => { const L = window.SBPRESENT.list()[0]; L.runs = [{id: "old", at: Date.now() - 864e5, total: 60000, times: [10000, 10000, 10000, 10000, 10000, 10000], budgets: [10000, 10000, 10000, 10000, 10000, 10000], target: 60, seg: [[0, 0, 10000]], tr: [{t: 0, e: 2000, s: "um hello"}], audio: false, sec: null}]; });
-      await page.evaluate(() => { const L = window.SBPRESENT.list()[0]; const b = document.createElement("button"); b.dataset.act = "pr-open"; b.dataset.id = L.id; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForTimeout(800);
-      ok(/1 free this term/.test(await page.textContent(".pr-stats .pr-stat-pro")), "an older recorded run's locked stats say a free run-through is left");
-      await page.click(".pr-stats .pr-stat-pro"); await page.waitForTimeout(300);
-      ok(await proOpen(page) === 0, "tapping them shows how to use it, without the Pro sheet");
+      await page.evaluate(() => document.querySelector("#prStage [data-act=pr-close], #prStage .pr-ready-x").click()); await page.waitForTimeout(200);
+      const pid = await page.evaluate(() => window.SBPRESENT.list()[0].id);
+      ok(await runs(page, "present") === 0 && await page.evaluate(id => window.SBPRESENT.free.canClaim(id), pid), "set up but never run: nothing counted, it can still be the free one");
       await page.ctx.close();
     }
     {
@@ -170,7 +200,7 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       await newDeck(page);
       ok(await page.evaluate(() => document.querySelector("#prRecOn").checked) && !/free|PRO/.test(await page.textContent("#prReady .pr-tog:has(#prRecOn) b")), "Pro / the free weeks: Record Me is on, with no free count or badge");
       await runThrough(page);
-      ok(await runs(page, "present") === 0 && !(await page.evaluate(() => window.SBPRESENT.list()[0].runs[0].trial)), "Pro / the free weeks: nothing counted, no trial mark");
+      ok(await runs(page, "present") === 0 && !(await page.evaluate(() => { const r = window.SBPRESENT.list()[0].runs[0]; return r.trial || r.free; })) && await page.evaluate(() => window.SBPRESENT.free.claims().length) === 0, "Pro / the free weeks: nothing counted, no claim, no free mark");
       ok(!page.errs.length, "no page errors (present, Pro): " + page.errs.join(" | "));
       await page.ctx.close();
     }

@@ -79,7 +79,7 @@
     if (d.due && /^\d{4}-\d{2}-\d{2}$/.test(d.due)) p.due = d.due;
     if (Array.isArray(d.steps) && d.steps.length === n) p.steps = d.steps.map(x => Math.max(0, Math.min(60, Math.round(Number(x) || 0))));
     if (d.vids && typeof d.vids === "object") p.vids = cleanVids(d.vids);
-    if (!p.taskId && d.taskTitle) { const t = tasksArr().find(x => x.status !== "done" && String(x.title).trim().toLowerCase() === String(d.taskTitle).trim().toLowerCase()); if (t) p.taskId = t.id; }
+    if (!p.taskId && d.taskTitle) { const t = tasksArr().find(x => x.status !== "done" && String(x.title).trim().toLowerCase() === String(d.taskTitle).trim().toLowerCase()); if (t) { if (PS.relink) PS.relink(p.id, t.id); else p.taskId = t.id; } }   // (a claimed free talk isn't moved: SBPRESENT.relink)
   }
   const itemData = p => {
     const c = courseOf(p.courseId), t = p.taskId && state.tasks[p.taskId], g = X.grp(p);

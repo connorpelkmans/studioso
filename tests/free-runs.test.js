@@ -21,7 +21,12 @@ for (const m of rulesSql.matchAll(/\('([a-z]+)',\s*(\d+),\s*'([a-z0-9]+)',\s*(tr
 ok(/NOT APPLIED/.test(fs.existsSync(planSql) ? fs.readFileSync(planSql, "utf8").slice(0, 600) : "NOT APPLIED"), "supabase-free-plan.sql says at the top that it is not applied");
 const js = fs.readFileSync(path.join(root, "src/js/10-plan.js"), "utf8");
 const block = js.slice(js.indexOf("const RUN_RULES = {"), js.indexOf("};", js.indexOf("const RUN_RULES = {")) + 2);
-const RUN_RULES = Function(`"use strict"; ${block} return RUN_RULES;`)();
+// (E1: present's count is the named constant FREE_PRESENTATIONS, declared just above RUN_RULES)
+const fp = (js.match(/const FREE_PRESENTATIONS = (\d+);/) || [])[1];
+ok(fp === "1", "FREE_PRESENTATIONS is 1 in 10-plan.js");
+const RUN_RULES = Function(`"use strict"; const FREE_PRESENTATIONS = ${fp}; ${block} return RUN_RULES;`)();
+ok(RUN_RULES.present.n === 1 && RUN_RULES.present.per === "term" && RUN_RULES.present.reuse === true && !RUN_RULES.talk, "Rehearse: 1 free presentation a term, reopening all term (no separate talk kind)");
+ok(/'present',\s*1,\s*'term'/.test(rulesSql) && /FREE_PRESENTATIONS/.test(rulesSql) && /studyboard_present_claims/.test(rulesSql) && /due_at_claim/.test(rulesSql), "the SQL has 1 presentation a term, names FREE_PRESENTATIONS and has the claim's fields");
 eq(Object.keys(sqlRules).sort(), Object.keys(RUN_RULES).sort(), "the same kinds in the SQL and in RUN_RULES");
 for (const k of Object.keys(RUN_RULES)) {
   const a = RUN_RULES[k], b = sqlRules[k];

@@ -2,8 +2,8 @@
 // Rehearse, from the task: a presentation task's one primary button (its sheet and its Today's Plan row) opens practice setup with
 // the task, its course and the time limit from its notes; two rehearsals can be booked before it's due (one undoable batch) and a
 // counted run ticks one off; a run under a quarter of its target doesn't count; results say what changed since the last run, and
-// with a rubric, Check Against Rubric sends what was said to Rubric Check. On the free plan the free run shows once on the Ready
-// card, the phone remote is in view on a phone, and a run without a recording shows a blurred peek of the recorded feedback.
+// with a rubric, Check Against Rubric sends what was said to Rubric Check. On the free plan, with this term's free presentation
+// used, Record Me is PRO, the phone remote is in view on a phone and free, and a run shows the shared locked look over its tiles.
 // Stuck?: on homework (its sheet and its row), opening on the task's course; the worked question and the similar one go to the
 // exam's practice pool (missed when the student couldn't do it). The whiteboard's tidy notes offer Save to <Topic>.
 // Screenshots: SHOTS=<folder> node tests/rehearse.e2e.js (deviceScaleFactor 2)
@@ -84,7 +84,7 @@ const closeAll = page => page.evaluate(() => { document.querySelectorAll("dialog
       ss = await page.evaluate(() => Object.values(window.__sbSync.state.tasks).filter(t => t.rehFor === "pr1").map(t => ({id: t.id, due: t.due})).sort((a, b) => a.due.localeCompare(b.due)));
       ok(ss.length === 2 && await page.locator("#prReady .pr-book").count() === 0, "booked again, the offer goes");
       // a run under a quarter of the target: not counted, no credits
-      await run(page, 1500, false);
+      await run(page, 2600, false);   // (over the 2 seconds a run needs to show its summary, under a quarter of 6:00)
       ok(/too short to count/i.test(await txt(page, ".pr-eyebrow")) && /doesn't count/.test(await txt(page, ".pr-short-note")) && await page.evaluate(() => (window.SBPRESENT.list()[0].runs || []).length) === 0, "a run under a quarter of its target isn't counted: " + await txt(page, ".pr-eyebrow") + " / " + await txt(page, ".pr-short-note"));
       await shot(page, "05-pro-desk-too-short");
       await closeAll(page); await page.waitForTimeout(300);
@@ -133,24 +133,28 @@ const closeAll = page => page.evaluate(() => { document.querySelectorAll("dialog
       await F.act(page, "edit-task", "pr1"); await page.waitForSelector("dialog .tv-next");
       ok(await txt(page, "dialog .tv-next") === "Rehearse" && await F.noHScroll(page) && await F.dlgScroll(page), `free (${tag}): Rehearse on the task's sheet too, and it fits`);
       if (tag === "phone") await shot(page, "12-free-phone-task-sheet");
+      // this term's free presentation already went to another talk (tests/rehearse-free.e2e.js has the free talk itself)
+      await page.evaluate(() => { const L = window.__sbPlanObj(), st = window.__sbSync.state, term = L.runTerm("present");
+        st.settings = Object.assign({}, st.settings, {freeRuns: Object.assign({}, st.settings.freeRuns, {present: {p: term, n: 1, ids: ["old-talk"]}}),
+          presClaims: [{term, taskId: "old-talk", presentationId: "old-talk", claimedAt: Date.now() - 864e5, dueAtClaim: "", swaps: [], counted: true}]}); });
       await page.click('dialog .tv-next [data-act="pr-rehearse"]'); await page.waitForSelector("#prFile", {state: "attached"});
       await page.setInputFiles("#prFile", FX + "/present-deck.pptx"); await page.waitForSelector(".pr-picked", {timeout: 15000});
       await page.click('[data-act="pr-create"]'); await page.waitForSelector("#prStage .pr-play", {timeout: 15000}); await page.waitForTimeout(600);
       const rd = await page.evaluate(() => { const r = document.querySelector("#prReady"), b = r.querySelector('[data-act="pr-remote"]'), c = r.querySelector(".pr-card"); const br = b.getBoundingClientRect(), cr = c.getBoundingClientRect();
-        return {free: (r.innerText.match(/free this term/g) || []).length, remote: !!b.offsetParent && br.width > 0 && br.top >= cr.top - 1 && br.left >= cr.left - 1 && br.right <= cr.right + 1, remoteTxt: b.textContent.trim()}; });
-      ok(rd.free === 1 && rd.remote && !/free/.test(rd.remoteTxt), `free (${tag}): the free run-through is said once, and Use Your Phone as the Remote is there: ` + JSON.stringify(rd));
+        return {free: (r.innerText.match(/free/g) || []).length, pro: /PRO/.test(r.querySelector(".pr-tog:has(#prRecOn) b").textContent), remote: !!b.offsetParent && br.width > 0 && br.top >= cr.top - 1 && br.left >= cr.left - 1 && br.right <= cr.right + 1, remoteTxt: b.textContent.trim()}; });
+      ok(rd.free === 0 && rd.pro && rd.remote && !/free|PRO/.test(rd.remoteTxt), `free (${tag}): this term's free talk used: Record Me is PRO, and Use Your Phone as the Remote is there, free: ` + JSON.stringify(rd));
       ok(await F.noHScroll(page), `free (${tag}): the Ready card fits`);
       await shot(page, `13-free-${tag}-ready`);
-      // a run without a recording: a blurred peek of what a recorded run shows, with one button
+      // a run of a talk that isn't the free one: the shared locked look over what a recorded run shows, with one button
       await run(page, 3000, true);
       const pk = await page.evaluate(() => { const p = document.querySelector(".pr-rv-peek"); return p ? {inert: p.querySelector(".pro-peek-in").hasAttribute("inert"), btns: [...p.querySelectorAll(".pro-peek-cta button")].map(b => b.textContent.trim()), t: p.querySelector(".pro-peek-cta").innerText} : null; });
-      ok(pk && pk.inert && pk.btns.length === 1 && pk.btns[0] === "Record My Next Run" && /filler words/.test(pk.t), `free (${tag}): results without a recording show a blurred peek with one button: ` + JSON.stringify(pk));
+      ok(pk && pk.inert && pk.btns.length === 1 && pk.btns[0] === "Unlock with Pro" && /Rehearse every talk with Pro/.test(pk.t), `free (${tag}): its results show the locked look with one button: ` + JSON.stringify(pk));
       ok(await F.noHScroll(page), `free (${tag}): results fit`);
       await shot(page, `14-free-${tag}-results-peek`);
       await page.evaluate(() => document.querySelector(".pr-rv-peek").scrollIntoView({block: "center"})); await page.waitForTimeout(300);
       await shot(page, `14b-free-${tag}-results-peek-scrolled`);
-      await page.click(".pr-rv-peek .pro-peek-cta button"); await page.waitForSelector("#prStage .pr-play", {timeout: 15000}); await page.waitForTimeout(400);
-      ok(await page.evaluate(() => document.querySelector("#prRecOn").checked), `free (${tag}): Record My Next Run opens the next run with Record Me on (the free one)`);
+      await page.click(".pr-rv-peek .pro-peek-cta button"); await page.waitForSelector("dialog[open] .plan-sheet", {timeout: 15000}); await page.waitForTimeout(300);
+      ok(await page.locator("dialog[open] .plan-sheet").count() === 1, `free (${tag}): Unlock with Pro opens the Pro sheet`);
       await closeAll(page); await page.waitForTimeout(400);
       if (tag !== "phone") { ok(!page.errs.length, "no page errors (free, desk): " + page.errs.join(" | ")); await ctx.close(); continue; }
       // Stuck? from the homework's sheet, on its course; the solve goes to the Midterm's practice

@@ -608,3 +608,14 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .pr-stage.pr-day .pr-card .pr-book em,.pr-stage.pr-day .pr-card .pr-book .link-btn{color:var(--muted)}
 /* a toast said while the practice stage is open (Booked 2 rehearsals, with Undo) shows above it */
 body:has(#prStage) #toast.toast{z-index:1001}
+/* the 3rd talk of a term on the free plan: the shared locked look, over a preview made from the talk's own slides */
+.pr-lk-sheet .sb-locked{min-height:280px;border-radius:16px}
+.pr-lk-prev{display:grid;gap:12px;padding:14px}
+.pr-lk-top{display:grid;gap:2px}.pr-lk-top span{color:var(--muted);font-size:.86rem;overflow-wrap:anywhere}
+.pr-lk-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.pr-lk-sl{display:grid;gap:4px;min-width:0}
+.pr-lk-pic{display:block;aspect-ratio:16/9;border-radius:6px;background:var(--soft);border:1px solid var(--line);overflow:hidden}
+.pr-lk-pic canvas,.pr-lk-pic .pr-frame{display:block;max-width:100%;height:auto}
+.pr-lk-t{font-size:.78rem;color:var(--muted);text-align:center}
+.pr-freenote{display:flex;gap:6px;align-items:flex-start;color:var(--accent)}
+.pr-freenote svg{flex:none;width:16px;height:16px;margin-top:2px}
