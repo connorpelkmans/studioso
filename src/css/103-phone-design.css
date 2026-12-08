@@ -591,3 +591,9 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   #view > :is(.wkr-card,.rw-banner,.nudge) :is(.wkr-acts,.rw-acts){flex-basis:100%;padding-left:48px}
   #view > .nudge > .btn{margin-left:0}
 }
+@media (max-width:639px){
+  /* the same band thickness for every group, with or without a More menu (a project has none) */
+  .grp-head.g2-head .g2-band{padding-bottom:12px}
+  /* the compact header's icon sits 5px higher, beside the name */
+  :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-ring{position:relative;top:-5px}
+}
