@@ -1389,7 +1389,7 @@ function availManager(){
   const a = availState(), c = a.cfg;
   const rows = a.blocks.length ? a.blocks.map(b => `<li class="av-row" style="--c:${esc(b.color)}"><span class="av-dot" aria-hidden="true"></span><span class="av-rt"><b>${esc(b.title)}</b> <span class="mini">${esc(AVAIL.TYPES[b.type].label)}</span><br><span class="mini">${esc(availSummary(b))}</span></span>
       <span class="av-ra"><button type="button" class="btn small" data-act="avail-edit" data-id="${esc(b.id)}" aria-label="Edit ${esc(b.title)}">Edit</button><button type="button" class="btn small" data-act="avail-dup" data-id="${esc(b.id)}" aria-label="Duplicate ${esc(b.title)}">Duplicate</button><button type="button" class="btn small danger" data-act="avail-del" data-id="${esc(b.id)}" aria-label="Delete ${esc(b.title)}">Delete</button></span></li>`).join("")
-    : `<li class="mini av-none">Nothing added yet. Your course classes and calendar events already count as busy time.</li>`;
+    : `<li class="mini av-none">Nothing added yet.</li>`;
   openSheet(`<form class="sheet av-form">${head("Availability")}
     <div class="sheet-body">
       <p class="mini" style="margin:0">Add work, shifts, placements, travel and time the planner must never use. Today's Plan only schedules into the free time left. Your classes and calendar events already count.</p>
