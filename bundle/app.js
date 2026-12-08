@@ -4298,7 +4298,7 @@ const SBPOLICY = (() => {
 })();
 globalThis.SBPOLICY = SBPOLICY;
 /* ===== module: 01-ai.js: the app's core, AI: providers, keys, consent, study sets, quizzes, syllabus reading, settings ===== */
-/* AI: Google Gemini (free) by default, or paid Gemini, Claude or ChatGPT with your own key */
+/* AI: the free AI on this device, or Studyboard AI Pro; a Gemini or Claude key of their own only for accounts Studyboard allows */
 const AI_ICON = '<svg class="ai-ic" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M11 2.5l1.6 4.4a3 3 0 0 0 1.8 1.8L18.8 10.3l-4.4 1.6a3 3 0 0 0-1.8 1.8L11 18.1l-1.6-4.4a3 3 0 0 0-1.8-1.8L3.2 10.3l4.4-1.6a3 3 0 0 0 1.8-1.8z"/><path d="M18.5 14.5l.8 2.1a1.5 1.5 0 0 0 .9.9l2.1.8-2.1.8a1.5 1.5 0 0 0-.9.9l-.8 2.1-.8-2.1a1.5 1.5 0 0 0-.9-.9l-2.1-.8 2.1-.8a1.5 1.5 0 0 0 .9-.9z"/></svg>';
 // 1.11.1: with a study companion out, AI work is presented as the companion's
 const aiWho = (fb) => { try { const n = window.SBCOMP && SBCOMP.aiName ? SBCOMP.aiName() : ""; return n || fb || ""; } catch(e) { return fb || ""; } };
@@ -4663,6 +4663,9 @@ async function aiProForget(){
    Gemini key or Studyboard AI Pro with Pro. Read when signed in and remembered on this device, so it holds offline; signed out or not
    allowed means no paid key of their own. A paid key saved before stays on the device but is never used. */
 const AI_PAID_OWN = ["anthropic", "openai"];
+/* Keys of their own are off for everyone: only accounts Studyboard allows (studyboard_grant_own_keys in supabase-own-keys.sql) may add a
+   free Gemini key or a Claude key. ChatGPT keys are never used, for anyone. */
+const AI_NEVER_OWN = ["openai"];
 const AI_OWNKEYS = (() => {
   const KEY = "studyboard:ownKeyAccess";
   let uid = null, checkedAt = 0, fake = null;
@@ -4707,27 +4710,26 @@ function aiHeldKeys(){
   if (k.gemini && !aiGemAllowed()) k.gemini = "";
   return k;
 }
-/* The free Gemini key option is gone for new students. It stays only for those already using Studyboard: an account made before
-   GEM_CUTOFF, or (not signed in) a Gemini key already on this device, which could only have been added before, since adding one
-   always needed an adult's signed-in account. An account made since then never sees the option, and a Gemini key that reaches it
-   anyway (from another device, the key sync, the clipboard) is ignored. (A session with no created_at, only in tests, counts as before.) */
-const GEM_CUTOFF = Date.parse("2026-12-01T00:00:00Z");
+/* A free Gemini key: only for accounts Studyboard allows (the same grant as a Claude key, studyboard_grant_own_keys), and only for
+   adults (aiAdult). Everyone else, students who added one before included, uses the AI that runs on their computer, the free trial,
+   or Studyboard AI Pro; a Gemini key that reaches them (saved before, another device, the key sync) is ignored. Signed out: none. */
 function aiGemAllowed(){
   try {
-    if (typeof sbUser !== "undefined" && sbUser && !sbUser.is_anonymous) { const t = Date.parse(sbUser.created_at || ""); return !(t >= GEM_CUTOFF); }
-    const raw = (state.settings && state.settings.ai) || {};
-    // (tests only: a signed-out "adult" stands for a student already using Studyboard, as in the tests written before this rule)
-    if (window.__SB_ADULT) return true;
-    return !!(aiLocalKeys.gemini || (raw.keys && raw.keys.gemini) || raw.key);
+    // (tests only: a test page's "adult" stands for an allowed account, as in the tests written before this rule)
+    if (window.__SB_TEST && window.__SB_ADULT) return true;
+    return aiOwnPaidOk();
   } catch (e) { return false; }
 }
 // Paid keys saved on this device that this account may not use
-function aiBlockedKeys(){ if (aiOwnPaidOk()) return {}; const k = aiHeldKeys(), out = {}; AI_PAID_OWN.forEach(p => { if (k[p]) out[p] = k[p]; }); return out; }
-// The one line that says why a saved Claude or ChatGPT key isn't used any more
+function aiBlockedKeys(){ const k = aiHeldKeys(), out = {}; AI_PAID_OWN.forEach(p => { if (k[p] && (!aiOwnPaidOk() || AI_NEVER_OWN.includes(p))) out[p] = k[p]; }); return out; }
+// The one line that says why a saved key of their own (Gemini, Claude, ChatGPT) isn't used any more
 function aiOwnGoneLine(){
-  const b = Object.keys(aiBlockedKeys()); if (!b.length) return "";
+  const b = Object.keys(aiBlockedKeys());
+  // a Gemini key saved before keys needed Studyboard's go-ahead (aiHeldKeys leaves it out): say so too
+  try { const raw = (state.settings && state.settings.ai) || {}; if (!aiGemAllowed() && (aiLocalKeys.gemini || (raw.keys && raw.keys.gemini) || raw.key)) b.unshift("gemini"); } catch (e) {}
+  if (!b.length) return "";
   const names = b.map(p => AI_PROVIDERS[p].short).join(" and "), paywall = (() => { try { return typeof PLAN !== "undefined" && !!PLAN && PLAN.paywall(); } catch (e) { return false; } })();
-  return `<p class="ai-disclaimer mini" id="aiOwnGone" style="margin:0">Studyboard no longer uses your own ${esc(names)} key, so nothing more is charged to it (it's still saved on this device). AI now works with a free Gemini key, or with Studyboard AI Pro in ${paywall ? `<button type="button" class="link-btn" data-act="plan-open" data-reason="Get Studyboard AI Pro with Pro">Pro</button>` : "Pro"}.</p>`;
+  return `<p class="ai-disclaimer mini" id="aiOwnGone" style="margin:0">Studyboard no longer uses your own ${esc(names)} key${b.length > 1 ? "s" : ""} (still saved on this device, and nothing more is charged to ${b.length > 1 ? "them" : "it"}). AI now works with the free AI that runs on your computer, or with Studyboard AI Pro in ${paywall ? `<button type="button" class="link-btn" data-act="plan-open" data-reason="Get Studyboard AI Pro with Pro">Pro</button>` : "Pro"}.</p>`;
 }
 // Test handle (only when a test page sets window.__SB_TEST)
 if (window.__SB_TEST) window.__sbAi = {cfg: () => aiCfg(), ownKeys: AI_OWNKEYS, proRefresh: () => aiProRefresh(), proGet: () => aiProGet(), useOwnMode: () => aiSaveCfg({provider: "anthropic", model: "studyboard"})};
@@ -4839,7 +4841,7 @@ function aiCfg(){
   const raw = (state.settings && state.settings.ai) || {};
   // A paid key of their own (Claude, ChatGPT) only for allowed accounts: otherwise it stays saved but is never used
   const keys = aiHeldKeys();
-  if (!aiOwnPaidOk()) AI_PAID_OWN.forEach(p => { keys[p] = ""; });
+  AI_PAID_OWN.forEach(p => { if (!aiOwnPaidOk() || AI_NEVER_OWN.includes(p)) keys[p] = ""; });
   let provider = AI_PROVIDERS[raw.provider] ? raw.provider : "gemini";
   let model = raw.model || (provider === "gemini" ? "auto" : AI_PROVIDERS[provider].models[0][0]);
   if (!keys[provider]) { const p = ["gemini", "anthropic", "openai"].find(x => keys[x]); if (p) { provider = p; model = p === "gemini" ? "auto" : AI_PROVIDERS[p].models[0][0]; } }
@@ -7185,7 +7187,7 @@ function aiSetupSheet(fromFeature, opts){
   const noKeys = !gemOk && !aiOwnPaidOk() && !aiProAvail() && !(c.keys && (c.keys.anthropic || c.keys.openai));
   // (the age is checked in the background the first time: an adult's option appears once it's known)
   if (!gemOk && typeof sbUser !== "undefined" && sbUser) aiAgeCheck().then(ch => { if (ch && aiAdult() && dlg.open && dlg.querySelector(".ai-steps") == null && dlg.querySelector("#aiDefault")) { try { dlg.close(); } catch (e) {} aiSetupSheet(fromFeature, opts); } });
-  const paidOk = aiOwnPaidOk(), kindOk = p => !!p && (p === "gemini" || paidOk), kindsSaid = paidOk ? "a Gemini, OpenAI or Claude key" : "a Gemini key";
+  const paidOk = aiOwnPaidOk(), kindOk = p => !!p && !AI_NEVER_OWN.includes(p) && (p === "gemini" ? gemOk : paidOk), kindsSaid = paidOk ? "a Gemini or Claude key" : "a Gemini key";
   // Pro: one box for a backup key from any company, saved into the same per-company keys the separate boxes use
   const backupHint = () => (aiProDeclined() ? "Used while Studyboard AI Pro is off. " : "Used if your Studyboard AI Pro runs out. ") + (paidOk ? "Paste your own AI API key." : "Paste a free Gemini API key.");
   const backupRow = () => { const b = aiProBackup(c.keys); return `<div class="ai-key" id="aiBackup">
@@ -7242,9 +7244,8 @@ function aiSetupSheet(fromFeature, opts){
           <p class="mini" id="aiHoMsg" aria-live="polite" style="margin:0"></p></div></details>` : ""}
       ${pro || !paidOk ? "" : `<details class="ai-paid" ${c.keys.anthropic || c.keys.openai ? "open" : ""}><summary>Use a Paid Model Instead (Optional)</summary>
         <div class="ai-paid-body">
-          <p class="mini ai-disclaimer" style="margin:0"><b>These cost money.</b> You can use a paid Gemini model by turning on billing for your key in Google AI Studio, or use Claude or ChatGPT with an API key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic</a> or <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">OpenAI</a>. These usually do not use what you send to train their models.</p>
+          <p class="mini ai-disclaimer" style="margin:0"><b>These cost money.</b> You can use a paid Gemini model by turning on billing for your key in Google AI Studio, or use Claude with an API key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic</a>. These usually do not use what you send to train their models.</p>
           ${keyRow("anthropic")}
-          ${keyRow("openai")}
         </div></details>`}
       <label class="f"${noKeys ? " hidden" : ""}><span class="lh">Default Model <span class="hint">you can also switch in any AI window</span></span><select id="aiDefault">${modelOpts()}</select></label>
       <fieldset class="ai-auto"${aiReady() || pro ? "" : " hidden"}><legend>Automatic AI</legend>
