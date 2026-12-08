@@ -672,3 +672,6 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 /* Do This Next, Details: a long note sat between the tags and split them into a column of one tag per line.
    The tags come first and pack together; the notes follow underneath as plain lines */
 .next-up .nu-why > .nu-note{order:1}
+/* Practice a Presentation on phones: each way in is a row with its note at the right edge, so the four names line up
+   and the notes line up, instead of running on after each name */
+@media (max-width:520px){.pr-srcb{flex-wrap:nowrap;gap:10px;min-height:52px;padding:10px 14px}.pr-srcb > span{margin-left:auto;text-align:right}}

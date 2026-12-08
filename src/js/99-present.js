@@ -419,11 +419,11 @@
       <div class="sheet-body">
         <div class="pr-src" role="group" aria-label="Where your slides are">
           <label class="pr-srcb">${IC.upload}<b>Upload</b><span>PowerPoint or PDF</span><input type="file" id="prFile" accept=".pptx,.ppsx,.pptm,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" class="sr"></label>
-          <button type="button" class="pr-srcb" data-act="pr-gslides">${IC.gslides}<b>Google Slides</b><span>${canG ? "Pick from your Drive" : "Connect Google Drive first"}</span></button>
+          <button type="button" class="pr-srcb" data-act="pr-gslides">${IC.gslides}<b>Google Slides</b><span>${canG ? "Pick from your Drive" : "Connect Drive in Settings first"}</span></button>
           <button type="button" class="pr-srcb${A.canva ? " on" : ""}" data-act="pr-canva" aria-expanded="${!!A.canva}">${IC.canva}<b>Canva</b><span>Your designs</span></button>
           <label class="pr-srcb">${IC.folder}<b>From a Course</b><span>${files.length ? `${files.length} slide file${files.length === 1 ? "" : "s"}` : "No slide files yet"}</span><select id="prCF" ${files.length ? "" : "disabled"} aria-label="A slides file from your courses"><option value="">Choose…</option>${files.map(f => `<option value="${esc(f.id)}">${esc(fileNameOf(f))}</option>`).join("")}</select></label>
         </div>
-        ${A.canva ? canvaHtml(A) : canG ? "" : `<p class="mini">To use Google Slides, connect Google Drive in Settings, Files and Cloud.</p>`}
+        ${A.canva ? canvaHtml(A) : ""}
         ${busy}${err}${picked}
         <label class="f">Name<input type="text" name="name" id="prName" value="${esc(A.title || "")}" placeholder="e.g. Essay 2 presentation" maxlength="120"></label>
         <label class="f">Course<select name="courseId" id="prCourse">${courseSelectHtml(A.courseId)}</select></label>
