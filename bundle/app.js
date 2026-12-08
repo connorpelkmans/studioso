@@ -108715,7 +108715,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   function paneHtml(){
     if (P.locked()) return `${TWO_WAY_WHAT}<p class="mini" style="margin:0">Two-Way sync is part of Studyboard Pro.</p><div class="cs-row"><button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button></div>`;
     const c = cache(), pr = prefs();
-    if (!ready()) return `<div class="cs-note"><b class="cs-note-t">Sign In First</b><p>Two-way sync connects your Studyboard account to Google Calendar or Outlook. Sign in to your Studyboard account to use it.</p></div>`;
+    if (!ready()) return `<div class="cs-note"><b class="cs-note-t">Sign In First</b><p>Two-way sync connects your Studyboard account to Google Calendar or Outlook. Sign in to your Studyboard account to use it.</p><div class="cs-row"><button type="button" class="btn small" data-act="sb-signin">Sign In</button></div></div>`;
     const provs = PROVS.filter(p => (c.providers || {})[p]);
     const card = p => {
       const a = (c.accounts || []).find(x => x.provider === p), s = U.start[p] || {}, busy = U.busy[p], conf = U.confirm === p;
@@ -109268,7 +109268,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   function paint(){ const b = document.getElementById("clBody"); if (b && !U.browse) { const y = b.scrollTop; b.innerHTML = sheetHtml(); b.scrollTop = y; } }
   function openSheetCl(){
     U.browse = null;
-    openSheet(`<div class="sheet cl-sheet">${head("Cloud Storage")}<div class="sheet-body" id="clBody">${sheetHtml()}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
+    openSheet(`<div class="sheet cl-sheet">${head("Cloud Storage")}<div class="sheet-body" id="clBody">${sheetHtml()}</div><div class="sheet-foot"><span class="spacer"></span>${ready() ? "" : `<button type="button" class="btn" data-act="close">Not Now</button>`}<button type="button" class="btn primary" data-act="${ready() ? "close" : "sb-signin"}">${ready() ? "Done" : "Sign In"}</button></div></div>`);
     setTimeout(() => { if (!U.loading && (Date.now() - cache().at > 30000 || !cache().at)) loadStatus(); else prefetch(); }, 0);
   }
   async function browse(mode, id, name, trail, courseId){
