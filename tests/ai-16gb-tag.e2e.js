@@ -1,6 +1,6 @@
-// node tests/ai-16gb-tag.e2e.js  AI Features: "Unavailable on Your Device" on Studyboard AI Free 16GB only when this device certainly
-// can't run it (a phone or tablet, or memory reliably known to be under 16 GB), and never on a computer that could
-// (Chrome or Edge before 147 report at most 8 GB, Safari and Firefox report nothing: those get no tag).
+// node tests/ai-16gb-tag.e2e.js  AI Settings compares Free AI and Studyboard AI Pro in plain words on every kind of device:
+// no accuracy figures and no memory sizes in the names (it used to tag a "16GB" level by memory); on a phone the free one is
+// marked as in the iPhone app.
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const root = path.join(__dirname, "..");
@@ -45,32 +45,15 @@ const CASES = [
       }, c);
       const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
       await page.goto(base); await page.waitForFunction(() => typeof window.SBESS !== "undefined", null, {timeout: 40000}); await page.waitForTimeout(2500);
-      await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "ai-setup"; b.style.display = "none"; document.body.appendChild(b); b.click(); b.remove(); });
+      await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "ai-settings"; b.style.display = "none"; document.body.appendChild(b); b.click(); b.remove(); });
       await page.waitForSelector("dialog[open] .ai-tiers", {timeout: 8000}); await page.waitForTimeout(400);
-      if (c.phone) {
-        // phones: no laptop levels, just Studyboard AI Free (Apple Intelligence, in the iPhone app) and Studyboard AI Pro
-        const ph = await page.evaluate(() => { const tiers = [...document.querySelectorAll("dialog[open] .ai-tier")]; const f = tiers[0]; if (f) f.open = true;
-          return {names: tiers.map(t => t.querySelector("b").textContent.trim()), pct: f ? f.querySelector(".ai-tier-pct").textContent : "", tag: (f && f.querySelector(".ai-tier-na") || {}).textContent || "", more: f ? f.textContent : ""}; });
-        ok(ph.names.join("|") === "Studyboard AI Free|Studyboard AI Pro" && /65%/.test(ph.pct), `${c.name}: only Studyboard AI Free (~65%) and Studyboard AI Pro are listed: ` + JSON.stringify(ph.names) + ph.pct);
-        ok(/iPhone App/.test(ph.tag) && /Siri/.test(ph.more) && !/Gemma/.test(ph.more), `${c.name}: the free one is marked as in the iPhone app, and runs on Apple Intelligence (Siri), not Gemma`);
-        ok(!errs.length, `${c.name}: no page errors ` + errs.join(" | "));
-        await ctx.close(); continue;
-      }
-      const r = await page.evaluate(() => {
-        const tiers = [...document.querySelectorAll("dialog[open] .ai-tier")], row = tiers.find(t => /16GB/.test(t.querySelector("b").textContent));
-        const tag = row && row.querySelector(".ai-tier-na"), others = tiers.filter(t => t !== row).some(t => t.querySelector(".ai-tier-na"));
-        if (row) row.open = true;
-        const why = row ? [...row.querySelectorAll(".ai-tier-fact")].map(f => f.textContent.replace(/\s+/g, " ").trim()).find(t => /^On This Device/.test(t)) || "" : "";
-        const tr = tag && tag.getBoundingClientRect(), rr = row && row.querySelector(".ai-tier-top").getBoundingClientRect();
-        return {row: !!row, tag: tag ? tag.textContent.trim() : "", others, why, inRow: !!tag && tr.right <= rr.right + 1 && tr.left >= rr.left - 1, pro: !!document.querySelector("dialog[open] .ai-tier.pro .pro-badge")};
-      });
-      ok(r.row && r.pro, `${c.name}: the 16GB level and AI Pro's PRO tag are listed`);
-      if (c.tag) {
-        ok(r.tag === "Unavailable on Your Device" && r.inRow, `${c.name}: tagged "Unavailable on Your Device" next to its name: ` + JSON.stringify(r));
-        ok(c.phone ? /not phones/.test(r.why) && /AI Pro works on any device/.test(r.why) && !/8GB/.test(r.why) : /needs 16 GB/.test(r.why) && /8GB AI may run here/.test(r.why), `${c.name}: its details say why, and what works instead: ` + r.why);
-      } else ok(!r.tag && !r.why, `${c.name}: no tag (it could run here, or there's no way to be sure): ` + JSON.stringify(r));
-      ok(!r.others, `${c.name}: no other level gets the tag`);
-      if (SHOT && (c.tag || /16 GB reported/.test(c.name))) { const d = await page.$("dialog[open] .ai-tiers"); await d.screenshot({path: path.join(SHOT, `ai16-${c.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`)}); }
+      // AI Settings compares the two kinds of AI in plain words: no accuracy figures and no memory sizes in the names
+      const r = await page.evaluate(() => { const tiers = [...document.querySelectorAll("dialog[open] .ai-tier")], f = tiers[0]; if (f) f.open = true;
+        return {names: tiers.map(t => t.querySelector("b").textContent.trim()), text: document.querySelector("dialog[open] .ai-tiers").textContent, tag: (f && f.querySelector(".ai-tier-na") || {}).textContent || "", more: f ? f.textContent : "", pro: !!document.querySelector("dialog[open] .ai-tier.pro .pro-badge")}; });
+      ok(r.names.join("|") === "Free AI|Studyboard AI Pro" && r.pro, `${c.name}: Free AI and Studyboard AI Pro (tagged PRO) are listed: ` + JSON.stringify(r.names));
+      ok(!/\d+\s*%/.test(r.text) && !/\b(8|16)\s?GB\b/.test(r.names.join(" ")), `${c.name}: no percentages, and no memory sizes in the names`);
+      if (c.phone) ok(/iPhone App/.test(r.tag) && /Siri/.test(r.more) && !/Gemma/.test(r.more), `${c.name}: the free one is marked as in the iPhone app, and runs on Apple Intelligence (Siri), not Gemma`);
+      if (SHOT) { const d = await page.$("dialog[open] .ai-tiers"); await d.screenshot({path: path.join(SHOT, `ai16-${c.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`)}); }
       // (the desktop-app cases fake only the AI model's corner of the app's desktop bridge, so other desktop code errors; skip those)
       if (!c.desk) ok(!errs.length, `${c.name}: no page errors ` + errs.join(" | "));
       await ctx.close();

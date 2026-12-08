@@ -38,7 +38,7 @@ const UA = {
     const st = await p.evaluate(() => ({kind: window.__sbDevAI.state.kind || "", status: window.__sbDevAI.state.status || "", model: (window.__sbDevAI.state.web || {}).id || "", provider: window.__sbDevAI.cfg().provider}));
     return {ctx, p, st};
   };
-  const setupText = async p => { await p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-setup"; document.body.appendChild(x); x.click(); x.remove(); }); await p.waitForTimeout(400); return p.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || ""); };
+  const setupText = async p => { await p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-settings"; document.body.appendChild(x); x.click(); x.remove(); }); await p.waitForTimeout(400); return p.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || ""); };
 
   let R = await open({ua: UA.chromeMac, gpu: true, mem: 8});
   ok(R.st.kind === "webllm" && /gemma-4/.test(R.st.model), "a Mac computer without Chrome's AI: the full Gemma 4 download: " + JSON.stringify(R.st)); await R.ctx.close();

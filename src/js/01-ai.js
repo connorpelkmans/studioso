@@ -1126,13 +1126,13 @@ function trialOutPop(why){
   if (aiProAsking || typeof qodPop !== "function" || !sbUser) return false;
   try { const s = JSON.parse(localStorage.getItem(AI_TRIAL_OUT) || "{}"); if (s[sbUser.id]) return false; s[sbUser.id] = Date.now(); localStorage.setItem(AI_TRIAL_OUT, JSON.stringify(s)); } catch (e) { return false; }
   let w = null; try { aiReadyWhich.again = aiReadyWhich.end = true; w = aiReadyWhich(); } catch (e) {} finally { aiReadyWhich.again = aiReadyWhich.end = false; }
-  const today = why === "today", gb = w ? (w.kind === "e4b" ? "16GB" : "8GB") : "", lv = w && AI_LEVELS.find(l => l.id === (w.kind === "e4b" ? "16" : "8"));
+  const today = why === "today", gb = w ? (w.kind === "e4b" ? "16GB" : "8GB") : "";
   const x = typeof AI_PRO_X_TRIAL === "number" ? AI_PRO_X_TRIAL : 10;
   qodPop(`<div class="qod-eyebrow">Studyboard AI Pro</div><h2 id="qodT">${today ? "That's Today's Free AI" : "You've Used Your Free Weeks' AI"}</h2>
     <p class="te-lead">${today ? "You've used today's share of Studyboard AI Pro. More comes tomorrow." : "You've used all the Studyboard AI Pro your free weeks include."} If you'd like to keep going${today ? " today" : ""}:</p>
     <div class="to-opts">
       <button type="button" class="to-opt pro" data-qod-close data-to="pro"><span class="to-ic">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'}</span><span class="to-t"><b>Get Pro</b><span>About ${x}× as much Studyboard AI Pro every week, on any device, starting right away.</span></span></button>
-      ${w ? `<button type="button" class="to-opt" data-qod-close data-to="dev"><span class="to-ic dev">${'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'}</span><span class="to-t"><b>Studyboard AI Free ${esc(gb)}</b><span>Download it to run on this computer (~${lv ? lv.pct : ""}%). ${w.gb ? `About ${esc(w.gb)} GB, ready in a few minutes on Wi-Fi.` : "Ready in a few minutes."}</span></span></button>` : ""}
+      ${w ? `<button type="button" class="to-opt" data-qod-close data-to="dev"><span class="to-ic dev">${'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'}</span><span class="to-t"><b>Studyboard AI Free ${esc(gb)}</b><span>Download it to run on this computer, free and private. ${w.gb ? `About ${esc(w.gb)} GB, ready in a few minutes on Wi-Fi.` : "Ready in a few minutes."}</span></span></button>` : ""}
     </div>
     <div class="qod-foot"><button type="button" class="btn" data-qod-close data-to="no">${today ? "Wait for Tomorrow" : "Not Now"}</button></div>`, "reward te-pop to-pop qod-plain");
   const pop = document.getElementById("qod"); if (!pop) return true;
@@ -2658,27 +2658,19 @@ function aiUseCard(){
     <div class="sbai-rows">${bar("Last 7 days", m, monthOut ? "out" : low ? "warn" : "")}${d != null ? bar("Today", d, dayOut ? "out" : "", "today") : ""}</div>
     <p class="sbai-note">${note}</p></div>`;
 }
-/* How much each Studyboard AI can answer: the share of common student questions each one gets right (AI Features). Each level
-   opens to say which model runs it, where what you send goes, and how it does in each part of Studyboard's 1,100-conversation
-   chat test (cats: one number per AI_CATS entry, filled in from the test's results; until then the line says they're coming).
-   The free ones run on the student's own laptop; Studyboard AI Pro runs on Claude in the cloud, on any device.
-   pct is shown rounded, as "~60%" (the test's results were 62%, 76% and 99%); the note under each By Kind of Question says
-   what the numbers come from (AI_TEST_NOTE), so the claim is plain about how it was measured. */
-const AI_CATS = ["Planner actions", "Notes and subject help", "General knowledge and maths", "Planner questions", "Decks, companion and the app", "Casual chat"];
-const AI_TEST_NOTE = "From 1,100 test questions, answered by each AI and checked by AI. Your results may vary.";
-const AI_LEVELS = [
-  {id: "8", name: "Studyboard AI Free 8GB", where: "Free, runs on your laptop. Needs 8 GB of memory or more.", pct: 60, cats: [69, 49, 84, 63, 61, 34]},
-  {id: "16", name: "Studyboard AI Free 16GB", where: "Free, runs on your laptop. Needs 16 GB of memory or more.", pct: 75, cats: [77, 66, 96, 72, 72, 66]},
-  {id: "pro", name: "Studyboard AI Pro", where: "With Pro, on any device. Runs on Claude in the cloud.", pct: 99, cats: [100, 100, 100, 100, 100, 98]}];
-/* Phones (and the iPhone and iPad app) don't run the laptop models: their one free level is Apple Intelligence, the on-device model
-   behind Siri, in the Studyboard app. It sits between the laptop ones (~65%); it hasn't been through the chat test by kind of
-   question yet, so it has no cats */
-const AI_LEVEL_PHONE = {id: "free", name: "Studyboard AI Free", pct: 65};
+/* The two kinds of AI, side by side in AI Settings and in the popup when the free weeks end: the free AI that runs on the student's
+   own computer (or, on iPhone, Apple Intelligence in the Studyboard app) and Studyboard AI Pro, which runs in the cloud on any
+   device. A plain comparison: what each is, where it runs and where what you send goes. No accuracy figures and no memory sizes in
+   the names (which free model a computer gets is said inside, under Model). */
 const aiOnPhone = () => (typeof DEVAI !== "undefined" && DEVAI.kind === "apple") || (typeof devPhone === "function" && devPhone());
-const aiLevels = () => aiOnPhone() ? [Object.assign({}, AI_LEVEL_PHONE, {where: typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "Free, runs on your phone with Apple Intelligence, the AI behind Siri." : "Free in the Studyboard iPhone app, with Apple Intelligence, the AI behind Siri."}), AI_LEVELS[2]] : AI_LEVELS;
-// the 8GB level's model on this browser: Chrome's or Edge's own built-in AI, otherwise Google's Gemma 4 E2B
+const AI_LEVEL_PRO = {id: "pro", name: "Studyboard AI Pro", where: "With Pro, on any device, with nothing to set up. Stronger with long files, photos and PDFs."};
+const aiLevels = () => [aiOnPhone()
+  ? {id: "free", name: "Free AI", where: typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "Free, runs on your phone with Apple Intelligence, the AI behind Siri." : "Free in the Studyboard iPhone app, with Apple Intelligence. Not in a phone's browser."}
+  : {id: "free", name: "Free AI", where: "Free and private: it runs on this computer, where it can."}, AI_LEVEL_PRO];
+// the free AI's model on this browser: Chrome's or Edge's own built-in AI, otherwise Google's Gemma 4 E2B
 function aiLevel8Model(){
   const ua = navigator.userAgent || "", edge = typeof devBrowser === "function" && devBrowser() === "Edge";
+  if (typeof DEVAI !== "undefined" && DEVAI.kind === "litert") return "Google's Gemma 4 E4B";
   if (typeof DEVAI !== "undefined" && DEVAI.kind === "webllm") return "Google's Gemma 4 E2B";
   if (edge) return "Edge's built-in AI (Microsoft's Phi-4-mini)";
   if (/Chrome\//.test(ua) && !/OPR\/|Firefox|FxiOS|CriOS|SamsungBrowser/.test(ua) && !navigator.brave) return "Chrome's built-in AI (Google's Gemini Nano)";
@@ -2688,41 +2680,34 @@ function aiLevel8Model(){
 // marked as what they used
 function aiTiersCard(o){
   o = o || {};
-  const c = aiCfg(), now = o.trial ? (o.mine ? "pro" : "") : c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "free" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
+  const c = aiCfg(), now = o.trial ? (o.mine ? "pro" : "") : c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" ? "free" : "";
   const fact = (h, t) => `<div class="ai-tier-fact"><b>${h}</b><span>${t}</span></div>`;
-  const PRIVATE = fact("Private", "It runs entirely on your laptop. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.");
   const hasPro = (typeof aiProAvail === "function" && aiProAvail()) || (typeof aiProUser === "function" && aiProUser());
-  // on Pro already (a code, a promotion or Plus, which don't include Studyboard AI Pro): no Get Pro, a way to add it instead
   const onPro = (() => { try { return typeof PLAN !== "undefined" && !!PLAN && PLAN.isPro(); } catch (e) { return false; } })();
+  const apple = typeof DEVAI !== "undefined" && DEVAI.kind === "apple";
+  // the free AI can't run here: a phone's browser, an iPhone without Apple Intelligence on, or a computer that can't (devNoneShow)
+  const naFree = now !== "free" && (aiOnPhone() ? !(apple && ["available", "downloading"].includes(DEVAI.status)) : typeof devNoneShow === "function" && devNoneShow());
+  const naWhy = !naFree ? "" : aiOnPhone() ? (apple && typeof devAppleWhy === "function" && devAppleWhy()) || "It runs in the Studyboard app on an iPhone with Apple Intelligence, or on a computer." : String(typeof devNoneText === "function" ? devNoneText() : "").replace(/\s*(A free key below works(?: instead| everywhere)?|Or add a free key below)\./g, "");
   const more = t => {
-    const cats = t.cats && t.cats.length === AI_CATS.length ? `<div class="ai-tier-cats">${AI_CATS.map((n, i) => `<div class="ai-tier-cat"><span>${n}</span><span class="ai-tier-bar sm" role="img" aria-label="${t.cats[i]}%"><i style="width:${t.cats[i]}%"></i></span><b>${t.cats[i]}%</b></div>`).join("")}</div>`
-      : `<span class="ai-tier-soon">Results for each kind of question are coming soon.</span>`;
-    const byCat = `<div class="ai-tier-fact"><b>By Kind of Question</b>${cats}<span class="ai-tier-src">${esc(AI_TEST_NOTE)}</span></div>`;
-    if (t.id === "free") return (naFree ? fact("On This Device", esc(typeof devAppleWhy === "function" && devAppleWhy() || "It runs in the Studyboard app on an iPhone with Apple Intelligence.") + " Studyboard AI Pro works on any device.") : "")
+    if (t.id === "free" && aiOnPhone()) return (naFree ? fact("On This Device", esc(naWhy) + " Studyboard AI Pro works on any device.") : "")
       + fact("Model", "Apple Intelligence, the on-device AI behind Siri. It's built into the iPhone, so there's nothing to download.")
-      + fact("Private", "It runs entirely on your phone. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.")
-      + (naFree && typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "" : fact("Setup", "Turn on Apple Intelligence in the iPhone's Settings, under Apple Intelligence &amp; Siri. It needs an iPhone 15 Pro or newer on iOS 26 or later.")) + byCat;
-    if (t.id === "8") return fact("Model", `${esc(aiLevel8Model())}. Chrome uses its built-in AI, Edge uses its own, and other browsers use Google's Gemma 4 E2B.`) + PRIVATE
-      + fact("Setup", "Nothing to set up in Chrome or Edge, which download their own AI. Gemma 4 E2B is a one-time download of about 2.8 GB, then it also works offline.") + byCat;
-    if (t.id === "16") return (na16 ? fact("On This Device", esc(DEVAI.e4bNoWhy || "This device can't run it.") + (DEVAI.e4bNoKind === "mobile" ? " Studyboard AI Pro works on any device." : " The 8GB AI may run here instead, and Studyboard AI Pro works on any device.")) : "") + fact("Model", "Google's Gemma 4 E4B, a stronger model for laptops with more memory.") + PRIVATE
-      + fact("Setup", "A one-time download of about 3.3 GB, then it also works offline. It needs 16 GB of memory and a graphics chip that supports WebGPU.") + byCat;
+      + fact("Private", "It runs entirely on your phone. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else.")
+      + (naFree && apple ? "" : fact("Setup", "Turn on Apple Intelligence in the iPhone's Settings, under Apple Intelligence &amp; Siri. It needs an iPhone 15 Pro or newer on iOS 26 or later."));
+    if (t.id === "free") return (naFree ? fact("On This Device", esc(naWhy) + " Studyboard AI Pro works on any device.") : "")
+      + fact("Model", `${esc(aiLevel8Model())}. Chrome uses its built-in AI, Edge uses its own, and other browsers use Google's Gemma.`)
+      + fact("Private", "It runs entirely on your computer. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.")
+      + fact("Setup", "Nothing to set up in Chrome or Edge, which download their own AI. Other browsers download Gemma once (about 2.8 GB), then it also works offline.");
     return fact("Model", "Claude, by Anthropic. It reads long files, photos and PDFs, and can search the web.")
       + fact("Where Your Data Goes", "Each request (what you type, plus the material for that job, like a note, file or your deadlines) goes over an encrypted connection to Studyboard's AI server on Cloudflare, which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store it or keep logs of it.")
       + fact("Not Used for Training", `Studyboard pays for Claude through Anthropic's API, and Anthropic doesn't use what's sent through its paid API to train its models. See <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener noreferrer">Anthropic's privacy policy</a>.`)
-      + fact("Works Everywhere", "Phones, tablets and laptops, with nothing to download.") + byCat
+      + fact("Works Everywhere", "Phones, tablets and laptops, with nothing to download.")
       + (o.trial ? "" : hasPro ? `<p class="ai-tier-incl">Included with your Pro plan.</p>` : onPro && typeof PLAN !== "undefined" && PLAN && PLAN.aiPending && PLAN.aiPending() ? `<p class="ai-tier-incl">Starts ${esc(new Date(PLAN.aiPending()).toLocaleDateString(undefined, {month: "short", day: "numeric"}))}, with your first payment.</p>` : onPro ? `<p class="ai-tier-incl">Your Pro plan doesn't include it. Subscribe to add it.</p><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Subscribe to Pro to get Studyboard AI Pro">Get Studyboard AI Pro</button>` : typeof PLAN !== "undefined" && PLAN && PLAN.openSheetPick ? `<button type="button" class="btn ai-tier-get" data-act="ai-level-pro">Get Pro</button>` : "");
   };
-  // the 16GB AI on a device that certainly can't run it (01-ai-device.js e4bCantHere: never guessed, so a computer that could run it
-  // is never marked); the reason goes in its details
-  const na16 = typeof DEVAI !== "undefined" && DEVAI.e4bNo === true && now !== "16";
-  // the phone's free level when Apple Intelligence can't run here (a phone's browser, or it's off or unsupported on this iPhone)
-  const naFree = now !== "free" && !(typeof DEVAI !== "undefined" && DEVAI.kind === "apple" && ["available", "downloading"].includes(DEVAI.status));
   const hid = o.trial ? "aiTiersEndH" : "aiTiersH";
-  return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">How Much Each AI Can Answer</p>
-    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "16" && na16) || (t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${(t.id === "16" && na16) || (t.id === "free" && naFree) ? `<span class="ai-tier-na">${t.id === "free" && !(typeof DEVAI !== "undefined" && DEVAI.kind === "apple") ? "In the iPhone App" : "Unavailable on Your Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}<span class="ai-tier-pct">~${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
-      <div class="ai-tier-bar" role="img" aria-label="About ${t.pct}% of common student questions"><i style="width:${t.pct}%"></i></div><span class="mini ai-tier-where">${t.where}</span></summary>
-      <div class="ai-tier-more">${more(t)}</div></details>`).join("")}
-    <p class="mini ai-tiers-foot">Share of common student questions each one answers correctly. Tap one for more.</p></div>`;
+  return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">Free AI and Studyboard AI Pro</p>
+    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${t.id === "free" && naFree ? `<span class="ai-tier-na">${aiOnPhone() && !apple ? "In the iPhone App" : "Not on This Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}<svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+      <span class="mini ai-tier-where">${t.where}</span></summary>
+      <div class="ai-tier-more">${more(t)}</div></details>`).join("")}</div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('[data-act="ai-level-pro"]'); if (!b || typeof PLAN === "undefined" || !PLAN || !PLAN.openSheetPick) return;
   e.preventDefault(); const d = b.closest("dialog"); try { if (d) d.close(); } catch (x) {} PLAN.openSheetPick("Studyboard AI Pro gives more accurate, higher-quality answers, on any device."); });
@@ -2751,6 +2736,49 @@ async function aiAgeCheck(){
     return aiAdult() !== before;
   } catch (e) { return false; }
 }
+/* Turn On AI: the first sheet while no AI is on. One recommended way, in plain words: the free AI on this computer when it can run
+   it, else Studyboard AI Pro (any device), else signing in for a free key. Each other way that works here is a plain button below
+   it. Keys, models, Automatic AI, a backup key and Report an AI Response are in AI Settings, behind Advanced (aiSetupSheet with
+   opts.advanced). Opened from a feature, the title names it and opts.alt (the way to do it without AI) stays. */
+function aiTurnOnSheet(fromFeature, opts){
+  opts = opts || {};
+  const D = typeof DEVAI !== "undefined" ? DEVAI : {}, apple = D.kind === "apple";
+  const phoneWeb = !apple && typeof devPhone === "function" && devPhone();
+  const webFree = D.kind === "webllm" && D.status === "declined";
+  const signedIn = typeof sbUser !== "undefined" && !!sbUser && !sbUser.is_anonymous;
+  const plan = typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+  const isPro = (() => { try { return !!(plan && plan.isPro && plan.isPro()); } catch (e) { return false; } })();
+  const pending = plan && plan.aiPending ? plan.aiPending() : 0;
+  const proBtn = cls => isPro ? `<button type="button" class="btn${cls}" data-act="plan-open" data-reason="Subscribe to Pro to get Studyboard AI Pro">Get Studyboard AI Pro</button>`
+    : plan && plan.openSheetPick ? `<button type="button" class="btn${cls}" data-act="ai-level-pro">Get Studyboard AI Pro</button>`
+    : `<button type="button" class="btn${cls}" data-act="plan-open" data-reason="Studyboard AI Pro: AI on any device, with nothing to set up">Get Studyboard AI Pro</button>`;
+  const ways = [];
+  if (webFree) ways.push({id: "free", t: "Free AI on this computer", s: `It runs right here, so it's private: nothing you give it leaves this computer. A one-time download of about ${D.web ? D.web.gb : 3} GB (Wi-Fi is best), then it works offline too.`,
+    b: c => `<button type="button" class="btn${c}" data-act="web-ai-get">Download Free AI</button><span class="mini" id="webAiMsg" aria-live="polite"></span>`});
+  if (apple && typeof devAppleWhy === "function" && devAppleWhy()) ways.push({id: "free", t: "Free AI on this phone", s: devAppleWhy(), b: () => ""});
+  if (plan && !pending) ways.push({id: "pro", t: "Studyboard AI Pro, any device", s: "Comes with Pro. It works on phones, tablets and laptops with nothing to set up or download, and it's stronger with long files, photos and PDFs.", b: proBtn});
+  if (!signedIn || aiAdult()) ways.push({id: "key", t: signedIn ? "Your own free key from Google" : "Sign in for a free key",
+    s: signedIn ? "Paste a free Gemini key from Google AI Studio. It's for students 18 and older, and what you send goes to Google." : "Free keys are for students 18 and older, and your free Studyboard account is how Studyboard checks.",
+    b: c => signedIn ? `<button type="button" class="btn${c}" data-ai-adv="1">Add a Key</button>` : `<button type="button" class="btn${c}" data-act="${SB_HOSTED ? "sb-signin" : "sb-connect"}">${SB_HOSTED ? "Sign In" : "Set Up Sync"}</button>`});
+  // why the free AI isn't the first choice here, said plainly
+  const none = webFree || apple ? "" : phoneWeb ? "Free AI isn't available in a phone's browser. It runs on a computer, in Chrome, Edge or Safari, and on iPhone in the Studyboard app."
+    : typeof devNoneShow === "function" && devNoneShow() ? String(devNoneText()).replace(/\s*(A free key below works(?: instead| everywhere)?|Or add a free key below)\./g, "") : "";
+  const rec = ways[0], others = ways.slice(1);
+  const alt = opts.alt ? `<p class="ai-alt mini" style="margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:12rem"><b>Without AI:</b> ${esc(opts.alt.text)}</span><button type="button" class="btn small" data-act="${esc(opts.alt.act)}"${opts.alt.id ? ` data-id="${esc(opts.alt.id)}"` : ""}>${esc(opts.alt.label)}</button></p>` : "";
+  openSheet(`<div class="sheet ai-on-sheet">${head(opts.feature ? "Turn On AI to Use " + opts.feature : "Turn On AI")}
+    <div class="sheet-body">
+      ${none ? `<p class="mini ai-on-none" style="margin:0">${esc(none)}</p>` : ""}
+      ${pending ? `<p class="mini ai-upai" style="margin:0"><b>Studyboard AI Pro starts ${esc(new Date(pending).toLocaleDateString(undefined, {month: "short", day: "numeric"}))}</b>, with your first payment.</p>` : ""}
+      ${rec ? `<div class="ai-on-rec" data-way="${rec.id}"><span class="ai-on-eyebrow">Recommended</span><b class="ai-on-t">${esc(rec.t)}</b><p class="ai-on-s">${esc(rec.s)}</p><div class="ai-on-act">${rec.b(" primary")}</div></div>` : `<p style="margin:0">Open Advanced for every way to add AI here.</p>`}
+      ${others.length ? `<p class="ai-on-or">Other ways</p><ul class="ai-on-list">${others.map(w => `<li data-way="${w.id}"><span class="ai-on-txt"><b>${esc(w.t)}</b><span class="mini">${esc(w.s)}</span></span>${w.b(" small")}</li>`).join("")}</ul>` : ""}
+      ${alt}
+    </div>
+    <div class="sheet-foot"><button type="button" class="btn" data-ai-adv="1" title="AI Settings: keys, models, Automatic AI, a backup key and reporting a response">Advanced</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button></div>
+  </div>`);
+  let toAdv = false;
+  $$("[data-ai-adv]", dlg).forEach(b => b.addEventListener("click", () => { toAdv = true; aiSetupSheet(fromFeature, Object.assign({}, opts, {advanced: true})); }));
+  if (typeof opts.back === "function") { const back = opts.back; dlg.addEventListener("close", () => { if (!toAdv) setTimeout(() => { if (!dlg.open) { try { back(); } catch (e) { console.warn("ai turn on back", e); } } }, 0); }, {once: true}); }
+}
 function aiSetupSheet(fromFeature, opts){
   opts = opts || {};
   // the first time, the check of which free AI this computer can run may still be going: wait for it (at most about a second) so
@@ -2764,6 +2792,8 @@ function aiSetupSheet(fromFeature, opts){
     const pct = Math.round(((DEVAI.e4b === "downloading" ? DEVAI.e4bPct : DEVAI.progress) || 0) * 100);
     toast(`Your free AI is still getting ready${pct ? ` (${pct}%)` : ""}. It switches on by itself when it's done, so try again in a little while.`); return;
   }
+  // no AI on yet: the Turn On AI sheet, with AI Settings behind its Advanced (a code from another device goes straight to AI Settings)
+  if (!opts.advanced && !opts.code && !aiReady() && !aiProAvail() && !inPreview()) { aiTurnOnSheet(fromFeature, opts); return; }
   const c = aiCfg(), held = aiHeldKeys(), hasKey = !!(held.gemini || held.anthropic || held.openai), pro = aiProAvail();
   // Claude and ChatGPT keys of their own only for allowed accounts (supabase-own-keys.sql); everyone else: a free Gemini key, or Pro
   // a Gemini key: adults only (aiAdult); a key someone already saved stays visible so it can be removed
@@ -2794,7 +2824,7 @@ function aiSetupSheet(fromFeature, opts){
   // device), then the free ways to set it up. This is the moment they want the feature, so it's where Pro is worth saying.
   const proFirst = opts.feature && !pro && !aiReady() && !inPreview() && typeof PLAN !== "undefined" && PLAN && PLAN.paywall && PLAN.paywall() && !(PLAN.isPro && PLAN.isPro())
     ? `<div class="ai-disclaimer ai-pro-first" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><p style="margin:0;flex:1;min-width:12rem"><b>Use ${esc(opts.feature)} now, no setup.</b> Studyboard AI Pro runs it on any device, along with every other AI feature.</p><button type="button" class="btn small primary" data-act="plan-open" data-reason="${esc(opts.feature + " with no setup: Studyboard AI Pro runs every AI feature on any device.")}">See Pro</button></div><p class="mini" style="margin:0">Or set up free AI below.</p>` : "";
-  openSheet(`<form class="sheet">${head(opts.feature ? "Set Up AI to Use " + opts.feature : "AI Features")}
+  openSheet(`<form class="sheet ai-set-sheet">${head(opts.feature ? "AI Settings for " + opts.feature : "AI Settings")}
     <div class="sheet-body">${alt}${proFirst}
       ${aiProAvail() ? `<div class="ai-disclaimer" style="display:grid;gap:10px">${aiUseCard()}<p style="margin:0"><b>Studyboard AI Pro is included with your Pro plan.</b> Nothing to set up: it works in every AI feature${c.provider === "studyboard" ? "" : " when it's on"}.</p>
         <p class="mini" style="margin:0">Studyboard AI Pro runs on Anthropic's Claude, through Studyboard's server on Cloudflare. Recordings are transcribed on Cloudflare.</p>
@@ -2836,7 +2866,7 @@ function aiSetupSheet(fromFeature, opts){
           ${keyRow("openai")}
         </div></details>`}
       <label class="f"${noKeys ? " hidden" : ""}><span class="lh">Default Model <span class="hint">you can also switch in any AI window</span></span><select id="aiDefault">${modelOpts()}</select></label>
-      <fieldset class="ai-auto"><legend>Automatic AI</legend>
+      <fieldset class="ai-auto"${aiReady() || pro ? "" : " hidden"}><legend>Automatic AI</legend>
         <label class="mi-check"><input type="checkbox" id="aiAuto" ${(ai => ai.auto !== undefined ? ai.auto : isAutoFree(c.provider, c.model))((state.settings && state.settings.ai) || {}) ? "checked" : ""}> Improve Today's Plan and study sessions automatically</label>
         <p class="mini" style="margin:0">AI helps in the background, like tuning study sessions and flagging important announcements, and picks <b>Do This Next</b> when you tap Ask AI. It never changes anything without a tap. Choose the parts in <button type="button" class="link-btn" data-act="auto-panel">What Each Part Does</button>.</p>
         <label class="f"${noKeys ? " hidden" : ""}><span class="lh">Model for Automatic AI</span><select id="aiAutoModel"><option value="free" ${((state.settings.ai || {}).autoModel || "free") === "free" ? "selected" : ""}>Free Gemini (no cost)</option><option value="default" ${(state.settings.ai || {}).autoModel === "default" ? "selected" : ""}>My default model</option></select></label>

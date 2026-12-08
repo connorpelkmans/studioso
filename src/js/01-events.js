@@ -102,6 +102,8 @@ document.addEventListener("click", e => {
   if (STYLE_ACTS[act]) { STYLE_ACTS[act](el); return; }
   if ((act.startsWith("ai-") || act === "fc-ai") && aiQuizAction(act, el)) return;
   if (act === "ai-setup") { aiSetupSheet(false); return; }
+  // AI Settings itself (keys, models, Automatic AI): the Advanced of the Turn On AI sheet
+  if (act === "ai-settings") { aiSetupSheet(false, {advanced: true}); return; }
   if (act.startsWith("fc-") && fcAction(act, el)) return;
   if (act.startsWith("pomo-") && pomoAction(act, el)) return;
   switch (act) {

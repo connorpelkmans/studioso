@@ -532,7 +532,7 @@ var SBPRO = null;
   /* Settings > Studyboard Pro */
   const FEATURES = [];
   function addFeature(f){ if (f && f.id && !FEATURES.some(x => x.id === f.id)) FEATURES.push(f); }
-  addFeature({id: "sbai", name: "Studyboard AI Pro", where: "Settings, AI", act: "ai-setup", free: "On-Device AI: Right ~60 to 75% of the Time", pro: "Right ~99% of the Time, on Any Device", icon: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'});
+  addFeature({id: "sbai", name: "Studyboard AI Pro", where: "Settings, AI", act: "ai-setup", free: "Free AI on Your Own Computer", pro: "Any Device, Stronger With Files and Photos", icon: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'});
   addFeature({id: "forecast", name: "Exam Day Forecast", where: "In an exam's Prep Plan: where your readiness is heading by exam day, and the topic to work on next", act: "prep-plan", icon: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'});
   addFeature({id: "insights", name: "Insights", where: "In Courses, Grades and Weekly Review", act: "pro-ins-open", icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'});
   const early = () => isPro() && !!S().early;
@@ -550,16 +550,13 @@ var SBPRO = null;
     insights: "Where your time goes, how each course is trending, and what's worth a closer look.",
     focus: "Save focus routines, see your focus history, and block distracting sites on desktop.",
     cards: "Deck stats, and picture flashcards made from your own files.",
-    print: "Print or save a week agenda, term calendar, grade report or exam prep plan.",
-    notephotos: "Link any file in Studyboard from a note. Photos in notes are free.",
+    print: "Print or save as PDF a week agenda, term calendar, progress report or exam prep plan, from where each one lives.",
     listen: "Hear your flashcards read aloud, made for a commute.",
-    ink: "Write on PDFs and draw on notes with Apple Pencil.",
     versions: "Bring back an earlier note or deck from the last 30 days.",
     teachback: "Explain a topic in your own words and AI checks it against your notes.",
     smartremind: "Tight on Time: Today's Plan and a nudge say so when a task needs more time than you have free, with Plan Time.",
     "cards-link": "Turn a YouTube video or web page into flashcards and a summary note.",
     examsheet: "Every formula, definition and diagram for an exam on one printable sheet.",
-    email: "Forward school emails and Studyboard finds the deadlines in them.",
     present: "Record your practice talks, see your stats, get coaching, and use your phone as a remote. Timing, plans and group practice stay free."
   };
   // The few that matter most stay in the Free and Pro table; the rest are under Show All
@@ -604,13 +601,15 @@ var SBPRO = null;
     const b = (act, id, label, icon, tip, tag) => `<button type="button" class="btn small pro-tab-btn" data-act="${act}"${id ? ` data-id="${id}"` : ""} title="${esc(tip)}" aria-label="${esc(label)}">${ico(icon)}<span>${esc(label)}</span>${tag ? PRO_BADGE : ""}</button>`;
     const f = id => (FEATURES.find(x => x.id === id) || {}).icon || "";
     const recap = !!(recapTerm() || (S().recapLast && S().recapLast.from));
+    // Print is on its tab for everyone: free users see what it costs them ("1 free this term"), Pro users just print (printBtn below)
+    const print = kind => FEATURES.some(x => x.id === "print") && SBPRO.printBtn ? SBPRO.printBtn(kind) : "";
     // free plan: Insights still shows, tagged PRO, and opens as a preview; Term Recap is free (the rest of these stay Pro only)
-    if (locked() || !isPro()) return where === "courses" || where === "grades" ? b("pro-ins-open", "", "Insights", f("insights"), "A preview of Insights: study time against grades, with the rest in Studyboard Pro", true) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") : "";
-    const print = FEATURES.some(x => x.id === "print");
+    if (locked() || !isPro()) return where === "courses" || where === "grades" ? b("pro-ins-open", "", "Insights", f("insights"), "A preview of Insights: study time against grades, with the rest in Studyboard Pro", true) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "")
+      : where === "timeline" ? print("term") : where === "schedule" ? print("week") : "";
     switch (where) {
-      case "courses": case "grades": return b("pro-ins-open", "", "Insights", f("insights"), "Study time against grades, when you focus best, and more") + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" && print ? b("pro-pr-open", "grades", "Print", f("print"), "Print or save a grade report as PDF") : "");
-      case "timeline": return print ? b("pro-pr-open", "term", "Print", f("print"), "Print or save the term calendar as PDF") : "";
-      case "schedule": return print ? b("pro-pr-open", "week", "Print", f("print"), "Print or save this week's agenda as PDF") : "";
+      case "courses": case "grades": return b("pro-ins-open", "", "Insights", f("insights"), "Study time against grades, when you focus best, and more") + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "");
+      case "timeline": return print("term");
+      case "schedule": return print("week");
     }
     return "";
   }
@@ -2153,7 +2152,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const P = SBPRO;
   const proWhy = why => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); };
   const S = () => state.settings || {};
-  const KINDS = [["week", "Week Agenda", "Classes, tasks, space for notes"], ["term", "Term Calendar", "Every deadline and exam"], ["grades", "Grade Report", "Each course, with what you need"], ["prep", "Exam Prep Plan", "Day by day, with topics"], ["sheet", "Formula and Diagram Sheet", "An exam's formulas, terms and diagrams"]];
+  const KINDS = [["week", "Week Agenda", "Classes, tasks, space for notes"], ["term", "Term Calendar", "Every deadline and exam"], ["grades", "Progress Report", "Each course, with what you need"], ["prep", "Exam Prep Plan", "Day by day, with topics"], ["sheet", "Formula and Diagram Sheet", "An exam's formulas, terms and diagrams"]];
   // the Formula and Diagram Sheet is on hold: its layout shows only while its module is switched on
   const kinds = () => KINDS.filter(k => k[0] !== "sheet" || window.SBEXAMSHEET);
   let PR = null;
@@ -2161,6 +2160,10 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const dot = (cid, on) => on && cid ? `<i class="pp-dot" style="background:${esc(colorOf(cid))}"></i>` : "";
   const examsWithPrep = () => tasksArr().filter(t => MILESTONE(t.type) && t.status !== "done" && t.due && t.due >= todayISO() && allTasks().some(x => x.prepFor === t.id)).sort((a, b) => a.due.localeCompare(b.due));
   const who = () => { try { return (sbUser && sbUser.user_metadata && sbUser.user_metadata.name) || ""; } catch (e) { return ""; } };
+  // a finished item prints ticked, so the page matches the planner
+  const box = done => done ? `<span class="pp-cb on" aria-label="Done">✓</span>` : `<span class="pp-cb"></span>`;
+  // a course's short name for the exam picker ("Final Exam · BIOL 1200 · Dec 16")
+  const cname = t => { const c = courseOf(t.courseId); return c ? courseLabel(c) : ""; };
   const foot = () => `<div class="pp-foot"><span>Printed from Studyboard, ${esc(new Date().toLocaleDateString(undefined, {month: "long", day: "numeric", year: "numeric"}))}</span><span>studyboardapp.com</span></div>`;
 
   /* The four pages */
@@ -2174,7 +2177,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       const lines = Math.max(1, 5 - cls.length - ts.length);
       return `<div class="pp-day"><div class="pp-dh"><b>${esc(parse(d).toLocaleDateString(undefined, {weekday: "long"}))}</b><span>${esc(fmtShort(d))}</span></div>
         ${cls.map(x => `<div class="pp-cl">${dot(x.c ? x.c.id : x.course ? x.course.id : "", o.color)}<b>${x.start ? esc(fmtTime(x.start)) : "All day"}</b><span>${esc(x.title)}${x.label && x.type === "meet" ? " · " + esc(x.label) : ""}${x.where ? " · " + esc(x.where) : ""}</span></div>`).join("")}
-        ${ts.map(t => { const c = courseOf(t.courseId); return `<div class="pp-tk"><span class="pp-cb"></span>${dot(t.courseId, o.color)}<span>${MILESTONE(t.type) ? "<b>" : ""}${esc(t.title)}${MILESTONE(t.type) ? "</b>" : ""}${c ? ` <em>${esc(courseLabel(c))}</em>` : ""}${t.time ? ` <em>${esc(fmtTime(t.time))}</em>` : ""}</span></div>`; }).join("")}
+        ${ts.map(t => { const c = courseOf(t.courseId); return `<div class="pp-tk${t.status === "done" ? " is-done" : ""}">${box(t.status === "done")}${dot(t.courseId, o.color)}<span>${MILESTONE(t.type) ? "<b>" : ""}${esc(t.title)}${MILESTONE(t.type) ? "</b>" : ""}${c ? ` <em>${esc(courseLabel(c))}</em>` : ""}${t.time ? ` <em>${esc(fmtTime(t.time))}</em>` : ""}</span></div>`; }).join("")}
         ${o.lines ? Array.from({length: lines}, () => `<div class="pp-ln"></div>`).join("") : ""}</div>`;
     };
     const days = Array.from({length: 7}, (_, i) => day(addDays(from, i))).join("");
@@ -2206,8 +2209,20 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         ${now && now.line ? `<p>${esc(now.line)}</p>` : ""}
         <table><thead><tr><th>Item</th><th>Due</th><th>Weight</th><th>Mark</th></tr></thead><tbody>${gr.ts.slice().sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))).map(t => { let pct = null; try { pct = t.mark ? m.markPct(t) : null; } catch (e) { pct = null; } return `<tr><td>${esc(t.title)}</td><td>${t.due ? esc(fmtShort(t.due)) : ""}</td><td>${t.weight != null ? esc(String(t.weight)) + "%" : ""}</td><td>${pct != null ? esc(m.fmtP(pct)) : ""}</td></tr>`; }).join("")}</tbody></table></section>`);
     });
-    return `<div class="pp-page"><div class="pp-head"><div><h1>Grade Report</h1><p>${esc([P.termName(P.termRange().from), who()].filter(Boolean).join(" · "))}</p></div></div>
-      ${rows.join("") || `<p>No grades yet. Add marks in a course's Grades tab.</p>`}${foot()}</div>`;
+    return `<div class="pp-page"><div class="pp-head"><div><h1>Progress Report</h1><p>${esc([P.termName(P.termRange().from), who()].filter(Boolean).join(" · "))}</p></div></div>
+      ${rows.length ? summaryRow() : ""}${rows.join("") || `<p>No grades yet. Add marks in a course's Grades tab.</p>`}${foot()}</div>`;
+  }
+  // the term at a glance, above the courses: the average and GPA the Grades tab works out (nothing when it can't)
+  function summaryRow(){
+    let S = null; try { S = window.SBGRADES && SBGRADES.summary ? SBGRADES.summary() : null; } catch (e) { S = null; }
+    if (!S) return "";
+    const cell = (k, v, sub) => `<div><span>${esc(k)}</span><b>${esc(v)}</b>${sub ? `<em>${esc(sub)}</em>` : ""}</div>`;
+    const cells = [
+      S.avg != null ? cell("Term average", S.fmtP(S.avg), `${S.marked} course${S.marked === 1 ? "" : "s"} with marks`) : "",
+      S.max && S.n && S.gpaNow != null ? cell("Term GPA", S.fmtG(S.gpaNow), `out of ${S.max === 4.3 ? "4.3" : "4.0"}, from grades now`) : "",
+      S.max && S.n && S.gpaProj != null && S.fmtG(S.gpaProj) !== S.fmtG(S.gpaNow) ? cell("Projected GPA", S.fmtG(S.gpaProj), "if the rest goes as your marks so far") : "",
+      S.pastGpa != null && S.max ? cell("Past terms", S.fmtG(S.pastGpa), "GPA") : ""].filter(Boolean);
+    return cells.length ? `<div class="pp-gsum">${cells.join("")}</div>` : "";
   }
   function prepHtml(o){
     const ex = state.tasks[PR.exam]; if (!ex) return `<div class="pp-page"><p>Choose an exam with a prep plan.</p></div>`;
@@ -2215,16 +2230,18 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const days = [...new Set(ss.map(t => t.due).filter(Boolean))];
     const topics = ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics : [];
     const conf = {weak: "Shaky", ok: "OK", strong: "Strong"};
+    // every session is titled "<Exam>: <what>"; the page is already about the exam, so each line says only the what
+    const short = t => { const s = String(t || ""), i = s.indexOf(": "); return i > 0 && s.slice(0, i).includes(ex.title) && s.slice(i + 2).trim() ? s.slice(i + 2).trim() : s; };
     return `<div class="pp-page"><div class="pp-head"><div><h1>${esc(ex.title)}</h1><p>${esc(parse(ex.due).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"}))}${ex.time ? " · " + esc(fmtTime(ex.time)) : ""}${courseOf(ex.courseId) ? " · " + esc(courseLabel(courseOf(ex.courseId))) : ""}</p></div>
-      ${topics.length ? `<div class="pp-box"><b>Topics</b>${topics.map(t => `<div><span class="pp-cb"></span> ${esc(t.name)} <em>${esc(conf[t.conf] || "")}</em></div>`).join("")}</div>` : ""}</div>
-      <div class="pp-plan">${days.map(d => `<div class="pp-pd"><div class="pp-dh"><b>${esc(parse(d).toLocaleDateString(undefined, {weekday: "long"}))}</b><span>${esc(fmtShort(d))}</span></div>${ss.filter(t => t.due === d).map(t => `<div class="pp-tk"><span class="pp-cb"></span><span>${esc(t.title)}${Number(t.hours) > 0 ? ` <em>${esc(fmtHM(Number(t.hours)))}</em>` : ""}</span></div>`).join("")}</div>`).join("") || `<p>No sessions yet.</p>`}</div>${foot()}</div>`;
+      ${topics.length ? `<div class="pp-box"><b>Topics</b>${topics.map(t => `<div class="pp-tk${t.done ? " is-done" : ""}">${box(!!t.done)}<span>${esc(t.name)} <em>${esc(conf[t.conf] || "")}</em></span></div>`).join("")}</div>` : ""}</div>
+      <div class="pp-plan">${days.map(d => `<div class="pp-pd"><div class="pp-dh"><b>${esc(parse(d).toLocaleDateString(undefined, {weekday: "long"}))}</b><span>${esc(fmtShort(d))}</span></div>${ss.filter(t => t.due === d).map(t => `<div class="pp-tk${t.status === "done" ? " is-done" : ""}">${box(t.status === "done")}<span>${esc(short(t.title))}${Number(t.hours) > 0 ? ` <em>${esc(fmtHM(Number(t.hours)))}</em>` : ""}</span></div>`).join("")}</div>`).join("") || `<p>No sessions yet.</p>`}</div>${foot()}</div>`;
   }
   const build = () => { const o = PR.opts; return PR.kind === "week" ? weekHtml(o) : PR.kind === "term" ? termHtml(o) : PR.kind === "grades" ? gradesHtml(o) : PR.kind === "sheet" ? (window.SBEXAMSHEET ? SBEXAMSHEET.html(PR.exam, o) : "") : prepHtml(o); };
 
   /* The sheet */
   /* The free plan (after the free weeks) has one print a term (PLAN.runsLeft("print"), per "term" in 10-plan.js):
      the sheet opens and previews while one is left, and a use is counted only when Print is pressed */
-  const PRINT_WHY = "Print and Save as PDF: a week agenda, the term calendar, a grade report or an exam prep plan, on paper or as a PDF.";
+  const PRINT_WHY = "Print and Save as PDF: a week agenda, the term calendar, a progress report or an exam prep plan, on paper or as a PDF.";
   const printLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("print") : 0; } catch (e) { return 0; } };
   const printShut = () => P.locked() && !(printLeft() > 0);
   const printGone = () => { if (typeof PLAN !== "undefined" && PLAN && PLAN.runsGone) PLAN.runsGone("print", PRINT_WHY); else proWhy("Print and Save as PDF are part of Studyboard Pro."); };
@@ -2234,21 +2251,32 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     PR = Object.assign({kind: "week", week: monday(todayISO()), paper: S().printPaper || (/^en-(US|CA)|^es-(US|MX)/.test(navigator.language || "") ? "letter" : "a4"), opts: Object.assign({classes: true, tasks: true, lines: true, color: false}, S().printOpts || {}), exam: ex[0] ? ex[0].id : ""}, PR && PR.keep ? PR : {}, kind ? {kind} : {}, exam ? {exam} : {});
     if (!kinds().some(k => k[0] === PR.kind)) PR.kind = "week";
     if (dlg.open) dlg.close();
-    openSheet(`<div class="sheet pro-sheet">${head("Print or Save as PDF")}<div class="sheet-body pr-body"></div><div class="sheet-foot"><span class="mini pr-tip">${/Mac|iPhone|iPad/.test(navigator.userAgent || "") ? "To save a PDF, choose PDF in the print dialog." : "To save a PDF, choose Save as PDF (or Microsoft Print to PDF) as the printer."}</span><span class="spacer"></span><button type="button" class="btn primary" data-act="pro-pr-go">Print</button></div></div>`);
+    const free = P.locked() ? `<span class="mini pr-free" role="note"><b>${esc(PLAN.freeLabel("print", {as: "line", n: printLeft()}))}</b> Printing or saving a PDF uses one. Unlimited with Pro.</span>` : "";
+    openSheet(`<div class="sheet pro-sheet pr-sheet">${head("Print or Save as PDF")}<div class="sheet-body pr-body"></div><div class="sheet-foot">${free}<span class="spacer"></span><button type="button" class="btn" data-act="pro-pr-save">Save as PDF</button><button type="button" class="btn primary" data-act="pro-pr-go">Print</button></div></div>`);
     drawPrint();
-    if (P.locked()) { const left = printLeft(), tip = dlg.querySelector(".pr-tip"); if (tip) tip.insertAdjacentHTML("beforebegin", `<span class="mini pr-free" role="note"><b>${esc(PLAN.freeLabel("print", {as: "line", n: left}))}</b> Printing or saving a PDF uses one. Unlimited with Pro.</span>`); }
   }
+  // the preview shows the whole page as large as the sheet allows
+  function fitPrev(){
+    const prev = dlg.querySelector(".pr-prev"), sc = prev && prev.querySelector(".pr-scale"); if (!sc) return;
+    const w = prev.clientWidth - 24; if (w <= 0) return;
+    const pw = PR && PR.paper === "a4" ? 794 : 816, ph = PR && PR.paper === "a4" ? 1123 : 1056;
+    // beside the choices on a wide screen, one whole page fits in the window's height too
+    const h = innerWidth > 820 ? Math.max(360, innerHeight - 260) : Infinity;
+    sc.style.zoom = String(Math.max(.3, Math.min(1, w / pw, h / ph)));
+  }
+  window.addEventListener("resize", () => { if (PR && dlg.open && dlg.querySelector(".pr-body")) fitPrev(); });
   function drawPrint(){
     const b = dlg.querySelector(".pr-body"); if (!b || !PR) return;
     const ex = examsWithPrep(), mon = monday(todayISO());
     const chk = (k, l) => `<label class="mi-check"><input type="checkbox" data-pr-opt="${k}"${PR.opts[k] ? " checked" : ""}> ${l}</label>`;
-    b.innerHTML = `<div class="pr-kinds" role="radiogroup" aria-label="What to print">${kinds().map(([k, n, s]) => `<button type="button" role="radio" aria-checked="${PR.kind === k}" class="pr-kind${PR.kind === k ? " on" : ""}" data-act="pro-pr-kind" data-id="${k}"><b>${n}</b><span>${s}</span></button>`).join("")}</div>
+    b.innerHTML = `<div class="pr-ctl"><div class="pr-kinds" role="radiogroup" aria-label="What to print">${kinds().map(([k, n, s]) => `<button type="button" role="radio" aria-checked="${PR.kind === k}" class="pr-kind${PR.kind === k ? " on" : ""}" data-act="pro-pr-kind" data-id="${k}"><b>${n}</b><span>${s}</span></button>`).join("")}</div>
       ${PR.kind === "week" ? `<label class="f">Week<select data-pr-week>${[0, 1, 2, 3].map(i => { const w = addDays(mon, i * 7); return `<option value="${w}"${PR.week === w ? " selected" : ""}>${esc(fmtShort(w))} to ${esc(fmtShort(addDays(w, 6)))}${i === 0 ? " (this week)" : ""}</option>`; }).join("")}</select></label>` : ""}
-      ${PR.kind === "prep" ? (ex.length ? `<label class="f">Exam<select data-pr-exam>${ex.map(t => `<option value="${esc(t.id)}"${PR.exam === t.id ? " selected" : ""}>${esc(t.title)} · ${esc(fmtShort(t.due))}</option>`).join("")}</select></label>` : `<p class="mini" style="margin:0">No upcoming exam has a prep plan yet. Open an exam and choose Plan My Prep to make one.</p>`) : ""}
+      ${PR.kind === "prep" ? (ex.length ? `<label class="f">Exam<select data-pr-exam>${ex.map(t => `<option value="${esc(t.id)}"${PR.exam === t.id ? " selected" : ""}>${esc([t.title, cname(t), fmtShort(t.due)].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>` : `<p class="mini" style="margin:0">No upcoming exam has a prep plan yet. Open an exam and choose Plan My Prep to make one.</p>`) : ""}
       ${PR.kind === "sheet" && window.SBEXAMSHEET ? SBEXAMSHEET.printControls(PR) : ""}
       <div class="pr-row"><span class="pr-lbl">Paper</span><div class="segb" role="group" aria-label="Paper size"><button type="button" data-act="pro-pr-paper" data-id="letter" aria-pressed="${PR.paper === "letter"}">Letter</button><button type="button" data-act="pro-pr-paper" data-id="a4" aria-pressed="${PR.paper === "a4"}">A4</button></div></div>
-      <div class="pr-opts">${PR.kind === "week" ? chk("classes", "Classes and events") + chk("tasks", "Tasks with checkboxes") + chk("lines", "Lines for notes") : ""}${PR.kind === "sheet" ? "" : chk("color", "Course colors (uses more ink)")}</div>
+      <div class="pr-opts">${PR.kind === "week" ? chk("classes", "Classes and events") + chk("tasks", "Tasks with checkboxes") + chk("lines", "Lines for notes") : ""}${PR.kind === "sheet" ? "" : chk("color", "Course colors (uses more ink)")}</div></div>
       <div class="pr-prev" aria-label="Preview"><div class="pr-scale ${PR.paper}">${build()}</div></div>`;
+    fitPrev();
     b.querySelectorAll("[data-pr-opt]").forEach(x => x.addEventListener("change", () => { PR.opts[x.dataset.prOpt] = x.checked; state.settings = Object.assign({}, state.settings, {printOpts: PR.opts}); saveSettings(); drawPrint(); }));
     const w = b.querySelector("[data-pr-week]"); if (w) w.addEventListener("change", () => { PR.week = w.value; drawPrint(); });
     const e = b.querySelector("[data-pr-exam]"); if (e) e.addEventListener("change", () => { PR.exam = e.value; drawPrint(); });
@@ -2279,25 +2307,36 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (o.mode === "save") toast("In the print window, choose Save as PDF as the printer.");
     setTimeout(() => { try { window.print(); } catch (err) { toast("Printing isn't available here."); } setTimeout(done, 1500); }, 60);
   }
-  async function doPrint(){
+  const fileName = () => { const k = (KINDS.find(x => x[0] === PR.kind) || [])[1] || "Studyboard", ex = state.tasks[PR.exam]; return (PR.kind === "prep" || PR.kind === "sheet") && ex ? `${ex.title} ${k}` : PR.kind === "week" ? `${k} ${PR.week}` : k; };
+  async function doPrint(mode){
     if (!PR) return;
     if (P.locked()) { if (!(printLeft() > 0)) { printGone(); return; } if (!(typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("print")) || !PR) return; }
     const keep = Object.assign({}, PR, {keep: true});
-    printRaw(build(), PR.paper, PR.opts.color);
+    printRaw(build(), PR.paper, PR.opts.color, {mode: mode === "save" ? "save" : "print", name: fileName()});
     PR = keep;
+  }
+  // The Print button where each printout lives (Schedule, Due Dates, Grades, a Prep Plan). Free users see it too, with what's left.
+  const PRINT_ICON = '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>';
+  const TIPS = {week: "Print this week's agenda, or save it as a PDF", term: "Print the term calendar, or save it as a PDF", grades: "Print a progress report, or save it as a PDF", prep: "Print this prep plan, or save it as a PDF"};
+  function printBtn(kind, exam){
+    if (inPreview()) return "";
+    const left = P.locked() ? printLeft() : Infinity;
+    const tag = !P.locked() ? "" : left > 0 ? `<span class="mini free-tag pr-free-tag">${esc(PLAN.freeLabel("print", {n: left}))}</span>` : PRO_BADGE;
+    return `<button type="button" class="btn small pro-tab-btn pr-btn" data-act="pro-pr-open" data-id="${esc(kind)}"${exam ? ` data-exam="${esc(exam)}"` : ""} title="${esc(TIPS[kind] || "Print, or save as a PDF")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PRINT_ICON}</svg><span>Print</span>${tag ? " " + tag : ""}</button>`;
   }
   hook("act", (act, el, id) => {
     switch (act) {
-      case "pro-pr-open": openPrint(id || ""); return true;
+      case "pro-pr-open": openPrint(id || "", (el && el.dataset && el.dataset.exam) || ""); return true;
       case "pro-pr-kind": if (PR) { PR.kind = kinds().some(k => k[0] === id) ? id : "week"; drawPrint(); } return true;
       case "pro-pr-paper": if (PR) { PR.paper = id === "a4" ? "a4" : "letter"; state.settings = Object.assign({}, state.settings, {printPaper: PR.paper}); saveSettings(); drawPrint(); } return true;
-      case "pro-pr-go": doPrint(); return true;
+      case "pro-pr-go": doPrint("print"); return true;
+      case "pro-pr-save": doPrint("save"); return true;
     }
     return false;
   });
-  hook("menu", () => inPreview() ? "" : `<button data-act="pro-pr-open" data-group="data"><span>Print or Save as PDF${P.locked() && printLeft() > 0 ? ` <span class="mini pr-free-tag free-tag">${esc(PLAN.freeLabel("print", {n: printLeft()}))}</span>` : P.locked() || tagPro() ? " " + PRO_BADGE : ""}<span class="sub">A week agenda, the term calendar, a grade report or an exam prep plan</span></span></button>`);
-  P.addFeature({id: "print", name: "Print and PDF", free: "1 print a term", pro: "Unlimited", where: "In Schedule, Due Dates, Grades and Settings: a week agenda, term calendar, grade report or exam prep plan", act: "pro-pr-open", icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'});
-  Object.assign(P, {openPrint, printRaw, printHtml: () => PR ? build() : "", redrawPrint: () => { if (PR && dlg.open && dlg.querySelector(".pr-body")) drawPrint(); }});
+  hook("menu", () => inPreview() ? "" : `<button data-act="pro-pr-open" data-group="data"><span>Print or Save as PDF${P.locked() && printLeft() > 0 ? ` <span class="mini pr-free-tag free-tag">${esc(PLAN.freeLabel("print", {n: printLeft()}))}</span>` : P.locked() || tagPro() ? " " + PRO_BADGE : ""}<span class="sub">A week agenda, the term calendar, a progress report or an exam prep plan</span></span></button>`);
+  P.addFeature({id: "print", name: "Print", free: "1 print a term", pro: "Unlimited", where: "In Schedule, Due Dates, Grades and each Prep Plan: a week agenda, term calendar, progress report or exam prep plan, on paper or as a PDF", act: "pro-pr-open", icon: PRINT_ICON});
+  Object.assign(P, {openPrint, printRaw, printBtn, printHtml: () => PR ? build() : "", redrawPrint: () => { if (PR && dlg.open && dlg.querySelector(".pr-body")) drawPrint(); }});
 
   const css = document.createElement("style");
   css.textContent = `
@@ -2309,16 +2348,33 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pr-row .segb{flex:1}
 .pr-lbl{font-weight:700;font-size:.92rem}
 .pr-opts{display:grid;gap:2px}
-.pr-tip{max-width:60%}
 .sheet-foot:has(.pr-free){flex-wrap:wrap;row-gap:6px}
 .pr-free{flex:1 1 100%}
-/* the whole page shows in the preview, scaled down (the sheet scrolls if it needs to); a printout of several pages scrolls inside it */
+.pr-ctl{display:grid;gap:12px;align-content:start}
+.pr-free-tag{margin-inline-start:2px}
+/* the whole page shows in the preview, as wide as the sheet allows (fitPrev); a printout of several pages scrolls inside it.
+   On a wide screen the choices sit beside a big preview. */
 .pr-prev{flex:none;height:auto;min-height:min(500px,80vh);max-height:max(500px,72vh);overflow:auto;padding:12px 0;border:1px solid var(--line);border-radius:10px;background:#E9EDF3;position:relative}
+@media (min-width:821px){
+  dialog:has(.sheet.pr-sheet){width:min(900px,calc(100% - 32px))}
+  .sheet.pr-sheet{width:100%}
+  .pr-sheet .pr-body{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}
+  .pr-sheet .pr-kinds{grid-template-columns:1fr}
+  .pr-sheet .pr-kind{min-height:0}
+  .pr-sheet .pr-prev{min-height:0;max-height:calc(min(92vh,100vh - var(--tb,0px) - 24px) - 150px)}
+}
 .gx-rep-sheet .pr-prev{height:auto;min-height:0;max-height:62vh;overflow:auto;padding:12px 0}
 .gx-rep-sheet .pr-scale{position:static;transform:none;zoom:.6;margin:0 auto}
 @media (max-width:600px){.gx-rep-sheet .pr-scale{zoom:.4}}
 .pr-scale{position:static;width:816px;zoom:.45;margin:0 auto;background:#fff;box-shadow:0 4px 14px rgba(14,42,86,.15)}
 @media (max-width:600px){.pr-scale{zoom:.38}.pr-prev{min-height:min(425px,80vh);max-height:max(425px,72vh)}}
+.pp-cb.on{display:inline-grid;place-items:center;font:700 9px/1 system-ui,sans-serif;color:#fff;background:#0F1F3D}
+.pp-tk.is-done>span:last-child{color:#4A576E;text-decoration:line-through}
+.pp-gsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.pp-gsum>div{border:1.5px solid #0F1F3D;border-radius:8px;padding:8px 12px;display:grid;gap:1px;background:#fff}
+.pp-gsum span{font-size:11px;color:#4A576E;text-transform:uppercase;letter-spacing:.04em}
+.pp-gsum b{font:700 20px Lexend,system-ui,sans-serif}
+.pp-gsum em{font-size:11px}
 .pr-scale.a4{width:794px}
 .pr-scale .pp-page{min-height:1000px}
 #sbPrint{display:none}
@@ -2595,8 +2651,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const CAM = ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>');
   const LINK = ico('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>');
   const IO = {upload: (l, o) => uploadFiles(l, o), bytes: id => assetBytes(id)};
-  const locked = () => P.locked();
-  const upsell = why => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); };
   const isImg = f => f && f.kind === "file" && f.revs.length && /^image\//.test(curRev(f).type || "") ;
   const photoFiles = n => (Array.isArray(n.photos) ? n.photos : []).map(id => state.files[id]).filter(isImg);
   const liveText = id => { const t = $("#noteText"); return t && noteEditing === id ? t.value : null; };
@@ -2628,8 +2682,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   hook("render", () => { if (document.querySelector("img[data-np-asset]")) fill(); });
 
   /* Adding, removing and viewing */
-  // Photos in notes are free on every plan: the free plan's 20 MB of cloud files is the limit (sbAssets.upload in 10-plan.js),
-  // and linking other files from a note stays Pro (linkSheet)
+  // Photos in notes and links to files are free on every plan: the free plan's 20 MB of cloud files is the only limit
+  // (sbAssets.upload in 10-plan.js). Typing [[ links a file too, so the Link a File button is the same thing with a picker.
   async function addPhotos(id, list){
     const n = state.notes[id]; if (!n) return;
     const room = MAX - photoFiles(n).length;
@@ -2668,7 +2722,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 
   /* Link a File */
   function linkSheet(id){
-    if (locked()) { upsell("Linking files in notes is part of Studyboard Pro."); return; }
     const t = $("#noteText"); const caret = t ? [t.selectionStart, t.selectionEnd] : null;
     const files = Object.values(state.files || {}).filter(f => f && f.name).sort((a, b) => (b.created || 0) - (a.created || 0));
     if (!files.length) { toast("You don't have any files yet. Add them in Courses > Files."); return; }
@@ -2700,8 +2753,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return thumbs(n, true) + (baseExtra ? baseExtra(n) : "");
   };
   P.noteBar = n => {
-    const badge = locked() || tagPro() ? ` ${PRO_BADGE}` : "";
-    return `<div class="np-bar"><button type="button" class="btn small" data-act="np-add" data-id="${esc(n.id)}">${CAM}Add Photo</button><button type="button" class="btn small" data-act="np-link" data-id="${esc(n.id)}">${LINK}Link a File${badge}</button></div>`;
+    return `<div class="np-bar"><button type="button" class="btn small" data-act="np-add" data-id="${esc(n.id)}">${CAM}Add Photo</button><button type="button" class="btn small" data-act="np-link" data-id="${esc(n.id)}">${LINK}Link a File</button></div>`;
   };
   P.notePhotos = n => thumbs(n, false);
   document.addEventListener("paste", e => {
@@ -2721,7 +2773,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     else return false;
     return true;
   });
-  P.addFeature({id: "notephotos", name: "Files in Notes", where: "In Notes: link any file in the app from a note (photos in notes are free)", icon: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'});
   window.__sbNotePhotos = {URLS, IO, addPhotos, linkSheet, photoFiles, normFile};
 
   const css = document.createElement("style");

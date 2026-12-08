@@ -1182,7 +1182,7 @@ function drawView(){
   body.innerHTML = `${hero}${notes}${notes2}
     ${topicMapHtml(ex)}
     ${past ? "" : forecastHtml(ex)}
-    <h3 class="fsec pp-sec">Your Sessions</h3><ol class="pp-agenda">${agenda}</ol>
+    <h3 class="fsec pp-sec${!past && ss.length && window.SBPRO && SBPRO.printBtn ? " pp-sec-print" : ""}">Your Sessions${!past && ss.length && window.SBPRO && SBPRO.printBtn ? SBPRO.printBtn("prep", ex.id) : ""}</h3><ol class="pp-agenda">${agenda}</ol>
     ${extra || extraBtns ? `<h3 class="fsec pp-sec">Extra Practice</h3><div class="pp-extra">${extra}${extraBtns ? `<div class="pp-extra-btns">${extraBtns}</div>` : ""}</div>` : ""}`;
   // the × in the header closes; the footer holds what changes the plan
   foot.innerHTML = `${P.manual ? "" : `<button type="button" class="btn" data-pp="edit">Edit Plan</button>`}${sm.missed && !past ? `<button type="button" class="btn" data-pp="catch">Catch Up</button>` : ""}${P.manual ? `<button type="button" class="btn" data-pp="replan">Let Studyboard Plan It</button><button type="button" class="btn primary" data-pp="manual">Add Sessions</button>` : `<button type="button" class="btn primary" data-pp="replan">Re-Plan</button>`}`;
