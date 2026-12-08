@@ -23,7 +23,8 @@ function viewBars(){
   const ts = all.filter(t => t.due);
   const noDue = all.length - ts.length;
   const dw = {week: 42, month: 22, term: 9}[ui.tlZoom] || 22;
-  const LW = window.matchMedia("(min-width:700px)").matches ? 230 : 140;
+  // wide screens have room for whole task names, so the name column grows there
+  const LW = window.matchMedia("(min-width:1100px)").matches ? 300 : window.matchMedia("(min-width:700px)").matches ? 230 : 140;
   let min = addDays(today, ui.tlZoom === "term" ? -60 : ui.tlZoom === "week" ? -14 : -30), max = addDays(today, ui.tlZoom === "term" ? 100 : 40);
   ts.forEach(t => { const s = startOf(t); if (s < min) min = s; if (t.due > max) max = t.due; });
   const floor = addDays(today, -183), ceil = addDays(today, 400);
