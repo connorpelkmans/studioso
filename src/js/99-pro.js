@@ -4528,7 +4528,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const srcLine = L.src === "photo" ? "From photos of the board or slides" : L.src === "slides" ? "From slides or notes" : L.src === "paste" ? "From pasted notes" : f.dur ? clock(f.dur * 1000) + " long" : "";
       const canSum = (raw || L.org || "").trim().length > 80;
       b.innerHTML = `<p class="mini lec-meta">${esc([d, srcLine].filter(Boolean).join(" · "))}</p>
-        <section class="lec-sumv" aria-label="Summary"><div class="lec-sumh"><h3>Summary</h3>${listen}</div>
+        <section class="lec-sumv" aria-label="Summary"><div class="lec-sumh"><h3>Summary</h3>${listen}${sumT && canSum && aiReady() && !CAPBUSY.has(fid) ? `<button type="button" class="link-btn lec-again" data-act="lec-make" data-id="${esc(fid)}" data-doc="sum">Write It Again</button>` : ""}</div>
           ${sumT ? `<div class="lec-docv">${(window.SBREPLAY && SBREPLAY.docHtml(f, "sum", sumT)) || docHtml(sumT)}</div>`
             : CAPBUSY.has(fid) ? `<p class="lec-busy"><span class="ai-spin" aria-hidden="true"></span> Writing the summary…</p>`
             : `<p class="mini">${canSum ? (aiReady() ? "Not written yet." : "Set up AI (Settings, AI Features) for a summary of this class.") : raw ? "This class is too short to summarize." : rec ? "This class was saved without a transcript." : "This class has no text yet."}</p>${canSum && aiReady() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-make" data-id="${esc(fid)}" data-doc="sum">${AI_ICON} Write It Now</button></div>` : ""}`}</section>
@@ -4960,7 +4960,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 /* a saved class: its summary on the page itself, one tap to the full text, and Rename, Back Up and Delete under More */
 .lec-sumv{display:grid;gap:6px}
 .lec-sumh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.lec-sumh h3{margin:0;font:800 1rem/1.2 var(--display)}
+.lec-sumh h3{margin:0 auto 0 0;font:800 1rem/1.2 var(--display)}
 .lec-sumv .lec-docv{max-height:none;overflow:visible}
 .lec-listen{display:inline-flex;align-items:center;gap:6px}
 .lec-files.lec-one{grid-template-columns:1fr}

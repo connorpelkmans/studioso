@@ -164,6 +164,8 @@ function examToday(cid){
 }
 function cardHtml(){
   if (quiet() || !window.SBPRO || !window.SBLEC) return "";
+  // on the free plan, a day of quiet after any Pro sheet or pitch (as offers do)
+  if (locked() && Date.now() - num("studyboard:proShownAt") < DAY) return "";
   const x = classNow(); if (!x || !MOMENTS.lectureCard(S().lecture, x.key)) return "";
   const live = SBLEC.live && SBLEC.live();
   // once this class is captured, the ready card takes over
@@ -211,8 +213,10 @@ hook("render", tab => {
   pend = {}; shownMock = false; shownSolve = false;
   if (tab !== "board") return;
   // where Today's Plan isn't showing (the Task Board view, or the plan folded), the card goes at the top of the Board
-  const v = $("#view"); if (!v || v.querySelector(".pmo-card, .gs-card, .sem-card-b") || dlg.open) return;
+  // (a card inside the folded or hidden plan doesn't count, and makes way so its ids aren't on the page twice)
+  const v = $("#view"); if (!v || dlg.open || [...v.querySelectorAll(".pmo-card, .gs-card, .sem-card-b")].some(e => e.getClientRects().length)) return;
   const h = classCard(); if (!h) return;
+  v.querySelectorAll(".pmo-card").forEach(e => e.remove());
   v.insertAdjacentHTML("afterbegin", h);
   pend = {};
 });
@@ -224,7 +228,7 @@ window.addEventListener("sb-class-chain", () => { clearTimeout(chainT); chainT =
 function used(kind){ const r = S()[kind] || {}; if (r.used) return; put(kind, Object.assign({}, r, {used: Date.now()})); }
 hook("act", (act, el) => {
   if (act === "pm-up") { if (window.SBLEC && SBLEC.upload) { const L = plan(); if (locked() && !(freeLeft("lecture") > 0)) { if (L) L.runsGone("lecture", "Capture This Class: record a class, or add photos or slides, then get a summary, study notes, cards and exam prep from it."); return true; } SBLEC.upload(el.dataset.id || ""); } return true; }
-  if (act === "pm-ready" || act === "pm-ready-no") { const id = el.dataset.id || ""; readyMark(id); if (act === "pm-ready" && window.SBLEC && SBLEC.open) SBLEC.open(id); else render(); return true; }
+  if (act === "pm-ready" || act === "pm-ready-no") { const id = el.dataset.id || ""; readyMark(id); render(); if (act === "pm-ready" && window.SBLEC && SBLEC.open) SBLEC.open(id); return true; }
   if (act === "pm-cls") { if (window.SBCLS) SBCLS.open(el.dataset.id, el.dataset.key); return true; }
   if (act !== "pm-go" && act !== "pm-no") return false;
   const kind = el && el.dataset ? el.dataset.kind : "", id = el && el.dataset ? el.dataset.id || "" : "";
