@@ -11009,6 +11009,15 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .menu-list.ml-go > button > span{flex:1 1 auto;min-width:0}
 .menu-list.ml-go > button:not(:disabled)::after{content:"";flex:none;width:8px;height:8px;margin-inline:12px 6px;border:solid color-mix(in srgb,var(--muted) 80%,transparent);border-width:2px 2px 0 0;transform:rotate(45deg)}
 .menu-list.ml-go > button:not(:disabled):is(:hover,:focus-visible)::after{border-color:var(--accent)}
+/* Export notes: each way out is a card with an icon of what it does (download, copy into a new doc, upload), so the
+   three read as buttons, not as three captions */
+.nx-opt{grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:start;box-shadow:0 1px 3px rgba(14,42,86,.06)}
+.nx-opt::before{content:"";grid-row:1 / span 2;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,var(--surface)) var(--nx-ic) center/18px no-repeat}
+.nx-opt > b{align-self:center}
+.nx-opt[data-nx="word"]{--nx-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f5fd6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12M7 10l5 5 5-5M5 21h14'/%3E%3C/svg%3E")}
+.nx-opt[data-nx="gdoc"]{--nx-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f5fd6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='13' rx='2'/%3E%3Cpath d='M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2'/%3E%3C/svg%3E")}
+.nx-opt[data-nx="gdrive"]{--nx-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f5fd6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-1 9.5'/%3E%3Cpath d='M12 12v9M9 15l3-3 3 3'/%3E%3C/svg%3E")}
+[data-theme="dark"] .nx-opt::before{filter:brightness(1.6)}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
