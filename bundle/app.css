@@ -11050,6 +11050,10 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .fc-arch-empty{display:grid;justify-items:center;gap:2px;padding:22px 18px;text-wrap:pretty}
 .fc-arch-ic{display:grid;place-items:center;width:48px;height:48px;margin-bottom:8px;border-radius:14px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent)}
 .fc-arch-ic svg{width:24px;height:24px}
+/* New/Edit Course: "Rotating schedule…?" is a button that sets one up, so it reads as a link (accent, underlined)
+   instead of a grey caption */
+#dlg .link-btn.cyc-q{color:var(--accent)!important;font-weight:600;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:3px;min-height:40px}
+#dlg .link-btn.cyc-q:hover{text-decoration-color:currentColor}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
