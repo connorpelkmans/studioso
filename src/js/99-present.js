@@ -56,7 +56,8 @@
        presentation, for any task, is a non-free talk. New slides set up for the free talk's task go through Replace Slides.
      - The window (windowEnd): the due date at the claim plus REHEARSE_GRACE_DAYS. A due date moved later follows, up to
        REHEARSE_EXTEND_MAX_DAYS past dueAtClaim; moved earlier, the window shrinks with it. After it closes, the talk's history,
-       results and recordings stay viewable, and new runs follow the non-free rules.
+       results and recordings stay viewable, and new runs follow the non-free rules. A talk with no due date is asked for one at its
+       first counted run (askDue) and is not claimed without it. Signed in, the server's window end and clock decide (claimSync).
      - Revisions: Replace Slides on the free talk keeps its history and marks "New version: <date>". A deck that doesn't look
        like the same talk (sameTalk) is asked about once; "Yes, Same Talk" is recorded on the claim (swaps), at most
        REHEARSE_SAME_TALK_YES times; "It's a Different Talk" makes a new presentation under the normal rules.
@@ -82,36 +83,42 @@
   const allClaims = () => { const v = state.settings && state.settings.presClaims; return Array.isArray(v) ? v.filter(c => c && typeof c === "object") : []; };
   const claims = () => { const k = termKey(); return allClaims().filter(c => c.term === k); };
   function saveClaims(list){ state.settings = Object.assign({}, state.settings, {presClaims: list.slice(-24)}); saveSettings(); }
-  function setClaim(c){ saveClaims(allClaims().filter(x => !(x.term === c.term && x.presentationId === c.presentationId)).concat([c])); }
+  function setClaim(c){ saveClaims(allClaims().filter(x => !(x.term === c.term && x.presentationId === c.presentationId)).concat([c])); try { SYNC.soon(); } catch (e) {} }
   // the server still has it (before the server has answered, the claim on this device stands)
   const held = c => { try { const L = PL(); if (!L || !L.runUsedOn || (c.local && guest())) return true; return L.runUsedOn("present", c.taskId || c.presentationId) || !(L.runsKnown && L.runsKnown()); } catch (e) { return true; } };
   // the claim on this presentation this term. One the server has but this device doesn't (another device, settings not synced
   // yet) is rebuilt from the task it's on: the newest presentation of that task
   function claimOf(p){
     if (!p) return null;
-    const c = claims().find(x => x.presentationId === p.id); if (c) return c;
+    // (or this term's claim on its task from another device, whose presentation isn't on this one: this is that talk here)
+    const c = claims().find(x => x.presentationId === p.id) || (p.taskId ? claims().find(x => x.taskId === p.taskId && !byId(x.presentationId) && presOf(state.tasks[p.taskId]) === p) : null); if (c) return c;
     try {
       const L = PL(); if (!L || !L.runUsedOn || !L.runsKnown || !L.runsKnown() || claims().length) return null;
       if (p.taskId && L.runUsedOn("present", p.taskId) && presOf(state.tasks[p.taskId]) === p) { const t = state.tasks[p.taskId]; return {term: termKey(), taskId: p.taskId, presentationId: p.id, claimedAt: 0, dueAtClaim: (t && t.due) || "", swaps: [], rebuilt: true}; }
     } catch (e) {}
     return null;
   }
-  // the last day of a claim's window ("" with no due date: the term, as the count is)
+  // the last day of a claim's window ("" with no due date: not free; a free talk needs one). The server's own end (c.srvEnd,
+  // worked out from the due date it recorded at the claim) caps the one worked out here from the synced settings
   function windowEnd(c){
-    const k = K(), t = c.taskId && state.tasks[c.taskId];
-    return windowEndOf((t && t.due) || "", c.dueAtClaim || "", k.grace, k.ext);
+    const k = K(), t = c.taskId && state.tasks[c.taskId], p = !c.taskId && byId(c.presentationId);
+    if (c.srvRefused) return "";
+    const here = windowEndOf((t && t.due) || (p && p.due) || "", c.dueAtClaim || "", k.grace, k.ext);
+    return c.srvEnd && /^\d{4}-\d{2}-\d{2}$/.test(c.srvEnd) ? (here && here < c.srvEnd ? here : c.srvEnd) : here;
   }
   // the free talk: claimed, still on the task it was claimed on, still held, inside its window
   function isFree(p){
     const c = claimOf(p); if (!c) return false;
     if (String(p.taskId || "") !== String(c.taskId || "")) return false;
     if (!held(c)) return false;
-    const end = windowEnd(c); return !end || todayISO() <= end;
+    const end = windowEnd(c); return !!end && presToday() <= end;
   }
   // a talk the free one can still go to: this term's free talks not all held, one left, and this presentation never claimed
   // before (a guest's claim on this device that the account's server doesn't have, after signing in, can be taken again)
   const freeSlot = () => claims().filter(held).length < K().n && presLeft() > 0;
-  const canClaim = p => gated() && !!p && freeSlot() && !allClaims().some(c => c.presentationId === p.id && !(c.local && !held(c)));
+  // (a talk with no due date can't be the free one until it has one: the window ends the day after it's due)
+  const canClaimAny = p => gated() && !!p && freeSlot() && !allClaims().some(c => c.presentationId === p.id && !(c.local && !held(c)));
+  const canClaim = p => canClaimAny(p) && !!dueFor(p);
   // every Rehearse tool on this talk: Pro, the free weeks, the free talk, or a talk the free one can still go to
   const pOpen = p => !gated() || isFree(p) || canClaim(p);
   // the whole stage locked: a non-free talk when the owner turns the free basics off
@@ -127,10 +134,13 @@
   };
   // the free talk's toast and the server's count: taken when its first counted run is saved
   async function claimTalk(p){
-    const L = PL(); if (!L || !canClaim(p)) return false;
+    const L = PL(); if (!L || !canClaimAny(p)) return false;
+    // no due date: asked for it first (the free window ends the day after it)
+    if (!dueFor(p) && !(await askDue(p))) { toast(`Add ${p.name}'s due date to make it your free presentation this term.`); return false; }
+    if (!canClaim(p)) return false;
     const local = guest();
     if (!local && !(L.takeRun && await L.takeRun("present", itemOf(p), {quiet: true, why: EXTRAS_WHY}))) return false;
-    const t = p.taskId && state.tasks[p.taskId], c = {term: termKey(), taskId: p.taskId || "", presentationId: p.id, claimedAt: Date.now(), dueAtClaim: (t && t.due) || "", swaps: [], counted: true};
+    const c = {term: termKey(), taskId: p.taskId || "", presentationId: p.id, claimedAt: Date.now(), dueAtClaim: dueFor(p), swaps: [], counted: true};
     if (local) c.local = true;
     setClaim(c);
     const end = windowEnd(c);
@@ -155,14 +165,14 @@
   function readyFree(p){
     if (!gated()) return "";
     const c = isFree(p) ? claimOf(p) : null;
-    const t = c ? `Your free presentation this term: every Rehearse tool${endDay(c) ? ` until ${endDay(c)}` : ""}.` : canClaim(p) ? "Rehearse it all the way through and it becomes your free presentation this term, with every Rehearse tool." : "";
+    const t = c ? `Your free presentation this term: every Rehearse tool${endDay(c) ? ` until ${endDay(c)}` : ""}.` : canClaim(p) ? "Rehearse it all the way through and it becomes your free presentation this term, with every Rehearse tool." : canClaimAny(p) ? "Add its due date, then rehearse it all the way through, and it becomes your free presentation this term." : "";
     return t ? `<p class="mini pr-card-note pr-free-note" role="note">${esc(t)}</p>` : "";
   }
   /* The same talk? A new deck on the free talk against the one it replaces: the deck's title, a 3-word shingle Jaccard of the
      slides' text and speaker notes, and the share of the new deck's slide titles found in the old one. */
   /*REHEARSE-FREE-START*/
   // the last day of the free talk's window: the due date now, followed when it moved later only up to ext days past the one at
-  // the claim (dueAtClaim), plus grace days. "" with no due date at all (the window is the term, as the count is)
+  // the claim (dueAtClaim), plus grace days. "" with no due date at all: no window, so not free (a free talk needs a due date)
   function windowEndOf(dueNow, dueAtClaim, grace, ext){
     let due = dueNow || dueAtClaim || "";
     if (!due) return "";
@@ -176,13 +186,166 @@
     // each slide's title: its first line (as titleOf reads it)
     const tt = x => (x.texts || []).map(t => normW(String(t).split(/(?<=[.!?])\s|\s{2,}|•/)[0])).filter(Boolean);
     const ta = tt(a), tb = tt(b), title = !!(ta[0] && ta[0] === tb[0]);
-    const sa = shingles((a.texts || []).concat(a.notes || [])), sb = shingles((b.texts || []).concat(b.notes || []));
-    let inter = 0; sb.forEach(x => { if (sa.has(x)) inter++; });
-    const overlap = sa.size + sb.size - inter ? inter / (sa.size + sb.size - inter) : 0;
-    const setA = new Set(ta), titles = tb.length ? tb.filter(x => setA.has(x)).length / tb.length : 0;
+    const jac = (x, y) => { let inter = 0; y.forEach(s => { if (x.has(s)) inter++; }); return x.size + y.size - inter ? inter / (x.size + y.size - inter) : 0; };
+    const overlap = jac(shingles((a.texts || []).concat(a.notes || [])), shingles((b.texts || []).concat(b.notes || [])));
+    // the content past the title slide's title: a deck can't pass on its first title alone
+    const body = x => (x.texts || []).map((t, i) => i ? String(t) : String(t).slice(String(t).split(/(?<=[.!?])\s|\s{2,}|•/)[0].length)).concat(x.notes || []);
+    const content = jac(shingles(body(a)), shingles(body(b)));
+    // the share of the new deck's slide titles (past the first) found in the old one
+    const setA = new Set(ta.slice(1)), rest = tb.slice(1), titles = rest.length ? rest.filter(x => setA.has(x)).length / rest.length : 0;
     k = k || {overlap: 0.2, titles: 0.3};
-    return {title, overlap: Math.round(overlap * 1000) / 1000, titles: Math.round(titles * 1000) / 1000, same: title || overlap >= k.overlap || titles >= k.titles};
+    // the same title counts only with some of the same content too (half the overlap the words alone need)
+    const same = (title && content >= k.overlap / 2) || overlap >= k.overlap || titles >= k.titles;
+    return {title, overlap: Math.round(overlap * 1000) / 1000, content: Math.round(content * 1000) / 1000, titles: Math.round(titles * 1000) / 1000, same};
   }
+  /* The claim held on the server (supabase-free-plan.sql): a signed-in free student's claim is sent with
+     studyboard_record_present_claim(p_task, p_presentation, p_due, p_swaps) when it's made, on each "Yes, Same Talk" swap and when
+     its due date moves (a claim is waiting to be sent while its `sent` isn't its swaps and due date now: sigOf). The server keeps
+     its own claimedAt and dueAtClaim (the first claim's: the synced settings can't move them) and answers with the window's end
+     it works out (the grace day, a later due date followed at most REHEARSE_EXTEND_MAX_DAYS past dueAtClaim): that end (srvEnd)
+     caps the one worked out here, and today is the server's (its clock, from its answer, else the sync's clock skew). On sign-in
+     (a new device, a new account on this one) the server's claims for this term are read back first
+     (studyboard_present_claims_mine), so a second device can't claim a second free talk: the server's claim wins over one on the
+     same task here. A guest's claim on this device (c.local) is carried to the account: its 'present' free use is taken on the
+     server (studyboard_take_run); when the account's free talk is already used elsewhere it isn't, and the guest's claim stops
+     counting (the server's wins). The server binds the task to its presentation: "bound" answers with the presentation that holds
+     it, and the claim here moves to that one. The function missing (the SQL not applied yet) or no connection: the claim here
+     stands as it is and it's tried again quietly later (CLAIM_RETRY); the student is never blocked. o: the app's side (tests
+     stand in their own). */
+  const CLAIM_RETRY = 10 * 60000;
+  const ISO_D = /^\d{4}-\d{2}-\d{2}$/;
+  function claimSync(o){
+    const S = {uid: "", read: false, wait: 0, busy: null, skew: null};
+    const itemOfC = c => String(c.taskId || c.presentationId || "");
+    const sigOf = c => (Array.isArray(c.swaps) ? c.swaps.length : 0) + "|" + (o.due(c) || "");
+    const pending = c => !c.local && c.sent !== sigOf(c);
+    const call = async (fn, a) => { try { const r = await o.rpc(fn, a); return r && r.error ? {err: r.error} : {data: r ? r.data : null}; } catch (e) { return {err: e || {}}; } };
+    const live = () => { try { return !!(o.on() && o.user() && o.known()); } catch (e) { return false; } };
+    // the server's clock (its answer's now, in ms)
+    const learn = d => { const t = d && Number(d.now); if (t > 1e12) S.skew = t - Date.now(); };
+    // what the server keeps of a claim: its own claimedAt, dueAtClaim and window end
+    const srvFields = d => { const x = {}; if (Number(d.claimedAt) > 0) x.claimedAt = Number(d.claimedAt); if (ISO_D.test(d.dueAtClaim || "")) x.dueAtClaim = d.dueAtClaim; if (ISO_D.test(d.windowEnd || "")) x.srvEnd = d.windowEnd; return x; };
+    // something to do: a new account, the read-back not done, a guest's claim to carry or a claim to send (not while waiting to retry)
+    function needs(){
+      const u = o.user(); if (u.id !== S.uid) return true;
+      if (o.now() < S.wait) return false;
+      if (!S.read) return true;
+      const k = o.term(); return o.all().some(c => c.term === k && (c.local || pending(c)));
+    }
+    function tick(){
+      if (S.busy || !live() || !needs()) return S.busy;
+      S.busy = step().catch(() => { S.wait = o.now() + CLAIM_RETRY; }).finally(() => { S.busy = null; });
+      return S.busy;
+    }
+    // each change goes onto the claims as they are then (a swap may have been made while the server was asked)
+    const edit = f => { o.save(f(o.all())); };
+    const nolocal = c => { const x = Object.assign({}, c, {counted: true}); delete x.local; return x; };
+    async function step(){
+      const u = o.user(); if (u.id !== S.uid) { S.uid = u.id; S.read = false; S.wait = 0; }
+      const k = o.term(); let fail = false, changed = false;
+      // 1. read back this term's claims
+      if (!S.read) {
+        const r = await call("studyboard_present_claims_mine", {});
+        if (r.err || !r.data || typeof r.data !== "object") fail = true;
+        else {
+          S.read = true; learn(r.data);
+          for (const x of Array.isArray(r.data.claims) ? r.data.claims : []) {
+            if (!x || typeof x !== "object" || !x.presentationId) continue;
+            const sc = Object.assign({term: k, taskId: String(x.taskId || ""), presentationId: String(x.presentationId), claimedAt: 0, dueAtClaim: "", swaps: Array.isArray(x.swaps) ? x.swaps.slice(-20) : [], counted: true}, srvFields(x));
+            const srvSig = sc.swaps.length + "|" + (ISO_D.test(x.dueNow || "") ? x.dueNow : "");
+            edit(L => {
+              const mine = L.find(c => c.term === k && c.presentationId === sc.presentationId);
+              // the same claim here: the server's own fields win; the longer swap list stays (a longer one here is sent)
+              if (mine) return L.map(c => c === mine ? Object.assign(nolocal(mine), srvFields(x), {swaps: (mine.swaps || []).length > sc.swaps.length ? mine.swaps : sc.swaps, sent: srvSig}) : c);
+              // the server's claim wins over another presentation's on the same task here
+              return L.filter(c => !(c.term === k && itemOfC(c) === itemOfC(sc))).concat([Object.assign(sc, {sent: srvSig})]);
+            });
+            changed = true;
+          }
+        }
+      }
+      // 2. a guest's claim on this device goes to the account (after the read-back: the server's may already hold it; with no
+      //    read-back, the count still says whether the account's free talk is left)
+      for (const c of o.all().filter(c => c.term === k && c.local)) {
+        const it = itemOfC(c);
+        if (!o.used(it)) {
+          if (!(o.left() > 0)) continue;   // the account's free talk is already on another one: the server's wins, this one isn't free
+          const r = await call("studyboard_take_run", {p_kind: "present", p_item: it});
+          if (r.err || !r.data || typeof r.data !== "object") { fail = true; continue; }
+          if (!r.data.ok) continue;
+          await o.reload();
+        }
+        edit(L => L.map(x => x.term === k && x.presentationId === c.presentationId ? nolocal(x) : x)); changed = true;
+      }
+      // 3. send each claim the server doesn't have as it is here
+      for (const c of fail ? [] : o.all().filter(c => c.term === k && pending(c))) {
+        const n = sigOf(c), r = await call("studyboard_record_present_claim", {p_task: c.taskId || "", p_presentation: c.presentationId, p_due: o.due(c) || null, p_swaps: (c.swaps || []).slice(-20)});
+        if (r.err || r.data == null) { fail = true; break; }
+        const d = r.data === true ? {ok: true} : r.data && typeof r.data === "object" ? r.data : {ok: false};
+        if (d.why === "signin") { fail = true; break; }
+        learn(d);
+        const mod = f => edit(L => L.map(x => x.term === k && x.presentationId === c.presentationId ? f(x) : x));
+        if (d.why === "bound" && d.presentationId) {
+          // the task's free talk is another presentation: the claim moves to it (sent again under it)
+          const pid = String(d.presentationId);
+          edit(L => L.filter(x => !(x.term === k && x.presentationId === pid)).map(x => x.term === k && x.presentationId === c.presentationId ? Object.assign({}, x, {presentationId: pid, sent: ""}) : x));
+        } else if (d.ok) mod(x => Object.assign({}, x, srvFields(d), {sent: n}));
+        // a due date the server won't take (outside this term): not a free talk
+        else if (d.why === "due") mod(x => Object.assign({}, x, {srvRefused: true, sent: n}));
+        // nothing to record it against (a free use given back): not asked again
+        else mod(x => Object.assign({}, x, {sent: n}));
+        changed = true;
+      }
+      if (fail) S.wait = o.now() + CLAIM_RETRY;
+      if (changed) o.redraw();
+    }
+    return {tick, soon: () => setTimeout(tick, 0), pending, state: S};
+  }
+  // the talk's due date: its task's, or (a talk with no task) its own
+  const dueFor = p => { const t = p && p.taskId && state.tasks[p.taskId]; return String((t ? t.due : p && p.due) || ""); };
+  const dueOfClaim = c => { const t = c.taskId && state.tasks[c.taskId], p = !c.taskId && byId(c.presentationId); return String((t && t.due) || (p && p.due) || c.dueAtClaim || ""); };
+  // today by the server's clock (its last answer here, else the clock skew the sync learned), not the device's
+  function presToday(){
+    let k = SYNC.state.skew;
+    if (k == null) { try { k = Number(localStorage.getItem("studioso:skew")) || 0; } catch (e) { k = 0; } }
+    return iso(new Date(Date.now() + k));
+  }
+  // no due date: asked for it (a free talk's window ends the day after it's due). Resolves true once the talk has one
+  function askDue(p){
+    return new Promise(res => {
+      const d = document.createElement("dialog"); d.className = "ask-dlg"; d.id = "prDueDlg";
+      d.innerHTML = `<form class="sheet ask-sheet"><div class="sheet-head"><h2>When Is This Talk Due?</h2></div><div class="sheet-body"><p style="margin:0">${esc(p.name)} can be your free presentation this term, with every Rehearse tool until the day after it's due. Add its due date first.</p>
+        <label class="f"><span class="lh">Due date</span><input type="date" id="prDueIn" min="${presToday()}" required></label></div>
+        <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" id="prDueNo">Not Now</button><button type="submit" class="btn primary" id="prDueYes">Save Due Date</button></div></form>`;
+      document.body.appendChild(d);
+      let done = false; const fin = v => { if (done) return; done = true; try { d.close(); } catch (e) {} d.remove(); res(v); };
+      d.querySelector("#prDueNo").addEventListener("click", () => fin(false));
+      d.oncancel = e => { e.preventDefault(); fin(false); };
+      d.querySelector("form").addEventListener("submit", e => {
+        e.preventDefault(); const v = d.querySelector("#prDueIn").value;
+        if (!ISO_D.test(v) || v < presToday()) return;
+        const t = p.taskId && state.tasks[p.taskId];
+        if (t) { const n = clone(t); n.due = v; if (!n.start || n.start > v) n.start = v; applyChanges([{kind: "task", id: t.id, after: n}], "Set the due date"); }
+        else { p.due = v; save(); }
+        fin(true);
+      });
+      try { d.showModal(); } catch (e) { d.setAttribute("open", ""); }
+      setTimeout(() => { const f = d.querySelector("#prDueIn"); if (f) f.focus(); }, 30);
+    });
+  }
+  const SYNC = claimSync({
+    on: () => gated() && !guest(),
+    user: () => { const L = PL(); return L && L.runsUser ? L.runsUser() : null; },
+    known: () => { const L = PL(); return !!(L && L.runsKnown && L.runsKnown()); },
+    rpc: (fn, a) => PL().runsRpc(fn, a),
+    term: () => termKey(), all: () => allClaims(), save: l => saveClaims(l), due: c => dueOfClaim(c),
+    used: it => { const L = PL(); return !!(L && L.runUsedOn && L.runUsedOn("present", it)); },
+    left: () => presLeft(),
+    reload: () => { const L = PL(); return L && L.loadRuns ? L.loadRuns(true) : null; },
+    redraw: () => { try { scheduleRender(); } catch (e) {} },
+    now: () => Date.now()
+  });
+  if (typeof hook === "function") hook("render", () => { SYNC.tick(); });
   /*REHEARSE-FREE-END*/
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   /*REHEARSE-START*/
@@ -1543,7 +1706,7 @@
     p.runs.slice(30).forEach(r => { if (r.audio) del("audio:" + r.id); }); p.runs = p.runs.slice(0, 30);
     p.updated = Date.now(); save();
     // the free plan: the first whole run that counts makes this talk this term's free one (if it's still there)
-    if (!run.sec && canClaim(p)) { try { await claimTalk(p); } catch (e) {} }
+    if (!run.sec && canClaimAny(p)) { try { await claimTalk(p); } catch (e) {} }
     if (gated() && isFree(p)) { run.free = true; save(); }
     fire("pr-finish", p, run);
     if (!run.sec) { try { tickSession(p, S.fromTask); } catch (e) { console.warn("rehearsal session", e); } }

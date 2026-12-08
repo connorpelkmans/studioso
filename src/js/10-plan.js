@@ -387,11 +387,12 @@ window.__sbPlanObj = () => PLAN;
   // the signed-in account and its Supabase client (tests can stand in a server: window.__sbRunsTest, test builds only)
   let RT = null;
   const U = () => RT ? RT.user : sbUser, C = () => RT ? RT.client : sb;
-  if (window.__SB_TEST) window.__sbRunsTest = (client, user) => { RT = client ? {client, user} : null; SRV.uid = ""; SRV.kinds = null; };
+  // (o.guest: signed out as on a real build, a guest with no server count, for the guest paths)
+  if (window.__SB_TEST) window.__sbRunsTest = (client, user, o) => { RT = client || (o && o.guest) ? {client, user: client ? user : null, guest: !!(o && o.guest)} : null; SRV.uid = ""; SRV.kinds = null; };
   const SRV = {uid: "", kinds: null, at: 0, busy: null};
   // tests only: a test build (PRO_ENFORCED false, the paywall forced on with "studyboard:paywall-test") or window.__SB_TEST, signed out.
   // A real build has PRO_ENFORCED true, so this is never on there
-  const runsLocal = () => !U() && (!!window.__SB_TEST || !STORE.enforcedByApp);
+  const runsLocal = () => !U() && !(RT && RT.guest) && (!!window.__SB_TEST || !STORE.enforcedByApp);
   const srvLive = () => !!(U() && SRV.kinds && SRV.uid === U().id);
   function loadRuns(force){
     if (!U() || !C() || !paywall() || isPro() || inPreview()) return Promise.resolve();
@@ -610,11 +611,22 @@ window.__sbPlanObj = () => PLAN;
     if (!k || k === "present" || !paywall() || isPro() || freeOn(id) || t.status === "done" || (t.due && t.due < todayISO())) return false;
     return runsLeft(k) > 0;
   }
-  const untilOf = t => t && t.due ? new Date(t.due + "T00:00:00").toLocaleDateString(undefined, {month: "short", day: "numeric"}) : "the end of term";
-  // "This exam is unlocked: Pro tools free until Dec 14" (free plan, on the unlocked one only)
+  const unlockDay = d => new Date(d + "T00:00:00").toLocaleDateString(undefined, {month: "short", day: "numeric"});
+  const untilOf = t => t && t.due ? unlockDay(t.due) : "the end of term";
+  // a free talk's window ends on its own day (SBPRESENT.free.windowEnd: the due date at the claim plus the grace days, following a
+  // later due date only so far), not on the task's due date
+  function talkUntil(id){
+    try {
+      const F = window.SBPRESENT && SBPRESENT.free, c = F && F.claims ? F.claims().find(x => x && x.taskId === id) : null, end = c && F.windowEnd ? F.windowEnd(c) : "";
+      if (end) return unlockDay(end);
+      if (c) return "the end of term";
+    } catch (e) {}
+    return untilOf(state.tasks[id]);
+  }
+  // "This exam is unlocked: Pro tools free until Dec 14" (free plan, on the unlocked one only; a talk: until its free window ends)
   function unlockLine(id){
     if (!paywall() || isPro() || !freeOn(id)) return "";
-    return `This ${slotWord(id)} is unlocked: Pro tools free until ${untilOf(state.tasks[id])}`;
+    return `This ${slotWord(id)} is unlocked: Pro tools free until ${slotOf(id) === "present" ? talkUntil(id) : untilOf(state.tasks[id])}`;
   }
   // the one button of a locked look: "Try Free on This Exam" while this term's free one is there, else "Unlock with Pro"
   const unlockLabel = id => canUnlock(id) ? `Try Free on This ${cap1w(slotWord(id))}` : "Unlock with Pro";
@@ -1681,7 +1693,9 @@ window.__sbPlanObj = () => PLAN;
     yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     // the free plan's "one of each" (an exam, a paper and FREE_PRESENTATIONS presentations a term)
     FREE_PRESENTATIONS, REHEARSE_FREE_BASICS, REHEARSE_GRACE_DAYS, REHEARSE_EXTEND_MAX_DAYS, REHEARSE_SAME_TALK_YES, REHEARSE_SAME_OVERLAP, REHEARSE_SAME_TITLES,
-    runTerm: kind => runPeriod(kind).key, runsGuest: () => !U() && !runsLocal(), unlocked, canUnlock, unlock, unlockLine, unlockLabel, slotOf, slotWord, freeOn,
+    runTerm: kind => runPeriod(kind).key, runsGuest: () => !U() && !runsLocal(),
+    // the signed-in account and a call to the server through the app's Supabase client (Rehearse's free talk claim, 99-present.js)
+    runsUser: () => U() || null, runsRpc: (fn, args) => U() && C() ? C().rpc(fn, args) : Promise.reject(new Error("signed out")), unlocked, canUnlock, unlock, unlockLine, unlockLabel, slotOf, slotWord, freeOn,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,

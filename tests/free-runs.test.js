@@ -123,14 +123,78 @@ try {
   psql(`insert into public.studyboard_config (key, value) values ('free_runs', '{"quiz": 3, "teach": {"n": 0}, "solve": 99}') on conflict (key) do update set value = excluded.value`);
   const s2 = state(B).kinds;
   ok(s2.quiz.n === 3 && s2.teach.n === 0 && s2.solve.n === 2, "free_runs changes how many (0 to 20; anything else is ignored)");
-  ok(take(B, "teach").why === "none", "a kind set to 0 has none");
+  ok(take(B, "teach", "ex1").why === "none", "a kind set to 0 has none");   // (Teach It Back is counted for each exam: it needs one)
   psql(`update public.studyboard_config set value = 'false' where key = 'paywall'`);
-  eq(take(B, "teach"), {ok: true, pro: true}, "with the paywall off: no count");
+  eq(take(B, "teach", "ex1"), {ok: true, pro: true}, "with the paywall off: no count");
   psql(`update public.studyboard_config set value = 'true' where key = 'paywall'`);
 
   /* Periods */
   ok(/^f:\d+$/.test(psql(`select public.studyboard_run_period('14')`)) && /^t:\d{4}-[123]$/.test(psql(`select public.studyboard_run_period('term')`)) && psql(`select public.studyboard_run_period('ever')`) === "e", "period keys from the server's clock");
   ok(psql(`select extract(isodow from public.studyboard_run_ends('14'))`) === "1", "two weeks end on a Monday");
+
+  /* supabase-free-plan.sql (not applied in production yet): Rehearse's free talk, its claim held on the server */
+  psql(`delete from public.studyboard_config where key = 'free_runs'`);
+  file("supabase-free-plan.sql"); file("supabase-free-plan.sql");
+  ok(true, "supabase-free-plan.sql loads on top of supabase-free-runs.sql, and loads again");
+  const D = "77777777-7777-7777-7777-777777777777", E2 = "88888888-8888-8888-8888-888888888888", D2 = "99999999-9999-9999-9999-999999999999";
+  psql(`insert into auth.users (id, email) values ('${D}', 'dee@example.edu'), ('${E2}', 'eve@example.edu')`);
+  const rec = (who, task, pres, due, swaps) => JSON.parse(as(who, `select public.studyboard_record_present_claim(${task == null ? "null" : `'${task}'`}, '${pres}', ${due ? `'${due}'` : "null"}, '${JSON.stringify(swaps || [])}'::jsonb)::text`));
+  const mine = who => JSON.parse(as(who, `select public.studyboard_present_claims_mine()::text`));
+  // dates from the server's clock: today, and this term's end
+  const T0 = psql(`select (now() at time zone 'UTC')::date`), TEND = psql(`select public.studyboard_run_ends('term')`);
+  const dd = k => { const d = new Date(T0 + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
+  const due = dd(1), pick = (o, ks) => Object.fromEntries(ks.map(k => [k, o[k]]));
+  eq(rec(null, "t1", "pA", due), {ok: false, why: "signin"}, "claim: nobody signed in: refused");
+  eq(rec(D, "t1", "pA", due), {ok: false, why: "none"}, "claim: no free talk taken on that task this term: refused");
+  ok(take(D, "present", "t1").left === 0, "the term's free talk taken on task t1");
+  eq(take(D, "present", "t1"), {ok: true, reused: true}, "the same task opens again all term (reuse -1)");
+  ok(take(D, "present", "t2").why === "none", "a second task: none left");
+  // a free talk needs a due date, in this term
+  eq(rec(D, "t1", "pA", null), {ok: false, why: "due"}, "claim: no due date: refused (a free talk needs one)");
+  eq(rec(D, "t1", "pA", dd(-5)), {ok: false, why: "due"}, "claim: a due date already past: refused");
+  eq(rec(D, "t1", "pA", TEND), {ok: false, why: "due"}, "claim: a due date past this term: refused");
+  const r1 = rec(D, "t1", "pA", due);
+  ok(r1.ok === true && r1.dueAtClaim === due && r1.dueNow === due && r1.windowEnd === dd(2) && Math.abs(r1.claimedAt - Date.now()) < 120000 && Math.abs(r1.now - Date.now()) < 120000,
+    "claim: recorded; the server's own claimedAt and dueAtClaim, the window's end (due + 1 grace day) and its clock come back " + JSON.stringify(r1));
+  const r2 = rec(D, "t1", "pA", due);
+  ok(r2.ok && r2.claimedAt === r1.claimedAt, "claim: recording it again keeps the first claimedAt");
+  eq(rec(D, "t1", "pB", due), {ok: false, why: "bound", presentationId: "pA"}, "claim: another presentation on the same task is refused (bound to pA), not taken as the same talk");
+  eq(rec(D, "t2", "pC", due), {ok: false, why: "none"}, "claim: another task with no free use: refused");
+  // the due date at the claim never moves; a later due date moves the window at most 14 days past it, an earlier one freely
+  let r = rec(D, "t1", "pA", dd(10));
+  eq(pick(r, ["dueAtClaim", "dueNow", "windowEnd"]), {dueAtClaim: due, dueNow: dd(10), windowEnd: dd(11)}, "due moved 9 days later: followed; dueAtClaim stays");
+  r = rec(D, "t1", "pA", dd(60));
+  eq(pick(r, ["dueAtClaim", "dueNow", "windowEnd"]), {dueAtClaim: due, dueNow: dd(15), windowEnd: dd(16)}, "due moved far later: capped at 14 days past the due date at the claim");
+  r = rec(D, "t1", "pA", dd(0));
+  eq(pick(r, ["dueAtClaim", "dueNow", "windowEnd"]), {dueAtClaim: due, dueNow: dd(0), windowEnd: dd(1)}, "due moved earlier: the window shrinks");
+  r = rec(D, "t1", "pA", null);
+  eq(pick(r, ["dueAtClaim", "dueNow"]), {dueAtClaim: due, dueNow: dd(0)}, "no due date sent later: kept as it was");
+  r = rec(D, "t1", "pA", due);
+  const sw1 = [{swapAt: 1, overlap: 0.05, titles: 0, answeredSame: true}], sw2 = sw1.concat([{swapAt: 2, overlap: 0.1, titles: 0.1, answeredSame: true}]);
+  ok(rec(D, "t1", "pA", due, sw2).swaps.length === 2, "claim: a \"Yes, Same Talk\" swap list sent");
+  ok(rec(D, "t1", "pA", due, []).swaps.length === 2, "claim: a shorter list doesn't win the answers back (the swaps only grow)");
+  const m = mine(D);
+  ok(/^t:\d{4}-[123]$/.test(m.term) && m.claims.length === 1 && Math.abs(m.now - Date.now()) < 120000, "read back: this term's one claim, with the server's clock " + JSON.stringify(m));
+  const c0 = m.claims[0];
+  ok(c0.taskId === "t1" && c0.presentationId === "pA" && c0.dueAtClaim === due && c0.windowEnd === dd(2) && c0.claimedAt === r1.claimedAt && c0.swaps.length === 2, "read back with the server's fields " + JSON.stringify(c0));
+  eq(mine(null), {signin: true}, "read back: nobody signed in");
+  ok(JSON.stringify(mine(E2).claims) === "[]", "read back: someone else has none of it");
+  // the same email, a new account (as a second device signing in would): the claim follows the account's email
+  psql(`delete from auth.users where id = '${D}'`); psql(`insert into auth.users (id, email) values ('${D2}', 'dee@example.edu')`);
+  eq(mine(D2).claims.map(c => c.presentationId), ["pA"], "read back: an account made again with the same email still has the claim (no second free talk)");
+  eq(rec(D2, "t1", "pB", due), {ok: false, why: "bound", presentationId: "pA"}, "claim: still bound to pA for the new account");
+  // Row level security: the table can be read directly, own rows only, and never written
+  psql(`insert into public.studyboard_present_claims (who, user_id, term, task_id, presentation_id) values ('x', '${E2}', 't:2001-1', '', 'pE')`);
+  ok(as(E2, `select string_agg(presentation_id, ',') from public.studyboard_present_claims`) === "pE", "RLS: a signed-in person sees their own rows only");
+  ok(as(D2, `select count(*) from public.studyboard_present_claims where user_id is distinct from '${D2}'`) === "0", "RLS: nobody else's rows are readable directly");
+  for (const q of [`insert into public.studyboard_present_claims (who, term, presentation_id) values ('y', 't', 'p')`, `update public.studyboard_present_claims set swaps = '[]'`, `delete from public.studyboard_present_claims`]) {
+    let threw = false; try { as(E2, q); } catch (e) { threw = /permission denied/.test(String(e.stderr || e.message)); }
+    ok(threw, "RLS: the claims can't be written directly: " + q.slice(0, 40));
+  }
+  { let threw = false; try { psql(`set role anon; select public.studyboard_present_claims_mine()`); } catch (e) { threw = /permission denied/.test(String(e.stderr || e.message)); } ok(threw, "the public key can't read claims"); }
+  // a free talk given back (deleted before any run counted) isn't read back
+  psql(`update public.studyboard_free_runs set refunded = true where kind = 'present' and item = 't1'`);
+  eq(mine(D2).claims, [], "read back: a free talk given back isn't a claim any more");
 
   /* Two devices at once */
   const C = "66666666-6666-6666-6666-666666666666";
