@@ -11120,6 +11120,14 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
    different heights. Same fix as the This Week tiles: values stay on one line, labels share a line */
 .cr3-sum > div{align-content:space-between}
 .cr3-sum > div > b{white-space:nowrap;font-size:clamp(1.05rem,4.8vw,1.35rem)}
+/* Search on phones: the type chips (All, Tasks, Courses, Flashcards…) and Ask About's course chips scroll sideways but
+   stopped dead at the edge, mid-chip, with nothing to say there was more. Each edge fades while more lies past it,
+   as on the group tabs (--gt-a / --gt-b above) */
+@media (max-width:600px){
+  :is(.sx-types,.sx-scope){-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent)}
+  .sx-types{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent),linear-gradient(#000,#000);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent),linear-gradient(#000,#000);-webkit-mask-size:100% 100%,100% 1px;mask-size:100% 100%,100% 1px;-webkit-mask-position:0 0,0 100%;mask-position:0 0,0 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat} /* the divider under the chips stays whole */
+  @supports (animation-timeline:scroll()){:is(.sx-types,.sx-scope){animation:gt-a linear both,gt-b linear both;animation-timeline:scroll(self inline),scroll(self inline);animation-range:0 32px,calc(100% - 32px) 100%}}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
