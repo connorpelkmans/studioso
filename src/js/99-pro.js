@@ -4994,14 +4994,6 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       <div class="row-actions"><button type="button" class="link-btn" data-act="em-new">New Address</button><button type="button" class="link-btn" data-act="em-off">Turn Off</button>${LAST_GMAIL ? `<button type="button" class="link-btn" data-act="em-gmail">Gmail Code</button>` : ""}</div>`;
     return `<div class="capv-box em-box" id="emBox"><div class="em-h"><span class="pf-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MAIL}</svg></span><b>Email to Studyboard</b>${lockedPro || tagPro() ? PRO_BADGE : ""}</div>${inner}</div>`;
   }
-  // The benefit first, and once connected, what it found this week
-  function foundHtml(){
-    const names = connected().map(p => NAMES[p]);
-    if (!names.length || !ready()) return `<p class="csy-benefit"><b>Your classes and shifts come in, so study is never booked over them.</b> Your deadlines, exams and study sessions go into a “Studyboard” calendar there, and a change in either place shows up in the other.</p>`;
-    const today = todayISO(), end = addDays(today, 6), bring = prefs().bring;
-    const n = bring === "off" ? 0 : eventsArr().filter(e => (SRCS.includes(e.src) || e.calFrom) && !e.allDay && e.date >= today && e.date <= end).length;
-    return `<p class="csy-benefit"><b>${bring === "off" ? `Your ${esc(names.join(" and "))} events aren't coming in.` : n ? `Found ${n} busy block${n === 1 ? "" : "s"} this week in your ${esc(names.join(" and "))}.` : `No busy blocks this week in your ${esc(names.join(" and "))} yet.`}</b> ${bring === "off" ? "Choose With Their Titles below so study is never booked over them." : "Today's Plan plans study around them."}</p>`;
-  }
   function paint(){ const b = document.getElementById("emBox"); if (b) b.outerHTML = boxHtml(); }
   if (window.SBCAPTURE && SBCAPTURE.settingsExtra) SBCAPTURE.settingsExtra(() => { setTimeout(() => load(false), 0); return boxHtml(); });
 
@@ -5286,6 +5278,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   // shown to everyone: on the free plan it carries a small PRO badge, and its pane explains what Pro adds
   function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${shut() ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button>`; }
   const reads = p => { const r = cache().reads || {}; return r[p] !== false; };
+  // The benefit first, and once connected, what it found this week
+  function foundHtml(){
+    const names = connected().map(p => NAMES[p]);
+    if (!names.length || !ready()) return `<p class="csy-benefit"><b>Your classes and shifts come in, so study is never booked over them.</b> Your deadlines, exams and study sessions go into a “Studyboard” calendar there, and a change in either place shows up in the other.</p>`;
+    const today = todayISO(), end = addDays(today, 6), bring = prefs().bring;
+    const n = bring === "off" ? 0 : eventsArr().filter(e => (SRCS.includes(e.src) || e.calFrom) && !e.allDay && e.date >= today && e.date <= end).length;
+    return `<p class="csy-benefit"><b>${bring === "off" ? `Your ${esc(names.join(" and "))} events aren't coming in.` : n ? `Found ${n} busy block${n === 1 ? "" : "s"} this week in your ${esc(names.join(" and "))}.` : `No busy blocks this week in your ${esc(names.join(" and "))} yet.`}</b> ${bring === "off" ? "Choose With Their Titles below so study is never booked over them." : "Today's Plan plans study around them."}</p>`;
+  }
   function paneHtml(){
     if (shut()) {
       const t = trialRec();
@@ -5325,7 +5325,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       ${PROVS.some(p => (c.providers || {})[p] && !reads(p)) ? `<p class="mini">Bringing in your own Google Calendar events isn't available right now. Events you add to the Studyboard calendar still come in.</p>` : ""}
       <p class="mini">Deleting a Studyboard event in your calendar only takes it out of that calendar. Deadlines from your school site keep their dates.</p>`;
   }
-  function paint(){ const pane = document.getElementById("csPane"); if (pane && pane.dataset.csPane === "two") { const y = document.getElementById("csRoot") ? document.getElementById("csRoot").scrollTop : 0; pane.innerHTML = paneHtml(); const r = document.getElementById("csRoot"); if (r) r.scrollTop = y; } }
+  function paint(){ const pane = document.getElementById("csPane"); if (pane && pane.dataset.csPane === "two") { const y = document.getElementById("csRoot") ? document.getElementById("csRoot").scrollTop : 0; pane.innerHTML = (window.SBCALOPTS && SBCALOPTS.back ? SBCALOPTS.back() : "") + paneHtml(); const r = document.getElementById("csRoot"); if (r) r.scrollTop = y; } }
   function pane(){ if (P.locked() && realUser()) setTimeout(loadTrial, 0); setTimeout(() => { if (shut()) return; if (!U.loading && (Date.now() - cache().at > 30000 || !cache().at)) loadStatus(); else prefetch(); }, 0); return paneHtml(); }
   let poll = 0;
   const arrived = () => loadStatus().then(() => { const before = U.had || [], now = connected(), fresh = now.find(p => !before.includes(p)); if (fresh) { U.wait = 0; clearInterval(poll); toast(`${NAMES[fresh]} is connected`); syncAll({quiet: false, provider: fresh}); } });

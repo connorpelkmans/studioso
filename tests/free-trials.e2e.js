@@ -234,7 +234,9 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       const page = await open({pro: true});
       await fakeCal(page, {id: "u1"});
       await twoWay(page);
-      ok(!/PRO/.test(await page.textContent('[data-cs-tab="two"]')) && await page.locator('#csPane [data-act="csy-trial"]').count() === 0 && !/Free Trial/.test(await page.textContent("#csPane")), "Pro / the free weeks: no badge, no free month, no trial note");
+      const noTrial = await page.locator('#csPane [data-act="csy-trial"]').count() === 0 && !/Free Trial/.test(await page.textContent("#csPane"));
+      await page.click('#csPane [data-cs-tab="choose"]'); await page.waitForTimeout(200);
+      ok(noTrial && !/PRO/.test(await page.textContent("#csPane .cs-choose")), "Pro / the free weeks: no badge in the chooser, no free month, no trial note");
       ok(await page.evaluate(() => window.__srv.rpc.length) === 0, "and the free month isn't asked about");
       await page.ctx.close();
     }

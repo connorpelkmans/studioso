@@ -670,7 +670,7 @@ function csOptsHtml(o, open, mode){
     <p class="mini cs-saved" id="csSaved" aria-live="polite">${esc(cs.saved)}</p>
   </div></details>`}`;
 }
-window.SBCALOPTS = {get: () => csOpts(), html: mode => csOptsHtml(csOpts(), false, mode)};
+window.SBCALOPTS = {get: () => csOpts(), html: mode => csOptsHtml(csOpts(), false, mode), back: () => csBack()};
 function csNote(title, body, warn){ return `<div class="cs-note${warn ? " warn" : ""}">${title ? `<b class="cs-note-t">${title}</b>` : ""}${body}</div>`; }
 function csFnStatus(){
   const r = cs.row, seen = r && r.last_fetched_at ? `Last checked by a calendar app: ${esc(csWhen(r.last_fetched_at))}.` : "No calendar app has checked it yet.";
