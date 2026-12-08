@@ -29,6 +29,7 @@ const PAPER = {format: "", questions: T.map((topic, i) => ({type: "single", stem
 const STUB = () => {
   const empty = () => { const b = new Proxy(function () {}, {get(_, m) { if (m === "then") return (ok) => Promise.resolve({data: [], error: null, count: 0}).then(ok); return () => b; }, apply() { return b; }}); return b; };
   const user = {id: "0b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a5b", email: "student@example.com", email_confirmed_at: "2026-10-01T00:00:00Z", created_at: new Date(Date.now() - 3 * 864e5).toISOString()};
+  if (window.__ANON) Object.assign(user, {email: "", email_confirmed_at: null, is_anonymous: true});
   window.supabase = {createClient: () => ({
     auth: {getSession: async () => ({data: {session: window.__GUEST ? null : {user, access_token: "t"}}}), onAuthStateChange: () => ({data: {subscription: {unsubscribe() {}}}}),
       signOut: async () => ({}), getUser: async () => ({data: {user: window.__GUEST ? null : user}}), refreshSession: async () => ({data: {session: {user, access_token: "t"}}})},
@@ -50,7 +51,7 @@ const STUB = () => {
   const W = {tier: "none", setup: false, skew: 0, meters: new Map(), ledgers: new Map(), sent: [], reply: () => PAPER};
   const ledger = () => { const k = "u:" + UID; if (!W.ledgers.has(k)) W.ledgers.set(k, new P.Starter(mem(), () => Date.now() + W.skew)); return W.ledgers.get(k); };
   const deps = {
-    user: async tok => tok === "t" ? {id: UID, confirmed: true, anonymous: false, created, email: true} : null,
+    user: async tok => tok === "t" ? {id: UID, confirmed: true, anonymous: !!W.anon, created, email: !W.anon} : null,
     plan: async () => W.tier,
     meter: id => { if (!W.meters.has(id)) W.meters.set(id, new P.Meter(mem())); return W.meters.get(id); },
     starter: k => { if (!W.ledgers.has(k)) W.ledgers.set(k, new P.Starter(mem(), () => Date.now() + W.skew)); return W.ledgers.get(k); },
@@ -61,10 +62,10 @@ const STUB = () => {
   const html = require("../scripts/csp").apply(require("../scripts/app-files").source().replace('const AI_PRO = "https://ai.studyboardapp.com";', `const AI_PRO = "${PRO}";`));
   ok(html.includes(`const AI_PRO = "${PRO}";`), "test copy of the app points at the test AI server");
   const browser = await chromium.launch({executablePath});
-  const device = async ({w = 1280, h = 900, guest = false, seed} = {}) => {
+  const device = async ({w = 1280, h = 900, guest = false, anon = false, seed} = {}) => {
     const ctx = await browser.newContext({viewport: {width: w, height: h}, deviceScaleFactor: 2, serviceWorkers: "block"});
     await ctx.addInitScript({content: `
-      window.__SB_ADULT = true; window.__SB_TEST = true; ${guest ? "window.__GUEST = true;" : ""}
+      window.__SB_ADULT = true; window.__SB_TEST = true; ${guest ? "window.__GUEST = true;" : ""}${anon ? "window.__ANON = true;" : ""}
       try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1");
         localStorage.setItem("coursework:v2", ${JSON.stringify(JSON.stringify(seed || SEED()))}); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:tour", "done"); localStorage.setItem("studyboard:uname:${UID}", "student");
         localStorage.setItem("studyboard:paywall-test", "1");
@@ -237,6 +238,25 @@ const STUB = () => {
     await G.page.waitForTimeout(1500);
     ok(await G.page.evaluate(() => !__SB_STARTER.on() && __SB_STARTER.card() === "" && __SB_STARTER.line("exam") === ""), "a guest: no Starter card or lines");
     await G.ctx.close();
+    // signed out, or a Supabase anonymous session: no free AI from Studyboard at all. Mock Exam, Photo to Note and Capture This
+    // Class make no request to the Studyboard AI server, and no Starter card, line, bonus note or offer shows
+    for (const who of ["guest", "anon"]) {
+      W.anon = who === "anon";
+      const D = await device(who === "guest" ? {guest: true} : {anon: true});
+      await D.page.waitForTimeout(2500);
+      const tries = [["mock-open", "ex1"], ["note-photo", ""], ["lec-photos", "", {course: "c1"}]];
+      for (const [a, id, x] of tries) {
+        await closeAll(D.page); await F.act(D.page, a, id, x); await D.page.waitForTimeout(700);
+        if (a === "mock-open" && await D.page.$("#mkGo")) { await D.page.click("#mkGo").catch(() => {}); await D.page.waitForTimeout(800); }
+      }
+      const ai = D.ctx.calls.filter(c => c.path !== "/v1/status" || who === "guest");
+      const anyStarter = await D.page.evaluate(() => __SB_STARTER.on() || !!__SB_STARTER.card() || !!__SB_STARTER.line("exam") || ["exam", "photo", "capture"].some(t => __SB_STARTER.cfg(t).provider === "studyboard" || __SB_STARTER.room(t)) || !!document.querySelector("#stCard, .st-line, #qod.st-week, #qod.st-out"));
+      ok(!ai.some(c => c.path === "/v1/ai") && (who === "guest" ? D.ctx.calls.length === 0 : true), `${who === "guest" ? "signed out" : "an anonymous session"}: Mock Exam, Photo to Note and Capture This Class made no request to the Studyboard AI server (${JSON.stringify(D.ctx.calls.map(c => c.path))})`);
+      ok(!anyStarter, `${who === "guest" ? "signed out" : "an anonymous session"}: no Starter AI route, card, line or offer`);
+      if (who === "anon") { const st = D.ctx.calls.filter(c => c.path === "/v1/status"); ok(st.length === 0, "an anonymous session doesn't even ask the AI server"); }
+      await D.ctx.close();
+    }
+    W.anon = false;
 
     // 10. Phone: the Mock Exam's line and the weekly popup
     W.ledgers.clear(); W.setup = false;

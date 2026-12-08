@@ -5277,7 +5277,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   // Add Photos: the board or the slides, read by Photo to Note, saved as the class
   async function addPhotos(cid, key, title){
     if (typeof photoNoteSheet !== "function") return;
-    if (!aiReady()) { aiSetupSheet(true, {feature: "Add Photos"}); return; }
+    if (!aiReady("capture")) { aiSetupSheet(true, {feature: "Add Photos"}); return; }
     if (!captureCan()) return;
     if (dlg.open) dlg.close();
     // the free class is taken when the photos are sent to be read (Photo to Note's own free count isn't used as well)
