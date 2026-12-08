@@ -3,6 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import Anthropic from "@anthropic-ai/sdk";
 import { FreeAllowance, FIRST_DECK_MODEL } from "./first-deck.js";
 import { Meter, Totals, Seen, Starter, handle, verifyUser, planOf, trialEndOf, ageOf, studentCapOf, setupOf, starterKeyOf, takeRunOf, starterCohort, WHISPER_MODEL, EMBED_MODEL, YT } from "./pro.js";
+import { AttestStore, attestRoute, attestDeps, withAttestCors } from "./attest.js";
 
 // One per student, named by their Supabase user id
 export class StudentMeter extends DurableObject {
@@ -57,6 +58,20 @@ export class DayTotals extends DurableObject {
   async alarm() { await this.ctx.storage.deleteAll(); }
 }
 
+// The app check (attest.js): one per student ("u:<id>": App Attest keys, one-time challenges) and one per UTC day ("log:<day>": counts only)
+export class AttestKeys extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); this.a = new AttestStore(ctx.storage); }
+  newChallenge(now) { return this.a.newChallenge(now); }
+  takeChallenge(c, now) { return this.a.takeChallenge(c, now); }
+  attempt(day, max) { return this.a.attempt(day, max); }
+  getKey(id) { return this.a.getKey(id); }
+  putKey(id, rec) { return this.a.putKey(id, rec); }
+  bump(id, counter) { return this.a.bump(id, counter); }
+  forget() { return this.a.forget(); }
+  count(kind, platform, reason) { return this.a.count(kind, platform, reason); }
+  read() { return this.a.read(); }
+}
+
 const b64 = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
 // AI Gateway, paid with Cloudflare's Unified Billing: Cloudflare's own provider keys, billed to this Cloudflare account's
 // credits. The request carries only the gateway token: with no x-api-key, the gateway uses Unified Billing.
@@ -65,11 +80,14 @@ const gatewayBase = env => env.AI_GATEWAY_BASE || `https://gateway.ai.cloudflare
 export default {
   async fetch(request, env, ctx) {
     try {
+      // The app check's own endpoints (/v1/attest/*, /v1/owner/attest); null for everything else
+      const att = await attestRoute(request, env, attestDeps(env, { user: token => verifyUser(token, env), defer: p => ctx.waitUntil(p.catch(() => {})) }));
+      if (att) return att;
       const on = env.CF_ACCOUNT_ID && env.AI_GATEWAY_ID && env.CF_AIG_TOKEN;
       // No retries inside the SDK: a retried request could be billed twice without being charged twice
       const client = on ? new Anthropic({ apiKey: "unified-billing", baseURL: `${gatewayBase(env)}/anthropic`, maxRetries: 0, timeout: 170000,
         defaultHeaders: { "cf-aig-authorization": `Bearer ${env.CF_AIG_TOKEN}`, "x-api-key": null, Authorization: null } }) : null;
-      return await handle(request, env, {
+      return withAttestCors(await handle(request, env, {
         user: token => verifyUser(token, env),
         plan: (token, uid) => planOf(token, uid, env),
         trialEnd: async token => trialEndOf(token),
@@ -105,7 +123,7 @@ export default {
           try { const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: f }); const j = await r.json(); return !!j.success && (!j.hostname || /(^|\.)studyboardapp\.com$/.test(j.hostname) || j.hostname === "localhost"); } catch (e) { return false; }
         } : null,
         defer: p => ctx.waitUntil(p.catch(() => {}))
-      });
+      }));
     } catch (e) {
       return new Response(JSON.stringify({ error: "server" }), { status: 500, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
     }

@@ -1036,6 +1036,15 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
         eq([q.j.on, q.j.error], [false, "not_pro"], "Pro lapsed after the window: no Starter AI again");
         R.tier = "trial"; clock = c0 + 5 * DAY; const t2 = await J(await call(SH(62, {tier: "trial"}), null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("m2")}));
         eq(t2.j.tier, "starter", "the free weeks (trial) to free: Starter AI throughout, one budget"); }
+      // the app check (attest.js), ATTEST_MODE "enforce-starter": a Starter job from "the iPhone app" without a valid app session is
+      // refused before anything is held or run; the website (which can't be checked) and paid Pro go on as before
+      { const AE = {...SE, ATTEST_MODE: "enforce-starter", ATTEST_SECRET: "x".repeat(40), ATTEST_IOS_APP_ID: "ABCDE12345.com.studyboardapp.studyboard"};
+        const R = SH(61), n0 = R.calls.length; clock = c0 + 4 * DAY;
+        const r = await J(await call(R, sj(), {env: AE, headers: Object.assign({"X-Studyboard-Tool": "exam", "X-Studyboard-Platform": "iphone"}, DEV("a1"))}));
+        eq([r.s, r.j.error, r.j.reason, R.calls.length - n0], [403, "attest", "missing", 0], "Starter AI from the iPhone app with no app session: refused ('attest'), no model call");
+        eq((await R.ledger().status(P.starterLimits(sc, c0))).totalUsed, 0, "and nothing held");
+        clock += 61000; eq((await call(R, sj(), {env: AE, headers: Object.assign({"X-Studyboard-Tool": "exam", "X-Studyboard-Platform": "web-mac"}, DEV("a1"))})).status, 200, "the website goes on (a browser can't be checked; Turnstile and the limits hold it)");
+        const PD = SH(60, {tier: "paid"}); eq((await call(PD, job(), {env: AE, headers: {"X-Studyboard-Platform": "iphone"}})).status, 200, "paid Pro isn't asked under enforce-starter"); }
       clock = c0 + 5 * DAY;
     }
     // the owner's figures: counts only, small groups hidden

@@ -5,6 +5,7 @@
 // what only the server does: who is signed in, who has paid Pro, and the Cloudflare-only jobs (Whisper, embeddings, YouTube).
 import "../../../src/js/01-ai-policy.js";
 import { firstDeck, neuronsOf } from "./first-deck.js";
+import { attestCheck } from "./attest.js";
 const P = globalThis.SBPOLICY;
 export const { MODEL, PRICE, LONG_PROMPT, LONG_MULT, MAX_INPUT_TOKENS, FRAME_TOKENS, MAX_SCHEMA_CHARS, MAX_BLOCKS, WEB, IMAGE_TOKENS, PDF_PAGE_TOKENS,
   TASKS, DEFAULT_TASK, HARD, taskOf, limits, micro, monthOf, dayOf, nextMonth, weekOf, nextWeek, costOf, worstCost, webWorst, textBytes, Meter, Totals,
@@ -66,7 +67,7 @@ export function config(env) {
 }
 
 // Who is signed in, and whether they pay for Pro
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Studyboard-Request, X-Studyboard-Device, X-Studyboard-Human, X-Studyboard-Platform, X-Studyboard-Tool, X-Studyboard-Item, X-Studyboard-Item-Due, X-Studyboard-Term-Start", "Access-Control-Max-Age": "86400" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Studyboard-Request, X-Studyboard-Attest, X-Studyboard-Device, X-Studyboard-Human, X-Studyboard-Platform, X-Studyboard-Tool, X-Studyboard-Item, X-Studyboard-Item-Due, X-Studyboard-Term-Start", "Access-Control-Max-Age": "86400" };
 export const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const seen = new Map();
 // A Supabase access token is a signed JWT: header.payload.signature, base64url, header starting {" (eyJ), and an HS256/ES256/RS256
@@ -721,6 +722,10 @@ export async function handle(request, env, deps) {
     const ytUsed = await meter.used("youtube"); return json({ on: true, tier, transcribe: cfg.whisper && !!deps.whisper, youtube: cfg.youtube && !!deps.gemini && cfg.ytMonthly > 0, youtubeLeft: Math.max(0, cfg.ytMonthly - ytUsed), youtubeMonthly: cfg.ytMonthly, ...(await meter.status(lim)) });
   }
   if (request.method !== "POST") return json({ error: "method" }, 405);
+  // The app check (attest.js): under ATTEST_MODE "enforce-starter", a free tier's job (Starter AI, the free weeks) from something
+  // that says it's the iPhone or Android app needs a valid app session; "enforce-all" asks it of paid Pro too. Before anything is held.
+  const att = await attestCheck(request, env, { ...deps, uid: user.id, tier });
+  if (!att.ok) return json({ on: true, error: "attest", reason: att.reason }, 403);
   if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY_BYTES) return json({ error: "too_long" }, 413);
   // Transcription, YouTube and search by meaning stay Pro (transcription and search run on Workers AI's free daily allowance)
   if (free && url.pathname !== "/v1/ai") return json({ on: false, error: "not_pro" }, 403);

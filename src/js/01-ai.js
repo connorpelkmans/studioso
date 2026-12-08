@@ -1051,7 +1051,8 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
     const tok = await aiSessionToken();
     if (!tok) throw aiErr("nokey", "Sign in again to use Studyboard AI Pro.");
     const send = async human => {
-      try { res = await fetchT(`${AI_PRO}/v1/ai`, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, aiProHeaders(tok), starter ? Object.assign(aiStarterHeaders(starter), rq ? {"X-Studyboard-Request": rq} : {}) : {}, human ? {"X-Studyboard-Human": human} : {}), body: JSON.stringify(job)}, Math.min(ms, 180000), signal); }
+      const att = window.SBATTEST ? await SBATTEST.header().catch(() => ({})) : {};
+      try { res = await fetchT(`${AI_PRO}/v1/ai`, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, aiProHeaders(tok), att, starter ? Object.assign(aiStarterHeaders(starter), rq ? {"X-Studyboard-Request": rq} : {}) : {}, human ? {"X-Studyboard-Human": human} : {}), body: JSON.stringify(job)}, Math.min(ms, 180000), signal); }
       catch(e) {
         if (signal && signal.aborted) throw aiErr("cancelled", "Canceled.");
         if (e && e.name === "AbortError") throw aiErr("slow", "The AI took too long to answer. Try again.");
@@ -1060,6 +1061,12 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
       j = await res.json().catch(() => ({}));
     };
     await send("");
+    // The app check (01-attest.js): a session the server didn't take is renewed once; refused again, the student is told why
+    if (res.status === 403 && j.error === "attest" && window.SBATTEST) {
+      await SBATTEST.renew().catch(() => {});
+      await send("");
+      if (res.status === 403 && j.error === "attest") throw aiErr("attest", SBATTEST.note(j.reason));
+    }
     // The free weeks: once a day the AI server asks for proof of a real person (Cloudflare Turnstile, invisible); then it's sent again
     if (res.status === 403 && j.error === "human") {
       const h = await aiHumanToken(signal);

@@ -276,6 +276,16 @@ be worse than none).
 Test on a device with a development build: turn the setting on, pick two apps, start a 1-minute session, open a picked app (a shield
 appears), let it end with Studyboard closed (the app opens normally again), and Stop mid-session.
 
+### 3g. App check for Studyboard AI: App Attest (UNTESTED on a device)
+
+`native/StudyboardAttest.swift` (the Capacitor plugin `StudyboardAttest`, App target) proves to Studyboard's AI server that requests
+come from this app on a real iPhone or iPad, so modified apps and scripts can't use the free AI (`cloudflare/ai-pro/README.md`,
+"App check"). `npm run ios:stage` adds it to the App target and connects it; `MainViewController` registers it too.
+1. developer.apple.com > Identifiers > the App ID > tick **App Attest**, Save.
+2. Xcode > App target > Signing & Capabilities > **+ Capability > App Attest**; set `com.apple.developer.devicecheck.appattest-environment` to `production` (`App.entitlements.template.plist`).
+3. Test: run on a real device (the Simulator has no App Attest: the app simply sends no header). With the Worker's `ATTEST_MODE` = `log` and `ATTEST_IOS_ENV` = `development`, use the AI once, then `/v1/owner/attest` should show `session.ios.issued`.
+Nothing is shown to students unless the server is set to enforce, and then only for the free AI.
+
 ## 4. Build, test and submit
 
 ```bash

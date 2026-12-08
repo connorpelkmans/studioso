@@ -255,6 +255,94 @@ Students with no key and no Studyboard AI use the AI on their own device. Their 
 
 The one thing it can't see is Workers AI you run outside this Worker (for example, trying models in the Cloudflare dashboard): that draws on the same free allowance. Studyboard doesn't do that anywhere else; if you ever do, lower `FIRST_DECK_NEURONS` to match. On the Workers Free plan, Workers AI past the free allowance is refused rather than billed anyway.
 
+## App check: only the real app spends the free AI (App Attest, Play Integrity)
+
+The free AI (the free weeks' taste, and the Starter AI) costs you money per job, so a modified app or a script shouldn't be able to
+use it. In the App Store and Google Play apps, the Worker can confirm that a request comes from the genuine, unmodified app on a real
+device: **Apple App Attest** on the iPhone and iPad, **Google Play Integrity** on Android. Code: `src/attest.js` (Worker),
+`src/js/01-attest.js` (the app, `window.SBATTEST`), `ios-wrapper/native/StudyboardAttest.swift`,
+`android-wrapper/app/src/main/java/com/studyboardapp/studyboard/attest/StudyboardAttestPlugin.kt`.
+
+How it works: the app asks for a one-time challenge (`POST /v1/attest/challenge`, 5 minutes), has Apple or Google vouch for it, and
+sends that to `POST /v1/attest/session`. The Worker checks it (Apple: the certificate chain up to Apple's App Attest root CA, the
+challenge, your Team ID + bundle id, the key and its counter; Google: package name, signing certificate, `PLAY_RECOGNIZED`,
+`MEETS_DEVICE_INTEGRITY`, the challenge, a fresh timestamp) and answers with a signed session for an hour, which the app sends as
+`X-Studyboard-Attest` with each AI job. Apple and Google are asked at most about once an hour per student (at most 40 times a day).
+
+**The honest gap: the website and the desktop app can't be checked.** There's no App Attest for a browser. For them the protections
+stay what they are: Cloudflare Turnstile once a day, the per-device meter, the free weeks' lifetime total and the shared monthly
+ceiling. A script can always say it's a browser and get exactly that, never more. If the numbers ever show abuse through the website,
+the Starter AI could be made app-only later (a one-line policy change).
+
+### The setting: `ATTEST_MODE` (off unless set)
+
+| Value | What happens |
+|---|---|
+| `""` / `off` | Nothing is checked. The default. |
+| `log` | Every check is made and counted, nothing is refused. Start here. |
+| `enforce-starter` | A free job (Starter AI, free weeks) from the iPhone or Android app needs a valid session. The website is unaffected. **Paid Pro is never refused.** |
+| `enforce-all` | The same for paid Pro too. Only if you ever need it. |
+
+Under the enforce modes a request that says it's from the app (`X-Studyboard-Platform` iphone/ipad/android) without a valid session,
+or with a forged, expired or other account's session, is refused for free jobs (403 `{"error":"attest","reason":...}`); the app then
+gets a new session and sends the job once more, and if that fails shows a clear note (offline, a rooted phone, an unsupported device,
+Apple or Google not answering). If `ATTEST_SECRET` isn't set, or a platform isn't set up (no `ATTEST_IOS_APP_ID`; no package or `GOOGLE_SERVICE_ACCOUNT`), the check never refuses that platform (reason `unconfigured`), so a missing setting can't lock students out.
+
+What students see, case by case (all covered by `tests/ai-attest.test.js` and `tests/ai-attest-app.test.js`):
+
+| Case | Paid Pro | Free AI under `enforce-starter` |
+|---|---|---|
+| First launch offline | works as before | "needs the internet": checked again as soon as the phone is online |
+| App reinstalled, or restored to a new iPhone (the key is gone) | works | the app makes and registers a new key by itself |
+| Two checks at once (counters out of order) | works | the retry passes; a key whose counter keeps failing is replaced |
+| Google over quota or down, Apple's server down | works | refused with "try again in a few minutes"; students with a session from the last hour carry on. `log` is unaffected |
+| Session runs out during use | works | the app renews 5 minutes before; a refused job is renewed and sent once more |
+| Phone clock wrong | works | sessions are timed by the server and by the phone's own clock from when they came, so the wrong date doesn't matter |
+| Rooted phone, emulator, Simulator, re-signed app | works | refused, with a note that Pro still works |
+| App update | works | the app id doesn't change; on Android list both certificates in `ATTEST_ANDROID_CERT_SHA256` during a signing key change |
+| Sign out, another account | works | sessions are bound to the account; each account has its own key |
+| Website | works | unaffected (Turnstile and limits) |
+
+### Set up, in this order
+
+**Apple (iPhone and iPad)**
+1. Your Team ID: developer.apple.com > Account > Membership details (10 characters, e.g. `ABCDE12345`). The bundle id is `com.studyboardapp.studyboard`.
+2. Certificates, Identifiers & Profiles > Identifiers > the app's App ID > tick **App Attest** > Save. Regenerate the provisioning profiles (Xcode's automatic signing does this).
+3. Xcode > App target > Signing & Capabilities > **+ Capability > App Attest** (adds `com.apple.developer.devicecheck.appattest-environment`; set it to `production`, as in `ios-wrapper/App.entitlements.template.plist`).
+4. `npm run ios:stage` puts `native/StudyboardAttest.swift` into the App target and connects the plugin. Build, then archive a new version.
+
+**Google (Android)**
+1. Google Cloud console: create a project (or use the one Play Console links), and note its **project number** (Dashboard).
+2. APIs & Services > Library > **Google Play Integrity API** > Enable.
+3. Play Console > Test and release > App integrity > Play Integrity API: **Link** that Cloud project. On the same page, App signing: copy the **App signing key certificate SHA-256**.
+4. Cloud console > IAM > Service accounts > Create (e.g. `studyboard-integrity`, no roles needed) > Keys > Add key > JSON. Keep the file safe and delete it after step 6.
+5. `npm run android:build` adds the plugin and `com.google.android.play:integrity`; release a new version.
+
+**The Worker** (in `cloudflare/ai-pro`)
+6. Secrets:
+   ```
+   npx wrangler secret put ATTEST_SECRET            # 32+ random characters (e.g. openssl rand -base64 36); signs the sessions
+   npx wrangler secret put GOOGLE_SERVICE_ACCOUNT   # paste the whole JSON key file from step 4
+   ```
+7. In `wrangler.jsonc` vars: `ATTEST_IOS_APP_ID` = `<Team ID>.com.studyboardapp.studyboard`, `ATTEST_ANDROID_CERT_SHA256` = the SHA-256 from step 3 (hex with colons is fine; comma-separate two during a key change), `ATTEST_GCP_PROJECT_NUMBER` = the number from step 1. `ATTEST_ANDROID_PACKAGE` is already `com.studyboardapp.studyboard`. Optional: `ATTEST_SESSION_MINUTES` (60; at most 240), `ATTEST_IOS_ENV` = `development` while testing Xcode builds (it also accepts their development keys).
+8. `ATTEST_MODE` = `"log"`, then `npx wrangler deploy` (the first deploy with this adds the `AttestKeys` Durable Object, migration `v2-attest`).
+
+### Rollout
+
+1. **`log` first**, with the new app versions out for a week or two. Nothing is refused.
+2. **Check the numbers:** `curl -H "Authorization: Bearer <OWNER_TOKEN>" "https://ai.studyboardapp.com/v1/owner/attest?days=14"`. It has counts only, by day, platform (`ios`, `android`, `web`, `desktop`, `unknown`) and reason; no account or device ids.
+   - `check.ios.valid` / `check.android.valid` should be most of the apps' jobs. `missing` from the apps is mostly older app versions (and students offline); it should fall as people update.
+   - `session.*`: `issued`, and why checks failed: `device_integrity` (rooted phones, emulators), `app_not_recognized` / `wrong_cert` (modified or sideloaded apps), `wrong_app` (check `ATTEST_IOS_APP_ID` / the package), `google_unavailable`, `unconfigured` (a setting missing).
+   - If `wrong_app`, `wrong_cert` or `bad_chain` are large for real students, a setting is wrong: fix it before enforcing.
+3. **`enforce-starter`** once nearly all app jobs are `valid`. `blocked` then counts what was refused.
+4. To undo at once: `ATTEST_MODE` = `"log"` (or `""`) and deploy. No app release needed.
+
+Wiring (for whoever finishes the Starter AI in `src/pro.js`): `index.js` already routes the endpoints and adds the header to the CORS
+preflight. `pro.js` calls `attestCheck(request, env, { ...deps, uid: user.id, tier })` before any free job is reserved and answers
+`403 {error: "attest", reason}` when `ok` is false (snippet at the top of `src/attest.js`). The app's `aiCall` adds
+`await SBATTEST.header()` to the Studyboard AI request headers and, on `403 attest`, sends once more with `await SBATTEST.renew()`,
+then shows `SBATTEST.note(reason)`.
+
 ## Endpoints
 
 All but `/v1/first-deck` need the student's Supabase access token as `Authorization: Bearer …`.
@@ -267,7 +355,10 @@ All but `/v1/first-deck` need the student's Supabase access token as `Authorizat
 | `POST /v1/transcribe` | raw audio (up to 20 MB), `Content-Type: audio/*` → `{text}` |
 | `POST /v1/youtube` | `{url}` → `{title, transcript, onScreen}` |
 | `POST /v1/first-deck` | No sign-in. `{text, course, count, device}` → `{cards, deckTitle}`; `409` `used`, `429` `full` or `busy`, `403` another site |
-| `DELETE /v1/me` | Delete My Account |
+| `DELETE /v1/me` | Delete My Account (also forgets the app check's keys) |
+| `POST /v1/attest/challenge` | App check: `{challenge, expiresIn, projectNumber?}` (see "App check") |
+| `POST /v1/attest/session` | App check: `{platform, challenge, keyId + attestation or assertion, or token}` → `{session, expiresAt, expiresIn}`; `403 {error: "attest", reason}` |
+| `GET /v1/owner/attest?days=30` | The app check's counts (needs `OWNER_TOKEN`) |
 | `GET /v1/owner/usage?days=30` | Your usage summary (needs `OWNER_TOKEN`, not a student's sign-in); `?user=<id>` for one student |
 
 Errors: `402` `used_up` or `today`; `429` `rate`; `413` `too_long`; `403` `not_pro` or `unconfirmed`; `422` `refused` or `video`; `503` `busy` or `off`.
@@ -275,5 +366,7 @@ Errors: `402` `used_up` or `today`; `429` `rate`; `413` `too_long`; `403` `not_p
 ## Tests
 
 - `node tests/ai-pro.test.js`: every limit, and the ways around them we could think of.
+- `node tests/ai-attest.test.js`: the app check, with a test CA and keys in Apple's shapes and Google's answers mocked: valid, wrong app id, replayed challenge, counter not increasing, expired and forged sessions, a forged platform header, every `ATTEST_MODE`.
+- `node tests/ai-attest-app.test.js`: `SBATTEST` on the website (no header) and with a mocked plugin: first launch offline, lost keys, account switch, a wrong clock, Google down.
 - `node tests/ai-first-deck.test.js`: the free first deck never goes past the cap (with Pro jobs running, and a rush of decks at once), once per device, a few per network.
 - `node tests/ai-pro.e2e.js`: the app against the Worker's logic, and Studyboard AI Mode on a Claude key.

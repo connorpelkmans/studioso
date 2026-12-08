@@ -5,6 +5,7 @@
 //   StudyboardAskAI.swift: Ask Studyboard, the Siri question App Intent (AskStudyboardIntent) and its answers
 //   StudyboardAskSearch.swift: what Ask Studyboard searches (the saved library, its keyword index and meaning vectors);
 //     StudyboardPlugins.swift and SBSiriData.swift use it, so the app doesn't build without it
+//   StudyboardAttest.swift: Apple App Attest, the app check for Studyboard AI (cloudflare/ai-pro/src/attest.js)
 //
 // The file is copied into ios/App/App (as Xcode's "Copy items" would) and added to the App target's sources; ios:stage keeps that
 // copy up to date. A file already in the project some other way (added by hand, referenced in place) is left where it is and only
@@ -12,7 +13,7 @@
 "use strict";
 const fs = require("fs"), path = require("path");
 
-const FILES = ["StudyboardOnDeviceAI.swift", "StudyboardAskAI.swift", "StudyboardAskSearch.swift"];
+const FILES = ["StudyboardOnDeviceAI.swift", "StudyboardAskAI.swift", "StudyboardAskSearch.swift", "StudyboardAttest.swift"];
 const unq = s => String(s || "").replace(/^"|"$/g, "");
 
 function setupAppFiles(wrap, log){
