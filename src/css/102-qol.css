@@ -323,3 +323,6 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
 .drop > p > strong{display:block;text-wrap:balance;margin-bottom:4px}
 .drop > p .mini{display:block;text-wrap:pretty}
 .drop > p > br{display:none}
+/* Calendar Sync: the four ways share the full width instead of stopping two thirds across */
+.cs-sheet .cs-tabs.segb{justify-self:stretch;align-self:stretch;width:100%}
+.cs-sheet .cs-tabs.segb > button{flex:1 1 0;min-width:0}
