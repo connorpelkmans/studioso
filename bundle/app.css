@@ -125,6 +125,10 @@ li.is-done .task-title{text-decoration:line-through;color:var(--muted);font-weig
 @media (prefers-reduced-motion:reduce){.fab-menu .fm-list button{transition:none}.fab-menu .fm-list button:hover{transform:none}}
 .empty .btn{margin-top:12px}
 .link-btn{border:0;background:none;color:var(--accent);font-weight:600;padding:4px 0}
+.link-btn.danger{color:var(--late)}
+/* Edit Deck: Delete Deck is a link at the end of the sheet, so the footer is only Cancel and Save */
+.dk-del{margin:4px 0 0;text-align:start}
+.dk-del .link-btn{min-height:36px}
 
 /* Board */
 body.wide .wrap{max-width:1180px}
@@ -1666,6 +1670,18 @@ html .btn.primary:has(.ai-ic):disabled{opacity:.55}
 .ai-tier-bar i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
 .ai-tier-where{color:var(--muted)}
 .ai-tiers-foot{margin:0;color:var(--muted)}
+/* Turn On AI (01-ai.js aiTurnOnSheet): one recommended way, then the other ways as plain rows */
+.ai-on-rec{display:grid;gap:6px;padding:14px;border-radius:14px;border:1.5px solid color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.ai-on-eyebrow{font:800 .66rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.ai-on-t{font:700 1.08rem var(--display)}
+.ai-on-s{margin:0;font-size:.92rem;line-height:1.45;color:var(--ink)}
+.ai-on-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}
+.ai-on-or{margin:4px 0 -4px;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ai-on-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ai-on-list li{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.ai-on-txt{flex:1;min-width:0;display:grid;gap:2px}
+.ai-on-list .btn{flex:none}
+@media (max-width:480px){.ai-on-list li{flex-wrap:wrap}.ai-on-list .btn{margin-inline-start:auto}}
 .ai-disclaimer{background:color-mix(in srgb,var(--warn) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warn) 35%,var(--line));border-radius:10px;padding:8px 10px}
 /* Studyboard AI usage, in the AI menu: percentages only. Month bar blue into purple, Today and the icon in the AI purple */
 .sbai-use{--sb-warn:#C77700;--sb-out:#C2410C;display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
@@ -1919,6 +1935,9 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 .pp-chip::before{display:none}
 .pp-ex-main .pp-chip{justify-self:start;margin-top:4px}
 .pp-sec{margin:6px 0 -4px}
+/* the Prep Plan's own Print button sits at the end of the Your Sessions heading (99-pro.js printBtn) */
+.pp-sec-print{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.pp-sec-print .pr-btn{font-family:var(--body);text-transform:none;letter-spacing:0}
 /* sessions: a date column, then the day's sessions */
 #ppBody .pp-agenda{gap:12px}
 #ppBody .pp-day{background:none;border:0;padding:0;box-shadow:none;display:grid;grid-template-columns:48px 1fr;column-gap:12px}
@@ -2630,6 +2649,11 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .av-chip:hover,.av-chip:focus-visible{border-color:var(--accent)}
 .pr-slot{grid-area:slot;font-size:.84rem;color:var(--muted);padding:0 0 4px;min-width:0;overflow-wrap:anywhere}
 .pr-slot b,.nu-slot b{color:var(--ink);font-weight:600}
+/* Tight on Time (99-smart-remind.js): the row's own warning, with Plan Time and Start Focus */
+.pr-tight{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 0 6px;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--soft) 70%,transparent);font-size:.84rem;min-width:0}
+.pr-tight-t{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.pr-tight-a{display:inline-flex;gap:6px;flex-wrap:wrap}
+.next-up .pr-tight{margin:8px 0 0}
 .av-form .two{align-items:start;row-gap:14px}
 .av-form label.f{align-content:start}
 .av-form label.f input:not([type=checkbox]):not([type=radio]),.av-form label.f select{box-sizing:border-box;height:44px}
@@ -2683,16 +2707,14 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .qod-streak{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:.86rem;color:var(--ink)}
 .qod-foot{display:flex;justify-content:center;gap:8px;margin-top:16px;flex-wrap:wrap}
 .streak-chip{margin-left:10px;border:0;background:color-mix(in srgb,var(--tomato) 14%,var(--surface));color:var(--ink);font:700 .8rem/1 var(--display);padding:5px 9px;border-radius:999px;vertical-align:middle;cursor:pointer}
-/* Introducing Studyboard AI */
+/* One-time announcement card (the Discord invite, 99-discord-invite.js) */
 .aii .qod{text-align:start}.aii .qod-eyebrow,.aii h2{text-align:center}
 .aii-badge{width:56px;height:56px;margin:0 auto 12px;border-radius:18px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 55%,#8a5cf6))}
 .aii-sub{margin:0 0 14px;text-align:center;font:600 1.02rem/1.35 var(--display)}
-.aii-vs{margin:0 0 8px;color:var(--muted);font-size:.86rem;font-weight:600}
 .aii-list{list-style:none;margin:0;padding:0;display:grid;gap:9px;font-size:.93rem;line-height:1.35}
 .aii-list li{display:flex;gap:10px;align-items:flex-start}
 .aii-tick{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent)}
 .aii-tick svg{width:14px;height:14px}
-.aii .btn.aii-pro{background:linear-gradient(135deg,#FFB443,#FF5C8A) border-box;border-color:transparent;color:#fff}
 .aii-fine{margin:12px 0 0;text-align:center;font-size:.66rem;color:var(--muted);opacity:.85}
 @media (prefers-reduced-motion:reduce){.qod-wrap,.qod{transition:none}}
 /* Heads Up (automatic AI) */
@@ -3042,6 +3064,10 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .te-bar.pro .te-bar-t i{background:linear-gradient(90deg,var(--pro-a),var(--pro-b))}
 .te-used{font:800 .58rem var(--display);font-style:normal;letter-spacing:.05em;text-transform:uppercase;color:#fff;padding:2px 6px;border-radius:99px;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
 .te-bars-cap{grid-column:1/-1;margin:2px 0 0;font-size:.72rem;color:var(--muted)}
+/* The free weeks' ending: the two kinds of AI in plain words (no figures) */
+.te-bars:has(.te-bar-plain){grid-template-columns:1fr;gap:10px}
+.te-bar-plain{display:grid;gap:2px}
+.te-bar-w{font-size:.82rem;font-weight:400;color:var(--muted)}
 .te-perks{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;text-align:start}
 .te-perks li{display:flex;align-items:center;gap:8px;font-size:.86rem;font-weight:600;line-height:1.25}
 .te-perks svg{flex:none;width:28px;height:28px;padding:6px;border-radius:9px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
@@ -3760,6 +3786,18 @@ canvas.ob-fx{position:fixed;inset:0;z-index:5}
 
 .cl-full-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px}
 .cl-full-btn svg{width:20px;height:20px;flex:none}
+/* "Where's your calendar?" */
+.cs-q{margin:0;font-size:1.1rem}
+.cs-h{margin:6px 0 0;font-size:1rem}
+.cs-choose{display:grid;gap:8px}
+.cs-pick{display:grid;gap:2px;text-align:left;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);cursor:pointer;font:inherit;min-width:0}
+.cs-pick:hover,.cs-pick:focus-visible{border-color:var(--accent)}
+.cs-pick-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cs-pick-t b{font-size:1rem}
+.cs-on{font-size:.75rem;font-weight:600;padding:1px 7px;border-radius:8px;background:var(--soft);color:var(--ink)}
+.cs-backlink{justify-self:start}
+.cs-filelink{text-align:left}
+.csy-benefit{margin:0}
 /* ===== module: 60-reminders.css ===== */
 /* Reminders and Notifications */
 .rm-sheet fieldset{gap:8px}
@@ -3809,6 +3847,7 @@ canvas.ob-fx{position:fixed;inset:0;z-index:5}
 /* Course registration */
 .rm-row input.rm-date{width:auto;flex:0 0 auto;min-width:150px;min-height:40px;padding:6px 8px;font-size:.9rem}
 .rm-sheet .rm-regnote{margin:6px 0 4px}
+.rm-up .rm-kind{display:inline-block;margin:0 0 2px;padding:0 6px;border-radius:6px;background:var(--soft);color:var(--ink);font-size:.72rem;font-weight:600}
 /* ===== module: 70-widgets.css ===== */
 /* 1.11 Widgets and Desktop */
 body.sb-wv header.top,body.sb-wv nav.tabs,body.sb-wv #fab,body.sb-wv #toolbar,body.sb-wv .nav-foot{display:none!important}
@@ -8086,6 +8125,30 @@ html body .deck.deck-fc{filter:drop-shadow(0 1px 2px rgb(0 0 0/.05)) drop-shadow
 .ap-offday .ap-due{flex:1 1 100%;display:grid;gap:2px;min-width:0}
 .ap-offday .ap-due ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:2px 14px}
 .ap-offday .ap-due li{min-width:0;overflow-wrap:anywhere}
+/* What Changed: one card per exam or assignment */
+.ap-card{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 12px;margin:0 0 10px;display:grid;gap:6px;min-width:0}
+.ap-card.undone{opacity:.75}
+.ap-card h3{margin:0;font-size:1rem;min-width:0;overflow-wrap:anywhere}
+.ap-card-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ap-sum{margin:0}
+.ap-short{margin:0;color:var(--late,var(--ink))}
+.ap-row{display:flex;gap:8px;flex-wrap:wrap}
+.ap-days{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.ap-days li{display:grid;grid-template-columns:4.5rem minmax(0,1fr) auto;align-items:center;gap:8px;font-size:.85rem}
+.ap-dn{color:var(--muted)}
+.ap-bars{display:grid;gap:2px;min-width:0}
+.ap-bars i{display:block;height:5px;border-radius:3px;min-width:2px}
+.ap-bars i.b{background:var(--line)}
+.ap-bars i.a{background:var(--accent)}
+.ap-ba{white-space:nowrap;color:var(--muted)}
+.ap-ba b{color:var(--ink);font-weight:600}
+.ap-more summary{cursor:pointer;color:var(--muted);font-size:.85rem;padding:2px 0}
+.ap-more .ap-list{margin:6px 0 0}
+.ap-ask .btn.small{white-space:nowrap}
+.ap-pain .pro-badge{margin-left:-2px}
+.ap-pain{position:relative;padding-right:44px}
+.ap-pain .ap-x{position:absolute;top:7px;right:6px}
+.ap-askme{display:flex;margin-top:6px;font-weight:400}
 /* ===== module: 100-phone.css ===== */
 /* Phone and tablet bar (the desktop side menu is untouched) */
 @media (max-width:979px){
