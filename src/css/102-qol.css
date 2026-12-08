@@ -326,3 +326,5 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
 /* Calendar Sync: the four ways share the full width instead of stopping two thirds across */
 .cs-sheet .cs-tabs.segb{justify-self:stretch;align-self:stretch;width:100%}
 .cs-sheet .cs-tabs.segb > button{flex:1 1 0;min-width:0}
+/* a course page row with nothing to say on the right still keeps its arrow at the right edge */
+.c2-promo > summary:not(:has(> .mini))::after{margin-left:auto}
