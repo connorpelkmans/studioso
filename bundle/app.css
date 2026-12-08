@@ -3511,6 +3511,9 @@ body.desk dialog.sx-dlg{max-height:calc(100vh - var(--tb, 0px) - 60px);max-heigh
 @media (max-width:600px){.sx-meta .sx-kbd{display:none}}
 
 
+/* Explain beside a selection in a saved class (transcript or summary) */
+.lec-sheet{position:relative}
+.sx-xpop{position:absolute;z-index:5;box-shadow:var(--shadow, 0 4px 14px rgba(0,0,0,.18))}
 /* ===== module: 40-onboarding.css ===== */
 /* First-run welcome tour */
 dialog:has(.sheet.ob){width:min(640px,calc(100% - 24px))}
