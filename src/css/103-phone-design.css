@@ -786,3 +786,8 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 /* Group Shared tab: an empty Whiteboards, Concept Maps or Presentations section said the same thing twice, once as the intro
    and again as the empty line under it. While empty, only the empty line (which says what to do) shows */
 :is(.grp-wbs,.grp-cms,.prg-gsec):has(> :is(.grp-wbs-body,.grp-cms-body,.prg-gbody) > .empty:only-child) > p.mini{display:none}
+/* Group meetings on phones: "Add to My Calendar" was meant to span two of the three RSVP columns, but a more specific
+   rule held it to one, so its label ran out under the ⋯ button beside it. It spans two again */
+@media (max-width:639px){
+  .grp-item-btns:has([data-act="grp-rsvp"]) > [data-act="grp-cal-add"]:not(.x-btn){grid-column:span 2}
+}
