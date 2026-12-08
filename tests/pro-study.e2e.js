@@ -187,6 +187,12 @@ function SEED(){
     }, word);
     await selectText("Mitochondria produce most"); await page.waitForTimeout(200);
     ok(await page.locator(".pdr-pop").count() === 1, "selecting text shows the highlight bar");
+    // Explain: Ask opens over the reader on the selected words
+    await page.click('.pdr-pop [data-act="pdr-sel-explain"]'); await page.waitForSelector("#sxDlg[open].is-ask");
+    ok((await page.inputValue("#sxQ")) === "Explain this: Mitochondria produce most" && await page.evaluate(() => !!document.querySelector("#dlg[open] .pdr-page")), "the selection bar has Explain, which asks Ask about it over the reader");
+    await page.keyboard.press("Escape"); await page.waitForTimeout(250);
+    ok(await page.evaluate(() => !document.querySelector("#sxDlg").open && !!document.querySelector("#dlg[open] .pdr-page")), "closing Ask goes back to the reader");
+    await selectText("Mitochondria produce most"); await page.waitForTimeout(200);
     await page.click('.pdr-pop [data-act="pdr-hl-add"][data-id="green"]'); await page.waitForTimeout(250);
     let hl = await page.evaluate(() => state.files.f1.hl || []);
     ok(hl.length === 1 && hl[0].t === "Mitochondria produce most" && hl[0].c === "green" && hl[0].p === 1 && hl[0].a === "a-read4", "a highlight is kept on the file: " + JSON.stringify(hl[0] && {t: hl[0].t, c: hl[0].c}));
@@ -344,6 +350,14 @@ function SEED(){
     await openLecture(page);
     ok(await page.locator(".lec-sumv").count() === 1 && await page.locator(".lec-fopt").count() === 1, "a class shows its summary right there, and its transcript one tap away");
     ok(/Key Terms/.test(await page.locator(".lec-sumv .lec-docv").textContent()) && await page.locator(".lec-sumv .lec-docv li").count() >= 3, "the summary");
+    // Explain: select words in the summary and an Explain chip appears; it opens Ask over the class on those words
+    await page.evaluate(() => { const li = document.querySelector(".lec-sumv .lec-docv li"), r = document.createRange(); r.selectNodeContents(li); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); });
+    await page.waitForSelector(".lec-sheet .sx-xpop", {timeout: 3000});
+    const liTxt = (await page.locator(".lec-sumv .lec-docv li >> nth=0").textContent()).replace(/\s+/g, " ").trim();
+    await page.click(".lec-sheet .sx-xpop"); await page.waitForSelector("#sxDlg[open].is-ask");
+    ok((await page.inputValue("#sxQ")) === "Explain this: " + liTxt && await page.evaluate(() => !!document.querySelector("#dlg[open] .lec-sheet")), "selecting words in a class's summary offers Explain, which asks about them over the class");
+    await page.keyboard.press("Escape"); await page.waitForTimeout(250);
+    ok(await page.evaluate(() => !document.querySelector("#sxDlg").open && !!document.querySelector("#dlg[open] .lec-sheet") && !document.querySelector(".sx-xpop")), "closing Ask goes back to the class");
     ok(await page.locator(".lec-vfoot .btn.primary").count() === 1 && await page.locator('.lec-vfoot > [data-act="lec-ren"], .lec-vfoot > [data-act="lec-del"], .lec-vfoot > [data-act="lec-bk"]').count() === 0 && await page.locator('.lec-vfoot .lec-more [data-act="lec-ren"]').count() === 1, "its footer has one primary (Done); Rename, Back Up and Delete wait under More");
     await page.click('.lec-fopt[data-doc="org"]'); await page.waitForTimeout(150);
     ok(/Today we talk about osmosis/.test(await page.locator(".lec-docv").textContent()) && await page.locator(".lec-docv h4").count() === 1, "the organized transcript");

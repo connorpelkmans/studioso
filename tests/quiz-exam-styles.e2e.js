@@ -35,7 +35,7 @@ const NOTES = "Pyelonephritis: an infection of the kidney, usually ascending fro
     const p = await ctx.newPage(); p._errs = []; p.on("pageerror", e => p._errs.push(e.message));
     await p.goto(`http://127.0.0.1:${port}/index.html`); await p.waitForFunction(() => window.__sbSync, null, {timeout: 20000}); await p.waitForTimeout(500);
     await p.evaluate(() => { const S = window.__sbSync; S.ui.filter = "c1"; const x = document.createElement("button"); x.dataset.act = "qz-ai"; document.body.appendChild(x); x.click(); x.remove(); });
-    await p.waitForSelector("#dlg[open] #aiStylePick");
+    await p.waitForSelector("#dlg[open] #mkCust"); await p.click("#dlg[open] #mkCust summary"); await p.waitForSelector("#dlg[open] #aiStylePick");
     await p.evaluate(t => { const d = document.querySelector("#dlg details"); if (d) d.open = true; const a = document.querySelector("#aiPaste"); a.value = t; a.dispatchEvent(new Event("input", {bubbles: true})); }, NOTES);
     for (const f of picks.formats || []) await p.click(`#dlg .ai-fmt[data-fmt="${f}"]`);
     if (picks.exam) await p.selectOption("#aiExam", picks.exam);

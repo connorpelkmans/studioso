@@ -2033,52 +2033,75 @@ document.addEventListener("change", e => {
   box.innerHTML = aiStylePickHtml((courseOf(e.target.value) || {}).name || "", aiStylePicks(box));
   const cs = document.getElementById("aiCaseStyle"); if (cs) { const v = cs.value, t = document.createElement("div"); t.innerHTML = caseStyleSelect("aiCaseStyle", (courseOf(e.target.value) || {}).name || ""); const n = t.firstElementChild; if ([...n.options].some(o => o.value === v)) n.value = v; cs.replaceWith(n); }
 });
-function aiStudySheet(deckId, mode){
+/* Make Cards (was Create with AI): where it comes from (Files, Paste, Link, Photo), what it's for (the course and, when it has an exam
+   coming, that exam with its topics as chips: 99-make-cards.js), what to make, and Customise (counts, formats, exam style, difficulty,
+   model) folded away. One primary button. ctx (SBCARDS.make): {courseId, examId, topicId, text, fileId, noteId, title} fills it in. */
+function aiStudySheet(deckId, mode, ctx){
   if (inPreview()) { toast("AI features work in the Studyboard app and on your website, not in this preview"); return; }
-  if (typeof aiReadyFirst === "function" && aiReadyFirst(() => aiStudySheet(deckId, mode))) return;
-  const keyK = "ai-create:" + (deckId || "");
+  if (typeof aiReadyFirst === "function" && aiReadyFirst(() => aiStudySheet(deckId, mode, ctx))) return;
+  ctx = ctx && typeof ctx === "object" ? ctx : null;
+  const keyK = "ai-create:" + (deckId || "") + (ctx ? ":" + (ctx.fileId || ctx.noteId || ctx.topicId || ctx.courseId || "") : "");
   // one AI creation per deck (or none) at a time: an open one, still working or with your material in it, comes back as you left it
   if (sheetResume(keyK)) return;
   if (aiDevWeak() && !(typeof aiFirstDeckOk === "function" && aiFirstDeckOk())) { aiNotes16Sheet(); return; }
   if (!aiCfg().key) {
     const d0 = deckId ? state.decks[deckId] : null;
     aiSetupSheet(true, mode === "quiz" ? {feature: "Quiz From Slides or Notes", alt: {text: "make a practice quiz from one of your decks.", label: "Quiz From a Deck", act: "qz-from-deck"}}
-      : {feature: "Create with AI", alt: d0 ? {text: "add cards to this deck yourself, or paste a list.", label: "Edit Deck", act: "fc-edit", id: d0.id} : {text: "make a deck and add cards yourself, or paste a list.", label: "New Deck", act: "fc-new"}});
+      : {feature: "Make Cards", alt: d0 ? {text: "add cards to this deck yourself, or paste a list.", label: "Edit Deck", act: "fc-edit", id: d0.id} : {text: "make a deck and add cards yourself, or paste a list.", label: "New Deck", act: "fc-new"}});
     return;
   }
   const deck = deckId ? state.decks[deckId] : null;
-  const job = {sources: [], busy: false, key: keyK};
-  const courseId = deck ? deck.courseId : (ui.filter !== "all" ? ui.filter : "");
+  const job = {sources: [], busy: false, key: keyK, ctx};
+  // the course: the deck's, else the one it was opened for, else the course page or filter it was opened from
+  const courseId = deck ? deck.courseId || "" : ctx && ctx.courseId && courseOf(ctx.courseId) ? ctx.courseId : (ui.tab === "courses" && ui.courseId && courseOf(ui.courseId) ? ui.courseId : ui.filter && ui.filter !== "all" && courseOf(ui.filter) ? ui.filter : "");
   const storedFiles = Object.values(state.files).filter(readableFile);
-  openSheet(`<form class="sheet ai-sheet">${head(mode === "quiz" ? "Make a Quiz with AI" : mode === "cards" ? (deck ? `Flashcards with AI: ${deck.name}` : "Make Flashcards with AI") : deck ? `Create with AI: ${deck.name}` : "Create Flashcards and Quizzes with AI")}
+  const MKC = window.SBCARDS && SBCARDS.forHtml ? SBCARDS : null;
+  const tab = (id, label, extra) => `<button type="button" class="mk-tab" role="tab" id="mkTab-${id}" data-mk-tab="${id}" aria-controls="mkPane-${id}" aria-selected="${id === "files"}" tabindex="${id === "files" ? 0 : -1}">${label}${extra || ""}</button>`;
+  const linkOn = !!(window.SBLINKCARDS && mode !== "quiz") && !inPreview();
+  const title = mode === "quiz" ? "Make a Practice Quiz" : deck ? `Make Cards: ${deck.name}` : "Make Cards";
+  openSheet(`<form class="sheet ai-sheet mk-sheet">${head(title)}
     <div class="sheet-body" id="aiBody">
+      <div class="mk-tabs" role="tablist" aria-label="Where it comes from">${tab("files", "Files")}${tab("paste", "Paste")}${linkOn ? tab("link", "Link", SBLINKCARDS.badge ? SBLINKCARDS.badge() : "") : ""}${tab("photo", "Photo")}</div>
+      <div class="mk-pane" id="mkPane-files" role="tabpanel" aria-labelledby="mkTab-files" data-mk-pane="files">
       <div class="drop" id="aiDrop">
         <p style="margin:0 0 10px"><strong>Add your lecture slides, notes or readings.</strong><br><span class="mini">PDF works best (slides and diagrams are read too), but PowerPoint, Word, images and text work as well. You can add several.</span></p>
-        <div class="row-actions" style="justify-content:center"><button type="button" class="btn primary" id="aiPick">Choose Files</button>${storedFiles.length ? `<select id="aiFromFiles" aria-label="Add a file from your Files"><option value="">Add from your Files…</option>${storedFiles.sort((a, b) => a.name.localeCompare(b.name)).map(f => { const c = courseOf(f.courseId); return `<option value="${esc(f.id)}">${esc(f.name)}${c ? " (" + esc(courseLabel(c)) + ")" : ""}</option>`; }).join("")}</select>` : ""}</div>
+        <div class="row-actions" style="justify-content:center"><button type="button" class="btn" id="aiPick">Choose Files</button>${storedFiles.length ? `<select id="aiFromFiles" aria-label="Add a file from your Files"><option value="">Add from your Files…</option>${storedFiles.sort((a, b) => a.name.localeCompare(b.name)).map(f => { const c = courseOf(f.courseId); return `<option value="${esc(f.id)}">${esc(f.name)}${c ? " (" + esc(courseLabel(c)) + ")" : ""}</option>`; }).join("")}</select>` : ""}</div>
         <input type="file" id="aiFile" multiple accept=".pdf,.pptx,.docx,.xlsx,.csv,.txt,.md,.png,.jpg,.jpeg,.webp,.heic,application/pdf,image/*,text/plain" class="sr" tabindex="-1">
-      </div>
-      <ul class="ai-srcs" id="aiSrcs"></ul>
-      <details id="aiPasteD"><summary>Or Paste Notes or Text</summary><textarea id="aiPaste" style="min-height:110px;margin-top:8px" placeholder="Paste lecture notes, a study guide or a chapter summary…" data-noenter></textarea></details>
-      ${window.SBLINKCARDS && mode !== "quiz" ? SBLINKCARDS.html() : ""}
-      <fieldset><legend>Make</legend>
-        <div class="ai-make"><label class="mi-check"><input type="checkbox" id="aiCards" checked> Flashcards</label>${seg("aiCardN", [["auto", "Auto"], ["10", "10"], ["20", "20"], ["30", "30"], ["50", "50"]], "auto")}</div>
-        <div class="ai-make"><label class="mi-check"><input type="checkbox" id="aiQuiz" checked> Practice quiz</label>${seg("aiQuizN", [["5", "5"], ["10", "10"], ["20", "20"], ["30", "30"]], "10")}</div>
-        <div class="ai-make"><label class="mi-check"><input type="checkbox" id="aiCase"> Case studies</label>${seg("aiCaseN", [["1", "1"], ["2", "2"], ["3", "3"]], "1")}${caseStyleSelect("aiCaseStyle", (courseOf(courseId) || {}).name || "")}<span class="mini">Realistic scenarios from your field that unfold step by step and test how you apply the material.</span></div>
+      </div></div>
+      <div class="mk-pane" id="mkPane-paste" role="tabpanel" aria-labelledby="mkTab-paste" data-mk-pane="paste" hidden>
+        <label class="f" id="aiPasteD"><span class="lh">Notes or Text</span><textarea id="aiPaste" style="min-height:130px" placeholder="Paste lecture notes, a study guide or a chapter summary…" data-noenter></textarea></label></div>
+      ${linkOn ? `<div class="mk-pane" id="mkPane-link" role="tabpanel" aria-labelledby="mkTab-link" data-mk-pane="link" hidden>${(b => b ? `<p class="mk-pane-badge">${b}</p>` : "")(SBLINKCARDS.badge ? SBLINKCARDS.badge() : "")}${SBLINKCARDS.html()}</div>` : ""}
+      <div class="mk-pane" id="mkPane-photo" role="tabpanel" aria-labelledby="mkTab-photo" data-mk-pane="photo" hidden>
+        <div class="drop"><p style="margin:0 0 10px"><strong>Photos of your notes, slides or the board.</strong><br><span class="mini">Each photo is read like a page, handwriting too. Take one now or pick from your photos.</span></p>
+        <div class="row-actions" style="justify-content:center"><button type="button" class="btn" id="mkPhotoPick">Take or Choose Photos</button></div>
+        <input type="file" id="mkPhoto" multiple accept="image/*" class="sr" tabindex="-1"></div></div>
+      <ul class="ai-srcs" id="aiSrcs" aria-label="Your material"></ul>
+      ${mode === "quiz" ? (deck ? "" : `<label class="f">Course<select id="aiCourse">${courseSelectHtml(courseId)}</select></label>`) : `<fieldset class="mk-for"><legend>What's It For?</legend>
+        ${deck ? `<p class="mini" style="margin:0">Adding to <b>${esc(deck.name)}</b>${courseOf(deck.courseId) ? ` in ${esc(courseLabel(courseOf(deck.courseId)))}` : ""}.</p>` : `<label class="f"><span class="lh">Course</span><select id="aiCourse">${courseSelectHtml(courseId)}</select></label>`}
+        <div id="mkFor">${MKC ? MKC.forHtml(courseId, ctx, deck) : ""}</div></fieldset>`}
+      <fieldset class="mk-what"><legend>Make</legend>
+        <div class="mk-kinds" role="group" aria-label="What to make">
+          <label class="mk-kind"><input type="checkbox" id="aiCards" checked><span>Flashcards</span></label>
+          <label class="mk-kind"><input type="checkbox" id="aiQuiz" checked><span>Practice Quiz</span></label>
+          <label class="mk-kind"><input type="checkbox" id="aiCase"><span>Case Study</span></label></div>
       <p class="mini ai-est" id="aiEst" aria-live="polite" hidden></p>
       </fieldset>
-      <fieldset><legend>Style</legend>
+      <details class="mk-cust" id="mkCust"><summary>Customise <span class="mini">How many, question style, difficulty</span></summary>
+        <div class="mk-cust-b">
+        <div class="ai-make" data-mkc="cards"><span class="lh">Flashcards</span>${seg("aiCardN", [["auto", "Auto"], ["10", "10"], ["20", "20"], ["30", "30"], ["50", "50"]], "auto")}</div>
+        <div class="ai-make" data-mkc="quiz"><span class="lh">Quiz Questions</span>${seg("aiQuizN", [["5", "5"], ["10", "10"], ["20", "20"], ["30", "30"]], "10")}</div>
+        <div class="ai-make" data-mkc="case"><span class="lh">Case Studies</span>${seg("aiCaseN", [["1", "1"], ["2", "2"], ["3", "3"]], "1")}${caseStyleSelect("aiCaseStyle", (courseOf(courseId) || {}).name || "")}<span class="mini">Realistic scenarios from your field that unfold step by step and test how you apply the material.</span></div>
         <label class="f"><span class="lh">Your Own Style or Exam Format <span class="hint">optional, comes first</span></span><textarea id="aiStyle" rows="2" maxlength="1500" placeholder="e.g. AP-style multiple choice with rationales, or my professor's short case-study questions, or 60-minute midterm with 20 multiple choice and 5 short answers" data-noenter></textarea></label>
         <div class="chips ai-recent" id="aiRecent" role="group" aria-label="Your recent styles"></div>
         <div id="aiStylePick">${aiStylePickHtml((courseOf(courseId) || {}).name || "")}</div>
-      </fieldset>
-      <fieldset><legend>Difficulty</legend>${seg("aiDiff", [["mixed", "Mixed"], ["easier", "Easier"], ["harder", "Harder"]], "mixed")}</fieldset>
-      ${deck ? "" : `<label class="f">Course<select id="aiCourse">${courseSelectHtml(courseId)}</select></label>`}
-      ${aiModelBar()}
+        <div class="f"><span class="lh">Difficulty</span>${seg("aiDiff", [["mixed", "Mixed"], ["easier", "Easier"], ["harder", "Harder"]], "mixed")}</div>
+        ${aiModelBar()}
+        </div></details>
       ${aiFirstDeckNote()}
-      <p class="mini" style="margin:0">${aiCfg().provider === "gemini" ? "On Gemini's free tier, Google may use what you upload to improve its products, so leave out private or sensitive information. " : ""}AI can make mistakes: your set opens as it's written, so you can check, edit or delete anything.</p>
+      <p class="mini" style="margin:0">${aiCfg().provider === "gemini" ? "On Gemini's free tier, Google may use what you upload to improve its products, so leave out private or sensitive information. " : ""}AI can make mistakes: ${mode === "quiz" ? "your quiz opens as it's written" : "new cards arrive as drafts for you to approve"}, so you can check, edit or delete anything.</p>
       <p class="status-msg" id="aiStatus" style="margin:0" aria-live="polite"></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="aiGo">${AI_ICON} Create</button></div>
+    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="aiGo">${AI_ICON} ${mode === "quiz" ? "Make Quiz" : "Make Cards"}</button></div>
   </form>`);
   const sheetEl = dlg.querySelector(".ai-sheet"), inS = q => sheetEl.querySelector(q);
   // the AI on this computer loads (and reads its card instructions) while the student adds their material
@@ -2098,21 +2121,54 @@ function aiStudySheet(deckId, mode){
     el.hidden = false;
     el.innerHTML = `On this computer: <b>${aiDur(secs)}</b> for ${esc(what)}.` + (secs > 180 ? ` That's a long wait here${wc && cv !== "auto" ? ": Auto (about 30 cards) is quicker" : ""}. You can tap outside this window and keep using Studyboard while it works; you'll be told when it's ready.` : "");
   };
-  sheetEl.addEventListener("change", e => { if (/^(aiCardN|aiQuizN)$/.test(e.target.name || "") || /^(aiCards|aiQuiz)$/.test(e.target.id || "")) est(); });
+  // only what's being made shows its count, and Question Formats only when a quiz or a case study is being made
+  const kinds = () => {
+    const on = {cards: inS("#aiCards").checked, quiz: inS("#aiQuiz").checked, case: inS("#aiCase").checked};
+    sheetEl.querySelectorAll("[data-mkc]").forEach(r => { r.hidden = !on[r.dataset.mkc]; });
+    const f = inS(".ai-fmts-f"); if (f) f.hidden = !on.quiz && !on.case;
+    sheetEl.querySelectorAll(".mk-kind").forEach(l => l.classList.toggle("on", l.querySelector("input").checked));
+    const go = inS("#aiGo"); if (go && !job.busy) go.innerHTML = `${AI_ICON} ${on.cards ? "Make Cards" : on.quiz && !on.case ? "Make Quiz" : on.case && !on.quiz ? "Make Case Study" : "Make Cards"}`;
+  };
+  sheetEl.addEventListener("change", e => { if (/^(aiCardN|aiQuizN)$/.test(e.target.name || "") || /^(aiCards|aiQuiz)$/.test(e.target.id || "")) est(); if (/^(aiCards|aiQuiz|aiCase|aiCourse)$/.test(e.target.id || "")) setTimeout(kinds, 0); });
   est();
+  // the source tabs: Files, Paste, Link, Photo (everything added on any of them counts; a tab only changes what's shown)
+  const tabTo = (id, focus) => {
+    if (id === "link") { const d = inS("#aiLinkD"); if (d && !d.open) { d.open = true; setTimeout(() => { if (d.open) tabTo("link", focus); }, 0); return; } }
+    sheetEl.querySelectorAll("[data-mk-tab]").forEach(b => { const on = b.dataset.mkTab === id; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+    sheetEl.querySelectorAll("[data-mk-pane]").forEach(p => { p.hidden = p.dataset.mkPane !== id; });
+    const wide = window.matchMedia("(min-width:601px)").matches;
+    if (wide && !focus && (id === "paste" || id === "link")) setTimeout(() => { const t = inS(id === "paste" ? "#aiPaste" : "#aiLink"); if (t && !t.closest("[hidden]")) t.focus(); }, 0);
+  };
+  sheetEl.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-mk-tab]"); if (b) tabTo(b.dataset.mkTab); });
+  sheetEl.querySelector(".mk-tabs").addEventListener("keydown", e => {
+    if (!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) return;
+    const ts = [...sheetEl.querySelectorAll("[data-mk-tab]")], i = ts.findIndex(b => b.getAttribute("aria-selected") === "true");
+    const j = e.key === "Home" ? 0 : e.key === "End" ? ts.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + ts.length) % ts.length;
+    e.preventDefault(); tabTo(ts[j].dataset.mkTab, true);
+  });
+  // a link put in from elsewhere (a shared video) shows its tab
+  { const d = inS("#aiLinkD"); if (d) d.addEventListener("toggle", () => { const p = inS("#mkPane-link"); if (d.open && p && p.hidden) tabTo("link"); }); }
+  job.tabTo = tabTo;
   sheetKeep(keyK, {name: aiWho("AI"), busy: () => job.busy, drop: () => { job.dropped = true; if (job.ac) try { job.ac.abort(); } catch (e) {} },
     dirty: () => job.busy || job.sources.length > 0 || !!(inS("#aiPaste") && inS("#aiPaste").value.trim()) || !!(inS("#aiLink") && inS("#aiLink").value.trim()) || !!(inS("#aiStyle") && inS("#aiStyle").value.trim() && !(deck && inS("#aiStyle").value.trim() === String(deck.aiStyle || "").trim()))});
   if (mode === "cards" || mode === "quiz") {
-    const row = id => $(id) && $(id).closest(".ai-make");
-    if (mode === "cards") { [row("#aiQuiz"), row("#aiCase")].forEach(r => { if (r) r.hidden = true; }); $("#aiQuiz").checked = false; $("#aiCase").checked = false; }
-    else { const r = row("#aiCards"); if (r) r.hidden = true; $("#aiCards").checked = false; $("#aiQuiz").checked = true; }
+    const kind = id => $(id) && $(id).closest(".mk-kind");
+    if (mode === "cards") { $("#aiQuiz").checked = false; $("#aiCase").checked = false; }
+    else { const r = kind("#aiCards"); if (r) r.hidden = true; $("#aiCards").checked = false; $("#aiQuiz").checked = true; }
   }
+  kinds();
   const status = $("#aiStatus"), srcList = $("#aiSrcs");
   const drawSrcs = () => {
     const total = job.sources.reduce((s, x) => s + aiSourceBytes(x), 0);
     srcList.innerHTML = job.sources.map((s, i) => `<li><span class="ficon k-${s.kind === "PDF" ? "pdf" : s.kind === "Image" ? "image" : "text"}" aria-hidden="true">${esc(s.kind === "Slides" ? "PPT" : s.kind === "Document" ? "DOC" : s.kind === "Image" ? "IMG" : s.kind === "PDF" ? "PDF" : "TXT")}</span><span class="nm">${esc(s.name)}</span><span class="mini">${s.part.text ? Math.round(s.size / 1000) + "k characters" : fmtSize(s.size)}</span><button type="button" class="x-btn" data-rm="${i}" aria-label="Remove ${esc(s.name)}">${CLOSE}</button></li>`).join("");
     if (total > AI_LIMIT_BYTES) status.textContent = "That's more than can be sent at once (about 13 MB of files). Remove some, or split big PDFs.";
+    matchFor();
   };
+  // once there's material, the exam topics it's about are ticked (until the student picks for themselves)
+  let matchT = 0;
+  const matchFor = () => { clearTimeout(matchT); matchT = setTimeout(() => { if (!sheetEl.isConnected || !window.SBCARDS || !SBCARDS.forMatch) return;
+    const p = inS("#aiPaste"); SBCARDS.forMatch(sheetEl, job.sources.map(x => x.name + " " + String((x.part && x.part.text) || "").slice(0, 3000)).join("\n") + " " + (p ? p.value.slice(0, 3000) : "")); }, 250); };
+  sheetEl.addEventListener("input", e => { if (e.target && e.target.id === "aiPaste") matchFor(); });
   const addFiles = async list => {
     for (const f of list) {
       status.textContent = `Reading ${f.name}…`;
@@ -2122,6 +2178,8 @@ function aiStudySheet(deckId, mode){
     }
   };
   $("#aiPick").addEventListener("click", () => $("#aiFile").click());
+  $("#mkPhotoPick").addEventListener("click", () => $("#mkPhoto").click());
+  $("#mkPhoto").addEventListener("change", e => { const l = [...(e.target.files || [])]; e.target.value = ""; addFiles(l); });
   $("#aiFile").addEventListener("change", e => { const l = [...(e.target.files || [])]; e.target.value = ""; addFiles(l); });
   const drop = $("#aiDrop");
   ["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
@@ -2146,6 +2204,19 @@ function aiStudySheet(deckId, mode){
     if (f && r[Number(f.dataset.forget)]) { aiForgetStyle(r[Number(f.dataset.forget)]); drawRecent(); }
   });
   if (deck && deck.aiStyle) $("#aiStyle").value = deck.aiStyle;
+  // opened for something (SBCARDS.make): its text, note or file is the material, ready to go
+  if (ctx) {
+    const named = String(ctx.title || "").replace(/\.[^.\s]{2,5}$/, "").slice(0, 70);
+    const origin = ctx.fileId && state.files[ctx.fileId] ? {k: "file", id: ctx.fileId} : ctx.noteId && state.notes[ctx.noteId] ? {k: "note", id: ctx.noteId} : null;
+    const nt = ctx.noteId && state.notes[ctx.noteId];
+    const text = String(ctx.text || (nt ? nt.text : "") || "").trim().slice(0, 60000);
+    if (text) { job.sources.push(Object.assign({name: ctx.fileId && ctx.text ? `Highlights from ${named || "your reading"}` : named || (nt ? String(nt.text).split("\n")[0].slice(0, 60) : "Your text"), kind: "Text", size: text.length, part: {text: (named ? named + ":\n\n" : "") + text}}, origin ? {origin} : {})); drawSrcs(); }
+    else if (ctx.fileId && state.files[ctx.fileId] && readableFile(state.files[ctx.fileId])) {
+      const f = state.files[ctx.fileId]; status.textContent = `Getting ${f.name}…`;
+      fileBytes(f).then(async bytes => { const n0 = job.sources.length; await addFiles([new File([bytes], fileNameOf(f), {type: fileTypeOf(f)})]); if (job.sources.length > n0) job.sources[job.sources.length - 1].origin = {k: "file", id: f.id}; })
+        .catch(() => { status.textContent = `Couldn't get ${f.name}${navigator.onLine === false ? " while offline" : ""}. Add it again from Files.`; });
+    }
+  }
   // Cancel while it's still making the set throws that work away: ask first (✕ or a tap outside sets it aside and it keeps going)
   { const cx = dlg.querySelector('.ai-sheet .sheet-foot [data-act="close"]'); if (cx) cx.addEventListener("click", e => { if (!job.busy) return; e.stopPropagation(); e.preventDefault();
     askBox({title: "Stop Creating?", text: "It's still being made. Stop now and it's thrown away, or keep it going: tap outside this window and it finishes in the background.", yes: "Stop and Discard", no: "Keep Going", danger: true}).then(ok => { if (ok && dlg.open && dlg.contains(cx)) dlg.close(); }); }); }
@@ -2161,10 +2232,12 @@ function aiStudySheet(deckId, mode){
     const val = n => (dlg.querySelector(`input[name=${n}]:checked`) || {}).value;
     const custom = $("#aiStyle").value.trim(), picks = aiStylePicks(dlg);
     const {style, name: styleName} = aiComposeStyle(custom, picks), cId = deck ? deck.courseId : ($("#aiCourse") ? $("#aiCourse").value : "");
+    // What it's for: the exam topics ticked (their links get the new cards, so readiness counts them)
+    const MK = window.SBCARDS && SBCARDS.forRead ? SBCARDS : null, forP = MK && mode !== "quiz" ? MK.forRead(sheetEl) : null;
     if (viaLink) { SBLINKCARDS.run({deck, courseId: cId, mode, job, keepKey: keyK, files: job.sources.slice(), pasted, style, styleName, custom, difficulty: val("aiDiff"), cards: wantCards, quiz: wantQuiz, cases: wantCase, caseCount: val("aiCaseN") || "1", caseStyle: $("#aiCaseStyle") ? $("#aiCaseStyle").value : "auto", cardCount: val("aiCardN") || "auto", quizCount: val("aiQuizN") || "10"}); return; }
     job.busy = true; const go = $("#aiGo"), goWas = go.innerHTML; go.disabled = true; go.classList.add("busy", "ai-going");
     // the button itself says it's working, with a clock, so a long wait never looks like nothing happened
-    const t0 = Date.now(), goClock = () => { const sec = Math.floor((Date.now() - t0) / 1000); go.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Creating… ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
+    const t0 = Date.now(), goClock = () => { const sec = Math.floor((Date.now() - t0) / 1000); go.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Making… ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
     goClock(); const goTick = setInterval(() => { if (!job.busy || !go.isConnected) clearInterval(goTick); else goClock(); }, 1000);
     const goBack = () => { clearInterval(goTick); go.innerHTML = goWas; go.classList.remove("ai-going"); };
     const ac = typeof AbortController === "function" ? new AbortController() : null;
@@ -2173,14 +2246,17 @@ function aiStudySheet(deckId, mode){
     status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${esc(brand)} is reading your material and writing ${[wantCards && "flashcards", wantQuiz && "a quiz", wantCase && "case studies"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1")}. This usually takes 20 to 60 seconds…`;
     aiShowStatus(status);
     // The set is built where it will live: its deck (or quiz) opens now and fills in as each part is finished
-    const quizOnly = !deck && !wantCards, isNew = !deck;
+    // One destination: cards for a course go to its main deck ("<Course> cards" is made when it has none)
+    const main = !deck && wantCards && cId && MK && MK.mainDeck ? MK.mainDeck(cId) : null, into = deck || main;
+    const quizOnly = !into && !wantCards, isNew = !into;
     const firstName = (sources[0] && sources[0].name && sources[0].name !== "Pasted notes" ? String(sources[0].name).replace(/\.[^.]+$/, "") : "") || (quizOnly ? "Practice Quiz" : "AI Study Set");
-    const d0 = deck ? clone(state.decks[deck.id]) : normDeck(Object.assign({id: uid(), created: Date.now(), name: firstName.slice(0, 80), courseId: cId || ""}, quizOnly ? {quizOnly: true} : {}));
+    const keepName = !into && wantCards && !!cId && !!MK && !!MK.newDeckName;
+    const d0 = into ? clone(state.decks[into.id]) : normDeck(Object.assign({id: uid(), created: Date.now(), name: (keepName ? MK.newDeckName(cId) : firstName).slice(0, 80), courseId: cId || ""}, quizOnly ? {quizOnly: true} : {}));
     const qzId = wantQuiz ? uid() : "";
     if (wantQuiz) d0.aiQuizzes = (d0.aiQuizzes || []).concat({id: qzId, title: uniqueQuizTitle(styleName || "Practice Quiz"), style: style || "", created: Date.now(), sources: sources.map(x => x.name), questions: [], results: []});
     d0.updated = Date.now();
     applyChanges([{kind: "deck", id: d0.id, after: d0}], null);
-    const L = aiLiveStart({deckId: d0.id, quizId: qzId, ac, isNew, name: d0.name, quizTitle: wantQuiz ? d0.aiQuizzes[d0.aiQuizzes.length - 1].title : "", maxCards: Number(val("aiCardN")) > 0 ? Math.ceil(Number(val("aiCardN")) * 1.2) : 60,
+    const L = aiLiveStart({deckId: d0.id, quizId: qzId, ac, isNew, keepName, drafts: wantCards && !!MK, link: forP, name: d0.name, quizTitle: wantQuiz ? d0.aiQuizzes[d0.aiQuizzes.length - 1].title : "", maxCards: Number(val("aiCardN")) > 0 ? Math.ceil(Number(val("aiCardN")) * 1.2) : 60,
       what: [wantCards && "flashcards", wantQuiz && "quiz questions", wantCase && "case studies"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1")});
     // the sheet is done with: it closes, and the job carries on here
     // (set aside with its files, not cleared: if nothing can be made, Try Again brings it back as it was, with the reason)
@@ -2207,7 +2283,8 @@ const aiLiveOn = id => !!(AI_LIVE[id] && !AI_LIVE[id].done);
 function aiLiveStart(o){ const L = Object.assign({n: 0, nq: 0, status: "", ids: [], notes: [], t0: Date.now()}, o); AI_LIVE[o.deckId] = L; return L; }
 function aiLiveBar(id){
   const L = AI_LIVE[id]; if (!L) return "";
-  if (L.done) return `<section class="ai-live-bar done" data-live-id="${esc(id)}"><div class="ai-callout">${AI_ICON}<span><b>${esc(L.summary)}</b>${L.notes.length ? " " + esc(L.notes.join(" ")) : ""}</span><button type="button" class="x-btn" data-live-ok="${esc(id)}" aria-label="Dismiss">${CLOSE}</button></div>${L.draft ? aiDraftHtml(L.n ? (L.nq ? "both" : "cards") : "quiz") : ""}</section>`;
+  if (L.done) { const left = L.toApprove && state.decks[id] ? L.ids.filter(k => { const c = state.decks[id].cards.find(x => x.id === k); return c && c.draft; }).length : 0;
+    return `<section class="ai-live-bar done" data-live-id="${esc(id)}"><div class="ai-callout">${AI_ICON}<span><b>${esc(L.summary)}</b>${L.notes.length ? " " + esc(L.notes.join(" ")) : ""}</span><button type="button" class="x-btn" data-live-ok="${esc(id)}" aria-label="Dismiss">${CLOSE}</button></div>${left ? `<div class="mk-approve-row"><button type="button" class="btn small primary" data-act="mk-approve" data-id="${esc(id)}" data-ids="${esc(L.ids.join(","))}">Approve All ${left}</button><button type="button" class="btn small" data-act="mk-review" data-id="${esc(id)}">Review</button></div>` : ""}${L.draft ? aiDraftHtml(L.n ? (L.nq ? "both" : "cards") : "quiz") : ""}</section>`; }
   return `<section class="ai-live-bar" data-live-id="${esc(id)}" role="status"><div class="ai-callout"><span class="ai-spin" aria-hidden="true"></span><span><b>${esc(aiWho("AI"))} is writing ${esc(L.what)}.</b> <span class="ai-live-msg">${esc(aiLiveCount(L) || L.status || "Reading your material…")}</span> They appear here as each part is done; you can study or edit them right away.</span><button type="button" class="btn small" data-live-stop="${esc(id)}">Stop</button></div></section>`;
 }
 const aiLiveCount = L => [L.n && `${L.n} card${L.n === 1 ? "" : "s"}`, L.nq && `${L.nq} question${L.nq === 1 ? "" : "s"}`].filter(Boolean).join(" and ") + (L.n || L.nq ? " so far." + (L.status ? " " + L.status.replace(/^Making flashcards: \d+ cards? so far, /, "").replace(/^./, c => c.toUpperCase()) : "") : "");
@@ -2223,6 +2300,8 @@ function aiLiveCards(L, list){
     if (front.length < 3 || !back || have.some(h => aiJaccard(h, ft) >= 0.8)) return;
     have.push(ft);
     const card = {id: uid(), front, back, box: 0, due: "", seen: 0, right: 0, wrong: 0, ai: true, src: aiTidyText(c.source || "").slice(0, 60)};
+    // Make Cards: new cards are drafts, out of reviews until approved (Approve All or Review on the deck)
+    if (L.drafts) card.draft = true;
     if (c.hint && !hintLeaks(c.hint, back)) card.hints = [aiTidyText(c.hint).slice(0, 300)];
     if (typeof c.check === "string" && c.check) card.check = c.check;
     add.push(card);
@@ -2251,7 +2330,7 @@ function aiLiveFinish(L, r, err, o){
   const d = clone(cur), qz = L.quizId ? (d.aiQuizzes || []).find(x => x.id === L.quizId) : null;
   const cases = r ? (r.cases || []) : [];
   cases.forEach(c => { d.aiQuizzes = (d.aiQuizzes || []).concat(Object.assign({id: uid(), style: o.style || "", created: Date.now(), sources: qz ? qz.sources : [], results: [], kind: "case"}, c)); });
-  if (r && r.title && L.isNew && d.name === L.name && L.n) d.name = aiTidyText(r.title).slice(0, 120) || d.name;
+  if (r && r.title && L.isNew && !L.keepName && d.name === L.name && L.n) d.name = aiTidyText(r.title).slice(0, 120) || d.name;
   if (qz && r && r.quizTitle && qz.title === L.quizTitle) qz.title = uniqueQuizTitle(aiTidyText(r.quizTitle).slice(0, 120));
   if (qz && !qz.questions.length) d.aiQuizzes = d.aiQuizzes.filter(x => x.id !== qz.id);
   if (o.style) d.aiStyle = o.style;
@@ -2262,6 +2341,8 @@ function aiLiveFinish(L, r, err, o){
     applyChanges([{kind: "deck", id: d.id, after: null}], null);
     if (ui.deckId === d.id) ui.deckId = null; if (String(ui.qzOpen || "").startsWith(d.id + ":")) ui.qzOpen = null;
   } else { d.updated = Date.now(); applyChanges([{kind: "deck", id: d.id, after: d}], null); }
+  // the exam topics it was made for link the new cards, so readiness counts them
+  if (L.n && L.link && L.link.examId && (L.link.topicIds || []).length && window.SBCARDS && SBCARDS.linkTopics) { try { L.linked = SBCARDS.linkTopics(L.link.examId, L.link.topicIds, L.deckId, L.ids); } catch (e) { console.warn("make cards: link", e); } }
   if (qz && !qz.questions.length && ui.qzOpen === L.deckId + ":" + L.quizId) { ui.qzOpen = null; if (made && L.n) ui.deckId = L.deckId; }
   const bits = [L.n && `${L.n} flashcard${L.n === 1 ? "" : "s"}`, L.nq && `${L.nq} quiz question${L.nq === 1 ? "" : "s"}`, cases.length && `${cases.length} case stud${cases.length === 1 ? "y" : "ies"}`].filter(Boolean).join(" and ");
   const open = () => { ui.tab = "flashcards"; ui.fc = null; if (L.n) { ui.deckId = L.deckId; ui.qzOpen = null; rvSet("cards"); } else { ui.deckId = null; rvSet("quizzes"); ui.qzOpen = L.quizId && state.decks[L.deckId] && (state.decks[L.deckId].aiQuizzes || []).some(x => x.id === L.quizId) ? L.deckId + ":" + L.quizId : null; } render(); window.scrollTo(0, 0); };
@@ -2277,9 +2358,10 @@ function aiLiveFinish(L, r, err, o){
   o.kept(); if (r) aiRememberStyle(o.custom);
   const checks = d.cards.filter(c => L.ids.includes(c.id) && c.check).length + (qz ? qz.questions.filter(q => q.check).length : 0);
   L.draft = !!(r && r.draft);
+  L.toApprove = L.drafts ? L.ids.filter(id => { const c = (state.decks[L.deckId] || {cards: []}).cards.find(x => x.id === id); return c && c.draft; }).length : 0;
   L.summary = L.stopped ? `Stopped. Kept ${bits}.` : err ? `Made ${bits}, but part of it couldn't be made${err.code ? ": " + err.message : "."}` : `Done: ${bits}.`;
-  L.notes = (r && r.notes ? r.notes.slice() : []).concat(r && r.partial ? [`Part of it couldn't be made: ${r.partial}`] : [], r && r.truncated ? ["The AI ran out of room, so the last few may be missing."] : [],
-    checks ? [`${checks} item${checks === 1 ? " is" : "s are"} marked Check: verify ${checks === 1 ? "it" : "them"} against your notes, and edit or delete as you like.`] : ["Edit or delete anything you like."]);
+  L.notes = (L.toApprove ? [`The cards are drafts: they join your reviews once you approve them.${L.linked ? ` They count toward ${L.linked}.` : ""}`] : []).concat(r && r.notes ? r.notes.slice() : [], r && r.partial ? [`Part of it couldn't be made: ${r.partial}`] : [], r && r.truncated ? ["The AI ran out of room, so the last few may be missing."] : [],
+    checks ? [`${checks} item${checks === 1 ? " is" : "s are"} marked Check: verify ${checks === 1 ? "it" : "them"} against your notes, and edit or delete as you like.`] : L.toApprove ? [] : ["Edit or delete anything you like."]);
   render();
   if (!here) toast(`Your ${bits} ${/^1 /.test(bits) && !/ and /.test(bits) ? "is" : "are"} ready`, null, {label: "Open", fn: open});
 }
@@ -2528,13 +2610,13 @@ document.addEventListener("keydown", e => {
 function deckAiBar(d){
   const w = weakSpots([d.id]), nq = (d.aiQuizzes || []).filter(q => q && q.questions && q.questions.length).length;
   if (inPreview() && !w.n && !nq) return "";
-  const btns = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Create with ${esc(aiWho("AI"))}</button>`}</span>`;
+  const btns = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button>`}</span>`;
   return `<section class="aiq-sec"><div class="ai-callout">${AI_ICON}<span>${inPreview() ? "" : `Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards for this deck.`}${nq ? ` ${nq === 1 ? "Its quiz is" : `Its ${nq} quizzes are`} in <button class="link-btn" data-act="rv-view" data-id="quizzes">Quizzes</button>.` : ""}</span>${btns}</div></section>`;
 }
 function aiQuizzesHtml(d){
   const list = d.aiQuizzes || [];
   const w = weakSpots([d.id]);
-  const btn = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${d.cards.length >= 3 && !inPreview() ? `<button class="btn small ai-btn" data-act="fc-case" data-id="${esc(d.id)}">${AI_ICON} Case Study from Cards</button>` : ""}<button class="btn small ai-btn" data-act="fc-ai" data-id="${esc(d.id)}">${AI_ICON} Create with ${esc(aiWho("AI"))}</button></span>`;
+  const btn = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${d.cards.length >= 3 && !inPreview() ? `<button class="btn small ai-btn" data-act="fc-case" data-id="${esc(d.id)}">${AI_ICON} Case Study from Cards</button>` : ""}<button class="btn small ai-btn" data-act="fc-ai" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button></span>`;
   if (!list.length) return `<div class="ai-callout">${AI_ICON}<span>Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards and practice questions in the style you want, like an AP exam or your professor's midterm, with rationales.</span>${btn}</div>`;
   return `<h3 class="fsec">${AI_ICON}Practice Quizzes<span class="n">${list.length}</span><span class="spacer"></span>${btn}</h3>
     <ul class="aiq-list">${list.slice().reverse().map(qz => { const last = (qz.results || [])[qz.results.length - 1];

@@ -53,6 +53,7 @@ function reply(ctx, t){
     ctx.asks.push({q, t});
     if (/light get absorbed/.test(q)) { const a = srcNum(t, /Sticky note: Photosynthesis/), b = srcNum(t, /^\[\d+\] Lecture: /); return {answer: `Chlorophyll in the thylakoid membranes absorbs light [${a}]. Your lecture covered it too [${b}].`, sources: [a, b], found: true, followUps: ["What does the Calvin cycle do?", "Where is chlorophyll found?"]}; }
     if (/more simply/.test(q)) { const a = srcNum(t, /Sticky note: Photosynthesis/); return {answer: `Plants catch light with a green pigment [${a}].`, sources: [a], found: true, followUps: []}; }
+    if (/^Why is the answer to|^Explain this:/.test(q)) { const a = srcNum(t, /Sticky note: Photosynthesis/) || 1; return {answer: `Chlorophyll sits in the thylakoid membranes and absorbs light there [${a}].`, sources: [a], found: true, followUps: []}; }
     if (/Krebs/.test(q)) return {answer: "Your notes don't mention the Krebs cycle.", sources: [], found: false, followUps: []};
     if (/splits water/.test(q)) { const a = srcNum(t, /Photochemistry/); return {answer: `Light splits water molecules [${a}].`, sources: [a], found: true, followUps: []}; }
     if (/stroma|Calvin cycle run/.test(q)) { const a = srcNum(t, /stroma/); return {answer: `In the stroma of the chloroplast [${a}].`, sources: [a], found: true, followUps: []}; }
@@ -177,9 +178,29 @@ function reply(ctx, t){
   await page.click('.qc-sheet [data-qc="opt"][data-k="0"]');
   await page.waitForSelector(".qc-fb.no");
   ok(/The answer is False/.test(await page.textContent(".qc-fb")), "a wrong answer says what the right one is");
+  // Explain: Ask opens over the check, on that question, and closing it comes back to the check
+  await page.click('.qc-fb [data-qc="explain"]');
+  await page.waitForSelector("#sxDlg[open].is-ask");
+  await answered(page, 1); await page.waitForSelector("#sxAnswer .sx-cite");
+  const exq = ctx.asks[ctx.asks.length - 1];
+  ok(/^Why is the answer to "The Calvin cycle takes place inside the nucleus\." False, not True\?$/.test(exq.q) && /COURSE: BIO101/.test(exq.t), "Explain on a wrong answer asks Ask why, in the course's own material: " + exq.q);
+  ok(/thylakoid membranes/.test(await page.textContent("#sxAnswer .sx-ans")) && await page.locator("#sxAnswer .sx-from .sx-src").count() >= 1, "the answer says where it's from");
+  await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+  ok(await page.evaluate(() => !document.querySelector("#sxDlg").open && !!document.querySelector("#dlg[open] .qc-sheet .qc-fb.no")), "closing Ask goes back to the check where it was");
   await page.click('.qc-sheet [data-qc="next"]');
   await page.waitForSelector(".qc-sheet .tb-score");
   ok(/2 of 3 right/.test(await page.textContent(".qc-sheet .tb-score")), "the score at the end");
+  ok(await page.locator('.qc-sheet .tb-miss [data-qc="explain"]').count() === 1, "the missed question has Explain too");
+  // Save as Practice Quiz (what Ask's in-palette quiz used to end with): all the questions, in the course's main deck, with Undo
+  await page.click('.qc-sheet [data-qc="save"]'); await page.waitForTimeout(300);
+  let qz = ((await H(page)).decks.d1.aiQuizzes || []);
+  ok(qz.length === 1 && qz[0].questions.length === 3 && /^Quick Check: /.test(qz[0].title), "Save as Practice Quiz saves the 3 questions as a quiz in Cell Biology (BIO101's main deck)");
+  ok(/Saved as a practice quiz in Cell Biology/.test(await page.textContent(".qc-sheet .qc-save")) && await page.locator('.qc-sheet [data-qc="open-quiz"]').count() === 1, "it says so, with Open Quiz");
+  await page.click("#toastUndo"); await page.waitForTimeout(300);
+  ok(!((await H(page)).decks.d1.aiQuizzes || []).length, "Undo takes it away again");
+  await page.click('.qc-sheet [data-qc="save"]'); await page.waitForTimeout(300);
+  await page.click('.qc-sheet [data-qc="open-quiz"]'); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => { const T = window.__sbProStudy; return T.ui.tab === "flashcards" && /^d1:/.test(T.ui.qzOpen || ""); }), "Open Quiz opens the saved quiz");
   await closeAll(page);
 
   await openSearch(page); await page.waitForSelector("#sxDlg[open]");
@@ -211,6 +232,21 @@ function reply(ctx, t){
   const ch = ctx.asks[ctx.asks.length - 1].t;
   ok(await page.$eval('#sxDlg .sx-scope [aria-pressed="true"]', b => b.textContent.trim()) === "CHEM200" && /because your question names it/.test(await page.textContent("#sxAnswer")), "naming CHEM200 scopes Ask to it, and says why");
   ok(/Photochemistry/.test(ch) && !/thylakoid/.test(ch), "only CHEM200's material is sent");
+  // Save to <Topic>: an exam with a Photosynthesis topic; Explain from that topic saves the answer there as a card, linked
+  await page.evaluate(d => { const st = window.__sbProStudy.state(); st.tasks.ex9 = {id: "ex9", title: "Bio Midterm", courseId: "c1", type: "Exam", due: d, status: "todo", priority: "high", created: 5,
+    prep: {v: 1, topics: [{id: "tp1", name: "Photosynthesis", conf: "ok", weight: null, done: false, edited: true, links: []}, {id: "tp2", name: "Cell division", conf: "ok", weight: null, done: false, edited: true, links: []}]}}; }, day(9));
+  await page.evaluate(() => SBASK.explain({text: "Chlorophyll absorbs light in the thylakoid membranes.", courseId: "c1", examId: "ex9", topicId: "tp1", source: "topic"}));
+  await page.waitForSelector("#sxDlg[open].is-ask");
+  await answered(page, 1); await page.waitForSelector('#sxAnswer [data-sx="save-topic"]');
+  ok((await page.textContent('#sxAnswer [data-sx="save-topic"]')).trim() === "Save to Photosynthesis", "SBASK.explain opens Ask on the passage, and the answer has Save to Photosynthesis");
+  const nCards = (await H(page)).decks.d1.cards.length;
+  await page.click('#sxAnswer [data-sx="save-topic"]'); await page.waitForTimeout(300);
+  const hd = await H(page), newCard = hd.decks.d1.cards[nCards];
+  const tp1 = await page.evaluate(() => window.__sbProStudy.state().tasks.ex9.prep.topics[0]);
+  ok(hd.decks.d1.cards.length === nCards + 1 && /thylakoid/.test(newCard.back) && !/\[\d\]/.test(newCard.back), "it's saved as a card in Cell Biology, without the citation numbers");
+  ok(tp1.links.some(l => l.k === "deck" && l.id === "d1" && l.cardIds.includes(newCard.id)), "and linked to the Photosynthesis topic, so readiness counts it");
+  ok(/Saved to Photosynthesis/.test(await page.textContent("#sxAnswer")), "Ask says where it went");
+  await closeAll(page);
   ok(page.errs.length === 0, "no page errors: " + page.errs.join("; "));
   await ctx.close();
 
