@@ -150,8 +150,8 @@ function SEED(){
 
     /* Listen */
     await page.evaluate(() => { ui.tab = "flashcards"; ui.deckId = "d1"; ui.fc = null; render(); }); await page.waitForTimeout(300);
-    ok(await page.locator('[data-act="ls-open"][data-id="d1"]').count() === 1, "the deck page has Listen");
-    await page.click(".deck-head .ra-more-btn"); await page.click('[data-act="ls-open"][data-id="d1"]'); await page.waitForTimeout(300);
+    ok(await page.locator('.deck-head [data-act="ls-open"][data-id="d1"]').count() === 1 && await page.locator('.dk-prog [data-act="ls-open"][data-id="d1"]').count() === 1, "the deck page has Listen (under More, and beside Study N Due)");
+    await page.click(".deck-head .ra-more-btn"); await page.click('.deck-head [data-act="ls-open"][data-id="d1"]'); await page.waitForTimeout(300);
     ok(/Card 1 of 3/.test(await page.locator(".ls-deck").textContent()), "due and new cards: 3 (not due later, an image card is skipped)");
     await page.click('[data-act="ls-play"]'); await page.waitForTimeout(400);
     let said = await page.evaluate(() => window.__said.slice());
@@ -569,7 +569,7 @@ function SEED(){
     await tab(free, "notes");
     ok(await free.locator('.note[data-note="n1"] .note-link').count() > 0, "free: linked notes work on the free plan too");
     await free.evaluate(() => { ui.tab = "flashcards"; ui.deckId = "d1"; render(); }); await free.waitForTimeout(250);
-    ok(await free.locator('[data-act="ls-open"] .pro-badge').count() === 1, "free: the Listen button shows, tagged PRO");
+    ok(await free.locator('.deck-head [data-act="ls-open"] .pro-badge').count() === 1, "free: the Listen button shows, tagged PRO");
     await act(free, "ls-open", "d1"); await free.waitForTimeout(300);
     ok(await free.evaluate(() => !!dlg.querySelector(".ls-body .ls-pro") && /of [1-3]$/.test(dlg.querySelector(".ls-deck .mini").textContent.trim())), "free: Listen opens as a preview of the first 3 cards");
     await act(free, "ls-pro"); await free.waitForTimeout(300);
