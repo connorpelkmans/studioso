@@ -242,3 +242,9 @@ dialog > .sheet:has(> :is(.occv-band,.g2-sheet-head):first-child){border-radius:
   .plan .plan-foot .pf-link.pf-link:not(.pt-tab){order:3;flex:0 1 auto;justify-content:flex-start;text-align:start;min-height:36px;padding:0 2px;margin:0 10px 0 0;background:none;box-shadow:none;color:var(--muted);font:600 .8rem var(--body);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--muted) 40%,transparent);text-underline-offset:3px}
   .plan .plan-foot .pf-link.pf-link:not(.pt-tab)[aria-expanded="true"],.plan .plan-foot .pf-link.pf-link:not(.pt-tab)[aria-pressed="true"]{background:none;box-shadow:none;color:var(--ink);text-decoration-color:currentColor}
 }
+
+/* Files: a slim count line in place of the All Files banner, and a quiet glyph for web links */
+.fhead-all{margin:2px 4px 10px;font-weight:600}
+.ficon.k-link{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent)}
+.tf-files .ficon.k-link svg{width:15px;height:15px}
+@media (forced-colors:active){.ficon.k-link{border:1px solid CanvasText}}
