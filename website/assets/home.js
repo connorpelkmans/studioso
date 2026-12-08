@@ -128,7 +128,7 @@
     if (apple && ready(k)) return asBadge("big");
     return '<a class="dl store' + (primary ? " primary" : "") + '" data-download="' + k + '" href="' + esc(hrefFor(k)) + '">' + (apple ? ICONS.store : ICONS.play) + '<span class="t"><small>' + (ready(k) ? (apple ? "Download on the" : "Get it on") : (apple ? "Coming soon on the" : "Coming soon on")) + "</small><b>" + (apple ? "App Store" : "Google Play") + "</b></span></a>";
   }
-  function webButton(primary) { return WEB ? '<a class="dl' + (primary ? " primary" : "") + '" href="' + esc(WEB) + '">' + ICONS.web + '<span class="t"><small>Free · works in any browser, nothing to install</small><b>Open Studyboard</b></span></a>' : ""; }
+  function webButton(primary) { return WEB ? '<a class="dl' + (primary ? " primary" : "") + '" href="' + esc(WEB) + '">' + ICONS.web + '<span class="t"><small>Free · runs in your browser, no install</small><b>Open Studyboard</b></span></a>' : ""; }
   function chip(k, icon, text) {
     if (k === "ios" && ready(k) && !chipMac) return asBadge("small"); return '<a class="chip" data-download="' + k + '" href="' + esc(hrefFor(k)) + '"' + (k === "windows" && MS ? ' target="_blank" rel="noopener"' : "") + ">" + icon + esc(text) + (ready(k) ? "" : " · soon") + "</a>"; }
   var macHelp = '<details class="which"><summary>Which Mac do I have?</summary><p>Click the Apple menu in the top-left corner and choose <b>About This Mac</b>. If it says <b>Chip: Apple M1</b> (or M2, M3, M4 and so on), pick Apple M-series. If it says <b>Processor: Intel</b>, pick Intel.</p></details>';
@@ -139,7 +139,8 @@
     var n = NAMES[k], free = "Free · " + vt(k) + (D[k] && D[k].needs ? D[k].needs : n[2]);
     if (k === "windows" && MS) return webButton(true) + msBadge("big");
     if (ready(k)) return webButton(true) + bigButton(k, ICONS[n[0]], free, "Download for " + n[1], false);
-    return webButton(true) + bigButton(k, ICONS[n[0]], "Coming soon · " + n[2], n[1], false);
+    // no app for this computer yet: the browser is the way in, and the "Also on" chips below say it's coming
+    return webButton(true);
   }
 
   var chipMac = false;
@@ -152,7 +153,7 @@
     } else if (p.os === "windows") {
       html = '<div class="dlrow">' + desktopRow("windows") + '</div><div class="others"><span>Also on</span>' + (MAC_ONE ? chip("macArm", ICONS.mac, "Mac") : chip("macArm", ICONS.mac, "Mac M-series") + chip("macIntel", ICONS.mac, "Mac Intel")) + chip("ios", ICONS.phone, "iPhone") + chip("android", ICONS.phone, "Android") + "</div>";
     } else if (p.os === "linux") {
-      html = '<div class="dlrow">' + desktopRow("linux") + '</div><div class="others"><span>Also on</span>' + chip("windows", ICONS.windows, "Windows") + chip("macArm", ICONS.mac, "Mac") + chip("ios", ICONS.phone, "iPhone") + chip("android", ICONS.phone, "Android") + "</div>";
+      html = '<div class="dlrow">' + desktopRow("linux") + '</div><div class="others"><span>Also on</span>' + (ready("linux") ? "" : chip("linux", ICONS.linux, "Linux")) + chip("windows", ICONS.windows, "Windows") + chip("macArm", ICONS.mac, "Mac") + chip("ios", ICONS.phone, "iPhone") + chip("android", ICONS.phone, "Android") + "</div>";
     } else if (p.os === "mac") {
       chipMac = true;
       if (MAC_ONE) {
