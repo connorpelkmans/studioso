@@ -104,6 +104,15 @@ window.__sbPlanObj = () => PLAN;
   const clockBack = () => Date.now() < hw - 5 * 60000;
   setInterval(() => bump(now()), 60000);
   bump(now());
+  // The server's clock: X-Server-Time on the entitlement token's reply (unix seconds), and "now" in studyboard_free_runs' answer.
+  // The free exam's and paper's unlock ends by it, never by the device's clock. srvSkew: the server's time minus the device's, in ms
+  // (null until one has been heard). Before that, the device's clock as far as it has ever been (now(): it never goes back).
+  let srvSkew = null;
+  const learnSkew = (serverMs, t0) => { if (Number.isFinite(serverMs) && serverMs > 1.7e12) srvSkew = serverMs - Math.round((t0 + Date.now()) / 2); };
+  function learnServerTime(resp, t0){ try { const h = resp && resp.headers && resp.headers.get ? resp.headers.get("X-Server-Time") : null; if (h) learnSkew(Number(h) * 1000, t0); } catch (e) {} }
+  const srvNow = () => srvSkew == null ? now() : Date.now() + srvSkew;
+  // today's date (this device's time zone) by the server's clock
+  const srvToday = () => iso(new Date(srvNow()));
 
   const curUid = () => sbUser ? sbUser.id : P.stored;
   const ent = () => (P.row && P.row.ent && P.row.uid === curUid()) ? P.row.ent : null;
@@ -125,14 +134,21 @@ window.__sbPlanObj = () => PLAN;
   }
   const paywall = () => !!STORE.paywall;
   const settled = () => !paywall() || !curUid() || paid() || !!P.entDone || P.edBad;
-  const K_HINT = "studyboard:planHint", boot0 = Date.now();
+  const K_HINT = "studyboard:planHint", boot0 = Date.now(), HINT_MS = 3000;
   let hintW = null;
-  const hintPro = () => { try { const h = JSON.parse(localStorage.getItem(K_HINT) || "null"); return !!h && h.uid === curUid() && h.pro === true; } catch (e) { return false; } };
+  // The quick "Pro last time" hint, for the first seconds before the plan is checked (so a Pro theme doesn't flash the default).
+  // With the signing key set it only counts beside a signed token kept on this device for this account that says Pro and hasn't
+  // run out (its signature is checked moments later, loadCachedToken); the unsigned hint alone never makes Pro.
+  const hintPro = () => { try {
+    const h = JSON.parse(localStorage.getItem(K_HINT) || "null"); if (!(h && h.uid === curUid() && h.pro === true)) return false;
+    if (!hasKey()) return true;
+    const c = read(K_TOK); return !!(c && c.tok && tokLive(c.tok));
+  } catch (e) { return false; } };
   function isPro(){
     if (!paywall()) return true;
     const p = paid();
     if (settled()) { const u = curUid(); if (u && hintW !== u + p) { hintW = u + p; try { localStorage.setItem(K_HINT, JSON.stringify({uid: u, pro: p})); } catch (e) {} } return p; }
-    return p || (Date.now() - boot0 < 10000 && hintPro());
+    return p || (Date.now() - boot0 < HINT_MS && hintPro());
   }
   // Pro that someone pays for, which is what includes Studyboard AI Pro (the AI server's own rule, cloudflare/ai-pro tierOf). Pro from
   // a grant, a code or a promotion, and the free weeks, have every Pro feature but not Studyboard AI Pro, so they can still subscribe
@@ -285,13 +301,17 @@ window.__sbPlanObj = () => PLAN;
     if (!hasKey() || P.edBad) return false;
     const uid = sbUser.id;
     let res;
+    const t0 = Date.now();
+    // a failed request keeps a signed token that's still live; one that has run out is dropped (the free plan until a new one comes)
+    const failed = () => { if (P.tok && !tokLive(P.tok)) { P.tok = null; write(K_TOK, null); } return P.mode === "signed"; };
     try { res = await sb.functions.invoke("entitlement-token", {body: {}}); }
-    catch (e) { return P.mode === "signed"; }
+    catch (e) { return failed(); }
     const {data, error} = res || {};
+    learnServerTime(res && res.response, t0);
     if (error) {
       const st = error.context && error.context.status;
-      if (st === 404 || /not found|FunctionsFetchError.*404/i.test(String(error.message || ""))) { P.noFn = true; return false; }
-      return P.mode === "signed";
+      if (st === 404 || /not found|FunctionsFetchError.*404/i.test(String(error.message || ""))) { P.noFn = true; failed(); return false; }
+      return failed();
     }
     const r = await verifyToken(data, uid);
     if (r === "ok") { P.tok = data; P.mode = "signed"; P.noFn = false; write(K_TOK, {tok: data, at: Date.now()}); return true; }
@@ -303,7 +323,13 @@ window.__sbPlanObj = () => PLAN;
     if (!sb || !sbUser) return;
     const signed = await loadToken();
     await loadRow();
-    if (!signed) { P.mode = "unsigned-fallback"; P.tok = null; }
+    // With the signing key set, the plan comes from the signed token only: a token request that failed (or a function that isn't
+    // there) never falls back to the unsigned row, so it's the free plan until a token comes. Only a browser that can't check an
+    // Ed25519 signature at all (edBad), or a build with no key, goes by the row.
+    if (!signed) {
+      if (hasKey() && !P.edBad) { P.mode = "signed"; if (P.tok && !tokLive(P.tok)) P.tok = null; }
+      else { P.mode = "unsigned-fallback"; P.tok = null; }
+    }
   }
   const K_LIMITS = "studyboard:limitNotes";
   function limitNote(key, msg, opts){
@@ -324,11 +350,13 @@ window.__sbPlanObj = () => PLAN;
      is Rubric Check, once a month in all (any paper). A few more get a small taste: wbpic is Add a Picture on the whiteboard,
      two pictures a term; print is Print and PDF, one a term; present is Rehearse, FREE_PRESENTATIONS talks a term (each one set
      up in Rehearse takes one, and every Rehearse tool is open on it until it's due; see "One of each" below); link is Cards From a Link, one a term; pdfedit is the
-     PDF editor on one PDF a term, and writing is the Writing Studio on one paper a term. A kind with keep: the PDF or paper that used
-     one stays open for good, edited as much as the student likes, in later terms too (reuse across every period). Picture cards and
-     the other extras have none. The counts are kept in settings, so they sync to the account's other devices like
+     PDF editor on one PDF a term, and writing is the Writing Studio on one paper a term. A kind with keep is remembered in later
+     terms too: the PDF stays editable for good, but only the file revision it was claimed on (and the editor's own saves of it);
+     the paper's Pro tools end the day after the due date the server kept at the claim, and after that it opens to read and export.
+     Picture cards and the other extras have none. The counts are kept in settings, so they sync to the account's other devices like
      the collection previews. A fortnight starts on a Monday (every other Monday from RUN_EPOCH, local time); a month is the
-     calendar month; a term is SBPRO.termRange(); "ever" never starts again. Pro and the free weeks have no count. How many of each comes from
+     calendar month; a term is January to May, June and July, or August to December, as the server counts them (termOf, and
+     studyboard_run_period in supabase-free-runs-hardening.sql); "ever" never starts again. Pro and the free weeks have no count. How many of each comes from
      studyboard_config free_runs when the server sets it (cfg.freeRuns), else the n here.
      settings.freeRuns = {[kind]: {p: period key, n: used, ids: [what it was used on, once per use]}} */
   /* Rehearse on the free plan (owner decisions; 99-present.js has the rules, supabase-free-plan.sql the same numbers):
@@ -360,16 +388,19 @@ window.__sbPlanObj = () => PLAN;
   }
   // counted for each thing it's used on (a paper, a course), not in all
   const perThing = rule => !!rule && (rule.each === true || rule.per === "item");
+  // The free plan's terms, the same as the server's (studyboard_run_period, studyboard_term_end): January 1 to May 31, June 1 to
+  // July 31, August 1 to December 31, so a fall semester (late August to December) is one term. {from, ends: the next term's first day}
+  function termOf(day){
+    const y = Number(String(day).slice(0, 4)) || new Date().getFullYear(), m = Number(String(day).slice(5, 7)) || 1;
+    return m <= 5 ? {from: `${y}-01-01`, ends: `${y}-06-01`} : m <= 7 ? {from: `${y}-06-01`, ends: `${y}-08-01`} : {from: `${y}-08-01`, ends: `${y + 1}-01-01`};
+  }
   // the period now: {key, ends (the first day of the next one, ISO), how ("every two weeks" / "a term" / "a month for each course")}
   const perWords = n => n === 7 ? "a week" : n % 7 === 0 ? `every ${["", "", "two", "three", "four"][n / 7] || n / 7} weeks` : `every ${n} days`;
   function runPeriod(kind){
     const rule = RUN_RULES[kind] || {per: 14};
     if (rule.per === "item") return {key: "i", ends: "", how: rule.how || "for each one"};
     if (rule.per === "ever") return {key: "e", ends: "", how: rule.how || ""};
-    if (rule.per === "term") {
-      let r = null; try { r = window.SBPRO && SBPRO.termRange ? SBPRO.termRange() : null; } catch (e) { r = null; }
-      return {key: "t:" + ((r && r.from) || "x"), ends: "", how: rule.how || "a term"};
-    }
+    if (rule.per === "term") { const t = termOf(srvToday()); return {key: "t:" + t.from, ends: t.ends, how: rule.how || "a term"}; }
     if (rule.per === "month") {
       const d = new Date(), y = d.getFullYear(), m = d.getMonth(), p2 = n => String(n).padStart(2, "0");
       return {key: "m:" + y + "-" + p2(m + 1), ends: (m === 11 ? y + 1 : y) + "-" + p2(m === 11 ? 1 : m + 2) + "-01", how: rule.how || "a month"};
@@ -389,7 +420,11 @@ window.__sbPlanObj = () => PLAN;
   const U = () => RT ? RT.user : sbUser, C = () => RT ? RT.client : sb;
   // (o.guest: signed out as on a real build, a guest with no server count, for the guest paths)
   if (window.__SB_TEST) window.__sbRunsTest = (client, user, o) => { RT = client || (o && o.guest) ? {client, user: client ? user : null, guest: !!(o && o.guest)} : null; SRV.uid = ""; SRV.kinds = null; };
-  const SRV = {uid: "", kinds: null, at: 0, busy: null};
+  // takes: the id of the last use taken of each kind (studyboard_take_run's "take"), which a give-back names
+  const SRV = {uid: "", kinds: null, at: 0, busy: null, takes: {}};
+  // the server answered {"pro": true} where the signed token says free: not believed; the plan is checked again (once a minute at most)
+  let pmAt = 0;
+  function proMismatch(){ if (Date.now() - pmAt < 60000) return; pmAt = Date.now(); try { refresh(); } catch (e) {} }
   // tests only: a test build (PRO_ENFORCED false, the paywall forced on with "studyboard:paywall-test") or window.__SB_TEST, signed out.
   // A real build has PRO_ENFORCED true, so this is never on there
   const runsLocal = () => !U() && !(RT && RT.guest) && (!!window.__SB_TEST || !STORE.enforcedByApp);
@@ -401,7 +436,12 @@ window.__sbPlanObj = () => PLAN;
     const uid = U().id;
     SRV.busy = (async () => {
       try {
+        const t0 = Date.now();
         const {data, error} = await C().rpc("studyboard_free_runs");
+        if (!error && data && typeof data === "object" && typeof data.now === "string") learnSkew(Date.parse(data.now), t0);
+        // {"pro": true} for an account the signed token says is free isn't believed: it's an error (nothing changes here), and the
+        // plan is checked again
+        if (!error && data && data.pro === true) { proMismatch(); return; }
         if (!error && data && typeof data === "object" && data.kinds && typeof data.kinds === "object" && U() && U().id === uid) {
           const was = JSON.stringify(SRV.kinds); SRV.uid = uid; SRV.kinds = data.kinds; SRV.at = Date.now();
           if (was !== JSON.stringify(data.kinds)) setTimeout(() => { try { render(); } catch (e) {} }, 0);
@@ -419,7 +459,9 @@ window.__sbPlanObj = () => PLAN;
     const all = state && state.settings && state.settings.freeRuns, r = all && typeof all === "object" ? all[kind] : null, p = runPeriod(kind);
     // keep: what a kind with keep (a PDF, a paper) was ever used on, carried into later periods: it stays open for good
     const keep = r && typeof r === "object" && Array.isArray(r.keep) ? r.keep : [];
-    return r && typeof r === "object" && r.p === p.key ? {p: r.p, n: Number(r.n) || 0, ids: Array.isArray(r.ids) ? r.ids : [], keep} : {p: p.key, n: 0, ids: [], keep};
+    // claims: what each claim is bound to, as the server keeps it ({[item]: {due, rev}}), carried along like keep
+    const claims = r && typeof r === "object" && r.claims && typeof r.claims === "object" ? r.claims : {};
+    return r && typeof r === "object" && r.p === p.key ? Object.assign({p: r.p, n: Number(r.n) || 0, ids: Array.isArray(r.ids) ? r.ids : [], keep, claims}, r.back ? {back: 1} : {}) : {p: p.key, n: 0, ids: [], keep, claims};
   }
   function saveRun(kind, rec){
     const all = Object.assign({}, state.settings && typeof state.settings.freeRuns === "object" ? state.settings.freeRuns : {});
@@ -455,6 +497,78 @@ window.__sbPlanObj = () => PLAN;
     if (k) return srvItems(k).includes(x) || (Array.isArray(k.kept) && k.kept.map(String).includes(x));
     if (!runsLocal()) return false; const r = runRec(kind); return r.ids.includes(x) || !!((RUN_RULES[kind] || {}).keep && r.keep.includes(x));
   };
+  /* What a claim is bound to (supabase-free-runs-hardening.sql). The term's free exam ("forecast") and paper ("writing") keep the
+     due date the server clamped at the claim (no earlier than yesterday, no later than the term's last day): the unlock ends
+     UNLOCK_GRACE_DAYS after it, by the server's date (srvToday), whatever the task says later. The free PDF ("pdfedit") keeps the
+     file revision (asset id) it was claimed on. */
+  const DATED = {forecast: true, writing: true}, UNLOCK_GRACE_DAYS = 1;
+  const isDay = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
+  const plusDays = (d, n) => { const x = new Date(d + "T00:00:00"); x.setDate(x.getDate() + n); return iso(x); };
+  // this thing's claim for a kind that reopens: {item, due, rev} as the server keeps it; {} for one it keeps nothing more about (a
+  // server from before the hardening); null for none
+  function claimOf(kind, id){
+    if (!id || !runUsedOn(kind, id)) return null;
+    const x = String(id), k = srvKind(kind);
+    if (k) { const cs = Array.isArray(k.claims) ? k.claims.filter(c => c && String(c.item) === x) : []; return cs.length ? cs[cs.length - 1] : {}; }
+    const c = runRec(kind).claims[x]; return c && typeof c === "object" ? c : {};
+  }
+  // the last day the free exam's or paper's unlock is open (its kept due date and the day of grace); "" when none is kept
+  const claimEnd = (kind, id) => { const c = claimOf(kind, id); return c && isDay(c.due) ? plusDays(c.due, UNLOCK_GRACE_DAYS) : ""; };
+  // the unlock on this claimed exam or paper is still open
+  function claimOpen(kind, id){
+    const c = claimOf(kind, id); if (!c) return false;
+    if (isDay(c.due)) return srvToday() <= plusDays(c.due, UNLOCK_GRACE_DAYS);
+    // a claim with no date kept (a server from before the hardening): the task's own date, as before
+    const t = state.tasks[id]; return !(t && t.due && t.due < srvToday());
+  }
+  // the date a new claim is kept with, as the server clamps it (tests count in settings the same way)
+  const clampDue = d => { const today = srvToday(), last = plusDays(termOf(today).ends, -1), y = plusDays(today, -1); return d < y ? y : d > last ? last : d; };
+  /* Edit PDF's free PDF, for this file at this revision (rev: the asset id of the version open): "open" when it's the revision it
+     was claimed on (or the editor's own save of it); "other" when the file was claimed on another revision (a new version uploaded
+     since needs Pro, or next term's free PDF); "" when the file isn't the free one. A claim from before revisions were kept is
+     bound to the revision it's next opened on. */
+  const pdfBound = new Set();
+  function pdfFree(fid, rev){
+    const c = claimOf("pdfedit", fid); if (!c) return "";
+    if (!c.rev) {
+      const k = srvKind("pdfedit");
+      if (rev && k && Array.isArray(k.claims) && !pdfBound.has(fid)) { pdfBound.add(fid); takeRun("pdfedit", fid, {quiet: true, rev}).catch(() => {}); }
+      return "open";
+    }
+    return !rev || c.rev === rev ? "open" : "other";
+  }
+  // the editor saved the free PDF's revision prev as rev: the claim moves along with it
+  function pdfMoved(fid, prev, rev){
+    if (!paywall() || isPro() || !fid || !rev || !prev || prev === rev) return Promise.resolve(false);
+    const c = claimOf("pdfedit", fid); if (!c || (c.rev && c.rev !== prev)) return Promise.resolve(false);
+    // shown at once (the editor reopens on the new version straight away); the server's answer follows
+    const k = srvKind("pdfedit"), mine = k && Array.isArray(k.claims) ? k.claims.filter(x => x && String(x.item) === String(fid)).pop() : null;
+    if (mine) mine.rev = rev;
+    return takeRun("pdfedit", fid, {quiet: true, rev, prev}).catch(() => false);
+  }
+  // a new version uploaded to the free PDF: say that free editing stays with the version it was claimed on
+  function pdfNewVersionNote(fid){
+    if (!paywall() || isPro() || !claimOf("pdfedit", fid)) return;
+    setTimeout(() => toast("Free editing stays with the version of this PDF you chose. The new version needs Pro, or next term's free PDF.", null, {label: "See Pro", fn: () => proSheet("Edit every PDF, and every version of it, with Studyboard Pro.")}), 900);
+  }
+  // asks for this task's due date (the free exam or paper needs one before it can be claimed) and saves it on the task.
+  // Resolves the date, or "" when none was given
+  async function askDue(id){
+    const t = state.tasks[id]; if (!t) return "";
+    if (isDay(t.due)) return t.due;
+    const w = SLOT_WORD[slotOf(t)] || "item";
+    for (let i = 0; i < 3; i++) {
+      const v = await askBox({title: "When Is It Due?", text: `Add this ${w}'s due date first. The free plan's Pro tools on it last until the day after it's due.`, input: {label: "Due date", type: "date", value: ""}, yes: "Save Date", no: "Not Now"});
+      if (v == null || v === false) return "";
+      const d = String(v).trim();
+      if (!isDay(d)) { toast("Choose a date."); continue; }
+      if (d < srvToday()) { toast("Choose today or a later date."); continue; }
+      const cur = state.tasks[id]; if (!cur) return "";
+      applyChanges([{kind: "task", id, after: Object.assign(clone(cur), {due: d})}], `Due date set: ${cur.title}`);
+      return d;
+    }
+    return "";
+  }
   const signInFor = kind => { toast(`Sign in to use your free ${runWords(kind, 1)}. Free uses go with your account.`, null, {label: "Sign In", fn: () => { try { sbAsk(); } catch (e) {} }}); };
   /* How a free count reads, everywhere: on a button, in a sheet's note, and in the toast after one is used. One format:
        "1 free"                          nothing to say about when more come (a free use for good, or one for each paper)
@@ -497,18 +611,36 @@ window.__sbPlanObj = () => PLAN;
   }
   // Take one free run of this kind (on id: the course, exam or PDF, where it matters), before the work starts. Resolves true when
   // the work may go ahead: Pro, or a free run was taken (or this thing already had one, for a kind that reopens). Resolves false,
-  // having said why (sign in, no connection, none left: the Pro sheet with why), when it may not. o: {quiet, why}
+  // having said why (sign in, no connection, none left: the Pro sheet with why), when it may not. o: {quiet, why, due, rev, prev}:
+  // due: the exam's or paper's due date ("forecast" and "writing": the task's own, else it's asked for first); rev: the PDF's
+  // revision ("pdfedit"); prev: the revision the editor saved it from
+  const ENDED = kind => `The free plan's Pro tools on this ${SLOT_WORD[kind] || "item"} ended the day after it was due. It's still here to read and export.`;
   async function takeRun(kind, id, o){
     o = o || {};
     // only a verified plan (the signed token or the server's row) skips the server; the quick "was Pro last time" hint doesn't
     if (!paywall() || paid()) return true;
     const rule = ruleOf(kind); if (!rule) return false;
     const item = id == null ? "" : String(id).slice(0, 200);
+    const dated = !!DATED[kind] && !!item, rev = kind === "pdfedit" && o.rev ? String(o.rev).slice(0, 200) : "", prev = rev && o.prev ? String(o.prev).slice(0, 200) : "";
+    // a new free exam or paper needs a due date: the task's, else asked for now
+    let due = "";
+    if (dated && !runUsedOn(kind, item)) {
+      due = isDay(o.due) ? o.due : state.tasks[item] && isDay(state.tasks[item].due) ? state.tasks[item].due : await askDue(item);
+      if (!due) return false;
+    }
     if (runsLocal()) {
-      if (rule.reuse && item && (runRec(kind).ids.includes(item) || (rule.keep && runRec(kind).keep.includes(item)))) return true;
+      const r0 = runRec(kind), c0 = item ? r0.claims[item] : null;
+      if (rule.reuse && item && (r0.ids.includes(item) || (rule.keep && r0.keep.includes(item)))) {
+        if (dated && !claimOpen(kind, item)) { toast(ENDED(kind)); return false; }
+        if (!(kind === "pdfedit" && rev && c0 && c0.rev && c0.rev !== rev && c0.rev !== prev)) {
+          if (kind === "pdfedit" && rev && (!c0 || !c0.rev || c0.rev === prev)) { r0.claims = Object.assign({}, r0.claims, {[item]: Object.assign({}, c0 || {}, {rev})}); saveRun(kind, r0); }
+          return true;
+        }
+      }
       if (!(runsLeft(kind, perThing(rule) ? item : undefined) > 0)) { runsGone(kind, o.why); return false; }
       const r = runRec(kind); r.n += 1; if (item) r.ids = r.ids.concat([item]).slice(perThing(rule) ? -400 : -20);
       if (rule.keep && item) r.keep = r.keep.concat([item]).slice(-200); else if (!r.keep.length) delete r.keep;
+      if (item && (dated || rev)) r.claims = Object.assign({}, r.claims, {[item]: dated ? {due: clampDue(due)} : {rev}});
       saveRun(kind, r);
       if (!o.quiet) sayLeft(kind, runsLeft(kind, perThing(rule) ? item : undefined));
       return true;
@@ -516,27 +648,56 @@ window.__sbPlanObj = () => PLAN;
     if (!U() || !C()) { signInFor(kind); return false; }
     if (navigator.onLine === false) { toast(`Connect to the internet to use your free ${runWords(kind, 1)}.`); return false; }
     let r = null;
-    try { const {data, error} = await C().rpc("studyboard_take_run", {p_kind: kind, p_item: item}); if (error) throw error; r = data; } catch (e) { r = null; }
+    const args = Object.assign({p_kind: kind, p_item: item}, due ? {p_due: due} : {}, rev ? {p_rev: rev} : {}, prev ? {p_prev: prev} : {});
+    try {
+      let {data, error} = await C().rpc("studyboard_take_run", args);
+      // a server from before supabase-free-runs-hardening.sql has only the two-argument function
+      if (error && missing(error) && Object.keys(args).length > 2) ({data, error} = await C().rpc("studyboard_take_run", {p_kind: kind, p_item: item}));
+      if (error) throw error; r = data;
+    } catch (e) { r = null; }
     if (!r || typeof r !== "object") { toast(`Couldn't reach Studyboard to use your free ${runWords(kind, 1)}. Check your connection and try again.`); return false; }
-    if (r.ok && r.pro) { refresh(); return true; }   // the server says Pro (the app catches up)
+    if (r.ok && r.pro) {
+      // the server says Pro. With the signing key set, only the signed token says so: a server yes for an account the token says is
+      // free is an error here (not a free pass), and the plan is checked again
+      if (hasKey() && !P.edBad) { proMismatch(); toast(`Couldn't check your plan to use your free ${runWords(kind, 1)}. Try again in a moment.`); return false; }
+      refresh(); return true;
+    }
     if (!r.ok) {
       if (r.why === "signin") signInFor(kind);
       else if (r.why === "none") { await loadRuns(true); runsGone(kind, o.why); }
+      else if (r.why === "due") toast(`Add a due date to this ${SLOT_WORD[kind] || "item"} first.`);
+      else if (r.why === "ended") { toast(ENDED(kind)); loadRuns(true); }
       else toast("That can't be used on the free plan.");
       return false;
     }
+    if (Number.isInteger(r.take)) SRV.takes[kind] = r.take;
     const k = srvKind(kind);
     if (k && !r.reused) { k.used = (Number(k.used) || 0) + 1; if (item) k.items = srvItems(k).concat([item]); }
+    if (k && item && (isDay(r.due) || r.rev)) {
+      const cs = Array.isArray(k.claims) ? k.claims.filter(c => !(c && String(c.item) === item)) : [];
+      const was = Array.isArray(k.claims) ? k.claims.filter(c => c && String(c.item) === item).pop() : null;
+      k.claims = cs.concat([Object.assign({}, was || {}, {item}, isDay(r.due) ? {due: r.due} : {}, r.rev ? {rev: r.rev} : {})]);
+    }
     loadRuns(true);
     if (!o.quiet && !r.reused) sayLeft(kind, Number.isInteger(r.left) ? r.left : runsLeft(kind, perThing(rule) ? item : undefined));
     return true;
   }
-  // give the last one back (a recording thrown away in its first two minutes, a job that failed); the server allows one a period
+  /* Give the last one back, for the kinds whose work no server takes part in, so only the app knows it failed (GIVE_BACK): a
+     recording thrown away in its first two minutes or a capture that couldn't be saved (lecture), a whiteboard picture that
+     couldn't be stored (wbpic), a free talk deleted before any run of it counted (present). The server gives back only the take
+     named (the last one taken here), within 10 minutes, once a period. The AI-powered kinds are given back by the AI Worker when
+     its own job fails (studyboard_refund_run_for, service role only), never from here. */
+  const GIVE_BACK = {lecture: true, wbpic: true, present: true};
   async function refundRun(kind){
-    if (!paywall() || isPro() || !RUN_RULES[kind]) return false;
-    if (runsLocal()) { const r = runRec(kind); if (!r.n) return false; r.n -= 1; r.ids = r.ids.slice(0, -1); saveRun(kind, r); return true; }
+    if (!paywall() || isPro() || !RUN_RULES[kind] || !GIVE_BACK[kind]) return false;
+    if (runsLocal()) { const r = runRec(kind); if (!r.n || r.back) return false; r.n -= 1; r.ids = r.ids.slice(0, -1); r.back = 1; saveRun(kind, r); return true; }
     if (!U() || !C()) return false;
-    try { const {data, error} = await C().rpc("studyboard_refund_run", {p_kind: kind}); if (!error && data === true) { await loadRuns(true); return true; } } catch (e) {}
+    const take = SRV.takes[kind];
+    try {
+      let {data, error} = await C().rpc("studyboard_refund_run", Number.isInteger(take) ? {p_kind: kind, p_take: take} : {p_kind: kind});
+      if (error && missing(error) && Number.isInteger(take)) ({data, error} = await C().rpc("studyboard_refund_run", {p_kind: kind}));
+      if (!error && data === true) { delete SRV.takes[kind]; await loadRuns(true); return true; }
+    } catch (e) {}
     return false;
   }
   // the free allowance, in words: "1 free Quiz Me session every two weeks", "1 free Rubric Check a month"
@@ -569,10 +730,13 @@ window.__sbPlanObj = () => PLAN;
     proSheet(msg);
   }
   /* "One of each": each term a free student's first exam, first paper and first FREE_PRESENTATIONS presentations are unlocked for
-     every Pro tool attached to them, until their due date. The student picks which one ("Try Free on This Exam"), and it is taken like any other free use,
-     on the server, against the thing's id. The three slots ride on the kinds the server already counts once a term against an item:
+     every Pro tool attached to them, until the day after their due date. The student picks which one ("Try Free on This Exam"), and it is taken like any other free use,
+     on the server, against the thing's id, with its due date (asked for first when it has none), which the server clamps and keeps:
+     the window ends by that date and the server's clock (claimOpen), so renaming or re-dating the task doesn't move it.
+     The three slots ride on the kinds the server already counts once a term against an item:
        exam  -> "forecast" (one exam a term; an exam whose Exam Day Forecast was opened free this term is that exam)
-       paper -> "writing"  (one paper a term; kept for good in the Writing Studio, Pro tools for it until it's due)
+       paper -> "writing"  (one paper a term; Pro tools for it until the day after it's due, then the Writing Studio opens it to
+                            read and export only: freeEnded)
        talk  -> "present"  (FREE_PRESENTATIONS a term: Rehearse claims it when a talk's first run that counts is saved,
                             against the talk's task id, or the presentation's own id when it has no task; its window and
                             binding are SBPRESENT's, so freeOn asks it, and it isn't unlocked by hand: canUnlock is false)
@@ -593,12 +757,17 @@ window.__sbPlanObj = () => PLAN;
     return "";
   }
   const slotWord = t => SLOT_WORD[slotOf(t)] || "item";
-  // the free unlock is on this task now: taken on it this term (a paper's for good) and not past its due date
+  // the free unlock is on this task now: claimed on it, and not past the due date the server kept at the claim and its day of grace
+  // (by the server's clock: renaming or re-dating the task, or turning the device's clock, doesn't move it)
   function freeOn(id){
     const t = id && state.tasks[id], k = slotOf(t); if (!k) return false;
     if (k === "present") { try { return !!(window.SBPRESENT && SBPRESENT.freeTask && SBPRESENT.freeTask(id)); } catch (e) { return false; } }
-    if (t.due && t.due < todayISO()) return false;
-    try { return runUsedOn(k, id); } catch (e) { return false; }
+    try { return claimOpen(k, id); } catch (e) { return false; }
+  }
+  // the paper (or exam) was this term's free one, and its window has ended: it opens to read and export, with no new Pro work
+  function freeEnded(id){
+    const t = id && state.tasks[id], k = slotOf(t); if (!t || !DATED[k] || !paywall() || isPro()) return false;
+    try { return !!claimOf(k, id) && !claimOpen(k, id); } catch (e) { return false; }
   }
   // every Pro tool is open on this task: Pro (or the paywall off), or the free plan's unlock is on it
   function unlocked(id){
@@ -608,22 +777,30 @@ window.__sbPlanObj = () => PLAN;
   // this term's free one of its kind is still there to put on this task
   function canUnlock(id){
     const t = id && state.tasks[id], k = slotOf(t);
-    if (!k || k === "present" || !paywall() || isPro() || freeOn(id) || t.status === "done" || (t.due && t.due < todayISO())) return false;
+    if (!k || k === "present" || !paywall() || isPro() || freeOn(id) || t.status === "done" || (t.due && t.due < srvToday())) return false;
+    // already claimed, and its window over: not again
+    if (DATED[k] && claimOf(k, id)) return false;
     return runsLeft(k) > 0;
   }
-  const unlockDay = d => new Date(d + "T00:00:00").toLocaleDateString(undefined, {month: "short", day: "numeric"});
-  const untilOf = t => t && t.due ? unlockDay(t.due) : "the end of term";
+  const dayWords = d => new Date(d + "T00:00:00").toLocaleDateString(undefined, {month: "short", day: "numeric"});
+  // the date the free unlock runs to, as it's shown: the claim's kept due date (once claimed), else what a claim now would keep
+  // (the task's due date as the server clamps it). The day of grace after it isn't promised, only allowed
+  const untilOf = t => {
+    const c = t && t.id ? claimOf(slotOf(t), t.id) : null;
+    if (c && isDay(c.due)) return dayWords(c.due);
+    return t && isDay(t.due) ? dayWords(clampDue(t.due)) : "its due date";
+  };
+  // "This exam is unlocked: Pro tools free until Dec 14" (free plan, on the unlocked one only)
   // a free talk's window ends on its own day (SBPRESENT.free.windowEnd: the due date at the claim plus the grace days, following a
   // later due date only so far), not on the task's due date
   function talkUntil(id){
     try {
-      const F = window.SBPRESENT && SBPRESENT.free, c = F && F.claims ? F.claims().find(x => x && x.taskId === id) : null, end = c && F.windowEnd ? F.windowEnd(c) : "";
-      if (end) return unlockDay(end);
+      const F = window.SBPRESENT && SBPRESENT.free, c = F && F.claims ? F.claims().find(x => x && x.taskId === id) : null, end = F && c && F.windowEnd ? F.windowEnd(c) : "";
+      if (end) return dayWords(end);
       if (c) return "the end of term";
     } catch (e) {}
     return untilOf(state.tasks[id]);
   }
-  // "This exam is unlocked: Pro tools free until Dec 14" (free plan, on the unlocked one only; a talk: until its free window ends)
   function unlockLine(id){
     if (!paywall() || isPro() || !freeOn(id)) return "";
     return `This ${slotWord(id)} is unlocked: Pro tools free until ${slotOf(id) === "present" ? talkUntil(id) : untilOf(state.tasks[id])}`;
@@ -633,10 +810,12 @@ window.__sbPlanObj = () => PLAN;
   // put this term's free one on this task (asked first: it's one a term). Resolves true once every Pro tool is open on it
   async function unlock(id, o){
     o = o || {};
-    const t = id && state.tasks[id], k = slotOf(t); if (!t || !k) { proSheet(o.why || ""); return false; }
+    let t = id && state.tasks[id]; const k = slotOf(t); if (!t || !k) { proSheet(o.why || ""); return false; }
     if (unlocked(id)) return true;
     const w = SLOT_WORD[k], nm = [courseOf(t.courseId) ? courseLabel(courseOf(t.courseId)) : "", t.title].filter(Boolean).join(" ");
-    if (!canUnlock(id)) { slotGone(k, o.why); return false; }
+    if (!canUnlock(id)) { if (freeEnded(id)) toast(ENDED(k)); else slotGone(k, o.why); return false; }
+    // an exam or paper with no due date can't be the free one: its date first (the unlock lasts until the day after it)
+    if (DATED[k] && !isDay(t.due)) { if (!(await askDue(id))) return false; t = state.tasks[id]; if (!t) return false; }
     const a = o.ask === false ? true : await askBox({title: `Try Pro Free on This ${cap1w(w)}?`,
       text: `The free plan unlocks ${slotCount(k)} a term for every Pro tool. Use ${(ruleOf(k) || {}).n > 1 ? "one" : "it"} on ${nm}? Its Pro tools stay free until ${untilOf(t)}. Steps that use AI work as they do on the free plan now.`, yes: "Unlock It", alt: "See Pro", no: "Not Now"});
     if (a === "alt") { proSheet(o.why || ""); return false; }
@@ -1696,6 +1875,7 @@ window.__sbPlanObj = () => PLAN;
     runTerm: kind => runPeriod(kind).key, runsGuest: () => !U() && !runsLocal(),
     // the signed-in account and a call to the server through the app's Supabase client (Rehearse's free talk claim, 99-present.js)
     runsUser: () => U() || null, runsRpc: (fn, args) => U() && C() ? C().rpc(fn, args) : Promise.reject(new Error("signed out")), unlocked, canUnlock, unlock, unlockLine, unlockLabel, slotOf, slotWord, freeOn,
+    freeEnded, claimEnd, askDue, pdfFree, pdfMoved, pdfNewVersionNote, srvToday, termOf,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,

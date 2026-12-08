@@ -345,7 +345,7 @@ const LINKCARDS = (() => {
         return [{kind: "note", id: n.id, after: n}];
       }});
     } catch (e) {
-      if (took) PLAN.refundRun("link");
+      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
       if (e && e.code === "cancelled") return;
       if (!(e && e.link)) console.warn(e);
       done();

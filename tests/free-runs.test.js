@@ -203,7 +203,109 @@ try {
   const one = () => new Promise(res => { const p = spawn("psql", ["-X", "-q", "-tA", "-d", DB, "-c", `set role authenticated; select set_config('request.jwt.claim.sub', '${C}', false); select public.studyboard_take_run('mock', '')::text`]); let o = ""; p.stdout.on("data", d => o += d); p.on("close", () => res(o.trim().split("\n").pop())); });
   Promise.all(Array.from({length: 8}, one)).then(outs => {
     ok(outs.filter(o => /"ok": true/.test(o)).length === 1, "8 tries at once for the last Mock Exam: exactly 1 taken");
+    hardening();
     psql(`drop database if exists ${DB}`, "postgres");
     console.log(`\nfree-runs: ${n} checks passed`);
-  }).catch(e => { console.error(e); process.exit(1); });
+  }).catch(e => { try { psql(`drop database if exists ${DB}`, "postgres"); } catch (x) {} console.error(e.stderr ? String(e.stderr) : e); process.exit(1); });
 } catch (e) { try { psql(`drop database if exists ${DB}`, "postgres"); } catch (x) {} console.error(e.stderr ? String(e.stderr) : e); process.exit(1); }
+
+/* supabase-free-runs-hardening.sql, applied over the live supabase-free-runs.sql (with the rows the checks above left in it) */
+function hardening(){
+  const lit = v => v == null ? "null" : `'${v}'`;
+  const takeX = (who, kind, item, due, rev, prev) => JSON.parse(as(who, `select public.studyboard_take_run('${kind}', '${item || ""}', ${lit(due)}::date, ${lit(rev)}, ${lit(prev)})::text`));
+  const refund = (who, kind, takeId) => as(who, `select public.studyboard_refund_run('${kind}'${takeId != null ? `, ${takeId}` : ""})`);
+  const B = "22222222-2222-2222-2222-222222222222";
+  const usedBefore = state(B).kinds;
+  file("supabase-free-runs-hardening.sql"); file("supabase-free-runs-hardening.sql");
+  ok(true, "hardening: loads over the live file and its rows, and loads again");
+  const after = state(B).kinds;
+  ok(Object.keys(usedBefore).every(k => after[k].used === usedBefore[k].used) && JSON.stringify(after.pdfedit.kept.sort()) === JSON.stringify(usedBefore.pdfedit.kept.sort()), "hardening: every count from before is still counted");
+  ok(typeof state(B).now === "string" && Math.abs(Date.parse(state(B).now) - Date.now()) < 60000, "hardening: the state carries the server's time");
+  ok(as(B, `select public.studyboard_take_run('print', '') ->> 'ok'`) === "false", "hardening: the app's two-argument call still works");
+  psql(`delete from public.studyboard_config where key = 'free_runs'`);   // the default counts again
+
+  /* 1. One owner for each account, whatever its email */
+  const E = "e1e1e1e1-7777-7777-7777-777777777777", G = "e2e2e2e2-8888-8888-8888-888888888888", H = "e3e3e3e3-9999-9999-9999-999999999999", I = "e4e4e4e4-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+  psql(`insert into auth.users (id, email) values ('${E}', 'kim.park@gmail.com')`);
+  ok(psql(`select count(*) from public.studyboard_email_links where user_id = '${E}'`) === "1", "owner: the sign-up's email is recorded");
+  const owner0 = psql(`select public.studyboard_run_who('${E}')`);
+  ok(takeX(E, "quiz").ok, "owner: a Quick Check taken");
+  psql(`update auth.users set email = 'kp-new@example.edu' where id = '${E}'`);
+  ok(psql(`select count(*) from public.studyboard_email_links where user_id = '${E}'`) === "2", "owner: the new email is recorded too");
+  eq(psql(`select public.studyboard_run_who('${E}')`), owner0, "owner: the key doesn't change with the email");
+  ok(takeX(E, "quiz").why === "none" && state(E).kinds.quiz.used === 1, "owner: a new email gives no fresh set");
+  psql(`insert into auth.users (id, email) values ('${G}', 'kimpark+again@googlemail.com')`);
+  ok(takeX(G, "quiz").why === "none", "owner: a new account on an alias of the old address shares the count");
+  psql(`insert into auth.users (id, email) values ('${H}', 'hal@example.edu')`);
+  ok(takeX(H, "link").ok, "owner: Cards From a Link taken");
+  psql(`update auth.users set email = 'hal2@example.edu' where id = '${H}'`); psql(`delete from auth.users where id = '${H}'`);
+  psql(`insert into auth.users (id, email) values ('${I}', 'hal2@example.edu')`);
+  ok(takeX(I, "link").why === "none", "owner: the account deleted and made again with its later email: still used");
+  { let threw = false; try { as(E, `select public.studyboard_run_owner('${E}')`); } catch (e) { threw = /permission denied/.test(String(e.stderr || e.message)); } ok(threw, "owner: a student can't ask for the key"); }
+  eq(psql(`set role service_role; select public.studyboard_run_owner('${E}')`), owner0, "owner: the AI Worker (service role) gets the stable key");
+  { let threw = false; try { as(E, `select count(*) from public.studyboard_email_links`); } catch (e) { threw = /permission denied/.test(String(e.stderr || e.message)); } ok(threw, "owner: the email links can't be read by a student"); }
+
+  /* 2. Giving back */
+  const J = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+  psql(`insert into auth.users (id, email) values ('${J}', 'jo@example.edu')`);
+  const qj = takeX(J, "quiz");
+  ok(qj.ok && Number.isInteger(qj.take), "refund: a take says which one it was");
+  eq(refund(J, "quiz", qj.take), "f", "refund: an AI-powered kind (Quick Check) can't be given back by the student");
+  ok(takeX(J, "quiz").why === "none", "refund: so it stays used");
+  { let threw = false; try { as(J, `select public.studyboard_refund_run_for('${J}', 'quiz', ${qj.take})`); } catch (e) { threw = /permission denied/.test(String(e.stderr || e.message)); } ok(threw, "refund: a student can't call the AI Worker's give-back"); }
+  eq(psql(`set role service_role; select public.studyboard_refund_run_for('${J}', 'quiz', ${qj.take})`), "t", "refund: the AI Worker gives back a failed job's use");
+  eq(psql(`set role service_role; select public.studyboard_refund_run_for('${J}', 'quiz', ${qj.take})`), "f", "refund: …once for that take");
+  for (const k of ["photo", "rubric", "solve", "mock", "teach", "link", "print"]) eq(refund(J, k), "f", `refund: ${k} can't be given back by the student`);
+  const l1 = takeX(J, "lecture");
+  eq(refund(J, "lecture", l1.take + 999), "f", "refund: a lecture: not some other take");
+  eq(refund(J, "lecture", l1.take), "t", "refund: a lecture that couldn't be saved is given back");
+  eq(refund(J, "lecture", l1.take), "f", "refund: not twice for one take");
+  const l2 = takeX(J, "lecture");
+  eq(refund(J, "lecture", l2.take), "f", "refund: one a period");
+  const w1 = takeX(J, "wbpic");
+  eq(refund(J, "wbpic", w1.take), "t", "refund: a whiteboard picture that couldn't be stored is given back");
+
+  /* 3. Claims: the date and the revision */
+  const K = "cccccccc-cccc-cccc-cccc-cccccccccccc", L = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+  psql(`insert into auth.users (id, email) values ('${K}', 'kay@example.edu'), ('${L}', 'lu@example.edu')`);
+  const today = psql(`select (now() at time zone 'UTC')::date`), termLast = psql(`select public.studyboard_term_end((now() at time zone 'UTC')::date) - 1`);
+  eq(takeX(K, "forecast", "ex1"), {ok: false, why: "due"}, "claim: an exam with no due date can't be the free exam");
+  ok(takeX(K, "writing", "p1").why === "due", "claim: nor a paper with no due date");
+  const fx = takeX(K, "forecast", "ex1", "2099-06-01");
+  ok(fx.ok && fx.due === termLast, "claim: a due date after the term is clamped to the term's last day");
+  const wx = takeX(K, "writing", "p1", "2001-01-01");
+  ok(wx.ok && wx.due === psql(`select (now() at time zone 'UTC')::date - 1`), "claim: a due date in the past is clamped to yesterday");
+  eq(takeX(K, "writing", "p1", "2099-01-01"), {ok: true, reused: true, due: wx.due}, "claim: re-dating the paper doesn't move its window");
+  ok(state(K).kinds.writing.claims.length === 1 && state(K).kinds.writing.claims[0].due === wx.due && state(K).kinds.forecast.claims[0].item === "ex1", "claim: the state returns each claim's date");
+  psql(`update public.studyboard_free_runs set due = (now() at time zone 'UTC')::date - 2 where who = public.studyboard_run_who('${K}') and kind = 'writing'`);
+  eq(takeX(K, "writing", "p1", "2099-01-01"), {ok: false, why: "ended", due: psql(`select (now() at time zone 'UTC')::date - 2`)}, "claim: after the due date and its day of grace, the paper's free Pro work has ended");
+  ok(takeX(K, "writing", "p2", "2099-01-01").why === "none", "claim: and no other paper this term");
+  psql(`update public.studyboard_free_runs set due = null where who = public.studyboard_run_who('${K}') and kind = 'forecast'`);
+  ok(state(K).kinds.forecast.claims[0].due === termLast && takeX(K, "forecast", "ex1").reused === true, "claim: a claim from before the dates ends on the last day of its term");
+  ok(today <= termLast, "claim: (today is in the term)");
+  // the PDF
+  const p1 = takeX(L, "pdfedit", "f1", null, "asset-r1");
+  ok(p1.ok && p1.rev === "asset-r1", "claim: the free PDF keeps the revision it was claimed on");
+  eq(takeX(L, "pdfedit", "f1", null, "asset-r1"), {ok: true, reused: true, rev: "asset-r1"}, "claim: that revision opens again");
+  ok(takeX(L, "pdfedit", "f1", null, "asset-uploaded").why === "none", "claim: a new uploaded version of it is a new PDF (none left this term)");
+  eq(takeX(L, "pdfedit", "f1", null, "asset-r2", "asset-r1"), {ok: true, reused: true, rev: "asset-r2"}, "claim: the editor's own save moves the claim along");
+  ok(takeX(L, "pdfedit", "f1", null, "asset-r1").why === "none", "claim: and the old revision is no longer the free one");
+  ok(state(L).kinds.pdfedit.claims[0].rev === "asset-r2", "claim: the state returns the revision");
+  psql(`update public.studyboard_free_runs set rev = null where who = public.studyboard_run_who('${L}') and kind = 'pdfedit'`);
+  eq(takeX(L, "pdfedit", "f1", null, "asset-x"), {ok: true, reused: true, rev: "asset-x"}, "claim: a claim from before the revisions is bound to the first one it opens");
+  ok(takeX(L, "pdfedit", "f1", null, "asset-y").why === "none", "claim: …and then only that one");
+  // next term: a new claim on the new version
+  psql(`update public.studyboard_free_runs set period = 't:2001-1' where who = public.studyboard_run_who('${L}') and kind = 'pdfedit'`);
+  ok(takeX(L, "pdfedit", "f1", null, "asset-y").left === 0 && takeX(L, "pdfedit", "f1", null, "asset-y").reused === true, "claim: next term, the new version can be the new free PDF");
+
+  /* 4. Terms */
+  const te = d => psql(`select public.studyboard_term_end('${d}')`);
+  eq(["2026-01-01", "2026-05-31", "2026-06-01", "2026-07-31", "2026-08-01", "2026-12-31"].map(te), ["2026-06-01", "2026-06-01", "2026-08-01", "2026-08-01", "2027-01-01", "2027-01-01"], "terms: January to May, June and July, August to December");
+  const m = Number(today.slice(5, 7)), y = today.slice(0, 4);
+  eq(psql(`select public.studyboard_run_period('term')`), `t:${y}-${m <= 5 ? 1 : m <= 7 ? 2 : 3}`, "terms: this term's key, in the same shape as before");
+  eq(psql(`select public.studyboard_run_ends('term')`), te(today), "terms: this term ends when the next begins");
+
+  /* supabase-free-plan.sql (not applied yet) goes on top of it */
+  file("supabase-free-plan.sql");
+  ok(takeX(J, "week").ok && state(J).kinds.week.used === 1 && state(J).kinds.lecture.n === 2, "free plan: its rules load over the hardened functions");
+}

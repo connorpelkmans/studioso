@@ -1336,22 +1336,27 @@ const BETA = true;
 const betaHead = html => BETA ? html.replace(/(<span class="sh-kick">[^<]*)(<\/span>)/, '$1<span class="sb-beta" title="Beta: still being improved">Beta</span>$2').replace(/(<span class="g2-ring sh-ring"[^>]*>)/, '$1<span class="sb-beta sb-beta-alt" aria-hidden="true">Beta</span>') : html;
 const PRO_WHY = "Writing Studio is part of Studyboard Pro: a reference manager for every paper, with Zotero's citation engine and thousands of styles, quotes from your highlights, an outline and a citation check.";
 
-/* The free plan: the whole Studio on one paper a term (PLAN "writing" in 10-plan.js, kept for good). The paper that used it opens as it
-   does on Pro, for good, and stays open in later terms; any other paper (and My Library and Zotero without a paper) is Pro. */
+/* The free plan: the whole Studio on one paper a term (PLAN "writing" in 10-plan.js). The paper that used it opens as it does on Pro
+   until the day after the due date the server kept when it was claimed (PLAN.unlocked; renaming or re-dating the paper doesn't
+   move it). After that it still opens, to read and export only (readOnly: nothing new is saved and no Pro tool runs); any other
+   paper (and My Library and Zotero without a paper) is Pro. */
 const wsPlan = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
-const freeHere = id => { const L = wsPlan(); try { return !!(id && L && L.runUsedOn && L.runUsedOn("writing", id)); } catch (e) { return false; } };
 const freeLeft = () => { const L = wsPlan(); try { return L && L.runsLeft ? L.runsLeft("writing") : 0; } catch (e) { return 0; } };
 // locked for this paper (no id: anything without a paper)
-// (the free paper is the free plan's paper slot, "one of each": PLAN.unlocked opens every Pro tool on it until it's due; the
-// Writing Studio keeps it open for good)
-const lockedFor = id => !!(window.SBPRO && SBPRO.locked()) && !freeHere(id) && !(id && wsPlan() && wsPlan().unlocked && wsPlan().unlocked(id));
+// (the free paper is the free plan's paper slot, "one of each": PLAN.unlocked opens every Pro tool on it until the day after it's due)
+const lockedFor = id => !!(window.SBPRO && SBPRO.locked()) && !(id && wsPlan() && wsPlan().unlocked && wsPlan().unlocked(id));
+// this term's free paper, its window over: it opens to read and export only
+const readOnly = id => { const L = wsPlan(); try { return !!(id && lockedFor(id) && L && L.freeEnded && L.freeEnded(id)); } catch (e) { return false; } };
+const RO_WHY = "The free plan's Writing Studio on this paper ended the day after it was due. You can still read it and export it; more work on it comes with Studyboard Pro.";
 // what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
 const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">PRO</span>';
 // offer this term's free paper (asked first: it's one a term); resolves true once it's this paper's
 async function useFree(id){
   const t = state.tasks[id], L = wsPlan(); if (!t || !L) return false;
   if (!(freeLeft() > 0)) { if (L.runsGone) L.runsGone("writing", PRO_WHY); else L.openSheet(PRO_WHY); return false; }
-  const a = await askBox({title: "Use Your Free Paper?", text: `The free plan gets the whole Writing Studio on one paper a term: sources, quotes from your highlights, an outline and a citation check. Use it on ${t.title}? It stays open for this paper for good, as much as you like. Your next free paper comes next term.`, yes: "Use It Here", alt: "See Pro", no: "Not Now"});
+  // the free paper lasts until the day after it's due, so it needs a due date first
+  if (L.askDue && !(await L.askDue(id))) return false;
+  const a = await askBox({title: "Use Your Free Paper?", text: `The free plan gets the whole Writing Studio on one paper a term: sources, quotes from your highlights, an outline and a citation check. Use it on ${t.title}? It's open for this paper as much as you like until the day after it's due, then stays here to read and export. Your next free paper comes next term.`, yes: "Use It Here", alt: "See Pro", no: "Not Now"});
   if (a === "alt") { L.openSheet(PRO_WHY); return false; }
   if (a !== true) return false;
   return !!(await L.takeRun("writing", id, {quiet: true, why: PRO_WHY}));
@@ -1388,6 +1393,8 @@ function reqText(t){
 const styleOf = (t, w) => w.style || CITE.rules(reqText(t)).style || "apa";
 function save(t, w, label, extra, more){
   const cur = state.tasks[t.id]; if (!cur) return;
+  // the free paper after its window (read and export only): nothing new is kept
+  if (W.ro && W.ro === t.id && readOnly(t.id)) { roSay(); return; }
   const ws = {style: w.style, lang: w.lang || undefined, src: w.src.slice(0, MAX_SRC), q: w.q.slice(0, MAX_Q), out: w.out.slice(0, MAX_SEC), v: 2};
   if (w.draft) ws.draft = {t: w.draft.t, from: w.draft.from || "", fid: w.draft.fid || undefined, nid: w.draft.nid || undefined, r: w.draft.r || undefined, at: w.draft.at, h: w.draft.h, fx: w.draft.fx || undefined, ld: w.draft.ld ? 1 : undefined};
   if (w.ld) ws.ld = w.ld;
@@ -1655,13 +1662,17 @@ dlg.addEventListener("close", () => {
 
 function open(id, tab){
   const t = state.tasks[id]; if (!t) return;
-  if (lockedFor(id)) {
+  const ro = readOnly(id);
+  if (lockedFor(id) && !ro) {
     // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet
     if (tab === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) { SBRUBRIC.open(id); return; }
     // this term's free paper, offered for this one; else the Pro sheet
     useFree(id).then(ok => { if (ok) open(id, tab); });
     return;
   }
+  // the free paper after its window: open to read and export only
+  W.ro = ro ? id : "";
+  if (ro && (tab === "rubric" || tab === "check")) tab = "";
   RD = null;
   if (W.tid !== id || W.hub) Object.assign(W, {tid: id, hub: "", paste: "", res: null, tab: "", found: null, show: null, diff: null, also: null, offerOff: false, okMsg: "", redo: false, attachFor: ""});
   Object.assign(W, {view: "", edit: null, err: "", busy: "", hlPick: null, imp: null, find: null, pick: null});
@@ -2275,6 +2286,26 @@ function draw(fresh){
     if (tabs) { tabs.scrollLeft = tx; if (on) { const r = on.getBoundingClientRect(), R0 = tabs.getBoundingClientRect(); if (r.right > R0.right - 4) tabs.scrollLeft += r.right - R0.right + 12; else if (r.left < R0.left + 4) tabs.scrollLeft -= R0.left - r.left + 12; } } }
   wire(t);
   if (RB) SBRUBRIC.tabWire(W.el, t); else if (window.SBRUBRIC && SBRUBRIC.tabOff) SBRUBRIC.tabOff();
+  if (W.ro && W.ro === t.id && readOnly(t.id)) roGuard();
+}
+/* The free paper after its window: reading and exporting only. A note says so; the tabs, Export, Copy and opening a source's PDF
+   to read still work, and every other control says why it doesn't (save() keeps nothing new either) */
+const RO_OK = "[data-ws-tab], [data-ws-go], [data-ws-export], [data-ws-x], [data-ws-xsrc], [data-ws-bibcopy], [data-ws-copy], [data-ws-ccopy], [data-ws-openf], [data-ws-vback], [data-act=\"close\"], [data-act=\"ws-pro\"], .ws-ro-note *";
+let roAt = 0;
+function roSay(){ if (Date.now() - roAt < 1500) return; roAt = Date.now(); toast(RO_WHY, null, {label: "See Pro", fn: () => { try { PLAN.openSheet(PRO_WHY); } catch (e) {} }}); }
+function roGuard(){
+  const el = W.el; if (!el) return;
+  const body = el.querySelector(".ws-body");
+  if (body && !body.querySelector(".ws-ro-note")) body.insertAdjacentHTML("afterbegin", `<p class="mini ws-ro-note free-unlocked" role="note">Read and export only: this paper's free Writing Studio ended the day after it was due. <button type="button" class="btn small" data-act="ws-pro">See Pro</button></p>`);
+  el.querySelectorAll("textarea, input:not([type=checkbox]):not([type=radio])").forEach(i => { i.readOnly = true; });
+  if (el.__sbRo) return; el.__sbRo = true;
+  const stop = e => {
+    if (!(W.ro && readOnly(W.ro))) return;
+    const c = e.target && e.target.closest && e.target.closest("button, a[href], select, input, textarea, [role=button], [contenteditable=true]");
+    if (!c || !el.contains(c) || c.matches(RO_OK)) return;
+    if (e.type === "click" || e.type === "change") { e.preventDefault(); e.stopImmediatePropagation(); roSay(); }
+  };
+  el.addEventListener("click", stop, true); el.addEventListener("change", stop, true);
 }
 
 /* ---------- Export ---------- */
@@ -3296,7 +3327,7 @@ hook("act", (act, el, id) => {
   if (act !== "ws-open" && act !== "ws-stage") return false;
   const to = el && el.dataset ? el.dataset.wsTo : "";
   // offering this term's free paper: the sheet underneath stays open, so Not Now leaves the student where they were
-  if (lockedFor(id) && !(to === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) && freeLeft() > 0) {
+  if (lockedFor(id) && !readOnly(id) && !(to === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) && freeLeft() > 0) {
     useFree(id).then(ok => { if (!ok) return; if (dlg.open) dlg.close(); open(id, to); });
     return true;
   }

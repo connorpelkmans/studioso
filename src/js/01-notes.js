@@ -335,6 +335,8 @@ function fileSheet(f){
         const n = clone(cur); n.revs = n.revs.concat(Object.assign({assetId: r.id, size: r.sizeBytes, type: r.contentType, at: Date.now(), name: file.name}, r.localRel ? {localRel: r.localRel} : {})); n.updated = Date.now();
         dlg.close();
         applyChanges([{kind:"file", id: f.id, after: n}], `${n.name}: version ${n.revs.length} uploaded`);
+        // the free plan's free PDF stays free only on the version it was claimed on
+        try { if (typeof PLAN !== "undefined" && PLAN && PLAN.pdfNewVersionNote) PLAN.pdfNewVersionNote(f.id); } catch (e) {}
       } catch(err) {
         const code = err && err.code, why = code === "too_large" ? "big" : code === "quota_or_state" ? "full" : code === "unsupported_type" ? "type" : "";
         if (why) { if (dlg.open) dlg.close(); storageLimit([file], lopts, why); } else toast("Couldn't upload the new revision");

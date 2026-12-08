@@ -69,14 +69,15 @@ const txt = (page, q) => page.evaluate(q => { const e = document.querySelector(q
       t = await txt(page, ".slv-out");
       ok(await page.locator(".slv-step").count() === 2 && /W = 12 × 9\.8 = 117\.6 N/.test(t) && /ANSWER 117\.6 N/i.test(t) && !/\[\[/.test(t), "Show All Steps opens them all; the app works out each calculation: " + t.slice(0, 300));
       ok(await page.locator(".slv-step .mth").count() >= 1, "a formula is drawn as maths");
-      // (both free ones are used now; one is given back so the rest of this walk-through can go on)
+      // (both free ones are used now; the app can't give one back (only the AI Worker can), so the walk-through starts a new count)
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === 0, "the second problem used the last free one");
-      await page.evaluate(() => window.__sbPlanObj().refundRun("solve"));
-      // unreadable: said plainly, and it costs nothing
+      ok(await page.evaluate(() => window.__sbPlanObj().refundRun("solve")) === false && await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === 0, "an AI-powered free use isn't given back from the app");
+      await page.evaluate(() => { const fr = window.__sbProStudy.state().settings.freeRuns; fr.solve.n = 0; fr.solve.ids = []; });
+      // unreadable: said plainly, and it can be tried again (its free use isn't given back from the app)
       await page.click("#slvNew"); await page.waitForSelector("#slvText"); const before = await page.evaluate(() => StudyboardPlan.runsLeft("solve"));
       ctx.aiReply = {readable: false, question: "", steps: [], answer: "", note: "The photo is too blurry to read. Retake it closer, with just the one question."};
       await page.fill("#slvText", "what about this one then"); await page.click("#slvGo"); await page.waitForFunction(() => /too blurry/.test((document.querySelector("#slvStatus") || {}).textContent || ""));
-      ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === before && await page.evaluate(() => !document.querySelector("#slvGo").disabled), "a question that can't be read says why, uses none of the free ones, and can be tried again");
+      ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === before - 1 && await page.evaluate(() => !document.querySelector("#slvGo").disabled), "a question that can't be read says why, and can be tried again");
       // after Show All Steps was chosen once, the next solution opens whole
       ctx.aiReply = BIO; await page.fill("#slvText", "Explain why enzymes stop working at high temperatures."); await page.click("#slvGo"); await page.waitForSelector(".slv-ans");
       ok(await page.locator(".slv-step").count() === 3, "having chosen Show All Steps once, the next one opens with every step");

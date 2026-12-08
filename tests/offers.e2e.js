@@ -46,7 +46,8 @@ const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStud
       ok(!(await card(page)), "once used, the card is gone");
 
       // the free sessions used up, the exam more than 3 days away: the follow-up, with the quarterly plan picked
-      await page.evaluate(async () => { await StudyboardPlan.takeRun("quiz", null, {quiet: true}); }); await redraw(page); await page.waitForTimeout(200);
+      // (the Quick Check opened above may have used it already: the app no longer gives back an AI failure)
+      await page.evaluate(async () => { if (StudyboardPlan.runsLeft("quiz") > 0) await StudyboardPlan.takeRun("quiz", null, {quiet: true}); }); await redraw(page); await page.waitForTimeout(200);
       // the app's other Pro suggestions are paced (99-pro-pace.js): one a day, so the follow-up waits for another day
       ok(!(await card(page)), "the same day as the trial card, the follow-up waits (one Pro suggestion a day)");
       await page.evaluate(() => { const k = "studyboard:pace", o = JSON.parse(localStorage.getItem(k) || "{}"); (o.seen || []).forEach(x => { x.d = "2000-01-01"; }); localStorage.setItem(k, JSON.stringify(o)); }); await redraw(page); await page.waitForTimeout(200);

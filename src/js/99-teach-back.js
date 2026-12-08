@@ -133,7 +133,7 @@ async function check(){
   if (words < 12) { me.msg = me.qs ? "Say a bit more: a sentence or two for each question, as if teaching a friend." : "Say a bit more: a few sentences, as if teaching a friend who missed the class."; draw(); return; }
   if (!aiReady()) { DRAFT.set(key(), me.text); const back = [me.exId, me.topicId]; aiSetupSheet(true, {back: () => open(back[0], back[1])}); return; }
   if (spent(me.exId)) { DRAFT.set(key(), me.text); upsell(me.exId); return; }
-  // the free plan's free check is taken on the server before the AI starts; a failed one is given back
+  // the free plan's free check is taken on the server before the AI starts; a failed one is given back only by the AI Worker
   let took = false;
   if (locked(me.exId)) { if (me.busy) return; DRAFT.set(key(), me.text); me.busy = true; const ok = await PLAN.takeRun("teach", me.exId); me.busy = false; if (!ok) { draw(); return; } took = true; dlg.addEventListener("close", () => { try { render(); } catch (e) {} }, {once: true}); }
   micStop();
@@ -161,7 +161,7 @@ async function check(){
     try { record(me); } catch (e) {}
     try { finishSession(me); } catch (e) {}
   } catch (e) {
-    if (took) PLAN.refundRun("teach");
+    // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
     if (me.dropped) return;
     me.msg = e && e.code === "cancelled" ? "" : (e && e.message) || "The AI couldn't check that right now. Try again.";
   }

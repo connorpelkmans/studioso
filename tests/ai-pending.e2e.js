@@ -4,12 +4,13 @@
 // Studyboard Plus or ask the student to subscribe again.
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
+const ENT = require("./ent-token-fixture");   // the plan comes from a signed token (a test key in place of the real one)
 const root = path.join(__dirname, "..");
 const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2"};
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname); if (p === "/") p = "/index.html";
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; }
-  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(res);
+  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); if (p === "/bundle/app.js") { res.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; } fs.createReadStream(f).pipe(res);
 });
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -27,7 +28,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
       if (r.request().method() === "OPTIONS") return r.fulfill({status: 200, headers: H, body: "ok"});
       if (u.pathname === "/auth/v1/authorize") return r.fulfill({status: 302, headers: {location: u.searchParams.get("redirect_to") + "#access_token=" + jwt() + "&refresh_token=rt&expires_in=3600&token_type=bearer"}});
       if (u.pathname === "/auth/v1/user") return r.fulfill({status: 200, contentType: "application/json", body: JSON.stringify(USER)});
-      if (u.pathname.startsWith("/functions/v1/entitlement-token")) return r.fulfill({status: 404, contentType: "application/json", headers: H, body: '{"error":"not found"}'});
+      if (u.pathname.startsWith("/functions/v1/entitlement-token")) return r.fulfill({status: 200, contentType: "application/json", headers: Object.assign({"access-control-expose-headers": "X-Server-Time", "x-server-time": String(Math.floor(Date.now() / 1000))}, H), body: JSON.stringify(ENT.token(USER.id, ENT.tierOf(row)))});
       if (u.pathname.startsWith("/rest/v1/studyboard_entitlements")) return r.fulfill({status: 200, contentType: "application/json", headers: H, body: JSON.stringify(Object.assign({user_id: USER.id}, row))});
       if (u.pathname.startsWith("/rest/") || u.pathname.startsWith("/functions/")) return r.fulfill({status: 200, contentType: "application/json", headers: H, body: "[]"});
       return r.abort();
