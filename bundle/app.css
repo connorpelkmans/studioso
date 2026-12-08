@@ -10783,6 +10783,16 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
 /* (large text, or the smallest phones: it wraps as before) */
 @media (max-width:359px){#view .c2-card .c2-foot{flex-wrap:wrap}}
 html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
+
+/* Group and course pages on phones: past the first tab the header folds to one title row, so the section is in view */
+@media (max-width:639px){
+  :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-low{margin-top:0;padding:12px 16px 0;align-items:center;gap:12px}
+  :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-band{min-height:0}
+  :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-ring{width:46px;height:46px;flex:none}
+  :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-txt{padding-top:0;gap:4px}
+  :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-txt h2{font-size:1.15rem;line-height:1.2}
+  .grp-head.grp-sub .grp-chips,.grp-head.grp-sub .g2-meta > span:not(.g2-code):not(.grp-avs),.c2-head.c2-sub .g2-meta{display:none}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}

@@ -42646,6 +42646,8 @@ hook("boot", boot);
     $$("#grpDetail .grp-pane").forEach(p => { p.hidden = p.dataset.pane !== t; });
     newsSeen(g.id, t);
     $$("#grpDetail .grp-tabs [role=tab]").forEach(b => { const on = b.dataset.t === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+    // phones: past the first tab the header folds to a slim title row (103-phone-design.css), so the section starts near the top
+    if (hd) { hd.classList.toggle("grp-sub", t !== tabsOf(g)[0][0]); setTimeout(stickTabs, 0); }
     if (was) hd._html = drawKey(headHtml(g));   // the tab row now matches a fresh draw, so a live update needn't redraw the header for it
     // phones, with the tab row stuck at the top: the new section starts right under it
     const h = $("#grpHead"), tb = h && h.style.getPropertyValue("--grp-stick") && $(".grp-tabs", h), pn = $("#grpPane-" + t);
@@ -42675,7 +42677,7 @@ hook("boot", boot);
     const ms = S.members[g.id] || [], its = S.items[g.id] || [], proj = isProj(g), n = k => its.filter(x => x.kind === k && (k !== "task" || forGroupCourse(g, x.data))).length;
     const bits = [plural(ms.length, "Member")].concat(proj ? (GTL.isDay(g.project_due) ? ["Due " + fmtShort(g.project_due)] : [])
       : [[n("deck"), "Deck", "Decks"], [n("quiz"), "Quiz", "Quizzes"], [n("qa"), "Question", "Questions"], [n("task"), "Deadline", "Deadlines"]].filter(x => x[0]).map(x => plural(x[0], x[1], x[2])));
-    return `<div class="deck-head grp-head g2-head k-${proj ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}" id="grpHead" style="--c:${esc(grpColor(g))}">
+    return `<div class="deck-head grp-head g2-head k-${proj ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}${curTab(g) !== tabsOf(g)[0][0] ? " grp-sub" : ""}" id="grpHead" style="--c:${esc(grpColor(g))}">
       <div class="g2-band"><span class="g2-kick">${proj ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group"}</span>
         <div class="row-actions">${proj || !featOn(g, "together") ? "" : `<button class="btn g2-session" data-act="room-start">Study Together Now</button>`}${isHub(g) ? "" : `<button class="btn primary" data-act="grp-invite" data-id="${esc(g.id)}">${proj ? "Invite Teammates" : "Invite Classmates"}</button>`}${isOwner(g) ? `<button class="btn" data-act="grp-edit" data-id="${esc(g.id)}" aria-label="${proj ? "Edit project" : "Edit group"}">Edit</button>` : `<button class="btn" data-act="grp-leave" data-id="${esc(g.id)}" aria-label="Leave group">Leave</button>`}</div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${ringIcon(g)}</span>
@@ -48833,7 +48835,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const mb = html.indexOf("<!--cd-body-->");
     if (mb >= 0) {
       const tabsM = courseTabs(tab, [["info", "Overview"], ["grades", "Grades"]].concat(window.SBLEC ? [["lectures", "Lectures"]] : []));
-      const head = html.slice(0, mb).replace("<!--cd-tabs-->", tabsM), body = html.slice(mb);
+      const head = html.slice(0, mb).replace("<!--cd-tabs-->", tabsM).replace('class="detail-head c2-head"', tab === "info" ? 'class="detail-head c2-head"' : 'class="detail-head c2-head c2-sub"'), body = html.slice(mb);
       if (tab === "grades") { try { return head + gradeCard(c); } catch (err) { console.warn("grades: card", err); return html; } }
       if (tab === "lectures") return head + (window.SBCLS ? SBCLS.listHtml(c) + SBLEC.listHtml(c, {quiet: true, title: "Other Recordings", skip: new Set(lecturesSkip(c))}) : SBLEC.listHtml(c));
       return head + body;
