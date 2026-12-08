@@ -128,7 +128,9 @@
   });
   // the exam whose trial card shows today, if one does (Teach It Back's free check stays away from it that day)
   const showing = () => { try { const o = S().ex || {}; const e = exams().find(x => shownToday(o[x.id])); return e ? e.id : ""; } catch (er) { return ""; } };
-  window.__sbOffers = {pick, html, allowed, showing};
+  // offered for this exam today at all (showing, used or dismissed): the exam's one offer for the day is taken
+  const offeredToday = id => { try { const o = S(), t = todayISO(); return [o.ex, o.fu].some(m => m && m[id] && m[id].d === t); } catch (er) { return false; } };
+  window.__sbOffers = {pick, html, allowed, showing, offeredToday};
 
   const css = document.createElement("style");
   css.textContent = `

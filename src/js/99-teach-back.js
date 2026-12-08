@@ -403,7 +403,7 @@ function offerPick(){
 function offerHtml(){
   let o; try { o = offerPick(); } catch (e) { return ""; } if (!o) return "";
   // an automatic offer: paced with the app's others (99-pro-pace.js), and never on the day the exam's Quick Check card shows
-  try { if (window.__sbOffers && __sbOffers.showing && __sbOffers.showing() === o.ex.id) return ""; } catch (e) {}
+  try { if (window.__sbOffers && (__sbOffers.showing && __sbOffers.showing() === o.ex.id || __sbOffers.offeredToday && __sbOffers.offeredToday(o.ex.id))) return ""; } catch (e) {}
   if (window.SBPACE && !SBPACE.take("offer:teach")) return "";
   const {ex, t} = o, c = typeof courseOf === "function" ? courseOf(ex.courseId) : null, n = daysTo(ex.due);
   if (o.guide) return `<div class="tb-offer" role="region" aria-label="Free Teach It Back check">

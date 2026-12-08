@@ -592,7 +592,7 @@ function forecastHtml(ex){
       : `<button type="button" class="btn small" data-act="pp-fc-free" data-id="${esc(ex.id)}">See My Forecast</button>`}</div>`;
   }
   const day = F.pace != null ? F.pace : F.full;
-  const why = F.pace != null ? `At your pace: you've done ${F.doneSoFar} of the ${F.dueSoFar} session${F.dueSoFar === 1 ? "" : "s"} due so far.`
+  const why = F.pace != null ? `At your pace: you've done ${F.doneSoFar} of the ${F.dueSoFar} session${F.dueSoFar === 1 ? "" : "s"} so far.`
     : F.rate != null ? "You haven't done a session yet, so your pace is if you start with today's."
     : `${noPace} If you do all ${left} session${left === 1 ? "" : "s"} in your plan, you reach about ${F.full}%.`;
   const tip = F.pace != null && left && F.full - day >= 5
