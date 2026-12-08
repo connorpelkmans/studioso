@@ -115997,7 +115997,8 @@ function reviewMemoryStore(){
     const pdfs = Object.values(state.files || {}).filter(f => f && f.kind === "file" && f.revs && f.revs.length && /\.(pdf|docx|pptx|png|jpe?g|webp|gif)$/i.test(curRev(f).name || f.name)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 300);
     dialogOf("pdtConv", `<div class="sheet">${head("Convert", "PDF to Word or pictures; Word, PowerPoint or pictures to PDF. Done on this device: nothing is uploaded to convert it.")}
       <div class="sheet-body pdt-body">
-        <div class="row-actions"><label class="btn">Choose a File<input type="file" class="sr" data-pdt-in accept=".pdf,.docx,.pptx,image/png,image/jpeg,image/webp,application/pdf" multiple></label>
+        <div class="drop pdt-drop" id="pdtDrop"><p style="margin:0 0 10px"><strong>Choose a PDF, a Word or PowerPoint file, or pictures.</strong><span class="mini">Or drop them here.</span></p>
+          <label class="btn primary">Choose a File<input type="file" class="sr" data-pdt-in accept=".pdf,.docx,.pptx,image/png,image/jpeg,image/webp,application/pdf" multiple></label>
           ${pdfs.length ? `<select data-pdt="pick" aria-label="Or a file in Studyboard"><option value="">Or one of your files…</option>${pdfs.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>` : ""}</div>
         <div id="pdtConvOpts"></div><p class="mini" id="pdtConvMsg" aria-live="polite"></p>
       </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-pdt="close">Close</button></div></div>`);
@@ -116334,6 +116335,12 @@ function reviewMemoryStore(){
   }
 
   /* Wiring */
+  // a file dropped on the Convert box goes through the same input as one chosen
+  document.addEventListener("dragover", ev => { const d = ev.target.closest && ev.target.closest("#pdtDrop"); if (!d) return; ev.preventDefault(); d.classList.add("over"); });
+  document.addEventListener("dragleave", ev => { const d = ev.target.closest && ev.target.closest("#pdtDrop"); if (d && !d.contains(ev.relatedTarget)) d.classList.remove("over"); });
+  document.addEventListener("drop", ev => { const d = ev.target.closest && ev.target.closest("#pdtDrop"); if (!d) return; ev.preventDefault(); d.classList.remove("over");
+    const inp = d.querySelector("[data-pdt-in]"), fl = ev.dataTransfer && ev.dataTransfer.files; if (!inp || !fl || !fl.length) return;
+    try { inp.files = fl; } catch { return; } inp.dispatchEvent(new Event("change", {bubbles: true})); });
   document.addEventListener("change", async ev => {
     const t = ev.target; if (!t.closest) return;
     if (t.closest("#pdtConv")) {
