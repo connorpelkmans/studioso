@@ -1266,7 +1266,7 @@ Examples:
     if (!dk) return null;
     if (!(dk.cards || []).length) return `${dk.name} has no cards yet, so there's nothing to quiz you on.`;
     setTimeout(() => { try { quizSheet([dk.id]); } catch (e) {} }, 250);
-    return `Opening Make a Quiz with ${dk.name} chosen (${dk.cards.length} card${dk.cards.length === 1 ? "" : "s"}). Pick the kind of questions, then Start.`;
+    return `Opening Practice Quiz with ${dk.name} chosen (${dk.cards.length} card${dk.cards.length === 1 ? "" : "s"}). Pick the kind of questions, then Start.`;
   }
   const PAGES = {today: "board", home: "board", board: "board", dashboard: "board", calendar: "plan", schedule: "plan", planner: "plan", plan: "plan", week: "plan",
     flashcards: "flashcards", cards: "flashcards", decks: "flashcards", deck: "flashcards", quizzes: "flashcards", notes: "notes", "note boards": "notes", courses: "courses", classes: "courses",
@@ -1316,7 +1316,7 @@ Examples:
     if (nm && /\b(?:put|stick|add|write|make|save|create|leave|jot)\b/i.test(w)) return {preset: {intent: "add_note", text: nm[1].trim()}};
     // flashcards from a quiz: "turn my practice quiz into flashcards", "make cards from the cardiac quiz"
     const fq = /\b(?:flash ?cards?|cards)\b[^]*?\b(?:from|out of|using|of)\s+(?:my\s+|the\s+|that\s+|this\s+|last\s+)*(.*?\b(?:quiz|test|case study|practice questions))\b/i.exec(w) || /\b(?:turn|make|convert)\s+(?:my\s+|the\s+|that\s+|this\s+)?(.*?\b(?:quiz|test|case study))\s+(?:into|to)\s+(?:flash ?)?cards\b/i.exec(w);
-    if (fq) { const hit = quizNamed(fq[1]); return say(hit ? cardsFromQuiz(hit) : "I couldn't find that quiz. Make one in Flashcards (Make a Quiz), then ask again."); }
+    if (fq) { const hit = quizNamed(fq[1]); return say(hit ? cardsFromQuiz(hit) : "I couldn't find that quiz. Make one in Flashcards (Practice Quiz), then ask again."); }
     // a quiz from a deck or a card: "quiz me on my heart deck", "make a quiz from the SA node card"
     const qd = /\b(?:quiz|test)(?:\s+me)?\b[^]*?\b(?:from|on|using|out of|with|over)\s+(?:my\s+|the\s+|this\s+|that\s+)?(.+?)\s*(?:deck|set|cards?|flashcards?)?\s*[.!?]*$/i.exec(w);
     if (qd && /\b(deck|card|cards|flashcards?|set)\b/i.test(w)) { const r = quizFromDeck(qd[1]); if (r) return say(r); }
