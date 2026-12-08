@@ -762,3 +762,5 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 /* Insights: This Week / This Term spans the sheet, the two halves equal, like the other two-way choices in sheets */
 .segb.pro-ins-seg{display:flex;width:100%;box-sizing:border-box}
 .segb.pro-ins-seg > button{flex:1 1 0;min-width:0}
+/* Files, signed out: the note about uploads ends in a Sign In link you can tap */
+#fmeter .fm-signin{font:inherit;font-weight:700;color:var(--accent);padding:0 2px;min-height:0;text-decoration:underline;text-underline-offset:3px}
