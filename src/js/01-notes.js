@@ -285,8 +285,8 @@ function fileSheet(f){
   openSheet(`<form class="sheet">${head(isCloud ? CLOUD_NAMES[f.cloud.p] + " File" : isLink ? "Link" : "File")}
     <div class="sheet-body">
       <label class="f"><span class="lh">Name ${REQ}</span><input type="text" name="name" required maxlength="200" value="${esc(f.name)}"></label>
-      ${fileActs}
-      ${isCloud ? (window.SBCLOUD ? SBCLOUD.infoHtml(f) : "") : isLink ? `<label class="f">Web Address<input type="url" name="url" value="${esc(f.url)}" placeholder="https://…"></label>` : ""}
+      ${isLink && !isCloud ? "" : fileActs}
+      ${isCloud ? (window.SBCLOUD ? SBCLOUD.infoHtml(f) : "") : isLink ? `<div class="fs-url"><label class="f">Web Address<input type="url" name="url" value="${esc(f.url)}" placeholder="https://…"></label><a class="btn" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(f.name)}">Open<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></div>` : ""}
       <div class="two">
         <label class="f">Course<select name="courseId" id="fsCourse">${courseSelectHtml(f.courseId)}</select></label>
         <label class="f">Folder<select name="folderId" id="fsFolder">${folderSelectHtml(f.courseId, f.folderId)}</select></label>
