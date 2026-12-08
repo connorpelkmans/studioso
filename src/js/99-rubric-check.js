@@ -3,8 +3,8 @@
    - One component for everyone. Entry: "Check Against Rubric" in a task's sheet whenever a rubric is found for it (found(): the school
      site's rubric, a rubric given here before, an attached rubric file, or notes that read like one), the same button and the same
      sheet on the free plan (with its free-use line) and on Pro. Writing Studio draws the same check as its Check stage (tab()), reading
-     the paper on My Doc; opened from the task it reads that paper too when there is one. A paper with no rubric found gets a small
-     "Add a Rubric to Check Against" link instead (addLink()).
+     the paper on My Doc; opened from the task it reads that paper too when there is one. A paper with no rubric found can add one on
+     Writing Studio's Rubric tab (Ready to Submit points there).
    - The result leads with a likely score worked out from each criterion's level and points (RBC.score: a number out of the rubric's
      total when every criterion has points, else a range), beside the mark the task needs for the course goal (SBNEED.for, when that
      part of the app is there). Then the fixes, most points at risk first, each with where (a quote) and how (one suggestion).
@@ -184,9 +184,6 @@ function taskBtn(t){
   if (!t || inPreview() || !window.SBPRO || t.prepFor || MILESTONE(t.type) || !(found(t) || lastRun(t)) || (t.status === "done" && !lastRun(t))) return "";
   return `<button type="button" class="btn ai-btn rb-task" data-act="rb-check" data-id="${esc(t.id)}">${AI_ICON}<span>Check Against Rubric</span>${badge(t.id)}</button>`;
 }
-// A paper with no rubric found yet: a small way in to add one (the same sheet)
-const addLink = t => t && !inPreview() && window.SBPRO && RBC.eligible(t) && !found(t) && !lastRun(t) ? `<button type="button" class="link-btn rb-addlink" data-act="rb-check" data-id="${esc(t.id)}">Add a Rubric to Check Against</button>` : "";
-const freeBtn = () => "";
 // The rubric a task already has: one given here before, from the school site, an attached rubric file, or notes that read like one
 async function autoRubric(t){
   if (String(t.rubricText || "").trim()) return {text: String(t.rubricText).trim(), src: "The rubric you added for this task."};
@@ -301,7 +298,7 @@ function scoreHtml(t){
   const c = need && need.courseId && courseOf(need.courseId), short = need ? need.need > (sc.exact ? sc.pct.mid : sc.pct.hi) : false;
   const moved = d ? d.up.concat(d.down).slice(0, 3).map(x => `${x.t.length > 48 ? x.t.slice(0, 47) + "…" : x.t}: ${x.from} to ${x.to}`).join(". ") : "";
   return `<section class="rbx-score${short ? " is-short" : ""}" aria-label="Likely score">
-    <div class="rbx-sc-main"><span class="rbx-sc-k">Likely score</span><b class="rbx-sc-v">${esc(likelyTxt(sc))}</b>
+    <div class="rbx-sc-main"><span class="rbx-sc-k">Likely score</span> <b class="rbx-sc-v">${esc(likelyTxt(sc))}</b>
       <span class="mini rbx-sc-r">${sc.exact ? `Between ${num(sc.lo)} and ${num(sc.hi)}.` : sc.pts ? "A range, because not every criterion was checked." : "A range, because this rubric gives no points for each criterion."} An estimate from each criterion's level, not a grade.</span></div>
     ${need ? `<p class="rbx-need" style="margin:0">You need ${num(need.need)}${need.goalLabel ? ` for your ${esc(need.goalLabel)}` : ""}${c ? ` in ${esc(courseLabel(c))}` : ""}. This draft is likely ${esc(likelyPct(sc))}.</p>` : ""}
     ${d ? `<p class="rbx-delta ${d.d > 0 ? "up" : d.d < 0 ? "down" : ""}" style="margin:0"><b>${d.d > 0 ? `Up ${num(d.d)}${d.unit === "%" ? "%" : d.d === 1 ? " point" : " points"}` : d.d < 0 ? `Down ${num(-d.d)}${d.unit === "%" ? "%" : d.d === -1 ? " point" : " points"}` : "No change"}</b> since your last check ${esc(agoTxt(d.at))}${d.d ? ` (it was ${d.unit === "%" ? "about " + num(d.was) + "%" : "around " + num(d.was)})` : ""}.${moved ? ` <span class="mini">${esc(moved)}.</span>` : ""}</p>` : ""}
@@ -494,10 +491,9 @@ css.textContent = `
 .rbx-pts{white-space:nowrap}
 .rbx-ok{color:color-mix(in srgb,#1D6B3D 85%,var(--ink));font-weight:600}
 .rbx-strong .rbx-item{padding:6px 10px}
-.rb-addlink{font-size:.84rem}
 @media (max-width:520px){.rbx-sc-v{font-size:1.3rem}.rbx-pts{white-space:normal}.rbx-score{padding:10px 12px}}
 `;
 document.head.appendChild(css);
 
-window.SBRUBRIC = {taskBtn, addLink, freeBtn, canFree, open, RBC, state: () => R, tab, tabWire, tabOff, found, lastRun, proof, likelyTxt, likelyPct, needOf};
+window.SBRUBRIC = {taskBtn, canFree, open, RBC, state: () => R, tab, tabWire, tabOff, found, lastRun, proof, likelyTxt, likelyPct, needOf};
 })();

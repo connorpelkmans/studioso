@@ -5,7 +5,8 @@
      a Writing view in Review (papers with data and upcoming essays and reports, plus My Library and Zotero without picking a paper); a
      Break It Down step opens its matching tab; Today's Plan suggests Check Citations (one row) on or the day before the due date when the
      saved draft hasn't been checked since it changed. Free accounts see a PRO badge, which opens the Pro sheet.
-   - Tabs: Check, Sources, Quotes, Outline. Opening lands on Check, or on Sources for a paper with sources but no draft yet. A strip on every
+   - Stages: Research, Outline, Draft, Check, Submit (STAGE below), worked out from the paper; opening lands on the current stage's tab.
+   - Tabs: My Doc, Citations (the citation check, called Check below), Sources, Quotes, Outline, Rubric (Rubric Check). Formerly: a strip on every
      tab says how far along the paper is (sources · quotes · placed · last check), each part a way to its tab.
    - Citations are made by citeproc-js (the CSL processor Zotero itself uses, vendor/citeproc-2.4.63) with real CSL styles, so the output is
      the same as Zotero's: 8 styles come with the app and work offline (APA 7, MLA 9, Chicago author-date and notes-bibliography, IEEE,
@@ -1790,7 +1791,7 @@ function alsoHtml(t){
 function refsRowHtml(t, w){
   if (!w.src.length) return "";
   const st = styleOf(t, w), head = CITE.headingOf(st, styleFmt(st));
-  if (!w.draft) return `<div class="ws-reflist" role="note"><span class="ws-reflist-t"><b>Your ${esc(head)}</b><span class="mini">Add your draft on the Check tab, and Studyboard makes its ${esc(head)} list from your ${plural(w.src.length, "source")}, or adds the ones it's missing.</span></span></div>`;
+  if (!w.draft) return `<div class="ws-reflist" role="note"><span class="ws-reflist-t"><b>Your ${esc(head)}</b><span class="mini">Add your paper on My Doc, and Studyboard makes its ${esc(head)} list from your ${plural(w.src.length, "source")}, or adds the ones it's missing.</span></span></div>`;
   const B = bibOf(t, w); if (!B.ready) return "";
   let a = null; try { a = CITE.refAdd(w.draft.t, w.src, refsMap(t, w), {num: styleFmt(st) === "numeric", head}); } catch (e) { return ""; }
   const n = a.added.length;
@@ -1913,7 +1914,7 @@ function quotesHtml(t, w){
         <blockquote>“${esc(q.t)}”</blockquote>
         <p class="mini ws-info">${s ? (note ? "Footnote: " : "") + citeHtml(citeOf(t, w, s.id, q.p)) : "No source"}${q.sec && secName(q.sec) ? ` · in ${esc(secName(q.sec))}` : ""}${U.used(q) ? ' · <span class="ws-yes">Used in draft ✓</span>' : ""}</p>
         <div class="ws-acts"><button type="button" class="ws-act" data-ws-qcopy="${esc(q.id)}">Copy With Citation</button>${q.fid && state.files[q.fid] ? `<button type="button" class="ws-act" data-ws-qopen="${esc(q.id)}">Open Page ${esc(String(q.p || ""))}</button>` : ""}<span class="spacer"></span><button type="button" class="ws-act ws-rm" data-ws-qrm="${esc(q.id)}" aria-label="Remove this quote" title="Remove">${TRASH}</button></div></li>`; }).join("")}</ul>`
-      : `<div class="ws-empty"><b>No quotes yet.</b><p class="mini">Open a PDF to highlight: each passage you highlight can go in as a quote, with its source and page. Quotes already in your draft show up on Check.</p></div>`}`;
+      : `<div class="ws-empty"><b>No quotes yet.</b><p class="mini">Open a PDF to highlight: each passage you highlight can go in as a quote, with its source and page. Quotes already in your draft show up on Citations.</p></div>`}`;
 }
 function outlineHtml(t, w){
   const steps = allTasks().filter(x => x.breakdownOf === t.id).sort((a, b) => String(a.due).localeCompare(String(b.due)));
