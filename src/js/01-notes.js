@@ -894,10 +894,10 @@ function noteBoardSheet(id){
   const b = id ? noteBoards().find(x => x.id === id) : null;
   if (id && !b) return;
   const used = new Set(noteBoards().map(x => x.courseId).filter(Boolean));
-  openSheet(`<form class="sheet">${head(b ? "Note Board" : "New Note Board")}<div class="sheet-body">
+  openSheet(`<form class="sheet">${head(b ? "Note Board" : "New Note Board")}<div class="sheet-body">${REQ_NOTE}
     <label class="f"><span class="lh">Name ${REQ}</span><input type="text" name="name" required maxlength="40" value="${esc(b ? b.name : "")}" placeholder="e.g. Biology, Ideas, Group project" autofocus></label>
     <label class="f">Course<select name="courseId"><option value="">Not tied to a course</option>${coursesArr().map(c => `<option value="${esc(c.id)}" ${b && b.courseId === c.id ? "selected" : ""}>${esc(courseLabel(c))}${!b && used.has(c.id) ? " (already has a board)" : ""}</option>`).join("")}</select><span class="mini">New notes on this board are tagged with the course, and the board takes its color.</span></label>
-    ${REQ_NOTE}</div>
+    </div>
     <div class="sheet-foot">${b ? `<button type="button" class="btn danger" data-nb-del>Delete Board</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>${b ? "Save" : "Create Board"}</button></div></form>`, fd => {
     const name = String(fd.get("name") || "").replace(/\s+/g, " ").trim().slice(0, 40); if (!name) return false;
     const courseId = fd.get("courseId") || "";
