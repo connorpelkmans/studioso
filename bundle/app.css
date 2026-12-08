@@ -10255,6 +10255,8 @@ form.sheet .fs-url > label.f{flex:1;min-width:0;margin:0}
 form.sheet .fs-url > .btn{flex:none;min-height:44px;gap:6px;display:inline-flex;align-items:center;margin-bottom:var(--fs-url-mb,0)}
 /* note editor: undo and redo sit with the other icon buttons in the bottom row, after a thin divider */
 .note-btns .nb-sep{width:1px;align-self:stretch;margin:6px 2px;background:currentColor;opacity:.18}
+/* Grade Options: "Plan a Rough Week Now" is a quiet link under the Rough Week option it belongs to */
+#dlg .menu-list .gs-opt button.gs-rw-now{display:inline-flex;align-items:center;margin:2px 0 -6px -4px;padding:0 4px;min-height:40px;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--accent);font-weight:700;font-size:.9rem}
 /* ===== module: 103-phone-design.css ===== */
 /* Done bar and the compact time prompt */
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
