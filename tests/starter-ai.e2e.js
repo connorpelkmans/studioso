@@ -87,7 +87,7 @@ const STUB = () => {
     });
     await ctx.route(/generativelanguage\.googleapis\.com|api\.anthropic\.com/, route => { ctx.outside = (ctx.outside || 0) + 1; route.fulfill({status: 500, body: "{}"}); });
     const page = await ctx.newPage(); page.errs = [];
-    page.on("pageerror", e => { page.errs.push(e.message); console.error("page error:", e.message); });
+    page.on("pageerror", e => { page.errs.push(e.message); console.error("page error:", e.message, String(e.stack).split("\n").slice(0, 4).join(" / ")); });
     await page.goto(APP + "/"); await page.waitForSelector("#view", {state: "attached"});
     return {ctx, page};
   };
@@ -277,6 +277,41 @@ const STUB = () => {
     await C.page.evaluate(() => { localStorage.setItem("studyboard:offerPopAt", "0"); localStorage.removeItem("studyboard:pace"); localStorage.setItem("studyboard:proShownAt", "0"); window.__SB_STARTER.out("week"); });
     await C.page.waitForSelector("#qod .st-pop.st-week, #qod.st-week"); await shot(C.page, "weekly-popup-phone");
     await C.ctx.close();
+
+    // 11. When things change under the student (the owner's list)
+    W.ledgers.clear(); W.tier = "none";
+    const E = await device();
+    await E.page.waitForFunction(() => { try { return __SB_STARTER.on(); } catch (e) { return false; } }, null, {timeout: 15000});
+    // offline: no request to the AI server, the device's AI or a key instead (or the setup sheet), and the card says it's offline
+    await E.ctx.setOffline(true); const n0 = E.ctx.calls.length;
+    ok(await E.page.evaluate(() => ["exam", "paper", "photo", "capture"].every(t => __SB_STARTER.cfg(t).provider !== "studyboard")), "offline: no Pro tool sends to Starter AI");
+    await openAi(E.page); const off = await txt(E.page, "#stCard");
+    ok(/You're offline\. Starter AI works again once you're connected; these figures are as of /.test(off) && /\d+% used/.test(off), "offline: the card shows the last known percentages, as of when: " + off.slice(0, 160));
+    await closeAll(E.page); await F.act(E.page, "mock-open", "ex1"); await E.page.waitForTimeout(800);
+    ok(!E.ctx.calls.slice(n0).length, "offline: nothing was sent to the AI server: " + JSON.stringify(E.ctx.calls.slice(n0).map(c => c.path)));
+    await E.ctx.setOffline(false); await closeAll(E.page);
+    // screen readers: every bar says what it shows
+    ok(await E.page.evaluate(() => { const d = document.createElement("div"); d.innerHTML = __SB_STARTER.card(); const bars = [...d.querySelectorAll(".sbai-bar")]; return bars.length >= 2 && bars.every(b => b.getAttribute("role") === "img" && /\d+% (of your AI for Pro tools )?used/.test(b.getAttribute("aria-label") || "")); }), "the percent bars have labels for screen readers");
+    // dark mode and reduced motion: the card is readable, and nothing in it animates
+    await E.page.emulateMedia({colorScheme: "dark", reducedMotion: "reduce"}); await openAi(E.page);
+    ok(await E.page.evaluate(() => { const c = document.querySelector("#stCard"); const cs = getComputedStyle(c); const bar = c.querySelector(".sbai-bar i"); const v = [cs.color, cs.backgroundColor, getComputedStyle(bar).transitionDuration, getComputedStyle(bar).animationName, document.documentElement.dataset.theme]; window.__v = v; return cs.color !== cs.backgroundColor && getComputedStyle(bar).transitionDuration.split(",").every(x => parseFloat(x) < 0.05) && getComputedStyle(bar).animationName === "none"; }), "dark mode and reduced motion: readable, no animation " + await E.page.evaluate(() => JSON.stringify(window.__v)));
+    await shot(E.page, "card-dark-desktop", "#dlg[open] form"); await E.page.emulateMedia({colorScheme: "light", reducedMotion: "no-preference"}); await closeAll(E.page);
+    // the time zone: the week's reset is the server's moment, shown as a weekday in the student's own zone
+    ok(await E.page.evaluate(() => { const s = __SB_STARTER.get(); return !!s.weekResets && /Z$/.test(s.weekResets) && new RegExp(new Date(s.weekResets).toLocaleDateString(undefined, {weekday: "long"})).test(__SB_STARTER.card()); }), "the week's reset: the server's time, shown on the student's local weekday");
+    // switching accounts on this device: another account sees none of this one's percentages, notes or offers
+    ok(await E.page.evaluate(() => { const t = __SB_STARTER.pro(); const other = Object.assign({}, t, {uid: "99999999-1d2e-4f50-8a9b-0c1d2e3f4a5b"}); localStorage.setItem("studyboard:aiPro", JSON.stringify(other)); const on = __SB_STARTER.on(), card = __SB_STARTER.card(); localStorage.setItem("studyboard:aiPro", JSON.stringify(t)); return !on && card === "" && __SB_STARTER.on(); }), "another account on this device: none of this one's Starter AI shows");
+    // becoming paid Pro mid-week: the Starter card and lines go, Pro's meter shows, and no Starter popup comes after
+    W.tier = "paid"; await refresh(E.page); await E.page.waitForTimeout(300);
+    ok(await E.page.evaluate(() => !__SB_STARTER.on() && __SB_STARTER.card() === "" && __SB_STARTER.line("exam") === "" && __SB_STARTER.avail()), "paid Pro mid-week: no Starter card or lines, Studyboard AI Pro instead");
+    await E.page.evaluate(() => { localStorage.setItem("studyboard:offerPopAt", "0"); localStorage.removeItem("studyboard:pace"); localStorage.setItem("studyboard:proShownAt", "0"); __SB_STARTER.out("week"); __SB_STARTER.soon(); });
+    await E.page.waitForTimeout(500); ok(!(await E.page.$("#qod.st-week, #qod.st-out, #qod .st-pop")), "and no Starter popup afterwards");
+    await closeAll(E.page); await E.page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "ai-setup"; document.body.appendChild(b); b.click(); b.remove(); }); await E.page.waitForSelector("#dlg[open]"); await E.page.waitForTimeout(500);
+    ok(!(await E.page.$("#stCard")) && !!(await E.page.$("#dlg[open] .sbai-use")), "the AI sheet shows Pro's meter, not the Starter card");
+    // Pro lapsed after the 2 months: no Starter AI again
+    W.tier = "none"; W.skew = 200 * DAY; deps.user = async tok => tok === "t" ? {id: UID, confirmed: true, anonymous: false, created: created - 200 * DAY, email: true} : null;
+    await refresh(E.page); await E.page.waitForTimeout(300);
+    ok(await E.page.evaluate(() => !__SB_STARTER.on() && __SB_STARTER.card() === ""), "Pro lapsed after the window: no Starter AI");
+    await E.ctx.close();
   } finally { await browser.close(); }
   console.log(`\nstarter-ai: ${n} checks passed (screenshots in ${SHOTS})`);
 })().catch(e => { console.error(e); process.exit(1); });

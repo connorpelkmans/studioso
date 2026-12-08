@@ -68,6 +68,13 @@ function aiStarterSeePro(){ try { PLAN.openSheetPick("Pro gives you " + AI_PRO_X
 function aiStarterSeeAi(){ try { aiSetupSheet(false); setTimeout(() => { const el = document.getElementById("stCard"); if (el) el.scrollIntoView({block: "nearest"}); }, 200); } catch (e) {} }
 
 /* The Starter AI card (AI Features): one bar for the whole budget, then the shared part (and this week's), and each saved share */
+// Offline, or figures over an hour old: when they're from (the server's last word), and that it needs a connection
+function aiStarterAsOf(){
+  const off = navigator.onLine === false, at = Number((aiProGet() || {}).at) || 0;
+  if (!off && !(at && Date.now() - at > 3600e3)) return "";
+  const when = at ? new Date(at).toLocaleString(undefined, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) : "";
+  return `<p class="sbai-note st-asof" role="note">${off ? "You're offline. Starter AI works again once you're connected" + (when ? `; these figures are as of ${esc(when)}.` : ".") : `As of ${esc(when)}.`}</p>`;
+}
 function aiStarterCard(){
   const s = aiStarter(); if (!s) return "";
   const p = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
@@ -81,7 +88,7 @@ function aiStarterCard(){
   const weekLine = s.ended ? "" : ` · this week ${p(s.weekLeft)}% left${s.weekResets ? `, more ${esc(aiStarterDay(s.weekResets))}` : ""}`;
   return `<div class="sbai-use st-card" id="stCard">
     <div class="sbai-head"><span class="sbai-ic">${typeof SBAI_STAR !== "undefined" ? SBAI_STAR : ""}</span><b>Starter AI</b><span class="sbai-chip">${total}% used</span></div>
-    <p class="sbai-note st-when">${head}</p>
+    <p class="sbai-note st-when">${head}</p>${aiStarterAsOf()}
     <div class="sbai-num">${total}%<small>used</small></div>
     <span class="sbai-bar st-main${tone(total)}" role="img" aria-label="${total}% of your AI for Pro tools used"><i style="width:${total}%"></i></span>
     <div class="st-rows">${row("st-shared", `Shared: ${p(s.sharedUsed)}% used${weekLine}`, p(s.sharedUsed))}${showExam ? row("st-exam", `Saved for your exam: ${p(s.examUsed)}% used`, p(s.examUsed)) : ""}${showPaper ? row("st-paper", `Saved for your paper: ${p(s.paperUsed)}% used`, p(s.paperUsed)) : ""}</div>

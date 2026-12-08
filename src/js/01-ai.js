@@ -352,7 +352,7 @@ function aiProUser(){ try { return aiProAvail() || (typeof PLAN !== "undefined" 
 // What to call a Claude key's AI on screen: "Studyboard AI Pro" for Pro students, "Claude" otherwise
 const aiClaudeName = () => aiProUser() ? "Studyboard AI Pro" : "Claude";
 async function aiProRefresh(){
-  if (!AI_PRO || !sbUser || sbUser.is_anonymous) return null;
+  if (!AI_PRO || !sbUser || sbUser.is_anonymous || navigator.onLine === false) return null;
   if (aiProChecking) return aiProChecking;
   aiProTried = Date.now();
   aiProChecking = (async () => {
@@ -566,8 +566,8 @@ function aiCfg(tool){
     return {provider: "studyboard", model: "studyboard", keys, key: "studyboard"};
   }
   // Starter AI (a new account's first 2 months): only a Pro tool's AI step, while its share has room; then the student's own key or
-  // the AI on this device, as below (the server keeps the real limits: this only picks where the job goes)
-  if (tool && !raw.ownKey && aiStarterRoom(tool)) return {provider: "studyboard", model: "studyboard", keys, key: "studyboard", starter: tool};
+  // the AI on this device, as below, and so offline too (the server keeps the real limits: this only picks where the job goes)
+  if (tool && !raw.ownKey && navigator.onLine !== false && aiStarterRoom(tool)) return {provider: "studyboard", model: "studyboard", keys, key: "studyboard", starter: tool};
   // No key and no Studyboard AI Pro: the AI built into this device (Chrome, or Apple's in the iPhone app), when it has one (01-ai-device.js)
   if (!keys[provider] && devUsable()) return {provider: "device", model: DEVAI.kind, keys, key: "device"};
   return {provider, model, keys, key: keys[provider]};
@@ -1026,6 +1026,8 @@ const AI_OWN_WORDS = {
 };
 // A request the student made that meets "too many at once" waits a moment and tries again (up to 3 times) instead of failing
 async function proCall(o){
+  // one request id for this job and its retries (Starter AI: the server runs one job at a time for an id, so nothing is charged twice)
+  o = Object.assign({}, o, {rq: o.rq || (() => { try { return crypto.randomUUID().replace(/-/g, ""); } catch (e) { return Date.now().toString(36) + Math.random().toString(36).slice(2, 12); } })()});
   for (let i = 0; ; i++) {
     try { return await proCallOnce(o); }
     catch(e) {
@@ -1034,7 +1036,7 @@ async function proCall(o){
     }
   }
 }
-async function proCallOnce({system, parts, schema, ms, task, signal, auto, search, urlContext, own, hasBackup, starter}){
+async function proCallOnce({system, parts, schema, ms, task, signal, auto, search, urlContext, own, hasBackup, starter, rq}){
   const content = claudeBlocks(parts), job = {task, system, content, schema: schema ? toJsonSchema(schema) : null, search: !!search, urlContext: !!urlContext, auto: !!auto};
   let res, j;
   if (own) {
@@ -1049,7 +1051,7 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
     const tok = await aiSessionToken();
     if (!tok) throw aiErr("nokey", "Sign in again to use Studyboard AI Pro.");
     const send = async human => {
-      try { res = await fetchT(`${AI_PRO}/v1/ai`, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, aiProHeaders(tok), starter ? aiStarterHeaders(starter) : {}, human ? {"X-Studyboard-Human": human} : {}), body: JSON.stringify(job)}, Math.min(ms, 180000), signal); }
+      try { res = await fetchT(`${AI_PRO}/v1/ai`, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, aiProHeaders(tok), starter ? Object.assign(aiStarterHeaders(starter), rq ? {"X-Studyboard-Request": rq} : {}) : {}, human ? {"X-Studyboard-Human": human} : {}), body: JSON.stringify(job)}, Math.min(ms, 180000), signal); }
       catch(e) {
         if (signal && signal.aborted) throw aiErr("cancelled", "Canceled.");
         if (e && e.name === "AbortError") throw aiErr("slow", "The AI took too long to answer. Try again.");
@@ -1090,6 +1092,7 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   // the free weeks: the first time it runs out, the friendly popup (trialOutPop); every time after, only a note at the bottom
   if (why) { if (!auto && !(out && hasBackup)) { if (!own && out && aiProTrial()) { if (!(why !== "pool" && trialOutPop(why))) trialOutNote(why); } else aiProPrompt(why, !!own); } try { scheduleRender(); } catch(e) {} throw Object.assign(aiErr(out ? "limit" : "pro-" + why, (own && aiOwnWords()[why] || aiProWords()[why]).err), {out: out && !own}); }
   if (j.error === "not_pro" || j.error === "off" || j.error === "unconfirmed") { if (!(j.on && j.tier === "starter")) aiProSet({on: false}); try { scheduleRender(); } catch(e) {} throw aiErr("nokey", j.error === "unconfirmed" ? "Confirm your email to use Studyboard AI Pro." : "Studyboard AI Pro comes with Pro. Add your own free Gemini key in Settings to use AI without it."); }
+  if (res.status === 409 && j.error === "dup") throw aiErr("busy", "That one is still running. Give it a moment.");
   if (res.status === 401) throw aiErr("nokey", "Sign in again to use Studyboard AI Pro.");
   if (res.status === 429) throw Object.assign(aiErr("limit", "Studyboard AI Pro is handling a few requests already. Try again in a minute."), {rate: true});
   if (j.error === "refused") throw aiErr("blocked", "The AI wouldn't help with this one. Try asking another way.");
@@ -3139,7 +3142,7 @@ function aiSetupSheet(fromFeature, opts){
     lastTried = "";
     if (!useText(t)) pasteSay("There's no Gemini key on the clipboard yet. In Google AI Studio, click Copy next to your key, then paste it again.");
   });
-  gIn.addEventListener("paste", e => {
+  if (gIn) gIn.addEventListener("paste", e => {
     const t = e.clipboardData ? e.clipboardData.getData("text") : "", k = KEYHO.geminiKeyIn(t), code = KEY_RELAY && !k ? KEYHO.codeIn(t) : "";
     if (k) setTimeout(() => { lastTried = ""; useKey(k); }, 0);
     else if (code) { e.preventDefault(); getKeys(code); }

@@ -61,6 +61,11 @@ const STUB = `window.supabase = {createClient: () => ({
     ok(/Run supabase-starter-analytics\.sql to see this\./.test(await page.textContent("#st-starter-body")), "without the function: run supabase-starter-analytics.sql to see this");
     ok(/Accounts Active/.test(await page.textContent("#st-today")), "and the launch figures still show");
     await ctx.close();
+    // no Starter AI use yet: what the function answers with no rows
+    ({ctx, page} = await open(1280, 900, {students_now: 0, avg_used_pct: null, bonus_pct: null, tools: [], moments: [], bands: {}, starts: {}, conversion: []}));
+    const none = await page.textContent("#st-starter-body");
+    ok(/Students on Starter AI Now/.test(none) && !/NaN|undefined|null/.test(none) && page.errs.length === 0, "with no data yet: the section shows zeros and dashes, no errors: " + none.replace(/\s+/g, " ").slice(0, 160));
+    await ctx.close();
   } finally { await browser.close(); }
   console.log(`\nstarter-stats: ${n} checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });

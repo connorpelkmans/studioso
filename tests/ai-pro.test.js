@@ -979,6 +979,65 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
         eq([P.starterRunKind("exam", "photo"), P.starterRunKind("notes", "transcript"), P.starterRunKind("capture", "summary"), P.starterRunKind("capture", "photo"), P.starterRunKind("week", "breakdown"), P.starterRunKind("exam", "quiz")], ["photo", "lecture", "", "lecture", "week", ""], "which jobs are free uses (Capture This Class's photos are its lecture)");
       }
     }
+    { // Starter AI when things go wrong (the owner's list): every case below is the server's decision, whatever the app or its clock says
+      const lim0 = L({bonus: true});
+      // two tabs or devices at the week limit, at the same moment: the ledger runs one at a time, so only what fits is let through
+      { const s = S(); clock = c0; let n = 0; while ((await run(s, 5000, "shared", lim0)).ok) n++; clock = c0 + 7 * DAY + 1000;
+        for (let k = 0; k < 2; k++) await run(s, 5000, "shared", lim0);
+        const both = await Promise.all([s.reserve(5000, "shared", lim0), s.reserve(5000, "shared", lim0)]);
+        eq(both.map(g => g.ok), [true, false], "two jobs at once with room for one: exactly one goes through, the other is told 'week'");
+        eq(both[1].reason, "week", "(the second is refused with this week's limit)");
+        await s.settle(both[0].id, 5000); }
+      // the Worker stopped mid-job (killed before it could settle): the job may have run, so its hold stays charged at most what was
+      // held, its in-flight slot is freed after 15 minutes, and a late settle corrects it to the real cost exactly once
+      { const s = S(), lt = Object.assign({}, lim0, {inflight: 1}); clock = c0 + 2 * DAY; const g = await s.reserve(5000, "shared", lt); ok(g.ok, "a job is held");
+        clock += 61000; eq((await s.reserve(1000, "shared", lt)).reason, "rate", "while it's held, it counts as running");
+        const held = (await s.status(lt)).totalUsed; clock += 16 * 60000;
+        const g2 = await s.reserve(1000, "shared", lt); ok(g2.ok, "15 minutes on, the stuck job no longer blocks a new one"); await s.settle(g2.id, 1000);
+        ok((await s.status(lt)).totalUsed <= held + 1, `never charged more than it held (${held}%)`);
+        ok(await s.settle(g.id, 2000), "a late settle still finds it"); ok(!(await s.settle(g.id, 2000)), "and a second settle of the same job does nothing (no double charge)");
+        ok((await s.status(lt)).totalUsed < held + 1, "charged its real cost, once"); }
+      // the week's boundary and the 2 months' end crossed while a job runs: charged once, to the job, and nothing new after the end
+      { const s = S(); clock = c0 + 7 * DAY - 30000; const g = await s.reserve(5000, "shared", lim0); clock = c0 + 7 * DAY + 30000; await s.settle(g.id, 4000);
+        const st = await s.status(lim0); ok(st.totalUsed > 0 && st.totalUsed < 10, `a job crossing into a new week is charged once (${st.totalUsed}% of all)`);
+        const endAt = Date.parse(st.windowEnds); clock = endAt - 30000; const g2 = await s.reserve(3000, "shared", lim0); ok(g2.ok, "a job started just before the 2 months end runs");
+        clock = endAt + 30000; await s.settle(g2.id, 3000);
+        const g3 = await s.reserve(3000, "shared", lim0); eq([g3.ok, g3.reason], [false, "ended"], "it's charged, and the next one is told the 2 months are over"); }
+      // a provider error mid-job: the hold is given back, and the free use (a photo) given back exactly once, naming that use
+      { const R = SH(64), log = []; R.deps.takeRun = async (t, uid, kind, o) => { o = o || {}; log.push(o.give ? "give:" + o.take : "take"); return o.give ? {ok: true} : {kind, ok: true, taken: true, take: 9}; };
+        R.reply = () => new Error("provider down"); clock = c0 + 3 * DAY;
+        const r = await J(await call(R, job({task: "photo"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "photo", "X-Studyboard-Request": "rq-photo-0001"}, DEV("e1"))}));
+        ok(r.s >= 500 && !r.j.data, "the provider failed: the student is told, nothing made");
+        eq(log, ["take", "give:9"], "the free photo use was taken before the model and given back once (studyboard_refund_run_for, that use)");
+        eq((await R.ledger().status(P.starterLimits(sc, c0))).totalUsed, 0, "and the Starter hold was given back: 0% used");
+        // the app tries again (the same request id): it runs and is charged once
+        R.reply = () => ({content: [{type: "text", text: JSON.stringify({ok: 1})}], stop_reason: "end_turn", usage: {input_tokens: 1000, output_tokens: 200}}); clock += 61000;
+        const r2 = await J(await call(R, job({task: "photo"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "photo", "X-Studyboard-Request": "rq-photo-0001"}, DEV("e1"))}));
+        eq([r2.s, log.length], [200, 3], "the retry works, and takes the use once more (the first was given back)");
+        const used1 = (await R.ledger().status(P.starterLimits(sc, c0))).sharedUsed;
+        // a double tap: the same request id while the first is still running is refused, never charged twice
+        let release; R.reply = () => new Promise(res => { release = () => res({content: [{type: "text", text: JSON.stringify({ok: 1})}], stop_reason: "end_turn", usage: {input_tokens: 1000, output_tokens: 200}}); });
+        clock += 61000; const first = call(R, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "exam", "X-Studyboard-Request": "rq-dbl-00001"}, DEV("e1"))});
+        for (let k = 0; k < 50 && !release; k++) await new Promise(r => setTimeout(r, 5));
+        const second = await J(await call(R, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "exam", "X-Studyboard-Request": "rq-dbl-00001"}, DEV("e1"))}));
+        eq([second.s, second.j.error], [409, "dup"], "the same request again while it runs: refused ('dup'), not run twice");
+        release(); eq((await J(await first)).s, 200, "the first finishes");
+        ok((await R.ledger().status(P.starterLimits(sc, c0))).sharedUsed > used1, "and is charged once");
+        R.reply = () => ({content: [{type: "text", text: JSON.stringify({ok: 1})}], stop_reason: "end_turn", usage: {input_tokens: 1000, output_tokens: 200}}); clock += 61000;
+        eq((await J(await call(R, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "exam", "X-Studyboard-Request": "rq-dbl-00001"}, DEV("e1"))}))).s, 200, "once it ended, its id is free again"); }
+      // the device's clock and time zone don't matter: the week and the window are the server's (a term start far ahead is held)
+      { const lt = P.starterLimits(sc, c0, {termStart: new Date(c0 + 400 * DAY).toISOString().slice(0, 10)}); const s = S(); clock = c0 + DAY;
+        const st = await s.status(lt); ok(Date.parse(st.windowEnds) <= c0 + (120 + 60) * DAY && typeof st.weekResets === "string" && /Z$/.test(st.weekResets), "a wrong date from the device can't move the window past its limits; the week's reset is a UTC moment (shown in local time by the app)"); }
+      // becoming paid Pro mid-week: Pro's own meter, no Starter figures; Pro that lapses after the window: no Starter again
+      { const R = SH(63); clock = c0 + 10 * DAY; await call(R, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "exam"}, DEV("m1"))});
+        R.tier = "paid"; const p = await J(await call(R, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("m1")}));
+        ok(p.j.tier === "paid" && p.j.totalUsed === undefined && p.j.weekLeft === undefined, "paid Pro mid-week: the status is Pro's, with no Starter figures");
+        R.tier = "none"; clock = c0 + 200 * DAY; const q = await J(await call(R, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("m1")}));
+        eq([q.j.on, q.j.error], [false, "not_pro"], "Pro lapsed after the window: no Starter AI again");
+        R.tier = "trial"; clock = c0 + 5 * DAY; const t2 = await J(await call(SH(62, {tier: "trial"}), null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("m2")}));
+        eq(t2.j.tier, "starter", "the free weeks (trial) to free: Starter AI throughout, one budget"); }
+      clock = c0 + 5 * DAY;
+    }
     // the owner's figures: counts only, small groups hidden
     { const totals = new Map(), seenMap = new Map(), db = [], tot = d => { if (!totals.has(d)) totals.set(d, new P.Totals(mem())); return totals.get(d); }, sn = d => { if (!seenMap.has(d)) seenMap.set(d, new P.Seen(mem())); return seenMap.get(d); };
       clock = c0 + 5 * DAY;

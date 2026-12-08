@@ -66,7 +66,7 @@ export function config(env) {
 }
 
 // Who is signed in, and whether they pay for Pro
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Studyboard-Device, X-Studyboard-Human, X-Studyboard-Platform, X-Studyboard-Tool, X-Studyboard-Item, X-Studyboard-Item-Due, X-Studyboard-Term-Start", "Access-Control-Max-Age": "86400" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Studyboard-Request, X-Studyboard-Device, X-Studyboard-Human, X-Studyboard-Platform, X-Studyboard-Tool, X-Studyboard-Item, X-Studyboard-Item-Due, X-Studyboard-Term-Start", "Access-Control-Max-Age": "86400" };
 export const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const seen = new Map();
 // A Supabase access token is a signed JWT: header.payload.signature, base64url, header starting {" (eyJ), and an HS256/ES256/RS256
@@ -754,20 +754,28 @@ export async function handle(request, env, deps) {
     jobMeter = allMeters(starterMeter(st, bucket, slim, g => { if (g && g.spilled) spilled = true; }), [{ meter: deps.meter(dev), lim: starterDeviceLimits(sc), why: r => r === "used_up" || r === "today" ? "device" : r },
       { meter: deps.meter(STARTER_POOL_ID), lim: poolLimits(sc), why: r => r === "rate" ? "rate" : "pool" }]);
   }
+  // Starter AI: one job at a time for each request id the app sends (X-Studyboard-Request, the same id on the app's own retries), so
+  // a double tap, or a retry while the first is still running, is refused ("dup") instead of charged twice. Freed when it ends.
+  const rq = tier === "starter" ? String(request.headers.get("X-Studyboard-Request") || "") : "", rqKey = /^[A-Za-z0-9_-]{8,64}$/.test(rq) ? "rq-" + rq : "";
+  if (rqKey && !(await meter.take(rqKey, 1))) return json({ on: true, tier, error: "dup" }, 409);
+  const rqFree = () => rqKey ? meter.give(rqKey) : null;
   let run = null, runMark = "";
   if (tier === "starter" && deps.takeRun) {
     const kind = starterRunKind(tool, task);
-    // a lecture's later steps (its cards after its summary) ride on the use its first step took, for an hour
+    // more photos of the same class ride on the lecture use the first ones took, for an hour
     const hr = Math.floor(now / 3600000), mark = h => "run-" + kind + "-" + h;
     const covered = kind === "lecture" && ((await meter.used(mark(hr))) > 0 || (await meter.used(mark(hr - 1))) > 0);
     if (kind && !covered) {
       run = await deps.takeRun(token, user.id, kind);
-      if (run.busy) return json({ error: "busy" }, 503);
-      if (!run.ok) { starterNote(deps, "event", "runs:" + tool); return json({ on: true, tier, error: "runs", run: kind }, 402); }
+      if (run.busy) { await rqFree(); return json({ error: "busy" }, 503); }
+      if (!run.ok) { await rqFree(); starterNote(deps, "event", "runs:" + tool); return json({ on: true, tier, error: "runs", run: kind }, 402); }
       if (kind === "lecture" && run.taken) runMark = mark(hr);
     }
   }
-  const r = await runJob(body, { meter: jobMeter, lim, claude: deps.claude, defer: deps.defer, autoEffort: cfg.autoEffort, safety });
+  let r;
+  try { r = await runJob(body, { meter: jobMeter, lim, claude: deps.claude, defer: deps.defer, autoEffort: cfg.autoEffort, safety, refundErrors: tier === "starter" }); }
+  catch (e) { r = { status: 503, body: { error: "ai_failed" } }; }
+  finally { await rqFree(); }
   if (run && run.taken) {
     if (!(r.status === 200 && r.spent)) { const p = deps.takeRun(token, user.id, run.kind, { give: true, take: run.take }).catch(() => {}); if (deps.defer) deps.defer(p); }
     else if (runMark) await meter.take(runMark, 1);
