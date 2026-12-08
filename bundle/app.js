@@ -100021,7 +100021,8 @@ function offerHtml(t){
   return BD.isBig(t) && !bdNo(t.id) && !started ? `<div class="bd-panel offer"><div><b>This looks big.</b><span class="mini" style="display:block">Split it into milestones, scheduled backward from the due date.</span></div><button type="button" class="btn small primary" data-act="bd-open" data-id="${esc(t.id)}">Break It Down</button><button type="button" class="icon-btn sm bd-x" data-act="bd-no" data-id="${esc(t.id)}" aria-label="Don't suggest this for ${esc(t.title)}" title="Don't suggest this again">${CLOSE}</button></div>`
     : "";
 }
-const bdLink = id => `<p class="mini bd-new-link"><button type="button" class="link-btn" data-act="bd-open" data-id="${esc(id)}">Break It Down</button></p>`;
+// a row that says what it does, not a lone blue link at the top of the form
+const bdLink = id => `<div class="bd-new-link"><button type="button" class="bd-row" data-act="bd-open" data-id="${esc(id)}"><span class="bd-row-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M8 12h12M12 18h8"/><circle cx="4" cy="12" r=".6" fill="currentColor"/><circle cx="8" cy="18" r=".6" fill="currentColor"/></svg></span><span class="bd-row-t"><b>Break It Down</b><span class="mini">Split it into steps, each with its own date</span></span><svg class="bd-row-go" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>`;
 // Tasks whose Break It Down suggestion was waved off
 const bdNo = id => !!((bdMem().no || {})[id]);
 function bdNoSet(id){

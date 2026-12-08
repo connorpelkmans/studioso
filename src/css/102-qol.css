@@ -292,3 +292,11 @@ form.sheet .fs-url > .btn{flex:none;min-height:44px;gap:6px;display:inline-flex;
 .xr-for details.xr-more[open] > summary::after{transform:rotate(-135deg);margin-top:3px}
 .xr-for details.xr-more > summary .n{color:var(--muted);font-weight:600}
 .xr-for .mi-check{padding:4px 0}
+/* Edit Task: Break It Down is a row that says what it does (it was a lone small link above the title) */
+.bd-row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0 0 4px;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);text-align:start;font:inherit;cursor:pointer}
+.bd-row:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.bd-row-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent)}
+.bd-row-t{flex:1;min-width:0;display:grid;gap:1px}
+.bd-row-t b{font-size:.95rem}
+.bd-row-t .mini{color:var(--muted)}
+.bd-row-go{flex:none;color:var(--muted)}
