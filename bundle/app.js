@@ -98263,10 +98263,16 @@ function linkChange(examId, deckId, cardId, on){
 // the "Counts Toward" list for the Edit Card and Edit Deck sheets (empty with no upcoming exams)
 function countsHtml(d, cardId){
   const xs = upcomingExams(d.courseId); if (!xs.length) return "";
-  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">exams that ${cardId ? "this card" : "this deck"} helps you get ready for</span></legend>${xs.map(t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some";
+  const row = t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some", own = t.courseId === d.courseId;
     // a deck with only some of its cards picked: unticked, with how many (ticking it makes the whole deck count)
     const some = s === "some" ? (n => ` · ${n} of ${d.cards.filter(x => !x.draft).length} cards count`)((t.readyCards[d.id] || []).length) : "";
-    return `<label class="mi-check"><input type="checkbox" name="xrFor" value="${esc(t.id)}" data-was="${on ? 1 : 0}"${on ? " checked" : ""}> <span>${esc(t.title)} <span class="mini">${esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""}${s === "auto" ? " · picked automatically" : ""}${some}</span></span></label>`; }).join("")}</fieldset>`;
+    // the date and the rest go on their own quiet line under the exam's name; this deck's own course goes unsaid
+    return {on, html: `<label class="mi-check"><input type="checkbox" name="xrFor" value="${esc(t.id)}" data-was="${on ? 1 : 0}"${on ? " checked" : ""}><span>${esc(t.title)}<span class="sub">${esc(fmtDate(t.due))}${c && !own ? " · " + esc(courseLabel(c)) : ""}${s === "auto" ? " · picked automatically" : ""}${some}</span></span></label>`}; };
+  // this deck's course first; every other course's exams fold away (open if one of them is already ticked)
+  const mine = xs.filter(t => t.courseId === d.courseId || !d.courseId).map(row), rest = xs.filter(t => d.courseId && t.courseId !== d.courseId).map(row);
+  const restOn = rest.some(r => r.on);
+  const more = rest.length ? (mine.length ? `<details class="xr-more"${restOn ? " open" : ""}><summary>Other Courses' Exams <span class="n">${rest.length}</span></summary>${rest.map(r => r.html).join("")}</details>` : rest.map(r => r.html).join("")) : "";
+  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">exams that ${cardId ? "this card" : "this deck"} helps you get ready for</span></legend>${mine.map(r => r.html).join("")}${more}</fieldset>`;
 }
 // the changes from that list, as the sheet is saved
 function countsChanges(form, deckId, cardId){

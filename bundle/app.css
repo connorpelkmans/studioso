@@ -10257,6 +10257,14 @@ form.sheet .fs-url > .btn{flex:none;min-height:44px;gap:6px;display:inline-flex;
 .note-btns .nb-sep{width:1px;align-self:stretch;margin:6px 2px;background:currentColor;opacity:.18}
 /* Grade Options: "Plan a Rough Week Now" is a quiet link under the Rough Week option it belongs to */
 #dlg .menu-list .gs-opt button.gs-rw-now{display:inline-flex;align-items:center;margin:2px 0 -6px -4px;padding:0 4px;min-height:40px;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--accent);font-weight:700;font-size:.9rem}
+/* Edit Card and Edit Deck, Counts Toward: other courses' exams fold under one quiet row */
+.xr-for details.xr-more{margin-top:4px}
+.xr-for details.xr-more > summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;color:var(--accent);font-weight:700;font-size:.9rem;list-style:none}
+.xr-for details.xr-more > summary::-webkit-details-marker{display:none}
+.xr-for details.xr-more > summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-3px 0 0 4px}
+.xr-for details.xr-more[open] > summary::after{transform:rotate(-135deg);margin-top:3px}
+.xr-for details.xr-more > summary .n{color:var(--muted);font-weight:600}
+.xr-for .mi-check{padding:4px 0}
 /* ===== module: 103-phone-design.css ===== */
 /* Done bar and the compact time prompt */
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
