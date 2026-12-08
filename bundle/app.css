@@ -10919,6 +10919,14 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 #view .cpt-log > .cpt-empty > p{margin:0!important;max-width:88%;padding:10px 14px;border-radius:4px 16px 16px 16px;background:var(--soft);color:var(--ink);font-size:.92rem;line-height:1.45;text-align:start}
 #view .cpt-log > .cpt-empty .cpt-chips{display:flex!important;flex-direction:column;align-items:flex-start;gap:6px!important;margin:0;justify-content:flex-start}
 #view .cpt-log > .cpt-empty .cpt-chips .chip{text-align:start}
+/* deck page on phones: the four counts fit on one line (cards, due, new, mastered), instead of "5 mastered" alone below */
+@media (max-width:480px){
+  .dk2 .g2-low{flex-wrap:wrap;row-gap:10px}
+  .dk2 .g2-low > .g2-txt{display:contents}
+  .dk2 .g2-low > .g2-txt > h2{flex:1 1 0;min-width:0;align-self:flex-end;margin-bottom:6px}
+  .dk2 .g2-low > .g2-txt > .deck-stats{flex:1 1 100%;gap:6px;margin:0 0 14px}
+  .dk2 .g2-low > .g2-txt > :not(h2):not(.deck-stats){flex:1 1 100%}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
