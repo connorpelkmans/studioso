@@ -2,11 +2,23 @@
 import { DurableObject } from "cloudflare:workers";
 import Anthropic from "@anthropic-ai/sdk";
 import { FreeAllowance, FIRST_DECK_MODEL } from "./first-deck.js";
-import { Meter, Totals, Seen, handle, verifyUser, planOf, trialEndOf, ageOf, studentCapOf, WHISPER_MODEL, EMBED_MODEL, YT } from "./pro.js";
+import { Meter, Totals, Seen, Starter, handle, verifyUser, planOf, trialEndOf, ageOf, studentCapOf, setupOf, claimOf, starterCohort, WHISPER_MODEL, EMBED_MODEL, YT } from "./pro.js";
 
 // One per student, named by their Supabase user id
 export class StudentMeter extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.m = new Meter(ctx.storage); }
+  constructor(ctx, env) { super(ctx, env); this.m = new Meter(ctx.storage); this.st = new Starter(ctx.storage); }
+  // Starter AI's ledger, in the same storage (key "starter"; Delete My Account's "gone" closes it too)
+  starterReserve(cost, bucket, lim) { return this.st.reserve(cost, bucket, lim); }
+  starterSettle(id, actual) { return this.st.settle(id, actual); }
+  starterStatus(lim) { return this.st.status(lim); }
+  starterTouch(lim) { return this.st.touch(lim); }
+  starterBonus() { return this.st.hasBonus(); }
+  starterClaimed() { return this.st.isClaimed(); }
+  starterSetClaimed() { return this.st.setClaimed(); }
+  starterFacts() { return this.st.facts(); }
+  starterPaid() { return this.st.paid(); }
+  // the window's end (set at the first spend): the student is counted, once, in the owner's conversion figures (counts only)
+  async alarm() { const c = await this.st.ended(); if (c) await starterCohort(deps0(this.env), c, "ended"); }
   reserve(cost, lim) { return this.m.reserve(cost, lim); }
   settle(id, actual) { return this.m.settle(id, actual); }
   status(lim) { return this.m.status(lim); }
@@ -20,9 +32,15 @@ export class StudentMeter extends DurableObject {
 
 // One per UTC day: the owner's usage totals (counts only). Under the name "s:<day>", that day's seen-students hashes instead (Seen),
 // which delete themselves two days later (alarm), leaving only the counts in the day's totals.
+// The owner's Starter AI figures go to the day's totals and, with SUPABASE_SERVICE_KEY set, to studyboard_starter_daily
+// (supabase-starter-analytics.sql) through studyboard_starter_add, which only the service role may call
+const starterDb = env => env.SUPABASE_SERVICE_KEY ? async rows => { await fetch(String(env.SUPABASE_URL).replace(/\/+$/, "") + "/rest/v1/rpc/studyboard_starter_add",
+  { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p_rows: rows }) }).catch(() => {}); } : null;
+const deps0 = env => ({ totals: day => env.TOTALS.getByName("t:" + day), starterDb: starterDb(env), now: () => Date.now() });
 export class DayTotals extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.t = new Totals(ctx.storage); this.a = new FreeAllowance(ctx.storage, () => this.t.read()); this.seenSet = new Seen(ctx.storage); }
   add(kind, task, usage, cost, group, platform) { return this.t.add(kind, task, usage, cost, group, platform); }
+  starter(kind, key, n, cost) { return this.t.starter(kind, key, n, cost); }
   tally(group, field, platform) { return this.t.tally(group, field, platform); }
   mark(group, h, platform) { return this.seenSet.mark(group, h, platform); }
   read() { return this.t.read(); }
@@ -57,6 +75,12 @@ export default {
         age: token => ageOf(token, env),
         cap: token => studentCapOf(token, env),
         meter: id => env.STUDENT.getByName("u:" + id),
+        // Starter AI's ledger lives in the student's own meter
+        starter: id => { const s = env.STUDENT.getByName("u:" + id); return { reserve: (c, b, l) => s.starterReserve(c, b, l), settle: (i, a) => s.starterSettle(i, a), status: l => s.starterStatus(l),
+          touch: l => s.starterTouch(l), hasBonus: () => s.starterBonus(), isClaimed: () => s.starterClaimed(), setClaimed: () => s.starterSetClaimed(), facts: () => s.starterFacts(), paid: () => s.starterPaid() }; },
+        setup: token => setupOf(token, env),
+        claim: token => claimOf(token, env),
+        starterDb: starterDb(env),
         totals: day => env.TOTALS.getByName("t:" + day),
         seen: day => env.TOTALS.getByName("s:" + day),
         allowance: name => env.TOTALS.getByName(name),

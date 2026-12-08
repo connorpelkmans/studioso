@@ -509,7 +509,7 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     eq(calls.length, 2, "then asked again");
     const uid = "0b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a5b", good = "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ5In0." + "b".repeat(86);
     const v = await P.verifyUser(good, ENV, async () => new Response(JSON.stringify({id: uid, email_confirmed_at: "2026-01-01"}), {status: 200}), 1);
-    eq(v, {id: uid, confirmed: true, anonymous: false}, "a good JWT still signs in");
+    eq(v, {id: uid, confirmed: true, anonymous: false, created: 0}, "a good JWT still signs in (created: 0 when Supabase gives no created_at)");
   }
 
   /* Under 18: the safety rules come first in every request; adults' requests are unchanged */
@@ -673,6 +673,242 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     const res = await J(await P.handle(new Request("https://w.example/v1/owner/usage?days=3", {headers: {Authorization: "Bearer " + "o".repeat(30)}}), OWN, {...Hr.deps, now: () => clock}));
     const tg = res.j.total.groups;
     ok(tg && tg.trial.students === g.students && tg.trial.poolFull === 1 && tg.paid.students === 1 && typeof tg.trial.cost === "number" && tg.trial.tasks.remote, "the owner's summary: each group's students, limits, cost and tasks: " + JSON.stringify(tg));
+  }
+
+  /* Starter AI (STARTER_AI): a new account's first 2 months of AI for the Pro tools, with shares saved for the exam and the paper */
+  {
+    const DAY = 864e5, SE = {...ENV, STARTER_AI: "1"}, sc = P.starterConfig(SE), c0 = Date.UTC(2027, 2, 1, 12);
+    eq([P.starterConfig({}).on, sc.on, sc.total, sc.base, sc.bonus, sc.exam, sc.paper, sc.week, sc.firstWeek, sc.weekCap, sc.days, sc.device, sc.month],
+      [false, true, 0.10, 0.06, 0.04, 0.025, 0.015, 0.015, 0.025, 0.045, 60, 0.10, 20], "the owner's numbers: off unless STARTER_AI; 6 cents, 10 with the setup bonus; 2.5 exam, 1.5 paper; 1.5 a week (2.5 the first, at most 4.5 rolled over); 60 days; 10 cents a device a month; $20 for all");
+    ok(P.starterConfig({...SE, STARTER_TOTAL_USD: "9", STARTER_BASE_USD: "9", STARTER_BONUS_USD: "9"}).total <= 0.5, "a mistyped setting can't lift it far");
+    // (item: the free exam's or paper's id; a reserve is bound to the first item it's spent on)
+    const L = (o = {}) => P.starterLimits(sc, c0, Object.assign({item: "ex1"}, o));
+    eq([L().totalMicro, L().sharedMicro, L({bonus: true}).totalMicro, L({bonus: true}).sharedMicro, L().examMicro, L().paperMicro], [60000, 20000, 100000, 60000, 25000, 15000], "6 cents without setup (2 shared), 10 with it (6 shared); the reserves are the same either way");
+    // dates the app sends are clamped
+    eq(L({termStart: "2027-01-01"}).termStart, c0, "a term start before the account was made is the day it was made");
+    eq(L({termStart: "2028-01-01"}).termStart, c0 + 120 * DAY, "and never more than 120 days after it");
+    eq(L({itemDue: "2029-01-01"}).reserveUntil, c0 + 180 * DAY, "an exam or paper's due date keeps a reserve at most 180 days after the account was made");
+    eq([L({termStart: "garbage"}).termStart, L({itemDue: "<x>"}).reserveUntil], [0, 0], "anything that isn't a date is ignored");
+    eq([P.starterIn(sc, c0, c0 + 179 * DAY), P.starterIn(sc, c0, c0 + 181 * DAY), P.starterIn(sc, 0, c0)], [true, false, false], "open to accounts made less than 180 days ago (with a known creation date)");
+    eq(P.starterBucket("exam", "quiz"), "exam", "Mock Exam's quiz spends the exam share");
+    eq([P.starterBucket("exam", "summary"), P.starterBucket("paper", "quiz"), P.starterBucket("EXAM ", "grade"), P.starterBucket("photo", "photo"), P.starterBucket("", "rubric")], ["shared", "shared", "exam", "shared", "shared"], "a reserve only for its own tools' jobs");
+
+    // the ledger on its own
+    let clock = c0;
+    const S = () => new P.Starter(mem(), () => clock), run = async (s, cost, bucket, lim, actual = cost) => { const g = await s.reserve(cost, bucket, lim); if (g.ok) await s.settle(g.id, actual); clock += 61000; return g; };
+    { // weekly: 2.5 cents the first week, then 1.5; what's left rolls over to at most 4.5; a job may take the week past it (carried on)
+      const s = S(), lim = L({bonus: true}); clock = c0;
+      let n = 0; while ((await run(s, 5000, "shared", lim)).ok) n++;
+      eq(n, 5, "the first week: 2.5 cents of shared AI (five half-cent jobs)");
+      eq((await s.reserve(1000, "shared", lim)).reason, "week", "then 'week'");
+      const st0 = await s.status(lim); eq([st0.weekLeft, st0.sharedUsed, st0.totalUsed, st0.examLeft], [0, 42, 25, 100], "status: this week's 0% left, 42% of the shared part used, 25% of all");
+      clock = c0 + 7 * DAY + 1000; n = 0; while ((await run(s, 5000, "shared", lim)).ok) n++;
+      eq(n, 3, "the next week: 1.5 cents");
+      clock = c0 + 21 * DAY + 1000; n = 0; while ((await run(s, 5000, "shared", lim)).ok) n++;
+      eq(n, 4, "a quiet week rolls over (3 cents this week), but the shared part (6 cents, 4 used) runs out first: four jobs");
+    }
+    { // rollover never past 4.5 cents
+      const s = S(), lim = L({bonus: true}); clock = c0 + 70 * DAY; // (unused weeks: the window starts at first use, so start now)
+      const s2 = S(); clock = c0; await run(s2, 1000, "shared", lim);   // start the window on day 0
+      clock = c0 + 35 * DAY + 1000; let n = 0; while ((await run(s2, 5000, "shared", lim)).ok) n++;
+      eq(n, 9, "five quiet weeks roll over, but a week holds at most 4.5 cents (nine half-cent jobs)");
+      void s;
+    }
+    { // a job can take the week past its share; the overrun comes off the next week
+      const s = S(), lim = L({bonus: true}); clock = c0;
+      await run(s, 20000, "shared", lim); await run(s, 5000, "shared", lim, 5000);   // 2.5 cents used, room 0
+      eq((await s.reserve(10, "shared", lim)).reason, "week", "the week is used");
+      const s3 = S(); clock = c0; await run(s3, 24000, "shared", lim, 24000); await run(s3, 12000, "shared", lim, 12000);   // 3.6 cents: 1.1 over
+      clock = c0 + 7 * DAY + 1000;
+      await run(s3, 4000, "shared", lim, 4000);
+      eq((await s3.reserve(10, "shared", lim)).reason, "week", "the next week has only what's left after the overrun (0.4 of its 1.5 cents)");
+    }
+    { // the reserves
+      const s = S(), lim = L(); clock = c0;
+      await run(s, 20000, "shared", lim); eq((await s.reserve(1000, "shared", lim)).reason, "used_up", "without the bonus the shared part is 2 cents");
+      ok((await run(s, 20000, "exam", lim)).ok, "but the exam share still makes a Mock Exam (it's saved for it)");
+      eq((await run(s, 6000, "exam", lim)).reason, "reserve", "a job bigger than what's left of the exam share, with the shared part used: 'reserve'");
+      ok((await run(s, 5000, "exam", lim)).ok, "what's left of it still works");
+      ok((await run(s, 15000, "paper", lim)).ok, "the paper share is apart from it");
+      eq((await s.status(lim)).totalUsed, 100, "everything used: 100%");
+      const s2 = S(), lim2 = L({bonus: true}); clock = c0;
+      await run(s2, 25000, "shared", lim2);   // the week's 2.5 cents
+      ok((await run(s2, 20000, "exam", lim2)).ok, "spending the exam share doesn't count toward the week: a Mock Exam is never stopped by it");
+      const g = await s2.reserve(8000, "exam", lim2);
+      eq([g.ok, g.reason], [false, "week"], "past the exam share, the rest comes from the shared part, which the week does limit");
+      const s4 = S(); clock = c0 + 2 * DAY; const g4 = await s4.reserve(30000, "exam", lim2);
+      ok(g4.ok && g4.spilled, "an exam job bigger than its share spends the share first, then the shared part");
+      await s4.settle(g4.id, 27000); const v4 = await s4.status(lim2);
+      eq([v4.examUsed, v4.sharedUsed], [100, 3], "charged to the share first (all 2.5 cents), the rest (0.2) to the shared part");
+      const s5 = S(); clock = c0; await run(s5, 9000, "photo", lim2);
+      eq((await s5.status(lim2)).examUsed, 0, "other tools never touch a reserve");
+    }
+    { // the window: 60 days from the later of the term start and the first use; fixed at the first spend
+      const s = S(); clock = c0 + 10 * DAY;
+      const lim = L({bonus: true, termStart: new Date(c0 + 30 * DAY).toISOString().slice(0, 10)});
+      ok((await run(s, 1000, "shared", lim)).ok, "used before the term starts (that's fine)");
+      eq((await s.status(lim)).windowStarts.slice(0, 10), new Date(c0 + 30 * DAY).toISOString().slice(0, 10), "the 60 days start with the term");
+      const lim2 = L({bonus: true, termStart: new Date(c0 + 100 * DAY).toISOString().slice(0, 10)});
+      eq((await s.status(lim2)).windowStarts.slice(0, 10), new Date(c0 + 30 * DAY).toISOString().slice(0, 10), "once started it's fixed: a later term start sent afterwards changes nothing");
+      clock = c0 + 89 * DAY; ok((await run(s, 1000, "shared", lim)).ok, "day 59 of the window: still on");
+      clock = c0 + 91 * DAY; eq((await s.reserve(1000, "shared", lim)).reason, "ended", "day 61: ended");
+      eq((await s.status(lim)).ended, true, "status: ended");
+      // reserves outlive the window until the day after their exam or paper
+      const limD = L({bonus: true, termStart: new Date(c0 + 30 * DAY).toISOString().slice(0, 10), itemDue: new Date(c0 + 100 * DAY).toISOString().slice(0, 10)});
+      ok((await run(s, 3000, "exam", limD)).ok, "after the window the exam share still works until its exam is done");
+      eq((await s.reserve(1000, "shared", limD)).reason, "ended", "but nothing shared");
+      clock = c0 + 102 * DAY; eq((await s.reserve(1000, "exam", limD)).reason, "ended", "and not once the exam's day has passed");
+      const late = S(); clock = c0 + 150 * DAY; ok((await run(late, 1000, "shared", L({bonus: true}))).ok, "an account first used at day 150: its window starts then");
+      eq((await late.status(L())).windowEnds, new Date(c0 + 180 * DAY).toISOString(), "but never runs past 180 days after the account was made");
+      const tm = S(); clock = c0; await run(tm, 1000, "shared", L({termStart: "2030-01-01"}));
+      eq((await tm.status(L())).windowStarts, new Date(c0 + 120 * DAY).toISOString(), "a term start pushed far ahead is held to 120 days after the account was made");
+    }
+    { // Delete My Account closes it; facts for the owner are bands, never amounts
+      const s = S(), lim = L(); clock = c0; await run(s, 25000, "shared", L({bonus: true}));
+      eq((await s.facts()).band, "b4", "2.5 cents used: the 2-4 cent band");
+      await s.s.put("gone", true); eq((await s.reserve(1, "shared", lim)).reason, "gone", "a deleted account's ledger is closed");
+      eq([P.starterBand(0), P.starterBand(19999), P.starterBand(20000), P.starterBand(99999), P.starterBand(100000)], ["b0", "b2", "b4", "b10", "b10"], "spend bands");
+    }
+
+    // the whole path
+    clock = c0 + 3 * DAY;
+    const DEV = d => ({"X-Studyboard-Device": "device-" + d + "-abcdefghijklmnop"});
+    const SH = (k, over = {}) => { const ledgers = new Map(), Hs = harness(Object.assign({tier: "none", now: () => clock, user: {id: `5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a${String(k).padStart(2, "0")}`, confirmed: true, anonymous: false, created: c0}}, over));
+      Hs.deps.starter = id => { if (!ledgers.has(id)) ledgers.set(id, new P.Starter(mem(), () => clock)); return ledgers.get(id); }; Hs.deps.setup = async () => !!Hs.setupDone; Hs.ledger = () => Hs.deps.starter(Hs.user.id); return Hs; };
+    const sj = (extra = {}) => job(Object.assign({task: "summary"}, extra));
+    let Hs = SH(1), x = await J(await call(Hs, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("s1")}));
+    eq([x.j.on, x.j.tier, x.j.bonus, x.j.totalUsed, x.j.examLeft, x.j.paperLeft, x.j.weekLeft, typeof x.j.windowEnds, typeof x.j.weekResets, x.j.transcribe], [true, "starter", false, 0, 100, 100, 80, "string", "string", false], "status for a starter account: on, 'starter', the shares as percentages (this week: 2 of its 2.5 cents, as the shared part is 2 without setup), the dates");
+    ok(!/\$|cent/i.test(JSON.stringify(x.j)), "no dollars or cents in what the app is told");
+    eq((await J(await call(SH(2), null, {path: "/v1/status", method: "GET", env: ENV, headers: DEV("s2")}))).j.error, "not_pro", "STARTER_AI off: a free account gets nothing, as before");
+    eq((await J(await call(SH(3, {tier: "trial", trialEnd: new Date(clock + 9 * DAY).toISOString()}), null, {path: "/v1/status", method: "GET", env: {...ENV, TRIAL_AI: "1"}, headers: DEV("s3")}))).j.tier, "trial", "STARTER_AI off with TRIAL_AI on: the free weeks' taste, as before");
+    eq((await J(await call(SH(4, {tier: "trial"}), null, {path: "/v1/status", method: "GET", env: {...SE, TRIAL_AI: "1"}, headers: DEV("s4")}))).j.tier, "starter", "STARTER_AI on: the free weeks get Starter AI instead");
+    eq((await J(await call(SH(5, {tier: "paid"}), null, {path: "/v1/status", method: "GET", env: SE}))).j.tier, "paid", "paid Pro is unchanged");
+    const old = SH(6, {user: {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a06", confirmed: true, anonymous: false, created: clock - 181 * DAY}});
+    x = await J(await call(old, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("s6")}));
+    eq([x.j.on, x.j.error, x.j.starter], [false, "not_pro", "ended"], "an account made more than 180 days ago: none (and the app is told it ended)");
+    Hs = SH(7); x = await J(await call(Hs, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "capture"}, DEV("s7"))}));
+    eq([x.s, x.j.data, x.j.tier === undefined], [200, {ok: 1}, true], "a Pro tool's AI step runs on Starter AI");
+    ok((await Hs.ledger().status(P.starterLimits(sc, c0))).sharedUsed > 0, "and is charged to the shared part");
+    eq((await J(await call(Hs, sj(), {env: SE}))).j.error, "not_pro", "not without the app's device id");
+    for (const t of ["chat", "assist", "agent", "plan", "news", "remote", "nonsense"]) { clock += 61000; eq((await J(await call(Hs, job({task: t}), {env: SE, headers: DEV("s7")}))).j.error, "not_pro", `'${t}' isn't a Pro tool's step: refused`); }
+    clock += 61000; eq((await J(await call(Hs, sj({auto: true}), {env: SE, headers: DEV("s7")}))).j.error, "not_pro", "nothing automatic");
+    for (const path of ["/v1/transcribe", "/v1/embed", "/v1/youtube"]) eq((await J(await call(Hs, {}, {path, env: SE, headers: DEV("s7")}))).j.error, "not_pro", `${path} stays Pro`);
+    // the exam share through the whole path, and the setup bonus checked by the Worker
+    Hs = SH(8); clock += 61000; x = await J(await call(Hs, job({task: "quiz"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "exam", "X-Studyboard-Item": "exam-1"}, DEV("s8"))}));
+    const v8 = await Hs.ledger().status(P.starterLimits(sc, c0));
+    eq([x.s, v8.examUsed > 0, v8.sharedUsed], [200, true, 0], "Mock Exam's quiz with the exam header spends the exam share");
+    eq([x.j.bonus, x.j.totalUsed > 0], [false, true], "without setup: no bonus (and the answer says how much is used, in percent)");
+    Hs.setupDone = true; clock += 61000; x = await J(await call(Hs, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("s8")}));
+    eq(x.j.bonus, true, "with a course or task in the student's synced data: the bonus (checked by the Worker)");
+    let asked = null; const sv = await P.setupOf("tok-s", ENV, async (u, o) => { asked = {u, o}; return new Response('[{"kind":"course"}]', {status: 200}); }, 1);
+    ok(sv === true && /\/rest\/v1\/items\?select=kind&kind=in\.\(course,task\)&limit=1$/.test(asked.u) && asked.o.headers.Authorization === "Bearer tok-s", "the setup check reads one row of the student's own courses or tasks, with their sign-in");
+    eq([await P.setupOf("tok-t", ENV, async () => new Response("[]", {status: 200}), 1), await P.setupOf("tok-u", ENV, async () => { throw new Error("down"); }, 1)], [false, false], "none, or it can't be read: no bonus (6 cents)");
+    // the device meter: 10 cents a month across accounts
+    { const devM = Hs.deps.meter(await P.deviceKey("device-s9-abcdefghijklmnop")), save = clock; clock -= DAY; const r0 = await devM.reserve(99000, {...P.starterDeviceLimits(sc), dayMicro: 1e9}); await devM.settle(r0.id, 99000); clock = save + 61000;
+      x = await J(await call(SH(9), sj(), {env: SE, headers: DEV("s9")})); const H9 = SH(9); H9.deps.meter = Hs.deps.meter;
+      x = await J(await call(H9, sj(), {env: SE, headers: DEV("s9")}));
+      eq([x.s, x.j.error], [402, "device"], "a device that used its 10 cents this month: 'device'"); }
+    // the pool ceiling, and the owner's alerts
+    { const alerts = [], TM = {...SE, STARTER_MONTH_USD: "0.02"}, pm = new Map(); let stop = null, served = 0;
+      for (let k = 20; k < 60 && !stop; k++) { clock += 61000; const Hk = SH(k, {reply: () => ({content: [{type: "text", text: JSON.stringify({ok: 1})}], stop_reason: "end_turn", usage: {input_tokens: 9000, output_tokens: 8000}})}); Object.assign(Hk.deps, {totals: undefined, seen: undefined, alert: async t => alerts.push(t), meter: id => { if (!pm.has(id)) pm.set(id, new P.Meter(mem(), () => clock)); return pm.get(id); }});
+        const r = await J(await call(Hk, sj(), {env: TM, headers: DEV("p" + k)})); await new Promise(r2 => setTimeout(r2, 5)); if (r.s === 200) served++; else stop = r; }
+      eq([stop && stop.s, stop && stop.j.error], [402, "pool"], "past the month's Starter ceiling: 'pool' for every Starter student");
+      ok((await pm.get(P.STARTER_POOL_ID).read()).monthSpent <= 20000, "and it's never passed");
+      await new Promise(r => setTimeout(r, 30));
+      ok(alerts.length >= 2 && alerts.every(a => /Starter AI/.test(a)) && /50%/.test(alerts[0]) && /STARTER_MONTH_USD/.test(alerts[alerts.length - 1]), "the owner is told as it passes 50%, 80% and 100% (once each; a big step can skip one): " + JSON.stringify(alerts)); }
+
+
+    /* Getting around it: the app is untrusted (its code, storage, headers and clock can all be changed) */
+    {
+      clock = c0 + 4 * DAY;
+      // a reserve is bound to the first item it's spent on
+      const s = S(), lim = L({bonus: true, item: "examA"}); clock = c0 + 4 * DAY;
+      await run(s, 3000, "exam", lim);
+      const g2 = await s.reserve(3000, "exam", L({bonus: true, item: "examB"})); await s.settle(g2.id, 3000);
+      const v = await s.status(lim);
+      eq([v.examUsed, v.sharedUsed > 0], [12, true], "a second exam can't use the exam share: it spends the shared part");
+      const g3 = await s.reserve(1000, "exam", L({bonus: true, item: ""})); await s.settle(g3.id, 1000);
+      eq((await s.status(lim)).examUsed, 12, "nor can a job naming no item");
+      eq([L({item: "../../x"}).item, L({item: "a".repeat(65)}).item, L({item: "ok_1-A"}).item], ["", "", "ok_1-A"], "an item id must be a plain short id");
+      // two jobs at once can't both pass: each reserves its worst case first, one at a time
+      const sc2 = S(), lim2 = L(); clock += 61000;
+      const all = await Promise.all([0, 1, 2].map(() => sc2.reserve(15000, "shared", lim2)));
+      eq(all.filter(g => g.ok).length, 1, "three jobs at once with room for one (2 cents shared): only one starts");
+      eq(all.filter(g => !g.ok).map(g => g.reason), ["used_up", "used_up"], "the others are refused: the first one's worst case is already set aside");
+      // refunded once: settling twice changes nothing
+      const okOne = all.find(g => g.ok); ok(await sc2.settle(okOne.id, 0), "a failed job is refunded"); ok(!(await sc2.settle(okOne.id, 0)), "and only once");
+      ok((await sc2.read()).shared === 0, "nothing charged for it");
+      // the real cost can't be pushed past the reservation either way
+      const g4 = await sc2.reserve(5000, "shared", lim2); await sc2.settle(g4.id, 9e9); eq((await sc2.read()).shared, 5000, "a job is never charged past its reservation");
+      const g5 = await sc2.reserve(5000, "shared", lim2); await sc2.settle(g5.id, -50); eq((await sc2.read()).shared, 5000, "nor below nothing");
+    }
+    { // the whole path
+      clock = c0 + 4 * DAY + 3600000;
+      const H1 = SH(90); let x1 = await J(await call(H1, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Bonus": "1", "X-Studyboard-Created": String(clock), "X-Studyboard-Total": "1"}, DEV("b1"))}));
+      eq([x1.s, x1.j.bonus], [200, false], "headers claiming a bonus, a newer account or a bigger total change nothing");
+      eq((await J(await call(SH(91), sj(), {env: {...SE, STARTER_AI: "true"}, headers: DEV("b2")}))).j.error, "not_pro", "STARTER_AI must be exactly \"1\": anything else is off");
+      eq((await J(await call(SH(92), sj(), {env: ENV, headers: DEV("b3")}))).j.error, "not_pro", "and without it, none at all");
+      // the account comes from the verified token: the created date can only be the auth user's
+      const H3 = SH(93, {user: {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a93", confirmed: true, anonymous: false, created: 0}});
+      eq((await J(await call(H3, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Created": String(clock)}, DEV("b4"))}))).j.error, "not_pro", "without a creation date from Supabase: none (the app can't supply one)");
+      // no device id: none; a new device id doesn't refill the account
+      const H4 = SH(94); eq((await J(await call(H4, sj(), {env: SE}))).j.error, "not_pro", "no device id: none (the strictest)");
+      const led = H4.ledger(); const g = await led.reserve(20000, "shared", P.starterLimits(sc, c0)); await led.settle(g.id, 20000);
+      clock += 61000; eq((await J(await call(H4, sj(), {env: SE, headers: DEV("fresh1")}))).j.error, "used_up", "a fresh device id doesn't refill the account");
+      clock += 61000; eq((await J(await call(H4, sj(), {env: SE, headers: DEV("fresh2")}))).j.error, "used_up", "nor another");
+      // forged tool headers can only pick an allowed bucket, and only for its own jobs
+      const H5 = SH(95); clock += 61000;
+      await call(H5, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "exam", "X-Studyboard-Item": "e1"}, DEV("b5"))});
+      const v5 = await H5.ledger().status(P.starterLimits(sc, c0));
+      eq([v5.examUsed, v5.sharedUsed > 0], [0, true], "a summary claiming to be Mock Exam spends the shared part");
+      clock += 61000; await call(H5, job({task: "quiz"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "<script>", "X-Studyboard-Item": "e1"}, DEV("b5"))});
+      eq((await H5.ledger().status(P.starterLimits(sc, c0))).examUsed, 0, "an unknown tool name: the shared part");
+      // dates out of range: a term start years away is held to 120 days; a due date can't keep a reserve past 180 days
+      const H6 = SH(96); clock += 61000;
+      await call(H6, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Term-Start": "2099-01-01"}, DEV("b6"))});
+      eq((await H6.ledger().status(P.starterLimits(sc, c0))).windowStarts, new Date(c0 + 120 * DAY).toISOString(), "a term start in 2099 is held to 120 days after the account was made");
+      clock = c0 + 181 * DAY; x1 = await J(await call(H6, job({task: "quiz"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "exam", "X-Studyboard-Item": "e9", "X-Studyboard-Item-Due": "2099-01-01"}, DEV("b6"))}));
+      eq(x1.j.error, "not_pro", "and nothing after 180 days, whatever due date is sent");
+      // re-signup with the same email: no new budget
+      clock = c0 + 5 * DAY; const H7 = SH(97); H7.deps.claim = async () => false;
+      x1 = await J(await call(H7, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("b7")}));
+      eq([x1.j.on, x1.j.error, x1.j.starter], [false, "not_pro", "used"], "an email that had Starter AI on an earlier account: none");
+      eq((await J(await call(H7, sj(), {env: SE, headers: DEV("b7")}))).j.error, "not_pro", "and no jobs");
+      const H8 = SH(98); let asks = 0; H8.deps.claim = async () => { asks++; return true; };
+      await call(H8, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("b8")}); await call(H8, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("b8")});
+      eq(asks, 1, "a first account's claim is asked once, then kept");
+      let calledUrl = ""; const cv = await P.claimOf("tok-claim", ENV, async u => { calledUrl = u; return new Response("false", {status: 200}); }, 1);
+      ok(cv === false && /rpc\/studyboard_starter_claim$/.test(calledUrl), "the claim is studyboard_starter_claim, asked with the student's sign-in");
+      eq(await P.claimOf("tok-missing", ENV, async () => new Response("{}", {status: 404}), 1), true, "with the function not there yet: allowed (the device meter still limits it)");
+    }
+    // the owner's figures: counts only, small groups hidden
+    { const totals = new Map(), seenMap = new Map(), db = [], tot = d => { if (!totals.has(d)) totals.set(d, new P.Totals(mem())); return totals.get(d); }, sn = d => { if (!seenMap.has(d)) seenMap.set(d, new P.Seen(mem())); return seenMap.get(d); };
+      clock = c0 + 5 * DAY;
+      const hs = [];
+      for (let k = 0; k < 7; k++) { const Hk = SH(70 + k); hs.push(Hk); Object.assign(Hk.deps, {totals: tot, seen: sn, starterDb: async rows => { db.push(...rows); }}); clock += 61000;
+        await call(Hk, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": k < 5 ? "capture" : "photo", "X-Studyboard-Platform": "web-mac"}, DEV("a" + k))});
+        if (k < 2) { clock += 61000; await call(Hk, job({task: "chat"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "capture"}, DEV("a" + k))}); } }
+      for (let i = 0; i < 3; i++) for (const h of hs) await Promise.all(h.deferred);
+      const day = P.dayOf(clock), st = (await tot(day).read()).starter;
+      eq([st.job["tool:capture"].n, st.job["tool:photo"].n, st.job["bucket:shared"].n, st.job["platform:web-mac"].n, st.event["refused:capture"].n, st.students.all.n, st.students["bonus:no"].n], [5, 2, 7, 7, 2, 7, 7], "the day's Starter figures: jobs by tool, bucket and kind of device, refused jobs by tool, students once each");
+      ok(!/5b6f2a1c|device-|What is due/.test(JSON.stringify([...totals.values()].map(t => [...t.s.m.entries()]))), "no student id, device id or anything sent is kept");
+      ok(db.length > 0 && db.every(r => Object.keys(r).sort().join() === "cost,day,key,metric,n"), "the same counts go to studyboard_starter_daily (day, metric, key, n, cost), nothing else");
+      // a window ending, and paid Pro after it: the conversion counts
+      const Hc = SH(80); Object.assign(Hc.deps, {totals: tot, seen: sn}); const led = Hc.ledger(); clock = c0; await run(led, 25000, "exam", L());
+      clock = c0 + 61 * DAY; const ce = await led.ended(); await P.starterCohort(Hc.deps, ce, "ended");
+      eq(await led.ended(), null, "a window's end is counted once");
+      Hc.tier = "paid"; clock = c0 + 65 * DAY; await call(Hc, null, {path: "/v1/status", method: "GET", env: SE}); await new Promise(r => setTimeout(r, 30));
+      const coh = (await tot(ce.week).read()).starter.cohort;
+      eq([coh["all:ended"].n, coh["all:paid"].n, coh["exam:yes:paid"].n, coh["band:" + ce.band + ":paid"].n], [1, 1, 1, 1], "conversion: the window's end, then paid Pro within 14 days, by band and shares used");
+      clock = c0 + 80 * DAY; eq(await led.paid(), null, "paid is counted once (and never after 14 days)");
+      const OWN = {...SE, OWNER_TOKEN: "q".repeat(30)};
+      const res = await J(await P.handle(new Request("https://w.example/v1/owner/usage?days=3", {headers: {Authorization: "Bearer " + "q".repeat(30)}}), OWN, {...Hc.deps, now: () => c0 + 5 * DAY + 3600000}));
+      const sv2 = res.j.starter;
+      eq([sv2.jobs["tool:capture"].jobs, sv2.jobs["tool:photo"].jobs, sv2.jobs["tool:photo"].cost, sv2.events["refused:capture"], sv2.studentDays.all], [5, "<5", null, "<5", 7], "the owner's view: groups under 5 are shown as '<5' (and their cost hidden)");
+      ok(typeof sv2.avgUsedPct === "number" && sv2.on === true && typeof sv2.usedPct === "number", "with the average % of budget used and the month's ceiling");
+      const v = P.starterView([{day: "2027-01-04", starter: {cohort: {"all:ended": {n: 7}, "all:paid": {n: 2}}}}]);
+      eq(v.cohorts["2027-01-04"], {"all:ended": 7, "all:paid": "<5"}, "conversion cells under 5 are hidden too");
+    }
   }
 
   /* The kind of device (X-Studyboard-Platform): each group's jobs, cost and students by platform, for the owner only */

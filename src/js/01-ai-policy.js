@@ -304,6 +304,13 @@ const SBPOLICY = (() => {
       const x0 = gs[g] || (gs[g] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {}}), x = platform ? platRow(x0, platform) : x0;
       x[field] = (x[field] || 0) + 1; await this.s.put("t", t); return true;
     }); }
+    // Starter AI's counts (the Worker's starterNote): t.starter[kind][key] = {n, cost}. Counts and cost only, never content or ids
+    starter(kind, key, n = 1, cost = 0){ return this.one(async () => {
+      if (!["job", "event", "students", "pct", "cohort"].includes(kind)) return false;
+      const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}}, st = t.starter || (t.starter = {}), g = st[kind] || (st[kind] = {}), k = String(key).slice(0, 40);
+      const x = g[k] || (g[k] = {n: 0, cost: 0}); x.n += Math.max(0, Number(n) || 0); x.cost += Math.max(0, Number(cost) || 0);
+      await this.s.put("t", t); return true;
+    }); }
     async _add(kind, task, usage, cost, group, platform){
       const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}};
       const n = k => Math.max(0, Number(usage && usage[k]) || 0);

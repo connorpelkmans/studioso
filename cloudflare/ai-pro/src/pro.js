@@ -66,7 +66,7 @@ export function config(env) {
 }
 
 // Who is signed in, and whether they pay for Pro
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Studyboard-Device, X-Studyboard-Human, X-Studyboard-Platform", "Access-Control-Max-Age": "86400" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Studyboard-Device, X-Studyboard-Human, X-Studyboard-Platform, X-Studyboard-Tool, X-Studyboard-Item, X-Studyboard-Item-Due, X-Studyboard-Term-Start", "Access-Control-Max-Age": "86400" };
 export const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const seen = new Map();
 // A Supabase access token is a signed JWT: header.payload.signature, base64url, header starting {" (eyJ), and an HS256/ES256/RS256
@@ -84,7 +84,9 @@ export async function verifyUser(token, env, fetchFn = fetch, now = Date.now()) 
   if (!res.ok) return null;
   const u = await res.json().catch(() => null);
   if (!u || typeof u.id !== "string" || !/^[0-9a-f-]{36}$/i.test(u.id)) return null;
-  const v = { id: u.id.toLowerCase(), confirmed: !!(u.email_confirmed_at || u.confirmed_at || u.phone_confirmed_at), anonymous: u.is_anonymous === true };
+  const v = { id: u.id.toLowerCase(), confirmed: !!(u.email_confirmed_at || u.confirmed_at || u.phone_confirmed_at), anonymous: u.is_anonymous === true,
+    // when the account was made (Starter AI: its first STARTER_DAYS days); 0 when Supabase didn't say
+    created: Date.parse(u.created_at || "") || 0 };
   if (seen.size > 4000) seen.clear();
   seen.set("u:" + token, { v, until: now + 2 * 60000 });
   return v;
@@ -203,22 +205,234 @@ export const poolLimits = tc => { const m = micro(tc.month), d = tc.pool > 0 ? M
 // The owner is told when the free weeks' month passes these shares of its ceiling (once each per calendar month)
 export const ALERT_AT = [100, 80, 50];
 const dollars = n => "$" + Number(n).toFixed(Number(n) < 1 ? 3 : 2);
+// Whose shared ceiling an alert is about: the free weeks' (TRIAL_MONTH_USD) or Starter AI's (STARTER_MONTH_USD)
+const POOLS = { trial: { id: "pool:trial", what: "the free weeks' AI", who: "free-weeks students", setting: "TRIAL_MONTH_USD" },
+  starter: { id: "pool:starter", what: "Starter AI", who: "new students", setting: "STARTER_MONTH_USD" } };
 // full: a job was just refused because the shared ceiling is reached (spending stops a little short of 100%: a job is refused
-// when its worst case wouldn't fit), so that counts as 100%
-export async function poolAlert(deps, tc, full) {
+// when its worst case wouldn't fit), so that counts as 100%. which: "trial" (default) or "starter"
+export async function poolAlert(deps, tc, full, which = "trial") {
   if (!deps.alert) return;
-  const pool = deps.meter(POOL_ID), lim = poolLimits(tc), st = await pool.status(lim), pctNow = full ? 100 : st.usedPct;
+  const W = POOLS[which] || POOLS.trial, pool = deps.meter(W.id), lim = poolLimits(tc), st = await pool.status(lim), pctNow = full ? 100 : st.usedPct;
   for (const pct of ALERT_AT) {
     if (pctNow < pct) continue;
     if (await pool.take("alert" + pct, 1)) await deps.alert(pct >= 100
       ? (tc.pool > 0 && st.usedPct < 100 && full
-        ? "Studyboard AI: the free weeks' AI reached a ceiling (today's " + dollars(tc.pool) + ", or this month's " + dollars(tc.month) + "), so it's paused for free-weeks students. Paid Pro isn't affected."
-        : "Studyboard AI: the free weeks' AI has reached this month's " + dollars(tc.month) + " ceiling, so it's paused for free-weeks students until the 1st (UTC). Paid Pro isn't affected. Raise TRIAL_MONTH_USD to resume.")
-      : "Studyboard AI: the free weeks' AI has used " + pct + "% of this month's " + dollars(tc.month) + " ceiling (about " + dollars(tc.month * st.usedPct / 100) + "). Paid Pro isn't affected.");
+        ? "Studyboard AI: " + W.what + " reached a ceiling (today's " + dollars(tc.pool) + ", or this month's " + dollars(tc.month) + "), so it's paused for " + W.who + ". Paid Pro isn't affected."
+        : "Studyboard AI: " + W.what + " has reached this month's " + dollars(tc.month) + " ceiling, so it's paused for " + W.who + " until the 1st (UTC). Paid Pro isn't affected. Raise " + W.setting + " to resume.")
+      : "Studyboard AI: " + W.what + " has used " + pct + "% of this month's " + dollars(tc.month) + " ceiling (about " + dollars(tc.month * st.usedPct / 100) + "). Paid Pro isn't affected.");
     return;
   }
 }
-export const POOL_ID = "pool:trial";
+export const POOL_ID = POOLS.trial.id, STARTER_POOL_ID = POOLS.starter.id;
+
+/* Starter AI (STARTER_AI "1"; off unless set). The owner's decisions (Dec 2026), replacing the free weeks' daily taste:
+   - Who: an account that isn't paid Pro (the free plan, or its two free Pro weeks), signed in, made less than 180 days ago.
+   - The window: STARTER_DAYS (60) days, starting at the later of the student's term start (the app sends its earliest class date as
+     X-Studyboard-Term-Start; clamped to between the account's creation and 120 days after it) and their first use of a Pro tool's
+     AI step. It's fixed here at the first spend, so it can't be pushed forward later. Using it before the term starts is fine;
+     the 60 days just don't start ticking until then.
+   - The budget, for good (never resets): STARTER_BASE_USD (6 cents), plus STARTER_BONUS_USD (4 cents) once the student has set
+     anything up (a course or a task in their synced data, which includes a synced school site, a syllabus or a calendar import;
+     checked here with their own sign-in, never taken from the app), at most STARTER_TOTAL_USD (10 cents).
+   - Reserves, inside that budget: STARTER_EXAM_USD (2.5 cents: Mock Exam, making and marking it, and the Prep Plan of the free
+     exam; one full Mock Exam with its marking is about 1.2 cents) and STARTER_PAPER_USD (1.5 cents: Rubric Check, also run from
+     Writing Studio, on the free paper). Those tools spend their reserve first, then the shared part; other tools never touch a
+     reserve. A reserve outlives the window until its exam or paper is done (the app sends its due date as X-Studyboard-Item-Due;
+     usable until the day after, and never past 180 days after the account was made).
+   - The shared part (the budget less the reserves: 2 cents, or 6 with the bonus) allows STARTER_WEEK_USD (1.5 cents) a week,
+     STARTER_FIRST_WEEK_USD (2.5 cents) in the first week; what isn't used rolls over, but a week never has more than
+     STARTER_WEEK_CAP_USD (4.5 cents). Weeks are 7 days from the window's start (before it, the first week). A job starts while
+     the week has room; one that takes the week past it is carried into the next. Reserve spending never counts toward the week,
+     so one Mock Exam is never stopped by it.
+   - Per device: STARTER_DEVICE_USD (10 cents) a calendar month across accounts. All Starter students together:
+     STARTER_MONTH_USD ($20) a calendar month (optionally STARTER_POOL_USD a day), with the owner's alerts.
+   - Only the Pro tools' AI steps (STARTER_TASKS): chat, the companion's Ask, anything automatic and routine jobs are refused. */
+export function starterConfig(env) {
+  env = env || {};
+  const total = numIn(env.STARTER_TOTAL_USD, 0.10, 0, 0.5), base = Math.min(total, numIn(env.STARTER_BASE_USD, 0.06, 0, 0.5));
+  const exam = Math.min(base, numIn(env.STARTER_EXAM_USD, 0.025, 0, 0.5)), paper = Math.min(base - exam, numIn(env.STARTER_PAPER_USD, 0.015, 0, 0.5));
+  return { on: String(env.STARTER_AI || "") === "1", days: Math.round(numIn(env.STARTER_DAYS, 60, 1, 120)), total, base, bonus: Math.max(0, Math.min(total - base, numIn(env.STARTER_BONUS_USD, 0.04, 0, 0.5))), exam, paper,
+    week: numIn(env.STARTER_WEEK_USD, 0.015, 0, 0.5), firstWeek: numIn(env.STARTER_FIRST_WEEK_USD, 0.025, 0, 0.5), weekCap: numIn(env.STARTER_WEEK_CAP_USD, 0.045, 0, 0.5),
+    device: numIn(env.STARTER_DEVICE_USD, 0.10, 0, 0.5), month: numIn(env.STARTER_MONTH_USD, 20, 0, 500),
+    pool: String(env.STARTER_POOL_USD == null ? "" : env.STARTER_POOL_USD).trim() === "" ? 0 : numIn(env.STARTER_POOL_USD, 0, 0, 5) };
+}
+// Limits on the dates the app sends: the term start at most 120 days after the account was made, everything at most 180 days
+export const STARTER_TERM_MAX_DAYS = 120, STARTER_MAX_DAYS = 180;
+const DAY_MS = 864e5, WEEK_MS = 7 * DAY_MS;
+// The Pro tools' AI steps Starter AI runs (raw job names, as the app sends them); anything else is refused (not_pro)
+export const STARTER_TASKS = new Set(["quiz", "quiz-light", "grade", "examplan", "topics", "rubric", "tutor", "explain", "summary", "cards", "cards-light",
+  "cases", "cases-light", "practice", "breakdown", "photo", "transcript", "linknotes", "rewrite", "present-coach", "present-qa"]);
+// Which reserve a job may spend (X-Studyboard-Tool, which the app can't prove: the budget caps any misuse), and only for the jobs
+// those tools really run; everything else spends the shared part
+export const STARTER_RESERVES = { exam: new Set(["quiz", "grade", "examplan", "topics"]), paper: new Set(["rubric"]) };
+export const starterBucket = (tool, task) => { const t = String(tool || "").trim().toLowerCase(); return STARTER_RESERVES[t] && STARTER_RESERVES[t].has(String(task || "")) ? t : "shared"; };
+// The tool's name as the owner's totals keep it (a short known word, or "other")
+export const STARTER_TOOLS = ["exam", "paper", "present", "capture", "photo", "tutor", "solve", "teach", "quiz", "cards", "notes", "week"];
+export const starterTool = raw => { const t = String(raw || "").trim().toLowerCase(); return STARTER_TOOLS.includes(t) ? t : t ? "other" : "none"; };
+// A date the app sent (YYYY-MM-DD or ISO), as ms; NaN when it isn't one
+const dateMs = v => { const s = String(v || "").trim(); return /^\d{4}-\d{2}-\d{2}/.test(s) && s.length <= 40 ? Date.parse(s.length === 10 ? s + "T00:00:00Z" : s) : NaN; };
+const clampMs = (t, lo, hi) => Math.min(hi, Math.max(lo, t));
+// The item a reserve is spent on (X-Studyboard-Item: the free exam's or paper's id in the app)
+export const STARTER_ITEM = /^[A-Za-z0-9_-]{1,64}$/;
+// An account Starter AI may still be open to (made less than 180 days ago)
+export const starterIn = (sc, created, now = Date.now()) => Number.isFinite(created) && created > 0 && created <= now + 60000 && now < created + STARTER_MAX_DAYS * DAY_MS;
+// o: {termStart, itemDue} as the app sent them, {bonus}: the setup bonus earned
+export function starterLimits(sc, created, o = {}) {
+  const term = dateMs(o.termStart), due = dateMs(o.itemDue), budget = Math.min(sc.total, sc.base + (o.bonus ? sc.bonus : 0));
+  const total = micro(budget), exam = micro(sc.exam), paper = micro(sc.paper);
+  return { created, days: sc.days, bonus: !!o.bonus, item: STARTER_ITEM.test(String(o.item || "")) ? String(o.item) : "", totalMicro: total, examMicro: exam, paperMicro: paper, sharedMicro: Math.max(0, total - exam - paper),
+    weekMicro: micro(sc.week), firstWeekMicro: micro(sc.firstWeek), weekCapMicro: micro(sc.weekCap),
+    termStart: Number.isFinite(term) ? clampMs(term, created, created + STARTER_TERM_MAX_DAYS * DAY_MS) : 0,
+    // a reserve after the window: until the day after its exam or paper is due, never past 180 days
+    reserveUntil: Number.isFinite(due) ? clampMs(due + DAY_MS, created, created + STARTER_MAX_DAYS * DAY_MS) : 0,
+    hardEnd: created + STARTER_MAX_DAYS * DAY_MS, perMinute: 10, inflight: 2 };
+}
+// The device's limits: STARTER_DEVICE_USD a calendar month (no lifetime total), like the free weeks' device meter
+export const starterDeviceLimits = sc => { const d = micro(sc.device); return { softUsd: sc.device, hardUsd: sc.device, dayUsd: sc.device, capUsd: sc.device, monthMicro: d, softMicro: d, dayMicro: d, capMicro: d, perMinute: 10, inflight: 2 }; };
+// How much of the student's budget they've used, as a band for the owner's totals (never the amount): b0, b2 (under 2 cents) ... b10
+export const starterBand = usedMicro => usedMicro <= 0 ? "b0" : usedMicro < 20000 ? "b2" : usedMicro < 40000 ? "b4" : usedMicro < 60000 ? "b6" : usedMicro < 80000 ? "b8" : "b10";
+/* One account's Starter AI, kept in its own meter's storage (key "starter"), one call at a time like Meter:
+   {exam, paper, shared: micro-dollars charged (reservations included), weeks: {index: shared}, start, why ("term"/"first"),
+    end, bonus, rolled (a week used rolled-over room), cohort: {ended, paid} (counted for the owner), flying, hits} */
+export class Starter {
+  constructor(storage, now = () => Date.now()) { this.s = storage; this.now = now; let q = Promise.resolve(); this.one = fn => { const r = q.then(fn, fn); q = r.catch(() => {}); return r; }; }
+  async read() {
+    const [gone, v0] = await Promise.all([this.s.get("gone"), this.s.get("starter")]), now = this.now(), v = v0 && typeof v0 === "object" ? v0 : {};
+    return { gone: !!gone, now, exam: Math.max(0, Number(v.exam) || 0), paper: Math.max(0, Number(v.paper) || 0), shared: Math.max(0, Number(v.shared) || 0),
+      weeks: v.weeks && typeof v.weeks === "object" ? { ...v.weeks } : {}, start: Number(v.start) || 0, why: v.why || "", end: Number(v.end) || 0, bonus: !!v.bonus, rolled: !!v.rolled, claimed: !!v.claimed, items: v.items && typeof v.items === "object" ? { ...v.items } : {},
+      cohort: v.cohort && typeof v.cohort === "object" ? { ...v.cohort } : {}, flying: (v.flying || []).filter(f => now - f.at < 15 * 60000), stale: (v.flying || []).filter(f => now - f.at >= 15 * 60000), hits: (v.hits || []).filter(t => now - t < 60000) };
+  }
+  write(r) { return this.s.put("starter", { exam: r.exam, paper: r.paper, shared: r.shared, weeks: r.weeks, start: r.start, why: r.why, end: r.end, bonus: r.bonus, rolled: r.rolled, claimed: r.claimed, items: r.items, cohort: r.cohort, flying: r.flying.concat(r.stale), hits: r.hits }); }
+  // The window's start: fixed at the first spend; until then, what it would be if the student used it now
+  static startOf(r, lim) {
+    if (r.start) return { start: r.start, why: r.why || "first" };
+    const first = clampMs(r.now, lim.created, lim.created + STARTER_TERM_MAX_DAYS * DAY_MS);
+    return lim.termStart > first ? { start: lim.termStart, why: "term" } : { start: first, why: "first" };
+  }
+  static weekIndex(start, now) { return now <= start ? 0 : Math.floor((now - start) / WEEK_MS); }
+  // The week's room: each week adds its allowance to what's left (never more than the cap), less what it spent; a week that went
+  // past it carries that into the next. {room, avail, rolled: this week has more than its own allowance}
+  static weekRoom(r, lim, i) {
+    let carry = 0, avail = 0;
+    for (let k = 0; k <= i; k++) { const add = k === 0 ? lim.firstWeekMicro : lim.weekMicro; avail = Math.min(lim.weekCapMicro, carry + add); carry = avail - (Number(r.weeks[k]) || 0); }
+    return { room: carry, avail, rolled: i > 0 && avail > lim.weekMicro };
+  }
+  // Where the student stands now: the window, and whether the shared part and each reserve can be spent
+  static where(r, lim) {
+    const s = Starter.startOf(r, lim), end = Math.min(s.start + lim.days * DAY_MS, lim.hardEnd), open = !r.gone && r.now < end && r.now < lim.hardEnd;
+    const resOpen = !r.gone && r.now < lim.hardEnd && (open || r.now < lim.reserveUntil);
+    return { ...s, end, open, resOpen, i: Starter.weekIndex(s.start, r.now) };
+  }
+  // ok: {ok, id, spilled (a reserve ran out and the shared part paid the rest)}; refused: {ok: false, reason}: rate, week (this
+  // week's share), used_up (the budget, or what's left can't take this job), ended (the window is over and no reserve applies)
+  reserve(cost, bucket, lim) { return this.one(async () => {
+    if (!Number.isFinite(cost) || cost < 0) return { ok: false, reason: "bad" };
+    const r = await this.read(); if (r.gone) return { ok: false, reason: "gone" };
+    if (r.hits.length >= lim.perMinute || r.flying.length >= lim.inflight) return { ok: false, reason: "rate" };
+    // a reserve is bound to one item (the free exam, the free paper): the first one it's spent on; any other item, or none, spends the shared part
+    const bound = bk => !!lim.item && (!r.items[bk] || r.items[bk] === lim.item);
+    const w = Starter.where(r, lim), b = (bucket === "exam" || bucket === "paper") && w.resOpen && bound(bucket) ? bucket : "", left = b ? Math.max(0, lim[b + "Micro"] - r[b]) : 0;
+    const fromRes = Math.min(cost, left), fromShared = cost - fromRes;
+    if (!w.open && !w.resOpen) return { ok: false, reason: "ended" };
+    if (fromShared > 0) {
+      if (!w.open) return { ok: false, reason: b ? "reserve" : "ended" };
+      if (r.shared + fromShared > lim.sharedMicro || r.exam + r.paper + r.shared + cost > lim.totalMicro) return { ok: false, reason: b && left < cost ? "reserve" : "used_up", spilled: !!b };
+      const wk = Starter.weekRoom(r, lim, w.i);
+      if (wk.room <= 0) return { ok: false, reason: "week" };
+      if (wk.rolled) r.rolled = true;
+    }
+    const id = crypto.randomUUID();
+    if (!r.start) { r.start = w.start; r.why = w.why; r.end = w.end; try { if (this.s.setAlarm) await this.s.setAlarm(w.end); } catch (e) {} }
+    if (lim.bonus) r.bonus = true;
+    r.flying.push({ id, at: r.now, b, res: fromRes, sh: fromShared, w: w.i }); r.hits.push(r.now);
+    if (b) { r[b] += fromRes; if (fromRes > 0 && !r.items[b]) r.items[b] = lim.item; }
+    r.shared += fromShared; if (fromShared) r.weeks[w.i] = (Number(r.weeks[w.i]) || 0) + fromShared;
+    await this.write(r);
+    return { ok: true, id, spilled: !!b && fromShared > 0 };
+  }); }
+  // What the job really cost, never more than its reservation: the reserve's part first, then the shared part
+  settle(id, actual) { return this.one(async () => {
+    const r = await this.read(), f = r.flying.concat(r.stale).find(x => x.id === id);
+    if (!f || r.gone) return false;
+    const real = Number.isFinite(actual) ? Math.max(0, Math.min(Math.ceil(actual), f.res + f.sh)) : f.res + f.sh, toRes = Math.min(real, f.res), toSh = real - toRes;
+    if (f.b) r[f.b] = Math.max(0, r[f.b] + toRes - f.res);
+    r.shared = Math.max(0, r.shared + toSh - f.sh); if (f.sh) r.weeks[f.w] = Math.max(0, (Number(r.weeks[f.w]) || 0) + toSh - f.sh);
+    r.flying = r.flying.filter(x => x.id !== id); r.stale = r.stale.filter(x => x.id !== id);
+    await this.write(r);
+    return true;
+  }); }
+  touch(lim) { return this.one(async () => { const r = await this.read(); if (r.gone || r.hits.length >= lim.perMinute) return false; r.hits.push(r.now); await this.write(r); return true; }); }
+  // This account's email has been claimed for Starter AI (studyboard_starter_claim): asked once, then kept
+  isClaimed() { return this.one(async () => (await this.read()).claimed); }
+  setClaimed() { return this.one(async () => { const r = await this.read(); if (r.gone) return false; r.claimed = true; await this.write(r); return true; }); }
+  // The setup bonus, once earned, stays (deleting the courses later doesn't take it back)
+  hasBonus() { return this.one(async () => (await this.read()).bonus); }
+  // For the owner's totals (never the amounts): the student's band, bonus, why the window started, rollover used
+  facts() { return this.one(async () => { const r = await this.read(); return { band: starterBand(r.exam + r.paper + r.shared), bonus: r.bonus, why: r.why, rolled: r.rolled, started: !!r.start }; }); }
+  /* The window has ended (the meter's alarm): this student's row for the owner's conversion counts, once. {week, band, bonus,
+     exam, paper} or null. paid: the student is now paid Pro (counted once, within the window or 14 days after it) */
+  cohortOf(r) { return { week: weekOf(r.end), band: starterBand(r.exam + r.paper + r.shared), bonus: r.bonus, exam: r.exam > 0, paper: r.paper > 0 }; }
+  ended() { return this.one(async () => { const r = await this.read(); if (!r.start || r.cohort.ended || r.now < r.end) return null; r.cohort.ended = true; await this.write(r); return this.cohortOf(r); }); }
+  paid() { return this.one(async () => { const r = await this.read(); if (!r.start || r.cohort.paid || r.now > r.end + 14 * DAY_MS) return null; r.cohort.paid = true; await this.write(r); return this.cohortOf(r); }); }
+  // What's left, as whole percentages of the student's own amounts (left rounded up, so 0 means none), and the window's dates.
+  // The app shows words and percentages, never cents.
+  status(lim) { return this.one(async () => {
+    const r = await this.read(), w = Starter.where(r, lim), pct = (n, of) => of > 0 ? Math.min(100, Math.max(0, Math.ceil(n / of * 100))) : 0;
+    // used: rounded, but never 0 once something is used, nor 100 while some is left
+    const usedOf = (n, of) => of > 0 ? (n <= 0 ? 0 : n >= of ? 100 : Math.min(99, Math.max(1, Math.round(n / of * 100)))) : 0;
+    const used = r.exam + r.paper + r.shared, sharedLeft = Math.max(0, lim.sharedMicro - r.shared), totalLeft = Math.max(0, lim.totalMicro - used), wk = Starter.weekRoom(r, lim, w.i);
+    const weekLeft = Math.max(0, Math.min(wk.room, sharedLeft)), on = w.open;
+    return { usedPct: usedOf(used, lim.totalMicro), soft: false, resets: null, started: !!r.start, windowStarts: new Date(w.start).toISOString(), windowEnds: new Date(w.end).toISOString(),
+      ended: !w.open, bonus: lim.bonus || r.bonus, totalUsed: usedOf(used, lim.totalMicro), totalLeft: on ? pct(totalLeft, lim.totalMicro) : 0,
+      sharedUsed: usedOf(r.shared, lim.sharedMicro), sharedLeft: on ? pct(sharedLeft, lim.sharedMicro) : 0, weekLeft: on ? pct(weekLeft, wk.avail) : 0,
+      weekResets: new Date(Math.max(w.start, r.now <= w.start ? w.start : w.start + (w.i + 1) * WEEK_MS) + (r.now <= w.start ? WEEK_MS : 0)).toISOString(),
+      examUsed: usedOf(r.exam, lim.examMicro), examLeft: w.resOpen ? pct(lim.examMicro - r.exam, lim.examMicro) : 0,
+      paperUsed: usedOf(r.paper, lim.paperMicro), paperLeft: w.resOpen ? pct(lim.paperMicro - r.paper, lim.paperMicro) : 0 };
+  }); }
+}
+// Starter's ledger as a meter for runJob (allMeters' first): the job's bucket is fixed for the request
+const starterMeter = (st, bucket, slim, onReserve) => ({ reserve: async cost => { const g = await st.reserve(cost, bucket, slim); if (onReserve) onReserve(g); return g; }, settle: (id, actual) => st.settle(id, actual), status: () => st.status(slim), touch: () => st.touch(slim) });
+/* An account deleted and made again with the same email gets no new Starter AI: studyboard_starter_claim (supabase-starter.sql)
+   records a hash of the email the first time an account uses Starter AI, and answers false for any other account with that email.
+   Asked with the student's own sign-in. true: this account may; false: its email had Starter AI on another account. When the
+   function isn't there yet (404) or can't be reached, true (the device meter still limits it), and the missing function is
+   logged once. Remembered for 10 minutes. */
+let claimMissingLogged = false;
+export async function claimOf(token, env, fetchFn = fetch, now = Date.now()) {
+  const hit = seen.get("k:" + token); if (hit && hit.until > now) return hit.v;
+  let v = true;
+  try {
+    const res = await fetchFn(String(env.SUPABASE_URL).replace(/\/+$/, "") + "/rest/v1/rpc/studyboard_starter_claim",
+      { method: "POST", headers: { apikey: env.SUPABASE_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" }, body: "{}" });
+    if (res.status === 404) { if (!claimMissingLogged) { claimMissingLogged = true; console.log("Starter AI: studyboard_starter_claim is missing; run supabase-starter.sql (until then only the device meter stops a re-made account)"); } }
+    else if (res.ok) v = (await res.json().catch(() => true)) !== false;
+  } catch (e) { v = true; }
+  if (seen.size > 4000) seen.clear();
+  seen.set("k:" + token, { v, until: now + 10 * 60000 });
+  return v;
+}
+// Starter AI for this account? (claimed once, kept in its ledger)
+async function starterClaim(st, deps, token) {
+  if (await st.isClaimed()) return true;
+  const v = deps.claim ? await deps.claim(token) : true;
+  if (v) await st.setClaimed();
+  return v;
+}
+// The setup bonus: does the student have any course or task in their synced data (a synced school site, a syllabus and a calendar
+// import all make them)? Read with their own sign-in (row-level security: only their rows), one row at most, nothing else.
+// false when it can't be read (the bonus then waits). Remembered for 10 minutes.
+export async function setupOf(token, env, fetchFn = fetch, now = Date.now()) {
+  const hit = seen.get("s:" + token); if (hit && hit.until > now) return hit.v;
+  let v = false;
+  try {
+    const res = await fetchFn(String(env.SUPABASE_URL).replace(/\/+$/, "") + "/rest/v1/items?select=kind&kind=in.(course,task)&limit=1",
+      { headers: { apikey: env.SUPABASE_KEY, Authorization: "Bearer " + token, Accept: "application/json" } });
+    if (res.ok) { const rows = await res.json().catch(() => null); v = Array.isArray(rows) && rows.length > 0; }
+  } catch (e) { v = false; }
+  if (seen.size > 4000) seen.clear();
+  seen.set("s:" + token, { v, until: now + 10 * 60000 });
+  return v;
+}
 // Several meters as one: a job is reserved against each in turn (the student's first, then the device's, then the shared ceiling's),
 // given back in the ones already reserved if a later one refuses, and settled in all. others: [{meter, lim (null: the job's), why(reason)}]
 export function allMeters(student, others) {
@@ -304,7 +518,16 @@ export async function ownerUsage(request, env, deps) {
   // the free weeks' calendar month so far, against its ceiling (from the shared meter, reservations included)
   let freeWeeksMonth;
   try { const tc = trialConfig(env), st = await deps.meter(POOL_ID).status(poolLimits(tc)); freeWeeksMonth = { on: tc.on, ceiling: tc.month, usedPct: st.usedPct, used: Math.round(tc.month * st.usedPct) / 100 }; } catch (e) { freeWeeksMonth = undefined; }
-  return json({ days: days.map(show), total: show(sum), freeWeeksMonth, note: "Costs are what Studyboard AI computed from each provider's usage report, in US dollars; compare with your Anthropic Console (or Cloudflare) bill. unreported: jobs that came back without a usage report (charged at their worst case). groups: paid Pro and trial (the free weeks' taste); students: distinct students who used the AI each day (summed over days: student-days); limitHits: a student reached today's or the week's limit; poolFull: the free weeks' shared daily ceiling was reached. platforms: each group by the kind of device (iphone-ai: iOS 27 or later with Apple Intelligence on, the iPhones that could use Apple's models; iphone-ai26: iOS 26 with it on; iphone: the rest; the same for ipad; mac-app, win-app, linux-app: the desktop app; web-*: a browser; unknown: an older app), with costPct, its share of the group's cost; a student on two kinds of device counts in both. Counts only: nothing a student sent, and no one's id." });
+  // Starter AI: the period's figures (counts under 5 hidden), its ceiling, and the conversion counts by the week windows ended
+  let starter;
+  try {
+    const sc = starterConfig(env), stp = await deps.meter(STARTER_POOL_ID).status(poolLimits(sc)), rows = [];
+    for (let i = 0; i < n; i++) { const d = dayOf(now - i * 86400000), x = (await deps.totals(d).read()).starter || {}; rows.push({ day: d, starter: { ...x, cohort: undefined } }); }
+    // (cohorts are kept under the Monday of the week the windows ended)
+    for (let i = 0; i < Math.ceil(n / 7) + 3; i++) { const w = weekOf(now - i * 7 * 86400000), x = (await deps.totals(w).read()).starter || {}; if (!rows.some(r => r.cohortWeek === w)) rows.push({ day: w, cohortWeek: w, starter: { cohort: x.cohort } }); }
+    starter = { on: sc.on, ceiling: sc.month, usedPct: stp.usedPct, ...starterView(rows) };
+  } catch (e) { starter = undefined; }
+  return json({ days: days.map(show), total: show(sum), freeWeeksMonth, starter, note: "Costs are what Studyboard AI computed from each provider's usage report, in US dollars; compare with your Anthropic Console (or Cloudflare) bill. unreported: jobs that came back without a usage report (charged at their worst case). groups: paid Pro and trial (the free weeks' taste); students: distinct students who used the AI each day (summed over days: student-days); limitHits: a student reached today's or the week's limit; poolFull: the free weeks' shared daily ceiling was reached. platforms: each group by the kind of device (iphone-ai: iOS 27 or later with Apple Intelligence on, the iPhones that could use Apple's models; iphone-ai26: iOS 26 with it on; iphone: the rest; the same for ipad; mac-app, win-app, linux-app: the desktop app; web-*: a browser; unknown: an older app), with costPct, its share of the group's cost; a student on two kinds of device counts in both. Counts only: nothing a student sent, and no one's id." });
 }
 // The kind of device a request came from, from the app's X-Studyboard-Platform header (01-ai.js, aiPlatform), for the owner's
 // usage summary only: never for limits, since the app could say anything. An older app sends none: "unknown".
@@ -328,6 +551,54 @@ async function markSeen(deps, group, uid, platform) {
   return p;
 }
 
+/* Starter AI's figures for the owner: counts and cost only, by day; no prompt, no course or task name, no student id. Kept in the
+   day's totals (the owner's summary) and, when the Worker has SUPABASE_SERVICE_KEY, added to studyboard_starter_daily for the
+   website's stats page (deps.starterDb). kind: job (key tool:/task:/bucket:/platform:), event (week:/total:/reserve:/ended:/
+   refused: + tool), students (all, band:, bonus:, why:, rolled), pct (sum of students' % used, for the average), cohort. */
+export function starterNote(deps, kind, key, cost = 0, n = 1, day) {
+  const d = day || dayOf(deps.now ? deps.now() : Date.now()), ps = [];
+  if (deps.totals) ps.push(deps.totals(d).starter(kind, key, n, cost));
+  if (deps.starterDb) ps.push(deps.starterDb([{ day: d, metric: kind, key: String(key).slice(0, 40), n, cost: Math.round(cost || 0) }]));
+  const p = Promise.all(ps).catch(() => {}); if (deps.defer) deps.defer(p); return p;
+}
+async function starterFacts(deps, st, slim, uid) {
+  if (!deps.seen) return;
+  const day = dayOf(deps.now ? deps.now() : Date.now());
+  const p = (async () => {
+    if (!(await deps.seen(day).mark("starter", await dayHash(day, uid)))) return;
+    const f = await st.facts(), s2 = await st.status(slim);
+    for (const k of ["all", "band:" + f.band, "bonus:" + (f.bonus ? "yes" : "no"), "why:" + (f.why || "first")].concat(f.rolled ? ["rolled"] : [])) await starterNote(deps, "students", k);
+    await starterNote(deps, "pct", "sum", 0, s2.totalUsed || 0);
+  })().catch(() => {});
+  if (deps.defer) deps.defer(p);
+  return p;
+}
+// One student's window ended ("ended") or they became paid Pro within it or 14 days after ("paid"): counted under the week the
+// window ended, by band, bonus, and whether they used the exam and paper shares (each on its own, so small groups stay hidden)
+export function starterCohort(deps, c, field) {
+  const keys = ["all", "band:" + c.band, "bonus:" + (c.bonus ? "yes" : "no"), "exam:" + (c.exam ? "yes" : "no"), "paper:" + (c.paper ? "yes" : "no")];
+  return Promise.all(keys.map(k => starterNote(deps, "cohort", k + ":" + field, 0, 1, c.week)));
+}
+// Hidden in the owner's view: any count of fewer than 5 (students, jobs or events), so no small group stands out
+export const SMALL = 5;
+const hide = n => n > 0 && n < SMALL ? "<5" : n;
+export function starterView(rows) {
+  const out = { jobs: {}, events: {}, students: {}, cohorts: {} };
+  for (const r of rows) {
+    const st = r.starter || {};
+    Object.entries(st.job || {}).forEach(([k, v]) => { const x = out.jobs[k] || (out.jobs[k] = { jobs: 0, cost: 0 }); x.jobs += v.n || 0; x.cost += v.cost || 0; });
+    Object.entries(st.event || {}).forEach(([k, v]) => { out.events[k] = (out.events[k] || 0) + (v.n || 0); });
+    Object.entries(st.students || {}).forEach(([k, v]) => { out.students[k] = (out.students[k] || 0) + (v.n || 0); });
+    if (st.pct && st.pct.sum) out.pctSum = (out.pctSum || 0) + (st.pct.sum.n || 0);
+    Object.entries(st.cohort || {}).forEach(([k, v]) => { const w = r.day; (out.cohorts[w] || (out.cohorts[w] = {}))[k] = ((out.cohorts[w] || {})[k] || 0) + (v.n || 0); });
+  }
+  const avg = out.students.all >= SMALL && out.pctSum != null ? Math.round(out.pctSum / out.students.all) : null;
+  return { jobs: Object.fromEntries(Object.entries(out.jobs).map(([k, v]) => [k, v.jobs < SMALL ? { jobs: "<5", cost: null } : { jobs: v.jobs, cost: usd(v.cost) }])),
+    events: Object.fromEntries(Object.entries(out.events).map(([k, v]) => [k, hide(v)])),
+    studentDays: Object.fromEntries(Object.entries(out.students).map(([k, v]) => [k, hide(v)])), avgUsedPct: avg,
+    cohorts: Object.fromEntries(Object.entries(out.cohorts).map(([w, c]) => [w, Object.fromEntries(Object.entries(c).map(([k, v]) => [k, hide(v)]))])) };
+}
+
 // deps: {ai(model, input), allowance(name), user(token), plan(token, uid), age(token), meter(uid), totals(day), claude: {create(req), count(req)}, gemini(body), embed(texts), whisper(bytes), now(), defer(promise)}
 export async function handle(request, env, deps) {
   const url = new URL(request.url), cfg = config(env);
@@ -347,37 +618,57 @@ export async function handle(request, env, deps) {
   const isStatus = url.pathname === "/v1/status";
   if (!cfg.on) return json({ on: false, error: "off" }, isStatus ? 200 : 503);
   if (!user.confirmed) return json({ on: false, error: "unconfirmed" }, isStatus ? 200 : 403);
-  const tier = await deps.plan(token, user.id);
+  let tier = await deps.plan(token, user.id);
   if (tier == null) return json({ error: "busy" }, 503);
-  if (tier !== "paid" && tier !== "trial") return json({ on: false, error: "not_pro" }, isStatus ? 200 : 403);
-  // The free weeks: today's allowance, kept per account and per device (a second account on the same device shares it), and the
-  // shared ceiling when there is one. A request without the app's device id (an older app) gets no free-weeks AI.
-  let jobMeter = meter;
-  if (tier === "trial") {
-    const dev = await deviceKey(request.headers.get("X-Studyboard-Device"));
+  // Starter AI (STARTER_AI on): every account that isn't paid Pro (the free plan, its two free Pro weeks) gets "starter" in its
+  // first STARTER_DAYS days, and nothing after; the free weeks' daily taste ("trial") is replaced by it
+  const sc = starterConfig(env), now = deps.now ? deps.now() : Date.now(), tool = starterTool(request.headers.get("X-Studyboard-Tool"));
+  if (sc.on && tier !== "paid") {
+    if (starterIn(sc, user.created, now) && deps.starter) tier = "starter";
+    else return json({ on: false, error: "not_pro", ...(user.created > 0 ? { starter: "ended" } : {}) }, isStatus ? 200 : 403);
+  }
+  // a Starter student who has become paid Pro: counted once for the owner's conversion figures (counts only)
+  if (sc.on && tier === "paid" && isStatus && deps.starter) { const p = (async () => { const c = await deps.starter(user.id).paid(); if (c) await starterCohort(deps, c, "paid"); })().catch(() => {}); if (deps.defer) deps.defer(p); }
+  if (tier !== "paid" && tier !== "trial" && tier !== "starter") return json({ on: false, error: "not_pro" }, isStatus ? 200 : 403);
+  const free = tier === "trial" || tier === "starter";
+  // The free weeks and Starter AI: an allowance kept per account and per device (a second account on the same device shares it),
+  // and the shared ceiling. A request without the app's device id (an older app) gets none.
+  let jobMeter = meter, dev = "";
+  if (free) {
+    dev = await deviceKey(request.headers.get("X-Studyboard-Device"));
     if (!dev) return json({ on: false, error: "not_pro" }, isStatus ? 200 : 403);
+  }
+  if (tier === "trial") {
     const tc = trialConfig(env), end = deps.trialEnd ? await deps.trialEnd(token) : "";
-    lim = trialLimits(tc, trialDayUsd(tc, end, deps.now ? deps.now() : Date.now()));
+    lim = trialLimits(tc, trialDayUsd(tc, end, now));
     // a device that has used up the free weeks' total this month: "device"; its day's: "today", as for the account
     // the account: 9 cents for good (lim.totalMicro, a lifetime total, whatever days and months the free weeks cross). The device:
     // 9 cents a calendar month (no lifetime total: a shared computer's next student can still have a taste next month)
     const devLim = Object.assign({}, lim); delete devLim.totalMicro;
     const others = [{ meter: deps.meter(dev), lim: devLim, why: r => r === "used_up" ? "device" : r }, { meter: deps.meter(POOL_ID), lim: poolLimits(tc), why: r => r === "rate" ? "rate" : "pool" }];
     jobMeter = allMeters(meter, others);
-  } else if (deps.cap) lim = withCap(lim, await deps.cap(token));
+  } else if (tier === "paid" && deps.cap) lim = withCap(lim, await deps.cap(token));
+  // Starter AI: the account's ledger (reserves, shared part, its week), then the device's month, then all new students' ceiling
+  // (the setup bonus: kept once earned; otherwise checked with the student's own sign-in)
+  const st = tier === "starter" ? deps.starter(user.id) : null;
+  // an email that had Starter AI on an earlier account (deleted and made again): none
+  if (st && !(await starterClaim(st, deps, token))) return json({ on: false, error: "not_pro", starter: "used" }, isStatus ? 200 : 403);
+  const slim = st ? starterLimits(sc, user.created, { termStart: request.headers.get("X-Studyboard-Term-Start"), itemDue: request.headers.get("X-Studyboard-Item-Due"), item: request.headers.get("X-Studyboard-Item"),
+    bonus: (await st.hasBonus()) || (deps.setup ? await deps.setup(token) : false) }) : null;
   if (isStatus) {
     if (request.method !== "GET") return json({ error: "method" }, 405);
+    if (tier === "starter") return json({ on: true, tier, transcribe: false, youtube: false, youtubeLeft: 0, youtubeMonthly: 0, ...(await st.status(slim)) });
     if (tier === "trial") return json({ on: true, tier, transcribe: false, youtube: false, youtubeLeft: 0, youtubeMonthly: 0, ...(await meter.status(lim)) });
     const ytUsed = await meter.used("youtube"); return json({ on: true, tier, transcribe: cfg.whisper && !!deps.whisper, youtube: cfg.youtube && !!deps.gemini && cfg.ytMonthly > 0, youtubeLeft: Math.max(0, cfg.ytMonthly - ytUsed), youtubeMonthly: cfg.ytMonthly, ...(await meter.status(lim)) });
   }
   if (request.method !== "POST") return json({ error: "method" }, 405);
   if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY_BYTES) return json({ error: "too_long" }, 413);
   // Transcription, YouTube and search by meaning stay Pro (transcription and search run on Workers AI's free daily allowance)
-  if (tier === "trial" && url.pathname !== "/v1/ai") return json({ on: false, error: "not_pro" }, 403);
+  if (free && url.pathname !== "/v1/ai") return json({ on: false, error: "not_pro" }, 403);
   // The free weeks: a real person, checked once a UTC day per account with Cloudflare Turnstile (the app sends the token as
   // X-Studyboard-Human), so scripts making accounts can't use the free AI. On when the Worker has TURNSTILE_SECRET.
-  if (tier === "trial" && deps.human) {
-    const hk = "human-" + dayOf(deps.now ? deps.now() : Date.now());
+  if (free && deps.human) {
+    const hk = "human-" + dayOf(now);
     if ((await meter.used(hk)) < 1) {
       const tok = request.headers.get("X-Studyboard-Human") || "";
       if (!tok || !(await deps.human(tok, request.headers.get("CF-Connecting-IP") || ""))) return json({ on: true, error: "human" }, 403);
@@ -392,15 +683,32 @@ export async function handle(request, env, deps) {
   // under 18, or no birthday on record: the safety rules go first (adults' requests are exactly as before)
   const age = deps.age ? await deps.age(token) : null;
   const safety = age == null || age < 18 ? MINOR_SAFETY : "";
-  // the free weeks: nothing runs in the background (automatic AI starts with Pro; the app plans by itself until then)
-  if (tier === "trial" && body && body.auto === true) return json({ on: false, error: "not_pro" }, 403);
+  // the free weeks and Starter AI: nothing runs in the background (automatic AI starts with Pro; the app plans by itself until then)
+  const task = String((body && body.task) || "").slice(0, 40), plat = platformOf(request);
+  if (free && body && body.auto === true) { if (tier === "starter") starterNote(deps, "event", "refused:" + tool); return json({ on: false, error: "not_pro" }, 403); }
+  // Starter AI: only the Pro tools' AI steps (never chat, the companion's Ask or routine jobs); a reserve only for its own tools' jobs
+  let bucket = "", spilled = false;
+  if (tier === "starter") {
+    if (!STARTER_TASKS.has(task)) { starterNote(deps, "event", "refused:" + tool); return json({ on: true, tier, error: "not_pro" }, 403); }
+    bucket = starterBucket(request.headers.get("X-Studyboard-Tool"), task);
+    lim = { ...starterDeviceLimits(sc), perMinute: slim.perMinute, inflight: slim.inflight };
+    jobMeter = allMeters(starterMeter(st, bucket, slim, g => { if (g && g.spilled) spilled = true; }), [{ meter: deps.meter(dev), lim: starterDeviceLimits(sc), why: r => r === "used_up" || r === "today" ? "device" : r },
+      { meter: deps.meter(STARTER_POOL_ID), lim: poolLimits(sc), why: r => r === "rate" ? "rate" : "pool" }]);
+  }
   const r = await runJob(body, { meter: jobMeter, lim, claude: deps.claude, defer: deps.defer, autoEffort: cfg.autoEffort, safety });
-  const plat = platformOf(request);
+  // Starter AI for the owner, counts only: jobs and cost by tool, task, bucket and kind of device; limit moments by tool; and once a
+  // day each student's band, bonus, why their window started and whether a week used rolled-over room (students counted, never named)
+  if (tier === "starter") {
+    if (r.spent) { const c = r.spent.cost; ["tool:" + tool, "task:" + (STARTER_TASKS.has(r.spent.task) ? r.spent.task : task), "bucket:" + bucket, "platform:" + plat].forEach(k => starterNote(deps, "job", k, c)); starterFacts(deps, st, slim, user.id); }
+    if (spilled) starterNote(deps, "event", "reserve:" + tool);
+    const why = r.body && r.body.error;
+    if (r.status === 402 && ["week", "used_up", "reserve", "ended"].includes(why)) starterNote(deps, "event", (why === "used_up" ? "total" : why) + ":" + tool);
+  }
   if (r.spent) { record(deps, "claude", r.spent.task, r.spent.usage, r.spent.cost, tier, plat); markSeen(deps, tier, user.id, plat); }
   // a limit reached: the student's own (today's or the week's), or the free weeks' shared ceiling
   if (r.status === 402) tally(deps, tier, r.body && r.body.error === "pool" ? "poolFull" : "limitHits", plat);
   // the free weeks' month: tell the owner as it nears the ceiling
-  if (tier === "trial" && (r.spent || r.status === 402)) { const p = poolAlert(deps, trialConfig(env), r.status === 402 && r.body && r.body.error === "pool").catch(() => {}); if (deps.defer) deps.defer(p); }
+  if (free && (r.spent || r.status === 402)) { const p = poolAlert(deps, tier === "starter" ? sc : trialConfig(env), r.status === 402 && r.body && r.body.error === "pool", tier).catch(() => {}); if (deps.defer) deps.defer(p); }
   return json(r.body, r.status);
 }
 
