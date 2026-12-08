@@ -195,6 +195,7 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       await fakeCal(page, {id: "u1"});
       await twoWay(page);
       ok(/Two-Way/.test(await page.textContent("dialog[open] .sheet-head")) && await page.locator('#csPane [data-cs-tab="choose"]').count() === 1, "free plan: Google in the chooser leads to the two-way page, with a way back");
+      ok(await page.evaluate(() => { const b = document.querySelector('#csPane [data-cs-tab="choose"]').getBoundingClientRect(), d = document.querySelector("dialog[open]").getBoundingClientRect(); return b.width > 0 && b.left >= d.left && b.right <= d.right && b.top >= d.top && b.bottom <= d.bottom; }), "and the way back sits inside the sheet");
       ok(await page.locator('#csPane [data-act="csy-trial"]').count() === 1 && /Try Two-Way Sync Free for a Month/.test(await page.textContent('#csPane [data-act="csy-trial"]')), "the pane offers Try Two-Way Sync Free for a Month");
       ok(await proOpen(page) === 0, "nothing opens by itself");
       ok(await page.evaluate(() => window.__srv.rpc.filter(x => x === "calsync_trial_start").length) === 0, "and nothing starts until it's tapped");

@@ -56,6 +56,6 @@
 .cs-pick-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cs-pick-t b{font-size:1rem}
 .cs-on{font-size:.75rem;font-weight:600;padding:1px 7px;border-radius:8px;background:var(--soft);color:var(--ink)}
-.cs-back{justify-self:start}
+.cs-backlink{justify-self:start}
 .cs-filelink{text-align:left}
 .csy-benefit{margin:0}

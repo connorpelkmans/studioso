@@ -763,7 +763,7 @@ function csChoosePane(){
     </div>
     <p class="cs-filelink"><button type="button" class="link-btn" data-cs-tab="files">Import or download a calendar file</button></p>`;
 }
-const csBack = () => `<button type="button" class="link-btn cs-back" data-cs-tab="choose">&larr; Where's your calendar?</button>`;
+const csBack = () => `<button type="button" class="link-btn cs-backlink" data-cs-tab="choose">&larr; Where's your calendar?</button>`;
 function csFilesPane(){
   return `<h3 class="cs-h">Import a Calendar File</h3>${csUploadPane()}<h3 class="cs-h">Download a Calendar File</h3>${csFilePane()}`;
 }
