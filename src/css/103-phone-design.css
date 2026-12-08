@@ -751,3 +751,6 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 /* A note being edited: its stickers step aside (hidden, and taps go through) so they don't sit on Link a File or the
    other buttons; they come back when you tap Done */
 .note.editing > .stk{opacity:0;pointer-events:none;transition:opacity .15s}
+/* Dark mode: paper-style flashcards (Index Card) keep their paper look but step down from pure white, so a page of them
+   doesn't glare against the dark background */
+:root[data-theme="dark"] :is(.fc-list,.rv-fan).cs-index :is(.fc-face,.face){filter:brightness(.86) saturate(.9)}
