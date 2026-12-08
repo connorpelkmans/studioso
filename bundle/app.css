@@ -11095,6 +11095,9 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   .g2-head .grp-tabs{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent)}
   @supports (animation-timeline:scroll()){.g2-head .grp-tabs{animation:gt-a linear both,gt-b linear both;animation-timeline:scroll(self inline),scroll(self inline);animation-range:0 32px,calc(100% - 32px) 100%}}
 }
+/* Group Shared tab: an empty Whiteboards, Concept Maps or Presentations section said the same thing twice, once as the intro
+   and again as the empty line under it. While empty, only the empty line (which says what to do) shows */
+:is(.grp-wbs,.grp-cms,.prg-gsec):has(> :is(.grp-wbs-body,.grp-cms-body,.prg-gbody) > .empty:only-child) > p.mini{display:none}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
