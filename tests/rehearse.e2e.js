@@ -84,7 +84,7 @@ const closeAll = page => page.evaluate(() => { document.querySelectorAll("dialog
       ss = await page.evaluate(() => Object.values(window.__sbSync.state.tasks).filter(t => t.rehFor === "pr1").map(t => ({id: t.id, due: t.due})).sort((a, b) => a.due.localeCompare(b.due)));
       ok(ss.length === 2 && await page.locator("#prReady .pr-book").count() === 0, "booked again, the offer goes");
       // a run under a quarter of the target: not counted, no credits
-      await run(page, 1500, false);
+      await run(page, 2600, false);
       ok(/too short to count/i.test(await txt(page, ".pr-eyebrow")) && /doesn't count/.test(await txt(page, ".pr-short-note")) && await page.evaluate(() => (window.SBPRESENT.list()[0].runs || []).length) === 0, "a run under a quarter of its target isn't counted: " + await txt(page, ".pr-eyebrow") + " / " + await txt(page, ".pr-short-note"));
       await shot(page, "05-pro-desk-too-short");
       await closeAll(page); await page.waitForTimeout(300);
