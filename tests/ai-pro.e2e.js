@@ -398,7 +398,7 @@ const STUB = () => {
       const proLvl = await shown(T.page, "#dlg #aiTiersLive .ai-tier.pro");
       ok(DISCLOSE.test(sheetT) && proLvl.trim() && clean(sheetT.replace(proLvl.trim(), "")), "AI Features names only Studyboard AI Pro (apart from the note on where content goes and the Pro level's details)");
       await shot(T.page, "pro-ai-features.png");
-      await act(T.page, "fc-ai-cards"); await T.page.waitForSelector("#dlg[open] .ai-model-bar");
+      await act(T.page, "fc-ai-cards"); await T.page.click("#dlg[open] #mkCust summary"); await T.page.waitForSelector("#dlg[open] .ai-model-bar");
       ok(/^Studyboard AI Pro/.test((await T.page.textContent("#dlg .ai-model-bar")).trim()) && clean(await shown(T.page, "#dlg")), "an AI window says Studyboard AI Pro and nothing else");
       await shot(T.page, "pro-ai-window.png", "#dlg .ai-model-bar");
       await act(T.page, "menu"); await T.page.waitForSelector("#dlg[open]");
@@ -411,7 +411,7 @@ const STUB = () => {
       const U = await device({grant: true, keys: {anthropic: "sk-ant-test-key-0000000000"}, consent: {anthropic: {v: 1, at: 1}}, ownKey: true});
       await proOn(U.page);
       ok(await U.page.evaluate(() => __sbAi.cfg().provider + "|" + __sbAi.cfg().model) === "anthropic|studyboard", "a Pro student on their own Claude key");
-      await act(U.page, "fc-ai-cards"); await U.page.waitForSelector("#dlg[open] select[data-ai-model]");
+      await act(U.page, "fc-ai-cards"); await U.page.click("#dlg[open] #mkCust summary"); await U.page.waitForSelector("#dlg[open] select[data-ai-model]");
       const pick = await U.page.evaluate(() => { const s = document.querySelector("#dlg select[data-ai-model]"); return {sel: s.selectedOptions[0].textContent, all: [...s.querySelectorAll("option, optgroup")].map(o => o.label || o.textContent)}; });
       ok(pick.sel === "Studyboard AI Pro" && pick.all.every(x => !NAMES.test(x)), `the Model picker says just "Studyboard AI Pro" (${pick.all.join(", ")})`);
       ok(clean(await shown(U.page, "#dlg")), "and the AI window names no model or company");

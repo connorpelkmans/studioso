@@ -676,7 +676,7 @@ function openMaterial(t){
   if (k === "quiz" && state.decks[t.matDeck] && (state.decks[t.matDeck].aiQuizzes || []).some(q => q.id === id)) { startAiQuiz(t.matDeck, id); return; }
   if (k === "note" && state.notes[id]) { openNoteById(id); return; }
   if (k === "file" && state.files[id]) { runAct("f-open", {id}); return; }
-  if (t.kind === "questions" || t.kind === "cards" || t.kind === "learn") { ui.tab = "flashcards"; ui.fc = null; ui.deckId = null; render(); runAct("fc-ai"); return; }
+  if (t.kind === "questions" || t.kind === "cards" || t.kind === "learn") { if (window.SBCARDS && SBCARDS.make && t.prepFor) { SBCARDS.make({courseId: t.courseId || "", examId: t.prepFor, topicId: t.topicId || ""}); return; } ui.tab = "flashcards"; ui.fc = null; ui.deckId = null; render(); runAct("fc-ai"); return; }
   toast("There's no linked material for this session. Open Prep Plan to link some.");
 }
 const matLabel = t => !t || !t.matKind ? "" : t.matKind === "deck" ? "Open Deck" : t.matKind === "quiz" ? "Open Quiz" : t.matKind === "note" ? "Open Note" : "Open File";
@@ -867,7 +867,7 @@ function topicLi(t){
     ${links.length && !open ? `<span class="mini pp-mat-s">${esc(links.slice(0, 3).map(l => linkIcon(l.k) + ": " + l.title).join(" · "))}</span>` : ""}
     ${open ? `<div class="pp-mat">${links.length ? `<ul>${links.map((l, i) => `<li><span class="pp-lk">${linkIcon(l.k)}</span> ${esc(l.title)}${l.k === "deck" ? ` <span class="mini">${l.cardIds ? l.total + " matching cards" : l.total + " cards"}${l.due ? `, ${l.due} due` : ""}</span>` : ""}<button type="button" class="x-btn" data-pp="unlink" data-id="${esc(t.id)}" data-i="${i}" aria-label="Remove link to ${esc(l.title)}">${CLOSE}</button></li>`).join("")}</ul>` : `<p class="mini" style="margin:0">Nothing matched this topic in this course.</p>`}
       <div class="cl-new"><select data-pp-add="${esc(t.id)}" aria-label="Link a deck, note, quiz or file"><option value="">Link something…</option>${opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select><button type="button" class="btn small" data-pp="rematch" data-id="${esc(t.id)}">Re-match</button></div>
-      ${!links.length ? `<p class="mini pp-gen">No material for ${esc(t.name)}: <button type="button" class="link-btn" data-pp="gen">Make Flashcards from Your Notes</button></p>` : ""}</div>` : ""}
+      ${!links.length ? `<p class="mini pp-gen">No material for ${esc(t.name)}: <button type="button" class="link-btn" data-pp="gen" data-topic="${esc(t.id)}">Make Cards for ${esc(t.name)}</button></p>` : ""}</div>` : ""}
     ${dead ? `<span class="mini">${dead} linked item${dead === 1 ? " is" : "s are"} gone and will be skipped.</span>` : ""}
   </li>`;
 }
@@ -1031,7 +1031,7 @@ function nextStep(ex, v){
   // Teach It Back stays within reach on an OK topic, as the deeper check
   const tb = st && st.kind === "quick" && v.lvl === "ok" && window.SBTEACH && SBTEACH.btn ? SBTEACH.btn(ex, v.t, "Teach It Back") : "";
   const cards = deck ? `<button type="button" class="link-btn" data-pp="deck" data-deck="${esc(deck.id)}">Review ${esc(deck.title)}</button>` : "";
-  const make = v.links.length ? "" : `<button type="button" class="link-btn" data-pp="gen" data-topic="${esc(v.t.id)}" aria-label="Make flashcards for ${esc(v.t.name)} from your notes">Make Flashcards</button>`;
+  const make = v.links.length ? "" : `<button type="button" class="link-btn" data-pp="gen" data-topic="${esc(v.t.id)}" aria-label="Make cards for ${esc(v.t.name)}">Make Cards</button>`;
   if (v.lvl === "weak") return [main, cards, make].filter(Boolean).join("");
   if (v.lvl === "none") return [main, make].filter(Boolean).join("");
   if (v.lvl === "ok") return [main, tb, cards].filter(Boolean).join("");
@@ -1336,7 +1336,7 @@ async function onClick(e){
   if (a === "wrap") { wrapUp(ex.id); return; }
   if (a === "deck") { if (dlg.open) dlg.close(); ui.tab = "flashcards"; ui.fc = null; ui.deckId = b.dataset.deck; render(); window.scrollTo(0, 0); return; }
   if (a === "scope") { const id = ex.id; if (window.SBTEACH && SBTEACH.scopeSheet) SBTEACH.scopeSheet(id, () => open(id), !(ex.scope && ex.scope.guide)); return; }
-  if (a === "gen") { if (dlg.open) dlg.close(); ui.tab = "flashcards"; ui.fc = null; ui.deckId = null; render(); runAct("fc-ai"); return; }
+  if (a === "gen") { if (dlg.open) dlg.close(); if (window.SBCARDS && SBCARDS.make) { SBCARDS.make({courseId: ex.courseId || "", examId: ex.id, topicId: b.dataset.topic || ""}); return; } ui.tab = "flashcards"; ui.fc = null; ui.deckId = null; render(); runAct("fc-ai"); return; }
   if (S.step !== "plan") return;
   readForm();
   const tp = S.topics.find(x => x.id === id);
