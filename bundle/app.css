@@ -10305,6 +10305,11 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
    ("PSYC 1010 Introduction to / Psychology") */
 .gp-cr-row .gp-cr-n{display:flex;flex-direction:column;align-items:flex-start;gap:1px;line-height:1.25}
 .gp-cr-row .gp-cr-n > .mini{line-height:1.3}
+/* Share or Import (and the other option lists built the same way): each option ends in an arrow,
+   so the boxes read as places to go rather than as notes */
+.sm-opt{position:relative;padding-right:40px}
+.sm-opt::after{content:"";position:absolute;right:18px;top:50%;width:8px;height:8px;margin-top:-5px;border-top:2px solid var(--muted);border-right:2px solid var(--muted);transform:rotate(45deg)}
+.sm-opt:hover::after,.sm-opt:focus-visible::after{border-color:var(--accent)}
 /* ===== module: 103-phone-design.css ===== */
 /* Done bar and the compact time prompt */
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
