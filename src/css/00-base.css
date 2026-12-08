@@ -2630,6 +2630,11 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .av-chip:hover,.av-chip:focus-visible{border-color:var(--accent)}
 .pr-slot{grid-area:slot;font-size:.84rem;color:var(--muted);padding:0 0 4px;min-width:0;overflow-wrap:anywhere}
 .pr-slot b,.nu-slot b{color:var(--ink);font-weight:600}
+/* Tight on Time (99-smart-remind.js): the row's own warning, with Plan Time and Start Focus */
+.pr-tight{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 0 6px;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--soft) 70%,transparent);font-size:.84rem;min-width:0}
+.pr-tight-t{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.pr-tight-a{display:inline-flex;gap:6px;flex-wrap:wrap}
+.next-up .pr-tight{margin:8px 0 0}
 .av-form .two{align-items:start;row-gap:14px}
 .av-form label.f{align-content:start}
 .av-form label.f input:not([type=checkbox]):not([type=radio]),.av-form label.f select{box-sizing:border-box;height:44px}

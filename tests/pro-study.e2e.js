@@ -491,7 +491,8 @@ function SEED(){
       };
     });
     await act(page, "cal-sync"); await page.waitForTimeout(300);
-    ok(await page.locator('[data-cs-tab="two"]').count() === 1, "Calendar Sync has a Two-Way tab");
+    ok(/Where's your calendar\?/.test(await page.locator("#csPane").textContent()) && await page.locator('#csPane .cs-pick[data-cs-tab="two"]').count() === 2 && await page.locator('#csPane .cs-pick[data-cs-tab="live"]').count() === 1 && await page.locator('#csPane [data-cs-tab="files"]').count() === 1, "Calendar Sync opens on Where's your calendar?: Google, Outlook, Apple or another app, and a file link");
+    ok(/study is never booked over them/.test(await page.locator('#csPane .cs-pick[data-cs-prov="google"]').textContent()), "Google and Outlook carry the benefit line");
     await page.click('[data-cs-tab="two"]'); await page.waitForTimeout(600);
     ok(await page.locator('a[data-csy-go="google"][href^="https://accounts.google.com/"]').count() === 1, "Connect Google Calendar is a link to Google's page, ready to click");
     ok(await page.locator('[data-csy-go="microsoft"]').count() === 0, "a provider the server doesn't offer isn't shown");
@@ -544,7 +545,9 @@ function SEED(){
     await page.evaluate(() => window.__sbProStudy.calsync.syncAll({provider: "google", quiet: true})); await page.waitForTimeout(200);
     await act(page, "cal-sync"); await page.waitForTimeout(250); await page.click('[data-cs-tab="two"]'); await page.waitForTimeout(400);
     ok(/student@gmail\.com/.test(await page.locator("#csPane").textContent()), "the pane shows the connected account");
-    await page.uncheck('[data-csy-send="classes"]'); await page.waitForTimeout(100);
+    ok(/Found 1 busy block this week in your Google Calendar\./.test(await page.locator("#csPane .csy-benefit").textContent()), "after connecting it says what it found: " + await page.locator("#csPane .csy-benefit").textContent());
+    await page.click('#csPane .cs-opts summary'); await page.waitForTimeout(100);
+    await page.uncheck('#csPane [data-cs-opt="classes"]'); await page.waitForTimeout(100);
     await page.check('input[name="csyBring"][value="off"]'); await page.waitForTimeout(200);
     ok(await page.evaluate(() => Object.values(state.events).filter(e => e.src === "gcal").length === 0), "Don't bring them in removes the events that came in");
     await page.evaluate(() => window.__sbProStudy.calsync.syncAll({provider: "google", quiet: true})); await page.waitForTimeout(200);
@@ -587,7 +590,7 @@ function SEED(){
     await free.evaluate(() => dlg.close());
     ok(/See Studyboard Pro/.test(await free.evaluate(() => window.__sbProStudy.email.box())), "free: Email to Studyboard points to Pro");
     await act(free, "cal-sync"); await free.waitForTimeout(250);
-    ok(await free.locator('[data-cs-tab="two"] .pro-badge').count() === 1 && await free.locator('[data-cs-tab="live"]').count() === 1, "free: Calendar Sync shows the Two-Way tab marked PRO (since 2cd0a9af)");
+    ok(await free.locator('.cs-pick[data-cs-tab="two"] .pro-badge').count() === 2 && await free.locator('.cs-pick[data-cs-tab="live"]').count() === 1, "free: the chooser shows Google and Outlook marked PRO, and the live link");
     await free.evaluate(() => dlg.close()); await free.waitForTimeout(100);
     await free.evaluate(() => dlg.close());
     const got = await free.evaluate(row => window.SBPRO.emailIngest([row]), mailRow("e2"));

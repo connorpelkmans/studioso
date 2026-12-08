@@ -55,10 +55,10 @@ const MON10 = at("2026-11-02", "10:00");
   eq(out.map(r => r.taskId), ["ps", "lab"], "only the two tight tasks, tightest first in time");
   const ps = out[0], lab = out[1];
   ok(ps.at === at("2026-11-02", "18:00"), "the tightest task takes tonight's 2h window (the 20-minute gap is skipped)");
-  eq(ps.body, "You have 2h free tonight and this needs about 5h by 17:00 tomorrow, more than your free time until then. Start now?", "problem set message: " + ps.body);
+  eq(ps.body, "Tight on time: needs about 5h, about 3h free before 17:00 tomorrow. You have 2h free tonight. Start now?", "problem set message: " + ps.body);
   ok(ps.id === "r:s:ps:2026-11-02" && ps.kind === "smart" && ps.title === "Problem Set" && ps.key === "ps|2026-11-02", "id, title and key");
   ok(lab.at === at("2026-11-03", "07:00"), "the next task takes the next free window, not the same moment: " + hhmm(lab.at));
-  eq(lab.body, "You have 1h free this morning and this needs about 4h 30m by 09:00 tomorrow, more than your free time until then. Start now?", "lab message: from 7:00 only 4h are left before it");
+  eq(lab.body, "Tight on time: needs about 4h 30m, about 4h free before 09:00 tomorrow. You have 1h free this morning. Start now?", "lab message: from 7:00 only 4h are left before it");
   ok(out.every(r => !R.inQuiet(r.at, cfg())), "nothing in quiet hours");
 }
 
@@ -67,14 +67,14 @@ const MON10 = at("2026-11-02", "10:00");
   const out = run({now: MON10, tasks: [T("thu", {title: "Reading Response", due: "2026-11-06", time: "12:00", rem: 6})], free: {"2026-11-03": [w("19:00", "23:30")], "2026-11-06": [w("08:00", "10:00")]}});
   eq(out.length, 1, "one reminder");
   ok(out[0].at === at("2026-11-03", "19:00"), "starts at the window");
-  eq(out[0].body, "You have 3h free tonight and this needs about 6h by Friday at 12:00, more than your free time until then. Start now?", "window ends at quiet hours; weekday named: " + out[0].body);
+  eq(out[0].body, "Tight on time: needs about 6h, about 5h free before Friday at 12:00. You have 3h free tonight. Start now?", "window ends at quiet hours; weekday named: " + out[0].body);
   const early = run({now: MON10, tasks: [T("e", {due: "2026-11-03", time: "08:00", rem: 2})], free: {"2026-11-03": [w("05:00", "09:00")]}});
   ok(early.length === 1 && early[0].at === at("2026-11-03", "07:00"), "a window that starts in quiet hours is used from when they end");
-  ok(/You have 1h free this morning/.test(early[0].body) && /by 08:00 today/.test(early[0].body), "and its length stops at the due time: " + early[0].body);
+  ok(/You have 1h free this morning/.test(early[0].body) && /before 08:00 today/.test(early[0].body), "and its length stops at the due time: " + early[0].body);
   const short = run({now: MON10, tasks: [T("e", {due: "2026-11-03", time: "07:20", rem: 2})], free: {"2026-11-03": [w("05:00", "09:00")]}});
   eq(short.length, 0, "20 minutes before the due time isn't worth a reminder");
   const today = run({now: MON10, tasks: [T("t", {due: "2026-11-02", rem: 1.5})], free: {"2026-11-02": [w("18:00", "20:00")]}});
-  ok(today.length === 1 && /by the end of today/.test(today[0].body), "due today with no time: " + (today[0] || {}).body);
+  ok(today.length === 1 && /before the end of today/.test(today[0].body), "due today with no time: " + (today[0] || {}).body);
 }
 
 // Never spam: worked on today, the daily cap, one per task per day, and what already went out
@@ -117,9 +117,9 @@ const MON10 = at("2026-11-02", "10:00");
   const out = run({now: MON10, mode: "daily", daily, tasks: [T("e", {title: "Essay", due: "2026-11-04", rem: 5}), T("r", {title: "Reading", due: "2026-11-06", rem: 3})]});
   eq(out.length, 1, "only the tight task (5h of 6h)");
   ok(out[0].at === at("2026-11-02", "16:00"), "at the study nudge time");
-  eq(out[0].body, "This needs about 5h by Wednesday, and your plan has about 6h of study time until then. Start now?", "daily message: " + out[0].body);
+  eq(out[0].body, "Tight on time: needs about 5h, about 6h free before Wednesday. Start now?", "daily message: " + out[0].body);
   const late = run({now: at("2026-11-02", "17:00"), mode: "daily", daily: {h: 2, today: 1, start: 420, end: 1380}, tasks: [T("e", {due: "2026-11-04", rem: 4})]});
-  ok(late.length === 1 && late[0].at === at("2026-11-03", "16:00") && /about 4h of study time/.test(late[0].body), "after today's nudge time it's tomorrow's: " + (late[0] || {}).body);
+  ok(late.length === 1 && late[0].at === at("2026-11-03", "16:00") && /about 4h free before/.test(late[0].body), "after today's nudge time it's tomorrow's: " + (late[0] || {}).body);
   const nudge = run({now: MON10, mode: "daily", daily, cfg: cfg({nudgeTime: "23:00"}), tasks: [T("e", {due: "2026-11-04", rem: 5})]});
   eq(nudge.length, 0, "a nudge time inside quiet hours sends nothing");
 }
@@ -152,7 +152,7 @@ const MON10 = at("2026-11-02", "10:00");
   ok(out[0].at === at("2026-11-02", "12:00"), "the gap between lectures and the café shift today");
   ok(!R.inQuiet(out[0].at, cfg()), "outside quiet hours");
   const len = Math.min(win.e, 22 * 60) - win.s;
-  ok(out[0].body.startsWith(`You have ${S.hm(len)} free`), "the message names that window's length: " + out[0].body);
+  ok(out[0].body.includes(`You have ${S.hm(len)} free`), "the message names that window's length: " + out[0].body);
 }
 
 // DST: a window on the day clocks change is still at its wall-clock time

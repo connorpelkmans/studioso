@@ -540,12 +540,12 @@ var SBPRO = null;
   const DESC = {
     sbai: "AI built in, no key needed: flashcards, quizzes, summaries and more.",
     forecast: "For each exam: how ready you'll be on the day at your pace, what finishing your prep plan gets you, and the topic to work on next.",
-    calsync: "Your deadlines, classes and study sessions in Google Calendar or Outlook, and your events back in Studyboard.",
+    calsync: "Your classes and shifts come in from Google Calendar or Outlook, so study is never booked over them. Your deadlines and sessions go out.",
     reader: "Read PDFs and Office files, highlight, turn highlights into notes and cards, and fix a PDF's text.",
     lecture: "Record a class and get a clean transcript and a summary, saved with the course.",
     writing: "Sources, citations in 10,000+ styles, quotes from your highlights, an outline, and a citation check that fixes what it can, right in your Google Doc or Word file.",
     cmap: "Concept maps are free for everyone. Pro adds every theme and subject style, pictures, videos, any colour, PDF and lecture links, Scan a Drawing and Colour by Knowledge.",
-    autopilot: "Missed study sessions move into your next free time overnight. Due dates never move.",
+    autopilot: "Runs the first time you open Studyboard each day: missed study sessions move into your free time, and a bigger plan is asked about first. Due dates never move.",
     rubric: "Feedback on your draft against the rubric before you submit.",
     insights: "Where your time goes, how each course is trending, and what's worth a closer look.",
     focus: "Save focus routines, see your focus history, and block distracting sites on desktop.",
@@ -556,7 +556,7 @@ var SBPRO = null;
     ink: "Write on PDFs and draw on notes with Apple Pencil.",
     versions: "Bring back an earlier note or deck from the last 30 days.",
     teachback: "Explain a topic in your own words and AI checks it against your notes.",
-    smartremind: "Nudges at the start of your free time when a big task needs it.",
+    smartremind: "Tight on Time: Today's Plan and a nudge say so when a task needs more time than you have free, with Plan Time.",
     "cards-link": "Turn a YouTube video or web page into flashcards and a summary note.",
     examsheet: "Every formula, definition and diagram for an exam on one printable sheet.",
     email: "Forward school emails and Studyboard finds the deadlines in them.",
@@ -567,7 +567,7 @@ var SBPRO = null;
   /* The Pro sheet leads with four reasons; everything else (the Free and Pro table and every feature) is under Show All */
   const REASONS = [
     {t: "Built-In AI", d: "Studyboard AI Pro makes flashcards, quizzes, summaries and answers from your own material, with nothing to set up.", i: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'},
-    {t: "Exam Tools", d: "Exam Day Forecast on every exam, unlimited Quick Check and Teach It Back, and Autopilot moving missed study sessions overnight.", i: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'},
+    {t: "Exam Tools", d: "Exam Day Forecast on every exam, unlimited Quick Check and Teach It Back, and Autopilot moving missed study sessions the first time you open Studyboard each day.", i: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'},
     {t: "PDFs and Lectures", d: "Edit PDFs, comment and make cards from highlights, Ask and Study any reading, and record every lecture with a transcript and summary.", i: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h6"/>'},
     {t: "Your Style", d: "Every theme, Theme Collection, sticker pack, pin and card style in the shop.", i: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>'}
   ];
@@ -5046,10 +5046,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   function wantList(d, send, from, to){
     const events = [], refs = new Map();
     const label = c => c ? (c.code || c.name || "") : "";
+    // the same "What to Include" as the live link: courses left out, and your own events apart from classes
+    const hide = new Set(Array.isArray(send.hide) ? send.hide : []), shown = id => !hide.has(id || "_none");
+    const evOn = send.events != null ? send.events !== false : send.classes !== false;
     if (send.deadlines !== false || send.study !== false) (d.tasks || []).forEach(t => {
       if (!t || t.status === "done" || t.archivedTerm || !t.due || t.due < from || t.due > to) return;
       const study = t.type === "Study", exam = !study && d.isExam(t.type);
       if (study ? send.study === false : send.deadlines === false) return;
+      if (!shown(t.courseId)) return;
       const c = d.course(t.courseId), code = label(c), title = String(t.title || "").trim(); if (!title) return;
       const k = "t:" + keyPart(t.id), timed = /^\d\d:\d\d$/.test(t.time || "");
       const mins = exam ? 60 : study ? Math.max(15, Math.min(240, Math.round((Number(t.hours) || 0.75) * 60))) : 30;
@@ -5057,8 +5061,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         start: timed ? t.time : undefined, end: timed ? addMin(t.time, mins) : undefined, busy: exam || study, where: exam ? String(t.location || "") : "", note: [code, t.type].filter(Boolean).join(" · ")});
       refs.set(k, {kind: "task", id: t.id});
     });
-    if (send.classes !== false) (d.occurrences || []).forEach(o => {
+    if (send.classes !== false || evOn) (d.occurrences || []).forEach(o => {
       if (!o || o.skipped || (o.type !== "meet" && o.type !== "event")) return;
+      if (o.type === "meet" ? send.classes === false || !shown(o.id) : !evOn) return;
       if (o.type === "event" && o.ev && SRCS.includes(o.ev.src)) return;
       if (o.type === "meet" && o.label === "Office Hours") return;
       const span = o.type === "event" && o.ev && o.ev.allDay && !o.ev.repeat && o.ev.endDate && o.ev.endDate > o.ev.date;
@@ -5087,7 +5092,12 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     let status = 0, j = {}; try { status = error.context.status; j = await error.context.json(); } catch (e) {}
     return {ok: false, status, data: j || {}};
   }
-  const prefs = () => { const c = (state.settings && state.settings.calsync) || {}; return {send: Object.assign({deadlines: true, classes: true, study: true}, c.send || {}), bring: ["titles", "busy", "off"].includes(c.bring) ? c.bring : "titles"}; };
+  // What goes to the Studyboard calendar is the same "What to Include" as the live link and the file (50-calfeed.js)
+  const prefs = () => {
+    const c = (state.settings && state.settings.calsync) || {}, o = window.SBCALOPTS ? SBCALOPTS.get() : null;
+    const send = o ? {deadlines: true, classes: o.classes !== false, events: o.events !== false, study: o.study !== false, hide: o.hideCourses || []} : Object.assign({deadlines: true, classes: true, study: true}, c.send || {});
+    return {send, bring: ["titles", "busy", "off"].includes(c.bring) ? c.bring : "titles"};
+  };
   const setPrefs = patch => { const c = prefs(); state.settings = Object.assign({}, state.settings, {calsync: Object.assign(c, patch)}); saveSettings(); };
   const cache = () => { try { return JSON.parse(localStorage.getItem(LS) || "null") || {accounts: [], providers: {}, at: 0}; } catch (e) { return {accounts: [], providers: {}, at: 0}; } };
   const setCache = c => { try { localStorage.setItem(LS, JSON.stringify(Object.assign(cache(), c, {at: Date.now()}))); } catch (e) {} };
@@ -5268,6 +5278,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   // shown to everyone: on the free plan it carries a small PRO badge, and its pane explains what Pro adds
   function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${shut() ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button>`; }
   const reads = p => { const r = cache().reads || {}; return r[p] !== false; };
+  // The benefit first, and once connected, what it found this week
+  function foundHtml(){
+    const names = connected().map(p => NAMES[p]);
+    if (!names.length || !ready()) return `<p class="csy-benefit"><b>Your classes and shifts come in, so study is never booked over them.</b> Your deadlines, exams and study sessions go into a “Studyboard” calendar there, and a change in either place shows up in the other.</p>`;
+    const today = todayISO(), end = addDays(today, 6), bring = prefs().bring;
+    const n = bring === "off" ? 0 : eventsArr().filter(e => (SRCS.includes(e.src) || e.calFrom) && !e.allDay && e.date >= today && e.date <= end).length;
+    return `<p class="csy-benefit"><b>${bring === "off" ? `Your ${esc(names.join(" and "))} events aren't coming in.` : n ? `Found ${n} busy block${n === 1 ? "" : "s"} this week in your ${esc(names.join(" and "))}.` : `No busy blocks this week in your ${esc(names.join(" and "))} yet.`}</b> ${bring === "off" ? "Choose With Their Titles below so study is never booked over them." : "Today's Plan plans study around them."}</p>`;
+  }
   function paneHtml(){
     if (shut()) {
       const t = trialRec();
@@ -5293,21 +5311,21 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         ${conf ? `<div class="cs-row csy-conf"><span>Disconnect ${NAMES[p]}?</span><button type="button" class="btn small danger" data-act="csy-off" data-id="${p}" data-remove="1">Disconnect and Delete the Studyboard Calendar</button><button type="button" class="btn small" data-act="csy-off" data-id="${p}">Disconnect, Keep the Calendar</button><button type="button" class="link-btn" data-act="csy-cancel">Cancel</button></div>`
           : `<div class="cs-row"><button type="button" class="btn small" data-act="csy-sync" data-id="${p}"${busy ? " disabled" : ""}>${busy ? "Syncing…" : "Sync Now"}</button><button type="button" class="link-btn" data-act="csy-ask-off" data-id="${p}">Disconnect</button></div>`}</div>`;
     };
-    const chk = (k, label, sub) => `<label class="csy-chk"><input type="checkbox" data-csy-send="${k}"${pr.send[k] !== false ? " checked" : ""}><span><b>${label}</b><span class="mini">${sub}</span></span></label>`;
     const rad = (v, label) => `<label><input type="radio" name="csyBring" value="${v}"${pr.bring === v ? " checked" : ""}> ${label}</label>`;
-    return `${TWO_WAY_WHAT}${trialNote}
+    // first the provider the student picked in "Where's your calendar?", then the other
+    const want = U.pick && provs.includes(U.pick) ? U.pick : "", order = want ? [want].concat(provs.filter(p => p !== want)) : provs;
+    return `${foundHtml()}${trialNote}
       ${U.err ? `<div class="cs-note warn"><p>${esc(U.err)}</p><div class="cs-row"><button type="button" class="btn small" data-act="csy-reload">Try Again</button></div></div>` : ""}
-      ${U.loading && !provs.length ? `<p class="mini"><span class="ai-spin" aria-hidden="true"></span> Loading…</p>` : provs.map(card).join("")}
+      ${U.loading && !provs.length ? `<p class="mini"><span class="ai-spin" aria-hidden="true"></span> Loading…</p>` : order.map(card).join("")}
       ${U.wait ? `<p class="mini" aria-live="polite">Finish in the page that opened, then come back here.</p>` : ""}
-      <fieldset class="csy-set"><legend>Send to the Studyboard Calendar</legend>
-        ${chk("deadlines", "Deadlines, exams and quizzes", "Deadlines don't mark you busy; exams do")}${chk("classes", "Classes and events", "From your Schedule, week by week")}${chk("study", "Study sessions", "Exam prep and other Study tasks with a time")}</fieldset>
       ${PROVS.some(p => (c.providers || {})[p] && reads(p)) ? `<fieldset class="csy-set"><legend>Bring In My ${PROVS.some(p => (c.providers || {})[p] && !reads(p)) ? "Outlook " : ""}Events</legend>
         <div class="csy-rad">${rad("titles", "With their titles")}${rad("busy", "As busy time only")}${rad("off", "Don't bring them in")}</div>
         <p class="mini">They show on your Schedule, and Today's Plan plans around them. Change them in your calendar; Studyboard follows.</p></fieldset>` : ""}
+      ${window.SBCALOPTS ? SBCALOPTS.html("two") : ""}
       ${PROVS.some(p => (c.providers || {})[p] && !reads(p)) ? `<p class="mini">Bringing in your own Google Calendar events isn't available right now. Events you add to the Studyboard calendar still come in.</p>` : ""}
       <p class="mini">Deleting a Studyboard event in your calendar only takes it out of that calendar. Deadlines from your school site keep their dates.</p>`;
   }
-  function paint(){ const pane = document.getElementById("csPane"); if (pane && pane.dataset.csPane === "two") { const y = document.getElementById("csRoot") ? document.getElementById("csRoot").scrollTop : 0; pane.innerHTML = paneHtml(); const r = document.getElementById("csRoot"); if (r) r.scrollTop = y; } }
+  function paint(){ const pane = document.getElementById("csPane"); if (pane && pane.dataset.csPane === "two") { const y = document.getElementById("csRoot") ? document.getElementById("csRoot").scrollTop : 0; pane.innerHTML = (window.SBCALOPTS && SBCALOPTS.back ? SBCALOPTS.back() : "") + paneHtml(); const r = document.getElementById("csRoot"); if (r) r.scrollTop = y; } }
   function pane(){ if (P.locked() && realUser()) setTimeout(loadTrial, 0); setTimeout(() => { if (shut()) return; if (!U.loading && (Date.now() - cache().at > 30000 || !cache().at)) loadStatus(); else prefetch(); }, 0); return paneHtml(); }
   let poll = 0;
   const arrived = () => loadStatus().then(() => { const before = U.had || [], now = connected(), fresh = now.find(p => !before.includes(p)); if (fresh) { U.wait = 0; clearInterval(poll); toast(`${NAMES[fresh]} is connected`); syncAll({quiet: false, provider: fresh}); } });
@@ -5318,7 +5336,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   });
   document.addEventListener("change", e => {
     const t = e.target; if (!t || !t.closest || !t.closest("#csPane")) return;
-    if (t.dataset.csySend) { const s = prefs().send; s[t.dataset.csySend] = t.checked; setPrefs({send: s}); soon(1500); toast("Saved"); }
+    if (t.closest("[data-cs-opt],[data-cs-course]")) { if (connected().length && !shut()) soon(1500); }
     else if (t.name === "csyBring") { const was = prefs().bring; setPrefs({bring: t.value}); if (t.value === "off" && was !== "off") connected().forEach(clearBusy); soon(1500); toast("Saved"); }
   });
   hook("act", (act, el, id) => {
@@ -5349,7 +5367,20 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     return true;
   };
   P.calTab = tabHtml; P.calPane = pane;
-  P.addFeature({id: "calsync", name: "Two-Way Calendar Sync", free: "A free month, once", pro: "Included", where: "Calendar Sync, Two-Way: Google Calendar or Outlook, both directions", act: "cal-sync", icon: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/><path d="M9 14h6l-2-2M15 17H9l2 2"/>'});
+  // For Calendar Sync's "Where's your calendar?" and Settings > Autopilot's "Plan around my calendar"
+  P.calAround = {
+    state: () => { const c = connected(); return {on: !shut() && c.length > 0 && prefs().bring !== "off", names: shut() ? "" : c.map(p => NAMES[p]).join(" and "), provs: shut() ? [] : c, trial: P.locked() && trialOn(), locked: shut()}; },
+    pick: p => { U.pick = PROVS.includes(p) ? p : ""; },
+    set: on => {
+      if (!on) {
+        if (connected().length) { const was = prefs().bring; setPrefs({bring: "off"}); if (was !== "off") connected().forEach(clearBusy); soon(1500); toast("Your calendar's events won't come in now."); }
+        return true;
+      }
+      if (shut() || !connected().length) { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = "cal-sync-two"; document.body.appendChild(b); b.click(); b.remove(); return false; }
+      setPrefs({bring: "titles"}); soon(1500); toast("Your calendar's events come in, so study is planned around them."); return true;
+    }
+  };
+  P.addFeature({id: "calsync", name: "Calendar Sync", free: "Live link free; two-way a free month, once", pro: "Included", where: "Calendar Sync: Google Calendar or Outlook both ways, so study is planned around your events", act: "cal-sync", icon: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/><path d="M9 14h6l-2-2M15 17H9l2 2"/>'});
   Object.assign(window.__sbProStudy || {}, {calsync: {T, wantList, busyEvent, syncAll, cache, setCache, prefs, loadStatus, U, shut, loadTrial, trialRec}});
 
   const css = document.createElement("style");

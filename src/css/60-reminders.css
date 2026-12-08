@@ -47,3 +47,4 @@
 /* Course registration */
 .rm-row input.rm-date{width:auto;flex:0 0 auto;min-width:150px;min-height:40px;padding:6px 8px;font-size:.9rem}
 .rm-sheet .rm-regnote{margin:6px 0 4px}
+.rm-up .rm-kind{display:inline-block;margin:0 0 2px;padding:0 6px;border-radius:6px;background:var(--soft);color:var(--ink);font-size:.72rem;font-weight:600}

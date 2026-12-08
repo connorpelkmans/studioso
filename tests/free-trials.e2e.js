@@ -189,12 +189,13 @@ const NOW = new Date(2026, 11, 8, 9, 0);
         return null;
       };
     }, [user, trial || null]);
-    const twoWay = async page => { await closeDlg(page); await act(page, "cal-sync"); await page.waitForTimeout(300); await page.click('[data-cs-tab="two"]'); await page.waitForTimeout(500); };
+    const twoWay = async page => { await closeDlg(page); await act(page, "cal-sync"); await page.waitForTimeout(300); ok(await page.locator('#csPane .cs-pick[data-cs-tab="two"]').count() === 2, "Calendar Sync opens on Where's your calendar?"); await page.click('[data-cs-tab="two"]'); await page.waitForTimeout(500); };
     {
       const page = await open();
       await fakeCal(page, {id: "u1"});
       await twoWay(page);
-      ok(/PRO/.test(await page.textContent('[data-cs-tab="two"]')), "free plan: the Two-Way tab has its PRO badge");
+      ok(/Two-Way/.test(await page.textContent("dialog[open] .sheet-head")) && await page.locator('#csPane [data-cs-tab="choose"]').count() === 1, "free plan: Google in the chooser leads to the two-way page, with a way back");
+      ok(await page.evaluate(() => { const b = document.querySelector('#csPane [data-cs-tab="choose"]').getBoundingClientRect(), d = document.querySelector("dialog[open]").getBoundingClientRect(); return b.width > 0 && b.left >= d.left && b.right <= d.right && b.top >= d.top && b.bottom <= d.bottom; }), "and the way back sits inside the sheet");
       ok(await page.locator('#csPane [data-act="csy-trial"]').count() === 1 && /Try Two-Way Sync Free for a Month/.test(await page.textContent('#csPane [data-act="csy-trial"]')), "the pane offers Try Two-Way Sync Free for a Month");
       ok(await proOpen(page) === 0, "nothing opens by itself");
       ok(await page.evaluate(() => window.__srv.rpc.filter(x => x === "calsync_trial_start").length) === 0, "and nothing starts until it's tapped");
@@ -234,7 +235,9 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       const page = await open({pro: true});
       await fakeCal(page, {id: "u1"});
       await twoWay(page);
-      ok(!/PRO/.test(await page.textContent('[data-cs-tab="two"]')) && await page.locator('#csPane [data-act="csy-trial"]').count() === 0 && !/Free Trial/.test(await page.textContent("#csPane")), "Pro / the free weeks: no badge, no free month, no trial note");
+      const noTrial = await page.locator('#csPane [data-act="csy-trial"]').count() === 0 && !/Free Trial/.test(await page.textContent("#csPane"));
+      await page.click('#csPane [data-cs-tab="choose"]'); await page.waitForTimeout(200);
+      ok(noTrial && !/PRO/.test(await page.textContent("#csPane .cs-choose")), "Pro / the free weeks: no badge in the chooser, no free month, no trial note");
       ok(await page.evaluate(() => window.__srv.rpc.length) === 0, "and the free month isn't asked about");
       await page.ctx.close();
     }
