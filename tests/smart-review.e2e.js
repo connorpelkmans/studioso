@@ -7,6 +7,18 @@ const assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const F = require("./exam-study-fixture");
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
+// SHOTS=<folder>: the locked look saved at 390x844 and 1280x900, deviceScaleFactor 2
+const SHOTS = process.env.SHOTS || "";
+async function twoShots(page, name, sel){
+  if (!SHOTS) return; require("fs").mkdirSync(SHOTS, {recursive: true});
+  const vp = page.viewportSize();
+  for (const [w, h, t] of [[390, 844, "phone"], [1280, 900, "desktop"]]) {
+    await page.setViewportSize({width: w, height: h}); await page.waitForTimeout(500);
+    if (sel) await page.evaluate(s => { const e = document.querySelector(s); if (e) e.scrollIntoView({block: "center"}); }, sel); await page.waitForTimeout(300);
+    await page.screenshot({path: require("path").join(SHOTS, `${name}-${t}.png`)});
+  }
+  await page.setViewportSize(vp); await page.waitForTimeout(300);
+}
 // some review history on the Mechanics deck (the Midterm's Kinematics and Forces topics link it)
 const seed = () => {
   const s = F.SEED(), d1 = s.decks[0];
@@ -14,7 +26,7 @@ const seed = () => {
   return s;
 };
 const mk = async (browser, w, h, o) => {
-  const r = await F.mk(browser, w, h, Object.assign({seed: seed()}, o || {}));
+  const r = await F.mk(browser, w, h, Object.assign({seed: seed(), dsf: SHOTS ? 2 : 1}, o || {}));
   await r.page.evaluate(() => { const T = window.__sbProStudy; window.__T = T; });
   if (!(o && o.free)) await r.page.evaluate(() => { SBPRO.locked = () => false; SBPRO.isPro = () => true; });
   await F.putPicture(r.page);
@@ -82,6 +94,7 @@ const mk = async (browser, w, h, o) => {
       const f = await page.evaluate(() => ({peek: !!document.querySelector(".dk-prog .pro-peek .pro-peek-in[inert] .dk-fc"), cta: (document.querySelector(".dk-prog .pro-peek-cta") || {}).innerText || "", pk: !!document.querySelector(".dk-prog .dk-pk"), weak: document.querySelectorAll(".dk-prog .dk-wc").length}));
       // (E1: the shared locked look; the deck's exam can be the term's free one, so its button is Try Free on This Exam)
       ok(f.peek && /Try Free on This Exam/.test(f.cta) && f.pk && f.weak > 0, "free: the panel shows, with the forecast line as a blurred peek: " + JSON.stringify(f));
+      await twoShots(page, "locked-smart-review-forecast-free", ".dk-prog .pro-peek");
       const prev = await page.evaluate(() => { const d = window.__T.state().decks.d1; return SBPRO.cardPreview(d, d.cards[0], "good"); });
       ok(prev === "", "free: decks review on the Classic steps");
       await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-add"; b.dataset.id = "d1"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });

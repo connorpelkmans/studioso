@@ -14,6 +14,18 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(f).pipe(res);
 });
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
+// SHOTS=<folder>: the locked look saved at 390x844 and 1280x900, deviceScaleFactor 2
+const SHOTS = process.env.SHOTS || "";
+async function twoShots(page, name, sel){
+  if (!SHOTS) return; require("fs").mkdirSync(SHOTS, {recursive: true});
+  const vp = page.viewportSize();
+  for (const [w, h, t] of [[390, 844, "phone"], [1280, 900, "desktop"]]) {
+    await page.setViewportSize({width: w, height: h}); await page.waitForTimeout(500);
+    if (sel) await page.evaluate(s => { const e = document.querySelector(s); if (e) e.scrollIntoView({block: "center"}); }, sel); await page.waitForTimeout(300);
+    await page.screenshot({path: require("path").join(SHOTS, `${name}-${t}.png`)});
+  }
+  await page.setViewportSize(vp); await page.waitForTimeout(300);
+}
 const pad = x => String(x).padStart(2, "0");
 const day = off => { const d = new Date(); d.setDate(d.getDate() + off); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const RUBRIC = "Argumentative Essay Rubric (100 points)\n- Clear, arguable thesis in the introduction (20 points)\n- Uses at least 4 scholarly sources, cited in MLA (20 points)\n- Addresses a counterargument (20 points)\n- Organization and transitions between paragraphs (20 points)\n- Grammar, spelling and mechanics (20 points)\nSubmit as a PDF on Canvas.";
@@ -49,7 +61,7 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
   const browser = await chromium.launch({executablePath});
   const mkCtx = async (o, viewport) => {
-    const ctx = await browser.newContext({viewport: viewport || {width: 1280, height: 900}, serviceWorkers: "block"});
+    const ctx = await browser.newContext({viewport: viewport || {width: 1280, height: 900}, serviceWorkers: "block", deviceScaleFactor: SHOTS ? 2 : 1});
     Object.assign(ctx, {bodies: [], mode: "ok"});
     await ctx.route(/generativelanguage\.googleapis\.com/, route => {
       const t = textOf(route.request().postData() || ""); ctx.bodies.push(t);
@@ -180,6 +192,7 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   // (E1: spent, it shows the shared locked look over this rubric's own criteria, in place of the Pro sheet)
   await fp.click("[data-rb-go]"); await fp.waitForSelector('#dlg[open] .sb-locked[data-locked="rubric"]'); await fp.waitForTimeout(300);
   ok(/used this month.s free Rubric Check/.test(await fp.textContent('#dlg[open] .sb-locked[data-locked="rubric"] .pro-peek-cta')) && await fp.locator('#dlg[open] .sb-locked[data-locked="rubric"] .pro-peek-in[inert] .rbx-lk li').count() >= 1 && fctx.bodies.filter(x => /review a student's draft/.test(x)).length === sentBefore, "a second check that month shows the locked look and sends nothing");
+  await twoShots(fp, "locked-rubric-check-free", '#dlg[open] .sb-locked[data-locked="rubric"]');
   await fp.keyboard.press("Escape"); await fp.waitForTimeout(200);
   await act(fp, "ws-open", "t2"); await fp.waitForSelector("#askDlg[open]");
   ok(/one paper a term/.test(await fp.textContent("#askDlg")), "Writing Studio offers its one free paper a term");

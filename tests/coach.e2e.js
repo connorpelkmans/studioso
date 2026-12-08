@@ -14,12 +14,24 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(f).pipe(res);
 });
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
+// SHOTS=<folder>: the locked look saved at 390x844 and 1280x900, deviceScaleFactor 2
+const SHOTS = process.env.SHOTS || "";
+async function twoShots(page, name, sel){
+  if (!SHOTS) return; require("fs").mkdirSync(SHOTS, {recursive: true});
+  const vp = page.viewportSize();
+  for (const [w, h, t] of [[390, 844, "phone"], [1280, 900, "desktop"]]) {
+    await page.setViewportSize({width: w, height: h}); await page.waitForTimeout(500);
+    if (sel) await page.evaluate(s => { const e = document.querySelector(s); if (e) e.scrollIntoView({block: "center"}); }, sel); await page.waitForTimeout(300);
+    await page.screenshot({path: require("path").join(SHOTS, `${name}-${t}.png`)});
+  }
+  await page.setViewportSize(vp); await page.waitForTimeout(300);
+}
 (async () => {
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
   const browser = await chromium.launch({executablePath});
   const open = async (free, w = 1280, h = 900, ready, mod) => {
     const seed = SEED(); if (mod) mod(seed);
-    const ctx = await browser.newContext({viewport: {width: w, height: h}, timezoneId: TZ, locale: "en-US"});
+    const ctx = await browser.newContext({viewport: {width: w, height: h}, timezoneId: TZ, locale: "en-US", deviceScaleFactor: SHOTS ? 2 : 1});
     await ctx.addInitScript(([seed, free, t, ready]) => {
       try {
         if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
@@ -112,6 +124,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await act(page, "wkr-open"); await page.waitForTimeout(500);
       ok(await page.locator('#wkrCoach .cch-list [data-act="coach-apply"]').count() === 1, "free: the first move in full, with Apply");
       ok(await page.locator("#wkrCoach .pro-peek .pro-peek-in[inert]").count() === 1 && /2 more moves/.test(await txt(page, "#wkrCoach .pro-peek-cta")), "free: the other moves as a blurred peek of the student's own");
+      await twoShots(page, "locked-coach-free", "#wkrCoach .pro-peek");
       ok(await page.locator(".cch-pro").count() === 0, "free: no Pro This Week line");
       const ov = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       ok(ov <= 0, "phone: no sideways scroll");
