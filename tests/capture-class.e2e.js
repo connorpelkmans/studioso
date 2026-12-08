@@ -106,7 +106,7 @@ const addSlides = async (page, text) => {
       // the free plan, desktop: the free captured class runs the whole chain, and the Add Photos sheet is for this class
       const {ctx, page} = await mk(browser, 1280, 900, {ai: true, free: true});
       await page.waitForSelector(".pmo-card");
-      ok(/1 free/.test(await page.textContent(".pmo-card")) && await page.locator('.pmo-card [data-act="lec-photos"]').count() === 1, "free: the class card shows, with how much is free, and Add Photos");
+      ok(/2 free this month/.test(await page.textContent(".pmo-card")) && await page.locator('.pmo-card [data-act="lec-photos"]').count() === 1, "free: the class card shows, with how much is free, and Add Photos");
       await page.click('.pmo-card [data-act="lec-photos"]'); await page.waitForSelector("#dlg");
       ok(/Add Photos of This Class/.test(await page.textContent("#dlg")), "Add Photos opens the photo reader for this class");
       await page.evaluate(() => document.querySelector("#dlg").close()); await page.waitForTimeout(200);
@@ -115,7 +115,7 @@ const addSlides = async (page, text) => {
       await page.waitForFunction(() => Object.values(window.__sbProStudy.state().files).some(f => f.folderId === "lectures" && f.lec && f.lec.note), null, {timeout: 15000});
       const L = (await lectures(page))[0];
       ok(L.lec.taste === true && L.lec.note, "free: the free captured class is marked as such, and its chain runs too");
-      ok(await page.evaluate(() => StudyboardPlan.runsLeft("lecture")) === 0, "and it used the free captured class");
+      ok(await page.evaluate(() => StudyboardPlan.runsLeft("lecture")) === 1, "and it used one of the 2 free captured classes this month");
       ok(!page.errs.length, "no console errors (free): " + page.errs.join(" | "));
       await ctx.close();
     }

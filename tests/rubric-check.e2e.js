@@ -71,6 +71,7 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
     });
     await ctx.route(/\/v1\/ai$/, route => route.fulfill({status: 500, body: "{}"}));
     await ctx.addInitScript(([seed, o]) => {
+      if (o.key) { window.__SB_TEST = true; window.__SB_ADULT = true; window.__SB_OWN_KEYS = true; }   // the own Gemini key belongs to an allowed adult account
       try {
         if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done"); }
         if (o.key) { localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); }
