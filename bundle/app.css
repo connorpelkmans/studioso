@@ -10292,6 +10292,10 @@ form.sheet .fs-url > .btn{flex:none;min-height:44px;gap:6px;display:inline-flex;
 /* a fieldset legend with a note ("Counts Toward  exams that this card helps…"): the note reads as quiet text, like field labels do,
    instead of running on in bold as part of the name */
 legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0;text-transform:none;margin-left:4px}
+/* drop boxes ("Choose your syllabus as a PDF or Word file."): the lead line splits evenly, no word left alone */
+.drop > p > strong{display:block;text-wrap:balance;margin-bottom:4px}
+.drop > p .mini{display:block;text-wrap:pretty}
+.drop > p > br{display:none}
 /* ===== module: 103-phone-design.css ===== */
 /* Done bar and the compact time prompt */
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
