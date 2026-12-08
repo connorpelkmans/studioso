@@ -550,9 +550,9 @@ var SBPRO = null;
     rubric: "Feedback on your draft against the rubric before you submit.",
     insights: "Where your time goes, how each course is trending, and what's worth a closer look.",
     focus: "Save focus routines, see your focus history, and block distracting sites on desktop.",
-    cards: "Deck stats, and picture flashcards made from your own files.",
+    cards: "Every deck reviews each card just before you'd forget it, comes due before your exam, and shows how much you're on track to remember on the day. Picture cards from your slides.",
     print: "Print or save as PDF a week agenda, term calendar, progress report or exam prep plan, from where each one lives.",
-    listen: "Hear your flashcards read aloud, made for a commute.",
+    listen: "Your due cards, or a class recap, read aloud for a walk or a commute. Mark the ones you weren't sure of and study them after.",
     versions: "Bring back an earlier note or deck from the last 30 days.",
     teachback: "Explain a topic in your own words and AI checks it against your notes.",
     smartremind: "Tight on Time: Today's Plan and a nudge say so when a task needs more time than you have free, with Plan Time.",
@@ -1140,8 +1140,10 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
     return {W, R, interval, seed, next, days, spread, boxFor};
   })();
   /*FSRS-END*/
-  // Smart scheduling (FSRS) is part of Smart Flashcards, a Pro feature: without Pro every deck reviews on the Classic steps
-  const smart = d => !!d && d.sched !== "classic" && !P.locked();
+  // Smart Review: with Pro every deck reviews on Smart scheduling (FSRS), unless Settings, Study Plan, Flashcards, Review Timing says
+  // Classic. Without Pro every deck reviews on the Classic steps. (A deck's own old Classic/Smart switch, d.sched, no longer counts.)
+  const timing = () => state.settings && state.settings.reviewTiming === "classic" ? "classic" : "smart";
+  const smart = d => !!d && !P.locked() && timing() === "smart";
   const target = d => [0.85, 0.9, 0.95].includes(Number(d && d.retention)) ? Number(d.retention) : 0.9;
   // Days since the card's last review; with no date (older cards), estimated from its due date less its box's interval
   const elapsedOf = c => {
@@ -1173,13 +1175,9 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
     const mx = Math.max(1, ...ahead.map(x => x.n)), rv = d.rv || {}, weeks = 12;
     const start = addDays(today, -(weeks * 7 - 1) - ((parse(today).getDay() + 6) % 7) + 6 - 6);
     const cells = Array.from({length: weeks * 7}, (_, i) => { const day = addDays(start, i), v = Number(rv[day]) || 0; return {day, v}; }), cm = Math.max(1, ...cells.map(x => x.v));
-    const lk = P.locked(), sm = smart(d);
-    const schedCard = `<section class="pro-card"><h3>Review Scheduling</h3>
-        <div class="segb" role="group" aria-label="Review scheduling"><button type="button" data-act="pro-dk-sched" data-id="classic" aria-pressed="${!sm}">Classic</button><button type="button" data-act="pro-dk-sched" data-id="smart" aria-pressed="${sm}">Smart${lk && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button></div>
-        ${sm ? `<p class="pro-say">Smart learns how quickly you forget each card and spaces its reviews to match, so easy cards come back less often and hard ones sooner.</p>
-          <label class="f"><span class="lh">How Much to Remember</span><select data-dk-ret>${[[0.9, "90% (balanced)"], [0.95, "95% (more reviews)"], [0.85, "85% (fewer reviews)"]].map(([v, l]) => `<option value="${v}"${target(d) === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
-          : `<p class="pro-say mini">Classic brings a card back after 1, 3, 7, 14 and 30 days as you get it right.${lk ? " Smart scheduling, which learns how quickly you forget each card, comes with Studyboard Pro." : ""}</p>`}</section>`;
-    const statsCard = `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? Math.round(sumRight / Math.max(1, sumSeen) * 100) + "%" : "—"}</b><span class="mini">remembered</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
+    const lk = P.locked(), sm = smart(d), known = deckStats(d).known;
+    const schedCard = `<p class="mini dk-timing">${sm ? "Smart Review spaces each card's reviews to how quickly you forget it." : "Reviews come back after 1, 3, 7, 14 and 30 days as you get them right."} <button type="button" class="link-btn" data-act="pro-dk-timing">Review Timing</button></p>`;
+    const statsCard = `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? known + "%" : "—"}</b><span class="mini">known</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
         <h3>Reviews Coming Up</h3>
         <div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map(x => `${fmtShort(x.day)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack"><i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}).slice(0, 2) : "Today")}</span></span>`).join("")}</div>
         <h3>Last 12 Weeks</h3>
@@ -1197,9 +1195,66 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
     if (!(dlg.open && dlg.querySelector(".pro-dk-body"))) openSheet(`<div class="sheet pro-sheet">${head(d.name)}<div class="sheet-body pro-dk-body"></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
     const b = dlg.querySelector(".pro-dk-body"); if (!b) return;
     b.innerHTML = statsBody(d);
-    const sel = b.querySelector("[data-dk-ret]");
-    if (sel) sel.addEventListener("change", () => { const nd = clone(state.decks[id]); nd.retention = Number(sel.value); nd.updated = Date.now(); saveDeck(nd, null); toast("Saved"); });
   }
+  /* The progress panel on the deck page (01-flashcards.js viewDeck), the deck's main view; More Stats opens the charts above.
+     With an exam still to come whose Prep Plan topics link the deck: how much of it you're on track to remember on the day, from the
+     scheduler's own memory model (FSRS: each studied card's stability, read from its last review, or from its next one when that falls
+     before the exam, as keeping up would; a card reviewed again only remembers better, so this errs low). When that can't be worked
+     out (Classic timing, nothing studied yet): % known and the cards due before the exam. Then Study N Due, the next 7 days, and the
+     deck's Weak Spots. Free: the exam line is a blurred peek of the same figures. */
+  function rememberOn(d, day, force){
+    if (!force && !smart(d)) return null;
+    const today = todayISO(), seen = d.cards.filter(c => !c.draft && c.seen > 0);
+    if (!seen.length || !day || day <= today) return null;
+    let sum = 0;
+    seen.forEach(c => {
+      const fs = c.fs && Number(c.fs.s) > 0 ? c.fs : FSRS.seed(c), due = typeof cardDueOn === "function" ? cardDueOn(c) : c.due;
+      const from = due && due < day ? (due < today ? today : due) : (c.last && isDate(c.last) ? c.last : today);
+      sum += FSRS.R(Math.max(0, dayDiff(from, day)), Math.max(0.1, Number(fs.s) || 0.1));
+    });
+    return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft).length};
+  }
+  const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  function deckPanel(d){
+    const live = d.cards.filter(c => !c.draft); if (!live.length) return "";
+    const st = deckStats(d), today = todayISO(), ex = typeof fcTopicExam === "function" ? fcTopicExam(d.id) : null, lk = P.locked();
+    let line = "";
+    if (ex) {
+      const r = rememberOn(d, ex.due, lk), when = `${ex.title}, ${fmtShort(ex.due)}`;
+      const before = live.filter(c => c.seen > 0 && (() => { const x = typeof cardDueOn === "function" ? cardDueOn(c) : c.due; return !x || x < ex.due; })()).length;
+      const body = r ? `<b>${esc(when)}:</b> on track to remember ${r.pct}%${r.n < r.all ? ` of the ${pl(r.n, "card")} you've studied` : ""}`
+        : `<b>${esc(when)}:</b> ${st.known}% known now, ${pl(before, "card")} due before then`;
+      line = lk ? P.peek(`<p class="dk-fc">${body}</p>`, {cls: "dk-peek", say: `How much of this deck you're on track to remember on the day of your ${ex.title}.`, why: `Smart Review is part of Studyboard Pro: it spaces each card's reviews to how quickly you forget it, and shows how much of the deck you're on track to remember for your ${ex.title}.`, btn: "See My Forecast"})
+        : `<p class="dk-fc">${body}</p>`;
+    }
+    const ahead = Array.from({length: 7}, (_, i) => { const day = addDays(today, i); return {day, n: live.filter(c => c.seen > 0 && (() => { const x = typeof cardDueOn === "function" ? cardDueOn(c) : c.due; return i === 0 ? (!x || x <= day) : x === day; })()).length}; });
+    const mx = Math.max(1, ...ahead.map(x => x.n)), wk = typeof weakSpots === "function" ? weakSpots([d.id]).cards.slice(0, 5) : [];
+    const dayLbl = (x, i) => i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}) : "Today";
+    const lis = window.SBLISTEN && SBLISTEN.can() && (st.due || st.fresh) ? `<button type="button" class="btn" data-act="ls-open" data-id="${esc(d.id)}">${SBLISTEN.icon}Listen${lk ? " " + PRO_BADGE : ""}</button>` : "";
+    return `<section class="dk-prog" aria-label="Progress">
+      <div class="dk-pm">${line}
+        <p class="dk-pk"><b>${st.known}%</b> known<span class="mini"> · ${st.due ? pl(st.due, "card") + " due today" : "nothing due today"}${st.fresh ? ` · ${st.fresh} new` : ""}</span></p>
+        ${st.due ? `<div class="dk-go"><button type="button" class="btn primary" data-act="fc-study" data-id="${esc(d.id)}">Study ${st.due} Due</button>${lis}</div>` : lis ? `<div class="dk-go">${lis}</div>` : ""}
+        <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em>${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
+      </div>
+      <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(x.c.front)}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">Study These ${wk.length}</button>`
+        : `<p class="mini">${live.some(c => c.seen > 0) ? "Nothing you keep missing. Cards you get wrong often show up here." : "Study the deck, and cards you keep missing show up here."}</p>`}
+        <button type="button" class="link-btn dk-more" data-act="pro-dk-stats" data-id="${esc(d.id)}">More Stats</button></div>
+    </section>`;
+  }
+  // a picture card's picture, small, in the deck's card grid
+  const cardThumb = c => { const u = c && c.img && c.img.k ? urlOf(c.img.k) : ""; return u && u !== "x" ? `<img class="fc-thumb" src="${esc(u)}" alt="" loading="lazy" draggable="false">` : `<span class="fc-thumb fc-thumb-ph" aria-hidden="true"></span>`; };
+  // Settings, Study Plan, Flashcards: Review Timing (Smart for Pro; Classic on the free plan)
+  hook("menu", () => {
+    const lk = P.locked(), sm = !lk && timing() === "smart";
+    return `<div class="cap-row sb-wide" data-group="study" data-us-key="fc-timing"><span style="flex:1;font-weight:600;min-width:12rem">Review Timing${lk ? " " + PRO_BADGE : ""}<span class="sub">${sm ? "Smart: each card comes back when you're about to forget it, and before your exam." : "Classic: cards come back after 1, 3, 7, 14 and 30 days as you get them right."}</span></span><select data-act="fc-timing" aria-label="Review timing"><option value="smart"${sm ? " selected" : ""}>Smart</option><option value="classic"${sm ? "" : " selected"}>Classic</option></select></div>`;
+  });
+  document.addEventListener("change", e => {
+    const el = e.target; if (!el || el.dataset.act !== "fc-timing") return;
+    if (el.value === "smart" && P.locked()) { el.value = "classic"; proWhy("Smart Review is part of Studyboard Pro: each card comes back when you're about to forget it, and before your exam."); return; }
+    state.settings = Object.assign({}, state.settings, {reviewTiming: el.value === "classic" ? "classic" : ""}); saveSettings();
+    toast(el.value === "classic" ? "Cards come back on the Classic steps" : "Smart Review is on for every deck"); scheduleRender();
+  });
 
   /* Images */
   const URLS = new Map();
@@ -1815,7 +1870,7 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
     const s = key ? sets.find(x => x.key === key) : sets.length === 1 ? sets[0] : null;
     if (!s) { openSheet(`<div class="sheet pro-sheet">${head("Diagram Practice")}<div class="sheet-body"><p style="margin:0">Pick a picture to practice.</p>${setRows(d, sets, false)}</div></div>`); return; }
     const items = s.cards.map((c, n) => ({id: c.id, idx: maskIdx(c), label: c.back, n: n + 1}));
-    DP = {deckId, key: s.key, items, order: shuffle(items.map(x => x.id)), pick: null, done: {}, miss: {}, bad: "", t0: Date.now(), t1: 0, count: !!(DP && DP.count && DP.deckId === deckId), counted: false, msg: "", z: {s: 1, x: 0, y: 0}};
+    DP = {deckId, key: s.key, items, order: shuffle(items.map(x => x.id)), pick: null, done: {}, miss: {}, bad: "", t0: Date.now(), t1: 0, count: DP && DP.deckId === deckId ? !!DP.count : true, counted: false, msg: "", z: {s: 1, x: 0, y: 0}};
     openSheet(`<div class="sheet pro-sheet dp-sheet">${head("Diagram Practice")}<div class="sheet-body dp-body"></div><div class="sheet-foot"><label class="dp-count"><input type="checkbox" data-dp-count${DP.count ? " checked" : ""}> <span>Count as a Review</span></label><span class="spacer"></span><button type="button" class="btn" data-act="pro-dp-again">Start Over</button></div></div>`);
     const cb = dlg.querySelector("[data-dp-count]");
     if (cb) cb.addEventListener("change", () => { if (!DP) return; DP.count = cb.checked; if (DP.count && DP.t1) countPractice(); });
@@ -1974,19 +2029,17 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
   /* Deck page */
   function deckBtns(d){
     const drafts = d.cards.filter(c => c.draft && c.img).length;
-    if (P.locked()) return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">${d.cards.some(c => c.seen > 0 && !c.draft) ? `Stats and Scheduling ${PRO_BADGE}` : "Scheduling"}</button>`;
-    return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">Stats</button><button class="btn" data-act="pro-cf-open" data-id="${esc(d.id)}">Picture Cards</button>${practiceSets(d).length ? `<button class="btn" data-act="pro-dp-open" data-id="${esc(d.id)}">Practice Diagram</button>` : ""}${drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : ""}`;
+    if (P.locked()) return "";
+    return `${practiceSets(d).length ? `<button class="btn" data-act="pro-dp-open" data-id="${esc(d.id)}">Practice Diagram</button>` : ""}${drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : ""}`;
   }
   hook("act", (act, el, id) => {
     switch (act) {
       case "pro-dk-stats": if (dlg.open && !dlg.querySelector(".pro-dk-body")) dlg.close(); openStats(id); return true;
-      case "pro-dk-sched": {
-        if (!DK || !state.decks[DK]) return true;
-        if (id === "smart" && P.locked()) { proWhy("Smart scheduling, which learns how quickly you forget each card and spaces its reviews to match, is part of Studyboard Pro."); return true; }
-        const nd = clone(state.decks[DK]); nd.sched = id === "smart" ? "smart" : "classic"; nd.updated = Date.now(); saveDeck(nd, null);
-        toast(id === "smart" ? "Smart scheduling is on for this deck" : "Classic scheduling"); openStats(DK); return true;
-      }
-      case "pro-cf-open": if (dlg.open) dlg.close(); filesSheet(id); return true;
+      // Review Timing is one setting for every deck (Settings, Study Plan)
+      case "pro-dk-timing": { if (dlg.open) dlg.close(); try { localStorage.setItem("studyboard:setCat", "study"); } catch (e) {} if (typeof menuSheet === "function") menuSheet(); try { if (window.SBUI && SBUI.reveal) SBUI.reveal('[data-us-key="fc-timing"]'); } catch (e) {} return true; }
+      case "pro-dk-weak": { const w = typeof weakSpots === "function" ? weakSpots([id]).cards.slice(0, 5) : []; if (w.length) startStudy([id], w.map(x => x.c.id)); return true; }
+      // From Slides or a Photo (beside Add Card): picture cards, Pro; the free plan sees what it does
+      case "pro-cf-open": if (dlg.open) dlg.close(); if (P.locked()) { proWhy("Picture cards are part of Studyboard Pro: cards made from your slides, diagrams and photos, with the labels covered."); return true; } filesSheet(id); return true;
       case "pro-cf-scan": scanPicked(); return true;
       case "pro-ic-drafts": { const d = state.decks[id]; if (!d) return true; const q = draftQueue(d); if (dlg.open) dlg.close(); openEditor(id, q); return true; }
       case "pro-oc-keep": if (OC) keepCurrent(); return true;
@@ -2017,12 +2070,37 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
     return false;
   });
   dlg.addEventListener("close", () => { if (dlg.open) return; OC = null; CF = null; DK = null; DP = null; });
-  P.addFeature({id: "cards", name: "Smart Flashcards", where: "In each deck: Smart scheduling that learns how quickly you forget each card, stats, and picture cards from your files", icon: '<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>'});
-  Object.assign(P, {FSRS, cardRated, cardPreview, cardFace: face, deckBtns, openStats, openImageCards: filesSheet, openImageEditor: openEditor, scanImage, scanPdf, cardsFor, studyCard, openDiagramPractice: practiceOpen, imageSets: setsOf, storeImage, imageBlob: blobOf});
+  P.addFeature({id: "cards", name: "Smart Review", where: "On every deck: reviews spaced to how quickly you forget each card and timed for your exam, how much you're on track to remember, and picture cards from your slides", icon: '<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>'});
+  Object.assign(P, {FSRS, cardRated, cardPreview, cardFace: face, cardThumb, deckBtns, deckPanel, rememberOn, openStats, openImageCards: filesSheet, openImageEditor: openEditor, scanImage, scanPdf, cardsFor, studyCard, openDiagramPractice: practiceOpen, imageSets: setsOf, storeImage, imageBlob: blobOf});
 
   const css = document.createElement("style");
   css.textContent = `
 .dk-ahead{height:96px}
+.dk-prog{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px 22px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:12px 0}
+.dk-pm,.dk-ws{display:grid;gap:10px;align-content:start;min-width:0}
+.dk-prog h4{margin:0;font:700 .78rem var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.dk-fc{margin:0;font-size:1rem;line-height:1.4}
+.dk-pk{margin:0;font-size:.95rem}.dk-pk b{font:800 1.35rem var(--display)}
+.dk-go{display:flex;flex-wrap:wrap;gap:8px}
+.dk-go .btn{display:inline-flex;align-items:center;gap:6px}
+.dk-wk{display:grid;gap:6px}
+.dk-prog .dk-ahead{height:84px;margin-top:14px}
+.dk-prog .fh-stack{position:relative}
+.dk-prog .fh-stack em{position:absolute;left:0;right:0;top:-1.2em;font:600 .7rem var(--display);font-style:normal;text-align:center;color:var(--muted)}
+.dk-wl{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.dk-wc{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 0;color:inherit;font:inherit;cursor:pointer}
+.dk-wc span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dk-wc .mini{flex:none;color:var(--muted)}
+.dk-ws>.btn{justify-self:start}
+.dk-ws>p{margin:0}
+.dk-more{justify-self:start}
+.dk-peek .pro-peek-in{padding:2px 0}
+.dk-timing{margin:4px 0 0}
+.fc-pic-add{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 0}
+.fc-cell.fc-pic{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center}
+.fc-cell.fc-pic .fc-thumb{grid-row:span 2}
+.fc-thumb{width:56px;height:42px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:var(--soft);display:block}
+@media (max-width:700px){.dk-prog{grid-template-columns:1fr;padding:12px 14px}}
 .dk-heat{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
 .dk-heat span{aspect-ratio:1;border-radius:3px;background:color-mix(in srgb,var(--leaf) var(--a),var(--soft))}
 .ci-face{display:grid;gap:8px;justify-items:center;width:100%}
