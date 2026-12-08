@@ -19,7 +19,7 @@ const as_user = (uid, email, q) => sql(`begin; set local role authenticated; set
   try {
     for (let i = 0; i < 100; i++) { try { sql("select 1"); break; } catch (e) { await new Promise(r => setTimeout(r, 100)); } }
     sql(`create role anon; create role authenticated; create role service_role;
-      create schema auth; create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, created_at timestamptz default now());
+      create schema auth; create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, is_anonymous boolean default false, created_at timestamptz default now());
       create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
       grant usage on schema auth to authenticated, anon; grant execute on function auth.uid() to authenticated, anon;
       create table public.studyboard_config (key text primary key, value jsonb, updated_at timestamptz default now());
@@ -42,9 +42,17 @@ const as_user = (uid, email, q) => sql(`begin; set local role authenticated; set
     ok(key(C) === "", "an unconfirmed email gets no key");
     sql(`update auth.users set email_confirmed_at = now() where id = '${C}'`);
     ok(/^e:/.test(as_user(C, "", "select public.studyboard_starter_claim(true)").trim()) && sql("select count(*) from public.studyboard_starter_firsts where user_id = '" + C + "'").trim() === "0", "a peek records nothing");
-    sql(`create function public.studyboard_owner_key(u uuid) returns text language sql as $$ select 'owner' || replace(u::text, '-', '') $$`);
-    ok(key(C) === "o:owner" + C.replace(/-/g, ""), "an owner key, when the database has one, comes first");
-    sql(`drop function public.studyboard_owner_key(uuid)`);
+    sql(`update auth.users set is_anonymous = true where id = '${C}'`);
+    ok(key(C) === "", "an anonymous account gets no key");
+    sql(`update auth.users set is_anonymous = false where id = '${C}'`);
+    // supabase-free-runs-hardening.sql's stable owner, when it's applied, comes first (service role only, read inside the claim)
+    sql(`create function public.studyboard_run_owner(u uuid) returns text language sql as $$ select case when u = '${C}'::uuid then repeat('ab', 32) else 'u:' || u::text end $$;
+      revoke all on function public.studyboard_run_owner(uuid) from public, anon, authenticated;`);
+    ok(key(C) === "e:" + "ab".repeat(32), "the account's stable owner (studyboard_run_owner), when installed, is the key");
+    ok(key(B) === kA, "an owner that isn't an email hash falls back to the first email");
+    sql(`update auth.users set email_confirmed_at = null where id = '${C}'`);
+    ok(key(C) === "", "an unconfirmed email still gets no key with the owner function installed");
+    sql(`update auth.users set email_confirmed_at = now() where id = '${C}'; drop function public.studyboard_run_owner(uuid)`);
     let denied = false; try { as_user(B, "", "select count(*) from public.studyboard_starter_uses"); } catch (e) { denied = /permission denied/.test(String(e.stderr)); }
     ok(denied, "students can't read the claimed list");
     // the Worker's adds (service role) add up

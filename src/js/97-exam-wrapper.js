@@ -91,6 +91,8 @@ function open(id, back){
     const cur = state.tasks[id]; if (!cur) return;
     const n = clone(cur);
     n.wrap = {at: Date.now(), methods: fd.getAll("m").map(String).filter(k => METHODS.some(x => x[0] === k)), start: String(fd.get("st") || ""), next: String(fd.get("next") || "").trim().slice(0, 200), felt: s.felt, measured: s.measured, mark};
+    // the Exam Day Forecast it had when it happened, kept with the reflection so the next exam can say "Last time: forecast 81%, you got 84%"
+    if (cur.readySnap && isNum(cur.readySnap.forecast)) n.wrap.forecast = Math.round(Number(cur.readySnap.forecast));
     saveAsk();
     dlg.close();
     applyChanges([{kind: "task", id, after: n}], "Reflection saved. You'll see it before your next exam.");
@@ -257,11 +259,19 @@ function pending(){
   return Object.values(state.tasks || {}).filter(t => isExam(t) && !t.wrap && !skip[t.id] && markOf(t) != null && (t.due || "") >= from && (t.status === "done" || (t.due || "") <= todayISO()))
     .sort((a, b) => (b.due || "").localeCompare(a.due || ""));
 }
+// Heads Up asks once a mark is in, for 3 days from the first day it asked (studyboard:wrapSeen, exam id -> that day); after that
+// the question stays in the exam's details, not on Today's Plan, so old "How did it go?" rows don't pile up.
+const SEEN_LS = "studyboard:wrapSeen", ASK_DAYS = 3;
+function fresh(t){
+  const seen = lsGet(SEEN_LS, {}), today = todayISO();
+  if (!seen[t.id]) { seen[t.id] = today; Object.keys(seen).forEach(k => { if (seen[k] < addDays(today, -60)) delete seen[k]; }); lsSet(SEEN_LS, seen); }
+  return seen[t.id] > addDays(today, -ASK_DAYS);
+}
 const skip = id => { const k = lsGet(SKIP_LS, {}); k[id] = Date.now(); lsSet(SKIP_LS, k); };
 hook("act", (act, el, id) => {
   if (act === "ewr-open") { if (dlg.open) dlg.close(); setTimeout(() => open(id), 30); return true; }
   if (act === "xr-decks") { if (dlg.open) dlg.close(); setTimeout(() => decksSheet(id), 30); return true; }
   if (act === "ewr-skip") { skip(id); scheduleRender(); toast("Skipped. You can still reflect from the exam's details."); return true; }
 });
-window.SBWRAP = {open, should, viewHtml, lastWrap, patternsOf, readOf, tipOf, pending, markOf, METHODS};
+window.SBWRAP = {open, should, viewHtml, lastWrap, patternsOf, readOf, tipOf, pending, fresh, markOf, METHODS};
 })();

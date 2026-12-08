@@ -93,16 +93,43 @@
     $("#wbaBody").innerHTML = `<label class="f"><span class="lh">Typed Notes</span><textarea id="wbaText" rows="14" maxlength="8000">${esc(title + "\n\n" + notes)}</textarea></label>
       <label class="f">Course<select id="wbaCourse2">${courseSelectHtml(cid)}</select></label>
       <p class="mini" style="margin:0">Check what the AI read, and fix anything that's off before saving.</p>`;
-    $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="wbaSave">${cards ? "Save Note and Make Cards" : "Save Note"}</button>`;
-
-    $("#wbaSave").addEventListener("click", () => {
+    // with a course whose next exam has a topic this board is about: Save to <Topic> (the note is linked to that topic in the
+    // exam's prep, so a study session on it opens the note and readiness counts it), with plain Save Note beside it
+    const foot = () => {
+      const T = topicOf($("#wbaCourse2").value, $("#wbaText").value);
+      $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span>${T ? `<button type="button" class="btn" id="wbaSave">Save Note</button><button type="button" class="btn primary" id="wbaTopic" title="Saved as a note and linked to ${esc(T.name)} in your ${esc(T.exam.title)} prep">Save to ${esc(T.name)}${cards ? " and Make Cards" : ""}</button>` : `<button type="button" class="btn primary" id="wbaSave">${cards ? "Save Note and Make Cards" : "Save Note"}</button>`}`;
+      $("#wbaSave").addEventListener("click", () => save(null));
+      const tb = $("#wbaTopic"); if (tb) tb.addEventListener("click", () => save(T));
+    };
+    const save = T => {
       const text = $("#wbaText").value.trim(); if (!text) return;
       const c2 = $("#wbaCourse2").value;
       dlg.close();
       const note = addNoteText(text, c2, "blue", {fromWb: id});
+      if (T) linkNote(T, note, text);
       if (cards && window.SBLC && SBLC.makeCards) { W.setView("board"); render(); SBLC.makeCards(note.id); return; }
-      toast("Typed notes saved to Notes", null, {label: "Open", fn: () => { W.setView("board"); render(); }});
-    });
+      if (!T) toast("Typed notes saved to Notes", null, {label: "Open", fn: () => { W.setView("board"); render(); }});
+    };
+    foot();
+    $("#wbaCourse2").addEventListener("change", foot);
+    let tt = 0; $("#wbaText").addEventListener("input", () => { clearTimeout(tt); tt = setTimeout(foot, 400); });
+  }
+  // the exam topic a board's notes are about: the course's next exam (SBPREP.examFor) and its best-matching topic (SBPREP.topicFor)
+  function topicOf(cid, text){
+    try {
+      if (!cid || !window.SBPREP || !SBPREP.examFor || !SBPREP.topicFor) return null;
+      const exId = SBPREP.examFor(cid, todayISO()), ex = exId && state.tasks[exId]; if (!ex || !ex.prep || !Array.isArray(ex.prep.topics)) return null;
+      const tid = SBPREP.topicFor(exId, text), tp = tid && ex.prep.topics.find(x => x.id === tid);
+      return tp ? {exam: ex, id: tp.id, name: tp.name} : null;
+    } catch (e) { return null; }
+  }
+  function linkNote(T, note, text){
+    const ex = state.tasks[T.exam.id]; if (!ex || !ex.prep) return;
+    const ne = clone(ex), tp = (ne.prep.topics || []).find(x => x.id === T.id); if (!tp) return;
+    const title = String(text).split("\n")[0].trim().slice(0, 80) || "Whiteboard notes";
+    if (!(tp.links || []).some(l => l.k === "note" && l.id === note.id)) tp.links = (tp.links || []).concat({k: "note", id: note.id, title, deckId: "", cardIds: null, total: 0}).slice(-8);
+    tp.edited = true;
+    applyChanges([{kind: "task", id: ex.id, after: normTask(ne)}], `Saved to ${T.name} in your ${ex.title} prep`);
   }
   hook("act", act => { if (act !== "wb-ai") return false; sheet(); return true; });
 

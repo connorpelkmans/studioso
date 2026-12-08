@@ -55,6 +55,8 @@ const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) process
   ok(/Maya/.test(await p.textContent("#prSpk")), "the current speaker shows: " + (await p.textContent("#prSpk")));
   await p.screenshot({path: OUT + "-nudge.png"});
   for (let k = 0; k < 5; k++) { await p.keyboard.press("ArrowRight"); await p.waitForTimeout(500); }
+  // a test run is seconds long: under a quarter of the real target it wouldn't count, so the target is made small first
+  await p.evaluate(() => { const s = window.SBPRESENT.px.stage(); if (s) s.tgt = 1000; });
   await p.keyboard.press("ArrowRight"); await p.waitForSelector(".pr-qa:not([hidden]) .pr-qa-q", {timeout: 5000}); await p.waitForTimeout(400);
   ok(/\?/.test(await p.textContent(".pr-qa-q")), "after the last slide, Q&A asks a question: " + (await p.textContent(".pr-qa-q")));
   await p.screenshot({path: OUT + "-qa.png"});
@@ -91,9 +93,9 @@ const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) process
   await p.screenshot({path: OUT + "-section.png"});
   await p.keyboard.press("ArrowRight"); await p.waitForTimeout(1500); await p.keyboard.press("ArrowRight");
   await p.waitForSelector(".pr-rrow", {timeout: 15000}); await p.waitForTimeout(300);
-  ok(/slides 2 to 3/.test(await p.textContent(".pr-eyebrow")) && await p.locator(".pr-rrow").count() === 2, "the section run ends after its last slide and shows on its own");
+  ok(/slides 2 to 3/.test(await p.textContent(".pr-eyebrow")) && await p.locator(".pr-rrow").count() === 2, "the section run ends after its last slide and shows on its own: " + (await p.textContent(".pr-eyebrow")));
   await p.click('[data-act="pr-hist"]'); await p.waitForSelector(".pr-hlist li"); await p.waitForTimeout(300);
-  ok(await p.locator(".pr-hlist li").count() === 2 && /Slides 2–3/.test(await p.textContent(".pr-hlist")), "History tells whole talks and sections apart");
+  ok(await p.locator(".pr-hlist li").count() === 2 && /Slides 2–3/.test(await p.textContent(".pr-hlist")), "History tells whole talks and sections apart: " + (await p.textContent(".pr-hlist")).replace(/\s+/g, " "));
   await p.screenshot({path: OUT + "-history.png"});
   // the phone remote: a QR code, and the phone page
   await p.click('#prStage [data-act="pr-practice"]'); await p.waitForSelector("#prStage .pr-play"); await p.waitForTimeout(300);

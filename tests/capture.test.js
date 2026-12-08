@@ -47,6 +47,7 @@ t("one weekday rule: a plain weekday on the same day means next week", () => {
   assert.strictEqual(CAP.parseLine("quiz this fri", {today: "2026-10-23", courses}).due, "2026-10-23");
   assert.strictEqual(CAP.parseLine("essay due next tuesday", {today: "2026-10-23", courses}).due, "2026-10-27");
   assert.match(CAP.WEEKDAY_RULE, /next <weekday>/); assert.ok(CAP.visionSystem().includes(CAP.WEEKDAY_RULE));
+  assert.strictEqual(CAP.parseLine("quiz this coming friday", {today: "2026-10-23", courses}).due, "2026-10-30", "coming friday typed on a Friday is the next one, a week out"); assert.strictEqual(CAP.parseLine("essay coming mon", {today: "2026-10-23", courses}).due, "2026-10-26", "coming monday is the next Monday");
 });
 t("course matching: code, spaced code, nickname, number, name word, ambiguity", () => {
   assert.strictEqual(P("chem201 pset fri").courseId, "c2"); assert.strictEqual(P("chem 201 pset fri").courseId, "c2"); assert.strictEqual(P("math140 hw fri").courseId, "c3");

@@ -60,6 +60,9 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     // The clock stands still until the test moves it, so the state before the run can be read
     await p.clock.install({time: new Date(new Date(NOW).getTime() - 1000)}); await p.clock.pauseAt(new Date(NOW));
     await p.addInitScript(SEED, [o.mode || "", !!o.free, !!o.elsewhere]);
+    // the free overdue line is one of several unasked offers sharing one a day (99-pro-pace.js): mark it as already shown today,
+    // so an exam's own offer doesn't take the day's slot first
+    if (o.free) await p.addInitScript(day => { try { localStorage.setItem("studyboard:pace", JSON.stringify({seen: [{d: day, k: "up:autopilot"}, {d: day, k: "autopilot"}], no: {}})); } catch (e) {} }, NOW.slice(0, 10));
     await p.goto(base); await p.waitForSelector("#view", {state: "attached"});
     await p.clock.runFor(1500); await settle(p, 200);
     p.pre = await tasks(p); p.preRun = ((await settings(p)).autopilot || {}).run || null;
@@ -71,7 +74,7 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
   const tasks = p => p.evaluate(() => JSON.parse(JSON.stringify(window.__sbBreakdown.state().tasks)));
   const settings = p => p.evaluate(() => JSON.parse(JSON.stringify(window.__sbBreakdown.state().settings)));
   const act = (p, a, id) => p.evaluate(([a, id]) => { const b = document.createElement("button"); b.dataset.act = a; if (id) b.dataset.id = id; b.style.display = "none"; document.body.appendChild(b); b.click(); b.remove(); }, [a, id]);
-  const line = async p => { const l = p.locator(".plan .ap-line:not(.ap-offday)"); return await l.count() ? (await l.first().textContent()).replace(/\s+/g, " ").trim() : ""; };
+  const line = async p => { const l = p.locator(".plan .ap-line:not(.ap-offday):not(.ap-ask):not(.ap-pain)"); return await l.count() ? (await l.first().textContent()).replace(/\s+/g, " ").trim() : ""; };
   const overflow = p => p.evaluate(() => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, (() => { const d = document.querySelector("dialog[open] .sheet-body"); return d ? d.scrollWidth - d.clientWidth : 0; })()));
   const same = (a, b, ids) => ids.every(id => JSON.stringify(a[id]) === JSON.stringify(b[id]));
   const behindCard = p => p.evaluate(() => !!document.querySelector('.pp-today-row[data-kind="behind"]'));
@@ -89,13 +92,25 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     ok(T.m3.due === "2026-11-07" && T.m4.due === "2026-11-10", "the on-track milestones stayed");
     ok(T.st.due >= "2026-11-04" && T.st.due !== "2026-11-06", "the overdue Study task got a free day: " + T.st.due);
     ok(T.ex.prep.examDue === "2026-11-10" && T.ex.due === "2026-11-10", "the exam's date is unchanged");
-    const L = await line(p), m = /^Autopilot (?:rescheduled (\d+) things?)?(?: and )?(?:added (\d+) study sessions?)? this morning\. See What Changed · Undo/.exec(L);
-    ok(m && Number(m[1] || 0) + Number(m[2] || 0) === run.n && Number(m[2] || 0) === run.moves.filter(x => !x.from).length && run.n >= 3, "the line at the top of Today's Plan, with the right counts: " + L);
+    const L = await line(p), m = /^Autopilot moved (?:(\d+) sessions?)?(?: and )?(?:(\d+) steps?)?\. Your week still fits\. See What Changed · Undo/.exec(L);
+    ok(m && Number(m[1] || 0) + Number(m[2] || 0) === run.n && Number(m[2] || 0) === run.moves.filter(x => x.k === "step").length && run.n >= 3, "the line at the top of Today's Plan, with the right counts: " + L);
+    // Autopilot only moves: nothing added, only the two missed sessions of the midterm, none pulled earlier without a reason
+    ok(Object.keys(T).length === Object.keys(p.pre).length && run.moves.every(x => x.from), "nothing was added: " + Object.keys(T).length + " tasks");
+    ok(run.moves.filter(x => x.k === "prep").map(x => x.id).sort().join() === "s1,s2" && ["s3", "s4", "s5"].every(id => T[id].due === p.pre[id].due), "only the missed prep sessions moved; the rest kept their days");
+    ok(run.moves.every(x => x.from < "2026-11-04" || x.to >= x.from || /earlier/.test(x.why)), "nothing moved earlier without saying why");
     ok(!(await behindCard(p)), "the Catch Up card it already handled is gone");
     ok(await overflow(p) <= 0, "no horizontal overflow at 390px (Today's Plan)");
 
     // See What Changed lists each move, from → to and why
     await p.click('.ap-line [data-act="ap-open"]'); await p.waitForSelector("dialog[open] .ap-sheet"); await settle(p, 100);
+    // A bigger plan is a question, on Today's Plan and in the sheet, never a change
+    const askL = (await p.locator(".plan .ap-ask").first().textContent() || "").replace(/\s+/g, " ").trim();
+    ok(/^Your BIO101 plan needs \d+ more sessions? to fit everything\. Add \d+ Sessions? ?Not Now$/.test(askL), "the plan that would need more sessions asks: " + askL);
+    ok(await p.locator(".ap-sheet .ap-askcard").count() === 1, "and the sheet asks too");
+    const cards = await p.locator(".ap-sheet .ap-card:not(.ap-askcard)").allTextContents();
+    ok(cards.length === 3 && /Biology Midterm/.test(cards[0]) && /2 missed sessions moved to (today|tomorrow|\w{3})( and (today|tomorrow|\w{3}))?\. Your plan still fits: about \d+m a day until Nov 9\./.test(cards[0].replace(/\s+/g, " ")), "one card per plan, the midterm's says what moved and that it still fits: " + cards[0].replace(/\s+/g, " ").slice(0, 160));
+    ok(await p.locator('.ap-sheet .ap-card[data-g="ex"] .ap-days li').count() >= 1 && /→/.test(await p.locator('.ap-sheet .ap-card[data-g="ex"] .ap-days').textContent()), "with minutes planned before and after on the days it touched");
+    ok(await p.locator('.ap-sheet .ap-card [data-act="ap-undo-g"]').count() === 3 && await p.locator(".ap-sheet details.ap-more").count() === 3, "each card has its own Undo, and its moves under a disclosure");
     const rows = await p.locator(".ap-sheet .ap-list li").allTextContents();
     ok(rows.length === run.n, `${rows.length} rows, one per move`);
     ok(rows.some(r => /Review lecture 7/.test(r) && /Tue, Nov 3 → /.test(r) && /Missed, moved to your next free time/.test(r)), "the Study task's row: " + rows.find(r => /Review lecture 7/.test(r)));
@@ -106,6 +121,11 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     await p.setViewportSize({width: 1280, height: 900}); await settle(p, 200);
     ok(await overflow(p) <= 0, "no horizontal overflow at 1280px (What Changed)");
     await p.setViewportSize({width: 390, height: 844});
+    // Undo for one plan puts just its items back
+    await p.click('.ap-sheet .ap-card[data-g="st"] [data-act="ap-undo-g"], .ap-sheet .ap-card[data-g="own"] [data-act="ap-undo-g"]'); await settle(p, 300);
+    const U1 = await tasks(p);
+    ok(U1.st.due === p.pre.st.due && U1.s1.due !== p.pre.s1.due && U1.m2.due !== p.pre.m2.due, "Undo on one card puts back only that plan's moves");
+    ok(/Undone/.test(await p.locator("#toastMsg").textContent()) && await p.locator(".ap-sheet .ap-card.undone").count() === 1, "and the card says it was undone");
     // Undo All puts every item back exactly
     await p.click('.ap-sheet [data-act="ap-undo"]'); await settle(p, 300);
     const U = await tasks(p);
@@ -123,7 +143,7 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     await p.clock.setSystemTime(new Date("2026-11-05T07:45:00-05:00")); await p.clock.runFor(65000); await settle(p, 300);
     const N = await tasks(p), st2 = await settings(p);
     ok(st2.autopilot.run.day === "2026-11-05" && N.st.due >= "2026-11-05" && N.m2.due >= "2026-11-05", "a new day runs again (fake clock moved to Thursday)");
-    ok(/^Autopilot (rescheduled|added) .* this morning/.test(await line(p)), "with a new line");
+    ok(/^Autopilot moved .*\./.test(await line(p)), "with a new line");
     // The line hides once dismissed
     await p.click('.ap-line [data-act="ap-dismiss"]'); await settle(p, 200);
     ok(await line(p) === "", "dismissed: the line hides");
@@ -168,25 +188,40 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     const AT = await tasks(a);
     ok(same(a.pre, AT, Object.keys(a.pre)), "Ask Me First: nothing moved on its own");
     const al = await line(a);
-    ok(/^Autopilot can move \d+ things? to fit your plan\. See What Changes · Apply · Not Now$/.test(al), "it proposes on the same line: " + al);
+    ok(/^Autopilot can move \d+ sessions?( and \d+ steps?)? to fit your plan\. See What Changes · Apply · Not Now$/.test(al), "it proposes on the same line: " + al);
     await a.click('.ap-line [data-act="ap-open"]'); await a.waitForSelector("dialog[open] .ap-sheet"); await settle(a, 100);
-    ok(await a.locator(".ap-sheet h2").textContent() === "What Would Change" && await a.locator(".ap-sheet .ap-list li").count() >= 3, "See What Changes lists the proposal");
+    ok(await a.locator(".ap-sheet h2").textContent() === "What Would Change" && await a.locator(".ap-sheet .ap-list li").count() >= 3 && await a.locator(".ap-sheet .ap-card").count() >= 2, "See What Changes lists the proposal, per plan");
     await a.click('.ap-sheet [data-act="ap-apply"]'); await settle(a, 400);
     const AA = await tasks(a);
     ok(AA.st.due >= "2026-11-04" && AA.m2.due >= "2026-11-04" && Object.values(AA).filter(x => x.prepFor === "ex" && x.status !== "done").every(x => x.due >= "2026-11-04"), "Apply moves them");
     ok(same(a.pre, AA, FIXED), "and still leaves real dates alone");
-    ok(/^Autopilot (rescheduled|added) .* this morning\. See What Changed · Undo/.test(await line(a)), "the line now says what moved");
+    ok(/^Autopilot moved .*\. See What Changed · Undo/.test(await line(a)), "the line now says what moved");
+    const nBefore = Object.keys(AA).length, askA = await a.locator('.plan .ap-ask [data-act="ap-add"]').first().textContent();
+    const k = Number(/Add (\d+)/.exec(askA)[1]);
+    await a.click('.plan .ap-ask [data-act="ap-add"]'); await settle(a, 400);
+    const AD = await tasks(a);
+    ok(Object.values(AD).filter(x => x.prepFor === "ex" && x.status !== "done").length === Object.values(AA).filter(x => x.prepFor === "ex" && x.status !== "done").length + k && Object.keys(AD).length === nBefore + k, `Add ${k} Sessions adds them, only when asked`);
+    ok(/more session/.test(await a.locator("#toastMsg").textContent()) && await a.locator(".plan .ap-ask").count() === 0, "says so (with Undo) and the question goes");
     ok(!a.errs.length, "no console errors (Ask Me First): " + a.errs.join(" | "));
 
     /* ---- Off ---- */
     const o = await open({mode: "off"});
     ok(same(o.pre, await tasks(o), Object.keys(o.pre)) && await line(o) === "" && !(await settings(o)).autopilot.run, "Off: nothing moves, no line, no run");
     ok(await behindCard(o), "Off: the free Catch Up card is back");
-    // The settings row: three choices
-    await act(o, "menu"); await settle(o, 300); await o.click('dialog[open] .us-cat[data-us="study"]'); await settle(o, 300);
-    ok(await o.locator('dialog[open] [data-act="ap-mode"]').count() === 3 && await o.locator('dialog[open] [data-act="ap-mode"][data-id="off"]').getAttribute("aria-pressed") === "true", "Settings has one Autopilot row with On, Ask Me First and Off");
-    await o.click('dialog[open] [data-act="ap-mode"][data-id="on"]'); await settle(o, 200);
-    ok((await settings(o)).autopilot.mode === "on" && await o.locator('dialog[open] [data-act="ap-mode"][data-id="on"]').getAttribute("aria-pressed") === "true", "choosing On is saved and shown");
+    // Nothing ran today: What Changed says when it last ran and what it would do, not a dead end
+    await act(o, "ap-open"); await settle(o, 200);
+    const idle = (await o.locator("dialog[open] .ap-sheet").textContent()).replace(/\s+/g, " ");
+    ok(/Autopilot is off, so it hasn't run today\./.test(idle) && /If It Ran Now/.test(idle) && /It would move \d+ sessions?/.test(idle) && await o.locator('dialog[open] .ap-sheet [data-act="ap-apply"]').count() === 1, "nothing ran: it says so and what it would move: " + idle.slice(0, 200));
+    await act(o, "close"); await settle(o, 200);
+    // Settings > Autopilot: three switches
+    await act(o, "menu"); await settle(o, 300); await o.click('dialog[open] .us-cat[data-us="autopilot"]'); await settle(o, 300);
+    ok(await o.locator('dialog[open] .us-pane.on [data-act="ap-sw"][role="switch"]').count() === 3, "Settings > Autopilot has three switches");
+    ok(/Move missed sessions/.test(await o.locator('dialog[open] .us-pane.on').textContent()) && /Warn me when time is tight/.test(await o.locator('dialog[open] .us-pane.on').textContent()) && /Plan around my calendar/.test(await o.locator('dialog[open] .us-pane.on').textContent()), "named Move missed sessions, Warn me when time is tight, Plan around my calendar");
+    ok(!(await o.locator('dialog[open] [data-act="ap-sw"][data-id="move"]').isChecked()), "Move missed sessions is off (mode Off)");
+    await o.click('dialog[open] [data-act="ap-sw"][data-id="move"]'); await settle(o, 300);
+    ok((await settings(o)).autopilot.mode === "on" && await o.locator('dialog[open] [data-act="ap-sw"][data-id="move"]').isChecked() && await o.locator('dialog[open] [data-act="ap-sw"][data-id="ask"]').count() === 1, "turning it on is saved, and Ask me first appears under it");
+    await o.click('dialog[open] [data-act="ap-sw"][data-id="ask"]'); await settle(o, 300);
+    ok((await settings(o)).autopilot.mode === "ask", "Ask me first is saved");
     ok(await overflow(o) <= 0, "no horizontal overflow at 390px (Settings)");
     await o.setViewportSize({width: 1280, height: 900}); await settle(o, 200);
     ok(await overflow(o) <= 0, "no horizontal overflow at 1280px (Settings)");
@@ -201,10 +236,23 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     const f = await open({free: true});
     ok(same(f.pre, await tasks(f), Object.keys(f.pre)) && await line(f) === "", "locked: nothing moves and no line");
     ok(await behindCard(f), "locked: the free one-tap Catch Up card is exactly as before");
-    await act(f, "menu"); await settle(f, 300); await f.click('dialog[open] .us-cat[data-us="study"]'); await settle(f, 300);
-    ok(await f.locator('dialog[open] [data-act="ap-pro"] .pro-badge').count() === 1 && await f.locator('dialog[open] [data-act="ap-mode"]').count() === 0, "locked: an Autopilot row with a PRO badge");
+    // the moment of pain: 3 overdue study sessions, said once, with Autopilot's offer
+    const pain = (await f.locator(".plan .ap-pain").textContent() || "").replace(/\s+/g, " ");
+    ok(/^3 study sessions are overdue\. Catch Up by hand, or let Autopilot fix it\./.test(pain.trim()) && await f.locator('.plan .ap-pain [data-act="prep-catch"]').count() === 1, "free: overdue sessions name Autopilot, with Catch Up by hand: " + pain);
+    // (E1: the free plan has one Fix My Week a month after the free weeks: while it is unused, the row offers it, tagged free)
+    ok(await f.locator('.plan .ap-pain [data-act="ap-fixweek"]').count() === 1 && /1 free this month/i.test(pain) && await f.locator('.plan .ap-pain [data-act="ap-pain"]').count() === 0, "free: the row offers this month's free Fix My Week: " + pain);
+    // once it is used, the row offers Autopilot with Pro instead
+    await f.evaluate(async () => { await window.StudyboardPlan.takeRun("week", "", {quiet: true}); window.__sbBreakdown.render(); }); await settle(f, 400);
+    ok(await f.locator('.plan .ap-pain [data-act="ap-pain"]').count() === 1 && await f.locator('.plan .ap-pain [data-act="ap-fixweek"]').count() === 0, "free: with this month's Fix My Week used, the row offers Let Autopilot Fix It");
+    await f.click('.plan .ap-pain [data-act="ap-pain"]'); await settle(f, 400);
+    ok(await f.locator("dialog[open] .plan-sheet").count() === 1 && /Autopilot would move/.test(await f.locator("dialog[open]").textContent()), "free: Let Autopilot Fix It opens the Pro sheet with what it would move");
+    await act(f, "close"); await settle(f, 200);
+    await f.click('.plan .ap-pain [data-act="ap-pain-no"]'); await settle(f, 200);
+    ok(await f.locator(".plan .ap-pain").count() === 0, "free: Not Now hides it");
+    await act(f, "menu"); await settle(f, 300); await f.click('dialog[open] .us-cat[data-us="autopilot"]'); await settle(f, 300);
+    ok(await f.locator('dialog[open] .us-pane.on .pro-badge').count() >= 1 && await f.locator('dialog[open] [data-act="ap-sw"][data-id="move"]').count() === 1, "locked: Settings > Autopilot shows its switches with a PRO badge");
     ok(await overflow(f) <= 0, "locked: no horizontal overflow at 390px");
-    await f.click('dialog[open] [data-act="ap-pro"]'); await settle(f, 400);
+    await f.click('dialog[open] [data-act="ap-sw"][data-id="move"]'); await settle(f, 400);
     ok(await f.locator("dialog[open] .plan-sheet").count() === 1, "locked: tapping it opens the Pro sheet");
     await act(f, "close"); await settle(f, 200);
     // Day Off still works for free: zero time today, but nothing moves for you

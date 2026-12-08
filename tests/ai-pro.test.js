@@ -904,6 +904,30 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
         const an = SH(84, {user: {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a84", confirmed: true, anonymous: true, created: c0, email: true}});
         eq((await call(an, sj(), {env: SE, headers: DEV("u3")})).status, 401, "an anonymous account: none");
       }
+      { // the owner's rule: a student who isn't signed in to a real, confirmed account gets NO free AI from Studyboard. Signed out (no
+        // token), a token Supabase refused or an expired one, an anonymous session, an unconfirmed email: no Starter tier, refused before
+        // any model call and before any meter, ledger, key claim or free-use count is touched, and /v1/status says on:false
+        const cases = [["signed out (no token)", {token: " "}, null], ["an invalid or expired token", {token: "expired"}, null],
+          ["an anonymous session", {}, {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a70", confirmed: true, anonymous: true, created: c0, email: false}],
+          ["an unconfirmed email", {}, {id: "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a71", confirmed: false, anonymous: false, created: c0, email: false}]];
+        for (const [what, opt, user] of cases) {
+          const G = SH(70, user ? {user} : {}), touched = [];
+          G.deps.user = async t => t === "good" && user ? user : null;
+          const m0 = G.deps.meter; G.deps.meter = id => { touched.push("meter:" + id); return m0(id); };
+          G.deps.starter = k => { touched.push("starter:" + k); throw new Error("no ledger for " + what); };
+          G.deps.claim = async () => { touched.push("claim"); return "e:" + "ab".repeat(32); };
+          G.deps.takeRun = async () => { touched.push("run"); return {ok: true, taken: true}; };
+          G.deps.setup = async () => { touched.push("setup"); return true; };
+          for (const [tool, task] of [["exam", "quiz"], ["notes", "photo"], ["capture", "summary"]]) {
+            clock += 61000;
+            const r = await J(await call(G, job({task}), Object.assign({env: SE, headers: Object.assign({"X-Studyboard-Tool": tool}, DEV("so"))}, opt)));
+            ok(r.s >= 400 && r.j.on === false && !r.j.tier && !r.j.data, `${what}: ${tool === "exam" ? "a Mock Exam" : tool === "notes" ? "Photo to Note" : "Capture This Class"} is refused (${r.s} ${r.j.error})`);
+          }
+          const st = await J(await call(G, null, Object.assign({path: "/v1/status", method: "GET", env: SE, headers: DEV("so")}, opt)));
+          ok(st.j.on === false && st.j.tier === undefined && st.j.totalUsed === undefined, `${what}: /v1/status says on:false, with no Starter figures`);
+          eq([G.calls.length, touched], [0, []], `${what}: no model call, and no meter, ledger, key or free-use count touched`);
+        }
+      }
       let calledUrl = "", sent = "";
       const kv = await P.starterKeyOf("tok-claim", "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", ENV, async (u, init) => { calledUrl = u; sent = init.headers.Authorization; return new Response(JSON.stringify("e:5a3f9c0d1e2b4a6c8d0e1f2a3b4c5d6e"), {status: 200}); }, 1);
       ok(kv === "e:5a3f9c0d1e2b4a6c8d0e1f2a3b4c5d6e" && /rpc\/studyboard_starter_claim$/.test(calledUrl) && sent === "Bearer tok-claim", "the key comes from studyboard_starter_claim, asked with the student's sign-in");
@@ -914,25 +938,45 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
       eq(await P.starterKeyOf("tok-down", "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", ENV, async () => new Response("{}", {status: 500}), 1), null, "the database down: no key (busy), never a fresh one");
       eq(await P.starterKeyOf("tok-missing", "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", ENV, async () => new Response("{}", {status: 404}), 1), "u:5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", "with the function not there yet: the account's own (the device meter and the ceiling still limit it)");
       { // the free plan's free uses (a photo's notes, the week's plan, a lecture): the Worker takes the server count, and gives it back
-        const R = SH(83), log = []; R.deps.takeRun = async (uid, kind, give) => { log.push([give ? "give" : "take", kind, uid, R.calls.length]); return give ? {ok: true} : {kind, ok: R.runsLeft !== false, taken: R.runsLeft !== false}; };
+        const R = SH(83), log = []; R.deps.takeRun = async (token, uid, kind, o) => { o = o || {}; log.push([o.give ? "give" : "take", kind, uid, R.calls.length, token, o.take]); return o.give ? {ok: true} : {kind, ok: R.runsLeft !== false, taken: R.runsLeft !== false, take: 41}; };
         clock += 61000; x1 = await J(await call(R, job({task: "photo"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "notes"}, DEV("r1"))}));
         eq([x1.s, log[0][0], log[0][1], log[0][2], log[0][3]], [200, "take", "photo", R.user.id, 0], "a photo job takes the account's free photo use first, before the model runs (whatever tool the app names)");
+        ok(typeof log[0][4] === "string" && log[0][4].length > 0, "taken with the student's own sign-in");
         eq(log.length, 1, "and gives nothing back when it worked");
-        clock += 61000; R.reply = () => new Error("down"); await call(R, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "capture"}, DEV("r1"))});
-        eq(log.slice(1).map(l => l[0] + ":" + l[1]), ["take:lecture", "give:lecture"], "a lecture job that failed: the Worker gives the use back");
+        clock += 61000; R.reply = () => new Error("down"); await call(R, sj({task: "photo"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "capture"}, DEV("r1"))});
+        eq(log.slice(1).map(l => l[0] + ":" + l[1] + ":" + (l[5] || "")), ["take:lecture:", "give:lecture:41"], "a lecture job that failed: the Worker gives that very use back");
         R.reply = () => ({content: [{type: "text", text: JSON.stringify({ok: 1})}], stop_reason: "end_turn", usage: {input_tokens: 1000, output_tokens: 200}});
+        clock += 61000; let n0 = log.length; await call(R, sj({task: "photo"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "capture"}, DEV("r1"))});
+        eq(log.length - n0, 1, "Capture This Class from photos that worked takes one lecture use");
+        clock += 61000; n0 = log.length; x1 = await J(await call(R, sj({task: "photo"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "capture"}, DEV("r1"))}));
+        eq([x1.s, log.length - n0], [200, 0], "more photos of that class within the hour ride on that use");
+        clock += 61000; n0 = log.length; x1 = await J(await call(R, job({task: "cards"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "capture"}, DEV("r1"))}));
+        eq([x1.s, log.length - n0], [200, 0], "a recorded class's summary and cards take nothing more (its recording took the use)");
+        clock += 2 * 3600000; n0 = log.length; await call(R, sj({task: "photo"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "capture"}, DEV("r1"))});
+        eq(log.length - n0, 1, "a lecture hours later is a new use");
         R.runsLeft = false; const before = R.calls.length; clock += 61000;
         x1 = await J(await call(R, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "week"}, DEV("r1"))}));
         eq([x1.s, x1.j.error, x1.j.run, R.calls.length - before], [402, "runs", "week", 0], "none left this period: refused before any AI runs");
-        clock += 61000; const n0 = log.length; await call(R, job({task: "quiz"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "exam"}, DEV("r1"))});
+        clock += 61000; n0 = log.length; await call(R, job({task: "quiz"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "exam"}, DEV("r1"))});
         eq(log.length, n0, "a Mock Exam takes no free use");
-        let u0 = "", b0 = "", h0 = "";
-        const t1 = await P.takeRunOf(Object.assign({}, ENV, {SUPABASE_SERVICE_KEY: "svc"}), "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01", "photo", false, async (u, init) => { u0 = u; b0 = init.body; h0 = init.headers.Authorization; return new Response("true", {status: 200}); });
-        ok(t1.ok && t1.taken && /rpc\/studyboard_take_run$/.test(u0) && h0 === "Bearer svc" && JSON.parse(b0).p_kind === "photo", "taken with the Worker's service key, never the student's sign-in");
-        eq((await P.takeRunOf(Object.assign({}, ENV, {SUPABASE_SERVICE_KEY: "svc"}), "x", "photo", false, async () => new Response("false", {status: 200}))).ok, false, "none left: false");
-        eq((await P.takeRunOf(Object.assign({}, ENV, {SUPABASE_SERVICE_KEY: "svc"}), "x", "photo", true, async u => { u0 = u; return new Response("true", {status: 200}); })).ok && /studyboard_give_run$/.test(u0), true, "given back with studyboard_give_run");
-        eq((await P.takeRunOf(ENV, "x", "photo")).taken, false, "no service key: nothing taken");
-        eq([P.starterRunKind("exam", "photo"), P.starterRunKind("notes", "transcript"), P.starterRunKind("capture", "summary"), P.starterRunKind("week", "breakdown"), P.starterRunKind("exam", "quiz")], ["photo", "lecture", "lecture", "week", ""], "which jobs are free uses");
+        let u0 = "", b0 = "", h0 = "", k0 = "";
+        const SV = Object.assign({}, ENV, {SUPABASE_SERVICE_KEY: "svc"}), U1 = "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01";
+        const t1 = await P.takeRunOf(SV, "tok-stu", U1, "photo", {}, async (u, init) => { u0 = u; b0 = init.body; h0 = init.headers.Authorization; k0 = init.headers.apikey; return new Response(JSON.stringify({ok: true, left: 2, take: 12}), {status: 200}); });
+        ok(t1.ok && t1.taken && t1.take === 12 && /rpc\/studyboard_take_run$/.test(u0) && h0 === "Bearer tok-stu" && k0 === ENV.SUPABASE_KEY && JSON.parse(b0).p_kind === "photo" && !/svc/.test(JSON.stringify(b0) + h0 + k0),
+          "taken with the student's own sign-in (studyboard_take_run counts only for auth.uid()), never the service key");
+        eq((await P.takeRunOf(SV, "tok", U1, "photo", {}, async () => new Response(JSON.stringify({ok: false, why: "none", left: 0}), {status: 200}))).ok, false, "none left: refused");
+        eq((await P.takeRunOf(SV, "tok", U1, "photo", {}, async () => new Response(JSON.stringify({ok: false, why: "signin"}), {status: 200}))).ok, false, "not signed in (an anonymous account): refused");
+        const kd = await P.takeRunOf(SV, "tok", U1, "week", {}, async () => new Response(JSON.stringify({ok: false, why: "kind"}), {status: 200}));
+        eq([kd.ok, kd.taken], [true, false], "a kind the free plan doesn't count: nothing taken");
+        const pr = await P.takeRunOf(SV, "tok", U1, "photo", {}, async () => new Response(JSON.stringify({ok: true, pro: true}), {status: 200}));
+        eq([pr.ok, pr.taken], [true, false], "the free plan off (no paywall): nothing taken, nothing to give back");
+        eq((await P.takeRunOf(SV, "tok", U1, "photo", {}, async () => new Response("{}", {status: 500}))).busy, true, "the database down: busy, never a free pass");
+        eq((await P.takeRunOf(SV, "", U1, "photo", {}, async () => new Response(JSON.stringify({ok: true}), {status: 200}))).ok, false, "no sign-in: refused");
+        let gb = null;
+        const g1 = await P.takeRunOf(SV, "tok", U1, "photo", {give: true, take: 12}, async (u, init) => { u0 = u; h0 = init.headers.Authorization; gb = JSON.parse(init.body); return new Response("true", {status: 200}); });
+        ok(g1.ok && /rpc\/studyboard_refund_run_for$/.test(u0) && h0 === "Bearer svc" && gb.p_uid === U1 && gb.p_kind === "photo" && gb.p_take === 12, "given back with studyboard_refund_run_for (service key), naming the very use");
+        eq((await P.takeRunOf(ENV, "tok", U1, "photo", {give: true})).ok, false, "no service key: nothing given back");
+        eq([P.starterRunKind("exam", "photo"), P.starterRunKind("notes", "transcript"), P.starterRunKind("capture", "summary"), P.starterRunKind("capture", "photo"), P.starterRunKind("week", "breakdown"), P.starterRunKind("exam", "quiz")], ["photo", "lecture", "", "lecture", "week", ""], "which jobs are free uses (Capture This Class's photos are its lecture)");
       }
     }
     // the owner's figures: counts only, small groups hidden

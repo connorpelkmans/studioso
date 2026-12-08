@@ -221,7 +221,7 @@
     return notes;
   }
   function whatsNew(notes){
-    ls.set(NEW_KEY, JSON.stringify({v: ver()}));
+    ls.set(NEW_KEY, JSON.stringify({v: ver()})); window.__sbWhatsNewShown = true;   // one card a visit: the survey (99-pmf.js) waits
     openSheet(`<form class="sheet wn-sheet">${head("What's New in Studyboard")}<div class="sheet-body"><ul class="wn-list">${notes.map(n => `<li><b>${esc(n[0])}</b><span>${esc(n[1])}</span>${n[2] ? `<button type="button" class="link-btn" data-act="${esc(n[2].act)}">${esc(n[2].label)}</button>` : ""}</li>`).join("")}</ul>
       <p class="mini">Version ${esc(ver())}</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Got It</button></div></form>`);
     const done = () => { dlg.removeEventListener("close", done); setTimeout(() => fire("good-moment", "whats-new"), 600); };

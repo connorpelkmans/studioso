@@ -50,7 +50,8 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       await page.evaluate(() => StudyboardPlan.trialEnded()); await page.waitForSelector("#qod.te-pop.in"); await page.waitForTimeout(400);
       const t = await popText(page);
       ok(/Your Free Weeks of Pro Have Ended/.test(t) && /using Studyboard AI Pro/.test(t) && /about 40× as much every week/.test(t), `${W}px${dark ? " dark" : ""}: says it ended, that they used Studyboard AI Pro, and 40×`);
-      ok((mobile ? await page.locator("#qod .te-bar").count() === 2 && /~65%/.test(t) && !/~60%/.test(t) : await page.locator("#qod .te-bar").count() === 3 && /~60%/.test(t) && /~75%/.test(t)) && /~99%/.test(t) && await page.locator("#qod .te-bar.pro .te-used").count() === 1, (mobile ? "phone: the free AI and AI Pro compared" : "the three AIs compared") + ", Studyboard AI Pro marked You used this");
+      // the two kinds of AI in plain words: no accuracy figures (they were "~60%", "~75%", "~99%")
+      ok(await page.locator("#qod .te-bar").count() === 2 && !/~\d+%|\d+% of the Time/.test(t) && /Free AI/.test(t) && /any device/.test(t) && await page.locator("#qod .te-bar.pro .te-used").count() === 1, (mobile ? "phone: " : "") + "the free AI and AI Pro compared in plain words, with no percentages, Studyboard AI Pro marked You used this");
       ok(/Everything you made stays, and your planner stays free/.test(t), "that nothing is lost");
       ok(await page.locator("#qod .te-perks li").count() === 6 && /Best flashcards and quizzes/.test(t) && /Lecture transcripts/.test(t) && /Animated themes/.test(t) && /Autopilot/.test(t), "six short Pro features");
       ok(await page.evaluate(() => { const q = document.querySelector("#qod .qod"); return q.scrollHeight <= innerHeight - 30 || innerWidth < 500; }), "it fits on the screen without scrolling (desktop)");
@@ -59,7 +60,7 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(btns.join("|") === "Continue Without Pro|Get Pro", "two buttons: " + btns.join(" | "));
       ok((await page.textContent("#qod .te-pro-btn")).includes("$4.99/month or $44.99/year"), "Get Pro says the monthly price too");
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "nothing scrolls sideways");
-      { const L = await oneLine(page, "#qod .te-name"); ok(L.every(x => x.ok) && (mobile ? L.length === 2 && L[0].t === "Studyboard AI Free" : L.length === 3 && L[0].t.startsWith("Studyboard AI Free 8GB") && L[1].t.startsWith("Studyboard AI Free 16GB")), `${W}px: the AI names (Studyboard AI Free 8GB, Free 16GB, Pro) are each on one line: ` + JSON.stringify(L)); }
+      { const L = await oneLine(page, "#qod .te-name"); ok(L.every(x => x.ok) && L.length === 2 && L[0].t === "Free AI" && L[1].t === "Studyboard AI Pro", `${W}px: the AI names (Free AI, Studyboard AI Pro) are each on one line: ` + JSON.stringify(L)); }
       if (SHOTS) {
         await page.screenshot({path: path.join(SHOTS, `trial-end-${W}${dark ? "-dark" : ""}.png`)});
         await page.evaluate(() => { const q = document.querySelector("#qod .qod"); q.scrollTop = q.scrollHeight; }); await page.waitForTimeout(150);
@@ -71,7 +72,7 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       if (mobile) ok(!t2 && await page.locator("#qod").count() === 0, "on a phone: Continue Without Pro just closes");
       else {
         const b2 = await page.$$eval("#qod .te-foot .btn b", b => b.map(x => x.textContent));
-        ok(/Want Free AI on This Computer\?/.test(t2) && /~75%/.test(t2) && b2.join("|") === "Continue Without AI|Download It", "then: the free AI on this computer, or no AI: " + b2.join(" | "));
+        ok(/Want Free AI on This Computer\?/.test(t2) && !/~\d+%/.test(t2) && b2.join("|") === "Continue Without AI|Download It", "then: the free AI on this computer, or no AI: " + b2.join(" | "));
         { const L = await oneLine(page, "#qod .te-dev-top > b, #qod .te-foot .btn b"); ok(L.length >= 3 && L.every(x => x.ok) && L[0].t === "Studyboard AI Free 16GB", "the free AI's name and the buttons are each on one line: " + JSON.stringify(L)); }
         if (SHOTS) await page.screenshot({path: path.join(SHOTS, `trial-end-ai-${W}${dark ? "-dark" : ""}.png`)});
         await page.click('#qod [data-te2="none"]'); await page.waitForTimeout(400);
@@ -138,7 +139,7 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       await page.waitForSelector("#qod.to-pop.in"); await page.waitForTimeout(300);
       const t = await page.evaluate(() => document.querySelector("#qod").innerText.replace(/\s+/g, " "));
       ok(/That's Today's Free AI/.test(t) && /More comes tomorrow/.test(t) && /About 40× as much Studyboard AI Pro every week/.test(t) && /starting right away/.test(t) && !/payment/.test(t), "it says more comes tomorrow, and Pro's 40× with nothing to pay until the free weeks end: " + t);
-      ok(mobile ? !/Studyboard AI Free/.test(t) : /Studyboard AI Free 16GB/.test(t) && /~75%/.test(t), mobile ? "on a phone: no download" : "on a laptop that can run it: the 16GB download");
+      ok(mobile ? !/Studyboard AI Free/.test(t) : /Studyboard AI Free 16GB/.test(t) && !/~\d+%/.test(t), mobile ? "on a phone: no download" : "on a laptop that can run it: the 16GB download");
       ok(/Wait for Tomorrow/.test(t), "and a gentle way out");
       { const L = await oneLine(page, "#qod .to-t > b"); ok(L.length >= 1 && L.every(x => x.ok), `${W}px: the option titles are each on one line: ` + JSON.stringify(L)); }
       if (SHOTS) await page.screenshot({path: path.join(SHOTS, `trial-out-${W}${dark ? "-dark" : ""}.png`)});
@@ -165,15 +166,15 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(await page.evaluate(() => { __SB_AITASTE.consent("studyboard"); const a = __SB_AITASTE.auto(); return !a.on && a.reason === "trial"; }), "day 1: no automatic AI either");
       await ctx.close();
     }
-    // the AI levels card in AI Features, and the trial-end popup, on the smallest phones too
+    // the AI levels card in AI Settings, and the trial-end popup, on the smallest phones too
     for (const [W, mobile] of [[320, true], [390, true], [1280, false]]) {
       const {ctx, page} = await open({cfg: cfgWith({yearlyIntroWindows: [FAR_WIN]}), W, H: 800, mobile, trialUntil: Date.now() - 864e5, ai: {on: false, tier: "", tasted: true}});
       await page.evaluate(() => { const d = __SB_AITASTE.dev; d.e4bNo = true; d.e4bNoWhy = "This device can't run it."; });
-      await page.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-setup"; document.body.appendChild(x); x.click(); x.remove(); }); await page.waitForTimeout(600);
+      await page.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-settings"; document.body.appendChild(x); x.click(); x.remove(); }); await page.waitForTimeout(600);
       const L = await oneLine(page, "dialog[open] .ai-tier-top > b");
-      ok(L.every(x => x.ok) && (W < 640 ? L.length === 2 && L[0].t === "Studyboard AI Free" : L.length === 3 && L[0].t === "Studyboard AI Free 8GB" && L[1].t === "Studyboard AI Free 16GB"), `${W}px AI Features: each AI's name on one line, even with a tag: ` + JSON.stringify(L));
-      ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${W}px AI Features: nothing scrolls sideways`);
-      ok(await page.evaluate(() => [...document.querySelectorAll("dialog[open] .ai-tier-top")].every(top => { const b = top.querySelector(":scope > b").getBoundingClientRect(), p = top.querySelector(".ai-tier-pct").getBoundingClientRect(); return Math.abs((b.top + b.bottom) / 2 - (p.top + p.bottom) / 2) < 8; })), `${W}px AI Features: each percentage sits on its name's line`);
+      ok(L.every(x => x.ok) && L.length === 2 && L[0].t === "Free AI" && L[1].t === "Studyboard AI Pro", `${W}px AI Settings: each AI's name on one line, even with a tag: ` + JSON.stringify(L));
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${W}px AI Settings: nothing scrolls sideways`);
+      ok(await page.evaluate(() => document.querySelectorAll("dialog[open] .ai-tier-pct, dialog[open] .ai-tier-bar").length === 0 && !/~\d+%/.test(document.querySelector("dialog[open] .ai-tiers").textContent)), `${W}px AI Settings: no percentages or bars, just the plain comparison`);
       if (SHOTS) { await page.evaluate(() => { const c = document.querySelector("dialog[open] .ai-tiers"); if (c) c.scrollIntoView({block: "center"}); }); await page.waitForTimeout(150); await page.screenshot({path: path.join(SHOTS, `ai-levels-${W}.png`)}); }
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
       if (W === 320) {

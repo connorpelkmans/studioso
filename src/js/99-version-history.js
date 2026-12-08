@@ -1,5 +1,6 @@
 /* ===== module: 99-version-history.js ===== */
-/* Version History (Pro): earlier versions of notes and decks from the last 30 days, invisible until someone needs it.
+/* Earlier Versions (Pro; the one name for this everywhere): earlier versions of notes and decks from the last 30 days. It stays out
+   of the way until someone needs it: after a big change the notice itself offers "See Earlier Versions".
    - Free stays as it was: a note's Earlier Versions (01-notes.js, NOTEHIST: the last 20 versions per note in localStorage on this device,
      plus Undo and Redo while editing). Free users get that sheet unchanged, with one small line about Pro.
    - Pro adds, on this device, in IndexedDB ("studyboard-versions"): a snapshot of a note's text or a deck's cards taken from the "changed"
@@ -10,10 +11,10 @@
      about 1.5 MB, and all of them together at most about 20 MB (the oldest go first).
    - Pro also lists versions from the online backups Pro already keeps (weekly, 30 days; and daily ones in Google Drive or OneDrive when
      backups go there), read on demand when the sheet opens: "From Online Backup, Oct 21". Those come from any device.
-   - Notes: the existing Earlier Versions sheet (More, Versions) shows all of them, newest first, with Preview (what comes back and what
-     goes, line by line) and Restore. Decks: "Earlier Versions" in the Edit Deck sheet, shown when the deck has a version or online backups
-     are on. A deck's Preview lists the deleted cards that come back, the cards whose wording changes back and the cards added since
-     (kept, unless "Also remove" is ticked).
+   - Notes: the existing Earlier Versions sheet (More, Earlier Versions) shows all of them, newest first, with Preview (what comes back
+     and what goes, line by line) and Restore. Decks: "Earlier Versions" in the deck's More menu, always there (on the free plan it is
+     tagged and says what Pro keeps). A deck's Preview lists the deleted cards that come back, the cards whose wording changes back and
+     the cards added since (kept, unless "Also remove" is ticked).
    - Restoring a deck: cards that are the same keep everything. A card whose wording changed back only a little (a typo fix, a word or
      two) keeps today's review schedule; one whose wording changed a lot (really a different card) gets back the schedule it had in that
      version, which was earned on that wording. Deleted cards come back with the schedule they had then. Every restore is one
@@ -101,6 +102,12 @@ const VH = (() => {
       : ch.gone ? "Before a card was deleted" : ch.changed ? "Before editing" : ch.added ? "Before adding cards" : "Before renaming";
     return {content: true, risky, label};
   }
+  // A deck change that lost something: 3 or more cards gone (or every card), or 3 or more reworded at once. Adding cards is never a loss.
+  function bigLoss(before, after){
+    if (!after) return false;
+    const ch = deckChange(before, after), n = ((before && before.cards) || []).length;
+    return ch.gone >= 3 || (n > 0 && ch.gone === n) || ch.changed >= 3;
+  }
   const norm = s => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   function lev(a, b){
     if (a === b) return 0; if (!a.length || !b.length) return Math.max(a.length, b.length);
@@ -181,7 +188,7 @@ const VH = (() => {
     const seen = new Set([curSig]);
     return [].concat(...lists).filter(Boolean).sort((a, b) => b.at - a.at).filter(s => { const k = snapSig(s); if (seen.has(k)) return false; seen.add(k); return true; });
   }
-  return {CAP, SCHED, content, cardKey, deckSig, snapSig, noteSnap, deckSnap, add, prune, trimAll, removed, noteRisk, deckChange, deckRisk, similar, meaningful, compare, restore, lineDiff, fromBackups, merge};
+  return {CAP, SCHED, content, cardKey, deckSig, snapSig, noteSnap, deckSnap, add, prune, trimAll, removed, noteRisk, deckChange, deckRisk, bigLoss, similar, meaningful, compare, restore, lineDiff, fromBackups, merge};
 })();
 /*VH-END*/
 
@@ -241,21 +248,54 @@ window.addEventListener("sb:secrets-wiped", () => {
 });
 // The state right before each change of a note's text or a deck's cards
 hook("changed", (changes, inverse) => {
-  if (!on()) return;
-  const at = now(), why = force;
+  if (inPreview()) return;
+  const at = now(), why = force, keep = on();
   (changes || []).forEach((c, i) => {
     const b = inverse && inverse[i] && inverse[i].after; if (!b || !c) return;
     if (c.kind === "note") {
       const bt = String(b.text || ""), aft = c.after ? String(c.after.text || "") : null;
       if (aft === bt) return;
       const risk = why || VH.noteRisk(bt, aft);
-      record("note", c.id, VH.noteSnap(bt, at, risk || "Before editing"), !!risk);
+      if (keep) record("note", c.id, VH.noteSnap(bt, at, risk || "Before editing"), !!risk);
+      // a note's last versions are kept on this device on every plan (01-notes.js), so the way back is offered on every plan
+      if (!why && risk && aft != null) offer("note", c.id);
     } else if (c.kind === "deck") {
       const r = VH.deckRisk(b, c.after); if (!r.content) return;
-      record("deck", c.id, VH.deckSnap(b, at, why || r.label), !!(why || r.risky));
+      if (keep) record("deck", c.id, VH.deckSnap(b, at, why || r.label), !!(why || r.risky));
+      if (keep && !why && c.after && VH.bigLoss(b, c.after)) offer("deck", c.id);
     }
   });
 });
+
+/* After a big change the notice itself offers the way back: "See Earlier Versions" beside Undo on that change's own notice, or a
+   notice of its own when the change showed none (a note saved as its editor closes). Big means something was lost: a large cut in
+   a note, 3 or more cards deleted (or all of them), or 3 or more cards reworded at once. Adding cards never asks (Undo covers it).
+   At most once a minute for each note or deck. */
+const offered = new Map();
+function openAny(kind, id){
+  if (kind === "note") { if (!state.notes[id]) return; if (window.SBPRO && SBPRO.locked() && !hasSaved("note", id)) { noteVersionsSheet(id); proHint(); } else openFor("note", id); return; }
+  if (state.decks[id]) openFor("deck", id);
+}
+function offer(kind, id){
+  try {
+    if (inPreview() || !window.SBPRO || !(kind === "note" ? state.notes[id] : state.decks[id])) return;
+    const k = kind + ":" + id, t = Date.now(); if (t - (offered.get(k) || 0) < 60000) return;
+    // (the version is written a moment after the change: wait for it before the sheet opens)
+    const btn = {label: "See Earlier Versions", fn: () => { Promise.resolve(chain).then(() => openAny(kind, id), () => openAny(kind, id)); }};
+    const el = toastEl(), step = applyChanges.last, mine = !!(step && step.label && !step.quiet && !step.done && el.classList.contains("show") && !el.classList.contains("toast-err"));
+    if (mine) {
+      const more = [], x = toastPart("toastExtra"), x2 = toastPart("toastExtra2");
+      if (toastExtraFn && x && !x.hidden) more.push({label: x.textContent, fn: toastExtraFn});
+      if (toastExtra2Fn && x2 && !x2.hidden) more.push({label: x2.textContent, fn: toastExtra2Fn});
+      if (more.length >= 2) return;
+      offered.set(k, t);
+      toast(toastPart("toastMsg").textContent, toastUndoFn, more.concat([btn]), el.classList.contains("toast-done") ? {done: true} : undefined);
+      return;
+    }
+    offered.set(k, t);
+    toast(kind === "note" ? "A lot of this note changed. The version from before is kept." : "A lot of this deck changed. The version from before is kept.", null, btn);
+  } catch (e) { console.warn("earlier versions offer", e); }
+}
 
 /* Online backups, read when the sheet opens */
 const cloudOn = () => typeof window.__SB_VH_BACKUPS === "function" || (typeof cloudBackupsOn === "function" && cloudBackupsOn()) || !!(window.SBCLOUD && SBCLOUD.backup && SBCLOUD.backup.on());
@@ -301,7 +341,7 @@ function listHtml(){
   const cloudMsg = V.cloud === "loading" ? "Checking your online backups…" : V.cloud === "error" ? "Couldn't reach your online backups right now. The versions on this device are below." : V.cloud === "none" ? "Your online backups have no other version of this." : "";
   return `<p class="mini" style="margin:0">Versions of ${what} from the last 30 days${cloudOn() ? ", from this device and your online backups" : ", kept on this device"}. Restoring keeps what you have now as a version, and you can Undo it.</p>
     ${V.items.length ? `<ul class="nv-list vh-list">${V.items.map((s, i) => `<li><div class="nv-top"><span>${esc(srcLabel(s) || when(s.at) + (s.label ? " · " + s.label : ""))}</span><span class="vh-btns"><button type="button" class="btn small" data-vh-prev="${i}">Preview</button><button type="button" class="btn small" data-vh-res="${i}">Restore</button></span></div><div class="nv-pre">${esc(preText(s))}</div></li>`).join("")}</ul>`
-      : `<p class="status-msg">${V.cloud === "loading" ? "Looking for earlier versions…" : "No earlier versions yet. They appear as you edit."}</p>`}
+      : `<p class="status-msg">${V.cloud === "loading" ? "Looking for earlier versions…" : window.SBPRO && SBPRO.locked() && V.kind === "deck" ? "No earlier versions of this deck are saved. With Pro, Studyboard keeps them as you edit, so deleted cards and a bad import can be brought back." : "No earlier versions yet. They appear as you edit."}</p>`}
     ${cloudMsg ? `<p class="mini vh-cloud" role="status" style="margin:0">${esc(cloudMsg)}</p>` : ""}`;
 }
 function notePreview(s){
@@ -362,7 +402,7 @@ function restoreDeck(id, s, drop){
 }
 
 /* Entry points */
-const PRO_WHY = "Version History is part of Studyboard Pro: bring back any note or deck from the last 30 days.";
+const PRO_WHY = "Earlier Versions is part of Studyboard Pro: bring back any note or deck from the last 30 days.";
 // Free plan (after Pro or the free weeks end): versions already saved on this device, and those in Google Drive or OneDrive backups,
 // can still be seen and restored. Only keeping new versions is Pro.
 const hasSaved = (kind, id) => keys.has(kind + ":" + id) || cloudOn();
@@ -370,10 +410,18 @@ const proHint = () => {
   const body = dlg.querySelector(".sheet-body");
   if (body && !body.querySelector(".vh-hint")) body.insertAdjacentHTML("beforeend", `<p class="mini vh-hint" style="margin:0">Pro keeps 30 days of versions, for decks too. <button type="button" class="link-btn" data-act="vh-pro">See Pro</button></p>`);
 };
+// The deck's own entry: a button for the deck header, where it folds into More with the other rare actions (97-notecards.js raMore).
+// Always there, so it can be found before it is needed; on the free plan with nothing saved it is tagged and opens to say what Pro keeps.
 function deckBtn(d){
   if (!d || inPreview() || !window.SBPRO) return "";
-  return hasSaved("deck", d.id) ? `<button type="button" class="btn" data-act="vh-deck" data-id="${esc(d.id)}">Earlier Versions</button>` : "";
+  return `<button type="button" class="btn" data-act="vh-deck" data-id="${esc(d.id)}">Earlier Versions${SBPRO.locked() && !hasSaved("deck", d.id) ? " " + PRO_BADGE : ""}</button>`;
 }
+hook("render", tab => {
+  if (tab !== "flashcards" || ui.fc || !ui.deckId) return;
+  const d = state.decks[ui.deckId], ra = $("#view .deck-head .row-actions"); if (!d || !ra || $('[data-act="vh-deck"]', ra)) return;
+  const html = deckBtn(d); if (!html) return;
+  const ed = $('[data-act="fc-edit"]', ra); if (ed) ed.insertAdjacentHTML("beforebegin", html); else ra.insertAdjacentHTML("beforeend", html);
+});
 hook("act", (act, el, id) => {
   if (act === "note-versions") {
     if (!window.SBPRO || inPreview()) return false;
@@ -383,11 +431,11 @@ hook("act", (act, el, id) => {
     }
     openFor("note", id); return true;
   }
-  if (act === "vh-deck") { if (!state.decks[id]) return true; if (SBPRO.locked() && !hasSaved("deck", id)) { PLAN.openSheet(PRO_WHY); return true; } openFor("deck", id); return true; }
+  if (act === "vh-deck") { if (state.decks[id]) openFor("deck", id); return true; }
   if (act === "vh-pro") { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(PRO_WHY); return true; }
   return false;
 });
-if (window.SBPRO) SBPRO.addFeature({id: "versions", name: "Version History", where: "In a note's Versions and a deck's Edit Deck: 30 days of earlier versions, also from your online backups", icon: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'});
+if (window.SBPRO) SBPRO.addFeature({id: "versions", name: "Earlier Versions", where: "In a note's More and a deck's More: 30 days of earlier versions, also from your online backups", icon: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'});
 
 const css = document.createElement("style");
 css.textContent = `
@@ -406,5 +454,5 @@ css.textContent = `
 `;
 document.head.appendChild(css);
 
-window.SBVH = {VH, deckBtn, open: openFor, trim, keys: () => [...keys], list: (kind, id) => getList(kind + ":" + id), settle: () => chain};
+window.SBVH = {VH, deckBtn, offer, open: openFor, trim, keys: () => [...keys], list: (kind, id) => getList(kind + ":" + id), settle: () => chain};
 })();

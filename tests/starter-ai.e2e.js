@@ -32,7 +32,8 @@ const STUB = () => {
   window.supabase = {createClient: () => ({
     auth: {getSession: async () => ({data: {session: window.__GUEST ? null : {user, access_token: "t"}}}), onAuthStateChange: () => ({data: {subscription: {unsubscribe() {}}}}),
       signOut: async () => ({}), getUser: async () => ({data: {user: window.__GUEST ? null : user}}), refreshSession: async () => ({data: {session: {user, access_token: "t"}}})},
-    from: () => empty(), rpc: async fn => ({data: fn === "my_age" ? 20 : null, error: null}),
+    // the free plan's server count (studyboard_take_run): the app's own takes are listed in window.__TAKES
+    from: () => empty(), rpc: async (fn, a) => { if (fn === "studyboard_take_run") { (window.__TAKES = window.__TAKES || []).push(a && a.p_kind); return {data: Object.assign({ok: true, left: 0, take: (window.__TAKES || []).length}, a && a.p_due ? {due: a.p_due} : {}), error: null}; } return {data: fn === "my_age" ? 20 : null, error: null}; },
     channel: () => { const ch = {on() { return ch; }, subscribe() { return ch; }}; return ch; }, removeChannel() {},
     storage: {from: () => ({upload: async () => ({error: {message: "no storage"}}), remove: async () => ({}), download: async () => ({error: {message: "no storage"}})})},
     functions: {invoke: async () => ({data: null, error: {message: "none"}})}
@@ -170,7 +171,7 @@ const STUB = () => {
     await closeAll(A.page);
     // this week's share used (the shared part still has room)
     { const L0 = ledger(); for (let k = 0; k < 200; k++) { const g = await L0.reserve(1000, "shared", lim()); if (!g.ok && g.reason === "rate") { W.skew += 61000; continue; } if (!g.ok) { ok(g.reason === "week", "this week's share is used, the shared part isn't: " + g.reason); break; } await L0.settle(g.id, 1000); } W.skew += 61000; }
-    await A.page.evaluate(() => { localStorage.removeItem("studyboard:proShownAt"); localStorage.removeItem("studyboard:offerPopAt"); });
+    await A.page.evaluate(() => { localStorage.removeItem("studyboard:proShownAt"); localStorage.removeItem("studyboard:offerPopAt"); localStorage.removeItem("studyboard:pace"); });
     const r1 = await A.page.evaluate(async () => { try { await __SB_STARTER.call({task: "summary", tool: "capture", system: "x", parts: [{text: "Notes about waves and their speed in water."}], schema: {type: "OBJECT", properties: {ok: {type: "INTEGER"}}}}); return "ran"; } catch (e) { return e.message; } });
     ok(/That's this week's AI for Pro tools\. More on \w+, or get Pro for much more\./.test(r1), "the tool's error line: this week's AI, when more comes, or Pro: " + r1);
     await A.page.waitForSelector("#qod .st-pop.st-week, #qod.st-week", {timeout: 5000}).catch(async e => { console.log("DBG", JSON.stringify(await A.page.evaluate(() => [__SB_STARTER.pace.ok(), localStorage.getItem("studyboard:starter"), localStorage.getItem("studyboard:reviewQuietUntil"), !!document.getElementById("qod"), __SB_STARTER.cfg("capture").provider, __SB_STARTER.get()]))); throw e; });
@@ -183,14 +184,14 @@ const STUB = () => {
     await A.page.evaluate(async () => { try { await __SB_STARTER.call({task: "summary", tool: "capture", system: "x", parts: [{text: "More notes."}], schema: {type: "OBJECT", properties: {ok: {type: "INTEGER"}}}}); } catch (e) {} });
     await A.page.waitForTimeout(500);
     ok(!(await A.page.$("#qod")), "the same week again: no popup, only the tool's line");
-    await A.page.evaluate(() => { const S = window.__SB_STARTER; const t = __SB_STARTER.pro(); t.st.weekResets = new Date(Date.now() + 9 * 864e5).toISOString(); localStorage.setItem("studyboard:aiPro", JSON.stringify(t)); localStorage.setItem("studyboard:offerPopAt", "0"); localStorage.setItem("studyboard:proShownAt", String(Date.now() - 3600e3)); S.out("week"); });
+    await A.page.evaluate(() => { const S = window.__SB_STARTER; const t = __SB_STARTER.pro(); t.st.weekResets = new Date(Date.now() + 9 * 864e5).toISOString(); localStorage.setItem("studyboard:aiPro", JSON.stringify(t)); localStorage.setItem("studyboard:offerPopAt", "0"); localStorage.removeItem("studyboard:pace"); localStorage.setItem("studyboard:proShownAt", String(Date.now() - 3600e3)); S.out("week"); });
     ok(!(await A.page.$("#qod")), "a new week, but the Pro sheet was shown an hour ago: no popup (offers pace themselves)");
     await A.page.evaluate(() => { localStorage.setItem("studyboard:proShownAt", String(Date.now() - 2 * 864e5)); window.__SB_STARTER.out("week"); });
     ok(!!(await A.page.$("#qod .st-pop.st-week, #qod.st-week")), "a day later, in a new week: the popup again");
     await closeAll(A.page);
 
     // 5. All used, and 7 days before the 2 months end: offers with what they made, the next exam, Pro's 40 times and the yearly price a month
-    await A.page.evaluate(() => { localStorage.setItem("studyboard:offerPopAt", "0"); localStorage.setItem("studyboard:proShownAt", "0"); window.__SB_STARTER.out("used_up"); });
+    await A.page.evaluate(() => { localStorage.setItem("studyboard:offerPopAt", "0"); localStorage.removeItem("studyboard:pace"); localStorage.setItem("studyboard:proShownAt", "0"); window.__SB_STARTER.out("used_up"); });
     await A.page.waitForSelector("#qod .st-pop.st-all, #qod.st-all");
     pop = await txt(A.page, "#qod");
     ok(/You've Used 100% of Your AI for Pro Tools/.test(pop) && /Everything you made stays yours\./.test(pop), "all used: 100%, and everything made stays theirs");
@@ -199,13 +200,13 @@ const STUB = () => {
     await shot(A.page, "all-used-offer-desktop", "#qod .qod");
     await closeAll(A.page);
     await setSt(A.page, {windowEnds: iso(Date.now() + 5 * DAY), ended: false, started: true});
-    await A.page.evaluate(() => { localStorage.setItem("studyboard:offerPopAt", "0"); window.__SB_STARTER.soon(); });
+    await A.page.evaluate(() => { localStorage.setItem("studyboard:offerPopAt", "0"); localStorage.removeItem("studyboard:pace"); window.__SB_STARTER.soon(); });
     await A.page.waitForSelector("#qod .st-pop.st-soon, #qod.st-soon");
     pop = await txt(A.page, "#qod");
     ok(/Your First 2 Months End \w+ \d+/.test(pop) && /about 40 times as much AI/.test(pop) && /Everything you make stays yours\./.test(pop), "7 days before the end: when, how much is used, Pro's 40 times: " + pop);
     await shot(A.page, "seven-days-left-offer-desktop", "#qod .qod");
     await closeAll(A.page);
-    await A.page.evaluate(() => { localStorage.setItem("studyboard:offerPopAt", "0"); window.__SB_STARTER.soon(); });
+    await A.page.evaluate(() => { localStorage.setItem("studyboard:offerPopAt", "0"); localStorage.removeItem("studyboard:pace"); window.__SB_STARTER.soon(); });
     ok(!(await A.page.$("#qod")), "and only once");
 
     // 7. Pro's sheet says how much more
@@ -253,7 +254,7 @@ const STUB = () => {
     await C.page.setViewportSize({width: 390, height: 844}); await closeAll(C.page);
     await setSt(C.page, {weekLeft: 15}); await C.page.evaluate(() => __SB_STARTER.toast("This week's AI for Pro tools: 15% left", null, {label: "See Your AI", fn: () => {}}));
     await C.page.waitForTimeout(400); await shot(C.page, "low-line-phone");
-    await C.page.evaluate(() => { localStorage.setItem("studyboard:offerPopAt", "0"); localStorage.setItem("studyboard:proShownAt", "0"); window.__SB_STARTER.out("week"); });
+    await C.page.evaluate(() => { localStorage.setItem("studyboard:offerPopAt", "0"); localStorage.removeItem("studyboard:pace"); localStorage.setItem("studyboard:proShownAt", "0"); window.__SB_STARTER.out("week"); });
     await C.page.waitForSelector("#qod .st-pop.st-week, #qod.st-week"); await shot(C.page, "weekly-popup-phone");
     await C.ctx.close();
   } finally { await browser.close(); }

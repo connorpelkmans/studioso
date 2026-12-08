@@ -72,7 +72,7 @@
         nodes.forEach((b, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = "\u2003".repeat(depth(b)) + nm(b) + (cnt(b) ? ` (${cnt(b)})` : ""); if (b.dataset.c && b.dataset.c !== "all") o.dataset.course = b.dataset.c; if (b === cur) o.selected = true; sel.appendChild(o); });
         sel.addEventListener("change", () => { const b = nodes[Number(sel.value)]; if (b) b.click(); });
         // Scan to PDF and Convert don't fit beside the folder and sort on one line: with Cloud and Recently Deleted they go in a ⋯ More menu
-        const extra = ft ? [...ft.children].filter(c => c.matches(".pde-scan-btn, [data-act='pdt-convert'], [data-act='pdt-batch']")) : [];
+        const extra = ft ? [...ft.children].filter(c => c.matches(".pde-scan-btn, [data-act='pdt-tools'], [data-act='pdt-convert'], [data-act='pdt-batch']")) : [];
         if (ft) [...ft.children].filter(c => c.matches(".cl-btn, [data-act='trash-open'], .trash-btn")).forEach(c => {
           if (extra.length) { if (c.matches(".trash-btn")) { const l = document.createElement("span"); l.textContent = "Recently Deleted"; c.insertBefore(l, c.querySelector("span")); } extra.push(c); return; }
           c.classList.add("ph-ic"); row.appendChild(c);

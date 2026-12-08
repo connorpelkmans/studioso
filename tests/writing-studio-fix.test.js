@@ -107,7 +107,10 @@ const sameOutside = (a, b, from, to) => b.startsWith(a.slice(0, from)) && b.ends
   const none = CITE.refAdd("Just my essay.", src, refs, {head: "References"}), r2 = CITE.applyEdits("Just my essay.", none.edits);
   ok(none.made && r2.text === "Just my essay.\n\nReferences\nLee, K., & Ng, M. (2019). Urban trees.\nSmith, J. (2021). Parks and heat.\nWorld Health Organization. (2023). Heat and health.", "no list: one is made at the end: " + JSON.stringify(r2.text));
   const num = CITE.refAdd("Text [1].\n\nReferences\n[1] J. Smith, \"Parks and heat,\" 2021.", src, refs);
-  ok(num.numbered && !num.edits.length, "a numbered list is left alone (its numbers follow the citations)"); }
+  const rn = CITE.applyEdits("Text [1].\n\nReferences\n[1] J. Smith, \"Parks and heat,\" 2021.", num.edits).text.split("References\n")[1].split("\n");
+  ok(num.numberedEnd && rn.length === 3 && /^\[1\] J\. Smith/.test(rn[0]) && /^\[2\] Lee/.test(rn[1]) && /^\[3\] World Health/.test(rn[2]), "a numbered list: the missing ones go at the end, numbered on from the last: " + JSON.stringify(rn));
+  const dotted = CITE.refAdd("Text 1.\n\nReferences\n1. Smith, J. Parks and heat. 2021.", src, refs), rd = CITE.applyEdits("Text 1.\n\nReferences\n1. Smith, J. Parks and heat. 2021.", dotted.edits).text;
+  ok(/\n2\. Lee/.test(rd) && /\n3\. World Health/.test(rd), "numbered like the list's own (2. and 3.)"); }
 
 /* a citation whose source is in the draft's own list but not in Writing Studio's sources: the paper is fine, so it's a note with Add to Sources, not an error */
 {

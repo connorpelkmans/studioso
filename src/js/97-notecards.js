@@ -663,17 +663,17 @@ function decorateDeck(){
   document.addEventListener("dragstart", e => { if (e.target.closest && e.target.closest("[data-sortable] > [data-sort-id]")) e.preventDefault(); });
 })();
 const RA_MQ = matchMedia("(max-width:600px)");
-// A flashcard deck does the same on every screen size
-const RA_DECK_KEEP = ["fc-study", "lrn-start", "fc-quiz", "mt-start", "pub-deck", "pro-ic-drafts"];
+// A flashcard deck: Study, Learn and Practice Quiz stay out; Match, Paste Cards, Listen, Publish and the rest fold into More
+const RA_DECK_KEEP = ["fc-study", "lrn-start", "fc-quiz"];
 // An iPad held upright: a header's buttons stay on one line at the right, the least useful folding into More until they fit
 const RA_TAB_MQ = matchMedia("(min-width:701px) and (max-width:1100px) and (orientation:portrait) and (pointer:coarse)");
-const RA_TAB_FOLD = ["import-syllabus", "lec-open", "lms-go"];
+const RA_TAB_FOLD = ["import-syllabus", "lms-go"];
 function raFitTablet(ra){
   const btns = [...ra.children].filter(b => b.matches("button.btn, a.btn"));
   const line = () => btns.length && ra.getBoundingClientRect().height <= Math.max(...[...ra.children].map(b => b.getBoundingClientRect().height)) * 1.5;
   if (btns.length < 3 || line()) return;
   const primary = btns.find(b => b.classList.contains("primary")) || btns[btns.length - 1];
-  const keep = b => b === primary || b.classList.contains("ai-btn");
+  const keep = b => b === primary || b.classList.contains("ai-btn") || b.hasAttribute("data-ra-keep");
   // the named ones first, then anything else from the right
   const order = btns.filter(b => !keep(b)).sort((a, b) => {
     const r = x => { const i = RA_TAB_FOLD.indexOf(x.dataset.act); return i < 0 ? -1 : i; };
@@ -700,10 +700,13 @@ function raMore(onlyGx){
     const wraps = btns.length >= 2 && ra.getBoundingClientRect().height > btns[0].getBoundingClientRect().height * 1.6;
     if (!gxp && (deck ? btns.filter(b => !RA_DECK_KEEP.includes(b.dataset.act)).length < 2 : btns.length < 3 && !wraps)) return;
     ra.dataset.ra = "1";
-    const primary = btns.find(b => b.classList.contains("primary")) || btns[btns.length - 1];
+    // a deck's Study leads even when the progress panel below holds the page's primary (Study N Due)
+    const primary = btns.find(b => b.classList.contains("primary")) || btns.find(b => b.dataset.act === "fc-study") || btns[btns.length - 1];
     const keep = gxp && !RA_MQ.matches ? btns.filter(b => !b.classList.contains("gx-assign")) : deck ? btns.filter(b => b === primary || RA_DECK_KEEP.includes(b.dataset.act))
-      // a deck on a phone keeps Learn beside Study (97-learn.js)
-      : ra.closest(".deck-head") ? btns.filter(b => b === primary || b.dataset.act === "lrn-start") : [primary];
+      // a deck on a phone keeps Learn and Practice Quiz beside Study (97-learn.js)
+      : ra.closest(".deck-head") ? btns.filter(b => b === primary || RA_DECK_KEEP.includes(b.dataset.act))
+      // a button marked data-ra-keep stays out on a phone too (a course's Record This Class, 99-pro.js)
+      : [primary].concat(btns.filter(b => b !== primary && b.hasAttribute("data-ra-keep")));
     const box = document.createElement("div"); box.className = "ra-more";
     box.innerHTML = `<button type="button" class="btn ra-more-btn" aria-haspopup="true" aria-expanded="false">More<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="ra-menu" role="menu" hidden></div>`;
     const menu = box.querySelector(".ra-menu");

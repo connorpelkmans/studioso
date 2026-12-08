@@ -1,5 +1,5 @@
 /* ===== module: 01-ai.js: the app's core, AI: providers, keys, consent, study sets, quizzes, syllabus reading, settings ===== */
-/* AI: Google Gemini (free) by default, or paid Gemini, Claude or ChatGPT with your own key */
+/* AI: the free AI on this device, or Studyboard AI Pro; a Gemini or Claude key of their own only for accounts Studyboard allows */
 const AI_ICON = '<svg class="ai-ic" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M11 2.5l1.6 4.4a3 3 0 0 0 1.8 1.8L18.8 10.3l-4.4 1.6a3 3 0 0 0-1.8 1.8L11 18.1l-1.6-4.4a3 3 0 0 0-1.8-1.8L3.2 10.3l4.4-1.6a3 3 0 0 0 1.8-1.8z"/><path d="M18.5 14.5l.8 2.1a1.5 1.5 0 0 0 .9.9l2.1.8-2.1.8a1.5 1.5 0 0 0-.9.9l-.8 2.1-.8-2.1a1.5 1.5 0 0 0-.9-.9l-2.1-.8 2.1-.8a1.5 1.5 0 0 0 .9-.9z"/></svg>';
 // 1.11.1: with a study companion out, AI work is presented as the companion's
 const aiWho = (fb) => { try { const n = window.SBCOMP && SBCOMP.aiName ? SBCOMP.aiName() : ""; return n || fb || ""; } catch(e) { return fb || ""; } };
@@ -372,6 +372,9 @@ async function aiProForget(){
    Gemini key or Studyboard AI Pro with Pro. Read when signed in and remembered on this device, so it holds offline; signed out or not
    allowed means no paid key of their own. A paid key saved before stays on the device but is never used. */
 const AI_PAID_OWN = ["anthropic", "openai"];
+/* Keys of their own are off for everyone: only accounts Studyboard allows (studyboard_grant_own_keys in supabase-own-keys.sql) may add a
+   free Gemini key or a Claude key. ChatGPT keys are never used, for anyone. */
+const AI_NEVER_OWN = ["openai"];
 const AI_OWNKEYS = (() => {
   const KEY = "studyboard:ownKeyAccess";
   let uid = null, checkedAt = 0, fake = null;
@@ -416,27 +419,26 @@ function aiHeldKeys(){
   if (k.gemini && !aiGemAllowed()) k.gemini = "";
   return k;
 }
-/* The free Gemini key option is gone for new students. It stays only for those already using Studyboard: an account made before
-   GEM_CUTOFF, or (not signed in) a Gemini key already on this device, which could only have been added before, since adding one
-   always needed an adult's signed-in account. An account made since then never sees the option, and a Gemini key that reaches it
-   anyway (from another device, the key sync, the clipboard) is ignored. (A session with no created_at, only in tests, counts as before.) */
-const GEM_CUTOFF = Date.parse("2026-12-01T00:00:00Z");
+/* A free Gemini key: only for accounts Studyboard allows (the same grant as a Claude key, studyboard_grant_own_keys), and only for
+   adults (aiAdult). Everyone else, students who added one before included, uses the AI that runs on their computer, the free trial,
+   or Studyboard AI Pro; a Gemini key that reaches them (saved before, another device, the key sync) is ignored. Signed out: none. */
 function aiGemAllowed(){
   try {
-    if (typeof sbUser !== "undefined" && sbUser && !sbUser.is_anonymous) { const t = Date.parse(sbUser.created_at || ""); return !(t >= GEM_CUTOFF); }
-    const raw = (state.settings && state.settings.ai) || {};
-    // (tests only: a signed-out "adult" stands for a student already using Studyboard, as in the tests written before this rule)
-    if (window.__SB_ADULT) return true;
-    return !!(aiLocalKeys.gemini || (raw.keys && raw.keys.gemini) || raw.key);
+    if (typeof sbUser !== "undefined" && sbUser && !sbUser.is_anonymous) return aiOwnPaidOk();
+    // (tests only: a signed-out test page's "adult" stands for an allowed account, as in the tests written before this rule)
+    return !!(window.__SB_TEST && window.__SB_ADULT);
   } catch (e) { return false; }
 }
 // Paid keys saved on this device that this account may not use
-function aiBlockedKeys(){ if (aiOwnPaidOk()) return {}; const k = aiHeldKeys(), out = {}; AI_PAID_OWN.forEach(p => { if (k[p]) out[p] = k[p]; }); return out; }
-// The one line that says why a saved Claude or ChatGPT key isn't used any more
+function aiBlockedKeys(){ const k = aiHeldKeys(), out = {}; AI_PAID_OWN.forEach(p => { if (k[p] && (!aiOwnPaidOk() || AI_NEVER_OWN.includes(p))) out[p] = k[p]; }); return out; }
+// The one line that says why a saved key of their own (Gemini, Claude, ChatGPT) isn't used any more
 function aiOwnGoneLine(){
-  const b = Object.keys(aiBlockedKeys()); if (!b.length) return "";
+  const b = Object.keys(aiBlockedKeys());
+  // a Gemini key saved before keys needed Studyboard's go-ahead (aiHeldKeys leaves it out): say so too
+  try { const raw = (state.settings && state.settings.ai) || {}; if (!aiGemAllowed() && (aiLocalKeys.gemini || (raw.keys && raw.keys.gemini) || raw.key)) b.unshift("gemini"); } catch (e) {}
+  if (!b.length) return "";
   const names = b.map(p => AI_PROVIDERS[p].short).join(" and "), paywall = (() => { try { return typeof PLAN !== "undefined" && !!PLAN && PLAN.paywall(); } catch (e) { return false; } })();
-  return `<p class="ai-disclaimer mini" id="aiOwnGone" style="margin:0">Studyboard no longer uses your own ${esc(names)} key, so nothing more is charged to it (it's still saved on this device). AI now works with a free Gemini key, or with Studyboard AI Pro in ${paywall ? `<button type="button" class="link-btn" data-act="plan-open" data-reason="Get Studyboard AI Pro with Pro">Pro</button>` : "Pro"}.</p>`;
+  return `<p class="ai-disclaimer mini" id="aiOwnGone" style="margin:0">Studyboard no longer uses your own ${esc(names)} key${b.length > 1 ? "s" : ""} (still saved on this device, and nothing more is charged to ${b.length > 1 ? "them" : "it"}). AI now works with the free AI that runs on your computer, or with Studyboard AI Pro in ${paywall ? `<button type="button" class="link-btn" data-act="plan-open" data-reason="Get Studyboard AI Pro with Pro">Pro</button>` : "Pro"}.</p>`;
 }
 // Test handle (only when a test page sets window.__SB_TEST)
 if (window.__SB_TEST) window.__sbAi = {cfg: () => aiCfg(), ownKeys: AI_OWNKEYS, proRefresh: () => aiProRefresh(), proGet: () => aiProGet(), useOwnMode: () => aiSaveCfg({provider: "anthropic", model: "studyboard"})};
@@ -548,7 +550,7 @@ function aiCfg(tool){
   const raw = (state.settings && state.settings.ai) || {};
   // A paid key of their own (Claude, ChatGPT) only for allowed accounts: otherwise it stays saved but is never used
   const keys = aiHeldKeys();
-  if (!aiOwnPaidOk()) AI_PAID_OWN.forEach(p => { keys[p] = ""; });
+  AI_PAID_OWN.forEach(p => { if (!aiOwnPaidOk() || AI_NEVER_OWN.includes(p)) keys[p] = ""; });
   let provider = AI_PROVIDERS[raw.provider] ? raw.provider : "gemini";
   let model = raw.model || (provider === "gemini" ? "auto" : AI_PROVIDERS[provider].models[0][0]);
   if (!keys[provider]) { const p = ["gemini", "anthropic", "openai"].find(x => keys[x]); if (p) { provider = p; model = p === "gemini" ? "auto" : AI_PROVIDERS[p].models[0][0]; } }
@@ -1153,13 +1155,13 @@ function trialOutPop(why){
   if (aiProAsking || typeof qodPop !== "function" || !sbUser) return false;
   try { const s = JSON.parse(localStorage.getItem(AI_TRIAL_OUT) || "{}"); if (s[sbUser.id]) return false; s[sbUser.id] = Date.now(); localStorage.setItem(AI_TRIAL_OUT, JSON.stringify(s)); } catch (e) { return false; }
   let w = null; try { aiReadyWhich.again = aiReadyWhich.end = true; w = aiReadyWhich(); } catch (e) {} finally { aiReadyWhich.again = aiReadyWhich.end = false; }
-  const today = why === "today", gb = w ? (w.kind === "e4b" ? "16GB" : "8GB") : "", lv = w && AI_LEVELS.find(l => l.id === (w.kind === "e4b" ? "16" : "8"));
+  const today = why === "today", gb = w ? (w.kind === "e4b" ? "16GB" : "8GB") : "";
   const x = AI_PRO_X;
   qodPop(`<div class="qod-eyebrow">Studyboard AI Pro</div><h2 id="qodT">${today ? "That's Today's Free AI" : "You've Used Your Free Weeks' AI"}</h2>
     <p class="te-lead">${today ? "You've used today's share of Studyboard AI Pro. More comes tomorrow." : "You've used all the Studyboard AI Pro your free weeks include."} If you'd like to keep going${today ? " today" : ""}:</p>
     <div class="to-opts">
       <button type="button" class="to-opt pro" data-qod-close data-to="pro"><span class="to-ic">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'}</span><span class="to-t"><b>Get Pro</b><span>About ${x}× as much Studyboard AI Pro every week, on any device, starting right away.</span></span></button>
-      ${w ? `<button type="button" class="to-opt" data-qod-close data-to="dev"><span class="to-ic dev">${'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'}</span><span class="to-t"><b>Studyboard AI Free ${esc(gb)}</b><span>Download it to run on this computer (~${lv ? lv.pct : ""}%). ${w.gb ? `About ${esc(w.gb)} GB, ready in a few minutes on Wi-Fi.` : "Ready in a few minutes."}</span></span></button>` : ""}
+      ${w ? `<button type="button" class="to-opt" data-qod-close data-to="dev"><span class="to-ic dev">${'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'}</span><span class="to-t"><b>Studyboard AI Free ${esc(gb)}</b><span>Download it to run on this computer, free and private. ${w.gb ? `About ${esc(w.gb)} GB, ready in a few minutes on Wi-Fi.` : "Ready in a few minutes."}</span></span></button>` : ""}
     </div>
     <div class="qod-foot"><button type="button" class="btn" data-qod-close data-to="no">${today ? "Wait for Tomorrow" : "Not Now"}</button></div>`, "reward te-pop to-pop qod-plain");
   const pop = document.getElementById("qod"); if (!pop) return true;
@@ -1941,7 +1943,7 @@ async function aiDevReadSources(sources, onStatus, signal){
     if (d && /^image\//.test(mime)) {
       if (onStatus) onStatus(`Reading the words in ${s.name || "your picture"} on this device…`);
       const r = await SBOCR.readImage(d, {signal, onProgress: x => onStatus && onStatus(`Reading the words in ${s.name || "your picture"} on this device… ${Math.round(x * 100)}%`)});
-      if (r.text.length < 15 || r.conf < OCR.unreadable) throw devUnreadable(r, "picture");
+      if (r.text.length < 15 || SBOCR.unreadable(r)) throw devUnreadable(r, "picture");
       s.part = {text: `${s.name ? s.name + " (a photo)" : "A photo"}:\n\n${r.text}`}; s.copyText = r.text;
       if (r.conf < OCR.hard) notes.push(`Parts of ${s.name || "your photo"} were hard to read, so check the cards against it.`);
       continue;
@@ -1951,7 +1953,7 @@ async function aiDevReadSources(sources, onStatus, signal){
       const words = pages.reduce((n, p) => n + p.lines.reduce((m, l) => m + SBSECT.words(l.text), 0), 0);
       if (pages.length && words >= pages.length * 25) continue;
       const r = await SBOCR.readPdf(s.pdfBytes, {onStatus, signal, name: s.name});
-      if (r.text.length < 30 || r.conf < OCR.unreadable) throw devUnreadable(r, "file");
+      if (r.text.length < 30 || SBOCR.unreadable(r)) throw devUnreadable(r, "file");
       s.ocrPages = r.pages; s.part = {text: r.text}; s.copyText = r.text;
       if (r.cut) notes.push(`${s.name || "Your PDF"} is long, so only its first ${r.pages.length} of ${r.total} pages were read on this device.`);
       if (r.conf < OCR.hard) notes.push(`Parts of ${s.name || "your scan"} were hard to read, so check the cards against it.`);
@@ -2060,52 +2062,75 @@ document.addEventListener("change", e => {
   box.innerHTML = aiStylePickHtml((courseOf(e.target.value) || {}).name || "", aiStylePicks(box));
   const cs = document.getElementById("aiCaseStyle"); if (cs) { const v = cs.value, t = document.createElement("div"); t.innerHTML = caseStyleSelect("aiCaseStyle", (courseOf(e.target.value) || {}).name || ""); const n = t.firstElementChild; if ([...n.options].some(o => o.value === v)) n.value = v; cs.replaceWith(n); }
 });
-function aiStudySheet(deckId, mode){
+/* Make Cards (was Create with AI): where it comes from (Files, Paste, Link, Photo), what it's for (the course and, when it has an exam
+   coming, that exam with its topics as chips: 99-make-cards.js), what to make, and Customise (counts, formats, exam style, difficulty,
+   model) folded away. One primary button. ctx (SBCARDS.make): {courseId, examId, topicId, text, fileId, noteId, title} fills it in. */
+function aiStudySheet(deckId, mode, ctx){
   if (inPreview()) { toast("AI features work in the Studyboard app and on your website, not in this preview"); return; }
-  if (typeof aiReadyFirst === "function" && aiReadyFirst(() => aiStudySheet(deckId, mode))) return;
-  const keyK = "ai-create:" + (deckId || "");
+  if (typeof aiReadyFirst === "function" && aiReadyFirst(() => aiStudySheet(deckId, mode, ctx))) return;
+  ctx = ctx && typeof ctx === "object" ? ctx : null;
+  const keyK = "ai-create:" + (deckId || "") + (ctx ? ":" + (ctx.fileId || ctx.noteId || ctx.topicId || ctx.courseId || "") : "");
   // one AI creation per deck (or none) at a time: an open one, still working or with your material in it, comes back as you left it
   if (sheetResume(keyK)) return;
   if (aiDevWeak() && !(typeof aiFirstDeckOk === "function" && aiFirstDeckOk())) { aiNotes16Sheet(); return; }
   if (!aiCfg().key) {
     const d0 = deckId ? state.decks[deckId] : null;
     aiSetupSheet(true, mode === "quiz" ? {feature: "Quiz From Slides or Notes", alt: {text: "make a practice quiz from one of your decks.", label: "Quiz From a Deck", act: "qz-from-deck"}}
-      : {feature: "Create with AI", alt: d0 ? {text: "add cards to this deck yourself, or paste a list.", label: "Edit Deck", act: "fc-edit", id: d0.id} : {text: "make a deck and add cards yourself, or paste a list.", label: "New Deck", act: "fc-new"}});
+      : {feature: "Make Cards", alt: d0 ? {text: "add cards to this deck yourself, or paste a list.", label: "Edit Deck", act: "fc-edit", id: d0.id} : {text: "make a deck and add cards yourself, or paste a list.", label: "New Deck", act: "fc-new"}});
     return;
   }
   const deck = deckId ? state.decks[deckId] : null;
-  const job = {sources: [], busy: false, key: keyK};
-  const courseId = deck ? deck.courseId : (ui.filter !== "all" ? ui.filter : "");
+  const job = {sources: [], busy: false, key: keyK, ctx};
+  // the course: the deck's, else the one it was opened for, else the course page or filter it was opened from
+  const courseId = deck ? deck.courseId || "" : ctx && ctx.courseId && courseOf(ctx.courseId) ? ctx.courseId : (ui.tab === "courses" && ui.courseId && courseOf(ui.courseId) ? ui.courseId : ui.filter && ui.filter !== "all" && courseOf(ui.filter) ? ui.filter : "");
   const storedFiles = Object.values(state.files).filter(readableFile);
-  openSheet(`<form class="sheet ai-sheet">${head(mode === "quiz" ? "Make a Quiz with AI" : mode === "cards" ? (deck ? `Flashcards with AI: ${deck.name}` : "Make Flashcards with AI") : deck ? `Create with AI: ${deck.name}` : "Create Flashcards and Quizzes with AI")}
+  const MKC = window.SBCARDS && SBCARDS.forHtml ? SBCARDS : null;
+  const tab = (id, label, extra) => `<button type="button" class="mk-tab" role="tab" id="mkTab-${id}" data-mk-tab="${id}" aria-controls="mkPane-${id}" aria-selected="${id === "files"}" tabindex="${id === "files" ? 0 : -1}">${label}${extra || ""}</button>`;
+  const linkOn = !!(window.SBLINKCARDS && mode !== "quiz") && !inPreview();
+  const title = mode === "quiz" ? "Make a Practice Quiz" : deck ? `Make Cards: ${deck.name}` : "Make Cards";
+  openSheet(`<form class="sheet ai-sheet mk-sheet">${head(title)}
     <div class="sheet-body" id="aiBody">
+      <div class="mk-tabs" role="tablist" aria-label="Where it comes from">${tab("files", "Files")}${tab("paste", "Paste")}${linkOn ? tab("link", "Link", SBLINKCARDS.badge ? SBLINKCARDS.badge() : "") : ""}${tab("photo", "Photo")}</div>
+      <div class="mk-pane" id="mkPane-files" role="tabpanel" aria-labelledby="mkTab-files" data-mk-pane="files">
       <div class="drop" id="aiDrop">
         <p style="margin:0 0 10px"><strong>Add your lecture slides, notes or readings.</strong><br><span class="mini">PDF works best (slides and diagrams are read too), but PowerPoint, Word, images and text work as well. You can add several.</span></p>
-        <div class="row-actions" style="justify-content:center"><button type="button" class="btn primary" id="aiPick">Choose Files</button>${storedFiles.length ? `<select id="aiFromFiles" aria-label="Add a file from your Files"><option value="">Add from your Files…</option>${storedFiles.sort((a, b) => a.name.localeCompare(b.name)).map(f => { const c = courseOf(f.courseId); return `<option value="${esc(f.id)}">${esc(f.name)}${c ? " (" + esc(courseLabel(c)) + ")" : ""}</option>`; }).join("")}</select>` : ""}</div>
+        <div class="row-actions" style="justify-content:center"><button type="button" class="btn" id="aiPick">Choose Files</button>${storedFiles.length ? `<select id="aiFromFiles" aria-label="Add a file from your Files"><option value="">Add from your Files…</option>${storedFiles.sort((a, b) => a.name.localeCompare(b.name)).map(f => { const c = courseOf(f.courseId); return `<option value="${esc(f.id)}">${esc(f.name)}${c ? " (" + esc(courseLabel(c)) + ")" : ""}</option>`; }).join("")}</select>` : ""}</div>
         <input type="file" id="aiFile" multiple accept=".pdf,.pptx,.docx,.xlsx,.csv,.txt,.md,.png,.jpg,.jpeg,.webp,.heic,application/pdf,image/*,text/plain" class="sr" tabindex="-1">
-      </div>
-      <ul class="ai-srcs" id="aiSrcs"></ul>
-      <details id="aiPasteD"><summary>Or Paste Notes or Text</summary><textarea id="aiPaste" style="min-height:110px;margin-top:8px" placeholder="Paste lecture notes, a study guide or a chapter summary…" data-noenter></textarea></details>
-      ${window.SBLINKCARDS && mode !== "quiz" ? SBLINKCARDS.html() : ""}
-      <fieldset><legend>Make</legend>
-        <div class="ai-make"><label class="mi-check"><input type="checkbox" id="aiCards" checked> Flashcards</label>${seg("aiCardN", [["auto", "Auto"], ["10", "10"], ["20", "20"], ["30", "30"], ["50", "50"]], "auto")}</div>
-        <div class="ai-make"><label class="mi-check"><input type="checkbox" id="aiQuiz" checked> Practice quiz</label>${seg("aiQuizN", [["5", "5"], ["10", "10"], ["20", "20"], ["30", "30"]], "10")}</div>
-        <div class="ai-make"><label class="mi-check"><input type="checkbox" id="aiCase"> Case studies</label>${seg("aiCaseN", [["1", "1"], ["2", "2"], ["3", "3"]], "1")}${caseStyleSelect("aiCaseStyle", (courseOf(courseId) || {}).name || "")}<span class="mini">Realistic scenarios from your field that unfold step by step and test how you apply the material.</span></div>
+      </div></div>
+      <div class="mk-pane" id="mkPane-paste" role="tabpanel" aria-labelledby="mkTab-paste" data-mk-pane="paste" hidden>
+        <label class="f" id="aiPasteD"><span class="lh">Notes or Text</span><textarea id="aiPaste" style="min-height:130px" placeholder="Paste lecture notes, a study guide or a chapter summary…" data-noenter></textarea></label></div>
+      ${linkOn ? `<div class="mk-pane" id="mkPane-link" role="tabpanel" aria-labelledby="mkTab-link" data-mk-pane="link" hidden>${(b => b ? `<p class="mk-pane-badge">${b}</p>` : "")(SBLINKCARDS.badge ? SBLINKCARDS.badge() : "")}${SBLINKCARDS.html()}</div>` : ""}
+      <div class="mk-pane" id="mkPane-photo" role="tabpanel" aria-labelledby="mkTab-photo" data-mk-pane="photo" hidden>
+        <div class="drop"><p style="margin:0 0 10px"><strong>Photos of your notes, slides or the board.</strong><br><span class="mini">Each photo is read like a page, handwriting too. Take one now or pick from your photos.</span></p>
+        <div class="row-actions" style="justify-content:center"><button type="button" class="btn" id="mkPhotoPick">Take or Choose Photos</button></div>
+        <input type="file" id="mkPhoto" multiple accept="image/*" class="sr" tabindex="-1"></div></div>
+      <ul class="ai-srcs" id="aiSrcs" aria-label="Your material"></ul>
+      ${mode === "quiz" ? (deck ? "" : `<label class="f">Course<select id="aiCourse">${courseSelectHtml(courseId)}</select></label>`) : `<fieldset class="mk-for"><legend>What's It For?</legend>
+        ${deck ? `<p class="mini" style="margin:0">Adding to <b>${esc(deck.name)}</b>${courseOf(deck.courseId) ? ` in ${esc(courseLabel(courseOf(deck.courseId)))}` : ""}.</p>` : `<label class="f"><span class="lh">Course</span><select id="aiCourse">${courseSelectHtml(courseId)}</select></label>`}
+        <div id="mkFor">${MKC ? MKC.forHtml(courseId, ctx, deck) : ""}</div></fieldset>`}
+      <fieldset class="mk-what"><legend>Make</legend>
+        <div class="mk-kinds" role="group" aria-label="What to make">
+          <label class="mk-kind"><input type="checkbox" id="aiCards" checked><span>Flashcards</span></label>
+          <label class="mk-kind"><input type="checkbox" id="aiQuiz" checked><span>Practice Quiz</span></label>
+          <label class="mk-kind"><input type="checkbox" id="aiCase"><span>Case Study</span></label></div>
       <p class="mini ai-est" id="aiEst" aria-live="polite" hidden></p>
       </fieldset>
-      <fieldset><legend>Style</legend>
+      <details class="mk-cust" id="mkCust"><summary>Customise <span class="mini">How many, question style, difficulty</span></summary>
+        <div class="mk-cust-b">
+        <div class="ai-make" data-mkc="cards"><span class="lh">Flashcards</span>${seg("aiCardN", [["auto", "Auto"], ["10", "10"], ["20", "20"], ["30", "30"], ["50", "50"]], "auto")}</div>
+        <div class="ai-make" data-mkc="quiz"><span class="lh">Quiz Questions</span>${seg("aiQuizN", [["5", "5"], ["10", "10"], ["20", "20"], ["30", "30"]], "10")}</div>
+        <div class="ai-make" data-mkc="case"><span class="lh">Case Studies</span>${seg("aiCaseN", [["1", "1"], ["2", "2"], ["3", "3"]], "1")}${caseStyleSelect("aiCaseStyle", (courseOf(courseId) || {}).name || "")}<span class="mini">Realistic scenarios from your field that unfold step by step and test how you apply the material.</span></div>
         <label class="f"><span class="lh">Your Own Style or Exam Format <span class="hint">optional, comes first</span></span><textarea id="aiStyle" rows="2" maxlength="1500" placeholder="e.g. AP-style multiple choice with rationales, or my professor's short case-study questions, or 60-minute midterm with 20 multiple choice and 5 short answers" data-noenter></textarea></label>
         <div class="chips ai-recent" id="aiRecent" role="group" aria-label="Your recent styles"></div>
         <div id="aiStylePick">${aiStylePickHtml((courseOf(courseId) || {}).name || "")}</div>
-      </fieldset>
-      <fieldset><legend>Difficulty</legend>${seg("aiDiff", [["mixed", "Mixed"], ["easier", "Easier"], ["harder", "Harder"]], "mixed")}</fieldset>
-      ${deck ? "" : `<label class="f">Course<select id="aiCourse">${courseSelectHtml(courseId)}</select></label>`}
-      ${aiModelBar()}
+        <div class="f"><span class="lh">Difficulty</span>${seg("aiDiff", [["mixed", "Mixed"], ["easier", "Easier"], ["harder", "Harder"]], "mixed")}</div>
+        ${aiModelBar()}
+        </div></details>
       ${aiFirstDeckNote()}
-      <p class="mini" style="margin:0">${aiCfg().provider === "gemini" ? "On Gemini's free tier, Google may use what you upload to improve its products, so leave out private or sensitive information. " : ""}AI can make mistakes: your set opens as it's written, so you can check, edit or delete anything.</p>
+      <p class="mini" style="margin:0">${aiCfg().provider === "gemini" ? "On Gemini's free tier, Google may use what you upload to improve its products, so leave out private or sensitive information. " : ""}AI can make mistakes: ${mode === "quiz" ? "your quiz opens as it's written" : "new cards arrive as drafts for you to approve"}, so you can check, edit or delete anything.</p>
       <p class="status-msg" id="aiStatus" style="margin:0" aria-live="polite"></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="aiGo">${AI_ICON} Create</button></div>
+    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="aiGo">${AI_ICON} ${mode === "quiz" ? "Make Quiz" : "Make Cards"}</button></div>
   </form>`);
   const sheetEl = dlg.querySelector(".ai-sheet"), inS = q => sheetEl.querySelector(q);
   // the AI on this computer loads (and reads its card instructions) while the student adds their material
@@ -2125,21 +2150,54 @@ function aiStudySheet(deckId, mode){
     el.hidden = false;
     el.innerHTML = `On this computer: <b>${aiDur(secs)}</b> for ${esc(what)}.` + (secs > 180 ? ` That's a long wait here${wc && cv !== "auto" ? ": Auto (about 30 cards) is quicker" : ""}. You can tap outside this window and keep using Studyboard while it works; you'll be told when it's ready.` : "");
   };
-  sheetEl.addEventListener("change", e => { if (/^(aiCardN|aiQuizN)$/.test(e.target.name || "") || /^(aiCards|aiQuiz)$/.test(e.target.id || "")) est(); });
+  // only what's being made shows its count, and Question Formats only when a quiz or a case study is being made
+  const kinds = () => {
+    const on = {cards: inS("#aiCards").checked, quiz: inS("#aiQuiz").checked, case: inS("#aiCase").checked};
+    sheetEl.querySelectorAll("[data-mkc]").forEach(r => { r.hidden = !on[r.dataset.mkc]; });
+    const f = inS(".ai-fmts-f"); if (f) f.hidden = !on.quiz && !on.case;
+    sheetEl.querySelectorAll(".mk-kind").forEach(l => l.classList.toggle("on", l.querySelector("input").checked));
+    const go = inS("#aiGo"); if (go && !job.busy) go.innerHTML = `${AI_ICON} ${on.cards ? "Make Cards" : on.quiz && !on.case ? "Make Quiz" : on.case && !on.quiz ? "Make Case Study" : "Make Cards"}`;
+  };
+  sheetEl.addEventListener("change", e => { if (/^(aiCardN|aiQuizN)$/.test(e.target.name || "") || /^(aiCards|aiQuiz)$/.test(e.target.id || "")) est(); if (/^(aiCards|aiQuiz|aiCase|aiCourse)$/.test(e.target.id || "")) setTimeout(kinds, 0); });
   est();
+  // the source tabs: Files, Paste, Link, Photo (everything added on any of them counts; a tab only changes what's shown)
+  const tabTo = (id, focus) => {
+    if (id === "link") { const d = inS("#aiLinkD"); if (d && !d.open) { d.open = true; setTimeout(() => { if (d.open) tabTo("link", focus); }, 0); return; } }
+    sheetEl.querySelectorAll("[data-mk-tab]").forEach(b => { const on = b.dataset.mkTab === id; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+    sheetEl.querySelectorAll("[data-mk-pane]").forEach(p => { p.hidden = p.dataset.mkPane !== id; });
+    const wide = window.matchMedia("(min-width:601px)").matches;
+    if (wide && !focus && (id === "paste" || id === "link")) setTimeout(() => { const t = inS(id === "paste" ? "#aiPaste" : "#aiLink"); if (t && !t.closest("[hidden]")) t.focus(); }, 0);
+  };
+  sheetEl.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-mk-tab]"); if (b) tabTo(b.dataset.mkTab); });
+  sheetEl.querySelector(".mk-tabs").addEventListener("keydown", e => {
+    if (!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) return;
+    const ts = [...sheetEl.querySelectorAll("[data-mk-tab]")], i = ts.findIndex(b => b.getAttribute("aria-selected") === "true");
+    const j = e.key === "Home" ? 0 : e.key === "End" ? ts.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + ts.length) % ts.length;
+    e.preventDefault(); tabTo(ts[j].dataset.mkTab, true);
+  });
+  // a link put in from elsewhere (a shared video) shows its tab
+  { const d = inS("#aiLinkD"); if (d) d.addEventListener("toggle", () => { const p = inS("#mkPane-link"); if (d.open && p && p.hidden) tabTo("link"); }); }
+  job.tabTo = tabTo;
   sheetKeep(keyK, {name: aiWho("AI"), busy: () => job.busy, drop: () => { job.dropped = true; if (job.ac) try { job.ac.abort(); } catch (e) {} },
     dirty: () => job.busy || job.sources.length > 0 || !!(inS("#aiPaste") && inS("#aiPaste").value.trim()) || !!(inS("#aiLink") && inS("#aiLink").value.trim()) || !!(inS("#aiStyle") && inS("#aiStyle").value.trim() && !(deck && inS("#aiStyle").value.trim() === String(deck.aiStyle || "").trim()))});
   if (mode === "cards" || mode === "quiz") {
-    const row = id => $(id) && $(id).closest(".ai-make");
-    if (mode === "cards") { [row("#aiQuiz"), row("#aiCase")].forEach(r => { if (r) r.hidden = true; }); $("#aiQuiz").checked = false; $("#aiCase").checked = false; }
-    else { const r = row("#aiCards"); if (r) r.hidden = true; $("#aiCards").checked = false; $("#aiQuiz").checked = true; }
+    const kind = id => $(id) && $(id).closest(".mk-kind");
+    if (mode === "cards") { $("#aiQuiz").checked = false; $("#aiCase").checked = false; }
+    else { const r = kind("#aiCards"); if (r) r.hidden = true; $("#aiCards").checked = false; $("#aiQuiz").checked = true; }
   }
+  kinds();
   const status = $("#aiStatus"), srcList = $("#aiSrcs");
   const drawSrcs = () => {
     const total = job.sources.reduce((s, x) => s + aiSourceBytes(x), 0);
     srcList.innerHTML = job.sources.map((s, i) => `<li><span class="ficon k-${s.kind === "PDF" ? "pdf" : s.kind === "Image" ? "image" : "text"}" aria-hidden="true">${esc(s.kind === "Slides" ? "PPT" : s.kind === "Document" ? "DOC" : s.kind === "Image" ? "IMG" : s.kind === "PDF" ? "PDF" : "TXT")}</span><span class="nm">${esc(s.name)}</span><span class="mini">${s.part.text ? Math.round(s.size / 1000) + "k characters" : fmtSize(s.size)}</span><button type="button" class="x-btn" data-rm="${i}" aria-label="Remove ${esc(s.name)}">${CLOSE}</button></li>`).join("");
     if (total > AI_LIMIT_BYTES) status.textContent = "That's more than can be sent at once (about 13 MB of files). Remove some, or split big PDFs.";
+    matchFor();
   };
+  // once there's material, the exam topics it's about are ticked (until the student picks for themselves)
+  let matchT = 0;
+  const matchFor = () => { clearTimeout(matchT); matchT = setTimeout(() => { if (!sheetEl.isConnected || !window.SBCARDS || !SBCARDS.forMatch) return;
+    const p = inS("#aiPaste"); SBCARDS.forMatch(sheetEl, job.sources.map(x => x.name + " " + String((x.part && x.part.text) || "").slice(0, 3000)).join("\n") + " " + (p ? p.value.slice(0, 3000) : "")); }, 250); };
+  sheetEl.addEventListener("input", e => { if (e.target && e.target.id === "aiPaste") matchFor(); });
   const addFiles = async list => {
     for (const f of list) {
       status.textContent = `Reading ${f.name}…`;
@@ -2149,6 +2207,8 @@ function aiStudySheet(deckId, mode){
     }
   };
   $("#aiPick").addEventListener("click", () => $("#aiFile").click());
+  $("#mkPhotoPick").addEventListener("click", () => $("#mkPhoto").click());
+  $("#mkPhoto").addEventListener("change", e => { const l = [...(e.target.files || [])]; e.target.value = ""; addFiles(l); });
   $("#aiFile").addEventListener("change", e => { const l = [...(e.target.files || [])]; e.target.value = ""; addFiles(l); });
   const drop = $("#aiDrop");
   ["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
@@ -2173,6 +2233,19 @@ function aiStudySheet(deckId, mode){
     if (f && r[Number(f.dataset.forget)]) { aiForgetStyle(r[Number(f.dataset.forget)]); drawRecent(); }
   });
   if (deck && deck.aiStyle) $("#aiStyle").value = deck.aiStyle;
+  // opened for something (SBCARDS.make): its text, note or file is the material, ready to go
+  if (ctx) {
+    const named = String(ctx.title || "").replace(/\.[^.\s]{2,5}$/, "").slice(0, 70);
+    const origin = ctx.fileId && state.files[ctx.fileId] ? {k: "file", id: ctx.fileId} : ctx.noteId && state.notes[ctx.noteId] ? {k: "note", id: ctx.noteId} : null;
+    const nt = ctx.noteId && state.notes[ctx.noteId];
+    const text = String(ctx.text || (nt ? nt.text : "") || "").trim().slice(0, 60000);
+    if (text) { job.sources.push(Object.assign({name: ctx.fileId && ctx.text ? `Highlights from ${named || "your reading"}` : named || (nt ? String(nt.text).split("\n")[0].slice(0, 60) : "Your text"), kind: "Text", size: text.length, part: {text: (named ? named + ":\n\n" : "") + text}}, origin ? {origin} : {})); drawSrcs(); }
+    else if (ctx.fileId && state.files[ctx.fileId] && readableFile(state.files[ctx.fileId])) {
+      const f = state.files[ctx.fileId]; status.textContent = `Getting ${f.name}…`;
+      fileBytes(f).then(async bytes => { const n0 = job.sources.length; await addFiles([new File([bytes], fileNameOf(f), {type: fileTypeOf(f)})]); if (job.sources.length > n0) job.sources[job.sources.length - 1].origin = {k: "file", id: f.id}; })
+        .catch(() => { status.textContent = `Couldn't get ${f.name}${navigator.onLine === false ? " while offline" : ""}. Add it again from Files.`; });
+    }
+  }
   // Cancel while it's still making the set throws that work away: ask first (✕ or a tap outside sets it aside and it keeps going)
   { const cx = dlg.querySelector('.ai-sheet .sheet-foot [data-act="close"]'); if (cx) cx.addEventListener("click", e => { if (!job.busy) return; e.stopPropagation(); e.preventDefault();
     askBox({title: "Stop Creating?", text: "It's still being made. Stop now and it's thrown away, or keep it going: tap outside this window and it finishes in the background.", yes: "Stop and Discard", no: "Keep Going", danger: true}).then(ok => { if (ok && dlg.open && dlg.contains(cx)) dlg.close(); }); }); }
@@ -2188,10 +2261,12 @@ function aiStudySheet(deckId, mode){
     const val = n => (dlg.querySelector(`input[name=${n}]:checked`) || {}).value;
     const custom = $("#aiStyle").value.trim(), picks = aiStylePicks(dlg);
     const {style, name: styleName} = aiComposeStyle(custom, picks), cId = deck ? deck.courseId : ($("#aiCourse") ? $("#aiCourse").value : "");
+    // What it's for: the exam topics ticked (their links get the new cards, so readiness counts them)
+    const MK = window.SBCARDS && SBCARDS.forRead ? SBCARDS : null, forP = MK && mode !== "quiz" ? MK.forRead(sheetEl) : null;
     if (viaLink) { SBLINKCARDS.run({deck, courseId: cId, mode, job, keepKey: keyK, files: job.sources.slice(), pasted, style, styleName, custom, difficulty: val("aiDiff"), cards: wantCards, quiz: wantQuiz, cases: wantCase, caseCount: val("aiCaseN") || "1", caseStyle: $("#aiCaseStyle") ? $("#aiCaseStyle").value : "auto", cardCount: val("aiCardN") || "auto", quizCount: val("aiQuizN") || "10"}); return; }
     job.busy = true; const go = $("#aiGo"), goWas = go.innerHTML; go.disabled = true; go.classList.add("busy", "ai-going");
     // the button itself says it's working, with a clock, so a long wait never looks like nothing happened
-    const t0 = Date.now(), goClock = () => { const sec = Math.floor((Date.now() - t0) / 1000); go.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Creating… ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
+    const t0 = Date.now(), goClock = () => { const sec = Math.floor((Date.now() - t0) / 1000); go.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Making… ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
     goClock(); const goTick = setInterval(() => { if (!job.busy || !go.isConnected) clearInterval(goTick); else goClock(); }, 1000);
     const goBack = () => { clearInterval(goTick); go.innerHTML = goWas; go.classList.remove("ai-going"); };
     const ac = typeof AbortController === "function" ? new AbortController() : null;
@@ -2200,14 +2275,17 @@ function aiStudySheet(deckId, mode){
     status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${esc(brand)} is reading your material and writing ${[wantCards && "flashcards", wantQuiz && "a quiz", wantCase && "case studies"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1")}. This usually takes 20 to 60 seconds…`;
     aiShowStatus(status);
     // The set is built where it will live: its deck (or quiz) opens now and fills in as each part is finished
-    const quizOnly = !deck && !wantCards, isNew = !deck;
+    // One destination: cards for a course go to its main deck ("<Course> cards" is made when it has none)
+    const main = !deck && wantCards && cId && MK && MK.mainDeck ? MK.mainDeck(cId) : null, into = deck || main;
+    const quizOnly = !into && !wantCards, isNew = !into;
     const firstName = (sources[0] && sources[0].name && sources[0].name !== "Pasted notes" ? String(sources[0].name).replace(/\.[^.]+$/, "") : "") || (quizOnly ? "Practice Quiz" : "AI Study Set");
-    const d0 = deck ? clone(state.decks[deck.id]) : normDeck(Object.assign({id: uid(), created: Date.now(), name: firstName.slice(0, 80), courseId: cId || ""}, quizOnly ? {quizOnly: true} : {}));
+    const keepName = !into && wantCards && !!cId && !!MK && !!MK.newDeckName;
+    const d0 = into ? clone(state.decks[into.id]) : normDeck(Object.assign({id: uid(), created: Date.now(), name: (keepName ? MK.newDeckName(cId) : firstName).slice(0, 80), courseId: cId || ""}, quizOnly ? {quizOnly: true} : {}));
     const qzId = wantQuiz ? uid() : "";
     if (wantQuiz) d0.aiQuizzes = (d0.aiQuizzes || []).concat({id: qzId, title: uniqueQuizTitle(styleName || "Practice Quiz"), style: style || "", created: Date.now(), sources: sources.map(x => x.name), questions: [], results: []});
     d0.updated = Date.now();
     applyChanges([{kind: "deck", id: d0.id, after: d0}], null);
-    const L = aiLiveStart({deckId: d0.id, quizId: qzId, ac, isNew, name: d0.name, quizTitle: wantQuiz ? d0.aiQuizzes[d0.aiQuizzes.length - 1].title : "", maxCards: Number(val("aiCardN")) > 0 ? Math.ceil(Number(val("aiCardN")) * 1.2) : 60,
+    const L = aiLiveStart({deckId: d0.id, quizId: qzId, ac, isNew, keepName, drafts: wantCards && !!MK, link: forP, name: d0.name, quizTitle: wantQuiz ? d0.aiQuizzes[d0.aiQuizzes.length - 1].title : "", maxCards: Number(val("aiCardN")) > 0 ? Math.ceil(Number(val("aiCardN")) * 1.2) : 60,
       what: [wantCards && "flashcards", wantQuiz && "quiz questions", wantCase && "case studies"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1")});
     // the sheet is done with: it closes, and the job carries on here
     // (set aside with its files, not cleared: if nothing can be made, Try Again brings it back as it was, with the reason)
@@ -2234,7 +2312,8 @@ const aiLiveOn = id => !!(AI_LIVE[id] && !AI_LIVE[id].done);
 function aiLiveStart(o){ const L = Object.assign({n: 0, nq: 0, status: "", ids: [], notes: [], t0: Date.now()}, o); AI_LIVE[o.deckId] = L; return L; }
 function aiLiveBar(id){
   const L = AI_LIVE[id]; if (!L) return "";
-  if (L.done) return `<section class="ai-live-bar done" data-live-id="${esc(id)}"><div class="ai-callout">${AI_ICON}<span><b>${esc(L.summary)}</b>${L.notes.length ? " " + esc(L.notes.join(" ")) : ""}</span><button type="button" class="x-btn" data-live-ok="${esc(id)}" aria-label="Dismiss">${CLOSE}</button></div>${L.draft ? aiDraftHtml(L.n ? (L.nq ? "both" : "cards") : "quiz") : ""}</section>`;
+  if (L.done) { const left = L.toApprove && state.decks[id] ? L.ids.filter(k => { const c = state.decks[id].cards.find(x => x.id === k); return c && c.draft; }).length : 0;
+    return `<section class="ai-live-bar done" data-live-id="${esc(id)}"><div class="ai-callout">${AI_ICON}<span><b>${esc(L.summary)}</b>${L.notes.length ? " " + esc(L.notes.join(" ")) : ""}</span><button type="button" class="x-btn" data-live-ok="${esc(id)}" aria-label="Dismiss">${CLOSE}</button></div>${left ? `<div class="mk-approve-row"><button type="button" class="btn small primary" data-act="mk-approve" data-id="${esc(id)}" data-ids="${esc(L.ids.join(","))}">Approve All ${left}</button><button type="button" class="btn small" data-act="mk-review" data-id="${esc(id)}">Review</button></div>` : ""}${L.draft ? aiDraftHtml(L.n ? (L.nq ? "both" : "cards") : "quiz") : ""}</section>`; }
   return `<section class="ai-live-bar" data-live-id="${esc(id)}" role="status"><div class="ai-callout"><span class="ai-spin" aria-hidden="true"></span><span><b>${esc(aiWho("AI"))} is writing ${esc(L.what)}.</b> <span class="ai-live-msg">${esc(aiLiveCount(L) || L.status || "Reading your material…")}</span> They appear here as each part is done; you can study or edit them right away.</span><button type="button" class="btn small" data-live-stop="${esc(id)}">Stop</button></div></section>`;
 }
 const aiLiveCount = L => [L.n && `${L.n} card${L.n === 1 ? "" : "s"}`, L.nq && `${L.nq} question${L.nq === 1 ? "" : "s"}`].filter(Boolean).join(" and ") + (L.n || L.nq ? " so far." + (L.status ? " " + L.status.replace(/^Making flashcards: \d+ cards? so far, /, "").replace(/^./, c => c.toUpperCase()) : "") : "");
@@ -2250,6 +2329,8 @@ function aiLiveCards(L, list){
     if (front.length < 3 || !back || have.some(h => aiJaccard(h, ft) >= 0.8)) return;
     have.push(ft);
     const card = {id: uid(), front, back, box: 0, due: "", seen: 0, right: 0, wrong: 0, ai: true, src: aiTidyText(c.source || "").slice(0, 60)};
+    // Make Cards: new cards are drafts, out of reviews until approved (Approve All or Review on the deck)
+    if (L.drafts) card.draft = true;
     if (c.hint && !hintLeaks(c.hint, back)) card.hints = [aiTidyText(c.hint).slice(0, 300)];
     if (typeof c.check === "string" && c.check) card.check = c.check;
     add.push(card);
@@ -2278,7 +2359,7 @@ function aiLiveFinish(L, r, err, o){
   const d = clone(cur), qz = L.quizId ? (d.aiQuizzes || []).find(x => x.id === L.quizId) : null;
   const cases = r ? (r.cases || []) : [];
   cases.forEach(c => { d.aiQuizzes = (d.aiQuizzes || []).concat(Object.assign({id: uid(), style: o.style || "", created: Date.now(), sources: qz ? qz.sources : [], results: [], kind: "case"}, c)); });
-  if (r && r.title && L.isNew && d.name === L.name && L.n) d.name = aiTidyText(r.title).slice(0, 120) || d.name;
+  if (r && r.title && L.isNew && !L.keepName && d.name === L.name && L.n) d.name = aiTidyText(r.title).slice(0, 120) || d.name;
   if (qz && r && r.quizTitle && qz.title === L.quizTitle) qz.title = uniqueQuizTitle(aiTidyText(r.quizTitle).slice(0, 120));
   if (qz && !qz.questions.length) d.aiQuizzes = d.aiQuizzes.filter(x => x.id !== qz.id);
   if (o.style) d.aiStyle = o.style;
@@ -2289,6 +2370,8 @@ function aiLiveFinish(L, r, err, o){
     applyChanges([{kind: "deck", id: d.id, after: null}], null);
     if (ui.deckId === d.id) ui.deckId = null; if (String(ui.qzOpen || "").startsWith(d.id + ":")) ui.qzOpen = null;
   } else { d.updated = Date.now(); applyChanges([{kind: "deck", id: d.id, after: d}], null); }
+  // the exam topics it was made for link the new cards, so readiness counts them
+  if (L.n && L.link && L.link.examId && (L.link.topicIds || []).length && window.SBCARDS && SBCARDS.linkTopics) { try { L.linked = SBCARDS.linkTopics(L.link.examId, L.link.topicIds, L.deckId, L.ids); } catch (e) { console.warn("make cards: link", e); } }
   if (qz && !qz.questions.length && ui.qzOpen === L.deckId + ":" + L.quizId) { ui.qzOpen = null; if (made && L.n) ui.deckId = L.deckId; }
   const bits = [L.n && `${L.n} flashcard${L.n === 1 ? "" : "s"}`, L.nq && `${L.nq} quiz question${L.nq === 1 ? "" : "s"}`, cases.length && `${cases.length} case stud${cases.length === 1 ? "y" : "ies"}`].filter(Boolean).join(" and ");
   const open = () => { ui.tab = "flashcards"; ui.fc = null; if (L.n) { ui.deckId = L.deckId; ui.qzOpen = null; rvSet("cards"); } else { ui.deckId = null; rvSet("quizzes"); ui.qzOpen = L.quizId && state.decks[L.deckId] && (state.decks[L.deckId].aiQuizzes || []).some(x => x.id === L.quizId) ? L.deckId + ":" + L.quizId : null; } render(); window.scrollTo(0, 0); };
@@ -2304,9 +2387,10 @@ function aiLiveFinish(L, r, err, o){
   o.kept(); if (r) aiRememberStyle(o.custom);
   const checks = d.cards.filter(c => L.ids.includes(c.id) && c.check).length + (qz ? qz.questions.filter(q => q.check).length : 0);
   L.draft = !!(r && r.draft);
+  L.toApprove = L.drafts ? L.ids.filter(id => { const c = (state.decks[L.deckId] || {cards: []}).cards.find(x => x.id === id); return c && c.draft; }).length : 0;
   L.summary = L.stopped ? `Stopped. Kept ${bits}.` : err ? `Made ${bits}, but part of it couldn't be made${err.code ? ": " + err.message : "."}` : `Done: ${bits}.`;
-  L.notes = (r && r.notes ? r.notes.slice() : []).concat(r && r.partial ? [`Part of it couldn't be made: ${r.partial}`] : [], r && r.truncated ? ["The AI ran out of room, so the last few may be missing."] : [],
-    checks ? [`${checks} item${checks === 1 ? " is" : "s are"} marked Check: verify ${checks === 1 ? "it" : "them"} against your notes, and edit or delete as you like.`] : ["Edit or delete anything you like."]);
+  L.notes = (L.toApprove ? [`The cards are drafts: they join your reviews once you approve them.${L.linked ? ` They count toward ${L.linked}.` : ""}`] : []).concat(r && r.notes ? r.notes.slice() : [], r && r.partial ? [`Part of it couldn't be made: ${r.partial}`] : [], r && r.truncated ? ["The AI ran out of room, so the last few may be missing."] : [],
+    checks ? [`${checks} item${checks === 1 ? " is" : "s are"} marked Check: verify ${checks === 1 ? "it" : "them"} against your notes, and edit or delete as you like.`] : L.toApprove ? [] : ["Edit or delete anything you like."]);
   render();
   if (!here) toast(`Your ${bits} ${/^1 /.test(bits) && !/ and /.test(bits) ? "is" : "are"} ready`, null, {label: "Open", fn: open});
 }
@@ -2555,13 +2639,13 @@ document.addEventListener("keydown", e => {
 function deckAiBar(d){
   const w = weakSpots([d.id]), nq = (d.aiQuizzes || []).filter(q => q && q.questions && q.questions.length).length;
   if (inPreview() && !w.n && !nq) return "";
-  const btns = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Create with ${esc(aiWho("AI"))}</button>`}</span>`;
+  const btns = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button>`}</span>`;
   return `<section class="aiq-sec"><div class="ai-callout">${AI_ICON}<span>${inPreview() ? "" : `Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards for this deck.`}${nq ? ` ${nq === 1 ? "Its quiz is" : `Its ${nq} quizzes are`} in <button class="link-btn" data-act="rv-view" data-id="quizzes">Quizzes</button>.` : ""}</span>${btns}</div></section>`;
 }
 function aiQuizzesHtml(d){
   const list = d.aiQuizzes || [];
   const w = weakSpots([d.id]);
-  const btn = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${d.cards.length >= 3 && !inPreview() ? `<button class="btn small ai-btn" data-act="fc-case" data-id="${esc(d.id)}">${AI_ICON} Case Study from Cards</button>` : ""}<button class="btn small ai-btn" data-act="fc-ai" data-id="${esc(d.id)}">${AI_ICON} Create with ${esc(aiWho("AI"))}</button></span>`;
+  const btn = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${d.cards.length >= 3 && !inPreview() ? `<button class="btn small ai-btn" data-act="fc-case" data-id="${esc(d.id)}">${AI_ICON} Case Study from Cards</button>` : ""}<button class="btn small ai-btn" data-act="fc-ai" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button></span>`;
   if (!list.length) return `<div class="ai-callout">${AI_ICON}<span>Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards and practice questions in the style you want, like an AP exam or your professor's midterm, with rationales.</span>${btn}</div>`;
   return `<h3 class="fsec">${AI_ICON}Practice Quizzes<span class="n">${list.length}</span><span class="spacer"></span>${btn}</h3>
     <ul class="aiq-list">${list.slice().reverse().map(qz => { const last = (qz.results || [])[qz.results.length - 1];
@@ -2685,27 +2769,19 @@ function aiUseCard(){
     <div class="sbai-rows">${bar("Last 7 days", m, monthOut ? "out" : low ? "warn" : "")}${d != null ? bar("Today", d, dayOut ? "out" : "", "today") : ""}</div>
     <p class="sbai-note">${note}</p></div>`;
 }
-/* How much each Studyboard AI can answer: the share of common student questions each one gets right (AI Features). Each level
-   opens to say which model runs it, where what you send goes, and how it does in each part of Studyboard's 1,100-conversation
-   chat test (cats: one number per AI_CATS entry, filled in from the test's results; until then the line says they're coming).
-   The free ones run on the student's own laptop; Studyboard AI Pro runs on Claude in the cloud, on any device.
-   pct is shown rounded, as "~60%" (the test's results were 62%, 76% and 99%); the note under each By Kind of Question says
-   what the numbers come from (AI_TEST_NOTE), so the claim is plain about how it was measured. */
-const AI_CATS = ["Planner actions", "Notes and subject help", "General knowledge and maths", "Planner questions", "Decks, companion and the app", "Casual chat"];
-const AI_TEST_NOTE = "From 1,100 test questions, answered by each AI and checked by AI. Your results may vary.";
-const AI_LEVELS = [
-  {id: "8", name: "Studyboard AI Free 8GB", where: "Free, runs on your laptop. Needs 8 GB of memory or more.", pct: 60, cats: [69, 49, 84, 63, 61, 34]},
-  {id: "16", name: "Studyboard AI Free 16GB", where: "Free, runs on your laptop. Needs 16 GB of memory or more.", pct: 75, cats: [77, 66, 96, 72, 72, 66]},
-  {id: "pro", name: "Studyboard AI Pro", where: "With Pro, on any device. Runs on Claude in the cloud.", pct: 99, cats: [100, 100, 100, 100, 100, 98]}];
-/* Phones (and the iPhone and iPad app) don't run the laptop models: their one free level is Apple Intelligence, the on-device model
-   behind Siri, in the Studyboard app. It sits between the laptop ones (~65%); it hasn't been through the chat test by kind of
-   question yet, so it has no cats */
-const AI_LEVEL_PHONE = {id: "free", name: "Studyboard AI Free", pct: 65};
+/* The two kinds of AI, side by side in AI Settings and in the popup when the free weeks end: the free AI that runs on the student's
+   own computer (or, on iPhone, Apple Intelligence in the Studyboard app) and Studyboard AI Pro, which runs in the cloud on any
+   device. A plain comparison: what each is, where it runs and where what you send goes. No accuracy figures and no memory sizes in
+   the names (which free model a computer gets is said inside, under Model). */
 const aiOnPhone = () => (typeof DEVAI !== "undefined" && DEVAI.kind === "apple") || (typeof devPhone === "function" && devPhone());
-const aiLevels = () => aiOnPhone() ? [Object.assign({}, AI_LEVEL_PHONE, {where: typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "Free, runs on your phone with Apple Intelligence, the AI behind Siri." : "Free in the Studyboard iPhone app, with Apple Intelligence, the AI behind Siri."}), AI_LEVELS[2]] : AI_LEVELS;
-// the 8GB level's model on this browser: Chrome's or Edge's own built-in AI, otherwise Google's Gemma 4 E2B
+const AI_LEVEL_PRO = {id: "pro", name: "Studyboard AI Pro", where: "With Pro, on any device, with nothing to set up. Stronger with long files, photos and PDFs."};
+const aiLevels = () => [aiOnPhone()
+  ? {id: "free", name: "Free AI", where: typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "Free, runs on your phone with Apple Intelligence, the AI behind Siri." : "Free in the Studyboard iPhone app, with Apple Intelligence. Not in a phone's browser."}
+  : {id: "free", name: "Free AI", where: "Free and private: it runs on this computer, where it can."}, AI_LEVEL_PRO];
+// the free AI's model on this browser: Chrome's or Edge's own built-in AI, otherwise Google's Gemma 4 E2B
 function aiLevel8Model(){
   const ua = navigator.userAgent || "", edge = typeof devBrowser === "function" && devBrowser() === "Edge";
+  if (typeof DEVAI !== "undefined" && DEVAI.kind === "litert") return "Google's Gemma 4 E4B";
   if (typeof DEVAI !== "undefined" && DEVAI.kind === "webllm") return "Google's Gemma 4 E2B";
   if (edge) return "Edge's built-in AI (Microsoft's Phi-4-mini)";
   if (/Chrome\//.test(ua) && !/OPR\/|Firefox|FxiOS|CriOS|SamsungBrowser/.test(ua) && !navigator.brave) return "Chrome's built-in AI (Google's Gemini Nano)";
@@ -2715,41 +2791,34 @@ function aiLevel8Model(){
 // marked as what they used
 function aiTiersCard(o){
   o = o || {};
-  const c = aiCfg(), now = o.trial ? (o.mine ? "pro" : "") : c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" && typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "free" : c.provider === "device" && typeof devTier === "function" ? devTier() : "";
+  const c = aiCfg(), now = o.trial ? (o.mine ? "pro" : "") : c.provider === "studyboard" || (c.provider === "anthropic" && c.model === "studyboard") ? "pro" : c.provider === "device" ? "free" : "";
   const fact = (h, t) => `<div class="ai-tier-fact"><b>${h}</b><span>${t}</span></div>`;
-  const PRIVATE = fact("Private", "It runs entirely on your laptop. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.");
   const hasPro = (typeof aiProAvail === "function" && aiProAvail()) || (typeof aiProUser === "function" && aiProUser());
-  // on Pro already (a code, a promotion or Plus, which don't include Studyboard AI Pro): no Get Pro, a way to add it instead
   const onPro = (() => { try { return typeof PLAN !== "undefined" && !!PLAN && PLAN.isPro(); } catch (e) { return false; } })();
+  const apple = typeof DEVAI !== "undefined" && DEVAI.kind === "apple";
+  // the free AI can't run here: a phone's browser, an iPhone without Apple Intelligence on, or a computer that can't (devNoneShow)
+  const naFree = now !== "free" && (aiOnPhone() ? !(apple && ["available", "downloading"].includes(DEVAI.status)) : typeof devNoneShow === "function" && devNoneShow());
+  const naWhy = !naFree ? "" : aiOnPhone() ? (apple && typeof devAppleWhy === "function" && devAppleWhy()) || "It runs in the Studyboard app on an iPhone with Apple Intelligence, or on a computer." : String(typeof devNoneText === "function" ? devNoneText() : "").replace(/\s*(A free key below works(?: instead| everywhere)?|Or add a free key below)\./g, "");
   const more = t => {
-    const cats = t.cats && t.cats.length === AI_CATS.length ? `<div class="ai-tier-cats">${AI_CATS.map((n, i) => `<div class="ai-tier-cat"><span>${n}</span><span class="ai-tier-bar sm" role="img" aria-label="${t.cats[i]}%"><i style="width:${t.cats[i]}%"></i></span><b>${t.cats[i]}%</b></div>`).join("")}</div>`
-      : `<span class="ai-tier-soon">Results for each kind of question are coming soon.</span>`;
-    const byCat = `<div class="ai-tier-fact"><b>By Kind of Question</b>${cats}<span class="ai-tier-src">${esc(AI_TEST_NOTE)}</span></div>`;
-    if (t.id === "free") return (naFree ? fact("On This Device", esc(typeof devAppleWhy === "function" && devAppleWhy() || "It runs in the Studyboard app on an iPhone with Apple Intelligence.") + " Studyboard AI Pro works on any device.") : "")
+    if (t.id === "free" && aiOnPhone()) return (naFree ? fact("On This Device", esc(naWhy) + " Studyboard AI Pro works on any device.") : "")
       + fact("Model", "Apple Intelligence, the on-device AI behind Siri. It's built into the iPhone, so there's nothing to download.")
-      + fact("Private", "It runs entirely on your phone. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.")
-      + (naFree && typeof DEVAI !== "undefined" && DEVAI.kind === "apple" ? "" : fact("Setup", "Turn on Apple Intelligence in the iPhone's Settings, under Apple Intelligence &amp; Siri. It needs an iPhone 15 Pro or newer on iOS 26 or later.")) + byCat;
-    if (t.id === "8") return fact("Model", `${esc(aiLevel8Model())}. Chrome uses its built-in AI, Edge uses its own, and other browsers use Google's Gemma 4 E2B.`) + PRIVATE
-      + fact("Setup", "Nothing to set up in Chrome or Edge, which download their own AI. Gemma 4 E2B is a one-time download of about 2.8 GB, then it also works offline.") + byCat;
-    if (t.id === "16") return (na16 ? fact("On This Device", esc(DEVAI.e4bNoWhy || "This device can't run it.") + (DEVAI.e4bNoKind === "mobile" ? " Studyboard AI Pro works on any device." : " The 8GB AI may run here instead, and Studyboard AI Pro works on any device.")) : "") + fact("Model", "Google's Gemma 4 E4B, a stronger model for laptops with more memory.") + PRIVATE
-      + fact("Setup", "A one-time download of about 3.3 GB, then it also works offline. It needs 16 GB of memory and a graphics chip that supports WebGPU.") + byCat;
+      + fact("Private", "It runs entirely on your phone. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else.")
+      + (naFree && apple ? "" : fact("Setup", "Turn on Apple Intelligence in the iPhone's Settings, under Apple Intelligence &amp; Siri. It needs an iPhone 15 Pro or newer on iOS 26 or later."));
+    if (t.id === "free") return (naFree ? fact("On This Device", esc(naWhy) + " Studyboard AI Pro works on any device.") : "")
+      + fact("Model", `${esc(aiLevel8Model())}. Chrome uses its built-in AI, Edge uses its own, and other browsers use Google's Gemma.`)
+      + fact("Private", "It runs entirely on your computer. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else. If Look Things Up on the Web is on, only the search words go to Wikipedia, Wiktionary or OpenAlex.")
+      + fact("Setup", "Nothing to set up in Chrome or Edge, which download their own AI. Other browsers download Gemma once (about 2.8 GB), then it also works offline.");
     return fact("Model", "Claude, by Anthropic. It reads long files, photos and PDFs, and can search the web.")
       + fact("Where Your Data Goes", "Each request (what you type, plus the material for that job, like a note, file or your deadlines) goes over an encrypted connection to Studyboard's AI server on Cloudflare, which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store it or keep logs of it.")
       + fact("Not Used for Training", `Studyboard pays for Claude through Anthropic's API, and Anthropic doesn't use what's sent through its paid API to train its models. See <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener noreferrer">Anthropic's privacy policy</a>.`)
-      + fact("Works Everywhere", "Phones, tablets and laptops, with nothing to download.") + byCat
+      + fact("Works Everywhere", "Phones, tablets and laptops, with nothing to download.")
       + (o.trial ? "" : hasPro ? `<p class="ai-tier-incl">Included with your Pro plan.</p>` : onPro && typeof PLAN !== "undefined" && PLAN && PLAN.aiPending && PLAN.aiPending() ? `<p class="ai-tier-incl">Starts ${esc(new Date(PLAN.aiPending()).toLocaleDateString(undefined, {month: "short", day: "numeric"}))}, with your first payment.</p>` : onPro ? `<p class="ai-tier-incl">Your Pro plan doesn't include it. Subscribe to add it.</p><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Subscribe to Pro to get Studyboard AI Pro">Get Studyboard AI Pro</button>` : typeof PLAN !== "undefined" && PLAN && PLAN.openSheetPick ? `<button type="button" class="btn ai-tier-get" data-act="ai-level-pro">Get Pro</button>` : "");
   };
-  // the 16GB AI on a device that certainly can't run it (01-ai-device.js e4bCantHere: never guessed, so a computer that could run it
-  // is never marked); the reason goes in its details
-  const na16 = typeof DEVAI !== "undefined" && DEVAI.e4bNo === true && now !== "16";
-  // the phone's free level when Apple Intelligence can't run here (a phone's browser, or it's off or unsupported on this iPhone)
-  const naFree = now !== "free" && !(typeof DEVAI !== "undefined" && DEVAI.kind === "apple" && ["available", "downloading"].includes(DEVAI.status));
   const hid = o.trial ? "aiTiersEndH" : "aiTiersH";
-  return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">How Much Each AI Can Answer</p>
-    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "16" && na16) || (t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${(t.id === "16" && na16) || (t.id === "free" && naFree) ? `<span class="ai-tier-na">${t.id === "free" && !(typeof DEVAI !== "undefined" && DEVAI.kind === "apple") ? "In the iPhone App" : "Unavailable on Your Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}<span class="ai-tier-pct">~${t.pct}%</span><svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
-      <div class="ai-tier-bar" role="img" aria-label="About ${t.pct}% of common student questions"><i style="width:${t.pct}%"></i></div><span class="mini ai-tier-where">${t.where}</span></summary>
-      <div class="ai-tier-more">${more(t)}</div></details>`).join("")}
-    <p class="mini ai-tiers-foot">Share of common student questions each one answers correctly. Tap one for more.</p></div>`;
+  return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">Free AI and Studyboard AI Pro</p>
+    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${t.id === "free" && naFree ? `<span class="ai-tier-na">${aiOnPhone() && !apple ? "In the iPhone App" : "Not on This Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}<svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+      <span class="mini ai-tier-where">${t.where}</span></summary>
+      <div class="ai-tier-more">${more(t)}</div></details>`).join("")}</div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('[data-act="ai-level-pro"]'); if (!b || typeof PLAN === "undefined" || !PLAN || !PLAN.openSheetPick) return;
   e.preventDefault(); const d = b.closest("dialog"); try { if (d) d.close(); } catch (x) {} PLAN.openSheetPick("Studyboard AI Pro gives more accurate, higher-quality answers, on any device."); });
@@ -2778,6 +2847,49 @@ async function aiAgeCheck(){
     return aiAdult() !== before;
   } catch (e) { return false; }
 }
+/* Turn On AI: the first sheet while no AI is on. One recommended way, in plain words: the free AI on this computer when it can run
+   it, else Studyboard AI Pro (any device), else signing in for a free key. Each other way that works here is a plain button below
+   it. Keys, models, Automatic AI, a backup key and Report an AI Response are in AI Settings, behind Advanced (aiSetupSheet with
+   opts.advanced). Opened from a feature, the title names it and opts.alt (the way to do it without AI) stays. */
+function aiTurnOnSheet(fromFeature, opts){
+  opts = opts || {};
+  const D = typeof DEVAI !== "undefined" ? DEVAI : {}, apple = D.kind === "apple";
+  const phoneWeb = !apple && typeof devPhone === "function" && devPhone();
+  const webFree = D.kind === "webllm" && D.status === "declined";
+  const signedIn = typeof sbUser !== "undefined" && !!sbUser && !sbUser.is_anonymous;
+  const plan = typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+  const isPro = (() => { try { return !!(plan && plan.isPro && plan.isPro()); } catch (e) { return false; } })();
+  const pending = plan && plan.aiPending ? plan.aiPending() : 0;
+  const proBtn = cls => isPro ? `<button type="button" class="btn${cls}" data-act="plan-open" data-reason="Subscribe to Pro to get Studyboard AI Pro">Get Studyboard AI Pro</button>`
+    : plan && plan.openSheetPick ? `<button type="button" class="btn${cls}" data-act="ai-level-pro">Get Studyboard AI Pro</button>`
+    : `<button type="button" class="btn${cls}" data-act="plan-open" data-reason="Studyboard AI Pro: AI on any device, with nothing to set up">Get Studyboard AI Pro</button>`;
+  const ways = [];
+  if (webFree) ways.push({id: "free", t: "Free AI on this computer", s: `It runs right here, so it's private: nothing you give it leaves this computer. A one-time download of about ${D.web ? D.web.gb : 3} GB (Wi-Fi is best), then it works offline too.`,
+    b: c => `<button type="button" class="btn${c}" data-act="web-ai-get">Download Free AI</button><span class="mini" id="webAiMsg" aria-live="polite"></span>`});
+  if (apple && typeof devAppleWhy === "function" && devAppleWhy()) ways.push({id: "free", t: "Free AI on this phone", s: devAppleWhy(), b: () => ""});
+  if (plan && !pending) ways.push({id: "pro", t: "Studyboard AI Pro, any device", s: "Comes with Pro. It works on phones, tablets and laptops with nothing to set up or download, and it's stronger with long files, photos and PDFs.", b: proBtn});
+  if (!signedIn || aiAdult()) ways.push({id: "key", t: signedIn ? "Your own free key from Google" : "Sign in for a free key",
+    s: signedIn ? "Paste a free Gemini key from Google AI Studio. It's for students 18 and older, and what you send goes to Google." : "Free keys are for students 18 and older, and your free Studyboard account is how Studyboard checks.",
+    b: c => signedIn ? `<button type="button" class="btn${c}" data-ai-adv="1">Add a Key</button>` : `<button type="button" class="btn${c}" data-act="${SB_HOSTED ? "sb-signin" : "sb-connect"}">${SB_HOSTED ? "Sign In" : "Set Up Sync"}</button>`});
+  // why the free AI isn't the first choice here, said plainly
+  const none = webFree || apple ? "" : phoneWeb ? "Free AI isn't available in a phone's browser. It runs on a computer, in Chrome, Edge or Safari, and on iPhone in the Studyboard app."
+    : typeof devNoneShow === "function" && devNoneShow() ? String(devNoneText()).replace(/\s*(A free key below works(?: instead| everywhere)?|Or add a free key below)\./g, "") : "";
+  const rec = ways[0], others = ways.slice(1);
+  const alt = opts.alt ? `<p class="ai-alt mini" style="margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:12rem"><b>Without AI:</b> ${esc(opts.alt.text)}</span><button type="button" class="btn small" data-act="${esc(opts.alt.act)}"${opts.alt.id ? ` data-id="${esc(opts.alt.id)}"` : ""}>${esc(opts.alt.label)}</button></p>` : "";
+  openSheet(`<div class="sheet ai-on-sheet">${head(opts.feature ? "Turn On AI to Use " + opts.feature : "Turn On AI")}
+    <div class="sheet-body">
+      ${none ? `<p class="mini ai-on-none" style="margin:0">${esc(none)}</p>` : ""}
+      ${pending ? `<p class="mini ai-upai" style="margin:0"><b>Studyboard AI Pro starts ${esc(new Date(pending).toLocaleDateString(undefined, {month: "short", day: "numeric"}))}</b>, with your first payment.</p>` : ""}
+      ${rec ? `<div class="ai-on-rec" data-way="${rec.id}"><span class="ai-on-eyebrow">Recommended</span><b class="ai-on-t">${esc(rec.t)}</b><p class="ai-on-s">${esc(rec.s)}</p><div class="ai-on-act">${rec.b(" primary")}</div></div>` : `<p style="margin:0">Open Advanced for every way to add AI here.</p>`}
+      ${others.length ? `<p class="ai-on-or">Other ways</p><ul class="ai-on-list">${others.map(w => `<li data-way="${w.id}"><span class="ai-on-txt"><b>${esc(w.t)}</b><span class="mini">${esc(w.s)}</span></span>${w.b(" small")}</li>`).join("")}</ul>` : ""}
+      ${alt}
+    </div>
+    <div class="sheet-foot"><button type="button" class="btn" data-ai-adv="1" title="AI Settings: keys, models, Automatic AI, a backup key and reporting a response">Advanced</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button></div>
+  </div>`);
+  let toAdv = false;
+  $$("[data-ai-adv]", dlg).forEach(b => b.addEventListener("click", () => { toAdv = true; aiSetupSheet(fromFeature, Object.assign({}, opts, {advanced: true})); }));
+  if (typeof opts.back === "function") { const back = opts.back; dlg.addEventListener("close", () => { if (!toAdv) setTimeout(() => { if (!dlg.open) { try { back(); } catch (e) { console.warn("ai turn on back", e); } } }, 0); }, {once: true}); }
+}
 function aiSetupSheet(fromFeature, opts){
   opts = opts || {};
   // the first time, the check of which free AI this computer can run may still be going: wait for it (at most about a second) so
@@ -2791,6 +2903,8 @@ function aiSetupSheet(fromFeature, opts){
     const pct = Math.round(((DEVAI.e4b === "downloading" ? DEVAI.e4bPct : DEVAI.progress) || 0) * 100);
     toast(`Your free AI is still getting ready${pct ? ` (${pct}%)` : ""}. It switches on by itself when it's done, so try again in a little while.`); return;
   }
+  // no AI on yet: the Turn On AI sheet, with AI Settings behind its Advanced (a code from another device goes straight to AI Settings)
+  if (!opts.advanced && !opts.code && !aiReady() && !aiProAvail() && !aiProStarter() && !inPreview()) { aiTurnOnSheet(fromFeature, opts); return; }
   const c = aiCfg(), held = aiHeldKeys(), hasKey = !!(held.gemini || held.anthropic || held.openai), pro = aiProAvail();
   // Claude and ChatGPT keys of their own only for allowed accounts (supabase-own-keys.sql); everyone else: a free Gemini key, or Pro
   // a Gemini key: adults only (aiAdult); a key someone already saved stays visible so it can be removed
@@ -2801,7 +2915,7 @@ function aiSetupSheet(fromFeature, opts){
   const noKeys = !gemOk && !aiOwnPaidOk() && !aiProAvail() && !(c.keys && (c.keys.anthropic || c.keys.openai));
   // (the age is checked in the background the first time: an adult's option appears once it's known)
   if (!gemOk && typeof sbUser !== "undefined" && sbUser) aiAgeCheck().then(ch => { if (ch && aiAdult() && dlg.open && dlg.querySelector(".ai-steps") == null && dlg.querySelector("#aiDefault")) { try { dlg.close(); } catch (e) {} aiSetupSheet(fromFeature, opts); } });
-  const paidOk = aiOwnPaidOk(), kindOk = p => !!p && (p === "gemini" || paidOk), kindsSaid = paidOk ? "a Gemini, OpenAI or Claude key" : "a Gemini key";
+  const paidOk = aiOwnPaidOk(), kindOk = p => !!p && !AI_NEVER_OWN.includes(p) && (p === "gemini" ? gemOk : paidOk), kindsSaid = paidOk ? "a Gemini or Claude key" : "a Gemini key";
   // Pro: one box for a backup key from any company, saved into the same per-company keys the separate boxes use
   const backupHint = () => (aiProDeclined() ? "Used while Studyboard AI Pro is off. " : "Used if your Studyboard AI Pro runs out. ") + (paidOk ? "Paste your own AI API key." : "Paste a free Gemini API key.");
   const backupRow = () => { const b = aiProBackup(c.keys); return `<div class="ai-key" id="aiBackup">
@@ -2817,8 +2931,12 @@ function aiSetupSheet(fromFeature, opts){
   // opened from a feature that needs AI (opts.feature, e.g. "Photo to Note"), the title says what it's for
   // and opts.alt ({text, label, act, id}) is the way to do it without AI, so the sheet isn't a dead end
   const alt = opts.alt && !aiReady() ? `<p class="ai-alt mini" style="margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:12rem"><b>Without AI:</b> ${esc(opts.alt.text)}</span><button type="button" class="btn small" data-act="${esc(opts.alt.act)}"${opts.alt.id ? ` data-id="${esc(opts.alt.id)}"` : ""}>${esc(opts.alt.label)}</button></p>` : "";
-  openSheet(`<form class="sheet">${head(opts.feature ? "Set Up AI to Use " + opts.feature : "AI Features")}
-    <div class="sheet-body">${alt}
+  // opened from a feature by a free student with no AI ready here: the no-setup way comes first (Studyboard AI Pro runs it on any
+  // device), then the free ways to set it up. This is the moment they want the feature, so it's where Pro is worth saying.
+  const proFirst = opts.feature && !pro && !aiReady() && !inPreview() && typeof PLAN !== "undefined" && PLAN && PLAN.paywall && PLAN.paywall() && !(PLAN.isPro && PLAN.isPro())
+    ? `<div class="ai-disclaimer ai-pro-first" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><p style="margin:0;flex:1;min-width:12rem"><b>Use ${esc(opts.feature)} now, no setup.</b> Studyboard AI Pro runs it on any device, along with every other AI feature.</p><button type="button" class="btn small primary" data-act="plan-open" data-reason="${esc(opts.feature + " with no setup: Studyboard AI Pro runs every AI feature on any device.")}">See Pro</button></div><p class="mini" style="margin:0">Or set up free AI below.</p>` : "";
+  openSheet(`<form class="sheet ai-set-sheet">${head(opts.feature ? "AI Settings for " + opts.feature : "AI Settings")}
+    <div class="sheet-body">${alt}${proFirst}
       ${aiStarterCard()}
       ${aiProAvail() ? `<div class="ai-disclaimer" style="display:grid;gap:10px">${aiUseCard()}<p style="margin:0"><b>Studyboard AI Pro is included with your Pro plan.</b> Nothing to set up: it works in every AI feature${c.provider === "studyboard" ? "" : " when it's on"}.</p>
         <p class="mini" style="margin:0">Studyboard AI Pro runs on Anthropic's Claude, through Studyboard's server on Cloudflare. Recordings are transcribed on Cloudflare.</p>
@@ -2855,14 +2973,13 @@ function aiSetupSheet(fromFeature, opts){
           <p class="mini" id="aiHoMsg" aria-live="polite" style="margin:0"></p></div></details>` : ""}
       ${pro || !paidOk ? "" : `<details class="ai-paid" ${c.keys.anthropic || c.keys.openai ? "open" : ""}><summary>Use a Paid Model Instead (Optional)</summary>
         <div class="ai-paid-body">
-          <p class="mini ai-disclaimer" style="margin:0"><b>These cost money.</b> You can use a paid Gemini model by turning on billing for your key in Google AI Studio, or use Claude or ChatGPT with an API key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic</a> or <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">OpenAI</a>. These usually do not use what you send to train their models.</p>
+          <p class="mini ai-disclaimer" style="margin:0"><b>These cost money.</b> You can use a paid Gemini model by turning on billing for your key in Google AI Studio, or use Claude with an API key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic</a>. These usually do not use what you send to train their models.</p>
           ${keyRow("anthropic")}
-          ${keyRow("openai")}
         </div></details>`}
       <label class="f"${noKeys ? " hidden" : ""}><span class="lh">Default Model <span class="hint">you can also switch in any AI window</span></span><select id="aiDefault">${modelOpts()}</select></label>
-      <fieldset class="ai-auto"><legend>Automatic AI</legend>
+      <fieldset class="ai-auto"${aiReady() || pro ? "" : " hidden"}><legend>Automatic AI</legend>
         <label class="mi-check"><input type="checkbox" id="aiAuto" ${(ai => ai.auto !== undefined ? ai.auto : isAutoFree(c.provider, c.model))((state.settings && state.settings.ai) || {}) ? "checked" : ""}> Improve Today's Plan and study sessions automatically</label>
-        <p class="mini" style="margin:0">AI helps in the background, like picking <b>Do This Next</b> and estimating hours. It never changes anything without a tap. Choose the parts in <button type="button" class="link-btn" data-act="auto-panel">What Each Part Does</button>.</p>
+        <p class="mini" style="margin:0">AI helps in the background, like tuning study sessions and flagging important announcements, and picks <b>Do This Next</b> when you tap Ask AI. It never changes anything without a tap. Choose the parts in <button type="button" class="link-btn" data-act="auto-panel">What Each Part Does</button>.</p>
         <label class="f"${noKeys ? " hidden" : ""}><span class="lh">Model for Automatic AI</span><select id="aiAutoModel"><option value="free" ${((state.settings.ai || {}).autoModel || "free") === "free" ? "selected" : ""}>Free Gemini (no cost)</option><option value="default" ${(state.settings.ai || {}).autoModel === "default" ? "selected" : ""}>My default model</option></select></label>
         <p class="ai-disclaimer mini" id="aiAutoWarn" hidden style="margin:0"></p>
         <button type="button" class="btn small" data-act="auto-panel">What Automatic AI Is Doing</button>
@@ -2963,7 +3080,7 @@ function aiSetupSheet(fromFeature, opts){
     if (prev.ownKey) next.ownKey = true;
     const e = autoEngine(), paid = !isAutoFree(e.provider, e.model), tag = `${e.provider}|${e.model}`;
     const keep = Object.assign({}, recv, aiBlockedKeys()); Object.keys(keep).forEach(p => { if (!k[p]) k[p] = keep[p]; });
-    const finish = msg => { aiKeysSetLocal(k); state.settings = Object.assign({}, state.settings, {ai: next}); saveSettings(); AUTO.sig = ""; AUTO.planAt = 0; autoErr = null; autoSave(); if (dlg.open) dlg.close(); toast(msg); scheduleRender();
+    const finish = msg => { aiKeysSetLocal(k); state.settings = Object.assign({}, state.settings, {ai: next}); saveSettings(); AUTO.planAt = 0; autoErr = null; autoSave(); if (dlg.open) dlg.close(); toast(msg); scheduleRender();
       const pv = next.provider; if (k[pv] && !aiConsented(pv)) setTimeout(() => aiConsentAsk(pv), 300); };
     if (next.auto && paid && next.autoPaidOk !== tag) {
       autoPaidConfirmSheet(e, ok => { if (ok) { next.autoPaidOk = tag; finish("AI settings saved. Automatic AI will use your paid model."); } else { next.auto = false; finish("AI settings saved. Automatic AI is off."); } });

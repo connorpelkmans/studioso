@@ -21,6 +21,25 @@ var SBPRO = null;
     const btn = o.btn === false ? "" : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(o.why || "")}">${esc(o.btn || "See It With Pro")}</button>`;
     return `<div class="pro-peek${o.cls ? " " + o.cls : ""}"><div class="pro-peek-in" inert aria-hidden="true">${inner}</div><div class="pro-peek-cta">${o.say ? `<p>${esc(o.say)}</p>` : ""}${btn}</div></div>`;
   }
+  /* The locked look: the one way a Pro result shows on the free plan, everywhere (Exam Day Forecast, Mock Exam, Last Look, Coach,
+     Smart Review's deck forecast, Rubric Check, Rehearse feedback, Stuck?). A blurred preview of the student's own data (the real
+     thing, never made up, inert and hidden from screen readers), the PRO badge, one line, and one button:
+       "Try Free on This Exam" (or Paper, or Presentation) while this term's free one is there for the task it's on (PLAN.unlock),
+       else "Unlock with Pro" (the Pro sheet).
+     o: {taskId (the exam, paper or presentation it's on, if any), say (the line), why (the Pro sheet's reason), cls, primary (the
+     screen's main button: only where nothing else on the screen is), act (a feature's own action for the button, given data-id)} */
+  function lockedLook(inner, o){
+    o = o || {};
+    const L = typeof PLAN !== "undefined" && PLAN ? PLAN : null, id = o.taskId || "";
+    const free = !!(id && L && L.canUnlock && L.canUnlock(id));
+    // (o.label and o.act: a feature's own free step when there is no free unlock for this task, e.g. Rehearse's free run-through)
+    const label = free ? L.unlockLabel(id) : o.label || "Unlock with Pro";
+    const act = !free && o.act ? o.act : "sb-unlock";
+    const btn = `<button type="button" class="btn small${o.primary ? " primary" : ""} sb-lock-btn" data-act="${esc(act)}" data-id="${esc(id)}" data-reason="${esc(o.why || "")}">${esc(label)}</button>`;
+    return `<div class="pro-peek sb-locked${o.cls ? " " + o.cls : ""}" data-locked="${esc(o.feature || "")}"><div class="pro-peek-in" inert aria-hidden="true">${inner}</div><div class="pro-peek-cta">${typeof PRO_BADGE === "string" ? PRO_BADGE : ""}${o.say ? `<p>${esc(o.say)}</p>` : ""}${btn}</div></div>`;
+  }
+  // the badge a locked thing carries, beside its name: one style everywhere
+  const lockBadge = () => typeof PRO_BADGE === "string" ? PRO_BADGE : "";
 
   /* Logs */
   const focusLog = () => Array.isArray(S().focusLog) ? S().focusLog.filter(x => x && isDate(x.d) && Number(x.m) > 0) : [];
@@ -58,9 +77,7 @@ var SBPRO = null;
   const inR = (d, r) => !!d && d >= r.from && d <= r.to;
   const doneDay = t => t.doneAt ? iso(new Date(t.doneAt)) : "";
 
-  /* Insights */
-  const PARTS = [["morning", "Morning", h => h >= 5 && h < 12], ["afternoon", "Afternoon", h => h >= 12 && h < 17], ["evening", "Evening", h => h >= 17 && h < 21], ["late", "Late", h => h >= 21 || h < 5]];
-  const partOf = h => PARTS.findIndex(p => p[2](h));
+  /* Grade trends (Coach, 99-coach.js) */
   // The running grade after each marked item, oldest first (the Grade Tracker's own math)
   function trendOf(c){
     const m = window.SBGRADES && SBGRADES.math; if (!m) return null;
@@ -71,123 +88,20 @@ var SBPRO = null;
       items.forEach(it => { ids.add(it.id); const v = m.courseGrade(c, new Set(ids)).current; if (v != null && isFinite(v)) pts.push(Number(v)); });
       if (!pts.length) return null;
       const w = pts.slice(-4), d = w[w.length - 1] - w[0];
-      return {cur: pts[pts.length - 1], first: pts[0], letter: m.letterOf(pts[pts.length - 1], gr.g.scale), dir: Math.abs(d) < 1 ? "flat" : d > 0 ? "up" : "down", delta: d};
+      return {cur: pts[pts.length - 1], first: pts[0], from: w[0], n: w.length, letter: m.letterOf(pts[pts.length - 1], gr.g.scale), dir: Math.abs(d) < 1 ? "flat" : d > 0 ? "up" : "down", delta: d};
     } catch (e) { return null; }
   }
-  function rangeFor(kind){
-    const today = todayISO();
-    return kind === "week" ? {from: addDays(today, -6), to: today} : termRange();
+  /* Coach (was Insights): the Insights sheet is retired. Coach's moves live in the Weekly Review (99-coach.js), and the same
+     time-against-grade finding is a row in Grades' Your Patterns. Every old Insights button lands there. */
+  function openInsights(){
+    if (window.SBCOACH) { SBCOACH.open(); return; }
+    if (window.SBREVIEW) SBREVIEW.open(true);
   }
-  function compute(kind){
-    const r = rangeFor(kind), log = focusLog().filter(x => inR(x.d, r)), hasLog = focusLog().length > 0;
-    const courses = coursesArr().map(c => {
-      let m = log.filter(x => x.c === c.id).reduce((s, x) => s + Number(x.m), 0);
-      if (!hasLog) m = allTasks().filter(t => t.courseId === c.id && !t.archivedTerm).reduce((s, t) => s + (Number(t.focusMin) || 0), 0);
-      return {c, min: m, tr: trendOf(c)};
-    }).filter(x => x.min > 0 || x.tr);
-    const maxMin = Math.max(1, ...courses.map(x => x.min));
-    courses.sort((a, b) => b.min - a.min);
-    let studySay = "";
-    const graded = courses.filter(x => x.tr);
-    const downs = graded.filter(x => x.tr.dir === "down").sort((a, b) => a.min - b.min);
-    if (courses.length >= 2 && downs.length) {
-      const d0 = downs[0], least = courses[courses.length - 1];
-      studySay = d0 === least ? `${courseLabel(d0.c)} got the least study time and its grade is going down. A little more time there each week would likely help.`
-        : `${courseLabel(d0.c)}'s grade is going down. It got ${mins(d0.min)} of focus${kind === "week" ? " this week" : " this term"}.`;
-    } else if (courses.length >= 2 && courses[0].tr && courses[0].tr.dir === "up") studySay = `Your most-studied course, ${courseLabel(courses[0].c)}, is also climbing. The time is paying off.`;
-    else if (courses.length >= 2 && courses[0].min > 0) {
-      const top = courses[0], least = courses[courses.length - 1];
-      if (!least.min) studySay = `${courseLabel(least.c)} got no focus time${kind === "week" ? " this week" : " this term"}, while ${courseLabel(top.c)} got ${mins(top.min)}.`;
-      else if (least.min * 4 <= top.min) studySay = `You spent ${Math.round(top.min / least.min)}× longer on ${courseLabel(top.c)} than on ${courseLabel(least.c)}.`;
-    }
-    const grid = PARTS.map(() => [0, 0, 0, 0, 0, 0, 0]), byPart = PARTS.map(() => ({n: 0, m: 0}));
-    log.forEach(x => { const p = partOf(Number(x.h) || 0), wd = (parse(x.d).getDay() + 6) % 7; if (p < 0) return; grid[p][wd] += Number(x.m); byPart[p].n++; byPart[p].m += Number(x.m); });
-    let bestSay = "";
-    if (log.length >= 5) {
-      const avg = byPart.map((b, i) => ({i, a: b.n ? b.m / b.n : 0, n: b.n})).filter(b => b.n >= 2).sort((a, b) => b.a - a.a);
-      if (avg.length) {
-        const top = avg[0], low = avg[avg.length - 1];
-        bestSay = `Your longest sessions are in the ${PARTS[top.i][1].toLowerCase()}, about ${mins(top.a)} each.` + (avg.length > 1 && low.a < top.a * 0.6 ? ` ${PARTS[low.i][1]} sessions average ${mins(low.a)}.` : "");
-      }
-    }
-    const gridMax = Math.max(1, ...grid.flat());
-    const today = todayISO();
-    const exams = tasksArr().filter(t => MILESTONE(t.type) && t.status !== "done" && t.due && t.due >= today).sort((a, b) => a.due.localeCompare(b.due));
-    let prep = null;
-    for (const ex of exams) {
-      const ss = allTasks().filter(t => t.prepFor === ex.id && !t.archivedTerm);
-      if (!ss.length) continue;
-      const due = ss.filter(t => !t.due || t.due <= today), done = ss.filter(t => t.status === "done");
-      const weak = ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics.filter(x => x.conf === "weak").map(x => x.name) : [];
-      prep = {ex, total: ss.length, done: done.length, dueSoFar: due.length, doneSoFar: due.filter(t => t.status === "done").length, weak};
-      break;
-    }
-    const fin = allTasks().filter(t => t.status === "done" && !MILESTONE(t.type) && t.due && t.doneAt && inR(doneDay(t), r));
-    let early = null;
-    if (fin.length >= 3) {
-      const diffs = fin.map(t => dayDiff(doneDay(t), t.due));
-      early = {avg: diffs.reduce((s, x) => s + x, 0) / diffs.length, late: diffs.filter(x => x < 0).length, n: fin.length};
-    }
-    return {kind, r, courses, maxMin, studySay, grid, gridMax, bestSay, logN: log.length, prep, early};
-  }
-  function headline(I){
-    if (I.studySay) return I.studySay;
-    if (I.bestSay) return I.bestSay;
-    if (I.prep) return `${I.prep.ex.title}: ${I.prep.doneSoFar} of ${I.prep.dueSoFar || I.prep.total} prep sessions done so far.`;
-    if (I.early) return I.early.avg >= 0.5 ? `You finish work about ${SBI18N.fmtN(Math.round(I.early.avg * 10) / 10)} days early on average.` : I.early.late ? `${plural(I.early.late, "task was", "tasks were")} finished after the due date.` : "";
-    return "";
-  }
-  const arrow = d => d === "up" ? "↑" : d === "down" ? "↓" : "→";
-  const gradeTxt = tr => tr ? `${tr.letter || Math.round(tr.cur) + "%"} ${arrow(tr.dir)}` : "";
-  function insightsBody(I, preview){
-    const empty = `<p class="mini">Not enough to go on yet. Insights fill in as you use Focus sessions, finish tasks and get grades back.</p>`;
-    const sec = (title, body) => `<section class="pro-card"><h3>${esc(title)}</h3>${body}</section>`;
-    const study = I.courses.length ? I.courses.slice(0, 8).map(x => `<div class="pro-cr"><span class="pro-cn"><i style="background:${esc(colorOf(x.c.id))}"></i>${esc(courseLabel(x.c))}</span><span class="pro-bar" aria-hidden="true"><i style="width:${x.min > 0 ? Math.max(2, Math.round(x.min / I.maxMin * 100)) : 0}%;background:${esc(colorOf(x.c.id))}"></i></span><span class="pro-cv">${esc(mins(x.min))}</span><span class="pro-cg${x.tr && x.tr.dir === "down" ? " down" : ""}">${esc(gradeTxt(x.tr))}</span></div>`).join("")
-      + (I.studySay ? `<p class="pro-say">${esc(I.studySay)}</p>` : I.courses.every(x => !(x.min > 0)) ? `<p class="mini">No Focus time logged yet.</p>` : "") : empty;
-    const heatTxt = I.logN >= 5 ? `<div class="pro-heat" role="img" aria-label="${esc(I.bestSay)}"><span></span>${["M", "T", "W", "T", "F", "S", "S"].map(d => `<span class="ph-d">${d}</span>`).join("")}${PARTS.map((p, i) => `<span class="ph-l">${p[1]}</span>${I.grid[i].map(v => `<span class="ph-c" style="--a:${v ? Math.round(20 + v / I.gridMax * 80) : 0}%"></span>`).join("")}`).join("")}</div><p class="pro-say">${esc(I.bestSay)}</p>`
-      : `<p class="mini">After five Focus timer sessions, this shows when in the day your sessions last longest.</p>`;
-    const prep = I.prep ? `<div class="pro-row2"><b>${esc(I.prep.ex.title)}</b><span class="mini">${esc(fmtShort(I.prep.ex.due))} · ${I.prep.done} of ${I.prep.total} sessions done</span></div><span class="pro-bar wide" aria-hidden="true"><i style="width:${Math.round(I.prep.done / I.prep.total * 100)}%"></i></span><p class="pro-say">${esc(I.prep.dueSoFar ? `${I.prep.doneSoFar} of the ${I.prep.dueSoFar} sessions planned so far are done.` : "The first session is still ahead.")}${I.prep.weak.length ? esc(` ${I.prep.weak.slice(0, 2).join(" and ")} ${I.prep.weak.length === 1 ? "is" : "are"} still marked Shaky.`) : ""}</p>`
-      : `<p class="mini">Make an exam prep plan (open an exam, then Plan My Prep) to see how it's going here.</p>`;
-    const early = I.early ? `<div class="pro-early"><b>${esc(SBI18N.fmtN(Math.round(Math.abs(I.early.avg) * 10) / 10))}</b><span>${esc(I.early.avg >= 0 ? "days early, on average, when you finish an assignment." : "days late, on average, when you finish an assignment.")}${I.early.late ? esc(` ${plural(I.early.late, "was", "were")} late.`) : ""}</span></div>`
-      : `<p class="mini">Shows up once you've finished a few assignments with due dates.</p>`;
-    // the week's Focus Garden (free, 01-focus-sprout.js) follows the first card
-    const garden = I.kind === "week" && typeof SBSPROUT !== "undefined" ? SBSPROUT.gardenHtml("ins") : "";
-    // the Study Heatmap (free, 99-heatmap.js) sits right after it, in both periods
-    const heat = typeof SBHEAT !== "undefined" ? SBHEAT.insightsHtml() : "";
-    if (preview) {
-      // free plan: the first card is real, from the student's own planner. The others are the student's real cards, blurred,
-      // once there's enough to show (a peek); before that they say what they'd show, with nothing made up
-      const lockSec = (title, what, body, say) => `<section class="pro-card pro-lockcard${body ? " pro-peekcard" : ""}"><h3>${esc(title)} ${PRO_BADGE}</h3>${body ? peek(body, {say, btn: false}) : `<p class="mini">${esc(what)}</p>`}</section>`;
-      return sec("Study Time and Grades", study) + garden + heat
-        + lockSec("When You Focus Best", "Which part of the day your Focus sessions last longest, day by day.", I.logN >= 5 ? heatTxt : "", `Worked out from your ${plural(I.logN, "Focus session")}.`)
-        + lockSec("Exam Prep Follow-Through", "How many of your exam prep sessions you've done so far, and the topics still marked shaky.", I.prep ? prep : "", I.prep ? `How your prep for ${I.prep.ex.title} is going.` : "")
-        + lockSec("Finishing Early", "How many days before the due date you usually finish, and anything that slipped past it.", I.early ? early : "", I.early ? `Worked out from ${plural(I.early.n, "finished assignment")}.` : "")
-        + `<button type="button" class="btn pro-ins-go" data-act="pro-ins-pro">See Every Insight With Pro</button>`;
-    }
-    return sec("Study Time and Grades", study) + garden + heat + sec("When You Focus Best", heatTxt) + sec("Exam Prep Follow-Through", prep) + sec("Finishing Early", early);
-  }
-  let INS = {kind: "week"};
-  const INS_WHY = "Insights are part of Studyboard Pro: how your study time, focus and prep line up with your grades.";
-  function openInsights(kind){
-    // free plan: a preview built from the student's own planner (the first card), the rest with Pro
-    const preview = locked();
-    INS.kind = kind === "term" ? "term" : INS.kind || "week";
-    const draw = () => {
-      const I = compute(INS.kind), b = dlg.querySelector(".pro-ins-body"); if (!b) return;
-      b.innerHTML = `<div class="segb" role="group" aria-label="Period"><button type="button" data-act="pro-ins-kind" data-id="week" aria-pressed="${INS.kind === "week"}">This Week</button><button type="button" data-act="pro-ins-kind" data-id="term" aria-pressed="${INS.kind === "term"}">This Term</button></div>${insightsBody(I, preview)}<p class="mini">Worked out on this device from your own planner. Nothing is sent anywhere.</p>`;
-      if (typeof SBHEAT !== "undefined") SBHEAT.mount(b);
-    };
-    if (!(dlg.open && dlg.querySelector(".pro-ins-body"))) openSheet(`<div class="sheet pro-sheet">${head("Insights")}<div class="sheet-body pro-ins-body"></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
-    draw();
-  }
-  function reviewHtml(){
-    if (!allTasks().length) return "";
-    let line = "";
-    try { line = headline(compute("week")); } catch (e) { line = ""; }
-    // free plan: this week's one-line insight is free too; the full breakdown is a preview with the rest on Pro
-    if (locked()) return line ? `<section class="wkr-sec pro-ins-card"><h3>This Week's Insight</h3><p style="margin:0">${esc(line)}</p><button type="button" class="pro-linkrow" data-act="pro-ins-open"><span>See All Insights</span>${PRO_BADGE}<span class="spacer"></span>${NEXT}</button></section>`
-      : `<section class="wkr-sec"><button type="button" class="pro-linkrow" data-act="pro-ins-open"><span>Insights</span>${PRO_BADGE}<span class="spacer"></span>${NEXT}</button></section>`;
-    return `<section class="wkr-sec pro-ins-card"><h3>This Week's Insight${tagPro() ? " " + PRO_BADGE : ""}</h3><p style="margin:0">${esc(line || "Not much to go on this week yet. Insights fill in as you focus, finish tasks and get grades back.")}</p><button type="button" class="pro-linkrow" data-act="pro-ins-open"><span>See All Insights</span><span class="spacer"></span>${NEXT}</button></section>`;
+  // From the Grades tab: Your Patterns, on the Grades page, when it's there; otherwise Coach in the Weekly Review
+  function openCoachGrades(){
+    const el = document.querySelector("section.gp .gi-hab");
+    if (el) { try { el.scrollIntoView({block: "start", behavior: "smooth"}); } catch (e) { el.scrollIntoView(); } el.setAttribute("tabindex", "-1"); el.focus({preventScroll: true}); return; }
+    openInsights();
   }
 
   /* Term Recap (free on every plan; shared images say "Made with Studyboard") */
@@ -202,6 +116,80 @@ var SBPRO = null;
     if (tasksArr().some(t => t.status !== "done" && t.due && t.due >= today && dayDiff(today, t.due) <= 14)) return null;
     return {key: "c:" + r.from, from: r.from, to: last, name: termName(r.from)};
   }
+  // More of the term, the way Wrapped tells it: when and where you studied, your streak, how you handle a deadline,
+  // the card on repeat and the one that kept beating you, then a study type that sums it all up. Only true facts, from
+  // the student's own data; a fact with too little behind it is left out.
+  const HOUR = h => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
+  const DAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+  const clip = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trim() + "…" : s; };
+  function funFacts(T, R, log, done){
+    const out = [], trait = {};
+    // the course you gave the most time to, like a top artist, with the next two
+    const byC = {}; log.forEach(x => { if (x.c) byC[x.c] = (byC[x.c] || 0) + Number(x.m); });
+    const cs = Object.entries(byC).map(([id, m]) => ({c: allCourses().find(c => c.id === id), m})).filter(x => x.c).sort((a, b) => b.m - a.m);
+    if (cs.length >= 2 && cs[0].m >= 120) {
+      const share = Math.round(cs[0].m / cs.reduce((s, x) => s + x.m, 0) * 100);
+      out.push({id: "rotation", k: "Most Studied", big: courseLabel(cs[0].c), line: `${share}% of your focus time went to ${courseLabel(cs[0].c)}. You two were inseparable.`,
+        list: cs.slice(0, 3).map(x => ({w: x.m / cs[0].m, n: courseLabel(x.c), s: x.m >= 120 ? `${Math.round(x.m / 60)} hours` : `${Math.round(x.m)} min`}))});
+    }
+    // when you study: the hour you started most sessions, and the type that goes with it
+    const hs = log.filter(x => Number.isInteger(x.h));
+    if (hs.length >= 8) {
+      const at = {}; hs.forEach(x => { at[x.h] = (at[x.h] || 0) + 1; });
+      const fav = Number(Object.entries(at).sort((a, b) => b[1] - a[1])[0][0]);
+      const night = hs.filter(x => x.h >= 21 || x.h < 4).length, early = hs.filter(x => x.h >= 4 && x.h < 10).length, n = hs.length;
+      const type = night / n >= 0.35 ? "owl" : early / n >= 0.35 ? "bird" : "day";
+      trait.time = type;
+      out.push(type === "owl" ? {id: "clock", emoji: "🦉", k: "Study Hours", big: "Night Owl", line: `${night} of your sessions started after 9 PM, and ${HOUR(fav)} was your favourite hour. The library is quieter then anyway.`}
+        : type === "bird" ? {id: "clock", emoji: "🌅", k: "Study Hours", big: "Early Bird", line: `${early} of your sessions started before 10 AM, and ${HOUR(fav)} was your favourite hour. Done before most people wake up.`}
+        : {id: "clock", emoji: "☀️", k: "Study Hours", big: `${HOUR(fav)}`, line: `Your favourite hour to study. A daytime studier, steady and sensible.`});
+    }
+    // the day of the week you studied most
+    const wd = [0, 0, 0, 0, 0, 0, 0]; log.forEach(x => { wd[parse(x.d).getDay()] += Number(x.m); });
+    const top = wd.indexOf(Math.max(...wd)), studyDays = new Set(log.map(x => x.d)).size;
+    if (studyDays >= 8 && wd[top] >= 120) out.push({id: "weekday", week: wd, top, k: "Favourite Day", big: DAYS[top], line: `${Math.round(wd[top] / 60)} hours of focus on ${DAYS[top]} alone.${top === 0 || top === 6 ? " Weekend warrior." : top === 5 ? " Friday? Respect." : ""}`});
+    // the longest run of days in a row with some study: focus, flashcards or something done
+    const days = new Set(log.map(x => x.d)); Object.keys(S().fcDays || {}).forEach(d => { if (inR(d, R)) days.add(d); }); done.forEach(t => days.add(doneDay(t)));
+    const sorted = [...days].filter(Boolean).sort(); let best = {n: 0}, run = null;
+    sorted.forEach(d => { run = run && addDays(run.to, 1) === d ? {from: run.from, to: d, n: run.n + 1} : {from: d, to: d, n: 1}; if (run.n > best.n) best = run; });
+    if (best.n >= 4) out.push({id: "streak", n: best.n, k: "Longest Streak", big: `${best.n} days in a row`, line: `From ${fmtShort(best.from)} to ${fmtShort(best.to)}, you showed up every single day.${best.n >= 14 ? " That's discipline." : ""}`});
+    // how you handle a deadline
+    const dl = done.filter(t => t.due).map(t => dayDiff(doneDay(t), t.due));
+    if (dl.length >= 5) {
+      const onDay = dl.filter(x => x === 0).length, early = dl.filter(x => x >= 1), avg = dl.filter(x => x >= 0).reduce((s, x) => s + x, 0) / Math.max(1, dl.filter(x => x >= 0).length);
+      if (onDay / dl.length >= 0.4) { trait.dl = "clutch"; out.push({id: "deadline", emoji: "⏰", k: "Deadline Style", big: "Clutch", line: `${plural(onDay, "thing")} finished on the day ${onDay === 1 ? "it was" : "they were"} due. You like a little pressure, and it worked.`}); }
+      else if (avg >= 1 && early.length / dl.length >= 0.5) { trait.dl = "planner"; out.push({id: "deadline", emoji: "📅", k: "Deadline Style", big: "Ahead of Schedule", line: `On average you finished ${Math.round(avg * 10) / 10} days early. Future you says thanks.`}); }
+      else { trait.dl = "steady"; out.push({id: "deadline", emoji: "🎯", k: "Deadline Style", big: "Right on Time", line: `${plural(dl.filter(x => x >= 0).length, "thing")} in before the deadline, without the drama.`}); }
+    }
+    // the latest you finished something (after 9 PM, counting past midnight as later still)
+    const late = done.filter(t => t.doneAt).map(t => { const d = new Date(t.doneAt), m = d.getHours() * 60 + d.getMinutes(); return {t, d, k: (m - 300 + 1440) % 1440}; }).sort((a, b) => b.k - a.k)[0];
+    if (late && late.k >= 16 * 60) { const hh = late.d.getHours(), mm = String(late.d.getMinutes()).padStart(2, "0");
+      out.push({id: "late", hype: hh >= 21 && hh < 23 ? "Working the night shift." : "", k: "Latest Finish", big: `${hh % 12 || 12}:${mm} ${hh < 12 ? "AM" : "PM"}`, line: `"${clip(late.t.title, 48)}", done on ${fmtShort(iso(late.d))}. ${hh < 5 ? "Please get some sleep." : hh >= 23 || hh < 1 ? "Midnight oil, officially burned." : "Night shift, clocked."}`}); }
+    // the card on repeat, and the one that kept getting you
+    const cards = Object.values(state.decks || {}).flatMap(d => (d.cards || []).filter(c => inR(c.last, R) && c.front).map(c => ({c, d})));
+    const rep = cards.slice().sort((a, b) => (b.c.seen || 0) - (a.c.seen || 0))[0];
+    if (rep && (rep.c.seen || 0) >= 8) out.push({id: "repeat", count: `\u00D7${rep.c.seen}`, k: "On Repeat", big: clip(rep.c.front, 60), line: `You played this card ${rep.c.seen} times${rep.c.right ? ` and got it right ${rep.c.right}` : ""}. From ${rep.d.name}.`});
+    const foe = cards.filter(x => x !== rep).sort((a, b) => (b.c.wrong || 0) - (a.c.wrong || 0))[0];
+    if (foe && (foe.c.wrong || 0) >= 3) out.push({id: "nemesis", count: `${foe.c.wrong} misses`, k: "Your Nemesis", big: clip(foe.c.front, 60), line: `This one got you ${foe.c.wrong} times.${(foe.c.box || 0) >= 4 ? " But you beat it in the end." : " Rematch next term?"}`});
+    // long sessions or short bursts
+    if (log.length >= 8) { const avg = log.reduce((s, x) => s + Number(x.m), 0) / log.length; trait.len = avg >= 50 ? "long" : avg <= 25 ? "short" : ""; }
+    const reviews = Object.entries(S().fcDays || {}).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
+    if (reviews >= 300) trait.cards = true;
+    return {out, trait};
+  }
+  // the finale: a study type from the traits above, the way Wrapped ends on your listening personality
+  function studyType(tr){
+    const first = {owl: "Night Owl", bird: "Early Bird", day: "Daylight"}[tr.time];
+    const noun = tr.dl === "clutch" ? "Closer" : tr.dl === "planner" ? "Planner" : tr.cards ? "Card Shark" : tr.len === "long" ? "Marathoner" : tr.len === "short" ? "Sprinter" : tr.dl === "steady" ? "Steady Hand" : "";
+    if (!first || !noun) return null;
+    const bits = [{owl: "does their best work after dark", bird: "gets it done before breakfast", day: "keeps sensible hours"}[tr.time],
+      {clutch: "thrives on a deadline", planner: "finishes early", steady: "never misses a due date"}[tr.dl],
+      tr.len === "long" ? "goes deep in long sessions" : tr.len === "short" ? "studies in quick bursts" : "", tr.cards ? "lives in their flashcards" : ""].filter(Boolean);
+    const emoji = {owl: "🦉", bird: "🐦", day: "🌞"}[tr.time];
+    return {id: "type", traits: bits, emoji, k: "Your Study Type", big: `The ${first} ${noun}`, line: `Someone who ${bits.slice(0, -1).join(", ")}${bits.length > 1 ? " and " : ""}${bits[bits.length - 1]}.`};
+  }
+  // the order the cards play in: an opener, the big numbers, the habits, the fun ones, the grades, and the study type last
+  const RC_PLAY = ["intro", "time", "rotation", "clock", "weekday", "streak", "done", "deadline", "late", "cards", "repeat", "nemesis", "tough", "climb", "top", "gpa", "best", "worked", "type"];
   function slidesFor(T){
     const R = {from: T.from, to: T.to}, out = [];
     const log = focusLog().filter(x => inR(x.d, R));
@@ -209,7 +197,7 @@ var SBPRO = null;
     fm = Math.max(fm, log.reduce((s, x) => s + Number(x.m), 0));
     if (fm >= 30) {
       const longest = log.slice().sort((a, b) => b.m - a.m)[0];
-      out.push({k: "Time Focused", big: fm >= 120 ? `${SBI18N.fmtN(Math.round(fm / 60))} hours` : `${fm} minutes`,
+      out.push({id: "time", k: "Time Focused", big: fm >= 120 ? `${SBI18N.fmtN(Math.round(fm / 60))} hours` : `${fm} minutes`,
         line: (fm >= 24 * 60 ? `About ${plural(Math.round(fm / 60 / 24 * 10) / 10, "full day")}. ` : "") + (longest ? `Your longest session was ${mins(longest.m)}, on ${fmtShort(longest.d)}.` : "Every minute in the Focus timer counted.")});
     }
     const done = allTasks().filter(t => t.status === "done" && inR(doneDay(t), R));
@@ -217,36 +205,47 @@ var SBPRO = null;
       const onTime = done.filter(t => !t.due || doneDay(t) <= t.due).length, wk = {};
       done.forEach(t => { const w = weekStart(doneDay(t)); wk[w] = (wk[w] || 0) + 1; });
       const best = Object.entries(wk).sort((a, b) => b[1] - a[1])[0];
-      out.push({k: "Work Done", big: plural(done.length, "task"), line: `${SBI18N.fmtN(onTime)} of them on time.${best && best[1] >= 3 ? ` Your best week started ${fmtShort(best[0])}, with ${best[1]} things done.` : ""}`});
+      out.push({id: "done", k: "Work Done", big: plural(done.length, "task"), line: `${SBI18N.fmtN(onTime)} of them on time.${best && best[1] >= 3 ? ` Your best week started ${fmtShort(best[0])}, with ${best[1]} things done.` : ""}`});
     }
     let reviews = Object.entries(S().fcDays || {}).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
     const decks = Object.values(state.decks || {}).map(d => ({d, n: (d.cards || []).filter(c => inR(c.last, R)).length})).filter(x => x.n).sort((a, b) => b.n - a.n);
     if (!reviews) reviews = decks.reduce((s, x) => s + x.n, 0);
     if (reviews >= 10) {
       const top = decks[0], seen = top ? top.d.cards.reduce((s, c) => s + (c.seen || 0), 0) : 0, right = top ? top.d.cards.reduce((s, c) => s + (c.right || 0), 0) : 0;
-      out.push({k: "Flashcards", big: plural(reviews, "review"), line: top ? `${top.d.name} was your most-studied deck${seen >= 10 ? `, and you knew ${Math.round(right / seen * 100)}% of it` : ""}.` : "Every review made the next one easier."});
+      out.push({id: "cards", k: "Flashcards", big: plural(reviews, "review"), line: top ? `${top.d.name} was your most-studied deck${seen >= 10 ? `, and you knew ${Math.round(right / seen * 100)}% of it` : ""}.` : "Every review made the next one easier."});
     }
     const due = allTasks().filter(t => t.due && inR(t.due, R)), wk = {};
     due.forEach(t => { const w = weekStart(t.due); (wk[w] = wk[w] || []).push(t); });
     const tough = Object.entries(wk).sort((a, b) => b[1].length - a[1].length)[0];
     if (tough && tough[1].length >= 3) {
       const ex = tough[1].filter(t => MILESTONE(t.type)).length, other = tough[1].length - ex;
-      out.push({k: "Toughest Week", big: `${fmtShort(tough[0])} to ${fmtShort(addDays(tough[0], 6))}`, line: `${[ex ? plural(ex, "exam or quiz", "exams and quizzes") : "", other ? plural(other, "other deadline") : ""].filter(Boolean).join(" and ")} in one week. You got through all of it.`});
+      out.push({id: "tough", k: "Toughest Week", big: `${fmtShort(tough[0])} to ${fmtShort(addDays(tough[0], 6))}`, line: `${[ex ? plural(ex, "exam or quiz", "exams and quizzes") : "", other ? plural(other, "other deadline") : ""].filter(Boolean).join(" and ")} in one week. You got through all of it.`});
     }
     const climbs = coursesArr().map(c => ({c, t: trendOf(c)})).filter(x => x.t && x.t.cur != null);
     const up = climbs.filter(x => x.t.cur - x.t.first >= 2).sort((a, b) => (b.t.cur - b.t.first) - (a.t.cur - a.t.first))[0];
-    if (up) out.push({k: "Biggest Climb", big: courseLabel(up.c), line: `From ${Math.round(up.t.first)}% to ${Math.round(up.t.cur)}%${up.t.letter ? ` (${up.t.letter})` : ""}. That came from the work you put in.`});
-    else { const best = climbs.sort((a, b) => b.t.cur - a.t.cur)[0]; if (best) out.push({k: "Top Course", big: courseLabel(best.c), line: `Finishing at ${Math.round(best.t.cur)}%${best.t.letter ? ` (${best.t.letter})` : ""}.`}); }
+    if (up) out.push({id: "climb", from: Math.round(up.t.first), to: Math.round(up.t.cur), k: "Biggest Climb", big: courseLabel(up.c), line: `From ${Math.round(up.t.first)}% to ${Math.round(up.t.cur)}%${up.t.letter ? ` (${up.t.letter})` : ""}. That came from the work you put in.`});
+    else { const best = climbs.sort((a, b) => b.t.cur - a.t.cur)[0]; if (best) out.push({id: "top", k: "Top Course", big: courseLabel(best.c), line: `Finishing at ${Math.round(best.t.cur)}%${best.t.letter ? ` (${best.t.letter})` : ""}.`}); }
     // the term in grades: GPA against last term, the best mark, and the study pattern that went with better marks (90-grade-habits.js)
     try { if (window.SBGINS && SBGINS.recapSlides) out.push(...SBGINS.recapSlides(T)); } catch (e) { console.warn("recap: grades", e); }
+    let trait = {};
+    try { const F = funFacts(T, R, log, done); out.push(...F.out); trait = F.trait; } catch (e) { console.warn("recap: fun facts", e); }
+    if (out.length < 2) return out;
+    const ty = studyType(trait); if (ty) out.push(ty);
+    const rank = x => { const i = RC_PLAY.indexOf(x.id); return i < 0 ? 50 : i; };
+    out.sort((a, b) => rank(a) - rank(b));
+    out.unshift({id: "intro", k: "Your Term, Wrapped", big: T.name, line: `Your term in ${out.length} cards: the hours, the habits${out.some(x => x.id === "nemesis") ? " and the one flashcard that wouldn't quit" : " and the highs"}. Tap to keep going.`});
     return out;
   }
   const seenRecap = () => Array.isArray(S().recapSeen) ? S().recapSeen : [];
-  function todayHtml(){
+  // the term recap, at the top of Today's Plan once the term is over (01-board.js): the day's headline, above "All done"
+  function recapHtml(){
     const T = recapTerm(); if (!T || seenRecap().includes(T.key)) return "";
-    if (slidesFor(T).length < 2) return "";
-    return `<div class="pro-recap-card"><span class="prc-ic">${STAR}</span><span class="prc-t"><b>Your ${esc(T.name)} term, wrapped</b><span>A few cards. About a minute.</span></span><button type="button" class="btn small" data-act="pro-recap-open">Open</button><button type="button" class="prc-x" data-act="pro-recap-hide" aria-label="Hide the term recap">${CLOSE}</button></div>`;
+    const n = slidesFor(T).length; if (n < 2) return "";
+    // a little ticket for the Wrapped story: the same gradient, sunburst and stickers as the cards inside
+    return `<div class="pro-recap-card"><span class="prc-stk" aria-hidden="true">\uD83C\uDF89</span><span class="prc-tx"><span class="prc-kick">Your term, wrapped</span><b class="prc-t">${esc(T.name)}</b><span class="prc-sub">${n - 1} cards about how you studied</span></span><button type="button" class="prc-go" data-act="pro-recap-open" aria-label="Open your ${esc(T.name)} term, wrapped">Let's go</button><button type="button" class="prc-x" data-act="pro-recap-hide" aria-label="Hide the term recap">${CLOSE}</button></div>`;
   }
+  // Today's Plan cards below its head (the commute's Listen card adds itself here, further down)
+  const todayHtml = () => "";
   const markSeen = key => { if (key && !seenRecap().includes(key)) setS({recapSeen: seenRecap().concat([key]).slice(-12)}); };
   let RC = null;
   function openRecap(T){
@@ -256,75 +255,232 @@ var SBPRO = null;
     // free on every plan: the recap is shared as images marked "Made with Studyboard"
     RC = {T, slides, i: 0};
     markSeen(T.key); setS({recapLast: {key: T.key, from: T.from, to: T.to, name: T.name}});
-    openSheet(`<div class="sheet pro-recap">${head(`${T.name}, Wrapped`)}<div class="sheet-body pro-recap-body"></div><div class="sheet-foot"><button type="button" class="btn" data-act="pro-recap-img">Save as Image</button><span class="spacer"></span><button type="button" class="btn" data-act="pro-recap-step" data-id="-1" id="proRcBack">Back</button><button type="button" class="btn primary" data-act="pro-recap-step" data-id="1" id="proRcNext">Next</button></div></div>`);
+    openSheet(`<div class="sheet pro-recap">${head(`${T.name}, Wrapped`)}<div class="sheet-body pro-recap-body"></div><div class="sheet-foot"><button type="button" class="btn prc-share-btn" data-act="pro-recap-share"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg> Share</button><span class="spacer"></span><button type="button" class="btn" data-act="pro-recap-step" data-id="-1" id="proRcBack">Back</button><button type="button" class="btn primary" data-act="pro-recap-step" data-id="1" id="proRcNext">Next</button></div></div>`);
+    { const h = $(".pro-recap .sheet-head h2"); if (h) h.innerHTML = `<span class="prc-ttl"><span class="prc-ttl-s" aria-hidden="true">✦</span>${esc(T.name)} <i>Wrapped</i></span>`; }
     drawRecap();
     scheduleRender();
   }
+  // Each kind of card has its own look: two gradient colours, a highlight colour, a sticker and a line that sets it up
+  const RC_THEME = {
+    time: ["#5B21B6", "#BE185D", "#FDE047", "⏱️", "Okay, let's talk hours."],
+    done: ["#047857", "#1D4ED8", "#BEF264", "✅", "You got things done."],
+    cards: ["#C2410C", "#BE185D", "#FEF08A", "🧠", "Your brain did reps."],
+    tough: ["#9F1239", "#4C1D95", "#FDBA74", "💪", "Remember this week?"],
+    climb: ["#0F766E", "#1D4ED8", "#6EE7B7", "📈", "Look at you go."],
+    top: ["#1E40AF", "#7C3AED", "#FDE047", "🏆", "Your standout class."],
+    gpa: ["#3730A3", "#0E7490", "#FDE047", "🎓", "The big one."],
+    best: ["#B45309", "#BE123C", "#FEF3C7", "🌟", "Your best moment."],
+    worked: ["#0E2A56", "#0F766E", "#FFB443", "💡", "Here's what worked."],
+    intro: ["#111827", "#6D28D9", "#F9A8D4", "📚", "Ready? Here's your term."],
+    rotation: ["#1D4ED8", "#BE185D", "#FDE047", "🎧", "Your heavy rotation."],
+    clock: ["#1E1B4B", "#4338CA", "#A5B4FC", "🕰️", "Let's talk about your timing."],
+    weekday: ["#0369A1", "#6D28D9", "#FDE68A", "🗓️", "Your favourite day to grind."],
+    streak: ["#B91C1C", "#C2410C", "#FDE047", "🔥", "You were on a roll."],
+    deadline: ["#065F46", "#0E7490", "#FCD34D", "⏰", "How you handle a deadline."],
+    late: ["#0F172A", "#312E81", "#C4B5FD", "🌙", "Burning the midnight oil."],
+    repeat: ["#9D174D", "#6D28D9", "#F9A8D4", "🔁", "On repeat."],
+    nemesis: ["#7F1D1D", "#1F2937", "#FCA5A5", "😤", "Every story needs a villain."],
+    type: ["#6D28D9", "#BE185D", "#FDE047", "✨", "And finally, your study type."]};
+  const RC_ORDER = Object.keys(RC_THEME);
+  const rcTheme = (s, i) => RC_THEME[s.id] || RC_THEME[RC_ORDER[i % RC_ORDER.length]];
+  // a card can bring its own sticker and set-up line (a night owl gets an owl)
+  const rcLook = (s, i) => { const t = rcTheme(s, i).slice(); if (s.emoji) t[3] = s.emoji; if (s.hype) t[4] = s.hype; return t; };
+  const calm = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
+  // "72 hours", "1,204 reviews", "3.62", "94%": the number counts up from zero, the rest stays put
+  const NUM_RX = /^(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?=\D|$)/;
+  function countUp(el){
+    if (!el) return;
+    const full = el.dataset.full || "", m = NUM_RX.exec(full); if (!m || calm()) return;
+    if (/^[:\d]/.test(full.slice(m[0].length))) return;
+    const whole = m[1], dec = m[2] ? m[2].length - 1 : 0, to = parseFloat(whole.replace(/,/g, "") + (m[2] || "")), rest = full.slice(m[0].length);
+    if (!(to > 0)) return;
+    const fmt = v => { let t = v.toFixed(dec); if (whole.includes(",")) { const [a, b] = t.split("."); t = a.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (b ? "." + b : ""); } return t + rest; };
+    const t0 = performance.now(), dur = 1100, step = now => { if (!el.isConnected) return; const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = k >= 1 ? full : fmt(to * e); if (k < 1) requestAnimationFrame(step); };
+    el.textContent = fmt(0); requestAnimationFrame(step);
+  }
+  // confetti for the last card: the same pieces every time (no Math.random, so it looks the same in a screenshot)
+  const confetti = (cols) => Array.from({length: 30}, (_, i) => { const x = (i * 37) % 100, d = (i * 53) % 9 / 10, r = (i * 71) % 360, w = 6 + (i % 3) * 3;
+    return `<i style="--x:${x}%;--d:${d}s;--r:${r}deg;--w:${w}px;--c:${cols[i % cols.length]}"></i>`; }).join("");
+  // Every kind of card is laid out its own way, on its own background pattern: a giant number, a podium, a week
+  // chart, a streak chain, a stamp, a digital clock, a flashcard, a poster, a climb, a quote, a badge to finish
+  const RC_LAYOUT = {intro: ["cover", "rays"], time: ["giant", "rings"], rotation: ["podium", "stripes"], clock: ["orbit", "stars"],
+    weekday: ["week", "grid"], streak: ["chain", "checker"], done: ["giant", "dots"], deadline: ["stamp", "tape"], late: ["digital", "stars"],
+    cards: ["giant", "waves"], repeat: ["flash", "dots"], nemesis: ["flash", "zigzag"], tough: ["poster", "zigzag"], climb: ["climb", "grid"],
+    top: ["orbit", "rays"], gpa: ["giant", "rings"], best: ["orbit", "rays"], worked: ["quote", "stripes"], type: ["badge", "holo"]};
+  const LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
+  function rcMain(s, L, big){
+    const sr = `<span class="prc-sr">${esc(big)}</span>`;
+    if (L === "giant" || L === "chain") {
+      const m = NUM_RX.exec(big);
+      if (m) { const rest = big.slice(m[0].length), pct = rest[0] === "%", num = m[0] + (pct ? "%" : ""), unit = (pct ? rest.slice(1) : rest).trim();
+        const head = `<b class="prc-big prc-giant">${sr}<span class="prc-n" aria-hidden="true" data-full="${esc(num)}">${esc(num)}</span>${unit ? `<span class="prc-unit" aria-hidden="true">${esc(unit)}</span>` : ""}</b>`;
+        if (L === "giant") return head;
+        const n = Math.min(s.n || 0, 35);
+        return head + `<div class="prc-chain" aria-hidden="true">${Array.from({length: n}, (_, i) => `<i style="--i:${i}">${i === n - 1 ? "🔥" : ""}</i>`).join("")}</div>`; }
+    }
+    const plain = `<b class="prc-big${big.length > 24 ? " prc-xl" : big.length > 14 ? " prc-l" : ""}">${sr}<span class="prc-n" aria-hidden="true" data-full="${esc(big)}">${esc(big)}</span></b>`;
+    if (L === "stamp") return `<b class="prc-stamp">${esc(big)}</b>`;
+    if (L === "digital") { const m = /^(.*?)\s*(AM|PM)$/.exec(big); return `<b class="prc-digital">${sr}<span aria-hidden="true">${esc(m ? m[1] : big)}</span>${m ? `<small aria-hidden="true">${m[2]}</small>` : ""}</b>`; }
+    if (L === "flash") return `<div class="prc-card"><span class="prc-card-q" aria-hidden="true">Q</span><b>${esc(big)}</b><span class="prc-card-n">${esc(s.count || "")}</span></div>`;
+    if (L === "poster") return `<b class="prc-poster">${big.split(/\s+to\s+/).map((x, i) => `<span>${i ? "to " : ""}${esc(x)}</span>`).join("")}</b>`;
+    if (L === "quote") return `<b class="prc-quote">${esc(big)}</b>`;
+    if (L === "podium") return plain + `<ol class="prc-list">${(s.list || []).map((x, i) => `<li style="--w:${Math.max(28, Math.round((x.w || 1) * 100))}%"><span class="prc-rank">${i + 1}</span><b>${esc(x.n)}</b><span>${esc(x.s)}</span></li>`).join("")}</ol>`;
+    if (L === "week") { const mx = Math.max(...s.week, 1); return plain + `<div class="prc-week" aria-hidden="true">${s.week.map((m, i) => `<span class="${i === s.top ? "top" : ""}"><i style="--h:${Math.max(6, Math.round(m / mx * 100))}%;--i:${i}"></i><b>${LETTERS[i]}</b></span>`).join("")}</div>`; }
+    if (L === "climb") return plain + `<div class="prc-climb" aria-hidden="true"><span>${s.from}%</span><i></i><span class="to">${s.to}%</span></div>`;
+    if (L === "badge") return `<div class="prc-badge"><span class="prc-badge-e" aria-hidden="true">${s.emoji || "✨"}</span>${plain}<div class="prc-traits">${(s.traits || []).map(t => `<span>${esc(t)}</span>`).join("")}</div></div>`;
+    return plain;
+  }
   function drawRecap(){
-    const b = dlg.querySelector(".pro-recap-body"); if (!b || !RC) return;
-    const s = RC.slides[RC.i];
-    b.innerHTML = `<div class="prc-dots" aria-hidden="true">${RC.slides.map((x, i) => `<i class="${i <= RC.i ? "on" : ""}"></i>`).join("")}</div>
-      <div class="prc-slide" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}"><span class="prc-k">${esc(s.k)}</span><b class="prc-big">${esc(s.big)}</b><p>${esc(s.line)}</p></div>
-      <button type="button" class="prc-ins" data-act="pro-ins-open">See what drove your grades with Insights${locked() ? " " + PRO_BADGE : ""}</button>`;
-    const nx = $("#proRcNext"); if (nx) nx.textContent = RC.i >= RC.slides.length - 1 ? "Start Again" : "Next";
+    const b = dlg.querySelector(".pro-recap-body"), sh = dlg.querySelector(".pro-recap"); if (!b || !RC) return;
+    shareClose();
+    const s = RC.slides[RC.i], th = rcLook(s, RC.i), last = RC.i >= RC.slides.length - 1, big = String(s.big);
+    const [L, pat] = RC_LAYOUT[s.id] || ["giant", "dots"];
+    if (sh) { sh.style.setProperty("--rc1", th[0]); sh.style.setProperty("--rc2", th[1]); sh.style.setProperty("--rca", th[2]); sh.dataset.pat = pat; }
+    b.innerHTML = `<div class="prc-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="prc-dots" aria-hidden="true">${RC.slides.map((x, i) => `<i class="${i < RC.i ? "on" : i === RC.i ? "on now" : ""}"></i>`).join("")}</div>
+      <div class="prc-slide prc-L-${L}${last ? " last" : ""}" data-act="pro-recap-tap" role="group" aria-roledescription="card" aria-label="${RC.i + 1} of ${RC.slides.length}">
+        <span class="prc-hype">${esc(th[4])}</span>
+        ${L === "badge" ? "" : `<span class="prc-sticker" aria-hidden="true">${th[3]}</span>`}
+        <span class="prc-k">${esc(s.k)}</span>
+        ${rcMain(s, L, big)}
+        ${L === "badge" ? "" : `<p>${esc(s.line)}</p>`}
+        ${last ? `<span class="prc-wrap">🎉 That's a wrap on ${esc(RC.T.name)}</span>` : ""}
+      </div>
+      ${last ? `<div class="prc-confetti" aria-hidden="true">${confetti([th[2], "#fff", "#FF7AB6", "#7DD3FC", "#A7F3D0"])}</div>` : ""}
+      <button type="button" class="prc-ins" data-act="pro-ins-open">See your moves for next week in Coach${locked() ? " " + PRO_BADGE : ""}</button>`;
+    countUp(b.querySelector(".prc-n"));
+    // the card's picture, made now so Share can open the phone's share sheet straight from the tap
+    { const me = RC, i = RC.i; me.pic = null; setTimeout(() => { if (RC === me && me.i === i) recapBlob().then(bl => { if (RC === me && me.i === i && bl) me.pic = {i, b: bl}; }); }, 350); }
+    const nx = $("#proRcNext"); if (nx) nx.textContent = last ? "Start Again" : "Next";
     // nothing comes before the first card
     const bk = $("#proRcBack"); if (bk) bk.hidden = RC.i === 0;
   }
-  // One card as a picture (1080 x 1350), drawn on a canvas
-  function recapImage(){
-    if (!RC) return;
-    const s = RC.slides[RC.i], W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  // One card as a picture (1080 x 1350), drawn on a canvas in the card's own colours
+  function recapImage(){ recapBlob().then(b => { if (b) saveBlob(`studyboard-recap-${RC.i + 1}.png`, b, "image/png"); }); }
+  // the white Studyboard wordmark (website/assets/logo-dark.webp, 724 x 160), signed at the foot of every shared card
+  const RC_LOGO = (() => { try { const im = new Image(); im.src = "data:image/webp;base64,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"; return im; } catch (e) { return null; } })();
+  function recapCanvas(){
+    if (!RC) return null;
+    const s = RC.slides[RC.i], th = rcLook(s, RC.i), W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const g = cv.getContext("2d"), font = (w, px) => `${w} ${px}px Lexend, "Avenir Next", "Segoe UI", system-ui, sans-serif`;
-    g.fillStyle = "#0E2A56"; g.fillRect(0, 0, W, H);
-    g.fillStyle = "#FFB443"; g.beginPath(); const cx = 140, cy = 220, R = 46; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R * 0.45 : R; g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } g.closePath(); g.fill();
-    g.fillStyle = "#C9D7F2"; g.font = font(600, 40); g.fillText(`${RC.T.name}, wrapped`, 96, 360);
-    g.fillStyle = "#FFB443"; g.font = font(600, 44); g.fillText(s.k.toUpperCase(), 96, 520);
-    const wrap = (text, px, w, y, lh, color) => { g.font = font(w, px); g.fillStyle = color; const words = String(text).split(/\s+/); let line = ""; for (const wd of words) { const t = line ? line + " " + wd : wd; if (g.measureText(t).width > W - 192 && line) { g.fillText(line, 96, y); y += lh; line = wd; } else line = t; } if (line) g.fillText(line, 96, y); return y + lh; };
-    let y = wrap(s.big, 104, 700, 650, 118, "#FFFFFF");
-    wrap(s.line, 46, 400, y + 30, 64, "#DCE6F7");
-    g.fillStyle = "#93A3C2"; g.font = font(600, 34); g.fillText("Made with Studyboard", 96, H - 96);
-    cv.toBlob(blob => { if (blob) saveBlob(`studyboard-recap-${RC.i + 1}.png`, blob, "image/png"); }, "image/png");
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, th[0]); bg.addColorStop(1, th[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    // soft blobs, as on screen
+    [[W * 0.92, 160, 300, th[2], 0.22], [-40, H * 0.62, 340, "#FFFFFF", 0.1], [W * 0.75, H - 60, 260, th[2], 0.16]].forEach(([x, y, r, c, a]) => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); });
+    g.globalAlpha = 1;
+    // the title as a glassy pill: a sparkle, the term, then WRAPPED in the card's accent
+    { const a = RC.T.name.toUpperCase(), b = "WRAPPED", ls = (px) => { try { g.letterSpacing = px; } catch (e) {} };
+      g.font = font(800, 34); ls("3px"); const aw = g.measureText(a).width, bw = g.measureText(b).width; ls("0px");
+      const x = 96, y = 96, h = 72, dot = 44, pad = 16, gap = 18, sep = 22, w = pad + dot + gap + aw + sep * 2 + bw + 28;
+      g.fillStyle = "rgba(255,255,255,.14)"; g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 2;
+      g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, h / 2); else g.rect(x, y, w, h); g.fill(); g.stroke();
+      g.fillStyle = th[2]; g.beginPath(); g.arc(x + pad + dot / 2, y + h / 2, dot / 2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = th[0]; g.font = font(800, 26); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("\u2726", x + pad + dot / 2, y + h / 2 + 1);
+      g.textAlign = "left"; g.font = font(800, 34); ls("3px"); let tx = x + pad + dot + gap;
+      g.fillStyle = "#FFFFFF"; g.fillText(a, tx, y + h / 2 + 2); tx += aw + sep;
+      g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(tx - 1, y + 20, 2, h - 40); tx += sep;
+      g.fillStyle = th[2]; g.fillText(b, tx, y + h / 2 + 2); ls("0px"); g.textBaseline = "alphabetic"; }
+    g.save(); g.translate(W - 230, 330); g.rotate(-0.18); g.font = `150px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(th[3], 0, 0); g.restore();
+    // long cards (a big line that wraps, a top three) move up so nothing runs into the logo at the foot
+    const lines = (text, px, w) => { g.font = font(w, px); const out = []; let line = ""; for (const wd of String(text).split(/\s+/)) { const t = line ? line + " " + wd : wd; if (g.measureText(t).width > W - 192 && line) { out.push(line); line = wd; } else line = t; } if (line) out.push(line); return out; };
+    const bpx = s.big.length > 24 ? 84 : s.big.length > 14 ? 96 : 124, bl = lines(s.big, bpx, 800), tl = lines(s.line, 46, 500), nl = (s.list || []).length;
+    const end = 590 + bpx * 1.2 + bl.length * bpx * 1.12 + (tl.length - 1) * 64 + 30 + nl * 76, lift = Math.max(0, Math.min(200, end - (H - 250)));
+    g.save(); g.translate(0, -lift);
+    g.fillStyle = "#FFFFFF"; g.font = font(500, 46); g.fillText(th[4], 96, 420);
+    // the kind as a tilted pill, as on screen
+    { const k = s.k.toUpperCase(); g.font = font(800, 40); const kw = g.measureText(k).width; g.save(); g.translate(96, 560); g.rotate(-0.035); g.fillStyle = th[2]; g.beginPath(); if (g.roundRect) g.roundRect(-4, -50, kw + 48, 70, 35); else g.rect(-4, -50, kw + 48, 70); g.fill(); g.fillStyle = th[0]; g.fillText(k, 20, 0); g.restore(); }
+    let y = 590 + bpx * 1.2;
+    bl.forEach(t => { g.font = font(800, bpx); g.fillStyle = "#FFFFFF"; g.fillText(t, 96, y); y += bpx * 1.12; });
+    g.fillStyle = "rgba(255,255,255,.92)"; g.font = font(500, 46); tl.forEach(t => { g.fillText(t, 96, y + 30); y += 64; });
+    // a top three, as rows
+    (s.list || []).forEach((x, i) => { y += 36; g.fillStyle = th[2]; g.font = font(800, 52); g.fillText(String(i + 1), 96, y + 30); g.fillStyle = "#FFFFFF"; g.font = font(700, 48); g.fillText(x.n, 170, y + 30); g.fillStyle = "rgba(255,255,255,.8)"; g.font = font(500, 40); g.textAlign = "right"; g.fillText(x.s, W - 96, y + 30); g.textAlign = "left"; y += 40; });
+    g.restore();
+    if (RC_LOGO && RC_LOGO.complete && RC_LOGO.naturalWidth) { const lh = 64, lw = lh * RC_LOGO.naturalWidth / RC_LOGO.naturalHeight; g.drawImage(RC_LOGO, 96, H - 80 - lh, lw, lh); }
+    else { g.fillStyle = "#FFFFFF"; g.font = font(800, 44); g.fillText("Studyboard", 96, H - 96); }
+    return cv;
   }
+  /* Sharing a card: on a phone, the phone's own share sheet with the card as a picture (Instagram, TikTok, Snapchat,
+     Messages, WhatsApp, AirDrop…); anywhere that can't share a picture, a small menu: save it, copy a caption, or send
+     it to a friend or post it through the sites' own share links */
+  const SITE = "https://studyboardapp.com";
+  const recapBlob = () => new Promise(res => { const cv = recapCanvas(); if (!cv) return res(null); cv.toBlob(b => res(b), "image/png"); });
+  function recapCaption(){
+    if (!RC) return "";
+    const s = RC.slides[RC.i];
+    const what = s.id === "intro" ? `My ${RC.T.name} term, wrapped` : s.id === "type" ? `My study type this term: ${s.big}` : `${s.k}: ${s.big}`;
+    return `${what} 📚 My ${RC.T.name} on Studyboard. Get yours: ${SITE}`;
+  }
+  async function shareRecap(){
+    if (!RC) return;
+    const i = RC.i, blob = RC.pic && RC.pic.i === i ? RC.pic.b : await recapBlob(), text = recapCaption(), name = `studyboard-recap-${RC.i + 1}.png`;
+    let file = null; try { file = blob ? new File([blob], name, {type: "image/png"}) : null; } catch (e) {}
+    if (file && navigator.canShare && navigator.share) {
+      try { if (navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: `${RC.T.name}, Wrapped`, text}); return; } }
+      catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    shareMenu(blob);
+  }
+  function shareMenu(blob){
+    const sh = dlg.querySelector(".pro-recap"); if (!sh) return;
+    let m = sh.querySelector(".prc-share"); if (m) m.remove();
+    const text = recapCaption(), u = encodeURIComponent(text), url = blob ? URL.createObjectURL(blob) : "";
+    const link = (href, label, ic) => `<a class="prc-sh-o" href="${esc(href)}" target="_blank" rel="noopener"><span class="prc-sh-i" aria-hidden="true">${ic}</span>${label}</a>`;
+    sh.insertAdjacentHTML("beforeend", `<div class="prc-share" role="dialog" aria-label="Share this card">
+      <div class="prc-sh-card"><div class="prc-sh-h"><b>Share This Card</b><button type="button" class="prc-sh-x" data-act="pro-recap-share-x" aria-label="Close sharing">${CLOSE}</button></div>
+        ${url ? `<img class="prc-sh-prev" src="${url}" alt="This card as a picture">` : ""}
+        <div class="prc-sh-grid">
+          <button type="button" class="prc-sh-o" data-act="pro-recap-img"><span class="prc-sh-i" aria-hidden="true">⬇️</span>Save Image</button>
+          <button type="button" class="prc-sh-o" data-act="pro-recap-copy"><span class="prc-sh-i" aria-hidden="true">📋</span>Copy Caption</button>
+          ${link(`sms:?&body=${u}`, "Messages", "💬")}
+          ${link(`https://wa.me/?text=${u}`, "WhatsApp", "🟢")}
+          ${link(`https://twitter.com/intent/tweet?text=${u}`, "X", "𝕏")}
+          ${link(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(SITE)}&quote=${u}`, "Facebook", "📘")}
+          ${link(`https://www.reddit.com/submit?url=${encodeURIComponent(SITE)}&title=${u}`, "Reddit", "👽")}
+          ${link(`mailto:?subject=${encodeURIComponent(RC.T.name + ", Wrapped")}&body=${u}`, "Email", "✉️")}
+        </div>
+        <p class="prc-sh-tip">Posting to Instagram, TikTok or Snapchat? Save the image, then add it to your story from the app.</p></div></div>`);
+    const x = sh.querySelector(".prc-sh-x"); if (x) x.focus();
+  }
+  const shareClose = () => { const m = dlg.querySelector(".prc-share"); if (m) { const img = m.querySelector("img"); if (img && img.src.startsWith("blob:")) URL.revokeObjectURL(img.src); m.remove(); } };
+
 
   /* Settings > Studyboard Pro */
   const FEATURES = [];
   function addFeature(f){ if (f && f.id && !FEATURES.some(x => x.id === f.id)) FEATURES.push(f); }
-  addFeature({id: "sbai", name: "Studyboard AI Pro", where: "Settings, AI", act: "ai-setup", free: "On-Device AI: Right ~60 to 75% of the Time", pro: "Right ~99% of the Time, on Any Device", icon: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'});
+  addFeature({id: "sbai", name: "Studyboard AI Pro", where: "Settings, AI", act: "ai-setup", free: "Free AI on Your Own Computer", pro: "Any Device, Stronger With Files and Photos", icon: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'});
   addFeature({id: "forecast", name: "Exam Day Forecast", where: "In an exam's Prep Plan: where your readiness is heading by exam day, and the topic to work on next", act: "prep-plan", icon: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'});
-  addFeature({id: "insights", name: "Insights", where: "In Courses, Grades and Weekly Review", act: "pro-ins-open", icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'});
+  addFeature({id: "insights", name: "Coach", where: "In the Weekly Review, and Your Patterns in Grades", act: "pro-ins-open", icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'});
   const early = () => isPro() && !!S().early;
   // What each Pro feature does, in a line, for Show All (where it lives is in f.where)
   const DESC = {
     sbai: "AI built in, no key needed: flashcards, quizzes, summaries and more.",
     forecast: "For each exam: how ready you'll be on the day at your pace, what finishing your prep plan gets you, and the topic to work on next.",
-    calsync: "Your deadlines, classes and study sessions in Google Calendar or Outlook, and your events back in Studyboard.",
-    reader: "Read PDFs and Office files, highlight, turn highlights into notes and cards, and fix a PDF's text.",
-    lecture: "Record a class and get a clean transcript and a summary, saved with the course.",
+    calsync: "Your classes and shifts come in from Google Calendar or Outlook, so study is never booked over them. Your deadlines and sessions go out.",
+    reader: "Open a reading from its task and pick up where you left off. Reading, highlighting and notes from highlights are free; Pro adds Ask, Study and cards from your highlights.",
+    pdftools: "Page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks, a password, comparing versions and converting files. In Files and under the Reader's More.",
+    lecture: "Record a class, or add photos of the board or slides. You get a summary, study notes and draft cards that count toward your next exam.",
     writing: "Sources, citations in 10,000+ styles, quotes from your highlights, an outline, and a citation check that fixes what it can, right in your Google Doc or Word file.",
-    cmap: "Concept maps are free for everyone. Pro adds every theme and subject style, pictures, videos, any colour, PDF and lecture links, Scan a Drawing and Colour by Knowledge.",
-    autopilot: "Missed study sessions move into your next free time overnight. Due dates never move.",
+    cmap: "Concept maps are free for everyone. Pro adds every theme and subject style, pictures, videos, any colour, PDF and lecture links, Scan a Drawing, and matching your cards to ideas. Colour by Knowledge is free.",
+    autopilot: "Runs the first time you open Studyboard each day: missed study sessions move into your free time, and a bigger plan is asked about first. Due dates never move.",
     rubric: "Feedback on your draft against the rubric before you submit.",
-    insights: "Where your time goes, how each course is trending, and what's worth a closer look.",
-    focus: "Save focus routines, see your focus history, and block distracting sites on desktop.",
-    cards: "Deck stats, and picture flashcards made from your own files.",
-    print: "Print or save a week agenda, term calendar, grade report or exam prep plan.",
-    notephotos: "Link any file in Studyboard from a note. Photos in notes are free.",
-    listen: "Hear your flashcards read aloud, made for a commute.",
-    ink: "Write on PDFs and draw on notes with Apple Pencil.",
+    insights: "Up to 3 moves for next week from your own study time, grades and focus, each applied in one tap, and what happened after.",
+    focus: "Focus History: planned against actual study time for each course, Monday to Sunday. Save up to 6 focus routines, and block distracting sites on desktop.",
+    cards: "Every deck reviews each card just before you'd forget it, comes due before your exam, and shows how much you're on track to remember on the day. Picture cards from your slides.",
+    print: "Print or save as PDF a week agenda, term calendar, progress report or exam prep plan, from where each one lives.",
+    listen: "Your due cards, or a class recap, read aloud for a walk or a commute. Mark the ones you weren't sure of and study them after.",
     versions: "Bring back an earlier note or deck from the last 30 days.",
     teachback: "Explain a topic in your own words and AI checks it against your notes.",
-    smartremind: "Nudges at the start of your free time when a big task needs it.",
+    smartremind: "Tight on Time: Today's Plan and a nudge say so when a task needs more time than you have free, with Plan Time.",
     "cards-link": "Turn a YouTube video or web page into flashcards and a summary note.",
-    examsheet: "Every formula, definition and diagram for an exam on one printable sheet.",
-    email: "Forward school emails and Studyboard finds the deadlines in them.",
-    present: "Record your practice talks, see your stats, get coaching, and use your phone as a remote. Timing, plans and group practice stay free."
+    present: `Rehearse a talk from its task: time each slide, plan it, record each run, see your pace, filler words and the change since last time, get coaching, check it against the rubric, and use your phone as the remote. Rehearse is Pro, with ${(n => n === 1 ? "1 free presentation" : n + " free presentations")((typeof PLAN !== "undefined" && PLAN && PLAN.FREE_PRESENTATIONS) || 1)} a term.`,
+    mock: "For each exam: a timed paper from your own notes, in your past exams' style, booked into your Prep Plan and marked by topic. What it finds goes straight into your plan.",
+    lastlook: "For each exam: the things most likely to cost you marks, from the cards you miss and the questions you got wrong, to go through on the day or print.",
   };
   // The few that matter most stay in the Free and Pro table; the rest are under Show All
   const TOP = ["sbai", "forecast", "calsync", "reader", "lecture", "writing", "cmap", "autopilot", "rubric", "insights"];
   /* The Pro sheet leads with four reasons; everything else (the Free and Pro table and every feature) is under Show All */
   const REASONS = [
     {t: "Built-In AI", d: "Studyboard AI Pro makes flashcards, quizzes, summaries and answers from your own material, with nothing to set up.", i: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'},
-    {t: "Exam Tools", d: "Exam Day Forecast on every exam, unlimited Quiz Me and Teach It Back, and Autopilot moving missed study sessions overnight.", i: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'},
+    {t: "Exam Tools", d: "Exam Day Forecast on every exam, unlimited Quick Check and Teach It Back, and Autopilot moving missed study sessions the first time you open Studyboard each day.", i: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'},
     {t: "PDFs and Lectures", d: "Edit PDFs, comment and make cards from highlights, Ask and Study any reading, and record every lecture with a transcript and summary.", i: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h6"/>'},
     {t: "Your Style", d: "Every theme, Theme Collection, sticker pack, pin and card style in the shop.", i: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>'}
   ];
@@ -339,19 +495,108 @@ var SBPRO = null;
         ${window.SBEARLY && SBEARLY.kind() ? "" : `<li><span class="pf-t"><b>Show My Badge in Groups</b><span class="mini">A small star beside your name in study groups, so others know you support Studyboard.</span></span>${sw("pro-badge", S().badge, "Show my supporter badge in groups")}</li>`}</ul>` : "";
     return `<details class="pro-all"><summary>Show All</summary>${lead || ""}<h3 class="fsec pro-all-h">Every Pro Feature</h3><ul class="pro-feats">${rows}</ul></details>${extras}`;
   }
-  const compareRows = () => FEATURES.filter(f => f.compare !== false && TOP.includes(f.id)).sort((a, b) => TOP.indexOf(a.id) - TOP.indexOf(b.id)).map(f => [f.name, f.free || "—", f.pro || "Included"]);
+  // the Extras switches alone (Try New Features First, the supporter badge), for the Pro sheet's Your Pro This Term
+  const extrasHtml = pro => { const h = sheetHtml(pro, ""); const i = h.indexOf("</details>"); return i < 0 ? "" : h.slice(i + 10); };
+
+  /* The Pro sheet's product list: Pro is four products, each made of the pieces named the same everywhere in the app. One grouped
+     list (it replaced the Free and Pro table and the long feature list). No accuracy figures: what each does, in plain words. */
+  const PRODUCTS = [
+    {id: "exam", name: "Exam Coach", line: "For every exam: where you'll be on the day, and the next thing to study.", act: "prep-plan", open: "Open Exam Prep",
+      pieces: ["Exam Day Forecast", "Quick Check", "Teach It Back", "Mock Exam", "Smart Review", "Listen", "Last Look", "Weak Spots"], i: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'},
+    {id: "class", name: "Class Capture", line: "Every class and reading turned into notes, cards and answers.", act: "pro-go-capture", open: "Capture a Class",
+      pieces: ["Capture This Class", "Classes", "Reader", "PDF Tools", "Make Cards", "Ask", "Explain"], i: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
+    {id: "assign", name: "Assignment Coach", line: "For every paper, problem set and presentation: help while you work, feedback before you hand it in.", act: "pro-go-writing", open: "Open Writing Studio",
+      pieces: ["Writing Studio", "Citations", "Rubric Check", "Rehearse", "Stuck?"], note: () => `Rehearse: ${presN() === 1 ? "1 free presentation" : presN() + " free presentations"} a term.`, i: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'},
+    {id: "auto", name: "Autopilot", line: "Your plan keeps itself on track: missed sessions move, and tight weeks are flagged early.", act: "ap-settings", open: "Autopilot Settings",
+      pieces: ["Autopilot", "Tight on Time", "Calendar Sync", "Coach"], i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'}
+  ];
+  // the free plan's presentations a term (PLAN.FREE_PRESENTATIONS)
+  const presN = () => { try { return (typeof PLAN !== "undefined" && PLAN && PLAN.FREE_PRESENTATIONS) || 1; } catch (e) { return 1; } };
+  const productsHtml = () => `<ul class="pro-products" aria-label="What Pro adds">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(p.line)}</span><span class="pp-pieces">${p.pieces.map(x => `<span>${esc(x)}</span>`).join("")}</span>${p.note ? `<span class="mini pp-note">${esc(p.note())}</span>` : ""}</span></li>`).join("")}
+    <li class="pp-prod pp-also"><span class="pr-ic">${ico(REASONS[0].i)}</span><span class="pr-t"><b>Also in Pro</b><span class="mini">Studyboard AI Pro runs all of it with nothing to set up. Plus every theme and style in the shop, Earlier Versions, Print, more devices and more storage.</span></span></li></ul>`;
+
+  /* The line the Pro sheet opens with, from what's next on the student's own calendar: the next exam, paper, presentation or class.
+     Nothing is made up: each part is the student's own task and date. "" with nothing coming up. */
+  function leadLine(){
+    const today = todayISO(), live = t => t && t.status !== "done" && !t.prepFor && t.due && t.due >= today;
+    const nm = t => { const c = courseOf(t.courseId); return [c ? courseLabel(c) : "", t.title].filter(Boolean).join(" "); };
+    const inD = d => { const n = dayDiff(today, d); return n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`; };
+    const all = allTasks().filter(live).sort((a, b) => a.due.localeCompare(b.due));
+    const ex = all.find(t => typeof MILESTONE === "function" && MILESTONE(t.type) && dayDiff(today, t.due) <= 28);
+    if (ex) return `Your ${nm(ex)} is ${inD(ex.due)}. Exam Coach gets you ready for it: your forecast for the day, a Mock Exam and a Last Look.`;
+    const talk = all.find(t => { try { return window.SBPRESENT && SBPRESENT.isTalk(t) && dayDiff(today, t.due) <= 21; } catch (e) { return false; } });
+    const paper = all.find(t => { try { return window.SBWRITE && SBWRITE.eligible(t) && SBWRITE.isEssay(t) && dayDiff(today, t.due) <= 21; } catch (e) { return false; } });
+    const first = [talk, paper].filter(Boolean).sort((a, b) => a.due.localeCompare(b.due))[0];
+    if (first && first === talk) return `${nm(talk)} is ${inD(talk.due)}. Rehearse it with your pace, your filler words and feedback on each run.`;
+    if (first) return `${nm(paper)} is due ${inD(paper.due)}. Assignment Coach checks it against the rubric before you hand it in.`;
+    try {
+      const o = typeof schOccurrences === "function" ? schOccurrences(today, addDays(today, 1)).filter(x => x.type === "meet" && !x.skipped && x.c).sort((a, b) => (a.date || today).localeCompare(b.date || today) || String(a.start).localeCompare(String(b.start)))[0] : null;
+      if (o) return `${courseLabel(o.c)} is ${o.date && o.date !== today ? "tomorrow" : "today"}${o.start ? ` at ${fmtTime(o.start)}` : ""}. Class Capture turns it into a summary, study notes and cards.`;
+    } catch (e) {}
+    return "";
+  }
+
+  /* Your Pro This Term (subscribers): what Pro did this term, counted from the student's own data, with the proof lines (forecast
+     against mark, SBPREP.proof; Rubric Check's estimate against mark, SBRUBRIC.proof) and a shortcut into each product */
+  function termUse(){
+    const r = termRange(), inT = ms => { const d = ms ? iso(new Date(ms)) : ""; return !!d && d >= r.from && d <= r.to; };
+    const tasks = allTasks();
+    let checks = 0, exams = new Set();
+    tasks.forEach(t => { const c = t && t.checks && typeof t.checks === "object" ? t.checks : null; if (!c) return; Object.values(c).forEach(x => { if (x && typeof x === "object") Object.values(x).forEach(y => { if (y && inT(y.at)) { checks++; exams.add(t.id); } }); }); });
+    const mocks = tasks.filter(t => t.mock && inT(t.mock.at)).length;
+    const classes = Object.values(state.files || {}).filter(f => f && f.folderId === "lectures" && inT(f.created)).length;
+    const rubric = tasks.reduce((n, t) => n + (Array.isArray(t.rubricRuns) ? t.rubricRuns.filter(x => x && inT(Number(x.at))).length : 0), 0);
+    let runs = 0; try { (window.SBPRESENT && SBPRESENT.list ? SBPRESENT.list() : []).forEach(p => { runs += (p.runs || []).filter(x => inT(Number(x.at))).length; }); } catch (e) {}
+    let wk = null; try { wk = window.SBAUTO && SBAUTO.week ? SBAUTO.week() : null; } catch (e) {}
+    const proofs = []; try { (window.SBPREP && SBPREP.proof ? SBPREP.proof() : []).filter(p => inT(p.at)).slice(0, 2).forEach(p => proofs.push(`${p.title}: forecast ${p.forecast}%, you got ${p.got}%.`)); } catch (e) {}
+    try { (window.SBRUBRIC && SBRUBRIC.proof ? SBRUBRIC.proof() : []).filter(p => inT(p.at)).slice(0, 1).forEach(p => proofs.push(`${p.title}: Rubric Check estimated ${p.estimate.lo === p.estimate.hi ? p.estimate.lo : `${p.estimate.lo} to ${p.estimate.hi}`}, you got ${p.got}.`)); } catch (e) {}
+    return {checks, exams: exams.size, mocks, classes, rubric, runs, wk, proofs, term: termName(r.from)};
+  }
+  function termHtml(){
+    const u = termUse(), n = (v, one, many) => `${SBI18N.fmtN(v)} ${v === 1 ? one : many}`;
+    const said = {
+      exam: [u.checks ? `${n(u.checks, "topic check", "topic checks")} on ${n(u.exams, "exam", "exams")}` : "", u.mocks ? n(u.mocks, "Mock Exam", "Mock Exams") : ""].filter(Boolean).join(", ") || "No exam checks yet this term.",
+      class: u.classes ? `${n(u.classes, "class", "classes")} captured.` : "No classes captured yet this term.",
+      assign: [u.rubric ? n(u.rubric, "Rubric Check", "Rubric Checks") : "", u.runs ? n(u.runs, "run-through", "run-throughs") : ""].filter(Boolean).join(", ") || "No Rubric Checks or run-throughs yet this term.",
+      auto: u.wk && (u.wk.moved || u.wk.kept) ? `${n(u.wk.moved, "session", "sessions")} moved in the last 7 days${u.wk.kept ? `, ${n(u.wk.kept, "deadline", "deadlines")} kept` : ""}.` : "Nothing needed moving in the last 7 days."
+    };
+    return `<section class="pro-term" aria-labelledby="proTermH"><h3 class="fsec" id="proTermH">Your Pro This Term</h3><p class="mini pro-term-sub">${esc(u.term)}, from your own work.</p>
+      <ul class="pro-products pro-term-list">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(said[p.id].replace(/\.?$/, "."))}</span></span><button type="button" class="btn small" data-act="${p.act}">${esc(p.open)}</button></li>`).join("")}</ul>
+      ${u.proofs.length ? `<ul class="pro-proof" aria-label="How the estimates did">${u.proofs.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</section>`;
+  }
+  // The Free and Pro table. A feature the free plan has a few free uses of shows them, worked out from the same rule that counts
+  // them (PLAN.runsCell: RUN_RULES and the server's free_runs), and Unlimited for Pro; the free uses with no feature row of their
+  // own (Quiz Me, Photo to Note…) follow the top ones
+  const RUN_OF = {writing: "writing", forecast: "forecast", lecture: "lecture", rubric: "rubric", fixgrade: "fix", print: "print", present: "present", teachback: "teach", smartremind: "smart"};
+  const MORE_RUNS = ["quiz", "solve", "mock", "pdfedit", "photo", "link", "wbpic"];
+  const cell = k => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsCell ? PLAN.runsCell(k) : ""; } catch (e) { return ""; } };
+  const compareRows = () => {
+    const top = TOP.concat(["fixgrade", "teachback", "present", "print", "smartremind"]);
+    const rows = FEATURES.filter(f => f.compare !== false && top.includes(f.id)).sort((a, b) => top.indexOf(a.id) - top.indexOf(b.id)).map(f => {
+      const k = RUN_OF[f.id], c = k ? cell(k) : "";
+      if (f.id === "calsync") return [f.name, "A Free Month, Once", "Included"];
+      return c ? [f.name, c, k === "smart" ? "Included" : "Unlimited"] : [f.name, f.free || "—", f.pro || "Included"];
+    });
+    const name = k => k === "wbpic" ? "Whiteboard: Add a Picture" : (() => { try { return PLAN.runName(k); } catch (e) { return ""; } })();
+    MORE_RUNS.forEach(k => { const c = cell(k), n = name(k); if (c && n && !rows.some(r => r[0] === n)) rows.push([n, c, "Unlimited"]); });
+    return rows;
+  };
   // The same features as buttons on the tabs they belong to
   function tabBtns(where){
     const b = (act, id, label, icon, tip, tag) => `<button type="button" class="btn small pro-tab-btn" data-act="${act}"${id ? ` data-id="${id}"` : ""} title="${esc(tip)}" aria-label="${esc(label)}">${ico(icon)}<span>${esc(label)}</span>${tag ? PRO_BADGE : ""}</button>`;
     const f = id => (FEATURES.find(x => x.id === id) || {}).icon || "";
     const recap = !!(recapTerm() || (S().recapLast && S().recapLast.from));
-    // free plan: Insights still shows, tagged PRO, and opens as a preview; Term Recap is free (the rest of these stay Pro only)
-    if (locked() || !isPro()) return where === "courses" || where === "grades" ? b("pro-ins-open", "", "Insights", f("insights"), "A preview of Insights: study time against grades, with the rest in Studyboard Pro", true) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") : "";
-    const print = FEATURES.some(x => x.id === "print");
+    // Print is on its tab for everyone: free users see what it costs them ("1 free this term"), Pro users just print (printBtn below)
+    const print = kind => FEATURES.some(x => x.id === "print") && SBPRO.printBtn ? SBPRO.printBtn(kind) : "";
+    // Coach (was Insights): from Courses it opens the Weekly Review's moves, from Grades the Your Patterns section. Free users see
+    // it tagged PRO and get the first move in full; Term Recap is free (the rest of these stay Pro only)
+    const coach = (where, tag) => where === "grades" ? b("pro-coach-grades", "", "Coach", f("insights"), "Your Patterns: what went with your better marks, with moves to apply", tag) : b("pro-ins-open", "", "Coach", f("insights"), "Moves for next week from your own study time, grades and focus", tag);
+    if (locked() || !isPro()) return where === "courses" || where === "grades" ? coach(where, true) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "")
+      : where === "timeline" ? print("term") : where === "schedule" ? print("week") : "";
     switch (where) {
-      case "courses": case "grades": return b("pro-ins-open", "", "Insights", f("insights"), "Study time against grades, when you focus best, and more") + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" && print ? b("pro-pr-open", "grades", "Print", f("print"), "Print or save a grade report as PDF") : "");
-      case "timeline": return print ? b("pro-pr-open", "term", "Print", f("print"), "Print or save the term calendar as PDF") : "";
-      case "schedule": return print ? b("pro-pr-open", "week", "Print", f("print"), "Print or save this week's agenda as PDF") : "";
+      case "courses": case "grades": return coach(where) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "");
+      case "timeline": return print("term");
+      case "schedule": return print("week");
     }
     return "";
   }
@@ -359,14 +604,27 @@ var SBPRO = null;
 
   hook("act", (act, el, id) => {
     switch (act) {
-      case "pro-ins-open": if (dlg.open && !dlg.querySelector(".pro-ins-body")) dlg.close(); openInsights(); return true;
-      case "pro-ins-kind": INS.kind = id === "term" ? "term" : "week"; openInsights(INS.kind); return true;
-      case "pro-ins-pro": proSheet(INS_WHY); return true;
+      case "pro-ins-open": openInsights(); return true;
+      case "pro-coach-grades": openCoachGrades(); return true;
       case "pro-peek": proSheet((el && el.dataset.reason) || ""); return true;
+      // Your Pro This Term's shortcuts into Class Capture and Assignment Coach
+      case "pro-go-capture": { if (dlg.open) dlg.close(); const b = document.createElement("button"); setTimeout(() => fire("act", "lec-open", b, ""), 60); return true; }
+      case "pro-go-writing": { if (dlg.open) dlg.close(); setTimeout(() => { if (window.SBWRITE && SBWRITE.openHub) SBWRITE.openHub(); }, 60); return true; }
+      // the locked look's button: this term's free one on this task, or the Pro sheet
+      case "sb-unlock": {
+        const tid = (el && el.dataset.id) || "", why = (el && el.dataset.reason) || "", L = typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+        if (tid && L && L.canUnlock && L.canUnlock(tid)) L.unlock(tid, {why}); else proSheet(why);
+        return true;
+      }
       case "pro-recap-open": if (dlg.open) dlg.close(); openRecap(); return true;
       case "pro-recap-hide": { const T = recapTerm(); if (T) markSeen(T.key); scheduleRender(); toast("Hidden. Your recap stays in Settings, Studyboard Pro."); return true; }
       case "pro-recap-step": if (RC) { const n = RC.i + (Number(id) || 1); RC.i = n >= RC.slides.length ? 0 : Math.max(0, n); drawRecap(); } return true;
       case "pro-recap-img": recapImage(); return true;
+      case "pro-recap-share": shareRecap(); return true;
+      case "pro-recap-share-x": shareClose(); return true;
+      case "pro-recap-copy": { const t = recapCaption(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Caption copied. Paste it with your picture."), () => toast(t)); return true; }
+      // a tap on the card moves on, as in a story (Back stays in the footer)
+      case "pro-recap-tap": if (RC && RC.i < RC.slides.length - 1) { RC.i++; drawRecap(); } return true;
       case "pro-early": setS({early: !S().early}); redrawPlan(); scheduleRender(); toast(S().early ? "Preview features are on. Thanks for trying them!" : "Preview features are off."); return true;
       case "pro-badge": setS({badge: !S().badge}); redrawPlan(); fire("pro-badge", !!S().badge); toast(S().badge ? "Your supporter badge shows in your groups." : "Your supporter badge is hidden."); return true;
     }
@@ -385,48 +643,192 @@ var SBPRO = null;
 .pro-peek-in{filter:blur(9px);opacity:.7;user-select:none;-webkit-user-select:none;pointer-events:none;display:grid;gap:8px}
 .pro-peek-cta{align-self:center;justify-self:center;z-index:1;display:grid;justify-items:center;gap:8px;max-width:calc(100% - 24px);margin:10px 12px;padding:10px 14px;text-align:center;color:var(--ink);background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 .pro-peek-cta p{margin:0;font-size:.9rem;line-height:1.4}
+.sb-locked{min-height:120px}
+.pro-products{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pro-products .pp-prod{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0}
+.pro-products .pr-ic{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+.pro-products .pr-t{flex:1;min-width:0;display:grid;gap:3px}
+.pro-products .pr-t .mini{line-height:1.4}
+.pp-pieces{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.pp-pieces span{font-size:.76rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--ink);white-space:nowrap}
+.pro-term-list .pp-prod{align-items:center}
+.pro-term-list .btn{flex:none}
+.pro-term-sub{margin:-4px 0 8px}
+.pro-proof{margin:10px 0 0;padding-left:18px;display:grid;gap:4px;font-size:.88rem}
+@media (max-width:480px){.pro-term-list .pp-prod{flex-wrap:wrap}.pro-term-list .pr-t{flex:1 1 calc(100% - 50px)}.pro-term-list .btn{margin-left:44px}}
+.sb-locked .pro-peek-cta{gap:6px;max-width:min(30em,calc(100% - 24px))}
+.sb-locked .pro-peek-cta .pro-badge{justify-self:center}
+.sb-lock-btn:not(.primary){border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--accent);font-weight:700}
+.free-unlocked{display:flex;align-items:center;gap:6px;margin:6px 0 0;padding:5px 10px;border-radius:999px;width:fit-content;max-width:100%;font-size:.84rem;font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line))}
 .pro-blur{display:inline-block;filter:blur(7px);user-select:none;-webkit-user-select:none}
 .pp-fc-why .pro-blur{filter:blur(4px);font-weight:600}
-.pro-ins-go{justify-self:stretch;width:100%;min-height:44px}
 .pro-say{margin:0;line-height:1.45}
-.pro-cr{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:.92rem}
-.pro-cn{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pro-cn i{width:9px;height:9px;border-radius:50%;flex:none}
-.pro-cv{color:var(--muted);font-size:.85rem}
-.pro-cg{font-weight:700;min-width:3.4em;text-align:right}
-.pro-cg.down{color:var(--late)}
 .pro-bar{display:block;height:10px;border-radius:5px;background:var(--soft);overflow:hidden}
 .pro-bar i{display:block;height:100%;background:var(--accent);border-radius:5px}
-.pro-row2{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
-.pro-heat{display:grid;grid-template-columns:auto repeat(7,minmax(14px,22px));gap:4px;align-items:center;font-size:.75rem;color:var(--muted)}
-.pro-heat .ph-d{text-align:center}
-.pro-heat .ph-l{padding-right:6px}
-.pro-heat .ph-c{aspect-ratio:1;border-radius:4px;background:color-mix(in srgb,var(--accent) var(--a),var(--soft))}
-.pro-early{display:flex;gap:12px;align-items:center}
-.pro-early b{font:600 1.8rem var(--display)}
 .pro-linkrow{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:0;background:none;padding:6px 0;font:inherit;font-weight:700;color:var(--accent);text-align:left;cursor:pointer}
 .pro-linkrow .spacer{flex:1}
-.pro-ins-card{display:grid;gap:6px}
-.pro-recap-card{display:flex;align-items:center;gap:12px;background:var(--navy,#0E2A56);color:#fff;border-radius:14px;padding:12px 14px;margin:0 0 12px;position:relative}
-.pro-recap-card .prc-ic{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.1);display:grid;place-items:center;flex:none}
-.pro-recap-card .prc-t{display:grid;gap:2px;flex:1;min-width:0}
-.pro-recap-card .prc-t span{font-size:.85rem;color:#C9D7F2}
-.pro-recap-card .btn{background:#fff;color:#0E2A56;border-color:#fff}
-.pro-recap-card .prc-x{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);display:grid;place-items:center;padding:0}
-.pro-recap-card .prc-x svg{width:12px;height:12px}
-/* the × sits inside the card's corner: leave it room */
-.pro-recap-card{padding-right:42px}
-.pro-recap .sheet-body{background:#0E2A56;color:#fff}
-.prc-dots{display:flex;gap:5px;margin-bottom:24px}
-.prc-dots i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.25)}
-.prc-dots i.on{background:#fff}
-.prc-slide{display:grid;gap:14px;padding:24px 4px 40px;min-height:260px;align-content:center}
-.prc-k{font:600 .95rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:#FFB443}
-.prc-big{font:700 2.6rem/1.1 var(--display)}
-.prc-slide p{margin:0;font-size:1.1rem;line-height:1.45;color:#DCE6F7}
-.prc-ins{justify-self:center;display:inline-flex;align-items:center;gap:8px;margin:0 auto 4px;padding:8px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#DCE6F7;font:600 .9rem var(--display);cursor:pointer}
-.prc-ins:hover{background:rgba(255,255,255,.18);color:#fff}
-.pro-recap-body{display:grid}
+.pro-recap-card{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:16px 38px 16px 14px;border-radius:20px;color:#fff;background:linear-gradient(120deg,#5B21B6,#BE185D 70%,#F97316);box-shadow:0 10px 24px -10px rgba(190,24,93,.55)}
+.pro-recap-card::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-conic-gradient(from 0deg at 92% 50%,rgba(255,255,255,.1) 0 8deg,transparent 8deg 18deg)}
+.pro-recap-card::after{content:"";position:absolute;width:140px;height:140px;right:-40px;top:-60px;border-radius:50%;background:#FDE047;opacity:.22;pointer-events:none}
+.pro-recap-card > *{position:relative;z-index:1}
+.pro-recap-card .prc-stk{flex:none;width:52px;height:52px;display:grid;place-items:center;font-size:30px;border-radius:16px;background:rgba(255,255,255,.18);transform:rotate(-8deg);animation:prcWig 2.4s ease-in-out infinite}
+@keyframes prcWig{0%,80%,100%{transform:rotate(-8deg)}86%{transform:rotate(8deg) scale(1.08)}93%{transform:rotate(-12deg)}}
+.pro-recap-card .prc-tx{flex:1;min-width:0;display:grid;gap:1px}
+.pro-recap-card .prc-kick{justify-self:start;font:800 .66rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:#5B21B6;background:#FDE047;padding:3px 8px;border-radius:999px;transform:rotate(-2deg);margin-bottom:3px}
+.pro-recap-card .prc-t{font:800 1.45rem/1.05 var(--display);letter-spacing:-.01em}
+.pro-recap-card .prc-sub{font-size:.85rem;color:rgba(255,255,255,.88)}
+.pro-recap-card .prc-go{flex:none;border:0;border-radius:999px;padding:10px 16px;background:#fff;color:#7C1D6F;font:800 .95rem var(--display);cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.18);transition:transform .15s}
+.pro-recap-card .prc-go:hover{transform:translateY(-1px) rotate(-2deg)}
+.pro-recap-card .prc-go:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.pro-recap-card .prc-x{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.18);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer;z-index:2}
+.pro-recap-card .prc-x:hover{background:rgba(0,0,0,.3)}
+.pro-recap-card .prc-x svg{width:10px;height:10px}
+.pro-recap-card .prc-kick,.pro-recap-card .prc-t{white-space:nowrap}
+/* a phone: the button gets its own row under the words */
+@media (max-width:600px){.pro-recap-card{flex-wrap:wrap;padding-right:14px}.pro-recap-card .prc-tx{flex:1 1 0;padding-right:22px}.pro-recap-card .prc-go{flex:1 1 100%;padding:12px 16px}}
+@media (prefers-reduced-motion: reduce){.pro-recap-card .prc-stk{animation:none}}
+dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;width:100vw !important;max-width:none !important;height:100vh !important;height:100dvh !important;max-height:none !important;margin:0 !important;border-radius:0 !important;transform:none !important;background:#111}
+.sheet.pro-recap{--rc1:#5B21B6;--rc2:#BE185D;--rca:#FDE047;position:relative;display:flex;flex-direction:column;width:100%;max-width:none;height:100%;max-height:none;border-radius:0 !important;background:linear-gradient(155deg,var(--rc1),var(--rc2));color:#fff;overflow:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
+.pro-recap::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:1}
+.pro-recap[data-pat="rays"]::before{background:repeating-conic-gradient(from 0deg at 50% 42%,rgba(255,255,255,.09) 0 8deg,transparent 8deg 18deg)}
+.pro-recap[data-pat="rings"]::before{background:repeating-radial-gradient(circle at 88% 18%,rgba(255,255,255,.09) 0 2px,transparent 2px 30px)}
+.pro-recap[data-pat="stripes"]::before{background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 16px,transparent 16px 40px)}
+.pro-recap[data-pat="stars"]::before{background:radial-gradient(rgba(255,255,255,.7) 1px,transparent 1.6px) 0 0/38px 38px,radial-gradient(rgba(255,255,255,.35) 1px,transparent 1.6px) 19px 23px/38px 38px}
+.pro-recap[data-pat="grid"]::before{background:linear-gradient(rgba(255,255,255,.08) 1px,transparent 1px) 0 0/30px 30px,linear-gradient(90deg,rgba(255,255,255,.08) 1px,transparent 1px) 0 0/30px 30px}
+.pro-recap[data-pat="checker"]::before{background:conic-gradient(rgba(255,255,255,.07) 25%,transparent 0 50%,rgba(255,255,255,.07) 0 75%,transparent 0) 0 0/56px 56px}
+.pro-recap[data-pat="dots"]::before{background:radial-gradient(rgba(255,255,255,.16) 2.5px,transparent 3px) 0 0/24px 24px}
+.pro-recap[data-pat="tape"]::before{background:repeating-linear-gradient(-45deg,rgba(0,0,0,.16) 0 26px,transparent 26px 52px)}
+.pro-recap[data-pat="waves"]::before{background:repeating-radial-gradient(circle at 0 100%,transparent 0 20px,rgba(255,255,255,.08) 20px 23px)}
+.pro-recap[data-pat="zigzag"]::before{background:linear-gradient(135deg,rgba(255,255,255,.08) 25%,transparent 25%) -22px 0/44px 44px,linear-gradient(225deg,rgba(255,255,255,.08) 25%,transparent 25%) -22px 0/44px 44px}
+.pro-recap[data-pat="holo"]::before{background:conic-gradient(from 30deg at 50% 45%,#FF7AB6,#7DD3FC,#A7F3D0,#FDE047,#FF7AB6);opacity:.22}
+.pro-recap .sheet-head,.pro-recap .sheet-foot{background:transparent !important;border:0 !important;color:#fff;position:relative;z-index:2;flex:none;width:100%;max-width:620px;margin:0 auto;box-sizing:border-box}
+.pro-recap .sheet-head h2{color:#fff;display:flex;align-items:center;min-width:0}
+.prc-ttl{display:inline-flex;align-items:center;gap:8px;padding:7px 15px 7px 11px;border-radius:999px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.18);font-size:14px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;line-height:1.1;white-space:nowrap}
+.prc-ttl i{font-style:normal;color:var(--rca,#FDE047);padding-left:8px;border-left:1.5px solid rgba(255,255,255,.3)}
+.prc-ttl-s{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--rca,#FDE047);color:var(--rc1,#1E1B4B);font-size:11px;letter-spacing:0}
+.pro-recap .sheet-head .icon-btn{color:#fff;background:rgba(255,255,255,.14)}
+.pro-recap .sheet-foot .btn{background:rgba(255,255,255,.16);color:#fff;border-color:transparent}
+.pro-recap .sheet-foot .btn.primary{background:#fff;color:var(--rc1);font-weight:700}
+.pro-recap .sheet-body{flex:1;min-height:0;background:transparent;color:#fff;position:relative;overflow:hidden auto;width:100%;max-width:620px;margin:0 auto;box-sizing:border-box;max-height:none}
+.pro-recap-body{display:flex;flex-direction:column}
+.prc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.prc-blobs{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.prc-blobs i{position:absolute;border-radius:50%;filter:blur(2px);animation:prcFloat 7s ease-in-out infinite alternate}
+.prc-blobs i:nth-child(1){width:240px;height:240px;right:-80px;top:8%;background:var(--rca);opacity:.22}
+.prc-blobs i:nth-child(2){width:180px;height:180px;left:-70px;top:48%;background:#fff;opacity:.08;animation-duration:9s}
+.prc-blobs i:nth-child(3){width:140px;height:140px;right:14%;bottom:-40px;background:var(--rca);opacity:.16;animation-duration:6s}
+@keyframes prcFloat{to{transform:translate(-18px,22px) scale(1.08)}}
+.prc-dots{display:flex;gap:4px;margin-bottom:10px;position:relative;z-index:1;flex:none}
+.prc-dots i{flex:1;height:4px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden;position:relative}
+.prc-dots i.on::after{content:"";position:absolute;inset:0;background:#fff;border-radius:inherit}
+.prc-dots i.now::after{animation:prcFill .6s ease-out both}
+@keyframes prcFill{from{transform:translateX(-100%)}}
+.prc-slide{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:12px 4px 24px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.prc-slide > *{animation:prcRise .55s cubic-bezier(.2,.8,.2,1.2) both}
+.prc-slide > :nth-child(2){animation:prcPop .7s cubic-bezier(.2,1.6,.4,1) .15s both}
+.prc-slide > :nth-child(3){animation-delay:.25s}
+.prc-slide > :nth-child(4){animation-delay:.35s}
+.prc-slide > :nth-child(5){animation-delay:.6s}
+.prc-slide > :nth-child(6){animation-delay:.9s}
+@keyframes prcRise{from{opacity:0;transform:translateY(18px)}}
+@keyframes prcPop{from{opacity:0;transform:scale(.2) rotate(-30deg)}}
+.prc-hype{font:600 1.2rem var(--display);color:#fff;opacity:.92;padding-right:84px}
+.prc-sticker{position:absolute;right:2px;top:12%;font-size:4.4rem;line-height:1;transform:rotate(-10deg);filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}
+.prc-k{align-self:flex-start;font:800 .82rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--rc1);background:var(--rca);padding:5px 10px;border-radius:999px;transform:rotate(-2deg)}
+.prc-big{font:800 3.3rem/1.02 var(--display);letter-spacing:-.02em;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.12)}
+.prc-big.prc-l{font-size:2.5rem}
+.prc-big.prc-xl{font-size:2rem;line-height:1.1}
+.prc-n{font-variant-numeric:tabular-nums}
+.prc-slide p{margin:0;font-size:1.15rem;line-height:1.45;color:rgba(255,255,255,.94);max-width:34ch}
+/* giant: the number fills the width, the unit underneath */
+.prc-giant{display:flex;flex-direction:column;line-height:.9}
+.prc-giant .prc-n{font-size:clamp(5.5rem,30vw,9.5rem);letter-spacing:-.05em;color:var(--rca);text-shadow:0 6px 0 rgba(0,0,0,.18)}
+.prc-unit{font-size:2.2rem;letter-spacing:-.01em;margin-top:6px}
+/* cover and orbit: everything centred, the sticker big in the middle */
+.prc-L-cover,.prc-L-orbit,.prc-L-badge{align-items:center;text-align:center}
+.prc-L-cover .prc-hype,.prc-L-orbit .prc-hype{padding-right:0;order:-2}
+.prc-L-cover .prc-sticker,.prc-L-orbit .prc-sticker{position:static;order:-1;font-size:6.5rem;transform:none;animation:prcPop .7s cubic-bezier(.2,1.6,.4,1) .15s both,prcBob 3s ease-in-out 1s infinite alternate}
+.prc-L-cover .prc-k,.prc-L-orbit .prc-k{align-self:center}
+.prc-L-cover p,.prc-L-orbit p{margin:0 auto}
+.prc-L-cover .prc-big{font-size:clamp(3.6rem,17vw,5.6rem);line-height:.95;text-transform:uppercase;-webkit-text-stroke:2px #fff;color:transparent;text-shadow:none}
+.prc-L-orbit .prc-sticker{width:150px;height:150px;display:grid;place-items:center;border-radius:50%;border:3px dashed rgba(255,255,255,.45);margin:0 auto 6px}
+@keyframes prcBob{to{transform:translateY(-8px) rotate(6deg)}}
+/* podium: a top three with bars as wide as the time */
+.prc-list{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:10px}
+.prc-list li{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.14);animation:prcRise .5s cubic-bezier(.2,.8,.2,1.2) both}
+.prc-list li::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:rgba(255,255,255,.18);border-radius:inherit;animation:prcGrow .9s cubic-bezier(.2,.8,.2,1) .9s both;transform-origin:left}
+.prc-list li > *{position:relative}
+.prc-list li:nth-child(1){animation-delay:.7s;font-size:1.15em}.prc-list li:nth-child(2){animation-delay:.85s}.prc-list li:nth-child(3){animation-delay:1s}
+@keyframes prcGrow{from{transform:scaleX(0)}}
+.prc-rank{font:800 1.5rem var(--display);color:var(--rca);min-width:1ch}
+.prc-list b{font:700 1.05rem var(--display)}
+.prc-list li > span:last-child{color:rgba(255,255,255,.88);font-size:.95rem}
+/* week: a bar for every day, the favourite lit up */
+.prc-week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:130px;margin-top:6px}
+.prc-week span{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.prc-week i{width:100%;height:var(--h);border-radius:8px 8px 3px 3px;background:rgba(255,255,255,.3);animation:prcUp .7s cubic-bezier(.2,.8,.2,1.1) calc(.6s + var(--i) * .07s) both;transform-origin:bottom}
+.prc-week .top i{background:var(--rca);box-shadow:0 0 18px color-mix(in srgb,var(--rca) 60%,transparent)}
+.prc-week b{font:700 .85rem var(--display);opacity:.8}.prc-week .top b{opacity:1;color:var(--rca)}
+@keyframes prcUp{from{transform:scaleY(0)}}
+/* chain: one link a day */
+.prc-chain{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.prc-chain i{width:18px;height:18px;border-radius:50%;background:var(--rca);display:grid;place-items:center;font-size:15px;font-style:normal;animation:prcPop .4s cubic-bezier(.2,1.6,.4,1) calc(.7s + var(--i) * .04s) both}
+/* stamp: the verdict, inked */
+.prc-stamp{align-self:flex-start;font:900 clamp(2.6rem,13vw,4.2rem)/1 var(--display);text-transform:uppercase;letter-spacing:.02em;color:var(--rca);border:6px solid var(--rca);border-radius:14px;padding:10px 18px;transform:rotate(-7deg);animation:prcStamp .5s cubic-bezier(.3,1.6,.5,1) .35s both !important;mix-blend-mode:screen}
+@keyframes prcStamp{from{opacity:0;transform:scale(2.2) rotate(-14deg)}}
+/* digital: a glowing bedside clock */
+.prc-digital{align-self:flex-start;display:flex;align-items:baseline;gap:10px;padding:14px 22px;border-radius:18px;background:rgba(0,0,0,.45);box-shadow:inset 0 0 0 2px rgba(255,255,255,.12);font:700 clamp(3.4rem,17vw,5rem)/1 ui-monospace,"SF Mono",Menlo,monospace;color:var(--rca);text-shadow:0 0 18px var(--rca)}
+.prc-digital small{font-size:1.4rem}
+/* flash: the card itself */
+.prc-card{position:relative;align-self:stretch;min-height:170px;display:grid;place-items:center;text-align:center;padding:30px 22px;border-radius:18px;background:#fff;color:#1F2937;box-shadow:0 14px 0 rgba(0,0,0,.18),0 24px 40px rgba(0,0,0,.25);transform:rotate(-2.5deg)}
+.prc-card b{font:800 1.6rem/1.2 var(--display)}
+.prc-card-q{position:absolute;left:14px;top:10px;font:900 1rem var(--display);color:var(--rc1)}
+.prc-card-n{position:absolute;right:-10px;top:-14px;padding:6px 12px;border-radius:999px;background:var(--rca);color:var(--rc1);font:900 1.1rem var(--display);transform:rotate(8deg);box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.prc-L-flash .prc-hype{padding-right:84px}
+.prc-slide:not(.prc-L-flash) .prc-card{display:none}
+.pro-recap[data-pat="zigzag"] .prc-L-flash .prc-card{animation:prcRise .55s cubic-bezier(.2,.8,.2,1.2) .35s both,prcShake .5s ease-in-out 1.1s 2}
+@keyframes prcShake{25%{transform:rotate(-5deg) translateX(-6px)}75%{transform:rotate(1deg) translateX(6px)}}
+/* poster: big, loud and stacked */
+.prc-poster{display:flex;flex-direction:column;font:900 clamp(3rem,15vw,4.8rem)/.92 var(--display);text-transform:uppercase;letter-spacing:-.03em}
+.prc-poster span:nth-child(2){color:transparent;-webkit-text-stroke:2px #fff}
+/* climb: from where you were to where you finished */
+.prc-climb{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin-top:4px;font:800 2.2rem var(--display)}
+.prc-climb span{opacity:.75}.prc-climb .to{opacity:1;color:var(--rca);font-size:2.8rem}
+.prc-climb i{height:6px;border-radius:3px;background:linear-gradient(90deg,rgba(255,255,255,.35),var(--rca));position:relative;animation:prcGrow .9s cubic-bezier(.2,.8,.2,1) .7s both;transform-origin:left}
+.prc-climb i::after{content:"";position:absolute;right:-4px;top:50%;width:14px;height:14px;border:solid var(--rca);border-width:5px 5px 0 0;transform:translateY(-50%) rotate(45deg)}
+/* quote: what worked, said like a pull quote */
+.prc-quote{position:relative;font:800 2.5rem/1.08 var(--display);padding-left:4px;margin-top:2.6rem}
+.prc-quote::before{content:"“";position:absolute;left:-6px;top:-.5em;font-size:6rem;color:var(--rca);opacity:.85}
+/* badge: the shareable study type card */
+.prc-badge{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 20px;border-radius:24px;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.5);backdrop-filter:blur(6px);box-shadow:0 20px 40px rgba(0,0,0,.25);animation:prcPop .8s cubic-bezier(.2,1.4,.4,1) .3s both !important}
+.prc-badge-e{font-size:5.5rem;line-height:1;animation:prcBob 3s ease-in-out 1s infinite alternate}
+.prc-badge .prc-big{font-size:2.3rem;line-height:1.05}
+.prc-traits{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.prc-traits span{padding:6px 12px;border-radius:999px;background:var(--rca);color:var(--rc1);font:700 .9rem var(--display)}
+.prc-L-badge .prc-k{align-self:center}
+.prc-L-badge .prc-hype{padding-right:0}
+.prc-wrap{align-self:flex-start;margin-top:6px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.95);color:var(--rc1);font:800 1rem var(--display);transform:rotate(1.5deg);box-shadow:0 6px 0 rgba(0,0,0,.15)}
+.prc-L-badge .prc-wrap{align-self:center}
+.prc-confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.prc-confetti i{position:absolute;left:var(--x);top:-20px;width:var(--w);height:calc(var(--w) * 1.6);background:var(--c);border-radius:2px;transform:rotate(var(--r));animation:prcDrop 2.8s cubic-bezier(.3,.6,.5,1) var(--d) both}
+@keyframes prcDrop{0%{opacity:0;transform:translateY(0) rotate(var(--r))}10%{opacity:1}100%{opacity:0;transform:translateY(100vh) rotate(calc(var(--r) + 540deg))}}
+.prc-ins{position:relative;z-index:1;flex:none;align-self:center;display:inline-flex;align-items:center;gap:8px;margin:0 auto 4px;padding:8px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font:600 .9rem var(--display);cursor:pointer}
+.prc-ins:hover{background:rgba(255,255,255,.26)}
+.pro-recap .sheet-foot .prc-share-btn{display:inline-flex;align-items:center;gap:6px}
+.prc-share{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45);animation:prcFade .2s both}
+@keyframes prcFade{from{opacity:0}}
+.prc-sh-card{width:100%;max-width:520px;max-height:92%;overflow:auto;box-sizing:border-box;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));border-radius:22px 22px 0 0;background:var(--surface);color:var(--ink);display:grid;gap:12px;animation:prcRise .3s cubic-bezier(.2,.8,.2,1) both}
+.prc-sh-h{display:flex;align-items:center;justify-content:space-between}
+.prc-sh-h b{font:800 1.1rem var(--display)}
+.prc-sh-x{width:32px;height:32px;border-radius:50%;border:0;background:var(--field);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.prc-sh-x svg{width:12px;height:12px}
+.prc-sh-prev{justify-self:center;width:42%;max-width:180px;border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,.25);transform:rotate(-2deg)}
+.prc-sh-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px}
+.prc-sh-o{display:grid;justify-items:center;gap:6px;padding:4px 2px;border:0;background:none;color:var(--ink);font:600 .78rem var(--display);text-decoration:none;cursor:pointer;text-align:center}
+.prc-sh-i{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-size:22px;background:var(--field);border:1px solid var(--line)}
+.prc-sh-o:hover .prc-sh-i{background:color-mix(in srgb,var(--accent) 12%,var(--field))}
+.prc-sh-tip{margin:0;font-size:.82rem;color:var(--muted);text-align:center}
+@media (prefers-reduced-motion: reduce){.prc-blobs i,.prc-dots i.now::after,.prc-slide > *,.prc-slide *,.prc-list li,.prc-list li::before,.prc-confetti i{animation:none !important;transition:none}.prc-confetti{display:none}}
 .pro-tab-btn{display:inline-flex;align-items:center;gap:6px}
 .pro-tab-btn svg{width:15px;height:15px;flex:none}
 .pro-all{margin:0}
@@ -458,7 +860,7 @@ var SBPRO = null;
 `;
   document.head.appendChild(css);
 
-  SBPRO = {isPro, locked, peek, reasonsHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, reviewHtml, todayHtml, sheetHtml, compareRows, openInsights, openRecap, compute, slidesFor, recapTerm};
+  SBPRO = {isPro, locked, peek, lockedLook, lockBadge, reasonsHtml, PRODUCTS, productsHtml, leadLine, termHtml, termUse, extrasHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, todayHtml, recapHtml, sheetHtml, compareRows, openInsights, openCoach: openInsights, trend: trendOf, openRecap, slidesFor, recapTerm};
   window.SBPRO = SBPRO;
 })();
 
@@ -550,62 +952,84 @@ var SBPRO = null;
       blk = `<div class="pr-block"><span class="pr-bt"><b>Block Distracting Sites${lk || tagPro() ? " " + PRO_BADGE : ""}</b><span class="mini">${active ? `Blocked until ${esc(hhmm(BK.until))}. ` : BK.until ? "A block from an earlier session is still on. " : ""}${esc(cfg.sites.slice(0, 2).join(", "))}${cfg.sites.length > 2 ? ` +${cfg.sites.length - 2}` : ""} while you focus. <button type="button" class="link-btn" data-act="pro-blk-sites">Edit</button>${BK.until ? ` · <button type="button" class="link-btn" data-act="pro-blk-clear">Unblock Now</button>` : ""}</span></span>
         <button type="button" class="pro-sw" role="switch" aria-checked="${cfg.on && !lk}" data-act="pro-blk-on" aria-label="Block distracting sites during focus sessions"><i></i></button></div>`;
     }
-    return `<div class="pr-wrap"><div class="pr-lbl">Routine</div><div class="pr-chips segb" role="group" aria-label="Focus routines">${all().map(chip).join("")}<button type="button" class="rt-chip pr-new" data-act="pro-rt-new"><b>New${canAdd() && !(tagPro() && custom().length >= FREE_OWN) ? "" : " " + PRO_BADGE}</b><span>Your own</span></button></div>${blk}</div>`;
+    return `<div class="pr-wrap"><div class="pr-lbl">Routine</div><div class="pr-chips segb" role="group" aria-label="Focus routines">${all().map(chip).join("")}<button type="button" class="rt-chip pr-new" data-act="pro-rt-new" aria-label="New routine from the current settings" title="New routine"><b><span class="pr-plus" aria-hidden="true">+</span>${canAdd() && !(tagPro() && custom().length >= FREE_OWN) ? "" : " " + PRO_BADGE}</b></button></div>${blk}</div>`;
   }
   // Routines open from the Focus timer: closing the sheet (after Add, Remove or Close) goes back to the timer, so the setup isn't lost
   let rtBack = false;
   dlg.addEventListener("close", () => { if (rtBack) setTimeout(() => { if (!rtBack || dlg.open) return; rtBack = false; const pd = $("#pomoDlg"); renderPomo(); if (!pd.open) pd.showModal();
     const on = pd.querySelector(".rt-chip.on"); if (on) try { on.scrollIntoView({block: "nearest", inline: "nearest"}); } catch (e) {} }, 0); });
+  // "Save Current Settings as a Routine": the timer's own settings are the routine, so there's no second form of numbers to fill in
   function routineSheet(){
     const pd = $("#pomoDlg"); if (pd && pd.open) { pd.close(); rtBack = true; }
-    const mine = custom(), more = !canAdd();
+    const mine = custom(), more = !canAdd(), c = pomoCfg(), cur = current();
+    const desc = r => `${r.focus} min focus, ${r.short} min breaks, a ${r.long} min break after ${r.every}`;
+    const now = {focus: int(c.focus, 1, 120, 25), short: int(c.short, 1, 60, 5), long: int(c.long, 1, 90, 15), every: int(c.every, 2, 8, 4)};
     openSheet(`<form class="sheet">${head("Your Routines")}<div class="sheet-body">
-      ${mine.length ? `<ul class="pro-feats">${mine.map(r => `<li><span class="pf-t"><b>${esc(r.name)}</b><span class="mini">${r.focus} min focus, ${r.short} min breaks, a ${r.long} min break after ${r.every}</span></span><button type="button" class="btn small" data-act="pro-rt-del" data-id="${esc(r.id)}">Remove</button></li>`).join("")}</ul>` : ""}
-      ${mine.length >= 6 ? `<p class="mini" style="margin:0">You have 6 routines. Remove one to add another.</p>` : more ? `<p class="mini" style="margin:0">Your free routine is saved. Studyboard Pro saves up to 6, or remove this one to make a different one.</p>` : `<h3 class="fsec">New Routine</h3>
-      <label class="f"><span class="lh">Name</span><input type="text" name="name" maxlength="24" required placeholder="e.g. Morning Reading"></label>
-      <div class="two"><label class="f"><span class="lh">Focus <span class="hint">min</span></span><input type="number" name="focus" min="1" max="120" value="40"></label>
-      <label class="f"><span class="lh">Short Break <span class="hint">min</span></span><input type="number" name="short" min="1" max="60" value="8"></label></div>
-      <div class="two"><label class="f"><span class="lh">Long Break <span class="hint">min</span></span><input type="number" name="long" min="1" max="90" value="20"></label>
-      <label class="f"><span class="lh">Long Break After <span class="hint">sessions</span></span><input type="number" name="every" min="2" max="8" value="3"></label></div>`}</div>
-      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>${mine.length >= 6 ? "" : more ? `<button type="button" class="btn primary" data-act="pro-rt-more">Get More With Pro</button>` : `<button type="button" class="btn primary" data-submit>Add Routine</button>`}</div></form>`, fd => {
+      ${mine.length ? `<ul class="pro-feats">${mine.map(r => `<li><span class="pf-t"><b>${esc(r.name)}</b><span class="mini">${desc(r)}</span></span><button type="button" class="btn small" data-act="pro-rt-del" data-id="${esc(r.id)}">Remove</button></li>`).join("")}</ul>` : ""}
+      ${mine.length >= 6 ? `<p class="mini" style="margin:0">You have 6 routines. Remove one to add another.</p>` : more ? `<p class="mini" style="margin:0">Your free routine is saved. Studyboard Pro saves up to 6, or remove this one to make a different one.</p>` : `<h3 class="fsec">Save Current Settings as a Routine</h3>
+      <p class="mini" style="margin:0">${esc(desc(now))}${cur ? `. These are the same as ${esc(cur.name)}.` : "."} To change them, use the timer's settings first.</p>
+      <label class="f"><span class="lh">Name</span><input type="text" name="name" maxlength="24" required placeholder="e.g. Morning Reading"></label>`}</div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>${mine.length >= 6 ? "" : more ? `<button type="button" class="btn primary" data-act="pro-rt-more">Get More With Pro</button>` : `<button type="button" class="btn primary" data-submit>Save Routine</button>`}</div></form>`, fd => {
       if (!canAdd()) { proWhy("Studyboard Pro saves up to 6 routines of your own. Your first one is free."); return true; }
       const name = String(fd.get("name") || "").trim().slice(0, 24); if (!name) return false;
-      const r = {id: "r" + uid(), name, focus: int(fd.get("focus"), 1, 120, 40), short: int(fd.get("short"), 1, 60, 8), long: int(fd.get("long"), 1, 90, 20), every: int(fd.get("every"), 2, 8, 3)};
+      const r = Object.assign({id: "r" + uid(), name}, now);
       setS({routines: custom().map(({custom: c, ...x}) => x).concat([r]).slice(0, 6)});
-      toast(`Added ${name}`); apply(r);
+      toast(`Saved ${name}`); apply(r);
       return true;
     });
   }
 
-  /* Focus History */
+  /* Focus History: the one study-time record (SBTIME.study), so its totals match the Weekly Review and Coach. Week is Monday to
+     Sunday; Month the last 30 days; Term by week. The week adds planned against actual study time for each course, each course's
+     tasks a tap away. Sessions are the focus timer's own (the focus log), each opening its task. */
   let FH = {kind: "week"};
   function historyData(kind){
-    const today = todayISO(), log = P.focusLog(), days = (S().focusDays) || {};
-    const r = kind === "week" ? {from: addDays(today, -6), to: today} : kind === "month" ? {from: addDays(today, -29), to: today} : P.termRange();
+    const today = todayISO(), log = P.focusLog(), T = window.SBTIME;
+    const r = kind === "week" ? (T && T.week ? T.week(today) : {from: addDays(today, -6), to: today}) : kind === "month" ? {from: addDays(today, -29), to: today} : P.termRange();
     const inR = d => d >= r.from && d <= r.to, L = log.filter(x => inR(x.d));
     const keyOf = d => { if (kind !== "term") return d; const x = parse(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); };
     const keys = []; for (let d = kind === "term" ? keyOf(r.from) : r.from; d <= r.to; d = addDays(d, kind === "term" ? 7 : 1)) keys.push(d);
     const B = Object.fromEntries(keys.map(k => [k, {}])), C = {};
-    L.forEach(x => { const k = keyOf(x.d); if (!B[k]) return; const c = x.c && state.courses[x.c] ? x.c : "_"; B[k][c] = (B[k][c] || 0) + Number(x.m); C[c] = (C[c] || 0) + Number(x.m); });
-    Object.entries(days).forEach(([d, m]) => { if (!inR(d)) return; const k = keyOf(d); if (!B[k]) return; const logged = L.filter(x => x.d === d).reduce((s, x) => s + Number(x.m), 0), extra = Number(m) - logged; if (extra > 0) { B[k]._ = (B[k]._ || 0) + extra; C._ = (C._ || 0) + extra; } });
+    const st = T && T.study ? T.study(r.from, r.to < today ? r.to : today) : {cells: {}};
+    Object.entries(st.cells || {}).forEach(([dc, m]) => { const [d, c0] = dc.split("|"), k = keyOf(d), c = c0 && state.courses[c0] ? c0 : "_"; if (!B[k] || !(m > 0)) return; B[k][c] = (B[k][c] || 0) + m; C[c] = (C[c] || 0) + m; });
     const total = Object.values(C).reduce((s, v) => s + v, 0);
-    return {kind, r, keys, B, C, total, L, max: Math.max(1, ...keys.map(k => Object.values(B[k]).reduce((s, v) => s + v, 0)))};
+    const plan = kind === "week" && T && T.planned ? T.planned(r.from, r.to) : {};
+    return {kind, r, keys, B, C, total, L, plan, max: Math.max(1, ...keys.map(k => Object.values(B[k]).reduce((s, v) => s + v, 0)))};
+  }
+  // planned against actual, per course, for the week; each course's study tasks this week open from its row
+  function planRows(H){
+    const ids = new Set(Object.keys(H.plan).concat(Object.keys(H.C)).filter(c => c && c !== "_" && state.courses[c]));
+    if (!ids.size) return "";
+    const rows = [...ids].map(c => ({c, plan: H.plan[c] || 0, did: Math.round(H.C[c] || 0)})).sort((a, b) => b.plan - a.plan || b.did - a.did);
+    const max = Math.max(1, ...rows.map(x => Math.max(x.plan, x.did)));
+    const tasksOf = c => tasksArr().filter(t => (t.courseId || "") === c && ((t.type === "Study" && t.due >= H.r.from && t.due <= H.r.to) || (typeof workEntries === "function" && workEntries(t).some(e => e.d >= H.r.from && e.d <= H.r.to)))).slice(0, 4);
+    return `<section class="pro-card"><h3>Planned and Done</h3><ul class="fh-pl">${rows.map(x => { const ts = tasksOf(x.c); return `<li><span class="fh-pn"><i style="background:${esc(colorOf(x.c))}"></i><b>${esc(courseLabel(state.courses[x.c]))}</b><span class="mini">${x.plan ? `${esc(x.did ? mins(x.did) : "None")} of ${esc(mins(x.plan))} planned` : `${esc(mins(x.did))}, none planned`}</span></span>
+      <span class="fh-pb" role="img" aria-label="${esc(`${courseLabel(state.courses[x.c])}: ${mins(x.did)} done${x.plan ? ` of ${mins(x.plan)} planned` : ""}`)}">${x.plan ? `<i class="pl" style="width:${(x.plan / max * 100).toFixed(1)}%"></i>` : ""}<i class="dn" style="width:${(x.did / max * 100).toFixed(1)}%;background:${esc(colorOf(x.c))}"></i></span>
+      ${ts.length ? `<span class="fh-pt">${ts.map(t => `<button type="button" class="link-btn" data-act="edit-task" data-id="${esc(t.id)}">${esc(t.title.length > 40 ? t.title.slice(0, 39) + "…" : t.title)}</button>`).join("")}</span>` : ""}</li>`; }).join("")}</ul></section>`;
   }
   function historyBody(){
-    const H = historyData(FH.kind), col = c => c === "_" ? "var(--muted)" : colorOf(c), name = c => c === "_" ? "Other" : courseLabel(state.courses[c]);
+    const H = historyData(FH.kind), col = c => c === "_" ? "var(--muted)" : colorOf(c), name = c => c === "_" ? "Not tied to a course" : courseLabel(state.courses[c]);
     const lab = k => H.kind === "week" ? parse(k).toLocaleDateString(undefined, {weekday: "narrow"}) : H.kind === "month" ? (parse(k).getDate() % 5 === 1 ? String(parse(k).getDate()) : "") : fmtShort(k).replace(/\s.*/, "") === fmtShort(addDays(k, -7)).replace(/\s.*/, "") ? "" : fmtShort(k).replace(/\s.*/, "");
     const bars = H.keys.map(k => { const parts = Object.entries(H.B[k]).filter(([, v]) => v > 0); const sum = parts.reduce((s, [, v]) => s + v, 0);
       return `<span class="fh-col" title="${esc((H.kind === "term" ? "Week of " : "") + fmtShort(k))}: ${esc(mins(sum))}"><span class="fh-stack">${parts.map(([c, v]) => `<i style="height:${(v / H.max * 100).toFixed(1)}%;background:${esc(col(c))}"></i>`).join("")}</span><span class="fh-x">${esc(lab(k))}</span></span>`; }).join("");
     const legend = Object.entries(H.C).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<span class="fh-lg"><i style="background:${esc(col(c))}"></i>${esc(name(c))} ${esc(mins(v))}</span>`).join("");
     const rt = id => { const r = all().find(x => x.id === id); return r ? r.name : ""; };
-    const sess = H.L.slice().sort((a, b) => (b.d + String(b.h).padStart(2, "0")).localeCompare(a.d + String(a.h).padStart(2, "0"))).slice(0, 12).map(x => { const t = x.t && state.tasks[x.t]; return `<li><i style="background:${esc(col(x.c && state.courses[x.c] ? x.c : "_"))}"></i><span class="fh-st"><b>${esc(t ? t.title : x.c && state.courses[x.c] ? courseLabel(state.courses[x.c]) : "Focus session")}</b><span class="mini">${esc(fmtShort(x.d))}, ${esc(hhmm(new Date(`${x.d}T${String(x.h).padStart(2, "0")}:00`).getTime()))}${rt(x.r) ? " · " + esc(rt(x.r)) : ""}</span></span><b>${esc(mins(x.m))}</b></li>`; }).join("");
+    const sess = H.L.slice().sort((a, b) => (b.d + String(b.h).padStart(2, "0")).localeCompare(a.d + String(a.h).padStart(2, "0"))).slice(0, 12).map(x => { const t = x.t && state.tasks[x.t], lbl = t ? t.title : x.c && state.courses[x.c] ? courseLabel(state.courses[x.c]) : "Focus session";
+      const inner = `<i style="background:${esc(col(x.c && state.courses[x.c] ? x.c : "_"))}"></i><span class="fh-st"><b>${esc(lbl)}</b><span class="mini">${esc(fmtShort(x.d))}, ${esc(hhmm(new Date(`${x.d}T${String(x.h).padStart(2, "0")}:00`).getTime()))}${rt(x.r) ? " · " + esc(rt(x.r)) : ""}</span></span><b>${esc(mins(x.m))}</b>`;
+      return `<li>${t ? `<button type="button" class="fh-row" data-act="edit-task" data-id="${esc(t.id)}" aria-label="${esc(`Open ${t.title}`)}">${inner}</button>` : `<span class="fh-row">${inner}</span>`}</li>`; }).join("");
     const avg = H.L.length ? H.L.reduce((s, x) => s + Number(x.m), 0) / H.L.length : 0;
+    const range = H.kind === "week" ? `${fmtShort(H.r.from)} to ${fmtShort(H.r.to)}` : H.kind === "month" ? "The last 30 days" : "This term, by week";
     return `<div class="segb" role="group" aria-label="Period">${[["week", "Week"], ["month", "Month"], ["term", "Term"]].map(([k, l]) => `<button type="button" data-act="pro-fh-kind" data-id="${k}" aria-pressed="${FH.kind === k}">${l}</button>`).join("")}</div>
-      <section class="pro-card"><div class="fh-tot"><span><b>${esc(mins(H.total))}</b><span class="mini">focused</span></span><span><b>${H.L.length}</b><span class="mini">sessions</span></span><span><b>${esc(avg ? mins(avg) : "—")}</b><span class="mini">average</span></span></div>
-        ${H.total ? `<div class="fh-chart${H.kind === "month" ? " thin" : ""}" role="img" aria-label="${esc(`Focus time by ${H.kind === "term" ? "week" : "day"}: ${mins(H.total)} in all`)}">${bars}</div><div class="fh-legend">${legend}</div>` : `<p class="mini" style="margin:0">No focus time yet in this period. Start the Focus timer on a task and it shows up here.</p>`}</section>
+      <p class="mini fh-range">${esc(range)}</p>
+      <section class="pro-card"><div class="fh-tot"><span><b>${esc(mins(H.total))}</b><span class="mini">studied</span></span><span><b>${H.L.length}</b><span class="mini">focus sessions</span></span><span><b>${esc(avg ? mins(avg) : "None")}</b><span class="mini">average session</span></span></div>
+        ${H.total ? `<div class="fh-chart${H.kind === "month" ? " thin" : ""}" role="img" aria-label="${esc(`Study time by ${H.kind === "term" ? "week" : "day"}: ${mins(H.total)} in all`)}">${bars}</div><div class="fh-legend">${legend}</div>` : `<p class="mini" style="margin:0">No study time yet in this period. Start the Focus timer on a task and it shows up here.</p>`}</section>
+      ${H.kind === "week" ? planRows(H) : ""}
       ${sess ? `<section class="pro-card"><h3>Sessions</h3><ul class="fh-list">${sess}</ul></section>` : ""}`;
   }
-  const FH_WHY = "Focus History is part of Studyboard Pro: every focus session, by day and by course, for the week, the month or the term.";
+  // Opened from the Focus timer, Done (or closing) goes back to the timer
+  let fhBack = false;
+  dlg.addEventListener("close", () => { if (fhBack) setTimeout(() => { if (!fhBack || dlg.open) return; fhBack = false; const pd = $("#pomoDlg"); if (!pd) return; renderPomo(); if (!pd.open) pd.showModal(); }, 0); });
+  const FH_WHY = "Focus History is part of Studyboard Pro: your study time by day and by course, planned against done for the week, and every focus session.";
   function openHistory(){
     // free plan: the student's own history as a peek (the week, or the term when the week is empty); with none yet, the Pro sheet
     const lk = P.locked();
@@ -613,8 +1037,8 @@ var SBPRO = null;
       if (!(historyData("term").total > 0)) { proWhy(FH_WHY); return; }
       FH.kind = historyData("week").total > 0 ? "week" : "term";
     }
-    const pd = $("#pomoDlg"); if (pd && pd.open) pd.close();
-    if (!(dlg.open && dlg.querySelector(".pro-fh-body"))) openSheet(`<div class="sheet pro-sheet">${head("Focus History")}<div class="sheet-body pro-fh-body"></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
+    const pd = $("#pomoDlg"); if (pd && pd.open) { pd.close(); fhBack = true; }
+    if (!(dlg.open && dlg.querySelector(".pro-fh-body"))) openSheet(`<div class="sheet pro-sheet">${head("Focus History")}<div class="sheet-body pro-fh-body"></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">${fhBack ? "Back to Timer" : "Done"}</button></div></div>`);
     const b = dlg.querySelector(".pro-fh-body"); if (!b) return;
     if (!lk) { b.innerHTML = historyBody(); return; }
     b.innerHTML = P.peek(historyBody(), {say: `Your focus ${FH.kind === "week" ? "this week" : "this term"}, by day and by course, with every session.`, why: FH_WHY, btn: "See My Focus History"});
@@ -635,7 +1059,7 @@ var SBPRO = null;
     }
     return false;
   });
-  P.addFeature({id: "focus", name: "Focus Routines and History", where: "In the Focus timer. Site blocking in the desktop app.", act: "pro-fh-open", icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'});
+  P.addFeature({id: "focus", name: "Focus History and Site Blocking", where: "In the Focus timer. Site blocking in the desktop app.", act: "pro-fh-open", icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'});
   Object.assign(P, {pomoHtml, openHistory, routines: all, historyData});
 
   const css = document.createElement("style");
@@ -651,6 +1075,11 @@ var SBPRO = null;
 .pr-chips .rt-chip.on{background:var(--btn-bg,var(--accent));border-color:transparent;color:var(--accent-ink,#fff)}
 .pr-chips .rt-chip.on span{color:inherit;opacity:.8}
 .pr-chips .rt-chip.pr-new{border-style:dashed}
+.pr-chips .pr-plus{font-size:1.3rem;line-height:1;font-weight:600}
+/* every width: the routines wrap onto a second row rather than squeezing or scrolling out of sight; "+" stays small */
+.pr-chips.segb{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(6.4rem,1fr));border-radius:16px}
+.pr-chips.segb > .rt-chip{border-radius:12px!important}
+.pr-chips.segb > .rt-chip.pr-new{align-content:center}
 .pr-chips .rt-chip .pro-badge{color:#fff;font-size:.62rem;opacity:1}
 .pr-chips .rt-chip::before{display:none}
 /* phones: the routines look like the Focus / Short Break / Long Break switch above them, the chosen one on a white pill
@@ -667,6 +1096,19 @@ var SBPRO = null;
 .pr-block{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 12px}
 .pr-bt{display:grid;gap:2px;flex:1;min-width:0}
 .pr-bt b{display:flex;align-items:center;gap:6px;font-size:.92rem}
+.fh-range{margin:-2px 0 0}
+.fh-pl{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.fh-pl li{display:grid;gap:5px}
+.fh-pn{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.fh-pn i{width:9px;height:9px;border-radius:50%;flex:none;align-self:center}
+.fh-pb{position:relative;display:block;height:10px;border-radius:5px;background:var(--soft);overflow:hidden}
+.fh-pb i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.fh-pb i.pl{background:color-mix(in srgb,var(--muted) 30%,transparent)}
+.fh-pt{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:.85rem}
+.fh-row{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left}
+button.fh-row{cursor:pointer}
+button.fh-row:hover .fh-st b{text-decoration:underline}
+.fh-row>i{width:9px;height:9px;border-radius:50%;flex:none}
 .fh-tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .fh-tot>span{display:grid}
 .fh-tot b{font:600 1.35rem var(--display)}
@@ -680,7 +1122,7 @@ var SBPRO = null;
 .fh-lg{display:flex;align-items:center;gap:5px;font-size:.8rem;color:var(--muted)}
 .fh-lg i{width:9px;height:9px;border-radius:50%}
 .fh-list{list-style:none;margin:0;padding:0}
-.fh-list li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.fh-list li{display:block;padding:2px 0;border-top:1px solid var(--line)}
 .fh-list li:first-child{border-top:0}
 .fh-list li>i{width:9px;height:9px;border-radius:50%;flex:none}
 .fh-st{display:grid;flex:1;min-width:0}
@@ -734,8 +1176,10 @@ var SBPRO = null;
     return {W, R, interval, seed, next, days, spread, boxFor};
   })();
   /*FSRS-END*/
-  // Smart scheduling (FSRS) is part of Smart Flashcards, a Pro feature: without Pro every deck reviews on the Classic steps
-  const smart = d => !!d && d.sched !== "classic" && !P.locked();
+  // Smart Review: with Pro every deck reviews on Smart scheduling (FSRS), unless Settings, Study Plan, Flashcards, Review Timing says
+  // Classic. Without Pro every deck reviews on the Classic steps. (A deck's own old Classic/Smart switch, d.sched, no longer counts.)
+  const timing = () => state.settings && state.settings.reviewTiming === "classic" ? "classic" : "smart";
+  const smart = d => !!d && !P.locked() && timing() === "smart";
   const target = d => [0.85, 0.9, 0.95].includes(Number(d && d.retention)) ? Number(d.retention) : 0.9;
   // Days since the card's last review; with no date (older cards), estimated from its due date less its box's interval
   const elapsedOf = c => {
@@ -767,13 +1211,9 @@ var SBPRO = null;
     const mx = Math.max(1, ...ahead.map(x => x.n)), rv = d.rv || {}, weeks = 12;
     const start = addDays(today, -(weeks * 7 - 1) - ((parse(today).getDay() + 6) % 7) + 6 - 6);
     const cells = Array.from({length: weeks * 7}, (_, i) => { const day = addDays(start, i), v = Number(rv[day]) || 0; return {day, v}; }), cm = Math.max(1, ...cells.map(x => x.v));
-    const lk = P.locked(), sm = smart(d);
-    const schedCard = `<section class="pro-card"><h3>Review Scheduling</h3>
-        <div class="segb" role="group" aria-label="Review scheduling"><button type="button" data-act="pro-dk-sched" data-id="classic" aria-pressed="${!sm}">Classic</button><button type="button" data-act="pro-dk-sched" data-id="smart" aria-pressed="${sm}">Smart${lk && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button></div>
-        ${sm ? `<p class="pro-say">Smart learns how quickly you forget each card and spaces its reviews to match, so easy cards come back less often and hard ones sooner.</p>
-          <label class="f"><span class="lh">How Much to Remember</span><select data-dk-ret>${[[0.9, "90% (balanced)"], [0.95, "95% (more reviews)"], [0.85, "85% (fewer reviews)"]].map(([v, l]) => `<option value="${v}"${target(d) === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
-          : `<p class="pro-say mini">Classic brings a card back after 1, 3, 7, 14 and 30 days as you get it right.${lk ? " Smart scheduling, which learns how quickly you forget each card, comes with Studyboard Pro." : ""}</p>`}</section>`;
-    const statsCard = `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? Math.round(sumRight / Math.max(1, sumSeen) * 100) + "%" : "—"}</b><span class="mini">remembered</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
+    const lk = P.locked(), sm = smart(d), known = deckStats(d).known;
+    const schedCard = `<p class="mini dk-timing">${sm ? "Smart Review spaces each card's reviews to how quickly you forget it." : "Reviews come back after 1, 3, 7, 14 and 30 days as you get them right."} <button type="button" class="link-btn" data-act="pro-dk-timing">Review Timing</button></p>`;
+    const statsCard = `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? known + "%" : "—"}</b><span class="mini">known</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
         <h3>Reviews Coming Up</h3>
         <div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map(x => `${fmtShort(x.day)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack"><i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}).slice(0, 2) : "Today")}</span></span>`).join("")}</div>
         <h3>Last 12 Weeks</h3>
@@ -791,9 +1231,68 @@ var SBPRO = null;
     if (!(dlg.open && dlg.querySelector(".pro-dk-body"))) openSheet(`<div class="sheet pro-sheet">${head(d.name)}<div class="sheet-body pro-dk-body"></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
     const b = dlg.querySelector(".pro-dk-body"); if (!b) return;
     b.innerHTML = statsBody(d);
-    const sel = b.querySelector("[data-dk-ret]");
-    if (sel) sel.addEventListener("change", () => { const nd = clone(state.decks[id]); nd.retention = Number(sel.value); nd.updated = Date.now(); saveDeck(nd, null); toast("Saved"); });
   }
+  /* The progress panel on the deck page (01-flashcards.js viewDeck), the deck's main view; More Stats opens the charts above.
+     With an exam still to come whose Prep Plan topics link the deck: how much of it you're on track to remember on the day, from the
+     scheduler's own memory model (FSRS: each studied card's stability, read from its last review, or from its next one when that falls
+     before the exam, as keeping up would; a card reviewed again only remembers better, so this errs low). When that can't be worked
+     out (Classic timing, nothing studied yet): % known and the cards due before the exam. Then Study N Due, the next 7 days, and the
+     deck's Weak Spots. Free: the exam line is a blurred peek of the same figures. */
+  function rememberOn(d, day, force){
+    if (!force && !smart(d)) return null;
+    const today = todayISO(), seen = d.cards.filter(c => !c.draft && c.seen > 0);
+    if (!seen.length || !day || day <= today) return null;
+    let sum = 0;
+    seen.forEach(c => {
+      const fs = c.fs && Number(c.fs.s) > 0 ? c.fs : FSRS.seed(c), due = typeof cardDueOn === "function" ? cardDueOn(c) : c.due;
+      const from = due && due < day ? (due < today ? today : due) : (c.last && isDate(c.last) ? c.last : today);
+      sum += FSRS.R(Math.max(0, dayDiff(from, day)), Math.max(0.1, Number(fs.s) || 0.1));
+    });
+    return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft).length};
+  }
+  const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  function deckPanel(d){
+    const live = d.cards.filter(c => !c.draft); if (!live.length) return "";
+    const st = deckStats(d), today = todayISO(), ex = typeof fcTopicExam === "function" ? fcTopicExam(d.id) : null, lk = P.locked();
+    let line = "";
+    if (ex) {
+      // the term's free exam ("one of each", PLAN.unlocked) opens its decks' forecast too
+      const exLk = lk && !(typeof PLAN !== "undefined" && PLAN && PLAN.unlocked && PLAN.unlocked(ex.id));
+      const r = rememberOn(d, ex.due, lk), when = `${ex.title}, ${fmtShort(ex.due)}`;
+      const before = live.filter(c => c.seen > 0 && (() => { const x = typeof cardDueOn === "function" ? cardDueOn(c) : c.due; return !x || x < ex.due; })()).length;
+      const body = r ? `<b>${esc(when)}:</b> on track to remember ${r.pct}%${r.n < r.all ? ` of the ${pl(r.n, "card")} you've studied` : ""}`
+        : `<b>${esc(when)}:</b> ${st.known}% known now, ${pl(before, "card")} due before then`;
+      line = exLk ? P.lockedLook(`<p class="dk-fc">${body}</p>`, {cls: "dk-peek", taskId: ex.id, feature: "deck", say: `How much of this deck you're on track to remember on the day of your ${ex.title}.`, why: `Smart Review is part of Studyboard Pro: it spaces each card's reviews to how quickly you forget it, and shows how much of the deck you're on track to remember for your ${ex.title}.`})
+        : `<p class="dk-fc">${body}</p>`;
+    }
+    const ahead = Array.from({length: 7}, (_, i) => { const day = addDays(today, i); return {day, n: live.filter(c => c.seen > 0 && (() => { const x = typeof cardDueOn === "function" ? cardDueOn(c) : c.due; return i === 0 ? (!x || x <= day) : x === day; })()).length}; });
+    const mx = Math.max(1, ...ahead.map(x => x.n)), wk = typeof weakSpots === "function" ? weakSpots([d.id]).cards.slice(0, 5) : [];
+    const dayLbl = (x, i) => i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}) : "Today";
+    const lis = window.SBLISTEN && SBLISTEN.can() && (st.due || st.fresh) ? `<button type="button" class="btn" data-act="ls-open" data-id="${esc(d.id)}">${SBLISTEN.icon}Listen${lk ? " " + PRO_BADGE : ""}</button>` : "";
+    return `<section class="dk-prog" aria-label="Progress">
+      <div class="dk-pm">${line}
+        <p class="dk-pk"><b>${st.known}%</b> known<span class="mini"> · ${st.due ? pl(st.due, "card") + " due today" : "nothing due today"}${st.fresh ? ` · ${st.fresh} new` : ""}</span></p>
+        ${st.due ? `<div class="dk-go"><button type="button" class="btn primary" data-act="fc-study" data-id="${esc(d.id)}">Study ${st.due} Due</button>${lis}</div>` : lis ? `<div class="dk-go">${lis}</div>` : ""}
+        <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em>${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
+      </div>
+      <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(x.c.front)}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">Study These ${wk.length}</button>`
+        : `<p class="mini">${live.some(c => c.seen > 0) ? "Nothing you keep missing. Cards you get wrong often show up here." : "Study the deck, and cards you keep missing show up here."}</p>`}
+        <button type="button" class="link-btn dk-more" data-act="pro-dk-stats" data-id="${esc(d.id)}">More Stats</button></div>
+    </section>`;
+  }
+  // a picture card's picture, small, in the deck's card grid
+  const cardThumb = c => { const u = c && c.img && c.img.k ? urlOf(c.img.k) : ""; return u && u !== "x" ? `<img class="fc-thumb" src="${esc(u)}" alt="" loading="lazy" draggable="false">` : `<span class="fc-thumb fc-thumb-ph" aria-hidden="true"></span>`; };
+  // Settings, Study Plan, Flashcards: Review Timing (Smart for Pro; Classic on the free plan)
+  hook("menu", () => {
+    const lk = P.locked(), sm = !lk && timing() === "smart";
+    return `<div class="cap-row sb-wide" data-group="study" data-us-key="fc-timing"><span style="flex:1;font-weight:600;min-width:12rem">Review Timing${lk ? " " + PRO_BADGE : ""}<span class="sub">${sm ? "Smart: each card comes back when you're about to forget it, and before your exam." : "Classic: cards come back after 1, 3, 7, 14 and 30 days as you get them right."}</span></span><select data-act="fc-timing" aria-label="Review timing"><option value="smart"${sm ? " selected" : ""}>Smart</option><option value="classic"${sm ? "" : " selected"}>Classic</option></select></div>`;
+  });
+  document.addEventListener("change", e => {
+    const el = e.target; if (!el || el.dataset.act !== "fc-timing") return;
+    if (el.value === "smart" && P.locked()) { el.value = "classic"; proWhy("Smart Review is part of Studyboard Pro: each card comes back when you're about to forget it, and before your exam."); return; }
+    state.settings = Object.assign({}, state.settings, {reviewTiming: el.value === "classic" ? "classic" : ""}); saveSettings();
+    toast(el.value === "classic" ? "Cards come back on the Classic steps" : "Smart Review is on for every deck"); scheduleRender();
+  });
 
   /* Images */
   const URLS = new Map();
@@ -1409,7 +1908,7 @@ var SBPRO = null;
     const s = key ? sets.find(x => x.key === key) : sets.length === 1 ? sets[0] : null;
     if (!s) { openSheet(`<div class="sheet pro-sheet">${head("Diagram Practice")}<div class="sheet-body"><p style="margin:0">Pick a picture to practice.</p>${setRows(d, sets, false)}</div></div>`); return; }
     const items = s.cards.map((c, n) => ({id: c.id, idx: maskIdx(c), label: c.back, n: n + 1}));
-    DP = {deckId, key: s.key, items, order: shuffle(items.map(x => x.id)), pick: null, done: {}, miss: {}, bad: "", t0: Date.now(), t1: 0, count: !!(DP && DP.count && DP.deckId === deckId), counted: false, msg: "", z: {s: 1, x: 0, y: 0}};
+    DP = {deckId, key: s.key, items, order: shuffle(items.map(x => x.id)), pick: null, done: {}, miss: {}, bad: "", t0: Date.now(), t1: 0, count: DP && DP.deckId === deckId ? !!DP.count : true, counted: false, msg: "", z: {s: 1, x: 0, y: 0}};
     openSheet(`<div class="sheet pro-sheet dp-sheet">${head("Diagram Practice")}<div class="sheet-body dp-body"></div><div class="sheet-foot"><label class="dp-count"><input type="checkbox" data-dp-count${DP.count ? " checked" : ""}> <span>Count as a Review</span></label><span class="spacer"></span><button type="button" class="btn" data-act="pro-dp-again">Start Over</button></div></div>`);
     const cb = dlg.querySelector("[data-dp-count]");
     if (cb) cb.addEventListener("change", () => { if (!DP) return; DP.count = cb.checked; if (DP.count && DP.t1) countPractice(); });
@@ -1568,19 +2067,17 @@ var SBPRO = null;
   /* Deck page */
   function deckBtns(d){
     const drafts = d.cards.filter(c => c.draft && c.img).length;
-    if (P.locked()) return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">${d.cards.some(c => c.seen > 0 && !c.draft) ? `Stats and Scheduling ${PRO_BADGE}` : "Scheduling"}</button>`;
-    return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">Stats</button><button class="btn" data-act="pro-cf-open" data-id="${esc(d.id)}">Picture Cards</button>${practiceSets(d).length ? `<button class="btn" data-act="pro-dp-open" data-id="${esc(d.id)}">Practice Diagram</button>` : ""}${drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : ""}`;
+    if (P.locked()) return "";
+    return `${practiceSets(d).length ? `<button class="btn" data-act="pro-dp-open" data-id="${esc(d.id)}">Practice Diagram</button>` : ""}${drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : ""}`;
   }
   hook("act", (act, el, id) => {
     switch (act) {
       case "pro-dk-stats": if (dlg.open && !dlg.querySelector(".pro-dk-body")) dlg.close(); openStats(id); return true;
-      case "pro-dk-sched": {
-        if (!DK || !state.decks[DK]) return true;
-        if (id === "smart" && P.locked()) { proWhy("Smart scheduling, which learns how quickly you forget each card and spaces its reviews to match, is part of Studyboard Pro."); return true; }
-        const nd = clone(state.decks[DK]); nd.sched = id === "smart" ? "smart" : "classic"; nd.updated = Date.now(); saveDeck(nd, null);
-        toast(id === "smart" ? "Smart scheduling is on for this deck" : "Classic scheduling"); openStats(DK); return true;
-      }
-      case "pro-cf-open": if (dlg.open) dlg.close(); filesSheet(id); return true;
+      // Review Timing is one setting for every deck (Settings, Study Plan)
+      case "pro-dk-timing": { if (dlg.open) dlg.close(); try { localStorage.setItem("studyboard:setCat", "study"); } catch (e) {} if (typeof menuSheet === "function") menuSheet(); try { if (window.SBUI && SBUI.reveal) SBUI.reveal('[data-us-key="fc-timing"]'); } catch (e) {} return true; }
+      case "pro-dk-weak": { const w = typeof weakSpots === "function" ? weakSpots([id]).cards.slice(0, 5) : []; if (w.length) startStudy([id], w.map(x => x.c.id)); return true; }
+      // From Slides or a Photo (beside Add Card): picture cards, Pro; the free plan sees what it does
+      case "pro-cf-open": if (dlg.open) dlg.close(); if (P.locked()) { proWhy("Picture cards are part of Studyboard Pro: cards made from your slides, diagrams and photos, with the labels covered."); return true; } filesSheet(id); return true;
       case "pro-cf-scan": scanPicked(); return true;
       case "pro-ic-drafts": { const d = state.decks[id]; if (!d) return true; const q = draftQueue(d); if (dlg.open) dlg.close(); openEditor(id, q); return true; }
       case "pro-oc-keep": if (OC) keepCurrent(); return true;
@@ -1611,12 +2108,38 @@ var SBPRO = null;
     return false;
   });
   dlg.addEventListener("close", () => { if (dlg.open) return; OC = null; CF = null; DK = null; DP = null; });
-  P.addFeature({id: "cards", name: "Smart Flashcards", where: "In each deck: Smart scheduling that learns how quickly you forget each card, stats, and picture cards from your files", icon: '<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>'});
-  Object.assign(P, {FSRS, cardRated, cardPreview, cardFace: face, deckBtns, openStats, openImageCards: filesSheet, openImageEditor: openEditor, scanImage, scanPdf, cardsFor, studyCard, openDiagramPractice: practiceOpen, imageSets: setsOf, storeImage, imageBlob: blobOf});
+  P.addFeature({id: "cards", name: "Smart Review", where: "On every deck: reviews spaced to how quickly you forget each card and timed for your exam, how much you're on track to remember, and picture cards from your slides", icon: '<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>'});
+  Object.assign(P, {FSRS, cardRated, cardPreview, cardFace: face, cardThumb, deckBtns, deckPanel, rememberOn, openStats, openImageCards: filesSheet, openImageEditor: openEditor, scanImage, scanPdf, cardsFor, studyCard, openDiagramPractice: practiceOpen, imageSets: setsOf, storeImage, imageBlob: blobOf});
 
   const css = document.createElement("style");
   css.textContent = `
 .dk-ahead{height:96px}
+.dk-prog{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px 22px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:12px 0}
+.dk-pm,.dk-ws{display:grid;gap:10px;align-content:start;min-width:0}
+.dk-prog h4{margin:0;font:700 .78rem var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.dk-fc{margin:0;font-size:1rem;line-height:1.4}
+.dk-pk{margin:0;font-size:.95rem}.dk-pk b{font:800 1.35rem var(--display)}
+.dk-go{display:flex;flex-wrap:wrap;gap:8px}
+.dk-go .btn{display:inline-flex;align-items:center;gap:6px}
+.dk-wk{display:grid;gap:6px}
+.dk-prog .dk-ahead{height:84px;margin-top:14px}
+.dk-prog .fh-stack{position:relative}
+.dk-prog .fh-stack em{position:absolute;left:0;right:0;top:-1.2em;font:600 .7rem var(--display);font-style:normal;text-align:center;color:var(--muted)}
+.dk-wl{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.dk-wc{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 0;color:inherit;font:inherit;cursor:pointer}
+.dk-wc span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dk-wc .mini{flex:none;color:var(--muted)}
+.dk-ws>.btn{justify-self:start}
+.dk-ws>p{margin:0}
+.dk-more{justify-self:start}
+.dk-peek .pro-peek-in{padding:2px 0}
+.dk-peek.sb-locked{min-height:0}
+.dk-timing{margin:4px 0 0}
+.fc-pic-add{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 0}
+.fc-cell.fc-pic{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center}
+.fc-cell.fc-pic .fc-thumb{grid-row:span 2}
+.fc-thumb{width:56px;height:42px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:var(--soft);display:block}
+@media (max-width:700px){.dk-prog{grid-template-columns:1fr;padding:12px 14px}}
 .dk-heat{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
 .dk-heat span{aspect-ratio:1;border-radius:3px;background:color-mix(in srgb,var(--leaf) var(--a),var(--soft))}
 .ci-face{display:grid;gap:8px;justify-items:center;width:100%}
@@ -1747,14 +2270,18 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const P = SBPRO;
   const proWhy = why => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); };
   const S = () => state.settings || {};
-  const KINDS = [["week", "Week Agenda", "Classes, tasks, space for notes"], ["term", "Term Calendar", "Every deadline and exam"], ["grades", "Grade Report", "Each course, with what you need"], ["prep", "Exam Prep Plan", "Day by day, with topics"], ["sheet", "Formula and Diagram Sheet", "An exam's formulas, terms and diagrams"]];
-  // the Formula and Diagram Sheet is on hold: its layout shows only while its module is switched on
+  const KINDS = [["week", "Week Agenda", "Classes, tasks, space for notes"], ["term", "Term Calendar", "Every deadline and exam"], ["grades", "Progress Report", "Each course, with what you need"], ["prep", "Exam Prep Plan", "Day by day, with topics"], ["sheet", "Last Look", "What could cost you marks on an exam"]];
+  // Last Look (99-exam-sheet.js): its layout shows only while its module is there
   const kinds = () => KINDS.filter(k => k[0] !== "sheet" || window.SBEXAMSHEET);
   let PR = null;
   const monday = d => { const x = parse(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); };
   const dot = (cid, on) => on && cid ? `<i class="pp-dot" style="background:${esc(colorOf(cid))}"></i>` : "";
   const examsWithPrep = () => tasksArr().filter(t => MILESTONE(t.type) && t.status !== "done" && t.due && t.due >= todayISO() && allTasks().some(x => x.prepFor === t.id)).sort((a, b) => a.due.localeCompare(b.due));
   const who = () => { try { return (sbUser && sbUser.user_metadata && sbUser.user_metadata.name) || ""; } catch (e) { return ""; } };
+  // a finished item prints ticked, so the page matches the planner
+  const box = done => done ? `<span class="pp-cb on" aria-label="Done">✓</span>` : `<span class="pp-cb"></span>`;
+  // a course's short name for the exam picker ("Final Exam · BIOL 1200 · Dec 16")
+  const cname = t => { const c = courseOf(t.courseId); return c ? courseLabel(c) : ""; };
   const foot = () => `<div class="pp-foot"><span>Printed from Studyboard, ${esc(new Date().toLocaleDateString(undefined, {month: "long", day: "numeric", year: "numeric"}))}</span><span>studyboardapp.com</span></div>`;
 
   /* The four pages */
@@ -1768,7 +2295,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       const lines = Math.max(1, 5 - cls.length - ts.length);
       return `<div class="pp-day"><div class="pp-dh"><b>${esc(parse(d).toLocaleDateString(undefined, {weekday: "long"}))}</b><span>${esc(fmtShort(d))}</span></div>
         ${cls.map(x => `<div class="pp-cl">${dot(x.c ? x.c.id : x.course ? x.course.id : "", o.color)}<b>${x.start ? esc(fmtTime(x.start)) : "All day"}</b><span>${esc(x.title)}${x.label && x.type === "meet" ? " · " + esc(x.label) : ""}${x.where ? " · " + esc(x.where) : ""}</span></div>`).join("")}
-        ${ts.map(t => { const c = courseOf(t.courseId); return `<div class="pp-tk"><span class="pp-cb"></span>${dot(t.courseId, o.color)}<span>${MILESTONE(t.type) ? "<b>" : ""}${esc(t.title)}${MILESTONE(t.type) ? "</b>" : ""}${c ? ` <em>${esc(courseLabel(c))}</em>` : ""}${t.time ? ` <em>${esc(fmtTime(t.time))}</em>` : ""}</span></div>`; }).join("")}
+        ${ts.map(t => { const c = courseOf(t.courseId); return `<div class="pp-tk${t.status === "done" ? " is-done" : ""}">${box(t.status === "done")}${dot(t.courseId, o.color)}<span>${MILESTONE(t.type) ? "<b>" : ""}${esc(t.title)}${MILESTONE(t.type) ? "</b>" : ""}${c ? ` <em>${esc(courseLabel(c))}</em>` : ""}${t.time ? ` <em>${esc(fmtTime(t.time))}</em>` : ""}</span></div>`; }).join("")}
         ${o.lines ? Array.from({length: lines}, () => `<div class="pp-ln"></div>`).join("") : ""}</div>`;
     };
     const days = Array.from({length: 7}, (_, i) => day(addDays(from, i))).join("");
@@ -1800,8 +2327,20 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         ${now && now.line ? `<p>${esc(now.line)}</p>` : ""}
         <table><thead><tr><th>Item</th><th>Due</th><th>Weight</th><th>Mark</th></tr></thead><tbody>${gr.ts.slice().sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))).map(t => { let pct = null; try { pct = t.mark ? m.markPct(t) : null; } catch (e) { pct = null; } return `<tr><td>${esc(t.title)}</td><td>${t.due ? esc(fmtShort(t.due)) : ""}</td><td>${t.weight != null ? esc(String(t.weight)) + "%" : ""}</td><td>${pct != null ? esc(m.fmtP(pct)) : ""}</td></tr>`; }).join("")}</tbody></table></section>`);
     });
-    return `<div class="pp-page"><div class="pp-head"><div><h1>Grade Report</h1><p>${esc([P.termName(P.termRange().from), who()].filter(Boolean).join(" · "))}</p></div></div>
-      ${rows.join("") || `<p>No grades yet. Add marks in a course's Grades tab.</p>`}${foot()}</div>`;
+    return `<div class="pp-page"><div class="pp-head"><div><h1>Progress Report</h1><p>${esc([P.termName(P.termRange().from), who()].filter(Boolean).join(" · "))}</p></div></div>
+      ${rows.length ? summaryRow() : ""}${rows.join("") || `<p>No grades yet. Add marks in a course's Grades tab.</p>`}${foot()}</div>`;
+  }
+  // the term at a glance, above the courses: the average and GPA the Grades tab works out (nothing when it can't)
+  function summaryRow(){
+    let S = null; try { S = window.SBGRADES && SBGRADES.summary ? SBGRADES.summary() : null; } catch (e) { S = null; }
+    if (!S) return "";
+    const cell = (k, v, sub) => `<div><span>${esc(k)}</span><b>${esc(v)}</b>${sub ? `<em>${esc(sub)}</em>` : ""}</div>`;
+    const cells = [
+      S.avg != null ? cell("Term average", S.fmtP(S.avg), `${S.marked} course${S.marked === 1 ? "" : "s"} with marks`) : "",
+      S.max && S.n && S.gpaNow != null ? cell("Term GPA", S.fmtG(S.gpaNow), `out of ${S.max === 4.3 ? "4.3" : "4.0"}, from grades now`) : "",
+      S.max && S.n && S.gpaProj != null && S.fmtG(S.gpaProj) !== S.fmtG(S.gpaNow) ? cell("Projected GPA", S.fmtG(S.gpaProj), "if the rest goes as your marks so far") : "",
+      S.pastGpa != null && S.max ? cell("Past terms", S.fmtG(S.pastGpa), "GPA") : ""].filter(Boolean);
+    return cells.length ? `<div class="pp-gsum">${cells.join("")}</div>` : "";
   }
   function prepHtml(o){
     const ex = state.tasks[PR.exam]; if (!ex) return `<div class="pp-page"><p>Choose an exam with a prep plan.</p></div>`;
@@ -1809,33 +2348,53 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const days = [...new Set(ss.map(t => t.due).filter(Boolean))];
     const topics = ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics : [];
     const conf = {weak: "Shaky", ok: "OK", strong: "Strong"};
+    // every session is titled "<Exam>: <what>"; the page is already about the exam, so each line says only the what
+    const short = t => { const s = String(t || ""), i = s.indexOf(": "); return i > 0 && s.slice(0, i).includes(ex.title) && s.slice(i + 2).trim() ? s.slice(i + 2).trim() : s; };
     return `<div class="pp-page"><div class="pp-head"><div><h1>${esc(ex.title)}</h1><p>${esc(parse(ex.due).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"}))}${ex.time ? " · " + esc(fmtTime(ex.time)) : ""}${courseOf(ex.courseId) ? " · " + esc(courseLabel(courseOf(ex.courseId))) : ""}</p></div>
-      ${topics.length ? `<div class="pp-box"><b>Topics</b>${topics.map(t => `<div><span class="pp-cb"></span> ${esc(t.name)} <em>${esc(conf[t.conf] || "")}</em></div>`).join("")}</div>` : ""}</div>
-      <div class="pp-plan">${days.map(d => `<div class="pp-pd"><div class="pp-dh"><b>${esc(parse(d).toLocaleDateString(undefined, {weekday: "long"}))}</b><span>${esc(fmtShort(d))}</span></div>${ss.filter(t => t.due === d).map(t => `<div class="pp-tk"><span class="pp-cb"></span><span>${esc(t.title)}${Number(t.hours) > 0 ? ` <em>${esc(fmtHM(Number(t.hours)))}</em>` : ""}</span></div>`).join("")}</div>`).join("") || `<p>No sessions yet.</p>`}</div>${foot()}</div>`;
+      ${topics.length ? `<div class="pp-box"><b>Topics</b>${topics.map(t => `<div class="pp-tk${t.done ? " is-done" : ""}">${box(!!t.done)}<span>${esc(t.name)} <em>${esc(conf[t.conf] || "")}</em></span></div>`).join("")}</div>` : ""}</div>
+      <div class="pp-plan">${days.map(d => `<div class="pp-pd"><div class="pp-dh"><b>${esc(parse(d).toLocaleDateString(undefined, {weekday: "long"}))}</b><span>${esc(fmtShort(d))}</span></div>${ss.filter(t => t.due === d).map(t => `<div class="pp-tk${t.status === "done" ? " is-done" : ""}">${box(t.status === "done")}<span>${esc(short(t.title))}${Number(t.hours) > 0 ? ` <em>${esc(fmtHM(Number(t.hours)))}</em>` : ""}</span></div>`).join("")}</div>`).join("") || `<p>No sessions yet.</p>`}</div>${foot()}</div>`;
   }
   const build = () => { const o = PR.opts; return PR.kind === "week" ? weekHtml(o) : PR.kind === "term" ? termHtml(o) : PR.kind === "grades" ? gradesHtml(o) : PR.kind === "sheet" ? (window.SBEXAMSHEET ? SBEXAMSHEET.html(PR.exam, o) : "") : prepHtml(o); };
 
   /* The sheet */
+  /* The free plan (after the free weeks) has one print a term (PLAN.runsLeft("print"), per "term" in 10-plan.js):
+     the sheet opens and previews while one is left, and a use is counted only when Print is pressed */
+  const PRINT_WHY = "Print and Save as PDF: a week agenda, the term calendar, a progress report or an exam prep plan, on paper or as a PDF.";
+  const printLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("print") : 0; } catch (e) { return 0; } };
+  const printShut = () => P.locked() && !(printLeft() > 0);
+  const printGone = () => { if (typeof PLAN !== "undefined" && PLAN && PLAN.runsGone) PLAN.runsGone("print", PRINT_WHY); else proWhy("Print and Save as PDF are part of Studyboard Pro."); };
   function openPrint(kind, exam){
-    if (P.locked()) { proWhy("Print and Save as PDF are part of Studyboard Pro."); return; }
+    if (printShut()) { printGone(); return; }
     const ex = examsWithPrep();
     PR = Object.assign({kind: "week", week: monday(todayISO()), paper: S().printPaper || (/^en-(US|CA)|^es-(US|MX)/.test(navigator.language || "") ? "letter" : "a4"), opts: Object.assign({classes: true, tasks: true, lines: true, color: false}, S().printOpts || {}), exam: ex[0] ? ex[0].id : ""}, PR && PR.keep ? PR : {}, kind ? {kind} : {}, exam ? {exam} : {});
     if (!kinds().some(k => k[0] === PR.kind)) PR.kind = "week";
     if (dlg.open) dlg.close();
-    openSheet(`<div class="sheet pro-sheet">${head("Print or Save as PDF")}<div class="sheet-body pr-body"></div><div class="sheet-foot"><span class="mini pr-tip">${/Mac|iPhone|iPad/.test(navigator.userAgent || "") ? "To save a PDF, choose PDF in the print dialog." : "To save a PDF, choose Save as PDF (or Microsoft Print to PDF) as the printer."}</span><span class="spacer"></span><button type="button" class="btn primary" data-act="pro-pr-go">Print</button></div></div>`);
+    const free = P.locked() ? `<span class="mini pr-free" role="note"><b>${esc(PLAN.freeLabel("print", {as: "line", n: printLeft()}))}</b> Printing or saving a PDF uses one. Unlimited with Pro.</span>` : "";
+    openSheet(`<div class="sheet pro-sheet pr-sheet">${head("Print or Save as PDF")}<div class="sheet-body pr-body"></div><div class="sheet-foot">${free}<span class="spacer"></span><button type="button" class="btn" data-act="pro-pr-save">Save as PDF</button><button type="button" class="btn primary" data-act="pro-pr-go">Print</button></div></div>`);
     drawPrint();
   }
+  // the preview shows the whole page as large as the sheet allows
+  function fitPrev(){
+    const prev = dlg.querySelector(".pr-prev"), sc = prev && prev.querySelector(".pr-scale"); if (!sc) return;
+    const w = prev.clientWidth - 24; if (w <= 0) return;
+    const pw = PR && PR.paper === "a4" ? 794 : 816, ph = PR && PR.paper === "a4" ? 1123 : 1056;
+    // beside the choices on a wide screen, one whole page fits in the window's height too
+    const h = innerWidth > 820 ? Math.max(360, innerHeight - 260) : Infinity;
+    sc.style.zoom = String(Math.max(.3, Math.min(1, w / pw, h / ph)));
+  }
+  window.addEventListener("resize", () => { if (PR && dlg.open && dlg.querySelector(".pr-body")) fitPrev(); });
   function drawPrint(){
     const b = dlg.querySelector(".pr-body"); if (!b || !PR) return;
     const ex = examsWithPrep(), mon = monday(todayISO());
     const chk = (k, l) => `<label class="mi-check"><input type="checkbox" data-pr-opt="${k}"${PR.opts[k] ? " checked" : ""}> ${l}</label>`;
-    b.innerHTML = `<div class="pr-kinds" role="radiogroup" aria-label="What to print">${kinds().map(([k, n, s]) => `<button type="button" role="radio" aria-checked="${PR.kind === k}" class="pr-kind${PR.kind === k ? " on" : ""}" data-act="pro-pr-kind" data-id="${k}"><b>${n}</b><span>${s}</span></button>`).join("")}</div>
+    b.innerHTML = `<div class="pr-ctl"><div class="pr-kinds" role="radiogroup" aria-label="What to print">${kinds().map(([k, n, s]) => `<button type="button" role="radio" aria-checked="${PR.kind === k}" class="pr-kind${PR.kind === k ? " on" : ""}" data-act="pro-pr-kind" data-id="${k}"><b>${n}</b><span>${s}</span></button>`).join("")}</div>
       ${PR.kind === "week" ? `<label class="f">Week<select data-pr-week>${[0, 1, 2, 3].map(i => { const w = addDays(mon, i * 7); return `<option value="${w}"${PR.week === w ? " selected" : ""}>${esc(fmtShort(w))} to ${esc(fmtShort(addDays(w, 6)))}${i === 0 ? " (this week)" : ""}</option>`; }).join("")}</select></label>` : ""}
-      ${PR.kind === "prep" ? (ex.length ? `<label class="f">Exam<select data-pr-exam>${ex.map(t => `<option value="${esc(t.id)}"${PR.exam === t.id ? " selected" : ""}>${esc(t.title)} · ${esc(fmtShort(t.due))}</option>`).join("")}</select></label>` : `<p class="mini" style="margin:0">No upcoming exam has a prep plan yet. Open an exam and choose Plan My Prep to make one.</p>`) : ""}
+      ${PR.kind === "prep" ? (ex.length ? `<label class="f">Exam<select data-pr-exam>${ex.map(t => `<option value="${esc(t.id)}"${PR.exam === t.id ? " selected" : ""}>${esc([t.title, cname(t), fmtShort(t.due)].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>` : `<p class="mini" style="margin:0">No upcoming exam has a prep plan yet. Open an exam and choose Plan My Prep to make one.</p>`) : ""}
       ${PR.kind === "sheet" && window.SBEXAMSHEET ? SBEXAMSHEET.printControls(PR) : ""}
       <div class="pr-row"><span class="pr-lbl">Paper</span><div class="segb" role="group" aria-label="Paper size"><button type="button" data-act="pro-pr-paper" data-id="letter" aria-pressed="${PR.paper === "letter"}">Letter</button><button type="button" data-act="pro-pr-paper" data-id="a4" aria-pressed="${PR.paper === "a4"}">A4</button></div></div>
-      <div class="pr-opts">${PR.kind === "week" ? chk("classes", "Classes and events") + chk("tasks", "Tasks with checkboxes") + chk("lines", "Lines for notes") : ""}${PR.kind === "sheet" ? "" : chk("color", "Course colors (uses more ink)")}</div>
+      <div class="pr-opts">${PR.kind === "week" ? chk("classes", "Classes and events") + chk("tasks", "Tasks with checkboxes") + chk("lines", "Lines for notes") : ""}${PR.kind === "sheet" ? "" : chk("color", "Course colors (uses more ink)")}</div></div>
       <div class="pr-prev" aria-label="Preview"><div class="pr-scale ${PR.paper}">${build()}</div></div>`;
+    fitPrev();
     b.querySelectorAll("[data-pr-opt]").forEach(x => x.addEventListener("change", () => { PR.opts[x.dataset.prOpt] = x.checked; state.settings = Object.assign({}, state.settings, {printOpts: PR.opts}); saveSettings(); drawPrint(); }));
     const w = b.querySelector("[data-pr-week]"); if (w) w.addEventListener("change", () => { PR.week = w.value; drawPrint(); });
     const e = b.querySelector("[data-pr-exam]"); if (e) e.addEventListener("change", () => { PR.exam = e.value; drawPrint(); });
@@ -1866,24 +2425,36 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (o.mode === "save") toast("In the print window, choose Save as PDF as the printer.");
     setTimeout(() => { try { window.print(); } catch (err) { toast("Printing isn't available here."); } setTimeout(done, 1500); }, 60);
   }
-  function doPrint(){
+  const fileName = () => { const k = (KINDS.find(x => x[0] === PR.kind) || [])[1] || "Studyboard", ex = state.tasks[PR.exam]; return (PR.kind === "prep" || PR.kind === "sheet") && ex ? `${ex.title} ${k}` : PR.kind === "week" ? `${k} ${PR.week}` : k; };
+  async function doPrint(mode){
     if (!PR) return;
+    if (P.locked()) { if (!(printLeft() > 0)) { printGone(); return; } if (!(typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("print")) || !PR) return; }
     const keep = Object.assign({}, PR, {keep: true});
-    printRaw(build(), PR.paper, PR.opts.color);
+    printRaw(build(), PR.paper, PR.opts.color, {mode: mode === "save" ? "save" : "print", name: fileName()});
     PR = keep;
+  }
+  // The Print button where each printout lives (Schedule, Due Dates, Grades, a Prep Plan). Free users see it too, with what's left.
+  const PRINT_ICON = '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>';
+  const TIPS = {week: "Print this week's agenda, or save it as a PDF", term: "Print the term calendar, or save it as a PDF", grades: "Print a progress report, or save it as a PDF", prep: "Print this prep plan, or save it as a PDF", sheet: "Print this Last Look, or save it as a PDF"};
+  function printBtn(kind, exam){
+    if (inPreview()) return "";
+    const left = P.locked() ? printLeft() : Infinity;
+    const tag = !P.locked() ? "" : left > 0 ? `<span class="mini free-tag pr-free-tag">${esc(PLAN.freeLabel("print", {n: left}))}</span>` : PRO_BADGE;
+    return `<button type="button" class="btn small pro-tab-btn pr-btn" data-act="pro-pr-open" data-id="${esc(kind)}"${exam ? ` data-exam="${esc(exam)}"` : ""} title="${esc(TIPS[kind] || "Print, or save as a PDF")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PRINT_ICON}</svg><span>Print</span>${tag ? " " + tag : ""}</button>`;
   }
   hook("act", (act, el, id) => {
     switch (act) {
-      case "pro-pr-open": openPrint(id || ""); return true;
+      case "pro-pr-open": openPrint(id || "", (el && el.dataset && el.dataset.exam) || ""); return true;
       case "pro-pr-kind": if (PR) { PR.kind = kinds().some(k => k[0] === id) ? id : "week"; drawPrint(); } return true;
       case "pro-pr-paper": if (PR) { PR.paper = id === "a4" ? "a4" : "letter"; state.settings = Object.assign({}, state.settings, {printPaper: PR.paper}); saveSettings(); drawPrint(); } return true;
-      case "pro-pr-go": doPrint(); return true;
+      case "pro-pr-go": doPrint("print"); return true;
+      case "pro-pr-save": doPrint("save"); return true;
     }
     return false;
   });
-  hook("menu", () => inPreview() ? "" : `<button data-act="pro-pr-open" data-group="study"><span>Print or Save as PDF${P.locked() || tagPro() ? " " + PRO_BADGE : ""}<span class="sub">A week agenda, the term calendar, a grade report or an exam prep plan</span></span></button>`);
-  P.addFeature({id: "print", name: "Print and PDF", where: "In Schedule, Due Dates, Grades and Settings: a week agenda, term calendar, grade report or exam prep plan", act: "pro-pr-open", icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'});
-  Object.assign(P, {openPrint, printRaw, printHtml: () => PR ? build() : "", redrawPrint: () => { if (PR && dlg.open && dlg.querySelector(".pr-body")) drawPrint(); }});
+  hook("menu", () => inPreview() ? "" : `<button data-act="pro-pr-open" data-group="data"><span>Print or Save as PDF${P.locked() && printLeft() > 0 ? ` <span class="mini pr-free-tag free-tag">${esc(PLAN.freeLabel("print", {n: printLeft()}))}</span>` : P.locked() || tagPro() ? " " + PRO_BADGE : ""}<span class="sub">A week agenda, the term calendar, a progress report or an exam prep plan</span></span></button>`);
+  P.addFeature({id: "print", name: "Print", free: "1 print a term", pro: "Unlimited", where: "In Schedule, Due Dates, Grades and each Prep Plan: a week agenda, term calendar, progress report or exam prep plan, on paper or as a PDF", act: "pro-pr-open", icon: PRINT_ICON});
+  Object.assign(P, {openPrint, printRaw, printBtn, printHtml: () => PR ? build() : "", redrawPrint: () => { if (PR && dlg.open && dlg.querySelector(".pr-body")) drawPrint(); }});
 
   const css = document.createElement("style");
   css.textContent = `
@@ -1895,14 +2466,33 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pr-row .segb{flex:1}
 .pr-lbl{font-weight:700;font-size:.92rem}
 .pr-opts{display:grid;gap:2px}
-.pr-tip{max-width:60%}
-/* the whole page shows in the preview, scaled down (the sheet scrolls if it needs to); a printout of several pages scrolls inside it */
+.sheet-foot:has(.pr-free){flex-wrap:wrap;row-gap:6px}
+.pr-free{flex:1 1 100%}
+.pr-ctl{display:grid;gap:12px;align-content:start}
+.pr-free-tag{margin-inline-start:2px}
+/* the whole page shows in the preview, as wide as the sheet allows (fitPrev); a printout of several pages scrolls inside it.
+   On a wide screen the choices sit beside a big preview. */
 .pr-prev{flex:none;height:auto;min-height:min(500px,80vh);max-height:max(500px,72vh);overflow:auto;padding:12px 0;border:1px solid var(--line);border-radius:10px;background:#E9EDF3;position:relative}
+@media (min-width:821px){
+  dialog:has(.sheet.pr-sheet){width:min(900px,calc(100% - 32px))}
+  .sheet.pr-sheet{width:100%}
+  .pr-sheet .pr-body{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}
+  .pr-sheet .pr-kinds{grid-template-columns:1fr}
+  .pr-sheet .pr-kind{min-height:0}
+  .pr-sheet .pr-prev{min-height:0;max-height:calc(min(92vh,100vh - var(--tb,0px) - 24px) - 150px)}
+}
 .gx-rep-sheet .pr-prev{height:auto;min-height:0;max-height:62vh;overflow:auto;padding:12px 0}
 .gx-rep-sheet .pr-scale{position:static;transform:none;zoom:.6;margin:0 auto}
 @media (max-width:600px){.gx-rep-sheet .pr-scale{zoom:.4}}
 .pr-scale{position:static;width:816px;zoom:.45;margin:0 auto;background:#fff;box-shadow:0 4px 14px rgba(14,42,86,.15)}
 @media (max-width:600px){.pr-scale{zoom:.38}.pr-prev{min-height:min(425px,80vh);max-height:max(425px,72vh)}}
+.pp-cb.on{display:inline-grid;place-items:center;font:700 9px/1 system-ui,sans-serif;color:#fff;background:#0F1F3D}
+.pp-tk.is-done>span:last-child{color:#4A576E;text-decoration:line-through}
+.pp-gsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.pp-gsum>div{border:1.5px solid #0F1F3D;border-radius:8px;padding:8px 12px;display:grid;gap:1px;background:#fff}
+.pp-gsum span{font-size:11px;color:#4A576E;text-transform:uppercase;letter-spacing:.04em}
+.pp-gsum b{font:700 20px Lexend,system-ui,sans-serif}
+.pp-gsum em{font-size:11px}
 .pr-scale.a4{width:794px}
 .pr-scale .pp-page{min-height:1000px}
 #sbPrint{display:none}
@@ -2179,8 +2769,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const CAM = ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>');
   const LINK = ico('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>');
   const IO = {upload: (l, o) => uploadFiles(l, o), bytes: id => assetBytes(id)};
-  const locked = () => P.locked();
-  const upsell = why => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); };
   const isImg = f => f && f.kind === "file" && f.revs.length && /^image\//.test(curRev(f).type || "") ;
   const photoFiles = n => (Array.isArray(n.photos) ? n.photos : []).map(id => state.files[id]).filter(isImg);
   const liveText = id => { const t = $("#noteText"); return t && noteEditing === id ? t.value : null; };
@@ -2212,8 +2800,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   hook("render", () => { if (document.querySelector("img[data-np-asset]")) fill(); });
 
   /* Adding, removing and viewing */
-  // Photos in notes are free on every plan: the free plan's 20 MB of cloud files is the limit (sbAssets.upload in 10-plan.js),
-  // and linking other files from a note stays Pro (linkSheet)
+  // Photos in notes and links to files are free on every plan: the free plan's 20 MB of cloud files is the only limit
+  // (sbAssets.upload in 10-plan.js). Typing [[ links a file too, so the Link a File button is the same thing with a picker.
   async function addPhotos(id, list){
     const n = state.notes[id]; if (!n) return;
     const room = MAX - photoFiles(n).length;
@@ -2252,7 +2840,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 
   /* Link a File */
   function linkSheet(id){
-    if (locked()) { upsell("Linking files in notes is part of Studyboard Pro."); return; }
     const t = $("#noteText"); const caret = t ? [t.selectionStart, t.selectionEnd] : null;
     const files = Object.values(state.files || {}).filter(f => f && f.name).sort((a, b) => (b.created || 0) - (a.created || 0));
     if (!files.length) { toast("You don't have any files yet. Add them in Courses > Files."); return; }
@@ -2284,8 +2871,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return thumbs(n, true) + (baseExtra ? baseExtra(n) : "");
   };
   P.noteBar = n => {
-    const badge = locked() || tagPro() ? ` ${PRO_BADGE}` : "";
-    return `<div class="np-bar"><button type="button" class="btn small" data-act="np-add" data-id="${esc(n.id)}">${CAM}Add Photo</button><button type="button" class="btn small" data-act="np-link" data-id="${esc(n.id)}">${LINK}Link a File${badge}</button></div>`;
+    return `<div class="np-bar"><button type="button" class="btn small" data-act="np-add" data-id="${esc(n.id)}">${CAM}Add Photo</button><button type="button" class="btn small" data-act="np-link" data-id="${esc(n.id)}">${LINK}Link a File</button></div>`;
   };
   P.notePhotos = n => thumbs(n, false);
   document.addEventListener("paste", e => {
@@ -2305,7 +2891,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     else return false;
     return true;
   });
-  P.addFeature({id: "notephotos", name: "Files in Notes", where: "In Notes: link any file in the app from a note (photos in notes are free)", icon: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'});
   window.__sbNotePhotos = {URLS, IO, addPhotos, linkSheet, photoFiles, normFile};
 
   const css = document.createElement("style");
@@ -2352,12 +2937,20 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const setPrefs = patch => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(prefs(), patch))); } catch (e) {} };
   const TTS = () => typeof window.speechSynthesis !== "undefined" && typeof window.SpeechSynthesisUtterance === "function" ? window.speechSynthesis : null;
   /*LISTEN-START*/
-  function pickCards(cards, set, today){
-    const ok = (cards || []).filter(c => c && !c.img && !c.draft && String(c.front || "").trim() && String(c.back || "").trim());
-    const due = c => (c.seen > 0 && (!c.due || c.due <= today)) || !c.seen;
-    const tricky = c => (c.wrong || 0) > 0 && (c.right || 0) / Math.max(1, c.seen || 0) < 0.7;
-    const list = set === "all" ? ok : set === "tricky" ? ok.filter(tricky) : ok.filter(due);
-    return set === "tricky" ? list.slice().sort((a, b) => ((b.wrong || 0) - (b.right || 0)) - ((a.wrong || 0) - (a.right || 0))) : list;
+  // set: "due" (due and new, as Start Review reads them), "weak" (Weak Spots: the cards you keep missing, most-missed first) or "all".
+  // Picture cards can't be read aloud: left out (withImg: kept, to count how many were skipped)
+  function pickCards(cards, set, today, withImg){
+    if (set === "tricky") set = "weak";
+    const ok = (cards || []).filter(c => c && !c.draft && (withImg && c.img || !c.img && String(c.front || "").trim() && String(c.back || "").trim()));
+    const dueOf = c => typeof cardDue === "function" ? cardDue(c) : c.seen > 0 && (!c.due || c.due <= today);
+    const due = c => !c.seen || dueOf(c);
+    // the same rule as the Review tab's Weak Spots (01-ai-study.js weakSpots)
+    const weak = c => c.seen > 0 && (c.wrong || 0) > 0 && ((c.wrong || 0) >= (c.right || 0) || (c.box || 0) <= 1);
+    const score = c => (c.wrong || 0) * 2 - (c.right || 0) + ((c.box || 0) <= 1 ? 1 : 0);
+    if (set === "all") return ok;
+    if (set === "weak") return ok.filter(weak).sort((a, b) => score(b) - score(a));
+    // due cards first, then new ones
+    return ok.filter(due).sort((a, b) => (a.seen > 0 ? 0 : 1) - (b.seen > 0 ? 0 : 1));
   }
   function speakable(s){
     return String(s || "").replace(/<[^>]*>/g, " ").replace(/\{\{c\d+::([^}]*)\}\}/g, "$1").replace(/_{3,}/g, " blank ").replace(/[*#`~|>]+/g, " ")
@@ -2387,9 +2980,19 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function bestVoice(list, want){ const r = rankVoices(list, want).find(x => x.mine && x.tier !== "robotic"); return r ? r.v : null; }
   /*LISTEN-END*/
 
+  /* One Listen session (L): a list of cards (mode "cards"), or a passage of text read in parts (mode "text", a class recap).
+     src: where the cards come from ({deckIds} or {cards}), kept so a change of set (Due, Weak Spots, All) re-reads them.
+     unsure: the cards marked "I Wasn't Sure"; heard: the cards read to their answer (or marked), for the readiness record. */
   let L = null;
-  const deckOf = () => L && state.decks[L.deckId];
-  const cardAt = i => { const d = deckOf(); return d ? d.cards.find(c => c.id === L.ids[i]) : null; };
+  // Fewer cards than this of one exam topic heard in a session doesn't count toward its readiness (too little to say)
+  const LISTEN_MIN = 3;
+  const cardAt = i => {
+    if (!L) return null;
+    if (L.mode === "text") { const t = L.parts[L.ids[i]]; return t == null ? null : {id: "p" + i, front: t, back: ""}; }
+    const it = L.items[L.ids[i]]; if (!it) return null;
+    const d = it.deckId && state.decks[it.deckId];
+    return (d && d.cards.find(c => c.id === it.id)) || it.c;
+  };
   function voices(){ const t = TTS(); return t ? t.getVoices() : []; }
   function voiceFor(){
     const v = voices(), want = prefs().voice;
@@ -2422,21 +3025,34 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     toast(why === "not-allowed" ? "Your browser blocked reading aloud. Tap Play again." : none ? "This device has no voice installed for reading aloud. Add one in your system's speech or accessibility settings." : "Couldn't read that card aloud. Try another voice.");
   }
   const wait = (ms, run) => new Promise(res => { L.timer = setTimeout(() => res(L && L.run === run), ms); });
+  function finish(){
+    L.playing = false; L.i = Math.max(0, L.ids.length - 1); L.side = "b"; L.end = true;
+    if (L.mode === "cards" && !L.preview) recordListen();
+    draw();
+    if (L.preview) toast(L.mode === "text" ? "That's the free preview. Listen to the whole recap with Studyboard Pro." : "That's the free preview. Listen to every card with Studyboard Pro.");
+  }
   async function loop(){
     if (!L) return;
     const run = ++L.run;
     while (L && L.run === run && L.playing) {
       const c = cardAt(L.i);
       if (!c) {
-        if (prefs().loop && L.ids.length && !L.preview) { L.i = 0; L.side = "a"; draw(); continue; }
-        L.playing = false; L.i = Math.max(0, L.ids.length - 1); L.side = "b"; L.end = true; draw(); toast(L.preview ? "That's the free preview. Listen to every card with Studyboard Pro." : "That's every card in the list."); break;
+        if (prefs().loop && L.ids.length && !L.preview && L.mode === "cards") { L.i = 0; L.side = "a"; draw(); continue; }
+        finish(); break;
+      }
+      // a passage: each part in turn, with a short breath between
+      if (L.mode === "text") {
+        meta(c); draw();
+        await say(speakable(c.front), run); if (!L || L.run !== run || !L.playing) break;
+        if (!(await wait(600, run)) || !L.playing) break;
+        L.i++; continue;
       }
       const first = prefs().order === "back" ? c.back : c.front, second = prefs().order === "back" ? c.front : c.back;
       if (L.side === "a") {
         meta(c); draw();
         await say(speakable(first), run); if (!L || L.run !== run || !L.playing) break;
         if (!(await wait(Math.max(1, Number(prefs().gap) || 4) * 1000, run)) || !L.playing) break;
-        L.side = "b"; draw();
+        L.side = "b"; L.heard.add(L.ids[L.i]); draw();
       }
       await say(speakable(second), run); if (!L || L.run !== run || !L.playing) break;
       if (!(await wait(1400, run)) || !L.playing) break;
@@ -2444,50 +3060,191 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     }
   }
   function stopSpeech(){ const t = TTS(); if (t && (t.speaking || t.pending || t.paused)) try { t.cancel(); } catch (e) {} if (L) { clearTimeout(L.timer); L.run++; L.u = null; } }
-  function play(){ if (!L || !L.ids.length) return; L.playing = true; L.end = false; if (L.i >= L.ids.length) { L.i = 0; L.side = "a"; } stopSpeech(); loop(); draw(); }
+  function play(){ if (!L || !L.ids.length) return; L.playing = true; L.end = false; if (L.i >= L.ids.length || (L.i === L.ids.length - 1 && L.side === "b")) { L.i = 0; L.side = "a"; } stopSpeech(); loop(); draw(); }
   function pause(){ if (!L) return; L.playing = false; stopSpeech(); draw(); }
-  function step(n){ if (!L || !L.ids.length) return; const was = L.playing; stopSpeech(); L.i = Math.max(0, Math.min(L.ids.length - 1, L.i + n)); L.side = "a"; if (was) { L.playing = true; loop(); } draw(); }
+  function step(n){ if (!L || !L.ids.length) return; const was = L.playing; stopSpeech(); L.i = Math.max(0, Math.min(L.ids.length - 1, L.i + n)); L.side = "a"; L.end = false; if (was) { L.playing = true; loop(); } draw(); }
+  // I Wasn't Sure: marks the card on screen (again: unmarks it). Playing carries on.
+  function unsure(){
+    if (!L || L.mode !== "cards" || !L.ids.length) return;
+    const id = L.ids[Math.min(L.i, L.ids.length - 1)];
+    if (L.unsure.has(id)) L.unsure.delete(id); else { L.unsure.add(id); L.heard.add(id); }
+    if (typeof sbHaptic === "function") sbHaptic("tap");
+    draw();
+  }
   function meta(c){
     try {
       if (!("mediaSession" in navigator) || typeof MediaMetadata !== "function") return;
-      const d = deckOf(); navigator.mediaSession.metadata = new MediaMetadata({title: speakable(c.front).slice(0, 80), artist: d ? d.name : "Flashcards", album: "Studyboard"});
+      navigator.mediaSession.metadata = new MediaMetadata({title: speakable(c.front).slice(0, 80), artist: L.title || "Flashcards", album: "Studyboard"});
       navigator.mediaSession.setActionHandler("play", play); navigator.mediaSession.setActionHandler("pause", pause);
-      navigator.mediaSession.setActionHandler("nexttrack", () => step(1)); navigator.mediaSession.setActionHandler("previoustrack", () => step(-1));
+      navigator.mediaSession.setActionHandler("nexttrack", () => step(1));
+      // headphones' "previous" button: on cards it marks the card I Wasn't Sure (hands-free on a walk); in a passage it goes back a part
+      navigator.mediaSession.setActionHandler("previoustrack", () => L && L.mode === "cards" ? unsure() : step(-1));
     } catch (e) {}
   }
   function release(){
+    try { if (L && L.mode === "cards" && !L.preview) recordListen(); } catch (e) {}
     stopSpeech(); L = null;
     try { if ("mediaSession" in navigator) { navigator.mediaSession.metadata = null; ["play", "pause", "nexttrack", "previoustrack"].forEach(a => navigator.mediaSession.setActionHandler(a, null)); } } catch (e) {}
   }
 
-  /* The sheet */
+  /* What a session reads */
+  // [{deckId, c}] from the request: given cards (ids or card objects), given decks, or the decks linked to an exam topic
+  function sourceOf(o){
+    const out = [], seen = new Set(), add = (deckId, c) => { if (c && c.id && !seen.has(c.id)) { seen.add(c.id); out.push({deckId, c}); } };
+    const live = id => { const d = state.decks[id]; return d && !d.archived ? d : null; };
+    if (Array.isArray(o.cards) && o.cards.length) {
+      const where = {}; Object.values(state.decks || {}).forEach(d => (d.cards || []).forEach(c => { where[c.id] = d.id; }));
+      o.cards.forEach(x => {
+        const id = typeof x === "string" ? x : x && x.id, d = live((x && x.deckId) || where[id]);
+        const c = d ? d.cards.find(k => k.id === id) : x && typeof x === "object" && x.front ? x : null;
+        if (c) add(d ? d.id : "", c);
+      });
+      return out;
+    }
+    let decks = (Array.isArray(o.deckIds) ? o.deckIds : []).map(id => ({id}));
+    if (!decks.length && o.examId) decks = topicDecks(o.examId, o.topicId);
+    decks.forEach(x => { const d = live(x.id); if (!d) return; const only = x.cardIds ? new Set(x.cardIds) : null; d.cards.forEach(c => { if (!only || only.has(c.id)) add(d.id, c); }); });
+    return out;
+  }
+  const examTopics = ex => ex && ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics : [];
+  // an exam's (or one topic's) linked decks: [{id, cardIds?}] (a link can name the cards it covers)
+  function topicDecks(examId, topicId){
+    const ex = state.tasks[examId], m = {};
+    examTopics(ex).filter(t => !topicId || t.id === topicId).forEach(t => (t.links || []).forEach(l => {
+      if (!l || l.k !== "deck" || !state.decks[l.id]) return;
+      const ids = Array.isArray(l.cardIds) && l.cardIds.length ? l.cardIds : null, had = m[l.id];
+      m[l.id] = {id: l.id, cardIds: had === undefined ? ids : had.cardIds && ids ? had.cardIds.concat(ids) : null};
+    }));
+    return Object.values(m);
+  }
+  // Which exam topic each card counts toward: {cardId: {examId, topicId}}. The request's own topic when it names one; else a card
+  // tagged with its topic when it was made; else a topic that links the card's deck (the nearest exam first).
+  function topicsFor(items, o){
+    const m = {}, today = todayISO();
+    const exams = Object.values(state.tasks || {}).filter(t => t && t.status !== "done" && t.due && t.due >= today && examTopics(t).length && (!o.examId || t.id === o.examId)).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
+    const ok = (exId, tpId) => exams.some(e => e.id === exId && examTopics(e).some(t => t.id === tpId));
+    if (o.examId && o.topicId && ok(o.examId, o.topicId)) { items.forEach(x => { m[x.c.id] = {examId: o.examId, topicId: o.topicId}; }); return m; }
+    items.forEach(x => { if (x.c.examId && x.c.topicId && ok(x.c.examId, x.c.topicId)) m[x.c.id] = {examId: x.c.examId, topicId: x.c.topicId}; });
+    const byDeck = {}; items.forEach(x => { if (!m[x.c.id] && x.deckId) (byDeck[x.deckId] = byDeck[x.deckId] || []).push(x.c.id); });
+    exams.forEach(ex => examTopics(ex).forEach(t => (t.links || []).forEach(l => {
+      if (!l || l.k !== "deck" || !byDeck[l.id]) return;
+      const only = Array.isArray(l.cardIds) && l.cardIds.length ? new Set(l.cardIds) : null;
+      byDeck[l.id].forEach(id => { if (!m[id] && (!only || only.has(id))) m[id] = {examId: ex.id, topicId: t.id}; });
+    })));
+    return m;
+  }
+  // A passage in parts a few sentences long: its own paragraphs, short lines (a heading, list items) joined, long ones split at sentences
+  function partsOf(text){
+    const lines = String(text || "").replace(/\r/g, "").split(/\n+/).map(s => s.replace(/^\s*(?:#{1,4}|[-•*]|\d+[.)])\s+/, "").trim()).filter(Boolean), out = [];
+    let cur = "";
+    const push = s => { if (s) out.push(s); };
+    lines.forEach(ln => {
+      const one = /[.!?:]$/.test(ln) ? ln : ln + ".";
+      if (one.length > 420) { push(cur); cur = ""; let acc = ""; (one.match(/[^.!?]+[.!?]+["')\]]*\s*/g) || [one]).forEach(s => { if ((acc + s).length > 360 && acc) { push(acc.trim()); acc = ""; } acc += s; }); push(acc.trim()); return; }
+      if ((cur + " " + one).length > 360 && cur) { push(cur); cur = ""; }
+      cur = cur ? cur + " " + one : one;
+      if (cur.length > 160) { push(cur); cur = ""; }
+    });
+    push(cur);
+    return out;
+  }
+  const minutesOf = text => Math.max(1, Math.round(String(text || "").split(/\s+/).filter(Boolean).length / 150));
+  function rebuild(){
+    if (L.mode === "text") { L.ids = L.parts.map((_, i) => i).slice(0, L.preview ? FREE_N : Infinity); L.i = 0; L.side = "a"; L.end = false; return; }
+    const set = setOf(), today = todayISO(), all = sourceOf(L.src), cards = all.map(x => x.c);
+    const pick = pickCards(cards, set, today), keep = new Set(pick.map(c => c.id));
+    // picture cards can't be read aloud: said, not hidden
+    L.skipped = pickCards(cards, set, today, true).filter(c => c.img).length;
+    // (kept across a change of set, so the cards marked before it still count and can be studied)
+    all.forEach(x => { if (keep.has(x.c.id)) L.items[x.c.id] = {id: x.c.id, deckId: x.deckId, c: x.c}; });
+    L.ids = pick.map(c => c.id).slice(0, L.preview ? FREE_N : LISTEN_MAX);
+    Object.assign(L.topics, topicsFor(all.filter(x => keep.has(x.c.id)), L.src));
+    L.i = 0; L.side = "a"; L.end = false;
+  }
+  const setOf = () => { const s = prefs().set; return s === "tricky" ? "weak" : s === "all" || s === "weak" ? s : "due"; };
+  const LISTEN_MAX = 60;
+  // o: a deck's id, or {cards?, deckIds?, examId?, topicId?, text?, title?}
+  function open(o){
+    if (typeof o === "string") o = {deckIds: [o]};
+    o = o || {};
+    const text = typeof o.text === "string" ? o.text.trim() : "";
+    const decks = (o.deckIds || []).map(id => state.decks[id]).filter(Boolean);
+    if (!text && !(o.cards && o.cards.length) && !decks.length && !o.examId) return;
+    if (!TTS()) { toast("This device can't read text aloud."); return; }
+    if (L) release();
+    const ex = o.examId && state.tasks[o.examId], tp = ex && o.topicId ? examTopics(ex).find(t => t.id === o.topicId) : null;
+    const title = o.title || (tp ? tp.name : decks.length === 1 ? decks[0].name : decks.length > 1 ? `${decks.length} decks` : ex ? ex.title : "Your cards");
+    L = {mode: text ? "text" : "cards", src: o, title, parts: text ? partsOf(text) : [], items: {}, topics: {}, ids: [], i: 0, side: "a", playing: false, timer: 0, run: 0,
+      preview: P.locked(), unsure: new Set(), heard: new Set(), skipped: 0, recKey: "", saved: []};
+    rebuild();
+    openSheet(`<div class="sheet ls-sheet">${head("Listen")}<div class="sheet-body ls-body"></div><div class="sheet-foot ls-sfoot"></div></div>`);
+    draw();
+    const t = TTS(); if (t && !voices().length && "onvoiceschanged" in t) t.onvoiceschanged = () => { if (L) draw(); };
+  }
+  // The cards marked I Wasn't Sure, read to the exam's readiness: right = heard and not marked, per exam topic. Once a session
+  // (again only if the marks changed since). quiet: no toast (the summary says it).
+  function recordListen(quiet){
+    if (!L || L.mode !== "cards" || L.preview || !window.SBPREP || !SBPREP.record) return [];
+    const by = {};
+    L.heard.forEach(id => { const tp = L.topics[id]; if (!tp) return; const k = tp.examId + "|" + tp.topicId, g = by[k] || (by[k] = {examId: tp.examId, topicId: tp.topicId, right: 0, total: 0}); g.total++; if (!L.unsure.has(id)) g.right++; });
+    const gs = Object.values(by).filter(g => g.total >= LISTEN_MIN), key = JSON.stringify(gs);
+    if (!gs.length || key === L.recKey) return L.saved;
+    L.recKey = key;
+    gs.forEach((g, i) => { try { SBPREP.record(g.examId, g.topicId, {src: "listen", right: g.right, total: g.total, quiet: quiet || i < gs.length - 1}); } catch (e) {} });
+    L.saved = gs;
+    return gs;
+  }
+  // Study the N You Marked: they come due today (one undoable step), then Study opens on just those
+  function studyMarked(){
+    if (!L || !L.unsure.size) return;
+    recordListen(true);
+    const ids = [...L.unsure], today = todayISO(), byDeck = {};
+    ids.forEach(id => { const it = L.items[id]; if (it && it.deckId && state.decks[it.deckId]) (byDeck[it.deckId] = byDeck[it.deckId] || []).push(id); });
+    // (a card not studied yet is new, so it's in today's review already)
+    let n = 0;
+    const ch = Object.keys(byDeck).map(did => {
+      const d = clone(state.decks[did]); let k = 0;
+      d.cards.forEach(c => { if (byDeck[did].includes(c.id) && c.seen > 0 && c.due !== today) { c.due = today; k++; } });
+      if (!k) return null; n += k; d.updated = Date.now();
+      return {kind: "deck", id: did, after: d};
+    }).filter(Boolean);
+    if (ch.length) applyChanges(ch, `${n} card${n === 1 ? "" : "s"} you weren't sure of ${n === 1 ? "is" : "are"} due today`);
+    if (dlg.open) dlg.close();
+    if (typeof startStudy === "function" && Object.keys(byDeck).length) startStudy(Object.keys(byDeck), ids);
+  }
+
+  /* The sheet: the player first (the card, big, and its controls), then what to listen to, then Voice and Pace folded away */
   const ICO = {
     play: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
     pause: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>',
     prev: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M19 6l-9 6 9 6z"/></svg>',
-    next: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14M5 6l9 6-9 6z"/></svg>'
+    next: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14M5 6l9 6-9 6z"/></svg>',
+    flag: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>'
   };
   const LISTEN_ICON = '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>';
-  function rebuild(){
-    const d = deckOf(); if (!d) return;
-    L.ids = pickCards(d.cards, prefs().set, todayISO()).map(c => c.id).slice(0, L.preview ? FREE_N : Infinity);
-    L.i = 0; L.side = "a"; L.end = false;
+  const LS_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + LISTEN_ICON + "</svg>";
+  const exName = id => { const e = state.tasks[id]; return e ? e.title : ""; };
+  const tpName = (exId, tpId) => { const t = examTopics(state.tasks[exId]).find(x => x.id === tpId); return t ? t.name : ""; };
+  function endHtml(){
+    if (L.mode === "text") return `<div class="ls-end"><p><b>That's the whole recap.</b></p></div>`;
+    const heard = L.heard.size, m = L.unsure.size;
+    const saved = (L.saved || []).map(g => `${esc(tpName(g.examId, g.topicId))} (${g.right} of ${g.total} known)`).filter(Boolean);
+    const ex = (L.saved || [])[0] ? exName(L.saved[0].examId) : "";
+    return `<div class="ls-end" role="status"><p><b>You heard ${heard} card${heard === 1 ? "" : "s"}.</b> ${m ? `You weren't sure of ${m}.` : heard ? "You were sure of every one." : ""}</p>
+      ${saved.length && ex ? `<p class="mini">Counted toward your ${esc(ex)}: ${saved.join(", ")}.</p>` : ""}
+      ${m ? `<p class="mini">Study them now and they come back sooner.</p>` : ""}</div>`;
   }
-  function open(deckId){
-    const d = state.decks[deckId]; if (!d) return;
-    if (!TTS()) { toast("This device can't read text aloud."); return; }
-    if (L) release();
-    L = {deckId, ids: [], i: 0, side: "a", playing: false, timer: 0, run: 0, preview: P.locked()};
-    rebuild();
-    openSheet(`<div class="sheet ls-sheet">${head("Listen")}<div class="sheet-body ls-body"></div><div class="sheet-foot"><span class="mini ls-foot">Listening doesn't count as a review. Study the deck to rate cards.</span><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
-    draw();
-    const t = TTS(); if (t && !voices().length && "onvoiceschanged" in t) t.onvoiceschanged = () => { if (L) draw(); };
+  function footHtml(){
+    const m = L && L.mode === "cards" ? L.unsure.size : 0;
+    if (m && L.end) return `<span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button><button type="button" class="btn primary" data-act="ls-marked">Study the ${m} You Marked</button>`;
+    const say = L && L.mode === "text" ? "" : m ? `${m} marked. Study them when you finish.` : "Not sure of a card? Tap I Wasn't Sure and study it after.";
+    return `<span class="mini ls-foot">${esc(say)}</span><span class="spacer"></span>${m ? `<button type="button" class="btn" data-act="ls-marked">Study the ${m} You Marked</button>` : ""}<button type="button" class="btn primary" data-act="close">Done</button>`;
   }
   function draw(){
     const b = dlg.querySelector(".ls-body"); if (!b || !L) return;
-    const d = deckOf(), p = prefs(), c = cardAt(L.i), n = L.ids.length;
-    const seg = (key, val, label) => `<button type="button" data-act="ls-set" data-k="${key}" data-id="${val}" aria-pressed="${String(p[key]) === String(val)}">${label}</button>`;
-    const first = c ? (p.order === "back" ? c.back : c.front) : "", second = c ? (p.order === "back" ? c.front : c.back) : "";
+    const p = prefs(), c = cardAt(L.i), n = L.ids.length, txt = L.mode === "text", set = setOf();
+    const seg = (key, val, label, on) => `<button type="button" data-act="ls-set" data-k="${key}" data-id="${val}" aria-pressed="${on == null ? String(p[key]) === String(val) : on}">${label}</button>`;
+    const first = c ? (txt || p.order !== "back" ? c.front : c.back) : "", second = c ? (p.order === "back" ? c.front : c.back) : "";
     const ranked = rankVoices(voices(), navigator.language || "en"), mine = ranked.filter(x => x.mine), others = ranked.filter(x => !x.mine), auto = bestVoice(voices(), navigator.language || "en");
     const TIER = {natural: "Natural", enhanced: "Enhanced"};
     const vOpt = x => `<option value="${esc(x.v.voiceURI)}"${x.v.voiceURI === p.voice ? " selected" : ""}>${esc(x.v.name)}${x.v.lang ? ` (${esc(x.v.lang)})` : ""}${TIER[x.tier] ? ` · ${TIER[x.tier]}` : ""}</option>`;
@@ -2496,25 +3253,34 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       : /Windows/.test(ua) ? "For a more natural voice, open Studyboard in Microsoft Edge (it has Natural voices), or add voices in Settings, Time and Language, Speech."
       : /Android/.test(ua) ? "For a more natural voice, update Speech Services by Google and download a voice in its settings, then choose it here."
       : "Only basic voices are installed on this device. Chrome and Edge come with more natural voices.";
-    const pro = L.preview ? `<div class="ls-pro${L.end ? " on" : ""}"><span>${L.end ? "That's the free preview." : `A free preview: the first ${FREE_N} cards.`} Listen to the whole deck with Studyboard Pro.</span><button type="button" class="btn small primary" data-act="ls-pro">Unlock with Pro</button></div>` : "";
-    b.innerHTML = `${pro}<p class="ls-deck"><b>${esc(d ? d.name : "")}</b><span class="mini">${n ? `Card ${Math.min(n, L.i + 1)} of ${n}` : ""}</span></p>
-      ${n ? `<div class="ls-card" aria-live="polite"><span class="ls-side">${L.side === "a" ? (p.order === "back" ? "Back" : "Front") : (p.order === "back" ? "Front" : "Back")}</span>
-          <p class="ls-a${L.side === "a" ? " on" : ""}">${esc(first)}</p>${L.side === "b" ? `<p class="ls-b on">${esc(second)}</p>` : `<p class="ls-b ls-hidden" aria-hidden="true">${L.playing ? "Answer in your head…" : "The answer is read after the pause."}</p>`}</div>
-        <div class="ls-ctl"><button type="button" class="icon-btn ls-step" data-act="ls-step" data-id="-1" aria-label="Previous card" ${L.i ? "" : "disabled"}>${ICO.prev}</button>
+    const what = txt ? "the whole recap" : "every card";
+    const pro = L.preview ? `<div class="ls-pro${L.end ? " on" : ""}"><span>${L.end ? "That's the free preview." : `A free preview: the first ${FREE_N} ${txt ? "parts" : "cards"}.`} Listen to ${what} with Studyboard Pro.</span><button type="button" class="btn small${L.end ? " primary" : ""}" data-act="ls-pro">Unlock with Pro</button></div>` : "";
+    const id = n ? L.ids[Math.min(L.i, n - 1)] : null, marked = !txt && id != null && L.unsure.has(id);
+    const sideLbl = txt ? "" : L.side === "a" ? (p.order === "back" ? "Back" : "Front") : (p.order === "back" ? "Front" : "Back");
+    const empty = txt ? "There's nothing to read in this recap yet." : set === "weak" ? "No Weak Spots here yet. Cards you keep missing show up here." : set === "due" ? "Nothing is due right now. Choose All to listen anyway." : "No cards with text to read here.";
+    const unsureBtn = txt ? "" : `<button type="button" class="btn ls-unsure${marked ? " on" : ""}" data-act="ls-unsure" aria-pressed="${marked}" aria-keyshortcuts="U">${ICO.flag}${marked ? "Marked: Not Sure" : "I Wasn't Sure"}</button>`;
+    b.innerHTML = `${pro}<p class="ls-deck"><b>${esc(L.title)}</b><span class="mini">${n ? `${txt ? "Part" : "Card"} ${Math.min(n, L.i + 1)} of ${n}` : ""}</span></p>
+      ${n ? `<div class="ls-card${marked ? " marked" : ""}${txt ? " ls-text" : ""}" aria-live="polite">${sideLbl ? `<span class="ls-side">${sideLbl}</span>` : ""}
+          <p class="ls-a${L.side === "a" || txt ? " on" : ""}">${esc(first)}</p>${txt ? "" : L.side === "b" ? `<p class="ls-b on">${esc(second)}</p>` : `<p class="ls-b ls-hidden" aria-hidden="true">${L.playing ? "Answer in your head…" : "The answer is read after the pause."}</p>`}</div>
+        <div class="ls-ctl"><button type="button" class="icon-btn ls-step" data-act="ls-step" data-id="-1" aria-label="Previous ${txt ? "part" : "card"}" ${L.i ? "" : "disabled"}>${ICO.prev}</button>
           <button type="button" class="ls-play" data-act="ls-play" aria-label="${L.playing ? "Pause" : "Play"}">${L.playing ? ICO.pause : ICO.play}</button>
-          <button type="button" class="icon-btn ls-step" data-act="ls-step" data-id="1" aria-label="Next card" ${L.i < n - 1 ? "" : "disabled"}>${ICO.next}</button></div>
-        <div class="ls-prog" aria-hidden="true"><i style="width:${n ? Math.round((L.i + (L.side === "b" ? 0.5 : 0)) / n * 100) : 0}%"></i></div>`
-        : `<p class="ls-empty">${p.set === "tricky" ? "No tricky cards in this deck. Cards you miss often show up here." : p.set === "due" ? "Nothing is due in this deck right now. Choose All Cards to listen anyway." : "This deck has no cards with text to read."}</p>`}
-      <div class="ls-opts">
-        <div class="f"><span class="lh">Cards</span><div class="segb" role="group" aria-label="Cards">${seg("set", "due", "Due and New")}${seg("set", "all", "All Cards")}${seg("set", "tricky", "Tricky")}</div></div>
-        <div class="f"><span class="lh">Read First</span><div class="segb" role="group" aria-label="Read first">${seg("order", "front", "Front")}${seg("order", "back", "Back")}</div></div>
+          <button type="button" class="icon-btn ls-step" data-act="ls-step" data-id="1" aria-label="Next ${txt ? "part" : "card"}" ${L.i < n - 1 ? "" : "disabled"}>${ICO.next}</button></div>
+        ${unsureBtn ? `<div class="ls-uw">${unsureBtn}</div>` : ""}
+        <div class="ls-prog" aria-hidden="true"><i style="width:${n ? Math.round((L.end ? n : L.i + (L.side === "b" ? 0.5 : 0)) / n * 100) : 0}%"></i></div>
+        ${L.end ? endHtml() : ""}`
+        : `<p class="ls-empty">${empty}</p>`}
+      ${txt ? "" : `<div class="ls-set"><div class="segb" role="group" aria-label="Cards to listen to">${seg("set", "due", "Due", set === "due")}${seg("set", "weak", "Weak Spots", set === "weak")}${seg("set", "all", "All", set === "all")}</div>${L.skipped ? `<span class="mini ls-skip">${L.skipped} picture card${L.skipped === 1 ? "" : "s"} skipped</span>` : ""}</div>`}
+      <details class="ls-opts"${L.vp ? " open" : ""}><summary>Voice and Pace</summary><div class="ls-optb">
+        ${txt ? "" : `<div class="f"><span class="lh">Read First</span><div class="segb" role="group" aria-label="Read first">${seg("order", "front", "Front")}${seg("order", "back", "Back")}</div></div>`}
         <div class="two">
-          <label class="f">Pause Before the Answer<select data-ls="gap">${[2, 4, 6, 8, 12].map(s => `<option value="${s}"${Number(p.gap) === s ? " selected" : ""}>${s} seconds</option>`).join("")}</select></label>
+          ${txt ? "" : `<label class="f">Pause Before the Answer<select data-ls="gap">${[2, 4, 6, 8, 12].map(s => `<option value="${s}"${Number(p.gap) === s ? " selected" : ""}>${s} seconds</option>`).join("")}</select></label>`}
           <label class="f">Speed<select data-ls="rate">${[[0.8, "Slower"], [1, "Normal"], [1.2, "Faster"], [1.5, "Fastest"]].map(([v, l]) => `<option value="${v}"${Number(p.rate) === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
         </div>
         <label class="f">Voice<select data-ls="voice"><option value="">Automatic${auto ? ` (${esc(auto.name)})` : ""}</option>${mine.map(vOpt).join("")}${others.length ? `<optgroup label="Other languages">${others.map(vOpt).join("")}</optgroup>` : ""}</select></label>${tip ? `<p class="mini ls-vtip">${esc(tip)}</p>` : ""}
-        ${L.preview ? "" : `<label class="ls-loop"><input type="checkbox" data-ls="loop"${p.loop ? " checked" : ""}> Start again at the end</label>`}
-      </div>`;
+        ${L.preview || txt ? "" : `<label class="ls-loop"><input type="checkbox" data-ls="loop"${p.loop ? " checked" : ""}> Start again at the end</label>`}
+      </div></details>`;
+    const f = dlg.querySelector(".ls-sfoot"); if (f) f.innerHTML = footHtml();
+    const det = b.querySelector(".ls-opts"); if (det) det.addEventListener("toggle", () => { if (L) L.vp = det.open; });
     b.querySelectorAll("[data-ls]").forEach(el => el.addEventListener("change", () => {
       const k = el.dataset.ls, v = k === "loop" ? el.checked : k === "voice" ? el.value : Number(el.value);
       setPrefs({[k]: v});
@@ -2524,10 +3290,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   dlg.addEventListener("close", () => { if (!dlg.open && L) release(); });
   document.addEventListener("keydown", e => {
-    if (!L || !dlg.open || !dlg.querySelector(".ls-body") || e.target.closest("select,input,textarea")) return;
+    if (!L || !dlg.open || !dlg.querySelector(".ls-body") || e.target.closest("select,input,textarea,summary")) return;
     if (e.key === " ") { e.preventDefault(); L.playing ? pause() : play(); }
     else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+    else if ((e.key === "u" || e.key === "U") && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); unsure(); }
   });
   document.addEventListener("visibilitychange", () => { if (L && L.playing && document.hidden && !("mediaSession" in navigator)) pause(); });
 
@@ -2560,17 +3327,24 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   hook("act", (act, el, id) => {
     switch (act) {
       case "ls-open": if (dlg.open) dlg.close(); open(id); return true;
+      // Start Review's Listen: every due card across the decks Start Review would study
+      case "ls-review": { const ids = typeof readyDecks === "function" ? readyDecks(el.dataset.course || "all") : []; const c = el.dataset.course && el.dataset.course !== "all" && courseOf(el.dataset.course); if (dlg.open) dlg.close(); open({deckIds: ids, title: c ? `${courseLabel(c)} review` : "Today's review"}); return true; }
+      case "ls-unsure": unsure(); return true;
+      case "ls-marked": studyMarked(); return true;
       case "ls-play": if (L) (L.playing ? pause() : play()); return true;
       case "ls-step": step(Number(id) || 1); return true;
-      case "ls-set": { if (!L) return true; const k = el.dataset.k; setPrefs({[k]: id}); if (k === "set") { const was = L.playing; pause(); rebuild(); if (was) play(); } else if (L.playing) { stopSpeech(); L.side = "a"; loop(); } draw(); return true; }
+      case "ls-set": { if (!L) return true; const k = el.dataset.k; setPrefs({[k]: k === "set" && id === "tricky" ? "weak" : id}); if (k === "set") { const was = L.playing; pause(); rebuild(); if (was) play(); } else if (L.playing) { stopSpeech(); L.side = "a"; loop(); } draw(); return true; }
       case "ls-pro": if (dlg.open) dlg.close(); proWhy(WHY); return true;
       case "ls-hide": try { localStorage.setItem("studyboard:listenHide", todayISO()); } catch (e) {} scheduleRender(); return true;
     }
     return false;
   });
 
-  P.addFeature({id: "listen", name: "Listen", where: "In each deck, and on Today's Plan before a commute: your cards read aloud", icon: LISTEN_ICON});
+  P.addFeature({id: "listen", name: "Listen", where: "On Start Review, in each deck, on a class recap, and on Today's Plan before a commute: your cards read aloud", icon: LISTEN_ICON});
   Object.assign(P, {openListen: open, ttsVoice: voiceFor, ttsRate: () => prefs().rate});
+  // The Listen contract: open({cards?, deckIds?, examId?, topicId?, text?, title?}) on a set of cards or a passage of text (a class recap).
+  // can(): whether this device reads aloud; minutes(text): about how long a passage takes
+  window.SBLISTEN = {open, can: () => !!TTS(), minutes: minutesOf, parts: partsOf, pick: pickCards, icon: LS_SVG};
 
   const css = document.createElement("style");
   css.textContent = `
@@ -2590,7 +3364,20 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .ls-step{width:44px;height:44px}
 .ls-prog{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}
 .ls-prog i{display:block;height:100%;background:var(--accent);transition:width .3s}
-.ls-opts{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.ls-opts{border-top:1px solid var(--line);padding-top:10px}
+.ls-opts>summary{cursor:pointer;font:600 .92rem var(--display);color:var(--muted);padding:4px 0;list-style-position:inside}
+.ls-opts[open]>summary{margin-bottom:8px}
+.ls-optb{display:grid;gap:10px}
+.ls-uw{display:flex;justify-content:center;margin-top:-4px}
+.ls-unsure{display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.ls-unsure.on{border-color:#E0A030;background:color-mix(in srgb,#FFB443 16%,var(--surface));color:var(--ink)}
+.ls-card.marked{border-color:#E0A030;box-shadow:0 0 0 2px color-mix(in srgb,#FFB443 45%,transparent),var(--shadow)}
+.ls-card.ls-text p{font:500 1.08rem/1.55 var(--body,inherit)}
+.ls-set{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.ls-set .segb{flex:none}
+.ls-skip{color:var(--muted)}
+.ls-end{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.ls-end p{margin:0}.ls-end p+p{margin-top:4px}
 .ls-loop{display:flex;gap:8px;align-items:center}
 .ls-vtip{margin:-4px 0 0}
 .ls-opts select{max-width:100%;min-width:0}
@@ -2654,11 +3441,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   let R = null;
   const fileOf = () => R && state.files[R.fid];
   const hlOf = f => (Array.isArray(f && f.hl) ? f.hl : []).filter(h => h && h.id && Array.isArray(h.r));
-  const READ_WHY = "Reading and highlighting are free. Studyboard Pro adds comments, flashcards from your highlights, Edit, Ask and Study, Turn In and the rest of the PDF tools.";
+  const READ_WHY = "Reading and highlighting are free, and so are notes from your highlights. Studyboard Pro adds Ask, Study, cards from your highlights, comments, Read Aloud, Edit PDF and PDF Tools.";
   // what a free plan can't do in the reader: make highlights, comments, notes or cards (proWhy opens the Pro sheet instead)
   // Free plan: reading, highlighting (colours, underline, strike-through), notes from highlights, the Highlights list and Copy are free.
-  // These stay Pro: comments, cards from highlights, Add to Paper (Writing Studio), and the Edit, Pen, Ask and Study and download tools
-  // (those aren't drawn on the free plan; this set catches the rest). Editing a comment made on Pro stays open (pdr-cm).
+  // These stay Pro: comments, cards from highlights, Add to Paper (Writing Studio), and Ask, Study, Read Aloud, Edit PDF and PDF Tools
+  // (those show on the free plan with the Pro tag, and open the Pro sheet). Editing a comment made on Pro stays open (pdr-cm).
   const PDR_PRO = new Set(["pdr-pro", "pdr-sel-paper", "pdr-paper", "pdr-paper-to", "pdr-sel-cm", "pdr-cm-mode", "pdr-sel-card", "pdr-hl-card", "pdr-card-ai", "pdr-card-save"]);
   const mine = () => { const f = fileOf(); return hlOf(f).filter(h => h.a === R.rev); };
   function saveHl(list, label){
@@ -2680,37 +3467,41 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const fitPref = () => { try { return localStorage.getItem(FIT_KEY) === "page" ? "page" : "width"; } catch (e) { return "width"; } };
 
   /* Opening */
-  async function open(fid, page){
+  // o.task: the task it's opened from (its reading), so the pages read count for it
+  async function open(fid, page, o){
     const f = state.files[fid]; if (!f) return;
     // Free plan (R.free): reading and highlighting; the Pro tools aren't drawn (see PDR_PRO). R.view (view only) is no longer used.
     const view = false, free = P.locked();
     if (!isPdf(f) && !isOffice(f)) { fileSheet(f); return; }
     close();
     const rev = curRev(f), ofc = isOffice(f), PDE = ofc ? null : window.SBPDE;
-    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: Math.max(1, page || lastPage(rev.assetId) || 1), side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free};
-    // Word, PowerPoint and Excel files have no PDF tools, so Highlights and Download sit in the top row and the second row is left out
-    const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`, ofcTop = (ofc || free) && !view;
-    // on a phone the bottom row is the mode switch, its tools and Ask and Study, so Highlights joins Download in the top row
-    const hlTop = !view && !ofc && !free && !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
-    openSheet(`<div class="sheet pdr-sheet" data-mode="read"${view ? ` data-view="1"` : ""}${free ? ` data-free="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
+    // the free plan can edit one PDF a term (SBPDE.freeEdit): "open" when this one used one (Edit and Download are drawn), "left" when it can
+    const edit = free && PDE && PDE.freeEdit ? PDE.freeEdit(fid) : "", lite = free && edit !== "open";
+    const freeNote = edit === "left" && typeof PLAN !== "undefined" && PLAN ? PLAN.freeLabel("pdfedit") : "";
+    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: 1, side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free, task: taskFor(f, o && o.task), tv: o && o.pageView ? false : null};
+    { const t = R.task && state.tasks[R.task], tr = readOn(t, fid); R.cur = Math.max(1, page || lastPage(rev.assetId) || (tr ? Math.round(Number(tr.last) || Number(tr.p)) : 0) || 1); }
+    const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`;
+    // on a phone the second row is the reading tools (Read Aloud, Find, Comment, Pen), so Highlights sits with the page number and More
+    const hlTop = !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
+    openSheet(`<div class="sheet pdr-sheet" data-mode="read"${free ? ` data-free="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
       <div class="pdr-bar" role="toolbar" aria-label="Reader">
         <span class="pdr-nav"><button type="button" class="icon-btn" data-act="pdr-go" data-id="-1" aria-label="Previous page">${ico('<path d="M15 6l-6 6 6 6"/>')}</button>
           <label class="pdr-pg"><span class="sr">Page</span><input type="text" inputmode="numeric" id="pdrPg" value="${R.cur}" aria-label="Page"></label><span class="mini" id="pdrOf">of …</span>
           <button type="button" class="icon-btn" data-act="pdr-go" data-id="1" aria-label="Next page">${ico('<path d="M9 6l6 6-6 6"/>')}</button></span>
         <span class="pdr-zoom" role="group" aria-label="Zoom"><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="-1" aria-label="Zoom out" title="Zoom Out (-)">${ico('<path d="M5 12h14"/>')}</button><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="1" aria-label="Zoom in" title="Zoom In (+)">${ico('<path d="M12 5v14M5 12h14"/>')}</button><button type="button" class="btn small pdr-fit" data-act="pdr-fit" id="pdrFit" aria-pressed="${R.fitMode === "page"}" title="Fit the whole page on screen">Fit<span class="pdr-fit-p"> Page</span></button></span>
         <span class="spacer"></span>
-        ${view ? "" : `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}Read</button><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="mark" aria-pressed="false">${ico('<path d="M5 19h6M14 4l6 6-8 8H8v-4z"/>')}Mark Up</button>${PDE && !free ? PDE.readerBtn() : ""}</span>`}
+        ${PDE ? `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/>')}Read</button>${!free || edit ? PDE.readerBtn(lite, freeNote) : ""}</span>` : ""}
         <span class="spacer"></span>
-        ${view ? "" : `${PDE && PDE.readerAi && !free ? PDE.readerAi() : ""}<span class="pdr-out">${PDE && PDE.dlBtns && !free ? PDE.dlBtns() : ""}${ofcTop ? `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>${hlBtn}` : hlTop ? hlBtn : ""}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>`}
+        ${PDE && PDE.readerAi ? PDE.readerAi(free) : ""}<span class="pdr-out">${hlTop ? hlBtn : ""}${PDE && PDE.dlBtns ? PDE.dlBtns(lite, f) : `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>`}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>
       </div>
-      <div class="pdr-bar2" role="toolbar" aria-label="Tools">
-        <span class="pdr-g-read">${free ? `<span class="mini pdr-viewnote">Edit, Ask and Study, Turn In and cards from highlights come with Pro.</span><button type="button" class="btn small" data-act="pdr-pro">More With Pro ${PRO_BADGE}</button>` : PDE && PDE.readerTools ? PDE.readerTools() : ""}</span>
+      <div class="pdr-bar2" role="toolbar" aria-label="Reading tools">
+        <span class="pdr-g-read">${ofc ? "" : `<button type="button" class="btn small pdr-tvbtn" data-act="pdr-tv" id="pdrTvBtn" aria-pressed="false">${ico('<path d="M4 6h16M4 10h16M4 14h10M4 18h12"/>')}<span class="pde-lbl">Text View</span></button>`}${PDE && PDE.readerTools ? PDE.readerTools(free) : ""}</span>
         <span class="pdr-g-mark"><span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span>
-        ${free ? "" : `<button type="button" class="icon-btn pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" aria-label="Add a comment" title="Add a Comment">${NOTE_ICO}</button>${window.SBINK ? SBINK.readerBtn() : ""}`}<span class="mini pdr-markhint">Select text, then pick a color to highlight it</span></span>
+        <button type="button" class="btn small pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" title="Put a comment anywhere on the page">${NOTE_ICO}<span class="pde-lbl">Comment</span>${free ? PRO_BADGE : ""}</button>${free ? "" : window.SBINK ? SBINK.readerBtn() : ""}<span class="mini pdr-markhint">Select text to highlight it, comment on it, or make a note or a card</span></span>
         <span class="spacer"></span>
-        ${ofcTop || hlTop ? "" : hlBtn}
+        ${hlTop ? "" : hlBtn}
       </div>
-      ${view || free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
+      ${free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
       <div class="pdr-main"><div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside></div>
     </div>`);
     const my = R;
@@ -2758,6 +3549,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   function close(){
     if (!R) return;
+    try { taskSave(); } catch (e) {}
     if (window.SBINK) SBINK.readerClose();
     if (window.SBPDE) SBPDE.readerClose();
     try { if (R.io) R.io.disconnect(); } catch (e) {}
@@ -2781,6 +3573,12 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const tx = !O && R.fitMode !== "page" && matchMedia("(max-width:760px)").matches ? await textSpan(first, base) : null;
     if (!R || !R.doc) return;
     if (tx) R.fit = Math.min(2.5, (box.clientWidth - 28) / (tx.w + 16));
+    // Text View: a page fitted to the phone's width can still draw its body text far too small to read (a letter page's 11pt text
+    // comes out at 7 or 8px), so on a phone the words are laid out again at a readable size, page by page (Page View is a tap away)
+    if (R.tv == null) R.tv = !O && tvPref() !== "page" && matchMedia("(max-width:760px)").matches && tx && tx.fs > 0 && tx.fs * R.fit < 12;
+    tvBtn();
+    box.classList.remove("pdr-tvbox");
+    if (R.tv) { tvLayout(box, target); return; }
     const s = R.fit * R.zoom, w = Math.round(base.width * s), h = Math.round(base.height * s);
     const size = i => O ? `width:${Math.round(O.pages[i].w * s)}px;height:${Math.round(O.pages[i].h * s)}px` : `width:${w}px;height:${h}px`;
     const label = i => O && O.pages[i].label ? O.pages[i].label : `Page ${i + 1}`;
@@ -2800,20 +3598,137 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (R.tx !== undefined) return R.tx;
     let out = null;
     try {
-      const tc = await pg.getTextContent(); let l = 1e9, r = -1e9, n = 0;
+      const tc = await pg.getTextContent(); let l = 1e9, r = -1e9, n = 0; const hs = [];
       for (const it of tc.items) {
         if (!it.str || !it.str.trim() || !it.transform) continue;
+        if (it.str.trim().length > 3) hs.push(Math.hypot(it.transform[2], it.transform[3]) || it.height || 0);
         const a = vp.convertToViewportPoint(it.transform[4], it.transform[5]), b = vp.convertToViewportPoint(it.transform[4] + (it.width || 0), it.transform[5]);
         l = Math.min(l, a[0], b[0]); r = Math.max(r, a[0], b[0]); n++;
       }
       l = Math.max(0, l); r = Math.min(vp.width, r);
-      if (n >= 3 && r - l > vp.width * 0.3 && r - l < vp.width * 0.9) out = {l, w: r - l};
+      hs.sort((a, b) => a - b);
+      if (n >= 3 && r - l > vp.width * 0.3 && r - l < vp.width * 0.9) out = {l, w: r - l, fs: hs.length ? hs[hs.length >> 1] : 0};
     } catch (e) {}
     if (R) R.tx = out;
     return out;
   }
+  /* Text View (phones): each page's words laid out again as paragraphs at a readable size. Highlights stay tied to the page: a
+     selection is turned back into the page's own rectangles (from where each run of text sits on the page), so a highlight made
+     here shows in Page View and the other way round. What draws on the page itself (Edit PDF, Pen, a comment placed anywhere,
+     Read Aloud, Find and Ask's page marks) switches to Page View first. */
+  const TV_KEY = "studyboard:pdrView";
+  const tvPref = () => { try { return localStorage.getItem(TV_KEY) || ""; } catch (e) { return ""; } };
+  function tvBtn(){
+    const b = $("#pdrTvBtn"); if (!b || !R) return;
+    b.hidden = !!(R.doc && R.doc.office);
+    b.setAttribute("aria-pressed", String(!!R.tv));
+    const l = b.querySelector(".pde-lbl"); if (l) l.textContent = R.tv ? "Page View" : "Text View";
+    b.title = R.tv ? "Show the pages as they are printed" : "Show the words at a size you can read";
+    const sh = dlg.querySelector(".pdr-sheet"); if (sh) sh.toggleAttribute("data-tv", !!R.tv);
+  }
+  function tvSet(on){
+    if (!R || !R.doc || R.doc.office || !!R.tv === !!on) return;
+    try { localStorage.setItem(TV_KEY, on ? "text" : "page"); } catch (e) {}
+    hidePop(); R.tv = !!on; R.zoom = 1; const box = $("#pdrPages"); if (box) box.style.removeProperty("--pdr-tvz");
+    layout(R.cur);
+  }
+  P.readerPageView = () => { if (R && R.tv) tvSet(false); };
+  // the tools that draw on the page itself need the page
+  const PAGE_ONLY = /^(pde-mode|pde-say|pde-rfind|pde-cite|pde-ptool|pde-ptools|pdr-cm-mode|ink-mode)$/;
+  document.addEventListener("click", e => {
+    const b = R && R.tv && e.target.closest && e.target.closest("[data-act]");
+    if (b && dlg.contains(b) && PAGE_ONLY.test(b.dataset.act)) tvSet(false);
+  }, true);
+  function tvLayout(box, target){
+    if (R.io) { R.io.disconnect(); R.io = null; }
+    box.classList.add("pdr-tvbox");
+    box.innerHTML = Array.from({length: R.doc.numPages}, (_, i) => `<section class="pdr-page pdr-tv" data-p="${i + 1}" aria-label="Page ${i + 1}"><p class="pdr-tv-n mini">Page ${i + 1}</p><div class="pdr-tv-body"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span></p></div></section>`).join("");
+    R.pages = Array.from(box.querySelectorAll(".pdr-page")).map((el, i) => ({n: i + 1, el, done: 0}));
+    R.tvItems = []; const of = $("#pdrOf"); if (of) of.textContent = `of ${R.doc.numPages}`; fitBar();
+    const my = R, n0 = Math.max(1, Math.min(R.doc.numPages, target || 1));
+    // the page you're going to first, then the rest in order; a page drawn above the one in view keeps your place
+    (async () => {
+      await tvDraw(n0); if (R !== my || !R.tv) return; goTo(n0, true);
+      const order = []; for (let k = 1; k <= Math.min(R.doc.numPages, 800); k++) if (k !== n0) order.push(k);
+      for (const k of order) { if (R !== my || !R.tv) return; await tvDraw(k); }
+    })();
+  }
+  async function tvDraw(n){
+    const pg = R.pages[n - 1]; if (!pg || pg.done) return;
+    pg.done = 1;
+    const my = R;
+    try {
+      const page = await R.doc.getPage(n); if (R !== my) return;
+      const vp = page.getViewport({scale: 1}), tc = await page.getTextContent(); if (R !== my) return;
+      const items = [];
+      for (const it of tc.items) {
+        if (!it.transform) continue;
+        const fh = Math.hypot(it.transform[2], it.transform[3]) || it.height || 0, a = vp.convertToViewportPoint(it.transform[4], it.transform[5]);
+        if (!it.str || !it.str.trim()) { if (it.hasEOL && items.length) items[items.length - 1].eol = true; continue; }
+        items.push({s: it.str, x: a[0] / vp.width, y: (a[1] - fh) / vp.height, w: (it.width || 0) / vp.width, h: fh / vp.height, fh, eol: !!it.hasEOL});
+      }
+      const hs = items.filter(x => x.s.trim().length > 3).map(x => x.fh).sort((a, b) => a - b), body = hs.length ? hs[hs.length >> 1] : 12;
+      // lines into paragraphs: a new one after a bigger gap than a line's, or when the text size changes (a heading)
+      let html = "", para = [], kind = "", lastY = null, lastH = 0;
+      const flush = () => { if (para.length) html += `<p class="pdr-tv-p${kind === "h" ? " pdr-tv-h" : ""}">${para.join("")}</p>`; para = []; };
+      items.forEach((it, i) => {
+        const k = it.fh > body * 1.18 ? "h" : "", base = it.y + it.h;
+        const newLine = lastY != null && Math.abs(base - lastY) > it.h * 0.5;
+        if (lastY == null || k !== kind || (newLine && (base - lastY > Math.max(it.h, lastH) * 1.75 || base < lastY - it.h))) { flush(); kind = k; }
+        else if (para.length && (newLine || items[i - 1].eol) && !/[\s-]$/.test(items[i - 1].s)) para.push(" ");
+        para.push(`<span data-i="${i}">${esc(it.s)}</span>`);
+        lastY = base; lastH = it.h;
+      });
+      flush();
+      R.tvItems[n - 1] = items;
+      const above = pg.el.getBoundingClientRect().bottom <= ($("#pdrPages") || pg.el).getBoundingClientRect().top + 2, h0 = pg.el.offsetHeight, box = $("#pdrPages");
+      pg.el.querySelector(".pdr-tv-body").innerHTML = html || `<p class="mini pdr-tv-none">No text on this page${n === 1 ? ". If it's a scan, Page View shows it as it is" : ""}.</p>`;
+      if (above && box) box.scrollTop += pg.el.offsetHeight - h0;
+      tvPaint(n);
+    } catch (e) { pg.done = 0; }
+  }
+  // the highlights on a page, marked on its words (each character whose middle falls in a highlight's rectangle)
+  function tvPaint(n){
+    if (!R || !R.tvItems) return;
+    const pages = n ? [R.pages[n - 1]] : R.pages, list = mine();
+    pages.forEach(pg => {
+      if (!pg) return; const items = R.tvItems[pg.n - 1]; if (!items) return;
+      const hs = list.filter(h => h.p === pg.n);
+      pg.el.querySelectorAll(".pdr-tv-body .pdr-note").forEach(x => x.remove());
+      pg.el.querySelectorAll(".pdr-tv-body span[data-i]").forEach(sp => {
+        const it = items[Number(sp.dataset.i)], L = it.s.length, mark = new Array(L).fill(null);
+        hs.forEach(h => { if (h.m === "n") return; (h.r || []).forEach(r => {
+          const ov = Math.min(r[1] + r[3], it.y + it.h) - Math.max(r[1], it.y); if (ov < it.h * 0.4) return;
+          for (let c = 0; c < L; c++) { const mid = it.x + it.w * (c + 0.5) / L; if (mid >= r[0] && mid <= r[0] + r[2]) mark[c] = h; }
+        }); });
+        let out = "", c = 0;
+        while (c < L) { const h = mark[c]; let e = c; while (e < L && mark[e] === h) e++; const t = esc(it.s.slice(c, e));
+          out += h ? `<mark data-h="${esc(h.id)}" class="${h.m ? "m-" + h.m : ""}${h.cm ? " cm" : ""}" style="--h:${markHex(h)}">${t}</mark>` : t; c = e; }
+        if (sp.innerHTML !== out) sp.innerHTML = out;
+      });
+      // a comment placed anywhere: its marker before the words at its spot
+      hs.filter(h => h.m === "n").forEach(h => { const y = h.r[0][1], i = items.findIndex(it => it.y + it.h >= y), sp = pg.el.querySelector(`.pdr-tv-body span[data-i="${i < 0 ? items.length - 1 : i}"]`);
+        if (sp) sp.insertAdjacentHTML("beforebegin", `<b class="pdr-note" data-h="${esc(h.id)}" title="${esc(h.cm || "Comment")}">${NOTE_ICO}</b>`); });
+    });
+  }
+  // a selection in Text View, as rectangles on the page: each run of text it covers, from the first to the last character chosen
+  function tvRects(pgEl, range){
+    const items = R.tvItems[Number(pgEl.dataset.p) - 1]; if (!items) return [];
+    const at = (sp, node, off) => { const r = document.createRange(); r.selectNodeContents(sp); r.setEnd(node, off); return r.toString().length; };
+    const out = [];
+    pgEl.querySelectorAll(".pdr-tv-body span[data-i]").forEach(sp => {
+      if (!range.intersectsNode(sp)) return;
+      const it = items[Number(sp.dataset.i)], L = it.s.length || 1;
+      const a = sp.contains(range.startContainer) ? at(sp, range.startContainer, range.startOffset) : 0, b = sp.contains(range.endContainer) ? at(sp, range.endContainer, range.endOffset) : L;
+      if (b <= a) return;
+      const q = v => Math.round(v * 10000) / 10000;
+      out.push([q(it.x + it.w * a / L), q(it.y), q(it.w * (b - a) / L), q(it.h)]);
+    });
+    return out.slice(0, 60);
+  }
   async function draw(n){
     if (!R || !R.doc) return;
+    if (R.tv) return;
     const pg = R.pages[n - 1], scale = R.fit * R.zoom; if (!pg || pg.done === scale) return;
     pg.done = scale;
     const my = R;
@@ -2871,6 +3786,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   function paint(n){
     if (!R) return;
+    if (R.tv) { tvPaint(n); return; }
     const list = mine(), pages = n ? [R.pages[n - 1]] : R.pages;
     pages.forEach(pg => { if (!pg) return; const L = pg.el.querySelector(".pdr-hl"); if (!L) return;
       L.innerHTML = list.filter(h => h.p === pg.n).map(h => h.m === "n"
@@ -2890,7 +3806,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const tabEl = pg.el.previousElementSibling, top = (tabEl && tabEl.classList.contains("pdr-tab") ? tabEl : pg.el).offsetTop - 12; box.scrollTo({top, behavior: instant || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
     R.going = {top, until: Date.now() + 1200};   // while the scroll travels there, the page number stays on where it's going
     R.cur = n; const inp = $("#pdrPg"); if (inp) inp.value = String(n);
-    keepPage(R.rev, n);
+    keepPage(R.rev, n); taskSeen();
     draw(n);
   }
   function trackPage(){
@@ -2899,7 +3815,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const top = box.scrollTop + box.clientHeight * 0.3;
     let cur = 1; for (const p of R.pages) { if (p.el.offsetTop <= top) cur = p.n; else break; }
     if (cur !== R.cur) { R.cur = cur; const inp = $("#pdrPg"); if (inp && document.activeElement !== inp) inp.value = String(cur); }
-    keepPage(R.rev, R.cur);
+    keepPage(R.rev, R.cur); taskSeen();
   }
 
   /* Selecting */
@@ -2908,6 +3824,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const sel = window.getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
     const range = sel.getRangeAt(0), pgEl = pageOfNode(range.startContainer); if (!pgEl || !$("#pdrPages") || !$("#pdrPages").contains(pgEl)) return null;
     const text = cleanSel(sel.toString()); if (!text) return null;
+    if (R.tv) { const r = tvRects(pgEl, range); return r.length ? {p: Number(pgEl.dataset.p), r, t: text, end: range.getBoundingClientRect()} : null; }
     const box = pgEl.getBoundingClientRect(), r = rectsOn(range.getClientRects(), box); if (!r.length) return null;
     return {p: Number(pgEl.dataset.p), r, t: text, end: range.getBoundingClientRect()};
   }
@@ -2929,7 +3846,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const s = selection();
     if (!s) return;
     PEND = s;
-    showPop(`${colorBtns("pdr-hl-add")}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-card">Card</button>${window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`}`, s.end);
+    showPop(`${colorBtns("pdr-hl-add")}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button><button type="button" class="btn small" data-act="pdr-sel-card">Card${R.free ? " " + PRO_BADGE : ""}</button>${!R.free && window.SBASK ? `<button type="button" class="btn small" data-act="pdr-sel-explain">Explain</button>` : ""}${R.free ? "" : window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`, s.end);
   }
   // a change to your highlights can be undone: Undo on its message, or Ctrl+Z (the app's own undo is off while the reader is open)
   function hlDone(before, label){
@@ -2969,10 +3886,15 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       setTimeout(() => cmEdit(h.id), 0); return;
     }
     const tapped = e.target.closest(".pdr-note"); if (tapped && tapped.dataset.h) { cmEdit(tapped.dataset.h); return; }
+    const mk = R.tv && e.target.closest("mark[data-h]");
+    if (R.tv) { const hh = mk && mine().find(z => z.id === mk.dataset.h); if (!hh) { hidePop(); return; } tvPop(hh, mk.getBoundingClientRect()); return; }
     const h = hitAt(mine(), Number(pgEl.dataset.p), x, y);
     if (!h) { hidePop(); return; }
     if (h.m === "n") { cmEdit(h.id); return; }
-    const r = h.r[h.r.length - 1], at = {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height};
+    const r = h.r[h.r.length - 1]; tvPop(h, {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height});
+  }
+  // a highlight's popup: its colours, comment, note, card and remove
+  function tvPop(h, at){
     showPop(`${h.m ? `<span class="mini">${MARKS[h.m][0]}</span>` : colorBtns("pdr-hl-color", h.c).replace(/data-id=/g, `data-h="${esc(h.id)}" data-id=`)}<span class="pdr-sep"></span>${R.free && !h.cm ? "" : `<button type="button" class="btn small" data-act="pdr-cm" data-id="${esc(h.id)}">${h.cm ? "Edit Comment" : "Comment"}</button>`}<button type="button" class="btn small" data-act="pdr-hl-note" data-id="${esc(h.id)}">${h.n && state.notes[h.n] ? "Open Note" : "Note"}</button>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>${!h.m && window.SBWRITE ? SBWRITE.readerBtn(R.fid, h) : ""}`}<button type="button" class="icon-btn pdr-del" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove highlight">${ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`, at);
   }
 
@@ -2980,7 +3902,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function cmEdit(id){
     const h = mine().find(x => x.id === id); if (!h) return;
     const pg = R.pages[h.p - 1]; if (!pg) return;
-    const b = pg.el.getBoundingClientRect(), r = h.r[h.r.length - 1], at = {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height};
+    const b = pg.el.getBoundingClientRect(), r = h.r[h.r.length - 1], mk = R.tv && pg.el.querySelector(`[data-h="${CSS.escape(h.id)}"]`);
+    const at = mk ? mk.getBoundingClientRect() : {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height};
     showPop(`<form class="pdr-cmf" data-cm="${esc(id)}"><label class="sr" for="pdrCm">Comment</label><textarea id="pdrCm" rows="3" maxlength="2000" placeholder="${h.m === "n" ? "Write a comment" : "Add a comment about this"}">${esc(h.cm || "")}</textarea>
       <div class="row-actions"><button type="button" class="icon-btn pdr-del" data-act="pdr-hl-del" data-id="${esc(id)}" aria-label="${h.m === "n" ? "Remove comment" : "Remove"}">${ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button><span class="spacer"></span><button type="submit" class="btn small primary">Save</button></div></form>`, at);
     setTimeout(() => { const t = $("#pdrCm"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 20);
@@ -3065,13 +3988,13 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const w = t.split(" "); return w.length <= 6 ? t.slice(0, 300) : w.slice(0, 6).join(" ") + "…";
   }
   function cardHtml(h){
-    const f = fileOf(), decks = deckListArr(), same = decks.filter(d => d.courseId && d.courseId === f.courseId), rest = decks.filter(d => !same.includes(d));
-    const c = courseOf(f.courseId), newName = `${c ? courseLabel(c) : "Readings"}: ${f.name.replace(/\.(pdf|docx|pptx|xlsx|csv)$/i, "")}`.slice(0, 80);
+    // the course's main deck first, and the exam topic it counts toward (anchorOf)
+    const f = fileOf(), a = R.anchor = anchorOf(f, h.t), newName = a.newName;
     return `<div class="pdr-card"><button type="button" class="link-btn" data-act="pdr-card-back">← Highlights</button><h3>New Flashcard</h3>
       <blockquote class="pdr-q" style="--h:${colorHex(h.c)}">${esc(h.t.slice(0, 400))}<span class="mini">Page ${h.p}</span></blockquote>
       <label class="f">Front<input type="text" id="pdrFront" maxlength="300" placeholder="A question or a term" value="${esc(frontGuess(h.t))}" autofocus></label>
       <label class="f">Back<textarea id="pdrBack" rows="4" maxlength="1200">${esc(h.t.slice(0, 1200))}</textarea></label>
-      <label class="f">Deck<select id="pdrDeck">${same.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}${rest.length ? `<optgroup label="Other decks">${rest.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</optgroup>` : ""}<option value="">New deck: ${esc(newName)}</option></select></label>
+      <label class="f">Deck<select id="pdrDeck">${deckOptions(f, a)}</select></label>${topicSelect(a, "pdrTopic")}${a.line ? `<p class="mini">${esc(a.line.replace(/^They count/, "It counts"))}</p>` : ""}
       <div class="row-actions">${aiReady() ? `<button type="button" class="btn small ai-btn" data-act="pdr-card-ai" data-id="${esc(h.id)}">${AI_ICON} Write the Question</button>` : ""}<span class="spacer"></span><button type="button" class="btn primary small" data-act="pdr-card-save" data-id="${esc(h.id)}" data-new="${esc(newName)}">Add Card</button></div>
       <p class="mini" id="pdrCardMsg" aria-live="polite"></p></div>`;
   }
@@ -3100,8 +4023,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!back || R.cardAi !== h.id || aiCopied(front + "\n" + back, aiCopyIndex(h.t))) card.copied = true;
     let d = did && state.decks[did] ? clone(state.decks[did]) : null;
     if (!d) d = normDeck({id: uid(), name: newName, courseId: f.courseId || "", created: Date.now(), cards: []});
-    d.cards = d.cards.concat([card]); d.updated = Date.now();
-    saveDeck(d, `Card added to ${d.name}`);
+    saveAnchored(d, [card], R.anchor, ($("#pdrTopic") || {}).value || "", `Card added to ${d.name}`);
     saveHl(mine().map(x => x.id === h.id ? Object.assign({}, x, {k: card.id}) : x));
     R.card = null; side();
   }
@@ -3121,7 +4043,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       ${list.length ? `<div class="row-actions"><button type="button" class="btn small" data-act="pdr-all-note">All to One Note</button><button type="button" class="btn small" data-act="pdr-copy">Copy</button></div>
         <ol class="pdr-list">${list.map(h => `<li style="--h:${markHex(h)}"><button type="button" class="pdr-li" data-act="pdr-go-h" data-id="${esc(h.id)}"><span class="mini">Page ${h.p}${h.m ? " · " + MARKS[h.m][0] : ""}</span>${h.t ? `<span class="pdr-lt${h.m === "s" ? " struck" : ""}">${esc(h.t)}</span>` : ""}${h.cm ? `<span class="pdr-lc">${esc(h.cm)}</span>` : ""}</button>
           <span class="pdr-la">${h.n && state.notes[h.n] ? `<span class="mini">Note made</span>` : `<button type="button" class="link-btn" data-act="pdr-hl-note" data-id="${esc(h.id)}">Note</button>`}${h.k ? `<span class="mini">Card made</span>` : `<button type="button" class="link-btn" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>`}<button type="button" class="link-btn" data-act="pdr-hl-del" data-id="${esc(h.id)}">Remove</button></span></li>`).join("")}</ol>`
-        : `<p class="mini">Select text on a page to highlight, underline or strike it through, or to comment on it, make a note or a flashcard from it. In Mark Up, the comment button in the toolbar puts a sticky note anywhere.</p>`}
+        : `<p class="mini">Select text on a page to highlight, underline or strike it through, or to comment on it, make a note or a flashcard from it. Comment in the toolbar puts a sticky note anywhere.</p>`}
       ${R.old ? `<p class="mini">${R.old} highlight${R.old === 1 ? " is" : "s are"} on an earlier version of this file.</p>` : ""}`;
   }
 
@@ -3182,7 +4104,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function zoomBy(step){
     const i = ZOOMS.findIndex(z => Math.abs(z - R.zoom) < 0.001), next = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? ZOOMS.indexOf(1) : i) + step))];
     if (next === R.zoom) return;
-    R.zoom = next; layout(R.cur);
+    R.zoom = next;
+    if (R.tv) { const box = $("#pdrPages"); if (box) box.style.setProperty("--pdr-tvz", String(next)); return; }
+    layout(R.cur);
   }
   // Pinch to zoom on a touch screen: the pages scale as you pinch and are drawn sharp when you let go
   let pinch = null;
@@ -3223,9 +4147,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   hook("act", (act, el, id) => {
     if (!act.startsWith("pdr-")) return false;
     if (act === "pdr-open") { if (dlg.open) dlg.close(); setTimeout(() => open(id, Number(el.dataset.page) || 0), 0); return true; }
+    // Open Reading / Continue Reading, from a task's sheet or its row
+    if (act === "pdr-task") { const t = state.tasks[id], f = readingOf(t); if (!f) return true; if (dlg.open) dlg.close(); setTimeout(() => open(f.id, 0, {task: t.id}), 0); return true; }
     if (!R) return true;
     // free plan: reading and highlighting are free; comments, cards, Add to Paper and the other tools are Pro (PDR_PRO)
-    if (R.free && (PDR_PRO.has(act) || (act === "pdr-mode" && el.dataset.id !== "read" && el.dataset.id !== "mark"))) { hidePop(); proWhy(READ_WHY); return true; }
+    if (R.free && PDR_PRO.has(act)) { hidePop(); proWhy(READ_WHY); return true; }
     const byId = x => mine().find(h => h.id === x);
     switch (act) {
       case "pdr-go": goTo(R.cur + (Number(id) || 1)); break;
@@ -3238,16 +4164,17 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       case "pdr-cm": cmEdit(id); break;
       case "pdr-cm-mode": hidePop(); setNoting(!R.noting); break;
       case "pdr-mode": {
-        // Read, Mark Up or Edit: the second row shows that mode's tools
-        const m = el.dataset.id === "mark" ? "mark" : "read"; R.mode = m;
+        // Read (highlight, comment, note, card and pen all live here): the way back from Edit PDF
+        R.mode = "read";
         if (window.SBPDE && SBPDE.active()) SBPDE.setOn(false);
-        if (m !== "mark") { if (R.noting) setNoting(false); const ink = $("#inkModeBtn"); if (ink && ink.getAttribute("aria-pressed") === "true") ink.click(); }
-        const sh = dlg.querySelector(".pdr-sheet"); if (sh) sh.dataset.mode = m;
-        dlg.querySelectorAll('[data-act="pdr-mode"]').forEach(x => x.setAttribute("aria-pressed", String(x.dataset.id === m)));
+        const sh = dlg.querySelector(".pdr-sheet"); if (sh) sh.dataset.mode = "read";
+        dlg.querySelectorAll('[data-act="pdr-mode"]').forEach(x => x.setAttribute("aria-pressed", "true"));
         break;
       }
       case "pdr-sel-note": { const h = addFromSel(R.color); if (h) hlNote(h); break; }
       case "pdr-sel-card": { const h = addFromSel(R.color); if (h) { hidePop(); cardForm(h); } break; }
+      // Explain: Ask opens over the reader on the selected passage, answered from the course's own material (SBASK, 30-search.js)
+      case "pdr-sel-explain": { const s = PEND, f = state.files[R.fid]; if (!s || !window.SBASK) break; hidePop(); SBASK.explain({text: s.t, courseId: (f && f.courseId) || "", source: "reader"}); break; }
       case "pdr-hl-color": { const hid = el.dataset.h, before = mine(); saveHl(before.map(x => x.id === hid ? Object.assign({}, x, {c: id}) : x)); hidePop(); paint(); hlDone(before, "Highlight color changed"); break; }
       case "pdr-hl-note": R.popAt = el.getBoundingClientRect(); hlNote(byId(id)); break;
       case "pdr-note-to": { const go = R.boardGo; R.boardGo = null; hidePop(); if (go) go(id || ""); break; }
@@ -3265,13 +4192,155 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       case "pdr-card-back": R.card = null; side(); break;
       case "pdr-card-ai": { const h = byId(id); if (h) cardAi(h); break; }
       case "pdr-card-save": { const h = byId(id); if (h) cardSave(h, el.dataset.new || "Readings"); break; }
+      case "pdr-done": { const t = state.tasks[R.task], bar = dlg.querySelector(".pdr-done"); if (bar) bar.remove(); taskSave(); if (t && t.status !== "done") toggleTask(t.id); break; }
+      case "pdr-done-cards": doneCards(); break;
+      case "pdr-tv": tvSet(!R.tv); break;
+      case "pdr-done-x": { const bar = dlg.querySelector(".pdr-done"); if (bar) bar.remove(); break; }
     }
     return true;
   });
 
   P.canRead = f => isPdf(f) || isOffice(f);
   P.fileBtns = f => P.canRead(f) ? `<button type="button" class="btn" data-act="pdr-open" data-id="${esc(f.id)}">Read${hlOf(f).length ? ` <span class="pdr-badge">${hlOf(f).length}</span>` : ""}</button>` : "";
-  P.addFeature({id: "reader", name: "PDF Editor", where: "Open a PDF, Word, PowerPoint or Excel file in Files, then Read: highlight, make notes and cards, or Edit a PDF's text", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h4"/><path d="M15 16l2 2 4-4"/>'});
+
+  /* The reading a task is for: a Reading task's PDF or Office file, or the one readable file of any other task (exams and prep
+     sessions have their own buttons). It opens from the task: "Open Reading" / "Continue Reading, p. 14 of 32" at the top of the
+     task's sheet and on its row in Today's Plan. The furthest page read is kept on the task (t.read, synced with it) and sets its
+     progress; reaching the last page asks "Finished?" */
+  let RT = null;   // task id -> its readable files, rebuilt when anything changes
+  function readsOf(tid){
+    if (!RT || RT.files !== state.files || RT.at !== state.updated) {
+      RT = {files: state.files, at: state.updated, m: new Map()};
+      Object.values(state.files || {}).forEach(f => { if (f && Array.isArray(f.taskIds) && f.taskIds.length && P.canRead(f)) f.taskIds.forEach(id => { const l = RT.m.get(id) || []; l.push(f); RT.m.set(id, l); }); });
+    }
+    return RT.m.get(tid) || [];
+  }
+  function readingOf(t){
+    if (!t || t.gt || t.xs || t.prepFor || MILESTONE(t.type)) return null;
+    const fs = readsOf(t.id); if (!fs.length) return null;
+    if (/^reading$/i.test(t.type || "")) return fs.find(f => t.read && t.read.f === f.id) || fs[0];
+    return fs.length === 1 ? fs[0] : null;
+  }
+  const readOn = (t, fid) => t && t.read && typeof t.read === "object" && t.read.f === fid && Number(t.read.n) > 0 ? t.read : null;
+  // where to carry on: the page you were last on (this device first, then the task's, from any device)
+  function readLabel(t, f){
+    const r = readOn(t, f.id), at = Math.max(lastPage(curRev(f) ? curRev(f).assetId : "") || 0, r ? Math.round(Number(r.last) || Number(r.p) || 0) : 0);
+    const n = r ? Math.round(Number(r.n)) : (R && R.fid === f.id && R.doc ? R.doc.numPages : 0);
+    return t.status !== "done" && at > 1 && n ? {text: "Continue Reading", page: `p. ${Math.min(at, n)} of ${n}`, at} : {text: "Open Reading", page: "", at: at || 0};
+  }
+  const BOOK_ICO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/></svg>';
+  // where: "row" (Today's Plan) or "sheet" (the top of the task's sheet). The one primary button there, unless the task is done
+  P.readBtn = (t, where) => {
+    const f = readingOf(t); if (!f || (where === "row" && t.status === "done")) return "";
+    const L = readLabel(t, f), done = t.status === "done";
+    return `<button type="button" class="btn ${where === "row" ? "small " : ""}${done ? "" : "primary "}pdr-task-go" data-act="pdr-task" data-id="${esc(t.id)}" title="${esc(f.name)}">${BOOK_ICO}<span>${L.text}${L.page ? `<span class="pdr-tg-p">, ${esc(L.page)}</span>` : ""}</span></button>`;
+  };
+  P.readingOf = readingOf;
+  // the task the open reading counts for: the one it was opened from, else the file's one reading task still to do
+  function taskFor(f, tid){
+    const t = tid && state.tasks[tid];
+    if (t && readingOf(t) && readingOf(t).id === f.id) return t.id;
+    const ts = (f.taskIds || []).map(id => state.tasks[id]).filter(x => x && x.status !== "done" && readingOf(x) && readingOf(x).id === f.id);
+    return ts.length ? ts[0].id : "";
+  }
+  // progress: pages you've moved past (the last page counts once it's reached), unless the checklist sets it or you set it higher
+  // the Finished? bar comes up once the last page has stayed in view a moment (not on opening a one-page sheet to fill in)
+  function taskSeen(){ if (!R || !R.task || !R.doc) return; clearTimeout(R.taskT); R.taskT = setTimeout(() => { taskSave(); const t = R && state.tasks[R.task]; if (R && R.cur >= R.doc.numPages && (R.doc.numPages > 1 || (t && /read/i.test(t.type || "")))) doneBar(); }, 1200); }
+  function taskSave(){
+    if (!R || !R.task || !R.doc) return;
+    clearTimeout(R.taskT);
+    const t = state.tasks[R.task]; if (!t) return;
+    const n = R.doc.numPages, prev = readOn(t, R.fid), far = Math.min(n, Math.max(prev && prev.n === n ? Math.round(Number(prev.p)) || 0 : 0, R.cur));
+    if (prev && prev.p === far && prev.last === R.cur && prev.n === n) return;
+    const after = clone(t); after.read = {f: R.fid, p: far, n, last: R.cur, at: Date.now()};
+    const pct = far >= n ? 100 : Math.round((far - 1) / n * 100);
+    if (!(t.checklist || []).length && t.status !== "done" && pct > (Number(t.pct) || 0)) { after.pct = pct; if (t.status === "todo") after.status = "doing"; }
+    // saved quietly (no undo step for turning a page); it syncs like any change to the task
+    applyChanges([{kind: "task", id: t.id, after}], null);
+  }
+  // The course's next exam (SBPREP.examFor when it's there) and the exam topic a reading belongs to (linked to it, else SBPREP.topicFor,
+  // else the topic whose name shares the most words with the file's)
+  function examFor(cid){
+    if (!cid) return null;
+    try { if (window.SBPREP && SBPREP.examFor) { const id = SBPREP.examFor(cid, todayISO()); return id && state.tasks[id] ? state.tasks[id] : null; } } catch (e) {}
+    const today = todayISO();
+    return Object.values(state.tasks).filter(x => x.courseId === cid && MILESTONE(x.type) && !x.prepFor && x.status !== "done" && x.due && x.due >= today).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0)[0] || null;
+  }
+  const topicsOf = ex => ex && ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics.filter(x => x && x.id && x.name) : [];
+  function topicFor(ex, f, text){
+    const ts = topicsOf(ex); if (!ts.length) return null;
+    const linked = ts.find(x => (x.links || []).some(l => l && l.k === "file" && l.id === f.id)); if (linked) return linked;
+    try { if (window.SBPREP && SBPREP.topicFor) { const id = SBPREP.topicFor(ex.id, [f.name, text || ""].join(" ")); const hit = id && ts.find(x => x.id === id); if (hit) return hit; } } catch (e) {}
+    const words = s => new Set(String(s || "").toLowerCase().replace(/\.(pdf|docx|pptx|xlsx|csv)$/, "").split(/[^a-z0-9]+/).filter(w => w.length > 3));
+    const have = words(f.name + " " + String(text || "").slice(0, 600));
+    let best = null, bs = 0; ts.forEach(x => { const w = [...words(x.name)], s = w.length ? w.filter(y => have.has(y)).length / w.length : 0; if (s > bs) { bs = s; best = x; } });
+    return bs >= 0.5 ? best : null;
+  }
+  // The course's main deck for cards from a reading: SBCARDS.mainDeck when it's there, else the course's biggest deck that isn't a
+  // class recording's deck ("<Code> Lectures"); none: a new "<Code> Cards"
+  function mainDeckFor(cid){
+    if (!cid) return null;
+    try { if (window.SBCARDS && SBCARDS.mainDeck) { const d = SBCARDS.mainDeck(cid); if (d && state.decks[d.id || d]) return state.decks[d.id || d]; } } catch (e) {}
+    const lec = d => (d.origins || []).some(o => o && o.k === "lecture") || / Lectures$/.test(d.name || "");
+    return deckListArr().filter(d => (d.courseId || "") === cid && !lec(d)).sort((a, b) => b.cards.length - a.cards.length)[0] || null;
+  }
+  const newDeckName = cid => { const c = courseOf(cid); return `${c ? courseLabel(c) : "Reading"} Cards`.slice(0, 80); };
+  // What cards made from file f count toward: {deck (main, or null for a new one), newName, ex, topic, line}
+  function anchorOf(f, text){
+    const ex = examFor(f.courseId), topic = ex ? topicFor(ex, f, text) : null;
+    const when = ex && ex.due ? fmtShort(ex.due) : "";
+    return {deck: mainDeckFor(f.courseId), newName: newDeckName(f.courseId), ex, topic,
+      line: ex ? `They count toward your ${ex.title}${when ? `, ${when}` : ""}${topic ? `, in ${topic.name}` : ""}.` : ""};
+  }
+  // the deck choices, the main deck first and chosen
+  function deckOptions(f, a){
+    const decks = deckListArr(), main = a.deck, same = decks.filter(d => d !== main && d.courseId && d.courseId === f.courseId), rest = decks.filter(d => d !== main && !same.includes(d));
+    return `${main ? `<option value="${esc(main.id)}" selected>${esc(main.name)}</option>` : `<option value="" selected>New deck: ${esc(a.newName)}</option>`}${same.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}${main ? `<option value="">New deck: ${esc(a.newName)}</option>` : ""}${rest.length ? `<optgroup label="Other decks">${rest.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</optgroup>` : ""}`;
+  }
+  // the exam topic picker (only when the course's next exam has topics), the matching one chosen
+  function topicSelect(a, id){
+    const ts = topicsOf(a.ex); if (!ts.length) return "";
+    return `<label class="f"><span class="lh">Exam topic</span><select id="${id}"><option value="">None</option>${ts.map(x => `<option value="${esc(x.id)}"${a.topic && a.topic.id === x.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>`;
+  }
+  // Save new cards: tagged with the exam and topic, and the topic's link to the deck counts them, so readiness does. One undoable step
+  function saveAnchored(d, cards, a, topicId, label){
+    const ex = a && a.ex && state.tasks[a.ex.id], tp = ex && topicId ? topicsOf(ex).find(x => x.id === topicId) : null;
+    const tagged = cards.map(c => tp ? Object.assign({}, c, {examId: ex.id, topicId: tp.id}) : c);
+    d.cards = d.cards.concat(tagged); d.updated = Date.now();
+    const ch = [{kind: "deck", id: d.id, after: d}];
+    if (tp) {
+      const ex2 = clone(ex), t2 = ex2.prep.topics.find(x => x.id === tp.id), links = Array.isArray(t2.links) ? t2.links : (t2.links = []);
+      const l = links.find(x => x && x.k === "deck" && x.id === d.id), ids = tagged.map(c => c.id);
+      if (l) { if (Array.isArray(l.cardIds)) l.cardIds = [...new Set(l.cardIds.concat(ids))].slice(-300); }
+      else if (links.length < 8) links.push({k: "deck", id: d.id, title: d.name, cardIds: ids});
+      ch.push({kind: "task", id: ex2.id, after: ex2});
+    }
+    applyChanges(ch, label + (tp ? `, for ${tp.name}` : ""));
+    return tagged;
+  }
+  Object.assign(P, {readerAnchor: anchorOf, readerDeckOptions: deckOptions, readerTopicSelect: topicSelect, readerSaveCards: saveAnchored});
+
+  /* Finished? A small bar on the last page of a task's reading: Mark Done, and Make Cards from the highlights (or the reading) */
+  function doneBar(){
+    if (!R || !R.task || R.doneBar || !R.doc) return;
+    const t = state.tasks[R.task], f = fileOf(); if (!t || !f || t.status === "done") return;
+    const main = dlg.querySelector(".pdr-main"); if (!main) return;
+    R.doneBar = true;
+    const n = mine().filter(h => h.t).length, ex = examFor(f.courseId);
+    const el = document.createElement("div"); el.className = "pdr-done"; el.setAttribute("role", "status");
+    el.innerHTML = `<span class="pdr-done-t"><b>Finished?</b>${ex ? `<span class="mini">Cards count toward your ${esc(ex.title)}${ex.due ? `, ${esc(fmtShort(ex.due))}` : ""}.</span>` : ""}</span>
+      <button type="button" class="btn small primary" data-act="pdr-done">Mark Done</button><button type="button" class="btn small ai-btn" data-act="pdr-done-cards">${n ? `Make Cards From ${n} Highlight${n === 1 ? "" : "s"}` : "Make Cards"}${R.free ? " " + PRO_BADGE : ""}</button><button type="button" class="icon-btn pdr-done-x" data-act="pdr-done-x" aria-label="Hide">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`;
+    main.appendChild(el);
+  }
+  function doneCards(){
+    const f = fileOf(); if (!f || !R) return;
+    if (R.free) { proWhy(READ_WHY); return; }
+    const n = mine().filter(h => h.t).length, a = anchorOf(f, "");
+    if (window.SBCARDS && SBCARDS.make) { const o = {courseId: f.courseId || "", fileId: f.id, title: f.name}; if (n) o.text = mine().filter(h => h.t).sort((x, y) => x.p - y.p).map(h => h.t).join("\n").slice(0, 20000); if (a.ex) o.examId = a.ex.id; if (a.topic) o.topicId = a.topic.id; if (dlg.open) dlg.close(); SBCARDS.make(o); return; }
+    if (window.SBPDE && SBPDE.study) SBPDE.study({from: n ? "hl" : "all"});
+  }
+  P.addFeature({id: "reader", name: "Reader", where: "Open Reading on a reading's task, or any PDF, Word, PowerPoint or Excel file in Files", free: "Read, Highlight, Notes From Highlights", pro: "Ask, Study, Cards From Highlights", icon: '<path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/>'});
+  P.addFeature({id: "pdftools", name: "PDF Tools", where: "In Files, and under More in the Reader", act: "pdt-tools", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h4"/><path d="M15 16l2 2 4-4"/>'});
   let refitRaf = 0;
   Object.assign(P, {openReader: open, reader: () => R, readerBytes: () => R ? bytesOf(R.rev) : Promise.reject(new Error("closed")), readerGo: n => goTo(n),
     // a panel docked beside the page (99-pdf-edit.js) takes Highlights' place, and the pages refit once the column has changed width
@@ -3282,14 +4351,43 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const css = document.createElement("style");
   css.textContent = `
 dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400px)}
+.pdr-task-go{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.nu-acts .pdr-task-go > svg,.nu-acts .btn.primary.pdr-task-go > svg,.plan-side .pdr-task-go > svg{color:inherit;fill:none;stroke:currentColor;filter:none}
+/* Text View: the words of each page at a readable size (phones) */
+.pdr-tvbtn{display:inline-flex;align-items:center;gap:6px}
+@media (min-width:761px){ .pdr-sheet:not([data-tv]) .pdr-tvbtn{display:none} }
+.pdr-pages.pdr-tvbox{--pdr-tvz:1;background:var(--surface)}
+.pdr-page.pdr-tv{width:auto;height:auto;margin:0 auto;max-width:42rem;padding:8px 18px 18px;box-sizing:border-box;background:var(--surface);color:var(--ink);box-shadow:none;border-bottom:1px solid var(--line);font:400 calc(17px * var(--pdr-tvz)) / 1.6 Georgia,"Iowan Old Style","Times New Roman",serif;-webkit-user-select:text;user-select:text}
+.pdr-tv-n{margin:6px 0 4px;color:var(--muted);font-family:var(--body,system-ui)}
+.pdr-tv-p{margin:0 0 .85em;overflow-wrap:anywhere}
+.pdr-tv-h{font-weight:700;font-size:1.15em;line-height:1.35;margin-top:.4em}
+.pdr-tv mark{background:color-mix(in srgb,var(--h) 45%,transparent);color:inherit;border-radius:2px;cursor:pointer}
+.pdr-tv mark.m-u{background:none;text-decoration:underline 2px var(--h)}
+.pdr-tv mark.m-s{background:none;text-decoration:line-through 2px var(--h)}
+.pdr-tv mark.cm{box-shadow:inset 0 -2px 0 var(--h)}
+.pdr-tv .pdr-note{position:static;display:inline-block;vertical-align:middle;margin-right:4px;width:20px;height:20px}
+.pdr-tv .pdr-note svg{width:20px;height:20px}
+.pdr-task-go > svg{flex:none}
+.tv-next{display:flex;margin:10px 0 2px}
+.tv-next .pdr-task-go{min-height:44px;padding:0 16px;font-weight:700}
+.plan-side .pdr-task-go{min-height:32px}
+@media (max-width:560px){ .plan-side .pdr-task-go .pdr-tg-p{display:none} .tv-next .pdr-task-go{width:100%;justify-content:center} }
+@media (max-width:760px){ #view .next-up .nu-acts > .pdr-task-go{grid-column:1 / -1;flex:1 1 100%;justify-content:center} }
+.pdr-done{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px);box-sizing:border-box;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:0 8px 26px rgba(0,0,0,.18)}
+.pdr-done-t{display:grid;gap:1px;min-width:0}
+.pdr-done-t .mini{color:var(--muted)}
+.pdr-done-x{width:32px;height:32px}
+@media (max-width:760px){ .pdr-done{bottom:10px;width:calc(100% - 20px);padding:8px 10px} .pdr-done-t{flex:1 1 100%} }
+.pdr-main:has(.pde-on) .pdr-done{display:none}
 .pdr-sheet{height:100%}
 .pdr-bar{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;padding:6px 16px 10px;border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain}
 .pdr-bar > *{flex:none}
 .pdr-bar2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 16px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--ink) 3%,var(--surface));min-height:53px}   /* tall enough for the 40px comment button, so Read and Mark Up keep the same height and the page doesn't jump */
 .pdr-g-read,.pdr-g-mark{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.pdr-sheet:not([data-mode="mark"]) .pdr-g-mark{display:none}   /* Listen and Contents stay in Mark Up too: the row only gains the colours */
-.pdr-sheet[data-mode="edit"] .pdr-bar2{display:none}
-.pdr-sheet[data-office]:not([data-view])[data-mode="read"] .pdr-bar2{display:none}
+.pdr-sheet[data-mode="edit"] .pdr-bar2{display:none}   /* one reading mode: Read Aloud, Find, the colours, Comment and Pen share its row; Edit PDF has its own */
+.pdr-cmbtn{display:inline-flex;align-items:center;gap:6px}
+.pdr-cmbtn > svg{width:18px;height:18px;flex:none}
+.pdr-modes .pro-badge,.pdr-ai .pro-badge,.pdr-bar2 .pro-badge{margin-left:2px}
 .pdr-tab{flex:none;margin:0 auto -8px;max-width:none;font-weight:700;font-size:.9rem}
 .pdr-sheet[data-free] [data-act="pdr-hl-card"],.pdr-sheet[data-view] .pdr-modes,.pdr-sheet[data-view] [data-act="pdr-hl-note"],.pdr-sheet[data-view] [data-act="pdr-hl-card"],.pdr-sheet[data-view] [data-act="pdr-all-note"]{display:none}
 .pdr-viewnote{color:var(--muted)}
@@ -3317,6 +4415,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-bar.c3 .pdr-fit{display:none}
 .pdr-bar.c4 .pdr-modes .pdr-mode,.pdr-bar.c4 .pdr-modes .pde-mode{font-size:0;padding:0 11px;gap:0}
 .pdr-bar.c4 .pdr-modes .pdr-badge{font-size:.72rem}
+.pdr-bar.c4 .pdr-modes .pro-badge{display:none}
 .pdr-bar.c5{gap:4px;padding-left:10px;padding-right:10px}
 .pdr-bar.c5 .pdr-nav,.pdr-bar.c5 .pdr-zoom{gap:2px}
 .pdr-bar .pdr-fit{gap:0}
@@ -3380,8 +4479,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   dialog:has(.pdr-sheet){box-sizing:border-box;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
   .pdr-main.with-side{grid-template-columns:minmax(0,1fr)}
   .pdr-side{position:absolute;inset:auto 0 0 0;max-height:62%;border-left:0;border-top:1px solid var(--line);box-shadow:0 -10px 30px rgba(0,0,0,.18);border-radius:16px 16px 0 0;z-index:40}
-  /* two tidy rows on a phone, nothing off to the side: what you're doing (Read, Mark Up, Edit) with Ask and Study,
-     then where you are (page and zoom) with Download and Save */
+  /* a phone's rows (placed by the block below): where you are (page and zoom) with Highlights, More and Save at the top; under
+     the page, the reading tools, then what you're doing (Read or Edit PDF) with Ask and Study */
   .pdr-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 6px;padding:8px 10px 10px;overflow:visible}
   .pdr-bar::after{content:"";order:3;flex-basis:100%;height:0}
   .pdr-bar > .spacer{display:none}
@@ -3390,34 +4489,23 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   .pdr-bar > .pdr-nav{order:4;gap:2px}
   .pdr-bar > .pdr-zoom{order:5;gap:2px}
   .pdr-bar > .pdr-out{order:6;margin-left:auto}
-  .pdr-bar .pdr-ai .ai-btn{width:44px;height:44px;min-width:44px;padding:0;justify-content:center;border-radius:999px}
-  .pdr-bar .pdr-ai .ai-btn > svg{width:20px;height:20px}
+  .pdr-bar .pdr-ai .ai-btn{min-height:40px;height:40px;padding:0 12px;justify-content:center;border-radius:999px}
+  .pdr-bar .pdr-ai .ai-btn > svg{width:17px;height:17px}
+  .pdr-bar .pdr-ai .ai-btn .pde-lbl,.pdr-bar.c1 .ai-btn .pde-lbl{display:inline}
   .pdr-bar .pdr-nav .icon-btn,.pdr-bar .pdr-zoom .icon-btn{width:36px;height:36px}
   .pdr-bar .pdr-pg input{width:40px}
   .pdr-bar .pdr-fit{display:none}
-  /* room for the words on the mode switch (the one-row fitting may have turned them into icons) */
-  @media (min-width:380px){ .pdr-bar.c4 .pdr-modes :is(.pdr-mode,.pde-mode){font-size:inherit;padding:0 9px;gap:5px} }
-  /* small phones: the zoom buttons move up beside the mode icons, so the page controls, Download and Save fit below */
-  @media (max-width:379px){ .pdr-bar > .pdr-modes{order:0} .pdr-bar > .pdr-zoom{order:1} }
-  @media (max-width:339px){ .pdr-bar .pdr-ai .ai-btn{width:40px;height:40px;min-width:40px} }
   .pdr-bar2{gap:6px;padding:6px 10px}
-  /* Mark Up on a phone: Listen, Contents, the colours and Highlights stay on one row (the hint makes way) */
-  .pdr-sheet[data-mode="mark"] .pdr-bar2{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  .pdr-sheet[data-mode="mark"] .pdr-bar2 > *{flex-shrink:0}
-  .pdr-sheet[data-mode="mark"] :is(.pdr-markhint,#pdeFindBtn){display:none}   /* Find stays in Read */
-  .pdr-sheet[data-mode="mark"] :is(.pdr-g-read,.pdr-g-mark){flex-wrap:nowrap;gap:4px}
-  .pdr-sheet[data-mode="mark"] .pdr-cols{gap:4px}
-  .pdr-sheet[data-mode="mark"] .pdr-col{width:24px;height:24px}
   .pdr-bar .pdr-out .icon-btn{width:40px;height:40px}
   .pdr-fit{min-height:40px}
 }
-/* Phones: one compact row at the top (page, zoom, Download, Highlights and Save) and one at the bottom, by the thumb: the Read /
-   Mark Up / Edit switch, that mode's tools and, in Read, Ask and Study. The switch and Ask/Study stay in the top bar's markup and
-   are placed over the two ends of the bottom row, which keeps that room free (--pdr-dl, --pdr-dr); the page gets the rest.
-   Edit keeps to that one line too: the tools that fit beside the switch, and More for the rest (99-pdf-edit.js) */
+/* Phones: one compact row at the top (page, zoom, Highlights, More and Save) and two under the page, by the thumb: the tools of
+   what you're doing (the reading tools, or Edit PDF's), then the Read / Edit PDF switch with Ask and Study, all with their words.
+   The switch and Ask/Study stay in the top bar's markup and are placed over the bottom row, which the sheet keeps free for them
+   (its ::after). Edit PDF's tools keep to one line: the ones that fit, and More for the rest (99-pdf-edit.js) */
 @media (max-width:760px){
-  .pdr-sheet{--pdr-dl:112px;--pdr-dr:0px;--pdr-dock:60px}
-  .pdr-sheet[data-mode="read"]{--pdr-dr:96px}
+  .pdr-sheet{--pdr-dl:0px;--pdr-dr:0px;--pdr-dock:56px}
+  .pdr-sheet:not([data-office])::after{content:"";order:3;flex:none;height:var(--pdr-dock);border-top:1px solid var(--line);background:var(--surface)}
   .pdr-sheet > .sheet-head{padding-top:10px;padding-bottom:10px}
   .pdr-sheet > .sheet-head h2{min-width:0;font-size:1.1rem;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pdr-bar,.pdr-bar.c5{flex-wrap:nowrap;gap:6px;padding:6px 10px}
@@ -3432,17 +4520,28 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   .pdr-sheet .pdr-bar .pdr-fit{display:none}
   .pdr-sheet .pdr-bar :is(.pdr-nav,.pdr-zoom) .icon-btn{width:36px;height:36px;min-width:36px}
   .pdr-sheet .pdr-bar .pdr-pg input{width:36px}
-  /* the switch: just its icons, the one in use still marked */
-  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode),.pdr-bar.c4 .pdr-modes > :is(.pdr-mode,.pde-mode){font-size:0;gap:0;padding:0 9px;min-height:40px;height:40px}
-  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode) svg{width:18px;height:18px}
+  /* the switch keeps its words */
+  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode),.pdr-bar.c4 .pdr-modes > :is(.pdr-mode,.pde-mode){font-size:.88rem;gap:5px;padding:0 11px;min-height:40px;height:40px}
+  .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode) svg{width:16px;height:16px}
   .pdr-sheet .pdr-bar .pdr-modes .pdr-badge{font-size:.72rem}
+  .pdr-sheet .pdr-bar .pdr-modes .pro-badge,.pdr-bar.c4 .pdr-modes .pro-badge{display:inline-block}
+  /* free plan: three Pro tags share the row, so the pictures make way for the words */
+  .pdr-sheet[data-free] .pdr-bar :is(.pdr-modes,.pdr-ai) svg{display:none}
+  .pdr-sheet[data-free] .pdr-bar .pdr-ai .ai-btn{padding:0 9px}
+  .pdr-sheet[data-free] .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode){padding:0 9px}
   /* the bottom row */
   .pdr-sheet > .pdr-main{order:1}
   .pdr-sheet > :is(.pdr-bar2,.pde-bar){order:2;border-bottom:0;border-top:1px solid var(--line)}
-  .pdr-sheet > .pdr-bar2,.pdr-sheet[data-mode="mark"] > .pdr-bar2{min-height:var(--pdr-dock);flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:8px calc(var(--pdr-dr) + 14px) 8px calc(var(--pdr-dl) + 16px)}
+  .pdr-sheet > .pdr-bar2{min-height:var(--pdr-dock);flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:8px 10px}
   .pdr-sheet > .pdr-bar2 > *{flex-shrink:0}
-  .pdr-sheet > .pdr-bar2 :is(.pdr-g-read,.pdr-g-mark){flex-wrap:nowrap;gap:4px}
-  .pdr-sheet > .pdr-bar2 .pdr-markhint,.pdr-sheet[data-mode="mark"] > .pdr-bar2 #pdeTocBtn{display:none}
+  .pdr-sheet > .pdr-bar2 :is(.pdr-g-read,.pdr-g-mark){flex-wrap:nowrap;gap:6px}
+  /* the colours come up with the selection, and Contents is under More: the row is Read Aloud, Find, Comment and Pen, in words */
+  .pdr-sheet:not([data-office]) > .pdr-bar2 .pdr-cols,.pdr-sheet > .pdr-bar2 .pdr-markhint,.pdr-sheet > .pdr-bar2 #pdeTocBtn,.pdr-sheet > .pdr-bar2 #pdeFindBtn,.pdr-sheet > .pdr-bar2 > .spacer{display:none}   /* Find and Contents are under More */
+  /* the free plan: on a phone the reading row and the mode switch keep to their words (tapping Read Aloud or Comment says what Pro adds,
+     and Edit PDF asks before it uses the free edit), so the rows fit */
+  .pdr-sheet > .pdr-bar2 .pro-badge,.pdr-modes .pde-free{display:none}
+  .pdr-pop{flex-wrap:wrap;max-width:calc(100% - 12px);box-sizing:border-box}
+  .pdr-sheet > .pdr-bar2 .btn.small{min-height:40px;padding:0 10px}
   /* Highlights: its count, with a marker for the word */
   .pdr-sheet .pdr-out #pdrSideBtn{font-size:0;gap:4px;min-width:44px;min-height:40px;padding:0 10px}
   .pdr-sheet .pdr-out #pdrSideBtn::before{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:var(--pdr-hl-ico) center/contain no-repeat;mask:var(--pdr-hl-ico) center/contain no-repeat}
@@ -3450,9 +4549,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   .pdr-sheet[data-mode="edit"] .pdr-out #pdrSideBtn{display:none}   /* Save takes its place while editing */
   .pdr-sheet .pdr-out > a.btn{font-size:0;gap:0;min-width:40px;min-height:40px;padding:0 10px}   /* a Word or PowerPoint file's Download: its icon */
   .pdr-sheet{--pdr-hl-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 11l-6 6v3h9l3-3'/%3E%3Cpath d='M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4'/%3E%3C/svg%3E")}
-  /* a Word, PowerPoint or Excel file in Read has no tools row: the switch gets a row of its own */
-  .pdr-sheet[data-office]:not([data-view])[data-mode="read"]::after{content:"";order:3;flex:none;height:var(--pdr-dock);border-top:1px solid var(--line);background:color-mix(in srgb,var(--ink) 3%,var(--surface))}
-  html .pde-saybar{bottom:calc(var(--pdr-dock,60px) + 10px)}
+  html .pde-saybar{bottom:calc(var(--pdr-dock,56px) * 2 + 10px)}
 }
 `;
   document.head.appendChild(css);
@@ -3558,7 +4655,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const day = SBCLS.classesOf(c).filter(x => x.date === d && !x.skipped);
     return day.find(x => m >= tm(x.start) - 15 && m <= tm(x.end || x.start) + 90) || (day.length === 1 ? day[0] : null); } catch (e) { return null; } };
   const titleFor = cid => { const c = courseOf(cid), x = classNow(c); return `${c ? (c.code || c.name) + " " : ""}${x ? x.title : "Lecture"}, ${fmtShort(todayISO())}`; };
-  const LEC_WHY = "Record a Lecture: record a class, then get a tidy transcript and a summary in the course's Lectures. Pro records every class.";
+  const LEC_WHY = "Capture This Class: record a class, or add photos or slides, then get a summary, study notes, cards and exam prep from it. Pro captures every class.";
   function open(cidIn){
     if (REC && REC.view !== "setup") { sheet(); return; }
     // free plan: one lecture every two weeks (PLAN.runsLeft "lecture"), counted when recording starts
@@ -3570,7 +4667,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     sheet();
   }
   function sheet(){
-    const body = `<div class="sheet lec-sheet">${head("Record a Lecture")}<div class="sheet-body lec-body"></div><div class="sheet-foot lec-foot"></div></div>`;
+    const body = `<div class="sheet lec-sheet">${head("Record This Class")}<div class="sheet-body lec-body"></div><div class="sheet-foot lec-foot"></div></div>`;
     if (!dlg.open || !dlg.querySelector(".lec-body")) openSheet(body);
     draw();
   }
@@ -3582,7 +4679,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     REC.cid = c ? c.value : REC.cid; REC.title = titleFor(REC.cid); REC.captions = !!(cap && cap.checked);
     try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
     try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
-    if (REC.free && !REC.counted && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
+    // the free plan's free lecture is taken on the server before recording starts
+    if (REC.free && !REC.counted) { const R0 = REC, ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("lecture", null, {quiet: true, why: LEC_WHY}); if (!ok || REC !== R0) return; REC.counted = true; }
     let stream;
     REC.err = ""; REC.errBtn = "";
     REC.aiCaps = REC.captions && capsKind() === "ai";
@@ -3604,6 +4702,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const mk = () => new MediaRecorder(stream, mime ? {mimeType: mime, audioBitsPerSecond: 32000} : {audioBitsPerSecond: 32000});
     REC.draftId = "ld" + uid(); REC.nc = 0; REC.ns = 0; D.meta(draftMeta(REC));
     REC.mr = mk(); REC.mr.ondataavailable = e => { if (e.data && e.data.size && REC) { REC.chunks.push(e.data); D.part(REC.draftId, "c" + pad(REC.nc++), e.data); D.meta(draftMeta(REC)); } }; REC.mr.start(10000);
+    if (REC.free && REC.counted && !REC.saidFree) { REC.saidFree = true; PLAN.freeUsed("lecture"); }
     const seg = () => { if (!REC || !REC.stream) return; const r = mk(), parts = []; r.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); }; r.onstop = () => { if (parts.length && REC) { const b = new Blob(parts, {type: r.mimeType || mime}); REC.segs.push(b); D.part(REC.draftId, "s" + pad(REC.ns++), b); } }; try { r.start(); REC.seg = r; REC.segAt.push(elapsed()); } catch (e) { REC.seg = null; REC.noSeg = true; } };
     seg();
     REC.segTimer = setInterval(() => { if (!REC || REC.view !== "rec" || REC.pauseAt || REC.noSeg) return; try { REC.seg.stop(); } catch (e) {} seg(); }, SEG_MS);
@@ -3612,6 +4711,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     window.addEventListener("beforeunload", unloadGuard);
     draw(); pill();
   }
+  // the recording is kept by default wherever it can be (signed in, the desktop app, or a connected Google Drive or OneDrive)
+  const canKeep = () => !!caps.assets || sbActive() || !!DESK || !!(window.SBCLOUD && SBCLOUD.choices && SBCLOUD.choices().length);
   const elapsed = () => !REC || !REC.t0 ? 0 : (REC.pauseAt || REC.tEnd || Date.now()) - REC.t0 - REC.pausedMs;
   const unloadGuard = e => { if (REC && (REC.view === "rec")) { e.preventDefault(); e.returnValue = ""; } };
   function meter(){
@@ -3706,8 +4807,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     REC.text = joinTranscript(REC.pieces, REC.marks); REC.by = REC.text ? (REC.aiCaps && !REC.capMiss && !REC.capPend ? "ai" : "live") : "";
     REC.tp = REC.pieces.map(p => ({t: p.t, s: p.s})); REC.tpLive = !REC.aiCaps;
     if (REC.aiCaps && REC.capMiss) toast("A few seconds of captions were missed. Transcribe with AI to fill them in.");
-    REC.view = "review"; D.meta(draftMeta(REC)); REC.keep = !!caps.assets || sbActive() || !!DESK;
+    REC.view = "review"; D.meta(draftMeta(REC)); REC.keep = canKeep();
     pill(); sheet();
+    // transcribed by itself when an AI that can listen is set up (and was agreed to): no empty box to fill in
+    if (REC.segs.length && !String(REC.text || "").trim() && canHear() && aiConsented(audioProv())) transcribe();
   }
   async function discard(){
     if (!REC) return;
@@ -3844,7 +4947,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const nm = $("#lecName"), cs = $("#lecCourse");
     if (cs) R.cid = cs.value;
     R.title = (nm && nm.value.trim()) || titleFor(R.cid);
-    if (!courseOf(R.cid)) { R.err = "Choose the course this lecture belongs to."; draw(); return; }
+    if (!courseOf(R.cid)) { R.err = "Choose the course this class belongs to."; draw(); return; }
     const keep = "keep" in o ? !!o.keep : !!($("#lecKeep") && $("#lecKeep").checked), ws = $("#lecWhere");
     if (ws) R.where = ws.value;
     if (o.where) R.where = o.where;
@@ -3870,21 +4973,24 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (aiReady() && raw.length > 80) {
       const limit = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(aiErr("slow", "The AI took too long.")), ms))]);
       try { org = await limit(organize(raw, R.title), 240000); } catch (e) { console.warn("lecture: organize", e); }
-      if (REC === R) { R.busy = `${aiWho("AI")} is writing the summary…`; draw(); }
+      if (REC === R) { R.busy = "Writing the summary…"; draw(); }
       try { sum = await limit(summarize(raw, R.title, courseLabel(c)), 150000); } catch (e) { console.warn("lecture: summary", e); }
-      if (!org || !sum) toast("The AI couldn't finish everything. You can try again from the lecture.");
+      if (!org || !sum) toast("The AI couldn't finish everything. You can try again from the class.");
     }
     const RP = window.SBREPLAY, fid = uid(), tAt = RP ? RP.anchors(raw, R.tp, R.tpLive) : [];
     const typedNote = RP ? RP.typedNote(R, fid, R.cid) : null;
     const f = normFile({id: fid, name: R.title, courseId: R.cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long.`,
       revs: rev ? [rev] : [], dur: Math.round(R.dur / 1000), ...(R.localCopy && !rev && !cloudRec ? {desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long. The recording was saved to the device it was made on.`} : {}), ...(cloudRec ? {cloud: cloudRec, url: cloudRec.url} : {}), tr: raw ? Object.assign({text: raw.slice(0, 200000), by: R.by || "typed", at: Date.now()}, tAt.length ? {tAt} : {}) : null,
-      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, typedNote ? {att: [{k: "note", id: typedNote.id}]} : {})});
+      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, typedNote ? {att: [{k: "note", id: typedNote.id}]} : {}, R.free && R.counted ? {taste: true} : {})});
     ui.courseTab = "lectures"; ui.courseTabFor = R.cid;
-    applyChanges([{kind: "file", id: f.id, after: f}].concat(typedNote ? [{kind: "note", id: typedNote.id, after: typedNote}] : []), `Saved “${R.title}” to Lectures`);
+    applyChanges([{kind: "file", id: f.id, after: f}].concat(typedNote ? [{kind: "note", id: typedNote.id, after: typedNote}] : []), `Saved “${R.title}” to Classes`);
     if (R.url) URL.revokeObjectURL(R.url);
     if (R.draftId) draftDrop(R.draftId);
     if (REC === R) { REC = {view: "done", fileId: f.id, cid: R.cid}; pill(); draw(); }
+    // with its summary, the class goes on by itself: study notes, draft cards, and its exam's prep (99-lecture-chain.js)
+    autoChain(f.id);
   }
+  const autoChain = fid => { try { if (window.SBLC && SBLC.auto) SBLC.auto(fid); } catch (e) { console.warn("class chain", e); } };
 
   /* ---------- Drawing ---------- */
   function paintTime(){ const el = document.querySelector(".lec-time"); if (el) el.textContent = clock(elapsed()); const p = document.querySelector("#lecPill .lp-t"); if (p) p.textContent = clock(elapsed()); }
@@ -3904,9 +5010,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const courseSel = id => `<label class="f">Course<select id="lecCourse"><option value="">Choose a course</option>${coursesArr().map(c => `<option value="${esc(c.id)}"${c.id === REC.cid ? " selected" : ""}>${esc(courseLabel(c))}</option>`).join("")}</select></label>`;
     if (REC.view === "setup") {
       const fc = REC.fixed && courseOf(REC.cid);
-      b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the lecture when you stop.</p>` : courseSel()}
+      b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the class when you stop.</p>` : courseSel()}
         ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
-        ${REC.free ? `<p class="lec-free mini" role="note"><b>Your free lecture.</b> The free plan records one lecture every two weeks (the next comes ${esc(PLAN.runsBack("lecture"))}), or every class with Pro. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
+        ${REC.free ? `<p class="lec-free mini" role="note">${REC.counted ? `<b>This is your free class.</b> The next one comes ${esc(PLAN.runsBack("lecture"))}.` : `<b>Recording uses your free class.</b> ${esc(PLAN.freeLabel("lecture", {as: "line"}))}`} Pro captures every class. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
         <p class="mini">Ask your instructor before you record a class. The microphone is on only while you record, and you can keep using Studyboard: close this window and a Recording button stays on screen.</p>`;
       f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary lec-go" data-act="lec-start"><i class="lec-dot" aria-hidden="true"></i>Start Recording</button>`;
       const cs = $("#lecCourse"); if (cs) cs.addEventListener("change", () => { REC.cid = cs.value; REC.title = titleFor(cs.value); });
@@ -3929,19 +5035,20 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const clouds = window.SBCLOUD ? SBCLOUD.choices() : [], where = REC.where || (window.SBCLOUD && SBCLOUD.target()) || "studyboard";
       const mb = REC.blob ? Math.max(0.1, REC.blob.size / 1048576) : 0, store = !!caps.assets || sbActive() || !!DESK || clouds.length > 0;
       const full = REC.full ? `<div class="lec-full" role="alert"><b>${REC.full === "too_large" ? "This recording is too big for your Studyboard storage" : "Your Studyboard storage is full"}</b>
-          <span class="mini">Keep the recording somewhere else. The transcript and summary still save to the course's Lectures.</span>
+          <span class="mini">Keep the recording somewhere else. The transcript and summary still save to the course's Classes.</span>
           <div class="row-actions"><button type="button" class="btn small primary" data-act="lec-full-dl">Save to This Device</button>${clouds.map(p => `<button type="button" class="btn small" data-act="lec-full-cloud" data-where="${p}">Save to ${esc(CLOUD_NAMES[p])}</button>`).join("")}${!clouds.length && window.SBCLOUD && !P.locked() ? `<button type="button" class="btn small" data-act="lec-full-connect">Connect Google Drive or OneDrive</button>` : ""}${typeof PLAN !== "undefined" && PLAN && P.locked() ? `<button type="button" class="btn small" data-act="lec-full-more">Get More Storage</button>` : ""}<button type="button" class="btn small" data-act="lec-full-skip">Save Without It</button></div></div>` : "";
-      b.innerHTML = `${err}${full}<label class="f">Lecture name<input type="text" id="lecName" maxlength="120" value="${esc(REC.title)}"></label>
+      b.innerHTML = `${err}${full}<label class="f">Class name<input type="text" id="lecName" maxlength="120" value="${esc(REC.title)}"></label>
         ${REC.fixed && courseOf(REC.cid) ? "" : courseSel()}
         <div class="lec-sum"><span class="mini">${clock(REC.dur)} · ${mb.toFixed(1)} MB${REC.marks.length ? ` · ${REC.marks.length} mark${REC.marks.length === 1 ? "" : "s"}` : ""}</span></div>
         <audio controls preload="metadata" src="${esc(REC.url)}" class="lec-audio"></audio>
-        <label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (by AI)" : REC.by === "live" ? " (live captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="No transcript yet. Type notes here, or transcribe the recording.">${esc(REC.text || "")}</textarea></label>
+        ${String(REC.text || "").trim() || REC.typing ? `<label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (by AI)" : REC.by === "live" ? " (live captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="Type what was covered.">${esc(REC.text || "")}</textarea></label>`
+          : `<p class="lec-notr mini" id="lecNoTr">No transcript yet.${REC.segs.length && canHear() ? "" : ` <button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</p>`}
         ${window.SBREPLAY ? SBREPLAY.recNotesHtml(REC, true) : ""}
-        ${REC.segs.length ? (canHear() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-ai">${AI_ICON} ${REC.by === "ai" ? "Transcribe Again" : "Transcribe with AI"}</button><span class="mini">The audio goes to ${esc(hearWho())}${REC.segs.length > 1 ? ` in ${REC.segs.length} parts` : ""}.</span></div>` : `<p class="mini">With a Gemini or OpenAI key (Settings, AI Features), the recording can be transcribed by AI.</p>`) : ""}
+        ${REC.segs.length ? (canHear() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-ai">${AI_ICON} ${REC.by === "ai" ? "Transcribe Again" : "Transcribe with AI"}</button><span class="mini">The audio goes to ${esc(hearWho())}${REC.segs.length > 1 ? ` in ${REC.segs.length} parts` : ""}.</span>${String(REC.text || "").trim() || REC.typing ? "" : `<button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</div>` : `<p class="mini">With a Gemini or OpenAI key (Settings, AI Features), the recording can be transcribed by AI.</p>`) : ""}
         <label class="lec-tg"><input type="checkbox" id="lecKeep"${REC.keep && store ? " checked" : ""}${store ? "" : " disabled"}><span><b>Keep the recording</b><span class="mini">${!store ? "Sign in to keep recordings in your file storage." : where !== "studyboard" ? `With the lecture, to listen back. ${mb.toFixed(1)} MB in your ${esc(CLOUD_NAMES[where])}, not your Studyboard storage.` : `With the lecture, to listen back. Uses ${mb.toFixed(1)} MB of your file storage.`}</span></span></label>
         ${clouds.length ? `<label class="f lec-where"><span class="lh">Keep It In</span><select id="lecWhere">${[["studyboard", "Studyboard"]].concat(clouds.map(p => [p, CLOUD_NAMES[p]])).map(([v, n]) => `<option value="${v}"${v === where ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
-        <p class="mini">${aiReady() ? `Save puts it in the course's Lectures, where ${esc(aiWho("AI"))} tidies the transcript and writes a summary.` : "Save puts it in the course's Lectures. Set up AI (Settings, AI Features) for a tidied transcript and summary too."}</p>`;
-      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><button type="button" class="btn primary" data-act="lec-save">Save Lecture</button>`;
+        <p class="mini">${aiReady() ? "Save puts it in the course's Classes with a tidy transcript, a summary, study notes and draft cards." : "Save puts it in the course's Classes. Set up AI (Settings, AI Features) for a summary, study notes and cards too."}</p>`;
+      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><button type="button" class="btn primary" data-act="lec-save">Save Class</button>`;
       { const ws = $("#lecWhere"), kb = $("#lecKeep"); if (ws) ws.addEventListener("change", () => { REC.where = ws.value; if (kb && !kb.checked) kb.checked = true; const t = $("#lecText"); if (t) REC.text = t.value; REC.keep = true; draw(); }); if (kb) kb.addEventListener("change", () => { REC.keep = kb.checked; }); }
       if (window.SBREPLAY) SBREPLAY.recNotesWire(REC, elapsed, draftSoon);
       const tx = $("#lecText"); if (tx) tx.addEventListener("input", () => { REC.text = tx.value; draftSoon(); if (REC.by !== "typed") REC.by = REC.by ? REC.by + "+typed" : "typed"; });
@@ -3952,8 +5059,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     }
     if (REC.view === "done") {
       const lf = state.files[REC.fileId], c = courseOf(REC.cid);
-      b.innerHTML = `<div class="lec-done"><span class="lec-ok" aria-hidden="true">✓</span><b>Saved</b><p class="mini">${lf ? `“${esc(lf.name)}” is in ${esc(c ? courseLabel(c) : "the course")}'s Lectures.` : "Saved to Lectures."}</p></div>${lf && window.SBLC ? SBLC.lectureHtml(lf.id) : ""}`;
-      f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button>${lf ? `<button type="button" class="btn primary" data-act="lec-view" data-id="${esc(REC.fileId)}">Open Lecture</button>` : ""}`;
+      b.innerHTML = `<div class="lec-done"><span class="lec-ok" aria-hidden="true">✓</span><b>Saved</b><p class="mini">${lf ? `“${esc(lf.name)}” is in ${esc(c ? courseLabel(c) : "the course")}'s Classes.` : "Saved to Classes."}</p></div>${lf && window.SBLC ? SBLC.lectureHtml(lf.id) : ""}`;
+      f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button>${lf ? `<button type="button" class="btn primary" data-act="lec-view" data-id="${esc(REC.fileId)}">Review Notes</button>` : ""}`;
     }
   }
   function pill(){
@@ -3970,8 +5077,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     } else {
       el.className = "lp-card";
       const busy = REC.view === "busy";
-      el.innerHTML = `<span class="lp-ic" aria-hidden="true">${busy ? `<span class="ai-spin"></span>` : MIC_SVG}</span><span class="lp-txt"><b>${busy ? "Transcribing your lecture" : "Lecture recorded"}</b><span>${esc([c ? courseLabel(c) : "", REC.dur ? clock(REC.dur) : "", busy ? "" : "Not saved yet"].filter(Boolean).join(" · "))}</span></span><span class="lp-go">${busy ? "Open" : "Name and Save"}</span>`;
-      el.setAttribute("aria-label", busy ? "Transcribing your lecture. Open the recorder" : "Lecture recorded, not saved yet. Open the recorder to name and save it");
+      el.innerHTML = `<span class="lp-ic" aria-hidden="true">${busy ? `<span class="ai-spin"></span>` : MIC_SVG}</span><span class="lp-txt"><b>${busy ? "Transcribing your class" : "Class recorded"}</b><span>${esc([c ? courseLabel(c) : "", REC.dur ? clock(REC.dur) : "", busy ? "" : "Not saved yet"].filter(Boolean).join(" · "))}</span></span><span class="lp-go">${busy ? "Open" : "Name and Save"}</span>`;
+      el.setAttribute("aria-label", busy ? "Transcribing your class. Open the recorder" : "Class recorded, not saved yet. Open the recorder to name and save it");
     }
   }
   dlg.addEventListener("close", () => { setTimeout(pill, 0); if (REC && REC.view === "done") REC = null; if (REC && REC.view === "setup") REC = null; });
@@ -3991,8 +5098,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const lecturesOf = cid => Object.values(state.files).filter(f => f.courseId === cid && isLecture(f)).sort((a, b) => (b.created || 0) - (a.created || 0));
   const MIC_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   const DOC_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h2"/></svg>';
-  const SUM_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 12l2 2 4-4M9 17h6"/></svg>';
-  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}">${MIC_SVG}<span>Record Lecture</span></button>` : "";
+  const LISTEN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg>';
+  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}" data-ra-keep>${MIC_SVG}<span>Record This Class</span></button>` : "";
   // o.skip: recordings shown under their class instead (99-class-sessions.js); o.quiet: nothing when there's nothing left
   function listHtml(c, o){
     o = o || {};
@@ -4004,7 +5111,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (o.quiet && !ls.length && !ds.length) return "";
     return `<section class="lec-tab" style="--c:${esc(c.color)}"><h2 class="sec"><span class="t">${esc(o.title || "Lectures")}</span><span class="n">${ls.length || ""}</span></h2>
       ${ds.length ? `<ul class="lec-list lec-drafts">${ds.map(drow).join("")}</ul>` : ""}
-      ${ls.length ? `<ul class="lec-list">${ls.map(row).join("")}</ul>` : `<div class="empty"><strong>No Lectures Yet</strong>Record a class with Record Lecture above. It's kept here with its transcript and summary.</div>`}</section>`;
+      ${ls.length ? `<ul class="lec-list">${ls.map(row).join("")}</ul>` : `<div class="empty"><strong>No Classes Captured Yet</strong>Record a class with Record This Class above. It's kept here with its transcript and summary.</div>`}</section>`;
   }
   function docHtml(text){
     let h = "", ul = false, para = [];
@@ -4084,28 +5191,35 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     b.dataset.id = fid; delete b.dataset.rpItem;
     if (String(doc).startsWith("rp:") && window.SBREPLAY) { const [, k, ...a] = String(doc).split(":"); SBREPLAY.drawItem(fid, k, a.join(":")); return; }
     if (!doc) {
-      b.innerHTML = `<p class="mini lec-meta">${esc([d, f.dur ? clock(f.dur * 1000) + " long" : ""].filter(Boolean).join(" · "))}</p>
-        <div class="lec-files">
-          <button type="button" class="lec-fopt" data-act="lec-doc" data-id="${esc(fid)}" data-doc="org">${DOC_SVG}<b>Transcript</b><span class="mini">${L.org ? "Everything that was said, organized into paragraphs and sections" : raw ? "Everything that was said" : "No transcript was saved"}</span></button>
-          <button type="button" class="lec-fopt" data-act="lec-doc" data-id="${esc(fid)}" data-doc="sum">${SUM_SVG}<b>Summary</b><span class="mini">${L.sum ? "The main ideas, key terms and takeaways" : "Not written yet"}</span></button>
-        </div>
+      // the summary reads right here, at the top of the class (with Listen when it's there); the full text is one tap away
+      const rec = !(L.src), sumT = String(L.sum || "").trim(), mins = Math.max(1, Math.round(sumT.split(/\s+/).length / 150));
+      const listen = sumT && window.SBLISTEN && SBLISTEN.open ? `<button type="button" class="btn small lec-listen" data-act="lec-listen" data-id="${esc(fid)}" aria-label="Listen to the summary, about ${mins} ${mins === 1 ? "minute" : "minutes"}">${LISTEN_SVG}Listen, ${mins} min</button>` : "";
+      const srcLine = L.src === "photo" ? "From photos of the board or slides" : L.src === "slides" ? "From slides or notes" : L.src === "paste" ? "From pasted notes" : f.dur ? clock(f.dur * 1000) + " long" : "";
+      const canSum = (raw || L.org || "").trim().length > 80;
+      b.innerHTML = `<p class="mini lec-meta">${esc([d, srcLine].filter(Boolean).join(" · "))}</p>
+        <section class="lec-sumv" aria-label="Summary"><div class="lec-sumh"><h3>Summary</h3>${listen}${sumT && canSum && aiReady() && !CAPBUSY.has(fid) ? `<button type="button" class="link-btn lec-again" data-act="lec-make" data-id="${esc(fid)}" data-doc="sum">Write It Again</button>` : ""}</div>
+          ${sumT ? `<div class="lec-docv">${(window.SBREPLAY && SBREPLAY.docHtml(f, "sum", sumT)) || docHtml(sumT)}</div>`
+            : CAPBUSY.has(fid) ? `<p class="lec-busy"><span class="ai-spin" aria-hidden="true"></span> Writing the summary…</p>`
+            : `<p class="mini">${canSum ? (aiReady() ? "Not written yet." : "Set up AI (Settings, AI Features) for a summary of this class.") : raw ? "This class is too short to summarize." : rec ? "This class was saved without a transcript." : "This class has no text yet."}</p>${canSum && aiReady() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-make" data-id="${esc(fid)}" data-doc="sum">${AI_ICON} Write It Now</button></div>` : ""}`}</section>
+        <div class="lec-files lec-one"><button type="button" class="lec-fopt" data-act="lec-doc" data-id="${esc(fid)}" data-doc="org">${DOC_SVG}<b>${rec ? "Transcript" : "Full Text"}</b><span class="mini">${rec ? (L.org ? "Everything that was said, organized into paragraphs and sections" : raw ? "Everything that was said" : "No transcript was saved") : raw ? "Everything read from the photos, slides or notes" : "No text was saved"}</span></button></div>
         ${window.SBREPLAY ? SBREPLAY.mainHtml(f) : ""}
         ${window.SBLC ? SBLC.lectureHtml(fid) : ""}
         ${attHtml(f)}
         ${(f.revs.length || f.cloud) && !window.SBREPLAY ? `<div class="lec-audio-slot">${lecUrl ? `<audio controls preload="metadata" src="${esc(lecUrl)}" class="lec-audio"></audio>` : `<p class="mini">Loading the recording…</p>`}</div>` : ""}`;
-      ft.innerHTML = `<button type="button" class="btn danger" data-act="lec-del" data-id="${esc(fid)}">Delete</button><span class="spacer"></span><button type="button" class="btn" data-act="lec-bk" data-id="${esc(fid)}">Back Up</button><button type="button" class="btn" data-act="lec-ren" data-id="${esc(fid)}">Rename</button><button type="button" class="btn primary" data-act="close">Done</button>`;
+      // one primary (Done); Rename, Back Up and Delete are rare, so they wait under More
+      ft.innerHTML = `<details class="lec-more"><summary class="btn">More</summary><div class="lec-more-m" role="menu"><button type="button" class="btn" role="menuitem" data-act="lec-ren" data-id="${esc(fid)}">Rename</button>${rec ? `<button type="button" class="btn" role="menuitem" data-act="lec-bk" data-id="${esc(fid)}">Back Up</button>` : ""}<button type="button" class="btn danger" role="menuitem" data-act="lec-del" data-id="${esc(fid)}">Delete</button></div></details><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
       return;
     }
-    const text = doc === "sum" ? L.sum : (L.org || raw), name = doc === "sum" ? "Summary" : "Transcript";
+    const text = doc === "sum" ? L.sum : (L.org || raw), name = doc === "sum" ? "Summary" : L.src ? "Full Text" : "Transcript";
     const src = raw || L.org || "", canMake = src.trim().length > 80;
     b.innerHTML = `<div class="lec-doc-head"><button type="button" class="link-btn" data-act="lec-doc" data-id="${esc(fid)}" data-doc="" aria-label="Back to ${esc(f.name)}">‹ Back</button><h3>${name}</h3></div>
-      ${text ? `<div class="lec-docv">${(window.SBREPLAY && SBREPLAY.docHtml(f, doc, text)) || docHtml(text)}</div>` : `<div class="empty"><strong>No ${name} Yet</strong>${canMake ? (aiReady() ? `${esc(aiWho("AI"))} can write it from the transcript.` : "Set up AI (Settings, AI Features), then Write It Now.") : src ? "The transcript is too short to summarize." : "This lecture was saved without a transcript."}</div>`}`;
+      ${text ? `<div class="lec-docv">${(window.SBREPLAY && SBREPLAY.docHtml(f, doc, text)) || docHtml(text)}</div>` : `<div class="empty"><strong>No ${name} Yet</strong>${canMake ? (aiReady() ? "AI can write it from the transcript." : "Set up AI (Settings, AI Features), then Write It Now.") : src ? "The transcript is too short to summarize." : "This class was saved without a transcript."}</div>`}`;
     ft.innerHTML = `<span class="spacer"></span>${canMake && (doc === "sum" || !L.org) ? `<button type="button" class="btn ai-btn" data-act="lec-make" data-id="${esc(fid)}" data-doc="${doc}">${AI_ICON} ${text ? "Write It Again" : "Write It Now"}</button>` : ""}${text ? `<button type="button" class="btn" data-act="lec-copy" data-id="${esc(fid)}" data-doc="${doc}">Copy</button>` : ""}<button type="button" class="btn primary" data-act="close">Done</button>`;
   }
   async function remake(fid, doc){
     const f = state.files[fid], srcText = f && ((f.tr && f.tr.text) || (f.lec && f.lec.org) || ""); if (!f || !srcText) return;
     if (!aiReady()) { aiSetupSheet(true); return; }
-    const b = dlg.querySelector(".lec-view"); if (b) b.innerHTML = `<p class="lec-busy"><span class="ai-spin" aria-hidden="true"></span> ${doc === "sum" ? `${esc(aiWho("AI"))} is writing the summary…` : "Organizing the transcript…"}</p>`;
+    const b = dlg.querySelector(".lec-view"); if (b) b.innerHTML = `<p class="lec-busy"><span class="ai-spin" aria-hidden="true"></span> ${doc === "sum" ? "Writing the summary…" : "Organizing the transcript…"}</p>`;
     let out = "";
     const limit = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(aiErr("slow", "The AI took too long. Try again in a moment.")), ms))]);
     let ctx = ""; try { ctx = await lecContext(f); } catch (e) {}
@@ -4115,8 +5229,98 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (out && cur) applyChanges([{kind: "file", id: fid, after: Object.assign(clone(cur), {updated: Date.now(), lec: Object.assign({}, cur.lec || {}, {[doc]: out.slice(0, doc === "sum" ? 20000 : 200000), at: Date.now()})})}], doc === "sum" ? "Summary written" : "Transcript organized");
     drawLecture(fid, doc);
   }
+  /* Capture This Class without a recording: photos of the board or slides (Photo to Note reads them), or slides and notes (a file,
+     or pasted text). Each is saved as the same class entry a recording makes (a file in "lectures" with its text in f.tr, and
+     f.lec.src saying where it came from: photo, slides or paste), so the same summary and the same chain to the exam follow */
+  const CAPBUSY = new Set();
+  // the free plan: a capture uses the same free class a recording does (PLAN "lecture"), taken before anything is sent
+  const captureCan = () => {
+    if (!P.locked()) return true;
+    const L = typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+    if (L && L.runsLeft("lecture") > 0) return true;
+    if (L) L.runsGone("lecture", LEC_WHY); else proWhy(LEC_WHY);
+    return false;
+  };
+  async function captureGate(){
+    if (!P.locked()) return {ok: true, taste: false};
+    if (!captureCan()) return {ok: false};
+    const L = PLAN;
+    if (!(await L.takeRun("lecture", null, {quiet: true, why: LEC_WHY}))) return {ok: false};
+    try { L.freeUsed("lecture"); } catch (e) {}
+    return {ok: true, taste: true};
+  }
+  async function capture(o){
+    const cid = courseOf(o.cid) ? o.cid : ""; if (!cid) return "";
+    const text = String(o.text || "").trim().slice(0, 200000), fid = uid(), how = {photo: "photos", slides: "slides or notes", paste: "pasted notes"}[o.src] || "notes";
+    const f = normFile(Object.assign({id: fid, name: String(o.title || titleFor(cid)).trim().slice(0, 120), courseId: cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), revs: [],
+      desc: `Captured ${fmtShort(todayISO())} from ${how}.`, tr: text ? {text, by: o.src === "paste" ? "typed" : "ai", at: Date.now()} : null,
+      lec: Object.assign({org: "", sum: "", at: Date.now(), src: o.src || "paste"}, o.att && o.att.length ? {att: o.att.slice(0, 20)} : {}, o.taste ? {taste: true} : {})}, o.cls ? {cls: o.cls} : {}));
+    const ai = text.length > 80 && aiReady();
+    if (ai) CAPBUSY.add(fid);
+    ui.courseTab = "lectures"; ui.courseTabFor = cid;
+    applyChanges([{kind: "file", id: fid, after: f}], `Saved “${f.name}” to Classes`, {label: "Open", fn: () => lectureSheet(fid)});
+    try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
+    try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
+    if (ai) {
+      const limit = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(aiErr("slow", "The AI took too long.")), ms))]);
+      let sum = "", ctx = "";
+      try { ctx = await lecContext(f); } catch (e) { ctx = ""; }
+      try { sum = await limit(summarize(text, f.name, courseLabel(courseOf(cid)), ctx), 150000); } catch (e) { console.warn("class capture: summary", e); toast("The AI couldn't write the summary this time. You can try again from the class."); }
+      CAPBUSY.delete(fid);
+      const cur = state.files[fid];
+      if (cur && sum) applyChanges([{kind: "file", id: fid, after: Object.assign(clone(cur), {updated: Date.now(), lec: Object.assign({}, cur.lec || {}, {sum: sum.slice(0, 20000), at: Date.now()})})}], "");
+      if (dlg.open && dlg.querySelector(`.lec-view[data-id="${CSS.escape(fid)}"]`)) drawLecture(fid, "");
+    }
+    autoChain(fid);
+    return fid;
+  }
+  // Add Photos: the board or the slides, read by Photo to Note, saved as the class
+  async function addPhotos(cid, key, title){
+    if (typeof photoNoteSheet !== "function") return;
+    if (!aiReady()) { aiSetupSheet(true, {feature: "Add Photos"}); return; }
+    if (!captureCan()) return;
+    if (dlg.open) dlg.close();
+    // the free class is taken when the photos are sent to be read (Photo to Note's own free count isn't used as well)
+    let g = {ok: true, taste: false};
+    photoNoteSheet(null, {courseId: cid, title: "Add Photos of This Class", gate: async () => { g = await captureGate(); return g.ok; }, refund: () => { if (g.taste && PLAN.refundRun) PLAN.refundRun("lecture"); }, save: async (text, c2, files) => {
+      let att = [];
+      if (files && files.length) { try { const made = await uploadFiles(files, {courseId: c2 || cid, folderId: "notes", cloud: true}); att = (made || []).map(x => ({k: "file", id: x.id})); } catch (e) { att = []; } }
+      capture({cid: c2 || cid, cls: key, title, text, src: "photo", att, taste: g.taste});
+    }});
+  }
+  // Add Slides or Notes: a file (its text is read here), or pasted text
+  function addSlides(cid, key, title){
+    const c = courseOf(cid); if (!c) return;
+    openSheet(`<form class="sheet lec-sheet lec-add">${head("Add Slides or Notes")}<div class="sheet-body">
+      <p class="mini" style="margin:0">For ${esc(title || titleFor(cid))}, ${esc(courseLabel(c))}. A file (PDF, PowerPoint, Word or text) or pasted notes become this class's summary, study notes and cards.</p>
+      <div class="row-actions"><button type="button" class="btn" id="lecAddFile">${PAPER_SVG}Choose a File</button><span class="mini" id="lecAddName" aria-live="polite"></span></div>
+      <label class="f"><span class="lh">Or paste your notes</span><textarea id="lecAddText" rows="8" maxlength="200000" placeholder="Paste the slides' text or your notes from class"></textarea></label>
+      <p class="status-msg" id="lecAddMsg" style="margin:0" aria-live="polite"></p>
+      </div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="lecAddGo">Save Class</button></div></form>`);
+    let file = null;
+    const pick = document.createElement("input"); pick.type = "file"; pick.accept = ".pdf,.ppt,.pptx,.doc,.docx,.txt,.md,.rtf,.odt,.odp,.key"; pick.className = "sr"; pick.tabIndex = -1;
+    dlg.querySelector(".lec-add").appendChild(pick);
+    $("#lecAddFile").addEventListener("click", () => pick.click());
+    pick.addEventListener("change", () => { file = pick.files && pick.files[0] || null; $("#lecAddName").textContent = file ? file.name : ""; });
+    $("#lecAddGo").addEventListener("click", async () => {
+      const go = $("#lecAddGo"), msg = $("#lecAddMsg"), typed = $("#lecAddText").value.trim();
+      if (!file && typed.length < 20) { msg.textContent = "Choose a file or paste your notes first."; return; }
+      const g = await captureGate(); if (!g.ok) return;
+      go.disabled = true; msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${file ? "Reading the file…" : "Saving…"}`;
+      let text = typed, att = [];
+      if (file) {
+        try {
+          const made = await uploadFiles([file], {courseId: cid, folderId: "notes", cloud: true});
+          if (made && made[0]) { att = [{k: "file", id: made[0].id}]; let t = ""; try { t = window.SBFILETEXT ? await SBFILETEXT(made[0].id, 120000) : ""; } catch (e) { t = ""; } text = [String(t || "").trim(), typed].filter(Boolean).join("\n\n"); }
+        } catch (e) { if (g.taste && PLAN.refundRun) PLAN.refundRun("lecture"); go.disabled = false; msg.textContent = (e && e.message) || "Couldn't add that file."; return; }
+      }
+      if (dlg.open) dlg.close();
+      if (!text.trim()) toast("No text could be read from that file. It's saved with the class.");
+      capture({cid, cls: key, title, text, src: file ? "slides" : "paste", att, taste: g.taste});
+    });
+  }
   window.SBLEC = {live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
-    ctx: lecContext, noteText: studyNoteText, clock, open: (fid, then) => { if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(fid, then), 0); }, redraw: fid => { if (dlg.open && dlg.querySelector(".lec-view")) drawLecture(fid, ""); }};
+    ctx: lecContext, noteText: studyNoteText, clock, capture, addPhotos, addSlides, busy: fid => CAPBUSY.has(fid), open: (fid, then) => { if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(fid, then), 0); }, redraw: fid => { if (dlg.open && dlg.querySelector(".lec-view")) drawLecture(fid, ""); }};
 
   /* Add Lecture > Upload a Recording An audio file made elsewhere */
   const AUDIO_EXT = {mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", webm: "audio/webm", flac: "audio/flac", amr: "audio/amr", "3gp": "audio/3gpp", wma: "audio/x-ms-wma", aiff: "audio/aiff", aif: "audio/aiff", caf: "audio/x-caf"};
@@ -4154,9 +5358,11 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (!mime) { toast("Choose an audio file, like MP3, M4A or WAV."); return; }
     if (file.size > 400 * 1048576) { toast("That recording is over 400 MB. Split it into shorter parts, then upload each one."); return; }
     const blob = file.type === mime ? file : new Blob([file], {type: mime});
+    // the free plan's free lecture is taken on the server first
+    if (free && !(typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("lecture", null, {quiet: true, why: LEC_WHY}))) return;
     REC = {view: "busy", busy: "Opening the recording…", cid: courseOf(cid) ? cid : "", fixed: !!courseOf(cid), title: (String(file.name || "").replace(/\.[^.]+$/, "").trim() || titleFor(cid)).slice(0, 120),
       pieces: [], marks: [], segs: [], chunks: [], mime, t0: Date.now(), draftId: "ld" + uid(), uploaded: true, free};
-    if (free && typeof PLAN !== "undefined" && PLAN && PLAN.useRun) { PLAN.useRun("lecture", true); REC.counted = true; }
+    if (free) { REC.counted = true; REC.saidFree = true; PLAN.freeUsed("lecture"); }
     try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
     try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
     const R = REC; sheet();
@@ -4164,7 +5370,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (blob.size <= 18e6) segs = [blob];
     else { R.busy = "Preparing a long recording…"; draw(); try { const sp = await splitAudio(blob); segs = sp.segs; dur = dur || sp.dur; } catch (e) { err = "This recording is too long to prepare for transcription on this device. Split it into parts under an hour and upload each one, or save it without a transcript."; } }
     if (REC !== R) return;
-    Object.assign(R, {blob, url: URL.createObjectURL(blob), dur: Math.round(dur * 1000), segs, text: "", by: "", view: "review", err, keep: !!caps.assets || sbActive() || !!DESK});
+    Object.assign(R, {blob, url: URL.createObjectURL(blob), dur: Math.round(dur * 1000), segs, text: "", by: "", view: "review", err, keep: canKeep()});
     D.meta(draftMeta(R)); D.part(R.draftId, "c" + pad(0), blob); if (segs[0] !== blob) segs.forEach((x, i) => D.part(R.draftId, "s" + pad(i), x));
     draw(); pill();
     if (segs.length && canHear() && !err) transcribe();
@@ -4176,7 +5382,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   }
   hook("act", (act) => {
     switch (act) {
-      case "fab-lecture": fabMenu("Add Lecture", [["lec-add-rec", "Record a Lecture", "Record the class that's happening now, with live captions", "mic"], ["lec-add-up", "Upload a Recording", "An MP3, M4A, WAV or other audio file. Studyboard writes the transcript and a summary", "upload"]]); return true;
+      case "fab-lecture": fabMenu("Add a Class", [["lec-add-rec", "Record This Class", "Record the class that's happening now, with live captions", "mic"], ["lec-add-up", "Upload a Recording", "An MP3, M4A, WAV or other audio file. Studyboard writes the transcript and a summary", "upload"]]); return true;
       case "lec-add-rec": setTimeout(() => open(ui.courseId), 0); return true;
       case "lec-add-up": pickUpload(ui.courseId); return true;
     }
@@ -4296,12 +5502,12 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       case "lec-copy": { const f = state.files[id]; if (!f) return true; const t = el.dataset.doc === "sum" ? (f.lec && f.lec.sum) : ((f.lec && f.lec.org) || (f.tr && f.tr.text)); try { navigator.clipboard.writeText(t || ""); toast("Copied"); } catch (e) {} return true; }
       case "lec-bk": if (dlg.open) dlg.close(); setTimeout(() => bkSheet(id), 0); return true;
       case "lec-bk-go": bkGo(id, el.dataset.where || ""); return true;
-      case "lec-ren": { const f = state.files[id]; if (!f) return true; askBox({title: "Rename Lecture", input: {label: "Lecture name", value: f.name, max: 120}, yes: "Rename"}).then(n => { if (n && n.trim() && n.trim() !== f.name) { applyChanges([{kind: "file", id, after: Object.assign(clone(f), {name: n.trim().slice(0, 120), updated: Date.now()})}], "Lecture renamed"); const h = dlg.querySelector(".sheet-head h2"); if (h) h.textContent = n.trim().slice(0, 120); drawLecture(id, ""); } }); return true; }
-      case "lec-del": { const f = state.files[id]; if (!f) return true; askBox({title: "Delete This Lecture?", text: `“${f.name}” is deleted, with its recording and notes. You can bring it back from Recently Deleted for 30 days.`, yes: "Delete", danger: true}).then(yes => { if (!yes || !state.files[id]) return; if (dlg.open) dlg.close(); applyChanges([{kind: "file", id, after: null}], "Lecture deleted"); }); return true; }
+      case "lec-ren": { const f = state.files[id]; if (!f) return true; askBox({title: "Rename Class", input: {label: "Class name", value: f.name, max: 120}, yes: "Rename"}).then(n => { if (n && n.trim() && n.trim() !== f.name) { applyChanges([{kind: "file", id, after: Object.assign(clone(f), {name: n.trim().slice(0, 120), updated: Date.now()})}], "Class renamed"); const h = dlg.querySelector(".sheet-head h2"); if (h) h.textContent = n.trim().slice(0, 120); drawLecture(id, ""); } }); return true; }
+      case "lec-del": { const f = state.files[id]; if (!f) return true; askBox({title: "Delete This Class?", text: `“${f.name}” is deleted, with its recording and notes. You can bring it back from Recently Deleted for 30 days.`, yes: "Delete", danger: true}).then(yes => { if (!yes || !state.files[id]) return; if (dlg.open) dlg.close(); applyChanges([{kind: "file", id, after: null}], "Class deleted"); }); return true; }
       case "lec-start": start(); return true;
       case "lec-att-up": attUpload(id); return true;
       case "lec-att-pick": attPick(id); return true;
-      case "lec-att-rm": { const f = state.files[id]; if (f) setAtt(id, lecAtt(f).filter(a => !(a.k === el.dataset.k && a.id === el.dataset.a)), "Removed from the lecture"); return true; }
+      case "lec-att-rm": { const f = state.files[id]; if (f) setAtt(id, lecAtt(f).filter(a => !(a.k === el.dataset.k && a.id === el.dataset.a)), "Removed from the class"); return true; }
       case "lec-att-note": { if (dlg.open) dlg.close(); ui.tab = "notes"; render(); setTimeout(() => { const n = document.querySelector(`.note[data-note="${CSS.escape(id)}"]`); if (n) n.scrollIntoView({block: "center"}); }, 200); return true; }
       case "lec-draft-open": draftOpen(id); return true;
       case "lec-draft-del": askBox({title: "Delete This Recording?", text: "It was never saved, so it can't be brought back.", yes: "Delete", danger: true}).then(yes => { if (yes) draftDrop(id).then(() => toast("Draft deleted")); }); return true;
@@ -4311,6 +5517,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       case "lec-stop": stop(); return true;
       case "lec-discard": discard(); return true;
       case "lec-ai": { const tx = $("#lecText"); if (tx) REC.text = tx.value; transcribe(); return true; }
+      case "lec-listen": {
+        const f = state.files[id], L = f && f.lec; if (!f || !L || !L.sum || !(window.SBLISTEN && SBLISTEN.open)) return true;
+        const st = window.SBLC && SBLC.status ? SBLC.status(id) : null, text = String(L.sum).replace(/^#{1,4}\s+/gm, "").replace(/^[•\-*]\s*/gm, "");
+        SBLISTEN.open(Object.assign({text, title: f.name}, st && st.exam ? {examId: st.exam.id} : {})); return true;
+      }
+      case "lec-photos": { const cid = el.dataset.course || ""; addPhotos(cid, el.dataset.key || "", el.dataset.title || ""); return true; }
+      case "lec-slides": { const cid = el.dataset.course || ""; if (dlg.open) dlg.close(); setTimeout(() => addSlides(cid, el.dataset.key || "", el.dataset.title || ""), 0); return true; }
+      case "lec-type": if (REC) { REC.typing = true; draw(); const t = $("#lecText"); if (t) t.focus(); } return true;
       case "lec-cancel": if (REC && REC.abort) { REC.abort.abort(); REC.abort = null; } return true;
       case "lec-save": save(); return true;
       case "lec-full-skip": save({keep: false}); return true;
@@ -4321,8 +5535,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         try { (BKT.download || saveBlob)(`${t}.${extOf(R.blob.type || R.mime)}`.replace(/[\\/:*?"<>|]+/g, "-"), R.blob); toast("Recording saved to this device"); } catch (e) { toast("Couldn't download the recording."); return true; }
         R.localCopy = true; save({keep: false}); return true;
       }
-      case "lec-full-connect": { const tx = $("#lecText"); if (REC && tx) REC.text = tx.value; draftSoon(); if (dlg.open) dlg.close(); setTimeout(() => window.SBCLOUD && SBCLOUD.open(), 0); toast("Your recording is kept as a draft in the course's Lectures."); return true; }
-      case "lec-full-more": if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Pro has 5 GB of file storage for lecture recordings, or save them to Google Drive or OneDrive."); return true;
+      case "lec-full-connect": { const tx = $("#lecText"); if (REC && tx) REC.text = tx.value; draftSoon(); if (dlg.open) dlg.close(); setTimeout(() => window.SBCLOUD && SBCLOUD.open(), 0); toast("Your recording is kept as a draft in the course's Classes."); return true; }
+      case "lec-full-more": if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Pro has 5 GB of file storage for class recordings, or save them to Google Drive or OneDrive."); return true;
       case "lec-file": if (dlg.open) dlg.close(); setTimeout(() => transcriptSheet(id), 0); return true;
       case "lec-file-note": {
         const f = state.files[id]; if (!f || !f.tr) return true;
@@ -4338,7 +5552,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const prevFile = P.fileBtns;
   P.fileBtns = f => (prevFile ? prevFile(f) : "") + (isAudio(f) ? `<button type="button" class="btn" data-act="lec-file" data-id="${esc(f.id)}">Transcript</button>` : "");
   const MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
-  P.addFeature({id: "lecture", name: "Record a Lecture", where: "In a course: record a class, then get a tidy transcript and a summary in its Lectures", act: "lec-open", icon: MIC});
+  P.addFeature({id: "lecture", name: "Capture This Class", where: "On a class in Today's Plan or a course's Classes: record it, or add photos or slides, then get a summary, study notes, cards and exam prep", act: "lec-open", icon: MIC});
   Object.assign(P, {openRecorder: open});
   Object.assign(window.__sbProStudy || {}, {lecBk: BKT, rec: () => REC, lecture: {joinTranscript, studyNoteText, pickMime, clock}});
 
@@ -4412,6 +5626,22 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .lec-docv p{margin:8px 0}
 .lec-docv ul{margin:6px 0;padding-left:20px}
 .lec-docv .lec-mk{color:var(--muted);font-weight:600}
+/* a saved class: its summary on the page itself, one tap to the full text, and Rename, Back Up and Delete under More */
+.lec-sumv{display:grid;gap:6px}
+.lec-sumh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.lec-sumh h3{margin:0 auto 0 0;font:800 1rem/1.2 var(--display)}
+.lec-sumv .lec-docv{max-height:none;overflow:visible}
+.lec-listen{display:inline-flex;align-items:center;gap:6px}
+.lec-files.lec-one{grid-template-columns:1fr}
+.lec-files.lec-one .lec-fopt{grid-template-columns:auto 1fr;align-items:center;column-gap:10px;padding:10px 12px}
+.lec-files.lec-one .lec-fopt svg{grid-row:span 2;width:22px;height:22px}
+.lec-notr{margin:0}
+.lec-more{position:relative}
+.lec-more > summary{list-style:none;cursor:pointer}
+.lec-more > summary::-webkit-details-marker{display:none}
+.lec-more-m{position:absolute;bottom:calc(100% + 6px);left:0;z-index:5;display:grid;gap:4px;min-width:160px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.lec-more-m .btn{justify-content:flex-start;width:100%}
+.lec-add .row-actions .btn{display:inline-flex;align-items:center;gap:6px}
 @media (max-width:520px){.lec-files{grid-template-columns:1fr}}
 .lec-tr{white-space:pre-wrap;line-height:1.55;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 #lecPill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:10px 16px;background:var(--navy,#0E2A56);color:#fff;font:inherit;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}
@@ -4615,10 +5845,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   function wantList(d, send, from, to){
     const events = [], refs = new Map();
     const label = c => c ? (c.code || c.name || "") : "";
+    // the same "What to Include" as the live link: courses left out, and your own events apart from classes
+    const hide = new Set(Array.isArray(send.hide) ? send.hide : []), shown = id => !hide.has(id || "_none");
+    const evOn = send.events != null ? send.events !== false : send.classes !== false;
     if (send.deadlines !== false || send.study !== false) (d.tasks || []).forEach(t => {
       if (!t || t.status === "done" || t.archivedTerm || !t.due || t.due < from || t.due > to) return;
       const study = t.type === "Study", exam = !study && d.isExam(t.type);
       if (study ? send.study === false : send.deadlines === false) return;
+      if (!shown(t.courseId)) return;
       const c = d.course(t.courseId), code = label(c), title = String(t.title || "").trim(); if (!title) return;
       const k = "t:" + keyPart(t.id), timed = /^\d\d:\d\d$/.test(t.time || "");
       const mins = exam ? 60 : study ? Math.max(15, Math.min(240, Math.round((Number(t.hours) || 0.75) * 60))) : 30;
@@ -4626,8 +5860,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         start: timed ? t.time : undefined, end: timed ? addMin(t.time, mins) : undefined, busy: exam || study, where: exam ? String(t.location || "") : "", note: [code, t.type].filter(Boolean).join(" · ")});
       refs.set(k, {kind: "task", id: t.id});
     });
-    if (send.classes !== false) (d.occurrences || []).forEach(o => {
+    if (send.classes !== false || evOn) (d.occurrences || []).forEach(o => {
       if (!o || o.skipped || (o.type !== "meet" && o.type !== "event")) return;
+      if (o.type === "meet" ? send.classes === false || !shown(o.id) : !evOn) return;
       if (o.type === "event" && o.ev && SRCS.includes(o.ev.src)) return;
       if (o.type === "meet" && o.label === "Office Hours") return;
       const span = o.type === "event" && o.ev && o.ev.allDay && !o.ev.repeat && o.ev.endDate && o.ev.endDate > o.ev.date;
@@ -4647,7 +5882,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   /*CALSYNC-END*/
 
   /* Talking to the calendar-sync function */
-  const T = {transport: null};
+  const T = {transport: null, rpc: null, user: undefined};
   const ready = () => !!T.transport || (typeof sbActive === "function" && sbActive());
   async function call(body){
     if (T.transport) return T.transport(body);
@@ -4656,12 +5891,55 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     let status = 0, j = {}; try { status = error.context.status; j = await error.context.json(); } catch (e) {}
     return {ok: false, status, data: j || {}};
   }
-  const prefs = () => { const c = (state.settings && state.settings.calsync) || {}; return {send: Object.assign({deadlines: true, classes: true, study: true}, c.send || {}), bring: ["titles", "busy", "off"].includes(c.bring) ? c.bring : "titles"}; };
+  // What goes to the Studyboard calendar is the same "What to Include" as the live link and the file (50-calfeed.js)
+  const prefs = () => {
+    const c = (state.settings && state.settings.calsync) || {}, o = window.SBCALOPTS ? SBCALOPTS.get() : null;
+    const send = o ? {deadlines: true, classes: o.classes !== false, events: o.events !== false, study: o.study !== false, hide: o.hideCourses || []} : Object.assign({deadlines: true, classes: true, study: true}, c.send || {});
+    return {send, bring: ["titles", "busy", "off"].includes(c.bring) ? c.bring : "titles"};
+  };
   const setPrefs = patch => { const c = prefs(); state.settings = Object.assign({}, state.settings, {calsync: Object.assign(c, patch)}); saveSettings(); };
   const cache = () => { try { return JSON.parse(localStorage.getItem(LS) || "null") || {accounts: [], providers: {}, at: 0}; } catch (e) { return {accounts: [], providers: {}, at: 0}; } };
   const setCache = c => { try { localStorage.setItem(LS, JSON.stringify(Object.assign(cache(), c, {at: Date.now()}))); } catch (e) {} };
   const connected = () => (cache().accounts || []).filter(a => a.status === "ok").map(a => a.provider).filter(p => PROVS.includes(p));
-  const U = {loading: false, err: "", start: {}, wait: 0, confirm: "", busy: {}, msg: {}, noRead: {}};
+  const U = {loading: false, err: "", start: {}, wait: 0, confirm: "", busy: {}, msg: {}, noRead: {}, trialBusy: false};
+  /* The free month: on the free plan (after the free weeks), a signed-in account (not a guest) can try two-way sync free for
+     a month, once (calsync_trial_start in supabase-calsync.sql; the server's calsync_allowed lets it sync until the month ends,
+     and refuses after). Its dates are kept here per account, from calsync_trial_status. Pro and the free weeks don't need it */
+  const LT = "studyboard:calsyncTrial";
+  // the signed-in account (T.user stands in for it in tests, like T.transport for the function)
+  const who = () => { try { return T.user !== undefined ? T.user : sbUser; } catch (e) { return null; } };
+  const uidNow = () => { const u = who(); return (u && u.id) || ""; };
+  const realUser = () => { try { const u = who(); return !!u && !u.is_anonymous && !(typeof inPreview === "function" && inPreview()); } catch (e) { return false; } };
+  const trialRec = () => { try { const t = JSON.parse(localStorage.getItem(LT) || "null"); return t && t.uid && t.uid === uidNow() ? t : null; } catch (e) { return null; } };
+  const setTrial = t => { try { localStorage.setItem(LT, JSON.stringify(Object.assign({uid: uidNow(), at: Date.now()}, t))); } catch (e) {} };
+  const trialEnds = () => { const t = trialRec(); return t && t.ends ? Date.parse(t.ends) || 0 : 0; };
+  const trialOn = () => trialEnds() > Date.now();
+  const trialDays = () => Math.max(1, Math.ceil((trialEnds() - Date.now()) / 864e5));
+  // locked for two-way sync: the free plan, unless its free month is on
+  const shut = () => P.locked() && !trialOn();
+  async function rpc(fn){
+    if (T.rpc) return T.rpc(fn);
+    const {data, error} = await sb.rpc(fn);
+    if (error) throw error;
+    return data;
+  }
+  async function loadTrial(){
+    if (!realUser() || (!T.rpc && !(typeof sbActive === "function" && sbActive()))) return;
+    try { const d = await rpc("calsync_trial_status"); setTrial(d && d.ends_at ? {ends: d.ends_at} : {none: true}); } catch (e) { return; }
+    paint();
+  }
+  async function startTrial(){
+    if (U.trialBusy || !realUser()) return;
+    U.trialBusy = true; paint();
+    let ends = null; try { ends = await rpc("calsync_trial_start"); } catch (e) { ends = undefined; }
+    U.trialBusy = false;
+    if (ends === undefined) { toast("Couldn't start the free month. Check your connection and try again."); paint(); return; }
+    if (!ends) { toast("The free month isn't available for this account."); paint(); return; }
+    setTrial({ends: typeof ends === "string" ? ends : new Date(ends).toISOString()});
+    if (trialOn()) { U.start = {}; U.msg = {}; toast(`Your free month of Two-Way sync has started. It runs until ${new Date(trialEnds()).toLocaleDateString(undefined, {month: "long", day: "numeric"})}. Connect your calendar below.`); }
+    else toast("This account has already had its free month of Two-Way sync.");
+    paint(); loadStatus();
+  }
   async function loadStatus(){
     if (!ready()) return;
     U.loading = true; paint();
@@ -4688,7 +5966,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   let syncing = false, lastAt = 0, timer = 0;
   async function syncAll(o){
     o = o || {};
-    if (syncing || !ready() || P.locked()) return null;
+    if (syncing || !ready() || shut()) return null;
     const provs = o.provider ? [o.provider] : connected(); if (!provs.length) return null;
     syncing = true; lastAt = Date.now();
     const out = {};
@@ -4783,10 +6061,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const clearBusy = provider => { const ch = eventsArr().filter(e => e.src === SRC[provider]).map(e => ({kind: "event", id: e.id, after: null})); if (ch.length) applyChanges(ch, null); };
   const soon = ms => { clearTimeout(timer); timer = setTimeout(() => { if (!document.hidden) syncAll({quiet: true}); }, ms); };
   hook("changed", changes => {
-    if (syncing || !connected().length || P.locked()) return;
+    if (syncing || !connected().length || shut()) return;
     if (changes.some(c => (c.kind === "task" || c.kind === "course" || (c.kind === "event" && !(c.after && SRCS.includes(c.after.src)) && !(c.after === null && /^cs[gm]/.test(c.id)))))) soon(90000);
   });
-  setTimeout(() => { if (connected().length) syncAll({quiet: true}); }, 9000);
+  setTimeout(async () => { if (connected().length) { if (P.locked() && trialRec()) await loadTrial(); syncAll({quiet: true}); } }, 9000);
   window.addEventListener("focus", () => { if (U.wait && Date.now() - U.wait < 5 * 60000) arrived(); else if (Date.now() - lastAt > 10 * 60000) syncAll({quiet: true}); });
   setInterval(() => { if (!document.hidden && Date.now() - lastAt > 20 * 60000) syncAll({quiet: true}); }, 60000);
   window.addEventListener("sb:secrets-wiped", () => { try { localStorage.removeItem(LS); } catch (e) {} });
@@ -4797,11 +6075,27 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const TWO_WAY_WHAT = `<p style="margin:0" class="cs-long-p">Connects your Google or Outlook account. Your deadlines, exams and classes go into a calendar there called “Studyboard”, and it works both ways: move or edit something in either place and the other updates. Your own events can come in too, so your plan works around them.</p><p style="margin:0" class="cs-short-p">Your work goes into a “Studyboard” calendar in Google or Outlook. Change it in either place and the other updates.</p>`;
   const ago = s => { if (!s) return "not yet"; const m = Math.round((Date.now() - Date.parse(s)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
   // shown to everyone: on the free plan it carries a small PRO badge, and its pane explains what Pro adds
-  function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${P.locked() ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button>`; }
+  function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${shut() ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button>`; }
   const reads = p => { const r = cache().reads || {}; return r[p] !== false; };
+  // The benefit first, and once connected, what it found this week
+  function foundHtml(){
+    const names = connected().map(p => NAMES[p]);
+    if (!names.length || !ready()) return `<p class="csy-benefit"><b>Your classes and shifts come in, so study is never booked over them.</b> Your deadlines, exams and study sessions go into a “Studyboard” calendar there, and a change in either place shows up in the other.</p>`;
+    const today = todayISO(), end = addDays(today, 6), bring = prefs().bring;
+    const n = bring === "off" ? 0 : eventsArr().filter(e => (SRCS.includes(e.src) || e.calFrom) && !e.allDay && e.date >= today && e.date <= end).length;
+    return `<p class="csy-benefit"><b>${bring === "off" ? `Your ${esc(names.join(" and "))} events aren't coming in.` : n ? `Found ${n} busy block${n === 1 ? "" : "s"} this week in your ${esc(names.join(" and "))}.` : `No busy blocks this week in your ${esc(names.join(" and "))} yet.`}</b> ${bring === "off" ? "Choose With Their Titles below so study is never booked over them." : "Today's Plan plans study around them."}</p>`;
+  }
   function paneHtml(){
-    if (P.locked()) return `${TWO_WAY_WHAT}<p class="mini" style="margin:0">Two-Way sync is part of Studyboard Pro.</p><div class="cs-row"><button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button></div>`;
+    if (shut()) {
+      const t = trialRec();
+      // the free month has ended: syncing stopped; what's in the Studyboard calendar stays
+      if (t && t.ends) return `${TWO_WAY_WHAT}<div class="cs-note"><b class="cs-note-t">Your Free Month Has Ended</b><p>Two-Way sync has stopped. Everything it already put in the “Studyboard” calendar in your Google Calendar or Outlook stays there, but it won't update any more. Keep it syncing with Studyboard Pro.</p></div><div class="cs-row"><button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button></div>`;
+      // never tried: a free month, once, for a signed-in account (the button only does something when it's tapped)
+      const can = realUser() && !(t && t.ends);
+      return `${TWO_WAY_WHAT}<p class="mini" style="margin:0">Two-Way sync is part of Studyboard Pro.${can ? " You can try it free for a month, once, with nothing to pay." : ""}</p><div class="cs-row">${can ? `<button type="button" class="btn small primary" data-act="csy-trial"${U.trialBusy ? " disabled" : ""}>${U.trialBusy ? "Starting…" : "Try Two-Way Sync Free for a Month"}</button><button type="button" class="btn small" data-act="csy-pro">See Studyboard Pro</button>` : `<button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button>`}</div>`;
+    }
     const c = cache(), pr = prefs();
+    const trialNote = P.locked() && trialOn() ? `<div class="cs-note csy-trial"><b class="cs-note-t">Free Trial: ${trialDays()} ${trialDays() === 1 ? "Day" : "Days"} Left</b><p>Two-Way sync is free until ${esc(new Date(trialEnds()).toLocaleDateString(undefined, {month: "long", day: "numeric"}))}. When the month ends, syncing stops; what's already in your “Studyboard” calendar stays there.</p></div>` : "";
     if (!ready()) return `<div class="cs-note"><b class="cs-note-t">Sign In First</b><p>Two-way sync connects your Studyboard account to Google Calendar or Outlook. Sign in to your Studyboard account to use it.</p></div>`;
     const provs = PROVS.filter(p => (c.providers || {})[p]);
     const card = p => {
@@ -4816,22 +6110,22 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         ${conf ? `<div class="cs-row csy-conf"><span>Disconnect ${NAMES[p]}?</span><button type="button" class="btn small danger" data-act="csy-off" data-id="${p}" data-remove="1">Disconnect and Delete the Studyboard Calendar</button><button type="button" class="btn small" data-act="csy-off" data-id="${p}">Disconnect, Keep the Calendar</button><button type="button" class="link-btn" data-act="csy-cancel">Cancel</button></div>`
           : `<div class="cs-row"><button type="button" class="btn small" data-act="csy-sync" data-id="${p}"${busy ? " disabled" : ""}>${busy ? "Syncing…" : "Sync Now"}</button><button type="button" class="link-btn" data-act="csy-ask-off" data-id="${p}">Disconnect</button></div>`}</div>`;
     };
-    const chk = (k, label, sub) => `<label class="csy-chk"><input type="checkbox" data-csy-send="${k}"${pr.send[k] !== false ? " checked" : ""}><span><b>${label}</b><span class="mini">${sub}</span></span></label>`;
     const rad = (v, label) => `<label><input type="radio" name="csyBring" value="${v}"${pr.bring === v ? " checked" : ""}> ${label}</label>`;
-    return `${TWO_WAY_WHAT}
+    // first the provider the student picked in "Where's your calendar?", then the other
+    const want = U.pick && provs.includes(U.pick) ? U.pick : "", order = want ? [want].concat(provs.filter(p => p !== want)) : provs;
+    return `${foundHtml()}${trialNote}
       ${U.err ? `<div class="cs-note warn"><p>${esc(U.err)}</p><div class="cs-row"><button type="button" class="btn small" data-act="csy-reload">Try Again</button></div></div>` : ""}
-      ${U.loading && !provs.length ? `<p class="mini"><span class="ai-spin" aria-hidden="true"></span> Loading…</p>` : provs.map(card).join("")}
+      ${U.loading && !provs.length ? `<p class="mini"><span class="ai-spin" aria-hidden="true"></span> Loading…</p>` : order.map(card).join("")}
       ${U.wait ? `<p class="mini" aria-live="polite">Finish in the page that opened, then come back here.</p>` : ""}
-      <fieldset class="csy-set"><legend>Send to the Studyboard Calendar</legend>
-        ${chk("deadlines", "Deadlines, exams and quizzes", "Deadlines don't mark you busy; exams do")}${chk("classes", "Classes and events", "From your Schedule, week by week")}${chk("study", "Study sessions", "Exam prep and other Study tasks with a time")}</fieldset>
       ${PROVS.some(p => (c.providers || {})[p] && reads(p)) ? `<fieldset class="csy-set"><legend>Bring In My ${PROVS.some(p => (c.providers || {})[p] && !reads(p)) ? "Outlook " : ""}Events</legend>
         <div class="csy-rad">${rad("titles", "With their titles")}${rad("busy", "As busy time only")}${rad("off", "Don't bring them in")}</div>
         <p class="mini">They show on your Schedule, and Today's Plan plans around them. Change them in your calendar; Studyboard follows.</p></fieldset>` : ""}
+      ${window.SBCALOPTS ? SBCALOPTS.html("two") : ""}
       ${PROVS.some(p => (c.providers || {})[p] && !reads(p)) ? `<p class="mini">Bringing in your own Google Calendar events isn't available right now. Events you add to the Studyboard calendar still come in.</p>` : ""}
       <p class="mini">Deleting a Studyboard event in your calendar only takes it out of that calendar. Deadlines from your school site keep their dates.</p>`;
   }
-  function paint(){ const pane = document.getElementById("csPane"); if (pane && pane.dataset.csPane === "two") { const y = document.getElementById("csRoot") ? document.getElementById("csRoot").scrollTop : 0; pane.innerHTML = paneHtml(); const r = document.getElementById("csRoot"); if (r) r.scrollTop = y; } }
-  function pane(){ setTimeout(() => { if (!U.loading && (Date.now() - cache().at > 30000 || !cache().at)) loadStatus(); else prefetch(); }, 0); return paneHtml(); }
+  function paint(){ const pane = document.getElementById("csPane"); if (pane && pane.dataset.csPane === "two") { const y = document.getElementById("csRoot") ? document.getElementById("csRoot").scrollTop : 0; pane.innerHTML = (window.SBCALOPTS && SBCALOPTS.back ? SBCALOPTS.back() : "") + paneHtml(); const r = document.getElementById("csRoot"); if (r) r.scrollTop = y; } }
+  function pane(){ if (P.locked() && realUser()) setTimeout(loadTrial, 0); setTimeout(() => { if (shut()) return; if (!U.loading && (Date.now() - cache().at > 30000 || !cache().at)) loadStatus(); else prefetch(); }, 0); return paneHtml(); }
   let poll = 0;
   const arrived = () => loadStatus().then(() => { const before = U.had || [], now = connected(), fresh = now.find(p => !before.includes(p)); if (fresh) { U.wait = 0; clearInterval(poll); toast(`${NAMES[fresh]} is connected`); syncAll({quiet: false, provider: fresh}); } });
   document.addEventListener("click", e => {
@@ -4841,12 +6135,13 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   });
   document.addEventListener("change", e => {
     const t = e.target; if (!t || !t.closest || !t.closest("#csPane")) return;
-    if (t.dataset.csySend) { const s = prefs().send; s[t.dataset.csySend] = t.checked; setPrefs({send: s}); soon(1500); toast("Saved"); }
+    if (t.closest("[data-cs-opt],[data-cs-course]")) { if (connected().length && !shut()) soon(1500); }
     else if (t.name === "csyBring") { const was = prefs().bring; setPrefs({bring: t.value}); if (t.value === "off" && was !== "off") connected().forEach(clearBusy); soon(1500); toast("Saved"); }
   });
   hook("act", (act, el, id) => {
     switch (act) {
       case "csy-pro": proWhy("Two-way sync with Google Calendar and Outlook is part of Studyboard Pro."); return true;
+      case "csy-trial": startTrial(); return true;
       case "csy-reload": U.err = ""; loadStatus(); return true;
       case "csy-sync": syncAll({provider: id}); return true;
       case "csy-ask-off": U.confirm = id; paint(); return true;
@@ -4871,8 +6166,21 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     return true;
   };
   P.calTab = tabHtml; P.calPane = pane;
-  P.addFeature({id: "calsync", name: "Two-Way Calendar Sync", where: "Calendar Sync, Two-Way: Google Calendar or Outlook, both directions", act: "cal-sync", icon: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/><path d="M9 14h6l-2-2M15 17H9l2 2"/>'});
-  Object.assign(window.__sbProStudy || {}, {calsync: {T, wantList, busyEvent, syncAll, cache, setCache, prefs, loadStatus, U}});
+  // For Calendar Sync's "Where's your calendar?" and Settings > Autopilot's "Plan around my calendar"
+  P.calAround = {
+    state: () => { const c = connected(); return {on: !shut() && c.length > 0 && prefs().bring !== "off", names: shut() ? "" : c.map(p => NAMES[p]).join(" and "), provs: shut() ? [] : c, trial: P.locked() && trialOn(), locked: shut()}; },
+    pick: p => { U.pick = PROVS.includes(p) ? p : ""; },
+    set: on => {
+      if (!on) {
+        if (connected().length) { const was = prefs().bring; setPrefs({bring: "off"}); if (was !== "off") connected().forEach(clearBusy); soon(1500); toast("Your calendar's events won't come in now."); }
+        return true;
+      }
+      if (shut() || !connected().length) { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = "cal-sync-two"; document.body.appendChild(b); b.click(); b.remove(); return false; }
+      setPrefs({bring: "titles"}); soon(1500); toast("Your calendar's events come in, so study is planned around them."); return true;
+    }
+  };
+  P.addFeature({id: "calsync", name: "Calendar Sync", free: "Live link free; two-way a free month, once", pro: "Included", where: "Calendar Sync: Google Calendar or Outlook both ways, so study is planned around your events", act: "cal-sync", icon: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/><path d="M9 14h6l-2-2M15 17H9l2 2"/>'});
+  Object.assign(window.__sbProStudy || {}, {calsync: {T, wantList, busyEvent, syncAll, cache, setCache, prefs, loadStatus, U, shut, loadTrial, trialRec}});
 
   const css = document.createElement("style");
   css.textContent = `

@@ -284,7 +284,7 @@ function normTask(t){
   }
   if (t.readySnap != null) {
     const r = t.readySnap, num = v => isNum(v) && Number(v) >= 0 && Number(v) <= 100 ? Math.round(Number(v)) : null;
-    if (!r || typeof r !== "object" || !(Number(r.at) > 0)) delete t.readySnap; else t.readySnap = {felt: num(r.felt), measured: num(r.measured), at: Number(r.at)};
+    if (!r || typeof r !== "object" || !(Number(r.at) > 0)) delete t.readySnap; else { t.readySnap = {felt: num(r.felt), measured: num(r.measured), at: Number(r.at)}; if (num(r.forecast) != null) t.readySnap.forecast = num(r.forecast); }
   }
   // a reading's page count (its time comes from the pages and the course's reading pace when it has no hours of its own)
   if (t.pages !== undefined) { const n = Math.round(Number(t.pages)); if (n >= 1 && n <= 5000) t.pages = n; else delete t.pages; }

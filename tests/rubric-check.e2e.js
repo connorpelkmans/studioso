@@ -14,6 +14,18 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(f).pipe(res);
 });
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
+// SHOTS=<folder>: the locked look saved at 390x844 and 1280x900, deviceScaleFactor 2
+const SHOTS = process.env.SHOTS || "";
+async function twoShots(page, name, sel){
+  if (!SHOTS) return; require("fs").mkdirSync(SHOTS, {recursive: true});
+  const vp = page.viewportSize();
+  for (const [w, h, t] of [[390, 844, "phone"], [1280, 900, "desktop"]]) {
+    await page.setViewportSize({width: w, height: h}); await page.waitForTimeout(500);
+    if (sel) await page.evaluate(s => { const e = document.querySelector(s); if (e) e.scrollIntoView({block: "center"}); }, sel); await page.waitForTimeout(300);
+    await page.screenshot({path: require("path").join(SHOTS, `${name}-${t}.png`)});
+  }
+  await page.setViewportSize(vp); await page.waitForTimeout(300);
+}
 const pad = x => String(x).padStart(2, "0");
 const day = off => { const d = new Date(); d.setDate(d.getDate() + off); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const RUBRIC = "Argumentative Essay Rubric (100 points)\n- Clear, arguable thesis in the introduction (20 points)\n- Uses at least 4 scholarly sources, cited in MLA (20 points)\n- Addresses a counterargument (20 points)\n- Organization and transitions between paragraphs (20 points)\n- Grammar, spelling and mechanics (20 points)\nSubmit as a PDF on Canvas.";
@@ -33,6 +45,8 @@ function SEED(){
       {id: "t2", title: "Policy memo", courseId: "c2", type: "Assignment", due: day(9), start: day(1), status: "todo", priority: "med", notes: "", created: 6,
         cv: {id: "77", url: "https://canvas.example/courses/2/assignments/77", rub: {name: "Memo Rubric", pts: 30, cr: [{t: "Recommendation is stated first", d: "One sentence, in the opening paragraph", pts: 10, lv: []}, {t: "Evidence supports the recommendation", d: "", pts: 20, lv: []}]}}},
       {id: "t3", title: "Midterm", courseId: "c2", type: "Exam", due: day(12), status: "todo", priority: "med", created: 7},
+      {id: "t5", title: "Op-ed final draft", courseId: "c2", type: "Assignment", due: day(8), status: "todo", priority: "med", created: 9,
+        notes: "Final draft (900-1100 words). Rubric: Thesis (20): clear and arguable. Evidence (25): at least 3 sources. Style & mechanics (15)."},
       {id: "t4", title: "Reading response 3", courseId: "c2", type: "Assignment", due: day(-2), status: "done", priority: "med", created: 8}],
     notes: [], decks: [], files: [], events: []};
 }
@@ -47,7 +61,7 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
   const browser = await chromium.launch({executablePath});
   const mkCtx = async (o, viewport) => {
-    const ctx = await browser.newContext({viewport: viewport || {width: 1280, height: 900}, serviceWorkers: "block"});
+    const ctx = await browser.newContext({viewport: viewport || {width: 1280, height: 900}, serviceWorkers: "block", deviceScaleFactor: SHOTS ? 2 : 1});
     Object.assign(ctx, {bodies: [], mode: "ok"});
     await ctx.route(/generativelanguage\.googleapis\.com/, route => {
       const t = textOf(route.request().postData() || ""); ctx.bodies.push(t);
@@ -57,6 +71,7 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
     });
     await ctx.route(/\/v1\/ai$/, route => route.fulfill({status: 500, body: "{}"}));
     await ctx.addInitScript(([seed, o]) => {
+      if (o.key) { window.__SB_TEST = true; window.__SB_ADULT = true; window.__SB_OWN_KEYS = true; }   // the own Gemini key belongs to an allowed adult account
       try {
         if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done"); }
         if (o.key) { localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); }
@@ -82,10 +97,10 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   /* Pro with a key */
   const ctx = await mkCtx({key: true}), page = await open(ctx);
   await act(page, "edit-task", "t1"); await page.waitForSelector('#dlg[open] [data-act="ws-open"]');
-  ok(await page.locator('#dlg[open] [data-act="rb-check"]').count() === 0, "the task sheet has no separate Check Against Rubric button (it's in Writing Studio)");
+  ok(await page.locator('#dlg[open] [data-act="rb-check"]').count() === 1, "a task with a rubric has Check Against Rubric in its sheet (beside Writing Studio)");
   await openRub(page, "t1"); await page.waitForSelector("#dlg[open] .ws-tabs [data-rb-rub], #dlg[open] [data-rb-rub]");
   const tabs = await page.$$eval("#dlg[open] .ws-tab", x => x.map(e => e.textContent.replace(/\s*\d+$/, "").trim()));
-  ok(tabs.join() === "My Doc,Check,Sources,Quotes,Outline,Rubric" && await page.getAttribute('#dlg[open] [data-ws-tab="rubric"]', "aria-selected") === "true", "Writing Studio has a Rubric tab, after Outline: " + tabs.join());
+  ok(tabs.join() === "My Doc,Citations,Sources,Quotes,Outline,Rubric" && await page.getAttribute('#dlg[open] [data-ws-tab="rubric"]', "aria-selected") === "true", "Writing Studio has a Rubric tab, after Outline: " + tabs.join());
   await page.waitForFunction(() => /Clear, arguable thesis/.test(document.querySelector("[data-rb-rub]").value));
   ok(/From this task's notes/.test(await page.textContent("[data-rb-rubsrc]")) && (await page.textContent("[data-rb-cr]")).trim() === "5 criteria found", "the rubric fills in from the task's notes");
   ok(/sent only to Google \(Gemini\), with your own AI key/.test(await page.textContent("#dlg[open] .rbx-priv")), "it says the draft goes only to the student's own AI provider");
@@ -100,9 +115,12 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   ok(/Cooling Cities With Parks/.test(sent) && /1\. Clear, arguable thesis in the introduction \(20 points\)/.test(sent) && /5\. Grammar, spelling and mechanics/.test(sent), "the prompt has the paper and the numbered criteria");
   ok(/Never write, rewrite, complete or paraphrase/.test(sent) && /feedback only/.test(sent), "the system prompt forbids writing the student's work");
   const items = await page.$$eval("#dlg[open] .rbx-item", x => x.map(e => ({st: e.querySelector(".rbx-st").textContent, t: e.querySelector("b").textContent, q: (e.querySelector(".rbx-q") || {}).textContent || "", tip: (e.querySelector(".rbx-tip") || {}).textContent || ""})));
-  ok(items.length === 5 && items.map(x => x.st).join() === "Strong,Weak,Missing,OK,Strong", "one result per criterion: " + items.map(x => x.st).join());
-  ok(items[0].t === "Clear, arguable thesis in the introduction" && /From your draft: “I argue that urban green space/.test(items[0].q), "with the rubric's wording and a quote from the draft");
-  ok(items[2].q === "Not found in your draft." && /Name the strongest objection/.test(items[2].tip), "a missing criterion has no quote and one suggestion");
+  ok(items.length === 5 && items.map(x => x.st).join() === "Missing,Weak,OK,Strong,Strong", "one result per criterion, the fixes first, most points at risk first: " + items.map(x => x.st).join());
+  ok(items[3].t === "Clear, arguable thesis in the introduction" && /From your draft: “I argue that urban green space/.test(items[3].q), "with the rubric's wording and a quote from the draft");
+  ok(items[0].q === "Not found in your draft." && /Name the strongest objection/.test(items[0].tip), "a missing criterion has no quote and one suggestion");
+  ok(/Likely score\s*around 70 of 100/.test(await page.textContent("#dlg[open] .rbx-score")) && /Between 61 and 78/.test(await page.textContent("#dlg[open] .rbx-score")), "the result leads with a likely score from the levels and points: " + (await page.textContent("#dlg[open] .rbx-score")).replace(/\s+/g, " ").trim());
+  ok(/Fix These 3/.test(await page.textContent("#dlg[open] .rbx-h")) && /about 17 of 20 points at risk/.test(await page.textContent("#dlg[open] .rbx-fixes .rbx-item")), "each fix says the points at risk, and each criterion's points show once");
+  ok(await page.evaluate(() => { const t = window.__sbProStudy.state().tasks.t1; return t.rubricRuns.length === 1 && t.rubricRuns[0].sc.mid === 70 && t.rubricRuns[0].rows[2].tip; }), "the check is saved on the task");
   ok(/needs more scholarly sources/.test(await page.textContent("#dlg[open] .rbx-sum")), "a short summary on top");
   ok(await fits(page), "the results fit at 1280px");
   const save = "#dlg[open] [data-rb-save]";
@@ -127,9 +145,15 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   await openRub(page, "t2"); await page.waitForFunction(() => { const r = document.querySelector("[data-rb-rub]"); return r && /Recommendation is stated first \(10 points\)/.test(r.value); });
   ok(/school site/.test(await page.textContent("[data-rb-rubsrc]")), "a Canvas rubric fills the rubric in");
-  // an old Check Against Rubric link opens Writing Studio's Rubric tab
-  await page.keyboard.press("Escape"); await page.waitForTimeout(200); await act(page, "rb-check", "t1"); await page.waitForSelector('#dlg[open] [data-ws-tab="rubric"][aria-selected="true"]');
-  ok(true, "an old Check Against Rubric link opens Writing Studio's Rubric tab");
+  // a rubric pasted in one run into the task's notes, as school sites often give it
+  await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+  await openRub(page, "t5"); await page.waitForFunction(() => { const r = document.querySelector("[data-rb-rub]"); return r && /Evidence \(25 points\)/.test(r.value); });
+  ok(/rubric in this task's notes/.test(await page.textContent("[data-rb-rubsrc]")) && (await page.textContent("[data-rb-cr]")).trim() === "3 criteria found" && !/900-1100/.test(await page.inputValue("[data-rb-rub]")), "an inline rubric in the notes fills in, one criterion a line, without the instructions before it");
+  // Check Against Rubric (the task sheet's button, a notice, a step) opens the same check on its own, with the saved result and the paper from My Doc
+  await page.keyboard.press("Escape"); await page.waitForTimeout(200); await act(page, "rb-check", "t1"); await page.waitForSelector("#dlg[open] .rbx-sheet .rbx-score");
+  ok(await page.locator("#dlg[open] .ws-tabs").count() === 0, "Check Against Rubric opens Rubric Check on its own sheet, with the saved result");
+  await page.click("#dlg[open] [data-rb-back]"); await page.waitForSelector("#dlg[open] [data-rb-draft]");
+  ok(/Cooling Cities With Parks/.test(await page.inputValue("#dlg[open] [data-rb-draft]")) && /from Writing Studio/.test(await page.textContent("#dlg[open] [data-rb-draftsrc]")), "its draft is the paper on My Doc");
   await ctx.close();
 
   /* Phone */
@@ -146,14 +170,34 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   await openRub(np, "t1"); await np.waitForSelector("#dlg[open] [data-rb-setup]");
   ok(/Rubric Check needs AI/.test(await np.textContent("#dlg[open] .ws-body")) && !/Gemini/.test(await np.textContent("#dlg[open] .ws-body")) && nctx.bodies.length === 0, "without AI it explains (the free AI on the computer, or Pro; no Gemini key for someone new) and offers Set Up AI, sending nothing");
   await np.click("#dlg[open] [data-rb-setup]"); await np.waitForTimeout(300);
-  ok(await np.locator('#dlg[open] [data-key="gemini"]').count() === 1, "Set Up AI opens the AI setup");
+  ok(/^Turn On AI/.test(await np.evaluate(() => { const h = document.querySelector("dialog[open] .sheet-head h2"); return h ? h.textContent : ""; })), "Set Up AI opens Turn On AI");
   ok(np.errs.length === 0, "no console errors (no key): " + np.errs.join(" | "));
   await nctx.close();
 
-  /* Free (locked): Writing Studio is Pro, so its Rubric tab is too */
+  /* Free (after the free weeks): Writing Studio is Pro, but there's one free Rubric Check a month, in its own sheet */
   const fctx = await mkCtx({key: true, free: true}), fp = await open(fctx);
-  await openRub(fp, "t1"); await fp.waitForTimeout(500);
-  ok(await fp.locator("#dlg[open] [data-rb-rub]").count() === 0 && fctx.bodies.length === 0 && /Writing Studio|Pro/.test(await fp.textContent("#dlg[open]")), "free: opening it shows the Pro sheet, and sends nothing");
+  await act(fp, "edit-task", "t1"); await fp.waitForSelector('#dlg[open] [data-act="ws-open"]');
+  ok(/1 free this term/.test(await fp.textContent('#dlg[open] [data-act="ws-open"]')) && /1 free this month/.test(await fp.textContent('#dlg[open] [data-act="rb-check"]')), "free: Writing Studio has its free paper this term, and Rubric Check sits beside it with 1 free this month");
+  ok(await fp.evaluate(() => StudyboardPlan.runsLeft("rubric", "t1") === 1 && StudyboardPlan.runsLeft("rubric", "t2") === 1), "one free check a month");
+  await openRub(fp, "t1"); await fp.waitForSelector("#dlg[open] .rbx-sheet [data-rb-rub]");
+  ok(await fp.locator("#dlg[open] .ws-tabs").count() === 0 && await fp.locator("#dlg[open] [data-rb-draft]").count() === 1, "the Rubric tab link opens Rubric Check on its own, not Writing Studio");
+  await fp.waitForFunction(() => /Clear, arguable thesis/.test(document.querySelector("[data-rb-rub]").value));
+  await fp.fill("[data-rb-draft]", DRAFT); await fp.click("[data-rb-go]"); await fp.waitForSelector("#dlg[open] .rbx-list .rbx-item");
+  ok(fctx.bodies.filter(x => /review a student's draft/.test(x)).length === 1, "the free check runs");
+  ok(await fp.evaluate(() => StudyboardPlan.runsLeft("rubric", "t1") === 0 && StudyboardPlan.runsLeft("rubric", "t2") === 0), "it's counted for the month, on any paper");
+  await fp.keyboard.press("Escape"); await fp.waitForTimeout(200);
+  await openRub(fp, "t1"); await fp.waitForSelector("#dlg[open] .rbx-list .rbx-item");
+  ok(true, "its result can be opened again");
+  await fp.click("#dlg[open] [data-rb-back]"); await fp.waitForSelector("[data-rb-go]");
+  const sentBefore = fctx.bodies.filter(x => /review a student's draft/.test(x)).length;
+  // (E1: spent, it shows the shared locked look over this rubric's own criteria, in place of the Pro sheet)
+  await fp.click("[data-rb-go]"); await fp.waitForSelector('#dlg[open] .sb-locked[data-locked="rubric"]'); await fp.waitForTimeout(300);
+  ok(/used this month.s free Rubric Check/.test(await fp.textContent('#dlg[open] .sb-locked[data-locked="rubric"] .pro-peek-cta')) && await fp.locator('#dlg[open] .sb-locked[data-locked="rubric"] .pro-peek-in[inert] .rbx-lk li').count() >= 1 && fctx.bodies.filter(x => /review a student's draft/.test(x)).length === sentBefore, "a second check that month shows the locked look and sends nothing");
+  await twoShots(fp, "locked-rubric-check-free", '#dlg[open] .sb-locked[data-locked="rubric"]');
+  await fp.keyboard.press("Escape"); await fp.waitForTimeout(200);
+  await act(fp, "ws-open", "t2"); await fp.waitForSelector("#askDlg[open]");
+  ok(/one paper a term/.test(await fp.textContent("#askDlg")), "Writing Studio offers its one free paper a term");
+  await fp.click("#askDlg #askNo"); await fp.waitForTimeout(200);
   ok(fp.errs.length === 0, "no console errors (free): " + fp.errs.join(" | "));
   await fctx.close();
 

@@ -12,10 +12,11 @@
 // The owner's decisions (the AI server holds the real amounts): 2 months; a share is "low" at 25% left
 const STARTER_MONTHS = 2, STARTER_LOW_PCT = 25;
 const AI_PRO_X_LINE = "about " + AI_PRO_X + " times as much AI";
-// Offers pace themselves: no offer popup within a day of another one or of a Pro sheet (studyboard:proShownAt, as 99-offers.js)
-const SBPACE = window.SBPACE = {
-  ok(){ try { const n = k => Number(localStorage.getItem(k)) || 0, now = Date.now(); return now - n("studyboard:proShownAt") >= 864e5 && now - n("studyboard:offerPopAt") >= 864e5 && now >= n("studyboard:reviewQuietUntil"); } catch (e) { return true; } },
-  mark(){ try { localStorage.setItem("studyboard:offerPopAt", String(Date.now())); } catch (e) {} }
+// Offers pace themselves: no offer popup within a day of another one or of a Pro sheet (studyboard:proShownAt, as 99-offers.js), and
+// within the app's own pacing for suggestions it makes by itself (window.SBPACE, 99-pro-pace.js: at most 1 a day, 3 a week)
+const STPACE = {
+  ok(){ try { const n = k => Number(localStorage.getItem(k)) || 0, now = Date.now(); return now - n("studyboard:proShownAt") >= 864e5 && now - n("studyboard:offerPopAt") >= 864e5 && now >= n("studyboard:reviewQuietUntil") && !(window.SBPACE && SBPACE.ok && !SBPACE.ok("starter")); } catch (e) { return true; } },
+  mark(){ try { localStorage.setItem("studyboard:offerPopAt", String(Date.now())); if (window.SBPACE && SBPACE.seen) SBPACE.seen("starter"); } catch (e) {} }
 };
 // This student's Starter AI, as the server last said ({totalUsed, sharedLeft, weekLeft, examLeft, ...}), or null
 function aiStarter(){ try { const t = aiProGet(); return t && t.on && t.tier === "starter" && !(sbUser && sbUser.is_anonymous) ? (t.st || {}) : null; } catch (e) { return null; } }
@@ -29,6 +30,9 @@ function aiStarterRoom(tool){
   const b = aiStarterBucket(tool);
   return b === "shared" ? shared : ((b === "exam" ? s.examLeft : s.paperLeft) == null || (b === "exam" ? s.examLeft : s.paperLeft) > 0 || shared);
 }
+// A free use of the free plan (a photo's notes, a lecture) whose AI step runs on Starter AI is taken by the AI server itself, before
+// the model runs, and given back only by it if the job fails: the app doesn't take it as well (it would count twice)
+function aiStarterTakes(tool){ try { return !!tool && aiCfg(tool).starter === tool; } catch (e) { return false; } }
 // The start of term the app knows: the earliest First Class date of the student's courses ("" when none: the server uses the first use)
 function aiStarterTermStart(){
   try { const ds = coursesArr().map(c => c.classDates && c.classDates.from).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ""))).sort(); return ds[0] || ""; } catch (e) { return ""; }
@@ -144,14 +148,14 @@ function aiStarterOut(why, quiet){
   if (why === "week") {
     // once a week, and not within a day of another offer; after that, only the tool's line
     const wk = "week:" + (s.weekResets || "").slice(0, 10), mem = stMem();
-    if (mem.seen[wk] || !SBPACE.ok()) return;
+    if (mem.seen[wk] || !STPACE.ok()) return;
     stMemSet(m => { m.seen[wk] = Date.now(); });
     aiStarterPop({kind: "week", eyebrow: "AI for Pro Tools", title: "That's This Week's AI for Pro Tools",
       lead: `It comes back ${s.weekResets ? esc(aiStarterDay(s.weekResets)) : "next week"}. Your saved AI for your exam and paper is still there.`});
     return;
   }
   if (why === "used_up" || why === "ended" || why === "reserve") {
-    const k = "out:" + why, mem = stMem(); if (mem.seen[k] || !SBPACE.ok()) return;
+    const k = "out:" + why, mem = stMem(); if (mem.seen[k] || !STPACE.ok()) return;
     stMemSet(m => { m.seen[k] = Date.now(); });
     aiStarterPop({kind: "all", eyebrow: "AI for Pro Tools", title: why === "ended" ? `Your First ${STARTER_MONTHS} Months Have Ended` : "You've Used 100% of Your AI for Pro Tools",
       lead: `${why === "ended" ? `Your first ${STARTER_MONTHS} months of AI for Pro tools have ended.` : why === "reserve" ? "You've used 100% of the AI saved for this." : `You've used 100% of the AI your first ${STARTER_MONTHS} months include.`} Everything you made stays yours.`});
@@ -161,7 +165,7 @@ function aiStarterOut(why, quiet){
 function aiStarterSoon(){
   const s = aiStarter(); if (!s || !s.started || s.ended || !s.windowEnds) return;
   const left = Date.parse(s.windowEnds) - Date.now(); if (!(left > 0 && left <= 7 * 864e5)) return;
-  const mem = stMem(); if (mem.seen.soon || !SBPACE.ok() || document.getElementById("qod")) return;
+  const mem = stMem(); if (mem.seen.soon || !STPACE.ok() || document.getElementById("qod")) return;
   stMemSet(m => { m.seen.soon = Date.now(); });
   aiStarterPop({kind: "soon", eyebrow: "AI for Pro Tools", title: `Your First ${STARTER_MONTHS} Months End ${esc(aiStarterDate(s.windowEnds))}`,
     lead: `Your AI for Pro tools is there until ${esc(aiStarterDate(s.windowEnds))}, and you've used ${Math.round(Number(s.totalUsed) || 0)}% of it. Everything you make stays yours.`});
@@ -169,7 +173,7 @@ function aiStarterSoon(){
 function aiStarterPop(o){
   if (typeof qodPop !== "function") return;
   const made = aiStarterMadeLine(), ex = aiStarterNextExam(), pm = aiStarterPerMonth();
-  SBPACE.mark();
+  STPACE.mark();
   qodPop(`<div class="qod-eyebrow">${esc(o.eyebrow)}</div><h2 id="qodT">${o.title}</h2>
     <p class="te-lead">${o.lead}</p>
     ${made ? `<p class="te-lead st-made">${esc(made)}</p>` : ""}
@@ -182,5 +186,5 @@ function aiStarterPop(o){
   pop.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-st]"); if (!b) return;
     if (b.dataset.st === "pro") setTimeout(aiStarterSeePro, 280); else if (b.dataset.st === "ai") setTimeout(aiStarterSeeAi, 280); });
 }
-if (window.__SB_TEST) window.__SB_STARTER = {get: () => aiStarter(), card: () => aiStarterCard(), line: t => aiStarterLine(t), out: w => aiStarterOut(w), soon: () => aiStarterSoon(), made: () => aiStarterMadeLine(), headers: o => aiStarterHeaders(o), room: t => aiStarterRoom(t), pace: SBPACE,
+if (window.__SB_TEST) window.__SB_STARTER = {get: () => aiStarter(), card: () => aiStarterCard(), line: t => aiStarterLine(t), out: w => aiStarterOut(w), soon: () => aiStarterSoon(), made: () => aiStarterMadeLine(), headers: o => aiStarterHeaders(o), room: t => aiStarterRoom(t), pace: STPACE,
   on: () => aiProStarter(), avail: () => aiProAvail(), cfg: t => aiCfg(t), refresh: () => aiProRefresh(), pro: () => aiProGet(), call: o => aiCall(o), words: () => aiStarterWords(), toast: (...a) => toast(...a)};

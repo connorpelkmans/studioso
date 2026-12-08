@@ -82,7 +82,7 @@ export default {
           touch: l => s.starterTouch(l), hasBonus: () => s.starterBonus(), bornAt: c => s.starterBorn(c), isClaimed: () => s.starterClaimed(), setClaimed: () => s.starterSetClaimed(), facts: () => s.starterFacts(), paid: () => s.starterPaid() }; },
         setup: token => setupOf(token, env),
         claim: (token, uid, peek) => starterKeyOf(token, uid, env, fetch, Date.now(), !!peek),
-        takeRun: (uid, kind, give) => takeRunOf(env, uid, kind, !!give),
+        takeRun: (token, uid, kind, o) => takeRunOf(env, token, uid, kind, o || {}),
         starterDb: starterDb(env),
         totals: day => env.TOTALS.getByName("t:" + day),
         seen: day => env.TOTALS.getByName("s:" + day),

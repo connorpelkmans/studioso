@@ -70,11 +70,11 @@ Quick Capture is switched off for now (`CAPTURE_OFF`), so the text below leaves 
 **Store listing (English, United States)**
 * Description (edit to taste):
 
-  > Studyboard keeps every class, deadline, note and file in one place. Today's Plan helps you choose what to do next, flashcards and quizzes help you study, and study groups let you plan with classmates. It works offline, keeps a copy of everything in a Studyboard folder on your PC, and syncs with your free account when you sign in.
+  > Finals and deadlines piling up? Studyboard turns your real courses, deadlines and grades into a plan for tonight. Sign in to Canvas, Brightspace or Blackboard (read only) or paste your school's calendar link, and every assignment, quiz and exam lands in its course. Today's Plan says what to work on tonight and why, your grades show the average you need on what's left to reach your goal, and Exam Prep spreads review sessions over the days before each exam. Flashcards, quizzes, notes and study groups are there too. It works offline, keeps a copy of everything in a Studyboard folder on your PC, and syncs with your free account when you sign in.
   >
   > Optional AI features (Google Gemini, Anthropic Claude or OpenAI ChatGPT) use your own API key: they summarize files, answer questions about your own notes, plan your day and make flashcards. AI answers are written by the model you choose from what you send it, can be wrong, and can be reported from the answer itself or in Settings, AI Features. Studyboard Pro is an optional subscription bought on the Studyboard website.
 
-* Features (short lines): Task board and Today's Plan · Courses, grades and syllabus import · Flashcards and practice quizzes · Study groups and shared decks · Brightspace, Canvas and Blackboard sync (read-only) · Reminders, tray icon and a Today widget · Optional AI with your own key.
+* Features (short lines): Brightspace, Canvas and Blackboard deadlines brought in (read-only) · Today's Plan: what to do tonight and why · Grades, weights and the mark you need for your goal · Exam Prep with spaced review and flashcards · Syllabus import and a task board · Reminders, tray icon and a Today widget · Study groups, quizzes and optional AI with your own key.
 * **Screenshots:** the Store takes at most **10 desktop screenshots**, so the upload set is the banner and nine app screens, in `build-resources/msstore-listing/screenshots/`, numbered in upload order. All are 1920×1080 except the banner (3840×2160), each in its own theme, with the app tour's sample semester on Tuesday, Oct 20:
 
   | File | Screen | Theme |

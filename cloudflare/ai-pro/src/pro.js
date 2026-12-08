@@ -428,26 +428,44 @@ export async function starterKeyOf(token, uid, env, fetchFn = fetch, now = Date.
   return v;
 }
 /* Starter AI and the free plan's free uses (a photo's notes, the week's plan, a lecture): a Starter job of one of those kinds takes
-   the account's server count first (studyboard_take_run, with the Worker's service key; the app can't take or give back runs for AI
-   work), and only the Worker gives it back, on a failure it saw (studyboard_give_run). Not installed yet (404) or no service key:
-   nothing taken (logged once). Answers {kind, ok}: ok false means none left this period. */
+   the account's server count first, before the model runs: studyboard_take_run, asked by the Worker with the student's own sign-in
+   (the function counts for auth.uid(), so it can only ever take the student's own). Only the Worker gives it back, and only for a
+   failure it saw: studyboard_refund_run_for (supabase-free-runs-hardening.sql), with the Worker's service key; the app can't give
+   back an AI kind. A lecture (Capture This Class from photos) is one use: a lecture taken by this account in the last hour
+   covers the next steps. Not installed yet (404): nothing taken (logged once). Answers {kind, ok, taken, take}: ok false
+   means none left this period (or not signed in); busy when the database couldn't be asked. */
 export function starterRunKind(tool, task) {
+  // (a recorded class's summary and cards come after its recording, which took the lecture use when it started)
+  if (task === "transcript" || (tool === "capture" && task === "photo")) return "lecture";
   if (task === "photo") return "photo";
-  if (task === "transcript" || tool === "capture") return "lecture";
   if (tool === "week") return "week";
   return "";
 }
 let runsMissingLogged = false;
-export async function takeRunOf(env, uid, kind, give = false, fetchFn = fetch) {
-  if (!kind || !env.SUPABASE_SERVICE_KEY) return { kind, ok: true, taken: false };
+const runsMissing = what => { if (!runsMissingLogged) { runsMissingLogged = true; console.log("Starter AI: " + what + " is missing; free uses aren't counted or given back on the server yet"); } };
+export async function takeRunOf(env, token, uid, kind, o = {}, fetchFn = fetch) {
+  if (!kind) return { kind, ok: true, taken: false };
+  const base = String(env.SUPABASE_URL || "").replace(/\/+$/, "") + "/rest/v1/rpc/";
   try {
-    const res = await fetchFn(String(env.SUPABASE_URL).replace(/\/+$/, "") + "/rest/v1/rpc/" + (give ? "studyboard_give_run" : "studyboard_take_run"),
-      { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ p_user: uid, p_kind: kind }) });
-    if (res.status === 404) { if (!runsMissingLogged) { runsMissingLogged = true; console.log("Starter AI: studyboard_take_run is missing; free uses aren't counted on the server yet"); } return { kind, ok: true, taken: false }; }
+    if (o.give) {
+      if (!env.SUPABASE_SERVICE_KEY) { runsMissing("SUPABASE_SERVICE_KEY"); return { kind, ok: false }; }
+      const res = await fetchFn(base + "studyboard_refund_run_for", { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ p_uid: uid, p_kind: kind, p_take: Number.isSafeInteger(o.take) ? o.take : null }) });
+      if (res.status === 404) { runsMissing("studyboard_refund_run_for"); return { kind, ok: false }; }
+      return { kind, ok: res.ok && (await res.json().catch(() => null)) === true };
+    }
+    if (!token) return { kind, ok: false, taken: false };
+    const res = await fetchFn(base + "studyboard_take_run", { method: "POST", headers: { apikey: env.SUPABASE_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ p_kind: kind, p_item: "" }) });
+    if (res.status === 404) { runsMissing("studyboard_take_run"); return { kind, ok: true, taken: false }; }
     if (!res.ok) return { kind, ok: false, taken: false, busy: true };
-    const j = await res.json().catch(() => null);
-    return { kind, ok: j !== false, taken: j !== false };
-  } catch (e) { return { kind, ok: false, taken: false, busy: true }; }
+    const j = await res.json().catch(() => undefined);
+    if (j === true || j === false) return { kind, ok: j, taken: j };
+    if (!j || typeof j !== "object") return { kind, ok: false, taken: false, busy: true };
+    // a kind the free plan doesn't count: nothing to take
+    if (j.ok === false) return j.why === "kind" ? { kind, ok: true, taken: false } : { kind, ok: false, taken: false };
+    return { kind, ok: true, taken: !j.pro && !j.reused, take: Number.isSafeInteger(j.take) ? j.take : null };
+  } catch (e) { return o.give ? { kind, ok: false } : { kind, ok: false, taken: false, busy: true }; }
 }
 // The setup bonus: does the student have any course or task in their synced data (a synced school site, a syllabus and a calendar
 // import all make them)? Read with their own sign-in (row-level security: only their rows), one row at most, nothing else.
@@ -642,13 +660,15 @@ export async function handle(request, env, deps) {
   if (!["/v1/status", "/v1/ai", "/v1/transcribe", "/v1/embed", "/v1/youtube", "/v1/me"].includes(url.pathname)) return json({ error: "not_found" }, 404);
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   const user = await deps.user(token);
-  if (!user || user.anonymous) return json({ error: "auth" }, 401);
-  const meter = deps.meter(user.id);
+  // signed out, a token Supabase refused or an expired one, or an anonymous session: no Studyboard AI at all (no Starter AI either),
+  // refused before any meter or model is touched
+  if (!user || user.anonymous) return json({ on: false, error: "auth" }, 401);
   // Delete My Account works even while Studyboard AI is off
-  if (url.pathname === "/v1/me") { if (request.method !== "DELETE") return json({ error: "method" }, 405); await meter.forget(); return json({ ok: true }); }
+  if (url.pathname === "/v1/me") { if (request.method !== "DELETE") return json({ error: "method" }, 405); await deps.meter(user.id).forget(); return json({ ok: true }); }
   const isStatus = url.pathname === "/v1/status";
   if (!cfg.on) return json({ on: false, error: "off" }, isStatus ? 200 : 503);
   if (!user.confirmed) return json({ on: false, error: "unconfirmed" }, isStatus ? 200 : 403);
+  const meter = deps.meter(user.id);
   let tier = await deps.plan(token, user.id);
   if (tier == null) return json({ error: "busy" }, 503);
   // Starter AI (STARTER_AI on): every account that isn't paid Pro (the free plan, its two free Pro weeks) gets "starter" in its
@@ -734,17 +754,24 @@ export async function handle(request, env, deps) {
     jobMeter = allMeters(starterMeter(st, bucket, slim, g => { if (g && g.spilled) spilled = true; }), [{ meter: deps.meter(dev), lim: starterDeviceLimits(sc), why: r => r === "used_up" || r === "today" ? "device" : r },
       { meter: deps.meter(STARTER_POOL_ID), lim: poolLimits(sc), why: r => r === "rate" ? "rate" : "pool" }]);
   }
-  let run = null;
+  let run = null, runMark = "";
   if (tier === "starter" && deps.takeRun) {
     const kind = starterRunKind(tool, task);
-    if (kind) {
-      run = await deps.takeRun(user.id, kind);
+    // a lecture's later steps (its cards after its summary) ride on the use its first step took, for an hour
+    const hr = Math.floor(now / 3600000), mark = h => "run-" + kind + "-" + h;
+    const covered = kind === "lecture" && ((await meter.used(mark(hr))) > 0 || (await meter.used(mark(hr - 1))) > 0);
+    if (kind && !covered) {
+      run = await deps.takeRun(token, user.id, kind);
       if (run.busy) return json({ error: "busy" }, 503);
       if (!run.ok) { starterNote(deps, "event", "runs:" + tool); return json({ on: true, tier, error: "runs", run: kind }, 402); }
+      if (kind === "lecture" && run.taken) runMark = mark(hr);
     }
   }
   const r = await runJob(body, { meter: jobMeter, lim, claude: deps.claude, defer: deps.defer, autoEffort: cfg.autoEffort, safety });
-  if (run && run.taken && !(r.status === 200 && r.spent)) { const p = deps.takeRun(user.id, run.kind, true).catch(() => {}); if (deps.defer) deps.defer(p); }
+  if (run && run.taken) {
+    if (!(r.status === 200 && r.spent)) { const p = deps.takeRun(token, user.id, run.kind, { give: true, take: run.take }).catch(() => {}); if (deps.defer) deps.defer(p); }
+    else if (runMark) await meter.take(runMark, 1);
+  }
   // Starter AI for the owner, counts only: jobs and cost by tool, task, bucket and kind of device; limit moments by tool; and once a
   // day each student's band, bonus, why their window started and whether a week used rolled-over room (students counted, never named)
   if (tier === "starter") {

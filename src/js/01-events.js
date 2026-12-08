@@ -19,6 +19,8 @@ function toggleTask(id, el, extra){
   n.order = nextOrder(n.status);
   if (n.status === "done") { celebrate("check", {sound: true}); popDone(el); if (ui.nextShown === id) { nufbAdd("accept", t); ui.nextShown = null; } }
   applyChanges([{kind:"task", id, after:n}], n.status === "done" ? `Completed ${t.title}` : `Moved ${t.title} back to To Do`, n.status === "done" ? extra : undefined, n.status === "done" ? {done: true} : undefined);
+  if (n.status === "done") { try { if (!extra) setTimeout(() => askTimeTaken(id), 400); } catch (e) {} }
+  else { const b = document.getElementById("timeAsk"); if (b && b.dataset.id === id) b.hidden = true; }
   if (n.status === "done") { const cleared = todayCleared(); sbHaptic(cleared ? "success" : "tap"); if (cleared) fire("good-moment", "plan"); }
 }
 // "Did you take X?" → Move Date: a small picker (tomorrow, the course's next class, or any date) instead of the whole edit sheet
@@ -100,6 +102,8 @@ document.addEventListener("click", e => {
   if (STYLE_ACTS[act]) { STYLE_ACTS[act](el); return; }
   if ((act.startsWith("ai-") || act === "fc-ai") && aiQuizAction(act, el)) return;
   if (act === "ai-setup") { aiSetupSheet(false); return; }
+  // AI Settings itself (keys, models, Automatic AI): the Advanced of the Turn On AI sheet
+  if (act === "ai-settings") { aiSetupSheet(false, {advanced: true}); return; }
   if (act.startsWith("fc-") && fcAction(act, el)) return;
   if (act.startsWith("pomo-") && pomoAction(act, el)) return;
   switch (act) {
@@ -161,6 +165,8 @@ document.addEventListener("click", e => {
     case "arch-all": ui.archAll = true; render(); break;
     case "arch-restore": restoreTask(id, el.dataset.status); break;
     case "arch-course-restore": restoreCourse(id); break;
+    case "drop-course": dropCourse(id); break;
+    case "course-undrop": undropCourse(id); break;
     case "new-term": if (dlg.open) dlg.close(); setTimeout(newTermSheet, 30); break;
     case "sch-prev": case "sch-next": ui.schWeek = addDays(ui.schWeek || mondayOf(todayISO()), act === "sch-prev" ? -7 : 7); render(); break;
     case "sch-notices": openSheet(`<div class="sheet">${head("Notices")}<div class="sheet-body sch-ntc-body">${schNoticeHtml}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`); break;
@@ -221,7 +227,6 @@ document.addEventListener("click", e => {
     case "note-redo": noteUndoRedo(1); break;
     case "note-versions": noteVersionsSheet(id); break;
     case "note-export": if (noteEditing && !id) saveNoteText(); noteExportSheet(id || ""); break;
-    case "nc-pro": anyColorPro("note"); break;
     case "note-color": { const n = state.notes[id]; if (!n) break; const t = $("#noteText"); try { localStorage.setItem(NOTE_COLOR_KEY, el.dataset.color); } catch (err) {} applyChanges([{kind:"note", id, after: Object.assign(clone(n), {color: el.dataset.color, text: t ? t.value : n.text})}], ""); break; }
     case "note-archive": noteToArchive(id); break;
     case "note-trash": noteToTrash(id); break;

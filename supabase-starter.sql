@@ -2,13 +2,14 @@
 -- Needs supabase-plans.sql first (plans_email_hash: Gmail dots and +tags count as one address).
 --
 -- One Starter AI budget a person, not an account. The AI Worker (cloudflare/ai-pro) calls studyboard_starter_claim() with the
--- student's own sign-in and keeps the Starter ledger under the key it answers: a hash of the account's FIRST email (recorded the
--- first time; an email change later doesn't change it). An account deleted and made again with that email, or another account
--- changed to it, gets the same key, so it continues the same budget and never a fresh one. When the database has an owner key
--- for the account (a stable key across email changes: public.studyboard_owner_key(uuid) returning text, if it is installed), that
--- is used instead. Only one-way hashes are kept, and they stay after the account is deleted (as studyboard_trial_uses does),
--- which is the point. Until this is applied the Worker gives each account its own budget (the device meter and the monthly
--- ceiling still limit re-made accounts) and logs once.
+-- student's own sign-in and keeps the Starter ledger under the key it answers. When supabase-free-runs-hardening.sql is applied,
+-- that is the account's stable owner (public.studyboard_run_owner(uuid): the first email hash the account ever had, which an email
+-- change doesn't move and which an account deleted and made again with any address it had still gets). Until then it is a hash of
+-- the account's FIRST email, recorded here the first time. Either way a re-made account continues the same budget and never gets a
+-- fresh one. Only confirmed-email accounts get a key (anonymous accounts and unconfirmed emails get none, so no Starter AI). Only
+-- one-way hashes are kept, and they stay after the account is deleted (as studyboard_trial_uses does), which is the point. Until
+-- this is applied the Worker gives each account its own budget (the device meter and the monthly ceiling still limit re-made
+-- accounts) and logs once.
 
 create table if not exists public.studyboard_starter_uses (
   email_hash text primary key,
@@ -28,21 +29,22 @@ revoke all on public.studyboard_starter_firsts from public, anon, authenticated;
 
 -- An earlier version answered true/false
 drop function if exists public.studyboard_starter_claim();
--- The ledger key: 'e:<email hash>' (or 'o:<owner key>'); null for no confirmed email. p_peek: only look, record nothing.
+-- The ledger key: 'e:<email hash>'; null for no confirmed email or an anonymous account. p_peek: only look, record nothing.
 create or replace function public.studyboard_starter_claim(p_peek boolean default false) returns text
 language plpgsql volatile security definer set search_path = '' as $$
-declare me uuid := auth.uid(); em text; ok boolean; eh text; ok_key text;
+declare me uuid := auth.uid(); em text; ok boolean; anon boolean; eh text; ok_key text;
 begin
   if me is null then return null; end if;
-  select u.email, u.email_confirmed_at is not null into em, ok from auth.users u where u.id = me;
-  -- the account owner's stable key, when the database has one
-  if to_regprocedure('public.studyboard_owner_key(uuid)') is not null then
-    execute 'select public.studyboard_owner_key($1)' into ok_key using me;
-    if ok_key is not null and ok_key ~ '^[A-Za-z0-9_-]{8,128}$' then return 'o:' || ok_key; end if;
+  select u.email, u.email_confirmed_at is not null, coalesce(u.is_anonymous, false) into em, ok, anon from auth.users u where u.id = me;
+  -- no Starter AI without a confirmed email (anonymous accounts never have one)
+  if not found or anon or not coalesce(ok, false) or em is null then return null; end if;
+  -- the account's stable owner, when supabase-free-runs-hardening.sql is applied
+  if to_regprocedure('public.studyboard_run_owner(uuid)') is not null then
+    execute 'select public.studyboard_run_owner($1)' into ok_key using me;
+    if ok_key ~ '^[0-9a-f]{64}$' then return 'e:' || ok_key; end if;
   end if;
   select f.email_hash into eh from public.studyboard_starter_firsts f where f.user_id = me;
   if eh is null then
-    if not coalesce(ok, false) then return null; end if;
     eh := public.plans_email_hash(em);
     if eh is null then return null; end if;
     if p_peek then return 'e:' || eh; end if;

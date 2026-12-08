@@ -139,6 +139,42 @@ eq([r2.changes.length, r2.moves.length, r2.short.length, r2.exams.length], [0, 0
   ok(r2.moves.find(x => x.id === "o1").to === TODAY, "with nothing due today it still fits today");
 }
 
+// Autopilot only moves (the audit: 2 missed sessions grew an 8-session plan to about 20 and pulled one 10 days earlier)
+{
+  const ids0 = new Set(base.map(x => x.id));
+  ok(r.changes.every(c => ids0.has(c.id) && c.after), "nothing is added or removed: every change is an item that was already there");
+  eq(r.moves.filter(m => m.kind === "prep").map(m => m.id).sort(), ["s1", "s2"], "only the two missed sessions move");
+  ok(r.moves.every(m => !m.from || m.from < TODAY || m.to >= m.from || /earlier/.test(m.why)), "nothing goes earlier without saying why");
+  ok(["s3", "s4", "s5"].every(id => byId(after, id).due === byId(base, id).due), "the sessions still ahead stay on their days");
+  ok(r.moves.filter(m => m.kind === "prep").every(m => m.why === "Missed, moved to a free day before the exam" && m.sk === "learn"), "each prep move keeps its session kind for its plain title");
+  // The planner would make a bigger plan for the days left: that is a question, not a change
+  const big = (ex) => ({ok: true, changes: Array.from({length: 12}, (_, i) => ({kind: "task", id: "n" + i, after: {id: "n" + i, prepFor: ex.id, type: "Study", status: "todo", due: "2026-11-05"}}))});
+  const rb = AP.plan({today: TODAY, tasks: base, off: {"2026-11-08": 1}, cap: CAP, dh: 2, replanExam: big});
+  eq(rb.asked.map(a => [a.id, a.add, a.have]), [["ex", 7, 5]], "a plan that would need 7 more sessions is asked about: " + JSON.stringify(rb.asked));
+  ok(rb.changes.length === r.changes.length && rb.changes.every(c => !/^n\d/.test(c.id)), "and none of those sessions is added");
+  ok(!AP.plan({today: TODAY, tasks: after, cap: CAP, dh: 2, replanExam: big}).asked.length, "nothing is asked when no session needed moving");
+  // One summary per exam or assignment
+  const g = r.groups.find(x => x.id === "ex");
+  ok(g && g.kind === "exam" && g.title === "Biology Midterm" && g.n === 2 && g.missed === 2 && g.fits && g.until === "2026-11-09", "the midterm's summary: " + JSON.stringify(g));
+  ok(g.perDay > 0 && g.perDay === Math.round(after.filter(x => x.prepFor === "ex" && x.status !== "done" && x.due >= TODAY).reduce((a, x) => a + x.hours * 60, 0) / 5), "about how many minutes a day its plan holds (5 study days left, the 8th is off): " + g.perDay);
+  ok(g.days.length >= 1 && g.days.every(d => d.d >= TODAY && d.a >= d.b), "minutes planned on each day it touched, before and after: " + JSON.stringify(g.days));
+  ok(r.groups.some(x => x.id === "paper" && x.kind === "step" && x.n === 1) && r.groups.some(x => x.id === "own" && x.kind === "study"), "the paper and your own study tasks have their own summaries");
+}
+// The exam moved earlier: the sessions now on or after it move to the free days before it, and say why
+{
+  const moved = base.filter(x => !["s1", "s2"].includes(x.id)).map(x => x.id === "ex" ? Object.assign({}, x, {due: "2026-11-08"}) : x);
+  const rm = AP.plan({today: TODAY, tasks: moved, cap: CAP, dh: 2}), am = applied(moved, rm);
+  ok(am.filter(x => x.prepFor === "ex" && x.status !== "done").every(x => x.due < "2026-11-08"), "every open session is before the new date");
+  ok(byId(am, "s3").due === "2026-11-05", "a session already before it stays");
+  ok(rm.moves.filter(m => m.kind === "prep").every(m => /exam is earlier now/.test(m.why)) && byId(am, "ex").prep.examDue === "2026-11-08", "the reason says the exam is earlier, and the plan now matches its date");
+}
+// A day off moves things later when it can, earlier only when it must
+{
+  const tasks = after.concat([t("st3", {title: "Read ch 5", type: "Study", due: "2026-11-05", hours: 1})]);
+  const r9 = AP.plan({today: TODAY, tasks, off: {"2026-11-05": 1}, cap: CAP, dh: 2, only: "2026-11-05"});
+  ok(r9.moves.length && r9.moves.every(m => m.to > m.from || /moved earlier/.test(m.why)), "day off: later first: " + JSON.stringify(r9.moves.map(m => [m.id, m.from, m.to, m.why])));
+}
+
 // Which items count as soft
 ok(AP.kindOf({id: "a", type: "Study", due: "2026-11-01", status: "todo"}) === "study", "own Study task");
 ok(AP.kindOf({id: "a", type: "Assignment", due: "2026-11-01", status: "todo"}) === "", "assignment: never");

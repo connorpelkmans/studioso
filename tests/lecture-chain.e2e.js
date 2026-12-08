@@ -85,7 +85,7 @@ function SEED(){
 
     /* 1. Lecture to study notes */
     await lectureSheet(page, "L1");
-    ok(/From Lecture to Exam/.test(await page.textContent(".lc-chain")) && await page.locator('.lc-chain [data-act="lc-notes"]').count() === 1, "a transcribed lecture offers Make Study Notes, on the lecture itself");
+    ok(/From Class to Exam/.test(await page.textContent(".lc-chain")) && await page.locator('.lc-chain [data-act="lc-notes"]').count() === 1, "a transcribed lecture offers Make Study Notes, on the lecture itself");
     await page.click('.lc-chain [data-act="lc-notes"]');
     await page.waitForFunction(() => Object.values(window.__sbSync.state.notes).some(n => n.lec === "L1"), null, {timeout: 8000});
     let st = await S(page); const note1 = Object.values(st.notes).find(n => n.lec === "L1");
@@ -106,7 +106,7 @@ function SEED(){
     await page.click('#lcNext [data-act="lc-go"]');
     await page.waitForFunction(() => Object.values(window.__sbSync.state.decks).some(d => d.cards.some(c => c.draft)), null, {timeout: 8000});
     st = await S(page); let deck = Object.values(st.decks)[0];
-    ok(Object.keys(st.decks).length === 1 && deck.name === "BIO101 Lectures" && deck.courseId === "c1", "with no deck for the course, the cards go to a new BIO101 Lectures deck");
+    ok(Object.keys(st.decks).length === 1 && deck.name === "BIO101 cards" && deck.courseId === "c1", "with no deck for the course, the cards go to a new BIO101 cards deck");
     ok(deck.cards.length === 3 && deck.cards.every(c => c.draft === true && c.from && c.from.k === "lecture" && c.from.id === "L1" && c.from.at === day(-12) && Object.keys(c.from).join() === "k,id,at"), "every card is a draft with from = {k: lecture, id, at: the lecture date}");
     ok(JSON.stringify(deck.origins) === JSON.stringify([{k: "lecture", id: "L1", at: day(-12)}]), "the deck keeps its origins");
     ok(/3 draft cards ready to check/.test(await barText(page)) && await page.locator('#lcNext [data-act="lc-go"]').textContent() === "Check Now", "the prompt says 3 draft cards ready to check, with Check Now");
@@ -168,20 +168,20 @@ function SEED(){
     ok(!ids.includes("old1") && !ids.includes("late1"), "a lecture before the previous exam, and one after this exam, aren't pulled in");
     ok(ex.prep.topics.length === 1 && ex.prep.topics[0].name === "Membrane Transport" && ex.prep.topics[0].links.filter(l => l.k === "note").length === 2, "the AI sorts the lectures into the exam's topics, with their notes linked");
     ok(page.context().ai.some(b => /sort a student's lectures into the topics/.test(b) && /BIO101 Lecture, Osmosis/.test(b) && /Osmosis and Membranes/.test(b) && !/Today we talk about osmosis/.test(b)), "sorting sends titles and note headings, not transcripts");
-    ok(/Pulled in 2 lectures \(5 cards\)/.test(await barText(page)), "Exam Prep says Pulled in 2 lectures (5 cards): " + await barText(page));
+    ok(/Pulled in 2 classes \(5 cards\)/.test(await barText(page)), "Exam Prep says Pulled in 2 classes (5 cards): " + await barText(page));
     await page.click('#lcNext [data-act="lc-go"]'); await page.waitForSelector("#ppBody .lc-prep");
-    ok(/Pulled in 2 lectures \(5 cards\) by lecture date/.test(await page.textContent("#ppBody .lc-prep")) && /Membrane Transport/.test(await page.inputValue("#ppBody [data-pn]")), "Exam Prep lists the topic and says what it pulled in");
-    ok(/BIO101 Lectures/.test(await page.textContent("#ppBody .pp-topic")), "the topic's linked material is the lecture deck");
+    ok(/Pulled in 2 classes \(5 cards\) by class date/.test(await page.textContent("#ppBody .lc-prep")) && /Membrane Transport/.test(await page.inputValue("#ppBody [data-pn]")), "Exam Prep lists the topic and says what it pulled in");
+    ok(/BIO101 cards/.test(await page.textContent("#ppBody .pp-topic")), "the topic's linked material is the course's class deck");
     await page.evaluate(() => window.__sbSync.dlg.close());
     await page.evaluate(() => window.SBLC.pullIn(Object.values(window.__sbSync.state.tasks).find(x => x.title === "Midterm 2").id, {show: true}));
     ok(/already in Midterm 2 prep/.test(await page.evaluate(() => window.__sbSync.toastText())), "pulling in twice adds nothing twice");
     await lectureSheet(page, "L1");
-    ok(/In Midterm 2 prep/.test(await page.textContent(".lc-chain")) && await page.locator(".lc-chain .lc-step.done").count() === 3, "the lecture's chain is done: notes, cards, exam prep");
+    ok(/Midterm 2, [A-Z][a-z]{2} \d+[^]*In its Prep Plan/.test(await page.textContent(".lc-chain")) && await page.locator(".lc-chain .lc-step.done").count() === 3, "the class's chain is done: notes, cards, and its last step names the exam and date");
     ex = Object.values((await S(page)).tasks).find(x => x.title === "Midterm 2");
     await page.evaluate(id => { const T = window.__sbSync, e = T.clone(T.state.tasks[id]); e.prep = null; T.applyChanges([{kind: "task", id, after: e}], ""); }, ex.id);
     await page.waitForSelector('.lc-chain [data-act="lc-pull"]', {timeout: 4000});
     await page.click('.lc-chain [data-act="lc-pull"]');
-    await page.waitForFunction(() => /Pulled in 2 lectures/.test((document.getElementById("lcNext") || {}).textContent || ""), null, {timeout: 8000});
+    await page.waitForFunction(() => /Pulled in 1 class /.test((document.getElementById("lcNext") || {}).textContent || ""), null, {timeout: 8000});
     await page.click('#lcNext [data-act="lc-undo"]'); await page.waitForTimeout(300);
     ok(!((await S(page)).tasks[ex.id].prep || {}).topics, "Undo takes the pulled-in topics back out");
 
@@ -193,11 +193,12 @@ function SEED(){
     await page.click('[data-act="lec-stop"]'); await page.waitForSelector("#lecText", {timeout: 8000});
     await page.fill("#lecText", TR2 + " " + TR2); await page.fill("#lecName", "Transport Review");
     await page.click('[data-act="lec-save"]'); await page.waitForSelector(".lec-done", {timeout: 15000});
-    ok(await page.locator('.lec-done + .lc-chain [data-act="lc-notes"], .lec-body .lc-chain [data-act="lc-notes"]').count() === 1, "after Save, the recorder offers Make Study Notes");
-    ok(!Object.values((await S(page)).notes).some(n => n.text.includes("Transport Review")), "and makes no note until asked");
-    await page.click('.lec-body .lc-chain [data-act="lc-notes"]');
-    await page.waitForFunction(() => { const f = Object.values(window.__sbSync.state.files).find(x => x.name === "Transport Review"); return f && f.lec && f.lec.note; }, null, {timeout: 8000});
-    ok(await page.locator(".lec-body .lc-chain .lc-step.done").count() === 1 && /Next: Make Cards/.test(await barText(page)), "the Saved view updates in place, with the next step");
+    // Capture This Class: Save runs the chain by itself (notes, then cards, then the exam's prep); nothing to tap
+    await page.waitForFunction(() => { const f = Object.values(window.__sbSync.state.files).find(x => x.name === "Transport Review"); return f && f.lec && f.lec.note; }, null, {timeout: 10000});
+    { const s = await S(page), f = Object.values(s.files).find(x => x.name === "Transport Review"); ok(f && s.notes[f.lec.note] && s.notes[f.lec.note].lec === f.id, "after Save, the study notes are written without asking, linked to the class"); }
+    await page.waitForFunction(() => { const s = document.querySelector(".lec-body .lc-chain"); return s && s.querySelectorAll(".lc-step.done").length >= 1; }, null, {timeout: 8000});
+    ok(await page.locator(".lec-body .lc-chain .lc-step.done").count() >= 1, "the Saved view updates in place as the chain runs");
+    ok(await page.locator('#dlg .btn.primary').count() === 1, "the Saved view has one primary button: " + await page.locator('#dlg .btn.primary').allTextContents());
     await page.evaluate(() => { const b = document.querySelector('#lcNext [data-act="lc-skip"]'); if (b) b.click(); window.__sbSync.dlg.close(); });
     ok(page.errs.length === 0, "no console errors: " + page.errs.join(" | "));
     await page.context().close();

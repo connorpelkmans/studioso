@@ -3,16 +3,22 @@
    - On Today's Plan, in the row it helps with (or in Do This Next when that's where the task is) (a small button beside the row's own, like Teach It Back on a study session):
        Mock Exam on an exam with a Prep Plan, 2 to 14 days away, that hasn't had a mock yet (on the exam's row or one of its study
        sessions, whichever comes first in the plan)
-       Solve on the first homework-like task due today or tomorrow (not an essay, reading or project), with AI available
-   - Around each class on today's timeline (phones), on the class's own tile: Record from 15 minutes before and during it,
-     Recording while it records, Add Recording in the 3 hours after, and Transcript once it has one (classBtn below)
-   - Where that timeline isn't on screen (the Task Board view, or with Today's Plan folded), a card at the top of the Board while a class is on:
-       "PHYS 101 is on now. Record it, and get a transcript and a summary when class ends."
+       Stuck? on every problem set or homework row (not an essay, reading, project or talk): the doorway of Stuck?, so it isn't paced
+   - Around each class on today's timeline (phones), on the class's own tile: Recording while it records, Add Recording in the 3
+     hours after, and Transcript once it has one (classBtn below)
+   - Capture This Class's doorway, the class card, in Today's Plan on phone and desktop (at the top of the Board where the plan isn't
+     showing) from 10 minutes before a class until it ends: "PHYS 101 Lecture 7 is on now", with one primary Record This Class, and
+     Add Photos and Add Slides or Notes beside it. It is how the feature is reached, so it isn't paced like the others: it shows for
+     every class, on the free plan too (with its free-use line), and Not Now hides it for that class only.
+   - After class, one card: a class captured today, once it's processed: "PHYS 101 Lecture 7 is ready: 6 key points, 8 card drafts",
+     the exam it counts toward and its topic, with Review Notes (which opens the class on its summary). It goes once it's opened.
    What keeps them from being pushy:
    - They are discovery, not ads: each stops for good once the feature has been used, or after it has been seen on 7 days
      (the lecture card after 3 classes), or when the student says Not Now (the card) twice. They never return after that.
-   - Never to a free plan with no free use of that feature left (that would only be an ad), never with a price or a Get Pro button:
-     each opens the feature itself. Free use left shows as "1 free" in the button's label for screen readers and its tooltip.
+   - Each opens the feature itself, never with a price. Free use left shows as "1 free" in the button's label for screen readers and
+     its tooltip. With the free use spent, Mock Exam's button stays, tagged PRO, and opens the locked look (its free one on the
+     term's free exam, PLAN.unlocked, needs no count). The class card with this month's free classes used is one of the free plan's
+     five Pro moments ("up:class", 99-pro-pace.js): paced, with Record With Pro in place of Record This Class.
    - The card is the only card it adds, and it gives way to every other Board card (Getting Started, the semester and backups cards),
      to any open sheet or popup, and, on the free plan, for a day after any Pro sheet or pitch (studyboard:proShownAt, as offers do).
    - Not in a guest preview, Exam Mode or Essentials.
@@ -44,14 +50,13 @@ const MOMENTS = (() => {
   const solveDue = (t, today) => { const n = daysTo(t.due, today); return n >= 0 && n <= 1; };
   // an exam with a plan, 2 to 14 days away, with no mock yet
   const mockDue = (t, today, hasPlan) => !!t && t.status !== "done" && !t.prepFor && !t.mock && hasPlan && (n => n >= 2 && n <= 14)(daysTo(t.due, today));
-  // the lecture card: a class on now (from 10 minutes before to its end), not answered for this class, and fewer than CLASSES shown
+  // the class card: a class on now (from 10 minutes before to its end). It's the feature's doorway, so it shows for every class;
+  // Not Now hides it for that class only
   const mins = s => { const [h, m] = String(s || "").split(":").map(Number); return (h || 0) * 60 + (m || 0); };
   const classOn = (o, nowMin) => !!o && !!o.start && nowMin >= mins(o.start) - 10 && nowMin < mins(o.end || o.start) + (o.end ? 0 : 50);
   function lectureCard(rec, key){
-    rec = rec || {}; if (rec.used || rec.off || (Number(rec.no) || 0) >= NOT_NOW) return false;
-    const ks = Array.isArray(rec.classes) ? rec.classes : [];
-    if (rec.no && rec.lastNo === key) return false;
-    return ks.includes(key) || ks.length < CLASSES;
+    rec = rec || {};
+    return !(rec.lastNo && rec.lastNo === key);
   }
   const shownClass = (rec, key) => { rec = Object.assign({}, rec); const k = Array.isArray(rec.classes) ? rec.classes.slice() : []; if (!k.includes(key)) k.push(key); rec.classes = k.slice(-10); return rec; };
   // a class on today's timeline, by the minute: "before" (15 minutes to go), "on", "after" (up to 3 hours after; 10 minutes of
@@ -63,7 +68,7 @@ const MOMENTS = (() => {
     if (now >= e + 10 && now <= e + 180) return "after";
     return "";
   }
-  return {SEEN_DAYS, CLASSES, NOT_NOW, daysTo, open, seen, solveLike, solveDue, mockDue, classOn, lectureCard, shownClass, classPhase};
+  return {SEEN_DAYS, CLASSES, NOT_NOW, daysTo, open, seen, solveLike, solveDue, mockDue, classOn, lectureCard, shownClass, classPhase, T_MIN: mins};
 })();
 /*MOMENTS-END*/
 
@@ -82,26 +87,35 @@ function quiet(){
   try { if (window.SBESS && SBESS.on()) return true; } catch (e) {}
   return false;
 }
+// the term's free exam ("one of each"): every Pro tool open on it
+const examOpen = id => { try { return !!(plan() && plan().unlocked && plan().unlocked(id)); } catch (e) { return false; } };
 // may this feature be offered: on Pro or the free weeks, or with free use of it left
 const offerable = kind => !locked() || freeLeft(kind) > 0;
-const freeTag = kind => locked() ? `, ${freeLeft(kind)} free` : "";
+// the free count, in the one format every free count uses (PLAN.freeLabel): ", 1 free · next one Mon, Nov 23"
+const freeWords = kind => { try { return plan() && plan().freeLabel ? plan().freeLabel(kind, {n: freeLeft(kind)}) : `${freeLeft(kind)} free`; } catch (e) { return ""; } };
+const freeTag = kind => locked() ? `, ${freeWords(kind)}` : "";
 
 /* the buttons on Today's Plan rows: at most one Mock Exam and one Solve on a render */
-let shownMock = false, shownSolve = false, pend = {};
+let shownMock = false, pend = {};
 function rowBtn(t){
   if (!t || quiet()) return "";
   const today = todayISO(), M = S();
   try {
     // on the exam's row, or on one of its study sessions (where students are most days before it), unless that session already has a button
     const ex = typeof MILESTONE === "function" && MILESTONE(t.type) && !t.prepFor ? t : t.prepFor && t.status !== "done" ? state.tasks[t.prepFor] : null;
-    if (!shownMock && ex && window.SBMOCK && !(t.prepFor && window.SBPREP && SBPREP.matBtn(t)) && offerable("mock") && MOMENTS.open(M.mock, today)
+    // Mock Exam and Stuck? behave the same once their free use is spent: the button stays, tagged PRO, and opens the feature's
+    // locked look (SBPRO.lockedLook). On the term's free exam (PLAN.unlocked) it's open, with no count.
+    if (!shownMock && ex && window.SBMOCK && !(t.prepFor && window.SBPREP && SBPREP.matBtn(t)) && MOMENTS.open(M.mock, today)
       && MOMENTS.mockDue(ex, today, allTasks().some(s => s.prepFor === ex.id))) {
       shownMock = true; pend.mock = true;
-      return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="mock" data-id="${esc(ex.id)}" title="Sit a timed mock exam for ${esc(ex.title)}, marked by topic${esc(freeTag("mock"))}" aria-label="Mock Exam for ${esc(ex.title)}${esc(freeTag("mock"))}">Mock Exam</button>`;
+      const open = !locked() || examOpen(ex.id), tag = open ? "" : freeLeft("mock") > 0 ? freeTag("mock") : ", Pro";
+      return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="mock" data-id="${esc(ex.id)}" title="Sit a timed mock exam for ${esc(ex.title)}, marked by topic${esc(tag)}" aria-label="Mock Exam for ${esc(ex.title)}${esc(tag)}">Mock Exam${!open && !(freeLeft("mock") > 0) ? " " + PRO_BADGE : ""}</button>`;
     }
-    if (!shownSolve && window.SBSOLVE && MOMENTS.solveLike(t) && MOMENTS.solveDue(t, today) && aiHere() && offerable("solve") && MOMENTS.open(M.solve, today)) {
-      shownSolve = true; pend.solve = true;
-      return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="solve" data-id="${esc(t.id)}" title="Stuck on a question? Photograph it and get it worked step by step${esc(freeTag("solve"))}" aria-label="Stuck on ${esc(t.title)}? Solve a problem from a photo${esc(freeTag("solve"))}">Stuck?</button>`;
+    // Stuck? is the doorway of the problem it's for, not a paced offer: on every problem set or homework row, free or Pro
+    // (on the free plan with what's left, or PRO once it's used, so the student can see what it does where it lives)
+    if (window.SBSOLVE && MOMENTS.solveLike(t)) {
+      const tag = locked() ? (freeLeft("solve") > 0 ? freeTag("solve") : ", Pro") : "";
+      return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="solve" data-id="${esc(t.id)}" title="Stuck on a question? Photograph it and get it worked step by step${esc(tag)}" aria-label="Stuck on ${esc(t.title)}? Get a question worked step by step${esc(tag)}">Stuck?${locked() && !(freeLeft("solve") > 0) ? " " + PRO_BADGE : ""}</button>`;
     }
   } catch (e) {}
   return "";
@@ -128,67 +142,130 @@ function classBtn(cid, start, s, e, now){
     const I = cls ? SBCLS.itemsOf(cid, cls.key) : null;
     if (I && I.recs.length) return `<button type="button" class="dtl-act rec-done" data-act="pm-cls" data-id="${esc(cid)}" data-key="${esc(cls.key)}" aria-label="Open today's ${esc(name)} class: its recording, transcript and summary">✓ Transcript</button>`;
     if (!ph || !offerable("lecture") || !(SBLEC.canAdd && SBLEC.canAdd())) return "";
-    const free = locked() ? ` (${freeLeft("lecture")} free)` : "";
+    // from 10 minutes before and during the class, the class card above the timeline has Record This Class
+    if (ph !== "after") { const x = classNow(); if (x && x.c.id === cid && x.start === start && MOMENTS.lectureCard(S().lecture, x.key)) return ""; }
+    const free = freeTag("lecture");
     if (ph === "after") return `<button type="button" class="dtl-act" data-act="pm-up" data-id="${esc(cid)}" aria-label="Add a recording of today's ${esc(name)} class${esc(free)}">${MIC}Add Recording</button>`;
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return "";
     return `<button type="button" class="dtl-act rec" data-act="pm-go" data-kind="lecture" data-id="${esc(cid)}" aria-label="Record ${esc(name)}${ph === "before" ? ", starting soon" : ", on now"}${esc(free)}"><i aria-hidden="true"></i>Record</button>`;
   } catch (e) { return ""; }
 }
 
-/* the lecture card: a class on the schedule is on now. The class's tile on today's timeline says it, so the card shows only
-   where that timeline isn't on screen (the Task Board view, or with Today's Plan folded) */
+/* Capture This Class's doorway: the class card, from 10 minutes before a class until it ends */
 function classNow(){
   try {
     const today = todayISO(), d = new Date(), m = d.getHours() * 60 + d.getMinutes();
     const o = schOccurrences(today, today).filter(x => x.type === "meet" && !x.skipped && x.c).find(x => MOMENTS.classOn(x, m));
-    return o ? {c: o.c, key: `${o.c.id}|${today}|${o.start}`, title: o.title || ""} : null;
+    if (!o) return null;
+    const cls = window.SBCLS ? SBCLS.classesOf(o.c).find(y => y.date === today && y.start === o.start && !y.skipped) : null;
+    return {c: o.c, key: `${o.c.id}|${today}|${o.start}`, cls: cls ? cls.key : "", title: cls ? cls.title : o.title || "", start: o.start, end: o.end || "", on: m >= MOMENTS.T_MIN(o.start)};
+  } catch (e) { return null; }
+}
+const CAM = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const DOC = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>';
+// the exam a class today counts toward: the Exam spine's answer, else the chain's own coverage
+function examToday(cid){
+  try {
+    const id = window.SBPREP && SBPREP.examFor ? SBPREP.examFor(cid, todayISO()) : "", t = id && state.tasks[id];
+    if (t) return t;
+    return window.SBLC && SBLC.examOf ? SBLC.examOf(cid, todayISO()) : null;
   } catch (e) { return null; }
 }
 function cardHtml(){
-  if (quiet() || !window.SBPRO || !offerable("lecture")) return "";
-  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return "";
+  if (quiet() || !window.SBPRO || !window.SBLEC) return "";
+  // on the free plan, a day of quiet after any Pro sheet or pitch (as offers do)
   if (locked() && Date.now() - num("studyboard:proShownAt") < DAY) return "";
   const x = classNow(); if (!x || !MOMENTS.lectureCard(S().lecture, x.key)) return "";
+  const live = SBLEC.live && SBLEC.live();
+  // once this class is captured, the ready card takes over
+  if (!(live && live.cid === x.c.id) && (window.SBCLS && SBCLS.itemsOf ? (SBCLS.itemsOf(x.c.id, x.cls) || {recs: []}).recs.length : Object.values(state.files || {}).some(f => f && f.folderId === "lectures" && f.cls === x.cls && f.courseId === x.c.id))) return "";
+  // this month's free classes used: the card is the class moment upsell, paced with the app's other ones
+  const spent = locked() && !(freeLeft("lecture") > 0) && !(live && live.cid === x.c.id);
+  if (spent && window.SBPACE && !SBPACE.take("up:class")) return "";
   pend.lecture = x.key;
-  const name = courseLabel(x.c);
-  return `<section class="sem-card-b pmo-card" aria-labelledby="pmT" style="--c:${esc(colorOf(x.c.id))}"><div class="sem-cb-t"><b id="pmT">${esc(name)} is on now</b><span>Record it, and get a transcript and a summary when class ends${locked() ? ` (${freeLeft("lecture")} free)` : ""}.</span></div>
-    <div class="sem-cb-b"><button type="button" class="btn primary" data-act="pm-go" data-kind="lecture" data-id="${esc(x.c.id)}">Record This Class</button><button type="button" class="link-btn" data-act="pm-no" data-kind="lecture">Not Now</button></div></section>`;
+  const name = `${courseLabel(x.c)}${x.title ? " " + x.title : ""}`, ex = examToday(x.c.id), free = locked() && !spent ? freeWords("lecture") : "";
+  if (spent) {
+    const n = (plan() && plan().runRule ? (plan().runRule("lecture") || {}).n : 0) || 2;
+    return `<section class="sem-card-b pmo-card pmo-up" aria-labelledby="pmT" style="--c:${esc(colorOf(x.c.id))}"><div class="sem-cb-t"><b id="pmT">${esc(name)} ${x.on ? "is on now" : `starts at ${esc(fmtTime(x.start))}`}</b><span>You've used this month's ${n} free classes. With Pro, every class becomes a summary, study notes and cards${ex ? ` for your ${esc(ex.title)}` : ""}.</span></div>
+    <div class="sem-cb-b pmo-acts"><button type="button" class="btn" data-act="pm-class-pro" data-id="${esc(x.c.id)}">Record With Pro</button><button type="button" class="link-btn" data-act="pm-no" data-kind="lecture">Not Now</button></div></section>`;
+  }
+  const rec = live && live.cid === x.c.id
+    ? `<button type="button" class="btn primary pmo-rec" data-act="pm-go" data-kind="lecture" data-id="${esc(x.c.id)}"><i class="pmo-dot" aria-hidden="true"></i>Recording · Open</button>`
+    : navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn primary pmo-rec" data-act="pm-go" data-kind="lecture" data-id="${esc(x.c.id)}" aria-label="Record This Class${locked() ? ", " + esc(freeWords("lecture")) : ""}"><i class="pmo-dot" aria-hidden="true"></i>Record This Class</button>` : "";
+  const at = `data-course="${esc(x.c.id)}" data-key="${esc(x.cls)}" data-title="${esc(`${x.c.code || x.c.name} ${x.title || "Class"}, ${fmtShort(todayISO())}`)}"`;
+  const why = ex ? `Get a summary, study notes and cards for your ${ex.title}, ${fmtShort(ex.due)}.` : "Get a summary, study notes and cards from it.";
+  return `<section class="sem-card-b pmo-card" aria-labelledby="pmT" style="--c:${esc(colorOf(x.c.id))}"><div class="sem-cb-t"><b id="pmT">${esc(name)} ${x.on ? "is on now" : `starts at ${esc(fmtTime(x.start))}`}</b><span>${esc(why)}${free ? ` <span class="free-tag">${esc(free)}</span>` : ""}</span></div>
+    <div class="sem-cb-b pmo-acts">${rec}<button type="button" class="btn" data-act="lec-photos" ${at}>${CAM}Add Photos</button><button type="button" class="btn" data-act="lec-slides" ${at}>${DOC}Add Slides or Notes</button><button type="button" class="link-btn" data-act="pm-no" data-kind="lecture">Not Now</button></div></section>`;
 }
+/* After class, one card: a class captured today, once its summary is written, until it's opened */
+const READY_KEY = "studyboard:classReady";
+const readySeen = () => { try { const a = JSON.parse(localStorage.getItem(READY_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const readyMark = id => { try { localStorage.setItem(READY_KEY, JSON.stringify(readySeen().concat(id).slice(-60))); } catch (e) {} };
+function readyHtml(){
+  if (quiet() || !window.SBLC || !SBLC.status) return "";
+  const today = todayISO(), seen = new Set(readySeen());
+  const f = Object.values(state.files || {}).filter(x => x && x.folderId === "lectures" && x.lec && String(x.lec.sum || "").trim() && !seen.has(x.id) && iso(new Date(x.created || 0)) === today).sort((a, b) => (b.created || 0) - (a.created || 0))[0];
+  if (!f) return "";
+  const st = SBLC.status(f.id); if (!st) return "";
+  const busy = st.busy ? (st.busy === "notes" ? "Writing its study notes…" : st.busy === "cards" ? "Making its cards…" : "Adding it to exam prep…") : "";
+  const lines = [];
+  if (st.exam) lines.push(`Counts toward your ${st.exam.title}, ${fmtShort(st.exam.due)}${st.topic ? `, under ${st.topic}` : ""}.`);
+  if (st.exam && !st.topic && st.idea) lines.push(`Suggested topic to add: ${st.idea}.`);
+  const pull = st.exam && !st.linked && st.cards && !busy ? `<button type="button" class="btn" data-act="lc-pull" data-id="${esc(st.exam.id)}" data-f="${esc(f.id)}">Add to ${esc(st.exam.title)} Prep</button>` : "";
+  return `<section class="sem-card-b pmo-card pmo-ready" aria-labelledby="pmR" style="--c:${esc(colorOf(f.courseId))}"><div class="sem-cb-t"><b id="pmR">${esc(f.name)} ${busy ? "is almost ready" : `is ready${st.line ? ": " + esc(st.line) : ""}`}</b><span>${busy ? `<span class="ai-spin" aria-hidden="true"></span> ${esc(busy)} ` : ""}${esc(lines.join(" "))}</span></div>
+    <div class="sem-cb-b pmo-acts"><button type="button" class="btn primary" data-act="pm-ready" data-id="${esc(f.id)}">Review Notes</button>${pull}<button type="button" class="link-btn" data-act="pm-ready-no" data-id="${esc(f.id)}">Not Now</button></div></section>`;
+}
+// first in Today's Plan (SBPRO.recapHtml opens the plan's section): the class on now, else a class captured today that's ready.
+// It's time-bound (the class is on now), so it comes before the plan's other cards
+const classCard = () => { try { return cardHtml() || readyHtml(); } catch (e) { console.warn("class card", e); return ""; } };
+if (window.SBPRO) { const prev = SBPRO.recapHtml; SBPRO.recapHtml = () => { let a = ""; try { a = prev ? prev() : ""; } catch (e) {} return classCard() + a; }; }
 
 hook("render", tab => {
   // what showed on this render is remembered (once a day), then the next render starts over
   const today = todayISO(), M = S();
   try {
     if (pend.mock) put("mock", MOMENTS.seen(M.mock, today));
-    if (pend.solve) put("solve", MOMENTS.seen(S().solve, today));
   } catch (e) {}
-  pend = {}; shownMock = false; shownSolve = false;
+  pend = {}; shownMock = false;
   if (tab !== "board") return;
-  const v = $("#view"); if (!v || v.querySelector(".gs-card, .sem-card-b") || dlg.open) return;
-  const rail = v.querySelector(".dtl"); if (rail && rail.getClientRects().length) return;
-  const h = cardHtml(); if (!h) return;
+  // where Today's Plan isn't showing (the Task Board view, or the plan folded), the card goes at the top of the Board
+  // (a card inside the folded or hidden plan doesn't count, and makes way so its ids aren't on the page twice)
+  const v = $("#view"); if (!v || dlg.open || [...v.querySelectorAll(".pmo-card, .gs-card, .sem-card-b")].some(e => e.getClientRects().length)) return;
+  const h = classCard(); if (!h) return;
+  v.querySelectorAll(".pmo-card").forEach(e => e.remove());
   v.insertAdjacentHTML("afterbegin", h);
-  const key = pend.lecture; pend = {};
-  if (key && !(S().lecture && (S().lecture.classes || []).includes(key))) put("lecture", MOMENTS.shownClass(S().lecture, key));
+  pend = {};
 });
+// the class card follows its class through the chain (notes, cards, exam prep)
+let chainT = 0;
+window.addEventListener("sb-class-chain", () => { clearTimeout(chainT); chainT = setTimeout(() => { if (ui.tab === "board" && !dlg.open && document.querySelector(".pmo-ready, #view .focus.plan")) render(); }, 120); });
 
 // a feature used is a feature found: its moment stops
 function used(kind){ const r = S()[kind] || {}; if (r.used) return; put(kind, Object.assign({}, r, {used: Date.now()})); }
 hook("act", (act, el) => {
-  if (act === "pm-up") { if (window.SBLEC && SBLEC.upload) { const L = plan(); if (locked() && !(freeLeft("lecture") > 0)) { if (L) L.runsGone("lecture", "Record a Lecture: record a class, then get a tidy transcript and a summary in the course's Lectures."); return true; } SBLEC.upload(el.dataset.id || ""); } return true; }
+  if (act === "pm-up") { if (window.SBLEC && SBLEC.upload) { const L = plan(); if (locked() && !(freeLeft("lecture") > 0)) { if (L) L.runsGone("lecture", "Capture This Class: record a class, or add photos or slides, then get a summary, study notes, cards and exam prep from it."); return true; } SBLEC.upload(el.dataset.id || ""); } return true; }
+  if (act === "pm-class-pro") { const L = plan(); if (L) L.openSheet("Capture This Class for every class: a summary, study notes, cards and exam prep from each one, with Studyboard Pro."); return true; }
+  if (act === "pm-ready" || act === "pm-ready-no") { const id = el.dataset.id || ""; readyMark(id); render(); if (act === "pm-ready" && window.SBLEC && SBLEC.open) SBLEC.open(id); return true; }
   if (act === "pm-cls") { if (window.SBCLS) SBCLS.open(el.dataset.id, el.dataset.key); return true; }
   if (act !== "pm-go" && act !== "pm-no") return false;
   const kind = el && el.dataset ? el.dataset.kind : "", id = el && el.dataset ? el.dataset.id || "" : "";
-  if (act === "pm-no") { const r = S().lecture || {}, x = classNow(); put("lecture", Object.assign({}, r, {no: (Number(r.no) || 0) + 1, lastNo: x ? x.key : ""})); render(); return true; }
+  if (act === "pm-no") { const r = S().lecture || {}, x = classNow(); try { if (window.SBPACE && locked() && !(freeLeft("lecture") > 0)) SBPACE.no("up:class"); } catch (e) {} put("lecture", Object.assign({}, r, {lastNo: x ? x.key : ""})); render(); return true; }
   if (kind === "mock") fire("act", "mock-open", el, id);
-  else if (kind === "solve") { const t = state.tasks[id]; SBSOLVE.open({courseId: t ? t.courseId : ""}); }
+  else if (kind === "solve") { const t = state.tasks[id]; SBSOLVE.open({courseId: t ? t.courseId : "", taskId: t ? t.id : ""}); }
   else if (kind === "lecture") { const b = document.createElement("button"); b.dataset.course = id; fire("act", "lec-open", b, ""); }
   return true;
 });
-window.SBMOMENT = {rowBtn, classBtn, used, T: {MOMENTS, classNow}};
+window.SBMOMENT = {rowBtn, classBtn, used, cardHtml: classCard, T: {MOMENTS, classNow}};
 
 const css = document.createElement("style");
 css.textContent = `.pmo-card{border-left:4px solid var(--c,var(--accent))}
+.focus.plan .pmo-card{margin:10px 0 12px}
+.pmo-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pmo-acts .btn{display:inline-flex;align-items:center;gap:6px}
+.pmo-acts .link-btn{margin-left:auto}
+.pmo-dot{width:9px;height:9px;border-radius:50%;background:#E5484D;flex:none;box-shadow:0 0 0 2px color-mix(in srgb,#fff 70%,transparent)}
+.pmo-ready .ai-spin{vertical-align:-2px}
+@media (max-width:600px){.pmo-acts .btn{flex:1 1 auto;justify-content:center}.pmo-acts .btn.primary{flex-basis:100%}.pmo-acts .link-btn{margin:0 auto}}
 .dtl-act{grid-column:1/-1;justify-self:start;max-width:100%;display:inline-flex;align-items:center;gap:5px;margin-top:4px;min-height:24px;padding:3px 10px;position:relative;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 .78rem/1 var(--display);cursor:pointer;white-space:nowrap}
 /* a thin pill, with a taller invisible tap area so it's still easy to hit */
 .dtl-act::after{content:"";position:absolute;inset:-4px 0 -8px}

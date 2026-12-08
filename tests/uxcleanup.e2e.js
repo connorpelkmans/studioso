@@ -43,7 +43,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       const tile = await page.textContent(".rv-deck");
       ok(/\d+ due · \d+ new|All caught up/.test(tile) && !/quiz|practice/i.test(tile.replace(/Quiz|Archive|Study/g, "")), "a deck tile shows what's due and new, but no last quiz or practice quiz text: " + tile.replace(/\s+/g, " "));
       ok(/^2 cards$/.test((await page.textContent(".rv-deck .rv-count")).trim()), "it shows the number of cards in a corner tag");
-      ok(await page.locator(".rv-deck .mastery[aria-label$='prepared']").count() === 1, "and a Prepared bar");
+      ok(await page.locator(".rv-deck .mastery[aria-label$='% known']").count() === 1, "and a % known bar (the one mastery figure)");
       const pre = Number((await page.getAttribute(".rv-deck .mastery", "aria-label")).match(/\d+/)[0]);
       ok(pre > 0 && pre < 60, "a deck with cards you keep missing is not ready: " + pre + "%");
       const ab = await page.locator(".rv-deck .rv-cacts button").evaluateAll(b => b.map(x => x.innerText.trim() || x.getAttribute("aria-label") || ""));

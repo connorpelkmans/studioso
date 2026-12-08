@@ -669,10 +669,20 @@
   window.SBSCENE = {has: isScene, load: () => L.ready() ? Promise.resolve(true) : L.load(), svg: (id, dark, w, h) => isScene(id) && L.ready() ? thumbSvg(id, !!dark, w, h) : null};
   // a preview's picture that has loaded is marked, so the preview drops its own background under it (00-base.css)
   document.addEventListener("load", e => { const im = e.target; if (im && im.tagName === "IMG" && im.parentNode && im.parentNode.classList && im.parentNode.classList.contains("sc-thumb")) im.parentNode.classList.add("sp-in"); }, true);
+  // A preview picture that doesn't load (Safari on iOS can't always open a picture kept from an earlier visit, and shows a "?"):
+  // drawn again from the scene itself, as a data: URL (no blob to lose); if even that fails, the picture is taken away, so the
+  // theme's own colours show rather than a broken image
+  document.addEventListener("error", e => {
+    const im = e.target; if (!im || im.tagName !== "IMG" || !im.dataset || !im.dataset.scn) return;
+    const [id, dk] = im.dataset.scn.split("|"), tries = Number(im.dataset.scnTry || 0);
+    im.dataset.scnTry = String(tries + 1);
+    if (tries === 0 && L.ready()) { try { im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(thumbSvg(id, dk === "1")); return; } catch (x) {} }
+    im.removeAttribute("src"); im.style.display = "none";
+  }, true);
   hook("thumb", (id, dark) => {
     if (!isScene(id)) return;
-    if (!L.ready()) { L.load().then(ok => { if (ok) fillThumbs(); }); return `<span class="sp-art sc-thumb"><img alt="" decoding="async" data-scn-thumb="${esc(id)}|${dark ? 1 : 0}"></span>`; }
-    try { return `<span class="sp-art sc-thumb"><img alt="" decoding="async" src="${thumbUrl(id, !!dark)}"></span>`; }
+    if (!L.ready()) { L.load().then(ok => { if (ok) fillThumbs(); }); return `<span class="sp-art sc-thumb"><img alt="" decoding="async" data-scn="${esc(id)}|${dark ? 1 : 0}" data-scn-thumb="${esc(id)}|${dark ? 1 : 0}"></span>`; }
+    try { return `<span class="sp-art sc-thumb"><img alt="" decoding="async" data-scn="${esc(id)}|${dark ? 1 : 0}" src="${thumbUrl(id, !!dark)}"></span>`; }
     catch (e) { console.warn("scene thumb " + id, e); return; }
   });
 })();

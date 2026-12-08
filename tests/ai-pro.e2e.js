@@ -95,7 +95,7 @@ const STUB = () => {
     return {ctx, page};
   };
   const aiPosts = ctx => ctx.calls.filter(c => c.path === "/v1/ai");
-  const openAi = async page => { await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const b = document.createElement("button"); b.dataset.act = "ai-setup"; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForSelector("#dlg[open] #aiSave"); };
+  const openAi = async page => { await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const b = document.createElement("button"); b.dataset.act = "ai-settings"; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForSelector("#dlg[open] #aiSave"); };
   const openTask = async (page, id) => {
     const row = page.locator(`#view [data-act="edit-task"][data-id="${id}"]:visible`);
     if (!(await row.count())) await page.evaluate(() => { const b = document.querySelector('[data-act="bview"][data-id="board"]'); if (b) b.click(); });
@@ -133,9 +133,13 @@ const STUB = () => {
     ok(sent && sent.model === "claude-haiku-5-5" && sent.output_config.effort === "high", "the server ran it on Haiku 5.5 at high effort");
     ok((await A.page.$$eval("#bdList [data-f=title]", e => e.map(x => x.value)))[0] === STAGES.stages[0].title, "and the answer is used");
     ok(A.ctx.google === 0, "nothing went to Google");
+    // Do This Next asks the AI only when the student taps Ask AI on the card (never by itself in the background)
+    await A.page.waitForTimeout(3000);
+    ok(!aiPosts(A.ctx).some(c => c.body && c.body.task === "plan"), "nothing is sent for Do This Next by itself");
+    await A.page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "nu-ai"; document.body.appendChild(b); b.click(); b.remove(); });
     for (let i = 0; i < 40 && !aiPosts(A.ctx).some(c => c.body && c.body.task === "plan"); i++) await A.page.waitForTimeout(250);
     const planJob = aiPosts(A.ctx).find(c => c.body && c.body.task === "plan"), planSent = W.sent.find(r => /expert study planner/i.test(JSON.stringify(r.system || "")));
-    ok(planJob && planJob.body.auto === true && planSent && planSent.output_config.effort === "medium", "the automatic plan is sent as automatic, and runs on Haiku 5.5 at medium");
+    ok(planJob && planJob.body.auto !== true && planSent && planSent.output_config.effort === "medium", "Ask AI on Do This Next goes as the student's own request, and runs at medium effort");
 
     // 3. The allowance used up: the student is told, and no request is sent (filled two days ago, inside the last 7)
     const m = deps.meter("0b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a5b"); m.now = () => Date.now() - 2 * 86400000;
@@ -394,7 +398,7 @@ const STUB = () => {
       const proLvl = await shown(T.page, "#dlg #aiTiersLive .ai-tier.pro");
       ok(DISCLOSE.test(sheetT) && proLvl.trim() && clean(sheetT.replace(proLvl.trim(), "")), "AI Features names only Studyboard AI Pro (apart from the note on where content goes and the Pro level's details)");
       await shot(T.page, "pro-ai-features.png");
-      await act(T.page, "fc-ai-cards"); await T.page.waitForSelector("#dlg[open] .ai-model-bar");
+      await act(T.page, "fc-ai-cards"); await T.page.click("#dlg[open] #mkCust summary"); await T.page.waitForSelector("#dlg[open] .ai-model-bar");
       ok(/^Studyboard AI Pro/.test((await T.page.textContent("#dlg .ai-model-bar")).trim()) && clean(await shown(T.page, "#dlg")), "an AI window says Studyboard AI Pro and nothing else");
       await shot(T.page, "pro-ai-window.png", "#dlg .ai-model-bar");
       await act(T.page, "menu"); await T.page.waitForSelector("#dlg[open]");
@@ -407,7 +411,7 @@ const STUB = () => {
       const U = await device({grant: true, keys: {anthropic: "sk-ant-test-key-0000000000"}, consent: {anthropic: {v: 1, at: 1}}, ownKey: true});
       await proOn(U.page);
       ok(await U.page.evaluate(() => __sbAi.cfg().provider + "|" + __sbAi.cfg().model) === "anthropic|studyboard", "a Pro student on their own Claude key");
-      await act(U.page, "fc-ai-cards"); await U.page.waitForSelector("#dlg[open] select[data-ai-model]");
+      await act(U.page, "fc-ai-cards"); await U.page.click("#dlg[open] #mkCust summary"); await U.page.waitForSelector("#dlg[open] select[data-ai-model]");
       const pick = await U.page.evaluate(() => { const s = document.querySelector("#dlg select[data-ai-model]"); return {sel: s.selectedOptions[0].textContent, all: [...s.querySelectorAll("option, optgroup")].map(o => o.label || o.textContent)}; });
       ok(pick.sel === "Studyboard AI Pro" && pick.all.every(x => !NAMES.test(x)), `the Model picker says just "Studyboard AI Pro" (${pick.all.join(", ")})`);
       ok(clean(await shown(U.page, "#dlg")), "and the AI window names no model or company");

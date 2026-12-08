@@ -125,6 +125,10 @@ li.is-done .task-title{text-decoration:line-through;color:var(--muted);font-weig
 @media (prefers-reduced-motion:reduce){.fab-menu .fm-list button{transition:none}.fab-menu .fm-list button:hover{transform:none}}
 .empty .btn{margin-top:12px}
 .link-btn{border:0;background:none;color:var(--accent);font-weight:600;padding:4px 0}
+.link-btn.danger{color:var(--late)}
+/* Edit Deck: Delete Deck is a link at the end of the sheet, so the footer is only Cancel and Save */
+.dk-del{margin:4px 0 0;text-align:start}
+.dk-del .link-btn{min-height:36px}
 
 /* Board */
 body.wide .wrap{max-width:1180px}
@@ -518,7 +522,7 @@ nav.tabs button{font-size:.75rem!important}
 .status-msg.is-err{color:var(--late,#c0262d);font-weight:600}
 .menu-list .sub{display:block;font-size:.8rem;color:var(--muted);font-weight:400}
 .menu-list button span,.menu-list label span{display:block}
-.menu-list button span.pro-badge,.menu-list label span.pro-badge{display:inline-block;width:auto;margin-left:6px;vertical-align:2px}
+.menu-list button span.pro-badge,.menu-list label span.pro-badge,.menu-list button span.free-tag,.menu-list label span.free-tag{display:inline-block;width:auto;margin-left:6px;vertical-align:2px}
 .cap-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
 .cap-row input{width:90px}
 .backup-list{display:grid;gap:8px}
@@ -1030,6 +1034,7 @@ ul.tasks,.plan-list,.flist,.fc-list{box-shadow:var(--shadow);border-color:var(--
 .rv-acts{display:flex;flex-direction:column;align-items:stretch;gap:6px;flex:none}
 .rv-hero .rv-go{min-height:48px;padding:0 26px;border-radius:14px;font:700 1rem var(--display);box-shadow:0 8px 18px -8px color-mix(in srgb,var(--accent) 80%,transparent)}
 .rv-hero .rv-more{min-height:40px;border-radius:12px;justify-content:center}
+.rv-hero .rv-listen{min-height:40px;border-radius:12px;display:inline-flex;align-items:center;gap:6px}
 @media (max-width:760px){
   .rv-hero{flex-wrap:wrap;padding:16px 16px 16px 20px;gap:12px 14px}
   .rv-stack{width:48px;height:38px}
@@ -1666,6 +1671,18 @@ html .btn.primary:has(.ai-ic):disabled{opacity:.55}
 .ai-tier-bar i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
 .ai-tier-where{color:var(--muted)}
 .ai-tiers-foot{margin:0;color:var(--muted)}
+/* Turn On AI (01-ai.js aiTurnOnSheet): one recommended way, then the other ways as plain rows */
+.ai-on-rec{display:grid;gap:6px;padding:14px;border-radius:14px;border:1.5px solid color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.ai-on-eyebrow{font:800 .66rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.ai-on-t{font:700 1.08rem var(--display)}
+.ai-on-s{margin:0;font-size:.92rem;line-height:1.45;color:var(--ink)}
+.ai-on-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}
+.ai-on-or{margin:4px 0 -4px;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ai-on-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ai-on-list li{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.ai-on-txt{flex:1;min-width:0;display:grid;gap:2px}
+.ai-on-list .btn{flex:none}
+@media (max-width:480px){.ai-on-list li{flex-wrap:wrap}.ai-on-list .btn{margin-inline-start:auto}}
 .ai-disclaimer{background:color-mix(in srgb,var(--warn) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warn) 35%,var(--line));border-radius:10px;padding:8px 10px}
 /* Studyboard AI usage, in the AI menu: percentages only. Month bar blue into purple, Today and the icon in the AI purple */
 .sbai-use{--sb-warn:#C77700;--sb-out:#C2410C;display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
@@ -1884,6 +1901,99 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 .pp-sess.is-missed .pp-sess-t .mini{color:var(--late)}
 .pp-check{flex:none}
 .pp-sess.is-done .pp-check{background:var(--leaf);border-color:var(--leaf)}
+/* Prep Plan, laid out to read top to bottom: the exam, the forecast, your sessions, extra practice, topics */
+#ppBody{display:grid;gap:14px}
+.pp-hero{position:relative;display:grid;gap:4px;padding:16px 16px 14px;border-radius:16px;background:linear-gradient(150deg,color-mix(in srgb,var(--c) 14%,var(--surface)),var(--surface) 75%);border:1px solid color-mix(in srgb,var(--c) 30%,var(--line))}
+.pp-hero-top{display:flex;align-items:center;gap:8px}
+.pp-hero-c{font:700 .72rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 75%,var(--ink));background:color-mix(in srgb,var(--c) 14%,var(--surface));padding:3px 8px;border-radius:999px}
+.pp-when{margin-left:auto;font:700 .8rem var(--display);padding:3px 10px;border-radius:999px;background:var(--field);color:var(--ink)}
+.pp-when.soon{background:color-mix(in srgb,var(--warn) 18%,var(--surface));color:color-mix(in srgb,var(--warn) 70%,var(--ink))}
+.pp-when.past{color:var(--muted)}
+.pp-hero-t{margin:4px 0 0;font:800 1.45rem/1.15 var(--display)}
+.pp-hero-d{margin:0;color:var(--muted);font-size:.92rem}
+.pp-hero .pp-head{margin-top:10px;gap:6px}
+.pp-hero .pp-line{font-size:.95rem}
+.pp-segs{display:flex;gap:4px;height:10px}
+.pp-segs i{flex:1;border-radius:999px;background:var(--field);border:1px solid var(--line)}
+.pp-segs i.done{background:var(--leaf);border-color:var(--leaf)}
+.pp-segs i.missed{background:color-mix(in srgb,var(--late) 35%,var(--surface));border-color:color-mix(in srgb,var(--late) 50%,var(--line))}
+.pp-segs i.next{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 15%,var(--surface))}
+.pp-ready{margin:0;color:var(--muted)}
+#ppBody .pp-fc{margin-top:0;border-radius:16px}
+#ppBody .pp-fc-h > .mini:last-child{display:none}
+#ppBody .pp-fc-next{padding-top:10px;margin-top:2px;border-top:1px solid var(--line)}
+/* the three forecast figures on one line (today, at your pace, if you finish the plan) */
+#ppBody .pp-fc-big{gap:8px 18px}
+#ppBody .pp-fc-big .pp-fc-n{font-size:1.5rem}
+#ppBody .pp-fc-big .pp-fc-day{font-size:2rem}
+.pp-fc-full{color:var(--ink)}
+/* the need line and last time's forecast against the mark, in the Prep Plan's hero */
+.pp-need{margin:2px 0 0;font-size:.92rem}
+.pp-need span{color:var(--muted)}
+.pp-last{margin:0;color:var(--muted)}
+/* the readiness chip on an exam's row (Today's Plan, the course's exams) */
+.pr-chip.pp-chip,.pp-chip{--c:var(--accent)}
+.pp-chip::before{display:none}
+.pp-ex-main .pp-chip{justify-self:start;margin-top:4px}
+.pp-sec{margin:6px 0 -4px}
+/* the Prep Plan's own Print button sits at the end of the Your Sessions heading (99-pro.js printBtn) */
+.pp-sec-print{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.pp-sec-print .pr-btn{font-family:var(--body);text-transform:none;letter-spacing:0}
+/* sessions: a date column, then the day's sessions */
+#ppBody .pp-agenda{gap:12px}
+#ppBody .pp-day{background:none;border:0;padding:0;box-shadow:none;display:grid;grid-template-columns:48px 1fr;column-gap:12px}
+#ppBody .pp-day .ep-day-head{display:contents}
+.pp-dcol{grid-row:1 / span 2;align-self:start;display:grid;justify-items:center;padding:6px 0;border-radius:12px;background:var(--field);border:1px solid var(--line);line-height:1}
+.pp-dcol small{font:700 .66rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pp-dcol span{font:800 1.3rem var(--display);margin-top:3px}
+.pp-day.is-today .pp-dcol{background:var(--accent);border-color:var(--accent);color:#fff}
+.pp-day.is-today .pp-dcol small{color:rgba(255,255,255,.85)}
+#ppBody .pp-day.is-today{border:0;box-shadow:none}
+.pp-dlabel{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.pp-day .pp-badge{display:none}
+.pp-dmin{grid-column:2;grid-row:1;justify-self:end;align-self:center;display:none}
+#ppBody .pp-day ul{grid-column:2;grid-row:1 / span 2;margin:0;gap:8px}
+#ppBody .pp-sess{position:relative;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);display:grid;gap:6px}
+#ppBody .pp-sess.is-next{border-color:var(--accent);border-left-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.pp-next-tag{justify-self:start;font:800 .66rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--accent);padding:3px 8px;border-radius:999px}
+#ppBody .pp-sess-top{flex-wrap:nowrap;align-items:flex-start}
+#ppBody .pp-sess-t{flex:1}
+#ppBody .pp-sess-t .mini{line-height:1.35}
+.pp-sess-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-left:34px}
+.pp-sess-acts:empty{display:none}
+.pp-edit{position:absolute;top:10px;right:12px;font-size:.85rem;padding:2px 0}
+#ppBody .pp-sess-t{padding-right:34px}
+#ppBody .pp-sess.is-done{opacity:.7}
+/* extra practice */
+.pp-extra{display:grid;gap:10px}
+#ppBody .pp-mock{margin:0;border-radius:14px}
+.pp-extra-btns{display:flex;gap:8px;flex-wrap:wrap}
+.pp-extra-btns .btn,.pp-extra-btns .link-btn{flex:1 1 auto;justify-content:center}
+/* topics */
+#ppBody .pp-covs{gap:0;border:1px solid var(--line);border-radius:14px}
+#ppBody .pp-cov:first-child{border-radius:13px 13px 0 0}
+#ppBody .pp-cov:last-child{border-radius:0 0 13px 13px}
+#ppBody .pp-cov:only-child{border-radius:13px}
+#ppBody .pp-cov{padding:12px 14px;gap:6px;background:var(--surface)}
+#ppBody .pp-cov + .pp-cov{border-top:1px solid var(--line)}
+.pp-conf{font:700 .7rem var(--display);padding:2px 8px;border-radius:999px;background:var(--field);color:var(--muted)}
+.pp-conf.c-weak{background:color-mix(in srgb,var(--warn) 18%,var(--surface));color:color-mix(in srgb,var(--warn) 70%,var(--ink))}
+.pp-conf.c-strong{background:color-mix(in srgb,var(--leaf) 18%,var(--surface));color:color-mix(in srgb,var(--leaf) 70%,var(--ink))}
+#ppBody .pp-cov{gap:8px}
+#ppBody .pp-cov-top b{font-size:1.02rem}
+.pp-links{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.82rem}
+.pp-links-k{font:700 .68rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.pp-mchip{display:inline-flex;gap:4px;align-items:baseline;max-width:100%;padding:3px 9px;border-radius:999px;background:var(--field);border:1px solid var(--line);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-mchip b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.pp-mnone{color:var(--muted);font-style:italic}
+.pp-cov-acts{display:flex;gap:8px;flex-wrap:wrap}
+.pp-cov-acts .link-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--surface));font-size:.85rem;font-weight:700;text-decoration:none}
+.pp-cov-acts .link-btn:hover{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+/* the footer: what changes the plan, in one row */
+.sheet-foot.pp-foot{display:flex;gap:8px;flex-wrap:nowrap}
+.sheet-foot.pp-foot .btn{flex:1 1 0;min-width:0;margin:0}
+.sheet-foot.pp-foot .btn.primary{flex-grow:1.4}
+@media (min-width:601px){.sheet-foot.pp-foot{justify-content:flex-end}.sheet-foot.pp-foot .btn{flex:0 0 auto}}
 .pp-today{display:grid;gap:6px;margin:8px 0}
 .pp-today-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .pp-today-t{flex:1 1 220px}
@@ -1974,6 +2084,8 @@ li.task .pp-row-btn:last-child{margin-right:12px}
 .nu-acts{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .nu-acts svg{width:16px;height:16px;margin-right:4px;vertical-align:-3px}
 .nu-acts .btn.primary svg{color:var(--tomato);filter:drop-shadow(0 0 1px #fff)}
+.nu-acts .nu-short{display:none}
+@media (max-width:480px){#view .nu-acts .nu-short{display:inline}}
 /* the rest of today */
 .plan-sub{margin:16px 0 0;font:700 .72rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .plan .plan-list{list-style:none;margin:4px 0 0;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible}
@@ -2458,7 +2570,8 @@ dialog:has(.sheet.shop){width:min(960px,calc(100% - 24px))}
 .cs-demo{position:relative;aspect-ratio:5/3;margin:4px 8px 10px}
 .cs-demo .face{position:absolute;inset:0;padding:22px 12px 12px;backface-visibility:visible;-webkit-backface-visibility:visible}
 .cs-demo .face-text{font-size:1.05rem}
-.cs-demo.cs-polaroid .face{border-width:9px;border-bottom-width:30px}
+.cs-demo.cs-polaroid{aspect-ratio:5/4}
+.cs-demo.cs-polaroid .face{border-width:9px;border-bottom-width:30px;padding:20px 10px 8px}
 .cs-demo.cs-ticket .face{padding-left:34px;padding-right:34px}
 .cs-demo.cs-chalk .face{border-width:7px}
 .ns-demo{height:170px;display:grid;place-items:center;background-color:#C69C6D;background-image:radial-gradient(rgba(90,55,20,.25) 1px,transparent 1.4px);background-size:9px 9px;border-radius:10px;overflow:hidden}
@@ -2537,6 +2650,11 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .av-chip:hover,.av-chip:focus-visible{border-color:var(--accent)}
 .pr-slot{grid-area:slot;font-size:.84rem;color:var(--muted);padding:0 0 4px;min-width:0;overflow-wrap:anywhere}
 .pr-slot b,.nu-slot b{color:var(--ink);font-weight:600}
+/* Tight on Time (99-smart-remind.js): the row's own warning, with Plan Time and Start Focus */
+.pr-tight{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 0 6px;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--soft) 70%,transparent);font-size:.84rem;min-width:0}
+.pr-tight-t{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.pr-tight-a{display:inline-flex;gap:6px;flex-wrap:wrap}
+.next-up .pr-tight{margin:8px 0 0}
 .av-form .two{align-items:start;row-gap:14px}
 .av-form label.f{align-content:start}
 .av-form label.f input:not([type=checkbox]):not([type=radio]),.av-form label.f select{box-sizing:border-box;height:44px}
@@ -2590,16 +2708,14 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .qod-streak{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:.86rem;color:var(--ink)}
 .qod-foot{display:flex;justify-content:center;gap:8px;margin-top:16px;flex-wrap:wrap}
 .streak-chip{margin-left:10px;border:0;background:color-mix(in srgb,var(--tomato) 14%,var(--surface));color:var(--ink);font:700 .8rem/1 var(--display);padding:5px 9px;border-radius:999px;vertical-align:middle;cursor:pointer}
-/* Introducing Studyboard AI */
+/* One-time announcement card (the Discord invite, 99-discord-invite.js) */
 .aii .qod{text-align:start}.aii .qod-eyebrow,.aii h2{text-align:center}
 .aii-badge{width:56px;height:56px;margin:0 auto 12px;border-radius:18px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 55%,#8a5cf6))}
 .aii-sub{margin:0 0 14px;text-align:center;font:600 1.02rem/1.35 var(--display)}
-.aii-vs{margin:0 0 8px;color:var(--muted);font-size:.86rem;font-weight:600}
 .aii-list{list-style:none;margin:0;padding:0;display:grid;gap:9px;font-size:.93rem;line-height:1.35}
 .aii-list li{display:flex;gap:10px;align-items:flex-start}
 .aii-tick{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent)}
 .aii-tick svg{width:14px;height:14px}
-.aii .btn.aii-pro{background:linear-gradient(135deg,#FFB443,#FF5C8A) border-box;border-color:transparent;color:#fff}
 .aii-fine{margin:12px 0 0;text-align:center;font-size:.66rem;color:var(--muted);opacity:.85}
 @media (prefers-reduced-motion:reduce){.qod-wrap,.qod{transition:none}}
 /* Heads Up (automatic AI) */
@@ -2782,10 +2898,7 @@ html[dir="rtl"] svg:has(> path:is([d^="M15 6l-6 6"],[d^="M9 6l6 6"],[d^="M9 5l7 
 .nc.nc-any{position:relative;display:inline-block;padding:0;border:0;background:conic-gradient(from 0deg,#ef4444,#f59e0b,#eab308,#22c55e,#06b6d4,#3b82f6,#8b5cf6,#ec4899,#ef4444)!important;cursor:pointer}
 .nc.nc-any::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px rgba(255,255,255,.9)}
 .nc.nc-any input[type=color]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0;margin:0}
-.nc.nc-any.locked::after{background:var(--surface,#fff)}
-.nc-any .pro-badge,.cc-custom .pro-badge{position:absolute;right:-8px;top:-8px;z-index:3;transform:scale(.72);transform-origin:top right;pointer-events:none}
 .cc-custom{position:relative}
-.cc-custom.locked input[type=color]{pointer-events:none!important}
 .note.note-dark{color:#fff}
 .note.note-dark .note-empty{color:rgba(255,255,255,.75)}
 .dci-badge{background:linear-gradient(135deg,#5865F2,color-mix(in srgb,#5865F2 60%,var(--accent)))}
@@ -2952,6 +3065,10 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .te-bar.pro .te-bar-t i{background:linear-gradient(90deg,var(--pro-a),var(--pro-b))}
 .te-used{font:800 .58rem var(--display);font-style:normal;letter-spacing:.05em;text-transform:uppercase;color:#fff;padding:2px 6px;border-radius:99px;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
 .te-bars-cap{grid-column:1/-1;margin:2px 0 0;font-size:.72rem;color:var(--muted)}
+/* The free weeks' ending: the two kinds of AI in plain words (no figures) */
+.te-bars:has(.te-bar-plain){grid-template-columns:1fr;gap:10px}
+.te-bar-plain{display:grid;gap:2px}
+.te-bar-w{font-size:.82rem;font-weight:400;color:var(--muted)}
 .te-perks{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;text-align:start}
 .te-perks li{display:flex;align-items:center;gap:8px;font-size:.86rem;font-weight:600;line-height:1.25}
 .te-perks svg{flex:none;width:28px;height:28px;padding:6px;border-radius:9px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;background:linear-gradient(135deg,var(--pro-a),var(--pro-b))}
@@ -3004,6 +3121,86 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .ai-n16-pro{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#FFB443 9%,var(--surface));border:1px solid color-mix(in srgb,#FFB443 35%,var(--line))}
 .ai-draft .link-btn{padding:0;min-height:0;line-height:inherit;vertical-align:baseline}
 @media (max-width:480px){.ai-draft{flex-direction:column;gap:6px}}
+/* The "would you miss it?" survey (99-pmf.js) */
+.pmf-q{border:0;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:8px}
+.pmf-q legend{font-weight:700;font-size:1.05rem;line-height:1.35;margin-bottom:8px;padding:0}
+.pmf-opt{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:11px 13px;cursor:pointer;background:var(--surface)}
+.pmf-opt:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.pmf-opt input{margin:0;accent-color:var(--accent)}
+.pmf-call{display:flex;gap:10px;align-items:flex-start;margin:4px 0 10px;line-height:1.4}
+.pmf-call input{margin-top:3px;accent-color:var(--accent)}
+
+/* "About how long did it take?" after marking work done (01-next-up.js askTimeTaken): above the toast, out of the way */
+#timeAsk{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:62;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;max-width:min(560px,calc(100vw - 24px));padding:10px 36px 10px 14px;border-radius:14px;background:var(--card,#fff);color:var(--text,#111);box-shadow:0 6px 24px rgba(0,0,0,.18);border:1px solid var(--line,rgba(0,0,0,.08));font-size:.92rem}
+#timeAsk[hidden]{display:none}
+#timeAsk .ta-q{flex:1 1 220px;min-width:0}
+#timeAsk .ta-opts{display:flex;gap:6px;flex-wrap:wrap}
+#timeAsk .ta-x{position:absolute;top:6px;right:8px;border:0;background:none;font-size:1.2rem;line-height:1;color:inherit;opacity:.6;cursor:pointer;padding:4px}
+
+/* "Day ends 11:00 PM" on the day's last free block: a quiet link to change it (01-board.js eodLink) */
+.dtl-c .dtl-eod{display:block;margin-top:2px;padding:0;font-size:.74rem;font-weight:500;opacity:.75;text-align:left;white-space:nowrap}
+.dtl-c .dtl-eod:hover,.dtl-c .dtl-eod:focus-visible{opacity:1;text-decoration:underline}
+/* the topic map on the Prep Plan (97-examprep.js, topicMapHtml): every topic on the exam, rated from evidence, in the order to work on them */
+.tm{display:grid;gap:8px}
+.tm-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tm-head .pp-sec{margin:0}
+.tm-sum{color:var(--muted)}
+.tm-bar{display:flex;gap:3px}
+.tm-bar i{flex:1;height:8px;border-radius:4px;background:var(--line)}
+.tm-bar i.l-weak{background:var(--warn)}
+.tm-bar i.l-ok{background:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.tm-bar i.l-strong{background:var(--leaf)}
+.tm-from{margin:0;color:var(--muted)}
+.tm-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tm-row{display:grid;gap:3px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;background:var(--surface)}
+.tm-row.l-weak{border-left-color:var(--warn)}
+.tm-row.l-ok{border-left-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.tm-row.l-strong{border-left-color:var(--leaf)}
+.tm-row.is-next{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
+.tm-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tm-name{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.tm-lvl{font:700 .7rem var(--display);padding:2px 8px;border-radius:999px;background:var(--field);color:var(--muted)}
+.tm-lvl.l-weak{background:color-mix(in srgb,var(--warn) 18%,var(--surface));color:color-mix(in srgb,var(--warn) 70%,var(--ink))}
+.tm-lvl.l-ok{background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:color-mix(in srgb,var(--accent) 75%,var(--ink))}
+.tm-lvl.l-strong{background:color-mix(in srgb,var(--leaf) 18%,var(--surface));color:color-mix(in srgb,var(--leaf) 70%,var(--ink))}
+.tm-nexttag{font:700 .68rem var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+.tm-basis{margin:0;color:var(--muted)}
+.tm-acts{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+/* List / Map: the map draws the topics round the exam, coloured by level, with their linked material as small satellites */
+.tm-head .tm-sw{margin-left:auto;display:inline-flex}
+.tm-sw button{min-width:56px;padding-top:4px;padding-bottom:4px;font-size:.82rem}
+.tm-map{display:grid;gap:8px}
+.tm-svg{display:block;width:100%;max-width:520px;height:auto;margin:0 auto;overflow:visible;font-family:var(--display)}
+.tm-edge{stroke:var(--line);stroke-width:1.5}
+.tm-exam circle{fill:var(--sel,var(--ink));stroke:none}
+.tm-exam text{fill:var(--sel-ink,var(--surface));font-size:10.5px;font-weight:700;text-anchor:middle}
+.tm-exam .tm-exam-d{font-size:9px;font-weight:500;opacity:.85}
+.tm-node{cursor:pointer;outline:none}
+.tm-dot{fill:var(--field,var(--soft));stroke:var(--muted);stroke-width:2;stroke-dasharray:4 3}
+.tm-node.l-weak .tm-dot{fill:color-mix(in srgb,var(--warn) 28%,var(--surface));stroke:var(--warn);stroke-dasharray:none}
+.tm-node.l-ok .tm-dot{fill:color-mix(in srgb,var(--accent) 22%,var(--surface));stroke:color-mix(in srgb,var(--accent) 70%,var(--line));stroke-dasharray:none}
+.tm-node.l-strong .tm-dot{fill:color-mix(in srgb,var(--leaf) 28%,var(--surface));stroke:var(--leaf);stroke-dasharray:none}
+.tm-node.is-on .tm-dot{stroke-width:3.5}
+.tm-node:focus-visible .tm-dot{stroke:var(--accent);stroke-width:4}
+.tm-ring{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:3 3}
+.tm-in{fill:var(--muted);font-size:13px;font-weight:800;text-anchor:middle;pointer-events:none}
+.tm-lab{fill:var(--ink);font-size:11.5px;font-weight:600;text-anchor:middle}
+.tm-node.is-on .tm-lab{font-weight:800}
+.tm-sat circle{fill:var(--surface);stroke:var(--muted);stroke-width:1.2}
+.tm-sat text{fill:var(--muted);font-size:8px;font-weight:800;text-anchor:middle;pointer-events:none}
+.tm-sat.k-deck circle{stroke:var(--accent)}.tm-sat.k-deck text{fill:var(--accent)}
+.tm-sat.k-class circle{stroke:var(--leaf)}.tm-sat.k-class text{fill:var(--leaf)}
+.tm-more{fill:var(--muted);font-size:9px;text-anchor:middle}
+.tm-key{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;margin:0;color:var(--muted)}
+.tm-key span{display:inline-flex;align-items:center;gap:5px}
+.tm-key i{width:10px;height:10px;border-radius:50%;border:2px solid var(--muted);background:var(--field,var(--soft))}
+.tm-key i.l-weak{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 28%,var(--surface))}
+.tm-key i.l-ok{border-color:color-mix(in srgb,var(--accent) 70%,var(--line));background:color-mix(in srgb,var(--accent) 22%,var(--surface))}
+.tm-key i.l-strong{border-color:var(--leaf);background:color-mix(in srgb,var(--leaf) 28%,var(--surface))}
+.tm-key i.l-none{border-style:dashed}
+.tm-key-s{flex-basis:100%;justify-content:center}
+.tm-links{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;color:var(--muted)}
+.tm-lk{overflow-wrap:anywhere}
 /* ===== module: 05-account.css ===== */
 /* Studyboard account sheets */
 .sb-acct .sb-code{letter-spacing:.35em;font-size:1.25rem;text-align:center;font-variant-numeric:tabular-nums}
@@ -3132,6 +3329,12 @@ dialog:has(.plan-sheet){width:min(600px,calc(100% - 24px))}
 
 .plan-free{display:flex;gap:8px;align-items:flex-start;margin:0;line-height:1.45}
 .plan-free svg{width:18px;height:18px;flex:none;color:var(--leaf);margin-top:1px}
+.plan-taste{display:flex;gap:8px;align-items:flex-start;margin:0;line-height:1.45;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
+.plan-taste svg{width:18px;height:18px;flex:none;color:var(--accent);margin-top:1px}
+.plan-lead{margin:0;font:700 1.05rem/1.4 var(--display);color:var(--ink)}
+.plan-prod-h{margin:6px 0 -2px}
+.plan-manage{display:grid;gap:10px;justify-items:start}
+.plan-manage .plan-actions[hidden]{display:none}
 
 .plan-usage .fsec{margin:0 0 8px}
 .plan-meter{display:grid;gap:5px;margin-bottom:10px}
@@ -3349,6 +3552,9 @@ body.desk dialog.sx-dlg{max-height:calc(100vh - var(--tb, 0px) - 60px);max-heigh
 @media (max-width:600px){.sx-meta .sx-kbd{display:none}}
 
 
+/* Explain beside a selection in a saved class (transcript or summary) */
+.lec-sheet{position:relative}
+.sx-xpop{position:absolute;z-index:5;box-shadow:var(--shadow, 0 4px 14px rgba(0,0,0,.18))}
 /* ===== module: 40-onboarding.css ===== */
 /* First-run welcome tour */
 dialog:has(.sheet.ob){width:min(640px,calc(100% - 24px))}
@@ -3415,6 +3621,41 @@ dialog:has(.sheet.ob){width:min(640px,calc(100% - 24px))}
 .ob-queue .link-btn{padding:0;font-size:inherit}
 .ob-or{display:flex;align-items:center;gap:10px;margin:2px 0 0;font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .ob-or::before,.ob-or::after{content:"";flex:1;height:1px;background:var(--line)}
+/* Your school's site: Canvas and Brightspace first, a calendar link, and where to find it */
+.ob-lms{display:grid;gap:12px;padding:14px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.ob-lms-h{margin:0;font:700 1rem var(--display)}
+.ob-lms-pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ob-lmsb{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px;text-align:start;font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:14px;cursor:pointer}
+.ob-lmsb.main{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
+.ob-lmsb:hover,.ob-lmsb:focus-visible{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
+.ob-lmsb b{font-family:var(--display)}
+.ob-feed{display:grid;gap:6px}
+.ob-feed .lh{font-weight:700;font-size:.9rem}
+.ob-feedrow{display:flex;gap:8px}
+.ob-feedrow input{flex:1;min-width:0;min-height:44px}
+.ob-feedrow .btn{min-height:44px;flex:none}
+.ob-how{font-size:.9rem;line-height:1.5}
+.ob-how summary{cursor:pointer;font-weight:700;color:var(--accent);min-height:32px;display:flex;align-items:center}
+.ob-how p{margin:6px 0 0}
+.ob-lms .ob-more-src{margin:0}
+/* A deadline typed in */
+.ob-dfields{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.ob-dfields.no-course{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto}
+.ob-dfields>.btn{min-height:44px}
+.ob-dlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ob-dlist li{display:flex;gap:8px;align-items:baseline;border-left:3px solid var(--c);padding-left:9px;font-size:.92rem}
+.ob-dlist li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ob-dlist li em{font-style:normal;color:var(--muted);font-size:.84rem;flex:none}
+.ob-dlist li.ob-dmore{border-left-color:transparent;color:var(--muted)}
+/* The first run's end: the next 7 days */
+.ob-days{list-style:none;margin:0;padding:12px 14px;display:grid;gap:12px;border-radius:16px;background:var(--soft);text-align:start}
+.ob-dayh{margin:0 0 6px;font:700 .74rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ob-days ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ob-days ul li{display:flex;gap:8px;align-items:center;border-left:3px solid var(--c);padding-left:9px}
+.ob-dt{flex:1;min-width:0;display:grid}
+.ob-dt b{font-weight:600;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ob-days em{font-style:normal;color:var(--muted);font-size:.84rem;flex:none}
+.ob-start{margin:0;text-align:center;font-size:.95rem;line-height:1.5}
 .ob-more-src{margin:0;color:var(--muted);font-size:.9rem}
 .ob-more-src .link-btn{padding:0;font-size:inherit;font-weight:700;min-height:32px}
 /* Done: Mochi, Later rows, the coming week, the tour link */
@@ -3518,6 +3759,10 @@ canvas.ob-fx{position:fixed;inset:0;z-index:5}
   .ob-cfields>.btn{grid-column:1/-1}
   .ob-src{flex-wrap:wrap}
   .ob-src .btn{flex:1 1 100%}
+  .ob-lms-pick{grid-template-columns:minmax(0,1fr)}
+  .ob-dfields,.ob-dfields.no-course{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .ob-dfields .ob-dt{grid-column:1/-1}
+  .ob-dfields>.btn{grid-column:1/-1}
   .ob-crow .btn{margin-left:0;flex:1}
   .ob-alt{flex-wrap:wrap}
   .ob-alt .btn{flex:1 1 100%}
@@ -3586,6 +3831,18 @@ canvas.ob-fx{position:fixed;inset:0;z-index:5}
 
 .cl-full-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px}
 .cl-full-btn svg{width:20px;height:20px;flex:none}
+/* "Where's your calendar?" */
+.cs-q{margin:0;font-size:1.1rem}
+.cs-h{margin:6px 0 0;font-size:1rem}
+.cs-choose{display:grid;gap:8px}
+.cs-pick{display:grid;gap:2px;text-align:left;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);cursor:pointer;font:inherit;min-width:0}
+.cs-pick:hover,.cs-pick:focus-visible{border-color:var(--accent)}
+.cs-pick-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cs-pick-t b{font-size:1rem}
+.cs-on{font-size:.75rem;font-weight:600;padding:1px 7px;border-radius:8px;background:var(--soft);color:var(--ink)}
+.cs-backlink{justify-self:start}
+.cs-filelink{text-align:left}
+.csy-benefit{margin:0}
 /* ===== module: 60-reminders.css ===== */
 /* Reminders and Notifications */
 .rm-sheet fieldset{gap:8px}
@@ -3635,6 +3892,7 @@ canvas.ob-fx{position:fixed;inset:0;z-index:5}
 /* Course registration */
 .rm-row input.rm-date{width:auto;flex:0 0 auto;min-width:150px;min-height:40px;padding:6px 8px;font-size:.9rem}
 .rm-sheet .rm-regnote{margin:6px 0 4px}
+.rm-up .rm-kind{display:inline-block;margin:0 0 2px;padding:0 6px;border-radius:6px;background:var(--soft);color:var(--ink);font-size:.72rem;font-weight:600}
 /* ===== module: 70-widgets.css ===== */
 /* 1.11 Widgets and Desktop */
 body.sb-wv header.top,body.sb-wv nav.tabs,body.sb-wv #fab,body.sb-wv #toolbar,body.sb-wv .nav-foot{display:none!important}
@@ -4749,6 +5007,14 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 /* Current Grade and Pass Mark alone (Projected Final hidden while it matches the current grade): two equal boxes */
 .gr-top:not(:has(> :nth-child(3))){grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:600px){.gr-top:not(:has(> :nth-child(3))) .gr-pass{grid-column:auto;flex-direction:column;align-items:stretch;gap:2px}}
+/* What's It Worth? on the mark sheet, for work with no weight */
+.gr-w-row{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.gr-w-row input{width:96px;min-height:40px;text-align:right}
+/* A big item's task sheet: the course grade if it goes well or badly */
+.gr-stakes{margin:10px 0 0;font-size:.9rem;line-height:1.45}
+.gr-stakes b{white-space:nowrap}
+/* Dropped courses: W in place of a letter */
+.gp-w{font-weight:700}
 /* ===== module: 92-estimates.css ===== */
 /* Estimate Times */
 .est-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:0}
@@ -7904,6 +8170,30 @@ html body .deck.deck-fc{filter:drop-shadow(0 1px 2px rgb(0 0 0/.05)) drop-shadow
 .ap-offday .ap-due{flex:1 1 100%;display:grid;gap:2px;min-width:0}
 .ap-offday .ap-due ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:2px 14px}
 .ap-offday .ap-due li{min-width:0;overflow-wrap:anywhere}
+/* What Changed: one card per exam or assignment */
+.ap-card{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 12px;margin:0 0 10px;display:grid;gap:6px;min-width:0}
+.ap-card.undone{opacity:.75}
+.ap-card h3{margin:0;font-size:1rem;min-width:0;overflow-wrap:anywhere}
+.ap-card-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ap-sum{margin:0}
+.ap-short{margin:0;color:var(--late,var(--ink))}
+.ap-row{display:flex;gap:8px;flex-wrap:wrap}
+.ap-days{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.ap-days li{display:grid;grid-template-columns:4.5rem minmax(0,1fr) auto;align-items:center;gap:8px;font-size:.85rem}
+.ap-dn{color:var(--muted)}
+.ap-bars{display:grid;gap:2px;min-width:0}
+.ap-bars i{display:block;height:5px;border-radius:3px;min-width:2px}
+.ap-bars i.b{background:var(--line)}
+.ap-bars i.a{background:var(--accent)}
+.ap-ba{white-space:nowrap;color:var(--muted)}
+.ap-ba b{color:var(--ink);font-weight:600}
+.ap-more summary{cursor:pointer;color:var(--muted);font-size:.85rem;padding:2px 0}
+.ap-more .ap-list{margin:6px 0 0}
+.ap-ask .btn.small{white-space:nowrap}
+.ap-pain .pro-badge{margin-left:-2px}
+.ap-pain{position:relative;padding-right:44px}
+.ap-pain .ap-x{position:absolute;top:7px;right:6px}
+.ap-askme{display:flex;margin-top:6px;font-weight:400}
 /* ===== module: 100-phone.css ===== */
 /* Phone and tablet bar (the desktop side menu is untouched) */
 @media (max-width:979px){
@@ -9125,7 +9415,8 @@ body.sorting,body.sorting *{cursor:grabbing!important;user-select:none!important
 .sheet.shop .sheet-head.shop-band{position:relative;display:block;padding:16px 64px 16px 20px!important;background:linear-gradient(135deg,color-mix(in srgb,var(--accent-band,var(--accent)) 86%,#000),var(--accent-band,var(--accent)))!important;color:#fff;border-bottom:0!important}
 .shop-band h2{color:#fff!important;margin:0;font:800 1.35rem var(--display)!important}
 .shop-band .shop-sub{margin:3px 0 0;font-size:.84rem;opacity:.92;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.shop-band > .icon-btn{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.5)!important;color:#fff!important}
+.shop-band > .icon-btn{position:absolute;right:14px;top:0;bottom:0;margin:auto 0;transform:none;background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.5)!important;color:#fff!important}
+/* centred with margins, not a half-pixel transform: Safari on iPhone drew the X twice, a stale copy beside the real one */
 .shop-wrap{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:0;flex:1}
 .shop-wrap > .sheet-body{min-height:0;overflow:auto}
 .shop-rail{display:grid;gap:4px;align-content:start;padding:14px 12px;border-right:1px solid var(--line);background:color-mix(in srgb,var(--soft) 40%,var(--surface));overflow:auto}
@@ -9554,7 +9845,7 @@ html[data-plan-top="week"] .dtl{display:none}
 /* Today's plan rows: the check circle is centred against the title only */
 @media (max-width:600px){
   .plan-row,.plan-row:has(.pr-ring){grid-template-areas:"chk main side" ". chip side" ". why side" ". slot slot" ". more more"}
-  .plan-row .plan-main > .pr-chip:not(.gt-chip){display:none}
+  .plan-row .plan-main > .pr-chip:not(.gt-chip):not(.pp-chip){display:none}
   .plan-row .pr-chip-out{display:inline-flex;grid-area:chip;justify-self:start}
   .plan-row > .check{align-self:center;margin-top:0}
 }
@@ -10508,9 +10799,10 @@ dialog > .sheet:has(> :is(.occv-band,.g2-sheet-head):first-child){border-radius:
   #view .nu-acts,#dlg .cls-acts,#view .gn-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   :is(#view .nu-acts,#dlg .cls-acts,#view .gn-acts) > .btn{width:100%;min-width:0;margin:0;justify-content:center;white-space:nowrap}
   :is(#view .nu-acts,#dlg .cls-acts) > .btn:first-child:nth-last-child(odd){grid-column:1/-1}
-  /* Do This Next: the focus button always takes the full row ("Start a 25m Focus" doesn't fit half a phone), and a button left alone after it does too */
-  #view .nu-acts > .btn.primary:first-child{grid-column:1/-1}
-  #view .nu-acts > .btn.primary:first-child ~ .btn:last-child:nth-child(even){grid-column:1/-1}
+  /* Do This Next: two to a row (four buttons make two rows, not three). The focus button says "25m Focus" here so it fits half
+     the row; with an odd number of buttons it takes the first row on its own (the rule above) */
+  #view .nu-acts .nu-long{display:none}
+  #view .nu-acts > .btn{padding-inline:10px!important}
   #view .gn-acts > :nth-child(3){grid-column:1/-1;justify-self:center;min-height:44px}
   #view .gr-headrow{flex-wrap:wrap;row-gap:10px}
   #view .gr-headrow > h3{flex:1 0 100%}
@@ -10531,6 +10823,11 @@ dialog > .sheet:has(> :is(.occv-band,.g2-sheet-head):first-child){border-radius:
   #dlg .sheet-foot.tf-foot > .btn.focus-btn{order:3}
   #dlg .sheet-foot.tf-foot > .btn.primary,#dlg .sheet-foot.tf-foot > [data-submit]{order:4}
   #dlg .sheet-foot.tf-foot > .btn:not(.danger):not(.focus-btn):not(.primary):not([data-submit]):not([data-act="close"]){order:0;flex-basis:100%}
+}
+/* a very narrow phone: a little smaller, so "Enough for Today" still fits half the row */
+@media (max-width:359px){
+  #view .nu-acts > .btn{padding-inline:5px!important;font-size:.76rem!important}
+  #view .nu-acts svg{margin-right:2px}
 }
 
 /* Desktop: a task's sheet footer like every other sheet: tools on the left, Mark Done and Edit on the right, one row */
@@ -10611,7 +10908,9 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .plan-row > .plan-side > :is(.alloc,.score){grid-column:1;grid-row:1 / span 2}
   #view .plan-row > .plan-side > .focus-go:not(.lt-go){grid-column:2;grid-row:1}
   #view .plan-row > .plan-side > .lt-go{grid-column:2;grid-row:2}
-  #view .plan-row > .plan-side > :not(.alloc):not(.score):not(.focus-go){grid-row:1 / span 2}
+  /* anything else on the row (Mock Exam, Teach It Back, materials) goes on its own line underneath, so the side stays narrow and a
+     long session name isn't squeezed into a few letters a line */
+  #view .plan-row > .plan-side > :not(.alloc):not(.score):not(.focus-go){grid-column:1 / -1;grid-row:3;justify-self:end}
 }
 
 /* Heads Up on phones: the icon sits to the left of its text, centred against it, and the buttons are centred under both */
@@ -10785,6 +11084,10 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   .g2-kick2 > .g2-k1,.g2-kick2 > .g2-k2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   .g2-kick2 > .g2-k2{font-weight:600;font-size:.9em;letter-spacing:.03em;text-transform:none;opacity:.88}
   #view :is(.g2-head,.c2-head) .g2-band:has(> .row-actions){align-items:center}
+  /* a two-line label (course code, then Flashcards / Quiz) starts at the top instead: the top of the course code's letters level
+     with the top of the buttons (its line box starts a little above its letters) */
+  #view :is(.g2-head,.c2-head) .g2-band:has(> .g2-kick2):has(> .row-actions){align-items:flex-start}
+  #view :is(.g2-head,.c2-head) .g2-band > .g2-kick2{margin-top:-3px}
   #view .g2-head .g2-band > .g2-kick:not(.g2-kick2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
 }
 
@@ -10876,7 +11179,7 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
 .ofv-in{position:absolute;left:0;top:0;transform-origin:0 0;user-select:text;-webkit-user-select:text}
 .ofv-warn{align-self:stretch;margin:0}
 
-/* Class pages (99-class-sessions.js): the Lectures tab's class list, a class's page, and the Lecture Notes folder by class */
+/* Class pages (99-class-sessions.js): the Classes tab's class list, a class's page, and the Lecture Notes folder by class */
 .cls-tab{margin-top:14px}
 .cls-top{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}
 .cls-tab .cls-top > h2.sec.c2-bh{margin:0}
@@ -10904,6 +11207,31 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
 .cls-has{flex:none;display:flex;gap:6px;align-items:center}
 .cls-b{display:inline-flex;align-items:center;gap:3px;font-size:.78rem;font-weight:700;color:var(--muted)}
 .cls-b.k-rec,.cls-b.k-sum{color:color-mix(in srgb,var(--c,var(--accent)) 75%,var(--ink))}
+/* the Classes tab: the next exam's line, capturing the class on now, the chain's chips, earlier weeks folded */
+.cls-sum{margin:8px 0 0;font-weight:600;color:var(--ink)}
+.cls-cap{margin:10px 0 0;display:grid;gap:4px}
+.cls-cap-b{display:flex;flex-wrap:wrap;gap:6px}
+.cls-cap-b .btn,.cls-acts .btn{display:inline-flex;align-items:center;gap:6px}
+.cls-cap-t{margin:0}
+.cls-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.cls-chip{display:inline-block;padding:1px 8px;border-radius:999px;font:700 .7rem/1.5 var(--display);border:1px solid var(--line);color:var(--muted);background:var(--surface)}
+.cls-chip.k-todo{border-color:color-mix(in srgb,var(--c,var(--accent)) 45%,var(--line));color:var(--ink)}
+.cls-chip.k-exam{background:color-mix(in srgb,var(--c,var(--accent)) 14%,var(--surface));border-color:transparent;color:var(--ink)}
+.cls-chip.k-busy{border-style:dashed}
+.cls-sh{margin:18px 2px 0;font:800 .9rem/1.2 var(--display);color:var(--ink)}
+.cls-fold{margin-top:10px}
+.cls-fold > summary,.cls-later > summary{cursor:pointer;list-style:none;border-radius:10px}
+.cls-fold > summary::-webkit-details-marker,.cls-later > summary::-webkit-details-marker{display:none}
+.cls-fold > summary .cls-wk{margin-bottom:0;padding:6px 2px}
+.cls-fold > summary .cls-wk::before,.cls-later > summary::before{content:"";flex:none;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:2px;transition:transform .15s}
+.cls-fold[open] > summary .cls-wk::before,.cls-later[open] > summary::before{transform:rotate(45deg)}
+.cls-fold[open] > summary .cls-wk{margin-bottom:8px}
+.cls-fold > summary:focus-visible,.cls-later > summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cls-got{margin-left:auto;color:color-mix(in srgb,var(--c,var(--accent)) 75%,var(--ink))}
+.cls-later{margin-top:16px}
+.cls-later > summary{display:flex;align-items:center;gap:8px;padding:6px 2px;font:800 .9rem/1.2 var(--display)}
+.cls-later > summary .n{font-size:.78rem;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.cls-fold > summary .cls-wk::before,.cls-later > summary::before{transition:none}}
 
 /* a class's page */
 .cls-kick{margin:0 0 2px;font:800 .8rem/1.3 var(--display);letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 75%,var(--ink))}
@@ -11547,6 +11875,8 @@ p.pr-wait{flex-direction:row}
 .pr-tog>span>b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .pr-tog em{font-style:normal;font-size:.76rem;color:#9AA7C2}
 .pr-tog input{width:20px;height:20px;accent-color:var(--pc,var(--pc,var(--accent,#7A4FD6)));flex:none}
+.pr-free-tag{display:inline-block;font:700 .68rem/1.2 var(--body);letter-spacing:0;text-transform:none;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 22%,transparent);color:inherit;white-space:nowrap;vertical-align:middle}
+.pr-trial-note{color:inherit}
 .pr-play{align-self:center;flex:none;width:64px;height:64px;min-width:64px;min-height:64px;aspect-ratio:1;padding:0;box-sizing:border-box;margin-top:4px;border-radius:50%;border:0;background:var(--pc,var(--accent,#7A4FD6));color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 12px 28px color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 50%,transparent)}
 .pr-play svg{display:block;margin-left:-1px;width:24px;height:24px}
 @media (max-width:700px){
@@ -12011,6 +12341,43 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .pr-stage.pr-day .pr-pace.p-over{color:#B42318;background:rgba(224,86,91,.16)}
 .pr-stage.pr-day .pr-rec{color:#B42318;background:rgba(224,86,91,.14)}
 .pr-stage.pr-day .pr-hero,.pr-stage.pr-day .pr-hero.btn,.pr-stage.pr-day .pr-card .pr-hero.btn:hover{background:var(--pc-grad) border-box no-repeat;color:var(--pc-ink);border-color:transparent}
+
+/* ---------- Rehearse (from the task): remote and friend side by side, booking, since your last run, the free peek ---------- */
+.pr-card-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pr-card-pair .btn{min-width:0;white-space:normal;line-height:1.25;text-align:center;justify-content:center;padding-top:8px;padding-bottom:8px}
+@media (max-width:360px){.pr-card-pair{grid-template-columns:1fr}}
+.pr-book{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
+.pr-book > span{flex:1 1 100%;display:flex;flex-direction:column;gap:2px;font-size:.88rem;min-width:0}
+.pr-book em{font-style:normal;font-size:.78rem;color:#9AA7C2}
+.pr-card .pr-book .link-btn{color:#C8D2E6}
+.pr-book-rv{background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 7%,var(--surface));border-color:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 25%,var(--line))}
+.pr-book-rv em{color:var(--muted)}
+.pr-since{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 22%,var(--line));font-size:.9rem}
+.pr-since > b{flex-basis:100%;font:700 .74rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--pc,var(--accent,#7A4FD6))}
+.pr-since > span{white-space:nowrap}
+.pr-short-note{display:block}
+.pr-limit{margin:4px 0 0;color:var(--muted)}
+.pr-rv-peek{border-radius:16px;flex:none}
+.pr-rv-peek .pr-stats{pointer-events:none}
+.pr-rub-btn > b{font-size:1rem}
+.pr-rub-btn > span{font:400 .85rem var(--body);letter-spacing:0;text-transform:none;color:var(--muted)}
+.pr-rub-btn svg{color:var(--pc,var(--accent,#7A4FD6))}
+.pr-reh-go{display:inline-flex;align-items:center;gap:6px}
+.pr-stage.pr-day .pr-card .pr-book{background:color-mix(in srgb,var(--ink) 4%,transparent);border-color:color-mix(in srgb,var(--ink) 12%,transparent)}
+.pr-stage.pr-day .pr-card .pr-book em,.pr-stage.pr-day .pr-card .pr-book .link-btn{color:var(--muted)}
+/* a toast said while the practice stage is open (Booked 2 rehearsals, with Undo) shows above it */
+body:has(#prStage) #toast.toast{z-index:1001}
+/* the 3rd talk of a term on the free plan: the shared locked look, over a preview made from the talk's own slides */
+.pr-lk-sheet .sb-locked{min-height:280px;border-radius:16px}
+.pr-lk-prev{display:grid;gap:12px;padding:14px}
+.pr-lk-top{display:grid;gap:2px}.pr-lk-top span{color:var(--muted);font-size:.86rem;overflow-wrap:anywhere}
+.pr-lk-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.pr-lk-sl{display:grid;gap:4px;min-width:0}
+.pr-lk-pic{display:block;aspect-ratio:16/9;border-radius:6px;background:var(--soft);border:1px solid var(--line);overflow:hidden}
+.pr-lk-pic canvas,.pr-lk-pic .pr-frame{display:block;max-width:100%;height:auto}
+.pr-lk-t{font-size:.78rem;color:var(--muted);text-align:center}
+.pr-freenote{display:flex;gap:6px;align-items:flex-start;color:var(--accent)}
+.pr-freenote svg{flex:none;width:16px;height:16px;margin-top:2px}
 /* ===== module: 99-shop-home.css ===== */
 /* The Style Shop's front: Shop home, Yours, Build Your Look, and the way back from a See All page */
 .sheet.shop.sbh-on .shop-rail{display:none}
@@ -12216,7 +12583,9 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .sheet.shop.sbh-on :is(.shop-tile,.shop-pack,.ui-col){padding:10px!important;border:1px solid var(--line)!important;border-radius:16px!important;background:var(--surface)!important;box-shadow:0 1px 2px rgba(14,42,86,.05)!important;transition:border-color var(--mo-2) var(--mo-ease),transform var(--mo-2) var(--mo-ease),box-shadow var(--mo-2) var(--mo-ease)}
 @media (hover:hover){.sheet.shop.sbh-on :is(.shop-tile,.ui-col):hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important;transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)!important}}
 .sheet.shop.sbh-on .shop-tile.on{border:2px solid var(--accent)!important;padding:9px!important}
-.sheet.shop.sbh-on .shop-tile > :is(.skin-prev,.cs-demo,.ns-demo):first-child,.sheet.shop.sbh-on .ui-col-prev{border-radius:11px;overflow:hidden}
+.sheet.shop.sbh-on .shop-tile > :is(.skin-prev,.ns-demo):first-child,.sheet.shop.sbh-on .ui-col-prev{border-radius:11px;overflow:hidden}
+/* a flashcard style sits straight on the tile in its own shape (round, ticket, polaroid…), its shadow included: nothing clips it to a box */
+.sheet.shop.sbh-on .shop-tile > .cs-demo:first-child{border-radius:0;overflow:visible}
 .sheet.shop.sbh-on .shop-tile .shop-name b,.sheet.shop.sbh-on .shop-pack .shop-name b{font:800 .95rem var(--display)}
 .sheet.shop.sbh-on .shop-tile p.mini{color:var(--muted);font-size:.78rem;line-height:1.35;margin:2px 0 8px}
 .sheet.shop.sbh-on :is(.shop-tile,.ui-col-act) .btn.small{width:100%;min-height:38px;border-radius:999px;font-weight:800}
@@ -12401,12 +12770,6 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 button.ob-colpick{border:0;padding:0}
 button.ob-colpick:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 /* the standard course colours, under the dot (any colour is part of Pro) */
-.ob-colwrap{position:relative;flex:none;display:flex}
-.ob-colmenu{position:absolute;top:calc(100% + 10px);left:-6px;z-index:5;display:grid;grid-template-columns:repeat(5,30px);gap:8px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
-.ob-colmenu[hidden]{display:none}
-.ob-colsw{width:30px;height:30px;border-radius:50%;border:0;padding:0;background:var(--c);cursor:pointer}
-.ob-colsw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--c)}
-.ob-colsw:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .ob-code > label{font:600 14.08px/21.12px var(--body);margin-bottom:5px}
 .ob-code > label{padding-inline-start:38px}
 /* Trying an accessory on: the companion wearing the one pointed at */
@@ -12471,6 +12834,9 @@ button.ob-colpick:focus-visible{outline:2px solid var(--accent);outline-offset:4
   #view .rv-hero .goal-btn{grid-area:g;margin-top:10px;align-self:center;justify-self:start}
   #view .rv-hero .rv-cacts{grid-area:a;margin-top:10px;justify-content:flex-end}
   #view .rv-hero .rv-cacts .rv-go{flex:1 1 auto}
+  /* Listen (beside Start Review on a computer) takes its own line under it, so the goal ring keeps its room */
+  #view .rv-hero .rv-cacts{flex-wrap:wrap;row-gap:8px}
+  #view .rv-hero .rv-cacts .rv-listen{order:3;flex:1 1 100%;justify-content:center;min-height:44px}
 }
 
 /* Why the card is back, and a run of known cards */

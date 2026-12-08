@@ -142,7 +142,7 @@ function viewCalendar(){
   }
   const dayTasks = (byDay[ui.calDay] || []).slice().sort(sortTasks), dayEvs = evBy[ui.calDay] || [];
   const dayLabel = parse(ui.calDay).toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"});
-  return `${tlPhone() ? chipsHtml() : `<div class="tl-controls tl-tools">${coursePickHtml()}${tlModeSeg()}</div>`}${searchNote()}
+  return `${tlPhone() ? chipsHtml(proBtns("timeline")) : `<div class="tl-controls tl-tools">${coursePickHtml()}${tlModeSeg()}${proBtns("timeline")}</div>`}${searchNote()}
     <div class="cal-head">
       <button class="icon-btn" data-act="cal-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
       <h2>${esc(m.toLocaleDateString(undefined, {month:"long", year:"numeric"}))}</h2>
@@ -170,7 +170,7 @@ function viewCourses(){
   const cs = coursesArr();
   const imp = `<button class="btn small" data-act="import-syllabus">Import a Syllabus</button>`;
   // no courses yet: the same "Your Courses" heading as the full page, so the page head (title over the tab switch) is built the same way
-  if (!cs.length) return `<div class="view-head"><h2>Your Courses</h2>${proBtns("courses")}</div><div class="empty sb-es" style="margin-top:18px">${emptyArt("courses")}<strong>No Courses Yet</strong>Sync your school site to bring in every class at once, or add them another way.<br><div class="row-actions"><button class="btn primary" data-act="lms-open">Sync School Site</button> ${imp} <button class="btn small" data-act="new-course">Add a Course</button></div></div>${(n => n ? `<div class="term-bar"><span>${ARCHIVE_SM}${n} course${n === 1 ? " is" : "s are"} in the Archive from past terms.</span><button class="btn small" data-act="archive-open">Open Archive (${n})</button></div>` : "")(allCourses().filter(c => c.archived).length)}`;
+  if (!cs.length) return `<div class="view-head"><h2>Your Courses</h2>${proBtns("courses")}</div><div class="empty sb-es" style="margin-top:18px">${emptyArt("courses")}<strong>No Courses Yet</strong>Sync your school site to bring in every class at once, or add them another way.<br><div class="row-actions"><button class="btn primary" data-act="lms-open">Sync School Site</button> ${imp} <button class="btn small" data-act="new-course">Add a Course</button></div></div>${(n => n ? `<div class="term-bar"><span>${ARCHIVE_SM}${n} course${n === 1 ? " is" : "s are"} in the Archive from past terms.</span><button class="btn small" data-act="archive-open">Open Archive (${n})</button></div>` : "")(allCourses().filter(c => c.archived).length)}${droppedBar()}`;
   const today = todayISO();
   const cards = cs.map(c => {
     const ts = courseTasks(c);
@@ -193,7 +193,7 @@ function viewCourses(){
   // and the Archive is a header button once something is in it
   const nArch = allCourses().filter(c => c.archived).length, all = tasksArr().filter(t => !t.prepFor && !t.xs), dues = all.map(t => t.due).filter(Boolean).sort();
   const ending = all.length >= 5 && all.filter(t => t.status === "done").length / all.length >= 0.6 && (!dues.length || dayDiff(todayISO(), dues[dues.length - 1]) <= 7);
-  return `<div class="view-head"><h2>Your Courses</h2>${proBtns("courses")}<!--sites-->${!ending && nArch ? `<button class="btn small trash-btn arch-btn" data-act="archive-open" aria-label="Archive (${nArch})" title="Archive (${nArch})">${ARCHIVE.replace('width="26" height="26"', 'width="17" height="17"').replace('stroke-width="1.8"', 'stroke-width="2"')}<span>${nArch}</span></button>` : ""}${trashBtn("course")}</div><div class="course-list" data-sortable="courses">${cards}</div>
+  return `<div class="view-head"><h2>Your Courses</h2>${proBtns("courses")}<!--sites-->${!ending && nArch ? `<button class="btn small trash-btn arch-btn" data-act="archive-open" aria-label="Archive (${nArch})" title="Archive (${nArch})">${ARCHIVE.replace('width="26" height="26"', 'width="17" height="17"').replace('stroke-width="1.8"', 'stroke-width="2"')}<span>${nArch}</span></button>` : ""}${trashBtn("course")}</div><div class="course-list" data-sortable="courses">${cards}</div>${droppedBar()}
     <!--term-->${ending ? `<div class="term-bar"><span>${ARCHIVE_SM}Term over?</span><button class="btn small" data-act="new-term">Start a New Term</button><button class="btn small" data-act="archive-open">Open Archive${nArch ? ` (${nArch})` : ""}</button></div>` : ""}`;
 }
 // The line under a course's name
@@ -551,7 +551,8 @@ const c2Box = (ic, title, n, body, cls) => `<section class="c2-card2 c2-box${cls
 // Every task of a course this term, including finished work the Board has tucked away
 const courseTasks = c => allTasks().filter(t => t.courseId === c.id && !t.archivedTerm);
 function viewCourseDetail(c){
-  const ts = tasksArr().filter(t => t.courseId === c.id && matchesQ(t));
+  // a dropped course's tasks are out of tasksArr, but its own page still lists them
+  const ts = (c.dropped ? allTasks().filter(t => !t.archivedTerm && !autoArchived(t)) : tasksArr()).filter(t => t.courseId === c.id && matchesQ(t));
   const exams = new Set(window.SBPREP && SBPREP.courseExams ? SBPREP.courseExams(c).map(t => t.id) : []);
   const by = k => ts.filter(t => t.status === k && !exams.has(t.id)).sort(sortTasks);
   const old = courseTasks(c).filter(t => autoArchived(t) && matchesQ(t)).sort(sortTasks), showOld = ui.cdOld === c.id;
@@ -566,6 +567,7 @@ function viewCourseDetail(c){
         <div class="g2-txt"><h2>${esc(c.name)}</h2><div class="g2-meta"><span>${esc(courseMetaLine(c))}</span></div></div></div>
       <!--cd-tabs--></div><!--cd-body-->
     <div class="c2-cols" style="--c:${esc(c.color)}"><div class="c2-main">
+    ${c.dropped ? `<div class="term-bar drop-bar" role="note"><span><b>Dropped${isDate(c.dropped) ? " " + esc(fmtDropDay(c.dropped)) : ""}.</b> Its tasks and marks are kept here and on Grades as Dropped (W), left out of your GPA, your plan and reminders.</span><button class="btn small" data-act="course-undrop" data-id="${esc(c.id)}">Restore Course</button></div>` : ""}
     ${c.notes ? c2Box("notes", "Notes", "", `<p class="notes">${esc(c.notes)}</p>`) : ""}
     ${searchNote()}
     ${window.SBPREP ? SBPREP.courseHtml(c) : ""}
@@ -699,17 +701,18 @@ function seasonGuess(){
   return `${m <= 4 ? "Spring" : m <= 7 ? "Summer" : "Fall"} ${d.getFullYear()}`;
 }
 function newTermSheet(){
-  const cs = coursesArr();
+  // courses dropped this term are put away with it too, keeping their Dropped (W)
+  const cs = coursesArr().concat(droppedCourses());
   const loose = tasksArr().filter(t => !courseOf(t.courseId)).length;
   if (!cs.length && !loose) { toast("There's nothing to archive yet"); return; }
-  const cnt = c => tasksArr().filter(t => t.courseId === c.id).length, today = todayISO();
+  const cnt = c => courseTasks(c).filter(t => !autoArchived(t)).length, today = todayISO();
   const ahead = t => t.status !== "done" && !!t.due && t.due > today, nAhead = tasksArr().filter(ahead).length;
   openSheet(`<form class="sheet">${head("Start a New Term")}
     <div class="sheet-body">${REQ_NOTE}
       <p style="margin:0">This puts the finished term's courses, tasks, flashcards and sticky notes in the Archive, so your board, timeline and plan start clean. Nothing is deleted, and you can bring anything back later.</p>
       <label class="f"><span class="lh">Name of the Term That's Ending ${REQ}</span><input type="text" name="term" required maxlength="40" value="${esc(seasonGuess())}"></label>
       <fieldset><legend>Courses to Archive</legend><div class="nt-list">
-        ${cs.map(c => `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(c.name)}</b> <span class="mini">${esc(c.code || "")} · ${cnt(c)} task${cnt(c) === 1 ? "" : "s"}</span></span></label>`).join("")}
+        ${cs.map(c => `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(c.name)}</b> <span class="mini">${esc(c.code || "")} · ${cnt(c)} task${cnt(c) === 1 ? "" : "s"}${c.dropped ? " · dropped (W)" : ""}</span></span></label>`).join("")}
         ${loose ? `<label class="mi-check nt-row"><input type="checkbox" name="loose" checked><span class="sd" style="--c:#8A94A6"></span><span><b>Tasks with no course</b> <span class="mini">${loose} task${loose === 1 ? "" : "s"}</span></span></label>` : ""}
       </div></fieldset>
       <fieldset><legend>Also Archive</legend>
@@ -753,6 +756,31 @@ function restoreCourse(id){
   allTasks().filter(t => t.courseId === id && t.archivedTerm).forEach(t => ch.push({kind: "task", id: t.id, after: Object.assign(clone(t), {archivedTerm: null, archivedAt: null})}));
   Object.values(state.decks || {}).filter(d => d.courseId === id && d.archived).forEach(d => ch.push({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: null})}));
   applyChanges(ch, `Restored ${c.name}`);
+}
+/* Drop Course (withdrawing from it): the course is marked dropped with the day, and everything in it is kept. It leaves your
+   course lists, board, plan and reminders (coursesArr and isArchived skip it), and shows as Dropped (W) on Grades and in Past
+   Terms, left out of the GPA. Restore Course brings it all back as it was. */
+const fmtDropDay = d => isDate(d) ? parse(d).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}) : "";
+function dropCourse(id){
+  const c = state.courses[id]; if (!c || c.dropped) return;
+  const open = allTasks().filter(t => t.courseId === id && t.status !== "done" && !t.archivedTerm).length;
+  const marks = allTasks().filter(t => t.courseId === id && t.mark).length;
+  confirmSheet("Drop Course?", `${c.name} will be marked as dropped today. Its tasks${marks ? ` and ${marks} mark${marks === 1 ? "" : "s"}` : ""} are kept, and it shows as Dropped (W) on Grades, left out of your GPA.${open ? ` Its ${open} open task${open === 1 ? " leaves" : "s leave"} your board, plan and reminders.` : ""} You can restore it any time.`, "Drop Course", () => {
+    if (ui.filter === id) ui.filter = "all";
+    applyChanges([{kind: "course", id, after: Object.assign(clone(c), {dropped: todayISO()})}], `Dropped ${c.name}`);
+  });
+}
+function undropCourse(id){
+  const c = state.courses[id]; if (!c || !c.dropped) return;
+  if (dlg.open) dlg.close();
+  applyChanges([{kind: "course", id, after: Object.assign(clone(c), {dropped: null})}], `Restored ${c.name}`);
+}
+if (window.__SB_TEST) window.__sbCourses = {active: () => coursesArr().map(c => c.id), dropped: () => droppedCourses().map(c => c.id), open: () => tasksArr().map(t => t.id),
+  qaCourse: text => (m => m ? m.course.id : "")(qaCourse(text)), view: id => taskView(state.tasks[id]), drop: id => dropCourse(id), undrop: id => undropCourse(id), newTerm: () => newTermSheet()};
+// The dropped courses under the course list, each with Restore Course
+function droppedBar(){
+  const ds = droppedCourses(); if (!ds.length) return "";
+  return `<div class="term-bar drop-bar" role="note"><span><b>Dropped</b> ${ds.map(c => `<button type="button" class="link-btn" data-act="open-course" data-id="${esc(c.id)}">${esc(courseLabel(c))}</button> <span class="mini">(W${c.dropped && isDate(c.dropped) ? ", " + esc(fmtDropDay(c.dropped)) : ""})</span>`).join(", ")}</span>${ds.length === 1 ? `<button class="btn small" data-act="course-undrop" data-id="${esc(ds[0].id)}">Restore Course</button>` : ""}</div>`;
 }
 
 

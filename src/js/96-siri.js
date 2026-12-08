@@ -22,7 +22,7 @@ const siriNum = v => typeof v === "number" && isFinite(v) ? Math.round(v * 10) /
 function siriSnapshot(i){
   const grades = !!i.grades, today = i.today, marks = new Map();
   if (grades) (i.gradeItems || []).forEach(g => { if (g && g.id && siriNum(g.pct) != null) marks.set(g.id, {pct: siriNum(g.pct), text: siriStr(g.mark, 24), letter: siriStr(g.letter, 4)}); });
-  const courses = (i.courses || []).filter(c => c && c.id && !c.archived).map(c => {
+  const courses = (i.courses || []).filter(c => c && c.id && !c.archived && !c.dropped).map(c => {
     const o = {id: String(c.id), name: siriStr(c.name || c.code, 80) || "Course", code: siriStr(c.code, 24), room: siriStr(c.room, 60), times: ""};
     try { o.times = siriStr(i.timesText ? i.timesText(c) : "", 120); } catch (e) { o.times = ""; }
     // who teaches it and how to reach them (from Canvas, Blackboard, Brightspace and the rest, or typed in), so Siri can say
@@ -120,7 +120,7 @@ function siriChunks(text, n){
 function siriLibrary(i){
   const grades = !!i.grades, courses = new Map((i.courses || []).filter(c => c && c.id).map(c => [String(c.id), c]));
   const label = id => { const c = courses.get(String(id || "")); if (!c) return ""; try { return siriStr(i.courseLabel ? i.courseLabel(c) : c.code || c.name, 60); } catch (e) { return siriStr(c.code || c.name, 60); } };
-  const active = id => { const c = courses.get(String(id || "")); return !c || !c.archived; };
+  const active = id => { const c = courses.get(String(id || "")); return !c || (!c.archived && !c.dropped); };
   const marks = new Map(); if (grades) (i.gradeItems || []).forEach(g => { if (g && g.id && siriNum(g.pct) != null) marks.set(g.id, g); });
   const buckets = [[], [], [], [], [], [], [], [], []];
   const add = (b, d) => { const x = siriClean(d.x).slice(0, SIRI_LIB_DOC); if (!x && !d.t) return; const o = {k: d.k, id: String(d.id), t: siriStr(d.t, 140)}; const c = String(d.c || ""); if (courses.has(c)) o.c = c; if (siriDate(d.d)) o.d = d.d; if (d.s) o.s = siriStr(d.s, 120); o.x = x; buckets[b].push(o); };
@@ -199,7 +199,7 @@ function siriLibrary(i){
     try {
       const F = typeof FOCUS !== "undefined" && FOCUS && FOCUS.today === today ? FOCUS : computeFocus();
       if (F && Array.isArray(F.ranked)) plan = {hours: F.planned, doneHours: F.doneToday,
-        items: F.ranked.filter(x => x && x.t && x.alloc > 0 && x.t.status !== "done" && !x.t.archivedTerm && !(x.t.courseId && courseOf(x.t.courseId) && courseOf(x.t.courseId).archived)).map(x => ({id: x.t.id, title: x.t.title, courseId: x.t.courseId, hours: x.alloc}))};
+        items: F.ranked.filter(x => x && x.t && x.alloc > 0 && x.t.status !== "done" && !x.t.archivedTerm && !(x.t.courseId && courseOf(x.t.courseId) && (courseOf(x.t.courseId).archived || courseOf(x.t.courseId).dropped))).map(x => ({id: x.t.id, title: x.t.title, courseId: x.t.courseId, hours: x.alloc}))};
     } catch (e) { plan = null; }
     let focusMins = 0; try { focusMins = pomoCfg().focus; } catch (e) {}
     let events = [];

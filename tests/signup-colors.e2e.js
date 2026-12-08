@@ -1,8 +1,6 @@
 // node tests/signup-colors.e2e.js (Playwright + Chromium; no network)
-// Course colours when signing up: a new account starts on two free weeks of Pro, so the first run's course colour dot opens a
-// picker for any colour (also while the account's plan is still loading). The colours picked stay after the free weeks end;
-// after them, on the free plan, the course editor offers the standard colours only. With no account (no free weeks) or an
-// account already past its free weeks, the first run offers the standard colours only (onboarding-flow.e2e.js covers no account).
+// Course colours when signing up: the first run's course colour dot opens a picker for any colour, on every plan (on the free
+// weeks, while the account's plan is still loading, and past the free weeks); the colour picked stays on the free plan.
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const root = path.join(__dirname, "..");
@@ -14,7 +12,6 @@ const server = http.createServer((req, res) => {
 });
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 const UID = "00000000-0000-4000-8000-000000000002";
-const STD = ["#DC2626", "#9F1239", "#D6386F", "#7A1F6E", "#9A4FD1", "#1E3A8A", "#3B6FE0", "#1D9BB8", "#0F766E", "#1E9E74", "#65A30D", "#CDB022", "#B7860B", "#E0673B", "#5E6B7E"];   // COURSE_COLORS, 01-calendar.js
 (async () => {
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
   const browser = await chromium.launch({executablePath});
@@ -52,12 +49,12 @@ const STD = ["#DC2626", "#9F1239", "#D6386F", "#7A1F6E", "#9A4FD1", "#1E3A8A", "
       await page.evaluate(UID => { localStorage.setItem("studyboard:plan", JSON.stringify({uid: UID, ent: {plan: "free", source: "welcome", trial_until: new Date(Date.now() - 864e5).toISOString()}, at: Date.now()})); localStorage.setItem("sb:onboarded", "1"); }, UID);
       await page.reload(); await page.waitForFunction(() => window.__sbAnyColor && window.__sbApp, null, {timeout: 40000});
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
-      ok(await page.evaluate(() => window.__sbAnyColor.locked()), "after the free weeks, on the free plan, any colour is locked again");
+      ok(await page.evaluate(() => window.__sbAnyColor.locked()), "after the free weeks, on the free plan, the Pro-only colours (concept maps, the companion's clothes) are locked again");
       cs = await courses(page);
       ok(cs[0].color.toLowerCase() === "#ff8800", "the course keeps the colour picked while signing up");
       await page.evaluate(() => { const c = Object.values(window.__sbApp.state.courses)[0]; window.__sbAnyColor.course(c); });
-      await page.waitForSelector(".cc-custom.locked .pro-badge");
-      ok(await page.evaluate(() => document.querySelector("#ccRadio").checked && document.querySelector("#ccPick").disabled), "the course editor shows it as the course's colour, with picking a new one locked (PRO)");
+      await page.waitForSelector(".cc-custom");
+      ok(await page.evaluate(() => document.querySelector("#ccRadio").checked && !document.querySelector("#ccPick").disabled && !document.querySelector(".cc-custom .pro-badge")), "the course editor shows it as the course's colour, and any colour stays free to pick on the free plan");
       ok(await page.evaluate(() => [...document.querySelectorAll('.cc-sw input[name="color"]:not(#ccRadio)')].every(r => !r.disabled)), "the standard colours stay free to pick");
       await page.click('#dlg button[type="submit"], #dlg .sheet-foot .primary'); await page.waitForTimeout(400);
       cs = await courses(page);
@@ -71,13 +68,10 @@ const STD = ["#DC2626", "#9F1239", "#D6386F", "#7A1F6E", "#9A4FD1", "#1E3A8A", "
       ok(await page.locator('.ob-code input[type="color"]').count() === 1, "signed in with the plan still loading, the first run picks any colour too");
       await ctx.close();
     }
-    /* An account past its free weeks, starting over: the standard colours only */
+    /* An account past its free weeks, starting over: any colour as well (colours are free on every plan) */
     {
       const {ctx, page} = await open(-3);
-      ok(await page.locator('.ob-code input[type="color"]').count() === 0 && await page.locator('.ob-colpick[data-ob="colors"]').count() === 1, "an account past its free weeks gets the standard colours only");
-      await page.click(".ob-colpick"); await page.waitForTimeout(150);
-      const sw = await page.$$eval(".ob-colmenu:not([hidden]) .ob-colsw", b => b.map(x => x.dataset.id));
-      ok(sw.length === 15 && sw.every(x => STD.includes(x)), "its dot opens the 15 standard course colours");
+      ok(await page.locator('.ob-code input[type="color"]').count() === 1, "an account past its free weeks picks any colour too");
       ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }

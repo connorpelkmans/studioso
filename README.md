@@ -1,6 +1,6 @@
 # Studyboard
 
-A calm student planner for courses, deadlines, study sessions and flashcards. It works as a website you can install on a phone (a PWA) and as a desktop app for Windows, Mac and Linux. No account is needed: your data stays on your device. An optional free account syncs it between devices.
+A student planner that turns your Canvas, Brightspace or Blackboard deadlines and your grades into a plan for tonight (see POSITIONING.md). It works as a website you can install on a phone (a PWA) and as a desktop app for Windows, Mac and Linux. No account is needed: your data stays on your device. An optional free account syncs it between devices.
 
 ## Features
 
