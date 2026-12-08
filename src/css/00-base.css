@@ -1905,6 +1905,19 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 #ppBody .pp-fc{margin-top:0;border-radius:16px}
 #ppBody .pp-fc-h > .mini:last-child{display:none}
 #ppBody .pp-fc-next{padding-top:10px;margin-top:2px;border-top:1px solid var(--line)}
+/* the three forecast figures on one line (today, at your pace, if you finish the plan) */
+#ppBody .pp-fc-big{gap:8px 18px}
+#ppBody .pp-fc-big .pp-fc-n{font-size:1.5rem}
+#ppBody .pp-fc-big .pp-fc-day{font-size:2rem}
+.pp-fc-full{color:var(--ink)}
+/* the need line and last time's forecast against the mark, in the Prep Plan's hero */
+.pp-need{margin:2px 0 0;font-size:.92rem}
+.pp-need span{color:var(--muted)}
+.pp-last{margin:0;color:var(--muted)}
+/* the readiness chip on an exam's row (Today's Plan, the course's exams) */
+.pr-chip.pp-chip,.pp-chip{--c:var(--accent)}
+.pp-chip::before{display:none}
+.pp-ex-main .pp-chip{justify-self:start;margin-top:4px}
 .pp-sec{margin:6px 0 -4px}
 /* sessions: a date column, then the day's sessions */
 #ppBody .pp-agenda{gap:12px}

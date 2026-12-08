@@ -91,6 +91,8 @@ function open(id, back){
     const cur = state.tasks[id]; if (!cur) return;
     const n = clone(cur);
     n.wrap = {at: Date.now(), methods: fd.getAll("m").map(String).filter(k => METHODS.some(x => x[0] === k)), start: String(fd.get("st") || ""), next: String(fd.get("next") || "").trim().slice(0, 200), felt: s.felt, measured: s.measured, mark};
+    // the Exam Day Forecast it had when it happened, kept with the reflection so the next exam can say "Last time: forecast 81%, you got 84%"
+    if (cur.readySnap && isNum(cur.readySnap.forecast)) n.wrap.forecast = Math.round(Number(cur.readySnap.forecast));
     saveAsk();
     dlg.close();
     applyChanges([{kind: "task", id, after: n}], "Reflection saved. You'll see it before your next exam.");

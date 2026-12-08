@@ -389,17 +389,22 @@ function offerPick(){
   // only where Studyboard knows what's on the exam (a study guide, the exam's notes, or material from its window), on a topic with
   // material to ask from; an exam with none asks for the study guide instead, and the free check waits
   for (const ex of exams) {
+    // one offer for an exam: its weakest topic decides between this and the free Quick Check (SBPREP.offerFor)
+    const of = window.SBPREP && SBPREP.offerFor ? SBPREP.offerFor(ex) : null; if (of && of.kind !== "teach") continue;
     const ev = evidence(ex);
     if (!ev.strong && !ev.medium) return {ex, guide: true};
     const ts = topicsOf(ex).filter(x => x.conf !== "strong"), off = new Set(ex.scope && Array.isArray(ex.scope.off) ? ex.scope.off : []);
     const hasMat = x => examLinks(x, ex).length > 0 || !!(ex.scope && ex.scope.guide);
-    const t = ts.find(x => x.conf === "weak" && hasMat(x)) || ts.find(hasMat);
+    const t = (of && hasMat(of.v.t) ? topicsOf(ex).find(x => x.id === of.v.t.id) : null) || ts.find(x => x.conf === "weak" && hasMat(x)) || ts.find(hasMat);
     if (t) return {ex, t};
   }
   return null;
 }
 function offerHtml(){
   let o; try { o = offerPick(); } catch (e) { return ""; } if (!o) return "";
+  // an automatic offer: paced with the app's others (99-pro-pace.js), and never on the day the exam's Quick Check card shows
+  try { if (window.__sbOffers && __sbOffers.showing && __sbOffers.showing() === o.ex.id) return ""; } catch (e) {}
+  if (window.SBPACE && !SBPACE.take("offer:teach")) return "";
   const {ex, t} = o, c = typeof courseOf === "function" ? courseOf(ex.courseId) : null, n = daysTo(ex.due);
   if (o.guide) return `<div class="tb-offer" role="region" aria-label="Free Teach It Back check">
     <div class="tb-offer-top"><span class="tb-offer-tag">Free check</span><span class="tb-offer-sub">1 for each exam</span></div>
@@ -536,9 +541,9 @@ function open(exId, topicId, name, sess){
 
 /* entry points */
 const badge = exId => locked() && left(exId) > 0 ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("teach", {id: exId}))}</span>` : locked() || tagPro() ? " " + PRO_BADGE : "";
-function btn(ex, t, label){
+function btn(ex, t, label, cls){
   if (!ex || !t || ex.status === "done" || !ex.due || ex.due < todayISO()) return "";
-  return `<button type="button" class="link-btn tb-go" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">${esc(label || "Teach It Back")}${badge(ex.id)}</button>`;
+  return `<button type="button" class="${esc(cls || "link-btn")} tb-go" data-act="tb-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}" data-name="${esc(t.name)}">${esc(label || "Teach It Back")}${badge(ex.id)}</button>`;
 }
 // A teach-back or recall session's main button (Today's Plan, Next Up, the Prep Plan): explaining it is the session
 function sessionBtn(s){
@@ -562,13 +567,13 @@ function taskHtml(s){
 }
 hook("act", (act, el, id) => {
   if (act === "tb-scope") { scopeSheet(id, null, true); return true; }
-  if (act === "tb-offer-later") { const m = laterMap(); m[id] = addDays(todayISO(), 2); try { localStorage.setItem(LATER, JSON.stringify(m)); } catch (e) {} render(); return true; }
+  if (act === "tb-offer-later") { try { if (window.SBPACE) SBPACE.no("offer:teach"); } catch (e) {} const m = laterMap(); m[id] = addDays(todayISO(), 2); try { localStorage.setItem(LATER, JSON.stringify(m)); } catch (e) {} render(); return true; }
   if (act === "tb-open") { open(id, el && el.dataset ? el.dataset.topic : "", el && el.dataset ? el.dataset.name : "", el && el.dataset ? el.dataset.sess : ""); return true; }
   return false;
 });
 hook("changed", changes => { try { if (TB && TB.res && (changes || []).some(c => c.kind === "task" && c.id === TB.exId)) draw(); } catch (e) {} });
 if (window.SBPRO) SBPRO.addFeature({id: "teachback", name: "Teach It Back", where: "In an exam's Prep Plan, on each topic: explain it in your own words and AI checks it against your own material (needs AI)", icon: '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'});
-window.SBTEACH = {open, btn, sessionBtn, taskHtml, parse, offerHtml, scopeSheet, evidence, _state: () => TB};
+window.SBTEACH = {open, btn, sessionBtn, taskHtml, parse, offerHtml, offerPick, scopeSheet, evidence, sources, examLinks, _state: () => TB};
 
 const css = document.createElement("style");
 css.textContent = `
