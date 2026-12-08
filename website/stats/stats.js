@@ -76,6 +76,33 @@
     });
     $("st-ret").innerHTML = ret.map(function (r) { return tile("After " + (r.k === 1 ? "1 Day" : r.k + " Days"), pct(r.back, r.made), r.made ? fmt(r.back) + " of " + fmt(r.made) + " new accounts" : "Not enough days yet"); }).join("");
 
+    // getting set up: of the new accounts in the period, the share set up within 24 hours, and coming back 7 and 30 days later,
+    // set up or not (cohorts that have reached that age; the 7- and 30-day split starts from the day this was added)
+    var su = (data.setup || []).filter(function (x) { return Date.parse(x.cohort) >= Date.parse(today) - days * 864e5; });
+    var sum = function (k, f) { return su.reduce(function (a, x) { return a + (f && !f(x) ? 0 : Number(x[k]) || 0); }, 0); };
+    var aged = function (k) { return function (x) { return x[k] != null && Date.parse(x.cohort) + (k === "d7_set_up" ? 7 : 30) * 864e5 < Date.parse(today); }; };
+    var back = function (k) {
+      var f = aged(k + "_set_up"), sMade = sum("set_up", f), oMade = sum("signups", f) - sMade, sBack = sum(k + "_set_up", f), oBack = sum(k + "_other", f);
+      return sMade + oMade ? pct(sBack, sMade) + " vs " + pct(oBack, oMade) : "–";
+    };
+    var backSub = function (k) { var f = aged(k + "_set_up"), m = sum("signups", f); return m ? "Set up vs not, of " + fmt(m) + " new accounts" : "Not enough days yet"; };
+    $("st-setup").innerHTML =
+      tile("Set Up in 24 Hours", pct(sum("set_up"), sum("signups")), fmt(sum("set_up")) + " of " + fmt(sum("signups")) + " new accounts") +
+      tile("Back After 7 Days", back("d7"), backSub("d7")) +
+      tile("Back After 30 Days", back("d30"), backSub("d30"));
+
+    var sv = data.survey || {};
+    $("st-pmf").innerHTML =
+      tile("Very Disappointed", pct(sv.very, sv.answers), fmt(sv.very) + " of " + fmt(sv.answers) + " answers" + (sv.answers && sv.answers < 40 ? " (too few to judge yet)" : "")) +
+      tile("Somewhat Disappointed", pct(sv.somewhat, sv.answers), fmt(sv.somewhat) + " answers") +
+      tile("Not Disappointed", pct(sv.not, sv.answers), fmt(sv.not) + " answers" + (sv.na ? " · " + fmt(sv.na) + " no longer use it" : ""));
+    var label = {very: "Very", somewhat: "Somewhat", not: "Not", na: "No longer uses it"};
+    $("st-pmf-more").innerHTML =
+      ((sv.benefits || []).length ? '<h3 class="st-h3">What They Said</h3><div class="st-table-wrap"><table class="st-table st-wrap"><thead><tr><th>Day</th><th>Answer</th><th>Main benefit</th><th>What would make it better</th></tr></thead><tbody>' +
+        sv.benefits.map(function (b) { return "<tr><td>" + esc(dayName(b.day, true)) + "</td><td>" + esc(label[b.answer] || b.answer) + "</td><td>" + esc(b.benefit || "") + "</td><td>" + esc(b.missing || "") + "</td></tr>"; }).join("") + "</tbody></table></div>" : "") +
+      ((sv.calls || []).length ? '<h3 class="st-h3">Happy to Talk (15 Minutes)</h3><div class="st-table-wrap"><table class="st-table"><thead><tr><th>Email</th><th>Answer</th><th>Day</th></tr></thead><tbody>' +
+        sv.calls.map(function (c) { return '<tr><td><a href="mailto:' + esc(c.email) + '">' + esc(c.email) + "</a></td><td>" + esc(label[c.answer] || c.answer) + "</td><td>" + esc(dayName(c.day, true)) + "</td></tr>"; }).join("") + "</tbody></table></div>" : "");
+
     $("st-charts").innerHTML =
       chart("Accounts Active", "active_accounts", rows, "Opened Studyboard or saved something") +
       chart("Devices Without an Account", "devices_no_account", rows, "Counted once a day per device, nothing kept") +

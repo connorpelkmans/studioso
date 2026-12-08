@@ -1,0 +1,151 @@
+// Browser test for Mock Exam (99-mock-exam.js): node tests/mock-exam.e2e.js
+// From an exam's Prep Plan: a timed paper written from the material linked to its topics, optionally in the style of a past exam the
+// student adds (kept as a format description for the course, never the file). No answers until it's handed in; then it's marked by
+// topic, kept on the exam, and counted in readiness. One free a term on the free plan.
+const assert = require("assert");
+const {chromium, executablePath} = require("./pw");
+const F = require("./exam-study-fixture");
+let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
+const txt = (page, q) => page.evaluate(q => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, " ").trim() : ""; }, q);
+const T = ["Kinematics", "Kinematics", "Kinematics", "Forces", "Forces", "Forces", "Forces", "Waves", "Waves", "Waves"];
+const paper = () => ({format: "Mostly four-option multiple choice with a short scenario and given values in SI units, then two short written answers. Moderate difficulty.",
+  questions: T.map((topic, i) => i === 9
+    ? {type: "short", stem: `A wave question number ${i + 1}: name the unit of frequency used for periodic motion.`, options: [], correct: [], answer: "hertz", rationale: "Frequency is measured in hertz.", optionNotes: [], topic, source: "", hint: ""}
+    : {type: "single", stem: STEMS[i], options: [`Right idea ${i + 1}`, `Common slip ${i + 1}`, `Sign error ${i + 1}`, `Unit error ${i + 1}`], correct: [0], answer: "", rationale: `Idea ${i + 1} follows from the definition.`, optionNotes: ["Yes", "No", "No", "No"], topic, source: "", hint: "peek"})});
+const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Which graph shape shows her displacement?", "A ball is thrown straight upward. What is true at the highest point of its flight?", "Two runners finish a lap at different times. Which quantity is zero for both of them?",
+  "A crate slides down a rough ramp at constant speed. What can be said about the resultant force?", "A rocket engine pushes exhaust gas backward. Why does the rocket move forward?", "An elevator accelerates upward while a passenger stands on a scale. How does the reading compare with her weight?", "A parachutist reaches terminal velocity. Which pair of forces is balanced then?",
+  "A guitar string is tightened while its length stays fixed. What happens to the pitch of the note?", "Ripples pass from deep water into shallow water in a tank. Which property stays the same?", ""];
+
+(async () => {
+  const browser = await chromium.launch({executablePath});
+  try {
+    {
+      const {ctx, page} = await F.mk(browser, 390, 844, {free: true, ai: true});
+      await F.act(page, "prep-plan", "ex1"); await page.waitForSelector(".pp-mock");
+      ok(/Mock Exam/.test(await txt(page, ".pp-mock")) && /1 free this term/.test(await txt(page, ".pp-mock")) && /Sit a Mock Exam/.test(await txt(page, ".pp-mock")), "the Prep Plan offers a Mock Exam, with what's free: " + await txt(page, ".pp-mock"));
+      await page.click('.pp-mock [data-act="mock-open"]'); await page.waitForSelector(".mock-setup");
+      let t = await txt(page, ".mock-setup");
+      ok(/Midterm/.test(t) && /across 3 topics/.test(t) && /No answers until you hand it in/.test(t) && /A Past Exam to Follow/i.test(t) && /uses your free Mock Exam for this term/.test(t), "the setup names the exam, its topics, the rules, the past exam option and the free one");
+      ok(await page.locator('[data-mk-n="20"][aria-pressed="true"]').count() === 1 && await page.inputValue("#mkMin") === "30", "20 questions in 30 minutes by default");
+      await page.click('[data-mk-n="10"]'); ok(await page.inputValue("#mkMin") === "15", "fewer questions scales the time: 10 in 15 minutes");
+      // a past midterm to follow
+      await page.setInputFiles("#mkFile", {name: "PHYS101 Midterm 2025.txt", mimeType: "text/plain", buffer: Buffer.from("PHYS 101 Midterm 2025\n1. A 2 kg trolley accelerates at 3 m/s². What is the resultant force?\nA 5 N  B 6 N  C 1.5 N  D 0.67 N\n2. State Newton's third law.")});
+      await page.waitForSelector(".mock-past");
+      ok(/PHYS101 Midterm 2025\.txt/.test(await txt(page, "#mkPast")) && /will be followed/.test(await txt(page, "#mkPast")), "a past midterm is added as the example to follow");
+      ok(await F.noHScroll(page) && await F.dlgScroll(page), "the setup fits a phone");
+      ctx.aiReply = paper();
+      await page.click("#mkGo"); await page.waitForSelector("#mkStart");
+      const sent = ctx.aiCalls[ctx.aiCalls.length - 1], body = JSON.stringify(sent.contents), sys = JSON.stringify(sent.system_instruction || sent.systemInstruction || "");
+      ok(/## Topic: Kinematics/.test(body) && /Velocity/.test(body) && /Forces \(shaky\)/.test(body) && /exactly 10 questions for 15 minutes/.test(body), "the AI gets the material under each topic, the shaky topic marked, and the length");
+      ok(/PAST EXAM FROM THIS COURSE \(an example of format only/.test(body) && /A 2 kg trolley/.test(body) && /FORMAT ONLY/.test(sys) && /Do NOT reuse/.test(sys), "the past midterm goes along as a format and wording example, not to be reused");
+      t = await txt(page, ".mock-setup");
+      ok(/Your Mock Exam Is Ready/.test(t) && /10 questions · 15 minutes/.test(t) && /clock keeps running/.test(t), "ready: 10 questions, 15 minutes, and the rules");
+      let st = await F.store(page);
+      ok(st.settings.mockStyles && st.settings.mockStyles.c1 && st.settings.mockStyles.c1.name === "PHYS101 Midterm 2025.txt" && /four-option multiple choice/.test(st.settings.mockStyles.c1.notes) && !JSON.stringify(st.settings.mockStyles).includes("trolley"), "the past exam's format is kept for the course as a description, not the file");
+      ok(await page.evaluate(() => StudyboardPlan.runsLeft("mock")) === 0, "the free Mock Exam for the term is used");
+      await page.click("#mkStart"); await page.waitForSelector("form.mock-paper");
+      ok(await page.locator(".mock-q").count() === 10 && await txt(page, "#mkClock") === "15:00" && /0 of 10 answered/.test(await txt(page, "#mkCount")), "the paper: all 10 questions, the clock at 15:00");
+      t = await txt(page, "form.mock-paper");
+      ok(!/Idea 1 follows/.test(t) && !/peek/.test(t) && !/hertz/.test(t), "no answers, reasons or hints on the paper");
+      ok(await F.noHScroll(page) && await F.dlgScroll(page), "the paper fits a phone");
+      // answer: 3 Kinematics right; Forces 2 right, 1 wrong, 1 blank; Waves 1 right, 1 wrong, the typed one right by meaning
+      for (const [i, k] of [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 1], [7, 0], [8, 2]]) await page.click(`#mkQ${i} .mock-opt:nth-child(${k + 1})`);
+      await page.fill("#mkQ9 .mock-in", "Hz");
+      ok(/9 of 10 answered/.test(await txt(page, "#mkCount")), "the count of answered questions keeps up");
+      // the installed clock also follows real time, so measure from what the clock shows now
+      const secs = t => { const m = /^(\d+):(\d\d)$/.exec(t); return m ? +m[1] * 60 + +m[2] : NaN; };
+      const c0 = secs(await txt(page, "#mkClock"));
+      await page.clock.runFor(125000);
+      const c1 = secs(await txt(page, "#mkClock"));
+      ok(c0 <= 900 && c0 >= 880 && c0 - c1 >= 125 && c0 - c1 <= 128, "the clock runs: " + await txt(page, "#mkClock"));
+      // leaving and coming back: the paper and the clock carry on
+      await page.evaluate(() => document.querySelector("#dlg").close()); await page.clock.runFor(5000);
+      await F.act(page, "mock-open", "ex1"); await page.waitForSelector("form.mock-paper");
+      const c2 = secs(await txt(page, "#mkClock"));
+      ok(c1 - c2 >= 5 && c1 - c2 <= 9 && await page.locator("#mkQ0 input:checked").count() === 1 && await page.inputValue("#mkQ9 .mock-in") === "Hz", "set aside and reopened: the answers are there and the clock kept running");
+      ctx.aiReply = {marks: [{n: 1, correct: true, note: ""}]};
+      await page.click("#mkHand"); await page.waitForTimeout(300);
+      ok(/1 question isn't answered/.test(await page.evaluate(() => document.body.innerText)), "Hand In with a blank asks first");
+      await page.click("#askYes");
+      await page.waitForSelector(".mock-done");
+      const grade = ctx.aiCalls[ctx.aiCalls.length - 1];
+      ok(/Expected answer: hertz/.test(JSON.stringify(grade.contents)) && /Student's answer: Hz/.test(JSON.stringify(grade.contents)), "a typed answer the app's own check didn't accept is marked by meaning");
+      t = await txt(page, ".mock-done");
+      ok(/70%/.test(t) && /7 of 10 correct/.test(t) && /Handed in after 2 min of 15 minutes/.test(t), "marked: 70%, 7 of 10, and the time used");
+      const tp = await page.evaluate(() => [...document.querySelectorAll(".mock-topics li")].map(li => li.innerText.replace(/\s+/g, " ").trim()));
+      ok(/^Forces\b.* 2 of 4$/.test(tp[0]) && /^Waves\b.* 2 of 3$/.test(tp[1]) && /^Kinematics\b.* 3 of 3$/.test(tp[2]), "by topic, weakest first: " + tp.join(" | "));
+      ok(/Work on next: Forces/.test(t) && /counts in Midterm's readiness and Exam Day Forecast/.test(t), "it names the topic to work on and says it counts in the forecast");
+      ok(/Your answer: Common slip 6/.test(t) && /Answer: Right idea 6/.test(t) && /Idea 6 follows from the definition/.test(t) && /Not answered\./.test(t), "the review shows each missed question with the right answer and why");
+      ok(await page.evaluate(() => { const r = [...document.querySelectorAll(".mock-rv")]; return r[0].classList.contains("no") && r[r.length - 1].classList.contains("ok"); }), "missed questions come first");
+      ok(await F.noHScroll(page) && await F.dlgScroll(page), "the results fit a phone");
+      // Explain on a missed question: Ask opens over the results on that question; closing it comes back to the results
+      ok(await page.locator(".mock-rv.no [data-mock-exp]").count() === 3 && await page.locator(".mock-rv.ok [data-mock-exp]").count() === 0, "each missed question has Explain, the right ones don't");
+      await page.click(".mock-rv.no [data-mock-exp] >> nth=0"); await page.waitForSelector("#sxDlg[open].is-ask");
+      ok(/^Why is the answer to ".+" .+\?$/.test(await page.inputValue("#sxQ")) && await page.evaluate(() => document.querySelector("#dlg").open), "Explain asks Ask why, over the results: " + await page.inputValue("#sxQ"));
+      await page.keyboard.press("Escape"); await page.waitForTimeout(250);
+      ok(await page.evaluate(() => !document.querySelector("#sxDlg").open && !!document.querySelector("#dlg[open] .mock-done")), "closing Ask goes back to the results");
+      // results lead with the score and how readiness moved, then one plan button for the weakest topic
+      const mv = await txt(page, ".mock-move");
+      ok(/^Readiness \d+%.*\d+%$/.test(mv.replace(/\s+/g, " ").trim()) || /Readiness is now \d+%/.test(mv), "readiness before and after: " + mv);
+      ok(/Not checked/.test(tp[0]) && /Shaky/.test(tp[0]), "each topic shows the level it moved from and to: " + tp[0]);
+      ok(await txt(page, "#mkPlanT") === "Plan Forces" && await page.locator("#mkPlanT.primary").count() === 1 && await page.locator(".mock-done .btn.primary").count() === 1, "Work on next is a card with one primary button: Plan Forces");
+      ok(/Retry the 3 Missed/.test(await txt(page, "#mkRetry")) && await page.locator("#mkRetry.primary").count() === 0, "Retry the Missed is secondary");
+      st = await F.store(page);
+      {
+        const e0 = st.tasks.find(x => x.id === "ex1"), pool = e0.pool || [];
+        ok(e0.checks && e0.checks.t2 && e0.checks.t2.mock && e0.checks.t2.mock.right === 2 && e0.checks.t2.mock.total === 4 && e0.checks.t1.mock.total === 3, "each topic's score is saved as a mock check");
+        ok(pool.filter(q => q.src === "mock" && q.missed).length === 3 && pool.some(q => q.topicId === "t2" && q.missed), "the missed questions join the exam's question pool, marked missed: " + pool.length);
+      }
+      const nBefore = st.tasks.filter(x => x.prepFor === "ex1").length;
+      await page.click("#mkPlanT"); await page.waitForTimeout(300);
+      const ps = await txt(page, "#mkPlanS");
+      ok(/^Planned\. Forces: .+, then .+\. It's in your Prep Plan and Today's Plan\.$/.test(ps.replace(/\s+/g, " ").trim()), "it says what it planned: " + ps);
+      ok(await page.locator("#mkPlanT").count() === 0 && await page.locator("#mkRetry.primary").count() === 1, "the button goes and Retry becomes the one primary button");
+      st = await F.store(page);
+      {
+        const added = st.tasks.filter(x => x.prepFor === "ex1").slice(nBefore), ids = added.map(x => x.prepTopic || (x.topics || []).join());
+        ok(st.tasks.filter(x => x.prepFor === "ex1").length === nBefore + 2 && added.every(x => x.type === "Study" && x.due > "2026-10-04" && x.due < "2026-10-14"), "a study session and a re-check are added before the exam: " + added.map(x => x.due + " " + x.kind).join(", "));
+        ok(added.length === 2 && added[1].due > added[0].due, "the re-check comes after the study session");
+      }
+      ok(/Planned Forces/.test(await txt(page, "#toast")) && await page.locator("#toastUndo").count() === 1, "the toast says so, with Undo: " + await txt(page, "#toast")); await page.click("#toastUndo"); await page.waitForTimeout(200);
+      ok((await F.store(page)).tasks.filter(x => x.prepFor === "ex1").length === nBefore, "one Undo takes both back");
+      st = await F.store(page);
+      const ex = st.tasks.find(x => x.id === "ex1"), decks = Array.isArray(st.decks) ? st.decks : Object.values(st.decks), qz = decks.flatMap(d => d.aiQuizzes || []).find(q => q.kind === "mock");
+      ok(ex.mock && ex.mock.pct === 70 && ex.mock.byTopic.t1 === 100 && ex.mock.byTopic.t2 === 50 && ex.mock.byTopic.t3 === 67, "the result is kept on the exam, with each topic's score: " + JSON.stringify(ex.mock.byTopic));
+      ok(qz && /Mock Exam: Midterm/.test(qz.title) && qz.questions.length === 10 && qz.results.length === 1 && qz.results[0].score === 7 && qz.questions.every(q => !q.hint), "the paper is saved as a quiz with its result");
+      // it feeds readiness and the forecast
+      await page.click("#mkPlan"); await page.waitForSelector(".pp-mock");
+      ok(/Last one: 70% \(7 of 10\)/.test(await txt(page, ".pp-mock")) && /Sit Another/.test(await txt(page, ".pp-mock")), "the Prep Plan shows the last mock");
+      const cov = await page.evaluate(() => [...document.querySelectorAll(".tm-row")].map(li => li.innerText.replace(/\s+/g, " ").trim()));
+      ok(cov.some(c => /quiz 100%/.test(c)) && cov.some(c => /quiz 50%/.test(c)) && cov.some(c => /quiz 67%/.test(c)) && /quiz 50%/.test(cov[0]), "each topic on the map is rated from its mock score, the weakest first: " + cov.map(c => c.slice(0, 70)).join(" | "));
+      // the free plan: sitting that paper again is free, a new one is Pro
+      await page.click('.pp-mock [data-act="mock-open"]'); await page.waitForSelector(".mock-setup");
+      ok(/Last mock: 70%/.test(await txt(page, ".mock-last")) && /Sitting your last paper again is free/.test(await txt(page, ".mock-setup")), "a second visit offers the last paper again, free");
+      ok(/Following the format of PHYS101 Midterm 2025\.txt/.test(await txt(page, "#mkPast")), "and the course's past exam format is remembered");
+      const nCalls = ctx.aiCalls.length; // (Explain above asked Ask, so the grading call is no longer the last)
+      await page.click("#mkGo"); await page.waitForTimeout(500);
+      ok(/Mock Exam/.test(await page.evaluate(() => document.querySelector("#dlg").innerText)) && await page.locator("form.mock-paper").count() === 0 && ctx.aiCalls.length === nCalls, "a new paper on the free plan opens Pro instead of writing one");
+      ok(!page.errs.length, "no errors: " + page.errs.join(" | "));
+      await ctx.close();
+    }
+    {
+      // Pro: the remembered format is sent as notes, and the time running out hands it in
+      const {ctx, page} = await F.mk(browser, 1200, 800, {ai: true});
+      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("coursework:v2")); s.settings.mockStyles = {c1: {name: "Old Final.pdf", notes: "Short scenario stems with four options.", at: Date.now()}}; s.tasks.find(t => t.id === "ex1").prep.styleText = "60 questions, 2 hours"; localStorage.setItem("coursework:v2", JSON.stringify(s)); });
+      await page.reload(); await page.waitForSelector("#view", {state: "attached"}); await page.waitForTimeout(1500);
+      await F.act(page, "mock-open", "ex1"); await page.waitForSelector(".mock-setup");
+      ok(await page.locator('[data-mk-n="40"][aria-pressed="true"]').count() === 1 && await page.inputValue("#mkMin") === "80" && /real exam has 60 questions/.test(await txt(page, ".mock-setup")), "the Prep Plan's format (60 questions, 2 hours) sets the length: 40 in 80 minutes");
+      await page.click('[data-mk-n="10"]'); await page.fill("#mkMin", "10");
+      ctx.aiReply = paper(); await page.click("#mkGo"); await page.waitForSelector("#mkStart");
+      ok(/FORMAT TO FOLLOW \(from a past exam in this course, \\"Old Final\.pdf\\"\)/.test(JSON.stringify(ctx.aiCalls.filter(c => /Write a mock exam/.test(JSON.stringify(c.contents))).pop().contents)), "the format remembered from an earlier past exam is followed without the file");
+      await page.click("#mkStart"); await page.waitForSelector("form.mock-paper");
+      await page.click("#mkQ0 .mock-opt:nth-child(1)");
+      await page.clock.runFor(10 * 60000 + 2000); await page.waitForSelector(".mock-done");
+      ok(/10%/.test(await txt(page, ".mock-score")) && /The time ran out of 10 minutes/.test(await txt(page, ".mock-score")), "when the time is up it hands itself in and is marked");
+      ok(/Retry the 9 Missed/.test(await txt(page, "#mkRetry")), "Retry the Missed is offered");
+      ok(!page.errs.length, "no errors: " + page.errs.join(" | "));
+      await ctx.close();
+    }
+    console.log(`\nmock-exam.e2e.js: ${n} checks passed`);
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

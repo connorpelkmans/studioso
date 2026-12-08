@@ -709,8 +709,22 @@
          another colour shows while the app resizes around the keyboard */
   (function () {
     var post = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.sbBg;
-    if (!post) return;
-    var last = "", t = 0;
+    // The clock, signal and battery at the top follow the same colour: light symbols over a dark theme, dark over a light one,
+    // whichever the phone itself is set to (Capacitor's SystemBars; the StatusBar plugin where an app has that instead).
+    // UNTESTED on a device.
+    var bars = (P.SystemBars && typeof P.SystemBars.setStyle === "function" && P.SystemBars) || (P.StatusBar && typeof P.StatusBar.setStyle === "function" && P.StatusBar) || null;
+    if (!post && !bars) return;
+    var last = "", t = 0, barStyle = "";
+    var setBars = function (c) {
+      if (!bars) return;
+      var n = parseInt(c.slice(1), 16), lin = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      var lum = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+      // "DARK" is light symbols for a dark background
+      var style = lum < 0.36 ? "DARK" : "LIGHT";
+      if (style === barStyle) return;
+      barStyle = style;
+      try { var r = bars.setStyle({ style: style }); if (r && typeof r.catch === "function") r.catch(function () {}); } catch (e) {}
+    };
     var hex = function (c) { var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(c || ""); if (!m || (m[4] != null && +m[4] < 0.5)) return ""; return "#" + [m[1], m[2], m[3]].map(function (x) { return ("0" + (+x).toString(16)).slice(-2); }).join(""); };
     var send = function () {
       t = 0;
@@ -721,10 +735,10 @@
       var art = document.getElementById("sceneArt");
       if (art) { var sky = getComputedStyle(art), g = /rgba?\([^)]*\)/.exec(sky.backgroundImage || ""); c = hex(sky.backgroundColor) || (g ? hex(g[0]) : "") || c; }
       var top = document.querySelector("header.top"); if (top) c = hex(getComputedStyle(top).backgroundColor) || c;
-      if (c && c !== last) { last = c; try { post.postMessage(c); } catch (e) {} }
+      if (c && c !== last) { last = c; setBars(c); if (post) try { post.postMessage(c); } catch (e) {} }
     };
     var soon = function () { if (!t) t = setTimeout(send, 120); };
-    var watch = function () { send(); new MutationObserver(soon).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme", "data-skin"] }); if (document.body) new MutationObserver(soon).observe(document.body, { attributes: true, childList: true }); };
+    var watch = function () { send(); try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", soon); } catch (e) {} new MutationObserver(soon).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme", "data-skin"] }); if (document.body) new MutationObserver(soon).observe(document.body, { attributes: true, childList: true }); };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch); else watch();
   })();
 })();

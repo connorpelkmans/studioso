@@ -1,4 +1,4 @@
-/* Class pages (99-class-sessions.js): the Lectures tab's class list, a class's page, and the Lecture Notes folder by class */
+/* Class pages (99-class-sessions.js): the Classes tab's class list, a class's page, and the Lecture Notes folder by class */
 .cls-tab{margin-top:14px}
 .cls-top{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}
 .cls-tab .cls-top > h2.sec.c2-bh{margin:0}
@@ -26,6 +26,31 @@
 .cls-has{flex:none;display:flex;gap:6px;align-items:center}
 .cls-b{display:inline-flex;align-items:center;gap:3px;font-size:.78rem;font-weight:700;color:var(--muted)}
 .cls-b.k-rec,.cls-b.k-sum{color:color-mix(in srgb,var(--c,var(--accent)) 75%,var(--ink))}
+/* the Classes tab: the next exam's line, capturing the class on now, the chain's chips, earlier weeks folded */
+.cls-sum{margin:8px 0 0;font-weight:600;color:var(--ink)}
+.cls-cap{margin:10px 0 0;display:grid;gap:4px}
+.cls-cap-b{display:flex;flex-wrap:wrap;gap:6px}
+.cls-cap-b .btn,.cls-acts .btn{display:inline-flex;align-items:center;gap:6px}
+.cls-cap-t{margin:0}
+.cls-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.cls-chip{display:inline-block;padding:1px 8px;border-radius:999px;font:700 .7rem/1.5 var(--display);border:1px solid var(--line);color:var(--muted);background:var(--surface)}
+.cls-chip.k-todo{border-color:color-mix(in srgb,var(--c,var(--accent)) 45%,var(--line));color:var(--ink)}
+.cls-chip.k-exam{background:color-mix(in srgb,var(--c,var(--accent)) 14%,var(--surface));border-color:transparent;color:var(--ink)}
+.cls-chip.k-busy{border-style:dashed}
+.cls-sh{margin:18px 2px 0;font:800 .9rem/1.2 var(--display);color:var(--ink)}
+.cls-fold{margin-top:10px}
+.cls-fold > summary,.cls-later > summary{cursor:pointer;list-style:none;border-radius:10px}
+.cls-fold > summary::-webkit-details-marker,.cls-later > summary::-webkit-details-marker{display:none}
+.cls-fold > summary .cls-wk{margin-bottom:0;padding:6px 2px}
+.cls-fold > summary .cls-wk::before,.cls-later > summary::before{content:"";flex:none;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:2px;transition:transform .15s}
+.cls-fold[open] > summary .cls-wk::before,.cls-later[open] > summary::before{transform:rotate(45deg)}
+.cls-fold[open] > summary .cls-wk{margin-bottom:8px}
+.cls-fold > summary:focus-visible,.cls-later > summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cls-got{margin-left:auto;color:color-mix(in srgb,var(--c,var(--accent)) 75%,var(--ink))}
+.cls-later{margin-top:16px}
+.cls-later > summary{display:flex;align-items:center;gap:8px;padding:6px 2px;font:800 .9rem/1.2 var(--display)}
+.cls-later > summary .n{font-size:.78rem;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.cls-fold > summary .cls-wk::before,.cls-later > summary::before{transition:none}}
 
 /* a class's page */
 .cls-kick{margin:0 0 2px;font:800 .8rem/1.3 var(--display);letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 75%,var(--ink))}
@@ -89,8 +114,8 @@
 .lf-loose{margin-top:22px}
 .lf-hint{margin:0 0 6px}
 /* Back to top on the Lectures tab (99-class-sessions.js): placed just above the add button by the script; this corner otherwise */
-.cls-totop{position:fixed;z-index:6;right:max(18px,calc(50% - 362px));bottom:calc(150px + env(safe-area-inset-bottom,0px));width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 14px rgba(14,22,40,.18);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(8px) scale(.9);transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s linear .18s}
-.cls-totop.on{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s}
+.cls-totop{position:fixed;z-index:6;right:max(18px,calc(50% - 362px));bottom:calc(150px + env(safe-area-inset-bottom,0px));width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 14px rgba(14,22,40,.18);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(8px) scale(.9);transition:opacity var(--mo-3) ease-out,transform var(--mo-3) ease-out,visibility 0s linear .18s}
+.cls-totop.on{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity var(--mo-3) ease-out,transform var(--mo-3) ease-out,visibility 0s}
 .cls-totop:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .cls-totop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .cls-totop:active{transform:scale(.94)}

@@ -3,7 +3,7 @@
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
 .check.sb-pop{background:var(--c,var(--leaf));border-color:var(--c,var(--leaf));animation:sbPop .18s ease-out}
 .check.sb-pop svg{opacity:1}
-.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink) 45%,transparent);opacity:.55;transition:opacity .12s ease-out .14s}
+.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink) 45%,transparent);opacity:.55;transition:opacity var(--mo-1) ease-out .14s}
 .acc-s{display:none}
 @media (prefers-reduced-motion:reduce){.check.sb-pop{animation:none}.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){transition:none}}
 /* The toast looks the same at every size (a tick for something done, a boxed Undo); only where it sits changes.
@@ -27,7 +27,7 @@
   #toast.toast-done #toastMsg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   body:has(#toast.show) .fab{transform:translateY(calc(-8px - var(--toast-h,52px)))}
   body:has(.acc-chip:not([hidden])) .fab{opacity:0;pointer-events:none}
-  .fab{transition:transform .2s ease,opacity .15s ease}
+  .fab{transition:transform var(--mo-3) ease,opacity var(--mo-2) ease}
   .acc-chip{left:12px;right:12px;width:auto;transform:none;bottom:var(--sb-snack-b);gap:8px;padding:10px 4px 10px 14px;border-radius:18px;box-shadow:0 14px 34px -12px rgba(8,20,50,.38)}
   body:has(#toast.show) .acc-chip{bottom:calc(var(--sb-snack-b) + var(--toast-h,52px) + 8px)}
   .acc-chip .acc-q{flex:1 1 0;min-width:0;display:flex;white-space:nowrap;font:700 .92rem/1.3 var(--display)}
@@ -273,6 +273,10 @@
   #view .nu-acts,#dlg .cls-acts,#view .gn-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   :is(#view .nu-acts,#dlg .cls-acts,#view .gn-acts) > .btn{width:100%;min-width:0;margin:0;justify-content:center;white-space:nowrap}
   :is(#view .nu-acts,#dlg .cls-acts) > .btn:first-child:nth-last-child(odd){grid-column:1/-1}
+  /* Do This Next: two to a row (four buttons make two rows, not three). The focus button says "25m Focus" here so it fits half
+     the row; with an odd number of buttons it takes the first row on its own (the rule above) */
+  #view .nu-acts .nu-long{display:none}
+  #view .nu-acts > .btn{padding-inline:10px!important}
   #view .gn-acts > :nth-child(3){grid-column:1/-1;justify-self:center;min-height:44px}
   #view .gr-headrow{flex-wrap:wrap;row-gap:10px}
   #view .gr-headrow > h3{flex:1 0 100%}
@@ -294,6 +298,11 @@
   #dlg .sheet-foot.tf-foot > .btn.primary,#dlg .sheet-foot.tf-foot > [data-submit]{order:4}
   #dlg .sheet-foot.tf-foot > .btn:not(.danger):not(.focus-btn):not(.primary):not([data-submit]):not([data-act="close"]){order:0;flex-basis:100%}
 }
+/* a very narrow phone: a little smaller, so "Enough for Today" still fits half the row */
+@media (max-width:359px){
+  #view .nu-acts > .btn{padding-inline:5px!important;font-size:.76rem!important}
+  #view .nu-acts svg{margin-right:2px}
+}
 
 /* Desktop: a task's sheet footer like every other sheet: tools on the left, Mark Done and Edit on the right, one row */
 @media (min-width:481px){
@@ -313,7 +322,7 @@
    when it opens. Sections laid out with the arrow at the far right keep it there. Select boxes get the same chevron. */
 :root details > summary{list-style:none}
 :root details > summary::-webkit-details-marker{display:none}
-:root details > summary:not(:has(> svg:last-child))::after{content:"";display:inline-block;flex:none;box-sizing:border-box;width:7px;height:7px;margin-left:.5em;border:solid var(--muted);border-width:0 2px 2px 0;border-radius:0 0 1px 0;background:none;color:inherit;opacity:1;vertical-align:.12em;align-self:center;transform:translateY(.8px) rotate(45deg);transition:transform .15s ease}
+:root details > summary:not(:has(> svg:last-child))::after{content:"";display:inline-block;flex:none;box-sizing:border-box;width:7px;height:7px;margin-left:.5em;border:solid var(--muted);border-width:0 2px 2px 0;border-radius:0 0 1px 0;background:none;color:inherit;opacity:1;vertical-align:.12em;align-self:center;transform:translateY(.8px) rotate(45deg);transition:transform var(--mo-2) ease}
 :root details[open] > summary:not(:has(> svg:last-child))::after{transform:translateY(3.2px) rotate(-135deg)}
 :root :is(.ann-rest,.plan-extra,.pe-item,.bs-hs,.cpt3-how,.ph-grp,.ph-cpg) > summary::after{margin-left:auto}
 :root :is(details.adv,details.pp-group) > summary::before{content:none}
@@ -373,7 +382,9 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .plan-row > .plan-side > :is(.alloc,.score){grid-column:1;grid-row:1 / span 2}
   #view .plan-row > .plan-side > .focus-go:not(.lt-go){grid-column:2;grid-row:1}
   #view .plan-row > .plan-side > .lt-go{grid-column:2;grid-row:2}
-  #view .plan-row > .plan-side > :not(.alloc):not(.score):not(.focus-go){grid-row:1 / span 2}
+  /* anything else on the row (Mock Exam, Teach It Back, materials) goes on its own line underneath, so the side stays narrow and a
+     long session name isn't squeezed into a few letters a line */
+  #view .plan-row > .plan-side > :not(.alloc):not(.score):not(.focus-go){grid-column:1 / -1;grid-row:3;justify-self:end}
 }
 
 /* Heads Up on phones: the icon sits to the left of its text, centred against it, and the buttons are centred under both */
@@ -408,7 +419,7 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
 /* iPad (and other larger screens) with the keyboard up: a sheet such as Sign In centres itself in the part of the screen the
    keyboard leaves visible, and scrolls inside if it's taller than that, so the box being typed in is never behind the keyboard */
 @media (min-width:640px){
-  html.kb-open dialog#dlg[open]{position:fixed;inset:calc(8px + env(safe-area-inset-top,0px)) 0 calc(var(--kb-h,0px) + 8px) 0;margin:auto;max-height:calc(var(--vv-h,100dvh) - env(safe-area-inset-top,0px) - 16px);transition:inset .3s cubic-bezier(.32,.72,0,1)}
+  html.kb-open dialog#dlg[open]{position:fixed;inset:calc(8px + env(safe-area-inset-top,0px)) 0 calc(var(--kb-h,0px) + 8px) 0;margin:auto;max-height:calc(var(--vv-h,100dvh) - env(safe-area-inset-top,0px) - 16px);transition:inset var(--mo-4) cubic-bezier(.32,.72,0,1)}
 }
 
 /* Sideways iPad (no top bar): a short fade in the theme's colour behind the clock and battery, so the page fades out before
@@ -535,14 +546,24 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .g2-head .g2-band > .row-actions > *{flex:none;white-space:nowrap}
 }
 
-/* the label in a header's colour band: the course on one line and what this is (Flashcards, Quiz) under it, set on purpose, instead
-   of "BIOL 1200 ·" / "FLASHCARDS" broken wherever the buttons left room; one-line labels ("Group Project") don't wrap; and the label
+/* the label in a header's colour band. Wider than a phone it reads as it always has: "BIOL 1200 · FLASHCARDS" on one line, at the
+   top of the band. On phones: the course on one line and what this is (Flashcards, Quiz) under it, set on purpose, instead of
+   "BIOL 1200 ·" / "FLASHCARDS" broken wherever the buttons left room; one-line labels ("Group Project") don't wrap; and the label
    sits level with the band's buttons */
-.g2-kick2{display:inline-flex;flex-direction:column;gap:3px;min-width:0}
-.g2-kick2 > .g2-k1,.g2-kick2 > .g2-k2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.g2-kick2 > .g2-k2{font-weight:600;font-size:.9em;letter-spacing:.03em;text-transform:none;opacity:.88}
-#view :is(.g2-head,.c2-head) .g2-band:has(> .row-actions){align-items:center}
-#view .g2-head .g2-band > .g2-kick:not(.g2-kick2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+@media (min-width:720px){
+  .g2-kick2 > .g2-k1::after{content:" · "}
+}
+@media (max-width:719px){
+  .g2-kick2{display:inline-flex;flex-direction:column;gap:3px;min-width:0}
+  .g2-kick2 > .g2-k1,.g2-kick2 > .g2-k2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .g2-kick2 > .g2-k2{font-weight:600;font-size:.9em;letter-spacing:.03em;text-transform:none;opacity:.88}
+  #view :is(.g2-head,.c2-head) .g2-band:has(> .row-actions){align-items:center}
+  /* a two-line label (course code, then Flashcards / Quiz) starts at the top instead: the top of the course code's letters level
+     with the top of the buttons (its line box starts a little above its letters) */
+  #view :is(.g2-head,.c2-head) .g2-band:has(> .g2-kick2):has(> .row-actions){align-items:flex-start}
+  #view :is(.g2-head,.c2-head) .g2-band > .g2-kick2{margin-top:-3px}
+  #view .g2-head .g2-band > .g2-kick:not(.g2-kick2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+}
 
 /* a study or quiz session's header (sessHead, 01-helpers.js): its kind over its name on the whole width, then progress and buttons */
 #view .view-head.sess-head{display:block}

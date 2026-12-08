@@ -168,4 +168,23 @@ const done = (o) => Object.assign({id: "t" + Math.random(), type: "Assignment", 
   const S = A.samples([1, 1.1, 1.3, 1.4, 1.6].map(r => done({type: "Lab", focusMin: 120 * r})), NOW), s2 = A.spread(S, "Lab");
   ok(s2.n === 5 && s2.lo < 1 && s2.hi > 1 && s2.lo >= 0.6 && s2.hi <= 2, "from your labs: " + JSON.stringify(s2));
 }
+// one study-time record (SBTIME.study): each minute once, by course and by day
+{
+  const at = (d, h) => new Date(d + "T" + String(h).padStart(2, "0") + ":00").getTime();
+  const tasks = [
+    {id: "a", courseId: "c1", workLog: [{d: "2026-10-05", m: 30, k: "focus", at: at("2026-10-05", 9)}, {d: "2026-10-04", m: 40, k: "log"}]},
+    {id: "b", courseId: "c2", history: [{at: at("2026-10-06", 14), text: "Focus session: 25m"}]},
+    {id: "c", courseId: "", workLog: [{d: "2026-10-07", m: 10, k: "log"}]}];
+  const focusLog = [{d: "2026-10-06", h: 15, m: 20, c: "c3", t: ""}, {d: "2026-10-05", h: 9, m: 30, c: "c1", t: "a"}];
+  const r = A.study({tasks, focusLog, focusDays: {"2026-10-05": 45, "2026-10-06": 30, "2026-10-08": 5}, from: "2026-10-05", to: "2026-10-11"});
+  ok(r.byCourse.c1 === 30 && r.byCourse.c2 === 25 && r.byCourse.c3 === 20, "task work and course-only focus sessions, by course: " + JSON.stringify(r.byCourse));
+  ok(r.byCourse[""] === 10 + 15 + 5, "time no task or course explains (and tasks with no course) is not tied to a course: " + r.byCourse[""]);
+  ok(r.byDay["2026-10-05"] === 45 && r.byDay["2026-10-06"] === 45 && !r.byDay["2026-10-04"], "a focus session on a task is counted once; the day before the week is left out: " + JSON.stringify(r.byDay));
+  ok(r.total === 30 + 25 + 20 + 30, "total: " + r.total);
+  ok(Object.values(r.byDay).reduce((a, b) => a + b, 0) === r.total && Object.values(r.cells).reduce((a, b) => a + b, 0) === r.total, "days, courses and cells add up to one total");
+  const p = A.planned([{type: "Study", courseId: "c1", due: "2026-10-06", hours: 1.5}, {type: "Study", courseId: "c1", due: "2026-10-13", hours: 1}, {type: "Assignment", courseId: "c1", due: "2026-10-06", hours: 3}], "2026-10-05", "2026-10-11");
+  ok(p.c1 === 90 && Object.keys(p).length === 1, "planned: Study sessions dated in the week");
+  const w = A.weekOf("2026-10-11");
+  ok(w.from === "2026-10-05" && w.to === "2026-10-11" && A.weekOf("2026-10-05").from === "2026-10-05", "a week is Monday to Sunday: " + JSON.stringify(w));
+}
 console.log(`accuracy: ${n} checks passed`);

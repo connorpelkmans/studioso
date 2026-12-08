@@ -7,7 +7,7 @@
    2. Focus Garden: a finished focus session plants its sprout (at the stage it reached, or as a dry sprout) on the week's shelf,
       in its course's colour. Kept in state.settings.garden next to the other focus stats (SBSTATS: state.settings.focusDays):
       {"YYYY-MM-DD": ["5bio", "3", "wpsy"]}, the stage (1 to 5, or w for wilted) then the course id, for the last 9 weeks.
-      Shown in the Focus sheet and in Insights > This Week, only once there is something on it.
+      Shown in the Focus sheet, only once there is something on it.
    3. Block Distracting Apps (phone apps, opt in, Timer Settings): calls window.StudyboardNative.focusGuard, which native-bridge.js
       defines only when the phone app has the plugin. Android turns on Do Not Disturb; iPhone shields the apps chosen with
       Choose Apps (Screen Time). start({until, apps, dnd}) when a focus session runs, stop() when it pauses, stops or ends.

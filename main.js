@@ -278,6 +278,7 @@ function createWindow(hidden) {
   win.loadURL("app://studioso/index.html");
   win.webContents.setWindowOpenHandler(({ url }) => { openExternalSafe(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => { if (!isAppUrl(url, MAIN_ORIGIN)) { e.preventDefault(); openExternalSafe(url); } });
+  win.webContents.on("context-menu", (e, p) => textMenu(win, p));
   const saveSoon = () => saveWindowState(true);
   win.on("resize", saveSoon); win.on("move", saveSoon);
   const fsSay = () => { try { if (!win.isDestroyed()) win.webContents.send("app:fullscreen", win.isFullScreen()); } catch (err) {} };
@@ -340,7 +341,7 @@ ipcMain.on("desk:listen", (e, channel) => {
   for (const m of now) e.sender.send(m.channel, ...m.args);
 });
 // Actions the page knows how to do (see the widgets module)
-const ACTIONS = ["quickadd", "today", "focus", "search", "flashcards", "toggle", "focus-task", "settings", "new-task", "view", "shortcuts"];
+const ACTIONS = ["quickadd", "today", "focus", "search", "flashcards", "toggle", "focus-task", "settings", "new-task", "view", "shortcuts", "update-ready"];
 // The pages, in the order of the side menu (Ctrl or Cmd + 1 to 7)
 const MENU_VIEWS = [["board", "Board"], ["plan", "Calendar"], ["flashcards", "Review"], ["notes", "Notes"], ["courses", "Courses"], ["companion", "Companion"], ["groups", "Groups"]];
 function sendAction(action, arg, stayHidden) {
@@ -572,6 +573,29 @@ ipcMain.on("widget:open", (e, what, id) => {
 ipcMain.on("widget:pin", (e, on) => { if (fromWidget(e)) setWidgetPinned(on === true); });
 ipcMain.on("widget:hide", e => { if (fromWidget(e)) setWidgetShown(false); });
 
+// Right-click: spelling corrections and Cut, Copy, Paste in anything you can type in; Copy on selected text; Copy Link on a link.
+// (Where the page shows a menu of its own, on a task, it stops this one from being asked for.)
+function textMenu(w, p) {
+  if (!w || w.isDestroyed() || !p) return;
+  const wc = w.webContents, f = p.editFlags || {}, t = [], sep = () => { if (t.length && t[t.length - 1].type !== "separator") t.push({ type: "separator" }); };
+  const word = typeof p.misspelledWord === "string" ? p.misspelledWord : "";
+  if (p.isEditable) {
+    if (word) {
+      const fixes = (Array.isArray(p.dictionarySuggestions) ? p.dictionarySuggestions : []).filter(x => typeof x === "string" && x).slice(0, 6);
+      for (const fix of fixes) t.push({ label: fix, click: () => { try { wc.replaceMisspelling(fix); } catch (err) {} } });
+      if (!fixes.length) t.push({ label: "No Spelling Suggestions", enabled: false });
+      t.push({ type: "separator" }, { label: "Add to Dictionary", click: () => { try { wc.session.addWordToSpellCheckerDictionary(word); } catch (err) {} } });
+      sep();
+    }
+    t.push({ role: "undo", enabled: f.canUndo !== false }, { role: "redo", enabled: f.canRedo !== false }, { type: "separator" },
+      { role: "cut", enabled: !!f.canCut }, { role: "copy", enabled: !!f.canCopy }, { role: "paste", enabled: !!f.canPaste }, { type: "separator" }, { role: "selectAll", enabled: f.canSelectAll !== false });
+  } else if (typeof p.selectionText === "string" && p.selectionText.trim()) t.push({ role: "copy" });
+  const link = !p.isEditable && typeof p.linkURL === "string" && /^https?:\/\//i.test(p.linkURL) ? p.linkURL.slice(0, 4000) : "";
+  if (link) { sep(); t.push({ label: "Copy Link", click: () => { try { clipboard.writeText(link); } catch (err) {} } }, { label: "Open Link in Browser", click: () => openExternalSafe(link) }); }
+  if (!t.length) return;
+  try { Menu.buildFromTemplate(t).popup({ window: w }); } catch (err) {}
+}
+
 // Desktop settings for the page (Settings, Widgets and Desktop)
 const canLogin = () => (process.platform === "win32" && !IS_MSSTORE) || (process.platform === "darwin" && !IS_MAS);
 function loginOn() { try { return canLogin() && !!app.getLoginItemSettings(process.platform === "win32" ? { args: LOGIN_ARGS } : undefined).openAtLogin; } catch (e) { return false; } }
@@ -605,9 +629,10 @@ ipcMain.handle("desk:startup-settings", e => { if (!fromMain(e) || !IS_MSSTORE) 
 ipcMain.handle("desk:settings:get", e => fromMain(e) ? deskSettings() : null);
 ipcMain.handle("desk:settings:set", (e, key, value) => {
   if (!fromMain(e)) return null;
-  if (!["background", "openAtLogin", "widget", "widgetPinned", "pauseReminders", "shot", "shotKey", "shotPaused"].includes(key)) return deskSettings();
+  if (!["background", "openAtLogin", "widget", "widgetPinned", "pauseReminders", "shot", "shotKey", "shotPaused", "installUpdate"].includes(key)) return deskSettings();
   const on = value === true;
-  if (key === "background") { cfg.background = on; writeCfg(cfg); }
+  if (key === "installUpdate") { if (on) installUpdate(); }
+  else if (key === "background") { cfg.background = on; writeCfg(cfg); }
   else if (key === "openAtLogin" && canLogin() && !IS_MAS) { try { app.setLoginItemSettings({ openAtLogin: on, args: LOGIN_ARGS }); } catch (err) {} }
   else if (key === "widget") setWidgetShown(on);
   else if (key === "widgetPinned") setWidgetPinned(on);
@@ -812,8 +837,8 @@ ipcMain.handle("shot:calc", e => { if (!fromMain(e) || shotBusy || (shotWin && !
 /* The stronger on-device AI (Gemma 4 E4B, src/js/01-ai-device.js): downloaded by the app itself, not the page, once the student
    agrees. It carries on with the window closed (the app stays in the tray), resumes after sleep or a lost connection from where it
    stopped, is checked against its SHA-256 when done, and lives in the app's own folder, where nothing clears it. The page reads it
-   from app://studioso/__ai-model/e4b.litertlm (served below). Only Google's E4B files on Hugging Face can be asked for; they come from Studyboard's own copy of
-   that file when it has it (checked against the same SHA-256). */
+   from app://studioso/__ai-model/e4b.litertlm (served below). Only E4B files from litert-community's repository on Hugging Face (its LiteRT-LM
+   build of Google's Gemma) can be asked for; they come from Studyboard's own copy of that file when it has it (checked against the same SHA-256). */
 const os = require("os"), crypto = require("crypto");
 const AIM_URL = /^https:\/\/huggingface\.co\/litert-community\/gemma-4-E4B-it-litert-lm\/resolve\/main\/[\w.-]+\.litertlm$/;
 const aimDir = () => path.join(app.getPath("userData"), "ai-models");
@@ -997,11 +1022,73 @@ function updateAsset(j) {
   const u = a && safeExternal(a.browser_download_url);
   return u && u.startsWith("https://github.com/connorpelkmans/installers/releases/download/") ? u : DOWNLOAD_PAGE;
 }
-// Shown in Settings, Widgets and Desktop until this version is installed
-const updateInfo = () => { const u = cfg.update; return u && typeof u.version === "string" && verNewer(u.version, app.getVersion()) ? { version: u.version, url: safeExternal(u.url) || DOWNLOAD_PAGE, current: app.getVersion() } : null; };
+// Shown in Settings, Widgets and Desktop until this version is installed ("ready" once it has been fetched and only a restart is left)
+const updateInfo = () => { const u = cfg.update; return u && typeof u.version === "string" && verNewer(u.version, app.getVersion()) ? { version: u.version, url: safeExternal(u.url) || DOWNLOAD_PAGE, current: app.getVersion(), ready: !!updReady && !verNewer(u.version, updReady) } : null; };
+// The app updates itself: the new version is fetched in the background (electron-updater checks it against the release's
+// checksum and this app's code signature) and "Restart to Update" swaps it in; it also goes in by itself the next time the app
+// is quit. Where that can't work (a release without update files, an unsigned build, the module missing) the older way stays:
+// a notification that opens the download.
+let updater = null, updaterOff = false, updReady = "", updating = false;
+function autoUpdater() {
+  if (updater || updaterOff) return updater;
+  if (IS_DEV || IS_MAS || IS_MSSTORE || (process.platform !== "win32" && process.platform !== "darwin")) { updaterOff = true; return null; }
+  try {
+    const u = require("electron-updater").autoUpdater;
+    u.autoDownload = true; u.autoInstallOnAppQuit = true; u.allowPrerelease = false; u.allowDowngrade = false; u.logger = null;
+    u.on("update-downloaded", info => {
+      const v = String((info && info.version) || "").replace(/^v/i, "");
+      if (!/^\d+\.\d+\.\d+$/.test(v) || !verNewer(v, app.getVersion())) return;
+      updReady = v;
+      if (!cfg.update || verNewer(v, cfg.update.version)) { cfg.update = { version: v, url: DOWNLOAD_PAGE }; writeCfg(cfg); }
+      // the open app says so itself (a notice with Restart to Update); otherwise a notification does
+      if (win && !win.isDestroyed() && win.isVisible()) { sendAction("update-ready", v, true); return; }
+      if (cfg.updateReadyNotedFor === v || !Notification.isSupported()) return;
+      const n = new Notification({ title: "Studyboard " + v + " Is Ready", body: "Click to restart Studyboard and finish updating. Your things stay where they are.", icon: process.platform === "darwin" ? undefined : ICON });
+      const drop = () => { const i = liveNotes.indexOf(n); if (i >= 0) liveNotes.splice(i, 1); };
+      n.on("click", () => { drop(); installUpdate(); });
+      n.on("show", () => { if (cfg.updateReadyNotedFor !== v) { cfg.updateReadyNotedFor = v; writeCfg(cfg); } });
+      n.on("close", drop); n.on("failed", drop);
+      liveNotes.push(n); n.show();
+    });
+    // fetching it failed: offer the download instead
+    u.on("error", () => { if (!updReady && cfg.update) updateNote(cfg.update.version, cfg.update.url); });
+    updater = u;
+  } catch (e) { updaterOff = true; }
+  return updater;
+}
+// True when the updater has taken this version on (it is being fetched, or already is)
+async function autoUpdate() {
+  const u = autoUpdater(); if (!u) return false;
+  try { const r = await u.checkForUpdates(); return !!(r && r.updateInfo && verNewer(String(r.updateInfo.version || ""), app.getVersion())); } catch (e) { return false; }
+}
+function installUpdate() {
+  if (!updater || !updReady || updating) return false;
+  updating = true; quitting = true;
+  // the page saves first, as on any quit (see finishClose)
+  if (win && !win.isDestroyed() && !flushed) win.close();
+  else { try { updater.quitAndInstall(true, true); } catch (err) { updating = false; app.quit(); } }
+  return true;
+}
+let updNoting = "";
+function updateNote(latest, url) {
+  if (!latest || updNoting === latest) return;
+  updNoting = latest;
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title: "A New Studyboard Is Ready", body: `Version ${latest} is out (you have ${app.getVersion()}). Click to download it; your things stay where they are.`, icon: process.platform === "darwin" ? undefined : ICON });
+  const drop = () => { const i = liveNotes.indexOf(n); if (i >= 0) liveNotes.splice(i, 1); };
+  n.on("click", () => { drop(); openExternalSafe(url); });
+  // seen only once it has actually shown, so a notification that failed comes back with the next check
+  n.on("show", () => { if (cfg.updateNotedFor !== latest) { cfg.updateNotedFor = latest; writeCfg(cfg); } });
+  n.on("close", drop); n.on("failed", drop);
+  liveNotes.push(n); n.show();
+}
 async function updateCheck() {
   if (IS_DEV || IS_MAS || IS_MSSTORE) return;
-  if (Date.now() - (cfg.updateCheckedAt || 0) < 20 * 3600e3) return;
+  if (Date.now() - (cfg.updateCheckedAt || 0) < 20 * 3600e3) {
+    // an update found earlier and not put in yet (the app was closed another way): have it ready again
+    if (!updReady && updateInfo()) autoUpdate();
+    return;
+  }
   try {
     const r = await net.fetch(UPDATE_API, { headers: { Accept: "application/vnd.github+json", "User-Agent": "Studyboard/" + app.getVersion() } });
     if (!r.ok) return;
@@ -1009,15 +1096,9 @@ async function updateCheck() {
     cfg.updateCheckedAt = Date.now();
     if (latest && verNewer(latest, app.getVersion())) cfg.update = { version: latest, url: updateAsset(j) }; else delete cfg.update;
     writeCfg(cfg);
-    if (!cfg.update || cfg.updateNotedFor === latest || !Notification.isSupported()) return;
-    const url = cfg.update.url;
-    const n = new Notification({ title: "A New Studyboard Is Ready", body: `Version ${latest} is out (you have ${app.getVersion()}). Click to download it; your things stay where they are.`, icon: process.platform === "darwin" ? undefined : ICON });
-    const drop = () => { const i = liveNotes.indexOf(n); if (i >= 0) liveNotes.splice(i, 1); };
-    n.on("click", () => { drop(); openExternalSafe(url); });
-    // seen only once it has actually shown, so a notification that failed comes back with the next check
-    n.on("show", () => { if (cfg.updateNotedFor !== latest) { cfg.updateNotedFor = latest; writeCfg(cfg); } });
-    n.on("close", drop); n.on("failed", drop);
-    liveNotes.push(n); n.show();
+    if (!cfg.update) return;
+    if (await autoUpdate()) return;
+    updateNote(latest, cfg.update.url);
   } catch (e) {}
 }
 // One file per call
@@ -1075,7 +1156,12 @@ ipcMain.handle("fs:remove", async (e, rel) => {
 });
 ipcMain.handle("fs:open", async (e, rel) => fromMain(e) ? openSafely(resolveRel(rel)) : "denied");
 // After the final save
-function finishClose() { if (flushed) return; flushed = true; if (win && !win.isDestroyed()) win.close(); if (quitting) setTimeout(() => app.quit(), 50); }
+function finishClose() {
+  if (flushed) return; flushed = true; if (win && !win.isDestroyed()) win.close();
+  // "Restart to Update": the saved app hands over to the updater, which swaps the new version in and opens it again
+  if (updating) { setTimeout(() => { try { updater.quitAndInstall(true, true); } catch (err) { app.quit(); } }, 50); return; }
+  if (quitting) setTimeout(() => app.quit(), 50);
+}
 ipcMain.on("app:flushed", e => { if (fromMain(e)) finishClose(); });
 app.on("before-quit", () => { quitting = true; });
 // The window buttons' strip takes the colour of what is under it

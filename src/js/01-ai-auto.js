@@ -46,11 +46,25 @@ function planCoreSig(){
   let extra = ""; try { const n = typeof window.SBLMS_NEWS === "function" ? window.SBLMS_NEWS(7) : []; extra = n.length + ":" + (n[0] ? n[0].date : "") + ":" + eventsArr().length + ":" + coursesArr().map(c => (c.meetings || []).length).join(","); } catch(e) {}
   return extra + "#g" + grp + "#" + todayISO() + "#" + open.map(t => [t.id, t.status, t.due, t.time, t.hours, t.weight, t.priority, t.difficulty, (t.checklist || []).length, MILESTONE(t.type) ? remoteOf(t).v || "?" : ""].join(",")).join(";") + "#" + dailyHours();
 }
-function planSig(){
-  const open = tasksArr().filter(t => t.status !== "done" && t.due).sort((a, b) => a.due < b.due ? -1 : 1).slice(0, 40);
-  let grp = ""; try { grp = window.SBGROUPTASKS ? window.SBGROUPTASKS.mine().map(x => [x.id, x.status, x.due, x.priority].join(",")).join(";") : ""; } catch(e) {}
-  let extra = ""; try { const n = typeof window.SBLMS_NEWS === "function" ? window.SBLMS_NEWS(7) : []; extra = n.length + ":" + (n[0] ? n[0].date : "") + ":" + eventsArr().length + ":" + coursesArr().map(c => (c.meetings || []).length).join(","); } catch(e) {}
-  return extra + "#g" + grp + "#" + todayISO() + dayPartOf(new Date().getHours()) + "#" + open.map(t => [t.id, t.status, t.due, t.time, t.hours, t.pct, t.weight, t.priority, t.difficulty, Number(t.focusMin) || 0, (t.checklist || []).filter(i => i.done).length, (t.checklist || []).length, MILESTONE(t.type) ? remoteOf(t).v || "?" : ""].join(",")).join(";") + "#" + dailyHours() + "#" + todayHours();
+// (read on every draw of Do This Next, so worked out again only after a change or a few seconds)
+let PLAN_CORE = {k: "", at: 0, sig: ""};
+function planCoreNow(){
+  const k = (state.updated || 0) + "|" + todayISO();
+  if (PLAN_CORE.k !== k || Date.now() - PLAN_CORE.at > 5000) PLAN_CORE = {k, at: Date.now(), sig: planCoreSig()};
+  return PLAN_CORE.sig;
+}
+/* Do This Next with the AI: only when the student taps Ask AI on the card (never in the background or on a timer). Today's Plan
+   uses the app's own ranking until then. The answer (its pick, plus the estimates, Heads Up and readiness that come with it) is
+   kept until the task list changes (planCoreSig), so a redraw, a reload or the clock moving never asks again. */
+let nuAiBusy = false;
+const nuAiFresh = () => !!(AUTO.next && AUTO.next.asked && AUTO.next.core === planCoreNow());
+const nuAiOffer = () => !nuAiFresh() && autoFeatOn("plan") && aiReady() && tasksArr().some(t => t.status !== "done" && t.due);
+async function nuAskAi(){
+  if (nuAiBusy || nuAiFresh()) return;
+  nuAiBusy = true; scheduleRender();
+  try { await autoPlan(); AUTO.planAt = Date.now(); autoSave(); }
+  catch(e) { if (e && e.code !== "cancel") toast((e && e.message) || "The AI couldn't pick just now. Today's Plan's own pick stays."); }
+  finally { nuAiBusy = false; scheduleRender(); }
 }
 const NEXT_SCHEMA = {type: "OBJECT", properties: {
   next: {type: "ARRAY", items: {type: "OBJECT", properties: {ref: {type: "STRING"}, why: {type: "STRING", description: "One sentence, why this and why now"}, step: {type: "STRING", description: "The concrete first thing to do, under 80 characters"}, minutes: {type: "INTEGER"}}, required: ["ref", "why"]}, description: "Up to 5 tasks in the order to work on them right now. Never a task marked FIXED EVENT"},
@@ -60,8 +74,9 @@ const NEXT_SCHEMA = {type: "OBJECT", properties: {
   headsUp: {type: "ARRAY", items: {type: "OBJECT", properties: {ref: {type: "STRING", description: "The task it's about (t1...), or empty"}, text: {type: "STRING", description: "Under 140 characters, specific and actionable"}}, required: ["text"]}, description: "Up to 3 things the student could easily miss, only if real: an earlier step or sooner deadline hidden in instructions, an announcement that changes a task, a crunch or a full day coming, a course near its pass mark. Empty if nothing stands out."},
   difficulty: {type: "ARRAY", items: {type: "OBJECT", properties: {ref: {type: "STRING"}, level: {type: "STRING", enum: ["easy", "med", "hard"]}}, required: ["ref", "level"]}, description: "For tasks marked 'difficulty not set', how demanding the task looks from its title, type, weight and instructions"}},
   required: ["next"]};
-async function autoPlan(a){
-  const F = FOCUS || computeFocus(), L = learned(), now = new Date(), today = todayISO();
+// Only when the student taps Ask AI (nuAskAi): it goes as their own request, never as background work
+async function autoPlan(){
+  const F = FOCUS || computeFocus(), L = learned(), now = new Date(), today = todayISO(), core = planCoreSig();
   const open = tasksArr().filter(t => t.status !== "done" && t.due).sort((x, y) => x.due < y.due ? -1 : 1).slice(0, 40);
   if (!open.length) return;
   const ref = {}, back = {};
@@ -107,18 +122,18 @@ async function autoPlan(a){
   const fbw = nufbWeights(nufbLoad(), Date.now());
   const skipped = Object.entries(fbw.type).filter(e => e[1] <= -1.5).map(e => e[0]), liked = Object.entries(fbw.type).filter(e => e[1] >= 1.5).map(e => e[0]);
   const doneTodayN = allTasks().filter(t => t.status === "done" && t.doneAt && t.doneAt >= new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()).length;
-  const r = await aiCall({task: "plan", auto: true, fast: true, maxTokens: 6000, temperature: 0.2, schema: NEXT_SCHEMA, parts: [{text: `Now: ${now.toLocaleDateString("en-US", {weekday: "long"})} ${today} ${pad(now.getHours())}:${pad(now.getMinutes())}${tz ? " (" + tz + ")" : ""}, ${dayPartOf(now.getHours())}. Study time left today: ${fmtHM(F.th)}${F.doneToday >= 0.25 ? ` (already focused ${fmtHM(F.doneToday)} today)` : ""}; usual per day: ${fmtHM(F.dh)}.${doneTodayN ? ` ${doneTodayN} task${doneTodayN === 1 ? "" : "s"} finished today.` : ""}\nThe next few days:\n${week}\nCourse standings: ${standings}\nRecent announcements from the school site:\n${newsTxt}\nThis student's history: ${hist}. They usually take ${L.ratio.toFixed(2)}x their own estimates.${paceBy}${peak ? ` They usually study around ${peak}.` : ""}${skipped.length ? ` They often skip suggestions of these types: ${skipped.join(", ")}.` : ""}${liked.length ? ` They usually accept: ${liked.join(", ")}.` : ""}\nOpen tasks (already ranked by the planner; "rank" 1 is its top choice; days are counted from today):\n${lines}${gLines ? `\n\nGroup project tasks assigned to this student (teammates are waiting on them; they use the same study time as the tasks above; they have refs g1, g2... which must never appear in "next" or anywhere else in your answer):\n${gLines}` : ""}`}],
+  const r = await aiCall({task: "plan", fast: true, maxTokens: 6000, temperature: 0.2, schema: NEXT_SCHEMA, parts: [{text: `Now: ${now.toLocaleDateString("en-US", {weekday: "long"})} ${today} ${pad(now.getHours())}:${pad(now.getMinutes())}${tz ? " (" + tz + ")" : ""}, ${dayPartOf(now.getHours())}. Study time left today: ${fmtHM(F.th)}${F.doneToday >= 0.25 ? ` (already focused ${fmtHM(F.doneToday)} today)` : ""}; usual per day: ${fmtHM(F.dh)}.${doneTodayN ? ` ${doneTodayN} task${doneTodayN === 1 ? "" : "s"} finished today.` : ""}\nThe next few days:\n${week}\nCourse standings: ${standings}\nRecent announcements from the school site:\n${newsTxt}\nThis student's history: ${hist}. They usually take ${L.ratio.toFixed(2)}x their own estimates.${paceBy}${peak ? ` They usually study around ${peak}.` : ""}${skipped.length ? ` They often skip suggestions of these types: ${skipped.join(", ")}.` : ""}${liked.length ? ` They usually accept: ${liked.join(", ")}.` : ""}\nOpen tasks (already ranked by the planner; "rank" 1 is its top choice; days are counted from today):\n${lines}${gLines ? `\n\nGroup project tasks assigned to this student (teammates are waiting on them; they use the same study time as the tasks above; they have refs g1, g2... which must never appear in "next" or anywhere else in your answer):\n${gLines}` : ""}`}],
     system: (gLines ? "The student also has group project tasks (GROUP TASK lines). They can't be picked for 'next', but count them as real work that competes for today's time: when one is due today or tomorrow, favor shorter tasks for 'next' so there is time for it, and in the reasons you may say a group task is due soon. " : "") + "You're an expert study planner working quietly inside a student's planner app. The tasks come pre-ranked by the app's own planner (rank, planner score, days away); treat that ranking as a strong default and only move a task up or down with a concrete reason from the data, never invent a task or id. Using the tasks, the time of day, the time left today and the student's own history: (1) choose up to 5 tasks to work on right now, best first (deadlines come first: never put a task due weeks away ahead of one due in the next few days that still needs work, unless the far one is a big task that needs most of the time left before it; grade weight only breaks ties between similar deadlines), each with a one-sentence reason that cites the evidence in the data (due day, grade weight, hours left, what it unblocks; never just repeat the title or say it is merely important), a concrete first step, and sensible session minutes (an exam or quiz may be chosen only if its line says TAKE-HOME; a line saying FIXED EVENT happens in person at a set time, so never choose it, pick its study tasks instead, and still judge its readiness); skip BLOCKED tasks. (2) Estimate total hours for tasks marked 'no estimate', leaning on how long this student's past tasks took. (3) For started tasks, estimate hours of work left, counting their focus time and progress and their tendency to underestimate. (4) For each exam or quiz, judge readiness 0 to 100 from study sessions done, flashcard mastery and quiz scores, with a short note. (5) Heads up: up to 3 real things the student could miss, read from the instructions, the announcements, the schedule and the standings (an earlier draft or pre-lab deadline, a changed due date or room, a full clinical day right before a deadline, a course near its pass mark); leave it empty rather than state the obvious. Word a grade heads-up in plain language a student gets at a glance, in one or two short sentences: say what the mark is, what is still to come and what it means for the next exam, for example 'You have 23% in BSNC 1020 so far, and 41% of the grade is still to come, including the final on Nov 26. You need a strong exam to reach the pass mark.' Never write 'standing', 'on 59% of grade' or other shorthand. Every heads-up must name the specific task, course, day or number it is based on (for example 'Bio lab pre-quiz is due Wed, a day before the report') and must never be general advice like 'stay organized' or 'plan ahead'. (6) Rate how demanding tasks marked 'difficulty not set' look. Consider the schedule: long class or clinical days leave little study time, so plan around them and favour short tasks just before a class. Late submissions: a task that still accepts late work is less urgent than one that closes at the due time, but never suggest planning to be late. Use the refs exactly (t1, t2...). Return JSON only."});
   const d = r.data || {}, changes = [];
   const qctx = {titles: open.map(t => t.title), courses: coursesArr().map(c => courseLabel(c))};
   const next = autoCleanNext(d.next, back, id => { const t = state.tasks[id]; return !!t && t.status !== "done" && canDoNow(t) && !blockers(t).length; }, (id, why, step) => AINS.cleanPickText(why, step, (state.tasks[id] || {}).title, qctx));
-  AUTO.next = {day: today, at: Date.now(), list: next, model: r.model};
+  AUTO.next = {day: today, at: Date.now(), list: next, model: r.model, core, asked: true};
   const patch = (id, fn) => { const cur = changes.find(c => c.id === id); const n = cur ? cur.after : clone(state.tasks[id]); if (fn(n) !== false && !cur) changes.push({kind: "task", id, after: n}); };
   (d.estimates || []).forEach(x => { const id = back[x.ref], t = id && state.tasks[id]; if (!t || MILESTONE(t.type) || isNum(t.hours)) return; const h = AINS.hoursSane(x.hours, localEstimate(t).hours); if (!h) return; if (t.aiHours && Math.abs(t.aiHours.h - h) / h < 0.15) return; patch(id, n => { n.aiHours = {h: Math.round(h * 4) / 4, at: Date.now()}; }); });
   (d.remaining || []).forEach(x => { const id = back[x.ref], t = id && state.tasks[id], h = Number(x.hours); if (!t || MILESTONE(t.type) || !(h >= 0) || h > 40) return; const sig = leftSig(t); if (t.aiLeft && t.aiLeft.sig === sig && Math.abs(t.aiLeft.h - h) < 0.25) return; patch(id, n => { n.aiLeft = {h: Math.round(h * 4) / 4, sig, at: Date.now()}; }); });
   let seenTxt = []; try { seenTxt = autoLiveInsights().map(e => insText(e).t); } catch(e) {}
   const heads = AINS.cleanHeads(d.headsUp, back, Object.assign({titleOf: id => (state.tasks[id] || {}).title, visible: seenTxt, openCount: open.length, countOn: dow => open.filter(t => dayDiff(today, t.due) >= 0 && dayDiff(today, t.due) <= 7 && parse(t.due).getDay() === dow).length, hasSource: id => !!(id && state.tasks[id] && String(state.tasks[id].notes || "").length > 30) || news.length > 0}, qctx));
-  AUTO.heads = {day: today, at: Date.now(), list: heads};
+  AUTO.heads = {day: today, at: Date.now(), list: heads, core, asked: true};
   (d.difficulty || []).forEach(x => { const id = back[x.ref], t = id && state.tasks[id]; if (!t || (t.difficulty && t.difficulty !== "med") || MILESTONE(t.type) || !["easy", "med", "hard"].includes(x.level)) return; if (t.aiDiff && t.aiDiff.level === x.level) return; patch(id, n => { n.aiDiff = {level: x.level, at: Date.now()}; }); });
   (d.readiness || []).forEach(x => { const id = back[x.ref], t = id && state.tasks[id], p = Math.max(0, Math.min(100, Math.round(Number(x.pct)))); if (!t || !MILESTONE(t.type) || isNaN(p)) return;
     // Which decks and quizzes this exam covers (used for its readiness when you haven't chosen them yourself)
@@ -177,15 +192,8 @@ async function autoRun(){
   if (autoBudget(a.paid, sb) <= 0) return;
   const today = todayISO(), tomorrow = addDays(today, 1);
   let job = null;
-  const sig = planSig(), core = planCoreSig();
-  // On Studyboard AI Pro (or a Claude key in its mode), to make its allowance last without the plan thinking any less:
-  // a change to the tasks waits 3 minutes so a burst of edits makes one run, a change in progress or the time of day alone
-  // waits 45 minutes (ticking focus minutes and checklists barely move the plan), and with nothing changed it refreshes
-  // every 4 hours. The app's own ranking updates at once either way; only the AI's reasons and estimates come later.
-  const gap = sb ? (AUTO.core === core ? 45 * 60000 : 3 * 60000) : 90000, idle = (sb ? 4 : 3) * 3600000;
-  if (autoFeatOn("plan") && tasksArr().some(t => t.status !== "done" && t.due) && (AUTO.sig !== sig ? Date.now() - (AUTO.planAt || 0) > gap : Date.now() - (AUTO.planAt || 0) > idle))
-    job = async () => { const prev = AUTO.sig, prevAt = AUTO.planAt, prevCore = AUTO.core; AUTO.sig = sig; AUTO.core = core; AUTO.planAt = Date.now(); try { await autoPlan(a); } catch(e) { AUTO.sig = prev; AUTO.core = prevCore; AUTO.planAt = prevAt; throw e; } };
-  if (!job && autoFeatOn("sessions")) { const t = tasksArr().find(x => x.type === "Study" && x.prepFor && x.status !== "done" && (x.due === today || x.due === tomorrow) && !x.aiTuned); if (t) job = () => autoTune(t); }
+  // (Do This Next isn't one of these jobs: the AI picks it only when the student taps Ask AI, nuAskAi above)
+  if (autoFeatOn("sessions")) { const t = tasksArr().find(x => x.type === "Study" && x.prepFor && x.status !== "done" && (x.due === today || x.due === tomorrow) && !x.aiTuned); if (t) job = () => autoTune(t); }
   if (!job && autoFeatOn("sessions")) { const t = tasksArr().find(x => x.type === "Study" && x.studyKind === "practice" && x.status !== "done" && x.due && dayDiff(today, x.due) <= 2 && dayDiff(today, x.due) >= 0 && !x.practiceQuiz); if (t) job = () => autoPractice(t); }
   if (!job) { try { job = autoExtraJob(a); } catch(e) { console.warn("Automatic AI:", e); } }
   if (!job) return;
@@ -199,6 +207,8 @@ async function autoRun(){
 setInterval(() => autoKick(0), 10 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) autoKick(1500); });
 window.addEventListener("online", () => autoKick(1500));
+// For tests: whether automatic AI is on, a run of its background jobs now, and the stored Do This Next pick
+if (window.__SB_TEST) window.__sbAuto = {on: () => AUTO_ON, run: () => autoRun(), next: () => AUTO.next || null};
 function autoChipHtml(){
   const a = autoState();
   if (a.reason === "confirm") return `<button class="ai-chip paused" data-act="ai-setup" title="Automatic AI is paused because it would use a paid model">Automatic AI Paused: Confirm</button>`;
@@ -209,7 +219,7 @@ function autoPaidConfirmSheet(cfg, onDone){
   const P = AI_PROVIDERS[cfg.provider], name = aiModelName(cfg.provider, cfg.model);
   openSheet(`<form class="sheet">${head("Use a Paid Model Automatically?")}
     <div class="sheet-body">
-      <p class="ai-disclaimer" style="margin:0"><b>This costs money.</b> Automatic AI would use <b>${esc(name)}</b>, billed per use to your ${esc(P.label.split(" ")[0])} account. It runs in the background whenever your tasks change and a few times a day: up to 12 requests a day on a paid model. Each request is small (your task list, new announcements or a few tasks, no files), except the occasional practice test. Smaller extras (tidying new tasks, announcement alerts, exam study plans, a weekly review) only run while plenty of the day's requests are left, and each can be turned off under Suggestions, Manage.</p>
+      <p class="ai-disclaimer" style="margin:0"><b>This costs money.</b> Automatic AI would use <b>${esc(name)}</b>, billed per use to your ${esc(P.label.split(" ")[0])} account. It runs in the background a few times a day: up to 12 requests a day on a paid model. Each request is small (new announcements or a few tasks, no files), except the occasional practice test. Do This Next only asks the AI when you tap Ask AI. Smaller extras (tidying new tasks, announcement alerts, exam study plans, a weekly review) only run while plenty of the day's requests are left, and each can be turned off under Suggestions, Manage.</p>
       ${typeof aiGemAllowed === "function" && aiGemAllowed() ? `<p style="margin:0">To use it for free instead, add a Gemini key and choose "Free Gemini" for automatic AI.</p>` : ""}
       <label class="mi-check"><input type="checkbox" id="apOk"> I understand automatic AI will use my paid ${esc(P.short)} account in the background and may cost money.</label>
     </div>

@@ -1,4 +1,4 @@
-// Tests for Version History (Pro): snapshots, throttling, pruning, risky changes, comparing and restoring deck versions; and Rubric Check's pure part
+// Tests for Earlier Versions (Pro): snapshots, throttling, pruning, risky changes, comparing and restoring deck versions; and Rubric Check's pure part
 const assert = require("assert");
 const s = require("../scripts/app-files").source();
 let n = 0; const ok = (c, m) => { n++; assert(c, m); };
@@ -58,6 +58,12 @@ const aiEdit = Object.assign({}, deck, {cards: deck.cards.map(c => Object.assign
 ok(VH.deckRisk(deck, aiEdit).risky && /5 cards changed/.test(VH.deckRisk(deck, aiEdit).label), "an AI edit of every card is risky");
 ok(VH.deckRisk(deck, null).label === "Before deleting this deck", "deleting a deck is risky");
 ok(VH.deckRisk(deck, Object.assign({}, deck, {name: "Cells"})).label === "Before renaming", "a rename counts as a change");
+// bigLoss: when the notice after a change offers See Earlier Versions (something was lost, not just added)
+ok(VH.bigLoss(deck, three) && VH.bigLoss(deck, aiEdit), "3 cards deleted, or every card reworded, is a big loss");
+ok(!VH.bigLoss(deck, imported) && !VH.bigLoss(deck, edited) && !VH.bigLoss(deck, reviewed), "adding cards, one edit or a review is not");
+ok(!VH.bigLoss(deck, Object.assign({}, deck, {cards: deck.cards.slice(2)})), "2 of 5 cards deleted is not");
+ok(VH.bigLoss({cards: deck.cards.slice(0, 2)}, {cards: []}), "every card of a small deck deleted is");
+ok(!VH.bigLoss(deck, null), "a deleted deck has no versions sheet to offer (Undo and Recently Deleted cover it)");
 ok(VH.add([], VH.deckSnap({name: "Empty", cards: []}, T0, "")).length === 0, "an empty deck isn't a version");
 
 /* Restoring a deck version */

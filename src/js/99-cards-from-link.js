@@ -1,6 +1,5 @@
 /* ===== module: 99-cards-from-link.js ===== */
-/* Cards From a Link (Studyboard Pro, needs AI): one more input in Create with AI / Make Flashcards with AI ("Or From a YouTube Video or
-   Web Page"). Paste a YouTube link or an article's address; the result goes through the usual Review Before Saving step into the chosen
+/* Cards From a Link (Studyboard Pro, needs AI): the Link tab of Make Cards (a YouTube video or a web page). Paste a YouTube link or an article's address; the result goes through the usual Review Before Saving step into the chosen
    deck, plus one summary note under the course that credits the source (title and link) and links the deck.
    - Reading the link (a browser can't fetch other sites itself): a YouTube video goes to Gemini as a file_data part (file_uri, video/*),
      so it needs a Gemini key; with Claude or ChatGPT the student is told so and offered Paste the Text Instead. A web page is opened by
@@ -108,14 +107,17 @@ const LINKCARDS = (() => {
   const P = typeof SBPRO !== "undefined" ? SBPRO : null;
   const locked = () => !!(P && P.locked());
   const WHY = "Cards From a Link is part of Studyboard Pro: paste a YouTube video or an article, and get draft flashcards and a summary note for the course.";
-  const proWhy = () => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(WHY); };
+  // the free plan gets one a term (PLAN.runsLeft("link")), counted when the cards are made
+  const left = () => { try { return PLAN.runsLeft("link"); } catch (e) { return 0; } };
+  const blocked = () => locked() && !(left() > 0);
+  const proWhy = () => { if (typeof PLAN === "undefined" || !PLAN) return; if (locked() && PLAN.runsGone) PLAN.runsGone("link", WHY); else PLAN.openSheet(WHY); };
 
-  /* In the Create with AI sheet */
+  /* In the Make Cards sheet (its Link tab) */
   function html(){
     if (inPreview()) return "";
-    return `<details id="aiLinkD" class="cl-link"><summary>Or From a YouTube Video or Web Page${locked() || tagPro() ? ` <i class="pro-badge">PRO</i>` : ""}</summary>
+    return `<details id="aiLinkD" class="cl-link"><summary>Or From a YouTube Video or Web Page${blocked() || (!locked() && tagPro()) ? ` <i class="pro-badge">PRO</i>` : locked() ? ` <span class="mini cl-free free-tag">${esc(PLAN.freeLabel("link"))}</span>` : ""}</summary>
       <div class="cl-in"><label class="f"><span class="lh">Link</span><input type="url" id="aiLink" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="https://www.youtube.com/watch?v=… or an article's address" data-noenter></label>
-      <p class="mini cl-hint" id="aiLinkHint" aria-live="polite">Draft flashcards plus a summary note for the course, written in the AI's own words, with the source credited. For a YouTube video, you paste its transcript.</p>
+      <p class="mini cl-hint" id="aiLinkHint" aria-live="polite">${esc(HINT0)}</p>
       <div class="cl-yt" id="aiYtWay" hidden>
         <div id="aiYtTrBox" hidden>${guide()}
         <textarea id="aiYtTr" rows="5" maxlength="150000" placeholder="Paste the video's transcript (timestamps and all)" data-noenter aria-describedby="aiYtTrNote"></textarea>
@@ -135,8 +137,7 @@ const LINKCARDS = (() => {
   const guide = () => `<div class="cl-how"><ol class="mini">
       <li>Under the video, click <b>…more</b> to open the description.</li>
       <li>Click <b>Show transcript</b>. It opens beside the video.</li>
-      <li>Drag from the first line to the last to select it, copy, and paste it below. Leave the timestamps in: Studyboard takes them out.</li></ol>${PIC}
-      <p class="mini cl-how-ph">On a phone, the YouTube app may not let you copy its transcript. If it won't, do this on a computer.</p></div>`;
+      <li>Drag from the first line to the last to select it, copy, and paste it below. Leave the timestamps in: Studyboard takes them out.</li></ol>${PIC}</div>`;
   // Pasted transcript: tidied at once, saying what was taken out
   document.addEventListener("input", e => {
     const t = e.target; if (!t || t.id !== "aiYtTr") return;
@@ -148,11 +149,11 @@ const LINKCARDS = (() => {
     const words = r.text ? r.text.split(/\s+/).length : 0;
     if (note) note.textContent = !words ? "" : `${words.toLocaleString()} words${r.removed ? `, ${r.removed.toLocaleString()} timestamp${r.removed === 1 ? "" : "s"} taken out` : ""}. Ready when you are.`;
   });
-  // A YouTube video shared to Studyboard (share sheet, iPhone share extension, Android): Make Flashcards with AI opens with its link in,
+  // A YouTube video shared to Studyboard (share sheet, iPhone share extension, Android): Make Cards opens on its Link tab with the link in,
   // instead of the share becoming a task. Returns false when the share isn't just a video.
   function fromShare(s){
     const v = LINKCARDS.videoFromShare(s); if (!v) return false;
-    if (locked()) { proWhy(); return true; }
+    if (blocked()) { proWhy(); return true; }
     if (typeof aiStudySheet !== "function") return false;
     aiStudySheet(null, "cards");
     let n = 0;
@@ -166,44 +167,34 @@ const LINKCARDS = (() => {
     setTimeout(fill, 60);
     return true;
   }
+  const badge = () => inPreview() ? "" : blocked() || (!locked() && tagPro()) ? ` <i class="pro-badge">PRO</i>` : locked() ? ` <span class="mini cl-free free-tag">${esc(PLAN.freeLabel("link"))}</span>` : "";
   const claims = root => { const i = (root || document).querySelector("#aiLink"); return !!(i && i.value.trim()); };
   document.addEventListener("toggle", e => {
-    const d = e.target; if (!d || d.id !== "aiLinkD" || !d.open || !locked()) return;
+    const d = e.target; if (!d || d.id !== "aiLinkD" || !d.open || !blocked()) return;
     d.open = false; proWhy();
   }, true);
-  // A YouTube link: the student pastes the video's transcript, and their AI reads only that. Gemini no longer watches videos: Google's
-  // Gemini API terms don't allow it in an app that students under 18 use (paid or free), so there's no Watch with Gemini any more.
-  // Anything only shown on screen isn't in a transcript. (The old watching code below stays for now, but nothing reaches it.)
-  const ytPaste = () => true;
-  document.addEventListener("change", e => { if (e.target && e.target.name === "aiYtWay") { linkHint(); if (ytPaste()) { const t = document.getElementById("aiYtTr"); if (t) t.focus(); } } });
+  // A YouTube link: the student pastes the video's transcript, and their AI reads only that. Gemini doesn't watch videos: Google's
+  // Gemini API terms don't allow it in an app that students under 18 use (paid or free). Anything only shown on screen isn't in a
+  // transcript. On a phone the YouTube app won't copy its transcript, so that is said once, plainly, with the way that works.
   document.addEventListener("input", e => { if (e.target && e.target.id === "aiLink") linkHint(); });
+  const HINT0 = "Paste a YouTube video's link or an article's address. You get draft flashcards plus a summary note for the course, in the AI's own words, with the source credited.";
   function linkHint(){
     const inp = document.getElementById("aiLink"), h = document.getElementById("aiLinkHint"); if (!h || !inp) return;
     const v = inp.value.trim(), L = LINKCARDS.parse(v), prov = aiCfg().provider;
     const yt = !!v && L.ok && L.kind === "youtube", way = document.getElementById("aiYtWay"), box = document.getElementById("aiYtTrBox");
-    if (way) way.hidden = !yt; if (box) box.hidden = !(yt && ytPaste());
-    if (yt && ytPaste()) {
+    const phone = typeof phoneLike === "function" && phoneLike();
+    if (way) way.hidden = !yt || phone; if (box) box.hidden = !yt;
+    h.classList.remove("cl-warn");
+    if (yt) {
       const who = prov === "studyboard" ? "Studyboard AI Pro" : aiWho("Your AI");
-      h.classList.remove("cl-bad", "cl-warn");
-      h.textContent = `YouTube video${L.shorts ? " (a Short)" : ""}. Paste its transcript below and ${who} makes the cards from it. It only knows what's said: slides, equations or anything only shown on screen won't be in your cards.`;
+      h.classList.remove("cl-bad");
+      h.textContent = phone ? `YouTube video. Its transcript has to be copied on a computer: the YouTube app on a phone won't let you copy it. Open this on your computer, or paste an article's link instead.`
+        : `YouTube video${L.shorts ? " (a Short)" : ""}. Paste its transcript below and ${who} makes the cards from it. It only knows what's said: slides, equations or anything only shown on screen won't be in your cards.`;
       return;
     }
     h.classList.toggle("cl-bad", !!v && !L.ok);
-    // a video through Studyboard AI Pro uses a big share of the week's AI: said up front, in warning colours
-    const sbYt = !!v && L.ok && L.kind === "youtube" && prov === "studyboard" && aiProYoutube();
-    h.classList.toggle("cl-warn", sbYt);
-    h.textContent = !v ? "Draft flashcards plus a summary note for the course, written in the AI's own words, with the source credited. " + (typeof aiGemAllowed === "function" && !aiGemAllowed() ? "YouTube videos need Studyboard AI Pro." : "YouTube videos need a Gemini key.")
-      : !L.ok ? (L.why === "bad" && v.length < 12 ? "Paste the whole link." : L.msg)
-      : L.kind === "youtube" ? (prov === "gemini" || (aiCfg().keys || {}).gemini || aiProYoutube() ? `YouTube video${L.shorts ? " (a Short)" : ""}. Gemini watches it, so it can take a minute.${sbYt ? ytWarn() : ""}${prov === "studyboard" && aiProYoutube() && typeof (aiProGet() || {}).youtubeLeft === "number" ? ` ${(aiProGet() || {}).youtubeLeft} of ${(aiProGet() || {}).youtubeMonthly} YouTube videos left this month.` : ""}` : "YouTube video. Only Google's Gemini can watch YouTube videos, so this needs a Gemini key, or paste the transcript below.")
-      : `Web page on ${L.host}.`;
+    h.textContent = !v ? HINT0 : !L.ok ? (L.why === "bad" && v.length < 12 ? "Paste the whole link." : L.msg) : `Web page on ${L.host}.`;
   }
-  // A video through Studyboard AI Pro: how much of the 7-day allowance it can take, and what happens at the limit. One video can cost
-  // up to about two-thirds of the allowance (its first 90 minutes); someone already past a third may hit the limit with it
-  const ytWarn = () => {
-    const used = Math.max(0, Math.min(100, Number((aiProGet() || {}).usedPct) || 0));
-    return " Heads up: one video can use up to two-thirds of your Studyboard AI Pro for the last 7 days (only its first 90 minutes are read)." +
-      (used >= 34 ? ` You've used ${used}%, so this video may reach your limit, and Studyboard AI Pro would then stop until some of your use is 7 days old.` : " If you reach your limit, Studyboard AI Pro stops until some of your use is 7 days old.");
-  };
   // put copied text in the paste box (after Open the Page): read from the clipboard on the student's tap, tidied
   async function pasteCopied(){
     let t = ""; try { t = await navigator.clipboard.readText(); } catch (x) {}
@@ -258,17 +249,6 @@ const LINKCARDS = (() => {
   }
   async function readLink0(L, pasted, signal, onStatus, diag){
     const prov = aiCfg().provider;
-    // Studyboard AI Pro: the server has Google's Gemini watch the video and write its transcript, then Studyboard AI Pro makes the notes from it
-    // At this month's video limit, a student with their own Gemini key watches it with that instead (below)
-    const ownGem = !!(aiCfg().keys || {}).gemini, ytOut = () => { const t = aiProGet() || {}; return typeof t.youtubeLeft === "number" && t.youtubeLeft <= 0; };
-    if (!pasted && L.kind === "youtube" && prov === "studyboard" && aiProYoutube() && !(ownGem && ytOut())) {
-      let v = null;
-      try { v = await proYoutube(L.url, signal); } catch (e) { if (!(e && e.code === "video_limit" && ownGem)) throw e; }
-      if (v) {
-        if (onStatus) onStatus("Got the video's transcript. Writing study notes…");
-        pasted = [v.title ? "Video title: " + v.title : "", v.transcript, v.onScreen ? "\nShown on screen:\n" + v.onScreen : ""].filter(Boolean).join("\n\n");
-      }
-    }
     // The AI on this device can't open web pages: Studyboard reads the page's text for it (devPageText: the iPhone app fetches it
     // itself, the website asks its own /api/page-text), and the AI works from that text
     let fetched = null;
@@ -290,47 +270,6 @@ const LINKCARDS = (() => {
     // (on the device, the summary note is a bonus: if the small model can't write it, the cards are still made from the page's text)
     if (pasted && fetched) { try { r = await aiCall(Object.assign({}, opts, {schema: NOTE_SCHEMA, parts: [{text: `Source: ${L.url}\nIts text, read from the page${fetched.title ? ` “${fetched.title}”` : ""}:\n\n${pasted.slice(0, 150000)}\n\n${ask}`}]})); } catch (e) { if (e && (e.code === "aborted" || e.code === "cancelled")) throw e; r = {data: {status: "ok"}}; } }
     else if (pasted) r = await aiRetry(() => aiCall(Object.assign({}, opts, {schema: NOTE_SCHEMA, parts: [{text: `Source: ${L.url}\n${fetched ? `Its text, read from the page${fetched.title ? ` “${fetched.title}”` : ""}` : `The student pasted its ${L.kind === "youtube" ? "transcript" : "text"}`}:\n\n${pasted.slice(0, 150000)}\n\n${ask}`}]})));
-    else if (L.kind === "youtube") {
-      // a lecture's content is in what's said: one frame every 5 seconds cuts most of the video work. plain: just the link, the way Google's own
-      // YouTube example sends it (no file type, no frame rate). Notes from a long video get plenty of room, and more if they still come back cut off.
-      // (no outer retry: each try is a full pass over the video, and Gemini already retries a cut-off answer with more room)
-      // the most Gemini can write in one answer: enough for the notes of any video up to an hour; running out even so means the video is too long
-      // Only Gemini watches YouTube: with another AI chosen, the student's Gemini key is used for the video
-      const gk = (aiCfg().keys || {}).gemini, viaGem = prov !== "gemini" && !!gk;
-      if (viaGem && !aiConsented("gemini") && !(await aiConsentAsk("gemini"))) throw Object.assign(aiErr("no-consent", "Watching YouTube videos needs your OK to send the link to Google Gemini."), {link: true});
-      const watch = o => viaGem ? geminiCall({provider: "gemini", model: "auto", keys: aiCfg().keys, key: gk}, Object.assign({temperature: 0.4, fast: false, task: o.task || "linknotes", ms: o.timeout || 300000}, o)) : aiCall(o);
-      const vid = (fps, plain) => watch(Object.assign({}, opts, {maxTokens: 65536, schema: NOTE_SCHEMA, timeout: 300000, parts: [Object.assign({file_data: plain ? {file_uri: L.url} : {file_uri: L.url, mime_type: "video/*"}}, fps && !plain ? {video_metadata: {fps}} : {}), {text: ask}]})).catch(e => {
-        if (e && e.code === "long") throw Object.assign(aiErr("link-too_long", failMsg("too_long", L)), {link: true, st: "too_long"});
-        throw e;
-      });
-      // how much Gemini read: a video is thousands of tokens, so a few hundred means the video never reached it
-      const tok = x => { const n = x && x.usage && Number(x.usage.promptTokenCount); return Number.isFinite(n) ? n : null; };
-      const sawVideo = x => { const n = tok(x); return n == null || n >= 1500; };
-      const look = x => { const d = x && x.data && typeof x.data === "object" ? x.data : {}; return {st: String(d.status || "").toLowerCase(), len: notesLen(d)}; };
-      let tA = Date.now();
-      const log = (how, x) => { const i = look(x), n = tok(x); let raw = ""; try { raw = JSON.stringify((x && x.data) || null).slice(0, 140); } catch (e) {} diag.push(`${how}: ${(x && x.model) || "?"}, read ${n == null ? "?" : n.toLocaleString()} tokens, answer ${x && x.truncated ? "cut off" : "complete"}, status ${i.st || "none"}, ${i.len} characters of notes, ${Math.round((Date.now() - tA) / 1000)}s. Sent back: ${raw}`); tA = Date.now(); };
-      // Google's servers failing on the video (every model) usually means this video, not real overload: one plain try, then say so
-      const choke = e => Object.assign(aiErr("link-choke", `Google's servers couldn't process this video${e && e.gmsg ? ` (Google said: ${String(e.gmsg).replace(/\s+/g, " ").replace(/\.$/, "").slice(0, 160)})` : ""}. This happens with some YouTube videos; trying again later sometimes works.`), {link: true, st: "choke"});
-      let plainDone = false;
-      try { r = await vid(0.2); log("First look", r); }
-      catch (e) {
-        if (e && e.code === "cancelled") throw e;
-        if (e && e.code === "busy") {
-          diag.push(`First look: Google server error${e.gmsg ? " (" + String(e.gmsg).slice(0, 120) + ")" : ""}, ${Math.round((Date.now() - tA) / 1000)}s`); tA = Date.now();
-          plainDone = true; if (onStatus) onStatus("Having another look at the video…");
-          try { r = await vid(0, true); log("Plain link", r); } catch (e2) { if (e2 && e2.code === "cancelled") throw e2; throw e2 && e2.code === "busy" ? choke(e2) : e2; }
-        }
-        else if (e && e.code === "http" && /fps|video_?metadata|videoMetadata|Unknown name/i.test(String(e.message || ""))) { r = await vid(0); log("Usual frame rate", r); }
-        else throw e;
-      }
-      // the video never reached Gemini: one plain try. Watched it but the notes were cut off: once more with more room.
-      // (watched it and found nothing: no second pass, it would only find nothing again)
-      if (!(signal && signal.aborted)) {
-        if (!sawVideo(r) && !plainDone) { if (onStatus) onStatus("Having another look at the video…"); try { r = await vid(0, true); log("Plain link", r); } catch (e) { if (e && e.code === "cancelled") throw e; diag.push("Plain link: " + ((e && e.message) || "failed").slice(0, 120)); } }
-        else if (r && r.truncated && look(r).len < 400) throw Object.assign(aiErr("link-too_long", failMsg("too_long", L)), {link: true, st: "too_long"});
-      }
-      if (!sawVideo(r)) throw Object.assign(aiErr("link-novideo", "Gemini didn't get the video itself, only its link, so it had nothing to watch. YouTube may be blocking Gemini for this video, or your key's free daily allowance for YouTube videos may be used up. Try again later."), {link: true, st: "novideo"});
-    }
     else r = await aiRetry(() => aiCall(Object.assign({}, opts, {urlContext: true, timeout: 180000, parts: [{text: `${ask}\n\n${L.url}\n\nAnswer with JSON only, in this shape: ${SHAPE}`}]})));
     if (fetched) { r = r || {}; r.data = Object.assign({}, r.data || {}); if (!r.data.title && fetched.title) r.data.title = fetched.title; }
     const d = r && r.data && typeof r.data === "object" ? r.data : {};
@@ -354,15 +293,17 @@ const LINKCARDS = (() => {
     const say = (msg, btns) => { st.innerHTML = esc(msg) + (btns || ""); };
     const PASTE = ` <button type="button" class="btn small" data-cl="paste">Paste the Text Instead</button>`;
     if (!L.ok) { say(L.msg, L.why === "local" ? PASTE : ""); inp.focus(); return; }
-    if (locked()) { proWhy(); return; }
+    if (blocked()) { proWhy(); return; }
     let pasted = String(o.pasted || "").trim(); const prov = aiCfg().provider;
     if (pasted && L.kind !== "youtube") pasted = SBPAGE.cleanText(pasted);
-    if (L.kind === "youtube" && ytPaste()) {
+    if (L.kind === "youtube") {
       const tr = String((document.getElementById("aiYtTr") || {}).value || "").trim();
       if (tr.length < 40) { say("Paste the video's transcript first."); const t = document.getElementById("aiYtTr"); if (t) t.focus(); return; }
       pasted = LINKCARDS.cleanTranscript(tr).text || tr;
     }
-    if (!pasted && L.kind === "youtube" && prov !== "gemini" && !(aiCfg().keys || {}).gemini && !aiProYoutube()) { say(`YouTube links need a Gemini key: only Google's Gemini can watch YouTube videos, and you're using ${prov === "anthropic" ? aiClaudeName() : prov === "studyboard" ? "Studyboard AI Pro" : "ChatGPT"}. ${typeof aiGemAllowed === "function" && !aiGemAllowed() ? "Studyboard AI Pro (with Pro) can watch them, or paste" : "Add a free Gemini key in Settings, AI Features, or paste"} the video's transcript (on YouTube, open the description and choose Show Transcript).`, PASTE); return; }
+    // the free plan's one a term is taken on the server before anything is sent; a link that fails gives it back
+    let took = false;
+    if (locked()) { if (o.job.busy) return; o.job.busy = true; const ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("link", null, {why: WHY}); o.job.busy = false; if (!ok) return; took = true; }
     const job = o.job; job.busy = true; go.disabled = true; go.classList.add("busy");
     const ac = typeof AbortController === "function" ? new AbortController() : null;
     job.ac = ac;
@@ -404,33 +345,26 @@ const LINKCARDS = (() => {
         return [{kind: "note", id: n.id, after: n}];
       }});
     } catch (e) {
+      if (took) PLAN.refundRun("link");
       if (e && e.code === "cancelled") return;
       if (!(e && e.link)) console.warn(e);
       done();
       const m = String((e && e.message) || "");
       let msg = e && e.code ? m : "Something went wrong. Try again.";
-      if (L.kind === "youtube" && !pasted && !(e && e.link)) {
-        if ((e && (e.code === "big" || e.code === "long")) || /token|too long|exceed|duration|maximum/i.test(m)) msg = failMsg("too_long", L);
-        else if ((e && e.code === "http") || /private|unavailable|not (?:be )?found|invalid.*(?:video|url|uri|argument)|file_?uri|unsupported|cannot (?:access|fetch)|permission/i.test(m)) msg = failMsg("unreachable", L);
-      }
-      // Gemini can't open most YouTube videos from the last few weeks (a known problem on Google's side, the Gemini app too).
-      // A video Gemini couldn't watch gets one short line and the paste button; the causes and what came back sit behind Why?, so a phone isn't filled with text
-      const noWatch = L.kind === "youtube" && !pasted && e && e.link && /^(?:empty|unreachable|novideo|choke)$/.test(e.st || String(e.code || "").replace(/^link-/, ""));
       const offerPaste = !pasted && !/^(?:nokey|key|credit|offline|no-consent|cancelled|limit|busy)$/.test((e && e.code) || "");
       const diag = e && e.diag && e.diag.length ? `<ul>${e.diag.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
       // a page Studyboard can't read for them (the site turns readers away, or builds its text in the browser): they open it, select
       // all and copy, and paste it here with one tap; the menus and footer they copied along with it are left out
       const copyHelp = L.kind !== "youtube" && e && e.link && /^(blocked|needs_js|paywall)$/.test(e.st || "") ? ` <a class="btn small" href="${esc(L.url)}" target="_blank" rel="noopener noreferrer" data-cl="open">Open the Page</a>${navigator.clipboard && navigator.clipboard.readText ? ` <button type="button" class="btn small" data-cl="clip">Paste What I Copied</button>` : ""}` : "";
       const pasteBtn = (offerPaste ? (L.kind === "youtube" ? PASTE.replace("Paste the Text Instead", "Paste the Transcript Instead") : PASTE) : "") + copyHelp;
-      if (noWatch) say("Gemini couldn't watch this video. New or blocked videos often fail.", pasteBtn + `<details class="cl-diag"><summary>Why?</summary><p>${esc(msg)}</p><p>If the video is new (from the last few weeks), that's likely why: Gemini usually can't watch YouTube videos until they're about a month old. Older videos work. For a new one, copy its transcript (on YouTube: open the description, choose Show transcript, then select and copy it) and paste it here.</p>${diag}</details>`);
-      else say(msg + (offerPaste && e && e.link && !/^(blocked|needs_js)$/.test(e.st || "") ? " Paste the text instead, and the AI can work from that." : ""), pasteBtn + (diag ? `<details class="cl-diag"><summary>Details</summary>${diag}</details>` : ""));
+      say(msg + (offerPaste && e && e.link && !/^(blocked|needs_js)$/.test(e.st || "") ? " Paste the text instead, and the AI can work from that." : ""), pasteBtn + (diag ? `<details class="cl-diag"><summary>Details</summary>${diag}</details>` : ""));
       aiJobFailed(); aiShowStatus(st);
-      if (o.keepKey && sheetKept(o.keepKey)) toast(`${aiWho("AI")} couldn't finish that. Open Create with AI again to see why and try again.`, null, {label: "Open", fn: () => sheetResume(o.keepKey)}, {error: true});
+      if (o.keepKey && sheetKept(o.keepKey)) toast(`${aiWho("AI")} couldn't finish that. Open Make Cards again to see why and try again.`, null, {label: "Open", fn: () => sheetResume(o.keepKey)}, {error: true});
     } finally { clearInterval(tick); }
   }
 
-  window.SBLINKCARDS = {html, claims, run, fromShare, parse: LINKCARDS.parse, LINKCARDS};
-  if (P) P.addFeature({id: "cards-link", name: "Cards From a Link", where: "In Create with AI: a YouTube video or a web page becomes draft flashcards and a summary note", icon: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'});
+  window.SBLINKCARDS = {html, badge, claims, run, fromShare, parse: LINKCARDS.parse, LINKCARDS};
+  if (P) P.addFeature({id: "cards-link", name: "Cards From a Link", where: "In Make Cards, on the Link tab: a YouTube video or a web page becomes draft flashcards and a summary note", icon: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'});
 
   const css = document.createElement("style");
   css.textContent = `
@@ -443,7 +377,7 @@ const LINKCARDS = (() => {
 .cl-hint{margin:0;overflow-wrap:anywhere}
 .cl-how{display:grid;gap:6px;margin:4px 0 2px}
 .cl-how ol{margin:0;padding-left:20px;display:grid;gap:2px}
-.cl-how-ph{margin:0;color:var(--muted)}
+
 .cl-pic{width:100%;max-width:340px;height:auto;display:block}
 .cl-pic .p-box{fill:#1C2433;stroke:var(--line)}
 .cl-pic .p-soft{fill:var(--soft);stroke:var(--line)}

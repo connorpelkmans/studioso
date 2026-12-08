@@ -1585,7 +1585,7 @@ function cpBtn(id){ return cpCanStart(id) ? `<button type="button" class="btn sm
 function cpNote(){
   if (cpIsPro()) return "";
   const a = cpActive(), n = cpLeft();
-  return `<p class="mini cp-note">${a ? "A preview is running." : n ? `Free previews left: <b>${n} of ${CP_MAX}</b>. Try a Pro collection for 5 minutes, once each.` : `You've used all ${CP_MAX} free previews. Go Pro to use any collection.`}</p>`;
+  return `<p class="mini cp-note">${a ? "A preview is running." : n ? `<b>${n} free ${n === 1 ? "preview" : "previews"} left.</b> Try a Pro collection for 5 minutes, once each.` : `You've used all ${CP_MAX} free previews. Go Pro to use any collection.`}</p>`;
 }
 function cpBanner(){
   let el = document.getElementById("cpBanner"); const a = cpActive();
@@ -2092,6 +2092,7 @@ const AI_ACTS = {
   "nu-skip": el => { nuSkips().ids.push(el.dataset.id); nuSkipSave(); if (!/^study:/.test(el.dataset.id)) nufbAdd("skip", state.tasks[el.dataset.id]); render(); },
   "nu-more": el => { ui.nuMore = !ui.nuMore; const c = el.closest(".next-up"); if (c) c.classList.toggle("nu-open", ui.nuMore); el.setAttribute("aria-expanded", String(!!ui.nuMore)); },
   "nu-enough": el => { const t = state.tasks[el.dataset.id]; if (!t) return; const n = clone(t); n.history = (n.history || []).concat({at: Date.now(), text: "Enough for today"}).slice(-30); const inv = applyChanges([{kind: "task", id: t.id, after: n}], ""); toast(t.due === todayISO() && t.status !== "done" ? `Okay, moving on from “${t.title}” for today. It's still due today${t.time ? " at " + fmtTime(t.time) : ""}.` : `Okay, moving on from “${t.title}” for today. It stays on your list.`, inv ? () => { applyChanges(inv, null); toast("Undone"); } : undefined); render(); },
+  "nu-ai": () => { nuAskAi(); },
   "nu-back": () => { const id = nuSkips().ids.pop(); nuSkipSave(); ui.nuLast = null; if (id && !/^study:/.test(id)) nufbDrop("skip", id); render(); },
   "heads-hide": el => { let h = {}; try { h = JSON.parse(localStorage.getItem(HEADS_HIDE) || "{}") || {}; } catch(e) {} Object.keys(h).forEach(k => { if (Date.now() - h[k] > 8 * 864e5 || h[k] === 1) delete h[k]; }); h[el.dataset.id] = Date.now(); try { localStorage.setItem(HEADS_HIDE, JSON.stringify(h)); } catch(e) {} render(); },
   "ai-explain": el => runExplain(el.dataset.key, el.dataset.given),

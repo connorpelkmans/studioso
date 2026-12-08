@@ -87,7 +87,7 @@ function applyChanges(changes, label, extra, opts){
   if (label !== null && typeof examReadiness === "function") changes.forEach(c => {
     const a = c.kind === "task" && c.after, b = a && getItem("task", c.id);
     if (!a || !MILESTONE(a.type) || a.prepFor || a.status !== "done" || (b && b.status === "done") || a.readySnap) return;
-    try { const xr = examReadiness(Object.assign({}, a, {status: "todo"})); c.after = Object.assign({}, a, {readySnap: {felt: xr ? xr.self : null, measured: xr ? xr.measured : null, at: Date.now()}}); } catch (e) { console.warn("readiness snapshot", e); }
+    try { const xr = examReadiness(Object.assign({}, a, {status: "todo"})); const fc = window.SBPREP && SBPREP.forecastNow ? SBPREP.forecastNow(a) : null; c.after = Object.assign({}, a, {readySnap: Object.assign({felt: xr ? xr.self : null, measured: xr ? xr.measured : null, at: Date.now()}, fc != null ? {forecast: fc} : {})}); } catch (e) { console.warn("readiness snapshot", e); }
   });
   changes.forEach(c => setItem(c.kind, c.id, c.after === null ? null : c.after, label !== null));
   if (label !== null) markSignedOutWork();

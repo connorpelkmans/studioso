@@ -29,7 +29,7 @@
 
 
 <h3>Anonymous upgrade counts</h3>
-<p>When the free plan shows a Studyboard Pro offer, the app adds one to a daily total for that offer (for example "Insights are part of Studyboard Pro: shown"), and does the same when a price is tapped and when Pro is bought after that. Only the offer's wording and the date are counted, with numbers and names taken out. Nothing identifies you or your device, and nothing is stored per person. It tells us which Pro features people want, and it stops whenever Pro isn't on sale.</p>
+<p>When the free plan shows a Studyboard Pro offer, the app adds one to a daily total for that offer (for example "Coach is part of Studyboard Pro: shown"), and does the same when a price is tapped and when Pro is bought after that. Only the offer's wording and the date are counted, with numbers and names taken out. Nothing identifies you or your device, and nothing is stored per person. It tells us which Pro features people want, and it stops whenever Pro isn't on sale.</p>
 
 <!-- CRASH-REPORTING-PARAGRAPH: keep in step with the crash-reporting feature (49-errreport.js). -->
 <h3>Anonymous crash reports</h3>
@@ -194,7 +194,7 @@
 
   const ABOUT = () => `
     <div class="about-top"><div class="about-name">Studyboard</div><div class="about-ver">Version ${VERSION}${DESK && DESK.version ? ` (desktop ${esc(String(DESK.version))})` : ""}</div></div>
-    <p>A calm student planner for courses, deadlines, study sessions and flashcards. It works without an account and without internet.</p>
+    <p>A student planner that turns your courses, deadlines and grades into a plan for tonight, then helps you study. It works without an account and without internet.</p>
     <p class="mini">© ${year()} Connor Pelkmans (Studyboard). All rights reserved.</p>
     <p class="mini">Build ${esc(typeof BUILD_ID === "string" ? BUILD_ID : "")}. Anonymous crash reports are ${window.SBERR && SBERR.enabled() ? "on" : "off"}; change this in Settings, Send Anonymous Crash Reports.</p>
     <h3>Learn More</h3>
@@ -571,7 +571,8 @@
       if (d.open) return;
       let sig = sigOf(document.activeElement);
       const tour = document.getElementById("sbTour");
-      if (!(tour && tour.open)) TOP.forEach(oid => {
+      /* d.sbOver: a sheet opened on purpose over another (Ask from Explain), which stays under it */
+      if (!(tour && tour.open) && !d.sbOver) TOP.forEach(oid => {
         const o = document.getElementById(oid);
         if (!o || o === d || !o.open) return;
         if (!sig || o.contains(sig.el)) sig = was.get(o) || null;

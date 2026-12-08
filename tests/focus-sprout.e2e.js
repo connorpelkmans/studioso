@@ -145,12 +145,10 @@ const note = page => page.evaluate(() => { const e = document.querySelector("#sp
       ok(shelf && shelf.sum === "1 plant and 1 dry sprout this week" && shelf.plants === 2 && shelf.dry === 1 && shelf.young === 1 && shelf.days === 7, `${w}px: the Focus sheet shows the week's Focus Garden: ` + JSON.stringify(shelf));
       ok(/^Focus Garden: 1 plant and 1 dry sprout this week\./.test(shelf.aria), `${w}px: the shelf has a spoken summary`);
       ok(shelf.left >= 0 && shelf.right <= w && shelf.sw <= shelf.cw + 1, `${w}px: the shelf fits the screen`);
-      // and in Insights > This Week
+      // Insights is retired: the Focus sheet (above) is the garden's one home, and the old Insights button opens the Weekly Review without it
       await page.evaluate(() => { document.querySelector("#pomoDlg").close(); const b = document.createElement("button"); b.dataset.act = "pro-ins-open"; document.body.appendChild(b); b.click(); b.remove(); });
       await page.waitForTimeout(500);
-      ok(await page.evaluate(() => { const g = document.querySelector(".pro-ins-body .sp-garden"); return !!g && g.querySelectorAll(".sg-p").length === 2; }), `${w}px: Insights (This Week) shows the Focus Garden`);
-      await page.evaluate(() => document.querySelector('[data-act="pro-ins-kind"][data-id="term"]').click()); await page.waitForTimeout(300);
-      ok(await page.evaluate(() => !document.querySelector(".pro-ins-body .sp-garden")), `${w}px: This Term doesn't show the week's shelf`);
+      ok(await page.evaluate(() => !!document.querySelector("#dlg .wkr-sheet") && !document.querySelector("#dlg .sp-garden") && !document.querySelector(".pro-ins-body")), `${w}px: no Focus Garden duplicate outside the Focus sheet`);
       await page.evaluate(() => { const d = document.querySelector("dialog[open]"); if (d) d.close(); });
 
       // a stopped session plants nothing and stops the guard

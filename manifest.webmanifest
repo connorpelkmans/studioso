@@ -1,7 +1,7 @@
 {
   "name": "Studyboard",
   "short_name": "Studyboard",
-  "description": "Plan, study and stay on top of every course.",
+  "description": "Your deadlines and grades, turned into a plan for tonight.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

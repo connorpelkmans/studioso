@@ -58,9 +58,9 @@ async function formPdf(){
       await page.waitForTimeout(500);
       await page.evaluate(async files => { for (const [k, b] of files) await window.__sbProStudy.idbSet("pdf:" + k, new Blob([new Uint8Array(b)])); }, [["a-ws", [...pdf]], ["a-form", [...form]]]);
       const H = {ctx, page, errs};
-      H.open = async fid => { await page.evaluate(() => { const d = window.__sbProStudy.dlg(); if (d.open) d.close(); }); await page.evaluate(fid => { const b = document.createElement("button"); b.dataset.act = "pdr-open"; b.dataset.id = fid; document.body.appendChild(b); b.click(); b.remove(); }, fid); await page.waitForSelector(".pdr-page .pdr-cv", {timeout: 15000}); await page.waitForTimeout(700); };
+      H.open = async fid => { /* phones open in Text View; these check the page itself */ await page.evaluate(() => localStorage.setItem("studyboard:pdrView", "page")); await page.evaluate(() => { const d = window.__sbProStudy.dlg(); if (d.open) d.close(); }); await page.evaluate(fid => { const b = document.createElement("button"); b.dataset.act = "pdr-open"; b.dataset.id = fid; document.body.appendChild(b); b.click(); b.remove(); }, fid); await page.waitForSelector(".pdr-page .pdr-cv", {timeout: 15000}); await page.waitForTimeout(700); };
       H.edit = async () => { await page.click("#pdeBtn"); await page.waitForFunction(() => !!window.PDFLib); await page.waitForTimeout(400); };
-      H.tool = async id => { const press = s => touch ? page.tap(s) : page.click(s); if (await page.locator(`.pde-tools > .pde-tool[data-id="${id}"]`).count()) await press(`.pde-tools > .pde-tool[data-id="${id}"]`); else { await press('[data-act="pde-more"]'); await press(`.pde-mi[data-id="${id}"]`); } await page.waitForTimeout(250); };
+      H.tool = async id => { const press = s => touch ? page.tap(s) : page.click(s); if (await page.locator(`.pde-tools > .pde-tool[data-id="${id}"]`).count()) await press(`.pde-tools > .pde-tool[data-id="${id}"]`); else { await press('[data-act="pde-more"]'); if (await page.locator(`.pde-menu .pde-mi[data-id="${id}"]`).count()) await press(`.pde-menu .pde-mi[data-id="${id}"]`); else { await press('.pde-menu [data-act="pde-ptools"]'); await press(`.pde-ptl[data-id="${id}"]`); } }  /* a PDF Tool: More, then PDF Tools */ await page.waitForTimeout(250); };
       H.shot = async name => { if (SHOTS) { fs.mkdirSync(SHOTS, {recursive: true}); await page.screenshot({path: path.join(SHOTS, name + ".png")}); } };
       H.wordAt = word => page.evaluate(word => {
         const span = [...document.querySelectorAll(".pdr-page .textLayer span")].find(s => !s.children.length && s.textContent.includes(word)); if (!span) return null;
@@ -224,10 +224,9 @@ async function formPdf(){
     await H.tool("fill");
     ok(await page.locator('[data-act="pde-fill-fields"]').count() === 0, "Fill Matching Fields isn't offered on a PDF with no form fields");
 
-    // Highlights in Mark Up mode can be undone
-    await page.click("#pdeBtn"); await page.waitForTimeout(300);
-    await page.click('[data-act="pdr-mode"][data-id="mark"]'); await page.waitForTimeout(300);
-    ok(/Select text, then pick a color to highlight it/.test(await page.locator(".pdr-markhint").textContent()), "Mark Up's hint says how highlighting works");
+    // Highlights in Read can be undone
+    await page.click('[data-act="pdr-mode"][data-id="read"]'); await page.waitForTimeout(300);
+    ok(/Select text to highlight it, comment on it, or make a note or a card/.test(await page.locator(".pdr-markhint").textContent()), "Read's hint says how highlighting works");
     { const a = await H.wordAt("Osmosis"), b = await H.wordAt("membrane"); await page.mouse.move(a.l + 1, a.y); await page.mouse.down(); await page.mouse.move(b.r - 1, b.y, {steps: 8}); await page.mouse.up(); await page.waitForTimeout(400); }
     await page.click('.pdr-pop [data-act="pdr-hl-add"][data-id="yellow"]'); await page.waitForTimeout(300);
     const hlN = () => page.evaluate(() => (state.files.f1.hl || []).length);

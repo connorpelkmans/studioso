@@ -74,7 +74,7 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     await page.waitForTimeout(500);
     const shot = async name => { if (SHOTS) { fs.mkdirSync(SHOTS, {recursive: true}); await page.screenshot({path: path.join(SHOTS, name + ".png")}); } };
     const MORE = ["fill", "header", "find", "pages", "ocr", "fields", "stamp", "watermark", "link", "equation", "history", "contents"];
-    const tool = async id => { if (await page.locator(`.pde-tools > .pde-tool[data-id="${id}"]`).count()) await page.click(`.pde-tools > .pde-tool[data-id="${id}"]`); else { await page.click('[data-act="pde-more"]'); await page.click(`.pde-mi[data-id="${id}"]`); } await page.waitForTimeout(200); };
+    const tool = async id => { if (await page.locator(`.pde-tools > .pde-tool[data-id="${id}"]`).count()) await page.click(`.pde-tools > .pde-tool[data-id="${id}"]`); else { await page.click('[data-act="pde-more"]'); if (await page.locator(`.pde-menu .pde-mi[data-id="${id}"]`).count()) await page.click(`.pde-menu .pde-mi[data-id="${id}"]`); else { await page.click('.pde-menu [data-act="pde-ptools"]'); await page.click(`.pde-ptl[data-id="${id}"]`); } }  /* a PDF Tool: More, then PDF Tools */ await page.waitForTimeout(200); };
     await page.evaluate(async files => { for (const [k, b] of files) await window.__sbProStudy.idbSet("pdf:" + k, new Blob([new Uint8Array(b)])); }, [["a-ws", [...ws]], ["a-ws2", [...ws]], ["a-lk", [...locked]]]);
     await page.evaluate(() => { window.__ups = []; window.__sbProStudy.caps.assets = {upload: async (file, o) => { const id = "up-" + (window.__ups.length + 1), b = new Uint8Array(await file.arrayBuffer()); window.__ups.push({id, name: file.name, size: b.length}); await window.__sbProStudy.idbSet("pdf:" + id, new Blob([b])); return {id, sizeBytes: b.length, contentType: o.type}; }}; });
     const act = (a, id) => page.evaluate(([a, id]) => { const b = document.createElement("button"); b.dataset.act = a; if (id) b.dataset.id = id; document.body.appendChild(b); b.click(); b.remove(); }, [a, id]);
@@ -97,7 +97,9 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     await open("f1");
     await page.click("#pdeBtn"); await page.waitForFunction(() => !!window.PDFLib); await page.waitForTimeout(400);
     await page.click('[data-act="pde-more"]');
-    ok(await page.locator(".pde-menu .pde-mi").count() + await page.locator(".pde-tools > .pde-tool[data-fit]").count() === 12, "the row and More have all twelve extra tools: Quick Fill, Header, Find, Pages, Recognize Text, Make Fillable, Stamp, Watermark, Link, Equation, History and Contents");
+    ok(await page.locator(".pde-menu .pde-mi[data-act=pde-tool]").count() + await page.locator(".pde-tools > .pde-tool[data-fit]").count() === 6, "the row and More have the six editing tools: Quick Fill, Find, Pages, Recognize Text, History and Equation");
+    await page.click('.pde-menu [data-act="pde-ptools"]'); await page.waitForSelector(".pde-ptlist");
+    ok((await page.locator(".pde-ptlist .pde-ptl").allInnerTexts()).map(t => t.split("\n")[0]).join() === "Header and Page Numbers,Stamp,Watermark,Make Fillable,Links,Bookmarks,Password,Compare Versions,Convert", "the file tools are under More, then PDF Tools");
     await page.keyboard.press("Escape");
     await tool("fields"); await page.waitForFunction(() => /Found|No blank/.test((document.getElementById("pdeFdMsg") || {}).textContent || ""), null, {timeout: 15000});
     const names = await page.$$eval("[data-fdn]", l => l.map(x => x.value));
@@ -200,9 +202,10 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
       ok(await page.evaluate(() => state.files.f1.revs.length) === 2, "Update keeps the number of versions the same, and Rev B now has the edits"); }
 
     /* Password */
-    if (!(await page.locator('[data-act="pde-dl"]').count())) { await page.click("#pdeBtn"); await page.waitForTimeout(400); }
-    await page.click('[data-act="pde-dl"]'); await page.waitForSelector('[data-act="pde-dl-go"]');
-    await page.check("#pdeDlPw"); await page.fill("#pdeDlPw1", "trip2026"); await page.fill("#pdeDlPw2", "trip2026");
+    if (!await page.evaluate(() => !!(window.__sbProStudy.pde() && window.__sbProStudy.pde().on))) { await page.click("#pdeBtn"); await page.waitForTimeout(400); }
+    await tool("pw"); await page.waitForSelector('[data-act="pde-dl-go"]');   // Password is one of the PDF Tools
+    ok(await page.isChecked("#pdeDlPw") && await page.isVisible("#pdeDlPw1"), "PDF Tools, Password: the download asks for the password");
+    await page.fill("#pdeDlPw1", "trip2026"); await page.fill("#pdeDlPw2", "trip2026");
     await shot("3-password");
     const pwd = await downloadOf(() => page.click('[data-act="pde-dl-go"]'));
     ok(await needsPw(pwd.bytes) && /GRADED/.test((await info(pwd.bytes, "trip2026")).pages[0].text), "a download with a password needs it to open, and opens with it");
@@ -261,7 +264,7 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     await page.evaluate(() => { const d = window.__sbProStudy.dlg(); if (d.open) d.close(); });
 
     /* Convert */
-    ok(/Convert/.test(await page.evaluate(() => window.SBPDFT.filesBtns())) && !/PDF Batch/.test(await page.evaluate(() => window.SBPDFT.filesBtns())), "Files has Convert; PDF Batch is hidden for now (it still works when opened)");
+    ok(/PDF Tools/.test(await page.evaluate(() => window.SBPDFT.filesBtns())) && !/PDF Batch/.test(await page.evaluate(() => window.SBPDFT.filesBtns())), "Files has one PDF Tools button (Convert is in it); PDF Batch is hidden for now (it still works when opened)");
     await act("pdt-convert"); await page.waitForSelector("#pdtConv[open]");
     await page.selectOption('#pdtConv [data-pdt="pick"]', "f3"); await page.waitForSelector('#pdtConv input[name="pdtTo"]');
     const docx = await downloadOf(() => page.click('#pdtConv [data-pdt="go"]'));

@@ -1,6 +1,6 @@
 // node tests/smart-cards-pro.e2e.js
-// Smart Flashcards is Pro only: smart scheduling (FSRS) runs only with Pro. A free account reviews on the Classic steps, and Smart in
-// a deck's Scheduling shows a PRO badge and opens the Pro sheet instead of switching
+// Smart Review is Pro only: smart scheduling (FSRS) runs only with Pro, on every deck by default. A free account reviews on the Classic
+// steps; Review Timing in Settings shows a PRO badge and choosing Smart opens the Pro sheet instead of switching
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const root = path.join(__dirname, "..");
@@ -26,14 +26,18 @@ const SEED = {v: 2, updated: 1, tasks: [], notes: [], files: [], settings: {}, c
       if (!free) await page.evaluate(() => { SBPRO.locked = () => false; SBPRO.isPro = () => true; });
       const prev = await page.evaluate(() => { const d = window.__sbSync.state.decks.d1; return SBPRO.cardPreview(d, d.cards[0], "good"); });
       ok(free ? prev === "" : /^\d{4}-\d{2}-\d{2}$/.test(prev), `${who}: smart scheduling ${free ? "doesn't run (Classic steps)" : "runs"}: ${JSON.stringify(prev)}`);
-      await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "pro-dk-stats"; b.dataset.id = "d1"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
-      await page.waitForSelector('[data-act="pro-dk-sched"][data-id="smart"]');
-      const st = await page.evaluate(() => { const s = document.querySelector('[data-act="pro-dk-sched"][data-id="smart"]'); return {pressed: s.getAttribute("aria-pressed"), badge: !!s.querySelector(".pro-badge")}; });
-      ok(free ? st.pressed === "false" && st.badge : st.pressed === "true" && !st.badge, `${who}: Smart is ${free ? "off, with a PRO badge" : "on, with no badge"}: ` + JSON.stringify(st));
+      // Review Timing is one setting (Settings, Study Plan, Flashcards), not a switch on each deck; a deck's stats link to it
+      await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "pro-dk-timing"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
+      await page.waitForSelector('select[data-act="fc-timing"]', {state: "attached"});
+      const sel = await page.evaluate(() => { const s = document.querySelector('select[data-act="fc-timing"]'), r = s.closest("[data-us-key]"); return {v: s.value, badge: !!(r && r.querySelector(".pro-badge"))}; });
+      ok(free ? sel.v === "classic" && sel.badge : sel.v === "smart" && !sel.badge, `${who}: Settings' Review Timing reads ${free ? "Classic, with a PRO badge" : "Smart, the default"}: ` + JSON.stringify(sel));
+      await page.evaluate(v => { const s = document.querySelector('select[data-act="fc-timing"]'); s.value = v; s.dispatchEvent(new Event("change", {bubbles: true})); }, free ? "smart" : "classic"); await page.waitForTimeout(400);
       if (free) {
-        await page.click('[data-act="pro-dk-sched"][data-id="smart"]'); await page.waitForTimeout(500);
-        const after = await page.evaluate(() => ({sched: window.__sbSync.state.decks.d1.sched || "", plan: !!document.querySelector("dialog[open] .plan-sheet"), smartOn: !!document.querySelector('[data-act="pro-dk-sched"][data-id="smart"][aria-pressed="true"]')}));
-        ok(after.sched !== "smart" && after.plan && !after.smartOn, "free: tapping Smart opens the Pro sheet and doesn't switch the deck: " + JSON.stringify(after));
+        const after = await page.evaluate(() => ({t: window.__sbProStudy.state().settings.reviewTiming || "", plan: !!document.querySelector("dialog[open] .plan-sheet")}));
+        ok(after.t !== "smart" && after.plan, "free: choosing Smart opens the Pro sheet and changes nothing: " + JSON.stringify(after));
+      } else {
+        const off = await page.evaluate(() => { const d = window.__sbSync.state.decks.d1; return {t: window.__sbProStudy.state().settings.reviewTiming, prev: SBPRO.cardPreview(d, d.cards[0], "good")}; });
+        ok(off.t === "classic" && off.prev === "", "Pro: Classic in Settings turns Smart off for every deck: " + JSON.stringify(off));
       }
       ok(!errs.length, `${who}: no page errors: ` + errs.join(" | "));
       await ctx.close();

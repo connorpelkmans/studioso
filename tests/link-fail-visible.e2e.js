@@ -60,7 +60,7 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     await page.evaluate(() => SBCOMP.open()); await page.waitForSelector("dialog[open] .cp-tile"); await page.click('dialog[open] .cp-tile [data-act="comp-pick"]'); await page.waitForTimeout(400); await page.keyboard.press("Escape"); await page.waitForTimeout(500);
     await page.evaluate(() => { window.__cpSaid = []; new MutationObserver(() => { const t = document.querySelector(".cp-bubble.on .cp-b-t"); if (t && t.textContent && window.__cpSaid[window.__cpSaid.length - 1] !== t.textContent) window.__cpSaid.push(t.textContent); }).observe(document.body, {subtree: true, childList: true, characterData: true}); });
     await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-ai"; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForSelector("#aiGo");
-    if (!(await page.evaluate(() => document.getElementById("aiLinkD").open))) await page.click("#aiLinkD summary");
+    await page.click('[data-mk-tab="link"]');
     await page.fill("#aiLink", "https://www.example-school.edu/biology/osmosis-notes");
     await page.evaluate(() => { const b = document.getElementById("aiQuiz"); if (b && !b.checked) b.click(); document.querySelector("#dlg .sheet-body").scrollTop = 0; });
     await page.click("#aiGo");
@@ -81,7 +81,7 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
       const p2 = await c2.newPage(); const e2 = []; p2.on("pageerror", e => e2.push(e.message));
       await p2.goto(base); await p2.waitForFunction(() => window.__sbSync && window.SBLINKCARDS);
       await p2.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-ai"; document.body.appendChild(b); b.click(); b.remove(); }); await p2.waitForSelector("#aiGo");
-      if (!(await p2.evaluate(() => document.getElementById("aiLinkD").open))) await p2.click("#aiLinkD summary");
+      await p2.click('[data-mk-tab="link"]');
       await p2.fill("#aiLink", "https://www.youtube.com/watch?v=ESABTN4VtrA"); await p2.click("#aiGo"); await p2.waitForTimeout(300);
       ok(/Paste the video's transcript first/.test(await p2.textContent("#aiStatus")) && !sent.length, "a YouTube link asks for its transcript, and nothing is sent");
       await p2.fill("#aiYtTr", TRANSCRIPT); await p2.click("#aiGo"); await p2.waitForSelector("#arSave", {timeout: 15000});

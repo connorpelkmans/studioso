@@ -5,7 +5,8 @@
      a Writing view in Review (papers with data and upcoming essays and reports, plus My Library and Zotero without picking a paper); a
      Break It Down step opens its matching tab; Today's Plan suggests Check Citations (one row) on or the day before the due date when the
      saved draft hasn't been checked since it changed. Free accounts see a PRO badge, which opens the Pro sheet.
-   - Tabs: Check, Sources, Quotes, Outline. Opening lands on Check, or on Sources for a paper with sources but no draft yet. A strip on every
+   - Stages: Research, Outline, Draft, Check, Submit (STAGE below), worked out from the paper; opening lands on the current stage's tab.
+   - Tabs: My Doc, Citations (the citation check, called Check below), Sources, Quotes, Outline, Rubric (Rubric Check). Formerly: a strip on every
      tab says how far along the paper is (sources · quotes · placed · last check), each part a way to its tab.
    - Citations are made by citeproc-js (the CSL processor Zotero itself uses, vendor/citeproc-2.4.63) with real CSL styles, so the output is
      the same as Zotero's: 8 styles come with the app and work offline (APA 7, MLA 9, Chicago author-date and notes-bibliography, IEEE,
@@ -792,7 +793,9 @@ const CITE = (() => {
     const Q = /[“"]([^”"\n]{30,500})[”"]/g;
     while ((m = Q.exec(body))) {
       const after = body.slice(m.index + m[0].length, m.index + m[0].length + 160), before = body.slice(Math.max(0, m.index - 200), m.index);
-      const sAfter = after.split(/(?<=[.?!])\s+(?=[\p{Lu}“"])/u)[0], sBefore = before.split(/[.?!]\s+(?=[\p{Lu}“"])/u).pop();
+      // a quote that ends its sentence inside the marks (…in first period.") has nothing after it in that sentence: the next
+      // sentence's citation belongs to the next sentence
+      const sAfter = /[.?!]$/.test(m[1]) && /^\s+[\p{Lu}“"]/u.test(after) ? "" : after.split(/(?<=[.?!])\s+(?=[\p{Lu}“"])/u)[0], sBefore = before.split(/[.?!]\s+(?=[\p{Lu}“"])/u).pop();
       const has = s => /\([^()]*(\d|n\.\s?d\.)[^()]*\)/.test(s) || /\[\d{1,3}/.test(s) || /^[.,;:]?\s*\d{1,3}\b/.test(s) || /^[.,;:]?\s*[⁰¹²³⁴⁵⁶⁷⁸⁹]/.test(s) || (kind === "author" && named.some(x => famRe(keyName(x)).test(s)));
       if (!has(sAfter) && !has(sBefore)) bare.push([m[1].split(/\s+/).slice(0, 8).join(" "), m.index, m[0].length]);
     }
@@ -966,7 +969,13 @@ const CITE = (() => {
     const order = Object.keys(refs || {}), todo = sources.filter(s => refs && refs[s.id] && !has(s)).sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id)), already = sources.filter(s => has(s)).map(s => s.id), entry = s => o.num ? refs[s.id] : unnum(refs[s.id]);
     if (!todo.length) return {edits: [], added: [], already};
     if (!ref) return {edits: [refAppend(draft, o.head || "References", todo.map(entry))], added: todo.map(s => s.id), already, made: true};
-    if (isNumbered(ents)) return {edits: [], added: [], already, numbered: true, left: todo.map(s => s.id)};
+    if (isNumbered(ents)) {
+      const last = ents[ents.length - 1], nums = ents.map(e => { const k = /^\s*(?:\[(\d{1,3})\]|(\d{1,3})[.)])/.exec(e.t); return k ? Number(k[1] || k[2]) : 0; });
+      const br = /^\s*\[\d/.test(last.t), dot = (/^\s*\d{1,3}([.)])/.exec(last.t) || [])[1] || ".", sep = ents.length >= 2 && /^\s*\n\s*\n/.test(draft.slice(ents[ents.length - 2].at + ents[ents.length - 2].len, last.at)) ? "\n\n" : "\n";
+      let n = Math.max(0, ...nums);
+      const to = todo.map(s => { n++; return sep + (br ? `[${n}] ` : `${n}${dot} `) + unnum(refs[s.id]); }).join("");
+      return {edits: [{at: last.at + last.len, len: 0, from: "", to, k: "~num"}], added: todo.map(s => s.id), already, numberedEnd: true};
+    }
     return {edits: todo.map(s => refInsert(draft, ref, ents, entry(s))).filter(Boolean), added: todo.map(s => s.id), already};
   }
   function capDraft(s, max){
@@ -1159,6 +1168,75 @@ const CITE = (() => {
 })();
 /*CITE-END*/
 
+/* ---------- Stages: Research, Outline, Draft, Check, Submit ----------
+   Where a paper stands, worked out only from what is on it: its sources, its outline, its draft's words against the length the
+   assignment asks for, its checks (the citation check and Rubric Check on the draft as it is now), and whether it is done.
+   The pure part is between STAGE-START and STAGE-END. */
+/*STAGE-START*/
+const STAGE = (() => {
+  const KEYS = ["research", "outline", "draft", "check", "submit"];
+  const NAME = {research: "Research", outline: "Outline", draft: "Draft", check: "Check", submit: "Submit"};
+  const fmt = n => Math.round(Number(n) || 0).toLocaleString("en-US");
+  const num = s => { const n = Number(String(s).replace(/[,\s]/g, "")); return n >= 100 && n <= 30000 ? n : 0; };
+  /* The length the assignment asks for, from its instructions: {lo, hi, aim, how} in words, or null.
+     "1,500 words" (about 1,500: within 10% either way), "900-1100 words", "between 1,200 and 1,500 words", "at least 1,200 words",
+     "no more than 800 words", "a 2000-word essay". aim is what the draft is measured against for progress. */
+  function goal(text){
+    const s = String(text || "").replace(/(\d),(\d{3})\b/g, "$1$2"), N = "(\\d{3,5})", W = "[\\s-]*(?:words?|wds)\\b";
+    let m = new RegExp(`\\b(?:between\\s+)?${N}\\s*(?:-|–|—|to|and)\\s*${N}${W}`, "i").exec(s);
+    if (m && num(m[1]) && num(m[2]) > num(m[1])) return {lo: num(m[1]), hi: num(m[2]), aim: num(m[1]), how: "range"};
+    m = new RegExp(`\\b(?:no more than|not more than|a maximum of|maximum of|maximum|max\\.?|up to|at most|under|not (?:to )?exceed(?:ing)?|limit(?: of)?)\\s+${N}${W}`, "i").exec(s);
+    if (m && num(m[1])) return {lo: 0, hi: num(m[1]), aim: num(m[1]), how: "max"};
+    m = new RegExp(`\\b(?:at least|a minimum of|minimum of|minimum|min\\.?|no (?:fewer|less) than|more than|over)\\s+${N}${W}`, "i").exec(s);
+    if (m && num(m[1])) return {lo: num(m[1]), hi: 0, aim: num(m[1]), how: "min"};
+    m = new RegExp(`\\b${N}${W}`, "i").exec(s);
+    if (m && num(m[1])) { const n = num(m[1]); return {lo: Math.round(n * 0.9), hi: Math.round(n * 1.1), aim: n, how: "about"}; }
+    return null;
+  }
+  // a length the student gave once (when the instructions don't say)
+  const given = n => (n = Math.round(Number(n) || 0)) >= 100 && n <= 30000 ? {lo: Math.round(n * 0.9), hi: Math.round(n * 1.1), aim: n, how: "about"} : null;
+  // "1,500", "900 to 1,100", "at least 1,200", "at most 800"
+  const goalTxt = g => !g ? "" : g.how === "range" ? `${fmt(g.lo)} to ${fmt(g.hi)}` : g.how === "min" ? `at least ${fmt(g.lo)}` : g.how === "max" ? `at most ${fmt(g.hi)}` : fmt(g.aim);
+  // in range: at least lo (when there is one) and at most hi (when there is one)
+  const inRange = (w, g) => !!g && w > 0 && (!g.lo || w >= g.lo) && (!g.hi || w <= g.hi);
+  // progress from the draft's words: never 100 (only handing it in finishes it)
+  const pct = (w, g) => g && g.aim > 0 && w > 0 ? Math.max(1, Math.min(95, Math.round(w / g.aim * 100))) : null;
+  /* s: {done, src, min, q, secs, filled, placed, words, goal, chk: null | {err} (the citation check of the draft as it is now),
+     rub (a rubric is found), rubRun (a Rubric Check of the draft as it is now)}.
+     Returns {key, met: {research, ...}, line, sub, steps: [{k, name, state: done|now|todo}]} */
+  function of(s){
+    s = s || {}; const g = s.goal || null, w = Number(s.words) || 0, chk = s.chk || null;
+    const met = {
+      research: (s.src || 0) >= Math.max(1, s.min || 0),
+      outline: (s.secs || 0) >= 1 && ((s.placed || 0) >= 1 || (s.filled || 0) >= 1),
+      // with a length to reach: reaching it (the lower end); without one: a check run on the draft says it is a draft to check
+      draft: w > 0 && (g ? w >= (g.lo || Math.round(g.aim * 0.9)) : !!(chk || s.rubRun)),
+      check: w > 0 && !!chk && !chk.err && (!s.rub || !!s.rubRun),
+      submit: !!s.done
+    };
+    let key;
+    if (s.done) key = "done";
+    else if (w > 0) key = !met.draft ? "draft" : met.check ? "submit" : "check";
+    else if ((s.secs || 0) >= 1) key = met.outline ? "draft" : "outline";
+    else if ((s.src || 0) || (s.q || 0)) key = met.research ? "outline" : "research";
+    else key = "research";
+    const at = key === "done" ? KEYS.length : KEYS.indexOf(key);
+    const steps = KEYS.map((k, i) => ({k, name: NAME[k], state: key === "done" || (i < at && met[k]) ? "done" : i === at ? "now" : "todo"}));
+    const pl = (n, x) => `${fmt(n)} ${x}${n === 1 ? "" : "s"}`;
+    const sub = {
+      research: s.min ? `${Math.min(s.src || 0, 99)} of ${s.min} sources` : s.src ? pl(s.src, "source") + (s.q ? `, ${pl(s.q, "quote")}` : "") : "no sources yet",
+      outline: s.secs ? `${pl(s.secs, "section")}, ${fmt(s.placed || 0)} quote${s.placed === 1 ? "" : "s"} placed` : "no outline yet",
+      draft: g ? (g.how === "max" ? `${fmt(w)} words, ${goalTxt(g)}` : `${fmt(w)} of ${goalTxt(g)} words`) : w ? pl(w, "word") : "not started",
+      check: !w ? "no draft yet" : chk && chk.err ? `${pl(chk.err, "citation")} to fix` : !chk ? "citations not checked yet" : s.rub && !s.rubRun ? "Rubric Check next" : "checked",
+      submit: s.done ? "handed in" : "ready to hand in"
+    };
+    const line = key === "done" ? "Submitted" : `${NAME[key]}: ${sub[key]}`;
+    return {key, met, steps, sub, line};
+  }
+  return {KEYS, NAME, goal, given, goalTxt, inRange, pct, of, fmt};
+})();
+/*STAGE-END*/
+
 /* ---------- Styles and the citeproc engine ---------- */
 const CP_DIR = "vendor/citeproc-2.4.63/", CP_JS = CP_DIR + "citeproc.js", CP_SRI = "sha384-u7+IHwmJnrn4elC1/IsDA0jzpAmRvPzvDzPXbUaKxsJF1DLQJnzP8asXC2uhD8XJ";
 const BUILT = [["apa", "APA 7th edition"], ["modern-language-association", "MLA 9th edition"], ["chicago-author-date", "Chicago 18th (author-date)"], ["chicago-notes-bibliography", "Chicago 18th (notes and bibliography)"],
@@ -1257,13 +1335,34 @@ const zItem = (x, lib) => { const c = CITE.clean(Object.assign({}, x.csljson || 
 const BETA = true;
 const betaHead = html => BETA ? html.replace(/(<span class="sh-kick">[^<]*)(<\/span>)/, '$1<span class="sb-beta" title="Beta: still being improved">Beta</span>$2').replace(/(<span class="g2-ring sh-ring"[^>]*>)/, '$1<span class="sb-beta sb-beta-alt" aria-hidden="true">Beta</span>') : html;
 const PRO_WHY = "Writing Studio is part of Studyboard Pro: a reference manager for every paper, with Zotero's citation engine and thousands of styles, quotes from your highlights, an outline and a citation check.";
+
+/* The free plan: the whole Studio on one paper a term (PLAN "writing" in 10-plan.js, kept for good). The paper that used it opens as it
+   does on Pro, for good, and stays open in later terms; any other paper (and My Library and Zotero without a paper) is Pro. */
+const wsPlan = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+const freeHere = id => { const L = wsPlan(); try { return !!(id && L && L.runUsedOn && L.runUsedOn("writing", id)); } catch (e) { return false; } };
+const freeLeft = () => { const L = wsPlan(); try { return L && L.runsLeft ? L.runsLeft("writing") : 0; } catch (e) { return 0; } };
+// locked for this paper (no id: anything without a paper)
+// (the free paper is the free plan's paper slot, "one of each": PLAN.unlocked opens every Pro tool on it until it's due; the
+// Writing Studio keeps it open for good)
+const lockedFor = id => !!(window.SBPRO && SBPRO.locked()) && !freeHere(id) && !(id && wsPlan() && wsPlan().unlocked && wsPlan().unlocked(id));
+// what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
+const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">PRO</span>';
+// offer this term's free paper (asked first: it's one a term); resolves true once it's this paper's
+async function useFree(id){
+  const t = state.tasks[id], L = wsPlan(); if (!t || !L) return false;
+  if (!(freeLeft() > 0)) { if (L.runsGone) L.runsGone("writing", PRO_WHY); else L.openSheet(PRO_WHY); return false; }
+  const a = await askBox({title: "Use Your Free Paper?", text: `The free plan gets the whole Writing Studio on one paper a term: sources, quotes from your highlights, an outline and a citation check. Use it on ${t.title}? It stays open for this paper for good, as much as you like. Your next free paper comes next term.`, yes: "Use It Here", alt: "See Pro", no: "Not Now"});
+  if (a === "alt") { L.openSheet(PRO_WHY); return false; }
+  if (a !== true) return false;
+  return !!(await L.takeRun("writing", id, {quiet: true, why: PRO_WHY}));
+}
 const ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 1.5zM4 19.5A2 2 0 0 0 6 21h12"/><path d="M9 7h6M9 11h4"/></svg>';
 const WRITING = /\b(essay|paper|report|presentation|thesis|dissertation|draft|write[- ]?up|reflection|proposal|review|portfolio|speech|article|memo|brief|research|annotated|bibliography|literature)\b/i;
 // a paper that already has something in Writing Studio: sources, quotes or a saved draft
 const hasData = t => !!(t && t.ws && typeof t.ws === "object" && ((Array.isArray(t.ws.src) && t.ws.src.length) || (Array.isArray(t.ws.q) && t.ws.q.length) || (t.ws.draft && t.ws.draft.t)));
 // a problem set, worksheet or homework is an Assignment with nothing to write a paper for, unless its title says there's writing
 const NOT_WRITING = /\b(homework|hw\s*\d*|problem\s*sets?|psets?|p-?sets?|worksheets?|exercises?|problems?|quiz(z?es)?|practice)\b/i;
-const eligible = t => !!t && !t.prepFor && !t.breakdownOf && (hasData(t) || (t.status !== "done" && ((["Assignment", "Project", "Lab"].includes(t.type) && !(NOT_WRITING.test(String(t.title || "")) && !WRITING.test(String(t.title || "")))) || (t.type === "Other" && WRITING.test(String(t.title || ""))))));
+const eligible = t => !!t && !t.prepFor && !t.breakdownOf && (hasData(t) || (!(window.SBPRESENT && SBPRESENT.isTalk && SBPRESENT.isTalk(t)) && (t.status !== "done" && ((["Assignment", "Project", "Lab"].includes(t.type) && !(NOT_WRITING.test(String(t.title || "")) && !WRITING.test(String(t.title || "")))) || (t.type === "Other" && WRITING.test(String(t.title || "")))))));
 // The draft kept on the paper (t.ws.draft): its text (capped), where it came from and when; and the last check (t.ws.chk): when, on which version of
 // the draft, and what it found (the issues' titles, so the next check can say what changed)
 const MAX_SRC = 150, MAX_Q = 300, MAX_SEC = 30, MAX_DRAFT = 60000;
@@ -1278,7 +1377,7 @@ function wsOf(t){
     draft: d ? {t: d.t, from: String(d.from || ""), fid: d.fid || "", nid: d.nid || "", r: d.r || "", at: Number(d.at) || 0, h: d.h || CITE.hash(d.t), fx: Number(d.fx) || 0, ld: !!d.ld} : null,
     ld: ldNorm(w.ld),
     chk: c ? {at: Number(c.at) || 0, h: c.h || "", keys: Array.isArray(c.keys) ? c.keys.slice(0, 60) : [], err: Number(c.err) || 0, warn: Number(c.warn) || 0, cited: Number(c.cited) || 0, total: Number(c.total) || 0} : null,
-    tk: Array.isArray(w.tk) ? w.tk.slice(0, 20) : []};
+    tk: Array.isArray(w.tk) ? w.tk.slice(0, 20) : [], wt: Number(w.wt) > 0 || Number(w.wt) === -1 ? Number(w.wt) : 0};
 }
 const makeDraft = (text, o) => { const t = CITE.capDraft(text, MAX_DRAFT); return Object.assign({t, at: Date.now(), h: CITE.hash(t)}, o || {}); };
 function reqText(t){
@@ -1293,7 +1392,16 @@ function save(t, w, label, extra, more){
   if (w.draft) ws.draft = {t: w.draft.t, from: w.draft.from || "", fid: w.draft.fid || undefined, nid: w.draft.nid || undefined, r: w.draft.r || undefined, at: w.draft.at, h: w.draft.h, fx: w.draft.fx || undefined, ld: w.draft.ld ? 1 : undefined};
   if (w.ld) ws.ld = w.ld;
   if (w.chk) ws.chk = w.chk;
-  const changes = [{kind: "task", id: t.id, after: Object.assign(clone(cur), {ws})}].concat(more || []);
+  if (w.wt) ws.wt = w.wt;
+  const after = Object.assign(clone(cur), {ws});
+  // Progress counts: the draft's words against the length asked for set the task's progress (at most 95%: handing it in finishes
+  // it), unless the student set the progress by hand after the draft last changed
+  { const g = goalOf(cur, w), words = w.draft ? wordsIn(w.draft.t) : 0, p = STAGE.pct(words, g), byHand = Number(cur.pctAt) || 0;
+    if (p != null && cur.status !== "done" && !MILESTONE(cur.type) && !(byHand > (Number(w.draft.at) || 0)) && p !== Math.round(Number(cur.pct) || 0)) {
+      after.pct = p;
+      if (cur.status === "todo") { after.status = "doing"; if (typeof nextOrder === "function") after.order = nextOrder("doing"); }
+    } }
+  const changes = [{kind: "task", id: t.id, after}].concat(more || []);
   // a Break It Down step whose part is now clearly met is ticked done, in the same change (one Undo takes both back)
   const ticks = stepTicks(cur, w);
   if (ticks.length) {
@@ -1360,17 +1468,99 @@ function milestoneOf(t){
     : tab === "quotes" ? `${w.q.length} quote${w.q.length === 1 ? "" : "s"}` : tab === "outline" ? (w.out.length ? "Outline" : "Start the outline") : c ? (c.err ? `${c.err} to fix` : "Citations checked") : "Check citations";
   return {parent, tab, label, done: tab === "sources" ? want > 0 && w.src.length >= want : tab === "check" ? !!c && !c.err : false};
 }
+/* Stages: where the paper is (STAGE.of), from the paper itself and its checks. The length to reach comes from the assignment's
+   instructions, or from the student, asked once (w.wt; -1 when they said they don't know). */
+const goalOf = (t, w) => STAGE.goal(reqText(t)) || STAGE.given(w.wt);
+function rubricOf(t, d){
+  const R = window.SBRUBRIC; if (!R || !R.found) return {rub: false, run: null};
+  try { const run = R.lastRun(t); return {rub: !!(R.found(t) || run), run: run && d && run.h === R.RBC.hash(String(d.t).trim()) ? run : null, last: run}; } catch (e) { return {rub: false, run: null}; }
+}
+function stageOf(t){
+  const w = wsOf(t), d = w.draft, words = d ? wordsIn(d.t) : 0, g = goalOf(t, w), rb = rubricOf(t, d);
+  const placed = w.q.filter(q => q.sec && w.out.some(s => s.id === q.sec)).length, filled = w.out.filter(s => String(s.n || "").trim() || w.q.some(q => q.sec === s.id)).length;
+  const chk = d && w.chk && w.chk.h === d.h ? {err: w.chk.err, warn: w.chk.warn} : null;
+  const s = STAGE.of({done: t.status === "done", src: w.src.length, min: CITE.rules(reqText(t)).min || 0, q: w.q.length, secs: w.out.length, filled, placed, words, goal: g, chk, rub: rb.rub, rubRun: !!rb.run});
+  return Object.assign(s, {w, g, words, chk, rub: rb.rub, rubRun: rb.run, rubLast: rb.last || null});
+}
+// the tab each stage opens on
+function stageTab(s){
+  if (s.key === "research") return "sources";
+  if (s.key === "outline") return "outline";
+  if (s.key === "draft" || s.key === "done") return "doc";
+  if (s.key === "check") return !s.chk || s.chk.err ? "check" : "rubric";
+  return "submit";
+}
+const STAGE_OF_TAB = {sources: "research", quotes: "research", outline: "outline", doc: "draft", check: "check", rubric: "check", submit: "submit"};
+// the step's own way in (a stage done or still to come opens its tab; Check opens the check still to do)
+const stepTab = (k, s) => k === "research" ? "sources" : k === "outline" ? "outline" : k === "draft" ? "doc" : k === "check" ? (s.chk && !s.chk.err && s.rub ? "rubric" : "check") : "submit";
+const STEP_GO = {research: ["Start Research", "Continue Research"], outline: ["Start the Outline", "Open Outline"], draft: ["Start the Draft", "Open Draft"], check: ["Run the Checks", "Run the Checks"], submit: ["Ready to Submit", "Ready to Submit"]};
+const stepGo = s => s.key === "done" ? "" : STEP_GO[s.key][s.key === "research" ? (s.w.src.length ? 1 : 0) : s.key === "outline" ? (s.w.out.length ? 1 : 0) : s.key === "draft" ? (s.words ? 1 : 0) : 0];
+const DONE_IC = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
+/* The tracker at the top of Writing Studio: the five stages (each a way to its tab), then where the paper is now in one line */
+function stagesHtml(t, w, line){
+  const s = stageOf(t), here = STAGE_OF_TAB[W.tab] || "";
+  const steps = s.steps.map((x, i) => `<li class="ws-stg is-${x.state}${here === x.k ? " is-here" : ""}"><button type="button" data-ws-go="${stepTab(x.k, s)}" ${x.state === "now" ? 'aria-current="step"' : ""} aria-label="${esc(x.name)}: ${esc(x.state === "done" ? "done" : x.state === "now" ? "now, " + s.sub[x.k] : s.sub[x.k])}"><span class="ws-stg-i" aria-hidden="true">${x.state === "done" ? DONE_IC : i + 1}</span><span class="ws-stg-n">${x.name}</span></button></li>`).join("");
+  // the length, asked once when the instructions don't give one (only once there's a draft to measure)
+  const ask = line && !s.g && !w.wt && s.words > 0 && t.status !== "done" ? `<span class="ws-wt"><label><span class="mini">How many words should it be?</span><input type="number" inputmode="numeric" min="100" max="30000" step="50" data-ws-wt aria-label="How many words it should be" data-noenter></label><button type="button" class="btn small" data-ws-wtset>Set</button><button type="button" class="link-btn" data-ws-wtno>Not Sure</button></span>` : "";
+  return `<nav class="ws-stages" aria-label="Where this paper is"><ol>${steps}</ol>${line ? `<p class="ws-stg-line" role="status"><b>${esc(s.key === "done" ? "Submitted" : STAGE.NAME[s.key])}</b>${s.key === "done" ? "" : `<span>${esc(s.sub[s.key])}</span>`}${ask}</p>` : ""}</nav>`;
+}
+/* Ready to Submit: what can be told from the paper as it is, then Mark Done */
+function readyHtml(t, w){
+  const s = stageOf(t), d = w.draft, st = styleOf(t, w), head = CITE.headingOf(st, styleFmt(st)), row = (ok, title, sub, btn) => `<li class="ws-rdy ${ok === true ? "ok" : ok === false ? "todo" : "na"}"><span class="ws-rdy-i" aria-hidden="true">${ok === true ? DONE_IC : ok === false ? "!" : "–"}</span><span class="ws-rdy-t"><b>${title}</b>${sub ? `<span class="mini">${sub}</span>` : ""}</span>${btn || ""}</li>`;
+  const go = (tab, label) => `<button type="button" class="btn small" data-ws-go="${tab}">${label}</button>`;
+  const rows = [];
+  // every citation matched: the citation check of the draft as it is now
+  if (!d) rows.push(row(false, "No paper yet", "Add your paper on My Doc, and the checks can run.", go("doc", "Go to My Doc")));
+  else rows.push(s.chk ? (s.chk.err ? row(false, `${plural(s.chk.err, "citation")} to fix`, "From the citation check of this draft.", go("check", "Fix Citations")) : row(true, "Every citation matches a source", s.chk.warn ? `${plural(s.chk.warn, "thing")} to look at on Citations.` : "From the citation check of this draft.")) : row(false, "Citations not checked yet", "Check this draft's citations against your sources.", go("check", "Check Citations")));
+  // References complete: the "Your References" row's own reading
+  if (d && w.src.length) {
+    const B = bibOf(t, w); let a = null; if (B.ready) { try { a = CITE.refAdd(d.t, w.src, refsMap(t, w), {num: styleFmt(st) === "numeric", head}); } catch (e) { a = null; } }
+    rows.push(!a ? row(null, `Your ${esc(head)}`, "Getting your citation style ready…") : a.made ? row(false, `No ${esc(head)} list yet`, `Make it from your ${plural(w.src.length, "source")}.`, `<button type="button" class="btn small" data-ws-refadd ${W.busy ? "disabled" : ""}>Make My ${esc(head)}</button>`)
+      : a.added.length ? row(false, `${a.added.length === 1 ? "1 source isn't" : a.added.length + " sources aren't"} in your ${esc(head)}`, "", `<button type="button" class="btn small" data-ws-refadd ${W.busy ? "disabled" : ""}>Add ${a.added.length} Missing</button>`) : row(true, `Your ${esc(head)} has every source`, ""));
+  } else if (d) rows.push(row(null, `Your ${esc(head)}`, "No sources on this paper in Writing Studio.", go("sources", "Add Sources")));
+  // word count in range
+  if (d) rows.push(!s.g ? row(null, `${STAGE.fmt(s.words)} words`, "The instructions don't say how long it should be.") : STAGE.inRange(s.words, s.g) ? row(true, `${STAGE.fmt(s.words)} words`, `In range: ${esc(STAGE.goalTxt(s.g))} words.`)
+    : row(false, `${STAGE.fmt(s.words)} words`, (n => s.g.lo && s.words < s.g.lo ? `${STAGE.fmt(n(s.g.lo) - s.words)} short of ${STAGE.fmt(n(s.g.lo))}${s.g.how === "about" ? " (within 10% is fine)" : ""}.` : `${STAGE.fmt(s.words - n(s.g.hi))} over ${STAGE.fmt(n(s.g.hi))}${s.g.how === "about" ? " (within 10% is fine)" : ""}.`)(x => s.g.how === "about" ? s.g.aim : x), go("doc", "Open Draft")));
+  // the rubric's likely score
+  const R = window.SBRUBRIC;
+  const need = R && R.needOf ? R.needOf(t.id) : null, sc = s.rubRun && s.rubRun.sc, short = !!(need && sc && need.need > (sc.exact ? sc.pct.mid : sc.pct.hi));
+  if (R && s.rub) rows.push(sc ? row(!short, `Likely ${esc(R.likelyTxt(sc))}`, `${need ? `You need ${esc(String(need.need))}${need.goalLabel ? ` for your ${esc(need.goalLabel)}` : ""}. ` : ""}From Rubric Check of this draft. An estimate, not a grade.`, short ? go("rubric", "See What to Fix") : "") : s.rubLast ? row(false, "Your draft changed since Rubric Check", s.rubLast.sc ? `It was likely ${esc(R.likelyTxt(s.rubLast.sc))}.` : "", go("rubric", "Check Again")) : row(false, "Not checked against the rubric yet", "", go("rubric", "Check Against Rubric")));
+  else if (R && d) rows.push(row(null, "No rubric found for this task", "", go("rubric", "Add a Rubric")));
+  const todo = rows.filter(x => /ws-rdy todo/.test(x)).length;
+  return `<h3 class="fsec ws-rdy-h">Ready to Submit</h3><p class="mini" style="margin:0">${t.status === "done" ? "This paper is marked done." : todo ? `${plural(todo, "thing")} to look at before you hand it in.` : "Everything here looks ready. Hand it in, then mark it done."}</p><ul class="ws-ready">${rows.join("")}</ul>`;
+}
+/* The stage as one line, for a task's sheet and its row in Today's Plan: [line, its tab, the button's label] */
+function stageLine(t){
+  if (!t || inPreview() || !window.SBPRO || !eligible(t) || (t.status === "done" && !hasData(t))) return null;
+  const s = stageOf(t);
+  return {line: s.line, key: s.key, tab: stageTab(s), go: stepGo(s), n: s.key === "done" ? 5 : STAGE.KEYS.indexOf(s.key) + 1};
+}
+// a row in a task's sheet: "Draft: 820 of 1,500 words", a way into Writing Studio on that stage
+function sheetRow(t){
+  const L = stageLine(t); if (!L) return null;
+  return [ICON.replace(/width="16" height="16"/, 'width="18" height="18"'), `<button type="button" class="link-btn ws-tsk-l" data-act="ws-stage" data-id="${esc(t.id)}" data-ws-to="${L.tab}">${esc(L.line)}</button>`, L.key === "done" ? "Writing Studio" : `Writing Studio · stage ${L.n} of 5`];
+}
+// on a big paper's row in Today's Plan (the time the plan gives it is a session of its current stage) and a paper with work in Writing Studio
+function planLine(t, x){
+  if (!t || t.status === "done" || !(x && x.bigStart) && !hasData(t)) return "";
+  const L = stageLine(t); if (!L || !L.go) return "";
+  return `<span class="pr-ws"><span class="pr-ws-l">${esc(L.line)}</span> <button type="button" class="link-btn" data-act="ws-open" data-id="${esc(t.id)}" data-ws-to="${L.tab}">${esc(L.go)}</button></span>`;
+}
+// the draft on My Doc (for Rubric Check opened from a task's sheet)
+const draftOf = id => { const t = state.tasks[id], w = t ? wsOf(t) : null; return w && w.draft ? w.draft.t : ""; };
 function taskBtn(t){
   if (!t || inPreview() || !window.SBPRO) return "";
-  const pro = SBPRO.locked() ? ' <span class="pro-badge">PRO</span>' : "";
-  const m = milestoneOf(t);
+  const m = milestoneOf(t), pro = badgeFor(m ? m.parent.id : t.id);
   // in a task's sheet the row is tight: the short label there (like Rubric Check's), the full name for the tooltip and screen readers
   if (m) return `<button type="button" class="btn ws-btn ws-ms${m.done ? " is-met" : ""}" data-act="ws-open" data-id="${esc(m.parent.id)}" data-ws-to="${m.tab}" title="Open ${esc(m.parent.title)} in Writing Studio" aria-label="Writing Studio: ${esc(m.label)}">${ICON}<span class="ws-long">Writing Studio</span><span class="ws-step">${m.done ? "✓ " : ""}${esc(m.label)}</span>${pro}</button>`;
   if (!eligible(t)) return "";
+  // (Rubric Check has its own button in the task's sheet, the same on the free plan and Pro: SBRUBRIC.taskBtn)
   return `<button type="button" class="btn ws-btn" data-act="ws-open" data-id="${esc(t.id)}" title="Writing Studio" aria-label="Writing Studio">${ICON}<span class="ws-long">Writing Studio</span><span class="ws-short">Writing</span>${pro}</button>`;
 }
 // A small chip on Board cards and Do This Next, only for a paper that already has something in Writing Studio (cards stay uncluttered)
-function chip(t){
+function chip(t, o){
+  // in Do This Next (the time Today's Plan gives a paper): the paper's stage, and a way into Writing Studio on it
+  if (o && o.stage && t && t.status !== "done") { const L = stageLine(t); if (L && L.go) return `<button type="button" class="ws-chip ws-chip-stage" data-act="ws-open" data-id="${esc(t.id)}" data-ws-to="${L.tab}" aria-label="${esc(L.line)}. ${esc(L.go)} in Writing Studio">${ICON}<span>${esc(L.line)}</span><b class="ws-chip-go">${esc(L.go)}</b></button>`; }
   if (!t || inPreview() || !window.SBPRO || t.status === "done" || !hasData(t) || !eligible(t)) return "";
   const w = wsOf(t), c = w.chk && w.draft && w.chk.h === w.draft.h ? w.chk : null;
   const tip = [`${w.src.length} source${w.src.length === 1 ? "" : "s"}`, `${w.q.length} quote${w.q.length === 1 ? "" : "s"}`, c ? (c.err ? `${c.err} to fix` : "citations checked") : ""].filter(Boolean).join(" · ");
@@ -1406,7 +1596,7 @@ async function enrich(tid, sid, fid, getText){
 }
 function addQuote(tid, fid, h, o){
   const t = state.tasks[tid], f = state.files[fid]; if (!t || !f || !h || !h.t) return false;
-  if (window.SBPRO && SBPRO.locked()) { PLAN.openSheet(PRO_WHY); return false; }
+  if (lockedFor(tid)) { PLAN.openSheet(PRO_WHY); return false; }
   const w = wsOf(t); w.style = w.style || styleOf(t, w);
   if (w.q.some(q => q.hl === h.id && q.fid === fid)) { toast(`Already in ${t.title}`, null, {label: "Open", fn: () => open(tid, "quotes")}); return false; }
   if (w.q.length >= MAX_Q) { toast("This paper has as many quotes as it can hold."); return false; }
@@ -1436,15 +1626,15 @@ function readerTarget(fid){
   return ps.length === 1 ? {t: ps[0], studio: false, n: 0} : null;
 }
 function readerBar(fid){
-  if (!window.SBPRO || SBPRO.locked() || inPreview()) return "";
-  const x = readerTarget(fid); if (!x) return "";
+  if (!window.SBPRO || inPreview()) return "";
+  const x = readerTarget(fid); if (!x || lockedFor(x.t.id)) return "";
   if (RD && RD.fid === fid) RD.shown = true;
   return `<div class="pdr-ws" role="note">${ICON}<span class="pdr-ws-t">Writing Studio: <b>${esc(x.t.title)}</b></span><span class="mini" id="pdrWsN">${x.n ? `${x.n} quote${x.n === 1 ? "" : "s"} added` : "Highlight a passage to add it as a quote"}</span><span class="spacer"></span><button type="button" class="btn small" data-act="pdr-ws-back" data-id="${esc(x.t.id)}">${x.studio ? "Back to Writing Studio" : "Open"}</button></div>`;
 }
 // What the reader shows by a highlight just made, when it can go straight to a paper
 function hlPop(fid, h){
-  if (!h || h.m || !window.SBPRO || SBPRO.locked() || quotedIn(fid, h.id)) return "";
-  const x = readerTarget(fid); if (!x) return "";
+  if (!h || h.m || !window.SBPRO || quotedIn(fid, h.id)) return "";
+  const x = readerTarget(fid); if (!x || lockedFor(x.t.id)) return "";
   return `<span class="mini pdr-pop-lbl">Highlighted.</span><button type="button" class="btn small primary" data-act="pdr-paper-to" data-id="${esc(h.id)}" data-t="${esc(x.t.id)}" title="Add it to ${esc(x.t.title)}">Add as Quote</button>`;
 }
 function openReader(tid, fid, page){
@@ -1465,13 +1655,18 @@ dlg.addEventListener("close", () => {
 
 function open(id, tab){
   const t = state.tasks[id]; if (!t) return;
-  if (window.SBPRO && SBPRO.locked()) { PLAN.openSheet(PRO_WHY); return; }
+  if (lockedFor(id)) {
+    // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet
+    if (tab === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) { SBRUBRIC.open(id); return; }
+    // this term's free paper, offered for this one; else the Pro sheet
+    useFree(id).then(ok => { if (ok) open(id, tab); });
+    return;
+  }
   RD = null;
   if (W.tid !== id || W.hub) Object.assign(W, {tid: id, hub: "", paste: "", res: null, tab: "", found: null, show: null, diff: null, also: null, offerOff: false, okMsg: "", redo: false, attachFor: ""});
   Object.assign(W, {view: "", edit: null, err: "", busy: "", hlPick: null, imp: null, find: null, pick: null});
-  // Check comes first, and feeds the other tabs; a paper with sources but no draft yet opens on its Sources
-  if (tab) W.tab = tab;
-  else W.tab = "doc";
+  // it opens on the tab for the stage the paper is at (Research on Sources, Outline, Draft on My Doc, Check, Submit)
+  W.tab = tab && (TABS.includes(tab) || tab === "submit") ? tab : stageTab(stageOf(t));
   draw(true);
 }
 
@@ -1560,7 +1755,7 @@ const normText = s => String(s || "").toLowerCase().replace(/[‘’“”"']/g,
 const TABS = ["doc", "check", "sources", "quotes", "outline", "rubric"];
 function tabsHtml(w){
   const tb = (k, l, n) => `<button type="button" role="tab" class="ws-tab" data-ws-tab="${k}" aria-selected="${W.tab === k}" ${W.tab === k ? "" : 'tabindex="-1"'}>${l}${n != null ? ` <span class="ws-n">${n}</span>` : ""}</button>`;
-  return `<div class="ws-tabs" role="tablist" aria-label="Writing Studio">${tb("doc", "My Doc")}${tb("check", "Check")}${tb("sources", "Sources", w.src.length)}${tb("quotes", "Quotes", w.q.length)}${tb("outline", "Outline")}${window.SBRUBRIC ? tb("rubric", "Rubric") : ""}</div>`;
+  return `<div class="ws-tabs" role="tablist" aria-label="Writing Studio">${tb("doc", "My Doc")}${tb("check", "Citations")}${tb("sources", "Sources", w.src.length)}${tb("quotes", "Quotes", w.q.length)}${tb("outline", "Outline")}${window.SBRUBRIC ? tb("rubric", "Rubric") : ""}</div>`;
 }
 function styleSel(st){
   const ext = extStyles(), ids = BUILT.map(b => b[0]).concat(Object.keys(ext).filter(k => !BUILT_FMT[k]));
@@ -1575,16 +1770,6 @@ function usage(t, w){
   const res = w.draft ? runCheck(t, w, w.draft.t) : null, dn = w.draft ? normText(w.draft.t) : "";
   W.use = {key, tid: t.id, res, cited: new Set(res ? res.citedIds : []), used: q => !!dn && dn.includes(normText(q.t).slice(0, 80))};
   return W.use;
-}
-// The strip at the top of every tab: how far along the paper is, each part a way to its tab
-function stripHtml(t, w){
-  // the Check tab shows the saved draft's results live, so the strip counts the same live results (the saved check could be
-  // missing or older: a draft kept but never checked showed "not checked yet" beside its results)
-  const placed = w.q.filter(q => q.sec && w.out.some(s => s.id === q.sec)).length, r = w.draft ? usage(t, w).res : null;
-  const c = r ? {err: r.issues.filter(x => x.k === "err").length, warn: r.issues.filter(x => x.k === "warn").length} : null, stale = false;
-  const chk = !w.draft ? "no draft yet" : c.err ? `check: ${c.err} to fix` : c.warn ? `check: ${c.warn} to look at` : "check: all good ✓";
-  const b = (tab, txt, cls) => `<button type="button" class="ws-sp${cls ? " " + cls : ""}${W.tab === tab ? " is-here" : ""}" data-ws-go="${tab}">${txt}</button>`;
-  return `<nav class="ws-strip" aria-label="This paper so far">${b("sources", plural(w.src.length, "source"))}<span class="ws-dot" aria-hidden="true"> · </span>${b("quotes", plural(w.q.length, "quote"))}<span class="ws-dot" aria-hidden="true"> · </span>${b("outline", `${placed} placed`)}<span class="ws-dot" aria-hidden="true"> · </span>${b("check", chk, c && !stale && c.err ? "bad" : c && !stale && !c.err && !c.warn ? "good" : "")}</nav>`;
 }
 function goalHtml(t, w){
   const r = CITE.rules(reqText(t)); if (!r.min) return "";
@@ -1602,6 +1787,20 @@ function alsoHtml(t){
   const ps = otherPapers(t); if (!ps.length) return "";
   return `<div class="ws-also" role="status"><span class="mini">Also add ${W.also.ids.length === 1 ? "it" : "them"} to another paper?</span>${ps.map(p => `<button type="button" class="btn small" data-ws-also="${esc(p.id)}">${esc(cut(p.title, 34))}</button>`).join("")}<button type="button" class="link-btn" data-ws-alsono>No Thanks</button></div>`;
 }
+/* Your References, on Sources and Check: the state of the draft's reference list against the paper's sources, with the one step
+   that fixes it: Make My References (no list yet: a heading in the style's own name, then every source, in the style's order),
+   Add N Missing (each in its place: alphabetical, or numbered on from the last), or nothing to do. It writes only the list. */
+function refsRowHtml(t, w){
+  if (!w.src.length) return "";
+  const st = styleOf(t, w), head = CITE.headingOf(st, styleFmt(st));
+  if (!w.draft) return `<div class="ws-reflist" role="note"><span class="ws-reflist-t"><b>Your ${esc(head)}</b><span class="mini">Add your paper on My Doc, and Studyboard makes its ${esc(head)} list from your ${plural(w.src.length, "source")}, or adds the ones it's missing.</span></span></div>`;
+  const B = bibOf(t, w); if (!B.ready) return "";
+  let a = null; try { a = CITE.refAdd(w.draft.t, w.src, refsMap(t, w), {num: styleFmt(st) === "numeric", head}); } catch (e) { return ""; }
+  const n = a.added.length;
+  const msg = a.made ? `Your draft has no ${esc(head)} list yet.` : n ? `${n === 1 ? "1 source isn't" : n + " sources aren't"} in your ${esc(head)} yet.` : `${a.already.length === 1 ? "Your source is" : a.already.length === 2 ? "Both sources are" : "All " + a.already.length + " sources are"} in your ${esc(head)} ✓`;
+  const sub = a.made ? `Make it from your ${plural(n, "source")}, in ${esc(styleName(st))} order, at the end of your draft.` : n ? (a.numberedEnd ? "They go at the end, numbered on from your last entry." : "Each goes in its place, in alphabetical order.") : "";
+  return `<div class="ws-reflist${n ? "" : " ok"}" role="status"><span class="ws-reflist-t"><b>${msg}</b>${sub ? `<span class="mini">${sub}</span>` : ""}</span>${n ? `<button type="button" class="btn small primary" data-ws-refadd ${W.busy ? "disabled" : ""}>${a.made ? `Make My ${esc(head)}` : `Add ${n} Missing`}</button>` : ""}</div>`;
+}
 function sourcesHtml(t, w){
   const files = Object.values(state.files).filter(f => isPdfFile(f) && (f.taskIds.includes(t.id) || (t.courseId && f.courseId === t.courseId)) && !w.src.some(s => s.fid === f.id)).slice(0, 40);
   const B = bibOf(t, w), st = B.st, z = zcred(), lib = library(t.id).filter(s => !CITE.dupOf(s, w.src)).length, U = usage(t, w);
@@ -1609,7 +1808,7 @@ function sourcesHtml(t, w){
   // which sources the draft's list already has (so each other one can be added to it on its own)
   const inList = w.draft && B.ready ? (() => { try { return new Set(CITE.refAdd(w.draft.t, w.src, refsMap(t, w), {num: styleFmt(st) === "numeric"}).already); } catch (e) { return null; } })() : null;
   const useTxt = s => { const n = w.q.filter(q => q.sid === s.id).length; return [n ? `Quoted ${n === 1 ? "once" : n + " times"}` : "No quotes yet", w.draft ? (U.cited.has(s.id) ? '<span class="ws-yes">Cited in draft ✓</span>' : '<span class="ws-no">Not cited yet</span>') : "", inList ? (inList.has(s.id) ? '<span class="ws-yes">In your list ✓</span>' : '<span class="ws-no">Not in your list</span>') : ""].filter(Boolean).join(" · "); };
-  return `${goalHtml(t, w)}<div class="ws-add"><label class="f ws-grow"><span class="lh">Add a source</span><input type="text" data-ws-in placeholder="Paste a DOI, arXiv ID, ISBN or link" value="${esc(W.inp || "")}" autocomplete="off" spellcheck="false" data-noenter></label>
+  return `${goalHtml(t, w)}${refsRowHtml(t, w)}<div class="ws-add"><label class="f ws-grow"><span class="lh">Add a source</span><input type="text" data-ws-in placeholder="Paste a DOI, arXiv ID, ISBN or link" value="${esc(W.inp || "")}" autocomplete="off" spellcheck="false" data-noenter></label>
       <button type="button" class="btn primary" data-ws-add ${W.busy ? "disabled" : ""}>${W.busy === "add" ? "Looking Up…" : "Add"}</button></div>
     <div class="ws-row ws-src-row"><button type="button" class="btn small ws-zbtn" data-ws-zot aria-label="${z ? "From Zotero" : "Connect Zotero"}">${ZICON} <span class="ws-l">${z ? "From Zotero" : "Connect Zotero"}</span><span class="ws-s">Zotero</span></button><button type="button" class="btn small" data-ws-imp aria-label="Import File"><span class="ws-l">Import File</span><span class="ws-s">Import</span></button><button type="button" class="btn small" data-ws-manual>Add by Hand</button>${lib ? `<button type="button" class="btn small" data-ws-lib>My Library <span class="ws-n">${lib}</span></button>` : ""}${files.length ? `<select data-ws-file aria-label="Add a PDF in Studyboard as a source"><option value="">Add a PDF from Studyboard…</option>${files.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>` : ""}</div>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.okMsg ? `<p class="mini ws-ok" role="status">${esc(W.okMsg)}</p>` : ""}${draftOfferHtml(w, inList)}${alsoHtml(t)}
@@ -1717,7 +1916,7 @@ function quotesHtml(t, w){
         <blockquote>“${esc(q.t)}”</blockquote>
         <p class="mini ws-info">${s ? (note ? "Footnote: " : "") + citeHtml(citeOf(t, w, s.id, q.p)) : "No source"}${q.sec && secName(q.sec) ? ` · in ${esc(secName(q.sec))}` : ""}${U.used(q) ? ' · <span class="ws-yes">Used in draft ✓</span>' : ""}</p>
         <div class="ws-acts"><button type="button" class="ws-act" data-ws-qcopy="${esc(q.id)}">Copy With Citation</button>${q.fid && state.files[q.fid] ? `<button type="button" class="ws-act" data-ws-qopen="${esc(q.id)}">Open Page ${esc(String(q.p || ""))}</button>` : ""}<span class="spacer"></span><button type="button" class="ws-act ws-rm" data-ws-qrm="${esc(q.id)}" aria-label="Remove this quote" title="Remove">${TRASH}</button></div></li>`; }).join("")}</ul>`
-      : `<div class="ws-empty"><b>No quotes yet.</b><p class="mini">Open a PDF to highlight: each passage you highlight can go in as a quote, with its source and page. Quotes already in your draft show up on Check.</p></div>`}`;
+      : `<div class="ws-empty"><b>No quotes yet.</b><p class="mini">Open a PDF to highlight: each passage you highlight can go in as a quote, with its source and page. Quotes already in your draft show up on Citations.</p></div>`}`;
 }
 function outlineHtml(t, w){
   const steps = allTasks().filter(x => x.breakdownOf === t.id).sort((a, b) => String(a.due).localeCompare(String(b.due)));
@@ -1822,7 +2021,17 @@ function readerHtml(t, w){
     <div class="ws-rdwrap"><div class="ws-rd${laid ? " is-doc" : ""}" data-ws-rd aria-label="Your paper: click to cite, select to quote"${laid ? ` style="${esc(`font-family:${fontCss(L.lay.base.font)};font-size:${Math.round(L.lay.base.size * 4 / 3 * 10) / 10}px`)}"` : ""}>${paras}</div></div>`;
 }
 // The citations a click can put in: each source's own (in brackets) and the form for the middle of a sentence
-function citeForms(t, w, sid){ const paren = CITE.runsText(citeOf(t, w, sid, "")).trim(); return {paren, narr: CITE.narrOf(paren)}; }
+// Cited right after a direct quote that's one of the source's saved quotes with a page, the citation carries that page ("(Rivera and
+// Okafor 53)"), as MLA and APA ask for a quotation. at: where the citation goes in the draft.
+function quotePage(w, sid, at){
+  const text = w.draft && w.draft.t || ""; if (!(at > 0)) return "";
+  const head = text.slice(Math.max(0, at - 600), at), m = /[“"]([^”"\n]{8,500})[”"]\s*[.,;:]?\s*$/.exec(head);
+  if (!m) return "";
+  const said = normText(m[1]);
+  const x = (w.q || []).find(y => y.sid === sid && y.p && said && (normText(y.t).includes(said) || said.includes(normText(y.t))));
+  return x ? String(x.p) : "";
+}
+function citeForms(t, w, sid, at){ const paren = CITE.runsText(citeOf(t, w, sid, quotePage(w, sid, at))).trim(); return {paren, narr: CITE.narrOf(paren)}; }
 // the menu at a click or a selection: Cite Here (or Cite After It), Add Quote; then which source, each showing exactly what goes in
 function popHtml(t, w){
   const P = W.pop; if (!P) return "";
@@ -1830,9 +2039,9 @@ function popHtml(t, w){
   const srcs = w.src.filter(s => CITE.keyName(s));
   if (P.mode === "cite" || P.mode === "quote") {
     if (!srcs.length) return `<div class="ws-pop-h">No sources yet</div><p class="mini">Add your sources on the Sources tab first.</p><button type="button" class="btn small" data-ws-go="sources">Go to Sources</button>`;
-    const ctx = sid => { const s0 = srcs.find(x => x.id === sid), f = citeForms(t, w, s0.id), pl = CITE.citePlace(d.t, P.b, f), e = pl.edit, a0 = Math.max(0, e.at - 48), b0 = Math.min(d.t.length, e.at + e.len + 36), cl = x => esc(x.replace(/\s+/g, " ")); return `${a0 > 0 ? "…" : ""}${cl(d.t.slice(a0, e.at))}${e.len ? `<del>${cl(d.t.slice(e.at, e.at + e.len))}</del>` : ""}<ins>${cl(e.to)}</ins>${cl(d.t.slice(e.at + e.len, b0))}${b0 < d.t.length ? "…" : ""}`; };
+    const ctx = sid => { const s0 = srcs.find(x => x.id === sid), f = citeForms(t, w, s0.id, P.b), pl = CITE.citePlace(d.t, P.b, f), e = pl.edit, a0 = Math.max(0, e.at - 48), b0 = Math.min(d.t.length, e.at + e.len + 36), cl = x => esc(x.replace(/\s+/g, " ")); return `${a0 > 0 ? "…" : ""}${cl(d.t.slice(a0, e.at))}${e.len ? `<del>${cl(d.t.slice(e.at, e.at + e.len))}</del>` : ""}<ins>${cl(e.to)}</ins>${cl(d.t.slice(e.at + e.len, b0))}${b0 < d.t.length ? "…" : ""}`; };
     const rows = srcs.map(s => {
-      const f = citeForms(t, w, s.id), pl = P.mode === "cite" ? CITE.citePlace(d.t, P.b, f) : null;
+      const f = citeForms(t, w, s.id, P.b), pl = P.mode === "cite" ? CITE.citePlace(d.t, P.b, f) : null;
       return `<button type="button" class="ws-pop-s" data-ws-pops="${esc(s.id)}"${pl ? ` data-ctx="${esc(ctx(s.id))}"` : ""}><b>${esc(pl ? (pl.kind === "mid" ? f.narr : f.paren) : CITE.keyName(s) + (CITE.yearOf(s) ? ` (${CITE.yearOf(s)})` : ""))}</b><span class="mini">${esc(cut(s.title || "", 70))}</span></button>`;
     }).join("");
     const how = P.mode === "quote" ? "Which source is it from?" : CITE.citePlace(d.t, P.b, {paren: "(A)", narr: "A"}).kind === "mid" ? "In the middle of a sentence: the authors go in it" : "At the end of a sentence: in brackets, before the full stop";
@@ -1849,7 +2058,7 @@ function popHtml(t, w){
 // Cite Here: the citation in the paper (the draft, its note, or its linked doc, as a fix is), then checked again
 async function citeHere(t, sid){
   const w = wsOf(state.tasks[t.id]), P = W.pop; if (!w.draft || !P) return;
-  const f = citeForms(t, w, sid), pl = CITE.citePlace(w.draft.t, P.b, f), what = pl.kind === "mid" ? f.narr : f.paren, l = ldOf(w);
+  const f = citeForms(t, w, sid, P.b), pl = CITE.citePlace(w.draft.t, P.b, f), what = pl.kind === "mid" ? f.narr : f.paren, l = ldOf(w);
   W.pop = null;
   const n = await fixDraft(state.tasks[t.id], [pl.edit], `Added ${what} to your paper`);
   if (n) W.okMsg = `Added ${what} ${pl.kind === "mid" ? "in the sentence" : pl.quote ? "after the quotation" : "at the end of the sentence"}${l ? `, in ${l.name || "your " + ldName(l)}` : ""}.`;
@@ -1907,6 +2116,7 @@ function checkResHtml(t, w, h){
     ${W.show === "all" ? draftView(d.t, null) : ""}</div>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.okMsg ? `<p class="mini ws-ok" role="status">${esc(W.okMsg)}</p>` : ""}
     ${W.diff ? `<p class="ws-diff" role="status">${W.diff.fixed || W.diff.fresh ? `Since your last check: <b>${W.diff.fixed} fixed</b>, ${W.diff.fresh} new.` : "Nothing changed since your last check."}</p>` : ""}
+    ${refsRowHtml(t, w)}
     ${foundHtml(t, w)}
     <div class="ws-res"><p class="ws-sum"><span class="ws-sum-t"><b>${r.total ? `${r.cited} of ${r.total} source${r.total === 1 ? "" : "s"} cited` : "No sources to check against"}</b> · ${r.issues.filter(x => x.k === "err").length} to fix · ${r.issues.filter(x => x.k === "warn").length} to look at</span>${(() => { const f = r.issues.filter(x => x.edits && x.edits.length).length; return f ? `<button type="button" class="btn small primary ws-fixall" data-ws-fixall>Fix All${f > 1 ? ` (${f})` : ""}</button>` : ""; })()}</p>
       <ul class="ws-issues">${r.issues.map((x, i) => issueHtml(x, i, d.t)).join("")}</ul></div>`;
@@ -2024,10 +2234,11 @@ function footHtml(t, w){
   if (W.view === "library") return cancel + `<button type="button" class="btn primary" data-wl-add>Add Selected</button>`;
   if (W.view) return cancel;
   if (W.tab === "sources" && W.edit) return `<button type="button" class="btn" data-ws-cancel>Cancel</button><span class="spacer"></span><button type="button" class="btn primary" data-ws-esave>Save Source</button>`;
-  if (W.tab === "sources") return back + (w.src.length ? `<button type="button" class="btn" data-ws-bibcopy>Copy List</button>${w.draft ? `<button type="button" class="btn" data-ws-refadd title="Put every source in your draft's ${esc(listOf(CITE.headingOf(styleOf(t, w), styleFmt(styleOf(t, w)))))} (made if there isn't one)">Add All to My Draft</button>` : ""}<button type="button" class="btn primary" data-ws-export>Export…</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`);
+  if (W.tab === "sources") return back + (w.src.length ? `<button type="button" class="btn" data-ws-bibcopy>Copy List</button>${w.draft ? `<button type="button" class="btn" data-ws-refadd title="Put every source in your draft's ${esc(listOf(CITE.headingOf(styleOf(t, w), styleFmt(styleOf(t, w)))))} (made if there isn't one)">Update My ${esc(CITE.headingOf(styleOf(t, w), styleFmt(styleOf(t, w))))}</button>` : ""}<button type="button" class="btn primary" data-ws-export>Export…</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`);
   if (W.tab === "quotes" && W.hlPick) return `<button type="button" class="btn" data-ws-hlcancel>Cancel</button><span class="spacer"></span>${W.hlPick.length ? `<button type="button" class="btn primary" data-ws-hladd ${W.busy ? "disabled" : ""}>${W.busy === "hl" ? "Adding…" : "Add Quotes"}</button>` : ""}`;
   if (W.tab === "outline") return back + (w.out.length || w.q.length ? `<button type="button" class="btn primary" data-ws-export>Export…</button>` : "");
   if (W.tab === "rubric") return W.rbFoot || back;
+  if (W.tab === "submit") return back + (t.status === "done" ? `<button type="button" class="btn primary" data-act="close">Done</button>` : `<button type="button" class="btn primary" data-ws-markdone>Mark Done</button>`);
   if (W.tab === "check" || W.tab === "doc") return back + (w.draft && W.redo ? `<button type="button" class="btn" data-ws-redono>Cancel</button>` : "") + `<button type="button" class="btn primary" data-ws-check ${W.busy ? "disabled" : ""}>${w.draft && !W.redo ? "Check Again" : "Check My Citations"}</button>`;
   return back + `<button type="button" class="btn primary" data-act="close">Done</button>`;
 }
@@ -2037,13 +2248,13 @@ function draw(fresh){
   const w = wsOf(t), st = styleOf(t, w);
   const VIEW = {zotero: ["Zotero", () => zotHtml(t, w)], import: ["Import Sources", impHtml], library: ["My Library", () => libHtml(t, w)], styles: ["More Styles", findHtml],
     drafts: ["Choose Your Draft", () => draftsHtml(t)], attach: ["Attach a PDF", () => pdfPickHtml(t, w, "attach")], hlpdf: ["Open a PDF to Highlight", () => pdfPickHtml(t, w, "hlpdf")], ldword: ["Choose a Word File", ldWordHtml]}[W.view];
-  if (!TABS.includes(W.tab) || (W.tab === "rubric" && !window.SBRUBRIC)) W.tab = "doc";
+  if (!(TABS.includes(W.tab) || W.tab === "submit") || (W.tab === "rubric" && !window.SBRUBRIC)) W.tab = "doc";
   // Rubric: the rubric check, drawn here (the paper on My Doc is what it reads)
   const RB = !VIEW && W.tab === "rubric" ? SBRUBRIC.tab(t, (w.draft || {}).t || "", () => { if (shown() && W.tab === "rubric" && !W.view) draw(); }) : null;
   W.rbFoot = RB ? RB.foot : "";
-  const body = VIEW ? VIEW[1]() : W.tab === "quotes" ? quotesHtml(t, w) : W.tab === "outline" ? outlineHtml(t, w) : W.tab === "check" ? checkHtml(t, w) : W.tab === "doc" ? docTabHtml(t, w) : W.tab === "rubric" ? (RB ? RB.body : "") : W.edit ? editHtml(t, w) : sourcesHtml(t, w);
+  const body = VIEW ? VIEW[1]() : W.tab === "quotes" ? quotesHtml(t, w) : W.tab === "outline" ? outlineHtml(t, w) : W.tab === "check" ? checkHtml(t, w) : W.tab === "doc" ? docTabHtml(t, w) : W.tab === "rubric" ? (RB ? RB.body : "") : W.tab === "submit" ? readyHtml(t, w) : W.edit ? editHtml(t, w) : sourcesHtml(t, w);
   const inner = `${(VIEW ? x => x : betaHead)(bandHead(VIEW ? VIEW[0] : "Writing Studio", ICON.replace('width="16" height="16"', ""), t.courseId ? colorOf(t.courseId) : "#2F6FE4", "", esc(t.title)))}
-    ${VIEW ? "" : `<div class="ws-bar">${tabsHtml(w)}${styleSel(st)}</div>${stripHtml(t, w)}`}<div class="sheet-body ws-body" role="${VIEW ? "region" : "tabpanel"}">${body}</div><div class="sheet-foot">${footHtml(t, w)}</div>`;
+    ${VIEW ? "" : `<div class="ws-bar${W.tab === "rubric" || W.tab === "submit" ? " no-style" : ""}">${tabsHtml(w)}${W.tab === "rubric" || W.tab === "submit" ? "" : styleSel(st)}</div>${stagesHtml(t, w, W.tab !== "rubric")}`}<div class="sheet-body ws-body" role="${VIEW ? "region" : "tabpanel"}">${body}</div><div class="sheet-foot">${footHtml(t, w)}</div>`;
   const y = !fresh && shown() ? (W.el.querySelector(".ws-body") || {}).scrollTop || 0 : 0;
   // the tab strip scrolls sideways on phones: it keeps its place when drawn again, and the chosen tab is kept in view
   const tx = shown() ? (W.el.querySelector(".ws-tabs") || {}).scrollLeft || 0 : 0;
@@ -2678,7 +2889,8 @@ function reviewHtml(){
   const card = t => {
     const w = wsOf(t), c = courseOf(t.courseId), ck = w.chk && w.draft && w.chk.h === w.draft.h ? w.chk : null, open = `data-act="ws-open" data-id="${esc(t.id)}"`;
     const line = hasData(t) ? [plural(w.src.length, "source"), plural(w.q.length, "quote"), !w.draft ? "no draft yet" : !ck ? "not checked yet" : ck.err ? `last check: ${ck.err} to fix` : "last check: all good"].join(" · ") : "Not started in Writing Studio";
-    const badge = pro ? ["pro", "Pro"] : !hasData(t) ? ["new", "Not Started"] : !w.draft ? ["none", "No Draft Yet"] : !ck ? ["wait", "Not Checked"] : ck.err ? ["bad", `${ck.err} to Fix`] : ck.warn ? ["warn", `${ck.warn} to Look At`] : ["good", "All Good ✓"];
+    // the free plan: this term's free paper shows as it does on Pro; others say "1 Free" while it's unused, else Pro
+    const badge = pro && lockedFor(t.id) ? (freeLeft() > 0 ? ["good", "1 Free"] : ["pro", "Pro"]) : !hasData(t) ? ["new", "Not Started"] : !w.draft ? ["none", "No Draft Yet"] : !ck ? ["wait", "Not Checked"] : ck.err ? ["bad", `${ck.err} to Fix`] : ck.warn ? ["warn", `${ck.warn} to Look At`] : ["good", "All Good ✓"];
     const PP = w.draft ? paperParts(w.draft.t) : null;
     const snip = PP ? esc(cut(PP.body, 340)).replace(/\([^()]{2,70}?(?:1[5-9]\d\d|20\d\d|n\.d\.)[a-z]?(?:,[^()]{0,20})?\)/g, m => `<mark>${m}</mark>`) : "";
     const ldIc = w.ld ? (w.ld.p === "google" ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#4285F4"/><path d="M14 2v5h5z" fill="#A1C2FA"/><path d="M8 12h8M8 15h8M8 18h5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>' : WORD_ICON.replace(/width="22" height="22"/, 'width="18" height="18"')) : "";
@@ -2704,12 +2916,51 @@ function planNote(inView){
   const today = todayISO(), last = addDays(today, CHECK_DAYS);
   const t = allTasks().filter(x => x.status !== "done" && x.due && x.due >= today && x.due <= last && eligible(x) && (!inView || inView(x))).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
     .find(x => { const w = wsOf(x); return w.draft && (!w.chk || w.chk.h !== w.draft.h); });
-  if (!t) return null;
+  if (!t) return freeNote(inView);
   const w = wsOf(t), n = dayDiff(today, t.due), when = n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
   const what = w.chk ? "has changed since its last citation check" : "hasn't had a citation check yet";
   const why = n === 0 ? "a last look catches a missing reference before you hand it in." : "checking now leaves time to find a missing source or fix a reference.";
   return {k: "ready", main: `<b>${esc(t.title)}</b> is due ${when}. Your saved draft ${what}: ${why}`,
     acts: `<button class="btn small primary" data-act="ws-open" data-id="${esc(t.id)}" data-ws-to="check">Check Citations</button>`};
+}
+
+/* The free plan's paper this term, offered when an essay or paper is coming up and it's still unused. Only for a task that is clearly
+   a written paper: its title names an essay, a research or term paper, a thesis, a literature review, an annotated bibliography, a
+   report to write (book, research) or a kind of essay (argumentative, persuasive, expository...), and not an exam paper, a practice or
+   past paper, a numbered paper (IB's Paper 1) or homework. Due in 2 to 21 days: soon enough to matter, early enough for sources. One
+   row, the soonest; Not Now hides it for that paper. */
+const ESSAY = /\b(essays?|(research|term|position|reaction|response|reflection|reflective|discussion|seminar|concept|final|course|argument|analysis)\s+papers?|papers?|thesis|dissertation|lit(erature)?\.?\s+reviews?|annotated\s+bibliograph(y|ies)|(book|research)\s+reports?|critical\s+(analysis|review|response)|argumentative|persuasive|expository|op-?ed|close\s+reading|literary\s+analysis|rhetorical\s+analysis|compare(\s+and|\s*&)?\s+contrast)\b/i;
+const NOT_ESSAY = /\b(past|practice|exam|question|mock|sample|specimen)\s+papers?\b|\bpapers?\s*(\d|i{1,3}\b|one\b|two\b|three\b)|\bpaper\s+(airplanes?|towns?|chromatography|mach[eé]|cut|craft|plates?|chain)|\b(homework|hw|worksheet|problem\s+sets?|psets?|quiz|exam|midterm|final\s+exam|test)\b/i;
+const isEssay = t => !!t && !t.prepFor && !t.breakdownOf && t.type !== "Lab" && ESSAY.test(String(t.title || "")) && !NOT_ESSAY.test(String(t.title || ""));
+const FREE_HIDE = "studyboard:wsFreeHide";
+function freeNote(inView){
+  if (!window.SBPRO || !SBPRO.locked() || inPreview()) return null;
+  if (!(freeLeft() > 0)) return upNote(inView);
+  const today = todayISO(), hid = (() => { try { return JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; } catch (e) { return {}; } })();
+  // the first real paper coming up (due in 2 to 21 days), so the free one is a full taste of the Studyboard Writing Studio, and the
+  // term's biggest paper, usually later, meets Pro when it matters most. A paper known to be worth under 5% (a weekly response) is
+  // skipped: it's too small to show what the Writing Studio does. Unknown weights count, as most papers have one only on the syllabus.
+  const share = x => { try { const v = window.SBGRADES && SBGRADES.catShare ? SBGRADES.catShare(x) : null; if (v > 0) return v; } catch (e) {} return isNum(x.weight) && Number(x.weight) > 0 ? Number(x.weight) : 0; };
+  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 2 && dayDiff(today, x.due) <= 21 && eligible(x) && isEssay(x) && !hid[x.id] && !(share(x) > 0 && share(x) < 5) && (!inView || inView(x)))
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : share(b) - share(a)))[0];
+  if (!t) return null;
+  if (window.SBPACE && !SBPACE.take("ws")) return null;
+  const n = dayDiff(today, t.due), c = courseOf(t.courseId), w = share(t);
+  return {k: "ws", main: `<b>${esc(t.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is due in ${n} days${w ? `, worth ${Math.round(w * 10) / 10}% of your grade` : ""}. Your free Writing Studio paper this term is unused: sources, quotes, an outline and a citation check, all in one place.`,
+    acts: `<button class="btn small primary" data-act="ws-open" data-id="${esc(t.id)}">Use It on This Paper</button><button class="btn small" data-act="ws-free-hide" data-id="${esc(t.id)}">Not Now</button>`};
+}
+
+// One of the free plan's five Pro moments ("up:ws", 99-pro-pace.js): this term's free paper is spent, and a paper is due within a
+// week with no draft yet (one known to be worth under 5%, a weekly response, is skipped). At most once in a while.
+function upNote(inView){
+  const today = todayISO(), hid = (() => { try { return JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; } catch (e) { return {}; } })();
+  const share = x => { try { const v = window.SBGRADES && SBGRADES.catShare ? SBGRADES.catShare(x) : null; if (v > 0) return v; } catch (e) {} return isNum(x.weight) && Number(x.weight) > 0 ? Number(x.weight) : 0; };
+  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 1 && dayDiff(today, x.due) <= 7 && eligible(x) && isEssay(x) && !draftOf(x.id) && !(share(x) > 0 && share(x) < 5) && !hid[x.id] && lockedFor(x.id) && (!inView || inView(x)))
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : share(b) - share(a)))[0];
+  if (!t || (window.SBPACE && !SBPACE.take("up:ws"))) return null;
+  const c = courseOf(t.courseId), n = dayDiff(today, t.due), w = share(t);
+  return {k: "ws", main: `<b>${esc(t.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is due ${n === 1 ? "tomorrow" : `in ${n} days`}${w ? `, worth ${Math.round(w * 10) / 10}% of your grade` : ""}, with no draft yet. You've used this term's free paper; with Pro the Writing Studio works on every paper: an outline, sources and quotes, and a Rubric Check before you hand it in.`,
+    acts: `<button class="btn small" data-act="ws-pro" data-id="${esc(t.id)}">See Pro</button><button class="btn small" data-act="ws-free-hide" data-id="${esc(t.id)}">Not Now</button>`, up: true};
 }
 
 /* ---------- Wiring ---------- */
@@ -2724,6 +2975,12 @@ function wire(t){
   // a click keeps focus on the tab (for the arrow keys) without the keyboard focus ring; arrow keys still show it
   qa("[data-ws-tab]").forEach(b => b.addEventListener("click", () => goTab(b.dataset.wsTab, "mouse")));
   qa("[data-ws-go]").forEach(b => b.addEventListener("click", () => goTab(b.dataset.wsGo, false)));
+  // the length the paper should be, asked once (only when the instructions don't say)
+  const wtIn = q("[data-ws-wt]"), setWt = v => { const w = ws(); w.wt = v; save(cur(), w, v > 0 ? `Length set: about ${STAGE.fmt(v)} words` : null); draw(); };
+  on("[data-ws-wtset]", "click", () => { const v = Math.round(Number(wtIn && wtIn.value) || 0); if (v < 100 || v > 30000) { toast("Enter a length between 100 and 30,000 words"); if (wtIn) wtIn.focus(); return; } setWt(v); });
+  if (wtIn) wtIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const b = q("[data-ws-wtset]"); if (b) b.click(); } });
+  on("[data-ws-wtno]", "click", () => setWt(-1));
+  on("[data-ws-markdone]", "click", e => { const x = cur(); if (!x || x.status === "done") return; dlg.close(); toggleTask(x.id, e.currentTarget); });
   on(".ws-tabs", "keydown", e => { if (!/^Arrow(Left|Right)$|^(Home|End)$/.test(e.key)) return; e.preventDefault(); const i = TABS.indexOf(W.tab); goTab(e.key === "Home" ? TABS[0] : e.key === "End" ? TABS[TABS.length - 1] : TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length], true); });
   const sel = on("[data-ws-style]", "change", () => {
     if (sel.value === "__find") { W.view = "styles"; W.find = W.find || {q: ""}; W.err = ""; draw(true); const i = q("[data-wy-q]"); if (i) i.focus(); return; }
@@ -2913,7 +3170,7 @@ function wire(t){
   qa("[data-ws-show]").forEach(b => b.addEventListener("click", () => { const i = b.dataset.wsShow; W.show = String(W.show) === i ? null : i; draw(); }));
   qa("[data-ws-fix]").forEach(b => b.addEventListener("click", async () => { const w = ws(), res = usage(cur(), w).res, x = res && res.issues[Number(b.dataset.wsFix)]; if (!x || !x.edits) return; b.disabled = true; await fixDraft(cur(), x.edits); }));
   on("[data-ws-fixall]", "click", async e => { e.currentTarget.disabled = true; await fixAll(cur()); });
-  on("[data-ws-refadd]", "click", async e => { e.currentTarget.disabled = true; W.err = ""; await addToDraftRefs(cur()); });
+  qa("[data-ws-refadd]").forEach(b => b.addEventListener("click", async e => { e.currentTarget.disabled = true; W.err = ""; await addToDraftRefs(cur()); }));
   on("[data-ws-doffer]", "click", async e => { const ids = e.currentTarget.dataset.wsDoffer.split(","); e.currentTarget.disabled = true; W.dOffer = null; W.err = ""; await addToDraftRefs(cur(), ids); });
   on("[data-ws-doffno]", "click", () => { W.dOffer = null; draw(); });
   qa("[data-ws-refadd1]").forEach(b => b.addEventListener("click", async () => { b.disabled = true; W.err = ""; await addToDraftRefs(cur(), [b.dataset.wsRefadd1]); }));
@@ -3033,11 +3290,20 @@ hook("changed", changes => {
 });
 hook("act", (act, el, id) => {
   if (act === "ws-lib" || act === "ws-zot") { if (dlg.open) dlg.close(); openHub(act === "ws-zot" ? "zotero" : "library"); return true; }
-  if (act !== "ws-open") return false;
+  if (act === "ws-pro") { try { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("The Writing Studio on every paper, with Studyboard Pro."); } catch (e) {} return true; }
+  if (act === "ws-free-hide") { try { if (window.SBPACE) SBPACE.no(freeLeft() > 0 ? "ws" : "up:ws"); } catch (e) {} try { const o = JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(FREE_HIDE, JSON.stringify(o)); } catch (e) {} scheduleRender(); return true; }
+  // (ws-stage: the stage line in a task's sheet, the same way in)
+  if (act !== "ws-open" && act !== "ws-stage") return false;
+  const to = el && el.dataset ? el.dataset.wsTo : "";
+  // offering this term's free paper: the sheet underneath stays open, so Not Now leaves the student where they were
+  if (lockedFor(id) && !(to === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) && freeLeft() > 0) {
+    useFree(id).then(ok => { if (!ok) return; if (dlg.open) dlg.close(); open(id, to); });
+    return true;
+  }
   if (dlg.open) dlg.close();
-  open(id, el && el.dataset ? el.dataset.wsTo : ""); return true;
+  open(id, to); return true;
 });
-if (window.SBPRO) SBPRO.addFeature({id: "writing", name: "Writing Studio", free: "—", pro: "Included", where: "On a paper, essay or project: sources (with Zotero), citations in 10,000+ styles, quotes from your highlights, an outline and a citation check", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 1.5zM4 19.5A2 2 0 0 0 6 21h12"/><path d="M9 7h6M9 11h4"/>'});
+if (window.SBPRO) SBPRO.addFeature({id: "writing", name: "Writing Studio", free: "1 paper a term", pro: "Unlimited", where: "On a paper, essay or project: sources (with Zotero), citations in 10,000+ styles, quotes from your highlights, an outline and a citation check", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 1.5zM4 19.5A2 2 0 0 0 6 21h12"/><path d="M9 7h6M9 11h4"/>'});
 
 const css = document.createElement("style");
 css.textContent = `
@@ -3232,15 +3498,48 @@ svg.ws-zic{display:block;flex:none}
 .ws-chipb:focus-visible{outline:2px solid var(--accent,#2F6FE4);outline-offset:1px}
 .ws-should{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 8px;margin-top:4px;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,#2E8A52 7%,var(--surface));min-width:0}
 .ws-should-t{flex:1 1 220px;min-width:0;word-break:break-word;font-size:.88rem;line-height:1.4}
-/* the strip at the top of every tab */
-.ws-strip{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:6px 20px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--ink) 2.5%,var(--surface));font-size:.84rem}
-.ws-sp{border:0;background:none;font:inherit;color:var(--muted);padding:3px 6px;border-radius:8px;cursor:pointer;white-space:nowrap}
-.ws-sp:hover{background:color-mix(in srgb,var(--accent,#2F6FE4) 9%,transparent);color:var(--ink)}
-.ws-sp:focus-visible{outline:2px solid var(--accent,#2F6FE4);outline-offset:1px}
-.ws-sp.is-here{color:var(--ink);font-weight:600}
-.ws-sp.bad{color:#B42318;font-weight:600}.ws-sp.good{color:color-mix(in srgb,#1D6B3D 85%,var(--ink))}
+/* the stages at the top of every tab: Research, Outline, Draft, Check, Submit (each a way to its tab), then where the paper is now */
+.ws-stages{padding:6px 20px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--ink) 2.5%,var(--surface));display:grid;gap:4px;min-width:0}
+.ws-stages ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;counter-reset:none}
+.ws-stg{position:relative;min-width:0}
+.ws-stg+.ws-stg::before{content:"";position:absolute;left:-4px;right:calc(100% - 2px);top:50%;height:2px;background:var(--line)}
+.ws-stg button{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-width:0;border:1px solid transparent;background:none;font:inherit;font-size:.8rem;font-weight:600;color:var(--muted);padding:4px 4px;border-radius:99px;cursor:pointer}
+.ws-stg button:hover{background:color-mix(in srgb,var(--accent,#2F6FE4) 8%,transparent);color:var(--ink)}
+.ws-stg button:focus-visible{outline:2px solid var(--accent,#2F6FE4);outline-offset:1px}
+.ws-stg-i{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:.7rem;font-weight:800;border:1.5px solid currentColor}
+.ws-stg-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-stg.is-done button{color:color-mix(in srgb,#1D6B3D 85%,var(--ink))}
+.ws-stg.is-done .ws-stg-i{background:color-mix(in srgb,#2E8A52 16%,var(--surface));border-color:color-mix(in srgb,#2E8A52 70%,var(--line))}
+.ws-stg.is-now button{color:var(--ink);background:color-mix(in srgb,var(--accent,#2F6FE4) 12%,var(--surface));border-color:color-mix(in srgb,var(--accent,#2F6FE4) 45%,var(--line))}
+.ws-stg.is-now .ws-stg-i{background:var(--accent,#2F6FE4);border-color:var(--accent,#2F6FE4);color:var(--surface)}
+.ws-stg.is-here button{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+.ws-stg-line{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:.84rem;color:var(--muted);min-width:0}
+.ws-stg-line>b{color:var(--ink)}
+.ws-stg-line>b::after{content:":"}
+.ws-wt{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.ws-wt label{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.ws-wt input{width:6.5em;padding:3px 6px}
+/* Ready to Submit */
+.ws-rdy-h{margin:0}
+.ws-ready{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ws-rdy{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.ws-rdy-i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.8rem;background:var(--soft,#EEF1F6);color:var(--muted)}
+.ws-rdy.ok .ws-rdy-i{background:#2E8A52;color:#fff}
+.ws-rdy.todo .ws-rdy-i{background:#B7791F;color:#fff}
+.ws-rdy.todo{border-left:4px solid #B7791F}
+.ws-rdy-t{flex:1 1 200px;display:grid;gap:2px;min-width:0;word-break:break-word}
+.ws-tsk-l{text-align:left;padding:0;font-weight:700}
+/* a paper's stage on its row in Today's Plan */
+.ws-chip-go{font-weight:700;color:var(--accent,#2F6FE4);margin-left:4px}
+.ws-chip-stage{max-width:100%;white-space:normal;text-align:left}
+.pr-ws{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0}
+.pr-ws-l{color:var(--ink)}
+.pr-ws .link-btn{font-size:inherit;padding:0}
 .ws-dot{color:var(--muted);opacity:.6}
 .ws-goal{display:grid;gap:4px}
+.ws-reflist{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.ws-reflist.ok{border-color:color-mix(in srgb,var(--leaf) 40%,var(--line));background:color-mix(in srgb,var(--leaf) 7%,var(--surface))}
+.ws-reflist-t{display:grid;gap:2px;flex:1 1 16em;min-width:0}
 .ws-meter{display:block;height:6px;border-radius:99px;background:color-mix(in srgb,var(--ink) 9%,var(--surface));overflow:hidden}
 .ws-meter i{display:block;height:100%;border-radius:inherit;background:var(--accent,#2F6FE4);transition:width .3s}
 .ws-goal.met .ws-meter i{background:#2E8A52}
@@ -3314,10 +3613,11 @@ svg.ws-zic{display:block;flex:none}
 @media (prefers-reduced-motion:reduce){.wsr-page{transition:none}.wsr-card:hover .wsr-page{translate:none}}
 .wsr-t{font-weight:700;font-size:1rem;line-height:1.25;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .wsr-l.bad{color:#B42318}
-@media (max-width:560px){.ws-strip{padding:5px 12px;font-size:.8rem}.ws-sp{padding:3px 4px}}
+@media (max-width:560px){.ws-stages{padding:5px 10px}.ws-stg button{font-size:.74rem;gap:3px;padding:3px 2px}.ws-stg-i{width:16px;height:16px;font-size:.64rem}.ws-stg-line{font-size:.8rem}}
+@media (max-width:440px){.ws-stg.is-todo .ws-stg-i{display:none}}
 @media (max-width:560px){.ws-bar{padding:4px 12px 0}.ws-tab{padding:9px 6px}.ws-tabs{flex:1 1 100%}.ws-style select{max-width:160px}.ws-add{flex-wrap:wrap}.ws-oq{flex-wrap:wrap}.ws-oq select{max-width:100%;flex:1 1 100%}}
 `;
 document.head.appendChild(css);
 
-window.SBWRITE = {taskBtn, chip, open, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, milestoneOf, reviewHtml, planNote};
+window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, planLine, draftOf, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, milestoneOf, reviewHtml, planNote};
 })();
