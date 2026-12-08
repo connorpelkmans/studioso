@@ -10280,6 +10280,9 @@ form.sheet .fs-url > .btn{flex:none;min-height:44px;gap:6px;display:inline-flex;
 /* Edit Card: Reset Progress sits beside the progress line it resets */
 .cd-prog{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .cd-prog .link-btn{min-height:40px;font-size:.88rem}
+/* a segmented choice whose label has parts (Make a Quiz: "Front → Back") keeps them on one line */
+.seg label > span > span:not(.sr){display:inline-block!important;min-height:0!important;line-height:1.2;padding:0!important;border-radius:0;font-size:inherit;font-weight:inherit;background:none;box-shadow:none}
+.seg label > span:has(> span[aria-hidden]){display:flex;flex-direction:row;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
 /* ===== module: 103-phone-design.css ===== */
 /* Done bar and the compact time prompt */
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
