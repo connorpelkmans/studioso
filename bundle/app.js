@@ -95044,7 +95044,11 @@ function showSheet(){
     return `<p class="cr3-why">${LV_WORD[W.levelIdx]} because ${esc(what)} ${n === 1 ? "lands" : "land"} this week${W.demand <= W.capacity + 0.25 ? ", even though the hours fit" : `, more than the hours alone (${LV_WORD[W.hoursLevel]}) suggest`}.</p>`;
   })();
   const LV_COL = ["#4C9BE8", "#3FA866", "#D9A21B", "#E8833A", "#D3352A"], dem = isDay ? D.demand : W.demand, cap = isDay ? D.capacity : W.capacity;
-  const html = `<form class="sheet cr-sheet cr3">${bandHead(title, crIcon(lvIdx), LV_COL[lvIdx] || "#4C9BE8", `${LV_WORD[lvIdx]} · ${esc(reasons)}`)}<div class="sheet-body">
+  // the line under the title stays short (it ran to "…" on a busy week): how many things are due; the full list is under
+  // What's Driving This Week. A day keeps its own short wording.
+  const nDue = Object.values((isDay ? D.counts : W.counts) || {}).reduce((a, b) => a + b, 0);
+  const subLine = isDay || !nDue ? reasons : `${nDue} ${nDue === 1 ? "thing" : "things"} due`;
+  const html = `<form class="sheet cr-sheet cr3">${bandHead(title, crIcon(lvIdx), LV_COL[lvIdx] || "#4C9BE8", `${LV_WORD[lvIdx]} · ${esc(subLine)}`)}<div class="sheet-body">
     <div class="cr3-sum"><div><b>${fmtHM(dem) || "0h"}</b><span>of work</span></div><div><b>${fmtHM(cap) || "0h"}</b><span>of study time</span></div><div><b class="${dem > cap + 0.25 ? "over" : ""}">${cap > 0 ? (dem / cap).toFixed(1) + "×" : "–"}</b><span>${dem > cap + 0.25 ? fmtHM(dem - cap) + " over" : "fits"}</span></div></div>
     ${dayEx}${whyHtml}${isDay && window.SBAUTOPILOT ? SBAUTOPILOT.dayRow(D.date) : ""}${strip}${box}
     <h3 class="cr3-h">${isDay ? "On This Day" : "What's Driving This Week"}</h3>
