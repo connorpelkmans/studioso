@@ -16123,6 +16123,7 @@ function focusHtml(){
   const ptStats = todayList.length || overdue || queued ? `<div class="pt-stats">${planTile}${ribbonHtml(week, pick, {n: overdue, title: ((lateRows[0] || pastFixed[0]) || {t: {}}).t.title || ""})}</div>` : "";
   return `<section class="focus plan" aria-label="Today's Plan">
     ${ui.focusOpen && window.SBPRO && SBPRO.recapHtml ? SBPRO.recapHtml() : ""}
+    ${ui.focusOpen && window.SBLOOK && SBLOOK.todayHtml ? SBLOOK.todayHtml() : ""}
     ${ui.focusOpen && window.SBTEACH && SBTEACH.offerHtml ? SBTEACH.offerHtml() : ""}
     <div class="focus-head"><div class="fh-txt"><h2><span>Today's Plan</span></h2>${ptStats}<div class="focus-sum${ptStats ? " pt-sr" : ""}">${sum.join(", ") || (fixedEv.length ? "No assignments due yet, just what's on the calendar below." : F.overAll && overN ? "Nothing left to plan this term." : laterSum || (allDone ? "All done. Everything on your list is ticked off." : "Nothing due yet. Add tasks with due dates to get a plan."))}</div>${F.gapWhy && F.gapWhy.length ? ((F.gapWhy.chips || []).length === F.gapWhy.length ? `<span class="pt-sr">${F.gapWhy.map(esc).join(" ")}</span>` : `<p class="plan-gap">${F.gapWhy.map(esc).join(" ").replace(/your end of day|Your study day ended at [^.]+/, m => `<button type="button" class="link-btn" data-act="sch-settings" title="Change when your study day ends">${m}</button>`)}</p>`) : ""}</div>
       ${(hoursBar => { PLAN_HOURS = hoursBar; return `<div class="fh-ctl${ptStats ? " fh-chip has-stats" : ""}${autoChipHtml() ? "" : " fh-only-hours"}">${hoursBar}${autoChipHtml()}</div>`; })(offToday ? "" : `<div class="hours-ctl" role="group" aria-label="Study time available today"><span class="mini">Time Today</span><span class="hc-row"><button class="icon-btn sm" data-act="today-h" data-id="-0.5" aria-label="Less time today">−</button>${hcValue(F, hoursTitle)}<button class="icon-btn sm" data-act="today-h" data-id="0.5" aria-label="More time today">+</button></span></div>`)}</div>
@@ -98241,8 +98242,25 @@ const EXAMPREP = (() => {
       t.mv = t.learned ? 20 : 30;
     });
 
-    let paper = null;
-    if ((favorQ ? reg.length >= 3 : reg.length >= 5 && T0.length >= 2) && inp.paper !== false) {
+    /* The Mock Exam is booked: an exam 6 or more days away always gets one timed practice run (a Mock Exam), about 5 days before
+       it, so there's time to work on what it shows; a final or an exam worth 25% or more (inp.mock2) gets a second one 2 days before.
+       The day nearest the target with room for it is taken (4 or 6 days before when the 5th is blocked or full, then 3 or 7).
+       A closer exam keeps the old rule: one run 3 to 5 days out when there are enough days and topics. */
+    let paper = null, paper2 = null;
+    const paperMin = d => Math.min(d.cap - d.used, clamp(r5(0.75 * intensity), 45, 90));
+    const book = (target, near, not) => {
+      const cand = reg.filter(d => d !== not && Math.abs(diff(d.date, due) - target) <= near && paperMin(d) >= 40)
+        .sort((a, b) => Math.abs(diff(a.date, due) - target) - Math.abs(diff(b.date, due) - target) || (a.heavy - b.heavy) || (diff(b.date, due) - diff(a.date, due)))[0];
+      if (!cand) return null;
+      const min = paperMin(cand); cand.used += min; cand.items.push({kind: "past", min, topics: [], text: textFor("past", null, {style}), mat: null});
+      return {day: cand, min};
+    };
+    // a timed run already done counts: a re-plan doesn't book it again
+    const pastDone = doneL.filter(x => x.kind === "past").length;
+    if (inp.paper !== false && diff(today, due) >= 6) {
+      if (!pastDone) paper = book(5, 1, null) || book(5, 2, null);
+      if (inp.mock2 && pastDone < 2) paper2 = book(2, 0, paper && paper.day) || book(2, 1, paper && paper.day);
+    } else if ((favorQ ? reg.length >= 3 : reg.length >= 5 && T0.length >= 2) && inp.paper !== false) {
       const cand = reg.filter(d => diff(d.date, due) >= 3 && diff(d.date, due) <= 5).sort((a, b) => (a.heavy - b.heavy) || (b.cap - a.cap) || (a.date < b.date ? 1 : -1))[0];
       const min = cand ? Math.min(cand.cap, clamp(r5(0.75 * intensity), 45, 90)) : 0;
       if (cand && min >= 40) { paper = {day: cand, min}; cand.used += min; cand.items.push({kind: "past", min, topics: [], text: textFor("past", null, {style}), mat: null}); }
@@ -98250,7 +98268,7 @@ const EXAMPREP = (() => {
     let lightMin = 0;
     if (lightDay) lightMin = Math.min(lightDay.cap, clamp(r5(0.4 * intensity), 15, 30));
 
-    const B = reg.reduce((s, d) => s + d.cap, 0) - (paper ? paper.min : 0);
+    const B = reg.reduce((s, d) => s + d.cap, 0) - (paper ? paper.min : 0) - (paper2 ? paper2.min : 0);
     const TB = Math.max(0, B * 0.92);
     let active = T0.slice(), dropped = [];
     while (active.length > 1 && active.reduce((s, t) => s + t.mv, 0) > TB) {
@@ -98359,7 +98377,7 @@ const EXAMPREP = (() => {
     if (restDay) warnings.push("The day before the exam is kept free as a rest day.");
     const per = {}; sessions.forEach(s => s.topicIds.forEach(id => { const p = per[id] = per[id] || {min: 0, n: 0}; p.min += s.min; p.n++; }));
     const offers = active.filter(t => !t.links.length).map(t => ({topicId: t.id, name: t.name, text: `No material for ${t.name}: make flashcards from your notes`}));
-    return {sessions, dropped, warnings, crash, offers, err: "", summary: {days: new Set(sessions.map(s => s.date)).size, minutes: sessions.reduce((s, x) => s + x.min, 0), topics: active.length, perTopic: per, restDay, light: !!lightDay, paper: paper ? paper.day.date : ""}};
+    return {sessions, dropped, warnings, crash, offers, err: "", summary: {days: new Set(sessions.map(s => s.date)).size, minutes: sessions.reduce((s, x) => s + x.min, 0), topics: active.length, perTopic: per, restDay, light: !!lightDay, paper: paper ? paper.day.date : "", paper2: paper2 ? paper2.day.date : ""}};
   }
 
   /* progress: coverage and readiness */
@@ -98493,10 +98511,12 @@ function dayInfoFn(ex, from, to){
     return o;
   };
 }
+// a final, or an exam worth 25% or more of its course, gets a second Mock Exam 2 days before (the planner's inp.mock2)
+const mockTwice = ex => /\bfinals?\b/i.test(String(ex.title || "")) || (isNum(ex.weight) && Number(ex.weight) >= 25);
 function inputFor(ex, P, topics, due){
   const today = todayISO(), done = sessionsOf(ex.id).filter(t => t.status === "done").map(t => ({topicId: t.topicId, kind: t.kind, min: minOf(t), date: t.due}));
   return {today, due, topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, done: t.done, links: liveLinks(t.links)})), intensity: P.intensity, style: P.style,
-    days: P.days, rest: P.rest, light: P.light, start: P.start || "", done, examTitle: ex.title, early: !!(P.lesson && P.lesson.early), favor: P.lesson && P.lesson.questions ? "questions" : "", dayInfo: dayInfoFn(ex, today, due),
+    days: P.days, rest: P.rest, light: P.light, start: P.start || "", done, examTitle: ex.title, early: !!(P.lesson && P.lesson.early), favor: P.lesson && P.lesson.questions ? "questions" : "", mock2: mockTwice(ex), dayInfo: dayInfoFn(ex, today, due),
     place: (w, items) => { try { return AVAIL.place(w, items, {cfg: availCfg()}); } catch (e) { return EXAMPREP.simplePlace(w, items); } }};
 }
 // doneOf (optional): whether to count a session as done, for the exam-day forecast's "what if" (default: whether it is done)
@@ -98693,7 +98713,7 @@ function launchOf(s){
   if (k === "past" && window.SBMOCK && open) return {kind: "mock", label: "Start Mock Exam", run: () => { watchMock(s.id, ex.id); SBMOCK.open(ex.id); }};
   if ((k === "teach" || k === "recall") && window.SBTEACH && open && tp) return {kind: "teach", label: "Start Teach It Back", run: () => SBTEACH.open(ex.id, tp.id, tp.name, s.id)};
   if (k === "questions" && window.SBQUICK && open && tp) return {kind: "quick", label: "Start Quick Check", run: () => SBQUICK.open(ex.id, tp.id, {sess: s.id})};
-  if (k === "recap" && window.SBLOOK && SBLOOK.open && open) return {kind: "look", label: "Start Last Look", run: () => SBLOOK.open(ex.id)};
+  if (k === "recap" && window.SBLOOK && SBLOOK.open && open) return {kind: "look", label: "Start Last Look", run: () => SBLOOK.open(ex.id, s.id)};
   if (k === "light") { const cs = sessCards(s), w = weakOf(cs); if (w.length) return study(w, "Review Weak Spots", "weak"); const n = roundOf(cs); return n ? study(cs, `Study ${n} Card${n === 1 ? "" : "s"}`) : null; }
   if (k === "learn") {
     const f = fileOf(s); if (f) return {kind: "read", label: "Open Reading", run: () => runAct("f-open", {id: f})};
@@ -99018,18 +99038,72 @@ function nextStep(ex, v){
   if (v.lvl === "ok") return [main, tb, cards].filter(Boolean).join("");
   return main;
 }
+const basisLine = v => v.basis.length ? "Based on " + v.basis.join(", ") : `No checks yet${v.guess !== "ok" ? ` · you said ${LV[v.guess]}` : ""}${v.links.length ? "" : " · nothing to study it with yet"}`;
+/* List or Map (the student's choice, kept on this device: studyboard:prep tmView). The list is the rows above; the map draws the
+   same topics as nodes around the exam, coloured by level, with each topic's linked decks, notes, classes and files as small
+   satellites. Tapping a topic shows its basis line and its next step under the map (the Do Next topic to start with). */
+const TMSEL = {};
+const tmView = () => ppLoad().tmView === "map" ? "map" : "list";
 function topicMapHtml(ex){
   const M = mapOf(ex); if (!M.total) return "";
   const from = M.from === "guide" ? "From your study guide." : M.from === "confirmed" ? "The topics you confirmed." : "From your Prep Plan. Add the study guide so nothing on the exam is missing.";
+  const view = tmView();
   const rows = M.V.slice().sort(byNeed).map(v => `<li class="tm-row l-${v.lvl}${M.next && v === M.next ? " is-next" : ""}">
       <div class="tm-top"><b class="tm-name">${esc(v.t.name)}</b><span class="tm-lvl l-${v.lvl}">${esc(LV[v.lvl])}</span>${M.next && v === M.next ? `<span class="tm-nexttag">Do Next</span>` : ""}</div>
-      <p class="tm-basis mini">${v.basis.length ? "Based on " + esc(v.basis.join(", ")) : `No checks yet${v.guess !== "ok" ? ` · you said ${esc(LV[v.guess])}` : ""}${v.links.length ? "" : " · nothing to study it with yet"}`}</p>
+      <p class="tm-basis mini">${esc(basisLine(v))}</p>
       <div class="tm-acts">${nextStep(ex, v)}</div></li>`).join("");
-  return `<section class="tm" aria-labelledby="tmH"><div class="tm-head"><h3 class="fsec pp-sec" id="tmH">What's on Your ${esc(ex.title)}</h3><span class="mini tm-sum">${esc(mapLine(M))}</span></div>
+  const sw = `<div class="segb tm-sw" role="group" aria-label="Show the topics as"><button type="button" data-pp="tm-view" data-v="list" aria-pressed="${view === "list"}">List</button><button type="button" data-pp="tm-view" data-v="map" aria-pressed="${view === "map"}">Map</button></div>`;
+  return `<section class="tm" aria-labelledby="tmH"><div class="tm-head"><h3 class="fsec pp-sec" id="tmH">What's on Your ${esc(ex.title)}</h3><span class="mini tm-sum">${esc(mapLine(M))}</span>${sw}</div>
     ${mapBar(M)}
     <p class="mini tm-from">${esc(from)} <button type="button" class="link-btn" data-pp="scope">${M.from === "plan" ? "Add Study Guide" : "Change What's On It"}</button></p>
     ${examOpen(ex) && window.SBQUICK && window.SBTEACH ? `<p class="mini tm-rule">${esc(CHECK_RULE)}</p>` : ""}
-    <ul class="tm-list">${rows}</ul></section>`;
+    ${view === "map" ? mapSvgHtml(ex, M) : `<ul class="tm-list">${rows}</ul>`}</section>`;
+}
+// a topic's satellites: its linked decks, notes (a class's notes count as the class), files and quizzes
+function satsOf(v){
+  return v.links.map(l => {
+    const n = l.k === "note" ? state.notes[l.id] : null, cls = !!(n && (n.lecAt || n.lec || n.lecId));
+    const k = l.k === "deck" ? "deck" : l.k === "quiz" ? "quiz" : l.k === "file" ? "file" : cls ? "class" : "note";
+    return {k, title: l.title || ({deck: "Deck", quiz: "Quiz", file: "File", class: "Class", note: "Note"})[k]};
+  });
+}
+const SAT_L = {deck: "D", note: "N", class: "C", file: "F", quiz: "Q"}, SAT_N = {deck: "Deck", note: "Note", class: "Class", file: "File", quiz: "Quiz"};
+function wrap2(name, n){
+  const w = String(name).split(/\s+/), out = [""];
+  w.forEach(x => { const cur = out[out.length - 1]; if (!cur || (cur + " " + x).length <= n) out[out.length - 1] = cur ? cur + " " + x : x; else out.push(x); });
+  if (out.length > 2) { out.length = 2; out[1] = out[1].slice(0, n - 1) + "…"; }
+  return out.map(x => x.length > n + 2 ? x.slice(0, n) + "…" : x);
+}
+function mapSvgHtml(ex, M){
+  const V = M.V.slice().sort(byNeed), n = V.length, W = 400, H = n > 6 ? 380 : 340, cx = W / 2, cy = H / 2;
+  const sel = V.find(v => v.t.id === TMSEL[ex.id]) || M.next || V[0];
+  const r = n > 8 ? 17 : n > 5 ? 21 : 25, rx = n > 1 ? 140 : 0, ry = n > 1 ? (H / 2 - 52) : 0;
+  // topics round the exam, from the top, the order to work on them going clockwise
+  const pos = V.map((v, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / Math.max(1, n); return {v, a, x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a)}; });
+  const name = ex.title.length > 16 ? ex.title.slice(0, 15) + "…" : ex.title;
+  const lines = pos.map(p => `<line class="tm-edge" x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}"/>`).join("");
+  const nodes = pos.map(p => {
+    const v = p.v, sats = satsOf(v), on = v === sel, out = {x: Math.cos(p.a), y: Math.sin(p.a)};
+    // satellites fan out on the outer side of the topic
+    const shown = sats.slice(0, 4), more = sats.length - shown.length;
+    const satH = shown.map((s, k) => { const sp = 0.62, a = p.a + (k - (shown.length - 1) / 2) * sp, d = r + 13, x = p.x + d * Math.cos(a), y = p.y + d * Math.sin(a) * 0.9;
+      return `<g class="tm-sat k-${s.k}"><title>${esc(SAT_N[s.k] + ": " + s.title)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7.5"/><text x="${x.toFixed(1)}" y="${(y + 3.2).toFixed(1)}">${SAT_L[s.k]}</text></g>`; }).join("")
+      + (more > 0 ? `<text class="tm-more" x="${(p.x + (r + 26) * out.x).toFixed(1)}" y="${(p.y + (r + 26) * out.y * 0.9 + 3).toFixed(1)}">+${more}</text>` : "");
+    // the label sits under the node, or above it for the topics in the top half
+    const lab = wrap2(v.t.name, n > 8 ? 12 : 15), below = p.y >= cy - 4 || n === 1, ly = below ? p.y + r + 13 + (sats.length && out.y > 0.5 ? 12 : 0) : p.y - r - 8 - (lab.length - 1) * 12 - (sats.length && out.y < -0.5 ? 12 : 0);
+    const label = `<text class="tm-lab" x="${p.x.toFixed(1)}" y="${ly.toFixed(1)}">${lab.map((t, k) => `<tspan x="${p.x.toFixed(1)}" dy="${k ? 12 : 0}">${esc(t)}</tspan>`).join("")}</text>`;
+    return `<g class="tm-node l-${v.lvl}${on ? " is-on" : ""}${M.next && v === M.next ? " is-next" : ""}" role="button" tabindex="0" data-pp="tm-pick" data-topic="${esc(v.t.id)}" aria-pressed="${on}" aria-label="${esc(`${v.t.name}: ${LV[v.lvl]}${M.next && v === M.next ? ", do next" : ""}. ${sats.length} linked`)}">
+      ${satH}<circle class="tm-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}"/>${M.next && v === M.next ? `<circle class="tm-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4}"/>` : ""}<text class="tm-in" x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}">${v.lvl === "none" ? "?" : ""}</text>${label}</g>`;
+  }).join("");
+  // fit the height to what is drawn (three topics leave the bottom of the ellipse empty)
+  const ys = pos.map(p => p.y).concat([cy]), y0 = Math.max(0, Math.floor(Math.min(...ys) - r - 46)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + r + 46));
+  const svg = `<svg class="tm-svg" viewBox="0 ${y0} ${W} ${y1 - y0}" role="group" aria-label="${esc(`Map of the ${n} topics on ${ex.title}. ${mapLine(M)}`)}">${lines}
+    <g class="tm-exam"><circle cx="${cx}" cy="${cy}" r="34"/><text x="${cx}" y="${cy - 2}">${esc(name)}</text><text class="tm-exam-d" x="${cx}" y="${cy + 12}">${esc(fmtShort(ex.due))}</text></g>${nodes}</svg>`;
+  const key = `<p class="tm-key mini" aria-hidden="true">${["weak", "ok", "strong", "none"].map(k => `<span><i class="l-${k}"></i>${LV[k]}</span>`).join("")}<span class="tm-key-s">D Deck · N Note · C Class · F File</span></p>`;
+  const det = sel ? `<div class="tm-row tm-pick l-${sel.lvl}${M.next && sel === M.next ? " is-next" : ""}" aria-live="polite"><div class="tm-top"><b class="tm-name">${esc(sel.t.name)}</b><span class="tm-lvl l-${sel.lvl}">${esc(LV[sel.lvl])}</span>${M.next && sel === M.next ? `<span class="tm-nexttag">Do Next</span>` : ""}</div>
+      <p class="tm-basis mini">${esc(basisLine(sel))}</p>${sel.links.length ? `<p class="tm-links mini">${satsOf(sel).map(s => `<span class="tm-lk k-${s.k}">${esc(SAT_N[s.k])}: ${esc(s.title)}</span>`).join("")}</p>` : ""}
+      <div class="tm-acts">${nextStep(ex, sel)}</div></div>` : "";
+  return `<div class="tm-map">${svg}${key}${det}</div>`;
 }
 /* One offer per exam (the free plan's automatic offers): the exam's weakest topic decides which free check is offered for it on a
    given day, never both: a Shaky topic gets Teach It Back's free check (99-teach-back.js offerHtml), any other gets the free Quick
@@ -99052,15 +99126,25 @@ const POOL_MAX = 60;
 const poolOf = ex => ex && Array.isArray(ex.pool) ? ex.pool.filter(x => x && typeof x.q === "string" && x.q) : [];
 const pool = examId => poolOf(state.tasks[examId]).map(x => Object.assign({}, x));
 const qKey = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// o: one question {q, a, topicId, src, missed}, or a list of them (added in one change)
 function poolAdd(examId, o){
   const ex = examId && state.tasks[examId]; if (!ex || !MILESTONE(ex.type) || ex.prepFor || !o) return false;
-  const tidy = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
-  const q = tidy(o.q, 600), a = tidy(o.a, 800); if (q.length < 3) return false;
-  const known = new Set((ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics : []).map(t => t.id));
-  const it = {id: uid(), q, a, topicId: o.topicId && known.has(o.topicId) ? o.topicId : topicFor(examId, q + " " + a), src: tidy(o.src, 20), missed: !!o.missed, at: Date.now()};
-  const ne = clone(ex); ne.pool = poolOf(ex).filter(x => qKey(x.q) !== qKey(q)).concat(it).slice(-POOL_MAX);
+  const ne = clone(ex); if (!poolPut(ne, o)) return false;
   applyChanges([{kind: "task", id: examId, after: normTask(ne)}], "", null, {quiet: true});
   return true;
+}
+// the same, onto a copy of the exam that is saved with other changes (a Mock Exam's result): how many were added
+function poolPut(ne, o){
+  const tidy = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+  const known = new Set((ne.prep && Array.isArray(ne.prep.topics) ? ne.prep.topics : []).map(t => t.id));
+  let list = poolOf(ne), n = 0;
+  (Array.isArray(o) ? o : [o]).forEach(x => {
+    if (!x) return; const q = tidy(x.q, 600), a = tidy(x.a, 800); if (q.length < 3) return;
+    const it = {id: uid(), q, a, topicId: x.topicId && known.has(x.topicId) ? x.topicId : topicFor(ne.id, q + " " + a), src: tidy(x.src, 20), missed: !!x.missed, at: Date.now()};
+    list = list.filter(y => qKey(y.q) !== qKey(q)).concat(it); n++;
+  });
+  if (n) ne.pool = list.slice(-POOL_MAX);
+  return n;
 }
 /* A check's result, kept on the exam (see "One readiness record" above). The topic's own confidence follows its new level, as it
    does after Teach It Back, so the plan gives a Shaky topic more time. One step, with Undo in the toast (o.quiet: no toast).
@@ -99121,6 +99205,48 @@ function addToPlan(id, names){
   applyChanges([{kind: "task", id, after: normTask(ne)}], `Added ${n} topic${n === 1 ? "" : "s"} to ${ex.title}`);
   return n;
 }
+/* "Plan <Topic>" (a Mock Exam's results): a study session on the topic on the next day with room before the exam, and a re-check
+   two days after it (Teach It Back for a Shaky topic, else a Quick Check, as the topic map decides), in one undoable batch.
+   -> {study, check, studyKind, checkKind} (check is "" when the exam is too close for one), or null */
+function planTopic(examId, topicId){
+  const ex = state.tasks[examId]; if (!examOpen(ex) || ex.prepFor) return null;
+  const P = prepOf(ex), t = P.topics.find(x => x.id === topicId); if (!t) return null;
+  const today = todayISO(), last = addDays(ex.due, -1); if (last < today) return null;
+  const lt = Object.assign({}, t, {links: liveLinks(t.links)}), info = dayInfoFn(ex, today, ex.due);
+  const min = clamp(Math.round((Number(P.intensity) || 90) * 0.4 / 5) * 5, 25, 45);
+  const studyKind = lt.links.some(l => l.k === "deck") ? "cards" : lt.links.some(l => l.k === "note" || l.k === "file") ? "learn" : "recall";
+  const v = verdicts(ex).find(x => x.t.id === topicId), checkKind = deep(v) || !window.SBQUICK ? "teach" : "questions";
+  const booked = d => allTasks().filter(x => x.type === "Study" && x.status !== "done" && x.due === d).reduce((a, x) => a + minOf(x), 0);
+  const free = d => { const o = info(d) || {}; return o.blocked ? -1 : (o.cap == null ? 120 : o.cap) - booked(d); };
+  // the next free day: from tomorrow (today when tomorrow is the exam), the first with room; else the one with the most room
+  const from = addDays(today, 1) <= last ? addDays(today, 1) : today, days = [];
+  for (let d = from; d <= last; d = addDays(d, 1)) days.push(d);
+  const study = days.find(d => free(d) >= min) || days.slice().sort((a, b) => free(b) - free(a) || a.localeCompare(b))[0];
+  let check = addDays(study, 2) <= last ? addDays(study, 2) : last > study ? last : "";
+  const mk = (kind, date) => taskFields(ex, {kind, date, min: kind === "cards" || kind === "learn" || kind === "recall" ? min : 20, topic: t.name, topicIds: [t.id], text: EXAMPREP.textFor(kind, lt, {style: P.style}), mat: EXAMPREP.matOf(kind, lt)}, lt, P.topics);
+  let order = nextOrder("todo"); const changes = [];
+  [[studyKind, study], [checkKind, check]].forEach(([k, d]) => { if (!d) return; const n = newTask(Object.assign({}, mk(k, d), {order, status: "todo"})); order += 10; changes.push({kind: "task", id: n.id, after: n}); });
+  const what = d => d === today ? "today" : d === addDays(today, 1) ? "tomorrow" : fmtShort(d);
+  applyChanges(changes, `Planned ${t.name}: ${KLOW[studyKind]} ${what(study)}${check ? `, re-check ${what(check)}` : ""}`);
+  return {study, check, studyKind, checkKind};
+}
+/* Book a Mock Exam into a plan that has none still to do (a plan made by hand, or before the booking rule): a timed practice session
+   5 days before the exam, or the nearest day to that with the most room, from tomorrow. -> its date, or "" */
+function bookMock(examId){
+  const ex = state.tasks[examId]; if (!examOpen(ex) || ex.prepFor) return "";
+  const today = todayISO(), last = addDays(ex.due, -1); if (last < today) return "";
+  const P = prepOf(ex), info = dayInfoFn(ex, today, ex.due), min = clamp(Math.round((Number(P.intensity) || 90) * 0.75 / 5) * 5, 45, 90);
+  const booked = d => allTasks().filter(x => x.type === "Study" && x.status !== "done" && x.due === d).reduce((a, x) => a + minOf(x), 0);
+  const free = d => { const o = info(d) || {}; return o.blocked ? -1 : (o.cap == null ? 120 : o.cap) - booked(d); };
+  const from = addDays(today, 1) <= last ? addDays(today, 1) : today, days = [];
+  for (let d = from; d <= last; d = addDays(d, 1)) days.push(d);
+  const target = addDays(ex.due, -5), dist = d => Math.abs(dayDiff(d, target));
+  const date = days.filter(d => free(d) >= 40).sort((a, b) => dist(a) - dist(b) || b.localeCompare(a))[0] || days.slice().sort((a, b) => free(b) - free(a) || dist(a) - dist(b))[0];
+  if (!date) return "";
+  const n = newTask(Object.assign({}, taskFields(ex, {kind: "past", date, min, topic: "", topicIds: [], text: EXAMPREP.textFor("past", null, {style: P.style}), mat: null}, null, P.topics), {order: nextOrder("todo"), status: "todo"}));
+  applyChanges([{kind: "task", id: n.id, after: n}], `Mock Exam booked for ${fmtShort(date)}`);
+  return date;
+}
 function drawView(){
   const ex = exOf(); if (!ex) { dlg.close(); return; }
   const body = $("#ppBody"), foot = $("#ppFoot"); if (!body) return;
@@ -99153,16 +99279,18 @@ function drawView(){
       <ul>${byDate[d].map(s => `<li class="pp-sess${s.status === "done" ? " is-done" : ""}${s.status !== "done" && d < today ? " is-missed" : ""}${s === next ? " is-next" : ""}" style="--c:${esc(col)}">
         ${s === next ? `<span class="pp-next-tag">Up Next</span>` : ""}
         <div class="pp-sess-top"><button type="button" class="check pp-check" data-act="prep-done" data-id="${esc(s.id)}" aria-label="${s.status === "done" ? "Mark not done" : "Mark done"}: ${esc(s.title)}">${CHECK}</button>
-          <span class="pp-sess-t"><b>${esc(s.kind === "past" || s.kind === "light" ? EXAMPREP.KIND_LABEL[s.kind] : (s.topic || "Topic") + ": " + (KLOW[s.kind] || s.kind))}</b><span class="mini">${minOf(s)} min${s.slot ? " · " + esc(fmtTime(s.slot)) : ""}${s.status !== "done" && d < today ? " · missed" : ""}${s.notes ? " · " + esc(s.notes) : ""}</span></span></div>
+          <span class="pp-sess-t"><b>${esc(s.kind === "past" && window.SBMOCK ? "Mock Exam" : s.kind === "past" || s.kind === "light" ? EXAMPREP.KIND_LABEL[s.kind] : (s.topic || "Topic") + ": " + (KLOW[s.kind] || s.kind))}</b><span class="mini">${minOf(s)} min${s.slot ? " · " + esc(fmtTime(s.slot)) : ""}${s.status !== "done" && d < today ? " · missed" : ""}${s.notes ? " · " + esc(s.notes) : ""}</span></span></div>
         <button type="button" class="link-btn pp-edit" data-act="edit-task" data-edit="1" data-id="${esc(s.id)}" aria-label="Edit ${esc(s.title)}">Edit</button><div class="pp-sess-acts">${matBtn(s)}</div></li>`).join("")}</ul></li>`; }).join("");
-  // extra practice: the mock exam, the concept map and the formula sheet, together
-  const extra = [past || !window.SBMOCK ? "" : SBMOCK.planHtml(ex)].join("");
-  const extraBtns = [window.SBEXAMSHEET ? SBEXAMSHEET.btn(ex) : "", window.SBCMAP ? SBCMAP.examBtn(ex) : ""].filter(Boolean).join("");
+  // under the forecast: the Mock Exam (booked, done, its score), then Last Look from 2 days before the exam
+  const mockH = past || !window.SBMOCK ? "" : SBMOCK.planHtml(ex), lookH = past || !window.SBLOOK ? "" : SBLOOK.planHtml(ex);
+  // extra practice: the concept map, and Last Look before its row shows
+  const extra = "";
+  const extraBtns = [!lookH && !past && window.SBLOOK ? SBLOOK.btn(ex) : "", window.SBCMAP ? SBCMAP.examBtn(ex) : ""].filter(Boolean).join("");
   const M = mapOf(ex), bare = M.V.filter(v => !ss.some(x => x.topicId === v.t.id) && !v.t.done).length;
   const notes2 = bare && !past && !P.manual ? `<p class="pp-note"><b>${bare === 1 ? "1 topic has" : bare + " topics have"} no sessions yet.</b> <button type="button" class="link-btn" data-pp="replan">Re-Plan to Fit ${bare === 1 ? "It" : "Them"} In</button></p>` : "";
   body.innerHTML = `${hero}${notes}${notes2}
     ${topicMapHtml(ex)}
-    ${past ? "" : forecastHtml(ex)}
+    ${past ? "" : forecastHtml(ex)}${mockH}${lookH}
     <h3 class="fsec pp-sec${!past && ss.length && window.SBPRO && SBPRO.printBtn ? " pp-sec-print" : ""}">Your Sessions${!past && ss.length && window.SBPRO && SBPRO.printBtn ? SBPRO.printBtn("prep", ex.id) : ""}</h3><ol class="pp-agenda">${agenda}</ol>
     ${extra || extraBtns ? `<h3 class="fsec pp-sec">Extra Practice</h3><div class="pp-extra">${extra}${extraBtns ? `<div class="pp-extra-btns">${extraBtns}</div>` : ""}</div>` : ""}`;
   // the × in the header closes; the footer holds what changes the plan
@@ -99269,7 +99397,8 @@ function sheet(){
   openSheet(`<form class="sheet ai-sheet ep pp"><div class="sheet-head"><h2 id="ppTitle">Exam Prep</h2><button type="button" class="icon-btn" data-act="close" aria-label="Close">${CLOSE}</button></div><div class="sheet-body" id="ppBody"></div><div class="sheet-foot" id="ppFoot"></div></form>`);
   const form = dlg.querySelector("form");
   form.addEventListener("click", onClick); form.addEventListener("change", onChange);
-  form.addEventListener("keydown", e => { if (e.key === "Enter" && /^ppm(Topic|Note|Min|Date)$/.test(e.target.id)) { e.preventDefault(); onClick({target: {closest: () => ({dataset: {pp: "madd"}})}}); return; }
+  form.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest('[data-pp="tm-pick"]')) { e.preventDefault(); onClick(e); return; }
+    if (e.key === "Enter" && /^ppm(Topic|Note|Min|Date)$/.test(e.target.id)) { e.preventDefault(); onClick({target: {closest: () => ({dataset: {pp: "madd"}})}}); return; }
     if (e.key === "Enter" && e.target.id === "ppAdd" && !e.shiftKey) { e.preventDefault(); onClick({target: {closest: () => ({dataset: {pp: "add"}})}}); } });
   // a plan you've started editing (or AI still finding topics or wording it) is set aside when you tap away; Cancel or Create clears it
   form.addEventListener("input", () => { if (S && S.step === "plan") S.touched = true; });
@@ -99315,6 +99444,8 @@ async function onClick(e){
   if (a === "replan") { S = Object.assign(stateFor(ex, prepOf(ex)), {replan: true}); autoSeed(ex); draw(); return; }
   if (a === "catch") { catchUp(ex.id); return; }
   if (a === "wrap") { wrapUp(ex.id); return; }
+  if (a === "tm-view") { const o = ppLoad(); o.tmView = b.dataset.v === "map" ? "map" : "list"; ppSave(o); draw(); return; }
+  if (a === "tm-pick") { TMSEL[ex.id] = b.dataset.topic; draw(); const g = document.querySelector(`#ppBody [data-pp="tm-pick"][data-topic="${CSS.escape(b.dataset.topic)}"]`); if (g && e.type === "keydown") g.focus(); return; }
   if (a === "deck") { if (dlg.open) dlg.close(); ui.tab = "flashcards"; ui.fc = null; ui.deckId = b.dataset.deck; render(); window.scrollTo(0, 0); return; }
   if (a === "scope") { const id = ex.id; if (window.SBTEACH && SBTEACH.scopeSheet) SBTEACH.scopeSheet(id, () => open(id), !(ex.scope && ex.scope.guide)); return; }
   if (a === "gen") { if (dlg.open) dlg.close(); if (window.SBCARDS && SBCARDS.make) { SBCARDS.make({courseId: ex.courseId || "", examId: ex.id, topicId: b.dataset.topic || ""}); return; } ui.tab = "flashcards"; ui.fc = null; ui.deckId = null; render(); runAct("fc-ai"); return; }
@@ -99552,7 +99683,7 @@ hook("changed", changes => {
     });
   } catch (e) { console.warn("prep changed", e); }
 });
-window.SBPREP = {open, start, offerFor, launchOf, chip: chipHtml, proof, forecastNow, need: needHtml, forecast: forecastOf, verdicts, byNeed, mapOf, mapLine, mapBar, addToPlan, LV, record, examFor, topicFor, pool, poolAdd, stepFor, stepBtn, deep, CHECK_RULE, todayHtml, formHtml, rowBtn, rowLine, courseHtml, courseExams, matBtn, pct: pctOf, summary: summaryOf, offer, offered, ideaValid, runIdea, catchUp, replanChanges, sessions: sessionsOf, EXAMPREP, _state: () => S, _plan: id => { const ex = state.tasks[id], P = prepOf(ex); return EXAMPREP.plan(inputFor(ex, P, P.topics, ex.due)); }};
+window.SBPREP = {open, start, offerFor, launchOf, planTopic, bookMock, poolPut, chip: chipHtml, proof, forecastNow, need: needHtml, forecast: forecastOf, verdicts, byNeed, mapOf, mapLine, mapBar, addToPlan, LV, record, examFor, topicFor, pool, poolAdd, stepFor, stepBtn, deep, CHECK_RULE, todayHtml, formHtml, rowBtn, rowLine, courseHtml, courseExams, matBtn, pct: pctOf, summary: summaryOf, offer, offered, ideaValid, runIdea, catchUp, replanChanges, sessions: sessionsOf, EXAMPREP, _state: () => S, _plan: id => { const ex = state.tasks[id], P = prepOf(ex); return EXAMPREP.plan(inputFor(ex, P, P.topics, ex.due)); }};
 })();
 
 /* ===== module: 97-exammode.js ===== */
@@ -106293,7 +106424,7 @@ var SBPRO = null;
     pdftools: "Page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks, a password, comparing versions and converting files. In Files and under the Reader's More.",
     lecture: "Record a class, or add photos of the board or slides. You get a summary, study notes and draft cards that count toward your next exam.",
     writing: "Sources, citations in 10,000+ styles, quotes from your highlights, an outline, and a citation check that fixes what it can, right in your Google Doc or Word file.",
-    cmap: "Concept maps are free for everyone. Pro adds every theme and subject style, pictures, videos, any colour, PDF and lecture links, Scan a Drawing and Colour by Knowledge.",
+    cmap: "Concept maps are free for everyone. Pro adds every theme and subject style, pictures, videos, any colour, PDF and lecture links, Scan a Drawing, and matching your cards to ideas. Colour by Knowledge is free.",
     autopilot: "Runs the first time you open Studyboard each day: missed study sessions move into your free time, and a bigger plan is asked about first. Due dates never move.",
     rubric: "Feedback on your draft against the rubric before you submit.",
     insights: "Up to 3 moves for next week from your own study time, grades and focus, each applied in one tap, and what happened after.",
@@ -106305,8 +106436,9 @@ var SBPRO = null;
     teachback: "Explain a topic in your own words and AI checks it against your notes.",
     smartremind: "Tight on Time: Today's Plan and a nudge say so when a task needs more time than you have free, with Plan Time.",
     "cards-link": "Turn a YouTube video or web page into flashcards and a summary note.",
-    examsheet: "Every formula, definition and diagram for an exam on one printable sheet.",
-    present: "Rehearse a talk from its task: record each run, see your pace, filler words and the change since last time, get coaching, check it against the rubric, and use your phone as the remote. Timing, plans and group practice stay free."
+    present: "Rehearse a talk from its task: record each run, see your pace, filler words and the change since last time, get coaching, check it against the rubric, and use your phone as the remote. Timing, plans and group practice stay free.",
+    mock: "For each exam: a timed paper from your own notes, in your past exams' style, booked into your Prep Plan and marked by topic. What it finds goes straight into your plan.",
+    lastlook: "For each exam: the things most likely to cost you marks, from the cards you miss and the questions you got wrong, to go through on the day or print.",
   };
   // The few that matter most stay in the Free and Pro table; the rest are under Show All
   const TOP = ["sbai", "forecast", "calsync", "reader", "lecture", "writing", "cmap", "autopilot", "rubric", "insights"];
@@ -108005,8 +108137,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const P = SBPRO;
   const proWhy = why => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); };
   const S = () => state.settings || {};
-  const KINDS = [["week", "Week Agenda", "Classes, tasks, space for notes"], ["term", "Term Calendar", "Every deadline and exam"], ["grades", "Progress Report", "Each course, with what you need"], ["prep", "Exam Prep Plan", "Day by day, with topics"], ["sheet", "Formula and Diagram Sheet", "An exam's formulas, terms and diagrams"]];
-  // the Formula and Diagram Sheet is on hold: its layout shows only while its module is switched on
+  const KINDS = [["week", "Week Agenda", "Classes, tasks, space for notes"], ["term", "Term Calendar", "Every deadline and exam"], ["grades", "Progress Report", "Each course, with what you need"], ["prep", "Exam Prep Plan", "Day by day, with topics"], ["sheet", "Last Look", "What could cost you marks on an exam"]];
+  // Last Look (99-exam-sheet.js): its layout shows only while its module is there
   const kinds = () => KINDS.filter(k => k[0] !== "sheet" || window.SBEXAMSHEET);
   let PR = null;
   const monday = d => { const x = parse(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); };
@@ -108170,7 +108302,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   // The Print button where each printout lives (Schedule, Due Dates, Grades, a Prep Plan). Free users see it too, with what's left.
   const PRINT_ICON = '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>';
-  const TIPS = {week: "Print this week's agenda, or save it as a PDF", term: "Print the term calendar, or save it as a PDF", grades: "Print a progress report, or save it as a PDF", prep: "Print this prep plan, or save it as a PDF"};
+  const TIPS = {week: "Print this week's agenda, or save it as a PDF", term: "Print the term calendar, or save it as a PDF", grades: "Print a progress report, or save it as a PDF", prep: "Print this prep plan, or save it as a PDF", sheet: "Print this Last Look, or save it as a PDF"};
   function printBtn(kind, exam){
     if (inPreview()) return "";
     const left = P.locked() ? printLeft() : Infinity;
@@ -129097,7 +129229,11 @@ async function hand(timeUp){
   }
   if (RUN !== R) return;
   const ex0 = state.tasks[R.exId], topics = topicsOf(ex0), sc = MOCK.score(R.qs, marks, topics);
-  R.done = true; R.marking = false; R.res = {marks, notes, sc, secs, timeUp}; runSave();
+  // readiness before, to show how the mock moved it (SBPREP.pct: the plan's own figure, the same one everywhere)
+  const readyOf = () => { try { return window.SBPREP && SBPREP.pct ? SBPREP.pct(state.tasks[R.exId]) : null; } catch (e) { return null; } };
+  const lvlOf = () => { try { return window.SBPREP && SBPREP.verdicts ? Object.fromEntries(SBPREP.verdicts(R.exId).map(v => [v.t.id, v.lvl])) : {}; } catch (e) { return {}; } };
+  const before = readyOf(), lvBefore = lvlOf();
+  R.done = true; R.marking = false; R.res = {marks, notes, sc, secs, timeUp, before, lvBefore}; runSave();
   // one change: the quiz's result and each question's tries, the exam's mock result, and the plan's next Timed Practice ticked
   const ch = [], d0 = state.decks[R.deckId];
   if (d0) { const d = clone(d0), qz = (d.aiQuizzes || []).find(x => x.id === R.quizId);
@@ -129105,17 +129241,25 @@ async function hand(timeUp){
     d.quizzes = (d.quizzes || []).concat({at: Date.now(), score: sc.right, total: sc.total, ai: true}).slice(-20); d.updated = Date.now(); ch.push({kind: "deck", id: d.id, after: d}); }
   if (ex0) { const ex = clone(ex0), by = {}; sc.byTopic.forEach(b => { if (b.id !== "other" && b.total >= 2) by[b.id] = b.pct; });
     ex.mock = {at: Date.now(), pct: sc.pct, right: sc.right, total: sc.total, secs, minutes: R.minutes, byTopic: by, deckId: R.deckId, quizId: R.quizId, n: ((ex0.mock && ex0.mock.n) || 0) + 1};
-    ch.push({kind: "task", id: ex.id, after: ex});
+    // each topic's questions, kept as a "mock" check (SBPREP.record's store, ex.checks): readiness reads them where the topic had
+    // too few questions to count as its quiz score (ex.mock.byTopic needs 2)
+    ex.checks = Object.assign({}, ex.checks && typeof ex.checks === "object" ? ex.checks : {});
+    sc.byTopic.forEach(b => { if (b.id !== "other") ex.checks[b.id] = Object.assign({}, ex.checks[b.id] || {}, {mock: {at: Date.now(), right: b.right, total: b.total}}); });
+    // the questions missed go to the exam's practice pool: Quick Check asks them again, Last Look lists them
+    const ansOf = q => q.type === "short" ? q.answer : (q.correct || []).map(i => q.options[i]).join("; ");
+    try { if (window.SBPREP && SBPREP.poolPut) SBPREP.poolPut(ex, R.qs.filter(q => !marks[q.id]).map(q => ({q: q.stem, a: ansOf(q), topicId: MOCK.topicOf(q.topic, topics), src: "mock", missed: true}))); } catch (e) { console.warn("mock pool", e); }
+    ch.push({kind: "task", id: ex.id, after: typeof normTask === "function" ? normTask(ex) : ex});
     const today = todayISO(), sess = allTasks().filter(t => t.prepFor === ex.id && t.type === "Study" && t.kind === "past" && t.status !== "done").sort((a, b) => (a.due < b.due ? -1 : 1))[0];
     if (sess && sess.due <= addDays(today, 3)) { const s = clone(sess); s.status = "done"; s.pct = 100; ch.push({kind: "task", id: s.id, after: s}); } }
   if (ch.length) applyChanges(ch, `Mock exam marked: ${sc.pct}%`);
+  R.res.after = readyOf(); R.res.lvAfter = lvlOf();
   try { if (sc.pct >= 80) celebrate("check"); } catch (e) {}
   results();
 }
 
 function results(){
   const R = RUN; if (!R || !R.res) return;
-  const {marks, notes, sc, secs, timeUp} = R.res, ex = state.tasks[R.exId];
+  const {marks, notes, sc, secs, timeUp, before, after, lvBefore, lvAfter} = R.res, ex = state.tasks[R.exId];
   const missed = R.qs.filter(q => !marks[q.id]), weak = sc.byTopic.find(b => b.id !== "other" && b.total >= 2 && b.pct < 70);
   const msg = sc.pct >= 85 ? "Exam-ready on this material. Keep it warm with a short review." : sc.pct >= 70 ? "Solid. Close the gaps below and you're there." : sc.pct >= 50 ? "Getting there. The topics at the top of the list are where the marks are." : "This is what a mock is for: you now know exactly what to work on.";
   const ansText = q => q.type === "short" ? q.answer : q.correct.map(i => q.options[i]).join("; ");
@@ -129124,22 +129268,39 @@ function results(){
       <p class="mock-rv-a">${marks[q.id] ? `<b>Correct.</b> ${rich(given(q))}` : `<b>${given(q) ? "Your answer:" : "Not answered."}</b> ${rich(given(q))}`}</p>
       ${marks[q.id] ? "" : `<p class="mock-rv-a"><b>Answer:</b> ${rich(ansText(q))}</p>`}
       ${notes[q.id] ? `<p class="mini mock-rv-n">${esc(notes[q.id])}</p>` : ""}${q.rationale ? `<p class="mini mock-rv-n">${rich(q.rationale)}</p>` : ""}${!marks[q.id] && window.SBASK ? `<button type="button" class="btn small mock-exp" style="margin-top:6px" data-mock-exp="${i}">Explain</button>` : ""}</li>`;
+  // how readiness moved: the exam's readiness before the mock and after it, and each topic's level where it changed
+  const LVN = (window.SBPREP && SBPREP.LV) || {weak: "Shaky", none: "Not checked", ok: "OK", strong: "Strong"};
+  const move = before != null && after != null ? (after === before ? `Readiness stays at <b>${after}%</b>` : `Readiness <b>${before}%</b> <span aria-hidden="true">→</span><span class="sr"> to </span> <b>${after}%</b>`) : after != null ? `Readiness is now <b>${after}%</b>` : "";
+  const lvMove = id => { const a = (lvBefore || {})[id], b = (lvAfter || {})[id]; return a && b && a !== b ? `<span class="mock-lv"><span class="tm-lvl l-${a}">${esc(LVN[a])}</span> <span aria-hidden="true">→</span><span class="sr"> to </span> <span class="tm-lvl l-${b}">${esc(LVN[b])}</span></span>` : ""; };
+  // Work on next: the weakest topic, planned in one tap (a study session on the next free day and a re-check two days later)
+  const canPlan = !!(weak && ex && window.SBPREP && SBPREP.planTopic && ex.status !== "done" && ex.due && ex.due > todayISO());
+  const nextH = weak ? `<section class="mock-next" aria-label="Work on next"><p class="mock-next-t"><b>Work on next: ${esc(weak.name)}.</b> It's where you dropped the most marks (${weak.right} of ${weak.total}).</p>
+      ${canPlan ? `<p class="mini mock-next-s" id="mkPlanS">Adds a study session on ${esc(weak.name)} on your next free day, and a re-check two days later.</p><button type="button" class="btn primary" id="mkPlanT">Plan ${esc(weak.name)}</button>` : ""}</section>` : "";
   openSheet(`<div class="sheet mock-paper mock-done">${head("Mock Exam Marked")}
     <div class="sheet-body">
       <section class="mock-score"><p class="big-num">${sc.pct}%<span> ${sc.right} of ${sc.total} correct</span></p><div class="score-bar"><i style="width:${sc.pct}%"></i></div>
+        ${move ? `<p class="mock-move">${move}</p>` : ""}
         <p class="mini" style="margin:0">${timeUp ? "The time ran out" : `Handed in after ${esc(MOCK.spent(secs))}`} of ${R.minutes} minutes${ex ? ` · ${esc(ex.title)}` : ""}</p><p style="margin:6px 0 0">${msg}</p></section>
-      ${sc.byTopic.length > 1 || (sc.byTopic[0] && sc.byTopic[0].id !== "other") ? `<h3 class="fsec">By Topic <span class="mini">weakest first</span></h3><ul class="mock-topics">${sc.byTopic.map(b => `<li><div class="mock-tp"><b>${esc(b.name)}</b><span class="mini">${b.right} of ${b.total}</span></div><div class="pp-bar" role="img" aria-label="${esc(b.name)}: ${b.pct} percent"><i style="width:${b.pct}%"></i></div></li>`).join("")}</ul>` : ""}
-      ${weak ? `<p class="mock-next"><b>Work on next: ${esc(weak.name)}.</b> It's where you dropped the most marks.</p>` : ""}
-      <p class="mini" style="margin:0">This result now counts in ${ex ? esc(ex.title) + "'s" : "the exam's"} readiness and Exam Day Forecast.</p>
+      ${nextH}
+      ${sc.byTopic.length > 1 || (sc.byTopic[0] && sc.byTopic[0].id !== "other") ? `<h3 class="fsec">By Topic <span class="mini">weakest first</span></h3><ul class="mock-topics">${sc.byTopic.map(b => `<li><div class="mock-tp"><b>${esc(b.name)}</b>${lvMove(b.id)}<span class="mini">${b.right} of ${b.total}</span></div><div class="pp-bar" role="img" aria-label="${esc(b.name)}: ${b.pct} percent"><i style="width:${b.pct}%"></i></div></li>`).join("")}</ul>` : ""}
+      <p class="mini" style="margin:0">This result now counts in ${ex ? esc(ex.title) + "'s" : "the exam's"} readiness and Exam Day Forecast.${missed.length && ex ? ` The ${missed.length === 1 ? "question you missed is" : missed.length + " questions you missed are"} saved for Quick Check and Last Look.` : ""}</p>
       <h3 class="fsec">${missed.length ? `Review <span class="mini">${missed.length} to go over</span>` : "Review"}</h3>
       <ol class="mock-qs">${R.qs.map((q, i) => ({q, i})).sort((a, b) => (marks[a.q.id] ? 1 : 0) - (marks[b.q.id] ? 1 : 0) || a.i - b.i).map(x => row(x.q, x.i)).join("")}</ol>
     </div>
-    <div class="sheet-foot">${ex ? `<button type="button" class="btn" id="mkPlan">Prep Plan</button>` : ""}<span class="spacer"></span>${missed.length ? `<button type="button" class="btn primary" id="mkRetry">Retry the ${missed.length} Missed</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`}</div></div>`);
+    <div class="sheet-foot">${ex ? `<button type="button" class="btn" id="mkPlan">Prep Plan</button>` : ""}<span class="spacer"></span>${missed.length ? `<button type="button" class="btn${canPlan ? "" : " primary"}" id="mkRetry">Retry the ${missed.length} Missed</button>` : `<button type="button" class="btn${canPlan ? "" : " primary"}" data-act="close">Done</button>`}</div></div>`);
   try { mathPending(dlg); } catch (e) {}
   sheetDrop("mock");
   const on = (q, fn) => { const el = dlg.querySelector(q); if (el) el.addEventListener("click", fn); };
   on("#mkPlan", () => { if (window.SBPREP) SBPREP.open(R.exId); });
   on("#mkRetry", () => { if (dlg.open) dlg.close(); startAiQuiz(R.deckId, R.quizId, missed.map(q => q.id)); });
+  on("#mkPlanT", e => {
+    const b = e.currentTarget, r = SBPREP.planTopic(R.exId, weak.id), s = dlg.querySelector("#mkPlanS");
+    if (!r) { if (s) s.textContent = "There's no day left before the exam to plan it on."; return; }
+    const what = d => d === todayISO() ? "today" : d === addDays(todayISO(), 1) ? "tomorrow" : fmtDate(d);
+    const k = {cards: "flashcards", learn: "a reading", recall: "recall"}[r.studyKind] || "study";
+    if (s) { s.classList.remove("mini"); s.innerHTML = `<b>Planned.</b> ${esc(weak.name)}: ${k} ${esc(what(r.study))}${r.check ? `, then ${r.checkKind === "teach" ? "Teach It Back" : "a Quick Check"} ${esc(what(r.check))}` : ""}. It's in your Prep Plan and Today's Plan.`; s.setAttribute("role", "status"); }
+    b.remove(); const f = dlg.querySelector(".mock-done .sheet-foot .btn:last-child"); if (f) f.classList.add("primary");
+  });
   // Explain on a missed question: Ask opens over the results, on that question, from the course's own material
   dlg.querySelectorAll("[data-mock-exp]").forEach(b => b.addEventListener("click", () => {
     const q = R.qs[+b.dataset.mockExp]; if (!q || !window.SBASK) return;
@@ -129150,10 +129311,28 @@ function results(){
 }
 
 /* where it's offered: the Prep Plan (a row under the forecast, and on its Timed Practice sessions) and search */
+/* The Mock Exam card, directly under the Exam Day Forecast: each one booked in the plan (its day and length, Booked or Done with its
+   score) and the last result. A booked one that is due today starts from here (and is ticked when it's handed in); otherwise
+   one can be sat now. A plan with none booked can book one (SBPREP.bookMock: 5 days before, or the nearest day with room). */
 function planHtml(ex){
   if (!ex || !ex.due || ex.due < todayISO()) return "";
-  const m = ex.mock, tag = locked() ? (left() > 0 ? `<span class="mini free-tag">${esc(PLAN.freeLabel("mock"))}</span>` : !lastOf(ex) ? (typeof PRO_BADGE === "string" ? PRO_BADGE : "") : "") : "";
-  return `<div class="pp-mock"><div class="pp-mock-t"><b>Mock Exam</b> ${tag}<span class="mini">${m ? `Last one: ${m.pct}% (${m.right} of ${m.total}). It counts in your readiness.` : "A timed paper from your own material, in your past exams' style, marked by topic."}</span></div><button type="button" class="btn small${m ? "" : " primary"}" data-act="mock-open" data-id="${esc(ex.id)}">${m ? "Sit Another" : "Sit a Mock Exam"}</button></div>`;
+  const today = todayISO(), m = ex.mock, tag = locked() ? (left() > 0 ? `<span class="mini free-tag">${esc(PLAN.freeLabel("mock"))}</span>` : !lastOf(ex) ? (typeof PRO_BADGE === "string" ? PRO_BADGE : "") : "") : "";
+  const runs = allTasks().filter(t => t.prepFor === ex.id && t.type === "Study" && t.kind === "past").sort((a, b) => String(a.due).localeCompare(String(b.due)));
+  const mDay = m && m.at ? iso(new Date(m.at)) : "";
+  // the score goes on the done run nearest the day the last mock was handed in
+  const scored = m ? runs.filter(t => t.status === "done").sort((a, b) => Math.abs(dayDiff(a.due, mDay || a.due)) - Math.abs(dayDiff(b.due, mDay || b.due)))[0] : null;
+  const day = d => parse(d).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"});
+  const row = t => { const done = t.status === "done", min = Math.round((Number(t.hours) || 0) * 60);
+    return `<li class="pp-mock-run${done ? " is-done" : t.due < today ? " is-missed" : ""}"><span class="pp-mock-st">${done ? "Done" : t.due < today ? "Missed" : "Booked"}</span><span>${esc(day(t.due))}${min ? ` · ${min} min` : ""}${done && t === scored ? ` · <b>${m.pct}%</b> (${m.right} of ${m.total})` : ""}</span></li>`; };
+  const due = runs.find(t => t.status !== "done" && t.due <= today), next = runs.find(t => t.status !== "done" && t.due > today);
+  const line = m ? `Last one: ${m.pct}% (${m.right} of ${m.total}). It counts in your readiness.`
+    : runs.length ? "A timed paper from your own material, marked by topic. It counts in your readiness."
+    : "A timed paper from your own material, in your past exams' style, marked by topic.";
+  const canBook = !runs.some(t => t.status !== "done") && dayDiff(today, ex.due) >= 2 && window.SBPREP && SBPREP.bookMock;
+  const btn = due ? `<button type="button" class="btn small" data-act="prep-start" data-id="${esc(due.id)}" data-kind="mock">Start Mock Exam</button>`
+    : `<button type="button" class="btn small" data-act="mock-open" data-id="${esc(ex.id)}">${m ? "Sit Another" : next ? "Sit One Now" : "Sit a Mock Exam"}</button>`;
+  return `<section class="pp-mock" aria-label="Mock Exam"><div class="pp-mock-t"><b>Mock Exam</b> ${tag}<span class="mini">${line}</span>
+    ${runs.length ? `<ul class="pp-mock-runs">${runs.map(row).join("")}</ul>` : ""}${canBook ? `<button type="button" class="link-btn pp-mock-book" data-act="mock-book" data-id="${esc(ex.id)}">Book One${dayDiff(today, ex.due) >= 6 ? " 5 Days Before" : ""}</button>` : ""}</div>${btn}</section>`;
 }
 const sessBtn = t => t && t.kind === "past" && t.prepFor && t.status !== "done" && state.tasks[t.prepFor] ? `<button type="button" class="btn small pp-open" data-act="mock-open" data-id="${esc(t.prepFor)}">Mock Exam</button>` : "";
 // each topic's latest mock score, for readiness (97-examprep.js readyFor)
@@ -129203,7 +129382,9 @@ hook("act", act => {
   try { if (window.SBPACE) SBPACE.no(left() > 0 ? "finals" : "up:finals"); localStorage.setItem(FIN_LS, JSON.stringify({d: todayISO(), no: 1})); } catch (e) {}
   scheduleRender(); return true;
 });
+if (window.SBPRO && SBPRO.addFeature) SBPRO.addFeature({id: "mock", name: "Mock Exam", free: "1 a term", pro: "Unlimited", where: "In an exam's Prep Plan, under the forecast, and on its timed practice sessions: a timed paper from your own material, marked by topic", act: "mock-open", icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'});
 window.SBMOCK = {open, openAny, planHtml, sessBtn, topicScores, finalsNote, T: {MOCK, material, run: () => RUN}};
+hook("act", (act, el, id) => { if (act !== "mock-book") return false; if (window.SBPREP && SBPREP.bookMock) SBPREP.bookMock(id); return true; });
 hook("act", (act, el) => { if (act !== "mock-open") return false; const id = el && el.dataset ? el.dataset.id || "" : ""; if (id) open(id); else openAny(); return true; });
 
 const css = document.createElement("style");
@@ -129239,7 +129420,19 @@ css.textContent = `
 .mock-topics{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 #dlg .mock-topics li{border:0;padding:0}
 .mock-tp{display:flex;justify-content:space-between;gap:8px;margin-bottom:3px}
-.mock-next{margin:0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line))}
+.mock-next{margin:0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.mock-next p{margin:0;line-height:1.45}
+.mock-next .btn{max-width:100%;white-space:normal;text-align:center}
+.mock-move{margin:8px 0 2px;font-size:1.02rem}
+.mock-lv{margin-left:auto;margin-right:8px;display:inline-flex;align-items:center;gap:4px;font-size:.78rem;white-space:nowrap}
+.mock-explain{margin:4px 0 0 1.6em;font-size:.86rem}
+.pp-mock-runs{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:3px}
+#dlg .pp-mock-runs li{border:0;padding:0}
+.pp-mock-run{display:flex;gap:8px;align-items:baseline;font-size:.88rem;line-height:1.35}
+.pp-mock-st{flex:none;min-width:4.6em;font-size:.72rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--accent)}
+.pp-mock-run.is-done .pp-mock-st{color:var(--leaf,#2F9E44)}
+.pp-mock-run.is-missed .pp-mock-st{color:#C0392B}
+.pp-mock-book{margin-top:6px;font-size:.86rem}
 .mock-rv{padding-left:10px;border-left:4px solid var(--line)!important}
 .mock-rv.ok{border-left-color:var(--leaf)!important}.mock-rv.no{border-left-color:#D9534F!important}
 .mock-rv-a{margin:6px 0 0 1.6em;line-height:1.45}.mock-rv-n{margin:4px 0 0 1.6em}
@@ -134439,9 +134632,9 @@ const CMAP = (() => {
 const BETA = false; // out of beta
 const betaHead = html => BETA ? html.replace(/(<span class="sh-kick">[^<]*)(<\/span>)/, '$1<span class="sb-beta" title="Beta: still being improved">Beta</span>$2').replace(/(<span class="g2-ring sh-ring"[^>]*>)/, '$1<span class="sb-beta sb-beta-alt" aria-hidden="true">Beta</span>') : html;
 /* Concept maps are free for everyone. Pro: map styles, videos and embeds, pictures, any colour, links to a PDF page or lecture moment,
-   Scan a Drawing, and Colour by Knowledge (with the flashcards and quiz questions attached to ideas, and matching them) */
+   Scan a Drawing, and attaching or matching flashcards and quiz questions to ideas. Colour by Knowledge is free for everyone: it shows
+   the student's own flashcard and quiz results, as the exam's topic map does. */
 const isLocked = () => !!(window.SBPRO && SBPRO.locked());
-const PRO_KNOW = "Colour by Knowledge is part of Studyboard Pro: each idea takes the colour of how well you know it, from your flashcard and quiz results.";
 const ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.6"/><circle cx="4.5" cy="6" r="2"/><circle cx="19.5" cy="6" r="2"/><circle cx="5.5" cy="19" r="2"/><circle cx="18.5" cy="18.5" r="2"/><path d="M6.3 7l3.6 3.4M17.7 7l-3.6 3.4M7.2 17.8l2.9-3.9M16.9 17.2l-2.9-3.2"/></svg>';
 const KIND = {course: ["Course", "#2F6FE4"], exam: ["Exam", "#D64545"], topic: ["Topic", "#7C5CFF"], note: ["Note", "#C98A1B"], board: ["Whiteboard", "#E8590C"], deck: ["Deck", "#1C7ED6"], file: ["File", "#5F6B7A"], lecture: ["Lecture Recording", "#0C8599"], class: ["Class", "#0CA678"], idea: ["Your Idea", "#D6336C"]};
 const CONF = {weak: ["Shaky", "#E03131"], ok: ["OK", "#E8A317"], strong: ["Strong", "#2F9E44"]};
@@ -134814,7 +135007,7 @@ function open(kind, id, map){
   const same = M.own && M.own.kind === o.kind && M.own.id === o.id && M.own.map === o.map;
   // a map always opens with its menus and panels closed (Map Style, a box's Style, a toolbar menu, a colour picker...), even if they were open when it closed
   Object.assign(M, {own: o, sel: "", selE: "", connect: "", quiz: null, sug: null, err: "", busy: false, menu: "", looks: false, lookScrolled: false, styleOpen: false, cardsOpen: false, made: null, pick: "", lastTap: null});
-  if (!same) { M.loose = false; M.know = o.kind === "exam" && !isLocked(); M.undoS = []; M.redoS = []; }
+  if (!same) { M.loose = false; M.know = o.kind === "exam"; M.undoS = []; M.redoS = []; }
   const c = courseOf(o.kind === "course" ? o.id : ownerObj(o).courseId);
   const mp = mapOf(o); M.imgTry = {};
   // one slim bar (name, tools, close) so the map gets the room; on a phone the tools take a second line
@@ -135302,7 +135495,7 @@ function tools(){
       item("quiz", `${mi('<path d="M4 6h16M4 12h10M4 18h7"/>')} Fill In the Map`, M.g.nodes.filter(n => !n.root && n.deg).length >= 3 ? "" : "disabled") + item("cards", `${mi('<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>')} ${mapDeck(M.own) ? "Update Flashcards" : "Make Flashcards"}`)
       + item("matchall", `${AI_ICON} Match Cards to Ideas${pro}`)
       + (weak ? item("shaky", `${mi('<circle cx="12" cy="12" r="8"/><path d="M12 8v4M12 16h.01"/>')} Review ${weak} Shaky Idea${weak === 1 ? "" : "s"}`) : ""))
-    + `<label class="cm-chiptog${M.know ? " on" : ""}" title="Colour each idea by your flashcard and quiz results"><input type="checkbox" data-cm="know" aria-label="Colour by Knowledge" ${M.know ? "checked" : ""}><span class="cm-kdots" aria-hidden="true"><i></i><i></i><i></i></span><span class="cm-ml">Colour by Knowledge</span><span class="cm-ms">Knowledge</span>${pro}</label>`
+    + `<label class="cm-chiptog${M.know ? " on" : ""}" title="Colour each idea by your flashcard and quiz results"><input type="checkbox" data-cm="know" aria-label="Colour by Knowledge" ${M.know ? "checked" : ""}><span class="cm-kdots" aria-hidden="true"><i></i><i></i><i></i></span><span class="cm-ml">Colour by Knowledge</span><span class="cm-ms">Knowledge</span></label>`
     + (weak ? `<button type="button" class="btn small cm-shaky" data-cm="shaky" title="Review the cards for your shaky ideas">${weak} Shaky</button>` : "")
     + `<button type="button" class="btn small cm-mb${M.looks ? " on" : ""}" data-cm="looks" aria-expanded="${!!M.looks}" title="Map Style: a look for the whole map">${mi('<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 3-3.5 3H16a2 2 0 0 0-1.5 3.3A2 2 0 0 1 12 22z"/>')}<span class="cm-ml">Map Style</span></button>`
     + fire("cm-tools", M.own).filter(Boolean).join("") + `<span class="spacer"></span>`
@@ -135659,8 +135852,8 @@ async function onClick(e){
       const nm = !v ? "Plain" : v === "theme" ? "Match My Theme" : /^t-/.test(v) ? skinName(v.slice(2)) : (CMPACK.P[v] || {}).name || v;
       saveUser(userOf(M.own), `Changed the map style to ${nm}`, {pack: v || "plain"}); paint(); return;
     }
-    case "evp": if (isLocked()) { PLAN.openSheet("Attaching flashcards and quiz questions to ideas is part of Studyboard Pro, with Colour by Knowledge."); return; } if (n) evPanel(n); return;
-    case "matchall": if (isLocked()) { PLAN.openSheet("Matching your cards to ideas is part of Studyboard Pro, with Colour by Knowledge."); return; } matchAll(); return;
+    case "evp": if (isLocked()) { PLAN.openSheet("Attaching flashcards and quiz questions to ideas is part of Studyboard Pro."); return; } if (n) evPanel(n); return;
+    case "matchall": if (isLocked()) { PLAN.openSheet("Matching your cards to ideas is part of Studyboard Pro."); return; } matchAll(); return;
     case "made-x": M.made = null; panel(); return;
     case "study-deck": { const id = M.made && M.made.deck; M.made = null; if (id && state.decks[id]) { if (dlg.open) dlg.close(); setTimeout(() => startStudy([id]), 0); } return; }
     case "desel": M.sel = ""; M.selE = ""; M.pick = ""; lite(); return;
@@ -135669,7 +135862,7 @@ async function onClick(e){
     case "in": zoomAt(1.25); break;
     case "out": zoomAt(0.8); break;
     case "fit": fit(true); paint(); break;
-    case "know": if (b.checked && isLocked()) { b.checked = false; PLAN.openSheet(PRO_KNOW); return; } M.know = b.checked; M.kc = null; paint(); break;
+    case "know": M.know = b.checked; M.kc = null; paint(); break;
     case "cards": cardsPanel(); break;
     case "cards-x": M.cardsOpen = false; panel(); break;
     case "cards-go": makeCards(!!M.both); break;
@@ -136147,7 +136340,7 @@ function listHtml(){
     ${typeof chipsHtml === "function" ? chipsHtml() : ""}${q ? `<div class="search-note">Showing maps that match “${esc(String(ui.q).trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
     ${list.length ? `<div class="cm-grid${sort === "course" ? " by-course" : ""}" data-rv-kind="maps">${cards}</div>` : `<div class="empty${all.length ? "" : " sb-es"}" style="margin-top:14px">${all.length || typeof emptyArt !== "function" ? "" : emptyArt("maps")}<strong>${all.length ? "No Maps Match" : "No Concept Maps Yet"}</strong>${all.length ? "Try another course or search." : "Map how a course fits together: start from the notes, decks and exam topics you've linked, or from a blank page."}${all.length ? "" : `<div class="row-actions" style="justify-content:center;margin-top:12px"><button class="btn primary" data-act="cm-new">Create a Map${pro}</button></div>`}</div>`}`;
 }
-if (window.SBPRO) SBPRO.addFeature({id: "cmap", name: "Concept Maps", free: "Maps, 14 Plain Styles", pro: "Every Style and Extra", where: "Concept maps are free. Pro adds every theme and subject style, pictures, videos and embeds, any colour, links to PDF pages and lecture moments, Scan a Drawing and Colour by Knowledge", icon: '<circle cx="12" cy="12" r="2.6"/><circle cx="4.5" cy="6" r="2"/><circle cx="19.5" cy="6" r="2"/><circle cx="5.5" cy="19" r="2"/><circle cx="18.5" cy="18.5" r="2"/><path d="M6.3 7l3.6 3.4M17.7 7l-3.6 3.4M7.2 17.8l2.9-3.9M16.9 17.2l-2.9-3.2"/>'});
+if (window.SBPRO) SBPRO.addFeature({id: "cmap", name: "Concept Maps", free: "Maps, 14 Plain Styles", pro: "Every Style and Extra", where: "Concept maps are free. Pro adds every theme and subject style, pictures, videos and embeds, any colour, links to PDF pages and lecture moments, Scan a Drawing, and matching your cards to ideas. Colour by Knowledge is free", icon: '<circle cx="12" cy="12" r="2.6"/><circle cx="4.5" cy="6" r="2"/><circle cx="19.5" cy="6" r="2"/><circle cx="5.5" cy="19" r="2"/><circle cx="18.5" cy="18.5" r="2"/><path d="M6.3 7l3.6 3.4M17.7 7l-3.6 3.4M7.2 17.8l2.9-3.9M16.9 17.2l-2.9-3.2"/>'});
 
 /* Export (the ⋯ menu): the whole map as a picture (PNG or JPG), a PDF, or a Word file with the picture and an outline to study from.
    The picture is the map's own drawing: its SVG, copied with the styles it's drawn with (so its Map Style, colours and Colour by Knowledge
@@ -140051,11 +140244,16 @@ html[data-theme=dark] .cm-glive{color:#7FE3A6}
 document.head.appendChild(css);
 })();
 /* ===== module: 99-exam-sheet.js ===== */
-/* Formula and Diagram Sheet (Pro, no AI): for one exam, every formula, definition and picture card linked to it (through its Exam Prep
-   topics' linked decks and notes, plus the lecture cards Exam Prep pulls in by lecture date) on one dense printable cheat sheet, grouped by
-   topic. It prints through Print and PDF (a fifth page there, "Formula and Diagram Sheet") and opens from the exam's Prep Plan.
-   Nothing is saved: the sheet is built from what is linked, every time. The pure part (detecting formulas and definitions, dedupe) is
-   between EXAMSHEET-START and EXAMSHEET-END and is unit tested in tests/exam-sheet.test.js. */
+/* Last Look (SBLOOK, Studyboard Pro; free on the exam the free Exam Day Forecast is used on): for one exam, "the N things most likely
+   to cost you marks", built only from the student's own data: the cards they keep missing in the decks linked to the exam's topics
+   (Weak Spots), the questions they missed in a Mock Exam or Quick Check (the exam's practice pool), and the formulas and definitions
+   in the linked decks and notes. Shaky and unchecked topics first, grouped by topic, at most 20, each with its question and answer.
+   On screen it's a list, or one at a time (Step Through: Show Answer, then Got It or Still Shaky, by tap, key or swipe); the day's
+   answers re-order the list (studyboard:look). It prints through Print and PDF (its "Last Look" layout, the path the Formula and
+   Diagram Sheet it replaces used). It opens from the exam's final recap sessions (SBPREP.launchOf), a row in the Prep Plan from 2 days
+   before the exam, and a card at the top of Today's Plan on the day. Nothing is saved but the day's Got It / Still Shaky marks.
+   The pure parts are unit tested: finding formulas and definitions (EXAMSHEET, tests/exam-sheet.test.js) and choosing and ordering
+   the items (LASTLOOK, tests/last-look.test.js). */
 (() => {
 /*EXAMSHEET-START*/
 const EXAMSHEET = (() => {
@@ -140184,7 +140382,7 @@ const EXAMSHEET = (() => {
   function collect(sections){
     const fKeys = new Set(), dKeys = new Set(), pKeys = new Set(), out = [];
     (sections || []).forEach(sec => {
-      const S = {name: flat(sec.name) || "Other", formulas: [], defs: [], pictures: []};
+      const S = {name: flat(sec.name) || "Other", formulas: [], defs: [], pictures: []}; if (sec.id) S.id = sec.id;
       const addF = (f, src) => { if (!f) return; const k = exprKey(f.expr); if (!k || fKeys.has(k)) return; fKeys.add(k); S.formulas.push({expr: f.expr, label: f.label, src}); };
       const addD = (d, src) => { if (!d) return; const k = termKey(d.term); if (!k || dKeys.has(k)) return; dKeys.add(k); S.defs.push({term: d.term, def: d.def, src}); };
       (sec.cards || []).forEach(c => {
@@ -140212,22 +140410,98 @@ const EXAMSHEET = (() => {
   return {isFormula, formulaIn, pretty, defLine, defCard, pictures, collect, exprKey, termKey, h};
 })();
 /*EXAMSHEET-END*/
+/*LASTLOOK-START*/
+/* Last Look's list: "the N things most likely to cost you marks", from the student's own data only:
+   - questions they missed (the exam's practice pool: Mock Exam and Quick Check misses), newest first;
+   - their Weak Spots: cards linked to the exam's topics that they've got wrong, the most-missed first;
+   - the formulas and definitions in the topics' linked decks and notes (EXAMSHEET.collect), as the old sheet found them.
+   Topics come Shaky and Not checked first, then OK (and anything not under a topic), then Strong only while the list is short.
+   Within those tiers the topics take turns, so every Shaky topic is on it. At most `max` (20) items; Strong tops it up to 12. */
+const LASTLOOK = (() => {
+  const LV_ORDER = {weak: 0, none: 1, ok: 2, strong: 3};
+  const flat = s => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+  const key = s => flat(s).toLowerCase().replace(/[^a-z0-9α-ω]+/g, " ").trim();
+  const tierOf = lvl => lvl === "weak" || lvl === "none" ? 0 : lvl === "strong" ? 2 : 1;
+  // inp: {topics: [{id, name, lvl}], cards: [{topicId, deckId, id, front, back, wrong, right, img, draft}], pool: [{id, q, a, topicId, missed, src, at}],
+  //       sheet: EXAMSHEET.collect(...) (sections carry the topic's id), max}
+  function build(inp){
+    inp = inp || {}; const max = Math.max(1, Number(inp.max) || 20), fill = Math.min(max, 12);
+    const topics = (inp.topics || []).filter(t => t && t.id).map((t, i) => ({id: t.id, name: flat(t.name) || "Topic", lvl: LV_ORDER[t.lvl] != null ? t.lvl : "none", i}))
+      .sort((a, b) => LV_ORDER[a.lvl] - LV_ORDER[b.lvl] || a.i - b.i);
+    const meta = new Map(topics.map(t => [t.id, t])), cand = new Map(), seen = new Set(), cardSeen = new Set();
+    const groupOf = (id, name) => { if (!meta.has(id)) meta.set(id, {id, name: name || "Other questions", lvl: "", i: 1e6 + meta.size}); return id; };
+    const put = (tid, it) => {
+      it.q = flat(it.q); it.a = flat(it.a); if (!it.q || !it.a) return;
+      const k = key(it.q) + "|" + key(it.a); if (seen.has(k)) return; seen.add(k);
+      if (!cand.has(tid)) cand.set(tid, []); cand.get(tid).push(Object.assign(it, {topicId: tid}));
+    };
+    // 1. questions missed elsewhere (Mock Exam, Quick Check), newest first
+    (inp.pool || []).filter(p => p && p.missed && p.q).slice().sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0))
+      .forEach(p => put(groupOf(meta.has(p.topicId) ? p.topicId : "", ""), {kind: "missed", id: "p:" + p.id, q: p.q, a: p.a, src: p.src || ""}));
+    // 2. Weak Spots: the cards they keep missing (a card linked to two topics goes under the first one listed for it)
+    (inp.cards || []).filter(c => c && !c.draft && !c.img && (Number(c.wrong) || 0) > 0 && meta.has(c.topicId))
+      .slice().sort((a, b) => (Number(b.wrong) || 0) - (Number(a.wrong) || 0) || (Number(a.right) || 0) - (Number(b.right) || 0))
+      .forEach(c => { const ck = c.deckId + "|" + c.id; if (cardSeen.has(ck)) return; cardSeen.add(ck); put(c.topicId, {kind: "card", id: "c:" + ck, q: c.front, a: c.back, wrong: Number(c.wrong) || 0, deckId: c.deckId, cardId: c.id}); });
+    // 3. formulas and definitions from the linked material
+    ((inp.sheet && inp.sheet.sections) || []).forEach(sec => {
+      const tid = sec.id && meta.has(sec.id) ? sec.id : groupOf("x:" + key(sec.name), sec.name);
+      const fromCard = s => s && s.k === "card" && cardSeen.has(s.deckId + "|" + s.id);
+      (sec.formulas || []).forEach(f => { if (!fromCard(f.src)) put(tid, {kind: "formula", id: "f:" + key(f.expr), q: f.label || "Formula", a: f.expr}); });
+      (sec.defs || []).forEach(d => { if (!fromCard(d.src)) put(tid, {kind: "def", id: "d:" + key(d.term), q: d.term, a: d.def}); });
+    });
+    // take turns within each tier, up to the cap
+    const order = [...meta.values()].sort((a, b) => (tierOf(a.lvl) - tierOf(b.lvl)) || LV_ORDER[a.lvl || "ok"] - LV_ORDER[b.lvl || "ok"] || a.i - b.i);
+    const picked = new Map(); let n = 0;
+    [0, 1, 2].forEach(tier => {
+      const cap = tier === 2 ? fill : max, list = order.filter(t => tierOf(t.lvl) === tier && cand.has(t.id)), at = new Map(list.map(t => [t.id, 0]));
+      let more = true;
+      while (more && n < cap) {
+        more = false;
+        for (const t of list) { if (n >= cap) break; const c = cand.get(t.id), k = at.get(t.id); if (k >= c.length) continue; more = true; at.set(t.id, k + 1); if (!picked.has(t.id)) picked.set(t.id, []); picked.get(t.id).push(c[k]); n++; }
+      }
+    });
+    const groups = order.filter(t => picked.has(t.id)).map(t => ({id: t.id, name: t.name, lvl: t.lvl, items: picked.get(t.id)}));
+    const all = [...cand.values()].reduce((a, l) => a + l.length, 0), kinds = {missed: 0, card: 0, formula: 0, def: 0};
+    groups.forEach(g => g.items.forEach(x => { kinds[x.kind]++; }));
+    return {groups, n, left: all - n, kinds};
+  }
+  /* stepping through, one round at a time: each item in the round gets one answer. Got It takes it off; Still Shaky keeps it for
+     the next round (Go Through Again) and at the top of the list. st: {queue: [id], got: [id], shaky: [id], seen: [id]} -> a new st */
+  function answer(st, id, got){
+    const s = Object.assign({}, st, {queue: st.queue.filter(x => x !== id), seen: st.seen.includes(id) ? st.seen : st.seen.concat(id)});
+    if (got) return Object.assign(s, {got: st.got.includes(id) ? st.got : st.got.concat(id), shaky: st.shaky.filter(x => x !== id)});
+    return Object.assign(s, {shaky: st.shaky.includes(id) ? st.shaky : st.shaky.concat(id), got: st.got.filter(x => x !== id)});
+  }
+  // the list's order after some were answered: still shaky first, then not looked at yet, then the ones they've got (each group keeps its order)
+  const rank = (st, id) => st.shaky.includes(id) ? 0 : st.got.includes(id) ? 2 : 1;
+  return {build, answer, rank};
+})();
+/*LASTLOOK-END*/
+
+/* the app side */
+const H = EXAMSHEET.h;
 // A formula written in LaTeX is drawn as math (module 01-math.js); others keep the readable form
 const xsMath = e => { const parts = typeof mathSplit === "function" ? mathSplit(e) : [], m = parts.filter(p => p.m);
   if (m.length === 1 && parts.every(p => p.m || !p.s.trim())) return mathHtml(m[0].s, false, EXAMSHEET.pretty(e));
   if (typeof mathHtml === "function" && !m.length && /\\[A-Za-z]+|\^\{|_\{/.test(e)) return mathHtml(String(e).trim(), false, EXAMSHEET.pretty(e));
   return EXAMSHEET.pretty(e); };
-
-/* the app side */
-const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
-const WHY = "The Formula and Diagram Sheet is part of Studyboard Pro: every formula, definition and diagram for an exam on one printable page.";
+const rich = s => { try { return mathSplit(String(s || "")).map(p => p.m ? mathHtml(p.s, p.d) : H(p.s)).join(""); } catch (e) { return H(String(s || "")); } };
 const topicsOf = ex => { const p = ex && ex.prep && typeof ex.prep === "object" ? ex.prep : {}; return Array.isArray(p.topics) && p.topics.length ? p.topics : (ex && ex.planTopics || []).map(t => ({name: t.name, links: []})); };
-const noteName = n => { try { return SBPREP.EXAMPREP.headingsOf(n.text)[0] || ""; } catch (e) { return ""; } } ;
-// What is linked to each topic, and the lecture cards Exam Prep pulls in by date that no topic has yet
+const noteName = n => { try { return SBPREP.EXAMPREP.headingsOf(n.text)[0] || ""; } catch (e) { return ""; } };
+const WHY = "Last Look is part of Studyboard Pro: for each exam, the things most likely to cost you marks, from the cards you miss and the questions you got wrong.";
+
+/* Free plan: Last Look follows the Exam Day Forecast's rule: open on the one exam a term the free forecast was used on (or used on
+   now, from here); Pro: every exam. */
+const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
+const P0 = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+const openFor = exId => !locked() || !!(P0() && P0().runUsedOn && P0().runUsedOn("forecast", exId));
+const freeLeft = () => { try { return P0() && P0().runsLeft ? P0().runsLeft("forecast") : 0; } catch (e) { return 0; } };
+
+// What is linked to each topic (with the topic's id), and the lecture cards Exam Prep pulls in by date that no topic has yet
 function sectionsFor(ex){
   const out = [], used = new Set();
   topicsOf(ex).forEach(t => {
-    const sec = {name: t.name, cards: [], notes: []};
+    const sec = {id: t.id || "", name: t.name, cards: [], notes: []};
     (t.links || []).forEach(l => {
       if (l.k === "deck") { const d = state.decks[l.id]; if (!d) return; const only = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; d.cards.forEach(c => { if (!c.draft && (!only || only.has(c.id))) { sec.cards.push(Object.assign({}, c, {deckId: d.id})); used.add(d.id + "|" + c.id); } }); }
       else if (l.k === "note") { const n = state.notes[l.id]; if (n && !n.archived) sec.notes.push({id: n.id, title: noteName(n), text: n.text}); }
@@ -140236,107 +140510,252 @@ function sectionsFor(ex){
   });
   try {
     if (window.SBLC && ex.courseId && ex.due) SBLC.gather(ex).groups.forEach(g => {
-      const sec = {name: g.name || "From your lectures", cards: [], notes: []};
+      const sec = {name: g.name || "From your classes", cards: [], notes: []};
       Object.keys(g.decks).forEach(did => { const d = state.decks[did]; if (!d) return; const ids = new Set(g.decks[did]); d.cards.forEach(c => { if (ids.has(c.id) && !c.draft && !used.has(did + "|" + c.id)) sec.cards.push(Object.assign({}, c, {deckId: did})); }); });
       if (g.noteId && state.notes[g.noteId] && !topicsOf(ex).some(t => (t.links || []).some(l => l.k === "note" && l.id === g.noteId))) { const n = state.notes[g.noteId]; sec.notes.push({id: n.id, title: noteName(n), text: n.text}); }
       if (sec.cards.length || sec.notes.length) out.push(sec);
     });
-  } catch (e) { console.warn("exam sheet: lectures", e); }
+  } catch (e) { console.warn("last look: classes", e); }
   return out;
 }
+// the topics with their level (the topic map's verdicts), in the order to work on them
+function levels(ex){
+  try { if (window.SBPREP && SBPREP.verdicts) return SBPREP.verdicts(ex).map(v => ({id: v.t.id, name: v.t.name, lvl: v.lvl})); } catch (e) {}
+  return topicsOf(ex).filter(t => t.id).map(t => ({id: t.id, name: t.name, lvl: "none"}));
+}
+// the cards linked to each topic: a link naming some of a deck's cards comes before a whole deck, so a card goes to its own topic
+function linkedCards(ex){
+  const out = [], specific = [], whole = [];
+  topicsOf(ex).forEach(t => (t.links || []).forEach(l => { if (l.k === "deck" && state.decks[l.id]) (l.cardIds && l.cardIds.length ? specific : whole).push({t, l}); }));
+  specific.concat(whole).forEach(({t, l}) => { const d = state.decks[l.id], only = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; d.cards.forEach(c => { if (!only || only.has(c.id)) out.push(Object.assign({}, c, {deckId: d.id, topicId: t.id})); }); });
+  return out;
+}
+function modelOf(ex){
+  const sections = sectionsFor(ex), lv = levels(ex);
+  // the formulas and definitions are found in Shaky topics first, so one shared by two topics sits under the shakier one
+  const rankOf = id => { const i = lv.findIndex(x => x.id === id); return i < 0 ? 99 : ({weak: 0, none: 1, ok: 2, strong: 3}[lv[i].lvl] || 0) * 100 + i; };
+  const sheet = EXAMSHEET.collect(sections.slice().sort((a, b) => (a.id ? rankOf(a.id) : 500) - (b.id ? rankOf(b.id) : 500)));
+  let pool = []; try { pool = window.SBPREP && SBPREP.pool ? SBPREP.pool(ex.id) : []; } catch (e) { pool = []; }
+  return LASTLOOK.build({topics: lv, cards: linkedCards(ex), pool, sheet, max: 20});
+}
 const linked = ex => topicsOf(ex).some(t => (t.links || []).some(l => (l.k === "deck" && state.decks[l.id]) || (l.k === "note" && state.notes[l.id])));
-const modelOf = ex => EXAMSHEET.collect(sectionsFor(ex));
-// Upcoming exams with topics (the ones a sheet can be made for)
-const exams = () => tasksArr().filter(t => MILESTONE(t.type) && t.status !== "done" && t.due && t.due >= todayISO() && topicsOf(t).length).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
+// Upcoming exams with topics (the ones Last Look can be made for)
+const exams = () => tasksArr().filter(t => MILESTONE(t.type) && !t.prepFor && t.status !== "done" && t.due && t.due >= todayISO() && topicsOf(t).length).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
 
-/* pictures: loaded once per session as object URLs (same store as the picture cards) */
-const URLS = new Map();
-async function blobOf(key){
-  let b = null; try { b = await idbGet("cimg:" + key); } catch (e) { b = null; }
-  if (b) return b;
-  if (key.startsWith("a:")) { const bytes = await assetBytes(key.slice(2)); return new Blob([bytes], {type: "image/jpeg"}); }
-  return null;
-}
-function load(key){
-  if (URLS.has(key)) return Promise.resolve(URLS.get(key));
-  const p = blobOf(key).then(b => b ? URL.createObjectURL(b) : "x").catch(() => "x").then(u => { URLS.set(key, u); return u; });
-  URLS.set(key, p); return p;
-}
-const urlNow = key => { const u = URLS.get(key); return typeof u === "string" ? u : ""; };
-let redrawT = 0;
-const redraw = () => { clearTimeout(redrawT); redrawT = setTimeout(() => { try { if (window.SBPRO && SBPRO.redrawPrint) SBPRO.redrawPrint(); } catch (e) {} }, 30); };
-function preload(model, ms){
-  const keys = []; model.sections.forEach(s => s.pictures.forEach(p => { if (p.img && !URLS.has(p.img)) keys.push(p.img); }));
-  if (!keys.length) return Promise.resolve();
-  return Promise.race([Promise.all(keys.map(load)).then(redraw), new Promise(r => setTimeout(r, ms || 1500))]);
-}
+/* where they are: today's round, kept for the day (studyboard:look {exId: {day, got, shaky, seen}}) */
+const LS = "studyboard:look";
+const lsAll = () => { try { const o = JSON.parse(localStorage.getItem(LS) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+function marksOf(exId){ const r = lsAll()[exId]; return r && r.day === todayISO() ? {got: r.got || [], shaky: r.shaky || [], seen: r.seen || []} : {got: [], shaky: [], seen: []}; }
+function saveMarks(exId, st){ const o = lsAll(); Object.keys(o).forEach(k => { if (!o[k] || o[k].day !== todayISO()) delete o[k]; }); o[exId] = {day: todayISO(), got: st.got, shaky: st.shaky, seen: st.seen}; try { localStorage.setItem(LS, JSON.stringify(o)); } catch (e) {} }
 
-/* the page */
-const H = EXAMSHEET.h;
-function picHtml(p){
-  const u = urlNow(p.img); if (!URLS.has(p.img)) load(p.img).then(redraw);
-  const ar = Math.max(0.3, Math.min(4, p.w / p.h)).toFixed(3);
-  const marks = p.labels.filter(l => l.first).map(l => `<i class="xs-n" style="left:${(Math.max(0, Math.min(1, l.x)) * 100).toFixed(2)}%;top:${(Math.max(0, Math.min(1, l.y)) * 100).toFixed(2)}%">${l.n}</i>`).join("");
-  const legend = p.labels.filter(l => l.first).map(l => `<li><b>${l.n}</b> ${H(l.text)}</li>`).join("");
-  return `<div class="xs-pic-w">${p.title ? `<div class="xs-pt">${H(p.title)}</div>` : ""}<div class="xs-pic" style="aspect-ratio:${ar}">${u && u !== "x" ? `<img src="${H(u)}" alt="${H(p.title || "Diagram")}">` : `<span class="xs-wait">${u === "x" ? "Picture not on this device" : "Loading picture…"}</span>`}${marks}</div>${legend ? `<ol class="xs-leg">${legend}</ol>` : ""}</div>`;
-}
-function html(exId, o){
+const KIND = {missed: src => src === "mock" ? "Missed in a Mock Exam" : src === "quick" ? "Missed in a Quick Check" : "A question you missed", card: w => `Card you've missed ${w === 1 ? "once" : w === 2 ? "twice" : w + " times"}`, formula: () => "Formula", def: () => "Definition"};
+const kindLine = x => x.kind === "missed" ? KIND.missed(x.src) : x.kind === "card" ? KIND.card(x.wrong) : KIND[x.kind]();
+const ansHtml = x => x.kind === "formula" ? `<span class="xs-x">${xsMath(x.a)}</span>` : rich(x.a);
+const LVN = {weak: "Shaky", none: "Not checked", ok: "OK", strong: "Strong"};
+const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="currentColor" fill-opacity=".12"/><circle cx="12" cy="12" r="3"/></svg>';
+
+/* the sheet: the list, grouped by topic (question and answer on each), or one at a time (Step Through, Got It / Still Shaky) */
+let L = null;
+function open(exId, sessId, o){
+  const ex = state.tasks[exId]; if (!ex) { toast("That exam is gone."); return; }
   o = o || {};
-  const ex = state.tasks[exId];
-  if (!ex) return `<div class="pp-page xs-page"><p>Choose an exam with topics. Open an exam and choose Plan My Prep to add them.</p></div>`;
-  const want = {f: o.xsF !== false, d: o.xsD !== false, p: o.xsI !== false}, M = modelOf(ex), c = courseOf(ex.courseId);
-  const secs = M.sections.map(s => {
-    const f = want.f ? s.formulas : [], d = want.d ? s.defs : [], p = want.p ? s.pictures : [];
-    if (!f.length && !d.length && !p.length) return "";
-    return `<section class="xs-sec"><h2>${H(s.name)}</h2>
-      ${f.length ? `<div class="xs-k">Formulas</div>${f.map(x => `<div class="xs-f"><span class="xs-x">${xsMath(x.expr)}</span>${x.label ? ` <span class="xs-l">${H(x.label)}</span>` : ""}</div>`).join("")}` : ""}
-      ${d.length ? `<div class="xs-k">Definitions</div>${d.map(x => `<div class="xs-d"><b>${H(x.term)}</b> ${H(x.def)}</div>`).join("")}` : ""}
-      ${p.length ? `<div class="xs-k">Diagrams</div>${p.map(picHtml).join("")}` : ""}</section>`;
-  }).join("");
-  const total = (want.f ? M.counts.formulas : 0) + (want.d ? M.counts.defs : 0) + (want.p ? M.counts.pictures : 0);
-  const sub = [parse(ex.due).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) + (ex.time ? " · " + fmtTime(ex.time) : ""), c ? courseLabel(c) : "",
-    [want.f && M.counts.formulas ? `${M.counts.formulas} formula${M.counts.formulas === 1 ? "" : "s"}` : "", want.d && M.counts.defs ? `${M.counts.defs} definition${M.counts.defs === 1 ? "" : "s"}` : "", want.p && M.counts.pictures ? `${M.counts.pictures} diagram${M.counts.pictures === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
-  const empty = !topicsOf(ex).length ? "This exam has no topics yet. Open it, choose Plan My Prep and add the topics it covers."
-    : !linked(ex) && !M.sections.length ? "Nothing is linked to this exam's topics yet. In its Prep Plan, choose Edit Topics and link the decks and notes for each topic."
-    : "No formulas, definitions or picture cards were found in this exam's linked material. Cards like “F = ma” and note lines like “Term: meaning” go on the sheet.";
-  return `<div class="pp-page xs-page"><div class="xs-head"><h1>${H(ex.title)}: Formula and Diagram Sheet</h1><p>${H(sub)}</p><p class="xs-src">Made from your own decks and notes. Check anything you'll rely on.</p></div>
-    ${total ? `<div class="xs-cols">${secs}</div>` : `<p class="xs-empty">${H(empty)}</p>`}</div>`;
+  const M = modelOf(ex), all = M.groups.flatMap(g => g.items), marks = marksOf(exId);
+  const ids = new Set(all.map(x => x.id)), keep = a => a.filter(id => ids.has(id));
+  L = {exId, sessId: sessId || L && L.exId === exId && L.sessId || "", M, all, mode: o.step ? "step" : "list", topic: o.topicId || "", st: {queue: [], got: keep(marks.got), shaky: keep(marks.shaky), seen: keep(marks.seen)}, shown: false, open: openFor(exId)};
+  const c = courseOf(ex.courseId), days = dayDiff(todayISO(), ex.due);
+  const when = days === 0 ? "today" : days === 1 ? "tomorrow" : days > 1 ? `in ${days} days` : "";
+  const sub = [c ? courseLabel(c) : "", `${ex.title}${when ? " " + when : ""}`].filter(Boolean).map(H).join(" · ");
+  openSheet(`<div class="sheet lk-sheet">${bandHead("Last Look", ICON, (c && c.color) || "var(--accent)", sub)}<div class="sheet-body" id="lkBody"></div><div class="sheet-foot" id="lkFoot"></div></div>`);
+  const sh = dlg.querySelector(".lk-sheet"); if (!sh) return;
+  sh.addEventListener("click", onClick);
+  sh.addEventListener("keydown", e => { if (!L || L.mode !== "step" || e.target.closest("input,textarea,select")) return;
+    if (e.key === " " && !L.shown) { e.preventDefault(); reveal(); } else if (L.shown && e.key === "ArrowRight") { e.preventDefault(); mark(true); } else if (L.shown && e.key === "ArrowLeft") { e.preventDefault(); mark(false); } });
+  swipe(sh);
+  draw();
+}
+function orderedGroups(){
+  const g = L.M.groups.map(x => Object.assign({}, x, {items: x.items.map((it, i) => ({it, i})).sort((a, b) => LASTLOOK.rank(L.st, a.it.id) - LASTLOOK.rank(L.st, b.it.id) || a.i - b.i).map(y => y.it)}));
+  // opened from a topic's final recap: that topic first
+  if (L.topic) g.sort((a, b) => (b.id === L.topic) - (a.id === L.topic));
+  return g;
+}
+function emptyHtml(ex){
+  const why = !topicsOf(ex).length ? "This exam has no topics yet. Open its Prep Plan and add the topics it covers."
+    : "There isn't enough yet to know what's most likely to cost you marks.";
+  return `<div class="lk-empty"><p><b>${H(why)}</b></p><p>Last Look fills itself from your own work for ${H(ex.title)}:</p>
+    <ul><li>cards you get wrong in the decks linked to its topics</li><li>questions you miss in a Quick Check or a Mock Exam</li><li>formulas and definitions in its linked notes and decks, like “F = ma” or “Term: meaning”</li></ul>
+    <p class="mini">${linked(ex) ? "Study the linked decks or check a topic, and it fills in." : "Nothing is linked to its topics yet. In its Prep Plan, choose Edit Plan and link the decks and notes for each topic."}</p></div>`;
+}
+function draw(){
+  const ex = state.tasks[L.exId], body = dlg.querySelector("#lkBody"), foot = dlg.querySelector("#lkFoot"); if (!ex || !body || !foot) return;
+  if (L.mode === "step") { drawStep(ex, body, foot); return; }
+  const n = L.M.n, print = window.SBPRO && SBPRO.printBtn ? SBPRO.printBtn("sheet", ex.id) : "";
+  if (!n) { body.innerHTML = emptyHtml(ex); foot.innerHTML = `<span class="spacer"></span><button type="button" class="btn primary" data-lk="plan">Open Prep Plan</button>`; return; }
+  const k = L.M.kinds, from = [k.card ? `${k.card} card${k.card === 1 ? "" : "s"} you keep missing` : "", k.missed ? `${k.missed} question${k.missed === 1 ? "" : "s"} you got wrong` : "", k.formula + k.def ? `${k.formula + k.def} formula${k.formula + k.def === 1 ? "" : "s"} and term${k.formula + k.def === 1 ? "" : "s"}` : ""].filter(Boolean);
+  const got = L.st.got.length, shaky = L.st.shaky.length;
+  let shownN = 0; const FREE_N = 3;
+  const item = x => { const hide = !L.open && shownN++ >= FREE_N; const st = L.st.got.includes(x.id) ? "got" : L.st.shaky.includes(x.id) ? "shaky" : "";
+    return `<li class="lk-it${st ? " is-" + st : ""}${hide ? " lk-hid" : ""}"${hide ? ' aria-hidden="true"' : ""}><span class="lk-k">${H(kindLine(x))}${st ? ` · <b>${st === "got" ? "Got it" : "Still shaky"}</b>` : ""}</span><div class="lk-q">${rich(x.q)}</div><div class="lk-a">${ansHtml(x)}</div></li>`; };
+  const groups = orderedGroups().map(g => `<section class="lk-grp${g.lvl ? " l-" + g.lvl : ""}"><h3 class="lk-gh"><span>${H(g.name)}</span>${g.lvl ? `<span class="tm-lvl l-${g.lvl}">${H(LVN[g.lvl])}</span>` : ""}<span class="mini">${g.items.length}</span></h3><ol class="lk-list">${g.items.map(item).join("")}</ol></section>`).join("");
+  const lock = L.open ? "" : `<div class="lk-lock"><p><b>Your Last Look for ${H(ex.title)} is ready: ${n} things.</b> The first ${Math.min(FREE_N, n)} are below. The rest come with Pro${freeLeft() > 0 ? ", or free on one exam a term, with its Exam Day Forecast" : ""}.</p>
+    <button type="button" class="btn primary" data-lk="unlock">${freeLeft() > 0 ? "Try Free on This Exam" : "Unlock with Pro"}</button></div>`;
+  body.innerHTML = `<div class="lk-head"><p class="lk-title">The ${n} thing${n === 1 ? "" : "s"} most likely to cost you marks</p>
+      <p class="mini">From ${H(from.join(", "))}${L.M.groups.some(g => g.lvl === "weak" || g.lvl === "none") ? ", Shaky and unchecked topics first" : ""}.${n < 5 ? " It fills in as you study and check topics." : ""}</p>
+      ${got || shaky ? `<p class="mini lk-prog" role="status">Today: ${got} got, ${shaky} still shaky.</p>` : ""}</div>
+    ${lock}<div class="lk-groups${L.open ? "" : " lk-locked"}">${groups}</div>`;
+  try { mathPending(body); } catch (e) {}
+  const left = L.all.filter(x => !L.st.got.includes(x.id)).length;
+  foot.innerHTML = `${L.open ? print : ""}<span class="spacer"></span>${L.open ? `<button type="button" class="btn primary" data-lk="step">${left && left < n ? `Go Through the ${left} Left` : `Step Through ${n}`}</button>` : `<button type="button" class="btn" data-act="close">Close</button>`}`;
+}
+function drawStep(ex, body, foot){
+  if (!L.st.queue.length) {
+    const sh = L.st.shaky.length, n = L.all.length;
+    // a full round is done: the session it came from is done (Undo in the toast)
+    if (L.round && !L.doneMarked) { L.doneMarked = true; finishSession(); }
+    body.innerHTML = `<div class="lk-end" role="status"><p class="lk-title">${sh ? `${n - sh} got, ${sh} still shaky` : `All ${n} got`}</p><p>${sh ? `Go through the ${sh === 1 ? "one" : sh} you're shaky on once more, or stop here. ${sh === 1 ? "It's" : "They're"} at the top of the list.` : `That's your Last Look for ${H(ex.title)}. Good luck.`}</p></div>`;
+    foot.innerHTML = `<button type="button" class="btn" data-lk="list">See the List</button><span class="spacer"></span>${sh ? `<button type="button" class="btn primary" data-lk="again">Go Through the ${sh} Again</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`}`;
+    return;
+  }
+  const x = L.all.find(y => y.id === L.st.queue[0]), g = L.M.groups.find(y => y.id === x.topicId) || {}, pos = L.total - L.st.queue.length + 1;
+  body.innerHTML = `<p class="lk-step-top"><span>${pos} of ${L.total}</span><span class="mini">${H(g.name || "")}${g.lvl ? ` · ${H(LVN[g.lvl])}` : ""}</span></p>
+    <div class="lk-card${L.shown ? " is-shown" : ""}" tabindex="0" aria-live="polite"><span class="lk-k">${H(kindLine(x))}</span><div class="lk-q">${rich(x.q)}</div>
+      ${L.shown ? `<div class="lk-a">${ansHtml(x)}</div>` : ""}</div>
+    ${L.shown ? `<p class="mini lk-hint">Swipe right for Got It, left for Still Shaky.</p>` : ""}`;
+  try { mathPending(body); } catch (e) {}
+  foot.innerHTML = L.shown ? `<button type="button" class="btn" data-lk="list">List</button><span class="spacer"></span><button type="button" class="btn" data-lk="shaky">Still Shaky</button><button type="button" class="btn primary" data-lk="got">Got It</button>`
+    : `<button type="button" class="btn" data-lk="list">List</button><span class="spacer"></span><button type="button" class="btn primary" data-lk="show">Show Answer</button>`;
+  const b = foot.querySelector(".btn.primary"); if (b && L.focus) { L.focus = false; try { b.focus({preventScroll: true}); } catch (e) {} }
+}
+function startRound(ids){ L.st = Object.assign({}, L.st, {queue: ids}); L.total = ids.length; L.mode = "step"; L.shown = false; L.round = true; L.focus = true; draw(); }
+function reveal(){ if (!L || L.mode !== "step" || L.shown || !L.st.queue.length) return; L.shown = true; L.focus = true; draw(); }
+function mark(got){
+  if (!L || L.mode !== "step" || !L.shown || !L.st.queue.length) return;
+  const id = L.st.queue[0]; L.st = LASTLOOK.answer(L.st, id, got);
+  saveMarks(L.exId, L.st); L.shown = false; L.focus = true; draw();
+}
+function finishSession(){
+  const s = L.sessId && state.tasks[L.sessId];
+  if (s && s.status !== "done" && typeof toggleTask === "function") setTimeout(() => { const cur = state.tasks[L.sessId]; if (cur && cur.status !== "done") toggleTask(cur.id); }, 0);
+}
+function unlock(){
+  const ex = state.tasks[L.exId], P = P0(); if (!ex || !P) return;
+  if (!(freeLeft() > 0)) { if (P.runsGone) P.runsGone("forecast", WHY); else P.openSheet(WHY); return; }
+  const c = courseOf(ex.courseId), nm = [c ? courseLabel(c) : "", ex.title].filter(Boolean).join(" "), exId = ex.id, sess = L.sessId;
+  askBox({title: "Use Your Free Exam?", text: `The free plan opens Exam Day Forecast and Last Look on one exam a term. Use it on ${nm}? It stays open for this exam all term.`, yes: "Use It Here", alt: "See Pro", no: "Not Now"})
+    .then(a => a === "alt" ? (P.openSheet(WHY), false) : a === true && P.takeRun("forecast", exId, {quiet: true, why: WHY}))
+    .then(ok => { if (!ok) return; toast(`Last Look and Exam Day Forecast are open for ${nm} all term.`); if (dlg.open && dlg.querySelector(".lk-sheet")) open(exId, sess); else scheduleRender(); });
+}
+function onClick(e){
+  const b = e.target.closest("[data-lk]"); if (!b || !L) { const card = e.target.closest(".lk-card"); if (card && L && !L.shown) reveal(); return; }
+  const a = b.dataset.lk;
+  if (a === "step") { const ids = orderedGroups().flatMap(g => g.items).filter(x => !L.st.got.includes(x.id)).map(x => x.id); startRound(ids.length ? ids : L.all.map(x => x.id)); return; }
+  if (a === "again") { startRound(L.all.filter(x => L.st.shaky.includes(x.id)).map(x => x.id)); return; }
+  if (a === "show") { reveal(); return; }
+  if (a === "got" || a === "shaky") { mark(a === "got"); return; }
+  if (a === "list") { L.mode = "list"; draw(); return; }
+  if (a === "unlock") { unlock(); return; }
+  if (a === "plan") { if (window.SBPREP) SBPREP.open(L.exId); return; }
+}
+// swipe the shown card: right is Got It, left is Still Shaky
+function swipe(root){
+  let x0 = null, y0 = 0, card = null;
+  root.addEventListener("pointerdown", e => { card = e.target.closest(".lk-card.is-shown"); if (!card || e.pointerType === "mouse") { card = null; return; } x0 = e.clientX; y0 = e.clientY; });
+  root.addEventListener("pointermove", e => { if (!card || x0 == null) return; const dx = e.clientX - x0; if (Math.abs(dx) > Math.abs(e.clientY - y0)) card.style.transform = `translateX(${Math.max(-120, Math.min(120, dx))}px)`; });
+  const end = e => { if (!card || x0 == null) return; const dx = e.clientX - x0, dy = e.clientY - y0; card.style.transform = ""; const c = card; card = null; x0 = null; if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5 && c.isConnected) mark(dx > 0); };
+  root.addEventListener("pointerup", end); root.addEventListener("pointercancel", () => { if (card) card.style.transform = ""; card = null; x0 = null; });
 }
 
-/* Print and PDF: the exam picker and what to include */
-function printControls(PR){
-  const list = exams();
-  ["xsF", "xsD", "xsI"].forEach(k => { if (PR.opts[k] === undefined) PR.opts[k] = true; });
-  if (!list.some(t => t.id === PR.exam)) PR.exam = list[0] ? list[0].id : "";
-  const ex = state.tasks[PR.exam]; if (ex) preload(modelOf(ex));
-  const chk = (k, l) => `<label class="mi-check"><input type="checkbox" data-pr-opt="${k}"${PR.opts[k] ? " checked" : ""}> ${l}</label>`;
-  return list.length ? `<label class="f">Exam<select data-pr-exam>${list.map(t => `<option value="${H(t.id)}"${PR.exam === t.id ? " selected" : ""}>${H(t.title)} · ${H(fmtShort(t.due))}</option>`).join("")}</select></label>
-    <div class="pr-opts xs-opts">${chk("xsF", "Formulas")}${chk("xsD", "Definitions")}${chk("xsI", "Diagrams")}</div><p class="mini" style="margin:0">Small type in three columns, grouped by topic. Untick a kind to fit fewer pages.</p>`
-    : `<p class="mini" style="margin:0">No upcoming exam has topics yet. Open an exam and choose Plan My Prep to add them.</p>`;
-}
-// From the exam's Prep Plan
-async function open(exId){
-  if (locked()) { if (dlg.open) dlg.close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(WHY); return; }
-  const ex = state.tasks[exId]; if (!ex) return;
-  await preload(modelOf(ex), 1200);
-  SBPRO.openPrint("sheet", exId);
+/* where it lives: the Prep Plan (a row from 2 days before the exam; a quiet link before then), the Final recap sessions' Start
+   (SBPREP.launchOf), and a card at the top of Today's Plan on the exam's day */
+const tag = exId => locked() && !openFor(exId) ? (freeLeft() > 0 ? ` <span class="mini free-tag">Free on 1 exam</span>` : " " + (typeof PRO_BADGE === "string" ? PRO_BADGE : "")) : "";
+function planHtml(ex){
+  if (!ex || ex.status === "done" || !ex.due || !topicsOf(ex).length) return "";
+  const days = dayDiff(todayISO(), ex.due); if (days < 0 || days > 2) return "";
+  const n = modelOf(ex).n;
+  return `<section class="pp-look" aria-label="Last Look"><div class="pp-look-t"><b>Last Look</b>${tag(ex.id)}<span class="mini">${n ? `The ${n} thing${n === 1 ? "" : "s"} most likely to cost you marks, from your own cards and checks.` : "The things most likely to cost you marks. It fills in as you study and check topics."}</span></div><button type="button" class="btn small" data-act="look-open" data-id="${H(ex.id)}">Open Last Look</button></section>`;
 }
 function btn(ex){
-  if (!ex || ex.status === "done" || !ex.due || ex.due < todayISO() || !linked(ex)) return "";
-  return `<button type="button" class="link-btn xs-go" data-act="xs-open" data-id="${H(ex.id)}">Formula and Diagram Sheet${locked() || tagPro() ? " " + PRO_BADGE : ""}</button>`;
+  if (!ex || ex.status === "done" || !ex.due || ex.due < todayISO() || !topicsOf(ex).length) return "";
+  return `<button type="button" class="btn small lk-go" data-act="look-open" data-id="${H(ex.id)}">${ICON.replace("<svg ", '<svg width="16" height="16" aria-hidden="true" ')} Last Look${tag(ex.id)}</button>`;
 }
-// On hold: hidden everywhere in the app (Prep Plan link, Print and PDF layout, Pro features list). Tests switch it on with window.__SB_XS.
-if (!(window.__SB_TEST && window.__SB_XS)) return;
+function todayHtml(){
+  const today = todayISO(), ex = tasksArr().filter(t => MILESTONE(t.type) && !t.prepFor && t.status !== "done" && t.due === today && topicsOf(t).length).sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")))[0];
+  if (!ex) return "";
+  let n = 0; try { n = modelOf(ex).n; } catch (e) { n = 0; } if (!n) return "";
+  const c = courseOf(ex.courseId);
+  return `<div class="lk-today" role="region" aria-label="Last Look"><span class="lk-today-ic" aria-hidden="true">${ICON}</span><div class="lk-today-t"><b>${H(ex.title)}${ex.time ? ` at ${H(fmtTime(ex.time))}` : ""}: your Last Look</b><span class="mini">${c ? H(courseLabel(c)) + " · " : ""}The ${n} thing${n === 1 ? "" : "s"} most likely to cost you marks.${tag(ex.id) ? " " + tag(ex.id) : ""}</span></div><button type="button" class="btn small" data-act="look-open" data-id="${H(ex.id)}">Open Last Look</button></div>`;
+}
+
+/* Print: the same list, dense, in columns (Print and PDF's "Last Look" layout, the old Formula and Diagram Sheet's print path) */
+function html(exId){
+  const ex = state.tasks[exId];
+  if (!ex) return `<div class="pp-page xs-page"><p>Choose an exam with topics. Open an exam and choose Plan My Prep to add them.</p></div>`;
+  const c = courseOf(ex.courseId), M = modelOf(ex);
+  const sub = [parse(ex.due).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) + (ex.time ? " · " + fmtTime(ex.time) : ""), c ? courseLabel(c) : "", M.n ? `${M.n} thing${M.n === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+  const body = !openFor(exId) ? `<p class="xs-empty">${H(WHY)} It's also free on the one exam a term you use your free Exam Day Forecast on.</p>`
+    : !M.n ? `<p class="xs-empty">${!topicsOf(ex).length ? "This exam has no topics yet. Open it, choose Plan My Prep and add the topics it covers." : !linked(ex) ? "Nothing is linked to this exam's topics yet, and no questions have been missed. In its Prep Plan, link the decks and notes for each topic." : "Nothing yet: Last Look fills from the cards you miss, the questions you get wrong, and formulas and definitions in your linked notes and decks."}</p>`
+    : `<div class="xs-cols">${M.groups.map(g => `<section class="xs-sec"><h2>${H(g.name)}${g.lvl ? ` <span class="xs-lv">${H(LVN[g.lvl])}</span>` : ""}</h2>${g.items.map(x => `<div class="xs-it"><div class="xs-q">${rich(x.q)}</div><div class="xs-a">${ansHtml(x)}</div></div>`).join("")}</section>`).join("")}</div>`;
+  return `<div class="pp-page xs-page"><div class="xs-head"><h1>${H(ex.title)}: Last Look</h1><p>${H(sub)}</p><p class="xs-src">The things most likely to cost you marks, from your own cards, checks and notes.</p></div>${body}</div>`;
+}
+function printControls(PR){
+  const list = exams();
+  if (!list.some(t => t.id === PR.exam)) PR.exam = list[0] ? list[0].id : "";
+  return list.length ? `<label class="f">Exam<select data-pr-exam>${list.map(t => { const c = courseOf(t.courseId); return `<option value="${H(t.id)}"${PR.exam === t.id ? " selected" : ""}>${H([t.title, c ? courseLabel(c) : "", fmtShort(t.due)].filter(Boolean).join(" · "))}</option>`; }).join("")}</select></label><p class="mini" style="margin:0">Small type in columns, grouped by topic, Shaky topics first.</p>`
+    : `<p class="mini" style="margin:0">No upcoming exam has topics yet. Open an exam and choose Plan My Prep to add them.</p>`;
+}
+
 hook("act", (act, el, id) => {
-  if (act === "xs-open") { open(id); return true; }
-  return false;
+  if (act !== "look-open" && act !== "xs-open") return false;
+  open(id || ((exams()[0] || {}).id), el && el.dataset ? el.dataset.sess || "" : "");
+  return true;
 });
-if (window.SBPRO) SBPRO.addFeature({id: "examsheet", name: "Formula and Diagram Sheet", where: "In an exam's Prep Plan, and Print and PDF: every formula, definition and diagram linked to the exam on one printable sheet", icon: '<path d="M5 3h10l4 4v14H5z"/><path d="M8 9h3M9.5 7.5v3M13 9h3M8 14l3 3M11 14l-3 3M13 15.5h3"/>'});
+if (window.SBPRO) SBPRO.addFeature({id: "lastlook", name: "Last Look", free: "On your free forecast exam", pro: "Every exam", where: "In an exam's Prep Plan from 2 days before, on its final recap sessions, and in Today's Plan on exam day: the things most likely to cost you marks", icon: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'});
+window.SBLOOK = {open, planHtml, btn, todayHtml, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, LASTLOOK};
 window.SBEXAMSHEET = {html, printControls, open, btn, exams, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, EXAMSHEET};
 
 const css = document.createElement("style");
 css.textContent = `
-.xs-go{display:inline-block;text-align:left;font-size:.86rem;margin:0 0 8px}
+.lk-sheet .sheet-body{display:flex;flex-direction:column;gap:12px}
+.lk-head p{margin:0}
+.lk-title{font:800 1.15rem/1.3 var(--display);margin:0}
+.lk-head .mini{margin-top:4px}
+.lk-prog{color:var(--accent)}
+.lk-groups{display:flex;flex-direction:column;gap:14px}
+.lk-gh{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:700 .98rem/1.3 var(--display)}
+.lk-gh .mini{margin-left:auto}
+.lk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+#dlg .lk-list > li{display:block;border:1px solid var(--line);border-left:4px solid var(--line);padding:10px 12px}
+.lk-it{border-radius:12px;background:var(--surface);overflow-wrap:anywhere}
+.lk-grp.l-weak .lk-it{border-left-color:var(--warn)!important}
+.lk-grp.l-ok .lk-it{border-left-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important}
+.lk-grp.l-strong .lk-it{border-left-color:var(--leaf)!important}
+.lk-it.is-got{opacity:.6}
+.lk-k{display:block;font-size:.72rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.lk-it.is-shaky .lk-k b{color:var(--warn)}
+.lk-q{font-weight:650;line-height:1.4}
+.lk-a{margin-top:4px;line-height:1.45;color:var(--ink)}
+.lk-a .xs-x{font-family:"Cambria Math","STIX Two Math",Cambria,"Times New Roman",serif;font-size:1.05em}
+.lk-locked .lk-hid{filter:blur(6px);user-select:none;-webkit-user-select:none;pointer-events:none}
+.lk-lock{padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--surface));display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.lk-lock p{margin:0;line-height:1.45}
+.lk-empty p{margin:0 0 8px;line-height:1.45}.lk-empty ul{margin:0 0 8px;padding-left:1.2em;line-height:1.6}
+#dlg .lk-empty li{border:0;padding:0}
+.lk-step-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0;font-weight:700}
+.lk-card{min-height:min(46vh,320px);display:flex;flex-direction:column;justify-content:center;gap:8px;padding:22px 20px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:0 2px 10px rgba(0,0,0,.06);cursor:pointer;touch-action:pan-y;transition:transform .15s ease-out;overflow-wrap:anywhere}
+.lk-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lk-card .lk-q{font-size:1.15rem}
+.lk-card .lk-a{font-size:1.05rem;padding-top:10px;border-top:1px dashed var(--line)}
+.lk-card.is-shown{cursor:grab}
+.lk-hint{margin:0;text-align:center}
+.lk-end{padding:18px 4px;text-align:center}.lk-end p{margin:0 0 6px}
+.pp-look{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.pp-look-t{flex:1;min-width:12em;line-height:1.35}.pp-look-t .mini{display:block}
+.lk-go svg{vertical-align:-3px}
+.lk-today{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.lk-today-ic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent)}
+.lk-today-ic svg{width:20px;height:20px}
+.lk-today-t{flex:1;min-width:12em;line-height:1.35}.lk-today-t .mini{display:block}
+@media (prefers-reduced-motion:reduce){.lk-card{transition:none}}
 .pp-page.xs-page{display:block;font-size:9.5px;line-height:1.28;padding:26px 30px}
 .xs-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;border-bottom:1.5px solid #0F1F3D;padding-bottom:4px;margin-bottom:6px}
 .xs-page .xs-head h1{font:700 15px/1.15 Lexend,system-ui,sans-serif;margin:0}
@@ -140344,21 +140763,12 @@ css.textContent = `
 .xs-cols{column-count:3;column-gap:14px;column-rule:1px solid #C6CEDB;column-fill:balance}
 .xs-sec{margin:0 0 6px}
 .xs-page .xs-sec h2{font:600 10.5px/1.2 Lexend,system-ui,sans-serif;margin:0 0 2px;padding:2px 4px;background:#EEF2F8;border-left:3px solid #0F1F3D;break-after:avoid}
-.xs-k{font-weight:700;font-size:7.5px;letter-spacing:.06em;text-transform:uppercase;color:#4A576E;margin:3px 0 1px;break-after:avoid}
-.xs-f,.xs-d{break-inside:avoid;margin:0 0 2px;overflow-wrap:anywhere}
+.xs-lv{font-weight:500;font-size:8px;color:#4A576E}
+.xs-it{break-inside:avoid;margin:0 0 4px;overflow-wrap:anywhere}
+.xs-q{font-weight:700}
+.xs-a{color:#1F2A3D}
 .xs-x{font-family:"Cambria Math","STIX Two Math",Cambria,"Times New Roman",serif;font-size:10.5px}
 .xs-x sup,.xs-x sub{font-size:.72em;line-height:0}
-.xs-l{color:#4A576E}
-.xs-d b{font-weight:700}
-.xs-d b::after{content:":"}
-.xs-pic-w{break-inside:avoid;margin:2px 0 5px}
-.xs-pt{font-weight:600;margin-bottom:1px}
-.xs-pic{position:relative;width:100%;max-height:220px;border:1px solid #C6CEDB;border-radius:4px;overflow:hidden;background:#fff}
-.xs-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.xs-wait{position:absolute;inset:0;display:grid;place-items:center;color:#4A576E;font-size:8.5px}
-.xs-n{position:absolute;transform:translate(-50%,-50%);min-width:13px;height:13px;padding:0 2px;border-radius:7px;background:#0F1F3D;color:#fff;font:700 8px/13px system-ui,sans-serif;text-align:center;font-style:normal;box-shadow:0 0 0 1.5px #fff}
-.xs-leg{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:1px 8px;font-size:8.5px}
-.xs-leg b{display:inline-block;min-width:12px;height:12px;border-radius:6px;background:#0F1F3D;color:#fff;font-size:7.5px;line-height:12px;text-align:center;margin-right:2px}
 .xs-empty{font-size:12px;max-width:560px}
 .xs-head .xs-src{flex-basis:100%;font-size:8px}
 .pr-scale .pp-page.xs-page{min-height:1000px}
