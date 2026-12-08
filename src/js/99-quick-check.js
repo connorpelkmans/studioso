@@ -101,7 +101,7 @@ function draw(){
   if (a && a.checking) res = `<p class="qc-res" role="status"><span class="ai-spin" aria-hidden="true"></span> Checking your answer…</p>`;
   else if (a) {
     const right = q.type === "short" ? q.answer : (q.options[q.correct[0]] && (typeof q.options[q.correct[0]] === "string" ? q.options[q.correct[0]] : q.options[q.correct[0]].text)) || "", why = a.fb || q.rationale;
-    res = `<div class="qc-fb ${a.correct ? "ok" : "no"}" role="status"><p class="qc-res"><b>${a.correct ? "Right." : "Not quite."}</b>${a.correct ? "" : ` The answer is <b>${esc(right)}</b>.`}</p>${why ? `<p class="qc-why">${esc(String(why).replace(/\s?\[\d{1,2}\]/g, ""))}</p>` : ""}${q.label ? `<p class="mini qc-src">From ${esc(q.label)}</p>` : ""}</div>`;
+    res = `<div class="qc-fb ${a.correct ? "ok" : "no"}" role="status"><p class="qc-res"><b>${a.correct ? "Right." : "Not quite."}</b>${a.correct ? "" : ` The answer is <b>${esc(right)}</b>.`}</p>${why ? `<p class="qc-why">${esc(String(why).replace(/\s?\[\d{1,2}\]/g, ""))}</p>` : ""}${q.label ? `<p class="mini qc-src">From ${esc(q.label)}</p>` : ""}${!a.correct && window.SBASK ? `<div class="qc-fb-acts"><button type="button" class="btn small" data-qc="explain" data-k="${me.i}">Explain</button></div>` : ""}</div>`;
   }
   body.innerHTML = `${hero}<div class="qc-q"><p class="qc-stem" id="qcStem">${esc(q.stem)}</p>${q.again ? `<span class="mini qc-again">You missed this one before</span>` : ""}${opts}${inp}${res}</div>
     ${me.took && me.i === 0 && !a ? `<p class="mini tb-free-note">${esc(PLAN.freeLabel("quiz", {as: "used", n: left()}))}</p>` : ""}`;
@@ -126,12 +126,35 @@ function drawDone(me, body, foot, hero, backBtn){
   const ans = (q, a) => q.type === "short" ? q.answer : (o => typeof o === "string" ? o : (o && o.text) || "")(q.options[q.correct[0]]);
   const given = (q, a) => !a ? "No answer" : q.type === "short" ? a.given : (o => typeof o === "string" ? o : (o && o.text) || "")(q.options[a.given]);
   body.innerHTML = `${hero}<div class="tb-score"><div class="tb-big" aria-hidden="true"><b>${right}</b><span>/ ${n}</span></div><div class="tb-score-t"><p class="tb-sum"><b>${right} of ${n} right.</b></p><p class="tb-verdict">${esc(verdict)}</p>${lvl}</div></div>
-    ${miss.length ? `<section class="tb-sec"><h3 class="tb-h miss"><span class="tb-ic" aria-hidden="true">!</span>Missed <span class="tb-n">${miss.length}</span></h3><ul class="tb-list tb-miss">${miss.map(({q, a}) => `<li><b>${esc(q.stem)}</b><span>Answer: ${esc(ans(q, a))}</span><span class="mini">You said: ${esc(given(q, a))}</span></li>`).join("")}</ul>
-      ${me.pooled ? `<p class="mini" style="margin:0">${me.pooled === 1 ? "The question you missed is" : `The ${me.pooled} questions you missed are`} saved to your ${esc(ex.title)} practice, so they come back.</p>` : ""}</section>` : ""}`;
+    ${miss.length ? `<section class="tb-sec"><h3 class="tb-h miss"><span class="tb-ic" aria-hidden="true">!</span>Missed <span class="tb-n">${miss.length}</span></h3><ul class="tb-list tb-miss">${miss.map(({q, a}) => `<li><b>${esc(q.stem)}</b><span>Answer: ${esc(ans(q, a))}</span><span class="mini">You said: ${esc(given(q, a))}</span>${window.SBASK ? `<button type="button" class="link-btn qc-exp" data-qc="explain" data-k="${me.qs.indexOf(q)}">Explain</button>` : ""}</li>`).join("")}</ul>
+      ${me.pooled ? `<p class="mini" style="margin:0">${me.pooled === 1 ? "The question you missed is" : `The ${me.pooled} questions you missed are`} saved to your ${esc(ex.title)} practice, so they come back.</p>` : ""}</section>` : ""}
+    <div class="qc-save">${me.saved && savedQuiz(me) ? `<p class="mini" role="status" style="margin:0">Saved as a practice quiz in ${esc(state.decks[me.saved.d].name)}.</p><button type="button" class="btn small" data-qc="open-quiz">Open Quiz</button>` : `<button type="button" class="btn small" data-qc="save">Save as Practice Quiz</button><span class="mini">All ${n} questions, to take again any time.</span>`}</div>`;
   const nx = nextOf(me);
   const main = nx ? `<button type="button" class="btn primary" data-qc="go" data-kind="${esc(nx.kind || "teach")}" data-topic="${esc(nx.v.t.id)}">${esc(nx.label)}</button>`
     : me.exId && !me.free ? `<button type="button" class="btn primary" data-qc="back">Back to Prep Plan</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`;
   foot.innerHTML = `${nx ? backBtn : ""}<span class="spacer"></span>${main}`;
+}
+
+/* Explain a question (Ask, over this sheet: closing Ask comes back here) */
+function explain(me, k){
+  const q = me.qs[k], a = me.ans[k]; if (!q || !window.SBASK) return;
+  const ex = state.tasks[me.exId], right = q.type === "short" ? q.answer : (o => typeof o === "string" ? o : (o && o.text) || "")(q.options[q.correct[0]]);
+  const said = !a ? "" : q.type === "short" ? a.given : (o => typeof o === "string" ? o : (o && o.text) || "")(q.options[a.given]);
+  SBASK.explain({question: `Why is the answer to "${clip(q.stem, 300)}" ${clip(right, 160)}${said ? `, not ${clip(said, 120)}` : ""}?`, text: `${q.stem} Answer: ${right}`,
+    courseId: me.courseId || (ex && ex.courseId) || "", examId: me.exId, topicId: me.topicId, source: "quick"});
+}
+/* Save as Practice Quiz: all the questions, as a quiz in the course's main deck (one undoable step) */
+const savedQuiz = me => { const d = me.saved && state.decks[me.saved.d]; return d && (d.aiQuizzes || []).some(x => x.id === me.saved.q); };
+function saveQuiz(me){
+  const ex = state.tasks[me.exId], t = ex && topicOf(ex, me.topicId), cid = me.courseId || (ex && ex.courseId) || "";
+  const main = cid && window.SBCARDS && SBCARDS.mainDeck ? SBCARDS.mainDeck(cid) : null;
+  const title = typeof uniqueQuizTitle === "function" ? uniqueQuizTitle(clip("Quick Check: " + (t ? t.name : me.title || "Ask"), 80)) : clip("Quick Check: " + (t ? t.name : me.title || "Ask"), 80);
+  const d = main ? clone(main) : normDeck(Object.assign({id: uid(), created: Date.now(), courseId: cid}, cid && window.SBCARDS && SBCARDS.newDeckName ? {name: SBCARDS.newDeckName(cid)} : {name: "Practice Quizzes", quizOnly: true}));
+  const qz = {id: uid(), title, style: "", created: Date.now(), sources: [t ? t.name : me.title || "Ask"].filter(Boolean), results: [],
+    questions: me.qs.map(q => ({id: uid(), type: q.type, stem: q.stem, options: (q.options || []).map(o => typeof o === "string" ? o : (o && o.text) || ""), correct: (q.correct || []).slice(), answer: q.answer || "", rationale: String(q.rationale || "").replace(/\s?\[\d{1,2}\]/g, ""), source: q.label || ""}))};
+  d.aiQuizzes = (d.aiQuizzes || []).concat(qz); d.updated = Date.now();
+  applyChanges([{kind: "deck", id: d.id, after: d}], `Saved ${plural(qz.questions.length, "question")} as a practice quiz in ${d.name}`);
+  me.saved = {d: d.id, q: qz.id}; draw();
 }
 
 /* running it */
@@ -192,6 +215,9 @@ function onClick(e){
   if (a === "opt") { answer(me, Number(b.dataset.k)); return; }
   if (a === "check") { const i = me.el.querySelector("#qcIn"); if (i && i.value.trim()) answer(me, i.value); else if (i) i.focus(); return; }
   if (a === "next") { if (me.i + 1 < me.qs.length) { me.i++; draw(); setTimeout(() => { const f = me.el.querySelector("#qcIn") || me.el.querySelector(".qc-opt"); if (f) try { f.focus({preventScroll: true}); } catch (er) {} const st = me.el.querySelector("#qcStem"); if (st && st.scrollIntoView) st.scrollIntoView({block: "nearest"}); }, 0); } else finish(me); return; }
+  if (a === "explain") { explain(me, Number(b.dataset.k)); return; }
+  if (a === "save") { saveQuiz(me); return; }
+  if (a === "open-quiz") { const sv = me.saved; if (!sv || !savedQuiz(me)) return; if (dlg.open) dlg.close(); ui.tab = "flashcards"; ui.fc = null; ui.deckId = null; if (typeof rvSet === "function") rvSet("quizzes"); ui.qzOpen = sv.d + ":" + sv.q; render(); window.scrollTo(0, 0); return; }
   if (a === "end") { me.dropped = true; if (dlg.open) dlg.close(); return; }
   if (a === "retry") { me.items = null; begin(me); return; }
   if (a === "general") { me.general = true; me.items = []; me.again = []; begin(me); return; }
@@ -230,6 +256,8 @@ function btn(ex, t, label, cls){
   if (!ex || !t || ex.status === "done" || !ex.due || ex.due < todayISO()) return "";
   return `<button type="button" class="${esc(cls || "link-btn")} qc-go" data-act="qc-open" data-id="${esc(ex.id)}" data-topic="${esc(t.id)}">${esc(label || "Check It")}${badge()}</button>`;
 }
+/* Undo of Save as Practice Quiz puts the button back */
+hook("render", () => { const me = Q; if (me && me.saved && !savedQuiz(me) && here(me)) { me.saved = null; draw(); } });
 hook("act", (act, el, id) => {
   if (act !== "qc-open") return false;
   const d = el && el.dataset ? el.dataset : {};
@@ -262,6 +290,10 @@ css.textContent = `
 .qc-res,.qc-why,.qc-src,.qc-lvl{margin:0}
 .qc-lvl{font-size:.92rem}
 .tm-acts .qc-go{font-size:inherit}
+.qc-fb-acts{display:flex;gap:8px;margin-top:4px}
+.qc-exp{font-size:.88rem;justify-self:start}
+.qc-save{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.qc-save .mini{color:var(--muted)}
 `;
 document.head.appendChild(css);
 })();

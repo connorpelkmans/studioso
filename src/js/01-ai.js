@@ -2088,9 +2088,9 @@ function aiStudySheet(deckId, mode, ctx){
       </fieldset>
       <details class="mk-cust" id="mkCust"><summary>Customise <span class="mini">How many, question style, difficulty</span></summary>
         <div class="mk-cust-b">
-        <div class="ai-make" data-mk-n="cards"><span class="lh">Flashcards</span>${seg("aiCardN", [["auto", "Auto"], ["10", "10"], ["20", "20"], ["30", "30"], ["50", "50"]], "auto")}</div>
-        <div class="ai-make" data-mk-n="quiz"><span class="lh">Quiz Questions</span>${seg("aiQuizN", [["5", "5"], ["10", "10"], ["20", "20"], ["30", "30"]], "10")}</div>
-        <div class="ai-make" data-mk-n="case"><span class="lh">Case Studies</span>${seg("aiCaseN", [["1", "1"], ["2", "2"], ["3", "3"]], "1")}${caseStyleSelect("aiCaseStyle", (courseOf(courseId) || {}).name || "")}<span class="mini">Realistic scenarios from your field that unfold step by step and test how you apply the material.</span></div>
+        <div class="ai-make" data-mkc="cards"><span class="lh">Flashcards</span>${seg("aiCardN", [["auto", "Auto"], ["10", "10"], ["20", "20"], ["30", "30"], ["50", "50"]], "auto")}</div>
+        <div class="ai-make" data-mkc="quiz"><span class="lh">Quiz Questions</span>${seg("aiQuizN", [["5", "5"], ["10", "10"], ["20", "20"], ["30", "30"]], "10")}</div>
+        <div class="ai-make" data-mkc="case"><span class="lh">Case Studies</span>${seg("aiCaseN", [["1", "1"], ["2", "2"], ["3", "3"]], "1")}${caseStyleSelect("aiCaseStyle", (courseOf(courseId) || {}).name || "")}<span class="mini">Realistic scenarios from your field that unfold step by step and test how you apply the material.</span></div>
         <label class="f"><span class="lh">Your Own Style or Exam Format <span class="hint">optional, comes first</span></span><textarea id="aiStyle" rows="2" maxlength="1500" placeholder="e.g. AP-style multiple choice with rationales, or my professor's short case-study questions, or 60-minute midterm with 20 multiple choice and 5 short answers" data-noenter></textarea></label>
         <div class="chips ai-recent" id="aiRecent" role="group" aria-label="Your recent styles"></div>
         <div id="aiStylePick">${aiStylePickHtml((courseOf(courseId) || {}).name || "")}</div>
@@ -2124,7 +2124,7 @@ function aiStudySheet(deckId, mode, ctx){
   // only what's being made shows its count, and Question Formats only when a quiz or a case study is being made
   const kinds = () => {
     const on = {cards: inS("#aiCards").checked, quiz: inS("#aiQuiz").checked, case: inS("#aiCase").checked};
-    sheetEl.querySelectorAll("[data-mk-n]").forEach(r => { r.hidden = !on[r.dataset.mkN]; });
+    sheetEl.querySelectorAll("[data-mkc]").forEach(r => { r.hidden = !on[r.dataset.mkc]; });
     const f = inS(".ai-fmts-f"); if (f) f.hidden = !on.quiz && !on.case;
     sheetEl.querySelectorAll(".mk-kind").forEach(l => l.classList.toggle("on", l.querySelector("input").checked));
     const go = inS("#aiGo"); if (go && !job.busy) go.innerHTML = `${AI_ICON} ${on.cards ? "Make Cards" : on.quiz && !on.case ? "Make Quiz" : on.case && !on.quiz ? "Make Case Study" : "Make Cards"}`;

@@ -73,6 +73,12 @@ const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Wh
       ok(/Your answer: Common slip 6/.test(t) && /Answer: Right idea 6/.test(t) && /Idea 6 follows from the definition/.test(t) && /Not answered\./.test(t), "the review shows each missed question with the right answer and why");
       ok(await page.evaluate(() => { const r = [...document.querySelectorAll(".mock-rv")]; return r[0].classList.contains("no") && r[r.length - 1].classList.contains("ok"); }), "missed questions come first");
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "the results fit a phone");
+      // Explain on a missed question: Ask opens over the results on that question; closing it comes back to the results
+      ok(await page.locator(".mock-rv.no [data-mock-exp]").count() === 3 && await page.locator(".mock-rv.ok [data-mock-exp]").count() === 0, "each missed question has Explain, the right ones don't");
+      await page.click(".mock-rv.no [data-mock-exp] >> nth=0"); await page.waitForSelector("#sxDlg[open].is-ask");
+      ok(/^Why is the answer to ".+" .+\?$/.test(await page.inputValue("#sxQ")) && await page.evaluate(() => document.querySelector("#dlg").open), "Explain asks Ask why, over the results: " + await page.inputValue("#sxQ"));
+      await page.keyboard.press("Escape"); await page.waitForTimeout(250);
+      ok(await page.evaluate(() => !document.querySelector("#sxDlg").open && !!document.querySelector("#dlg[open] .mock-done")), "closing Ask goes back to the results");
       st = await F.store(page);
       const ex = st.tasks.find(x => x.id === "ex1"), decks = Array.isArray(st.decks) ? st.decks : Object.values(st.decks), qz = decks.flatMap(d => d.aiQuizzes || []).find(q => q.kind === "mock");
       ok(ex.mock && ex.mock.pct === 70 && ex.mock.byTopic.t1 === 100 && ex.mock.byTopic.t2 === 50 && ex.mock.byTopic.t3 === 67, "the result is kept on the exam, with each topic's score: " + JSON.stringify(ex.mock.byTopic));

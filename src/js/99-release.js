@@ -571,7 +571,8 @@
       if (d.open) return;
       let sig = sigOf(document.activeElement);
       const tour = document.getElementById("sbTour");
-      if (!(tour && tour.open)) TOP.forEach(oid => {
+      /* d.sbOver: a sheet opened on purpose over another (Ask from Explain), which stays under it */
+      if (!(tour && tour.open) && !d.sbOver) TOP.forEach(oid => {
         const o = document.getElementById(oid);
         if (!o || o === d || !o.open) return;
         if (!sig || o.contains(sig.el)) sig = was.get(o) || null;

@@ -312,7 +312,7 @@ function results(){
   const row = (q, i) => `<li class="mock-rv ${marks[q.id] ? "ok" : "no"}"><div class="mock-stem"><span class="mock-num">${i + 1}.</span><div>${rich(q.stem)}</div></div>
       <p class="mock-rv-a">${marks[q.id] ? `<b>Correct.</b> ${rich(given(q))}` : `<b>${given(q) ? "Your answer:" : "Not answered."}</b> ${rich(given(q))}`}</p>
       ${marks[q.id] ? "" : `<p class="mock-rv-a"><b>Answer:</b> ${rich(ansText(q))}</p>`}
-      ${notes[q.id] ? `<p class="mini mock-rv-n">${esc(notes[q.id])}</p>` : ""}${q.rationale ? `<p class="mini mock-rv-n">${rich(q.rationale)}</p>` : ""}</li>`;
+      ${notes[q.id] ? `<p class="mini mock-rv-n">${esc(notes[q.id])}</p>` : ""}${q.rationale ? `<p class="mini mock-rv-n">${rich(q.rationale)}</p>` : ""}${!marks[q.id] && window.SBASK ? `<button type="button" class="btn small mock-exp" style="margin-top:6px" data-mock-exp="${i}">Explain</button>` : ""}</li>`;
   openSheet(`<div class="sheet mock-paper mock-done">${head("Mock Exam Marked")}
     <div class="sheet-body">
       <section class="mock-score"><p class="big-num">${sc.pct}%<span> ${sc.right} of ${sc.total} correct</span></p><div class="score-bar"><i style="width:${sc.pct}%"></i></div>
@@ -329,6 +329,13 @@ function results(){
   const on = (q, fn) => { const el = dlg.querySelector(q); if (el) el.addEventListener("click", fn); };
   on("#mkPlan", () => { if (window.SBPREP) SBPREP.open(R.exId); });
   on("#mkRetry", () => { if (dlg.open) dlg.close(); startAiQuiz(R.deckId, R.quizId, missed.map(q => q.id)); });
+  // Explain on a missed question: Ask opens over the results, on that question, from the course's own material
+  dlg.querySelectorAll("[data-mock-exp]").forEach(b => b.addEventListener("click", () => {
+    const q = R.qs[+b.dataset.mockExp]; if (!q || !window.SBASK) return;
+    const right = ansText(q), said = given(q), tid = ex && ex.prep ? MOCK.topicOf(q.topic, ex.prep.topics || []) : "";
+    SBASK.explain({question: `Why is the answer to "${String(q.stem).slice(0, 300)}" ${String(right).slice(0, 160)}${said ? `, not ${String(said).slice(0, 120)}` : ""}?`, text: `${q.stem} Answer: ${right}`,
+      courseId: ex ? ex.courseId : "", examId: R.exId, topicId: tid || "", source: "mock"});
+  }));
 }
 
 /* where it's offered: the Prep Plan (a row under the forecast, and on its Timed Practice sessions) and search */

@@ -72,8 +72,14 @@ document.addEventListener("change", e => {
 });
 // the new cards join the ticked topics' links (cards named one by one, so the rest of the deck isn't swept in)
 function linkTopics(examId, topicIds, deckId, cardIds){
-  const ex = state.tasks[examId], d = state.decks[deckId]; if (!ex || !d || !(topicIds || []).length || !(cardIds || []).length) return "";
-  const ne = clone(ex), names = [];
+  const ch = linkChange(examId, topicIds, state.decks[deckId], cardIds); if (!ch) return "";
+  applyChanges([ch], null);
+  return ch.label;
+}
+// the same as one change for an applyChanges batch of the caller's (d: the deck as it will be saved)
+function linkChange(examId, topicIds, d, cardIds){
+  const ex = state.tasks[examId]; if (!ex || !d || !(topicIds || []).length || !(cardIds || []).length) return null;
+  const deckId = d.id, ne = clone(ex), names = [];
   topicsOf(ne).forEach(t => {
     if (!topicIds.includes(t.id)) return;
     t.links = Array.isArray(t.links) ? t.links : [];
@@ -82,9 +88,10 @@ function linkTopics(examId, topicIds, deckId, cardIds){
     else t.links.unshift({k: "deck", id: deckId, title: d.name, deckId: "", cardIds: cardIds.slice(0, 300), total: Math.min(300, cardIds.length)});
     t.links = t.links.slice(0, 8); t.edited = true; names.push(t.name);
   });
-  if (!names.length) return "";
-  applyChanges([{kind: "task", id: ex.id, after: normTask(ne)}], null);
-  return `${names.length === 1 ? clip(names[0], 40) : plural(names.length, "topic")} on your ${ex.title}`;
+  if (!names.length) return null;
+  const ch = {kind: "task", id: ex.id, after: normTask(ne)};
+  Object.defineProperty(ch, "label", {value: `${names.length === 1 ? clip(names[0], 40) : plural(names.length, "topic")} on your ${ex.title}`, enumerable: false});
+  return ch;
 }
 
 /* Opening it */
@@ -166,7 +173,7 @@ hook("act", (act, el, id) => {
   if (act === "mk-make") { const d = el && el.dataset ? el.dataset : {}; if (dlg.open) dlg.close(); make({courseId: d.course || "", examId: d.exam || id || "", topicId: d.topic || ""}); return true; }
   return false;
 });
-Object.assign(SC, {make, mainDeck, newDeckName, forHtml, forRead, forMatch, linkTopics, approve, draftsIn});
+Object.assign(SC, {make, mainDeck, newDeckName, forHtml, forRead, forMatch, linkTopics, linkChange, approve, draftsIn});
 
 const css = document.createElement("style");
 css.textContent = `
