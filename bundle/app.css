@@ -11106,6 +11106,12 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 /* Group project header on narrow phones: "Group Project" beside Invite Teammates and Leave was cut to "Group Proje…".
    It reads "Project" there; the page is plainly a group already */
 @media (max-width:430px){.g2-kick .g2-kick-x{display:none}}
+/* Crunch, Coming Weeks on phones: the See This Week button kept a column of its own beside every week, so each week's
+   summary wrapped down a narrow strip four lines tall. On phones the summary takes the width and the button sits under it */
+@media (max-width:640px){
+  .cr2-coming ul{grid-template-columns:minmax(0,1fr)}
+  .cr2-coming li > .btn{grid-column:1;justify-self:start;margin:2px 0 4px}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
