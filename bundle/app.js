@@ -17117,10 +17117,11 @@ function availManager(){
       <ul class="av-list">${rows}</ul>
       <button type="button" class="btn small" data-act="avail-add">+ Add Shift or Work</button>
       <fieldset class="av-set"><legend>Study Time</legend>
-        <div class="two"><label class="f">Day starts<input type="time" name="dayStart" value="${esc(AVAIL.toT(c.dayStart))}" required></label><label class="f">Day ends<input type="time" name="dayEnd" value="${esc(AVAIL.toT(c.dayEnd % 1440))}" required></label></div>
+        <div class="two av-pair"><label class="f">Day starts<input type="time" name="dayStart" value="${esc(AVAIL.toT(c.dayStart))}" required></label><label class="f">Day ends<input type="time" name="dayEnd" value="${esc(AVAIL.toT(c.dayEnd % 1440))}" required></label></div>
         <p class="mini" style="margin:-2px 0 6px">Working late? An end after midnight (like 1:00 AM) is fine, as long as it's before your day starts again.</p>
-        <div class="two"><label class="f">Shortest useful gap (min)<input type="number" name="minChunk" min="5" max="180" step="5" value="${c.minChunk}"></label><label class="f">Longest single session (min)<input type="number" name="maxSession" min="15" max="240" step="5" value="${c.maxSession}"></label></div>
-        <div class="two"><label class="f">Break between sessions (min)<input type="number" name="breakMin" min="0" max="60" step="5" value="${c.breakMin}"></label><label class="f">Usual travel time (min) <span class="hint">used for shifts and calendar events without their own</span><input type="number" name="defBuf" min="0" max="120" step="5" value="${c.defBuf}"></label></div>
+        <div class="two av-pair"><label class="f">Shortest useful gap<span class="av-num"><input type="number" name="minChunk" min="5" max="180" step="5" value="${c.minChunk}"><i aria-hidden="true">min</i></span></label><label class="f">Longest session<span class="av-num"><input type="number" name="maxSession" min="15" max="240" step="5" value="${c.maxSession}"><i aria-hidden="true">min</i></span></label></div>
+        <div class="two av-pair"><label class="f">Break between<span class="av-num"><input type="number" name="breakMin" min="0" max="60" step="5" value="${c.breakMin}"><i aria-hidden="true">min</i></span></label><label class="f">Usual travel time<span class="av-num"><input type="number" name="defBuf" min="0" max="120" step="5" value="${c.defBuf}"><i aria-hidden="true">min</i></span></label></div>
+        <p class="mini" style="margin:-2px 0 6px">Travel time is added around shifts and calendar events that don't set their own.</p>
         <label class="mi-check"><input type="checkbox" name="recover" ${c.recover ? "checked" : ""}> Recover the morning after a night shift (no study before noon)</label>
         <p class="mini" style="margin:6px 0 0">Gaps shorter than the shortest useful gap are ignored. Your Study Hours per Day in Settings still sets how much you want to do; free time only caps it.</p>
       </fieldset>

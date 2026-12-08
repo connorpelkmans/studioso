@@ -10848,6 +10848,11 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .sb-welc li{background:none;padding:5px 0;border-radius:0;font-weight:500;font-size:.95rem;color:var(--ink-2,var(--ink));gap:10px}
 .sb-welc li i{width:22px;height:22px;border-radius:0;background:none}
 .sb-welc li svg{width:20px;height:20px}
+/* Availability, Study Time: the settings pair up two by two on phones too, short labels, the unit inside the box */
+.av-form .av-set .two.av-pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}
+.av-form .av-num{position:relative;display:block}
+.av-form .av-num input{width:100%;padding-right:46px;box-sizing:border-box}
+.av-form .av-num i{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:.85rem;color:var(--muted);pointer-events:none}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
