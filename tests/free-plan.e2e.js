@@ -12,7 +12,7 @@
 //   goal, 3+ overdue sessions (after this month's Fix My Week), a class about to start (after this month's 2 free classes), a paper
 //   due within a week with no draft; any other automatic upsell is refused by SBPACE
 // - Fix My Week: one free Autopilot run a month, with Undo
-// - AI in the free taste: PLAN.aiFree() needs a signed-in free account on an unlocked item (signed out: nothing)
+// - no Studyboard AI Pro for free students outside the 2-week trial: an AI step on the unlocked exam uses the student's own AI
 const path = require("path"), fs = require("fs"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const F = require("./exam-study-fixture");
@@ -128,6 +128,20 @@ const seed = o => { const s = F.SEED(); o = o || {};
         ok(!(await looks(page)).some(x => x.f === "forecast") && /Exam Day Forecast/.test(await txt(page, "#ppBody .pp-fc")), `${tag}: the forecast now shows in full`);
         await P(page, () => document.querySelector("#ppBody .pp-unlocked").scrollIntoView({block: "start"})); await settle(page, 300);
         await shot(page, `unlocked-exam-line-free-${tag}`);
+        // No Studyboard AI Pro for free students outside the 2-week trial: an AI step on the unlocked exam runs on the student's
+        // own AI (here their Gemini key), exactly as before, and nothing goes to Studyboard's AI server
+        const proHits = []; await ctx.route(/ai\.studyboardapp\.com/, r => { proHits.push(r.request().url()); r.abort(); });
+        const before = ctx.aiCalls.length;
+        const aiRes = await P(page, () => ({free: typeof window.StudyboardPlan.aiFree, cap: typeof window.__sbPlanObj().AI_ITEM_CAP, item: typeof window.__sbPlanObj().aiItem}));
+        // Quick Check on the unlocked exam's first topic: its questions are written by AI
+        await close(page); await settle(page, 200);
+        await P(page, () => { const ex = window.__sbProStudy.state().tasks.ex1; window.SBQUICK.open("ex1", ex.prep.topics[0].id); });
+        for (let i = 0; i < 40 && ctx.aiCalls.length === before; i++) await settle(page, 200);
+        await settle(page, 500);
+        ok(aiRes.free === "undefined" && aiRes.cap === "undefined" && aiRes.item === "undefined" && proHits.length === 0 && ctx.aiCalls.length > before,
+          `${tag}: the unlocked exam makes no Studyboard AI Pro call: its AI step used the student's own AI: ` + JSON.stringify(Object.assign(aiRes, {proHits: proHits.length, own: ctx.aiCalls.length - before})));
+        await close(page); await settle(page, 200);
+        await F.act(page, "exam-plan", "ex1"); await page.waitForSelector("#ppBody .pp-unlocked"); await settle(page, 400);
         ok(await F.noHScroll(page) && await F.dlgScroll(page), `${tag}: the unlocked plan fits`);
         await close(page); await settle(page, 300);
         // Last Look on the unlocked exam: every item
@@ -255,7 +269,6 @@ const seed = o => { const s = F.SEED(); o = o || {};
       ok(k.length === 1, "several moments at once: one a day: " + JSON.stringify(k));
       const r = await P(page, () => ({ok: ["up:quiz", "up:term", "up:finals", "up:anything"].map(x => window.SBPACE.ok(x)), list: window.SBPACE.MOMENTS}));
       ok(r.ok.every(x => x === false) && r.list.length === 5, "any other automatic upsell is refused: " + JSON.stringify(r));
-      ok(await P(page, () => window.StudyboardPlan.aiFree() === null), "signed out, the free taste has no Studyboard AI Pro (it needs a free account)");
       await ctx.close();
     }
 

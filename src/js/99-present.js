@@ -1587,8 +1587,6 @@
     const idx = run.times.map((_, i) => i).filter(i => !run.sec || (i >= run.sec[0] && i <= run.sec[1]));
     const worst = idx.reduce((m, k) => run.times[k] - run.budgets[k] > run.times[m] - run.budgets[m] ? k : m, idx[0]);
     const R = RV = {p, run, idx, i: worst, el, d: null, qi: -1};
-    // AI in the free taste: coach feedback on the term's free presentation uses Studyboard AI Pro (PLAN.aiFree)
-    try { if (p.taskId && typeof PLAN !== "undefined" && PLAN && PLAN.aiItem) PLAN.aiItem(p.taskId); } catch (e) {}
     try { R.d = await deckFor(p); textsOf(R.d).then(() => { if (RV === R) detailDraw(); }).catch(() => {}); } catch (e) {}
     if (RV !== R) return;
     if (temp && temp.blob) { run.audio = true; R.url = URL.createObjectURL(temp.blob); R.audio = new Audio(); R.audio.preload = "auto"; R.audio.src = R.url; R.audio.addEventListener("timeupdate", audioTick); R.audio.addEventListener("ended", () => { R.playing = false; paintAudio(); }); }

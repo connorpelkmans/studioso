@@ -233,8 +233,6 @@ function open(id, o){
   // a check already done for this task can always be opened again; starting a new one needs a free run (or Pro)
   // (with none left it still opens where it lives, on the shared locked look over this rubric's criteria)
   const lk = !canFree(id);
-  // AI in the free taste: on the term's free paper or presentation, Studyboard AI Pro does the check (PLAN.aiFree)
-  try { if (typeof PLAN !== "undefined" && PLAN && PLAN.aiItem) PLAN.aiItem(id); } catch (e) {}
   if (!given && !lk && sheetResume(KEY(id))) return;
   if (R.tid !== id || R.embed) { if (R.tid && R.tid !== id) sheetDrop(KEY(R.tid)); if (R.tid !== id) Object.assign(R, {tid: id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null}); R.embed = null; R.fromWS = false; }
   if (!R.res) load(t);

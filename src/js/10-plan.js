@@ -613,7 +613,7 @@ window.__sbPlanObj = () => PLAN;
     const w = SLOT_WORD[k], nm = [courseOf(t.courseId) ? courseLabel(courseOf(t.courseId)) : "", t.title].filter(Boolean).join(" ");
     if (!canUnlock(id)) { slotGone(k, o.why); return false; }
     const a = o.ask === false ? true : await askBox({title: `Try Pro Free on This ${cap1w(w)}?`,
-      text: `The free plan unlocks one ${w} a term for every Pro tool. Use it on ${nm}? Everything for it stays free until ${untilOf(t)}.`, yes: "Unlock It", alt: "See Pro", no: "Not Now"});
+      text: `The free plan unlocks one ${w} a term for every Pro tool. Use it on ${nm}? Its Pro tools stay free until ${untilOf(t)}. Steps that use AI work as they do on the free plan now.`, yes: "Unlock It", alt: "See Pro", no: "Not Now"});
     if (a === "alt") { proSheet(o.why || ""); return false; }
     if (a !== true) return false;
     if (!(await takeRun(k, id, {quiet: true, why: o.why}))) return false;
@@ -627,26 +627,6 @@ window.__sbPlanObj = () => PLAN;
     const w = SLOT_WORD[k] || "item", on = (() => { try { const k2 = srvKind(k), ids = k2 ? srvItems(k2) : runsLocal() ? runRec(k).ids : []; const t = state.tasks[ids[ids.length - 1]]; return t ? t.title : ""; } catch (e) { return ""; } })();
     proSheet(`You've used this term's free ${w}${on ? ` on ${on}` : ""}. With Pro, every ${w} gets every Pro tool. ${why || ""}`.trim());
   }
-  /* AI in the free taste: an unlocked exam, paper or presentation may use Studyboard AI Pro, up to AI_ITEM_CAP AI jobs each (fair use;
-     the server keeps the same cap, studyboard_item_ai in supabase-free-plan.sql). The tool that works on one says which (aiItem), the
-     AI call sends it, and each job that comes back is counted here (settings.aiItems {taskId: n}, kept 40 items). */
-  const AI_ITEM_CAP = 40;
-  let AI_ITEM = "";
-  const aiItems = () => { const v = state.settings && state.settings.aiItems; return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
-  const aiItemUsed = id => Math.max(0, Number(aiItems()[id]) || 0);
-  function aiItem(id){ AI_ITEM = id && state.tasks[id] ? String(id) : ""; }
-  // {id, left} when the open tool's item may use Studyboard AI Pro on the free plan now, else null
-  function aiFree(){
-    const id = AI_ITEM; if (!id || !paywall() || isPro() || !freeOn(id) || !U()) return null;   // (the AI server needs the signed-in account)
-    const left = AI_ITEM_CAP - aiItemUsed(id); return left > 0 ? {id, left} : null;
-  }
-  function aiCount(id){
-    if (!id) return;
-    const all = Object.assign({}, aiItems()); all[id] = aiItemUsed(id) + 1;
-    const keep = Object.keys(all).slice(-40), out = {}; keep.forEach(k => { out[k] = all[k]; });
-    state.settings = Object.assign({}, state.settings, {aiItems: out}); try { saveSettings(); } catch (e) {}
-  }
-  dlg.addEventListener("close", () => { if (!dlg.open) AI_ITEM = ""; });
   function redeemSheet(){
     if (!sbUser) { toast("Sign in first, then redeem your code."); if (typeof sbAsk === "function") sbAsk(); return; }
     openSheet(`<form class="sheet" id="promoForm">${head("Redeem a Code")}<div class="sheet-body">
@@ -1533,7 +1513,7 @@ window.__sbPlanObj = () => PLAN;
        Pro: Your Pro This Term (what it did, from their own work, with a shortcut into each product), with Cancel inside Manage Plan. */
     const SP = window.SBPRO || null, free = paywall() && !pro;
     let lead = ""; try { lead = free && SP && SP.leadLine ? SP.leadLine() : ""; } catch (e) { lead = ""; }
-    const taste = `<p class="plan-taste mini">${IC.check}<span><b>Free each term: one exam, one paper and one presentation</b> get every Pro tool, free until they're due. Capture This Class: 2 classes a month.</span></p>`;
+    const taste = `<p class="plan-taste mini">${IC.check}<span><b>Free each term: one exam, one paper and one presentation</b> get every Pro tool, free until they're due (steps that use AI work as they do on the free plan). Capture This Class: 2 classes a month.</span></p>`;
     const manage = `<div class="plan-manage"><button type="button" class="btn" data-act="plan-manage-open" aria-expanded="false" aria-controls="planManage">Manage Plan</button>
         <div class="plan-actions" id="planManage" hidden><button type="button" class="btn" data-act="plan-manage">Change Plan or Billing</button>${cancelable() ? `<button type="button" class="btn" data-act="plan-cancel">Cancel Subscription</button>` : ""}<button type="button" class="btn" data-act="plan-devices">Your Devices</button></div></div>`;
     openSheet(`<div class="sheet plan-sheet${free ? " plan-free-sheet" : ""}">${head("Studyboard Pro")}
@@ -1683,14 +1663,14 @@ window.__sbPlanObj = () => PLAN;
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
     yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
-    // the free plan's "one of each" (an exam, a paper and a presentation a term) and AI in the free taste
-    unlocked, canUnlock, unlock, unlockLine, unlockLabel, slotOf, slotWord, freeOn, AI_ITEM_CAP, aiItem, aiFree, aiCount, aiItemUsed,
+    // the free plan's "one of each" (an exam, a paper and a presentation a term)
+    unlocked, canUnlock, unlock, unlockLine, unlockLabel, slotOf, slotWord, freeOn,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
     fmtMB
   };
-  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, takeRun, freeLabel, unlocked, canUnlock, unlock, unlockLine, aiFree, backToSchool: () => btsTry(), trialEnded: () => { endTries = 0; trialEndPop(); }, welcomeNotes: () => welcomeNotes(), refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
+  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, takeRun, freeLabel, unlocked, canUnlock, unlock, unlockLine, backToSchool: () => btsTry(), trialEnded: () => { endTries = 0; trialEndPop(); }, welcomeNotes: () => welcomeNotes(), refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
 })();
 
 

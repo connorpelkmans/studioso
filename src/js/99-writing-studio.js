@@ -1655,8 +1655,6 @@ dlg.addEventListener("close", () => {
 
 function open(id, tab){
   const t = state.tasks[id]; if (!t) return;
-  // AI in the free taste: on the term's free paper, Studyboard AI Pro (PLAN.aiFree)
-  try { if (wsPlan() && wsPlan().aiItem) wsPlan().aiItem(id); } catch (e) {}
   if (lockedFor(id)) {
     // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet
     if (tab === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) { SBRUBRIC.open(id); return; }

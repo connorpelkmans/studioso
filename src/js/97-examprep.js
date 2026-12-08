@@ -1596,8 +1596,6 @@ function open(id, o){
   if (sheetResume("prep:" + ex.id)) return;
   const P = prepOf(ex), have = hasPlan(ex);
   S = stateFor(ex, P);
-  // AI in the free taste: Studyboard AI Pro works on the term's free exam, up to its fair-use cap (PLAN.aiFree)
-  try { if (typeof PLAN !== "undefined" && PLAN && PLAN.aiItem) PLAN.aiItem(ex.id); } catch (e) {}
 
   if (ex.due <= todayISO() && !have) { toast("That exam is today or has passed, so there's nothing left to plan before it."); S = null; return; }
   sheet();

@@ -141,8 +141,6 @@ function open(exId){
   const saved = runLoad(exId);
   if (saved) { sheetDrop("mock"); sit(Object.assign(saved, {done: false})); return; }
   const last = lastOf(ex);
-  // AI in the free taste: on the term's free exam, Studyboard AI Pro writes the paper (PLAN.aiFree)
-  try { if (typeof PLAN !== "undefined" && PLAN && PLAN.aiItem) PLAN.aiItem(exId); } catch (e) {}
   if (!last && lockedHere(exId) && left() <= 0) { lockedSheet(ex); return; }
   if (!aiReady()) { aiSetupSheet(true, {feature: "Mock Exam"}); return; }
   sheetDrop("mock");

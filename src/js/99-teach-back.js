@@ -518,8 +518,6 @@ function open(exId, topicId, name, sess){
   micStop();
   const kk = "teach:" + exId + "|" + t.id;
   if (sheetResume(kk)) return;
-  // AI in the free taste: on the term's free exam, Studyboard AI Pro checks the explanation (PLAN.aiFree)
-  try { if (typeof PLAN !== "undefined" && PLAN && PLAN.aiItem) PLAN.aiItem(exId); } catch (e) {}
   TB = {exId, topicId: t.id, sess: sess || "", k: kk, text: "", ans: [], qs: null, qBusy: false, fi: 0, general: false, busy: false, res: null, msg: "", made: 0, sr: null, el: null, ac: null, dropped: false};
   TB.text = DRAFT.get(key()) || ""; TB.ans = (DRAFT_A.get(key()) || []).slice();
   const last = LAST.get(key()); if (last && Date.now() - last.at < 3 * 3600000) { TB.res = last; TB.general = last.general; }

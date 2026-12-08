@@ -243,8 +243,6 @@ function open(examId, topicId, opts){
   }
   if (!free && !t) { toast("That topic isn't in the exam's plan any more."); return; }
   if (locked(ex ? ex.id : "") && left() <= 0) { if (dlg.open) dlg.close(); try { PLAN.runsGone("quiz", WHY); } catch (e) {} return; }
-  // AI in the free taste: on the term's free exam, Studyboard AI Pro asks the questions (PLAN.aiFree)
-  try { if (ex && typeof PLAN !== "undefined" && PLAN && PLAN.aiItem) PLAN.aiItem(ex.id); } catch (e) {}
   // a free-form check that found its topic asks about the topic too, with the text as one more source
   const me = Q = {exId: ex ? ex.id : "", topicId: t ? t.id : "", courseId: opts.courseId || (ex && ex.courseId) || "", sess: opts.sess || "", free, title: opts.title || "", opts,
     items: null, again: [], qs: null, i: 0, ans: [], state: "loading", msg: "", took: false, general: false, el: null, dropped: false};

@@ -285,9 +285,7 @@ function aiPlatform(){
     return "web-other";
   } catch(e) { return "web-other"; }
 }
-const aiProHeaders = tok => Object.assign({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId(), "X-Studyboard-Platform": aiPlatform()}, aiItemFree() ? {"X-Studyboard-Item": aiItemFree().id} : {});
-// the free plan's unlocked item the open tool works on, while its fair-use cap of Studyboard AI Pro lasts (PLAN.aiFree), else null
-const aiItemFree = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.aiFree ? PLAN.aiFree() : null; } catch(e) { return null; } };
+const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId(), "X-Studyboard-Platform": aiPlatform()});
 // On the free weeks' taste of Studyboard AI (the server says tier "trial")
 const aiProTrial = () => { try { return (aiProGet() || {}).tier === "trial"; } catch(e) { return false; } };
 /* The free weeks with the taste of Studyboard AI Pro: nothing to download yet. The on-device AI is offered when the free weeks
@@ -549,9 +547,6 @@ function aiCfg(){
   if (provider === "anthropic") model = "studyboard";
   // Studyboard AI Pro (Pro) unless the student chose their own key; once it's used up, their own key takes over if they have one
   // Paid Pro: Studyboard AI Pro first, always. The student's own key (Gemini first) only once the allowance (or today's, if there's a daily limit) is used up.
-  // The free plan's unlocked exam, paper or presentation (10-plan.js, PLAN.aiFree): Studyboard AI Pro for the tool working on it,
-  // up to its fair-use cap; then the student's own AI as before
-  if (!aiProAvail() && !raw.ownKey && aiItemFree()) return {provider: "studyboard", model: "studyboard", keys, key: "studyboard", item: aiItemFree().id};
   if (aiProAvail() && !raw.ownKey) {
     if (!aiProUsedUp()) return {provider: "studyboard", model: "studyboard", keys, key: "studyboard"};
     const b = aiProBackup(keys);
@@ -1057,7 +1052,6 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   }
   if (res.ok && j.data && typeof j.data === "object") {
     if (!auto && !own) { try { if (window.SBGS) SBGS.mark("p_ai"); } catch(e) {} }
-    if (!own) { const it = aiItemFree(); if (it) try { PLAN.aiCount(it.id); } catch(e) {} }
     if (j.soft && !own && !(aiProGet() || {}).softTold) { try { const t = aiProGet(); t.softTold = true; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} if (!auto) setTimeout(() => toast("You've used most of your Studyboard AI Pro for now. Everyday jobs now think a little less so the rest lasts."), 600); }
     return {data: j.data, model: own ? aiModelName("anthropic", "studyboard") : "Studyboard AI Pro", provider: own ? "anthropic" : "studyboard", truncated: !!j.truncated};
   }
