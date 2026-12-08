@@ -59,3 +59,7 @@ A hat has a small print area, so most of these use one simple mark: an embroider
 10. **"Works offline" outdoors cap.** Olive nylon cap in a camping style. A woven patch shows mountains and a lantern and reads "Works offline · No Wi-Fi needed". Pairs with shirt 18 as a matching set.
 
 **Top picks for a first run:** 1 (icon dad hat, the cheapest to make and the easiest to give away), 3 (Mochi sprout beanie, the most giftable) and 5 (course-colour five panel, the most visible on campus).
+
+## Mockups
+
+Every idea above has a mockup in `ideas/`: `shirt-01.png` to `shirt-20.png`, `hat-01.png` to `hat-10.png`, and the overview sheets `shirts-sheet.png` and `hats-sheet.png`. They are drawn in `_build/ideas.html`; re-render them with `node marketing/merch/_build/render-ideas.js` (or `ONLY=s3,h5` for just some). These are concept mockups, not print files: a print-ready file for a chosen design still needs its own artboard at 300 dpi, as `_build/render.js` does for the existing shirts.
