@@ -567,7 +567,7 @@ var SBPRO = null;
   /* The Pro sheet leads with four reasons; everything else (the Free and Pro table and every feature) is under Show All */
   const REASONS = [
     {t: "Built-In AI", d: "Studyboard AI Pro makes flashcards, quizzes, summaries and answers from your own material, with nothing to set up.", i: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'},
-    {t: "Exam Tools", d: "Exam Day Forecast on every exam, unlimited Quiz Me and Teach It Back, and Autopilot moving missed study sessions overnight.", i: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'},
+    {t: "Exam Tools", d: "Exam Day Forecast on every exam, unlimited Quick Check and Teach It Back, and Autopilot moving missed study sessions overnight.", i: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'},
     {t: "PDFs and Lectures", d: "Edit PDFs, comment and make cards from highlights, Ask and Study any reading, and record every lecture with a transcript and summary.", i: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h6"/>'},
     {t: "Your Style", d: "Every theme, Theme Collection, sticker pack, pin and card style in the shop.", i: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>'}
   ];

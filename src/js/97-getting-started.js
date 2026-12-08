@@ -95,7 +95,7 @@
       here: () => coursesArr().length > 0 && !!window.SBPRO && !!(navigator.mediaDevices || window.File), done: () => !!get().p_lec, go: () => { if (dlg.open) dlg.close(); fire("act", "lec-open", document.body, ""); }},
     {id: "p_fc", full: true, name: "the Exam Day Forecast", t: "See your Exam Day Forecast", s: () => { const e = fcExam(); return e ? `How ready you'll be for ${e.title} if you keep to your plan.` : ""; },
       here: () => !!fcExam(), done: () => !!get().p_fc, go: () => { const e = fcExam(); if (!e) return; set({p_fc: Date.now()}); if (dlg.open) dlg.close(); SBPREP.open(e.id); }},
-    {id: "p_quiz", full: true, name: "Quiz Me", t: "Get quizzed on your notes", s: () => { const c = quizOn(); return c ? `Quiz Me writes 5 questions from your ${cName(c)} notes.` : ""; },
+    {id: "p_quiz", full: true, name: "Quick Check", t: "Get quizzed on your notes", s: () => { const c = quizOn(); return c ? `Quick Check writes 5 questions from your ${cName(c)} notes.` : ""; },
       here: () => aiHere() && !!quizOn() && !!(window.SBSEARCH && SBSEARCH.quizCourse), done: () => !!get().p_quiz,
       go: () => { const c = quizOn(); if (c) SBSEARCH.quizCourse(c.id, `What are the main ideas in my ${cName(c)} notes?`); }},
     {id: "p_theme", full: true, name: "a Pro theme", t: "Try a Pro theme", s: () => "Every theme is unlocked while Pro is free.",

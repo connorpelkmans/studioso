@@ -1,10 +1,11 @@
 /* ===== module: 99-offers.js ===== */
 /* Offers on the board for the free plan, above the folded Notices (never folded away), timed to the school calendar. At most one card at a time, each shown on one day only
    (it stays that day until it's acted on or dismissed), remembered in settings so another device doesn't show it again:
-   1. Exam trial: 3 to 10 days before an exam that has a prep plan, while Quiz Me has free sessions left (1 every two weeks):
-      "BIO101 Final in 10 days. Try Quiz Me on it. 1 free Quiz Me session left. More on Mon, Dec 14." The button opens Ask Your Course on that
-      course and starts Quiz Me on the answer (with no AI set up yet, it opens AI setup first). The free runs make it a real trial.
-   2. Exam follow-up: the free Quiz Me sessions are used up and an exam that had the trial card is still more than 3 days
+   1. Exam trial: 3 to 10 days before an exam that has a prep plan, while Quick Check has free checks left (1 every two weeks):
+      "BIO101 Final in 10 days. Check Renal Physiology, your weakest topic: 5 questions from your own notes. 1 free Quick Check left."
+      The button opens Quick Check on that topic (with no AI set up yet, it opens AI setup first). One offer for an exam: when its
+      weakest topic is Shaky, Teach It Back's free check is offered for it instead (SBPREP.offerFor), never both on one day.
+   2. Exam follow-up: the free Quick Checks are used up and an exam that had the trial card is still more than 3 days
       away: Pro through the end of term, the quarterly plan picked on the Pro sheet.
    3. New term: in the first week of a term, the quarterly plan.
    Never: on Pro or the free weeks, in a guest preview, in Exam Mode, within 2 days of the exam, or while the review prompt is keeping
@@ -52,11 +53,13 @@
     const paced = (k, r) => !window.SBPACE || SBPACE.take(k) ? r : null;
     if (quizLeft === 0) { const e = exams().find(e => ex[e.id] && fresh(fu[e.id]) && daysTo(e.due) > 3); if (e) return paced("up:quiz", {kind: "fu", ex: e, first: true}); }
     // 1. exam trial: 3 to 10 days out, with free Quiz Me sessions left
-    if (quizLeft > 0) { const e = exams().find(e => fresh(ex[e.id]) && daysTo(e.due) >= 3 && daysTo(e.due) <= 10); if (e) return paced("offer:quiz", {kind: "ex", ex: e, first: true}); }
+    if (quizLeft > 0) { const e = exams().find(e => fresh(ex[e.id]) && daysTo(e.due) >= 3 && daysTo(e.due) <= 10 && quickFor(e)); if (e) return paced("offer:quiz", {kind: "ex", ex: e, first: true}); }
     // 3. new term: its first week
     if (key && fresh(tm[key]) && termDay() < 7) return paced("up:term", {kind: "term", key, first: true});
     return null;
   }
+  // the exam's weakest topic, when the free check it gets is a Quick Check (SBPREP.offerFor), else null
+  const quickFor = e => { try { const o = window.SBPREP && SBPREP.offerFor ? SBPREP.offerFor(e) : null; return o && o.kind === "quick" && window.SBQUICK ? o.v : null; } catch (er) { return null; } };
   // the term: from the scrapbook's term or the usual start dates (SBPRO.termRange)
   const termFrom = () => { try { return P.termRange().from; } catch (e) { return ""; } };
   const termKey = () => termFrom();
@@ -65,7 +68,7 @@
   // lead: "Pro through the end of term" or "Pro for the whole term"; the quarterly plan renews, so it says so
   function qLine(lead){
     const q = plan() && plan().quarterly ? plan().quarterly() : null;
-    if (!q) return {text: "Keep Studyboard AI Pro, unlimited Quiz Me and the Exam Day Forecast through your exams with Pro.", btn: "See Plans"};
+    if (!q) return {text: "Keep Studyboard AI Pro, unlimited Quick Check and the Exam Day Forecast through your exams with Pro.", btn: "See Plans"};
     return {text: `${lead}: ${q.price} every 3 months (renews, cancel any time).`, btn: "See Quarterly Plan"};
   }
   const card = (kind, id, body, btn) => `<div class="offer-card" data-offer="${kind}"><span class="offer-t">${body}</span><span class="offer-a"><button type="button" class="btn small primary" data-act="offer-go" data-id="${esc(kind + "|" + id)}">${esc(btn)}</button><button type="button" class="icon-btn sm offer-x" data-act="offer-x" data-id="${esc(kind + "|" + id)}" aria-label="Not now">${typeof CLOSE === "string" ? CLOSE : "×"}</button></span></div>`;
@@ -85,8 +88,9 @@
     }
     const e = x.ex, c = courseOf(e.courseId), d = daysTo(e.due), when = d === 1 ? "tomorrow" : `in ${d} days`, name = [label(c), e.title].filter(Boolean).join(" ");
     if (x.kind === "fu") { const s = qLine("Pro through the end of term"); return card("fu", e.id, `<b>${esc(name)} ${esc(when)}.</b> ${esc(s.text)}`, s.btn); }
-    const left = plan().runsLeft("quiz");
-    return card("ex", e.id, `<b>${esc(name)} ${esc(when)}.</b> Try Quiz Me on it. ${esc(plan().freeLabel("quiz", {as: "line", n: left}))}`, `Quiz Me on ${label(c) || "It"}`);
+    const left = plan().runsLeft("quiz"), v = quickFor(e);
+    if (!v) return "";
+    return card("ex", e.id, `<b>${esc(name)} ${esc(when)}.</b> Check ${esc(v.t.name)}, ${v.lvl === "none" ? "a topic you haven't checked yet" : "your weakest topic"}: 5 questions from your own notes. ${esc(plan().freeLabel("quiz", {as: "line", n: left}))}`, `Check ${v.t.name.length > 28 ? "My Weakest Topic" : v.t.name}`);
   }
 
   function go(kind, id){
@@ -95,16 +99,16 @@
     if (kind === "ex") {
       const e = state.tasks[id]; if (!e) return;
       if (!aiReady()) { aiSetupSheet(true); render(); return; }
-      const topics = e.prep && Array.isArray(e.prep.topics) ? e.prep.topics.map(t => t.name).filter(Boolean).slice(0, 6) : [];
-      const q = `What do I need to know for ${e.title}${topics.length ? ` (${topics.join(", ")})` : ""}?`;
+      // straight into Quick Check on the exam's weakest topic (no question through Ask: "what do I need for…" is a grades question there)
+      const v = quickFor(e);
       render();
-      if (window.SBSEARCH && SBSEARCH.quizCourse) SBSEARCH.quizCourse(e.courseId || "", q);
+      if (v && window.SBQUICK) SBQUICK.open(e.id, v.t.id);
       return;
     }
     render();
     const yi = kind === "term" && plan().yearlyIntro ? plan().yearlyIntro() : null;
     if (yi && yi.kind === "school") { plan().openSheetPick(`Back to school: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.`, "yearly"); return; }
-    plan().openSheetPick(kind === "term" ? "Pro for the whole term: Studyboard AI Pro, the Exam Day Forecast, unlimited Quiz Me and more." : "Keep Quiz Me unlimited through your exams with Pro.", "quarterly");
+    plan().openSheetPick(kind === "term" ? "Pro for the whole term: Studyboard AI Pro, the Exam Day Forecast, unlimited Quick Check and more." : "Keep Quick Check unlimited through your exams with Pro.", "quarterly");
   }
   function dismiss(kind, id){
     try { if (window.SBPACE) SBPACE.no(kind === "ex" ? "offer:quiz" : kind === "fu" ? "up:quiz" : "up:term"); } catch (e) {}
@@ -122,7 +126,9 @@
     if (act === "offer-go") go(kind, key); else dismiss(kind, key);
     return true;
   });
-  window.__sbOffers = {pick, html, allowed};
+  // the exam whose trial card shows today, if one does (Teach It Back's free check stays away from it that day)
+  const showing = () => { try { const o = S().ex || {}; const e = exams().find(x => shownToday(o[x.id])); return e ? e.id : ""; } catch (er) { return ""; } };
+  window.__sbOffers = {pick, html, allowed, showing};
 
   const css = document.createElement("style");
   css.textContent = `
