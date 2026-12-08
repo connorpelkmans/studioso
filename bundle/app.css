@@ -11054,6 +11054,8 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
    instead of a grey caption */
 #dlg .link-btn.cyc-q{color:var(--accent)!important;font-weight:600;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:3px;min-height:40px}
 #dlg .link-btn.cyc-q:hover{text-decoration-color:currentColor}
+/* three across (wider screens): the icon sits above the name, so the description keeps the card's width */
+@media (min-width:561px){ .nx-opt{grid-template-columns:minmax(0,1fr)} .nx-opt::before{grid-row:auto;margin-bottom:6px} }
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
