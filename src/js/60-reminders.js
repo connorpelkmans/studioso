@@ -60,7 +60,7 @@ const RM_CORE = (() => {
   }
   const list = (a, n) => a.length <= n ? a.join(", ") : a.slice(0, n).join(", ") + ` and ${a.length - n} more`;
   function hm(m){ const h = Math.floor(m / 60), r = m % 60; return h && r ? `${h}h ${r}m` : h ? `${h}h` : `${r}m`; }
-  // in: {now, tasks, occ, cards, cfg, top, snoozes, smart (Smart Reminders, already worked out), fmtTime(hh:mm), fmtDay(iso)}; out: [{id
+  // in: {now, tasks, occ, cards, cfg, top, snoozes, smart (Tight on Time, already worked out), fmtTime(hh:mm), fmtDay(iso)}; out: [{id
   function compute(inp){
     const c = cfgOf(inp.cfg), now = inp.now, today = ymd(new Date(now)), end = now + WINDOW;
     const fT = inp.fmtTime || (t => t), fD = inp.fmtDay || (s => s);
@@ -517,7 +517,8 @@ const RM_CORE = (() => {
   function comingHtml(){
     const now = Date.now(), up = LIST.filter(r => r.at > now).slice(0, 5);
     const n = LIST.filter(r => r.at > now).length;
-    return up.length ? `<ul class="rm-up">${up.map(r => `<li><time>${esc(fmtAt(r.at))}</time><span><b>${esc(r.title)}</b>${r.body ? `<span class="mini">${esc(r.body)}</span>` : ""}</span></li>`).join("")}</ul><p class="mini" style="margin:0">${n} reminder${n === 1 ? "" : "s"} in the next 14 days.</p>`
+    // a Tight on Time nudge says so, so it isn't mistaken for an ordinary due reminder
+    return up.length ? `<ul class="rm-up">${up.map(r => `<li><time>${esc(fmtAt(r.at))}</time><span>${r.kind === "smart" ? `<span class="rm-kind">Tight on Time</span>` : ""}<b>${esc(r.title)}</b>${r.body ? `<span class="mini">${esc(r.kind === "smart" ? r.body.replace(/^Tight on time: n/, "N") : r.body)}</span>` : ""}</span></li>`).join("")}</ul><p class="mini" style="margin:0">${n} reminder${n === 1 ? "" : "s"} in the next 14 days.</p>`
       : `<p class="mini" style="margin:0">No reminders in the next 14 days. Add due dates to your tasks, or turn on more options above.</p>`;
   }
   function setupSheet(){
@@ -538,7 +539,6 @@ const RM_CORE = (() => {
             <p class="mini" style="margin:0">After a task's last reminder, it comes again until you tick the task off (or tap Mark Done on the notification). Never during quiet hours. Each task can turn this on or off for itself.</p>
           </div>
           <div class="rm-row"><span>Snooze button waits</span>${sel("snooze", c.snooze, [[10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"], [120, "2 hours"]], "Snooze length")}</div>
-          ${SBSMART ? SBSMART.row(c) : ""}
           <p class="mini" style="margin:0">You can change the reminder for a single task in its Advanced Settings.</p>
         </fieldset>
         <fieldset><legend>Course Registration</legend>
@@ -554,9 +554,10 @@ const RM_CORE = (() => {
           <div class="rm-row">${cb("morning", c.morning, "Every morning at")}${tIn("morningTime", c.morningTime)}</div>
           <p class="mini" style="margin:0">What's due today and tomorrow, and the first thing on Today's Plan.</p>
         </fieldset>
-        <fieldset><legend>Study Nudges</legend>
-          <div class="rm-row">${cb("nudges", c.nudges, "Nudge me on study days at")}${tIn("nudgeTime", c.nudgeTime)}</div>
+        <fieldset class="rm-nudges"><legend>Study Nudges</legend>
+          <div class="rm-row">${cb("nudges", c.nudges, "At a set time on study days:")}${tIn("nudgeTime", c.nudgeTime)}</div>
           <p class="mini" style="margin:0">For planned study sessions, like the ones from an exam study plan. Study sessions with a set time get a nudge 10 minutes before.</p>
+          ${SBSMART ? SBSMART.row(c) : ""}
         </fieldset>
         <fieldset><legend>Flashcards Due</legend>
           <div class="rm-row">${cb("cards", c.cards, "When cards are due, at")}${tIn("cardsTime", c.cardsTime)}</div>
@@ -705,7 +706,7 @@ const RM_CORE = (() => {
   hook("act", (act, el, id) => {
     switch (act) {
       case "rm-open": setupSheet(); return true;
-      case "smr-trial": if (SBSMART) SBSMART.startTrial().then(ok => { if (ok) setupSheet(); }); return true;
+      case "smr-trial": if (SBSMART) SBSMART.startTrial().then(ok => { if (ok && dlg.open && dlg.querySelector(".rm-sheet")) setupSheet(); }); return true;
       case "rm-reg-clear": rmSave({regDate: "", regNote: ""}, true); setTimeout(() => setupSheet(), 150); toast("Registration reminders cleared"); return true;
       case "rm-perm": askPermission().then(() => { if (dlg.open && dlg.querySelector(".rm-sheet")) setupSheet(); }); return true;
       case "rm-test": {
