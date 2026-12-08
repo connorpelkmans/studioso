@@ -55,24 +55,23 @@ const SEED = () => ({v: 2, updated: 1, decks: [], tasks: [], notes: [],
     const closeAll = () => page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
     ok(await page.evaluate(() => SBPRO.locked()), "a free account with Pro switched on");
 
-    // PDF reading and highlighting are free: any PDF opens in the reader, with Read and Mark Up; comments, cards, Edit, Ask and Study are Pro
+    // PDF reading and highlighting are free: any PDF opens in the Reader (one Read mode, and Edit PDF); comments, cards, Ask and Study show with the Pro tag
     await page.evaluate(async bytes => { await window.__sbProStudy.idbSet("pdf:a-read4", new Blob([new Uint8Array(bytes)], {type: "application/pdf"})); await window.__sbProStudy.idbSet("pdf:a-read5", new Blob([new Uint8Array(bytes)], {type: "application/pdf"})); }, textPdf());
     ok(await page.evaluate(() => SBPRO.canRead(window.__sbProStudy.state().files.f1) && SBPRO.canRead(window.__sbProStudy.state().files.f2)), "free: every PDF can be opened in the reader");
     ok(/>Read/.test(await page.evaluate(() => SBPRO.fileBtns(window.__sbProStudy.state().files.f2))), "free: its button says Read");
     await act("pdr-open", "f1"); await page.waitForSelector('.pdr-page[data-p="1"] .pdr-cv', {timeout: 15000}); await page.waitForTimeout(400);
-    ok(await page.evaluate(() => !!document.querySelector('.pdr-sheet[data-free]') && !document.querySelector('.pdr-sheet [data-act="pde-ask"]') && !document.querySelector('.pdr-sheet [data-act="pdr-cm-mode"]')), "free: the reader opens without Ask, Study or comments");
-    ok(await page.locator('.pdr-sheet .pdr-modes [data-act="pdr-mode"]').count() === 2, "free: Read and Mark Up modes");
+    ok(await page.evaluate(() => !!document.querySelector('.pdr-sheet[data-free]') && ['[data-act="pde-ask"]', '[data-act="pde-st"]', '[data-act="pdr-cm-mode"]'].every(s => { const b = document.querySelector(".pdr-sheet " + s); return b && b.querySelector(".pro-badge"); })), "free: Ask, Study and Comment are there with the Pro tag");
+    ok(await page.locator('.pdr-sheet .pdr-modes [data-act="pdr-mode"]').count() === 1 && await page.locator('.pdr-sheet .pdr-modes [data-act="pde-mode"]').count() === 1, "free: one reading mode, and Edit PDF");
     ok(/1 free this term/.test(await page.locator('.pdr-sheet .pdr-modes [data-act="pde-mode"]').innerText()), "free: Edit is there, with 1 free PDF to edit this term");
     ok(await page.locator('.pdr-page[data-p="1"] [data-h="h1"]').count() > 0, "free: the highlight already made is shown on the page");
-    ok(/come with Pro/.test(await dlgText()), "free: it says what comes with Pro");
+    ok(((await dlgText()).match(/free this term/g) || []).length === 1, "free: the free edit is mentioned once");
     await page.click('[data-act="pdr-side"]'); await page.waitForTimeout(250);
     ok(/Mitochondria/.test(await page.textContent("#pdrSide")) && await page.locator('#pdrSide [data-act="pdr-hl-card"]:visible').count() === 0, "free: the Highlights list shows what was highlighted, without Card");
     // highlighting a new passage: select text on the page, then pick a colour
-    await page.click('[data-act="pdr-mode"][data-id="mark"]'); await page.waitForTimeout(200);
     const n0 = await page.evaluate(() => (window.__sbProStudy.state().files.f1.hl || []).length);
     await page.evaluate(() => { const spans = [...document.querySelectorAll('.pdr-page[data-p="1"] .textLayer span, .pdr-page[data-p="1"] .pdr-tl span')].filter(x => /Chapter/.test(x.textContent)); const r = document.createRange(); r.selectNodeContents(spans[0]); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.dispatchEvent(new MouseEvent("mouseup", {bubbles: true})); spans[0].dispatchEvent(new MouseEvent("mouseup", {bubbles: true})); });
     await page.waitForSelector(".pdr-pop", {timeout: 4000});
-    ok(await page.locator('.pdr-pop [data-act="pdr-sel-note"]').count() === 1 && await page.locator('.pdr-pop [data-act="pdr-sel-card"], .pdr-pop [data-act="pdr-sel-cm"]').count() === 0, "free: the selection popup offers colours and Note, not Comment or Card");
+    ok(await page.locator('.pdr-pop [data-act="pdr-sel-note"]').count() === 1 && await page.locator('.pdr-pop [data-act="pdr-sel-cm"]').count() === 0 && await page.locator('.pdr-pop [data-act="pdr-sel-card"] .pro-badge').count() === 1, "free: the selection popup offers colours and Note, and Card with the Pro tag; not Comment");
     await page.click('.pdr-pop [data-act="pdr-hl-add"]'); await page.waitForTimeout(400);
     ok(await page.evaluate(() => (window.__sbProStudy.state().files.f1.hl || []).length) === n0 + 1 && await page.locator("dialog[open] .plan-sheet").count() === 0, "free: highlighting a new passage works");
     await act("pdr-hl-card", "h1"); await page.waitForTimeout(400);
