@@ -10793,6 +10793,19 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-txt h2{font-size:1.15rem;line-height:1.2}
   .grp-head.grp-sub .grp-chips,.grp-head.grp-sub .g2-meta > span:not(.g2-code):not(.grp-avs),.c2-head.c2-sub .g2-meta{display:none}
 }
+
+/* Notices on the Board: every notice reads the same way, an icon, the message, one filled action, one outlined, and its
+   "not now" choices as quiet text links. The week-in-review card gets an icon like the others instead of a side bar. */
+#view > .wkr-card{border-left:1px solid var(--line);border-radius:18px;box-shadow:0 2px 8px rgba(14,42,86,.07)}
+#view > .wkr-card::before{content:"";flex:none;width:38px;height:38px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,var(--surface)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f5fd6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 12'/%3E%3C/svg%3E") center/20px no-repeat}
+#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) + :is(.wkr-card,.rw-banner,.nudge,.gi-dg){margin-top:8px}
+#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) :is([data-act=wkr-later],[data-act=wkr-skip],[data-act=rw-hide],[data-act=nudge-later],[data-act=dg-hide]){background:none!important;border-color:transparent!important;box-shadow:none!important;color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);padding-inline:8px;min-height:44px}
+#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) :is([data-act=wkr-later],[data-act=wkr-skip],[data-act=rw-hide],[data-act=nudge-later],[data-act=dg-hide]):hover{color:var(--ink);text-decoration-color:currentColor}
+#view > .wkr-card .wkr-acts,#view > .rw-banner .rw-acts{align-items:center;gap:6px 8px}
+@media (max-width:639px){
+  #view > :is(.wkr-card,.rw-banner,.nudge) :is(.wkr-acts,.rw-acts){flex-basis:100%;padding-left:48px}
+  #view > .nudge > .btn{margin-left:0}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
