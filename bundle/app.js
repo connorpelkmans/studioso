@@ -45560,7 +45560,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
       <p style="margin:0">Tasks due later show this date in everyone's planner, so the group finishes early with time to check.</p>
       <label class="f"><span class="lh">Team Deadline</span><input type="date" name="td" value="${esc(teamDue(g) || sug)}" min="${todayISO()}"${real ? ` max="${real}"` : ""}></label>
       ${real ? `<p class="mini" style="margin:0">The real deadline is ${esc(fmtShort(real))}.</p>` : ""}</div>
-      <div class="sheet-foot">${teamDue(g) ? `<button type="button" class="btn" data-act="gx-team-clear">Remove</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, fd => {
+      <div class="sheet-foot">${teamDue(g) ? `<button type="button" class="btn danger" data-act="gx-team-clear">Remove</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, fd => {
       const d = String(fd.get("td") || ""); if (!GTL.isDay(d)) return false;
       gxSetTeam(g, d); return true;
     });
