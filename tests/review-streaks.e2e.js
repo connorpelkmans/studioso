@@ -113,7 +113,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok(!/fail|behind|late|miss|guilt|lazy|overdue/i.test(await page.locator("#dlg .wkr-body").innerText()), "no guilt words in the sheet");
       ok(/Next week/.test(sheet) && /Midterm/.test(sheet), "next week plan from the forecast");
       ok(await page.locator('#dlg [data-act="wkr-prep"][data-id="s3"]').count() === 1, "the exam with no study plan offers Plan My Prep");
-      ok(/One gentle idea/.test(sheet) && /Lab 3 report/.test(await page.locator("#dlg .wkr-idea").innerText()), "one idea, tied to a real task");
+      // Coach (99-coach.js) has a move here (the Midterm has no Prep Plan), so it takes the gentle idea's place
+      ok(!/One gentle idea/.test(sheet) && /Midterm is in 5 days/.test(await page.locator("#dlg #wkrCoach").innerText()) && await page.locator('#dlg #wkrCoach [data-act="coach-apply"][data-id="prep:s3"]').count() === 1, "Coach's move, tied to a real exam, replaces the gentle idea");
       ok(await page.locator('#dlg [data-act="wkr-ai"]').count() === 0, "no AI recap button when AI is not set up");
       await noOverflow(page, "in the review sheet @" + W); await bigEnough(page, "#dlg .wkr-body button, #dlg .wkr-sheet .sheet-foot button", "in the review sheet @" + W);
       const before = (await store(page)).tasks.find(t => t.id === "s1").due;

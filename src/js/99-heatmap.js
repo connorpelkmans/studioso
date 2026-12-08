@@ -346,3 +346,4 @@ const HM = (() => {
 
   return {HM, insightsHtml, courseHtml, mount, data, dayText};
 })();
+window.SBHEAT = SBHEAT;
