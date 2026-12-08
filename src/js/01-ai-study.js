@@ -314,7 +314,7 @@ const PHOTO_SCHEMA = {type: "OBJECT", properties: {
 const phoneLike = () => { try { return window.matchMedia("(pointer:coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ""); } catch (e) { return false; } };
 // Tapping outside the sheet sets it aside with its photos (and a note being read, or read and not saved) until Save or Cancel
 function photoNoteSheet(file){
-  if (!aiReady()) { aiSetupSheet(true, {feature: "Photo to Note"}); return; }
+  if (!aiReady("photo")) { aiSetupSheet(true, {feature: "Photo to Note"}); return; }
   const KK = "photo-note";
   if (file) sheetDrop(KK); else if (sheetResume(KK)) return;
   const S = {srcs: [], files: [], urls: [], result: null, busy: false, ac: null, dropped: false, phone: null};
@@ -386,7 +386,7 @@ function photoNoteSheet(file){
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
       const today = todayISO(), courses = coursesArr().map(c => c.code || c.name).join("; ") || "none";
-      const r = await aiCall({task: "photo", maxTokens: 8000, schema: PHOTO_SCHEMA, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts: S.srcs.map(s => s.part).concat({text: `Today is ${today}. Courses: ${courses}. Turn these class photos into study notes.${aiOnDevice() ? " Keep the notes short: at most 200 words, as bullet points of the key points." : ""}`}),
+      const r = await aiCall({task: "photo", tool: "photo", maxTokens: 8000, schema: PHOTO_SCHEMA, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts: S.srcs.map(s => s.part).concat({text: `Today is ${today}. Courses: ${courses}. Turn these class photos into study notes.${aiOnDevice() ? " Keep the notes short: at most 200 words, as bullet points of the key points." : ""}`}),
         system: "You turn photos of whiteboards, lecture slides and handwritten notes into clean, organized typed study notes. The student's own handwriting and whiteboard writing may be transcribed as written; anything printed (slides, handouts, textbook pages) becomes concise notes in its own wording: keep its terms, definitions and key sentences as written. Cover everything that matters, fix obvious typos, expand cryptic abbreviations only when you're sure, keep formulas and numbers exactly, and organize with short headings and bullets. If something is unreadable, write [unclear]. Describe diagrams briefly in words. List any due dates or exam dates you see, resolving them relative to today. Return JSON only."});
       const d = r.data, cSel = $("#pnCourse").value, guess = coursesArr().find(c => (c.code || c.name).toLowerCase() === String(d.course || "").toLowerCase());
       S.result = {title: String(d.title || "").trim(), notes: String(d.notes || "").trim(), courseId: cSel || (guess ? guess.id : ""), dates: (d.dates || []).filter(x => x && x.title && isDate(x.due)).map(x => ({title: String(x.title), type: TYPES.includes(x.type) ? x.type : "Assignment", due: x.due, time: /^\d\d:\d\d$/.test(x.time || "") ? x.time : "", on: true}))};

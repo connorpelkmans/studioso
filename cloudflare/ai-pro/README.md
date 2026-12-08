@@ -94,6 +94,52 @@ Without the secret the check is off; without the site key the app can't get toke
 
 To see how much of the free weeks could move to Apple's models, read `total.groups.trial.platforms["iphone-ai"]`: its `costPct` is that share of the free weeks' cost, and `students` its student-days. A student on two kinds of device in a day counts in both rows (once in the group).
 
+## Starter AI: a new account's first 2 months
+
+With `STARTER_AI` set to `"1"` (off unless set; any other value, `"true"` included, is off, and nothing in tests or the defaults turns it on), every signed-in account that isn't paid Pro and has a **confirmed email** gets tier `starter` instead of the free weeks' taste: some Studyboard AI for the **AI steps of the Pro tools** only (Mock Exam, Prep Plan, Rubric Check, Rehearse, Capture This Class, Photo to Note, Solve, Teach It Back...: `STARTER_TASKS` in `src/pro.js`). Chat, the companion's Ask, anything automatic and every other job are refused (`403 {on: true, tier: "starter", error: "not_pro"}`). Transcription, YouTube and search by meaning stay Pro. Anonymous accounts, unconfirmed emails and phone-only sign-ins get none. App Store and Google Play free trials count as not paid (their billing webhook sends `ai: false`, and `tierOf` never calls a trialing store subscription paid), so they get Starter AI, never paid Pro's.
+
+The owner's decisions live in one place: `starterConfig` in `src/pro.js` (the app has none of the amounts; it shows whole percentages only, never money).
+
+| Setting | Default | What it is |
+| --- | --- | --- |
+| `STARTER_AI` | off | `"1"` turns it on |
+| `STARTER_DAYS` | 60 | The window, at most 120 |
+| `STARTER_BASE_USD` | 0.06 | The budget without setup, for good (never resets) |
+| `STARTER_BONUS_USD` | 0.04 | Added once the student has any course or task in their synced data (a synced school site, a syllabus, a calendar import); checked here with their own sign-in, kept once earned |
+| `STARTER_TOTAL_USD` | 0.10 | The most it can be |
+| `STARTER_EXAM_USD` | 0.025 | Saved for the exam (Mock Exam, its marking, the Prep Plan), inside the budget |
+| `STARTER_PAPER_USD` | 0.015 | Saved for the paper (Rubric Check), inside the budget |
+| `STARTER_WEEK_USD` | 0.015 | The shared part's weekly allowance |
+| `STARTER_FIRST_WEEK_USD` | 0.025 | The first week's |
+| `STARTER_WEEK_CAP_USD` | 0.045 | Unused weeks roll over, but a week never has more than this |
+| `STARTER_DEVICE_USD` | 0.10 | Per device, a calendar month, across accounts |
+| `STARTER_MONTH_USD` | 20 | All Starter students together, a calendar month (UTC), with the alerts at 50%, 80% and 100% (`ALERT_WEBHOOK_URL`) |
+| `STARTER_POOL_USD` | none | Optionally, all Starter students together per day |
+| `SUPABASE_SERVICE_KEY` | none | A secret (`npx wrangler secret put SUPABASE_SERVICE_KEY`): lets the Worker add the owner's daily Starter figures to `studyboard_starter_daily`, and take a free use (`studyboard_take_run`) for a Starter job that is one. Without it, those figures stay in the owner summary only and no free use is taken |
+
+**How it works.**
+- **The window** starts at the later of the term's start (the app sends its earliest First Class date as `X-Studyboard-Term-Start`; held between the account's creation and 120 days after it) and the first Pro-tool AI use; it is fixed at the first spend and can't be moved after. Using it before the term starts is fine; the 60 days just don't tick until then. Nothing is given more than 180 days after the first account was made.
+- **The saved shares** (exam, paper) are spent first by their own tools, then the shared part; other tools never touch them, and they don't count toward the week. The first exam (or paper) a share is used for is the only one it is for (`X-Studyboard-Item`, checked server-side). A saved share outlives the window until the day after its item's date (`X-Studyboard-Item-Due`), never past 180 days.
+- **The week**: the shared part's allowance, with rollover up to the cap. A job starts while the week has room; one that takes it past is carried into the next week.
+- **One budget a person**: the ledger is keyed on the account's first email (`studyboard_starter_claim` in `supabase-starter.sql` answers a hash of it; an owner key when the database has `studyboard_owner_key(uuid)`). An account deleted and made again, or changed to an email that had it, continues the same budget and window. Before that SQL is applied, each account has its own (logged once); if the key can't be read the request is refused as busy, never given a fresh budget. Delete My Account closes the account's own meter; the person's Starter ledger holds only amounts under a one-way hash and stays spent.
+- **Every limit is the server's.** The app's headers only choose among allowed options (unknown tool: the shared part; bad dates: ignored or clamped); jobs reserve their worst case first and settle once (concurrent jobs can't overspend; at most 2 at once and 10 a minute); a missing device id gets nothing; a new device id only adds a device meter, while the person's ledger, the monthly ceiling and Turnstile (`TURNSTILE_SECRET`) stay the backstops.
+- **Free uses** (a photo's notes, the week's plan, a lecture): a Starter job of one of those kinds has the Worker take the account's server count first (`studyboard_take_run(p_user uuid, p_kind text)`, service role) and give it back only on a failure it saw (`studyboard_give_run`). None left: `402 {error: "runs"}`.
+- `GET /v1/status` for a Starter account answers `tier: "starter"` and, as whole percentages of the student's own amounts: `totalUsed`, `totalLeft`, `sharedUsed`, `sharedLeft`, `weekLeft`, `examUsed`, `examLeft`, `paperUsed`, `paperLeft`, plus `started`, `windowStarts`, `windowEnds`, `weekResets`, `ended` and `bonus`. A refused job answers `402` with `error` `week`, `used_up`, `reserve`, `ended`, `device` or `pool`.
+
+**The owner's figures (`starter` in `/v1/owner/usage`).** Counts and cost only, per UTC day: no prompt, no course or task name, no student or device id. Students are counted once a day with a one-way hash of the day and their id, deleted after two days. Any count under 5 shows as `"<5"`.
+
+| Field | What it is |
+| --- | --- |
+| `on` | `STARTER_AI` is on |
+| `ceiling`, `usedPct` | `STARTER_MONTH_USD`, and how much of this month's is used |
+| `jobs` | Jobs and cost, by `tool:<tool>` (the app's `X-Studyboard-Tool`: exam, paper, present, capture, photo, tutor, solve, teach, quiz, cards, notes, week; anything else `other`, none `none`), `task:<task>`, `bucket:<exam|paper|shared>` and `platform:<kind>` |
+| `events` | Limit moments by tool: `week:<tool>` (this week's share used), `total:<tool>` (all used), `reserve:<tool>` (a saved share ran out, or used up and the shared part paid the rest), `ended:<tool>` (the window was over), `refused:<tool>` (a job Starter AI doesn't run), `runs:<tool>` (no free uses left) |
+| `studentDays` | Students who used it, a day each: `all`, spend bands `band:b0` (nothing), `b2` (under 2 cents), `b4`, `b6`, `b8`, `b10` (8 to 10), `bonus:yes|no`, `why:term|first` (what started their window), `rolled` (used rolled-over room that week) |
+| `avgUsedPct` | The average share of their budget those students had used |
+| `cohorts` | Conversion, by the week windows ended: `<group>:ended` and `<group>:paid` (became paid Pro within the window or 14 days after it), for `all`, `band:<band>`, `bonus:yes|no`, `exam:yes|no` and `paper:yes|no` (used that saved share) |
+
+With `SUPABASE_SERVICE_KEY`, the same rows go to `public.studyboard_starter_daily` (`supabase-starter-analytics.sql`: not applied automatically; run it in the SQL editor), and the website's stats page (`website/stats/`, for `stats_viewers`) shows a Starter AI section from `studyboard_starter_stats(p_days)`: students on it now, the average budget used, the share with the bonus, conversion within 14 days, use and cost by tool, limit moments by tool, spend bands, and conversion by band, bonus and saved share. Groups under 5 are hidden there too.
+
 ## Students under 18
 
 Anthropic allows products used by minors when they add safeguards ([guidelines for organizations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors)). The Worker reads the student's age with their own sign-in (`my_age`, from the birthday asked at sign-up). When they're under 18, or no birthday is on record, `MINOR_SAFETY` in `src/pro.js` goes first in every request's instructions. It keeps content age-appropriate, refuses harmful instructions, and on any mention of self-harm, abuse or danger points the student to a trusted adult and a crisis line. Schoolwork is unchanged. Adults' requests are exactly as the app sends them. The app can't add or remove the rules (they're added here, outside the app's own instructions). Redeploy the Worker after changing them.

@@ -1139,9 +1139,9 @@
     S.qaQs = null;
     try {
       const texts = await textsOf(S.d);
-      if (typeof aiReady !== "function" || !aiReady()) { S.qaQs = qaFallback(S); return; }
+      if (typeof aiReady !== "function" || !aiReady("present")) { S.qaQs = qaFallback(S); return; }
       const body = texts.map((t, i) => `Slide ${i + 1}: ${t}${S.d.notes[i] ? `\nNotes: ${S.d.notes[i]}` : ""}`).join("\n\n").slice(0, 24000).replace(/<\/?slides>/gi, " ");
-      const r = await aiCall({task: "present-qa", fast: true, maxTokens: 900, temperature: 0.6, timeout: 45000, schema: QA_SCHEMA, system: QA_SYS, parts: [{text: `Presentation: ${S.p.name}\n<slides>\n${body}\n</slides>`}]});
+      const r = await aiCall({task: "present-qa", tool: "present", fast: true, maxTokens: 900, temperature: 0.6, timeout: 45000, schema: QA_SCHEMA, system: QA_SYS, parts: [{text: `Presentation: ${S.p.name}\n<slides>\n${body}\n</slides>`}]});
       const q = ((r && r.data && r.data.questions) || []).map(x => String(x || "").replace(/\s+/g, " ").trim().slice(0, 220)).filter(Boolean).slice(0, 3);
       if (STG === S) S.qaQs = q.length === 3 ? q : qaFallback(S);
     } catch (e) { if (STG === S) S.qaQs = qaFallback(S); }
@@ -1629,12 +1629,12 @@
     const R = RV; if (!R) return; const box = R.el.querySelector("#prCoach"); if (!box) return;
     if (locked()) { proWhy("Coach feedback is part of Studyboard Pro: how clear your run was, the slides you rushed, and what to cut where you ran long."); return; }
     if (R.run.coach) { box.hidden = !box.hidden; if (!box.hidden) coachDraw(); return; }
-    if (typeof aiReady !== "function" || !aiReady()) { toast("Set up AI first, then try again.", null, {label: "Set Up AI", fn: () => { stageClose(); clickAct("ai-setup"); }}); return; }
+    if (typeof aiReady !== "function" || !aiReady("present")) { toast("Set up AI first, then try again.", null, {label: "Set Up AI", fn: () => { stageClose(); clickAct("ai-setup"); }}); return; }
     box.hidden = false; box.innerHTML = `<p class="pr-busy"><span class="ai-spin" aria-hidden="true"></span>Your coach is listening back…</p>`;
     const run = R.run, texts = R.d ? await textsOf(R.d) : [];
     const body = R.idx.map(i => { const said = wordsIn(run, segsOf(run, i)).map(x => x.s).join(" "); return `Slide ${i + 1}: planned ${fmt(run.budgets[i])}, took ${fmt(run.times[i])}\nSlide text: ${(texts[i] || "").slice(0, 600)}\nSpeaker notes: ${(R.d ? R.d.notes[i] : "").slice(0, 600) || "(none)"}\nSaid: ${said.slice(0, 1500) || "(nothing picked up)"}`; }).join("\n\n").replace(/<\/?run>/gi, " ");
     try {
-      const r = await aiCall({task: "present-coach", maxTokens: 2500, temperature: 0.3, timeout: 90000, schema: COACH_SCHEMA, system: COACH_SYS, parts: [{text: `Presentation: ${R.p.name}. Total ${fmt(run.total)} against a target of ${fmt(run.target * 1000)}.\n<run>\n${body}\n</run>`}]});
+      const r = await aiCall({task: "present-coach", tool: "present", maxTokens: 2500, temperature: 0.3, timeout: 90000, schema: COACH_SCHEMA, system: COACH_SYS, parts: [{text: `Presentation: ${R.p.name}. Total ${fmt(run.total)} against a target of ${fmt(run.target * 1000)}.\n<run>\n${body}\n</run>`}]});
       const x = (r && r.data) || {}, s = v => String(v || "").replace(/\s+/g, " ").trim().slice(0, 600);
       run.coach = {summary: s(x.summary), clarity: s(x.clarity), rushed: (x.rushed || []).slice(0, 3).map(y => ({slide: Number(y.slide) || 0, why: s(y.why)})), cuts: (x.cuts || []).slice(0, 3).map(y => ({slide: Number(y.slide) || 0, cut: s(y.cut)})), tip: s(x.tip), at: Date.now()};
       save(); if (RV === R) { coachDraw(); const b = R.el.querySelector(".pr-coach-btn b"); if (b) b.textContent = "Coach Feedback"; }

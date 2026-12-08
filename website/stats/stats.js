@@ -100,7 +100,59 @@
     $("st-foot").innerHTML = fmt(tot.accounts) + " accounts in all · " + fmt(tot.invite_rewards) + " free months earned from invites · Update rule: " +
       (pol && Object.keys(pol).length ? "<code>" + esc(JSON.stringify(pol)) + "</code>" : "none (every version syncs)") + ". Days are UTC; today's numbers are so far.";
     $("st-sub").textContent = "Totals only, the last " + days + " days. No one is tracked.";
+    loadStarter(days);
   }
+
+  /* Starter AI (supabase-starter-analytics.sql, studyboard_starter_stats): what new accounts' first 2 months of AI for the Pro tools
+     cost and lead to. Totals only; a count under 5 comes as "<5" and its rate as null, and is shown that way. Dollars are fine here. */
+  function loadStarter(days) {
+    var box = $("st-starter-body"); if (!box) return;
+    sb.rpc("studyboard_starter_stats", {p_days: days}).then(function (res) {
+      if (res.error) {
+        box.innerHTML = /does not exist|PGRST202|42883/.test(res.error.message + " " + res.error.code) ? '<p class="st-dim">Run <code>supabase-starter-analytics.sql</code> to see this.</p>'
+          : /not allowed|42501/.test(res.error.message + " " + res.error.code) ? '<p class="st-dim">Not on the stats list.</p>' : '<p class="st-dim">Couldn\'t load Starter AI: ' + esc(res.error.message) + "</p>";
+        return;
+      }
+      box.innerHTML = starterHtml(res.data || {});
+    }).catch(function (e) { box.innerHTML = '<p class="st-dim">Couldn\'t load Starter AI: ' + esc(e && e.message) + "</p>"; });
+  }
+  // a count as given: a number, or "<5"
+  var cnt = function (v) { return v === "<5" ? '<span class="st-dim" title="Fewer than 5">&lt;5</span>' : v == null ? '<span class="st-dim">–</span>' : fmt(v); };
+  var usd = function (v) { return v == null ? '<span class="st-dim">–</span>' : "$" + Number(v).toFixed(Number(v) < 0.1 ? 3 : 2); };
+  var pctv = function (v) { return v == null ? '<span class="st-dim">–</span>' : Math.round(Number(v)) + "%"; };
+  var TOOL = {exam: "Mock Exam and Prep Plan", paper: "Rubric Check", present: "Rehearse", capture: "Capture This Class", photo: "Photo to Note", tutor: "Tutor", solve: "Solve a Problem", teach: "Teach It Back", quiz: "Quiz Me", cards: "Cards", notes: "Notes", week: "Plan the Week", other: "Other", none: "Not named"};
+  var BANDS = [["b0", "Nothing"], ["b2", "Under 2¢"], ["b4", "2 to 4¢"], ["b6", "4 to 6¢"], ["b8", "6 to 8¢"], ["b10", "8 to 10¢"]];
+  var GROUP = function (g) {
+    var m = /^(\w+):?(.*)$/.exec(String(g || "")) || [], k = m[1], v = m[2];
+    if (k === "all") return "Everyone";
+    if (k === "band") { var b = BANDS.filter(function (x) { return x[0] === v; })[0]; return "Used " + (b ? b[1].toLowerCase() : v); }
+    if (k === "bonus") return v === "yes" ? "Earned the setup bonus" : "No setup bonus";
+    if (k === "exam") return v === "yes" ? "Used the exam's saved share" : "Didn't use the exam's share";
+    if (k === "paper") return v === "yes" ? "Used the paper's saved share" : "Didn't use the paper's share";
+    return g;
+  };
+  function table(head, rows) { return '<div class="st-table-wrap"><table class="st-table"><thead><tr>' + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr></thead><tbody>" +
+    (rows.length ? rows.join("") : '<tr><td colspan="' + head.length + '" class="st-dim">Nothing yet.</td></tr>') + "</tbody></table></div>"; }
+  function starterHtml(d) {
+    var conv = d.conversion || [], all = conv.filter(function (g) { return g.group === "all"; })[0] || {};
+    var tools = (d.tools || []).slice().sort(function (a, b) { return (Number(b.cost) || 0) - (Number(a.cost) || 0); });
+    var out = '<div class="st-tiles">' +
+      tile("Students on Starter AI Now", cnt(d.students_now)) +
+      tile("Average Budget Used", pctv(d.avg_used_pct)) +
+      tile("Earned the Setup Bonus", pctv(d.bonus_pct)) +
+      tile("Went Pro Within 14 Days", pctv(all.rate_pct), all.ended != null ? cnt(all.paid) + " of " + cnt(all.ended) + " whose 2 months ended" : "") + "</div>";
+    out += '<h3 class="st-h3">Use and Cost by Tool</h3>' + table(["Tool", "Jobs", "Cost", "Share of Spend"], tools.map(function (t) {
+      return "<tr><td>" + esc(TOOL[t.tool] || t.tool) + "</td><td>" + cnt(t.jobs) + "</td><td>" + usd(t.cost) + "</td><td>" + pctv(t.share_pct) + "</td></tr>"; }));
+    out += '<h3 class="st-h3">Limit Moments by Tool</h3>' + table(["Tool", "Week Used", "All Used", "Saved Share Used", "2 Months Over", "Refused"], (d.moments || []).map(function (m) {
+      return "<tr><td>" + esc(TOOL[m.tool] || m.tool) + "</td><td>" + cnt(m.week) + "</td><td>" + cnt(m.total) + "</td><td>" + cnt(m.reserve) + "</td><td>" + cnt(m.ended) + "</td><td>" + cnt(m.refused) + "</td></tr>"; }));
+    var bands = d.bands || {}, starts = d.starts || {};
+    out += '<h3 class="st-h3">How Much Each Student Used</h3>' + table(["Spent", "Student-Days"], BANDS.map(function (b) { return "<tr><td>" + b[1] + "</td><td>" + cnt(bands[b[0]] == null ? 0 : bands[b[0]]) + "</td></tr>"; }));
+    out += '<p class="st-note">Their 2 months started at the term (' + cnt(starts.term == null ? 0 : starts.term) + ") or at their first use (" + cnt(starts.first == null ? 0 : starts.first) + "). Used a week's rolled-over room: " + cnt(d.rolled == null ? 0 : d.rolled) + ".</p>";
+    out += '<h3 class="st-h3">Went Pro Within 14 Days</h3>' + table(["Group", "2 Months Ended", "Went Pro", "Rate"], conv.map(function (g) {
+      return "<tr><td>" + esc(GROUP(g.group)) + "</td><td>" + cnt(g.ended) + "</td><td>" + cnt(g.paid) + "</td><td>" + pctv(g.rate_pct) + "</td></tr>"; }));
+    return out;
+  }
+  if (window.__SB_STATS_TEST) window.__SB_STATS_STARTER = starterHtml;
 
   function wireTips(rows) {
     Array.prototype.forEach.call(document.querySelectorAll(".st-chart"), function (fig) {

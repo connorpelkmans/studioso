@@ -666,9 +666,9 @@ function applyPlan(ex0, P, topics, due, time, out, opts){
 /* AI wording (optional) */
 const PREP_SCHEMA = {type: "OBJECT", properties: {sessions: {type: "ARRAY", items: {type: "OBJECT", properties: {id: {type: "STRING"}, text: {type: "STRING", description: "One concrete instruction for this study session, under 160 characters"}}, required: ["id", "text"]}}}, required: ["sessions"]};
 async function aiWords(ex, out, P, status){
-  if (!aiReady() || !out.sessions.length) return 0;
+  if (!aiReady("exam") || !out.sessions.length) return 0;
   const c = courseOf(ex.courseId), list = out.sessions.slice(0, 40);
-  const r = await aiCall({task: "examplan", maxTokens: 6000, schema: PREP_SCHEMA, onStatus: m => { if (status) status(m); },
+  const r = await aiCall({task: "examplan", tool: "exam", item: ex.id, itemDue: ex.due, maxTokens: 6000, schema: PREP_SCHEMA, onStatus: m => { if (status) status(m); },
     parts: [{text: `Course: ${c ? c.name : "not given"}\nExam: ${ex.title}\nFormat: ${[P.style.join(", "), P.styleText].filter(Boolean).join("; ") || "not given"}\nWhat it covers (student's notes): ${ex.notes || "not given"}\nSessions (id | kind | topic | minutes | material):\n${list.map(s => `${s.id} | ${s.kind} | ${s.topic || "all topics"} | ${s.min}m | ${s.mat ? s.mat.title : "none"}`).join("\n")}`}],
     system: "You word one-line instructions for a student's exam study sessions. The app already chose every date, length and material; never change them. For each session id, write one concrete active-learning instruction (draw it from memory, work problems, teach it aloud, compare similar ideas; never just 'reread'), specific to the topic and the named material when there is one, under 160 characters, plain text. Use only the topics given. Return JSON only."});
   const ok = new Map(list.map(s => [s.id, s])); let n = 0;
@@ -686,7 +686,7 @@ function stateFor(ex, P){
   const today = todayISO(), act = availActive();
   let days = P.days;
   if (!days) { days = [0, 1, 2, 3, 4, 5, 6]; if (act) { try { const ext = availExtMap(today, addDays(today, 13)), ok = new Set(); for (let i = 0; i < 14; i++) { const d = addDays(today, i); if (availFreeDay(d, null, ext).total >= 30) ok.add(parse(d).getDay()); } if (ok.size >= 3) days = [...ok].sort(); } catch (e) {} } }
-  return {exId: ex.id, step: "plan", topics: P.topics, intensity: P.intensity, style: P.style.slice(), styleText: P.styleText, days, rest: P.rest, light: P.light, start: P.start, ai: P.ai && aiReady(), lesson: P.lesson ? clone(P.lesson) : ex.prep ? null : lessonFor(ex), due: ex.due, time: ex.time || "", courseId: ex.courseId || "", msg: "", busy: false, out: null, open: {}, replan: false};
+  return {exId: ex.id, step: "plan", topics: P.topics, intensity: P.intensity, style: P.style.slice(), styleText: P.styleText, days, rest: P.rest, light: P.light, start: P.start, ai: P.ai && aiReady("exam"), lesson: P.lesson ? clone(P.lesson) : ex.prep ? null : lessonFor(ex), due: ex.due, time: ex.time || "", courseId: ex.courseId || "", msg: "", busy: false, out: null, open: {}, replan: false};
 }
 const exOf = () => S && state.tasks[S.exId];
 function readForm(){
@@ -762,7 +762,7 @@ function drawPlan(){
     <fieldset><legend>What It Covers</legend>
       ${window.SBLC ? SBLC.prepHtml(ex) : ""}<ul class="ep-topics pp-topics">${S.topics.map(topicLi).join("")}</ul>
       <textarea id="ppAdd" rows="2" placeholder="Type or paste topics: one per line, or separated by commas" aria-label="Add topics" maxlength="3000">${esc(S.addText || "")}</textarea>
-      <div class="ep-find"><button type="button" class="btn small" data-pp="add">Add Topics</button><button type="button" class="btn small" data-pp="suggest">Suggest Topics</button>${aiReady() ? `<button type="button" class="btn small ai-btn" data-pp="aifind">${AI_ICON} Find in My Files</button>` : ""}<span class="mini" id="ppFindMsg" aria-live="polite">${esc(S.msg)}</span></div>
+      <div class="ep-find"><button type="button" class="btn small" data-pp="add">Add Topics</button><button type="button" class="btn small" data-pp="suggest">Suggest Topics</button>${aiReady("exam") ? `<button type="button" class="btn small ai-btn" data-pp="aifind">${AI_ICON} Find in My Files</button>` : ""}<span class="mini" id="ppFindMsg" aria-live="polite">${esc(S.msg)}</span></div>
       <p class="mini" style="margin:6px 0 0">Mark how well you know each one. Shaky topics get more time and come back more often.</p>
     </fieldset>
     <fieldset><legend>Exam Format <span class="hint">optional</span></legend>
@@ -775,7 +775,7 @@ function drawPlan(){
       <label class="f" style="margin-top:8px"><span class="lh">Start <span class="hint">optional; defaults to today, or ${S.lesson && S.lesson.early ? 4 : 3} weeks before a far-off exam</span></span><input type="date" id="ppStart" value="${esc(S.start)}" min="${esc(today)}"></label>
       <label class="mi-check"><input type="checkbox" data-pp="light" ${S.light ? "checked" : ""}> Light review the day before (no new material)</label>
       <label class="mi-check"><input type="checkbox" data-pp="rest" ${S.rest ? "checked" : ""}> Keep the day before the exam free as a rest day</label>
-      ${aiReady() ? `<label class="mi-check"><input type="checkbox" data-pp="ai" ${S.ai ? "checked" : ""}> ${AI_ICON} Word each session’s instruction with AI <span class="mini">(dates and minutes stay exact)</span></label>${aiModelBar()}` : ""}
+      ${aiReady("exam") ? `<label class="mi-check"><input type="checkbox" data-pp="ai" ${S.ai ? "checked" : ""}> ${AI_ICON} Word each session’s instruction with AI <span class="mini">(dates and minutes stay exact)</span></label>${aiModelBar()}${typeof aiStarterLineHtml === "function" ? aiStarterLineHtml("exam") : ""}` : ""}
     </fieldset>
     ${bits.join("")}
     <p class="status-msg" id="ppStatus" style="margin:0" aria-live="polite"></p>`;
@@ -1020,7 +1020,7 @@ async function aiFind(ex, b){
     const parts = [], files = Object.values(state.files).filter(f => (f.courseId || "") === (S.courseId || "") && readableFile(f)).sort((a, c) => (c.updated || c.created || 0) - (a.updated || a.created || 0)).slice(0, 3);
     for (const f of files) { const bytes = await fileBytes(f); parts.push((await aiSourceFromFile(new File([bytes], fileNameOf(f), {type: fileTypeOf(f)}))).part); }
     const c = courseOf(me.courseId);
-    const r = await aiCall({task: "topics", maxTokens: 4000, schema: TOPICS_SCHEMA, parts: parts.concat({text: `Course: ${c ? c.name : ""}\nExam: ${ex.title} on ${me.due}\nWhat the exam covers (student's notes): ${ex.notes || "not given"}\nList the topics this exam will most likely test, in teaching order, 4 to 15 topics.`}),
+    const r = await aiCall({task: "topics", tool: "exam", item: ex.id, itemDue: ex.due || me.due, maxTokens: 4000, schema: TOPICS_SCHEMA, parts: parts.concat({text: `Course: ${c ? c.name : ""}\nExam: ${ex.title} on ${me.due}\nWhat the exam covers (student's notes): ${ex.notes || "not given"}\nList the topics this exam will most likely test, in teaching order, 4 to 15 topics.`}),
       system: "You list the topics a course exam will cover, using the course files and the exam notes. Only list topics that actually appear in those files or notes; never add general topics the material does not mention. If neither the files nor the notes say what is covered, return fewer topics rather than guess. Topic names are short (2 to 6 words), plain text, no repeats. Return JSON only."});
     if (me.dropped) { me.busy = false; return; }
     const prev = S; S = me; let n = 0; try { n = addTopics((r.data.topics || []).map(t => String(t.name || "").trim())); } finally { S = prev; }
@@ -1032,7 +1032,7 @@ async function create(ex, b){
   if (!out || out.err || !out.sessions.length) return;
   const P = curP(), topics = me.topics.filter(t => t.name.trim());
   b.disabled = true;
-  if (me.ai && aiReady()) { me.busy = true; if (status) status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Wording each session…`; try { await aiWords(ex, out, P, m => { if (status) status.textContent = m; }); } catch (err) { if (status) status.textContent = `${(err && err.message) || "The AI couldn't help"}. Using the standard instructions.`; } me.busy = false; }
+  if (me.ai && aiReady("exam")) { me.busy = true; if (status) status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Wording each session…`; try { await aiWords(ex, out, P, m => { if (status) status.textContent = m; }); } catch (err) { if (status) status.textContent = `${(err && err.message) || "The AI couldn't help"}. Using the standard instructions.`; } me.busy = false; }
   if (me.dropped) return;
   const cur = state.tasks[ex.id]; if (!cur) return;
   const replan = sessionsOf(ex.id).length > 0, due = me.due, time = me.time, courseId = me.courseId;

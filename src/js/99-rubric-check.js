@@ -107,7 +107,7 @@ const KEY = id => "rubric:" + id;
 const shown = () => !!R.el && dlg.open && dlg.contains(R.el);
 const lines = text => window.SBGXP && SBGXP.rubricLines ? SBGXP.rubricLines(text) : String(text || "").split("\n").map(s => s.replace(/^\s*([-*•]|\d{1,2}[.)])\s+/, "").trim()).filter(s => s.length >= 6 && s.length <= 200);
 const crits = () => RBC.criteria(R.rubric, lines);
-const own = () => { try { return aiReady(); } catch (e) { return false; } };
+const own = () => { try { return aiReady("paper"); } catch (e) { return false; } };
 const who = () => { try { const c = aiCfg(); return (AI_WHO[c.provider] || {}).company ? `${AI_WHO[c.provider].company} (${AI_WHO[c.provider].product})` : "your AI provider"; } catch (e) { return "your AI provider"; } };
 const docExt = n => (String(n || "").split(".").pop() || "").toLowerCase();
 const isDoc = f => f && f.kind !== "link" && /^(pdf|docx|txt|md|markdown)$/.test(docExt((f.revs && f.revs.length && f.revs[f.revs.length - 1].name) || (f.cloud && f.cloud.name) || f.name));
@@ -249,7 +249,7 @@ async function run(id){
   const ac = typeof AbortController === "function" ? new AbortController() : null;
   R.ac = ac; R.busy = true; R.err = ""; draw();
   try {
-    const res = await aiCall({task: "rubric", system: RBC.SYSTEM, schema: RBC.SCHEMA, maxTokens: 8000, temperature: 0.2, timeout: 150000, signal: ac ? ac.signal : undefined,
+    const res = await aiCall({task: "rubric", tool: "paper", item: t.id, itemDue: t.due || "", system: RBC.SYSTEM, schema: RBC.SCHEMA, maxTokens: 8000, temperature: 0.2, timeout: 150000, signal: ac ? ac.signal : undefined,
       parts: [{text: RBC.prompt({title: t.title, course: c ? courseLabel(c) : "", crits: cr, rubric: R.rubric, draft})}]});
     if (ac && ac.signal.aborted) return;
     const out = RBC.parse(res && res.data, cr, draft.text);

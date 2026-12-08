@@ -49,7 +49,7 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       if (!mobile) await page.evaluate(() => { window.__SB_AI_READY_TEST = window.__SB_DEVICE_AI_TEST = true; __SB_AITASTE.dev.e4b = "eligible"; });
       await page.evaluate(() => StudyboardPlan.trialEnded()); await page.waitForSelector("#qod.te-pop.in"); await page.waitForTimeout(400);
       const t = await popText(page);
-      ok(/Your Free Weeks of Pro Have Ended/.test(t) && /using Studyboard AI Pro/.test(t) && /about 10× as much every week/.test(t), `${W}px${dark ? " dark" : ""}: says it ended, that they used Studyboard AI Pro, and 10×`);
+      ok(/Your Free Weeks of Pro Have Ended/.test(t) && /using Studyboard AI Pro/.test(t) && /about 40× as much every week/.test(t), `${W}px${dark ? " dark" : ""}: says it ended, that they used Studyboard AI Pro, and 40×`);
       ok((mobile ? await page.locator("#qod .te-bar").count() === 2 && /~65%/.test(t) && !/~60%/.test(t) : await page.locator("#qod .te-bar").count() === 3 && /~60%/.test(t) && /~75%/.test(t)) && /~99%/.test(t) && await page.locator("#qod .te-bar.pro .te-used").count() === 1, (mobile ? "phone: the free AI and AI Pro compared" : "the three AIs compared") + ", Studyboard AI Pro marked You used this");
       ok(/Everything you made stays, and your planner stays free/.test(t), "that nothing is lost");
       ok(await page.locator("#qod .te-perks li").count() === 6 && /Best flashcards and quizzes/.test(t) && /Lecture transcripts/.test(t) && /Animated themes/.test(t) && /Autopilot/.test(t), "six short Pro features");
@@ -137,7 +137,7 @@ const UID = "00000000-0000-4000-8000-000000000001", SHOTS = process.env.SHOTS;
       ok(await page.evaluate(() => __SB_AITASTE.out("today")), `${W}px: the first time today's free AI runs out, the popup shows`);
       await page.waitForSelector("#qod.to-pop.in"); await page.waitForTimeout(300);
       const t = await page.evaluate(() => document.querySelector("#qod").innerText.replace(/\s+/g, " "));
-      ok(/That's Today's Free AI/.test(t) && /More comes tomorrow/.test(t) && /About 10× as much Studyboard AI Pro every week/.test(t) && /starting right away/.test(t) && !/payment/.test(t), "it says more comes tomorrow, and Pro's 10× with nothing to pay until the free weeks end: " + t);
+      ok(/That's Today's Free AI/.test(t) && /More comes tomorrow/.test(t) && /About 40× as much Studyboard AI Pro every week/.test(t) && /starting right away/.test(t) && !/payment/.test(t), "it says more comes tomorrow, and Pro's 40× with nothing to pay until the free weeks end: " + t);
       ok(mobile ? !/Studyboard AI Free/.test(t) : /Studyboard AI Free 16GB/.test(t) && /~75%/.test(t), mobile ? "on a phone: no download" : "on a laptop that can run it: the 16GB download");
       ok(/Wait for Tomorrow/.test(t), "and a gentle way out");
       { const L = await oneLine(page, "#qod .to-t > b"); ok(L.length >= 1 && L.every(x => x.ok), `${W}px: the option titles are each on one line: ` + JSON.stringify(L)); }

@@ -80,7 +80,7 @@ const LS = "studyboard:lecchain";
 const mem = () => { try { const o = JSON.parse(localStorage.getItem(LS) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
 const memSet = p => { try { localStorage.setItem(LS, JSON.stringify(Object.assign(mem(), p))); } catch (e) {} };
 const dateOf = ms => iso(new Date(Number(ms) || Date.now()));
-const aiOn = () => { try { return !!aiReady(); } catch (e) { return false; } };
+const aiOn = () => { try { return !!aiReady("capture"); } catch (e) { return false; } };
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked && SBPRO.locked()); } catch (e) { return false; } };
 const proWhy = why => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); };
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
@@ -247,7 +247,7 @@ async function makeNotes(fid){
   try {
     let ctx = ""; try { ctx = window.SBLEC && SBLEC.ctx ? await SBLEC.ctx(f) : ""; } catch (e) { ctx = ""; }
     const c = courseOf(f.courseId);
-    const r = await aiCall({task: "summary", maxTokens: 6000, temperature: 0.3, timeout: 150000, schema: NOTE_SCHEMA, system: NOTE_SYS,
+    const r = await aiCall({task: "summary", tool: "capture", maxTokens: 6000, temperature: 0.3, timeout: 150000, schema: NOTE_SCHEMA, system: NOTE_SYS,
       parts: [{text: `Course: ${c ? c.name : "not given"}. Lecture: ${f.name}, ${lecDate(f)}.\nTranscript:\n${raw.slice(0, 180000)}${ctx ? `\n\nSlides and notes for this lecture:\n${ctx.slice(0, 40000)}` : ""}`}]});
     d = r && r.data;
   } catch (e) { err = e; }
@@ -298,7 +298,7 @@ async function makeCards(noteId){
   const words = src.split(/\s+/).length, want = Math.max(4, Math.min(30, Math.round(words / 14)));
   let cards = [], err = null, left = 0;
   try {
-    const r = await aiCall({task: "cards", maxTokens: 6000, temperature: 0.2, schema: CARD_SCHEMA, system: CARD_SYS,
+    const r = await aiCall({task: "cards", tool: "capture", maxTokens: 6000, temperature: 0.2, schema: CARD_SCHEMA, system: CARD_SYS,
       parts: [{text: `Course: ${c ? c.name : "not given"}\nMake at most ${want} flashcards from the study notes between the tags.\n\n<notes>\n${src.replace(/<\/?notes>/gi, " ")}\n</notes>`}]});
     const raw = r && r.data && Array.isArray(r.data.cards) ? r.data.cards : [], v = SBNC.vetAi(raw, src, {max: want + 4, tidy: aiTidyText}), g = aiGateCards(v.cards, {max: want + 4});
     cards = g.cards.map(x => ({front: String(x.front).trim().slice(0, 300), back: String(x.back).trim().slice(0, 700)})); left = (v.dropped.ungrounded || 0) + (v.dropped.copied || 0);

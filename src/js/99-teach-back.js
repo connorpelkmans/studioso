@@ -81,7 +81,7 @@ async function check(){
   const me = TB, ex = state.tasks[me.exId], t = ex && findTopic(ex, me.topicId); if (!t) return;
   const words = me.text.trim().split(/\s+/).filter(Boolean).length;
   if (words < 12) { me.msg = "Say a bit more: a few sentences, as if teaching a friend who missed the class."; draw(); return; }
-  if (!aiReady()) { DRAFT.set(key(), me.text); const back = [me.exId, me.topicId]; aiSetupSheet(true, {back: () => open(back[0], back[1])}); return; }
+  if (!aiReady("teach")) { DRAFT.set(key(), me.text); const back = [me.exId, me.topicId]; aiSetupSheet(true, {back: () => open(back[0], back[1])}); return; }
   if (locked() && left() <= 0) { DRAFT.set(key(), me.text); PLAN.runsGone("teach"); return; }
   micStop();
   const kk = me.exId + "|" + me.topicId, ac = typeof AbortController === "function" ? new AbortController() : null;
@@ -100,7 +100,7 @@ async function check(){
     if (me.dropped) return;
     if (!me.general && !items.length) { me.msg = unread.length ? `Couldn't read the text in ${unread.join(", ")}. Link a deck or note to this topic, or check against general knowledge instead.` : "Nothing linked to this topic could be read."; done(); return; }
     const c = courseOf(ex.courseId);
-    const r = await aiCall({task: "tutor", maxTokens: 5000, temperature: 0.2, timeout: 90000, schema: SCHEMA, system: me.general ? SYS_GEN : SYS, signal: ac ? ac.signal : undefined, onStatus: m => { const s = me.el && me.el.querySelector("#tbStatus"); if (s) s.textContent = m; },
+    const r = await aiCall({task: "tutor", tool: "teach", maxTokens: 5000, temperature: 0.2, timeout: 90000, schema: SCHEMA, system: me.general ? SYS_GEN : SYS, signal: ac ? ac.signal : undefined, onStatus: m => { const s = me.el && me.el.querySelector("#tbStatus"); if (s) s.textContent = m; },
       parts: [{text: `Course: ${c ? c.name : "not given"}\nExam: ${ex.title}\nTopic: ${t.name}\n\n${items.length ? `<sources>\n${items.map(i => `[${i.ref}] ${i.text}`).join("\n\n").replace(/<\/?(sources|explanation)>/gi, " ")}\n</sources>\n\n` : ""}<explanation>\n${me.text.trim().slice(0, 6000).replace(/<\/?(sources|explanation)>/gi, " ")}\n</explanation>`}]});
     if (me.dropped) return;
     me.res = Object.assign(parse(r && r.data, items), {general: me.general, at: Date.now(), text: me.text, unread});
@@ -188,7 +188,7 @@ function draw(){
         : `<div class="tb-none"><p style="margin:0"><b>Nothing is linked to this topic yet.</b> Teach It Back checks your explanation against your own decks, notes and files, so link them first.</p>
           <div class="tb-row"><button type="button" class="btn small" data-tb="link">Link Material</button></div>
           <label class="mi-check"><input type="checkbox" data-tb="general"${TB.general ? " checked" : ""}> Check against general knowledge instead <span class="mini">(not your course's material)</span></label></div>`}
-      ${aiReady() ? "" : `<p class="mini tb-ai">Checking uses AI. <button type="button" class="link-btn" data-tb="setup">Set Up AI</button> first; what you write here is kept.</p>`}
+      ${aiReady("teach") ? "" : `<p class="mini tb-ai">Checking uses AI. <button type="button" class="link-btn" data-tb="setup">Set Up AI</button> first; what you write here is kept.</p>`}
       <label class="f"><span class="lh">Explain It in Your Own Words <span class="hint">as if teaching a friend who missed the class, without notes</span></span>
         <textarea id="tbText" rows="8" maxlength="6000" placeholder="Start with what ${esc(t.name)} is, then how it works and why it matters…"${TB.busy ? " disabled" : ""}${TB.sr ? " readonly" : ""}>${esc(TB.text)}</textarea></label>
       ${SRC() ? `<div class="tb-row"><button type="button" class="btn small tb-mic${TB.sr ? " on" : ""}" data-tb="mic" aria-pressed="${!!TB.sr}"${TB.busy ? " disabled" : ""}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> ${TB.sr ? "Stop Listening" : "Speak Instead"}</button>${TB.sr ? `<span class="mini" role="status">Listening… talk it through, then Stop.</span>` : ""}</div>` : ""}

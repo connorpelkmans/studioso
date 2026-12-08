@@ -393,7 +393,7 @@ export class Starter {
     const weekLeft = Math.max(0, Math.min(wk.room, sharedLeft)), on = w.open;
     return { usedPct: usedOf(used, lim.totalMicro), soft: false, resets: null, started: !!r.start, windowStarts: new Date(w.start).toISOString(), windowEnds: new Date(w.end).toISOString(),
       ended: !w.open, bonus: lim.bonus || r.bonus, totalUsed: usedOf(used, lim.totalMicro), totalLeft: on ? pct(totalLeft, lim.totalMicro) : 0,
-      sharedUsed: usedOf(r.shared, lim.sharedMicro), sharedLeft: on ? pct(sharedLeft, lim.sharedMicro) : 0, weekLeft: on ? pct(weekLeft, wk.avail) : 0,
+      sharedUsed: usedOf(r.shared, lim.sharedMicro), sharedLeft: on ? pct(sharedLeft, lim.sharedMicro) : 0, weekLeft: on ? pct(weekLeft, Math.min(wk.avail, sharedLeft + (Number(r.weeks[w.i]) || 0))) : 0,
       weekResets: new Date(Math.max(w.start, r.now <= w.start ? w.start : w.start + (w.i + 1) * WEEK_MS) + (r.now <= w.start ? WEEK_MS : 0)).toISOString(),
       examUsed: usedOf(r.exam, lim.examMicro), examLeft: w.resOpen ? pct(lim.examMicro - r.exam, lim.examMicro) : 0,
       paperUsed: usedOf(r.paper, lim.paperMicro), paperLeft: w.resOpen ? pct(lim.paperMicro - r.paper, lim.paperMicro) : 0 };

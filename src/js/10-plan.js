@@ -487,7 +487,7 @@ window.__sbPlanObj = () => PLAN;
     // the on-device AI this computer can run: the 16GB one when it fits, else the 8GB one (none on phones)
     let w = null; try { if (typeof aiReadyWhich === "function") { aiReadyWhich.again = aiReadyWhich.end = true; try { w = aiReadyWhich(); } finally { aiReadyWhich.again = aiReadyWhich.end = false; } } } catch (e) {}
     const gb = w ? (w.kind === "e4b" ? "16GB" : "8GB") : "";
-    const x = typeof AI_PRO_X_TRIAL === "number" ? AI_PRO_X_TRIAL : 10;
+    const x = typeof AI_PRO_X === "number" ? AI_PRO_X : 40;
     const why = yi ? (yi.kind === "code" ? `Just for you: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.` : `Back to school: Pro Yearly is ${yi.price} for your first year, until ${yi.until}.`) : "Your two free weeks of Pro have ended. Keep Pro with any plan below.";
     track("shown", "trial-end");
     const mo = route() === "store" ? "" : prx().monthly || "";
@@ -1091,7 +1091,9 @@ window.__sbPlanObj = () => PLAN;
       ["Themes", `${freeThemes} Plain Colors`, `All ${SKINS.length} Themes`],
       ["Online Backups", f.cloudBackupDays ? `${f.cloudBackupDays} Days` : "On Your Device", `${p.cloudBackupDays} Days Online`],
       ["Study Group Members", `Up to ${f.groupMembers} Members`, p.groupMembers === Infinity ? "Unlimited Members" : `Up to ${p.groupMembers} Members`]
-    ].concat(window.SBPRO ? SBPRO.compareRows() : []).map(r => plusOn() && r[0] === "Studyboard AI Pro" ? [r[0], r[1], r[2] + " (Not in Plus)"] : r).sort((a, b) => (b[0] === "Studyboard AI Pro") - (a[0] === "Studyboard AI Pro"));
+    ].concat(window.SBPRO ? SBPRO.compareRows() : []).map(r => plusOn() && r[0] === "Studyboard AI Pro" ? [r[0], r[1], r[2] + " (Not in Plus)"] : r)
+      // a student on Starter AI (a new account's first 2 months): how much more Pro gives
+      .map(r => r[0] === "Studyboard AI Pro" && typeof aiProStarter === "function" && aiProStarter() ? [r[0], r[1], r[2] + ". About " + (typeof AI_PRO_X === "number" ? AI_PRO_X : 40) + " times as much AI as your first 2 months"] : r).sort((a, b) => (b[0] === "Studyboard AI Pro") - (a[0] === "Studyboard AI Pro"));
   }
   function meter(label, used, max){
     const pct = max === Infinity || !max ? Math.min(100, used > 0 ? 2 : 0) : Math.min(100, used / max * 100);
@@ -1407,6 +1409,8 @@ window.__sbPlanObj = () => PLAN;
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
+    // the yearly price as a month ("$3.75"), in the price's own currency and style; "" when unknown
+    yearlyPerMonth: () => { try { const y = prx().yearly, n = price(y); return n ? priceLike(y, n / 12) : ""; } catch (e) { return ""; } },
     yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, useRun, runsGone, refundRun, runsBack, runsRule, runUsedOn, RUN_RULES, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),

@@ -55,6 +55,10 @@
     "TRIAL_LATE_USD": "0.008",
     "TRIAL_TOTAL_USD": "0.09",
     "TRIAL_MONTH_USD": "20",
-    "TRIAL_POOL_USD": ""
+    "TRIAL_POOL_USD": "",
+    // Starter AI (README, "Starter AI"): a new account's first 2 months of AI for the Pro tools; off unless STARTER_AI is "1".
+    // The amounts are starterConfig's defaults in src/pro.js; set STARTER_* here only to change them. Needs the secret
+    // SUPABASE_SERVICE_KEY for the stats page's figures and the free uses' server count.
+    "STARTER_AI": ""
   }
 }

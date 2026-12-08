@@ -74,7 +74,7 @@ const plan = () => (typeof PLAN !== "undefined" && PLAN ? PLAN : null);
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
 const freeLeft = kind => { try { return plan() && plan().runsLeft ? plan().runsLeft(kind) : 0; } catch (e) { return 0; } };
 const num = k => { try { return Number(localStorage.getItem(k)) || 0; } catch (e) { return 0; } };
-const aiHere = () => { try { const t = typeof aiProGet === "function" ? aiProGet() : null; return !!(t && t.on && t.tier === "trial") || aiReady(); } catch (e) { return false; } };
+const aiHere = () => { try { const t = typeof aiProGet === "function" ? aiProGet() : null; return !!(t && t.on && t.tier === "trial") || aiReady("solve"); } catch (e) { return false; } };
 // not now: a guest preview, Exam Mode, Essentials
 function quiet(){
   try { if (typeof inPreview === "function" && inPreview()) return true; } catch (e) {}

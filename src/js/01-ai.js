@@ -246,11 +246,19 @@ function aiProSet(j){
     dayPct: typeof j.dayPct === "number" ? j.dayPct : prev.dayDay === today ? prev.dayPct : undefined, dayDay: typeof j.dayPct === "number" ? today : prev.dayDay === today ? today : "",
     youtubeLeft: typeof j.youtubeLeft === "number" ? j.youtubeLeft : prev.youtubeLeft, youtubeMonthly: typeof j.youtubeMonthly === "number" ? j.youtubeMonthly : prev.youtubeMonthly,
     // Out of today's allowance: the student's own key covers the rest of the day
-    outDay: j.error === "today" ? today : prev.outDay === today ? today : ""};
+    outDay: j.error === "today" ? today : prev.outDay === today ? today : "",
+    // Starter AI (01-ai-starter.js): the server's percentages, only while the tier is starter
+    st: on && (j.tier || prev.tier) === "starter" ? Object.assign({}, prev.st || {}, (j.tier || prev.tier) === "starter" && typeof j.totalUsed === "number" ? aiStarterPick(j) : {}) : undefined};
+  // Starter AI: a limit moment the server named (this week's share, all of it, the 2 months over) shows until the next status
+  if (next.st && j.starter) { if (j.starter === "week") next.st.weekLeft = 0; if (j.starter === "used_up") next.st.sharedLeft = 0; if (j.starter === "ended") next.st.ended = true; }
   // the free weeks' whole allowance (the account's, or this device's): used up until they end
   if (j.error === "used_up" || j.error === "device") next.usedPct = 100;
   try { localStorage.setItem(AI_PRO_LS, JSON.stringify(next)); } catch(e) {}
+  if (next.st && prev.st) { try { aiStarterChanged(prev.st, next.st); } catch(e) {} }
 }
+// The Starter AI fields of a status answer: whole percentages and dates only
+const AI_STARTER_KEYS = ["started", "windowStarts", "windowEnds", "ended", "bonus", "totalUsed", "totalLeft", "sharedUsed", "sharedLeft", "weekLeft", "weekResets", "examUsed", "examLeft", "paperUsed", "paperLeft"];
+function aiStarterPick(j){ const o = {}; AI_STARTER_KEYS.forEach(k => { if (j[k] !== undefined) o[k] = j[k]; }); return o; }
 // This install's device id (the same one Your Devices uses), sent to Studyboard AI as X-Studyboard-Device: on the free weeks the
 // allowance is kept per device as well as per account, so a second account on the same device shares it. The server keeps only a hash.
 function aiDeviceId(){
@@ -299,9 +307,8 @@ function aiTasteAhead(){
     const t = aiProGet(); return !(t && !t.on && !t.tasted);
   } catch (x) { return false; }
 }
-// How many times as much Studyboard AI Pro a week Pro gives as the free weeks did: Pro's week ($0.40 usual, up to $0.52) against the
-// free weeks' average ($0.088 over 2 weeks, about $0.044 a week): 9 to 12 times, so about 10
-const AI_PRO_X_TRIAL = 10;
+// How much more AI Pro gives: Pro's monthly AI allowance compared with the starter budget's monthly average, rounded
+const AI_PRO_X = 40;
 // The free AI on this computer is ready now (downloaded; nothing more to fetch)
 const aiDevReady = () => { try { return typeof DEVAI !== "undefined" && DEVAI.status === "available" && devAllowed(); } catch (e) { return false; } };
 /* Proof of a real person for the free weeks' AI: Cloudflare Turnstile, invisible, on a small page of the Studyboard website
@@ -337,7 +344,8 @@ function aiProAvail(){
   if (t && t.on && t.tier === "trial" && !aiTasteAhead()) { aiProSet({on: false}); t = aiProGet(); if (!aiProChecking) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} }); }
   // Checked again in the background every half hour, so a new or ended plan shows up; when it doesn't answer, tried again after 10 minutes
   if ((!t || Date.now() - (t.at || 0) > 30 * 60000) && !aiProChecking && Date.now() - aiProTried > 10 * 60000) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} });
-  return !!(t && t.on);
+  // (Starter AI is only for the Pro tools' AI steps: aiCfg(tool))
+  return !!(t && t.on && t.tier !== "starter");
 }
 // A Pro student: everything Studyboard AI Pro runs (the built-in AI, or their own Claude key in its mode) is shown only as "Studyboard AI Pro" (a paid plan only counts with the paywall on: with it off, PLAN.isPro() is true for everyone)
 function aiProUser(){ try { return aiProAvail() || (typeof PLAN !== "undefined" && !!PLAN && PLAN.paywall() && PLAN.isPro() && !(PLAN.plusNow && PLAN.plusNow())); } catch(e) { return false; } }
@@ -535,7 +543,7 @@ function aiAdoptLegacyKeys(){
 }
 // Keys are masked text boxes, not password fields, so browsers don't offer to save or update a password for them
 const KEY_MASK = (() => { try { return CSS.supports("-webkit-text-security", "disc"); } catch (e) { return false; } })();
-function aiCfg(){
+function aiCfg(tool){
   aiAdoptLegacyKeys();
   const raw = (state.settings && state.settings.ai) || {};
   // A paid key of their own (Claude, ChatGPT) only for allowed accounts: otherwise it stays saved but is never used
@@ -555,11 +563,14 @@ function aiCfg(){
     if (aiDevReady()) return {provider: "device", model: DEVAI.kind, keys, key: "device", backup: true};
     return {provider: "studyboard", model: "studyboard", keys, key: "studyboard"};
   }
+  // Starter AI (a new account's first 2 months): only a Pro tool's AI step, while its share has room; then the student's own key or
+  // the AI on this device, as below (the server keeps the real limits: this only picks where the job goes)
+  if (tool && !raw.ownKey && aiStarterRoom(tool)) return {provider: "studyboard", model: "studyboard", keys, key: "studyboard", starter: tool};
   // No key and no Studyboard AI Pro: the AI built into this device (Chrome, or Apple's in the iPhone app), when it has one (01-ai-device.js)
   if (!keys[provider] && devUsable()) return {provider: "device", model: DEVAI.kind, keys, key: "device"};
   return {provider, model, keys, key: keys[provider]};
 }
-const aiReady = () => !inPreview() && !!aiCfg().key;
+const aiReady = tool => !inPreview() && !!aiCfg(tool).key;
 const aiErr = (code, message) => Object.assign(new Error(message), {code});
 // The technical part of an AI error (the provider's own words), folded away under the friendly message
 const aiDetailHtml = e => e && e.detail ? `<details class="cl-diag ai-detail"><summary>Details</summary><p class="mini" style="margin:0">${esc(e.detail)}</p></details>` : "";
@@ -828,9 +839,10 @@ function aiWaiting(d){ AI_WAITING = Math.max(0, AI_WAITING + d); try { document.
 // intent) is written at a low temperature unless the caller sets one: a small model at 0.4 rewords and drifts more than a big one
 // does, and these answers are checked against the material's own wording. Talk and explanations keep 0.4.
 const DEV_EXACT_TASK = /^(cards|cards-light|quiz|cases|topics|summary|classify|ocr|transcribe|transcript|photo|capture|syllabus|title|linknotes|outline|check|grade|rubric|ask-pdf|quickadd|task|triage|mathread|estimate)$/;
-async function aiCall({system, parts, schema, maxTokens = 24000, temperature, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false}){
+async function aiCall({system, parts, schema, maxTokens = 24000, temperature, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false, tool = "", item = "", itemDue = ""}){
   const arguments0 = arguments[0];
-  let cfg = aiCfg();
+  // tool: the Pro tool this AI step belongs to ("exam", "paper", ...), for Starter AI; item and itemDue: the exam or paper it's for
+  let cfg = aiCfg(auto ? "" : tool);
   try { if (window.SBAREA) system = SBAREA.aiSystem(system); } catch (e) {}
   const devTemp = temperature == null ? (DEV_EXACT_TASK.test(task) ? 0.2 : 0.4) : temperature; if (temperature == null) temperature = 0.4;
   system = aiCopyRule(system, task);
@@ -854,8 +866,12 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature, on
   try {
     if (cfg.provider === "studyboard") {
       const backup = aiProBackup(cfg.keys || {}) || (aiDevReady() ? "device" : "");
-      try { return await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, hasBackup: !!backup}); }
-      catch (e) { if (e && e.out && backup && !(signal && signal.aborted) && aiProUsedUp()) { if (!auto) aiWaiting(-1); clearTimeout(slow); try { return await aiCall(arguments0); } finally { if (!auto) aiWaiting(1); } } throw e; }
+      const st = cfg.starter ? {tool: cfg.starter, item, itemDue} : null, before = st ? Object.assign({}, aiStarter() || {}) : null;
+      try { const r = await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, hasBackup: !!backup, starter: st}); if (st) { try { aiStarterDone(st, task, before); } catch (x) {} } return r; }
+      catch (e) {
+        // Starter AI turned it away: the student's own key or this device's AI takes over when there is one
+        if (e && e.starter && !(signal && signal.aborted) && aiCfg(tool).provider !== "studyboard" && aiCfg(tool).key) { if (!auto) aiWaiting(-1); clearTimeout(slow); try { return await aiCall(arguments0); } finally { if (!auto) aiWaiting(1); } }
+        if (e && e.out && backup && !(signal && signal.aborted) && aiProUsedUp()) { if (!auto) aiWaiting(-1); clearTimeout(slow); try { return await aiCall(arguments0); } finally { if (!auto) aiWaiting(1); } } throw e; }
     }
     // The AI on this device: nothing is sent anywhere (01-ai-device.js)
     if (cfg.provider === "device") return await devCall({system, parts, schema, maxTokens, temperature: devTemp, signal, search, urlContext, onStatus, onPartial, auto});
@@ -1016,7 +1032,7 @@ async function proCall(o){
     }
   }
 }
-async function proCallOnce({system, parts, schema, ms, task, signal, auto, search, urlContext, own, hasBackup}){
+async function proCallOnce({system, parts, schema, ms, task, signal, auto, search, urlContext, own, hasBackup, starter}){
   const content = claudeBlocks(parts), job = {task, system, content, schema: schema ? toJsonSchema(schema) : null, search: !!search, urlContext: !!urlContext, auto: !!auto};
   let res, j;
   if (own) {
@@ -1031,7 +1047,7 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
     const tok = await aiSessionToken();
     if (!tok) throw aiErr("nokey", "Sign in again to use Studyboard AI Pro.");
     const send = async human => {
-      try { res = await fetchT(`${AI_PRO}/v1/ai`, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, aiProHeaders(tok), human ? {"X-Studyboard-Human": human} : {}), body: JSON.stringify(job)}, Math.min(ms, 180000), signal); }
+      try { res = await fetchT(`${AI_PRO}/v1/ai`, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, aiProHeaders(tok), starter ? aiStarterHeaders(starter) : {}, human ? {"X-Studyboard-Human": human} : {}), body: JSON.stringify(job)}, Math.min(ms, 180000), signal); }
       catch(e) {
         if (signal && signal.aborted) throw aiErr("cancelled", "Canceled.");
         if (e && e.name === "AbortError") throw aiErr("slow", "The AI took too long to answer. Try again.");
@@ -1055,12 +1071,23 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
     if (j.soft && !own && !(aiProGet() || {}).softTold) { try { const t = aiProGet(); t.softTold = true; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} if (!auto) setTimeout(() => toast("You've used most of your Studyboard AI Pro for now. Everyday jobs now think a little less so the rest lasts."), 600); }
     return {data: j.data, model: own ? aiModelName("anthropic", "studyboard") : "Studyboard AI Pro", provider: own ? "anthropic" : "studyboard", truncated: !!j.truncated};
   }
+  // Starter AI turned this job away (this week's share, all of it, a saved share, the 2 months over, this device, the pool): the
+  // student's own key or this device's AI takes over when there is one (aiCall), otherwise the limit moment (01-ai-starter.js)
+  if (starter && !own && (res.status === 402 || res.status === 413 || j.starter || (res.status === 403 && j.error === "not_pro" && j.on))) {
+    const sw = j.starter || (["week", "used_up", "reserve", "ended", "device", "pool", "runs"].includes(j.error) ? j.error : j.error === "today" ? "week" : res.status === 413 ? "too_long" : "used_up");
+    const W = aiStarterWords()[sw] || aiStarterWords().used_up;
+    if (sw !== "too_long" && sw !== "runs") { const s = aiStarter(); if (s) { if (sw === "week") s.weekLeft = 0; else if (sw === "reserve") s[(starter.tool === "paper" ? "paper" : "exam") + "Left"] = 0; else if (sw === "ended") s.ended = true; else if (sw === "used_up") s.sharedLeft = 0; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} } }
+    const quiet = !!aiProBackup(aiHeldKeys()) || aiDevReady() || (typeof devUsable === "function" && devUsable());
+    if (!auto && sw !== "too_long" && sw !== "runs") aiStarterOut(sw, quiet);
+    try { scheduleRender(); } catch(e) {}
+    throw Object.assign(aiErr(sw === "too_long" ? "pro-too_long" : "limit", W.err), {starter: sw});
+  }
   const why = res.status === 413 ? "too_long" : aiProWords()[j.error] && j.error !== "files" && j.error !== "search" ? j.error : "";
   const out = why === "used_up" || why === "today" || why === "device" || why === "pool";
   // Out of allowance with the student's own key to fall back on: no message, the job just moves to their key
   // the free weeks: the first time it runs out, the friendly popup (trialOutPop); every time after, only a note at the bottom
   if (why) { if (!auto && !(out && hasBackup)) { if (!own && out && aiProTrial()) { if (!(why !== "pool" && trialOutPop(why))) trialOutNote(why); } else aiProPrompt(why, !!own); } try { scheduleRender(); } catch(e) {} throw Object.assign(aiErr(out ? "limit" : "pro-" + why, (own && aiOwnWords()[why] || aiProWords()[why]).err), {out: out && !own}); }
-  if (j.error === "not_pro" || j.error === "off" || j.error === "unconfirmed") { aiProSet({on: false}); try { scheduleRender(); } catch(e) {} throw aiErr("nokey", j.error === "unconfirmed" ? "Confirm your email to use Studyboard AI Pro." : "Studyboard AI Pro comes with Pro. Add your own free Gemini key in Settings to use AI without it."); }
+  if (j.error === "not_pro" || j.error === "off" || j.error === "unconfirmed") { if (!(j.on && j.tier === "starter")) aiProSet({on: false}); try { scheduleRender(); } catch(e) {} throw aiErr("nokey", j.error === "unconfirmed" ? "Confirm your email to use Studyboard AI Pro." : "Studyboard AI Pro comes with Pro. Add your own free Gemini key in Settings to use AI without it."); }
   if (res.status === 401) throw aiErr("nokey", "Sign in again to use Studyboard AI Pro.");
   if (res.status === 429) throw Object.assign(aiErr("limit", "Studyboard AI Pro is handling a few requests already. Try again in a minute."), {rate: true});
   if (j.error === "refused") throw aiErr("blocked", "The AI wouldn't help with this one. Try asking another way.");
@@ -1118,7 +1145,7 @@ const aiProAudio = () => { try { return aiCfg().provider === "studyboard" && !!(
 // Why Studyboard AI Pro stopped, with the way on
 let aiProAsking = null;
 /* The first time the free weeks' Studyboard AI Pro runs out (today's share, or all of it): one friendly popup, once per account
-   on this device, with the two ways to keep going: Pro (about 10 times as much each week, from now), or the free AI that runs on this computer (16GB or 8GB, whichever it can run; not on phones), which then takes
+   on this device, with the two ways to keep going: Pro (about 40 times as much, from now), or the free AI that runs on this computer (16GB or 8GB, whichever it can run; not on phones), which then takes
    over whenever Studyboard AI Pro is used up (aiCfg). Later times: the short note (aiProPrompt). Not for "pool" (the shared
    ceiling: not the student's doing). Returns true when it showed. */
 const AI_TRIAL_OUT = "studyboard:trialOutSeen";
@@ -1127,7 +1154,7 @@ function trialOutPop(why){
   try { const s = JSON.parse(localStorage.getItem(AI_TRIAL_OUT) || "{}"); if (s[sbUser.id]) return false; s[sbUser.id] = Date.now(); localStorage.setItem(AI_TRIAL_OUT, JSON.stringify(s)); } catch (e) { return false; }
   let w = null; try { aiReadyWhich.again = aiReadyWhich.end = true; w = aiReadyWhich(); } catch (e) {} finally { aiReadyWhich.again = aiReadyWhich.end = false; }
   const today = why === "today", gb = w ? (w.kind === "e4b" ? "16GB" : "8GB") : "", lv = w && AI_LEVELS.find(l => l.id === (w.kind === "e4b" ? "16" : "8"));
-  const x = typeof AI_PRO_X_TRIAL === "number" ? AI_PRO_X_TRIAL : 10;
+  const x = AI_PRO_X;
   qodPop(`<div class="qod-eyebrow">Studyboard AI Pro</div><h2 id="qodT">${today ? "That's Today's Free AI" : "You've Used Your Free Weeks' AI"}</h2>
     <p class="te-lead">${today ? "You've used today's share of Studyboard AI Pro. More comes tomorrow." : "You've used all the Studyboard AI Pro your free weeks include."} If you'd like to keep going${today ? " today" : ""}:</p>
     <div class="to-opts">
@@ -1147,7 +1174,7 @@ function trialOutPop(why){
 }
 function trialOutNote(why){
   const W = AI_TRIAL_WORDS[why] || AI_TRIAL_WORDS.today;
-  try { toast(W.err, null, {label: "See Pro", fn: () => { try { PLAN.openSheetPick("Pro gives you about " + (typeof AI_PRO_X_TRIAL === "number" ? AI_PRO_X_TRIAL : 10) + " times as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }}); } catch (e) {}
+  try { toast(W.err, null, {label: "See Pro", fn: () => { try { PLAN.openSheetPick("Pro gives you about " + (AI_PRO_X) + " times as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }}); } catch (e) {}
 }
 if (window.__SB_TEST) window.__SB_TRIALNOTE = why => { trialOutNote(why); };
 function aiProPrompt(why, own){
@@ -2792,6 +2819,7 @@ function aiSetupSheet(fromFeature, opts){
   const alt = opts.alt && !aiReady() ? `<p class="ai-alt mini" style="margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:12rem"><b>Without AI:</b> ${esc(opts.alt.text)}</span><button type="button" class="btn small" data-act="${esc(opts.alt.act)}"${opts.alt.id ? ` data-id="${esc(opts.alt.id)}"` : ""}>${esc(opts.alt.label)}</button></p>` : "";
   openSheet(`<form class="sheet">${head(opts.feature ? "Set Up AI to Use " + opts.feature : "AI Features")}
     <div class="sheet-body">${alt}
+      ${aiStarterCard()}
       ${aiProAvail() ? `<div class="ai-disclaimer" style="display:grid;gap:10px">${aiUseCard()}<p style="margin:0"><b>Studyboard AI Pro is included with your Pro plan.</b> Nothing to set up: it works in every AI feature${c.provider === "studyboard" ? "" : " when it's on"}.</p>
         <p class="mini" style="margin:0">Studyboard AI Pro runs on Anthropic's Claude, through Studyboard's server on Cloudflare. Recordings are transcribed on Cloudflare.</p>
         <label class="anim-tog" style="justify-self:start"><input type="checkbox" id="aiUsePro" ${aiProDeclined() ? "" : "checked"}> Use Studyboard AI Pro</label>
@@ -3027,6 +3055,7 @@ function aiSetupSheet(fromFeature, opts){
   const hoSend = $("#aiHoSend"); if (hoSend) hoSend.addEventListener("click", () => keyHandoffSend(aiHeldKeys()));
   // the usage card shows what was last read; read it again now and redraw it in place
   if (aiProAvail() && AI_PRO && sbUser) aiProRefresh().then(j => { const el = j && dlg.open ? dlg.querySelector("#sbaiUse") : null; if (el) el.outerHTML = aiUseCard(); });
+  else if (aiProStarter() && AI_PRO) aiProRefresh().then(j => { const el = j && dlg.open ? dlg.querySelector("#stCard") : null; if (el) el.outerHTML = aiStarterCard(); });
   const usePro = $("#aiUsePro");
   if (usePro) usePro.addEventListener("change", () => {
     const raw = Object.assign({}, (state.settings && state.settings.ai) || {});

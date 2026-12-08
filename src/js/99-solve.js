@@ -92,7 +92,7 @@ function open(o){
   o = o || {};
   if (typeof inPreview === "function" && inPreview()) { toast("Solve a Problem works in the Studyboard app, not in this preview."); return; }
   if (locked() && left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("solve", WHY); return; }
-  if (!aiReady()) { aiSetupSheet(true, {feature: "Solve a Problem"}); return; }
+  if (!aiReady("solve")) { aiSetupSheet(true, {feature: "Solve a Problem"}); return; }
   const KK = "solve";
   if (!o.file && !o.text && sheetResume(KK)) return;
   sheetDrop(KK);
@@ -153,7 +153,7 @@ function open(o){
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
       const c = courseOf(S.course), ask = `${c ? `Course: ${c.name || c.code}. ` : ""}${S.srcs.length ? (typed ? `The question is in the photo. The student says: "${typed}"` : "The question is in the photo.") : `The question: ${typed}`}\n\nTeach this one question step by step.`;
-      const r = await aiCall({task: "tutor", maxTokens: 12000, temperature: 0.2, schema: SCHEMA, system: SYSTEM, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts: S.srcs.map(s => s.part).concat({text: ask})});
+      const r = await aiCall({task: "tutor", tool: "solve", maxTokens: 12000, temperature: 0.2, schema: SCHEMA, system: SYSTEM, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts: S.srcs.map(s => s.part).concat({text: ask})});
       const R = SOLVE.clean(r.data, fill);
       S.busy = false; if (S.dropped) return;
       if (!SOLVE.ok(R)) throw aiErr("empty", R.note || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
@@ -209,7 +209,7 @@ function open(o){
     const R = S.result, st = R && R.steps[i]; if (!st || (S.more[i] && (S.more[i].busy || S.more[i].text))) return;
     S.more[i] = {busy: true}; draw();
     try {
-      const r = await aiCall({task: "explain", maxTokens: 3000, temperature: 0.3, schema: {type: "OBJECT", properties: {text: {type: "STRING"}}, required: ["text"]},
+      const r = await aiCall({task: "explain", tool: "solve", maxTokens: 3000, temperature: 0.3, schema: {type: "OBJECT", properties: {text: {type: "STRING"}}, required: ["text"]},
         system: "A student did not follow one step of a worked solution. Explain that one step again in a different, simpler way: at most 4 short sentences, everyday words, with a small example or comparison if it helps. Say what would go wrong without the step. Do not repeat the original wording, and do not redo the other steps. Simple maths directly; harder maths in LaTeX between single dollar signs. Plain text. Return JSON only.",
         parts: [{text: `The question: ${R.question}\n\nThe step the student didn't follow (step ${i + 1}): ${st.title}\n${st.work}\nWhy: ${st.why}\n\nThe steps before it: ${R.steps.slice(0, i).map((x, k) => `${k + 1}. ${x.title}: ${x.work}`).join(" | ") || "none"}`}]});
       const t = String((r.data && r.data.text) || "").trim(); if (!t) throw new Error("empty");
