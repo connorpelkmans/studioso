@@ -686,3 +686,5 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 #view .cpt-log > .cpt-empty > p{align-self:flex-start;margin:0!important;max-width:88%;padding:10px 14px;border-radius:16px 16px 16px 4px;background:var(--soft);color:var(--ink);font-size:.92rem;line-height:1.45;text-align:start}
 #view .cpt-log > .cpt-empty .cpt-chips{display:flex!important;flex-direction:column;align-items:flex-end;gap:6px!important;margin:0;justify-content:flex-start}
 #view .cpt-log > .cpt-empty .cpt-chips .chip{text-align:end;max-width:88%;border-radius:16px 16px 4px 16px;border-color:color-mix(in srgb,var(--accent) 40%,var(--line));color:var(--accent)}
+/* A day off: the banner at the top already has Undo Day Off, so the footer doesn't repeat it */
+.plan:has(.ap-offday) .plan-foot .ap-off-btn[aria-pressed="true"]{display:none}
