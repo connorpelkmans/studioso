@@ -1626,7 +1626,7 @@
       ${pts.length ? `<div class="pr-check"><b>Your Notes</b><ul>${pts.map(x => `<li>${IC.check}<span>${esc(x.slice(0, 90))}</span></li>`).join("")}</ul></div>` : ""}<div class="pr-trans"><b>What You Said</b><p>········ ······ ·········· ····· ········</p></div>`;
     const left = presLeft() > 0;
     return `<div class="pro-peek pr-rv-peek"><div class="pro-peek-in" inert aria-hidden="true">${inner}</div><div class="pro-peek-cta"><p>Record a run to see your pace, your filler words, what you said on each slide and which notes you skipped.</p>${left
-      ? `<button type="button" class="btn small primary" data-act="pr-again-rec">Record My Next Run</button>` : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(EXTRAS_WHY)}">See It With Pro</button>`}</div></div>`;
+      ? `<button type="button" class="btn small" data-act="pr-again-rec">Record My Next Run</button>` : `<button type="button" class="btn small" data-act="pro-peek" data-reason="${esc(EXTRAS_WHY)}">See It With Pro</button>`}</div></div>`;
   }
   // the words of a recorded run (before Q&A), for Rubric Check
   const saidOf = run => (run.tr || []).filter(x => !run.qa || x.t < run.total).map(x => x.s).join(" ").replace(/\s+/g, " ").trim();
@@ -1869,6 +1869,13 @@
     applyChanges(kids, `Booked ${kids.length === 1 ? "a rehearsal" : kids.length + " rehearsals"} for ${B.t.title}: ${andList(B.days.map(dayShort))}`);
     if (STG && !STG.started) paintReady(); else if (RV) reviewDraw();
   }
+  // the offer follows the tasks: booked (or undone) from anywhere, the Ready card or the results show it or not
+  hook("render", () => {
+    try {
+      if (STG && !STG.started && !STG.follow) { const has = !!STG.el.querySelector("#prReady .pr-book"); if (has !== (!STG.sec && !!bookInfo(STG.p))) paintReady(); }
+      else if (RV && RV.el && RV.p) { const has = !!RV.el.querySelector(".pr-book"); if (has !== (!(RV.run && RV.run.early) && !!bookInfo(RV.p))) reviewDraw(); }
+    } catch (e) {}
+  });
   // a counted run ticks off the rehearsal it was for (the one opened, else the earliest due by today)
   function tickSession(p, from){
     const t = p.taskId && state.tasks[p.taskId]; if (!t) return;
