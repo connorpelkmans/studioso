@@ -10244,6 +10244,11 @@ form.sheet details.rm-more > summary.rm-sum::after{margin-left:auto}
   /* the plan's chips in an even two-column grid: same width each, label left, count right */
   .plan .plan-foot .pf-link.pf-link.pt-tab{flex:0 0 calc(50% - 4px);box-sizing:border-box;justify-content:space-between;min-height:42px;min-width:0}
 }
+/* a checkbox with a description: the name, then the description on its own line in quiet text,
+   the box lined up with the name (Grade Settings ran "Pass/Fail CourseShows Pass or Fail..." together) */
+.mi-check:has(> span > .sub){align-items:flex-start}
+.mi-check:has(> span > .sub) > input{flex:none;margin-top:2px}
+.mi-check > span > .sub{display:block;margin-top:2px;font-size:.82rem;font-weight:400;color:var(--muted);line-height:1.4}
 /* ===== module: 103-phone-design.css ===== */
 /* Done bar and the compact time prompt */
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
