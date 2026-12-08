@@ -957,7 +957,7 @@
     const g = gr.g, L = p => letterOf(p, g.scale);
     const np = gr.ts.length && !gr.done ? gr.need(g.pass) : null;
     return gr.unw && gr.current != null ? `Unweighted average of ${gr.unw} ${gr.unw === 1 ? "mark" : "marks"}: ${fmtP(gr.current)}${L(gr.current) ? " " + L(gr.current) : ""}. Add weights to make it exact.`
-      : !gr.ts.length ? "No graded tasks yet" : gr.current == null ? `No marks yet. Pass mark ${fmtP(g.pass)}.`
+      : !gr.ts.length ? "No graded tasks yet" : gr.current == null ? "No marks yet." /* the pass mark already shows beside it */
       : gr.final ? `Final ${fmtP(gr.minFinal)}${L(gr.minFinal) ? " " + L(gr.minFinal) : ""}`
       : gr.done ? `${fmtP(gr.minFinal)}${L(gr.minFinal) ? " " + L(gr.minFinal) : ""} on everything marked so far. Not final until a couple of weeks after classes end.`
       : np > 100 ? "Pass mark out of reach. Talk to your instructor."
