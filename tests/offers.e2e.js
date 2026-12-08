@@ -27,7 +27,7 @@ const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStud
         return {quiz: f("quiz"), rubric: f("rubric"), print: f("print"), smart: f("smart"), fix: f("fix", {id: "c1"}), short: f("wbpic", {as: "short"}), photo: f("photo", {as: "line", n: 2}), lecture: f("lecture", {as: "line"}),
           usedRubric: f("rubric", {as: "used", n: 0}), usedPrint: f("print", {as: "used", n: 0}), usedFix: f("fix", {as: "used", n: 0}), usedWb: f("wbpic", {as: "used", n: 1}), none: f("quiz", {as: "line", n: 0})}; });
       const want = {quiz: "1 free · next one Mon, Oct 12", rubric: "1 free this month, shared by all papers", print: "1 free this term", smart: "1 free", fix: "1 free this month", short: "2 free",
-        photo: "2 free photo notes left. More on Sun, Nov 1.", lecture: "1 free recorded lecture left. More on Mon, Oct 12.", usedRubric: "That was your free Rubric Check. The next one comes Sun, Nov 1.",
+        photo: "2 free photo notes left. More on Sun, Nov 1.", lecture: "1 free captured class left. More on Mon, Oct 12.", usedRubric: "That was your free Rubric Check. The next one comes Sun, Nov 1.",
         usedPrint: "That was your free print for this term. The next one comes next term.", usedFix: "That was your free Fix This Grade for this course. The next one comes Sun, Nov 1.",
         usedWb: "1 free whiteboard picture left this term.", none: "No free Quiz Me sessions left. More on Mon, Oct 12."};
       for (const k of Object.keys(want)) ok(L[k] === want[k], `the free count reads one way (${k}): ${L[k]}`);

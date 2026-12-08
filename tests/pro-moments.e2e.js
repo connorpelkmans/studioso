@@ -1,7 +1,9 @@
 // Browser test for Pro moments (99-pro-moments.js): node tests/pro-moments.e2e.js
 // Pro features offered where they help: Mock Exam on an upcoming exam's study session and Stuck? (Solve a Problem) on homework due
-// soon, in Today's Plan; Record on a class's tile in today's timeline, or a Record This Class card where that isn't showing. Each stops once used, after 7 days seen (3 classes for the card), or
-// after Not Now twice; never on the free plan with no free use left, never beside another Board card or for a day after a Pro sheet.
+// soon, in Today's Plan. Capture This Class's doorway: a class card first in Today's Plan (phone and desktop, free too) from 10 minutes
+// before a class until it ends, with Record This Class, Add Photos and Add Slides or Notes; Not Now hides it for that class only, and the
+// class's tile in today's timeline has Record then. Mock Exam and Stuck? stop once used, after 7 days seen, or after Not Now twice; never
+// on the free plan with no free use left, never beside another Board card or for a day after a Pro sheet.
 const assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const F = require("./exam-study-fixture");
@@ -35,8 +37,12 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       b = await btns(page);
       ok(b.filter(x => x.k === "solve").length === 1 && /Problem Set 4|Worksheet 5/.test(b.find(x => x.k === "solve").row) && b.find(x => x.k === "solve").t === "Stuck?", "Stuck? on one homework row due soon, not on every one, and not on the essay");
       const tile = await page.evaluate(() => { const b = document.querySelector(".dtl-c.ev .dtl-act"); return b ? {t: b.textContent, card: b.closest(".dtl-c").innerText.replace(/\s+/g, " "), now: b.closest(".dtl-c").classList.contains("now")} : null; });
-      ok(tile && tile.t === "Record" && /PHYS 101/.test(tile.card) && tile.now, "on a phone, the class on now has Record on its own tile in today's timeline: " + JSON.stringify(tile));
-      ok(await page.locator(".pmo-card").count() === 0 && await F.noHScroll(page), "so there's no card as well, and it fits a phone");
+      const pc = await page.evaluate(() => { const c = document.querySelector(".pmo-card"); return c ? {t: c.innerText.replace(/\s+/g, " "), prim: [...c.querySelectorAll(".btn.primary")].map(b => b.textContent.trim())} : null; });
+      ok(pc && /PHYS 101 Lecture \d+ is on now/.test(pc.t) && /Add Photos/.test(pc.t) && /Add Slides or Notes/.test(pc.t) && /Midterm/.test(pc.t) && pc.prim.length === 1 && /Record This Class/.test(pc.prim[0]), "on a phone, the class on now gets a card in Today's Plan: one primary Record This Class, Add Photos, Add Slides or Notes, and the exam it counts toward: " + JSON.stringify(pc));
+      ok(!tile && await F.noHScroll(page), "while the card shows, the class's tile has no second Record, and it fits a phone");
+      await page.click('.pmo-card [data-act="pm-no"]'); await page.waitForTimeout(300);
+      const tile2 = await page.evaluate(() => { const b = document.querySelector(".dtl-c.ev .dtl-act"); return b ? {t: b.textContent, card: b.closest(".dtl-c").innerText.replace(/\s+/g, " "), now: b.closest(".dtl-c").classList.contains("now")} : null; });
+      ok(await page.locator(".pmo-card").count() === 0 && tile2 && tile2.t === "Record" && /PHYS 101/.test(tile2.card) && tile2.now, "Not Now hides the card for this class; the class's tile keeps Record: " + JSON.stringify(tile2));
       let m = await moments(page);
       ok(m.mock.days.length === 1 && m.solve.days.length === 1 && m.mock.days[0] === m.solve.days[0], "what was seen is remembered, once a day: " + JSON.stringify(m));
       // each opens the feature itself
@@ -67,20 +73,30 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       await ctx.close();
     }
     {
-      // where the timeline isn't showing (the Task Board view): the card. Not Now hides it for this class; a second, for good
+      // desktop: the card in Today's Plan too, and on the Task Board view. Not Now hides it for this class only
       const {ctx, page} = await F.mk(browser, 1280, 860, {ai: true, seed: seed()});
-      ok(await page.locator(".dtl-act.rec").count() === 1 && await page.locator(".pmo-card").count() === 0, "a wide screen shows today's timeline too, with Record on the class's tile, and no card");
+      await page.waitForSelector(".pmo-card");
+      ok(await page.locator(".pmo-card .btn.primary").count() === 1 && await page.locator(".dtl-act.rec").count() === 0, "a wide screen gets the card in Today's Plan, with one Record This Class (none on the tile as well)");
       await page.click('[data-act="bview"][data-id="board"]'); await page.waitForSelector(".pmo-card");
       const card = await page.evaluate(() => document.querySelector(".pmo-card").innerText.replace(/\s+/g, " "));
-      ok(/PHYS 101 is on now/.test(card) && /Record This Class/.test(card) && /Not Now/.test(card) && !/\$|Get Pro|Pro\b/.test(card), "the class on now gets a Record This Class card, with no price or Get Pro: " + card);
+      ok(/PHYS 101 Lecture \d+ is on now/.test(card) && /Record This Class/.test(card) && /Not Now/.test(card) && !/\$|Get Pro|Pro\b/.test(card), "the class on now gets a Record This Class card, with no price or Get Pro: " + card);
       ok(await page.locator(".gs-card, .sem-card-b").count() === 1, "it's the only card on the Board");
-      ok((((await F.store(page)).settings.moments || {}).lecture || {}).classes.length === 1, "the class it showed for is remembered");
+      ok(!((((await F.store(page)).settings.moments || {}).lecture || {}).classes || []).length, "showing it counts nothing against it: there is no cap on classes");
       await page.click('.pmo-card [data-act="pm-no"]'); await page.waitForTimeout(300);
       ok(await page.locator(".pmo-card").count() === 0, "Not Now hides the card for this class");
       await page.evaluate(() => { const st = window.__sbProStudy.state(); st.settings.moments.lecture.lastNo = "other"; window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       ok(await page.locator(".pmo-card").count() === 1, "it can show at the next class");
       await page.click('.pmo-card [data-act="pm-no"]'); await page.evaluate(() => { const st = window.__sbProStudy.state(); st.settings.moments.lecture.lastNo = "other"; window.__sbProStudy.render(); }); await page.waitForTimeout(300);
-      ok(await page.locator(".pmo-card").count() === 0, "after Not Now twice it doesn't come back");
+      ok(await page.locator(".pmo-card").count() === 1, "saying Not Now again doesn't end it: every class gets its card");
+      // once the class is captured, the card makes way: a class captured today with its summary gets the ready card
+      await page.evaluate(() => { const H = window.__sbProStudy; H.applyChanges([{kind: "file", id: "lfr", after: {id: "lfr", name: "PHYS 101 Lecture 18, Oct 4", courseId: "c1", folderId: "lectures", kind: "file", revs: [], taskIds: [], created: Date.now(), updated: Date.now(), tr: {text: "Waves carry energy."}, lec: {sum: "## Waves\n- Waves carry energy\n- Speed is frequency times wavelength"}}}], ""); }); await page.waitForTimeout(400);
+      const rc = await page.evaluate(() => { const c = document.querySelector(".pmo-card"); return c ? {ready: c.classList.contains("pmo-ready"), t: c.innerText.replace(/\s+/g, " "), prim: [...c.querySelectorAll(".btn.primary")].map(b => b.textContent.trim())} : null; });
+      ok(rc && rc.ready && /PHYS 101 Lecture 18, Oct 4 is (almost )?ready/.test(rc.t) && rc.prim.join() === "Review Notes", "once the class is captured, the ready card takes its place, with Review Notes: " + JSON.stringify(rc));
+      await page.click('.pmo-ready [data-act="pm-ready"]'); await page.waitForSelector("#dlg .lec-sumv");
+      ok(/Waves carry energy/.test(await page.textContent("#dlg .lec-sumv")), "Review Notes opens the class with its summary inline");
+      await page.evaluate(() => document.querySelector("#dlg").close()); await page.waitForTimeout(300);
+      ok(await page.locator(".pmo-ready").count() === 0, "once opened, the ready card is done");
+      ok(!page.errs.length, "no errors: " + page.errs.join(" | "));
       await ctx.close();
     }
     {
@@ -97,15 +113,18 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       const {ctx, page} = await F.mk(browser, 390, 844, {ai: true, free: true, seed: seed()});
       await page.waitForSelector(".plan-row");
       let b = await btns(page);
-      ok(b.some(x => x.k === "mock") && await page.locator(".dtl-act.rec").count() === 1, "free plan with free use left: the moments show");
-      ok(await page.evaluate(() => /1 free/.test(document.querySelector('.pm-btn[data-kind="mock"]').getAttribute("aria-label"))) && /1 free/.test(await page.evaluate(() => document.querySelector(".dtl-act.rec").getAttribute("aria-label"))), "and say how much is free, quietly");
+      ok(b.some(x => x.k === "mock") && await page.locator('.pmo-card [data-act="pm-go"]').count() === 1, "free plan with free use left: the moments show, and the class card");
+      ok(await page.evaluate(() => /1 free/.test(document.querySelector('.pm-btn[data-kind="mock"]').getAttribute("aria-label"))) && /1 free/.test(await page.evaluate(() => document.querySelector('.pmo-card [data-act="pm-go"]').getAttribute("aria-label"))), "and say how much is free, quietly");
       await page.evaluate(() => { const st = window.__sbProStudy.state(); st.tasks.es1.status = "done"; st.tasks.s3.status = "done"; window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       ok(await page.evaluate(() => /2 free/.test(document.querySelector('.pm-btn[data-kind="solve"]').getAttribute("aria-label"))), "Stuck? too, with its 2 free");
       await page.evaluate(async () => { const st = window.__sbProStudy.state(); st.tasks.s3.status = "todo"; await StudyboardPlan.takeRun("mock", "x", {quiet: true}); for (let i = 0; i < 3; i++) await StudyboardPlan.takeRun("solve", "y" + i, {quiet: true}); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       b = await btns(page);
       ok(!b.some(x => x.k === "mock") && !b.some(x => x.k === "solve"), "with no free use left, they don't show: that would only be an ad");
       await page.evaluate(async () => { await StudyboardPlan.takeRun("lecture", "z", {quiet: true}); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
-      ok(await page.locator(".dtl-act").count() === 0, "nor Record, with no free lecture left");
+      ok(await page.locator(".dtl-act").count() === 0, "nor Record on the tile, with no free captured class left");
+      await page.evaluate(() => { localStorage.removeItem("studyboard:proShownAt"); if (document.querySelector("#dlg").open) document.querySelector("#dlg").close(); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
+      const fc = await page.evaluate(() => { const c = document.querySelector(".pmo-card"); return c ? c.innerText.replace(/\s+/g, " ") : ""; });
+      ok(/Record This Class/.test(fc) && /Add Photos/.test(fc), "the class card still shows where the feature lives, free too: " + fc);
       await ctx.close();
     }
     {

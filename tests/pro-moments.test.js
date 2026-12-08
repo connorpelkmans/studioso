@@ -27,11 +27,10 @@ ok(X.mockDue(ex("2026-10-06"), T, true) && X.mockDue(ex("2026-10-18"), T, true),
 ok(!X.mockDue(ex("2026-10-05"), T, true) && !X.mockDue(ex("2026-10-19"), T, true), "1 and 15 days out: no");
 ok(!X.mockDue(ex("2026-10-10"), T, false) && !X.mockDue(ex("2026-10-10", {mock: {pct: 70}}), T, true) && !X.mockDue(ex("2026-10-10", {status: "done"}), T, true), "no plan, a mock already, or done: no");
 
-// the lecture card: a class on now, up to 3 classes, Not Now twice ends it
+// the class card (Capture This Class): every class on now, from 10 minutes before to its end; Not Now hides it for that class only
 ok(X.classOn({start: "10:00", end: "10:50"}, 9 * 60 + 50) && X.classOn({start: "10:00", end: "10:50"}, 10 * 60 + 49) && !X.classOn({start: "10:00", end: "10:50"}, 9 * 60 + 49) && !X.classOn({start: "10:00", end: "10:50"}, 10 * 60 + 50), "from 10 minutes before to its end");
-ok(X.lectureCard({}, "a") && X.lectureCard({classes: ["a", "b"]}, "c") && !X.lectureCard({classes: ["a", "b", "c"]}, "d") && X.lectureCard({classes: ["a", "b", "c"]}, "c"), "three classes, and the one showing stays");
-ok(!X.lectureCard({no: 1, lastNo: "a"}, "a") && X.lectureCard({no: 1, lastNo: "a"}, "b") && !X.lectureCard({no: 2}, "c"), "Not Now hides it for that class; twice, for good");
-ok(!X.lectureCard({used: 1}, "a") && !X.lectureCard({off: 1}, "a"), "used: never again");
+ok(X.lectureCard({}, "a") && X.lectureCard({classes: ["a", "b", "c"]}, "d") && X.lectureCard({used: 1}, "a") && X.lectureCard({no: 2}, "c"), "every class gets the card: no cap on classes, using it or saying Not Now before");
+ok(!X.lectureCard({no: 1, lastNo: "a"}, "a") && X.lectureCard({no: 1, lastNo: "a"}, "b"), "Not Now hides it for that class, and the next class shows it again");
 // a class's tile on today's timeline: 15 minutes before, during (with 10 minutes' grace), and 3 hours after
 const P = m => X.classPhase(m, 600, 650);
 ok(P(584) === "" && P(585) === "before" && P(599) === "before" && P(600) === "on" && P(659) === "on" && P(660) === "after" && P(830) === "after" && P(831) === "", "before, on, after, and nothing outside them");
