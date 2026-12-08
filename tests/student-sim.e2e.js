@@ -19,6 +19,10 @@ fs.mkdirSync(OUT, {recursive: true});
 const FULL = WEEKS * 7;
 const DAYS = Math.max(28, Math.min(FULL, Number(process.env.SIM_DAYS) || FULL));
 const PAR = Math.max(1, Number(process.env.SIM_PAR) || 5);
+// SIM_TRIAL: days of free Pro for every student (a new account's free weeks), then the free plan. SIM_NOAPP=1: the same term
+// lived without the app (the student's own way every day), as a baseline to compare against
+const TRIAL = Math.max(0, Number(process.env.SIM_TRIAL) || 0);
+const NOAPP = process.env.SIM_NOAPP === "1";
 const MIME = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".wasm": "application/wasm", ".mp3": "audio/mpeg"};
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname); if (p === "/") p = "/index.html";
@@ -328,6 +332,12 @@ async function simulate(browser, base, p){
       const ask = ds.find(x => /Use Your Free Paper/i.test(x.head + x.text));
       if (ask) {
         rec.asked = "Use Your Free Paper?"; rec.steps++;
+        // told a bigger paper is still to come, most students keep the free paper for it
+        const full = await page.evaluate(() => [...document.querySelectorAll("dialog[open]")].map(x => x.innerText).join(" ")).catch(() => "");
+        if (/is worth more and still to come/.test(full) && R2() < 0.75) {
+          rec.saved = true; await page.locator("dialog[open] button").filter({hasText: /^Save It$/}).first().click().catch(() => {}); await sleep(300);
+          await clearDialogs(d, "writing studio"); log.tools.push(rec); return;
+        }
         const btn = page.locator("dialog[open] button").filter({hasText: /^Use It|Use It on|Use My Free|Use Free/i});
         if (await btn.count()) { await btn.first().click(); await sleep(600); ui.wsFreeUsed = st.it.key; rec.usedFree = true; } else { rec.blocked = "no button to use the free paper: " + ask.text.slice(0, 160); }
         ds = await dialogs(page);
@@ -439,7 +449,11 @@ async function simulate(browser, base, p){
     else { await page.clock.setSystemTime(when); await page.reload(); }
     const tl = Date.now();
     await page.waitForFunction(() => window.__sbPlan && window.__sbProStudy && document.querySelector(".focus, #view"), null, {timeout: 60000});
-    if (p.plan === "pro") await page.evaluate(() => { const P = window.__sbPlanObj && window.__sbPlanObj(); if (P) P.isPro = () => true; try { window.render && render(); } catch (e) {} });
+    // SIM_TRIAL=N: every student is a new account with N free days of Pro (the welcome weeks), then the free plan
+    const proNow = TRIAL ? d < TRIAL : p.plan === "pro";
+    rec.tier = proNow ? (TRIAL ? "trial" : "pro") : "free";
+    if (TRIAL && d === TRIAL) log.paywalls.push({d, date: T.addDaysIso(start, d), context: "Free weeks ended (popup)", reason: "trial end", head: "Your free weeks of Pro have ended", auto: true, trialEnd: true});
+    if (proNow) await page.evaluate(() => { const P = window.__sbPlanObj && window.__sbPlanObj(); if (P) { P.isPro = () => true; P.takeRun = async () => true; P.runsLeft = () => Infinity; P.freeLabel = () => ""; } try { window.render && render(); } catch (e) {} });
     await sleep(450);
     rec.loadMs = Date.now() - tl;
     rec.appToday = await page.evaluate(() => window.__sbHaptic ? __sbHaptic.today() : "");
@@ -744,7 +758,7 @@ async function simulate(browser, base, p){
       if ((p.prof.style === "procrastinator" || p.prof.style === "crammer") && dueSoon) pOpen = Math.min(0.95, pOpen + 0.25);
       if (sick(d)) pOpen *= 0.4;
       if (p.prof.style === "inconsistent") { if (R() < 0.3) openStreak = !openStreak; pOpen = openStreak ? Math.min(0.9, pOpen + 0.3) : pOpen * 0.3; }
-      const open = d === 0 || R() < pOpen;
+      const open = !NOAPP && (d === 0 || R() < pOpen);
       if (open) {
         try { await session(d); }
         catch (e) { fail(d, "session", e); log.errors.push({d, kind: "harness", msg: "session failed: " + String(e.message || e).slice(0, 200)}); try { await clearDialogs(d, "after failure"); } catch (x) {} }

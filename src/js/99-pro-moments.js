@@ -80,6 +80,10 @@ const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch 
 const freeLeft = kind => { try { return plan() && plan().runsLeft ? plan().runsLeft(kind) : 0; } catch (e) { return 0; } };
 const num = k => { try { return Number(localStorage.getItem(k)) || 0; } catch (e) { return 0; } };
 const aiHere = () => { try { const t = typeof aiProGet === "function" ? aiProGet() : null; return !!(t && t.on && t.tier === "trial") || aiReady(); } catch (e) { return false; } };
+// With no AI on and no free way to it here (aiFreeWay, 01-ai.js), a free student's Stuck? could only open Turn On AI,
+// whose one recommendation is Studyboard AI Pro: an ad in a doorway's clothes, tapped again and again (its free uses never spent,
+// so it never retired: one student saw it 20 times). It isn't shown then. Mock Exam stays: it's a once-a-term teaser, tagged PRO.
+const aiDoor = () => !locked() || aiHere() || (typeof aiFreeWay === "function" && aiFreeWay());
 // not now: a guest preview, Exam Mode, Essentials
 function quiet(){
   try { if (typeof inPreview === "function" && inPreview()) return true; } catch (e) {}
@@ -113,7 +117,7 @@ function rowBtn(t){
     }
     // Stuck? is the doorway of the problem it's for, not a paced offer: on every problem set or homework row, free or Pro
     // (on the free plan with what's left, or PRO once it's used, so the student can see what it does where it lives)
-    if (window.SBSOLVE && MOMENTS.solveLike(t)) {
+    if (window.SBSOLVE && aiDoor() && MOMENTS.solveLike(t)) {
       const tag = locked() ? (freeLeft("solve") > 0 ? freeTag("solve") : ", Pro") : "";
       return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="solve" data-id="${esc(t.id)}" title="Stuck on a question? Photograph it and get it worked step by step${esc(tag)}" aria-label="Stuck on ${esc(t.title)}? Get a question worked step by step${esc(tag)}">Stuck?${locked() && !(freeLeft("solve") > 0) ? " " + PRO_BADGE : ""}</button>`;
     }

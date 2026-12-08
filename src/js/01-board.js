@@ -156,6 +156,8 @@ const weightGuessNote = list => { const n = list.filter(weightGuessed).length; r
 const BIG_WORK = t => t && (t.type === "Project" || /\b(essay|paper|report|project|thesis|dissertation|portfolio|proposal|research|presentation|capstone|business plan|case study|lit(erature)? review)\b/i.test(t.title || ""));
 // An Exam Prep session (prepFor) whose exam is done, has passed or was deleted: there's nothing left to prepare for, so Today's Plan
 // leaves it out (Exam Prep's Wrap Up tidies the sessions away). The exam's own day still counts: a session can be done that morning.
+// The exam an Exam Prep session is for (null for anything else)
+const prepExam = t => { const ex = t && t.prepFor ? state.tasks[t.prepFor] : null; return ex && !ex.prepFor && ex.due ? ex : null; };
 const prepOver = (t, today) => { if (!t || !t.prepFor) return false; const ex = state.tasks[t.prepFor]; return !ex || ex.status === "done" || (!!ex.due && ex.due < (today || todayISO())); };
 // An exam's study entry ranks by the exam's weight (rankW), but never shows it as its own: see shownWeight
 // A share set by category in Grade Settings ("Quizzes 20%" shared by every quiz): the grades page's own number (SBGRADES.catShare,
@@ -496,6 +498,10 @@ function computeFocusNow(){
   // When each task really has to be in. Past its due time: when late work closes, or now when every late day costs marks.
   // Work that is past due with no late work accepted (or the late window closed) is closed: it gets no time.
   const when = t => {
+    // A missed Exam Prep session costs no marks: it's still worth doing until the exam starts, so it waits like free late work
+    // (never in "due now" with graded work, which it used to outrank with half the exam's weight) and closes when the exam does
+    const ex = prepExam(t);
+    if (ex && dueDate(t).getTime() <= nowMs) { const dueMs = dueDate(t).getTime(), exMs = dueDate(ex).getTime(); return {lu: "", lp: "free", dueMs, past: true, dead: exMs <= nowMs, eff: Math.max(nowMs, exMs)}; }
     const lu = lateUntilOf(t), lp = lateOf(t), dueMs = dueDate(t).getTime(), past = dueMs <= nowMs;
     const dead = past && (lp === "none" || !!(lu && lu < stamp));
     let eff = dueMs;
@@ -594,10 +600,12 @@ function computeFocusNow(){
   }
   // Work due before an exam, or later on the exam day, comes before studying for it (as Exam Mode says), so a big study
   // estimate can't take all of today
+  // (Exam Prep's own sessions too: a session for an exam doesn't outrank graded work due before that exam)
   Object.values(info).forEach(x => {
-    if (!x.t.xs || x.R <= 0) return;
-    const exEnd = dueDate(Object.assign({}, x.t, {time: ""})).getTime();
-    const cap = Object.values(info).filter(y => !y.t.xs && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd).reduce((m, y) => Math.min(m, y.score), Infinity);
+    const exT = x.t.xs ? x.t : prepExam(x.t);
+    if (!exT || x.R <= 0) return;
+    const exEnd = dueDate(Object.assign({}, exT, {time: ""})).getTime();
+    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd).reduce((m, y) => Math.min(m, y.score), Infinity);
     if (x.score >= cap) { x.score = cap * 0.97; x.afterWork = true; }
   });
   for (let pass = 0; pass < 3; pass++) {
@@ -1029,7 +1037,8 @@ function focusHtml(){
   let hero = null; if (ui.focusOpen && !offToday) { try { hero = nextUp(F); } catch (e) { hero = null; } }
   const heroId = hero ? hero.x.t.id : "";
   const pastFixed = Object.values(F.info).filter(x => x.fixed && inView(x) && x.t.status !== "done" && x.dl < 0).sort((a, b) => b.dl - a.dl);
-  const lateRows = workable.filter(x => x.dl < 0 || x.past), soonRows = workable.filter(x => !(x.alloc > 0));
+  // a missed Exam Prep session isn't late work (it costs no marks): it waits with the rest, not in the overdue count
+  const lateRows = workable.filter(x => (x.dl < 0 || x.past) && !prepExam(x.t)), soonRows = workable.filter(x => !(x.alloc > 0));
   const overdue = lateRows.length + pastFixed.length, queued = soonRows.length;
   const week = weekAhead(F, inView), pickDay = /^d:/.test(ui.planTile || "") ? week.find(w => w.iso === ui.planTile.slice(2)) : null;
   if ((ui.planTile === "late" && !overdue) || (/^d:/.test(ui.planTile || "") && !pickDay) || (ui.planTile && ui.planTile !== "late" && !/^d:/.test(ui.planTile))) ui.planTile = "";

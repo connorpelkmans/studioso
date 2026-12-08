@@ -1347,11 +1347,27 @@ const freeLeft = () => { const L = wsPlan(); try { return L && L.runsLeft ? L.ru
 const lockedFor = id => !!(window.SBPRO && SBPRO.locked()) && !freeHere(id) && !(id && wsPlan() && wsPlan().unlocked && wsPlan().unlocked(id));
 // what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
 const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">PRO</span>';
+// A paper still to come this term worth clearly more than this one (5 points of the course grade more, and at least half as much
+// again), the biggest first; null when there's none or weights aren't known
+function biggerPaper(t){
+  try {
+    const w0 = weightOf(t), today = todayISO();
+    // the free paper comes back each term the server counts (January to April, May to August, September to December)
+    const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), end = m <= 4 ? `${y}-04-30` : m <= 8 ? `${y}-08-31` : `${y}-12-31`;
+    const c = allTasks().filter(x => x !== t && x.id !== t.id && eligible(x) && x.status !== "done" && x.due && x.due >= today && x.due <= end && shownWeight(x))
+      .map(x => ({x, w: weightOf(x)})).filter(o => o.w >= w0 + 5 && o.w >= w0 * 1.5).sort((a, b) => b.w - a.w || a.x.due.localeCompare(b.x.due));
+    return c.length ? c[0].x : null;
+  } catch (e) { return null; }
+}
 // offer this term's free paper (asked first: it's one a term); resolves true once it's this paper's
 async function useFree(id){
   const t = state.tasks[id], L = wsPlan(); if (!t || !L) return false;
   if (!(freeLeft() > 0)) { if (L.runsGone) L.runsGone("writing", PRO_WHY); else L.openSheet(PRO_WHY); return false; }
-  const a = await askBox({title: "Use Your Free Paper?", text: `The free plan gets the whole Writing Studio on one paper a term: sources, quotes from your highlights, an outline and a citation check. Use it on ${t.title}? It stays open for this paper for good, as much as you like. Your next free paper comes next term.`, yes: "Use It Here", alt: "See Pro", no: "Not Now"});
+  // one a term: when a paper still to come this term is worth clearly more, say so, so the free paper isn't spent on a 6% reflection
+  // with the 20% project still ahead
+  const big = biggerPaper(t), bw = big ? shownWeight(big) : null;
+  const ahead = big ? ` ${big.title}${bw ? ` (${Math.round(bw.w * 10) / 10}% of your grade${big.due ? ", due " + fmtShort(big.due) : ""})` : big.due ? ` (due ${fmtShort(big.due)})` : ""} is worth more and still to come: you could save it for that one.` : "";
+  const a = await askBox({title: "Use Your Free Paper?", text: `The free plan gets the whole Writing Studio on one paper a term: sources, quotes from your highlights, an outline and a citation check. Use it on ${t.title}? It stays open for this paper for good, as much as you like. Your next free paper comes next term.${ahead}`, yes: "Use It Here", alt: "See Pro", no: big ? "Save It" : "Not Now"});
   if (a === "alt") { L.openSheet(PRO_WHY); return false; }
   if (a !== true) return false;
   return !!(await L.takeRun("writing", id, {quiet: true, why: PRO_WHY}));

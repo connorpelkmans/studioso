@@ -2820,6 +2820,18 @@ async function aiAgeCheck(){
     return aiAdult() !== before;
   } catch (e) { return false; }
 }
+/* Whether there's AI here without paying for it: AI already on (Studyboard AI Pro included), a free AI this device runs or can
+   download (or is fetching), or a key of the student's own. False on a phone's browser with no AI on, for example, where Turn On AI
+   can only recommend Studyboard AI Pro: features that need AI aren't offered to a free student there as if they were free. */
+function aiFreeWay(){
+  try {
+    if (aiReady() || (typeof aiProAvail === "function" && aiProAvail())) return true;
+    const D = typeof DEVAI !== "undefined" ? DEVAI : {};
+    if (D.kind && D.status && D.status !== "unavailable") return true;
+    if (D.e4b === "downloading" || D.warm) return true;
+    return aiAdult();
+  } catch (e) { return true; }
+}
 /* Turn On AI: the first sheet while no AI is on. One recommended way, in plain words: the free AI on this computer when it can run
    it, else Studyboard AI Pro (any device), else signing in for a free key. Each other way that works here is a plain button below
    it. Keys, models, Automatic AI, a backup key and Report an AI Response are in AI Settings, behind Advanced (aiSetupSheet with

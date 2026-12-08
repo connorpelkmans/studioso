@@ -7119,6 +7119,18 @@ async function aiAgeCheck(){
     return aiAdult() !== before;
   } catch (e) { return false; }
 }
+/* Whether there's AI here without paying for it: AI already on (Studyboard AI Pro included), a free AI this device runs or can
+   download (or is fetching), or a key of the student's own. False on a phone's browser with no AI on, for example, where Turn On AI
+   can only recommend Studyboard AI Pro: features that need AI aren't offered to a free student there as if they were free. */
+function aiFreeWay(){
+  try {
+    if (aiReady() || (typeof aiProAvail === "function" && aiProAvail())) return true;
+    const D = typeof DEVAI !== "undefined" ? DEVAI : {};
+    if (D.kind && D.status && D.status !== "unavailable") return true;
+    if (D.e4b === "downloading" || D.warm) return true;
+    return aiAdult();
+  } catch (e) { return true; }
+}
 /* Turn On AI: the first sheet while no AI is on. One recommended way, in plain words: the free AI on this computer when it can run
    it, else Studyboard AI Pro (any device), else signing in for a free key. Each other way that works here is a plain button below
    it. Keys, models, Automatic AI, a backup key and Report an AI Response are in AI Settings, behind Advanced (aiSetupSheet with
@@ -15197,6 +15209,8 @@ const weightGuessNote = list => { const n = list.filter(weightGuessed).length; r
 const BIG_WORK = t => t && (t.type === "Project" || /\b(essay|paper|report|project|thesis|dissertation|portfolio|proposal|research|presentation|capstone|business plan|case study|lit(erature)? review)\b/i.test(t.title || ""));
 // An Exam Prep session (prepFor) whose exam is done, has passed or was deleted: there's nothing left to prepare for, so Today's Plan
 // leaves it out (Exam Prep's Wrap Up tidies the sessions away). The exam's own day still counts: a session can be done that morning.
+// The exam an Exam Prep session is for (null for anything else)
+const prepExam = t => { const ex = t && t.prepFor ? state.tasks[t.prepFor] : null; return ex && !ex.prepFor && ex.due ? ex : null; };
 const prepOver = (t, today) => { if (!t || !t.prepFor) return false; const ex = state.tasks[t.prepFor]; return !ex || ex.status === "done" || (!!ex.due && ex.due < (today || todayISO())); };
 // An exam's study entry ranks by the exam's weight (rankW), but never shows it as its own: see shownWeight
 // A share set by category in Grade Settings ("Quizzes 20%" shared by every quiz): the grades page's own number (SBGRADES.catShare,
@@ -15537,6 +15551,10 @@ function computeFocusNow(){
   // When each task really has to be in. Past its due time: when late work closes, or now when every late day costs marks.
   // Work that is past due with no late work accepted (or the late window closed) is closed: it gets no time.
   const when = t => {
+    // A missed Exam Prep session costs no marks: it's still worth doing until the exam starts, so it waits like free late work
+    // (never in "due now" with graded work, which it used to outrank with half the exam's weight) and closes when the exam does
+    const ex = prepExam(t);
+    if (ex && dueDate(t).getTime() <= nowMs) { const dueMs = dueDate(t).getTime(), exMs = dueDate(ex).getTime(); return {lu: "", lp: "free", dueMs, past: true, dead: exMs <= nowMs, eff: Math.max(nowMs, exMs)}; }
     const lu = lateUntilOf(t), lp = lateOf(t), dueMs = dueDate(t).getTime(), past = dueMs <= nowMs;
     const dead = past && (lp === "none" || !!(lu && lu < stamp));
     let eff = dueMs;
@@ -15635,10 +15653,12 @@ function computeFocusNow(){
   }
   // Work due before an exam, or later on the exam day, comes before studying for it (as Exam Mode says), so a big study
   // estimate can't take all of today
+  // (Exam Prep's own sessions too: a session for an exam doesn't outrank graded work due before that exam)
   Object.values(info).forEach(x => {
-    if (!x.t.xs || x.R <= 0) return;
-    const exEnd = dueDate(Object.assign({}, x.t, {time: ""})).getTime();
-    const cap = Object.values(info).filter(y => !y.t.xs && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd).reduce((m, y) => Math.min(m, y.score), Infinity);
+    const exT = x.t.xs ? x.t : prepExam(x.t);
+    if (!exT || x.R <= 0) return;
+    const exEnd = dueDate(Object.assign({}, exT, {time: ""})).getTime();
+    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd).reduce((m, y) => Math.min(m, y.score), Infinity);
     if (x.score >= cap) { x.score = cap * 0.97; x.afterWork = true; }
   });
   for (let pass = 0; pass < 3; pass++) {
@@ -16070,7 +16090,8 @@ function focusHtml(){
   let hero = null; if (ui.focusOpen && !offToday) { try { hero = nextUp(F); } catch (e) { hero = null; } }
   const heroId = hero ? hero.x.t.id : "";
   const pastFixed = Object.values(F.info).filter(x => x.fixed && inView(x) && x.t.status !== "done" && x.dl < 0).sort((a, b) => b.dl - a.dl);
-  const lateRows = workable.filter(x => x.dl < 0 || x.past), soonRows = workable.filter(x => !(x.alloc > 0));
+  // a missed Exam Prep session isn't late work (it costs no marks): it waits with the rest, not in the overdue count
+  const lateRows = workable.filter(x => (x.dl < 0 || x.past) && !prepExam(x.t)), soonRows = workable.filter(x => !(x.alloc > 0));
   const overdue = lateRows.length + pastFixed.length, queued = soonRows.length;
   const week = weekAhead(F, inView), pickDay = /^d:/.test(ui.planTile || "") ? week.find(w => w.iso === ui.planTile.slice(2)) : null;
   if ((ui.planTile === "late" && !overdue) || (/^d:/.test(ui.planTile || "") && !pickDay) || (ui.planTile && ui.planTile !== "late" && !/^d:/.test(ui.planTile))) ui.planTile = "";
@@ -49308,6 +49329,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // work that can't be handed in any more counts as 0 in what you can still get (not in a look back at an earlier day)
     const missed = asOf instanceof Set ? [] : ts.filter(t => pm.get(t.id) == null && closed(t)), zs = new Set(missed.map(t => t.id));
     const open = ts.filter(t => pm.get(t.id) == null && !zs.has(t.id));
+    // Overdue, not handed in and no mark, more than 3 days past due (not an exam or quiz: those are sat, and the mark is just slow):
+    // the current grade leaves it out, as it does missed work, so it can read far better than the course really is
+    const late3 = asOf instanceof Set || (pretend && typeof pretend === "object" && !Array.isArray(pretend)) ? [] : open.filter(t => t.status !== "done" && t.type !== "Exam" && t.type !== "Quiz" && isDate(t.due) && t.due < addDays(todayISO(), -3));
     const wMarked = marked.reduce((s, t) => s + wOf(t), 0), wZ = missed.reduce((s, t) => s + wOf(t), 0);
     const earned = marked.reduce((s, t) => s + wOf(t) * pm.get(t.id) / 100, 0);
     const wAll = ts.reduce((s, t) => s + wOf(t), 0);
@@ -49333,9 +49357,12 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       need = target => remaining > 0.01 ? GRULES.need(items, RU, D, target) : null;
       projected = cu.pct == null ? null : remaining > 0.01 ? GRULES.finalWith(items, RU, D, cu.pct) : minFinal;
     }
+    // the grade counting missed and long-overdue work as 0 (only when there's some, and marks to compare with)
+    const wL3 = late3.reduce((s, t) => s + wOf(t), 0);
+    const withZeros = !ruled && wMarked > 0 && (wZ + wL3) > 0.01 ? earned / (wMarked + wZ + wL3) * 100 : null;
     const loose = mine.filter(t => wOf(t) == null && !excused(t) && markPct(t) != null);
     const gr = {c, g, R, xc: xcs, xcGot, xcOpen, ruled, dropped: cu.out, ew: cu.ew, pm, items, ts, loose, marked, open, missed, exc: mine.filter(excused), wExc, cats, pts: !!share, unw: unw.length, rest: rest.its.length, restW: rest.w,
-      wMarked: wMarked / D * 100, earned, wAll, D, remaining: remaining / D * 100, wMissed: wZ / D * 100, unlisted, current, base: cu.pct, minFinal, maxFinal, projected, need, done: remaining <= 0.01,
+      wMarked: wMarked / D * 100, earned, wAll, D, remaining: remaining / D * 100, wMissed: wZ / D * 100, late3, wLate3: wL3 / D * 100, withZeros, unlisted, current, base: cu.pct, minFinal, maxFinal, projected, need, done: remaining <= 0.01,
       finish: fill => GRULES.finalWith(items, RU, D, fill)};
     // an unweighted average says where you are, not what's left: there's no total to finish
     if (gr.unw) Object.assign(gr, {done: false, need: () => null, projected: null, remaining: 0, minFinal: 0, maxFinal: 100});
@@ -49971,6 +49998,12 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     }).join("");
   }
   // One plain sentence about where a course stands
+  // "Counting 3 missed or overdue items (21% of the course) as 0: 58.4%": said only when it's at least a point below the current grade
+  function zeroNote(gr){
+    if (gr.withZeros == null || gr.current == null || gr.current - gr.withZeros < 1) return "";
+    const n = (gr.missed || []).length + (gr.late3 || []).length, w = (gr.wMissed || 0) + (gr.wLate3 || 0), L = letterOf(gr.withZeros, gr.g.scale);
+    return `Counting ${n} missed or overdue ${n === 1 ? "item" : "items"} (${fmtW(w)} of the course) as 0: ${fmtP(gr.withZeros)}${L ? " " + L : ""}.`;
+  }
   function gradeLine(gr){
     const g = gr.g, L = p => letterOf(p, g.scale);
     const np = gr.ts.length && !gr.done ? gr.need(g.pass) : null;
@@ -50019,7 +50052,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // What an item is worth, for the AI: an estimated weight is said as one, so advice built on it says so too
   const aiWorth = t => howOf(t) === "rest" ? `worth about ${fmtW(wOf(t))} (no weight of its own: a share of the weight the course's other items leave)` : inPts(t) ? `worth about ${fmtW(wOf(t))} (graded by points: its share of the course's points, not a weight from the school)` : weightGuessed(t) ? `worth about ${fmtW(wOf(t))} (estimated from points, not from the school)` : `worth ${fmtW(wOf(t))}`;
   const aiEstNote = gr => gr.pts ? " WEIGHTS ARE ESTIMATES: the school site shows no weights for this course, so each item counts by its share of the points." : gr.ts.some(weightGuessed) ? ` Some weights are estimates from points, not from the school (${gr.ts.filter(weightGuessed).length} of ${gr.ts.length}).` : "";
-  window.SBGRADES = {lines: () => grades().filter(gr => gr.ts.length).map(gr => `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${aiEstNote(gr)}${zeroed(gr) ? " LOOKS WRONG: every mark in this course is 0%, which usually means the marks weren't entered or came from the school site as 0; check them before treating it as failing." : ""}`)};
+  window.SBGRADES = {lines: () => grades().filter(gr => gr.ts.length).map(gr => `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${zeroNote(gr) ? " " + zeroNote(gr) : ""}${aiEstNote(gr)}${zeroed(gr) ? " LOOKS WRONG: every mark in this course is 0%, which usually means the marks weren't entered or came from the school site as 0; check them before treating it as failing." : ""}`)};
   /* For Siri (src/js/96-siri.js): each course's grade worked out here, where the maths is exact, so Ask Studyboard never has to
      do it: the lines() text, then what's needed on the rest of the course for each letter (or that it's locked in or out of reach) */
   window.SBGRADES.siri = () => grades().filter(gr => gr.ts.length).map(gr => {
@@ -50029,7 +50062,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         const n = gr.need(Number(x[1])); return n == null ? "" : `${x[0]} (${fmtP(Number(x[1]))}): ${n <= 0 ? "already locked in" : n > 100 ? "out of reach" : "needs " + fmtN(n) + " on the rest"}`;
       }).filter(Boolean);
     } catch(e) { need = []; }
-    return {courseId: gr.c.id, line: `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " of the course marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${need.length ? " For each letter, on the remaining " + fmtW(gr.remaining) + ": " + need.join("; ") + "." : ""}`};
+    return {courseId: gr.c.id, line: `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " of the course marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${zeroNote(gr) ? " " + zeroNote(gr) : ""}${need.length ? " For each letter, on the remaining " + fmtW(gr.remaining) + ": " + need.join("; ") + "." : ""}`};
   });
   // For the course cards and a course's header
   window.SBGRADES.schoolPass = list => {
@@ -50045,7 +50078,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   }); };
   window.SBGRADES.waiting = () => waitingOf(grades()).map(t => ({title: t.title, course: courseOf(t.courseId) ? courseLabel(courseOf(t.courseId)) : "", weight: wOf(t), ago: waitAgo(t)}));
   window.SBGRADES.goalHtml = c => { try { const gr = courseGrade(c); return gr.ts.length && !gr.g.pf && !gr.unw ? goalField(c, gr) : ""; } catch (e) { return ""; } };
-  window.SBGRADES.now = c => { try { const gr = courseGrade(c); if (!gr.ts.length) return null; return {pct: gr.current, letter: gr.current != null ? letterOf(gr.current, gr.g.scale) : "", marked: gr.wMarked, unw: gr.unw, fmt: fmtP, line: gradeLine(gr), risk: gr.risk, done: gr.done}; } catch (e) { return null; } };
+  window.SBGRADES.now = c => { try { const gr = courseGrade(c); if (!gr.ts.length) return null; return {pct: gr.current, letter: gr.current != null ? letterOf(gr.current, gr.g.scale) : "", marked: gr.wMarked, unw: gr.unw, withZeros: gr.withZeros, late3: (gr.late3 || []).map(t => t.id), missed: (gr.missed || []).map(t => t.id), fmt: fmtP, line: gradeLine(gr), risk: gr.risk, done: gr.done}; } catch (e) { return null; } };
   // The Grades tab of one course
   function gradeCard(c){
     const gr = courseGrade(c), g = gr.g, L = p => letterOf(p, g.scale);
@@ -50077,7 +50110,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     return `<section class="gr-card${gr.risk ? " gr-" + gr.risk : ""}" aria-label="Grades">
       <div class="gr-headrow"><h3>Where You Stand</h3>${riskPill(gr.risk)}<span class="spacer"></span>${settingsBtn}</div>
       <div class="gr-top">
-        <div class="gr-stat"><span class="gr-k">Current Grade</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span><span class="mini">on ${fmtW(gr.wMarked)} of the course marked so far${gr.ruled && gr.R.bonus.got > 0 && gr.base != null ? `, with your ${fmtW(gr.R.bonus.got)} bonus (${fmtP(gr.base)} + ${fmtW(gr.R.bonus.got)})` : ""}${projSame && !gr.done && gr.current != null ? `. You could finish between ${fmtP(gr.minFinal)} and ${fmtP(gr.maxFinal)}` : ""}</span>` : `<span class="gr-v gr-none">No Marks Yet</span><span class="mini">Add a mark below</span>`}</div>
+        <div class="gr-stat"><span class="gr-k">Current Grade</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span><span class="mini">on ${fmtW(gr.wMarked)} of the course marked so far${gr.ruled && gr.R.bonus.got > 0 && gr.base != null ? `, with your ${fmtW(gr.R.bonus.got)} bonus (${fmtP(gr.base)} + ${fmtW(gr.R.bonus.got)})` : ""}${projSame && !gr.done && gr.current != null ? `. You could finish between ${fmtP(gr.minFinal)} and ${fmtP(gr.maxFinal)}` : ""}</span>${zeroNote(gr) ? `<span class="mini gr-zero-note">${esc(zeroNote(gr))}</span>` : ""}` : `<span class="gr-v gr-none">No Marks Yet</span><span class="mini">Add a mark below</span>`}</div>
         ${projSame ? "" : `<div class="gr-stat"><span class="gr-k">Projected Final</span>${gr.projected != null ? `<span class="gr-v">${fmtP(gr.projected)}${L(gr.projected) ? ` <span class="gr-l">${esc(L(gr.projected))}</span>` : ""}</span><span class="mini">${gr.done ? "all work marked" : `if you keep this up. Possible range ${fmtP(gr.minFinal)} to ${fmtP(gr.maxFinal)}`}</span>` : `<span class="gr-v gr-none">Not Yet</span><span class="mini">Needs a first mark</span>`}</div>`}
         <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}${L(g.pass) ? ` <span class="gr-l">${esc(L(g.pass))}</span>` : ""}</span><span class="mini">${g.goal != null && gg ? `<b class="${gg.gap >= 0 ? "gr-ok" : ""}">${esc(gg.text)}</b>` : ""}</span></div>
       </div>
@@ -113407,7 +113440,8 @@ window.SBHEAT = SBHEAT;
       if (e) { const r = paced("up:exam", {kind: "up", ex: e, used, first: true}); if (r) return r; }
     }
     // 1. exam trial: 3 to 10 days out, with free Quick Checks left
-    if (quizLeft > 0) { const e = exams().find(e => fresh(ex[e.id]) && daysTo(e.due) >= 3 && daysTo(e.due) <= 10 && quickFor(e)); if (e) return paced("offer:quiz", {kind: "ex", ex: e, first: true}); }
+    // (Quick Check needs AI: with none here and no free way to it, the "free" check could only lead to Studyboard AI Pro)
+    if (quizLeft > 0 && !(typeof aiFreeWay === "function" && !aiFreeWay())) { const e = exams().find(e => fresh(ex[e.id]) && daysTo(e.due) >= 3 && daysTo(e.due) <= 10 && quickFor(e)); if (e) return paced("offer:quiz", {kind: "ex", ex: e, first: true}); }
     return null;
   }
   // the exam's weakest topic, when the free check it gets is a Quick Check (SBPREP.offerFor), else null
@@ -129773,6 +129807,10 @@ const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch 
 const freeLeft = kind => { try { return plan() && plan().runsLeft ? plan().runsLeft(kind) : 0; } catch (e) { return 0; } };
 const num = k => { try { return Number(localStorage.getItem(k)) || 0; } catch (e) { return 0; } };
 const aiHere = () => { try { const t = typeof aiProGet === "function" ? aiProGet() : null; return !!(t && t.on && t.tier === "trial") || aiReady(); } catch (e) { return false; } };
+// With no AI on and no free way to it here (aiFreeWay, 01-ai.js), a free student's Stuck? could only open Turn On AI,
+// whose one recommendation is Studyboard AI Pro: an ad in a doorway's clothes, tapped again and again (its free uses never spent,
+// so it never retired: one student saw it 20 times). It isn't shown then. Mock Exam stays: it's a once-a-term teaser, tagged PRO.
+const aiDoor = () => !locked() || aiHere() || (typeof aiFreeWay === "function" && aiFreeWay());
 // not now: a guest preview, Exam Mode, Essentials
 function quiet(){
   try { if (typeof inPreview === "function" && inPreview()) return true; } catch (e) {}
@@ -129806,7 +129844,7 @@ function rowBtn(t){
     }
     // Stuck? is the doorway of the problem it's for, not a paced offer: on every problem set or homework row, free or Pro
     // (on the free plan with what's left, or PRO once it's used, so the student can see what it does where it lives)
-    if (window.SBSOLVE && MOMENTS.solveLike(t)) {
+    if (window.SBSOLVE && aiDoor() && MOMENTS.solveLike(t)) {
       const tag = locked() ? (freeLeft("solve") > 0 ? freeTag("solve") : ", Pro") : "";
       return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="solve" data-id="${esc(t.id)}" title="Stuck on a question? Photograph it and get it worked step by step${esc(tag)}" aria-label="Stuck on ${esc(t.title)}? Get a question worked step by step${esc(tag)}">Stuck?${locked() && !(freeLeft("solve") > 0) ? " " + PRO_BADGE : ""}</button>`;
     }
@@ -131602,11 +131640,27 @@ const freeLeft = () => { const L = wsPlan(); try { return L && L.runsLeft ? L.ru
 const lockedFor = id => !!(window.SBPRO && SBPRO.locked()) && !freeHere(id) && !(id && wsPlan() && wsPlan().unlocked && wsPlan().unlocked(id));
 // what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
 const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">PRO</span>';
+// A paper still to come this term worth clearly more than this one (5 points of the course grade more, and at least half as much
+// again), the biggest first; null when there's none or weights aren't known
+function biggerPaper(t){
+  try {
+    const w0 = weightOf(t), today = todayISO();
+    // the free paper comes back each term the server counts (January to April, May to August, September to December)
+    const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), end = m <= 4 ? `${y}-04-30` : m <= 8 ? `${y}-08-31` : `${y}-12-31`;
+    const c = allTasks().filter(x => x !== t && x.id !== t.id && eligible(x) && x.status !== "done" && x.due && x.due >= today && x.due <= end && shownWeight(x))
+      .map(x => ({x, w: weightOf(x)})).filter(o => o.w >= w0 + 5 && o.w >= w0 * 1.5).sort((a, b) => b.w - a.w || a.x.due.localeCompare(b.x.due));
+    return c.length ? c[0].x : null;
+  } catch (e) { return null; }
+}
 // offer this term's free paper (asked first: it's one a term); resolves true once it's this paper's
 async function useFree(id){
   const t = state.tasks[id], L = wsPlan(); if (!t || !L) return false;
   if (!(freeLeft() > 0)) { if (L.runsGone) L.runsGone("writing", PRO_WHY); else L.openSheet(PRO_WHY); return false; }
-  const a = await askBox({title: "Use Your Free Paper?", text: `The free plan gets the whole Writing Studio on one paper a term: sources, quotes from your highlights, an outline and a citation check. Use it on ${t.title}? It stays open for this paper for good, as much as you like. Your next free paper comes next term.`, yes: "Use It Here", alt: "See Pro", no: "Not Now"});
+  // one a term: when a paper still to come this term is worth clearly more, say so, so the free paper isn't spent on a 6% reflection
+  // with the 20% project still ahead
+  const big = biggerPaper(t), bw = big ? shownWeight(big) : null;
+  const ahead = big ? ` ${big.title}${bw ? ` (${Math.round(bw.w * 10) / 10}% of your grade${big.due ? ", due " + fmtShort(big.due) : ""})` : big.due ? ` (due ${fmtShort(big.due)})` : ""} is worth more and still to come: you could save it for that one.` : "";
+  const a = await askBox({title: "Use Your Free Paper?", text: `The free plan gets the whole Writing Studio on one paper a term: sources, quotes from your highlights, an outline and a citation check. Use it on ${t.title}? It stays open for this paper for good, as much as you like. Your next free paper comes next term.${ahead}`, yes: "Use It Here", alt: "See Pro", no: big ? "Save It" : "Not Now"});
   if (a === "alt") { L.openSheet(PRO_WHY); return false; }
   if (a !== true) return false;
   return !!(await L.takeRun("writing", id, {quiet: true, why: PRO_WHY}));
