@@ -1342,7 +1342,9 @@ const wsPlan = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
 const freeHere = id => { const L = wsPlan(); try { return !!(id && L && L.runUsedOn && L.runUsedOn("writing", id)); } catch (e) { return false; } };
 const freeLeft = () => { const L = wsPlan(); try { return L && L.runsLeft ? L.runsLeft("writing") : 0; } catch (e) { return 0; } };
 // locked for this paper (no id: anything without a paper)
-const lockedFor = id => !!(window.SBPRO && SBPRO.locked()) && !freeHere(id);
+// (the free paper is the free plan's paper slot, "one of each": PLAN.unlocked opens every Pro tool on it until it's due; the
+// Writing Studio keeps it open for good)
+const lockedFor = id => !!(window.SBPRO && SBPRO.locked()) && !freeHere(id) && !(id && wsPlan() && wsPlan().unlocked && wsPlan().unlocked(id));
 // what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
 const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">PRO</span>';
 // offer this term's free paper (asked first: it's one a term); resolves true once it's this paper's
@@ -1653,6 +1655,8 @@ dlg.addEventListener("close", () => {
 
 function open(id, tab){
   const t = state.tasks[id]; if (!t) return;
+  // AI in the free taste: on the term's free paper, Studyboard AI Pro (PLAN.aiFree)
+  try { if (wsPlan() && wsPlan().aiItem) wsPlan().aiItem(id); } catch (e) {}
   if (lockedFor(id)) {
     // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet
     if (tab === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) { SBRUBRIC.open(id); return; }
@@ -2948,16 +2952,17 @@ function freeNote(inView){
     acts: `<button class="btn small primary" data-act="ws-open" data-id="${esc(t.id)}">Use It on This Paper</button><button class="btn small" data-act="ws-free-hide" data-id="${esc(t.id)}">Not Now</button>`};
 }
 
-// The free paper is spent and a big one (15% or more) is due in 3 to 14 days: Pro, at most once in a while (99-pro-pace.js)
+// One of the free plan's five Pro moments ("up:ws", 99-pro-pace.js): this term's free paper is spent, and a paper is due within a
+// week with no draft yet (one known to be worth under 5%, a weekly response, is skipped). At most once in a while.
 function upNote(inView){
   const today = todayISO(), hid = (() => { try { return JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; } catch (e) { return {}; } })();
   const share = x => { try { const v = window.SBGRADES && SBGRADES.catShare ? SBGRADES.catShare(x) : null; if (v > 0) return v; } catch (e) {} return isNum(x.weight) && Number(x.weight) > 0 ? Number(x.weight) : 0; };
-  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 3 && dayDiff(today, x.due) <= 14 && eligible(x) && isEssay(x) && share(x) >= 15 && !hid[x.id] && lockedFor(x.id) && (!inView || inView(x)))
-    .sort((a, b) => share(b) - share(a))[0];
+  const t = allTasks().filter(x => x.status !== "done" && x.due && dayDiff(today, x.due) >= 1 && dayDiff(today, x.due) <= 7 && eligible(x) && isEssay(x) && !draftOf(x.id) && !(share(x) > 0 && share(x) < 5) && !hid[x.id] && lockedFor(x.id) && (!inView || inView(x)))
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : share(b) - share(a)))[0];
   if (!t || (window.SBPACE && !SBPACE.take("up:ws"))) return null;
-  const c = courseOf(t.courseId);
-  return {k: "ws", main: `<b>${esc(t.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is worth ${Math.round(share(t) * 10) / 10}% of your grade. You've used this term's free Writing Studio paper; with Pro it works on every paper: sources, quotes, an outline and a citation check.`,
-    acts: `<button class="btn small primary" data-act="ws-pro" data-id="${esc(t.id)}">See Pro</button><button class="btn small" data-act="ws-free-hide" data-id="${esc(t.id)}">Not Now</button>`, up: true};
+  const c = courseOf(t.courseId), n = dayDiff(today, t.due), w = share(t);
+  return {k: "ws", main: `<b>${esc(t.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is due ${n === 1 ? "tomorrow" : `in ${n} days`}${w ? `, worth ${Math.round(w * 10) / 10}% of your grade` : ""}, with no draft yet. You've used this term's free paper; with Pro the Writing Studio works on every paper: an outline, sources and quotes, and a Rubric Check before you hand it in.`,
+    acts: `<button class="btn small" data-act="ws-pro" data-id="${esc(t.id)}">See Pro</button><button class="btn small" data-act="ws-free-hide" data-id="${esc(t.id)}">Not Now</button>`, up: true};
 }
 
 /* ---------- Wiring ---------- */

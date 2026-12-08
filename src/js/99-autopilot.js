@@ -371,17 +371,39 @@ const AUTOPILOT = (() => {
       return parts.join("");
     } catch (e) { console.warn("autopilot line", e); return ""; }
   }
-  /* The free plan: when study sessions pile up, say Autopilot exists (paced like other automatic offers) */
+  /* The free plan: when study sessions pile up (3 or more overdue), say Autopilot exists, paced like other automatic offers.
+     After the free weeks, the free plan gets one Fix My Week a month (PLAN run "week"): one tap runs Autopilot once, now, with Undo.
+     With this month's used, the row is one of the free plan's five Pro moments ("up:autopilot", 99-pro-pace.js). */
   const LS_PAIN = "studyboard:apPain";
+  const weekLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("week") : 0; } catch (e) { return 0; } };
   const overdue = () => { const today = todayISO(); return tasksArr().filter(t => { const k = AP.kindOf(t); return (k === "prep" || k === "study") && t.due < today; }); };
   function painHtml(){
     if (!locked() || dayIsOff(todayISO())) return "";
     let no = ""; try { no = localStorage.getItem(LS_PAIN) || ""; } catch (e) {}
     if (no === todayISO()) return "";
     const over = overdue(); if (over.length < 3) return "";
-    if (window.SBPACE && !SBPACE.take("up:autopilot")) return "";
+    const free = weekLeft() > 0;
+    if (window.SBPACE && !SBPACE.take(free ? "autopilot" : "up:autopilot")) return "";
     const ex = over.map(t => t.prepFor).find(id => id && state.tasks[id] && state.tasks[id].status !== "done" && state.tasks[id].due > todayISO());
-    return `<div class="ap-line ap-pain" role="status"><span class="ap-t">${over.length} study sessions are overdue. Catch Up by hand, or let Autopilot fix it.</span> <span class="ap-a">${ex ? `<button type="button" class="link-btn" data-act="prep-catch" data-id="${esc(ex)}">Catch Up</button><span aria-hidden="true"> · </span>` : ""}<button type="button" class="link-btn" data-act="ap-pain">Let Autopilot Fix It</button> ${PRO_BADGE}</span><button type="button" class="icon-btn sm ap-x" data-act="ap-pain-no" aria-label="Not now">${CLOSE}</button></div>`;
+    const fix = free
+      ? `<button type="button" class="link-btn" data-act="ap-fixweek">Fix My Week</button> <span class="free-tag">${esc(PLAN.freeLabel("week"))}</span>`
+      : `<button type="button" class="link-btn" data-act="ap-pain">Let Autopilot Fix It</button> ${PRO_BADGE}`;
+    return `<div class="ap-line ap-pain" role="status" data-free="${free ? 1 : 0}"><span class="ap-t">${over.length} study sessions are overdue. Catch Up by hand, or let Autopilot fix it.</span> <span class="ap-a">${ex ? `<button type="button" class="link-btn" data-act="prep-catch" data-id="${esc(ex)}">Catch Up</button><span aria-hidden="true"> · </span>` : ""}${fix}</span><button type="button" class="icon-btn sm ap-x" data-act="ap-pain-no" aria-label="Not now">${CLOSE}</button></div>`;
+  }
+  // Fix My Week: Autopilot once, now, on this month's free use (taken only when something can move), with Undo
+  let fixing = false;
+  async function fixWeek(){
+    if (fixing) return; fixing = true;
+    try {
+      const res = compute("");
+      if (!res.changes.length) { toast(res.short.length ? "Nothing can move right now without missing a deadline." : "Nothing needs moving now."); return; }
+      const ok = await PLAN.takeRun("week", "", {quiet: true, why: "Fix My Week: Autopilot moves your overdue sessions into your free time before their deadlines."});
+      if (!ok) return;
+      try { localStorage.setItem(LS_PAIN, todayISO()); } catch (e) {}
+      const r = moveNow(res);
+      const left = weekLeft();
+      toast(`Autopilot moved ${sessions(r.n, r.moves)}. ${left > 0 ? PLAN.freeLabel("week", {as: "line", n: left}) : "That was this month's free Fix My Week."}`, undo);
+    } catch (e) { console.warn("fix my week", e); } finally { fixing = false; }
   }
   function painSheet(){
     let n = 0; try { n = compute("").moves.filter(m => m.from && m.from < todayISO() && (m.kind === "prep" || m.kind === "study")).length; } catch (e) {}
@@ -551,7 +573,8 @@ const AUTOPILOT = (() => {
       case "ap-sw": setSwitch((el && el.dataset.id) || id, !!(el && el.checked), el); return true;
       case "ap-settings": openSettings(); return true;
       case "ap-pain": painSheet(); return true;
-      case "ap-pain-no": { try { localStorage.setItem(LS_PAIN, todayISO()); if (window.SBPACE) SBPACE.no("up:autopilot"); } catch (e) {} scheduleRender(); return true; }
+      case "ap-fixweek": fixWeek(); return true;
+      case "ap-pain-no": { try { localStorage.setItem(LS_PAIN, todayISO()); if (window.SBPACE) SBPACE.no(weekLeft() > 0 ? "autopilot" : "up:autopilot"); } catch (e) {} scheduleRender(); return true; }
       case "ap-pro": proSheet(); return true;
       case "ap-undo": undo(); return true;
       case "ap-apply": if (locked()) { proSheet(); return true; } applyProposal(); return true;
