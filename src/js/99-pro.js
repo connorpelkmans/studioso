@@ -542,7 +542,7 @@ var SBPRO = null;
     forecast: "For each exam: how ready you'll be on the day at your pace, what finishing your prep plan gets you, and the topic to work on next.",
     calsync: "Your deadlines, classes and study sessions in Google Calendar or Outlook, and your events back in Studyboard.",
     reader: "Read PDFs and Office files, highlight, turn highlights into notes and cards, and fix a PDF's text.",
-    lecture: "Record a class and get a clean transcript and a summary, saved with the course.",
+    lecture: "Record a class, or add photos of the board or slides. You get a summary, study notes and draft cards that count toward your next exam.",
     writing: "Sources, citations in 10,000+ styles, quotes from your highlights, an outline, and a citation check that fixes what it can, right in your Google Doc or Word file.",
     cmap: "Concept maps are free for everyone. Pro adds every theme and subject style, pictures, videos, any colour, PDF and lecture links, Scan a Drawing and Colour by Knowledge.",
     autopilot: "Missed study sessions move into your next free time overnight. Due dates never move.",
@@ -3985,7 +3985,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const day = SBCLS.classesOf(c).filter(x => x.date === d && !x.skipped);
     return day.find(x => m >= tm(x.start) - 15 && m <= tm(x.end || x.start) + 90) || (day.length === 1 ? day[0] : null); } catch (e) { return null; } };
   const titleFor = cid => { const c = courseOf(cid), x = classNow(c); return `${c ? (c.code || c.name) + " " : ""}${x ? x.title : "Lecture"}, ${fmtShort(todayISO())}`; };
-  const LEC_WHY = "Record a Lecture: record a class, then get a tidy transcript and a summary in the course's Lectures. Pro records every class.";
+  const LEC_WHY = "Capture This Class: record a class, or add photos or slides, then get a summary, study notes, cards and exam prep from it. Pro captures every class.";
   function open(cidIn){
     if (REC && REC.view !== "setup") { sheet(); return; }
     // free plan: one lecture every two weeks (PLAN.runsLeft "lecture"), counted when recording starts
@@ -3997,7 +3997,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     sheet();
   }
   function sheet(){
-    const body = `<div class="sheet lec-sheet">${head("Record a Lecture")}<div class="sheet-body lec-body"></div><div class="sheet-foot lec-foot"></div></div>`;
+    const body = `<div class="sheet lec-sheet">${head("Record This Class")}<div class="sheet-body lec-body"></div><div class="sheet-foot lec-foot"></div></div>`;
     if (!dlg.open || !dlg.querySelector(".lec-body")) openSheet(body);
     draw();
   }
@@ -4041,6 +4041,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     window.addEventListener("beforeunload", unloadGuard);
     draw(); pill();
   }
+  // the recording is kept by default wherever it can be (signed in, the desktop app, or a connected Google Drive or OneDrive)
+  const canKeep = () => !!caps.assets || sbActive() || !!DESK || !!(window.SBCLOUD && SBCLOUD.choices && SBCLOUD.choices().length);
   const elapsed = () => !REC || !REC.t0 ? 0 : (REC.pauseAt || REC.tEnd || Date.now()) - REC.t0 - REC.pausedMs;
   const unloadGuard = e => { if (REC && (REC.view === "rec")) { e.preventDefault(); e.returnValue = ""; } };
   function meter(){
@@ -4135,8 +4137,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     REC.text = joinTranscript(REC.pieces, REC.marks); REC.by = REC.text ? (REC.aiCaps && !REC.capMiss && !REC.capPend ? "ai" : "live") : "";
     REC.tp = REC.pieces.map(p => ({t: p.t, s: p.s})); REC.tpLive = !REC.aiCaps;
     if (REC.aiCaps && REC.capMiss) toast("A few seconds of captions were missed. Transcribe with AI to fill them in.");
-    REC.view = "review"; D.meta(draftMeta(REC)); REC.keep = !!caps.assets || sbActive() || !!DESK;
+    REC.view = "review"; D.meta(draftMeta(REC)); REC.keep = canKeep();
     pill(); sheet();
+    // transcribed by itself when an AI that can listen is set up (and was agreed to): no empty box to fill in
+    if (REC.segs.length && !String(REC.text || "").trim() && canHear() && aiConsented(audioProv())) transcribe();
   }
   async function discard(){
     if (!REC) return;
@@ -4273,7 +4277,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const nm = $("#lecName"), cs = $("#lecCourse");
     if (cs) R.cid = cs.value;
     R.title = (nm && nm.value.trim()) || titleFor(R.cid);
-    if (!courseOf(R.cid)) { R.err = "Choose the course this lecture belongs to."; draw(); return; }
+    if (!courseOf(R.cid)) { R.err = "Choose the course this class belongs to."; draw(); return; }
     const keep = "keep" in o ? !!o.keep : !!($("#lecKeep") && $("#lecKeep").checked), ws = $("#lecWhere");
     if (ws) R.where = ws.value;
     if (o.where) R.where = o.where;
@@ -4299,21 +4303,24 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (aiReady() && raw.length > 80) {
       const limit = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(aiErr("slow", "The AI took too long.")), ms))]);
       try { org = await limit(organize(raw, R.title), 240000); } catch (e) { console.warn("lecture: organize", e); }
-      if (REC === R) { R.busy = `${aiWho("AI")} is writing the summary…`; draw(); }
+      if (REC === R) { R.busy = "Writing the summary…"; draw(); }
       try { sum = await limit(summarize(raw, R.title, courseLabel(c)), 150000); } catch (e) { console.warn("lecture: summary", e); }
-      if (!org || !sum) toast("The AI couldn't finish everything. You can try again from the lecture.");
+      if (!org || !sum) toast("The AI couldn't finish everything. You can try again from the class.");
     }
     const RP = window.SBREPLAY, fid = uid(), tAt = RP ? RP.anchors(raw, R.tp, R.tpLive) : [];
     const typedNote = RP ? RP.typedNote(R, fid, R.cid) : null;
     const f = normFile({id: fid, name: R.title, courseId: R.cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long.`,
       revs: rev ? [rev] : [], dur: Math.round(R.dur / 1000), ...(R.localCopy && !rev && !cloudRec ? {desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long. The recording was saved to the device it was made on.`} : {}), ...(cloudRec ? {cloud: cloudRec, url: cloudRec.url} : {}), tr: raw ? Object.assign({text: raw.slice(0, 200000), by: R.by || "typed", at: Date.now()}, tAt.length ? {tAt} : {}) : null,
-      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, typedNote ? {att: [{k: "note", id: typedNote.id}]} : {})});
+      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, typedNote ? {att: [{k: "note", id: typedNote.id}]} : {}, R.free && R.counted ? {taste: true} : {})});
     ui.courseTab = "lectures"; ui.courseTabFor = R.cid;
-    applyChanges([{kind: "file", id: f.id, after: f}].concat(typedNote ? [{kind: "note", id: typedNote.id, after: typedNote}] : []), `Saved “${R.title}” to Lectures`);
+    applyChanges([{kind: "file", id: f.id, after: f}].concat(typedNote ? [{kind: "note", id: typedNote.id, after: typedNote}] : []), `Saved “${R.title}” to Classes`);
     if (R.url) URL.revokeObjectURL(R.url);
     if (R.draftId) draftDrop(R.draftId);
     if (REC === R) { REC = {view: "done", fileId: f.id, cid: R.cid}; pill(); draw(); }
+    // with its summary, the class goes on by itself: study notes, draft cards, and its exam's prep (99-lecture-chain.js)
+    autoChain(f.id);
   }
+  const autoChain = fid => { try { if (window.SBLC && SBLC.auto) SBLC.auto(fid); } catch (e) { console.warn("class chain", e); } };
 
   /* ---------- Drawing ---------- */
   function paintTime(){ const el = document.querySelector(".lec-time"); if (el) el.textContent = clock(elapsed()); const p = document.querySelector("#lecPill .lp-t"); if (p) p.textContent = clock(elapsed()); }
@@ -4333,9 +4340,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const courseSel = id => `<label class="f">Course<select id="lecCourse"><option value="">Choose a course</option>${coursesArr().map(c => `<option value="${esc(c.id)}"${c.id === REC.cid ? " selected" : ""}>${esc(courseLabel(c))}</option>`).join("")}</select></label>`;
     if (REC.view === "setup") {
       const fc = REC.fixed && courseOf(REC.cid);
-      b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the lecture when you stop.</p>` : courseSel()}
+      b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the class when you stop.</p>` : courseSel()}
         ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
-        ${REC.free ? `<p class="lec-free mini" role="note">${REC.counted ? `<b>This is your free lecture.</b> The next one comes ${esc(PLAN.runsBack("lecture"))}.` : `<b>Recording uses your free lecture.</b> ${esc(PLAN.freeLabel("lecture", {as: "line"}))}`} Pro records every class. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
+        ${REC.free ? `<p class="lec-free mini" role="note">${REC.counted ? `<b>This is your free class.</b> The next one comes ${esc(PLAN.runsBack("lecture"))}.` : `<b>Recording uses your free class.</b> ${esc(PLAN.freeLabel("lecture", {as: "line"}))}`} Pro captures every class. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
         <p class="mini">Ask your instructor before you record a class. The microphone is on only while you record, and you can keep using Studyboard: close this window and a Recording button stays on screen.</p>`;
       f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary lec-go" data-act="lec-start"><i class="lec-dot" aria-hidden="true"></i>Start Recording</button>`;
       const cs = $("#lecCourse"); if (cs) cs.addEventListener("change", () => { REC.cid = cs.value; REC.title = titleFor(cs.value); });
@@ -4358,19 +4365,20 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const clouds = window.SBCLOUD ? SBCLOUD.choices() : [], where = REC.where || (window.SBCLOUD && SBCLOUD.target()) || "studyboard";
       const mb = REC.blob ? Math.max(0.1, REC.blob.size / 1048576) : 0, store = !!caps.assets || sbActive() || !!DESK || clouds.length > 0;
       const full = REC.full ? `<div class="lec-full" role="alert"><b>${REC.full === "too_large" ? "This recording is too big for your Studyboard storage" : "Your Studyboard storage is full"}</b>
-          <span class="mini">Keep the recording somewhere else. The transcript and summary still save to the course's Lectures.</span>
+          <span class="mini">Keep the recording somewhere else. The transcript and summary still save to the course's Classes.</span>
           <div class="row-actions"><button type="button" class="btn small primary" data-act="lec-full-dl">Save to This Device</button>${clouds.map(p => `<button type="button" class="btn small" data-act="lec-full-cloud" data-where="${p}">Save to ${esc(CLOUD_NAMES[p])}</button>`).join("")}${!clouds.length && window.SBCLOUD && !P.locked() ? `<button type="button" class="btn small" data-act="lec-full-connect">Connect Google Drive or OneDrive</button>` : ""}${typeof PLAN !== "undefined" && PLAN && P.locked() ? `<button type="button" class="btn small" data-act="lec-full-more">Get More Storage</button>` : ""}<button type="button" class="btn small" data-act="lec-full-skip">Save Without It</button></div></div>` : "";
-      b.innerHTML = `${err}${full}<label class="f">Lecture name<input type="text" id="lecName" maxlength="120" value="${esc(REC.title)}"></label>
+      b.innerHTML = `${err}${full}<label class="f">Class name<input type="text" id="lecName" maxlength="120" value="${esc(REC.title)}"></label>
         ${REC.fixed && courseOf(REC.cid) ? "" : courseSel()}
         <div class="lec-sum"><span class="mini">${clock(REC.dur)} · ${mb.toFixed(1)} MB${REC.marks.length ? ` · ${REC.marks.length} mark${REC.marks.length === 1 ? "" : "s"}` : ""}</span></div>
         <audio controls preload="metadata" src="${esc(REC.url)}" class="lec-audio"></audio>
-        <label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (by AI)" : REC.by === "live" ? " (live captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="No transcript yet. Type notes here, or transcribe the recording.">${esc(REC.text || "")}</textarea></label>
+        ${String(REC.text || "").trim() || REC.typing ? `<label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (by AI)" : REC.by === "live" ? " (live captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="Type what was covered.">${esc(REC.text || "")}</textarea></label>`
+          : `<p class="lec-notr mini" id="lecNoTr">No transcript yet.${REC.segs.length && canHear() ? "" : ` <button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</p>`}
         ${window.SBREPLAY ? SBREPLAY.recNotesHtml(REC, true) : ""}
-        ${REC.segs.length ? (canHear() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-ai">${AI_ICON} ${REC.by === "ai" ? "Transcribe Again" : "Transcribe with AI"}</button><span class="mini">The audio goes to ${esc(hearWho())}${REC.segs.length > 1 ? ` in ${REC.segs.length} parts` : ""}.</span></div>` : `<p class="mini">With a Gemini or OpenAI key (Settings, AI Features), the recording can be transcribed by AI.</p>`) : ""}
+        ${REC.segs.length ? (canHear() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-ai">${AI_ICON} ${REC.by === "ai" ? "Transcribe Again" : "Transcribe with AI"}</button><span class="mini">The audio goes to ${esc(hearWho())}${REC.segs.length > 1 ? ` in ${REC.segs.length} parts` : ""}.</span>${String(REC.text || "").trim() || REC.typing ? "" : `<button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</div>` : `<p class="mini">With a Gemini or OpenAI key (Settings, AI Features), the recording can be transcribed by AI.</p>`) : ""}
         <label class="lec-tg"><input type="checkbox" id="lecKeep"${REC.keep && store ? " checked" : ""}${store ? "" : " disabled"}><span><b>Keep the recording</b><span class="mini">${!store ? "Sign in to keep recordings in your file storage." : where !== "studyboard" ? `With the lecture, to listen back. ${mb.toFixed(1)} MB in your ${esc(CLOUD_NAMES[where])}, not your Studyboard storage.` : `With the lecture, to listen back. Uses ${mb.toFixed(1)} MB of your file storage.`}</span></span></label>
         ${clouds.length ? `<label class="f lec-where"><span class="lh">Keep It In</span><select id="lecWhere">${[["studyboard", "Studyboard"]].concat(clouds.map(p => [p, CLOUD_NAMES[p]])).map(([v, n]) => `<option value="${v}"${v === where ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
-        <p class="mini">${aiReady() ? `Save puts it in the course's Lectures, where ${esc(aiWho("AI"))} tidies the transcript and writes a summary.` : "Save puts it in the course's Lectures. Set up AI (Settings, AI Features) for a tidied transcript and summary too."}</p>`;
-      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><button type="button" class="btn primary" data-act="lec-save">Save Lecture</button>`;
+        <p class="mini">${aiReady() ? "Save puts it in the course's Classes with a tidy transcript, a summary, study notes and draft cards." : "Save puts it in the course's Classes. Set up AI (Settings, AI Features) for a summary, study notes and cards too."}</p>`;
+      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><button type="button" class="btn primary" data-act="lec-save">Save Class</button>`;
       { const ws = $("#lecWhere"), kb = $("#lecKeep"); if (ws) ws.addEventListener("change", () => { REC.where = ws.value; if (kb && !kb.checked) kb.checked = true; const t = $("#lecText"); if (t) REC.text = t.value; REC.keep = true; draw(); }); if (kb) kb.addEventListener("change", () => { REC.keep = kb.checked; }); }
       if (window.SBREPLAY) SBREPLAY.recNotesWire(REC, elapsed, draftSoon);
       const tx = $("#lecText"); if (tx) tx.addEventListener("input", () => { REC.text = tx.value; draftSoon(); if (REC.by !== "typed") REC.by = REC.by ? REC.by + "+typed" : "typed"; });
@@ -4381,8 +4389,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     }
     if (REC.view === "done") {
       const lf = state.files[REC.fileId], c = courseOf(REC.cid);
-      b.innerHTML = `<div class="lec-done"><span class="lec-ok" aria-hidden="true">✓</span><b>Saved</b><p class="mini">${lf ? `“${esc(lf.name)}” is in ${esc(c ? courseLabel(c) : "the course")}'s Lectures.` : "Saved to Lectures."}</p></div>${lf && window.SBLC ? SBLC.lectureHtml(lf.id) : ""}`;
-      f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button>${lf ? `<button type="button" class="btn primary" data-act="lec-view" data-id="${esc(REC.fileId)}">Open Lecture</button>` : ""}`;
+      b.innerHTML = `<div class="lec-done"><span class="lec-ok" aria-hidden="true">✓</span><b>Saved</b><p class="mini">${lf ? `“${esc(lf.name)}” is in ${esc(c ? courseLabel(c) : "the course")}'s Classes.` : "Saved to Classes."}</p></div>${lf && window.SBLC ? SBLC.lectureHtml(lf.id) : ""}`;
+      f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button>${lf ? `<button type="button" class="btn primary" data-act="lec-view" data-id="${esc(REC.fileId)}">Review Notes</button>` : ""}`;
     }
   }
   function pill(){
@@ -4399,8 +4407,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     } else {
       el.className = "lp-card";
       const busy = REC.view === "busy";
-      el.innerHTML = `<span class="lp-ic" aria-hidden="true">${busy ? `<span class="ai-spin"></span>` : MIC_SVG}</span><span class="lp-txt"><b>${busy ? "Transcribing your lecture" : "Lecture recorded"}</b><span>${esc([c ? courseLabel(c) : "", REC.dur ? clock(REC.dur) : "", busy ? "" : "Not saved yet"].filter(Boolean).join(" · "))}</span></span><span class="lp-go">${busy ? "Open" : "Name and Save"}</span>`;
-      el.setAttribute("aria-label", busy ? "Transcribing your lecture. Open the recorder" : "Lecture recorded, not saved yet. Open the recorder to name and save it");
+      el.innerHTML = `<span class="lp-ic" aria-hidden="true">${busy ? `<span class="ai-spin"></span>` : MIC_SVG}</span><span class="lp-txt"><b>${busy ? "Transcribing your class" : "Class recorded"}</b><span>${esc([c ? courseLabel(c) : "", REC.dur ? clock(REC.dur) : "", busy ? "" : "Not saved yet"].filter(Boolean).join(" · "))}</span></span><span class="lp-go">${busy ? "Open" : "Name and Save"}</span>`;
+      el.setAttribute("aria-label", busy ? "Transcribing your class. Open the recorder" : "Class recorded, not saved yet. Open the recorder to name and save it");
     }
   }
   dlg.addEventListener("close", () => { setTimeout(pill, 0); if (REC && REC.view === "done") REC = null; if (REC && REC.view === "setup") REC = null; });
@@ -4420,8 +4428,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const lecturesOf = cid => Object.values(state.files).filter(f => f.courseId === cid && isLecture(f)).sort((a, b) => (b.created || 0) - (a.created || 0));
   const MIC_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   const DOC_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h2"/></svg>';
+  const LISTEN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg>';
   const SUM_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 12l2 2 4-4M9 17h6"/></svg>';
-  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}">${MIC_SVG}<span>Record Lecture</span></button>` : "";
+  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}" data-ra-keep>${MIC_SVG}<span>Record This Class</span></button>` : "";
   // o.skip: recordings shown under their class instead (99-class-sessions.js); o.quiet: nothing when there's nothing left
   function listHtml(c, o){
     o = o || {};
@@ -4433,7 +4442,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (o.quiet && !ls.length && !ds.length) return "";
     return `<section class="lec-tab" style="--c:${esc(c.color)}"><h2 class="sec"><span class="t">${esc(o.title || "Lectures")}</span><span class="n">${ls.length || ""}</span></h2>
       ${ds.length ? `<ul class="lec-list lec-drafts">${ds.map(drow).join("")}</ul>` : ""}
-      ${ls.length ? `<ul class="lec-list">${ls.map(row).join("")}</ul>` : `<div class="empty"><strong>No Lectures Yet</strong>Record a class with Record Lecture above. It's kept here with its transcript and summary.</div>`}</section>`;
+      ${ls.length ? `<ul class="lec-list">${ls.map(row).join("")}</ul>` : `<div class="empty"><strong>No Classes Captured Yet</strong>Record a class with Record This Class above. It's kept here with its transcript and summary.</div>`}</section>`;
   }
   function docHtml(text){
     let h = "", ul = false, para = [];
@@ -4513,28 +4522,35 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     b.dataset.id = fid; delete b.dataset.rpItem;
     if (String(doc).startsWith("rp:") && window.SBREPLAY) { const [, k, ...a] = String(doc).split(":"); SBREPLAY.drawItem(fid, k, a.join(":")); return; }
     if (!doc) {
-      b.innerHTML = `<p class="mini lec-meta">${esc([d, f.dur ? clock(f.dur * 1000) + " long" : ""].filter(Boolean).join(" · "))}</p>
-        <div class="lec-files">
-          <button type="button" class="lec-fopt" data-act="lec-doc" data-id="${esc(fid)}" data-doc="org">${DOC_SVG}<b>Transcript</b><span class="mini">${L.org ? "Everything that was said, organized into paragraphs and sections" : raw ? "Everything that was said" : "No transcript was saved"}</span></button>
-          <button type="button" class="lec-fopt" data-act="lec-doc" data-id="${esc(fid)}" data-doc="sum">${SUM_SVG}<b>Summary</b><span class="mini">${L.sum ? "The main ideas, key terms and takeaways" : "Not written yet"}</span></button>
-        </div>
+      // the summary reads right here, at the top of the class (with Listen when it's there); the full text is one tap away
+      const rec = !(L.src), sumT = String(L.sum || "").trim(), mins = Math.max(1, Math.round(sumT.split(/\s+/).length / 150));
+      const listen = sumT && window.SBLISTEN && SBLISTEN.open ? `<button type="button" class="btn small lec-listen" data-act="lec-listen" data-id="${esc(fid)}" aria-label="Listen to the summary, about ${mins} ${mins === 1 ? "minute" : "minutes"}">${LISTEN_SVG}Listen, ${mins} min</button>` : "";
+      const srcLine = L.src === "photo" ? "From photos of the board or slides" : L.src === "slides" ? "From slides or notes" : L.src === "paste" ? "From pasted notes" : f.dur ? clock(f.dur * 1000) + " long" : "";
+      const canSum = (raw || L.org || "").trim().length > 80;
+      b.innerHTML = `<p class="mini lec-meta">${esc([d, srcLine].filter(Boolean).join(" · "))}</p>
+        <section class="lec-sumv" aria-label="Summary"><div class="lec-sumh"><h3>Summary</h3>${listen}</div>
+          ${sumT ? `<div class="lec-docv">${(window.SBREPLAY && SBREPLAY.docHtml(f, "sum", sumT)) || docHtml(sumT)}</div>`
+            : CAPBUSY.has(fid) ? `<p class="lec-busy"><span class="ai-spin" aria-hidden="true"></span> Writing the summary…</p>`
+            : `<p class="mini">${canSum ? (aiReady() ? "Not written yet." : "Set up AI (Settings, AI Features) for a summary of this class.") : raw ? "This class is too short to summarize." : rec ? "This class was saved without a transcript." : "This class has no text yet."}</p>${canSum && aiReady() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-make" data-id="${esc(fid)}" data-doc="sum">${AI_ICON} Write It Now</button></div>` : ""}`}</section>
+        <div class="lec-files lec-one"><button type="button" class="lec-fopt" data-act="lec-doc" data-id="${esc(fid)}" data-doc="org">${DOC_SVG}<b>${rec ? "Transcript" : "Full Text"}</b><span class="mini">${rec ? (L.org ? "Everything that was said, organized into paragraphs and sections" : raw ? "Everything that was said" : "No transcript was saved") : raw ? "Everything read from the photos, slides or notes" : "No text was saved"}</span></button></div>
         ${window.SBREPLAY ? SBREPLAY.mainHtml(f) : ""}
         ${window.SBLC ? SBLC.lectureHtml(fid) : ""}
         ${attHtml(f)}
         ${(f.revs.length || f.cloud) && !window.SBREPLAY ? `<div class="lec-audio-slot">${lecUrl ? `<audio controls preload="metadata" src="${esc(lecUrl)}" class="lec-audio"></audio>` : `<p class="mini">Loading the recording…</p>`}</div>` : ""}`;
-      ft.innerHTML = `<button type="button" class="btn danger" data-act="lec-del" data-id="${esc(fid)}">Delete</button><span class="spacer"></span><button type="button" class="btn" data-act="lec-bk" data-id="${esc(fid)}">Back Up</button><button type="button" class="btn" data-act="lec-ren" data-id="${esc(fid)}">Rename</button><button type="button" class="btn primary" data-act="close">Done</button>`;
+      // one primary (Done); Rename, Back Up and Delete are rare, so they wait under More
+      ft.innerHTML = `<details class="lec-more"><summary class="btn">More</summary><div class="lec-more-m" role="menu"><button type="button" class="btn" role="menuitem" data-act="lec-ren" data-id="${esc(fid)}">Rename</button>${rec ? `<button type="button" class="btn" role="menuitem" data-act="lec-bk" data-id="${esc(fid)}">Back Up</button>` : ""}<button type="button" class="btn danger" role="menuitem" data-act="lec-del" data-id="${esc(fid)}">Delete</button></div></details><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
       return;
     }
-    const text = doc === "sum" ? L.sum : (L.org || raw), name = doc === "sum" ? "Summary" : "Transcript";
+    const text = doc === "sum" ? L.sum : (L.org || raw), name = doc === "sum" ? "Summary" : L.src ? "Full Text" : "Transcript";
     const src = raw || L.org || "", canMake = src.trim().length > 80;
     b.innerHTML = `<div class="lec-doc-head"><button type="button" class="link-btn" data-act="lec-doc" data-id="${esc(fid)}" data-doc="" aria-label="Back to ${esc(f.name)}">‹ Back</button><h3>${name}</h3></div>
-      ${text ? `<div class="lec-docv">${(window.SBREPLAY && SBREPLAY.docHtml(f, doc, text)) || docHtml(text)}</div>` : `<div class="empty"><strong>No ${name} Yet</strong>${canMake ? (aiReady() ? `${esc(aiWho("AI"))} can write it from the transcript.` : "Set up AI (Settings, AI Features), then Write It Now.") : src ? "The transcript is too short to summarize." : "This lecture was saved without a transcript."}</div>`}`;
+      ${text ? `<div class="lec-docv">${(window.SBREPLAY && SBREPLAY.docHtml(f, doc, text)) || docHtml(text)}</div>` : `<div class="empty"><strong>No ${name} Yet</strong>${canMake ? (aiReady() ? "AI can write it from the transcript." : "Set up AI (Settings, AI Features), then Write It Now.") : src ? "The transcript is too short to summarize." : "This class was saved without a transcript."}</div>`}`;
     ft.innerHTML = `<span class="spacer"></span>${canMake && (doc === "sum" || !L.org) ? `<button type="button" class="btn ai-btn" data-act="lec-make" data-id="${esc(fid)}" data-doc="${doc}">${AI_ICON} ${text ? "Write It Again" : "Write It Now"}</button>` : ""}${text ? `<button type="button" class="btn" data-act="lec-copy" data-id="${esc(fid)}" data-doc="${doc}">Copy</button>` : ""}<button type="button" class="btn primary" data-act="close">Done</button>`;
   }
   async function remake(fid, doc){
     const f = state.files[fid], srcText = f && ((f.tr && f.tr.text) || (f.lec && f.lec.org) || ""); if (!f || !srcText) return;
     if (!aiReady()) { aiSetupSheet(true); return; }
-    const b = dlg.querySelector(".lec-view"); if (b) b.innerHTML = `<p class="lec-busy"><span class="ai-spin" aria-hidden="true"></span> ${doc === "sum" ? `${esc(aiWho("AI"))} is writing the summary…` : "Organizing the transcript…"}</p>`;
+    const b = dlg.querySelector(".lec-view"); if (b) b.innerHTML = `<p class="lec-busy"><span class="ai-spin" aria-hidden="true"></span> ${doc === "sum" ? "Writing the summary…" : "Organizing the transcript…"}</p>`;
     let out = "";
     const limit = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(aiErr("slow", "The AI took too long. Try again in a moment.")), ms))]);
     let ctx = ""; try { ctx = await lecContext(f); } catch (e) {}
@@ -4544,8 +4560,98 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (out && cur) applyChanges([{kind: "file", id: fid, after: Object.assign(clone(cur), {updated: Date.now(), lec: Object.assign({}, cur.lec || {}, {[doc]: out.slice(0, doc === "sum" ? 20000 : 200000), at: Date.now()})})}], doc === "sum" ? "Summary written" : "Transcript organized");
     drawLecture(fid, doc);
   }
+  /* Capture This Class without a recording: photos of the board or slides (Photo to Note reads them), or slides and notes (a file,
+     or pasted text). Each is saved as the same class entry a recording makes (a file in "lectures" with its text in f.tr, and
+     f.lec.src saying where it came from: photo, slides or paste), so the same summary and the same chain to the exam follow */
+  const CAPBUSY = new Set();
+  // the free plan: a capture uses the same free class a recording does (PLAN "lecture"), taken before anything is sent
+  const captureCan = () => {
+    if (!P.locked()) return true;
+    const L = typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+    if (L && L.runsLeft("lecture") > 0) return true;
+    if (L) L.runsGone("lecture", LEC_WHY); else proWhy(LEC_WHY);
+    return false;
+  };
+  async function captureGate(){
+    if (!P.locked()) return {ok: true, taste: false};
+    if (!captureCan()) return {ok: false};
+    const L = PLAN;
+    if (!(await L.takeRun("lecture", null, {quiet: true, why: LEC_WHY}))) return {ok: false};
+    try { L.freeUsed("lecture"); } catch (e) {}
+    return {ok: true, taste: true};
+  }
+  async function capture(o){
+    const cid = courseOf(o.cid) ? o.cid : ""; if (!cid) return "";
+    const text = String(o.text || "").trim().slice(0, 200000), fid = uid(), how = {photo: "photos", slides: "slides or notes", paste: "pasted notes"}[o.src] || "notes";
+    const f = normFile(Object.assign({id: fid, name: String(o.title || titleFor(cid)).trim().slice(0, 120), courseId: cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), revs: [],
+      desc: `Captured ${fmtShort(todayISO())} from ${how}.`, tr: text ? {text, by: o.src === "paste" ? "typed" : "ai", at: Date.now()} : null,
+      lec: Object.assign({org: "", sum: "", at: Date.now(), src: o.src || "paste"}, o.att && o.att.length ? {att: o.att.slice(0, 20)} : {}, o.taste ? {taste: true} : {})}, o.cls ? {cls: o.cls} : {}));
+    const ai = text.length > 80 && aiReady();
+    if (ai) CAPBUSY.add(fid);
+    ui.courseTab = "lectures"; ui.courseTabFor = cid;
+    applyChanges([{kind: "file", id: fid, after: f}], `Saved “${f.name}” to Classes`, {label: "Open", fn: () => lectureSheet(fid)});
+    try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
+    try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
+    if (ai) {
+      const limit = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(aiErr("slow", "The AI took too long.")), ms))]);
+      let sum = "", ctx = "";
+      try { ctx = await lecContext(f); } catch (e) { ctx = ""; }
+      try { sum = await limit(summarize(text, f.name, courseLabel(courseOf(cid)), ctx), 150000); } catch (e) { console.warn("class capture: summary", e); toast("The AI couldn't write the summary this time. You can try again from the class."); }
+      CAPBUSY.delete(fid);
+      const cur = state.files[fid];
+      if (cur && sum) applyChanges([{kind: "file", id: fid, after: Object.assign(clone(cur), {updated: Date.now(), lec: Object.assign({}, cur.lec || {}, {sum: sum.slice(0, 20000), at: Date.now()})})}], "");
+      if (dlg.open && dlg.querySelector(`.lec-view[data-id="${CSS.escape(fid)}"]`)) drawLecture(fid, "");
+    }
+    autoChain(fid);
+    return fid;
+  }
+  // Add Photos: the board or the slides, read by Photo to Note, saved as the class
+  async function addPhotos(cid, key, title){
+    if (typeof photoNoteSheet !== "function") return;
+    if (!aiReady()) { aiSetupSheet(true, {feature: "Add Photos"}); return; }
+    if (!captureCan()) return;
+    if (dlg.open) dlg.close();
+    // the free class is taken when the photos are sent to be read (Photo to Note's own free count isn't used as well)
+    let g = {ok: true, taste: false};
+    photoNoteSheet(null, {courseId: cid, title: "Add Photos of This Class", gate: async () => { g = await captureGate(); return g.ok; }, refund: () => { if (g.taste && PLAN.refundRun) PLAN.refundRun("lecture"); }, save: async (text, c2, files) => {
+      let att = [];
+      if (files && files.length) { try { const made = await uploadFiles(files, {courseId: c2 || cid, folderId: "notes", cloud: true}); att = (made || []).map(x => ({k: "file", id: x.id})); } catch (e) { att = []; } }
+      capture({cid: c2 || cid, cls: key, title, text, src: "photo", att, taste: g.taste});
+    }});
+  }
+  // Add Slides or Notes: a file (its text is read here), or pasted text
+  function addSlides(cid, key, title){
+    const c = courseOf(cid); if (!c) return;
+    openSheet(`<form class="sheet lec-sheet lec-add">${head("Add Slides or Notes")}<div class="sheet-body">
+      <p class="mini" style="margin:0">For ${esc(title || titleFor(cid))}, ${esc(courseLabel(c))}. A file (PDF, PowerPoint, Word or text) or pasted notes become this class's summary, study notes and cards.</p>
+      <div class="row-actions"><button type="button" class="btn" id="lecAddFile">${PAPER_SVG}Choose a File</button><span class="mini" id="lecAddName" aria-live="polite"></span></div>
+      <label class="f"><span class="lh">Or paste your notes</span><textarea id="lecAddText" rows="8" maxlength="200000" placeholder="Paste the slides' text or your notes from class"></textarea></label>
+      <p class="status-msg" id="lecAddMsg" style="margin:0" aria-live="polite"></p>
+      </div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="lecAddGo">Save Class</button></div></form>`);
+    let file = null;
+    const pick = document.createElement("input"); pick.type = "file"; pick.accept = ".pdf,.ppt,.pptx,.doc,.docx,.txt,.md,.rtf,.odt,.odp,.key"; pick.className = "sr"; pick.tabIndex = -1;
+    dlg.querySelector(".lec-add").appendChild(pick);
+    $("#lecAddFile").addEventListener("click", () => pick.click());
+    pick.addEventListener("change", () => { file = pick.files && pick.files[0] || null; $("#lecAddName").textContent = file ? file.name : ""; });
+    $("#lecAddGo").addEventListener("click", async () => {
+      const go = $("#lecAddGo"), msg = $("#lecAddMsg"), typed = $("#lecAddText").value.trim();
+      if (!file && typed.length < 20) { msg.textContent = "Choose a file or paste your notes first."; return; }
+      const g = await captureGate(); if (!g.ok) return;
+      go.disabled = true; msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${file ? "Reading the file…" : "Saving…"}`;
+      let text = typed, att = [];
+      if (file) {
+        try {
+          const made = await uploadFiles([file], {courseId: cid, folderId: "notes", cloud: true});
+          if (made && made[0]) { att = [{k: "file", id: made[0].id}]; let t = ""; try { t = window.SBFILETEXT ? await SBFILETEXT(made[0].id, 120000) : ""; } catch (e) { t = ""; } text = [String(t || "").trim(), typed].filter(Boolean).join("\n\n"); }
+        } catch (e) { if (g.taste && PLAN.refundRun) PLAN.refundRun("lecture"); go.disabled = false; msg.textContent = (e && e.message) || "Couldn't add that file."; return; }
+      }
+      if (dlg.open) dlg.close();
+      if (!text.trim()) toast("No text could be read from that file. It's saved with the class.");
+      capture({cid, cls: key, title, text, src: file ? "slides" : "paste", att, taste: g.taste});
+    });
+  }
   window.SBLEC = {live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
-    ctx: lecContext, noteText: studyNoteText, clock, open: (fid, then) => { if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(fid, then), 0); }, redraw: fid => { if (dlg.open && dlg.querySelector(".lec-view")) drawLecture(fid, ""); }};
+    ctx: lecContext, noteText: studyNoteText, clock, capture, addPhotos, addSlides, busy: fid => CAPBUSY.has(fid), open: (fid, then) => { if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(fid, then), 0); }, redraw: fid => { if (dlg.open && dlg.querySelector(".lec-view")) drawLecture(fid, ""); }};
 
   /* Add Lecture > Upload a Recording An audio file made elsewhere */
   const AUDIO_EXT = {mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", webm: "audio/webm", flac: "audio/flac", amr: "audio/amr", "3gp": "audio/3gpp", wma: "audio/x-ms-wma", aiff: "audio/aiff", aif: "audio/aiff", caf: "audio/x-caf"};
@@ -4595,7 +4701,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (blob.size <= 18e6) segs = [blob];
     else { R.busy = "Preparing a long recording…"; draw(); try { const sp = await splitAudio(blob); segs = sp.segs; dur = dur || sp.dur; } catch (e) { err = "This recording is too long to prepare for transcription on this device. Split it into parts under an hour and upload each one, or save it without a transcript."; } }
     if (REC !== R) return;
-    Object.assign(R, {blob, url: URL.createObjectURL(blob), dur: Math.round(dur * 1000), segs, text: "", by: "", view: "review", err, keep: !!caps.assets || sbActive() || !!DESK});
+    Object.assign(R, {blob, url: URL.createObjectURL(blob), dur: Math.round(dur * 1000), segs, text: "", by: "", view: "review", err, keep: canKeep()});
     D.meta(draftMeta(R)); D.part(R.draftId, "c" + pad(0), blob); if (segs[0] !== blob) segs.forEach((x, i) => D.part(R.draftId, "s" + pad(i), x));
     draw(); pill();
     if (segs.length && canHear() && !err) transcribe();
@@ -4607,7 +4713,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   }
   hook("act", (act) => {
     switch (act) {
-      case "fab-lecture": fabMenu("Add Lecture", [["lec-add-rec", "Record a Lecture", "Record the class that's happening now, with live captions", "mic"], ["lec-add-up", "Upload a Recording", "An MP3, M4A, WAV or other audio file. Studyboard writes the transcript and a summary", "upload"]]); return true;
+      case "fab-lecture": fabMenu("Add a Class", [["lec-add-rec", "Record This Class", "Record the class that's happening now, with live captions", "mic"], ["lec-add-up", "Upload a Recording", "An MP3, M4A, WAV or other audio file. Studyboard writes the transcript and a summary", "upload"]]); return true;
       case "lec-add-rec": setTimeout(() => open(ui.courseId), 0); return true;
       case "lec-add-up": pickUpload(ui.courseId); return true;
     }
@@ -4727,12 +4833,12 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       case "lec-copy": { const f = state.files[id]; if (!f) return true; const t = el.dataset.doc === "sum" ? (f.lec && f.lec.sum) : ((f.lec && f.lec.org) || (f.tr && f.tr.text)); try { navigator.clipboard.writeText(t || ""); toast("Copied"); } catch (e) {} return true; }
       case "lec-bk": if (dlg.open) dlg.close(); setTimeout(() => bkSheet(id), 0); return true;
       case "lec-bk-go": bkGo(id, el.dataset.where || ""); return true;
-      case "lec-ren": { const f = state.files[id]; if (!f) return true; askBox({title: "Rename Lecture", input: {label: "Lecture name", value: f.name, max: 120}, yes: "Rename"}).then(n => { if (n && n.trim() && n.trim() !== f.name) { applyChanges([{kind: "file", id, after: Object.assign(clone(f), {name: n.trim().slice(0, 120), updated: Date.now()})}], "Lecture renamed"); const h = dlg.querySelector(".sheet-head h2"); if (h) h.textContent = n.trim().slice(0, 120); drawLecture(id, ""); } }); return true; }
-      case "lec-del": { const f = state.files[id]; if (!f) return true; askBox({title: "Delete This Lecture?", text: `“${f.name}” is deleted, with its recording and notes. You can bring it back from Recently Deleted for 30 days.`, yes: "Delete", danger: true}).then(yes => { if (!yes || !state.files[id]) return; if (dlg.open) dlg.close(); applyChanges([{kind: "file", id, after: null}], "Lecture deleted"); }); return true; }
+      case "lec-ren": { const f = state.files[id]; if (!f) return true; askBox({title: "Rename Class", input: {label: "Class name", value: f.name, max: 120}, yes: "Rename"}).then(n => { if (n && n.trim() && n.trim() !== f.name) { applyChanges([{kind: "file", id, after: Object.assign(clone(f), {name: n.trim().slice(0, 120), updated: Date.now()})}], "Class renamed"); const h = dlg.querySelector(".sheet-head h2"); if (h) h.textContent = n.trim().slice(0, 120); drawLecture(id, ""); } }); return true; }
+      case "lec-del": { const f = state.files[id]; if (!f) return true; askBox({title: "Delete This Class?", text: `“${f.name}” is deleted, with its recording and notes. You can bring it back from Recently Deleted for 30 days.`, yes: "Delete", danger: true}).then(yes => { if (!yes || !state.files[id]) return; if (dlg.open) dlg.close(); applyChanges([{kind: "file", id, after: null}], "Class deleted"); }); return true; }
       case "lec-start": start(); return true;
       case "lec-att-up": attUpload(id); return true;
       case "lec-att-pick": attPick(id); return true;
-      case "lec-att-rm": { const f = state.files[id]; if (f) setAtt(id, lecAtt(f).filter(a => !(a.k === el.dataset.k && a.id === el.dataset.a)), "Removed from the lecture"); return true; }
+      case "lec-att-rm": { const f = state.files[id]; if (f) setAtt(id, lecAtt(f).filter(a => !(a.k === el.dataset.k && a.id === el.dataset.a)), "Removed from the class"); return true; }
       case "lec-att-note": { if (dlg.open) dlg.close(); ui.tab = "notes"; render(); setTimeout(() => { const n = document.querySelector(`.note[data-note="${CSS.escape(id)}"]`); if (n) n.scrollIntoView({block: "center"}); }, 200); return true; }
       case "lec-draft-open": draftOpen(id); return true;
       case "lec-draft-del": askBox({title: "Delete This Recording?", text: "It was never saved, so it can't be brought back.", yes: "Delete", danger: true}).then(yes => { if (yes) draftDrop(id).then(() => toast("Draft deleted")); }); return true;
@@ -4742,6 +4848,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       case "lec-stop": stop(); return true;
       case "lec-discard": discard(); return true;
       case "lec-ai": { const tx = $("#lecText"); if (tx) REC.text = tx.value; transcribe(); return true; }
+      case "lec-listen": {
+        const f = state.files[id], L = f && f.lec; if (!f || !L || !L.sum || !(window.SBLISTEN && SBLISTEN.open)) return true;
+        const st = window.SBLC && SBLC.status ? SBLC.status(id) : null, text = String(L.sum).replace(/^#{1,4}\s+/gm, "").replace(/^[•\-*]\s*/gm, "");
+        SBLISTEN.open(Object.assign({text, title: f.name}, st && st.exam ? {examId: st.exam.id} : {})); return true;
+      }
+      case "lec-photos": { const cid = el.dataset.course || ""; addPhotos(cid, el.dataset.key || "", el.dataset.title || ""); return true; }
+      case "lec-slides": { const cid = el.dataset.course || ""; if (dlg.open) dlg.close(); setTimeout(() => addSlides(cid, el.dataset.key || "", el.dataset.title || ""), 0); return true; }
+      case "lec-type": if (REC) { REC.typing = true; draw(); const t = $("#lecText"); if (t) t.focus(); } return true;
       case "lec-cancel": if (REC && REC.abort) { REC.abort.abort(); REC.abort = null; } return true;
       case "lec-save": save(); return true;
       case "lec-full-skip": save({keep: false}); return true;
@@ -4752,8 +4866,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         try { (BKT.download || saveBlob)(`${t}.${extOf(R.blob.type || R.mime)}`.replace(/[\\/:*?"<>|]+/g, "-"), R.blob); toast("Recording saved to this device"); } catch (e) { toast("Couldn't download the recording."); return true; }
         R.localCopy = true; save({keep: false}); return true;
       }
-      case "lec-full-connect": { const tx = $("#lecText"); if (REC && tx) REC.text = tx.value; draftSoon(); if (dlg.open) dlg.close(); setTimeout(() => window.SBCLOUD && SBCLOUD.open(), 0); toast("Your recording is kept as a draft in the course's Lectures."); return true; }
-      case "lec-full-more": if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Pro has 5 GB of file storage for lecture recordings, or save them to Google Drive or OneDrive."); return true;
+      case "lec-full-connect": { const tx = $("#lecText"); if (REC && tx) REC.text = tx.value; draftSoon(); if (dlg.open) dlg.close(); setTimeout(() => window.SBCLOUD && SBCLOUD.open(), 0); toast("Your recording is kept as a draft in the course's Classes."); return true; }
+      case "lec-full-more": if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Pro has 5 GB of file storage for class recordings, or save them to Google Drive or OneDrive."); return true;
       case "lec-file": if (dlg.open) dlg.close(); setTimeout(() => transcriptSheet(id), 0); return true;
       case "lec-file-note": {
         const f = state.files[id]; if (!f || !f.tr) return true;
@@ -4769,7 +4883,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const prevFile = P.fileBtns;
   P.fileBtns = f => (prevFile ? prevFile(f) : "") + (isAudio(f) ? `<button type="button" class="btn" data-act="lec-file" data-id="${esc(f.id)}">Transcript</button>` : "");
   const MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
-  P.addFeature({id: "lecture", name: "Record a Lecture", where: "In a course: record a class, then get a tidy transcript and a summary in its Lectures", act: "lec-open", icon: MIC});
+  P.addFeature({id: "lecture", name: "Capture This Class", where: "On a class in Today's Plan or a course's Classes: record it, or add photos or slides, then get a summary, study notes, cards and exam prep", act: "lec-open", icon: MIC});
   Object.assign(P, {openRecorder: open});
   Object.assign(window.__sbProStudy || {}, {lecBk: BKT, rec: () => REC, lecture: {joinTranscript, studyNoteText, pickMime, clock}});
 
@@ -4843,6 +4957,22 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .lec-docv p{margin:8px 0}
 .lec-docv ul{margin:6px 0;padding-left:20px}
 .lec-docv .lec-mk{color:var(--muted);font-weight:600}
+/* a saved class: its summary on the page itself, one tap to the full text, and Rename, Back Up and Delete under More */
+.lec-sumv{display:grid;gap:6px}
+.lec-sumh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.lec-sumh h3{margin:0;font:800 1rem/1.2 var(--display)}
+.lec-sumv .lec-docv{max-height:none;overflow:visible}
+.lec-listen{display:inline-flex;align-items:center;gap:6px}
+.lec-files.lec-one{grid-template-columns:1fr}
+.lec-files.lec-one .lec-fopt{grid-template-columns:auto 1fr;align-items:center;column-gap:10px;padding:10px 12px}
+.lec-files.lec-one .lec-fopt svg{grid-row:span 2;width:22px;height:22px}
+.lec-notr{margin:0}
+.lec-more{position:relative}
+.lec-more > summary{list-style:none;cursor:pointer}
+.lec-more > summary::-webkit-details-marker{display:none}
+.lec-more-m{position:absolute;bottom:calc(100% + 6px);left:0;z-index:5;display:grid;gap:4px;min-width:160px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.lec-more-m .btn{justify-content:flex-start;width:100%}
+.lec-add .row-actions .btn{display:inline-flex;align-items:center;gap:6px}
 @media (max-width:520px){.lec-files{grid-template-columns:1fr}}
 .lec-tr{white-space:pre-wrap;line-height:1.55;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 #lecPill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:10px 16px;background:var(--navy,#0E2A56);color:#fff;font:inherit;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}
