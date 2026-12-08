@@ -62,7 +62,7 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     await p.addInitScript(SEED, [o.mode || "", !!o.free, !!o.elsewhere]);
     // the free overdue line is one of several unasked offers sharing one a day (99-pro-pace.js): mark it as already shown today,
     // so an exam's own offer doesn't take the day's slot first
-    if (o.free) await p.addInitScript(day => { try { localStorage.setItem("studyboard:pace", JSON.stringify({seen: [{d: day, k: "up:autopilot"}], no: {}})); } catch (e) {} }, NOW.slice(0, 10));
+    if (o.free) await p.addInitScript(day => { try { localStorage.setItem("studyboard:pace", JSON.stringify({seen: [{d: day, k: "up:autopilot"}, {d: day, k: "autopilot"}], no: {}})); } catch (e) {} }, NOW.slice(0, 10));
     await p.goto(base); await p.waitForSelector("#view", {state: "attached"});
     await p.clock.runFor(1500); await settle(p, 200);
     p.pre = await tasks(p); p.preRun = ((await settings(p)).autopilot || {}).run || null;
@@ -239,6 +239,11 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     // the moment of pain: 3 overdue study sessions, said once, with Autopilot's offer
     const pain = (await f.locator(".plan .ap-pain").textContent() || "").replace(/\s+/g, " ");
     ok(/^3 study sessions are overdue\. Catch Up by hand, or let Autopilot fix it\./.test(pain.trim()) && await f.locator('.plan .ap-pain [data-act="prep-catch"]').count() === 1, "free: overdue sessions name Autopilot, with Catch Up by hand: " + pain);
+    // (E1: the free plan has one Fix My Week a month after the free weeks: while it is unused, the row offers it, tagged free)
+    ok(await f.locator('.plan .ap-pain [data-act="ap-fixweek"]').count() === 1 && /1 free this month/i.test(pain) && await f.locator('.plan .ap-pain [data-act="ap-pain"]').count() === 0, "free: the row offers this month's free Fix My Week: " + pain);
+    // once it is used, the row offers Autopilot with Pro instead
+    await f.evaluate(async () => { await window.StudyboardPlan.takeRun("week", "", {quiet: true}); window.__sbBreakdown.render(); }); await settle(f, 400);
+    ok(await f.locator('.plan .ap-pain [data-act="ap-pain"]').count() === 1 && await f.locator('.plan .ap-pain [data-act="ap-fixweek"]').count() === 0, "free: with this month's Fix My Week used, the row offers Let Autopilot Fix It");
     await f.click('.plan .ap-pain [data-act="ap-pain"]'); await settle(f, 400);
     ok(await f.locator("dialog[open] .plan-sheet").count() === 1 && /Autopilot would move/.test(await f.locator("dialog[open]").textContent()), "free: Let Autopilot Fix It opens the Pro sheet with what it would move");
     await act(f, "close"); await settle(f, 200);
