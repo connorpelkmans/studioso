@@ -10962,6 +10962,14 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   .ws-bar .ws-tabs .ws-tab{padding:9px 5px}
   @supports (animation-timeline:scroll()){.ws-bar .ws-tabs{animation:ws-fade linear both;animation-timeline:scroll(self inline);animation-range:calc(100% - 40px) 100%}}
 }
+/* Last week in review on phones: three actions did not fit one row, so Skip This Week dropped alone onto a second.
+   The main action keeps the first row and the two ways to put it off sit together on the second */
+@media (max-width:639px){
+  #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]){row-gap:2px}
+  #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip])::after{content:"";flex:0 0 100%;order:1;height:0}
+  #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > :is([data-act=wkr-later],[data-act=wkr-skip]){order:2}
+  #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > [data-act=wkr-later]{margin-left:-8px}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
