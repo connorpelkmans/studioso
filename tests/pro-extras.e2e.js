@@ -107,11 +107,13 @@ function SEED(){
     // Flashcards: deck stats, Smart scheduling, image cards
     await page.click('nav.tabs [data-tab="flashcards"]').catch(() => {}); await page.waitForTimeout(300);
     await act(page, "fc-open", "d1"); await page.waitForTimeout(300);
-    ok(await page.locator('[data-act="pro-dk-stats"]').count() === 1 && await page.locator('[data-act="pro-cf-open"]').count() === 1, "the deck page has Stats and Image Cards");
+    ok(await page.locator('.dk-prog [data-act="pro-dk-stats"]').count() === 1, "the deck page's progress panel has More Stats");
+    await act(page, "fc-add", "d1"); await page.waitForTimeout(300);
+    ok(await page.locator('#dlg .fc-pic-add [data-act="pro-cf-open"]').count() === 1, "picture cards: From Slides or a Photo, beside Add Card");
+    await page.keyboard.press("Escape"); await page.waitForTimeout(200);
     await act(page, "pro-dk-stats", "d1"); await page.waitForTimeout(400);
-    ok(/remembered/.test(await page.locator(".pro-dk-body").textContent()) && await page.locator(".pro-dk-body .dk-heat span").count() === 84, "deck stats show what you remember and 12 weeks of reviews");
-    await page.click('[data-act="pro-dk-sched"][data-id="smart"]'); await page.waitForTimeout(300);
-    ok(await page.evaluate(() => JSON.parse(localStorage.getItem("coursework:v2")).decks.find ? true : true) && await page.locator('.pro-dk-body [data-dk-ret]').count() === 1, "Smart scheduling can be turned on, with a target to remember");
+    ok(/known/.test(await page.locator(".pro-dk-body").textContent()) && await page.locator(".pro-dk-body .dk-heat span").count() === 84, "More Stats shows % known and 12 weeks of reviews");
+    ok(await page.locator('.pro-dk-body [data-act="pro-dk-sched"], .pro-dk-body [data-dk-ret]').count() === 0 && await page.locator('.pro-dk-body [data-act="pro-dk-timing"]').count() === 1, "no per-deck Classic/Smart switch: Review Timing is one setting");
     await page.keyboard.press("Escape"); await page.waitForTimeout(200);
     await act(page, "fc-study", "d1"); await page.waitForTimeout(300);
     await page.click('[data-act="fc-flip"]'); await page.waitForTimeout(200);
@@ -220,13 +222,11 @@ function SEED(){
     await p3.click('nav.tabs [data-tab="flashcards"]').catch(() => {}); await p3.waitForTimeout(300);
     await act(p3, "fc-open", "d1"); await p3.waitForTimeout(300);
     const reviewed = await p3.evaluate(() => ((ds => Array.isArray(ds) ? ds.find(d => d.id === "d1") : ds.d1)(JSON.parse(localStorage.getItem("coursework:v2")).decks) || {cards: []}).cards.some(c => c.seen > 0 && !c.draft));
-    ok(await p3.locator('[data-act="pro-cf-open"]').count() === 0 && (reviewed ? /^Stats and Scheduling\s*PRO$/ : /^Scheduling$/).test(((await p3.locator('[data-act="pro-dk-stats"]').allTextContents())[0] || "").trim()), "free: the deck page has Scheduling (free, with Stats marked PRO once a card's been reviewed) but no Image Cards (Pro)");
+    ok(await p3.locator('#view .row-actions [data-act="pro-cf-open"]').count() === 0 && await p3.locator('.dk-prog [data-act="pro-dk-stats"]').count() === 1, "free: the deck page has the progress panel with More Stats, and no Picture Cards button in its header");
     await act(p3, "pro-dk-stats", "d1"); await p3.waitForTimeout(300);
-    ok(await p3.locator('.pro-dk-body [data-act="pro-dk-sched"][data-id="classic"][aria-pressed="true"]').count() === 1 && await p3.locator('.pro-dk-body [data-act="pro-dk-sched"][data-id="smart"] .pro-badge').count() === 1, "free: Classic scheduling, Smart marked PRO (Smart Flashcards is Pro)");
+    ok(await p3.locator('.pro-dk-body [data-act="pro-dk-sched"]').count() === 0 && /1, 3, 7, 14 and 30 days/.test(await p3.textContent(".pro-dk-body .dk-timing")), "free: reviews on the Classic steps, said plainly, with no per-deck switch");
     ok(reviewed ? await p3.locator(".pro-dk-body .pro-peek .pro-peek-in[inert] .dk-heat").count() === 1 && await p3.locator(".pro-dk-body .dk-heat").count() === 1 : await p3.locator(".pro-dk-body .dk-heat").count() === 0, "free: deck stats are a peek of this deck's own stats (blurred and inert), and only once a card's been reviewed");
     if (reviewed) { await p3.click('.pro-dk-body [data-act="pro-peek"]'); await p3.waitForTimeout(400); ok(/Deck stats are part of Studyboard Pro/.test(await p3.textContent(".plan-sheet")), "free: See My Stats opens the Pro sheet with the reason"); await p3.keyboard.press("Escape"); await p3.waitForTimeout(200); await act(p3, "pro-dk-stats", "d1"); await p3.waitForTimeout(300); }
-    await p3.evaluate(() => document.querySelector('.pro-dk-body [data-act="pro-dk-sched"][data-id="classic"]').click()); await p3.waitForTimeout(300);
-    ok(await p3.evaluate(() => JSON.parse(localStorage.getItem("coursework:v2") || "{}")) && await p3.locator('.pro-dk-body [data-act="pro-dk-sched"][data-id="classic"][aria-pressed="true"]').count() === 1, "free: a deck can be switched to Classic");
     await p3.keyboard.press("Escape"); await p3.waitForTimeout(200);
     await p3.evaluate(() => { const b = document.querySelector('nav.tabs [data-tab="courses"]'); if (b) b.click(); }); await p3.waitForTimeout(300);
     ok(await p3.locator('.pro-tab-btn:not([data-act="pro-ins-open"]):not([data-act="pro-recap-open"])').count() === 0 && await p3.locator('.pro-tab-btn[data-act="pro-ins-open"] .pro-badge').count() === 1, "free: only Coach, tagged PRO, on courses");

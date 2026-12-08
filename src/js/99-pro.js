@@ -445,9 +445,9 @@ var SBPRO = null;
     rubric: "Feedback on your draft against the rubric before you submit.",
     insights: "Up to 3 moves for next week from your own study time, grades and focus, each applied in one tap, and what happened after.",
     focus: "Focus History: planned against actual study time for each course, Monday to Sunday. Save up to 6 focus routines, and block distracting sites on desktop.",
-    cards: "Deck stats, and picture flashcards made from your own files.",
+    cards: "Every deck reviews each card just before you'd forget it, comes due before your exam, and shows how much you're on track to remember on the day. Picture cards from your slides.",
     print: "Print or save as PDF a week agenda, term calendar, progress report or exam prep plan, from where each one lives.",
-    listen: "Hear your flashcards read aloud, made for a commute.",
+    listen: "Your due cards, or a class recap, read aloud for a walk or a commute. Mark the ones you weren't sure of and study them after.",
     versions: "Bring back an earlier note or deck from the last 30 days.",
     teachback: "Explain a topic in your own words and AI checks it against your notes.",
     smartremind: "Tight on Time: Today's Plan and a nudge say so when a task needs more time than you have free, with Plan Time.",
@@ -1061,8 +1061,10 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     return {W, R, interval, seed, next, days, spread, boxFor};
   })();
   /*FSRS-END*/
-  // Smart scheduling (FSRS) is part of Smart Flashcards, a Pro feature: without Pro every deck reviews on the Classic steps
-  const smart = d => !!d && d.sched !== "classic" && !P.locked();
+  // Smart Review: with Pro every deck reviews on Smart scheduling (FSRS), unless Settings, Study Plan, Flashcards, Review Timing says
+  // Classic. Without Pro every deck reviews on the Classic steps. (A deck's own old Classic/Smart switch, d.sched, no longer counts.)
+  const timing = () => state.settings && state.settings.reviewTiming === "classic" ? "classic" : "smart";
+  const smart = d => !!d && !P.locked() && timing() === "smart";
   const target = d => [0.85, 0.9, 0.95].includes(Number(d && d.retention)) ? Number(d.retention) : 0.9;
   // Days since the card's last review; with no date (older cards), estimated from its due date less its box's interval
   const elapsedOf = c => {
@@ -1094,13 +1096,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const mx = Math.max(1, ...ahead.map(x => x.n)), rv = d.rv || {}, weeks = 12;
     const start = addDays(today, -(weeks * 7 - 1) - ((parse(today).getDay() + 6) % 7) + 6 - 6);
     const cells = Array.from({length: weeks * 7}, (_, i) => { const day = addDays(start, i), v = Number(rv[day]) || 0; return {day, v}; }), cm = Math.max(1, ...cells.map(x => x.v));
-    const lk = P.locked(), sm = smart(d);
-    const schedCard = `<section class="pro-card"><h3>Review Scheduling</h3>
-        <div class="segb" role="group" aria-label="Review scheduling"><button type="button" data-act="pro-dk-sched" data-id="classic" aria-pressed="${!sm}">Classic</button><button type="button" data-act="pro-dk-sched" data-id="smart" aria-pressed="${sm}">Smart${lk && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button></div>
-        ${sm ? `<p class="pro-say">Smart learns how quickly you forget each card and spaces its reviews to match, so easy cards come back less often and hard ones sooner.</p>
-          <label class="f"><span class="lh">How Much to Remember</span><select data-dk-ret>${[[0.9, "90% (balanced)"], [0.95, "95% (more reviews)"], [0.85, "85% (fewer reviews)"]].map(([v, l]) => `<option value="${v}"${target(d) === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
-          : `<p class="pro-say mini">Classic brings a card back after 1, 3, 7, 14 and 30 days as you get it right.${lk ? " Smart scheduling, which learns how quickly you forget each card, comes with Studyboard Pro." : ""}</p>`}</section>`;
-    const statsCard = `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? Math.round(sumRight / Math.max(1, sumSeen) * 100) + "%" : "—"}</b><span class="mini">remembered</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
+    const lk = P.locked(), sm = smart(d), known = deckStats(d).known;
+    const schedCard = `<p class="mini dk-timing">${sm ? "Smart Review spaces each card's reviews to how quickly you forget it." : "Reviews come back after 1, 3, 7, 14 and 30 days as you get them right."} <button type="button" class="link-btn" data-act="pro-dk-timing">Review Timing</button></p>`;
+    const statsCard = `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? known + "%" : "—"}</b><span class="mini">known</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
         <h3>Reviews Coming Up</h3>
         <div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map(x => `${fmtShort(x.day)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack"><i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}).slice(0, 2) : "Today")}</span></span>`).join("")}</div>
         <h3>Last 12 Weeks</h3>
@@ -1118,9 +1116,66 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     if (!(dlg.open && dlg.querySelector(".pro-dk-body"))) openSheet(`<div class="sheet pro-sheet">${head(d.name)}<div class="sheet-body pro-dk-body"></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
     const b = dlg.querySelector(".pro-dk-body"); if (!b) return;
     b.innerHTML = statsBody(d);
-    const sel = b.querySelector("[data-dk-ret]");
-    if (sel) sel.addEventListener("change", () => { const nd = clone(state.decks[id]); nd.retention = Number(sel.value); nd.updated = Date.now(); saveDeck(nd, null); toast("Saved"); });
   }
+  /* The progress panel on the deck page (01-flashcards.js viewDeck), the deck's main view; More Stats opens the charts above.
+     With an exam still to come whose Prep Plan topics link the deck: how much of it you're on track to remember on the day, from the
+     scheduler's own memory model (FSRS: each studied card's stability, read from its last review, or from its next one when that falls
+     before the exam, as keeping up would; a card reviewed again only remembers better, so this errs low). When that can't be worked
+     out (Classic timing, nothing studied yet): % known and the cards due before the exam. Then Study N Due, the next 7 days, and the
+     deck's Weak Spots. Free: the exam line is a blurred peek of the same figures. */
+  function rememberOn(d, day, force){
+    if (!force && !smart(d)) return null;
+    const today = todayISO(), seen = d.cards.filter(c => !c.draft && c.seen > 0);
+    if (!seen.length || !day || day <= today) return null;
+    let sum = 0;
+    seen.forEach(c => {
+      const fs = c.fs && Number(c.fs.s) > 0 ? c.fs : FSRS.seed(c), due = typeof cardDueOn === "function" ? cardDueOn(c) : c.due;
+      const from = due && due < day ? (due < today ? today : due) : (c.last && isDate(c.last) ? c.last : today);
+      sum += FSRS.R(Math.max(0, dayDiff(from, day)), Math.max(0.1, Number(fs.s) || 0.1));
+    });
+    return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft).length};
+  }
+  const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  function deckPanel(d){
+    const live = d.cards.filter(c => !c.draft); if (!live.length) return "";
+    const st = deckStats(d), today = todayISO(), ex = typeof fcTopicExam === "function" ? fcTopicExam(d.id) : null, lk = P.locked();
+    let line = "";
+    if (ex) {
+      const r = rememberOn(d, ex.due, lk), when = `${ex.title}, ${fmtShort(ex.due)}`;
+      const before = live.filter(c => c.seen > 0 && (() => { const x = typeof cardDueOn === "function" ? cardDueOn(c) : c.due; return !x || x < ex.due; })()).length;
+      const body = r ? `<b>${esc(when)}:</b> on track to remember ${r.pct}%${r.n < r.all ? ` of the ${pl(r.n, "card")} you've studied` : ""}`
+        : `<b>${esc(when)}:</b> ${st.known}% known now, ${pl(before, "card")} due before then`;
+      line = lk ? P.peek(`<p class="dk-fc">${body}</p>`, {cls: "dk-peek", say: `How much of this deck you're on track to remember on the day of your ${ex.title}.`, why: `Smart Review is part of Studyboard Pro: it spaces each card's reviews to how quickly you forget it, and shows how much of the deck you're on track to remember for your ${ex.title}.`, btn: "See My Forecast"})
+        : `<p class="dk-fc">${body}</p>`;
+    }
+    const ahead = Array.from({length: 7}, (_, i) => { const day = addDays(today, i); return {day, n: live.filter(c => c.seen > 0 && (() => { const x = typeof cardDueOn === "function" ? cardDueOn(c) : c.due; return i === 0 ? (!x || x <= day) : x === day; })()).length}; });
+    const mx = Math.max(1, ...ahead.map(x => x.n)), wk = typeof weakSpots === "function" ? weakSpots([d.id]).cards.slice(0, 5) : [];
+    const dayLbl = (x, i) => i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}) : "Today";
+    const lis = window.SBLISTEN && SBLISTEN.can() && (st.due || st.fresh) ? `<button type="button" class="btn" data-act="ls-open" data-id="${esc(d.id)}">${SBLISTEN.icon}Listen${lk ? " " + PRO_BADGE : ""}</button>` : "";
+    return `<section class="dk-prog" aria-label="Progress">
+      <div class="dk-pm">${line}
+        <p class="dk-pk"><b>${st.known}%</b> known<span class="mini"> · ${st.due ? pl(st.due, "card") + " due today" : "nothing due today"}${st.fresh ? ` · ${st.fresh} new` : ""}</span></p>
+        ${st.due ? `<div class="dk-go"><button type="button" class="btn primary" data-act="fc-study" data-id="${esc(d.id)}">Study ${st.due} Due</button>${lis}</div>` : lis ? `<div class="dk-go">${lis}</div>` : ""}
+        <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em>${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
+      </div>
+      <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(x.c.front)}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">Study These ${wk.length}</button>`
+        : `<p class="mini">${live.some(c => c.seen > 0) ? "Nothing you keep missing. Cards you get wrong often show up here." : "Study the deck, and cards you keep missing show up here."}</p>`}
+        <button type="button" class="link-btn dk-more" data-act="pro-dk-stats" data-id="${esc(d.id)}">More Stats</button></div>
+    </section>`;
+  }
+  // a picture card's picture, small, in the deck's card grid
+  const cardThumb = c => { const u = c && c.img && c.img.k ? urlOf(c.img.k) : ""; return u && u !== "x" ? `<img class="fc-thumb" src="${esc(u)}" alt="" loading="lazy" draggable="false">` : `<span class="fc-thumb fc-thumb-ph" aria-hidden="true"></span>`; };
+  // Settings, Study Plan, Flashcards: Review Timing (Smart for Pro; Classic on the free plan)
+  hook("menu", () => {
+    const lk = P.locked(), sm = !lk && timing() === "smart";
+    return `<div class="cap-row sb-wide" data-group="study" data-us-key="fc-timing"><span style="flex:1;font-weight:600;min-width:12rem">Review Timing${lk ? " " + PRO_BADGE : ""}<span class="sub">${sm ? "Smart: each card comes back when you're about to forget it, and before your exam." : "Classic: cards come back after 1, 3, 7, 14 and 30 days as you get them right."}</span></span><select data-act="fc-timing" aria-label="Review timing"><option value="smart"${sm ? " selected" : ""}>Smart</option><option value="classic"${sm ? "" : " selected"}>Classic</option></select></div>`;
+  });
+  document.addEventListener("change", e => {
+    const el = e.target; if (!el || el.dataset.act !== "fc-timing") return;
+    if (el.value === "smart" && P.locked()) { el.value = "classic"; proWhy("Smart Review is part of Studyboard Pro: each card comes back when you're about to forget it, and before your exam."); return; }
+    state.settings = Object.assign({}, state.settings, {reviewTiming: el.value === "classic" ? "classic" : ""}); saveSettings();
+    toast(el.value === "classic" ? "Cards come back on the Classic steps" : "Smart Review is on for every deck"); scheduleRender();
+  });
 
   /* Images */
   const URLS = new Map();
@@ -1736,7 +1791,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const s = key ? sets.find(x => x.key === key) : sets.length === 1 ? sets[0] : null;
     if (!s) { openSheet(`<div class="sheet pro-sheet">${head("Diagram Practice")}<div class="sheet-body"><p style="margin:0">Pick a picture to practice.</p>${setRows(d, sets, false)}</div></div>`); return; }
     const items = s.cards.map((c, n) => ({id: c.id, idx: maskIdx(c), label: c.back, n: n + 1}));
-    DP = {deckId, key: s.key, items, order: shuffle(items.map(x => x.id)), pick: null, done: {}, miss: {}, bad: "", t0: Date.now(), t1: 0, count: !!(DP && DP.count && DP.deckId === deckId), counted: false, msg: "", z: {s: 1, x: 0, y: 0}};
+    DP = {deckId, key: s.key, items, order: shuffle(items.map(x => x.id)), pick: null, done: {}, miss: {}, bad: "", t0: Date.now(), t1: 0, count: DP && DP.deckId === deckId ? !!DP.count : true, counted: false, msg: "", z: {s: 1, x: 0, y: 0}};
     openSheet(`<div class="sheet pro-sheet dp-sheet">${head("Diagram Practice")}<div class="sheet-body dp-body"></div><div class="sheet-foot"><label class="dp-count"><input type="checkbox" data-dp-count${DP.count ? " checked" : ""}> <span>Count as a Review</span></label><span class="spacer"></span><button type="button" class="btn" data-act="pro-dp-again">Start Over</button></div></div>`);
     const cb = dlg.querySelector("[data-dp-count]");
     if (cb) cb.addEventListener("change", () => { if (!DP) return; DP.count = cb.checked; if (DP.count && DP.t1) countPractice(); });
@@ -1895,19 +1950,17 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   /* Deck page */
   function deckBtns(d){
     const drafts = d.cards.filter(c => c.draft && c.img).length;
-    if (P.locked()) return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">${d.cards.some(c => c.seen > 0 && !c.draft) ? `Stats and Scheduling ${PRO_BADGE}` : "Scheduling"}</button>`;
-    return `<button class="btn" data-act="pro-dk-stats" data-id="${esc(d.id)}">Stats</button><button class="btn" data-act="pro-cf-open" data-id="${esc(d.id)}">Picture Cards</button>${practiceSets(d).length ? `<button class="btn" data-act="pro-dp-open" data-id="${esc(d.id)}">Practice Diagram</button>` : ""}${drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : ""}`;
+    if (P.locked()) return "";
+    return `${practiceSets(d).length ? `<button class="btn" data-act="pro-dp-open" data-id="${esc(d.id)}">Practice Diagram</button>` : ""}${drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : ""}`;
   }
   hook("act", (act, el, id) => {
     switch (act) {
       case "pro-dk-stats": if (dlg.open && !dlg.querySelector(".pro-dk-body")) dlg.close(); openStats(id); return true;
-      case "pro-dk-sched": {
-        if (!DK || !state.decks[DK]) return true;
-        if (id === "smart" && P.locked()) { proWhy("Smart scheduling, which learns how quickly you forget each card and spaces its reviews to match, is part of Studyboard Pro."); return true; }
-        const nd = clone(state.decks[DK]); nd.sched = id === "smart" ? "smart" : "classic"; nd.updated = Date.now(); saveDeck(nd, null);
-        toast(id === "smart" ? "Smart scheduling is on for this deck" : "Classic scheduling"); openStats(DK); return true;
-      }
-      case "pro-cf-open": if (dlg.open) dlg.close(); filesSheet(id); return true;
+      // Review Timing is one setting for every deck (Settings, Study Plan)
+      case "pro-dk-timing": { if (dlg.open) dlg.close(); try { localStorage.setItem("studyboard:setCat", "study"); } catch (e) {} if (typeof menuSheet === "function") menuSheet(); try { if (window.SBUI && SBUI.reveal) SBUI.reveal('[data-us-key="fc-timing"]'); } catch (e) {} return true; }
+      case "pro-dk-weak": { const w = typeof weakSpots === "function" ? weakSpots([id]).cards.slice(0, 5) : []; if (w.length) startStudy([id], w.map(x => x.c.id)); return true; }
+      // From Slides or a Photo (beside Add Card): picture cards, Pro; the free plan sees what it does
+      case "pro-cf-open": if (dlg.open) dlg.close(); if (P.locked()) { proWhy("Picture cards are part of Studyboard Pro: cards made from your slides, diagrams and photos, with the labels covered."); return true; } filesSheet(id); return true;
       case "pro-cf-scan": scanPicked(); return true;
       case "pro-ic-drafts": { const d = state.decks[id]; if (!d) return true; const q = draftQueue(d); if (dlg.open) dlg.close(); openEditor(id, q); return true; }
       case "pro-oc-keep": if (OC) keepCurrent(); return true;
@@ -1938,12 +1991,37 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     return false;
   });
   dlg.addEventListener("close", () => { if (dlg.open) return; OC = null; CF = null; DK = null; DP = null; });
-  P.addFeature({id: "cards", name: "Smart Flashcards", where: "In each deck: Smart scheduling that learns how quickly you forget each card, stats, and picture cards from your files", icon: '<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>'});
-  Object.assign(P, {FSRS, cardRated, cardPreview, cardFace: face, deckBtns, openStats, openImageCards: filesSheet, openImageEditor: openEditor, scanImage, scanPdf, cardsFor, studyCard, openDiagramPractice: practiceOpen, imageSets: setsOf, storeImage, imageBlob: blobOf});
+  P.addFeature({id: "cards", name: "Smart Review", where: "On every deck: reviews spaced to how quickly you forget each card and timed for your exam, how much you're on track to remember, and picture cards from your slides", icon: '<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>'});
+  Object.assign(P, {FSRS, cardRated, cardPreview, cardFace: face, cardThumb, deckBtns, deckPanel, rememberOn, openStats, openImageCards: filesSheet, openImageEditor: openEditor, scanImage, scanPdf, cardsFor, studyCard, openDiagramPractice: practiceOpen, imageSets: setsOf, storeImage, imageBlob: blobOf});
 
   const css = document.createElement("style");
   css.textContent = `
 .dk-ahead{height:96px}
+.dk-prog{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px 22px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:12px 0}
+.dk-pm,.dk-ws{display:grid;gap:10px;align-content:start;min-width:0}
+.dk-prog h4{margin:0;font:700 .78rem var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.dk-fc{margin:0;font-size:1rem;line-height:1.4}
+.dk-pk{margin:0;font-size:.95rem}.dk-pk b{font:800 1.35rem var(--display)}
+.dk-go{display:flex;flex-wrap:wrap;gap:8px}
+.dk-go .btn{display:inline-flex;align-items:center;gap:6px}
+.dk-wk{display:grid;gap:6px}
+.dk-prog .dk-ahead{height:84px;margin-top:14px}
+.dk-prog .fh-stack{position:relative}
+.dk-prog .fh-stack em{position:absolute;left:0;right:0;top:-1.2em;font:600 .7rem var(--display);font-style:normal;text-align:center;color:var(--muted)}
+.dk-wl{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.dk-wc{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 0;color:inherit;font:inherit;cursor:pointer}
+.dk-wc span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dk-wc .mini{flex:none;color:var(--muted)}
+.dk-ws>.btn{justify-self:start}
+.dk-ws>p{margin:0}
+.dk-more{justify-self:start}
+.dk-peek .pro-peek-in{padding:2px 0}
+.dk-timing{margin:4px 0 0}
+.fc-pic-add{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 0}
+.fc-cell.fc-pic{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center}
+.fc-cell.fc-pic .fc-thumb{grid-row:span 2}
+.fc-thumb{width:56px;height:42px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:var(--soft);display:block}
+@media (max-width:700px){.dk-prog{grid-template-columns:1fr;padding:12px 14px}}
 .dk-heat{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
 .dk-heat span{aspect-ratio:1;border-radius:3px;background:color-mix(in srgb,var(--leaf) var(--a),var(--soft))}
 .ci-face{display:grid;gap:8px;justify-items:center;width:100%}
@@ -2741,12 +2819,20 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const setPrefs = patch => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(prefs(), patch))); } catch (e) {} };
   const TTS = () => typeof window.speechSynthesis !== "undefined" && typeof window.SpeechSynthesisUtterance === "function" ? window.speechSynthesis : null;
   /*LISTEN-START*/
-  function pickCards(cards, set, today){
-    const ok = (cards || []).filter(c => c && !c.img && !c.draft && String(c.front || "").trim() && String(c.back || "").trim());
-    const due = c => (c.seen > 0 && (!c.due || c.due <= today)) || !c.seen;
-    const tricky = c => (c.wrong || 0) > 0 && (c.right || 0) / Math.max(1, c.seen || 0) < 0.7;
-    const list = set === "all" ? ok : set === "tricky" ? ok.filter(tricky) : ok.filter(due);
-    return set === "tricky" ? list.slice().sort((a, b) => ((b.wrong || 0) - (b.right || 0)) - ((a.wrong || 0) - (a.right || 0))) : list;
+  // set: "due" (due and new, as Start Review reads them), "weak" (Weak Spots: the cards you keep missing, most-missed first) or "all".
+  // Picture cards can't be read aloud: left out (withImg: kept, to count how many were skipped)
+  function pickCards(cards, set, today, withImg){
+    if (set === "tricky") set = "weak";
+    const ok = (cards || []).filter(c => c && !c.draft && (withImg && c.img || !c.img && String(c.front || "").trim() && String(c.back || "").trim()));
+    const dueOf = c => typeof cardDue === "function" ? cardDue(c) : c.seen > 0 && (!c.due || c.due <= today);
+    const due = c => !c.seen || dueOf(c);
+    // the same rule as the Review tab's Weak Spots (01-ai-study.js weakSpots)
+    const weak = c => c.seen > 0 && (c.wrong || 0) > 0 && ((c.wrong || 0) >= (c.right || 0) || (c.box || 0) <= 1);
+    const score = c => (c.wrong || 0) * 2 - (c.right || 0) + ((c.box || 0) <= 1 ? 1 : 0);
+    if (set === "all") return ok;
+    if (set === "weak") return ok.filter(weak).sort((a, b) => score(b) - score(a));
+    // due cards first, then new ones
+    return ok.filter(due).sort((a, b) => (a.seen > 0 ? 0 : 1) - (b.seen > 0 ? 0 : 1));
   }
   function speakable(s){
     return String(s || "").replace(/<[^>]*>/g, " ").replace(/\{\{c\d+::([^}]*)\}\}/g, "$1").replace(/_{3,}/g, " blank ").replace(/[*#`~|>]+/g, " ")
@@ -2776,9 +2862,19 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function bestVoice(list, want){ const r = rankVoices(list, want).find(x => x.mine && x.tier !== "robotic"); return r ? r.v : null; }
   /*LISTEN-END*/
 
+  /* One Listen session (L): a list of cards (mode "cards"), or a passage of text read in parts (mode "text", a class recap).
+     src: where the cards come from ({deckIds} or {cards}), kept so a change of set (Due, Weak Spots, All) re-reads them.
+     unsure: the cards marked "I Wasn't Sure"; heard: the cards read to their answer (or marked), for the readiness record. */
   let L = null;
-  const deckOf = () => L && state.decks[L.deckId];
-  const cardAt = i => { const d = deckOf(); return d ? d.cards.find(c => c.id === L.ids[i]) : null; };
+  // Fewer cards than this of one exam topic heard in a session doesn't count toward its readiness (too little to say)
+  const LISTEN_MIN = 3;
+  const cardAt = i => {
+    if (!L) return null;
+    if (L.mode === "text") { const t = L.parts[L.ids[i]]; return t == null ? null : {id: "p" + i, front: t, back: ""}; }
+    const it = L.items[L.ids[i]]; if (!it) return null;
+    const d = it.deckId && state.decks[it.deckId];
+    return (d && d.cards.find(c => c.id === it.id)) || it.c;
+  };
   function voices(){ const t = TTS(); return t ? t.getVoices() : []; }
   function voiceFor(){
     const v = voices(), want = prefs().voice;
@@ -2811,21 +2907,34 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     toast(why === "not-allowed" ? "Your browser blocked reading aloud. Tap Play again." : none ? "This device has no voice installed for reading aloud. Add one in your system's speech or accessibility settings." : "Couldn't read that card aloud. Try another voice.");
   }
   const wait = (ms, run) => new Promise(res => { L.timer = setTimeout(() => res(L && L.run === run), ms); });
+  function finish(){
+    L.playing = false; L.i = Math.max(0, L.ids.length - 1); L.side = "b"; L.end = true;
+    if (L.mode === "cards" && !L.preview) recordListen();
+    draw();
+    if (L.preview) toast(L.mode === "text" ? "That's the free preview. Listen to the whole recap with Studyboard Pro." : "That's the free preview. Listen to every card with Studyboard Pro.");
+  }
   async function loop(){
     if (!L) return;
     const run = ++L.run;
     while (L && L.run === run && L.playing) {
       const c = cardAt(L.i);
       if (!c) {
-        if (prefs().loop && L.ids.length && !L.preview) { L.i = 0; L.side = "a"; draw(); continue; }
-        L.playing = false; L.i = Math.max(0, L.ids.length - 1); L.side = "b"; L.end = true; draw(); toast(L.preview ? "That's the free preview. Listen to every card with Studyboard Pro." : "That's every card in the list."); break;
+        if (prefs().loop && L.ids.length && !L.preview && L.mode === "cards") { L.i = 0; L.side = "a"; draw(); continue; }
+        finish(); break;
+      }
+      // a passage: each part in turn, with a short breath between
+      if (L.mode === "text") {
+        meta(c); draw();
+        await say(speakable(c.front), run); if (!L || L.run !== run || !L.playing) break;
+        if (!(await wait(600, run)) || !L.playing) break;
+        L.i++; continue;
       }
       const first = prefs().order === "back" ? c.back : c.front, second = prefs().order === "back" ? c.front : c.back;
       if (L.side === "a") {
         meta(c); draw();
         await say(speakable(first), run); if (!L || L.run !== run || !L.playing) break;
         if (!(await wait(Math.max(1, Number(prefs().gap) || 4) * 1000, run)) || !L.playing) break;
-        L.side = "b"; draw();
+        L.side = "b"; L.heard.add(L.ids[L.i]); draw();
       }
       await say(speakable(second), run); if (!L || L.run !== run || !L.playing) break;
       if (!(await wait(1400, run)) || !L.playing) break;
@@ -2833,50 +2942,191 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     }
   }
   function stopSpeech(){ const t = TTS(); if (t && (t.speaking || t.pending || t.paused)) try { t.cancel(); } catch (e) {} if (L) { clearTimeout(L.timer); L.run++; L.u = null; } }
-  function play(){ if (!L || !L.ids.length) return; L.playing = true; L.end = false; if (L.i >= L.ids.length) { L.i = 0; L.side = "a"; } stopSpeech(); loop(); draw(); }
+  function play(){ if (!L || !L.ids.length) return; L.playing = true; L.end = false; if (L.i >= L.ids.length || (L.i === L.ids.length - 1 && L.side === "b")) { L.i = 0; L.side = "a"; } stopSpeech(); loop(); draw(); }
   function pause(){ if (!L) return; L.playing = false; stopSpeech(); draw(); }
-  function step(n){ if (!L || !L.ids.length) return; const was = L.playing; stopSpeech(); L.i = Math.max(0, Math.min(L.ids.length - 1, L.i + n)); L.side = "a"; if (was) { L.playing = true; loop(); } draw(); }
+  function step(n){ if (!L || !L.ids.length) return; const was = L.playing; stopSpeech(); L.i = Math.max(0, Math.min(L.ids.length - 1, L.i + n)); L.side = "a"; L.end = false; if (was) { L.playing = true; loop(); } draw(); }
+  // I Wasn't Sure: marks the card on screen (again: unmarks it). Playing carries on.
+  function unsure(){
+    if (!L || L.mode !== "cards" || !L.ids.length) return;
+    const id = L.ids[Math.min(L.i, L.ids.length - 1)];
+    if (L.unsure.has(id)) L.unsure.delete(id); else { L.unsure.add(id); L.heard.add(id); }
+    if (typeof sbHaptic === "function") sbHaptic("tap");
+    draw();
+  }
   function meta(c){
     try {
       if (!("mediaSession" in navigator) || typeof MediaMetadata !== "function") return;
-      const d = deckOf(); navigator.mediaSession.metadata = new MediaMetadata({title: speakable(c.front).slice(0, 80), artist: d ? d.name : "Flashcards", album: "Studyboard"});
+      navigator.mediaSession.metadata = new MediaMetadata({title: speakable(c.front).slice(0, 80), artist: L.title || "Flashcards", album: "Studyboard"});
       navigator.mediaSession.setActionHandler("play", play); navigator.mediaSession.setActionHandler("pause", pause);
-      navigator.mediaSession.setActionHandler("nexttrack", () => step(1)); navigator.mediaSession.setActionHandler("previoustrack", () => step(-1));
+      navigator.mediaSession.setActionHandler("nexttrack", () => step(1));
+      // headphones' "previous" button: on cards it marks the card I Wasn't Sure (hands-free on a walk); in a passage it goes back a part
+      navigator.mediaSession.setActionHandler("previoustrack", () => L && L.mode === "cards" ? unsure() : step(-1));
     } catch (e) {}
   }
   function release(){
+    try { if (L && L.mode === "cards" && !L.preview) recordListen(); } catch (e) {}
     stopSpeech(); L = null;
     try { if ("mediaSession" in navigator) { navigator.mediaSession.metadata = null; ["play", "pause", "nexttrack", "previoustrack"].forEach(a => navigator.mediaSession.setActionHandler(a, null)); } } catch (e) {}
   }
 
-  /* The sheet */
+  /* What a session reads */
+  // [{deckId, c}] from the request: given cards (ids or card objects), given decks, or the decks linked to an exam topic
+  function sourceOf(o){
+    const out = [], seen = new Set(), add = (deckId, c) => { if (c && c.id && !seen.has(c.id)) { seen.add(c.id); out.push({deckId, c}); } };
+    const live = id => { const d = state.decks[id]; return d && !d.archived ? d : null; };
+    if (Array.isArray(o.cards) && o.cards.length) {
+      const where = {}; Object.values(state.decks || {}).forEach(d => (d.cards || []).forEach(c => { where[c.id] = d.id; }));
+      o.cards.forEach(x => {
+        const id = typeof x === "string" ? x : x && x.id, d = live((x && x.deckId) || where[id]);
+        const c = d ? d.cards.find(k => k.id === id) : x && typeof x === "object" && x.front ? x : null;
+        if (c) add(d ? d.id : "", c);
+      });
+      return out;
+    }
+    let decks = (Array.isArray(o.deckIds) ? o.deckIds : []).map(id => ({id}));
+    if (!decks.length && o.examId) decks = topicDecks(o.examId, o.topicId);
+    decks.forEach(x => { const d = live(x.id); if (!d) return; const only = x.cardIds ? new Set(x.cardIds) : null; d.cards.forEach(c => { if (!only || only.has(c.id)) add(d.id, c); }); });
+    return out;
+  }
+  const examTopics = ex => ex && ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics : [];
+  // an exam's (or one topic's) linked decks: [{id, cardIds?}] (a link can name the cards it covers)
+  function topicDecks(examId, topicId){
+    const ex = state.tasks[examId], m = {};
+    examTopics(ex).filter(t => !topicId || t.id === topicId).forEach(t => (t.links || []).forEach(l => {
+      if (!l || l.k !== "deck" || !state.decks[l.id]) return;
+      const ids = Array.isArray(l.cardIds) && l.cardIds.length ? l.cardIds : null, had = m[l.id];
+      m[l.id] = {id: l.id, cardIds: had === undefined ? ids : had.cardIds && ids ? had.cardIds.concat(ids) : null};
+    }));
+    return Object.values(m);
+  }
+  // Which exam topic each card counts toward: {cardId: {examId, topicId}}. The request's own topic when it names one; else a card
+  // tagged with its topic when it was made; else a topic that links the card's deck (the nearest exam first).
+  function topicsFor(items, o){
+    const m = {}, today = todayISO();
+    const exams = Object.values(state.tasks || {}).filter(t => t && t.status !== "done" && t.due && t.due >= today && examTopics(t).length && (!o.examId || t.id === o.examId)).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
+    const ok = (exId, tpId) => exams.some(e => e.id === exId && examTopics(e).some(t => t.id === tpId));
+    if (o.examId && o.topicId && ok(o.examId, o.topicId)) { items.forEach(x => { m[x.c.id] = {examId: o.examId, topicId: o.topicId}; }); return m; }
+    items.forEach(x => { if (x.c.examId && x.c.topicId && ok(x.c.examId, x.c.topicId)) m[x.c.id] = {examId: x.c.examId, topicId: x.c.topicId}; });
+    const byDeck = {}; items.forEach(x => { if (!m[x.c.id] && x.deckId) (byDeck[x.deckId] = byDeck[x.deckId] || []).push(x.c.id); });
+    exams.forEach(ex => examTopics(ex).forEach(t => (t.links || []).forEach(l => {
+      if (!l || l.k !== "deck" || !byDeck[l.id]) return;
+      const only = Array.isArray(l.cardIds) && l.cardIds.length ? new Set(l.cardIds) : null;
+      byDeck[l.id].forEach(id => { if (!m[id] && (!only || only.has(id))) m[id] = {examId: ex.id, topicId: t.id}; });
+    })));
+    return m;
+  }
+  // A passage in parts a few sentences long: its own paragraphs, short lines (a heading, list items) joined, long ones split at sentences
+  function partsOf(text){
+    const lines = String(text || "").replace(/\r/g, "").split(/\n+/).map(s => s.replace(/^\s*(?:#{1,4}|[-•*]|\d+[.)])\s+/, "").trim()).filter(Boolean), out = [];
+    let cur = "";
+    const push = s => { if (s) out.push(s); };
+    lines.forEach(ln => {
+      const one = /[.!?:]$/.test(ln) ? ln : ln + ".";
+      if (one.length > 420) { push(cur); cur = ""; let acc = ""; (one.match(/[^.!?]+[.!?]+["')\]]*\s*/g) || [one]).forEach(s => { if ((acc + s).length > 360 && acc) { push(acc.trim()); acc = ""; } acc += s; }); push(acc.trim()); return; }
+      if ((cur + " " + one).length > 360 && cur) { push(cur); cur = ""; }
+      cur = cur ? cur + " " + one : one;
+      if (cur.length > 160) { push(cur); cur = ""; }
+    });
+    push(cur);
+    return out;
+  }
+  const minutesOf = text => Math.max(1, Math.round(String(text || "").split(/\s+/).filter(Boolean).length / 150));
+  function rebuild(){
+    if (L.mode === "text") { L.ids = L.parts.map((_, i) => i).slice(0, L.preview ? FREE_N : Infinity); L.i = 0; L.side = "a"; L.end = false; return; }
+    const set = setOf(), today = todayISO(), all = sourceOf(L.src), cards = all.map(x => x.c);
+    const pick = pickCards(cards, set, today), keep = new Set(pick.map(c => c.id));
+    // picture cards can't be read aloud: said, not hidden
+    L.skipped = pickCards(cards, set, today, true).filter(c => c.img).length;
+    // (kept across a change of set, so the cards marked before it still count and can be studied)
+    all.forEach(x => { if (keep.has(x.c.id)) L.items[x.c.id] = {id: x.c.id, deckId: x.deckId, c: x.c}; });
+    L.ids = pick.map(c => c.id).slice(0, L.preview ? FREE_N : LISTEN_MAX);
+    Object.assign(L.topics, topicsFor(all.filter(x => keep.has(x.c.id)), L.src));
+    L.i = 0; L.side = "a"; L.end = false;
+  }
+  const setOf = () => { const s = prefs().set; return s === "tricky" ? "weak" : s === "all" || s === "weak" ? s : "due"; };
+  const LISTEN_MAX = 60;
+  // o: a deck's id, or {cards?, deckIds?, examId?, topicId?, text?, title?}
+  function open(o){
+    if (typeof o === "string") o = {deckIds: [o]};
+    o = o || {};
+    const text = typeof o.text === "string" ? o.text.trim() : "";
+    const decks = (o.deckIds || []).map(id => state.decks[id]).filter(Boolean);
+    if (!text && !(o.cards && o.cards.length) && !decks.length && !o.examId) return;
+    if (!TTS()) { toast("This device can't read text aloud."); return; }
+    if (L) release();
+    const ex = o.examId && state.tasks[o.examId], tp = ex && o.topicId ? examTopics(ex).find(t => t.id === o.topicId) : null;
+    const title = o.title || (tp ? tp.name : decks.length === 1 ? decks[0].name : decks.length > 1 ? `${decks.length} decks` : ex ? ex.title : "Your cards");
+    L = {mode: text ? "text" : "cards", src: o, title, parts: text ? partsOf(text) : [], items: {}, topics: {}, ids: [], i: 0, side: "a", playing: false, timer: 0, run: 0,
+      preview: P.locked(), unsure: new Set(), heard: new Set(), skipped: 0, recKey: "", saved: []};
+    rebuild();
+    openSheet(`<div class="sheet ls-sheet">${head("Listen")}<div class="sheet-body ls-body"></div><div class="sheet-foot ls-sfoot"></div></div>`);
+    draw();
+    const t = TTS(); if (t && !voices().length && "onvoiceschanged" in t) t.onvoiceschanged = () => { if (L) draw(); };
+  }
+  // The cards marked I Wasn't Sure, read to the exam's readiness: right = heard and not marked, per exam topic. Once a session
+  // (again only if the marks changed since). quiet: no toast (the summary says it).
+  function recordListen(quiet){
+    if (!L || L.mode !== "cards" || L.preview || !window.SBPREP || !SBPREP.record) return [];
+    const by = {};
+    L.heard.forEach(id => { const tp = L.topics[id]; if (!tp) return; const k = tp.examId + "|" + tp.topicId, g = by[k] || (by[k] = {examId: tp.examId, topicId: tp.topicId, right: 0, total: 0}); g.total++; if (!L.unsure.has(id)) g.right++; });
+    const gs = Object.values(by).filter(g => g.total >= LISTEN_MIN), key = JSON.stringify(gs);
+    if (!gs.length || key === L.recKey) return L.saved;
+    L.recKey = key;
+    gs.forEach((g, i) => { try { SBPREP.record(g.examId, g.topicId, {src: "listen", right: g.right, total: g.total, quiet: quiet || i < gs.length - 1}); } catch (e) {} });
+    L.saved = gs;
+    return gs;
+  }
+  // Study the N You Marked: they come due today (one undoable step), then Study opens on just those
+  function studyMarked(){
+    if (!L || !L.unsure.size) return;
+    recordListen(true);
+    const ids = [...L.unsure], today = todayISO(), byDeck = {};
+    ids.forEach(id => { const it = L.items[id]; if (it && it.deckId && state.decks[it.deckId]) (byDeck[it.deckId] = byDeck[it.deckId] || []).push(id); });
+    // (a card not studied yet is new, so it's in today's review already)
+    let n = 0;
+    const ch = Object.keys(byDeck).map(did => {
+      const d = clone(state.decks[did]); let k = 0;
+      d.cards.forEach(c => { if (byDeck[did].includes(c.id) && c.seen > 0 && c.due !== today) { c.due = today; k++; } });
+      if (!k) return null; n += k; d.updated = Date.now();
+      return {kind: "deck", id: did, after: d};
+    }).filter(Boolean);
+    if (ch.length) applyChanges(ch, `${n} card${n === 1 ? "" : "s"} you weren't sure of ${n === 1 ? "is" : "are"} due today`);
+    if (dlg.open) dlg.close();
+    if (typeof startStudy === "function" && Object.keys(byDeck).length) startStudy(Object.keys(byDeck), ids);
+  }
+
+  /* The sheet: the player first (the card, big, and its controls), then what to listen to, then Voice and Pace folded away */
   const ICO = {
     play: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
     pause: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>',
     prev: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M19 6l-9 6 9 6z"/></svg>',
-    next: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14M5 6l9 6-9 6z"/></svg>'
+    next: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14M5 6l9 6-9 6z"/></svg>',
+    flag: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>'
   };
   const LISTEN_ICON = '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>';
-  function rebuild(){
-    const d = deckOf(); if (!d) return;
-    L.ids = pickCards(d.cards, prefs().set, todayISO()).map(c => c.id).slice(0, L.preview ? FREE_N : Infinity);
-    L.i = 0; L.side = "a"; L.end = false;
+  const LS_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + LISTEN_ICON + "</svg>";
+  const exName = id => { const e = state.tasks[id]; return e ? e.title : ""; };
+  const tpName = (exId, tpId) => { const t = examTopics(state.tasks[exId]).find(x => x.id === tpId); return t ? t.name : ""; };
+  function endHtml(){
+    if (L.mode === "text") return `<div class="ls-end"><p><b>That's the whole recap.</b></p></div>`;
+    const heard = L.heard.size, m = L.unsure.size;
+    const saved = (L.saved || []).map(g => `${esc(tpName(g.examId, g.topicId))} (${g.right} of ${g.total} known)`).filter(Boolean);
+    const ex = (L.saved || [])[0] ? exName(L.saved[0].examId) : "";
+    return `<div class="ls-end" role="status"><p><b>You heard ${heard} card${heard === 1 ? "" : "s"}.</b> ${m ? `You weren't sure of ${m}.` : heard ? "You were sure of every one." : ""}</p>
+      ${saved.length && ex ? `<p class="mini">Counted toward your ${esc(ex)}: ${saved.join(", ")}.</p>` : ""}
+      ${m ? `<p class="mini">Study them now and they come back sooner.</p>` : ""}</div>`;
   }
-  function open(deckId){
-    const d = state.decks[deckId]; if (!d) return;
-    if (!TTS()) { toast("This device can't read text aloud."); return; }
-    if (L) release();
-    L = {deckId, ids: [], i: 0, side: "a", playing: false, timer: 0, run: 0, preview: P.locked()};
-    rebuild();
-    openSheet(`<div class="sheet ls-sheet">${head("Listen")}<div class="sheet-body ls-body"></div><div class="sheet-foot"><span class="mini ls-foot">Listening doesn't count as a review. Study the deck to rate cards.</span><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
-    draw();
-    const t = TTS(); if (t && !voices().length && "onvoiceschanged" in t) t.onvoiceschanged = () => { if (L) draw(); };
+  function footHtml(){
+    const m = L && L.mode === "cards" ? L.unsure.size : 0;
+    if (m && L.end) return `<span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button><button type="button" class="btn primary" data-act="ls-marked">Study the ${m} You Marked</button>`;
+    const say = L && L.mode === "text" ? "" : m ? `${m} marked. Study them when you finish.` : "Not sure of a card? Tap I Wasn't Sure and study it after.";
+    return `<span class="mini ls-foot">${esc(say)}</span><span class="spacer"></span>${m ? `<button type="button" class="btn" data-act="ls-marked">Study the ${m} You Marked</button>` : ""}<button type="button" class="btn primary" data-act="close">Done</button>`;
   }
   function draw(){
     const b = dlg.querySelector(".ls-body"); if (!b || !L) return;
-    const d = deckOf(), p = prefs(), c = cardAt(L.i), n = L.ids.length;
-    const seg = (key, val, label) => `<button type="button" data-act="ls-set" data-k="${key}" data-id="${val}" aria-pressed="${String(p[key]) === String(val)}">${label}</button>`;
-    const first = c ? (p.order === "back" ? c.back : c.front) : "", second = c ? (p.order === "back" ? c.front : c.back) : "";
+    const p = prefs(), c = cardAt(L.i), n = L.ids.length, txt = L.mode === "text", set = setOf();
+    const seg = (key, val, label, on) => `<button type="button" data-act="ls-set" data-k="${key}" data-id="${val}" aria-pressed="${on == null ? String(p[key]) === String(val) : on}">${label}</button>`;
+    const first = c ? (txt || p.order !== "back" ? c.front : c.back) : "", second = c ? (p.order === "back" ? c.front : c.back) : "";
     const ranked = rankVoices(voices(), navigator.language || "en"), mine = ranked.filter(x => x.mine), others = ranked.filter(x => !x.mine), auto = bestVoice(voices(), navigator.language || "en");
     const TIER = {natural: "Natural", enhanced: "Enhanced"};
     const vOpt = x => `<option value="${esc(x.v.voiceURI)}"${x.v.voiceURI === p.voice ? " selected" : ""}>${esc(x.v.name)}${x.v.lang ? ` (${esc(x.v.lang)})` : ""}${TIER[x.tier] ? ` · ${TIER[x.tier]}` : ""}</option>`;
@@ -2885,25 +3135,34 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       : /Windows/.test(ua) ? "For a more natural voice, open Studyboard in Microsoft Edge (it has Natural voices), or add voices in Settings, Time and Language, Speech."
       : /Android/.test(ua) ? "For a more natural voice, update Speech Services by Google and download a voice in its settings, then choose it here."
       : "Only basic voices are installed on this device. Chrome and Edge come with more natural voices.";
-    const pro = L.preview ? `<div class="ls-pro${L.end ? " on" : ""}"><span>${L.end ? "That's the free preview." : `A free preview: the first ${FREE_N} cards.`} Listen to the whole deck with Studyboard Pro.</span><button type="button" class="btn small primary" data-act="ls-pro">Unlock with Pro</button></div>` : "";
-    b.innerHTML = `${pro}<p class="ls-deck"><b>${esc(d ? d.name : "")}</b><span class="mini">${n ? `Card ${Math.min(n, L.i + 1)} of ${n}` : ""}</span></p>
-      ${n ? `<div class="ls-card" aria-live="polite"><span class="ls-side">${L.side === "a" ? (p.order === "back" ? "Back" : "Front") : (p.order === "back" ? "Front" : "Back")}</span>
-          <p class="ls-a${L.side === "a" ? " on" : ""}">${esc(first)}</p>${L.side === "b" ? `<p class="ls-b on">${esc(second)}</p>` : `<p class="ls-b ls-hidden" aria-hidden="true">${L.playing ? "Answer in your head…" : "The answer is read after the pause."}</p>`}</div>
-        <div class="ls-ctl"><button type="button" class="icon-btn ls-step" data-act="ls-step" data-id="-1" aria-label="Previous card" ${L.i ? "" : "disabled"}>${ICO.prev}</button>
+    const what = txt ? "the whole recap" : "every card";
+    const pro = L.preview ? `<div class="ls-pro${L.end ? " on" : ""}"><span>${L.end ? "That's the free preview." : `A free preview: the first ${FREE_N} ${txt ? "parts" : "cards"}.`} Listen to ${what} with Studyboard Pro.</span><button type="button" class="btn small${L.end ? " primary" : ""}" data-act="ls-pro">Unlock with Pro</button></div>` : "";
+    const id = n ? L.ids[Math.min(L.i, n - 1)] : null, marked = !txt && id != null && L.unsure.has(id);
+    const sideLbl = txt ? "" : L.side === "a" ? (p.order === "back" ? "Back" : "Front") : (p.order === "back" ? "Front" : "Back");
+    const empty = txt ? "There's nothing to read in this recap yet." : set === "weak" ? "No Weak Spots here yet. Cards you keep missing show up here." : set === "due" ? "Nothing is due right now. Choose All to listen anyway." : "No cards with text to read here.";
+    const unsureBtn = txt ? "" : `<button type="button" class="btn ls-unsure${marked ? " on" : ""}" data-act="ls-unsure" aria-pressed="${marked}" aria-keyshortcuts="U">${ICO.flag}${marked ? "Marked: Not Sure" : "I Wasn't Sure"}</button>`;
+    b.innerHTML = `${pro}<p class="ls-deck"><b>${esc(L.title)}</b><span class="mini">${n ? `${txt ? "Part" : "Card"} ${Math.min(n, L.i + 1)} of ${n}` : ""}</span></p>
+      ${n ? `<div class="ls-card${marked ? " marked" : ""}${txt ? " ls-text" : ""}" aria-live="polite">${sideLbl ? `<span class="ls-side">${sideLbl}</span>` : ""}
+          <p class="ls-a${L.side === "a" || txt ? " on" : ""}">${esc(first)}</p>${txt ? "" : L.side === "b" ? `<p class="ls-b on">${esc(second)}</p>` : `<p class="ls-b ls-hidden" aria-hidden="true">${L.playing ? "Answer in your head…" : "The answer is read after the pause."}</p>`}</div>
+        <div class="ls-ctl"><button type="button" class="icon-btn ls-step" data-act="ls-step" data-id="-1" aria-label="Previous ${txt ? "part" : "card"}" ${L.i ? "" : "disabled"}>${ICO.prev}</button>
           <button type="button" class="ls-play" data-act="ls-play" aria-label="${L.playing ? "Pause" : "Play"}">${L.playing ? ICO.pause : ICO.play}</button>
-          <button type="button" class="icon-btn ls-step" data-act="ls-step" data-id="1" aria-label="Next card" ${L.i < n - 1 ? "" : "disabled"}>${ICO.next}</button></div>
-        <div class="ls-prog" aria-hidden="true"><i style="width:${n ? Math.round((L.i + (L.side === "b" ? 0.5 : 0)) / n * 100) : 0}%"></i></div>`
-        : `<p class="ls-empty">${p.set === "tricky" ? "No tricky cards in this deck. Cards you miss often show up here." : p.set === "due" ? "Nothing is due in this deck right now. Choose All Cards to listen anyway." : "This deck has no cards with text to read."}</p>`}
-      <div class="ls-opts">
-        <div class="f"><span class="lh">Cards</span><div class="segb" role="group" aria-label="Cards">${seg("set", "due", "Due and New")}${seg("set", "all", "All Cards")}${seg("set", "tricky", "Tricky")}</div></div>
-        <div class="f"><span class="lh">Read First</span><div class="segb" role="group" aria-label="Read first">${seg("order", "front", "Front")}${seg("order", "back", "Back")}</div></div>
+          <button type="button" class="icon-btn ls-step" data-act="ls-step" data-id="1" aria-label="Next ${txt ? "part" : "card"}" ${L.i < n - 1 ? "" : "disabled"}>${ICO.next}</button></div>
+        ${unsureBtn ? `<div class="ls-uw">${unsureBtn}</div>` : ""}
+        <div class="ls-prog" aria-hidden="true"><i style="width:${n ? Math.round((L.end ? n : L.i + (L.side === "b" ? 0.5 : 0)) / n * 100) : 0}%"></i></div>
+        ${L.end ? endHtml() : ""}`
+        : `<p class="ls-empty">${empty}</p>`}
+      ${txt ? "" : `<div class="ls-set"><div class="segb" role="group" aria-label="Cards to listen to">${seg("set", "due", "Due", set === "due")}${seg("set", "weak", "Weak Spots", set === "weak")}${seg("set", "all", "All", set === "all")}</div>${L.skipped ? `<span class="mini ls-skip">${L.skipped} picture card${L.skipped === 1 ? "" : "s"} skipped</span>` : ""}</div>`}
+      <details class="ls-opts"${L.vp ? " open" : ""}><summary>Voice and Pace</summary><div class="ls-optb">
+        ${txt ? "" : `<div class="f"><span class="lh">Read First</span><div class="segb" role="group" aria-label="Read first">${seg("order", "front", "Front")}${seg("order", "back", "Back")}</div></div>`}
         <div class="two">
-          <label class="f">Pause Before the Answer<select data-ls="gap">${[2, 4, 6, 8, 12].map(s => `<option value="${s}"${Number(p.gap) === s ? " selected" : ""}>${s} seconds</option>`).join("")}</select></label>
+          ${txt ? "" : `<label class="f">Pause Before the Answer<select data-ls="gap">${[2, 4, 6, 8, 12].map(s => `<option value="${s}"${Number(p.gap) === s ? " selected" : ""}>${s} seconds</option>`).join("")}</select></label>`}
           <label class="f">Speed<select data-ls="rate">${[[0.8, "Slower"], [1, "Normal"], [1.2, "Faster"], [1.5, "Fastest"]].map(([v, l]) => `<option value="${v}"${Number(p.rate) === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
         </div>
         <label class="f">Voice<select data-ls="voice"><option value="">Automatic${auto ? ` (${esc(auto.name)})` : ""}</option>${mine.map(vOpt).join("")}${others.length ? `<optgroup label="Other languages">${others.map(vOpt).join("")}</optgroup>` : ""}</select></label>${tip ? `<p class="mini ls-vtip">${esc(tip)}</p>` : ""}
-        ${L.preview ? "" : `<label class="ls-loop"><input type="checkbox" data-ls="loop"${p.loop ? " checked" : ""}> Start again at the end</label>`}
-      </div>`;
+        ${L.preview || txt ? "" : `<label class="ls-loop"><input type="checkbox" data-ls="loop"${p.loop ? " checked" : ""}> Start again at the end</label>`}
+      </div></details>`;
+    const f = dlg.querySelector(".ls-sfoot"); if (f) f.innerHTML = footHtml();
+    const det = b.querySelector(".ls-opts"); if (det) det.addEventListener("toggle", () => { if (L) L.vp = det.open; });
     b.querySelectorAll("[data-ls]").forEach(el => el.addEventListener("change", () => {
       const k = el.dataset.ls, v = k === "loop" ? el.checked : k === "voice" ? el.value : Number(el.value);
       setPrefs({[k]: v});
@@ -2913,10 +3172,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   dlg.addEventListener("close", () => { if (!dlg.open && L) release(); });
   document.addEventListener("keydown", e => {
-    if (!L || !dlg.open || !dlg.querySelector(".ls-body") || e.target.closest("select,input,textarea")) return;
+    if (!L || !dlg.open || !dlg.querySelector(".ls-body") || e.target.closest("select,input,textarea,summary")) return;
     if (e.key === " ") { e.preventDefault(); L.playing ? pause() : play(); }
     else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+    else if ((e.key === "u" || e.key === "U") && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); unsure(); }
   });
   document.addEventListener("visibilitychange", () => { if (L && L.playing && document.hidden && !("mediaSession" in navigator)) pause(); });
 
@@ -2949,17 +3209,24 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   hook("act", (act, el, id) => {
     switch (act) {
       case "ls-open": if (dlg.open) dlg.close(); open(id); return true;
+      // Start Review's Listen: every due card across the decks Start Review would study
+      case "ls-review": { const ids = typeof readyDecks === "function" ? readyDecks(el.dataset.course || "all") : []; const c = el.dataset.course && el.dataset.course !== "all" && courseOf(el.dataset.course); if (dlg.open) dlg.close(); open({deckIds: ids, title: c ? `${courseLabel(c)} review` : "Today's review"}); return true; }
+      case "ls-unsure": unsure(); return true;
+      case "ls-marked": studyMarked(); return true;
       case "ls-play": if (L) (L.playing ? pause() : play()); return true;
       case "ls-step": step(Number(id) || 1); return true;
-      case "ls-set": { if (!L) return true; const k = el.dataset.k; setPrefs({[k]: id}); if (k === "set") { const was = L.playing; pause(); rebuild(); if (was) play(); } else if (L.playing) { stopSpeech(); L.side = "a"; loop(); } draw(); return true; }
+      case "ls-set": { if (!L) return true; const k = el.dataset.k; setPrefs({[k]: k === "set" && id === "tricky" ? "weak" : id}); if (k === "set") { const was = L.playing; pause(); rebuild(); if (was) play(); } else if (L.playing) { stopSpeech(); L.side = "a"; loop(); } draw(); return true; }
       case "ls-pro": if (dlg.open) dlg.close(); proWhy(WHY); return true;
       case "ls-hide": try { localStorage.setItem("studyboard:listenHide", todayISO()); } catch (e) {} scheduleRender(); return true;
     }
     return false;
   });
 
-  P.addFeature({id: "listen", name: "Listen", where: "In each deck, and on Today's Plan before a commute: your cards read aloud", icon: LISTEN_ICON});
+  P.addFeature({id: "listen", name: "Listen", where: "On Start Review, in each deck, on a class recap, and on Today's Plan before a commute: your cards read aloud", icon: LISTEN_ICON});
   Object.assign(P, {openListen: open, ttsVoice: voiceFor, ttsRate: () => prefs().rate});
+  // The Listen contract: open({cards?, deckIds?, examId?, topicId?, text?, title?}) on a set of cards or a passage of text (a class recap).
+  // can(): whether this device reads aloud; minutes(text): about how long a passage takes
+  window.SBLISTEN = {open, can: () => !!TTS(), minutes: minutesOf, parts: partsOf, pick: pickCards, icon: LS_SVG};
 
   const css = document.createElement("style");
   css.textContent = `
@@ -2979,7 +3246,20 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .ls-step{width:44px;height:44px}
 .ls-prog{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}
 .ls-prog i{display:block;height:100%;background:var(--accent);transition:width .3s}
-.ls-opts{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.ls-opts{border-top:1px solid var(--line);padding-top:10px}
+.ls-opts>summary{cursor:pointer;font:600 .92rem var(--display);color:var(--muted);padding:4px 0;list-style-position:inside}
+.ls-opts[open]>summary{margin-bottom:8px}
+.ls-optb{display:grid;gap:10px}
+.ls-uw{display:flex;justify-content:center;margin-top:-4px}
+.ls-unsure{display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.ls-unsure.on{border-color:#E0A030;background:color-mix(in srgb,#FFB443 16%,var(--surface));color:var(--ink)}
+.ls-card.marked{border-color:#E0A030;box-shadow:0 0 0 2px color-mix(in srgb,#FFB443 45%,transparent),var(--shadow)}
+.ls-card.ls-text p{font:500 1.08rem/1.55 var(--body,inherit)}
+.ls-set{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.ls-set .segb{flex:none}
+.ls-skip{color:var(--muted)}
+.ls-end{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.ls-end p{margin:0}.ls-end p+p{margin-top:4px}
 .ls-loop{display:flex;gap:8px;align-items:center}
 .ls-vtip{margin:-4px 0 0}
 .ls-opts select{max-width:100%;min-width:0}

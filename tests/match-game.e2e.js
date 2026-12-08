@@ -97,10 +97,11 @@ async function deckGame(browser){
   const {ctx, page, errs} = await boot(browser);
   await openDeck(page, "d1");
   const btn = await page.$('[data-fc-deck="d1"] [data-act="mt-start"]');
-  ok(!!btn && (await btn.innerText()).trim() === "Match", "the deck page has a Match button next to Study and Make a Quiz");
-  ok(await page.evaluate(() => { const a = [...document.querySelectorAll('[data-fc-deck="d1"] .row-actions .btn')].map(b => b.dataset.act); return a.indexOf("mt-start") === a.indexOf("fc-quiz") + 1; }), "Match sits right after Make a Quiz");
+  ok(!!btn && (await btn.innerText()).trim() === "Match", "the deck page has a Match button");
+  ok(await page.evaluate(() => { const b = document.querySelector('[data-fc-deck="d1"] [data-act="mt-start"]'), out = [...document.querySelectorAll('[data-fc-deck="d1"] .row-actions > .btn')].map(x => x.dataset.act); return !!b.closest(".ra-menu") && out.join(",") === "fc-study,lrn-start,fc-quiz"; }), "Match is under the deck's More, after Study, Learn and Practice Quiz");
+  await page.click('[data-fc-deck="d1"] .ra-more-btn');
   const before = await deckOf(page, "d1");
-  await btn.click(); await page.waitForSelector("dialog[open] [data-mt-play]");
+  await page.click('[data-fc-deck="d1"] [data-act="mt-start"]'); await page.waitForSelector("dialog[open] [data-mt-play]");
   let ts = await tiles(page);
   ok(ts.length === 12 && ts.filter(t => t.side === "t").length === 6 && ts.filter(t => t.side === "d").length === 6, "12 tiles: 6 terms and 6 definitions");
   ok(ts.every(t => t.tag === "BUTTON" && /^(Term|Definition): /.test(t.label) && (t.title === t.text || t.title === "")), "tiles are buttons with screen reader labels (a title only when it adds something)");
@@ -159,11 +160,11 @@ async function deckGame(browser){
   ok(/off your best/.test(await txt(page, "dialog[open] .mt-res")), "a slower round says how far off the best it was");
   await page.click('dialog[open] .sheet-foot [data-act="close"]'); await page.waitForTimeout(200);
   ok(!(await page.evaluate(() => document.getElementById("dlg").open)), "Done closes the game");
-  await openDeck(page, "d2"); await page.click('[data-fc-deck="d2"] [data-act="mt-start"]'); await page.waitForTimeout(200);
+  await openDeck(page, "d2"); await page.click('[data-fc-deck="d2"] .ra-more-btn').catch(() => {}); await page.click('[data-fc-deck="d2"] [data-act="mt-start"]'); await page.waitForTimeout(200);
   await page.waitForSelector("dialog[open] [data-mt-play]");
   ok((await tiles(page)).length === 4, "a 2-card deck plays a 2-pair round");
   await page.keyboard.press("Escape"); await page.waitForTimeout(250);
-  await openDeck(page, "d1"); await page.click('[data-fc-deck="d1"] [data-act="mt-start"]'); await page.waitForSelector("dialog[open] [data-mt-play]");
+  await openDeck(page, "d1"); await page.click('[data-fc-deck="d1"] .ra-more-btn'); await page.click('[data-fc-deck="d1"] [data-act="mt-start"]'); await page.waitForSelector("dialog[open] [data-mt-play]");
   ts = await tiles(page); await click(page, ts[0].i); await page.keyboard.press("Escape"); await page.waitForTimeout(250);
   ok(await page.evaluate(() => window.__sbMatch.round() === null), "closing the sheet mid-round ends it");
   ok((await deckOf(page, "d1")).match.recent.length === 5 && (await deckOf(page, "d1")).match.best === d1b.match.best, "a quit round saves nothing");
@@ -202,7 +203,7 @@ async function phone(browser, dark){
 
 async function reduced(browser){
   const {ctx, page, errs} = await boot(browser, {reduce: true});
-  await openDeck(page, "d1"); await page.click('[data-fc-deck="d1"] [data-act="mt-start"]'); await page.waitForSelector("dialog[open] [data-mt-play]");
+  await openDeck(page, "d1"); await page.click('[data-fc-deck="d1"] .ra-more-btn'); await page.click('[data-fc-deck="d1"] [data-act="mt-start"]'); await page.waitForSelector("dialog[open] [data-mt-play]");
   ok(await page.$("dialog[open] .mt-sheet.mt-still") !== null, "reduced motion: the game knows to keep still");
   const ts = await tiles(page), a = ts.find(t => t.side === "t"), b = ts.find(t => t.side === "d" && t.k === a.k), w = ts.find(t => t.side === "d" && t.k !== a.k);
   await click(page, a.i); await click(page, w.i);
@@ -212,7 +213,7 @@ async function reduced(browser){
   await page.keyboard.press("Escape"); await ctx.close();
   const b2 = await boot(browser);
   await b2.page.evaluate(() => { try { window.SBMotion.setPref("off"); } catch (e) {} });
-  await openDeck(b2.page, "d1"); await b2.page.click('[data-fc-deck="d1"] [data-act="mt-start"]'); await b2.page.waitForSelector("dialog[open] [data-mt-play]");
+  await openDeck(b2.page, "d1"); await b2.page.click('[data-fc-deck="d1"] .ra-more-btn'); await b2.page.click('[data-fc-deck="d1"] [data-act="mt-start"]'); await b2.page.waitForSelector("dialog[open] [data-mt-play]");
   ok(await b2.page.$("dialog[open] .mt-sheet.mt-still") !== null, "Settings > Animations Off also keeps the game still");
   ok(errs.length === 0 && b2.errs.length === 0, "reduced motion: no page errors " + errs.concat(b2.errs).join(" | "));
   await b2.ctx.close();

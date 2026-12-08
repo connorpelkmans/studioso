@@ -166,7 +166,8 @@ function SEED(){
     // Diagram Practice
     await act(page, "pro-dp-open", "d3"); await page.waitForTimeout(400);
     ok(await page.locator("#dlg .dp-pin").count() === 4 && await page.locator("#dlg .dp-lab").count() === 4 && /0:0\d/.test(await page.textContent("#dlg .dp-time")), "Diagram Practice shows numbered spots, the labels and a timer");
-    ok(!(await page.isChecked("[data-dp-count]")), "Count as a Review is off unless you choose it");
+    ok(await page.isChecked("[data-dp-count]"), "Count as a Review is on by default");
+    await page.uncheck("[data-dp-count]");
     const labs = await page.$$eval("#dlg .dp-lab", els => els.map(e => e.dataset.dpLab));
     const wrongSpot = await page.$$eval("#dlg .dp-pin", (els, id) => els.find(e => e.dataset.dpSpot !== id).dataset.dpSpot, labs[0]);
     await page.click(`#dlg [data-dp-lab="${labs[0]}"]`); await page.click(`#dlg [data-dp-spot="${wrongSpot}"]`); await page.waitForTimeout(150);
