@@ -628,3 +628,8 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 @media (max-width:480px){
   #dlg .sheet-foot:not(.tv-foot):not(.tf-foot) > .btn.danger{min-height:40px;margin:-2px 0 -6px;padding-block:6px;border-color:transparent;background:none;box-shadow:none;font-size:.95rem}
 }
+/* a class's sheet on a computer: the add buttons sit in an even grid, two by two like on phones (OneDrive no longer wraps alone onto a second line) */
+@media (min-width:601px){
+  #dlg .cls-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #dlg .cls-acts > .btn{justify-content:center;min-width:0;white-space:nowrap;margin:0}
+}
