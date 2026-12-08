@@ -11112,6 +11112,10 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   .cr2-coming ul{grid-template-columns:minmax(0,1fr)}
   .cr2-coming li > .btn{grid-column:1;justify-self:start;margin:2px 0 4px}
 }
+/* This Week tiles: on a phone "17h 45m" broke onto two lines, so its label sat lower than its neighbors'. The value
+   stays on one line (a touch smaller on narrow screens), and labels share a baseline whatever happens above them */
+.sch-tile{align-content:space-between}
+.sch-tile > b{white-space:nowrap;font-size:clamp(1.1rem,5vw,1.35rem)}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
