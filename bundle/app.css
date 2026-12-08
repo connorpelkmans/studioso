@@ -10276,6 +10276,7 @@ form.sheet .fs-url > .btn{flex:none;min-height:44px;gap:6px;display:inline-flex;
 /* Move Date: the quick picks two by two */
 #dlg .md-sheet .md-list:has(> button:nth-child(3)){display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #dlg .md-sheet .md-list:has(> button:nth-child(3)) > button{margin:0;min-width:0}
+#dlg .md-sheet .md-list:has(> button:nth-child(3)) > button:last-child:nth-child(odd){grid-column:1/-1}
 /* ===== module: 103-phone-design.css ===== */
 /* Done bar and the compact time prompt */
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
