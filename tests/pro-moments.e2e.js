@@ -3,7 +3,8 @@
 // (its doorway, on every problem set or homework row, Pro-marked once the free ones are used), in Today's Plan. Capture This Class's doorway: a class card first in Today's Plan (phone and desktop, free too) from 10 minutes
 // before a class until it ends, with Record This Class, Add Photos and Add Slides or Notes; Not Now hides it for that class only, and the
 // class's tile in today's timeline has Record then. Mock Exam stops once used, after 7 days seen, or after Not Now twice; never
-// on the free plan with no free use left, never beside another Board card or for a day after a Pro sheet.
+// beside another Board card or for a day after a Pro sheet. With the free use spent, Mock Exam stays, marked Pro (E1), and the class
+// card is the paced class moment (Record With Pro).
 const assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const F = require("./exam-study-fixture");
@@ -105,7 +106,8 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       // the free plan, Task Board view: no card for a day after a Pro sheet
       const {ctx, page} = await F.mk(browser, 1280, 860, {ai: true, free: true, seed: seed()});
       await page.click('[data-act="bview"][data-id="board"]'); await page.waitForSelector(".pmo-card");
-      ok(/1 free · next one \w{3}, \w{3} \d{1,2}/.test(await page.evaluate(() => document.querySelector(".pmo-card").innerText.replace(/\u00a0/g, " "))), "free plan: the card mentions the 1 free lecture, and when the next one comes");
+      // (E1: Capture This Class is 2 free a month)
+      ok(/2 free this month/.test(await page.evaluate(() => document.querySelector(".pmo-card").innerText.replace(/\u00a0/g, " "))), "free plan: the card mentions this month's 2 free classes");
       await page.evaluate(() => { localStorage.setItem("studyboard:proShownAt", String(Date.now())); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       ok(await page.locator(".pmo-card").count() === 0, "for a day after a Pro sheet, no card");
       await ctx.close();
@@ -116,18 +118,20 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       await page.waitForSelector(".plan-row");
       let b = await btns(page);
       ok(b.some(x => x.k === "mock") && await page.locator('.pmo-card [data-act="pm-go"]').count() === 1, "free plan with free use left: the moments show, and the class card");
-      ok(await page.evaluate(() => /1 free/.test(document.querySelector('.pm-btn[data-kind="mock"]').getAttribute("aria-label"))) && /1 free/.test(await page.evaluate(() => document.querySelector('.pmo-card [data-act="pm-go"]').getAttribute("aria-label"))), "and say how much is free, quietly");
+      ok(await page.evaluate(() => /1 free/.test(document.querySelector('.pm-btn[data-kind="mock"]').getAttribute("aria-label"))) && /2 free/.test(await page.evaluate(() => document.querySelector('.pmo-card [data-act="pm-go"]').getAttribute("aria-label"))), "and say how much is free, quietly");
       await page.evaluate(() => { const st = window.__sbProStudy.state(); st.tasks.es1.status = "done"; st.tasks.s3.status = "done"; window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       ok(await page.evaluate(() => /2 free/.test(document.querySelector('.pm-btn[data-kind="solve"]').getAttribute("aria-label"))), "Stuck? too, with its 2 free");
       await page.evaluate(async () => { const st = window.__sbProStudy.state(); st.tasks.s3.status = "todo"; await StudyboardPlan.takeRun("mock", "x", {quiet: true}); for (let i = 0; i < 3; i++) await StudyboardPlan.takeRun("solve", "y" + i, {quiet: true}); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       b = await btns(page);
-      ok(!b.some(x => x.k === "mock"), "with no free use left, Mock Exam doesn't show: that would only be an ad");
+      // (E1: Mock Exam and Stuck? behave the same once spent: visible, tagged PRO, opening the locked look)
+      ok(b.some(x => x.k === "mock") && await page.evaluate(() => [...document.querySelectorAll('.pm-btn[data-kind="mock"]')].filter(b => b.offsetParent).every(b => /, Pro$/.test(b.getAttribute("aria-label")) && b.querySelector(".pro-badge"))), "with no free use left, Mock Exam stays, marked Pro, like Stuck?");
       ok(await page.evaluate(() => [...document.querySelectorAll('.pm-btn[data-kind="solve"]')].filter(b => b.offsetParent).every(b => /, Pro$/.test(b.getAttribute("aria-label")) && b.querySelector(".pro-badge"))) && b.some(x => x.k === "solve"), "Stuck? stays where it lives on homework, marked Pro, once the free ones are used");
-      await page.evaluate(async () => { await StudyboardPlan.takeRun("lecture", "z", {quiet: true}); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
+      await page.evaluate(async () => { await StudyboardPlan.takeRun("lecture", "z", {quiet: true}); await StudyboardPlan.takeRun("lecture", "z2", {quiet: true}); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       ok(await page.locator(".dtl-act").count() === 0, "nor Record on the tile, with no free captured class left");
-      await page.evaluate(() => { localStorage.removeItem("studyboard:proShownAt"); if (document.querySelector("#dlg").open) document.querySelector("#dlg").close(); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
+      await page.evaluate(() => { localStorage.removeItem("studyboard:proShownAt"); localStorage.removeItem("studyboard:pace"); if (document.querySelector("#dlg").open) document.querySelector("#dlg").close(); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       const fc = await page.evaluate(() => { const c = document.querySelector(".pmo-card"); return c ? c.innerText.replace(/\s+/g, " ") : ""; });
-      ok(/Record This Class/.test(fc) && /Add Photos/.test(fc), "the class card still shows where the feature lives, free too: " + fc);
+      // (E1: with this month's free classes used, the card is the class moment, one of the five, paced by SBPACE)
+      ok(/Record With Pro/.test(fc) && /used this month's 2 free classes/.test(fc) && await page.evaluate(() => window.SBPACE.log().seen.some(x => x.k === "up:class")), "the class card still shows where the feature lives, as the paced class moment: " + fc);
       await ctx.close();
     }
     {

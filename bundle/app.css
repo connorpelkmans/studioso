@@ -3329,6 +3329,12 @@ dialog:has(.plan-sheet){width:min(600px,calc(100% - 24px))}
 
 .plan-free{display:flex;gap:8px;align-items:flex-start;margin:0;line-height:1.45}
 .plan-free svg{width:18px;height:18px;flex:none;color:var(--leaf);margin-top:1px}
+.plan-taste{display:flex;gap:8px;align-items:flex-start;margin:0;line-height:1.45;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
+.plan-taste svg{width:18px;height:18px;flex:none;color:var(--accent);margin-top:1px}
+.plan-lead{margin:0;font:700 1.05rem/1.4 var(--display);color:var(--ink)}
+.plan-prod-h{margin:6px 0 -2px}
+.plan-manage{display:grid;gap:10px;justify-items:start}
+.plan-manage .plan-actions[hidden]{display:none}
 
 .plan-usage .fsec{margin:0 0 8px}
 .plan-meter{display:grid;gap:5px;margin-bottom:10px}
@@ -12361,6 +12367,17 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .pr-stage.pr-day .pr-card .pr-book em,.pr-stage.pr-day .pr-card .pr-book .link-btn{color:var(--muted)}
 /* a toast said while the practice stage is open (Booked 2 rehearsals, with Undo) shows above it */
 body:has(#prStage) #toast.toast{z-index:1001}
+/* the 3rd talk of a term on the free plan: the shared locked look, over a preview made from the talk's own slides */
+.pr-lk-sheet .sb-locked{min-height:280px;border-radius:16px}
+.pr-lk-prev{display:grid;gap:12px;padding:14px}
+.pr-lk-top{display:grid;gap:2px}.pr-lk-top span{color:var(--muted);font-size:.86rem;overflow-wrap:anywhere}
+.pr-lk-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.pr-lk-sl{display:grid;gap:4px;min-width:0}
+.pr-lk-pic{display:block;aspect-ratio:16/9;border-radius:6px;background:var(--soft);border:1px solid var(--line);overflow:hidden}
+.pr-lk-pic canvas,.pr-lk-pic .pr-frame{display:block;max-width:100%;height:auto}
+.pr-lk-t{font-size:.78rem;color:var(--muted);text-align:center}
+.pr-freenote{display:flex;gap:6px;align-items:flex-start;color:var(--accent)}
+.pr-freenote svg{flex:none;width:16px;height:16px;margin-top:2px}
 /* ===== module: 99-shop-home.css ===== */
 /* The Style Shop's front: Shop home, Yours, Build Your Look, and the way back from a See All page */
 .sheet.shop.sbh-on .shop-rail{display:none}

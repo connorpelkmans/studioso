@@ -65,6 +65,7 @@ async function mk(browser, w, h, o = {}) {
   const ctx = await browser.newContext({viewport: {width: w, height: h}, serviceWorkers: "block", deviceScaleFactor: o.dsf || 1});
   await ctx.clock.install({time: NOW});
   await ctx.addInitScript(([seed, ai, free]) => {
+    if (ai) { window.__SB_TEST = true; window.__SB_ADULT = true; window.__SB_OWN_KEYS = true; }   // the seeded own Gemini key belongs to an allowed adult account
     try { if (!sessionStorage.getItem("seeded") && !localStorage.getItem("coursework:v2")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("coursework:v2", JSON.stringify(seed));
       if (ai) { localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); }
       if (free) localStorage.setItem("studyboard:paywall-test", "1"); } } catch (e) {}

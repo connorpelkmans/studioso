@@ -15,8 +15,10 @@
    What keeps them from being pushy:
    - They are discovery, not ads: each stops for good once the feature has been used, or after it has been seen on 7 days
      (the lecture card after 3 classes), or when the student says Not Now (the card) twice. They never return after that.
-   - Never to a free plan with no free use of that feature left (that would only be an ad), never with a price or a Get Pro button:
-     each opens the feature itself. Free use left shows as "1 free" in the button's label for screen readers and its tooltip.
+   - Each opens the feature itself, never with a price. Free use left shows as "1 free" in the button's label for screen readers and
+     its tooltip. With the free use spent, Mock Exam's button stays, tagged PRO, and opens the locked look (its free one on the
+     term's free exam, PLAN.unlocked, needs no count). The class card with this month's free classes used is one of the free plan's
+     five Pro moments ("up:class", 99-pro-pace.js): paced, with Record With Pro in place of Record This Class.
    - The card is the only card it adds, and it gives way to every other Board card (Getting Started, the semester and backups cards),
      to any open sheet or popup, and, on the free plan, for a day after any Pro sheet or pitch (studyboard:proShownAt, as offers do).
    - Not in a guest preview, Exam Mode or Essentials.
@@ -85,6 +87,8 @@ function quiet(){
   try { if (window.SBESS && SBESS.on()) return true; } catch (e) {}
   return false;
 }
+// the term's free exam ("one of each"): every Pro tool open on it
+const examOpen = id => { try { return !!(plan() && plan().unlocked && plan().unlocked(id)); } catch (e) { return false; } };
 // may this feature be offered: on Pro or the free weeks, or with free use of it left
 const offerable = kind => !locked() || freeLeft(kind) > 0;
 // the free count, in the one format every free count uses (PLAN.freeLabel): ", 1 free · next one Mon, Nov 23"
@@ -99,10 +103,13 @@ function rowBtn(t){
   try {
     // on the exam's row, or on one of its study sessions (where students are most days before it), unless that session already has a button
     const ex = typeof MILESTONE === "function" && MILESTONE(t.type) && !t.prepFor ? t : t.prepFor && t.status !== "done" ? state.tasks[t.prepFor] : null;
-    if (!shownMock && ex && window.SBMOCK && !(t.prepFor && window.SBPREP && SBPREP.matBtn(t)) && offerable("mock") && MOMENTS.open(M.mock, today)
+    // Mock Exam and Stuck? behave the same once their free use is spent: the button stays, tagged PRO, and opens the feature's
+    // locked look (SBPRO.lockedLook). On the term's free exam (PLAN.unlocked) it's open, with no count.
+    if (!shownMock && ex && window.SBMOCK && !(t.prepFor && window.SBPREP && SBPREP.matBtn(t)) && MOMENTS.open(M.mock, today)
       && MOMENTS.mockDue(ex, today, allTasks().some(s => s.prepFor === ex.id))) {
       shownMock = true; pend.mock = true;
-      return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="mock" data-id="${esc(ex.id)}" title="Sit a timed mock exam for ${esc(ex.title)}, marked by topic${esc(freeTag("mock"))}" aria-label="Mock Exam for ${esc(ex.title)}${esc(freeTag("mock"))}">Mock Exam</button>`;
+      const open = !locked() || examOpen(ex.id), tag = open ? "" : freeLeft("mock") > 0 ? freeTag("mock") : ", Pro";
+      return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="mock" data-id="${esc(ex.id)}" title="Sit a timed mock exam for ${esc(ex.title)}, marked by topic${esc(tag)}" aria-label="Mock Exam for ${esc(ex.title)}${esc(tag)}">Mock Exam${!open && !(freeLeft("mock") > 0) ? " " + PRO_BADGE : ""}</button>`;
     }
     // Stuck? is the doorway of the problem it's for, not a paced offer: on every problem set or homework row, free or Pro
     // (on the free plan with what's left, or PRO once it's used, so the student can see what it does where it lives)
@@ -172,8 +179,16 @@ function cardHtml(){
   const live = SBLEC.live && SBLEC.live();
   // once this class is captured, the ready card takes over
   if (!(live && live.cid === x.c.id) && (window.SBCLS && SBCLS.itemsOf ? (SBCLS.itemsOf(x.c.id, x.cls) || {recs: []}).recs.length : Object.values(state.files || {}).some(f => f && f.folderId === "lectures" && f.cls === x.cls && f.courseId === x.c.id))) return "";
+  // this month's free classes used: the card is the class moment upsell, paced with the app's other ones
+  const spent = locked() && !(freeLeft("lecture") > 0) && !(live && live.cid === x.c.id);
+  if (spent && window.SBPACE && !SBPACE.take("up:class")) return "";
   pend.lecture = x.key;
-  const name = `${courseLabel(x.c)}${x.title ? " " + x.title : ""}`, ex = examToday(x.c.id), free = locked() ? freeWords("lecture") : "";
+  const name = `${courseLabel(x.c)}${x.title ? " " + x.title : ""}`, ex = examToday(x.c.id), free = locked() && !spent ? freeWords("lecture") : "";
+  if (spent) {
+    const n = (plan() && plan().runRule ? (plan().runRule("lecture") || {}).n : 0) || 2;
+    return `<section class="sem-card-b pmo-card pmo-up" aria-labelledby="pmT" style="--c:${esc(colorOf(x.c.id))}"><div class="sem-cb-t"><b id="pmT">${esc(name)} ${x.on ? "is on now" : `starts at ${esc(fmtTime(x.start))}`}</b><span>You've used this month's ${n} free classes. With Pro, every class becomes a summary, study notes and cards${ex ? ` for your ${esc(ex.title)}` : ""}.</span></div>
+    <div class="sem-cb-b pmo-acts"><button type="button" class="btn" data-act="pm-class-pro" data-id="${esc(x.c.id)}">Record With Pro</button><button type="button" class="link-btn" data-act="pm-no" data-kind="lecture">Not Now</button></div></section>`;
+  }
   const rec = live && live.cid === x.c.id
     ? `<button type="button" class="btn primary pmo-rec" data-act="pm-go" data-kind="lecture" data-id="${esc(x.c.id)}"><i class="pmo-dot" aria-hidden="true"></i>Recording · Open</button>`
     : navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn primary pmo-rec" data-act="pm-go" data-kind="lecture" data-id="${esc(x.c.id)}" aria-label="Record This Class${locked() ? ", " + esc(freeWords("lecture")) : ""}"><i class="pmo-dot" aria-hidden="true"></i>Record This Class</button>` : "";
@@ -229,11 +244,12 @@ window.addEventListener("sb-class-chain", () => { clearTimeout(chainT); chainT =
 function used(kind){ const r = S()[kind] || {}; if (r.used) return; put(kind, Object.assign({}, r, {used: Date.now()})); }
 hook("act", (act, el) => {
   if (act === "pm-up") { if (window.SBLEC && SBLEC.upload) { const L = plan(); if (locked() && !(freeLeft("lecture") > 0)) { if (L) L.runsGone("lecture", "Capture This Class: record a class, or add photos or slides, then get a summary, study notes, cards and exam prep from it."); return true; } SBLEC.upload(el.dataset.id || ""); } return true; }
+  if (act === "pm-class-pro") { const L = plan(); if (L) L.openSheet("Capture This Class for every class: a summary, study notes, cards and exam prep from each one, with Studyboard Pro."); return true; }
   if (act === "pm-ready" || act === "pm-ready-no") { const id = el.dataset.id || ""; readyMark(id); render(); if (act === "pm-ready" && window.SBLEC && SBLEC.open) SBLEC.open(id); return true; }
   if (act === "pm-cls") { if (window.SBCLS) SBCLS.open(el.dataset.id, el.dataset.key); return true; }
   if (act !== "pm-go" && act !== "pm-no") return false;
   const kind = el && el.dataset ? el.dataset.kind : "", id = el && el.dataset ? el.dataset.id || "" : "";
-  if (act === "pm-no") { const r = S().lecture || {}, x = classNow(); put("lecture", Object.assign({}, r, {lastNo: x ? x.key : ""})); render(); return true; }
+  if (act === "pm-no") { const r = S().lecture || {}, x = classNow(); try { if (window.SBPACE && locked() && !(freeLeft("lecture") > 0)) SBPACE.no("up:class"); } catch (e) {} put("lecture", Object.assign({}, r, {lastNo: x ? x.key : ""})); render(); return true; }
   if (kind === "mock") fire("act", "mock-open", el, id);
   else if (kind === "solve") { const t = state.tasks[id]; SBSOLVE.open({courseId: t ? t.courseId : "", taskId: t ? t.id : ""}); }
   else if (kind === "lecture") { const b = document.createElement("button"); b.dataset.course = id; fire("act", "lec-open", b, ""); }

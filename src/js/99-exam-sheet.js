@@ -245,12 +245,12 @@ const topicsOf = ex => { const p = ex && ex.prep && typeof ex.prep === "object" 
 const noteName = n => { try { return SBPREP.EXAMPREP.headingsOf(n.text)[0] || ""; } catch (e) { return ""; } };
 const WHY = "Last Look is part of Studyboard Pro: for each exam, the things most likely to cost you marks, from the cards you miss and the questions you got wrong.";
 
-/* Free plan: Last Look follows the Exam Day Forecast's rule: open on the one exam a term the free forecast was used on (or used on
-   now, from here); Pro: every exam. */
+/* Free plan: open on the term's free exam ("one of each", PLAN.unlocked in 10-plan.js: it can be put on this exam from here);
+   Pro: every exam. Elsewhere the first 3 show and the rest are under the shared locked look (SBPRO.lockedLook). */
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
 const P0 = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
-const openFor = exId => !locked() || !!(P0() && P0().runUsedOn && P0().runUsedOn("forecast", exId));
-const freeLeft = () => { try { return P0() && P0().runsLeft ? P0().runsLeft("forecast") : 0; } catch (e) { return 0; } };
+const openFor = exId => !locked() || !!(P0() && P0().unlocked && P0().unlocked(exId));
+const canFree = exId => { try { return !!(P0() && P0().canUnlock && P0().canUnlock(exId)); } catch (e) { return false; } };
 
 // What is linked to each topic (with the topic's id), and the lecture cards Exam Prep pulls in by date that no topic has yet
 function sectionsFor(ex){
@@ -351,13 +351,19 @@ function draw(){
   let shownN = 0; const FREE_N = 3;
   const item = x => { const hide = !L.open && shownN++ >= FREE_N; const st = L.st.got.includes(x.id) ? "got" : L.st.shaky.includes(x.id) ? "shaky" : "";
     return `<li class="lk-it${st ? " is-" + st : ""}${hide ? " lk-hid" : ""}"${hide ? ' aria-hidden="true"' : ""}><span class="lk-k">${H(kindLine(x))}${st ? ` · <b>${st === "got" ? "Got it" : "Still shaky"}</b>` : ""}</span><div class="lk-q">${rich(x.q)}</div><div class="lk-a">${ansHtml(x)}</div></li>`; };
-  const groups = orderedGroups().map(g => `<section class="lk-grp${g.lvl ? " l-" + g.lvl : ""}"><h3 class="lk-gh"><span>${H(g.name)}</span>${g.lvl ? `<span class="tm-lvl l-${g.lvl}">${H(LVN[g.lvl])}</span>` : ""}<span class="mini">${g.items.length}</span></h3><ol class="lk-list">${g.items.map(item).join("")}</ol></section>`).join("");
-  const lock = L.open ? "" : `<div class="lk-lock"><p><b>Your Last Look for ${H(ex.title)} is ready: ${n} things.</b> The first ${Math.min(FREE_N, n)} are below. The rest come with Pro${freeLeft() > 0 ? ", or free on one exam a term, with its Exam Day Forecast" : ""}.</p>
-    <button type="button" class="btn primary" data-lk="unlock">${freeLeft() > 0 ? "Try Free on This Exam" : "Unlock with Pro"}</button></div>`;
+  const grp = (g, items) => `<section class="lk-grp${g.lvl ? " l-" + g.lvl : ""}"><h3 class="lk-gh"><span>${H(g.name)}</span>${g.lvl ? `<span class="tm-lvl l-${g.lvl}">${H(LVN[g.lvl])}</span>` : ""}<span class="mini">${g.items.length}</span></h3><ol class="lk-list">${items.map(item).join("")}</ol></section>`;
+  const OG = orderedGroups();
+  // free, not open here: the first FREE_N in the clear, the rest under the shared locked look
+  let seen = 0; const clearG = [], hidG = [];
+  OG.forEach(g => { const a = [], b = []; g.items.forEach(x => (seen++ < FREE_N ? a : b).push(x)); if (a.length) clearG.push([g, a]); if (b.length) hidG.push([g, b]); });
+  const groups = L.open ? OG.map(g => grp(g, g.items)).join("") : clearG.map(([g, a]) => grp(g, a)).join("");
+  const hidden = L.open || !hidG.length ? "" : window.SBPRO && SBPRO.lockedLook ? SBPRO.lockedLook(`<div class="lk-groups lk-locked">${hidG.map(([g, b]) => grp(g, b)).join("")}</div>`,
+    {taskId: L.exId, feature: "lastlook", primary: true, why: WHY, say: `${n - Math.min(FREE_N, n)} more thing${n - FREE_N === 1 ? "" : "s"} most likely to cost you marks in ${ex.title}, from your own cards and checks.`}) : "";
+  const lock = L.open ? "" : `<div class="lk-lock"><p><b>Your Last Look for ${H(ex.title)} is ready: ${n} things.</b> The first ${Math.min(FREE_N, n)} are below. The rest come with Pro${canFree(L.exId) ? ", or free on one exam a term" : ""}.</p></div>`;
   body.innerHTML = `<div class="lk-head"><p class="lk-title">The ${n} thing${n === 1 ? "" : "s"} most likely to cost you marks</p>
       <p class="mini">From ${H(from.join(", "))}${L.M.groups.some(g => g.lvl === "weak" || g.lvl === "none") ? ", Shaky and unchecked topics first" : ""}.${n < 5 ? " It fills in as you study and check topics." : ""}</p>
       ${got || shaky ? `<p class="mini lk-prog" role="status">Today: ${got} got, ${shaky} still shaky.</p>` : ""}</div>
-    ${lock}<div class="lk-groups${L.open ? "" : " lk-locked"}">${groups}</div>`;
+    ${lock}<div class="lk-groups">${groups}</div>${hidden}`;
   try { mathPending(body); } catch (e) {}
   const left = L.all.filter(x => !L.st.got.includes(x.id)).length;
   foot.innerHTML = `${L.open ? print : ""}<span class="spacer"></span>${L.open ? `<button type="button" class="btn primary" data-lk="step">${left && left < n ? `Go Through the ${left} Left` : `Step Through ${n}`}</button>` : `<button type="button" class="btn" data-act="close">Close</button>`}`;
@@ -394,12 +400,12 @@ function finishSession(){
 }
 function unlock(){
   const ex = state.tasks[L.exId], P = P0(); if (!ex || !P) return;
-  if (!(freeLeft() > 0)) { if (P.runsGone) P.runsGone("forecast", WHY); else P.openSheet(WHY); return; }
-  const c = courseOf(ex.courseId), nm = [c ? courseLabel(c) : "", ex.title].filter(Boolean).join(" "), exId = ex.id, sess = L.sessId;
-  askBox({title: "Use Your Free Exam?", text: `The free plan opens Exam Day Forecast and Last Look on one exam a term. Use it on ${nm}? It stays open for this exam all term.`, yes: "Use It Here", alt: "See Pro", no: "Not Now"})
-    .then(a => a === "alt" ? (P.openSheet(WHY), false) : a === true && P.takeRun("forecast", exId, {quiet: true, why: WHY}))
-    .then(ok => { if (!ok) return; toast(`Last Look and Exam Day Forecast are open for ${nm} all term.`); if (dlg.open && dlg.querySelector(".lk-sheet")) open(exId, sess); else scheduleRender(); });
+  if (!canFree(ex.id)) { P.openSheet(WHY); return; }
+  const exId = ex.id, sess = L.sessId;
+  P.unlock(exId, {why: WHY}).then(ok => { if (ok && dlg.open && dlg.querySelector(".lk-sheet")) open(exId, sess); });
 }
+// unlocked from another of its locked looks while Last Look is open
+hook("unlocked", id => { if (L && L.exId === id && dlg.open && dlg.querySelector(".lk-sheet")) open(id, L.sessId); });
 function onClick(e){
   const b = e.target.closest("[data-lk]"); if (!b || !L) { const card = e.target.closest(".lk-card"); if (card && L && !L.shown) reveal(); return; }
   const a = b.dataset.lk;
@@ -422,7 +428,7 @@ function swipe(root){
 
 /* where it lives: the Prep Plan (a row from 2 days before the exam; a quiet link before then), the Final recap sessions' Start
    (SBPREP.launchOf), and a card at the top of Today's Plan on the exam's day */
-const tag = exId => locked() && !openFor(exId) ? (freeLeft() > 0 ? ` <span class="mini free-tag">Free on 1 exam</span>` : " " + (typeof PRO_BADGE === "string" ? PRO_BADGE : "")) : "";
+const tag = exId => locked() && !openFor(exId) ? (canFree(exId) ? ` <span class="mini free-tag">Free on 1 exam</span>` : " " + (typeof PRO_BADGE === "string" ? PRO_BADGE : "")) : "";
 function planHtml(ex){
   if (!ex || ex.status === "done" || !ex.due || !topicsOf(ex).length) return "";
   const days = dayDiff(todayISO(), ex.due); if (days < 0 || days > 2) return "";
@@ -447,7 +453,7 @@ function html(exId){
   if (!ex) return `<div class="pp-page xs-page"><p>Choose an exam with topics. Open an exam and choose Plan My Prep to add them.</p></div>`;
   const c = courseOf(ex.courseId), M = modelOf(ex);
   const sub = [parse(ex.due).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) + (ex.time ? " · " + fmtTime(ex.time) : ""), c ? courseLabel(c) : "", M.n ? `${M.n} thing${M.n === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
-  const body = !openFor(exId) ? `<p class="xs-empty">${H(WHY)} It's also free on the one exam a term you use your free Exam Day Forecast on.</p>`
+  const body = !openFor(exId) ? `<p class="xs-empty">${H(WHY)} It's also free on the one exam a term you unlock for free.</p>`
     : !M.n ? `<p class="xs-empty">${!topicsOf(ex).length ? "This exam has no topics yet. Open it, choose Plan My Prep and add the topics it covers." : !linked(ex) ? "Nothing is linked to this exam's topics yet, and no questions have been missed. In its Prep Plan, link the decks and notes for each topic." : "Nothing yet: Last Look fills from the cards you miss, the questions you get wrong, and formulas and definitions in your linked notes and decks."}</p>`
     : `<div class="xs-cols">${M.groups.map(g => `<section class="xs-sec"><h2>${H(g.name)}${g.lvl ? ` <span class="xs-lv">${H(LVN[g.lvl])}</span>` : ""}</h2>${g.items.map(x => `<div class="xs-it"><div class="xs-q">${rich(x.q)}</div><div class="xs-a">${ansHtml(x)}</div></div>`).join("")}</section>`).join("")}</div>`;
   return `<div class="pp-page xs-page"><div class="xs-head"><h1>${H(ex.title)}: Last Look</h1><p>${H(sub)}</p><p class="xs-src">The things most likely to cost you marks, from your own cards, checks and notes.</p></div>${body}</div>`;

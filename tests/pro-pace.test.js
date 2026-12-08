@@ -28,4 +28,8 @@ on("2027-01-12"); ok(P.take("up:ws"), "the next week, another feature's upsell")
 on("2027-01-20"); ok(!P.take("up:ftg"), "the same feature's upsell waits 60 days");
 on("2027-03-06"); ok(P.take("up:ftg"), "and may show again after them");
 ok(P.log().seen.every(x => x.d && x.k), "the log lists what was shown, by day");
+// the free plan sells Pro at five moments only: any other upsell kind is refused
+for (const k of Object.keys(store)) delete store[k];
+ok(JSON.stringify(P.MOMENTS) === JSON.stringify(["up:exam", "up:ftg", "up:autopilot", "up:class", "up:ws"]), "the five moments: " + P.MOMENTS.join(", "));
+ok(!P.take("up:term") && !P.take("up:finals") && !P.take("up:quiz") && P.take("up:exam"), "any other automatic upsell is refused; a moment may show");
 console.log(`\n${n} checks passed`);

@@ -63,6 +63,21 @@ const MOCK = (() => {
 
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
 const left = () => { try { return PLAN.runsLeft("mock"); } catch (e) { return 0; } };
+// locked for this exam: the free plan, unless it's the term's free exam ("one of each", PLAN.unlocked), where Mock Exam is open
+// with no count. Elsewhere the free plan keeps its one free Mock Exam a term.
+const lockedHere = exId => locked() && !(typeof PLAN !== "undefined" && PLAN && PLAN.unlocked && PLAN.unlocked(exId));
+/* The free Mock Exam spent and the exam not unlocked: the Mock Exam sheet still opens (it stays where it lives, tagged PRO), with the
+   shared locked look over the paper it would write from this exam's own topics */
+function lockedSheet(ex){
+  const topics = topicsOf(ex), P = ex.prep || {}, fmt = MOCK.parseFormat(P.styleText), n = fmt.n || 20, mins = fmt.minutes || MOCK.defaultMinutes(n);
+  const per = topics.length ? Math.max(1, Math.round(n / topics.length)) : n;
+  const inner = `<p class="mock-lk-h"><b>${esc(ex.title)}: ${n} questions, ${mins} minutes</b></p><ul class="mock-lk-list">${(topics.length ? topics : [{name: ex.title}]).slice(0, 6).map(t => `<li><span>${esc(t.name)}</span><span class="mini">${per} question${per === 1 ? "" : "s"}</span></li>`).join("")}</ul>`;
+  const look = window.SBPRO && SBPRO.lockedLook ? SBPRO.lockedLook(inner, {taskId: ex.id, feature: "mock", primary: true, why: WHY,
+    say: `A timed paper for ${ex.title} from your own material${topics.length ? `, across ${topics.length} topic${topics.length === 1 ? "" : "s"}` : ""}, marked by topic. You've used this term's free Mock Exam.`}) : "";
+  openSheet(`<div class="sheet mock-setup mock-locked">${head("Mock Exam")}<div class="sheet-body">${look}</div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
+}
+hook("unlocked", id => { if (dlg.open && dlg.querySelector(".mock-locked")) open(id); });
 const WHY = "Mock Exam: a timed, exam-length paper from your own notes, in the style of your past exams, marked by topic and counted in your Exam Day Forecast.";
 const clip = (s, n) => { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
 const rich = s => { try { return mathSplit(String(s || "")).map(p => p.m ? mathHtml(p.s, p.d) : esc(p.s).replace(/\n/g, "<br>")).join(""); } catch (e) { return esc(String(s || "")).replace(/\n/g, "<br>"); } };
@@ -126,7 +141,7 @@ function open(exId){
   const saved = runLoad(exId);
   if (saved) { sheetDrop("mock"); sit(Object.assign(saved, {done: false})); return; }
   const last = lastOf(ex);
-  if (!last && locked() && left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("mock", WHY); return; }
+  if (!last && lockedHere(exId) && left() <= 0) { lockedSheet(ex); return; }
   if (!aiReady()) { aiSetupSheet(true, {feature: "Mock Exam"}); return; }
   sheetDrop("mock");
   const c = courseOf(ex.courseId), P = ex.prep || {}, fmt = MOCK.parseFormat(P.styleText), topics = topicsOf(ex);
@@ -148,7 +163,7 @@ function open(exId){
         <div id="mkPast"></div>
         <input type="file" id="mkFile" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,.heic,application/pdf,image/*,text/plain" class="sr" tabindex="-1">
       </fieldset>
-      ${locked() ? `<p class="mini" style="margin:0">${left() > 0 ? "This paper uses your free Mock Exam for this term. Unlimited with Pro." : "Sitting your last paper again is free. A new paper comes with Pro."}</p>` : ""}
+      ${lockedHere(exId) ? `<p class="mini" style="margin:0">${left() > 0 ? "This paper uses your free Mock Exam for this term. Unlimited with Pro." : "Sitting your last paper again is free. A new paper comes with Pro."}</p>` : locked() && PLAN.unlockLine ? `<p class="free-unlocked" role="note">${esc(PLAN.unlockLine(exId))}</p>` : ""}
       <p class="status-msg" id="mkStatus" style="margin:0" aria-live="polite"></p>
     </div>
     <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="mkGo">${AI_ICON} Write My Mock Exam</button></div></form>`);
@@ -168,12 +183,12 @@ function open(exId){
   const again = $("#mkAgain"); if (again) again.addEventListener("click", () => { const L = lastOf(ex); if (!L) return; sheetDrop("mock"); sit({exId, deckId: L.d.id, quizId: L.qz.id, qs: L.qz.questions, ans: {}, start: Date.now(), minutes: (L.qz.mock && L.qz.mock.minutes) || L.m.minutes || MOCK.defaultMinutes(L.qz.questions.length)}); });
 
   $("#mkGo").addEventListener("click", async () => {
-    if (locked() && left() <= 0) { sheetDrop("mock"); if (dlg.open) dlg.close(); PLAN.runsGone("mock", WHY); return; }
+    if (lockedHere(exId) && left() <= 0) { sheetDrop("mock"); lockedSheet(ex); return; }
     const go = $("#mkGo"), minutes = Math.round(Number($("#mkMin").value));
     if (!(minutes >= 5 && minutes <= 300)) { fail("Set the time allowed, from 5 to 300 minutes."); return; }
     // the free plan's free mock is taken on the server before the AI starts; a failed one is given back
     let took = false;
-    if (locked()) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("mock", exId, {quiet: true, why: WHY}); S.busy = false; if (!ok) return; took = true; }
+    if (lockedHere(exId)) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("mock", exId, {quiet: true, why: WHY}); S.busy = false; if (!ok) return; took = true; }
     go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your material…`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -373,7 +388,7 @@ function results(){
    one can be sat now. A plan with none booked can book one (SBPREP.bookMock: 5 days before, or the nearest day with room). */
 function planHtml(ex){
   if (!ex || !ex.due || ex.due < todayISO()) return "";
-  const today = todayISO(), m = ex.mock, tag = locked() ? (left() > 0 ? `<span class="mini free-tag">${esc(PLAN.freeLabel("mock"))}</span>` : !lastOf(ex) ? (typeof PRO_BADGE === "string" ? PRO_BADGE : "") : "") : "";
+  const today = todayISO(), m = ex.mock, tag = lockedHere(ex.id) ? (left() > 0 ? `<span class="mini free-tag">${esc(PLAN.freeLabel("mock"))}</span>` : !lastOf(ex) ? (typeof PRO_BADGE === "string" ? PRO_BADGE : "") : "") : "";
   const runs = allTasks().filter(t => t.prepFor === ex.id && t.type === "Study" && t.kind === "past").sort((a, b) => String(a.due).localeCompare(String(b.due)));
   const mDay = m && m.at ? iso(new Date(m.at)) : "";
   // the score goes on the done run nearest the day the last mock was handed in
@@ -404,7 +419,7 @@ function openAny(){
    So when the first final (an exam called "final", or else each course's last exam, 2 or more within 14 days, late in the term) is 3 to
    14 days away:
    - with this term's free Mock Exam unused, a free taste first: "Sit a Mock Exam" for that final (paced as "finals");
-   - with it spent, Pro once: unlimited Mock Exams and Studyboard AI Pro for every final (paced as "up:finals", 99-pro-pace.js).
+   - with it spent, nothing: Pro is sold at the free plan's five moments only (99-pro-pace.js), and finals aren't one of them.
    Shown on at most one term's finals (studyboard:finalsRow, the day it was first shown; the row stays for that day), not within 3 days
    of another Pro sheet, never in exam week itself (under 3 days out, a pitch only adds stress), and Not Now ends it for the term. */
 const FIN_LS = "studyboard:finalsRow";
@@ -423,20 +438,17 @@ function finalsNote(inView){
   const fin = soon.filter(t => /\bfinals?\b/i.test(t.title || "")), ends = into >= 49 ? soon.filter(lastOf) : [];
   const list = fin.length ? fin : ends.length >= 2 ? ends : [];
   const first = list[0]; if (!first || dayDiff(today, first.due) < 3) return null;
-  const free = left() > 0, kind = free ? "finals" : "up:finals";
-  if (window.SBPACE && !SBPACE.take(kind)) return null;
+  if (!(left() > 0)) return null;
+  if (window.SBPACE && !SBPACE.take("finals")) return null;
   if (!(rec && rec.d === today)) try { localStorage.setItem(FIN_LS, JSON.stringify({d: today})); } catch (e) {}
   const n = dayDiff(today, first.due), c = courseOf(first.courseId), more = list.length - 1;
   const what = `<b>${esc(first.title)}</b>${c ? ` <span class="mini">(${esc(courseLabel(c))})</span>` : ""} is in ${n} days${more > 0 ? `, and ${more} more exam${more === 1 ? "" : "s"} after it` : ""}.`;
-  return free
-    ? {k: "finals", main: `${what} Your free Mock Exam this term is unused: a timed paper from your own notes, marked by topic, so you know what to study next.`,
-        acts: `<button class="btn small primary" data-act="mock-open" data-id="${esc(first.id)}">Sit a Mock Exam</button><button class="btn small" data-act="finals-hide">Not Now</button>`}
-    : {k: "finals", up: true, main: `${what} With Pro you can sit a Mock Exam for every one, as many times as you like, and Studyboard AI Pro works through your notes with you, no setup.`,
-        acts: `<button class="btn small primary" data-act="plan-open" data-reason="${esc("Finals: unlimited Mock Exams for every exam, and Studyboard AI Pro with no setup.")}">See Pro</button><button class="btn small" data-act="finals-hide">Not Now</button>`};
+  return {k: "finals", main: `${what} Your free Mock Exam this term is unused: a timed paper from your own notes, marked by topic, so you know what to study next.`,
+    acts: `<button class="btn small primary" data-act="mock-open" data-id="${esc(first.id)}">Sit a Mock Exam</button><button class="btn small" data-act="finals-hide">Not Now</button>`};
 }
 hook("act", act => {
   if (act !== "finals-hide") return false;
-  try { if (window.SBPACE) SBPACE.no(left() > 0 ? "finals" : "up:finals"); localStorage.setItem(FIN_LS, JSON.stringify({d: todayISO(), no: 1})); } catch (e) {}
+  try { if (window.SBPACE) SBPACE.no("finals"); localStorage.setItem(FIN_LS, JSON.stringify({d: todayISO(), no: 1})); } catch (e) {}
   scheduleRender(); return true;
 });
 if (window.SBPRO && SBPRO.addFeature) SBPRO.addFeature({id: "mock", name: "Mock Exam", free: "1 a term", pro: "Unlimited", where: "In an exam's Prep Plan, under the forecast, and on its timed practice sessions: a timed paper from your own material, marked by topic", act: "mock-open", icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'});
@@ -451,6 +463,8 @@ css.textContent = `
 .mock-setup fieldset{min-width:0}
 .mock-n{display:flex}.mock-n button{flex:1;min-width:0}
 .mock-last,.mock-past{margin:0;line-height:1.45}
+.mock-lk-h{margin:0 0 8px}.mock-lk-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}.mock-lk-list li{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.mock-locked .sb-locked{min-height:220px}
 .mock-ready{margin:0;font:800 1.3rem/1.3 var(--display)}
 .mock-rules{margin:0;padding-left:1.2em;line-height:1.6}
 #dlg .mock-rules li{border:0;padding:0}

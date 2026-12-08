@@ -123,16 +123,17 @@ const SEED = () => ({v: 2, updated: 1, settings: {grades: {prompt: false}},
     ok(cfg.dayEnd === 1560 || cfg.dayEnd === 120 || cfg.dayEnd === "02:00", "the day now ends at 2:00 AM (" + JSON.stringify(cfg.dayEnd) + ")");
     ok(!(await notes(page)).some(r => r.k === "pn-owl"), "and the offer is gone");
     await page.close();
-    // finals season: the History final is 10 days out. The free Mock Exam first, then (once it's spent) Pro, once a term
+    // finals season: the History final is 10 days out. The free Mock Exam, once a term (nothing once it's spent)
     page = await open(when(30, 10));
     const fin = await page.evaluate(() => { localStorage.removeItem("studyboard:pace"); localStorage.removeItem("studyboard:finalsRow"); localStorage.removeItem("studyboard:proShownAt"); return window.SBMOCK.finalsNote(); });
     ok(fin && fin.k === "finals" && !fin.up && /Final exam/.test(fin.main) && /is in 10 days/.test(fin.main) && /free Mock Exam this term is unused/.test(fin.main) && /data-act="mock-open" data-id="h3"/.test(fin.acts), "finals: the free Mock Exam is offered for the first final: " + (fin && fin.main));
     ok(await page.evaluate(() => window.SBPACE.log().seen.some(x => x.k === "finals")), "and it counts as the day's suggestion");
     ok(await page.evaluate(() => !!window.SBMOCK.finalsNote()), "it stays for the rest of that day");
-    const up = await page.evaluate(() => { window.__sbPlanObj().runsLeft = () => 0; localStorage.removeItem("studyboard:pace"); localStorage.removeItem("studyboard:finalsRow"); return window.SBMOCK.finalsNote(); });
-    ok(up && up.up && /sit a Mock Exam for every one/.test(up.main) && /data-act="plan-open"/.test(up.acts), "with the free mock spent, finals points to Pro: " + (up && up.main));
-    ok(await page.evaluate(() => window.SBPACE.log().seen.some(x => x.k === "up:finals")), "paced as a Pro upsell");
-    const again = await page.evaluate(() => { localStorage.removeItem("studyboard:pace"); localStorage.setItem("studyboard:finalsRow", JSON.stringify({d: "2027-01-05"})); return window.SBMOCK.finalsNote(); });
+    const up = await page.evaluate(() => { window.__rl = window.__sbPlanObj().runsLeft; window.__sbPlanObj().runsLeft = () => 0; localStorage.removeItem("studyboard:pace"); localStorage.removeItem("studyboard:finalsRow"); return window.SBMOCK.finalsNote(); });
+    // (E1: Pro is sold at the free plan's five moments only, 99-pro-pace.js, and finals isn't one of them)
+    ok(!up, "with the free mock spent, finals says nothing: it isn't one of the five Pro moments");
+    ok(await page.evaluate(() => !window.SBPACE.log().seen.some(x => x.k === "up:finals") && !window.SBPACE.ok("up:finals")), "and SBPACE refuses an up:finals upsell");
+    const again = await page.evaluate(() => { window.__sbPlanObj().runsLeft = window.__rl; localStorage.removeItem("studyboard:pace"); localStorage.setItem("studyboard:finalsRow", JSON.stringify({d: "2027-01-05"})); return window.SBMOCK.finalsNote(); });
     ok(!again, "once a term: shown on another day already, it doesn't come back");
     const close = await page.evaluate(() => { localStorage.removeItem("studyboard:finalsRow"); localStorage.setItem("studyboard:proShownAt", String(Date.now())); return window.SBMOCK.finalsNote(); });
     ok(!close, "not within 3 days of another Pro sheet");

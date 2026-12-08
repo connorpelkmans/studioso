@@ -433,7 +433,7 @@ function planNote(){
   if (locked() && !(left(c.id) > 0)) {
     if (window.SBPACE && !SBPACE.take("up:ftg")) return null;
     return {k: "ftg", main: `${head} You've used this month's free Fix This Grade for it. With Pro, plan as many fixes as you need, for every course.`,
-      acts: `<button class="btn small primary" data-act="ftg-pro" data-id="${esc(c.id)}">See Pro</button>${notNow}`, cid: c.id, up: true};
+      acts: `<button class="btn small" data-act="ftg-pro" data-id="${esc(c.id)}">See Pro</button>${notNow}`, cid: c.id, up: true};
   }
   if (window.SBPACE && !SBPACE.take("ftg")) return null;
   const free = locked() ? " Your free one for this course this month is ready." : "";

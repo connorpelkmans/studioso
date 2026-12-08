@@ -153,9 +153,12 @@ const PRO_WHY = "Rubric Check is part of Studyboard Pro: see which rubric criter
 // after the free weeks: one free check a month (any paper), with the student's own AI key (PLAN.runsLeft("rubric", task id), RUN_RULES
 // in 10-plan.js). Writing Studio stays Pro, so on the free plan the check opens in its own sheet (open below), not in the Studio.
 const locked = () => !!(window.SBPRO && SBPRO.locked());
+// locked for this task: the free plan, unless it's the term's free paper or presentation ("one of each", PLAN.unlocked), where
+// Rubric Check is open with no count until it's due
+const lockedFor = id => locked() && !(typeof PLAN !== "undefined" && PLAN && PLAN.unlocked && PLAN.unlocked(id));
 const left = id => { try { return PLAN.runsLeft("rubric", id); } catch (e) { return 0; } };
 // a free account can open it for this paper: a free check left for it, or the check it already got (to read again)
-const canFree = id => !locked() || left(id) > 0 || (R.tid === id && !!(R.res || R.busy)) || RBC.runsOf(state.tasks[id]).length > 0;
+const canFree = id => !lockedFor(id) || left(id) > 0 || (R.tid === id && !!(R.res || R.busy)) || RBC.runsOf(state.tasks[id]).length > 0;
 const LMS_F = ["cv", "bs", "bb", "md", "sg", "gc"];
 const R = {tid: "", view: "form", rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, err: "", busy: false, cut: null, saved: 0, ac: null, el: null};
 const WS_SRC = "Your paper, from Writing Studio.";
@@ -178,7 +181,7 @@ const found = t => !!t && (LMS_F.some(f => t[f] && t[f].rub && RBC.lmsText(t[f].
 // The last saved check of this task, and the one before it
 const lastRun = t => { const r = RBC.runsOf(t); return r.length ? r[r.length - 1] : null; };
 // (the button's own tag stays short: "1 free this month"; the full rule is its tooltip)
-const badge = id => locked() && left(id) > 0 ? ` <span class="mini rb-free free-tag" title="${esc(PLAN.freeLabel("rubric", {id}))}">${esc(PLAN.freeLabel("rubric", {id}).replace(/,.*$/, ""))}</span>` : locked() || tagPro() ? ' <span class="pro-badge">PRO</span>' : "";
+const badge = id => lockedFor(id) && left(id) > 0 ? ` <span class="mini rb-free free-tag" title="${esc(PLAN.freeLabel("rubric", {id}))}">${esc(PLAN.freeLabel("rubric", {id}).replace(/,.*$/, ""))}</span>` : lockedFor(id) || tagPro() ? ' <span class="pro-badge">PRO</span>' : "";
 // "Check Against Rubric" in a task's sheet, the same for the free plan and Pro: whenever a rubric is found for the task (or it was checked before)
 function taskBtn(t){
   if (!t || inPreview() || !window.SBPRO || t.prepFor || MILESTONE(t.type) || !(found(t) || lastRun(t)) || (t.status === "done" && !lastRun(t))) return "";
@@ -228,13 +231,14 @@ function open(id, o){
   const t = state.tasks[id]; if (!t) return;
   const given = typeof o === "string" ? {draft: o} : o && typeof o === "object" && typeof o.draft === "string" ? o : null;
   // a check already done for this task can always be opened again; starting a new one needs a free run (or Pro)
-  if (!canFree(id)) { PLAN.runsGone("rubric", "Rubric Check: see which rubric criteria your draft misses before you submit."); return; }
-  if (!given && sheetResume(KEY(id))) return;
+  // (with none left it still opens where it lives, on the shared locked look over this rubric's criteria)
+  const lk = !canFree(id);
+  if (!given && !lk && sheetResume(KEY(id))) return;
   if (R.tid !== id || R.embed) { if (R.tid && R.tid !== id) sheetDrop(KEY(R.tid)); if (R.tid !== id) Object.assign(R, {tid: id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null}); R.embed = null; R.fromWS = false; }
   if (!R.res) load(t);
   if (given && given.draft.trim()) { R.draft = given.draft; R.draftSrc = String(given.src || "") || "The text you sent here."; }
   else if (!R.draft.trim() || R.draftSrc === WS_SRC) { const d = wsDraft(id); if (d.trim()) { R.draft = d; R.draftSrc = WS_SRC; } }
-  Object.assign(R, {view: own() ? (R.res && !(given && given.draft.trim()) ? "result" : "form") : R.res ? "result" : "nokey", err: "", busy: false, saved: 0});
+  Object.assign(R, {view: lk ? "locked" : own() ? (R.res && !(given && given.draft.trim()) ? "result" : "form") : R.res ? "result" : "nokey", err: "", busy: false, saved: 0});
   draw();
   fillRubric(t);
 }
@@ -342,6 +346,13 @@ function parts(t){
       ? `<p style="margin:0">Rubric Check needs AI. Use the free AI that runs on your computer (your draft never leaves it), or Studyboard AI Pro with Pro.</p>`
       : `<p style="margin:0">Rubric Check uses AI with your own key, so your draft goes only to your own AI provider. A free Google Gemini key takes about a minute to set up.</p>`;
     foot = `<button type="button" class="btn" data-act="edit-task" data-id="${esc(t.id)}">Back to Task</button><span class="spacer"></span><button type="button" class="btn primary" data-rb-setup>Set Up AI</button>`;
+  } else if (R.view === "locked") {
+    // what the check would give, row by row from this rubric's own criteria, under the shared locked look
+    const cr = crits().slice(0, 6), w = (typeof PLAN !== "undefined" && PLAN && PLAN.slotWord ? PLAN.slotWord(t) : "paper");
+    const inner = `<ul class="rbx-lk">${(cr.length ? cr : [{t: "Your rubric's criteria"}]).map(c => `<li><b>${esc(String(c.t || c.name || "").slice(0, 80))}</b><span class="mini">Met · Weak · Missing, with the line in your draft</span></li>`).join("")}</ul>`;
+    body = window.SBPRO && SBPRO.lockedLook ? SBPRO.lockedLook(inner, {taskId: t.id, feature: "rubric", primary: true, why: PRO_WHY,
+      say: `You've used this month's free Rubric Check. Your draft against each of these criteria, before you submit, comes with Pro${w === "paper" || w === "presentation" ? ` or this term's free ${w}` : ""}.`}) : "";
+    foot = `<button type="button" class="btn" data-rb-back>Back</button><span class="spacer"></span><button type="button" class="btn" data-act="edit-task" data-id="${esc(t.id)}">Back to Task</button>`;
   } else if (R.view === "result" && R.res) {
     const weak = R.res.rows.filter(x => x.status === "Weak" || x.status === "Missing").length, add = RBC.steps(R.res.rows, t.checklist, () => "x").length;
     body = resultHtml(t);
@@ -352,6 +363,8 @@ function parts(t){
   }
   return {body, foot};
 }
+// the paper or presentation unlocked from the locked look: back to the form, open now
+hook("unlocked", id => { if (R.tid === id && R.view === "locked") { R.view = "form"; if (R.embed) R.embed.redraw(); else if (shown()) draw(); } });
 /* Writing Studio's Rubric tab: the same check, drawn in Writing Studio (its draft is the paper on My Doc); redraw draws Writing Studio */
 function tab(t, draftText, redraw){
   if (R.tid !== t.id) { if (R.tid && !R.embed) sheetDrop(KEY(R.tid)); Object.assign(R, {tid: t.id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null, auto: false, view: "form", err: "", saved: 0}); }
@@ -394,12 +407,13 @@ function wire(t){
 async function run(id){
   const t = state.tasks[id]; if (!t || R.busy) return;
   if (!own()) { R.view = "nokey"; draw(); return; }
-  if (locked() && left(id) <= 0) { PLAN.runsGone("rubric"); return; }
+  // the free check spent: the shared locked look over this rubric's own criteria
+  if (lockedFor(id) && left(id) <= 0) { R.view = "locked"; draw(); return; }
   if (!R.rubric.trim()) { R.err = "Add the rubric first: paste it, or choose the file."; draw(); return; }
   if (R.draft.trim().split(/\s+/).length < 30) { R.err = R.draft.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or pick a file." : "Add your draft first: paste it, upload it or pick a file."; draw(); return; }
   // the free plan's free check is taken on the server before the AI starts; a failed one is given back
   let took = false;
-  if (locked()) { R.busy = true; const ok = await PLAN.takeRun("rubric", id); R.busy = false; if (!ok) { draw(); return; } took = true; }
+  if (lockedFor(id)) { R.busy = true; const ok = await PLAN.takeRun("rubric", id); R.busy = false; if (!ok) { draw(); return; } took = true; }
   const cr = crits(), draft = RBC.clip(R.draft, 60000), c = courseOf(t.courseId);
   const ac = typeof AbortController === "function" ? new AbortController() : null;
   R.ac = ac; R.busy = true; R.err = ""; draw();
@@ -454,6 +468,8 @@ if (window.SBPRO) SBPRO.addFeature({id: "rubric", name: "Rubric Check", free: "1
 const css = document.createElement("style");
 css.textContent = `
 .rbx-sheet .sheet-body{display:grid;gap:10px}
+.rbx-lk{list-style:none;margin:0;padding:0;display:grid;gap:6px}.rbx-lk li{display:grid;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.rbx-sheet .sb-locked{min-height:220px}
 .rbx-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;min-width:0}
 .rbx-row .mini{flex:1 1 160px;min-width:0}
 .rbx-row select{max-width:100%;min-width:0;flex:1 1 180px}

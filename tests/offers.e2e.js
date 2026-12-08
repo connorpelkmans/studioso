@@ -1,6 +1,7 @@
 // Browser test for the offers on Today's Plan (99-offers.js): node tests/offers.e2e.js
-// The exam trial card (3 to 10 days before an exam with a prep plan, while Quick Check has free uses), the follow-up once they're used,
-// the new-term card, and when none of them show (Pro, a quiet period, within 2 days of the exam, once dismissed).
+// The exam trial card (3 to 10 days before an exam with a prep plan, while Quick Check has free uses), the exam upsell (one of the
+// free plan's five Pro moments: an exam 5 to 10 days out with this term's free exam used on another), no follow-up or new-term card
+// (Pro is sold at the five moments only), and when none of them show (Pro, a quiet period, within 2 days of the exam, once dismissed).
 const assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const F = require("./exam-study-fixture");
@@ -30,7 +31,7 @@ const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStud
         return {quiz: f("quiz"), rubric: f("rubric"), print: f("print"), smart: f("smart"), fix: f("fix", {id: "c1"}), short: f("wbpic", {as: "short"}), photo: f("photo", {as: "line", n: 2}), lecture: f("lecture", {as: "line"}),
           usedRubric: f("rubric", {as: "used", n: 0}), usedPrint: f("print", {as: "used", n: 0}), usedFix: f("fix", {as: "used", n: 0}), usedWb: f("wbpic", {as: "used", n: 1}), none: f("quiz", {as: "line", n: 0})}; });
       const want = {quiz: "1 free · next one Mon, Oct 12", rubric: "1 free this month, shared by all papers", print: "1 free this term", smart: "1 free", fix: "1 free this month", short: "2 free",
-        photo: "2 free photo notes left. More on Sun, Nov 1.", lecture: "1 free captured class left. More on Mon, Oct 12.", usedRubric: "That was your free Rubric Check. The next one comes Sun, Nov 1.",
+        photo: "2 free photo notes left. More on Sun, Nov 1.", lecture: "2 free captured classes left. More on Sun, Nov 1.", usedRubric: "That was your free Rubric Check. The next one comes Sun, Nov 1.",
         usedPrint: "That was your free print for this term. The next one comes next term.", usedFix: "That was your free Fix This Grade for this course. The next one comes Sun, Nov 1.",
         usedWb: "1 free whiteboard picture left this term.", none: "No free Quick Checks left. More on Mon, Oct 12."};
       for (const k of Object.keys(want)) ok(L[k] === want[k], `the free count reads one way (${k}): ${L[k]}`);
@@ -49,13 +50,16 @@ const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStud
       // the app's other Pro suggestions are paced (99-pro-pace.js): one a day, so the follow-up waits for another day
       ok(!(await card(page)), "the same day as the trial card, the follow-up waits (one Pro suggestion a day)");
       await page.evaluate(() => { const k = "studyboard:pace", o = JSON.parse(localStorage.getItem(k) || "{}"); (o.seen || []).forEach(x => { x.d = "2000-01-01"; }); localStorage.setItem(k, JSON.stringify(o)); }); await redraw(page); await page.waitForTimeout(200);
+      ok(!(await card(page)), "free Quick Checks used up: no follow-up card (E1: Pro is sold at the five moments only)");
+      // this term's free exam used on another exam: the exam upsell, with the quarterly plan picked
+      await page.evaluate(async ([d]) => { const st = window.__sbProStudy.state(); st.tasks.exB = {id: "exB", title: "Lab Exam", courseId: "c1", type: "Exam", due: d, start: d, status: "todo", priority: "med"}; await StudyboardPlan.takeRun("forecast", "exB", {quiet: true}); const k = "studyboard:pace", o = JSON.parse(localStorage.getItem(k) || "{}"); (o.seen || []).forEach(x => { x.d = "2000-01-01"; }); localStorage.setItem(k, JSON.stringify(o)); }, [F.plus(20)]); await redraw(page); await page.waitForTimeout(200);
       const f = await card(page);
-      ok(f && f.kind === "fu" && /Pro through the end of term/.test(f.text), "free runs used up: the follow-up card: " + (f && f.text));
+      ok(f && f.kind === "up" && /Midterm in 10 days\./.test(f.text) && /free exam went to your PHYS 101 Lab Exam/.test(f.text), "the free exam used on another: the exam upsell: " + (f && f.text));
       await page.click('.offer-card [data-act="offer-go"]'); await page.waitForSelector("dialog[open] .plan-sheet");
       ok(await page.evaluate(() => { const b = document.querySelector('dialog[open] [data-act="plan-pick"][aria-checked="true"]'); return b ? b.dataset.id : ""; }) === "quarterly", "it opens the Pro sheet with Quarterly picked");
       ok(/Quarterly/.test(await page.textContent("dialog[open] .plan-go")), "and the buy button says Quarterly");
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); await redraw(page); await page.waitForTimeout(200);
-      ok(!(await card(page)), "the follow-up shows once");
+      ok(!(await card(page)), "the upsell shows once");
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
@@ -88,14 +92,12 @@ const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStud
       ok(!(await card(page)), "not within 2 days of the exam");
       await ctx.close();
     }
-    // The first week of a new term: the quarterly plan
+    // The first week of a new term: no card (E1: the new-term card is gone, Pro is sold at the five moments only)
     {
       const s = F.SEED(); s.tasks.forEach(t => { if (t.id === "ex1") Object.assign(t, {due: F.plus(30), start: F.plus(30)}); }); s.settings = Object.assign({}, s.settings, {scrap: {cur: {s: F.plus(-3)}}});
       const {ctx, page} = await F.mk(browser, 390, 844, {free: true, seed: s});
       const c = await card(page);
-      ok(c && c.kind === "term" && /New term, fresh start\./.test(c.text) && /Pro for the whole term: \$11\.99 every 3 months \(renews, cancel any time\)\./.test(c.text), "first week of term: the new-term card: " + (c && c.text));
-      await page.click('.offer-card [data-act="offer-go"]'); await page.waitForSelector("dialog[open] .plan-sheet");
-      ok(await page.evaluate(() => (document.querySelector('dialog[open] [data-act="plan-pick"][aria-checked="true"]') || {dataset: {}}).dataset.id) === "quarterly", "it opens the Pro sheet with Quarterly picked");
+      ok(!c, "first week of term: no new-term card: " + (c && c.text));
       ok(page.errs.length === 0, "no page errors (term): " + page.errs.join(" | "));
       await ctx.close();
     }

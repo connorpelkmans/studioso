@@ -12,13 +12,23 @@
    - What's already showing today keeps showing today, so a row doesn't blink away between opens.
    Free tastes come first (they're the better first contact); the Pro moments' small in-row buttons aren't counted here (they have
    their own limit of 7 days each, 99-pro-moments.js), and nothing the student opens themselves is ever held back.
-   Kept on the device (studyboard:pace); SBPACE.log() lists what was shown, for tests and the semester simulation. */
+   Kept on the device (studyboard:pace); SBPACE.log() lists what was shown, for tests and the semester simulation.
+   The free plan sells Pro by itself at five moments only (MOMENTS below), each when Pro would help with something in front of the
+   student, and every one of them through here:
+     up:exam      an exam 5 to 10 days out, with this term's free exam used on another one (99-offers.js)
+     up:ftg       a mark puts a course under its goal (Fix This Grade, 99-fix-grade.js)
+     up:autopilot 3 or more study sessions overdue, with this month's free Fix My Week used (99-autopilot.js)
+     up:class     a class about to start, with this month's free Capture This Class used (the class card, 99-pro-moments.js)
+     up:ws        a paper due within a week with no draft, with this term's free paper used (99-writing-studio.js)
+   Any other "up:" kind is refused, so a new automatic upsell has to be added here on purpose. */
 (() => {
   const LS = "studyboard:pace", DAY_MAX = 1, WEEK_MAX = 3, UP_WEEK = 1, UP_GAP = 60, NO_ONE = 14, NO_ALL = 3;
   const read = () => { try { const o = JSON.parse(localStorage.getItem(LS) || "{}") || {}; return {seen: Array.isArray(o.seen) ? o.seen : [], no: o.no && typeof o.no === "object" ? o.no : {}}; } catch (e) { return {seen: [], no: {}}; } };
   const write = o => { try { localStorage.setItem(LS, JSON.stringify(o)); } catch (e) {} };
   const up = k => /^up:/.test(k);
+  const MOMENTS = ["up:exam", "up:ftg", "up:autopilot", "up:class", "up:ws"];
   function ok(kind){
+    if (up(kind) && !MOMENTS.includes(kind)) return false;
     const o = read(), today = todayISO(), wk = addDays(today, -6);
     if (o.seen.some(x => x.d === today && x.k === kind)) return true;
     const noK = o.no[kind]; if (noK && noK > addDays(today, -NO_ONE)) return false;
@@ -39,5 +49,5 @@
   // ask and record in one step: true when it may show (and it now counts as shown today)
   const take = kind => { if (!ok(kind)) return false; seen(kind); return true; };
   function no(kind){ const o = read(); o.no[kind] = todayISO(); write(o); }
-  window.SBPACE = {ok, seen, take, no, log: () => read(), LIMITS: {DAY_MAX, WEEK_MAX, UP_WEEK, UP_GAP, NO_ONE, NO_ALL}};
+  window.SBPACE = {ok, seen, take, no, log: () => read(), MOMENTS: MOMENTS.slice(), LIMITS: {DAY_MAX, WEEK_MAX, UP_WEEK, UP_GAP, NO_ONE, NO_ALL}};
 })();

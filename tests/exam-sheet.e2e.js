@@ -155,9 +155,11 @@ function seedWith(o = {}){
       ok(/Try Free on This Exam/.test(await txt(page, ".lk-sheet .btn.primary")) && await page.locator(".lk-sheet .btn.primary").count() === 1 && await page.locator('[data-lk="step"], .lk-sheet .pr-btn').count() === 0, "one primary button: Try Free on This Exam; no stepping or printing yet");
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "free: fits the phone");
       await page.screenshot({path: path.join(OUT, `look-free-390.png`)});
-      await page.click('[data-lk="unlock"]'); await page.waitForSelector("#askYes");
+      // (E1: the rest sit in the shared locked look, SBPRO.lockedLook, and its button unlocks the exam: PLAN.unlock, "one of each")
+      ok(await page.locator('.lk-sheet .sb-locked[data-locked="lastlook"] .pro-peek-in[inert] .lk-hid').count() === N - 3, "the blurred rest is the shared locked look");
+      await page.click('.lk-sheet .sb-locked .sb-lock-btn'); await page.waitForSelector("#askYes");
       const ask = await page.evaluate(() => { const y = document.querySelector("#askYes"), d = y && (y.closest("dialog") || y.closest(".sheet")); return d ? d.innerText.replace(/\s+/g, " ") : ""; });
-      ok(/Use Your Free Exam/i.test(ask) && /Exam Day Forecast and Last Look on one exam a term/.test(ask), "it asks before using the free exam, and says it's shared with the forecast: " + ask);
+      ok(/Try Pro Free on This Exam\?/i.test(ask) && /one exam a term for every Pro tool/.test(ask), "it asks before using the free exam, and says it's the term's one exam for every Pro tool: " + ask);
       await page.click("#askYes"); await page.waitForSelector(".lk-sheet"); await page.waitForTimeout(300);
       ok(await page.locator(".lk-hid").count() === 0 && await page.locator('[data-lk="step"]').count() === 1, "then the whole list opens");
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("forecast") === 0), "the term's free forecast exam is used");

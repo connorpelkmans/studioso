@@ -1,4 +1,4 @@
-// node tests/easy-cancel.e2e.js: Cancel Subscription sits next to Manage Plan for a plan that renews, and goes straight to
+// node tests/easy-cancel.e2e.js: Cancel Subscription sits inside Manage Plan (next to Change Plan or Billing) for a plan that renews, and goes straight to
 // Stripe's cancel step (or the App Store / Google Play subscriptions page)
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
@@ -45,7 +45,10 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
     await page.waitForFunction(() => window.__sbPlanObj && window.__sbPlanObj(), null, {timeout: 10000}); await page.waitForTimeout(3200);
     await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
     await page.evaluate(() => window.__sbPlanObj().openSheet()); await page.waitForSelector("dialog[open] .plan-sheet", {timeout: 5000}); await page.waitForTimeout(400);
-    const has = await page.locator('dialog[open] .plan-actions [data-act="plan-cancel"]').count();
+    // (E1: Cancel sits inside Manage Plan, which opens the plan's actions)
+    const mo = await page.locator('dialog[open] [data-act="plan-manage-open"]').count();
+    if (mo) { await page.click('dialog[open] [data-act="plan-manage-open"]'); await page.waitForTimeout(200); }
+    const has = await page.locator('dialog[open] .plan-actions [data-act="plan-cancel"]:visible').count();
     const next = has ? await page.evaluate(() => { const b = document.querySelector('dialog[open] [data-act="plan-cancel"]'); return b.previousElementSibling && b.previousElementSibling.dataset.act; }) : "";
     let toast = "", confirmText = "", after = -1;
     if (has) {

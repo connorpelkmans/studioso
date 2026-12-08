@@ -49,6 +49,12 @@ dialog:has(.plan-sheet){width:min(600px,calc(100% - 24px))}
 
 .plan-free{display:flex;gap:8px;align-items:flex-start;margin:0;line-height:1.45}
 .plan-free svg{width:18px;height:18px;flex:none;color:var(--leaf);margin-top:1px}
+.plan-taste{display:flex;gap:8px;align-items:flex-start;margin:0;line-height:1.45;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
+.plan-taste svg{width:18px;height:18px;flex:none;color:var(--accent);margin-top:1px}
+.plan-lead{margin:0;font:700 1.05rem/1.4 var(--display);color:var(--ink)}
+.plan-prod-h{margin:6px 0 -2px}
+.plan-manage{display:grid;gap:10px;justify-items:start}
+.plan-manage .plan-actions[hidden]{display:none}
 
 .plan-usage .fsec{margin:0 0 8px}
 .plan-meter{display:grid;gap:5px;margin-bottom:10px}

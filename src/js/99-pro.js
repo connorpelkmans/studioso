@@ -21,6 +21,25 @@ var SBPRO = null;
     const btn = o.btn === false ? "" : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(o.why || "")}">${esc(o.btn || "See It With Pro")}</button>`;
     return `<div class="pro-peek${o.cls ? " " + o.cls : ""}"><div class="pro-peek-in" inert aria-hidden="true">${inner}</div><div class="pro-peek-cta">${o.say ? `<p>${esc(o.say)}</p>` : ""}${btn}</div></div>`;
   }
+  /* The locked look: the one way a Pro result shows on the free plan, everywhere (Exam Day Forecast, Mock Exam, Last Look, Coach,
+     Smart Review's deck forecast, Rubric Check, Rehearse feedback, Stuck?). A blurred preview of the student's own data (the real
+     thing, never made up, inert and hidden from screen readers), the PRO badge, one line, and one button:
+       "Try Free on This Exam" (or Paper, or Presentation) while this term's free one is there for the task it's on (PLAN.unlock),
+       else "Unlock with Pro" (the Pro sheet).
+     o: {taskId (the exam, paper or presentation it's on, if any), say (the line), why (the Pro sheet's reason), cls, primary (the
+     screen's main button: only where nothing else on the screen is), act (a feature's own action for the button, given data-id)} */
+  function lockedLook(inner, o){
+    o = o || {};
+    const L = typeof PLAN !== "undefined" && PLAN ? PLAN : null, id = o.taskId || "";
+    const free = !!(id && L && L.canUnlock && L.canUnlock(id));
+    // (o.label and o.act: a feature's own free step when there is no free unlock for this task, e.g. Rehearse's free run-through)
+    const label = free ? L.unlockLabel(id) : o.label || "Unlock with Pro";
+    const act = !free && o.act ? o.act : "sb-unlock";
+    const btn = `<button type="button" class="btn small${o.primary ? " primary" : ""} sb-lock-btn" data-act="${esc(act)}" data-id="${esc(id)}" data-reason="${esc(o.why || "")}">${esc(label)}</button>`;
+    return `<div class="pro-peek sb-locked${o.cls ? " " + o.cls : ""}" data-locked="${esc(o.feature || "")}"><div class="pro-peek-in" inert aria-hidden="true">${inner}</div><div class="pro-peek-cta">${typeof PRO_BADGE === "string" ? PRO_BADGE : ""}${o.say ? `<p>${esc(o.say)}</p>` : ""}${btn}</div></div>`;
+  }
+  // the badge a locked thing carries, beside its name: one style everywhere
+  const lockBadge = () => typeof PRO_BADGE === "string" ? PRO_BADGE : "";
 
   /* Logs */
   const focusLog = () => Array.isArray(S().focusLog) ? S().focusLog.filter(x => x && isDate(x.d) && Number(x.m) > 0) : [];
@@ -452,7 +471,7 @@ var SBPRO = null;
     teachback: "Explain a topic in your own words and AI checks it against your notes.",
     smartremind: "Tight on Time: Today's Plan and a nudge say so when a task needs more time than you have free, with Plan Time.",
     "cards-link": "Turn a YouTube video or web page into flashcards and a summary note.",
-    present: "Rehearse a talk from its task: record each run, see your pace, filler words and the change since last time, get coaching, check it against the rubric, and use your phone as the remote. Timing, plans and group practice stay free.",
+    present: `Rehearse a talk from its task: time each slide, plan it, record each run, see your pace, filler words and the change since last time, get coaching, check it against the rubric, and use your phone as the remote. Rehearse is Pro, with ${(n => n === 1 ? "1 free presentation" : n + " free presentations")((typeof PLAN !== "undefined" && PLAN && PLAN.FREE_PRESENTATIONS) || 1)} a term.`,
     mock: "For each exam: a timed paper from your own notes, in your past exams' style, booked into your Prep Plan and marked by topic. What it finds goes straight into your plan.",
     lastlook: "For each exam: the things most likely to cost you marks, from the cards you miss and the questions you got wrong, to go through on the day or print.",
   };
@@ -475,6 +494,75 @@ var SBPRO = null;
         <li><span class="pf-t"><b>Try New Features First</b><span class="mini">Preview features reach you a few weeks early, marked Preview.${S().early ? ` <button type="button" class="link-btn" data-act="bug-open">Send Feedback</button>` : ""}</span></span>${sw("pro-early", S().early, "Try new features first")}</li>
         ${window.SBEARLY && SBEARLY.kind() ? "" : `<li><span class="pf-t"><b>Show My Badge in Groups</b><span class="mini">A small star beside your name in study groups, so others know you support Studyboard.</span></span>${sw("pro-badge", S().badge, "Show my supporter badge in groups")}</li>`}</ul>` : "";
     return `<details class="pro-all"><summary>Show All</summary>${lead || ""}<h3 class="fsec pro-all-h">Every Pro Feature</h3><ul class="pro-feats">${rows}</ul></details>${extras}`;
+  }
+  // the Extras switches alone (Try New Features First, the supporter badge), for the Pro sheet's Your Pro This Term
+  const extrasHtml = pro => { const h = sheetHtml(pro, ""); const i = h.indexOf("</details>"); return i < 0 ? "" : h.slice(i + 10); };
+
+  /* The Pro sheet's product list: Pro is four products, each made of the pieces named the same everywhere in the app. One grouped
+     list (it replaced the Free and Pro table and the long feature list). No accuracy figures: what each does, in plain words. */
+  const PRODUCTS = [
+    {id: "exam", name: "Exam Coach", line: "For every exam: where you'll be on the day, and the next thing to study.", act: "prep-plan", open: "Open Exam Prep",
+      pieces: ["Exam Day Forecast", "Quick Check", "Teach It Back", "Mock Exam", "Smart Review", "Listen", "Last Look", "Weak Spots"], i: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'},
+    {id: "class", name: "Class Capture", line: "Every class and reading turned into notes, cards and answers.", act: "pro-go-capture", open: "Capture a Class",
+      pieces: ["Capture This Class", "Classes", "Reader", "PDF Tools", "Make Cards", "Ask", "Explain"], i: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
+    {id: "assign", name: "Assignment Coach", line: "For every paper, problem set and presentation: help while you work, feedback before you hand it in.", act: "pro-go-writing", open: "Open Writing Studio",
+      pieces: ["Writing Studio", "Citations", "Rubric Check", "Rehearse", "Stuck?"], note: () => `Rehearse: ${presN() === 1 ? "1 free presentation" : presN() + " free presentations"} a term.`, i: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'},
+    {id: "auto", name: "Autopilot", line: "Your plan keeps itself on track: missed sessions move, and tight weeks are flagged early.", act: "ap-settings", open: "Autopilot Settings",
+      pieces: ["Autopilot", "Tight on Time", "Calendar Sync", "Coach"], i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'}
+  ];
+  // the free plan's presentations a term (PLAN.FREE_PRESENTATIONS)
+  const presN = () => { try { return (typeof PLAN !== "undefined" && PLAN && PLAN.FREE_PRESENTATIONS) || 1; } catch (e) { return 1; } };
+  const productsHtml = () => `<ul class="pro-products" aria-label="What Pro adds">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(p.line)}</span><span class="pp-pieces">${p.pieces.map(x => `<span>${esc(x)}</span>`).join("")}</span>${p.note ? `<span class="mini pp-note">${esc(p.note())}</span>` : ""}</span></li>`).join("")}
+    <li class="pp-prod pp-also"><span class="pr-ic">${ico(REASONS[0].i)}</span><span class="pr-t"><b>Also in Pro</b><span class="mini">Studyboard AI Pro runs all of it with nothing to set up. Plus every theme and style in the shop, Earlier Versions, Print, more devices and more storage.</span></span></li></ul>`;
+
+  /* The line the Pro sheet opens with, from what's next on the student's own calendar: the next exam, paper, presentation or class.
+     Nothing is made up: each part is the student's own task and date. "" with nothing coming up. */
+  function leadLine(){
+    const today = todayISO(), live = t => t && t.status !== "done" && !t.prepFor && t.due && t.due >= today;
+    const nm = t => { const c = courseOf(t.courseId); return [c ? courseLabel(c) : "", t.title].filter(Boolean).join(" "); };
+    const inD = d => { const n = dayDiff(today, d); return n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`; };
+    const all = allTasks().filter(live).sort((a, b) => a.due.localeCompare(b.due));
+    const ex = all.find(t => typeof MILESTONE === "function" && MILESTONE(t.type) && dayDiff(today, t.due) <= 28);
+    if (ex) return `Your ${nm(ex)} is ${inD(ex.due)}. Exam Coach gets you ready for it: your forecast for the day, a Mock Exam and a Last Look.`;
+    const talk = all.find(t => { try { return window.SBPRESENT && SBPRESENT.isTalk(t) && dayDiff(today, t.due) <= 21; } catch (e) { return false; } });
+    const paper = all.find(t => { try { return window.SBWRITE && SBWRITE.eligible(t) && SBWRITE.isEssay(t) && dayDiff(today, t.due) <= 21; } catch (e) { return false; } });
+    const first = [talk, paper].filter(Boolean).sort((a, b) => a.due.localeCompare(b.due))[0];
+    if (first && first === talk) return `${nm(talk)} is ${inD(talk.due)}. Rehearse it with your pace, your filler words and feedback on each run.`;
+    if (first) return `${nm(paper)} is due ${inD(paper.due)}. Assignment Coach checks it against the rubric before you hand it in.`;
+    try {
+      const o = typeof schOccurrences === "function" ? schOccurrences(today, addDays(today, 1)).filter(x => x.type === "meet" && !x.skipped && x.c).sort((a, b) => (a.date || today).localeCompare(b.date || today) || String(a.start).localeCompare(String(b.start)))[0] : null;
+      if (o) return `${courseLabel(o.c)} is ${o.date && o.date !== today ? "tomorrow" : "today"}${o.start ? ` at ${fmtTime(o.start)}` : ""}. Class Capture turns it into a summary, study notes and cards.`;
+    } catch (e) {}
+    return "";
+  }
+
+  /* Your Pro This Term (subscribers): what Pro did this term, counted from the student's own data, with the proof lines (forecast
+     against mark, SBPREP.proof; Rubric Check's estimate against mark, SBRUBRIC.proof) and a shortcut into each product */
+  function termUse(){
+    const r = termRange(), inT = ms => { const d = ms ? iso(new Date(ms)) : ""; return !!d && d >= r.from && d <= r.to; };
+    const tasks = allTasks();
+    let checks = 0, exams = new Set();
+    tasks.forEach(t => { const c = t && t.checks && typeof t.checks === "object" ? t.checks : null; if (!c) return; Object.values(c).forEach(x => { if (x && typeof x === "object") Object.values(x).forEach(y => { if (y && inT(y.at)) { checks++; exams.add(t.id); } }); }); });
+    const mocks = tasks.filter(t => t.mock && inT(t.mock.at)).length;
+    const classes = Object.values(state.files || {}).filter(f => f && f.folderId === "lectures" && inT(f.created)).length;
+    const rubric = tasks.reduce((n, t) => n + (Array.isArray(t.rubricRuns) ? t.rubricRuns.filter(x => x && inT(Number(x.at))).length : 0), 0);
+    let runs = 0; try { (window.SBPRESENT && SBPRESENT.list ? SBPRESENT.list() : []).forEach(p => { runs += (p.runs || []).filter(x => inT(Number(x.at))).length; }); } catch (e) {}
+    let wk = null; try { wk = window.SBAUTO && SBAUTO.week ? SBAUTO.week() : null; } catch (e) {}
+    const proofs = []; try { (window.SBPREP && SBPREP.proof ? SBPREP.proof() : []).filter(p => inT(p.at)).slice(0, 2).forEach(p => proofs.push(`${p.title}: forecast ${p.forecast}%, you got ${p.got}%.`)); } catch (e) {}
+    try { (window.SBRUBRIC && SBRUBRIC.proof ? SBRUBRIC.proof() : []).filter(p => inT(p.at)).slice(0, 1).forEach(p => proofs.push(`${p.title}: Rubric Check estimated ${p.estimate.lo === p.estimate.hi ? p.estimate.lo : `${p.estimate.lo} to ${p.estimate.hi}`}, you got ${p.got}.`)); } catch (e) {}
+    return {checks, exams: exams.size, mocks, classes, rubric, runs, wk, proofs, term: termName(r.from)};
+  }
+  function termHtml(){
+    const u = termUse(), n = (v, one, many) => `${SBI18N.fmtN(v)} ${v === 1 ? one : many}`;
+    const said = {
+      exam: [u.checks ? `${n(u.checks, "topic check", "topic checks")} on ${n(u.exams, "exam", "exams")}` : "", u.mocks ? n(u.mocks, "Mock Exam", "Mock Exams") : ""].filter(Boolean).join(", ") || "No exam checks yet this term.",
+      class: u.classes ? `${n(u.classes, "class", "classes")} captured.` : "No classes captured yet this term.",
+      assign: [u.rubric ? n(u.rubric, "Rubric Check", "Rubric Checks") : "", u.runs ? n(u.runs, "run-through", "run-throughs") : ""].filter(Boolean).join(", ") || "No Rubric Checks or run-throughs yet this term.",
+      auto: u.wk && (u.wk.moved || u.wk.kept) ? `${n(u.wk.moved, "session", "sessions")} moved in the last 7 days${u.wk.kept ? `, ${n(u.wk.kept, "deadline", "deadlines")} kept` : ""}.` : "Nothing needed moving in the last 7 days."
+    };
+    return `<section class="pro-term" aria-labelledby="proTermH"><h3 class="fsec" id="proTermH">Your Pro This Term</h3><p class="mini pro-term-sub">${esc(u.term)}, from your own work.</p>
+      <ul class="pro-products pro-term-list">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(said[p.id].replace(/\.?$/, "."))}</span></span><button type="button" class="btn small" data-act="${p.act}">${esc(p.open)}</button></li>`).join("")}</ul>
+      ${u.proofs.length ? `<ul class="pro-proof" aria-label="How the estimates did">${u.proofs.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</section>`;
   }
   // The Free and Pro table. A feature the free plan has a few free uses of shows them, worked out from the same rule that counts
   // them (PLAN.runsCell: RUN_RULES and the server's free_runs), and Unlimited for Pro; the free uses with no feature row of their
@@ -519,6 +607,15 @@ var SBPRO = null;
       case "pro-ins-open": openInsights(); return true;
       case "pro-coach-grades": openCoachGrades(); return true;
       case "pro-peek": proSheet((el && el.dataset.reason) || ""); return true;
+      // Your Pro This Term's shortcuts into Class Capture and Assignment Coach
+      case "pro-go-capture": { if (dlg.open) dlg.close(); const b = document.createElement("button"); setTimeout(() => fire("act", "lec-open", b, ""), 60); return true; }
+      case "pro-go-writing": { if (dlg.open) dlg.close(); setTimeout(() => { if (window.SBWRITE && SBWRITE.openHub) SBWRITE.openHub(); }, 60); return true; }
+      // the locked look's button: this term's free one on this task, or the Pro sheet
+      case "sb-unlock": {
+        const tid = (el && el.dataset.id) || "", why = (el && el.dataset.reason) || "", L = typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+        if (tid && L && L.canUnlock && L.canUnlock(tid)) L.unlock(tid, {why}); else proSheet(why);
+        return true;
+      }
       case "pro-recap-open": if (dlg.open) dlg.close(); openRecap(); return true;
       case "pro-recap-hide": { const T = recapTerm(); if (T) markSeen(T.key); scheduleRender(); toast("Hidden. Your recap stays in Settings, Studyboard Pro."); return true; }
       case "pro-recap-step": if (RC) { const n = RC.i + (Number(id) || 1); RC.i = n >= RC.slides.length ? 0 : Math.max(0, n); drawRecap(); } return true;
@@ -546,6 +643,23 @@ var SBPRO = null;
 .pro-peek-in{filter:blur(9px);opacity:.7;user-select:none;-webkit-user-select:none;pointer-events:none;display:grid;gap:8px}
 .pro-peek-cta{align-self:center;justify-self:center;z-index:1;display:grid;justify-items:center;gap:8px;max-width:calc(100% - 24px);margin:10px 12px;padding:10px 14px;text-align:center;color:var(--ink);background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 .pro-peek-cta p{margin:0;font-size:.9rem;line-height:1.4}
+.sb-locked{min-height:120px}
+.pro-products{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pro-products .pp-prod{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0}
+.pro-products .pr-ic{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+.pro-products .pr-t{flex:1;min-width:0;display:grid;gap:3px}
+.pro-products .pr-t .mini{line-height:1.4}
+.pp-pieces{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.pp-pieces span{font-size:.76rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--ink);white-space:nowrap}
+.pro-term-list .pp-prod{align-items:center}
+.pro-term-list .btn{flex:none}
+.pro-term-sub{margin:-4px 0 8px}
+.pro-proof{margin:10px 0 0;padding-left:18px;display:grid;gap:4px;font-size:.88rem}
+@media (max-width:480px){.pro-term-list .pp-prod{flex-wrap:wrap}.pro-term-list .pr-t{flex:1 1 calc(100% - 50px)}.pro-term-list .btn{margin-left:44px}}
+.sb-locked .pro-peek-cta{gap:6px;max-width:min(30em,calc(100% - 24px))}
+.sb-locked .pro-peek-cta .pro-badge{justify-self:center}
+.sb-lock-btn:not(.primary){border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--accent);font-weight:700}
+.free-unlocked{display:flex;align-items:center;gap:6px;margin:6px 0 0;padding:5px 10px;border-radius:999px;width:fit-content;max-width:100%;font-size:.84rem;font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line))}
 .pro-blur{display:inline-block;filter:blur(7px);user-select:none;-webkit-user-select:none}
 .pp-fc-why .pro-blur{filter:blur(4px);font-weight:600}
 .pro-say{margin:0;line-height:1.45}
@@ -746,7 +860,7 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 `;
   document.head.appendChild(css);
 
-  SBPRO = {isPro, locked, peek, reasonsHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, todayHtml, recapHtml, sheetHtml, compareRows, openInsights, openCoach: openInsights, trend: trendOf, openRecap, slidesFor, recapTerm};
+  SBPRO = {isPro, locked, peek, lockedLook, lockBadge, reasonsHtml, PRODUCTS, productsHtml, leadLine, termHtml, termUse, extrasHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, todayHtml, recapHtml, sheetHtml, compareRows, openInsights, openCoach: openInsights, trend: trendOf, openRecap, slidesFor, recapTerm};
   window.SBPRO = SBPRO;
 })();
 
@@ -1142,11 +1256,13 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const st = deckStats(d), today = todayISO(), ex = typeof fcTopicExam === "function" ? fcTopicExam(d.id) : null, lk = P.locked();
     let line = "";
     if (ex) {
+      // the term's free exam ("one of each", PLAN.unlocked) opens its decks' forecast too
+      const exLk = lk && !(typeof PLAN !== "undefined" && PLAN && PLAN.unlocked && PLAN.unlocked(ex.id));
       const r = rememberOn(d, ex.due, lk), when = `${ex.title}, ${fmtShort(ex.due)}`;
       const before = live.filter(c => c.seen > 0 && (() => { const x = typeof cardDueOn === "function" ? cardDueOn(c) : c.due; return !x || x < ex.due; })()).length;
       const body = r ? `<b>${esc(when)}:</b> on track to remember ${r.pct}%${r.n < r.all ? ` of the ${pl(r.n, "card")} you've studied` : ""}`
         : `<b>${esc(when)}:</b> ${st.known}% known now, ${pl(before, "card")} due before then`;
-      line = lk ? P.peek(`<p class="dk-fc">${body}</p>`, {cls: "dk-peek", say: `How much of this deck you're on track to remember on the day of your ${ex.title}.`, why: `Smart Review is part of Studyboard Pro: it spaces each card's reviews to how quickly you forget it, and shows how much of the deck you're on track to remember for your ${ex.title}.`, btn: "See My Forecast"})
+      line = exLk ? P.lockedLook(`<p class="dk-fc">${body}</p>`, {cls: "dk-peek", taskId: ex.id, feature: "deck", say: `How much of this deck you're on track to remember on the day of your ${ex.title}.`, why: `Smart Review is part of Studyboard Pro: it spaces each card's reviews to how quickly you forget it, and shows how much of the deck you're on track to remember for your ${ex.title}.`})
         : `<p class="dk-fc">${body}</p>`;
     }
     const ahead = Array.from({length: 7}, (_, i) => { const day = addDays(today, i); return {day, n: live.filter(c => c.seen > 0 && (() => { const x = typeof cardDueOn === "function" ? cardDueOn(c) : c.due; return i === 0 ? (!x || x <= day) : x === day; })()).length}; });
@@ -2017,6 +2133,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 .dk-ws>p{margin:0}
 .dk-more{justify-self:start}
 .dk-peek .pro-peek-in{padding:2px 0}
+.dk-peek.sb-locked{min-height:0}
 .dk-timing{margin:4px 0 0}
 .fc-pic-add{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 0}
 .fc-cell.fc-pic{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center}

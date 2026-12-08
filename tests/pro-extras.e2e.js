@@ -75,7 +75,8 @@ function SEED(){
 
     await act(page, "plan-open"); await page.waitForTimeout(400);
     const sheet = await page.locator(".plan-sheet").textContent();
-    ok(/Show All/.test(sheet) && /Coach/.test(sheet) && /Term Recap/.test(sheet), "the Pro sheet lists what Pro adds (Term Recap among the free things)");
+    // (E1: one grouped list replaces the long feature list; on Pro the sheet opens on Your Pro This Term)
+    ok(/Your Pro This Term/.test(sheet) && /Autopilot/.test(sheet) && /Term Recap/.test(sheet), "the Pro sheet shows Your Pro This Term (Term Recap among the free things)");
     ok(/Try New Features First/.test(sheet) && /Show My Badge in Groups/.test(sheet), "early access and the supporter badge are offered");
     await page.click('[data-act="pro-early"]'); await page.waitForTimeout(250);
     ok(await page.evaluate(() => JSON.parse(localStorage.getItem("coursework:v2")).settings.early === true), "early access is saved in settings");

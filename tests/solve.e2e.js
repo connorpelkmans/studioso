@@ -80,11 +80,13 @@ const txt = (page, q) => page.evaluate(q => { const e = document.querySelector(q
       // after Show All Steps was chosen once, the next solution opens whole
       ctx.aiReply = BIO; await page.fill("#slvText", "Explain why enzymes stop working at high temperatures."); await page.click("#slvGo"); await page.waitForSelector(".slv-ans");
       ok(await page.locator(".slv-step").count() === 3, "having chosen Show All Steps once, the next one opens with every step");
-      // the free ones run out: the Pro sheet, saying when the next comes
+      // the free ones run out: the shared locked look, saying when the next comes (E1: in place of the Pro sheet)
       await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); });
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === 0, "both used");
-      await F.act(page, "solve-open"); await page.waitForSelector("dialog[open] .plan-sheet");
-      ok(/You've used your 2 free solved problems every two weeks/.test(await txt(page, ".plan-sheet")) && /Stuck\? Photograph or type any homework question/.test(await txt(page, ".plan-sheet")), "out of free ones: the Pro sheet says so and when the next comes");
+      await F.act(page, "solve-open"); await page.waitForSelector('dialog[open] .sb-locked[data-locked="solve"]');
+      ok(/You've used your free problems\. More come /.test(await txt(page, '.sb-locked[data-locked="solve"] .pro-peek-cta')) && /Unlock with Pro/.test(await txt(page, '.sb-locked[data-locked="solve"] .pro-peek-cta')), "out of free ones: the locked look says so and when the next comes, with Unlock with Pro");
+      await page.click('.sb-locked[data-locked="solve"] .sb-lock-btn'); await page.waitForSelector("dialog[open] .plan-sheet");
+      ok(/Stuck\? Photograph or type any homework question/.test(await txt(page, ".plan-sheet")), "its button opens the Pro sheet with the reason");
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }

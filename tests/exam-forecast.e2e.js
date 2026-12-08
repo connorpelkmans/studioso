@@ -55,36 +55,37 @@ const seedWith = done => {
       ok(/haven't done a session yet/.test(await dlgText(page)), "with nothing done yet, it says so plainly");
       await ctx.close();
     }
-    // Free: the student's real forecast with the Pro parts blurred (never readable, selectable or read aloud), opening the Pro sheet
+    // Free: the student's real forecast behind the one locked look (SBPRO.lockedLook: blurred, never readable, selectable or read
+    // aloud), with one button: Try Free on This Exam (this term's free exam, PLAN.unlock) or, with it used, Unlock with Pro
+    // (E1: the locked look and "one of each" replace the card's own free-forecast button and its "1 free this term")
     {
       const {ctx, page} = await F.mk(browser, 390, 844, {free: true});
       const f = await fc(page), day = f.pace != null ? f.pace : f.full;
       await F.act(page, "exam-plan", "ex1"); await page.waitForSelector("#ppBody .pp-fc");
       ok(await page.locator("#ppBody .pp-fc-lock").count() === 1 && await page.locator("#ppBody .pp-fc-tip").count() === 0 && await page.locator('#ppBody .pp-fc [data-act="tb-open"]').count() === 0, "free: a locked Exam Day Forecast card, with no tip or Teach It Back");
-      const hid = await page.evaluate(() => [...document.querySelectorAll("#ppBody .pp-fc-hid")].map(e => {
-        const cs = getComputedStyle(e), big = e.closest('[role="img"]');
-        return {t: e.textContent, blur: /blur\(\s*[4-9]|blur\(\s*\d\d/.test(cs.filter), sel: cs.userSelect === "none" || cs.webkitUserSelect === "none", hidden: !!e.closest('[aria-hidden="true"]') || !!(big && !/~\d/.test(big.getAttribute("aria-label") || ""))};
-      }));
-      ok(hid.length >= 1 && hid[0].t === `~${day}%`, "free: the blurred exam-day number is the student's real forecast: " + JSON.stringify(hid));
-      ok(hid.every(h => h.blur && h.sel && h.hidden), "free: every blurred part is blurred, can't be selected and isn't read aloud");
-      ok(hid.length === (f.pace != null ? 2 : 1) && await page.locator("#ppBody .pp-fc-lock .pp-fc-now .pp-fc-hid").count() === 0 && await page.locator("#ppBody .pp-fc-lock .pp-fc-next").count() === 0, "free: only the exam-day figures are blurred; ready today stays clear, and the locked card has no Do Next");
-      ok(/Your exam-day forecast comes with Studyboard Pro/.test(await page.getAttribute("#ppBody .pp-fc-lock .pp-fc-big", "aria-label")), "free: screen readers hear what the blurred number is, without the number");
+      const lk = await page.evaluate(() => { const e = document.querySelector('#ppBody .pp-fc-lock .sb-locked[data-locked="forecast"]'); if (!e) return null; const i = e.querySelector(".pro-peek-in"), cs = getComputedStyle(i);
+        return {t: i.textContent, blur: /blur\(\s*[4-9]|blur\(\s*\d\d/.test(cs.filter), sel: cs.userSelect === "none" || cs.webkitUserSelect === "none", hidden: i.getAttribute("aria-hidden") === "true" && i.hasAttribute("inert"), btns: [...e.querySelectorAll(".pro-peek-cta button")].map(b => b.textContent.trim())}; });
+      ok(lk && new RegExp("~" + day + "%").test(lk.t), "free: the blurred exam-day number is the student's real forecast: " + JSON.stringify(lk));
+      ok(lk.blur && lk.sel && lk.hidden, "free: the blurred part is blurred, can't be selected and isn't read aloud");
+      ok(await page.locator("#ppBody .pp-fc-lock .pro-peek-in .pp-fc-now").count() === 0 && await page.locator("#ppBody .pp-fc-lock .pp-fc-next").count() === 0, "free: only the exam-day figures are blurred; ready today stays clear, and the locked card has no Do Next");
+      ok(/Your forecast for .* is ready/.test(await page.textContent("#ppBody .pp-fc-lock .pro-peek-cta")), "free: one line says what's behind it, without the number");
+      ok(JSON.stringify(lk.btns) === '["Try Free on This Exam"]', "free: one button, Try Free on This Exam: " + JSON.stringify(lk.btns));
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "free: nothing scrolls sideways");
-      await page.click('#ppBody [data-act="pp-fc-pro"]'); await page.waitForTimeout(400);
-      ok(/Exam Day Forecast is part of Studyboard Pro/.test(await dlgText(page)), "free: See Pro opens the Pro sheet with the reason");
-      // one free forecast a term: spend it on this exam, and it stays open for it
-      await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
-      await F.act(page, "exam-plan", "ex1"); await page.waitForSelector("#ppBody .pp-fc");
-      ok(await page.locator('#ppBody [data-act="pp-fc-free"]').count() === 1 && await page.evaluate(() => StudyboardPlan.runsLeft("forecast") === 1), "free: one free forecast a term, offered on the locked card");
-      ok(/1 free this term/.test(await page.textContent("#ppBody .pp-fc-h")) && await page.locator("#ppBody .pp-fc-h .pro-badge").count() === 0, "free: the card's header says 1 free this term, not PRO");
+      ok(await page.evaluate(() => StudyboardPlan.runsLeft("forecast") === 1), "free: this term's free exam is unused");
+      ok(/Free on 1 exam a term/.test(await page.textContent("#ppBody .pp-fc-h")) && await page.locator("#ppBody .pp-fc-h .pro-badge").count() === 0, "free: the card's header says it's free on 1 exam a term (the PRO badge is the locked look's)");
       // asked first: it's the term's only one
-      await page.click('#ppBody [data-act="pp-fc-free"]'); await page.waitForSelector("#askDlg[open]");
-      ok(/Use your free forecast for this term on PHYS 101 Midterm\?/.test(await page.textContent("#askDlg")), "free: it asks first: " + (await page.textContent("#askDlg .sheet-body")).trim());
+      await page.click('#ppBody .sb-locked [data-act="sb-unlock"]'); await page.waitForSelector("#askDlg[open]");
+      ok(/Try Pro Free on This Exam\?/.test(await page.textContent("#askDlg")) && /Use it on PHYS 101 Midterm\?/.test(await page.textContent("#askDlg")), "free: it asks first: " + (await page.textContent("#askDlg .sheet-body")).trim());
       await page.click("#askNo"); await page.waitForTimeout(300);
       ok(await page.locator("#ppBody .pp-fc-lock").count() === 1 && await page.evaluate(() => StudyboardPlan.runsLeft("forecast") === 1), "free: Not Now spends nothing");
-      await page.click('#ppBody [data-act="pp-fc-free"]'); await page.waitForSelector("#askDlg[open]"); await page.click("#askYes"); await page.waitForTimeout(500);
-      ok(/That was your free Exam Day Forecast for this term\. The next one comes next term\. This one stays open for PHYS 101 Midterm all term\./.test(await page.evaluate(() => (document.querySelector("#toast.show") || {}).textContent || "")), "free: a toast says that was the term's free one");
-      ok(await page.locator("#ppBody .pp-fc-lock").count() === 0 && await page.locator("#ppBody .pp-fc-hid").count() === 0 && new RegExp("~" + day + "%").test(await dlgText(page)) && /Your Free Forecast This Term/.test(await dlgText(page)), "free: using it shows this exam's whole forecast, marked as the free one");
+      await page.click('#ppBody .sb-locked [data-act="sb-unlock"]'); await page.waitForSelector("#askDlg[open]");
+      await page.click("#askAlt"); await page.waitForTimeout(400);
+      ok(await page.locator("dialog[open] .plan-sheet").count() === 1 && /Exam Day Forecast is part of Studyboard Pro/.test(await dlgText(page)), "free: See Pro opens the Pro sheet with the reason");
+      await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+      await F.act(page, "exam-plan", "ex1"); await page.waitForSelector("#ppBody .pp-fc");
+      await page.click('#ppBody .sb-locked [data-act="sb-unlock"]'); await page.waitForSelector("#askDlg[open]"); await page.click("#askYes"); await page.waitForTimeout(600);
+      ok(/This exam is unlocked: Pro tools free until /.test(await page.evaluate(() => (document.querySelector("#toast.show") || {}).textContent || "")), "free: a toast says the exam is unlocked");
+      ok(await page.locator("#ppBody .pp-fc-lock").count() === 0 && await page.locator("#ppBody .sb-locked").count() === 0 && new RegExp("~" + day + "%").test(await dlgText(page)) && /Free on This Exam/.test(await dlgText(page)), "free: unlocking shows this exam's whole forecast, marked as the free one");
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("forecast") === 0), "free: none left this term");
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
       await F.act(page, "exam-plan", "ex1"); await page.waitForSelector("#ppBody .pp-fc");

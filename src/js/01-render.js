@@ -1197,12 +1197,14 @@ function askBox(o){
     let done = false;
     const fin = v => { if (done) return; done = true; try { d.close(); } catch (e) {} res(v); };
     const nope = () => fin(o.input ? null : false);
+    // o.dismiss: what Escape or a tap outside resolves, when the "no" button is a real answer (e.g. "It's a Different Talk")
+    const away = () => "dismiss" in o ? fin(o.dismiss) : nope();
     d.querySelector("#askNo").addEventListener("click", nope);
     const alt = d.querySelector("#askAlt"); if (alt) alt.addEventListener("click", () => fin("alt"));   // a second choice (askBox then resolves "alt")
     d.querySelector("form").addEventListener("submit", e => { e.preventDefault(); fin(o.input ? String(d.querySelector("#askIn").value) : true); });
-    d.oncancel = e => { e.preventDefault(); nope(); };
-    d.onclick = e => { if (e.target === d) nope(); };
-    d.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); nope(); } };
+    d.oncancel = e => { e.preventDefault(); away(); };
+    d.onclick = e => { if (e.target === d) away(); };
+    d.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); away(); } };
     try { d.showModal(); } catch (e) { d.setAttribute("open", ""); }
     // A destructive choice (Discard, Delete) is never the one Enter picks by default: the safe one has the focus
     setTimeout(() => { const f = d.querySelector(o.input ? "#askIn" : o.danger ? "#askNo" : "#askYes"); if (f) { f.focus(); if (o.input) f.select(); } }, 30);
