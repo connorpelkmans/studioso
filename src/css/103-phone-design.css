@@ -734,3 +734,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   .us-pane .cap-row.sb-wide > .segb:last-child > button{flex:1 1 auto;min-width:0;padding-inline:4px;white-space:nowrap}
   .us-pane .cap-row.sb-wide > .segb:last-child{max-width:100%;box-sizing:border-box;overflow:hidden}
 }
+/* Archived Decks, empty: a proper empty state (an icon, a title, the one line) instead of a lone grey sentence */
+.fc-arch-empty{display:grid;justify-items:center;gap:2px;padding:22px 18px;text-wrap:pretty}
+.fc-arch-ic{display:grid;place-items:center;width:48px;height:48px;margin-bottom:8px;border-radius:14px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent)}
+.fc-arch-ic svg{width:24px;height:24px}
