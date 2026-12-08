@@ -35,7 +35,7 @@ const graded = () => { const s = F.SEED(); s.courses[0].grading = {goal: 80}; s.
   try {
     for (const [W, H] of [[1280, 900], [390, 844]]) {
       console.log("== Pro, " + W + " wide");
-      const {ctx, page} = await F.mk(browser, W, H, {ai: true, seed: graded()});
+      const {ctx, page} = await F.mk(browser, W, H, {ai: true, seed: graded(), dsf: 2});
       ctx.aiReply = reply(ctx);
       // the contracts
       const c = await page.evaluate(() => ({need: SBNEED.for("ex1"), q1: SBNEED.for("q1"), none: SBNEED.for("s1"), ex: SBPREP.examFor("c1", "2026-10-04"), after: SBPREP.examFor("c1", "2026-12-30"), nc: SBPREP.examFor("", ""),
@@ -71,11 +71,11 @@ const graded = () => { const s = F.SEED(); s.courses[0].grading = {goal: 80}; s.
       ok(await page.evaluate(() => /data-kind="weak">Review Weak Spots</.test(SBPREP.matBtn(SBPREP.sessions("ex1").find(t => t.id === "s5")))), "a light review opens the exam's Weak Spots");
       ok(await page.evaluate(() => /data-kind="note">Open Note</.test(SBPREP.matBtn(Object.assign({}, SBPREP.sessions("ex1").find(t => t.id === "s3"), {topicId: "t1", topic: "Kinematics", matKind: ""})))), "a learn session opens the topic's reading or note");
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "no sideways scroll in the Prep Plan");
-      await page.screenshot({path: path.join(OUT, `prep-pro-${W}.png`)});
+      await page.waitForTimeout(500); await page.screenshot({path: path.join(OUT, `prep-pro-${W}.png`)});
       await page.evaluate(() => { const f = document.querySelector("#ppBody .pp-fc"); if (f) f.scrollIntoView({block: "start"}); }); await page.waitForTimeout(150);
-      await page.screenshot({path: path.join(OUT, `prep-forecast-pro-${W}.png`)});
+      await page.waitForTimeout(500); await page.screenshot({path: path.join(OUT, `prep-forecast-pro-${W}.png`)});
       await page.evaluate(() => { const f = document.querySelector("#ppBody .tm"); if (f) f.scrollIntoView({block: "start"}); }); await page.waitForTimeout(150);
-      await page.screenshot({path: path.join(OUT, `prep-map-pro-${W}.png`)});
+      await page.waitForTimeout(500); await page.screenshot({path: path.join(OUT, `prep-map-pro-${W}.png`)});
 
       // Quick Check from a practice questions session: five questions, one at a time
       await page.click('#ppBody [data-act="prep-start"][data-id="s4"]');
@@ -83,10 +83,10 @@ const graded = () => { const s = F.SEED(); s.courses[0].grading = {goal: 80}; s.
       ok(/Quick Check/.test(await page.textContent(".qc-sheet .sheet-head h2")) && /Kinematics/.test(await dlgText(page)) && /Question 1 of 5/.test(await dlgText(page)), "Quick Check opens in its own sheet on the topic, question 1 of 5");
       const sent = JSON.stringify(ctx.aiCalls.filter(x => /practice exam questions/i.test(JSON.stringify(x))).slice(-1)[0] || {});
       ok(/v = u \+ at/.test(sent) && /Motion definitions/.test(sent) && !/Newton's second law/.test(sent), "it asks from the topic's own linked cards and note");
-      await page.screenshot({path: path.join(OUT, `qc-question-${W}.png`)});
+      await page.waitForTimeout(500); await page.screenshot({path: path.join(OUT, `qc-question-${W}.png`)});
       await page.click('.qc-sheet [data-qc="opt"][data-k="0"]'); await page.waitForSelector(".qc-fb.ok");
       ok(/Right\./.test(await page.textContent(".qc-fb")) && /From /.test(await page.textContent(".qc-fb")), "a right answer says so, with where it came from");
-      await page.screenshot({path: path.join(OUT, `qc-feedback-${W}.png`)});
+      await page.waitForTimeout(500); await page.screenshot({path: path.join(OUT, `qc-feedback-${W}.png`)});
       await page.click('.qc-sheet [data-qc="next"]');
       await page.click('.qc-sheet [data-qc="opt"][data-k="1"]'); await page.waitForSelector(".qc-fb.no");
       ok(/Not quite\. The answer is True\./.test(await page.textContent(".qc-fb")), "a wrong answer gives the right one");
@@ -100,7 +100,7 @@ const graded = () => { const s = F.SEED(); s.courses[0].grading = {goal: 80}; s.
       ok(/3 of 5 right\./.test(t) && /Kinematics is (OK|Shaky|Strong) on your Midterm topics \(was Not checked\)\./.test(t), "the score, and the topic's new level with what it was: " + t.slice(0, 300));
       ok(await page.locator(".qc-sheet .tb-miss li").count() === 2 && /saved to your Midterm practice/.test(t), "what was missed, saved to the exam's practice");
       ok(await page.locator(".qc-sheet .sheet-foot .btn.primary").count() === 1, "one primary button for the next step: " + (await page.textContent(".qc-sheet .sheet-foot .btn.primary")));
-      await page.screenshot({path: path.join(OUT, `qc-result-${W}.png`)});
+      await page.waitForTimeout(500); await page.screenshot({path: path.join(OUT, `qc-result-${W}.png`)});
       await page.waitForTimeout(300);
       const s = await st(page);
       ok(s.tasks.ex1.checks.t1.quick.right === 3 && s.tasks.ex1.checks.t1.quick.total === 5, "the result is kept on the exam (ex.checks)");
@@ -116,7 +116,7 @@ const graded = () => { const s = F.SEED(); s.courses[0].grading = {goal: 80}; s.
       await page.evaluate(() => { const T = window.__sbProStudy; T.ui.tab = "courses"; T.ui.courseId = "c1"; T.render(); }); await page.waitForTimeout(400);
       ok(new RegExp(pct + "% ready").test(await page.evaluate(() => (document.querySelector(".pp-exams") || {}).innerText || "")), "and in the course's exam list");
       await page.evaluate(() => { const e = document.querySelector(".pp-exams"); if (e) e.scrollIntoView({block: "center"}); }); await page.waitForTimeout(150);
-      await page.screenshot({path: path.join(OUT, `course-exams-${W}.png`)});
+      await page.waitForTimeout(500); await page.screenshot({path: path.join(OUT, `course-exams-${W}.png`)});
 
       // a flashcards session: Start studies the topic's cards, and finishing them marks it done
       await page.evaluate(() => SBPREP.start("s2")); await page.waitForTimeout(400);
@@ -145,7 +145,7 @@ const graded = () => { const s = F.SEED(); s.courses[0].grading = {goal: 80}; s.
       console.log("== free, " + W + " wide");
       // (a goal the course already meets, so Fix This Grade's own offer doesn't take the day's one automatic offer)
       const seed = graded(); seed.courses[0].grading = {goal: 65}; seed.tasks.forEach(t => { if (t.id === "ex1") { t.due = F.plus(6); t.start = t.due; t.prep.topics[1].conf = "ok"; t.planTopics[1].conf = "ok"; } });
-      const {ctx, page} = await F.mk(browser, W, H, {ai: true, free: true, seed});
+      const {ctx, page} = await F.mk(browser, W, H, {ai: true, free: true, seed, dsf: 2});
       ctx.aiReply = reply(ctx);
       await page.evaluate(() => { const T = window.__sbProStudy; T.ui.tab = "board"; T.render(); }); await page.waitForTimeout(500);
       const of = await page.evaluate(() => { const o = SBPREP.offerFor("ex1"); return o && {kind: o.kind, topic: o.v.t.id}; });
@@ -153,16 +153,16 @@ const graded = () => { const s = F.SEED(); s.courses[0].grading = {goal: 80}; s.
       const card = await page.evaluate(() => (document.querySelector('.offer-card[data-offer="ex"]') || {}).innerText || "");
       ok(/Check .+, a topic you haven't checked yet: 5 questions from your own notes\. 1 free Quick Check left/.test(card), "the offer card names the topic and the free check: " + card);
       ok(await page.locator(".tb-offer").count() === 0, "and Teach It Back's free check card isn't shown for it the same day");
-      await page.screenshot({path: path.join(OUT, `today-offer-free-${W}.png`)});
+      await page.waitForTimeout(500); await page.screenshot({path: path.join(OUT, `today-offer-free-${W}.png`)});
       await page.click('.offer-card[data-offer="ex"] [data-act="offer-go"]');
       await page.waitForSelector(".qc-sheet .qc-stem", {timeout: 8000});
       ok(/Question 1 of 5/.test(await dlgText(page)) && await page.evaluate(() => StudyboardPlan.runsLeft("quiz") === 0), "it opens Quick Check on that topic directly, spending the free check");
-      await page.screenshot({path: path.join(OUT, `qc-free-${W}.png`)});
+      await page.waitForTimeout(500); await page.screenshot({path: path.join(OUT, `qc-free-${W}.png`)});
       await page.keyboard.press("Escape"); await page.waitForTimeout(200);
       await F.act(page, "exam-plan", "ex1"); await page.waitForSelector("#ppBody .pp-hero");
       ok(await page.locator('#ppBody .tm-list [data-act="qc-open"] .pro-badge').count() >= 1, "with the free check used, Check It shows the PRO badge (still visible)");
       ok(await page.locator("#ppBody .pp-fc-lock").count() === 1 && !/Your forecast (is|clears)/.test(await dlgText(page)) && /You need [\d.]+% on this for your D in PHYS 101/.test(await dlgText(page)), "free: the need line shows, the forecast gap stays with the Pro forecast");
-      await page.screenshot({path: path.join(OUT, `prep-free-${W}.png`)});
+      await page.waitForTimeout(500); await page.screenshot({path: path.join(OUT, `prep-free-${W}.png`)});
       await page.click('#ppBody .tm-list [data-act="qc-open"]'); await page.waitForTimeout(500);
       ok(/Quick Check/.test(await dlgText(page)) && /every two weeks|with Pro/.test(await dlgText(page)), "and opens the Pro sheet with the reason");
       ok(page.errs.length === 0, "no console errors: " + page.errs.join("; "));

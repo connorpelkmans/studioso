@@ -610,7 +610,7 @@ function needHtml(ex){
   let N = null; try { N = window.SBNEED ? SBNEED.for(ex.id) : null; } catch (e) { N = null; } if (!N) return "";
   const c = courseOf(N.courseId), F = forecastOf(ex), day = F ? (F.pace != null ? F.pace : F.full) : null;
   const P0 = typeof PLAN !== "undefined" && PLAN ? PLAN : null, open = !(window.SBPRO && SBPRO.locked()) || !!(P0 && P0.runUsedOn && P0.runUsedOn("forecast", ex.id));
-  const need = Math.round(N.need * 10) / 10, gap = day == null || !open ? "" : day >= need ? "Your forecast clears it." : `Your forecast is ${Math.round(need - day)} point${Math.round(need - day) === 1 ? "" : "s"} short.`;
+  const need = Math.ceil(N.need - 0.05), gap = day == null || !open ? "" : day >= need ? "Your forecast clears it." : `Your forecast is ${Math.round(need - day)} point${Math.round(need - day) === 1 ? "" : "s"} short.`;
   const what = N.reach === false ? `Even full marks on this leave you under your ${esc(N.goalLabel)} goal in ${esc(c ? courseLabel(c) : "this course")}.` : `You need ${esc(String(need))}% on this for your ${esc(N.goalLabel)} in ${esc(c ? courseLabel(c) : "this course")}.`;
   return `<p class="pp-need"><b>${what}</b>${gap ? ` <span>${esc(gap)}</span>` : ""}</p>`;
 }
@@ -1512,7 +1512,7 @@ const rowLine = t => { if (!t || !MILESTONE(t.type) || t.status === "done") retu
 const courseExams = c => upcoming().filter(t => t.courseId === c.id).slice(0, 3);
 function courseHtml(c){
   const list = courseExams(c); if (!list.length) return "";
-  return c2Box("exams", "Upcoming Exams", list.length, `<ul class="pp-exams">${list.map(t => { const sm = summaryOf(t), d = dayDiff(todayISO(), t.due); return `<li><button type="button" class="pp-ex-main" data-act="edit-task" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span class="mini">${esc(fmtDate(t.due))}${t.time ? " at " + esc(fmtTime(t.time)) : ""} · ${d === 0 ? "today" : d === 1 ? "tomorrow" : d + " days"}${sm ? " · " + esc(sm.line) : ""}</span>${chipHtml(t)}</button><button type="button" class="btn small ${sm ? "" : "primary"}" data-act="exam-plan" data-id="${esc(t.id)}">${sm ? "Prep Plan" : "Plan My Prep"}</button></li>`; }).join("")}</ul>`);
+  return c2Box("exams", "Upcoming Exams", list.length, `<ul class="pp-exams">${list.map(t => { const sm = summaryOf(t), d = dayDiff(todayISO(), t.due); const ch = chipHtml(t), ln = sm ? (ch ? sm.line.replace(/ · readiness \d+%/, "") : sm.line) : ""; return `<li><button type="button" class="pp-ex-main" data-act="edit-task" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span class="mini">${esc(fmtDate(t.due))}${t.time ? " at " + esc(fmtTime(t.time)) : ""} · ${d === 0 ? "today" : d === 1 ? "tomorrow" : d + " days"}${ln ? " · " + esc(ln) : ""}</span>${ch}</button><button type="button" class="btn small ${sm ? "" : "primary"}" data-act="exam-plan" data-id="${esc(t.id)}">${sm ? "Prep Plan" : "Plan My Prep"}</button></li>`; }).join("")}</ul>`);
 }
 /* the companion */
 function offer(){

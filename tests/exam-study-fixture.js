@@ -62,7 +62,7 @@ const SEED = () => ({v: 2,
 
 async function mk(browser, w, h, o = {}) {
   const base = await serve();
-  const ctx = await browser.newContext({viewport: {width: w, height: h}, serviceWorkers: "block"});
+  const ctx = await browser.newContext({viewport: {width: w, height: h}, serviceWorkers: "block", deviceScaleFactor: o.dsf || 1});
   await ctx.clock.install({time: NOW});
   // o.xs switches on the Formula and Diagram Sheet, which is on hold (hidden) in the app
   if (o.xs) await ctx.addInitScript(() => { window.__SB_TEST = true; window.__SB_XS = true; });
