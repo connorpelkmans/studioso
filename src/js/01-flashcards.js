@@ -645,7 +645,7 @@ function reviewSheet(){
   const course = ui.filter || "all", ids = decksArr().filter(d => course === "all" || d.courseId === course).map(d => d.id);
   const n = studyCounts(reviewDecks(course)), w = weakSpots(ids), c = course !== "all" && courseOf(course);
   openSheet(`<div class="sheet">${head(c ? `Review ${courseLabel(c)}` : "Review")}
-    <div class="sheet-body"><div class="menu-list">
+    <div class="sheet-body"><div class="menu-list ml-go">
       <button data-act="fc-review-all" data-course="${esc(course)}" ${n.due ? "" : "disabled"}><span>Flashcards Due${n.due ? ` (${dueWords(n)})` : ""}<span class="sub">${n.due ? `Study every card that is due today${n.fresh ? `, plus ${n.fresh} new one${n.fresh === 1 ? "" : "s"}` : ""}` : "Nothing is due right now"}</span></span></button>
       <button data-act="fc-weak" ${w.n ? "" : "disabled"}><span>Weak Spots${w.n ? ` (${w.n})` : ""}<span class="sub">${w.n ? "Practice the cards and questions you keep missing" : "Study or take a quiz first, and anything you keep missing shows up here"}</span></span></button>
     </div></div>

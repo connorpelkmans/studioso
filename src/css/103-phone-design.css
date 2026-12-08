@@ -692,3 +692,8 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .pdt-drop{display:flex;flex-direction:column;align-items:center;gap:10px}
 .pdt-drop > p{margin:0!important}
 .pdt-drop > select{max-width:min(100%,320px)}
+/* Review: the two choices are things to open, so they get the same arrow as Settings rows and Share or Import */
+.menu-list.ml-go > button{display:flex;align-items:center}
+.menu-list.ml-go > button > span{flex:1 1 auto;min-width:0}
+.menu-list.ml-go > button:not(:disabled)::after{content:"";flex:none;width:8px;height:8px;margin-inline:12px 6px;border:solid color-mix(in srgb,var(--muted) 80%,transparent);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.menu-list.ml-go > button:not(:disabled):is(:hover,:focus-visible)::after{border-color:var(--accent)}
