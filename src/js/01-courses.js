@@ -563,7 +563,7 @@ function viewCourseDetail(c){
       <div class="g2-band"><span class="g2-kick">${esc(kick)}</span>
         <div class="row-actions">${(l => l ? `<button class="btn small" data-act="lms-go" data-url="${esc(l.url)}">Open in ${esc(l.name)}</button>` : "")(lmsCourseLink(c))}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="ask-course" data-sx-ask="1" data-id="${esc(c.id)}">${AI_ICON} Ask About This Course</button>`}${window.SBLEC ? SBLEC.btn(c) : ""}<button class="btn small" data-act="import-syllabus" data-course="${esc(c.id)}">Import Syllabus</button><button class="btn small" data-act="edit-course" data-id="${esc(c.id)}">Edit Course</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${courseRingHtml(c)}</span>
-        <div class="g2-txt"><h2>${esc(c.name)}</h2><div class="g2-meta"><span>${esc(courseMetaLine(c))}</span></div></div></div>
+        <div class="g2-txt"><h2>${esc(c.name)}</h2><div class="g2-meta c2-meta">${courseMetaLine(c, true).map(x => `<span>${esc(x)}</span>`).join("")}</div></div></div>
       <!--cd-tabs--></div><!--cd-body-->
     <div class="c2-cols" style="--c:${esc(c.color)}"><div class="c2-main">
     ${c.notes ? c2Box("notes", "Notes", "", `<p class="notes">${esc(c.notes)}</p>`) : ""}
@@ -595,10 +595,12 @@ function courseTeamHtml(c, staff){
   return `<!--team-->${c2Box("team", "Teaching Team", "", `<div class="bs-course">${rows ? `<ul class="bs-list lms-staff">${rows}</ul>` : ""}${c.office ? `<p class="mini c-office"><b>Office Hours</b> ${esc(c.office)}</p>` : ""}</div>`)}<!--/team-->`;
 }
 // The line under a course's name on its page
-function courseMetaLine(c){
+// (parts: the pieces as a list, so each one wraps whole: "82% B- so far" never splits across lines)
+function courseMetaLine(c, parts){
   const all = courseTasks(c), done = all.filter(t => t.status === "done").length, today = todayISO();
   const ex = all.filter(t => t.status !== "done" && MILESTONE(t.type) && t.due && t.due >= today).length, gn = window.SBGRADES && SBGRADES.now(c);
-  return [all.length ? `${done} of ${all.length} done` : "No tasks yet", ex ? `${ex} exam${ex === 1 ? "" : "s"} coming` : "", gn && gn.pct != null ? `${gn.fmt(gn.pct)}${gn.letter ? " " + gn.letter : ""} so far` : ""].filter(Boolean).join(" · ");
+  const bits = [all.length ? `${done} of ${all.length} done` : "No tasks yet", ex ? `${ex} exam${ex === 1 ? "" : "s"} coming` : "", gn && gn.pct != null ? `${gn.fmt(gn.pct)}${gn.letter ? " " + gn.letter : ""} so far` : ""].filter(Boolean);
+  return parts ? bits : bits.join(" · ");
 }
 // The side card on a course's page
 function courseGradeSide(c){

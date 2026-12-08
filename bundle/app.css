@@ -10854,6 +10854,9 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .av-form .av-num input{width:100%;padding-right:46px;box-sizing:border-box}
 .av-form .av-num i{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:.85rem;color:var(--muted);pointer-events:none}
 .cr3-chg .cr3-chg-k{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+/* the course's line under its name: small chips, so each piece wraps whole ("82% B- so far" stays together) */
+.c2-head .g2-meta.c2-meta{gap:6px;margin-top:4px}
+.c2-head .g2-meta.c2-meta > span{white-space:nowrap;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--ink-2,var(--ink));font-size:.82rem;font-weight:600;line-height:1.35}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
