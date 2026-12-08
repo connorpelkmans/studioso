@@ -11056,6 +11056,10 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 #dlg .link-btn.cyc-q:hover{text-decoration-color:currentColor}
 /* three across (wider screens): the icon sits above the name, so the description keeps the card's width */
 @media (min-width:561px){ .nx-opt{grid-template-columns:minmax(0,1fr)} .nx-opt::before{grid-row:auto;margin-bottom:6px} }
+/* Task Board grouped by course: the lane's heading already names the course, so its cards drop the course tab and
+   keep a thin bar of its color instead */
+.lane .lane-board .card.has-tab > .card-course{display:none!important}
+.lane .lane-board .card.has-tab{margin-top:10px;padding-top:12px!important;box-shadow:inset 0 3px 0 var(--c, var(--accent)),0 1px 3px rgba(14,42,86,.06)}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
