@@ -102,6 +102,8 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       await page.click('#prStage [data-act="pr-play"]'); await page.waitForTimeout(1200);
       for (let i = 0; i < 5; i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(350); }
       await page.waitForTimeout(600);
+      // a test run is seconds long: under a quarter of the real target it wouldn't count (and the free run would be given back)
+      await page.evaluate(() => { const s = window.SBPRESENT.px.stage(); if (s) s.tgt = 1000; });
       await page.click('#prStage [data-act="pr-end"]'); await page.waitForSelector(".pr-rrow", {timeout: 15000}); await page.waitForTimeout(400);
       // the Studyboard Credits note for the run (98-0study-credits.js) sits on top: out of the way
       await page.waitForTimeout(1200); await page.evaluate(() => document.querySelectorAll(".scr-rw").forEach(x => { try { x.hidePopover(); } catch (e) {} x.remove(); }));
@@ -112,7 +114,8 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       const recLbl = () => page.textContent("#prReady .pr-tog:has(#prRecOn) b");
       ok(!(await page.evaluate(() => document.querySelector("#prRecOn").checked)), "free plan: Record Me starts off");
       ok(/1 free this term/.test(await recLbl()) && !/PRO/.test(await recLbl()), "Record Me says 1 free this term");
-      ok(/1 free this term/.test(await page.textContent('#prReady [data-act="pr-remote"]')), "so does the Phone Remote");
+      // the one free run-through is told once on the Ready screen (on Record Me), not again on the Phone Remote
+      ok(!/free this term/.test(await page.textContent('#prReady [data-act="pr-remote"]')) && (await page.textContent("#prReady")).match(/free this term/g).length === 1, "the free run-through shows once, on Record Me, not again on the Phone Remote");
       ok(await page.locator("dialog[open]").count() === 0, "nothing opens by itself");
       await page.click("#prRecOn"); await page.waitForTimeout(200);
       ok(await page.evaluate(() => document.querySelector("#prRecOn").checked) && await page.locator("#prReady .pr-trial-note").count() === 1 && await proOpen(page) === 0, "switching Record Me on asks for the free run-through (and says what it covers)");

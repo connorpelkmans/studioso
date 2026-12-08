@@ -216,11 +216,11 @@
     add("Import a Calendar", "From Apple Calendar, Google Calendar or Outlook", tabAct("schedule", "sch-ics"), "ics");
     add("Review Due Flashcards", "Study every card that's due today", act("fc-review-all"), "study spaced");
     add("Focus Timer", "Pomodoro timer for a study session", act("pomo-open"), "pomodoro study");
-    add("Practice a Presentation", "Time yourself on your slides, slide by slide, and record a run", act("pr-new"), "presentation speech talk slides powerpoint google slides rehearse practice timer");
+    add("Rehearse a Presentation", "Time yourself on your slides, slide by slide, and record a run", act("pr-new"), "presentation speech talk slides powerpoint google slides rehearse practice timer");
     if (!inPreview()) {
       add("Create Flashcards with AI", "Make cards and practice questions from your slides or notes", tabAct("flashcards", "fc-ai"), "study set quiz generate");
       add("Photo to Note", "Turn a photo of the board or a slide into a note", tabAct("notes", "note-photo"), "camera picture");
-      add("Solve a Problem", "Photograph or type a homework question and get it worked step by step", act("solve-open"), "homework photo snap camera math answer steps stuck question explain");
+      add("Stuck?", "Stuck on a homework question? Photograph or type it and get it worked step by step", act("solve-open"), "homework photo snap camera math answer steps stuck question explain");
       add("Mock Exam", "Sit a timed, exam-length paper from your own notes, marked by topic", act("mock-open"), "mock exam practice paper past midterm final timed test simulate");
       add("Set Up AI", typeof aiGemAllowed === "function" && aiGemAllowed() ? "Add your free Google Gemini key, or another AI" : "Turn on the free AI on your computer, or Studyboard AI Pro", act("ai-setup"), "gemini key api settings ai");
     }

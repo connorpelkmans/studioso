@@ -555,6 +555,8 @@ function taskView(t0){
     if (window.SBDOCS) DOCLINK.norm(t.docs).forEach(d => rows.push([SBDOCS.badge(d.app), `<button type="button" class="link-btn" data-act="dl-url" data-url="${esc(d.url)}">${esc(DOCLINK.shown(d))}</button>`, esc(DOCLINK.label(d.app))]));
     // a paper's stage in Writing Studio ("Draft: 820 of 1,500 words"), a way in on that stage
     { const wr = window.SBWRITE && SBWRITE.sheetRow ? SBWRITE.sheetRow(t) : null; if (wr) rows.push(wr); }
+    // a talk: how rehearsing it is going (Rehearse, 99-present.js)
+    { const rr = window.SBPRESENT && SBPRESENT.sheetRow ? SBPRESENT.sheetRow(t) : null; if (rr) rows.push(rr); }
     const bl = blockers(t); if (bl.length && !done) rows.push([I.lock, esc(bl.map(x => x.title).join(", ")), "Finish first"]);
     if (t.seriesId) rows.push([I.rep, "Repeats", "Part of a repeating series"]);
     if (t.notes && t.notes.trim()) rows.push([I.note, `<span class="occv-notes">${esc(t.notes.trim())}</span>`, esc(cfg.notes)]);
@@ -577,7 +579,7 @@ function taskView(t0){
     const cl = items.length ? `<div class="tv-cl"><h3>${esc(cfg.checklist || "Checklist")} <span class="mini">${items.filter(i => i.done).length}/${items.length}</span></h3><ul>${items.map((i, k) => `<li class="${i.done ? "done" : ""}"><label><input type="checkbox" data-tv-cl="${k}" ${i.done ? "checked" : ""}><span>${esc(i.text)}</span></label></li>`).join("")}</ul></div>` : "";
     const prepBtn = ms && t.due > today && !done ? (ps => `<button type="button" class="btn" data-act="exam-plan" data-id="${esc(id)}">${ps.length ? `Prep Plan (${ps.filter(x => x.status === "done").length}/${ps.length})` : "Plan My Prep"}</button>`)(planSessions(id)) : "";
     // a task with its reading attached opens it from here: the sheet's one primary button (Edit steps back)
-    const readGo = window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "sheet") : "";
+    const readGo = (window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "sheet") : "") || (window.SBPRESENT && SBPRESENT.sheetBtn ? SBPRESENT.sheetBtn(t) : "");
     const keep = document.activeElement && document.activeElement.id === "tvBar" && dlg.contains(document.activeElement), sc = dlg.querySelector(".occv-body"), top = sc ? sc.scrollTop : 0;
     openSheet(`<div class="sheet occv tv" style="--c:${esc(colorOf(t.courseId))}">
       <div class="occv-band">${band}${(off => off ? `<button type="button" class="icon-btn occv-x occv-resync" data-act="lms-resync" data-id="${esc(id)}" aria-label="Resync with ${esc(off.site)}" title="You moved this, so ${esc(off.site)} no longer updates it. Resync puts it back to ${esc(statusLabels(t.type)[off.ss] || off.ss)} and keeps it in step.">${RESYNC_IC}</button>` : "")(window.SBLMS_OFF ? SBLMS_OFF(t) : null)}<button type="button" class="icon-btn occv-x" data-act="close" aria-label="Close">${CLOSE}</button></div>
@@ -591,7 +593,7 @@ function taskView(t0){
         ${cl}
         ${prog}
       </div>
-      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn${readGo && !done ? "" : " primary"}" id="tvEdit">Edit</button></div></div>`)(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}`)}
+      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn${readGo && !done ? "" : " primary"}" id="tvEdit">Edit</button></div></div>`)(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}${window.SBSOLVE && SBSOLVE.taskBtn ? SBSOLVE.taskBtn(t) : ""}`)}
     </div>`);
     const sc2 = dlg.querySelector(".occv-body"); if (sc2) sc2.scrollTop = top;
     $("#tvEdit").addEventListener("click", () => { const x = state.tasks[id]; if (x) taskForm(x); });
