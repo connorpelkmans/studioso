@@ -53,51 +53,54 @@ function sprout(stage, w, pot = '#C97B4A', rim = '#B3683A', wilt = false) {
     ${stage >= 2 ? `<path d="M50 80 L50 ${top}" stroke="${D}" stroke-width="5" stroke-linecap="round"/>` : ''}${leaves}
     <path d="M22 84 h56 l-7 42 h-42z" fill="${pot}"/><rect x="16" y="76" width="68" height="14" rx="5" fill="${rim}"/></svg>`;
 }
+const STRIPE = (w = 330, h = 14) => `<div style="display:flex;width:${w}px;height:${h}px;border-radius:${h / 2}px;overflow:hidden;flex:none">${[C.leaf, C.tomato, C.plum, C.blue, C.amber].map(c => `<div style="flex:1;background:${c}"></div>`).join('')}</div>`;
+const LOGOIMG = (dark, w) => `<img src="${dark ? LOGO.white : LOGO.navy}" style="width:${w}px;display:block">`;
+const brandFoot = (dark, feature, top = 965) => `<div style="position:absolute;left:0;right:0;top:${top}px;display:flex;flex-direction:column;align-items:center;gap:20px">${STRIPE()}${LOGOIMG(dark, 430)}${feature ? `<div style="font-family:Lexend;font-weight:700;font-size:27px;letter-spacing:.24em;color:${dark ? '#9DB4DA' : C.blue};text-transform:uppercase">${feature}</div>` : ''}</div>`;
 const T = (txt, size, color, extra = '') => `<div style="font-family:Lexend;font-weight:800;font-size:${size}px;color:${color};line-height:1.05;text-align:center;letter-spacing:-.01em;${extra}">${txt}</div>`;
 const small = (txt, color, extra = '') => `<div style="font-family:Lexend;font-weight:700;font-size:30px;letter-spacing:.2em;text-transform:uppercase;color:${color};margin-top:40px;${extra}">${txt}</div>`;
 
 // ---------------- SHIRTS ----------------
 const SH = {
-  1: {t: '"Type it like you\'d say it."', sub: 'White tee · navy, blue + yellow ink · a giant quick-add bar and its toast', shirt: '#FBFBF8', html: () => `
+  1: {f: "Quick add", dk: 0, t: '"Type it like you\'d say it."', sub: 'White tee · navy, blue + yellow ink · a giant quick-add bar and its toast', shirt: '#FBFBF8', html: () => `
     ${T(`Type it like <span style="background:${C.yel};padding:0 10px;border-radius:8px">you'd say it.</span>`, 92, C.navy)}
     <div style="margin-top:70px;width:1100px;border:8px solid ${C.blue};border-radius:34px;padding:40px 44px;display:flex;align-items:center;gap:26px;font-family:Lexend;font-weight:600;font-size:50px;color:${C.ink}">
       <span style="font-size:70px;color:${C.blue};font-weight:800">+</span>orgo lab report every other thu<span style="width:8px;height:66px;background:${C.yel};border-radius:4px"></span></div>
-    <div style="margin-top:50px;background:${C.navy};color:#fff;border-radius:26px;padding:28px 44px;font-family:Lexend;font-weight:700;font-size:42px">Every other Thursday <span style="color:${C.yel}">✓</span></div>`},
-  2: {t: '"Do This Next."', sub: 'Navy tee · the Do This Next card with a blank task, so the wearer is the task · Hoot points', shirt: '#14284B', html: () => `
+    <div style="display:flex;gap:20px;margin-top:40px"><span class="pill" style="background:#E3F5EE;color:#0F6B4F;font-size:34px;padding:12px 28px"><span style="width:20px;height:20px;border-radius:50%;background:${C.leaf}"></span>Organic Chemistry</span><span class="pill" style="background:#FFF4C2;color:#6E4F00;font-size:34px;padding:12px 28px">Every other Thursday</span></div>
+    <div style="margin-top:36px;background:${C.navy};color:#fff;border-radius:26px;padding:24px 40px;font-family:Lexend;font-weight:700;font-size:38px">Added · <span style="color:${C.yel}">Undo</span></div>`},
+  2: {f: "Today's Plan", dk: 1, t: '"Do This Next."', sub: 'Navy tee · the Do This Next card with a blank task, so the wearer is the task · Hoot points', shirt: '#14284B', html: () => `
     <div class="card" style="width:900px;padding:56px 60px;margin-top:60px;border-radius:40px">
       <div style="font-family:Lexend;font-weight:700;font-size:38px;letter-spacing:.18em;color:${C.blue}">DO THIS NEXT</div>
       <div style="height:22px;border-radius:11px;background:#E4EAF3;margin-top:44px;width:92%"></div><div style="height:22px;border-radius:11px;background:#E4EAF3;margin-top:26px;width:60%"></div>
       <div class="btn" style="background:${C.blue};color:#fff;margin-top:50px">Start focus</div></div>
     <div style="position:absolute;right:20px;bottom:120px">${comp('plain-owl', 280, {eyes: 'happy'})}</div>
     <div style="position:absolute;left:90px;bottom:200px;font-family:Lexend;font-weight:800;font-size:80px;color:${C.yel};transform:rotate(-6deg)">← you</div>`},
-  3: {t: '"2h 30m to spare."', sub: 'Heather grey tee · one Time Cushion pill · pair it with a "45m short by Tue" tee for a roommate', shirt: '#C9CDD3', heather: true, html: () => `
-    <div style="margin-top:300px" class="pill"><span class="pill" style="background:#E3F5EE;color:#0F6B4F;font-size:96px;padding:46px 80px"><span style="width:50px;height:50px;border-radius:50%;background:${C.leaf}"></span>2h 30m to spare</span></div>
-    <div style="margin-top:60px;font-family:Lexend;font-weight:700;font-size:34px;color:${C.navy};letter-spacing:.2em">STUDYBOARD</div>`},
-  4: {t: '"Let It Go."', sub: 'Cream tee · the Wrap Up Today buttons, Let It Go in highlighter yellow', shirt: '#F4EBDA', html: () => `
+  3: {f: "Time Cushion", dk: 0, t: '"2h 30m to spare."', sub: 'Heather grey tee · one Time Cushion pill · pair it with a "45m short by Tue" tee for a roommate', shirt: '#C9CDD3', heather: true, html: () => `
+    <div style="margin-top:300px" class="pill"><span class="pill" style="background:#E3F5EE;color:#0F6B4F;font-size:96px;padding:46px 80px"><span style="width:50px;height:50px;border-radius:50%;background:${C.leaf}"></span>2h 30m to spare</span></div>`},
+  4: {f: "Wrap Up Today", dk: 0, t: '"Let It Go."', sub: 'Cream tee · the Wrap Up Today buttons, Let It Go in highlighter yellow', shirt: '#F4EBDA', html: () => `
     <div style="margin-top:150px;font-family:Lexend;font-weight:700;font-size:44px;color:${C.muted};letter-spacing:.18em">NOT FINISHED TODAY</div>
     <div style="display:flex;gap:30px;margin-top:50px">
       <div class="btn" style="background:#fff;color:${C.navy};font-size:56px;padding:36px 46px">Tomorrow</div>
       <div class="btn" style="background:#fff;color:${C.navy};font-size:56px;padding:36px 46px">Pick a Day</div>
       <div class="btn" style="background:${C.yel};color:${C.navy};font-size:56px;padding:36px 46px;transform:rotate(-3deg);box-shadow:0 10px 0 #E0C430">Let It Go</div></div>
     <div style="margin-top:110px">${comp('plain-mochi', 230, {eyes: 'happy'})}</div>`},
-  5: {t: '"Shaky / OK / Strong."', sub: 'White tee · three Exam Prep pills with empty boxes to tick with a marker at events', shirt: '#FBFBF8', html: () => `
+  5: {f: "Exam Prep Planner", dk: 0, t: '"Shaky / OK / Strong."', sub: 'White tee · three Exam Prep pills with empty boxes to tick with a marker at events', shirt: '#FBFBF8', html: () => `
     ${T('How ready are you?', 80, C.navy, 'margin-top:40px')}
     <div style="display:flex;flex-direction:column;gap:40px;margin-top:70px;align-items:flex-start">
       ${[['Shaky', '#FDE5E1', '#A3301F'], ['OK', '#FFF4C2', '#6E4F00'], ['Strong', '#E3F5EE', '#0F6B4F']].map(([t, bg, ink]) => `<div style="display:flex;align-items:center;gap:40px;color:${C.navy}"><span class="tick" style="width:90px;height:90px;border-radius:20px"></span><span class="pill" style="background:${bg};color:${ink};font-size:76px;padding:24px 64px">${t}</span></div>`).join('')}</div>`},
-  6: {t: 'Focus Sprout growth chart', sub: 'Forest green tee · the five Focus Sprout stages as a "march of progress", Mochi at the end', shirt: '#1F3B2D', html: () => `
+  6: {f: "Focus timer", dk: 1, t: 'Focus Sprout growth chart', sub: 'Forest green tee · the five Focus Sprout stages as a "march of progress", Mochi at the end', shirt: '#1F3B2D', html: () => `
     <div style="display:flex;align-items:flex-end;gap:14px;margin-top:220px">${[1, 2, 3, 4, 5].map(s => sprout(s, 170)).join('')}${comp('plain-mochi', 210, {eyes: 'happy'})}</div>
-    <div style="width:1150px;height:10px;border-radius:5px;background:#F4EBDA;margin-top:6px"></div>
+    ${STRIPE(1150, 12)}
     ${T('Stayed off my phone.', 84, '#F4EBDA', 'margin-top:70px')}`},
-  7: {t: 'Strict Sprout', sub: 'Black tee · back print · a wilted sprout, a guilty Mochi', shirt: '#1B1C21', back: true, html: () => `
+  7: {f: "Focus Sprout", dk: 1, t: 'Strict Sprout', sub: 'Black tee · back print · a wilted sprout, a guilty Mochi', shirt: '#1B1C21', back: true, html: () => `
     <div style="display:flex;align-items:flex-end;gap:40px;margin-top:150px">${sprout(0, 280, '#C97B4A', '#B3683A', true)}${comp('plain-mochi', 300, {mouth: 'neutral', eyes: 'open'})}</div>
     ${T('I was gone for<br>61 seconds.', 100, '#fff', 'margin-top:70px')}`},
-  8: {t: 'Hoot vs. Finals', sub: 'Heather grey tee · Hoot in his study glasses on a vintage fight poster · "Study for It"', shirt: '#C9CDD3', heather: true, html: () => `
+  8: {f: "Exam Mode", dk: 0, t: 'Hoot vs. Finals', sub: 'Heather grey tee · Hoot in his study glasses on a vintage fight poster · "Study for It"', shirt: '#C9CDD3', heather: true, html: () => `
     <div style="width:980px;border:10px solid ${C.navy};padding:40px;display:flex;flex-direction:column;align-items:center;background:#F4EBDA;margin-top:10px">
-      <div style="font-family:Lexend;font-weight:800;font-size:40px;letter-spacing:.3em;color:${C.tomato}">TONIGHT ONLY</div>
+      <div style="display:flex;align-items:center;gap:24px">${LOGOIMG(0, 230)}<span style="font-family:Lexend;font-weight:800;font-size:36px;letter-spacing:.3em;color:${C.tomato}">PRESENTS</span></div>
       <div style="display:flex;align-items:center;gap:40px;margin-top:20px">${comp('plain-owl__glasses', 340, {eyes: 'open'})}
         <div>${T('HOOT', 150, C.navy, 'text-align:left')}${T('vs.', 70, C.tomato, 'text-align:left')}${T('FINALS', 130, C.navy, 'text-align:left')}</div></div>
       <div style="background:${C.navy};color:${C.yel};font-family:Lexend;font-weight:800;font-size:44px;padding:16px 36px;margin-top:30px;white-space:nowrap">EXAM IN 2 DAYS · STUDY FOR IT</div></div>`},
-  9: {t: 'Inky\'s notes', sub: 'Navy tee · Inky leaves an ink trail that becomes a handwritten integral · for STEM students', shirt: '#14284B', html: () => `
+  9: {f: "Math in your notes", dk: 1, t: 'Inky\'s notes', sub: 'Navy tee · Inky leaves an ink trail that becomes a handwritten integral · for STEM students', shirt: '#14284B', html: () => `
     <div style="position:relative;width:1150px;height:900px;margin-top:40px">
       <div style="position:absolute;left:0;bottom:40px">${comp('plain-inky', 300, {eyes: 'happy'})}</div>
       <svg width="1150" height="900" style="position:absolute;inset:0;overflow:visible">
@@ -107,32 +110,31 @@ const SH = {
         <text x="610" y="660" font-family="Georgia, serif" font-style="italic" font-size="80" fill="${C.yel}">0</text>
         <text x="730" y="540" font-family="Georgia, serif" font-style="italic" font-size="170" fill="#fff">x dx</text>
         <path d="M720 600 q160 40 330 -10" stroke="${C.yel}" stroke-width="10" fill="none" stroke-linecap="round"/></svg></div>`},
-  10: {t: 'Companion yearbook', sub: 'White tee · four yearbook portraits with superlatives', shirt: '#FBFBF8', html: () => `
-    ${T('Class of Studyboard', 70, C.navy)}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:34px 60px;margin-top:40px">
+  10: {f: "Study companions", dk: 0, t: 'Companion yearbook', sub: 'White tee · four yearbook portraits with superlatives', shirt: '#FBFBF8', html: () => `
+    <div style="display:flex;align-items:center;gap:24px"><span style="font-family:Lexend;font-weight:800;font-size:64px;color:${C.navy}">Class of</span>${LOGOIMG(0, 340)}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px 60px;margin-top:30px">
       ${[['plain-packy', 'Packy', 'Most Organized'], ['plain-mochi', 'Mochi', 'Most Likely to Focus'], ['plain-owl', 'Hoot', "Always Knows What's Next"], ['plain-inky', 'Inky', 'Best Notes']].map(([id, n, s]) => `
         <div style="display:flex;flex-direction:column;align-items:center;width:440px">
-          <div style="width:280px;height:280px;background:#DCE8FF;border:8px solid ${C.navy};display:flex;align-items:center;justify-content:center">${comp(id, 230, {eyes: 'happy'})}</div>
+          <div style="width:250px;height:250px;background:#DCE8FF;border:8px solid ${C.navy};display:flex;align-items:center;justify-content:center">${comp(id, 230, {eyes: 'happy'})}</div>
           <div style="font-family:Lexend;font-weight:800;font-size:44px;color:${C.navy};margin-top:14px">${n}</div>
           <div style="font-family:Lexend;font-weight:600;font-size:30px;color:${C.blue};font-style:italic;text-align:center">${s}</div></div>`).join('')}</div>`},
-  11: {t: 'Study Heatmap', sub: 'Navy tee · back print · a year of study days in five shades · "47 days" is an example', shirt: '#14284B', back: true, html: () => {
+  11: {f: "Study Heatmap", dk: 1, t: 'Study Heatmap', sub: 'Navy tee · back print · a year of study days in five shades · "47 days" is an example', shirt: '#14284B', back: true, html: () => {
     seed = 11; const sh = ['#22406E', '#2F5E9E', '#3C7BD0', '#6FA2F0', '#FFE45C']; let cells = '';
     for (let w = 0; w < 26; w++) for (let d = 0; d < 7; d++) { const p = .25 + w / 26 * .7; const l = rnd() > p ? 0 : Math.min(4, 1 + Math.floor(rnd() * (1 + w / 7))); cells += `<div style="background:${sh[l]};border-radius:8px"></div>`; }
     return `${T('Showed up.', 110, '#fff', 'margin-top:40px')}
     <div style="display:grid;grid-template-columns:repeat(26,34px);grid-template-rows:repeat(7,34px);grid-auto-flow:column;gap:8px;margin-top:70px">${cells}</div>
     <div style="font-family:Lexend;font-weight:700;font-size:40px;color:#9DB4DA;margin-top:60px">Longest run: 47 days</div>`; }},
-  12: {t: 'Crunch Forecast sunset', sub: 'Cream tee · the term\'s weeks as a retro sunset, calm blue to crunch red', shirt: '#F4EBDA', html: () => {
+  12: {f: "Crunch Forecast", dk: 0, t: 'Crunch Forecast sunset', sub: 'Cream tee · the term\'s weeks as a retro sunset, calm blue to crunch red', shirt: '#F4EBDA', html: () => {
     const cols = ['#2F6BD8', '#3C86E0', '#5BA3D9', '#E8C14A', '#F0A23A', '#EE7B35', '#E4513B', '#A82C2E'];
     return `<svg width="900" height="470" viewBox="0 0 900 470" style="margin-top:100px"><defs><clipPath id="sun"><circle cx="450" cy="470" r="440"/></clipPath></defs>
       <g clip-path="url(#sun)">${cols.map((c, i) => `<rect x="0" y="${i * 58}" width="900" height="${i < 7 ? 46 : 60}" fill="${c}"/>`).join('')}</g></svg>
       <div style="width:1050px;height:12px;background:${C.navy};border-radius:6px"></div>
-      ${T('Finals Week', 130, C.navy, 'margin-top:50px')}
-      <div style="font-family:Lexend;font-weight:700;font-size:32px;letter-spacing:.3em;color:${C.tomato};margin-top:24px">SEEN IT COMING · STUDYBOARD</div>`; }},
-  13: {t: 'Focus Garden shelf', sub: 'Sage tee · a shelf of potted plants in the course colours', shirt: '#B9C8B4', html: () => `
+      ${T('Finals Week', 130, C.navy, 'margin-top:50px')}`; }},
+  13: {f: "Focus Garden", dk: 0, t: 'Focus Garden shelf', sub: 'Sage tee · a shelf of potted plants in the course colours', shirt: '#B9C8B4', html: () => `
     <div style="display:flex;align-items:flex-end;gap:16px;margin-top:300px">${[[C.blue, 5], [C.leaf, 3], [C.plum, 5], [C.tomato, 4], [C.amber, 2], [C.blue, 4], [C.leaf, 5]].map(([c, s]) => sprout(s, 140, c, c)).join('')}</div>
     <div style="width:1150px;height:40px;border-radius:10px;background:#9E6C3F;box-shadow:0 16px 0 #7A512D"></div>
     ${T('Grown, not scrolled.', 80, '#1F3B2D', 'margin-top:90px')}`},
-  14: {t: 'Match game', sub: 'White tee · terms joined to definitions, one wrong match marked +1s', shirt: '#FBFBF8', html: () => {
+  14: {f: "Match game", dk: 0, t: 'Match game', sub: 'White tee · terms joined to definitions, one wrong match marked +1s', shirt: '#FBFBF8', html: () => {
     const L = ['Mitosis', 'Osmosis', 'Enzyme', 'Ribosome', 'ATP', 'Photosynthesis'], R = ['Energy for the cell', 'Cell division', 'Light into sugar', 'Makes proteins', 'Speeds up reactions', 'Water crosses a membrane'];
     const map = [1, 5, 4, 3, 0, 2], y = i => 80 + i * 140;
     return `<div style="position:relative;width:1150px;height:900px;margin-top:20px">
@@ -141,47 +143,47 @@ const SH = {
       ${L.map((t, i) => `<div style="position:absolute;left:0;top:${y(i)}px;width:400px;height:84px;border:6px solid ${C.navy};border-radius:18px;display:flex;align-items:center;justify-content:center;font-family:Lexend;font-weight:700;font-size:36px;color:${C.navy};background:#fff">${t}</div>`).join('')}
       ${R.map((t, i) => `<div style="position:absolute;left:720px;top:${y(i)}px;width:430px;height:84px;border:6px solid ${C.navy};border-radius:18px;display:flex;align-items:center;justify-content:center;font-family:Lexend;font-weight:700;font-size:${t.length > 18 ? 26 : 32}px;color:${C.navy};background:#fff">${t}</div>`).join('')}
       <div style="position:absolute;left:480px;top:${y(1) + 10}px;background:${C.tomato};color:#fff;font-family:Lexend;font-weight:800;font-size:44px;padding:8px 22px;border-radius:14px;transform:rotate(-8deg)">+1s</div></div>`; }},
-  15: {t: 'Course codes', sub: 'Heather grey tee · a dictionary entry about course codes, Packy as the illustration', shirt: '#C9CDD3', heather: true, html: () => `
+  15: {f: "Quick capture", dk: 0, t: 'Course codes', sub: 'Heather grey tee · a dictionary entry about course codes, Packy as the illustration', shirt: '#C9CDD3', heather: true, html: () => `
     <div style="display:flex;gap:50px;align-items:center;margin-top:90px;width:1100px">
       <div style="flex:1;font-family:Atkinson;font-size:50px;line-height:1.5;color:${C.navy}">
         <div style="font-family:Lexend;font-weight:800;font-size:110px;line-height:1">orgo</div>
         <div style="font-style:italic;color:${C.muted};font-size:40px">/ˈôr-gō/ noun</div>
         <div style="margin-top:20px"><b>1.</b> Organic Chemistry.<br><b>2.</b> See also: ENGL, CALC, BIO.<br><b>3.</b> Why you are tired.</div></div>
       ${comp('plain-packy', 330, {mouth: 'open'})}</div>`},
-  16: {t: '"Recently Deleted"', sub: 'Navy tee · an Undo toast: "Deleted my social life · Undo"', shirt: '#14284B', html: () => `
+  16: {f: "Recently Deleted", dk: 1, t: '"Recently Deleted"', sub: 'Navy tee · an Undo toast: "Deleted my social life · Undo"', shirt: '#14284B', html: () => `
     <div style="margin-top:290px;background:#fff;border-radius:30px;padding:40px 54px;display:flex;align-items:center;gap:60px;font-family:Lexend;font-weight:700;font-size:58px;color:${C.navy}">
       Deleted my social life <span style="color:${C.blue}">Undo</span></div>
     <div style="font-family:Lexend;font-weight:600;font-size:38px;color:#9DB4DA;margin-top:50px">Kept in Recently Deleted for 30 days.</div>`},
-  17: {t: 'Syllabus week vs. Week 11', sub: 'White tee · the same board, calm and empty, then packed', shirt: '#FBFBF8', html: () => {
+  17: {f: "The Board", dk: 0, t: 'Syllabus week vs. Week 11', sub: 'White tee · the same board, calm and empty, then packed', shirt: '#FBFBF8', html: () => {
     const cols = [C.leaf, C.tomato, C.plum, C.blue, C.amber];
     const board = (n, name) => `<div style="display:flex;flex-direction:column;align-items:center;gap:24px">
-      <div style="width:500px;height:640px;border:8px solid ${C.navy};border-radius:30px;padding:30px;display:flex;flex-direction:column;gap:16px;background:#fff">
+      <div style="width:500px;height:640px;border:8px solid ${C.navy};border-radius:30px;padding:30px;display:flex;flex-direction:column;gap:16px;background:#fff"><div style="font-family:Lexend;font-weight:700;font-size:28px;letter-spacing:.2em;color:${C.blue};flex:none">TO DO</div>
         ${Array.from({length: n}, (_, i) => `<div style="height:${n > 3 ? 50 : 70}px;border-radius:12px;background:${cols[i % 5]};opacity:.9;flex:none;transform:rotate(${n > 3 ? (i % 2 ? 2 : -2) : 0}deg)"></div>`).join('')}</div>
       ${T(name, 64, C.navy)}</div>`;
-    return `<div style="display:flex;gap:60px;margin-top:80px">${board(2, 'Week 1')}${board(9, 'Week 11')}</div>`; }},
-  18: {t: '"Works offline."', sub: 'Olive tee · camping badge, Hoot with a lantern · "No Wi-Fi. Still planned."', shirt: '#4B5534', html: () => `
+    return `<div style="display:flex;gap:60px;margin-top:80px">${board(2, 'Week 1')}${board(8, 'Week 11')}</div>`; }},
+  18: {f: "Works offline", dk: 1, t: '"Works offline."', sub: 'Olive tee · camping badge, Hoot with a lantern · "No Wi-Fi. Still planned."', shirt: '#4B5534', html: () => `
     <svg width="820" height="820" viewBox="0 0 820 820" style="margin-top:40px">
       <circle cx="410" cy="410" r="400" fill="#F4EBDA"/><circle cx="410" cy="410" r="370" fill="none" stroke="${C.navy}" stroke-width="10"/>
       <path d="M90 560 L280 330 L400 470 L540 290 L730 560 Z" fill="${C.navy}"/><path d="M500 340 L540 290 L580 340 L560 330 L540 350 L520 330z" fill="#fff"/>
       <path d="M80 560 H740 A370 370 0 0 1 80 560z" fill="#6B7A4A"/>
       <path d="M470 610 L560 480 L650 610z" fill="${C.yel}"/><path d="M560 480 L560 610 L530 610z" fill="#D6B800"/>
-      <path id="arc" d="M150 410 A260 260 0 0 1 670 410" fill="none"/>
+      <path id="arc" d="M120 430 A290 290 0 0 1 700 430" fill="none"/>
       <text font-family="Lexend" font-weight="800" font-size="62" fill="${C.navy}" letter-spacing="6"><textPath href="#arc" startOffset="50%" text-anchor="middle">WORKS OFFLINE</textPath></text>
-      <text x="410" y="680" text-anchor="middle" font-family="Lexend" font-weight="700" font-size="32" fill="#F4EBDA">No Wi-Fi. Still planned.</text></svg>
+      <image href="${ICON}" x="370" y="140" width="80" height="80"/><text x="410" y="680" text-anchor="middle" font-family="Lexend" font-weight="700" font-size="32" fill="#F4EBDA">No Wi-Fi. Still planned.</text></svg>
     <div style="position:absolute;left:360px;top:500px">${comp('plain-owl', 210, {eyes: 'happy'})}</div>
     <svg width="60" height="90" viewBox="0 0 70 100" style="position:absolute;left:540px;top:600px"><circle cx="35" cy="58" r="44" fill="#FFE45C" opacity=".35"/><rect x="18" y="34" width="34" height="46" rx="8" fill="#FFE45C"/><rect x="14" y="28" width="42" height="9" rx="4" fill="#2B2233"/><rect x="14" y="78" width="42" height="9" rx="4" fill="#2B2233"/><path d="M24 28 q11 -22 22 0" stroke="#2B2233" stroke-width="5" fill="none"/></svg>`},
-  19: {t: 'Back-print task list', sub: 'Navy tee · back print · small icon and Studyboard lockup on the front chest', shirt: '#14284B', back: true, html: () => `
+  19: {f: "Today's Plan", dk: 1, t: 'Back-print task list', sub: 'Navy tee · back print · small icon and Studyboard lockup on the front chest', shirt: '#14284B', back: true, html: () => `
     ${T("Today's plan", 100, '#fff', 'margin-top:40px')}
     <div style="display:flex;flex-direction:column;gap:40px;margin-top:70px;align-items:flex-start;color:#fff">
       ${['Get coffee', 'Go to class', 'Wear this shirt'].map(t => `<div style="display:flex;align-items:center;gap:40px;font-family:Lexend;font-weight:700;font-size:70px;color:#9DB4DA"><span class="tick on" style="color:${C.yel}"></span><span style="text-decoration:line-through;text-decoration-thickness:6px">${t}</span></div>`).join('')}
       <div style="display:flex;align-items:center;gap:40px;font-family:Lexend;font-weight:700;font-size:70px;color:#fff"><span class="tick" style="color:#fff"></span>studyboardapp.com</div></div>`},
-  20: {t: 'Founders tee', sub: 'Navy tee · holographic foil Founders badge, numbered 01 to 10 · only once the Founders programme is on', shirt: '#14284B', html: () => `
+  20: {f: "Founders", dk: 1, t: 'Founders tee', sub: 'Navy tee · holographic foil Founders badge, numbered 01 to 10 · only once the Founders programme is on', shirt: '#14284B', html: () => `
     <div style="margin-top:80px;width:560px;height:560px;border-radius:50%;background:conic-gradient(from 30deg,#FFB8E0,#B8E6FF,#C8FFD8,#FFF3B0,#E0C8FF,#FFB8E0);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 14px #fff3">
       <div style="width:470px;height:470px;border-radius:50%;background:${C.navy};display:flex;flex-direction:column;align-items:center;justify-content:center">
         <img src="${ICON}" style="width:150px;height:150px;border-radius:36px">
         <div style="font-family:Lexend;font-weight:800;font-size:64px;color:#fff;margin-top:20px">Founder</div>
         <div style="font-family:Lexend;font-weight:800;font-size:90px;background:linear-gradient(90deg,#FFB8E0,#B8E6FF,#FFF3B0);-webkit-background-clip:text;color:transparent">#01</div></div></div>
-    <div style="font-family:Lexend;font-weight:700;font-size:34px;letter-spacing:.3em;color:#9DB4DA;margin-top:60px">STUDYBOARD · ONE OF TEN</div>`},
+    <div style="font-family:Lexend;font-weight:700;font-size:34px;letter-spacing:.3em;color:#9DB4DA;margin-top:60px">ONE OF TEN</div>`},
 };
 
 function tee(color, heather) {
@@ -206,18 +208,20 @@ const brim = (c) => `<path d="M300 818 C360 1010 1040 1010 1100 818 C1000 790 40
 const brimLine = `<path d="M332 828 C470 870 930 870 1068 828" stroke="#000" stroke-opacity=".22" stroke-width="6" fill="none"/>`;
 const seams = `<path d="M700 335 C610 420 560 600 540 845 M700 335 C790 420 840 600 860 845" stroke="#000" stroke-opacity=".14" stroke-width="5" fill="none"/><circle cx="700" cy="335" r="20" fill="#000" opacity=".25"/>`;
 const shade = `<defs><radialGradient id="dome" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></radialGradient></defs>`;
-const cap = (c, b = c) => `${shade}<ellipse cx="700" cy="1000" rx="430" ry="30" fill="#000" opacity=".08"/>${brim(b)}<path d="${crown}" fill="${c}"/><path d="${crown}" fill="url(#dome)"/>${seams}${brimLine}`;
+const BAND = (y = 800, h = 26, path = crown, x0 = 330, x1 = 1070) => `<clipPath id="bd${y}"><path d="${path}"/></clipPath><g clip-path="url(#bd${y})">${[C.leaf, C.tomato, C.plum, C.blue, C.amber].map((c, i) => `<rect x="${x0 + i * (x1 - x0) / 5}" y="${y}" width="${(x1 - x0) / 5 + 1}" height="${h}" fill="${c}"/>`).join('')}</g>`;
+const SIDE = (x = 930, y = 600, w = 80) => `<image href="${ICON}" x="${x}" y="${y}" width="${w}" height="${w}" transform="rotate(8 ${x} ${y}) skewY(6)" opacity=".95"/>`;
+const cap = (c, b = c) => `${shade}<ellipse cx="700" cy="1000" rx="430" ry="30" fill="#000" opacity=".08"/>${brim(b)}<path d="${crown}" fill="${c}"/><path d="${crown}" fill="url(#dome)"/>${seams}${BAND()}${brimLine}`;
 const HATS = {
-  1: {t: 'Icon dad hat', sub: 'Navy unstructured cap · app icon stitched small on the front · "studyboardapp.com" on the back strap', svg: () => cap('#14284B'), art: () => `<img src="${ICON}" style="width:190px;height:190px;border-radius:44px">`, ax: 700, ay: 620},
-  2: {t: 'Hoot on the brim', sub: 'Khaki cap · Hoot stitched sitting on the edge of the brim, feet hanging over · no text', svg: () => cap('#CDBB94'), art: () => comp('plain-owl', 240, {eyes: 'happy'}), ax: 700, ay: 830},
+  1: {t: 'Icon dad hat', sub: 'Navy unstructured cap · app icon stitched small on the front · "studyboardapp.com" on the back strap', svg: () => cap('#14284B'), art: () => `<img src="${ICON}" style="width:170px;height:170px;border-radius:40px"><div style="margin-top:22px">${LOGOIMG(1, 230)}</div>`, ax: 700, ay: 630},
+  2: {t: 'Hoot on the brim', sub: 'Khaki cap · Hoot stitched sitting on the edge of the brim, feet hanging over · no text', svg: () => cap('#CDBB94') + SIDE(), art: () => `<div style="margin-bottom:30px">${LOGOIMG(0, 240)}</div>${comp('plain-owl', 240, {eyes: 'happy'})}`, ax: 700, ay: 750},
   3: {t: 'Mochi sprout beanie', sub: 'Cream knit beanie · woven Mochi label on the cuff · a felt sprout on top instead of a pom-pom', svg: () => `${shade}
     <path d="M380 880 C380 540 520 400 700 400 C880 400 1020 540 1020 880Z" fill="#F1E6D0"/><path d="M380 880 C380 540 520 400 700 400 C880 400 1020 540 1020 880Z" fill="url(#dome)"/>
     ${Array.from({length: 15}, (_, i) => `<path d="M${420 + i * 40} 870 C${430 + i * 38} 700 ${560 + i * 20} 480 700 410" stroke="#000" stroke-opacity=".06" stroke-width="5" fill="none"/>`).join('')}
     <rect x="350" y="780" width="700" height="200" rx="40" fill="#E9DCC2"/>${Array.from({length: 34}, (_, i) => `<path d="M${370 + i * 20} 790 V970" stroke="#000" stroke-opacity=".07" stroke-width="6"/>`).join('')}
-    <path d="M700 410 V330" stroke="#167A5A" stroke-width="16" stroke-linecap="round"/><path d="M700 340 q-80 -70 -110 -10 q50 50 110 10z" fill="#1E9E74"/><path d="M700 340 q80 -70 110 -10 q-50 50 -110 10z" fill="#1E9E74"/>`,
-    art: () => `<div style="background:#fff;border:5px solid #0E2A56;border-radius:16px;padding:10px 24px;display:flex;align-items:center;gap:14px">${comp('plain-mochi', 90, {eyes: 'happy'})}<span style="font-family:Lexend;font-weight:800;font-size:38px;color:#0E2A56">Studyboard</span></div>`, ax: 700, ay: 880},
-  4: {t: '"Focus mode"', sub: 'Navy cap · "Focus mode" on the front, a small yellow moon on the side · for the Focus timer', svg: () => cap('#14284B') + `<circle cx="965" cy="640" r="34" fill="#FFE45C"/><circle cx="982" cy="626" r="30" fill="#14284B"/>`,
-    art: () => `<div style="font-family:Lexend;font-weight:800;font-size:92px;color:#fff;line-height:.95;text-align:center">Focus<br>mode</div>`, ax: 700, ay: 620},
+    ${BAND(935, 22, 'M350 780 H1050 V980 H350Z', 350, 1050)}<path d="M700 410 V330" stroke="#167A5A" stroke-width="16" stroke-linecap="round"/><path d="M700 340 q-80 -70 -110 -10 q50 50 110 10z" fill="#1E9E74"/><path d="M700 340 q80 -70 110 -10 q-50 50 -110 10z" fill="#1E9E74"/>`,
+    art: () => `<div style="background:#fff;border:5px solid #0E2A56;border-radius:16px;padding:10px 24px;display:flex;align-items:center;gap:14px">${comp('plain-mochi', 90, {eyes: 'happy'})}${LOGOIMG(0, 230)}</div>`, ax: 700, ay: 880},
+  4: {t: '"Focus mode"', sub: 'Navy cap · "Focus mode" on the front, a small yellow moon on the side · for the Focus timer', svg: () => cap('#14284B') + `<circle cx="965" cy="640" r="34" fill="#FFE45C"/><circle cx="982" cy="626" r="30" fill="#14284B"/>` + SIDE(395, 600, 70),
+    art: () => `<div style="font-family:Lexend;font-weight:800;font-size:92px;color:#fff;line-height:.95;text-align:center">Focus<br>mode</div><div style="margin-top:22px">${LOGOIMG(1, 220)}</div>`, ax: 700, ay: 640},
   5: {t: 'Course-colour five panel', sub: 'Five-panel camp cap, one course colour per panel · small white wordmark patch on the front', svg: () => `${shade}
     <ellipse cx="700" cy="1000" rx="430" ry="30" fill="#000" opacity=".08"/>${brim('#0E2A56')}<clipPath id="cr"><path d="${crown}"/></clipPath>
     <g clip-path="url(#cr)"><rect x="300" y="300" width="800" height="560" fill="#1E9E74"/><path d="M700 330 C560 420 470 600 450 860 H300 V300z" fill="#E4513B"/><path d="M700 330 C840 420 930 600 950 860 H1100 V300z" fill="#7A4FD6"/>
@@ -228,29 +232,29 @@ const HATS = {
   6: {t: 'Checkbox trucker', sub: 'White trucker cap, navy mesh back · one big ticked checkbox and "Done."', svg: () => `${shade}
     <defs><pattern id="mesh" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#0E2A56"/><circle cx="9" cy="9" r="4" fill="#28487C"/></pattern></defs>
     <ellipse cx="700" cy="1000" rx="430" ry="30" fill="#000" opacity=".08"/>${brim('#0E2A56')}<path d="${crown}" fill="url(#mesh)"/>
-    <path d="M700 335 C590 420 530 600 510 845 H890 C870 600 810 420 700 335Z" fill="#FBFBF8"/><path d="${crown}" fill="url(#dome)"/>${brimLine}`,
-    art: () => `<div style="width:150px;height:150px;border:16px solid #0E2A56;border-radius:30px;display:flex;align-items:center;justify-content:center"><div style="width:40px;height:78px;border:solid #1E9E74;border-width:0 18px 18px 0;transform:rotate(45deg) translate(-6px,-8px)"></div></div><div style="font-family:Lexend;font-weight:800;font-size:58px;color:#0E2A56;margin-top:10px">Done.</div>`, ax: 700, ay: 630},
+    <path d="M700 335 C590 420 530 600 515 824 H885 C870 600 810 420 700 335Z" fill="#FBFBF8"/><path d="${crown}" fill="url(#dome)"/>${BAND()}${brimLine}`,
+    art: () => `<div style="width:150px;height:150px;border:16px solid #0E2A56;border-radius:30px;display:flex;align-items:center;justify-content:center"><div style="width:40px;height:78px;border:solid #1E9E74;border-width:0 18px 18px 0;transform:rotate(45deg) translate(-6px,-8px)"></div></div><div style="font-family:Lexend;font-weight:800;font-size:58px;color:#0E2A56;margin-top:6px">Done.</div><div style="margin-top:14px">${LOGOIMG(0, 200)}</div>`, ax: 700, ay: 640},
   7: {t: '"Day Off" bucket hat', sub: 'Washed-blue bucket hat · "Day Off" on the front, "Studyboard approved" on the back', svg: () => `${shade}
     <ellipse cx="700" cy="1010" rx="460" ry="30" fill="#000" opacity=".08"/>
     <path d="M460 760 Q700 800 940 760 L1140 920 Q700 1030 260 920 Z" fill="#7FA3CF"/><path d="M460 760 Q700 800 940 760 L1140 920 Q700 1030 260 920 Z" fill="#000" opacity=".1"/>
     <path d="M480 430 Q700 380 920 430 L950 780 Q700 820 450 780 Z" fill="#8FB0D6"/><path d="M480 430 Q700 380 920 430 L950 780 Q700 820 450 780 Z" fill="url(#dome)"/>
-    <path d="M465 600 Q700 640 935 600" stroke="#000" stroke-opacity=".12" stroke-width="5" fill="none" stroke-dasharray="14 10"/>`,
-    art: () => `<div style="font-family:Lexend;font-weight:800;font-size:84px;color:#0E2A56">Day Off</div>`, ax: 700, ay: 700},
-  8: {t: 'Exam Mode countdown', sub: 'Navy cap · "T-3 days" in yellow digital numbers · ponytail opening at the back', svg: () => cap('#14284B'),
-    art: () => `<div style="font-family:'Courier New',monospace;font-weight:700;font-size:96px;color:#FFE45C;letter-spacing:4px">T-3</div><div style="font-family:Lexend;font-weight:700;font-size:38px;color:#9DB4DA;letter-spacing:.3em">DAYS</div>`, ax: 700, ay: 620},
-  9: {t: 'Companion line-up', sub: 'Black cap · Packy, Mochi, Hoot and Inky stitched in a row, walking to class', svg: () => cap('#1B1C21'),
-    art: () => `<div style="display:flex;align-items:flex-end;gap:2px">${comp('plain-packy', 110)}${comp('plain-mochi', 96, {eyes: 'happy'})}${comp('plain-owl', 110)}${comp('plain-inky', 92)}</div>`, ax: 700, ay: 660},
-  10: {t: '"Works offline" outdoors cap', sub: 'Olive nylon cap · woven patch with mountains and a lantern · matches shirt 18', svg: () => cap('#4B5534', '#3E4629'),
+    <path d="M465 600 Q700 640 935 600" stroke="#000" stroke-opacity=".12" stroke-width="5" fill="none" stroke-dasharray="14 10"/>${BAND(730, 26, 'M480 430 Q700 380 920 430 L950 780 Q700 820 450 780 Z', 450, 950)}<image href="${ICON}" x="960" y="850" width="70" height="70" transform="skewX(-14) translate(200 0)"/>`,
+    art: () => `<div style="font-family:Lexend;font-weight:800;font-size:84px;color:#0E2A56">Day Off</div><div style="margin-top:8px">${LOGOIMG(0, 230)}</div>`, ax: 700, ay: 620},
+  8: {t: 'Exam Mode countdown', sub: 'Navy cap · "T-3 days" in yellow digital numbers · ponytail opening at the back', svg: () => cap('#14284B') + SIDE(),
+    art: () => `<div style="font-family:'Courier New',monospace;font-weight:700;font-size:96px;color:#FFE45C;letter-spacing:4px">T-3</div><div style="font-family:Lexend;font-weight:700;font-size:34px;color:#9DB4DA;letter-spacing:.3em">EXAM MODE</div><div style="margin-top:20px">${LOGOIMG(1, 220)}</div>`, ax: 700, ay: 640},
+  9: {t: 'Companion line-up', sub: 'Black cap · Packy, Mochi, Hoot and Inky stitched in a row, walking to class', svg: () => cap('#1B1C21') + SIDE(),
+    art: () => `<div style="display:flex;align-items:flex-end;gap:2px">${comp('plain-packy', 110)}${comp('plain-mochi', 96, {eyes: 'happy'})}${comp('plain-owl', 110)}${comp('plain-inky', 92)}</div><div style="margin-top:18px">${LOGOIMG(1, 240)}</div>`, ax: 700, ay: 640},
+  10: {t: '"Works offline" outdoors cap', sub: 'Olive nylon cap · woven patch with mountains and a lantern · matches shirt 18', svg: () => cap('#4B5534', '#3E4629') + SIDE(),
     art: () => `<svg width="330" height="210" viewBox="0 0 330 210"><rect x="5" y="5" width="320" height="200" rx="26" fill="#F4EBDA" stroke="#0E2A56" stroke-width="8"/>
       <path d="M30 140 L110 60 L160 110 L220 50 L300 140z" fill="#0E2A56"/><rect x="240" y="100" width="26" height="34" rx="6" fill="#FFE45C"/><rect x="236" y="94" width="34" height="8" rx="3" fill="#2B2233"/>
-      <text x="165" y="182" text-anchor="middle" font-family="Lexend" font-weight="800" font-size="32" fill="#0E2A56">WORKS OFFLINE</text></svg>`, ax: 700, ay: 630},
+      <image href="${ICON}" x="26" y="22" width="46" height="46"/><text x="165" y="182" text-anchor="middle" font-family="Lexend" font-weight="800" font-size="32" fill="#0E2A56">WORKS OFFLINE</text></svg>`, ax: 700, ay: 630},
 };
 
 const q = new URLSearchParams(location.search), kind = q.get('k') || 's', n = +q.get('n') || 1;
 const root = document.getElementById('root');
 if (kind === 's') {
   const d = SH[n];
-  root.innerHTML = `<div class="stage">${tee(d.shirt, d.heather)}<div class="art">${d.html()}</div>${d.back ? '<div class="side">Back</div>' : ''}
+  root.innerHTML = `<div class="stage">${tee(d.shirt, d.heather)}<div class="art">${d.html()}${brandFoot(d.dk, d.f, d.ft)}</div>${d.back ? '<div class="side">Back</div>' : ''}
     <div class="label">${n}. ${d.t}<small>${d.sub}</small></div></div>`;
 } else {
   const d = HATS[n];
