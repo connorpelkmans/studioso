@@ -680,3 +680,9 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   #dlg .sheet-foot > .btn.danger:not(.primary):not([data-submit]){border-color:transparent;background:none;box-shadow:none;padding-inline:10px;margin-left:-10px}
   #dlg .sheet-foot > .btn.danger:not(.primary):not([data-submit]):hover{background:color-mix(in srgb,var(--late) 8%,transparent)}
 }
+/* Companion chat, before the first question: Mochi's hello is its first message at the top, on Mochi's side
+   (left, like its answers), and the suggested questions sit on the right, the side your own messages go */
+#view .cpt-log > .cpt-empty{display:flex!important;flex-direction:column;align-items:stretch;text-align:start;gap:10px!important;padding:8px 4px!important;min-height:0!important}
+#view .cpt-log > .cpt-empty > p{align-self:flex-start;margin:0!important;max-width:88%;padding:10px 14px;border-radius:16px 16px 16px 4px;background:var(--soft);color:var(--ink);font-size:.92rem;line-height:1.45;text-align:start}
+#view .cpt-log > .cpt-empty .cpt-chips{display:flex!important;flex-direction:column;align-items:flex-end;gap:6px!important;margin:0;justify-content:flex-start}
+#view .cpt-log > .cpt-empty .cpt-chips .chip{text-align:end;max-width:88%;border-radius:16px 16px 4px 16px;border-color:color-mix(in srgb,var(--accent) 40%,var(--line));color:var(--accent)}
