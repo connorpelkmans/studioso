@@ -2535,6 +2535,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const rest = editsOf(n).filter(e => e.a !== old).concat(carry.map(e => Object.assign({}, e, {id: uid(), a: up.id}))); if (rest.length) n.pe = rest; else delete n.pe;
     n.updated = Date.now();
     applyChanges([{kind: "file", id: S.fid, after: n}], `${n.name}: Rev ${revLetter(ri >= 0 ? ri : n.revs.length - 1)} ${o.label}`);
+    // the free PDF: its claim moves along to the version the editor just saved
+    if (P.locked()) { const L = PL(); if (L && L.pdfMoved) L.pdfMoved(S.fid, old, up.id); }
     const note = o.report && missingNote(o.report); if (note) setTimeout(() => toast("Note: " + note + "."), 1800);
     const still = R() && R().fid === S.fid; if (E === S) E = null;
     // the new version opens where you were, still in Edit if you were editing (unless the reader was closed meanwhile)
@@ -2571,13 +2573,21 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     repaint(); bar();
   }
   // Free plan: the editor works on one PDF a term (PLAN.runsLeft("pdfedit"), per "term", kept). It's counted on a PDF the first time
-  // it's edited (asked first), and that PDF stays editable (with Download and Turn In) for good, later terms too; any other is Pro.
-  // "pro": no limit; "open": this PDF used one; "left": it hasn't, and some are left; "": none left
+  // it's edited (asked first), and that PDF stays editable (with Download and Turn In) for good, later terms too, but only the
+  // version it was claimed on and the editor's own saves of it (PLAN.pdfFree: the server keeps the revision); a new version
+  // uploaded to it, or any other PDF, is Pro (or next term's free PDF).
+  // "pro": no limit; "open": this PDF (this version) used one; "left": it hasn't, and some are left; "": none left
   const PL = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
+  // the version a free claim is bound to: the one open in the reader, else the file's latest
+  const revOf = fid => { const r = R(), f = state.files[fid]; return (r && r.fid === fid && r.rev) || (f && f.revs && f.revs.length ? curRev(f).assetId : "") || ""; };
   function freeEdit(fid){
     if (!P.locked()) return "pro";
     const L = PL(); if (!L || !fid) return "";
-    try { if (L.runUsedOn && L.runUsedOn("pdfedit", fid)) return "open"; return L.runsLeft("pdfedit") > 0 ? "left" : ""; } catch (e) { return ""; }
+    try {
+      const fr = L.pdfFree ? L.pdfFree(fid, revOf(fid)) : L.runUsedOn && L.runUsedOn("pdfedit", fid) ? "open" : "";
+      if (fr === "open") return "open";
+      return L.runsLeft("pdfedit") > 0 ? "left" : "";
+    } catch (e) { return ""; }
   }
   const EDIT_WHY = "Editing PDFs is part of Studyboard Pro: retype text, fill and sign forms, add pages, and the rest of the PDF tools. Reading and highlighting are free.";
   // picking a tool in Edit PDF (the row, More, or PDF Tools)
@@ -2609,7 +2619,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
         // taken on the server; this PDF stays editable from then on
         const pg = r && r.fid === fid ? r.cur : 0, f = state.files[fid];
         askBox({title: "Edit This PDF for Free?", text: `The free plan edits one PDF a term. Use it on ${f && f.name ? f.name : "this PDF"}? You can edit this one as much as you like, for good. Your next free PDF comes next term.`, yes: "Edit This PDF", alt: "See Pro", no: "Not Now"})
-          .then(a => a === "alt" ? (L.openSheet(EDIT_WHY), false) : a === true && L.takeRun("pdfedit", fid, {quiet: true, why: EDIT_WHY}))
+          .then(a => a === "alt" ? (L.openSheet(EDIT_WHY), false) : a === true && L.takeRun("pdfedit", fid, {quiet: true, why: EDIT_WHY, rev: revOf(fid)}))
           .then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); });
         return true;
       }

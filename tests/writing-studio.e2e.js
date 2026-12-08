@@ -328,6 +328,20 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
   ok(/PRO/.test(await lp.textContent('#dlg[open] [data-act="ws-open"]')), "another paper shows PRO once this term's is used");
   await lp.click('#dlg[open] [data-act="ws-open"]'); await lp.waitForSelector("#dlg[open] .plan-sheet");
   ok(/Writing Studio/.test(await lp.textContent("#dlg[open]")) && /next term/.test(await lp.textContent("#dlg[open]")), "which opens the Pro sheet, saying the next free paper comes next term");
+  // the free paper's window is the due date kept at the claim: re-dating the task doesn't move it, and after it (and its day of
+  // grace) the paper opens to read and export only
+  const kept = await lp.evaluate(() => (window.__sbProStudy.state().settings.freeRuns.writing.claims || {}).t1);
+  ok(kept && /^\d{4}-\d{2}-\d{2}$/.test(kept.due), "the claim kept the paper's due date: " + JSON.stringify(kept));
+  await lp.evaluate(() => { const st = window.__sbProStudy.state(); st.tasks.t1.due = "2099-01-01"; const fr = st.settings.freeRuns.writing; fr.claims = Object.assign({}, fr.claims, {t1: {due: new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10)}}); });
+  ok(await lp.evaluate(() => !StudyboardPlan.unlocked("t1") && window.__sbPlanObj().freeEnded("t1")), "two days past the kept date (the task now says 2099): its free Pro tools have ended");
+  await act(lp, "ws-open", "t1", {wsTo: "sources"}); await lp.waitForSelector("#dlg[open] .ws-tabs", {timeout: 8000});
+  ok(/Read and export only/.test(await lp.textContent("#dlg[open] .ws-ro-note")), "it opens, saying it's read and export only");
+  const srcN = await lp.evaluate(() => ((window.__sbProStudy.state().tasks.t1.ws || {}).src || []).length);
+  if (await lp.locator('#dlg[open] [data-ws-rm]').count()) { await lp.locator('#dlg[open] [data-ws-rm]').first().click(); await lp.waitForTimeout(250); }
+  ok(await lp.evaluate(() => ((window.__sbProStudy.state().tasks.t1.ws || {}).src || []).length) === srcN && /read it and export it/.test(await lp.textContent("#toastMsg")), "removing a source does nothing, and says why");
+  await lp.click('#dlg[open] [data-ws-tab="outline"]'); await lp.waitForTimeout(200);
+  ok(await lp.locator('#dlg[open] [data-ws-tab="outline"][aria-selected="true"]').count() === 1, "the tabs still work, to read");
+  await lp.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
   await act(lp, "cm-open", "c1", {kind: "course"}); await lp.waitForSelector("#dlg[open] .cm-sheet");
   ok(await lp.locator("#dlg[open] .plan-sheet").count() === 0, "while Concept Maps are free for everyone");
   await lctx.close();

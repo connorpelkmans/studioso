@@ -168,7 +168,7 @@ async function begin(me){
     if (me.dropped) return;
     if (!me.general && !me.items.length && !me.again.length) { me.state = "empty"; draw(); return; }
     if (!aiReady()) { const a = [me.exId, me.topicId, me.opts]; if (dlg.open) dlg.close(); aiSetupSheet(true, {back: () => open(a[0], a[1], a[2])}); return; }
-    // the free plan's Quick Check is taken on the server before the AI starts, and given back if the questions don't come
+    // the free plan's Quick Check is taken on the server before the AI starts (given back only by the AI Worker if its job fails)
     if (locked(me.exId) && !me.took) {
       if (left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("quiz", WHY); return; }
       if (!(await PLAN.takeRun("quiz", null, {quiet: true, why: WHY}))) { if (dlg.open && Q === me) dlg.close(); return; }
@@ -181,7 +181,7 @@ async function begin(me){
     if (me.took) { try { PLAN.freeUsed("quiz"); } catch (e) {} }
     try { if (window.SBGS) SBGS.mark("p_quiz"); } catch (e) {}
   } catch (e) {
-    if (me.took) { try { PLAN.refundRun("quiz"); } catch (er) {} me.took = false; }
+    me.took = false;   // (its free use is given back by the AI Worker when its job failed, not from here)
     if (me.dropped) return;
     Object.assign(me, {state: "error", msg: (e && e.message) || "Couldn't write questions right now. Try again."});
   }
