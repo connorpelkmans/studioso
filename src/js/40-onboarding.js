@@ -345,7 +345,7 @@
       <p class="ob-lead">${gift ? `Try every Pro feature and look until <b>${esc(gift.date)}</b>.` : "Every new Studyboard account gets two weeks to try every Pro feature and look."} No card needed, and nothing you make goes away when the two weeks end.</p>
       <ul class="ob-sum ob-pro">
         ${li("Every Premium Theme and Companion", "plus sticker packs, card styles and 46 Theme Collections")}
-        ${li("Record a Lecture", "live captions, then AI study notes and flashcards")}
+        ${li("Capture This Class", "record a class, then get a summary, study notes and flashcards")}
         ${li("Writing Studio", "sources, citations and a citation check for your papers")}
         ${li("Calendar Sync", "two-way with Google Calendar or Outlook")}
         ${li("PDF Reader with Highlights", "and decks read aloud with Listen")}

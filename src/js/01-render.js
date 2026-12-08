@@ -25,7 +25,7 @@ function popDone(el){
 // The big button at the bottom right does the main "add" for the page you're on
 function fabConfig(){
   if ((VIEWS[ui.tab] && ui.tab !== "groups") || ui.tab === "archive") return null;
-  if (ui.tab === "courses" && ui.courseId && ui.courseTab === "lectures" && ui.courseTabFor === ui.courseId && window.SBLEC && SBLEC.canAdd()) return {act: "fab-lecture", label: "Add Lecture"};
+  if (ui.tab === "courses" && ui.courseId && ui.courseTab === "lectures" && ui.courseTabFor === ui.courseId && window.SBLEC && SBLEC.canAdd()) return {act: "fab-lecture", label: "Add a Class"};
   // a course's Overview adds a task to that course (the page had no other way to add one)
   if (ui.tab === "courses" && ui.courseId) return (ui.courseTab === "grades" || ui.courseTab === "lectures") && ui.courseTabFor === ui.courseId ? null : {act: "new-task", label: "Add Task"};
   if (ui.tab === "courses") return ui.courseId || ui.courseTab === "grades" || ui.courseTab === "writing" ? null : {act: "fab-course", label: "Add Course"};

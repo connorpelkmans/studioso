@@ -267,10 +267,10 @@ function SEED(){
 
     /* Record a Lecture */
     await tab(page, "notes");
-    ok(await page.locator('[data-act="lec-open"]').count() === 0, "Notes no longer has Record Lecture");
+    ok(await page.locator('[data-act="lec-open"]').count() === 0, "Notes no longer has Record This Class");
     await tab(page, "courses"); await act(page, "open-course", "c1"); await page.waitForTimeout(250);
-    ok(await page.evaluate(() => { const b = document.querySelector('.c2-head [data-act="lec-open"]'); return !!b && b.previousElementSibling && b.previousElementSibling.dataset.act === "ask-course"; }), "a course has Record Lecture beside Ask");
-    ok(await page.locator('.cd-tabs [data-id="lectures"]').count() === 1, "a course has a Lectures tab");
+    ok(await page.evaluate(() => { const b = document.querySelector('.c2-head [data-act="lec-open"]'); return !!b && b.previousElementSibling && b.previousElementSibling.dataset.act === "ask-course"; }), "a course has Record This Class beside Ask");
+    ok(await page.locator('.cd-tabs [data-id="lectures"]').count() === 1, "a course has a Classes tab");
     await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250);
     ok(await page.evaluate(() => /BIO101/.test(document.querySelector(".lec-for").textContent) && !document.getElementById("lecCourse") && !document.getElementById("lecTitle")), "from a course, the recorder is for that course and asks no name yet");
     await page.evaluate(() => { const md = navigator.mediaDevices, orig = md.getUserMedia.bind(md), pq = navigator.permissions.query.bind(navigator.permissions); window.__micState = "denied";
@@ -334,15 +334,16 @@ function SEED(){
     const lf = await page.evaluate(() => Object.values(state.files).find(f => f.folderId === "lectures"));
     ok(lf && lf.name === "Osmosis Day" && lf.courseId === "c1" && /Today we talk about osmosis/.test(lf.tr.text), "Save keeps the lecture under the name given");
     ok(lf && /^## Osmosis/.test(lf.lec.org) && /How water and solutes[\s\S]*## Key Terms\n• Osmosis: Water moving across a membrane[\s\S]*## Takeaways/.test(lf.lec.sum), "with an organized transcript and a summary");
-    ok(await page.evaluate(() => !Object.values(state.notes).some(n => n.lec || /Osmosis/.test(n.text))), "and no note");
+    // Capture This Class: Save starts the class's chain by itself, so its study notes are written without asking
+    await page.waitForFunction(() => { const f = Object.values(state.files).find(f => f.folderId === "lectures"); return f && f.lec && f.lec.note && state.notes[f.lec.note]; }, null, {timeout: 10000}).catch(() => {});
+    ok(await page.evaluate(() => { const f = Object.values(state.files).find(f => f.folderId === "lectures"); return !!(f.lec.note && state.notes[f.lec.note] && state.notes[f.lec.note].lec === f.id); }), "and its study notes are written by themselves, linked to the class");
     await page.click('.lec-foot [data-act="close"]'); await page.waitForTimeout(250);
     const lecKey = await page.evaluate(() => SBCLS.recKeyOf(Object.values(state.files).find(f => f.folderId === "lectures")));
     ok(await page.locator('.cd-tabs [data-id="lectures"][aria-selected="true"]').count() === 1 && (lecKey ? await page.locator(`.cls-row.has[data-key="${lecKey}"]`).count() === 1 && await page.locator(".lec-row").count() === 0 : await page.locator(".lec-row").count() === 1), "the course shows its Lectures, with the new one under its class (or Other Recordings): " + (lecKey || "no class"));
     await openLecture(page);
-    ok(await page.locator(".lec-fopt").count() === 2, "a lecture offers its two files");
-    await page.click('.lec-fopt[data-doc="sum"]'); await page.waitForTimeout(150);
-    ok(/Key Terms/.test(await page.locator(".lec-docv").textContent()) && await page.locator(".lec-docv li").count() >= 3, "the summary");
-    await page.click('.lec-doc-head [data-act="lec-doc"]'); await page.waitForTimeout(150);
+    ok(await page.locator(".lec-sumv").count() === 1 && await page.locator(".lec-fopt").count() === 1, "a class shows its summary right there, and its transcript one tap away");
+    ok(/Key Terms/.test(await page.locator(".lec-sumv .lec-docv").textContent()) && await page.locator(".lec-sumv .lec-docv li").count() >= 3, "the summary");
+    ok(await page.locator(".lec-vfoot .btn.primary").count() === 1 && await page.locator('.lec-vfoot > [data-act="lec-ren"], .lec-vfoot > [data-act="lec-del"], .lec-vfoot > [data-act="lec-bk"]').count() === 0 && await page.locator('.lec-vfoot .lec-more [data-act="lec-ren"]').count() === 1, "its footer has one primary (Done); Rename, Back Up and Delete wait under More");
     await page.click('.lec-fopt[data-doc="org"]'); await page.waitForTimeout(150);
     ok(/Today we talk about osmosis/.test(await page.locator(".lec-docv").textContent()) && await page.locator(".lec-docv h4").count() === 1, "the organized transcript");
     await page.click('.lec-doc-head [data-act="lec-doc"]'); await page.waitForTimeout(150);
@@ -351,10 +352,9 @@ function SEED(){
     await page.check('[data-att="file:f1"]'); await page.check('[data-att="note:n2"]'); await page.click("#lecAttOk");
     await page.waitForSelector(".lec-att-list li", {timeout: 5000});
     const lfa = await page.evaluate(() => Object.values(state.files).find(f => f.folderId === "lectures"));
-    ok(lfa.lec.att.length === 2 && await page.locator(".lec-att-list li").count() === 2, "they're attached to the lecture");
+    ok(lfa.lec.att.length === 2 && await page.locator(".lec-att-list li").count() >= 2, "they're attached to the lecture (the list also shows its study notes, made by the chain)");
     const nb = page.context().aiBodies.length;
-    await page.click('.lec-fopt[data-doc="sum"]'); await page.waitForTimeout(150);
-    await page.click('[data-act="lec-make"]'); await page.waitForTimeout(1500);
+    await page.click('.lec-sumv [data-act="lec-make"]'); await page.waitForTimeout(1500);
     ok(page.context().aiBodies.slice(nb).some(b => /Slides and notes/.test(b) && /Fixes carbon/.test(b)), "Write It Again sends the slides and notes as context");
     await page.evaluate(() => dlg.close()); await page.waitForTimeout(150);
     await act(page, "ask-course", "c1"); await page.waitForTimeout(300);
@@ -367,7 +367,7 @@ function SEED(){
     ok(!/Osmosis Day/.test(await page.locator("#view").textContent()), "lectures stay out of Files");
     await page.evaluate(() => { ui.tab = "courses"; ui.courseId = "c1"; ui.courseTab = "lectures"; ui.courseTabFor = "c1"; render(); }); await page.waitForTimeout(200);
     await openLecture(page);
-    await page.click('.lec-vfoot [data-act="lec-bk"]'); await page.waitForSelector(".lec-bk", {timeout: 5000});
+    await page.click(".lec-vfoot .lec-more > summary"); await page.click('.lec-vfoot [data-act="lec-bk"]'); await page.waitForSelector(".lec-bk", {timeout: 5000});
     ok(await page.locator(".lec-bk-o").count() === 4, "Back Up offers Files, Google Drive, OneDrive and This Device");
     await page.evaluate(() => { window.__bkUp = []; window.__bkDl = []; SBCLOUD.connected = () => ["google"]; SBCLOUD.saveBlob = async (p, blob, name, o) => { window.__bkUp.push({p, name, folder: o.folderId, size: blob.size}); return {p, id: "x" + window.__bkUp.length, url: "https://drive.google.com/x"}; }; const H = window.__sbProStudy; H.lecBk.download = (name, blob) => window.__bkDl.push(name);
       H.lecBk.upload = async (list, o) => { const f = {id: "up" + Date.now(), name: list[0].name, courseId: o.courseId, folderId: o.folderId, kind: "file", revs: [{assetId: "a-up", name: list[0].name, size: list[0].size, type: "text/plain", at: Date.now()}], taskIds: [], desc: "", url: "", created: Date.now()}; window.__bkCloudFlag = o.cloud; H.applyChanges([{kind: "file", id: f.id, after: f}], ""); return [f]; }; });
@@ -387,7 +387,7 @@ function SEED(){
     ok(await page.evaluate(() => /Cloud/i.test((document.querySelector("dialog[open]") || {}).textContent || "")), "OneDrive not connected: opens Cloud to connect it");
     await page.evaluate(() => dlg.close());
     await openLecture(page);
-    await page.click('.lec-vfoot [data-act="lec-bk"]'); await page.waitForSelector(".lec-bk");
+    await page.click(".lec-vfoot .lec-more > summary"); await page.click('.lec-vfoot [data-act="lec-bk"]'); await page.waitForSelector(".lec-bk");
     await page.click('.lec-bk-o[data-where="device"]'); await page.waitForTimeout(900);
     ok(await page.evaluate(() => window.__bkDl.some(n => /Transcript and Summary\.txt$/.test(n))), "This Device downloads the transcript and summary");
     await page.evaluate(() => { window.__sbProStudy.applyChanges([{kind: "file", id: "lec2", after: {id: "lec2", name: "Week 2", courseId: "c1", folderId: "lectures", kind: "file", revs: [{assetId: "a-lec2", name: "Week 2.webm", size: 4096, type: "audio/webm", at: Date.now()}], taskIds: [], desc: "", url: "", created: Date.now(), tr: {text: "Hello class"}}}], ""); dlg.close(); window.__bkUp = []; });
@@ -424,12 +424,12 @@ function SEED(){
     ok((await lecDrafts(page)).some(d => d.state === "recording" && d.cid === "c1"), "a draft starts as soon as recording does");
     await page.waitForTimeout(1200); await page.click('[data-act="lec-stop"]'); await page.waitForSelector("#lecText", {timeout: 8000});
     await page.evaluate(() => dlg.close()); await page.waitForTimeout(250);
-    ok(await page.locator("#lecPill.lp-card").count() === 1 && /Lecture recorded/.test(await page.textContent("#lecPill")) && /Name and Save/.test(await page.textContent("#lecPill")), "closing after recording leaves a Lecture recorded card");
+    ok(await page.locator("#lecPill.lp-card").count() === 1 && /Class recorded/.test(await page.textContent("#lecPill")) && /Name and Save/.test(await page.textContent("#lecPill")), "closing after recording leaves a Class recorded card");
     const d1 = (await lecDrafts(page))[0];
     ok(d1 && d1.state === "review", "and the recording is kept as a draft");
     const p2 = await open(page.context());
     await p2.evaluate(() => { window.confirm = () => true; ui.tab = "courses"; ui.courseId = "c1"; ui.courseTab = "lectures"; ui.courseTabFor = "c1"; render(); }); await p2.waitForSelector(".lec-draft", {timeout: 5000}).catch(() => {});
-    ok(await p2.locator(".lec-draft").count() === 1 && /Draft, not saved yet/.test(await p2.textContent(".lec-draft")), "the draft shows in the course's Lectures");
+    ok(await p2.locator(".lec-draft").count() === 1 && /Draft, not saved yet/.test(await p2.textContent(".lec-draft")), "the draft shows in the course's Classes");
     await p2.click('.lec-draft [data-act="lec-draft-open"]'); await p2.waitForSelector("#lecText", {timeout: 8000});
     ok(await p2.evaluate(() => !!document.querySelector(".lec-audio") && window.__sbProStudy.rec().view === "review"), "Finish opens it in the recorder, ready to listen, transcribe and save");
     await p2.evaluate(() => dlg.close()); await p2.waitForTimeout(200);
@@ -438,9 +438,9 @@ function SEED(){
     await act(page, "lec-open"); await page.waitForTimeout(200); await page.click('[data-act="lec-discard"]'); await page.waitForSelector("#askDlg[open]", {timeout: 4000}); await page.click("#askYes"); await page.waitForTimeout(400);
     ok((await lecDrafts(page)).length === 0, "Discard deletes the draft");
     await page.evaluate(() => { ui.tab = "courses"; ui.courseId = "c1"; ui.courseTab = "lectures"; ui.courseTabFor = "c1"; render(); }); await page.waitForTimeout(300);
-    ok(/Add Lecture/.test(await page.textContent(".fab")), "the Lectures tab's add button is Add Lecture");
+    ok(/Add a Class/.test(await page.textContent(".fab")), "the Classes tab's add button is Add a Class");
     await page.click(".fab"); await page.waitForTimeout(200);
-    ok(await page.locator('#dlg [data-act="lec-add-rec"]').count() === 1 && await page.locator('#dlg [data-act="lec-add-up"]').count() === 1, "it offers Record a Lecture and Upload a Recording");
+    ok(await page.locator('#dlg [data-act="lec-add-rec"]').count() === 1 && await page.locator('#dlg [data-act="lec-add-up"]').count() === 1, "it offers Record This Class and Upload a Recording");
     const wav = (secs, rate) => { const n = secs * rate, b = Buffer.alloc(44 + n * 2); b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVE", 8); b.write("fmt ", 12); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 8) * 8000), 44 + i * 2); return b; };
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click('#dlg [data-act="lec-add-up"]')]);
     await chooser.setFiles({name: "Week 3 Membranes.wav", mimeType: "audio/wav", buffer: wav(3, 8000)});
@@ -577,7 +577,7 @@ function SEED(){
     ok(await free.locator('[data-act="pdr-open"]').count() >= 1, "free: Read on a PDF (reading and highlighting are free)");
     await free.evaluate(() => dlg.close()); await free.waitForTimeout(100);
     await tab(free, "notes");
-    ok(await free.locator('[data-act="lec-open"]').count() === 0, "free: no Record Lecture");
+    ok(await free.locator('[data-act="lec-open"]').count() === 0, "free: Notes has no Record This Class (it lives on the course)");
     // free plan: one lecture every two weeks; the recorder opens with a note saying so, and once it's used, the Pro sheet
     ok(await free.evaluate(() => StudyboardPlan.runsLeft("lecture") === 1), "free: one free lecture every two weeks");
     await act(free, "lec-open"); await free.waitForTimeout(300);
@@ -586,7 +586,7 @@ function SEED(){
     await free.evaluate(async () => await StudyboardPlan.takeRun("lecture", null, {quiet: true}));
     ok(await free.evaluate(() => StudyboardPlan.runsLeft("lecture") === 0), "free: once it's used, none are left until the next two weeks");
     await act(free, "lec-open"); await free.waitForTimeout(300);
-    ok(await free.evaluate(() => !!dlg.querySelector(".plan-sheet") && /1 free recorded lecture every two weeks/.test(dlg.textContent)), "free: with the free lecture used, the recorder opens the Pro sheet, saying when the next one comes");
+    ok(await free.evaluate(() => !!dlg.querySelector(".plan-sheet") && /1 free captured class every two weeks/.test(dlg.textContent)), "free: with the free captured class used, the recorder opens the Pro sheet, saying when the next one comes");
     await free.evaluate(() => dlg.close());
     ok(/See Studyboard Pro/.test(await free.evaluate(() => window.__sbProStudy.email.box())), "free: Email to Studyboard points to Pro");
     await act(free, "cal-sync"); await free.waitForTimeout(250);

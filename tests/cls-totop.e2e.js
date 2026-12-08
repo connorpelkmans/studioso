@@ -1,5 +1,5 @@
 // node tests/cls-totop.e2e.js [screenshot folder]
-// A course's Lectures tab on a phone: scrolled well down the class list, a Back to Top arrow shows just above the add button;
+// A course's Classes tab on a phone: scrolled well down the class list, a Back to Top arrow shows just above the add button;
 // tapping it glides back to the top of the page, and it goes away there. Not shown on other tabs.
 const path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
@@ -29,7 +29,7 @@ const act = (page, a, id) => page.evaluate(([a, i]) => { const b = document.crea
     await act(page, "open-course", "c1"); await page.waitForTimeout(300);
     await act(page, "course-tab", "lectures"); await page.waitForSelector(".cls-tab"); await page.waitForTimeout(500);
     // the tab opens at the top (the This Week button is there to jump down)
-    ok(await page.evaluate(() => window.scrollY) === 0, "the Lectures tab opens at the top, not at this week");
+    ok(await page.evaluate(() => window.scrollY) === 0, "the Classes tab opens at the top, not at this week");
     ok(!(await btn()).shown, "at the top of the list there's no Back to Top arrow");
     await page.evaluate(() => window.scrollTo(0, 2400)); await page.waitForTimeout(400);
     const b = await btn();
