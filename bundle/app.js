@@ -3385,7 +3385,7 @@ function sbSignInSheet(mode, email, note){
   const hello = mode === "hello";
   openSheet(`<form class="sheet sb-acct" data-mode="${mode}"${first ? " data-first" : ""}>${head(T)}
     <div class="sheet-body">
-      ${hello ? "" : REQ_NOTE}${body}
+      ${hello ? body : /class="sb-or"/.test(body) ? body.replace(/(<div class="sb-or"[^>]*>.*?<\/div>)/, "$1" + REQ_NOTE) : REQ_NOTE + body}
       ${hello ? "" : `<p class="status-msg" id="sbMsg" style="margin:0" aria-live="polite">${esc(note || "")}</p>
       <p class="mini" style="margin:0">${links}</p>`}${custom}
     </div>
