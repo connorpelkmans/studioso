@@ -648,3 +648,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   .dk2 .g2-low > .g2-txt > .deck-stats{flex:1 1 100%;gap:6px;margin:0 0 14px}
   .dk2 .g2-low > .g2-txt > :not(h2):not(.deck-stats){flex:1 1 100%}
 }
+/* course page, Upcoming Exams: each exam is one row, its name and date on the left and Plan My Prep on the right */
+.c2-box > .pp-exams li{flex-wrap:nowrap}
+.c2-box > .pp-exams .pp-ex-main{flex:1 1 auto;min-width:0}
+.c2-box > .pp-exams li > .btn{flex:none;white-space:nowrap}
