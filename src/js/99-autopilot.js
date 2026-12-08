@@ -125,7 +125,9 @@ const AUTOPILOT = (() => {
         const prev = i > 0 ? T[list[i - 1].id].due : today, lo = prev > today ? prev : today;
         const next = list.slice(i + 1).map(x => T[x.id]).find(x => !touched(x.due));
         const hi = next && next.due < lastOk ? next.due : lastOk;
-        const d = pick(k.due >= today ? laterFirst(k.due, hi, lo) : forward(lo, hi), hrs(k));
+        // (a step moved off a day off lands before the next step's day, not on it)
+        const hiOff = next && next.due <= hi && add(next.due, -1) >= lo ? add(next.due, -1) : hi;
+        const d = pick(k.due >= today ? laterFirst(k.due, hiOff, lo) : forward(lo, hi), hrs(k));
         if (!d) { out.short.push({id: k.id, title: k.title, kind: "step", g: pid, text: `There's no free time left before ${q(p.title)} is due, so this step stays where it is. A shorter version, or more study time, would help.`}); return; }
         place(k, d, "step", k.due < today ? `Missed step, moved to free time before ${q(p.title)} is due` : offWhy(k.due, d, next ? "the next step" : `${q(p.title)} is due`), {g: pid, gt: p.title, gk: "step"});
         list[i] = T[k.id];
@@ -305,7 +307,7 @@ const AUTOPILOT = (() => {
   const examLabel = id => { const ex = state.tasks[id], c = ex && courseOf(ex.courseId); return c ? courseLabel(c) : ex ? ex.title : "exam"; };
   const askText = a => `Your ${examLabel(a.id)} plan needs ${a.add} more session${a.add === 1 ? "" : "s"} to fit everything.`;
   const askBtn = a => `Add ${a.add} Session${a.add === 1 ? "" : "s"}`;
-  const openAsks = r => r && r.day === todayISO() && !locked() ? (r.asked || []).filter(a => !(r.askDone || {})[a.id] && state.tasks[a.id] && state.tasks[a.id].status !== "done") : [];
+  const openAsks = r => r && r.day === todayISO() && !r.undone && !locked() ? (r.asked || []).filter(a => !(r.askDone || {})[a.id] && state.tasks[a.id] && state.tasks[a.id].status !== "done") : [];
   function addSessions(id){
     const ex = state.tasks[id], r = runRec();
     const rp = ex && window.SBPREP && SBPREP.replanChanges ? SBPREP.replanChanges(id) : null;
