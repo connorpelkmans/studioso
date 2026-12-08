@@ -3980,7 +3980,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   css.textContent = `
 dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400px)}
 .pdr-task-go{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.nu-acts .pdr-task-go > svg,.plan-side .pdr-task-go > svg{color:inherit;fill:none;stroke:currentColor}
+.nu-acts .pdr-task-go > svg,.nu-acts .btn.primary.pdr-task-go > svg,.plan-side .pdr-task-go > svg{color:inherit;fill:none;stroke:currentColor;filter:none}
 /* Text View: the words of each page at a readable size (phones) */
 .pdr-tvbtn{display:inline-flex;align-items:center;gap:6px}
 @media (min-width:761px){ .pdr-sheet:not([data-tv]) .pdr-tvbtn{display:none} }
@@ -4000,6 +4000,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .tv-next .pdr-task-go{min-height:44px;padding:0 16px;font-weight:700}
 .plan-side .pdr-task-go{min-height:32px}
 @media (max-width:560px){ .plan-side .pdr-task-go .pdr-tg-p{display:none} .tv-next .pdr-task-go{width:100%;justify-content:center} }
+@media (max-width:760px){ #view .next-up .nu-acts > .pdr-task-go{grid-column:1 / -1;flex:1 1 100%;justify-content:center} }
 .pdr-done{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px);box-sizing:border-box;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:0 8px 26px rgba(0,0,0,.18)}
 .pdr-done-t{display:grid;gap:1px;min-width:0}
 .pdr-done-t .mini{color:var(--muted)}
@@ -4164,6 +4165,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   .pdr-sheet > .pdr-bar2 :is(.pdr-g-read,.pdr-g-mark){flex-wrap:nowrap;gap:6px}
   /* the colours come up with the selection, and Contents is under More: the row is Read Aloud, Find, Comment and Pen, in words */
   .pdr-sheet:not([data-office]) > .pdr-bar2 .pdr-cols,.pdr-sheet > .pdr-bar2 .pdr-markhint,.pdr-sheet > .pdr-bar2 #pdeTocBtn,.pdr-sheet > .pdr-bar2 #pdeFindBtn,.pdr-sheet > .pdr-bar2 > .spacer{display:none}   /* Find and Contents are under More */
+  /* the free plan: on a phone the reading row and the mode switch keep to their words (tapping Read Aloud or Comment says what Pro adds,
+     and Edit PDF asks before it uses the free edit), so the rows fit */
+  .pdr-sheet > .pdr-bar2 .pro-badge,.pdr-modes .pde-free{display:none}
   .pdr-pop{flex-wrap:wrap;max-width:calc(100% - 12px);box-sizing:border-box}
   .pdr-sheet > .pdr-bar2 .btn.small{min-height:40px;padding:0 10px}
   /* Highlights: its count, with a marker for the word */
