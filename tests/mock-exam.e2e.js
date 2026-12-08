@@ -92,8 +92,9 @@ const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Wh
       await page.click('.pp-mock [data-act="mock-open"]'); await page.waitForSelector(".mock-setup");
       ok(/Last mock: 70%/.test(await txt(page, ".mock-last")) && /Sitting your last paper again is free/.test(await txt(page, ".mock-setup")), "a second visit offers the last paper again, free");
       ok(/Following the format of PHYS101 Midterm 2025\.txt/.test(await txt(page, "#mkPast")), "and the course's past exam format is remembered");
+      const nCalls = ctx.aiCalls.length; // (Explain above asked Ask, so the grading call is no longer the last)
       await page.click("#mkGo"); await page.waitForTimeout(500);
-      ok(/Mock Exam/.test(await page.evaluate(() => document.querySelector("#dlg").innerText)) && await page.locator("form.mock-paper").count() === 0 && ctx.aiCalls[ctx.aiCalls.length - 1] === grade, "a new paper on the free plan opens Pro instead of writing one");
+      ok(/Mock Exam/.test(await page.evaluate(() => document.querySelector("#dlg").innerText)) && await page.locator("form.mock-paper").count() === 0 && ctx.aiCalls.length === nCalls, "a new paper on the free plan opens Pro instead of writing one");
       ok(!page.errs.length, "no errors: " + page.errs.join(" | "));
       await ctx.close();
     }
