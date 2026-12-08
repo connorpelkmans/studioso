@@ -11103,6 +11103,9 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 @media (max-width:639px){
   .grp-item-btns:has([data-act="grp-rsvp"]) > [data-act="grp-cal-add"]:not(.x-btn){grid-column:span 2}
 }
+/* Group project header on narrow phones: "Group Project" beside Invite Teammates and Leave was cut to "Group Proje…".
+   It reads "Project" there; the page is plainly a group already */
+@media (max-width:430px){.g2-kick .g2-kick-x{display:none}}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
