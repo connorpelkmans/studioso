@@ -100,14 +100,14 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     await page.evaluate(a => { const d = window.__sbSync.dlg; if (d.open) d.close(); const b = document.createElement("button"); b.dataset.act = a; document.body.appendChild(b); b.click(); b.remove(); }, act || "fc-ai-cards");
     await page.waitForSelector("#aiGo");
   };
-  const useLink = async (page, url) => { if (!(await page.evaluate(() => document.getElementById("aiLinkD").open))) await page.click("#aiLinkD summary"); await page.fill("#aiLink", url); };
+  const useLink = async (page, url) => { await page.click('[data-mk-tab="link"]'); await page.fill("#aiLink", url); };
   const status = page => page.evaluate(() => document.getElementById("aiStatus").textContent);
   const fits = page => page.evaluate(() => { const d = document.getElementById("dlg"); return {dlg: d.scrollWidth - d.clientWidth, page: document.documentElement.scrollWidth - innerWidth}; });
   try {
     /* A YouTube video: the student pastes its transcript (Gemini no longer watches videos: its terms rule out apps under-18s use) */
     const page = await mkPage();
     await openCreate(page);
-    ok(await page.locator("#aiLinkD summary").textContent() === "Or From a YouTube Video or Web Page", "Create with AI has one more input: a link, folded away");
+    ok((await page.locator('[data-mk-tab="link"]').textContent()).trim() === "Link" && await page.$eval("#mkPane-link", e => e.hidden), "Make Cards has a Link tab, not shown until it's picked");
     await useLink(page, "https://youtu.be/aBcDeFgHiJk?si=share123");
     ok(/YouTube video\. Paste its transcript below/.test(await page.textContent("#aiLinkHint")), "the link is recognised as it's typed, and its transcript asked for");
     ok(await page.evaluate(() => !document.getElementById("aiYtTrBox").hidden && !document.querySelector('input[name="aiYtWay"]')), "the transcript box is shown straight away, with no Watch with Gemini choice");
@@ -222,15 +222,15 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     /* The free plan: one a term */
     const pf = await mkPage({free: true});
     await openCreate(pf);
-    ok(await pf.locator("#aiLinkD summary .pro-badge").count() === 0 && /1 free this term/.test(await pf.locator("#aiLinkD summary").innerText()), "free: the link input says 1 free this term");
+    ok(await pf.locator('[data-mk-tab="link"] .pro-badge').count() === 0 && /1 free this term/.test(await pf.locator('[data-mk-tab="link"]').innerText()), "free: the Link tab says 1 free this term");
     await useLink(pf, "www.khanacademy.org/science/biology/membranes/active-transport");
     ok(await pf.evaluate(() => !window.__sbSync.dlg.querySelector(".plan-sheet")), "free: it opens (no Pro sheet)");
     await pf.click("#aiGo"); await pf.waitForSelector("#arSave", {timeout: 15000});
     ok(await pf.evaluate(() => window.__sbPlanObj().runsLeft("link")) === 0, "free: making cards uses the term's one");
     await openCreate(pf);
-    ok(await pf.locator("#aiLinkD summary .pro-badge").count() === 1, "free: after that, the link input shows it's Pro");
+    ok(await pf.locator('[data-mk-tab="link"] .pro-badge').count() === 1, "free: after that, the Link tab shows it's Pro");
     const sent = pf.context().gem.length;
-    await pf.click("#aiLinkD summary"); await pf.waitForTimeout(300);
+    await pf.click('[data-mk-tab="link"]'); await pf.waitForTimeout(300);
     ok(await pf.evaluate(() => !!window.__sbSync.dlg.querySelector(".plan-sheet") && /used this term.s free set of cards from a link/.test(window.__sbSync.dlg.textContent)) && pf.context().gem.length === sent, "free: opening it shows the Pro sheet, and nothing is sent");
     ok(pf.errs.length === 0, "no console errors (free): " + pf.errs.join(" | "));
     await pf.context().close();
