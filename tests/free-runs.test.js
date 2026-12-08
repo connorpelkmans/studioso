@@ -13,7 +13,12 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); console.log("ok 
 /* The rules agree */
 const sql = fs.readFileSync(path.join(root, "supabase-free-runs.sql"), "utf8");
 const sqlRules = {};
-for (const m of sql.matchAll(/\('([a-z]+)',\s*(\d+),\s*'([a-z0-9]+)',\s*(true|false),\s*(-?\d+)\)/g)) sqlRules[m[1]] = {n: +m[2], per: /^\d+$/.test(m[3]) ? +m[3] : m[3], each: m[4] === "true", reuse: +m[5]};
+// supabase-free-plan.sql (the free plan's "one of each", written but not applied yet) replaces studyboard_run_rules when it's run
+// after supabase-free-runs.sql, so when it's there its rules are the ones the app must match
+const planSql = path.join(root, "supabase-free-plan.sql");
+const rulesSql = fs.existsSync(planSql) ? fs.readFileSync(planSql, "utf8") : sql;
+for (const m of rulesSql.matchAll(/\('([a-z]+)',\s*(\d+),\s*'([a-z0-9]+)',\s*(true|false),\s*(-?\d+)\)/g)) sqlRules[m[1]] = {n: +m[2], per: /^\d+$/.test(m[3]) ? +m[3] : m[3], each: m[4] === "true", reuse: +m[5]};
+ok(/NOT APPLIED/.test(fs.existsSync(planSql) ? fs.readFileSync(planSql, "utf8").slice(0, 600) : "NOT APPLIED"), "supabase-free-plan.sql says at the top that it is not applied");
 const js = fs.readFileSync(path.join(root, "src/js/10-plan.js"), "utf8");
 const block = js.slice(js.indexOf("const RUN_RULES = {"), js.indexOf("};", js.indexOf("const RUN_RULES = {")) + 2);
 const RUN_RULES = Function(`"use strict"; ${block} return RUN_RULES;`)();

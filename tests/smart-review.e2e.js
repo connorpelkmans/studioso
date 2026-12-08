@@ -80,7 +80,8 @@ const mk = async (browser, w, h, o) => {
     {
       const {ctx, page} = await mk(browser, 1280, 900, {free: true});
       const f = await page.evaluate(() => ({peek: !!document.querySelector(".dk-prog .pro-peek .pro-peek-in[inert] .dk-fc"), cta: (document.querySelector(".dk-prog .pro-peek-cta") || {}).innerText || "", pk: !!document.querySelector(".dk-prog .dk-pk"), weak: document.querySelectorAll(".dk-prog .dk-wc").length}));
-      ok(f.peek && /See My Forecast/.test(f.cta) && f.pk && f.weak > 0, "free: the panel shows, with the forecast line as a blurred peek: " + JSON.stringify(f));
+      // (E1: the shared locked look; the deck's exam can be the term's free one, so its button is Try Free on This Exam)
+      ok(f.peek && /Try Free on This Exam/.test(f.cta) && f.pk && f.weak > 0, "free: the panel shows, with the forecast line as a blurred peek: " + JSON.stringify(f));
       const prev = await page.evaluate(() => { const d = window.__T.state().decks.d1; return SBPRO.cardPreview(d, d.cards[0], "good"); });
       ok(prev === "", "free: decks review on the Classic steps");
       await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-add"; b.dataset.id = "d1"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });

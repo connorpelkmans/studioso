@@ -177,8 +177,9 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   ok(true, "its result can be opened again");
   await fp.click("#dlg[open] [data-rb-back]"); await fp.waitForSelector("[data-rb-go]");
   const sentBefore = fctx.bodies.filter(x => /review a student's draft/.test(x)).length;
-  await fp.click("[data-rb-go]"); await fp.waitForSelector("#dlg[open] .plan-sheet"); await fp.waitForTimeout(300);
-  ok(/used this month.s free Rubric Check/.test(await fp.textContent("#dlg[open] .plan-reason")) && fctx.bodies.filter(x => /review a student's draft/.test(x)).length === sentBefore, "a second check that month opens the Pro sheet and sends nothing");
+  // (E1: spent, it shows the shared locked look over this rubric's own criteria, in place of the Pro sheet)
+  await fp.click("[data-rb-go]"); await fp.waitForSelector('#dlg[open] .sb-locked[data-locked="rubric"]'); await fp.waitForTimeout(300);
+  ok(/used this month.s free Rubric Check/.test(await fp.textContent('#dlg[open] .sb-locked[data-locked="rubric"] .pro-peek-cta')) && await fp.locator('#dlg[open] .sb-locked[data-locked="rubric"] .pro-peek-in[inert] .rbx-lk li').count() >= 1 && fctx.bodies.filter(x => /review a student's draft/.test(x)).length === sentBefore, "a second check that month shows the locked look and sends nothing");
   await fp.keyboard.press("Escape"); await fp.waitForTimeout(200);
   await act(fp, "ws-open", "t2"); await fp.waitForSelector("#askDlg[open]");
   ok(/one paper a term/.test(await fp.textContent("#askDlg")), "Writing Studio offers its one free paper a term");

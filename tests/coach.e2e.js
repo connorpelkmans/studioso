@@ -92,7 +92,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await page.keyboard.press("Escape"); await page.waitForTimeout(200);
       await act(page, "plan-open"); await page.waitForTimeout(400);
       const sheet = await txt(page, ".plan-sheet");
-      ok(/Coach/.test(sheet) && !/\bInsights\b/.test(sheet) && /Focus History and Site Blocking/.test(sheet), "the Pro list says Coach and Focus History and Site Blocking");
+      // (E1: the Pro sheet has one grouped list, the four products, in place of the long feature list; Coach is under Autopilot)
+      ok(/Coach/.test(sheet) && !/\bInsights\b/.test(sheet), "the Pro sheet names Coach, not Insights");
       await page.keyboard.press("Escape"); await page.waitForTimeout(200);
 
       // Grades: the same finding in Your Patterns, with the same button and Fix This Grade when under goal

@@ -255,7 +255,8 @@ const PLANNER = () => ({v: 2, updated: 1, settings: {capacity: 15, dailyHours: 3
       ok(/Create a Free Account to Get Two Weeks of Pro/.test(body) && await page.locator('.plan-gift [data-act="plan-signup"]').count() === 1, "it leads with the free week that comes with an account");
       ok(!/Your Storage/.test(body), "no storage meter without an account");
       const y = s => page.evaluate(q => document.querySelector(q).getBoundingClientRect().top, s);
-      ok(await y(".plan-gift") < await y(".plan-prices") && await y(".plan-prices") < await y(".plan-compare"), "the plan choice comes before the long comparison");
+      // (E1: the price and the buy button come first, on a phone's first screen; then the free account; then Pro's four products)
+      ok(await y(".plan-prices") < await y(".plan-gift") && await y(".plan-gift") < await y(".pro-products"), "the plan choice comes first, then the free account, then what Pro adds");
       await ctx.close();
     }
     ok(!errs.length, "no page errors: " + errs.join(" | "));
