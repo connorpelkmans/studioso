@@ -773,3 +773,13 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .pr-srcb:has(select:disabled){background:var(--bg-soft, transparent);border-style:dashed;cursor:default}
 .pr-srcb:has(select:disabled) :is(b,svg){opacity:.5}
 .pr-srcb:has(select:disabled):hover{border-color:var(--line)}
+/* Group tabs on phones: the row scrolls sideways, and opening a later tab left a cut-off tab at the edge ("ssions").
+   The open tab now comes to the middle, and each edge fades while there is more of the row past it */
+@property --gt-a{syntax:"<length>";inherits:false;initial-value:0px}
+@property --gt-b{syntax:"<length>";inherits:false;initial-value:24px}
+@keyframes gt-a{to{--gt-a:24px}}
+@keyframes gt-b{to{--gt-b:0px}}
+@media (max-width:639px){
+  .g2-head .grp-tabs{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent)}
+  @supports (animation-timeline:scroll()){.g2-head .grp-tabs{animation:gt-a linear both,gt-b linear both;animation-timeline:scroll(self inline),scroll(self inline);animation-range:0 32px,calc(100% - 32px) 100%}}
+}

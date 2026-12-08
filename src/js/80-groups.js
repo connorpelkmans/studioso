@@ -1305,7 +1305,7 @@
     if (!(window.matchMedia && matchMedia("(max-width:639px)").matches)) { h.style.removeProperty("--grp-stick"); return; }
     const top = $("header.top"), cs = top && getComputedStyle(top), bar = top && /fixed|sticky/.test(cs.position) ? top.getBoundingClientRect().height : 0;
     const v = Math.round(bar - t.offsetTop) + "px"; if (h.style.getPropertyValue("--grp-stick") !== v) h.style.setProperty("--grp-stick", v);
-    const on = $(".on", t); if (on && !t._seen) { t._seen = 1; on.scrollIntoView({block: "nearest", inline: "nearest"}); }
+    const on = $(".on", t); if (on && !t._seen) { t._seen = 1; const tr = t.getBoundingClientRect(), r = on.getBoundingClientRect(); t.scrollLeft += r.left - tr.left - (tr.width - r.width) / 2; } // a tab further along is brought to the middle, not to the edge where the one before it shows cut in half
   }
   // A part as drawn, less the numbered ids each companion face's SVG gets (98-companion uniqIds), which differ every draw
   const drawKey = html => html.replace(/-u[0-9a-z]+(?=["')])/g, "");
