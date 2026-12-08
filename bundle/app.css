@@ -10900,6 +10900,13 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   #dlg .cls-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   #dlg .cls-acts > .btn{justify-content:center;min-width:0;white-space:nowrap;margin:0}
 }
+/* Companion chat, before the first question: Mochi's hello reads as its first message, at the bottom by the box you type in,
+   with the suggestions under it, instead of centred text floating in an empty panel */
+#view .cpt-log:has(> .cpt-empty){display:flex!important;flex-direction:column}
+#view .cpt-log > .cpt-empty{margin-top:auto;display:flex!important;flex-direction:column;align-items:flex-start;text-align:start;gap:10px!important;padding:8px 4px!important}
+#view .cpt-log > .cpt-empty > p{margin:0!important;max-width:88%;padding:10px 14px;border-radius:4px 16px 16px 16px;background:var(--soft);color:var(--ink);font-size:.92rem;line-height:1.45;text-align:start}
+#view .cpt-log > .cpt-empty .cpt-chips{display:flex!important;flex-direction:column;align-items:flex-start;gap:6px!important;margin:0;justify-content:flex-start}
+#view .cpt-log > .cpt-empty .cpt-chips .chip{text-align:start}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
