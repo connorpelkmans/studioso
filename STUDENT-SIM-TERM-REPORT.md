@@ -129,3 +129,25 @@ This is my estimate, not a measurement. It weighs need shown in the run, wall ti
 - **Move the conversion moment.** The free weeks end in week 3, before the first exam. Consider starting them at the first exam, or offering an exam-week trial.
 - **Give phone users some AI.** A phone student on the free plan has no AI, so every AI free use is unusable. Either a small free Studyboard AI allowance for free uses, or stop showing Stuck? and Mock Exam moments when they can't run.
 - **Steer the free paper.** Ask "Save your free paper for X (25%)?" when the paper opened isn't the biggest one.
+
+## 4. After the fixes (commit 47a669f5)
+
+The four students worst hit by the Exam Prep crowding were re-run with the same random draws (`SIM_TRIAL=14`). All 105 days ran, with 0 page errors and 0 failed actions.
+
+| Student | Graded items on time: before → after (no app) | Late / partial / missed: before → after | Mean grade: before → after (no app) |
+|---|---|---|---|
+| Maya | 67.0% → **90.4%** (93.6%) | 19/12/9 → 0/9/0 | 81.9 → **88.0** (88.1) |
+| Zoe | 80.6% → **95.5%** (92.5%) | 13/0/0 → 1/2/0 | 75.4 → **81.5** (73.9) |
+| Omar | 77.8% → **92.1%** (93.7%) | 11/3/0 → 2/3/0 | 76.8 → **78.0** (77.4) |
+| Aiden | 77.9% → **90.4%** (94.2%) | 18/5/1 → 2/8/0 | 81.7 → **84.4** (83.3) |
+
+What changed:
+
+1. **Exam Prep crowding** (`src/js/01-board.js`). A prep session whose day has passed is no longer treated as late graded work: no due-now tier, no late stake, not counted as overdue, and not capped as "work before study". It keeps a free claim on time until its exam. Homework due tonight now gets the day's time first.
+2. **Flattering grades** (`src/js/90-grades.js`). If unmarked graded work is missed or more than 3 days overdue, the current grade adds a red line: "Counting N missed or overdue items (X% of the course) as 0: Y%". It appears only when that is at least 1 point lower.
+3. **Repeated Stuck? walls** (`src/js/01-ai.js` `aiFreeWay()`, `src/js/99-pro-moments.js`, `src/js/99-offers.js`). On the free plan, Stuck? and the Quick Check offer are only shown when AI can run here or there is a free way to turn it on. Mock Exam keeps its once-a-term PRO teaser, as the existing tests require.
+4. **Free paper spent on a small assignment** (`src/js/99-writing-studio.js`). When the free Writing Studio paper is offered on a paper and a much bigger one is due later this term, the prompt names it ("Research Paper (25% of your grade, due Mar 26) is worth more and still to come") and offers Save It.
+
+Regression test: `tests/sim-fixes.e2e.js` (13 checks).
+
+Not changed, because these are business decisions: when the free weeks end (week 3, before exams), and whether phone users on the free plan get any AI allowance.
