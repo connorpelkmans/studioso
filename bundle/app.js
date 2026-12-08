@@ -137650,7 +137650,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   const canClaimAny = p => gated() && !!p && freeSlot() && !allClaims().some(c => c.presentationId === p.id && !(c.local && !held(c)));
   const canClaim = p => canClaimAny(p) && !!dueFor(p);
   // every Rehearse tool on this talk: Pro, the free weeks, the free talk, or a talk the free one can still go to
-  const pOpen = p => !gated() || isFree(p) || canClaim(p);
+  // (a talk with no due date still looks open: its due date is asked for when its first counted run claims it)
+  const pOpen = p => !gated() || isFree(p) || canClaimAny(p);
   // the whole stage locked: a non-free talk when the owner turns the free basics off
   // (a talk set up before this term's free talk was claimed keeps working: only talks set up after it are locked)
   const firstClaimAt = () => Math.min(Infinity, ...claims().map(c => Number(c.claimedAt) || 0).filter(Boolean));
