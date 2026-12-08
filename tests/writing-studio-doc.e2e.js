@@ -174,7 +174,8 @@ const cap = s => String(s || "").replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\
   const cmRect = await page.evaluate(() => { const r = document.querySelector("#dlg[open]").getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; });
   await page.keyboard.press("Escape"); await page.waitForTimeout(300);
   await openWS();
-  ok((await page.$$eval("#dlg[open] .ws-tab", x => x.map(e => e.textContent.replace(/\s*\d+$/, "").trim()))).slice(0, 2).join() === "My Doc,Check" && await page.getAttribute('#dlg[open] [data-ws-tab="doc"]', "aria-selected") === "true", "My Doc is the first tab (and opens first), Check the second");
+  ok((await page.$$eval("#dlg[open] .ws-tab", x => x.map(e => e.textContent.replace(/\s*\d+$/, "").trim()))).slice(0, 2).join() === "My Doc,Citations", "My Doc is the first tab, Citations (the citation check) the second");
+  await page.click('#dlg[open] [data-ws-tab="doc"]'); await page.waitForSelector("#dlg[open] .ws-ldrow");
   ok(await page.locator("#dlg[open] .ws-ldrow [data-ws-ldg]").count() === 1 && await page.locator('#dlg[open] .ws-ldrow [data-ws-ldcon]:has-text("Word From OneDrive")').count() === 1 && await page.locator("#dlg[open] [data-ws-dfile]").count() === 1, "Check My Doc: paste, upload, or link a Google Doc (Drive connected) or a Word file in OneDrive (connect it first)");
   // the same window as Concept Maps (min(1180px, 100% - 24px) wide, min(92vh, 1000px) tall, centred), whatever the tab
   const rect = () => page.evaluate(() => { const r = document.querySelector("#dlg[open]").getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; });
