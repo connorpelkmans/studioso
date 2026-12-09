@@ -11148,6 +11148,14 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   #pomoDlg .pr-chips.segb > .rt-chip span{font-weight:500;color:var(--muted)}
   #pomoDlg .pr-chips.segb > .rt-chip.on span{color:inherit;opacity:.85}
 }
+/* Focus timer on phones: Focus / Short Break / Long Break matches the routine picker and the computer: a rounded, bordered
+   track, the chosen mode on a soft pill in the timer's colour, the others in ink */
+@media (max-width:639px){
+  #pomoDlg .pomo-modes.segb{background:var(--soft)!important;border:1px solid var(--line)!important;border-radius:999px!important;padding:3px!important;gap:2px!important}
+  #pomoDlg .pomo-modes.segb > button{border-radius:999px!important;min-height:40px;color:var(--ink)!important;font-weight:500!important}
+  #pomoDlg .pomo-modes.segb > button::before{display:none!important}
+  #pomoDlg .pomo-modes.segb > button[aria-pressed="true"]{font-weight:600!important;background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
