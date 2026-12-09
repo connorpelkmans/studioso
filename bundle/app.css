@@ -13218,6 +13218,10 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 @media (min-width:640px){.sbh-stkpeek{left:auto;width:380px}}
 /* Build Your Look, See All: the whole list shows in place, no inner scroll box */
 .sbh-opts.all{max-height:none;overflow:visible}
+
+/* Build Your Look: a theme's recorded animation over its still (99-shop-home.js loopFor), faded in once it's playing */
+.sbh-stage .sp-art video.sc-loop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s ease;pointer-events:none}
+.sbh-stage .sp-art video.sc-loop.on{opacity:1}
 /* ===== module: 99-settings.css ===== */
 /* Settings, rebuilt: each category is one page of headed groups (no tabs to hunt behind), each group one rounded card
    of rows split by hairlines, a compact page title instead of the banner, and a colour per category */

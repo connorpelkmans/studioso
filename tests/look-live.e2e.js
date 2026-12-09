@@ -68,6 +68,27 @@ const server = http.createServer((req, res) => {
     const pa = await pp.evaluate(() => document.querySelector(".sbh-stage .sc-live canvas").toDataURL().length); await pp.waitForTimeout(700);
     ok(pa !== await pp.evaluate(() => document.querySelector(".sbh-stage .sc-live canvas").toDataURL().length), "phone: the preview's scene moves under the Shop's sheet");
     await ph.close();
+    // a theme this account can't have: its recorded loop plays over the still (stills/loop/, scripts/theme-loops.js)
+    const nc = await browser.newContext({viewport: {width: 1280, height: 800}, serviceWorkers: "block"});
+    await PS.route(nc, () => ({status: 403, why: "pro"}));
+    await nc.addInitScript(() => { window.__SB_TEST = true; try { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); } catch (e) {} });
+    const np = await nc.newPage(); np.on("pageerror", e => errors.push(String(e && e.message || e)));
+    await np.goto(base); await np.waitForTimeout(2500);
+    const open = id => np.evaluate(id => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const s = document.createElement("button"); s.dataset.act = "shop"; document.body.appendChild(s); s.click(); s.remove(); const b = document.createElement("button"); b.dataset.act = "sbh-try"; b.dataset.kind = "skin"; b.dataset.id = id; document.body.appendChild(b); b.click(); b.remove(); }, id);
+    await open("ocean");
+    await np.waitForSelector(".sbh-stage video.sc-loop.on", {timeout: 15000});
+    const v1 = await np.evaluate(() => { const v = document.querySelector(".sbh-stage video.sc-loop"); return {src: v.getAttribute("src"), t: v.currentTime, muted: v.muted, loop: v.loop, live: !!document.querySelector(".sbh-stage .sc-live")}; });
+    await np.waitForTimeout(800);
+    const t2 = await np.evaluate(() => document.querySelector(".sbh-stage video.sc-loop").currentTime);
+    ok(/^stills\/loop\/ocean-[ld]\.mp4$/.test(v1.src) && v1.muted && v1.loop && !v1.live && t2 > v1.t, "without the theme's pack, its recorded loop plays (muted, looping): " + JSON.stringify(v1));
+    await np.evaluate(() => { window.__v = document.querySelector(".sbh-stage video.sc-loop"); const b = document.createElement("button"); b.dataset.act = "sbh-slot"; b.dataset.id = "card"; document.body.appendChild(b); b.click(); b.remove(); }); await np.waitForTimeout(400);
+    ok(await np.evaluate(() => document.querySelector(".sbh-stage video.sc-loop") === window.__v && !window.__v.paused), "a pick redrawing the preview keeps the same video playing");
+    // with animations off, the still alone
+    await np.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "sbh-go"; b.dataset.id = "home"; document.body.appendChild(b); b.click(); b.remove(); });
+    await np.evaluate(() => { window.__sbSync.state.settings.style = Object.assign({}, window.__sbSync.state.settings.style, {motion: false}); });
+    await open("ocean"); await np.waitForTimeout(1200);
+    ok(await np.evaluate(() => !document.querySelector(".sbh-stage video.sc-loop") && !!document.querySelector(".sbh-stage .sp-art img")), "with Background Animations off it's the still");
+    await nc.close();
     ok(!errors.length, "no page errors " + errors.join(" | "));
   } finally { await browser.close(); server.close(); }
   console.log(`look-live.e2e.js: ${n} checks passed`);

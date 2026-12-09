@@ -33491,11 +33491,13 @@ const SCN20 = (() => {
   const lvOK = () => styleCfg().motion !== false && (!MO() || MO().level() !== "static") && !document.hidden;
   let lv = null;
   function liveStop(){ setPvHold(false); if (!lv) return; cancelAnimationFrame(lv.raf); clearTimeout(lv.to); if (lv.io) lv.io.disconnect(); if (lv.el && lv.el.isConnected) lv.el.remove(); lv = null; }
-  function live(box, id, dark){
+  // (opts.manual: no loop of its own, stepped by SBSCENE.liveStep: scripts/theme-loops.js records the preview videos with it)
+  function live(box, id, dark, opts){
+    opts = opts || {};
     if (!box || !isScene(id)) { liveStop(); return false; }
     const sc = sceneOf(id), sig = id + "|" + (dark ? 1 : 0);
     // the preview redrawn (a pick, a slot opened) gives it a new box: the scene that's running moves into it
-    if (lv && lv.sig === sig && lv.el) {
+    if (lv && lv.sig === sig && lv.el && !opts.manual) {
       if (lv.box !== box) { box.appendChild(lv.el); box.classList.add("sc-lv-on"); lv.box = box; if (lv.io) { lv.io.disconnect(); lv.io.observe(box); } }
       lv.fit(); return true;
     }
@@ -33507,7 +33509,7 @@ const SCN20 = (() => {
       return false;
     }
     let A = null, v = null, eng = null;
-    const wantEng = !!L.ENGINES[sc] && !broken.has(sc) && lvOK();
+    const wantEng = !!L.ENGINES[sc] && !broken.has(sc) && (opts.manual || lvOK());
     try { if (wantEng) { A = {}; L.setAnim(A); } v = L.buildSceneAt(sc, !!dark, LV_W, LV_H, true); L.setAnim(null); if (wantEng) eng = L.ENGINES[sc](A, v, !!dark); }
     catch (e) { L.setAnim(null); eng = null; if (!v) return false; }
     const el = document.createElement("span"); el.className = "sc-live"; el.setAttribute("aria-hidden", "true");
@@ -33518,14 +33520,16 @@ const SCN20 = (() => {
     el.querySelectorAll(".sc-l, .sc-cv").forEach(x => { x.style.position = "absolute"; });
     el.querySelectorAll(".sc-cv").forEach(x => { x.style.cssText += `;left:0;top:0;width:${LV_W}px;height:${LV_H}px`; });
     box.appendChild(el); box.classList.add("sc-lv-on");
-    const me = lv = {sig, box, el, eng, T: 0, last: 0, raf: 0, to: 0, s: 1, ctx: [], on: true};
+    // the recorded loop (shown while this couldn't be drawn) gives way to the real thing
+    box.querySelectorAll("video.sc-loop").forEach(v => v.remove());
+    const me = lv = {sig, box, el, eng, T: 0, last: 0, raf: 0, to: 0, s: 1, ctx: [], on: true, manual: !!opts.manual};
     // covered like the still (its middle kept), at the box's size on screen: the canvases are made for that many pixels
     me.fit = () => {
       const r = box.getBoundingClientRect(), w = box.offsetWidth || r.width, h = box.offsetHeight || r.height; if (!w || !h) return;
       const k = Math.max(w / LV_W, h / LV_H), shown = r.width / w || 1;
       el.style.transform = `translate(${-LV_W * k / 2}px,${-LV_H * k / 2}px) scale(${k})`;
       if (!eng) return;
-      const s = Math.min(3, k * shown * Math.min(eng.maxDpr || 9, window.devicePixelRatio || 1));
+      const s = opts.manual ? k * (window.devicePixelRatio || 1) : Math.min(3, k * shown * Math.min(eng.maxDpr || 9, window.devicePixelRatio || 1));
       if (Math.abs(s - me.s) < 0.01 && me.ctx.length) return;
       me.s = s;
       const cvs = [el.querySelector(".sc-a"), el.querySelector(".sc-b")];
@@ -33554,13 +33558,14 @@ const SCN20 = (() => {
     me.fit();
     if (eng) {
       try { eng.step(1 / 30, 0, F_BAL); me.T = 1 / 30; draw1(); } catch (e) { broken.add(sc); }
+      if (opts.manual) { me.step = dt => { me.T += dt; eng.step(dt, me.T, F_BAL); draw1(); }; return true; }
       // scrolled out of view: it rests
       if (window.IntersectionObserver) { me.io = new IntersectionObserver(es => { me.on = es.some(x => x.isIntersecting); }); me.io.observe(box); }
       me.raf = requestAnimationFrame(step);
     }
     return true;
   }
-  window.SBSCENE = {live, liveStop, previewing: () => pvHold, has: isScene, load: id => L.load(sceneOf(id || document.documentElement.dataset.skin || "")), svg: (id, dark, w, h) => isScene(id) && L.ready(sceneOf(id)) ? thumbSvg(id, !!dark, w, h) : null};
+  window.SBSCENE = {live, liveStop, motionOK: lvOK, previewing: () => pvHold, liveStep: dt => { if (lv && lv.step) lv.step(dt); return !!(lv && lv.step); }, animated: id => isScene(id) && !!L.ENGINES[sceneOf(id)], has: isScene, load: id => L.load(sceneOf(id || document.documentElement.dataset.skin || "")), svg: (id, dark, w, h) => isScene(id) && L.ready(sceneOf(id)) ? thumbSvg(id, !!dark, w, h) : null};
   // a preview's picture that has loaded is marked, so the preview drops its own background under it (00-base.css)
   document.addEventListener("load", e => { const im = e.target; if (im && im.tagName === "IMG" && im.parentNode && im.parentNode.classList && im.parentNode.classList.contains("sc-thumb")) im.parentNode.classList.add("sp-in"); }, true);
   // a preview picture that doesn't load is taken away, so the theme's own colours show rather than a broken image (a large one
@@ -80820,8 +80825,31 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const st = dlg.querySelector(".sbh-stage"); if (!st) return;
     const w = st.clientWidth; if (w) st.style.setProperty("--k", (w / 320).toFixed(3));
     // a scene theme's own animation, as it runs on the board (20-scenes.js), when its pack is here
-    try { if (window.SBSCENE && SBSCENE.live && LOOK) SBSCENE.live(st.querySelector(".sp-art"), LOOK.skin, LDARK == null ? dark() : LDARK); } catch (e) {}
+    try { if (window.SBSCENE && SBSCENE.live && LOOK) { const box = st.querySelector(".sp-art"), dk = LDARK == null ? dark() : LDARK; if (!SBSCENE.live(box, LOOK.skin, dk)) loopFor(box, LOOK.skin, dk); } } catch (e) {}
   }
+  // A theme whose pack this account can't have yet: a short recording of its animation (stills/loop/, scripts/theme-loops.js),
+  // played over the still, so it's seen moving before it's bought. Muted, looped, and only while Build Your Look shows it; a theme
+  // that doesn't move has none (its still stays), and with animations off it isn't played.
+  let LOOP_EL = null;
+  const NO_LOOP = new Set();
+  function loopFor(box, id, dk){
+    const drop = () => { if (LOOP_EL) { try { LOOP_EL.pause(); LOOP_EL.removeAttribute("src"); LOOP_EL.load(); } catch (e) {} LOOP_EL.remove(); LOOP_EL = null; } };
+    const src = `stills/loop/${id}-${dk ? "d" : "l"}.mp4`;
+    if (!box || !SBSCENE.has(id) || box.querySelector(".sc-live") || !SBSCENE.motionOK() || NO_LOOP.has(src)) { drop(); return; }
+    // the preview redrawn (a pick) gives it a new box: the same video moves into it and goes on from where it was
+    if (LOOP_EL && LOOP_EL.dataset.src === src) { if (LOOP_EL.parentNode !== box) box.appendChild(LOOP_EL); if (LOOP_EL.paused) LOOP_EL.play().catch(() => {}); return; }
+    drop();
+    const v = document.createElement("video");
+    v.className = "sc-loop"; v.dataset.src = src; v.setAttribute("aria-hidden", "true");
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.disablePictureInPicture = true; v.preload = "auto";
+    v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+    v.addEventListener("playing", () => v.classList.add("on"));
+    v.addEventListener("error", () => { NO_LOOP.add(src); if (LOOP_EL === v) LOOP_EL = null; v.remove(); });
+    v.src = src; box.appendChild(v); LOOP_EL = v;
+    v.play().catch(() => {});
+  }
+  // gone with Build Your Look (or the Shop): it stops loading and playing
+  setInterval(() => { if (LOOP_EL && !LOOP_EL.isConnected) { try { LOOP_EL.pause(); LOOP_EL.removeAttribute("src"); LOOP_EL.load(); } catch (e) {} LOOP_EL = null; } }, 1500);
   addEventListener("resize", () => { if (VIEW === "look") fit(); });
   // A category page (See All): a way back to the Shop, with the page's name
   function dress(tab){
