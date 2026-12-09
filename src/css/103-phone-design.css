@@ -899,3 +899,5 @@ body:has(#view .sess-head) .mo-hold[aria-pressed="true"]{color:var(--accent)}
 .mo-hold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 body:has(#dlg[open]) .mo-hold{display:none!important}
 html.sb-held :is(#sceneArt,#compLayer,#compFront),html.sb-held :is(#sceneArt,#compLayer,#compFront) *{animation-play-state:paused!important}
+/* All Files: no count line above the list any more, so the first file lines up with the course list beside it */
+.fpane > .flist:first-child{margin-top:0}

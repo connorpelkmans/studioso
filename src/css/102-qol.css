@@ -244,7 +244,6 @@ dialog > .sheet:has(> :is(.occv-band,.g2-sheet-head):first-child){border-radius:
 }
 
 /* Files: a slim count line in place of the All Files banner, and a quiet glyph for web links */
-.fhead-all{margin:2px 4px 10px;font-weight:600}
 .ficon.k-link{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent)}
 .tf-files .ficon.k-link svg{width:15px;height:15px}
 @media (forced-colors:active){.ficon.k-link{border:1px solid CanvasText}}

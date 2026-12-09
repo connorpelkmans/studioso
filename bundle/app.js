@@ -23019,7 +23019,8 @@ function viewFiles(){
   const hcol = c ? c.color : ui.fCourse === "all" ? "var(--accent-band,var(--accent))" : "#8A94A6";
   const nHere = lec ? lec.n : fs.length, inCls = !!(lec && lec.crumb), bandActs = [ui.fCourse !== "all" && !inCls ? `<button class="btn small" data-act="f-newfolder">New Folder</button>` : "", folder && !inCls ? `<button class="btn small" data-act="f-folder-edit">Edit Folder</button>` : "", ui.fCourse !== "all" && !inPreview() ? `<button class="btn small ai-btn" data-act="ask-course" data-id="${esc(ui.fCourse)}">${AI_ICON} Ask ${aiWho() ? esc(aiWho()) + " " : ""}About These Files</button>` : ""].filter(Boolean).join("");
   /* Every file, no folder picked: the filter and the tab already say "All Files", so a big banner would only repeat it. A slim count line does the job. */
-  const fhead = ui.fCourse === "all" && !lec ? `<p class="fhead-all mini" role="status">${nHere} ${nHere === 1 ? "item" : "items"}${ui.q.trim() ? " matching your search" : ""} · ${ui.fSort === "name" ? "by name" : "newest first"}</p>` : `<div class="fhead g2-head" style="--c:${esc(hcol)}">
+  // (All Files: no count line above the list, so the first file lines up with the course list beside it; a search says its own count)
+  const fhead = ui.fCourse === "all" && !lec ? "" : `<div class="fhead g2-head" style="--c:${esc(hcol)}">
       <div class="g2-band" aria-hidden="true"></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : ui.fCourse === "all" ? FOLDER : GENERAL_ICON}</span>
         <div class="g2-txt"><h2 class="fcrumb">${crumbs}</h2><div class="g2-meta"><span>${nHere} ${nHere === 1 ? "item" : "items"}${ui.q.trim() ? " matching your search" : ""}</span></div></div>${bandActs ? `<div class="row-actions fh-acts">${bandActs}</div>` : ""}</div>
