@@ -442,7 +442,7 @@
 
   /* Conditions */
   const mq = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
-  const still = () => (styleCfg() || {}).motion === false || !!(window.SBMotion && SBMotion.level() !== "full");
+  const still = () => (styleCfg() || {}).motion === false || !!(window.SBMotion && (SBMotion.level() !== "full" || (SBMotion.held && SBMotion.held())));
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
@@ -1839,6 +1839,8 @@
     startTick();
     if (first) { setTimeout(greet, 1500); setTimeout(dailyHello, 2600); }
   }
+  // paused from the study session (or the Animations setting changed): the still look follows at once
+  window.addEventListener("sb-motion", () => { try { applyVars(); } catch (e) {} });
   function applyVars(){
     if (!layer || !cur) return;
     [layer, front].forEach(el => { if (!el) return; el.classList.toggle("cp-still", still()); el.classList.toggle("cp-dark", isDarkNow()); el.style.setProperty("--cp-wear", wearColor(cur)); });

@@ -4925,7 +4925,23 @@ function aiParseJson(text){
   try { return JSON.parse(t); } catch(e) {}
   const a = t.indexOf("{"), b = t.lastIndexOf("}");
   if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch(e) {} }
+  // a small on-device model can write a few words, a note or the schema again around its answer: each whole {...} in the
+  // reply is tried, the last one first (the answer comes after any thinking)
+  const objs = aiJsonObjects(t);
+  for (let k = objs.length - 1; k >= 0; k--) { try { const o = JSON.parse(objs[k]); if (o && typeof o === "object" && !Array.isArray(o) && !(o.type && o.properties)) return o; } catch(e) {} }
   return aiRepairJson(t) || aiCutAnswer(t);
+}
+// every balanced top-level {...} in a piece of text, strings respected
+function aiJsonObjects(t){
+  const out = []; let depth = 0, start = -1, inStr = false, esc = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"' && depth > 0) inStr = true;
+    else if (ch === "{") { if (!depth) start = i; depth++; }
+    else if (ch === "}" && depth > 0) { depth--; if (!depth && start >= 0) { out.push(t.slice(start, i + 1)); start = -1; } }
+  }
+  return out;
 }
 // A written answer the AI ran out of room in the middle of ({"answer": "…cut off): what it wrote, up to its last full sentence
 function aiCutAnswer(t){
@@ -5486,7 +5502,7 @@ function trialOutPop(why){
   qodPop(`<div class="qod-eyebrow">Studyboard AI Pro</div><h2 id="qodT">${today ? "That's Today's Free AI" : "You've Used Your Free Weeks' AI"}</h2>
     <p class="te-lead">${today ? "You've used today's share of Studyboard AI Pro. More comes tomorrow." : "You've used all the Studyboard AI Pro your free weeks include."} If you'd like to keep going${today ? " today" : ""}:</p>
     <div class="to-opts">
-      <button type="button" class="to-opt pro" data-qod-close data-to="pro"><span class="to-ic">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'}</span><span class="to-t"><b>Get Pro</b><span>About ${x}× as much Studyboard AI Pro every week, on any device, starting right away.</span></span></button>
+      <button type="button" class="to-opt pro" data-qod-close data-to="pro"><span class="to-ic">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'}</span><span class="to-t"><b>Get Pro</b><span>About <b>${x}x</b> as much Studyboard AI Pro every week, on any device, starting right away.</span></span></button>
       ${w ? `<button type="button" class="to-opt" data-qod-close data-to="dev"><span class="to-ic dev">${'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'}</span><span class="to-t"><b>Studyboard AI Free ${esc(gb)}</b><span>Download it to run on this computer, free and private. ${w.gb ? `About ${esc(w.gb)} GB, ready in a few minutes on Wi-Fi.` : "Ready in a few minutes."}</span></span></button>` : ""}
     </div>
     <div class="qod-foot"><button type="button" class="btn" data-qod-close data-to="no">${today ? "Wait for Tomorrow" : "Not Now"}</button></div>`, "reward te-pop to-pop qod-plain");
@@ -5495,14 +5511,14 @@ function trialOutPop(why){
   pop.addEventListener("click", ev => {
     const b = ev.target.closest && ev.target.closest("[data-to]"); if (!b) return;
     const t = b.dataset.to;
-    if (t === "pro") setTimeout(() => { try { PLAN.openSheetPick("Pro gives you about " + x + " times as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }, 280);
+    if (t === "pro") setTimeout(() => { try { PLAN.openSheetPick("Pro gives you about " + x + "x as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }, 280);
     if (t === "dev" && w) { try { devLs.set(AI_READY_ASKED, "1"); aiReadyStart(w); toast(`Studyboard AI Free ${gb} is downloading in the background. Once it's ready, it takes over when your free Studyboard AI Pro runs out.`); } catch (e) {} }
   });
   return true;
 }
 function trialOutNote(why){
   const W = AI_TRIAL_WORDS[why] || AI_TRIAL_WORDS.today;
-  try { toast(W.err, null, {label: "See Pro", fn: () => { try { PLAN.openSheetPick("Pro gives you about " + (AI_PRO_X) + " times as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }}); } catch (e) {}
+  try { toast(W.err, null, {label: "See Pro", fn: () => { try { PLAN.openSheetPick("Pro gives you about " + (AI_PRO_X) + "x as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }}); } catch (e) {}
 }
 if (window.__SB_TEST) window.__SB_TRIALNOTE = why => { trialOutNote(why); };
 function aiProPrompt(why, own){
@@ -7818,7 +7834,8 @@ window.SBATTEST = (() => {
    Students see percentages and words, never cents. Everything they made with it stays theirs when it ends. */
 // The owner's decisions (the AI server holds the real amounts): 2 months; a share is "low" at 25% left
 const STARTER_MONTHS = 2, STARTER_LOW_PCT = 25;
-const AI_PRO_X_LINE = "about " + AI_PRO_X + " times as much AI";
+const AI_PRO_X_LINE = "about " + AI_PRO_X + "x as much AI";
+const AI_PRO_X_HTML = "about <b>" + AI_PRO_X + "x</b> as much AI";
 // Offers pace themselves: no offer popup within a day of another one or of a Pro sheet (studyboard:proShownAt, as 99-offers.js), and
 // within the app's own pacing for suggestions it makes by itself (window.SBPACE, 99-pro-pace.js: at most 1 a day, 3 a week)
 const STPACE = {
@@ -7901,7 +7918,7 @@ function aiStarterCard(){
     <div class="st-rows">${row("st-shared", `Shared: ${p(s.sharedUsed)}% used${weekLine}`, p(s.sharedUsed))}${showExam ? row("st-exam", `Saved for your exam: ${p(s.examUsed)}% used`, p(s.examUsed)) : ""}${showPaper ? row("st-paper", `Saved for your paper: ${p(s.paperUsed)}% used`, p(s.paperUsed)) : ""}</div>
     ${s.bonus ? "" : `<p class="sbai-note st-bonus">Add your courses or sync your school to get more AI for your first ${STARTER_MONTHS} months.</p>`}
     ${s.ended ? `<p class="sbai-note st-end">Your first ${STARTER_MONTHS} months of AI for Pro tools have ended. Everything you made stays yours.</p>` : ""}
-    <p class="sbai-note st-pro">Pro gives you ${AI_PRO_X_LINE}, and no limits on Pro tools.</p>
+    <p class="sbai-note st-pro">Pro gives you ${AI_PRO_X_HTML}, and no limits on Pro tools.</p>
     <p class="sbai-note st-pro-btn"><button type="button" class="link-btn" data-st-pro>See Pro</button></p></div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-st-pro]"); if (b) { e.preventDefault(); aiStarterSeePro(); } });
@@ -7992,7 +8009,7 @@ function aiStarterPop(o){
     <p class="te-lead">${o.lead}</p>
     ${made ? `<p class="te-lead st-made">${esc(made)}</p>` : ""}
     ${ex && o.kind !== "week" ? `<p class="te-lead st-next">For ${esc(ex.title)} on ${esc(fmtDate(ex.due))}, Pro gives you a Mock Exam and a Prep Plan with no limits.</p>` : ""}
-    <p class="te-lead st-x">With Pro you get ${AI_PRO_X_LINE} every week, and no limits on Pro tools.</p>
+    <p class="te-lead st-x">With Pro you get ${AI_PRO_X_HTML} every week, and no limits on Pro tools.</p>
     ${pm && o.kind !== "week" ? `<p class="te-lead st-price">Pro Yearly works out to ${esc(pm)} a month.</p>` : ""}
     <p class="te-lead"><button type="button" class="link-btn" data-qod-close data-st="ai">See Your AI</button></p>
     <div class="qod-foot"><button type="button" class="btn" data-qod-close data-st="no">Not Now</button><button type="button" class="btn primary" data-qod-close data-st="pro">See Pro</button></div>`, "reward te-pop to-pop qod-plain st-pop st-" + o.kind);
@@ -9032,7 +9049,7 @@ async function devLite({sys, parts, json, out, temperature, signal, onStatus, on
   const text = parts.filter(p => p.text != null).map(p => p.text).join("\n\n"), id = ++e4bSeq, t0 = Date.now();
   let last = Date.now(), dog = null, any = false;
   try {
-    const raw = await new Promise((ok, no) => {
+    const askOnce = (id, tool) => new Promise((ok, no) => {
       e4bWait.set(id, {ok, no, part(n, txt){ last = Date.now(); any = true;
         // the answer as it's written: the "answer" field of the JSON so far, shown live
         const live = onPartial && txt ? devLiveAnswer(txt) : "";
@@ -9042,9 +9059,18 @@ async function devLite({sys, parts, json, out, temperature, signal, onStatus, on
       // nothing new for 30 seconds once it's writing (90 before the first words: a slower graphics chip reads a long request first),
       // or 4 minutes in all: stopped, not waited on forever
       dog = setInterval(() => { if (Date.now() - last > (any ? 30000 : 90000) || Date.now() - t0 > DEV_MAX_MS + 60000) { try { e4bW.postMessage({t: "cancel", id}); } catch (e) {} e4bWait.delete(id); no(Object.assign(aiErr("device-stall", `${L} stopped answering.`), {wrote: any})); } }, 1000);
-      e4bW.postMessage({t: "ask", id, system: sys, text, schema: json, maxTokens: o2, temperature, tool: devLs.get(E4B_TOOL) === "1"});
+      e4bW.postMessage({t: "ask", id, system: sys, text, schema: json, maxTokens: o2, temperature, tool});
     });
-    const data = aiParseJson(raw);
+    const toolFirst = devLs.get(E4B_TOOL) === "1";
+    const raw1 = await askOnce(id, toolFirst);
+    let data = aiParseJson(raw1);
+    if (data == null || typeof data !== "object") console.warn("on-device answer not JSON:", String(raw1 || "").slice(0, 400));
+    // an answer it couldn't read: asked once more with its output held to the JSON shape (slower to start, but always readable)
+    if ((data == null || typeof data !== "object") && !toolFirst && !(signal && signal.aborted)) {
+      clearInterval(dog); last = Date.now(); any = false;
+      if (onStatus) onStatus(`${L} is trying again…`);
+      try { data = aiParseJson(await askOnce(++e4bSeq, true)); } catch (e) { if (e && e.code === "aborted") throw e; data = null; }
+    }
     if (data == null || typeof data !== "object") throw aiErr("bad", `${L} sent back something Studyboard couldn't read. Try again.`);
     try { devLs.set(E4B_USED, String(Date.now())); } catch (x) {}
     return {data, model: "gemma-4-e4b", provider: "device", truncated};
@@ -17213,7 +17239,7 @@ function viewCourseDetail(c){
   const links = (c.links || []).filter(l => !isLms(l)).map(l => { const u = safeUrl(l.url); return u ? `<dt>${esc(l.label || "Link")}</dt><dd><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a></dd>` : ""; }).join("");
   return `<button class="back" data-act="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>${ui.courseFrom === "grades" ? "Grades" : "All Courses"}</button>
     <div class="detail-head c2-head" style="--c:${esc(c.color)}">
-      <div class="g2-band"><span class="g2-kick">${esc(kick)}</span>
+      <div class="g2-band"><span class="g2-kick" title="${esc(kick)}">${esc(kick)}</span>
         <div class="row-actions">${(l => l ? `<button class="btn small" data-act="lms-go" data-url="${esc(l.url)}">Open in ${esc(l.name)}</button>` : "")(lmsCourseLink(c))}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="ask-course" data-sx-ask="1" data-id="${esc(c.id)}">${AI_ICON} Ask About This Course</button>`}${window.SBLEC ? SBLEC.btn(c) : ""}<button class="btn small" data-act="import-syllabus" data-course="${esc(c.id)}">Import Syllabus</button><button class="btn small" data-act="edit-course" data-id="${esc(c.id)}">Edit Course</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${courseRingHtml(c)}</span>
         <div class="g2-txt"><h2>${esc(c.name)}</h2><div class="g2-meta c2-meta">${courseMetaLine(c, true).map(x => `<span>${esc(x)}</span>`).join("")}</div></div></div>
@@ -25922,12 +25948,16 @@ async function aiHints(prompt, answer, ctx){
     const r = await aiCall({task: "hint", fast: true, maxTokens: 600, temperature: 0.5, schema: HINT_SCHEMA,
       parts: [{text: `${ctx ? ctx + "\n" : ""}Question or card front: ${prompt}\nThe answer (never say it, or any of its key words): ${answer}${extra || ""}`}],
       system: `You are ${buddyName()}, a friendly study companion. ${HINT_RULES}`});
-    return [r.data && r.data.hint, r.data && r.data.hint2].map(x => String(x || "").trim()).filter(x => x && !hintLeaks(x, answer) && !hintEchoes(x, prompt));
+    const all = [r.data && r.data.hint, r.data && r.data.hint2].map(x => String(x || "").trim()).filter(x => x && !hintLeaks(x, answer));
+    all.forEach(x => { if (!soft.includes(x)) soft.push(x); });
+    return all.filter(x => !hintEchoes(x, prompt));
   };
+  // a smaller on-device model often leans on the question's own words: keep those (never ones that say the answer) for when nothing better comes
+  const soft = [];
   let list = await ask();
   // both gave it away or only repeated the question: one more try, told what went wrong
   if (!list.length) list = await ask("\nYour last hints used words from the answer or just repeated the question. Give a concrete clue about the idea around the answer instead.");
-  return list.slice(0, 2);
+  return (list.length ? list : soft).slice(0, 2);
 }
 // What a deck is about, for the AI: the course, the deck and a few neighbouring cards (fronts only)
 function hintContext(d, c){
@@ -25974,7 +26004,8 @@ async function fcHint(){
   let list = [];
   try { list = await aiHints(c.front, c.back, hintContext(d, c)); } catch (e) { console.warn("hint", e); }
   list = local.concat(list.filter(x => !local.includes(x))).slice(0, 2);
-  if (!list.length) { const l = lettersHint(c.back); f.hints[c.id] = {list: [l || "Think about where this came up in your notes."], at: 0, plain: true}; render(); return; }
+  if (!list.length) list = cardHintsLocal(c, true);
+  if (!list.length) { const l = lettersHint(c.back); f.hints[c.id] = {list: withLetters([l || "Think about where this came up in your notes."], c.back), at: 0, retry: true}; render(); return; }
   list = withLetters(list, c.back);
   f.hints[c.id] = {list, at: 0};
   // kept on the card, so next time they're instant, free and work offline
@@ -25988,7 +26019,7 @@ function hintBubbleHtml(h, act){
   const name = buddyName();
   if (h.busy) return `<p class="fc-bubble${bubblePop(h)}" role="status"><span class="ai-spin" aria-hidden="true"></span> ${esc(name)} is thinking…</p>`;
   const more = h.at + 1 < h.list.length;
-  return `<div class="fc-bubble${bubblePop(h)}" role="status"><span class="fc-hint-step">${h.list.length > 1 ? `Hint ${h.at + 1} of ${h.list.length}` : "Hint"}</span><p>${esc(h.list[h.at])}</p>${more ? `<button type="button" class="link-btn fc-hint-more" data-act="${act}">Another Hint</button>` : ""}${h.plain ? `<button type="button" class="link-btn fc-hint-more" data-act="ai-setup">Turn on AI for hints about the idea</button>` : ""}</div>`;
+  return `<div class="fc-bubble${bubblePop(h)}" role="status"><span class="fc-hint-step">${h.list.length > 1 ? `Hint ${h.at + 1} of ${h.list.length}` : "Hint"}</span><p>${esc(h.list[h.at])}</p>${more ? `<button type="button" class="link-btn fc-hint-more" data-act="${act}">Another Hint</button>` : ""}${h.plain && !aiReady() ? `<button type="button" class="link-btn fc-hint-more" data-act="ai-setup">Turn on AI for hints about the idea</button>` : ""}${h.retry ? `<button type="button" class="link-btn fc-hint-more" data-act="${act}-again">Ask ${esc(name)} Again</button>` : ""}</div>`;
 }
 function fcBuddyHtml(d, c, f, key){
   const name = buddyName(), face = `<span class="fc-buddy-face" aria-hidden="true">${buddyFace()}</span>`;
@@ -26091,7 +26122,7 @@ async function aiQuizHint(){
   const d = state.decks[f.deckId], co = d && courseOf(d.courseId);
   try { list = await aiHints(q.stem, ans, [co ? `Course: ${co.name}` : "", q.topic ? `Topic: ${q.topic}` : "", q.options && q.options.length ? "Options shown to the student (don't rule any out): " + q.options.join(" | ") : ""].filter(Boolean).join("\n")); } catch (e) { console.warn("hint", e); }
   list = local.concat(list.filter(x => !local.includes(x))).slice(0, 2);
-  f.qhint[q.id] = list.length ? {list, at: 0} : {list: [q.topic ? `This one is about ${q.topic}.` : "Think about what the question is really asking."], at: 0, plain: true};
+  f.qhint[q.id] = list.length ? {list, at: 0} : {list: [q.topic ? `This one is about ${q.topic}.` : "Think about what the question is really asking."], at: 0, retry: true};
   // kept with the quiz, for the next attempt
   if (list.length && d) { const nd = clone(d), qz = (nd.aiQuizzes || []).find(x => x.id === f.quizId), o = qz && qz.questions.find(x => x.id === q.id); if (o) { o.hints = list; saveDeck(nd, null); return; } }
   render();
@@ -26157,6 +26188,9 @@ hook("act", act => {
   if (act === "goal-open") { dailyGoalSheet(); return true; }
   if (act === "fc-hint") { fcHint(); return true; }
   if (act === "qz-hint") { aiQuizHint(); return true; }
+  // a hint the AI couldn't write: drop it and ask once more
+  if (act === "fc-hint-again") { const f = ui.fc, it = f && f.q && f.q[f.i]; if (it && f.hints) delete f.hints[it.cardId]; fcHint(); return true; }
+  if (act === "qz-hint-again") { const f = ui.fc, q = f && f.qs && f.qs[f.i]; if (q && f.qhint) delete f.qhint[q.id]; aiQuizHint(); return true; }
   if (act === "qz-added-undo") { quizAddedUndo(); return true; }
   return false;
 });
@@ -31443,7 +31477,7 @@ window.__sbPlanObj = () => PLAN;
     let tried = []; try { tried = (window.SBGS && SBGS.tried ? SBGS.tried() : []).filter(x => !(tasted && x === "Studyboard AI Pro")); } catch (e) {}
     const triedLine = tried.length ? `<p class="te-tried">In your free weeks you used ${esc(tried.length > 1 ? tried.slice(0, -1).join(", ") + " and " + tried[tried.length - 1] : tried[0])}. ${tried.length > 1 ? "They're" : "It's"} part of Pro.</p>` : "";
     qodPop(`<div class="qod-eyebrow">Your Free Weeks</div><h2 id="qodT">Your Free Weeks of Pro Have Ended</h2>
-      <p class="te-lead">${tasted ? `You've been using <b>Studyboard AI Pro</b>. With Pro, you get <b class="te-x">about ${x}× as much</b> every week.` : `Pro includes <b class="te-x">Studyboard AI Pro</b>, AI on any device with nothing to set up.`}</p>
+      <p class="te-lead">${tasted ? `You've been using <b>Studyboard AI Pro</b>. With Pro, you get <b class="te-x">about ${x}x as much</b> every week.` : `Pro includes <b class="te-x">Studyboard AI Pro</b>, AI on any device with nothing to set up.`}</p>
       ${bars}
       <ul class="te-perks" aria-label="With Pro">${perks.map(([t, ic]) => `<li>${ic}<span>${esc(t)}</span></li>`).join("")}</ul>
       ${yi ? `<div class="te-deal"><span class="te-deal-tag">${introName(yi)}</span><span><s>${esc(yi.regular)}</s> <b>${esc(yi.price)}</b> your first year, until ${esc(yi.until)}</span></div>` : ""}
@@ -32212,7 +32246,7 @@ window.__sbPlanObj = () => PLAN;
         ${paywall() && pro && !aiIncluded() && !plusNow() && !aiPending() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">${esc(trialing(ent()) && (ent() || {}).source === "welcome" ? (typeof aiProTrial === "function" && aiProTrial() ? "Your free weeks include a little Studyboard AI Pro each day. Subscribe to Pro for much more, every day." : "Studyboard AI Pro isn't part of the free weeks. Subscribe to Pro to get it now.") : "Your Pro was granted, so it doesn't include Studyboard AI Pro. Subscribe to Pro to add it. You keep everything you have now.")}</p></div>${priceButtons()}${webAltHtml()}` : ""}
         ${pro || !paywall() ? "" : `<h3 class="fsec plan-prod-h">What Pro Adds</h3>${SP && SP.productsHtml ? SP.productsHtml() : ""}`}
         ${free ? taste : ""}
-        ${free && typeof aiProStarter === "function" && aiProStarter() ? `<p class="plan-taste plan-starter mini">${IC.spark}<span><b>Studyboard AI Pro:</b> About ${typeof AI_PRO_X === "number" ? AI_PRO_X : 40} times as much AI as your first 2 months, and no limits on Pro tools.</span></p>` : ""}
+        ${free && typeof aiProStarter === "function" && aiProStarter() ? `<p class="plan-taste plan-starter mini">${IC.spark}<span><b>Studyboard AI Pro:</b> About <b>${typeof AI_PRO_X === "number" ? AI_PRO_X : 40}x</b> as much AI as your first 2 months, and no limits on Pro tools.</span></p>` : ""}
         <p class="plan-free mini">${IC.check}<span>Always free: Board, Due Dates, Schedule, Focus, notes (with photos), flashcards, grades, reminders, PDF reading and highlights, Term Recap, Brightspace, Canvas and Blackboard sync, and AI with your own key.</span></p>
         ${paywall() ? `<p class="plan-state mini" role="status"><b>Plan:</b> ${esc(planLabel())}</p>` : ""}
         ${pro || !paywall() ? (SP && SP.extrasHtml ? SP.extrasHtml(true) : "") : ""}
@@ -67866,7 +67900,7 @@ var COMP_ACC_MORE = K => {
 
   /* Conditions */
   const mq = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
-  const still = () => (styleCfg() || {}).motion === false || !!(window.SBMotion && SBMotion.level() !== "full");
+  const still = () => (styleCfg() || {}).motion === false || !!(window.SBMotion && (SBMotion.level() !== "full" || (SBMotion.held && SBMotion.held())));
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
@@ -69263,6 +69297,8 @@ var COMP_ACC_MORE = K => {
     startTick();
     if (first) { setTimeout(greet, 1500); setTimeout(dailyHello, 2600); }
   }
+  // paused from the study session (or the Animations setting changed): the still look follows at once
+  window.addEventListener("sb-motion", () => { try { applyVars(); } catch (e) {} });
   function applyVars(){
     if (!layer || !cur) return;
     [layer, front].forEach(el => { if (!el) return; el.classList.toggle("cp-still", still()); el.classList.toggle("cp-dark", isDarkNow()); el.style.setProperty("--cp-wear", wearColor(cur)); });
@@ -108104,8 +108140,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 .pde-diff del{background:#fde2e2;color:#8a1c1c;text-decoration:line-through}
 .pde-diff ins{background:#dcf5e3;color:#14532d;text-decoration:none}
 .pde-scan{width:min(820px,calc(100% - 24px))}
-.pde-scan-btn,[data-act="pdt-convert"]{display:inline-flex;align-items:center;gap:7px}
-.pde-scan-btn svg,[data-act="pdt-convert"] svg{flex:none;width:16px;height:16px}
+.pde-scan-btn,[data-act="pdt-convert"],[data-act="pdt-tools"]{display:inline-flex;align-items:center;gap:7px}
+.pde-scan-btn svg,[data-act="pdt-convert"] svg,[data-act="pdt-tools"] svg{flex:none;width:16px;height:16px}
 .pde-scan-sheet .sheet-body{display:grid;gap:12px}
 .pde-scanlist .pde-cardbar{display:flex;flex-wrap:nowrap;justify-content:center;gap:4px}
 .pde-scanlist .pde-cardbar .icon-btn{width:32px;height:32px;min-width:32px;min-height:32px;padding:0;display:inline-grid;place-items:center;flex:none}
@@ -122907,6 +122943,72 @@ document.head.appendChild(css);
 
 window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, planLine, draftOf, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, milestoneOf, reviewHtml, planNote};
 })();
+/* ===== module: 99-rail-toggle.js ===== */
+/* In a flashcard or quiz session on a wide screen, a small round handle on the side menu's edge (the app's own back chevron,
+   pointing left) tucks the menu away so the session has the whole screen; the same handle, now at the screen's left edge and
+   pointing right, brings it back. The choice is remembered for the next session. Only the CSS (103-phone-design.css) decides
+   when it shows: in a session (#view has .sess-head), with the side menu on screen. */
+(function railToggle(){
+  const KEY = "sb:rail-off";
+  const CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+  let off = false; try { off = localStorage.getItem(KEY) === "1"; } catch (e) {}
+  const root = document.documentElement;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "rail-tog"; b.innerHTML = CHEV;
+  const sync = () => {
+    root.classList.toggle("rail-off", off);
+    b.setAttribute("aria-label", off ? "Show the menu" : "Hide the menu for a full screen session");
+    b.title = off ? "Show the menu" : "Hide the menu";
+    b.setAttribute("aria-expanded", String(!off));
+  };
+  // the handle sits on the menu's right edge, wherever the menu's width (text size, theme) puts it
+  const place = () => { const n = document.querySelector("nav.tabs"); if (!n) return; root.style.setProperty("--rail-edge", Math.round(n.getBoundingClientRect().width) + "px"); };
+  b.addEventListener("click", () => { off = !off; try { localStorage.setItem(KEY, off ? "1" : "0"); } catch (e) {} sync(); });
+  const start = () => {
+    document.body.append(b); sync(); place();
+    const n = document.querySelector("nav.tabs");
+    if (n && window.ResizeObserver) new ResizeObserver(place).observe(n); else window.addEventListener("resize", place);
+  };
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();
+/* ===== module: 99-scene-hold.js ===== */
+// In a flashcard or quiz session: a round pause button in the top corner (left of the school sync circle when that shows) that
+// holds the background scene and the companion still, and plays them again. Only for this visit; leaving the session plays them again.
+(function sceneHold(){
+  const PAUSE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></svg>';
+  const PLAY = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.3 0-1.7l-10-6.4C8.9 4.3 8 4.8 8 5.6z"/></svg>';
+  const M = () => window.SBMotion;
+  const SEL = "#sceneArt, #compLayer, #compFront";
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "mo-hold";
+  // animations the page started by script (the companion's bounces and walks) pause and play with it
+  const anims = on => { try { document.getAnimations().forEach(a => { const t = a.effect && a.effect.target; if (t && t.closest && t.closest(SEL)) on ? a.pause() : a.play(); }); } catch (e) {} };
+  const sync = () => {
+    const on = !!(M() && M().held && M().held());
+    b.innerHTML = on ? PLAY : PAUSE; b.setAttribute("aria-pressed", String(on));
+    const l = on ? "Play the background and companion again" : "Pause the background and companion";
+    b.setAttribute("aria-label", l); b.title = l;
+  };
+  const set = on => { if (!M() || !M().hold) return; M().hold(on); anims(on); sync(); };
+  b.addEventListener("click", () => set(!(M().held && M().held())));
+  // the session ended: everything plays again
+  const inSess = () => !!document.querySelector("#view .sess-head");
+  // where the sync circle goes, it goes: in the header's buttons when those show (phones), else the top corner
+  const place = () => {
+    const ha = document.querySelector(".head-actions"), inHead = !!ha && ha.getBoundingClientRect().width > 0 && getComputedStyle(ha).display !== "none";
+    b.className = inHead ? "icon-btn mo-hold mo-head" : "mo-hold";
+    if (inHead) { const sy = document.getElementById("lmsSyncIco"), ref = sy && sy.parentElement === ha ? sy : ha.firstChild; if (b.parentElement !== ha || b.nextSibling !== ref) ha.insertBefore(b, ref); }
+    else if (b.parentElement !== document.body) document.body.appendChild(b);
+  };
+  const check = () => { if (!inSess() && M() && M().held && M().held()) set(false); if (inSess()) place(); };
+  const start = () => {
+    place(); sync();
+    const v = document.getElementById("view");
+    if (v && window.MutationObserver) new MutationObserver(check).observe(v, {childList: true});
+    window.addEventListener("resize", check);
+  };
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();
 /* ===== module: 99-concept-map-packs.js ===== */
 /* Concept map styles (Pro): a whole look for a map in one pick — the background, the main idea's box, the other ideas' boxes and the lines.
    - Match My Theme: 15 themes have a style made from their own artwork (Sakura's cherry branch, Reading Room's book spines...). Every other
@@ -133732,7 +133834,7 @@ const AUTOPILOT = (() => {
   // an older Auto or Reduced choice becomes "no choice".
   let pref = ls(KEY); if (pref !== "off" && pref !== "full") { if (pref) ls(KEY, null); pref = ""; }
   let battery = null, saveData = false, desk = {onBattery: false, thermal: "unknown", locked: false};
-  let blurred = false, idle = false, covered = false, lastInput = Date.now(), lastSig = "";
+  let blurred = false, idle = false, covered = false, held = false, lastInput = Date.now(), lastSig = "";
   // Nothing lowers the picture on its own any more: Auto is full motion except on a low battery
   let gov = 0;
   const IDLE_MS = 5 * 60000;
@@ -133744,12 +133846,12 @@ const AUTOPILOT = (() => {
   const lowPower = () => batLow() || nativeLow;
   const effPref = () => pref || (reduceSys() ? "off" : "full");
   function level(){ return effPref() === "off" ? "static" : "full"; }
-  const live = () => level() !== "static" && !blurred && !idle && !covered && !desk.locked && !document.hidden;
+  const live = () => level() !== "static" && !held && !blurred && !idle && !covered && !desk.locked && !document.hidden;
   // Scenes draw on every screen refresh: 60 on most phones, 120 on ProMotion iPhones and high-refresh Android (the 4 ms floor only ignores duplicate callbacks).
   const frameMs = () => 4;
   const dprScale = () => 1;
   const noParticles = () => level() !== "full";
-  const pauseWhy = () => document.hidden ? "the tab is hidden" : blurred ? "the window isn't in front" : idle ? "no activity for a few minutes" : covered ? "a full-screen sheet is open" : "";
+  const pauseWhy = () => held ? "you paused it" : document.hidden ? "the tab is hidden" : blurred ? "the window isn't in front" : idle ? "no activity for a few minutes" : covered ? "a full-screen sheet is open" : "";
   function why(){
     const r = [];
     if (reduceSys()) r.push("your device's Reduce Motion is on");
@@ -133826,7 +133928,9 @@ const AUTOPILOT = (() => {
     const cs = Object.values(state.courses).filter(c => c && c.color && !c.gen).slice(0, 6); if (!cs.length) return "";
     return "conic-gradient(" + cs.map((c, i, a) => c.color + " " + Math.round(i / a.length * 100) + "% " + Math.round((i + 1) / a.length * 100) + "%").join(",") + ")";
   };
-  window.SBMotion = {level, live, frameMs, dprScale, noParticles, frameCost, warm, flash, pref: effPref, setPref, setPower, status: statusText, gov: () => gov, why: pauseWhy};
+  // The study session's pause button: the background scene and the companion stand still until it's pressed again (this visit only)
+  const hold = on => { held = !!on; root.classList.toggle("sb-held", held); emit(true); };
+  window.SBMotion = {hold, held: () => held, level, live, frameMs, dprScale, noParticles, frameCost, warm, flash, pref: effPref, setPref, setPower, status: statusText, gov: () => gov, why: pauseWhy};
   emit(true);
 
   /* ================= Text size and contrast ================= */
@@ -134581,6 +134685,9 @@ ui._day = todayISO();
       ["display", "flexDirection", "background", "backgroundColor", "color", "border", "borderRadius", "padding", "boxShadow", "overflow", "fontFamily", "fontSize", "boxSizing"].forEach(k => { box[k] = cs[k]; });
       Object.assign(c.style, box, {position: "fixed", left: r.left + "px", top: r.top + "px", right: "auto", bottom: "auto", width: r.width + "px", height: r.height + "px", margin: "0", maxHeight: "none", maxWidth: "none", transform: "none", animation: "none"});
       const sc = d.querySelector(".sheet-body, .sheet"), sc2 = sc && c.querySelector(sc.classList.contains("sheet-body") ? ".sheet-body" : ".sheet"), st = sc ? sc.scrollTop : 0;
+      // the copy's scroll area keeps the real one's height, so it still scrolls and keeps its scrollbar (on Windows that bar takes room:
+      // without it the text got wider and re-wrapped the moment X was pressed)
+      if (sc && sc2) { const sb = getComputedStyle(sc); Object.assign(sc2.style, {height: sc.getBoundingClientRect().height + "px", flex: "none", minHeight: "0", maxHeight: "none", overflowY: sb.overflowY, scrollbarGutter: sb.scrollbarGutter}); }
       host.innerHTML = `<div class="sm-ghost-dim" style="background:${dim && dim !== "rgba(0, 0, 0, 0)" ? dim : "rgba(10,14,22,.45)"}"></div>`;
       host.appendChild(c);
       return () => {
