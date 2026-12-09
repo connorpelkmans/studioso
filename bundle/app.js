@@ -98789,8 +98789,13 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       if (R !== my || pg.done !== scale) return;
       el.querySelectorAll(".pdr-cv,.textLayer").forEach(x => x.remove());
       el.prepend(cv);
-      const tl = document.createElement("div"); tl.className = "textLayer"; el.appendChild(tl);
+      // The words are laid out before the layer joins the page: built on the page, every word made the browser work out the
+      // whole page's styles again (seconds of freezing a page on a Chromebook while scrolling a textbook)
+      const tl = document.createElement("div"); tl.className = "textLayer";
       try { await new window.pdfjsLib.TextLayer({textContentSource: page.streamTextContent({includeMarkedContent: true, disableNormalization: true}), container: tl, viewport: vp}).render(); } catch (e) {}
+      if (R !== my || pg.done !== scale) return;
+      el.querySelectorAll(".textLayer").forEach(x => x.remove());
+      el.appendChild(tl);
       ghostText(el, cv, tl);
       paint(n);
       if (window.SBINK) SBINK.readerPage(n, el);
