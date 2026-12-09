@@ -32531,17 +32531,29 @@ const SBPACKS = (() => {
   /* ---- checking and running a pack ---- */
   const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
   async function shaOf(text){ if (!(window.crypto && crypto.subtle)) throw new Error("unsupported"); return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))); }
-  let expect = null;
-  // A pack's script calls this (from its inline script) with a function that makes its scene library
-  window.SBPACK_REG = (id, f) => { if (expect && expect.id === id && typeof f === "function") expect.f = f; };
-  function runJs(id, js){
-    expect = {id};
+  // A pack's script calls SBPACK_REG (from its own script) with a function that makes its scene library
+  const pending = new Map();
+  window.SBPACK_REG = (id, f) => { const p = pending.get(id); if (p && typeof f === "function") p.f = f; };
+  const libOf = id => { const p = pending.get(id); pending.delete(id); if (!p || typeof p.f !== "function") throw new Error("refused"); return p.f(); };
+  // The script runs from a blob: address made from the pack's checked text (open() has already matched its SHA-256 against this
+  // build's). The website's header can't name a hash for each of the 100 packs (Cloudflare allows 2,000 characters a line), so both
+  // policies allow blob: scripts, which only code already running here can make. Where blob: isn't allowed, it runs inline instead,
+  // under the page's policy, which names each pack's hash.
+  function runBlob(id, js){
+    return new Promise(resolve => {
+      let url = ""; try { url = URL.createObjectURL(new Blob([js], {type: "text/javascript"})); } catch (e) { resolve(false); return; }
+      const s = document.createElement("script"), end = ok => { try { URL.revokeObjectURL(url); } catch (e) {} s.remove(); resolve(ok); };
+      s.onload = () => end(true); s.onerror = () => end(false); s.src = url;
+      document.head.appendChild(s);
+    });
+  }
+  async function runJs(id, js){
+    pending.set(id, {});
+    if (await runBlob(id, js) && pending.get(id) && pending.get(id).f) return libOf(id);
+    pending.set(id, {});
     const s = document.createElement("script"); s.textContent = js;
     try { document.head.appendChild(s); } finally { s.remove(); }
-    const f = expect.f; expect = null;
-    // the page's policy refused it (its hash isn't one this build knows) or it didn't register
-    if (typeof f !== "function") throw new Error("refused");
-    return f();
+    return libOf(id);
   }
   // A pack's text, checked against this build's SHA-256 for it, made ready to use
   async function open(id, text, grant, uid){
@@ -32550,7 +32562,7 @@ const SBPACKS = (() => {
     const p = JSON.parse(text);
     if (!p || p.id !== id) throw new Error("tampered");
     const rec = {id, uid, sha: LIST[id].sha, kind: grant.kind, exp: grant.exp, until: 0, wall: Infinity, js: p.js || "", comp: p.comp || null, files: p.files || {}, lib: null};
-    if (p.js) rec.lib = runJs(id, p.js);
+    if (p.js) rec.lib = await runJs(id, p.js);
     return rec;
   }
 

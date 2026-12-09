@@ -25,9 +25,22 @@ function apply(html){
   return html.replace(first, () => next);
 }
 
+// The website's header policy for the app page (scripts/build-site.js): _headers' script-src with 'unsafe-inline' swapped for the
+// page's inline script hashes, and blob: for the Pro theme packs' scripts (20-packs.js runs each from a blob: address once it has
+// checked it; one hash per pack wouldn't fit Cloudflare's 2,000-character line). The browser applies it as well as the page's own.
+function strictHeaders(html, base){
+  const all = [...String(html).matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => sha(m[1]));
+  const out = base.replace(/script-src 'self' 'unsafe-inline'(?: https:\/\/cdn\.jsdelivr\.net)?/, "script-src 'self' blob: " + all.join(" "));
+  if (out === base) throw new Error("csp: couldn't find script-src in _headers");
+  const long = out.split("\n").find(l => l.length > 2000);
+  if (long) throw new Error("csp: a line of _headers is over Cloudflare's 2,000 characters: " + long.slice(0, 60));
+  return out;
+}
+// The app page's Content-Security-Policy from those headers (the first rule's)
+const appPolicy = h => (/Content-Security-Policy:\s*(.+)/.exec(h) || [])[1] || "";
 function stale(html){ return apply(html) !== html; }
 
-module.exports = {apply, stale, packHashes};
+module.exports = {apply, stale, packHashes, strictHeaders, appPolicy};
 
 if (require.main === module) {
   // index.html loads the app's code and styles from bundle/
