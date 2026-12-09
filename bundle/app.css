@@ -11575,6 +11575,37 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
 /* Flashcards, after the answer: the companion's face already sits beside Explain This, so the button carries no small icon of its own
    (the one AI button without it; everywhere else the icon stays) */
 .fc-buddy .explain-row .ai-btn > :is(svg.ai-ic,.ai-ic,.cp-ai-face){display:none}
+/* Course header: when it meets, where and who teaches it, with small icons, in the room right of the name. The name keeps the room it
+   needs (a long one wraps to two lines before this list squeezes it); the list's own lines cut short with … and show in full on hover */
+.c2-head .g2-low{align-items:flex-start}
+.c2-head .g2-txt{flex:1 1 0;min-width:min(240px,100%)}
+.c2-facts{flex:0 1 380px;min-width:220px;margin:54px 0 0 auto;padding:16px 18px;list-style:none;display:grid;gap:12px;align-content:start;
+  border-radius:18px;background:color-mix(in srgb,var(--c,var(--accent)) 6%,var(--surface));border:1px solid color-mix(in srgb,var(--c,var(--accent)) 16%,transparent)}
+.c2-facts:not(:has(li)){display:none}
+.c2-facts li{display:flex;align-items:center;gap:12px;min-width:0}
+.c2-facts .ch-ic{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--c,var(--accent)) 14%,transparent);color:color-mix(in srgb,var(--c,var(--accent)) 82%,var(--ink))}
+.c2-facts svg{width:19px;height:19px}
+.c2-facts .ch-t{display:grid;min-width:0;gap:1px}
+.c2-facts small{font:700 .7rem/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.c2-facts .ch-t > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font:700 1rem/1.3 var(--body)}
+.c2-head.c2-sub .c2-facts{display:none}
+@media (max-width:719px){
+  .c2-head .g2-low{flex-wrap:wrap}
+  .c2-facts{flex:1 1 100%;min-width:0;margin:4px 0 2px;padding:12px 14px;gap:10px}
+  .c2-facts .ch-ic{width:32px;height:32px;border-radius:10px}
+  .c2-facts svg{width:17px;height:17px}
+  .c2-facts .ch-t > span{font-size:.92rem}
+  .c2-head .g2-band .btn{white-space:nowrap}
+  .c2-head .g2-band .lec-x{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+/* Sized by the header's own width (the side menu and window both change it): a wide header has the card beside the name, running down
+   beside the tabs (they sit at the left) so it doesn't push them down; a narrower one puts it under the name, its facts side by side */
+.c2-head{container:c2h / inline-size}
+@container c2h (min-width:900px){.c2-head .c2-facts{margin-bottom:-66px;position:relative;z-index:1}}
+@container c2h (max-width:899px){
+  .c2-head .g2-low{flex-wrap:wrap}
+  .c2-head .c2-facts{flex:1 1 100%;min-width:0;margin:6px 0 2px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
