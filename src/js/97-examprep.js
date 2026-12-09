@@ -94,7 +94,11 @@ const EXAMPREP = (() => {
   // Topic ideas from what the course already has (no AI)
   function suggestTopics(m){
     m = m || {}; const out = [], seen = new Set();
-    const put = (name, src) => { name = cleanName(name); if (name.length < 3) return; const k = keyOf(name); if (!k || seen.has(k)) return; seen.add(k); out.push({name, src}); };
+    // A title is a topic only if it names something to study: not the exam or course itself, not a question to self
+    const selfKeys = new Set([m.examTitle, m.courseName, m.courseCode].map(x => keyOf(String(x || ""))).filter(Boolean));
+    const NOT_TOPIC = /\?\?|\b(ask|email|whats|what's|idk|tbd|todo|misc|untitled|random|stuff)\b|^(?:my\s+)?(?:[\w&]+\s+){0,2}(exam|midterm|final|quiz)\s*#?\d*$|\btest\s*#?\d+$|^(notes?|new note|study guide|review|cheat ?sheet|formula sheet|slides?|lecture notes?|class notes?)\s*#?\d*$/i;
+    const put = (name, src) => { name = cleanName(name).replace(/\s*[!?]{2,}\s*$/, "").replace(/\s+[-–—:]\s*$/, "").trim(); if (name.length < 3) return;
+      if (src !== "earlier plan" && src !== "learning objective" && src !== "exam checklist" && (NOT_TOPIC.test(name) || selfKeys.has(keyOf(name)))) return; const k = keyOf(name); if (!k || seen.has(k)) return; seen.add(k); out.push({name, src}); };
     (m.prior || []).forEach(n => put(n, "earlier plan"));
     (m.objectives || []).forEach(n => put(n, "learning objective"));
     (m.checklist || []).forEach(n => put(n, "exam checklist"));
@@ -102,10 +106,10 @@ const EXAMPREP = (() => {
     // A one-line reminder ("Ask about…", "Bring calculator…") isn't something to study
     const REMIND = /^(ask|email|e-mail|bring|remember|call|buy|print|submit|pick up|text|message|book|check if|find out|reply|don'?t forget|todo|to do)\b/i;
     // Nor is a word about the exam itself ("Cumulative.", "Closed book"), or a sentence naming chapters (already listed above)
-    const ABOUT = /^(non-?)?(cumulative|comprehensive|open[- ]?book|closed[- ]?book|open[- ]?notes?|closed[- ]?notes?|in[- ]?class|in[- ]?person|online|take[- ]?home|multiple[- ]choice|no calculators?|calculators? allowed|(\d+\s*)?(min(ute)?s?|hours?|hrs?|questions?|pages?)( long)?)$/i;
+    const ABOUT = /^(non-?)?(cumulative|comprehensive|open[- ]?book|closed[- ]?book|open[- ]?notes?|closed[- ]?notes?|in[- ]?class|in[- ]?person|online|take[- ]?home|multiple[- ]choice|no calculators?|calculators? allowed|(\d+\s*)?(min(ute)?s?|hours?|hrs?|questions?|pages?)( long)?|(\d+\s*)?(mc|mcq|mcqs|saq|saqs|frq|frqs|dbq|leq|t\/f|true\/false|short answers?|essays?|multiple[- ]choice|free[- ]response|problems?)(\s*(\+|and|,|&)\s*\d+\s*[a-z\/ -]+)*)$/i;
     // the exam's notes, one sentence or line at a time ("Cumulative. Ch. 1-11. Bring model kit." is three)
     // (a full stop after a short form such as "Ch." or "Dr." doesn't end a sentence)
-    String(m.examNotes || "").replace(/\b(ch|chs|chap|pp|pg|vs|dr|prof|fig|eq|sec|no|approx|e\.g|i\.e)\.(?=\s)/gi, "$1\u0001").split(/\n|;|•|\.\s+(?=[A-Z])/)
+    String(m.examNotes || "").replace(/\b(ch|chs|chap|pp|pg|vs|dr|prof|fig|eq|sec|no|approx|e\.g|i\.e)\.(?=\s)/gi, "$1\u0001").split(/\n|;|•|\.\s+(?=[A-Z\d])/)
       .map(s => s.replace(/\u0001/g, ".").replace(/^[\s\-*\d.)]+/, "").replace(/[.!]+$/, "").trim())
       .filter(s => s.length > 2 && s.length < 70 && !chaptersIn(s).length && !REMIND.test(s) && !ABOUT.test(s)).forEach(n => put(n, "exam notes"));
     const studyNote = n => { const lines = String(n.text || "").split("\n").map(l => l.trim()).filter(Boolean); return lines.length > 1 || !(REMIND.test(lines[0] || "") || /\?\s*$/.test(lines[0] || "")); };
@@ -248,13 +252,14 @@ const EXAMPREP = (() => {
     const doneL = Array.isArray(inp.done) ? inp.done : [];
     const T0 = (inp.topics || []).filter(t => t && String(t.name || "").trim()).map((t, i) => {
       const id = t.id || "t" + i, mine = doneL.filter(x => x.topicId === id);
-      return {id, name: String(t.name).trim(), conf: SHAKY[t.conf] != null ? t.conf : "ok", w: num(t.weight) && Number(t.weight) > 0 ? Number(t.weight) : null, links: Array.isArray(t.links) ? t.links : [], i,
+      return {id, name: String(t.name).trim(), conf: SHAKY[t.conf] != null ? t.conf : "ok", w: num(t.weight) && Number(t.weight) > 0 ? Number(t.weight) : null, pri: t.pri === "high" ? 1.3 : t.pri === "low" ? 0.75 : 1, links: Array.isArray(t.links) ? t.links : [], i,
         learned: !!t.done || mine.some(x => x.kind === "learn"), doneMin: mine.reduce((s, x) => s + (Number(x.min) || 0), 0), lastDone: mine.map(x => x.date).sort().pop() || ""};
     });
-    if (!T0.length) T0.push({id: "t0", name: inp.examTitle || "the exam", conf: "ok", w: null, links: [], i: 0, learned: false, doneMin: 0, lastDone: ""});
+    if (!T0.length) T0.push({id: "t0", name: inp.examTitle || "the exam", conf: "ok", w: null, pri: 1, links: [], i: 0, learned: false, doneMin: 0, lastDone: ""});
     const known = T0.filter(t => t.w); const meanW = known.length ? known.reduce((s, t) => s + t.w, 0) / known.length : 1;
     T0.forEach(t => {
-      const w = t.w || meanW;
+      // no weight given: how heavily the material seems to test it (found by AI) counts instead
+      const w = t.w || meanW * t.pri;
       t.score = w * (1 + SHAKY[t.conf]) * (t.learned ? 0.6 : 1) * Math.max(0.2, 1 - t.doneMin / 120);
       t.cap = TOPIC_CAP[t.conf] * clamp(w / meanW, 0.7, 1.6) * (t.learned ? 0.6 : 1);
       t.mv = t.learned ? 20 : 30;
@@ -493,13 +498,14 @@ function liveLinks(links){
 function suggestFor(ex, courseId){
   const mat = materialFor(), cid = courseId || "";
   const inC = x => (x.courseId || "") === cid;
-  return EXAMPREP.suggestTopics({decks: mat.decks.filter(inC), notes: mat.notes.filter(inC), files: mat.files.filter(inC), examNotes: ex.notes, reading: ex.reading, checklist: (ex.checklist || []).map(i => i.text), prior: (ex.planTopics || []).map(t => t.name), objectives: window.SBOBJ ? SBOBJ.topicNames(cid) : []});
+  const co = courseId ? state.courses[courseId] : null;
+  return EXAMPREP.suggestTopics({examTitle: ex.title, courseName: co ? co.name : "", courseCode: co ? co.code : "", decks: mat.decks.filter(inC), notes: mat.notes.filter(inC), files: mat.files.filter(inC), examNotes: ex.notes, reading: ex.reading, checklist: (ex.checklist || []).map(i => i.text), prior: (ex.planTopics || []).map(t => t.name), objectives: window.SBOBJ ? SBOBJ.topicNames(cid) : []});
 }
 
 /* the plan saved on the exam */
 function prepOf(ex){
   const p = ex.prep && typeof ex.prep === "object" ? ex.prep : {};
-  const topics = (Array.isArray(p.topics) && p.topics.length ? p.topics : (ex.planTopics || []).map(t => ({name: t.name, conf: t.conf}))).map(t => ({id: t.id || uid(), name: t.name, conf: t.conf || "ok", weight: t.weight == null ? null : t.weight, done: !!t.done, links: t.links || [], edited: !!t.edited}));
+  const topics = (Array.isArray(p.topics) && p.topics.length ? p.topics : (ex.planTopics || []).map(t => ({name: t.name, conf: t.conf}))).map(t => ({id: t.id || uid(), name: t.name, conf: t.conf || "ok", weight: t.weight == null ? null : t.weight, pri: t.pri || "", done: !!t.done, links: t.links || [], edited: !!t.edited}));
   return {topics, intensity: p.intensity || intensityDefault(), style: p.style || [], styleText: p.styleText || "", days: p.days || null, rest: !!p.rest, light: p.light !== false, start: p.start || "", ai: p.ai !== false, examDue: p.examDue || "", createdAt: p.createdAt || 0,
     lesson: p.lesson || null, manual: !!p.manual};
 }
@@ -533,7 +539,7 @@ function dayInfoFn(ex, from, to){
 const mockTwice = ex => /\bfinals?\b/i.test(String(ex.title || "")) || (isNum(ex.weight) && Number(ex.weight) >= 25);
 function inputFor(ex, P, topics, due){
   const today = todayISO(), done = sessionsOf(ex.id).filter(t => t.status === "done").map(t => ({topicId: t.topicId, kind: t.kind, min: minOf(t), date: t.due}));
-  return {today, due, topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, done: t.done, links: liveLinks(t.links)})), intensity: P.intensity, style: P.style,
+  return {today, due, topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, pri: t.pri || "", done: t.done, links: liveLinks(t.links)})), intensity: P.intensity, style: P.style,
     days: P.days, rest: P.rest, light: P.light, start: P.start || "", done, examTitle: ex.title, early: !!(P.lesson && P.lesson.early), favor: P.lesson && P.lesson.questions ? "questions" : "", mock2: mockTwice(ex), dayInfo: dayInfoFn(ex, today, due),
     place: (w, items) => { try { return AVAIL.place(w, items, {cfg: availCfg()}); } catch (e) { return EXAMPREP.simplePlace(w, items); } }};
 }
@@ -802,7 +808,7 @@ function applyPlan(ex0, P, topics, due, time, out, opts){
     else { const t = newTask(Object.assign({}, f, {order, status: "todo"})); order += 10; changes.push({kind: "task", id: t.id, after: t}); }
   });
   olds.filter(o => !used.has(o.id)).forEach(o => changes.push({kind: "task", id: o.id, after: null}));
-  const prep = {v: 1, topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, done: !!t.done, links: (t.links || []).slice(0, 8).map(l => ({k: l.k, id: l.id, title: l.title, deckId: l.deckId || "", cardIds: l.cardIds || null, total: l.total || 0})), edited: !!t.edited})),
+  const prep = {v: 1, topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, pri: t.pri || "", done: !!t.done, links: (t.links || []).slice(0, 8).map(l => ({k: l.k, id: l.id, title: l.title, deckId: l.deckId || "", cardIds: l.cardIds || null, total: l.total || 0})), edited: !!t.edited})),
     intensity: P.intensity, style: P.style, styleText: P.styleText || "", days: P.days, rest: !!P.rest, light: P.light !== false, start: P.start || "", ai: !!P.ai, lesson: P.lesson || null, examDue: due, createdAt: (ex.prep && ex.prep.createdAt) || Date.now(), updatedAt: Date.now()};
   const ne = Object.assign(clone(state.tasks[ex.id]), {courseId: ex.courseId || "", prep, due, time: time == null ? ex.time : time, planTopics: topics.map(t => ({name: t.name, conf: t.conf})), planPerDay: P.intensity, planStyle: [P.style.map(k => (EXAMPREP.STYLES.find(x => x[0] === k) || [0, k])[1]).join(", "), P.styleText].filter(Boolean).join("; "), planAt: Date.now()});
   if (ne.start && ne.start > ne.due) ne.start = ne.due;
@@ -860,9 +866,19 @@ function compute(){
   const due = S.due; if (!isDate(due)) { S.out = null; return null; }
   const P = curP(); S.out = EXAMPREP.plan(inputFor(ex, P, S.topics, due)); return S.out;
 }
+// "Dosage calculations" and "Dosage calc practice" are one topic: the shorter name's own words all start words of the longer
+const TOPIC_FILL = new Set(["practice", "review", "problem", "basic", "intro", "introduction", "overview", "note", "concept"]);
+function sameTopic(a, b){
+  const A = EXAMPREP.core(EXAMPREP.tokens(a)).filter(w => !TOPIC_FILL.has(w)), B = EXAMPREP.core(EXAMPREP.tokens(b)).filter(w => !TOPIC_FILL.has(w));
+  if (!A.length || !B.length) return false;
+  const [x, y] = A.length <= B.length ? [A, B] : [B, A];
+  if (y.length - x.length > 1) return false;
+  const like = (p, q) => p === q || (Math.min(p.length, q.length) >= 4 && (p.startsWith(q) || q.startsWith(p)));
+  return x.every(p => y.some(q => like(p, q)));
+}
 function addTopics(names, src){
   const have = new Set(S.topics.map(t => EXAMPREP.keyOf(t.name))); let n = 0; const mat = materialFor();
-  names.forEach(nm => { const name = String(nm).trim().slice(0, 80), k = EXAMPREP.keyOf(name); if (!name || have.has(k) || S.topics.length >= 40) return; have.add(k); n++; S.topics.push({id: uid(), name, conf: S.lesson && S.lesson.shaky ? "weak" : "ok", lessonConf: !!(S.lesson && S.lesson.shaky), weight: null, done: false, links: autoLinksFor(name, S.courseId, mat), edited: false}); });
+  names.forEach(nm => { const name = String(nm).trim().slice(0, 80), k = EXAMPREP.keyOf(name); if (!name || have.has(k) || S.topics.length >= 40 || S.topics.some(t => sameTopic(t.name, name))) return; have.add(k); n++; S.topics.push({seed: src === "seed",id: uid(), name, conf: S.lesson && S.lesson.shaky ? "weak" : "ok", lessonConf: !!(S.lesson && S.lesson.shaky), weight: null, done: false, links: autoLinksFor(name, S.courseId, mat), edited: false}); });
   return n;
 }
 function allMaterialOptions(t){
@@ -1403,7 +1419,7 @@ function manualCreate(ex){
   });
   const old = ex.prep && typeof ex.prep === "object" ? ex.prep : null;
   const prep = Object.assign({v: 1, intensity: P.intensity, style: P.style, styleText: P.styleText, days: P.days, rest: P.rest, light: false, start: "", ai: false, lesson: null, examDue: ex.due, createdAt: Date.now()}, old || {}, {
-    topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, done: !!t.done, links: (t.links || []).slice(0, 8).map(l => ({k: l.k, id: l.id, title: l.title, deckId: l.deckId || "", cardIds: l.cardIds || null, total: l.total || 0})), edited: !!t.edited})),
+    topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, pri: t.pri || "", done: !!t.done, links: (t.links || []).slice(0, 8).map(l => ({k: l.k, id: l.id, title: l.title, deckId: l.deckId || "", cardIds: l.cardIds || null, total: l.total || 0})), edited: !!t.edited})),
     manual: old ? !!old.manual || !hasPlan(ex) : true, examDue: ex.due, updatedAt: Date.now()});
   const ne = Object.assign(clone(state.tasks[ex.id]), {prep, planTopics: topics.map(t => ({name: t.name, conf: t.conf})), planAt: Date.now()});
   changes.push({kind: "task", id: ex.id, after: normTask(ne)});
@@ -1442,7 +1458,7 @@ function onChange(e){
 }
 function autoSeed(ex){
   if (S.topics.length) return;
-  const sug = suggestFor(ex, S.courseId), n = addTopics(sug.map(x => x.name));
+  const sug = suggestFor(ex, S.courseId), n = addTopics(sug.map(x => x.name), "seed");
   S.msg = n ? `Suggested ${n} topic${n === 1 ? "" : "s"} from this course's decks, notes and files. Edit freely.` : "";
 }
 async function onClick(e){
@@ -1511,11 +1527,33 @@ async function aiFind(ex, b){
     const parts = [], files = Object.values(state.files).filter(f => (f.courseId || "") === (S.courseId || "") && readableFile(f)).sort((a, c) => (c.updated || c.created || 0) - (a.updated || a.created || 0)).slice(0, 3);
     for (const f of files) { const bytes = await fileBytes(f); parts.push((await aiSourceFromFile(new File([bytes], fileNameOf(f), {type: fileTypeOf(f)}))).part); }
     const c = courseOf(me.courseId);
-    const r = await aiCall({task: "topics", tool: "exam", item: ex.id, itemDue: ex.due || me.due, maxTokens: 4000, schema: TOPICS_SCHEMA, parts: parts.concat({text: `Course: ${c ? c.name : ""}\nExam: ${ex.title} on ${me.due}\nWhat the exam covers (student's notes): ${ex.notes || "not given"}\nList the topics this exam will most likely test, in teaching order, 4 to 15 topics.`}),
-      system: "You list the topics a course exam will cover, using the course files and the exam notes. Only list topics that actually appear in those files or notes; never add general topics the material does not mention. If neither the files nor the notes say what is covered, return fewer topics rather than guess. Topic names are short (2 to 6 words), plain text, no repeats. Return JSON only."});
+    // The course's own notes and decks are what the student has to study from, so the AI reads them too, and says
+    // which of them each topic came from: that's the topic's material, even when its name shares no word with theirs
+    const mat = materialFor(), inC = x => (x.courseId || "") === (me.courseId || ""), refs = {}, lines = [];
+    files.forEach((f, i) => { refs["F" + (i + 1)] = {k: "file", id: f.id, title: fileNameOf(f)}; lines.push("F" + (i + 1) + " | file | " + fileNameOf(f) + " (attached above)"); });
+    mat.notes.filter(inC).slice(0, 14).forEach((n, i) => { const title = (EXAMPREP.headingsOf(n.text)[0] || String(n.text || "").split("\n")[0] || "Note").slice(0, 60); refs["N" + (i + 1)] = {k: "note", id: n.id, title}; lines.push("N" + (i + 1) + " | note | " + String(n.text || "").replace(/\s+/g, " ").trim().slice(0, 1500)); });
+    mat.decks.filter(inC).filter(d => d.cards.length).slice(0, 10).forEach((d, i) => { refs["D" + (i + 1)] = {k: "deck", id: d.id, title: d.name, total: d.cards.length, cardIds: null}; lines.push("D" + (i + 1) + " | flashcards | " + d.name + ": " + d.cards.slice(0, 40).map(x => String(x.front || "").replace(/\s+/g, " ").trim().slice(0, 70)).filter(Boolean).join("; ").slice(0, 1500)); });
+    const FIND_SCHEMA = {type: "OBJECT", properties: {topics: {type: "ARRAY", items: {type: "OBJECT", properties: {name: {type: "STRING", description: "Short topic name, 2 to 6 words"}, weight: {type: "STRING", enum: ["high", "medium", "low"], description: "How heavily it seems to be tested"}, from: {type: "ARRAY", items: {type: "STRING"}, description: "Ids (F1, N2, D1...) of the material that covers this topic"}}, required: ["name"]}}}, required: ["topics"]};
+    const r = await aiCall({task: "topics", tool: "exam", item: ex.id, itemDue: ex.due || me.due, maxTokens: 4000, schema: FIND_SCHEMA, parts: parts.concat({text: `Course: ${c ? c.name : ""}\nExam: ${ex.title} on ${me.due}\nWhat the exam covers (student's notes): ${ex.notes || "not given"}\nThe student's material for this course (id | kind | content):\n${lines.join("\n") || "none"}\nList the topics this exam will most likely test, in teaching order, 4 to 15 topics.`}),
+      system: "You list the topics a course exam will cover, using the student's course material (files, notes and flashcards) and the exam notes. A topic is a subject to study (like 'Beta blockers' or 'Price elasticity of demand'), never the name of a file, note, chapter number or the exam itself. Only list topics that actually appear in that material or the exam notes; never add general topics it does not mention. When the exam notes say what is covered (chapters, dates, units), leave out material outside it. If nothing says what is covered, return fewer topics rather than guess. Merge near-duplicates into one topic. For each topic give the ids of the material that covers it, and how heavily it seems to be tested. Topic names are short (2 to 6 words), plain text, in the material's language, no repeats. Return JSON only."});
     if (me.dropped) { me.busy = false; return; }
-    const prev = S; S = me; let n = 0; try { n = addTopics((r.data.topics || []).map(t => String(t.name || "").trim())); } finally { S = prev; }
-    done(n ? `Added ${n} topic${n === 1 ? "" : "s"} from your files. Mark the ones you're shaky on.` : "No new topics found.");
+    const found = (r.data.topics || []).map(t => ({name: String(t.name || "").trim(), pri: t.weight === "high" || t.weight === "low" ? t.weight : "", from: (Array.isArray(t.from) ? t.from : []).map(x => refs[String(x).trim().toUpperCase()]).filter(Boolean)})).filter(t => t.name);
+    const prev = S; S = me; let n = 0;
+    try {
+      // Topics the app guessed from titles give way to the ones read from the material, unless the student has worked on them
+      if (found.length >= 3) me.topics = me.topics.filter(t => !t.seed || t.edited || t.conf !== "ok" || t.weight != null || found.some(x => sameTopic(x.name, t.name)));
+      found.forEach(t => {
+        let tp = me.topics.find(x => EXAMPREP.keyOf(x.name) === EXAMPREP.keyOf(t.name) || sameTopic(x.name, t.name));
+        if (!tp) { if (!addTopics([t.name])) return; tp = me.topics[me.topics.length - 1]; n++; }
+        if (t.pri && !tp.pri) tp.pri = t.pri;
+        if (tp.seed) delete tp.seed;
+        t.from.forEach(l => { tp.links = tp.links || []; if (tp.links.length < 8 && !tp.links.some(x => x.k === l.k && x.id === l.id)) tp.links.push(Object.assign({}, l)); });
+      });
+      // in the order the material teaches them
+      const at = t => { const i = found.findIndex(x => EXAMPREP.keyOf(x.name) === EXAMPREP.keyOf(t.name) || sameTopic(x.name, t.name)); return i < 0 ? 1e3 : i; };
+      me.topics = me.topics.map((t, i) => ({t, i, k: at(t)})).sort((p, q) => p.k - q.k || p.i - q.i).map(x => x.t);
+    } finally { S = prev; }
+    done(n ? `Added ${n} topic${n === 1 ? "" : "s"} from your notes, cards and files. Mark the ones you're shaky on.` : found.length ? "Your topics already cover what your material says." : "No topics found in your material yet. Add notes or files for this course, or type the topics in.");
   } catch (err) { done((err && err.message) || "Couldn't read the files."); }
 }
 async function create(ex, b){

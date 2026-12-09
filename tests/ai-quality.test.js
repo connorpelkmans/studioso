@@ -31,6 +31,13 @@ t("tidy strips markdown, html, latex and writes sub/superscripts", () => {
   assert.strictEqual(api.aiTidyText("6CO_2 + 6H_2O \\rightarrow C_6H_{12}O_6"), "6CO₂ + 6H₂O → C₆H₁₂O₆");
   assert.strictEqual(api.aiTidyText("$E = mc^2$ and $\\Delta G < 0$"), "E = mc² and ΔG < 0");
   assert.strictEqual(api.aiTidyText("costs $5 and $10"), "costs $5 and $10");
+  // math plain text can say is written plainly; the rest stays as TeX between dollar signs, which the app draws
+  assert.strictEqual(api.aiTidyText("Evaluate $\\int 2x\\cos(x^2)\\,dx$ using u-substitution."), "Evaluate ∫ 2x cos(x²) dx using u-substitution.");
+  assert.strictEqual(api.aiTidyText("$-\\ln|\\cos x| + C$"), "-ln|cos x| + C");
+  assert.strictEqual(api.aiTidyText("$\\int_1^{\\infty} \\frac{1}{x^p}\\,dx$ converges"), "$\\int_1^{\\infty} \\frac{1}{x^p}\\,dx$ converges");
+  assert.strictEqual(api.aiTidyText("$\\ce{C6H12O6 + 6O2 -> 6CO2 + 6H2O}$"), "$\\ce{C6H12O6 + 6O2 -> 6CO2 + 6H2O}$");
+  assert.strictEqual(api.aiTidyText("\\(a^2+b^2=c^2\\)"), "a²+b²=c²");
+  assert.strictEqual(api.aiTidyText("Na^+ and Ca^{2+}"), "Na⁺ and Ca²⁺");
   assert.strictEqual(api.aiTidyText("## Heading\nline<br>two"), "Heading\nline\ntwo");
   assert.strictEqual(api.aiTidyText("\\frac{a}{b}"), "a/b");
   assert.strictEqual(api.aiTidyText("snake_case_name stays"), "snake_case_name stays");

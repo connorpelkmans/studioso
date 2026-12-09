@@ -641,18 +641,34 @@ function aiRepairJson(text){
 }
 const AI_SUP = {"0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻", "n": "ⁿ"};
 const AI_SUB = {"0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉", "+": "₊", "-": "₋"};
-const AI_TEX = {rightarrow: "→", to: "→", leftarrow: "←", leftrightarrow: "↔", rightleftharpoons: "⇌", times: "×", cdot: "·", pm: "±", leq: "≤", geq: "≥", le: "≤", ge: "≥", neq: "≠", approx: "≈", degree: "°", circ: "°", Delta: "Δ", delta: "δ", alpha: "α", beta: "β", gamma: "γ", mu: "μ", lambda: "λ", sigma: "σ", pi: "π", theta: "θ", omega: "ω", Omega: "Ω", rho: "ρ", tau: "τ", infty: "∞", sum: "Σ", propto: "∝", uparrow: "↑", downarrow: "↓"};
-// Cards and questions are shown as plain text, so strip markdown
+const AI_TEX = {rightarrow: "→", to: "→", leftarrow: "←", leftrightarrow: "↔", rightleftharpoons: "⇌", Rightarrow: "⇒", implies: "⇒", iff: "⇔", times: "×", cdot: "·", div: "÷", pm: "±", mp: "∓", leq: "≤", geq: "≥", le: "≤", ge: "≥", neq: "≠", ne: "≠", approx: "≈", equiv: "≡", sim: "∼", degree: "°", circ: "°", Delta: "Δ", delta: "δ", alpha: "α", beta: "β", gamma: "γ", Gamma: "Γ", epsilon: "ε", varepsilon: "ε", eta: "η", kappa: "κ", mu: "μ", nu: "ν", lambda: "λ", Lambda: "Λ", sigma: "σ", Sigma: "Σ", pi: "π", Pi: "Π", theta: "θ", Theta: "Θ", phi: "φ", varphi: "φ", Phi: "Φ", psi: "ψ", Psi: "Ψ", chi: "χ", xi: "ξ", zeta: "ζ", omega: "ω", Omega: "Ω", rho: "ρ", tau: "τ", infty: "∞", sum: "Σ", prod: "Π", int: "∫", partial: "∂", nabla: "∇", propto: "∝", uparrow: "↑", downarrow: "↓", in: "∈", notin: "∉", subset: "⊂", subseteq: "⊆", cup: "∪", cap: "∩", forall: "∀", exists: "∃", angle: "∠", perp: "⊥", parallel: "∥", cdots: "…", ldots: "…", dots: "…", ell: "ℓ", hbar: "ℏ", quad: " ", qquad: " ", left: "", right: "", displaystyle: "", limits: ""};
+const AI_TEX_FN = /^(sin|cos|tan|sec|csc|cot|ln|log|exp|lim|max|min|arcsin|arccos|arctan|sinh|cosh|tanh|det|gcd|deg|dim)$/;
+const AI_TEX_GLUE = /^(Delta|delta|alpha|beta|gamma|Gamma|epsilon|varepsilon|eta|kappa|mu|nu|lambda|Lambda|sigma|Sigma|pi|Pi|theta|Theta|phi|varphi|Phi|psi|Psi|chi|xi|zeta|omega|Omega|rho|tau|partial|nabla|left|right|displaystyle|limits|ell|hbar)$/;
+// TeX written as plain text, as far as plain text can say it (x², H₂O, a/b, →); what it can't say is left as TeX
+function aiTexPlain(s){
+  s = s.replace(/\\[dt]frac/g, "\\frac").replace(/\\[,;:! ]/g, " ").replace(/\\(?:left|right)\s*\./g, "");
+  for (let k = 0; k < 3; k++) s = s.replace(/\\(?:text|mathrm|mathbf|mathit|textbf|textit|operatorname|mathbb|mathcal|boldsymbol)\{([^{}]*)\}/g, "$1").replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => (/^[\w.]+$/.test(a) ? a : "(" + a + ")") + "/" + (/^[\w.]+$/.test(b) ? b : "(" + b + ")")).replace(/\\sqrt\{([^{}]*)\}/g, "√($1)");
+  s = s.replace(/([A-Za-z0-9)])?\\([A-Za-z]+)(\s?)/g, (m, pre, w, sp) => AI_TEX_FN.test(w) ? (pre ? pre + " " : "") + w + sp : AI_TEX[w] == null ? m : (pre || "") + AI_TEX[w] + (AI_TEX_GLUE.test(w) ? "" : sp)).replace(/\\%/g, "%").replace(/\\([{}_&#$|])/g, "$1");
+  const map = (t, M) => { let o = ""; for (const c of t) { if (!M[c]) return null; o += M[c]; } return o; };
+  return s.replace(/\^(?:\{([0-9+\-n]{1,4})\}|(-?[0-9]{1,3}|n(?![A-Za-z])|[+\-](?![\w(\\])))/g, (m, x, y) => map(x || y, AI_SUP) || m).replace(/([A-Za-z)\]])_(?:\{([0-9+\-]{1,4})\}|([0-9]{1,3}))/g, (m, a, x, y) => a + (map(x || y, AI_SUB) || "_" + (x || y)));
+}
+// Cards and questions are shown as text with their math drawn (01-math.js), so strip markdown and tidy the math:
+// simple math becomes plain text (x², ΔG), and math plain text can't say (fractions of powers, integrals with
+// limits) stays as TeX between dollar signs, which every place a card or question is shown draws properly.
 function aiTidyText(s){
   s = String(s == null ? "" : s);
-  s = s.replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(?:p|div|span|b|i|u|em|strong|li|ul|ol|sup|sub|code|pre|h[1-6]|table|tr|td|th)\b[^>]*>/gi, "")
-    .replace(/```[a-z]*\n?/gi, "").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1").replace(/`([^`\n]+)`/g, "$1").replace(/^\s{0,3}#{1,6}\s+/gm, "");
-  s = s.replace(/\$\$?([^$\n]{1,240}?)\$\$?/g, (m, x) => /[\\^_{]/.test(x) ? x : m).replace(/\\[(\[]\s*/g, "").replace(/\s*\\[)\]]/g, "");
-  for (let k = 0; k < 3; k++) s = s.replace(/\\(?:text|mathrm|mathbf|mathit|textbf|textit|operatorname)\{([^{}]*)\}/g, "$1").replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => (/^[\w.]+$/.test(a) ? a : "(" + a + ")") + "/" + (/^[\w.]+$/.test(b) ? b : "(" + b + ")")).replace(/\\sqrt\{([^{}]*)\}/g, "√($1)");
-  s = s.replace(/\\([A-Za-z]+)(\s?)/g, (m, w, sp) => AI_TEX[w] == null ? m : AI_TEX[w] + (/^(Delta|delta|alpha|beta|gamma|mu|lambda|sigma|pi|theta|omega|Omega|rho|tau)$/.test(w) ? "" : sp)).replace(/\\%/g, "%").replace(/\\([{}_&#$])/g, "$1");
-  const map = (t, M) => { let o = ""; for (const c of t) { if (!M[c]) return null; o += M[c]; } return o; };
-  s = s.replace(/\^\{?([0-9+\-n]{1,4})\}?/g, (m, x) => map(x, AI_SUP) || m).replace(/([A-Za-z)\]])_\{?([0-9+\-]{1,4})\}?/g, (m, a, x) => a + (map(x, AI_SUB) || "_" + x));
-  return s.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  s = s.replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(?:p|div|span|b|i|u|em|strong|li|ul|ol|sup|sub|code|pre|h[1-6]|table|tr|td|th)\b[^>]*>/gi, "");
+  const fmt = t => t.replace(/```[a-z]*\n?/gi, "").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1").replace(/`([^`\n]+)`/g, "$1").replace(/^\s{0,3}#{1,6}\s+/gm, "");
+  const math = (x, d) => { if (/\\ce\{/.test(x)) return (d ? "$$" : "$") + x.trim() + (d ? "$$" : "$"); const p = aiTexPlain(x); return /[\\^_{}]/.test(p) || (x.match(/\\[dt]?frac/g) || []).length > 1 ? (d ? "$$" : "$") + x.trim() + (d ? "$$" : "$") : p; };
+  const MATH = /\$\$([^$]{1,600}?)\$\$|\$([^$\n]{1,400}?)\$|\\\(([^\n]{1,400}?)\\\)|\\\[([\s\S]{1,600}?)\\\]/g;
+  let out = "", last = 0, m;
+  while ((m = MATH.exec(s))) {
+    const x = m[1] != null ? m[1] : m[2] != null ? m[2] : m[3] != null ? m[3] : m[4], dollars = m[1] != null || m[2] != null;
+    if (dollars && !/[\\^_{]/.test(x)) { MATH.lastIndex = m.index + 1; continue; }
+    out += aiTexPlain(fmt(s.slice(last, m.index))) + math(x, m[1] != null || m[4] != null); last = MATH.lastIndex;
+  }
+  out += aiTexPlain(fmt(s.slice(last)));
+  return out.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 }
 const AI_FILLER = new Set("what which who whom whose is are was were the a an of to in on for and or does do did define definition explain describe state name list give how why when this that these those with by as at from be it its into".split(" "));
 function aiKeyTokens(s){ return [...new Set(String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9%.]+/g, " ").split(" ").map(w => w.replace(/^\.+|\.+$/g, "")).filter(w => w && !AI_FILLER.has(w)).map(w => w.length > 4 ? w.replace(/(ies|es|s)$/, "") : w))]; }
@@ -1534,7 +1550,8 @@ function aiCleanQuestions(list, tidy){
   const out = [];
   (Array.isArray(list) ? list : []).forEach(q => {
     const type = ["single", "multiple", "order", "truefalse", "short"].includes(q.type) ? q.type : "single";
-    const stem = tidy(q.stem); if (!stem) return;
+    // the app shows "Select all that apply" over such a question, so the stem doesn't say it again
+    const stem = type === "multiple" ? (tidy(q.stem).replace(/^\s*\(?select all that apply[.:)]*\s*/i, "").replace(/\s*\(?\bselect all that apply[.)]*\s*$/i, "").trim() || tidy(q.stem)) : tidy(q.stem); if (!stem) return;
     let options = (Array.isArray(q.options) ? q.options : []).map(o => tidy(o)).filter(Boolean);
     if (type === "truefalse") options = ["True", "False"];
     let correct = (Array.isArray(q.correct) ? q.correct : []).map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < options.length);
@@ -1551,8 +1568,8 @@ function aiCleanQuestions(list, tidy){
   });
   return out;
 }
-const AI_RULES = "Use only the provided course material (and standard facts that agree with it). If the material is thin on a topic, skip it rather than invent details. Match the student's requested style exactly. Write clearly for a university student. Return JSON only.";
-const AI_QUIZ_SYSTEM = "You write high-quality practice exam questions. Question types: 'single' (one best answer, usually 4 options), 'multiple' (select all that apply: 5 or 6 options, 2 or more correct; start or end the stem with 'Select all that apply.'), 'order' (4 to 6 steps listed in scrambled order; 'correct' lists the option indexes in the right order), 'truefalse' (options exactly ['True','False']), and 'short' (a brief typed answer in 'answer'). 'correct' holds zero-based option indexes. Every question gets a rationale explaining why the answer is right and why the others are wrong, and 'optionNotes' with one short note per option. The student's style instructions decide the mix of question types, the stem length and format (passages, vignettes, case data, calculations) and the difficulty, so follow them exactly, including a custom format they describe in their own words. If they name an exam (AP, MCAT, USMLE, NCLEX, HESI, bar exam, CPA, FE, a professor's midterm and so on), follow that exam's format and conventions; for example, NCLEX style uses client-centered stems about what the nurse should do, with priority, first-action, safety and delegation questions and select-all-that-apply items. When no style is given, mix types sensibly. Avoid trivia and 'all of the above' or 'none of the above'. Spread questions across the whole material. Write the questions, answers and rationales with the material's own terms, definitions and phrasing, so they read like the student's notes and slides. Put the slide or page in 'source'. " + AI_RULES;
+const AI_RULES = "Use only the provided course material (and standard facts that agree with it). Write everything in the language the material is written in, unless the student's instructions name another language. If the material is thin on a topic, skip it rather than invent details. Match the student's requested style exactly. Write clearly for a university student. Return JSON only.";
+const AI_QUIZ_SYSTEM = "You write high-quality practice exam questions. Question types: 'single' (one best answer, usually 4 options), 'multiple' (select all that apply: 5 or 6 options, 2 or more correct; the app itself shows 'Select all that apply', so never write that in the stem), 'order' (4 to 6 steps listed in scrambled order; 'correct' lists the option indexes in the right order), 'truefalse' (options exactly ['True','False']), and 'short' (a brief typed answer in 'answer'). 'correct' holds zero-based option indexes. Every question gets a rationale explaining why the answer is right and why the others are wrong, and 'optionNotes' with one short note per option. In the rationale, hints and notes, name an option by what it says, never by its index, number or letter (the app shuffles the options). Ask about the subject itself, never about 'the notes', 'the sheet', 'the slides' or 'the material'. The student's style instructions decide the mix of question types, the stem length and format (passages, vignettes, case data, calculations) and the difficulty, so follow them exactly, including a custom format they describe in their own words. If they name an exam (AP, MCAT, USMLE, NCLEX, HESI, bar exam, CPA, FE, a professor's midterm and so on), follow that exam's format and conventions; for example, NCLEX style uses client-centered stems about what the nurse should do, with priority, first-action, safety and delegation questions and select-all-that-apply items. When no style is given, mix types sensibly. Avoid trivia and 'all of the above' or 'none of the above'. Spread questions across the whole material. Write the questions, answers and rationales with the material's own terms, definitions and phrasing, so they read like the student's notes and slides. Put the slide or page in 'source'. " + AI_RULES;
 // One more try when the answer came back garbled or cut off to nothing
 async function aiRetry(fn){ try { return await fn(); } catch(e) { if (e && (e.code === "bad" || e.code === "long")) return await fn(); throw e; } }
 const AI_GROUND = "Ground every item in the facts of the material above, in the material's own wording: keep its terms, definitions and phrasing as written. Never add a fact, number, date, example or definition that is not in the material, and skip a topic rather than guess. Write in the same language as the material. Plain text only (no markdown or HTML). Write simple chemistry and math directly, like H₂O, CO₂, x², Δ, →; write anything harder (fractions, roots, integrals, sums, limits, vectors, matrices, reactions with conditions) in LaTeX between single dollar signs, like $\\frac{a}{b}$, $\\int_0^1 x\\,dx$ or $\\ce{2H2 + O2 -> 2H2O}$, because the app draws it as math. The 'source' field is required: the slide number or page (like 'Slide 12' or 'p. 4'), or the section heading when the material has no pages.";
