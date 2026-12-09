@@ -34,16 +34,20 @@ const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "applicat
     const page = await ctx.newPage();
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.waitForFunction(() => window.SBPACKS && window.SBSCENE && window.__sbComp, null, {timeout: 30000});
-    const ids = Object.keys(PS.manifest().packs).filter(id => id !== "sfx");
-    fs.mkdirSync(path.join(OUT, "scene"), {recursive: true}); fs.mkdirSync(path.join(OUT, "comp"), {recursive: true});
+    const ids = Object.keys(PS.manifest().packs).filter(id => id !== "sfx" && (!process.env.ONLY || process.env.ONLY.split(",").includes(id)));
+    fs.mkdirSync(path.join(OUT, "scene"), {recursive: true}); fs.mkdirSync(path.join(OUT, "comp"), {recursive: true}); fs.mkdirSync(path.join(OUT, "scene-big"), {recursive: true});
     for (const id of ids) {
       const got = await page.evaluate(async id => {
         if (!(await SBPACKS.want(id))) return {err: "no pack"};
         // an SVG (data URL or text) drawn on a canvas, as WebP
         const pic = async (src, w, h) => { const im = new Image(); im.src = src; await im.decode(); const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const g = cv.getContext("2d"); g.drawImage(im, 0, 0, w, h); return cv.toDataURL("image/webp", 0.82); };
         const svgUrl = s => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
-        const out = {scene: {}, comp: {}};
-        if (SBSCENE.has(id)) for (const dk of [0, 1]) { const s = SBSCENE.svg(id, !!dk, 480, 300); if (!s) return {err: "no scene"}; out.scene[id + "-" + (dk ? "d" : "l")] = await pic(svgUrl(s), 480, 300); }
+        const out = {scene: {}, big: {}, comp: {}};
+        if (SBSCENE.has(id)) for (const dk of [0, 1]) {
+          const s = SBSCENE.svg(id, !!dk, 480, 300); if (!s) return {err: "no scene"}; out.scene[id + "-" + (dk ? "d" : "l")] = await pic(svgUrl(s), 480, 300);
+          // and a large one for the preview drawn big (Build Your Look), sharp on a phone's or a laptop's screen
+          const b = SBSCENE.svg(id, !!dk, 480, 300); out.big[id + "-" + (dk ? "d" : "l")] = await pic(svgUrl(b), 1152, 720);
+        }
         await new Promise(r => setTimeout(r, 50));   // the companions are drawn in full once their pack is here
         const t = __sbComp.themes().find(x => x.theme === id);
         if (t) for (const c of t.ids) { if (__sbComp.stub(c)) return {err: "still a stub: " + c}; out.comp[c] = await pic(__sbComp.still(c), 208, 208); }
@@ -51,6 +55,7 @@ const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "applicat
       }, id);
       if (got.err) throw new Error(id + ": " + got.err);
       for (const [k, v] of Object.entries(got.scene)) { fs.writeFileSync(path.join(OUT, "scene", k + ".webp"), Buffer.from(v.split(",")[1], "base64")); scenes++; }
+      for (const [k, v] of Object.entries(got.big)) fs.writeFileSync(path.join(OUT, "scene-big", k + ".webp"), Buffer.from(v.split(",")[1], "base64"));
       for (const [k, v] of Object.entries(got.comp)) { fs.writeFileSync(path.join(OUT, "comp", k + ".webp"), Buffer.from(v.split(",")[1], "base64")); comps++; }
     }
     console.log(`theme-stills: wrote ${scenes} scene pictures and ${comps} companion pictures to stills/`);

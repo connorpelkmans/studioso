@@ -1,0 +1,62 @@
+// Build Your Look's big preview (src/js/99-shop-home.js stageHtml): a scene theme shows a large, sharp still (stills/scene-big/)
+// for everyone, and the theme's own animation (SBSCENE.live, src/js/20-scenes.js) once its pack is here; the animation rests
+// when the preview is gone
+"use strict";
+const fs = require("fs"), path = require("path"), http = require("http"), assert = require("assert");
+const {chromium, executablePath} = require("./pw");
+const csp = require("../scripts/csp"), ENT = require("./ent-token-fixture"), PS = require("./pack-server");
+const root = path.join(__dirname, "..");
+let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
+
+const server = http.createServer((req, res) => {
+  const u = new URL(req.url, "http://x"); let p = decodeURIComponent(u.pathname); if (p === "/") p = "/index.html";
+  const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; }
+  const mime = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2"}[path.extname(f)];
+  res.writeHead(200, {"content-type": mime || "application/octet-stream"});
+  if (p === "/index.html") { res.end(csp.apply(fs.readFileSync(f, "utf8").replace("const PRO_ENFORCED = true;", "const PRO_ENFORCED = false;"))); return; }
+  if (p === "/bundle/app.js") { res.end(ENT.patchApp(fs.readFileSync(f, "utf8").replace("const PRO_ENFORCED = true;", "const PRO_ENFORCED = false;"))); return; }
+  fs.createReadStream(f).pipe(res);
+});
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
+  const browser = await chromium.launch({executablePath});
+  try {
+    const ctx = await browser.newContext({viewport: {width: 1280, height: 800}, deviceScaleFactor: 2, serviceWorkers: "block"});
+    await PS.route(ctx, () => ({kind: "session", ttl: 3600}));
+    await ctx.addInitScript(() => {
+      try { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); sessionStorage.setItem("seeded", "1"); } } catch (e) {}
+    });
+    const page = await ctx.newPage();
+    const errors = []; page.on("pageerror", e => errors.push(String(e && e.message || e)));
+    const act = (a, data) => page.evaluate(([a, data]) => { const b = document.createElement("button"); b.dataset.act = a; Object.assign(b.dataset, data || {}); document.body.appendChild(b); b.click(); b.remove(); }, [a, data]);
+    await page.goto(base); await page.waitForTimeout(2500);
+    await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+    await act("shop"); await page.waitForSelector("dialog[open] .sheet.shop");
+    await act("sbh-try", {kind: "skin", id: "ocean"}); await page.waitForSelector(".sbh-stage");
+
+    const still = await page.evaluate(() => { const im = document.querySelector(".sbh-stage .sp-art img"); return im ? im.getAttribute("src") : ""; });
+    ok(/^stills\/scene-big\/ocean-[ld]\.webp$/.test(still), "the big preview's still is the large picture: " + still);
+    ok(fs.existsSync(path.join(root, still)), "and it's there");
+
+    await page.waitForSelector(".sbh-stage .sc-live canvas", {timeout: 15000});
+    const pix = () => page.evaluate(() => { const c = document.querySelector(".sbh-stage .sc-live .sc-a") || document.querySelector(".sbh-stage .sc-live canvas"); return c.toDataURL().length + ":" + c.width; });
+    const st = await page.evaluate(() => { const box = document.querySelector(".sbh-stage .sp-art"), el = box.querySelector(".sc-live"), c = el.querySelector("canvas"), r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+      return {cw: c.width, shownW: r.width, covers: r.left <= b.left + 1 && r.right >= b.right - 1 && r.top <= b.top + 1 && r.bottom >= b.bottom - 1, svg: el.querySelectorAll("svg.sc-l").length}; });
+    ok(st.svg > 0 && st.covers, "the theme's own scene covers the preview, drawn as shapes: " + JSON.stringify(st));
+    ok(st.cw >= st.shownW * 1.9, "its animation is drawn at the screen's pixels (sharp), not stretched: " + JSON.stringify(st));
+    const a = await pix(); await page.waitForTimeout(700); const b = await pix();
+    ok(a !== b, "and it moves");
+
+    // a pick redrawn in place keeps the same running scene
+    const same = await page.evaluate(() => { window.__lv = document.querySelector(".sbh-stage .sc-live"); return !!window.__lv; });
+    await act("sbh-slot", {id: "card"}); await page.waitForTimeout(400);
+    ok(same && await page.evaluate(() => { const e = document.querySelector(".sbh-stage .sc-live"); return !e || e === window.__lv; }), "opening a slot doesn't build the scene again");
+
+    // gone with the preview
+    await act("sbh-go", {id: "home"}); await page.waitForTimeout(600);
+    ok(await page.evaluate(() => !document.querySelector(".sc-live")), "leaving Build Your Look stops the preview's scene");
+    ok(!errors.length, "no page errors " + errors.join(" | "));
+  } finally { await browser.close(); server.close(); }
+  console.log(`look-live.e2e.js: ${n} checks passed`);
+})().catch(e => { console.error(e); process.exit(1); });

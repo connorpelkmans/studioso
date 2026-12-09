@@ -237,7 +237,8 @@
   }
   // The large preview uses the scene's own picture, not the small bitmap kept for tiles, so it stays sharp
   function sharpPrev(s, dk){
-    const h = skinPreview(s, dk), big = window.SBUI && SBUI.thumbOrig ? SBUI.thumbOrig(s.id, dk) : "";
+    // (a scene theme's still: the large one made for this preview, stills/scene-big, not the small one the lists use)
+    const h = skinPreview(s, dk), big = (window.SBUI && SBUI.thumbOrig ? SBUI.thumbOrig(s.id, dk) : "").replace(/^stills\/scene\//, "stills/scene-big/");
     return big ? h.replace(/(<span class="sp-art[^"]*"[^>]*>\s*<img[^>]*\ssrc=")[^"]+"/, `$1${big}"`) : h;
   }
   function stageHtml(){
@@ -411,6 +412,8 @@
   function fit(){
     const st = dlg.querySelector(".sbh-stage"); if (!st) return;
     const w = st.clientWidth; if (w) st.style.setProperty("--k", (w / 320).toFixed(3));
+    // a scene theme's own animation, as it runs on the board (20-scenes.js), when its pack is here
+    try { if (window.SBSCENE && SBSCENE.live && LOOK) SBSCENE.live(st.querySelector(".sp-art"), LOOK.skin, LDARK == null ? dark() : LDARK); } catch (e) {}
   }
   addEventListener("resize", () => { if (VIEW === "look") fit(); });
   // A category page (See All): a way back to the Shop, with the page's name

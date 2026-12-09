@@ -33479,11 +33479,87 @@ const SCN20 = (() => {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TH_W} ${TH_H}" preserveAspectRatio="xMidYMid slice"><defs>${defs}</defs>${body}</svg>`;
   }
   // A theme's scene as a picture of any size (the calculator's faceplate, 99-calculator.js); null until its pack is here
-  window.SBSCENE = {has: isScene, load: id => L.load(sceneOf(id || document.documentElement.dataset.skin || "")), svg: (id, dark, w, h) => isScene(id) && L.ready(sceneOf(id)) ? thumbSvg(id, !!dark, w, h) : null};
+  // A theme's scene alive in a small box (the Style Shop's Build Your Look preview): the same scene as the still picture (480 by 300,
+  // the way the Shop frames it), its layers drawn as shapes so they stay sharp at any size, and its animation the one the app runs,
+  // on canvases at the box's real pixel size. Only with the theme's pack here (owned, or Pro): otherwise the still stays. It runs
+  // while the box is on screen and the Shop is open, at the app's frame rate, and stops by itself once the box is gone.
+  const LV_W = 480, LV_H = 300;
+  let lv = null;
+  function liveStop(){ if (!lv) return; cancelAnimationFrame(lv.raf); clearTimeout(lv.to); if (lv.io) lv.io.disconnect(); if (lv.el && lv.el.isConnected) lv.el.remove(); lv = null; }
+  function live(box, id, dark){
+    if (!box || !isScene(id)) { liveStop(); return false; }
+    const sc = sceneOf(id), sig = id + "|" + (dark ? 1 : 0);
+    // the preview redrawn (a pick, a slot opened) gives it a new box: the scene that's running moves into it
+    if (lv && lv.sig === sig && lv.el) {
+      if (lv.box !== box) { box.appendChild(lv.el); box.classList.add("sc-lv-on"); lv.box = box; if (lv.io) { lv.io.disconnect(); lv.io.observe(box); } }
+      lv.fit(); return true;
+    }
+    liveStop();
+    if (!L.ready(sc)) {
+      // a pack this account may have (a theme it owns): it's fetched, and the preview comes alive once it's here
+      const mine = typeof owns === "function" && (owns("skin", id) || (typeof PLAN !== "undefined" && PLAN && PLAN.isPro && PLAN.isPro()));
+      if (mine) L.load(sc).then(ok => { if (ok && box.isConnected && !lv) live(box, id, dark); });
+      return false;
+    }
+    let A = null, v = null, eng = null;
+    const wantEng = !!L.ENGINES[sc] && !broken.has(sc) && liveOK();
+    try { if (wantEng) { A = {}; L.setAnim(A); } v = L.buildSceneAt(sc, !!dark, LV_W, LV_H, true); L.setAnim(null); if (wantEng) eng = L.ENGINES[sc](A, v, !!dark); }
+    catch (e) { L.setAnim(null); eng = null; if (!v) return false; }
+    const el = document.createElement("span"); el.className = "sc-live"; el.setAttribute("aria-hidden", "true");
+    el.style.cssText = `position:absolute;left:50%;top:50%;width:${LV_W}px;height:${LV_H}px;transform-origin:0 0;background:${v.sky};overflow:hidden;pointer-events:none`;
+    const band = v.band.h ? `<div class="sc-band" style="position:absolute;left:0;right:0;top:${v.band.top}px;height:${v.band.h}px;background:${v.band.bg}"></div>` : "";
+    el.innerHTML = band + layerHtml(v.far, true, v, 1) + layerHtml(v.refl, true, v, 1) + layerHtml(v.mid, true, v, 1)
+      + (eng ? '<canvas class="sc-cv sc-a"></canvas>' : "") + layerHtml(v.near, false, v, 1) + (eng && eng.stat ? '<canvas class="sc-cv sc-s"></canvas>' : "") + (eng ? '<canvas class="sc-cv sc-b"></canvas>' : "");
+    el.querySelectorAll(".sc-l, .sc-cv").forEach(x => { x.style.position = "absolute"; });
+    el.querySelectorAll(".sc-cv").forEach(x => { x.style.cssText += `;left:0;top:0;width:${LV_W}px;height:${LV_H}px`; });
+    box.appendChild(el); box.classList.add("sc-lv-on");
+    const me = lv = {sig, box, el, eng, T: 0, last: 0, raf: 0, to: 0, s: 1, ctx: [], on: true};
+    // covered like the still (its middle kept), at the box's size on screen: the canvases are made for that many pixels
+    me.fit = () => {
+      const r = box.getBoundingClientRect(), w = box.offsetWidth || r.width, h = box.offsetHeight || r.height; if (!w || !h) return;
+      const k = Math.max(w / LV_W, h / LV_H), shown = r.width / w || 1;
+      el.style.transform = `translate(${-LV_W * k / 2}px,${-LV_H * k / 2}px) scale(${k})`;
+      if (!eng) return;
+      const s = Math.min(3, k * shown * Math.min(eng.maxDpr || 9, window.devicePixelRatio || 1));
+      if (Math.abs(s - me.s) < 0.01 && me.ctx.length) return;
+      me.s = s;
+      const cvs = [el.querySelector(".sc-a"), el.querySelector(".sc-b")];
+      cvs.forEach(c => { c.width = Math.round(LV_W * s); c.height = Math.round(LV_H * s); });
+      me.ctx = cvs.map(c => c.getContext("2d")); me.drawn = false;
+      const sCv = eng.stat && el.querySelector(".sc-s"); if (sCv && !me.stat) { sCv.width = eng.stat.width; sCv.height = eng.stat.height; sCv.getContext("2d").drawImage(eng.stat, 0, 0); eng.hosted = true; me.stat = true; }
+      draw1();
+    };
+    const draw1 = () => {
+      if (me.drawn && eng.idle && eng.idle(me.T)) return;
+      const uses = typeof eng.uses === "string" ? eng.uses : "ab";
+      me.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(me.s, 0, 0, me.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; });
+      eng.draw(me.ctx[0], me.ctx[1], me.T, F_BAL); me.drawn = true;
+    };
+    const step = ts => {
+      me.raf = 0; if (lv !== me) return;
+      if (!el.isConnected) { liveStop(); return; }
+      if (!me.on || document.hidden || !liveOK()) { me.last = 0; me.to = setTimeout(() => { me.raf = requestAnimationFrame(step); }, 500); return; }
+      const gap = MO() ? MO().frameMs() : FRAME_MS;
+      if (me.last && ts - me.last < gap - 1) { me.raf = requestAnimationFrame(step); return; }
+      const dt = me.last ? Math.min(0.1, (ts - me.last) / 1000) : 1 / 30; me.last = ts; me.T += dt;
+      try { eng.step(dt, me.T, F_BAL); draw1(); } catch (e) { console.warn("scene preview " + sc, e); broken.add(sc); eng = null; me.eng = null; el.querySelectorAll(".sc-cv").forEach(c => c.remove()); return; }
+      me.raf = requestAnimationFrame(step);
+    };
+    me.fit();
+    if (eng) {
+      try { eng.step(1 / 30, 0, F_BAL); me.T = 1 / 30; draw1(); } catch (e) { broken.add(sc); }
+      // scrolled out of view: it rests
+      if (window.IntersectionObserver) { me.io = new IntersectionObserver(es => { me.on = es.some(x => x.isIntersecting); }); me.io.observe(box); }
+      me.raf = requestAnimationFrame(step);
+    }
+    return true;
+  }
+  window.SBSCENE = {live, liveStop, has: isScene, load: id => L.load(sceneOf(id || document.documentElement.dataset.skin || "")), svg: (id, dark, w, h) => isScene(id) && L.ready(sceneOf(id)) ? thumbSvg(id, !!dark, w, h) : null};
   // a preview's picture that has loaded is marked, so the preview drops its own background under it (00-base.css)
   document.addEventListener("load", e => { const im = e.target; if (im && im.tagName === "IMG" && im.parentNode && im.parentNode.classList && im.parentNode.classList.contains("sc-thumb")) im.parentNode.classList.add("sp-in"); }, true);
-  // a preview picture that doesn't load is taken away, so the theme's own colours show rather than a broken image
-  document.addEventListener("error", e => { const im = e.target; if (!im || im.tagName !== "IMG" || !im.dataset || !im.dataset.scn) return; im.removeAttribute("src"); im.style.display = "none"; }, true);
+  // a preview picture that doesn't load is taken away, so the theme's own colours show rather than a broken image (a large one
+  // falls back to the small one first)
+  document.addEventListener("error", e => { const im = e.target; if (!im || im.tagName !== "IMG" || !im.dataset || !im.dataset.scn) return; const sm = (im.getAttribute("src") || "").replace("stills/scene-big/", "stills/scene/"); if (sm !== im.getAttribute("src")) { im.src = sm; return; } im.removeAttribute("src"); im.style.display = "none"; }, true);
   // Style Shop previews are still pictures made when the app is built (stills/scene/, scripts/theme-stills.js), for everyone: a
   // preview never needs the theme's pack
   hook("thumb", (id, dark) => {
@@ -80562,7 +80638,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
   }
   // The large preview uses the scene's own picture, not the small bitmap kept for tiles, so it stays sharp
   function sharpPrev(s, dk){
-    const h = skinPreview(s, dk), big = window.SBUI && SBUI.thumbOrig ? SBUI.thumbOrig(s.id, dk) : "";
+    // (a scene theme's still: the large one made for this preview, stills/scene-big, not the small one the lists use)
+    const h = skinPreview(s, dk), big = (window.SBUI && SBUI.thumbOrig ? SBUI.thumbOrig(s.id, dk) : "").replace(/^stills\/scene\//, "stills/scene-big/");
     return big ? h.replace(/(<span class="sp-art[^"]*"[^>]*>\s*<img[^>]*\ssrc=")[^"]+"/, `$1${big}"`) : h;
   }
   function stageHtml(){
@@ -80736,6 +80813,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function fit(){
     const st = dlg.querySelector(".sbh-stage"); if (!st) return;
     const w = st.clientWidth; if (w) st.style.setProperty("--k", (w / 320).toFixed(3));
+    // a scene theme's own animation, as it runs on the board (20-scenes.js), when its pack is here
+    try { if (window.SBSCENE && SBSCENE.live && LOOK) SBSCENE.live(st.querySelector(".sp-art"), LOOK.skin, LDARK == null ? dark() : LDARK); } catch (e) {}
   }
   addEventListener("resize", () => { if (VIEW === "look") fit(); });
   // A category page (See All): a way back to the Shop, with the page's name
