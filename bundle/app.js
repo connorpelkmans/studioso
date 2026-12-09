@@ -17285,8 +17285,7 @@ function courseTeamLine(people){
 function courseHeadFacts(c){
   const when = courseTimesText(c), team = String(c.instructor || "").split(/\s*(?:;|\/|&|\band\b)\s*/).filter(Boolean).map(n => ({name: n, role: "Instructor"}));
   const rows = courseTeamLine(team) + (when ? chRow("when", when) : "") + (c.room ? chRow("where", c.room) : "");
-  // a name that fits on one line (about 26 characters) leaves the card more width than height: ch-pair sets Meets and Room side by side
-  return `<ul class="c2-facts${String(c.name || "").length <= 26 ? " ch-pair" : ""}" aria-label="Class times, room and teaching team">${rows}</ul>`;
+  return `<ul class="c2-facts" aria-label="Class times, room and teaching team">${rows}</ul>`;
 }
 // Teaching Team on a course page
 function courseTeamHtml(c, staff){

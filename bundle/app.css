@@ -11598,25 +11598,29 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
   .c2-head .g2-band .btn{white-space:nowrap}
   .c2-head .g2-band .lec-x{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
-/* Sized by the header's own width (the side menu and window both change it): a wide header has the card beside the name, running down
-   beside the tabs (they sit at the left) so it doesn't push them down; a narrower one puts it under the name, its facts side by side */
+/* Sized by the header's own width (the side menu and window both change it): a wide header has the card beside the name and tabs;
+   a narrower one puts it under the name, its facts side by side */
 .c2-head{container:c2h / inline-size}
 /* From 720px the header is a grid: band on top, the ring and name in one row, the tabs right under the name, and the facts card in
-   its own column running down beside both (the last row takes whatever the card needs beyond them, so it never pushes the tabs
-   down, with a short name or a long one). The ring and name keep the overlap into the band the flex layout gave them. */
+   its own column beside both, centred on them (the last row only grows when the card is the taller, so the tabs always sit right
+   under the name). The ring and name keep the overlap into the band the flex layout gave them. */
 @media (min-width:720px){
-  .c2-head:not(.c2-sub){display:grid;grid-template-columns:2px 96px minmax(0,1fr) minmax(220px,400px) 2px;grid-template-rows:auto auto auto 1fr;column-gap:18px}
+  .c2-head:not(.c2-sub){display:grid;grid-template-columns:2px 96px minmax(0,1fr) fit-content(560px) 2px;grid-template-rows:auto auto auto 1fr;column-gap:18px}
   .c2-head:not(.c2-sub) > .g2-band{grid-column:1 / -1;grid-row:1}
   .c2-head:not(.c2-sub) > .g2-low{display:contents}
   .c2-head:not(.c2-sub) .g2-ring{grid-column:2;grid-row:2;margin-top:-22px;align-self:start}
-  .c2-head:not(.c2-sub) .g2-txt{grid-column:3 / 5;grid-row:2;margin-top:-32px;min-width:0}
+  .c2-head:not(.c2-sub) .g2-txt{grid-column:3;grid-row:2;margin-top:-32px;min-width:0}
   .c2-head:not(.c2-sub) > .cd-tabs{grid-column:1 / 4;grid-row:3;align-self:start}
-  .c2-head:not(.c2-sub) .c2-facts{grid-column:4;grid-row:2 / 5;align-self:start;margin:17px 0 14px;position:relative;z-index:1}
-  .c2-head:not(.c2-sub) .c2-facts.ch-pair{margin-top:20px}
+  .c2-head:not(.c2-sub) .c2-facts{grid-column:4;grid-row:2 / 5;align-self:center;min-width:240px;margin:16px 0;position:relative;z-index:1}
 }
+/* The card beside the name: its facts in two columns sized to their text, Teaching Team and Room on top and Meets under them
+   (two facts share one row), so it stays about as tall as the name and tabs */
 @container c2h (min-width:900px){
-  .c2-head .g2-txt{grid-column:3 !important}
-  .c2-head .c2-facts{padding:14px 18px;gap:10px}
+  .c2-head .c2-facts{padding:14px 20px;gap:10px 28px;grid-template-columns:minmax(0,max-content) minmax(0,max-content)}
+  .c2-head .c2-facts:has(li:nth-child(3)) > .ch-team{grid-area:1 / 1}
+  .c2-head .c2-facts:has(li:nth-child(3)) > .ch-where{grid-area:1 / 2}
+  .c2-head .c2-facts:has(li:nth-child(3)) > .ch-when{grid-area:2 / 1 / 3 / -1}
+  .c2-head .c2-facts:not(:has(li:nth-child(2))){grid-template-columns:minmax(0,max-content)}
   .c2-head .c2-facts .ch-ic{width:36px;height:36px;border-radius:12px}
   .c2-head .c2-facts svg{width:18px;height:18px}
   .c2-head .c2-facts .ch-t > span{font-size:1rem}
@@ -11626,19 +11630,10 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
   .c2-head .c2-facts{flex:1 1 100%;min-width:0;margin:6px 0 2px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
 }
 @media (min-width:720px){@container c2h (max-width:899px){
-  .c2-head:not(.c2-sub) .c2-facts{grid-column:2 / 5;grid-row:3;margin:10px 0 2px}
+  .c2-head:not(.c2-sub) .g2-txt{grid-column:3 / 5}
+  .c2-head:not(.c2-sub) .c2-facts{grid-column:2 / 5;grid-row:3;align-self:start;margin:12px 0 2px}
   .c2-head:not(.c2-sub) > .cd-tabs{grid-row:4;grid-column:1 / -1}
 }}
-
-/* Three facts beside a short name (ch-pair, set in 01-courses.js): Teaching Team and Room side by side on top, Meets under them, so the card stays as short as the name and tabs and the room line stays without the header growing a gap under the tabs.
-   A long name is tall enough for the three stacked rows. */
-@media (min-width:720px){@container c2h (min-width:900px){
-  .c2-head .c2-facts.ch-pair:has(li:nth-child(3)){grid-template-columns:minmax(0,max-content) minmax(0,max-content);column-gap:28px}
-  .c2-head .c2-facts.ch-pair:has(li:nth-child(3)) > .ch-team{grid-area:1 / 1}
-  .c2-head .c2-facts.ch-pair:has(li:nth-child(3)) > .ch-where{grid-area:1 / 2}
-  .c2-head .c2-facts.ch-pair:has(li:nth-child(3)) > .ch-when{grid-area:2 / 1 / 3 / -1}
-}}
-@media (min-width:720px){.c2-head:not(.c2-sub):has(.c2-facts.ch-pair li:nth-child(3)){grid-template-columns:2px 96px minmax(0,1fr) fit-content(560px) 2px}}
 /* The band's buttons keep to the right, also when they wrap under the course code */
 #view .c2-head .g2-band > .row-actions{margin-left:auto!important;justify-content:flex-end}
 /* Math, chemistry and light formatting (module 01-math.js) */
