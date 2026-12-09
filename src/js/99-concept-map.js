@@ -861,6 +861,8 @@ const EMB_COL = {youtube: "#C4302B", vimeo: "#1AB7EA", loom: "#625DF5", gdoc: "#
 const embName = e => { const nm = CMAP.PROVIDERS[e && e.p] || "Embed"; return ["youtube", "vimeo", "loom"].includes(e && e.p) ? nm + " video" : nm; };
 const EMB_SITES = "YouTube, Vimeo, Loom, Google Docs, Slides, Sheets and Drive, Word, Excel and PowerPoint for the web, Desmos, GeoGebra, PhET, Spotify, TED and Canva";
 const GOOGLE = new Set(["gdoc", "gslides", "gsheet", "gdrive"]);
+// Word, Google Docs and Google Drive show their own logo beside their name; the rest keep a dot in their color
+const embMark = p => { const lg = {mword: "word", gdoc: "gdocs", gdrive: "gdrive"}[p]; return lg && typeof APP_LOGO !== "undefined" ? `<span class="cm-emblg" aria-hidden="true">${APP_LOGO[lg](16)}</span>` : `<span class="cm-embdot" style="background:${EMB_COL[p] || "#475569"}"></span>`; };
 const GOOGLE_TIP = "If it asks you to sign in, share it in Google as Anyone with the link can view (or File, Share, Publish to web).";
 // Word, Excel and PowerPoint: a personal OneDrive file shows from its Embed code; a school or work file shows to people signed in to that school's Microsoft 365
 const MS365 = new Set(["mword", "mexcel", "mppt", "m365"]);
@@ -895,7 +897,7 @@ function embedPanel(ontoId){
     <p class="mini cm-embst" data-cm-embst aria-live="polite">Works with ${EMB_SITES}.</p><div class="cm-row"><span class="spacer"></span><button type="button" class="btn small" data-cm="err-x">Cancel</button></div></form>`;
   const f = P.querySelector("form"), inp = f.querySelector("input"), st = f.querySelector("[data-cm-embst]"), go = f.querySelector("[type=submit]");
   const check = () => { const v = inp.value.trim(), e = v ? CMAP.embedOf(v) : null; go.disabled = !e; st.classList.toggle("is-ok", !!e); st.classList.toggle("is-bad", !!v && !e);
-    st.innerHTML = !v ? `Works with ${EMB_SITES}.` : e ? `<span class="cm-embdot" style="background:${EMB_COL[e.p]}"></span>${esc(e.name)}${EMB_VIDEO.has(e.p) ? " · plays right on the map" : " · opens right on the map"}${MS365.has(e.p) && !/onedrive\.live\.com\/embed|officeapps/.test(e.e) ? `<span class="cm-embtip">${esc(MS_TIP)}</span>` : ""}${GOOGLE.has(e.p) && !e.pub ? `<span class="cm-embtip">${esc(GOOGLE_TIP)}</span>` : ""}` : /\.sharepoint\.com/i.test(v) ? "A school or work Microsoft 365 link can't show on a map. Save the file to your personal OneDrive and paste its Embed code (File, Share, Embed), or use a Google Docs link." : `That link can't play on a map. Use a link from ${EMB_SITES}.`; };
+    st.innerHTML = !v ? `Works with ${EMB_SITES}.` : e ? `${embMark(e.p)}${esc(e.name)}${EMB_VIDEO.has(e.p) ? " · plays right on the map" : " · opens right on the map"}${MS365.has(e.p) && !/onedrive\.live\.com\/embed|officeapps/.test(e.e) ? `<span class="cm-embtip">${esc(MS_TIP)}</span>` : ""}${GOOGLE.has(e.p) && !e.pub ? `<span class="cm-embtip">${esc(GOOGLE_TIP)}</span>` : ""}` : /\.sharepoint\.com/i.test(v) ? "A school or work Microsoft 365 link can't show on a map. Save the file to your personal OneDrive and paste its Embed code (File, Share, Embed), or use a Google Docs link." : `That link can't play on a map. Use a link from ${EMB_SITES}.`; };
   inp.addEventListener("input", check); inp.focus();
   f.addEventListener("submit", ev => { ev.preventDefault(); if (!addEmbed(inp.value, onto)) check(); });
 }
@@ -904,7 +906,7 @@ function player(id){
   const n = M.byId[id]; if (!n || !n.emb || !CMAP.embedOk(n.emb.e)) return;
   const e = n.emb, name = n.label || embInfo(e).tt || embName(e), cv = M.el.querySelector(".cm-canvas"), vid = EMB_VIDEO.has(e.p);
   const src = ytRef(e.p === "youtube" ? e.e + (e.e.includes("?") ? "&" : "?") + "autoplay=1" : e.e);
-  cv.insertAdjacentHTML("beforeend", `<div class="cm-player${vid && e.p !== "spotify" ? " is-video" : e.p === "spotify" ? " is-audio" : ""}" role="dialog" aria-label="${esc(name)}"><div class="cm-player-head"><span class="cm-embdot" style="background:${EMB_COL[e.p] || "#475569"}"></span><b>${esc(name)}</b><span class="spacer"></span><a class="btn small" href="${esc(e.u)}" target="_blank" rel="noopener noreferrer">Open in ${esc(CMAP.PROVIDERS[e.p] || "Browser")}</a><button type="button" class="icon-btn" data-cm="unplay" aria-label="Close">×</button></div>
+  cv.insertAdjacentHTML("beforeend", `<div class="cm-player${vid && e.p !== "spotify" ? " is-video" : e.p === "spotify" ? " is-audio" : ""}" role="dialog" aria-label="${esc(name)}"><div class="cm-player-head">${embMark(e.p)}<b>${esc(name)}</b><span class="spacer"></span><a class="btn small" href="${esc(e.u)}" target="_blank" rel="noopener noreferrer">Open in ${esc(CMAP.PROVIDERS[e.p] || "Browser")}</a><button type="button" class="icon-btn" data-cm="unplay" aria-label="Close">×</button></div>
     ${GOOGLE.has(e.p) && !/\/d\/e\//.test(e.e) ? `<p class="mini cm-player-tip">${esc(GOOGLE_TIP)}</p>` : ""}${e.p === "spotify" ? `<p class="mini cm-player-tip">Spotify plays whole songs and episodes here only when you're signed in to Spotify in this browser; otherwise it plays a 30-second preview. Open in Spotify plays the whole thing.</p>` : ""}<div class="cm-player-box"><iframe src="${esc(src)}" title="${esc(name)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox allow-forms allow-storage-access-by-user-activation"></iframe></div></div>`);
   const b = cv.querySelector(".cm-player [data-cm=unplay]"); if (b) b.focus();
 }
@@ -2563,6 +2565,7 @@ dialog:has(.cm-sheet){width:min(1180px,calc(100% - 24px));height:min(92vh,1000px
 .cm-embtip{flex-basis:100%;font-weight:400;color:var(--muted)}
 .cm-player-tip{margin:0;padding:6px 14px;border-bottom:1px solid var(--line)}
 .cm-embdot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.cm-emblg{display:inline-flex;flex:none;width:16px;height:16px;align-items:center;justify-content:center}
 /* the player appears at once, in the middle (centred by layout, not a transform, so nothing slides or replays) */
 .cm-player{position:absolute;z-index:5;inset:0;margin:auto;height:fit-content;width:min(860px,calc(100% - 24px));max-height:calc(100% - 24px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px -12px rgb(0 0 0/.45);overflow:hidden}
 .cm-picview{width:min(1100px,calc(100% - 24px));height:calc(100% - 24px)}

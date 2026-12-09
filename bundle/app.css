@@ -11009,15 +11009,11 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .menu-list.ml-go > button > span{flex:1 1 auto;min-width:0}
 .menu-list.ml-go > button:not(:disabled)::after{content:"";flex:none;width:8px;height:8px;margin-inline:12px 6px;border:solid color-mix(in srgb,var(--muted) 80%,transparent);border-width:2px 2px 0 0;transform:rotate(45deg)}
 .menu-list.ml-go > button:not(:disabled):is(:hover,:focus-visible)::after{border-color:var(--accent)}
-/* Export notes: each way out is a card with an icon of what it does (download, copy into a new doc, upload), so the
-   three read as buttons, not as three captions */
+/* Export notes: each way out is a card led by that app's own logo (Word, Google Docs, Google Drive), on white so the logos
+   keep their own colors in dark mode too, so the three read as buttons, not as three captions */
 .nx-opt{grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:start;box-shadow:0 1px 3px rgba(14,42,86,.06)}
-.nx-opt::before{content:"";grid-row:1 / span 2;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,var(--surface)) var(--nx-ic) center/18px no-repeat}
+.nx-ic{grid-row:1 / span 2;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#fff;border:1px solid var(--line)}
 .nx-opt > b{align-self:center}
-.nx-opt[data-nx="word"]{--nx-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f5fd6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12M7 10l5 5 5-5M5 21h14'/%3E%3C/svg%3E")}
-.nx-opt[data-nx="gdoc"]{--nx-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f5fd6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='13' rx='2'/%3E%3Cpath d='M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2'/%3E%3C/svg%3E")}
-.nx-opt[data-nx="gdrive"]{--nx-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f5fd6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-1 9.5'/%3E%3Cpath d='M12 12v9M9 15l3-3 3 3'/%3E%3C/svg%3E")}
-[data-theme="dark"] .nx-opt::before{filter:brightness(1.6)}
 /* Group sessions on a computer: I'm In, Maybe and Can't are one answer, so they join into one segmented control,
    set apart from Add to My Calendar and the rest */
 @media (min-width:640px){
@@ -11055,7 +11051,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 #dlg .link-btn.cyc-q{color:var(--accent)!important;font-weight:600;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:3px;min-height:40px}
 #dlg .link-btn.cyc-q:hover{text-decoration-color:currentColor}
 /* three across (wider screens): the icon sits above the name, so the description keeps the card's width */
-@media (min-width:561px){ .nx-opt{grid-template-columns:minmax(0,1fr)} .nx-opt::before{grid-row:auto;margin-bottom:6px} }
+@media (min-width:561px){ .nx-opt{grid-template-columns:minmax(0,1fr)} .nx-ic{grid-row:auto;margin-bottom:6px} }
 /* Task Board grouped by course: the lane's heading already names the course, so its cards drop the course tab and
    keep a thin bar of its color instead */
 .lane .lane-board .card.has-tab > .card-course{display:none!important}
@@ -11128,6 +11124,14 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   .sx-types{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent),linear-gradient(#000,#000);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent),linear-gradient(#000,#000);-webkit-mask-size:100% 100%,100% 1px;mask-size:100% 100%,100% 1px;-webkit-mask-position:0 0,0 100%;mask-position:0 0,0 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat} /* the divider under the chips stays whole */
   @supports (animation-timeline:scroll()){:is(.sx-types,.sx-scope){animation:gt-a linear both,gt-b linear both;animation-timeline:scroll(self inline),scroll(self inline);animation-range:0 32px,calc(100% - 32px) 100%}}
 }
+
+/* An app's own logo (APP_LOGO): its size, shown as made */
+.app-lg{display:inline-block;flex:none;vertical-align:middle}
+.app-lg-drive{width:var(--lg);height:var(--lg);display:inline-grid;place-items:center}
+.app-lg-drive svg{width:100%;height:auto;display:block}
+/* A file whose app has its own icon (a Word file): the icon on white, in the same tile */
+.ficon.k-app{background:#fff;border:1px solid var(--line)}
+.tf-files .ficon.k-app img{width:18px;height:18px}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
