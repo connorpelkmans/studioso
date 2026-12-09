@@ -53,7 +53,7 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
       await new Promise(r => setTimeout(r, 1200));
       try { route.fulfill(gem(/url_context/.test(body) ? "```json\n" + JSON.stringify({status: "unreachable", reason: "The page didn't load."}) + "\n```" : /small, cute study companion/.test(body) ? JSON.stringify({line: "hi"}) : JSON.stringify(CARDS))); } catch (e) {}
     });
-    await ctx.addInitScript(seed => { window.__SB_TEST = true; try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
+    await ctx.addInitScript(seed => { window.__SB_TEST = true; window.__SB_ADULT = true; try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
       localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } catch (e) {} }, SEED);
     const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
     await page.goto(base); await page.waitForFunction(() => window.__sbSync && window.SBLINKCARDS && window.SBCOMP); await page.waitForTimeout(500);
@@ -76,7 +76,7 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     // never sends the video anywhere
     { const c2 = await browser.newContext({viewport: {width: 1381, height: 961}, serviceWorkers: "block"}); const sent = [];
       await c2.route(/generativelanguage\.googleapis\.com/, route => { const body = route.request().postData() || ""; sent.push(body); route.fulfill(gem(JSON.stringify(/The student pasted its transcript/.test(body) ? VIDEO_NOTES : /small, cute study companion/.test(body) ? {line: "hi"} : CARDS))); });
-      await c2.addInitScript(seed => { window.__SB_TEST = true; try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1");
+      await c2.addInitScript(seed => { window.__SB_TEST = true; window.__SB_ADULT = true; try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1");
         localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } catch (e) {} }, SEED);
       const p2 = await c2.newPage(); const e2 = []; p2.on("pageerror", e => e2.push(e.message));
       await p2.goto(base); await p2.waitForFunction(() => window.__sbSync && window.SBLINKCARDS);

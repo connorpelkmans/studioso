@@ -296,6 +296,8 @@ function normTask(t){
   if (!Array.isArray(t.dependsOn)) t.dependsOn = [];
   if (!Array.isArray(t.history)) t.history = [];
   t.pct = Math.max(0, Math.min(100, Number(t.pct) || 0));
+  // hours needed can't be negative or not a number (the form's box has no lower limit of its own once typed past)
+  if (t.hours !== null && t.hours !== undefined) { const h = Number(t.hours); t.hours = t.hours !== "" && Number.isFinite(h) && h >= 0 ? h : null; }
   if (!STATUS_LABEL[t.status]) t.status = "todo";
   if (!PRIO[t.priority]) t.priority = "med";
   if (!Array.isArray(t.checklist)) t.checklist = [];
