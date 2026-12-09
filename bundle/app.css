@@ -11602,7 +11602,7 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
    beside the tabs (they sit at the left) so it doesn't push them down; a narrower one puts it under the name, its facts side by side */
 .c2-head{container:c2h / inline-size}
 @container c2h (min-width:900px){
-  .c2-head .c2-facts{flex-basis:400px;margin-top:48px;margin-bottom:-70px;padding:14px 18px;gap:10px;position:relative;z-index:1}
+  .c2-head .c2-facts{flex-basis:400px;margin-top:42px;margin-bottom:-64px;padding:14px 18px;gap:10px;position:relative;z-index:1}
   .c2-head .c2-facts .ch-ic{width:36px;height:36px;border-radius:12px}
   .c2-head .c2-facts svg{width:18px;height:18px}
   .c2-head .c2-facts .ch-t > span{font-size:1rem}
