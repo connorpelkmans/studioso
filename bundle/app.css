@@ -11140,7 +11140,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 /* Focus timer on phones: the routine picker looks as it does on a computer: a rounded track with a thin border, the chosen
    routine on a soft pill in the timer's colour (its name and times in that colour), the others' names in ink over lighter times */
 @media (max-width:639px){
-  #pomoDlg .pr-chips.segb{background:var(--soft)!important;border:1px solid var(--line)!important;border-radius:999px!important;padding:3px!important;gap:2px!important}
+  #pomoDlg .pr-chips.segb{background:var(--field,var(--surface))!important;border:1px solid var(--line)!important;border-radius:999px!important;padding:3px!important;gap:2px!important}
   #pomoDlg .pr-chips.segb > .rt-chip{border-radius:999px!important;min-height:48px;padding:6px 4px!important}
   #pomoDlg .pr-chips.segb > .rt-chip::before{display:none!important}
   #pomoDlg .pr-chips.segb > .rt-chip.on{background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important}
@@ -11151,7 +11151,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 /* Focus timer on phones: Focus / Short Break / Long Break matches the routine picker and the computer: a rounded, bordered
    track, the chosen mode on a soft pill in the timer's colour, the others in ink */
 @media (max-width:639px){
-  #pomoDlg .pomo-modes.segb{background:var(--soft)!important;border:1px solid var(--line)!important;border-radius:999px!important;padding:3px!important;gap:2px!important}
+  #pomoDlg .pomo-modes.segb{background:var(--field,var(--surface))!important;border:1px solid var(--line)!important;border-radius:999px!important;padding:3px!important;gap:2px!important}
   #pomoDlg .pomo-modes.segb > button{border-radius:999px!important;min-height:40px;color:var(--ink)!important;font-weight:500!important}
   #pomoDlg .pomo-modes.segb > button::before{display:none!important}
   #pomoDlg .pomo-modes.segb > button[aria-pressed="true"]{font-weight:600!important;background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important}
