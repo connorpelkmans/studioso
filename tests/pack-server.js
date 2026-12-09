@@ -33,5 +33,7 @@ async function route(ctx, policy, log){
   });
   return calls;
 }
+// theme-packs/ isn't in git (it's made from the source): a fresh checkout, CI's, makes it here first
+if (!fs.existsSync(path.join(root, "theme-packs", "manifest.json"))) require("../scripts/theme-packs").build();
 const manifest = () => JSON.parse(fs.readFileSync(path.join(root, "theme-packs", "manifest.json"), "utf8"));
 module.exports = {route, manifest, uidOf};

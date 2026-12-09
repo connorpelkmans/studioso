@@ -5,6 +5,7 @@
 // place of a companion whose theme's pack isn't here). Made from the packs themselves (scripts/theme-packs.js) by the app's own
 // drawing code, in a browser (Playwright, as the tests use). Run it after changing a scene or a companion, and commit stills/.
 "use strict";
+/* global window, document, Image, SBPACKS, SBSCENE, __sbComp */   // page.evaluate code runs in the browser
 const fs = require("fs"), path = require("path"), http = require("http");
 const root = path.join(__dirname, "..");
 const {chromium, executablePath} = require("../tests/pw");
