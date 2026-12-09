@@ -5486,7 +5486,7 @@ function trialOutPop(why){
   qodPop(`<div class="qod-eyebrow">Studyboard AI Pro</div><h2 id="qodT">${today ? "That's Today's Free AI" : "You've Used Your Free Weeks' AI"}</h2>
     <p class="te-lead">${today ? "You've used today's share of Studyboard AI Pro. More comes tomorrow." : "You've used all the Studyboard AI Pro your free weeks include."} If you'd like to keep going${today ? " today" : ""}:</p>
     <div class="to-opts">
-      <button type="button" class="to-opt pro" data-qod-close data-to="pro"><span class="to-ic">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'}</span><span class="to-t"><b>Get Pro</b><span>About ${x}× as much Studyboard AI Pro every week, on any device, starting right away.</span></span></button>
+      <button type="button" class="to-opt pro" data-qod-close data-to="pro"><span class="to-ic">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'}</span><span class="to-t"><b>Get Pro</b><span>About <b>${x}x</b> as much Studyboard AI Pro every week, on any device, starting right away.</span></span></button>
       ${w ? `<button type="button" class="to-opt" data-qod-close data-to="dev"><span class="to-ic dev">${'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'}</span><span class="to-t"><b>Studyboard AI Free ${esc(gb)}</b><span>Download it to run on this computer, free and private. ${w.gb ? `About ${esc(w.gb)} GB, ready in a few minutes on Wi-Fi.` : "Ready in a few minutes."}</span></span></button>` : ""}
     </div>
     <div class="qod-foot"><button type="button" class="btn" data-qod-close data-to="no">${today ? "Wait for Tomorrow" : "Not Now"}</button></div>`, "reward te-pop to-pop qod-plain");
@@ -5495,14 +5495,14 @@ function trialOutPop(why){
   pop.addEventListener("click", ev => {
     const b = ev.target.closest && ev.target.closest("[data-to]"); if (!b) return;
     const t = b.dataset.to;
-    if (t === "pro") setTimeout(() => { try { PLAN.openSheetPick("Pro gives you about " + x + " times as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }, 280);
+    if (t === "pro") setTimeout(() => { try { PLAN.openSheetPick("Pro gives you about " + x + "x as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }, 280);
     if (t === "dev" && w) { try { devLs.set(AI_READY_ASKED, "1"); aiReadyStart(w); toast(`Studyboard AI Free ${gb} is downloading in the background. Once it's ready, it takes over when your free Studyboard AI Pro runs out.`); } catch (e) {} }
   });
   return true;
 }
 function trialOutNote(why){
   const W = AI_TRIAL_WORDS[why] || AI_TRIAL_WORDS.today;
-  try { toast(W.err, null, {label: "See Pro", fn: () => { try { PLAN.openSheetPick("Pro gives you about " + (AI_PRO_X) + " times as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }}); } catch (e) {}
+  try { toast(W.err, null, {label: "See Pro", fn: () => { try { PLAN.openSheetPick("Pro gives you about " + (AI_PRO_X) + "x as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }}); } catch (e) {}
 }
 if (window.__SB_TEST) window.__SB_TRIALNOTE = why => { trialOutNote(why); };
 function aiProPrompt(why, own){
@@ -7818,7 +7818,8 @@ window.SBATTEST = (() => {
    Students see percentages and words, never cents. Everything they made with it stays theirs when it ends. */
 // The owner's decisions (the AI server holds the real amounts): 2 months; a share is "low" at 25% left
 const STARTER_MONTHS = 2, STARTER_LOW_PCT = 25;
-const AI_PRO_X_LINE = "about " + AI_PRO_X + " times as much AI";
+const AI_PRO_X_LINE = "about " + AI_PRO_X + "x as much AI";
+const AI_PRO_X_HTML = "about <b>" + AI_PRO_X + "x</b> as much AI";
 // Offers pace themselves: no offer popup within a day of another one or of a Pro sheet (studyboard:proShownAt, as 99-offers.js), and
 // within the app's own pacing for suggestions it makes by itself (window.SBPACE, 99-pro-pace.js: at most 1 a day, 3 a week)
 const STPACE = {
@@ -7901,7 +7902,7 @@ function aiStarterCard(){
     <div class="st-rows">${row("st-shared", `Shared: ${p(s.sharedUsed)}% used${weekLine}`, p(s.sharedUsed))}${showExam ? row("st-exam", `Saved for your exam: ${p(s.examUsed)}% used`, p(s.examUsed)) : ""}${showPaper ? row("st-paper", `Saved for your paper: ${p(s.paperUsed)}% used`, p(s.paperUsed)) : ""}</div>
     ${s.bonus ? "" : `<p class="sbai-note st-bonus">Add your courses or sync your school to get more AI for your first ${STARTER_MONTHS} months.</p>`}
     ${s.ended ? `<p class="sbai-note st-end">Your first ${STARTER_MONTHS} months of AI for Pro tools have ended. Everything you made stays yours.</p>` : ""}
-    <p class="sbai-note st-pro">Pro gives you ${AI_PRO_X_LINE}, and no limits on Pro tools.</p>
+    <p class="sbai-note st-pro">Pro gives you ${AI_PRO_X_HTML}, and no limits on Pro tools.</p>
     <p class="sbai-note st-pro-btn"><button type="button" class="link-btn" data-st-pro>See Pro</button></p></div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-st-pro]"); if (b) { e.preventDefault(); aiStarterSeePro(); } });
@@ -7992,7 +7993,7 @@ function aiStarterPop(o){
     <p class="te-lead">${o.lead}</p>
     ${made ? `<p class="te-lead st-made">${esc(made)}</p>` : ""}
     ${ex && o.kind !== "week" ? `<p class="te-lead st-next">For ${esc(ex.title)} on ${esc(fmtDate(ex.due))}, Pro gives you a Mock Exam and a Prep Plan with no limits.</p>` : ""}
-    <p class="te-lead st-x">With Pro you get ${AI_PRO_X_LINE} every week, and no limits on Pro tools.</p>
+    <p class="te-lead st-x">With Pro you get ${AI_PRO_X_HTML} every week, and no limits on Pro tools.</p>
     ${pm && o.kind !== "week" ? `<p class="te-lead st-price">Pro Yearly works out to ${esc(pm)} a month.</p>` : ""}
     <p class="te-lead"><button type="button" class="link-btn" data-qod-close data-st="ai">See Your AI</button></p>
     <div class="qod-foot"><button type="button" class="btn" data-qod-close data-st="no">Not Now</button><button type="button" class="btn primary" data-qod-close data-st="pro">See Pro</button></div>`, "reward te-pop to-pop qod-plain st-pop st-" + o.kind);
@@ -31451,7 +31452,7 @@ window.__sbPlanObj = () => PLAN;
     let tried = []; try { tried = (window.SBGS && SBGS.tried ? SBGS.tried() : []).filter(x => !(tasted && x === "Studyboard AI Pro")); } catch (e) {}
     const triedLine = tried.length ? `<p class="te-tried">In your free weeks you used ${esc(tried.length > 1 ? tried.slice(0, -1).join(", ") + " and " + tried[tried.length - 1] : tried[0])}. ${tried.length > 1 ? "They're" : "It's"} part of Pro.</p>` : "";
     qodPop(`<div class="qod-eyebrow">Your Free Weeks</div><h2 id="qodT">Your Free Weeks of Pro Have Ended</h2>
-      <p class="te-lead">${tasted ? `You've been using <b>Studyboard AI Pro</b>. With Pro, you get <b class="te-x">about ${x}× as much</b> every week.` : `Pro includes <b class="te-x">Studyboard AI Pro</b>, AI on any device with nothing to set up.`}</p>
+      <p class="te-lead">${tasted ? `You've been using <b>Studyboard AI Pro</b>. With Pro, you get <b class="te-x">about ${x}x as much</b> every week.` : `Pro includes <b class="te-x">Studyboard AI Pro</b>, AI on any device with nothing to set up.`}</p>
       ${bars}
       <ul class="te-perks" aria-label="With Pro">${perks.map(([t, ic]) => `<li>${ic}<span>${esc(t)}</span></li>`).join("")}</ul>
       ${yi ? `<div class="te-deal"><span class="te-deal-tag">${introName(yi)}</span><span><s>${esc(yi.regular)}</s> <b>${esc(yi.price)}</b> your first year, until ${esc(yi.until)}</span></div>` : ""}
@@ -32220,7 +32221,7 @@ window.__sbPlanObj = () => PLAN;
         ${paywall() && pro && !aiIncluded() && !plusNow() && !aiPending() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">${esc(trialing(ent()) && (ent() || {}).source === "welcome" ? (typeof aiProTrial === "function" && aiProTrial() ? "Your free weeks include a little Studyboard AI Pro each day. Subscribe to Pro for much more, every day." : "Studyboard AI Pro isn't part of the free weeks. Subscribe to Pro to get it now.") : "Your Pro was granted, so it doesn't include Studyboard AI Pro. Subscribe to Pro to add it. You keep everything you have now.")}</p></div>${priceButtons()}${webAltHtml()}` : ""}
         ${pro || !paywall() ? "" : `<h3 class="fsec plan-prod-h">What Pro Adds</h3>${SP && SP.productsHtml ? SP.productsHtml() : ""}`}
         ${free ? taste : ""}
-        ${free && typeof aiProStarter === "function" && aiProStarter() ? `<p class="plan-taste plan-starter mini">${IC.spark}<span><b>Studyboard AI Pro:</b> About ${typeof AI_PRO_X === "number" ? AI_PRO_X : 40} times as much AI as your first 2 months, and no limits on Pro tools.</span></p>` : ""}
+        ${free && typeof aiProStarter === "function" && aiProStarter() ? `<p class="plan-taste plan-starter mini">${IC.spark}<span><b>Studyboard AI Pro:</b> About <b>${typeof AI_PRO_X === "number" ? AI_PRO_X : 40}x</b> as much AI as your first 2 months, and no limits on Pro tools.</span></p>` : ""}
         <p class="plan-free mini">${IC.check}<span>Always free: Board, Due Dates, Schedule, Focus, notes (with photos), flashcards, grades, reminders, PDF reading and highlights, Term Recap, Brightspace, Canvas and Blackboard sync, and AI with your own key.</span></p>
         ${paywall() ? `<p class="plan-state mini" role="status"><b>Plan:</b> ${esc(planLabel())}</p>` : ""}
         ${pro || !paywall() ? (SP && SP.extrasHtml ? SP.extrasHtml(true) : "") : ""}

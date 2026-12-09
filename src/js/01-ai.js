@@ -1171,7 +1171,7 @@ function trialOutPop(why){
   qodPop(`<div class="qod-eyebrow">Studyboard AI Pro</div><h2 id="qodT">${today ? "That's Today's Free AI" : "You've Used Your Free Weeks' AI"}</h2>
     <p class="te-lead">${today ? "You've used today's share of Studyboard AI Pro. More comes tomorrow." : "You've used all the Studyboard AI Pro your free weeks include."} If you'd like to keep going${today ? " today" : ""}:</p>
     <div class="to-opts">
-      <button type="button" class="to-opt pro" data-qod-close data-to="pro"><span class="to-ic">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'}</span><span class="to-t"><b>Get Pro</b><span>About ${x}× as much Studyboard AI Pro every week, on any device, starting right away.</span></span></button>
+      <button type="button" class="to-opt pro" data-qod-close data-to="pro"><span class="to-ic">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'}</span><span class="to-t"><b>Get Pro</b><span>About <b>${x}x</b> as much Studyboard AI Pro every week, on any device, starting right away.</span></span></button>
       ${w ? `<button type="button" class="to-opt" data-qod-close data-to="dev"><span class="to-ic dev">${'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'}</span><span class="to-t"><b>Studyboard AI Free ${esc(gb)}</b><span>Download it to run on this computer, free and private. ${w.gb ? `About ${esc(w.gb)} GB, ready in a few minutes on Wi-Fi.` : "Ready in a few minutes."}</span></span></button>` : ""}
     </div>
     <div class="qod-foot"><button type="button" class="btn" data-qod-close data-to="no">${today ? "Wait for Tomorrow" : "Not Now"}</button></div>`, "reward te-pop to-pop qod-plain");
@@ -1180,14 +1180,14 @@ function trialOutPop(why){
   pop.addEventListener("click", ev => {
     const b = ev.target.closest && ev.target.closest("[data-to]"); if (!b) return;
     const t = b.dataset.to;
-    if (t === "pro") setTimeout(() => { try { PLAN.openSheetPick("Pro gives you about " + x + " times as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }, 280);
+    if (t === "pro") setTimeout(() => { try { PLAN.openSheetPick("Pro gives you about " + x + "x as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }, 280);
     if (t === "dev" && w) { try { devLs.set(AI_READY_ASKED, "1"); aiReadyStart(w); toast(`Studyboard AI Free ${gb} is downloading in the background. Once it's ready, it takes over when your free Studyboard AI Pro runs out.`); } catch (e) {} }
   });
   return true;
 }
 function trialOutNote(why){
   const W = AI_TRIAL_WORDS[why] || AI_TRIAL_WORDS.today;
-  try { toast(W.err, null, {label: "See Pro", fn: () => { try { PLAN.openSheetPick("Pro gives you about " + (AI_PRO_X) + " times as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }}); } catch (e) {}
+  try { toast(W.err, null, {label: "See Pro", fn: () => { try { PLAN.openSheetPick("Pro gives you about " + (AI_PRO_X) + "x as much Studyboard AI Pro every week.", "yearly"); } catch (e) {} }}); } catch (e) {}
 }
 if (window.__SB_TEST) window.__SB_TRIALNOTE = why => { trialOutNote(why); };
 function aiProPrompt(why, own){
