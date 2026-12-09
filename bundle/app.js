@@ -15137,8 +15137,8 @@ function sessHead(kick, title, meta){
 }
 /* ===== module: 01-sfx.js ===== */
 /* Sound effects for rewarding moments: coins counting up, chests opening, the prize wheel, buying and unlocking accessories, holiday
-   presents, a quiz, Learn or Match answer right (and, softly, wrong), a daily goal reached, Bucks bought, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
-   a task is quiet). They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
+   presents, a quiz, Learn or Match answer right (and, softly, wrong), a daily goal reached, Bucks bought, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered, a streak milestone and
+   the credits for a finished task. They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
    metallophone, a glockenspiel, a shop's counter bell), cut, tuned and mixed into short files in sounds/ (all public domain, CC0:
    sounds/CREDITS.md says where each came from, and tools/make-sounds.py rebuilds them). They load once, a few seconds after the app
    opens, and are kept for offline use. The prize wheel's whoosh and ticks are still made here with Web Audio, and the Web Audio
@@ -51212,11 +51212,11 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   viewCourseDetail = function(c){
     const html = origDetail.apply(this, arguments);
     const tab = (ui.courseTab === "grades" || (ui.courseTab === "lectures" && window.SBLEC)) && ui.courseTabFor === c.id ? ui.courseTab : "info";
-    // the tabs sit inside the course header (<!--cd-tabs-->); the page body starts at <!--cd-body-->
+    // the tabs sit inside the course header (<!--cd-tabs-->), the same header on every tab; the page body starts at <!--cd-body-->
     const mb = html.indexOf("<!--cd-body-->");
     if (mb >= 0) {
       const tabsM = courseTabs(tab, [["info", "Overview"], ["grades", "Grades"]].concat(window.SBLEC ? [["lectures", "Classes"]] : []));
-      const head = html.slice(0, mb).replace("<!--cd-tabs-->", tabsM).replace('class="detail-head c2-head"', tab === "info" ? 'class="detail-head c2-head"' : 'class="detail-head c2-head c2-sub"'), body = html.slice(mb);
+      const head = html.slice(0, mb).replace("<!--cd-tabs-->", tabsM), body = html.slice(mb);
       if (tab === "grades") { try { return head + (c.dropped ? `<p class="mini gr-drop-note" role="note" style="margin:0 0 10px"><b>Dropped (W).</b> This course is left out of your average and GPA. Its marks are kept here.</p>` : "") + gradeCard(c); } catch (err) { console.warn("grades: card", err); return html; } }
       if (tab === "lectures") return head + (window.SBCLS ? SBCLS.listHtml(c) + SBLEC.listHtml(c, {quiet: true, title: "Other Recordings", skip: new Set(lecturesSkip(c))}) : SBLEC.listHtml(c));
       return head + body;
@@ -66574,9 +66574,11 @@ var SBSC = (() => {
     mount(o);
     requestAnimationFrame(() => o.classList.add("show"));
     try { if (typeof sbHaptic === "function") sbHaptic("success"); } catch (e) {}
-    // (no sound for this small screen: a task done is quiet)
-    // (focus time kept from a skipped or reset session: a coin lands when the count finishes, so the credits are heard as well as seen)
-    setTimeout(() => countUp(o.querySelector("[data-n]"), 0, r.gained, 600, r.kind === "focus" ? () => sfx("coinLand") : null), still ? 0 : 250);
+    // its sound, smaller than the big screen's: a few coins while the credits count up, and a ding when they land, so they're heard as
+    // well as seen (no stinger first: finishing a task is everyday)
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["coin", "coinLand"]); } catch (e) {}
+    setTimeout(() => coinRun(Math.min(r.gained, 9), 600), still ? 0 : 250);
+    setTimeout(() => countUp(o.querySelector("[data-n]"), 0, r.gained, 600, () => sfx("coinLand")), still ? 0 : 250);
     if (r.ready && r.ready.length) setTimeout(chime, still ? 0 : 450);
     let closed = false;
     const close = () => { if (closed) return; closed = true; o.classList.remove("show"); setTimeout(() => { try { if (o.hidePopover && o.matches(":popover-open")) o.hidePopover(); } catch (e) {} o.remove(); rOpen = false; paintPills(); setTimeout(showNext, 200); }, still ? 0 : 300); };
@@ -68338,8 +68340,8 @@ var COMP_ACC_MORE = K => {
     return RECTS.list;
   };
   function spotCheck(c, px, f){
-    const rg = range(px);
-    if (c.left < rg.L - 0.5 || c.left > rg.R + 0.5 || c.top < rg.T - 0.5 || c.top > rg.B + 0.5) return {hard: true};
+    const rg = range(px), sl = c.gap ? 8.5 : 0.5;
+    if (c.left < rg.L - sl || c.left > rg.R + sl || c.top < rg.T - 0.5 || c.top > rg.B + 0.5) return {hard: true};
     if (f.shown && c.left + px * 0.9 > f.left - 4 && c.left + px * 0.1 < f.right + 4 && c.top + px > f.top - 4 && c.top < f.bottom + 4) return {hard: true};
     // (a toast isn't a reason to find a new spot: it's there a moment, and duck() steps it aside just far enough)
     // the drawing's own outline with a little room (not a fixed box: a slim companion fits a narrower gap)
@@ -68372,19 +68374,21 @@ var COMP_ACC_MORE = K => {
         // mirrored: the gap between the page's right edge and the menu
         const vr = v.getBoundingClientRect().right, artW = px * (e.r - e.l), mid = (vr + g.sideR) / 2;
         if (g.sideR - vr >= artW * 0.85) {
-          const x = Math.min(Math.floor(R), Math.round(mid - px * bodyMid(cur)));
+          const x = Math.min(Math.floor(R) + 8, Math.round(mid - px * bodyMid(cur)));
           for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.r > vr + 2) out.splice(i, 1);
-          if (x >= L && x <= R + 0.5) out.push({left: x, top: ground, kind: "ground", gap: true, score: -1000});
+          if (x >= L && x <= R + 8.5) out.push({left: x, top: ground, kind: "ground", gap: true, score: -1000});
         }
       } else if (g.sideNav && v) {
         const vl = v.getBoundingClientRect().left, artW = px * (e.r - e.l), mid = (g.side + vl) / 2;
         // (a gap a few pixels narrower than the drawing still holds it, centred: it used to be squeezed against the menu instead)
         if (vl - g.side >= artW * 0.85) {
-          const x = Math.max(Math.ceil(L), Math.round(mid - px * bodyMid(cur)));
+          // (centred on its body even when its whole drawing, with its shadow and the room kept for its sway, is a little wider than
+          // the gap: it may then reach a few pixels past the menu's edge, rather than being pushed off-centre toward the page)
+          const x = Math.max(Math.ceil(L) - 8, Math.round(mid - px * bodyMid(cur)));
           // any other spot in the gap, or half in it and half over the page's edge, gives way to the middle one
           for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.l < vl - 2) out.splice(i, 1);
           // its default home on every page: it's only passed over when something there is in the way
-          if (x >= L - 0.5 && x <= R) out.push({left: x, top: ground, kind: "ground", gap: true, score: -1000});
+          if (x >= L - 8.5 && x <= R) out.push({left: x, top: ground, kind: "ground", gap: true, score: -1000});
         }
       }
     } catch (err) {}
@@ -68395,7 +68399,8 @@ var COMP_ACC_MORE = K => {
     return out;
   }
   // Where the middle of its body is across its box (0.5 is the middle), without its accessories or the room kept around it: in the
-  // gap beside the side menu it's the body that's centred, so a pencil or a cape sticking out to one side doesn't push it over
+  // gap beside the side menu it's the body that's centred, so a pencil or a cape sticking out to one side doesn't push it over.
+  // (A theme's companion is a stand-in picture until its pack loads: nothing is measured or kept from that, see packComps)
   const BODY_MID = {};
   function bodyMid(c){
     if (!c) return 0.5;
@@ -68410,7 +68415,7 @@ var COMP_ACC_MORE = K => {
         host.remove();
         if (r > l) m = Math.max(0.3, Math.min(0.7, (l + r) / 2 / VB));
       } catch (e) {}
-      BODY_MID[c.id] = m;
+      if (!c.stub) BODY_MID[c.id] = m;
     }
     return m;
   }
@@ -68430,11 +68435,11 @@ var COMP_ACC_MORE = K => {
         host.remove();
         if (bot > top) u = Math.max(0, Math.min(18, (top + bot) / 2 - 62));
       } catch (e) {}
-      SEAT_LIFT[c.id] = u;
+      if (!c.stub) SEAT_LIFT[c.id] = u;
     }
     return Math.round(u / VB * px);
   }
-  let spotKind = "", spotSig = "";
+  let spotKind = "", spotSig = "", atGap = false, reGap = false;
   // where it may be carried and dropped: on screen, with clear room beside the side menu (lifted and swaying, it reaches a
   // little wider than when it stands)
   function dropRange(px, fresh){
@@ -68446,8 +68451,8 @@ var COMP_ACC_MORE = K => {
       const v = g.sideNav && document.getElementById("view"), e = vext || measureArt() || DEF_ART;
       if (v) {
         const vr = v.getBoundingClientRect(), artW = px * (e.r - e.l);
-        if (!g.rtl && vr.left - g.side >= artW * 0.85) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(range(px).L, Math.round((g.side + vr.left) / 2 - px * bodyMid(cur))));
-        if (g.rtl && g.sideR - vr.right >= artW * 0.85) rg.R = Math.max(Math.min(rg.L, rg.R), Math.min(range(px).R, Math.round((vr.right + g.sideR) / 2 - px * bodyMid(cur))));
+        if (!g.rtl && vr.left - g.side >= artW * 0.85) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(range(px).L - 8, Math.round((g.side + vr.left) / 2 - px * bodyMid(cur))));
+        if (g.rtl && g.sideR - vr.right >= artW * 0.85) rg.R = Math.max(Math.min(rg.L, rg.R), Math.min(range(px).R + 8, Math.round((vr.right + g.sideR) / 2 - px * bodyMid(cur))));
       }
     } catch (err) {}
     return rg;
@@ -68495,6 +68500,11 @@ var COMP_ACC_MORE = K => {
     // it stays where it is while that spot is still clear, at its size on this page too (Courses draws it full size, the Board a
     // little smaller), so opening a page doesn't send it walking across the screen
     if (!fresh && here && spotKind) {
+      // standing in the gap beside the side menu: its middle is worked out again for the companion drawn now. Another companion, or a
+      // theme's real drawing in place of its stand-in, keeps the box where the last one stood, and its body isn't always the same
+      // width or in the same place in its box, so it sat a few pixels to one side.
+      // (a new companion tries the gap again too: the one before may have been too wide for it)
+      if (atGap || reGap) { reGap = false; const c = candidates(px, f, false).find(c => c.gap); if (c && !spotCheck(c, px, f).hard) { atGap = true; return Object.assign(c, {kind: "ground", px, fab: f}); } }
       const b = spotCheck(here, px, f); if (!b.hard) return Object.assign(here, {kind: spotKind, px, fab: f});
       // a spot that's only just too tight on this page (the gap beside Courses' cards is a few pixels narrower than the Board's)
       // keeps it there a touch smaller, feet where they were, rather than sending it across the screen
@@ -68516,6 +68526,7 @@ var COMP_ACC_MORE = K => {
       if (b.surface) { if (c.kind !== "home" && c.kind !== "ground") continue; c.score += 45; }
       if (!best || c.score < best.score) best = c;
     }
+    atGap = !!(best && best.gap);
     if (!best) { const h = list.find(c => c.kind === "home"), rg = range(px); best = h ? {left: Math.round(Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, h.left))), top: Math.round(Math.min(Math.max(rg.T, rg.B), Math.max(rg.T, h.top))), kind: "home"} : edgeSpot(px, f, list, here, fresh); }
     // No clear spot: it waits in its reserved place beside the Add button (the page keeps room below its last row for it) rather than on top of text or buttons
     if (best.kind === "edge" && best.over > 0) { const h = list.find(c => c.kind === "home"), rg = range(px); if (h) best = {left: Math.round(Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, h.left))), top: Math.round(Math.min(Math.max(rg.T, rg.B), Math.max(rg.T, h.top))), kind: "home"}; }
@@ -69325,6 +69336,7 @@ var COMP_ACC_MORE = K => {
     const keepMood = cur && cur.id === c.id ? mood : null;
     let keepAt = null;
     if (box && box.dataset.x && homeSig) { const o = +box.dataset.px || sizePx(c), dc = travelAnim || glideAnim ? drawnCentre() : {x: +box.dataset.x + o / 2, y: +box.dataset.y + o / 2}; keepAt = {x: dc.x, y: dc.y, px: +box.dataset.px || 0, spot: box.dataset.spot || ""}; }
+    if (cur && (cur.id !== c.id || !!cur.stub !== !!c.stub)) reGap = true;
     cur = c; curSig = sig; homeSig = "";
     compChanged();
     if (box) { stopTravel(); if (glideAnim) try { glideAnim.cancel(); } catch (e) {} box.remove(); }
@@ -70089,7 +70101,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     box.style.left = x + "px"; box.style.top = y + "px"; box.dataset.x = x; box.dataset.y = y; box.dataset.spot = "ground"; spotKind = "ground";
     homeSig = [x, y, px].join(",");
     // it stays where it lands on this page, and all of it can be tapped and picked up there (even in front of a button)
-    userHold = {tab: typeof ui !== "undefined" ? ui.tab : "", x, y}; userSpot = {x, y};
+    atGap = false; userHold = {tab: typeof ui !== "undefined" ? ui.tab : "", x, y}; userSpot = {x, y};
     const landed = () => { const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b); fitHitSoon(); };
     const plop = () => {
       if (!box || still() || document.hidden || !box.animate) { if (box) box.classList.remove("cp-plop"); landed(); return; }
@@ -70269,6 +70281,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         if (!next) return;
         // the same object, so every list and setting holding it sees the change
         Object.keys(c).forEach(k => delete c[k]); Object.assign(c, next);
+        // its body's middle and seat lift were measured on the stand-in picture: measured again on the drawing
+        delete BODY_MID[id]; delete SEAT_LIFT[id];
         changed = true; delete stills[id]; if (pngs[id] && String(pngs[id]).startsWith("blob:")) URL.revokeObjectURL(pngs[id]); delete pngs[id];
       });
     });
@@ -96290,13 +96304,16 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       return {s: BOXS[Math.max(0, Math.min(5, c.box | 0))], d: clampD(9 - acc * 6)};
     }
     // FSRS-5's short-term weights: a second look the same day nudges stability by the grade
-    const W17 = 0.5425, W18 = 0.0912;
+    const W17 = 0.5425, W18 = 0.0912, W19 = 0.1542;
     // elapsed: days since the last review (null when unknown: treated as on time)
     function next(fs, rating, elapsed){
       const g = G[rating] || 3;
       if (!fs) return {s: W[g - 1], d: clampD(W[4] - (g - 3) * W[5])};
       const d = clampD(W[7] * W[4] + (1 - W[7]) * (fs.d - W[6] * (g - 3)));
-      if (elapsed === 0) return {s: Math.max(0.1, Math.round(fs.s * Math.exp(W17 * (g - 3 + W18)) * 1000) / 1000), d: Math.round(d * 1000) / 1000};
+      // a second look the same day (FSRS-6's short-term rule): the gain shrinks as stability grows (S^-W19) and Good or Easy never
+      // lower it. Without the shrink, Easy again and again in one sitting multiplied stability by about 1.8 each time and a new card
+      // came back a year or more later; now same-day Easy levels off near 46 days
+      if (elapsed === 0) { const f = Math.exp(W17 * (g - 3 + W18)) * Math.pow(fs.s, -W19); return {s: Math.max(0.1, Math.round(fs.s * (g >= 3 ? Math.max(1, f) : f) * 1000) / 1000), d: Math.round(d * 1000) / 1000}; }
       const r = R(elapsed == null ? fs.s : Math.max(0, elapsed), fs.s);
       const s = g === 1 ? Math.min(fs.s, W[11] * Math.pow(fs.d, -W[12]) * (Math.pow(fs.s + 1, W[13]) - 1) * Math.exp(W[14] * (1 - r)))
         : fs.s * (1 + Math.exp(W[8]) * (11 - fs.d) * Math.pow(fs.s, -W[9]) * (Math.exp(W[10] * (1 - r)) - 1) * (g === 2 ? W[15] : 1) * (g === 4 ? W[16] : 1));
@@ -96324,19 +96341,27 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     if (c.due && isDate(c.due)) return Math.max(0, dayDiff(addDays(c.due, -(BOX_DAYS[Math.max(0, Math.min(5, c.box | 0))] || 0)), todayISO()));
     return null;
   };
+  // A card's stability, held to what its deck's age allows: spaced reviews grow it at most about 12x each, so it stays under
+  // about 15x the days since the deck was made (30 at least). This mends cards that same-day Easy ratings had pushed out a year.
+  function seedOf(d, c){
+    const fs = FSRS.seed(c), born = d && Number(d.created);
+    if (!fs || !(born > 0)) return fs;
+    const cap = Math.max(30, 15 * Math.max(1, Math.round((Date.now() - born) / 864e5)));
+    return fs.s > cap ? {s: cap, d: fs.d} : fs;
+  }
   function cardRated(d, c, rating){
     const day = todayISO(), rv = Object.assign({}, d.rv || {});
     rv[day] = (Number(rv[day]) || 0) + 1;
     Object.keys(rv).sort().slice(0, Math.max(0, Object.keys(rv).length - 120)).forEach(k => delete rv[k]);
     d.rv = rv;
     if (!smart(d)) return null;
-    const prev = FSRS.seed(c), el = elapsedOf(c), fs = FSRS.next(prev, rating, el), n = FSRS.spread(prev, el, target(d))[rating] || 0;
+    const prev = seedOf(d, c), el = elapsedOf(c), fs = FSRS.next(prev, rating, el), n = FSRS.spread(prev, el, target(d))[rating] || 0;
     c.fs = fs;
     return {due: addDays(day, n), box: FSRS.boxFor(n)};
   }
   function cardPreview(d, c, rating){
     if (!smart(d)) return "";
-    return addDays(todayISO(), FSRS.spread(FSRS.seed(c), elapsedOf(c), target(d))[rating] || 0);
+    return addDays(todayISO(), FSRS.spread(seedOf(d, c), elapsedOf(c), target(d))[rating] || 0);
   }
 
   /* Deck stats */
@@ -118929,7 +118954,7 @@ function classBtn(cid, start, s, e, now){
     // from 10 minutes before and during the class, the class card above the timeline has Record This Class
     if (ph !== "after") { const x = classNow(); if (x && x.c.id === cid && x.start === start && MOMENTS.lectureCard(S().lecture, x.key)) return ""; }
     const free = freeTag("lecture");
-    if (ph === "after") return `<button type="button" class="dtl-act" data-act="pm-up" data-id="${esc(cid)}" aria-label="Add a recording of today's ${esc(name)} class${esc(free)}">${MIC}Add Recording</button>`;
+    if (ph === "after") return `<button type="button" class="dtl-act" data-act="pm-up" data-id="${esc(cid)}" aria-label="Add a recording of today's ${esc(name)} class${esc(free)}">${MIC}<span>Add</span><span class="dtl-x">&nbsp;Recording</span></button>`;
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return "";
     return `<button type="button" class="dtl-act rec" data-act="pm-go" data-kind="lecture" data-id="${esc(cid)}" aria-label="Record ${esc(name)}${ph === "before" ? ", starting soon" : ", on now"}${esc(free)}"><i aria-hidden="true"></i>Record</button>`;
   } catch (e) { return ""; }
@@ -119060,6 +119085,10 @@ css.textContent = `.pmo-card{border-left:4px solid var(--c,var(--accent))}
 @media (prefers-reduced-motion:no-preference){.dtl-act.rec-live i{animation:pmo-pulse 1.4s ease-in-out infinite}}
 @keyframes pmo-pulse{50%{opacity:.25}}
 .dtl-act:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dtl-act svg{flex:none}
+/* a short class's tile is narrow: its button says just "Add" beside the mic and spans the tile (the full name stays its aria-label) */
+.dtl-c:has(> .dtl-act){container:dtlc / inline-size}
+@container dtlc (max-width:142px){.dtl-act{justify-self:stretch;justify-content:center;padding-inline:6px}.dtl-act .dtl-x{display:none}}
 .dtl-c:has(> .dtl-act){min-width:132px}.dtl-c.past:has(.dtl-act){opacity:1}.dtl-c.past:has(.dtl-act) > :not(.dtl-act){opacity:.5}`;
 document.head.appendChild(css);
 })();

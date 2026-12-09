@@ -51,6 +51,11 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
         ok(await intro(), "picking a colour on the 3rd opening doesn't take it away while you're there");
         await reopen(); ok(!(await intro()), "4th opening: the paragraph is gone");
       }
+      // the companion's own sheet (held down, or Wardrobe from a credits screen): its tabs keep their full height, the accessories below them
+      await page.evaluate(() => SBCOMP.open()); await page.waitForSelector(".cp-pickbody .cp-acc-tabs");
+      const sh = await page.evaluate(() => { const t = document.querySelector(".cp-pickbody .cp-acc-tabs").getBoundingClientRect(), p = document.querySelector(".cp-pickbody .cp-acc-panel:not([hidden])").getBoundingClientRect(); return {h: Math.round(t.height), gap: Math.round(p.top - t.bottom)}; });
+      ok(sh.h >= 40 && sh.gap >= 0, `${w}px: in the companion's sheet the category tabs are full height, not covered by the accessories: ` + JSON.stringify(sh));
+      await page.keyboard.press("Escape"); await page.waitForTimeout(300);
       ok(!errs.length, `${w}px: no page errors ` + errs.join(" | "));
       await ctx.close();
     }

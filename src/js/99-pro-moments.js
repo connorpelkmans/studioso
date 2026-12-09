@@ -149,7 +149,7 @@ function classBtn(cid, start, s, e, now){
     // from 10 minutes before and during the class, the class card above the timeline has Record This Class
     if (ph !== "after") { const x = classNow(); if (x && x.c.id === cid && x.start === start && MOMENTS.lectureCard(S().lecture, x.key)) return ""; }
     const free = freeTag("lecture");
-    if (ph === "after") return `<button type="button" class="dtl-act" data-act="pm-up" data-id="${esc(cid)}" aria-label="Add a recording of today's ${esc(name)} class${esc(free)}">${MIC}Add Recording</button>`;
+    if (ph === "after") return `<button type="button" class="dtl-act" data-act="pm-up" data-id="${esc(cid)}" aria-label="Add a recording of today's ${esc(name)} class${esc(free)}">${MIC}<span>Add</span><span class="dtl-x">&nbsp;Recording</span></button>`;
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return "";
     return `<button type="button" class="dtl-act rec" data-act="pm-go" data-kind="lecture" data-id="${esc(cid)}" aria-label="Record ${esc(name)}${ph === "before" ? ", starting soon" : ", on now"}${esc(free)}"><i aria-hidden="true"></i>Record</button>`;
   } catch (e) { return ""; }
@@ -280,6 +280,10 @@ css.textContent = `.pmo-card{border-left:4px solid var(--c,var(--accent))}
 @media (prefers-reduced-motion:no-preference){.dtl-act.rec-live i{animation:pmo-pulse 1.4s ease-in-out infinite}}
 @keyframes pmo-pulse{50%{opacity:.25}}
 .dtl-act:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dtl-act svg{flex:none}
+/* a short class's tile is narrow: its button says just "Add" beside the mic and spans the tile (the full name stays its aria-label) */
+.dtl-c:has(> .dtl-act){container:dtlc / inline-size}
+@container dtlc (max-width:142px){.dtl-act{justify-self:stretch;justify-content:center;padding-inline:6px}.dtl-act .dtl-x{display:none}}
 .dtl-c:has(> .dtl-act){min-width:132px}.dtl-c.past:has(.dtl-act){opacity:1}.dtl-c.past:has(.dtl-act) > :not(.dtl-act){opacity:.5}`;
 document.head.appendChild(css);
 })();

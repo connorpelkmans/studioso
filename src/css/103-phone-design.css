@@ -326,6 +326,8 @@
 :root details[open] > summary:not(:has(> svg:last-child))::after{transform:translateY(3.2px) rotate(-135deg)}
 :root :is(.ann-rest,.plan-extra,.pe-item,.bs-hs,.cpt3-how,.ph-grp,.ph-cpg) > summary::after{margin-left:auto}
 :root :is(details.adv,details.pp-group) > summary::before{content:none}
+/* Classes' week folds and Later draw their own arrow before the week (99-class-sessions.css), so they take no second one after it */
+:root :is(.cls-fold,.cls-later) > summary::after{content:none!important}
 :root :is(.bs-diag,.sd-more) summary::after,:root .sd-more summary > span:first-child::after{content:none}
 :root .bs-diag > summary::after{content:""}
 /* a "⋯" more-options button is just its three dots, no chevron */
@@ -978,3 +980,5 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
 #view .c2-head .g2-band > .row-actions{margin-left:auto!important;justify-content:flex-end}
 /* A one-line name sits centred between the band and the tabs (moved, not resized, so nothing around it shifts) */
 @media (min-width:720px){@container c2h (min-width:900px){.c2-head:not(.c2-sub):has(.c2-facts.ch-short) .g2-txt h2{position:relative;top:13px}}}
+/* Today's timeline: "Day ends …" under a free stretch's Free and its times, centred with them */
+.dtl-c.fr .dtl-eod{text-align:center;justify-self:center}
