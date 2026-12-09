@@ -819,3 +819,9 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 /* This Week in Grades: Mark and Course are fixed columns (in rem, so the small header row matches), so each mark sits right
    under "Mark" and each change under "Course" */
 .gi-dg-rows li{grid-template-columns:minmax(0,1fr) 4.2rem 5.2rem}
+/* Choices in any popup (a row with a name, usually a line under it, that opens or does something) end in the same arrow
+   as Settings rows and Review's choices. Rows that hold their own control (a checkbox, a switch, a toggle, a button or
+   link) or their own arrow don't, nor does a disabled one. Settings has its own rule. */
+#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn):not(:disabled):not([aria-pressed],[aria-checked],[aria-current="true"]):not(:has(input,select,.segb,.seg,.sw,.btn,a,.link-btn,[class*="chev"],[class$="-go"],> svg:last-child))::after{content:"";flex:none;width:8px;height:8px;margin-inline:auto 6px;border:solid color-mix(in srgb,var(--muted) 80%,transparent);border-width:2px 2px 0 0;transform:rotate(45deg)}
+#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn):not(:disabled):not(:has(input,select,.segb,.seg,.sw,.btn,a,.link-btn,[class*="chev"],[class$="-go"],> svg:last-child)):is(:hover,:focus-visible)::after{border-color:var(--accent)}
+#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn) > span:not(.dl-badge):not([class*="ic"]):only-of-type,#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn) > span.fm-t{flex:1 1 auto;min-width:0}
