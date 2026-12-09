@@ -228,7 +228,7 @@ const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleW
     const bodies = [];
     await actx.route(/generativelanguage\.googleapis\.com/, route => { bodies.push(route.request().postData() || "");
       route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify({title: "Cell Parts", notes: "• Mitochondria make ATP", course: "", dates: []})}]}, finishReason: "STOP"}]})}); });
-    await actx.addInitScript(() => { localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); });
+    await actx.addInitScript(() => { window.__SB_TEST = true; window.__SB_ADULT = true; localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); });
     const ai = await open(actx);
     await ai.evaluate(() => { ui.tab = "notes"; render(); }); await ai.waitForTimeout(250);
     await ai.locator('.note[data-note="n1"] .note-body').click(); await ai.waitForTimeout(250);

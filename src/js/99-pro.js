@@ -2878,7 +2878,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const ta = e.target; if (!(ta && ta.id === "noteText" && noteEditing)) return;
     const fs = [...((e.clipboardData && e.clipboardData.files) || [])].filter(f => /^image\//.test(f.type));
     if (!fs.length) return;
-    e.preventDefault(); addPhotos(noteEditing, fs.map((f, i) => f.name && f.name !== "image.png" ? f : new File([f], `Pasted photo ${new Date().toISOString().slice(0, 10)}${fs.length > 1 ? " " + (i + 1) : ""}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`, {type: f.type})));
+    e.preventDefault(); addPhotos(noteEditing, fs.map((f, i) => f.name && f.name !== "image.png" ? f : new File([f], `Pasted photo ${todayISO()}${fs.length > 1 ? " " + (i + 1) : ""}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`, {type: f.type})));
   });
   hook("act", (act, el, id) => {
     if (!/^np-/.test(act)) return false;
@@ -3756,8 +3756,13 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       if (R !== my || pg.done !== scale) return;
       el.querySelectorAll(".pdr-cv,.textLayer").forEach(x => x.remove());
       el.prepend(cv);
-      const tl = document.createElement("div"); tl.className = "textLayer"; el.appendChild(tl);
+      // The words are laid out before the layer joins the page: built on the page, every word made the browser work out the
+      // whole page's styles again (seconds of freezing a page on a Chromebook while scrolling a textbook)
+      const tl = document.createElement("div"); tl.className = "textLayer";
       try { await new window.pdfjsLib.TextLayer({textContentSource: page.streamTextContent({includeMarkedContent: true, disableNormalization: true}), container: tl, viewport: vp}).render(); } catch (e) {}
+      if (R !== my || pg.done !== scale) return;
+      el.querySelectorAll(".textLayer").forEach(x => x.remove());
+      el.appendChild(tl);
       ghostText(el, cv, tl);
       paint(n);
       if (window.SBINK) SBINK.readerPage(n, el);

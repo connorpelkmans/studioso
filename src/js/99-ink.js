@@ -464,7 +464,7 @@ var SBINK = null;
     if (!CUR || CUR.kind !== "note") return;
     const list = CUR.store.list(); if (!list.length) { toast("Write something first."); return; }
     const blob = await pngOf(list); if (!blob) { toast("Couldn't read the drawing. Try again."); return; }
-    const file = new File([blob], `Handwritten note ${new Date().toISOString().slice(0, 10)}.png`, {type: "image/png"});
+    const file = new File([blob], `Handwritten note ${todayISO()}.png`, {type: "image/png"});
     endSession();
     dlg.close();
     setTimeout(() => photoNoteSheet(file), 0);

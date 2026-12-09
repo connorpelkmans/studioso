@@ -27,7 +27,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     ctx.aiBodies = []; ctx.aiStatus = 200;
     await ctx.addInitScript(([seed, ai, consent]) => {
       try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
-        if (ai) localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"}));
+        if (ai) window.__SB_TEST = true; window.__SB_ADULT = true; localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"}));
         if (ai && consent) localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } catch (e) {}
     }, [(opts.seed || (s => s))(SEED()), !!opts.ai, opts.consent !== false]);
     await ctx.route(/generativelanguage\.googleapis\.com/, async route => { ctx.aiBodies.push(route.request().postData() || "");

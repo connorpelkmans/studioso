@@ -9,7 +9,8 @@ const APP_DIR = path.join(__dirname, "app");
 const WIDGET_DIR = path.join(__dirname, "widget");
 const ICON = path.join(__dirname, "build", process.platform === "win32" ? "icon.ico" : "icon.png");
 const LOGIN_ARGS = ["--background"];
-protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
+// codeCache: the app's code is kept compiled between launches instead of being compiled again each time it opens
+protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } }]);
 
 // Security baseline (Apple App Store / notarization review, see APP-STORE-CHECKLIST.md)
 const IS_MAS = !!process.mas;
