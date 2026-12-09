@@ -11629,14 +11629,15 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
   .c2-head:not(.c2-sub) > .cd-tabs{grid-row:4;grid-column:1 / -1}
 }}
 
-/* Three facts beside a short name (ch-pair, set in 01-courses.js): Teaching Team across the top, Meets and Room side by side under
-   it, so the card stays as short as the name and tabs and the room line stays without the header growing a gap under the tabs.
+/* Three facts beside a short name (ch-pair, set in 01-courses.js): Teaching Team and Room side by side on top, Meets under them, so the card stays as short as the name and tabs and the room line stays without the header growing a gap under the tabs.
    A long name is tall enough for the three stacked rows. */
 @media (min-width:720px){@container c2h (min-width:900px){
-  .c2-head .c2-facts.ch-pair:has(li:nth-child(3)){grid-template-columns:auto auto;column-gap:22px}
-  .c2-head .c2-facts.ch-pair:has(li:nth-child(3)) > li:first-child{grid-column:1 / -1}
+  .c2-head .c2-facts.ch-pair:has(li:nth-child(3)){grid-template-columns:minmax(0,max-content) minmax(0,max-content);column-gap:28px}
+  .c2-head .c2-facts.ch-pair:has(li:nth-child(3)) > .ch-team{grid-area:1 / 1}
+  .c2-head .c2-facts.ch-pair:has(li:nth-child(3)) > .ch-where{grid-area:1 / 2}
+  .c2-head .c2-facts.ch-pair:has(li:nth-child(3)) > .ch-when{grid-area:2 / 1 / 3 / -1}
 }}
-@media (min-width:720px){.c2-head:not(.c2-sub):has(.c2-facts.ch-pair li:nth-child(3)){grid-template-columns:2px 96px minmax(0,1fr) minmax(220px,480px) 2px}}
+@media (min-width:720px){.c2-head:not(.c2-sub):has(.c2-facts.ch-pair li:nth-child(3)){grid-template-columns:2px 96px minmax(0,1fr) fit-content(560px) 2px}}
 /* The band's buttons keep to the right, also when they wrap under the course code */
 #view .c2-head .g2-band > .row-actions{margin-left:auto!important;justify-content:flex-end}
 /* Math, chemistry and light formatting (module 01-math.js) */
