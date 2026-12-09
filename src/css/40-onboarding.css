@@ -225,3 +225,6 @@ canvas.ob-fx{position:fixed;inset:0;z-index:5}
 }
 
 
+/* the quick picks sit in one even row, so 6h never wraps alone onto a second line */
+.ob-hours + .ob-chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;width:100%;max-width:400px;margin-inline:auto;box-sizing:border-box}
+.ob-hours + .ob-chips .ob-chip{min-width:0;padding:0}

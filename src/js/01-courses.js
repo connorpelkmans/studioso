@@ -23,7 +23,8 @@ function viewBars(){
   const ts = all.filter(t => t.due);
   const noDue = all.length - ts.length;
   const dw = {week: 42, month: 22, term: 9}[ui.tlZoom] || 22;
-  const LW = window.matchMedia("(min-width:700px)").matches ? 230 : 140;
+  // wide screens have room for whole task names, so the name column grows there
+  const LW = window.matchMedia("(min-width:1100px)").matches ? 300 : window.matchMedia("(min-width:700px)").matches ? 230 : 140;
   let min = addDays(today, ui.tlZoom === "term" ? -60 : ui.tlZoom === "week" ? -14 : -30), max = addDays(today, ui.tlZoom === "term" ? 100 : 40);
   ts.forEach(t => { const s = startOf(t); if (s < min) min = s; if (t.due > max) max = t.due; });
   const floor = addDays(today, -183), ceil = addDays(today, 400);
@@ -46,7 +47,7 @@ function viewBars(){
   let rows = "";
   groups.filter(g => g.list.length).forEach(g => {
     const col = g.c ? g.c.color : "#8A94A6";
-    rows += `<div class="tl-row tl-group" style="--c:${esc(col)};--ba:${esc(courseSolid(hexBlend(col, "#000000", 0.2)))};--bb:${esc(courseSolid(col))}"><div class="tl-label" style="width:${LW}px"><span class="tl-gic" aria-hidden="true">${g.c ? courseRingHtml(g.c) : GENERAL_ICON}</span><span class="tt"${g.c && g.c.code && g.c.name ? ` title="${esc(g.c.name)}"` : ""}>${esc(g.c ? courseLabel(g.c) : "No Course")}</span></div><div class="tl-track" style="width:${W}px"><span class="tl-gname">${esc(g.c && g.c.code && g.c.name !== courseLabel(g.c) ? g.c.name : "")}</span><span class="tl-gn">${g.list.length} open</span></div></div>`;
+    rows += `<div class="tl-row tl-group" style="--c:${esc(col)};--ba:${esc(courseSolid(hexBlend(col, "#000000", 0.2)))};--bb:${esc(courseSolid(col))}"><div class="tl-label" style="width:${LW}px"><span class="tl-gic" aria-hidden="true">${g.c ? courseRingHtml(g.c) : GENERAL_ICON}</span><span class="tt"${g.c && g.c.code && g.c.name ? ` title="${esc(g.c.name)}"` : ""}>${esc(g.c ? courseLabel(g.c) : "No Course")}</span></div><div class="tl-track" style="width:${W}px"><span class="tl-gname" style="left:${LW + 10}px">${esc(g.c && g.c.code && g.c.name !== courseLabel(g.c) ? g.c.name : "")}</span><span class="tl-gn">${g.list.length} open</span></div></div>`;
     g.list.slice().sort((a, b) => (startOf(a) < startOf(b) ? -1 : startOf(a) > startOf(b) ? 1 : sortTasks(a, b))).forEach(t => {
       const s = startOf(t);
       const late = t.due < today;
@@ -141,7 +142,7 @@ function viewCalendar(){
     cells += `<button class="day ${out ? "out" : ""} ${k === today ? "is-today" : ""}${late ? " has-late" : ""}${k < today ? " past" : ""}${d.getDay() === 0 || d.getDay() === 6 ? " wkend" : ""}" data-act="pick-day" data-id="${k}" tabindex="${k === tabDay ? 0 : -1}" aria-pressed="${k === ui.calDay}" aria-label="${esc(d.toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}))}${holTxt ? ", " + esc(holTxt) + (hl.some(h => h.off) ? ", no classes" : "") : ""}, ${ts.length} task${ts.length === 1 ? "" : "s"} due${late ? `, ${late} overdue` : ""}${evs.length ? `, ${evs.length} event${evs.length === 1 ? "" : "s"}` : ""}"><span class="num">${d.getDate()}${k === today ? `<span class="num-t"> Today</span>` : ""}</span>${holTxt ? `<span class="day-hol${hl.some(h => h.off) ? " off" : ""}" title="${esc(holTxt)}${hl.some(h => h.off) ? " (no classes)" : ""}" aria-hidden="true">${esc(holTxt)}</span>` : ""}<span class="dots">${dots}</span>${evs.length ? `<span class="cal-evs" aria-hidden="true">${evs.slice(0, 2).map(o => `<span class="cal-ev" style="--c:${esc(o.color)}">${o.allDay ? "" : `<b>${esc(evTime(o))}</b> `}${esc(o.title)}</span>`).join("")}${evs.length > 2 ? `<span class="cal-ev more">+${evs.length - 2}</span>` : ""}</span>` : ""}</button>`;
   }
   const dayTasks = (byDay[ui.calDay] || []).slice().sort(sortTasks), dayEvs = evBy[ui.calDay] || [];
-  const dayLabel = parse(ui.calDay).toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"});
+  const dayLabel = parse(ui.calDay).toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}), noDueAny = !dayTasks.length && !allTasks().some(t => t.due);
   return `${tlPhone() ? chipsHtml(proBtns("timeline")) : `<div class="tl-controls tl-tools">${coursePickHtml()}${tlModeSeg()}${proBtns("timeline")}</div>`}${searchNote()}
     <div class="cal-head">
       <button class="icon-btn" data-act="cal-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -150,10 +151,10 @@ function viewCalendar(){
       <button class="icon-btn" data-act="cal-next" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
     <div class="cal" role="group" aria-label="${esc(m.toLocaleDateString(undefined, {month:"long", year:"numeric"}))}. Arrow keys move between days, Page Up and Page Down between months.">${dows.join("")}${cells}</div>
-    <h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>
-    ${dayTasks.length ? taskList(dayTasks) : !allTasks().some(t => t.due)
-      // No due dates anywhere yet: the same welcome as the timeline view
-      ? `<div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${firstStepBtns()}</div>`
+    ${noDueAny ? "" : `<h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>`}
+    ${dayTasks.length ? taskList(dayTasks) : noDueAny
+      // No due dates anywhere yet: the welcome, minus its picture (the empty month above already shows what fills in) and minus a day heading, so its buttons stay in view
+      ? `<div class="empty sb-es cal-es" style="margin-top:14px"><strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${firstStepBtns()}</div>`
       : `<div class="empty">Nothing due. <button class="link-btn" data-act="new-task" data-due="${ui.calDay}">Add a Task Due This Day</button></div>`}
     ${dayEvs.length ? `<h2 class="sec"><span class="t">Events</span><span class="n">${dayEvs.length}</span></h2><div class="cal-evlist">${dayEvs.map(o => `<button type="button" class="cal-evrow" style="--c:${esc(o.color)}" data-act="sch-occ" data-type="${o.type}" data-id="${esc(o.id)}" data-key="${esc(o.key)}"><span class="cal-evt">${o.allDay ? "All day" : `${esc(fmtTime(o.ds || o.start))}–${esc(fmtTime(o.de || o.end))}`}</span><b>${esc(o.title)}</b>${o.where ? `<span class="mini">${esc(o.where)}</span>` : ""}</button>`).join("")}</div>` : ""}`;
 }
@@ -564,7 +565,7 @@ function viewCourseDetail(c){
       <div class="g2-band"><span class="g2-kick">${esc(kick)}</span>
         <div class="row-actions">${(l => l ? `<button class="btn small" data-act="lms-go" data-url="${esc(l.url)}">Open in ${esc(l.name)}</button>` : "")(lmsCourseLink(c))}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="ask-course" data-sx-ask="1" data-id="${esc(c.id)}">${AI_ICON} Ask About This Course</button>`}${window.SBLEC ? SBLEC.btn(c) : ""}<button class="btn small" data-act="import-syllabus" data-course="${esc(c.id)}">Import Syllabus</button><button class="btn small" data-act="edit-course" data-id="${esc(c.id)}">Edit Course</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${courseRingHtml(c)}</span>
-        <div class="g2-txt"><h2>${esc(c.name)}</h2><div class="g2-meta"><span>${esc(courseMetaLine(c))}</span></div></div></div>
+        <div class="g2-txt"><h2>${esc(c.name)}</h2><div class="g2-meta c2-meta">${courseMetaLine(c, true).map(x => `<span>${esc(x)}</span>`).join("")}</div></div></div>
       <!--cd-tabs--></div><!--cd-body-->
     <div class="c2-cols" style="--c:${esc(c.color)}"><div class="c2-main">
     ${c.dropped ? `<div class="term-bar drop-bar" role="note"><span><b>Dropped${isDate(c.dropped) ? " " + esc(fmtDropDay(c.dropped)) : ""}.</b> Its tasks and marks are kept here and on Grades as Dropped (W), left out of your GPA, your plan and reminders.</span><button class="btn small" data-act="course-undrop" data-id="${esc(c.id)}">Restore Course</button></div>` : ""}
@@ -597,10 +598,12 @@ function courseTeamHtml(c, staff){
   return `<!--team-->${c2Box("team", "Teaching Team", "", `<div class="bs-course">${rows ? `<ul class="bs-list lms-staff">${rows}</ul>` : ""}${c.office ? `<p class="mini c-office"><b>Office Hours</b> ${esc(c.office)}</p>` : ""}</div>`)}<!--/team-->`;
 }
 // The line under a course's name on its page
-function courseMetaLine(c){
+// (parts: the pieces as a list, so each one wraps whole: "82% B- so far" never splits across lines)
+function courseMetaLine(c, parts){
   const all = courseTasks(c), done = all.filter(t => t.status === "done").length, today = todayISO();
   const ex = all.filter(t => t.status !== "done" && MILESTONE(t.type) && t.due && t.due >= today).length, gn = window.SBGRADES && SBGRADES.now(c);
-  return [all.length ? `${done} of ${all.length} done` : "No tasks yet", ex ? `${ex} exam${ex === 1 ? "" : "s"} coming` : "", gn && gn.pct != null ? `${gn.fmt(gn.pct)}${gn.letter ? " " + gn.letter : ""} so far` : ""].filter(Boolean).join(" · ");
+  const bits = [all.length ? `${done} of ${all.length} done` : "No tasks yet", ex ? `${ex} exam${ex === 1 ? "" : "s"} coming` : "", gn && gn.pct != null ? `${gn.fmt(gn.pct)}${gn.letter ? " " + gn.letter : ""} so far` : ""].filter(Boolean);
+  return parts ? bits : bits.join(" · ");
 }
 // The side card on a course's page
 function courseGradeSide(c){
@@ -1441,10 +1444,11 @@ function availManager(){
       <ul class="av-list">${rows}</ul>
       <button type="button" class="btn small" data-act="avail-add">+ Add Shift or Work</button>
       <fieldset class="av-set"><legend>Study Time</legend>
-        <div class="two"><label class="f">Day starts<input type="time" name="dayStart" value="${esc(AVAIL.toT(c.dayStart))}" required></label><label class="f">Day ends<input type="time" name="dayEnd" value="${esc(AVAIL.toT(c.dayEnd % 1440))}" required></label></div>
+        <div class="two av-pair"><label class="f">Day starts<input type="time" name="dayStart" value="${esc(AVAIL.toT(c.dayStart))}" required></label><label class="f">Day ends<input type="time" name="dayEnd" value="${esc(AVAIL.toT(c.dayEnd % 1440))}" required></label></div>
         <p class="mini" style="margin:-2px 0 6px">Working late? An end after midnight (like 1:00 AM) is fine, as long as it's before your day starts again.</p>
-        <div class="two"><label class="f">Shortest useful gap (min)<input type="number" name="minChunk" min="5" max="180" step="5" value="${c.minChunk}"></label><label class="f">Longest single session (min)<input type="number" name="maxSession" min="15" max="240" step="5" value="${c.maxSession}"></label></div>
-        <div class="two"><label class="f">Break between sessions (min)<input type="number" name="breakMin" min="0" max="60" step="5" value="${c.breakMin}"></label><label class="f">Usual travel time (min) <span class="hint">used for shifts and calendar events without their own</span><input type="number" name="defBuf" min="0" max="120" step="5" value="${c.defBuf}"></label></div>
+        <div class="two av-pair"><label class="f">Shortest useful gap<span class="av-num"><input type="number" name="minChunk" min="5" max="180" step="5" value="${c.minChunk}"><i aria-hidden="true">min</i></span></label><label class="f">Longest session<span class="av-num"><input type="number" name="maxSession" min="15" max="240" step="5" value="${c.maxSession}"><i aria-hidden="true">min</i></span></label></div>
+        <div class="two av-pair"><label class="f">Break between<span class="av-num"><input type="number" name="breakMin" min="0" max="60" step="5" value="${c.breakMin}"><i aria-hidden="true">min</i></span></label><label class="f">Usual travel time<span class="av-num"><input type="number" name="defBuf" min="0" max="120" step="5" value="${c.defBuf}"><i aria-hidden="true">min</i></span></label></div>
+        <p class="mini" style="margin:-2px 0 6px">Travel time is added around shifts and calendar events that don't set their own.</p>
         <label class="mi-check"><input type="checkbox" name="recover" ${c.recover ? "checked" : ""}> Recover the morning after a night shift (no study before noon)</label>
         <p class="mini" style="margin:6px 0 0">Gaps shorter than the shortest useful gap are ignored. Your Study Hours per Day in Settings still sets how much you want to do; free time only caps it.</p>
       </fieldset>

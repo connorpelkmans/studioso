@@ -2209,11 +2209,12 @@ function pdfPickHtml(t, w, mode){
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.busy === "up" ? `<p class="mini" role="status">Uploading…</p>` : ""}
     ${groups.length ? groups.map(([h, l]) => `<h3 class="fsec">${esc(h)}</h3>${rowsHtml(l, mode === "attach" ? "data-wp-attach" : "data-wp-open", mode === "attach" ? "Attach" : "Open")}`).join("") : `<div class="ws-empty"><b>${P.q ? "Nothing matches." : "No PDFs here yet."}</b><p class="mini">Upload one above${mode === "hlpdf" ? ", or attach a PDF to a source on the Sources tab" : ""}.</p></div>`}`;
 }
-const WORD_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="#185ABD"/><path d="M7 8l1.6 8L12 9.5 15.4 16 17 8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// Microsoft's own Word icon and Google's own Docs logo (APP_LOGO, 01-notes.js), unaltered
+const WORD_ICON = APP_LOGO.word(22);
 // Check My Doc: a Google Doc or a Word file can be linked from here (next to Upload and Choose From Studyboard)
 function ldPickRow(w){
-  const C = window.SBCLOUD, con = C && C.connected ? C.connected() : [], ic = p => (C && C.icons && C.icons[p]) || "";
-  const b = (p, label, attr) => `<button type="button" class="btn small ws-ldb" ${con.includes(p) ? attr : `data-ws-ldcon title="Connect ${p === "google" ? "Google Drive" : "OneDrive"} first (Files, Cloud)"`} ${W.busy ? "disabled" : ""}>${ic(p)}<span>${label}</span></button>`;
+  const C = window.SBCLOUD, con = C && C.connected ? C.connected() : [];
+  const b = (p, label, attr) => `<button type="button" class="btn small ws-ldb" ${con.includes(p) ? attr : `data-ws-ldcon title="Connect ${p === "google" ? "Google Drive" : "OneDrive"} first (Files, Cloud)"`} ${W.busy ? "disabled" : ""}>${p === "google" ? APP_LOGO.gdocs(18) : APP_LOGO.word(18)}<span>${label}</span></button>`;
   return `<div class="ws-row ws-ldrow"><span class="mini ws-grow">Or link the doc you're writing: Check reads it, and each Fix goes straight into it.</span>${b("google", "Google Doc From Google Drive", "data-ws-ldg")}${b("microsoft", "Word From OneDrive", "data-ws-ldw")}</div>
     ${w.ld && !ldOf(w) ? `<p class="mini ws-note">Linked: <b>${esc(w.ld.name || ldName(w.ld))}</b> · <button type="button" class="link-btn" data-ws-ldcheck>Check It</button> · <button type="button" class="link-btn" data-ws-ldoff>Unlink</button></p>` : ""}`;
 }
@@ -2331,7 +2332,7 @@ function exportSheet(t){
   const ft = W.el.querySelector(".sheet-foot"), body = W.el.querySelector(".ws-body"), f = document.createElement("section");
   ft.innerHTML = `<button type="button" class="btn" data-ws-xback>Back</button><span class="spacer"></span>`;
   f.className = "ws-xp"; f.setAttribute("role", "region"); f.setAttribute("aria-label", "Export");
-  f.innerHTML = `<h3 class="fsec">Export</h3><div class="ws-xp-b"><button type="button" class="btn primary" data-ws-x="docx">Word (.docx)</button><button type="button" class="btn" data-ws-x="gdoc">Google Docs</button><button type="button" class="btn" data-ws-x="text">Copy as Text</button></div>${W.tab === "sources" ? `<select data-ws-xsrc aria-label="Export the sources for another app"><option value="">For Zotero, Mendeley, EndNote…</option><option value="bib">BibTeX (.bib)</option><option value="ris">RIS (.ris)</option><option value="json">CSL-JSON (.json)</option></select>` : ""}`;
+  f.innerHTML = `<h3 class="fsec">Export</h3><div class="ws-xp-b"><button type="button" class="btn ws-xp-app" data-ws-x="docx">${APP_LOGO.word(18)}Word (.docx)</button><button type="button" class="btn ws-xp-app" data-ws-x="gdoc">${APP_LOGO.gdocs(18)}Google Docs</button><button type="button" class="btn" data-ws-x="text">Copy as Text</button></div>${W.tab === "sources" ? `<select data-ws-xsrc aria-label="Export the sources for another app"><option value="">For Zotero, Mendeley, EndNote…</option><option value="bib">BibTeX (.bib)</option><option value="ris">RIS (.ris)</option><option value="json">CSL-JSON (.json)</option></select>` : ""}`;
   if (body) { body.prepend(f); body.scrollTop = 0; } else ft.appendChild(f);
   ft.querySelector("[data-ws-xback]").addEventListener("click", () => draw());
   f.querySelectorAll("[data-ws-x]").forEach(b => b.addEventListener("click", () => doExport(state.tasks[t.id], b.dataset.wsX)));
@@ -2940,7 +2941,7 @@ function reviewHtml(){
     const badge = pro && lockedFor(t.id) ? (freeLeft() > 0 ? ["good", "1 Free"] : ["pro", "Pro"]) : !hasData(t) ? ["new", "Not Started"] : !w.draft ? ["none", "No Draft Yet"] : !ck ? ["wait", "Not Checked"] : ck.err ? ["bad", `${ck.err} to Fix`] : ck.warn ? ["warn", `${ck.warn} to Look At`] : ["good", "All Good ✓"];
     const PP = w.draft ? paperParts(w.draft.t) : null;
     const snip = PP ? esc(cut(PP.body, 340)).replace(/\([^()]{2,70}?(?:1[5-9]\d\d|20\d\d|n\.d\.)[a-z]?(?:,[^()]{0,20})?\)/g, m => `<mark>${m}</mark>`) : "";
-    const ldIc = w.ld ? (w.ld.p === "google" ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#4285F4"/><path d="M14 2v5h5z" fill="#A1C2FA"/><path d="M8 12h8M8 15h8M8 18h5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>' : WORD_ICON.replace(/width="22" height="22"/, 'width="18" height="18"')) : "";
+    const ldIc = w.ld ? (w.ld.p === "google" ? APP_LOGO.gdocs(18) : APP_LOGO.word(18)) : "";
     // the paper's own title (its name, teacher, course and date lines left out), then its body
     // the assignment's title heads the page, in the app's own type so it reads as the card's name, not the paper's text
     const page = `<span class="wsr-page" aria-hidden="true"><span class="wsr-ptitle"><span class="wsr-ph wsr-t">${esc(cut(t.title, 160))}</span></span>${snip ? `<span class="wsr-pt">${snip}</span>` : `<span class="wsr-pl"></span>`}</span>`;
@@ -3409,6 +3410,7 @@ svg.ws-zic{display:block;flex:none}
 .ws-xp{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--accent,#2F6FE4) 6%,var(--surface))}
 .ws-xp .fsec{margin:0}
 .ws-xp-b{display:flex;flex-wrap:wrap;gap:6px}
+.ws-xp-app{display:inline-flex;align-items:center;gap:7px}
 .ws-xp select{max-width:100%}
 /* dark mode: a lighter red, readable on navy */
 :root[data-theme="dark"] :is(.ws-err,.ws-need){color:#FF8A80}

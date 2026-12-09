@@ -203,7 +203,13 @@
     const rows = all.map(gr => ({gr, f: fcOf(gr)})).filter(x => x.f && x.f.top);
     if (!gf && !rows.length) return "";
     const head = gf ? `<div class="gi-fc-head"><span class="gi-fc-big">${esc(tr("fc.gpa", "Term GPA likely {mid}", {mid: m.fmtG(gf.p50)}))}</span><span class="mini">${esc(tr("fc.gpaR", "between {lo} and {hi} out of {max}", {lo: m.fmtG(gf.p10), hi: m.fmtG(gf.p90), max: m.fmtG(gf.max)}))}</span></div>` : "";
-    const list = rows.map(({gr, f}) => `<li>${esc(tr("fc.row", "{c}: most likely {l} ({lo} to {hi})", {c: courseLabel(gr.c), l: f.top.letter, lo: m.fmtP(f.p10), hi: m.fmtP(f.p90)}))}</li>`).join("");
+    /* One row per course: the likely range drawn on a scale every course shares, so the bars compare at a glance */
+    const lo0 = rows.length ? Math.max(0, Math.min(60, Math.floor(Math.min(...rows.map(x => x.f.p10)) / 10) * 10)) : 0;
+    const pos = v => Math.max(0, Math.min(100, (v - lo0) / (100 - lo0) * 100)).toFixed(1) + "%";
+    const list = rows.map(({gr, f}) => {
+      const said = tr("fc.row", "{c}: most likely {l} ({lo} to {hi})", {c: courseLabel(gr.c), l: f.top.letter, lo: m.fmtP(f.p10), hi: m.fmtP(f.p90)});
+      return `<li style="--c:${esc(gr.c.color || "var(--accent)")}"><span class="sr">${esc(said)}</span><span class="gi-fc-c" aria-hidden="true">${esc(courseLabel(gr.c))}</span><span class="gi-fc-trk" aria-hidden="true"><i class="gi-fc-band" style="left:${pos(f.p10)};right:calc(100% - ${pos(f.p90)})"></i><i class="gi-fc-mid" style="left:${pos(f.p50)}"></i></span><span class="gi-fc-l" aria-hidden="true">${esc(f.top.letter)}</span><span class="gi-fc-r mini" aria-hidden="true">${esc(m.fmtP(f.p10))}–${esc(m.fmtP(f.p90))}</span></li>`;
+    }).join("");
     return `<section class="gi-card gi-fc" aria-labelledby="giFcH"><h3 id="giFcH">${esc(tr("fc.termTitle", "Where This Term Is Heading"))}</h3>${head}${list ? `<ul class="gi-fc-lines">${list}</ul>` : ""}<p class="gi-fc-why">${esc(tr("fc.termWhy", "Each course's forecast, from your marks so far. Open a course for its letter chances and what would change them."))}</p></section>`;
   }
   X().addSection("page", all => ({order: 10, html: termFcHtml(all)}));

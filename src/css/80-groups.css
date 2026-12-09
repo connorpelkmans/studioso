@@ -202,8 +202,8 @@ button.grp-item-main{cursor:pointer;min-height:44px}
 .grp-ref{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));font-size:.9rem}
 .grp-ref > svg{width:20px;height:20px;flex:none;color:var(--accent)}
 .grp-ref > span{flex:1;min-width:160px}
-.grp-sub{display:flex;flex-wrap:wrap;gap:4px 22px}
-.grp-sub .link-btn{min-height:40px}
+.grp-sub:not(.grp-head){display:flex;flex-wrap:wrap;gap:4px 22px}
+.grp-sub:not(.grp-head) .link-btn{min-height:40px}
 .grp-stop{color:var(--late)!important}
 /* 1.12: challenge, check-ins, sessions, reactions, pins, badges */
 .grp-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}

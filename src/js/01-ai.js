@@ -2649,8 +2649,11 @@ document.addEventListener("keydown", e => {
 function deckAiBar(d){
   const w = weakSpots([d.id]), nq = (d.aiQuizzes || []).filter(q => q && q.questions && q.questions.length).length;
   if (inPreview() && !w.n && !nq) return "";
-  const btns = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button>`}</span>`;
-  return `<section class="aiq-sec"><div class="ai-callout">${AI_ICON}<span>${inPreview() ? "" : `Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards for this deck.`}${nq ? ` ${nq === 1 ? "Its quiz is" : `Its ${nq} quizzes are`} in <button class="link-btn" data-act="rv-view" data-id="quizzes">Quizzes</button>.` : ""}</span>${btns}</div></section>`;
+  // Weak Spots is a study action, so it gets its own row above the AI offer rather than sitting inside it
+  const weak = w.n ? `<div class="ws-row"><span class="ws-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span><span class="ws-t"><b>${w.n === 1 ? "1 weak spot" : `${w.n} weak spots`}</b><span class="mini">Cards and questions you keep missing</span></span><button class="btn small primary" data-act="fc-weak" data-id="${esc(d.id)}">Practice</button></div>` : "";
+  const btns = inPreview() ? "" : `<span class="aiq-btns"><button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button></span>`;
+  const callout = inPreview() && !nq ? "" : `<div class="ai-callout">${AI_ICON}<span>${inPreview() ? "" : `Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards for this deck.`}${nq ? ` ${nq === 1 ? "Its quiz is" : `Its ${nq} quizzes are`} in <button class="link-btn" data-act="rv-view" data-id="quizzes">Quizzes</button>.` : ""}</span>${btns}</div>`;
+  return `<section class="aiq-sec">${weak}${callout}</section>`;
 }
 function aiQuizzesHtml(d){
   const list = d.aiQuizzes || [];

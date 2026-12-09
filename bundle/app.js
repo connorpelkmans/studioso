@@ -618,6 +618,13 @@ const MS_ICON = {
   excel: {s20: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAyMCI+PHRpdGxlPkV4Y2VsXzIweDwvdGl0bGU+PHBhdGggZD0iTTEzLDEwLDkuNSw4LjcwNSw2LDEwdjcuMWEuOS45LDAsMCwwLC45LjlIMTguMWEuOS45LDAsMCwwLC45LS45VjE0WiIgZmlsbD0iIzE4NWMzNyIvPjxwYXRoIGQ9Ik0xMywySDYuOWEuOS45LDAsMCwwLS45LjlWNS42TDEzLDEwbDMsMi4xMzJMMTksMTAuMVY1LjZaIiBmaWxsPSIjMjFhMzY2Ii8+PHJlY3QgeD0iNiIgeT0iNiIgd2lkdGg9IjciIGhlaWdodD0iNCIgZmlsbD0iIzEwN2M0MSIvPjxyZWN0IHg9IjEzIiB5PSIxMCIgd2lkdGg9IjYiIGhlaWdodD0iNCIgZmlsbD0iIzEwN2M0MSIvPjxwYXRoIGQ9Ik0xMS4xLDZINlYxNmg0LjhBMS4yLDEuMiwwLDAsMCwxMiwxNC44VjYuOUEuOS45LDAsMCwwLDExLjEsNloiIG9wYWNpdHk9IjAuNSIvPjxyZWN0IHg9IjEiIHk9IjUiIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCIgcng9IjAuOSIgZmlsbD0iIzEwN2M0MSIvPjxwYXRoIGQ9Ik0zLjMsMTMuMDIxLDUuMjU2LDkuOTkyLDMuNDY2LDYuOTc5SDQuOTA3TDUuODg0LDguOXEuMTM1LjI3My4xODYuNDA4aC4wMTJxLjEtLjIxOS4yLS40MjVMNy4zMjksNi45NzlIOC42NTJsLTEuODM3LDNMOC43LDEzLjAyMUg3LjI5MUw2LjE2MiwxMC45MDZhMS44NjIsMS44NjIsMCwwLDEtLjEzNS0uMjgySDYuMDExYTEuMzg0LDEuMzg0LDAsMCwxLS4xMzEuMjczTDQuNzE3LDEzLjAyMVoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTMsMmg1LjFhLjkuOSwwLDAsMSwuOS45VjZhMCwwLDAsMCwxLDAsMEgxM2EwLDAsMCwwLDEsMCwwVjJBMCwwLDAsMCwxLDEzLDJaIiBmaWxsPSIjMzNjNDgxIi8+PC9zdmc+", s32: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTIwIDE2bC01Ljc1OC0yLjM2OEw5IDE2djEwLjgzNEExLjE2NiAxLjE2NiAwIDAgMCAxMC4xNjcgMjhoMTguNjY3QTEuMTY2IDEuMTY2IDAgMCAwIDMwIDI2LjgzNFYyMnoiIGZpbGw9IiMxODVjMzciLz48cGF0aCBkPSJNMjAgNGgtOS44MzNBMS4xNjcgMS4xNjcgMCAwIDAgOSA1LjE2N1YxMGwxMSA2IDUgMi4zNjhMMzAgMTZ2LTZ6IiBmaWxsPSIjMjFhMzY2Ii8+PHBhdGggZD0iTTI4LjgzNCA0SDIwdjZoMTBWNS4xNjdBMS4xNjYgMS4xNjYgMCAwIDAgMjguODM0IDR6IiBmaWxsPSIjMzNjNDgxIi8+PHBhdGggZmlsbD0iIzEwN2M0MSIgZD0iTTkgMTBoMTF2Nkg5em0xMSA2aDEwdjZIMjB6Ii8+PHBhdGggZD0iTTE3IDExdjExLjgzQTEuMTc4IDEuMTc4IDAgMCAxIDE1LjgzIDI0SDlWMTBoN2ExIDEgMCAwIDEgMSAxeiIgb3BhY2l0eT0iLjUiLz48cmVjdCB4PSIyLjAwMSIgeT0iOSIgd2lkdGg9IjEzLjk5OSIgaGVpZ2h0PSIxMy45OTkiIHJ4PSIxLjE2NyIgZmlsbD0iIzEwN2M0MSIvPjxwYXRoIGQ9Ik01LjA5MiAyMC4zNzVsMi44MzEtNC4zODctMi41OTMtNC4zNjNoMi4wODdsMS40MTUgMi43ODlxLjE5NS40LjI2OS41OTFoLjAxOGMuMDk0LS4yMTEuMTkxLS40MTYuMjkzLS42MTZsMS41MTMtMi43NjRoMS45MTZsLTIuNjYgNC4zMzggMi43MjcgNC40MTJIMTAuODdsLTEuNjM1LTMuMDYzYTIuNTY5IDIuNTY5IDAgMCAxLS4yLS40MDloLS4wMmExLjg4IDEuODggMCAwIDEtLjE4OS40bC0xLjY4NCAzLjA3MnoiIGZpbGw9IiNmZmYiLz48L3N2Zz4="},
   ppt: {s20: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAyMCI+PHRpdGxlPlBvd2VyUG9pbnRfMjB4PC90aXRsZT48cGF0aCBkPSJNMTAsMWE5LjAyNiw5LjAyNiwwLDAsMC05LDlsMTEuMjQ5LDIuNjU5WiIgZmlsbD0iI2VkNmM0NyIvPjxwYXRoIGQ9Ik0xMCwxdjlsNC41LDIuOTEzTDE5LDEwQTkuMDI2LDkuMDI2LDAsMCwwLDEwLDFaIiBmaWxsPSIjZmY4ZjZiIi8+PHBhdGggZD0iTTE5LDEwQTksOSwwLDAsMSwxLDEwWiIgZmlsbD0iI2QzNTIzMCIvPjxwYXRoIGQ9Ik0xMC45MDksNkgyLjUxOGE3LjYzNyw3LjYzNywwLDAsMC0xLjUsNC4zMzlBOC45NDksOC45NDksMCwwLDAsMy4zMDUsMTZIOS44MThBMi4xLDIuMSwwLDAsMCwxMiwxNFY3QTEuMDQ4LDEuMDQ4LDAsMCwwLDEwLjkwOSw2WiIgb3BhY2l0eT0iMC41Ii8+PHBhdGggZD0iTTEwLjk4Miw2LjAyMSwyLjUxNCw2LjAwNmE3LjY0Miw3LjY0MiwwLDAsMC0xLjUsNC4zMzNBOC45NDksOC45NDksMCwwLDAsMy4zMDUsMTZIOS45NjNBMi4wMTcsMi4wMTcsMCwwLDAsMTIsMTRWNy4wMTlBMS4wMDgsMS4wMDgsMCwwLDAsMTAuOTgyLDYuMDIxWiIgb3BhY2l0eT0iMC4xIi8+PHJlY3QgeD0iMSIgeT0iNSIgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIiByeD0iMSIgZmlsbD0iI2M0M2UxYyIvPjxwYXRoIGQ9Ik02LjI4Myw3YTIuMjc0LDIuMjc0LDAsMCwxLDEuNTYuNDgxLDEuNzY2LDEuNzY2LDAsMCwxLC41NDIsMS4zOTMsMi4wMjMsMi4wMjMsMCwwLDEtLjI2OCwxLjA0MiwxLjgyOCwxLjgyOCwwLDAsMS0uNzYxLjcxLDIuNDg5LDIuNDg5LDAsMCwxLTEuMTQ1LjI1M0g1LjEyOVYxM0g0LjAxOFY3Wk01LjEyOSw5Ljk2MmguOTU1QTEuMiwxLjIsMCwwLDAsNi45MjksOS43YTEuMDA5LDEuMDA5LDAsMCwwLC4yODYtLjc3N3EwLS45OTEtMS4wOTUtLjk5MUg1LjEyOVoiIGZpbGw9IiNmZmYiLz48L3N2Zz4=", s32: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTQgMTUuOTIzTDE5IDE4IDE3IDNBMTIuOTYyIDEyLjk2MiAwIDAgMCA0IDE1LjkyM3oiIGZpbGw9IiNlZDZjNDciLz48cGF0aCBkPSJNMzAgMTZBMTMuMDI3IDEzLjAyNyAwIDAgMCAxNyAzdjEzbDYgMXoiIGZpbGw9IiNmZjhmNmIiLz48cGF0aCBkPSJNMzAgMTZhMTMgMTMgMCAwIDEtMjYgMHoiIGZpbGw9IiNkMzUyMzAiLz48cGF0aCBkPSJNMTcgMTFhMSAxIDAgMCAwLTEtMUg1LjQ3NGExMi45MjggMTIuOTI4IDAgMCAwLTEgMi41NDN2Ni45MTRBMTIuOTU0IDEyLjk1NCAwIDAgMCA2Ljc2NyAyNGg5LjA2NkExLjE3IDEuMTcgMCAwIDAgMTcgMjIuODMzeiIgb3BhY2l0eT0iLjUiLz48cGF0aCBkPSJNMTcgMTFhMSAxIDAgMCAwLTEtMUg1LjQ3NGExMi45NDggMTIuOTQ4IDAgMCAwIDEuMjkzIDE0aDkuMDY2QTEuMTcgMS4xNyAwIDAgMCAxNyAyMi44MzN6IiBvcGFjaXR5PSIuMSIvPjxyZWN0IHg9IjIiIHk9IjkiIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgcng9IjEuMTY3IiBmaWxsPSIjYzQzZTFjIi8+PHBhdGggZD0iTTkuMTk0IDExLjRhMy44NTMgMy44NTMgMCAwIDEgMi41NDUuNzQ0IDIuNjU4IDIuNjU4IDAgMCAxIC44ODMgMi4xNTQgMy45ODEgMy45ODEgMCAwIDEtLjQzNiAxLjg3MiAyLjkzMyAyLjkzMyAwIDAgMS0xLjI0MiAxLjEgNC4yMjQgNC4yMjQgMCAwIDEtMS44NjcuMzkxSDcuMzExdjMuMDJINS41VjExLjR6bS0xLjg4MyA0LjY0Nkg4Ljg3YTIuMDI2IDIuMDI2IDAgMCAwIDEuMzc4LS40MSAxLjY3MiAxLjY3MiAwIDAgMCAuNDY2LTEuMjY5cTAtMS41MzMtMS43ODYtMS41MzNINy4zMTF6IiBmaWxsPSIjZmZmIi8+PC9zdmc+"}
 };
+/* ===== module: 01-g-icons.js ===== */
+/* GENERATED by `node scripts/gen-g-icons.js` from vendor/google-product-logos/ (Google's own product logos, unchanged). Don't edit
+   by hand. Use them only on buttons and links that open, make or export to that Google product, beside its full name, at full
+   color, never altered, cropped or recolored (see the folder's README). */
+const G_ICON = {
+  docs: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGVuYWJsZS1iYWNrZ3JvdW5kPSJuZXcgMCAwIDE5MiAxOTIiIGhlaWdodD0iMTkyIiB2aWV3Qm94PSIwIDAgMTkyIDE5MiIgd2lkdGg9IjE5MiI+PHJlY3QgZmlsbD0ibm9uZSIgaGVpZ2h0PSIxOTIiIHdpZHRoPSIxOTIiLz48Zz48cmVjdCBmaWxsPSIjRkZGRkZGIiBoZWlnaHQ9IjE0IiB3aWR0aD0iNzYiIHg9IjU4IiB5PSI5OCIvPjxyZWN0IGZpbGw9IiNGRkZGRkYiIGhlaWdodD0iMTQiIHdpZHRoPSI1NiIgeD0iNTgiIHk9IjEyMiIvPjxwb2x5Z29uIGZpbGw9IiMxOTY3RDIiIHBvaW50cz0iMTE2LDUyIDE0MC4xMyw1Ni41NiAxNjAsNTIgMTE2LDggMTA5LjkzLDI4Ljg2Ii8+PHJlY3QgZmlsbD0iI0ZGRkZGRiIgaGVpZ2h0PSIxNCIgd2lkdGg9Ijc2IiB4PSI1OCIgeT0iNzQiLz48cGF0aCBkPSJNMTE2LDUyVjhINDRjLTYuNjMsMC0xMiw1LjM3LTEyLDEydjE1MmMwLDYuNjMsNS4zNywxMiwxMiwxMmgxMDRjNi42MywwLDEyLTUuMzcsMTItMTJWNTJIMTE2eiBNMTEyLDEzNCBINjB2LTEwaDUyVjEzNHogTTEzMiwxMTBINjB2LTEwaDcyVjExMHogTTEzMiw4Nkg2MFY3Nmg3MlY4NnoiIGZpbGw9IiM0Mjg1RjQiLz48L2c+PC9zdmc+"
+};
 /* ===== module: 01-doclinks.js ===== */
 /* Document links on a task: a Google Doc, a Word file, a OneNote page or a Canva design, one tap from the deadline.
    Links only: nothing is fetched or signed in to, and the page opens in the browser (or the computer's own browser). */
@@ -720,7 +727,7 @@ const DOCLINK = (() => {
 /* The task sheet's Documents section, the row button and the chips */
 const SBDOCS = (() => {
   // Word, Excel, PowerPoint and OneNote links show Microsoft's own icon for the app (01-ms-icons, unchanged); the rest a plain badge
-  const badge = app => { const a = DOCLINK.APPS[app] || DOCLINK.APPS.web; if (typeof MS_ICON !== "undefined" && MS_ICON[app]) return `<span class="dl-badge dl-ms" aria-hidden="true"><img src="${MS_ICON[app].s20}" alt="" width="20" height="20" draggable="false"></span>`; return `<span class="dl-badge dl-${esc(app)}" aria-hidden="true">${a[1] ? esc(a[1]) : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>'}</span>`; };
+  const badge = app => { const a = DOCLINK.APPS[app] || DOCLINK.APPS.web; if (typeof MS_ICON !== "undefined" && MS_ICON[app]) return `<span class="dl-badge dl-ms" aria-hidden="true"><img src="${MS_ICON[app].s20}" alt="" width="20" height="20" draggable="false"></span>`; if (app === "gdoc" && typeof G_ICON !== "undefined") return `<span class="dl-badge dl-ms" aria-hidden="true"><img src="${G_ICON.docs}" alt="" width="20" height="20" draggable="false"></span>`; if (app === "gdrive" && typeof BRAND_LOGO !== "undefined") return `<span class="dl-badge dl-ms dl-gd" aria-hidden="true">${BRAND_LOGO.gdrive}</span>`; return `<span class="dl-badge dl-${esc(app)}" aria-hidden="true">${a[1] ? esc(a[1]) : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>'}</span>`; };
   const list = t => DOCLINK.norm(t && t.docs);
   // The editing part of the task sheet (shown under Notes)
   function formHtml(t){
@@ -790,6 +797,7 @@ const SBDOCS = (() => {
 .dl-canva{background:#087983}.dl-web{background:#5f6368}
 .dl-badge.dl-ms{background:none;border-radius:0}
 .dl-ms img{display:block;width:100%;height:100%}
+.dl-gd svg{display:block;width:100%;height:auto}
 .dl-go{display:inline-flex;align-items:center;gap:3px;min-width:32px;min-height:32px;justify-content:center;padding:0 4px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;font:inherit}
 .dl-go:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .dl-go:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -3348,7 +3356,7 @@ function sbSignInSheet(mode, email, note){
   const first = !localStorage.getItem("studioso:welcomed");
   mode = mode === "hello" && !first ? "signin" : mode || "signin"; email = email || (dlg.open && dlg.querySelector(".sb-acct input[name=email]") ? dlg.querySelector(".sb-acct input[name=email]").value.trim() : "");
   const back = location.origin + location.pathname, redirect = DESK || !/^https?:/.test(location.protocol) ? {} : null;
-  const T = {hello: "Welcome to Studyboard", signin: first ? "Welcome to Studyboard" : "Sign In to Studyboard", signup: "Create Your Studyboard Account", confirm: "Check Your Email", forgot: "Reset Your Password", reset: "Set a New Password"}[mode];
+  const T = {hello: "Welcome to Studyboard", signin: first ? "Welcome to Studyboard" : "Sign In to Studyboard", signup: "Create Your Account", confirm: "Check Your Email", forgot: "Reset Your Password", reset: "Set a New Password"}[mode];
   // passkeys: on the sign-in sheet the email field also offers a saved passkey (01-passkeys.js)
   const pk = mode === "signin" && !!(window.SBPK && SBPK.can());
   const emailIn = (ro) => `<label class="f"><span class="lh">Email ${REQ}</span><input type="email" name="email" required autocomplete="${pk ? "username webauthn" : "email"}" value="${esc(email)}" ${ro ? "readonly" : ""} ${email && !ro ? "" : "autofocus"}></label>`;
@@ -3385,7 +3393,7 @@ function sbSignInSheet(mode, email, note){
   const hello = mode === "hello";
   openSheet(`<form class="sheet sb-acct" data-mode="${mode}"${first ? " data-first" : ""}>${head(T)}
     <div class="sheet-body">
-      ${hello ? "" : REQ_NOTE}${body}
+      ${hello ? body : /class="sb-or"/.test(body) ? body.replace(/(<div class="sb-or"[^>]*>.*?<\/div>)/, "$1" + REQ_NOTE) : REQ_NOTE + body}
       ${hello ? "" : `<p class="status-msg" id="sbMsg" style="margin:0" aria-live="polite">${esc(note || "")}</p>
       <p class="mini" style="margin:0">${links}</p>`}${custom}
     </div>
@@ -6956,8 +6964,11 @@ document.addEventListener("keydown", e => {
 function deckAiBar(d){
   const w = weakSpots([d.id]), nq = (d.aiQuizzes || []).filter(q => q && q.questions && q.questions.length).length;
   if (inPreview() && !w.n && !nq) return "";
-  const btns = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button>`}</span>`;
-  return `<section class="aiq-sec"><div class="ai-callout">${AI_ICON}<span>${inPreview() ? "" : `Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards for this deck.`}${nq ? ` ${nq === 1 ? "Its quiz is" : `Its ${nq} quizzes are`} in <button class="link-btn" data-act="rv-view" data-id="quizzes">Quizzes</button>.` : ""}</span>${btns}</div></section>`;
+  // Weak Spots is a study action, so it gets its own row above the AI offer rather than sitting inside it
+  const weak = w.n ? `<div class="ws-row"><span class="ws-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span><span class="ws-t"><b>${w.n === 1 ? "1 weak spot" : `${w.n} weak spots`}</b><span class="mini">Cards and questions you keep missing</span></span><button class="btn small primary" data-act="fc-weak" data-id="${esc(d.id)}">Practice</button></div>` : "";
+  const btns = inPreview() ? "" : `<span class="aiq-btns"><button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button></span>`;
+  const callout = inPreview() && !nq ? "" : `<div class="ai-callout">${AI_ICON}<span>${inPreview() ? "" : `Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards for this deck.`}${nq ? ` ${nq === 1 ? "Its quiz is" : `Its ${nq} quizzes are`} in <button class="link-btn" data-act="rv-view" data-id="quizzes">Quizzes</button>.` : ""}</span>${btns}</div>`;
+  return `<section class="aiq-sec">${weak}${callout}</section>`;
 }
 function aiQuizzesHtml(d){
   const list = d.aiQuizzes || [];
@@ -10634,7 +10645,7 @@ function photoNoteSheet(file, o){
       <div class="row-actions pnote-acts">${qr ? `<button type="button" class="btn primary" id="pnPhone" aria-pressed="false">${CAM_IC}Take Photos</button>` : cam ? `<button type="button" class="btn primary" id="pnTake">${CAM_IC}Take Photo</button>` : ""}<button type="button" class="btn${qr || cam ? "" : " primary"}" id="pnPick">${IMG_IC}Choose Photos</button></div>
       <input type="file" id="pnFile" accept="image/*,application/pdf" multiple class="sr" tabindex="-1">${cam ? `<input type="file" id="pnCam" accept="image/*" capture="environment" class="sr" tabindex="-1">` : ""}
       <div id="pnPhoneP"></div>
-      <div class="drop pnote-drop" id="pnDrop"><ol class="pnote-thumbs" id="pnSrcs"></ol><p class="pnote-empty" id="pnEmpty">No photos yet${cam ? "" : `<span class="mini">You can also drop photos here.</span>`}</p></div>
+      <div class="drop pnote-drop" id="pnDrop"><ol class="pnote-thumbs" id="pnSrcs"></ol><p class="pnote-empty" id="pnEmpty"><span class="pnote-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg></span><b>No photos yet</b><span class="mini">${cam ? "Your photos show up here, in order." : "Your photos show up here, in order. You can also drop them here."}</span></p></div>
       <label class="f">Course<select id="pnCourse">${courseSelectHtml(o && o.courseId ? o.courseId : ui.filter !== "all" ? ui.filter : "")}</select></label>
       <details class="pnote-adv"><summary>Advanced</summary>${aiModelBar()}</details>
       <p class="status-msg" id="pnStatus" style="margin:0" aria-live="polite"></p>
@@ -16594,7 +16605,7 @@ function focusHtml(){
     ${ui.focusOpen && window.SBPRO && SBPRO.recapHtml ? SBPRO.recapHtml() : ""}
     ${ui.focusOpen && window.SBLOOK && SBLOOK.todayHtml ? SBLOOK.todayHtml() : ""}
     ${ui.focusOpen && window.SBTEACH && SBTEACH.offerHtml ? SBTEACH.offerHtml() : ""}
-    <div class="focus-head"><div class="fh-txt"><h2><span>Today's Plan</span></h2>${ptStats}<div class="focus-sum${ptStats ? " pt-sr" : ""}">${sum.join(", ") || (fixedEv.length ? "No assignments due yet, just what's on the calendar below." : F.overAll && overN ? "Nothing left to plan this term." : laterSum || (allDone ? "All done. Everything on your list is ticked off." : "Nothing due yet. Add tasks with due dates to get a plan."))}</div>${F.gapWhy && F.gapWhy.length ? ((F.gapWhy.chips || []).length === F.gapWhy.length ? `<span class="pt-sr">${F.gapWhy.map(esc).join(" ")}</span>` : `<p class="plan-gap">${F.gapWhy.map(esc).join(" ").replace(/your end of day|Your study day ended at [^.]+/, m => `<button type="button" class="link-btn" data-act="sch-settings" title="Change when your study day ends">${m}</button>`)}</p>`) : ""}</div>
+    <div class="focus-head"><div class="fh-txt"><h2><span>Today's Plan</span></h2>${ptStats}<div class="focus-sum${ptStats ? " pt-sr" : ""}">${sum.join(", ") || (fixedEv.length ? "No assignments due yet, just what's on the calendar below." : F.overAll && overN ? "Nothing left to plan this term." : laterSum || (allDone ? "All done. Everything on your list is ticked off." : "Nothing due yet. Add tasks with due dates to get a plan."))}</div>${F.gapWhy && F.gapWhy.length && !offToday ? ((F.gapWhy.chips || []).length === F.gapWhy.length ? `<span class="pt-sr">${F.gapWhy.map(esc).join(" ")}</span>` : `<p class="plan-gap">${F.gapWhy.map(esc).join(" ").replace(/your end of day|Your study day ended at [^.]+/, m => `<button type="button" class="link-btn" data-act="sch-settings" title="Change when your study day ends">${m}</button>`)}</p>`) : ""}</div>
       ${(hoursBar => { PLAN_HOURS = hoursBar; return `<div class="fh-ctl${ptStats ? " fh-chip has-stats" : ""}${autoChipHtml() ? "" : " fh-only-hours"}">${hoursBar}${autoChipHtml()}</div>`; })(offToday ? "" : `<div class="hours-ctl" role="group" aria-label="Study time available today"><span class="mini">Time Today</span><span class="hc-row"><button class="icon-btn sm" data-act="today-h" data-id="-0.5" aria-label="Less time today">−</button>${hcValue(F, hoursTitle)}<button class="icon-btn sm" data-act="today-h" data-id="0.5" aria-label="More time today">+</button></span></div>`)}</div>
     ${ui.focusOpen ? `${window.SBAUTOPILOT ? SBAUTOPILOT.lineHtml() : ""}${window.SBPRO ? SBPRO.todayHtml() : ""}${dayTimelineHtml(F, todayList, heroId)}${nextUpHtml(F, hero)}${skipped}${spare}${planNotesHtml(F, inView, warn)}${termHtml}${pastHtml}${availStripHtml(F)}
       ${show.length ? `${listLabel ? `<h3 class="plan-sub" id="planListLbl">${listLabel}</h3>` : ""}<ol class="plan-list"${listLabel ? ' aria-labelledby="planListLbl"' : ""}>${show.map((x, i) => planRow(x, i)).join("")}</ol>${ui.planAllToday && rowsAll.length > 5 ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="true">${esc(tr("plan.fewerRows", "Show fewer"))}</button>` : ""}${hiddenToday.length ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="false">${esc(trn("plan.moreRows", hiddenToday.length, "{n} more task today, {time} | {n} more tasks today, {time}", {time: fmtHM(hiddenToday.reduce((t, x) => t + x.alloc, 0))}))}</button>` : ""}` : pickDay ? `<p class="focus-sum" style="margin-top:10px">Nothing due that day.</p>` : heroId || spare || pick || offToday || termHtml || laterSum || allDone ? "" : `<p class="focus-sum" style="margin-top:10px">Nothing to work on right now.</p>`}${pick ? `<button type="button" class="pf-link plan-rows" data-act="plan-tile" data-id="">Back to Today's Plan</button>` : ""}
@@ -16662,7 +16673,8 @@ function viewBars(){
   const ts = all.filter(t => t.due);
   const noDue = all.length - ts.length;
   const dw = {week: 42, month: 22, term: 9}[ui.tlZoom] || 22;
-  const LW = window.matchMedia("(min-width:700px)").matches ? 230 : 140;
+  // wide screens have room for whole task names, so the name column grows there
+  const LW = window.matchMedia("(min-width:1100px)").matches ? 300 : window.matchMedia("(min-width:700px)").matches ? 230 : 140;
   let min = addDays(today, ui.tlZoom === "term" ? -60 : ui.tlZoom === "week" ? -14 : -30), max = addDays(today, ui.tlZoom === "term" ? 100 : 40);
   ts.forEach(t => { const s = startOf(t); if (s < min) min = s; if (t.due > max) max = t.due; });
   const floor = addDays(today, -183), ceil = addDays(today, 400);
@@ -16685,7 +16697,7 @@ function viewBars(){
   let rows = "";
   groups.filter(g => g.list.length).forEach(g => {
     const col = g.c ? g.c.color : "#8A94A6";
-    rows += `<div class="tl-row tl-group" style="--c:${esc(col)};--ba:${esc(courseSolid(hexBlend(col, "#000000", 0.2)))};--bb:${esc(courseSolid(col))}"><div class="tl-label" style="width:${LW}px"><span class="tl-gic" aria-hidden="true">${g.c ? courseRingHtml(g.c) : GENERAL_ICON}</span><span class="tt"${g.c && g.c.code && g.c.name ? ` title="${esc(g.c.name)}"` : ""}>${esc(g.c ? courseLabel(g.c) : "No Course")}</span></div><div class="tl-track" style="width:${W}px"><span class="tl-gname">${esc(g.c && g.c.code && g.c.name !== courseLabel(g.c) ? g.c.name : "")}</span><span class="tl-gn">${g.list.length} open</span></div></div>`;
+    rows += `<div class="tl-row tl-group" style="--c:${esc(col)};--ba:${esc(courseSolid(hexBlend(col, "#000000", 0.2)))};--bb:${esc(courseSolid(col))}"><div class="tl-label" style="width:${LW}px"><span class="tl-gic" aria-hidden="true">${g.c ? courseRingHtml(g.c) : GENERAL_ICON}</span><span class="tt"${g.c && g.c.code && g.c.name ? ` title="${esc(g.c.name)}"` : ""}>${esc(g.c ? courseLabel(g.c) : "No Course")}</span></div><div class="tl-track" style="width:${W}px"><span class="tl-gname" style="left:${LW + 10}px">${esc(g.c && g.c.code && g.c.name !== courseLabel(g.c) ? g.c.name : "")}</span><span class="tl-gn">${g.list.length} open</span></div></div>`;
     g.list.slice().sort((a, b) => (startOf(a) < startOf(b) ? -1 : startOf(a) > startOf(b) ? 1 : sortTasks(a, b))).forEach(t => {
       const s = startOf(t);
       const late = t.due < today;
@@ -16780,7 +16792,7 @@ function viewCalendar(){
     cells += `<button class="day ${out ? "out" : ""} ${k === today ? "is-today" : ""}${late ? " has-late" : ""}${k < today ? " past" : ""}${d.getDay() === 0 || d.getDay() === 6 ? " wkend" : ""}" data-act="pick-day" data-id="${k}" tabindex="${k === tabDay ? 0 : -1}" aria-pressed="${k === ui.calDay}" aria-label="${esc(d.toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}))}${holTxt ? ", " + esc(holTxt) + (hl.some(h => h.off) ? ", no classes" : "") : ""}, ${ts.length} task${ts.length === 1 ? "" : "s"} due${late ? `, ${late} overdue` : ""}${evs.length ? `, ${evs.length} event${evs.length === 1 ? "" : "s"}` : ""}"><span class="num">${d.getDate()}${k === today ? `<span class="num-t"> Today</span>` : ""}</span>${holTxt ? `<span class="day-hol${hl.some(h => h.off) ? " off" : ""}" title="${esc(holTxt)}${hl.some(h => h.off) ? " (no classes)" : ""}" aria-hidden="true">${esc(holTxt)}</span>` : ""}<span class="dots">${dots}</span>${evs.length ? `<span class="cal-evs" aria-hidden="true">${evs.slice(0, 2).map(o => `<span class="cal-ev" style="--c:${esc(o.color)}">${o.allDay ? "" : `<b>${esc(evTime(o))}</b> `}${esc(o.title)}</span>`).join("")}${evs.length > 2 ? `<span class="cal-ev more">+${evs.length - 2}</span>` : ""}</span>` : ""}</button>`;
   }
   const dayTasks = (byDay[ui.calDay] || []).slice().sort(sortTasks), dayEvs = evBy[ui.calDay] || [];
-  const dayLabel = parse(ui.calDay).toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"});
+  const dayLabel = parse(ui.calDay).toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}), noDueAny = !dayTasks.length && !allTasks().some(t => t.due);
   return `${tlPhone() ? chipsHtml(proBtns("timeline")) : `<div class="tl-controls tl-tools">${coursePickHtml()}${tlModeSeg()}${proBtns("timeline")}</div>`}${searchNote()}
     <div class="cal-head">
       <button class="icon-btn" data-act="cal-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -16789,10 +16801,10 @@ function viewCalendar(){
       <button class="icon-btn" data-act="cal-next" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
     <div class="cal" role="group" aria-label="${esc(m.toLocaleDateString(undefined, {month:"long", year:"numeric"}))}. Arrow keys move between days, Page Up and Page Down between months.">${dows.join("")}${cells}</div>
-    <h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>
-    ${dayTasks.length ? taskList(dayTasks) : !allTasks().some(t => t.due)
-      // No due dates anywhere yet: the same welcome as the timeline view
-      ? `<div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${firstStepBtns()}</div>`
+    ${noDueAny ? "" : `<h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>`}
+    ${dayTasks.length ? taskList(dayTasks) : noDueAny
+      // No due dates anywhere yet: the welcome, minus its picture (the empty month above already shows what fills in) and minus a day heading, so its buttons stay in view
+      ? `<div class="empty sb-es cal-es" style="margin-top:14px"><strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${firstStepBtns()}</div>`
       : `<div class="empty">Nothing due. <button class="link-btn" data-act="new-task" data-due="${ui.calDay}">Add a Task Due This Day</button></div>`}
     ${dayEvs.length ? `<h2 class="sec"><span class="t">Events</span><span class="n">${dayEvs.length}</span></h2><div class="cal-evlist">${dayEvs.map(o => `<button type="button" class="cal-evrow" style="--c:${esc(o.color)}" data-act="sch-occ" data-type="${o.type}" data-id="${esc(o.id)}" data-key="${esc(o.key)}"><span class="cal-evt">${o.allDay ? "All day" : `${esc(fmtTime(o.ds || o.start))}–${esc(fmtTime(o.de || o.end))}`}</span><b>${esc(o.title)}</b>${o.where ? `<span class="mini">${esc(o.where)}</span>` : ""}</button>`).join("")}</div>` : ""}`;
 }
@@ -17203,7 +17215,7 @@ function viewCourseDetail(c){
       <div class="g2-band"><span class="g2-kick">${esc(kick)}</span>
         <div class="row-actions">${(l => l ? `<button class="btn small" data-act="lms-go" data-url="${esc(l.url)}">Open in ${esc(l.name)}</button>` : "")(lmsCourseLink(c))}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="ask-course" data-sx-ask="1" data-id="${esc(c.id)}">${AI_ICON} Ask About This Course</button>`}${window.SBLEC ? SBLEC.btn(c) : ""}<button class="btn small" data-act="import-syllabus" data-course="${esc(c.id)}">Import Syllabus</button><button class="btn small" data-act="edit-course" data-id="${esc(c.id)}">Edit Course</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${courseRingHtml(c)}</span>
-        <div class="g2-txt"><h2>${esc(c.name)}</h2><div class="g2-meta"><span>${esc(courseMetaLine(c))}</span></div></div></div>
+        <div class="g2-txt"><h2>${esc(c.name)}</h2><div class="g2-meta c2-meta">${courseMetaLine(c, true).map(x => `<span>${esc(x)}</span>`).join("")}</div></div></div>
       <!--cd-tabs--></div><!--cd-body-->
     <div class="c2-cols" style="--c:${esc(c.color)}"><div class="c2-main">
     ${c.dropped ? `<div class="term-bar drop-bar" role="note"><span><b>Dropped${isDate(c.dropped) ? " " + esc(fmtDropDay(c.dropped)) : ""}.</b> Its tasks and marks are kept here and on Grades as Dropped (W), left out of your GPA, your plan and reminders.</span><button class="btn small" data-act="course-undrop" data-id="${esc(c.id)}">Restore Course</button></div>` : ""}
@@ -17236,10 +17248,12 @@ function courseTeamHtml(c, staff){
   return `<!--team-->${c2Box("team", "Teaching Team", "", `<div class="bs-course">${rows ? `<ul class="bs-list lms-staff">${rows}</ul>` : ""}${c.office ? `<p class="mini c-office"><b>Office Hours</b> ${esc(c.office)}</p>` : ""}</div>`)}<!--/team-->`;
 }
 // The line under a course's name on its page
-function courseMetaLine(c){
+// (parts: the pieces as a list, so each one wraps whole: "82% B- so far" never splits across lines)
+function courseMetaLine(c, parts){
   const all = courseTasks(c), done = all.filter(t => t.status === "done").length, today = todayISO();
   const ex = all.filter(t => t.status !== "done" && MILESTONE(t.type) && t.due && t.due >= today).length, gn = window.SBGRADES && SBGRADES.now(c);
-  return [all.length ? `${done} of ${all.length} done` : "No tasks yet", ex ? `${ex} exam${ex === 1 ? "" : "s"} coming` : "", gn && gn.pct != null ? `${gn.fmt(gn.pct)}${gn.letter ? " " + gn.letter : ""} so far` : ""].filter(Boolean).join(" · ");
+  const bits = [all.length ? `${done} of ${all.length} done` : "No tasks yet", ex ? `${ex} exam${ex === 1 ? "" : "s"} coming` : "", gn && gn.pct != null ? `${gn.fmt(gn.pct)}${gn.letter ? " " + gn.letter : ""} so far` : ""].filter(Boolean);
+  return parts ? bits : bits.join(" · ");
 }
 // The side card on a course's page
 function courseGradeSide(c){
@@ -18080,10 +18094,11 @@ function availManager(){
       <ul class="av-list">${rows}</ul>
       <button type="button" class="btn small" data-act="avail-add">+ Add Shift or Work</button>
       <fieldset class="av-set"><legend>Study Time</legend>
-        <div class="two"><label class="f">Day starts<input type="time" name="dayStart" value="${esc(AVAIL.toT(c.dayStart))}" required></label><label class="f">Day ends<input type="time" name="dayEnd" value="${esc(AVAIL.toT(c.dayEnd % 1440))}" required></label></div>
+        <div class="two av-pair"><label class="f">Day starts<input type="time" name="dayStart" value="${esc(AVAIL.toT(c.dayStart))}" required></label><label class="f">Day ends<input type="time" name="dayEnd" value="${esc(AVAIL.toT(c.dayEnd % 1440))}" required></label></div>
         <p class="mini" style="margin:-2px 0 6px">Working late? An end after midnight (like 1:00 AM) is fine, as long as it's before your day starts again.</p>
-        <div class="two"><label class="f">Shortest useful gap (min)<input type="number" name="minChunk" min="5" max="180" step="5" value="${c.minChunk}"></label><label class="f">Longest single session (min)<input type="number" name="maxSession" min="15" max="240" step="5" value="${c.maxSession}"></label></div>
-        <div class="two"><label class="f">Break between sessions (min)<input type="number" name="breakMin" min="0" max="60" step="5" value="${c.breakMin}"></label><label class="f">Usual travel time (min) <span class="hint">used for shifts and calendar events without their own</span><input type="number" name="defBuf" min="0" max="120" step="5" value="${c.defBuf}"></label></div>
+        <div class="two av-pair"><label class="f">Shortest useful gap<span class="av-num"><input type="number" name="minChunk" min="5" max="180" step="5" value="${c.minChunk}"><i aria-hidden="true">min</i></span></label><label class="f">Longest session<span class="av-num"><input type="number" name="maxSession" min="15" max="240" step="5" value="${c.maxSession}"><i aria-hidden="true">min</i></span></label></div>
+        <div class="two av-pair"><label class="f">Break between<span class="av-num"><input type="number" name="breakMin" min="0" max="60" step="5" value="${c.breakMin}"><i aria-hidden="true">min</i></span></label><label class="f">Usual travel time<span class="av-num"><input type="number" name="defBuf" min="0" max="120" step="5" value="${c.defBuf}"><i aria-hidden="true">min</i></span></label></div>
+        <p class="mini" style="margin:-2px 0 6px">Travel time is added around shifts and calendar events that don't set their own.</p>
         <label class="mi-check"><input type="checkbox" name="recover" ${c.recover ? "checked" : ""}> Recover the morning after a night shift (no study before noon)</label>
         <p class="mini" style="margin:6px 0 0">Gaps shorter than the shortest useful gap are ignored. Your Study Hours per Day in Settings still sets how much you want to do; free time only caps it.</p>
       </fieldset>
@@ -19814,7 +19829,9 @@ function viewSchedule(){
   const pills = days.map(d => `<button data-act="sch-day" data-id="${d.i}" aria-pressed="${d.i === sel}" class="${d.iso === today ? "is-today" : ""}${offOf(d.iso) ? " is-off" : ""}"${offOf(d.iso) ? ` title="${esc(schoolDayText(d.iso) || "Day off")}"` : ""}><span>${esc(parse(d.iso).toLocaleDateString(undefined, {weekday: "narrow"}))}</span><b>${parse(d.iso).getDate()}</b></button>`).join("");
   const nEv = occ.filter(o => o.type === "event" && !o.skipped).length;
   const avKinds = AV_ORDER.filter(k => occ.some(o => o.type === "avail" && o.avail.kind === k));
-  schNoticeHtml = `<p style="margin:0">${fmtHM(classMin / 60) || "0m"} of class this week${availMinSum >= 15 ? `, ${fmtHM(availMinSum / 60)} of work and shifts` : ""}${nEv ? `, ${nEv} event${nEv === 1 ? "" : "s"}` : ""}${weekTasks.length ? `, ${weekTasks.length} deadline${weekTasks.length === 1 ? "" : "s"}` : ""}. Tap a class to change just this week, or drag it to a new time.</p>${missing.length ? `<div class="sch-ntc"><b>No class times yet</b><span class="mini">Add them so these courses show on your Schedule.</span><div class="sch-missing">${missing.map(c => `<button class="chip" style="--c:${esc(c.color)}" data-act="edit-course" data-id="${esc(c.id)}"><span class="dot"></span>${esc(courseLabel(c))}: Add Class Times</button>`).join("")}</div></div>` : ""}`;
+  // the week at a glance: one tile per kind of thing, then the tip
+  const tile = (n, label) => `<div class="sch-tile"><b>${n}</b><span>${label}</span></div>`;
+  schNoticeHtml = `<div class="sch-tiles">${tile(esc(fmtHM(classMin / 60) || "0m"), "of class")}${availMinSum >= 15 ? tile(esc(fmtHM(availMinSum / 60)), "of work and shifts") : ""}${tile(nEv, nEv === 1 ? "event" : "events")}${tile(weekTasks.length, weekTasks.length === 1 ? "deadline" : "deadlines")}</div><p class="mini sch-tip">Tap a class to change just this week, or drag it to a new time.</p>${missing.length ? `<div class="sch-ntc"><b>No class times yet</b><span class="mini">Add them so these courses show on your Schedule.</span><div class="sch-missing">${missing.map(c => `<button class="chip" style="--c:${esc(c.color)}" data-act="edit-course" data-id="${esc(c.id)}"><span class="dot"></span>${esc(courseLabel(c))}: Add Class Times</button>`).join("")}</div></div>` : ""}`;
   const ntcBtn = `<button class="btn small sch-ntc-btn" data-act="sch-notices" title="This week's summary${missing.length ? " and courses missing class times" : ""}">Notices${missing.length ? `<span class="sch-ntc-n">${missing.length}</span>` : ""}</button>`;
   return nav.replace(/<\/div><\/div>$/, ntcBtn + "</div></div>") + setup + holAsk + `
     <div class="sch-pills" role="group" aria-label="Day">${pills}</div>
@@ -20366,7 +20383,18 @@ function fitSheetTitle(){
     h.style.fontSize = ""; const base = parseFloat(getComputedStyle(h).fontSize) || 20;
     for (let f = base; h.scrollWidth > h.clientWidth + 1 && f > base * 0.7; ) { f -= 1; h.style.fontSize = f + "px"; }
   };
-  fit(); requestAnimationFrame(() => requestAnimationFrame(fit));
+  // a plain sheet title that only just wraps ("Notifications and Widgets" on a phone) steps down a little to fit one
+  // line; one that would need to shrink more keeps its size and wraps
+  const fit2 = () => {
+    const h = dlg.open && dlg.querySelector(".sheet-head:not(.g2-sheet-head) > h2"); if (!h || !h.clientWidth) return;
+    const key = h.clientWidth + "|" + h.textContent; if (h.dataset.fit === key) return; h.dataset.fit = key;
+    h.style.fontSize = ""; const cs = getComputedStyle(h), base = parseFloat(cs.fontSize) || 20;
+    const lines = () => Math.round(h.getBoundingClientRect().height / ((parseFloat(getComputedStyle(h).lineHeight) || base * 1.2)));
+    if (lines() < 2) return;
+    let f = base; while (lines() > 1 && f > base * 0.8) { f -= 1; h.style.fontSize = f + "px"; }
+    if (lines() > 1) h.style.fontSize = "";
+  };
+  fit(); fit2(); requestAnimationFrame(() => requestAnimationFrame(() => { fit(); fit2(); }));
 }
 function openSheet(html, onSubmit){
   // another sheet opening over one with work in it sets that one aside; one just closed in code (its close event still to come) is let go
@@ -20504,7 +20532,7 @@ function taskView(t0){
     if (t.notes && t.notes.trim()) rows.push([I.note, `<span class="occv-notes">${esc(t.notes.trim())}</span>`, esc(cfg.notes)]);
     const late = !done && t.due && t.due < today;
     const tags = [`<span class="occv-tag">${esc(t.type || "Task")}</span>`, `<span class="occv-tag${done ? " ok" : ""}">${esc(statusLabels(t.type)[t.status] || t.status)}</span>`,
-      t.priority && t.priority !== "med" ? `<span class="occv-tag${t.priority === "urgent" || t.priority === "high" ? " warn" : ""}">${esc((ms ? "Importance: " : "") + PRIO[t.priority])}</span>` : "", late ? `<span class="occv-tag warn">Late</span>` : ""].join("");
+      t.priority && t.priority !== "med" ? `<span class="occv-tag${t.priority === "urgent" || t.priority === "high" ? " warn" : ""}">${esc(PRIO[t.priority] + (ms ? " Importance" : " Priority"))}</span>` : "", late ? `<span class="occv-tag warn">Late</span>` : ""].join("");
     const band = c ? `<span class="occv-ic" aria-hidden="true">${courseRingHtml(c)}</span><b>${esc(courseLabel(c))}</b>` : `<span class="occv-ic" aria-hidden="true">${typeIcon(t.type)}</span><b>${esc(t.type || "Task")}</b>`;
     const hint = !drag ? (p.ms ? `Progress comes from its milestones: ${p.done} of ${p.total} done.` : `Progress comes from the checklist: ${items.filter(i => i.done).length} of ${items.length} done.`)
       : "";
@@ -20599,10 +20627,12 @@ function taskForm(t, preset = {}){
         <label class="f">Course<select name="courseId">${courseOpts}</select></label>
       </div>
       <label class="f" data-fld="reading"><span class="lbl">What to Read</span><input type="text" name="reading" maxlength="200" value="${esc(t.reading)}" placeholder="e.g. Ch. 4, pp. 101–130"></label>
+      <p class="tf-sec" aria-hidden="true">When</p>
       <div class="two">
         <label class="f"><span><span class="lbl" id="dueLbl">Due Date</span> <span class="req" id="dueReq" aria-hidden="true" hidden>*</span></span><input type="date" name="due" value="${esc(t.due)}"></label>
         <label class="f" data-fld="time"><span class="lbl">Due Time</span><input type="time" name="time" value="${esc(t.time)}"></label>
       </div>
+      <p class="tf-sec" aria-hidden="true">Planning and Grade</p>
       <div class="two">
         <label class="f" data-fld="start"><span class="lbl">Start Date</span><input type="date" name="start" value="${esc(isNew ? t.start : (t.start || startOf(t) || ""))}"></label>
         ${canRepeat ? `<label class="f" id="repeatWrap">Repeat<select name="repeat"><option value="">Doesn't repeat</option><option value="1">Every day</option><option value="7">Every week</option><option value="14">Every 2 weeks</option><option value="m">Every month</option></select></label>` : ""}
@@ -20617,6 +20647,7 @@ function taskForm(t, preset = {}){
       <label class="f" id="pctWrap" ${isNew ? "hidden" : ""}><span><span class="lbl" id="pctLbl">Progress</span> <span class="hint" id="pctOut">${t.pct}%</span></span><input type="range" name="pct" min="0" max="100" step="10" value="${t.pct}"><span class="mini" id="pctHint"></span></label>
       <p class="mini" id="pctFromCl" hidden style="margin:0"></p>
       ${!isNew && window.SBPREP ? SBPREP.formHtml(t) : ""}${!isNew && window.SBPRESENT && SBPRESENT.taskHtml ? SBPRESENT.taskHtml(t) : ""}
+      <p class="tf-sec" aria-hidden="true">Notes and Files</p>
       <label class="f"><span class="lbl" id="notesLbl">Notes</span><textarea name="notes" maxlength="5000">${esc(t.notes)}</textarea></label>
       ${window.SBDOCS ? SBDOCS.formHtml(t) : ""}
       ${!isNew && window.SBLMS_TASK ? SBLMS_TASK(t) : ""}
@@ -22718,6 +22749,13 @@ const fileNameOf = f => f.cloud && !f.revs.length ? String(f.cloud.name || f.nam
 const CLOUD_NAMES = {google: "Google Drive", microsoft: "OneDrive"};
 // Google Drive's and OneDrive's own logos
 const BRAND_LOGO = {gdrive: '<svg viewBox="0 0 87.3 78" width="22" height="20" class="brand-lg"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>', onedrive: '<img src="data:image/webp;base64,UklGRrIHAABXRUJQVlA4WAoAAAAQAAAAUwAANwAAQUxQSLoCAAABoGvbtmnb6nOOdf1s2/ZLbSOyjcy2Mtu2bdu27fc215pjjB4c7b3W/ICImAAMWyKApXY578kv/qlonZ9ev/7wtScDKAIaGyOw7NEvtjh++/iC9QIgDQkCrH9PRdLU3Ee4qZLk2wfOQIhNiMBq95FM5pygJSM/2wso6icoTilp6hyoKfnMqpBQswJLvkgqB2/K7qEIsS4hSlFMxvq/MTmHquTVkxDrEIuIUXcoqRy2Jz4+M+LQJAKYscJmex56qtFYw4ovzBTCcGIAljrsgR+cI521rPi4SBhCEGDje3okaSklZ00rXo5icBFY51GSSc1Z64r7QAYlKM5Umjpr79pZMsTBCBZ+nq5spPIxyEAEq37Pik1VbgsZgGC1P5nYHH+/iBOLWOwXKhus3BZT4gSCTH2biY3ypwFIGJfgEiY22/31oxYFZByCDZmYwf8vWAgxjBbi5I+ozbNE/rEfEEcpsA+VOfRE3jANcUSY9LlbFkhPfGF2RADYgspsVnxlRgwAbvWUD1a8BwLM/hs9I6x4BARb0ZlT13K5EM+hZoXKByBP0PJC41r4ip6ZxKvRYm6dv8+h2aFxJ8+P+iVVfoyv/0nPjfO3D2m5Icu7qPnhkTlK65rnxvn35E9pmTF+gHOZMqO8BSuaZcZ4oOAhalac3SUEa3te1B8DBNcyZYU7AjHO9atbPtQ/nhQBwRZMno3EbSAAChzHKheJd0AwssAFrDwLym/njHGUIDifahlQtlZHxOhBcDSZGpfYWg+CsYNg829J9SaZ8tu1UWDcBea6WMlk3gxXJe+eD4IJCrDmLSVJU/Nx18BNjeQnOwOCCQcBlj3h9T4b2X1q96mIAYOMAmCl/S577vPf/v7nn3/+/fff//77////W61Wu93udDrdbrfX6/X7/X5ZlmU1MqX+n+/fetgKAARjA1ZQOCDSBAAAcBwAnQEqVAA4AD4xFIdCoiELrdOwEAGCWoAgaxCnp35OezHXv7z+Bvx06Zwu/bz/G+2Dt2eKP1F/wA9h/6q+aB1gH8o/r///7Bn0GP2q9Mb9h/gj/ZP9vfZW/8uaOpdQVbTNPHF9K+wN+pnQ3ex3+jQX8UoPdmlX9wQddklPrs/My6HOLLtNl3QkzZvUTmCC2NqzSC69xCesELnnL407TsPsqhkHdEjKEDktPsUhBXdcYlptt4RB02rtcxWj7eV9YNGofQbo7UP7I3D1a9PW0GEGGTj6Pt9AFzy/SdkKEOcd0KeklQdBP6kgy4AA/v4+9sAu+rUQhYWXaO5WKvO90JAlcp8sY/K5ZRb9w1sLKAD4Th29vbXJiIqIty4LeXgqACX+v856aT+Scc+vS5ffcu3t3MSeBLcGJaPzmSdO6x0Cw52eoTC6Og2PlrgNe43pZx7nPueHTqGHKbs53NmWPo531wAv1u+TgwTlpNMXvpqSE3v9h6J6FeLp+tzPdNbNZJ0i85LvoDJO8+2ciiutPWsVR5k9dZSpI2RApGYd2m9x3k0o5e131+sjwjYzoffi7oAQq+Um09FGQo/JMSXxOc1pD5e6LL+y/YmGr0BD2sLFx8Sv+ubN5UTl20BwuA8bqBix5zHmbs+ecTP4Pc0FHUOVjf2oV/Scy+qeyE9xbPQ7+GWR9akAkB7qd9r7ai1e5TDtlD1TWvoBftdDNGodIDkNKN/BPrhbK6MCNzjx8Vw99fJwOVC6PipM5I5vazYiAo5Z8i3MdrNxg2e9jCR2A/0RUVif2NDxnU668BHhn+XGQqlPyTs51cP1zjjLhybPBf9KDysPlbL5jH5PKuYrVCiTSrhdwjAIOdpLUAgBMbCtiajBSGepOdf3gQRlqf60jcnZrHMqRxQha98j2bGAvsuQoaMKP4iVVswoyszQifsdfjQpLD6nCwGVy3V/CGga+QUmqQLLCcKKkbuO+ba0NiO1x36VHv7FGKenhr3ZxH/n/551o4sV4Ueipe0jXIZG2axce/JqygS6oDt94/8TN10bn2YWnUW4MDfhQ78AQFnwpd3ui14xZfxMjYF+oDEH33AikHKUuzvn3mOXPhTqtRfcpZ9yllqwfIW3MHmIFIYBJ7tY6NLMrUKrRXGEdcEs2L1UtVmWgGyXA8RHe2SWSoxH7hmN0rfjTwFGE7u5F26psnqPCPjLIrKdmmjNa+NqfQae9bwYUOY8AkRhMRwlGj1M1CmRsTRNdzHrLSDkE05uOdkmReWRIjiKmSprOHU0qyBwu0lpc8KVm2i3Gl6iCT1Vg4+2Halca+WrQWuwrVX4GJwMcH0b9s274szDhvkv92uPMffeR+IabNij96zwHQNWnzmPtO3kNhlz8ngRPHxWwy59/E3V6D1xuqQgub6qBDRAoTnjZFHR0DD3nsi/4zMzWv5hDqZUV6x4q28SZz94O6nUk4bBWE0eXyFPSnzKWcjbwbDqTztynDDJX3I57AGCOpysCPu83lymAaF61ESUu7u3lQCAfx7hciKRfWRg9gFHPjXdIsSZ/yQVL+AKOikIhtqm98O182pnuoT5RYOP2Gf0GeHvekK38X2PceR5Z264hF78tJsmco0JiPaVf+AZYeT+5RPczxDr1RuJo1AAAA==" width="24" height="16" class="brand-lg" alt="">'};
+// Each app's own logo, for a button or link that opens, makes or exports to that app, beside its full name (never in a sentence):
+// Microsoft's Word icon (01-ms-icons.js), Google's Docs logo (01-g-icons.js) and Google's Drive logo (above), all unaltered
+const APP_LOGO = {
+  word: (px = 20) => `<img class="app-lg" src="${MS_ICON.word[px > 24 ? "s32" : "s20"]}" alt="" width="${px}" height="${px}" draggable="false">`,
+  gdocs: (px = 20) => `<img class="app-lg" src="${G_ICON.docs}" alt="" width="${px}" height="${px}" draggable="false">`,
+  gdrive: (px = 20) => `<span class="app-lg app-lg-drive" style="--lg:${px}px">${BRAND_LOGO.gdrive}</span>`
+};
 function fmtSize(b){ if (!b && b !== 0) return ""; if (b < 1024) return b + " B"; if (b < 1048576) return Math.round(b / 1024) + " KB"; return (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB"; }
 function fileKind(f){
   if (f.kind === "link") return "link";
@@ -22734,6 +22772,10 @@ function fileKind(f){
 function fileIcon(f){
   const k = fileKind(f);
   const label = {pdf:"PDF", image:"IMG", video:"VID", audio:"AUD", text:"TXT", link:"LINK", doc:"DOC", slides:"PPT", sheet:"XLS"}[k] || "FILE";
+  /* A web link is not a file type, so it gets a quiet chain glyph rather than a loud LINK block */
+  if (k === "link") return `<span class="ficon k-link" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg></span>`;
+  /* A Word file shows Microsoft's own Word icon (a Word file link, as its license allows), on white so it keeps its colors */
+  if (k === "doc" && /\.docx?$/i.test(fileNameOf(f))) return `<span class="ficon k-app" aria-hidden="true">${APP_LOGO.word(24)}</span>`;
   return `<span class="ficon k-${k}" aria-hidden="true">${label}</span>`;
 }
 function mimeFor(file){
@@ -22949,7 +22991,8 @@ function viewFiles(){
   const canUpload = !!caps.assets;
   const hcol = c ? c.color : ui.fCourse === "all" ? "var(--accent-band,var(--accent))" : "#8A94A6";
   const nHere = lec ? lec.n : fs.length, inCls = !!(lec && lec.crumb), bandActs = [ui.fCourse !== "all" && !inCls ? `<button class="btn small" data-act="f-newfolder">New Folder</button>` : "", folder && !inCls ? `<button class="btn small" data-act="f-folder-edit">Edit Folder</button>` : "", ui.fCourse !== "all" && !inPreview() ? `<button class="btn small ai-btn" data-act="ask-course" data-id="${esc(ui.fCourse)}">${AI_ICON} Ask ${aiWho() ? esc(aiWho()) + " " : ""}About These Files</button>` : ""].filter(Boolean).join("");
-  const fhead = `<div class="fhead g2-head" style="--c:${esc(hcol)}">
+  /* Every file, no folder picked: the filter and the tab already say "All Files", so a big banner would only repeat it. A slim count line does the job. */
+  const fhead = ui.fCourse === "all" && !lec ? `<p class="fhead-all mini" role="status">${nHere} ${nHere === 1 ? "item" : "items"}${ui.q.trim() ? " matching your search" : ""} · ${ui.fSort === "name" ? "by name" : "newest first"}</p>` : `<div class="fhead g2-head" style="--c:${esc(hcol)}">
       <div class="g2-band" aria-hidden="true"></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : ui.fCourse === "all" ? FOLDER : GENERAL_ICON}</span>
         <div class="g2-txt"><h2 class="fcrumb">${crumbs}</h2><div class="g2-meta"><span>${nHere} ${nHere === 1 ? "item" : "items"}${ui.q.trim() ? " matching your search" : ""}</span></div></div>${bandActs ? `<div class="row-actions fh-acts">${bandActs}</div>` : ""}</div>
@@ -22959,7 +23002,7 @@ function viewFiles(){
     <div class="fwrap">${tree}
       <section class="fpane" id="fpane" aria-label="Files in ${esc(ui.fCourse === "all" ? "all folders" : (c ? c.name : "General"))}">
         ${fhead}${list}
-        <p class="hint-line" id="fmeter">${canUpload ? `<span class="tip-everyday">Drop files here to upload. On a computer, drag a file onto a folder to move it, or open it and pick a new folder.</span>` : (!inPreview() && (sbConfig() || SBGUEST.is()) ? "Sign in or create a free account to upload files. You can still add links." : "File uploads aren't available in this view. You can still add links.")} ${sbActive() || DESK ? "Any file type can be uploaded, up to 50 MB each." : "PDFs, Word, PowerPoint and Excel files, images, videos and text files can be uploaded, up to 20 MB each."} Bigger files can go to your Google Drive or OneDrive.</p>
+        <p class="hint-line" id="fmeter">${canUpload ? `<span class="tip-everyday">Drop files here to upload. On a computer, drag a file onto a folder to move it, or open it and pick a new folder.</span>` : (!inPreview() && (sbConfig() || SBGUEST.is()) ? "Sign in or create a free account to upload files. You can still add links." : "File uploads aren't available in this view. You can still add links.")} ${sbActive() || DESK ? "Any file type can be uploaded, up to 50 MB each." : "PDFs, Word, PowerPoint and Excel files, images, videos and text files can be uploaded, up to 20 MB each."} Bigger files can go to your Google Drive or OneDrive.${!canUpload && !inPreview() && (sbConfig() || SBGUEST.is()) ? ` <button type="button" class="link-btn fm-signin" data-act="sb-signin">Sign In to Upload</button>` : ""}</p>
       </section></div>
     <input type="file" id="fUploadIn" multiple class="sr" tabindex="-1" aria-label="Choose files to upload">`;
 }
@@ -22980,8 +23023,8 @@ function fileSheet(f){
   openSheet(`<form class="sheet">${head(isCloud ? CLOUD_NAMES[f.cloud.p] + " File" : isLink ? "Link" : "File")}
     <div class="sheet-body">
       <label class="f"><span class="lh">Name ${REQ}</span><input type="text" name="name" required maxlength="200" value="${esc(f.name)}"></label>
-      ${fileActs}
-      ${isCloud ? (window.SBCLOUD ? SBCLOUD.infoHtml(f) : "") : isLink ? `<label class="f">Web Address<input type="url" name="url" value="${esc(f.url)}" placeholder="https://…"></label>` : ""}
+      ${isLink && !isCloud ? "" : fileActs}
+      ${isCloud ? (window.SBCLOUD ? SBCLOUD.infoHtml(f) : "") : isLink ? `<div class="fs-url"><label class="f">Web Address<input type="url" name="url" value="${esc(f.url)}" placeholder="https://…"></label><a class="btn" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(f.name)}">Open<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></div>` : ""}
       <div class="two">
         <label class="f">Course<select name="courseId" id="fsCourse">${courseSelectHtml(f.courseId)}</select></label>
         <label class="f">Folder<select name="folderId" id="fsFolder">${folderSelectHtml(f.courseId, f.folderId)}</select></label>
@@ -23376,9 +23419,8 @@ function noteHtml(n){
          <select class="note-task" data-id="${esc(n.id)}" aria-label="Attach to a task">${noteTaskOpts(n)}</select>
          <select class="note-course" data-id="${esc(n.id)}" aria-label="Course">${`<option value="">No course</option>` + coursesArr().map(x => `<option value="${esc(x.id)}" ${x.id === n.courseId ? "selected" : ""}>${esc(courseLabel(x))}</option>`).join("")}</select>
          ${window.SBPRO && SBPRO.noteBar ? SBPRO.noteBar(n) : ""}
-         <div class="note-hbtns" role="group" aria-label="Undo and redo"><button type="button" class="btn small" data-act="note-undo" title="Undo your last change (Ctrl+Z also works)" aria-label="Undo change">↶ Undo</button><button type="button" class="btn small" data-act="note-redo" title="Redo" aria-label="Redo change">↷ Redo</button></div>
          <details class="note-moredd"${noteMoreOpen === n.id ? " open" : ""}><summary class="btn small">More<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="note-row2"><select class="note-shape" data-id="${esc(n.id)}" aria-label="Note shape" title="Shape"><option value="">${esc((NOTE_SHAPES.find(x => x.id === styleCfg().note) || NOTE_SHAPES[0]).name)} (default)</option>${NOTE_SHAPES.filter(x => x.id !== (NOTE_SHAPES.find(y => y.id === styleCfg().note) || NOTE_SHAPES[0]).id).map(x => `<option value="${x.id}" ${n.shape === x.id ? "selected" : ""} ${owns("note", x.id) ? "" : "disabled"}>${esc(x.name)}${x.tier === "pro" ? " ✦" : ""}</option>`).join("")}</select><select class="note-pin" data-id="${esc(n.id)}" aria-label="Pin" title="Pin">${pinOptionsHtml(n)}</select></div><div class="note-xbtns" role="group" aria-label="More for this note"><button type="button" class="btn small" data-act="note-versions" data-id="${esc(n.id)}" title="Restore an earlier version of this note">Earlier Versions</button><button type="button" class="btn small" data-act="note-export" data-id="${esc(n.id)}" title="Make a Word or Google Doc from this note">Export</button>${window.SBSHARE ? `<button type="button" class="btn small" data-act="share-link" data-kind="note" data-ref="${esc(n.id)}" title="Make a link anyone can open">Share Link</button>` : ""}</div></details>
-         <div class="note-btns">${window.SBONENOTE ? SBONENOTE.noteBtn(n) : ""}<button type="button" class="nb" data-act="note-archive" data-id="${esc(n.id)}" title="Archive" aria-label="Archive note">${ARCHIVE}</button><button type="button" class="nb" data-act="note-trash" data-id="${esc(n.id)}" title="Delete" aria-label="Delete note">${TRASH}</button><button type="button" class="btn small" data-act="note-done">Done</button></div>
+         <div class="note-btns">${window.SBONENOTE ? SBONENOTE.noteBtn(n) : ""}<button type="button" class="nb" data-act="note-archive" data-id="${esc(n.id)}" title="Archive" aria-label="Archive note">${ARCHIVE}</button><button type="button" class="nb" data-act="note-trash" data-id="${esc(n.id)}" title="Delete" aria-label="Delete note">${TRASH}</button><span class="nb-sep" aria-hidden="true"></span><button type="button" class="nb" data-act="note-undo" title="Undo your last change (Ctrl+Z also works)" aria-label="Undo change"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="nb" data-act="note-redo" title="Redo" aria-label="Redo change"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><button type="button" class="btn small" data-act="note-done">Done</button></div>
        </div>`
     : `<div class="note-body">${n.text.trim() ? noteHeads(window.SBPRO && SBPRO.noteText ? SBPRO.noteText(n) : esc(n.text)) : `<span class="note-empty">Empty note. Tap to write.</span>`}</div>`;
   return `<div class="note ns-${noteShapeOf(n)} ${editing ? "editing" : ""} ${dim ? "dim" : ""}${noteDark(n.color) ? " note-dark" : ""}" data-note="${esc(n.id)}" tabindex="${editing ? -1 : 0}" role="group" aria-roledescription="note" aria-label="${editing ? "Note options. Press Enter to type in the note, Escape to close it." : esc(noteLabelText(n)) + ". Press Enter for its options."}"
@@ -23592,10 +23634,10 @@ function noteBoardSheet(id){
   const b = id ? noteBoards().find(x => x.id === id) : null;
   if (id && !b) return;
   const used = new Set(noteBoards().map(x => x.courseId).filter(Boolean));
-  openSheet(`<form class="sheet">${head(b ? "Note Board" : "New Note Board")}<div class="sheet-body">
+  openSheet(`<form class="sheet">${head(b ? "Note Board" : "New Note Board")}<div class="sheet-body">${REQ_NOTE}
     <label class="f"><span class="lh">Name ${REQ}</span><input type="text" name="name" required maxlength="40" value="${esc(b ? b.name : "")}" placeholder="e.g. Biology, Ideas, Group project" autofocus></label>
     <label class="f">Course<select name="courseId"><option value="">Not tied to a course</option>${coursesArr().map(c => `<option value="${esc(c.id)}" ${b && b.courseId === c.id ? "selected" : ""}>${esc(courseLabel(c))}${!b && used.has(c.id) ? " (already has a board)" : ""}</option>`).join("")}</select><span class="mini">New notes on this board are tagged with the course, and the board takes its color.</span></label>
-    ${REQ_NOTE}</div>
+    </div>
     <div class="sheet-foot">${b ? `<button type="button" class="btn danger" data-nb-del>Delete Board</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>${b ? "Save" : "Create Board"}</button></div></form>`, fd => {
     const name = String(fd.get("name") || "").replace(/\s+/g, " ").trim().slice(0, 40); if (!name) return false;
     const courseId = fd.get("courseId") || "";
@@ -24005,7 +24047,7 @@ function noteExportSheet(preId){
     <div class="nx-list" id="nxList">${keys.map(k => `<label class="nx-h"><input type="checkbox" data-nxg="${esc(k)}" aria-label="All notes in ${esc(cName(k))}"><span>${esc(cName(k))}</span><span class="mini">${byCourse.get(k).length}</span></label>${byCourse.get(k).map(n => `<label><input type="checkbox" data-nxc="${esc(n.id)}" ${sel.has(n.id) ? "checked" : ""}><span><span>${esc(first(n))}</span></span></label>`).join("")}`).join("")}</div>
     <p class="mini" id="nxCount" style="margin:0"></p>
     <h3 class="nx-sec">Export As</h3>
-    <div class="nx-out"><button type="button" class="nx-opt" data-nx="word"><b>Word</b><span>Downloads a .docx file</span></button><button type="button" class="nx-opt" data-nx="gdoc"><b>Google Docs</b><span>Copies the notes and opens a new doc: paste with Ctrl+V (⌘V on a Mac)</span></button><button type="button" class="nx-opt" data-nx="gdrive"><b>Google Drive</b><span>Downloads a Word file to upload, then Open with Google Docs</span></button></div>` : `<p class="status-msg">You have no notes to export yet.</p>`}
+    <div class="nx-out"><button type="button" class="nx-opt" data-nx="word"><span class="nx-ic" aria-hidden="true">${APP_LOGO.word(24)}</span><b>Word</b><span>Downloads a .docx file</span></button><button type="button" class="nx-opt" data-nx="gdoc"><span class="nx-ic" aria-hidden="true">${APP_LOGO.gdocs(24)}</span><b>Google Docs</b><span>Copies the notes and opens a new doc: paste with Ctrl+V (⌘V on a Mac)</span></button><button type="button" class="nx-opt" data-nx="gdrive"><span class="nx-ic" aria-hidden="true">${APP_LOGO.gdrive(24)}</span><b>Google Drive</b><span>Downloads a Word file to upload, then Open with Google Docs</span></button></div>` : `<p class="status-msg">You have no notes to export yet.</p>`}
     </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
   if (!live.length) return;
   const root = dlg.querySelector(".sheet"), boxes = () => [...root.querySelectorAll("[data-nxc]")];
@@ -24722,8 +24764,8 @@ function viewQuizzes(){
       <div class="rv-foot rv-foot-bar">
       <div class="rv-row"><span class="mini rv-sub">${meta}</span>
       <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-label="Share ${nm}" title="Share">${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="qz-archive" data-id="${key}" title="Put this quiz away" aria-label="Archive ${nm}">${ARCHIVE.replace('width="26" height="26"', 'width="18" height="18"')}</button><button class="btn small primary rv-go" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">${best == null ? "Start" : "Retake"}</button></div></div></div></article>`; }).join("");
-  return `<div class="view-head" data-qz-list><h2>Quizzes</h2>${window.SBSHARE ? SBSHARE.libBtn("quizzes") : ""}<button class="btn small sm-btn" data-act="grp-share-any" data-kind="quiz" aria-label="Share With a Group" title="Share quizzes with a study group: everyone takes them in their own app and sees the best scores">${QZ_GROUP_IC}<span class="sm-lbl">Share With a Group</span></button>${qzArchBtn()}${trashBtn("quiz") || `<button class="btn small trash-btn" data-act="trash-open" data-kind="quiz" aria-label="Recently Deleted" title="Recently Deleted"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}</div>
-    ${chipsHtml()}${q ? `<div class="search-note">Showing quizzes that match “${esc(ui.q.trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
+  return `<div class="view-head" data-qz-list><h2>Quizzes</h2>${window.SBSHARE ? SBSHARE.libBtn("quizzes") : ""}<button class="btn small sm-btn" data-act="grp-share-any" data-kind="quiz" aria-label="Share With a Group" title="Share quizzes with a study group: everyone takes them in their own app and sees the best scores">${QZ_GROUP_IC}<span class="sm-lbl">Share With a Group</span></button>${/* nothing to restore yet: skip the archive and trash icons, like Flashcards */ !all.length && !quizzesAll(true).length && !trashBtn("quiz") ? "" : qzArchBtn() + (trashBtn("quiz") || `<button class="btn small trash-btn" data-act="trash-open" data-kind="quiz" aria-label="Recently Deleted" title="Recently Deleted"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`)}</div>
+    ${all.length ? chipsHtml() : ""}${q ? `<div class="search-note">Showing quizzes that match “${esc(ui.q.trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
     ${list.length ? `<div class="qz-grid rv-grid">${cards}</div>` : `<div class="empty${all.length ? "" : " sb-es"}" style="margin-top:14px">${all.length ? "" : emptyArt("quizzes")}<strong>${all.length ? "No Quizzes Match" : "No Quizzes Yet"}</strong>${all.length ? "Try another course or search." : (inPreview() ? "Make a quiz from one of your flashcard decks." : "Upload your slides, notes or readings and " + esc(aiWho("AI")) + " writes a practice quiz. Or make one from a flashcard deck, or write your own.")}<br><div class="row-actions" style="justify-content:center;margin-top:10px">${inPreview() || all.length ? "" : `<button class="btn primary ai-btn" data-act="qz-ai">${AI_ICON} From Slides or Notes</button>`}<button class="btn${inPreview() ? " primary" : ""}" data-act="qz-from-deck">From a Deck</button><button class="btn" data-act="qz-write">Write Your Own</button></div></div>`}
     <section class="grp-strip"><div class="grp-strip-txt">${QZ_GROUP_IC}<span><b>Study Together</b><span class="mini">Share quizzes with a study group: everyone takes them in their own app and sees the best scores.</span></span></div>
       <div class="grp-strip-btns"><button class="btn small" data-act="grp-page">Study Groups</button></div></section>`;
@@ -24818,7 +24860,8 @@ function viewFlashcards(){
     </article>`;
   }).join("");
   return reviewSwitchHtml() + `<div class="view-head" data-fc-list><h2>Flashcards</h2>
-      ${window.SBSHARE ? SBSHARE.libBtn() : ""}<button class="btn small sm-btn" data-act="grp-share-menu" aria-label="Share or Import" title="Share or Import">${QZ_GROUP_IC}<span class="sm-lbl">Share or Import</span></button>${archBtn()}${trashBtn("deck") || `<button class="btn small trash-btn" data-act="trash-open" data-kind="deck" aria-label="Recently Deleted" title="Recently Deleted"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}</div>
+      ${window.SBSHARE ? SBSHARE.libBtn() : ""}<button class="btn small sm-btn" data-act="grp-share-menu" aria-label="Share or Import" title="Share or Import">${QZ_GROUP_IC}<span class="sm-lbl">Share or Import</span></button>${/* a first-time student has nothing archived or deleted, so the two icon buttons would only be clutter beside the empty state */
+      !decksArr().length && !archivedDecks().length && !trashBtn("deck") ? "" : archBtn() + (trashBtn("deck") || `<button class="btn small trash-btn" data-act="trash-open" data-kind="deck" aria-label="Recently Deleted" title="Recently Deleted"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`)}</div>
     ${reviewHeroHtml()}${chipsHtml()}${ui.q.trim() ? `<div class="search-note">Showing decks that match “${esc(ui.q.trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
     ${ds.length ? `<div class="deck-grid rv-grid">${tiles}</div>` : `<div class="empty${decksArr().length ? "" : " sb-es"}" style="margin-top:14px">${decksArr().length ? "" : emptyArt()}<strong>${deckListArr().length ? "No Decks Match" : "No Decks Yet"}</strong>${decksArr().length ? "Try another course or search." : "Add cards or paste a list, then study them." + (inPreview() ? "" : " Or upload slides and let " + esc(aiWho("AI")) + " make them.")}<br><div class="row-actions" style="justify-content:center;margin-top:10px"><button class="btn primary" data-act="fc-new">New Deck</button>${inPreview() || decksArr().length ? "" : `<button class="btn ai-btn" data-act="fc-ai">${AI_ICON} Create with ${esc(aiWho("AI"))}</button>`}</div></div>`}`;
 }
@@ -25015,7 +25058,7 @@ const archBtn = () => { const n = archivedDecks().length; return `<button class=
 function archivedDecksSheet(){
   const list = archivedDecks();
   openSheet(`<div class="sheet fc-arch-sheet">${head("Archived Decks")}<div class="sheet-body">
-    <p class="mini" style="margin:0 0 10px">${list.length ? "Decks you archived stay here, out of your deck list and reviews, until you restore them." : "No archived decks. Use a deck's Archive button to put it away here without deleting it."}</p>
+    ${list.length ? `<p class="mini" style="margin:0 0 10px">Decks you archived stay here, out of your deck list and reviews, until you restore them.</p>` : `<div class="empty fc-arch-empty"><span class="fc-arch-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><strong>No Archived Decks</strong>Use a deck's Archive button to put it away here without deleting it.</div>`}
     ${list.length ? `<div class="deck-archived"><ul>${list.map(d => { const c = courseOf(d.courseId);
       return `<li><span class="da-name"><b>${esc(d.name)}</b><span class="mini">${esc(c ? courseLabel(c) : "General")} · ${d.cards.length} card${d.cards.length === 1 ? "" : "s"}</span></span><span class="da-btns"><button class="btn small" data-act="fc-unarchive" data-id="${esc(d.id)}">Restore</button><button class="btn small danger" data-act="fc-arch-del" data-id="${esc(d.id)}" aria-label="Delete ${esc(d.name)}">Delete</button></span></li>`; }).join("")}</ul></div>` : ""}</div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button></div></div>`);
@@ -25075,10 +25118,10 @@ function cardSheet(d, cardId){
     <div class="sheet-body">${REQ_NOTE}
       <label class="f"><span class="lh">Front ${REQ}</span><textarea name="front" required data-noenter>${esc(c.front)}</textarea></label>
       <label class="f"><span class="lh">Back ${REQ}</span><textarea name="back" required data-noenter>${esc(c.back)}</textarea></label>
-      <p class="mini" style="margin:0">Level ${c.box} of 5${c.seen ? `, next review ${cardDueOn(c) && cardDueOn(c) > todayISO() ? esc(fmtDate(cardDueOn(c))) : "today"}` : ", not studied yet"}. Right ${c.right}, wrong ${c.wrong}.</p>
+      <div class="cd-prog"><p class="mini" style="margin:0">Level ${c.box} of 5${c.seen ? `, next review ${cardDueOn(c) && cardDueOn(c) > todayISO() ? esc(fmtDate(cardDueOn(c))) : "today"}` : ", not studied yet"}. Right ${c.right}, wrong ${c.wrong}.</p>${c.seen || c.box ? `<button type="button" class="link-btn" id="cdReset">Reset Progress</button>` : ""}</div>
       ${window.SBXR ? SBXR.countsHtml(d, c.id) : ""}
     </div>
-    <div class="sheet-foot"><button type="button" class="btn danger" id="cdDel">Delete</button><button type="button" class="btn" id="cdReset">Reset Progress</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Save Card</button></div>
+    <div class="sheet-foot"><button type="button" class="btn danger" id="cdDel">Delete</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Card</button></div>
   </form>`, fd => {
     const front = String(fd.get("front") || "").trim(), back = String(fd.get("back") || "").trim();
     if (!front || !back) { toast("A card needs both a front and a back"); return false; }
@@ -25088,7 +25131,7 @@ function cardSheet(d, cardId){
     if (links.length) applyChanges(links, null);
   });
   $("#cdDel").addEventListener("click", () => { dlg.close(); const nd = clone(state.decks[d.id]); nd.cards = nd.cards.filter(y => y.id !== cardId); saveDeck(nd, "Card deleted"); });
-  $("#cdReset").addEventListener("click", () => { dlg.close(); const nd = clone(state.decks[d.id]); const x = nd.cards.find(y => y.id === cardId); Object.assign(x, {box: 0, due: "", seen: 0, right: 0, wrong: 0}); saveDeck(nd, "Card progress reset"); });
+  const rs = $("#cdReset"); if (rs) rs.addEventListener("click", () => { dlg.close(); const nd = clone(state.decks[d.id]); const x = nd.cards.find(y => y.id === cardId); Object.assign(x, {box: 0, due: "", seen: 0, right: 0, wrong: 0}); saveDeck(nd, "Card progress reset"); });
 }
 // Paste a list of cards
 const SEPS = {auto: null, tab: "\t", dash: " - ", colon: ":", equals: "=", semicolon: ";", comma: ","};
@@ -25113,10 +25156,11 @@ function parseCards(text, sep, rows){
 }
 function reviewSheet(){
   const course = ui.filter || "all", ids = decksArr().filter(d => course === "all" || d.courseId === course).map(d => d.id);
-  const n = studyCounts(reviewDecks(course)), w = weakSpots(ids), c = course !== "all" && courseOf(course);
+  // the same decks as Start Review above it, so the two show the same numbers (new cards in decks with nothing due count too)
+  const n = studyCounts(readyDecks(course)), w = weakSpots(ids), c = course !== "all" && courseOf(course);
   openSheet(`<div class="sheet">${head(c ? `Review ${courseLabel(c)}` : "Review")}
-    <div class="sheet-body"><div class="menu-list">
-      <button data-act="fc-review-all" data-course="${esc(course)}" ${n.due ? "" : "disabled"}><span>Flashcards Due${n.due ? ` (${dueWords(n)})` : ""}<span class="sub">${n.due ? `Study every card that is due today${n.fresh ? `, plus ${n.fresh} new one${n.fresh === 1 ? "" : "s"}` : ""}` : "Nothing is due right now"}</span></span></button>
+    <div class="sheet-body"><div class="menu-list ml-go">
+      <button data-act="fc-review-all" data-ready="1" data-course="${esc(course)}" ${n.due ? "" : "disabled"}><span>Flashcards Due${n.due ? ` (${dueWords(n)})` : ""}<span class="sub">${n.due ? `Study every card that is due today${n.fresh ? `, plus ${n.fresh} new one${n.fresh === 1 ? "" : "s"}` : ""}` : "Nothing is due right now"}</span></span></button>
       <button data-act="fc-weak" ${w.n ? "" : "disabled"}><span>Weak Spots${w.n ? ` (${w.n})` : ""}<span class="sub">${w.n ? "Practice the cards and questions you keep missing" : "Study or take a quiz first, and anything you keep missing shows up here"}</span></span></button>
     </div></div>
     </div>`);
@@ -25126,7 +25170,7 @@ function addCardSheet(d){
     <div class="sheet-body">
       <label class="f"><span class="lh">Front ${REQ}<span class="hint">term or question</span></span><textarea id="fcFront" rows="3" required data-noenter autofocus placeholder="e.g. Logistic growth"></textarea></label>
       <label class="f"><span class="lh">Back ${REQ}<span class="hint">definition or answer</span></span><textarea id="fcBack" rows="3" required data-noenter placeholder="e.g. Growth that slows as a population nears carrying capacity"></textarea></label>
-      <span class="mini">Ctrl + Enter adds the card and keeps this open for the next one</span>
+      <span class="mini kbd-only">Ctrl + Enter adds the card and keeps this open for the next one</span>
       ${window.SBPRO && SBPRO.openImageCards ? `<p class="fc-pic-add mini">Or cover the labels on a diagram: <button type="button" class="btn small" data-act="pro-cf-open" data-id="${esc(d.id)}">From Slides or a Photo${SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button></p>` : ""}
     </div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button><button type="submit" class="btn primary">Add Card</button></div>
@@ -25381,7 +25425,7 @@ function quizSheet(deckIds){
         <label class="mi-check"><input type="checkbox" name="qt" value="mc"${last.qt.includes("mc") ? " checked" : ""}> Multiple choice</label>
         <label class="mi-check"><input type="checkbox" name="qt" value="tf"${last.qt.includes("tf") ? " checked" : ""}> True or false</label>
         <label class="mi-check"><input type="checkbox" name="qt" value="written"${last.qt.includes("written") ? " checked" : ""}> Written answer</label></div></fieldset>
-      <fieldset><legend>Ask With</legend>${seg("qd", [["fwd", "Front, Answer Back"], ["rev", "Back, Answer Front"], ["mix", "Mixed"]], last.qd)}</fieldset>
+      <fieldset><legend>Ask With</legend>${seg("qd", [["fwd", 'Front <span aria-hidden="true">→</span><span class="sr">, answer</span> Back'], ["rev", 'Back <span aria-hidden="true">→</span><span class="sr">, answer</span> Front'], ["mix", "Mixed"]], last.qd)}</fieldset>
       <p class="mini" style="margin:0">${ai ? `${esc(aiWho("AI"))} writes the questions from these cards, and you check them before the quiz is saved to Quizzes.` : dev ? "The questions come straight from your cards, so the quiz is ready at once and always matches them." : "The questions come straight from your cards. Set up AI in Settings to have them written for you."}</p>
       <p class="status-msg" id="mqStatus" style="margin:0" aria-live="polite"></p>
     </div>
@@ -25565,7 +25609,7 @@ function fcAction(act, el){
     case "fc-card": if (ui.deckId && state.decks[ui.deckId]) cardSheet(state.decks[ui.deckId], id); return true;
     case "fc-study": startStudy([id]); return true;
     case "fc-review-menu": reviewSheet(); return true;
-    case "fc-review-all": if (el.closest("dialog")) dlg.close(); startStudy(reviewDecks(el.dataset.course)); return true;
+    case "fc-review-all": if (el.closest("dialog")) dlg.close(); startStudy((el.dataset.ready ? readyDecks : reviewDecks)(el.dataset.course)); return true;
     // Test yourself for one course: its due and new cards, or every card when none are due
     case "fc-study-course": { if (el.closest("dialog")) dlg.close(); const ids = deckListArr().filter(x => x.courseId === el.dataset.course && x.cards.some(c => !c.draft)).map(x => x.id); if (ids.length) startStudy(ids); else toast("This course has no flashcards yet"); return true; }
     case "fc-review-start": startStudy(readyDecks(el.dataset.course)); return true;
@@ -29600,7 +29644,12 @@ function moveDateSheet(id){
   let next = "";
   try { const o = schOccurrences(tmr, addDays(today, 28)).filter(o => o.type === "meet" && o.id === t.courseId && !o.skipped && o.m.kind !== "Office Hours").sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0)[0]; next = o ? o.date : ""; } catch (e) {}
   const day = d => parse(d).toLocaleDateString(undefined, {weekday: "long", month: "short", day: "numeric"});
-  const opt = (d, label) => `<button type="button" data-md="${d}"><span class="fm-t"><b>${label}</b><span class="sub">${esc(day(d))}</span></span></button>`;
+  const opt = (d, label, note) => `<button type="button" data-md="${d}"><span class="fm-t"><b>${label}</b><span class="sub">${note ? esc(parse(d).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"})) + " · " + esc(note) : esc(day(d))}</span></span></button>`;
+  // the quick picks: tomorrow, the next class, the coming weekend and next Monday, each date once and in order
+  const dow = parse(today).getDay(), sat = addDays(today, ((6 - dow + 7) % 7) || 7), mon = addDays(today, ((8 - dow) % 7) || 7);
+  const quick = [];
+  [[tmr, "Tomorrow", next === tmr ? "next class" : ""], [next, "Next Class"], [sat, dow === 6 || dow === 0 ? "Next Weekend" : "This Weekend"], [mon, "Next Week"]].forEach(([d, l, n]) => { if (d && !quick.some(q => q[0] === d)) quick.push([d, l, n]); });
+  quick.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
   const move = d => {
     const x = state.tasks[id]; if (!isDate(d) || !x) return;
     const n = clone(x); n.due = d; if (n.start && n.start > d) n.start = d;
@@ -29608,7 +29657,7 @@ function moveDateSheet(id){
     applyChanges([{kind: "task", id, after: n}], `${t.due ? "Moved" : "Dated"} ${t.title} to ${fmtShort(d)}`);
   };
   openSheet(`<form class="sheet md-sheet">${head((t.due ? "Move " : "Add a Date: ") + t.title)}<div class="sheet-body">
-      <div class="menu-list md-list">${opt(tmr, next === tmr ? "Tomorrow (next class)" : "Tomorrow")}${next && next !== tmr ? opt(next, "Next Class") : ""}</div>
+      <div class="menu-list md-list">${quick.map(([d, l, n]) => opt(d, l, n)).join("")}</div>
       <label class="f"><span class="lh">Or Pick a Date</span><input type="date" name="due" min="${today}"></label></div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Move</button></div></form>`, fd => {
     const d = String(fd.get("due") || "");
@@ -29739,7 +29788,7 @@ document.addEventListener("click", e => {
     case "course-undrop": undropCourse(id); break;
     case "new-term": if (dlg.open) dlg.close(); setTimeout(newTermSheet, 30); break;
     case "sch-prev": case "sch-next": ui.schWeek = addDays(ui.schWeek || mondayOf(todayISO()), act === "sch-prev" ? -7 : 7); render(); break;
-    case "sch-notices": openSheet(`<div class="sheet">${head("Notices")}<div class="sheet-body sch-ntc-body">${schNoticeHtml}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`); break;
+    case "sch-notices": openSheet(`<div class="sheet">${head(/sch-tiles/.test(schNoticeHtml) ? "This Week" : "Notices")}<div class="sheet-body sch-ntc-body">${schNoticeHtml}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`); break;
     case "sch-today": ui.schWeek = mondayOf(todayISO()); ui.schDay = null; render(); break;
     case "sch-day": ui.schDay = Number(id); render(); break;
     case "sch-mode": {
@@ -37861,9 +37910,11 @@ Return JSON only.`;
         const rec = recent();
         if (rec.length) html.push(grpHtml("Recent Searches", 0, `<span>Recent Searches</span>`, rec.map(r => push(() => { setQuery(r); }, i => rowHtml(i, "recent", esc(r), "", "", "var(--muted)"))).join("")));
         ensureItems();
+        // each suggestion wears the icon of what it makes (a task, a course, cards...), not one shared lightning bolt
+        const SUG_IC = {"Add a Task": "tasks", "Import a Syllabus": "courses", "Review Due Flashcards": "cards", "Upload Files": "files", "Create Flashcards with AI": "study", "Add an Event": "schedule"};
         const sug = ["Add a Task", "Import a Syllabus", "Review Due Flashcards", "Upload Files", "Create Flashcards with AI", "Add an Event"];
         const acts = IX.items.docs.filter(d => d.type === "action" && sug.includes(d.title)).sort((a, b) => sug.indexOf(a.title) - sug.indexOf(b.title));
-        html.push(grpHtml("Suggested Actions", 0, `<span>Suggested Actions</span>`, acts.map(d => push(() => openDoc(d), i => rowHtml(i, "actions", esc(d.title), esc(d.text), "", "var(--accent)"))).join("")));
+        html.push(grpHtml("Suggested Actions", 0, `<span>Suggested Actions</span>`, acts.map(d => push(() => openDoc(d), i => rowHtml(i, SUG_IC[d.title] || "actions", esc(d.title), esc(d.text), "", SUG_IC[d.title] === "study" ? "var(--ai,#7B4FD6)" : "var(--accent)"))).join("")));
         html.push(`<p class="sx-tip">Search finds tasks, courses, flashcards, notes, events, practice quizzes, settings and the text inside your PDFs, Word and PowerPoint files.</p>`);
       }
     } else {
@@ -41694,8 +41745,8 @@ const RM_CORE = (() => {
     const cur = t && t.remind ? String(t.remind) : "";
     const also = new Set(t ? RM_CORE.alsoOf(t) : []), c0 = rmCfg(), nagOn = t && typeof t.nag === "boolean" ? t.nag : c0.nag;
     row.insertAdjacentHTML("afterend", `<label class="f rm-pick"><span class="lh"><span class="lbl">Reminder</span> <span class="hint" id="rmPickHint"></span></span><select name="sbRemind" id="rmPick">${OVR.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-      <div class="f rm-more"><span class="lh"><span class="lbl">Also Remind Me</span></span><div class="rm-chips" role="group" aria-label="Also remind me">${ALSO.map(([v, l]) => `<button type="button" class="chip rm-chip" data-also="${v}" aria-pressed="${also.has(v)}">${esc(l)}</button>`).join("")}</div>
-        <label class="mi-check rm-nag"><input type="checkbox" id="rmNag" ${nagOn ? "checked" : ""}> Keep reminding me until it's done</label></div>`);
+      <details class="f rm-more"${also.size || nagOn ? " open" : ""}><summary class="rm-sum">More Reminders <span class="hint" id="rmSum"></span></summary><div class="rm-in"><span class="lh"><span class="lbl">Also Remind Me</span></span><div class="rm-chips" role="group" aria-label="Also remind me">${ALSO.map(([v, l]) => `<button type="button" class="chip rm-chip" data-also="${v}" aria-pressed="${also.has(v)}">${esc(l)}</button>`).join("")}</div>
+        <label class="mi-check rm-nag"><input type="checkbox" id="rmNag" ${nagOn ? "checked" : ""}> Keep reminding me until it's done</label></div></details>`);
     const pick = $("#rmPick", form), timeIn = form.querySelector('input[name="time"]'), typeSel = form.querySelector("#tfType");
     $$("[data-also]", form).forEach(b => b.addEventListener("click", () => { if (b.disabled) return; const on = b.getAttribute("aria-pressed") !== "true"; if (on && $$('[data-also][aria-pressed="true"]', form).length >= 4) { toast("Up to 4 extra reminders"); return; } b.setAttribute("aria-pressed", String(on)); }));
     const upd = () => {
@@ -41703,6 +41754,7 @@ const RM_CORE = (() => {
       [...pick.options].forEach(o => { if (o.value in RM_CORE.OVR_MIN && o.value !== "0") o.disabled = !timed; if (o.value === "0") o.textContent = timed ? "At Due Time" : "Morning of the Due Date"; });
       $$("[data-also]", form).forEach(b => { const m = b.dataset.also in RM_CORE.OVR_MIN; b.disabled = m && !timed; b.hidden = m && !timed; });
       const more = form.querySelector(".rm-more"); if (more) more.hidden = pick.value === "off";
+      const sum = $("#rmSum", form); if (sum) { const n = $$('[data-also][aria-pressed="true"]:not([hidden])', form).length, nag = $("#rmNag", form); sum.textContent = [n ? n + (n === 1 ? " extra reminder" : " extra reminders") : "", nag && nag.checked ? "repeats until done" : ""].filter(Boolean).join(" · "); }
       if (pick.selectedOptions[0] && pick.selectedOptions[0].disabled) pick.value = "0";
       const def = [];
       if (c.tasks) { if (c.dayBefore) def.push(`1 day before at ${fmtTime(c.dayTime)}`); if (c.hoursBefore && timed) def.push(`${c.hours < 1 ? c.hours * 60 + " min" : c.hours + "h"} before`); if (c.exams && typeSel && MILESTONE(typeSel.value)) def.push("3 days before"); }
@@ -41714,6 +41766,8 @@ const RM_CORE = (() => {
     const delBtn = form.querySelector('[data-act="delete-task"]');
     const editId = t && t.id && state.tasks[t.id] ? t.id : delBtn ? delBtn.dataset.id : null;
     if (pick) pick.addEventListener("change", upd);
+    form.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-also]")) setTimeout(upd, 0); });
+    form.addEventListener("change", e => { if (e.target.id === "rmNag") upd(); });
     const arm = () => {
       const nb = $("#rmNag", form);
       armed = {id: editId, isNew: !editId, val: pick.value, also: $$('[data-also][aria-pressed="true"]:not([disabled])', form).map(b => b.dataset.also), nag: nb ? nb.checked : null};
@@ -44862,6 +44916,8 @@ hook("boot", boot);
     $$("#grpDetail .grp-pane").forEach(p => { p.hidden = p.dataset.pane !== t; });
     newsSeen(g.id, t);
     $$("#grpDetail .grp-tabs [role=tab]").forEach(b => { const on = b.dataset.t === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+    // phones: past the first tab the header folds to a slim title row (103-phone-design.css), so the section starts near the top
+    if (hd) { hd.classList.toggle("grp-sub", t !== tabsOf(g)[0][0]); setTimeout(stickTabs, 0); }
     if (was) hd._html = drawKey(headHtml(g));   // the tab row now matches a fresh draw, so a live update needn't redraw the header for it
     // phones, with the tab row stuck at the top: the new section starts right under it
     const h = $("#grpHead"), tb = h && h.style.getPropertyValue("--grp-stick") && $(".grp-tabs", h), pn = $("#grpPane-" + t);
@@ -44875,7 +44931,7 @@ hook("boot", boot);
     if (!(window.matchMedia && matchMedia("(max-width:639px)").matches)) { h.style.removeProperty("--grp-stick"); return; }
     const top = $("header.top"), cs = top && getComputedStyle(top), bar = top && /fixed|sticky/.test(cs.position) ? top.getBoundingClientRect().height : 0;
     const v = Math.round(bar - t.offsetTop) + "px"; if (h.style.getPropertyValue("--grp-stick") !== v) h.style.setProperty("--grp-stick", v);
-    const on = $(".on", t); if (on && !t._seen) { t._seen = 1; on.scrollIntoView({block: "nearest", inline: "nearest"}); }
+    const on = $(".on", t); if (on && !t._seen) { t._seen = 1; const tr = t.getBoundingClientRect(), r = on.getBoundingClientRect(); t.scrollLeft += r.left - tr.left - (tr.width - r.width) / 2; } // a tab further along is brought to the middle, not to the edge where the one before it shows cut in half
   }
   // A part as drawn, less the numbered ids each companion face's SVG gets (98-companion uniqIds), which differ every draw
   const drawKey = html => html.replace(/-u[0-9a-z]+(?=["')])/g, "");
@@ -44891,8 +44947,8 @@ hook("boot", boot);
     const ms = S.members[g.id] || [], its = S.items[g.id] || [], proj = isProj(g), n = k => its.filter(x => x.kind === k && (k !== "task" || forGroupCourse(g, x.data))).length;
     const bits = [plural(ms.length, "Member")].concat(proj ? (GTL.isDay(g.project_due) ? ["Due " + fmtShort(g.project_due)] : [])
       : [[n("deck"), "Deck", "Decks"], [n("quiz"), "Quiz", "Quizzes"], [n("qa"), "Question", "Questions"], [n("task"), "Deadline", "Deadlines"]].filter(x => x[0]).map(x => plural(x[0], x[1], x[2])));
-    return `<div class="deck-head grp-head g2-head k-${proj ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}" id="grpHead" style="--c:${esc(grpColor(g))}">
-      <div class="g2-band"><span class="g2-kick">${proj ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group"}</span>
+    return `<div class="deck-head grp-head g2-head k-${proj ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}${curTab(g) !== tabsOf(g)[0][0] ? " grp-sub" : ""}" id="grpHead" style="--c:${esc(grpColor(g))}">
+      <div class="g2-band"><span class="g2-kick">${proj ? `<span class="g2-kick-x">Group </span>Project` /* the first word drops on narrow phones, where the whole label was cut to "Group Proje…" */ : isHub(g) ? "Course Hub" : "Study Group"}</span>
         <div class="row-actions">${proj || !featOn(g, "together") ? "" : `<button class="btn g2-session" data-act="room-start">Study Together Now</button>`}${isHub(g) ? "" : `<button class="btn primary" data-act="grp-invite" data-id="${esc(g.id)}">${proj ? "Invite Teammates" : "Invite Classmates"}</button>`}${isOwner(g) ? `<button class="btn" data-act="grp-edit" data-id="${esc(g.id)}" aria-label="${proj ? "Edit project" : "Edit group"}">Edit</button>` : `<button class="btn" data-act="grp-leave" data-id="${esc(g.id)}" aria-label="Leave group">Leave</button>`}</div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${ringIcon(g)}</span>
         <div class="g2-txt"><h2>${esc(g.name)}</h2>
@@ -45241,7 +45297,7 @@ hook("boot", boot);
           <span class="mini grp-rsvp-sum"><b>${yes.length}</b> going${maybe.length ? `, ${maybe.length} maybe` : ""}${yes.length ? ` · ${esc(yes.slice(0, 6).join(", "))}${yes.length > 6 ? ` +${yes.length - 6}` : ""}` : ""}</span></div>
         <div class="grp-item-btns">${isPast ? "" : btn("yes", "I'm In") + btn("maybe", "Maybe") + btn("no", "Can't") + (calCopy(it.id) ? "" : `<button class="btn small" data-act="grp-cal-add" data-id="${esc(it.id)}">Add to My Calendar</button>`)}${mine ? `<button class="btn small" data-act="grp-event-edit" data-id="${esc(it.id)}">Edit</button>` : repBtn(it)}${mine || owner ? `<button class="x-btn" data-act="grp-item-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(it.title)} from the group">${CLOSE}</button>` : ""}</div></li>`;
     };
-    return `<section class="grp-sec" id="grpSessions"><h3 class="fsec">${I_CAL}${isProj(g) ? "Meetings" : "Study Sessions"}<span class="n">${up.length} upcoming</span><span class="spacer"></span>${!isProj(g) && typeof gxOn === "function" && gxOn(g) ? `<button class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>` : `<button class="btn small" data-act="grp-event-new" data-id="${esc(g.id)}">Propose a Time</button>`}</h3>
+    return `<section class="grp-sec" id="grpSessions"><h3 class="fsec">${I_CAL}${isProj(g) ? "Meetings" : "Study Sessions"}<span class="n">${up.length} upcoming</span><span class="spacer"></span>${!isProj(g) && typeof gxOn === "function" && gxOn(g) && !featOn(g, "findtime") ? `<button class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>` : `<button class="btn small" data-act="grp-event-new" data-id="${esc(g.id)}">Propose a Time</button>`}</h3>
       ${loadingLine(g.id) || (all.length ? `<ul class="grp-list">${up.map(it => row(it, false)).join("")}${past.map(it => row(it, true)).join("")}</ul>` : `<p class="grp-none">Nothing planned. Propose a time, like Thursday at 6 pm, and see who can make it.</p>`)}</section>`;
   }
   /* Sessions you're in, on your own calendar */
@@ -47754,7 +47810,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
       <p style="margin:0">Tasks due later show this date in everyone's planner, so the group finishes early with time to check.</p>
       <label class="f"><span class="lh">Team Deadline</span><input type="date" name="td" value="${esc(teamDue(g) || sug)}" min="${todayISO()}"${real ? ` max="${real}"` : ""}></label>
       ${real ? `<p class="mini" style="margin:0">The real deadline is ${esc(fmtShort(real))}.</p>` : ""}</div>
-      <div class="sheet-foot">${teamDue(g) ? `<button type="button" class="btn" data-act="gx-team-clear">Remove</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, fd => {
+      <div class="sheet-foot">${teamDue(g) ? `<button type="button" class="btn danger" data-act="gx-team-clear">Remove</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, fd => {
       const d = String(fd.get("td") || ""); if (!GTL.isDay(d)) return false;
       gxSetTeam(g, d); return true;
     });
@@ -48131,7 +48187,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     } else if (live) {
       body = `<div class="lq-card"><span class="mini">${esc(live.host || "A member")} is running a live quiz · Question ${live.i + 1} of ${live.n}</span><b class="lq-stem">${esc(live.stem)}</b><div class="lq-opts btns">${(live.options || []).map((o, k) => `<button type="button" class="pr-kind${LQ.mine === k ? " on" : ""}${live.reveal && (live.correct || []).includes(k) ? " right" : live.reveal && LQ.mine === k ? " wrong" : ""}" data-act="gx-lq-ans" data-id="${k}"${live.reveal ? " disabled" : ""}><b>${esc(o)}</b>${live.reveal && live.counts ? `<span>${live.counts[k]} chose this</span>` : ""}</button>`).join("")}</div>${live.reveal ? `<p class="mini" style="margin:0">${LQ.mine == null ? "The answer is shown." : (live.correct || []).includes(LQ.mine) ? "You got it." : "Not this time. It's added to your review."}</p>` : ""}</div>`;
     } else body = quizzes.length ? `<p class="grp-none">Quiz each other live: one person hosts, everyone answers on their own device.</p>` : `<p class="grp-none">Share a quiz with the group first, then run it live here.</p>`;
-    return `<section class="grp-sec" id="gxLive">${secHead(gi('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>'), "Live Quiz", null, !LQ.host && quizzes.length ? `<button class="btn small" data-act="gx-lq-start" data-id="${esc(g.id)}">Host a Live Quiz</button>` : "")}${LQ.gid === g.id && !LQ.ok && LQ.ch ? `<p class="mini">Connecting…</p>` : ""}${body}</section>`;
+    return `<section class="grp-sec" id="gxLive">${secHead(gi('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>'), "Live Quiz", null, !LQ.host && quizzes.length ? `<button class="btn small" data-act="gx-lq-start" data-id="${esc(g.id)}" aria-label="Host a Live Quiz">Host a Quiz</button>` : "")}${LQ.gid === g.id && !LQ.ok && LQ.ch ? `<p class="mini">Connecting…</p>` : ""}${body}</section>`;
   }
   const lqDraw = () => { const g = groupOf(LQ.gid); if (g && ui.tab === "groups" && ui.grp === g.id) swapEl("gxLive", lqHtml(g)); };
   function lqStartSheet(g){
@@ -48147,7 +48203,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
   /* Where it all shows */
   function gxPane(g, k){
     const proj0 = isProj(g);
-    const ftSec = (k === "meetings" || (!proj0 && k === "sessions") || (proj0 && k === "overview" && !featOn(g, "meetings"))) ? (() => { const proj = proj0; return featOn(g, "findtime") ? `<section class="grp-sec" id="gxFind">${secHead(gi('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M12 13v3l2 1"/>'), "Find a Time", null, `<button type="button" class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>`)}<p class="grp-none">${proj ? "See when every teammate is free and pick a meeting time that works for all of you." : "See when everyone is free and pick a time to study together."}</p></section>` : ""; })() : "";
+    const ftSec = (k === "meetings" || (!proj0 && k === "sessions") || (proj0 && k === "overview" && !featOn(g, "meetings"))) ? (() => { const proj = proj0; return featOn(g, "findtime") ? `<section class="grp-sec gx-find" id="gxFind"><button type="button" class="gx-find-row" data-act="gx-ft" data-id="${esc(g.id)}"><span class="gx-find-ic" aria-hidden="true">${gi('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M12 13v3l2 1"/>')}</span><span class="gx-find-t"><b>Find a Time</b><span class="mini">${proj ? "See when every teammate is free and pick a meeting time that works for all of you." : "See when everyone is free and pick a time to study together."}</span></span><svg class="gx-find-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></section>` : ""; })() : "";
     // Group Uploads work in every group project: each file counts in its uploader's own storage
     if (!gxOn(g)) return k === "members" ? `<div id="gxPro">${gxProBox(g)}</div>` : proj0 && k === "files" ? (featOn(g, "uploads") ? gxUploadsHtml(g) : "") : ftSec;
     const proj = isProj(g);
@@ -49715,7 +49771,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const strip = `<section class="lib-strip"><span class="lib-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/></svg></span>
       <span class="lib-txt"><b>Decks From Classmates</b><span class="mini">${n == null ? `Shared decks for ${esc(c.code || k)}` : n ? `${plural(n, "deck")} shared for ${esc(c.code || k)}` : `None shared for ${esc(c.code || k)} yet. Share one of yours from its deck page.`}</span></span>
       <button type="button" class="btn small" data-act="lib-open" data-id="${esc(c.id)}">Browse</button></section>`;
-    return n ? strip : `<details class="c2-promo"><summary>${c2Ic(C2_ICONS.shared)}Decks From Classmates<span class="mini">${n === 0 ? "None shared yet" : "Shared decks"}</span></summary>${strip}</details>`;
+    return n ? strip : `<details class="c2-promo"><summary>${c2Ic(C2_ICONS.shared)}Decks From Classmates${n === 0 ? '<span class="mini">None shared yet</span>' : ""}</summary>${strip}</details>`;
   }
   const libBtn = what => { const q = what === "quizzes"; return exploreBtn(q ? "quizzes" : "flashcards") + (can() && coded().length ? `<button class="btn small" data-act="lib-open"${q ? ' data-kind="quiz"' : ""}>Course Library</button>` : ""); };
   const L = {cid: "", all: false, kind: "deck"};
@@ -50915,7 +50971,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const g = gr.g, L = p => letterOf(p, g.scale);
     const np = gr.ts.length && !gr.done ? gr.need(g.pass) : null;
     return gr.unw && gr.current != null ? `Unweighted average of ${gr.unw} ${gr.unw === 1 ? "mark" : "marks"}: ${fmtP(gr.current)}${L(gr.current) ? " " + L(gr.current) : ""}. Add weights to make it exact.`
-      : !gr.ts.length ? "No graded tasks yet" : gr.current == null ? `No marks yet. Pass mark ${fmtP(g.pass)}.`
+      : !gr.ts.length ? "No graded tasks yet" : gr.current == null ? "No marks yet." /* the pass mark already shows beside it */
       : gr.final ? `Final ${fmtP(gr.minFinal)}${L(gr.minFinal) ? " " + L(gr.minFinal) : ""}`
       : gr.done ? `${fmtP(gr.minFinal)}${L(gr.minFinal) ? " " + L(gr.minFinal) : ""} on everything marked so far. Not final until a couple of weeks after classes end.`
       : np > 100 ? "Pass mark out of reach. Talk to your instructor."
@@ -51093,7 +51149,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const mb = html.indexOf("<!--cd-body-->");
     if (mb >= 0) {
       const tabsM = courseTabs(tab, [["info", "Overview"], ["grades", "Grades"]].concat(window.SBLEC ? [["lectures", "Classes"]] : []));
-      const head = html.slice(0, mb).replace("<!--cd-tabs-->", tabsM), body = html.slice(mb);
+      const head = html.slice(0, mb).replace("<!--cd-tabs-->", tabsM).replace('class="detail-head c2-head"', tab === "info" ? 'class="detail-head c2-head"' : 'class="detail-head c2-head c2-sub"'), body = html.slice(mb);
       if (tab === "grades") { try { return head + (c.dropped ? `<p class="mini gr-drop-note" role="note" style="margin:0 0 10px"><b>Dropped (W).</b> This course is left out of your average and GPA. Its marks are kept here.</p>` : "") + gradeCard(c); } catch (err) { console.warn("grades: card", err); return html; } }
       if (tab === "lectures") return head + (window.SBCLS ? SBCLS.listHtml(c) + SBLEC.listHtml(c, {quiet: true, title: "Other Recordings", skip: new Set(lecturesSkip(c))}) : SBLEC.listHtml(c));
       return head + body;
@@ -51530,10 +51586,10 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     openSheet(`<div class="sheet">${head("Grade Options")}<div class="sheet-body"><div class="menu-list">
         <div class="cap-row"><label for="gPassIn" style="flex:1;font-weight:600">Default Pass Mark<span class="sub">For courses where you haven't set one. Check each course outline.</span></label><input type="number" id="gPassIn" min="0" max="100" step="0.5" value="${esc(r1(s.pass))}"> %</div>${gpaOpt()}${schoolOpt()}
         <label class="mi-check gs-opt"><input type="checkbox" id="gAskIn" ${s.prompt ? "checked" : ""}><span>Ask for My Mark After I Finish Graded Work<span class="sub">A small note a few seconds later. Easy to skip.</span></span></label>
-        <label class="mi-check gs-opt"><input type="checkbox" id="gRwIn" ${s.rescue ? "checked" : ""}><span>Offer Help When My Week Looks Too Full<span class="sub">A Rough Week banner on the Board</span></span></label>
+        <label class="mi-check gs-opt"><input type="checkbox" id="gRwIn" ${s.rescue ? "checked" : ""}><span>Offer Help When My Week Looks Too Full<span class="sub">A Rough Week banner on the Board</span><button type="button" class="link-btn gs-rw-now" data-act="rw-open">Plan a Rough Week Now</button></span></label>
         <label class="mi-check gs-opt"><input type="checkbox" id="gClsIn" ${s.cls ? "checked" : ""}><span>${esc(tr("gb.opt", "Compare My Marks to the Class"))}<span class="sub">${esc(tr("gb.opt.s", "For school-synced courses that share class averages"))}</span></span></label>
         </div></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="rw-open">Plan a Rough Week</button><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
     wireGradeOpts();
   }
   hook("act", act => { if (act !== "gp-opts") return false; gradeOptsSheet(); return true; });
@@ -52102,11 +52158,11 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         <div class="menu-list">
           <div class="cap-row"><label for="gPassIn" style="flex:1;font-weight:600">Default Pass Mark<span class="sub">For courses where you haven't set one. Check each course outline.</span></label><input type="number" id="gPassIn" min="0" max="100" step="0.5" value="${esc(r1(s.pass))}"> %</div>${gpaOpt()}
           <label class="mi-check gs-opt"><input type="checkbox" id="gAskIn" ${s.prompt ? "checked" : ""}><span>Ask for My Mark After I Finish Graded Work<span class="sub">A small note a few seconds later. Easy to skip.</span></span></label>
-          <label class="mi-check gs-opt"><input type="checkbox" id="gRwIn" ${s.rescue ? "checked" : ""}><span>Offer Help When My Week Looks Too Full<span class="sub">A Rough Week banner on the Board</span></span></label>
+          <label class="mi-check gs-opt"><input type="checkbox" id="gRwIn" ${s.rescue ? "checked" : ""}><span>Offer Help When My Week Looks Too Full<span class="sub">A Rough Week banner on the Board</span><button type="button" class="link-btn gs-rw-now" data-act="rw-open">Plan a Rough Week Now</button></span></label>
         <label class="mi-check gs-opt"><input type="checkbox" id="gClsIn" ${s.cls ? "checked" : ""}><span>${esc(tr("gb.opt", "Compare My Marks to the Class"))}<span class="sub">${esc(tr("gb.opt.s", "For school-synced courses that share class averages"))}</span></span></label>
         </div>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="rw-open">Plan a Rough Week</button><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
     $("#gPassIn").addEventListener("change", e => { const v = clampP(Number(e.target.value) || 0); saveG({pass: v, passSrc: "user"}); scheduleRender(); toast(`Default pass mark set to ${fmtP(v)}`); });
     $("#gAskIn").addEventListener("change", e => { saveG({prompt: e.target.checked}); toast(e.target.checked ? "Studyboard will ask for marks" : "Studyboard won't ask for marks"); });
     $("#gRwIn").addEventListener("change", e => { saveG({rescue: e.target.checked}); scheduleRender(); });
@@ -53215,7 +53271,13 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
     const rows = all.map(gr => ({gr, f: fcOf(gr)})).filter(x => x.f && x.f.top);
     if (!gf && !rows.length) return "";
     const head = gf ? `<div class="gi-fc-head"><span class="gi-fc-big">${esc(tr("fc.gpa", "Term GPA likely {mid}", {mid: m.fmtG(gf.p50)}))}</span><span class="mini">${esc(tr("fc.gpaR", "between {lo} and {hi} out of {max}", {lo: m.fmtG(gf.p10), hi: m.fmtG(gf.p90), max: m.fmtG(gf.max)}))}</span></div>` : "";
-    const list = rows.map(({gr, f}) => `<li>${esc(tr("fc.row", "{c}: most likely {l} ({lo} to {hi})", {c: courseLabel(gr.c), l: f.top.letter, lo: m.fmtP(f.p10), hi: m.fmtP(f.p90)}))}</li>`).join("");
+    /* One row per course: the likely range drawn on a scale every course shares, so the bars compare at a glance */
+    const lo0 = rows.length ? Math.max(0, Math.min(60, Math.floor(Math.min(...rows.map(x => x.f.p10)) / 10) * 10)) : 0;
+    const pos = v => Math.max(0, Math.min(100, (v - lo0) / (100 - lo0) * 100)).toFixed(1) + "%";
+    const list = rows.map(({gr, f}) => {
+      const said = tr("fc.row", "{c}: most likely {l} ({lo} to {hi})", {c: courseLabel(gr.c), l: f.top.letter, lo: m.fmtP(f.p10), hi: m.fmtP(f.p90)});
+      return `<li style="--c:${esc(gr.c.color || "var(--accent)")}"><span class="sr">${esc(said)}</span><span class="gi-fc-c" aria-hidden="true">${esc(courseLabel(gr.c))}</span><span class="gi-fc-trk" aria-hidden="true"><i class="gi-fc-band" style="left:${pos(f.p10)};right:calc(100% - ${pos(f.p90)})"></i><i class="gi-fc-mid" style="left:${pos(f.p50)}"></i></span><span class="gi-fc-l" aria-hidden="true">${esc(f.top.letter)}</span><span class="gi-fc-r mini" aria-hidden="true">${esc(m.fmtP(f.p10))}–${esc(m.fmtP(f.p90))}</span></li>`;
+    }).join("");
     return `<section class="gi-card gi-fc" aria-labelledby="giFcH"><h3 id="giFcH">${esc(tr("fc.termTitle", "Where This Term Is Heading"))}</h3>${head}${list ? `<ul class="gi-fc-lines">${list}</ul>` : ""}<p class="gi-fc-why">${esc(tr("fc.termWhy", "Each course's forecast, from your marks so far. Open a course for its letter chances and what would change them."))}</p></section>`;
   }
   X().addSection("page", all => ({order: 10, html: termFcHtml(all)}));
@@ -53446,7 +53508,8 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
     if (D.next) tiles.push(`<div class="gi-dg-tile" style="--c:${esc(D.next.gr.c.color)}"><span class="k">${esc(tr("dg.nextH", "Coming Up"))}</span><b>${esc(D.next.t.title)}</b><span class="mini">${esc(tr("dg.nextS", "{c} · worth {w} · due {due}", {c: courseLabel(D.next.gr.c), w: m.fmtW(D.next.w), due: fmtShort(D.next.t.due)}))}</span></div>`);
     const tl = tiles.length ? `<div class="gi-dg-tiles">${tiles.join("")}</div>` : "";
     // One study pattern, as a tip
-    const H = habitsOf(all).list[0], ht = H ? habitText(H, all) : null;
+    // (on the Grades page, Your Patterns further down already says it, so only the Board's copy carries it)
+    const H = onBoard ? habitsOf(all).list[0] : null, ht = H ? habitText(H, all) : null;
     const tip = ht ? `<div class="gi-dg-tip"><span class="gi-dg-tip-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg></span><span><b>${esc(tr("dg.tipH", "Your Pattern: {t}", {t: ht.title}))}</b><span>${esc(ht.say)}</span></span></div>` : "";
     const count = D.marks.length ? trn("dg.count", D.marks.length, "{n} new mark|{n} new marks") : "";
     return `<section class="gi-card gi-dg" aria-labelledby="giDgH"><div class="gi-dg-head"><h3 id="giDgH">${esc(tr("dg.head0", "This Week in Grades"))}</h3><span class="mini">${esc(range)}${count ? " · " + esc(count) : ""}</span></div>
@@ -65403,7 +65466,7 @@ var TP_DATA = [];
   const EMO = {"sb-signin": "🔑", "sb-connect": "☁️", "sb-signout": "🚪", "un-edit": "🙂", "acct-email": "✉️", "acct-pass": "🔒", "pk-manage": "🔐", "sb-issues": "🔀", "sbc-packs": "🪙", "plan-restore": "♻️", "acct-delete": "🗑️",
     "ess-toggle": "👀", "theme-set": "🌗", shop: "🛍️", "scene-moment": "🌅", "comp-open": "🌱", "comp-set": "📌", "anim-mode": "🎞️", "daily-quote": "📖",
     "text-size": "🔠", "a11y-contrast": "👓", "lang-set": "🌐", "spell-set": "🔤",
-    "area-open": "🎓", dailyIn: "⏱️", capIn: "📆", "avail-open": "🗓️", "acc-toggle": "📈", "exm-toggle": "📝", "wrap-toggle": "🌙", "ap-move": "✈️", "ap-tight": "⏳", "ap-cal": "📅", "g-grades": "💯", "wkr-open": "🗒️", "fgs-open": "🔥", "sbk-open": "📔", "snd-settings": "🎧",
+    "area-open": "🎓", dailyIn: "⏱️", capIn: "📆", "avail-open": "🗓️", "acc-toggle": "📈", "exm-toggle": "📝", "wrap-toggle": "🌙", "ap-move": "✈️", "ap-tight": "⏳", "ap-cal": "📅", "g-grades": "💯", "wkr-open": "🗒️", "fgs-open": "🔥", "sbk-open": "📔", "snd-settings": "🎧", "ap-mode": "✈️", "ap-pro": "✈️", sfx: "🔊", sfxVol: "🔉", alarmVol: "⏰", "fx-sounds": "🎵",
     "ai-setup": "✨", "aivault-open": "🔐", "sx-settings": "🔍", "bd-new-course": "🧩", "calc-open": "🧮", "pro-pr-open": "🖨️",
     "sem-open": "🏫", "lms-open": "🔗", "import-syllabus": "📄", "school-open": "🍎", "cal-export": "🔄", "cal-sync": "🔄", "grp-page": "👥", "room-notices": "📣",
     "rm-open": "🔔", "tz-shift": "🌍", "cap-try": "⚡", "sbw-open": "🧱", "pwa-install": "📲", install: "📲", "desk-version": "💻",
@@ -85157,7 +85220,7 @@ function crunchR2(m, today, call, est, grid, help){
       <ul class="cr2-courses">${order.filter(k => (twBy[k] || 0) > 0.05).sort((a, b) => twBy[b] - twBy[a]).map(k => `<li style="--c:${esc(col(k))}"><span>${esc(lab(k))}</span><span class="cr2-cb"><i style="width:${(twBy[k] / Math.max(...Object.values(twBy)) * 100).toFixed(0)}%"></i></span><b>${fmtHM(twBy[k])}</b></li>`).join("")}</ul>
       <button type="button" class="btn primary cr2-go" data-act="cr-week" data-id="${tw.start}">See What's Driving It</button></section>`;
   const bars = data.map(({W, by}) => `<button type="button" class="cr2-col${W.start === tw.start ? " is-now" : ""}" data-act="cr-week" data-id="${W.start}" aria-label="${esc(`Week of ${fmtShort(W.start)}: ${fmtHM(W.demand) || "0h"} of work, ${LV_WORD[W.levelIdx]}. Open week details`)}">
-      ${W.capacity > 0 ? `<i class="cr2-capm" style="bottom:calc(34px + (100% - 34px) * ${(Math.min(W.capacity, top) / top).toFixed(4)})" title="Study time ${fmtHM(W.capacity)}"></i>` : ""}<span class="cr2-stack${W.demand > W.capacity + 0.25 ? " is-over" : ""}" style="height:${pct(W.demand)}%"><b class="cr2-h">${W.demand >= 0.25 ? fmtHM(W.demand) : ""}</b>${used.map(k => (by[k] || 0) > 0.05 ? `<i style="height:${(by[k] / Math.max(W.demand, 0.01) * 100).toFixed(2)}%;background:${esc(col(k))}"></i>` : "").join("")}</span>
+      ${W.capacity > 0 ? `<i class="cr2-capm" style="bottom:calc(34px + (100% - 34px) * ${(Math.min(W.capacity, top) / top).toFixed(4)})" title="Study time ${fmtHM(W.capacity)}"></i>` : ""}<span class="cr2-stack${W.demand > W.capacity + 0.25 ? " is-over" : ""}" style="height:${pct(W.demand)}%"><b class="cr2-h">${W.demand >= 0.25 ? `<span class="cr2-hl">${fmtHM(W.demand)}</span><span class="cr2-hs" aria-hidden="true">${Math.max(1, Math.round(W.demand))}h</span>` : ""}</b>${used.map(k => (by[k] || 0) > 0.05 ? `<i style="height:${(by[k] / Math.max(W.demand, 0.01) * 100).toFixed(2)}%;background:${esc(col(k))}"></i>` : "").join("")}</span>
       <span class="cr2-x">${esc(fmtShort(W.start))}${W.start === tw.start ? `<em>This Week</em>` : ""}</span></button>`).join("");
   const ticks = []; for (let v = 0; v <= top + 0.01; v += step) ticks.push(v);
   const chart = `<section class="cr2-chart" aria-label="Hours of work by week">
@@ -85256,7 +85319,16 @@ function showSheet(){
   if (!W.past && sug.moves.length) {
     const pv = SH.pv && SH.pv.length ? SH.pv : null, n = sug.moves.length;
     const bI = C.LEVELS.indexOf(sug.before.level), aI = C.LEVELS.indexOf(sug.after.level);
-    box = `<div class="cr-box cr3-box${SH.focus ? " focus" : ""}" id="crSug"><div class="cr3-bh"><h3>Ease This Week</h3><span class="cr3-chg"><span class="cr-pill lv${bI}">${esc(LV_WORD[bI])}</span><span aria-hidden="true">→</span><span class="cr-pill lv${aI}">${esc(LV_WORD[aI])}</span></span></div>
+    // when the level word stays the same ("Crunch → Crunch" said nothing), show the load itself going down
+    const sameLv = aI === bI, B = sug.before || {}, A = sug.after || {};
+    const useScore = !sameLv || Math.abs((B.score || 0) - (A.score || 0)) >= 0.05;
+    // scaled to the numbers this sheet already shows (the suggester's model counts load a little differently)
+    const shown = useScore ? (W.capacity > 0 ? W.demand / W.capacity : W.score) : W.peak, b0 = useScore ? B.score : B.peak, a0 = useScore ? A.score : A.peak;
+    const aShown = b0 > 0 ? shown * a0 / b0 : a0;
+    const bTxt = sameLv ? ratioText(shown) : LV_WORD[bI], aTxt = sameLv ? ratioText(aShown) : LV_WORD[aI];
+    const chgLbl = sameLv ? `${useScore ? "Week load" : "Busiest day"} ${bTxt} to ${aTxt}, still ${LV_WORD[aI]}` : `${LV_WORD[bI]} to ${LV_WORD[aI]}`;
+    const chg = `<span class="cr3-chg" role="img" aria-label="${esc(chgLbl)}">${sameLv ? `<span class="cr3-chg-k">${useScore ? "Load" : "Busiest Day"}</span>` : ""}<span class="cr-pill lv${bI}">${esc(bTxt)}</span><span aria-hidden="true">→</span><span class="cr-pill lv${aI}">${esc(aTxt)}</span></span>`;
+    box = `<div class="cr-box cr3-box${SH.focus ? " focus" : ""}" id="crSug"><div class="cr3-bh"><h3>Ease This Week</h3>${chg}</div>
       <p class="mini" style="margin:0">${n === 1 ? "Start one task earlier" : `Start ${n} tasks earlier`}${aI === bI ? " to make this week a little lighter" : ""}. Due dates stay as they are.</p>
       <ul class="cr3-moves">${sug.moves.map(x => { const t = state.tasks[x.id]; return `<li style="--c:${esc(colorOf(t && t.courseId))}"><b>${esc(x.title)}</b><span class="mini">${esc(moveText(x))}</span></li>`; }).join("")}</ul>
       ${pv ? previewHtml(ws, pv) : ""}
@@ -85273,7 +85345,11 @@ function showSheet(){
     return `<p class="cr3-why">${LV_WORD[W.levelIdx]} because ${esc(what)} ${n === 1 ? "lands" : "land"} this week${W.demand <= W.capacity + 0.25 ? ", even though the hours fit" : `, more than the hours alone (${LV_WORD[W.hoursLevel]}) suggest`}.</p>`;
   })();
   const LV_COL = ["#4C9BE8", "#3FA866", "#D9A21B", "#E8833A", "#D3352A"], dem = isDay ? D.demand : W.demand, cap = isDay ? D.capacity : W.capacity;
-  const html = `<form class="sheet cr-sheet cr3">${bandHead(title, crIcon(lvIdx), LV_COL[lvIdx] || "#4C9BE8", `${LV_WORD[lvIdx]} · ${esc(reasons)}`)}<div class="sheet-body">
+  // the line under the title stays short (it ran to "…" on a busy week): how many things are due; the full list is under
+  // What's Driving This Week. A day keeps its own short wording.
+  const nDue = Object.values((isDay ? D.counts : W.counts) || {}).reduce((a, b) => a + b, 0);
+  const subLine = isDay || !nDue ? reasons : `${nDue} ${nDue === 1 ? "thing" : "things"} due`;
+  const html = `<form class="sheet cr-sheet cr3">${bandHead(title, crIcon(lvIdx), LV_COL[lvIdx] || "#4C9BE8", `${LV_WORD[lvIdx]} · ${esc(subLine)}`)}<div class="sheet-body">
     <div class="cr3-sum"><div><b>${fmtHM(dem) || "0h"}</b><span>of work</span></div><div><b>${fmtHM(cap) || "0h"}</b><span>of study time</span></div><div><b class="${dem > cap + 0.25 ? "over" : ""}">${cap > 0 ? (dem / cap).toFixed(1) + "×" : "–"}</b><span>${dem > cap + 0.25 ? fmtHM(dem - cap) + " over" : "fits"}</span></div></div>
     ${dayEx}${whyHtml}${isDay && window.SBAUTOPILOT ? SBAUTOPILOT.dayRow(D.date) : ""}${strip}${box}
     <h3 class="cr3-h">${isDay ? "On This Day" : "What's Driving This Week"}</h3>
@@ -88500,7 +88576,7 @@ const rowLine = t => { if (!t || !MILESTONE(t.type) || t.status === "done") retu
 const courseExams = c => upcoming().filter(t => t.courseId === c.id).slice(0, 3);
 function courseHtml(c){
   const list = courseExams(c); if (!list.length) return "";
-  return c2Box("exams", "Upcoming Exams", list.length, `<ul class="pp-exams">${list.map(t => { const sm = summaryOf(t), d = dayDiff(todayISO(), t.due); const ch = chipHtml(t), ln = sm ? (ch ? sm.line.replace(/ · readiness \d+%/, "") : sm.line) : ""; return `<li><button type="button" class="pp-ex-main" data-act="edit-task" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span class="mini">${esc(fmtDate(t.due))}${t.time ? " at " + esc(fmtTime(t.time)) : ""} · ${d === 0 ? "today" : d === 1 ? "tomorrow" : d + " days"}${ln ? " · " + esc(ln) : ""}</span>${ch}</button><button type="button" class="btn small ${sm ? "" : "primary"}" data-act="exam-plan" data-id="${esc(t.id)}">${sm ? "Prep Plan" : "Plan My Prep"}</button></li>`; }).join("")}</ul>`);
+  return c2Box("exams", "Upcoming Exams", list.length, `<ul class="pp-exams">${list.map((t, i) => { const sm = summaryOf(t), d = dayDiff(todayISO(), t.due); const ch = chipHtml(t), ln = sm ? (ch ? sm.line.replace(/ · readiness \d+%/, "") : sm.line) : ""; return `<li><button type="button" class="pp-ex-main" data-act="edit-task" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span class="mini">${esc(fmtDate(t.due))}${t.time ? " at " + esc(fmtTime(t.time)) : ""} · ${d === 0 ? "today" : d === 1 ? "tomorrow" : d + " days"}${ln ? " · " + esc(ln) : ""}</span>${ch}</button><button type="button" class="btn small ${sm || i ? "" : "primary"}" data-act="exam-plan" data-id="${esc(t.id)}">${sm ? "Prep Plan" : "Plan My Prep"}</button></li>`; }).join("")}</ul>`);
 }
 /* the companion */
 function offer(){
@@ -89038,10 +89114,16 @@ function linkChange(examId, deckId, cardId, on){
 // the "Counts Toward" list for the Edit Card and Edit Deck sheets (empty with no upcoming exams)
 function countsHtml(d, cardId){
   const xs = upcomingExams(d.courseId); if (!xs.length) return "";
-  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">exams that ${cardId ? "this card" : "this deck"} helps you get ready for</span></legend>${xs.map(t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some";
+  const row = t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some", own = t.courseId === d.courseId;
     // a deck with only some of its cards picked: unticked, with how many (ticking it makes the whole deck count)
     const some = s === "some" ? (n => ` · ${n} of ${d.cards.filter(x => !x.draft).length} cards count`)((t.readyCards[d.id] || []).length) : "";
-    return `<label class="mi-check"><input type="checkbox" name="xrFor" value="${esc(t.id)}" data-was="${on ? 1 : 0}"${on ? " checked" : ""}> <span>${esc(t.title)} <span class="mini">${esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""}${s === "auto" ? " · picked automatically" : ""}${some}</span></span></label>`; }).join("")}</fieldset>`;
+    // the date and the rest go on their own quiet line under the exam's name; this deck's own course goes unsaid
+    return {on, html: `<label class="mi-check"><input type="checkbox" name="xrFor" value="${esc(t.id)}" data-was="${on ? 1 : 0}"${on ? " checked" : ""}><span>${esc(t.title)}<span class="sub">${esc(fmtDate(t.due))}${c && !own ? " · " + esc(courseLabel(c)) : ""}${s === "auto" ? " · picked automatically" : ""}${some}</span></span></label>`}; };
+  // this deck's course first; every other course's exams fold away (open if one of them is already ticked)
+  const mine = xs.filter(t => t.courseId === d.courseId || !d.courseId).map(row), rest = xs.filter(t => d.courseId && t.courseId !== d.courseId).map(row);
+  const restOn = rest.some(r => r.on);
+  const more = rest.length ? (mine.length ? `<details class="xr-more"${restOn ? " open" : ""}><summary>Other Courses' Exams <span class="n">${rest.length}</span></summary>${rest.map(r => r.html).join("")}</details>` : rest.map(r => r.html).join("")) : "";
+  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">exams that ${cardId ? "this card" : "this deck"} helps you get ready for</span></legend>${mine.map(r => r.html).join("")}${more}</fieldset>`;
 }
 // the changes from that list, as the sheet is saved
 function countsChanges(form, deckId, cardId){
@@ -90808,7 +90890,8 @@ function offerHtml(t){
   return BD.isBig(t) && !bdNo(t.id) && !started ? `<div class="bd-panel offer"><div><b>This looks big.</b><span class="mini" style="display:block">Split it into milestones, scheduled backward from the due date.</span></div><button type="button" class="btn small primary" data-act="bd-open" data-id="${esc(t.id)}">Break It Down</button><button type="button" class="icon-btn sm bd-x" data-act="bd-no" data-id="${esc(t.id)}" aria-label="Don't suggest this for ${esc(t.title)}" title="Don't suggest this again">${CLOSE}</button></div>`
     : "";
 }
-const bdLink = id => `<p class="mini bd-new-link"><button type="button" class="link-btn" data-act="bd-open" data-id="${esc(id)}">Break It Down</button></p>`;
+// a row that says what it does, not a lone blue link at the top of the form
+const bdLink = id => `<div class="bd-new-link"><button type="button" class="bd-row" data-act="bd-open" data-id="${esc(id)}"><span class="bd-row-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M8 12h12M12 18h8"/><circle cx="4" cy="12" r=".6" fill="currentColor"/><circle cx="8" cy="18" r=".6" fill="currentColor"/></svg></span><span class="bd-row-t"><b>Break It Down</b><span class="mini">Split it into steps, each with its own date</span></span><svg class="bd-row-go" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>`;
 // Tasks whose Break It Down suggestion was waved off
 const bdNo = id => !!((bdMem().no || {})[id]);
 function bdNoSet(id){
@@ -92854,7 +92937,7 @@ function openStreak(){
   if (dlg.open) dlg.close();
   SG = true;
   openSheet(`<div class="sheet fgs-sheet">${head(tr("streak.title", "Study Streak"))}<div class="sheet-body fgs-body"></div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">${esc(tr("review.close", "Close"))}</button></div></div>`);
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${esc(tr("review.close", "Close"))}</button></div></div>`);
   drawStreak();
 }
 dlg.addEventListener("close", () => { SG = false; });
@@ -96030,17 +96113,6 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 .pr-chips.segb > .rt-chip.pr-new{align-content:center}
 .pr-chips .rt-chip .pro-badge{color:#fff;font-size:.62rem;opacity:1}
 .pr-chips .rt-chip::before{display:none}
-/* phones: the routines look like the Focus / Short Break / Long Break switch above them, the chosen one on a white pill
-   (the switch's own pill, 103-phone-design.css, here as tall as these two-line buttons) */
-@media (max-width:639px){
-  .pr-chips.segb{gap:2px!important;padding:3px!important}
-  .pr-chips.segb > .rt-chip{min-height:52px;padding:6px 14px!important;border:0!important;background:transparent!important;color:color-mix(in srgb,var(--muted) 70%,var(--ink))!important;text-align:center;justify-items:center}
-  .pr-chips.segb > .rt-chip::before{display:block!important;inset:0!important;width:auto!important;height:auto!important}
-  .pr-chips.segb > .rt-chip.on{color:var(--ink)!important}
-  .pr-chips.segb > .rt-chip.on span{color:var(--muted);opacity:1}
-  .pr-chips.segb > .rt-chip.pr-new{border:0!important;color:var(--accent)!important}
-  .pr-chips.segb > .rt-chip .pro-badge{color:#fff}
-}
 .pr-block{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 12px}
 .pr-bt{display:grid;gap:2px;flex:1;min-width:0}
 .pr-bt b{display:flex;align-items:center;gap:6px;font-size:.92rem}
@@ -101044,7 +101116,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     }
     const c = cache(), pr = prefs();
     const trialNote = P.locked() && trialOn() ? `<div class="cs-note csy-trial"><b class="cs-note-t">Free Trial: ${trialDays()} ${trialDays() === 1 ? "Day" : "Days"} Left</b><p>Two-Way sync is free until ${esc(new Date(trialEnds()).toLocaleDateString(undefined, {month: "long", day: "numeric"}))}. When the month ends, syncing stops; what's already in your “Studyboard” calendar stays there.</p></div>` : "";
-    if (!ready()) return `<div class="cs-note"><b class="cs-note-t">Sign In First</b><p>Two-way sync connects your Studyboard account to Google Calendar or Outlook. Sign in to your Studyboard account to use it.</p></div>`;
+    if (!ready()) return `<div class="cs-note"><b class="cs-note-t">Sign In First</b><p>Two-way sync connects your Studyboard account to Google Calendar or Outlook. Sign in to your Studyboard account to use it.</p><div class="cs-row"><button type="button" class="btn small" data-act="sb-signin">Sign In</button></div></div>`;
     const provs = PROVS.filter(p => (c.providers || {})[p]);
     const card = p => {
       const a = (c.accounts || []).find(x => x.provider === p), s = U.start[p] || {}, busy = U.busy[p], conf = U.confirm === p;
@@ -101611,7 +101683,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   function paint(){ const b = document.getElementById("clBody"); if (b && !U.browse) { const y = b.scrollTop; b.innerHTML = sheetHtml(); b.scrollTop = y; } }
   function openSheetCl(){
     U.browse = null;
-    openSheet(`<div class="sheet cl-sheet">${head("Cloud Storage")}<div class="sheet-body" id="clBody">${sheetHtml()}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
+    openSheet(`<div class="sheet cl-sheet">${head("Cloud Storage")}<div class="sheet-body" id="clBody">${sheetHtml()}</div><div class="sheet-foot"><span class="spacer"></span>${ready() ? "" : `<button type="button" class="btn" data-act="close">Not Now</button>`}<button type="button" class="btn primary" data-act="${ready() ? "close" : "sb-signin"}">${ready() ? "Done" : "Sign In"}</button></div></div>`);
     setTimeout(() => { if (!U.loading && (Date.now() - cache().at > 30000 || !cache().at)) loadStatus(); else prefetch(); }, 0);
   }
   async function browse(mode, id, name, trail, courseId){
@@ -107073,7 +107145,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
         ${n ? `<ol class="pde-scanlist">${SCAN.pages.map((p, i) => `<li><img alt="Page ${i + 1}" src="${p.thumb || ""}"><span class="mini">Page ${i + 1}</span><span class="pde-cardbar">
           <button type="button" class="icon-btn" data-scan="up" data-i="${i}" aria-label="Move page ${i + 1} earlier"${i ? "" : " disabled"}>${ico(IC.left)}</button><button type="button" class="icon-btn" data-scan="rot" data-i="${i}" aria-label="Turn page ${i + 1}">${ico(IC.rotR)}</button>
           <button type="button" class="icon-btn" data-scan="crop" data-i="${i}" aria-label="Fix the corners of page ${i + 1}" title="Corners">${ico('<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>')}</button><button type="button" class="icon-btn" data-scan="del" data-i="${i}" aria-label="Remove page ${i + 1}">${ico(IC.trash)}</button>
-          <button type="button" class="icon-btn" data-scan="down" data-i="${i}" aria-label="Move page ${i + 1} later"${i < n - 1 ? "" : " disabled"}>${ico(IC.right)}</button></span></li>`).join("")}</ol>` : `<div class="pde-scan-empty">No pages yet</div>`}
+          <button type="button" class="icon-btn" data-scan="down" data-i="${i}" aria-label="Move page ${i + 1} later"${i < n - 1 ? "" : " disabled"}>${ico(IC.right)}</button></span></li>`).join("")}</ol>` : `<div class="pde-scan-empty"><span class="pde-scan-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9h6M9 12h6M9 15h4"/></svg></span><b>No pages yet</b><span class="mini">Take or choose a photo of each page, in order.</span></div>`}
         ${!SCAN.done && !caps.assets ? `<p class="mini pde-scan-dl" style="margin:0"><b>Without an account, the PDF is downloaded</b> to this device instead of being added to your files.${(typeof sbConfig === "function" && sbConfig()) || (window.SBGUEST && SBGUEST.is()) ? " To keep it in Studyboard, sign in (free) first." : ""}</p>` : ""}
         ${n ? `<label class="f"><span class="lh">PDF name</span><input type="text" data-scan="name" maxlength="120" value="${esc(SCAN.name || "Scan " + new Date().toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}))}"></label>` : ""}
       </div>
@@ -108040,6 +108112,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 .pde-scanlist li{display:grid;gap:4px;justify-items:center;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .pde-scanlist img{max-width:150px;max-height:170px;box-shadow:0 1px 4px rgba(0,0,0,.25);background:#fff}
 .pde-scan-empty{display:grid;place-items:center;min-height:140px;border:1.5px dashed var(--line);border-radius:14px;color:var(--muted)}
+.pde-scan-empty{align-content:center;gap:4px;padding:18px;text-align:center}.pde-scan-empty > b{color:var(--ink);font-size:1rem}.pde-scan-ic{display:grid;place-items:center;width:46px;height:46px;margin-bottom:6px;border-radius:14px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent)}.pde-scan-ic svg{width:24px;height:24px}
 .pde-cropbox{position:relative;width:min(100%,640px);margin:0 auto;touch-action:none;user-select:none}
 .pde-cropbox img{display:block;width:100%;height:100%}
 .pde-cropbox svg{position:absolute;inset:0;width:100%;height:100%}
@@ -108338,7 +108411,8 @@ function reviewMemoryStore(){
     const pdfs = Object.values(state.files || {}).filter(f => f && f.kind === "file" && f.revs && f.revs.length && /\.(pdf|docx|pptx|png|jpe?g|webp|gif)$/i.test(curRev(f).name || f.name)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 300);
     dialogOf("pdtConv", `<div class="sheet">${head("Convert", "PDF to Word or pictures; Word, PowerPoint or pictures to PDF. Done on this device: nothing is uploaded to convert it.")}
       <div class="sheet-body pdt-body">
-        <div class="row-actions"><label class="btn">Choose a File<input type="file" class="sr" data-pdt-in accept=".pdf,.docx,.pptx,image/png,image/jpeg,image/webp,application/pdf" multiple></label>
+        <div class="drop pdt-drop" id="pdtDrop"><p style="margin:0 0 10px"><strong>Choose a PDF, a Word or PowerPoint file, or pictures.</strong><span class="mini">Or drop them here.</span></p>
+          <label class="btn primary">Choose a File<input type="file" class="sr" data-pdt-in accept=".pdf,.docx,.pptx,image/png,image/jpeg,image/webp,application/pdf" multiple></label>
           ${pdfs.length ? `<select data-pdt="pick" aria-label="Or a file in Studyboard"><option value="">Or one of your files…</option>${pdfs.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>` : ""}</div>
         <div id="pdtConvOpts"></div><p class="mini" id="pdtConvMsg" aria-live="polite"></p>
       </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-pdt="close">Close</button></div></div>`);
@@ -108675,6 +108749,12 @@ function reviewMemoryStore(){
   }
 
   /* Wiring */
+  // a file dropped on the Convert box goes through the same input as one chosen
+  document.addEventListener("dragover", ev => { const d = ev.target.closest && ev.target.closest("#pdtDrop"); if (!d) return; ev.preventDefault(); d.classList.add("over"); });
+  document.addEventListener("dragleave", ev => { const d = ev.target.closest && ev.target.closest("#pdtDrop"); if (d && !d.contains(ev.relatedTarget)) d.classList.remove("over"); });
+  document.addEventListener("drop", ev => { const d = ev.target.closest && ev.target.closest("#pdtDrop"); if (!d) return; ev.preventDefault(); d.classList.remove("over");
+    const inp = d.querySelector("[data-pdt-in]"), fl = ev.dataTransfer && ev.dataTransfer.files; if (!inp || !fl || !fl.length) return;
+    try { inp.files = fl; } catch { return; } inp.dispatchEvent(new Event("change", {bubbles: true})); });
   document.addEventListener("change", async ev => {
     const t = ev.target; if (!t.closest) return;
     if (t.closest("#pdtConv")) {
@@ -121353,11 +121433,12 @@ function pdfPickHtml(t, w, mode){
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.busy === "up" ? `<p class="mini" role="status">Uploading…</p>` : ""}
     ${groups.length ? groups.map(([h, l]) => `<h3 class="fsec">${esc(h)}</h3>${rowsHtml(l, mode === "attach" ? "data-wp-attach" : "data-wp-open", mode === "attach" ? "Attach" : "Open")}`).join("") : `<div class="ws-empty"><b>${P.q ? "Nothing matches." : "No PDFs here yet."}</b><p class="mini">Upload one above${mode === "hlpdf" ? ", or attach a PDF to a source on the Sources tab" : ""}.</p></div>`}`;
 }
-const WORD_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="#185ABD"/><path d="M7 8l1.6 8L12 9.5 15.4 16 17 8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// Microsoft's own Word icon and Google's own Docs logo (APP_LOGO, 01-notes.js), unaltered
+const WORD_ICON = APP_LOGO.word(22);
 // Check My Doc: a Google Doc or a Word file can be linked from here (next to Upload and Choose From Studyboard)
 function ldPickRow(w){
-  const C = window.SBCLOUD, con = C && C.connected ? C.connected() : [], ic = p => (C && C.icons && C.icons[p]) || "";
-  const b = (p, label, attr) => `<button type="button" class="btn small ws-ldb" ${con.includes(p) ? attr : `data-ws-ldcon title="Connect ${p === "google" ? "Google Drive" : "OneDrive"} first (Files, Cloud)"`} ${W.busy ? "disabled" : ""}>${ic(p)}<span>${label}</span></button>`;
+  const C = window.SBCLOUD, con = C && C.connected ? C.connected() : [];
+  const b = (p, label, attr) => `<button type="button" class="btn small ws-ldb" ${con.includes(p) ? attr : `data-ws-ldcon title="Connect ${p === "google" ? "Google Drive" : "OneDrive"} first (Files, Cloud)"`} ${W.busy ? "disabled" : ""}>${p === "google" ? APP_LOGO.gdocs(18) : APP_LOGO.word(18)}<span>${label}</span></button>`;
   return `<div class="ws-row ws-ldrow"><span class="mini ws-grow">Or link the doc you're writing: Check reads it, and each Fix goes straight into it.</span>${b("google", "Google Doc From Google Drive", "data-ws-ldg")}${b("microsoft", "Word From OneDrive", "data-ws-ldw")}</div>
     ${w.ld && !ldOf(w) ? `<p class="mini ws-note">Linked: <b>${esc(w.ld.name || ldName(w.ld))}</b> · <button type="button" class="link-btn" data-ws-ldcheck>Check It</button> · <button type="button" class="link-btn" data-ws-ldoff>Unlink</button></p>` : ""}`;
 }
@@ -121475,7 +121556,7 @@ function exportSheet(t){
   const ft = W.el.querySelector(".sheet-foot"), body = W.el.querySelector(".ws-body"), f = document.createElement("section");
   ft.innerHTML = `<button type="button" class="btn" data-ws-xback>Back</button><span class="spacer"></span>`;
   f.className = "ws-xp"; f.setAttribute("role", "region"); f.setAttribute("aria-label", "Export");
-  f.innerHTML = `<h3 class="fsec">Export</h3><div class="ws-xp-b"><button type="button" class="btn primary" data-ws-x="docx">Word (.docx)</button><button type="button" class="btn" data-ws-x="gdoc">Google Docs</button><button type="button" class="btn" data-ws-x="text">Copy as Text</button></div>${W.tab === "sources" ? `<select data-ws-xsrc aria-label="Export the sources for another app"><option value="">For Zotero, Mendeley, EndNote…</option><option value="bib">BibTeX (.bib)</option><option value="ris">RIS (.ris)</option><option value="json">CSL-JSON (.json)</option></select>` : ""}`;
+  f.innerHTML = `<h3 class="fsec">Export</h3><div class="ws-xp-b"><button type="button" class="btn ws-xp-app" data-ws-x="docx">${APP_LOGO.word(18)}Word (.docx)</button><button type="button" class="btn ws-xp-app" data-ws-x="gdoc">${APP_LOGO.gdocs(18)}Google Docs</button><button type="button" class="btn" data-ws-x="text">Copy as Text</button></div>${W.tab === "sources" ? `<select data-ws-xsrc aria-label="Export the sources for another app"><option value="">For Zotero, Mendeley, EndNote…</option><option value="bib">BibTeX (.bib)</option><option value="ris">RIS (.ris)</option><option value="json">CSL-JSON (.json)</option></select>` : ""}`;
   if (body) { body.prepend(f); body.scrollTop = 0; } else ft.appendChild(f);
   ft.querySelector("[data-ws-xback]").addEventListener("click", () => draw());
   f.querySelectorAll("[data-ws-x]").forEach(b => b.addEventListener("click", () => doExport(state.tasks[t.id], b.dataset.wsX)));
@@ -122084,7 +122165,7 @@ function reviewHtml(){
     const badge = pro && lockedFor(t.id) ? (freeLeft() > 0 ? ["good", "1 Free"] : ["pro", "Pro"]) : !hasData(t) ? ["new", "Not Started"] : !w.draft ? ["none", "No Draft Yet"] : !ck ? ["wait", "Not Checked"] : ck.err ? ["bad", `${ck.err} to Fix`] : ck.warn ? ["warn", `${ck.warn} to Look At`] : ["good", "All Good ✓"];
     const PP = w.draft ? paperParts(w.draft.t) : null;
     const snip = PP ? esc(cut(PP.body, 340)).replace(/\([^()]{2,70}?(?:1[5-9]\d\d|20\d\d|n\.d\.)[a-z]?(?:,[^()]{0,20})?\)/g, m => `<mark>${m}</mark>`) : "";
-    const ldIc = w.ld ? (w.ld.p === "google" ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#4285F4"/><path d="M14 2v5h5z" fill="#A1C2FA"/><path d="M8 12h8M8 15h8M8 18h5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>' : WORD_ICON.replace(/width="22" height="22"/, 'width="18" height="18"')) : "";
+    const ldIc = w.ld ? (w.ld.p === "google" ? APP_LOGO.gdocs(18) : APP_LOGO.word(18)) : "";
     // the paper's own title (its name, teacher, course and date lines left out), then its body
     // the assignment's title heads the page, in the app's own type so it reads as the card's name, not the paper's text
     const page = `<span class="wsr-page" aria-hidden="true"><span class="wsr-ptitle"><span class="wsr-ph wsr-t">${esc(cut(t.title, 160))}</span></span>${snip ? `<span class="wsr-pt">${snip}</span>` : `<span class="wsr-pl"></span>`}</span>`;
@@ -122553,6 +122634,7 @@ svg.ws-zic{display:block;flex:none}
 .ws-xp{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--accent,#2F6FE4) 6%,var(--surface))}
 .ws-xp .fsec{margin:0}
 .ws-xp-b{display:flex;flex-wrap:wrap;gap:6px}
+.ws-xp-app{display:inline-flex;align-items:center;gap:7px}
 .ws-xp select{max-width:100%}
 /* dark mode: a lighter red, readable on navy */
 :root[data-theme="dark"] :is(.ws-err,.ws-need){color:#FF8A80}
@@ -124285,6 +124367,8 @@ const EMB_COL = {youtube: "#C4302B", vimeo: "#1AB7EA", loom: "#625DF5", gdoc: "#
 const embName = e => { const nm = CMAP.PROVIDERS[e && e.p] || "Embed"; return ["youtube", "vimeo", "loom"].includes(e && e.p) ? nm + " video" : nm; };
 const EMB_SITES = "YouTube, Vimeo, Loom, Google Docs, Slides, Sheets and Drive, Word, Excel and PowerPoint for the web, Desmos, GeoGebra, PhET, Spotify, TED and Canva";
 const GOOGLE = new Set(["gdoc", "gslides", "gsheet", "gdrive"]);
+// Word, Google Docs and Google Drive show their own logo beside their name; the rest keep a dot in their color
+const embMark = p => { const lg = {mword: "word", gdoc: "gdocs", gdrive: "gdrive"}[p]; return lg && typeof APP_LOGO !== "undefined" ? `<span class="cm-emblg" aria-hidden="true">${APP_LOGO[lg](16)}</span>` : `<span class="cm-embdot" style="background:${EMB_COL[p] || "#475569"}"></span>`; };
 const GOOGLE_TIP = "If it asks you to sign in, share it in Google as Anyone with the link can view (or File, Share, Publish to web).";
 // Word, Excel and PowerPoint: a personal OneDrive file shows from its Embed code; a school or work file shows to people signed in to that school's Microsoft 365
 const MS365 = new Set(["mword", "mexcel", "mppt", "m365"]);
@@ -124319,7 +124403,7 @@ function embedPanel(ontoId){
     <p class="mini cm-embst" data-cm-embst aria-live="polite">Works with ${EMB_SITES}.</p><div class="cm-row"><span class="spacer"></span><button type="button" class="btn small" data-cm="err-x">Cancel</button></div></form>`;
   const f = P.querySelector("form"), inp = f.querySelector("input"), st = f.querySelector("[data-cm-embst]"), go = f.querySelector("[type=submit]");
   const check = () => { const v = inp.value.trim(), e = v ? CMAP.embedOf(v) : null; go.disabled = !e; st.classList.toggle("is-ok", !!e); st.classList.toggle("is-bad", !!v && !e);
-    st.innerHTML = !v ? `Works with ${EMB_SITES}.` : e ? `<span class="cm-embdot" style="background:${EMB_COL[e.p]}"></span>${esc(e.name)}${EMB_VIDEO.has(e.p) ? " · plays right on the map" : " · opens right on the map"}${MS365.has(e.p) && !/onedrive\.live\.com\/embed|officeapps/.test(e.e) ? `<span class="cm-embtip">${esc(MS_TIP)}</span>` : ""}${GOOGLE.has(e.p) && !e.pub ? `<span class="cm-embtip">${esc(GOOGLE_TIP)}</span>` : ""}` : /\.sharepoint\.com/i.test(v) ? "A school or work Microsoft 365 link can't show on a map. Save the file to your personal OneDrive and paste its Embed code (File, Share, Embed), or use a Google Docs link." : `That link can't play on a map. Use a link from ${EMB_SITES}.`; };
+    st.innerHTML = !v ? `Works with ${EMB_SITES}.` : e ? `${embMark(e.p)}${esc(e.name)}${EMB_VIDEO.has(e.p) ? " · plays right on the map" : " · opens right on the map"}${MS365.has(e.p) && !/onedrive\.live\.com\/embed|officeapps/.test(e.e) ? `<span class="cm-embtip">${esc(MS_TIP)}</span>` : ""}${GOOGLE.has(e.p) && !e.pub ? `<span class="cm-embtip">${esc(GOOGLE_TIP)}</span>` : ""}` : /\.sharepoint\.com/i.test(v) ? "A school or work Microsoft 365 link can't show on a map. Save the file to your personal OneDrive and paste its Embed code (File, Share, Embed), or use a Google Docs link." : `That link can't play on a map. Use a link from ${EMB_SITES}.`; };
   inp.addEventListener("input", check); inp.focus();
   f.addEventListener("submit", ev => { ev.preventDefault(); if (!addEmbed(inp.value, onto)) check(); });
 }
@@ -124328,7 +124412,7 @@ function player(id){
   const n = M.byId[id]; if (!n || !n.emb || !CMAP.embedOk(n.emb.e)) return;
   const e = n.emb, name = n.label || embInfo(e).tt || embName(e), cv = M.el.querySelector(".cm-canvas"), vid = EMB_VIDEO.has(e.p);
   const src = ytRef(e.p === "youtube" ? e.e + (e.e.includes("?") ? "&" : "?") + "autoplay=1" : e.e);
-  cv.insertAdjacentHTML("beforeend", `<div class="cm-player${vid && e.p !== "spotify" ? " is-video" : e.p === "spotify" ? " is-audio" : ""}" role="dialog" aria-label="${esc(name)}"><div class="cm-player-head"><span class="cm-embdot" style="background:${EMB_COL[e.p] || "#475569"}"></span><b>${esc(name)}</b><span class="spacer"></span><a class="btn small" href="${esc(e.u)}" target="_blank" rel="noopener noreferrer">Open in ${esc(CMAP.PROVIDERS[e.p] || "Browser")}</a><button type="button" class="icon-btn" data-cm="unplay" aria-label="Close">×</button></div>
+  cv.insertAdjacentHTML("beforeend", `<div class="cm-player${vid && e.p !== "spotify" ? " is-video" : e.p === "spotify" ? " is-audio" : ""}" role="dialog" aria-label="${esc(name)}"><div class="cm-player-head">${embMark(e.p)}<b>${esc(name)}</b><span class="spacer"></span><a class="btn small" href="${esc(e.u)}" target="_blank" rel="noopener noreferrer">Open in ${esc(CMAP.PROVIDERS[e.p] || "Browser")}</a><button type="button" class="icon-btn" data-cm="unplay" aria-label="Close">×</button></div>
     ${GOOGLE.has(e.p) && !/\/d\/e\//.test(e.e) ? `<p class="mini cm-player-tip">${esc(GOOGLE_TIP)}</p>` : ""}${e.p === "spotify" ? `<p class="mini cm-player-tip">Spotify plays whole songs and episodes here only when you're signed in to Spotify in this browser; otherwise it plays a 30-second preview. Open in Spotify plays the whole thing.</p>` : ""}<div class="cm-player-box"><iframe src="${esc(src)}" title="${esc(name)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox allow-forms allow-storage-access-by-user-activation"></iframe></div></div>`);
   const b = cv.querySelector(".cm-player [data-cm=unplay]"); if (b) b.focus();
 }
@@ -125987,6 +126071,7 @@ dialog:has(.cm-sheet){width:min(1180px,calc(100% - 24px));height:min(92vh,1000px
 .cm-embtip{flex-basis:100%;font-weight:400;color:var(--muted)}
 .cm-player-tip{margin:0;padding:6px 14px;border-bottom:1px solid var(--line)}
 .cm-embdot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.cm-emblg{display:inline-flex;flex:none;width:16px;height:16px;align-items:center;justify-content:center}
 /* the player appears at once, in the middle (centred by layout, not a transform, so nothing slides or replays) */
 .cm-player{position:absolute;z-index:5;inset:0;margin:auto;height:fit-content;width:min(860px,calc(100% - 24px));max-height:calc(100% - 24px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px -12px rgb(0 0 0/.45);overflow:hidden}
 .cm-picview{width:min(1100px,calc(100% - 24px));height:calc(100% - 24px)}
@@ -126995,11 +127080,11 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       <div class="sheet-body">
         <div class="pr-src" role="group" aria-label="Where your slides are">
           <label class="pr-srcb">${IC.upload}<b>Upload</b><span>PowerPoint or PDF</span><input type="file" id="prFile" accept=".pptx,.ppsx,.pptm,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" class="sr"></label>
-          <button type="button" class="pr-srcb" data-act="pr-gslides">${IC.gslides}<b>Google Slides</b><span>${canG ? "Pick from your Drive" : "Connect Google Drive first"}</span></button>
+          <button type="button" class="pr-srcb" data-act="pr-gslides">${IC.gslides}<b>Google Slides</b><span>${canG ? "Pick from your Drive" : "Connect Drive in Settings first"}</span></button>
           <button type="button" class="pr-srcb${A.canva ? " on" : ""}" data-act="pr-canva" aria-expanded="${!!A.canva}">${IC.canva}<b>Canva</b><span>Your designs</span></button>
           <label class="pr-srcb">${IC.folder}<b>From a Course</b><span>${files.length ? `${files.length} slide file${files.length === 1 ? "" : "s"}` : "No slide files yet"}</span><select id="prCF" ${files.length ? "" : "disabled"} aria-label="A slides file from your courses"><option value="">Choose…</option>${files.map(f => `<option value="${esc(f.id)}">${esc(fileNameOf(f))}</option>`).join("")}</select></label>
         </div>
-        ${A.canva ? canvaHtml(A) : canG ? "" : `<p class="mini">To use Google Slides, connect Google Drive in Settings, Files and Cloud.</p>`}
+        ${A.canva ? canvaHtml(A) : ""}
         ${busy}${err}${picked}
         <label class="f">Name<input type="text" name="name" id="prName" value="${esc(A.title || "")}" placeholder="e.g. Essay 2 presentation" maxlength="120"></label>
         <label class="f">Course<select name="courseId" id="prCourse">${courseSelectHtml(A.courseId)}</select></label>
@@ -133955,7 +134040,7 @@ const AUTOPILOT = (() => {
   function trashSheet(kind, fromSettings){
     if (kind !== undefined) { S.kind = TB.isSub(kind) ? kind : kind || ""; S.q = ""; S.back = !!fromSettings; }
     openSheet(`<div class="sheet">${head("Recently Deleted")}<div class="sheet-body">
-      <p class="status-msg" id="trSum" style="margin:0"></p>
+      <div class="status-msg" id="trSum" style="margin:0"></div>
       <input type="search" id="trQ" placeholder="Search deleted items" aria-label="Search deleted items" data-noenter value="${esc(S.q)}">
       <div class="tr-chips" id="trChips"></div>
       <div id="trList" class="tr-list"></div></div>
@@ -133985,9 +134070,13 @@ const AUTOPILOT = (() => {
     if (S.kind && !kinds.includes(S.kind)) S.kind = "";
     const list = all.filter(e => (!S.kind || e.kind === S.kind) && (!S.q || hay(e).includes(S.q)));
     const nItems = all.reduce((n, e) => n + e.items.length, 0);
-    $("#trSum").textContent = all.length ? `${all.length} deleted ${all.length === 1 ? "entry" : "entries"} (${nItems} item${nItems === 1 ? "" : "s"}). Each is kept for ${TB.KEEP_DAYS} days, then removed for good.` : `Nothing here. Anything you delete waits here for ${TB.KEEP_DAYS} days so you can get it back.`;
+    // empty: the app's empty-state box (a bin, a title, the one line) instead of a lone sentence
+    $("#trSum").innerHTML = all.length ? esc(`${all.length} deleted ${all.length === 1 ? "entry" : "entries"} (${nItems} item${nItems === 1 ? "" : "s"}). Each is kept for ${TB.KEEP_DAYS} days, then removed for good.`)
+      : `<div class="empty fc-arch-empty"><span class="fc-arch-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></span><strong>Nothing Here</strong>Anything you delete waits here for ${TB.KEEP_DAYS} days so you can get it back.</div>`;
     $("#trChips").innerHTML = kinds.length > 1 ? [["", "All"], ...kinds.map(k => [k, TB.KIND_TITLE[k]])].map(([k, l]) => `<button type="button" class="chip${S.kind === k ? " on" : ""}" data-k="${k}" aria-pressed="${S.kind === k}">${esc(l)}${k ? ` (${all.filter(e => e.kind === k).length})` : ""}</button>`).join("") : "";
     $("#trEmpty").innerHTML = all.length ? `<button type="button" class="btn small danger" data-em="ask">Empty Bin</button>` : "";
+    // nothing deleted: no search box with nothing to search
+    $("#trQ").hidden = !all.length;
     const groups = TB.KINDS.filter(k => list.some(e => e.kind === k));
     $("#trList").innerHTML = groups.map(k => `<section class="tr-group" aria-label="${esc(TB.KIND_TITLE[k])}"><h3 class="tr-h">${esc(TB.KIND_TITLE[k])} <span class="n">${list.filter(e => e.kind === k).length}</span></h3>${list.filter(e => e.kind === k).map(rowHtml).join("")}</section>`).join("")
       || (all.length ? `<p class="status-msg">No deleted items match.</p>` : "");

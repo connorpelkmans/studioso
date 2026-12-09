@@ -1593,9 +1593,11 @@ Return JSON only.`;
         const rec = recent();
         if (rec.length) html.push(grpHtml("Recent Searches", 0, `<span>Recent Searches</span>`, rec.map(r => push(() => { setQuery(r); }, i => rowHtml(i, "recent", esc(r), "", "", "var(--muted)"))).join("")));
         ensureItems();
+        // each suggestion wears the icon of what it makes (a task, a course, cards...), not one shared lightning bolt
+        const SUG_IC = {"Add a Task": "tasks", "Import a Syllabus": "courses", "Review Due Flashcards": "cards", "Upload Files": "files", "Create Flashcards with AI": "study", "Add an Event": "schedule"};
         const sug = ["Add a Task", "Import a Syllabus", "Review Due Flashcards", "Upload Files", "Create Flashcards with AI", "Add an Event"];
         const acts = IX.items.docs.filter(d => d.type === "action" && sug.includes(d.title)).sort((a, b) => sug.indexOf(a.title) - sug.indexOf(b.title));
-        html.push(grpHtml("Suggested Actions", 0, `<span>Suggested Actions</span>`, acts.map(d => push(() => openDoc(d), i => rowHtml(i, "actions", esc(d.title), esc(d.text), "", "var(--accent)"))).join("")));
+        html.push(grpHtml("Suggested Actions", 0, `<span>Suggested Actions</span>`, acts.map(d => push(() => openDoc(d), i => rowHtml(i, SUG_IC[d.title] || "actions", esc(d.title), esc(d.text), "", SUG_IC[d.title] === "study" ? "var(--ai,#7B4FD6)" : "var(--accent)"))).join("")));
         html.push(`<p class="sx-tip">Search finds tasks, courses, flashcards, notes, events, practice quizzes, settings and the text inside your PDFs, Word and PowerPoint files.</p>`);
       }
     } else {

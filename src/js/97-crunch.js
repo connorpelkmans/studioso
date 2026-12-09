@@ -546,7 +546,7 @@ function crunchR2(m, today, call, est, grid, help){
       <ul class="cr2-courses">${order.filter(k => (twBy[k] || 0) > 0.05).sort((a, b) => twBy[b] - twBy[a]).map(k => `<li style="--c:${esc(col(k))}"><span>${esc(lab(k))}</span><span class="cr2-cb"><i style="width:${(twBy[k] / Math.max(...Object.values(twBy)) * 100).toFixed(0)}%"></i></span><b>${fmtHM(twBy[k])}</b></li>`).join("")}</ul>
       <button type="button" class="btn primary cr2-go" data-act="cr-week" data-id="${tw.start}">See What's Driving It</button></section>`;
   const bars = data.map(({W, by}) => `<button type="button" class="cr2-col${W.start === tw.start ? " is-now" : ""}" data-act="cr-week" data-id="${W.start}" aria-label="${esc(`Week of ${fmtShort(W.start)}: ${fmtHM(W.demand) || "0h"} of work, ${LV_WORD[W.levelIdx]}. Open week details`)}">
-      ${W.capacity > 0 ? `<i class="cr2-capm" style="bottom:calc(34px + (100% - 34px) * ${(Math.min(W.capacity, top) / top).toFixed(4)})" title="Study time ${fmtHM(W.capacity)}"></i>` : ""}<span class="cr2-stack${W.demand > W.capacity + 0.25 ? " is-over" : ""}" style="height:${pct(W.demand)}%"><b class="cr2-h">${W.demand >= 0.25 ? fmtHM(W.demand) : ""}</b>${used.map(k => (by[k] || 0) > 0.05 ? `<i style="height:${(by[k] / Math.max(W.demand, 0.01) * 100).toFixed(2)}%;background:${esc(col(k))}"></i>` : "").join("")}</span>
+      ${W.capacity > 0 ? `<i class="cr2-capm" style="bottom:calc(34px + (100% - 34px) * ${(Math.min(W.capacity, top) / top).toFixed(4)})" title="Study time ${fmtHM(W.capacity)}"></i>` : ""}<span class="cr2-stack${W.demand > W.capacity + 0.25 ? " is-over" : ""}" style="height:${pct(W.demand)}%"><b class="cr2-h">${W.demand >= 0.25 ? `<span class="cr2-hl">${fmtHM(W.demand)}</span><span class="cr2-hs" aria-hidden="true">${Math.max(1, Math.round(W.demand))}h</span>` : ""}</b>${used.map(k => (by[k] || 0) > 0.05 ? `<i style="height:${(by[k] / Math.max(W.demand, 0.01) * 100).toFixed(2)}%;background:${esc(col(k))}"></i>` : "").join("")}</span>
       <span class="cr2-x">${esc(fmtShort(W.start))}${W.start === tw.start ? `<em>This Week</em>` : ""}</span></button>`).join("");
   const ticks = []; for (let v = 0; v <= top + 0.01; v += step) ticks.push(v);
   const chart = `<section class="cr2-chart" aria-label="Hours of work by week">
@@ -645,7 +645,16 @@ function showSheet(){
   if (!W.past && sug.moves.length) {
     const pv = SH.pv && SH.pv.length ? SH.pv : null, n = sug.moves.length;
     const bI = C.LEVELS.indexOf(sug.before.level), aI = C.LEVELS.indexOf(sug.after.level);
-    box = `<div class="cr-box cr3-box${SH.focus ? " focus" : ""}" id="crSug"><div class="cr3-bh"><h3>Ease This Week</h3><span class="cr3-chg"><span class="cr-pill lv${bI}">${esc(LV_WORD[bI])}</span><span aria-hidden="true">→</span><span class="cr-pill lv${aI}">${esc(LV_WORD[aI])}</span></span></div>
+    // when the level word stays the same ("Crunch → Crunch" said nothing), show the load itself going down
+    const sameLv = aI === bI, B = sug.before || {}, A = sug.after || {};
+    const useScore = !sameLv || Math.abs((B.score || 0) - (A.score || 0)) >= 0.05;
+    // scaled to the numbers this sheet already shows (the suggester's model counts load a little differently)
+    const shown = useScore ? (W.capacity > 0 ? W.demand / W.capacity : W.score) : W.peak, b0 = useScore ? B.score : B.peak, a0 = useScore ? A.score : A.peak;
+    const aShown = b0 > 0 ? shown * a0 / b0 : a0;
+    const bTxt = sameLv ? ratioText(shown) : LV_WORD[bI], aTxt = sameLv ? ratioText(aShown) : LV_WORD[aI];
+    const chgLbl = sameLv ? `${useScore ? "Week load" : "Busiest day"} ${bTxt} to ${aTxt}, still ${LV_WORD[aI]}` : `${LV_WORD[bI]} to ${LV_WORD[aI]}`;
+    const chg = `<span class="cr3-chg" role="img" aria-label="${esc(chgLbl)}">${sameLv ? `<span class="cr3-chg-k">${useScore ? "Load" : "Busiest Day"}</span>` : ""}<span class="cr-pill lv${bI}">${esc(bTxt)}</span><span aria-hidden="true">→</span><span class="cr-pill lv${aI}">${esc(aTxt)}</span></span>`;
+    box = `<div class="cr-box cr3-box${SH.focus ? " focus" : ""}" id="crSug"><div class="cr3-bh"><h3>Ease This Week</h3>${chg}</div>
       <p class="mini" style="margin:0">${n === 1 ? "Start one task earlier" : `Start ${n} tasks earlier`}${aI === bI ? " to make this week a little lighter" : ""}. Due dates stay as they are.</p>
       <ul class="cr3-moves">${sug.moves.map(x => { const t = state.tasks[x.id]; return `<li style="--c:${esc(colorOf(t && t.courseId))}"><b>${esc(x.title)}</b><span class="mini">${esc(moveText(x))}</span></li>`; }).join("")}</ul>
       ${pv ? previewHtml(ws, pv) : ""}
@@ -662,7 +671,11 @@ function showSheet(){
     return `<p class="cr3-why">${LV_WORD[W.levelIdx]} because ${esc(what)} ${n === 1 ? "lands" : "land"} this week${W.demand <= W.capacity + 0.25 ? ", even though the hours fit" : `, more than the hours alone (${LV_WORD[W.hoursLevel]}) suggest`}.</p>`;
   })();
   const LV_COL = ["#4C9BE8", "#3FA866", "#D9A21B", "#E8833A", "#D3352A"], dem = isDay ? D.demand : W.demand, cap = isDay ? D.capacity : W.capacity;
-  const html = `<form class="sheet cr-sheet cr3">${bandHead(title, crIcon(lvIdx), LV_COL[lvIdx] || "#4C9BE8", `${LV_WORD[lvIdx]} · ${esc(reasons)}`)}<div class="sheet-body">
+  // the line under the title stays short (it ran to "…" on a busy week): how many things are due; the full list is under
+  // What's Driving This Week. A day keeps its own short wording.
+  const nDue = Object.values((isDay ? D.counts : W.counts) || {}).reduce((a, b) => a + b, 0);
+  const subLine = isDay || !nDue ? reasons : `${nDue} ${nDue === 1 ? "thing" : "things"} due`;
+  const html = `<form class="sheet cr-sheet cr3">${bandHead(title, crIcon(lvIdx), LV_COL[lvIdx] || "#4C9BE8", `${LV_WORD[lvIdx]} · ${esc(subLine)}`)}<div class="sheet-body">
     <div class="cr3-sum"><div><b>${fmtHM(dem) || "0h"}</b><span>of work</span></div><div><b>${fmtHM(cap) || "0h"}</b><span>of study time</span></div><div><b class="${dem > cap + 0.25 ? "over" : ""}">${cap > 0 ? (dem / cap).toFixed(1) + "×" : "–"}</b><span>${dem > cap + 0.25 ? fmtHM(dem - cap) + " over" : "fits"}</span></div></div>
     ${dayEx}${whyHtml}${isDay && window.SBAUTOPILOT ? SBAUTOPILOT.dayRow(D.date) : ""}${strip}${box}
     <h3 class="cr3-h">${isDay ? "On This Day" : "What's Driving This Week"}</h3>

@@ -589,3 +589,279 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
 /* (large text, or the smallest phones: it wraps as before) */
 @media (max-width:359px){#view .c2-card .c2-foot{flex-wrap:wrap}}
 html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
+
+/* Group and course pages on phones: past the first tab the header folds to one title row, so the section is in view */
+@media (max-width:639px){
+  :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-low{margin-top:0;padding:12px 16px 0;align-items:center;gap:12px}
+  :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-band{min-height:0}
+  :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-ring{width:46px;height:46px;flex:none}
+  :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-txt{padding-top:0;gap:4px}
+  :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-txt h2{font-size:1.15rem;line-height:1.2}
+  .grp-head.grp-sub .grp-chips,.grp-head.grp-sub .g2-meta > span:not(.g2-code):not(.grp-avs),.c2-head.c2-sub .g2-meta{display:none}
+}
+
+/* Notices on the Board: every notice reads the same way, an icon, the message, one filled action, one outlined, and its
+   "not now" choices as quiet text links. The week-in-review card gets an icon like the others instead of a side bar. */
+#view > .wkr-card{border-left:1px solid var(--line);border-radius:18px;box-shadow:0 2px 8px rgba(14,42,86,.07)}
+#view > .wkr-card::before{content:"";flex:none;width:38px;height:38px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,var(--surface)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f5fd6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 12'/%3E%3C/svg%3E") center/20px no-repeat}
+#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) + :is(.wkr-card,.rw-banner,.nudge,.gi-dg){margin-top:8px}
+#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) :is([data-act=wkr-later],[data-act=wkr-skip],[data-act=rw-hide],[data-act=nudge-later],[data-act=dg-hide]){background:none!important;border-color:transparent!important;box-shadow:none!important;color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);padding-inline:8px;min-height:44px}
+#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) :is([data-act=wkr-later],[data-act=wkr-skip],[data-act=rw-hide],[data-act=nudge-later],[data-act=dg-hide]):hover{color:var(--ink);text-decoration-color:currentColor}
+#view > .wkr-card .wkr-acts,#view > .rw-banner .rw-acts{align-items:center;gap:6px 8px}
+@media (max-width:639px){
+  #view > :is(.wkr-card,.rw-banner,.nudge) :is(.wkr-acts,.rw-acts){flex-basis:100%;padding-left:48px}
+  #view > .nudge > .btn{margin-left:0}
+}
+@media (max-width:639px){
+  /* the same band thickness for every group, with or without a More menu (a project has none) */
+  .grp-head.g2-head .g2-band{padding-bottom:12px}
+  /* the compact header's icon sits 5px higher, beside the name */
+  :is(.grp-head.grp-sub,.c2-head.c2-sub) .g2-ring{position:relative;top:-5px}
+}
+/* the welcome's three promises read as a plain checklist, not as three grey buttons above the real ones */
+.sb-welc ul{gap:2px;margin:0 auto 20px;width:max-content;max-width:100%}
+.sb-welc li{background:none;padding:5px 0;border-radius:0;font-weight:500;font-size:.95rem;color:var(--ink-2,var(--ink));gap:10px}
+.sb-welc li i{width:22px;height:22px;border-radius:0;background:none}
+.sb-welc li svg{width:20px;height:20px}
+/* Availability, Study Time: the settings pair up two by two on phones too, short labels, the unit inside the box */
+.av-form .av-set .two.av-pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}
+.av-form .av-num{position:relative;display:block}
+.av-form .av-num input{width:100%;padding-right:46px;box-sizing:border-box}
+.av-form .av-num i{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:.85rem;color:var(--muted);pointer-events:none}
+.cr3-chg .cr3-chg-k{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+/* the course's line under its name: small chips, so each piece wraps whole ("82% B- so far" stays together) */
+.c2-head .g2-meta.c2-meta{gap:6px;margin-top:4px}
+.c2-head .g2-meta.c2-meta > span{white-space:nowrap;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--ink-2,var(--ink));font-size:.82rem;font-weight:600;line-height:1.35}
+/* titles that wrap split evenly ("Anatomy & / Physiology I"), never leaving one short word alone on the last line */
+.g2-txt h2,.gp-who .gp-name,.cc-name,.course-card h3,.grp-card h3,.sheet-head h2,.view-head h2,.c2-box h3,.dk-title,.tc-title{text-wrap:balance}
+/* group Sessions and Meetings: Find a Time is one row you tap, not a card titled "Find a Time" with a "Find a Time" button */
+#grpDetail .grp-sec.gx-find{padding:0;overflow:hidden}
+#grpDetail .gx-find-row{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;min-height:64px;border:0;background:none;color:var(--ink);text-align:start;font:inherit;cursor:pointer}
+#grpDetail .gx-find-row:hover{background:color-mix(in srgb,var(--c,var(--accent)) 6%,transparent)}
+#grpDetail .gx-find-ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--c,var(--accent)) 14%,var(--surface));color:var(--c,var(--accent))}
+#grpDetail .gx-find-ic svg{width:20px;height:20px}
+#grpDetail .gx-find-t{flex:1;min-width:0;display:grid;gap:2px}
+#grpDetail .gx-find-t b{font-family:var(--display);font-size:1.02rem}
+#grpDetail .gx-find-t .mini{color:var(--muted);font-size:.84rem;line-height:1.4}
+#grpDetail .gx-find-go{flex:none;color:var(--muted)}
+/* phones: the Delete under Cancel and Save is a quiet red text action, not a third full-size button
+   (it still has its own row, and its tap height) */
+@media (max-width:480px){
+  #dlg .sheet-foot:not(.tv-foot):not(.tf-foot) > .btn.danger:not(.primary):not([data-submit]){min-height:40px;margin:-2px 0 -6px;padding-block:6px;border-color:transparent;background:none;box-shadow:none;font-size:.95rem}
+}
+/* a class's sheet on a computer: the add buttons sit in an even grid, two by two like on phones (OneDrive no longer wraps alone onto a second line) */
+@media (min-width:601px){
+  #dlg .cls-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #dlg .cls-acts > .btn{justify-content:center;min-width:0;white-space:nowrap;margin:0}
+}
+/* deck page on phones: the four counts fit on one line (cards, due, new, mastered), instead of "5 mastered" alone below */
+@media (max-width:480px){
+  .dk2 .g2-low{flex-wrap:wrap;row-gap:10px}
+  .dk2 .g2-low > .g2-txt{display:contents}
+  .dk2 .g2-low > .g2-txt > h2{flex:1 1 0;min-width:0;align-self:flex-end;margin-bottom:6px}
+  .dk2 .g2-low > .g2-txt > .deck-stats{flex:1 1 100%;gap:6px;margin:3px 0 11px}
+  .dk2 .g2-low > .g2-txt > :not(h2):not(.deck-stats){flex:1 1 100%}
+}
+/* course page, Upcoming Exams: each exam is one row, its name and date on the left and Plan My Prep on the right */
+.c2-box > .pp-exams li{flex-wrap:nowrap}
+.c2-box > .pp-exams .pp-ex-main{flex:1 1 auto;min-width:0}
+.c2-box > .pp-exams li > .btn{flex:none;white-space:nowrap}
+/* Writing Studio on phones: the tabs scroll sideways; the last one was simply cut ("Outlin"). Tighter tabs show more,
+   and the edge fades so the strip reads as one that scrolls. The fade goes once you reach the end */
+@property --ws-fade{syntax:"<length>";inherits:false;initial-value:32px}
+@keyframes ws-fade{to{--ws-fade:0px}}
+@media (max-width:560px){
+  .ws-bar .ws-tabs{gap:0;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - var(--ws-fade) - 1px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - var(--ws-fade) - 1px),transparent)}
+  .ws-bar .ws-tabs .ws-tab{padding:9px 5px}
+  @supports (animation-timeline:scroll()){.ws-bar .ws-tabs{animation:ws-fade linear both;animation-timeline:scroll(self inline);animation-range:calc(100% - 40px) 100%}}
+}
+/* Last week in review on phones: three actions did not fit one row, so Skip This Week dropped alone onto a second.
+   The main action keeps the first row and the two ways to put it off sit together on the second */
+@media (max-width:639px){
+  #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]){row-gap:2px}
+  #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip])::after{content:"";flex:0 0 100%;order:1;height:0}
+  #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > :is([data-act=wkr-later],[data-act=wkr-skip]){order:2}
+  #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > [data-act=wkr-later]{margin-left:-8px}
+}
+/* Do This Next, Details: a long note sat between the tags and split them into a column of one tag per line.
+   The tags come first and pack together; the notes follow underneath as plain lines */
+.next-up .nu-why > .nu-note{order:1}
+/* Practice a Presentation on phones: each way in is a row with its note at the right edge, so the four names line up
+   and the notes line up, instead of running on after each name */
+@media (max-width:520px){.pr-srcb{flex-wrap:nowrap;gap:10px;min-height:52px;padding:10px 14px}.pr-srcb > span{margin-left:auto;text-align:right}}
+/* Delete everywhere a sheet ends in one: a quiet red text action, never a full button beside Save.
+   Phones already put it on its own row under Cancel and Save (above); this covers the rest:
+   - editing a task on a phone, where Delete shares the one row with Focus and Save
+   - computers, where Delete sits at the left end of the footer
+   The red button that confirms a delete ("Delete All 3", a primary or the sheet's submit) stays a full button */
+@media (max-width:480px){
+  #dlg .sheet-foot.tf-foot > .btn.danger{flex:0 0 auto;padding-inline:10px;border-color:transparent;background:none;box-shadow:none}
+}
+@media (min-width:481px){
+  #dlg .sheet-foot > .btn.danger:not(.primary):not([data-submit]){border-color:transparent;background:none;box-shadow:none;padding-inline:10px;margin-left:-10px}
+  #dlg .sheet-foot > .btn.danger:not(.primary):not([data-submit]):hover{background:color-mix(in srgb,var(--late) 8%,transparent)}
+}
+/* Companion chat, before the first question: Mochi's hello is its first message at the top, on Mochi's side
+   (left, like its answers), and the suggested questions sit on the right, the side your own messages go */
+#view .cpt-log > .cpt-empty{display:flex!important;flex-direction:column;align-items:stretch;text-align:start;gap:10px!important;padding:8px 4px!important;min-height:0!important}
+#view .cpt-log > .cpt-empty > p{align-self:flex-start;margin:0!important;max-width:88%;padding:10px 14px;border-radius:16px 16px 16px 4px;background:var(--soft);color:var(--ink);font-size:.92rem;line-height:1.45;text-align:start}
+#view .cpt-log > .cpt-empty .cpt-chips{display:flex!important;flex-direction:column;align-items:flex-end;gap:6px!important;margin:0;justify-content:flex-start}
+#view .cpt-log > .cpt-empty .cpt-chips .chip{text-align:end;max-width:88%;border-radius:16px 16px 4px 16px;border-color:color-mix(in srgb,var(--accent) 40%,var(--line));color:var(--accent)}
+/* A day off: the banner at the top already has Undo Day Off, so the footer doesn't repeat it */
+.plan:has(.ap-offday) .plan-foot .ap-off-btn[aria-pressed="true"]{display:none}
+/* Convert: the file choice is a drop box like Import a Syllabus, with your own files as a second way in */
+.pdt-drop{display:flex;flex-direction:column;align-items:center;gap:10px}
+.pdt-drop > p{margin:0!important}
+.pdt-drop > select{max-width:min(100%,320px)}
+/* Review: the two choices are things to open, so they get the same arrow as Settings rows and Share or Import */
+.menu-list.ml-go > button{display:flex;align-items:center}
+.menu-list.ml-go > button > span{flex:1 1 auto;min-width:0}
+.menu-list.ml-go > button:not(:disabled)::after{content:"";flex:none;width:8px;height:8px;margin-inline:12px 6px;border:solid color-mix(in srgb,var(--muted) 80%,transparent);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.menu-list.ml-go > button:not(:disabled):is(:hover,:focus-visible)::after{border-color:var(--accent)}
+/* Export notes: each way out is a card led by that app's own logo (Word, Google Docs, Google Drive), on white so the logos
+   keep their own colors in dark mode too, so the three read as buttons, not as three captions */
+.nx-opt{grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:start;box-shadow:0 1px 3px rgba(14,42,86,.06)}
+.nx-ic{grid-row:1 / span 2;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#fff;border:1px solid var(--line)}
+.nx-opt > b{align-self:center}
+/* Group sessions on a computer: I'm In, Maybe and Can't are one answer, so they join into one segmented control,
+   set apart from Add to My Calendar and the rest */
+@media (min-width:640px){
+  .grp-item-btns > [data-act="grp-rsvp"]{border-radius:0;margin-left:-7px;position:relative}
+  .grp-item-btns > [data-act="grp-rsvp"][data-s="yes"]{border-radius:999px 0 0 999px;margin-left:0}
+  .grp-item-btns > [data-act="grp-rsvp"][data-s="no"]{border-radius:0 999px 999px 0;margin-right:8px}
+  .grp-item-btns > [data-act="grp-rsvp"]:is(:hover,:focus-visible,[aria-pressed="true"]){z-index:1}
+}
+/* Schedule, Notices: the week reads as tiles (class time, events, deadlines) instead of one long sentence */
+.sch-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.sch-tile{display:grid;gap:2px;padding:12px;border-radius:12px;background:var(--soft);text-align:start}
+.sch-tile > b{font-size:1.35rem;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--ink)}
+.sch-tile > span{font-size:.8rem;color:var(--muted)}
+.sch-ntc-body .sch-tip{margin:10px 0 0}
+.sch-ntc-body .sch-tiles + .sch-tip + .sch-ntc{margin-top:12px}
+/* Settings rows with both an action and a switch (Wrap Up Today, Weekly Review): the switch sits at the right like
+   every other switch, and the action goes under the description */
+.us-pane .cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child){display:grid!important;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:8px;align-items:center}
+.us-pane .cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > span:first-child{grid-column:1;grid-row:1;min-width:0!important}
+.us-pane .cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > .anim-tog{grid-column:2;grid-row:1;margin:0}
+.us-pane .cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > .btn.small{grid-column:1;grid-row:2;justify-self:start;margin:0}
+/* Settings on phones: a choice that sits on its own line under its title (Text Size, Language, Spelling, Autopilot)
+   spans the row, its options sharing the width, instead of stopping at a different place on each row */
+@media (max-width:480px){
+  .us-pane .cap-row.sb-wide > .segb:last-child{flex:1 1 100%;width:100%;display:flex}
+  .us-pane .cap-row.sb-wide > .segb:last-child > button{flex:1 1 auto;min-width:0;padding-inline:4px;white-space:nowrap}
+  .us-pane .cap-row.sb-wide > .segb:last-child{max-width:100%;box-sizing:border-box;overflow:hidden}
+}
+/* Archived Decks, empty: a proper empty state (an icon, a title, the one line) instead of a lone grey sentence */
+.fc-arch-empty{display:grid;justify-items:center;gap:2px;padding:22px 18px;text-wrap:pretty}
+.fc-arch-ic{display:grid;place-items:center;width:48px;height:48px;margin-bottom:8px;border-radius:14px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent)}
+.fc-arch-ic svg{width:24px;height:24px}
+/* New/Edit Course: "Rotating schedule…?" is a button that sets one up, so it reads as a link (accent, underlined)
+   instead of a grey caption */
+#dlg .link-btn.cyc-q{color:var(--accent)!important;font-weight:600;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:3px;min-height:40px}
+#dlg .link-btn.cyc-q:hover{text-decoration-color:currentColor}
+/* three across (wider screens): the icon sits above the name, so the description keeps the card's width */
+@media (min-width:561px){ .nx-opt{grid-template-columns:minmax(0,1fr)} .nx-ic{grid-row:auto;margin-bottom:6px} }
+/* A note being edited: its stickers step aside (hidden, and taps go through) so they don't sit on Link a File or the
+   other buttons; they come back when you tap Done */
+.note.editing > .stk{opacity:0;pointer-events:none;transition:opacity .15s}
+/* Dark mode: paper-style flashcards (Index Card) keep their paper look but step down from pure white, so a page of them
+   doesn't glare against the dark background */
+:root[data-theme="dark"] :is(.fc-list,.rv-fan,.flip).cs-index :is(.fc-face,.face){filter:brightness(.86) saturate(.9)}
+/* More menus in page headers: each item on one line (Ask About This Course wrapped in the 190px menu) */
+.ra-menu{width:max-content;max-width:min(300px,calc(100vw - 32px))}
+.ra-menu .btn{white-space:nowrap}
+/* This Week in Grades: a mark's name wraps to a second line instead of being cut off ("Research Essay: Out…") */
+.gi-dg-t b{white-space:normal;text-wrap:pretty;overflow:visible;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* Insights: This Week / This Term spans the sheet, the two halves equal, like the other two-way choices in sheets */
+.segb.pro-ins-seg{display:flex;width:100%;box-sizing:border-box}
+.segb.pro-ins-seg > button{flex:1 1 0;min-width:0}
+/* Files, signed out: the note about uploads ends in a Sign In link you can tap */
+#fmeter .fm-signin{font:inherit;font-weight:700;color:var(--accent);padding:0 2px;min-height:0;text-decoration:underline;text-underline-offset:3px}
+/* Photo to Note, before the first photo: an icon, a title and what to do, like Scan to PDF */
+.pnote-empty{gap:4px;padding:14px;text-wrap:pretty}
+.pnote-empty > b{color:var(--ink);font-size:1rem}
+.pnote-ic{display:grid;place-items:center;width:46px;height:46px;margin-bottom:6px;border-radius:14px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent)}
+.pnote-ic svg{width:24px;height:24px}
+/* Practice a Presentation: a source with nothing to pick (no slide files yet) reads as unavailable, not as one more live choice */
+.pr-srcb:has(select:disabled){background:var(--bg-soft, transparent);border-style:dashed;cursor:default}
+.pr-srcb:has(select:disabled) :is(b,svg){opacity:.5}
+.pr-srcb:has(select:disabled):hover{border-color:var(--line)}
+/* Group tabs on phones: the row scrolls sideways, and opening a later tab left a cut-off tab at the edge ("ssions").
+   The open tab now comes to the middle, and each edge fades while there is more of the row past it */
+@property --gt-a{syntax:"<length>";inherits:false;initial-value:0px}
+@property --gt-b{syntax:"<length>";inherits:false;initial-value:24px}
+@keyframes gt-a{to{--gt-a:24px}}
+@keyframes gt-b{to{--gt-b:0px}}
+@media (max-width:639px){
+  .g2-head .grp-tabs{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent)}
+  @supports (animation-timeline:scroll()){.g2-head .grp-tabs{animation:gt-a linear both,gt-b linear both;animation-timeline:scroll(self inline),scroll(self inline);animation-range:0 32px,calc(100% - 32px) 100%}}
+}
+/* Group Shared tab: an empty Whiteboards, Concept Maps or Presentations section said the same thing twice, once as the intro
+   and again as the empty line under it. While empty, only the empty line (which says what to do) shows */
+:is(.grp-wbs,.grp-cms,.prg-gsec):has(> :is(.grp-wbs-body,.grp-cms-body,.prg-gbody) > .empty:only-child) > p.mini{display:none}
+/* Group meetings on phones: "Add to My Calendar" was meant to span two of the three RSVP columns, but a more specific
+   rule held it to one, so its label ran out under the ⋯ button beside it. It spans two again */
+@media (max-width:639px){
+  .grp-item-btns:has([data-act="grp-rsvp"]) > [data-act="grp-cal-add"]:not(.x-btn){grid-column:span 2}
+}
+/* Group project header on narrow phones: "Group Project" beside Invite Teammates and Leave was cut to "Group Proje…".
+   It reads "Project" there; the page is plainly a group already */
+@media (max-width:430px){.g2-kick .g2-kick-x{display:none}}
+/* Crunch, Coming Weeks on phones: the See This Week button kept a column of its own beside every week, so each week's
+   summary wrapped down a narrow strip four lines tall. On phones the summary takes the width and the button sits under it */
+@media (max-width:640px){
+  .cr2-coming ul{grid-template-columns:minmax(0,1fr)}
+  .cr2-coming li > .btn{grid-column:1;justify-self:start;margin:2px 0 4px}
+}
+/* This Week tiles: on a phone "17h 45m" broke onto two lines, so its label sat lower than its neighbors'. The value
+   stays on one line (a touch smaller on narrow screens), and labels share a baseline whatever happens above them */
+.sch-tile{align-content:space-between}
+.sch-tile > b{white-space:nowrap;font-size:clamp(1.1rem,5vw,1.35rem)}
+/* Crunch week sheet tiles: "36h 30m" broke onto two lines beside a one-line "2.4×", so the labels under them sat at
+   different heights. Same fix as the This Week tiles: values stay on one line, labels share a line */
+.cr3-sum > div{align-content:space-between}
+.cr3-sum > div > b{white-space:nowrap;font-size:clamp(1.05rem,4.8vw,1.35rem)}
+/* Search on phones: the type chips (All, Tasks, Courses, Flashcards…) and Ask About's course chips scroll sideways but
+   stopped dead at the edge, mid-chip, with nothing to say there was more. Each edge fades while more lies past it,
+   as on the group tabs (--gt-a / --gt-b above) */
+@media (max-width:600px){
+  :is(.sx-types,.sx-scope){-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent)}
+  .sx-types{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent),linear-gradient(#000,#000);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent),linear-gradient(#000,#000);-webkit-mask-size:100% 100%,100% 1px;mask-size:100% 100%,100% 1px;-webkit-mask-position:0 0,0 100%;mask-position:0 0,0 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat} /* the divider under the chips stays whole */
+  @supports (animation-timeline:scroll()){:is(.sx-types,.sx-scope){animation:gt-a linear both,gt-b linear both;animation-timeline:scroll(self inline),scroll(self inline);animation-range:0 32px,calc(100% - 32px) 100%}}
+}
+
+/* An app's own logo (APP_LOGO): its size, shown as made */
+.app-lg{display:inline-block;flex:none;vertical-align:middle}
+.app-lg-drive{width:var(--lg);height:var(--lg);display:inline-grid;place-items:center}
+.app-lg-drive svg{width:100%;height:auto;display:block}
+/* A file whose app has its own icon (a Word file): the icon on white, in the same tile */
+.ficon.k-app{background:#fff;border:1px solid var(--line)}
+.tf-files .ficon.k-app img{width:18px;height:18px}
+/* This Week in Grades: Mark and Course are fixed columns (in rem, so the small header row matches), so each mark sits right
+   under "Mark" and each change under "Course" */
+.gi-dg-rows li{grid-template-columns:minmax(0,1fr) 4.2rem 5.2rem}
+/* Choices in any popup (a row with a name, usually a line under it, that opens or does something) end in the same arrow
+   as Settings rows and Review's choices. Rows that hold their own control (a checkbox, a switch, a toggle, a button or
+   link) or their own arrow don't, nor does a disabled one. Settings has its own rule. */
+#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn):not(:disabled):not([aria-pressed],[aria-checked],[aria-current="true"]):not(:has(input,select,.segb,.seg,.sw,.btn,a,.link-btn,[class*="chev"],[class$="-go"],> svg:last-child))::after{content:"";flex:none;width:8px;height:8px;margin-inline:auto 6px;border:solid color-mix(in srgb,var(--muted) 80%,transparent);border-width:2px 2px 0 0;transform:rotate(45deg)}
+#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn):not(:disabled):not(:has(input,select,.segb,.seg,.sw,.btn,a,.link-btn,[class*="chev"],[class$="-go"],> svg:last-child)):is(:hover,:focus-visible)::after{border-color:var(--accent)}
+#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn) > span:not(.dl-badge):not([class*="ic"]):only-of-type,#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn) > span.fm-t{flex:1 1 auto;min-width:0}
+/* Focus timer on phones: the routine picker looks as it does on a computer: a rounded track with a thin border, the chosen
+   routine on a soft pill in the timer's colour (its name and times in that colour), the others' names in ink over lighter times */
+@media (max-width:639px){
+  #pomoDlg .pr-chips.segb{background:var(--field,var(--surface))!important;border:1px solid var(--line)!important;border-radius:999px!important;padding:3px!important;gap:2px!important}
+  #pomoDlg .pr-chips.segb > .rt-chip{border-radius:999px!important;min-height:48px;padding:6px 4px!important}
+  #pomoDlg .pr-chips.segb > .rt-chip::before{display:none!important}
+  #pomoDlg .pr-chips.segb > .rt-chip.on{background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important}
+  #pomoDlg .pr-chips.segb > .rt-chip:not(.on):not(.pr-new){color:var(--ink)!important}
+  #pomoDlg .pr-chips.segb > .rt-chip span{font-weight:500;color:var(--muted)}
+  #pomoDlg .pr-chips.segb > .rt-chip.on span{color:inherit;opacity:.85}
+}
+/* Focus timer on phones: Focus / Short Break / Long Break matches the routine picker and the computer: a rounded, bordered
+   track, the chosen mode on a soft pill in the timer's colour, the others in ink */
+@media (max-width:639px){
+  #pomoDlg .pomo-modes.segb{background:var(--field,var(--surface))!important;border:1px solid var(--line)!important;border-radius:999px!important;padding:3px!important;gap:2px!important}
+  #pomoDlg .pomo-modes.segb > button{border-radius:999px!important;min-height:40px;color:var(--ink)!important;font-weight:500!important}
+  #pomoDlg .pomo-modes.segb > button::before{display:none!important}
+  #pomoDlg .pomo-modes.segb > button[aria-pressed="true"]{font-weight:600!important;background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important}
+}

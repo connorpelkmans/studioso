@@ -46,7 +46,7 @@ const DAY = 864e5;
     await page.click('dialog[open] [data-act="sb-signin"]');
     await page.waitForSelector('dialog[open] form.sb-acct [data-sbm="signup"]', {timeout: 15000});
     await page.click('dialog[open] [data-sbm="signup"]');
-    await page.waitForFunction(() => /Create Your Studyboard Account/.test((document.querySelector("dialog[open]") || {}).textContent || ""), null, {timeout: 15000});
+    await page.waitForFunction(() => /Create Your Account/.test((document.querySelector("dialog[open]") || {}).textContent || ""), null, {timeout: 15000});
     ok(true, "Create a Free Account opens the sign-up form");
     await page.click('dialog[open] #sbLater'); await page.waitForTimeout(300);
     ok(await page.evaluate(() => SBGUEST.is()), "Not Now there keeps them working without an account");
