@@ -47,6 +47,7 @@ const server = http.createServer((req, res) => {
     ok(st.cw >= st.shownW * 1.9, "its animation is drawn at the screen's pixels (sharp), not stretched: " + JSON.stringify(st));
     const a = await pix(); await page.waitForTimeout(700); const b = await pix();
     ok(a !== b, "and it moves");
+    ok(await page.evaluate(() => SBSCENE.previewing()), "while it runs, the board's own scene waits under the Shop (one scene drawn at a time)");
 
     // a pick redrawn in place keeps the same running scene
     const same = await page.evaluate(() => { window.__lv = document.querySelector(".sbh-stage .sc-live"); return !!window.__lv; });
@@ -55,7 +56,18 @@ const server = http.createServer((req, res) => {
 
     // gone with the preview
     await act("sbh-go", {id: "home"}); await page.waitForTimeout(600);
-    ok(await page.evaluate(() => !document.querySelector(".sc-live")), "leaving Build Your Look stops the preview's scene");
+    ok(await page.evaluate(() => !document.querySelector(".sc-live") && !SBSCENE.previewing()), "leaving Build Your Look stops the preview's scene, and the board's goes on");
+    // on a phone (where any sheet pauses the board's scene) the preview still moves
+    const ph = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 3, serviceWorkers: "block"});
+    await PS.route(ph, () => ({kind: "session", ttl: 3600}));
+    await ph.addInitScript(() => { try { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); } catch (e) {} });
+    const pp = await ph.newPage(); pp.on("pageerror", e => errors.push(String(e && e.message || e)));
+    await pp.goto(base); await pp.waitForTimeout(2500);
+    await pp.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const b = document.createElement("button"); b.dataset.act = "sbh-try"; b.dataset.kind = "skin"; b.dataset.id = "ocean"; document.body.appendChild(b); const s = document.createElement("button"); s.dataset.act = "shop"; document.body.appendChild(s); s.click(); b.click(); });
+    await pp.waitForSelector(".sbh-stage .sc-live canvas", {timeout: 15000});
+    const pa = await pp.evaluate(() => document.querySelector(".sbh-stage .sc-live canvas").toDataURL().length); await pp.waitForTimeout(700);
+    ok(pa !== await pp.evaluate(() => document.querySelector(".sbh-stage .sc-live canvas").toDataURL().length), "phone: the preview's scene moves under the Shop's sheet");
+    await ph.close();
     ok(!errors.length, "no page errors " + errors.join(" | "));
   } finally { await browser.close(); server.close(); }
   console.log(`look-live.e2e.js: ${n} checks passed`);

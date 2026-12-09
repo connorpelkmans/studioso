@@ -373,7 +373,7 @@
   let wkRun = "";
   function wkSync(){
     const c = cur; if (!c || !c.wk) return;
-    const on = liveOK() && !popup && !document.hidden, gap = gapNow(), sig = [c.gen, on, document.hidden, gap].join("|");
+    const on = liveOK() && !popup && !pvHold && !document.hidden, gap = gapNow(), sig = [c.gen, on, document.hidden, gap].join("|");
     c.on = on;
     if (sig === wkRun) return; wkRun = sig;
     WK.post({t: "run", on, hidden: document.hidden, gap});
@@ -387,6 +387,8 @@
   const gapNow = () => (performance.now() < hold60 ? 14 : (MO() ? MO().frameMs() : FRAME_MS));
   const nextFrame = () => { const gap = gapNow(), wait = last ? gap - (performance.now() - last) + 1 : 0; if (gap > 45 && wait > 4) { rafT = setTimeout(() => { rafT = 0; if (raf === -1) raf = requestAnimationFrame(tick); }, wait); return -1; } return requestAnimationFrame(tick); };
   const broken = new Set();
+  // the Shop's live preview of a scene is running (live(), below): the board's own scene waits under it
+  let pvHold = false;
 
   // The screen's full height for this width: the keyboard shrinking the app (or a toolbar showing) never redraws or squashes
   // the scene; the keyboard just covers its lower part
@@ -506,7 +508,7 @@
     raf = 0;
     const c = cur; if (!c || !c.eng || document.hidden) return;
     const finishing = performance.now() < finUntil;
-    if ((!liveOK() || popup) && !finishing) { last = 0; return; }
+    if ((!liveOK() || popup || pvHold) && !finishing) { last = 0; return; }
     if (last && ts - last < gapNow()) { raf = nextFrame(); return; }
     const dt = last ? Math.min(0.1, (ts - last) / 1000) : 1 / 30; last = ts; T += dt;
     const t0 = performance.now();
@@ -519,10 +521,11 @@
   function syncRun(){
     if (cur && cur.wk) { wkSync(); return; }
     if (!cur || !cur.eng || raf || document.hidden) return;
-    if ((liveOK() && !popup) || performance.now() < finUntil) { last = 0; raf = requestAnimationFrame(tick); }
+    if ((liveOK() && !popup && !pvHold) || performance.now() < finUntil) { last = 0; raf = requestAnimationFrame(tick); }
   }
   // While a task pop-up plays in front of the page, the scene's loop rests
   let popup = false;
+  const setPvHold = on => { on = !!on; if (on === pvHold) return; pvHold = on; syncRun(); };
   const origPause = ambientPause;
   ambientPause = function (on) { origPause.apply(this, arguments); popup = !!on; if (!on) syncRun(); };
   document.addEventListener("visibilitychange", () => { if (document.hidden) { stopLoop(); wkSync(); } else syncRun(); });
@@ -664,8 +667,10 @@
   // on canvases at the box's real pixel size. Only with the theme's pack here (owned, or Pro): otherwise the still stays. It runs
   // while the box is on screen and the Shop is open, at the app's frame rate, and stops by itself once the box is gone.
   const LV_W = 480, LV_H = 300;
+  // (its own test, not the board's: a phone pauses the board's scene under any sheet, the Shop included)
+  const lvOK = () => styleCfg().motion !== false && (!MO() || MO().level() !== "static") && !document.hidden;
   let lv = null;
-  function liveStop(){ if (!lv) return; cancelAnimationFrame(lv.raf); clearTimeout(lv.to); if (lv.io) lv.io.disconnect(); if (lv.el && lv.el.isConnected) lv.el.remove(); lv = null; }
+  function liveStop(){ setPvHold(false); if (!lv) return; cancelAnimationFrame(lv.raf); clearTimeout(lv.to); if (lv.io) lv.io.disconnect(); if (lv.el && lv.el.isConnected) lv.el.remove(); lv = null; }
   function live(box, id, dark){
     if (!box || !isScene(id)) { liveStop(); return false; }
     const sc = sceneOf(id), sig = id + "|" + (dark ? 1 : 0);
@@ -682,7 +687,7 @@
       return false;
     }
     let A = null, v = null, eng = null;
-    const wantEng = !!L.ENGINES[sc] && !broken.has(sc) && liveOK();
+    const wantEng = !!L.ENGINES[sc] && !broken.has(sc) && lvOK();
     try { if (wantEng) { A = {}; L.setAnim(A); } v = L.buildSceneAt(sc, !!dark, LV_W, LV_H, true); L.setAnim(null); if (wantEng) eng = L.ENGINES[sc](A, v, !!dark); }
     catch (e) { L.setAnim(null); eng = null; if (!v) return false; }
     const el = document.createElement("span"); el.className = "sc-live"; el.setAttribute("aria-hidden", "true");
@@ -718,11 +723,12 @@
     const step = ts => {
       me.raf = 0; if (lv !== me) return;
       if (!el.isConnected) { liveStop(); return; }
-      if (!me.on || document.hidden || !liveOK()) { me.last = 0; me.to = setTimeout(() => { me.raf = requestAnimationFrame(step); }, 500); return; }
+      if (!me.on || !lvOK()) { me.last = 0; setPvHold(false); me.to = setTimeout(() => { me.raf = requestAnimationFrame(step); }, 500); return; }
       const gap = MO() ? MO().frameMs() : FRAME_MS;
       if (me.last && ts - me.last < gap - 1) { me.raf = requestAnimationFrame(step); return; }
+      setPvHold(true);
       const dt = me.last ? Math.min(0.1, (ts - me.last) / 1000) : 1 / 30; me.last = ts; me.T += dt;
-      try { eng.step(dt, me.T, F_BAL); draw1(); } catch (e) { console.warn("scene preview " + sc, e); broken.add(sc); eng = null; me.eng = null; el.querySelectorAll(".sc-cv").forEach(c => c.remove()); return; }
+      try { eng.step(dt, me.T, F_BAL); draw1(); } catch (e) { console.warn("scene preview " + sc, e); broken.add(sc); setPvHold(false); eng = null; me.eng = null; el.querySelectorAll(".sc-cv").forEach(c => c.remove()); return; }
       me.raf = requestAnimationFrame(step);
     };
     me.fit();
@@ -734,7 +740,7 @@
     }
     return true;
   }
-  window.SBSCENE = {live, liveStop, has: isScene, load: id => L.load(sceneOf(id || document.documentElement.dataset.skin || "")), svg: (id, dark, w, h) => isScene(id) && L.ready(sceneOf(id)) ? thumbSvg(id, !!dark, w, h) : null};
+  window.SBSCENE = {live, liveStop, previewing: () => pvHold, has: isScene, load: id => L.load(sceneOf(id || document.documentElement.dataset.skin || "")), svg: (id, dark, w, h) => isScene(id) && L.ready(sceneOf(id)) ? thumbSvg(id, !!dark, w, h) : null};
   // a preview's picture that has loaded is marked, so the preview drops its own background under it (00-base.css)
   document.addEventListener("load", e => { const im = e.target; if (im && im.tagName === "IMG" && im.parentNode && im.parentNode.classList && im.parentNode.classList.contains("sc-thumb")) im.parentNode.classList.add("sp-in"); }, true);
   // a preview picture that doesn't load is taken away, so the theme's own colours show rather than a broken image (a large one
