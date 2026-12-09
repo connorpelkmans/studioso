@@ -1082,17 +1082,6 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 .pr-chips.segb > .rt-chip.pr-new{align-content:center}
 .pr-chips .rt-chip .pro-badge{color:#fff;font-size:.62rem;opacity:1}
 .pr-chips .rt-chip::before{display:none}
-/* phones: the routines look like the Focus / Short Break / Long Break switch above them, the chosen one on a white pill
-   (the switch's own pill, 103-phone-design.css, here as tall as these two-line buttons) */
-@media (max-width:639px){
-  .pr-chips.segb{gap:2px!important;padding:3px!important}
-  .pr-chips.segb > .rt-chip{min-height:52px;padding:6px 14px!important;border:0!important;background:transparent!important;color:color-mix(in srgb,var(--muted) 70%,var(--ink))!important;text-align:center;justify-items:center}
-  .pr-chips.segb > .rt-chip::before{display:block!important;inset:0!important;width:auto!important;height:auto!important}
-  .pr-chips.segb > .rt-chip.on{color:var(--ink)!important}
-  .pr-chips.segb > .rt-chip.on span{color:var(--muted);opacity:1}
-  .pr-chips.segb > .rt-chip.pr-new{border:0!important;color:var(--accent)!important}
-  .pr-chips.segb > .rt-chip .pro-badge{color:#fff}
-}
 .pr-block{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 12px}
 .pr-bt{display:grid;gap:2px;flex:1;min-width:0}
 .pr-bt b{display:flex;align-items:center;gap:6px;font-size:.92rem}
@@ -6096,7 +6085,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     }
     const c = cache(), pr = prefs();
     const trialNote = P.locked() && trialOn() ? `<div class="cs-note csy-trial"><b class="cs-note-t">Free Trial: ${trialDays()} ${trialDays() === 1 ? "Day" : "Days"} Left</b><p>Two-Way sync is free until ${esc(new Date(trialEnds()).toLocaleDateString(undefined, {month: "long", day: "numeric"}))}. When the month ends, syncing stops; what's already in your “Studyboard” calendar stays there.</p></div>` : "";
-    if (!ready()) return `<div class="cs-note"><b class="cs-note-t">Sign In First</b><p>Two-way sync connects your Studyboard account to Google Calendar or Outlook. Sign in to your Studyboard account to use it.</p></div>`;
+    if (!ready()) return `<div class="cs-note"><b class="cs-note-t">Sign In First</b><p>Two-way sync connects your Studyboard account to Google Calendar or Outlook. Sign in to your Studyboard account to use it.</p><div class="cs-row"><button type="button" class="btn small" data-act="sb-signin">Sign In</button></div></div>`;
     const provs = PROVS.filter(p => (c.providers || {})[p]);
     const card = p => {
       const a = (c.accounts || []).find(x => x.provider === p), s = U.start[p] || {}, busy = U.busy[p], conf = U.confirm === p;
@@ -6663,7 +6652,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   function paint(){ const b = document.getElementById("clBody"); if (b && !U.browse) { const y = b.scrollTop; b.innerHTML = sheetHtml(); b.scrollTop = y; } }
   function openSheetCl(){
     U.browse = null;
-    openSheet(`<div class="sheet cl-sheet">${head("Cloud Storage")}<div class="sheet-body" id="clBody">${sheetHtml()}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
+    openSheet(`<div class="sheet cl-sheet">${head("Cloud Storage")}<div class="sheet-body" id="clBody">${sheetHtml()}</div><div class="sheet-foot"><span class="spacer"></span>${ready() ? "" : `<button type="button" class="btn" data-act="close">Not Now</button>`}<button type="button" class="btn primary" data-act="${ready() ? "close" : "sb-signin"}">${ready() ? "Done" : "Sign In"}</button></div></div>`);
     setTimeout(() => { if (!U.loading && (Date.now() - cache().at > 30000 || !cache().at)) loadStatus(); else prefetch(); }, 0);
   }
   async function browse(mode, id, name, trail, courseId){

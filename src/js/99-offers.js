@@ -67,7 +67,8 @@
       if (e) { const r = paced("up:exam", {kind: "up", ex: e, used, first: true}); if (r) return r; }
     }
     // 1. exam trial: 3 to 10 days out, with free Quick Checks left
-    if (quizLeft > 0) { const e = exams().find(e => fresh(ex[e.id]) && daysTo(e.due) >= 3 && daysTo(e.due) <= 10 && quickFor(e)); if (e) return paced("offer:quiz", {kind: "ex", ex: e, first: true}); }
+    // (Quick Check needs AI: with none here and no free way to it, the "free" check could only lead to Studyboard AI Pro)
+    if (quizLeft > 0 && !(typeof aiFreeWay === "function" && !aiFreeWay())) { const e = exams().find(e => fresh(ex[e.id]) && daysTo(e.due) >= 3 && daysTo(e.due) <= 10 && quickFor(e)); if (e) return paced("offer:quiz", {kind: "ex", ex: e, first: true}); }
     return null;
   }
   // the exam's weakest topic, when the free check it gets is a Quick Check (SBPREP.offerFor), else null

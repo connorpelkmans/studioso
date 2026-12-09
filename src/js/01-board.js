@@ -156,6 +156,8 @@ const weightGuessNote = list => { const n = list.filter(weightGuessed).length; r
 const BIG_WORK = t => t && (t.type === "Project" || /\b(essay|paper|report|project|thesis|dissertation|portfolio|proposal|research|presentation|capstone|business plan|case study|lit(erature)? review)\b/i.test(t.title || ""));
 // An Exam Prep session (prepFor) whose exam is done, has passed or was deleted: there's nothing left to prepare for, so Today's Plan
 // leaves it out (Exam Prep's Wrap Up tidies the sessions away). The exam's own day still counts: a session can be done that morning.
+// The exam an Exam Prep session is for (null for anything else)
+const prepExam = t => { const ex = t && t.prepFor ? state.tasks[t.prepFor] : null; return ex && !ex.prepFor && ex.due ? ex : null; };
 const prepOver = (t, today) => { if (!t || !t.prepFor) return false; const ex = state.tasks[t.prepFor]; return !ex || ex.status === "done" || (!!ex.due && ex.due < (today || todayISO())); };
 // An exam's study entry ranks by the exam's weight (rankW), but never shows it as its own: see shownWeight
 // A share set by category in Grade Settings ("Quizzes 20%" shared by every quiz): the grades page's own number (SBGRADES.catShare,
@@ -496,6 +498,10 @@ function computeFocusNow(){
   // When each task really has to be in. Past its due time: when late work closes, or now when every late day costs marks.
   // Work that is past due with no late work accepted (or the late window closed) is closed: it gets no time.
   const when = t => {
+    // A missed Exam Prep session costs no marks: it's still worth doing until the exam starts, so it waits like free late work
+    // (never in "due now" with graded work, which it used to outrank with half the exam's weight) and closes when the exam does
+    const ex = prepExam(t);
+    if (ex && dueDate(t).getTime() <= nowMs) { const dueMs = dueDate(t).getTime(), exMs = dueDate(ex).getTime(); return {lu: "", lp: "free", dueMs, past: true, dead: exMs <= nowMs, eff: Math.max(nowMs, exMs)}; }
     const lu = lateUntilOf(t), lp = lateOf(t), dueMs = dueDate(t).getTime(), past = dueMs <= nowMs;
     const dead = past && (lp === "none" || !!(lu && lu < stamp));
     let eff = dueMs;
@@ -594,10 +600,12 @@ function computeFocusNow(){
   }
   // Work due before an exam, or later on the exam day, comes before studying for it (as Exam Mode says), so a big study
   // estimate can't take all of today
+  // (Exam Prep's own sessions too: a session for an exam doesn't outrank graded work due before that exam)
   Object.values(info).forEach(x => {
-    if (!x.t.xs || x.R <= 0) return;
-    const exEnd = dueDate(Object.assign({}, x.t, {time: ""})).getTime();
-    const cap = Object.values(info).filter(y => !y.t.xs && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd).reduce((m, y) => Math.min(m, y.score), Infinity);
+    const exT = x.t.xs ? x.t : prepExam(x.t);
+    if (!exT || x.R <= 0) return;
+    const exEnd = dueDate(Object.assign({}, exT, {time: ""})).getTime();
+    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd).reduce((m, y) => Math.min(m, y.score), Infinity);
     if (x.score >= cap) { x.score = cap * 0.97; x.afterWork = true; }
   });
   for (let pass = 0; pass < 3; pass++) {
@@ -1029,7 +1037,8 @@ function focusHtml(){
   let hero = null; if (ui.focusOpen && !offToday) { try { hero = nextUp(F); } catch (e) { hero = null; } }
   const heroId = hero ? hero.x.t.id : "";
   const pastFixed = Object.values(F.info).filter(x => x.fixed && inView(x) && x.t.status !== "done" && x.dl < 0).sort((a, b) => b.dl - a.dl);
-  const lateRows = workable.filter(x => x.dl < 0 || x.past), soonRows = workable.filter(x => !(x.alloc > 0));
+  // a missed Exam Prep session isn't late work (it costs no marks): it waits with the rest, not in the overdue count
+  const lateRows = workable.filter(x => (x.dl < 0 || x.past) && !prepExam(x.t)), soonRows = workable.filter(x => !(x.alloc > 0));
   const overdue = lateRows.length + pastFixed.length, queued = soonRows.length;
   const week = weekAhead(F, inView), pickDay = /^d:/.test(ui.planTile || "") ? week.find(w => w.iso === ui.planTile.slice(2)) : null;
   if ((ui.planTile === "late" && !overdue) || (/^d:/.test(ui.planTile || "") && !pickDay) || (ui.planTile && ui.planTile !== "late" && !/^d:/.test(ui.planTile))) ui.planTile = "";
@@ -1085,7 +1094,7 @@ function focusHtml(){
     ${ui.focusOpen && window.SBPRO && SBPRO.recapHtml ? SBPRO.recapHtml() : ""}
     ${ui.focusOpen && window.SBLOOK && SBLOOK.todayHtml ? SBLOOK.todayHtml() : ""}
     ${ui.focusOpen && window.SBTEACH && SBTEACH.offerHtml ? SBTEACH.offerHtml() : ""}
-    <div class="focus-head"><div class="fh-txt"><h2><span>Today's Plan</span></h2>${ptStats}<div class="focus-sum${ptStats ? " pt-sr" : ""}">${sum.join(", ") || (fixedEv.length ? "No assignments due yet, just what's on the calendar below." : F.overAll && overN ? "Nothing left to plan this term." : laterSum || (allDone ? "All done. Everything on your list is ticked off." : "Nothing due yet. Add tasks with due dates to get a plan."))}</div>${F.gapWhy && F.gapWhy.length ? ((F.gapWhy.chips || []).length === F.gapWhy.length ? `<span class="pt-sr">${F.gapWhy.map(esc).join(" ")}</span>` : `<p class="plan-gap">${F.gapWhy.map(esc).join(" ").replace(/your end of day|Your study day ended at [^.]+/, m => `<button type="button" class="link-btn" data-act="sch-settings" title="Change when your study day ends">${m}</button>`)}</p>`) : ""}</div>
+    <div class="focus-head"><div class="fh-txt"><h2><span>Today's Plan</span></h2>${ptStats}<div class="focus-sum${ptStats ? " pt-sr" : ""}">${sum.join(", ") || (fixedEv.length ? "No assignments due yet, just what's on the calendar below." : F.overAll && overN ? "Nothing left to plan this term." : laterSum || (allDone ? "All done. Everything on your list is ticked off." : "Nothing due yet. Add tasks with due dates to get a plan."))}</div>${F.gapWhy && F.gapWhy.length && !offToday ? ((F.gapWhy.chips || []).length === F.gapWhy.length ? `<span class="pt-sr">${F.gapWhy.map(esc).join(" ")}</span>` : `<p class="plan-gap">${F.gapWhy.map(esc).join(" ").replace(/your end of day|Your study day ended at [^.]+/, m => `<button type="button" class="link-btn" data-act="sch-settings" title="Change when your study day ends">${m}</button>`)}</p>`) : ""}</div>
       ${(hoursBar => { PLAN_HOURS = hoursBar; return `<div class="fh-ctl${ptStats ? " fh-chip has-stats" : ""}${autoChipHtml() ? "" : " fh-only-hours"}">${hoursBar}${autoChipHtml()}</div>`; })(offToday ? "" : `<div class="hours-ctl" role="group" aria-label="Study time available today"><span class="mini">Time Today</span><span class="hc-row"><button class="icon-btn sm" data-act="today-h" data-id="-0.5" aria-label="Less time today">−</button>${hcValue(F, hoursTitle)}<button class="icon-btn sm" data-act="today-h" data-id="0.5" aria-label="More time today">+</button></span></div>`)}</div>
     ${ui.focusOpen ? `${window.SBAUTOPILOT ? SBAUTOPILOT.lineHtml() : ""}${window.SBPRO ? SBPRO.todayHtml() : ""}${dayTimelineHtml(F, todayList, heroId)}${nextUpHtml(F, hero)}${skipped}${spare}${planNotesHtml(F, inView, warn)}${termHtml}${pastHtml}${availStripHtml(F)}
       ${show.length ? `${listLabel ? `<h3 class="plan-sub" id="planListLbl">${listLabel}</h3>` : ""}<ol class="plan-list"${listLabel ? ' aria-labelledby="planListLbl"' : ""}>${show.map((x, i) => planRow(x, i)).join("")}</ol>${ui.planAllToday && rowsAll.length > 5 ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="true">${esc(tr("plan.fewerRows", "Show fewer"))}</button>` : ""}${hiddenToday.length ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="false">${esc(trn("plan.moreRows", hiddenToday.length, "{n} more task today, {time} | {n} more tasks today, {time}", {time: fmtHM(hiddenToday.reduce((t, x) => t + x.alloc, 0))}))}</button>` : ""}` : pickDay ? `<p class="focus-sum" style="margin-top:10px">Nothing due that day.</p>` : heroId || spare || pick || offToday || termHtml || laterSum || allDone ? "" : `<p class="focus-sum" style="margin-top:10px">Nothing to work on right now.</p>`}${pick ? `<button type="button" class="pf-link plan-rows" data-act="plan-tile" data-id="">Back to Today's Plan</button>` : ""}

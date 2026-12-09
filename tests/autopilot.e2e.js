@@ -162,7 +162,7 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     ok(await p.locator(".plan .ap-offday").count() === 1 && await p.evaluate(() => [...document.querySelectorAll(".plan .plan-list li")].filter(li => !li.closest("#plan-more") && li.offsetParent).length) === 0 && await p.locator(".plan .next-up").count() === 0, "Today's Plan plans nothing today");
     ok(await p.evaluate(() => { const F = window.__sbPlan(); return F.th === 0 && F.ranked.every(x => !(x.alloc > 0)); }), "zero study time today: nothing is allocated");
     ok(await p.evaluate(() => !!window.SBSTREAK.state().cfg.rests["2026-11-05"]), "the Gentle Streak counts it as a rest day");
-    ok(await p.locator(".plan-foot .ap-off-btn").textContent() === "Undo Day Off", "the footer button turns into Undo Day Off");
+    ok(await p.locator(".plan-foot .ap-off-btn").textContent() === "Undo Day Off" && !(await p.locator(".plan-foot .ap-off-btn").isVisible()) && await p.locator(".plan .ap-offday [data-act=\"ap-dayoff\"]").isVisible(), "Undo Day Off shows once, in the banner, not again in the footer");
     ok(await overflow(p) <= 0, "no horizontal overflow at 390px (day off)");
     await p.setViewportSize({width: 1280, height: 900}); await settle(p, 200);
     ok(await overflow(p) <= 0, "no horizontal overflow at 1280px (Today's Plan)");

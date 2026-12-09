@@ -18,7 +18,7 @@ psql(`drop database if exists ${DB}`, "postgres"); psql(`create database ${DB}`,
 try {
   file("tests/sql/supabase-stub.sql");
   // the parts of supabase-plans.sql the invite functions read
-  psql(`create table public.studyboard_entitlements (user_id uuid primary key, plan text, will_renew boolean, promo_until timestamptz, updated_at timestamptz);
+  psql(`create table public.studyboard_entitlements (user_id uuid primary key, plan text, will_renew boolean, promo_until timestamptz, pro_until timestamptz, trial_until timestamptz, updated_at timestamptz);
     create table public.studyboard_trial_blocked_domains (domain text primary key);
     create table public.studyboard_devices (user_id uuid, device_id text)`);
   file("supabase-launch.sql");

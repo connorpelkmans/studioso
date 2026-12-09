@@ -115,6 +115,7 @@
     tried = true;
     const o = rec(); o.asked = o.asked.concat(Date.now()).slice(-6); o.lastKind = kind; if (version()) o.vers = o.vers.concat(version()).slice(-6); write(o);
     Promise.resolve().then(() => P.requestReview()).catch(e => console.warn("review prompt", e));
+    try { SBUSE.mark("review_asked"); } catch (e) {}
   }
 
   hook("boot", noteDay);

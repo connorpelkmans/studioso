@@ -483,6 +483,8 @@
     wire(form);
     const id = STEPS[step].id;
     if (id === "done" && !cheered) { cheered = true; celebrateHere(); }
+    // anonymous usage totals (99-launch.js): how many start the first setup, finish it, or skip it (and at which step)
+    if (!extra()) { try { if (step === 0) SBUSE.mark("ob_started"); if (id === "done") SBUSE.mark(skipped ? "ob_skipped" : "ob_finished"); } catch (e) {} }
     // (the courses step starts at its heading: connecting the school's site comes first there, before typing anything)
     const target = focusHead ? $("#obH") : form.querySelector(".ob-go");
     if (target) try { target.focus({preventScroll: true}); } catch (e) {}
@@ -534,7 +536,7 @@
       case "back": if (step > 0) go(step - 1); break;
       case "goto": go(Number(id)); break;
       // Skip Setup ends on the done page, with what was skipped marked Later
-      case "skip": if (extra()) finish(false); else { flushCourse(); markDone(); noteEnd(); skipped = true; queue = []; dir = 1; show(STEPS.length - 1, true); } break;
+      case "skip": if (extra()) finish(false); else { try { SBUSE.mark("ob_skip_at_" + STEPS[step].id); } catch (e) {} flushCourse(); markDone(); noteEnd(); skipped = true; queue = []; dir = 1; show(STEPS.length - 1, true); } break;
       case "finish": finish(true); break;
       case "plan": finish(true, false, true); break;
       case "first-task": finish(true, true); break;

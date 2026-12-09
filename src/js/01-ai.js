@@ -2649,8 +2649,11 @@ document.addEventListener("keydown", e => {
 function deckAiBar(d){
   const w = weakSpots([d.id]), nq = (d.aiQuizzes || []).filter(q => q && q.questions && q.questions.length).length;
   if (inPreview() && !w.n && !nq) return "";
-  const btns = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button>`}</span>`;
-  return `<section class="aiq-sec"><div class="ai-callout">${AI_ICON}<span>${inPreview() ? "" : `Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards for this deck.`}${nq ? ` ${nq === 1 ? "Its quiz is" : `Its ${nq} quizzes are`} in <button class="link-btn" data-act="rv-view" data-id="quizzes">Quizzes</button>.` : ""}</span>${btns}</div></section>`;
+  // Weak Spots is a study action, so it gets its own row above the AI offer rather than sitting inside it
+  const weak = w.n ? `<div class="ws-row"><span class="ws-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span><span class="ws-t"><b>${w.n === 1 ? "1 weak spot" : `${w.n} weak spots`}</b><span class="mini">Cards and questions you keep missing</span></span><button class="btn small primary" data-act="fc-weak" data-id="${esc(d.id)}">Practice</button></div>` : "";
+  const btns = inPreview() ? "" : `<span class="aiq-btns"><button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button></span>`;
+  const callout = inPreview() && !nq ? "" : `<div class="ai-callout">${AI_ICON}<span>${inPreview() ? "" : `Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards for this deck.`}${nq ? ` ${nq === 1 ? "Its quiz is" : `Its ${nq} quizzes are`} in <button class="link-btn" data-act="rv-view" data-id="quizzes">Quizzes</button>.` : ""}</span>${btns}</div>`;
+  return `<section class="aiq-sec">${weak}${callout}</section>`;
 }
 function aiQuizzesHtml(d){
   const list = d.aiQuizzes || [];
@@ -2856,6 +2859,18 @@ async function aiAgeCheck(){
     const before = aiAdult(); aiAge = {uid: sbUser.id, age: Number.isInteger(data) ? data : null, at: Date.now()};
     return aiAdult() !== before;
   } catch (e) { return false; }
+}
+/* Whether there's AI here without paying for it: AI already on (Studyboard AI Pro included), a free AI this device runs or can
+   download (or is fetching), or a key of the student's own. False on a phone's browser with no AI on, for example, where Turn On AI
+   can only recommend Studyboard AI Pro: features that need AI aren't offered to a free student there as if they were free. */
+function aiFreeWay(){
+  try {
+    if (aiReady() || (typeof aiProAvail === "function" && aiProAvail())) return true;
+    const D = typeof DEVAI !== "undefined" ? DEVAI : {};
+    if (D.kind && D.status && D.status !== "unavailable") return true;
+    if (D.e4b === "downloading" || D.warm) return true;
+    return aiAdult();
+  } catch (e) { return true; }
 }
 /* Turn On AI: the first sheet while no AI is on. One recommended way, in plain words: the free AI on this computer when it can run
    it, else Studyboard AI Pro (any device), else signing in for a free key. Each other way that works here is a plain button below

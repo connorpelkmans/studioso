@@ -618,6 +618,13 @@ const MS_ICON = {
   excel: {s20: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAyMCI+PHRpdGxlPkV4Y2VsXzIweDwvdGl0bGU+PHBhdGggZD0iTTEzLDEwLDkuNSw4LjcwNSw2LDEwdjcuMWEuOS45LDAsMCwwLC45LjlIMTguMWEuOS45LDAsMCwwLC45LS45VjE0WiIgZmlsbD0iIzE4NWMzNyIvPjxwYXRoIGQ9Ik0xMywySDYuOWEuOS45LDAsMCwwLS45LjlWNS42TDEzLDEwbDMsMi4xMzJMMTksMTAuMVY1LjZaIiBmaWxsPSIjMjFhMzY2Ii8+PHJlY3QgeD0iNiIgeT0iNiIgd2lkdGg9IjciIGhlaWdodD0iNCIgZmlsbD0iIzEwN2M0MSIvPjxyZWN0IHg9IjEzIiB5PSIxMCIgd2lkdGg9IjYiIGhlaWdodD0iNCIgZmlsbD0iIzEwN2M0MSIvPjxwYXRoIGQ9Ik0xMS4xLDZINlYxNmg0LjhBMS4yLDEuMiwwLDAsMCwxMiwxNC44VjYuOUEuOS45LDAsMCwwLDExLjEsNloiIG9wYWNpdHk9IjAuNSIvPjxyZWN0IHg9IjEiIHk9IjUiIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCIgcng9IjAuOSIgZmlsbD0iIzEwN2M0MSIvPjxwYXRoIGQ9Ik0zLjMsMTMuMDIxLDUuMjU2LDkuOTkyLDMuNDY2LDYuOTc5SDQuOTA3TDUuODg0LDguOXEuMTM1LjI3My4xODYuNDA4aC4wMTJxLjEtLjIxOS4yLS40MjVMNy4zMjksNi45NzlIOC42NTJsLTEuODM3LDNMOC43LDEzLjAyMUg3LjI5MUw2LjE2MiwxMC45MDZhMS44NjIsMS44NjIsMCwwLDEtLjEzNS0uMjgySDYuMDExYTEuMzg0LDEuMzg0LDAsMCwxLS4xMzEuMjczTDQuNzE3LDEzLjAyMVoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTMsMmg1LjFhLjkuOSwwLDAsMSwuOS45VjZhMCwwLDAsMCwxLDAsMEgxM2EwLDAsMCwwLDEsMCwwVjJBMCwwLDAsMCwxLDEzLDJaIiBmaWxsPSIjMzNjNDgxIi8+PC9zdmc+", s32: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTIwIDE2bC01Ljc1OC0yLjM2OEw5IDE2djEwLjgzNEExLjE2NiAxLjE2NiAwIDAgMCAxMC4xNjcgMjhoMTguNjY3QTEuMTY2IDEuMTY2IDAgMCAwIDMwIDI2LjgzNFYyMnoiIGZpbGw9IiMxODVjMzciLz48cGF0aCBkPSJNMjAgNGgtOS44MzNBMS4xNjcgMS4xNjcgMCAwIDAgOSA1LjE2N1YxMGwxMSA2IDUgMi4zNjhMMzAgMTZ2LTZ6IiBmaWxsPSIjMjFhMzY2Ii8+PHBhdGggZD0iTTI4LjgzNCA0SDIwdjZoMTBWNS4xNjdBMS4xNjYgMS4xNjYgMCAwIDAgMjguODM0IDR6IiBmaWxsPSIjMzNjNDgxIi8+PHBhdGggZmlsbD0iIzEwN2M0MSIgZD0iTTkgMTBoMTF2Nkg5em0xMSA2aDEwdjZIMjB6Ii8+PHBhdGggZD0iTTE3IDExdjExLjgzQTEuMTc4IDEuMTc4IDAgMCAxIDE1LjgzIDI0SDlWMTBoN2ExIDEgMCAwIDEgMSAxeiIgb3BhY2l0eT0iLjUiLz48cmVjdCB4PSIyLjAwMSIgeT0iOSIgd2lkdGg9IjEzLjk5OSIgaGVpZ2h0PSIxMy45OTkiIHJ4PSIxLjE2NyIgZmlsbD0iIzEwN2M0MSIvPjxwYXRoIGQ9Ik01LjA5MiAyMC4zNzVsMi44MzEtNC4zODctMi41OTMtNC4zNjNoMi4wODdsMS40MTUgMi43ODlxLjE5NS40LjI2OS41OTFoLjAxOGMuMDk0LS4yMTEuMTkxLS40MTYuMjkzLS42MTZsMS41MTMtMi43NjRoMS45MTZsLTIuNjYgNC4zMzggMi43MjcgNC40MTJIMTAuODdsLTEuNjM1LTMuMDYzYTIuNTY5IDIuNTY5IDAgMCAxLS4yLS40MDloLS4wMmExLjg4IDEuODggMCAwIDEtLjE4OS40bC0xLjY4NCAzLjA3MnoiIGZpbGw9IiNmZmYiLz48L3N2Zz4="},
   ppt: {s20: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAyMCI+PHRpdGxlPlBvd2VyUG9pbnRfMjB4PC90aXRsZT48cGF0aCBkPSJNMTAsMWE5LjAyNiw5LjAyNiwwLDAsMC05LDlsMTEuMjQ5LDIuNjU5WiIgZmlsbD0iI2VkNmM0NyIvPjxwYXRoIGQ9Ik0xMCwxdjlsNC41LDIuOTEzTDE5LDEwQTkuMDI2LDkuMDI2LDAsMCwwLDEwLDFaIiBmaWxsPSIjZmY4ZjZiIi8+PHBhdGggZD0iTTE5LDEwQTksOSwwLDAsMSwxLDEwWiIgZmlsbD0iI2QzNTIzMCIvPjxwYXRoIGQ9Ik0xMC45MDksNkgyLjUxOGE3LjYzNyw3LjYzNywwLDAsMC0xLjUsNC4zMzlBOC45NDksOC45NDksMCwwLDAsMy4zMDUsMTZIOS44MThBMi4xLDIuMSwwLDAsMCwxMiwxNFY3QTEuMDQ4LDEuMDQ4LDAsMCwwLDEwLjkwOSw2WiIgb3BhY2l0eT0iMC41Ii8+PHBhdGggZD0iTTEwLjk4Miw2LjAyMSwyLjUxNCw2LjAwNmE3LjY0Miw3LjY0MiwwLDAsMC0xLjUsNC4zMzNBOC45NDksOC45NDksMCwwLDAsMy4zMDUsMTZIOS45NjNBMi4wMTcsMi4wMTcsMCwwLDAsMTIsMTRWNy4wMTlBMS4wMDgsMS4wMDgsMCwwLDAsMTAuOTgyLDYuMDIxWiIgb3BhY2l0eT0iMC4xIi8+PHJlY3QgeD0iMSIgeT0iNSIgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIiByeD0iMSIgZmlsbD0iI2M0M2UxYyIvPjxwYXRoIGQ9Ik02LjI4Myw3YTIuMjc0LDIuMjc0LDAsMCwxLDEuNTYuNDgxLDEuNzY2LDEuNzY2LDAsMCwxLC41NDIsMS4zOTMsMi4wMjMsMi4wMjMsMCwwLDEtLjI2OCwxLjA0MiwxLjgyOCwxLjgyOCwwLDAsMS0uNzYxLjcxLDIuNDg5LDIuNDg5LDAsMCwxLTEuMTQ1LjI1M0g1LjEyOVYxM0g0LjAxOFY3Wk01LjEyOSw5Ljk2MmguOTU1QTEuMiwxLjIsMCwwLDAsNi45MjksOS43YTEuMDA5LDEuMDA5LDAsMCwwLC4yODYtLjc3N3EwLS45OTEtMS4wOTUtLjk5MUg1LjEyOVoiIGZpbGw9IiNmZmYiLz48L3N2Zz4=", s32: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTQgMTUuOTIzTDE5IDE4IDE3IDNBMTIuOTYyIDEyLjk2MiAwIDAgMCA0IDE1LjkyM3oiIGZpbGw9IiNlZDZjNDciLz48cGF0aCBkPSJNMzAgMTZBMTMuMDI3IDEzLjAyNyAwIDAgMCAxNyAzdjEzbDYgMXoiIGZpbGw9IiNmZjhmNmIiLz48cGF0aCBkPSJNMzAgMTZhMTMgMTMgMCAwIDEtMjYgMHoiIGZpbGw9IiNkMzUyMzAiLz48cGF0aCBkPSJNMTcgMTFhMSAxIDAgMCAwLTEtMUg1LjQ3NGExMi45MjggMTIuOTI4IDAgMCAwLTEgMi41NDN2Ni45MTRBMTIuOTU0IDEyLjk1NCAwIDAgMCA2Ljc2NyAyNGg5LjA2NkExLjE3IDEuMTcgMCAwIDAgMTcgMjIuODMzeiIgb3BhY2l0eT0iLjUiLz48cGF0aCBkPSJNMTcgMTFhMSAxIDAgMCAwLTEtMUg1LjQ3NGExMi45NDggMTIuOTQ4IDAgMCAwIDEuMjkzIDE0aDkuMDY2QTEuMTcgMS4xNyAwIDAgMCAxNyAyMi44MzN6IiBvcGFjaXR5PSIuMSIvPjxyZWN0IHg9IjIiIHk9IjkiIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgcng9IjEuMTY3IiBmaWxsPSIjYzQzZTFjIi8+PHBhdGggZD0iTTkuMTk0IDExLjRhMy44NTMgMy44NTMgMCAwIDEgMi41NDUuNzQ0IDIuNjU4IDIuNjU4IDAgMCAxIC44ODMgMi4xNTQgMy45ODEgMy45ODEgMCAwIDEtLjQzNiAxLjg3MiAyLjkzMyAyLjkzMyAwIDAgMS0xLjI0MiAxLjEgNC4yMjQgNC4yMjQgMCAwIDEtMS44NjcuMzkxSDcuMzExdjMuMDJINS41VjExLjR6bS0xLjg4MyA0LjY0Nkg4Ljg3YTIuMDI2IDIuMDI2IDAgMCAwIDEuMzc4LS40MSAxLjY3MiAxLjY3MiAwIDAgMCAuNDY2LTEuMjY5cTAtMS41MzMtMS43ODYtMS41MzNINy4zMTF6IiBmaWxsPSIjZmZmIi8+PC9zdmc+"}
 };
+/* ===== module: 01-g-icons.js ===== */
+/* GENERATED by `node scripts/gen-g-icons.js` from vendor/google-product-logos/ (Google's own product logos, unchanged). Don't edit
+   by hand. Use them only on buttons and links that open, make or export to that Google product, beside its full name, at full
+   color, never altered, cropped or recolored (see the folder's README). */
+const G_ICON = {
+  docs: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGVuYWJsZS1iYWNrZ3JvdW5kPSJuZXcgMCAwIDE5MiAxOTIiIGhlaWdodD0iMTkyIiB2aWV3Qm94PSIwIDAgMTkyIDE5MiIgd2lkdGg9IjE5MiI+PHJlY3QgZmlsbD0ibm9uZSIgaGVpZ2h0PSIxOTIiIHdpZHRoPSIxOTIiLz48Zz48cmVjdCBmaWxsPSIjRkZGRkZGIiBoZWlnaHQ9IjE0IiB3aWR0aD0iNzYiIHg9IjU4IiB5PSI5OCIvPjxyZWN0IGZpbGw9IiNGRkZGRkYiIGhlaWdodD0iMTQiIHdpZHRoPSI1NiIgeD0iNTgiIHk9IjEyMiIvPjxwb2x5Z29uIGZpbGw9IiMxOTY3RDIiIHBvaW50cz0iMTE2LDUyIDE0MC4xMyw1Ni41NiAxNjAsNTIgMTE2LDggMTA5LjkzLDI4Ljg2Ii8+PHJlY3QgZmlsbD0iI0ZGRkZGRiIgaGVpZ2h0PSIxNCIgd2lkdGg9Ijc2IiB4PSI1OCIgeT0iNzQiLz48cGF0aCBkPSJNMTE2LDUyVjhINDRjLTYuNjMsMC0xMiw1LjM3LTEyLDEydjE1MmMwLDYuNjMsNS4zNywxMiwxMiwxMmgxMDRjNi42MywwLDEyLTUuMzcsMTItMTJWNTJIMTE2eiBNMTEyLDEzNCBINjB2LTEwaDUyVjEzNHogTTEzMiwxMTBINjB2LTEwaDcyVjExMHogTTEzMiw4Nkg2MFY3Nmg3MlY4NnoiIGZpbGw9IiM0Mjg1RjQiLz48L2c+PC9zdmc+"
+};
 /* ===== module: 01-doclinks.js ===== */
 /* Document links on a task: a Google Doc, a Word file, a OneNote page or a Canva design, one tap from the deadline.
    Links only: nothing is fetched or signed in to, and the page opens in the browser (or the computer's own browser). */
@@ -720,7 +727,7 @@ const DOCLINK = (() => {
 /* The task sheet's Documents section, the row button and the chips */
 const SBDOCS = (() => {
   // Word, Excel, PowerPoint and OneNote links show Microsoft's own icon for the app (01-ms-icons, unchanged); the rest a plain badge
-  const badge = app => { const a = DOCLINK.APPS[app] || DOCLINK.APPS.web; if (typeof MS_ICON !== "undefined" && MS_ICON[app]) return `<span class="dl-badge dl-ms" aria-hidden="true"><img src="${MS_ICON[app].s20}" alt="" width="20" height="20" draggable="false"></span>`; return `<span class="dl-badge dl-${esc(app)}" aria-hidden="true">${a[1] ? esc(a[1]) : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>'}</span>`; };
+  const badge = app => { const a = DOCLINK.APPS[app] || DOCLINK.APPS.web; if (typeof MS_ICON !== "undefined" && MS_ICON[app]) return `<span class="dl-badge dl-ms" aria-hidden="true"><img src="${MS_ICON[app].s20}" alt="" width="20" height="20" draggable="false"></span>`; if (app === "gdoc" && typeof G_ICON !== "undefined") return `<span class="dl-badge dl-ms" aria-hidden="true"><img src="${G_ICON.docs}" alt="" width="20" height="20" draggable="false"></span>`; if (app === "gdrive" && typeof BRAND_LOGO !== "undefined") return `<span class="dl-badge dl-ms dl-gd" aria-hidden="true">${BRAND_LOGO.gdrive}</span>`; return `<span class="dl-badge dl-${esc(app)}" aria-hidden="true">${a[1] ? esc(a[1]) : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>'}</span>`; };
   const list = t => DOCLINK.norm(t && t.docs);
   // The editing part of the task sheet (shown under Notes)
   function formHtml(t){
@@ -790,6 +797,7 @@ const SBDOCS = (() => {
 .dl-canva{background:#087983}.dl-web{background:#5f6368}
 .dl-badge.dl-ms{background:none;border-radius:0}
 .dl-ms img{display:block;width:100%;height:100%}
+.dl-gd svg{display:block;width:100%;height:auto}
 .dl-go{display:inline-flex;align-items:center;gap:3px;min-width:32px;min-height:32px;justify-content:center;padding:0 4px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;font:inherit}
 .dl-go:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .dl-go:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -3348,7 +3356,7 @@ function sbSignInSheet(mode, email, note){
   const first = !localStorage.getItem("studioso:welcomed");
   mode = mode === "hello" && !first ? "signin" : mode || "signin"; email = email || (dlg.open && dlg.querySelector(".sb-acct input[name=email]") ? dlg.querySelector(".sb-acct input[name=email]").value.trim() : "");
   const back = location.origin + location.pathname, redirect = DESK || !/^https?:/.test(location.protocol) ? {} : null;
-  const T = {hello: "Welcome to Studyboard", signin: first ? "Welcome to Studyboard" : "Sign In to Studyboard", signup: "Create Your Studyboard Account", confirm: "Check Your Email", forgot: "Reset Your Password", reset: "Set a New Password"}[mode];
+  const T = {hello: "Welcome to Studyboard", signin: first ? "Welcome to Studyboard" : "Sign In to Studyboard", signup: "Create Your Account", confirm: "Check Your Email", forgot: "Reset Your Password", reset: "Set a New Password"}[mode];
   // passkeys: on the sign-in sheet the email field also offers a saved passkey (01-passkeys.js)
   const pk = mode === "signin" && !!(window.SBPK && SBPK.can());
   const emailIn = (ro) => `<label class="f"><span class="lh">Email ${REQ}</span><input type="email" name="email" required autocomplete="${pk ? "username webauthn" : "email"}" value="${esc(email)}" ${ro ? "readonly" : ""} ${email && !ro ? "" : "autofocus"}></label>`;
@@ -3385,7 +3393,7 @@ function sbSignInSheet(mode, email, note){
   const hello = mode === "hello";
   openSheet(`<form class="sheet sb-acct" data-mode="${mode}"${first ? " data-first" : ""}>${head(T)}
     <div class="sheet-body">
-      ${hello ? "" : REQ_NOTE}${body}
+      ${hello ? body : /class="sb-or"/.test(body) ? body.replace(/(<div class="sb-or"[^>]*>.*?<\/div>)/, "$1" + REQ_NOTE) : REQ_NOTE + body}
       ${hello ? "" : `<p class="status-msg" id="sbMsg" style="margin:0" aria-live="polite">${esc(note || "")}</p>
       <p class="mini" style="margin:0">${links}</p>`}${custom}
     </div>
@@ -6956,8 +6964,11 @@ document.addEventListener("keydown", e => {
 function deckAiBar(d){
   const w = weakSpots([d.id]), nq = (d.aiQuizzes || []).filter(q => q && q.questions && q.questions.length).length;
   if (inPreview() && !w.n && !nq) return "";
-  const btns = `<span class="aiq-btns">${w.n ? `<button class="btn small" data-act="fc-weak" data-id="${esc(d.id)}">Weak Spots <span class="n-badge">${w.n}</span></button>` : ""}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button>`}</span>`;
-  return `<section class="aiq-sec"><div class="ai-callout">${AI_ICON}<span>${inPreview() ? "" : `Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards for this deck.`}${nq ? ` ${nq === 1 ? "Its quiz is" : `Its ${nq} quizzes are`} in <button class="link-btn" data-act="rv-view" data-id="quizzes">Quizzes</button>.` : ""}</span>${btns}</div></section>`;
+  // Weak Spots is a study action, so it gets its own row above the AI offer rather than sitting inside it
+  const weak = w.n ? `<div class="ws-row"><span class="ws-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span><span class="ws-t"><b>${w.n === 1 ? "1 weak spot" : `${w.n} weak spots`}</b><span class="mini">Cards and questions you keep missing</span></span><button class="btn small primary" data-act="fc-weak" data-id="${esc(d.id)}">Practice</button></div>` : "";
+  const btns = inPreview() ? "" : `<span class="aiq-btns"><button class="btn small ai-btn" data-act="fc-ai-cards" data-id="${esc(d.id)}">${AI_ICON} Make Cards</button></span>`;
+  const callout = inPreview() && !nq ? "" : `<div class="ai-callout">${AI_ICON}<span>${inPreview() ? "" : `Upload lecture slides or notes and let ${esc(aiWho("AI"))} write flashcards for this deck.`}${nq ? ` ${nq === 1 ? "Its quiz is" : `Its ${nq} quizzes are`} in <button class="link-btn" data-act="rv-view" data-id="quizzes">Quizzes</button>.` : ""}</span>${btns}</div>`;
+  return `<section class="aiq-sec">${weak}${callout}</section>`;
 }
 function aiQuizzesHtml(d){
   const list = d.aiQuizzes || [];
@@ -7163,6 +7174,18 @@ async function aiAgeCheck(){
     const before = aiAdult(); aiAge = {uid: sbUser.id, age: Number.isInteger(data) ? data : null, at: Date.now()};
     return aiAdult() !== before;
   } catch (e) { return false; }
+}
+/* Whether there's AI here without paying for it: AI already on (Studyboard AI Pro included), a free AI this device runs or can
+   download (or is fetching), or a key of the student's own. False on a phone's browser with no AI on, for example, where Turn On AI
+   can only recommend Studyboard AI Pro: features that need AI aren't offered to a free student there as if they were free. */
+function aiFreeWay(){
+  try {
+    if (aiReady() || (typeof aiProAvail === "function" && aiProAvail())) return true;
+    const D = typeof DEVAI !== "undefined" ? DEVAI : {};
+    if (D.kind && D.status && D.status !== "unavailable") return true;
+    if (D.e4b === "downloading" || D.warm) return true;
+    return aiAdult();
+  } catch (e) { return true; }
 }
 /* Turn On AI: the first sheet while no AI is on. One recommended way, in plain words: the free AI on this computer when it can run
    it, else Studyboard AI Pro (any device), else signing in for a free key. Each other way that works here is a plain button below
@@ -10622,7 +10645,7 @@ function photoNoteSheet(file, o){
       <div class="row-actions pnote-acts">${qr ? `<button type="button" class="btn primary" id="pnPhone" aria-pressed="false">${CAM_IC}Take Photos</button>` : cam ? `<button type="button" class="btn primary" id="pnTake">${CAM_IC}Take Photo</button>` : ""}<button type="button" class="btn${qr || cam ? "" : " primary"}" id="pnPick">${IMG_IC}Choose Photos</button></div>
       <input type="file" id="pnFile" accept="image/*,application/pdf" multiple class="sr" tabindex="-1">${cam ? `<input type="file" id="pnCam" accept="image/*" capture="environment" class="sr" tabindex="-1">` : ""}
       <div id="pnPhoneP"></div>
-      <div class="drop pnote-drop" id="pnDrop"><ol class="pnote-thumbs" id="pnSrcs"></ol><p class="pnote-empty" id="pnEmpty">No photos yet${cam ? "" : `<span class="mini">You can also drop photos here.</span>`}</p></div>
+      <div class="drop pnote-drop" id="pnDrop"><ol class="pnote-thumbs" id="pnSrcs"></ol><p class="pnote-empty" id="pnEmpty"><span class="pnote-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg></span><b>No photos yet</b><span class="mini">${cam ? "Your photos show up here, in order." : "Your photos show up here, in order. You can also drop them here."}</span></p></div>
       <label class="f">Course<select id="pnCourse">${courseSelectHtml(o && o.courseId ? o.courseId : ui.filter !== "all" ? ui.filter : "")}</select></label>
       <details class="pnote-adv"><summary>Advanced</summary>${aiModelBar()}</details>
       <p class="status-msg" id="pnStatus" style="margin:0" aria-live="polite"></p>
@@ -15644,6 +15667,8 @@ const weightGuessNote = list => { const n = list.filter(weightGuessed).length; r
 const BIG_WORK = t => t && (t.type === "Project" || /\b(essay|paper|report|project|thesis|dissertation|portfolio|proposal|research|presentation|capstone|business plan|case study|lit(erature)? review)\b/i.test(t.title || ""));
 // An Exam Prep session (prepFor) whose exam is done, has passed or was deleted: there's nothing left to prepare for, so Today's Plan
 // leaves it out (Exam Prep's Wrap Up tidies the sessions away). The exam's own day still counts: a session can be done that morning.
+// The exam an Exam Prep session is for (null for anything else)
+const prepExam = t => { const ex = t && t.prepFor ? state.tasks[t.prepFor] : null; return ex && !ex.prepFor && ex.due ? ex : null; };
 const prepOver = (t, today) => { if (!t || !t.prepFor) return false; const ex = state.tasks[t.prepFor]; return !ex || ex.status === "done" || (!!ex.due && ex.due < (today || todayISO())); };
 // An exam's study entry ranks by the exam's weight (rankW), but never shows it as its own: see shownWeight
 // A share set by category in Grade Settings ("Quizzes 20%" shared by every quiz): the grades page's own number (SBGRADES.catShare,
@@ -15984,6 +16009,10 @@ function computeFocusNow(){
   // When each task really has to be in. Past its due time: when late work closes, or now when every late day costs marks.
   // Work that is past due with no late work accepted (or the late window closed) is closed: it gets no time.
   const when = t => {
+    // A missed Exam Prep session costs no marks: it's still worth doing until the exam starts, so it waits like free late work
+    // (never in "due now" with graded work, which it used to outrank with half the exam's weight) and closes when the exam does
+    const ex = prepExam(t);
+    if (ex && dueDate(t).getTime() <= nowMs) { const dueMs = dueDate(t).getTime(), exMs = dueDate(ex).getTime(); return {lu: "", lp: "free", dueMs, past: true, dead: exMs <= nowMs, eff: Math.max(nowMs, exMs)}; }
     const lu = lateUntilOf(t), lp = lateOf(t), dueMs = dueDate(t).getTime(), past = dueMs <= nowMs;
     const dead = past && (lp === "none" || !!(lu && lu < stamp));
     let eff = dueMs;
@@ -16082,10 +16111,12 @@ function computeFocusNow(){
   }
   // Work due before an exam, or later on the exam day, comes before studying for it (as Exam Mode says), so a big study
   // estimate can't take all of today
+  // (Exam Prep's own sessions too: a session for an exam doesn't outrank graded work due before that exam)
   Object.values(info).forEach(x => {
-    if (!x.t.xs || x.R <= 0) return;
-    const exEnd = dueDate(Object.assign({}, x.t, {time: ""})).getTime();
-    const cap = Object.values(info).filter(y => !y.t.xs && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd).reduce((m, y) => Math.min(m, y.score), Infinity);
+    const exT = x.t.xs ? x.t : prepExam(x.t);
+    if (!exT || x.R <= 0) return;
+    const exEnd = dueDate(Object.assign({}, exT, {time: ""})).getTime();
+    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd).reduce((m, y) => Math.min(m, y.score), Infinity);
     if (x.score >= cap) { x.score = cap * 0.97; x.afterWork = true; }
   });
   for (let pass = 0; pass < 3; pass++) {
@@ -16517,7 +16548,8 @@ function focusHtml(){
   let hero = null; if (ui.focusOpen && !offToday) { try { hero = nextUp(F); } catch (e) { hero = null; } }
   const heroId = hero ? hero.x.t.id : "";
   const pastFixed = Object.values(F.info).filter(x => x.fixed && inView(x) && x.t.status !== "done" && x.dl < 0).sort((a, b) => b.dl - a.dl);
-  const lateRows = workable.filter(x => x.dl < 0 || x.past), soonRows = workable.filter(x => !(x.alloc > 0));
+  // a missed Exam Prep session isn't late work (it costs no marks): it waits with the rest, not in the overdue count
+  const lateRows = workable.filter(x => (x.dl < 0 || x.past) && !prepExam(x.t)), soonRows = workable.filter(x => !(x.alloc > 0));
   const overdue = lateRows.length + pastFixed.length, queued = soonRows.length;
   const week = weekAhead(F, inView), pickDay = /^d:/.test(ui.planTile || "") ? week.find(w => w.iso === ui.planTile.slice(2)) : null;
   if ((ui.planTile === "late" && !overdue) || (/^d:/.test(ui.planTile || "") && !pickDay) || (ui.planTile && ui.planTile !== "late" && !/^d:/.test(ui.planTile))) ui.planTile = "";
@@ -16573,7 +16605,7 @@ function focusHtml(){
     ${ui.focusOpen && window.SBPRO && SBPRO.recapHtml ? SBPRO.recapHtml() : ""}
     ${ui.focusOpen && window.SBLOOK && SBLOOK.todayHtml ? SBLOOK.todayHtml() : ""}
     ${ui.focusOpen && window.SBTEACH && SBTEACH.offerHtml ? SBTEACH.offerHtml() : ""}
-    <div class="focus-head"><div class="fh-txt"><h2><span>Today's Plan</span></h2>${ptStats}<div class="focus-sum${ptStats ? " pt-sr" : ""}">${sum.join(", ") || (fixedEv.length ? "No assignments due yet, just what's on the calendar below." : F.overAll && overN ? "Nothing left to plan this term." : laterSum || (allDone ? "All done. Everything on your list is ticked off." : "Nothing due yet. Add tasks with due dates to get a plan."))}</div>${F.gapWhy && F.gapWhy.length ? ((F.gapWhy.chips || []).length === F.gapWhy.length ? `<span class="pt-sr">${F.gapWhy.map(esc).join(" ")}</span>` : `<p class="plan-gap">${F.gapWhy.map(esc).join(" ").replace(/your end of day|Your study day ended at [^.]+/, m => `<button type="button" class="link-btn" data-act="sch-settings" title="Change when your study day ends">${m}</button>`)}</p>`) : ""}</div>
+    <div class="focus-head"><div class="fh-txt"><h2><span>Today's Plan</span></h2>${ptStats}<div class="focus-sum${ptStats ? " pt-sr" : ""}">${sum.join(", ") || (fixedEv.length ? "No assignments due yet, just what's on the calendar below." : F.overAll && overN ? "Nothing left to plan this term." : laterSum || (allDone ? "All done. Everything on your list is ticked off." : "Nothing due yet. Add tasks with due dates to get a plan."))}</div>${F.gapWhy && F.gapWhy.length && !offToday ? ((F.gapWhy.chips || []).length === F.gapWhy.length ? `<span class="pt-sr">${F.gapWhy.map(esc).join(" ")}</span>` : `<p class="plan-gap">${F.gapWhy.map(esc).join(" ").replace(/your end of day|Your study day ended at [^.]+/, m => `<button type="button" class="link-btn" data-act="sch-settings" title="Change when your study day ends">${m}</button>`)}</p>`) : ""}</div>
       ${(hoursBar => { PLAN_HOURS = hoursBar; return `<div class="fh-ctl${ptStats ? " fh-chip has-stats" : ""}${autoChipHtml() ? "" : " fh-only-hours"}">${hoursBar}${autoChipHtml()}</div>`; })(offToday ? "" : `<div class="hours-ctl" role="group" aria-label="Study time available today"><span class="mini">Time Today</span><span class="hc-row"><button class="icon-btn sm" data-act="today-h" data-id="-0.5" aria-label="Less time today">−</button>${hcValue(F, hoursTitle)}<button class="icon-btn sm" data-act="today-h" data-id="0.5" aria-label="More time today">+</button></span></div>`)}</div>
     ${ui.focusOpen ? `${window.SBAUTOPILOT ? SBAUTOPILOT.lineHtml() : ""}${window.SBPRO ? SBPRO.todayHtml() : ""}${dayTimelineHtml(F, todayList, heroId)}${nextUpHtml(F, hero)}${skipped}${spare}${planNotesHtml(F, inView, warn)}${termHtml}${pastHtml}${availStripHtml(F)}
       ${show.length ? `${listLabel ? `<h3 class="plan-sub" id="planListLbl">${listLabel}</h3>` : ""}<ol class="plan-list"${listLabel ? ' aria-labelledby="planListLbl"' : ""}>${show.map((x, i) => planRow(x, i)).join("")}</ol>${ui.planAllToday && rowsAll.length > 5 ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="true">${esc(tr("plan.fewerRows", "Show fewer"))}</button>` : ""}${hiddenToday.length ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="false">${esc(trn("plan.moreRows", hiddenToday.length, "{n} more task today, {time} | {n} more tasks today, {time}", {time: fmtHM(hiddenToday.reduce((t, x) => t + x.alloc, 0))}))}</button>` : ""}` : pickDay ? `<p class="focus-sum" style="margin-top:10px">Nothing due that day.</p>` : heroId || spare || pick || offToday || termHtml || laterSum || allDone ? "" : `<p class="focus-sum" style="margin-top:10px">Nothing to work on right now.</p>`}${pick ? `<button type="button" class="pf-link plan-rows" data-act="plan-tile" data-id="">Back to Today's Plan</button>` : ""}
@@ -16641,7 +16673,8 @@ function viewBars(){
   const ts = all.filter(t => t.due);
   const noDue = all.length - ts.length;
   const dw = {week: 42, month: 22, term: 9}[ui.tlZoom] || 22;
-  const LW = window.matchMedia("(min-width:700px)").matches ? 230 : 140;
+  // wide screens have room for whole task names, so the name column grows there
+  const LW = window.matchMedia("(min-width:1100px)").matches ? 300 : window.matchMedia("(min-width:700px)").matches ? 230 : 140;
   let min = addDays(today, ui.tlZoom === "term" ? -60 : ui.tlZoom === "week" ? -14 : -30), max = addDays(today, ui.tlZoom === "term" ? 100 : 40);
   ts.forEach(t => { const s = startOf(t); if (s < min) min = s; if (t.due > max) max = t.due; });
   const floor = addDays(today, -183), ceil = addDays(today, 400);
@@ -16664,7 +16697,7 @@ function viewBars(){
   let rows = "";
   groups.filter(g => g.list.length).forEach(g => {
     const col = g.c ? g.c.color : "#8A94A6";
-    rows += `<div class="tl-row tl-group" style="--c:${esc(col)};--ba:${esc(courseSolid(hexBlend(col, "#000000", 0.2)))};--bb:${esc(courseSolid(col))}"><div class="tl-label" style="width:${LW}px"><span class="tl-gic" aria-hidden="true">${g.c ? courseRingHtml(g.c) : GENERAL_ICON}</span><span class="tt"${g.c && g.c.code && g.c.name ? ` title="${esc(g.c.name)}"` : ""}>${esc(g.c ? courseLabel(g.c) : "No Course")}</span></div><div class="tl-track" style="width:${W}px"><span class="tl-gname">${esc(g.c && g.c.code && g.c.name !== courseLabel(g.c) ? g.c.name : "")}</span><span class="tl-gn">${g.list.length} open</span></div></div>`;
+    rows += `<div class="tl-row tl-group" style="--c:${esc(col)};--ba:${esc(courseSolid(hexBlend(col, "#000000", 0.2)))};--bb:${esc(courseSolid(col))}"><div class="tl-label" style="width:${LW}px"><span class="tl-gic" aria-hidden="true">${g.c ? courseRingHtml(g.c) : GENERAL_ICON}</span><span class="tt"${g.c && g.c.code && g.c.name ? ` title="${esc(g.c.name)}"` : ""}>${esc(g.c ? courseLabel(g.c) : "No Course")}</span></div><div class="tl-track" style="width:${W}px"><span class="tl-gname" style="left:${LW + 10}px">${esc(g.c && g.c.code && g.c.name !== courseLabel(g.c) ? g.c.name : "")}</span><span class="tl-gn">${g.list.length} open</span></div></div>`;
     g.list.slice().sort((a, b) => (startOf(a) < startOf(b) ? -1 : startOf(a) > startOf(b) ? 1 : sortTasks(a, b))).forEach(t => {
       const s = startOf(t);
       const late = t.due < today;
@@ -16759,7 +16792,7 @@ function viewCalendar(){
     cells += `<button class="day ${out ? "out" : ""} ${k === today ? "is-today" : ""}${late ? " has-late" : ""}${k < today ? " past" : ""}${d.getDay() === 0 || d.getDay() === 6 ? " wkend" : ""}" data-act="pick-day" data-id="${k}" tabindex="${k === tabDay ? 0 : -1}" aria-pressed="${k === ui.calDay}" aria-label="${esc(d.toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}))}${holTxt ? ", " + esc(holTxt) + (hl.some(h => h.off) ? ", no classes" : "") : ""}, ${ts.length} task${ts.length === 1 ? "" : "s"} due${late ? `, ${late} overdue` : ""}${evs.length ? `, ${evs.length} event${evs.length === 1 ? "" : "s"}` : ""}"><span class="num">${d.getDate()}${k === today ? `<span class="num-t"> Today</span>` : ""}</span>${holTxt ? `<span class="day-hol${hl.some(h => h.off) ? " off" : ""}" title="${esc(holTxt)}${hl.some(h => h.off) ? " (no classes)" : ""}" aria-hidden="true">${esc(holTxt)}</span>` : ""}<span class="dots">${dots}</span>${evs.length ? `<span class="cal-evs" aria-hidden="true">${evs.slice(0, 2).map(o => `<span class="cal-ev" style="--c:${esc(o.color)}">${o.allDay ? "" : `<b>${esc(evTime(o))}</b> `}${esc(o.title)}</span>`).join("")}${evs.length > 2 ? `<span class="cal-ev more">+${evs.length - 2}</span>` : ""}</span>` : ""}</button>`;
   }
   const dayTasks = (byDay[ui.calDay] || []).slice().sort(sortTasks), dayEvs = evBy[ui.calDay] || [];
-  const dayLabel = parse(ui.calDay).toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"});
+  const dayLabel = parse(ui.calDay).toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}), noDueAny = !dayTasks.length && !allTasks().some(t => t.due);
   return `${tlPhone() ? chipsHtml(proBtns("timeline")) : `<div class="tl-controls tl-tools">${coursePickHtml()}${tlModeSeg()}${proBtns("timeline")}</div>`}${searchNote()}
     <div class="cal-head">
       <button class="icon-btn" data-act="cal-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -16768,10 +16801,10 @@ function viewCalendar(){
       <button class="icon-btn" data-act="cal-next" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
     <div class="cal" role="group" aria-label="${esc(m.toLocaleDateString(undefined, {month:"long", year:"numeric"}))}. Arrow keys move between days, Page Up and Page Down between months.">${dows.join("")}${cells}</div>
-    <h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>
-    ${dayTasks.length ? taskList(dayTasks) : !allTasks().some(t => t.due)
-      // No due dates anywhere yet: the same welcome as the timeline view
-      ? `<div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${firstStepBtns()}</div>`
+    ${noDueAny ? "" : `<h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>`}
+    ${dayTasks.length ? taskList(dayTasks) : noDueAny
+      // No due dates anywhere yet: the welcome, minus its picture (the empty month above already shows what fills in) and minus a day heading, so its buttons stay in view
+      ? `<div class="empty sb-es cal-es" style="margin-top:14px"><strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${firstStepBtns()}</div>`
       : `<div class="empty">Nothing due. <button class="link-btn" data-act="new-task" data-due="${ui.calDay}">Add a Task Due This Day</button></div>`}
     ${dayEvs.length ? `<h2 class="sec"><span class="t">Events</span><span class="n">${dayEvs.length}</span></h2><div class="cal-evlist">${dayEvs.map(o => `<button type="button" class="cal-evrow" style="--c:${esc(o.color)}" data-act="sch-occ" data-type="${o.type}" data-id="${esc(o.id)}" data-key="${esc(o.key)}"><span class="cal-evt">${o.allDay ? "All day" : `${esc(fmtTime(o.ds || o.start))}–${esc(fmtTime(o.de || o.end))}`}</span><b>${esc(o.title)}</b>${o.where ? `<span class="mini">${esc(o.where)}</span>` : ""}</button>`).join("")}</div>` : ""}`;
 }
@@ -17182,7 +17215,7 @@ function viewCourseDetail(c){
       <div class="g2-band"><span class="g2-kick">${esc(kick)}</span>
         <div class="row-actions">${(l => l ? `<button class="btn small" data-act="lms-go" data-url="${esc(l.url)}">Open in ${esc(l.name)}</button>` : "")(lmsCourseLink(c))}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="ask-course" data-sx-ask="1" data-id="${esc(c.id)}">${AI_ICON} Ask About This Course</button>`}${window.SBLEC ? SBLEC.btn(c) : ""}<button class="btn small" data-act="import-syllabus" data-course="${esc(c.id)}">Import Syllabus</button><button class="btn small" data-act="edit-course" data-id="${esc(c.id)}">Edit Course</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${courseRingHtml(c)}</span>
-        <div class="g2-txt"><h2>${esc(c.name)}</h2><div class="g2-meta"><span>${esc(courseMetaLine(c))}</span></div></div></div>
+        <div class="g2-txt"><h2>${esc(c.name)}</h2><div class="g2-meta c2-meta">${courseMetaLine(c, true).map(x => `<span>${esc(x)}</span>`).join("")}</div></div></div>
       <!--cd-tabs--></div><!--cd-body-->
     <div class="c2-cols" style="--c:${esc(c.color)}"><div class="c2-main">
     ${c.dropped ? `<div class="term-bar drop-bar" role="note"><span><b>Dropped${isDate(c.dropped) ? " " + esc(fmtDropDay(c.dropped)) : ""}.</b> Its tasks and marks are kept here and on Grades as Dropped (W), left out of your GPA, your plan and reminders.</span><button class="btn small" data-act="course-undrop" data-id="${esc(c.id)}">Restore Course</button></div>` : ""}
@@ -17215,10 +17248,12 @@ function courseTeamHtml(c, staff){
   return `<!--team-->${c2Box("team", "Teaching Team", "", `<div class="bs-course">${rows ? `<ul class="bs-list lms-staff">${rows}</ul>` : ""}${c.office ? `<p class="mini c-office"><b>Office Hours</b> ${esc(c.office)}</p>` : ""}</div>`)}<!--/team-->`;
 }
 // The line under a course's name on its page
-function courseMetaLine(c){
+// (parts: the pieces as a list, so each one wraps whole: "82% B- so far" never splits across lines)
+function courseMetaLine(c, parts){
   const all = courseTasks(c), done = all.filter(t => t.status === "done").length, today = todayISO();
   const ex = all.filter(t => t.status !== "done" && MILESTONE(t.type) && t.due && t.due >= today).length, gn = window.SBGRADES && SBGRADES.now(c);
-  return [all.length ? `${done} of ${all.length} done` : "No tasks yet", ex ? `${ex} exam${ex === 1 ? "" : "s"} coming` : "", gn && gn.pct != null ? `${gn.fmt(gn.pct)}${gn.letter ? " " + gn.letter : ""} so far` : ""].filter(Boolean).join(" · ");
+  const bits = [all.length ? `${done} of ${all.length} done` : "No tasks yet", ex ? `${ex} exam${ex === 1 ? "" : "s"} coming` : "", gn && gn.pct != null ? `${gn.fmt(gn.pct)}${gn.letter ? " " + gn.letter : ""} so far` : ""].filter(Boolean);
+  return parts ? bits : bits.join(" · ");
 }
 // The side card on a course's page
 function courseGradeSide(c){
@@ -18059,10 +18094,11 @@ function availManager(){
       <ul class="av-list">${rows}</ul>
       <button type="button" class="btn small" data-act="avail-add">+ Add Shift or Work</button>
       <fieldset class="av-set"><legend>Study Time</legend>
-        <div class="two"><label class="f">Day starts<input type="time" name="dayStart" value="${esc(AVAIL.toT(c.dayStart))}" required></label><label class="f">Day ends<input type="time" name="dayEnd" value="${esc(AVAIL.toT(c.dayEnd % 1440))}" required></label></div>
+        <div class="two av-pair"><label class="f">Day starts<input type="time" name="dayStart" value="${esc(AVAIL.toT(c.dayStart))}" required></label><label class="f">Day ends<input type="time" name="dayEnd" value="${esc(AVAIL.toT(c.dayEnd % 1440))}" required></label></div>
         <p class="mini" style="margin:-2px 0 6px">Working late? An end after midnight (like 1:00 AM) is fine, as long as it's before your day starts again.</p>
-        <div class="two"><label class="f">Shortest useful gap (min)<input type="number" name="minChunk" min="5" max="180" step="5" value="${c.minChunk}"></label><label class="f">Longest single session (min)<input type="number" name="maxSession" min="15" max="240" step="5" value="${c.maxSession}"></label></div>
-        <div class="two"><label class="f">Break between sessions (min)<input type="number" name="breakMin" min="0" max="60" step="5" value="${c.breakMin}"></label><label class="f">Usual travel time (min) <span class="hint">used for shifts and calendar events without their own</span><input type="number" name="defBuf" min="0" max="120" step="5" value="${c.defBuf}"></label></div>
+        <div class="two av-pair"><label class="f">Shortest useful gap<span class="av-num"><input type="number" name="minChunk" min="5" max="180" step="5" value="${c.minChunk}"><i aria-hidden="true">min</i></span></label><label class="f">Longest session<span class="av-num"><input type="number" name="maxSession" min="15" max="240" step="5" value="${c.maxSession}"><i aria-hidden="true">min</i></span></label></div>
+        <div class="two av-pair"><label class="f">Break between<span class="av-num"><input type="number" name="breakMin" min="0" max="60" step="5" value="${c.breakMin}"><i aria-hidden="true">min</i></span></label><label class="f">Usual travel time<span class="av-num"><input type="number" name="defBuf" min="0" max="120" step="5" value="${c.defBuf}"><i aria-hidden="true">min</i></span></label></div>
+        <p class="mini" style="margin:-2px 0 6px">Travel time is added around shifts and calendar events that don't set their own.</p>
         <label class="mi-check"><input type="checkbox" name="recover" ${c.recover ? "checked" : ""}> Recover the morning after a night shift (no study before noon)</label>
         <p class="mini" style="margin:6px 0 0">Gaps shorter than the shortest useful gap are ignored. Your Study Hours per Day in Settings still sets how much you want to do; free time only caps it.</p>
       </fieldset>
@@ -19793,7 +19829,9 @@ function viewSchedule(){
   const pills = days.map(d => `<button data-act="sch-day" data-id="${d.i}" aria-pressed="${d.i === sel}" class="${d.iso === today ? "is-today" : ""}${offOf(d.iso) ? " is-off" : ""}"${offOf(d.iso) ? ` title="${esc(schoolDayText(d.iso) || "Day off")}"` : ""}><span>${esc(parse(d.iso).toLocaleDateString(undefined, {weekday: "narrow"}))}</span><b>${parse(d.iso).getDate()}</b></button>`).join("");
   const nEv = occ.filter(o => o.type === "event" && !o.skipped).length;
   const avKinds = AV_ORDER.filter(k => occ.some(o => o.type === "avail" && o.avail.kind === k));
-  schNoticeHtml = `<p style="margin:0">${fmtHM(classMin / 60) || "0m"} of class this week${availMinSum >= 15 ? `, ${fmtHM(availMinSum / 60)} of work and shifts` : ""}${nEv ? `, ${nEv} event${nEv === 1 ? "" : "s"}` : ""}${weekTasks.length ? `, ${weekTasks.length} deadline${weekTasks.length === 1 ? "" : "s"}` : ""}. Tap a class to change just this week, or drag it to a new time.</p>${missing.length ? `<div class="sch-ntc"><b>No class times yet</b><span class="mini">Add them so these courses show on your Schedule.</span><div class="sch-missing">${missing.map(c => `<button class="chip" style="--c:${esc(c.color)}" data-act="edit-course" data-id="${esc(c.id)}"><span class="dot"></span>${esc(courseLabel(c))}: Add Class Times</button>`).join("")}</div></div>` : ""}`;
+  // the week at a glance: one tile per kind of thing, then the tip
+  const tile = (n, label) => `<div class="sch-tile"><b>${n}</b><span>${label}</span></div>`;
+  schNoticeHtml = `<div class="sch-tiles">${tile(esc(fmtHM(classMin / 60) || "0m"), "of class")}${availMinSum >= 15 ? tile(esc(fmtHM(availMinSum / 60)), "of work and shifts") : ""}${tile(nEv, nEv === 1 ? "event" : "events")}${tile(weekTasks.length, weekTasks.length === 1 ? "deadline" : "deadlines")}</div><p class="mini sch-tip">Tap a class to change just this week, or drag it to a new time.</p>${missing.length ? `<div class="sch-ntc"><b>No class times yet</b><span class="mini">Add them so these courses show on your Schedule.</span><div class="sch-missing">${missing.map(c => `<button class="chip" style="--c:${esc(c.color)}" data-act="edit-course" data-id="${esc(c.id)}"><span class="dot"></span>${esc(courseLabel(c))}: Add Class Times</button>`).join("")}</div></div>` : ""}`;
   const ntcBtn = `<button class="btn small sch-ntc-btn" data-act="sch-notices" title="This week's summary${missing.length ? " and courses missing class times" : ""}">Notices${missing.length ? `<span class="sch-ntc-n">${missing.length}</span>` : ""}</button>`;
   return nav.replace(/<\/div><\/div>$/, ntcBtn + "</div></div>") + setup + holAsk + `
     <div class="sch-pills" role="group" aria-label="Day">${pills}</div>
@@ -20345,7 +20383,18 @@ function fitSheetTitle(){
     h.style.fontSize = ""; const base = parseFloat(getComputedStyle(h).fontSize) || 20;
     for (let f = base; h.scrollWidth > h.clientWidth + 1 && f > base * 0.7; ) { f -= 1; h.style.fontSize = f + "px"; }
   };
-  fit(); requestAnimationFrame(() => requestAnimationFrame(fit));
+  // a plain sheet title that only just wraps ("Notifications and Widgets" on a phone) steps down a little to fit one
+  // line; one that would need to shrink more keeps its size and wraps
+  const fit2 = () => {
+    const h = dlg.open && dlg.querySelector(".sheet-head:not(.g2-sheet-head) > h2"); if (!h || !h.clientWidth) return;
+    const key = h.clientWidth + "|" + h.textContent; if (h.dataset.fit === key) return; h.dataset.fit = key;
+    h.style.fontSize = ""; const cs = getComputedStyle(h), base = parseFloat(cs.fontSize) || 20;
+    const lines = () => Math.round(h.getBoundingClientRect().height / ((parseFloat(getComputedStyle(h).lineHeight) || base * 1.2)));
+    if (lines() < 2) return;
+    let f = base; while (lines() > 1 && f > base * 0.8) { f -= 1; h.style.fontSize = f + "px"; }
+    if (lines() > 1) h.style.fontSize = "";
+  };
+  fit(); fit2(); requestAnimationFrame(() => requestAnimationFrame(() => { fit(); fit2(); }));
 }
 function openSheet(html, onSubmit){
   // another sheet opening over one with work in it sets that one aside; one just closed in code (its close event still to come) is let go
@@ -20483,7 +20532,7 @@ function taskView(t0){
     if (t.notes && t.notes.trim()) rows.push([I.note, `<span class="occv-notes">${esc(t.notes.trim())}</span>`, esc(cfg.notes)]);
     const late = !done && t.due && t.due < today;
     const tags = [`<span class="occv-tag">${esc(t.type || "Task")}</span>`, `<span class="occv-tag${done ? " ok" : ""}">${esc(statusLabels(t.type)[t.status] || t.status)}</span>`,
-      t.priority && t.priority !== "med" ? `<span class="occv-tag${t.priority === "urgent" || t.priority === "high" ? " warn" : ""}">${esc((ms ? "Importance: " : "") + PRIO[t.priority])}</span>` : "", late ? `<span class="occv-tag warn">Late</span>` : ""].join("");
+      t.priority && t.priority !== "med" ? `<span class="occv-tag${t.priority === "urgent" || t.priority === "high" ? " warn" : ""}">${esc(PRIO[t.priority] + (ms ? " Importance" : " Priority"))}</span>` : "", late ? `<span class="occv-tag warn">Late</span>` : ""].join("");
     const band = c ? `<span class="occv-ic" aria-hidden="true">${courseRingHtml(c)}</span><b>${esc(courseLabel(c))}</b>` : `<span class="occv-ic" aria-hidden="true">${typeIcon(t.type)}</span><b>${esc(t.type || "Task")}</b>`;
     const hint = !drag ? (p.ms ? `Progress comes from its milestones: ${p.done} of ${p.total} done.` : `Progress comes from the checklist: ${items.filter(i => i.done).length} of ${items.length} done.`)
       : "";
@@ -20578,10 +20627,12 @@ function taskForm(t, preset = {}){
         <label class="f">Course<select name="courseId">${courseOpts}</select></label>
       </div>
       <label class="f" data-fld="reading"><span class="lbl">What to Read</span><input type="text" name="reading" maxlength="200" value="${esc(t.reading)}" placeholder="e.g. Ch. 4, pp. 101–130"></label>
+      <p class="tf-sec" aria-hidden="true">When</p>
       <div class="two">
         <label class="f"><span><span class="lbl" id="dueLbl">Due Date</span> <span class="req" id="dueReq" aria-hidden="true" hidden>*</span></span><input type="date" name="due" value="${esc(t.due)}"></label>
         <label class="f" data-fld="time"><span class="lbl">Due Time</span><input type="time" name="time" value="${esc(t.time)}"></label>
       </div>
+      <p class="tf-sec" aria-hidden="true">Planning and Grade</p>
       <div class="two">
         <label class="f" data-fld="start"><span class="lbl">Start Date</span><input type="date" name="start" value="${esc(isNew ? t.start : (t.start || startOf(t) || ""))}"></label>
         ${canRepeat ? `<label class="f" id="repeatWrap">Repeat<select name="repeat"><option value="">Doesn't repeat</option><option value="1">Every day</option><option value="7">Every week</option><option value="14">Every 2 weeks</option><option value="m">Every month</option></select></label>` : ""}
@@ -20596,6 +20647,7 @@ function taskForm(t, preset = {}){
       <label class="f" id="pctWrap" ${isNew ? "hidden" : ""}><span><span class="lbl" id="pctLbl">Progress</span> <span class="hint" id="pctOut">${t.pct}%</span></span><input type="range" name="pct" min="0" max="100" step="10" value="${t.pct}"><span class="mini" id="pctHint"></span></label>
       <p class="mini" id="pctFromCl" hidden style="margin:0"></p>
       ${!isNew && window.SBPREP ? SBPREP.formHtml(t) : ""}${!isNew && window.SBPRESENT && SBPRESENT.taskHtml ? SBPRESENT.taskHtml(t) : ""}
+      <p class="tf-sec" aria-hidden="true">Notes and Files</p>
       <label class="f"><span class="lbl" id="notesLbl">Notes</span><textarea name="notes" maxlength="5000">${esc(t.notes)}</textarea></label>
       ${window.SBDOCS ? SBDOCS.formHtml(t) : ""}
       ${!isNew && window.SBLMS_TASK ? SBLMS_TASK(t) : ""}
@@ -22697,6 +22749,13 @@ const fileNameOf = f => f.cloud && !f.revs.length ? String(f.cloud.name || f.nam
 const CLOUD_NAMES = {google: "Google Drive", microsoft: "OneDrive"};
 // Google Drive's and OneDrive's own logos
 const BRAND_LOGO = {gdrive: '<svg viewBox="0 0 87.3 78" width="22" height="20" class="brand-lg"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>', onedrive: '<img src="data:image/webp;base64,UklGRrIHAABXRUJQVlA4WAoAAAAQAAAAUwAANwAAQUxQSLoCAAABoGvbtmnb6nOOdf1s2/ZLbSOyjcy2Mtu2bdu27fc215pjjB4c7b3W/ICImAAMWyKApXY578kv/qlonZ9ev/7wtScDKAIaGyOw7NEvtjh++/iC9QIgDQkCrH9PRdLU3Ee4qZLk2wfOQIhNiMBq95FM5pygJSM/2wso6icoTilp6hyoKfnMqpBQswJLvkgqB2/K7qEIsS4hSlFMxvq/MTmHquTVkxDrEIuIUXcoqRy2Jz4+M+LQJAKYscJmex56qtFYw4ovzBTCcGIAljrsgR+cI521rPi4SBhCEGDje3okaSklZ00rXo5icBFY51GSSc1Z64r7QAYlKM5Umjpr79pZMsTBCBZ+nq5spPIxyEAEq37Pik1VbgsZgGC1P5nYHH+/iBOLWOwXKhus3BZT4gSCTH2biY3ypwFIGJfgEiY22/31oxYFZByCDZmYwf8vWAgxjBbi5I+ozbNE/rEfEEcpsA+VOfRE3jANcUSY9LlbFkhPfGF2RADYgspsVnxlRgwAbvWUD1a8BwLM/hs9I6x4BARb0ZlT13K5EM+hZoXKByBP0PJC41r4ip6ZxKvRYm6dv8+h2aFxJ8+P+iVVfoyv/0nPjfO3D2m5Icu7qPnhkTlK65rnxvn35E9pmTF+gHOZMqO8BSuaZcZ4oOAhalac3SUEa3te1B8DBNcyZYU7AjHO9atbPtQ/nhQBwRZMno3EbSAAChzHKheJd0AwssAFrDwLym/njHGUIDifahlQtlZHxOhBcDSZGpfYWg+CsYNg829J9SaZ8tu1UWDcBea6WMlk3gxXJe+eD4IJCrDmLSVJU/Nx18BNjeQnOwOCCQcBlj3h9T4b2X1q96mIAYOMAmCl/S577vPf/v7nn3/+/fff//77////W61Wu93udDrdbrfX6/X7/X5ZlmU1MqX+n+/fetgKAARjA1ZQOCDSBAAAcBwAnQEqVAA4AD4xFIdCoiELrdOwEAGCWoAgaxCnp35OezHXv7z+Bvx06Zwu/bz/G+2Dt2eKP1F/wA9h/6q+aB1gH8o/r///7Bn0GP2q9Mb9h/gj/ZP9vfZW/8uaOpdQVbTNPHF9K+wN+pnQ3ex3+jQX8UoPdmlX9wQddklPrs/My6HOLLtNl3QkzZvUTmCC2NqzSC69xCesELnnL407TsPsqhkHdEjKEDktPsUhBXdcYlptt4RB02rtcxWj7eV9YNGofQbo7UP7I3D1a9PW0GEGGTj6Pt9AFzy/SdkKEOcd0KeklQdBP6kgy4AA/v4+9sAu+rUQhYWXaO5WKvO90JAlcp8sY/K5ZRb9w1sLKAD4Th29vbXJiIqIty4LeXgqACX+v856aT+Scc+vS5ffcu3t3MSeBLcGJaPzmSdO6x0Cw52eoTC6Og2PlrgNe43pZx7nPueHTqGHKbs53NmWPo531wAv1u+TgwTlpNMXvpqSE3v9h6J6FeLp+tzPdNbNZJ0i85LvoDJO8+2ciiutPWsVR5k9dZSpI2RApGYd2m9x3k0o5e131+sjwjYzoffi7oAQq+Um09FGQo/JMSXxOc1pD5e6LL+y/YmGr0BD2sLFx8Sv+ubN5UTl20BwuA8bqBix5zHmbs+ecTP4Pc0FHUOVjf2oV/Scy+qeyE9xbPQ7+GWR9akAkB7qd9r7ai1e5TDtlD1TWvoBftdDNGodIDkNKN/BPrhbK6MCNzjx8Vw99fJwOVC6PipM5I5vazYiAo5Z8i3MdrNxg2e9jCR2A/0RUVif2NDxnU668BHhn+XGQqlPyTs51cP1zjjLhybPBf9KDysPlbL5jH5PKuYrVCiTSrhdwjAIOdpLUAgBMbCtiajBSGepOdf3gQRlqf60jcnZrHMqRxQha98j2bGAvsuQoaMKP4iVVswoyszQifsdfjQpLD6nCwGVy3V/CGga+QUmqQLLCcKKkbuO+ba0NiO1x36VHv7FGKenhr3ZxH/n/551o4sV4Ueipe0jXIZG2axce/JqygS6oDt94/8TN10bn2YWnUW4MDfhQ78AQFnwpd3ui14xZfxMjYF+oDEH33AikHKUuzvn3mOXPhTqtRfcpZ9yllqwfIW3MHmIFIYBJ7tY6NLMrUKrRXGEdcEs2L1UtVmWgGyXA8RHe2SWSoxH7hmN0rfjTwFGE7u5F26psnqPCPjLIrKdmmjNa+NqfQae9bwYUOY8AkRhMRwlGj1M1CmRsTRNdzHrLSDkE05uOdkmReWRIjiKmSprOHU0qyBwu0lpc8KVm2i3Gl6iCT1Vg4+2Halca+WrQWuwrVX4GJwMcH0b9s274szDhvkv92uPMffeR+IabNij96zwHQNWnzmPtO3kNhlz8ngRPHxWwy59/E3V6D1xuqQgub6qBDRAoTnjZFHR0DD3nsi/4zMzWv5hDqZUV6x4q28SZz94O6nUk4bBWE0eXyFPSnzKWcjbwbDqTztynDDJX3I57AGCOpysCPu83lymAaF61ESUu7u3lQCAfx7hciKRfWRg9gFHPjXdIsSZ/yQVL+AKOikIhtqm98O182pnuoT5RYOP2Gf0GeHvekK38X2PceR5Z264hF78tJsmco0JiPaVf+AZYeT+5RPczxDr1RuJo1AAAA==" width="24" height="16" class="brand-lg" alt="">'};
+// Each app's own logo, for a button or link that opens, makes or exports to that app, beside its full name (never in a sentence):
+// Microsoft's Word icon (01-ms-icons.js), Google's Docs logo (01-g-icons.js) and Google's Drive logo (above), all unaltered
+const APP_LOGO = {
+  word: (px = 20) => `<img class="app-lg" src="${MS_ICON.word[px > 24 ? "s32" : "s20"]}" alt="" width="${px}" height="${px}" draggable="false">`,
+  gdocs: (px = 20) => `<img class="app-lg" src="${G_ICON.docs}" alt="" width="${px}" height="${px}" draggable="false">`,
+  gdrive: (px = 20) => `<span class="app-lg app-lg-drive" style="--lg:${px}px">${BRAND_LOGO.gdrive}</span>`
+};
 function fmtSize(b){ if (!b && b !== 0) return ""; if (b < 1024) return b + " B"; if (b < 1048576) return Math.round(b / 1024) + " KB"; return (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB"; }
 function fileKind(f){
   if (f.kind === "link") return "link";
@@ -22713,6 +22772,10 @@ function fileKind(f){
 function fileIcon(f){
   const k = fileKind(f);
   const label = {pdf:"PDF", image:"IMG", video:"VID", audio:"AUD", text:"TXT", link:"LINK", doc:"DOC", slides:"PPT", sheet:"XLS"}[k] || "FILE";
+  /* A web link is not a file type, so it gets a quiet chain glyph rather than a loud LINK block */
+  if (k === "link") return `<span class="ficon k-link" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg></span>`;
+  /* A Word file shows Microsoft's own Word icon (a Word file link, as its license allows), on white so it keeps its colors */
+  if (k === "doc" && /\.docx?$/i.test(fileNameOf(f))) return `<span class="ficon k-app" aria-hidden="true">${APP_LOGO.word(24)}</span>`;
   return `<span class="ficon k-${k}" aria-hidden="true">${label}</span>`;
 }
 function mimeFor(file){
@@ -22928,7 +22991,8 @@ function viewFiles(){
   const canUpload = !!caps.assets;
   const hcol = c ? c.color : ui.fCourse === "all" ? "var(--accent-band,var(--accent))" : "#8A94A6";
   const nHere = lec ? lec.n : fs.length, inCls = !!(lec && lec.crumb), bandActs = [ui.fCourse !== "all" && !inCls ? `<button class="btn small" data-act="f-newfolder">New Folder</button>` : "", folder && !inCls ? `<button class="btn small" data-act="f-folder-edit">Edit Folder</button>` : "", ui.fCourse !== "all" && !inPreview() ? `<button class="btn small ai-btn" data-act="ask-course" data-id="${esc(ui.fCourse)}">${AI_ICON} Ask ${aiWho() ? esc(aiWho()) + " " : ""}About These Files</button>` : ""].filter(Boolean).join("");
-  const fhead = `<div class="fhead g2-head" style="--c:${esc(hcol)}">
+  /* Every file, no folder picked: the filter and the tab already say "All Files", so a big banner would only repeat it. A slim count line does the job. */
+  const fhead = ui.fCourse === "all" && !lec ? `<p class="fhead-all mini" role="status">${nHere} ${nHere === 1 ? "item" : "items"}${ui.q.trim() ? " matching your search" : ""} · ${ui.fSort === "name" ? "by name" : "newest first"}</p>` : `<div class="fhead g2-head" style="--c:${esc(hcol)}">
       <div class="g2-band" aria-hidden="true"></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : ui.fCourse === "all" ? FOLDER : GENERAL_ICON}</span>
         <div class="g2-txt"><h2 class="fcrumb">${crumbs}</h2><div class="g2-meta"><span>${nHere} ${nHere === 1 ? "item" : "items"}${ui.q.trim() ? " matching your search" : ""}</span></div></div>${bandActs ? `<div class="row-actions fh-acts">${bandActs}</div>` : ""}</div>
@@ -22938,7 +23002,7 @@ function viewFiles(){
     <div class="fwrap">${tree}
       <section class="fpane" id="fpane" aria-label="Files in ${esc(ui.fCourse === "all" ? "all folders" : (c ? c.name : "General"))}">
         ${fhead}${list}
-        <p class="hint-line" id="fmeter">${canUpload ? `<span class="tip-everyday">Drop files here to upload. On a computer, drag a file onto a folder to move it, or open it and pick a new folder.</span>` : (!inPreview() && (sbConfig() || SBGUEST.is()) ? "Sign in or create a free account to upload files. You can still add links." : "File uploads aren't available in this view. You can still add links.")} ${sbActive() || DESK ? "Any file type can be uploaded, up to 50 MB each." : "PDFs, Word, PowerPoint and Excel files, images, videos and text files can be uploaded, up to 20 MB each."} Bigger files can go to your Google Drive or OneDrive.</p>
+        <p class="hint-line" id="fmeter">${canUpload ? `<span class="tip-everyday">Drop files here to upload. On a computer, drag a file onto a folder to move it, or open it and pick a new folder.</span>` : (!inPreview() && (sbConfig() || SBGUEST.is()) ? "Sign in or create a free account to upload files. You can still add links." : "File uploads aren't available in this view. You can still add links.")} ${sbActive() || DESK ? "Any file type can be uploaded, up to 50 MB each." : "PDFs, Word, PowerPoint and Excel files, images, videos and text files can be uploaded, up to 20 MB each."} Bigger files can go to your Google Drive or OneDrive.${!canUpload && !inPreview() && (sbConfig() || SBGUEST.is()) ? ` <button type="button" class="link-btn fm-signin" data-act="sb-signin">Sign In to Upload</button>` : ""}</p>
       </section></div>
     <input type="file" id="fUploadIn" multiple class="sr" tabindex="-1" aria-label="Choose files to upload">`;
 }
@@ -22959,8 +23023,8 @@ function fileSheet(f){
   openSheet(`<form class="sheet">${head(isCloud ? CLOUD_NAMES[f.cloud.p] + " File" : isLink ? "Link" : "File")}
     <div class="sheet-body">
       <label class="f"><span class="lh">Name ${REQ}</span><input type="text" name="name" required maxlength="200" value="${esc(f.name)}"></label>
-      ${fileActs}
-      ${isCloud ? (window.SBCLOUD ? SBCLOUD.infoHtml(f) : "") : isLink ? `<label class="f">Web Address<input type="url" name="url" value="${esc(f.url)}" placeholder="https://…"></label>` : ""}
+      ${isLink && !isCloud ? "" : fileActs}
+      ${isCloud ? (window.SBCLOUD ? SBCLOUD.infoHtml(f) : "") : isLink ? `<div class="fs-url"><label class="f">Web Address<input type="url" name="url" value="${esc(f.url)}" placeholder="https://…"></label><a class="btn" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(f.name)}">Open<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></div>` : ""}
       <div class="two">
         <label class="f">Course<select name="courseId" id="fsCourse">${courseSelectHtml(f.courseId)}</select></label>
         <label class="f">Folder<select name="folderId" id="fsFolder">${folderSelectHtml(f.courseId, f.folderId)}</select></label>
@@ -23355,9 +23419,8 @@ function noteHtml(n){
          <select class="note-task" data-id="${esc(n.id)}" aria-label="Attach to a task">${noteTaskOpts(n)}</select>
          <select class="note-course" data-id="${esc(n.id)}" aria-label="Course">${`<option value="">No course</option>` + coursesArr().map(x => `<option value="${esc(x.id)}" ${x.id === n.courseId ? "selected" : ""}>${esc(courseLabel(x))}</option>`).join("")}</select>
          ${window.SBPRO && SBPRO.noteBar ? SBPRO.noteBar(n) : ""}
-         <div class="note-hbtns" role="group" aria-label="Undo and redo"><button type="button" class="btn small" data-act="note-undo" title="Undo your last change (Ctrl+Z also works)" aria-label="Undo change">↶ Undo</button><button type="button" class="btn small" data-act="note-redo" title="Redo" aria-label="Redo change">↷ Redo</button></div>
          <details class="note-moredd"${noteMoreOpen === n.id ? " open" : ""}><summary class="btn small">More<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="note-row2"><select class="note-shape" data-id="${esc(n.id)}" aria-label="Note shape" title="Shape"><option value="">${esc((NOTE_SHAPES.find(x => x.id === styleCfg().note) || NOTE_SHAPES[0]).name)} (default)</option>${NOTE_SHAPES.filter(x => x.id !== (NOTE_SHAPES.find(y => y.id === styleCfg().note) || NOTE_SHAPES[0]).id).map(x => `<option value="${x.id}" ${n.shape === x.id ? "selected" : ""} ${owns("note", x.id) ? "" : "disabled"}>${esc(x.name)}${x.tier === "pro" ? " ✦" : ""}</option>`).join("")}</select><select class="note-pin" data-id="${esc(n.id)}" aria-label="Pin" title="Pin">${pinOptionsHtml(n)}</select></div><div class="note-xbtns" role="group" aria-label="More for this note"><button type="button" class="btn small" data-act="note-versions" data-id="${esc(n.id)}" title="Restore an earlier version of this note">Earlier Versions</button><button type="button" class="btn small" data-act="note-export" data-id="${esc(n.id)}" title="Make a Word or Google Doc from this note">Export</button>${window.SBSHARE ? `<button type="button" class="btn small" data-act="share-link" data-kind="note" data-ref="${esc(n.id)}" title="Make a link anyone can open">Share Link</button>` : ""}</div></details>
-         <div class="note-btns">${window.SBONENOTE ? SBONENOTE.noteBtn(n) : ""}<button type="button" class="nb" data-act="note-archive" data-id="${esc(n.id)}" title="Archive" aria-label="Archive note">${ARCHIVE}</button><button type="button" class="nb" data-act="note-trash" data-id="${esc(n.id)}" title="Delete" aria-label="Delete note">${TRASH}</button><button type="button" class="btn small" data-act="note-done">Done</button></div>
+         <div class="note-btns">${window.SBONENOTE ? SBONENOTE.noteBtn(n) : ""}<button type="button" class="nb" data-act="note-archive" data-id="${esc(n.id)}" title="Archive" aria-label="Archive note">${ARCHIVE}</button><button type="button" class="nb" data-act="note-trash" data-id="${esc(n.id)}" title="Delete" aria-label="Delete note">${TRASH}</button><span class="nb-sep" aria-hidden="true"></span><button type="button" class="nb" data-act="note-undo" title="Undo your last change (Ctrl+Z also works)" aria-label="Undo change"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="nb" data-act="note-redo" title="Redo" aria-label="Redo change"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><button type="button" class="btn small" data-act="note-done">Done</button></div>
        </div>`
     : `<div class="note-body">${n.text.trim() ? noteHeads(window.SBPRO && SBPRO.noteText ? SBPRO.noteText(n) : esc(n.text)) : `<span class="note-empty">Empty note. Tap to write.</span>`}</div>`;
   return `<div class="note ns-${noteShapeOf(n)} ${editing ? "editing" : ""} ${dim ? "dim" : ""}${noteDark(n.color) ? " note-dark" : ""}" data-note="${esc(n.id)}" tabindex="${editing ? -1 : 0}" role="group" aria-roledescription="note" aria-label="${editing ? "Note options. Press Enter to type in the note, Escape to close it." : esc(noteLabelText(n)) + ". Press Enter for its options."}"
@@ -23571,10 +23634,10 @@ function noteBoardSheet(id){
   const b = id ? noteBoards().find(x => x.id === id) : null;
   if (id && !b) return;
   const used = new Set(noteBoards().map(x => x.courseId).filter(Boolean));
-  openSheet(`<form class="sheet">${head(b ? "Note Board" : "New Note Board")}<div class="sheet-body">
+  openSheet(`<form class="sheet">${head(b ? "Note Board" : "New Note Board")}<div class="sheet-body">${REQ_NOTE}
     <label class="f"><span class="lh">Name ${REQ}</span><input type="text" name="name" required maxlength="40" value="${esc(b ? b.name : "")}" placeholder="e.g. Biology, Ideas, Group project" autofocus></label>
     <label class="f">Course<select name="courseId"><option value="">Not tied to a course</option>${coursesArr().map(c => `<option value="${esc(c.id)}" ${b && b.courseId === c.id ? "selected" : ""}>${esc(courseLabel(c))}${!b && used.has(c.id) ? " (already has a board)" : ""}</option>`).join("")}</select><span class="mini">New notes on this board are tagged with the course, and the board takes its color.</span></label>
-    ${REQ_NOTE}</div>
+    </div>
     <div class="sheet-foot">${b ? `<button type="button" class="btn danger" data-nb-del>Delete Board</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>${b ? "Save" : "Create Board"}</button></div></form>`, fd => {
     const name = String(fd.get("name") || "").replace(/\s+/g, " ").trim().slice(0, 40); if (!name) return false;
     const courseId = fd.get("courseId") || "";
@@ -23984,7 +24047,7 @@ function noteExportSheet(preId){
     <div class="nx-list" id="nxList">${keys.map(k => `<label class="nx-h"><input type="checkbox" data-nxg="${esc(k)}" aria-label="All notes in ${esc(cName(k))}"><span>${esc(cName(k))}</span><span class="mini">${byCourse.get(k).length}</span></label>${byCourse.get(k).map(n => `<label><input type="checkbox" data-nxc="${esc(n.id)}" ${sel.has(n.id) ? "checked" : ""}><span><span>${esc(first(n))}</span></span></label>`).join("")}`).join("")}</div>
     <p class="mini" id="nxCount" style="margin:0"></p>
     <h3 class="nx-sec">Export As</h3>
-    <div class="nx-out"><button type="button" class="nx-opt" data-nx="word"><b>Word</b><span>Downloads a .docx file</span></button><button type="button" class="nx-opt" data-nx="gdoc"><b>Google Docs</b><span>Copies the notes and opens a new doc: paste with Ctrl+V (⌘V on a Mac)</span></button><button type="button" class="nx-opt" data-nx="gdrive"><b>Google Drive</b><span>Downloads a Word file to upload, then Open with Google Docs</span></button></div>` : `<p class="status-msg">You have no notes to export yet.</p>`}
+    <div class="nx-out"><button type="button" class="nx-opt" data-nx="word"><span class="nx-ic" aria-hidden="true">${APP_LOGO.word(24)}</span><b>Word</b><span>Downloads a .docx file</span></button><button type="button" class="nx-opt" data-nx="gdoc"><span class="nx-ic" aria-hidden="true">${APP_LOGO.gdocs(24)}</span><b>Google Docs</b><span>Copies the notes and opens a new doc: paste with Ctrl+V (⌘V on a Mac)</span></button><button type="button" class="nx-opt" data-nx="gdrive"><span class="nx-ic" aria-hidden="true">${APP_LOGO.gdrive(24)}</span><b>Google Drive</b><span>Downloads a Word file to upload, then Open with Google Docs</span></button></div>` : `<p class="status-msg">You have no notes to export yet.</p>`}
     </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
   if (!live.length) return;
   const root = dlg.querySelector(".sheet"), boxes = () => [...root.querySelectorAll("[data-nxc]")];
@@ -24701,8 +24764,8 @@ function viewQuizzes(){
       <div class="rv-foot rv-foot-bar">
       <div class="rv-row"><span class="mini rv-sub">${meta}</span>
       <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-label="Share ${nm}" title="Share">${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="qz-archive" data-id="${key}" title="Put this quiz away" aria-label="Archive ${nm}">${ARCHIVE.replace('width="26" height="26"', 'width="18" height="18"')}</button><button class="btn small primary rv-go" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">${best == null ? "Start" : "Retake"}</button></div></div></div></article>`; }).join("");
-  return `<div class="view-head" data-qz-list><h2>Quizzes</h2>${window.SBSHARE ? SBSHARE.libBtn("quizzes") : ""}<button class="btn small sm-btn" data-act="grp-share-any" data-kind="quiz" aria-label="Share With a Group" title="Share quizzes with a study group: everyone takes them in their own app and sees the best scores">${QZ_GROUP_IC}<span class="sm-lbl">Share With a Group</span></button>${qzArchBtn()}${trashBtn("quiz") || `<button class="btn small trash-btn" data-act="trash-open" data-kind="quiz" aria-label="Recently Deleted" title="Recently Deleted"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}</div>
-    ${chipsHtml()}${q ? `<div class="search-note">Showing quizzes that match “${esc(ui.q.trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
+  return `<div class="view-head" data-qz-list><h2>Quizzes</h2>${window.SBSHARE ? SBSHARE.libBtn("quizzes") : ""}<button class="btn small sm-btn" data-act="grp-share-any" data-kind="quiz" aria-label="Share With a Group" title="Share quizzes with a study group: everyone takes them in their own app and sees the best scores">${QZ_GROUP_IC}<span class="sm-lbl">Share With a Group</span></button>${/* nothing to restore yet: skip the archive and trash icons, like Flashcards */ !all.length && !quizzesAll(true).length && !trashBtn("quiz") ? "" : qzArchBtn() + (trashBtn("quiz") || `<button class="btn small trash-btn" data-act="trash-open" data-kind="quiz" aria-label="Recently Deleted" title="Recently Deleted"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`)}</div>
+    ${all.length ? chipsHtml() : ""}${q ? `<div class="search-note">Showing quizzes that match “${esc(ui.q.trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
     ${list.length ? `<div class="qz-grid rv-grid">${cards}</div>` : `<div class="empty${all.length ? "" : " sb-es"}" style="margin-top:14px">${all.length ? "" : emptyArt("quizzes")}<strong>${all.length ? "No Quizzes Match" : "No Quizzes Yet"}</strong>${all.length ? "Try another course or search." : (inPreview() ? "Make a quiz from one of your flashcard decks." : "Upload your slides, notes or readings and " + esc(aiWho("AI")) + " writes a practice quiz. Or make one from a flashcard deck, or write your own.")}<br><div class="row-actions" style="justify-content:center;margin-top:10px">${inPreview() || all.length ? "" : `<button class="btn primary ai-btn" data-act="qz-ai">${AI_ICON} From Slides or Notes</button>`}<button class="btn${inPreview() ? " primary" : ""}" data-act="qz-from-deck">From a Deck</button><button class="btn" data-act="qz-write">Write Your Own</button></div></div>`}
     <section class="grp-strip"><div class="grp-strip-txt">${QZ_GROUP_IC}<span><b>Study Together</b><span class="mini">Share quizzes with a study group: everyone takes them in their own app and sees the best scores.</span></span></div>
       <div class="grp-strip-btns"><button class="btn small" data-act="grp-page">Study Groups</button></div></section>`;
@@ -24797,7 +24860,8 @@ function viewFlashcards(){
     </article>`;
   }).join("");
   return reviewSwitchHtml() + `<div class="view-head" data-fc-list><h2>Flashcards</h2>
-      ${window.SBSHARE ? SBSHARE.libBtn() : ""}<button class="btn small sm-btn" data-act="grp-share-menu" aria-label="Share or Import" title="Share or Import">${QZ_GROUP_IC}<span class="sm-lbl">Share or Import</span></button>${archBtn()}${trashBtn("deck") || `<button class="btn small trash-btn" data-act="trash-open" data-kind="deck" aria-label="Recently Deleted" title="Recently Deleted"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}</div>
+      ${window.SBSHARE ? SBSHARE.libBtn() : ""}<button class="btn small sm-btn" data-act="grp-share-menu" aria-label="Share or Import" title="Share or Import">${QZ_GROUP_IC}<span class="sm-lbl">Share or Import</span></button>${/* a first-time student has nothing archived or deleted, so the two icon buttons would only be clutter beside the empty state */
+      !decksArr().length && !archivedDecks().length && !trashBtn("deck") ? "" : archBtn() + (trashBtn("deck") || `<button class="btn small trash-btn" data-act="trash-open" data-kind="deck" aria-label="Recently Deleted" title="Recently Deleted"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`)}</div>
     ${reviewHeroHtml()}${chipsHtml()}${ui.q.trim() ? `<div class="search-note">Showing decks that match “${esc(ui.q.trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
     ${ds.length ? `<div class="deck-grid rv-grid">${tiles}</div>` : `<div class="empty${decksArr().length ? "" : " sb-es"}" style="margin-top:14px">${decksArr().length ? "" : emptyArt()}<strong>${deckListArr().length ? "No Decks Match" : "No Decks Yet"}</strong>${decksArr().length ? "Try another course or search." : "Add cards or paste a list, then study them." + (inPreview() ? "" : " Or upload slides and let " + esc(aiWho("AI")) + " make them.")}<br><div class="row-actions" style="justify-content:center;margin-top:10px"><button class="btn primary" data-act="fc-new">New Deck</button>${inPreview() || decksArr().length ? "" : `<button class="btn ai-btn" data-act="fc-ai">${AI_ICON} Create with ${esc(aiWho("AI"))}</button>`}</div></div>`}`;
 }
@@ -24994,7 +25058,7 @@ const archBtn = () => { const n = archivedDecks().length; return `<button class=
 function archivedDecksSheet(){
   const list = archivedDecks();
   openSheet(`<div class="sheet fc-arch-sheet">${head("Archived Decks")}<div class="sheet-body">
-    <p class="mini" style="margin:0 0 10px">${list.length ? "Decks you archived stay here, out of your deck list and reviews, until you restore them." : "No archived decks. Use a deck's Archive button to put it away here without deleting it."}</p>
+    ${list.length ? `<p class="mini" style="margin:0 0 10px">Decks you archived stay here, out of your deck list and reviews, until you restore them.</p>` : `<div class="empty fc-arch-empty"><span class="fc-arch-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><strong>No Archived Decks</strong>Use a deck's Archive button to put it away here without deleting it.</div>`}
     ${list.length ? `<div class="deck-archived"><ul>${list.map(d => { const c = courseOf(d.courseId);
       return `<li><span class="da-name"><b>${esc(d.name)}</b><span class="mini">${esc(c ? courseLabel(c) : "General")} · ${d.cards.length} card${d.cards.length === 1 ? "" : "s"}</span></span><span class="da-btns"><button class="btn small" data-act="fc-unarchive" data-id="${esc(d.id)}">Restore</button><button class="btn small danger" data-act="fc-arch-del" data-id="${esc(d.id)}" aria-label="Delete ${esc(d.name)}">Delete</button></span></li>`; }).join("")}</ul></div>` : ""}</div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button></div></div>`);
@@ -25054,10 +25118,10 @@ function cardSheet(d, cardId){
     <div class="sheet-body">${REQ_NOTE}
       <label class="f"><span class="lh">Front ${REQ}</span><textarea name="front" required data-noenter>${esc(c.front)}</textarea></label>
       <label class="f"><span class="lh">Back ${REQ}</span><textarea name="back" required data-noenter>${esc(c.back)}</textarea></label>
-      <p class="mini" style="margin:0">Level ${c.box} of 5${c.seen ? `, next review ${cardDueOn(c) && cardDueOn(c) > todayISO() ? esc(fmtDate(cardDueOn(c))) : "today"}` : ", not studied yet"}. Right ${c.right}, wrong ${c.wrong}.</p>
+      <div class="cd-prog"><p class="mini" style="margin:0">Level ${c.box} of 5${c.seen ? `, next review ${cardDueOn(c) && cardDueOn(c) > todayISO() ? esc(fmtDate(cardDueOn(c))) : "today"}` : ", not studied yet"}. Right ${c.right}, wrong ${c.wrong}.</p>${c.seen || c.box ? `<button type="button" class="link-btn" id="cdReset">Reset Progress</button>` : ""}</div>
       ${window.SBXR ? SBXR.countsHtml(d, c.id) : ""}
     </div>
-    <div class="sheet-foot"><button type="button" class="btn danger" id="cdDel">Delete</button><button type="button" class="btn" id="cdReset">Reset Progress</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Save Card</button></div>
+    <div class="sheet-foot"><button type="button" class="btn danger" id="cdDel">Delete</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Card</button></div>
   </form>`, fd => {
     const front = String(fd.get("front") || "").trim(), back = String(fd.get("back") || "").trim();
     if (!front || !back) { toast("A card needs both a front and a back"); return false; }
@@ -25067,7 +25131,7 @@ function cardSheet(d, cardId){
     if (links.length) applyChanges(links, null);
   });
   $("#cdDel").addEventListener("click", () => { dlg.close(); const nd = clone(state.decks[d.id]); nd.cards = nd.cards.filter(y => y.id !== cardId); saveDeck(nd, "Card deleted"); });
-  $("#cdReset").addEventListener("click", () => { dlg.close(); const nd = clone(state.decks[d.id]); const x = nd.cards.find(y => y.id === cardId); Object.assign(x, {box: 0, due: "", seen: 0, right: 0, wrong: 0}); saveDeck(nd, "Card progress reset"); });
+  const rs = $("#cdReset"); if (rs) rs.addEventListener("click", () => { dlg.close(); const nd = clone(state.decks[d.id]); const x = nd.cards.find(y => y.id === cardId); Object.assign(x, {box: 0, due: "", seen: 0, right: 0, wrong: 0}); saveDeck(nd, "Card progress reset"); });
 }
 // Paste a list of cards
 const SEPS = {auto: null, tab: "\t", dash: " - ", colon: ":", equals: "=", semicolon: ";", comma: ","};
@@ -25092,10 +25156,11 @@ function parseCards(text, sep, rows){
 }
 function reviewSheet(){
   const course = ui.filter || "all", ids = decksArr().filter(d => course === "all" || d.courseId === course).map(d => d.id);
-  const n = studyCounts(reviewDecks(course)), w = weakSpots(ids), c = course !== "all" && courseOf(course);
+  // the same decks as Start Review above it, so the two show the same numbers (new cards in decks with nothing due count too)
+  const n = studyCounts(readyDecks(course)), w = weakSpots(ids), c = course !== "all" && courseOf(course);
   openSheet(`<div class="sheet">${head(c ? `Review ${courseLabel(c)}` : "Review")}
-    <div class="sheet-body"><div class="menu-list">
-      <button data-act="fc-review-all" data-course="${esc(course)}" ${n.due ? "" : "disabled"}><span>Flashcards Due${n.due ? ` (${dueWords(n)})` : ""}<span class="sub">${n.due ? `Study every card that is due today${n.fresh ? `, plus ${n.fresh} new one${n.fresh === 1 ? "" : "s"}` : ""}` : "Nothing is due right now"}</span></span></button>
+    <div class="sheet-body"><div class="menu-list ml-go">
+      <button data-act="fc-review-all" data-ready="1" data-course="${esc(course)}" ${n.due ? "" : "disabled"}><span>Flashcards Due${n.due ? ` (${dueWords(n)})` : ""}<span class="sub">${n.due ? `Study every card that is due today${n.fresh ? `, plus ${n.fresh} new one${n.fresh === 1 ? "" : "s"}` : ""}` : "Nothing is due right now"}</span></span></button>
       <button data-act="fc-weak" ${w.n ? "" : "disabled"}><span>Weak Spots${w.n ? ` (${w.n})` : ""}<span class="sub">${w.n ? "Practice the cards and questions you keep missing" : "Study or take a quiz first, and anything you keep missing shows up here"}</span></span></button>
     </div></div>
     </div>`);
@@ -25105,7 +25170,7 @@ function addCardSheet(d){
     <div class="sheet-body">
       <label class="f"><span class="lh">Front ${REQ}<span class="hint">term or question</span></span><textarea id="fcFront" rows="3" required data-noenter autofocus placeholder="e.g. Logistic growth"></textarea></label>
       <label class="f"><span class="lh">Back ${REQ}<span class="hint">definition or answer</span></span><textarea id="fcBack" rows="3" required data-noenter placeholder="e.g. Growth that slows as a population nears carrying capacity"></textarea></label>
-      <span class="mini">Ctrl + Enter adds the card and keeps this open for the next one</span>
+      <span class="mini kbd-only">Ctrl + Enter adds the card and keeps this open for the next one</span>
       ${window.SBPRO && SBPRO.openImageCards ? `<p class="fc-pic-add mini">Or cover the labels on a diagram: <button type="button" class="btn small" data-act="pro-cf-open" data-id="${esc(d.id)}">From Slides or a Photo${SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button></p>` : ""}
     </div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button><button type="submit" class="btn primary">Add Card</button></div>
@@ -25360,7 +25425,7 @@ function quizSheet(deckIds){
         <label class="mi-check"><input type="checkbox" name="qt" value="mc"${last.qt.includes("mc") ? " checked" : ""}> Multiple choice</label>
         <label class="mi-check"><input type="checkbox" name="qt" value="tf"${last.qt.includes("tf") ? " checked" : ""}> True or false</label>
         <label class="mi-check"><input type="checkbox" name="qt" value="written"${last.qt.includes("written") ? " checked" : ""}> Written answer</label></div></fieldset>
-      <fieldset><legend>Ask With</legend>${seg("qd", [["fwd", "Front, Answer Back"], ["rev", "Back, Answer Front"], ["mix", "Mixed"]], last.qd)}</fieldset>
+      <fieldset><legend>Ask With</legend>${seg("qd", [["fwd", 'Front <span aria-hidden="true">→</span><span class="sr">, answer</span> Back'], ["rev", 'Back <span aria-hidden="true">→</span><span class="sr">, answer</span> Front'], ["mix", "Mixed"]], last.qd)}</fieldset>
       <p class="mini" style="margin:0">${ai ? `${esc(aiWho("AI"))} writes the questions from these cards, and you check them before the quiz is saved to Quizzes.` : dev ? "The questions come straight from your cards, so the quiz is ready at once and always matches them." : "The questions come straight from your cards. Set up AI in Settings to have them written for you."}</p>
       <p class="status-msg" id="mqStatus" style="margin:0" aria-live="polite"></p>
     </div>
@@ -25544,7 +25609,7 @@ function fcAction(act, el){
     case "fc-card": if (ui.deckId && state.decks[ui.deckId]) cardSheet(state.decks[ui.deckId], id); return true;
     case "fc-study": startStudy([id]); return true;
     case "fc-review-menu": reviewSheet(); return true;
-    case "fc-review-all": if (el.closest("dialog")) dlg.close(); startStudy(reviewDecks(el.dataset.course)); return true;
+    case "fc-review-all": if (el.closest("dialog")) dlg.close(); startStudy((el.dataset.ready ? readyDecks : reviewDecks)(el.dataset.course)); return true;
     // Test yourself for one course: its due and new cards, or every card when none are due
     case "fc-study-course": { if (el.closest("dialog")) dlg.close(); const ids = deckListArr().filter(x => x.courseId === el.dataset.course && x.cards.some(c => !c.draft)).map(x => x.id); if (ids.length) startStudy(ids); else toast("This course has no flashcards yet"); return true; }
     case "fc-review-start": startStudy(readyDecks(el.dataset.course)); return true;
@@ -29579,7 +29644,12 @@ function moveDateSheet(id){
   let next = "";
   try { const o = schOccurrences(tmr, addDays(today, 28)).filter(o => o.type === "meet" && o.id === t.courseId && !o.skipped && o.m.kind !== "Office Hours").sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0)[0]; next = o ? o.date : ""; } catch (e) {}
   const day = d => parse(d).toLocaleDateString(undefined, {weekday: "long", month: "short", day: "numeric"});
-  const opt = (d, label) => `<button type="button" data-md="${d}"><span class="fm-t"><b>${label}</b><span class="sub">${esc(day(d))}</span></span></button>`;
+  const opt = (d, label, note) => `<button type="button" data-md="${d}"><span class="fm-t"><b>${label}</b><span class="sub">${note ? esc(parse(d).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"})) + " · " + esc(note) : esc(day(d))}</span></span></button>`;
+  // the quick picks: tomorrow, the next class, the coming weekend and next Monday, each date once and in order
+  const dow = parse(today).getDay(), sat = addDays(today, ((6 - dow + 7) % 7) || 7), mon = addDays(today, ((8 - dow) % 7) || 7);
+  const quick = [];
+  [[tmr, "Tomorrow", next === tmr ? "next class" : ""], [next, "Next Class"], [sat, dow === 6 || dow === 0 ? "Next Weekend" : "This Weekend"], [mon, "Next Week"]].forEach(([d, l, n]) => { if (d && !quick.some(q => q[0] === d)) quick.push([d, l, n]); });
+  quick.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
   const move = d => {
     const x = state.tasks[id]; if (!isDate(d) || !x) return;
     const n = clone(x); n.due = d; if (n.start && n.start > d) n.start = d;
@@ -29587,7 +29657,7 @@ function moveDateSheet(id){
     applyChanges([{kind: "task", id, after: n}], `${t.due ? "Moved" : "Dated"} ${t.title} to ${fmtShort(d)}`);
   };
   openSheet(`<form class="sheet md-sheet">${head((t.due ? "Move " : "Add a Date: ") + t.title)}<div class="sheet-body">
-      <div class="menu-list md-list">${opt(tmr, next === tmr ? "Tomorrow (next class)" : "Tomorrow")}${next && next !== tmr ? opt(next, "Next Class") : ""}</div>
+      <div class="menu-list md-list">${quick.map(([d, l, n]) => opt(d, l, n)).join("")}</div>
       <label class="f"><span class="lh">Or Pick a Date</span><input type="date" name="due" min="${today}"></label></div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Move</button></div></form>`, fd => {
     const d = String(fd.get("due") || "");
@@ -29718,7 +29788,7 @@ document.addEventListener("click", e => {
     case "course-undrop": undropCourse(id); break;
     case "new-term": if (dlg.open) dlg.close(); setTimeout(newTermSheet, 30); break;
     case "sch-prev": case "sch-next": ui.schWeek = addDays(ui.schWeek || mondayOf(todayISO()), act === "sch-prev" ? -7 : 7); render(); break;
-    case "sch-notices": openSheet(`<div class="sheet">${head("Notices")}<div class="sheet-body sch-ntc-body">${schNoticeHtml}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`); break;
+    case "sch-notices": openSheet(`<div class="sheet">${head(/sch-tiles/.test(schNoticeHtml) ? "This Week" : "Notices")}<div class="sheet-body sch-ntc-body">${schNoticeHtml}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`); break;
     case "sch-today": ui.schWeek = mondayOf(todayISO()); ui.schDay = null; render(); break;
     case "sch-day": ui.schDay = Number(id); render(); break;
     case "sch-mode": {
@@ -37840,9 +37910,11 @@ Return JSON only.`;
         const rec = recent();
         if (rec.length) html.push(grpHtml("Recent Searches", 0, `<span>Recent Searches</span>`, rec.map(r => push(() => { setQuery(r); }, i => rowHtml(i, "recent", esc(r), "", "", "var(--muted)"))).join("")));
         ensureItems();
+        // each suggestion wears the icon of what it makes (a task, a course, cards...), not one shared lightning bolt
+        const SUG_IC = {"Add a Task": "tasks", "Import a Syllabus": "courses", "Review Due Flashcards": "cards", "Upload Files": "files", "Create Flashcards with AI": "study", "Add an Event": "schedule"};
         const sug = ["Add a Task", "Import a Syllabus", "Review Due Flashcards", "Upload Files", "Create Flashcards with AI", "Add an Event"];
         const acts = IX.items.docs.filter(d => d.type === "action" && sug.includes(d.title)).sort((a, b) => sug.indexOf(a.title) - sug.indexOf(b.title));
-        html.push(grpHtml("Suggested Actions", 0, `<span>Suggested Actions</span>`, acts.map(d => push(() => openDoc(d), i => rowHtml(i, "actions", esc(d.title), esc(d.text), "", "var(--accent)"))).join("")));
+        html.push(grpHtml("Suggested Actions", 0, `<span>Suggested Actions</span>`, acts.map(d => push(() => openDoc(d), i => rowHtml(i, SUG_IC[d.title] || "actions", esc(d.title), esc(d.text), "", SUG_IC[d.title] === "study" ? "var(--ai,#7B4FD6)" : "var(--accent)"))).join("")));
         html.push(`<p class="sx-tip">Search finds tasks, courses, flashcards, notes, events, practice quizzes, settings and the text inside your PDFs, Word and PowerPoint files.</p>`);
       }
     } else {
@@ -38986,6 +39058,8 @@ document.head.appendChild(AREA_CSS);
     wire(form);
     const id = STEPS[step].id;
     if (id === "done" && !cheered) { cheered = true; celebrateHere(); }
+    // anonymous usage totals (99-launch.js): how many start the first setup, finish it, or skip it (and at which step)
+    if (!extra()) { try { if (step === 0) SBUSE.mark("ob_started"); if (id === "done") SBUSE.mark(skipped ? "ob_skipped" : "ob_finished"); } catch (e) {} }
     // (the courses step starts at its heading: connecting the school's site comes first there, before typing anything)
     const target = focusHead ? $("#obH") : form.querySelector(".ob-go");
     if (target) try { target.focus({preventScroll: true}); } catch (e) {}
@@ -39037,7 +39111,7 @@ document.head.appendChild(AREA_CSS);
       case "back": if (step > 0) go(step - 1); break;
       case "goto": go(Number(id)); break;
       // Skip Setup ends on the done page, with what was skipped marked Later
-      case "skip": if (extra()) finish(false); else { flushCourse(); markDone(); noteEnd(); skipped = true; queue = []; dir = 1; show(STEPS.length - 1, true); } break;
+      case "skip": if (extra()) finish(false); else { try { SBUSE.mark("ob_skip_at_" + STEPS[step].id); } catch (e) {} flushCourse(); markDone(); noteEnd(); skipped = true; queue = []; dir = 1; show(STEPS.length - 1, true); } break;
       case "finish": finish(true); break;
       case "plan": finish(true, false, true); break;
       case "first-task": finish(true, true); break;
@@ -41671,8 +41745,8 @@ const RM_CORE = (() => {
     const cur = t && t.remind ? String(t.remind) : "";
     const also = new Set(t ? RM_CORE.alsoOf(t) : []), c0 = rmCfg(), nagOn = t && typeof t.nag === "boolean" ? t.nag : c0.nag;
     row.insertAdjacentHTML("afterend", `<label class="f rm-pick"><span class="lh"><span class="lbl">Reminder</span> <span class="hint" id="rmPickHint"></span></span><select name="sbRemind" id="rmPick">${OVR.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-      <div class="f rm-more"><span class="lh"><span class="lbl">Also Remind Me</span></span><div class="rm-chips" role="group" aria-label="Also remind me">${ALSO.map(([v, l]) => `<button type="button" class="chip rm-chip" data-also="${v}" aria-pressed="${also.has(v)}">${esc(l)}</button>`).join("")}</div>
-        <label class="mi-check rm-nag"><input type="checkbox" id="rmNag" ${nagOn ? "checked" : ""}> Keep reminding me until it's done</label></div>`);
+      <details class="f rm-more"${also.size || nagOn ? " open" : ""}><summary class="rm-sum">More Reminders <span class="hint" id="rmSum"></span></summary><div class="rm-in"><span class="lh"><span class="lbl">Also Remind Me</span></span><div class="rm-chips" role="group" aria-label="Also remind me">${ALSO.map(([v, l]) => `<button type="button" class="chip rm-chip" data-also="${v}" aria-pressed="${also.has(v)}">${esc(l)}</button>`).join("")}</div>
+        <label class="mi-check rm-nag"><input type="checkbox" id="rmNag" ${nagOn ? "checked" : ""}> Keep reminding me until it's done</label></div></details>`);
     const pick = $("#rmPick", form), timeIn = form.querySelector('input[name="time"]'), typeSel = form.querySelector("#tfType");
     $$("[data-also]", form).forEach(b => b.addEventListener("click", () => { if (b.disabled) return; const on = b.getAttribute("aria-pressed") !== "true"; if (on && $$('[data-also][aria-pressed="true"]', form).length >= 4) { toast("Up to 4 extra reminders"); return; } b.setAttribute("aria-pressed", String(on)); }));
     const upd = () => {
@@ -41680,6 +41754,7 @@ const RM_CORE = (() => {
       [...pick.options].forEach(o => { if (o.value in RM_CORE.OVR_MIN && o.value !== "0") o.disabled = !timed; if (o.value === "0") o.textContent = timed ? "At Due Time" : "Morning of the Due Date"; });
       $$("[data-also]", form).forEach(b => { const m = b.dataset.also in RM_CORE.OVR_MIN; b.disabled = m && !timed; b.hidden = m && !timed; });
       const more = form.querySelector(".rm-more"); if (more) more.hidden = pick.value === "off";
+      const sum = $("#rmSum", form); if (sum) { const n = $$('[data-also][aria-pressed="true"]:not([hidden])', form).length, nag = $("#rmNag", form); sum.textContent = [n ? n + (n === 1 ? " extra reminder" : " extra reminders") : "", nag && nag.checked ? "repeats until done" : ""].filter(Boolean).join(" · "); }
       if (pick.selectedOptions[0] && pick.selectedOptions[0].disabled) pick.value = "0";
       const def = [];
       if (c.tasks) { if (c.dayBefore) def.push(`1 day before at ${fmtTime(c.dayTime)}`); if (c.hoursBefore && timed) def.push(`${c.hours < 1 ? c.hours * 60 + " min" : c.hours + "h"} before`); if (c.exams && typeSel && MILESTONE(typeSel.value)) def.push("3 days before"); }
@@ -41691,6 +41766,8 @@ const RM_CORE = (() => {
     const delBtn = form.querySelector('[data-act="delete-task"]');
     const editId = t && t.id && state.tasks[t.id] ? t.id : delBtn ? delBtn.dataset.id : null;
     if (pick) pick.addEventListener("change", upd);
+    form.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-also]")) setTimeout(upd, 0); });
+    form.addEventListener("change", e => { if (e.target.id === "rmNag") upd(); });
     const arm = () => {
       const nb = $("#rmNag", form);
       armed = {id: editId, isNew: !editId, val: pick.value, also: $$('[data-also][aria-pressed="true"]:not([disabled])', form).map(b => b.dataset.also), nag: nb ? nb.checked : null};
@@ -44839,6 +44916,8 @@ hook("boot", boot);
     $$("#grpDetail .grp-pane").forEach(p => { p.hidden = p.dataset.pane !== t; });
     newsSeen(g.id, t);
     $$("#grpDetail .grp-tabs [role=tab]").forEach(b => { const on = b.dataset.t === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+    // phones: past the first tab the header folds to a slim title row (103-phone-design.css), so the section starts near the top
+    if (hd) { hd.classList.toggle("grp-sub", t !== tabsOf(g)[0][0]); setTimeout(stickTabs, 0); }
     if (was) hd._html = drawKey(headHtml(g));   // the tab row now matches a fresh draw, so a live update needn't redraw the header for it
     // phones, with the tab row stuck at the top: the new section starts right under it
     const h = $("#grpHead"), tb = h && h.style.getPropertyValue("--grp-stick") && $(".grp-tabs", h), pn = $("#grpPane-" + t);
@@ -44852,7 +44931,7 @@ hook("boot", boot);
     if (!(window.matchMedia && matchMedia("(max-width:639px)").matches)) { h.style.removeProperty("--grp-stick"); return; }
     const top = $("header.top"), cs = top && getComputedStyle(top), bar = top && /fixed|sticky/.test(cs.position) ? top.getBoundingClientRect().height : 0;
     const v = Math.round(bar - t.offsetTop) + "px"; if (h.style.getPropertyValue("--grp-stick") !== v) h.style.setProperty("--grp-stick", v);
-    const on = $(".on", t); if (on && !t._seen) { t._seen = 1; on.scrollIntoView({block: "nearest", inline: "nearest"}); }
+    const on = $(".on", t); if (on && !t._seen) { t._seen = 1; const tr = t.getBoundingClientRect(), r = on.getBoundingClientRect(); t.scrollLeft += r.left - tr.left - (tr.width - r.width) / 2; } // a tab further along is brought to the middle, not to the edge where the one before it shows cut in half
   }
   // A part as drawn, less the numbered ids each companion face's SVG gets (98-companion uniqIds), which differ every draw
   const drawKey = html => html.replace(/-u[0-9a-z]+(?=["')])/g, "");
@@ -44868,8 +44947,8 @@ hook("boot", boot);
     const ms = S.members[g.id] || [], its = S.items[g.id] || [], proj = isProj(g), n = k => its.filter(x => x.kind === k && (k !== "task" || forGroupCourse(g, x.data))).length;
     const bits = [plural(ms.length, "Member")].concat(proj ? (GTL.isDay(g.project_due) ? ["Due " + fmtShort(g.project_due)] : [])
       : [[n("deck"), "Deck", "Decks"], [n("quiz"), "Quiz", "Quizzes"], [n("qa"), "Question", "Questions"], [n("task"), "Deadline", "Deadlines"]].filter(x => x[0]).map(x => plural(x[0], x[1], x[2])));
-    return `<div class="deck-head grp-head g2-head k-${proj ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}" id="grpHead" style="--c:${esc(grpColor(g))}">
-      <div class="g2-band"><span class="g2-kick">${proj ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group"}</span>
+    return `<div class="deck-head grp-head g2-head k-${proj ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}${curTab(g) !== tabsOf(g)[0][0] ? " grp-sub" : ""}" id="grpHead" style="--c:${esc(grpColor(g))}">
+      <div class="g2-band"><span class="g2-kick">${proj ? `<span class="g2-kick-x">Group </span>Project` /* the first word drops on narrow phones, where the whole label was cut to "Group Proje…" */ : isHub(g) ? "Course Hub" : "Study Group"}</span>
         <div class="row-actions">${proj || !featOn(g, "together") ? "" : `<button class="btn g2-session" data-act="room-start">Study Together Now</button>`}${isHub(g) ? "" : `<button class="btn primary" data-act="grp-invite" data-id="${esc(g.id)}">${proj ? "Invite Teammates" : "Invite Classmates"}</button>`}${isOwner(g) ? `<button class="btn" data-act="grp-edit" data-id="${esc(g.id)}" aria-label="${proj ? "Edit project" : "Edit group"}">Edit</button>` : `<button class="btn" data-act="grp-leave" data-id="${esc(g.id)}" aria-label="Leave group">Leave</button>`}</div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${ringIcon(g)}</span>
         <div class="g2-txt"><h2>${esc(g.name)}</h2>
@@ -45218,7 +45297,7 @@ hook("boot", boot);
           <span class="mini grp-rsvp-sum"><b>${yes.length}</b> going${maybe.length ? `, ${maybe.length} maybe` : ""}${yes.length ? ` · ${esc(yes.slice(0, 6).join(", "))}${yes.length > 6 ? ` +${yes.length - 6}` : ""}` : ""}</span></div>
         <div class="grp-item-btns">${isPast ? "" : btn("yes", "I'm In") + btn("maybe", "Maybe") + btn("no", "Can't") + (calCopy(it.id) ? "" : `<button class="btn small" data-act="grp-cal-add" data-id="${esc(it.id)}">Add to My Calendar</button>`)}${mine ? `<button class="btn small" data-act="grp-event-edit" data-id="${esc(it.id)}">Edit</button>` : repBtn(it)}${mine || owner ? `<button class="x-btn" data-act="grp-item-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(it.title)} from the group">${CLOSE}</button>` : ""}</div></li>`;
     };
-    return `<section class="grp-sec" id="grpSessions"><h3 class="fsec">${I_CAL}${isProj(g) ? "Meetings" : "Study Sessions"}<span class="n">${up.length} upcoming</span><span class="spacer"></span>${!isProj(g) && typeof gxOn === "function" && gxOn(g) ? `<button class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>` : `<button class="btn small" data-act="grp-event-new" data-id="${esc(g.id)}">Propose a Time</button>`}</h3>
+    return `<section class="grp-sec" id="grpSessions"><h3 class="fsec">${I_CAL}${isProj(g) ? "Meetings" : "Study Sessions"}<span class="n">${up.length} upcoming</span><span class="spacer"></span>${!isProj(g) && typeof gxOn === "function" && gxOn(g) && !featOn(g, "findtime") ? `<button class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>` : `<button class="btn small" data-act="grp-event-new" data-id="${esc(g.id)}">Propose a Time</button>`}</h3>
       ${loadingLine(g.id) || (all.length ? `<ul class="grp-list">${up.map(it => row(it, false)).join("")}${past.map(it => row(it, true)).join("")}</ul>` : `<p class="grp-none">Nothing planned. Propose a time, like Thursday at 6 pm, and see who can make it.</p>`)}</section>`;
   }
   /* Sessions you're in, on your own calendar */
@@ -47731,7 +47810,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
       <p style="margin:0">Tasks due later show this date in everyone's planner, so the group finishes early with time to check.</p>
       <label class="f"><span class="lh">Team Deadline</span><input type="date" name="td" value="${esc(teamDue(g) || sug)}" min="${todayISO()}"${real ? ` max="${real}"` : ""}></label>
       ${real ? `<p class="mini" style="margin:0">The real deadline is ${esc(fmtShort(real))}.</p>` : ""}</div>
-      <div class="sheet-foot">${teamDue(g) ? `<button type="button" class="btn" data-act="gx-team-clear">Remove</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, fd => {
+      <div class="sheet-foot">${teamDue(g) ? `<button type="button" class="btn danger" data-act="gx-team-clear">Remove</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, fd => {
       const d = String(fd.get("td") || ""); if (!GTL.isDay(d)) return false;
       gxSetTeam(g, d); return true;
     });
@@ -48108,7 +48187,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     } else if (live) {
       body = `<div class="lq-card"><span class="mini">${esc(live.host || "A member")} is running a live quiz · Question ${live.i + 1} of ${live.n}</span><b class="lq-stem">${esc(live.stem)}</b><div class="lq-opts btns">${(live.options || []).map((o, k) => `<button type="button" class="pr-kind${LQ.mine === k ? " on" : ""}${live.reveal && (live.correct || []).includes(k) ? " right" : live.reveal && LQ.mine === k ? " wrong" : ""}" data-act="gx-lq-ans" data-id="${k}"${live.reveal ? " disabled" : ""}><b>${esc(o)}</b>${live.reveal && live.counts ? `<span>${live.counts[k]} chose this</span>` : ""}</button>`).join("")}</div>${live.reveal ? `<p class="mini" style="margin:0">${LQ.mine == null ? "The answer is shown." : (live.correct || []).includes(LQ.mine) ? "You got it." : "Not this time. It's added to your review."}</p>` : ""}</div>`;
     } else body = quizzes.length ? `<p class="grp-none">Quiz each other live: one person hosts, everyone answers on their own device.</p>` : `<p class="grp-none">Share a quiz with the group first, then run it live here.</p>`;
-    return `<section class="grp-sec" id="gxLive">${secHead(gi('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>'), "Live Quiz", null, !LQ.host && quizzes.length ? `<button class="btn small" data-act="gx-lq-start" data-id="${esc(g.id)}">Host a Live Quiz</button>` : "")}${LQ.gid === g.id && !LQ.ok && LQ.ch ? `<p class="mini">Connecting…</p>` : ""}${body}</section>`;
+    return `<section class="grp-sec" id="gxLive">${secHead(gi('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>'), "Live Quiz", null, !LQ.host && quizzes.length ? `<button class="btn small" data-act="gx-lq-start" data-id="${esc(g.id)}" aria-label="Host a Live Quiz">Host a Quiz</button>` : "")}${LQ.gid === g.id && !LQ.ok && LQ.ch ? `<p class="mini">Connecting…</p>` : ""}${body}</section>`;
   }
   const lqDraw = () => { const g = groupOf(LQ.gid); if (g && ui.tab === "groups" && ui.grp === g.id) swapEl("gxLive", lqHtml(g)); };
   function lqStartSheet(g){
@@ -48124,7 +48203,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
   /* Where it all shows */
   function gxPane(g, k){
     const proj0 = isProj(g);
-    const ftSec = (k === "meetings" || (!proj0 && k === "sessions") || (proj0 && k === "overview" && !featOn(g, "meetings"))) ? (() => { const proj = proj0; return featOn(g, "findtime") ? `<section class="grp-sec" id="gxFind">${secHead(gi('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M12 13v3l2 1"/>'), "Find a Time", null, `<button type="button" class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>`)}<p class="grp-none">${proj ? "See when every teammate is free and pick a meeting time that works for all of you." : "See when everyone is free and pick a time to study together."}</p></section>` : ""; })() : "";
+    const ftSec = (k === "meetings" || (!proj0 && k === "sessions") || (proj0 && k === "overview" && !featOn(g, "meetings"))) ? (() => { const proj = proj0; return featOn(g, "findtime") ? `<section class="grp-sec gx-find" id="gxFind"><button type="button" class="gx-find-row" data-act="gx-ft" data-id="${esc(g.id)}"><span class="gx-find-ic" aria-hidden="true">${gi('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M12 13v3l2 1"/>')}</span><span class="gx-find-t"><b>Find a Time</b><span class="mini">${proj ? "See when every teammate is free and pick a meeting time that works for all of you." : "See when everyone is free and pick a time to study together."}</span></span><svg class="gx-find-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></section>` : ""; })() : "";
     // Group Uploads work in every group project: each file counts in its uploader's own storage
     if (!gxOn(g)) return k === "members" ? `<div id="gxPro">${gxProBox(g)}</div>` : proj0 && k === "files" ? (featOn(g, "uploads") ? gxUploadsHtml(g) : "") : ftSec;
     const proj = isProj(g);
@@ -49692,7 +49771,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const strip = `<section class="lib-strip"><span class="lib-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/></svg></span>
       <span class="lib-txt"><b>Decks From Classmates</b><span class="mini">${n == null ? `Shared decks for ${esc(c.code || k)}` : n ? `${plural(n, "deck")} shared for ${esc(c.code || k)}` : `None shared for ${esc(c.code || k)} yet. Share one of yours from its deck page.`}</span></span>
       <button type="button" class="btn small" data-act="lib-open" data-id="${esc(c.id)}">Browse</button></section>`;
-    return n ? strip : `<details class="c2-promo"><summary>${c2Ic(C2_ICONS.shared)}Decks From Classmates<span class="mini">${n === 0 ? "None shared yet" : "Shared decks"}</span></summary>${strip}</details>`;
+    return n ? strip : `<details class="c2-promo"><summary>${c2Ic(C2_ICONS.shared)}Decks From Classmates${n === 0 ? '<span class="mini">None shared yet</span>' : ""}</summary>${strip}</details>`;
   }
   const libBtn = what => { const q = what === "quizzes"; return exploreBtn(q ? "quizzes" : "flashcards") + (can() && coded().length ? `<button class="btn small" data-act="lib-open"${q ? ' data-kind="quiz"' : ""}>Course Library</button>` : ""); };
   const L = {cid: "", all: false, kind: "deck"};
@@ -50213,6 +50292,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // work that can't be handed in any more counts as 0 in what you can still get (not in a look back at an earlier day)
     const missed = asOf instanceof Set ? [] : ts.filter(t => pm.get(t.id) == null && closed(t)), zs = new Set(missed.map(t => t.id));
     const open = ts.filter(t => pm.get(t.id) == null && !zs.has(t.id));
+    // Overdue, not handed in and no mark, more than 3 days past due (not an exam or quiz: those are sat, and the mark is just slow):
+    // the current grade leaves it out, as it does missed work, so it can read far better than the course really is
+    const late3 = asOf instanceof Set || (pretend && typeof pretend === "object" && !Array.isArray(pretend)) ? [] : open.filter(t => t.status !== "done" && t.type !== "Exam" && t.type !== "Quiz" && isDate(t.due) && t.due < addDays(todayISO(), -3));
     const wMarked = marked.reduce((s, t) => s + wOf(t), 0), wZ = missed.reduce((s, t) => s + wOf(t), 0);
     const earned = marked.reduce((s, t) => s + wOf(t) * pm.get(t.id) / 100, 0);
     const wAll = ts.reduce((s, t) => s + wOf(t), 0);
@@ -50238,9 +50320,12 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       need = target => remaining > 0.01 ? GRULES.need(items, RU, D, target) : null;
       projected = cu.pct == null ? null : remaining > 0.01 ? GRULES.finalWith(items, RU, D, cu.pct) : minFinal;
     }
+    // the grade counting missed and long-overdue work as 0 (only when there's some, and marks to compare with)
+    const wL3 = late3.reduce((s, t) => s + wOf(t), 0);
+    const withZeros = !ruled && wMarked > 0 && (wZ + wL3) > 0.01 ? earned / (wMarked + wZ + wL3) * 100 : null;
     const loose = mine.filter(t => wOf(t) == null && !excused(t) && markPct(t) != null);
     const gr = {c, g, R, xc: xcs, xcGot, xcOpen, ruled, dropped: cu.out, ew: cu.ew, pm, items, ts, loose, marked, open, missed, exc: mine.filter(excused), wExc, cats, pts: !!share, unw: unw.length, rest: rest.its.length, restW: rest.w,
-      wMarked: wMarked / D * 100, earned, wAll, D, remaining: remaining / D * 100, wMissed: wZ / D * 100, unlisted, current, base: cu.pct, minFinal, maxFinal, projected, need, done: remaining <= 0.01,
+      wMarked: wMarked / D * 100, earned, wAll, D, remaining: remaining / D * 100, wMissed: wZ / D * 100, late3, wLate3: wL3 / D * 100, withZeros, unlisted, current, base: cu.pct, minFinal, maxFinal, projected, need, done: remaining <= 0.01,
       finish: fill => GRULES.finalWith(items, RU, D, fill)};
     // an unweighted average says where you are, not what's left: there's no total to finish
     if (gr.unw) Object.assign(gr, {done: false, need: () => null, projected: null, remaining: 0, minFinal: 0, maxFinal: 100});
@@ -50876,11 +50961,17 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     }).join("");
   }
   // One plain sentence about where a course stands
+  // "Counting 3 missed or overdue items (21% of the course) as 0: 58.4%": said only when it's at least a point below the current grade
+  function zeroNote(gr){
+    if (gr.withZeros == null || gr.current == null || gr.current - gr.withZeros < 1) return "";
+    const n = (gr.missed || []).length + (gr.late3 || []).length, w = (gr.wMissed || 0) + (gr.wLate3 || 0), L = letterOf(gr.withZeros, gr.g.scale);
+    return `Counting ${n} missed or overdue ${n === 1 ? "item" : "items"} (${fmtW(w)} of the course) as 0: ${fmtP(gr.withZeros)}${L ? " " + L : ""}.`;
+  }
   function gradeLine(gr){
     const g = gr.g, L = p => letterOf(p, g.scale);
     const np = gr.ts.length && !gr.done ? gr.need(g.pass) : null;
     return gr.unw && gr.current != null ? `Unweighted average of ${gr.unw} ${gr.unw === 1 ? "mark" : "marks"}: ${fmtP(gr.current)}${L(gr.current) ? " " + L(gr.current) : ""}. Add weights to make it exact.`
-      : !gr.ts.length ? "No graded tasks yet" : gr.current == null ? `No marks yet. Pass mark ${fmtP(g.pass)}.`
+      : !gr.ts.length ? "No graded tasks yet" : gr.current == null ? "No marks yet." /* the pass mark already shows beside it */
       : gr.final ? `Final ${fmtP(gr.minFinal)}${L(gr.minFinal) ? " " + L(gr.minFinal) : ""}`
       : gr.done ? `${fmtP(gr.minFinal)}${L(gr.minFinal) ? " " + L(gr.minFinal) : ""} on everything marked so far. Not final until a couple of weeks after classes end.`
       : np > 100 ? "Pass mark out of reach. Talk to your instructor."
@@ -50924,7 +51015,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // What an item is worth, for the AI: an estimated weight is said as one, so advice built on it says so too
   const aiWorth = t => howOf(t) === "rest" ? `worth about ${fmtW(wOf(t))} (no weight of its own: a share of the weight the course's other items leave)` : inPts(t) ? `worth about ${fmtW(wOf(t))} (graded by points: its share of the course's points, not a weight from the school)` : weightGuessed(t) ? `worth about ${fmtW(wOf(t))} (estimated from points, not from the school)` : `worth ${fmtW(wOf(t))}`;
   const aiEstNote = gr => gr.pts ? " WEIGHTS ARE ESTIMATES: the school site shows no weights for this course, so each item counts by its share of the points." : gr.ts.some(weightGuessed) ? ` Some weights are estimates from points, not from the school (${gr.ts.filter(weightGuessed).length} of ${gr.ts.length}).` : "";
-  window.SBGRADES = {lines: () => grades().filter(gr => gr.ts.length).map(gr => `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${aiEstNote(gr)}${zeroed(gr) ? " LOOKS WRONG: every mark in this course is 0%, which usually means the marks weren't entered or came from the school site as 0; check them before treating it as failing." : ""}`)};
+  window.SBGRADES = {lines: () => grades().filter(gr => gr.ts.length).map(gr => `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${zeroNote(gr) ? " " + zeroNote(gr) : ""}${aiEstNote(gr)}${zeroed(gr) ? " LOOKS WRONG: every mark in this course is 0%, which usually means the marks weren't entered or came from the school site as 0; check them before treating it as failing." : ""}`)};
   /* For Siri (src/js/96-siri.js): each course's grade worked out here, where the maths is exact, so Ask Studyboard never has to
      do it: the lines() text, then what's needed on the rest of the course for each letter (or that it's locked in or out of reach) */
   window.SBGRADES.siri = () => grades().filter(gr => gr.ts.length).map(gr => {
@@ -50934,7 +51025,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         const n = gr.need(Number(x[1])); return n == null ? "" : `${x[0]} (${fmtP(Number(x[1]))}): ${n <= 0 ? "already locked in" : n > 100 ? "out of reach" : "needs " + fmtN(n) + " on the rest"}`;
       }).filter(Boolean);
     } catch(e) { need = []; }
-    return {courseId: gr.c.id, line: `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " of the course marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${need.length ? " For each letter, on the remaining " + fmtW(gr.remaining) + ": " + need.join("; ") + "." : ""}`};
+    return {courseId: gr.c.id, line: `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " of the course marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${zeroNote(gr) ? " " + zeroNote(gr) : ""}${need.length ? " For each letter, on the remaining " + fmtW(gr.remaining) + ": " + need.join("; ") + "." : ""}`};
   });
   // For the course cards and a course's header
   window.SBGRADES.schoolPass = list => {
@@ -50950,7 +51041,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   }); };
   window.SBGRADES.waiting = () => waitingOf(grades()).map(t => ({title: t.title, course: courseOf(t.courseId) ? courseLabel(courseOf(t.courseId)) : "", weight: wOf(t), ago: waitAgo(t)}));
   window.SBGRADES.goalHtml = c => { try { const gr = courseGrade(c); return gr.ts.length && !gr.g.pf && !gr.unw ? goalField(c, gr) : ""; } catch (e) { return ""; } };
-  window.SBGRADES.now = c => { try { const gr = courseGrade(c); if (!gr.ts.length) return null; return {pct: gr.current, letter: gr.current != null ? letterOf(gr.current, gr.g.scale) : "", marked: gr.wMarked, unw: gr.unw, fmt: fmtP, line: gradeLine(gr), risk: gr.risk, done: gr.done}; } catch (e) { return null; } };
+  window.SBGRADES.now = c => { try { const gr = courseGrade(c); if (!gr.ts.length) return null; return {pct: gr.current, letter: gr.current != null ? letterOf(gr.current, gr.g.scale) : "", marked: gr.wMarked, unw: gr.unw, withZeros: gr.withZeros, late3: (gr.late3 || []).map(t => t.id), missed: (gr.missed || []).map(t => t.id), fmt: fmtP, line: gradeLine(gr), risk: gr.risk, done: gr.done}; } catch (e) { return null; } };
   // The Grades tab of one course
   function gradeCard(c){
     const gr = courseGrade(c), g = gr.g, L = p => letterOf(p, g.scale);
@@ -50982,7 +51073,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     return `<section class="gr-card${gr.risk ? " gr-" + gr.risk : ""}" aria-label="Grades">
       <div class="gr-headrow"><h3>Where You Stand</h3>${riskPill(gr.risk)}<span class="spacer"></span>${settingsBtn}</div>
       <div class="gr-top">
-        <div class="gr-stat"><span class="gr-k">Current Grade</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span><span class="mini">on ${fmtW(gr.wMarked)} of the course marked so far${gr.ruled && gr.R.bonus.got > 0 && gr.base != null ? `, with your ${fmtW(gr.R.bonus.got)} bonus (${fmtP(gr.base)} + ${fmtW(gr.R.bonus.got)})` : ""}${projSame && !gr.done && gr.current != null ? `. You could finish between ${fmtP(gr.minFinal)} and ${fmtP(gr.maxFinal)}` : ""}</span>` : `<span class="gr-v gr-none">No Marks Yet</span><span class="mini">Add a mark below</span>`}</div>
+        <div class="gr-stat"><span class="gr-k">Current Grade</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span><span class="mini">on ${fmtW(gr.wMarked)} of the course marked so far${gr.ruled && gr.R.bonus.got > 0 && gr.base != null ? `, with your ${fmtW(gr.R.bonus.got)} bonus (${fmtP(gr.base)} + ${fmtW(gr.R.bonus.got)})` : ""}${projSame && !gr.done && gr.current != null ? `. You could finish between ${fmtP(gr.minFinal)} and ${fmtP(gr.maxFinal)}` : ""}</span>${zeroNote(gr) ? `<span class="mini gr-zero-note">${esc(zeroNote(gr))}</span>` : ""}` : `<span class="gr-v gr-none">No Marks Yet</span><span class="mini">Add a mark below</span>`}</div>
         ${projSame ? "" : `<div class="gr-stat"><span class="gr-k">Projected Final</span>${gr.projected != null ? `<span class="gr-v">${fmtP(gr.projected)}${L(gr.projected) ? ` <span class="gr-l">${esc(L(gr.projected))}</span>` : ""}</span><span class="mini">${gr.done ? "all work marked" : `if you keep this up. Possible range ${fmtP(gr.minFinal)} to ${fmtP(gr.maxFinal)}`}</span>` : `<span class="gr-v gr-none">Not Yet</span><span class="mini">Needs a first mark</span>`}</div>`}
         <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}${L(g.pass) ? ` <span class="gr-l">${esc(L(g.pass))}</span>` : ""}</span><span class="mini">${g.goal != null && gg ? `<b class="${gg.gap >= 0 ? "gr-ok" : ""}">${esc(gg.text)}</b>` : ""}</span></div>
       </div>
@@ -51058,7 +51149,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const mb = html.indexOf("<!--cd-body-->");
     if (mb >= 0) {
       const tabsM = courseTabs(tab, [["info", "Overview"], ["grades", "Grades"]].concat(window.SBLEC ? [["lectures", "Classes"]] : []));
-      const head = html.slice(0, mb).replace("<!--cd-tabs-->", tabsM), body = html.slice(mb);
+      const head = html.slice(0, mb).replace("<!--cd-tabs-->", tabsM).replace('class="detail-head c2-head"', tab === "info" ? 'class="detail-head c2-head"' : 'class="detail-head c2-head c2-sub"'), body = html.slice(mb);
       if (tab === "grades") { try { return head + (c.dropped ? `<p class="mini gr-drop-note" role="note" style="margin:0 0 10px"><b>Dropped (W).</b> This course is left out of your average and GPA. Its marks are kept here.</p>` : "") + gradeCard(c); } catch (err) { console.warn("grades: card", err); return html; } }
       if (tab === "lectures") return head + (window.SBCLS ? SBCLS.listHtml(c) + SBLEC.listHtml(c, {quiet: true, title: "Other Recordings", skip: new Set(lecturesSkip(c))}) : SBLEC.listHtml(c));
       return head + body;
@@ -51495,10 +51586,10 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     openSheet(`<div class="sheet">${head("Grade Options")}<div class="sheet-body"><div class="menu-list">
         <div class="cap-row"><label for="gPassIn" style="flex:1;font-weight:600">Default Pass Mark<span class="sub">For courses where you haven't set one. Check each course outline.</span></label><input type="number" id="gPassIn" min="0" max="100" step="0.5" value="${esc(r1(s.pass))}"> %</div>${gpaOpt()}${schoolOpt()}
         <label class="mi-check gs-opt"><input type="checkbox" id="gAskIn" ${s.prompt ? "checked" : ""}><span>Ask for My Mark After I Finish Graded Work<span class="sub">A small note a few seconds later. Easy to skip.</span></span></label>
-        <label class="mi-check gs-opt"><input type="checkbox" id="gRwIn" ${s.rescue ? "checked" : ""}><span>Offer Help When My Week Looks Too Full<span class="sub">A Rough Week banner on the Board</span></span></label>
+        <label class="mi-check gs-opt"><input type="checkbox" id="gRwIn" ${s.rescue ? "checked" : ""}><span>Offer Help When My Week Looks Too Full<span class="sub">A Rough Week banner on the Board</span><button type="button" class="link-btn gs-rw-now" data-act="rw-open">Plan a Rough Week Now</button></span></label>
         <label class="mi-check gs-opt"><input type="checkbox" id="gClsIn" ${s.cls ? "checked" : ""}><span>${esc(tr("gb.opt", "Compare My Marks to the Class"))}<span class="sub">${esc(tr("gb.opt.s", "For school-synced courses that share class averages"))}</span></span></label>
         </div></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="rw-open">Plan a Rough Week</button><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
     wireGradeOpts();
   }
   hook("act", act => { if (act !== "gp-opts") return false; gradeOptsSheet(); return true; });
@@ -52067,11 +52158,11 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         <div class="menu-list">
           <div class="cap-row"><label for="gPassIn" style="flex:1;font-weight:600">Default Pass Mark<span class="sub">For courses where you haven't set one. Check each course outline.</span></label><input type="number" id="gPassIn" min="0" max="100" step="0.5" value="${esc(r1(s.pass))}"> %</div>${gpaOpt()}
           <label class="mi-check gs-opt"><input type="checkbox" id="gAskIn" ${s.prompt ? "checked" : ""}><span>Ask for My Mark After I Finish Graded Work<span class="sub">A small note a few seconds later. Easy to skip.</span></span></label>
-          <label class="mi-check gs-opt"><input type="checkbox" id="gRwIn" ${s.rescue ? "checked" : ""}><span>Offer Help When My Week Looks Too Full<span class="sub">A Rough Week banner on the Board</span></span></label>
+          <label class="mi-check gs-opt"><input type="checkbox" id="gRwIn" ${s.rescue ? "checked" : ""}><span>Offer Help When My Week Looks Too Full<span class="sub">A Rough Week banner on the Board</span><button type="button" class="link-btn gs-rw-now" data-act="rw-open">Plan a Rough Week Now</button></span></label>
         <label class="mi-check gs-opt"><input type="checkbox" id="gClsIn" ${s.cls ? "checked" : ""}><span>${esc(tr("gb.opt", "Compare My Marks to the Class"))}<span class="sub">${esc(tr("gb.opt.s", "For school-synced courses that share class averages"))}</span></span></label>
         </div>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="rw-open">Plan a Rough Week</button><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
     $("#gPassIn").addEventListener("change", e => { const v = clampP(Number(e.target.value) || 0); saveG({pass: v, passSrc: "user"}); scheduleRender(); toast(`Default pass mark set to ${fmtP(v)}`); });
     $("#gAskIn").addEventListener("change", e => { saveG({prompt: e.target.checked}); toast(e.target.checked ? "Studyboard will ask for marks" : "Studyboard won't ask for marks"); });
     $("#gRwIn").addEventListener("change", e => { saveG({rescue: e.target.checked}); scheduleRender(); });
@@ -53180,7 +53271,13 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
     const rows = all.map(gr => ({gr, f: fcOf(gr)})).filter(x => x.f && x.f.top);
     if (!gf && !rows.length) return "";
     const head = gf ? `<div class="gi-fc-head"><span class="gi-fc-big">${esc(tr("fc.gpa", "Term GPA likely {mid}", {mid: m.fmtG(gf.p50)}))}</span><span class="mini">${esc(tr("fc.gpaR", "between {lo} and {hi} out of {max}", {lo: m.fmtG(gf.p10), hi: m.fmtG(gf.p90), max: m.fmtG(gf.max)}))}</span></div>` : "";
-    const list = rows.map(({gr, f}) => `<li>${esc(tr("fc.row", "{c}: most likely {l} ({lo} to {hi})", {c: courseLabel(gr.c), l: f.top.letter, lo: m.fmtP(f.p10), hi: m.fmtP(f.p90)}))}</li>`).join("");
+    /* One row per course: the likely range drawn on a scale every course shares, so the bars compare at a glance */
+    const lo0 = rows.length ? Math.max(0, Math.min(60, Math.floor(Math.min(...rows.map(x => x.f.p10)) / 10) * 10)) : 0;
+    const pos = v => Math.max(0, Math.min(100, (v - lo0) / (100 - lo0) * 100)).toFixed(1) + "%";
+    const list = rows.map(({gr, f}) => {
+      const said = tr("fc.row", "{c}: most likely {l} ({lo} to {hi})", {c: courseLabel(gr.c), l: f.top.letter, lo: m.fmtP(f.p10), hi: m.fmtP(f.p90)});
+      return `<li style="--c:${esc(gr.c.color || "var(--accent)")}"><span class="sr">${esc(said)}</span><span class="gi-fc-c" aria-hidden="true">${esc(courseLabel(gr.c))}</span><span class="gi-fc-trk" aria-hidden="true"><i class="gi-fc-band" style="left:${pos(f.p10)};right:calc(100% - ${pos(f.p90)})"></i><i class="gi-fc-mid" style="left:${pos(f.p50)}"></i></span><span class="gi-fc-l" aria-hidden="true">${esc(f.top.letter)}</span><span class="gi-fc-r mini" aria-hidden="true">${esc(m.fmtP(f.p10))}–${esc(m.fmtP(f.p90))}</span></li>`;
+    }).join("");
     return `<section class="gi-card gi-fc" aria-labelledby="giFcH"><h3 id="giFcH">${esc(tr("fc.termTitle", "Where This Term Is Heading"))}</h3>${head}${list ? `<ul class="gi-fc-lines">${list}</ul>` : ""}<p class="gi-fc-why">${esc(tr("fc.termWhy", "Each course's forecast, from your marks so far. Open a course for its letter chances and what would change them."))}</p></section>`;
   }
   X().addSection("page", all => ({order: 10, html: termFcHtml(all)}));
@@ -53411,7 +53508,8 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
     if (D.next) tiles.push(`<div class="gi-dg-tile" style="--c:${esc(D.next.gr.c.color)}"><span class="k">${esc(tr("dg.nextH", "Coming Up"))}</span><b>${esc(D.next.t.title)}</b><span class="mini">${esc(tr("dg.nextS", "{c} · worth {w} · due {due}", {c: courseLabel(D.next.gr.c), w: m.fmtW(D.next.w), due: fmtShort(D.next.t.due)}))}</span></div>`);
     const tl = tiles.length ? `<div class="gi-dg-tiles">${tiles.join("")}</div>` : "";
     // One study pattern, as a tip
-    const H = habitsOf(all).list[0], ht = H ? habitText(H, all) : null;
+    // (on the Grades page, Your Patterns further down already says it, so only the Board's copy carries it)
+    const H = onBoard ? habitsOf(all).list[0] : null, ht = H ? habitText(H, all) : null;
     const tip = ht ? `<div class="gi-dg-tip"><span class="gi-dg-tip-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg></span><span><b>${esc(tr("dg.tipH", "Your Pattern: {t}", {t: ht.title}))}</b><span>${esc(ht.say)}</span></span></div>` : "";
     const count = D.marks.length ? trn("dg.count", D.marks.length, "{n} new mark|{n} new marks") : "";
     return `<section class="gi-card gi-dg" aria-labelledby="giDgH"><div class="gi-dg-head"><h3 id="giDgH">${esc(tr("dg.head0", "This Week in Grades"))}</h3><span class="mini">${esc(range)}${count ? " · " + esc(count) : ""}</span></div>
@@ -65368,7 +65466,7 @@ var TP_DATA = [];
   const EMO = {"sb-signin": "🔑", "sb-connect": "☁️", "sb-signout": "🚪", "un-edit": "🙂", "acct-email": "✉️", "acct-pass": "🔒", "pk-manage": "🔐", "sb-issues": "🔀", "sbc-packs": "🪙", "plan-restore": "♻️", "acct-delete": "🗑️",
     "ess-toggle": "👀", "theme-set": "🌗", shop: "🛍️", "scene-moment": "🌅", "comp-open": "🌱", "comp-set": "📌", "anim-mode": "🎞️", "daily-quote": "📖",
     "text-size": "🔠", "a11y-contrast": "👓", "lang-set": "🌐", "spell-set": "🔤",
-    "area-open": "🎓", dailyIn: "⏱️", capIn: "📆", "avail-open": "🗓️", "acc-toggle": "📈", "exm-toggle": "📝", "wrap-toggle": "🌙", "ap-move": "✈️", "ap-tight": "⏳", "ap-cal": "📅", "g-grades": "💯", "wkr-open": "🗒️", "fgs-open": "🔥", "sbk-open": "📔", "snd-settings": "🎧",
+    "area-open": "🎓", dailyIn: "⏱️", capIn: "📆", "avail-open": "🗓️", "acc-toggle": "📈", "exm-toggle": "📝", "wrap-toggle": "🌙", "ap-move": "✈️", "ap-tight": "⏳", "ap-cal": "📅", "g-grades": "💯", "wkr-open": "🗒️", "fgs-open": "🔥", "sbk-open": "📔", "snd-settings": "🎧", "ap-mode": "✈️", "ap-pro": "✈️", sfx: "🔊", sfxVol: "🔉", alarmVol: "⏰", "fx-sounds": "🎵",
     "ai-setup": "✨", "aivault-open": "🔐", "sx-settings": "🔍", "bd-new-course": "🧩", "calc-open": "🧮", "pro-pr-open": "🖨️",
     "sem-open": "🏫", "lms-open": "🔗", "import-syllabus": "📄", "school-open": "🍎", "cal-export": "🔄", "cal-sync": "🔄", "grp-page": "👥", "room-notices": "📣",
     "rm-open": "🔔", "tz-shift": "🌍", "cap-try": "⚡", "sbw-open": "🧱", "pwa-install": "📲", install: "📲", "desk-version": "💻",
@@ -85122,7 +85220,7 @@ function crunchR2(m, today, call, est, grid, help){
       <ul class="cr2-courses">${order.filter(k => (twBy[k] || 0) > 0.05).sort((a, b) => twBy[b] - twBy[a]).map(k => `<li style="--c:${esc(col(k))}"><span>${esc(lab(k))}</span><span class="cr2-cb"><i style="width:${(twBy[k] / Math.max(...Object.values(twBy)) * 100).toFixed(0)}%"></i></span><b>${fmtHM(twBy[k])}</b></li>`).join("")}</ul>
       <button type="button" class="btn primary cr2-go" data-act="cr-week" data-id="${tw.start}">See What's Driving It</button></section>`;
   const bars = data.map(({W, by}) => `<button type="button" class="cr2-col${W.start === tw.start ? " is-now" : ""}" data-act="cr-week" data-id="${W.start}" aria-label="${esc(`Week of ${fmtShort(W.start)}: ${fmtHM(W.demand) || "0h"} of work, ${LV_WORD[W.levelIdx]}. Open week details`)}">
-      ${W.capacity > 0 ? `<i class="cr2-capm" style="bottom:calc(34px + (100% - 34px) * ${(Math.min(W.capacity, top) / top).toFixed(4)})" title="Study time ${fmtHM(W.capacity)}"></i>` : ""}<span class="cr2-stack${W.demand > W.capacity + 0.25 ? " is-over" : ""}" style="height:${pct(W.demand)}%"><b class="cr2-h">${W.demand >= 0.25 ? fmtHM(W.demand) : ""}</b>${used.map(k => (by[k] || 0) > 0.05 ? `<i style="height:${(by[k] / Math.max(W.demand, 0.01) * 100).toFixed(2)}%;background:${esc(col(k))}"></i>` : "").join("")}</span>
+      ${W.capacity > 0 ? `<i class="cr2-capm" style="bottom:calc(34px + (100% - 34px) * ${(Math.min(W.capacity, top) / top).toFixed(4)})" title="Study time ${fmtHM(W.capacity)}"></i>` : ""}<span class="cr2-stack${W.demand > W.capacity + 0.25 ? " is-over" : ""}" style="height:${pct(W.demand)}%"><b class="cr2-h">${W.demand >= 0.25 ? `<span class="cr2-hl">${fmtHM(W.demand)}</span><span class="cr2-hs" aria-hidden="true">${Math.max(1, Math.round(W.demand))}h</span>` : ""}</b>${used.map(k => (by[k] || 0) > 0.05 ? `<i style="height:${(by[k] / Math.max(W.demand, 0.01) * 100).toFixed(2)}%;background:${esc(col(k))}"></i>` : "").join("")}</span>
       <span class="cr2-x">${esc(fmtShort(W.start))}${W.start === tw.start ? `<em>This Week</em>` : ""}</span></button>`).join("");
   const ticks = []; for (let v = 0; v <= top + 0.01; v += step) ticks.push(v);
   const chart = `<section class="cr2-chart" aria-label="Hours of work by week">
@@ -85221,7 +85319,16 @@ function showSheet(){
   if (!W.past && sug.moves.length) {
     const pv = SH.pv && SH.pv.length ? SH.pv : null, n = sug.moves.length;
     const bI = C.LEVELS.indexOf(sug.before.level), aI = C.LEVELS.indexOf(sug.after.level);
-    box = `<div class="cr-box cr3-box${SH.focus ? " focus" : ""}" id="crSug"><div class="cr3-bh"><h3>Ease This Week</h3><span class="cr3-chg"><span class="cr-pill lv${bI}">${esc(LV_WORD[bI])}</span><span aria-hidden="true">→</span><span class="cr-pill lv${aI}">${esc(LV_WORD[aI])}</span></span></div>
+    // when the level word stays the same ("Crunch → Crunch" said nothing), show the load itself going down
+    const sameLv = aI === bI, B = sug.before || {}, A = sug.after || {};
+    const useScore = !sameLv || Math.abs((B.score || 0) - (A.score || 0)) >= 0.05;
+    // scaled to the numbers this sheet already shows (the suggester's model counts load a little differently)
+    const shown = useScore ? (W.capacity > 0 ? W.demand / W.capacity : W.score) : W.peak, b0 = useScore ? B.score : B.peak, a0 = useScore ? A.score : A.peak;
+    const aShown = b0 > 0 ? shown * a0 / b0 : a0;
+    const bTxt = sameLv ? ratioText(shown) : LV_WORD[bI], aTxt = sameLv ? ratioText(aShown) : LV_WORD[aI];
+    const chgLbl = sameLv ? `${useScore ? "Week load" : "Busiest day"} ${bTxt} to ${aTxt}, still ${LV_WORD[aI]}` : `${LV_WORD[bI]} to ${LV_WORD[aI]}`;
+    const chg = `<span class="cr3-chg" role="img" aria-label="${esc(chgLbl)}">${sameLv ? `<span class="cr3-chg-k">${useScore ? "Load" : "Busiest Day"}</span>` : ""}<span class="cr-pill lv${bI}">${esc(bTxt)}</span><span aria-hidden="true">→</span><span class="cr-pill lv${aI}">${esc(aTxt)}</span></span>`;
+    box = `<div class="cr-box cr3-box${SH.focus ? " focus" : ""}" id="crSug"><div class="cr3-bh"><h3>Ease This Week</h3>${chg}</div>
       <p class="mini" style="margin:0">${n === 1 ? "Start one task earlier" : `Start ${n} tasks earlier`}${aI === bI ? " to make this week a little lighter" : ""}. Due dates stay as they are.</p>
       <ul class="cr3-moves">${sug.moves.map(x => { const t = state.tasks[x.id]; return `<li style="--c:${esc(colorOf(t && t.courseId))}"><b>${esc(x.title)}</b><span class="mini">${esc(moveText(x))}</span></li>`; }).join("")}</ul>
       ${pv ? previewHtml(ws, pv) : ""}
@@ -85238,7 +85345,11 @@ function showSheet(){
     return `<p class="cr3-why">${LV_WORD[W.levelIdx]} because ${esc(what)} ${n === 1 ? "lands" : "land"} this week${W.demand <= W.capacity + 0.25 ? ", even though the hours fit" : `, more than the hours alone (${LV_WORD[W.hoursLevel]}) suggest`}.</p>`;
   })();
   const LV_COL = ["#4C9BE8", "#3FA866", "#D9A21B", "#E8833A", "#D3352A"], dem = isDay ? D.demand : W.demand, cap = isDay ? D.capacity : W.capacity;
-  const html = `<form class="sheet cr-sheet cr3">${bandHead(title, crIcon(lvIdx), LV_COL[lvIdx] || "#4C9BE8", `${LV_WORD[lvIdx]} · ${esc(reasons)}`)}<div class="sheet-body">
+  // the line under the title stays short (it ran to "…" on a busy week): how many things are due; the full list is under
+  // What's Driving This Week. A day keeps its own short wording.
+  const nDue = Object.values((isDay ? D.counts : W.counts) || {}).reduce((a, b) => a + b, 0);
+  const subLine = isDay || !nDue ? reasons : `${nDue} ${nDue === 1 ? "thing" : "things"} due`;
+  const html = `<form class="sheet cr-sheet cr3">${bandHead(title, crIcon(lvIdx), LV_COL[lvIdx] || "#4C9BE8", `${LV_WORD[lvIdx]} · ${esc(subLine)}`)}<div class="sheet-body">
     <div class="cr3-sum"><div><b>${fmtHM(dem) || "0h"}</b><span>of work</span></div><div><b>${fmtHM(cap) || "0h"}</b><span>of study time</span></div><div><b class="${dem > cap + 0.25 ? "over" : ""}">${cap > 0 ? (dem / cap).toFixed(1) + "×" : "–"}</b><span>${dem > cap + 0.25 ? fmtHM(dem - cap) + " over" : "fits"}</span></div></div>
     ${dayEx}${whyHtml}${isDay && window.SBAUTOPILOT ? SBAUTOPILOT.dayRow(D.date) : ""}${strip}${box}
     <h3 class="cr3-h">${isDay ? "On This Day" : "What's Driving This Week"}</h3>
@@ -88465,7 +88576,7 @@ const rowLine = t => { if (!t || !MILESTONE(t.type) || t.status === "done") retu
 const courseExams = c => upcoming().filter(t => t.courseId === c.id).slice(0, 3);
 function courseHtml(c){
   const list = courseExams(c); if (!list.length) return "";
-  return c2Box("exams", "Upcoming Exams", list.length, `<ul class="pp-exams">${list.map(t => { const sm = summaryOf(t), d = dayDiff(todayISO(), t.due); const ch = chipHtml(t), ln = sm ? (ch ? sm.line.replace(/ · readiness \d+%/, "") : sm.line) : ""; return `<li><button type="button" class="pp-ex-main" data-act="edit-task" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span class="mini">${esc(fmtDate(t.due))}${t.time ? " at " + esc(fmtTime(t.time)) : ""} · ${d === 0 ? "today" : d === 1 ? "tomorrow" : d + " days"}${ln ? " · " + esc(ln) : ""}</span>${ch}</button><button type="button" class="btn small ${sm ? "" : "primary"}" data-act="exam-plan" data-id="${esc(t.id)}">${sm ? "Prep Plan" : "Plan My Prep"}</button></li>`; }).join("")}</ul>`);
+  return c2Box("exams", "Upcoming Exams", list.length, `<ul class="pp-exams">${list.map((t, i) => { const sm = summaryOf(t), d = dayDiff(todayISO(), t.due); const ch = chipHtml(t), ln = sm ? (ch ? sm.line.replace(/ · readiness \d+%/, "") : sm.line) : ""; return `<li><button type="button" class="pp-ex-main" data-act="edit-task" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span class="mini">${esc(fmtDate(t.due))}${t.time ? " at " + esc(fmtTime(t.time)) : ""} · ${d === 0 ? "today" : d === 1 ? "tomorrow" : d + " days"}${ln ? " · " + esc(ln) : ""}</span>${ch}</button><button type="button" class="btn small ${sm || i ? "" : "primary"}" data-act="exam-plan" data-id="${esc(t.id)}">${sm ? "Prep Plan" : "Plan My Prep"}</button></li>`; }).join("")}</ul>`);
 }
 /* the companion */
 function offer(){
@@ -89003,10 +89114,16 @@ function linkChange(examId, deckId, cardId, on){
 // the "Counts Toward" list for the Edit Card and Edit Deck sheets (empty with no upcoming exams)
 function countsHtml(d, cardId){
   const xs = upcomingExams(d.courseId); if (!xs.length) return "";
-  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">exams that ${cardId ? "this card" : "this deck"} helps you get ready for</span></legend>${xs.map(t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some";
+  const row = t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some", own = t.courseId === d.courseId;
     // a deck with only some of its cards picked: unticked, with how many (ticking it makes the whole deck count)
     const some = s === "some" ? (n => ` · ${n} of ${d.cards.filter(x => !x.draft).length} cards count`)((t.readyCards[d.id] || []).length) : "";
-    return `<label class="mi-check"><input type="checkbox" name="xrFor" value="${esc(t.id)}" data-was="${on ? 1 : 0}"${on ? " checked" : ""}> <span>${esc(t.title)} <span class="mini">${esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""}${s === "auto" ? " · picked automatically" : ""}${some}</span></span></label>`; }).join("")}</fieldset>`;
+    // the date and the rest go on their own quiet line under the exam's name; this deck's own course goes unsaid
+    return {on, html: `<label class="mi-check"><input type="checkbox" name="xrFor" value="${esc(t.id)}" data-was="${on ? 1 : 0}"${on ? " checked" : ""}><span>${esc(t.title)}<span class="sub">${esc(fmtDate(t.due))}${c && !own ? " · " + esc(courseLabel(c)) : ""}${s === "auto" ? " · picked automatically" : ""}${some}</span></span></label>`}; };
+  // this deck's course first; every other course's exams fold away (open if one of them is already ticked)
+  const mine = xs.filter(t => t.courseId === d.courseId || !d.courseId).map(row), rest = xs.filter(t => d.courseId && t.courseId !== d.courseId).map(row);
+  const restOn = rest.some(r => r.on);
+  const more = rest.length ? (mine.length ? `<details class="xr-more"${restOn ? " open" : ""}><summary>Other Courses' Exams <span class="n">${rest.length}</span></summary>${rest.map(r => r.html).join("")}</details>` : rest.map(r => r.html).join("")) : "";
+  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">exams that ${cardId ? "this card" : "this deck"} helps you get ready for</span></legend>${mine.map(r => r.html).join("")}${more}</fieldset>`;
 }
 // the changes from that list, as the sheet is saved
 function countsChanges(form, deckId, cardId){
@@ -90773,7 +90890,8 @@ function offerHtml(t){
   return BD.isBig(t) && !bdNo(t.id) && !started ? `<div class="bd-panel offer"><div><b>This looks big.</b><span class="mini" style="display:block">Split it into milestones, scheduled backward from the due date.</span></div><button type="button" class="btn small primary" data-act="bd-open" data-id="${esc(t.id)}">Break It Down</button><button type="button" class="icon-btn sm bd-x" data-act="bd-no" data-id="${esc(t.id)}" aria-label="Don't suggest this for ${esc(t.title)}" title="Don't suggest this again">${CLOSE}</button></div>`
     : "";
 }
-const bdLink = id => `<p class="mini bd-new-link"><button type="button" class="link-btn" data-act="bd-open" data-id="${esc(id)}">Break It Down</button></p>`;
+// a row that says what it does, not a lone blue link at the top of the form
+const bdLink = id => `<div class="bd-new-link"><button type="button" class="bd-row" data-act="bd-open" data-id="${esc(id)}"><span class="bd-row-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M8 12h12M12 18h8"/><circle cx="4" cy="12" r=".6" fill="currentColor"/><circle cx="8" cy="18" r=".6" fill="currentColor"/></svg></span><span class="bd-row-t"><b>Break It Down</b><span class="mini">Split it into steps, each with its own date</span></span><svg class="bd-row-go" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>`;
 // Tasks whose Break It Down suggestion was waved off
 const bdNo = id => !!((bdMem().no || {})[id]);
 function bdNoSet(id){
@@ -92819,7 +92937,7 @@ function openStreak(){
   if (dlg.open) dlg.close();
   SG = true;
   openSheet(`<div class="sheet fgs-sheet">${head(tr("streak.title", "Study Streak"))}<div class="sheet-body fgs-body"></div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">${esc(tr("review.close", "Close"))}</button></div></div>`);
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${esc(tr("review.close", "Close"))}</button></div></div>`);
   drawStreak();
 }
 dlg.addEventListener("close", () => { SG = false; });
@@ -92937,7 +93055,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   const VERSION = "1.15.9";
   // The support address shown in the policies and About
   const SUPPORT = "support@studyboardapp.com";
-  const UPDATED = "December 1, 2026", TERMS_UPDATED = "November 16, 2026";
+  const UPDATED = "December 8, 2026", TERMS_UPDATED = "December 8, 2026";
   const FIRST_YEAR = 2026;
   const contact = () => `<a href="mailto:${esc(SUPPORT)}">${esc(SUPPORT)}</a>`;
   const year = () => { const y = new Date().getFullYear(); return y > FIRST_YEAR ? FIRST_YEAR + "–" + y : String(FIRST_YEAR); };
@@ -92949,14 +93067,17 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
 <p>Studyboard is a planner for courses, deadlines, notes and flashcards, run by Connor Pelkmans, who publishes it as Studyboard ("we"). This page explains, in plain words, what we collect, why, who else handles it, how long we keep it and how to delete it. The short version: without an account your work stays on your device; with a free account it is also kept online so it syncs between your devices. There are no ads, and nothing in Studyboard tracks you or sells your data.</p>
 
 <h3>Where your planner is kept</h3>
-<p>You can use Studyboard without an account. Then your courses, tasks, notes, flashcards, grades and settings are saved only on the device you use (in the browser's storage on the website, or in the app's folder on desktop and phone), and nothing leaves it except through the optional features below. With a free account they are also kept in your account on our servers (see Your account and synced data, below), so they are the same on every device you sign in on, and a copy stays on each device so Studyboard keeps working offline. Either way, what always stays on your device and is never sent to us: your daily backups, your AI keys (unless you choose to share them between your devices, described below), and your school-site connections, including a school calendar link or a Canvas access token. If you turn on folder backups, copies are also written to the folder you pick.</p>
+<p>You can use Studyboard without an account. Then your courses, tasks, notes, flashcards, grades and settings are saved only on the device you use (in the browser's storage on the website, or in the app's folder on desktop and phone), and nothing leaves it except through the optional features below. With a free account they are also kept in your account on our servers (see Your account and synced data, below), so they are the same on every device you sign in on, and a copy stays on each device so Studyboard keeps working offline. Either way, what always stays on your device and is never sent to us: your daily backups, your AI keys (unless you choose to share them between your devices, described below), and your school-site connections, including a school calendar link. If you turn on folder backups, copies are also written to the folder you pick.</p>
 <p>On the website, Studyboard asks your browser to keep its storage permanently, so the browser does not clear it on its own to free up space or after a while without a visit. Most browsers agree once Studyboard is installed as an app or added to the Home Screen, and Settings shows whether yours has. Clearing your browser's site data removes this device's copy and its daily backups. Without an account that is everything, so make an account or export a backup now and then; with one, what is in your account stays and comes back when you sign in again (changes made offline that hadn't synced yet are lost). Access tokens and similar secrets are kept locked (encrypted) in the device's secure storage: the system keychain in the apps, and an encrypted store in the browser on the website.</p>
 
 <h3>No ads, no tracking</h3>
-<p>Studyboard has no third-party analytics, advertising or tracking tools, and it sets no tracking cookies. We do not track you across other apps or websites, and we do not sell or share your data for advertising. The only things stored in your browser are the ones needed to work: your data, settings and sign-in. Apart from syncing your planner to your account if you have one, Studyboard sends only three things on its own: anonymous crash reports, described next, anonymous upgrade counts, and the daily version check.</p>
+<p>Studyboard has no third-party analytics, advertising or tracking tools, and it sets no tracking cookies. We do not track you across other apps or websites, and we do not sell or share your data for advertising. The only things stored in your browser are the ones needed to work: your data, settings and sign-in. Apart from syncing your planner to your account if you have one, Studyboard sends only four things on its own: anonymous crash reports, anonymous upgrade counts, the daily version check and anonymous usage totals, each described below.</p>
 <h3>The daily version check and usage totals</h3>
-<p>Once a day, the app asks our server whether your version of Studyboard is still OK, so we can ask you to update if a version has a problem (for example, pausing syncing on a version that could lose changes). It sends the app version and the kind of device (website, installed app, desktop, iPhone or iPad, or Android), and nothing else. The server adds one to that day's total for that kind of device, signed in or not. It does not keep your IP address, a device ID or anything else that could identify you or your device: we can see how many devices used Studyboard on a day, not whose they were.</p>
+<p>Once a day, the app asks our server whether your version of Studyboard is still OK, so we can ask you to update if a version has a problem (for example, pausing syncing on a version that could lose changes). It sends the app version and the kind of device (website, installed app, desktop, iPhone or iPad, or Android), and nothing else. The server adds one to that day's total for that kind of device, signed in or not, and to that day's total for that version. It does not keep your IP address, a device ID or anything else that could identify you or your device: we can see how many devices used Studyboard on a day, not whose they were.</p>
 <p>If you have an account, we also count how many accounts used Studyboard each day, and how many of each day's new accounts come back later. The note that your account was active today is deleted when that night's count is made; only the totals are kept.</p>
+<h3>Anonymous usage totals</h3>
+<p>To learn which parts of Studyboard help students and which to improve, the app keeps a short note on your device during the day: which parts you opened (for example "Flashcards", "Focus timer" or "Exam Prep", each just once, with no count or time), how many focus minutes you logged, how many flashcards you reviewed, and roughly how long Studyboard took to open the first time that day (a range such as "1 to 2 seconds"). The next day it sends that note once, with your browser's language (two letters, such as "en"), and deletes it. The server adds each item to that day's totals and keeps nothing else. The note never holds your tasks, notes, courses, cards, anything you typed, your account, a device ID or when you did anything, and your IP address isn't kept. We can see, for example, that 30% of devices used the Focus timer on a day, not who did. This is on by default (off if your browser sends Do Not Track or Global Privacy Control). Turn it off any time in Settings, Share Anonymous Usage Totals; today's note is deleted at once.</p>
+<p>From what we already store for accounts, we also count, as totals: how many of each day's new accounts added a course, a task or a deck on their first day, how many accounts saved something in the last 7 and 30 days, how many pay or are on a free trial, how many credits were earned, bought and spent, and how many accounts were deleted each day (by how old they were). Nothing is kept per person for these counts.</p>
 <h3>Invite links</h3>
 <p>Your invite link carries a short code tied to your account. When someone makes an account from it, we record that they joined from your invite, so that once 3 friends have joined you get a free month of Pro. To stop people inviting themselves, we also keep a scrambled code for the device the invite was opened on (not the device's own id) and compare email addresses, so a second account on the same device or a variation of the same address doesn't count. You see how many friends joined, not who they are, and they don't see anything about you beyond what you put in your message.</p>
 
@@ -92969,7 +93090,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
 <p>When Studyboard hits an error (a crash, a failed sync or a broken screen), it can send a short report so we can fix the bug. A report holds the kind of error and where in the code it happened, the app version, the platform (website, installed app, desktop or iPhone/iPad app), whether you have a free or paid plan, the theme in use, and the last few actions of the app itself (such as which tab was open). It never contains your tasks, notes, courses, files, email address, account id, AI keys or anything you typed, and it is not linked to you: it carries a random number made on your device that is not your account (deleted when you switch reports off) and a one-way scrambled form of your network address, scrambled with a secret only our server holds together with the date, so it can't be traced back or matched from one day to the next, kept with the report only to stop one device from flooding us with reports. We do not use reports for advertising or tracking and never share them. They are kept for about 30 days. This is on by default (off if your browser sends Do Not Track or Global Privacy Control). Turn it off any time in Settings, Send Anonymous Crash Reports. On iPhone and iPad, Apple may also give us crash logs through App Store Connect if you chose to share app analytics with developers in your device's settings. Reports go to our own Supabase project, and, if we turn it on, to Sentry (Functional Software, Inc.), an error-tracking service that receives the same anonymous report and keeps it for no more than 30 days.</p>
 
 <h3>Your account and synced data</h3>
-<p>If you create an account, we store your email address. Your password is never stored or seen by anyone, including us: our hosting provider, Supabase (Supabase Auth), keeps only a salted hash of it (a one-way code), which can check a password you type but can't be turned back into it. No one can look up your password, so if you forget it you reset it by email. If you sign in with Apple, Google or Microsoft instead, you have no Studyboard password: that company confirms who you are and gives us your email address (with Apple you can choose to share a private relay address that forwards to you) and, if you allow it, your name. We don't receive your password for that account or anything else from it. Your planner then syncs between your devices (what you made before signing up comes along), so your courses, tasks, notes, flashcards, settings and file records are stored on our Supabase project, in your account. With Studyboard Pro, a weekly backup copy of your planner is also kept in your account for 30 days, so you can restore an earlier version. Each account can only read its own rows (what you post in a study group is the one exception: the group's members can see it, as described below). We also keep the name and type of each device signed in to your account, how much storage your account uses (for the plan limits), and your plan status. Your AI keys stay on the device unless you turn on AI Keys on All My Devices in Settings (or use Add AI to Another Device, described under AI below): then they are locked on your device with a passphrase only you know, and only the scrambled copy is stored, so we cannot read them. They are always left out of the backup files you export. School calendar links and Canvas access tokens are never synced. Your newest companion chats are also synced to your account. When you make an account, or the first time you use one, we ask for your birthday once to check that you are 13 or older: it is never shown to anyone. If the birthday is under 13, no account is made (or the account is deleted with everything stored for it), the birthday is not kept, and the device remembers the refusal so it can't make an account afterwards.</p>
+<p>If you create an account, we store your email address. Your password is never stored or seen by anyone, including us: our hosting provider, Supabase (Supabase Auth), keeps only a salted hash of it (a one-way code), which can check a password you type but can't be turned back into it. No one can look up your password, so if you forget it you reset it by email. If you sign in with Apple, Google or Microsoft instead, you have no Studyboard password: that company confirms who you are and gives us your email address (with Apple you can choose to share a private relay address that forwards to you) and, if you allow it, your name. We don't receive your password for that account or anything else from it. Your planner then syncs between your devices (what you made before signing up comes along), so your courses, tasks, notes, flashcards, settings and file records are stored on our Supabase project, in your account. With Studyboard Pro, a weekly backup copy of your planner is also kept in your account for 30 days, so you can restore an earlier version. Each account can only read its own rows (what you post in a study group is the one exception: the group's members can see it, as described below). We also keep the name and type of each device signed in to your account, how much storage your account uses (for the plan limits), and your plan status. Your AI keys stay on the device unless you turn on AI Keys on All My Devices in Settings (or use Add AI to Another Device, described under AI below): then they are locked on your device with a passphrase only you know, and only the scrambled copy is stored, so we cannot read them. They are always left out of the backup files you export. School calendar links are never synced. Your newest companion chats are also synced to your account. When you make an account, or the first time you use one, we ask for your birthday once to check that you are 13 or older: it is never shown to anyone. If the birthday is under 13, no account is made (or the account is deleted with everything stored for it), the birthday is not kept, and the device remembers the refusal so it can't make an account afterwards.</p>
 <p>Like any online service, the people who run the server can technically reach what is stored on it. We only look at it to keep the service working, fix a problem you ask us to look into, or comply with the law.</p>
 
 <h3>Uploaded files</h3>
@@ -92989,7 +93110,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
 <p>If you paste a calendar link instead, it is saved on that device only. It works like a password to your calendar, so it is never synced to your account and never put in a backup or export. On the website and phone the link is passed through a small function on our server that fetches the calendar for you and stores nothing. Studyboard does not ask for or use Canvas access tokens. A token an earlier version saved on a device is deleted from it, and you can also delete it in Canvas (Account, Settings). Studyboard only reads from your school's site. What it brings in (due dates, grades, announcements) becomes part of your planner and syncs to your account like everything else if you have one.</p>
 
 <h3>Optional: reminders, calendar link, study groups</h3>
-<p><b>Phone and desktop reminders</b> need your device's push address and your upcoming reminders (task titles and times for the next two weeks) to be stored on our server so a notification can arrive when Studyboard is closed. The notification itself is delivered by your browser or phone maker's push service (Google, Apple or Mozilla). <b>Calendar Sync</b> stores a private link token and your choices so your calendar app can fetch your deadlines. <b>Study groups, shared decks and Study Together rooms</b> share the display name and the decks, deadlines and messages you choose to share with the people in that group. Members of a group can see what is posted in it and who posted it, including messages, shared tasks, quiz scores, check-ins and focus time. Someone with a group's invite code can see only its name, course, member count and owner's name before joining. <b>Friends</b> see each other's display name and @username, and nothing else. A friend request needs your exact username or your friend link: nobody can search for you, Studyboard never reads your contacts, and blocking someone ends the friendship. If you report something in a group, the report keeps a short copy of what was reported so we can review it. Turn any of these off, or leave a group, and it stops. <b>Voice and shortcut capture</b> (optional, for example "Hey Siri, add a task") stores a private capture token (only a hash of it, shown to you once) and the short notes you send, in an inbox on our server until your app collects them; you can revoke the token any time, and everything is deleted with your account. <b>Email to Studyboard</b> (Pro, optional) gives you a private email address. An email you forward to it passes through our email service (Cloudflare) and waits in the same inbox on our server, as its subject, the sender's address and up to 6,000 characters of its text, until your app collects it (it is then deleted within 7 days, and after 30 days at the latest). Your app reads it, with your AI provider if you have agreed to that, and shows you what it found before anything is added. You can make a new address or turn it off at any time. <b>Two-way calendar sync</b> (Pro, optional) connects your Google or Outlook calendar when you ask it to. We keep that account's sign-in, encrypted, so Studyboard can keep a calendar called Studyboard up to date there; it only ever writes to that calendar. For Outlook, if you choose, it also reads your other events (with their titles, or as busy times only); for Google Calendar it doesn&rsquo;t read your other events so your plan can work around them, and they are saved in your planner like your other events. Disconnect any time, which also removes our access; it is deleted with your account. <b>Record a Lecture</b> (Pro, optional) uses your microphone only while you are recording. Live captions use your browser's own speech service, which may send the audio to the browser's maker (Google, in Chrome). A recording you choose to keep is stored with your files, and Transcribe with AI sends the audio to Studyboard AI Pro (with a paid Pro plan, transcribed by a model Cloudflare runs) or to Google or OpenAI with your own key, like other AI features. <b>Share links and the Course Library:</b> when you make a link for a deck, note or quiz, anyone who has the link can see its text and your display name, without an account, until you stop sharing it. If you have Pro, a shared deck can include its picture cards, with their pictures; anyone with the link can open and add them, and public pages never show them. A deck you list in the Course Library can be found by anyone who looks up that course code; it shows your display name, the school you picked and how many people saved a copy. <b>Published flashcards and quizzes:</b> if you choose Publish on a shared deck or quiz, it gets a public page on studyboardapp.com that anyone can find, including through search engines such as Google, showing its cards or questions, your username, your school and when it was updated, until you unpublish it. Your username is chosen by you, unique, and also visible to people you share with. Your study progress, photos and stickers are never shared. Shared items can be reported, and we review reports. When we remove something after a copyright notice, we keep a record of what was removed, the notice and the date, also after the account that shared it is deleted (without the account). The first time you share with a link or publish, we keep a record that you agreed to the sharing rules in the Terms, with the date and the version of the Terms.</p>
+<p><b>Phone and desktop reminders</b> need your device's push address and your upcoming reminders (task titles and times for the next two weeks) to be stored on our server so a notification can arrive when Studyboard is closed. The notification itself is delivered by your browser or phone maker's push service (Google, Apple or Mozilla). <b>Calendar Sync</b> stores a private link token and your choices so your calendar app can fetch your deadlines. <b>Study groups, shared decks and Study Together rooms</b> share the display name and the decks, deadlines and messages you choose to share with the people in that group. Members of a group can see what is posted in it and who posted it, including messages, shared tasks, quiz scores, check-ins and focus time. Someone with a group's invite code can see only its name, course, member count and owner's name before joining. <b>Friends</b> see each other's display name and @username, and nothing else. A friend request needs your exact username or your friend link: nobody can search for you, Studyboard never reads your contacts, and blocking someone ends the friendship. If you report something in a group, the report keeps a short copy of what was reported so we can review it. Turn any of these off, or leave a group, and it stops. <b>Voice and shortcut capture</b> (optional, for example "Hey Siri, add a task") stores a private capture token (only a hash of it, shown to you once) and the short notes you send, in an inbox on our server until your app collects them; you can revoke the token any time, and everything is deleted with your account. <b>Email to Studyboard</b> (Pro, optional) gives you a private email address. An email you forward to it passes through our email service (Cloudflare) and waits in the same inbox on our server, as its subject, the sender's address and up to 6,000 characters of its text, until your app collects it (it is then deleted within 7 days, and after 30 days at the latest). Your app reads it, with your AI provider if you have agreed to that, and shows you what it found before anything is added. You can make a new address or turn it off at any time. <b>Two-way calendar sync</b> (Pro, optional) connects your Google or Outlook calendar when you ask it to. We keep that account's sign-in, encrypted, so Studyboard can keep a calendar called Studyboard up to date there; it only ever writes to that calendar. For Outlook, if you choose, it also reads your other events (with their titles, or as busy times only) so your plan can work around them, and they are saved in your planner like your other events. For Google Calendar it doesn&rsquo;t read your other events. Disconnect any time, which also removes our access; it is deleted with your account. <b>Record a Lecture</b> (Pro, optional) uses your microphone only while you are recording. Live captions use your browser's own speech service, which may send the audio to the browser's maker (Google, in Chrome). A recording you choose to keep is stored with your files, and Transcribe with AI sends the audio to Studyboard AI Pro (with a paid Pro plan, transcribed by a model Cloudflare runs) or to Google or OpenAI with your own key, like other AI features. <b>Share links and the Course Library:</b> when you make a link for a deck, note or quiz, anyone who has the link can see its text and your display name, without an account, until you stop sharing it. If you have Pro, a shared deck can include its picture cards, with their pictures; anyone with the link can open and add them, and public pages never show them. A deck you list in the Course Library can be found by anyone who looks up that course code; it shows your display name, the school you picked and how many people saved a copy. <b>Published flashcards and quizzes:</b> if you choose Publish on a shared deck or quiz, it gets a public page on studyboardapp.com that anyone can find, including through search engines such as Google, showing its cards or questions, your username, your school and when it was updated, until you unpublish it. Your username is chosen by you, unique, and also visible to people you share with. Your study progress, photos and stickers are never shared. Shared items can be reported, and we review reports. When we remove something after a copyright notice, we keep a record of what was removed, the notice and the date, also after the account that shared it is deleted (without the account). The first time you share with a link or publish, we keep a record that you agreed to the sharing rules in the Terms, with the date and the version of the Terms.</p>
 
 <h3>Optional: sending to friends</h3>
 <p>If you send a deck, quiz or concept map to a friend, a copy of it is kept on our server until they add it or say No Thanks (then it is deleted at once), and for at most 30 days if they don't answer. Only that friend can receive it; nobody else can see it. A short note that it was sent (who, what and when) is kept for 7 days after they answer, then deleted.</p>
@@ -93005,9 +93126,9 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
 <p>This section covers what happens when you connect a Google account to Studyboard: Google Drive, two-way calendar sync with Google Calendar (Pro), or Google Classroom. Each is optional and starts only when you ask.</p>
 <ul>
 <li><b>What Studyboard accesses:</b> your Google account&rsquo;s email address, to show which account is connected. For Google Drive, only the files Studyboard itself creates and the files and folders you choose for it in Google&rsquo;s own window (Google&rsquo;s &ldquo;drive.file&rdquo; permission); it can&rsquo;t see or open anything else in your Drive. A Google Doc you link in Writing Studio is read to check its citations, and changed only when you tap Fix. For Google Calendar, only a calendar called Studyboard that Studyboard creates and keeps up to date (Google&rsquo;s &ldquo;calendar.app.created&rdquo; permission). Studyboard doesn&rsquo;t read your other Google calendars or their events. For Google Classroom, read-only access to your classes, your own classwork with its due dates, whether you&rsquo;ve turned it in and your grades, and your classes&rsquo; announcements (Google&rsquo;s &ldquo;classroom.courses.readonly&rdquo;, &ldquo;classroom.coursework.me.readonly&rdquo; and &ldquo;classroom.announcements.readonly&rdquo; permissions). Studyboard can&rsquo;t change, post or turn in anything in Classroom, and it can&rsquo;t see your classmates&rsquo; work.</li>
-<li><b>How it is used:</b> only to provide the feature you turned on: saving and opening your files, putting your deadlines and study sessions on your calendar, planning around your other events, and bringing your Classroom work, grades and announcements into your planner. Google user data is never used for advertising, never sold, never used to build profiles, and never used to train AI models.</li>
-<li><b>How it is stored and protected:</b> the sign-in Google gives us is kept encrypted on our server (Supabase) and used only to give your own Studyboard a short-lived key. Your files travel straight between your device and Google and are never stored on our server. Studyboard keeps each Drive file&rsquo;s name, size and link, and the calendar events you chose to bring in, with your other planner data, protected the same way (encrypted in transit, private to your account).</li>
-<li><b>Sharing:</b> we don&rsquo;t share Google user data with anyone, except the hosting provider that runs Studyboard&rsquo;s server (Supabase), the AI provider you set up when you yourself use an AI feature on a file or event, or when the law requires it. No person at Studyboard reads it, unless you ask us to (for example, for support), it is needed for security, or the law requires it.</li>
+<li><b>How it is used:</b> only to provide the feature you turned on: saving and opening your files, putting your deadlines and study sessions on your calendar, and bringing your Classroom work, grades and announcements into your planner. Google user data is never used for advertising, never sold, never used to build profiles, and never used to train AI models.</li>
+<li><b>How it is stored and protected:</b> the sign-in Google gives us is kept encrypted on our server (Supabase) and used only to give your own Studyboard a short-lived key. Your files travel straight between your device and Google and are never stored on our server. Studyboard keeps each Drive file&rsquo;s name, size and link with your other planner data, protected the same way (encrypted in transit, private to your account).</li>
+<li><b>Sharing:</b> we don&rsquo;t share Google user data with anyone, except the hosting provider that runs Studyboard&rsquo;s server (Supabase), the AI provider you set up when you yourself use an AI feature on a file, or when the law requires it. No person at Studyboard reads it, unless you ask us to (for example, for support), it is needed for security, or the law requires it.</li>
 <li><b>Keeping and deleting it:</b> it is kept only while the account stays connected. Disconnecting (Files, Cloud for Drive; Calendar Sync, Two-Way for Calendar; School Sites, Google Classroom for Classroom) deletes the stored sign-in from our server and asks Google to revoke Studyboard&rsquo;s access; you can also remove access any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Deleting your Studyboard account deletes all of it, and you can ask us to delete it by email at any time. Files Studyboard saved in your Drive stay yours, in your Drive.</li>
 </ul>
 <p>Studyboard&rsquo;s use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
@@ -93022,7 +93143,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
 <p>Emails we send you (confirming your address, resetting your password, signing in) are sent through our email delivery provider, Supabase, which handles your email address and the message so it can be delivered. We send no marketing email.</p>
 
 <h3>Other services we use</h3>
-<p>Studyboard runs on Supabase (accounts, sync and storage). The website and the web app are delivered by Cloudflare, which hosts them and, like any web host, sees your IP address and the pages you load; Cloudflare also runs Studyboard AI Pro, the key relay and the free weeks' real-person check (Cloudflare Turnstile) described above. On the website, fonts, the sign-in library and the PDF reader are served from the same site as the page, so no other third party is contacted for them. If the sign-in library's copy can't be loaded the page falls back to a public content network (jsDelivr), which can then see your IP address as for any web page. Studyboard also contacts the AI provider you chose, only when you use AI, and Stripe when you pay on the website. If you download the Windows or Mac installer from our website, the file is delivered by GitHub, which can see your IP address as for any download. That desktop app also asks GitHub about once a day whether a newer version is out, so it can tell you; GitHub sees your IP address, and nothing else is sent.</p>
+<p>Studyboard runs on Supabase (accounts, sync and storage). The website and the web app are delivered by Cloudflare, which hosts them and, like any web host, sees your IP address and the pages you load; Cloudflare also runs Studyboard AI Pro, the key relay and the free weeks' real-person check (Cloudflare Turnstile) described above. On the website, fonts, the sign-in library and the PDF reader are served from the same site as the page, so no other third party is contacted for them. If the sign-in library's copy can't be loaded the page falls back to a public content network (jsDelivr), which can then see your IP address as for any web page. Studyboard also contacts the AI provider you chose, only when you use AI, and Stripe when you pay on the website. If you download the Mac app from our website, the file is delivered by GitHub, which can see your IP address as for any download. The Mac app also asks GitHub about once a day whether a newer version is out, so it can tell you; GitHub sees your IP address, and nothing else is sent. The Windows app comes from the Microsoft Store, which installs and updates it.</p>
 
 <h3>How long we keep things</h3>
 <ul>
@@ -93083,18 +93204,18 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
     <p>Study groups, study rooms and shared decks let you post content other people see. There is zero tolerance for objectionable content or abusive users: no harassment, bullying, hate, threats, sexual content, spam, cheating services or sharing other people's personal information. Use Report on a group message, a shared item or a group member to tell us, and Block (in the group's member list) to stop seeing someone's messages straight away. We review reports within 24 hours, remove content that breaks these rules and remove people who post it. We don't check what people share before it appears and we aren't responsible for it; content made by other people is theirs, not ours, and you use it at your own risk. Anyone who can see something you share or publish can save a copy, and unpublishing or deleting it doesn't remove the copies they already saved.</p>
 
     <h3>AI features</h3>
-    <p>AI features are optional. They use either your own key from a provider you choose, whose terms and any costs are between you and that provider, or, with a paid Pro plan, Studyboard AI Pro, which runs on Anthropic's Claude through Cloudflare, within a usage allowance (see the Privacy Policy). Without a key or Studyboard AI Pro, Studyboard can use AI that runs only on your device: the AI built into Chrome or your Apple device, or Google's free Gemma model, which Studyboard downloads to your device only if you agree. If you use Gemma, you agree not to use it for anything <a href="https://ai.google.dev/gemma/prohibited_use_policy" target="_blank" rel="noopener noreferrer">Google's Gemma Prohibited Use Policy</a> forbids. AI answers can be wrong or out of date. Check dates, grades and facts before you rely on them, and use AI only as your school and instructors allow. When AI makes flashcards, quizzes or other study material from your slides, notes or files, Studyboard tells it to restate the facts and ideas in its own words instead of copying the wording, and not to copy your instructor's test or quiz questions. Picture cards, including ones made from your slides or PDFs, stay in your own decks unless you share them (with Pro), so share them only if you have the right to. Check what AI makes before you share it.</p>
+    <p>AI features are optional. They use either your own key from a provider you choose, whose terms and any costs are between you and that provider, or, with a paid Pro plan, Studyboard AI Pro, which runs on Anthropic's Claude through Cloudflare, within a usage allowance (see the Privacy Policy). During the two free weeks of Pro you may also get a small daily share of Studyboard AI Pro. Without a key or Studyboard AI Pro, Studyboard can use AI that runs only on your device: the AI built into Chrome or your Apple device, or Google's free Gemma model, which Studyboard downloads to your device only if you agree. If you use Gemma, you agree not to use it for anything <a href="https://ai.google.dev/gemma/prohibited_use_policy" target="_blank" rel="noopener noreferrer">Google's Gemma Prohibited Use Policy</a> forbids. AI answers can be wrong or out of date. Check dates, grades and facts before you rely on them, and use AI only as your school and instructors allow. When AI makes flashcards, quizzes or other study material from your slides, notes or files, Studyboard tells it to restate the facts and ideas in its own words instead of copying the wording, and not to copy your instructor's test or quiz questions. Picture cards, including ones made from your slides or PDFs, stay in your own decks unless you share them (with Pro), so share them only if you have the right to. Check what AI makes before you share it.</p>
 
     <h3>Study use only</h3>
     <p>Studyboard is a study tool. Flashcards, quizzes, summaries, plans and answers in it, whether written by you, by AI or by other students, can be wrong, incomplete or out of date, and we don't promise they will help you pass. They are not medical, nursing, legal, financial or other professional advice: never use them to make decisions about a patient's care, your health or anyone's safety, and always check your course materials, your instructor and official guidelines. You are responsible for following your school's academic integrity rules. Don't use Studyboard to cheat, to share or collect answers to graded work or questions from real tests, or to hand in AI-written work where your school doesn't allow it.</p>
 
     <h3>Your school and other services</h3>
-    <p>Connecting a school learning platform, calendar or other service is your choice. You're responsible for using it as your school's rules allow. Studyboard only reads from those sites. Studyboard is not affiliated with Brightspace, Canvas, Blackboard, Google, Anthropic, OpenAI, Apple or any school. Links and services from other companies are run by them, under their own terms; we aren't responsible for them.</p>
+    <p>Connecting a school learning platform, calendar or other service is your choice. You're responsible for using it as your school's rules allow. Studyboard only reads from those sites. Studyboard is not affiliated with Brightspace, Canvas, Blackboard, Moodle, Schoology, Google, Microsoft, Anthropic, OpenAI, Apple or any school. Links and services from other companies are run by them, under their own terms; we aren't responsible for them.</p>
 
     <h3>Free and Pro</h3>
     <ul>
     <li>Studyboard has a free plan and an optional paid plan called Pro with higher limits and extras. What each includes, the prices and the renewal terms are shown before you buy. We may change prices or features for the future; if you subscribe, the price you agreed to stays the same until your next renewal after we tell you, and we will not take away what you have paid for during the period you paid for.</li>
-    <li><b>Two free weeks of Pro:</b> each new account gets 14 days of Pro once, with no card and no charge. When the two weeks end, the account goes back to the free plan unless you choose a plan. Nothing you made is deleted. Two free weeks once per person: they aren't given again to a new account made with the same email address.</li>
+    <li><b>Two free weeks of Pro:</b> each new account gets 14 days of Pro once, with no card and no charge. When the two weeks end, the account goes back to the free plan unless you choose a plan. Nothing you made is deleted. Each person gets the two free weeks once: they aren't given again to a new account made with the same email address.</li>
     <li><b>Free trial:</b> if a free trial is ever offered at checkout, your plan starts and you are charged when it ends unless you cancel before then.</li>
     <li><b>Renewal and cancelling:</b> subscriptions renew automatically each month, every 3 months (the quarterly plan) or each year until you cancel. Payments are handled by Stripe, the App Store or Google Play. Cancel any time on the Manage billing page of our website (or in your App Store or Google Play account if you bought there); you keep Pro until the end of the period you paid for.</li>
     <li><b>Refunds:</b> payments are generally not refunded for time already used, except where the law or the purchase page says otherwise. If something went wrong, write to us and we'll sort it out fairly: ${contact()}. Purchases made in the App Store or Google Play follow Apple's or Google's rules for billing, cancelling and refunds.</li>
@@ -93662,6 +93783,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
     tried = true;
     const o = rec(); o.asked = o.asked.concat(Date.now()).slice(-6); o.lastKind = kind; if (version()) o.vers = o.vers.concat(version()).slice(-6); write(o);
     Promise.resolve().then(() => P.requestReview()).catch(e => console.warn("review prompt", e));
+    try { SBUSE.mark("review_asked"); } catch (e) {}
   }
 
   hook("boot", noteDay);
@@ -93680,7 +93802,11 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
       and sync after the update) and asks to update; older than "nudge" gets a gentle, dismissible "An update is ready".
    3. Invite rewards. Your invite links carry your code (?ref=); a new account that opens one records who invited it. 3 friends who
       join and come back on another day = a month of Pro's features (no Studyboard AI Pro, the free plan's storage), up to 6 a year.
-   4. What's New: after an update, one short card of the 2 or 3 biggest changes, once, when the student isn't busy. */
+   4. What's New: after an update, one short card of the 2 or 3 biggest changes, once, when the student isn't busy.
+   5. Anonymous usage totals (Settings, Share Anonymous Usage Totals; off with Do Not Track or Global Privacy Control). During the day
+      the device notes which parts of Studyboard were used (a list of names like "flashcards" or "focus", no counts per part), how
+      many focus minutes and how many flashcard reviews, and how long the day's first opening took (a range, like "1 to 2 seconds"). The next day it sends that once, with the browser's language (two letters),
+      and forgets it. The server adds each to that day's totals. No account id, device id, content, times or IP address is sent or kept. */
 (() => {
   const DAY_KEY = "studyboard:checkinDay", POL_KEY = "studyboard:versionPolicy", REF_KEY = "studyboard:ref", MYREF_KEY = "studyboard:myRef",
     REW_KEY = "studyboard:refRewards", NEW_KEY = "studyboard:whatsNew", NUDGE_KEY = "studyboard:nudgeSeen";
@@ -93787,10 +93913,87 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
       }
     } catch (e) {} finally { busy = false; }
     claim();
+    sendUsage();
   }
   setTimeout(() => checkin(), 3000);
   setInterval(() => checkin(), 30 * 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkin(); });
+
+  /* ---------- anonymous usage totals ---------- */
+  const USE_KEY = "studyboard:usage", USE_SEND = "studyboard:usageSend", USE_PREF = "studyboard:usageTotals";
+  const useOn = () => {
+    const s = ls.get(USE_PREF); if (s === "on") return true; if (s === "off") return false;
+    try { if (navigator.globalPrivacyControl === true || navigator.doNotTrack === "1" || navigator.doNotTrack === "yes" || window.doNotTrack === "1" || navigator.msDoNotTrack === "1") return false; } catch (e) {}
+    return true;
+  };
+  const useKey = k => String(k || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24);
+  // the day's tally; a tally from an earlier day waits in USE_SEND (only the newest one) until it's sent
+  function tally(){
+    const today = todayISO(); let t = ls.json(USE_KEY);
+    if (t && t.day !== today) { if (/^\d{4}-\d{2}-\d{2}$/.test(t.day) && Object.keys(t.f || {}).length) ls.set(USE_SEND, JSON.stringify(t)); t = null; }
+    return t && typeof t === "object" ? t : {day: today, f: {}, focus: 0, cards: 0};
+  }
+  function mark(key, more){
+    if (!useOn() || quiet()) return;
+    const k = useKey(key); if (!k) return;
+    const t = tally(); let changed = !t.f[k];
+    t.f[k] = 1;
+    if (more && more.focus > 0) { t.focus = Math.min(1440, (Number(t.focus) || 0) + Math.round(more.focus)); changed = true; }
+    if (more && more.cards > 0) { t.cards = Math.min(20000, (Number(t.cards) || 0) + more.cards); changed = true; }
+    if (changed || ls.get(USE_KEY) === null) ls.set(USE_KEY, JSON.stringify(t));
+  }
+  let sending = false;
+  async function sendUsage(){
+    if (sending || quiet()) return;
+    tally();   // a finished day moves to the outbox
+    const t = ls.json(USE_SEND); if (!t) return;
+    if (!useOn() || !(Date.parse(todayISO()) - Date.parse(t.day) <= 3 * 864e5)) { ls.del(USE_SEND); return; }   // too old: dropped, not sent late
+    const c = cfg(); if (!c || !c.url || !c.key) return;
+    const lang = String((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase().split("-")[0];
+    const args = {p_day: t.day, p_features: Object.keys(t.f || {}).slice(0, 40), p_lang: /^[a-z]{2,3}$/.test(lang) ? lang : "", p_focus: Number(t.focus) || 0, p_cards: Number(t.cards) || 0, p_load: typeof t.load === "string" ? t.load : ""};
+    sending = true;
+    try {
+      let okd = false;
+      if (signedIn()) { const {error} = await sb.rpc("studyboard_usage_report", args); okd = !error || /PGRST202|not find the function|404/i.test(String(error.code || "") + " " + String(error.message || "")); }
+      else {
+        const r = await fetch(c.url.replace(/\/$/, "") + "/rest/v1/rpc/studyboard_usage_report", {method: "POST", cache: "no-store",
+          headers: {apikey: c.key, Authorization: "Bearer " + c.key, "Content-Type": "application/json"}, body: JSON.stringify(args)});
+        okd = r.ok || r.status === 404;
+      }
+      if (okd) ls.del(USE_SEND);   // sent (or the server doesn't take reports yet): either way, never sent twice
+    } catch (e) {} finally { sending = false; }
+  }
+  // what counts as using a part of Studyboard: opening its tab, or one of its buttons (by the start of the button's action name)
+  hook("render", tab => { if (typeof tab === "string" && tab) mark("tab_" + tab); noteLoad(); });
+  // how long the app took to open, the day's first opening, as a range (a tab opened in the background is slow for its own reasons)
+  const shownAtStart = document.visibilityState === "visible";
+  let loadNoted = false;
+  function noteLoad(){
+    if (loadNoted) return; loadNoted = true;
+    if (!shownAtStart || !useOn() || quiet()) return;
+    try {
+      const t = tally(); if (t.load) return;
+      const ms = performance.now();
+      t.load = ms < 1000 ? "under_1s" : ms < 2000 ? "1_2s" : ms < 4000 ? "2_4s" : ms < 8000 ? "4_8s" : "over_8s";
+      ls.set(USE_KEY, JSON.stringify(t));
+    } catch (e) {}
+  }
+  hook("lms-connect", () => { mark("school_sync"); });
+  hook("fc-rated", () => mark("study_cards", {cards: 1}));
+  hook("stats-focus", e => { if (e && e.minutes > 0) mark("focus", {focus: Number(e.minutes) || 0}); });
+  hook("room", e => { if (e && e.type === "join") mark("study_room"); });
+  const ACTS = [[/^lrn-/, "learn"], [/^mt-/, "match"], [/^(exam-|prep-)/, "exam_prep"], [/^ws-/, "writing_studio"], [/^cm-/, "concept_map"],
+    [/^wb-/, "whiteboard"], [/^pr-/, "presentations"], [/^bd-/, "breakdown"], [/^xs-/, "exam_sheet"], [/^tb-/, "teach_back"], [/^pdt-/, "pdf_tools"],
+    [/^invite-friends$/, "invites"]];
+  document.addEventListener("click", e => {
+    try { const a = e.target && e.target.closest && e.target.closest("[data-act]"), act = a && a.getAttribute("data-act"); if (!act) return;
+      const hit = ACTS.find(x => x[0].test(act)); if (hit) mark(hit[1]); } catch (x) {}
+  }, true);
+  try { if (typeof aiCall === "function") { const orig = aiCall; aiCall = async function(o){ const r = await orig.apply(this, arguments); try { if (!(o && o.auto)) mark("ai"); } catch (e) {} return r; }; } } catch (e) {}
+  hook("menu", () => {
+    const on = useOn();
+    return `<button data-act="usage-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Share Anonymous Usage Totals<span class="sub">${on ? "On. Once a day, adds one to the totals for the parts of Studyboard you used (like Flashcards or Focus), with no account, device or content. Tap to turn off." : "Off. Nothing about how you use Studyboard is sent. Tap to turn on and help us see what to improve."}</span></span></button>`;
+  });
 
   /* ---------- invite rewards ---------- */
   // ?ref=CODE on the link someone shared: kept for 14 days, until there's an account to record it on
@@ -93865,6 +94068,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   }
   // links other parts of the app share (group invites, decks) carry your code once you've opened Invite Friends
   window.SBINVITE = {open: inviteSheet, myCode: () => ls.get(MYREF_KEY) || "", checkin: () => checkin(true), claim, verdict, cmp};
+  window.SBUSE = {mark, on: useOn, send: sendUsage, tally: () => ls.json(USE_KEY)};
   // fetch your code quietly once signed in, so the first group invite already carries it
   setTimeout(async () => { if (!ls.get(MYREF_KEY) && signedIn() && !quiet()) { try { const {data} = await sb.rpc("studyboard_my_invites", {p_device: devId()}); if (data && data.code) ls.set(MYREF_KEY, data.code); } catch (e) {} } }, 8000);
 
@@ -93915,6 +94119,12 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
 
   hook("act", act => {
     if (act === "sb-update") { doUpdate(); return true; }
+    if (act === "usage-toggle") {
+      const on = !useOn(); ls.set(USE_PREF, on ? "on" : "off");
+      if (!on) { ls.del(USE_KEY); ls.del(USE_SEND); }
+      toast(on ? "Anonymous usage totals are on" : "Anonymous usage totals are off");
+      setTimeout(menuSheet, 40); return true;
+    }
     if (act === "invite-friends") { const go = () => inviteSheet(); if (dlg.open) { dlg.close(); setTimeout(go, 40); } else go(); return true; }
     return false;
   });
@@ -95903,17 +96113,6 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 .pr-chips.segb > .rt-chip.pr-new{align-content:center}
 .pr-chips .rt-chip .pro-badge{color:#fff;font-size:.62rem;opacity:1}
 .pr-chips .rt-chip::before{display:none}
-/* phones: the routines look like the Focus / Short Break / Long Break switch above them, the chosen one on a white pill
-   (the switch's own pill, 103-phone-design.css, here as tall as these two-line buttons) */
-@media (max-width:639px){
-  .pr-chips.segb{gap:2px!important;padding:3px!important}
-  .pr-chips.segb > .rt-chip{min-height:52px;padding:6px 14px!important;border:0!important;background:transparent!important;color:color-mix(in srgb,var(--muted) 70%,var(--ink))!important;text-align:center;justify-items:center}
-  .pr-chips.segb > .rt-chip::before{display:block!important;inset:0!important;width:auto!important;height:auto!important}
-  .pr-chips.segb > .rt-chip.on{color:var(--ink)!important}
-  .pr-chips.segb > .rt-chip.on span{color:var(--muted);opacity:1}
-  .pr-chips.segb > .rt-chip.pr-new{border:0!important;color:var(--accent)!important}
-  .pr-chips.segb > .rt-chip .pro-badge{color:#fff}
-}
 .pr-block{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 12px}
 .pr-bt{display:grid;gap:2px;flex:1;min-width:0}
 .pr-bt b{display:flex;align-items:center;gap:6px;font-size:.92rem}
@@ -100917,7 +101116,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     }
     const c = cache(), pr = prefs();
     const trialNote = P.locked() && trialOn() ? `<div class="cs-note csy-trial"><b class="cs-note-t">Free Trial: ${trialDays()} ${trialDays() === 1 ? "Day" : "Days"} Left</b><p>Two-Way sync is free until ${esc(new Date(trialEnds()).toLocaleDateString(undefined, {month: "long", day: "numeric"}))}. When the month ends, syncing stops; what's already in your “Studyboard” calendar stays there.</p></div>` : "";
-    if (!ready()) return `<div class="cs-note"><b class="cs-note-t">Sign In First</b><p>Two-way sync connects your Studyboard account to Google Calendar or Outlook. Sign in to your Studyboard account to use it.</p></div>`;
+    if (!ready()) return `<div class="cs-note"><b class="cs-note-t">Sign In First</b><p>Two-way sync connects your Studyboard account to Google Calendar or Outlook. Sign in to your Studyboard account to use it.</p><div class="cs-row"><button type="button" class="btn small" data-act="sb-signin">Sign In</button></div></div>`;
     const provs = PROVS.filter(p => (c.providers || {})[p]);
     const card = p => {
       const a = (c.accounts || []).find(x => x.provider === p), s = U.start[p] || {}, busy = U.busy[p], conf = U.confirm === p;
@@ -101484,7 +101683,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   function paint(){ const b = document.getElementById("clBody"); if (b && !U.browse) { const y = b.scrollTop; b.innerHTML = sheetHtml(); b.scrollTop = y; } }
   function openSheetCl(){
     U.browse = null;
-    openSheet(`<div class="sheet cl-sheet">${head("Cloud Storage")}<div class="sheet-body" id="clBody">${sheetHtml()}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
+    openSheet(`<div class="sheet cl-sheet">${head("Cloud Storage")}<div class="sheet-body" id="clBody">${sheetHtml()}</div><div class="sheet-foot"><span class="spacer"></span>${ready() ? "" : `<button type="button" class="btn" data-act="close">Not Now</button>`}<button type="button" class="btn primary" data-act="${ready() ? "close" : "sb-signin"}">${ready() ? "Done" : "Sign In"}</button></div></div>`);
     setTimeout(() => { if (!U.loading && (Date.now() - cache().at > 30000 || !cache().at)) loadStatus(); else prefetch(); }, 0);
   }
   async function browse(mode, id, name, trail, courseId){
@@ -102153,7 +102352,8 @@ window.SBHEAT = SBHEAT;
       if (e) { const r = paced("up:exam", {kind: "up", ex: e, used, first: true}); if (r) return r; }
     }
     // 1. exam trial: 3 to 10 days out, with free Quick Checks left
-    if (quizLeft > 0) { const e = exams().find(e => fresh(ex[e.id]) && daysTo(e.due) >= 3 && daysTo(e.due) <= 10 && quickFor(e)); if (e) return paced("offer:quiz", {kind: "ex", ex: e, first: true}); }
+    // (Quick Check needs AI: with none here and no free way to it, the "free" check could only lead to Studyboard AI Pro)
+    if (quizLeft > 0 && !(typeof aiFreeWay === "function" && !aiFreeWay())) { const e = exams().find(e => fresh(ex[e.id]) && daysTo(e.due) >= 3 && daysTo(e.due) <= 10 && quickFor(e)); if (e) return paced("offer:quiz", {kind: "ex", ex: e, first: true}); }
     return null;
   }
   // the exam's weakest topic, when the free check it gets is a Quick Check (SBPREP.offerFor), else null
@@ -106945,7 +107145,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
         ${n ? `<ol class="pde-scanlist">${SCAN.pages.map((p, i) => `<li><img alt="Page ${i + 1}" src="${p.thumb || ""}"><span class="mini">Page ${i + 1}</span><span class="pde-cardbar">
           <button type="button" class="icon-btn" data-scan="up" data-i="${i}" aria-label="Move page ${i + 1} earlier"${i ? "" : " disabled"}>${ico(IC.left)}</button><button type="button" class="icon-btn" data-scan="rot" data-i="${i}" aria-label="Turn page ${i + 1}">${ico(IC.rotR)}</button>
           <button type="button" class="icon-btn" data-scan="crop" data-i="${i}" aria-label="Fix the corners of page ${i + 1}" title="Corners">${ico('<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>')}</button><button type="button" class="icon-btn" data-scan="del" data-i="${i}" aria-label="Remove page ${i + 1}">${ico(IC.trash)}</button>
-          <button type="button" class="icon-btn" data-scan="down" data-i="${i}" aria-label="Move page ${i + 1} later"${i < n - 1 ? "" : " disabled"}>${ico(IC.right)}</button></span></li>`).join("")}</ol>` : `<div class="pde-scan-empty">No pages yet</div>`}
+          <button type="button" class="icon-btn" data-scan="down" data-i="${i}" aria-label="Move page ${i + 1} later"${i < n - 1 ? "" : " disabled"}>${ico(IC.right)}</button></span></li>`).join("")}</ol>` : `<div class="pde-scan-empty"><span class="pde-scan-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9h6M9 12h6M9 15h4"/></svg></span><b>No pages yet</b><span class="mini">Take or choose a photo of each page, in order.</span></div>`}
         ${!SCAN.done && !caps.assets ? `<p class="mini pde-scan-dl" style="margin:0"><b>Without an account, the PDF is downloaded</b> to this device instead of being added to your files.${(typeof sbConfig === "function" && sbConfig()) || (window.SBGUEST && SBGUEST.is()) ? " To keep it in Studyboard, sign in (free) first." : ""}</p>` : ""}
         ${n ? `<label class="f"><span class="lh">PDF name</span><input type="text" data-scan="name" maxlength="120" value="${esc(SCAN.name || "Scan " + new Date().toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}))}"></label>` : ""}
       </div>
@@ -107912,6 +108112,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 .pde-scanlist li{display:grid;gap:4px;justify-items:center;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .pde-scanlist img{max-width:150px;max-height:170px;box-shadow:0 1px 4px rgba(0,0,0,.25);background:#fff}
 .pde-scan-empty{display:grid;place-items:center;min-height:140px;border:1.5px dashed var(--line);border-radius:14px;color:var(--muted)}
+.pde-scan-empty{align-content:center;gap:4px;padding:18px;text-align:center}.pde-scan-empty > b{color:var(--ink);font-size:1rem}.pde-scan-ic{display:grid;place-items:center;width:46px;height:46px;margin-bottom:6px;border-radius:14px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent)}.pde-scan-ic svg{width:24px;height:24px}
 .pde-cropbox{position:relative;width:min(100%,640px);margin:0 auto;touch-action:none;user-select:none}
 .pde-cropbox img{display:block;width:100%;height:100%}
 .pde-cropbox svg{position:absolute;inset:0;width:100%;height:100%}
@@ -108210,7 +108411,8 @@ function reviewMemoryStore(){
     const pdfs = Object.values(state.files || {}).filter(f => f && f.kind === "file" && f.revs && f.revs.length && /\.(pdf|docx|pptx|png|jpe?g|webp|gif)$/i.test(curRev(f).name || f.name)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 300);
     dialogOf("pdtConv", `<div class="sheet">${head("Convert", "PDF to Word or pictures; Word, PowerPoint or pictures to PDF. Done on this device: nothing is uploaded to convert it.")}
       <div class="sheet-body pdt-body">
-        <div class="row-actions"><label class="btn">Choose a File<input type="file" class="sr" data-pdt-in accept=".pdf,.docx,.pptx,image/png,image/jpeg,image/webp,application/pdf" multiple></label>
+        <div class="drop pdt-drop" id="pdtDrop"><p style="margin:0 0 10px"><strong>Choose a PDF, a Word or PowerPoint file, or pictures.</strong><span class="mini">Or drop them here.</span></p>
+          <label class="btn primary">Choose a File<input type="file" class="sr" data-pdt-in accept=".pdf,.docx,.pptx,image/png,image/jpeg,image/webp,application/pdf" multiple></label>
           ${pdfs.length ? `<select data-pdt="pick" aria-label="Or a file in Studyboard"><option value="">Or one of your files…</option>${pdfs.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>` : ""}</div>
         <div id="pdtConvOpts"></div><p class="mini" id="pdtConvMsg" aria-live="polite"></p>
       </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-pdt="close">Close</button></div></div>`);
@@ -108547,6 +108749,12 @@ function reviewMemoryStore(){
   }
 
   /* Wiring */
+  // a file dropped on the Convert box goes through the same input as one chosen
+  document.addEventListener("dragover", ev => { const d = ev.target.closest && ev.target.closest("#pdtDrop"); if (!d) return; ev.preventDefault(); d.classList.add("over"); });
+  document.addEventListener("dragleave", ev => { const d = ev.target.closest && ev.target.closest("#pdtDrop"); if (d && !d.contains(ev.relatedTarget)) d.classList.remove("over"); });
+  document.addEventListener("drop", ev => { const d = ev.target.closest && ev.target.closest("#pdtDrop"); if (!d) return; ev.preventDefault(); d.classList.remove("over");
+    const inp = d.querySelector("[data-pdt-in]"), fl = ev.dataTransfer && ev.dataTransfer.files; if (!inp || !fl || !fl.length) return;
+    try { inp.files = fl; } catch { return; } inp.dispatchEvent(new Event("change", {bubbles: true})); });
   document.addEventListener("change", async ev => {
     const t = ev.target; if (!t.closest) return;
     if (t.closest("#pdtConv")) {
@@ -118530,6 +118738,10 @@ const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch 
 const freeLeft = kind => { try { return plan() && plan().runsLeft ? plan().runsLeft(kind) : 0; } catch (e) { return 0; } };
 const num = k => { try { return Number(localStorage.getItem(k)) || 0; } catch (e) { return 0; } };
 const aiHere = () => { try { const t = typeof aiProGet === "function" ? aiProGet() : null; return !!(t && t.on && t.tier === "trial") || aiReady("solve"); } catch (e) { return false; } };
+// With no AI on and no free way to it here (aiFreeWay, 01-ai.js), a free student's Stuck? could only open Turn On AI,
+// whose one recommendation is Studyboard AI Pro: an ad in a doorway's clothes, tapped again and again (its free uses never spent,
+// so it never retired: one student saw it 20 times). It isn't shown then. Mock Exam stays: it's a once-a-term teaser, tagged PRO.
+const aiDoor = () => !locked() || aiHere() || (typeof aiFreeWay === "function" && aiFreeWay());
 // not now: a guest preview, Exam Mode, Essentials
 function quiet(){
   try { if (typeof inPreview === "function" && inPreview()) return true; } catch (e) {}
@@ -118563,7 +118775,7 @@ function rowBtn(t){
     }
     // Stuck? is the doorway of the problem it's for, not a paced offer: on every problem set or homework row, free or Pro
     // (on the free plan with what's left, or PRO once it's used, so the student can see what it does where it lives)
-    if (window.SBSOLVE && MOMENTS.solveLike(t)) {
+    if (window.SBSOLVE && aiDoor() && MOMENTS.solveLike(t)) {
       const tag = locked() ? (freeLeft("solve") > 0 ? freeTag("solve") : ", Pro") : "";
       return `<button type="button" class="btn small pp-open pm-btn" data-act="pm-go" data-kind="solve" data-id="${esc(t.id)}" title="Stuck on a question? Photograph it and get it worked step by step${esc(tag)}" aria-label="Stuck on ${esc(t.title)}? Get a question worked step by step${esc(tag)}">Stuck?${locked() && !(freeLeft("solve") > 0) ? " " + PRO_BADGE : ""}</button>`;
     }
@@ -120362,13 +120574,29 @@ const readOnly = id => { const L = wsPlan(); try { return !!(id && lockedFor(id)
 const RO_WHY = "The free plan's Writing Studio on this paper ended the day after it was due. You can still read it and export it; more work on it comes with Studyboard Pro.";
 // what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
 const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">PRO</span>';
+// A paper still to come this term worth clearly more than this one (5 points of the course grade more, and at least half as much
+// again), the biggest first; null when there's none or weights aren't known
+function biggerPaper(t){
+  try {
+    const w0 = weightOf(t), today = todayISO();
+    // the free paper comes back each term the server counts (January to April, May to August, September to December)
+    const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), end = m <= 4 ? `${y}-04-30` : m <= 8 ? `${y}-08-31` : `${y}-12-31`;
+    const c = allTasks().filter(x => x !== t && x.id !== t.id && eligible(x) && x.status !== "done" && x.due && x.due >= today && x.due <= end && shownWeight(x))
+      .map(x => ({x, w: weightOf(x)})).filter(o => o.w >= w0 + 5 && o.w >= w0 * 1.5).sort((a, b) => b.w - a.w || a.x.due.localeCompare(b.x.due));
+    return c.length ? c[0].x : null;
+  } catch (e) { return null; }
+}
 // offer this term's free paper (asked first: it's one a term); resolves true once it's this paper's
 async function useFree(id){
   const t = state.tasks[id], L = wsPlan(); if (!t || !L) return false;
   if (!(freeLeft() > 0)) { if (L.runsGone) L.runsGone("writing", PRO_WHY); else L.openSheet(PRO_WHY); return false; }
   // the free paper lasts until the day after it's due, so it needs a due date first
   if (L.askDue && !(await L.askDue(id))) return false;
-  const a = await askBox({title: "Use Your Free Paper?", text: `The free plan gets the whole Writing Studio on one paper a term: sources, quotes from your highlights, an outline and a citation check. Use it on ${t.title}? It's open for this paper as much as you like until the day after it's due, then stays here to read and export. Your next free paper comes next term.`, yes: "Use It Here", alt: "See Pro", no: "Not Now"});
+  // one a term: when a paper still to come this term is worth clearly more, say so, so the free paper isn't spent on a 6% reflection
+  // with the 20% project still ahead
+  const big = biggerPaper(t), bw = big ? shownWeight(big) : null;
+  const ahead = big ? ` ${big.title}${bw ? ` (${Math.round(bw.w * 10) / 10}% of your grade${big.due ? ", due " + fmtShort(big.due) : ""})` : big.due ? ` (due ${fmtShort(big.due)})` : ""} is worth more and still to come: you could save it for that one.` : "";
+  const a = await askBox({title: "Use Your Free Paper?", text: `The free plan gets the whole Writing Studio on one paper a term: sources, quotes from your highlights, an outline and a citation check. Use it on ${t.title}? It's open for this paper as much as you like until the day after it's due, then stays here to read and export. Your next free paper comes next term.${ahead}`, yes: "Use It Here", alt: "See Pro", no: big ? "Save It" : "Not Now"});
   if (a === "alt") { L.openSheet(PRO_WHY); return false; }
   if (a !== true) return false;
   return !!(await L.takeRun("writing", id, {quiet: true, why: PRO_WHY}));
@@ -121205,11 +121433,12 @@ function pdfPickHtml(t, w, mode){
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.busy === "up" ? `<p class="mini" role="status">Uploading…</p>` : ""}
     ${groups.length ? groups.map(([h, l]) => `<h3 class="fsec">${esc(h)}</h3>${rowsHtml(l, mode === "attach" ? "data-wp-attach" : "data-wp-open", mode === "attach" ? "Attach" : "Open")}`).join("") : `<div class="ws-empty"><b>${P.q ? "Nothing matches." : "No PDFs here yet."}</b><p class="mini">Upload one above${mode === "hlpdf" ? ", or attach a PDF to a source on the Sources tab" : ""}.</p></div>`}`;
 }
-const WORD_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="#185ABD"/><path d="M7 8l1.6 8L12 9.5 15.4 16 17 8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// Microsoft's own Word icon and Google's own Docs logo (APP_LOGO, 01-notes.js), unaltered
+const WORD_ICON = APP_LOGO.word(22);
 // Check My Doc: a Google Doc or a Word file can be linked from here (next to Upload and Choose From Studyboard)
 function ldPickRow(w){
-  const C = window.SBCLOUD, con = C && C.connected ? C.connected() : [], ic = p => (C && C.icons && C.icons[p]) || "";
-  const b = (p, label, attr) => `<button type="button" class="btn small ws-ldb" ${con.includes(p) ? attr : `data-ws-ldcon title="Connect ${p === "google" ? "Google Drive" : "OneDrive"} first (Files, Cloud)"`} ${W.busy ? "disabled" : ""}>${ic(p)}<span>${label}</span></button>`;
+  const C = window.SBCLOUD, con = C && C.connected ? C.connected() : [];
+  const b = (p, label, attr) => `<button type="button" class="btn small ws-ldb" ${con.includes(p) ? attr : `data-ws-ldcon title="Connect ${p === "google" ? "Google Drive" : "OneDrive"} first (Files, Cloud)"`} ${W.busy ? "disabled" : ""}>${p === "google" ? APP_LOGO.gdocs(18) : APP_LOGO.word(18)}<span>${label}</span></button>`;
   return `<div class="ws-row ws-ldrow"><span class="mini ws-grow">Or link the doc you're writing: Check reads it, and each Fix goes straight into it.</span>${b("google", "Google Doc From Google Drive", "data-ws-ldg")}${b("microsoft", "Word From OneDrive", "data-ws-ldw")}</div>
     ${w.ld && !ldOf(w) ? `<p class="mini ws-note">Linked: <b>${esc(w.ld.name || ldName(w.ld))}</b> · <button type="button" class="link-btn" data-ws-ldcheck>Check It</button> · <button type="button" class="link-btn" data-ws-ldoff>Unlink</button></p>` : ""}`;
 }
@@ -121327,7 +121556,7 @@ function exportSheet(t){
   const ft = W.el.querySelector(".sheet-foot"), body = W.el.querySelector(".ws-body"), f = document.createElement("section");
   ft.innerHTML = `<button type="button" class="btn" data-ws-xback>Back</button><span class="spacer"></span>`;
   f.className = "ws-xp"; f.setAttribute("role", "region"); f.setAttribute("aria-label", "Export");
-  f.innerHTML = `<h3 class="fsec">Export</h3><div class="ws-xp-b"><button type="button" class="btn primary" data-ws-x="docx">Word (.docx)</button><button type="button" class="btn" data-ws-x="gdoc">Google Docs</button><button type="button" class="btn" data-ws-x="text">Copy as Text</button></div>${W.tab === "sources" ? `<select data-ws-xsrc aria-label="Export the sources for another app"><option value="">For Zotero, Mendeley, EndNote…</option><option value="bib">BibTeX (.bib)</option><option value="ris">RIS (.ris)</option><option value="json">CSL-JSON (.json)</option></select>` : ""}`;
+  f.innerHTML = `<h3 class="fsec">Export</h3><div class="ws-xp-b"><button type="button" class="btn ws-xp-app" data-ws-x="docx">${APP_LOGO.word(18)}Word (.docx)</button><button type="button" class="btn ws-xp-app" data-ws-x="gdoc">${APP_LOGO.gdocs(18)}Google Docs</button><button type="button" class="btn" data-ws-x="text">Copy as Text</button></div>${W.tab === "sources" ? `<select data-ws-xsrc aria-label="Export the sources for another app"><option value="">For Zotero, Mendeley, EndNote…</option><option value="bib">BibTeX (.bib)</option><option value="ris">RIS (.ris)</option><option value="json">CSL-JSON (.json)</option></select>` : ""}`;
   if (body) { body.prepend(f); body.scrollTop = 0; } else ft.appendChild(f);
   ft.querySelector("[data-ws-xback]").addEventListener("click", () => draw());
   f.querySelectorAll("[data-ws-x]").forEach(b => b.addEventListener("click", () => doExport(state.tasks[t.id], b.dataset.wsX)));
@@ -121936,7 +122165,7 @@ function reviewHtml(){
     const badge = pro && lockedFor(t.id) ? (freeLeft() > 0 ? ["good", "1 Free"] : ["pro", "Pro"]) : !hasData(t) ? ["new", "Not Started"] : !w.draft ? ["none", "No Draft Yet"] : !ck ? ["wait", "Not Checked"] : ck.err ? ["bad", `${ck.err} to Fix`] : ck.warn ? ["warn", `${ck.warn} to Look At`] : ["good", "All Good ✓"];
     const PP = w.draft ? paperParts(w.draft.t) : null;
     const snip = PP ? esc(cut(PP.body, 340)).replace(/\([^()]{2,70}?(?:1[5-9]\d\d|20\d\d|n\.d\.)[a-z]?(?:,[^()]{0,20})?\)/g, m => `<mark>${m}</mark>`) : "";
-    const ldIc = w.ld ? (w.ld.p === "google" ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#4285F4"/><path d="M14 2v5h5z" fill="#A1C2FA"/><path d="M8 12h8M8 15h8M8 18h5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>' : WORD_ICON.replace(/width="22" height="22"/, 'width="18" height="18"')) : "";
+    const ldIc = w.ld ? (w.ld.p === "google" ? APP_LOGO.gdocs(18) : APP_LOGO.word(18)) : "";
     // the paper's own title (its name, teacher, course and date lines left out), then its body
     // the assignment's title heads the page, in the app's own type so it reads as the card's name, not the paper's text
     const page = `<span class="wsr-page" aria-hidden="true"><span class="wsr-ptitle"><span class="wsr-ph wsr-t">${esc(cut(t.title, 160))}</span></span>${snip ? `<span class="wsr-pt">${snip}</span>` : `<span class="wsr-pl"></span>`}</span>`;
@@ -122405,6 +122634,7 @@ svg.ws-zic{display:block;flex:none}
 .ws-xp{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--accent,#2F6FE4) 6%,var(--surface))}
 .ws-xp .fsec{margin:0}
 .ws-xp-b{display:flex;flex-wrap:wrap;gap:6px}
+.ws-xp-app{display:inline-flex;align-items:center;gap:7px}
 .ws-xp select{max-width:100%}
 /* dark mode: a lighter red, readable on navy */
 :root[data-theme="dark"] :is(.ws-err,.ws-need){color:#FF8A80}
@@ -124137,6 +124367,8 @@ const EMB_COL = {youtube: "#C4302B", vimeo: "#1AB7EA", loom: "#625DF5", gdoc: "#
 const embName = e => { const nm = CMAP.PROVIDERS[e && e.p] || "Embed"; return ["youtube", "vimeo", "loom"].includes(e && e.p) ? nm + " video" : nm; };
 const EMB_SITES = "YouTube, Vimeo, Loom, Google Docs, Slides, Sheets and Drive, Word, Excel and PowerPoint for the web, Desmos, GeoGebra, PhET, Spotify, TED and Canva";
 const GOOGLE = new Set(["gdoc", "gslides", "gsheet", "gdrive"]);
+// Word, Google Docs and Google Drive show their own logo beside their name; the rest keep a dot in their color
+const embMark = p => { const lg = {mword: "word", gdoc: "gdocs", gdrive: "gdrive"}[p]; return lg && typeof APP_LOGO !== "undefined" ? `<span class="cm-emblg" aria-hidden="true">${APP_LOGO[lg](16)}</span>` : `<span class="cm-embdot" style="background:${EMB_COL[p] || "#475569"}"></span>`; };
 const GOOGLE_TIP = "If it asks you to sign in, share it in Google as Anyone with the link can view (or File, Share, Publish to web).";
 // Word, Excel and PowerPoint: a personal OneDrive file shows from its Embed code; a school or work file shows to people signed in to that school's Microsoft 365
 const MS365 = new Set(["mword", "mexcel", "mppt", "m365"]);
@@ -124171,7 +124403,7 @@ function embedPanel(ontoId){
     <p class="mini cm-embst" data-cm-embst aria-live="polite">Works with ${EMB_SITES}.</p><div class="cm-row"><span class="spacer"></span><button type="button" class="btn small" data-cm="err-x">Cancel</button></div></form>`;
   const f = P.querySelector("form"), inp = f.querySelector("input"), st = f.querySelector("[data-cm-embst]"), go = f.querySelector("[type=submit]");
   const check = () => { const v = inp.value.trim(), e = v ? CMAP.embedOf(v) : null; go.disabled = !e; st.classList.toggle("is-ok", !!e); st.classList.toggle("is-bad", !!v && !e);
-    st.innerHTML = !v ? `Works with ${EMB_SITES}.` : e ? `<span class="cm-embdot" style="background:${EMB_COL[e.p]}"></span>${esc(e.name)}${EMB_VIDEO.has(e.p) ? " · plays right on the map" : " · opens right on the map"}${MS365.has(e.p) && !/onedrive\.live\.com\/embed|officeapps/.test(e.e) ? `<span class="cm-embtip">${esc(MS_TIP)}</span>` : ""}${GOOGLE.has(e.p) && !e.pub ? `<span class="cm-embtip">${esc(GOOGLE_TIP)}</span>` : ""}` : /\.sharepoint\.com/i.test(v) ? "A school or work Microsoft 365 link can't show on a map. Save the file to your personal OneDrive and paste its Embed code (File, Share, Embed), or use a Google Docs link." : `That link can't play on a map. Use a link from ${EMB_SITES}.`; };
+    st.innerHTML = !v ? `Works with ${EMB_SITES}.` : e ? `${embMark(e.p)}${esc(e.name)}${EMB_VIDEO.has(e.p) ? " · plays right on the map" : " · opens right on the map"}${MS365.has(e.p) && !/onedrive\.live\.com\/embed|officeapps/.test(e.e) ? `<span class="cm-embtip">${esc(MS_TIP)}</span>` : ""}${GOOGLE.has(e.p) && !e.pub ? `<span class="cm-embtip">${esc(GOOGLE_TIP)}</span>` : ""}` : /\.sharepoint\.com/i.test(v) ? "A school or work Microsoft 365 link can't show on a map. Save the file to your personal OneDrive and paste its Embed code (File, Share, Embed), or use a Google Docs link." : `That link can't play on a map. Use a link from ${EMB_SITES}.`; };
   inp.addEventListener("input", check); inp.focus();
   f.addEventListener("submit", ev => { ev.preventDefault(); if (!addEmbed(inp.value, onto)) check(); });
 }
@@ -124180,7 +124412,7 @@ function player(id){
   const n = M.byId[id]; if (!n || !n.emb || !CMAP.embedOk(n.emb.e)) return;
   const e = n.emb, name = n.label || embInfo(e).tt || embName(e), cv = M.el.querySelector(".cm-canvas"), vid = EMB_VIDEO.has(e.p);
   const src = ytRef(e.p === "youtube" ? e.e + (e.e.includes("?") ? "&" : "?") + "autoplay=1" : e.e);
-  cv.insertAdjacentHTML("beforeend", `<div class="cm-player${vid && e.p !== "spotify" ? " is-video" : e.p === "spotify" ? " is-audio" : ""}" role="dialog" aria-label="${esc(name)}"><div class="cm-player-head"><span class="cm-embdot" style="background:${EMB_COL[e.p] || "#475569"}"></span><b>${esc(name)}</b><span class="spacer"></span><a class="btn small" href="${esc(e.u)}" target="_blank" rel="noopener noreferrer">Open in ${esc(CMAP.PROVIDERS[e.p] || "Browser")}</a><button type="button" class="icon-btn" data-cm="unplay" aria-label="Close">×</button></div>
+  cv.insertAdjacentHTML("beforeend", `<div class="cm-player${vid && e.p !== "spotify" ? " is-video" : e.p === "spotify" ? " is-audio" : ""}" role="dialog" aria-label="${esc(name)}"><div class="cm-player-head">${embMark(e.p)}<b>${esc(name)}</b><span class="spacer"></span><a class="btn small" href="${esc(e.u)}" target="_blank" rel="noopener noreferrer">Open in ${esc(CMAP.PROVIDERS[e.p] || "Browser")}</a><button type="button" class="icon-btn" data-cm="unplay" aria-label="Close">×</button></div>
     ${GOOGLE.has(e.p) && !/\/d\/e\//.test(e.e) ? `<p class="mini cm-player-tip">${esc(GOOGLE_TIP)}</p>` : ""}${e.p === "spotify" ? `<p class="mini cm-player-tip">Spotify plays whole songs and episodes here only when you're signed in to Spotify in this browser; otherwise it plays a 30-second preview. Open in Spotify plays the whole thing.</p>` : ""}<div class="cm-player-box"><iframe src="${esc(src)}" title="${esc(name)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox allow-forms allow-storage-access-by-user-activation"></iframe></div></div>`);
   const b = cv.querySelector(".cm-player [data-cm=unplay]"); if (b) b.focus();
 }
@@ -125839,6 +126071,7 @@ dialog:has(.cm-sheet){width:min(1180px,calc(100% - 24px));height:min(92vh,1000px
 .cm-embtip{flex-basis:100%;font-weight:400;color:var(--muted)}
 .cm-player-tip{margin:0;padding:6px 14px;border-bottom:1px solid var(--line)}
 .cm-embdot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.cm-emblg{display:inline-flex;flex:none;width:16px;height:16px;align-items:center;justify-content:center}
 /* the player appears at once, in the middle (centred by layout, not a transform, so nothing slides or replays) */
 .cm-player{position:absolute;z-index:5;inset:0;margin:auto;height:fit-content;width:min(860px,calc(100% - 24px));max-height:calc(100% - 24px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px -12px rgb(0 0 0/.45);overflow:hidden}
 .cm-picview{width:min(1100px,calc(100% - 24px));height:calc(100% - 24px)}
@@ -126847,11 +127080,11 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       <div class="sheet-body">
         <div class="pr-src" role="group" aria-label="Where your slides are">
           <label class="pr-srcb">${IC.upload}<b>Upload</b><span>PowerPoint or PDF</span><input type="file" id="prFile" accept=".pptx,.ppsx,.pptm,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" class="sr"></label>
-          <button type="button" class="pr-srcb" data-act="pr-gslides">${IC.gslides}<b>Google Slides</b><span>${canG ? "Pick from your Drive" : "Connect Google Drive first"}</span></button>
+          <button type="button" class="pr-srcb" data-act="pr-gslides">${IC.gslides}<b>Google Slides</b><span>${canG ? "Pick from your Drive" : "Connect Drive in Settings first"}</span></button>
           <button type="button" class="pr-srcb${A.canva ? " on" : ""}" data-act="pr-canva" aria-expanded="${!!A.canva}">${IC.canva}<b>Canva</b><span>Your designs</span></button>
           <label class="pr-srcb">${IC.folder}<b>From a Course</b><span>${files.length ? `${files.length} slide file${files.length === 1 ? "" : "s"}` : "No slide files yet"}</span><select id="prCF" ${files.length ? "" : "disabled"} aria-label="A slides file from your courses"><option value="">Choose…</option>${files.map(f => `<option value="${esc(f.id)}">${esc(fileNameOf(f))}</option>`).join("")}</select></label>
         </div>
-        ${A.canva ? canvaHtml(A) : canG ? "" : `<p class="mini">To use Google Slides, connect Google Drive in Settings, Files and Cloud.</p>`}
+        ${A.canva ? canvaHtml(A) : ""}
         ${busy}${err}${picked}
         <label class="f">Name<input type="text" name="name" id="prName" value="${esc(A.title || "")}" placeholder="e.g. Essay 2 presentation" maxlength="120"></label>
         <label class="f">Course<select name="courseId" id="prCourse">${courseSelectHtml(A.courseId)}</select></label>
@@ -133807,7 +134040,7 @@ const AUTOPILOT = (() => {
   function trashSheet(kind, fromSettings){
     if (kind !== undefined) { S.kind = TB.isSub(kind) ? kind : kind || ""; S.q = ""; S.back = !!fromSettings; }
     openSheet(`<div class="sheet">${head("Recently Deleted")}<div class="sheet-body">
-      <p class="status-msg" id="trSum" style="margin:0"></p>
+      <div class="status-msg" id="trSum" style="margin:0"></div>
       <input type="search" id="trQ" placeholder="Search deleted items" aria-label="Search deleted items" data-noenter value="${esc(S.q)}">
       <div class="tr-chips" id="trChips"></div>
       <div id="trList" class="tr-list"></div></div>
@@ -133837,9 +134070,13 @@ const AUTOPILOT = (() => {
     if (S.kind && !kinds.includes(S.kind)) S.kind = "";
     const list = all.filter(e => (!S.kind || e.kind === S.kind) && (!S.q || hay(e).includes(S.q)));
     const nItems = all.reduce((n, e) => n + e.items.length, 0);
-    $("#trSum").textContent = all.length ? `${all.length} deleted ${all.length === 1 ? "entry" : "entries"} (${nItems} item${nItems === 1 ? "" : "s"}). Each is kept for ${TB.KEEP_DAYS} days, then removed for good.` : `Nothing here. Anything you delete waits here for ${TB.KEEP_DAYS} days so you can get it back.`;
+    // empty: the app's empty-state box (a bin, a title, the one line) instead of a lone sentence
+    $("#trSum").innerHTML = all.length ? esc(`${all.length} deleted ${all.length === 1 ? "entry" : "entries"} (${nItems} item${nItems === 1 ? "" : "s"}). Each is kept for ${TB.KEEP_DAYS} days, then removed for good.`)
+      : `<div class="empty fc-arch-empty"><span class="fc-arch-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></span><strong>Nothing Here</strong>Anything you delete waits here for ${TB.KEEP_DAYS} days so you can get it back.</div>`;
     $("#trChips").innerHTML = kinds.length > 1 ? [["", "All"], ...kinds.map(k => [k, TB.KIND_TITLE[k]])].map(([k, l]) => `<button type="button" class="chip${S.kind === k ? " on" : ""}" data-k="${k}" aria-pressed="${S.kind === k}">${esc(l)}${k ? ` (${all.filter(e => e.kind === k).length})` : ""}</button>`).join("") : "";
     $("#trEmpty").innerHTML = all.length ? `<button type="button" class="btn small danger" data-em="ask">Empty Bin</button>` : "";
+    // nothing deleted: no search box with nothing to search
+    $("#trQ").hidden = !all.length;
     const groups = TB.KINDS.filter(k => list.some(e => e.kind === k));
     $("#trList").innerHTML = groups.map(k => `<section class="tr-group" aria-label="${esc(TB.KIND_TITLE[k])}"><h3 class="tr-h">${esc(TB.KIND_TITLE[k])} <span class="n">${list.filter(e => e.kind === k).length}</span></h3>${list.filter(e => e.kind === k).map(rowHtml).join("")}</section>`).join("")
       || (all.length ? `<p class="status-msg">No deleted items match.</p>` : "");

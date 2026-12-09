@@ -107,7 +107,7 @@ const fillSubmit = async (page, fields) => { for (const [k, v] of Object.entries
     const {ctx, page, errs} = await newPage(browser);
     await page.waitForSelector("dialog[open] form.sb-acct");
     await page.click('dialog[open] [data-sbm="signup"]');
-    assert.match(await dlgText(page), /Create Your Studyboard Account/);
+    assert.match(await dlgText(page), /Create Your Account/);
     assert.match(await dlgText(page), /Privacy Policy/, "sign-up links to the privacy policy");
     await signUp(page, "new@example.com");
     const t = await dlgText(page);

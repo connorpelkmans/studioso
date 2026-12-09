@@ -61,7 +61,7 @@
     // Starter AI (README, "Starter AI"): a new account's first 2 months of AI for the Pro tools; off unless STARTER_AI is "1".
     // The amounts are starterConfig's defaults in src/pro.js; set STARTER_* here only to change them. Needs the secret
     // SUPABASE_SERVICE_KEY for the stats page's figures and the free uses' server count.
-    "STARTER_AI": "",
+    "STARTER_AI": "1",
     // The app check (README, "App check"): "off", "log", "enforce-starter" or "enforce-all". Off until set. Secrets, not here:
     // ATTEST_SECRET (32+ random characters, signs the hour-long sessions), GOOGLE_SERVICE_ACCOUNT (the Play Integrity service account's JSON key)
     "ATTEST_MODE": "",

@@ -1004,7 +1004,7 @@ function sbSignInSheet(mode, email, note){
   const first = !localStorage.getItem("studioso:welcomed");
   mode = mode === "hello" && !first ? "signin" : mode || "signin"; email = email || (dlg.open && dlg.querySelector(".sb-acct input[name=email]") ? dlg.querySelector(".sb-acct input[name=email]").value.trim() : "");
   const back = location.origin + location.pathname, redirect = DESK || !/^https?:/.test(location.protocol) ? {} : null;
-  const T = {hello: "Welcome to Studyboard", signin: first ? "Welcome to Studyboard" : "Sign In to Studyboard", signup: "Create Your Studyboard Account", confirm: "Check Your Email", forgot: "Reset Your Password", reset: "Set a New Password"}[mode];
+  const T = {hello: "Welcome to Studyboard", signin: first ? "Welcome to Studyboard" : "Sign In to Studyboard", signup: "Create Your Account", confirm: "Check Your Email", forgot: "Reset Your Password", reset: "Set a New Password"}[mode];
   // passkeys: on the sign-in sheet the email field also offers a saved passkey (01-passkeys.js)
   const pk = mode === "signin" && !!(window.SBPK && SBPK.can());
   const emailIn = (ro) => `<label class="f"><span class="lh">Email ${REQ}</span><input type="email" name="email" required autocomplete="${pk ? "username webauthn" : "email"}" value="${esc(email)}" ${ro ? "readonly" : ""} ${email && !ro ? "" : "autofocus"}></label>`;
@@ -1041,7 +1041,7 @@ function sbSignInSheet(mode, email, note){
   const hello = mode === "hello";
   openSheet(`<form class="sheet sb-acct" data-mode="${mode}"${first ? " data-first" : ""}>${head(T)}
     <div class="sheet-body">
-      ${hello ? "" : REQ_NOTE}${body}
+      ${hello ? body : /class="sb-or"/.test(body) ? body.replace(/(<div class="sb-or"[^>]*>.*?<\/div>)/, "$1" + REQ_NOTE) : REQ_NOTE + body}
       ${hello ? "" : `<p class="status-msg" id="sbMsg" style="margin:0" aria-live="polite">${esc(note || "")}</p>
       <p class="mini" style="margin:0">${links}</p>`}${custom}
     </div>
