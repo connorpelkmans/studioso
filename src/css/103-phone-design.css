@@ -937,15 +937,15 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
    a narrower one puts it under the name, its facts side by side */
 .c2-head{container:c2h / inline-size}
 /* From 720px the header is a grid: band on top, the ring and name in one row, the tabs right under the name, and the facts card in
-   its own column beside both, its top level with the name's and its bottom with the tabs' (the last row only grows when the card is the taller, so the tabs always sit right
-   under the name). The ring and name keep the overlap into the band the flex layout gave them. */
+   its own column beside both, its top level with the name's and its bottom with the tabs' (when the card is the taller the last row grows, and the tabs, at the bottom of their
+   rows, stay level with the card's bottom). The ring and name keep the overlap into the band the flex layout gave them. */
 @media (min-width:720px){
   .c2-head:not(.c2-sub){display:grid;grid-template-columns:2px 96px minmax(0,1fr) fit-content(560px) 2px;grid-template-rows:auto auto auto 1fr;column-gap:18px}
   .c2-head:not(.c2-sub) > .g2-band{grid-column:1 / -1;grid-row:1}
   .c2-head:not(.c2-sub) > .g2-low{display:contents}
   .c2-head:not(.c2-sub) .g2-ring{grid-column:2;grid-row:2;margin-top:-22px;align-self:start}
   .c2-head:not(.c2-sub) .g2-txt{grid-column:3;grid-row:2;margin-top:-32px;min-width:0}
-  .c2-head:not(.c2-sub) > .cd-tabs{grid-column:1 / 4;grid-row:3;align-self:start}
+  .c2-head:not(.c2-sub) > .cd-tabs{grid-column:1 / 4;grid-row:3 / 5;align-self:end}
   .c2-head:not(.c2-sub) .c2-facts{grid-column:4;grid-row:2 / 5;align-self:stretch;align-content:center;min-width:240px;margin:10px 0 12px;position:relative;z-index:1}
 }
 /* The card beside the name stretches from the name's top to the tabs' bottom, its facts centred in it, arranged to fill that
