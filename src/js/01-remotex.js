@@ -181,7 +181,7 @@ async function autoTriage(){
   } catch(e) { if (!autoTransient(e)) mark(); throw e; }
 }
 async function autoNews(){
-  const today = todayISO(), items = window.SBANN ? window.SBANN.items() : [];
+  const today = todayISO(), items = window.SBANN ? window.SBANN.items().filter(n => !n.lec) : [];
   const cands = AINS.annCandidates({items, seen: AUTO.ann || {}, today, max: 5});
   if (!cands.length) return;
   const back = {}; cands.forEach((n, i) => { back["a" + (i + 1)] = n; });
@@ -234,7 +234,7 @@ function autoExtraJob(a){
   const today = todayISO(), ok = id => autoFeatOn(id) && autoFeatUse(id).n < AUTO_FEATS.find(f => f.id === id).cap;
   const wrap = (id, fn) => async () => { const u = autoFeatUse(id); u.n++; u.at = Date.now(); try { await fn(); u.err = ""; } catch(e) { if (!autoTransient(e)) u.err = (e && e.message) || "failed"; throw e; } };
   if (ok("remote") && remoteCands(1).length) return wrap("remote", autoRemote);
-  if (ok("news") && window.SBANN && AINS.annCandidates({items: window.SBANN.items(), seen: AUTO.ann || {}, today, max: 1}).length) return wrap("news", autoNews);
+  if (ok("news") && window.SBANN && AINS.annCandidates({items: window.SBANN.items().filter(n => !n.lec), seen: AUTO.ann || {}, today, max: 1}).length) return wrap("news", autoNews);
   if (ok("triage") && AINS.triageCandidates({tasks: tasksArr(), today, done: AUTO.tri || {}, max: 1}).length) return wrap("triage", autoTriage);
   if (ok("weekly") && AINS.reviewWeek(today) && AUTO.wk !== AINS.reviewWeek(today)) return wrap("weekly", autoWeekly);
   return null;

@@ -11784,7 +11784,7 @@ async function autoTriage(){
   } catch(e) { if (!autoTransient(e)) mark(); throw e; }
 }
 async function autoNews(){
-  const today = todayISO(), items = window.SBANN ? window.SBANN.items() : [];
+  const today = todayISO(), items = window.SBANN ? window.SBANN.items().filter(n => !n.lec) : [];
   const cands = AINS.annCandidates({items, seen: AUTO.ann || {}, today, max: 5});
   if (!cands.length) return;
   const back = {}; cands.forEach((n, i) => { back["a" + (i + 1)] = n; });
@@ -11837,7 +11837,7 @@ function autoExtraJob(a){
   const today = todayISO(), ok = id => autoFeatOn(id) && autoFeatUse(id).n < AUTO_FEATS.find(f => f.id === id).cap;
   const wrap = (id, fn) => async () => { const u = autoFeatUse(id); u.n++; u.at = Date.now(); try { await fn(); u.err = ""; } catch(e) { if (!autoTransient(e)) u.err = (e && e.message) || "failed"; throw e; } };
   if (ok("remote") && remoteCands(1).length) return wrap("remote", autoRemote);
-  if (ok("news") && window.SBANN && AINS.annCandidates({items: window.SBANN.items(), seen: AUTO.ann || {}, today, max: 1}).length) return wrap("news", autoNews);
+  if (ok("news") && window.SBANN && AINS.annCandidates({items: window.SBANN.items().filter(n => !n.lec), seen: AUTO.ann || {}, today, max: 1}).length) return wrap("news", autoNews);
   if (ok("triage") && AINS.triageCandidates({tasks: tasksArr(), today, done: AUTO.tri || {}, max: 1}).length) return wrap("triage", autoTriage);
   if (ok("weekly") && AINS.reviewWeek(today) && AUTO.wk !== AINS.reviewWeek(today)) return wrap("weekly", autoWeekly);
   return null;
@@ -57445,7 +57445,25 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
           courseName: htmlLine(cr ? cr.name : (bc.name || "")), color: cr ? cr.color : "#8A94A6"});
       });
     });
+    lecItems().forEach(n => out.push(n));
     return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }
+  /* What a lecturer said in a recorded class (99-lecture-chain.js keeps it on the lecture as lec.ann) is an announcement
+     too. Each one names the lecture it came from and opens it. */
+  const KIND = {exam: "Exam", quiz: "Quiz", assignment: "Assignment", reading: "Reading", lab: "Lab"};
+  function lecItems(){
+    const out = [];
+    Object.values(state.files || {}).forEach(f => {
+      const A = f && f.folderId === "lectures" && !f.trashed && !f.deleted && f.lec && Array.isArray(f.lec.ann) ? f.lec.ann : null; if (!A) return;
+      const cr = f.courseId ? state.courses[f.courseId] : null, t = Number(f.created) || Date.parse(f.created) || f.lec.annAt || 0, day = t ? iso(new Date(t)) : "";
+      A.forEach((a, i) => {
+        if (!a || !a.what) return;
+        out.push({key: "lec|" + f.id + "|" + String(a.what).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) + "|" + (a.date || ""), id: f.id + ":" + i, ou: "", lec: f.id, lecName: f.name || "Lecture", lecDay: day,
+          title: String(a.what) + (a.date ? ` · ${a.moved ? "now " : ""}${fmtShort(a.date)}` : ""), text: String(a.note || ""), long: false, date: t ? new Date(t).toISOString() : "", url: "", due: a.date || "", kind: KIND[a.kind] || "",
+          plat: "Said in class", cid: cr ? cr.id : "", course: cr ? courseLabel(cr) : "No Class", courseName: cr ? cr.name : "", color: cr ? cr.color : "#8A94A6"});
+      });
+    });
+    return out;
   }
   // Past FRESH_DAYS an announcement never counts as new, so Mark Unread would do nothing there
   const canUnread = n => !n.date || Date.parse(n.date) > Date.now() - FRESH_DAYS * 864e5;
@@ -57453,7 +57471,7 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
   const unread = () => { const rs = readSet(); return items().filter(n => isNew(n, rs)).length; };
   window.SBANN = {items, info: key => { try { return AUTO_ON && autoFeatOn("news") && AUTO.ann && AUTO.ann[key] || null; } catch(e) { return null; } }};
   function badge(){
-    const on = plats().length > 0, n = on ? unread() : 0;
+    const on = plats().length > 0 || lecItems().length > 0, n = on ? unread() : 0;
     $$(".ann-btn").forEach(b => {
       b.hidden = !on;
       const dot = b.querySelector(".ann-n"); if (dot) { dot.hidden = !n; dot.textContent = n > 9 ? "9+" : String(n); }
@@ -57482,16 +57500,16 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
     const rs = readSet(), all = items(), np = plats();
     const nUn = all.filter(n => isNew(n, rs)).length;
     const groups = [];
-    all.forEach(n => { const k = n.cid || n.plat + n.ou; let g = groups.find(x => x.k === k); if (!g) groups.push(g = {k, name: n.course, full: n.courseName, color: n.color, list: []}); g.list.push(n); });
+    all.forEach(n => { const k = n.cid || (n.lec ? "lec:none" : n.plat + n.ou); let g = groups.find(x => x.k === k); if (!g) groups.push(g = {k, name: n.course, full: n.courseName, color: n.color, list: []}); g.list.push(n); });
     groups.forEach(g => { g.un = g.list.filter(n => isNew(n, rs)).length; });
     groups.sort((a, b) => (!!b.un - !!a.un) || String(b.list[0].date).localeCompare(String(a.list[0].date)));
     if (tab !== HOME && !groups.some(g => g.k === tab)) tab = HOME;
     const cur = groups.find(g => g.k === tab);
     const row = (n, chip) => { const un = isNew(n, rs), when = n.date && !isNaN(Date.parse(n.date)) ? rel(n.date) : "";
       const ai = window.SBANN.info(n.key), AB = ai && ai.imp ? `<p class="ann-ai"><span class="ann-attn">Needs attention</span> ${ai.sum ? esc(ai.sum) : ""}</p>` : "";
-      return `<li class="${un ? "unread" : ""}${ai && ai.imp ? " attn" : ""}">${chip ? `<span class="ann-chip" style="--c:${esc(n.color)}"${n.courseName && n.courseName !== n.course ? ` title="${esc(n.courseName)}"` : ""}><span class="sd"></span>${esc(n.course)}</span>` : ""}<b>${esc(n.title)}</b><span class="mini">${esc(n.plat)}${when ? ` · <span title="${esc(fmtShort(iso(new Date(n.date))))}">${esc(when)}</span>` : ""}${un ? " · New" : ""}</span>${AB}
+      return `<li class="${un ? "unread" : ""}${ai && ai.imp ? " attn" : ""}">${chip ? `<span class="ann-chip" style="--c:${esc(n.color)}"${n.courseName && n.courseName !== n.course ? ` title="${esc(n.courseName)}"` : ""}><span class="sd"></span>${esc(n.course)}</span>` : ""}<b>${esc(n.title)}</b>${n.lec ? `<span class="ann-lec"><span>Said in class · from the lecture <button type="button" class="link-btn" data-act="ann-lec" data-key="${esc(n.key)}" data-id="${esc(n.lec)}">“${esc(n.lecName)}”</button>${n.lecDay ? `, ${esc(fmtShort(n.lecDay))}` : ""}</span></span>` : ""}<span class="mini">${esc(n.lec ? (n.kind || "Announcement") : n.plat)}${when ? ` · <span title="${esc(fmtShort(iso(new Date(n.date))))}">${esc(when)}</span>` : ""}${un ? " · New" : ""}</span>${AB}
         ${n.text ? (n.text.length > 200 || n.long ? `<details><summary><span class="ann-pre">${esc(n.text.slice(0, 120).replace(/\s+/g, " "))}… Read more</span><span class="ann-less">Show less</span></summary><p class="ann-txt">${esc(n.text)}${n.long ? "…" : ""}</p></details>` : `<p class="ann-txt">${esc(n.text)}</p>`) : ""}
-        <span class="bs-btns">${n.url ? `<button type="button" class="btn small" data-act="ann-go" data-key="${esc(n.key)}" data-url="${esc(n.url)}">Open in ${esc(n.plat)}</button>` : ""}${un || canUnread(n) ? `<button type="button" class="btn small" data-act="ann-read" data-key="${esc(n.key)}">${un ? "Mark Read" : "Mark Unread"}</button>` : ""}</span></li>`; };
+        <span class="bs-btns">${n.lec ? `<button type="button" class="btn small" data-act="ann-lec" data-key="${esc(n.key)}" data-id="${esc(n.lec)}">Open Lecture</button>` : ""}${n.url ? `<button type="button" class="btn small" data-act="ann-go" data-key="${esc(n.key)}" data-url="${esc(n.url)}">Open in ${esc(n.plat)}</button>` : ""}${un || canUnread(n) ? `<button type="button" class="btn small" data-act="ann-read" data-key="${esc(n.key)}">${un ? "Mark Read" : "Mark Unread"}</button>` : ""}</span></li>`; };
     const opt = (k, label, un) => `<option value="${esc(k)}"${tab === k ? " selected" : ""}>${esc(label)}${un ? ` · ${un} new` : ""}</option>`;
     let panel;
     if (!all.length) panel = "";
@@ -57509,10 +57527,10 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
     const lc = lastChecked();
     openSheet(`<div class="sheet ann-sheet">${bandHead("Class Announcements", SH_IC.bell, "var(--accent-band,var(--accent))")}
       <div class="sheet-body">
-        ${np.length ? `<p class="mini ann-bar">${nUn ? `${nUn} unread` : "All caught up"}${lc ? ` · checked ${esc(ago(lc))}` : ""}</p>` : ""}
-        ${np.length || all.length ? `<div class="ann-ctl">${all.length ? `<select class="ann-sel" id="annSel" aria-label="Show announcements for" aria-controls="annPanel">${opt(HOME, "All Classes", 0)}${groups.map(g => opt(g.k, g.name, g.un)).join("")}</select>` : ""}${np.length ? `${nUn ? `<button type="button" class="btn small" data-act="ann-readall">Mark All Read</button>` : ""}<button type="button" class="btn small" data-act="ann-check"${st.busy ? " disabled" : ""}>${st.busy ? "Syncing…" : "Sync"}</button>` : ""}</div>` : ""}${np.length ? status : ""}
+        ${np.length || all.length ? `<p class="mini ann-bar">${nUn ? `${nUn} unread` : "All caught up"}${lc ? ` · checked ${esc(ago(lc))}` : ""}</p>` : ""}
+        ${np.length || all.length ? `<div class="ann-ctl">${all.length ? `<select class="ann-sel" id="annSel" aria-label="Show announcements for" aria-controls="annPanel">${opt(HOME, "All Classes", 0)}${groups.map(g => opt(g.k, g.name, g.un)).join("")}</select>` : ""}${nUn ? `<button type="button" class="btn small" data-act="ann-readall">Mark All Read</button>` : ""}${np.length ? `<button type="button" class="btn small" data-act="ann-check"${st.busy ? " disabled" : ""}>${st.busy ? "Syncing…" : "Sync"}</button>` : ""}</div>` : ""}${np.length ? status : ""}
         ${all.length ? `<div id="annPanel" role="tabpanel" aria-labelledby="annSel" tabindex="0">${panel}</div>` : ""}
-        ${!np.length ? `<div class="empty"><strong>No School Site Connected</strong>Connect Brightspace, Canvas or Blackboard in Settings and your class announcements show up here.</div>` : !all.length ? `<div class="empty"><strong>No Announcements Yet</strong>When your instructors post one, it shows up here after the next sync. ${bsDesk() ? "Press Check Now to look right away." : "Announcements come in through the Studyboard School Sync extension or the Studyboard app."}</div>` : ""}
+        ${!np.length ? (all.length ? `<p class="mini ann-foot">These came from your recorded lectures. Connect your school site in Settings to see what your instructors post there too.</p>` : `<div class="empty"><strong>No School Site Connected</strong>Connect Brightspace, Canvas or Blackboard in Settings and your class announcements show up here. Anything a lecturer announces in a class you record shows up here too.</div>`) : !all.length ? `<div class="empty"><strong>No Announcements Yet</strong>When your instructors post one, it shows up here after the next sync. ${bsDesk() ? "Press Check Now to look right away." : "Announcements come in through the Studyboard School Sync extension or the Studyboard app."}</div>` : ""}
       </div></div>`);
     if (!dlg.open) dlg.showModal();
     const b = dlg.querySelector(".ann-sheet .sheet-body"); if (b && top) b.scrollTop = top;
@@ -57565,6 +57583,7 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
       case "ann-read": { const rs = readSet(), n = items().find(x => x.key === el.dataset.key); if (n) mark(n.key, isNew(n, rs)); else mark(el.dataset.key, !rs.has(el.dataset.key)); sheet(); return true; }
       case "ann-readall": items().forEach(n => readSet().add(n.key)); saveRead(); sheet(); return true;
       case "ann-go": mark(el.dataset.key, true); openOutside(el.dataset.url); sheet(); return true;
+      case "ann-lec": { mark(el.dataset.key, true); const id = el.dataset.id; if (!state.files[id]) { sheet(); return true; } if (dlg.open) dlg.close(); badge(); setTimeout(() => { if (window.SBLEC) { const b = document.createElement("button"); b.hidden = true; b.dataset.act = "lec-view"; b.dataset.id = id; document.body.appendChild(b); b.click(); b.remove(); } else fileSheet(state.files[id]); }, 0); return true; }
       case "ann-setup": { const L = plats().find(x => x.P.id === el.dataset.plat); if (L) { dlg.close(); L.bsSheet(); } return true; }
       case "ann-check": check(); return true;
     }
@@ -74121,11 +74140,11 @@ window.SBTRUTH = (() => {
     // class announcements from their school site (95-announce.js): the latest, a course's, or what's new, word for word
     if (/\b(announcements?|announced|announce|news|posted|post)\b/.test(s) && !/\b(make|create|write|add)\b/.test(s) && window.SBANN && SBANN.items) {
       let list = []; try { list = SBANN.items() || []; } catch (e) {}
-      if (!list.length) return {answer: "There aren't any class announcements in Studyboard. Connect your school site (Settings, then School Sync) and they'll show up here and under the bell.", show: []};
+      if (!list.length) return {answer: "There aren't any class announcements in Studyboard. Connect your school site (Settings, then School Sync) and they'll show up here and under the bell. What a lecturer announces in a class you record shows up there too.", show: []};
       const c = courseNamed(q); if (c) list = list.filter(x => x.cid === c.id || low(x.course).includes(low(c.code || c.name)));
       if (!list.length) return {answer: `There aren't any announcements from ${c ? (c.code || c.name) : "that course"} in Studyboard.`, show: []};
       const when = d => { try { const n = Math.round((Date.now() - new Date(d).getTime()) / 864e5); return n <= 0 ? "today" : n === 1 ? "yesterday" : n + " days ago"; } catch (e) { return ""; } };
-      const one = x => `${x.course}: ${x.title}${x.date ? ` (${when(x.date)})` : ""}\n${String(x.text || "").replace(/\{fi?r?st ?name\}/gi, "").replace(/\s+/g, " ").trim().slice(0, 700)}${x.long ? "…" : ""}`;
+      const one = x => `${x.course}: ${x.title}${x.lec ? ` (said in class, lecture “${x.lecName}”${x.date ? ", " + when(x.date) : ""})` : x.date ? ` (${when(x.date)})` : ""}\n${String(x.text || "").replace(/\{fi?r?st ?name\}/gi, "").replace(/\s+/g, " ").trim().slice(0, 700)}${x.long ? "…" : ""}`;
       if (/\b(all|list|every|any|recent announcements|new announcements|what announcements)\b/.test(s) && !/\b(most recent|latest|last|newest)\b/.test(s))
         return {answer: `${list.length} announcement${list.length === 1 ? "" : "s"}${c ? ` from ${c.code || c.name}` : ""}, newest first:\n${list.slice(0, 6).map(x => `- ${x.course}: ${x.title}${x.date ? ` (${when(x.date)})` : ""}`).join("\n")}${list.length > 6 ? `\n…and ${list.length - 6} more under the bell.` : ""}`, show: []};
       return {answer: `Your most recent announcement${c ? ` from ${c.code || c.name}` : ""}:\n${one(list[0])}`, show: []};
@@ -112374,6 +112393,8 @@ function writeNote(f, text, label, o){
   const pl = placeNote(f.courseId || "");
   const n = normNote({id: uid(), text: String(text).slice(0, 8000), color: "blue", x: pl.x, y: pl.y, z: pl.z, rot: 0, courseId: f.courseId || "", board: pl.board, created: Date.now(), lec: f.id, lecAt: lecDate(f)});
   const nf = Object.assign(clone(f), {updated: Date.now(), lec: Object.assign({}, f.lec || {}, {note: n.id})});
+  // what the lecturer announced stays with the lecture, so Class Announcements can show it under this lecture's name
+  if (o && o.ann) { if (o.ann.length) { nf.lec.ann = o.ann; nf.lec.annAt = Date.now(); } else { delete nf.lec.ann; delete nf.lec.annAt; } }
   if (o && o.quiet) { applyChanges([{kind: "note", id: n.id, after: n}, {kind: "file", id: f.id, after: nf}], ""); return n; }
   const inv = applyChanges([{kind: "note", id: n.id, after: n}, {kind: "file", id: f.id, after: nf}], label, {label: "Open Note", fn: () => openNote(n.id)});
   bar({text: `${label}.`, go: "Next: Make Cards", run: () => makeCards(n.id), undo: inv, after: () => null});
@@ -112428,7 +112449,7 @@ async function makeNotes(fid){
   if (ann.length) d.announcements = ann.map(a => ({text: `${a.what}${a.date ? " (" + fmtDate(a.date) + ")" : ""}: ${a.note}`}));
   else delete d.announcements;
   const text = window.SBLEC && SBLEC.noteText ? SBLEC.noteText(d, meta) : [d.title || f.name, d.summary].join("\n");
-  const n = writeNote(cur, text, `Study notes for “${cur.name}” are in Notes`);
+  const n = writeNote(cur, text, `Study notes for “${cur.name}” are in Notes`, {ann});
   offerDates(cur, n, ann);
 }
 /* What the lecturer announced (a moved exam, work due Friday) belongs in the planner, not only in the note: each dated

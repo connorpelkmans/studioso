@@ -262,6 +262,8 @@ function writeNote(f, text, label, o){
   const pl = placeNote(f.courseId || "");
   const n = normNote({id: uid(), text: String(text).slice(0, 8000), color: "blue", x: pl.x, y: pl.y, z: pl.z, rot: 0, courseId: f.courseId || "", board: pl.board, created: Date.now(), lec: f.id, lecAt: lecDate(f)});
   const nf = Object.assign(clone(f), {updated: Date.now(), lec: Object.assign({}, f.lec || {}, {note: n.id})});
+  // what the lecturer announced stays with the lecture, so Class Announcements can show it under this lecture's name
+  if (o && o.ann) { if (o.ann.length) { nf.lec.ann = o.ann; nf.lec.annAt = Date.now(); } else { delete nf.lec.ann; delete nf.lec.annAt; } }
   if (o && o.quiet) { applyChanges([{kind: "note", id: n.id, after: n}, {kind: "file", id: f.id, after: nf}], ""); return n; }
   const inv = applyChanges([{kind: "note", id: n.id, after: n}, {kind: "file", id: f.id, after: nf}], label, {label: "Open Note", fn: () => openNote(n.id)});
   bar({text: `${label}.`, go: "Next: Make Cards", run: () => makeCards(n.id), undo: inv, after: () => null});
@@ -316,7 +318,7 @@ async function makeNotes(fid){
   if (ann.length) d.announcements = ann.map(a => ({text: `${a.what}${a.date ? " (" + fmtDate(a.date) + ")" : ""}: ${a.note}`}));
   else delete d.announcements;
   const text = window.SBLEC && SBLEC.noteText ? SBLEC.noteText(d, meta) : [d.title || f.name, d.summary].join("\n");
-  const n = writeNote(cur, text, `Study notes for “${cur.name}” are in Notes`);
+  const n = writeNote(cur, text, `Study notes for “${cur.name}” are in Notes`, {ann});
   offerDates(cur, n, ann);
 }
 /* What the lecturer announced (a moved exam, work due Friday) belongs in the planner, not only in the note: each dated

@@ -193,6 +193,9 @@ body.wide .wrap{max-width:1180px}
 .ann-list li.unread::before{content:"";position:absolute;left:0;top:17px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
 .ann-list li b{display:block;overflow-wrap:anywhere}
 .ann-list li:not(.unread) b{font-weight:600;color:var(--muted)}
+.ann-lec{display:flex;align-items:flex-start;gap:6px;margin:3px 0 2px;font-size:.86rem;color:var(--text)}
+.ann-lec .link-btn{font-weight:600;text-align:left}
+.ann-foot{margin:12px 2px 0}
 .ann-list .mini{display:block}
 .ann-list details summary{cursor:pointer;color:var(--accent);font-size:.8rem;margin-top:4px}
 .ann-list details .ann-less,.ann-list details[open] .ann-pre{display:none}
