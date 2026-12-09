@@ -1,6 +1,6 @@
 # Pro quality review, December 2026
 
-Every Pro AI feature was run through the real app (v1.15.9) with made-up student data and Claude Haiku 5.5, the model Studyboard AI Pro uses. About 300 real calls went through the app's own AI server code (`cloudflare/ai-pro/src/pro.js`). Ten problems were worth fixing. This file records each one: what a student saw, what changed, where, and how it was checked.
+Every Pro AI feature was run through the real app (v1.15.9) with made-up student data and Claude Haiku 5.5, the model Studyboard AI Pro uses. About 300 real calls went through the app's own AI server code (`cloudflare/ai-pro/src/pro.js`). Eleven problems were worth fixing. This file records each one: what a student saw, what changed, where, and how it was checked.
 
 ## Fixes
 
@@ -77,6 +77,13 @@ Every Pro AI feature was run through the real app (v1.15.9) with made-up student
 - "The answer is 1868.." lost its double full stop (quizzes, Quick Check, search answers).
 - The note-card AI hint no longer says "with your own key" on Studyboard AI Pro or on-device AI (English and Spanish).
 - **Files:** `src/js/01-ai.js`, `01-flashcards.js`, `30-search.js`, `99-quick-check.js`, `97-notecards.js`, `locales/en.json`.
+
+### 11. What was said in class never reached Class Announcements (high)
+
+- **Seen:** after fix 6 the announcements were in the study note and the planner offer only. Class Announcements listed school-site posts alone, and the bell was hidden with no school site connected.
+- **Change:** announcements are saved on the lecture (`lec.ann`) and listed in Class Announcements under the lecture's class. Each row reads "Said in class · from the lecture “<name>”, <date>"; the name opens the lecture. Unread counts, Mark Read and the class filter work as for school posts. The bell shows once a lecture has an announcement. The background "needs attention" pass skips these rows. The assistant names the lecture when asked about announcements.
+- **Files:** `src/js/95-announce.js`, `src/js/99-lecture-chain.js`, `src/js/98-truth.js`, `src/js/01-remotex.js`, `src/css/00-base.css`.
+- **Checked:** fresh Haiku run on the anatomy lecture: bell went from hidden to 3 unread, all three rows labelled with "The Heart", Dec 9. New test `tests/lecture-announcements.e2e.js` (14 checks).
 
 ## What already met expectations
 
