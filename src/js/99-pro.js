@@ -5093,7 +5093,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const MIC_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   const DOC_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h2"/></svg>';
   const LISTEN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg>';
-  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}" data-ra-keep>${MIC_SVG}<span>Record This Class</span></button>` : "";
+  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}" data-ra-keep>${MIC_SVG}<span>Record<span class="lec-x"> This Class</span></span></button>` : "";
   // o.skip: recordings shown under their class instead (99-class-sessions.js); o.quiet: nothing when there's nothing left
   function listHtml(c, o){
     o = o || {};

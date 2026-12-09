@@ -868,3 +868,113 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   #pomoDlg .pomo-modes.segb > button::before{display:none!important}
   #pomoDlg .pomo-modes.segb > button[aria-pressed="true"]{font-weight:600!important;background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important}
 }
+/* Course, deck, quiz and group headers on wider screens: the buttons in the coloured band don't move when the text to
+   their left (code, days, times, room) is long. That text keeps at least 200px and shows as much as fits before the
+   buttons, 24px from them, ending in "…" (the full line is its tooltip). Only the screen's width decides the layout: where
+   200px and the buttons don't fit side by side, the text has its own line above the buttons, however short it is. */
+@media (min-width:601px){
+  #view .g2-band:has(> .g2-kick + .row-actions){flex-wrap:wrap!important;column-gap:24px!important}
+  #view .g2-band:has(> .g2-kick + .row-actions) > .g2-kick{flex:1 1 200px;min-width:200px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #view .g2-band:has(> .g2-kick + .row-actions) > .g2-kick > span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #view .g2-band > .g2-kick + .row-actions{flex:0 1 auto!important;max-width:100%!important;margin-left:0!important}
+}
+/* A flashcard or quiz session on a wide screen: a round handle on the side menu's edge hides the menu (99-rail-toggle.js),
+   so the session has the whole screen; at the screen's left edge, pointing right, it brings the menu back */
+.rail-tog{display:none}
+@media (min-width:980px){
+  body:has(#view .sess-head) .rail-tog{display:grid;place-items:center;position:fixed;z-index:7;top:calc(50% + var(--tb,0px) / 2);transform:translateY(-50%);left:calc(var(--rail-edge,136px) - 14px);width:28px;height:28px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);box-shadow:0 1px 4px rgba(14,42,86,.16);cursor:pointer;transition:left .25s ease,color .15s,border-color .15s}
+  body:has(#view .sess-head) .rail-tog:is(:hover,:focus-visible){color:var(--accent);border-color:var(--accent)}
+  body:has(#view .sess-head) nav.tabs{transition:transform .25s ease,visibility .25s}
+  body:has(#view .sess-head){transition:padding-inline-start .25s ease}
+  html.rail-off body:has(#view .sess-head){padding-inline-start:0!important}
+  html.rail-off body:has(#view .sess-head) nav.tabs{transform:translateX(-100%);visibility:hidden}
+  html.rail-off body:has(#view .sess-head) .rail-tog{left:10px}
+  html.rail-off body:has(#view .sess-head) .rail-tog svg{transform:scaleX(-1)}
+}
+@media (prefers-reduced-motion:reduce){.rail-tog,nav.tabs,body{transition:none!important}}
+/* Study session pause button: the school sync circle's look and row, just left of it (or in its spot when it isn't there) */
+.mo-hold{display:none}
+body:has(#view .sess-head) .mo-hold{display:grid;place-items:center;position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:16px;z-index:880;width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface,#fff);color:var(--muted);box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 14%,transparent);cursor:pointer}
+body:has(#lmsSyncIco.ls-corner) .mo-hold{right:68px}
+body:has(#view .sess-head) .mo-hold.mo-head{position:static;box-shadow:none}
+body:has(#view .sess-head) .mo-hold:hover{background:color-mix(in srgb,var(--surface,#fff) 88%,var(--ink));color:var(--ink)}
+body:has(#view .sess-head) .mo-hold[aria-pressed="true"]{color:var(--accent)}
+.mo-hold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body:has(#dlg[open]) .mo-hold{display:none!important}
+html.sb-held :is(#sceneArt,#compLayer,#compFront),html.sb-held :is(#sceneArt,#compLayer,#compFront) *{animation-play-state:paused!important}
+/* All Files: no count line above the list any more, so the first file lines up with the course list beside it */
+.fpane > .flist:first-child{margin-top:0}
+/* The add button on every tab: a round "+" (its words stay for screen readers), a little bigger than before. On a computer it sits
+   in the margin just right of the page (99-fab-place.js measures where the page ends), so it never covers a list or a card */
+html .fab{width:60px;height:60px;padding:0!important;border-radius:50%!important;display:inline-flex;align-items:center;justify-content:center;gap:0}
+html .fab span{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+html .fab svg{width:28px;height:28px;margin:0;position:static}
+@media (min-width:980px){html.fab-gutter .fab{inset-inline-end:var(--fab-end,32px)}}
+/* Flashcards, after the answer: the companion's face already sits beside Explain This, so the button carries no small icon of its own
+   (the one AI button without it; everywhere else the icon stays) */
+.fc-buddy .explain-row .ai-btn > :is(svg.ai-ic,.ai-ic,.cp-ai-face){display:none}
+/* Course header: when it meets, where and who teaches it, with small icons, in the room right of the name. The name keeps the room it
+   needs (a long one wraps to two lines before this list squeezes it); the list's own lines cut short with … and show in full on hover */
+.c2-head .g2-low{align-items:flex-start}
+.c2-head .g2-txt{flex:1 1 0;min-width:min(240px,100%)}
+.c2-facts{flex:0 1 380px;min-width:220px;margin:54px 0 0 auto;padding:16px 18px;list-style:none;display:grid;gap:12px;align-content:start;
+  border-radius:18px;background:color-mix(in srgb,var(--c,var(--accent)) 6%,var(--surface));border:1px solid color-mix(in srgb,var(--c,var(--accent)) 16%,transparent)}
+.c2-facts:not(:has(li)){display:none}
+.c2-facts li{display:flex;align-items:center;gap:12px;min-width:0}
+.c2-facts .ch-ic{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--c,var(--accent)) 14%,transparent);color:color-mix(in srgb,var(--c,var(--accent)) 82%,var(--ink))}
+.c2-facts svg{width:19px;height:19px}
+.c2-facts .ch-t{display:grid;min-width:0;gap:1px}
+.c2-facts small{font:700 .7rem/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.c2-facts .ch-t > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font:700 1rem/1.3 var(--body)}
+.c2-head.c2-sub .c2-facts{display:none}
+@media (max-width:719px){
+  .c2-head .g2-low{flex-wrap:wrap}
+  .c2-facts{flex:1 1 100%;min-width:0;margin:4px 0 2px;padding:12px 14px;gap:10px}
+  .c2-facts .ch-ic{width:32px;height:32px;border-radius:10px}
+  .c2-facts svg{width:17px;height:17px}
+  .c2-facts .ch-t > span{font-size:.92rem}
+  .c2-head .g2-band .btn{white-space:nowrap}
+  .c2-head .g2-band .lec-x{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+/* Sized by the header's own width (the side menu and window both change it): a wide header has the card beside the name and tabs;
+   a narrower one puts it under the name, its facts side by side */
+.c2-head{container:c2h / inline-size}
+/* From 720px the header is a grid: band on top, the ring and name in one row, the tabs right under the name, and the facts card in
+   its own column beside both, its top level with the name's and its bottom with the tabs' (when the card is the taller the last row grows, and the tabs, at the bottom of their
+   rows, stay level with the card's bottom). The ring and name keep the overlap into the band the flex layout gave them. */
+@media (min-width:720px){
+  .c2-head:not(.c2-sub){display:grid;grid-template-columns:2px 96px minmax(0,1fr) fit-content(560px) 2px;grid-template-rows:auto auto auto 1fr;column-gap:18px}
+  .c2-head:not(.c2-sub) > .g2-band{grid-column:1 / -1;grid-row:1}
+  .c2-head:not(.c2-sub) > .g2-low{display:contents}
+  .c2-head:not(.c2-sub) .g2-ring{grid-column:2;grid-row:2;margin-top:-22px;align-self:start}
+  .c2-head:not(.c2-sub) .g2-txt{grid-column:3;grid-row:2;margin-top:-32px;min-width:0}
+  .c2-head:not(.c2-sub) > .cd-tabs{grid-column:1 / 4;grid-row:3 / 5;align-self:end}
+  .c2-head:not(.c2-sub) .c2-facts{grid-column:4;grid-row:2 / 5;align-self:stretch;align-content:center;min-width:240px;margin:10px 0 12px;position:relative;z-index:1}
+}
+/* The card beside the name stretches from the name's top to the tabs' bottom, its facts centred in it, arranged to fill that
+   height: beside a long name (two or three lines) they stack, one per row; beside a short one (ch-short, 01-courses.js) three facts
+   pair up, Teaching Team and Room on top and Meets under them, and two stay stacked */
+@container c2h (min-width:900px){
+  .c2-head:not(.c2-sub) .c2-facts{min-width:400px}
+  .c2-head .c2-facts{padding:12px 22px;gap:8px 28px;grid-template-columns:minmax(0,max-content)}
+  .c2-head .c2-facts.ch-short:has(li:nth-child(3)){gap:10px 28px;grid-template-columns:minmax(0,max-content) minmax(0,max-content)}
+  .c2-head .c2-facts.ch-short:has(li:nth-child(3)) > .ch-team{grid-area:1 / 1}
+  .c2-head .c2-facts.ch-short:has(li:nth-child(3)) > .ch-where{grid-area:1 / 2}
+  .c2-head .c2-facts.ch-short:has(li:nth-child(3)) > .ch-when{grid-area:2 / 1 / 3 / -1}
+  .c2-head .c2-facts .ch-ic{width:36px;height:36px;border-radius:12px}
+  .c2-head .c2-facts svg{width:18px;height:18px}
+  .c2-head .c2-facts .ch-t > span{font-size:1rem}
+}
+@container c2h (max-width:899px){
+  .c2-head .g2-low{flex-wrap:wrap}
+  .c2-head .c2-facts{flex:1 1 100%;min-width:0;margin:6px 0 2px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+}
+@media (min-width:720px){@container c2h (max-width:899px){
+  .c2-head:not(.c2-sub) .g2-txt{grid-column:3 / 5}
+  .c2-head:not(.c2-sub) .c2-facts{grid-column:2 / 5;grid-row:3;align-self:start;margin:12px 0 2px}
+  .c2-head:not(.c2-sub) > .cd-tabs{grid-row:4;grid-column:1 / -1}
+}}
+/* The band's buttons keep to the right, also when they wrap under the course code */
+#view .c2-head .g2-band > .row-actions{margin-left:auto!important;justify-content:flex-end}
+/* A one-line name sits centred between the band and the tabs (moved, not resized, so nothing around it shifts) */
+@media (min-width:720px){@container c2h (min-width:900px){.c2-head:not(.c2-sub):has(.c2-facts.ch-short) .g2-txt h2{position:relative;top:13px}}}

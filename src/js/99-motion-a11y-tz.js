@@ -16,7 +16,7 @@
   // an older Auto or Reduced choice becomes "no choice".
   let pref = ls(KEY); if (pref !== "off" && pref !== "full") { if (pref) ls(KEY, null); pref = ""; }
   let battery = null, saveData = false, desk = {onBattery: false, thermal: "unknown", locked: false};
-  let blurred = false, idle = false, covered = false, lastInput = Date.now(), lastSig = "";
+  let blurred = false, idle = false, covered = false, held = false, lastInput = Date.now(), lastSig = "";
   // Nothing lowers the picture on its own any more: Auto is full motion except on a low battery
   let gov = 0;
   const IDLE_MS = 5 * 60000;
@@ -28,12 +28,12 @@
   const lowPower = () => batLow() || nativeLow;
   const effPref = () => pref || (reduceSys() ? "off" : "full");
   function level(){ return effPref() === "off" ? "static" : "full"; }
-  const live = () => level() !== "static" && !blurred && !idle && !covered && !desk.locked && !document.hidden;
+  const live = () => level() !== "static" && !held && !blurred && !idle && !covered && !desk.locked && !document.hidden;
   // Scenes draw on every screen refresh: 60 on most phones, 120 on ProMotion iPhones and high-refresh Android (the 4 ms floor only ignores duplicate callbacks).
   const frameMs = () => 4;
   const dprScale = () => 1;
   const noParticles = () => level() !== "full";
-  const pauseWhy = () => document.hidden ? "the tab is hidden" : blurred ? "the window isn't in front" : idle ? "no activity for a few minutes" : covered ? "a full-screen sheet is open" : "";
+  const pauseWhy = () => held ? "you paused it" : document.hidden ? "the tab is hidden" : blurred ? "the window isn't in front" : idle ? "no activity for a few minutes" : covered ? "a full-screen sheet is open" : "";
   function why(){
     const r = [];
     if (reduceSys()) r.push("your device's Reduce Motion is on");
@@ -110,7 +110,9 @@
     const cs = Object.values(state.courses).filter(c => c && c.color && !c.gen).slice(0, 6); if (!cs.length) return "";
     return "conic-gradient(" + cs.map((c, i, a) => c.color + " " + Math.round(i / a.length * 100) + "% " + Math.round((i + 1) / a.length * 100) + "%").join(",") + ")";
   };
-  window.SBMotion = {level, live, frameMs, dprScale, noParticles, frameCost, warm, flash, pref: effPref, setPref, setPower, status: statusText, gov: () => gov, why: pauseWhy};
+  // The study session's pause button: the background scene and the companion stand still until it's pressed again (this visit only)
+  const hold = on => { held = !!on; root.classList.toggle("sb-held", held); emit(true); };
+  window.SBMotion = {hold, held: () => held, level, live, frameMs, dprScale, noParticles, frameCost, warm, flash, pref: effPref, setPref, setPower, status: statusText, gov: () => gov, why: pauseWhy};
   emit(true);
 
   /* ================= Text size and contrast ================= */

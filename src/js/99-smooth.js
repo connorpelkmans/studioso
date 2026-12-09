@@ -85,6 +85,9 @@
       ["display", "flexDirection", "background", "backgroundColor", "color", "border", "borderRadius", "padding", "boxShadow", "overflow", "fontFamily", "fontSize", "boxSizing"].forEach(k => { box[k] = cs[k]; });
       Object.assign(c.style, box, {position: "fixed", left: r.left + "px", top: r.top + "px", right: "auto", bottom: "auto", width: r.width + "px", height: r.height + "px", margin: "0", maxHeight: "none", maxWidth: "none", transform: "none", animation: "none"});
       const sc = d.querySelector(".sheet-body, .sheet"), sc2 = sc && c.querySelector(sc.classList.contains("sheet-body") ? ".sheet-body" : ".sheet"), st = sc ? sc.scrollTop : 0;
+      // the copy's scroll area keeps the real one's height, so it still scrolls and keeps its scrollbar (on Windows that bar takes room:
+      // without it the text got wider and re-wrapped the moment X was pressed)
+      if (sc && sc2) { const sb = getComputedStyle(sc); Object.assign(sc2.style, {height: sc.getBoundingClientRect().height + "px", flex: "none", minHeight: "0", maxHeight: "none", overflowY: sb.overflowY, scrollbarGutter: sb.scrollbarGutter}); }
       host.innerHTML = `<div class="sm-ghost-dim" style="background:${dim && dim !== "rgba(0, 0, 0, 0)" ? dim : "rgba(10,14,22,.45)"}"></div>`;
       host.appendChild(c);
       return () => {
