@@ -9,17 +9,20 @@
   var dayName = function (d, long) { var x = new Date(d + "T12:00:00Z"); return x.toLocaleDateString(undefined, long ? {weekday: "short", month: "short", day: "numeric", timeZone: "UTC"} : {month: "short", day: "numeric", timeZone: "UTC"}); };
   function msg(html) { $("st-msg").hidden = false; $("st-msg").innerHTML = html; $("st-body").hidden = true; }
 
-  if (!window.supabase || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) { msg("This website isn't connected to the database yet (config.js)."); return; }
+  if (!window.supabase || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY || /YOUR-/.test(cfg.SUPABASE_URL + cfg.SUPABASE_ANON_KEY)) { msg("This website isn't connected to the database yet (config.js)."); return; }
   var sb = window.supabase.createClient(String(cfg.SUPABASE_URL).replace(/\/+$/, ""), cfg.SUPABASE_ANON_KEY,
     {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "studyboard-site-auth"}});
 
-  var data = null;
+  var data = null, loads = 0;
   function load() {
-    var days = Number($("st-days").value) || 30;
+    // a newer load (the range changed meanwhile) wins: an older, slower answer is dropped
+    var days = Number($("st-days").value) || 30, mine = ++loads;
     sb.auth.getSession().then(function (r) {
+      if (mine !== loads) return;
       var s = r && r.data && r.data.session;
       if (!s) { msg('<p><b>Sign in first.</b> Use the <a href="../account/">Account page</a> with the email that\'s on the stats list, then come back here.</p>'); return; }
       return sb.rpc("studyboard_launch_stats", {p_days: days}).then(function (res) {
+        if (mine !== loads) return;
         if (res.error) {
           msg(/not allowed|42501/.test(res.error.message + " " + res.error.code)
             ? "<p><b>" + esc(s.user.email) + " isn't on the stats list.</b> Add it in the Supabase SQL editor (see LAUNCH-STATS.md):</p><pre>insert into public.studyboard_config (key, value) values ('stats_viewers', '[\"" + esc(s.user.email) + "\"]')\n  on conflict (key) do update set value = excluded.value, updated_at = now();</pre>"
@@ -28,7 +31,7 @@
         }
         data = res.data; draw(days);
       });
-    }).catch(function (e) { msg("<p>Couldn't load the stats: " + esc(e && e.message) + "</p>"); });
+    }).catch(function (e) { if (mine === loads) msg("<p>Couldn't load the stats: " + esc(e && e.message) + "</p>"); });
   }
 
   function tile(label, value, sub) { return '<div class="st-tile"><span class="st-l">' + esc(label) + '</span><b class="st-v">' + value + "</b>" + (sub ? '<span class="st-s">' + sub + "</span>" : "") + "</div>"; }
@@ -68,7 +71,7 @@
     // coming back: per cohort day, the share active 1, 7 and 30 days later (cohorts that have reached that age)
     var size = {}, act = {}, today = new Date().toISOString().slice(0, 10);
     rows.forEach(function (r) { size[r.day] = Number(r.signups) || 0; });
-    (data.cohorts || []).forEach(function (c) { var age = Math.round((Date.parse(c.day) - Date.parse(c.cohort)) / 864e5); (act[c.cohort] = act[c.cohort] || {})[age] = c.active; });
+    (data.cohorts || []).forEach(function (c) { var age = Math.round((Date.parse(c.day) - Date.parse(c.cohort)) / 864e5); (act[c.cohort] = act[c.cohort] || {})[age] = Number(c.active) || 0; });
     var ret = [1, 7, 30].map(function (k) {
       var made = 0, back = 0;
       Object.keys(size).forEach(function (d) { if (Date.parse(d) + k * 864e5 < Date.parse(today)) { made += size[d]; back += (act[d] && act[d][k]) || 0; } });

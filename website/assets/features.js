@@ -76,6 +76,8 @@
   var touch = window.matchMedia && matchMedia("(hover: none)").matches;
   cards.forEach(function (card) {
     var l = loop(card);
+    // stopped when another card starts on a touch screen, and on every device when the tab is hidden
+    card.addEventListener("fx-stop", function () { l.stop(); });
     card.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse" || e.pointerType === "pen") l.start(); });
     card.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse" || e.pointerType === "pen") l.stop(); });
     card.addEventListener("focusin", function () { l.start(); });
@@ -85,7 +87,6 @@
         if (e.target.closest && e.target.closest("a")) return;
         if (l.on()) l.stop(); else { cards.forEach(function (c) { if (c !== card) c.dispatchEvent(new CustomEvent("fx-stop")); }); l.start(); }
       });
-      card.addEventListener("fx-stop", function () { l.stop(); });
       if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { es.forEach(function (x) { if (!x.isIntersecting) l.stop(); }); }, {threshold: 0}).observe(card);
     }
   });
