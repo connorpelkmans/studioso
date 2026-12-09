@@ -936,8 +936,21 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
 /* Sized by the header's own width (the side menu and window both change it): a wide header has the card beside the name, running down
    beside the tabs (they sit at the left) so it doesn't push them down; a narrower one puts it under the name, its facts side by side */
 .c2-head{container:c2h / inline-size}
+/* From 720px the header is a grid: band on top, the ring and name in one row, the tabs right under the name, and the facts card in
+   its own column running down beside both (the last row takes whatever the card needs beyond them, so it never pushes the tabs
+   down, with a short name or a long one). The ring and name keep the overlap into the band the flex layout gave them. */
+@media (min-width:720px){
+  .c2-head:not(.c2-sub){display:grid;grid-template-columns:2px 96px minmax(0,1fr) minmax(220px,400px) 2px;grid-template-rows:auto auto auto 1fr;column-gap:18px}
+  .c2-head:not(.c2-sub) > .g2-band{grid-column:1 / -1;grid-row:1}
+  .c2-head:not(.c2-sub) > .g2-low{display:contents}
+  .c2-head:not(.c2-sub) .g2-ring{grid-column:2;grid-row:2;margin-top:-22px;align-self:start}
+  .c2-head:not(.c2-sub) .g2-txt{grid-column:3 / 5;grid-row:2;margin-top:-32px;min-width:0}
+  .c2-head:not(.c2-sub) > .cd-tabs{grid-column:1 / 4;grid-row:3;align-self:start}
+  .c2-head:not(.c2-sub) .c2-facts{grid-column:4;grid-row:2 / 5;align-self:start;margin:10px 0 14px;position:relative;z-index:1}
+}
 @container c2h (min-width:900px){
-  .c2-head .c2-facts{flex-basis:400px;margin-top:42px;margin-bottom:-64px;padding:14px 18px;gap:10px;position:relative;z-index:1}
+  .c2-head .g2-txt{grid-column:3 !important}
+  .c2-head .c2-facts{padding:14px 18px;gap:10px}
   .c2-head .c2-facts .ch-ic{width:36px;height:36px;border-radius:12px}
   .c2-head .c2-facts svg{width:18px;height:18px}
   .c2-head .c2-facts .ch-t > span{font-size:1rem}
@@ -946,3 +959,8 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
   .c2-head .g2-low{flex-wrap:wrap}
   .c2-head .c2-facts{flex:1 1 100%;min-width:0;margin:6px 0 2px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
 }
+@media (min-width:720px){@container c2h (max-width:899px){
+  .c2-head:not(.c2-sub) .c2-facts{grid-column:2 / 5;grid-row:3;margin:10px 0 2px}
+  .c2-head:not(.c2-sub) > .cd-tabs{grid-row:4;grid-column:1 / -1}
+}}
+
