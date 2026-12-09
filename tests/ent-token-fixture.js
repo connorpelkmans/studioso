@@ -22,4 +22,10 @@ function tierOf(row){
   if (!any) return "free";
   return lifetime ? "lifetime" : granted || (paid && !trialing) ? "pro" : "trial";
 }
-module.exports = {PUB, patchApp, token, tierOf};
+// A theme pack's grant (supabase-functions/theme-pack), signed with the test key
+const packGrant = (uid, id, sha, kind, ttlS) => {
+  const iat = Math.floor(Date.now() / 1000), exp = iat + (ttlS || 86400);
+  const sig = crypto.sign(null, Buffer.from(`studyboard-pack-v1|${uid}|${id}|${sha}|${kind}|${exp}|${iat}`), privateKey).toString("base64url");
+  return {uid, id, sha, kind, exp, iat, sig};
+};
+module.exports = {PUB, patchApp, token, tierOf, packGrant};
