@@ -249,10 +249,14 @@ const WANT = {focus: 130, cards: 100, quiz: 29, task: 93};
 
     // 10. finishing a task: the small card with +12 (an assignment)
     await p.waitForTimeout(1500);
-    const before = await p.evaluate(() => SBSC.earned(true));
+    const before = await p.evaluate(() => { window.__sfxLog = []; const pl = SBSFX.play; SBSFX.play = (n, o) => { window.__sfxLog.push(n); return pl(n, o); }; return SBSC.earned(true); });
     await p.evaluate(() => { const S = window.__sbSync, t = S.clone(S.state.tasks.t4); t.status = "done"; t.doneAt = Date.now(); S.applyChanges([{kind: "task", id: "t4", after: t}], "Done"); S.render(); });
     await p.waitForFunction(() => /\+12 Credits/.test((document.querySelector(".scr-mini") || {}).textContent || "") && /Essay/.test(document.querySelector(".scr-mini").textContent), null, {timeout: 8000}).then(() => ok(true, "finishing an assignment shows a card with +12 Credits and its name"), () => ok(false, "finishing an assignment shows a card with +12 Credits and its name"));
     ok(await p.evaluate(b => SBSC.earned(true) - b, before) === 12, "and adds 12");
+    // and it's heard: coins while it counts up, then the one that lands
+    await p.waitForTimeout(1200);
+    const heard = await p.evaluate(() => window.__sfxLog || []);
+    ok(heard.includes("coin") && heard.includes("coinLand"), "the task's credits play coins and a landing ding: " + JSON.stringify(heard));
 
     // 11. work from before Studyboard, and the welcome gift
     await p.waitForTimeout(1200);

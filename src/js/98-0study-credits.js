@@ -732,9 +732,11 @@ var SBSC = (() => {
     mount(o);
     requestAnimationFrame(() => o.classList.add("show"));
     try { if (typeof sbHaptic === "function") sbHaptic("success"); } catch (e) {}
-    // (no sound for this small screen: a task done is quiet)
-    // (focus time kept from a skipped or reset session: a coin lands when the count finishes, so the credits are heard as well as seen)
-    setTimeout(() => countUp(o.querySelector("[data-n]"), 0, r.gained, 600, r.kind === "focus" ? () => sfx("coinLand") : null), still ? 0 : 250);
+    // its sound, smaller than the big screen's: a few coins while the credits count up, and a ding when they land, so they're heard as
+    // well as seen (no stinger first: finishing a task is everyday)
+    try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["coin", "coinLand"]); } catch (e) {}
+    setTimeout(() => coinRun(Math.min(r.gained, 9), 600), still ? 0 : 250);
+    setTimeout(() => countUp(o.querySelector("[data-n]"), 0, r.gained, 600, () => sfx("coinLand")), still ? 0 : 250);
     if (r.ready && r.ready.length) setTimeout(chime, still ? 0 : 450);
     let closed = false;
     const close = () => { if (closed) return; closed = true; o.classList.remove("show"); setTimeout(() => { try { if (o.hidePopover && o.matches(":popover-open")) o.hidePopover(); } catch (e) {} o.remove(); rOpen = false; paintPills(); setTimeout(showNext, 200); }, still ? 0 : 300); };
