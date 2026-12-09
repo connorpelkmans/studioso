@@ -608,7 +608,8 @@ function courseTeamLine(people){
 function courseHeadFacts(c){
   const when = courseTimesText(c), team = String(c.instructor || "").split(/\s*(?:;|\/|&|\band\b)\s*/).filter(Boolean).map(n => ({name: n, role: "Instructor"}));
   const rows = courseTeamLine(team) + (when ? chRow("when", when) : "") + (c.room ? chRow("where", c.room) : "");
-  return `<ul class="c2-facts" aria-label="Class times, room and teaching team">${rows}</ul>`;
+  // ch-short: a name that fits on one line (about 26 characters) leaves the card less height, so its facts pair up across (103-phone-design.css)
+  return `<ul class="c2-facts${String(c.name || "").length <= 26 ? " ch-short" : ""}" aria-label="Class times, room and teaching team">${rows}</ul>`;
 }
 // Teaching Team on a course page
 function courseTeamHtml(c, staff){

@@ -11602,7 +11602,7 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
    a narrower one puts it under the name, its facts side by side */
 .c2-head{container:c2h / inline-size}
 /* From 720px the header is a grid: band on top, the ring and name in one row, the tabs right under the name, and the facts card in
-   its own column beside both, centred on them (the last row only grows when the card is the taller, so the tabs always sit right
+   its own column beside both, its top level with the name's and its bottom with the tabs' (the last row only grows when the card is the taller, so the tabs always sit right
    under the name). The ring and name keep the overlap into the band the flex layout gave them. */
 @media (min-width:720px){
   .c2-head:not(.c2-sub){display:grid;grid-template-columns:2px 96px minmax(0,1fr) fit-content(560px) 2px;grid-template-rows:auto auto auto 1fr;column-gap:18px}
@@ -11611,16 +11611,17 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
   .c2-head:not(.c2-sub) .g2-ring{grid-column:2;grid-row:2;margin-top:-22px;align-self:start}
   .c2-head:not(.c2-sub) .g2-txt{grid-column:3;grid-row:2;margin-top:-32px;min-width:0}
   .c2-head:not(.c2-sub) > .cd-tabs{grid-column:1 / 4;grid-row:3;align-self:start}
-  .c2-head:not(.c2-sub) .c2-facts{grid-column:4;grid-row:2 / 5;align-self:center;min-width:240px;margin:16px 0;position:relative;z-index:1}
+  .c2-head:not(.c2-sub) .c2-facts{grid-column:4;grid-row:2 / 5;align-self:stretch;align-content:center;min-width:240px;margin:10px 0 12px;position:relative;z-index:1}
 }
-/* The card beside the name: its facts in two columns sized to their text, Teaching Team and Room on top and Meets under them
-   (two facts share one row), so it stays about as tall as the name and tabs */
+/* The card beside the name stretches from the name's top to the tabs' bottom, its facts centred in it, arranged to fill that
+   height: beside a long name (two or three lines) they stack, one per row; beside a short one (ch-short, 01-courses.js) three facts
+   pair up, Teaching Team and Room on top and Meets under them, and two stay stacked */
 @container c2h (min-width:900px){
-  .c2-head .c2-facts{padding:14px 20px;gap:10px 28px;grid-template-columns:minmax(0,max-content) minmax(0,max-content)}
-  .c2-head .c2-facts:has(li:nth-child(3)) > .ch-team{grid-area:1 / 1}
-  .c2-head .c2-facts:has(li:nth-child(3)) > .ch-where{grid-area:1 / 2}
-  .c2-head .c2-facts:has(li:nth-child(3)) > .ch-when{grid-area:2 / 1 / 3 / -1}
-  .c2-head .c2-facts:not(:has(li:nth-child(2))){grid-template-columns:minmax(0,max-content)}
+  .c2-head .c2-facts{padding:12px 20px;gap:8px 28px;grid-template-columns:minmax(0,max-content)}
+  .c2-head .c2-facts.ch-short:has(li:nth-child(3)){gap:10px 28px;grid-template-columns:minmax(0,max-content) minmax(0,max-content)}
+  .c2-head .c2-facts.ch-short:has(li:nth-child(3)) > .ch-team{grid-area:1 / 1}
+  .c2-head .c2-facts.ch-short:has(li:nth-child(3)) > .ch-where{grid-area:1 / 2}
+  .c2-head .c2-facts.ch-short:has(li:nth-child(3)) > .ch-when{grid-area:2 / 1 / 3 / -1}
   .c2-head .c2-facts .ch-ic{width:36px;height:36px;border-radius:12px}
   .c2-head .c2-facts svg{width:18px;height:18px}
   .c2-head .c2-facts .ch-t > span{font-size:1rem}
