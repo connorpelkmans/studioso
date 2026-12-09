@@ -104610,17 +104610,6 @@ var SBPRO = null;
 .pr-chips .rt-chip.pr-new{border-style:dashed}
 .pr-chips .rt-chip .pro-badge{color:#fff;font-size:.62rem;opacity:1}
 .pr-chips .rt-chip::before{display:none}
-/* phones: the routines look like the Focus / Short Break / Long Break switch above them, the chosen one on a white pill
-   (the switch's own pill, 103-phone-design.css, here as tall as these two-line buttons) */
-@media (max-width:639px){
-  .pr-chips.segb{gap:2px!important;padding:3px!important}
-  .pr-chips.segb > .rt-chip{min-height:52px;padding:6px 14px!important;border:0!important;background:transparent!important;color:color-mix(in srgb,var(--muted) 70%,var(--ink))!important;text-align:center;justify-items:center}
-  .pr-chips.segb > .rt-chip::before{display:block!important;inset:0!important;width:auto!important;height:auto!important}
-  .pr-chips.segb > .rt-chip.on{color:var(--ink)!important}
-  .pr-chips.segb > .rt-chip.on span{color:var(--muted);opacity:1}
-  .pr-chips.segb > .rt-chip.pr-new{border:0!important;color:var(--accent)!important}
-  .pr-chips.segb > .rt-chip .pro-badge{color:#fff}
-}
 .pr-block{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 12px}
 .pr-bt{display:grid;gap:2px;flex:1;min-width:0}
 .pr-bt b{display:flex;align-items:center;gap:6px;font-size:.92rem}

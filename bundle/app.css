@@ -11137,6 +11137,17 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 #dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn):not(:disabled):not([aria-pressed],[aria-checked],[aria-current="true"]):not(:has(input,select,.segb,.seg,.sw,.btn,a,.link-btn,[class*="chev"],[class$="-go"],> svg:last-child))::after{content:"";flex:none;width:8px;height:8px;margin-inline:auto 6px;border:solid color-mix(in srgb,var(--muted) 80%,transparent);border-width:2px 2px 0 0;transform:rotate(45deg)}
 #dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn):not(:disabled):not(:has(input,select,.segb,.seg,.sw,.btn,a,.link-btn,[class*="chev"],[class$="-go"],> svg:last-child)):is(:hover,:focus-visible)::after{border-color:var(--accent)}
 #dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn) > span:not(.dl-badge):not([class*="ic"]):only-of-type,#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn) > span.fm-t{flex:1 1 auto;min-width:0}
+/* Focus timer on phones: the routine picker looks as it does on a computer: a rounded track with a thin border, the chosen
+   routine on a soft pill in the timer's colour (its name and times in that colour), the others' names in ink over lighter times */
+@media (max-width:639px){
+  #pomoDlg .pr-chips.segb{background:var(--soft)!important;border:1px solid var(--line)!important;border-radius:999px!important;padding:3px!important;gap:2px!important}
+  #pomoDlg .pr-chips.segb > .rt-chip{border-radius:999px!important;min-height:48px;padding:6px 4px!important}
+  #pomoDlg .pr-chips.segb > .rt-chip::before{display:none!important}
+  #pomoDlg .pr-chips.segb > .rt-chip.on{background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important}
+  #pomoDlg .pr-chips.segb > .rt-chip:not(.on):not(.pr-new){color:var(--ink)!important}
+  #pomoDlg .pr-chips.segb > .rt-chip span{font-weight:500;color:var(--muted)}
+  #pomoDlg .pr-chips.segb > .rt-chip.on span{color:inherit;opacity:.85}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
