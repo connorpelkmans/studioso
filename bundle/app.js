@@ -67875,7 +67875,7 @@ var COMP_ACC_MORE = K => {
 
   /* Conditions */
   const mq = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
-  const still = () => (styleCfg() || {}).motion === false || !!(window.SBMotion && SBMotion.level() !== "full");
+  const still = () => (styleCfg() || {}).motion === false || !!(window.SBMotion && (SBMotion.level() !== "full" || (SBMotion.held && SBMotion.held())));
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
@@ -69272,6 +69272,8 @@ var COMP_ACC_MORE = K => {
     startTick();
     if (first) { setTimeout(greet, 1500); setTimeout(dailyHello, 2600); }
   }
+  // paused from the study session (or the Animations setting changed): the still look follows at once
+  window.addEventListener("sb-motion", () => { try { applyVars(); } catch (e) {} });
   function applyVars(){
     if (!layer || !cur) return;
     [layer, front].forEach(el => { if (!el) return; el.classList.toggle("cp-still", still()); el.classList.toggle("cp-dark", isDarkNow()); el.style.setProperty("--cp-wear", wearColor(cur)); });
@@ -122944,6 +122946,44 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
   };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
+/* ===== module: 99-scene-hold.js ===== */
+// In a flashcard or quiz session: a round pause button in the top corner (left of the school sync circle when that shows) that
+// holds the background scene and the companion still, and plays them again. Only for this visit; leaving the session plays them again.
+(function sceneHold(){
+  const PAUSE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></svg>';
+  const PLAY = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.3 0-1.7l-10-6.4C8.9 4.3 8 4.8 8 5.6z"/></svg>';
+  const M = () => window.SBMotion;
+  const SEL = "#sceneArt, #compLayer, #compFront";
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "mo-hold";
+  // animations the page started by script (the companion's bounces and walks) pause and play with it
+  const anims = on => { try { document.getAnimations().forEach(a => { const t = a.effect && a.effect.target; if (t && t.closest && t.closest(SEL)) on ? a.pause() : a.play(); }); } catch (e) {} };
+  const sync = () => {
+    const on = !!(M() && M().held && M().held());
+    b.innerHTML = on ? PLAY : PAUSE; b.setAttribute("aria-pressed", String(on));
+    const l = on ? "Play the background and companion again" : "Pause the background and companion";
+    b.setAttribute("aria-label", l); b.title = l;
+  };
+  const set = on => { if (!M() || !M().hold) return; M().hold(on); anims(on); sync(); };
+  b.addEventListener("click", () => set(!(M().held && M().held())));
+  // the session ended: everything plays again
+  const inSess = () => !!document.querySelector("#view .sess-head");
+  // where the sync circle goes, it goes: in the header's buttons when those show (phones), else the top corner
+  const place = () => {
+    const ha = document.querySelector(".head-actions"), inHead = !!ha && ha.getBoundingClientRect().width > 0 && getComputedStyle(ha).display !== "none";
+    b.className = inHead ? "icon-btn mo-hold mo-head" : "mo-hold";
+    if (inHead) { const sy = document.getElementById("lmsSyncIco"), ref = sy && sy.parentElement === ha ? sy : ha.firstChild; if (b.parentElement !== ha || b.nextSibling !== ref) ha.insertBefore(b, ref); }
+    else if (b.parentElement !== document.body) document.body.appendChild(b);
+  };
+  const check = () => { if (!inSess() && M() && M().held && M().held()) set(false); if (inSess()) place(); };
+  const start = () => {
+    place(); sync();
+    const v = document.getElementById("view");
+    if (v && window.MutationObserver) new MutationObserver(check).observe(v, {childList: true});
+    window.addEventListener("resize", check);
+  };
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();
 /* ===== module: 99-concept-map-packs.js ===== */
 /* Concept map styles (Pro): a whole look for a map in one pick — the background, the main idea's box, the other ideas' boxes and the lines.
    - Match My Theme: 15 themes have a style made from their own artwork (Sakura's cherry branch, Reading Room's book spines...). Every other
@@ -133769,7 +133809,7 @@ const AUTOPILOT = (() => {
   // an older Auto or Reduced choice becomes "no choice".
   let pref = ls(KEY); if (pref !== "off" && pref !== "full") { if (pref) ls(KEY, null); pref = ""; }
   let battery = null, saveData = false, desk = {onBattery: false, thermal: "unknown", locked: false};
-  let blurred = false, idle = false, covered = false, lastInput = Date.now(), lastSig = "";
+  let blurred = false, idle = false, covered = false, held = false, lastInput = Date.now(), lastSig = "";
   // Nothing lowers the picture on its own any more: Auto is full motion except on a low battery
   let gov = 0;
   const IDLE_MS = 5 * 60000;
@@ -133781,12 +133821,12 @@ const AUTOPILOT = (() => {
   const lowPower = () => batLow() || nativeLow;
   const effPref = () => pref || (reduceSys() ? "off" : "full");
   function level(){ return effPref() === "off" ? "static" : "full"; }
-  const live = () => level() !== "static" && !blurred && !idle && !covered && !desk.locked && !document.hidden;
+  const live = () => level() !== "static" && !held && !blurred && !idle && !covered && !desk.locked && !document.hidden;
   // Scenes draw on every screen refresh: 60 on most phones, 120 on ProMotion iPhones and high-refresh Android (the 4 ms floor only ignores duplicate callbacks).
   const frameMs = () => 4;
   const dprScale = () => 1;
   const noParticles = () => level() !== "full";
-  const pauseWhy = () => document.hidden ? "the tab is hidden" : blurred ? "the window isn't in front" : idle ? "no activity for a few minutes" : covered ? "a full-screen sheet is open" : "";
+  const pauseWhy = () => held ? "you paused it" : document.hidden ? "the tab is hidden" : blurred ? "the window isn't in front" : idle ? "no activity for a few minutes" : covered ? "a full-screen sheet is open" : "";
   function why(){
     const r = [];
     if (reduceSys()) r.push("your device's Reduce Motion is on");
@@ -133863,7 +133903,9 @@ const AUTOPILOT = (() => {
     const cs = Object.values(state.courses).filter(c => c && c.color && !c.gen).slice(0, 6); if (!cs.length) return "";
     return "conic-gradient(" + cs.map((c, i, a) => c.color + " " + Math.round(i / a.length * 100) + "% " + Math.round((i + 1) / a.length * 100) + "%").join(",") + ")";
   };
-  window.SBMotion = {level, live, frameMs, dprScale, noParticles, frameCost, warm, flash, pref: effPref, setPref, setPower, status: statusText, gov: () => gov, why: pauseWhy};
+  // The study session's pause button: the background scene and the companion stand still until it's pressed again (this visit only)
+  const hold = on => { held = !!on; root.classList.toggle("sb-held", held); emit(true); };
+  window.SBMotion = {hold, held: () => held, level, live, frameMs, dprScale, noParticles, frameCost, warm, flash, pref: effPref, setPref, setPower, status: statusText, gov: () => gov, why: pauseWhy};
   emit(true);
 
   /* ================= Text size and contrast ================= */

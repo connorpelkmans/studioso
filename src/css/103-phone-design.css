@@ -889,3 +889,13 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   html.rail-off body:has(#view .sess-head) .rail-tog svg{transform:scaleX(-1)}
 }
 @media (prefers-reduced-motion:reduce){.rail-tog,nav.tabs,body{transition:none!important}}
+/* Study session pause button: the school sync circle's look and row, just left of it (or in its spot when it isn't there) */
+.mo-hold{display:none}
+body:has(#view .sess-head) .mo-hold{display:grid;place-items:center;position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:16px;z-index:880;width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface,#fff);color:var(--muted);box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 14%,transparent);cursor:pointer}
+body:has(#lmsSyncIco.ls-corner) .mo-hold{right:68px}
+body:has(#view .sess-head) .mo-hold.mo-head{position:static;box-shadow:none}
+body:has(#view .sess-head) .mo-hold:hover{background:color-mix(in srgb,var(--surface,#fff) 88%,var(--ink));color:var(--ink)}
+body:has(#view .sess-head) .mo-hold[aria-pressed="true"]{color:var(--accent)}
+.mo-hold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body:has(#dlg[open]) .mo-hold{display:none!important}
+html.sb-held :is(#sceneArt,#compLayer,#compFront),html.sb-held :is(#sceneArt,#compLayer,#compFront) *{animation-play-state:paused!important}
