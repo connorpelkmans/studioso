@@ -94945,13 +94945,7 @@ function crunchR2(m, today, call, est, grid, help){
         <div class="cr2-bars">${bars}</div></div>
       <div class="cr2-legend">${used.map(k => `<span><i style="background:${esc(col(k))}"></i>${esc(lab(k))}</span>`).join("")}<span><i class="cap"></i>Your study time that week</span></div></section>`;
   const maxD = Math.max(1, ...live.slice(1, 7).map(W => W.demand));
-  // a run of empty weeks reads as one row ("Dec 14 – Jan 10 · Calm · nothing planned yet · 4 weeks"), not the same line over and over
-  const empty = W => W.demand < 0.25 && !W.headline && W.levelIdx === 0, runs = [];
-  live.slice(1, 6).forEach(W => { const last = runs[runs.length - 1]; if (last && empty(W) && empty(last[0])) last.push(W); else runs.push([W]); });
-  const coming = runs.map(R => { if (R.length > 1) { const W = R[0], E = R[R.length - 1]; return `<li><button type="button" class="cr2-wk cr2-wk-run" data-act="cr-week" data-id="${W.start}"><b>${esc(rangeLabel(W.start, E.end))}</b>
-      <span class="cr2-mini" aria-hidden="true"><span style="width:0%"></span></span>
-      <span class="cr2-wt"><b class="lv0">${LV_WORD[0]}</b> · nothing planned yet · ${R.length} weeks</span></button></li>`; }
-    const W = R[0], by = byCourse(W); return `<li><button type="button" class="cr2-wk" data-act="cr-week" data-id="${W.start}"><b>${esc(rangeLabel(W.start, W.end))}</b>
+  const coming = live.slice(1, 6).map(W => { const by = byCourse(W); return `<li><button type="button" class="cr2-wk" data-act="cr-week" data-id="${W.start}"><b>${esc(rangeLabel(W.start, W.end))}</b>
       <span class="cr2-mini" aria-hidden="true"><span style="width:${(W.demand / maxD * 100).toFixed(0)}%">${used.map(k => (by[k] || 0) > 0.05 ? `<i style="flex:${by[k].toFixed(2)};background:${esc(col(k))}"></i>` : "").join("")}</span></span>
       <span class="cr2-wt"><b class="lv${W.levelIdx}">${LV_WORD[W.levelIdx]}</b> · ${W.demand >= 0.25 ? fmtHM(W.demand) : "nothing planned yet"}${W.headline ? " · " + esc(W.headline) : ""}</span></button>
       ${W.levelIdx >= 3 ? `<button type="button" class="btn small" data-act="cr-week" data-id="${W.start}">See This Week</button>` : ""}</li>`; }).join("");
