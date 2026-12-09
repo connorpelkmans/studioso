@@ -4976,13 +4976,16 @@ function aiTidyText(s){
   const fmt = t => t.replace(/```[a-z]*\n?/gi, "").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1").replace(/`([^`\n]+)`/g, "$1").replace(/^\s{0,3}#{1,6}\s+/gm, "");
   const math = (x, d) => { if (/\\ce\{/.test(x)) return (d ? "$$" : "$") + x.trim() + (d ? "$$" : "$"); const p = aiTexPlain(x); return /[\\^_{}]/.test(p) || (x.match(/\\[dt]?frac/g) || []).length > 1 ? (d ? "$$" : "$") + x.trim() + (d ? "$$" : "$") : p; };
   const MATH = /\$\$([^$]{1,600}?)\$\$|\$([^$\n]{1,400}?)\$|\\\(([^\n]{1,400}?)\\\)|\\\[([\s\S]{1,600}?)\\\]/g;
+  // TeX written without dollar signs (an answer option that is only a formula): its run is marked as math when plain text can't say it
+  const bare = t => { const p = aiTexPlain(fmt(t)); if (!/\\[A-Za-z]+|[\^_]\{/.test(p)) return p;
+    return fmt(t).replace(/(?:[A-Za-z0-9()|=+\-*/.,]*\\[A-Za-z]+(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})*(?:[\^_](?:\{[^{}]*\}|\w))*[A-Za-z0-9()|=+\-*/^_{}]*\s?)+/g, r => { const x = r.trim(), q = aiTexPlain(x); return (/[\\^_{}]/.test(q) ? "$" + x + "$" : q) + (/\s$/.test(r) ? " " : ""); }); };
   let out = "", last = 0, m;
   while ((m = MATH.exec(s))) {
     const x = m[1] != null ? m[1] : m[2] != null ? m[2] : m[3] != null ? m[3] : m[4], dollars = m[1] != null || m[2] != null;
     if (dollars && !/[\\^_{]/.test(x)) { MATH.lastIndex = m.index + 1; continue; }
-    out += aiTexPlain(fmt(s.slice(last, m.index))) + math(x, m[1] != null || m[4] != null); last = MATH.lastIndex;
+    out += bare(s.slice(last, m.index)) + math(x, m[1] != null || m[4] != null); last = MATH.lastIndex;
   }
-  out += aiTexPlain(fmt(s.slice(last)));
+  out += bare(s.slice(last));
   return out.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 }
 const AI_FILLER = new Set("what which who whom whose is are was were the a an of to in on for and or does do did define definition explain describe state name list give how why when this that these those with by as at from be it its into".split(" "));
@@ -4994,13 +4997,15 @@ function aiCorpus(texts){
   return {words: new Set(t.match(/[a-z]{5,}/g) || []), nums: new Set((t.replace(/(\d),(\d{3})/g, "$1$2").match(/\d+(?:\.\d+)?/g) || []))};
 }
 // A short reason when a card says something the material doesn't
+const AI_GROUND_SKIP = new Set("which where there their about would should could these those while becomes become gives given giving using called means example between because question answer following first second third value values result results apply applied state stated write written evaluate calculate determine explain describe compare identify choose correct incorrect statement statements best describes happens after before during under above below other another every always never often most least likely common commonly formula method steps order shows shown".split(" "));
 function aiGroundNote(text, corpus){
   if (!corpus) return "";
   const t = String(text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const nums = (t.replace(/(\d),(\d{3})/g, "$1$2").match(/\d+(?:\.\d+)?/g) || []).filter(n => n.length >= 2 || n.includes("."));
   const miss = nums.find(n => !corpus.nums.has(n));
   if (miss) return `The number ${miss} isn't in your material`;
-  const words = [...new Set(t.match(/[a-z]{5,}/g) || [])];
+  // (the words any question is made of say nothing about where its facts came from)
+  const words = [...new Set(t.match(/[a-z]{5,}/g) || [])].filter(w => !AI_GROUND_SKIP.has(w));
   if (words.length >= 4 && words.filter(w => corpus.words.has(w) || corpus.words.has(w.replace(/(ies|es|s|ed|ing)$/, ""))).length / words.length < 0.4) return "Mostly not in your material";
   return "";
 }
@@ -5068,7 +5073,9 @@ function aiGateQuestions(qs, opts){
     const st = aiKeyTokens(q.stem);
     const on = (q.options || []).map(o => aiKeyTokens(o).join(" ") || String(o).toLowerCase()), same = on.slice().sort().join("|") + "#" + (q.type === "short" ? aiKeyTokens(q.answer).join(" ") : q.correct.map(i => on[i]).sort().join(","));
     if (seen.some(x => aiJaccard(st, x.st) >= 0.75 || (same.length > 3 && x.same === same && aiJaccard(st, x.st) >= 0.45))) { dup++; return; }
-    if (q.type !== "truefalse" && new Set(on).size !== on.length) { bad++; return; }
+    // (two options are the same only if their symbols match too: "x ln x - x" and "x ln x + x" are different answers)
+    const exact = (q.options || []).map(o => String(o).toLowerCase().replace(/\s+/g, ""));
+    if (q.type !== "truefalse" && new Set(exact).size !== exact.length) { bad++; return; }
     seen.push({st, same});
     q.check = opts.corpus ? aiGroundNote(q.stem + " " + (q.type === "short" ? q.answer : q.correct.map(i => q.options[i]).join(" ")), opts.corpus) : "";
     out.push(q);
@@ -6370,14 +6377,14 @@ async function aiMakeStudySet(opts, onStatus){
   // made by the free AI on this computer: a draft to look over (aiDraftHtml)
   out.draft = aiOnDevice() && !fromCloud;
   if (missedParts) out.notes.push(`${missedParts} part${missedParts === 1 ? "" : "s"} of your material couldn't be turned into cards or questions this time.`);
-  if (cards) { const r = res[k++], g = aiGateCards(r.data.cards, {max: nCards ? Math.ceil(nCards * 1.2) : 60, corpus, copy}); out.cards = g.cards; out.title = aiTidyText(r.data.deckTitle); out.truncated = out.truncated || r.truncated;
+  if (cards) { const r = res[k++], g = aiGateCards(r.data.cards, {max: nCards ? nCards : 60, corpus, copy}); out.cards = g.cards; out.title = aiTidyText(r.data.deckTitle); out.truncated = out.truncated || r.truncated;
     const dr = []; if (g.dropped.dup) dr.push(g.dropped.dup + " repeated"); if (g.dropped.long) dr.push(g.dropped.long + " too long for one card"); if (g.dropped.empty) dr.push(g.dropped.empty + " incomplete"); if (dr.length) out.notes.push("Left out " + dr.join(", ") + " flashcard" + (g.dropped.dup + g.dropped.long + g.dropped.empty === 1 ? "" : "s") + ".");
     const vague = g.dropped.vague + (r.vague || 0);
     if (vague) out.notes.push(`Left out ${vague} flashcard${vague === 1 ? "" : "s"} that pointed to your notes instead of giving the answer.`);
     if (r.unsup) out.notes.push(`Left out ${r.unsup} flashcard${r.unsup === 1 ? "" : "s"} that didn't hold up when checked against your material.`);
     if (r.fixed) out.notes.push(`Corrected ${r.fixed} answer${r.fixed === 1 ? "" : "s"} after checking them against your material.`);
     if (g.dropped.copied) out.notes.push(`Left out ${g.dropped.copied} flashcard${g.dropped.copied === 1 ? "" : "s"} that copied your material word for word instead of restating it.`); }
-  if (quiz) { const r = res[k++], g = aiGateQuestions(aiCleanQuestions(r.data.questions), {max: Math.ceil(nQuiz * 1.2), corpus, copy}); out.questions = g.questions; out.quizTitle = aiTidyText(r.data.title); out.truncated = out.truncated || r.truncated;
+  if (quiz) { const r = res[k++], g = aiGateQuestions(aiCleanQuestions(r.data.questions), {max: nQuiz, corpus, copy}); out.questions = g.questions; out.quizTitle = aiTidyText(r.data.title); out.truncated = out.truncated || r.truncated;
     if (r.wrong) out.notes.push(`Left out ${r.wrong} question${r.wrong === 1 ? "" : "s"} whose answer didn't hold up when checked against your material.`);
     if (g.dropped.dup + g.dropped.bad) out.notes.push(`Left out ${g.dropped.dup + g.dropped.bad} repeated or malformed question${g.dropped.dup + g.dropped.bad === 1 ? "" : "s"}.`);
     if (g.dropped.copied) out.notes.push(`Left out ${g.dropped.copied} question${g.dropped.copied === 1 ? "" : "s"} that copied your material word for word instead of restating it.`); }
@@ -71569,7 +71576,9 @@ window.SBLOCALANS = (() => {
   const WANTS = /\b(find|where|show|open|locate|look(ing)? for|search|go to|take me|jump|bring up|pull up|which (note|file|board|whiteboard|deck|card|quiz|task|class)|change|move|rename|edit|update|set|make (it|my|the)|turn (on|off)|enable|disable|delete|remove|cancel|skip|reschedule|push|postpone|switch|fix|correct|replace|swap|mark (it|as)|due (date|time)|setting|settings|add|create|new task|remind me|put (in|on)|schedule)\b/i;
   const wants = q => WANTS.test(String(q || ""));
   const SCHEMA = {type: "OBJECT", properties: Object.assign({answer: {type: "STRING", description: "The reply, plain text, short"}}, SHOW_CHANGE), required: ["answer", "show", "changes"]};
-  const RULES = `FINDING THINGS: when the student asks where something is, to find, open or show something (a task, a note that says something, a whiteboard with a certain picture, drawing or writing on it, a file by its name or by what's in it, a card, a quiz question, a class), put its ref first in "show" and say in one short sentence what and where it is. The app opens it and highlights it. A whiteboard spot ref (W with a description) lands on that part of the board. Search matches show what's inside files and notes. If nothing fits, say so and leave "show" empty; never guess a ref.
+  const RULES = `LANGUAGE: write the answer in the language the student wrote in (Spanish for a request in Spanish), even when their tasks and notes are in another language.
+REFS: refs (T1, C2, N3 and so on) are only for "show" and "changes"; never write a ref in the answer. Name the thing by its title instead.
+FINDING THINGS: when the student asks where something is, to find, open or show something (a task, a note that says something, a whiteboard with a certain picture, drawing or writing on it, a file by its name or by what's in it, a card, a quiz question, a class), put its ref first in "show" and say in one short sentence what and where it is. The app opens it and highlights it. A whiteboard spot ref (W with a description) lands on that part of the board. Search matches show what's inside files and notes. If nothing fits, say so and leave "show" empty; never guess a ref.
 GRADES: for a question about a grade or mark ("what did I get on Exam 1?", "what's my grade in BIOS 230?"), answer from COURSE GRADES and GRADES: say the mark and percent (and letter if listed), and leave "show" empty, so the app stays where it is. Only when the student asks to find, show, open, see or go to a grade ("find my Exam 1 grade", "show me my grade for the lab") put its G ref first in "show". If an item isn't in GRADES, say it doesn't have a mark in Studyboard yet; never say grades aren't listed when GRADES or COURSE GRADES has them.
 CHANGING THINGS: when (and only when) the student asks to change something, add it to "changes". Never say it's already done: the app shows them the change and they confirm it. Use exactly one change per field per thing. Fields by kind:
 - task (T): title; due YYYY-MM-DD; time HH:MM (24h) or empty; startDate YYYY-MM-DD; status todo|doing|done; priority low|med|high|urgent; notes; hours (number); type Assignment|Exam|Quiz|Reading|Project|Lab|Study|Other; course (a C ref); weight (percent number); delete yes
@@ -72145,20 +72154,23 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
     if (!best || bs < 1) return null;
     const refs = new Map([["T1", {kind: "task", id: best.id}]]), one = (field, value) => { const c = check({ref: "T1", field, value}, refs); return c ? [c] : null; };
     if (/\b(delete|remove|cancel)\b/.test(s)) return one("delete", "yes");
-    let m;
+    let m, pri = null;
     if ((m = String(q).match(/\brename\b.*?\bto\s+["“']?(.+?)["”']?\s*$/i))) return one("title", m[1].trim().replace(/^\w/, ch => ch.toUpperCase()));
     if (/\b(not done|undo|reopen|unmark|back to (to ?do|not done))\b/.test(s)) return one("status", "todo");
     if (/\b(done|complete|completed|finished|finish|check off|turned in|submitted|handed in)\b/.test(s) && !/\b(by|due|to (monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow))\b/.test(s)) return one("status", "done");
     if (/\b(in progress|started|working on|doing)\b/.test(s)) return one("status", "doing");
-    if ((m = s.match(/\b(urgent|high|medium|med|low)\b(?:\s+priority)?/)) && /\bpriority|urgent|important\b/.test(s)) return one("priority", {medium: "med"}[m[1]] || m[1]);
+    if ((m = s.match(/\b(urgent|high|medium|med|low)\b(?:\s+priority)?/)) && /\bpriority|urgent|important\b/.test(s)) pri = one("priority", {medium: "med"}[m[1]] || m[1]);
+    // "move it to friday and make it high priority" asks for both: the priority goes with the new date
+    const both = out => out ? (pri || []).concat(out) : pri;
+    if (pri && !/\b(move|reschedule|push|postpone|delay|bump|shift|due)\b/.test(s)) return pri;
     // a new due date: "to next monday", "to friday", "to dec 3"; or "back 2 days", "by a week"
     if ((m = s.match(/\b(?:back|forward|out|by)\s+(?:by\s+)?(a|one|two|three|four|five|\d+)\s+(day|days|week|weeks)\b/)) && best.due) {
       const n = ({a: 1, one: 1, two: 2, three: 3, four: 4, five: 5}[m[1]] || Number(m[1])) * (/week/.test(m[2]) ? 7 : 1), sign = /\bforward|earlier|sooner\b/.test(s) ? -1 : 1;
-      return one("due", addDays(best.due, sign * n));
+      return both(one("due", addDays(best.due, sign * n)));
     }
-    const lt = localTask(" date " + s.replace(/^.*?\b(to|until|till|for|on)\b/, " ") + " ");
-    if (lt && lt.due) { const out = one("due", lt.due); if (out && lt.time) { const tc = check({ref: "T1", field: "time", value: lt.time}, refs); if (tc) out.push(tc); } return out; }
-    return null;
+    const lt = localTask(" date " + s.replace(/^.*?\b(to|until|till|for|on)\b/, " ").replace(/\b(and|,)\s*(make|set|mark)\b.*$/, " ") + " ");
+    if (lt && lt.due) { const out = one("due", lt.due); if (out && lt.time) { const tc = check({ref: "T1", field: "time", value: lt.time}, refs); if (tc) out.push(tc); } return both(out); }
+    return pri;
   }
   // A new task from the request alone (the words, a course it names), as a change to confirm: no model needed
   // A date counted from another task or event: {date, phrase} or null ("2 days before the history essay", "the day after the study group")
@@ -87131,7 +87143,7 @@ const EXAMPREP = (() => {
     const selfKeys = new Set([m.examTitle, m.courseName, m.courseCode].map(x => keyOf(String(x || ""))).filter(Boolean));
     const NOT_TOPIC = /\?\?|\b(ask|email|whats|what's|idk|tbd|todo|misc|untitled|random|stuff)\b|^(?:my\s+)?(?:[\w&]+\s+){0,2}(exam|midterm|final|quiz)\s*#?\d*$|\btest\s*#?\d+$|^(notes?|new note|study guide|review|cheat ?sheet|formula sheet|slides?|lecture notes?|class notes?)\s*#?\d*$/i;
     const put = (name, src) => { name = cleanName(name).replace(/\s*[!?]{2,}\s*$/, "").replace(/\s+[-–—:]\s*$/, "").trim(); if (name.length < 3) return;
-      if (src !== "earlier plan" && src !== "learning objective" && src !== "exam checklist" && (NOT_TOPIC.test(name) || selfKeys.has(keyOf(name)))) return; const k = keyOf(name); if (!k || seen.has(k)) return; seen.add(k); out.push({name, src}); };
+      if (src !== "earlier plan" && src !== "learning objective" && src !== "exam checklist" && (NOT_TOPIC.test(name) || selfKeys.has(keyOf(name)) || ((src === "file" || src === "note" || src === "deck") && /\b(study guide|review sheet|review guide|cheat ?sheet|formula sheet|midterm|final exam|practice (exam|test)|past paper)\b/i.test(name)))) return; const k = keyOf(name); if (!k || seen.has(k)) return; seen.add(k); out.push({name, src}); };
     (m.prior || []).forEach(n => put(n, "earlier plan"));
     (m.objectives || []).forEach(n => put(n, "learning objective"));
     (m.checklist || []).forEach(n => put(n, "exam checklist"));
@@ -89564,6 +89576,7 @@ const NOTECARDS = (() => {
 const NC = NOTECARDS, MAXSRC = 8000;
 let S = null, refocusAt = 0, lastRange = null, tokN = 0;
 const aiOn = () => { try { return aiReady(); } catch (e) { return false; } };
+const aiProv = () => { try { return aiCfg().provider || ""; } catch (e) { return ""; } };
 const aiWhoIs = () => { try { return AI_WHO[aiCfg().provider] || {}; } catch (e) { return {}; } };
 const flat1 = s => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
 const CARDS_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/></svg>';
@@ -89677,7 +89690,7 @@ function aiBlock(){
   if (!aiOn()) return `<p class="mini nc-aioff">${esc(tr("nc.ai.off", "AI is off, so these cards were made on this device from your text. For help with the wording, turn on AI in Settings with your own key."))}</p>`;
   const W = aiWhoIs(), what = S.scope === "sel" ? tr("nc.what.sel", "your selected text") : tr("nc.what.note", "this note's text");
   return `<div class="nc-ai-row"><button type="button" class="btn nc-aibtn" data-nc="ai" aria-describedby="ncAiHint">${AI_ICON} ${esc(tr("nc.ai.btn", "Improve with AI"))}</button>
-    <span class="mini" id="ncAiHint">${esc(tr("nc.ai.hint", "Sends {what} to {company} ({product}) with your own key, only when you press this button.", {what, company: W.company || "the AI company", product: W.product || "AI"}))}</span></div>
+    <span class="mini" id="ncAiHint">${esc(aiProv() === "studyboard" ? tr("nc.ai.hint.pro", "Sends {what} to {product}, only when you press this button.", {what, product: W.product || "Studyboard AI Pro"}) : aiProv() === "device" ? tr("nc.ai.hint.dev", "Uses the AI on this device, only when you press this button. Nothing is sent anywhere.") : tr("nc.ai.hint", "Sends {what} to {company} ({product}) with your own key, only when you press this button.", {what, company: W.company || "the AI company", product: W.product || "AI"}))}</span></div>
     <p class="mini nc-aimsg" id="ncAiMsg" role="status" aria-live="polite">${S.ai ? esc(S.ai) : ""}</p>`;
 }
 function sheetHtml(){
@@ -116082,7 +116095,7 @@ const RBC = (() => {
     return rows.filter(r => r.status === "Weak" || r.status === "Missing").filter(r => { const k = flat(r.t); if (have.some(h => h.startsWith(k))) return false; have.push(k); return true; })
       .map(r => ({id: mkId(), text: (r.t + (r.tip ? ": " + r.tip : "")).slice(0, 200), done: false}));
   }
-  const SYSTEM = "You review a student's draft against their assignment's rubric and give feedback before they hand it in. " +
+  const SYSTEM = "You review a student's draft against their assignment's rubric and give feedback before they hand it in. Write the summary and every suggestion in the language the draft is written in (a Spanish draft gets feedback in Spanish); keep each criterion's name as the rubric words it. " +
     "For each rubric criterion, judge how well the draft meets it right now. status: Strong (clearly meets it at the top level), OK (meets it but could be stronger), Weak (tries but falls short) or Missing (not addressed at all). " +
     "evidence: a quote copied word for word from the draft, at most 20 words, that best shows how the draft handles the criterion; empty when Missing. " +
     "suggestion: one concrete thing the student could do, in one or two short sentences, phrased as advice about what to do (for example: Name the strongest counterargument and answer it in its own paragraph). " +

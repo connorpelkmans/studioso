@@ -661,13 +661,16 @@ function aiTidyText(s){
   const fmt = t => t.replace(/```[a-z]*\n?/gi, "").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1").replace(/`([^`\n]+)`/g, "$1").replace(/^\s{0,3}#{1,6}\s+/gm, "");
   const math = (x, d) => { if (/\\ce\{/.test(x)) return (d ? "$$" : "$") + x.trim() + (d ? "$$" : "$"); const p = aiTexPlain(x); return /[\\^_{}]/.test(p) || (x.match(/\\[dt]?frac/g) || []).length > 1 ? (d ? "$$" : "$") + x.trim() + (d ? "$$" : "$") : p; };
   const MATH = /\$\$([^$]{1,600}?)\$\$|\$([^$\n]{1,400}?)\$|\\\(([^\n]{1,400}?)\\\)|\\\[([\s\S]{1,600}?)\\\]/g;
+  // TeX written without dollar signs (an answer option that is only a formula): its run is marked as math when plain text can't say it
+  const bare = t => { const p = aiTexPlain(fmt(t)); if (!/\\[A-Za-z]+|[\^_]\{/.test(p)) return p;
+    return fmt(t).replace(/(?:[A-Za-z0-9()|=+\-*/.,]*\\[A-Za-z]+(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})*(?:[\^_](?:\{[^{}]*\}|\w))*[A-Za-z0-9()|=+\-*/^_{}]*\s?)+/g, r => { const x = r.trim(), q = aiTexPlain(x); return (/[\\^_{}]/.test(q) ? "$" + x + "$" : q) + (/\s$/.test(r) ? " " : ""); }); };
   let out = "", last = 0, m;
   while ((m = MATH.exec(s))) {
     const x = m[1] != null ? m[1] : m[2] != null ? m[2] : m[3] != null ? m[3] : m[4], dollars = m[1] != null || m[2] != null;
     if (dollars && !/[\\^_{]/.test(x)) { MATH.lastIndex = m.index + 1; continue; }
-    out += aiTexPlain(fmt(s.slice(last, m.index))) + math(x, m[1] != null || m[4] != null); last = MATH.lastIndex;
+    out += bare(s.slice(last, m.index)) + math(x, m[1] != null || m[4] != null); last = MATH.lastIndex;
   }
-  out += aiTexPlain(fmt(s.slice(last)));
+  out += bare(s.slice(last));
   return out.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 }
 const AI_FILLER = new Set("what which who whom whose is are was were the a an of to in on for and or does do did define definition explain describe state name list give how why when this that these those with by as at from be it its into".split(" "));
@@ -679,13 +682,15 @@ function aiCorpus(texts){
   return {words: new Set(t.match(/[a-z]{5,}/g) || []), nums: new Set((t.replace(/(\d),(\d{3})/g, "$1$2").match(/\d+(?:\.\d+)?/g) || []))};
 }
 // A short reason when a card says something the material doesn't
+const AI_GROUND_SKIP = new Set("which where there their about would should could these those while becomes become gives given giving using called means example between because question answer following first second third value values result results apply applied state stated write written evaluate calculate determine explain describe compare identify choose correct incorrect statement statements best describes happens after before during under above below other another every always never often most least likely common commonly formula method steps order shows shown".split(" "));
 function aiGroundNote(text, corpus){
   if (!corpus) return "";
   const t = String(text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const nums = (t.replace(/(\d),(\d{3})/g, "$1$2").match(/\d+(?:\.\d+)?/g) || []).filter(n => n.length >= 2 || n.includes("."));
   const miss = nums.find(n => !corpus.nums.has(n));
   if (miss) return `The number ${miss} isn't in your material`;
-  const words = [...new Set(t.match(/[a-z]{5,}/g) || [])];
+  // (the words any question is made of say nothing about where its facts came from)
+  const words = [...new Set(t.match(/[a-z]{5,}/g) || [])].filter(w => !AI_GROUND_SKIP.has(w));
   if (words.length >= 4 && words.filter(w => corpus.words.has(w) || corpus.words.has(w.replace(/(ies|es|s|ed|ing)$/, ""))).length / words.length < 0.4) return "Mostly not in your material";
   return "";
 }
@@ -753,7 +758,9 @@ function aiGateQuestions(qs, opts){
     const st = aiKeyTokens(q.stem);
     const on = (q.options || []).map(o => aiKeyTokens(o).join(" ") || String(o).toLowerCase()), same = on.slice().sort().join("|") + "#" + (q.type === "short" ? aiKeyTokens(q.answer).join(" ") : q.correct.map(i => on[i]).sort().join(","));
     if (seen.some(x => aiJaccard(st, x.st) >= 0.75 || (same.length > 3 && x.same === same && aiJaccard(st, x.st) >= 0.45))) { dup++; return; }
-    if (q.type !== "truefalse" && new Set(on).size !== on.length) { bad++; return; }
+    // (two options are the same only if their symbols match too: "x ln x - x" and "x ln x + x" are different answers)
+    const exact = (q.options || []).map(o => String(o).toLowerCase().replace(/\s+/g, ""));
+    if (q.type !== "truefalse" && new Set(exact).size !== exact.length) { bad++; return; }
     seen.push({st, same});
     q.check = opts.corpus ? aiGroundNote(q.stem + " " + (q.type === "short" ? q.answer : q.correct.map(i => q.options[i]).join(" ")), opts.corpus) : "";
     out.push(q);
@@ -2055,14 +2062,14 @@ async function aiMakeStudySet(opts, onStatus){
   // made by the free AI on this computer: a draft to look over (aiDraftHtml)
   out.draft = aiOnDevice() && !fromCloud;
   if (missedParts) out.notes.push(`${missedParts} part${missedParts === 1 ? "" : "s"} of your material couldn't be turned into cards or questions this time.`);
-  if (cards) { const r = res[k++], g = aiGateCards(r.data.cards, {max: nCards ? Math.ceil(nCards * 1.2) : 60, corpus, copy}); out.cards = g.cards; out.title = aiTidyText(r.data.deckTitle); out.truncated = out.truncated || r.truncated;
+  if (cards) { const r = res[k++], g = aiGateCards(r.data.cards, {max: nCards ? nCards : 60, corpus, copy}); out.cards = g.cards; out.title = aiTidyText(r.data.deckTitle); out.truncated = out.truncated || r.truncated;
     const dr = []; if (g.dropped.dup) dr.push(g.dropped.dup + " repeated"); if (g.dropped.long) dr.push(g.dropped.long + " too long for one card"); if (g.dropped.empty) dr.push(g.dropped.empty + " incomplete"); if (dr.length) out.notes.push("Left out " + dr.join(", ") + " flashcard" + (g.dropped.dup + g.dropped.long + g.dropped.empty === 1 ? "" : "s") + ".");
     const vague = g.dropped.vague + (r.vague || 0);
     if (vague) out.notes.push(`Left out ${vague} flashcard${vague === 1 ? "" : "s"} that pointed to your notes instead of giving the answer.`);
     if (r.unsup) out.notes.push(`Left out ${r.unsup} flashcard${r.unsup === 1 ? "" : "s"} that didn't hold up when checked against your material.`);
     if (r.fixed) out.notes.push(`Corrected ${r.fixed} answer${r.fixed === 1 ? "" : "s"} after checking them against your material.`);
     if (g.dropped.copied) out.notes.push(`Left out ${g.dropped.copied} flashcard${g.dropped.copied === 1 ? "" : "s"} that copied your material word for word instead of restating it.`); }
-  if (quiz) { const r = res[k++], g = aiGateQuestions(aiCleanQuestions(r.data.questions), {max: Math.ceil(nQuiz * 1.2), corpus, copy}); out.questions = g.questions; out.quizTitle = aiTidyText(r.data.title); out.truncated = out.truncated || r.truncated;
+  if (quiz) { const r = res[k++], g = aiGateQuestions(aiCleanQuestions(r.data.questions), {max: nQuiz, corpus, copy}); out.questions = g.questions; out.quizTitle = aiTidyText(r.data.title); out.truncated = out.truncated || r.truncated;
     if (r.wrong) out.notes.push(`Left out ${r.wrong} question${r.wrong === 1 ? "" : "s"} whose answer didn't hold up when checked against your material.`);
     if (g.dropped.dup + g.dropped.bad) out.notes.push(`Left out ${g.dropped.dup + g.dropped.bad} repeated or malformed question${g.dropped.dup + g.dropped.bad === 1 ? "" : "s"}.`);
     if (g.dropped.copied) out.notes.push(`Left out ${g.dropped.copied} question${g.dropped.copied === 1 ? "" : "s"} that copied your material word for word instead of restating it.`); }

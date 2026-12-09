@@ -278,6 +278,8 @@
   "nc.ai.done": "{n} card from {who}, checked against your text.|{n} cards from {who}, checked against your text.",
   "nc.ai.fail": "AI could not help this time, so you are seeing the cards made on this device.",
   "nc.ai.hint": "Sends {what} to {company} ({product}) with your own key, only when you press this button.",
+  "nc.ai.hint.dev": "Uses the AI on this device, only when you press this button. Nothing is sent anywhere.",
+  "nc.ai.hint.pro": "Sends {what} to {product}, only when you press this button.",
   "nc.ai.left": "Left out {n} card that was not in your text.|Left out {n} cards that were not in your text.",
   "nc.ai.noconsent": "AI stays off until you agree. Nothing was sent. The cards below were made on this device.",
   "nc.ai.none": "AI did not find anything it could back up from your text, so these are the cards made on this device.",

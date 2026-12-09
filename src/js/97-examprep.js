@@ -98,7 +98,7 @@ const EXAMPREP = (() => {
     const selfKeys = new Set([m.examTitle, m.courseName, m.courseCode].map(x => keyOf(String(x || ""))).filter(Boolean));
     const NOT_TOPIC = /\?\?|\b(ask|email|whats|what's|idk|tbd|todo|misc|untitled|random|stuff)\b|^(?:my\s+)?(?:[\w&]+\s+){0,2}(exam|midterm|final|quiz)\s*#?\d*$|\btest\s*#?\d+$|^(notes?|new note|study guide|review|cheat ?sheet|formula sheet|slides?|lecture notes?|class notes?)\s*#?\d*$/i;
     const put = (name, src) => { name = cleanName(name).replace(/\s*[!?]{2,}\s*$/, "").replace(/\s+[-–—:]\s*$/, "").trim(); if (name.length < 3) return;
-      if (src !== "earlier plan" && src !== "learning objective" && src !== "exam checklist" && (NOT_TOPIC.test(name) || selfKeys.has(keyOf(name)))) return; const k = keyOf(name); if (!k || seen.has(k)) return; seen.add(k); out.push({name, src}); };
+      if (src !== "earlier plan" && src !== "learning objective" && src !== "exam checklist" && (NOT_TOPIC.test(name) || selfKeys.has(keyOf(name)) || ((src === "file" || src === "note" || src === "deck") && /\b(study guide|review sheet|review guide|cheat ?sheet|formula sheet|midterm|final exam|practice (exam|test)|past paper)\b/i.test(name)))) return; const k = keyOf(name); if (!k || seen.has(k)) return; seen.add(k); out.push({name, src}); };
     (m.prior || []).forEach(n => put(n, "earlier plan"));
     (m.objectives || []).forEach(n => put(n, "learning objective"));
     (m.checklist || []).forEach(n => put(n, "exam checklist"));

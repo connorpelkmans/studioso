@@ -88,7 +88,7 @@ const RBC = (() => {
     return rows.filter(r => r.status === "Weak" || r.status === "Missing").filter(r => { const k = flat(r.t); if (have.some(h => h.startsWith(k))) return false; have.push(k); return true; })
       .map(r => ({id: mkId(), text: (r.t + (r.tip ? ": " + r.tip : "")).slice(0, 200), done: false}));
   }
-  const SYSTEM = "You review a student's draft against their assignment's rubric and give feedback before they hand it in. " +
+  const SYSTEM = "You review a student's draft against their assignment's rubric and give feedback before they hand it in. Write the summary and every suggestion in the language the draft is written in (a Spanish draft gets feedback in Spanish); keep each criterion's name as the rubric words it. " +
     "For each rubric criterion, judge how well the draft meets it right now. status: Strong (clearly meets it at the top level), OK (meets it but could be stronger), Weak (tries but falls short) or Missing (not addressed at all). " +
     "evidence: a quote copied word for word from the draft, at most 20 words, that best shows how the draft handles the criterion; empty when Missing. " +
     "suggestion: one concrete thing the student could do, in one or two short sentences, phrased as advice about what to do (for example: Name the strongest counterargument and answer it in its own paragraph). " +
