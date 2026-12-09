@@ -7,8 +7,10 @@
   // (the page is laid out again to restart the animation only when it is still running from last time; a fresh one just starts)
   // sm-in's fade-up animates transform, which stands in for the element's own while it runs: anything placed with a transform (a toast or
   // pill centred with translateX(-50%)) showed off to one side, then jumped back when it ended, so those are left alone,
-  // and so are notices (.toast), which have their own fade and only move between the page and a pop-up as the screen changes
-  const play = (el, cls) => { if (!el || !on()) return; if (cls === "sm-in" && !el.classList.contains(cls) && (el.matches(".toast") || getComputedStyle(el).transform !== "none")) return; if (el.classList.contains(cls)) { el.classList.remove(cls); void el.offsetWidth; } el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 420); };
+  // and so are notices (.toast), which have their own fade and only move between the page and a pop-up as the screen changes.
+  // Something with its own entrance (the Shop's sticker peek) is left alone too: taking this one off afterwards started its own
+  // over, so it faded in, vanished and faded in again.
+  const play = (el, cls) => { if (!el || !on()) return; if (cls === "sm-in" && !el.classList.contains(cls) && (el.matches(".toast") || (cs => cs.transform !== "none" || cs.animationName !== "none")(getComputedStyle(el)))) return; if (el.classList.contains(cls)) { el.classList.remove(cls); void el.offsetWidth; } el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 420); };
 
   // A pop-up opens with nothing highlighted: the browser would otherwise put focus (and its ring) on the first button, the close X
   const showModal0 = HTMLDialogElement.prototype.showModal;
