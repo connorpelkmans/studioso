@@ -227,7 +227,9 @@ declare
     -- Launch tools (supabase-launch.sql): today's "was active" note, invite codes, who joined from whose invite, rewards earned
     ['studyboard_active_days','user_id'], ['studyboard_referrals','referred'], ['studyboard_referrals','referrer'], ['studyboard_ref_rewards','user_id'], ['studyboard_ref_codes','user_id'],
     -- the product-market-fit survey answer (supabase-launch.sql section 4)
-    ['studyboard_pmf_responses','user_id']];
+    ['studyboard_pmf_responses','user_id'],
+    -- Starter AI (supabase-starter.sql): the account's link to its email hash goes; the AI server keeps the hash's allowance used
+    ['studyboard_starter_firsts','user_id'], ['studyboard_starter_uses','user_id']];
 begin
   if p_uid is null then raise exception 'SB_NO_USER' using errcode = '22023'; end if;
   if to_regclass('public.study_groups') is not null and to_regclass('public.group_members') is not null then

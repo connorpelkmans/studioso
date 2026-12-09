@@ -198,6 +198,7 @@ const STUB = () => {
     ok(/You've Used 100% of Your AI for Pro Tools/.test(pop) && /Everything you made stays yours\./.test(pop), "all used: 100%, and everything made stays theirs");
     ok(/With your AI for Pro tools you made 1 Mock Exam and summarised 1 class\./.test(pop), "what they did with it, counted on this device: " + pop);
     ok(/For Midterm on .+, Pro gives you a Mock Exam and a Prep Plan with no limits\./.test(pop) && /about 40 times as much AI every week/.test(pop) && /Pro Yearly works out to \$3\.75 a month\./.test(pop), "the next exam, Pro's 40 times, and the yearly price as a month");
+    ok(await A.page.evaluate(() => { const ps = [...document.querySelectorAll("#qod p, #qod li")].filter(p => /times as much AI/.test(p.textContent)); return ps.length > 0 && ps.every(p => !/\$|¢|\bcents?\b|\d+\.\d\d/.test(p.textContent)); }), "the 40 times line stands on its own: no price or cents in the same sentence");
     await shot(A.page, "all-used-offer-desktop", "#qod .qod");
     await closeAll(A.page);
     await setSt(A.page, {windowEnds: iso(Date.now() + 5 * DAY), ended: false, started: true});

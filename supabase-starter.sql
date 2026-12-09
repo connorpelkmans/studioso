@@ -6,14 +6,14 @@
 -- that is the account's stable owner (public.studyboard_run_owner(uuid): the first email hash the account ever had, which an email
 -- change doesn't move and which an account deleted and made again with any address it had still gets). Until then it is a hash of
 -- the account's FIRST email, recorded here the first time. Either way a re-made account continues the same budget and never gets a
--- fresh one. Only confirmed-email accounts get a key (anonymous accounts and unconfirmed emails get none, so no Starter AI). Only
--- one-way hashes are kept, and they stay after the account is deleted (as studyboard_trial_uses does), which is the point. Until
--- this is applied the Worker gives each account its own budget (the device meter and the monthly ceiling still limit re-made
--- accounts) and logs once.
+-- fresh one. Only confirmed-email accounts get a key (anonymous accounts and unconfirmed emails get none, so no Starter AI). The
+-- AI server keeps the allowance used under the hash after the account is deleted, which is the point; these rows (the account's
+-- link to its hash) go with the account (supabase-lean.sql). Until this is applied the Worker gives each account its own budget
+-- (the device meter and the monthly ceiling still limit re-made accounts) and logs once.
 
 create table if not exists public.studyboard_starter_uses (
   email_hash text primary key,
-  user_id    uuid not null,                       -- the account that claimed it first (no foreign key: kept when it's deleted)
+  user_id    uuid not null,                       -- the account that claimed it first (deleted with it: supabase-lean.sql)
   created_at timestamptz not null default now()
 );
 -- each account's first email (its own claim), so an email change keeps the same key
