@@ -36,7 +36,7 @@ const sample = JSON.parse(fs.readFileSync(path.join(root, "sample-data/studyboar
       window.__SB_LAUNCH = 1; let v; Object.defineProperty(window, "SBLaunch", {configurable: true, get: () => v, set: x => { v = x; const d = x.done; x.done = function () { if (!window.__sbDone) window.__sbDone = performance.now(); return d.apply(this, arguments); }; }});
       // every time the page (#view) is built, and whether it is the very markup that was there already
       window.__builds = []; const d = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
-      Object.defineProperty(Element.prototype, "innerHTML", {configurable: true, get: d.get, set(h) { if (this.id === "view") { window.__builds.push({t: Math.round(performance.now()), same: window.__lastView === h}); window.__lastView = h; } return d.set.call(this, h); }});
+      Object.defineProperty(Element.prototype, "innerHTML", {configurable: true, get: d.get, set(h) { if (this.id === "view") { window.__builds.push({t: Math.round(performance.now()), same: window.__lastView === h}); window.__lastView = h; } d.set.call(this, h); }});
     }, sample);
     const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page); const errs = []; page.on("pageerror", e => errs.push(e.message));
     // first visit at full speed (fills the browser's cache), then the measured repeat visit at a Chromebook's speed
