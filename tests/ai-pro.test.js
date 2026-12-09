@@ -1003,6 +1003,24 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
         const endAt = Date.parse(st.windowEnds); clock = endAt - 30000; const g2 = await s.reserve(3000, "shared", lim0); ok(g2.ok, "a job started just before the 2 months end runs");
         clock = endAt + 30000; await s.settle(g2.id, 3000);
         const g3 = await s.reserve(3000, "shared", lim0); eq([g3.ok, g3.reason], [false, "ended"], "it's charged, and the next one is told the 2 months are over"); }
+      // jobs that keep failing after the model did the work (here: refused) pause the student's free AI for an hour or two;
+      // the free use comes back for the first ones, not the one that starts the pause, and outages on the AI's side never count
+      { const R = SH(65), log = []; let q = 0; R.deps.takeRun = async (t, uid, kind, o) => { o = o || {}; log.push(o.give ? "give" : "take"); return o.give ? {ok: true} : {kind, ok: true, taken: true, take: 5}; };
+        const go = async () => { clock += 61000; q++; return J(await call(R, job({task: "photo"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "photo", "X-Studyboard-Request": "rq-fail-" + String(q).padStart(4, "0")}, DEV("f1"))})); };
+        R.reply = () => ({content: [], stop_reason: "refusal", usage: {input_tokens: 1500, output_tokens: 40}}); clock = c0 + 4 * DAY;
+        const fs = []; for (let k = 0; k < P.FAIL_PAUSE; k++) fs.push((await go()).s);
+        eq(fs, Array(P.FAIL_PAUSE).fill(422), "each refused job is answered as refused");
+        eq(log, ["take", "give", "take", "give", "take"], "the free use comes back for the first two, not for the one that starts the pause");
+        R.reply = () => ({content: [{type: "text", text: JSON.stringify({ok: 1})}], stop_reason: "end_turn", usage: {input_tokens: 1000, output_tokens: 200}});
+        const n0 = R.calls.length, p1 = await go();
+        eq([p1.s, p1.j.error, R.calls.length - n0, log.length], [429, "paused", 0, 5], "then the student's AI is paused: nothing runs, nothing taken");
+        clock += 2 * 3600000; eq((await go()).s, 200, "and works again about two hours later");
+        const S = SH(66); S.deps.takeRun = async (t, uid, kind, o) => (o && o.give) ? {ok: true} : {kind, ok: true, taken: true, take: 6};
+        S.reply = () => new Error("provider down"); clock = c0 + 5 * DAY; let w = 0;
+        const sgo = async () => { clock += 61000; w++; return J(await call(S, job({task: "photo"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "photo", "X-Studyboard-Request": "rq-down-" + String(w).padStart(4, "0")}, DEV("f2"))})); };
+        for (let k = 0; k < P.FAIL_PAUSE + 1; k++) await sgo();
+        S.reply = () => ({content: [{type: "text", text: JSON.stringify({ok: 1})}], stop_reason: "end_turn", usage: {input_tokens: 1000, output_tokens: 200}});
+        eq((await sgo()).s, 200, "outages on the AI's side (which cost nothing) never pause anyone"); }
       // a provider error mid-job: the hold is given back, and the free use (a photo) given back exactly once, naming that use
       { const R = SH(64), log = []; R.deps.takeRun = async (t, uid, kind, o) => { o = o || {}; log.push(o.give ? "give:" + o.take : "take"); return o.give ? {ok: true} : {kind, ok: true, taken: true, take: 9}; };
         R.reply = () => new Error("provider down"); clock = c0 + 3 * DAY;
