@@ -457,7 +457,8 @@ export async function takeRunOf(env, token, uid, kind, o = {}, fetchFn = fetch) 
     }
     if (!token) return { kind, ok: false, taken: false };
     const res = await fetchFn(base + "studyboard_take_run", { method: "POST", headers: { apikey: env.SUPABASE_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ p_kind: kind, p_item: "" }) });
+      // item "ai:<kind>": marks the use as the Worker's, so the app's own give-back (studyboard_refund_run) can't take it back
+      body: JSON.stringify({ p_kind: kind, p_item: "ai:" + kind }) });
     if (res.status === 404) { runsMissing("studyboard_take_run"); return { kind, ok: true, taken: false }; }
     if (!res.ok) return { kind, ok: false, taken: false, busy: true };
     const j = await res.json().catch(() => undefined);

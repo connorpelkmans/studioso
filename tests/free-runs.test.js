@@ -241,6 +241,26 @@ function hardening(){
   psql(`update auth.users set email = 'hal2@example.edu' where id = '${H}'`); psql(`delete from auth.users where id = '${H}'`);
   psql(`insert into auth.users (id, email) values ('${I}', 'hal2@example.edu')`);
   ok(takeX(I, "link").why === "none", "owner: the account deleted and made again with its later email: still used");
+  {
+    // Delete My Account (supabase-lean.sql) removes the account's email links, keeping its other emails as hashes of its first
+    const J = "e5e5e5e5-bbbb-bbbb-bbbb-bbbbbbbbbbbb", K = "e6e6e6e6-cccc-cccc-cccc-cccccccccccc";
+    psql(`insert into auth.users (id, email) values ('${J}', 'jo@example.edu')`);
+    ok(takeX(J, "link").ok, "owner (deleted): Cards From a Link taken");
+    psql(`update auth.users set email = 'jo.new@example.edu' where id = '${J}'`);
+    psql(`select public.studyboard_keep_email_aliases('${J}')`);   // (as the delete worker: a security definer function owned by postgres)
+    psql(`delete from public.studyboard_email_links where user_id = '${J}'`); psql(`delete from auth.users where id = '${J}'`);
+    ok(psql(`select count(*) from public.studyboard_email_links where user_id = '${J}'`) === "0", "owner (deleted): the account's links are gone");
+    psql(`insert into auth.users (id, email) values ('${K}', 'jo.new@example.edu')`);
+    ok(takeX(K, "link").why === "none", "owner (deleted): signing up again with the later email gives no fresh set");
+    { let threw = false; try { as(K, `select count(*) from public.studyboard_email_aliases`); } catch (e) { threw = /permission denied/.test(String(e.stderr || e.message)); } ok(threw, "owner (deleted): the kept hashes can't be read by a student"); }
+    // a use the AI Worker took ("ai:" item) can't be given back by the app, even a lecture within 10 minutes
+    const L2 = "e7e7e7e7-dddd-dddd-dddd-dddddddddddd";
+    psql(`insert into auth.users (id, email) values ('${L2}', 'lu@example.edu')`);
+    ok(JSON.parse(as(L2, `select public.studyboard_take_run('lecture', 'ai:lecture')::text`)).ok === true, "ai take: the Worker's lecture use taken");
+    ok(as(L2, `select public.studyboard_refund_run('lecture')::text`) === "false", "ai take: the app can't give back the Worker's lecture use");
+    ok(psql(`select public.studyboard_refund_run_for('${L2}', 'lecture')::text`) === "true", "ai take: the Worker can, after a failure it saw");
+    { let threw = false; try { as(K, `select public.studyboard_keep_email_aliases('${K}')`); } catch (e) { threw = /permission denied/.test(String(e.stderr || e.message)); } ok(threw, "owner (deleted): a student can't call the keeper"); }
+  }
   { let threw = false; try { as(E, `select public.studyboard_run_owner('${E}')`); } catch (e) { threw = /permission denied/.test(String(e.stderr || e.message)); } ok(threw, "owner: a student can't ask for the key"); }
   eq(psql(`set role service_role; select public.studyboard_run_owner('${E}')`), owner0, "owner: the AI Worker (service role) gets the stable key");
   { let threw = false; try { as(E, `select count(*) from public.studyboard_email_links`); } catch (e) { threw = /permission denied/.test(String(e.stderr || e.message)); } ok(threw, "owner: the email links can't be read by a student"); }

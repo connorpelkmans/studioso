@@ -229,9 +229,16 @@ declare
     -- the product-market-fit survey answer (supabase-launch.sql section 4)
     ['studyboard_pmf_responses','user_id'],
     -- Starter AI (supabase-starter.sql): the account's link to its email hash goes; the AI server keeps the hash's allowance used
-    ['studyboard_starter_firsts','user_id'], ['studyboard_starter_uses','user_id']];
+    ['studyboard_starter_firsts','user_id'], ['studyboard_starter_uses','user_id'],
+    -- free uses' owner key (supabase-free-runs-hardening.sql): the account's link to its email hashes goes; its other emails are
+    -- first kept as hashes only (studyboard_keep_email_aliases, below), so a deleted account's later email gets no fresh set
+    ['studyboard_email_links','user_id']];
 begin
   if p_uid is null then raise exception 'SB_NO_USER' using errcode = '22023'; end if;
+  -- the account's other emails kept as hashes of its first (supabase-free-runs-hardening.sql), before its email links go below
+  if to_regprocedure('public.studyboard_keep_email_aliases(uuid)') is not null then
+    perform public.studyboard_keep_email_aliases(p_uid);
+  end if;
   if to_regclass('public.study_groups') is not null and to_regclass('public.group_members') is not null then
     perform set_config('studyboard.group_purge', 'on', true);
     if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'study_groups' and column_name = 'deleted_at') then

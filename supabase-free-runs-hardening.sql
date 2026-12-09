@@ -79,6 +79,31 @@ insert into public.studyboard_email_links (user_id, email_hash, at)
   where f.user_id is not null and f.who ~ '^[0-9a-f]{64}$' group by f.user_id, f.who
 on conflict do nothing;
 
+-- When an account is deleted (supabase-lean.sql, studyboard_delete_user_data), its user id goes from studyboard_email_links, but
+-- every other email it had is kept here as hashes only, pointing at its first email's hash: so deleting an account that changed
+-- its email, then signing up again with the later email, doesn't give a fresh set. Hashes only, no account id (like the welcome
+-- trial's kept hash); students can't read or write it.
+create table if not exists public.studyboard_email_aliases (
+  alias_hash text primary key check (alias_hash ~ '^[0-9a-f]{64}$'),
+  owner_hash text not null check (owner_hash ~ '^[0-9a-f]{64}$'),
+  at         timestamptz not null default now()
+);
+alter table public.studyboard_email_aliases enable row level security;
+revoke all on table public.studyboard_email_aliases from public, anon, authenticated;
+
+-- for the delete worker: keep the account's other emails as aliases of its first, then the links can go
+create or replace function public.studyboard_keep_email_aliases(p_uid uuid) returns void
+language sql volatile security definer set search_path = public, pg_temp as $$
+  insert into public.studyboard_email_aliases (alias_hash, owner_hash)
+  select l.email_hash, f.h from public.studyboard_email_links l
+    cross join (select coalesce(a.owner_hash, l0.email_hash) h from public.studyboard_email_links l0
+                left join public.studyboard_email_aliases a on a.alias_hash = l0.email_hash
+                where l0.user_id = p_uid order by l0.at, l0.email_hash limit 1) f
+  where l.user_id = p_uid and l.email_hash <> f.h
+  on conflict (alias_hash) do nothing
+$$;
+revoke all on function public.studyboard_keep_email_aliases(uuid) from public, anon, authenticated;
+
 -- every key whose free uses count for this account (null for nobody or an anonymous account)
 create or replace function public.studyboard_run_keys(p_uid uuid) returns text[]
 language sql stable security definer set search_path = public, pg_temp as $$
@@ -88,6 +113,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
   peers as (select l.user_id from public.studyboard_email_links l where l.email_hash in (select h from mine))
   select case when not exists (select 1 from u) then null else array(select distinct k from (
     select h as k from mine
+    union select a.owner_hash from public.studyboard_email_aliases a where a.alias_hash in (select h from mine)
     union select l.email_hash from public.studyboard_email_links l where l.user_id in (select user_id from peers)
     union select 'u:' || p_uid::text) z where k is not null order by 1) end
 $$;
@@ -96,8 +122,8 @@ $$;
 create or replace function public.studyboard_run_who(p_uid uuid) returns text
 language sql stable security definer set search_path = public, pg_temp as $$
   select case when u.id is null or coalesce(u.is_anonymous, false) then null
-              else coalesce((select l.email_hash from public.studyboard_email_links l where l.user_id = u.id order by l.at, l.email_hash limit 1),
-                            public.plans_email_hash(u.email), 'u:' || u.id::text) end
+              else (select coalesce(a.owner_hash, k.h) from (select coalesce((select l.email_hash from public.studyboard_email_links l where l.user_id = u.id order by l.at, l.email_hash limit 1),
+                            public.plans_email_hash(u.email), 'u:' || u.id::text) h) k left join public.studyboard_email_aliases a on a.alias_hash = k.h) end
   from (select p_uid as id) x left join auth.users u on u.id = x.id
 $$;
 
@@ -258,6 +284,8 @@ begin
   select f.id into last_id from public.studyboard_free_runs f
     where f.who = any(ks) and f.kind = p_kind and f.period = p and not f.refunded and f.user_id = p_uid
       and f.at > now() - make_interval(mins => p_mins) and (p_take is null or f.id = p_take)
+      -- a use the AI Worker took (its item starts "ai:") is only ever given back by the Worker, never by the app
+      and not (p_once and f.item like 'ai:%')
     order by f.at desc limit 1;
   if last_id is null then return false; end if;
   update public.studyboard_free_runs set refunded = true where id = last_id;

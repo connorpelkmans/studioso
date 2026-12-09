@@ -962,8 +962,8 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
         let u0 = "", b0 = "", h0 = "", k0 = "";
         const SV = Object.assign({}, ENV, {SUPABASE_SERVICE_KEY: "svc"}), U1 = "5b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a01";
         const t1 = await P.takeRunOf(SV, "tok-stu", U1, "photo", {}, async (u, init) => { u0 = u; b0 = init.body; h0 = init.headers.Authorization; k0 = init.headers.apikey; return new Response(JSON.stringify({ok: true, left: 2, take: 12}), {status: 200}); });
-        ok(t1.ok && t1.taken && t1.take === 12 && /rpc\/studyboard_take_run$/.test(u0) && h0 === "Bearer tok-stu" && k0 === ENV.SUPABASE_KEY && JSON.parse(b0).p_kind === "photo" && !/svc/.test(JSON.stringify(b0) + h0 + k0),
-          "taken with the student's own sign-in (studyboard_take_run counts only for auth.uid()), never the service key");
+        ok(t1.ok && t1.taken && t1.take === 12 && /rpc\/studyboard_take_run$/.test(u0) && h0 === "Bearer tok-stu" && k0 === ENV.SUPABASE_KEY && JSON.parse(b0).p_kind === "photo" && JSON.parse(b0).p_item === "ai:photo" && !/svc/.test(JSON.stringify(b0) + h0 + k0),
+          "taken with the student's own sign-in (studyboard_take_run counts only for auth.uid()), never the service key; marked "ai:" so the app can't give it back");
         eq((await P.takeRunOf(SV, "tok", U1, "photo", {}, async () => new Response(JSON.stringify({ok: false, why: "none", left: 0}), {status: 200}))).ok, false, "none left: refused");
         eq((await P.takeRunOf(SV, "tok", U1, "photo", {}, async () => new Response(JSON.stringify({ok: false, why: "signin"}), {status: 200}))).ok, false, "not signed in (an anonymous account): refused");
         const kd = await P.takeRunOf(SV, "tok", U1, "week", {}, async () => new Response(JSON.stringify({ok: false, why: "kind"}), {status: 200}));
