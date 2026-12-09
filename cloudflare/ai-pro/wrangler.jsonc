@@ -51,7 +51,7 @@
     // YouTube videos each paid Pro student can turn into notes and cards a month (at most 100; "0" turns them off)
     "YOUTUBE_MONTHLY": "10",
     // The free weeks' taste of Studyboard AI (README, "The free weeks' taste"): on while TRIAL_AI is "1" ("" turns it off)
-    "TRIAL_AI": "1",
+    "TRIAL_AI": "",
     "TRIAL_EARLY_USD": "0.012",
     "TRIAL_MID_USD": "0.004",
     "TRIAL_LATE_USD": "0.008",

@@ -1,5 +1,8 @@
 -- Studyboard: hardening of the free plan's server-counted free uses (after the December 2026 security audit).
 --
+-- APPLIED to production on 2026-12-09 (with supabase-lean.sql's updated studyboard_delete_user_data). Notes below that say "not applied" are
+-- from before then.
+--
 -- NOT APPLIED. Written for review; it has not been run on any Supabase project. It goes on top of supabase-free-runs.sql, which
 -- IS live in production, and replaces some of its functions in place. Run it in the SQL Editor after supabase-free-runs.sql (and
 -- before or after supabase-free-plan.sql: the two don't touch the same functions). Safe to run again.

@@ -1,4 +1,7 @@
 -- Studyboard Starter AI: the owner's figures for the stats page (NOT applied automatically; run it in the Supabase SQL editor
+--
+-- APPLIED to production on 2026-12-09 (with supabase-lean.sql's updated studyboard_delete_user_data). Notes below that say "not applied" are
+-- from before then.
 -- after supabase-launch.sql, whose stats_viewers list it uses).
 --
 -- Totals only. No prompts, no course or task names, no student ids, no per-student rows. The AI Worker (cloudflare/ai-pro) adds

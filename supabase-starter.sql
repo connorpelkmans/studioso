@@ -1,4 +1,7 @@
 -- Studyboard Starter AI: one Starter budget per email (NOT applied automatically; run it in the Supabase SQL editor).
+--
+-- APPLIED to production on 2026-12-09 (with supabase-lean.sql's updated studyboard_delete_user_data). Notes below that say "not applied" are
+-- from before then.
 -- Needs supabase-plans.sql first (plans_email_hash: Gmail dots and +tags count as one address).
 --
 -- One Starter AI budget a person, not an account. The AI Worker (cloudflare/ai-pro) calls studyboard_starter_claim() with the

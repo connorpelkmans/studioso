@@ -1,5 +1,8 @@
 -- Studyboard: Pro content packs, the 5-minute previews of Pro collections counted on the server (THEME-PACKS.md)
 --
+-- APPLIED to production on 2026-12-09 (with supabase-lean.sql's updated studyboard_delete_user_data). Notes below that say "not applied" are
+-- from before then.
+--
 -- NOT APPLIED. Written for review; it has not been run on any Supabase project. Run it in the SQL Editor after
 -- supabase-plans.sql, supabase-free-runs.sql and supabase-free-runs-hardening.sql (it uses studyboard_run_who and
 -- studyboard_run_keys from the hardening file). Safe to run again. tests/theme-packs-sql.test.js loads it on a throwaway Postgres.

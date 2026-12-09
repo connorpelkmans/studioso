@@ -1,5 +1,8 @@
 -- Studyboard: the free plan's "one of each".
 --
+-- APPLIED to production on 2026-12-09 (with supabase-lean.sql's updated studyboard_delete_user_data). Notes below that say "not applied" are
+-- from before then.
+--
 -- NOT APPLIED. This file is written for review and has not been run on any Supabase project. Run it in the SQL Editor only
 -- after the owner approves the free-plan limits below. It goes on top of supabase-plans.sql and supabase-free-runs.sql (both
 -- already applied in production: studyboard_free_runs, studyboard_take_run and the other free-run functions are live, with

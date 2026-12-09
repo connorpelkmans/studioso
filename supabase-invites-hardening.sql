@@ -1,5 +1,8 @@
 -- Studyboard: invite rewards, hardened (after the December 2026 security audit).
 --
+-- APPLIED to production on 2026-12-09 (with supabase-lean.sql's updated studyboard_delete_user_data). Notes below that say "not applied" are
+-- from before then.
+--
 -- NOT APPLIED. Written for review; it has not been run on any Supabase project. It goes on top of supabase-launch.sql (which may
 -- already be live) and replaces two of its functions in place. Run it after supabase-launch.sql, and again after any later re-run
 -- of supabase-launch.sql (which would put the older versions back). Safe to run again.
