@@ -38986,6 +38986,8 @@ document.head.appendChild(AREA_CSS);
     wire(form);
     const id = STEPS[step].id;
     if (id === "done" && !cheered) { cheered = true; celebrateHere(); }
+    // anonymous usage totals (99-launch.js): how many start the first setup, finish it, or skip it (and at which step)
+    if (!extra()) { try { if (step === 0) SBUSE.mark("ob_started"); if (id === "done") SBUSE.mark(skipped ? "ob_skipped" : "ob_finished"); } catch (e) {} }
     // (the courses step starts at its heading: connecting the school's site comes first there, before typing anything)
     const target = focusHead ? $("#obH") : form.querySelector(".ob-go");
     if (target) try { target.focus({preventScroll: true}); } catch (e) {}
@@ -39037,7 +39039,7 @@ document.head.appendChild(AREA_CSS);
       case "back": if (step > 0) go(step - 1); break;
       case "goto": go(Number(id)); break;
       // Skip Setup ends on the done page, with what was skipped marked Later
-      case "skip": if (extra()) finish(false); else { flushCourse(); markDone(); noteEnd(); skipped = true; queue = []; dir = 1; show(STEPS.length - 1, true); } break;
+      case "skip": if (extra()) finish(false); else { try { SBUSE.mark("ob_skip_at_" + STEPS[step].id); } catch (e) {} flushCourse(); markDone(); noteEnd(); skipped = true; queue = []; dir = 1; show(STEPS.length - 1, true); } break;
       case "finish": finish(true); break;
       case "plan": finish(true, false, true); break;
       case "first-task": finish(true, true); break;
@@ -92953,10 +92955,13 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
 <p>On the website, Studyboard asks your browser to keep its storage permanently, so the browser does not clear it on its own to free up space or after a while without a visit. Most browsers agree once Studyboard is installed as an app or added to the Home Screen, and Settings shows whether yours has. Clearing your browser's site data removes this device's copy and its daily backups. Without an account that is everything, so make an account or export a backup now and then; with one, what is in your account stays and comes back when you sign in again (changes made offline that hadn't synced yet are lost). Access tokens and similar secrets are kept locked (encrypted) in the device's secure storage: the system keychain in the apps, and an encrypted store in the browser on the website.</p>
 
 <h3>No ads, no tracking</h3>
-<p>Studyboard has no third-party analytics, advertising or tracking tools, and it sets no tracking cookies. We do not track you across other apps or websites, and we do not sell or share your data for advertising. The only things stored in your browser are the ones needed to work: your data, settings and sign-in. Apart from syncing your planner to your account if you have one, Studyboard sends only three things on its own: the daily version check, anonymous upgrade counts and anonymous crash reports, all described below.</p>
+<p>Studyboard has no third-party analytics, advertising or tracking tools, and it sets no tracking cookies. We do not track you across other apps or websites, and we do not sell or share your data for advertising. The only things stored in your browser are the ones needed to work: your data, settings and sign-in. Apart from syncing your planner to your account if you have one, Studyboard sends only four things on its own: anonymous crash reports, anonymous upgrade counts, the daily version check and anonymous usage totals, each described below.</p>
 <h3>The daily version check and usage totals</h3>
-<p>Once a day, the app asks our server whether your version of Studyboard is still OK, so we can ask you to update if a version has a problem (for example, pausing syncing on a version that could lose changes). It sends the app version and the kind of device (website, installed app, desktop, iPhone or iPad, or Android), and nothing else. The server adds one to that day's total for that kind of device, signed in or not. It does not keep your IP address, a device ID or anything else that could identify you or your device: we can see how many devices used Studyboard on a day, not whose they were.</p>
+<p>Once a day, the app asks our server whether your version of Studyboard is still OK, so we can ask you to update if a version has a problem (for example, pausing syncing on a version that could lose changes). It sends the app version and the kind of device (website, installed app, desktop, iPhone or iPad, or Android), and nothing else. The server adds one to that day's total for that kind of device, signed in or not, and to that day's total for that version. It does not keep your IP address, a device ID or anything else that could identify you or your device: we can see how many devices used Studyboard on a day, not whose they were.</p>
 <p>If you have an account, we also count how many accounts used Studyboard each day, and how many of each day's new accounts come back later. The note that your account was active today is deleted when that night's count is made; only the totals are kept.</p>
+<h3>Anonymous usage totals</h3>
+<p>To learn which parts of Studyboard help students and which to improve, the app keeps a short note on your device during the day: which parts you opened (for example "Flashcards", "Focus timer" or "Exam Prep", each just once, with no count or time), how many focus minutes you logged, how many flashcards you reviewed, and roughly how long Studyboard took to open the first time that day (a range such as "1 to 2 seconds"). The next day it sends that note once, with your browser's language (two letters, such as "en"), and deletes it. The server adds each item to that day's totals and keeps nothing else. The note never holds your tasks, notes, courses, cards, anything you typed, your account, a device ID or when you did anything, and your IP address isn't kept. We can see, for example, that 30% of devices used the Focus timer on a day, not who did. This is on by default (off if your browser sends Do Not Track or Global Privacy Control). Turn it off any time in Settings, Share Anonymous Usage Totals; today's note is deleted at once.</p>
+<p>From what we already store for accounts, we also count, as totals: how many of each day's new accounts added a course, a task or a deck on their first day, how many accounts saved something in the last 7 and 30 days, how many pay or are on a free trial, how many credits were earned, bought and spent, and how many accounts were deleted each day (by how old they were). Nothing is kept per person for these counts.</p>
 <h3>Invite links</h3>
 <p>Your invite link carries a short code tied to your account. When someone makes an account from it, we record that they joined from your invite, so that once 3 friends have joined you get a free month of Pro. To stop people inviting themselves, we also keep a scrambled code for the device the invite was opened on (not the device's own id) and compare email addresses, so a second account on the same device or a variation of the same address doesn't count. You see how many friends joined, not who they are, and they don't see anything about you beyond what you put in your message.</p>
 
@@ -93662,6 +93667,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
     tried = true;
     const o = rec(); o.asked = o.asked.concat(Date.now()).slice(-6); o.lastKind = kind; if (version()) o.vers = o.vers.concat(version()).slice(-6); write(o);
     Promise.resolve().then(() => P.requestReview()).catch(e => console.warn("review prompt", e));
+    try { SBUSE.mark("review_asked"); } catch (e) {}
   }
 
   hook("boot", noteDay);
@@ -93680,7 +93686,11 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
       and sync after the update) and asks to update; older than "nudge" gets a gentle, dismissible "An update is ready".
    3. Invite rewards. Your invite links carry your code (?ref=); a new account that opens one records who invited it. 3 friends who
       join and come back on another day = a month of Pro's features (no Studyboard AI Pro, the free plan's storage), up to 6 a year.
-   4. What's New: after an update, one short card of the 2 or 3 biggest changes, once, when the student isn't busy. */
+   4. What's New: after an update, one short card of the 2 or 3 biggest changes, once, when the student isn't busy.
+   5. Anonymous usage totals (Settings, Share Anonymous Usage Totals; off with Do Not Track or Global Privacy Control). During the day
+      the device notes which parts of Studyboard were used (a list of names like "flashcards" or "focus", no counts per part), how
+      many focus minutes and how many flashcard reviews, and how long the day's first opening took (a range, like "1 to 2 seconds"). The next day it sends that once, with the browser's language (two letters),
+      and forgets it. The server adds each to that day's totals. No account id, device id, content, times or IP address is sent or kept. */
 (() => {
   const DAY_KEY = "studyboard:checkinDay", POL_KEY = "studyboard:versionPolicy", REF_KEY = "studyboard:ref", MYREF_KEY = "studyboard:myRef",
     REW_KEY = "studyboard:refRewards", NEW_KEY = "studyboard:whatsNew", NUDGE_KEY = "studyboard:nudgeSeen";
@@ -93787,10 +93797,87 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
       }
     } catch (e) {} finally { busy = false; }
     claim();
+    sendUsage();
   }
   setTimeout(() => checkin(), 3000);
   setInterval(() => checkin(), 30 * 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkin(); });
+
+  /* ---------- anonymous usage totals ---------- */
+  const USE_KEY = "studyboard:usage", USE_SEND = "studyboard:usageSend", USE_PREF = "studyboard:usageTotals";
+  const useOn = () => {
+    const s = ls.get(USE_PREF); if (s === "on") return true; if (s === "off") return false;
+    try { if (navigator.globalPrivacyControl === true || navigator.doNotTrack === "1" || navigator.doNotTrack === "yes" || window.doNotTrack === "1" || navigator.msDoNotTrack === "1") return false; } catch (e) {}
+    return true;
+  };
+  const useKey = k => String(k || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24);
+  // the day's tally; a tally from an earlier day waits in USE_SEND (only the newest one) until it's sent
+  function tally(){
+    const today = todayISO(); let t = ls.json(USE_KEY);
+    if (t && t.day !== today) { if (/^\d{4}-\d{2}-\d{2}$/.test(t.day) && Object.keys(t.f || {}).length) ls.set(USE_SEND, JSON.stringify(t)); t = null; }
+    return t && typeof t === "object" ? t : {day: today, f: {}, focus: 0, cards: 0};
+  }
+  function mark(key, more){
+    if (!useOn() || quiet()) return;
+    const k = useKey(key); if (!k) return;
+    const t = tally(); let changed = !t.f[k];
+    t.f[k] = 1;
+    if (more && more.focus > 0) { t.focus = Math.min(1440, (Number(t.focus) || 0) + Math.round(more.focus)); changed = true; }
+    if (more && more.cards > 0) { t.cards = Math.min(20000, (Number(t.cards) || 0) + more.cards); changed = true; }
+    if (changed || ls.get(USE_KEY) === null) ls.set(USE_KEY, JSON.stringify(t));
+  }
+  let sending = false;
+  async function sendUsage(){
+    if (sending || quiet()) return;
+    tally();   // a finished day moves to the outbox
+    const t = ls.json(USE_SEND); if (!t) return;
+    if (!useOn() || !(Date.parse(todayISO()) - Date.parse(t.day) <= 3 * 864e5)) { ls.del(USE_SEND); return; }   // too old: dropped, not sent late
+    const c = cfg(); if (!c || !c.url || !c.key) return;
+    const lang = String((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase().split("-")[0];
+    const args = {p_day: t.day, p_features: Object.keys(t.f || {}).slice(0, 40), p_lang: /^[a-z]{2,3}$/.test(lang) ? lang : "", p_focus: Number(t.focus) || 0, p_cards: Number(t.cards) || 0, p_load: typeof t.load === "string" ? t.load : ""};
+    sending = true;
+    try {
+      let okd = false;
+      if (signedIn()) { const {error} = await sb.rpc("studyboard_usage_report", args); okd = !error || /PGRST202|not find the function|404/i.test(String(error.code || "") + " " + String(error.message || "")); }
+      else {
+        const r = await fetch(c.url.replace(/\/$/, "") + "/rest/v1/rpc/studyboard_usage_report", {method: "POST", cache: "no-store",
+          headers: {apikey: c.key, Authorization: "Bearer " + c.key, "Content-Type": "application/json"}, body: JSON.stringify(args)});
+        okd = r.ok || r.status === 404;
+      }
+      if (okd) ls.del(USE_SEND);   // sent (or the server doesn't take reports yet): either way, never sent twice
+    } catch (e) {} finally { sending = false; }
+  }
+  // what counts as using a part of Studyboard: opening its tab, or one of its buttons (by the start of the button's action name)
+  hook("render", tab => { if (typeof tab === "string" && tab) mark("tab_" + tab); noteLoad(); });
+  // how long the app took to open, the day's first opening, as a range (a tab opened in the background is slow for its own reasons)
+  const shownAtStart = document.visibilityState === "visible";
+  let loadNoted = false;
+  function noteLoad(){
+    if (loadNoted) return; loadNoted = true;
+    if (!shownAtStart || !useOn() || quiet()) return;
+    try {
+      const t = tally(); if (t.load) return;
+      const ms = performance.now();
+      t.load = ms < 1000 ? "under_1s" : ms < 2000 ? "1_2s" : ms < 4000 ? "2_4s" : ms < 8000 ? "4_8s" : "over_8s";
+      ls.set(USE_KEY, JSON.stringify(t));
+    } catch (e) {}
+  }
+  hook("lms-connect", () => { mark("school_sync"); });
+  hook("fc-rated", () => mark("study_cards", {cards: 1}));
+  hook("stats-focus", e => { if (e && e.minutes > 0) mark("focus", {focus: Number(e.minutes) || 0}); });
+  hook("room", e => { if (e && e.type === "join") mark("study_room"); });
+  const ACTS = [[/^lrn-/, "learn"], [/^mt-/, "match"], [/^(exam-|prep-)/, "exam_prep"], [/^ws-/, "writing_studio"], [/^cm-/, "concept_map"],
+    [/^wb-/, "whiteboard"], [/^pr-/, "presentations"], [/^bd-/, "breakdown"], [/^xs-/, "exam_sheet"], [/^tb-/, "teach_back"], [/^pdt-/, "pdf_tools"],
+    [/^invite-friends$/, "invites"]];
+  document.addEventListener("click", e => {
+    try { const a = e.target && e.target.closest && e.target.closest("[data-act]"), act = a && a.getAttribute("data-act"); if (!act) return;
+      const hit = ACTS.find(x => x[0].test(act)); if (hit) mark(hit[1]); } catch (x) {}
+  }, true);
+  try { if (typeof aiCall === "function") { const orig = aiCall; aiCall = async function(o){ const r = await orig.apply(this, arguments); try { if (!(o && o.auto)) mark("ai"); } catch (e) {} return r; }; } } catch (e) {}
+  hook("menu", () => {
+    const on = useOn();
+    return `<button data-act="usage-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Share Anonymous Usage Totals<span class="sub">${on ? "On. Once a day, adds one to the totals for the parts of Studyboard you used (like Flashcards or Focus), with no account, device or content. Tap to turn off." : "Off. Nothing about how you use Studyboard is sent. Tap to turn on and help us see what to improve."}</span></span></button>`;
+  });
 
   /* ---------- invite rewards ---------- */
   // ?ref=CODE on the link someone shared: kept for 14 days, until there's an account to record it on
@@ -93865,6 +93952,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   }
   // links other parts of the app share (group invites, decks) carry your code once you've opened Invite Friends
   window.SBINVITE = {open: inviteSheet, myCode: () => ls.get(MYREF_KEY) || "", checkin: () => checkin(true), claim, verdict, cmp};
+  window.SBUSE = {mark, on: useOn, send: sendUsage, tally: () => ls.json(USE_KEY)};
   // fetch your code quietly once signed in, so the first group invite already carries it
   setTimeout(async () => { if (!ls.get(MYREF_KEY) && signedIn() && !quiet()) { try { const {data} = await sb.rpc("studyboard_my_invites", {p_device: devId()}); if (data && data.code) ls.set(MYREF_KEY, data.code); } catch (e) {} } }, 8000);
 
@@ -93915,6 +94003,12 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
 
   hook("act", act => {
     if (act === "sb-update") { doUpdate(); return true; }
+    if (act === "usage-toggle") {
+      const on = !useOn(); ls.set(USE_PREF, on ? "on" : "off");
+      if (!on) { ls.del(USE_KEY); ls.del(USE_SEND); }
+      toast(on ? "Anonymous usage totals are on" : "Anonymous usage totals are off");
+      setTimeout(menuSheet, 40); return true;
+    }
     if (act === "invite-friends") { const go = () => inviteSheet(); if (dlg.open) { dlg.close(); setTimeout(go, 40); } else go(); return true; }
     return false;
   });

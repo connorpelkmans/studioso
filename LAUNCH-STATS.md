@@ -26,6 +26,35 @@ All of this lives in `supabase-launch.sql` (the database) and `src/js/99-launch.
 | Getting set up | Of each day's new accounts, how many were **set up**: within 24 hours, at least one course and three real deadlines (tasks with a due date that aren't Study sessions). Then, 7 and 30 days later, how many of the set-up accounts came back, against the others. This is the activation measure in POSITIONING.md: the goal is a higher set-up share, and set-up accounts coming back more often. Earlier days' set-up counts were filled in from saved data when this was added; the 7- and 30-day split starts from then. |
 | Would they miss it? | The answers to "How would you feel if you could no longer use Studyboard?" (asked once in the app; see below), what people named as the main benefit and what would make it better, and the emails of those who agreed to a 15-minute call. |
 
+### Usage totals (added December 2026)
+
+| Section | Where it comes from | What it's for |
+|---|---|---|
+| First Day Setup | Of each day's new accounts, how many have a course, a task or a deck at that night's count | Whether onboarding gets people started; a low deck number says the flashcard intro isn't landing |
+| Plans | Paying accounts (Pro, Plus or lifetime, bought) and accounts on a free trial, counted each night | Conversion over time, next to the Upgrade Offers table |
+| Parts of Studyboard | Devices with **Share Anonymous Usage Totals** on send, once the next day, the list of parts they used (a tab opened, or a feature's button) | What to polish, promote or retire |
+| Focus Minutes, Flashcards Reviewed | The same daily report: two totals per device, capped (1,440 minutes, 20,000 cards) | Headline numbers for the website and socials, and whether studying grows |
+| Kinds of Device | The check-in (already collected; now shown) | Where to spend testing time |
+| App Versions | The check-in now adds one to a total for its version | How fast an update reaches everyone, before using the update switch |
+| Browser Languages | The daily report: the browser's first language, two letters | Which translation to do after Spanish |
+| Upgrade Offers | `studyboard_upgrade_stats` (supabase-plans.sql, already collected; now shown) | Which Pro features people want |
+| Active in the Last 7 / 30 Days, Daily ÷ Monthly | The nightly count: accounts that saved something in that window | Stickiness: how much of the month's audience comes on a typical day |
+| First Setup, Where Setup Was Skipped | The daily report: `ob_started`, `ob_finished`, `ob_skipped`, `ob_skip_at_<step>` | Which welcome step loses people |
+| What Accounts Have | Live totals: accounts with a course, task, deck, note or event; in a study group; with push reminders; storage used (`studyboard_usage`) | Feature adoption across everyone, and hosting cost |
+| Invites This Period | `studyboard_referrals`: joined, counted, still waiting, held as the inviter's own | Whether invites work, and how much gaming is caught |
+| Credits | `studyboard_credit_ledger`, summed per day: earned, bought, spent | Whether the shop economy is balanced (spent near what comes in) |
+| Opening Speed | The daily report: how long the day's first opening took, as a range | Catching a slow release; aim for most under 2 seconds |
+| Accounts Deleted | A trigger on account deletion adds one to that day's total, by account age (nothing else kept) | Churn, and whether people leave right after trying it |
+| Feedback and Bug Reports | `bug_reports`, counted by category, with how many are still `new` | What's waiting for you |
+| Review Prompts Shown, School Sync | The daily report: `review_asked`, `school_sync` | How often the store rating prompt appears; how many open School Sync |
+| Crash Reports by Version | `client_errors` (supabase-error-reports.sql, already collected; now shown) with the version counts | Whether a release is worse than the last one |
+
+The daily usage report (`studyboard_usage_report`) holds the day, the list of parts used (names like `tab_flashcards`, `focus`, `exam_prep`; no counts and no times), the language, the two totals and the opening-speed range. No account id, device id or IP address is sent or kept; it's on by default, off with Do Not Track or Global Privacy Control, and switched in Settings. Like the check-in, a report can't be checked, so a number can read high if someone sends reports on purpose; a day takes at most 150 different names of a kind, the rest count as "other".
+
+To count another part of Studyboard, call `SBUSE.mark("name")` where it's used (letters, digits and `_`, up to 24), or add a button prefix to `ACTS` in `src/js/99-launch.js`, and give it a readable name in `FEATURES` in `website/stats/stats.js`. Totals older than 400 days are deleted by the nightly job.
+
+What was deliberately left out: anything per person or per device (no event streams, no session replay, no time of day), anything students wrote, school names, and third-party analytics tools.
+
 Days are UTC. Each night at 00:20 the job saves yesterday's totals and deletes the "active today" notes. The stats are totals only, and nothing is kept per person.
 
 **Devices without an account are devices, not people.** Someone using the website and the phone app counts twice, and clearing browser data counts as a new device the next day. Treat the number as a trend, not a head count. The count isn't protected against someone calling the check-in on purpose to inflate it. It can't touch anyone's data; at worst a day's number reads high.
@@ -92,7 +121,7 @@ When you release, add an entry for the new version at the top of `NOTES` in `src
 
 ## Tested
 
-- `tests/launch.e2e.js`: the check-in, the update switch, invite links, Invite Friends and What's New, on desktop and phone.
+- `tests/launch.e2e.js`: the check-in, the update switch, invite links, Invite Friends, What's New and the usage report (sent once, the next day, with no id; off in Settings and with Global Privacy Control), on desktop and phone.
 - The SQL was run on PostgreSQL 16 with these checks:
   - invites are claimed and refused correctly;
   - the reward is given after the third friend comes back;
