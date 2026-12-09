@@ -25922,12 +25922,16 @@ async function aiHints(prompt, answer, ctx){
     const r = await aiCall({task: "hint", fast: true, maxTokens: 600, temperature: 0.5, schema: HINT_SCHEMA,
       parts: [{text: `${ctx ? ctx + "\n" : ""}Question or card front: ${prompt}\nThe answer (never say it, or any of its key words): ${answer}${extra || ""}`}],
       system: `You are ${buddyName()}, a friendly study companion. ${HINT_RULES}`});
-    return [r.data && r.data.hint, r.data && r.data.hint2].map(x => String(x || "").trim()).filter(x => x && !hintLeaks(x, answer) && !hintEchoes(x, prompt));
+    const all = [r.data && r.data.hint, r.data && r.data.hint2].map(x => String(x || "").trim()).filter(x => x && !hintLeaks(x, answer));
+    all.forEach(x => { if (!soft.includes(x)) soft.push(x); });
+    return all.filter(x => !hintEchoes(x, prompt));
   };
+  // a smaller on-device model often leans on the question's own words: keep those (never ones that say the answer) for when nothing better comes
+  const soft = [];
   let list = await ask();
   // both gave it away or only repeated the question: one more try, told what went wrong
   if (!list.length) list = await ask("\nYour last hints used words from the answer or just repeated the question. Give a concrete clue about the idea around the answer instead.");
-  return list.slice(0, 2);
+  return (list.length ? list : soft).slice(0, 2);
 }
 // What a deck is about, for the AI: the course, the deck and a few neighbouring cards (fronts only)
 function hintContext(d, c){
@@ -25974,7 +25978,8 @@ async function fcHint(){
   let list = [];
   try { list = await aiHints(c.front, c.back, hintContext(d, c)); } catch (e) { console.warn("hint", e); }
   list = local.concat(list.filter(x => !local.includes(x))).slice(0, 2);
-  if (!list.length) { const l = lettersHint(c.back); f.hints[c.id] = {list: [l || "Think about where this came up in your notes."], at: 0, plain: true}; render(); return; }
+  if (!list.length) list = cardHintsLocal(c, true);
+  if (!list.length) { const l = lettersHint(c.back); f.hints[c.id] = {list: withLetters([l || "Think about where this came up in your notes."], c.back), at: 0, retry: true}; render(); return; }
   list = withLetters(list, c.back);
   f.hints[c.id] = {list, at: 0};
   // kept on the card, so next time they're instant, free and work offline
@@ -25988,7 +25993,7 @@ function hintBubbleHtml(h, act){
   const name = buddyName();
   if (h.busy) return `<p class="fc-bubble${bubblePop(h)}" role="status"><span class="ai-spin" aria-hidden="true"></span> ${esc(name)} is thinking…</p>`;
   const more = h.at + 1 < h.list.length;
-  return `<div class="fc-bubble${bubblePop(h)}" role="status"><span class="fc-hint-step">${h.list.length > 1 ? `Hint ${h.at + 1} of ${h.list.length}` : "Hint"}</span><p>${esc(h.list[h.at])}</p>${more ? `<button type="button" class="link-btn fc-hint-more" data-act="${act}">Another Hint</button>` : ""}${h.plain ? `<button type="button" class="link-btn fc-hint-more" data-act="ai-setup">Turn on AI for hints about the idea</button>` : ""}</div>`;
+  return `<div class="fc-bubble${bubblePop(h)}" role="status"><span class="fc-hint-step">${h.list.length > 1 ? `Hint ${h.at + 1} of ${h.list.length}` : "Hint"}</span><p>${esc(h.list[h.at])}</p>${more ? `<button type="button" class="link-btn fc-hint-more" data-act="${act}">Another Hint</button>` : ""}${h.plain && !aiReady() ? `<button type="button" class="link-btn fc-hint-more" data-act="ai-setup">Turn on AI for hints about the idea</button>` : ""}${h.retry ? `<button type="button" class="link-btn fc-hint-more" data-act="${act}-again">Ask ${esc(name)} Again</button>` : ""}</div>`;
 }
 function fcBuddyHtml(d, c, f, key){
   const name = buddyName(), face = `<span class="fc-buddy-face" aria-hidden="true">${buddyFace()}</span>`;
@@ -26091,7 +26096,7 @@ async function aiQuizHint(){
   const d = state.decks[f.deckId], co = d && courseOf(d.courseId);
   try { list = await aiHints(q.stem, ans, [co ? `Course: ${co.name}` : "", q.topic ? `Topic: ${q.topic}` : "", q.options && q.options.length ? "Options shown to the student (don't rule any out): " + q.options.join(" | ") : ""].filter(Boolean).join("\n")); } catch (e) { console.warn("hint", e); }
   list = local.concat(list.filter(x => !local.includes(x))).slice(0, 2);
-  f.qhint[q.id] = list.length ? {list, at: 0} : {list: [q.topic ? `This one is about ${q.topic}.` : "Think about what the question is really asking."], at: 0, plain: true};
+  f.qhint[q.id] = list.length ? {list, at: 0} : {list: [q.topic ? `This one is about ${q.topic}.` : "Think about what the question is really asking."], at: 0, retry: true};
   // kept with the quiz, for the next attempt
   if (list.length && d) { const nd = clone(d), qz = (nd.aiQuizzes || []).find(x => x.id === f.quizId), o = qz && qz.questions.find(x => x.id === q.id); if (o) { o.hints = list; saveDeck(nd, null); return; } }
   render();
@@ -26157,6 +26162,9 @@ hook("act", act => {
   if (act === "goal-open") { dailyGoalSheet(); return true; }
   if (act === "fc-hint") { fcHint(); return true; }
   if (act === "qz-hint") { aiQuizHint(); return true; }
+  // a hint the AI couldn't write: drop it and ask once more
+  if (act === "fc-hint-again") { const f = ui.fc, it = f && f.q && f.q[f.i]; if (it && f.hints) delete f.hints[it.cardId]; fcHint(); return true; }
+  if (act === "qz-hint-again") { const f = ui.fc, q = f && f.qs && f.qs[f.i]; if (q && f.qhint) delete f.qhint[q.id]; aiQuizHint(); return true; }
   if (act === "qz-added-undo") { quizAddedUndo(); return true; }
   return false;
 });
