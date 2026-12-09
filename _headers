@@ -116,3 +116,17 @@
   Cache-Control: public, max-age=2592000, immutable
   ! Referrer-Policy
   Referrer-Policy: no-referrer
+
+# Files that rarely change (fonts, sounds, still pictures, icons, the website's styles, scripts and pictures): a browser that has
+# one uses it for an hour without asking, and after that shows the copy it has while it fetches the new one in the background.
+# Kept short on purpose: an address with no file behind it answers with the app page, so a long life could keep a wrong answer.
+/vendor/fonts/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/sounds/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/stills/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/icons/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/website/assets/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
