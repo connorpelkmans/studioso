@@ -1709,6 +1709,16 @@ html .btn.primary:has(.ai-ic):disabled{opacity:.55}
 .sbai-bar.warn i{background:var(--sb-warn)}.sbai-row .sbai-bar.out i{background:var(--sb-out)}
 .sbai-note{margin:0;font-size:.85rem;color:var(--muted)}
 .sbai-note b{color:var(--ink)}
+/* Starter AI (a new account's first 2 months): the same card, one bar for all of it, thin rows for each share; percentages only */
+.st-card .sbai-chip{padding:4px 10px}
+.st-card .st-main{display:block;height:12px}
+.st-rows{display:grid;gap:9px}
+.st-row{display:grid;gap:4px;font-size:.82rem;color:var(--muted)}
+.st-row .st-lab{font-variant-numeric:tabular-nums}
+.st-row .st-thin{display:block;height:6px}
+.st-card .st-pro{color:var(--ink)}
+.st-card .st-pro-btn{margin-top:-6px}
+.st-line{color:var(--muted);font-variant-numeric:tabular-nums}
 .n-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--late);color:#fff;font:700 .72rem var(--display);padding:0 5px;margin-left:4px}
 .n-badge.due{background:var(--accent);color:var(--accent-ink,#fff)}
 nav.tabs [data-tab="flashcards"]{position:relative}
