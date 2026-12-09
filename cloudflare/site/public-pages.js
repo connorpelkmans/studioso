@@ -117,7 +117,7 @@ const NAV_LINKS = [["features", "/website/#features", "Features"], ["sync", "/we
 export function siteHeader(current){
   return `<header class="top">
   <div class="wrap">
-    <a class="brand" href="/website/" aria-label="Studyboard home"><img class="logo-l" src="/website/assets/logo-light.webp" alt="" width="136" height="30"><img class="logo-d" src="/website/assets/logo-dark.webp" alt="" width="136" height="30"></a>
+    <a class="brand" href="/website/" aria-label="Studyboard home"><img class="logo-l" src="/website/assets/logo-light.webp" srcset="/website/assets/logo-light-sm.webp 1x" alt="" width="136" height="30"><img class="logo-d" src="/website/assets/logo-dark.webp" srcset="/website/assets/logo-dark-sm.webp 1x" alt="" width="136" height="30" loading="lazy"></a>
     <nav class="main" aria-label="Main">
       <div class="navlinks" id="site-links">
 ${NAV_LINKS.map(([k, href, label]) => `        <a href="${href}"${k === current ? ' aria-current="page"' : ""}>${label}</a>`).join("\n")}

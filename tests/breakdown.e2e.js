@@ -32,7 +32,7 @@ const AI_STAGES = {kind: "paper", stages: [
     const ctx = await browser.newContext({viewport: {width: opts.w || 1280, height: opts.h || 900}});
     await ctx.addInitScript(([seed, ai]) => {
       try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
-        if (ai) { localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } } catch (e) {}
+        if (ai) { window.__SB_TEST = true; window.__SB_ADULT = true; localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } } catch (e) {}
     }, [opts.seed ? opts.seed(SEED()) : SEED(), opts.ai !== false]);
     await ctx.route(/generativelanguage\.googleapis\.com/, async route => { ctx.aiCalls = (ctx.aiCalls || 0) + 1; if (/You split ONE big college assignment/.test(route.request().postData() || "")) ctx.bdCalls = (ctx.bdCalls || 0) + 1;
       route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(ctx.aiReply || {items: []})}]}, finishReason: "STOP"}]})}); });

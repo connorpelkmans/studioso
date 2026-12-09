@@ -152,7 +152,7 @@ function open(exId){
     <div class="sheet-body" id="mkBody">
       <p style="margin:0"><b>${esc(ex.title)}</b>${c ? ` <span class="mini">${esc(courseLabel(c))}</span>` : ""}</p>
       <p class="mini" style="margin:0">A timed paper written from your own material${topics.length ? `, across ${topics.length} topic${topics.length === 1 ? "" : "s"}` : ""}. No answers until you hand it in. Then it's marked by topic, and the result counts in your Exam Day Forecast.</p>
-      ${last ? `<p class="mock-last">Last mock: <b>${last.m.pct}%</b> (${last.m.right} of ${last.m.total}) on ${esc(fmtDate(new Date(last.m.at).toISOString().slice(0, 10)))}. <button type="button" class="link-btn" id="mkAgain">Sit That Paper Again</button></p>` : ""}
+      ${last ? `<p class="mock-last">Last mock: <b>${last.m.pct}%</b> (${last.m.right} of ${last.m.total}) on ${esc(fmtDate(iso(new Date(last.m.at))))}. <button type="button" class="link-btn" id="mkAgain">Sit That Paper Again</button></p>` : ""}
       <fieldset><legend>Questions</legend>
         <div class="segb mock-n" role="group" aria-label="Number of questions">${MOCK.COUNTS.map(k => `<button type="button" data-mk-n="${k}" aria-pressed="${S.n === k}" aria-label="${k} questions">${k}</button>`).join("")}</div>
         <label class="f" style="margin-top:8px"><span class="lh">Time allowed <span class="hint">minutes</span></span><input type="number" id="mkMin" min="5" max="300" step="5" inputmode="numeric" value="${S.minutes}"></label>
@@ -174,7 +174,7 @@ function open(exId){
   const status = $("#mkStatus"), fail = m => { status.textContent = m; status.classList.add("is-err"); }, plain = () => status.classList.remove("is-err");
   const drawPast = () => {
     $("#mkPast").innerHTML = S.past ? `<p class="mock-past"><b>${esc(clip(S.past.name, 48))}</b> <span class="mini">will be followed</span> <button type="button" class="link-btn" data-mk="rm">Remove</button></p>`
-      : S.style ? `<p class="mock-past">Following the format of <b>${esc(clip(S.style.name, 48))}</b> <span class="mini">added ${esc(fmtDate(new Date(S.style.at).toISOString().slice(0, 10)))}</span></p><div class="row-actions"><button type="button" class="btn small" data-mk="pick">Use a Different One</button><button type="button" class="btn small" data-mk="forget">Don't Follow It</button></div>`
+      : S.style ? `<p class="mock-past">Following the format of <b>${esc(clip(S.style.name, 48))}</b> <span class="mini">added ${esc(fmtDate(iso(new Date(S.style.at))))}</span></p><div class="row-actions"><button type="button" class="btn small" data-mk="pick">Use a Different One</button><button type="button" class="btn small" data-mk="forget">Don't Follow It</button></div>`
       : `<button type="button" class="btn" data-mk="pick">Add a Past Exam</button>`;
   };
   drawPast();

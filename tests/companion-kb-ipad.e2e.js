@@ -8,7 +8,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.u
   await new Promise(r => srv.listen(0, r)); const b = await chromium.launch({executablePath});
   for (const [w, h, KB] of [[1180, 820, 400], [820, 1180, 330]]) {
     const c = await b.newContext({viewport: {width: w, height: h}, isMobile: true, hasTouch: true});
-    await c.addInitScript(() => { window.__SB_TEST = true; localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}}));
+    await c.addInitScript(() => { window.__SB_TEST = true; window.__SB_ADULT = true; localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}}));
       localStorage.setItem("coursework:v2", JSON.stringify({v: 2, courses: [{id: "c1", name: "Chem", code: "C1", color: "#C2603A"}], tasks: [], decks: [], notes: [], files: [], events: [], settings: {}, updated: 1})); });
     const pg = await c.newPage(); const errs = []; pg.on("pageerror", e => errs.push(e.message));
     await pg.goto(`http://localhost:${srv.address().port}/`); await pg.waitForTimeout(2500);

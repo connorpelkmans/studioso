@@ -47,7 +47,7 @@ const geminiReply = body => {
         route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(geminiReply(body))}]}, finishReason: "STOP"}]})});
       });
       await ctx.addInitScript(seed => {
-        window.__SB_TEST = true;
+        window.__SB_TEST = true; window.__SB_ADULT = true;
         try { if (!localStorage.getItem("sb:onboarded")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
           localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } catch (e) {}
       }, SEED);
@@ -111,7 +111,7 @@ const geminiReply = body => {
         route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({content: [{type: "text", text: JSON.stringify({answer: "Hi! Lovely to see you."})}], stop_reason: "end_turn", usage: {input_tokens: 1500, output_tokens: 60}})});
       });
       await ctx.addInitScript(seed => {
-        window.__SB_TEST = true; window.__SB_OWN_KEYS = true;
+        window.__SB_TEST = true; window.__SB_ADULT = true; window.__SB_OWN_KEYS = true;
         try { if (!localStorage.getItem("sb:onboarded")) { const s = JSON.parse(JSON.stringify(seed)); s.settings.ai = {provider: "anthropic", model: "studyboard"};
           localStorage.setItem("coursework:v2", JSON.stringify(s)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
           localStorage.setItem("studyboard:aiKeys", JSON.stringify({anthropic: "sk-ant-TESTTESTTESTTESTTEST"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({anthropic: {v: 1, at: 1}})); } } catch (e) {}

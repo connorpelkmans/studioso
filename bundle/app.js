@@ -1111,6 +1111,8 @@ function normTask(t){
   if (!Array.isArray(t.dependsOn)) t.dependsOn = [];
   if (!Array.isArray(t.history)) t.history = [];
   t.pct = Math.max(0, Math.min(100, Number(t.pct) || 0));
+  // hours needed can't be negative or not a number (the form's box has no lower limit of its own once typed past)
+  if (t.hours !== null && t.hours !== undefined) { const h = Number(t.hours); t.hours = t.hours !== "" && Number.isFinite(h) && h >= 0 ? h : null; }
   if (!STATUS_LABEL[t.status]) t.status = "todo";
   if (!PRIO[t.priority]) t.priority = "med";
   if (!Array.isArray(t.checklist)) t.checklist = [];
@@ -25373,7 +25375,7 @@ function viewStudy(){
     <div class="progress"><i style="width:${Math.round(f.i / f.q.length * 100)}%"></i></div>
     ${f.note ? `<p class="mini">${esc(f.note)}</p>` : ""}
     ${fcChipsHtml(c, f)}
-    ${c.img && window.SBPRO && SBPRO.studyCard ? SBPRO.studyCard(d, c, f) : `<button class="flip cs-${cardStyleOf(d)} ${f.flipped ? "is-flipped" : ""}${c.img ? " has-img" : ""}" data-act="fc-flip" style="--c:${esc(colorOf(d.courseId))}" aria-label="${f.flipped ? "Flip card back to the front" : "Flip card"}" aria-describedby="fcFaceNow">
+    ${c.img && window.SBPRO && SBPRO.studyCard ? SBPRO.studyCard(d, c, f) : `<button class="flip flip-cs cs-${cardStyleOf(d)} ${f.flipped ? "is-flipped" : ""}${c.img ? " has-img" : ""}" data-act="fc-flip" style="--c:${esc(colorOf(d.courseId))}" aria-label="${f.flipped ? "Flip card back to the front" : "Flip card"}" aria-describedby="fcFaceNow">
       <span class="flip-inner">
         <span class="face front"${f.flipped ? ` aria-hidden="true"` : ` id="fcFaceNow"`}><span class="face-label">Front${(f.deckIds || []).length > 1 && d ? `<span class="face-deck"> · ${esc(d.name)}${(ex => ex && ex.days <= EXAM_SOON ? ` (${esc(ex.title)})` : "")(fcExams()[d.courseId])}</span>` : ""}</span>${c.img && window.SBPRO && SBPRO.cardFace ? SBPRO.cardFace(c, false) : `<span class="face-text">${esc(c.front)}</span>`}<span class="face-hint" aria-hidden="true">Tap<span class="kbd-only"> or press Space</span> to flip</span></span>
         <span class="face back"${f.flipped ? ` id="fcFaceNow"` : ` aria-hidden="true"`}><span class="face-label">${esc(tr("fc.side.back", "Back"))}</span>${c.img && window.SBPRO && SBPRO.cardFace ? SBPRO.cardFace(c, true) : `<span class="face-text">${esc(c.back)}</span><span class="face-hint" aria-hidden="true">${esc(c.front)}</span>`}</span>
@@ -30752,9 +30754,14 @@ window.__sbPlanObj = () => PLAN;
   /* Loading from Supabase (tolerates missing tables) */
   const missing = err => { const m = String(err && (err.message || err.code) || ""); return err && (err.code === "42P01" || err.code === "PGRST205" || err.code === "PGRST202" || /does not exist|Could not find the (table|function)|schema cache/i.test(m)); };
   let lastFire = "";
-  function changed(){
+  const planKey = () => JSON.stringify([paywall(), isPro(), mode(), ent(), cfg.limits, cfg.prices, P.edBad, settled()]);
+  // quiet: told at start-up, right after the first draw; when that draw already used this very plan (drawnKey), the page
+  // isn't built a second time
+  let drawnKey = null;
+  function changed(quiet){
     const pro = isPro();
-    const key = JSON.stringify([paywall(), pro, mode(), ent(), cfg.limits, cfg.prices, P.edBad, settled()]);
+    const key = planKey();
+    if (quiet && key !== drawnKey) quiet = false;
     if (pro && !P.wasPro && P.awaiting && paywall()) {
       P.awaiting = 0;
       setTimeout(() => { try { toast("Pro is on. Thank you for supporting Studyboard!"); if (dlg.open && dlg.querySelector(".plan-sheet")) proSheet(P.reason); } catch (e) {} }, 50);
@@ -30769,7 +30776,7 @@ window.__sbPlanObj = () => PLAN;
     lastFire = key;
     try { applySkin(); } catch (e) {}
     fire("plan-changed", PLAN);
-    scheduleRender();
+    if (!quiet) scheduleRender();
   }
   async function loadConfig(){
     if (!sb) return;
@@ -32363,10 +32370,10 @@ window.__sbPlanObj = () => PLAN;
     }
     return false;
   });
-  hook("render", watchUser);
+  hook("render", () => { if (drawnKey === null) { try { drawnKey = planKey(); } catch (e) { drawnKey = ""; } } watchUser(); });
   hook("boot", () => {
     watchUser();
-    changed();
+    changed(true);
     setInterval(() => { if (sbUser && navigator.onLine !== false) refresh(); }, 6 * 3600000);
     const back = () => { if (document.hidden || !sbUser || !paywall() || navigator.onLine === false) return; if ((P.awaiting && Date.now() < P.awaiting) || Date.now() - P.lastLoad > 15 * 60000) refresh(); };
     document.addEventListener("visibilitychange", back);
@@ -51447,7 +51454,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       J.push(`Strongest course: ${courseLabel(by[0].c)} (${fmtP(by[0].current)}). Weakest: ${courseLabel(by[by.length - 1].c)} (${fmtP(by[by.length - 1].current)}).`);
     }
     // the biggest piece of work coming up in the next month
-    const soon = todayISO(), cut = (() => { const d = new Date(); d.setDate(d.getDate() + 30); return d.toISOString().slice(0, 10); })();
+    const soon = todayISO(), cut = (() => { const d = new Date(); d.setDate(d.getDate() + 30); return iso(d); })();   // (the student's own date, as soon is: UTC's is a day off for part of each day)
     let big = null; live.forEach(gr => gr.open.forEach(t => { const w = wOf(t); if (w > 0 && t.status !== "done" && (!t.due || (t.due >= soon && t.due <= cut)) && (!big || w > big.w)) big = {w, t, gr}; }));
     if (big) J.push(`The biggest item coming up: ${big.t.title} in ${courseLabel(big.gr.c)}, worth ${fmtW(big.w)}${big.t.due ? ", due " + big.t.due : ""}.`);
     // points lost, letter cutoffs, forecasts and study patterns (90-grade-insights.js)
@@ -67809,21 +67816,43 @@ var COMP_ACC_MORE = K => {
   /* Every accessory's icon is fitted to its circle or tile: what it draws is measured once (twinkles left out), then centred and
      scaled to fill about the same space, so a tall hat, a wide scarf and a small pin all sit in the middle at a matching size */
   const ICON_FIT = {}, ICON_W = 40, ICON_H = 36;
+  // the hidden drawing an icon is measured from: still (cp-still: a moving part would make the size depend on the moment), without
+  // twinkles, soft glows (cpa-aura) or the clipped strips that slide across a foil or lens: they reach past the thing itself
+  function iconProbe(inner){
+    const NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg");
+    sv.setAttribute("viewBox", "-26 -26 52 52"); sv.setAttribute("width", "52"); sv.setAttribute("height", "52");
+    sv.style.cssText = "position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none";
+    sv.setAttribute("class", "cp-still");
+    sv.innerHTML = `<g>${inner}</g>`; sv.querySelectorAll(".cp-tw,.cpa-flow,.cpa-sweep,.cpa-aura").forEach(t => t.remove());
+    return sv;
+  }
+  function iconFitSet(id, bb){
+    if (!(bb.width > 0 && bb.height > 0)) return null;
+    const k = Math.min(1.6, ICON_W / bb.width, ICON_H / bb.height);
+    return (ICON_FIT[id] = {k: f1(k), x: f1(-(bb.x + bb.width / 2) * k), y: f1(-(bb.y + bb.height / 2) * k)});
+  }
   function iconFit(id, inner){
     if (ICON_FIT[id]) return ICON_FIT[id];
     try {
-      const NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg");
-      sv.setAttribute("viewBox", "-26 -26 52 52"); sv.setAttribute("width", "52"); sv.setAttribute("height", "52");
-      sv.style.cssText = "position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none";
-      // measured still (cp-still: a moving part would make the size depend on the moment), without twinkles, soft glows (cpa-aura)
-      // or the clipped strips that slide across a foil or lens: they reach past the thing itself
-      sv.setAttribute("class", "cp-still");
-      sv.innerHTML = `<g>${inner}</g>`; sv.querySelectorAll(".cp-tw,.cpa-flow,.cpa-sweep,.cpa-aura").forEach(t => t.remove());
+      const sv = iconProbe(inner);
       document.body.appendChild(sv); const bb = sv.firstChild.getBBox(); sv.remove();
-      if (!(bb.width > 0 && bb.height > 0)) return null;
-      const k = Math.min(1.6, ICON_W / bb.width, ICON_H / bb.height);
-      return (ICON_FIT[id] = {k: f1(k), x: f1(-(bb.x + bb.width / 2) * k), y: f1(-(bb.y + bb.height / 2) * k)});
+      return iconFitSet(id, bb);
     } catch (e) { return null; }
+  }
+  /* Many icons at once (the wardrobe draws every accessory): all the hidden drawings go into the page together and are measured
+     in one pass. One at a time, each made the browser lay the whole page out again: 135 of them took over 3 seconds on a school
+     Chromebook the first time the wardrobe opened. Each measurement is the same as iconFit's. */
+  function iconFitMany(list, tints){
+    try {
+      const todo = list.filter(a => a && !ICON_FIT[a.id]); if (todo.length < 2) return;
+      const probes = [];
+      for (const a of todo) { const m = /^(<svg[^>]*>)([\s\S]*)<\/svg>$/.exec(propIconRaw(a, tints)); if (m) probes.push([a.id, iconProbe(m[2])]); }
+      if (!probes.length) return;
+      const box = document.createElement("div"); box.setAttribute("aria-hidden", "true");
+      probes.forEach(q => box.appendChild(q[1]));
+      document.body.appendChild(box);
+      try { for (const [id, sv] of probes) { try { iconFitSet(id, sv.firstChild.getBBox()); } catch (e) {} } } finally { box.remove(); }
+    } catch (e) {}
   }
   function propIcon(a, tints){
     const svg = propIconRaw(a, tints), m = /^(<svg[^>]*>)([\s\S]*)<\/svg>$/.exec(svg); if (!m) return svg;
@@ -70567,6 +70596,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const nGot = ACC.filter(isEarned).length, bal = credits();
     const wear = c ? wearOf(c) : [], tints = tintsNow();
     const colOf = id => hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {});
+    iconFitMany(ACC.filter(a => !a.gift || isEarned(a)), tints);
     const accTile = a => {
       const got = isEarned(a), on = wear.includes(a.id), sale = forSale(a), afford = sale && bal >= a.price;
       const icon = propIcon(a, tints);
@@ -76196,7 +76226,7 @@ Examples:
         // ("push it back" and "later" are later; "move it up", "forward" and "earlier" are earlier)
         const k = (NW[amt] != null ? NW[amt] : Number(amt)) * (/^d/.test(unit) ? 1440 : /^w/.test(unit) ? 10080 : /^(h|hr|hrs|hour|hours)$/.test(unit) ? 60 : 1);
         const delta = (/^(earlier|sooner|before|up|forward|ahead)$/.test(dir) ? -1 : 1) * k;
-        if (k >= 1440) { const dt = new Date(ev.date + "T12:00:00"); dt.setDate(dt.getDate() + Math.round(delta / 1440)); n.date = dt.toISOString().slice(0, 10); }
+        if (k >= 1440) { const dt = new Date(ev.date + "T12:00:00"); dt.setDate(dt.getDate() + Math.round(delta / 1440)); n.date = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`; }   // the local date (noon here is the day before in UTC, in New Zealand's summer)
         else if (ev.start) { const st = mins(ev.start) + delta; n.start = hhmm(st); if (ev.end) n.end = hhmm(mins(ev.end) + delta); }
         else return say(`${ev.title} doesn't have a time yet. What time should it be?`);
         applyChanges([{kind: "event", id: ev.id, after: normEvent(n)}], `${ev.title} moved`); render();
@@ -77024,7 +77054,7 @@ Careful, these are easy to mix up:
             else if (it === "mark_in_progress") n.status = "doing";
             else if (it === "set_priority") n.priority = pr;
             else if (it === "task_course") n.courseId = cc.id;
-            else if (it === "move_task") { if (wh.date) n.due = wh.date; else if (rel && t.due) { const NW = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7}, k = (NW[rel[1].toLowerCase()] || Number(rel[1])) * (/week/i.test(rel[2]) ? 7 : 1), x = new Date(t.due + "T12:00:00"); x.setDate(x.getDate() + (/\b(earlier|sooner|forward|up)\b/i.test(q) ? -k : k)); n.due = x.toISOString().slice(0, 10); } if (wh.time) n.time = wh.time; if (n.start && n.due && n.start > n.due) n.start = n.due; }
+            else if (it === "move_task") { if (wh.date) n.due = wh.date; else if (rel && t.due) { const NW = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7}, k = (NW[rel[1].toLowerCase()] || Number(rel[1])) * (/week/i.test(rel[2]) ? 7 : 1), x = new Date(t.due + "T12:00:00"); x.setDate(x.getDate() + (/\b(earlier|sooner|forward|up)\b/i.test(q) ? -k : k)); n.due = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; } if (wh.time) n.time = wh.time; if (n.start && n.due && n.start > n.due) n.start = n.due; }
             ch.push({kind: "task", id: t.id, after: n}); });
           if (!ch.length) return say(it === "mark_done" ? "Those are already done." : "Nothing needed changing.");
           const names = ch.map(c => state.tasks[c.id].title), what = {mark_done: "marked done", mark_not_done: "moved back to To Do", mark_in_progress: "moved to In Progress", set_priority: `set to ${({urgent: "urgent", high: "high", med: "medium", low: "low"})[pr]} priority`, task_course: cc ? `moved to ${courseLabel(cc)}` : "", move_task: wh && wh.date ? `moved to ${fmtDate(wh.date)}` : "moved"}[it];
@@ -77065,7 +77095,7 @@ Careful, these are easy to mix up:
         const OWN = /\b(today|tonight|tomorrow|tmrw|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|wed|thu|thurs|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|\d{1,2}(?:st|nd|rd|th)|\d{1,2}\/\d{1,2})\b|\bin\s+(?:\d{1,2}|a|an|one|two|three)\s+(?:days?|weeks?)\b/i;
         if (t.due && REL.test(q) && !OWN.test(q) && /\b(up|back|forward|earlier|later|sooner|by|push(?:ed)?|bump(?:ed)?|postpone[d]?|delay(?:ed)?|extend(?:ed)?|moved?)\b/i.test(q)) w.date = "";
         if (!w.date && t.due) { const NW = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7}, m2 = REL.exec(q);
-          if (m2) { const n0 = NW[m2[1].toLowerCase()] || Number(m2[1]), days = /week/i.test(m2[2]) ? n0 * 7 : n0, x = new Date(t.due + "T12:00:00"); x.setDate(x.getDate() + (/\b(earlier|sooner|forward|up)\b/i.test(q) ? -days : days)); w.date = x.toISOString().slice(0, 10); } }
+          if (m2) { const n0 = NW[m2[1].toLowerCase()] || Number(m2[1]), days = /week/i.test(m2[2]) ? n0 * 7 : n0, x = new Date(t.due + "T12:00:00"); x.setDate(x.getDate() + (/\b(earlier|sooner|forward|up)\b/i.test(q) ? -days : days)); w.date = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; } }
         if (!w.date && !w.time) return say(`When should ${t.title} be due? For example: move it to Friday.`); if (w.date) { n.due = w.date; if (n.start && n.start > n.due) n.start = n.due; } if (w.time) n.time = w.time; label = `${t.title} moved to ${w.date ? fmtDate(w.date) : ""}${w.time ? (w.date ? " at " : "") + fmtTime(w.time) : ""}`; }
       else if (it === "rename_task") { const nm = clip(String(d.title || "").trim(), 160); if (!nm) return say(`What should ${t.title} be called?`); n.title = nm; label = `Renamed to ${nm}`; }
       else if (it === "task_course") { const cc = courseOfName(d.course); if (!cc) return say("Which course should it be in?"); if (t.courseId === cc.id) return say(`${t.title} is already in ${courseLabel(cc)}.`); n.courseId = cc.id; label = `${t.title} moved to ${courseLabel(cc)}`; }
@@ -85290,7 +85320,10 @@ function crunchR2(m, today, call, est, grid, help){
   const chartWeeks = ui.crAll ? live : live.slice(0, 6);
   const data = chartWeeks.map(W => ({W, by: byCourse(W)}));
   const caps = live.slice(0, 6).map(W => W.capacity).filter(x => x > 0).sort((a, b) => a - b), cap = caps.length ? caps[Math.floor(caps.length / 2)] : 0;
-  const hiH = Math.max(1, ...data.map(x => Math.max(x.W.demand, x.W.capacity))) * 1.12, step = hiH <= 10 ? 2 : hiH <= 30 ? 5 : 10;
+  // The scale's lines: every 2, 5 or 10 hours, and past 80 hours a round step that keeps them to 8 or fewer. (It was 10 hours
+  // however tall the chart: one task with a mistyped "Hours Needed" of 100000 drew ten thousand lines, and a bigger one froze the app.)
+  const niceStep = h => { const raw = h / 8, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
+  const hiH = Math.max(1, ...data.map(x => Math.max(x.W.demand, x.W.capacity)).filter(Number.isFinite)) * 1.12, step = hiH <= 10 ? 2 : hiH <= 30 ? 5 : hiH <= 80 ? 10 : niceStep(hiH);
   const top = Math.ceil(hiH / step) * step;
   const pct = h => (h / top * 100).toFixed(2);
   const used = order.filter(k => data.some(x => (x.by[k] || 0) > 0.05));
@@ -97982,7 +98015,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const ta = e.target; if (!(ta && ta.id === "noteText" && noteEditing)) return;
     const fs = [...((e.clipboardData && e.clipboardData.files) || [])].filter(f => /^image\//.test(f.type));
     if (!fs.length) return;
-    e.preventDefault(); addPhotos(noteEditing, fs.map((f, i) => f.name && f.name !== "image.png" ? f : new File([f], `Pasted photo ${new Date().toISOString().slice(0, 10)}${fs.length > 1 ? " " + (i + 1) : ""}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`, {type: f.type})));
+    e.preventDefault(); addPhotos(noteEditing, fs.map((f, i) => f.name && f.name !== "image.png" ? f : new File([f], `Pasted photo ${todayISO()}${fs.length > 1 ? " " + (i + 1) : ""}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`, {type: f.type})));
   });
   hook("act", (act, el, id) => {
     if (!/^np-/.test(act)) return false;
@@ -98860,8 +98893,13 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       if (R !== my || pg.done !== scale) return;
       el.querySelectorAll(".pdr-cv,.textLayer").forEach(x => x.remove());
       el.prepend(cv);
-      const tl = document.createElement("div"); tl.className = "textLayer"; el.appendChild(tl);
+      // The words are laid out before the layer joins the page: built on the page, every word made the browser work out the
+      // whole page's styles again (seconds of freezing a page on a Chromebook while scrolling a textbook)
+      const tl = document.createElement("div"); tl.className = "textLayer";
       try { await new window.pdfjsLib.TextLayer({textContentSource: page.streamTextContent({includeMarkedContent: true, disableNormalization: true}), container: tl, viewport: vp}).render(); } catch (e) {}
+      if (R !== my || pg.done !== scale) return;
+      el.querySelectorAll(".textLayer").forEach(x => x.remove());
+      el.appendChild(tl);
       ghostText(el, cv, tl);
       paint(n);
       if (window.SBINK) SBINK.readerPage(n, el);
@@ -103949,7 +103987,7 @@ var SBINK = null;
     if (!CUR || CUR.kind !== "note") return;
     const list = CUR.store.list(); if (!list.length) { toast("Write something first."); return; }
     const blob = await pngOf(list); if (!blob) { toast("Couldn't read the drawing. Try again."); return; }
-    const file = new File([blob], `Handwritten note ${new Date().toISOString().slice(0, 10)}.png`, {type: "image/png"});
+    const file = new File([blob], `Handwritten note ${todayISO()}.png`, {type: "image/png"});
     endSession();
     dlg.close();
     setTimeout(() => photoNoteSheet(file), 0);
@@ -118380,7 +118418,7 @@ function open(exId){
     <div class="sheet-body" id="mkBody">
       <p style="margin:0"><b>${esc(ex.title)}</b>${c ? ` <span class="mini">${esc(courseLabel(c))}</span>` : ""}</p>
       <p class="mini" style="margin:0">A timed paper written from your own material${topics.length ? `, across ${topics.length} topic${topics.length === 1 ? "" : "s"}` : ""}. No answers until you hand it in. Then it's marked by topic, and the result counts in your Exam Day Forecast.</p>
-      ${last ? `<p class="mock-last">Last mock: <b>${last.m.pct}%</b> (${last.m.right} of ${last.m.total}) on ${esc(fmtDate(new Date(last.m.at).toISOString().slice(0, 10)))}. <button type="button" class="link-btn" id="mkAgain">Sit That Paper Again</button></p>` : ""}
+      ${last ? `<p class="mock-last">Last mock: <b>${last.m.pct}%</b> (${last.m.right} of ${last.m.total}) on ${esc(fmtDate(iso(new Date(last.m.at))))}. <button type="button" class="link-btn" id="mkAgain">Sit That Paper Again</button></p>` : ""}
       <fieldset><legend>Questions</legend>
         <div class="segb mock-n" role="group" aria-label="Number of questions">${MOCK.COUNTS.map(k => `<button type="button" data-mk-n="${k}" aria-pressed="${S.n === k}" aria-label="${k} questions">${k}</button>`).join("")}</div>
         <label class="f" style="margin-top:8px"><span class="lh">Time allowed <span class="hint">minutes</span></span><input type="number" id="mkMin" min="5" max="300" step="5" inputmode="numeric" value="${S.minutes}"></label>
@@ -118402,7 +118440,7 @@ function open(exId){
   const status = $("#mkStatus"), fail = m => { status.textContent = m; status.classList.add("is-err"); }, plain = () => status.classList.remove("is-err");
   const drawPast = () => {
     $("#mkPast").innerHTML = S.past ? `<p class="mock-past"><b>${esc(clip(S.past.name, 48))}</b> <span class="mini">will be followed</span> <button type="button" class="link-btn" data-mk="rm">Remove</button></p>`
-      : S.style ? `<p class="mock-past">Following the format of <b>${esc(clip(S.style.name, 48))}</b> <span class="mini">added ${esc(fmtDate(new Date(S.style.at).toISOString().slice(0, 10)))}</span></p><div class="row-actions"><button type="button" class="btn small" data-mk="pick">Use a Different One</button><button type="button" class="btn small" data-mk="forget">Don't Follow It</button></div>`
+      : S.style ? `<p class="mock-past">Following the format of <b>${esc(clip(S.style.name, 48))}</b> <span class="mini">added ${esc(fmtDate(iso(new Date(S.style.at))))}</span></p><div class="row-actions"><button type="button" class="btn small" data-mk="pick">Use a Different One</button><button type="button" class="btn small" data-mk="forget">Don't Follow It</button></div>`
       : `<button type="button" class="btn" data-mk="pick">Add a Past Exam</button>`;
   };
   drawPast();

@@ -532,7 +532,10 @@ function crunchR2(m, today, call, est, grid, help){
   const chartWeeks = ui.crAll ? live : live.slice(0, 6);
   const data = chartWeeks.map(W => ({W, by: byCourse(W)}));
   const caps = live.slice(0, 6).map(W => W.capacity).filter(x => x > 0).sort((a, b) => a - b), cap = caps.length ? caps[Math.floor(caps.length / 2)] : 0;
-  const hiH = Math.max(1, ...data.map(x => Math.max(x.W.demand, x.W.capacity))) * 1.12, step = hiH <= 10 ? 2 : hiH <= 30 ? 5 : 10;
+  // The scale's lines: every 2, 5 or 10 hours, and past 80 hours a round step that keeps them to 8 or fewer. (It was 10 hours
+  // however tall the chart: one task with a mistyped "Hours Needed" of 100000 drew ten thousand lines, and a bigger one froze the app.)
+  const niceStep = h => { const raw = h / 8, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
+  const hiH = Math.max(1, ...data.map(x => Math.max(x.W.demand, x.W.capacity)).filter(Number.isFinite)) * 1.12, step = hiH <= 10 ? 2 : hiH <= 30 ? 5 : hiH <= 80 ? 10 : niceStep(hiH);
   const top = Math.ceil(hiH / step) * step;
   const pct = h => (h / top * 100).toFixed(2);
   const used = order.filter(k => data.some(x => (x.by[k] || 0) > 0.05));

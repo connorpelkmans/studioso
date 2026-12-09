@@ -1416,7 +1416,7 @@
       J.push(`Strongest course: ${courseLabel(by[0].c)} (${fmtP(by[0].current)}). Weakest: ${courseLabel(by[by.length - 1].c)} (${fmtP(by[by.length - 1].current)}).`);
     }
     // the biggest piece of work coming up in the next month
-    const soon = todayISO(), cut = (() => { const d = new Date(); d.setDate(d.getDate() + 30); return d.toISOString().slice(0, 10); })();
+    const soon = todayISO(), cut = (() => { const d = new Date(); d.setDate(d.getDate() + 30); return iso(d); })();   // (the student's own date, as soon is: UTC's is a day off for part of each day)
     let big = null; live.forEach(gr => gr.open.forEach(t => { const w = wOf(t); if (w > 0 && t.status !== "done" && (!t.due || (t.due >= soon && t.due <= cut)) && (!big || w > big.w)) big = {w, t, gr}; }));
     if (big) J.push(`The biggest item coming up: ${big.t.title} in ${courseLabel(big.gr.c)}, worth ${fmtW(big.w)}${big.t.due ? ", due " + big.t.due : ""}.`);
     // points lost, letter cutoffs, forecasts and study patterns (90-grade-insights.js)
