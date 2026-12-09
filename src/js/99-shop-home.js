@@ -12,6 +12,7 @@
   let VIEW = "home", Q = "", LOOK = null, OPEN = "", LDARK = null;
   // Build Your Look: the slots whose whole list is showing (See All opens it here, so you keep your place in the look)
   const MORE = {};
+  let LOOK0 = null;
 
   /* ---------- What's in the shop ---------- */
   const T = () => window.SBTP || null;
@@ -212,6 +213,7 @@
       const c = cfg(), r = rec(c.skin);
       LOOK = {skin: c.skin, comp: curComp(), card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
       if (LOOK.card === "theme") LOOK.card = (r && r.card) || "index";
+      LOOK0 = Object.assign({}, LOOK);   // as it was on the board, so Done only puts on what was changed
     }
     if (kind === "skin") matchTo(id);
     else if (kind === "comp") { const c = allComps().find(x => x.id === id); if (c && c.theme && c.theme !== "plain" && SKINS.some(s => s.id === c.theme) && c.theme !== LOOK.skin) matchTo(c.theme); LOOK.comp = id; }
@@ -303,7 +305,8 @@
       <div class="sbh-look-r">${slots}<div class="sbh-spacer"></div>${sum}${acts}</div></div>`;
   }
   // Wear: every piece the student has goes on; the rest is left as it was
-  function wear(){
+  // quiet: Done in Build Your Look puts on what you built (the pieces that are yours) as it closes, with no toast or redraw when nothing changed
+  function wear(quiet){
     const c = cfg(), patch = {};
     const skinOk = owns("skin", LOOK.skin);
     if (skinOk && c.skin !== LOOK.skin) patch.skin = LOOK.skin;
@@ -311,12 +314,22 @@
     if (LOOK.note && owns("note", LOOK.note)) { patch.note = LOOK.note; patch.noteAuto = false; patch.notePicked = true; }
     if (LOOK.pin && owns("pin", LOOK.pin)) { patch.pin = LOOK.pin; patch.pinAuto = false; patch.pinPicked = true; }
     if (LOOK.cm && cmOwns(LOOK.cm)) patch.cmPack = LOOK.cm;
+    if (quiet && LOOK0) { [["skin", ["skin"]], ["card", ["card", "cardAuto"]], ["note", ["note", "noteAuto", "notePicked"]], ["pin", ["pin", "pinAuto", "pinPicked"]], ["cm", ["cmPack"]]].forEach(([k, ks]) => { if (LOOK[k] === LOOK0[k]) ks.forEach(x => delete patch[x]); }); }
+    const slot0 = compsOf(LOOK.skin).indexOf(LOOK.comp), compGo = skinOk && LOOK.comp && slot0 >= 0 && owns("comp", LOOK.comp) && !(quiet && LOOK0 && LOOK.comp === LOOK0.comp && LOOK.skin === LOOK0.skin);
+    if (quiet && !Object.keys(patch).length && !compGo) return false;
     if (Object.keys(patch).length) { saveStyle(patch); if (patch.skin) try { applySkin(); } catch (e) {} }
-    const slot = compsOf(LOOK.skin).indexOf(LOOK.comp);
-    if (skinOk && LOOK.comp && slot >= 0 && owns("comp", LOOK.comp)) run("comp-theme", {skin: LOOK.skin, slot: String(slot)});
+    if (compGo) run("comp-theme", {skin: LOOK.skin, slot: String(slot0)});
+    LOOK0 = Object.assign({}, LOOK);
     render(); toast("Your new look is on");
-    draw();
+    if (!quiet) draw();
+    return true;
   }
+  // Done (the shop's footer button) while building a look: what you built goes on as the shop closes. The X still just closes.
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest('[data-act="close"]');
+    if (!b || VIEW !== "look" || !LOOK || b.closest(".sheet-head") || !b.closest("dialog") || !b.closest("dialog").querySelector(".sbh-look-l")) return;
+    try { wear(true); } catch (x) { console.warn("look", x); }
+  }, true);
   const run = (act, data) => { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = act; Object.assign(b.dataset, data || {}); document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
 
   /* ---------- Putting it on the sheet ---------- */
