@@ -321,6 +321,9 @@
     // work that can't be handed in any more counts as 0 in what you can still get (not in a look back at an earlier day)
     const missed = asOf instanceof Set ? [] : ts.filter(t => pm.get(t.id) == null && closed(t)), zs = new Set(missed.map(t => t.id));
     const open = ts.filter(t => pm.get(t.id) == null && !zs.has(t.id));
+    // Overdue, not handed in and no mark, more than 3 days past due (not an exam or quiz: those are sat, and the mark is just slow):
+    // the current grade leaves it out, as it does missed work, so it can read far better than the course really is
+    const late3 = asOf instanceof Set || (pretend && typeof pretend === "object" && !Array.isArray(pretend)) ? [] : open.filter(t => t.status !== "done" && t.type !== "Exam" && t.type !== "Quiz" && isDate(t.due) && t.due < addDays(todayISO(), -3));
     const wMarked = marked.reduce((s, t) => s + wOf(t), 0), wZ = missed.reduce((s, t) => s + wOf(t), 0);
     const earned = marked.reduce((s, t) => s + wOf(t) * pm.get(t.id) / 100, 0);
     const wAll = ts.reduce((s, t) => s + wOf(t), 0);
@@ -346,9 +349,12 @@
       need = target => remaining > 0.01 ? GRULES.need(items, RU, D, target) : null;
       projected = cu.pct == null ? null : remaining > 0.01 ? GRULES.finalWith(items, RU, D, cu.pct) : minFinal;
     }
+    // the grade counting missed and long-overdue work as 0 (only when there's some, and marks to compare with)
+    const wL3 = late3.reduce((s, t) => s + wOf(t), 0);
+    const withZeros = !ruled && wMarked > 0 && (wZ + wL3) > 0.01 ? earned / (wMarked + wZ + wL3) * 100 : null;
     const loose = mine.filter(t => wOf(t) == null && !excused(t) && markPct(t) != null);
     const gr = {c, g, R, xc: xcs, xcGot, xcOpen, ruled, dropped: cu.out, ew: cu.ew, pm, items, ts, loose, marked, open, missed, exc: mine.filter(excused), wExc, cats, pts: !!share, unw: unw.length, rest: rest.its.length, restW: rest.w,
-      wMarked: wMarked / D * 100, earned, wAll, D, remaining: remaining / D * 100, wMissed: wZ / D * 100, unlisted, current, base: cu.pct, minFinal, maxFinal, projected, need, done: remaining <= 0.01,
+      wMarked: wMarked / D * 100, earned, wAll, D, remaining: remaining / D * 100, wMissed: wZ / D * 100, late3, wLate3: wL3 / D * 100, withZeros, unlisted, current, base: cu.pct, minFinal, maxFinal, projected, need, done: remaining <= 0.01,
       finish: fill => GRULES.finalWith(items, RU, D, fill)};
     // an unweighted average says where you are, not what's left: there's no total to finish
     if (gr.unw) Object.assign(gr, {done: false, need: () => null, projected: null, remaining: 0, minFinal: 0, maxFinal: 100});
@@ -984,6 +990,12 @@
     }).join("");
   }
   // One plain sentence about where a course stands
+  // "Counting 3 missed or overdue items (21% of the course) as 0: 58.4%": said only when it's at least a point below the current grade
+  function zeroNote(gr){
+    if (gr.withZeros == null || gr.current == null || gr.current - gr.withZeros < 1) return "";
+    const n = (gr.missed || []).length + (gr.late3 || []).length, w = (gr.wMissed || 0) + (gr.wLate3 || 0), L = letterOf(gr.withZeros, gr.g.scale);
+    return `Counting ${n} missed or overdue ${n === 1 ? "item" : "items"} (${fmtW(w)} of the course) as 0: ${fmtP(gr.withZeros)}${L ? " " + L : ""}.`;
+  }
   function gradeLine(gr){
     const g = gr.g, L = p => letterOf(p, g.scale);
     const np = gr.ts.length && !gr.done ? gr.need(g.pass) : null;
@@ -1032,7 +1044,7 @@
   // What an item is worth, for the AI: an estimated weight is said as one, so advice built on it says so too
   const aiWorth = t => howOf(t) === "rest" ? `worth about ${fmtW(wOf(t))} (no weight of its own: a share of the weight the course's other items leave)` : inPts(t) ? `worth about ${fmtW(wOf(t))} (graded by points: its share of the course's points, not a weight from the school)` : weightGuessed(t) ? `worth about ${fmtW(wOf(t))} (estimated from points, not from the school)` : `worth ${fmtW(wOf(t))}`;
   const aiEstNote = gr => gr.pts ? " WEIGHTS ARE ESTIMATES: the school site shows no weights for this course, so each item counts by its share of the points." : gr.ts.some(weightGuessed) ? ` Some weights are estimates from points, not from the school (${gr.ts.filter(weightGuessed).length} of ${gr.ts.length}).` : "";
-  window.SBGRADES = {lines: () => grades().filter(gr => gr.ts.length).map(gr => `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${aiEstNote(gr)}${zeroed(gr) ? " LOOKS WRONG: every mark in this course is 0%, which usually means the marks weren't entered or came from the school site as 0; check them before treating it as failing." : ""}`)};
+  window.SBGRADES = {lines: () => grades().filter(gr => gr.ts.length).map(gr => `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${zeroNote(gr) ? " " + zeroNote(gr) : ""}${aiEstNote(gr)}${zeroed(gr) ? " LOOKS WRONG: every mark in this course is 0%, which usually means the marks weren't entered or came from the school site as 0; check them before treating it as failing." : ""}`)};
   /* For Siri (src/js/96-siri.js): each course's grade worked out here, where the maths is exact, so Ask Studyboard never has to
      do it: the lines() text, then what's needed on the rest of the course for each letter (or that it's locked in or out of reach) */
   window.SBGRADES.siri = () => grades().filter(gr => gr.ts.length).map(gr => {
@@ -1042,7 +1054,7 @@
         const n = gr.need(Number(x[1])); return n == null ? "" : `${x[0]} (${fmtP(Number(x[1]))}): ${n <= 0 ? "already locked in" : n > 100 ? "out of reach" : "needs " + fmtN(n) + " on the rest"}`;
       }).filter(Boolean);
     } catch(e) { need = []; }
-    return {courseId: gr.c.id, line: `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " of the course marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${need.length ? " For each letter, on the remaining " + fmtW(gr.remaining) + ": " + need.join("; ") + "." : ""}`};
+    return {courseId: gr.c.id, line: `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " of the course marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${zeroNote(gr) ? " " + zeroNote(gr) : ""}${need.length ? " For each letter, on the remaining " + fmtW(gr.remaining) + ": " + need.join("; ") + "." : ""}`};
   });
   // For the course cards and a course's header
   window.SBGRADES.schoolPass = list => {
@@ -1058,7 +1070,7 @@
   }); };
   window.SBGRADES.waiting = () => waitingOf(grades()).map(t => ({title: t.title, course: courseOf(t.courseId) ? courseLabel(courseOf(t.courseId)) : "", weight: wOf(t), ago: waitAgo(t)}));
   window.SBGRADES.goalHtml = c => { try { const gr = courseGrade(c); return gr.ts.length && !gr.g.pf && !gr.unw ? goalField(c, gr) : ""; } catch (e) { return ""; } };
-  window.SBGRADES.now = c => { try { const gr = courseGrade(c); if (!gr.ts.length) return null; return {pct: gr.current, letter: gr.current != null ? letterOf(gr.current, gr.g.scale) : "", marked: gr.wMarked, unw: gr.unw, fmt: fmtP, line: gradeLine(gr), risk: gr.risk, done: gr.done}; } catch (e) { return null; } };
+  window.SBGRADES.now = c => { try { const gr = courseGrade(c); if (!gr.ts.length) return null; return {pct: gr.current, letter: gr.current != null ? letterOf(gr.current, gr.g.scale) : "", marked: gr.wMarked, unw: gr.unw, withZeros: gr.withZeros, late3: (gr.late3 || []).map(t => t.id), missed: (gr.missed || []).map(t => t.id), fmt: fmtP, line: gradeLine(gr), risk: gr.risk, done: gr.done}; } catch (e) { return null; } };
   // The Grades tab of one course
   function gradeCard(c){
     const gr = courseGrade(c), g = gr.g, L = p => letterOf(p, g.scale);
@@ -1090,7 +1102,7 @@
     return `<section class="gr-card${gr.risk ? " gr-" + gr.risk : ""}" aria-label="Grades">
       <div class="gr-headrow"><h3>Where You Stand</h3>${riskPill(gr.risk)}<span class="spacer"></span>${settingsBtn}</div>
       <div class="gr-top">
-        <div class="gr-stat"><span class="gr-k">Current Grade</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span><span class="mini">on ${fmtW(gr.wMarked)} of the course marked so far${gr.ruled && gr.R.bonus.got > 0 && gr.base != null ? `, with your ${fmtW(gr.R.bonus.got)} bonus (${fmtP(gr.base)} + ${fmtW(gr.R.bonus.got)})` : ""}${projSame && !gr.done && gr.current != null ? `. You could finish between ${fmtP(gr.minFinal)} and ${fmtP(gr.maxFinal)}` : ""}</span>` : `<span class="gr-v gr-none">No Marks Yet</span><span class="mini">Add a mark below</span>`}</div>
+        <div class="gr-stat"><span class="gr-k">Current Grade</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span><span class="mini">on ${fmtW(gr.wMarked)} of the course marked so far${gr.ruled && gr.R.bonus.got > 0 && gr.base != null ? `, with your ${fmtW(gr.R.bonus.got)} bonus (${fmtP(gr.base)} + ${fmtW(gr.R.bonus.got)})` : ""}${projSame && !gr.done && gr.current != null ? `. You could finish between ${fmtP(gr.minFinal)} and ${fmtP(gr.maxFinal)}` : ""}</span>${zeroNote(gr) ? `<span class="mini gr-zero-note">${esc(zeroNote(gr))}</span>` : ""}` : `<span class="gr-v gr-none">No Marks Yet</span><span class="mini">Add a mark below</span>`}</div>
         ${projSame ? "" : `<div class="gr-stat"><span class="gr-k">Projected Final</span>${gr.projected != null ? `<span class="gr-v">${fmtP(gr.projected)}${L(gr.projected) ? ` <span class="gr-l">${esc(L(gr.projected))}</span>` : ""}</span><span class="mini">${gr.done ? "all work marked" : `if you keep this up. Possible range ${fmtP(gr.minFinal)} to ${fmtP(gr.maxFinal)}`}</span>` : `<span class="gr-v gr-none">Not Yet</span><span class="mini">Needs a first mark</span>`}</div>`}
         <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}${L(g.pass) ? ` <span class="gr-l">${esc(L(g.pass))}</span>` : ""}</span><span class="mini">${g.goal != null && gg ? `<b class="${gg.gap >= 0 ? "gr-ok" : ""}">${esc(gg.text)}</b>` : ""}</span></div>
       </div>

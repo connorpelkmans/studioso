@@ -4707,6 +4707,7 @@ html :is(.tl-controls.f-title,.pview-tabs + .tl-controls:has(> .segb)) > h2{flex
 .gr-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .gr-stat{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 12px;border-radius:12px;background:var(--field,var(--bg));border:1px solid var(--line)}
 .gr-k{font-size:.75rem;font-weight:700;letter-spacing:.03em;color:var(--muted)}
+.gr-zero-note{display:block;margin-top:4px;color:var(--late);font-weight:600}
 .gr-v{font:700 1.45rem/1.15 var(--display);color:var(--ink)}
 .gr-v.gr-none{font-size:1.05rem;padding:4px 0 2px}
 .gr-l{font:700 .9rem var(--body);color:var(--muted);margin-left:2px}
