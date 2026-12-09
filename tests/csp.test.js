@@ -15,7 +15,7 @@ const want = scripts.slice(1).map(s => "'sha256-" + crypto.createHash("sha256").
 const packs = csp.packHashes(html);
 ok(H === want.concat(packs).join(" "), `every inline script after the injector is hashed (${want.length}), followed by the Pro pack hashes (${packs.length})`);
 ok(packs.length > 50 && packs.every(h => /^'sha256-[A-Za-z0-9+/]{43}='$/.test(h)), "the Pro pack hashes come from the manifest stamped into index.html");
-ok(/script-src 'self' "\+\(lax\?"'unsafe-inline'":H\)\+" https:\/\/cdn\.jsdelivr\.net;/.test(first), "script-src uses the hashes; 'unsafe-inline' only in the preview host");
+ok(/script-src 'self' blob: "\+\(lax\?"'unsafe-inline'":H\)\+" https:\/\/cdn\.jsdelivr\.net;/.test(first), "script-src uses the hashes (and blob: for the checked Pro packs); 'unsafe-inline' only in the preview host");
 ok(/lax=!H\|\|\/\(\^\|\\\.\)claudeusercontent\\\.com\$\/\.test\(location\.hostname\)/.test(first), "the lax case is limited to *.claudeusercontent.com (or no hashes at all)");
 ok(/SBJS_SRI/.test(app) && /loadScript\(src, SBJS_SRI\)/.test(app), "the only CDN script (the supabase-js fallback) is loaded with its pinned SRI hash");
 for (const d of ["object-src 'none'", "base-uri 'self'", "form-action 'self'", "default-src 'self'"]) ok(first.includes(d), "policy keeps " + d);
@@ -31,5 +31,10 @@ ok(csp.stale(edited) && !csp.stale(csp.apply(edited)), "apply() refreshes the ha
 // The deployable site layout
 const out = execFileSync(process.execPath, [path.join(ROOT, "scripts", "build-site.js"), "--check"], {encoding: "utf8"});
 ok(/every manifest and service-worker path resolves/.test(out), "site/ layout: every manifest and service-worker path resolves");
+// the website's header policy (the browser applies it as well as the page's): the page's inline scripts by hash, the Pro packs by
+// blob: (20-packs.js runs each from a blob: address after checking its SHA-256), never 'unsafe-inline', every line within Cloudflare's 2,000
+{ const hp = csp.appPolicy(csp.strictHeaders(html, fs.readFileSync(path.join(ROOT, "_headers"), "utf8")));
+  ok(/script-src 'self' blob: 'sha256-/.test(hp) && !/script-src[^;]*'unsafe-inline'/.test(hp), "the website's header lets the checked Pro packs run (blob:) and nothing inline but the page's own scripts");
+  ok(/runBlob/.test(app) && /createObjectURL\(new Blob\(\[js\]/.test(app), "the app runs a pack's script from a blob: address, after its SHA-256 check"); }
 
 console.log(`\ncsp: ${n} checks passed`);

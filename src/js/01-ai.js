@@ -1099,6 +1099,7 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   // the free weeks: the first time it runs out, the friendly popup (trialOutPop); every time after, only a note at the bottom
   if (why) { if (!auto && !(out && hasBackup)) { if (!own && out && aiProTrial()) { if (!(why !== "pool" && trialOutPop(why))) trialOutNote(why); } else aiProPrompt(why, !!own); } try { scheduleRender(); } catch(e) {} throw Object.assign(aiErr(out ? "limit" : "pro-" + why, (own && aiOwnWords()[why] || aiProWords()[why]).err), {out: out && !own}); }
   if (j.error === "not_pro" || j.error === "off" || j.error === "unconfirmed") { if (!(j.on && j.tier === "starter")) aiProSet({on: false}); try { scheduleRender(); } catch(e) {} throw aiErr("nokey", j.error === "unconfirmed" ? "Confirm your email to use Studyboard AI Pro." : "Studyboard AI Pro comes with Pro. Add your own free Gemini key in Settings to use AI without it."); }
+  if (res.status === 429 && j.error === "paused") throw Object.assign(aiErr("limit", "Studyboard AI is paused on this account for an hour or two, after several requests in a row that it couldn't answer. Try again later."), {rate: true});
   if (res.status === 409 && j.error === "dup") throw aiErr("busy", "That one is still running. Give it a moment.");
   if (res.status === 401) throw aiErr("nokey", "Sign in again to use Studyboard AI Pro.");
   if (res.status === 429) throw Object.assign(aiErr("limit", "Studyboard AI Pro is handling a few requests already. Try again in a minute."), {rate: true});

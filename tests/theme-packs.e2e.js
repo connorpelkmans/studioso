@@ -7,13 +7,17 @@
 "use strict";
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
-const ENT = require("./ent-token-fixture"), PS = require("./pack-server");
+const ENT = require("./ent-token-fixture"), PS = require("./pack-server"), CSP = require("../scripts/csp");
 const root = path.join(__dirname, "..");
 const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".mp3": "audio/mpeg"};
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname); if (p === "/") p = "/index.html";
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; }
-  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"});
+  // the app page gets the website's own header policy too (scripts/build-site.js): the browser applies it as well as the page's,
+  // so a pack's script must be allowed by both
+  const head = {"content-type": MIME[path.extname(f)] || "application/octet-stream"};
+  if (p === "/index.html") head["content-security-policy"] = CSP.appPolicy(CSP.strictHeaders(CSP.apply(fs.readFileSync(f, "utf8")), fs.readFileSync(path.join(root, "_headers"), "utf8")));
+  res.writeHead(200, head);
   if (p === "/bundle/app.js") { res.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; }
   fs.createReadStream(f).pipe(res);
 });

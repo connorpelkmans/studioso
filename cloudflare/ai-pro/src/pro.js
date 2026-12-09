@@ -442,6 +442,8 @@ export function starterRunKind(tool, task) {
   if (tool === "week") return "week";
   return "";
 }
+// How many costly failed jobs (see the handler) in about an hour pause a free student's AI
+export const FAIL_PAUSE = 3;
 let runsMissingLogged = false;
 const runsMissing = what => { if (!runsMissingLogged) { runsMissingLogged = true; console.log("Starter AI: " + what + " is missing; free uses aren't counted or given back on the server yet"); } };
 export async function takeRunOf(env, token, uid, kind, o = {}, fetchFn = fetch) {
@@ -760,6 +762,12 @@ export async function handle(request, env, deps) {
     jobMeter = allMeters(starterMeter(st, bucket, slim, g => { if (g && g.spilled) spilled = true; }), [{ meter: deps.meter(dev), lim: starterDeviceLimits(sc), why: r => r === "used_up" || r === "today" ? "device" : r },
       { meter: deps.meter(STARTER_POOL_ID), lim: poolLimits(sc), why: r => r === "rate" ? "rate" : "pool" }]);
   }
+  // Free AI (Starter and the free weeks): jobs that keep failing after the model did the work (it refused, or its answer couldn't be
+  // read) cost the owner while giving nothing back, and a Starter one even returns the free use. FAIL_PAUSE of them in this clock hour
+  // and the last pauses the student's AI until they age out (one to two hours). Outages on the AI's side cost nothing and don't count.
+  const failHr = Math.floor(now / 3600000), failKey = h => "fail-" + h;
+  const failsBefore = free ? (await meter.used(failKey(failHr))) + (await meter.used(failKey(failHr - 1))) : 0;
+  if (failsBefore >= FAIL_PAUSE) { if (tier === "starter") starterNote(deps, "event", "paused:" + tool); return json({ on: true, tier, error: "paused" }, 429); }
   // Starter AI: one job at a time for each request id the app sends (X-Studyboard-Request, the same id on the app's own retries), so
   // a double tap, or a retry while the first is still running, is refused ("dup") instead of charged twice. Freed when it ends.
   const rq = tier === "starter" ? String(request.headers.get("X-Studyboard-Request") || "") : "", rqKey = /^[A-Za-z0-9_-]{8,64}$/.test(rq) ? "rq-" + rq : "";
@@ -782,8 +790,11 @@ export async function handle(request, env, deps) {
   try { r = await runJob(body, { meter: jobMeter, lim, claude: deps.claude, defer: deps.defer, autoEffort: cfg.autoEffort, safety, refundErrors: tier === "starter" }); }
   catch (e) { r = { status: 503, body: { error: "ai_failed" } }; }
   finally { await rqFree(); }
+  const costlyFail = free && (r.status === 422 || r.status === 502) && !!r.spent && r.spent.cost > 0;
+  if (costlyFail) await meter.take(failKey(failHr), 1e9);
   if (run && run.taken) {
-    if (!(r.status === 200 && r.spent)) { const p = deps.takeRun(token, user.id, run.kind, { give: true, take: run.take }).catch(() => {}); if (deps.defer) deps.defer(p); }
+    // the failure that starts a pause keeps its use: only the ones before it are given back
+    if (!(r.status === 200 && r.spent) && !(costlyFail && failsBefore + 1 >= FAIL_PAUSE)) { const p = deps.takeRun(token, user.id, run.kind, { give: true, take: run.take }).catch(() => {}); if (deps.defer) deps.defer(p); }
     else if (runMark) await meter.take(runMark, 1);
   }
   // Starter AI for the owner, counts only: jobs and cost by tool, task, bucket and kind of device; limit moments by tool; and once a
