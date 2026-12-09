@@ -5,14 +5,16 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), AF = require("../scripts/app-files"), app = AF.source();
 ok(AF.refs(html).includes("app.js") && AF.refs(html).includes("app.css") && !AF.problems(html).length, "index.html loads bundle/app.js and bundle/app.css, built from src/ and current, with current ?v= hashes");
-ok(!/<script>(?![\s\S]{0,4000}?<\/script>)/.test(html) && [...html.matchAll(/<script>/g)].length === 3, "only the three small start-up scripts (policy, text size and theme, launch screen) are inline; the app's code is bundle/app.js (allowed by script-src 'self')");
+ok(!/<script>(?![\s\S]{0,4000}?<\/script>)/.test(html.replace(/\/\*(CSP-HASHES|SCENE-IDS)\*\/"[^"]*"/g, "\"\"")) && [...html.matchAll(/<script>/g)].length === 3, "only the three small start-up scripts (policy, text size and theme, launch screen) are inline; the app's code is bundle/app.js (allowed by script-src 'self')");
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 const first = scripts[0];
 ok(/cm\.httpEquiv="Content-Security-Policy"/.test(first), "the first inline script installs the policy");
 ok(!csp.stale(html), "script hashes in index.html are current (run `node scripts/csp.js` after editing an inline script)");
 const H = (first.match(/\/\*CSP-HASHES\*\/"([^"]*)"/) || [])[1] || "";
 const want = scripts.slice(1).map(s => "'sha256-" + crypto.createHash("sha256").update(s, "utf8").digest("base64") + "'");
-ok(H === want.join(" "), `every inline script after the injector is hashed (${want.length})`);
+const packs = csp.packHashes(html);
+ok(H === want.concat(packs).join(" "), `every inline script after the injector is hashed (${want.length}), followed by the Pro pack hashes (${packs.length})`);
+ok(packs.length > 50 && packs.every(h => /^'sha256-[A-Za-z0-9+/]{43}='$/.test(h)), "the Pro pack hashes come from the manifest stamped into index.html");
 ok(/script-src 'self' "\+\(lax\?"'unsafe-inline'":H\)\+" https:\/\/cdn\.jsdelivr\.net;/.test(first), "script-src uses the hashes; 'unsafe-inline' only in the preview host");
 ok(/lax=!H\|\|\/\(\^\|\\\.\)claudeusercontent\\\.com\$\/\.test\(location\.hostname\)/.test(first), "the lax case is limited to *.claudeusercontent.com (or no hashes at all)");
 ok(/SBJS_SRI/.test(app) && /loadScript\(src, SBJS_SRI\)/.test(app), "the only CDN script (the supabase-js fallback) is loaded with its pinned SRI hash");

@@ -16,6 +16,7 @@ from scipy import signal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = os.path.join(ROOT, ".sound-sources")
 SOUNDS = os.path.join(ROOT, "sounds")
+PRO_SOUNDS = os.path.join(ROOT, "pack-src", "sounds")
 BSB_IDS = ["0193", "1866", "1867", "1869", "1870", "1871", "1874", "3067", "1399", "0920", "2079", "2086", "2087", "0802", "2531", "0585", "3533",
            "0018", "3239", "2553", "2285", "2286", "2287", "2289", "2554", "2881", "1923", "2811", "2687", "0195"]
 OGA = {"fantasy-accessory-sfx-library": "https://opengameart.org/sites/default/files/accessory.zip",
@@ -60,7 +61,10 @@ def write_mp3(name, st):
     import soundfile as sf
     with tempfile.TemporaryDirectory() as t:
         w = os.path.join(t, name.replace("/", "-") + ".wav"); sf.write(w, st.astype(np.float32), SR, subtype="FLOAT")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", w, "-c:a", "libmp3lame", "-q:a", "4", "-ar", "44100", os.path.join(SOUNDS, name + ".mp3")], check=True)
+        # Pro themes' sounds (theme/, ev/) are Pro content: they go to pack-src/sounds/, into the theme packs (THEME-PACKS.md), never sounds/
+        base = PRO_SOUNDS if name.split("/")[0] in ("theme", "ev") else SOUNDS
+        os.makedirs(os.path.dirname(os.path.join(base, name + ".mp3")), exist_ok=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", w, "-c:a", "libmp3lame", "-q:a", "4", "-ar", "44100", os.path.join(base, name + ".mp3")], check=True)
 
 # ---------- building blocks ----------
 def clip(f, a, b, fi=0.002, fo=0.04):

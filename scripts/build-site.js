@@ -28,6 +28,8 @@ copy("vendor");
 copy("locales");
 // Sound effects and timer alarms (public-domain recordings, sounds/CREDITS.md)
 copy("sounds");
+// Still pictures of the Pro themes and companions (scripts/theme-stills.js): their packs come from the server (THEME-PACKS.md)
+copy("stills");
 // The website, minus its notes and the copy of the headers kept for other hosts
 fs.cpSync(path.join(ROOT, "website"), path.join(OUT, "website"), {recursive: true,
   filter: src => !/\.md$/i.test(src) && path.relative(path.join(ROOT, "website"), src) !== "_headers"});

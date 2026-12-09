@@ -26,7 +26,7 @@ ms.BSB_IDS += ["0831", "1278", "1279", "1137", "1138", "1139", "1140", "0550", "
     "1074", "1687", "2697", "1799", "1800", "1797", "0811", "2261", "2262", "2304", "2333", "2338", "0340", "0470", "1110", "1225", "2088", "2089", "2090",
     "0997", "0999", "2135", "0149", "1328", "1336"]
 ms.OGA["50-rpg"] = "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip"
-os.makedirs(os.path.join(ms.SOUNDS, "theme"), exist_ok=True)
+os.makedirs(os.path.join(ms.PRO_SOUNDS, "theme"), exist_ok=True)
 nrm = lambda x: x / max(1e-9, np.abs(x).max())
 rng = np.random.default_rng(7)
 # Every note comes from a real instrument recorded near that pitch: the music box up to E6, the metallophone above it (recorded at
@@ -221,7 +221,7 @@ def fireworks():
     finish("confetti", mellow(verb(m.st(), -14, 1.0)), -21)
 
 # ---------- the animations' own events (sounds/ev/): each played on the frame it happens, placed where it is on screen ----------
-os.makedirs(os.path.join(ms.SOUNDS, "ev"), exist_ok=True)
+os.makedirs(os.path.join(ms.PRO_SOUNDS, "ev"), exist_ok=True)
 EV = {}
 def ev(name, takes=1, target=-24, wet=-18, decay=0.7):
     # registers a builder: make(k) -> a Mix for take k
