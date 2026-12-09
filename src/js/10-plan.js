@@ -193,6 +193,17 @@ window.__sbPlanObj = () => PLAN;
     if (now() > exp * 1000 + SKEW_MS) return "expired";
     return "ok";
   }
+  // A theme pack's grant from the theme-pack function (20-packs.js), signed with the same key as the plan's token:
+  // "ok" | "forged" | "shape" | "nokey" | "unsupported"
+  async function verifyPack(g){
+    if (!g || typeof g !== "object") return "shape";
+    const {uid, id, sha, kind, exp, iat, sig} = g;
+    if (typeof uid !== "string" || typeof id !== "string" || typeof sha !== "string" || typeof kind !== "string" || typeof sig !== "string" || !Number.isInteger(exp) || !Number.isInteger(iat) || [uid, id, sha, kind].some(x => x.includes("|"))) return "shape";
+    if (!hasKey()) return "nokey";
+    if (!(window.crypto && crypto.subtle)) return "unsupported";
+    let key; try { key = await cryptoKey(); } catch (e) { keyP = null; return "unsupported"; }
+    try { return await crypto.subtle.verify("Ed25519", key, b64u(sig), new TextEncoder().encode(`studyboard-pack-v1|${uid}|${id}|${sha}|${kind}|${exp}|${iat}`)) ? "ok" : "forged"; } catch (e) { return "forged"; }
+  }
   async function loadCachedToken(){
     const c = read(K_TOK); if (!c || !c.tok) return;
     if (!hasKey() || !(window.crypto && crypto.subtle)) { write(K_TOK, null); return; }
@@ -314,7 +325,10 @@ window.__sbPlanObj = () => PLAN;
       return failed();
     }
     const r = await verifyToken(data, uid);
-    if (r === "ok") { P.tok = data; P.mode = "signed"; P.noFn = false; write(K_TOK, {tok: data, at: Date.now()}); return true; }
+    if (r === "ok") { P.tok = data; P.mode = "signed"; P.noFn = false; write(K_TOK, {tok: data, at: Date.now()});
+      // the server's signed word on the plan: without Pro, the Pro theme packs kept on this device go (20-packs.js)
+      try { if (window.SBPACKS) SBPACKS.planChecked(uid, PRO_TIERS.includes(data.tier)); } catch (e) {}
+      return true; }
     if (r === "unsupported") { P.edBad = true; return false; }
     P.tok = null; write(K_TOK, null); P.mode = "signed";
     return true;
@@ -1856,7 +1870,9 @@ window.__sbPlanObj = () => PLAN;
 
   PLAN = {
     tier: () => isPro() ? "pro" : "free",
-    isPro, paywall, settled, storageRow, trialTags, aiIncluded,
+    isPro, paywall, settled, storageRow, trialTags, aiIncluded, verifyPack,
+    // the account from last time, while the iPhone and desktop apps' keychain hasn't handed over the sign-in yet ("" once it has, or if none)
+    standIn: () => sbUser ? "" : (P.stored || ""),
     limits: () => Object.assign({}, lim()),
     freeLimits: () => Object.assign({}, lims("free")),
     proLimits: () => Object.assign({}, lims("pro")),

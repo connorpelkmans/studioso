@@ -213,8 +213,13 @@
       .replace(/((?:xlink:)?href=")#([^"]+)"/g, (m, a, id) => ids.has(id) ? `${a}#${id}${suf}"` : m);
   }
   // The whole rig as SVG
+  // A Pro companion whose theme's pack isn't here (its art ships only in the pack): its picture, until the pack comes
+  // (stills/comp/<id>.webp, made by scripts/theme-stills.js: the companion with a margin of 15% all round, like stillUrl's)
+  const stubImg = c => `stills/comp/${encodeURIComponent(c.id)}.webp`;
+  document.addEventListener("error", e => { const im = e.target; if (im && im.tagName === "IMG" && /^stills\/comp\//.test(im.getAttribute("src") || "")) im.style.visibility = "hidden"; }, true);
   function rigSvg(c, o){
     o = o || {};
+    if (c.stub) return `<svg class="cp-svg cp-stub" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="open" data-m="neutral" data-prop=""><g class="cp-rig"><g class="cp-bodyg"><image href="${stubImg(c)}" x="${-VB * 0.15}" y="${-VB * 0.15}" width="${VB * 1.3}" height="${VB * 1.3}"/></g><g class="cp-headg"></g></g></svg>`;
     const P = c.parts, A = c.anchors, rot = o.rot || {};
     const g = (name, pivot, extra) => {
       const v = P[name], inner = partSvg(v); if (!inner) return "";
@@ -2742,6 +2747,33 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     } catch (e) { console.warn("companion: revoke", e); }
   }
   hook("boot", () => setTimeout(revokeUnbought, 4000));
+  /* Pro companions' art comes in their theme's pack (20-packs.js): when it's here, each of that theme's companions is drawn in full
+     (the same objects, so every list and setting that holds one sees the change); when it goes (Pro ended), back to its picture */
+  const STUB = {};
+  function packComps(){
+    if (typeof SBPACKS === "undefined") return false;
+    let changed = false;
+    Object.keys(REG).forEach(th => {
+      const full = SBPACKS.comp(th), list = REG[th].list;
+      list.forEach((c, i) => {
+        const id = c.id;
+        if (!STUB[id] && c.stub) STUB[id] = Object.assign({}, c);
+        if (!STUB[id]) return;
+        const raw = full && Array.isArray(full.companions) ? full.companions.find(x => x && x.id === id) : null;
+        const next = raw && c.stub ? norm(raw, th, i) : !raw && !c.stub ? STUB[id] : null;
+        if (!next) return;
+        // the same object, so every list and setting holding it sees the change
+        Object.keys(c).forEach(k => delete c[k]); Object.assign(c, next);
+        changed = true; delete stills[id]; if (pngs[id] && String(pngs[id]).startsWith("blob:")) URL.revokeObjectURL(pngs[id]); delete pngs[id];
+      });
+    });
+    return changed;
+  }
+  // (for tests and scripts/theme-stills.js: a companion's drawing as a picture, and the theme each one lives in)
+  if (window.__SB_TEST) window.__sbComp = {still: id => BYID[id] ? stillUrl(BYID[id]) : null, stub: id => !!(BYID[id] && BYID[id].stub), themes: () => Object.keys(REG).map(th => ({theme: th, ids: REG[th].list.map(c => c.id)})), current: () => { const c = current(); return c ? c.id : null; }, bad: () => Object.keys(BYID).filter(id => !BYID[id].anchors || !BYID[id].neck).map(id => id + ":" + Object.keys(BYID[id]).join("+"))};
+  if (typeof SBPACKS !== "undefined") SBPACKS.onChange(() => { if (packComps()) { curSig = ""; try { build(); } catch (e) {} try { refreshPicker(); } catch (e) {} } });
+  // The companion you have on asks for its theme's pack (a Pro companion is only yours while its theme's pack may be had)
+  hook("render", () => { const c = current(); if (c && c.stub && typeof SBPACKS !== "undefined") SBPACKS.want(c.theme); });
   hook("boot", () => setTimeout(compGrandfather, 3000));
   hook("render", () => { if (!cfg().buyFrom) setTimeout(compGrandfather, 2500); });
   // Buying Hilo, Sum or Packy: paid in credits, then it's your companion straight away
@@ -2898,6 +2930,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   const STILL_CSS = ".cp-p,.cp-headg,.cp-eye,.cp-page{transform-box:view-box}.cp-cheeks{opacity:.62}.cp-e-happy,.cp-e-sleepy,.cp-mouth>g,.cp-prop,.cp-zs{display:none}.cp-mouth>.cp-m-neutral{display:inline}";
   const STILL_M = 0.15, stills = {}, stillFps = {};
   function stillUrl(c){
+    if (c.stub) return stubImg(c);
     if (stills[c.id]) return stills[c.id];
     const m = 120 * STILL_M, svg = rigSvg(c, {}).replace(/var\(--cp-wear,[^)]*\)/g, wearColor(c))
       .replace(/<svg([^>]*)>/, (all, at) => `<svg xmlns="http://www.w3.org/2000/svg"${at.replace(/\sviewBox="[^"]*"/, ` viewBox="${-m} ${-m} ${120 + 2 * m} ${120 + 2 * m}"`).replace(/\soverflow="[^"]*"/, "")}><style>${STILL_CSS}</style>`);
@@ -2930,7 +2963,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     for (let i = 0; i < ids.length; i++) {
       if (i % 24 === 23) await idleTick();
       const id = ids[i], v = saved[id], c = BYID[id];
-      if (!c || pngs[id] || !v || !v.blob || v.px < px || v.h !== stillFp(c)) continue;
+      if (!c || c.stub || pngs[id] || !v || !v.blob || v.px < px || v.h !== stillFp(c)) continue;
       // a copy in memory: a saved picture is read from disk each time it's shown otherwise
       let mem = v.blob; try { mem = new Blob([await v.blob.arrayBuffer()], {type: v.blob.type || "image/png"}); } catch (e) {}
       pngs[id] = URL.createObjectURL(mem); swapStill(id);
@@ -2954,7 +2987,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         while (pngQ.length) {
           while (performance.now() - lastScrollC < 300) await nap(150);
           await idleTick();
-          const id = pngQ.shift(), c = BYID[id]; if (!c || pngs[id]) continue;
+          const id = pngQ.shift(), c = BYID[id]; if (!c || c.stub || pngs[id]) continue;
           if (!warmAll && !document.querySelector(`img.cp-still[data-still="${CSS.escape(id)}"]`) && !(dlg.open && dlg.querySelector(".sheet.shop"))) continue;
           try {
             const h = stillFp(c), b = await stillPng(c);
@@ -2985,6 +3018,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   const stillHtml = (c, px) => {
     const w = Math.round(px * (1 + 2 * STILL_M)), o = (w - px) / 2, ready = pngs[c.id];
+    if (c.stub) return `<img class="cp-still" data-still="${esc(c.id)}" src="${stubImg(c)}" width="${w}" height="${w}" style="margin:${-o}px" alt="" decoding="async" loading="lazy" draggable="false">`;
     if (!ready && !pngQ.includes(c.id)) { pngQ.push(c.id); setTimeout(pumpStills, 0); }
     setTimeout(primeStills, 50);
     return `<img class="cp-still" data-still="${esc(c.id)}" src="${ready || stillUrl(c)}" width="${w}" height="${w}" style="margin:${-o}px" alt="" decoding="async" loading="lazy" draggable="false">`;

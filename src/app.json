@@ -115,6 +115,7 @@
   "10-plan.js",
   "10-plan-mac.js",
   "15-tips.js",
+  "20-packs.js",
   "20-scenes-load.js",
   "20-scenes.js",
   "20-scenes-maj-0.js",
@@ -277,7 +278,8 @@
   "99-review-streaks.js",
   "99-release.js",
   "99-review-ask.js",
-  "99-launch.js", "99-pmf.js",
+  "99-launch.js",
+  "99-pmf.js",
   "96-semester.js",
   "96-school.js",
   "97-getting-started.js",
@@ -336,7 +338,7 @@
  ],
  "lazy": {
   "scenes.js": [
-   "20-scenes-lib.js"
+   "20-scenes-stub.js"
   ],
   "tp.css": [
    "96-tp-b1.css",
