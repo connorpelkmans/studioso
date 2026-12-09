@@ -3,7 +3,7 @@
 // (cloudflare/ai-pro/src/pro.js, STARTER_AI on), with Anthropic faked:
 //   - only a Pro tool's AI step goes there (Mock Exam sends X-Studyboard-Tool: exam, its exam as X-Studyboard-Item, and its date)
 //   - the Starter AI card in AI Features: whole percentages only (never money), the 2 months' dates, each share, the setup bonus
-//     line until it's earned, and how much more Pro gives (about 40 times as much AI)
+//     line until it's earned, and how much more Pro gives (about 40x as much AI)
 //   - a tool's line only when it matters; the first use's note once; the weekly popup at most once a week, and not within a day of
 //     another offer; all used and 7 days left as offers; the setup bonus said once; Pro's sheet says how much more
 //   - paid Pro and guests see none of it; what was made stays after it ends
@@ -111,7 +111,7 @@ const STUB = () => {
     let card = await txt(A.page, "#stCard");
     ok(/Starter AI/.test(card) && /Starts when your term does, or when you first use a Pro tool/.test(card) && /0%/.test(card), "the card before any use: 0%, and when the 2 months start: " + card);
     ok(/Add your courses or sync your school to get more AI for your first 2 months/.test(card), "the setup bonus line, while it isn't earned");
-    ok(/Pro gives you about 40 times as much AI, and no limits on Pro tools\./.test(card) && await A.page.isVisible("#stCard [data-st-pro]"), "how much more Pro gives, with See Pro");
+    ok(/Pro gives you about 40x as much AI, and no limits on Pro tools\./.test(card) && await A.page.isVisible("#stCard [data-st-pro]"), "how much more Pro gives, with See Pro");
     ok(!money(card), "no dollars or cents in the card");
     await shot(A.page, "card-no-bonus-desktop", "#dlg[open] form");
 
@@ -177,7 +177,7 @@ const STUB = () => {
     ok(/That's this week's AI for Pro tools\. More on \w+, or get Pro for much more\./.test(r1), "the tool's error line: this week's AI, when more comes, or Pro: " + r1);
     await A.page.waitForSelector("#qod .st-pop.st-week, #qod.st-week", {timeout: 5000}).catch(async e => { console.log("DBG", JSON.stringify(await A.page.evaluate(() => [__SB_STARTER.pace.ok(), localStorage.getItem("studyboard:starter"), localStorage.getItem("studyboard:reviewQuietUntil"), !!document.getElementById("qod"), __SB_STARTER.cfg("capture").provider, __SB_STARTER.get()]))); throw e; });
     let pop = await txt(A.page, "#qod");
-    ok(/That's This Week's AI for Pro Tools/.test(pop) && /It comes back \w+day\. Your saved AI for your exam and paper is still there\./.test(pop) && /With Pro you get about 40 times as much AI every week, and no limits on Pro tools\./.test(pop), "the weekly popup: when it comes back, the saved shares, and Pro's 40 times: " + pop);
+    ok(/That's This Week's AI for Pro Tools/.test(pop) && /It comes back \w+day\. Your saved AI for your exam and paper is still there\./.test(pop) && /With Pro you get about 40x as much AI every week, and no limits on Pro tools\./.test(pop), "the weekly popup: when it comes back, the saved shares, and Pro's 40 times: " + pop);
     ok(/See Pro/.test(pop) && /Not Now/.test(pop) && /See Your AI/.test(pop) && await A.page.locator("#qod .btn.primary").count() === 1, "one primary button (See Pro), Not Now, and See Your AI");
     ok(!money(pop), "no money in the weekly popup");
     await shot(A.page, "weekly-popup-desktop", "#qod .qod");
@@ -197,15 +197,15 @@ const STUB = () => {
     pop = await txt(A.page, "#qod");
     ok(/You've Used 100% of Your AI for Pro Tools/.test(pop) && /Everything you made stays yours\./.test(pop), "all used: 100%, and everything made stays theirs");
     ok(/With your AI for Pro tools you made 1 Mock Exam and summarised 1 class\./.test(pop), "what they did with it, counted on this device: " + pop);
-    ok(/For Midterm on .+, Pro gives you a Mock Exam and a Prep Plan with no limits\./.test(pop) && /about 40 times as much AI every week/.test(pop) && /Pro Yearly works out to \$3\.75 a month\./.test(pop), "the next exam, Pro's 40 times, and the yearly price as a month");
-    ok(await A.page.evaluate(() => { const ps = [...document.querySelectorAll("#qod p, #qod li")].filter(p => /times as much AI/.test(p.textContent)); return ps.length > 0 && ps.every(p => !/\$|¢|\bcents?\b|\d+\.\d\d/.test(p.textContent)); }), "the 40 times line stands on its own: no price or cents in the same sentence");
+    ok(/For Midterm on .+, Pro gives you a Mock Exam and a Prep Plan with no limits\./.test(pop) && /about 40x as much AI every week/.test(pop) && /Pro Yearly works out to \$3\.75 a month\./.test(pop), "the next exam, Pro's 40 times, and the yearly price as a month");
+    ok(await A.page.evaluate(() => { const ps = [...document.querySelectorAll("#qod p, #qod li")].filter(p => /x as much AI/.test(p.textContent)); return ps.length > 0 && ps.every(p => !/\$|¢|\bcents?\b|\d+\.\d\d/.test(p.textContent)); }), "the 40 times line stands on its own: no price or cents in the same sentence");
     await shot(A.page, "all-used-offer-desktop", "#qod .qod");
     await closeAll(A.page);
     await setSt(A.page, {windowEnds: iso(Date.now() + 5 * DAY), ended: false, started: true});
     await A.page.evaluate(() => { localStorage.setItem("studyboard:offerPopAt", "0"); localStorage.removeItem("studyboard:pace"); window.__SB_STARTER.soon(); });
     await A.page.waitForSelector("#qod .st-pop.st-soon, #qod.st-soon");
     pop = await txt(A.page, "#qod");
-    ok(/Your First 2 Months End \w+ \d+/.test(pop) && /about 40 times as much AI/.test(pop) && /Everything you make stays yours\./.test(pop), "7 days before the end: when, how much is used, Pro's 40 times: " + pop);
+    ok(/Your First 2 Months End \w+ \d+/.test(pop) && /about 40x as much AI/.test(pop) && /Everything you make stays yours\./.test(pop), "7 days before the end: when, how much is used, Pro's 40 times: " + pop);
     await shot(A.page, "seven-days-left-offer-desktop", "#qod .qod");
     await closeAll(A.page);
     await A.page.evaluate(() => { localStorage.setItem("studyboard:offerPopAt", "0"); localStorage.removeItem("studyboard:pace"); window.__SB_STARTER.soon(); });
@@ -214,7 +214,7 @@ const STUB = () => {
     // 7. Pro's sheet says how much more
     await A.page.evaluate(() => StudyboardPlan.openSheet("Starter"));
     await A.page.waitForSelector("#dlg[open] .plan-sheet, #dlg[open]");
-    ok(/About 40 times as much AI as your first 2 months/.test(await A.page.evaluate(() => document.querySelector("#dlg[open]").textContent)), "the Pro sheet's AI row: about 40 times as much AI as your first 2 months");
+    ok(/About 40x as much AI as your first 2 months/.test(await A.page.evaluate(() => document.querySelector("#dlg[open]").textContent)), "the Pro sheet's AI row: about 40x as much AI as your first 2 months");
     await closeAll(A.page);
 
     // 8. Everything made stays: the 2 months over, the Mock Exam is still there to open
