@@ -610,7 +610,23 @@ function aiParseJson(text){
   try { return JSON.parse(t); } catch(e) {}
   const a = t.indexOf("{"), b = t.lastIndexOf("}");
   if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch(e) {} }
+  // a small on-device model can write a few words, a note or the schema again around its answer: each whole {...} in the
+  // reply is tried, the last one first (the answer comes after any thinking)
+  const objs = aiJsonObjects(t);
+  for (let k = objs.length - 1; k >= 0; k--) { try { const o = JSON.parse(objs[k]); if (o && typeof o === "object" && !Array.isArray(o) && !(o.type && o.properties)) return o; } catch(e) {} }
   return aiRepairJson(t) || aiCutAnswer(t);
+}
+// every balanced top-level {...} in a piece of text, strings respected
+function aiJsonObjects(t){
+  const out = []; let depth = 0, start = -1, inStr = false, esc = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"' && depth > 0) inStr = true;
+    else if (ch === "{") { if (!depth) start = i; depth++; }
+    else if (ch === "}" && depth > 0) { depth--; if (!depth && start >= 0) { out.push(t.slice(start, i + 1)); start = -1; } }
+  }
+  return out;
 }
 // A written answer the AI ran out of room in the middle of ({"answer": "…cut off): what it wrote, up to its last full sentence
 function aiCutAnswer(t){
