@@ -2579,7 +2579,7 @@ function viewAiQuiz(){
   }
   const verdict = a ? (a.correct ? (a.partial && a.partial.close ? "Close enough, counted as correct." : "Correct.") : q.type === "multiple" && a.partial ? `Not quite. You found ${a.partial.hit} of ${a.partial.of} correct answers${a.partial.extra ? ` and picked ${a.partial.extra} wrong one${a.partial.extra === 1 ? "" : "s"}` : ""}.` : "Not quite.") : "";
   const aiFb = f.aiFb && f.aiFb[f.i];
-  const fb = a ? `<div class="feedback ${a.correct ? "ok" : "no"}" role="status"><b>${a.partial && a.partial.partly ? "Partly right." : verdict}</b>${q.type === "short" && !a.correct ? ` The answer is <span class="ans">${esc(q.answer)}</span>. <button class="link-btn" data-act="ai-override">I Was Right</button>` : ""}${aiFb ? `<p class="ai-fb">${AI_ICON}${esc(aiFb)}</p>` : ""}</div>
+  const fb = a ? `<div class="feedback ${a.correct ? "ok" : "no"}" role="status"><b>${a.partial && a.partial.partly ? "Partly right." : verdict}</b>${q.type === "short" && !a.correct ? ` The answer is <span class="ans">${esc(String(q.answer).replace(/[.\s]+$/, ""))}</span>. <button class="link-btn" data-act="ai-override">I Was Right</button>` : ""}${aiFb ? `<p class="ai-fb">${AI_ICON}${esc(aiFb)}</p>` : ""}</div>
       ${q.rationale ? `<div class="rationale"><span class="face-label">Rationale</span><p>${esc(q.rationale)}</p>${q.source ? `<span class="mini">From ${esc(q.source)}</span>` : ""}</div>` : ""}
       ${explainHtml(`q|${f.deckId}|${f.quizId}|${q.id}`, q.type === "short" ? a.given : "")}
       <div class="row-actions"><button class="btn primary" data-act="ai-next" id="aiNext">${f.i + 1 < f.qs.length ? "Next Question" : "See Results"}</button></div>` : "";
