@@ -15,7 +15,11 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); console.log("ok 
 
 psql(`drop database if exists ${DB}`, "postgres"); psql(`create database ${DB}`, "postgres");
 try {
-  file("tests/sql/supabase-stub.sql"); file("supabase-launch.sql");
+  file("tests/sql/supabase-stub.sql");
+  // the stats queries also read these (from supabase-plans.sql), so they get stand-ins here
+  psql(`create table public.studyboard_entitlements (user_id uuid primary key, plan text not null default 'free', pro_until timestamptz, trial_until timestamptz);
+    create table public.studyboard_usage (user_id uuid primary key, data_bytes bigint default 0, file_bytes bigint default 0, backup_bytes bigint default 0)`);
+  file("supabase-launch.sql");
   ok(true, "supabase-launch.sql loads on a fresh database");
   file("supabase-launch.sql");
   ok(true, "and loads again over itself (it can be re-run)");

@@ -14,6 +14,4 @@ create table if not exists public.app_flags (key text primary key, value jsonb, 
 create table if not exists public.studyboard_config (key text primary key, value jsonb, updated_at timestamptz default now());
 create table if not exists public.group_members (group_id uuid, user_id uuid, role text, joined_at timestamptz default now());
 create table if not exists public.share_saves (user_id uuid, created_at timestamptz default now());
-create table if not exists public.studyboard_entitlements (user_id uuid primary key, plan text not null default 'free', pro_until timestamptz, trial_until timestamptz);
-create table if not exists public.studyboard_usage (user_id uuid primary key, data_bytes bigint default 0, file_bytes bigint default 0, backup_bytes bigint default 0);
 create or replace function public.plans_deny_clients() returns void language sql as $$ select $$;
