@@ -2867,7 +2867,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const ta = e.target; if (!(ta && ta.id === "noteText" && noteEditing)) return;
     const fs = [...((e.clipboardData && e.clipboardData.files) || [])].filter(f => /^image\//.test(f.type));
     if (!fs.length) return;
-    e.preventDefault(); addPhotos(noteEditing, fs.map((f, i) => f.name && f.name !== "image.png" ? f : new File([f], `Pasted photo ${new Date().toISOString().slice(0, 10)}${fs.length > 1 ? " " + (i + 1) : ""}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`, {type: f.type})));
+    e.preventDefault(); addPhotos(noteEditing, fs.map((f, i) => f.name && f.name !== "image.png" ? f : new File([f], `Pasted photo ${todayISO()}${fs.length > 1 ? " " + (i + 1) : ""}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`, {type: f.type})));
   });
   hook("act", (act, el, id) => {
     if (!/^np-/.test(act)) return false;

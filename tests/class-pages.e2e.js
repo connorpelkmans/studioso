@@ -52,9 +52,7 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; await page.waitFor
   await page.evaluate(() => { const b = document.querySelector('[data-tab="courses"]'); if (b) b.click(); }); await page.waitForTimeout(200);
   await act(page, "open-course", "c1"); await page.waitForTimeout(300);
   await act(page, "course-tab", "lectures"); await page.waitForSelector(".cls-tab");
-  ok(await page.locator(".cls-earlier:not([open])").count() === 1 && await page.locator(".cls-week.is-now .cls-row").first().isVisible(), "weeks already over fold into Earlier Weeks, so the tab opens on this week");
-  await page.click(".cls-earlier > summary"); await page.waitForTimeout(250);
-  ok(await page.locator(".cls-earlier[open]").count() === 1, "Earlier Weeks opens, and stays open across a redraw");
+  ok(await page.locator(".cls-fold:not([open])").count() === 3 && await page.locator(".cls-fold[open]").count() === 1 && await page.locator(".cls-week.is-now .cls-row").first().isVisible(), "this week comes first; last week shows under Earlier and the weeks before it are folded");
   const rows = await page.locator(".cls-row").count();
   ok(rows >= 13 * 4 && await page.locator(".cls-wk").count() >= 13, `the term's classes are listed week by week (${rows} classes)`);
   ok(await page.locator('.cls-row:has-text("Lecture 8")').count() === 1 && await page.locator('.cls-row:has-text("Lab 4")').count() === 1 && await page.locator('.cls-row:has-text("Office Hours")').count() >= 13, "lectures and labs are numbered; office hours are listed");
