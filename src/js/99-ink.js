@@ -26,8 +26,6 @@ var SBINK = null;
   }
   // THE switch for the pen tools
   const available = () => lsGet(K_TEST) === "1" || (nativeIOS() && isIPad());
-  const proWhy = why => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); };
-  const NOTE_WHY = "Drawing and handwriting in notes is part of Studyboard Pro: write with your Apple Pencil, and turn it into typed notes.";
 
   /* Colours, widths, tools */
   const PEN = [["ink", "Black", "#1F2328"], ["blue", "Blue", "#2457C5"], ["red", "Red", "#D0342C"], ["green", "Green", "#1E8A4C"], ["accent", "Theme Color", ""], ["orange", "Orange", "#D46A12"]];
@@ -428,13 +426,12 @@ var SBINK = null;
   const noteInk = n => inkOf(n);
   function noteThumb(n, editing){
     const list = noteInk(n); if (!list.length) return "";
-    // a drawing someone already made stays editable on every plan; starting a new one is Pro
+    // writing with the Pencil is free on every plan: it is just a way to take notes
     const svg = svgOf(list), canEdit = editing && available();
     return canEdit ? `<button type="button" class="ink-thumb" data-act="ink-note" data-id="${esc(n.id)}" aria-label="Edit the drawing">${svg}</button>` : `<div class="ink-thumb">${svg}</div>`;
   }
   function openPad(id){
     const n = state.notes[id]; if (!n || !available()) return;
-    if (P.locked() && !noteInk(n).length) { proWhy(NOTE_WHY); return; }
     const ses = noteSession(id);
     const ai = typeof photoNoteSheet === "function" && typeof aiReady === "function" && aiReady();
     openSheet(`<div class="sheet ink-sheet">${head(noteInk(n).length ? "Drawing" : "New Drawing")}
@@ -474,7 +471,7 @@ var SBINK = null;
   }
   const baseExtra = P.noteExtra, baseBar = P.noteBar;
   P.noteExtra = n => noteThumb(n, true) + (baseExtra ? baseExtra(n) : "");
-  P.noteBar = n => (baseBar ? baseBar(n) : "") + (available() ? `<div class="np-bar ink-nbar"><button type="button" class="btn small" data-act="ink-note" data-id="${esc(n.id)}">${IC.pen}${noteInk(n).length ? "Edit Drawing" : "Draw"}${!noteInk(n).length && (P.locked() || tagPro()) ? ` ${PRO_BADGE}` : ""}</button></div>` : "");
+  P.noteBar = n => (baseBar ? baseBar(n) : "") + (available() ? `<div class="np-bar ink-nbar"><button type="button" class="btn small" data-act="ink-note" data-id="${esc(n.id)}">${IC.pen}${noteInk(n).length ? "Edit Drawing" : "Draw"}</button></div>` : "");
 
   /* Wiring */
   hook("act", (act, el, id) => {
@@ -504,7 +501,6 @@ var SBINK = null;
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushNow(); });
   let rz = 0; window.addEventListener("resize", () => { if (!CUR || CUR.kind !== "note") return; clearTimeout(rz); rz = setTimeout(padLayout, 120); });
 
-  P.addFeature({id: "ink", name: "Pen and Handwriting", where: "In the iPad app: write on PDFs in the reader (Pen), and draw on a note (Draw)", icon: '<path d="M15.5 4.5l4 4L8 20H4v-4z"/><path d="M13 7l4 4"/>'});
   // a PDF's handwriting for a saved copy (the PDF editor's Download): points as page shares, colour, width as a share of the page width
   function exportStrokes(f, rev){
     const pending = CUR && CUR.kind === "pdf" && CUR.fid === (f && f.id) ? CUR.store.list() : inkOf(f);

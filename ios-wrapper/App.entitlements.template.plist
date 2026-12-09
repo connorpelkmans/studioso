@@ -25,6 +25,11 @@
   <array>
     <string>Default</string>
   </array>
+  <!-- App check for Studyboard AI (Apple App Attest, native/StudyboardAttest.swift; README-IOS.md "App check"). Signing &
+       Capabilities > + Capability > App Attest adds it. "production" for TestFlight and the App Store (Xcode runs use development keys
+       either way unless this says production) -->
+  <key>com.apple.developer.devicecheck.appattest-environment</key>
+  <string>production</string>
   <!-- In-app purchase needs the capability switched on in Xcode but no entitlement key -->
   <!-- Block distracting apps during Focus (README-IOS.md 3f): add only once Apple has granted Family Controls (Distribution) for this
        app AND the StudyboardFocusGuardMonitor extension (same key in the extension's entitlements), then set StudyboardFamilyControls

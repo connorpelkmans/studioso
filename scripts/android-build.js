@@ -76,6 +76,7 @@ write(path.join(kt, "MainActivity.kt"), `package ${PKG}
 
 import android.os.Bundle
 import com.getcapacitor.BridgeActivity
+import ${PKG}.attest.StudyboardAttestPlugin
 import ${PKG}.capture.StudyboardCaptureTokenPlugin
 import ${PKG}.capture.StudyboardLmsPlugin
 import ${PKG}.capture.StudyboardSharedQueuePlugin
@@ -94,6 +95,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(StudyboardFocusActivityPlugin::class.java)   // the Focus timer's ongoing notification (focus/)
         registerPlugin(StudyboardFocusGuardPlugin::class.java)      // Do Not Disturb during Focus (focus/FocusGuard.kt)
         registerPlugin(StudyboardNotifActionsPlugin::class.java)    // Mark Done / Snooze on reminders (notify/)
+        registerPlugin(StudyboardAttestPlugin::class.java)          // Play Integrity, the app check for Studyboard AI (attest/)
         super.onCreate(savedInstanceState)
     }
 }
@@ -185,6 +187,10 @@ repositories {`);
   if (!g.includes("androidx.wear:wear-ongoing")) g = g.replace("dependencies {\n", `dependencies {
     implementation "androidx.wear:wear-ongoing:1.0.0"                         // Focus notification as a Wear OS ongoing activity
     implementation "com.google.firebase:firebase-messaging:25.0.1"             // notify/StudyboardMessagingService (same version as @capacitor/push-notifications)
+`);
+  // Play Integrity (attest/StudyboardAttestPlugin.kt: the app check for Studyboard AI)
+  if (!g.includes("com.google.android.play:integrity")) g = g.replace("dependencies {\n", `dependencies {
+    implementation "com.google.android.play:integrity:1.4.0"                  // attest/: Play Integrity standard requests
 `);
   if (!g.includes("org.robolectric:robolectric")) g = g.replace("dependencies {\n", `dependencies {
     testImplementation "org.robolectric:robolectric:4.16"                     // app/src/test: the widgets drawn on the JVM

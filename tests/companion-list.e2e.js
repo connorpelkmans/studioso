@@ -11,6 +11,9 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, {"content-type": mime[ext] || "application/octet-stream"}); fs.createReadStream(f).pipe(res);
 });
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
+// a picture is ready once it is a bitmap made here, or for a Pro companion that comes in a server pack (THEME-PACKS.md) its
+// ready-made still (stills/comp/<id>.webp, loaded as it scrolls into view)
+const READY = () => { window.__stillReady = i => i.src.startsWith("blob:") || /\/stills\/comp\/[a-z0-9-]+\.webp$/.test(i.src); };
 const act = (p, a, id) => p.evaluate(([a, i]) => { const b = document.createElement("button"); b.dataset.act = a; if (i) b.dataset.id = i; b.style.display = "none"; document.body.appendChild(b); b.click(); b.remove(); }, [a, id]);
 (async () => {
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
@@ -18,17 +21,20 @@ const act = (p, a, id) => p.evaluate(([a, i]) => { const b = document.createElem
   try {
     const ctx = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: "block", deviceScaleFactor: 2});
     await ctx.addInitScript(() => { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, settings: {}, courses: [], tasks: []})); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done"); } });
+    await ctx.addInitScript(READY);
     const p = await ctx.newPage(); const errs = []; p.on("pageerror", e => errs.push(e.message));
     await p.goto(base); await p.waitForTimeout(1200);
-    const total = await p.evaluate(() => SBCOMP.all().length);
 
     // Style Shop: every theme's companions
     await act(p, "style-shop"); await p.waitForTimeout(400); await act(p, "shop-tab", "companions"); await p.waitForTimeout(300);
     await p.evaluate(() => document.querySelector('[data-act="comp-more"]').click()); await p.waitForTimeout(200);
     const shop = await p.evaluate(() => ({stills: document.querySelectorAll(".cp-all img.cp-still").length, svgs: document.querySelectorAll(".cp-all svg").length, tiles: document.querySelectorAll(".cp-all .cp-mini").length}));
     ok(shop.tiles > 100 && shop.stills === shop.tiles && shop.svgs === 0, "every theme's companions are still pictures, not live drawings: " + JSON.stringify(shop));
-    await p.waitForFunction(() => [...document.querySelectorAll(".cp-all img.cp-still")].every(i => i.src.startsWith("blob:")), null, {timeout: 90000});
-    ok(true, "each picture becomes a bitmap in the background");
+    await p.waitForFunction(() => [...document.querySelectorAll(".cp-all img.cp-still")].every(window.__stillReady), null, {timeout: 90000});
+    ok(true, "each picture becomes a bitmap in the background (a Pro one not in the app is its ready-made still)");
+    const total = await p.evaluate(() => [...document.querySelectorAll(".cp-all img.cp-still")].filter(i => i.src.startsWith("blob:")).length);
+    const stub = await p.evaluate(async () => { const i = [...document.querySelectorAll(".cp-all img.cp-still")].find(x => /\/stills\/comp\//.test(x.src)); if (!i) return null; i.scrollIntoView({block: "center"}); await i.decode().catch(() => {}); const b = i.parentElement.getBoundingClientRect(); return {w: Math.round(b.width), h: Math.round(b.height), nat: i.naturalWidth}; });
+    ok(stub && stub.w === 64 && stub.h === 64 && stub.nat >= 83, "a Pro companion's ready-made still loads as it scrolls in, at the same tile size: " + JSON.stringify(stub));
     const box = await p.evaluate(async () => { const i = document.querySelector(".cp-all img.cp-still"); i.scrollIntoView({block: "center"}); await i.decode().catch(() => {}); const b = i.parentElement.getBoundingClientRect(); return {w: Math.round(b.width), h: Math.round(b.height), nat: i.naturalWidth}; });
     ok(box.w === 64 && box.h === 64 && box.nat >= 83, "pictures keep the 64px tile size with a sharp bitmap: " + JSON.stringify(box));
     await p.waitForTimeout(2200);
@@ -47,9 +53,9 @@ const act = (p, a, id) => p.evaluate(([a, i]) => { const b = document.createElem
     // kept a mid-range phone busy: 98-companion.js), so they arrive in a moment instead of being made again
     const openAll = async () => { await act(p, "style-shop"); await p.waitForTimeout(400); await act(p, "shop-tab", "companions"); await p.waitForTimeout(200);
       await p.evaluate(() => document.querySelector('[data-act="comp-more"]').click()); await p.waitForTimeout(100); };
-    const blobs = () => p.evaluate(() => { const s = [...document.querySelectorAll(".cp-all img.cp-still")]; return {all: s.length, blob: s.filter(i => i.src.startsWith("blob:")).length}; });
+    const blobs = () => p.evaluate(() => { const s = [...document.querySelectorAll(".cp-all img.cp-still")]; return {all: s.length, blob: s.filter(window.__stillReady).length}; });
     await p.reload(); await p.waitForTimeout(8000); await openAll();
-    const t0 = Date.now(); await p.waitForFunction(() => { const s = [...document.querySelectorAll(".cp-all img.cp-still")]; return s.length > 100 && s.every(i => i.src.startsWith("blob:")); }, null, {timeout: 5000}).catch(() => {});
+    const t0 = Date.now(); await p.waitForFunction(() => { const s = [...document.querySelectorAll(".cp-all img.cp-still")]; return s.length > 100 && s.every(window.__stillReady); }, null, {timeout: 5000}).catch(() => {});
     const phone = await blobs();
     ok(phone.all > 100 && phone.blob === phone.all, `phone: after a reload every picture is a saved bitmap as soon as the shop opens (${Date.now() - t0} ms): ` + JSON.stringify(phone));
     // On a computer they're read a little after start-up, so the list opens with them in place

@@ -216,7 +216,7 @@ declare
     ['group_blocks','blocked_id'], ['group_pro','user_id'], ['group_bans','user_id'], ['group_members','user_id'], ['shared_decks','owner_id'], ['shared_items','owner_id'], ['share_saves','user_id'], ['share_terms_agreements','user_id'], ['user_schools','user_id'], ['course_presence','user_id'], ['classmates_key_log','user_id'], ['classmates_settings','user_id'], ['friendships','a'], ['friendships','b'], ['friend_codes','user_id'], ['friend_shares','from_user'], ['friend_shares','to_user'], ['study_profiles','user_id'],
     ['study_room_people','user_id'], ['study_rooms','started_by'],
     ['capture_idem','user_id'], ['capture_inbox','user_id'], ['capture_tokens','user_id'], ['capture_email','user_id'],
-    ['calsync_map','user_id'], ['calsync_accounts','user_id'], ['cloud_accounts','user_id'],
+    ['calsync_map','user_id'], ['calsync_accounts','user_id'], ['calsync_trials','user_id'], ['cloud_accounts','user_id'],
     ['reminder_queue','user_id'], ['push_subscriptions','user_id'], ['calendar_feeds','user_id'],
     ['studyboard_deletions','user_id'], ['studyboard_archive','user_id'], ['studyboard_devices','user_id'],
     ['studyboard_device_removals','user_id'], ['studyboard_usage','user_id'], ['studyboard_billing_customers','user_id'],
@@ -225,9 +225,20 @@ declare
     -- Studyboard Credits (supabase-credits.sql): the balance, its history and the items kept with it go with the account
     ['studyboard_owned_items','user_id'], ['studyboard_credit_ledger','user_id'], ['studyboard_credit_balances','user_id'],
     -- Launch tools (supabase-launch.sql): today's "was active" note, invite codes, who joined from whose invite, rewards earned
-    ['studyboard_active_days','user_id'], ['studyboard_referrals','referred'], ['studyboard_referrals','referrer'], ['studyboard_ref_rewards','user_id'], ['studyboard_ref_codes','user_id']];
+    ['studyboard_active_days','user_id'], ['studyboard_referrals','referred'], ['studyboard_referrals','referrer'], ['studyboard_ref_rewards','user_id'], ['studyboard_ref_codes','user_id'],
+    -- the product-market-fit survey answer (supabase-launch.sql section 4)
+    ['studyboard_pmf_responses','user_id'],
+    -- Starter AI (supabase-starter.sql): the account's link to its email hash goes; the AI server keeps the hash's allowance used
+    ['studyboard_starter_firsts','user_id'], ['studyboard_starter_uses','user_id'],
+    -- free uses' owner key (supabase-free-runs-hardening.sql): the account's link to its email hashes goes; its other emails are
+    -- first kept as hashes only (studyboard_keep_email_aliases, below), so a deleted account's later email gets no fresh set
+    ['studyboard_email_links','user_id']];
 begin
   if p_uid is null then raise exception 'SB_NO_USER' using errcode = '22023'; end if;
+  -- the account's other emails kept as hashes of its first (supabase-free-runs-hardening.sql), before its email links go below
+  if to_regprocedure('public.studyboard_keep_email_aliases(uuid)') is not null then
+    perform public.studyboard_keep_email_aliases(p_uid);
+  end if;
   if to_regclass('public.study_groups') is not null and to_regclass('public.group_members') is not null then
     perform set_config('studyboard.group_purge', 'on', true);
     if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'study_groups' and column_name = 'deleted_at') then

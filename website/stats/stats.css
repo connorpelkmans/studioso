@@ -38,3 +38,9 @@
 #st-foot{margin-top:14px}
 #st-foot code{font-size:12.5px}
 @media (max-width:420px){.st-tiles{grid-template-columns:1fr 1fr;gap:10px}.st-tile{padding:12px 13px}.st-v{font-size:26px}}
+.st-starter .st-h3{font-family:var(--display);font-size:16px;margin:20px 0 8px}
+.st-starter{margin-top:36px;padding-top:4px;border-top:1px solid var(--line)}
+.st-starter .st-tiles{margin-bottom:6px}
+.st-starter .st-table-wrap + .st-note{margin:10px 0 0}
+.st-h3{font-size:15px;margin:18px 0 8px}
+.st-table.st-wrap td{white-space:normal;text-align:left;min-width:120px;max-width:420px}

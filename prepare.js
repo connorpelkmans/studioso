@@ -50,6 +50,9 @@ fs.writeFileSync(path.join(vendor, "fonts.css"), css);
 // Sound effects and timer alarms (sounds/*.mp3, public-domain recordings: sounds/CREDITS.md), fetched by the page
 if (fs.existsSync(path.join(root, "sounds"))) fs.cpSync(path.join(root, "sounds"), path.join(out, "sounds"), { recursive: true, filter: f => !/\.md$/.test(f) || fs.statSync(f).isDirectory() });
 else console.warn("prepare: sounds/ missing; sound effects fall back to the tones made in the page");
+// Still pictures of the Pro themes and companions (their packs come from the server, THEME-PACKS.md)
+if (fs.existsSync(path.join(root, "stills"))) fs.cpSync(path.join(root, "stills"), path.join(out, "stills"), { recursive: true });
+else console.warn("prepare: stills/ missing; run node scripts/theme-stills.js");
 
 // Language catalogs (locales/*.json) are fetched by the page on demand
 if (fs.existsSync(path.join(root, "locales"))) {
@@ -110,6 +113,8 @@ fs.writeFileSync(path.join(out, "index.html"), html);
 // Content-Security-Policy support for the desktop app
 const crypto = require("crypto");
 const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => "sha256-" + crypto.createHash("sha256").update(m[1].replace(/\r\n?/g, "\n"), "utf8").digest("base64"));
+// and the Pro theme packs' scripts, which the page runs only once it has checked them (scripts/theme-packs.js)
+{ const cspJs = [path.join(root, "scripts", "csp.js"), path.join(root, "..", "scripts", "csp.js")].find(f => fs.existsSync(f)); if (cspJs) inline.push(...require(cspJs).packHashes(html).map(h => h.slice(1, -1))); }
 const markup = html.replace(/<script[\s\S]*?<\/script>/gi, "");
 if (/<script\b[^>]*\ssrc=["']https?:/i.test(markup)) console.warn("prepare: a script is still loaded from the network; the app's CSP will block it");
 if (/<script\b(?![^>]*\ssrc=)[^>]+>/i.test(html.replace(/<script>[\s\S]*?<\/script>/gi, "<!--s-->"))) console.warn("prepare: a script tag with attributes is not covered by the CSP hashes");

@@ -1,20 +1,35 @@
 // node tests/collection-preview.e2e.js (Playwright + Chromium) Free plan
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
+const PS = require("./pack-server"), ENT = require("./ent-token-fixture");
 const root = path.join(__dirname, "..");
 const MIME = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2"};
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, "http://x"); let p = decodeURIComponent(u.pathname); if (p === "/") p = "/index.html";
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; }
-  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(res);
+  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"});
+  // a Pro collection's theme comes as a server pack (THEME-PACKS.md); its grant is signed with the tests' key (tests/ent-token-fixture.js)
+  if (f === path.join(root, "bundle", "app.js")) { res.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; }
+  fs.createReadStream(f).pipe(res);
 });
+// the server counts previews (supabase-theme-packs.sql): 3 different collections, each once; the sounds come along with a running one
+const srv = {used: new Set(), running: null};
+const policy = c => {
+  if (!c.preview) return {status: 403, why: "pro"};
+  if (c.id === "sfx") return srv.running ? {kind: "preview", ttl: 300} : {status: 403, why: "pro"};
+  if (srv.running === c.id) return {kind: "preview", ttl: 300, left: 3 - srv.used.size};
+  if (srv.used.has(c.id)) return {status: 403, why: "used"};
+  if (srv.used.size >= 3) return {status: 403, why: "none", left: 0};
+  srv.used.add(c.id); srv.running = c.id; return {kind: "preview", ttl: 300, left: 3 - srv.used.size};
+};
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 (async () => {
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
   const browser = await chromium.launch({executablePath});
   try {
     const ctx = await browser.newContext({serviceWorkers: "block"});
-    await ctx.addInitScript(() => { try { localStorage.setItem("studyboard:paywall-test", "1"); localStorage.setItem("sb:onboarded", "1"); } catch (e) {} });
+    await PS.route(ctx, policy);
+    await ctx.addInitScript(() => { window.__SB_TEST = true; try { localStorage.setItem("studyboard:paywall-test", "1"); localStorage.setItem("sb:onboarded", "1"); } catch (e) {} });
     const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
     await page.goto(base); await page.waitForFunction(() => window.__sbCollPreview && window.__sbCollPreview.state && window.__sbCollPreview.state.settings, null, {timeout: 40000});
     const r = await page.evaluate(() => ({ok: !!window.__sbCollPreview}));
@@ -23,19 +38,19 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       const T = window.SBTP; return T && T.ordered ? T.ordered().filter(id => { const rec = T.rec(id); return rec; }) : [];
     });
     ok(ids.length >= 5, "Theme Collections are loaded (" + ids.length + ")");
-    const res = await page.evaluate(ids => {
+    const res = await page.evaluate(async ids => {
       const C = window.__sbCollPreview, out = {};
       const pro = ids.filter(id => !C.owns("skin", id));
       out.proCount = pro.length; if (pro.length < 4) return out;
       out.before = C.shown(); out.canFirst = C.canStart(pro[0]); out.left0 = C.left();
-      C.start(pro[0]);
+      await C.start(pro[0]);
       out.during = C.shown() === pro[0]; out.banner = !!document.getElementById("cpBanner"); out.left1 = C.left();
       out.secondBlockedWhileRunning = !C.canStart(pro[1]);
       const it = C.items(pro[0]); out.ownsPack = it.sticker.length ? C.owns("sticker", it.sticker[0]) : true; out.ownsPin = it.pin.length ? C.owns("pin", it.pin[0]) : true; out.ownsOther = C.owns("skin", pro[1]);
       C.state.settings.collPreview.active.until = Date.now() - 1; C.tick();
       out.afterEnd = C.shown(); out.bannerGone = !document.getElementById("cpBanner"); out.sameAgainBlocked = !C.canStart(pro[0]); out.ownsAfter = C.owns("skin", pro[0]);
-      for (const i of [1, 2]) { C.start(pro[i]); out["p" + i] = C.shown() === pro[i]; C.state.settings.collPreview.active.until = Date.now() - 1; C.tick(); }
-      out.leftAfter3 = C.left(); out.fourthBlocked = !C.canStart(pro[3]); C.start(pro[3]); out.fourthNotApplied = C.shown() !== pro[3]; out.restored = C.shown(); out.used = C.status().used.length;
+      for (const i of [1, 2]) { await C.start(pro[i]); out["p" + i] = C.shown() === pro[i]; C.state.settings.collPreview.active.until = Date.now() - 1; C.tick(); }
+      out.leftAfter3 = C.left(); out.fourthBlocked = !C.canStart(pro[3]); await C.start(pro[3]); out.fourthNotApplied = C.shown() !== pro[3]; out.restored = C.shown(); out.used = C.status().used.length;
       return out;
     }, ids);
     ok(res.proCount >= 4, "there are at least 4 Pro collections to try");
@@ -47,9 +62,9 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     ok(res.sameAgainBlocked && !res.ownsAfter, "the same collection can't be previewed twice and locks again");
     ok(res.p1 && res.p2 && res.leftAfter3 === 0, "three different collections can each be previewed");
     ok(res.fourthBlocked && res.fourthNotApplied && res.restored === res.before && res.used === 3, "after 3 previews no more are possible");
-    await page.evaluate(() => { const C = window.__sbCollPreview; C.state.settings.collPreview = {used: [], active: null}; });
+    await page.evaluate(() => { const C = window.__sbCollPreview; C.state.settings.collPreview = {used: [], active: null}; }); srv.used.clear(); srv.running = null;
     const pro = await page.evaluate(ids => ids.find(id => !window.__sbCollPreview.owns("skin", id)), ids);
-    await page.evaluate(id => { const C = window.__sbCollPreview; C.start(id); }, pro);
+    await page.evaluate(id => window.__sbCollPreview.start(id), pro);
     await page.evaluate(() => { window.__sbCollPreview.state.settings.collPreview.active.until = Date.now() - 60000; });
     await page.waitForTimeout(1500);
     ok(await page.evaluate(() => window.__sbCollPreview.shown()) !== pro, "an expired preview is ended by the timer");

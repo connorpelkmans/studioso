@@ -47,7 +47,7 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
   const browser = await chromium.launch({executablePath});
   const mkPage = async o => {
     o = o || {};
-    const ctx = await browser.newContext({viewport: o.phone ? {width: 390, height: 844} : {width: 1280, height: 900}, serviceWorkers: "block"});
+    const ctx = await browser.newContext(Object.assign({viewport: o.phone ? {width: 390, height: 844} : {width: 1280, height: 900}, serviceWorkers: "block"}, o.touch ? {hasTouch: true, isMobile: true, deviceScaleFactor: o.dsf || 1} : {}));
     ctx.gem = []; ctx.claude = [];
     await ctx.route(/generativelanguage\.googleapis\.com/, route => {
       const body = route.request().postData() || ""; ctx.gem.push(body);
@@ -100,14 +100,14 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     await page.evaluate(a => { const d = window.__sbSync.dlg; if (d.open) d.close(); const b = document.createElement("button"); b.dataset.act = a; document.body.appendChild(b); b.click(); b.remove(); }, act || "fc-ai-cards");
     await page.waitForSelector("#aiGo");
   };
-  const useLink = async (page, url) => { if (!(await page.evaluate(() => document.getElementById("aiLinkD").open))) await page.click("#aiLinkD summary"); await page.fill("#aiLink", url); };
+  const useLink = async (page, url) => { await page.click('[data-mk-tab="link"]'); await page.fill("#aiLink", url); };
   const status = page => page.evaluate(() => document.getElementById("aiStatus").textContent);
   const fits = page => page.evaluate(() => { const d = document.getElementById("dlg"); return {dlg: d.scrollWidth - d.clientWidth, page: document.documentElement.scrollWidth - innerWidth}; });
   try {
     /* A YouTube video: the student pastes its transcript (Gemini no longer watches videos: its terms rule out apps under-18s use) */
     const page = await mkPage();
     await openCreate(page);
-    ok(await page.locator("#aiLinkD summary").textContent() === "Or From a YouTube Video or Web Page", "Create with AI has one more input: a link, folded away");
+    ok((await page.locator('[data-mk-tab="link"]').textContent()).trim() === "Link" && await page.$eval("#mkPane-link", e => e.hidden), "Make Cards has a Link tab, not shown until it's picked");
     await useLink(page, "https://youtu.be/aBcDeFgHiJk?si=share123");
     ok(/YouTube video\. Paste its transcript below/.test(await page.textContent("#aiLinkHint")), "the link is recognised as it's typed, and its transcript asked for");
     ok(await page.evaluate(() => !document.getElementById("aiYtTrBox").hidden && !document.querySelector('input[name="aiYtWay"]')), "the transcript box is shown straight away, with no Watch with Gemini choice");
@@ -219,12 +219,19 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     ok(pc.errs.length === 0, "no console errors with Claude: " + pc.errs.join(" | "));
     await pc.context().close();
 
-    /* The free plan */
+    /* The free plan: one a term */
     const pf = await mkPage({free: true});
     await openCreate(pf);
-    ok(await pf.locator("#aiLinkD summary .pro-badge").count() === 1, "free: the link input shows it's Pro");
-    await pf.click("#aiLinkD summary"); await pf.waitForTimeout(300);
-    ok(await pf.evaluate(() => !!window.__sbSync.dlg.querySelector(".plan-sheet")) && pf.context().gem.length === 0, "free: opening it shows the Pro sheet, and nothing is sent");
+    ok(await pf.locator('[data-mk-tab="link"] .pro-badge').count() === 0 && /1 free this term/.test(await pf.locator('[data-mk-tab="link"]').innerText()), "free: the Link tab says 1 free this term");
+    await useLink(pf, "www.khanacademy.org/science/biology/membranes/active-transport");
+    ok(await pf.evaluate(() => !window.__sbSync.dlg.querySelector(".plan-sheet")), "free: it opens (no Pro sheet)");
+    await pf.click("#aiGo"); await pf.waitForSelector("#arSave", {timeout: 15000});
+    ok(await pf.evaluate(() => window.__sbPlanObj().runsLeft("link")) === 0, "free: making cards uses the term's one");
+    await openCreate(pf);
+    ok(await pf.locator('[data-mk-tab="link"] .pro-badge').count() === 1, "free: after that, the Link tab shows it's Pro");
+    const sent = pf.context().gem.length;
+    await pf.click('[data-mk-tab="link"]'); await pf.waitForTimeout(300);
+    ok(await pf.evaluate(() => !!window.__sbSync.dlg.querySelector(".plan-sheet") && /used this term.s free set of cards from a link/.test(window.__sbSync.dlg.textContent)) && pf.context().gem.length === sent, "free: opening it shows the Pro sheet, and nothing is sent");
     ok(pf.errs.length === 0, "no console errors (free): " + pf.errs.join(" | "));
     await pf.context().close();
 
@@ -238,6 +245,13 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     f = await fits(pp); ok(f.dlg <= 1 && f.page <= 0, "at 390px the sheet with a link and an error fits: " + JSON.stringify(f));
     ok(pp.errs.length === 0, "no console errors (phone): " + pp.errs.join(" | "));
     await pp.context().close();
+
+    /* A real phone (touch) with a YouTube link: says once, plainly, that the transcript is copied on a computer; no computer steps */
+    const pt = await mkPage({phone: true, touch: true});
+    await openCreate(pt, "fc-ai-cards"); await useLink(pt, "https://www.youtube.com/watch?v=aBcDeFgHiJk"); await pt.waitForTimeout(200);
+    const ph = await pt.textContent("#aiLinkHint");
+    ok(/has to be copied on a computer/.test(ph) && /paste an article's link instead/.test(ph) && await pt.$eval("#aiYtWay", e => e.hidden), "on a phone, a YouTube link says the transcript has to be copied on a computer, without the computer steps");
+    await pt.context().close();
 
     /* A YouTube video shared to Studyboard opens Make Flashcards with AI with its link in; its pasted transcript is tidied */
     const ps = await mkPage({phone: true});

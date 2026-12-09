@@ -4,9 +4,17 @@
   const KEY = "sb:onboarded", QKEY = "studyboard:quoteDay";
   const acctKey = () => sbUser && sbUser.id ? KEY + ":" + sbUser.id : "";
   const newAccount = () => { try { const t = Date.parse((sbUser && sbUser.created_at) || ""); return t > 0 && Date.now() - t < 2 * 86400000; } catch (e) { return false; } };
-  const isDone = () => { try { const a = acctKey(); if (a && localStorage.getItem(a)) return true; if (a && newAccount()) return false; return !!localStorage.getItem(KEY); } catch (e) { return true; } };
-  // The time is kept too, so the Board's semester card waits a few days after the welcome setup
-  const markDone = () => { try { localStorage.setItem(KEY, "1"); const a = acctKey(); if (a) localStorage.setItem(a, "1"); if (!extra()) localStorage.setItem(KEY + ":at", String(Date.now())); if (mode === "first" && !localStorage.getItem(KEY + ":first")) localStorage.setItem(KEY + ":first", String(Date.now())); } catch (e) {} };
+  // The setup record, in the synced settings (settings.setup) like the area of study and the other account-wide choices, so it
+  // follows the account to each device and the first setup can be measured later (nothing is sent anywhere just for this).
+  // Only an account that saw this first run gets one (firstRunAt), so students who set up before it are left as they were.
+  //   firstRunAt: the first run opened. firstRunDoneAt: it was finished, skipped or closed, so it doesn't come back on another device.
+  //   readyAt: the first time there's 1+ course and 3+ real deadlines (not study sessions). planAt: Today's Plan first shown with their work in it.
+  const setupGet = () => { const s = state.settings && state.settings.setup; return s && typeof s === "object" ? s : {}; };
+  const setupSet = patch => { state.settings = Object.assign({}, state.settings, {setup: Object.assign({}, setupGet(), patch)}); saveSettings(); };
+  const isDone = () => { try { if (setupGet().firstRunDoneAt) return true; const a = acctKey(); if (a && localStorage.getItem(a)) return true; if (a && newAccount()) return false; return !!localStorage.getItem(KEY); } catch (e) { return true; } };
+  // The time is kept too, so the Board's semester card waits a few days after the welcome setup.
+  // fromRun false: work was already there and the first run never showed, so nothing is added to the synced settings
+  const markDone = fromRun => { try { if (fromRun !== false && mode === "first" && setupGet().firstRunAt && !setupGet().firstRunDoneAt) setupSet({firstRunDoneAt: Date.now()}); localStorage.setItem(KEY, "1"); const a = acctKey(); if (a) localStorage.setItem(a, "1"); if (!extra()) localStorage.setItem(KEY + ":at", String(Date.now())); if (mode === "first" && !localStorage.getItem(KEY + ":first")) localStorage.setItem(KEY + ":first", String(Date.now())); } catch (e) {} };
   const isEmpty = () => !Object.keys(state.courses || {}).length && !Object.keys(state.tasks || {}).length;
   // The tour is open, or still to come for this account
   window.SBOB = {pending: () => !!document.querySelector("dialog[open] .ob") || (!isDone() && isEmpty()), T: {plan: null}, setupAt: () => 0};
@@ -16,9 +24,13 @@
   const cloudBkHere = () => !!cbk();
   const backupsHere = () => { try { return !DESK && !inPreview() && ((typeof FSB !== "undefined" && FSB.supported()) || cloudBkHere()); } catch (e) { return false; } };
   const bkOnText = () => { const B = cbk(); return B && B.on() ? `${B.name(B.provider())} › Studyboard › Backups` : FSB.status === "on" ? FSB.where : ""; };
-  // First run asks only the essentials; the rest is offered later from a card on the Board
-  // Mochi's welcome comes before it, so the first run has no welcome step of its own
-  const FIRST = ["area", "courses", "hours", "done"], MORE = ["theme", "reminders", "ai", "app", "pro", "done"], BACKUP = ["backups", "done"], THEME = ["theme", "done"];
+  // First run is short and has one job: get real courses and deadlines in, then show the plan made from them.
+  // Mochi's welcome comes before it, and the area step says hello, so there's no welcome step of its own.
+  // The rest comes later, each at its own moment: study hours, theme, the AI and the app in A Few More Things (a card a day in);
+  // reminders on a card once a deadline is first within 48 hours (and in A Few More Things); backups on a card about a week in;
+  // Pro near the end of the free weeks (10-plan.js welcomeNotes) and in While Pro Is Free (97-getting-started.js). All of them
+  // stay in Settings and in Replay Welcome Setup.
+  const FIRST = ["area", "courses", "done"], MORE = ["hours", "theme", "reminders", "ai", "app", "done"], BACKUP = ["backups", "done"], THEME = ["theme", "done"];
   const ALL_STEPS = [
     {id: "welcome", title: "Welcome"},
     {id: "area", title: "Your Studies"},
@@ -42,13 +54,24 @@
   const BKEY = "sb:onboarded:backup";
   const bkGet = () => { try { return JSON.parse(localStorage.getItem(BKEY) || "{}") || {}; } catch (e) { return {}; } };
   const bkSet = patch => { try { localStorage.setItem(BKEY, JSON.stringify(Object.assign(bkGet(), patch))); } catch (e) {} };
+  // The reminders card (a deadline is first within 48 hours)
+  const RKEY = "sb:onboarded:remind";
+  const remGet = () => { try { return JSON.parse(localStorage.getItem(RKEY) || "{}") || {}; } catch (e) { return {}; } };
+  const remSet = patch => { try { localStorage.setItem(RKEY, JSON.stringify(Object.assign(remGet(), patch))); } catch (e) {} };
   window.SBOB.setupAt = () => Number(moreGet().at) || 0;
+
+  // A real deadline: dated work of the student's own, not a study session, a Break It Down step or an exam's study time
+  const realDl = t => !!t && !!t.due && t.type !== "Study" && !t.breakdownOf && !t.prepFor;
+  const deadlines = () => tasksArr().filter(realDl);
+  const openDl = () => deadlines().filter(t => t.status !== "done");
   const noteEnd = () => { if (mode === "backup") bkSet({done: Date.now()}); else if (mode === "more") moreSet({done: Date.now()}); else if (!moreGet().at) moreSet({at: Date.now()}); };
 
   // Tour state (lives only while the tour is open)
   let step = 0, cheered = false, dir = 1, away = null, finishing = false, added = [], newColor = null, remindersOk = false, remindersMsg = "", deviceTab = null, hoursTimer = 0;
   // since: when this run started (what was added since then counts as found); skipped: Skip Setup was chosen; queue: syllabi still to read
   let since = 0, skipped = false, queue = [], cMsg = "";
+  // lastCourse: the course the last deadline typed here went to, so the next one starts there
+  let lastCourse = "";
 
   /* Icons */
   const svg = (d, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
@@ -105,9 +128,11 @@
 
   function areaStep(){
     const a = SBAREA.get() || {id: "", text: ""};
+    // First run: this is also the hello, so it says what Studyboard is for
+    const hello = STEPS[0] && STEPS[0].id === "area";
     return `${hero(IC.courses)}
-      <h2 class="ob-h" id="obH" tabindex="-1">What Do You Study?</h2>
-      <p class="ob-lead">Pick your area so Studyboard can tailor task types, example tasks, typical hours and its AI helpers to it. Change it any time in Settings.</p>
+      <h2 class="ob-h" id="obH" tabindex="-1">${hello ? "Welcome! What Do You Study?" : "What Do You Study?"}</h2>
+      <p class="ob-lead">${hello ? "Studyboard turns your real courses and deadlines into a plan for each day. Pick your area so it can suit task types, typical hours and its AI helpers to it." : "Pick your area so Studyboard can tailor task types, example tasks, typical hours and its AI helpers to it. Change it any time in Settings."}</p>
       ${SBAREA.chips((a.text || "").trim() ? "" : a.id, "data-ob-area", a.text || "", "obAreaText")}`;
   }
 
@@ -121,14 +146,30 @@
     const onL = (() => { try { return Object.values(window.SBLMS || {}).filter(L => L && L.P && typeof L.connected === "function" && L.connected()).map(L => L.P.name); } catch (e) { return []; } })();
     const tally = nF ? `<p class="ob-tally"><span><b>${nF} item${nF === 1 ? "" : "s"} found</b>, ${cs.length} course${cs.length === 1 ? "" : "s"}.</span>${window.SBSEM && SBSEM.review ? `<button type="button" class="link-btn" data-ob="check">Check Them</button>` : ""}</p>` : "";
     const wait = queue.length ? `<p class="ob-queue mini">${queue.length} more syllabus${queue.length === 1 ? " is" : "i are"} waiting. Next: ${esc(queue[0].name)} <button type="button" class="link-btn" data-ob="q-next">Read It Now</button></p>` : "";
+    // Canvas and Brightspace lead (most students' schools use one), the one the school uses first when Studyboard knows it
+    const known = lmsKnown(), LP = {canvas: ["cv", "Canvas", "Canvas"], brightspace: ["bs", "D2L", "Brightspace"]};
+    const order = known === "brightspace" ? ["brightspace", "canvas"] : ["canvas", "brightspace"];
+    const lmsBtn = id => { const [k, tag, name] = LP[id]; return `<button type="button" class="ob-lmsb${!known || known === id ? " main" : ""}" data-ob="lms-go" data-id="${id}"><span class="bs-plogo bs-l-${k}${tag.length > 3 ? " long" : ""}" aria-hidden="true">${tag}</span><span class="ob-alt-t"><b>Connect ${name}</b><span class="mini">Every course and due date, kept up to date</span></span></button>`; };
+    const school = onL.length ? `<div class="ob-okbox">${IC.check}<span><b>${esc(onL.join(" and "))} Connected</b><span class="mini">Studyboard keeps your courses and due dates up to date. It only reads from your school's site.</span></span><button type="button" class="btn small" data-ob="lms">Connect Another</button></div>`
+      : `<section class="ob-lms" aria-labelledby="obLmsH">
+        <h3 class="ob-lms-h" id="obLmsH">${known ? `Your School Uses ${LP[known][2]}` : "Does Your School Use Canvas or Brightspace?"}</h3>
+        <div class="ob-lms-pick">${order.map(lmsBtn).join("")}</div>
+        <div class="ob-feed"><label class="lh" for="obFeed">Or Paste Your Calendar Link</label>
+          <span class="ob-feedrow"><input type="url" id="obFeed" placeholder="https://…/feeds/calendars/user_….ics" autocomplete="off" spellcheck="false" inputmode="url" data-noenter><button type="button" class="btn" data-ob="feed">Add</button></span></div>
+        <details class="ob-how"><summary>Where to Find Your Calendar Link</summary>
+          <p><b>Canvas:</b> open Canvas in a web browser and click <b>Calendar</b> in the left menu. At the bottom of the right-hand column, click <b>Calendar Feed</b>, then copy the link. It ends in <b>.ics</b>.</p>
+          <p><b>Brightspace:</b> open Brightspace in a web browser and open <b>Calendar</b> from your homepage, not from inside a course. Click <b>Subscribe</b>, pick <b>All Courses</b>, then copy the link.</p>
+          <p class="mini">The phone apps don't show this link, so use a web browser. The link is private to you, so don't share it.</p>
+        </details>
+        <p class="ob-more-src mini">Blackboard, Moodle or another site? <button type="button" class="link-btn" data-ob="lms">See All School Sites</button></p>
+      </section>`;
+    const mine = foundHere().filter(realDl);
+    const dlist = mine.length ? `<ul class="ob-dlist" aria-label="Deadlines added">${mine.slice(0, 6).map(t => `<li style="--c:${esc(colorOf(t.courseId))}"><span>${esc(t.title)}</span><em>${esc(relDue(t))}</em></li>`).join("")}${mine.length > 6 ? `<li class="ob-dmore"><span>And ${mine.length - 6} more</span></li>` : ""}</ul>` : "";
     return `${hero(IC.courses)}
       <h2 class="ob-h" id="obH" tabindex="-1">Your Courses and Deadlines</h2>
-      <p class="ob-lead">Connect your school's site to bring in every course and its due dates, or add a syllabus for each course.</p>
-      <div class="ob-src main">
-        <span class="ob-alt-ic" aria-hidden="true">${IC.board}</span>
-        <span class="ob-alt-t"><b>Your School's Site</b><span class="mini">${onL.length ? `${esc(onL.join(" and "))} connected. Studyboard keeps it up to date.` : "Brightspace, Canvas or Blackboard. Studyboard only reads from it."}</span></span>
-        <button type="button" class="btn ${onL.length ? "" : "primary"}" data-ob="lms">${onL.length ? "Connect Another" : "Connect"}</button>
-      </div>
+      <p class="ob-lead">Your plan is built from real due dates. Your school's site is the quickest way: every course and deadline at once, kept up to date.</p>
+      ${school}
+      <p class="ob-or" aria-hidden="true">or add them yourself</p>
       <div class="ob-src" id="obDrop">
         <span class="ob-alt-ic" aria-hidden="true">${IC.upload}</span>
         <span class="ob-alt-t"><b>Syllabus PDFs</b><span class="mini">One per course, or all at once. Read here on your device.</span></span>
@@ -139,13 +180,21 @@
       ${list}
       ${tally}
       <p class="status-msg mini" id="obCMsg" aria-live="polite" style="margin:0">${esc(cMsg)}</p>
-      <p class="ob-or" aria-hidden="true">or type a course</p>
       <div class="ob-cadd">
         <div class="ob-cfields">
           <div class="f ob-code"><label for="obCode">Course Code</label><span class="ob-codebox">${colPick()}<input type="text" id="obCode" maxlength="30" placeholder="e.g. ${esc(courseEx()[0])}" autocomplete="off" data-noenter></span></div>
           <label class="f ob-name">Course Name<input type="text" id="obName" maxlength="120" placeholder="e.g. ${esc(courseEx()[1])}" autocomplete="off" data-noenter></label>
           <button type="button" class="btn" data-ob="add-course">Add</button>
         </div>
+      </div>
+      <div class="ob-cadd ob-dadd">
+        <div class="ob-dfields${cs.length ? "" : " no-course"}">
+          <label class="f ob-dt">What's Due<input type="text" id="obDTitle" maxlength="200" placeholder="e.g. ${esc(dlEx())}" autocomplete="off" data-noenter></label>
+          <label class="f ob-dd">Due Date<input type="date" id="obDDue" min="${todayISO()}"></label>
+          ${cs.length ? `<label class="f ob-dc">Course<select id="obDCourse"><option value="">No Course</option>${cs.map(c => `<option value="${esc(c.id)}"${c.id === lastCourse ? " selected" : ""}>${esc(courseLabel(c))}</option>`).join("")}</select></label>` : ""}
+          <button type="button" class="btn" data-ob="add-deadline">Add</button>
+        </div>
+        ${dlist}
       </div>
       <p class="ob-more-src mini"><button type="button" class="link-btn" data-ob="ics">Use a Calendar File (.ics)</button> or <button type="button" class="link-btn" data-ob="paste">Paste Text</button>
         <input type="file" id="obIcs" class="sr" tabindex="-1" accept=".ics,.ical,.icalendar,text/calendar" aria-label="Choose a calendar file"></p>`;
@@ -156,6 +205,18 @@
     business: ["ECON 101", "Microeconomics"], social: ["PSYC 101", "Intro to Psychology"], humanities: ["HIST 101", "World History"], arts: ["ART 110", "Drawing I"],
     education: ["EDUC 101", "Child Development"], law: ["LAW 101", "Contracts"]};
   const courseEx = () => COURSE_EX[(SBAREA.get() || {}).id] || ["BIOL 101", "Biology 101"];
+  const DL_EX = {stem: "Lab report 2", eng: "Problem set 4", cs: "Project milestone", health: "Pharm exam", business: "Case study", social: "Paper draft",
+    humanities: "Essay outline", arts: "Portfolio critique", education: "Lesson plan", law: "Contracts brief"};
+  const dlEx = () => DL_EX[(SBAREA.get() || {}).id] || "Midterm exam";
+  // The school's learning site, when Studyboard already knows it: one set up before (its address is saved), or the one found
+  // for the school picked in Connect Your School (95-lms.js). Only Canvas and Brightspace change what leads here.
+  const lmsKnown = () => {
+    try {
+      for (const id of ["canvas", "brightspace"]) { const L = window.SBLMS && SBLMS[id]; if (L && L.cfg && L.cfg().host) return id; }
+      const pk = window.SBLMS_PICKED; if (pk && (pk.lms === "canvas" || pk.lms === "brightspace")) return pk.lms;
+    } catch (e) {}
+    return "";
+  };
 
   // Themes are picked in the Style Shop, which has all of them
   function themeStep(){
@@ -284,12 +345,12 @@
       <p class="ob-lead">${gift ? `Try every Pro feature and look until <b>${esc(gift.date)}</b>.` : "Every new Studyboard account gets two weeks to try every Pro feature and look."} No card needed, and nothing you make goes away when the two weeks end.</p>
       <ul class="ob-sum ob-pro">
         ${li("Every Premium Theme and Companion", "plus sticker packs, card styles and 46 Theme Collections")}
-        ${li("Record a Lecture", "live captions, then AI study notes and flashcards")}
+        ${li("Capture This Class", "record a class, then get a summary, study notes and flashcards")}
         ${li("Writing Studio", "sources, citations and a citation check for your papers")}
-        ${li("Two-Way Calendar Sync", "with Google Calendar or Outlook")}
+        ${li("Calendar Sync", "two-way with Google Calendar or Outlook")}
         ${li("PDF Reader with Highlights", "and decks read aloud with Listen")}
         ${li("Picture Cards", "and cards made from the diagrams in your PDFs and pictures")}
-        ${li("Insights, Term Recap and More Focus Routines")}
+        ${li("Coach, Term Recap and More Focus Routines")}
       </ul>
       <p class="ob-note mini">${gift ? "" : account ? "It starts as soon as you confirm your email address. " : "It starts when you make your free account. You can do that at the end of setup. "}Storage and backups stay at the Free amounts during the two weeks.</p>`;
   }
@@ -313,15 +374,17 @@
       <h2 class="ob-h" id="obH" tabindex="-1">You're All Set!</h2>
       <p class="ob-lead">You can change any of these in Settings.</p>
       <ul class="ob-sum">
+        ${row(true, `${h % 1 ? h.toFixed(1) : h} ${h === 1 ? "hour" : "hours"} of study a day`)}
         ${row(true, `Theme: ${esc(skin.name)}`)}
-        ${row(remindersOk, remindersOk ? "Reminders are on" : "Reminders can be turned on in Settings")}
+        ${has("reminders") ? row(remindersOk, remindersOk ? "Reminders are on" : "Reminders can be turned on in Settings") : ""}
         ${inPreview() ? "" : row(aiReady(), aiReady() ? "AI is on" : "AI can be turned on in Settings")}
         ${backupsHere() ? row(!!bkOnText(), bkOnText() ? `Backing up to ${esc(bkOnText())}` : "Automatic backups can be turned on in Settings") : ""}
       </ul>`;
     const later = t => `<li class="later"><span class="ob-ck ob-lt" aria-hidden="true">${IC.clock}</span><span class="ob-st">${t}</span><span class="ob-later">Later</span></li>`;
-    const nT = foundHere().filter(t => t.due).length, soon = window.SBSEM && SBSEM.soon ? SBSEM.soon().slice(0, 5) : [];
     let mochi = ""; try { mochi = window.SBCOMP ? SBCOMP.rigSvg("plain-mochi", {eyes: "happy", mouth: "smile"}) : ""; } catch (e) {}
     const top = mochi ? `<div class="ob-mochi" aria-hidden="true">${mochi}</div>` : hero(IC.party, "done");
+    if (mode === "first") return top + planEnd(nC, later, gift);
+    const nT = foundHere().filter(t => t.due).length, soon = window.SBSEM && SBSEM.soon ? SBSEM.soon().slice(0, 5) : [];
     const fmtH = h % 1 ? h.toFixed(1) : h;
     const rows = [
       nC ? row(true, `${nC} course${nC === 1 ? "" : "s"}${nT ? ` and ${nT} date${nT === 1 ? "" : "s"}` : ""} added`) : later("Courses and deadlines"),
@@ -344,6 +407,43 @@
       </div>`}`;
   }
 
+  // The end of the first run is the plan: the next 7 days, made from what was just added, and where Today's Plan starts.
+  // With no deadline yet, adding the first one is the next thing to do.
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const dayName = d => { const n = dayDiff(todayISO(), d); return n === 0 ? "Today" : n === 1 ? "Tomorrow" : parse(d).toLocaleDateString(undefined, {weekday: "long", month: "short", day: "numeric"}); };
+  function planEnd(nC, later, gift){
+    const open = openDl(), nD = open.length, t0 = todayISO(), lim = addDays(t0, 6);
+    const giftLine = gift ? `<p class="ob-note mini">Your first two weeks of Pro are on us, until ${esc(gift.date)}.</p>` : "";
+    const rows = skipped ? `<ul class="ob-sum">${nD ? "" : later("Courses and deadlines")}${SBAREA.label() ? "" : later("Your area of study")}</ul>` : "";
+    if (!nD) return `
+      <h2 class="ob-h" id="obH" tabindex="-1">${skipped ? "No Problem" : "Add Your First Deadline"}</h2>
+      <p class="ob-lead">${nC ? `${plural(nC, "course")} added. ` : ""}Today's Plan is made from your deadlines, so it starts with the first one.</p>
+      ${rows}
+      <div class="ob-next">
+        <b>Type It the Way You'd Say It</b>
+        <span class="mini">Use the quick-add bar at the top of the Board, and Studyboard fills in the course, date and type.</span>
+        <span class="ob-qa" aria-hidden="true"><span>+</span>${esc(SBAREA.example() || "bio quiz fri 2pm worth 5%")}</span>
+      </div>
+      ${giftLine}`;
+    const week = open.filter(t => t.due >= t0 && t.due <= lim).sort(sortTasks), next = open.filter(t => t.due > lim).sort(sortTasks)[0];
+    // where Today's Plan starts today (the same pick as its Do This Next)
+    let first = null; try { const F = computeFocus(); first = (F.ranked || []).find(x => x && x.t && !x.fixed && x.alloc > 0) || null; } catch (e) { first = null; }
+    const SHOWN = 8; let n = 0;
+    const days = [...new Set(week.map(t => t.due))].map(d => {
+      const items = week.filter(t => t.due === d).filter(() => n++ < SHOWN); if (!items.length) return "";
+      return `<li><h3 class="ob-dayh">${esc(dayName(d))}</h3><ul>${items.map(t => { const c = courseOf(t.courseId);
+        return `<li style="--c:${esc(colorOf(t.courseId))}"><span class="ob-dt"><b>${esc(t.title)}</b><span class="mini">${esc([c ? courseLabel(c) : "", t.type || ""].filter(Boolean).join(" · "))}</span></span>${t.time ? `<em>${esc(fmtTime(t.time))}</em>` : ""}</li>`; }).join("")}</ul></li>`;
+    }).join("");
+    return `
+      <h2 class="ob-h" id="obH" tabindex="-1">Your Next 7 Days</h2>
+      <p class="ob-lead">${nC ? `${plural(nC, "course")} and ` : ""}${plural(nD, "deadline")} added. ${week.length ? "Here's what's coming up." : "Nothing is due this week."}</p>
+      ${rows}
+      ${week.length ? `<ol class="ob-days" aria-label="Due in the next 7 days">${days}</ol>${week.length > SHOWN ? `<p class="ob-note mini">And ${week.length - SHOWN} more this week.</p>` : ""}`
+        : next ? `<div class="ob-week"><h3 class="ob-h4">Next Up</h3><ul><li style="--c:${esc(colorOf(next.courseId))}"><span>${esc(next.title)}</span><em>${esc(relDue(next))}</em></li></ul></div>` : ""}
+      ${first ? `<p class="ob-start">Today's Plan starts you on <b>${esc(first.t.title)}</b>, about ${esc(fmtHM(first.alloc))} today.</p>` : ""}
+      ${giftLine}`;
+  }
+
   const VIEW = {welcome: welcomeStep, area: areaStep, courses: coursesStep, theme: themeStep, hours: hoursStep, reminders: remindersStep, ai: aiStep, app: appStep, backups: backupsStep, pro: proStep, done: doneStep};
 
   /* Sheet */
@@ -352,8 +452,10 @@
     // The done page isn't counted as a step
     const real = STEPS.filter(x => x.id !== "done"), n = real.length;
     const bar = real.map((x, i) => `<button type="button" class="ob-seg ${last && !skipped || !last && i < step ? "past" : i === step ? "cur" : ""}" data-ob="goto" data-id="${i}" aria-label="Step ${i + 1}: ${esc(x.title)}${i === step ? " (current)" : ""}"></button>`).join("");
-    const hasTasks = allTasks().length > 0;
-    const primary = STEPS[0].id === "welcome" && step === 0 ? "Get Started" : last ? (more ? "Done" : hasTasks ? "Open Today's Plan" : "Add My First Task") : STEPS[step + 1].id === "done" && !more ? "Finish" : "Next";
+    // the first run ends on the plan when there's a deadline to plan, and on adding the first one when there isn't
+    const hasTasks = mode === "first" ? openDl().length > 0 : allTasks().length > 0;
+    const primary = STEPS[0].id === "welcome" && step === 0 ? "Get Started" : last ? (more ? "Done" : hasTasks ? "Open Today's Plan" : mode === "first" ? "Add My First Deadline" : "Add My First Task")
+      : STEPS[step + 1].id === "done" && !more ? (mode === "first" && hasTasks ? "See My Plan" : "Finish") : "Next";
     const goAct = last ? (more ? "finish" : hasTasks ? "plan" : "first-task") : "next";
     return `<form class="sheet ob" data-step="${s.id}" aria-labelledby="obH">
       <div class="ob-top">
@@ -381,23 +483,24 @@
     wire(form);
     const id = STEPS[step].id;
     if (id === "done" && !cheered) { cheered = true; celebrateHere(); }
-    const wide = window.matchMedia && window.matchMedia("(min-width:601px)").matches;
-    const target = id === "courses" && wide ? $("#obCode") : focusHead ? $("#obH") : form.querySelector(".ob-go");
+    // (the courses step starts at its heading: connecting the school's site comes first there, before typing anything)
+    const target = focusHead ? $("#obH") : form.querySelector(".ob-go");
     if (target) try { target.focus({preventScroll: true}); } catch (e) {}
   }
-  // A course typed but not added yet comes along when moving on
-  const flushCourse = () => { if (STEPS[step] && STEPS[step].id === "courses" && dlg.querySelector(".sheet.ob")) addCourse(true); };
+  // A course or deadline typed but not added yet comes along when moving on
+  const flushCourse = () => { if (STEPS[step] && STEPS[step].id === "courses" && dlg.querySelector(".sheet.ob")) { addCourse(true); addDeadline(true); } };
   const go = n => { flushCourse(); cMsg = ""; dir = n >= step ? 1 : -1; show(n, true); };
 
   function wire(form){
     form.addEventListener("click", onClick);
     form.addEventListener("keydown", e => {
-      if (e.key === "Escape" && e.target.closest && e.target.closest(".ob-colwrap")) { const w = e.target.closest(".ob-colwrap"), m = w.querySelector(".ob-colmenu"), pk = w.querySelector(".ob-colpick");
-        if (m && !m.hidden) { e.preventDefault(); e.stopPropagation(); m.hidden = true; pk.setAttribute("aria-expanded", "false"); pk.focus({preventScroll: true}); return; } }
       const t = e.target, typing = t.tagName === "INPUT" && !["radio", "checkbox", "button"].includes(t.type) || t.tagName === "TEXTAREA" || t.tagName === "SELECT";
       // Enter in the code goes on to the name; Enter in the name (or Add) adds the course
       if (e.key === "Enter" && t.id === "obCode" && !e.isComposing) { e.preventDefault(); const nm = $("#obName"); if (nm) nm.focus(); return; }
       if (e.key === "Enter" && t.id === "obName" && !e.isComposing) { e.preventDefault(); addCourse(); return; }
+      // Enter in any deadline field adds the deadline; Enter in the calendar link adds the link
+      if (e.key === "Enter" && ["obDTitle", "obDDue", "obDCourse"].includes(t.id) && !e.isComposing) { e.preventDefault(); addDeadline(); return; }
+      if (e.key === "Enter" && t.id === "obFeed" && !e.isComposing) { e.preventDefault(); feedGo(); return; }
       if (typing || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === "Enter" && !(t.closest && t.closest("button,a,label"))) { e.preventDefault(); form.querySelector(".ob-go").click(); }
       else if (e.key === "ArrowRight" && !(t.closest && t.closest(".segb,.swatches,.ob-chips"))) { e.preventDefault(); if (step < STEPS.length - 1) go(step + 1); }
@@ -421,25 +524,19 @@
   }
 
   function onClick(e){
-    // a tap anywhere else closes the course colour swatches
-    dlg.querySelectorAll(".ob-colmenu:not([hidden])").forEach(m => { if (!m.parentElement.contains(e.target)) { m.hidden = true; const pk = m.parentElement.querySelector(".ob-colpick"); if (pk) pk.setAttribute("aria-expanded", "false"); } });
     const ab = e.target.closest("[data-ob-area]");
     if (ab) { e.preventDefault(); e.stopPropagation(); SBAREA.set(ab.dataset.obArea, ""); show(step); const t = dlg.querySelector(`[data-ob-area="${ab.dataset.obArea}"]`); if (t) t.focus({preventScroll: true}); return; }
     const b = e.target.closest("[data-ob]"); if (!b) return;
     const a = b.dataset.ob, id = b.dataset.id;
     e.preventDefault(); e.stopPropagation();
     switch (a) {
-      case "colors": { const m = b.parentElement.querySelector(".ob-colmenu"); if (m) { m.hidden = !m.hidden; b.setAttribute("aria-expanded", String(!m.hidden)); if (!m.hidden) { const on = m.querySelector('[aria-pressed="true"]') || m.querySelector("button"); if (on) on.focus({preventScroll: true}); } } break; }
-      case "color": { newColor = id; const w = b.closest(".ob-colwrap"); if (w) { const pk = w.querySelector(".ob-colpick"), m = w.querySelector(".ob-colmenu"), j = COURSE_COLORS.indexOf(id);
-        pk.style.setProperty("--c", id); pk.setAttribute("aria-label", "Course colour: " + (COURSE_COLOR_NAMES[j] || "")); pk.setAttribute("aria-expanded", "false");
-        m.querySelectorAll(".ob-colsw").forEach(x => x.setAttribute("aria-pressed", String(x === b))); m.hidden = true; pk.focus({preventScroll: true}); } break; }
       case "next": if (step < STEPS.length - 1) go(step + 1); break;
       case "back": if (step > 0) go(step - 1); break;
       case "goto": go(Number(id)); break;
       // Skip Setup ends on the done page, with what was skipped marked Later
       case "skip": if (extra()) finish(false); else { flushCourse(); markDone(); noteEnd(); skipped = true; queue = []; dir = 1; show(STEPS.length - 1, true); } break;
       case "finish": finish(true); break;
-      case "plan": finish(true); break;
+      case "plan": finish(true, false, true); break;
       case "first-task": finish(true, true); break;
       case "apptour": tourNext = !!window.SBTOUR; finish(true); if (window.SBTOUR) setTimeout(() => SBTOUR.start(), 350); break;
       case "add-course": addCourse(); break;
@@ -448,6 +545,10 @@
       case "q-next": nextSyllabus(); break;
       case "check": if (window.SBSEM && SBSEM.review) leaveTo(() => SBSEM.review(since)); break;
       case "lms": leaveTo(() => fire("lms-connect")); break;
+      // Canvas or Brightspace: its own Connect sheet (sign-in in the apps, the calendar link, or a free account first on the website)
+      case "lms-go": { const L = window.SBLMS && SBLMS[id]; if (L && L.bsSheet) leaveTo(() => L.bsSheet()); else leaveTo(() => fire("lms-connect")); break; }
+      case "feed": feedGo(); break;
+      case "add-deadline": addDeadline(); break;
       case "backup-folder": {
         const here = () => STEPS[step] && STEPS[step].id === "backups" && dlg.querySelector(".sheet.ob");
         { const B0 = cbk(); if (B0 && !B0.ready()) { toast("Make a free account to back up to Google Drive or OneDrive. Everything you've set up comes with you."); finish(true); setTimeout(() => SBGUEST.signUp("signup"), 350); break; } }
@@ -487,20 +588,10 @@
     queue = queue.concat(ok).slice(0, 12);
     nextSyllabus();
   }
-  // The course colour. Any colour on Pro, and in the first run on the two free weeks a new account starts with (also while they're
-  // still being confirmed, or the account's plan is still loading): the colours picked here stay when the free weeks end (after
-  // them, on the free plan, the course editor offers the standard colours only). Not for an account already past its free weeks,
-  // or with no account at all (no free weeks)
-  const anyColorHere = () => { if (!anyColorLocked()) return true; if (mode !== "first") return false;
-    try { const e = typeof PLAN !== "undefined" && PLAN && PLAN.entitlement ? PLAN.entitlement() : null;
-      if (e) return !!e.trial_until && Date.parse(e.trial_until) > Date.now(); } catch (x) { return false; }
-    return !!(sbUser && !sbUser.is_anonymous); };
+  // The course colour: any colour, on every plan
   function colPick(){
     const c = nextColor();
-    if (anyColorHere()) return `<span class="ob-colpick" style="--c:${esc(c)}" title="Course colour"><input type="color" name="obColor" value="${esc(c)}" aria-label="Course colour"></span>`;
-    const i = COURSE_COLORS.findIndex(x => x.toLowerCase() === c.toLowerCase());
-    return `<span class="ob-colwrap"><button type="button" class="ob-colpick" data-ob="colors" style="--c:${esc(c)}" title="Course colour" aria-label="Course colour: ${esc(COURSE_COLOR_NAMES[i] || "")}" aria-expanded="false" aria-haspopup="true"></button>
-      <span class="ob-colmenu" role="group" aria-label="Course colour" hidden>${COURSE_COLORS.map((x, j) => `<button type="button" class="ob-colsw" data-ob="color" data-id="${x}" style="--c:${x}" aria-label="${esc(COURSE_COLOR_NAMES[j] || "Colour " + (j + 1))}" aria-pressed="${j === i}" title="${esc(COURSE_COLOR_NAMES[j] || "")}"></button>`).join("")}</span></span>`;
+    return `<span class="ob-colpick" style="--c:${esc(c)}" title="Course colour"><input type="color" name="obColor" value="${esc(c)}" aria-label="Course colour"></span>`;
   }
   // the colour the next course gets: the one picked with the dot, else the next unused one
   function nextColor(){ return newColor || autoColor(); }
@@ -518,9 +609,51 @@
     applyChanges([{kind: "course", id: nc.id, after: nc}], "");
     added.push(nc.id); newColor = null;
     if (quiet) return;
-    cMsg = `Added ${nc.name}. Add another, or choose Next.`;
+    cMsg = `Added ${nc.name}. Add another, or a deadline for it below.`;
     show(step);
     const f = $("#obCode"); if (f) try { f.focus({preventScroll: true}); } catch (e) {}
+  }
+
+  // A deadline typed by hand. The title is read like the quick-add bar ("bio quiz fri" gives a quiz due Friday); the date picked wins.
+  // quiet: on the way to another step, so a half-filled one is left (it needs a date) and nothing is said or redrawn
+  function addDeadline(quiet){
+    const ti = $("#obDTitle"), di = $("#obDDue"), ci = $("#obDCourse");
+    const raw = ((ti || {}).value || "").trim(), picked = (di || {}).value || "";
+    if (!raw && !picked) { if (!quiet) { say("Type what's due first."); if (ti) ti.focus(); } return; }
+    let d = {}; try { d = window.SBCAPTURE && raw ? SBCAPTURE.line(raw) || {} : {}; } catch (e) { d = {}; }
+    const due = isDate(picked) ? picked : isDate(d.due) ? d.due : "";
+    if (!raw) { if (!quiet) { say("Type what's due first."); if (ti) ti.focus(); } return; }
+    if (!due) { if (!quiet) { say("Pick a due date, or type one, like \"fri\"."); if (di) di.focus(); } return; }
+    const type = TYPES.includes(d.type) ? d.type : "Assignment";
+    const cid = (ci && ci.value && state.courses[ci.value] ? ci.value : "") || (d.courseId && state.courses[d.courseId] ? d.courseId : "");
+    // the words the date came from stay in the title only when the date was picked instead
+    const title = (!isDate(picked) && d.title ? d.title : raw).trim().slice(0, 200) || raw;
+    let start = due ? addDays(due, -(SPAN[type] ?? 3)) : todayISO(); if (start < todayISO()) start = todayISO();
+    const t = newTask({title, type, courseId: cid, due, time: !isDate(picked) && d.time ? d.time : "", start, hours: null, priority: MILESTONE(type) ? "high" : "med", difficulty: "med"});
+    applyChanges([{kind: "task", id: t.id, after: t}], "");
+    lastCourse = cid;
+    if (quiet) return;
+    cMsg = `Added ${title}, ${relDue(t).replace(/^Due /, "due ")}.${openDl().length < 3 ? " Add another, or choose " + (STEPS[step + 1] && STEPS[step + 1].id === "done" ? "See My Plan" : "Next") + "." : ""}`;
+    show(step);
+    const f = $("#obDTitle"); if (f) try { f.focus({preventScroll: true}); } catch (e) {}
+  }
+
+  // A calendar link pasted here goes to the school site it's from. Reading it needs a Studyboard account on the website (or the
+  // desktop app); without one, that site's Connect sheet explains and comes back to paste it after the free account is made
+  function feedGo(){
+    const inp = $("#obFeed"), v = ((inp || {}).value || "").trim().replace(/^webcals?:\/\//i, "https://");
+    if (!v) { say("Paste your calendar link first. Where to Find Your Calendar Link shows how."); if (inp) inp.focus(); return; }
+    let L = null; try { L = ["canvas", "brightspace", "blackboard", "moodle", "schoology"].map(k => window.SBLMS && SBLMS[k]).find(x => x && x.P && x.P.feedRx && x.P.feedRx.test(v)) || null; } catch (e) { L = null; }
+    if (!L) { say("That doesn't look like a Canvas or Brightspace calendar link. Check Where to Find Your Calendar Link, then copy it again."); if (inp) inp.focus(); return; }
+    let reads = false; try { reads = sbActive() || !!lmsBridge(); } catch (e) { reads = false; }
+    if (!reads || !L.feedConnect) { leaveTo(() => L.bsSheet()); return; }
+    away = {step};
+    say(`Reading your ${L.P.name} calendar…`);
+    Promise.resolve(L.feedConnect(v)).then(okd => {
+      // it didn't work and nothing opened over the setup: stay here (its own message says why)
+      if (!okd && dlg.querySelector(".sheet.ob")) { away = null; say(""); }
+      else if (!dlg.open) setTimeout(checkReturn, 250);
+    }).catch(e => { console.warn("calendar link", e); if (dlg.querySelector(".sheet.ob")) { away = null; say(`Couldn't read that ${L.P.name} calendar link. Try again in a minute.`); } });
   }
 
   function setHours(v){
@@ -587,7 +720,9 @@
   });
 
   const WSPIN = "sb:welcomeSpin"; let tourNext = false;
-  function finish(completed, firstTask){
+  // plan: Open Today's Plan, so the Board opens on Today's Plan (not the Task Board) whichever it was left on
+  function finish(completed, firstTask, plan){
+    if (completed && plan) { ui.bview = "plan"; try { localStorage.setItem("studyboard:bview", "plan"); } catch (e) {} }
     if (completed) flushCourse();
     if (completed && !extra()) { try { if (window.SBSEM && SBSEM.suggestTimes) SBSEM.suggestTimes(since); } catch (e) { console.warn("suggested times", e); } }
     noteEnd();
@@ -639,7 +774,7 @@
   function check(){
     if (isDone()) { stop(); releaseQuote(); return; }
     if (!settled()) return;
-    if (!isEmpty()) { markDone(); stop(); releaseQuote(); return; }
+    if (!isEmpty()) { markDone(false); stop(); releaseQuote(); return; }
     if (dlg.open || document.getElementById("qod") || document.hidden) return;
     stop(); quoteHeld = null;
     try { if (window.SBSTREAK) SBSTREAK.newUser(); } catch (e) {}
@@ -652,7 +787,10 @@
   function start(kind){
     mode = ["more", "all", "backup", "theme"].includes(kind) ? kind : "first";
     const ids = {first: FIRST, more: MORE, backup: BACKUP, theme: THEME}[mode] || null;
-    STEPS = ALL_STEPS.filter(x => (!ids || ids.includes(x.id)) && (x.id !== "backups" || backupsHere()) && (x.id !== "pro" || proHere())); cheered = false; finishing = false; step = 0; dir = 1; added = []; remindersOk = false; remindersMsg = ""; deviceTab = null; newColor = null; away = null; since = Date.now(); skipped = false; queue = []; cMsg = ""; show(0); }
+    // (the day-2 extras skip reminders once the reminders card has set them up)
+    STEPS = ALL_STEPS.filter(x => (!ids || ids.includes(x.id)) && (x.id !== "backups" || backupsHere()) && (x.id !== "pro" || proHere()) && (x.id !== "reminders" || mode !== "more" || !remGet().done));
+    if (mode === "first" && !setupGet().firstRunAt) setupSet({firstRunAt: Date.now()});
+    lastCourse = ""; cheered = false; finishing = false; step = 0; dir = 1; added = []; remindersOk = false; remindersMsg = ""; deviceTab = null; newColor = null; away = null; since = Date.now(); skipped = false; queue = []; cMsg = ""; show(0); }
 
   hook("boot", () => {
     if (isDone()) return;
@@ -672,6 +810,9 @@
   hook("act", act => {
     if (act === "ob-more-hide") { moreSet({hide: Date.now()}); render(); toast("Okay. You'll find all of these in Settings."); return true; }
     if (act === "ob-backup-hide") { bkSet({hide: Date.now()}); render(); toast("Okay. Automatic backups are in Settings whenever you want them."); return true; }
+    if (act === "ob-remind-hide") { remSet({hide: Date.now()}); render(); toast("Okay. Reminders are in Settings whenever you want them."); return true; }
+    // the Reminders step's own button does the same: the reminders sheet (60-reminders.js)
+    if (act === "ob-remind") { remSet({done: Date.now()}); if (dlg.open) dlg.close(); render(); setTimeout(() => { if (!fire("reminders-setup").some(Boolean)) toast("Reminders are in Settings."); }, 40); return true; }
     const kind = {"ob-replay": "all", "ob-more": "more", "ob-backup": "backup", "ob-theme": "theme"}[act];
     if (!kind) return false;
     if (dlg.open) dlg.close();
@@ -683,14 +824,44 @@
      It waits while the Getting Started checklist is still on the Board, so only one card shows at a time. */
   const moreDue = () => { const m = moreGet(); return !!m.at && !m.hide && !m.done && Date.now() - m.at > 20 * 3600e3 && isDone() && !(window.SBGS && SBGS.showing()); };
 
-  /* Backups are asked about on their own, 3 days after the welcome setup, once there's work worth keeping */
-  const bkDue = () => { const m = moreGet(), b = bkGet(); return !!m.at && !b.hide && !b.done && Date.now() - m.at > 3 * 864e5 && isDone() && backupsHere() && !bkOnText()
+  /* Backups are asked about on their own, about a week after the welcome setup, once there's work worth keeping */
+  const bkDue = () => { const m = moreGet(), b = bkGet(); return !!m.at && !b.hide && !b.done && Date.now() - m.at > 7 * 864e5 && isDone() && backupsHere() && !bkOnText()
     && allTasks().length + coursesArr().length >= 3 && !(window.SBSEM && SBSEM.cardDue && SBSEM.cardDue()) && !(window.SBGS && SBGS.showing()); };
   // tests: open the first run without waiting for an account's sync (there's no network in a test)
   if (window.__SB_TEST) window.SBOB.T.start = k => { try { dlg.close(); } catch (e) {} start(k); };
   window.SBOB.backupDue = bkDue;
   window.SBOB.backupsHere = backupsHere;
   window.SBOB.backupOn = () => !!bkOnText();
+
+  /* Reminders are asked about when they first matter: a deadline is due within 48 hours and reminders were never set up.
+     Only for students who had this first run (setup.firstRunAt), so nothing new shows for anyone who set up before it.
+     It comes before the other cards here, since it can't wait. */
+  const remOn = () => { try { if (DESK) return true; if (typeof Notification !== "undefined" && Notification.permission === "granted") return true; return !!(state.settings && state.settings.reminders); } catch (e) { return false; } };
+  const dueMs = t => { const d = parse(t.due), m = /^(\d\d):(\d\d)$/.exec(t.time || ""); if (m) d.setHours(+m[1], +m[2], 0, 0); else d.setHours(23, 59, 0, 0); return d.getTime(); };
+  const soonDl = () => { const now = Date.now(); return openDl().filter(t => { const at = dueMs(t); return at >= now && at - now <= 48 * 3600e3; }).sort(sortTasks)[0] || null; };
+  const remDue = () => { const r = remGet(); return !r.hide && !r.done && !!setupGet().firstRunAt && isDone() && remindersHooked() && !remOn() && !!soonDl(); };
+  window.SBOB.remindDue = remDue;
+  hook("render", tab => {
+    if (tab !== "board" || inPreview() || window.SBOB.pending() || !remDue()) return;
+    const v = $("#view"), t = soonDl(); if (!v || !t || v.querySelector(".sem-card-b")) return;
+    v.insertAdjacentHTML("afterbegin", `<section class="sem-card-b ob-rm-b" aria-labelledby="obRmT"><div class="sem-cb-t"><b id="obRmT">Get a Heads-Up Before It's Due</b><span>${esc(t.title)} is ${esc(relDue(t).replace(/^Due /, "due "))}. Turn on reminders and Studyboard tells you before deadlines like this one.</span></div>
+      <div class="sem-cb-b"><button type="button" class="btn primary" data-act="ob-remind">Turn On Reminders</button><button type="button" class="link-btn" data-act="ob-remind-hide">Not Now</button></div></section>`);
+  });
+
+  /* The setup milestones (see setupGet at the top): 1+ course and 3+ real deadlines, and Today's Plan seen with that work in it */
+  function trackSetup(tab){
+    const s = setupGet(); if (!s.firstRunAt || (s.readyAt && s.planAt)) return;
+    const patch = {};
+    if (!s.readyAt && coursesArr().length >= 1 && deadlines().length >= 3) patch.readyAt = Date.now();
+    if (!s.planAt && tab === "board" && !document.hidden && !window.SBOB.pending() && !(window.SBTOUR && SBTOUR.active()) && openDl().length) {
+      const p = document.querySelector('#view .bview[data-bview="plan"] .bpane-plan');
+      if (p && !p.querySelector(".bview-empty")) patch.planAt = Date.now();
+    }
+    if (Object.keys(patch).length) setupSet(patch);
+  }
+  hook("render", tab => { try { trackSetup(tab); } catch (e) { console.warn("setup milestones", e); } });
+  window.SBOB.setup = () => Object.assign({}, setupGet());
+
   hook("render", tab => {
     if (tab !== "board" || inPreview() || window.SBOB.pending() || !bkDue()) return;
     const v = $("#view"); if (!v || v.querySelector(".sem-card-b")) return;
@@ -701,7 +872,7 @@
   hook("render", tab => {
     if (tab !== "board" || inPreview() || !moreDue() || window.SBOB.pending()) return;
     const v = $("#view"); if (!v || v.querySelector(".sem-card-b") || (window.SBSEM && SBSEM.cardDue())) return;
-    v.insertAdjacentHTML("afterbegin", `<section class="sem-card-b ob-more-b" aria-labelledby="obMoreT"><div class="sem-cb-t"><b id="obMoreT">A Few More Things</b><span>Reminders, the app and a theme. Each takes about a minute, and all are optional.</span></div>
+    v.insertAdjacentHTML("afterbegin", `<section class="sem-card-b ob-more-b" aria-labelledby="obMoreT"><div class="sem-cb-t"><b id="obMoreT">A Few More Things</b><span>${remGet().done ? "Your study hours, the app and a theme" : "Your study hours, reminders, the app and a theme"}. Each takes about a minute, and all are optional.</span></div>
       <div class="sem-cb-b"><button type="button" class="btn primary" data-act="ob-more">Take a Look</button><button type="button" class="link-btn" data-act="ob-more-hide">Not Now</button></div></section>`);
   });
 })();

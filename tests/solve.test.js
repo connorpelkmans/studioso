@@ -29,4 +29,13 @@ const note = X.noteText(r);
 ok(note.startsWith("Solved: Explain why enzymes stop working at high temperatures.") && note.includes("How to think about it\nIt asks for a cause.") && note.includes("1. Say what an enzyme needs\nIts active site must fit the substrate.\nWhy: Shape is what makes it work.") && note.includes("2. Link heat to shape")
   && note.includes("Answer: The active site changes shape") && note.includes("Check: Does it mention the active site?") && note.includes("Watch out: Saying the enzyme is killed.") && note.includes("Try a similar one: Why does pH affect enzymes?"), "the note has the question, the thinking, each step with its why, the answer, the check and the similar one");
 ok(X.noteText(X.clean({question: "q", answer: "a".repeat(9000), steps: [{title: "t", work: "w"}]})).length <= 7900, "the note fits a note");
+// the app's own calculator for [[ ]] (98-math-ai.js): significant figures when asked for, and e-notation read as a power of ten
+{
+  const w = {}; new Function("window", fs.readFileSync(path.join(__dirname, "..", "src", "js", "98-math-ai.js"), "utf8"))(w);
+  const F = t => w.SBMATHAI.fill(t).text;
+  eq([F("P = [[(0.215+0.0850)*0.0821*300/2.50|3]] atm"), F("n = [[0.215+0.0850|3]] mol"), F("[[2/3|3]] and [[1/3|2]]")], ["P = 2.96 atm", "n = 0.300 mol", "0.667 and 0.33"], "[[expression|N]] rounds to N significant figures, trailing zeros kept");
+  eq([F("[[6.022*10^23*2|4]]"), F("[[0.00001234*1|3]]"), F("[[1500*1|2]] m")], ["1.204 × 10^24", "1.23 × 10^-5", "1,500 m"], "very large and small values and whole numbers");
+  eq([F("x = [[8/2]]"), F("$[[12.5*3]]"), F("[[0.0850/0.300]]")], ["x = 4", "$37.50", "0.283333"], "no bar: as before");
+  eq(F("[[6.022e23*2]]"), "1.2044 × 10^24", "e-notation is a power of ten (it was read as the letter e: 752.996686)");
+}
 console.log(`solve.test: ${n} checks passed`);

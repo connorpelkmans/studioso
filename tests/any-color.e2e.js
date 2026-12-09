@@ -1,4 +1,4 @@
-// node tests/any-color.e2e.js (Playwright + Chromium): picking any course or note color is Pro; the set colors stay free
+// node tests/any-color.e2e.js (Playwright + Chromium): any course or note color is free on every plan, and still works on Pro
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const root = path.join(__dirname, "..");
@@ -26,22 +26,21 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     });
     await setup();
 
-    // Free plan: both rainbows wear PRO and open the Pro sheet, not a color picker
-    ok(await page.evaluate(() => window.__sbAnyColor.locked()), "with the paywall on, a free account can't pick any color");
+    // Free plan: any course colour and any note colour are free (they used to be Pro); no PRO badge, no Pro sheet
+    ok(await page.evaluate(() => window.__sbAnyColor.locked()), "the paywall is on for this free account (Pro-only extras stay locked)");
     await page.evaluate(() => window.__sbAnyColor.course(window.__sbApp.state.courses.anyc));
-    await page.waitForSelector(".cc-custom.locked .pro-badge");
-    ok(await page.evaluate(() => document.querySelector("#ccPick").disabled), "the course color picker itself is switched off");
-    await page.click(".cc-custom.locked");
-    await page.waitForSelector(".plan-sheet", {timeout: 5000});
-    ok(/any course color/i.test(await page.textContent(".plan-sheet")), "the course rainbow opens the Pro sheet, saying why");
+    await page.waitForSelector(".cc-custom");
+    ok(await page.evaluate(() => !document.querySelector(".cc-custom.locked, .cc-custom .pro-badge") && !document.querySelector("#ccPick").disabled), "on the free plan the course rainbow opens the colour picker, with no PRO badge");
+    await page.click(".cc-custom");
+    await page.waitForTimeout(300);
+    ok(!(await page.$(".plan-sheet")), "the course rainbow doesn't open the Pro sheet");
     await page.evaluate(() => window.__sbApp.dlg.close());
     await page.evaluate(() => window.__sbAnyColor.note("anyn"));
-    await page.waitForSelector('.note.editing .nc-any.locked .pro-badge');
-    ok(!(await page.$(".note.editing .nc-pick")), "the note rainbow has no color picker on the free plan");
-    await page.click(".note.editing .nc-any.locked");
-    await page.waitForSelector(".plan-sheet", {timeout: 5000});
-    ok(/any note color/i.test(await page.textContent(".plan-sheet")), "the note rainbow opens the Pro sheet, saying why");
-    await page.evaluate(() => window.__sbApp.dlg.close());
+    await page.waitForSelector(".note.editing .nc-pick");
+    ok(!(await page.$(".note.editing .nc-any.locked, .note.editing .nc-any .pro-badge")), "the note rainbow has a colour picker and no PRO badge on the free plan");
+    await page.evaluate(() => { const i = document.querySelector(".note.editing .nc-pick"); i.value = "#0f766e"; i.dispatchEvent(new Event("change", {bubbles: true})); });
+    await page.waitForFunction(() => window.__sbApp.state.notes.anyn.color === "#0f766e", null, {timeout: 5000});
+    ok(!(await page.$(".plan-sheet")), "on the free plan, picking any note colour saves it, with no Pro sheet");
     await page.click('.note.editing .nc[data-color="pink"]');
     ok(await page.evaluate(() => window.__sbApp.state.notes.anyn.color === "pink"), "the six set note colors stay free");
 
@@ -51,6 +50,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await page.evaluate(() => { const i = document.querySelector(".note.editing .nc-pick"); i.value = "#1e3a8a"; i.dispatchEvent(new Event("change", {bubbles: true})); });
     await page.waitForFunction(() => window.__sbApp.state.notes.anyn.color === "#1e3a8a", null, {timeout: 5000});
     ok(true, "on Pro, picking a note color saves it");
+    await page.waitForFunction(() => { const el = document.querySelector('.note[data-note="anyn"]'); return el && el.classList.contains("note-dark"); }, null, {timeout: 5000}).catch(() => {});
     const look = await page.evaluate(() => { const el = document.querySelector('.note[data-note="anyn"]'); return {bg: getComputedStyle(el).backgroundColor, dark: el.classList.contains("note-dark")}; });
     ok(look.bg === "rgb(30, 58, 138)" && look.dark, "the note shows the picked color, with light text on a dark color");
     await page.evaluate(() => window.__sbAnyColor.course(window.__sbApp.state.courses.anyc));

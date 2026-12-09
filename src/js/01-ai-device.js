@@ -256,14 +256,14 @@ async function devReadParts(parts, {onStatus, signal, auto}){
       let r;
       try { r = await SBOCR.readPdf(u8, {onStatus, signal}); }
       catch (e) { if (e && (e.code === "aborted" || e.code === "ocr-failed")) throw e; throw Object.assign(aiErr("device-files", `${L} couldn't open this PDF. It may be damaged or locked.`), {detail: String(e && e.message || e)}); }
-      if (r.text.length < 30 || r.conf < OCR.unreadable) throw devUnreadable(r, "file");
+      if (r.text.length < 30 || SBOCR.unreadable(r)) throw devUnreadable(r, "file");
       out.push({text: `${DEV_OCR_SAID} (a scanned PDF${r.conf < OCR.hard ? "; parts were hard to read, so a few words may be wrong" : ""}${r.cut ? `; only its first ${r.pages.length} of ${r.total} pages` : ""}):\n\n${r.text}`});
       continue;
     }
     if (!/^image\//.test(mime)) throw aiErr("device-files", `${L} can't read this kind of file. Studyboard AI Pro or an AI key in Settings, AI Features can.`);
     if (onStatus) onStatus("Reading the words in your picture on this device…");
     const r = await SBOCR.readImage(d, {signal, onProgress: x => onStatus && onStatus(`Reading the words in your picture on this device… ${Math.round(x * 100)}%`)});
-    if (r.text.length >= 15 && r.conf >= OCR.unreadable) { if (onStatus) onStatus(`Read the words in your picture. ${devLabel()} is writing it up now…`); out.push({text: `${DEV_OCR_SAID}${r.conf < OCR.hard ? " (parts were hard to read, so a few words may be wrong)" : ""}:\n\n${r.text}`}); continue; }
+    if (r.text.length >= 15 && !SBOCR.unreadable(r)) { if (onStatus) onStatus(`Read the words in your picture. ${devLabel()} is writing it up now…`); out.push({text: `${DEV_OCR_SAID}${r.conf < OCR.hard ? " (parts were hard to read, so a few words may be wrong)" : ""}:\n\n${r.text}`}); continue; }
     // no readable words: the model looks at the picture itself if it can (a diagram), else the student is told
     if (DEVAI.images && r.text.length < 15) { out.push(p); continue; }
     throw devUnreadable(r, "picture");

@@ -213,8 +213,13 @@
       .replace(/((?:xlink:)?href=")#([^"]+)"/g, (m, a, id) => ids.has(id) ? `${a}#${id}${suf}"` : m);
   }
   // The whole rig as SVG
+  // A Pro companion whose theme's pack isn't here (its art ships only in the pack): its picture, until the pack comes
+  // (stills/comp/<id>.webp, made by scripts/theme-stills.js: the companion with a margin of 15% all round, like stillUrl's)
+  const stubImg = c => `stills/comp/${encodeURIComponent(c.id)}.webp`;
+  document.addEventListener("error", e => { const im = e.target; if (im && im.tagName === "IMG" && /^stills\/comp\//.test(im.getAttribute("src") || "")) im.style.visibility = "hidden"; }, true);
   function rigSvg(c, o){
     o = o || {};
+    if (c.stub) return `<svg class="cp-svg cp-stub" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="open" data-m="neutral" data-prop=""><g class="cp-rig"><g class="cp-bodyg"><image href="${stubImg(c)}" x="${-VB * 0.15}" y="${-VB * 0.15}" width="${VB * 1.3}" height="${VB * 1.3}"/></g><g class="cp-headg"></g></g></svg>`;
     const P = c.parts, A = c.anchors, rot = o.rot || {};
     const g = (name, pivot, extra) => {
       const v = P[name], inner = partSvg(v); if (!inner) return "";
@@ -1383,6 +1388,13 @@
   function hideBubble(){ clearTimeout(bubbleT); bubbleIdea = null; bubbleAsk = false; askFlow = false; if (front) { const b = front.querySelector(".cp-bubble"); if (b) b.classList.remove("on", "has-idea", "asking", "cp-think"); } guardSoon("bubble", 300);
     // still waiting on the AI (a tap said something over the dots): the dots come back
     try { if (thinkWant) aiThinkingAgain(); } catch (e) {} }
+  /* A line said on its own (the daily hello: say with ambient) gives way: a toast coming up hides it (the bubble sits where the
+     toast goes, by the bottom bar), and so does the student scrolling, so it never stays over a notice or what they're reading.
+     While a toast is up, the hello waits for it to go. */
+  const toastUp = () => { try { return typeof TOAST_EL !== "undefined" && TOAST_EL.isConnected && TOAST_EL.classList.contains("show"); } catch (e) { return false; } };
+  const plainBubble = () => { const b = front && front.querySelector(".cp-bubble.on.cp-ambient"); return !!b && !bubbleIdea && !bubbleAsk && !b.classList.contains("asking") && !b.classList.contains("cp-think") && !b.classList.contains("has-idea"); };
+  document.addEventListener("sb-toast", () => { if (plainBubble()) hideBubble(); });
+  ["wheel", "touchmove"].forEach(ev => document.addEventListener(ev, () => { if (plainBubble()) hideBubble(); }, {passive: true, capture: true}));
   let bRects = null, bRectsAt = 0;
   const bubbleRects = () => { const n = performance.now(); if (!bRects || n - bRectsAt > 700) { try { bRects = contentRects({t: 0, b: innerHeight}); } catch (e) { bRects = []; } bRectsAt = n; } return bRects; };
   // Where the bubble goes
@@ -1438,27 +1450,105 @@
   }
   // The first time it's out each local day (or right after signing in), it says hello by name
   const HELLO_KEY = "studyboard:comp:helloDay";
+  /* The daily hello: "Happy Monday, Sam!" (a few ways for each day of the week), and on a holiday its own greeting instead
+     ("Merry Christmas, Sam!"). Holidays: fixed dates, Easter and the moving ones by year (2026 to 2030); July 4th and Thanksgiving
+     by the home country (SBSCHOOL.country(): the United States or Canada), the rest for everyone. Without a name, the same
+     lines without it. hello(iso) gives the lines for a date (for tests and previews). */
+  const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const DAY_LINES = {
+    0: ["Happy Sunday, {n}! A calm day to get ready for the week.", "Happy Sunday, {n}! Rest counts too."],
+    1: ["Happy Monday, {n}! Fresh week, fresh start.", "Happy Monday, {n}! Let's ease into the week together."],
+    2: ["Happy Tuesday, {n}! Monday's done. We've got this.", "Happy Tuesday, {n}! Let's keep it rolling."],
+    3: ["Happy Wednesday, {n}! Halfway through the week!", "Happy hump day, {n}!"],
+    4: ["Happy Thursday, {n}! The weekend's in sight.", "Happy Thursday, {n}! Almost there."],
+    5: ["Happy Friday, {n}! You made it!", "Happy Friday, {n}! Weekend's nearly here."],
+    6: ["Happy Saturday, {n}! Something light today?", "Happy Saturday, {n}! A little study, a lot of rest."]
+  };
+  const DAY_ANY = ["Happy {d}, {n}!", "Hey {n}, happy {d}!", "Happy {d}, {n}! Glad you're here.", "Happy {d}, {n}! Let's make it a good one."];
+  // moving holidays by year: Lunar New Year, Ramadan's first day, Eid al-Fitr, Holi, Mid-Autumn, Diwali and Hanukkah's first day
+  const MOVING = {
+    lunar: {2026: "02-17", 2027: "02-06", 2028: "01-26", 2029: "02-13", 2030: "02-03"},
+    ramadan: {2026: "02-18", 2027: "02-08", 2028: "01-28", 2029: "01-16", 2030: "01-05"},
+    eid: {2026: "03-20", 2027: "03-10", 2028: "02-27", 2029: "02-15", 2030: "02-05"},
+    holi: {2026: "03-04", 2027: "03-22", 2028: "03-11", 2029: "03-01", 2030: "03-20"},
+    midautumn: {2026: "09-25", 2027: "09-15", 2028: "10-03", 2029: "09-22", 2030: "09-12"},
+    diwali: {2026: "11-08", 2027: "10-29", 2028: "10-17", 2029: "11-05", 2030: "10-26"},
+    hanukkah: {2026: "12-05", 2027: "12-25", 2028: "12-13", 2029: "12-02", 2030: "12-21"}
+  };
+  const HOL_LINES = {
+    newyear: ["Happy New Year, {n}!", "Happy New Year, {n}! Here's to a great one.", "Happy New Year, {n}! New year, fresh pages."],
+    nye: ["Happy New Year's Eve, {n}!", "Happy New Year's Eve, {n}! Almost a fresh start.", "Last day of the year, {n}! Happy New Year's Eve!"],
+    lunar: ["Happy Lunar New Year, {n}!", "Happy Lunar New Year, {n}! Wishing you luck all year.", "Happy Lunar New Year, {n}! A lucky year to you."],
+    valentines: ["Happy Valentine's Day, {n}!", "Happy Valentine's Day, {n}! You're my favorite study buddy.", "Happy Valentine's Day, {n}! Sending you a heart."],
+    ramadan: ["Ramadan Mubarak, {n}!", "Ramadan Mubarak, {n}! Wishing you a peaceful month."],
+    eid: ["Eid Mubarak, {n}!", "Eid Mubarak, {n}! Wishing you a joyful Eid.", "Eid Mubarak, {n}! Enjoy the celebrations."],
+    holi: ["Happy Holi, {n}!", "Happy Holi, {n}! A colorful day to you.", "Happy Holi, {n}! Have a bright one."],
+    stpatricks: ["Happy St. Patrick's Day, {n}!", "Happy St. Patrick's Day, {n}! Feeling lucky?", "Happy St. Paddy's Day, {n}!"],
+    easter: ["Happy Easter, {n}!", "Happy Easter, {n}! Hope it's a sweet one.", "Happy Easter, {n}! Enjoy the day."],
+    canada: ["Happy Canada Day, {n}!", "Happy Canada Day, {n}! Enjoy the fireworks.", "Happy Canada Day, {n}! Have a great one."],
+    july4: ["Happy Fourth of July, {n}!", "Happy 4th, {n}! Enjoy the fireworks.", "Happy Independence Day, {n}!"],
+    midautumn: ["Happy Mid-Autumn Festival, {n}!", "Happy Mid-Autumn Festival, {n}! Enjoy the mooncakes.", "Happy Moon Festival, {n}!"],
+    halloween: ["Happy Halloween, {n}!", "Boo! Happy Halloween, {n}!", "Happy Halloween, {n}! A spooky study session?"],
+    muertos: ["Feliz Día de Muertos, {n}!", "Feliz Día de Muertos, {n}. Remembering with love today."],
+    diwali: ["Happy Diwali, {n}!", "Happy Diwali, {n}! Wishing you a bright one.", "Happy Diwali, {n}! Light and joy to you."],
+    thanksgiving: ["Happy Thanksgiving, {n}!", "Happy Thanksgiving, {n}! I'm thankful for you.", "Happy Thanksgiving, {n}! Enjoy the feast."],
+    hanukkah: ["Happy Hanukkah, {n}!", "Chag sameach, {n}! Happy Hanukkah!", "Happy Hanukkah, {n}! Wishing you a bright night."],
+    xmaseve: ["Merry Christmas Eve, {n}!", "Merry Christmas Eve, {n}! Almost here!", "Merry Christmas Eve, {n}! Cozy night ahead."],
+    xmas: ["Merry Christmas, {n}!", "Merry Christmas, {n}! I hope it's a cozy one.", "Merry Christmas, {n}! Rest is the best present today."]
+  };
+  // the holiday on a date (YYYY-MM-DD), or "": one a day (Christmas before Hanukkah on the day they share)
+  function holidayOn(iso){
+    const y = +iso.slice(0, 4), m = iso.slice(5), cc = (() => { try { return window.SBSCHOOL ? SBSCHOOL.country() : ""; } catch (e) { return ""; } })();
+    const days = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5);
+    const on = (k, len) => { const d = MOVING[k][y]; if (!d) return false; const n = days(y + "-" + d, iso); return n >= 0 && n < (len || 1); };
+    const easter = (() => { try { return window.SBSCHOOL && SBSCHOOL.easter ? SBSCHOOL.easter(y) : ""; } catch (e) { return ""; } })();
+    const nthDay = (mo, wd, n) => { const f = new Date(Date.UTC(y, mo - 1, 1)), d = 1 + (wd - f.getUTCDay() + 7) % 7 + (n - 1) * 7; return String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0"); };
+    if (m === "12-25") return "xmas";
+    if (m === "01-01") return "newyear";
+    if (m === "12-31") return "nye";
+    if (m === "12-24") return "xmaseve";
+    if (m === "02-14") return "valentines";
+    if (m === "03-17") return "stpatricks";
+    if (m === "10-31") return "halloween";
+    if (m === "11-02") return "muertos";
+    if (cc === "US" && m === "07-04") return "july4";
+    if (cc === "CA" && m === "07-01") return "canada";
+    if ((cc === "US" && m === nthDay(11, 4, 4)) || (cc === "CA" && m === nthDay(10, 1, 2))) return "thanksgiving";
+    if (easter === iso) return "easter";
+    for (const k of ["lunar", "eid", "holi", "midautumn", "diwali", "ramadan"]) if (on(k)) return k;
+    if (on("hanukkah", 8)) return "hanukkah";
+    return "";
+  }
+  // the lines for a date: the holiday's, else that day of the week's (its own ways and the ones every day has)
+  function hello(iso, n){
+    const h = holidayOn(iso), d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10))).getUTCDay();
+    const pool = h ? HOL_LINES[h] : DAY_LINES[d].concat(DAY_ANY);
+    // without a name: the same line with ", {n}" (or " {n}") taken out
+    return {holiday: h, lines: pool.map(l => l.replace(/\{d\}/g, DAYS[d]).replace(/\{n\}/g, n || "\u0000").replace(/,? ?\u0000/g, "").replace(/^Hey, /, "Hey, ").replace(/\s+([!.?])/g, "$1"))};
+  }
   function dailyHello(){
     try {
       if (!talkOn() || !act || !cur || !box || box.hidden || document.hidden || mood !== "idle") return;
       if (window.SBESS && !SBESS.shows("companion-lines")) return;
-      const t = todayISO(), n = userName(); if (!n || localStorage.getItem(HELLO_KEY) === t) return;
+      const t = todayISO(), n = userName(); if (localStorage.getItem(HELLO_KEY) === t) return;
+      // a toast is up where the bubble would go: say hello once it's gone
+      if (toastUp()) { setTimeout(dailyHello, 2500); return; }
       localStorage.setItem(HELLO_KEY, t);
-      const h = new Date().getHours();
-      const pool = h >= 22 || h < 5 ? [`Still up, ${n}? Let's keep it gentle tonight.`, `Hi ${n}. A little night study?`]
-        : h < 11 ? [`Good morning, ${n}!`, `Morning, ${n}! Ready for today?`] : h < 17 ? [`Good afternoon, ${n}!`, `Hi ${n}! Good to see you.`] : [`Good evening, ${n}!`, `Hi ${n}! How was your day?`];
-      say(pick(pool), {again: true, name: false});
+      const g = hello(t, n);
+      say(pick(g.lines), {again: true, name: false, cheer: !!g.holiday, ambient: true});
     } catch (e) {}
   }
   function say(text, opts){
     if (!front || !cur || !box || box.hidden || document.hidden || !text) return;
     askFlow = false; // a new line isn't Ask's (Ask's answer marks itself again once it's said)
     opts = opts || {};
+    if (opts.ambient && toastUp()) return;
     text = withName(text, opts);
     if (!opts.again && !SPEECH.ok(text)) return;
     SPEECH.note(text, opts.cat || pickedCat[SPEECH.norm(text)]);
     const b = front.querySelector(".cp-bubble");
     b.classList.remove("on", "has-idea", "asking", "long", "cheer", "cp-think");
+    b.classList.toggle("cp-ambient", !!opts.ambient);
     if (opts && opts.long) b.classList.add("long");
     if (opts.cheer || /^(WOO|YES|YAY|Woohoo|Yay|Hooray)\b/.test(text)) b.classList.add("cheer");
     b.innerHTML = `<span class="cp-b-t"></span>`;
@@ -1644,7 +1734,6 @@
     BR.energy = clamp01(baseEnergy(new Date().getHours()) + (DAY_MOOD[BR.dayMood] || 0) - Math.min(0.3, idleMin * 0.03) + (BR.taskDone && Date.now() - BR.taskDone.at < 20 * 60000 ? 0.12 : 0));
     if (mood === "idle" && !running && idleMin >= 4 && !busy()) setMood("nap");
     aiSeen();
-    if ((aiRead().queue || []).length) aiFlush();
   }
   let tickT = 0;
   const startTick = () => { clearInterval(tickT); tickT = setInterval(() => { if (!document.hidden && act) { dailyHello(); think(); } }, 60000); };
@@ -1748,7 +1837,7 @@
     const running = typeof pomo !== "undefined" && pomo && pomo.running;
     setMood(keepMood || (running ? (pomo.mode === "focus" ? (c.sleepy ? "doze" : "study") : "break") : "idle"));
     startTick();
-    if (first) { setTimeout(greet, 1500); setTimeout(dailyHello, 2600); setTimeout(() => { welcomeBack(); weekCheck(); aiMaybe("open"); }, 6000); }
+    if (first) { setTimeout(greet, 1500); setTimeout(dailyHello, 2600); }
   }
   function applyVars(){
     if (!layer || !cur) return;
@@ -2098,14 +2187,6 @@
     return "";
   }
   function tapLineRaw(){
-    const m = momentLine(); if (m) return m;
-    const plan = aiPlan(), kinds = contextKinds();
-    if (plan) {
-      const special = plan.lines.filter(l => l.trigger !== "tap" && kinds.includes(l.trigger)).map(l => l.text);
-      const general = plan.lines.filter(l => l.trigger === "tap").map(l => l.text);
-      if (special.length && Math.random() < 0.55) return pickFrom("ai:s", special);
-      if (general.length && Math.random() < 0.6) return pickFrom("ai:g", general);
-    }
     if (mood === "study" || mood === "doze") return pickFrom(cur.id + ":focus", ownLines("focus"));
     if (mood === "break") return pickFrom(cur.id + ":break", ownLines("break"));
     if (!helloSaid) { helloSaid = true; return pickFrom(cur.id + ":hello", ownLines("hello")); }
@@ -2121,9 +2202,7 @@
   function ideaNow(){
     if (typeof pomo !== "undefined" && pomo && pomo.running) return null;
     if (dismissedIdea()) return null;
-    const plan = aiPlan();
     const est = estIdea(); if (est) return est;
-    if (plan && plan.idea) { const i = plan.idea; if (ideaValid(i)) return i; }
     try {
       const F = FOCUS || computeFocus(), top = F && F.ranked && F.ranked.find(x => x.alloc > 0 && x.t.status !== "done" && canDoNow(x.t) && !x.t.xs);
       if (top) return {text: fitsT(top.t.title, 30) ? `I picked ${cleanT(top.t.title)} for you! Focus on it together?` : "I picked your next task! Want to focus on it together?", action: "focus", taskId: top.t.id, local: true};
@@ -2177,16 +2256,17 @@
   }
 
   /* The AI layer (optional) */
-  const AI_KEY = "studyboard:comp:ai", LITE_MAX = 50, PAID_MAX = 4, GAP_MS = 2 * 60000;
+  // The AI is only asked when the student asks the companion something (Ask Me). Its chatter (taps, idle, after a task or a focus
+  // session, greetings) is always its own built-in lines (ownLines, GENERIC, memoryLines): it used to ask the AI for a day of lines and
+  // for lines for each moment, which sent a summary of the day with no visible gain
+  const AI_KEY = "studyboard:comp:ai", LITE_MAX = 50, PAID_MAX = 4;
   const LITE = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"].filter(m => typeof AI_MODELS === "undefined" || AI_MODELS.includes(m));
-  const TRIGGERS = ["tap", "focus", "task", "morning", "evening", "exam", "streak", "rest"];
-  const ABOUT = ["task", "focus", "welcome", "exam", "week", "tap"];
-  const MOODS = Object.keys(DAY_MOOD);
   const aiRead = () => { try { const s = JSON.parse(localStorage.getItem(AI_KEY) || "{}"); return s && typeof s === "object" ? s : {}; } catch (e) { return {}; } };
   const aiWrite = s => { try { localStorage.setItem(AI_KEY, JSON.stringify(s)); } catch (e) {} };
   const today0 = s => { const d = todayISO(); if (s.day !== d) { s.day = d; s.n = 0; s.used = {}; } return s; };
-  let awayMs = (() => { const s = aiRead(); return s.seen ? Date.now() - s.seen : Infinity; })();
   function aiSeen(){ const s = aiRead(); s.seen = Date.now(); aiWrite(s); }
+  // (what the old AI-written lines left behind)
+  { const s = aiRead(); if (s.plan || s.moments || s.queue) { delete s.plan; delete s.moments; delete s.queue; delete s.weekDay; aiWrite(s); } }
   addEventListener("pagehide", aiSeen);
   const smartOn = () => cfg().ai !== false;
   function aiMode(){
@@ -2208,11 +2288,6 @@
     if (Date.now() - (s.last || 0) < gap) return false;
     return m;
   }
-  function aiPlan(){
-    const s = aiRead(), p = s.plan;
-    if (!p || p.day !== todayISO() || !cur || p.comp !== cur.id || !smartOn()) return null;
-    return p;
-  }
   const BAD = /\b(fail\w*|lazy|stupid|dumb|disappoint\w*|should have|behind|blood|needle\w*|inject\w*|patient\w*|diagnos\w*|death|die|dying|kill\w*|suicid\w*|shame\w*|guilt\w*|hate|worthless|weight|diet)\b/i;
   const BAD_ASK = /\b(stupid|dumb|lazy|worthless|shame\w*|guilt\w*|hate|suicid\w*|kill yourself)\b/i;
   function cleanLine(s, max, bad){
@@ -2229,35 +2304,6 @@
     const text = cleanLine(d.text, 70), taskId = d.action === "focus" ? refs[String(d.ref || "").trim()] : null;
     return text && (d.action === "review" || taskId) ? {text, action: d.action, taskId} : null;
   }
-  function cleanPlan(d, refs){
-    if (!d || typeof d !== "object") return null;
-    const seen = new Set(), lines = [];
-    (Array.isArray(d.lines) ? d.lines : []).forEach(l => {
-      if (!l || !TRIGGERS.includes(l.trigger)) return;
-      const t = cleanLine(l.text, 60); if (!t || seen.has(t.toLowerCase())) return;
-      seen.add(t.toLowerCase()); lines.push({trigger: l.trigger, text: t});
-    });
-    if (lines.length < 3) return null;
-    return {mood: MOODS.includes(d.mood) ? d.mood : "calm", lines: lines.slice(0, 14), idea: cleanIdea(d.idea, refs)};
-  }
-  function cleanPack(d){
-    if (!d || typeof d !== "object") return [];
-    const seen = new Set(), out = [];
-    (Array.isArray(d.lines) ? d.lines : []).forEach(l => {
-      if (!l || !ABOUT.includes(l.about)) return;
-      const t = cleanLine(l.text, 60); if (!t || seen.has(t.toLowerCase())) return;
-      seen.add(t.toLowerCase()); out.push({about: l.about, text: t});
-    });
-    return out.slice(0, 10);
-  }
-  const PLAN_SCHEMA = {type: "OBJECT", properties: {
-    mood: {type: "STRING", enum: MOODS, description: "The companion's mood for today"},
-    lines: {type: "ARRAY", description: "8 to 12 short lines", items: {type: "OBJECT", properties: {trigger: {type: "STRING", enum: TRIGGERS}, text: {type: "STRING", description: "Under 60 characters, in character"}}, required: ["trigger", "text"]}},
-    idea: {type: "OBJECT", description: "Optional: one small thing to offer if the student taps the companion", properties: {text: {type: "STRING", description: "A question under 70 characters"}, action: {type: "STRING", enum: ["focus", "review", "none"]}, ref: {type: "STRING", description: "t1, t2 or t3 for a focus idea"}}}
-  }, required: ["mood", "lines"]};
-  const PACK_SCHEMA = {type: "OBJECT", properties: {
-    lines: {type: "ARRAY", description: "2 short lines for each moment listed, plus 3 fresh tap lines if asked", items: {type: "OBJECT", properties: {about: {type: "STRING", enum: ABOUT}, text: {type: "STRING", description: "Under 60 characters, in character"}}, required: ["about", "text"]}}
-  }, required: ["lines"]};
   const ASK_SCREEN_SCHEMA = {type: "OBJECT", properties: {
     answer: {type: "STRING", description: "A clear answer about what's on screen, 1 to 4 short sentences, under 600 characters"},
     action: {type: "STRING", enum: ["focus", "review", "none"]},
@@ -2296,10 +2342,6 @@
   const VOICE = `You are the voice of a small, cute study companion character who lives in a student planner app used by students of all subjects. You get a summary of the student's day and the character's personality. Reply with JSON only.
 Rules for every line: natural spoken English with lots of genuine enthusiasm, like the student's biggest, most excited fan. Bubbly, upbeat and celebratory, with the character's personality and its own little sounds where they fit (one per line at most). Exclamation marks are welcome (one or two per line). Celebrate finished work BIG. During focus sessions and late at night, stay excited but softer. Short and clear: every line must make sense on its own, with no inside jokes, no strained or forced puns (a light pun only if it lands instantly), no slang or meme speak, no baby talk, no flirting. Keep it friendly and clean: nothing sexual or suggestive (no double meanings), no insults or teasing the student, no stereotypes, nothing about alcohol, drugs, violence or death. Never nag, never guilt, never mention failing, being behind, grades or weight. No em dashes or en dashes, no ellipses, no lists, no emoji, no quotes, plain text only.
 Good examples: "WOO! That's one off the list!" "Bio quiz tomorrow! Quick card round together?" "Good morning! Let's make today awesome!" "Go go go! I'm cheering right here!" "It's late! Rest is a win too."`;
-  const PLAN_SYSTEM = VOICE + `
-Write 8 to 12 short lines, each tagged with when to say it: tap (any time the student taps it), focus (during a focus session), task (just after finishing a task), morning, evening, exam (an exam or quiz is close), streak (the student has a study streak), rest (late at night or after lots of focus: gently suggest a break or sleep). Each under 60 characters, specific to the summary when it helps ("Bio quiz tomorrow. Want a quick card round?"). Nothing clinical or medical (no patients, blood, needles, illness). Pick a mood for the day. Optionally offer one small idea the student could say yes to: a focus session on one of the next deadlines (action "focus" with its ref, like t1), or reviewing flashcards (action "review"); use "none" if nothing fits.`;
-  const PACK_SYSTEM = VOICE + `
-Write lines for the moments listed under "Moments", 2 lines for each, tagged with its "about" value. Each under 60 characters and specific to the moment (name the finished task in a friendly short way, like "Bio cards DONE! That was a big one!"). Nothing clinical or medical.`;
   const ASK_SYSTEM = VOICE + `
 The student typed a short question to the companion. Answer in one or two short sentences, under 200 characters, in character and full of excitement to help. Use the summary for questions about what to do next (suggest one of the next deadlines, and set action "focus" with its ref, or "review" for flashcards). If they ask to be quizzed, ask one short study question that fits one of their courses or deadlines, and don't give the answer yet. Be accurate and gentle; for anything about their health, safety or real clinical decisions, kindly suggest they talk to their instructor or a professional. Don't make things up about their schedule. If a block "FOUND IN THEIR FILES, NOTES AND CARDS" is given, answer questions about their files, notes, flashcards or course material from it, and say so if it does not have the answer (up to 3 short sentences, under 380 characters, for those).`;
 
@@ -2335,17 +2377,16 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   let aiBusy = false;
   async function aiRun(kind, build){
     const s = aiRead();
-    let mode = aiRoom(s, kind === "ask" ? 0 : GAP_MS);
+    let mode = aiRoom(s, 0);
     if (kind === "ask" && askMode() === "manual" && isOn() && cur && !aiPaused(s) && navigator.onLine !== false) mode = "manual";
     if (!mode || aiBusy) return null;
-    if (mode === "paid" && kind !== "plan") return null;
-    if (mode === "paid") { try { if (autoBudget(true) <= 0) return null; AUTO.n = (AUTO.n || 0) + 1; autoSave(); } catch (e) { return null; } }
+    if (mode === "paid") return null;
     if (mode !== "manual") s.n = (s.n || 0) + 1;
     s.last = Date.now(); s.calls = (s.calls || []).concat({at: Date.now(), kind}).slice(-60); aiWrite(s);
     aiBusy = true;
     const req = build();
     try {
-      const r = mode === "lite" ? await liteCall(req) : await aiCall({quiet: true, task: mode === "studyboard" ? (kind === "ask" ? "explain" : "line") : "rewrite", auto: mode !== "manual", fast: true, maxTokens: req.maxTokens || 2000, temperature: 0.8, schema: req.schema, system: req.system, parts: [{text: req.text}]});
+      const r = mode === "lite" ? await liteCall(req) : await aiCall({quiet: true, task: mode === "studyboard" ? "explain" : "rewrite", auto: mode !== "manual", fast: true, maxTokens: req.maxTokens || 2000, temperature: 0.8, schema: req.schema, system: req.system, parts: [{text: req.text}]});
       const s2 = aiRead(); delete s2.err; s2.model = r && r.model; aiWrite(s2);
       return r && r.data;
     } catch (e) {
@@ -2356,67 +2397,13 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       return null;
     } finally { aiBusy = false; }
   }
-  // The day plan
-  async function aiMaybe(reason, force){
-    if (!cur || !aiMode()) return false;
-    const s = aiRead(), today = todayISO(), now = Date.now();
-    const fresh = s.plan && s.plan.day === today && s.plan.comp === cur.id;
-    const back = awayMs >= 3 * 3600000;
-    if (fresh && !force && !(back && now - (s.plan.at || 0) >= 3 * 3600000)) return aiFlush();
-    if (aiMode() === "paid" && s.plan && s.plan.day === today && now - (s.plan.at || 0) < 3600000) return false;
-    const comp = cur.id; let sum;
-    const d = await aiRun("plan", () => { sum = aiSummary(); return {system: PLAN_SYSTEM, text: sum.text, schema: PLAN_SCHEMA, maxTokens: 2000}; });
-    awayMs = 0;
-    const plan = d ? cleanPlan(d, sum.refs) : null;
-    const s2 = aiRead();
-    if (plan) { s2.plan = Object.assign(plan, {day: today, at: Date.now(), comp}); BR.dayMood = plan.mood; }
-    else if (d) s2.err = "bad";
-    aiWrite(s2);
-    return !!plan;
-  }
-  // Moments waiting for lines; one call writes lines for all of them
-  const MOMENT_TTL = {task: 45 * 60000, focus: 45 * 60000, welcome: 40 * 60000, exam: 12 * 3600000, week: 12 * 3600000, tap: 12 * 3600000};
-  function queueMoment(m){
-    if (!aiMode() || aiMode() === "paid") return;
-    const s = aiRead(); s.queue = (s.queue || []).filter(x => x.about !== m.about).concat(Object.assign({at: Date.now()}, m)).slice(-6); aiWrite(s);
-    later(aiFlush, 1500);
-  }
-  async function aiFlush(){
-    const s = aiRead();
-    const q = (s.queue || []).filter(x => Date.now() - x.at < (MOMENT_TTL[x.about] || 3600000));
-    if (!q.length || !cur) return false;
-    let sum;
-    const comp = cur.id;
-    const d = await aiRun("pack", () => { sum = aiSummary(); const moments = q.map(x => `- ${x.about}: ${x.detail || ""}`).join("\n"); return {system: PACK_SYSTEM, text: `${sum.text}\n\nMoments:\n${moments}`, schema: PACK_SCHEMA, maxTokens: 1200}; });
-    if (!d) return false;
-    const want = new Set(q.map(x => x.about).concat("tap"));
-    const lines = cleanPack(d).filter(l => want.has(l.about));
-    const s2 = aiRead();
-    s2.queue = (s2.queue || []).filter(x => !q.some(y => y.about === x.about && y.at === x.at));
-    s2.moments = (s2.moments || []).filter(x => Date.now() - x.at < (MOMENT_TTL[x.about] || 3600000)).concat(lines.map(l => Object.assign({at: Date.now(), comp}, l))).slice(-30);
-    aiWrite(s2);
-    return lines.length > 0;
-  }
-  // A fresh, unused moment line for right now
-  function momentLine(){
-    const s = aiRead(); if (!cur || !smartOn()) return "";
-    const pri = ["task", "focus", "welcome", "exam", "week", "tap"];
-    const fresh = (s.moments || []).filter(x => x.comp === cur.id && !x.used && Date.now() - x.at < (MOMENT_TTL[x.about] || 3600000));
-    fresh.sort((a, b) => (b.at - a.at) || (pri.indexOf(a.about) - pri.indexOf(b.about)));
-    const pickL = fresh.find(x => x.about !== "tap") || (Math.random() < 0.5 ? fresh.find(x => x.about === "tap") : null);
-    if (!pickL) return "";
-    (s.moments || []).forEach(x => { if (x === pickL || (pickL.about !== "tap" && x.about === pickL.about && x.at === pickL.at)) x.used = true; });
-    aiWrite(s);
-    if (fresh.filter(x => x.about === "tap" && !x.used).length < 2) later(() => { const s3 = aiRead(); if (!(s3.queue || []).some(x => x.about === "tap")) queueMoment({about: "tap", detail: "a few fresh tap lines for later today"}); }, 800);
-    return SPEECH.ok(pickL.text) ? pickL.text : "";
-  }
   // Ask Me
   // Ask Me works with any AI: free Gemini and Studyboard AI Pro share the daily allowance for lines; with another key (Claude, ChatGPT, or
   // Gemini with automatic AI off) each question is an ordinary request the student makes, on their own key
   const askMode = () => { const m = aiMode(); if (m === "lite" || m === "studyboard") return m; try { return smartOn() && aiReady() ? "manual" : ""; } catch (e) { return ""; } };
   const linesAsk = () => { const s = aiRead(), m = askMode(); return !!m && !aiPaused(s) && (m === "manual" || (today0(s).n || 0) < LITE_MAX) && navigator.onLine !== false; };
   // Ask is the student's own request: with AI set up it's always there (it doesn't share the companion's daily lines,
-  // or stop when they're paused or Smart Lines are off). Without AI, the bubble still offers it, and it opens AI setup.
+  // or stop when they're paused or Ask Me is off). Without AI, the bubble still offers it, and it opens AI setup.
   const aiSetUp = () => { try { return aiReady(); } catch (e) { return false; } };
   const askAvailable = () => navigator.onLine !== false && (aiSetUp() || linesAsk());
   function askShown(){ return navigator.onLine !== false; }
@@ -2424,7 +2411,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const clean = String(q).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
     if (!clean) return null;
     const viaAssist = !!window.SBASSIST && (!sc || sc.kind !== "Task") && aiSetUp();
-    if (!viaAssist && !linesAsk()) return {why: aiPaused(aiRead()) ? "I'm out of answers for today. Ask me again tomorrow?" : "Ask Me needs Smart Lines and AI set up (Settings, AI Features)."};
+    if (!viaAssist && !linesAsk()) return {why: aiPaused(aiRead()) ? "I'm out of answers for today. Ask me again tomorrow?" : "Ask Me needs to be on, with AI set up (Settings, AI Features)."};
     const s0 = aiRead();
     if (Date.now() - (s0.lastAsk || 0) < 8000) return {why: "One sec, I'm still thinking. Ask again in a moment?"};
     for (let i = 0; aiBusy && i < 80; i++) await new Promise(r => setTimeout(r, 250));
@@ -2453,9 +2440,6 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const idea = cleanIdea({text: d.action === "focus" ? "Start a focus on it?" : "Review some flashcards?", action: d.action, ref: d.ref}, sum.refs);
     return {answer, idea: idea && ideaValid(idea) ? Object.assign(idea, {yes: d.action === "focus" ? "Start Focus" : "Review"}) : null};
   }
-  function welcomeBack(){ if (awayMs >= 30 * 60000 && awayMs < 3 * 3600000) queueMoment({about: "welcome", detail: `the student is back after ${Math.round(awayMs / 60000)} minutes away`}); }
-  // Once a day: a busy week gets its own lines
-  function weekCheck(){ const s = aiRead(); if (s.weekDay === todayISO() || !cur) return; const n = aiSummary().dueWeek; if (n >= 8) { s.weekDay = todayISO(); aiWrite(s); queueMoment({about: "week", detail: `a busy week: ${n} things due in the next 7 days`}); } }
   function aiUsage(){ const s = today0(aiRead()); return {n: s.n || 0, max: aiMax(), paused: aiPaused(s), mode: aiMode()}; }
 
   /* Pointer: tap, hover, long press, right click, and drag and drop (pick it up, carry it anywhere on the page, and it plops
@@ -2678,7 +2662,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (!layer) return;
     [layer, front].forEach(el => el && el.classList.toggle("cp-paused", document.hidden));
     if (document.hidden) { clearTimers(); if (act) act.stopAll(); aiSeen(); }
-    else { const s = aiRead(); awayMs = s.seen ? Date.now() - s.seen : 0; noteInput(); schedule(); welcomeBack(); aiMaybe("back"); sAt = 0; guardSoon("visible"); }
+    else { noteInput(); schedule(); sAt = 0; guardSoon("visible"); }
   });
   if (mq) (mq.addEventListener ? mq.addEventListener("change", () => { applyVars(); if (act) act.stopAll(); schedule(); }) : mq.addListener(() => { applyVars(); schedule(); }));
   let refreshT = 0;
@@ -2763,6 +2747,33 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     } catch (e) { console.warn("companion: revoke", e); }
   }
   hook("boot", () => setTimeout(revokeUnbought, 4000));
+  /* Pro companions' art comes in their theme's pack (20-packs.js): when it's here, each of that theme's companions is drawn in full
+     (the same objects, so every list and setting that holds one sees the change); when it goes (Pro ended), back to its picture */
+  const STUB = {};
+  function packComps(){
+    if (typeof SBPACKS === "undefined") return false;
+    let changed = false;
+    Object.keys(REG).forEach(th => {
+      const full = SBPACKS.comp(th), list = REG[th].list;
+      list.forEach((c, i) => {
+        const id = c.id;
+        if (!STUB[id] && c.stub) STUB[id] = Object.assign({}, c);
+        if (!STUB[id]) return;
+        const raw = full && Array.isArray(full.companions) ? full.companions.find(x => x && x.id === id) : null;
+        const next = raw && c.stub ? norm(raw, th, i) : !raw && !c.stub ? STUB[id] : null;
+        if (!next) return;
+        // the same object, so every list and setting holding it sees the change
+        Object.keys(c).forEach(k => delete c[k]); Object.assign(c, next);
+        changed = true; delete stills[id]; if (pngs[id] && String(pngs[id]).startsWith("blob:")) URL.revokeObjectURL(pngs[id]); delete pngs[id];
+      });
+    });
+    return changed;
+  }
+  // (for tests and scripts/theme-stills.js: a companion's drawing as a picture, and the theme each one lives in)
+  if (window.__SB_TEST) window.__sbComp = {still: id => BYID[id] ? stillUrl(BYID[id]) : null, stub: id => !!(BYID[id] && BYID[id].stub), themes: () => Object.keys(REG).map(th => ({theme: th, ids: REG[th].list.map(c => c.id)})), current: () => { const c = current(); return c ? c.id : null; }, bad: () => Object.keys(BYID).filter(id => !BYID[id].anchors || !BYID[id].neck).map(id => id + ":" + Object.keys(BYID[id]).join("+"))};
+  if (typeof SBPACKS !== "undefined") SBPACKS.onChange(() => { if (packComps()) { curSig = ""; try { build(); } catch (e) {} try { refreshPicker(); } catch (e) {} } });
+  // The companion you have on asks for its theme's pack (a Pro companion is only yours while its theme's pack may be had)
+  hook("render", () => { const c = current(); if (c && c.stub && typeof SBPACKS !== "undefined") SBPACKS.want(c.theme); });
   hook("boot", () => setTimeout(compGrandfather, 3000));
   hook("render", () => { if (!cfg().buyFrom) setTimeout(compGrandfather, 2500); });
   // Buying Hilo, Sum or Packy: paid in credits, then it's your companion straight away
@@ -2790,8 +2801,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       if (c.kind !== "task" || !c.after) return;
       if (!known.has(c.id)) { known.add(c.id); fresh = true; }
       if (!BR.doneIds) BR.doneIds = new Set();
-      if (c.after.status === "done" && !BR.doneIds.has(c.id) && (!BR.taskDone || BR.taskDone.id !== c.id)) { BR.taskDone = {id: c.id, title: c.after.title, at: Date.now()}; afterTask(); queueMoment({about: "task", detail: `just finished "${shortT(c.after.title, 50)}" (${c.after.type || "task"})`}); }
-      if (fresh && c.after.status !== "done" && /exam|quiz|test|midterm|final/i.test((c.after.type || "") + " " + (c.after.title || "")) && c.after.due) queueMoment({about: "exam", detail: `a new ${c.after.type || "exam"} was added: "${shortT(c.after.title, 50)}" due ${c.after.due}`});
+      if (c.after.status === "done" && !BR.doneIds.has(c.id) && (!BR.taskDone || BR.taskDone.id !== c.id)) { BR.taskDone = {id: c.id, title: c.after.title, at: Date.now()}; afterTask(); }
     });
     changes.forEach(c => { if (c.kind === "task") { if (c.after && c.after.status === "done") BR.doneIds.add(c.id); else BR.doneIds.delete(c.id); } });
     if (fresh && act && mood === "idle") { noteInput(); hold(1200); act.eyes("open"); spawnFx("bang", 1); if (!still()) act.motion(partSvg(cur.parts.head) ? "headTilt" : "bounce"); }
@@ -2808,7 +2818,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     } else if (e.type === "pause" || e.type === "stop") setMood("idle");
     else if (e.type === "end") {
       setMood("idle");
-      if (e.mode === "focus" && !e.missed) { cheer("done", 350); doneTalk(); const t = typeof pomo !== "undefined" && pomo && pomo.taskId && state.tasks[pomo.taskId]; queueMoment({about: "focus", detail: `a ${e.minutes || 25} minute focus session just ended${t ? ` (on "${shortT(t.title, 50)}")` : ""}; ${focusToday()} min of focus today`}); }
+      if (e.mode === "focus" && !e.missed) { cheer("done", 350); doneTalk(); }
       if (e.auto) later(() => { if (!act) return; if (e.next === "focus") setMood(studyMood); else { setMood("break"); act.motion("stretch"); } }, 2600);
     }
   });
@@ -2827,16 +2837,15 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   function doneTalk(){
     clearTimeout(doneTalkT);
     let tries = 0;
-    const go = () => { if (++tries > 20) return; if (quietNow() || bubbleOpen()) { doneTalkT = setTimeout(go, 3000); return; } say(momentLine() || pickFrom(cur.id + ":done", ownLines("done")), {cheer: true}); chatMark(); };
+    const go = () => { if (++tries > 20) return; if (quietNow() || bubbleOpen()) { doneTalkT = setTimeout(go, 3000); return; } say(pickFrom(cur.id + ":done", ownLines("done")), {cheer: true}); chatMark(); };
     doneTalkT = setTimeout(go, 2500);
   }
   function afterTask(){
     clearTimeout(taskTalkT);
     taskTalkT = setTimeout(() => {
       if (quietNow()) return;
-      const m = momentLine();
       const d = BR.taskDone, named = d && fitsT(d.title) && Date.now() - d.at < 60000 && Math.random() < 0.35 ? `Woohoo! ${cleanT(d.title)} is done!` : "";
-      say(m || named || pickFrom(cur.id + ":task", ownLines("task")), {cheer: true});
+      say(named || pickFrom(cur.id + ":task", ownLines("task")), {cheer: true});
       chatMark();
     }, 15000);
   }
@@ -2921,6 +2930,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   const STILL_CSS = ".cp-p,.cp-headg,.cp-eye,.cp-page{transform-box:view-box}.cp-cheeks{opacity:.62}.cp-e-happy,.cp-e-sleepy,.cp-mouth>g,.cp-prop,.cp-zs{display:none}.cp-mouth>.cp-m-neutral{display:inline}";
   const STILL_M = 0.15, stills = {}, stillFps = {};
   function stillUrl(c){
+    if (c.stub) return stubImg(c);
     if (stills[c.id]) return stills[c.id];
     const m = 120 * STILL_M, svg = rigSvg(c, {}).replace(/var\(--cp-wear,[^)]*\)/g, wearColor(c))
       .replace(/<svg([^>]*)>/, (all, at) => `<svg xmlns="http://www.w3.org/2000/svg"${at.replace(/\sviewBox="[^"]*"/, ` viewBox="${-m} ${-m} ${120 + 2 * m} ${120 + 2 * m}"`).replace(/\soverflow="[^"]*"/, "")}><style>${STILL_CSS}</style>`);
@@ -2953,7 +2963,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     for (let i = 0; i < ids.length; i++) {
       if (i % 24 === 23) await idleTick();
       const id = ids[i], v = saved[id], c = BYID[id];
-      if (!c || pngs[id] || !v || !v.blob || v.px < px || v.h !== stillFp(c)) continue;
+      if (!c || c.stub || pngs[id] || !v || !v.blob || v.px < px || v.h !== stillFp(c)) continue;
       // a copy in memory: a saved picture is read from disk each time it's shown otherwise
       let mem = v.blob; try { mem = new Blob([await v.blob.arrayBuffer()], {type: v.blob.type || "image/png"}); } catch (e) {}
       pngs[id] = URL.createObjectURL(mem); swapStill(id);
@@ -2977,7 +2987,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         while (pngQ.length) {
           while (performance.now() - lastScrollC < 300) await nap(150);
           await idleTick();
-          const id = pngQ.shift(), c = BYID[id]; if (!c || pngs[id]) continue;
+          const id = pngQ.shift(), c = BYID[id]; if (!c || c.stub || pngs[id]) continue;
           if (!warmAll && !document.querySelector(`img.cp-still[data-still="${CSS.escape(id)}"]`) && !(dlg.open && dlg.querySelector(".sheet.shop"))) continue;
           try {
             const h = stillFp(c), b = await stillPng(c);
@@ -3008,6 +3018,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   const stillHtml = (c, px) => {
     const w = Math.round(px * (1 + 2 * STILL_M)), o = (w - px) / 2, ready = pngs[c.id];
+    if (c.stub) return `<img class="cp-still" data-still="${esc(c.id)}" src="${stubImg(c)}" width="${w}" height="${w}" style="margin:${-o}px" alt="" decoding="async" loading="lazy" draggable="false">`;
     if (!ready && !pngQ.includes(c.id)) { pngQ.push(c.id); setTimeout(pumpStills, 0); }
     setTimeout(primeStills, 50);
     return `<img class="cp-still" data-still="${esc(c.id)}" src="${ready || stillUrl(c)}" width="${w}" height="${w}" style="margin:${-o}px" alt="" decoding="async" loading="lazy" draggable="false">`;
@@ -3171,13 +3182,14 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   function smartRow(){
     const on = autoOn(), u = aiUsage(), paid = on && smartOn() && u.mode === "paid";
-    const sends = "the time of day, how many tasks are due today, this week and overdue, your next 3 deadlines (titles, course codes and dates), the titles of tasks you finished in the last 2 days (and the one you just finished), " + (STREAK_HIDDEN ? "" : "your streak, ") + "your focus minutes, how far off your next exam is, your companion's name and personality, and any question you type into Ask Me (plus, only when you ask about it, the card, note, task, file text or course that's on your screen)";
-    const sub = !on ? "Needs automatic AI (Settings, AI Features). Until then it uses its own built-in lines, and nothing is sent anywhere."
-      : paid ? `Your automatic AI uses a paid model, so Smart Lines keeps to ${PAID_MAX} small updates a day. Ask Me answers with your AI when you ask. It sends only: ${sends}.`
-      : u.mode === "studyboard" ? `Studyboard AI Pro writes fresh lines and answers Ask Me (tap it, then Ask), up to ${LITE_MAX} a day. It sends only: ${sends}. Nothing is sent while this is off.`
-      : `Your free Gemini key writes fresh lines and answers Ask Me (${LITE_MAX} a day, separate from other AI features). It sends only: ${sends}. Nothing is sent while this is off.`;
-    const use = on && smartOn() ? `<span class="cp-use">Smart Lines today: ${u.n} of ${u.max}${u.paused ? (u.mode === "studyboard" ? ". Resting for now." : ". Resting until Gemini's free allowance resets.") : ""}</span>` : "";
-    return `<div class="cap-row"><span style="flex:1;font-weight:600">Smart Lines and Ask Me<span class="sub">${esc(sub)}</span>${use}</span><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="ai" ${on && smartOn() ? "checked" : ""} ${on ? "" : "disabled"}> On</label></div>`;
+    const sends = "the time of day, how many tasks are due today, this week and overdue, your next 3 deadlines (titles, course codes and dates), the titles of tasks you finished in the last 2 days, " + (STREAK_HIDDEN ? "" : "your streak, ") + "your focus minutes, how far off your next exam is, your companion's name and personality, and your question (plus, only when you ask about it, the card, note, task, file text or course that's on your screen)";
+    const built = "Its everyday lines (when you tap it, finish a task or step away) are built in and send nothing.";
+    const sub = !on ? `Needs automatic AI (Settings, AI Features). ${built}`
+      : paid ? `Ask Me answers with your AI when you ask. ${built} When you ask, it sends only: ${sends}.`
+      : u.mode === "studyboard" ? `Studyboard AI Pro answers Ask Me (tap it, then Ask), up to ${LITE_MAX} a day. ${built} When you ask, it sends only: ${sends}. Nothing is sent while this is off.`
+      : `Your free Gemini key answers Ask Me (${LITE_MAX} a day, separate from other AI features). ${built} When you ask, it sends only: ${sends}. Nothing is sent while this is off.`;
+    const use = on && smartOn() && !paid ? `<span class="cp-use">Ask Me today: ${u.n} of ${u.max}${u.paused ? (u.mode === "studyboard" ? ". Resting for now." : ". Resting until Gemini's free allowance resets.") : ""}</span>` : "";
+    return `<div class="cap-row"><span style="flex:1;font-weight:600">Ask Me<span class="sub">${esc(sub)}</span>${use}</span><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="ai" ${on && smartOn() ? "checked" : ""} ${on ? "" : "disabled"}> On</label></div>`;
   }
   function wirePreviews(scope){
     stopPreviews();
@@ -3293,7 +3305,6 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const k = el.dataset.key; if (k !== "on" && k !== "talk" && k !== "ai" && k !== "still") return true;
       setCfg({[k]: !!el.checked}); curSig = ""; build();
       if (k === "still") { homeSig = ""; placeSoon(0, true); }
-      if (k === "ai" && el.checked) aiMaybe("setting");
       if (k === "on" && el.checked) later(() => { if (act) { act.motion("hop"); spawnFx("heart", 2); } }, 300);
       return true;
     }
@@ -3702,6 +3713,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     reveal: id => { const a = ACC.find(x => x.id === id); if (a && !revealQ.some(x => x.id === a.id)) { revealQ.push(a); revealSoon(); } return !!a; },
     tap: () => react(), cheer: k => { lastCheer = 0; cheer(k || "task"); }, greet: () => { try { sessionStorage.removeItem(GREET_KEY); } catch (e) {} greet(); },
     say: (t, o) => say(t, Object.assign({again: true}, o)),
+    // the daily hello's lines for a date ("Happy Monday, Sam!", or a holiday's), and saying it now as if it were a new day
+    hello: (iso, n) => hello(iso || todayISO(), n === undefined ? userName() : n), helloNow: () => { try { localStorage.removeItem(HELLO_KEY); } catch (e) {} dailyHello(); },
     // A trip to a corner or any point (clamped into the allowed range), in a chosen style
     trip: (x, y, style) => {
       if (!box || !cur) return false;
@@ -3722,10 +3735,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     plan: () => ({paywall: paywall(), pro: pro()}), pomoMinutes: () => Number((state.settings.pomo || {}).focus) || 25,
     home: () => ({home, rect: box && !box.hidden ? box.getBoundingClientRect().toJSON() : null}),
     brain: () => ({mood, energy: BR.energy, taskDone: BR.taskDone && BR.taskDone.title, context: contextKinds()}),
-    ai: () => aiRead(), aiRun: force => aiMaybe("test", !!force), think, idle: ms => { BR.input = Date.now() - ms; think(); },
+    ai: () => aiRead(), think, idle: ms => { BR.input = Date.now() - ms; think(); },
     _speech: SPEECH, _speechGuard: speechGuard, line: () => tapLine(), idea: () => ideaNow(), offer: () => { const i = ideaNow(); if (i) say(i.text, {idea: i}); return i ? i.text : ""; },
     peek: () => screenPeek(), askScreen: async q => aiAsk(q, await screenCtx()),
-    usage: () => aiUsage(), flush: () => aiFlush(), queue: m => queueMoment(m), ask: q => aiAsk(q), askOpen: () => { say("Hi!", {ask: askShown()}); openAsk(); }, askAvailable: () => askAvailable(),
+    usage: () => aiUsage(), ask: q => aiAsk(q), askOpen: () => { say("Hi!", {ask: askShown()}); openAsk(); }, askAvailable: () => askAvailable(),
     setPomo: min => { state.settings = Object.assign({}, state.settings, {pomo: Object.assign({}, state.settings.pomo, {focus: min})}); saveSettings(); },
     chatTick: () => chatTick(true), bubble: () => { const b = front && front.querySelector(".cp-bubble.on"); return b ? b.textContent : ""; },
     openTask: () => { const t = Object.values(state.tasks).find(x => x.status !== "done"); return t ? t.id : ""; },

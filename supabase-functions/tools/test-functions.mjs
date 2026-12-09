@@ -325,6 +325,16 @@ await test("revenuecat: a paid purchase counts with its length; a store trial or
   ({ deps, applied } = whDeps());
   await wh.handle(rcReq({ ...base, id: "rcp3", type: "INITIAL_PURCHASE", period_type: "TRIAL", price: 0, expiration_at_ms: NOW + 7 * 86400e3 }), deps);
   assert.equal(applied[0].paid, undefined);
+  assert.equal(applied[0].ai, false, "a store's free trial doesn't include paid Pro's Studyboard AI");
+  ({ deps, applied } = whDeps());
+  await wh.handle(rcReq({ ...base, id: "rcp3t", type: "TEMPORARY_ENTITLEMENT_GRANT", expiration_at_ms: NOW + 2 * 86400e3 }), deps);
+  assert.equal(applied[0].ai, false, "nor a grant the store made without a payment");
+  ({ deps, applied } = whDeps());
+  await wh.handle(rcReq({ ...base, id: "rcp3u", type: "UNCANCELLATION", period_type: "TRIAL", expiration_at_ms: NOW + 5 * 86400e3 }), deps);
+  assert.equal(applied[0].ai, false, "nor a trial that was cancelled and then wasn't");
+  ({ deps, applied } = whDeps());
+  await wh.handle(rcReq({ ...base, id: "rcp3r", type: "RENEWAL", period_type: "NORMAL", price: 3.99, expiration_at_ms: NOW + 30 * 86400e3 }), deps);
+  assert.equal(applied[0].ai, undefined, "the first paid renewal: AI included as usual");
   ({ deps, applied } = whDeps());
   await wh.handle(rcReq({ ...base, id: "rcp4", type: "UNCANCELLATION", expiration_at_ms: NOW + 30 * 86400e3 }), deps);
   assert.equal(applied[0].paid, undefined);
@@ -1463,6 +1473,148 @@ await test("lms-find: high schools use their district (US: the NCES id; Ontario/
   schools["hs:us:061623099999"] = { domains: [], web: "", kind: "high_school" }; calls.length = 0;
   assert.equal((await ask("hs:us:061623099999", "canvas")).host, "guhsd.instructure.com");
   assert.ok(!calls.some(u => u.startsWith("https://guhsd.")), "answered from the district");
+});
+
+// -- theme-pack (THEME-PACKS.md): who gets a Pro pack
+const tp = await load("supabase-functions/theme-pack/index.ts");
+const SHA_A = "a".repeat(64), SHA_S = "b".repeat(64);
+const jwt = (role) => "h." + Buffer.from(JSON.stringify({ role })).toString("base64url") + ".s";
+function packDeps(o = {}) {
+  const calls = [];
+  const env = (k) => ({ SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "svc", ENT_SIGNING_KEY: PRIV }[k] ?? "");
+  const pv = o.previews || { used: [], max: 3, running: 0 };
+  const f = async (url, init = {}) => {
+    url = String(url); calls.push([url, init]);
+    if (o.down) return new Response("{}", { status: 503 });
+    if (url.endsWith("/auth/v1/user")) return o.badAuth ? new Response("{}", { status: 401 }) : new Response(JSON.stringify({ id: UID }));
+    if (url.includes("rpc/studyboard_plan_rate_hit")) return new Response(JSON.stringify(o.limited ? false : true));
+    if (url.includes("rpc/studyboard_paywall")) return new Response(JSON.stringify(o.paywallOff ? false : true));
+    if (url.endsWith("/storage/v1/object/theme-packs/manifest.json")) return new Response(JSON.stringify({ v: 1, packs: { ocean: { sha: SHA_A }, galaxy: { sha: SHA_A }, forest: { sha: SHA_A }, sakura: { sha: SHA_A }, secret: { sha: SHA_A, hidden: true }, sfx: { sha: SHA_S } } }));
+    if (url.includes("/studyboard_entitlements?")) return new Response(JSON.stringify(o.row ? [o.row] : []));
+    if (url.includes("/studyboard_owned_items?")) return new Response(JSON.stringify((o.owned || []).filter(i => !/item_id=eq\./.test(url) || url.includes(`item_id=eq.${i}&`)).map(i => ({ item_id: i }))));
+    if (url.includes("/studyboard_founder_themes?")) return new Response(JSON.stringify((o.founder || []).filter(i => !/theme_id=eq\./.test(url) || url.includes(`theme_id=eq.${i}&`)).map(i => ({ theme_id: i }))));
+    if (url.includes("/studyboard_theme_access?")) return new Response(JSON.stringify(o.allThemes ? [{ user_id: UID }] : []));
+    if (url.includes("rpc/studyboard_theme_preview_running")) return new Response(JSON.stringify(pv.running));
+    if (url.includes("rpc/studyboard_theme_preview")) {
+      const b = JSON.parse(init.body); pv.args = b;
+      if (pv.used.includes(b.p_item)) return new Response(JSON.stringify({ ok: false, why: "used", left: pv.max - pv.used.length }));
+      if (pv.used.length >= pv.max) return new Response(JSON.stringify({ ok: false, why: "none", left: 0 }));
+      pv.used.push(b.p_item); pv.running = S + 300;
+      return new Response(JSON.stringify({ ok: true, ends: S + 300, left: pv.max - pv.used.length, again: false }));
+    }
+    if (url.includes("/storage/v1/object/sign/theme-packs/")) return o.noObject ? new Response("{}", { status: 400 }) : new Response(JSON.stringify({ signedURL: "/object/sign/theme-packs/" + url.split("/theme-packs/")[1] + "?token=t" }));
+    return new Response("{}", { status: 500 });
+  };
+  return { deps: { env, fetch: f, now: () => NOW, log }, calls, pv };
+}
+const packReq = (body, auth = jwt("authenticated"), headers = {}) => new Request("https://x/functions/v1/theme-pack", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.9", ...(auth ? { authorization: "Bearer " + auth } : {}), ...headers }, body: JSON.stringify(body) });
+const ask = async (o, body = { id: "ocean", sha: SHA_A }, auth) => { tp.resetManifest(); const d = packDeps(o); const r = await tp.handle(packReq(body, auth === undefined ? jwt("authenticated") : auth), d.deps); return { status: r.status, j: await r.json(), d }; };
+async function verifyGrant(g) {
+  const pub = await crypto.subtle.importKey("raw", b64urlToBytes(PUB), { name: "Ed25519" }, false, ["verify"]);
+  return crypto.subtle.verify({ name: "Ed25519" }, pub, b64urlToBytes(g.sig), new TextEncoder().encode(tp.grantText(g)));
+}
+const iso = (sec) => new Date(NOW + sec * 1000).toISOString();
+
+await test("theme-pack: computeTier is the same as entitlement-token's", async () => {
+  const rows = [null, { plan: "pro" }, { plan: "pro", pro_until: iso(-1) }, { plan: "lifetime" }, { plan: "free", trial_until: iso(86400 * 5) }, { plan: "free", trial_until: iso(-5) },
+    { grant_until: iso(86400 * 30) }, { grant_until: iso(86400 * 30), grant_lite: true }, { grant_lifetime: true, grant_lite: true }, { promo_until: iso(3600) }, { promo_lifetime: true },
+    { plan: "pro", pro_until: iso(86400 * 20), trial_until: iso(86400 * 3) }];
+  for (const r of rows) assert.deepEqual(tp.computeTier(r, S), ent.computeTier(r, S), JSON.stringify(r));
+});
+await test("theme-pack: Pro gets the pack (a signed link and a signed full grant)", async () => {
+  const { status, j } = await ask({ row: { plan: "pro", pro_until: iso(86400 * 30) } });
+  assert.equal(status, 200); assert.equal(j.ok, true);
+  assert.match(j.url, /^https:\/\/x\.supabase\.co\/storage\/v1\/object\/sign\/theme-packs\/ocean\/a{64}\.json\?token=t$/);
+  assert.equal(j.grant.kind, "full"); assert.equal(j.grant.uid, UID); assert.equal(j.grant.id, "ocean"); assert.equal(j.grant.sha, SHA_A);
+  assert.equal(j.grant.exp, S + 7 * 86400); assert.equal(j.now, S);
+  assert.equal(await verifyGrant(j.grant), true);
+  assert.equal(await verifyGrant({ ...j.grant, kind: "preview" }), false);
+  assert.equal(await verifyGrant({ ...j.grant, id: "galaxy" }), false);
+});
+await test("theme-pack: Studyboard Plus (paid Pro without AI), lifetime, a grant, a lite grant: yes", async () => {
+  for (const row of [{ plan: "pro", pro_until: iso(86400 * 30), ai_included: false }, { plan: "lifetime" }, { grant_until: iso(86400 * 10) }, { grant_until: iso(86400 * 10), grant_lite: true }, { grant_lifetime: true, grant_lite: true }]) {
+    const { status, j } = await ask({ row }); assert.equal(status, 200, JSON.stringify(row)); assert.equal(j.grant.kind, "full");
+  }
+});
+await test("theme-pack: the free weeks (welcome, checkout and store trials) and promo codes: yes", async () => {
+  for (const row of [{ plan: "free", trial_until: iso(86400 * 9) }, { plan: "pro", pro_until: iso(86400 * 14), trial_until: iso(86400 * 7) }, { promo_until: iso(86400 * 20) }, { promo_lifetime: true }]) {
+    const { status, j } = await ask({ row }); assert.equal(status, 200, JSON.stringify(row)); assert.equal(j.grant.kind, "full");
+    assert.ok(j.grant.exp <= S + 7 * 86400, "a grant lasts no longer than the signed token would");
+  }
+});
+await test("theme-pack: free: no (403); an expired trial: no; Pro ended long ago: no", async () => {
+  for (const row of [null, { plan: "free" }, { plan: "free", trial_until: iso(-86400 * 2) }, { plan: "pro", pro_until: iso(-86400 * 30) }, { promo_until: iso(-86400) }]) {
+    const { status, j } = await ask({ row }); assert.equal(status, 403, JSON.stringify(row)); assert.equal(j.why, "pro"); assert.equal(j.url, undefined);
+  }
+});
+await test("theme-pack: the style grace: Pro ended an hour ago: yes for now (memory only); after 3 hours: no", async () => {
+  let { status, j } = await ask({ row: { plan: "pro", pro_until: iso(-3600) } });
+  assert.equal(status, 200); assert.equal(j.grant.kind, "grace"); assert.ok(j.grant.exp <= S + 3600 && j.grant.exp > S);
+  ({ status } = await ask({ row: { plan: "free", trial_until: iso(-3 * 3600 - 60) } })); assert.equal(status, 403);
+});
+await test("theme-pack: guests: no (403), with or without a token", async () => {
+  for (const auth of [jwt("anon"), null]) { const { status, j } = await ask({}, { id: "ocean", sha: SHA_A }, auth); assert.equal(status, 403); assert.equal(j.why, "pro"); }
+});
+await test("theme-pack: a theme bought with credits, a Founder's own theme: yes without Pro", async () => {
+  assert.equal((await ask({ owned: ["ocean"] })).j.grant.kind, "full");
+  assert.equal((await ask({ founder: ["ocean"] })).j.grant.kind, "full");
+  assert.equal((await ask({ owned: ["galaxy"] })).status, 403, "another theme bought: not this one");
+});
+await test("theme-pack: hidden themes need studyboard_theme_access (Pro alone isn't enough)", async () => {
+  const body = { id: "secret", sha: SHA_A }, pro = { plan: "pro" };
+  assert.equal((await ask({ row: pro }, body)).status, 403);
+  assert.equal((await ask({ row: pro }, body)).j.why, "hidden");
+  assert.equal((await ask({ row: pro, allThemes: true }, body)).status, 200);
+  assert.equal((await ask({ allThemes: true }, body)).status, 403, "the grant shows hidden themes, it doesn't give Pro");
+  assert.equal((await ask({ founder: ["secret"] }, body)).status, 200, "a Founder's own hidden theme");
+});
+await test("theme-pack: the paywall off: everyone, guests too (for this session)", async () => {
+  assert.equal((await ask({ paywallOff: true })).j.grant.kind, "full");
+  const g = await ask({ paywallOff: true }, { id: "ocean", sha: SHA_A }, jwt("anon")); assert.equal(g.status, 200); assert.equal(g.j.grant.kind, "session"); assert.equal(g.j.grant.uid, "guest");
+});
+await test("theme-pack: previews: free accounts get counted 5-minute previews; the 4th is refused, a used one too", async () => {
+  const pv = { used: [], max: 3, running: 0 };
+  const first = await ask({ previews: pv }, { id: "ocean", sha: SHA_A, preview: true, device: "dev-12345678" });
+  assert.equal(first.status, 200); assert.equal(first.j.grant.kind, "preview"); assert.equal(first.j.grant.exp, S + 300); assert.equal(first.j.left, 2); assert.equal(await verifyGrant(first.j.grant), true);
+  assert.equal(pv.args.p_uid, UID); assert.equal(pv.args.p_guest, null); assert.equal(pv.args.p_secs, 300); assert.equal(pv.args.p_max, 3);
+  assert.equal((await ask({ previews: pv }, { id: "galaxy", sha: SHA_A, preview: true })).j.left, 1);
+  assert.equal((await ask({ previews: pv }, { id: "forest", sha: SHA_A, preview: true })).j.left, 0);
+  const four = await ask({ previews: pv }, { id: "sakura", sha: SHA_A, preview: true }); assert.equal(four.status, 403); assert.equal(four.j.why, "none"); assert.equal(four.j.left, 0);
+  const u = await ask({ previews: { used: ["ocean"], max: 3, running: 0 } }, { id: "ocean", sha: SHA_A, preview: true }); assert.equal(u.status, 403); assert.equal(u.j.why, "used");
+  const np = await ask({ previews: { used: [], max: 3, running: 0 } }, { id: "ocean", sha: SHA_A }); assert.equal(np.status, 403, "without preview: true nothing is counted"); assert.equal(np.d.pv.used.length, 0);
+  const pro = await ask({ row: { plan: "pro" }, previews: { used: [], max: 3, running: 0 } }, { id: "ocean", sha: SHA_A, preview: true }); assert.equal(pro.j.grant.kind, "full", "Pro asking for a preview: the full pack, nothing counted"); assert.equal(pro.d.pv.used.length, 0);
+});
+await test("theme-pack: previews for guests: by device and network; without a device id: none", async () => {
+  const d = await ask({ previews: { used: [], max: 3, running: 0 } }, { id: "ocean", sha: SHA_A, preview: true, device: "dev-12345678" }, jwt("anon"));
+  assert.equal(d.status, 200); assert.equal(d.j.grant.kind, "preview"); assert.equal(d.j.grant.uid, "guest");
+  assert.match(d.d.pv.args.p_guest, /^g:[0-9a-f]{64}$/); assert.match(d.d.pv.args.p_net, /^n:[0-9a-f]{64}$/); assert.equal(d.d.pv.args.p_uid, null);
+  assert.ok(!JSON.stringify(d.d.calls).includes("203.0.113.9"), "the IP address itself is never stored or sent on");
+  const n = await ask({}, { id: "ocean", sha: SHA_A, preview: true }, jwt("anon")); assert.equal(n.status, 403); assert.equal(n.j.why, "none");
+});
+await test("theme-pack: the animation sounds (sfx): Pro yes; with a running preview yes (until it ends); free no", async () => {
+  const body = { id: "sfx", sha: SHA_S };
+  assert.equal((await ask({ row: { plan: "pro" } }, body)).j.grant.kind, "full");
+  const p = await ask({ previews: { used: ["ocean"], max: 3, running: S + 120 } }, body); assert.equal(p.status, 200); assert.equal(p.j.grant.kind, "preview"); assert.equal(p.j.grant.exp, S + 120);
+  assert.equal((await ask({ previews: { used: ["ocean"], max: 3, running: 0 } }, body)).status, 403);
+  assert.equal((await ask({ owned: ["galaxy"] }, body)).j.grant.kind, "full", "with a theme bought with credits");
+  assert.equal((await ask({ previews: { used: [], max: 3, running: S + 60 } }, body, jwt("anon"))).status, 403, "a guest without a device id");
+});
+await test("theme-pack: errors: expired sign-in 401, rate limit 429, unknown pack 404, missing object 404, bad input 400, database down 500", async () => {
+  assert.equal((await ask({ badAuth: true })).status, 401);
+  const rl = await ask({ limited: true, row: { plan: "pro" } }); assert.equal(rl.status, 429); assert.equal(rl.j.why, "busy");
+  assert.equal((await ask({ row: { plan: "pro" } }, { id: "nope", sha: SHA_A })).status, 404);
+  assert.equal((await ask({ row: { plan: "pro" }, noObject: true })).status, 404);
+  assert.equal((await ask({ row: { plan: "pro" } }, { id: "../x", sha: SHA_A })).status, 400);
+  assert.equal((await ask({ row: { plan: "pro" } }, { id: "ocean", sha: "zz" })).status, 400);
+  const down = await ask({ down: true, row: { plan: "pro" } }); assert.equal(down.status, 500); assert.equal(down.j.why, "server");
+  tp.resetManifest(); const r = await tp.handle(new Request("https://x/functions/v1/theme-pack", { method: "GET" }), packDeps({}).deps); assert.equal(r.status, 405);
+  const o = await tp.handle(new Request("https://x/functions/v1/theme-pack", { method: "OPTIONS" }), packDeps({}).deps); assert.equal(o.status, 204);
+});
+await test("theme-pack: rate-limited per account (and per network for guests)", async () => {
+  const a = await ask({ row: { plan: "pro" } }); const rl = a.d.calls.find(c => c[0].includes("plan_rate_hit"));
+  assert.equal(JSON.parse(rl[1].body).p_key, `pack:${UID}`);
+  const g = await ask({}, { id: "ocean", sha: SHA_A, preview: true, device: "dev-12345678" }, jwt("anon")); const rg = g.d.calls.find(c => c[0].includes("plan_rate_hit"));
+  assert.match(JSON.parse(rg[1].body).p_key, /^pack:n:[0-9a-f]{64}$/);
 });
 
 console.log(`\n${passed} checks passed`);

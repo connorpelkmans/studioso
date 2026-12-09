@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copies the app's scene library and companion art/animation code into website/assets, so the home page shows the real thing.
+"""Copies the app's scenes and companion art/animation code for the showcased themes into website/assets, so the home page shows the real thing.
 Run from the repo root after the app's scenes or companions change:   python3 tools/make-website-assets.py
 Writes: website/assets/scenes-lib.js, website/assets/companions-data.js, website/assets/companions-engine.js"""
 import re, sys
@@ -12,21 +12,9 @@ def find(prefix, start=0):
     sys.exit("not found: " + prefix)
 def rng(a, b): return "\n".join(src[a:b]) + "\n"
 
-# 1. scene library
-lib = open("src/js/20-scenes-lib.js", encoding="utf-8").read().split("\n")
-s = next(i for i, l in enumerate(lib) if l.startswith("var SCN20_LIB = (function"))
-body = "\n".join(lib[s:]).replace("var SCN20_LIB = (function", "const SCN20 = (function", 1)
-open("website/assets/scenes-lib.js", "w", encoding="utf-8").write("/* Studyboard scene library, copied unchanged from the app (module 20-scenes-lib). Do not edit by hand: run tools/make-website-assets.py. */\n" + body)
-
-# 2. companion art data (COMP_DATA and COMP_KIT plus every batch)
-s = find("/* ===== module: 98-comp-00.js ===== */"); e = find("/* ===== module: 98-companion.js ===== */")
-# 98-comp-extra.js
-x = next((i for i in range(s, e) if src[i].startswith("/* ===== module: 98-comp-extra.js")), None)
-if x is not None:
-    x_end = next(i for i in range(x + 1, len(src)) if src[i].startswith("/* ===== module: "))
-    if x_end != e: sys.exit("98-comp-extra.js must come right before 98-companion.js")
-    e = x
-open("website/assets/companions-data.js", "w", encoding="utf-8").write("/* Studyboard companion art, copied unchanged from the app (modules 98-comp-*). Do not edit by hand: run tools/make-website-assets.py. */\n" + rng(s, e))
+# 1 and 2. the scenes and companion art: only the showcased themes and the companions the home page shows. Pro content ships as
+# server packs (THEME-PACKS.md), so the full scene library and every companion's art are never published here
+subprocess.run(["node", "scripts/theme-packs.js", "--website"], check=True)
 
 # 3. companion drawing + animation actor from 98-companion.js
 m = find("/* ===== module: 98-companion.js ===== */")

@@ -166,6 +166,30 @@ function addWork(n, min, kind, day, at){
   n.history = (n.history || []).concat({at, text: kind === "log" ? `Logged time: ${min}m` : `Focus session: ${min}m`}).slice(-30);
   return n;
 }
+/* "About how long did it take?": work marked done with no time logged gets a small bar with one-tap answers, so the plan learns how
+   long things really take without asking anyone to time themselves. It goes by itself after 12 seconds or with the X, never for exams
+   or study sessions, and not again for the same task. The answer is logged time for today (addWork). */
+const TIME_OPTS = [15, 30, 60, 120, 240];
+function askTimeTaken(id){
+  const t = state.tasks[id];
+  if (!t || t.status !== "done" || MILESTONE(t.type) || t.prepFor || t.xs || t.gt || workEntries(t).length || (Number(t.focusMin) || 0) > 0) return;
+  let bar = document.getElementById("timeAsk");
+  if (!bar) { bar = document.createElement("div"); bar.id = "timeAsk"; bar.setAttribute("role", "group"); document.body.appendChild(bar); }
+  clearTimeout(bar._t);
+  const lbl = m => m < 60 ? `${m}m` : m === 240 ? "4h+" : `${m / 60}h`;
+  bar.setAttribute("aria-label", "How long it took");
+  bar.innerHTML = `<span class="ta-q">About how long did <b>${esc(t.title)}</b> take?</span><span class="ta-opts">${TIME_OPTS.map(m => `<button type="button" class="btn small" data-ta="${m}">${lbl(m)}</button>`).join("")}</span><button type="button" class="ta-x" data-ta="x" aria-label="Not now">\u00D7</button>`;
+  bar.dataset.id = id; bar.hidden = false;
+  bar.onclick = e => {
+    const b = e.target.closest("[data-ta]"); if (!b) return;
+    bar.hidden = true; clearTimeout(bar._t);
+    const m = Number(b.dataset.ta), x = state.tasks[bar.dataset.id]; if (!(m > 0) || !x) return;
+    applyChanges([{kind: "task", id: x.id, after: addWork(clone(x), m, "log")}], `Logged ${lbl(m).replace("+", "")} on ${x.title}`);
+  };
+  bar._t = setTimeout(() => { bar.hidden = true; }, 12000);
+  // any tap elsewhere puts it away, so it never sits over the work under it
+  if (!bar._away) { bar._away = true; document.addEventListener("pointerdown", e => { if (!bar.hidden && !bar.contains(e.target)) { bar.hidden = true; clearTimeout(bar._t); } }, true); }
+}
 // Minutes per day for one task, newest day first: [{d, min, focus, logged, items}]
 function workByDay(t){
   const by = {};
@@ -264,10 +288,9 @@ function nuScore(F){
   nuStick(scored);
   return {pool, scored, gapMin, gapWhat, focusLen, now};
 }
-// The automatic AI's stored pick, if it's still open and doesn't jump something more pressing
+// The AI's pick from the student's last Ask AI, while the task list is unchanged, if it's still open and doesn't jump something more pressing
 function nuAiPick(scored, exm){
-  const today = todayISO();
-  let ai = !exm && autoPlanOn() && AUTO.next && AUTO.next.day === today && Date.now() - (AUTO.next.at || 0) < 8 * 3600000 ? (AUTO.next.list || []).find(x => scored.some(y => y.x.t.id === x.id)) : null;
+  let ai = !exm && nuAiFresh() ? (AUTO.next.list || []).find(x => scored.some(y => y.x.t.id === x.id)) : null;
   if (ai) {
     const idx = scored.findIndex(y => y.x.t.id === ai.id), y = scored[idx], top = scored[0];
     const urgent = top.x.dl <= 0 && top.x.R > 0 && (top.x.behind > 0 || top.x.rho >= 0.9) && y.x.dl > 0;
@@ -341,16 +364,18 @@ function nextUpStudy(F, top, pool, focusLen){
   ui.nextShown = "study:" + t.id;
   return {x: ex, why, step: null, mins: ex.dl <= 1 ? Math.min(focusLen, 30) : focusLen, left: pool.length, ai: false, study: true, hasPlan, label: "Study for " + t.title};
 }
-// Heads Up: things the automatic AI noticed that are easy to miss
+// Heads Up: things the AI noticed that are easy to miss, from the student's last Ask AI on Do This Next
 const HEADS_HIDE = "studyboard:heads:hide";
 const headKey = h => h.id ? "t:" + h.id : "x:" + String(h.text || "").toLowerCase().replace(/[^a-z]+/g, " ").trim().slice(0, 40);
 function headsHtml(){
-  if (!autoPlanOn() || !AUTO.heads || AUTO.heads.day !== todayISO()) return "";
+  if (!AUTO.heads || !AUTO.heads.asked || AUTO.heads.day !== todayISO() || !autoFeatOn("plan")) return "";
   let hid = {}; try { hid = JSON.parse(localStorage.getItem(HEADS_HIDE) || "{}") || {}; } catch(e) {}
   const list = (AUTO.heads.list || []).filter(h => !(Date.now() - (hid[headKey(h)] || 0) < 7 * 864e5) && (!h.id || (state.tasks[h.id] && state.tasks[h.id].status !== "done")));
   if (!list.length) return "";
   return `<div class="plan-heads" role="note"><span class="ph-label">Heads Up</span><ul>${list.map(h => `<li><span>${esc(h.text)}</span>${h.id ? `<button class="link-btn" data-act="edit-task" data-id="${esc(h.id)}">Open</button>` : ""}<button class="icon-btn sm ph-x" data-act="heads-hide" data-id="${esc(headKey(h))}" aria-label="Dismiss">${CLOSE}</button></li>`).join("")}</ul></div>`;
 }
+// Ask AI: the only way the AI picks Do This Next (nuAskAi, 01-ai-auto.js); until then it's the app's own ranking
+const nuAiBtn = () => nuAiBusy ? ` <span class="nu-who" role="status"><span class="ai-spin" aria-hidden="true"></span> Asking${aiWho() ? " " + esc(aiWho()) : " the AI"}…</span>` : nuAiOffer() ? ` <button type="button" class="link-btn nu-who nu-ask" data-act="nu-ai" title="Ask the AI to pick what to do now. Uses one AI request.">${AI_ICON} Ask AI</button>` : "";
 const nuBackBtn = () => ui.skipNext && ui.skipNext.day === todayISO() && ui.skipNext.ids.length ? `<button class="btn small" data-act="nu-back" title="Back to the suggestion before this one">Go Back</button>` : "";
 // On phones the reasons and next step sit behind a Details toggle so the card stays short
 const NU_CHEV = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
@@ -362,8 +387,12 @@ const nuMeta = (c, extra) => `<span class="nu-meta">${c ? `<span class="tag nu-t
 const nuMoreBtn = () => `<button type="button" class="nu-more" data-act="nu-more" aria-expanded="${!!ui.nuMore}">Details${NU_CHEV}</button>`;
 // While the timer is on this very task, its button says so (and opens the timer) instead of offering to start another session
 function nuFocusBtn(t, mins, label, study){
-  if (pomo.taskId === t.id && (pomo.running || pomo.left > 0)) return `<button class="btn primary small nu-focusing" data-act="pomo-open">${TOMATO}${pomo.running ? (pomo.mode === "focus" ? "Focusing" : "On a Break") : "Paused"} · <span data-pomo-time>${fmtClock(pomoLeft())}</span></button>`;
-  return `<button class="btn primary small" data-act="pomo-task"${study ? ` data-study="1"` : ""} data-id="${esc(t.id)}" data-mins="${mins}">${TOMATO}${label}</button>`;
+  // (on a phone in a shorter form, "Focus 24:59", so it fits half the row)
+  if (pomo.taskId === t.id && (pomo.running || pomo.left > 0)) { const st = pomo.running ? (pomo.mode === "focus" ? ["Focusing", "Focus"] : ["On a Break", "Break"]) : ["Paused", "Paused"];
+    return `<button class="btn primary small nu-focusing" data-act="pomo-open">${TOMATO}<span class="nu-long">${st[0]} · </span><span class="nu-short">${st[1]} </span><span data-pomo-time>${fmtClock(pomoLeft())}</span></button>`; }
+  // on a phone the button shares its row, so "Start a 25m Focus" reads "25m Focus" there (CSS shows one of the two)
+  const lbl = /^Start a \d+m Focus$/.test(label) ? `<span class="nu-long">${label}</span><span class="nu-short">${mins}m Focus</span>` : label;
+  return `<button class="btn primary small" data-act="pomo-task"${study ? ` data-study="1"` : ""} data-id="${esc(t.id)}" data-mins="${mins}">${TOMATO}${lbl}</button>`;
 }
 // the timer started, stopped or changed task: redraw Do This Next if it shows a focus button
 // (only when the button would change: which task the timer is on, and whether it's on at all; not at boot)
@@ -386,16 +415,16 @@ function nextUpHtml(F, pre){
     </div>
   </div>`;
   return `<div class="next-up${nuOpenCls()}" style="--c:${esc(colorOf(t.courseId))}">
-    <div class="nu-top"><span class="nu-label">Do This Next${n.ai ? ` <span class="nu-who">${AI_ICON} ${aiWho() ? esc(aiWho()) + "'s pick" : "AI pick"}</span>` : ""}</span>${n.x.alloc > 0 ? `<span class="nu-alloc" title="Suggested time today">${fmtHM(n.x.alloc)}<span class="nu-td"> today</span></span>` : ""}</div>
+    <div class="nu-top"><span class="nu-label">Do This Next${n.ai ? ` <span class="nu-who">${AI_ICON} ${aiWho() ? esc(aiWho()) + "'s pick" : "AI pick"}</span>` : nuAiBtn()}</span>${n.x.alloc > 0 ? `<span class="nu-alloc" title="Suggested time today">${fmtHM(n.x.alloc)}<span class="nu-td"> today</span></span>` : ""}</div>
     <div class="nu-row">
       ${t.gt ? `<span class="check gt-dot" aria-hidden="true"></span>` : `<button class="check" data-act="toggle" data-id="${esc(t.id)}" aria-label="Mark complete: ${esc(t.title)}">${CHECK}</button>`}
       <div class="nu-body">
         <button class="nu-title" ${gtOpenAttrs(t)}><span class="nu-tt">${esc(t.title)}</span>${t.gt ? ` <span class="tag gt-chip">${esc(t.gt.name)}</span>` : ""}${c ? ` <span class="tag nu-ctag">${esc(courseLabel(c))}</span>` : ""}${MILESTONE(t.type) ? ` <span class="tag rx-tag nu-rx-in" title="${esc(remoteOf(t).why || "Can be taken from home")}">${NU_HOME}Take-home</span>` : ""}</button>${nuMeta(c, MILESTONE(t.type) ? `<span class="tag rx-tag nu-rx-out" title="${esc(remoteOf(t).why || "Can be taken from home")}">${NU_HOME}Take-home</span>` : "")}
         <span class="nu-why">${n.why.map(r => r.length <= 28 ? `<span class="nu-chip${/^Overdue/.test(r) ? " late" : /^Due (today|at)/.test(r) ? " soon" : ""}">${esc(r)}</span>` : `<span class="nu-note">${esc(r)}</span>`).join('<span class="nu-sep" aria-hidden="true"> · </span>')}${(sl => sl && sl.length ? `<span class="nu-chip nu-slot" title="${esc(availSlotText(sl))} in your free time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${sl.map(x => esc(availMin(x.s))).join(" · ")}<span class="pt-sr"> in your free time</span></span>` : "")(F.slotsBy ? F.slotsBy[t.id] : null)}</span>
-        ${n.step ? `<span class="nu-step">Next step: ${esc(n.step.text)}</span>` : ""}${(w => w ? `<span class="nu-ws">${w}</span>` : "")(window.SBWRITE ? SBWRITE.chip(t) : "")}
+        ${n.step ? `<span class="nu-step">Next step: ${esc(n.step.text)}</span>` : ""}${(w => w ? `<span class="nu-ws">${w}</span>` : "")(window.SBWRITE ? SBWRITE.chip(t, {stage: true}) : "")}${window.SBSMART && SBSMART.chipHtml ? SBSMART.chipHtml(t) : ""}
       </div>
       ${lmsGoBtn(t)}
-      <div class="nu-acts">${nuFocusBtn(t, n.mins, `Start a ${n.mins}m Focus`)}${window.SBPREP ? SBPREP.matBtn(t) : ""}${window.SBMOMENT ? SBMOMENT.rowBtn(t) : ""}${t.type === "Study" && (t.studyDecks || []).length && !t.matKind ? `<button class="btn small" data-act="fc-study-plan" data-id="${esc(t.id)}">Study Cards</button>` : ""}${t.gt ? "" : `<button class="btn small" data-act="log-time" data-id="${esc(t.id)}" title="Type in time you worked on this">Log Time</button><button class="btn small" data-act="nu-enough" data-id="${esc(t.id)}" title="You have done enough on this today, so move on. It stays on your list.">Enough for Today</button>`}${nuBackBtn()}</div>
+      <div class="nu-acts">${(rb => rb ? rb + nuFocusBtn(t, n.mins, `Start a ${n.mins}m Focus`).replace('class="btn primary small"', 'class="btn small"') : nuFocusBtn(t, n.mins, `Start a ${n.mins}m Focus`))((window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "row") : "") || (window.SBPRESENT && SBPRESENT.rowBtn ? SBPRESENT.rowBtn(t) : ""))}${window.SBPREP ? SBPREP.matBtn(t) : ""}${window.SBMOMENT ? SBMOMENT.rowBtn(t) : ""}${t.type === "Study" && (t.studyDecks || []).length && !t.matKind ? `<button class="btn small" data-act="fc-study-plan" data-id="${esc(t.id)}">Study Cards</button>` : ""}${t.gt ? "" : `<button class="btn small" data-act="log-time" data-id="${esc(t.id)}" title="Type in time you worked on this">Log Time</button><button class="btn small" data-act="nu-enough" data-id="${esc(t.id)}" title="You have done enough on this today, so move on. It stays on your list.">Enough for Today</button>`}${nuBackBtn()}</div>
     </div>
   </div>`;
 }

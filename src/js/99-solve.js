@@ -1,5 +1,7 @@
 /* ===== module: 99-solve.js ===== */
-/* Solve a Problem (Studyboard Pro; a few free every two weeks with any AI set up, PLAN.runsLeft("solve")).
+/* Stuck? (was Solve a Problem; Studyboard Pro, a few free every two weeks with any AI set up, PLAN.runsLeft("solve")).
+   Its doorway is the problem it's for: "Stuck?" on a problem set or homework task's sheet and its row in Today's Plan
+   (99-pro-moments.js), as well as the companion's chat and Search.
    A student photographs or types one homework question, in any subject, and gets it worked the way a good tutor would:
    - The question, as the AI read it, so a misread photo is caught before the working is trusted.
    - How to think about it: what the question is really asking and the one idea or method that unlocks it.
@@ -12,7 +14,9 @@
    problem to do yourself (the worked-example effect and fading; Sweller and Cooper 1985, Renkl 2014), and a self-check.
    Numbers: each arithmetic calculation is written by the AI as [[expression]] and worked out by the app (SBMATHAI.fill), so the
    arithmetic is exact whatever the model.
-   The result can be saved as a note under a course. Nothing is saved otherwise, and the photo is not kept.
+   The result can be saved as a note under a course. With a course that has an exam coming up, the question and its answer go to
+   that exam's practice pool (SBPREP.poolAdd, src "solve"), and so does the similar one once the student says whether they could
+   do it (marked missed when they couldn't), so Quick Check asks them again and readiness counts them. The photo is not kept.
    The pure part (the note's text, cleaning the AI's reply) is between SOLVE-START and SOLVE-END and unit tested in tests/solve.test.js. */
 (() => {
 /*SOLVE-START*/
@@ -47,7 +51,7 @@ const SOLVE = (() => {
 
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
 const left = () => { try { return PLAN.runsLeft("solve"); } catch (e) { return 0; } };
-const WHY = "Solve a Problem: photograph or type any homework question and get it worked step by step, with the reason for each step and a similar one to try.";
+const WHY = "Stuck? Photograph or type any homework question and get it worked step by step, with the reason for each step and a similar one to try.";
 const SCHEMA = {type: "OBJECT", properties: {
   readable: {type: "BOOLEAN", description: "false when the question can't be read or isn't a question"},
   subject: {type: "STRING", description: "The subject in one or two words, like Biology or Algebra"},
@@ -76,7 +80,7 @@ How to teach it:
 
 How to write: short sentences and everyday words, speaking to the student as "you". Explain any technical word the first time, in a few words. No praise, no filler, no "let's". Write in the language of the question. Plain text only (no markdown or HTML).
 
-Maths: write simple maths and chemistry directly, like x², H₂O, →. Write anything harder (fractions, roots, integrals, vectors, reactions with conditions) in LaTeX between single dollar signs, like $\\frac{a}{b}$. For arithmetic with numbers only, write the calculation as [[expression]] in plain text and do NOT write its result yourself: the app works it out exactly. Example: "F = 12 × 9.8 = [[12*9.8]] N". Never put [[ ]] inside $...$, and never put letters or units inside [[ ]].
+Maths: write simple maths and chemistry directly, like x², H₂O, →. Write anything harder (fractions, roots, integrals, vectors, reactions with conditions) in LaTeX between single dollar signs, like $\\frac{a}{b}$. For arithmetic with numbers only, write the calculation as [[expression]] in plain text and do NOT write its result yourself: the app works it out exactly. Example: "F = 12 × 9.8 = [[12*9.8]] N". Never put [[ ]] inside $...$, and never put letters or units inside [[ ]]. When the question gives measured values (science: masses, volumes, temperatures, pressures, concentrations), add the number of significant figures after a bar, [[expression|N]], so the app rounds it the way teachers mark it: N is the fewest significant figures in the given measurements (for the final answer) or one more (for a step), like "P = [[0.300*0.0821*300/2.50|3]] atm". Pure maths questions keep [[expression]] with no bar.
 
 Be honest: if the photo holds several questions, do the one the student names, otherwise the first, and say which in "note". If it can't be read or isn't a question, set readable to false and say in "note" what to retake or type. If it depends on a figure, table or text you can't see, say so in "note" and do not guess its values. Never invent data. Return JSON only.`;
 
@@ -88,18 +92,30 @@ const fill = s => { try { return window.SBMATHAI && /\[\[/.test(s) ? SBMATHAI.fi
 const ONE_KEY = "studyboard:solve:one";   // "0" when the student chose to see every step at once
 const oneAtATime = () => { try { return localStorage.getItem(ONE_KEY) !== "0"; } catch (e) { return true; } };
 
+/* The free problems spent: Stuck? still opens where it lives (tagged PRO), with the shared locked look (SBPRO.lockedLook) over how
+   the worked answer to this task's question would be laid out, and Unlock with Pro (the same as Mock Exam) */
+function lockedSheet(o){
+  const tk = o.taskId && state.tasks[o.taskId], name = tk ? tk.title : "your question";
+  const inner = `<div class="slv-out"><section><b>The Question</b><p>${esc(String(o.text || name).slice(0, 140))}</p></section><section><b>How to Think About It</b><p>········ ······ ········· ····· ········</p></section>
+    <section><b>Step 1</b><p>······ ········ ····· ·········</p></section><section><b>Step 2</b><p>········ ····· ·······</p></section><section><b>The Answer</b><p>·········</p></section></div>`;
+  const look = window.SBPRO && SBPRO.lockedLook ? SBPRO.lockedLook(inner, {feature: "solve", primary: true, why: WHY,
+    say: `You've used your free problems${left() <= 0 && PLAN.runsBack && PLAN.runsBack("solve") ? `. More come ${PLAN.runsBack("solve")}` : ""}. With Pro, get every question on ${name} worked step by step.`}) : "";
+  openSheet(`<div class="sheet slv-sheet slv-locked">${head("Stuck?")}<div class="sheet-body">${look}</div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
+}
 function open(o){
   o = o || {};
-  if (typeof inPreview === "function" && inPreview()) { toast("Solve a Problem works in the Studyboard app, not in this preview."); return; }
-  if (locked() && left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("solve", WHY); return; }
-  if (!aiReady()) { aiSetupSheet(true, {feature: "Solve a Problem"}); return; }
+  if (typeof inPreview === "function" && inPreview()) { toast("Stuck? works in the Studyboard app, not in this preview."); return; }
+  if (locked() && left() <= 0) { lockedSheet(o); return; }
+  if (!aiReady("solve")) { aiSetupSheet(true, {feature: "Stuck?"}); return; }
   const KK = "solve";
   if (!o.file && !o.text && sheetResume(KK)) return;
   sheetDrop(KK);
-  const S = {srcs: [], urls: [], result: null, busy: false, ac: null, dropped: false, phone: null, shown: 0, simHint: false, simAns: false, more: {}, saved: false, course: o.courseId && courseOf(o.courseId) ? o.courseId : ui.filter !== "all" && ui.filter ? ui.filter : ""};
+  const tk = o.taskId && state.tasks[o.taskId], cid0 = o.courseId || (tk && tk.courseId) || "";
+  const S = {srcs: [], urls: [], result: null, busy: false, ac: null, dropped: false, phone: null, shown: 0, simHint: false, simAns: false, more: {}, saved: false, pool: null, simGot: "", course: cid0 && courseOf(cid0) ? cid0 : ui.filter !== "all" && ui.filter ? ui.filter : ""};
   const qr = typeof PHONE_CAM !== "undefined" && PHONE_CAM.can(), cam = !qr && phoneLike();
-  const badge = locked() ? `<p class="mini slv-free" style="margin:0">${left()} free until ${esc(PLAN.runsBack("solve"))}. Unlimited with Pro.</p>` : "";
-  openSheet(`<form class="sheet ai-sheet slv-sheet">${head("Solve a Problem")}
+  const badge = locked() ? `<p class="mini slv-free" style="margin:0">${esc(PLAN.freeLabel("solve", {as: "line"}))} Unlimited with Pro.</p>` : "";
+  openSheet(`<form class="sheet ai-sheet slv-sheet">${head("Stuck?")}
     <div class="sheet-body pnote-intake" id="slvBody">
       <p class="mini" style="margin:0">Take a photo of one question, or type it. Any subject. You get the thinking behind it step by step, not just the answer.${qr ? " Photos from your phone come here locked, through Studyboard's relay." : ""}</p>
       <div class="row-actions pnote-acts">${qr ? `<button type="button" class="btn primary" id="slvPhone" aria-pressed="false">${CAM_IC}Take a Photo</button>` : cam ? `<button type="button" class="btn primary" id="slvTake">${CAM_IC}Take a Photo</button>` : ""}<button type="button" class="btn${qr || cam ? "" : " primary"}" id="slvPick">${IMG_IC}Choose a Photo</button></div>
@@ -118,7 +134,7 @@ function open(o){
   const phoneStop = () => { const ph = S.phone; if (!ph) return; S.phone = null; PHONE_CAM.stop(ph); phoneDraw(); };
   const phoneStart = () => { if (S.phone) return; const ph = S.phone = PHONE_CAM.start({kind: "notes", onPhoto: f => add([f]), onChange: phoneDraw, alive: () => S.phone === ph && !S.dropped && !S.busy && !S.result && form.isConnected && dlg.open && dlg.contains(form)}); phoneDraw(); };
   try { devPrewarm(); SBOCR.warm(); } catch (e) {}
-  sheetKeep(KK, {name: "Solve a Problem", dirty: () => S.srcs.length > 0 || !!S.result || !!(($("#slvText") || {}).value || "").trim(), busy: () => S.busy,
+  sheetKeep(KK, {name: "Stuck?", dirty: () => S.srcs.length > 0 || !!S.result || !!(($("#slvText") || {}).value || "").trim(), busy: () => S.busy,
     drop: () => { S.dropped = true; phoneStop(); S.urls.forEach(u => { if (u) try { URL.revokeObjectURL(u); } catch (e) {} }); if (S.ac) { try { S.ac.abort(); } catch (e) {} } },
     resume: () => { if (S.phone && S.phone.stopped) { S.phone = null; phoneDraw(); } }});
   const status = $("#slvStatus");
@@ -149,23 +165,28 @@ function open(o){
     const go = $("#slvGo"), typed = ($("#slvText").value || "").trim();
     if (!S.srcs.length && typed.length < 8) { fail("Add a photo of the question, or type it."); return; }
     if (S.srcs.reduce((s, x) => s + aiSourceBytes(x), 0) > AI_LIMIT_BYTES) { fail("That photo is too big to send. Try a smaller one."); return; }
+    // the free plan's free problem is taken on the server before the AI starts (a failed job's is given back by the AI Worker only)
+    let took = false;
+    if (locked()) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("solve", null, {quiet: true}); S.busy = false; if (!ok) return; took = true; }
     phoneStop(); go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${S.srcs.length ? "Reading the question…" : "Working it through…"}`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
       const c = courseOf(S.course), ask = `${c ? `Course: ${c.name || c.code}. ` : ""}${S.srcs.length ? (typed ? `The question is in the photo. The student says: "${typed}"` : "The question is in the photo.") : `The question: ${typed}`}\n\nTeach this one question step by step.`;
-      const r = await aiCall({task: "tutor", maxTokens: 12000, temperature: 0.2, schema: SCHEMA, system: SYSTEM, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts: S.srcs.map(s => s.part).concat({text: ask})});
+      const r = await aiCall({task: "tutor", tool: "solve", maxTokens: 12000, temperature: 0.2, schema: SCHEMA, system: SYSTEM, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts: S.srcs.map(s => s.part).concat({text: ask})});
       const R = SOLVE.clean(r.data, fill);
       S.busy = false; if (S.dropped) return;
       if (!SOLVE.ok(R)) throw aiErr("empty", R.note || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
-      S.result = R; S.typed = typed; S.shown = oneAtATime() ? 1 : R.steps.length;
-      if (locked() && PLAN.useRun) PLAN.useRun("solve", true);
+      S.result = R; S.typed = typed; S.shown = oneAtATime() ? 1 : R.steps.length; S.simGot = "";
+      S.pool = toPool(S.course, R.question, R.answer, false);
       try { if (window.SBGS) SBGS.mark("p_solve"); } catch (e) {}
       try { if (window.SBMOMENT) SBMOMENT.used("solve"); } catch (e) {}
+      if (took) PLAN.freeUsed("solve");
       draw(); sheetReady(KK, null, "Your worked solution is ready");
     } catch (e) {
+      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
-      if (sheetKept(KK)) toast("Couldn't solve that one. Open Solve a Problem again to see why.", null, {label: "Open", fn: () => sheetResume(KK)}, {error: true});
+      if (sheetKept(KK)) toast("Couldn't solve that one. Open Stuck? again to see why.", null, {label: "Open", fn: () => sheetResume(KK)}, {error: true});
     }
   });
 
@@ -191,7 +212,10 @@ function open(o){
         ${R.similar ? `<section class="slv-sim"><span class="slv-lab">Try a similar one</span><div>${rich(R.similar.question)}</div>
           ${S.simHint ? `<p class="slv-check"><b>Hint:</b> ${rich(R.similar.hint)}</p>` : ""}
           ${S.simAns ? `<p class="slv-check"><b>Answer:</b> ${rich(R.similar.answer)}</p>` : ""}
-          <div class="row-actions">${!S.simHint && !S.simAns && R.similar.hint ? `<button type="button" class="btn small" id="slvHint">Show a Hint</button>` : ""}${S.simAns ? "" : `<button type="button" class="btn small" id="slvSimAns">Show the Answer</button>`}</div></section>` : ""}` : ""}`;
+          <div class="row-actions">${!S.simHint && !S.simAns && R.similar.hint ? `<button type="button" class="btn small" id="slvHint">Show a Hint</button>` : ""}${S.simAns ? "" : `<button type="button" class="btn small" id="slvSimAns">Show the Answer</button>`}</div>
+          ${S.simAns && S.pool && !S.simGot ? `<div class="slv-got" role="group" aria-label="Could you do it?"><span>Could you do it on your own?</span><button type="button" class="btn small" data-slv-got="yes">I Got It</button><button type="button" class="btn small" data-slv-got="no">I Couldn't</button></div>` : ""}
+          ${S.simGot ? `<p class="mini slv-pool" role="status">${esc(S.simGot)}</p>` : ""}</section>` : ""}` : ""}
+      ${S.pool ? `<p class="mini slv-pool" role="status">${esc(poolLine(S.pool))}</p>` : ""}`;
     $(".sheet-foot").innerHTML = `<button type="button" class="btn" id="slvNew">Solve Another</button><span class="spacer"></span>${S.saved ? `<span class="mini" role="status">Saved to Notes</span>` : `<button type="button" class="btn${all ? " primary" : ""}" id="slvSave">Save as a Note</button>`}`;
     try { mathPending(form); } catch (e) {}
     const on = (q, fn) => { const el = $(q); if (el) el.addEventListener("click", fn); };
@@ -203,13 +227,19 @@ function open(o){
     on("#slvNew", () => { sheetDrop(KK); if (dlg.open) dlg.close(); setTimeout(() => open({}), 0); });
     on("#slvSave", () => { addNoteText(SOLVE.noteText(R), S.course, "yellow"); S.saved = true; draw(); toast("Saved to your notes", null, {label: "Open Notes", fn: () => { if (dlg.open) dlg.close(); ui.tab = "notes"; render(); }}); });
     form.querySelectorAll("[data-more]").forEach(b => b.addEventListener("click", () => explain(Number(b.dataset.more))));
+    // the similar one, done or not: saved to the exam's practice too (missed when they couldn't), so it comes back before the exam
+    form.querySelectorAll("[data-slv-got]").forEach(b => b.addEventListener("click", () => {
+      const got = b.dataset.slvGot === "yes", x = toPool(S.course, R.similar.question, R.similar.answer, !got);
+      S.simGot = !x ? (got ? "Nice work." : "That's fine. Try it again tomorrow.") : got ? `Nice work. It's in your ${x.title} practice too.` : `Saved to your ${x.title} practice, marked to try again${x.topic ? `, under ${x.topic}` : ""}.`;
+      draw();
+    }));
   }
   // one step again, more simply: a short second explanation in place
   async function explain(i){
     const R = S.result, st = R && R.steps[i]; if (!st || (S.more[i] && (S.more[i].busy || S.more[i].text))) return;
     S.more[i] = {busy: true}; draw();
     try {
-      const r = await aiCall({task: "explain", maxTokens: 3000, temperature: 0.3, schema: {type: "OBJECT", properties: {text: {type: "STRING"}}, required: ["text"]},
+      const r = await aiCall({task: "explain", tool: "solve", maxTokens: 3000, temperature: 0.3, schema: {type: "OBJECT", properties: {text: {type: "STRING"}}, required: ["text"]},
         system: "A student did not follow one step of a worked solution. Explain that one step again in a different, simpler way: at most 4 short sentences, everyday words, with a small example or comparison if it helps. Say what would go wrong without the step. Do not repeat the original wording, and do not redo the other steps. Simple maths directly; harder maths in LaTeX between single dollar signs. Plain text. Return JSON only.",
         parts: [{text: `The question: ${R.question}\n\nThe step the student didn't follow (step ${i + 1}): ${st.title}\n${st.work}\nWhy: ${st.why}\n\nThe steps before it: ${R.steps.slice(0, i).map((x, k) => `${k + 1}. ${x.title}: ${x.work}`).join(" | ") || "none"}`}]});
       const t = String((r.data && r.data.text) || "").trim(); if (!t) throw new Error("empty");
@@ -221,14 +251,35 @@ function open(o){
   if (window.__SB_TEST) window.__sbSolve = {S, draw, show: R => { S.result = SOLVE.clean(R, fill); S.shown = oneAtATime() ? 1 : S.result.steps.length; draw(); }};
 }
 
+/* A worked question to the practice pool of the course's next exam (SBPREP.poolAdd, guarded: the exam spine may not be there).
+   Returns {exam, title, topic} when it was saved, else null. */
+function toPool(courseId, q, a, missed){
+  try {
+    if (!courseId || !window.SBPREP || !SBPREP.examFor || !SBPREP.poolAdd) return null;
+    const exId = SBPREP.examFor(courseId, todayISO()), ex = exId && state.tasks[exId]; if (!ex) return null;
+    if (!SBPREP.poolAdd(exId, {q, a, src: "solve", missed: !!missed})) return null;
+    const ex2 = state.tasks[exId], it = (SBPREP.pool ? SBPREP.pool(exId) : []).slice(-1)[0];
+    const tp = it && it.topicId && ex2.prep && Array.isArray(ex2.prep.topics) ? (ex2.prep.topics.find(x => x.id === it.topicId) || {}).name : "";
+    return {exam: exId, title: ex2.title, topic: tp || ""};
+  } catch (e) { console.warn("Stuck? practice pool", e); return null; }
+}
+const poolLine = x => `Saved to your ${x.title} practice${x.topic ? `, under ${x.topic}` : ""}. Quick Check will ask you one like it.`;
 // (on the free plan: how many are left, where the tool is offered)
-const tag = () => locked() ? (left() > 0 ? `${left()} free` : "Pro") : "";
-window.SBSOLVE = {open, tag, T: {SOLVE}};
-hook("act", (act, el) => { if (act !== "solve-open") return false; open({text: el && el.dataset ? el.dataset.q || "" : ""}); return true; });
+const tag = () => locked() ? (left() > 0 ? PLAN.freeLabel("solve") : "Pro") : "";
+// "Stuck?" in a problem set's or homework's sheet (01-render.js), for free and Pro alike: on the free plan with what's left, or PRO
+const solveLike = t => { try { return !!(window.SBMOMENT && SBMOMENT.T && SBMOMENT.T.MOMENTS.solveLike(t)); } catch (e) { return false; } };
+function taskBtn(t){
+  if (!t || t.status === "done" || (typeof inPreview === "function" && inPreview()) || !solveLike(t)) return "";
+  const lk = locked(), n = left();
+  return `<button type="button" class="btn slv-task" data-act="solve-open" data-id="${esc(t.id)}" title="Photograph or type the question you're stuck on and get it worked step by step" aria-label="Stuck on ${esc(t.title)}? Get a question worked step by step${lk ? n > 0 ? ", " + esc(PLAN.freeLabel("solve")) : ", Pro" : ""}">${CAM_IC}<span>Stuck?</span>${lk ? n > 0 ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("solve").replace(/,.*$/, ""))}</span>` : " " + PRO_BADGE : ""}</button>`;
+}
+window.SBSOLVE = {open, tag, taskBtn, solveLike, T: {SOLVE, toPool}};
+hook("act", (act, el) => { if (act !== "solve-open") return false; const d = (el && el.dataset) || {}; if (dlg.open && d.id) dlg.close(); open({text: d.q || "", taskId: d.id || ""}); return true; });
 
 const css = document.createElement("style");
 css.textContent = `
 .slv-out{display:flex;flex-direction:column;gap:12px}
+.slv-locked .slv-out section{display:grid;gap:4px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}.slv-locked .slv-out p{margin:0}.slv-locked .sb-locked{min-height:260px}
 .slv-lab{display:block;margin-bottom:4px;font:800 .7rem/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .slv-q{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--field);line-height:1.5}
 .slv-note{margin:6px 0 0}
@@ -250,6 +301,10 @@ css.textContent = `
 .slv-sim{padding:12px 14px;border:1px dashed color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:12px;line-height:1.5;display:flex;flex-direction:column;gap:8px}
 .slv-sim .slv-lab{margin:0}
 .slv-open{display:inline-flex;align-items:center;gap:6px}
+.slv-got{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.slv-got > span{font-weight:600;margin-right:auto}
+.slv-pool{margin:0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
+.slv-task{display:inline-flex;align-items:center;gap:6px}
 `;
 document.head.appendChild(css);
 })();

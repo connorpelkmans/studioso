@@ -85,7 +85,7 @@ function fakeChrome(opts){
   { const R = await open();
     const c = await R.p.evaluate(() => { const c = window.__sbDevAI.cfg(); return {provider: c.provider, model: c.model, key: c.key}; });
     ok(c.provider === "device" && c.model === "chrome" && c.key === "device", "no key: the AI built into Chrome is the engine: " + JSON.stringify(c));
-    await R.p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-setup"; document.body.appendChild(x); x.click(); x.remove(); });
+    await R.p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-settings"; document.body.appendChild(x); x.click(); x.remove(); });
     await R.p.waitForTimeout(300);
     const sheet = await R.p.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || "");
     ok(/AI is ready on this computer, no setup needed/.test(sheet) && /Studyboard AI Free 8GB \(Google's Gemini Nano\) runs right here/.test(sheet), "AI Features says it's ready, with nothing to set up");
@@ -242,7 +242,7 @@ function fakeChrome(opts){
 
   // 7. Telling the student why Chrome's built-in AI isn't there: removed to free disk space (it downloads again on next use, or can't
   //    until there's room), or this computer can't run it
-  const sheetText = async p => { await p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-setup"; document.body.appendChild(x); x.click(); x.remove(); }); await p.waitForTimeout(300); const t = await p.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || ""); await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); return t; };
+  const sheetText = async p => { await p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-settings"; document.body.appendChild(x); x.click(); x.remove(); }); await p.waitForTimeout(300); const t = await p.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || ""); await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); return t; };
   const toastText = p => p.evaluate(() => [...document.querySelectorAll(".toast, [role=status], .tst")].map(x => x.innerText).join(" | "));
   { const R = await open({status: "available"});
     ok(await R.p.evaluate(() => !!localStorage.getItem("studyboard:devAIHad")), "when it's ready, Studyboard remembers it was");

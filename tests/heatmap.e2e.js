@@ -1,4 +1,4 @@
-// node tests/heatmap.e2e.js  The Study Heatmap: a free card in Insights (next to the Focus Garden) and a compact one on a course page,
+// node tests/heatmap.e2e.js  The Study Heatmap: the free year card (its Insights home is retired; mounted on its own here) and a compact one on a course page,
 // with a tooltip on hover or tap, arrow-key navigation, a monthly table for screen readers, and nothing at all without history.
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
@@ -27,12 +27,18 @@ const EMPTY = {v: 2, updated: 1, files: [], notes: [], events: [], decks: [], ta
     await page.goto(base); await page.waitForFunction(() => typeof window.SBREVIEW !== "undefined", null, {timeout: 40000}); await page.waitForTimeout(600);
     return {ctx, page};
   };
+  // The year card (SBHEAT.insightsHtml) lived in Insights, which is retired (Coach is in the Weekly Review). Until it has a new home
+  // it is mounted on a bare page section here, so the component itself stays covered.
+  const year = page => page.evaluate(() => { const old = document.getElementById("hmYear"); if (old) old.remove(); const h = SBHEAT.insightsHtml(); const d = document.createElement("section"); d.id = "hmYear"; d.className = "pro-ins-body"; d.style.cssText = "position:fixed;inset:0;overflow:auto;background:var(--bg,#fff);z-index:50;padding:12px;display:grid;gap:12px;align-content:start"; d.innerHTML = h; document.body.appendChild(d); SBHEAT.mount(d); return !!h; });
   const tip = page => page.evaluate(sel => { const t = document.querySelector(sel + " .hm-tip"); const l = document.querySelector(sel + " .hm-live"); const on = document.querySelector(sel + " .hm-on"); return {shown: !!t && !t.hidden, text: t ? t.textContent : "", live: l ? l.textContent : "", on: on ? on.dataset.d : ""}; }, ".hm-card");
   try {
     for (const [w, h, mob] of [[402, 874, true], [1300, 860, false]]) {
       const {ctx, page} = await open(w, h, mob, seed(), true);
       /* Insights */
-      await act(page, "pro-ins-open"); await page.waitForSelector(".pro-ins-body .hm-card", {timeout: 5000});
+      await act(page, "pro-ins-open"); await page.waitForTimeout(400);
+      ok(await page.locator(".pro-ins-body").count() === 0 && await page.locator("#dlg .wkr-sheet").count() === 1, `${w}px: the old Insights button opens the Weekly Review, with no heatmap duplicate in it`);
+      await page.evaluate(() => document.querySelector("#dlg").close());
+      await year(page); await page.waitForSelector(".pro-ins-body .hm-card", {timeout: 5000});
       // every weekday row is the same height: the Mon/Wed/Fri labels used to make their rows taller than the ~7px desktop cells
       const rowH = await page.evaluate(() => [...document.querySelectorAll(".hm-card .hm-wd:not(.hm-corner)")].map(e => e.getBoundingClientRect().height));
       ok(rowH.length === 7 && Math.max(...rowH) - Math.min(...rowH) < 0.6, `${w}px: all 7 weekday rows are the same height (labels don't stretch theirs): ` + rowH.map(x => x.toFixed(1)).join(","));
@@ -41,16 +47,13 @@ const EMPTY = {v: 2, updated: 1, files: [], notes: [], events: [], decks: [], ta
         const sc = card.querySelector(".hm-scroll"), r = card.getBoundingClientRect();
         return {title: card.querySelector("h3").textContent, badge: !!card.querySelector(".pro-badge, .badge-pro, [class*='pro-b']") || /PRO/.test(card.querySelector("h3").innerHTML),
           // right after the Focus Garden when the sprout is on (off by default), otherwise right after the first card
-          afterGarden: kids.some(x => x.classList.contains("sp-garden")) ? kids.indexOf(card) === kids.findIndex(x => x.classList.contains("sp-garden")) + 1 : !!card.previousElementSibling && /Study Time and Grades/.test(card.previousElementSibling.textContent),
           cells: card.querySelectorAll(".hm-grid .hm-c").length, levels: [...new Set([...card.querySelectorAll(".hm-grid .hm-c")].map(c => c.dataset.l))].sort().join(""),
           stats: [...card.querySelectorAll(".hm-stat")].map(s => s.textContent), today: !!card.querySelector(".hm-today"),
           sw: sc.scrollWidth, cw: sc.clientWidth, sl: Math.round(sc.scrollLeft), page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           cardFits: r.left >= 0 && r.right <= innerWidth + 0.5, rows: card.querySelectorAll("table.sr tbody tr").length, caption: (card.querySelector("table.sr caption") || {}).textContent,
-          locked: body.querySelectorAll(".pro-lockcard").length, how: card.querySelector(".hm-how").textContent};
+          how: card.querySelector(".hm-how").textContent};
       });
-      ok(ins.title === "Study Heatmap" && !ins.badge, `${w}px: Insights shows the free Study Heatmap card, with no Pro badge: ` + ins.title);
-      ok(ins.locked > 0, `${w}px: this student is on the free plan (other Insights cards are previews)`);
-      ok(ins.afterGarden, `${w}px: it sits right after Study Time and Grades (or the Focus Garden, when the sprout is on)`);
+      ok(ins.title === "Study Heatmap" && !ins.badge, `${w}px: the year card is the free Study Heatmap, with no Pro badge: ` + ins.title);
       ok(ins.cells >= 365 && ins.cells <= 371, `${w}px: a year of days: ${ins.cells}`);
       ok(ins.levels === "01234", `${w}px: all 5 steps are used by 6 months of history: ` + ins.levels);
       ok(ins.stats.length === 3 && /Current run/.test(ins.stats[0]) && /Longest run/.test(ins.stats[1]) && /This term/.test(ins.stats[2]), `${w}px: current run, longest run and this term: ` + JSON.stringify(ins.stats));
@@ -96,13 +99,10 @@ const EMPTY = {v: 2, updated: 1, files: [], notes: [], events: [], decks: [], ta
       const sl = await page.evaluate(() => document.querySelector(".hm-card .hm-scroll").scrollLeft);
       ok(!mob || sl < 30, `${w}px: the grid scrolls to keep the chosen day in view (${sl})`);
       await page.keyboard.press("Escape"); ok(!(await tip(page)).shown, `${w}px: Escape hides the tooltip`);
-      ok(await page.evaluate(() => document.querySelector("#dlg").open), `${w}px: ...and leaves Insights open`);
+      ok(await page.evaluate(() => !!document.querySelector("#hmYear .hm-card")), `${w}px: ...and leaves the card in place`);
       ok(await page.evaluate(() => document.querySelector(".hm-card .hm-grid").getAttribute("role") === "application" && /arrow keys/.test(document.querySelector(".hm-card .hm-grid").getAttribute("aria-label"))), `${w}px: the grid says how to use it`);
 
-      /* This Term shows it too */
-      await page.evaluate(() => document.querySelector('[data-act="pro-ins-kind"][data-id="term"]').click()); await page.waitForTimeout(300);
-      ok(await page.locator(".pro-ins-body .hm-card").count() === 1, `${w}px: This Term shows the heatmap too`);
-      await page.evaluate(() => document.querySelector("#dlg").close());
+      await page.evaluate(() => document.getElementById("hmYear").remove());
 
       /* Course page */
       await page.evaluate(() => { const b = document.querySelector('[data-tab="courses"]'); if (b) b.click(); }); await page.waitForTimeout(200);
@@ -129,9 +129,8 @@ const EMPTY = {v: 2, updated: 1, files: [], notes: [], events: [], decks: [], ta
 
       /* Empty planner */
       const E = await open(w, h, mob, EMPTY, true);
-      await act(E.page, "pro-ins-open"); await E.page.waitForSelector(".pro-ins-body .pro-card", {timeout: 5000});
-      ok(await E.page.locator(".pro-ins-body .hm-card").count() === 0, `${w}px: with no history yet, Insights shows no heatmap`);
-      await E.page.evaluate(() => document.querySelector("#dlg").close());
+      ok(!(await year(E.page)) && await E.page.locator(".pro-ins-body .hm-card").count() === 0, `${w}px: with no history yet, there is no year heatmap`);
+      await E.page.evaluate(() => document.getElementById("hmYear").remove());
       await E.page.evaluate(() => { const b = document.querySelector('[data-tab="courses"]'); if (b) b.click(); }); await E.page.waitForTimeout(200);
       await act(E.page, "open-course", "c1"); await E.page.waitForTimeout(300);
       ok(await E.page.locator("#view .hm-course").count() === 0, `${w}px: ...and neither does the course page`);
@@ -143,7 +142,7 @@ const EMPTY = {v: 2, updated: 1, files: [], notes: [], events: [], decks: [], ta
       const ctx = await browser.newContext({serviceWorkers: "block", viewport: {width: 1300, height: 860}, reducedMotion: "reduce", locale: "en-US"}); await ctx.addInitScript(require("./consent-ok")); await ctx.route(/supabase\.co/, r => r.abort());
       await ctx.addInitScript(data => { localStorage.setItem("coursework:v2", JSON.stringify(data)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("studyboard:tour", "done"); }, seed());
       const page = await ctx.newPage(); await page.goto(base); await page.waitForFunction(() => typeof window.SBREVIEW !== "undefined", null, {timeout: 40000}); await page.waitForTimeout(500);
-      await act(page, "pro-ins-open"); await page.waitForSelector(".pro-ins-body .hm-card");
+      await year(page); await page.waitForSelector(".pro-ins-body .hm-card");
       await page.evaluate(() => document.querySelector(".hm-card .hm-grid").focus()); await page.waitForTimeout(100);
       ok(await page.evaluate(() => { const t = document.querySelector(".hm-card .hm-tip"); return !t.hidden && getComputedStyle(t).animationName === "none"; }), "reduced motion: the tooltip shows with no animation");
       await ctx.close();

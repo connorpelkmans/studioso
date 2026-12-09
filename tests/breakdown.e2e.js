@@ -34,7 +34,7 @@ const AI_STAGES = {kind: "paper", stages: [
       try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
         if (ai) { localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } } catch (e) {}
     }, [opts.seed ? opts.seed(SEED()) : SEED(), opts.ai !== false]);
-    await ctx.route(/generativelanguage\.googleapis\.com/, async route => { ctx.aiCalls = (ctx.aiCalls || 0) + 1;
+    await ctx.route(/generativelanguage\.googleapis\.com/, async route => { ctx.aiCalls = (ctx.aiCalls || 0) + 1; if (/You split ONE big college assignment/.test(route.request().postData() || "")) ctx.bdCalls = (ctx.bdCalls || 0) + 1;
       route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(ctx.aiReply || {items: []})}]}, finishReason: "STOP"}]})}); });
     return ctx;
   };
@@ -234,6 +234,13 @@ const AI_STAGES = {kind: "paper", stages: [
       ok(hrs[3] > hrs[2] && due.every(d => d >= addD(0) && d < addD(14)), "AI weights set the hours; dates still come from the scheduler");
       ok(/worded by/.test(await page.textContent("#bdBanner")), "banner says the steps were AI-worded");
       await page.screenshot({path: path.join(SHOTS, "ai-1280.png")});
+      { // closed and opened again on the same assignment: the same AI steps, with no new AI call (each one costs the student's allowance)
+        const calls0 = ctx.bdCalls || 0;
+        await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); await page.waitForTimeout(200);
+        await page.evaluate(() => SBBREAK.open("t1")); await page.waitForSelector("#bdList li"); await page.waitForTimeout(800);
+        const t2 = await page.$$eval("#bdList [data-f=title]", e => e.map(x => x.value));
+        ok(calls0 > 0 && (ctx.bdCalls || 0) === calls0 && t2[0] === AI_STAGES.stages[0].title && /Used the AI/.test(await page.textContent("#bdAiMsg")), `opened again: the same AI steps and no new AI call (${calls0} → ${ctx.bdCalls || 0})`);
+      }
       ctx.aiReply = {kind: "paper", stages: [{title: "Do the work", weight: 1}, {title: "Stay organized", weight: 1}, {title: "Get started", weight: 1}, {title: "Finish up", weight: 1}]};
       await page.waitForTimeout(6200); await page.click("#bdAi"); await page.waitForFunction(() => /weren't usable|Used/.test(document.querySelector("#bdAiMsg").textContent), null, {timeout: 8000});
       ok(/weren't usable/.test(await page.textContent("#bdAiMsg")), "generic AI output is refused with a friendly note");

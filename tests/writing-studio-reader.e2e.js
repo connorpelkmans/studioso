@@ -79,7 +79,7 @@ const DOI_CSL = {DOI: "10.1037/0003-066x.59.1.29", type: "journal-article", titl
   }
   ok(await fits(page), "a milestone's task sheet still fits at 1280px");
   await page.click(stepBtn); await page.waitForSelector('#dlg[open] .ws-tab[aria-selected="true"]');
-  ok(await page.textContent('#dlg[open] .ws-tab[aria-selected="true"]') === "Check" && /Research paper: urban heat/.test(await page.textContent("#dlg[open] .sheet-head")), "and the button opens it there");
+  ok(await page.textContent('#dlg[open] .ws-tab[aria-selected="true"]') === "Citations" && /Research paper: urban heat/.test(await page.textContent("#dlg[open] .sheet-head")), "and the button opens it there");
   await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   await act(page, "edit-task", "m9"); await page.waitForSelector("#dlg[open] .sheet-foot");
   ok(await page.locator(stepBtn).count() === 0, "an exam's study step has no Writing Studio");
@@ -136,7 +136,7 @@ const DOI_CSL = {DOI: "10.1037/0003-066x.59.1.29", type: "journal-article", titl
   /* Free plan */
   const fctx = await mkCtx(null, {free: true}), fp = await open(fctx);
   await act(fp, "edit-task", "m1"); await fp.waitForSelector(stepBtn);
-  ok(/PRO/.test(await fp.textContent(stepBtn)), "free accounts see PRO on a milestone's button");
+  ok(/1 free this term/.test(await fp.textContent(stepBtn)), "free accounts see this term's free paper on a milestone's button");
   await fctx.close();
 
   await browser.close(); server.close();

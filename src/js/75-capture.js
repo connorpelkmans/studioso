@@ -51,13 +51,16 @@ const CAP = (() => {
   }
 
   /* time and date words */
-  const WEEKDAY_RULE = "a weekday name means the next one after today (today's own weekday means one week from today, unless they write 'this'), and 'next <weekday>' means that weekday of next week, with weeks starting on Monday";
+  const WEEKDAY_RULE = "a weekday name means the next one after today, so today's own weekday means a week from today ('due friday' written on a Friday is next Friday), 'this <weekday>' written on that day means today, and 'next <weekday>' means that weekday of next week, with weeks starting on Monday";
+  // A plain weekday (or "this <weekday>") is the next one from today, today included: "due friday" typed on a Friday is today.
+  // "next <weekday>" is that weekday of the following Monday-to-Sunday week, so "next fri" on a Friday is a week out.
   function weekdayDate(today, k, mod){
     const cur = dow(today);
     if (mod === "next") { const monOff = (cur + 6) % 7, nextMon = addDays(today, 7 - monOff); return addDays(nextMon, (k + 6) % 7); }
-    let n = (k - cur + 7) % 7;
-    if (n === 0 && mod !== "this") n = 7;
-    return addDays(today, n);
+    // "this friday" typed on a Friday is today; a bare "friday" or "coming friday" is the next one to come, a week out on a Friday
+    // (homework set in Thursday's class "due thurs" is next Thursday; the semester simulation showed that is what students mean)
+    if (mod === "this") return addDays(today, (k - cur + 7) % 7);
+    return addDays(today, (k - cur + 7) % 7 || 7);
   }
   function monthDay(mo, day, today, year){
     if (mo < 0 || mo > 11 || !day) return "";
@@ -156,7 +159,7 @@ const CAP = (() => {
       if (!d && k >= 0) { [y, mo] = parts(today); const c = isoOf(y, mo, n); d = validISO(c) && c >= today ? c : ""; if (!d) { mo = mo % 12 + 1; if (mo === 1) y++; const c2 = isoOf(y, mo, n); d = validISO(c2) ? c2 : ""; } if (d) out.flags.push("date"); }
       if (!d) { out.flags.push("date"); return false; } out.due = d;
     }) ||
-    take(wd, m => { out.due = weekdayDate(today, WD.findIndex(a => a.includes(m[2].toLowerCase())), (m[1] || "").toLowerCase().replace("coming", "next")); }) ||
+    take(wd, m => { out.due = weekdayDate(today, WD.findIndex(a => a.includes(m[2].toLowerCase())), (m[1] || "").toLowerCase()); }) ||
     // "next week" with no day: the Monday it starts (the earliest it could be), flagged so the date is checked before it's added
     take(/\bnext\s+week\b/i, () => { out.due = weekdayDate(today, 1, "next"); out.flags.push("week"); });
     if (out.due && diff(today, out.due) > 800) { out.due = ""; out.flags.push("date"); }
@@ -171,24 +174,65 @@ const CAP = (() => {
   const NICK = [[/^(orgo|ochem)$/, (l, n) => /organic/.test(n)], [/^english$/, (l, n) => /^eng/.test(l) || /english/.test(n)], [/^chemistry$/, l => /^chem/.test(l)], [/^biology$/, l => /^bio/.test(l)],
     [/^psychology$/, l => /^psy/.test(l)], [/^physics$/, l => /^phys/.test(l)], [/^(economics|econ)$/, l => /^ec/.test(l)], [/^history$/, l => /^hist/.test(l)], [/^(math|maths)$/, l => /^math/.test(l)],
     [/^spanish$/, l => /^span/.test(l)], [/^french$/, l => /^fr/.test(l)], [/^(stats|statistics)$/, l => /^stat/.test(l)], [/^(philosophy|philo)$/, l => /^phil/.test(l)], [/^sociology$/, l => /^soc/.test(l)]];
-  // Finds the course a sentence mentions
+  // More everyday names, said as one word or two: "calc", "lin alg", "apush" (l: the code's letters, n: the name)
+  const NICKS = [["calc|calcs", (l, n) => /(?<![a-z-])calculus/.test(n)], ["precalc|pre calc", (l, n) => /pre-?\s?calculus/.test(n)], ["trig", (l, n) => /trigonometr/.test(n)],
+    ["chem", (l, n) => /chemi/.test(n) || /^chem/.test(l)], ["pchem|p chem", (l, n) => /physical chem/.test(n)], ["gen chem|genchem|gchem", (l, n) => /general chem/.test(n)], ["o chem|org chem", (l, n) => /organic chem/.test(n)],
+    ["biochem|bio chem", (l, n) => /biochem/.test(n)], ["bio", (l, n) => /biolog/.test(n) || /^bio/.test(l)], ["micro", (l, n) => /micro(econ|bio)/.test(n)], ["macro", (l, n) => /macroecon/.test(n)],
+    ["psych|psyc|psy", (l, n) => /psycholog/.test(n) || /^psy/.test(l)], ["econ|eco", (l, n) => /econom/.test(n) || /^ec/.test(l)], ["stats|stat", (l, n) => /statisti/.test(n) || /^stat/.test(l)],
+    ["lin alg|linalg|lin al", (l, n) => /linear algebra/.test(n)], ["diffeq|diffeqs|diff eq|diff eqs|ode|odes", (l, n) => /differential equations/.test(n)],
+    ["ds|dsa|data structures|data structs", (l, n) => /data structures/.test(n)], ["algo|algos", (l, n) => /algorithm/.test(n)],
+    ["comp sci|compsci|cs", (l, n) => /computer science|computing/.test(n) || /^(cs|csc|csci|cmsc|comp|cis|cse)$/.test(l)], ["phys", (l, n) => /physics/.test(n) || /^phys/.test(l)],
+    ["philo|phil", (l, n) => /philosoph/.test(n) || /^phil/.test(l)], ["soc|socio", (l, n) => /sociolog/.test(n) || /^soc/.test(l)], ["anth|anthro", (l, n) => /anthropolog/.test(n) || /^anth/.test(l)],
+    ["gov|govt", (l, n) => /government|politic/.test(n) || /^(gov|govt|pols|plsc|psc)$/.test(l)], ["poli sci|polisci|polsci", (l, n) => /political science|politics/.test(n)],
+    ["apush", (l, n) => /\b(ap|advanced placement)\b/.test(n) && /\b(u\.?\s?s|united states|american)\b/.test(n) && /histor/.test(n)],
+    ["astro", (l, n) => /astronom|astrophys/.test(n)], ["geo", (l, n) => /geograph|geolog/.test(n)], ["lit", (l, n) => /literature/.test(n)], ["thermo", (l, n) => /thermodynamic/.test(n)],
+    ["anat|a p|anp", (l, n) => /anatomy/.test(n)]].map(([p, ok]) => [p.split("|").map(x => x.split(" ")), ok]);
+  // The words of a course name that say its subject (not "Intro to", "of", "and" or "II")
+  const NAME_SKIP = new Set("a an and the of to in on for with intro introduction principles fundamentals topics advanced general elementary intermediate basic survey honors i ii iii iv v vi".split(" "));
+  const nameWords = n => String(n || "").toLowerCase().replace(/&/g, " and ").split(/[^a-z]+/).filter(w => w && !NAME_SKIP.has(w));
+  // Everyday short words that are never read as a course's initials or the start of a course name
+  const PLAIN = new Set(("am an as at be by do go he hi if in is it me my no of oh ok on or so to up us we ad ah eh ha id ma pa pm tv uh um yo ya ye hw ch pp pg pt vs re ex st nd rd th ll ve ms mr dr et al eg ie " +
+    "the and for are but not you all any can had her was one our out day get has him his how man new now old see two way who did its let put say she too use art lab due big bit box buy end few fun got job lot low " +
+    "map max min mid pay per run set sit six ten top try via war yes yet hrs mon tue wed thu fri sat sun jan feb mar apr may jun jul aug sep oct nov dec").split(" "));
+  // The level at the end of a course name: "Calculus II" is 2, "Physics 1" is 1
+  const ROMAN = {i: 1, ii: 2, iii: 3, iv: 4, v: 5};
+  const levelOf = w => /^\d$/.test(w || "") ? Number(w) : (ROMAN[w] || 0);
+  // Finds the course a sentence mentions. Strongest first: its code, an alias, the code's letters, the start of two words of its
+  // name ("lin alg"), an everyday name ("orgo"), its initials ("os" for Operating Systems), then the start of one word of its name.
+  // A word only counts for a course it fits, and two courses that fit equally well are left for the student to pick.
   function matchCourse(text, courses){
     const low = String(text || "").toLowerCase(), words = low.match(/[a-z]+|\d+/g) || [];
-    const has = seq => { for (let i = 0; i + seq.length <= words.length; i++) if (seq.every((w, j) => words[i + j] === w)) return true; return false; };
+    const at = seq => { for (let i = 0; i + seq.length <= words.length; i++) if (seq.every((w, j) => words[i + j] === w)) return i; return -1; };
+    const has = seq => at(seq) >= 0;
     const scored = [];
     (courses || []).forEach(c => {
-      const code = alnum(c.code), letters = code.replace(/\d+/g, ""), num = (code.match(/\d+/) || [""])[0];
+      const code = alnum(c.code), letters = code.replace(/\d+/g, ""), num = (code.match(/\d+/) || [""])[0], nm = String(c.name || "").toLowerCase(), nw = nameWords(nm);
       let s = 0, used = [];
       if (code && has([code])) { s = 5; used = [code]; }
       else if (letters && num && has([letters, num])) { s = 5; used = [letters, num]; }
       (c.aliases || []).forEach(a => { const w = String(a || "").toLowerCase().match(/[a-z]+|\d+/g) || []; if (w.length && w.join("").length >= 2 && has(w) && s < 4.5) { s = 4.5; used = w; } });
       if (s < 3 && letters.length >= 2 && has([letters])) { s = num && words.includes(num) ? 5 : 3; used = num && words.includes(num) ? [letters, num] : [letters]; }
       if (s < 2.5 && letters.length >= 3) { const w = words.find(x => x.length >= 3 && letters.startsWith(x) && x !== letters); if (w) { s = 2.5; used = [w]; } }
+      // the start of two words of the name, typed apart or together: "lin alg", "linalg", "comp sci", "diffeq", "data structures"
+      if (s < 2.7 && nw.length >= 2) {
+        const pre = (a, b) => nw.some((n, i) => i + 1 < nw.length && n.startsWith(a) && nw[i + 1].startsWith(b));
+        for (let i = 0; i < words.length && s < 2.7; i++) {
+          const w = words[i], nx = words[i + 1];
+          if (/^[a-z]{3,}$/.test(w) && !PLAIN.has(w) && nx && /^[a-z]{2,}$/.test(nx) && pre(w, nx)) { s = 2.7; used = [w, nx]; break; }
+          if (/^[a-z]{5,}$/.test(w)) for (let k = 3; k <= w.length - 2; k++) if (pre(w.slice(0, k), w.slice(k))) { s = 2.7; used = [w]; break; }
+        }
+      }
+      if (s < 2.6) { const w = words.find(x => NICK.some(([re, ok]) => re.test(x) && ok(letters, nm))); if (w) { s = 2.6; used = [w]; } }
+      // (a two-letter one like "ds" or "cs" is no surer than a course's initials: Data Structures and Data Science stay a question)
+      if (s < 2.6) NICKS.forEach(([ps, ok]) => { if (!ok(letters, nm)) return; ps.forEach(q => { const v = q.length === 1 && q[0].length <= 2 ? 2.4 : 2.6; if (v > s && has(q)) { s = v; used = q; } }); });
+      // the initials of its name: "os" for Operating Systems, "dsa" for Data Structures and Algorithms
+      if (s < 2.4 && nw.length >= 2) { const ini = nw.map(w => w[0]).join(""); if (!PLAIN.has(ini) && has([ini])) { s = 2.4; used = [ini]; } }
       if (s < 2) {
-        const nameW = String(c.name || "").toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3 && !["intro", "introduction", "principles", "fundamentals", "with", "and", "topics", "advanced", "general"].includes(w));
+        const nameW = nm.split(/[^a-z]+/).filter(w => w.length > 3 && !["intro", "introduction", "principles", "fundamentals", "with", "and", "topics", "advanced", "general"].includes(w));
         const w = words.find(x => x.length >= 4 && nameW.some(n => n.startsWith(x) || x.startsWith(n))); if (w) { s = 2; used = [w]; }
       }
-      if (s < 2.6) { const nm = String(c.name || "").toLowerCase(), w = words.find(x => NICK.some(([re, ok]) => re.test(x) && ok(letters, nm))); if (w) { s = 2.6; used = [w]; } }
+      // a level said right after the word picks between levels: "calc 2" or "calc ii" is Calculus II, not Calculus I
+      if (s >= 2 && s < 4.5) { const i = at(used), nx = i >= 0 ? words[i + used.length] : "", lv = levelOf(nm.split(/[^a-z0-9]+/).filter(Boolean).pop()); if (lv && levelOf(nx) === lv) { s += 0.3; used = used.concat(nx); } }
       if (s >= 2) scored.push({course: c, score: s, used});
     });
     if (!scored.length) return null;

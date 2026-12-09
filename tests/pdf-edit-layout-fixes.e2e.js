@@ -51,8 +51,8 @@ async function makePdf(pages){
     await page.evaluate(async files => { for (const [k, b] of files) await window.__sbProStudy.idbSet("pdf:" + k, new Blob([new Uint8Array(b)], {type: "application/pdf"})); }, [["a1", [...pdf4]], ["a2", [...pdf2]]]);
     await page.evaluate(() => { window.__ups = []; window.__sbProStudy.caps.assets = {upload: async (file, o) => { const id = "up-" + (window.__ups.length + 1), b = new Uint8Array(await file.arrayBuffer()); window.__ups.push({id, name: file.name, size: b.length}); await window.__sbProStudy.idbSet("pdf:" + id, new Blob([b])); return {id, sizeBytes: b.length, contentType: o.type}; }}; });
     const act = (a, id) => page.evaluate(([a, id]) => { const b = document.createElement("button"); b.dataset.act = a; if (id) b.dataset.id = id; document.body.appendChild(b); b.click(); b.remove(); }, [a, id]);
-    const open = async (fid, edit) => { await act("pdr-open", fid); await page.waitForSelector(".pdr-page .pdr-cv", {timeout: 20000}); await page.waitForTimeout(500); if (edit) { await page.click("#pdeBtn"); await page.waitForFunction(() => !!window.PDFLib); await page.waitForTimeout(500); } };
-    const tool = async id => { if (await page.locator(`.pde-tools > .pde-tool[data-id="${id}"]`).count()) await page.click(`.pde-tools > .pde-tool[data-id="${id}"]`); else { await page.click('[data-act="pde-more"]'); await page.click(`.pde-mi[data-id="${id}"]`); } await page.waitForTimeout(250); };
+    const open = async (fid, edit) => { /* phones open in Text View; these check the page itself */ await page.evaluate(() => localStorage.setItem("studyboard:pdrView", "page")); await act("pdr-open", fid); await page.waitForSelector(".pdr-page .pdr-cv", {timeout: 20000}); await page.waitForTimeout(500); if (edit) { await page.click("#pdeBtn"); await page.waitForFunction(() => !!window.PDFLib); await page.waitForTimeout(500); } };
+    const tool = async id => { if (await page.locator(`.pde-tools > .pde-tool[data-id="${id}"]`).count()) await page.click(`.pde-tools > .pde-tool[data-id="${id}"]`); else { await page.click('[data-act="pde-more"]'); if (await page.locator(`.pde-menu .pde-mi[data-id="${id}"]`).count()) await page.click(`.pde-menu .pde-mi[data-id="${id}"]`); else { await page.click('.pde-menu [data-act="pde-ptools"]'); await page.click(`.pde-ptl[data-id="${id}"]`); } }  /* a PDF Tool: More, then PDF Tools */ await page.waitForTimeout(250); };
     const shot = async name => { if (SHOTS) { fs.mkdirSync(SHOTS, {recursive: true}); await page.screenshot({path: path.join(SHOTS, name + ".png")}); } };
     const E = () => page.evaluate(() => { const e = window.__sbProStudy.pde(); return e && {on: e.on, tool: e.tool, sel: e.sel, rev: e.rev, panel: !!e.panel}; });
     const edits = () => page.evaluate(() => (state.files.f1.pe || []).filter(e => e.a === window.__sbProStudy.pde().rev));
@@ -99,8 +99,9 @@ async function makePdf(pages){
       await page.click('[data-act="pde-more"]'); await page.waitForSelector(".pde-more-wrap .pde-menu");
       ok(await menuReach(page, ".pde-more-wrap .pde-menu") === "ok", `${w}×${h}: every tool in More can be reached and clicked`);
       await T.shot(`2-more-${w}`);
-      const last = await page.evaluate(() => { const l = [...document.querySelectorAll(".pde-menu .pde-mi")].pop(); l.scrollIntoView({block: "nearest"}); return l.dataset.id; });
-      await page.click(`.pde-menu .pde-mi[data-id="${last}"]`); await page.waitForTimeout(300);
+      // its last entry is PDF Tools, which opens their list
+      const last = await page.evaluate(() => { const l = [...document.querySelectorAll(".pde-menu .pde-mi")].pop(); l.scrollIntoView({block: "nearest"}); return l.dataset.id || l.dataset.act; });
+      await page.click(".pde-menu .pde-mi:last-child"); await page.waitForTimeout(300);
       ok(await page.locator(".pde-panel").count() === 1 || (await T.E()).tool === last, `${w}×${h}: and its last tool opens`);
       await T.ctx.close();
     }
@@ -112,7 +113,7 @@ async function makePdf(pages){
       for (const [ln, txt] of [["Line 3 of sheet 1", "ab"], ["Line 5 of sheet 1", "cd"], ["Line 7 of sheet 1", "ef"]]) { await clickLine(page, ln); await page.waitForTimeout(250); await page.keyboard.type(txt); await page.waitForTimeout(150); await page.keyboard.press("Escape"); await page.waitForTimeout(250); }
       await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.waitForTimeout(300);
       const L2 = await page.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const q = e.getBoundingClientRect(); return {t: Math.round(q.top), b: Math.round(q.bottom), l: Math.round(q.left), r: Math.round(q.right)}; };
-        return {modes: r(".pdr-modes"), ask: r('[data-act="pde-ask"]'), study: r('[data-act="pde-st"]'), dl: r('[data-act="pde-dl"]'), save: r(".pdr-save"), badge: r(".pdr-save .pdr-badge")}; });
+        return {modes: r(".pdr-modes"), ask: r('[data-act="pde-ask"]'), study: r('[data-act="pde-st"]'), dl: r(".pdr-dl-more"), save: r(".pdr-save"), badge: r(".pdr-save .pdr-badge")}; });
       const row = (a, b) => !!a && !!b && Math.abs((a.t + a.b) / 2 - (b.t + b.b) / 2) < 6;
       // (on a phone Ask and Study are Read's: in Edit the row is the editing tools', so they show again back in Read)
       ok(!L2.ask && !L2.study, `${PW}px iPhone while editing: Ask This PDF and Study step aside for the editing tools: ` + JSON.stringify({ask: L2.ask, study: L2.study}));
@@ -120,7 +121,7 @@ async function makePdf(pages){
       const L3 = await page.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const q = e.getBoundingClientRect(); return {t: Math.round(q.top), b: Math.round(q.bottom), l: Math.round(q.left), r: Math.round(q.right)}; };
         return {modes: r(".pdr-modes"), ask: r('[data-act="pde-ask"]'), study: r('[data-act="pde-st"]')}; });
       ok(row(L3.modes, L3.ask) && row(L3.modes, L3.study) && L3.ask.l > L3.modes.r && L3.study.r <= PW, `${PW}px iPhone with edits, in Read: Ask This PDF and Study sit on the Read / Mark Up / Edit row: ` + JSON.stringify(L3));
-      ok(!L2.badge && row(L2.dl, L2.save) && L2.save.t < L2.modes.b + 60, `${PW}px iPhone: Save is just its icon (no count) and sits with Download on the page row: ` + JSON.stringify({dl: L2.dl, save: L2.save}));
+      ok(!L2.badge && row(L2.dl, L2.save) && L2.save.t < L2.modes.b + 60, `${PW}px iPhone: Save is just its icon (no count) and sits with More (which has Download) on the page row: ` + JSON.stringify({dl: L2.dl, save: L2.save}));
       if (PW === 393) await T.shot("3-iphone-bars");
       await T.ctx.close();
     }
