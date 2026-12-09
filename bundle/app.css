@@ -11132,6 +11132,9 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 /* A file whose app has its own icon (a Word file): the icon on white, in the same tile */
 .ficon.k-app{background:#fff;border:1px solid var(--line)}
 .tf-files .ficon.k-app img{width:18px;height:18px}
+/* This Week in Grades: Mark and Course are fixed columns (in rem, so the small header row matches), so each mark sits right
+   under "Mark" and each change under "Course" */
+.gi-dg-rows li{grid-template-columns:minmax(0,1fr) 4.2rem 5.2rem}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
