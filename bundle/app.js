@@ -5888,7 +5888,26 @@ function aiCleanQuestions(list, tidy){
     out.push({id: uid(), type, stem, options: type === "short" ? [] : options, correct: type === "short" ? [] : (type === "multiple" ? [...new Set(correct)].sort((a, b) => a - b) : correct),
       answer: type === "short" ? (answer || options[correct[0]]) : "", rationale: tidy(q.rationale), notes, topic: String(q.topic || "").trim(), source: String(q.source || "").trim(), update: String(q.update || "").trim(), hint: tidy(q.hint || "").slice(0, 300)});
   });
+  aiSpreadKey(out);
   return out;
+}
+/* A model tends to put the right answer in the same place every time (always the first option, or always B), and a student
+   soon notices. When most one-answer questions of a set share their answer's place, the options of the choice questions are
+   put in a random order, with the key and the per-option notes moved along. Options that name places ("all of the above",
+   "both A and C") stay as written. */
+function aiSpreadKey(qs){
+  const one = qs.filter(q => q.type === "single" && q.options.length >= 3); if (one.length < 3) return;
+  const at = {}; one.forEach(q => { at[q.correct[0]] = (at[q.correct[0]] || 0) + 1; });
+  if (Math.max(...Object.values(at)) / one.length < 0.6) return;
+  const PLACE = /\b(all|none|any|both|neither|either|each|two|three) of (the|these) (above|below|options|answers|choices|statements)\b|\b(both|neither|only) [a-f]\b|\b[a-f] (and|or|&) [a-f]\b|\b(above|preceding|previous) (answers?|options?|choices?)\b/i;
+  qs.forEach(q => {
+    if ((q.type !== "single" && q.type !== "multiple") || q.options.some(o => PLACE.test(o))) return;
+    const idx = q.options.map((_, i) => i);
+    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const was = new Set(q.correct);
+    q.options = idx.map(i => q.options[i]); if (q.notes.length === idx.length) q.notes = idx.map(i => q.notes[i]);
+    q.correct = idx.map((i, k) => was.has(i) ? k : -1).filter(k => k >= 0);
+  });
 }
 const AI_RULES = "Use only the provided course material (and standard facts that agree with it). Write everything in the language the material is written in, unless the student's instructions name another language. If the material is thin on a topic, skip it rather than invent details. Match the student's requested style exactly. Write clearly for a university student. Return JSON only.";
 const AI_QUIZ_SYSTEM = "You write high-quality practice exam questions. Question types: 'single' (one best answer, usually 4 options), 'multiple' (select all that apply: 5 or 6 options, 2 or more correct; the app itself shows 'Select all that apply', so never write that in the stem), 'order' (4 to 6 steps listed in scrambled order; 'correct' lists the option indexes in the right order), 'truefalse' (options exactly ['True','False']), and 'short' (a brief typed answer in 'answer'). 'correct' holds zero-based option indexes. Every question gets a rationale explaining why the answer is right and why the others are wrong, and 'optionNotes' with one short note per option. In the rationale, hints and notes, name an option by what it says, never by its index, number or letter (the app shuffles the options). Ask about the subject itself, never about 'the notes', 'the sheet', 'the slides' or 'the material'. The student's style instructions decide the mix of question types, the stem length and format (passages, vignettes, case data, calculations) and the difficulty, so follow them exactly, including a custom format they describe in their own words. If they name an exam (AP, MCAT, USMLE, NCLEX, HESI, bar exam, CPA, FE, a professor's midterm and so on), follow that exam's format and conventions; for example, NCLEX style uses client-centered stems about what the nurse should do, with priority, first-action, safety and delegation questions and select-all-that-apply items. When no style is given, mix types sensibly. Avoid trivia and 'all of the above' or 'none of the above'. Spread questions across the whole material. Write the questions, answers and rationales with the material's own terms, definitions and phrasing, so they read like the student's notes and slides. Put the slide or page in 'source'. " + AI_RULES;
