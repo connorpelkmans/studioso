@@ -17234,7 +17234,7 @@ function viewCourseDetail(c){
   const exams = new Set(window.SBPREP && SBPREP.courseExams ? SBPREP.courseExams(c).map(t => t.id) : []);
   const by = k => ts.filter(t => t.status === k && !exams.has(t.id)).sort(sortTasks);
   const old = courseTasks(c).filter(t => autoArchived(t) && matchesQ(t)).sort(sortTasks), showOld = ui.cdOld === c.id;
-  const doneL = by("done").concat(showOld ? old : []), kick = [c.code, courseTimesText(c), c.room].filter(Boolean).join(" · ");
+  const doneL = by("done").concat(showOld ? old : []), kick = c.code || "";
   const lmsL = lmsCourseLink(c), isLms = l => lmsL && ((l.url && l.url === lmsL.url) || String(l.label || "").trim().toLowerCase() === String(lmsL.name || "").toLowerCase());
   const links = (c.links || []).filter(l => !isLms(l)).map(l => { const u = safeUrl(l.url); return u ? `<dt>${esc(l.label || "Link")}</dt><dd><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a></dd>` : ""; }).join("");
   return `<button class="back" data-act="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>${ui.courseFrom === "grades" ? "Grades" : "All Courses"}</button>
@@ -17242,7 +17242,7 @@ function viewCourseDetail(c){
       <div class="g2-band"><span class="g2-kick" title="${esc(kick)}">${esc(kick)}</span>
         <div class="row-actions">${(l => l ? `<button class="btn small" data-act="lms-go" data-url="${esc(l.url)}">Open in ${esc(l.name)}</button>` : "")(lmsCourseLink(c))}${inPreview() ? "" : `<button class="btn small ai-btn" data-act="ask-course" data-sx-ask="1" data-id="${esc(c.id)}">${AI_ICON} Ask About This Course</button>`}${window.SBLEC ? SBLEC.btn(c) : ""}<button class="btn small" data-act="import-syllabus" data-course="${esc(c.id)}">Import Syllabus</button><button class="btn small" data-act="edit-course" data-id="${esc(c.id)}">Edit Course</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${courseRingHtml(c)}</span>
-        <div class="g2-txt"><h2>${esc(c.name)}</h2><div class="g2-meta c2-meta">${courseMetaLine(c, true).map(x => `<span>${esc(x)}</span>`).join("")}</div></div></div>
+        <div class="g2-txt"><h2>${esc(c.name)}</h2></div>${courseHeadFacts(c)}</div>
       <!--cd-tabs--></div><!--cd-body-->
     <div class="c2-cols" style="--c:${esc(c.color)}"><div class="c2-main">
     ${c.dropped ? `<div class="term-bar drop-bar" role="note"><span><b>Dropped${isDate(c.dropped) ? " " + esc(fmtDropDay(c.dropped)) : ""}.</b> Its tasks and marks are kept here and on Grades as Dropped (W), left out of your GPA, your plan and reminders.</span><button class="btn small" data-act="course-undrop" data-id="${esc(c.id)}">Restore Course</button></div>` : ""}
@@ -17268,19 +17268,31 @@ function viewCourseDetail(c){
     ${links ? c2Box("links", "Links", "", `<dl class="facts">${links}</dl>`) : ""}
     </aside></div>`;
 }
+// The course header's facts, in the room right of the name: who teaches it, when it meets and where (each with a small icon).
+// The teaching team is the course's own instructor; a synced school site's staff replaces it (95-lms.js, through courseTeamLine).
+const CH_IC = {
+  when: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  where: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  team: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16 14.6c2.4-.2 4.1 1.4 4.6 4.4"/>'};
+const CH_LBL = {when: "Meets", where: "Room", team: "Teaching Team"};
+const chRow = (k, text, title) => `<li class="ch-${k}"><i class="ch-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CH_IC[k]}</svg></i><span class="ch-t"><small>${CH_LBL[k]}</small><span title="${esc(title || text)}">${esc(text)}</span></span></li>`;
+// people: [{name, role}] -> "Dr. Raman" / "Dr. Raman, J. Lee" / "Dr. Raman +2", with everyone (and their roles) on hover
+function courseTeamLine(people){
+  const ps = (people || []).filter(p => p && String(p.name || "").trim()); if (!ps.length) return "<!--team-head--><!--/team-head-->";
+  const names = ps.map(p => String(p.name).trim()), text = names.length <= 2 && names.join(", ").length <= 40 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
+  return `<!--team-head-->${chRow("team", text, ps.map(p => p.name + (p.role ? ` (${p.role})` : "")).join(", "))}<!--/team-head-->`;
+}
+function courseHeadFacts(c){
+  const when = courseTimesText(c), team = String(c.instructor || "").split(/\s*(?:;|\/|&|\band\b)\s*/).filter(Boolean).map(n => ({name: n, role: "Instructor"}));
+  const rows = courseTeamLine(team) + (when ? chRow("when", when) : "") + (c.room ? chRow("where", c.room) : "");
+  // ch-short: a name that fits on one line (about 26 characters) leaves the card less height, so its facts pair up across (103-phone-design.css)
+  return `<ul class="c2-facts${String(c.name || "").length <= 26 ? " ch-short" : ""}" aria-label="Class times, room and teaching team">${rows}</ul>`;
+}
 // Teaching Team on a course page
 function courseTeamHtml(c, staff){
   const rows = staff || (c.instructor ? `<li><div class="bs-main"><b>${esc(c.instructor)}</b><span class="mini">Instructor</span></div></li>` : "");
   if (!rows && !c.office) return "<!--team--><!--/team-->";
   return `<!--team-->${c2Box("team", "Teaching Team", "", `<div class="bs-course">${rows ? `<ul class="bs-list lms-staff">${rows}</ul>` : ""}${c.office ? `<p class="mini c-office"><b>Office Hours</b> ${esc(c.office)}</p>` : ""}</div>`)}<!--/team-->`;
-}
-// The line under a course's name on its page
-// (parts: the pieces as a list, so each one wraps whole: "82% B- so far" never splits across lines)
-function courseMetaLine(c, parts){
-  const all = courseTasks(c), done = all.filter(t => t.status === "done").length, today = todayISO();
-  const ex = all.filter(t => t.status !== "done" && MILESTONE(t.type) && t.due && t.due >= today).length, gn = window.SBGRADES && SBGRADES.now(c);
-  const bits = [all.length ? `${done} of ${all.length} done` : "No tasks yet", ex ? `${ex} exam${ex === 1 ? "" : "s"} coming` : "", gn && gn.pct != null ? `${gn.fmt(gn.pct)}${gn.letter ? " " + gn.letter : ""} so far` : ""].filter(Boolean);
-  return parts ? bits : bits.join(" · ");
 }
 // The side card on a course's page
 function courseGradeSide(c){
@@ -23019,7 +23031,8 @@ function viewFiles(){
   const hcol = c ? c.color : ui.fCourse === "all" ? "var(--accent-band,var(--accent))" : "#8A94A6";
   const nHere = lec ? lec.n : fs.length, inCls = !!(lec && lec.crumb), bandActs = [ui.fCourse !== "all" && !inCls ? `<button class="btn small" data-act="f-newfolder">New Folder</button>` : "", folder && !inCls ? `<button class="btn small" data-act="f-folder-edit">Edit Folder</button>` : "", ui.fCourse !== "all" && !inPreview() ? `<button class="btn small ai-btn" data-act="ask-course" data-id="${esc(ui.fCourse)}">${AI_ICON} Ask ${aiWho() ? esc(aiWho()) + " " : ""}About These Files</button>` : ""].filter(Boolean).join("");
   /* Every file, no folder picked: the filter and the tab already say "All Files", so a big banner would only repeat it. A slim count line does the job. */
-  const fhead = ui.fCourse === "all" && !lec ? `<p class="fhead-all mini" role="status">${nHere} ${nHere === 1 ? "item" : "items"}${ui.q.trim() ? " matching your search" : ""} · ${ui.fSort === "name" ? "by name" : "newest first"}</p>` : `<div class="fhead g2-head" style="--c:${esc(hcol)}">
+  // (All Files: no count line above the list, so the first file lines up with the course list beside it; a search says its own count)
+  const fhead = ui.fCourse === "all" && !lec ? "" : `<div class="fhead g2-head" style="--c:${esc(hcol)}">
       <div class="g2-band" aria-hidden="true"></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : ui.fCourse === "all" ? FOLDER : GENERAL_ICON}</span>
         <div class="g2-txt"><h2 class="fcrumb">${crumbs}</h2><div class="g2-meta"><span>${nHere} ${nHere === 1 ? "item" : "items"}${ui.q.trim() ? " matching your search" : ""}</span></div></div>${bandActs ? `<div class="row-actions fh-acts">${bandActs}</div>` : ""}</div>
@@ -57329,7 +57342,10 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
     if ((ui.courseTab === "grades" || ui.courseTab === "lectures") && ui.courseTabFor === c.id) return html;
     let cards = "", staff = "";
     ALL().forEach(L => { try { cards += L.courseCard(c); staff += L.staffHtml(c); } catch(e) { console.warn(L.P.id + ": card", e); } });
-    const html2 = staff ? html.replace(/<!--team-->[\s\S]*?<!--\/team-->/, () => courseTeamHtml(c, staff)) : html;
+    let html2 = staff ? html.replace(/<!--team-->[\s\S]*?<!--\/team-->/, () => courseTeamHtml(c, staff)) : html;
+    // the header's teaching team line names the school site's staff too
+    if (staff) { const ppl = [...staff.matchAll(/<b>([^<]*)<\/b><span class="mini">([^<]*)<\/span>/g)].map(m => ({name: m[1].replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"'), role: m[2]}));
+      if (ppl.length) html2 = html2.replace(/<!--team-head-->[\s\S]*?<!--\/team-head-->/, () => courseTeamLine(ppl)); }
     if (!cards) return html2;
     html = html2;
     // at the end of the main column, under the course's own work
@@ -80275,6 +80291,9 @@ You can also DO things in Studyboard, but only when the student asks or what the
   const SUBS = {themes: "Plain colors, scenes and seasons for your whole board", collections: "A theme with everything that matches it", cards: "How your cards look while you study", notes: "The shape of your sticky notes", pins: "What holds your notes to the board", stickers: "Drag them onto your sticky notes", companions: "They live on your board and cheer you on", maps: "A look for your concept maps: background, boxes and lines"};
   const KEEP = {};
   let VIEW = "home", Q = "", LOOK = null, OPEN = "", LDARK = null;
+  // Build Your Look: the slots whose whole list is showing (See All opens it here, so you keep your place in the look)
+  const MORE = {};
+  let LOOK0 = null;
 
   /* ---------- What's in the shop ---------- */
   const T = () => window.SBTP || null;
@@ -80475,6 +80494,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
       const c = cfg(), r = rec(c.skin);
       LOOK = {skin: c.skin, comp: curComp(), card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
       if (LOOK.card === "theme") LOOK.card = (r && r.card) || "index";
+      LOOK0 = Object.assign({}, LOOK);   // as it was on the board, so Done only puts on what was changed
     }
     if (kind === "skin") matchTo(id);
     else if (kind === "comp") { const c = allComps().find(x => x.id === id); if (c && c.theme && c.theme !== "plain" && SKINS.some(s => s.id === c.theme) && c.theme !== LOOK.skin) matchTo(c.theme); LOOK.comp = id; }
@@ -80532,8 +80552,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
         <button type="button" class="sbh-slot-h" data-act="sbh-slot" data-id="${slot}" aria-expanded="${open}"><span class="sbh-pic sbh-k-${kind}">${id ? pic(kind, id, 1) : ""}</span><span class="sbh-slot-t"><em>${label}</em><b>${n ? esc(n) : "None"}</b></span>${!id ? "" : kind === "comp" || (tp.length && !has("pin", id)) ? themeTag : tag(kind, id)}</button>
         ${open && cs.length > 1 ? `<p class="mini sbh-opt-note">All ${cs.length} come with the ${esc(ths ? ths.name : "")} theme. Pick the one on your board:</p>` : ""}
         ${open && tp.length > 1 ? `<p class="mini sbh-opt-note">All ${tp.length} come with the ${esc(ths ? ths.name : "")} theme. Pick the one your notes use, or any other pin:</p>` : ""}
-        ${open ? `<div class="sbh-opts">${slot === "comp" && !opts.length ? `<p class="mini">This theme has no companions of its own.</p>` : ""}${opts.slice(0, 30).map(o => `<button type="button" class="sbh-opt sbh-k-${kind}${o === id ? " on" : ""}" data-act="sbh-pick" data-slot="${slot}" data-id="${esc(o)}" aria-pressed="${o === id}" title="${esc(nameOf(kind, o))}" aria-label="${esc(nameOf(kind, o))}">${pic(kind, o, 1)}</button>`).join("")}</div>
-          ${opts.length > 30 && slot !== "cm" ? `<button type="button" class="link-btn sbh-more" data-act="sbh-go" data-id="${({skin: "themes", card: "cards", comp: "companions", note: "notes", pin: "pins"})[slot] || "themes"}">See All ${NAMES[({skin: "themes", card: "cards", comp: "companions", note: "notes", pin: "pins"})[slot] || "themes"]}</button>` : ""}` : ""}
+        ${open ? `<div class="sbh-opts${MORE[slot] ? " all" : ""}">${slot === "comp" && !opts.length ? `<p class="mini">This theme has no companions of its own.</p>` : ""}${opts.slice(0, MORE[slot] ? opts.length : 30).map(o => `<button type="button" class="sbh-opt sbh-k-${kind}${o === id ? " on" : ""}" data-act="sbh-pick" data-slot="${slot}" data-id="${esc(o)}" aria-pressed="${o === id}" title="${esc(nameOf(kind, o))}" aria-label="${esc(nameOf(kind, o))}">${pic(kind, o, 1)}</button>`).join("")}</div>
+          ${opts.length > 30 && slot !== "cm" ? `<button type="button" class="link-btn sbh-more" data-act="sbh-more" data-id="${slot}" aria-expanded="${!!MORE[slot]}">${MORE[slot] ? "Show Fewer" : `See All ${opts.length} ${esc(NAMES[({skin: "themes", card: "cards", comp: "companions", note: "notes", pin: "pins"})[slot] || "themes"])}`}</button>` : ""}` : ""}
       </div>`;
     }).join("");
     // A bundle: the theme (with its whole Collection) plus the flashcard style, note shape and pin picked, for one Collection price
@@ -80566,7 +80586,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
       <div class="sbh-look-r">${slots}<div class="sbh-spacer"></div>${sum}${acts}</div></div>`;
   }
   // Wear: every piece the student has goes on; the rest is left as it was
-  function wear(){
+  // quiet: Done in Build Your Look puts on what you built (the pieces that are yours) as it closes, with no toast or redraw when nothing changed
+  function wear(quiet){
     const c = cfg(), patch = {};
     const skinOk = owns("skin", LOOK.skin);
     if (skinOk && c.skin !== LOOK.skin) patch.skin = LOOK.skin;
@@ -80574,12 +80595,22 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (LOOK.note && owns("note", LOOK.note)) { patch.note = LOOK.note; patch.noteAuto = false; patch.notePicked = true; }
     if (LOOK.pin && owns("pin", LOOK.pin)) { patch.pin = LOOK.pin; patch.pinAuto = false; patch.pinPicked = true; }
     if (LOOK.cm && cmOwns(LOOK.cm)) patch.cmPack = LOOK.cm;
+    if (quiet && LOOK0) { [["skin", ["skin"]], ["card", ["card", "cardAuto"]], ["note", ["note", "noteAuto", "notePicked"]], ["pin", ["pin", "pinAuto", "pinPicked"]], ["cm", ["cmPack"]]].forEach(([k, ks]) => { if (LOOK[k] === LOOK0[k]) ks.forEach(x => delete patch[x]); }); }
+    const slot0 = compsOf(LOOK.skin).indexOf(LOOK.comp), compGo = skinOk && LOOK.comp && slot0 >= 0 && owns("comp", LOOK.comp) && !(quiet && LOOK0 && LOOK.comp === LOOK0.comp && LOOK.skin === LOOK0.skin);
+    if (quiet && !Object.keys(patch).length && !compGo) return false;
     if (Object.keys(patch).length) { saveStyle(patch); if (patch.skin) try { applySkin(); } catch (e) {} }
-    const slot = compsOf(LOOK.skin).indexOf(LOOK.comp);
-    if (skinOk && LOOK.comp && slot >= 0 && owns("comp", LOOK.comp)) run("comp-theme", {skin: LOOK.skin, slot: String(slot)});
+    if (compGo) run("comp-theme", {skin: LOOK.skin, slot: String(slot0)});
+    LOOK0 = Object.assign({}, LOOK);
     render(); toast("Your new look is on");
-    draw();
+    if (!quiet) draw();
+    return true;
   }
+  // Done (the shop's footer button) while building a look: what you built goes on as the shop closes. The X still just closes.
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest('[data-act="close"]');
+    if (!b || VIEW !== "look" || !LOOK || b.closest(".sheet-head") || !b.closest("dialog") || !b.closest("dialog").querySelector(".sbh-look-l")) return;
+    try { wear(true); } catch (x) { console.warn("look", x); }
+  }, true);
   const run = (act, data) => { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = act; Object.assign(b.dataset, data || {}); document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
 
   /* ---------- Putting it on the sheet ---------- */
@@ -80725,6 +80756,10 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (act === "shop-use" && el.dataset.kind === "sticker" && el.closest(".sheet.shop.sbh-on") && owns("sticker", el.dataset.id)) { stkPeek(el.dataset.id, el); return true; }
     if (act === "sbh-stk-x") { stkPeek(null); return true; }
     if (act === "sbh-stk-notes") { stkPeek(null); if (dlg.open) dlg.close(); ui.tab = "notes"; try { ui.envOpen = true; localStorage.setItem("studyboard:env", "1"); } catch (e) {} render(); return true; }
+    // See All in Build Your Look: the whole list opens in place; Show Fewer folds it back to where the button was
+    if (act === "sbh-more") { const k = el.dataset.id; MORE[k] = !MORE[k]; const top = el.getBoundingClientRect().top; draw();
+      if (!MORE[k]) { const b = document.querySelector(`.sbh-more[data-id="${k}"]`); if (b) { const sc = b.closest(".sheet-body, .sbh-look-l, dialog") || document.scrollingElement; try { sc.scrollTop += b.getBoundingClientRect().top - top; } catch (e) {} } }
+      return true; }
     if (act === "sbh-slot") { OPEN = OPEN === el.dataset.id ? "" : el.dataset.id; draw(); return true; }
     if (act === "sbh-pick") { const s = el.dataset.slot, id = el.dataset.id; if (s === "skin") matchTo(id); else LOOK[s] = id; draw(); return true; }
     if (act === "sbh-dark") { LDARK = el.dataset.id === "1"; draw(); return true; }
@@ -100168,7 +100203,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const MIC_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   const DOC_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h2"/></svg>';
   const LISTEN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg>';
-  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}" data-ra-keep>${MIC_SVG}<span>Record This Class</span></button>` : "";
+  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}" data-ra-keep>${MIC_SVG}<span>Record<span class="lec-x"> This Class</span></span></button>` : "";
   // o.skip: recordings shown under their class instead (99-class-sessions.js); o.quiet: nothing when there's nothing left
   function listHtml(c, o){
     o = o || {};
@@ -123009,6 +123044,36 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
   };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
+/* ===== module: 99-fab-place.js ===== */
+// The round add button (103-phone-design.css) sits just right of the page on a computer, in the margin beside it, rather than over
+// the page's own corner. Measured from where the page really ends, so it follows any width, the side menu and its collapse.
+(function fabPlace(){
+  const root = document.documentElement, GAP = 16;
+  const set = on => { if (root.classList.contains("fab-gutter") !== on) root.classList.toggle("fab-gutter", on); };
+  const place = () => {
+    const f = document.getElementById("fab"), v = document.getElementById("view");
+    if (!f || !v || innerWidth < 980) { set(false); return; }
+    const r = v.getBoundingClientRect(), size = f.offsetWidth || 60, rtl = getComputedStyle(root).direction === "rtl";
+    const room = rtl ? r.left : innerWidth - r.right;
+    // only when the margin can hold it with space on both sides; otherwise it keeps its corner
+    if (room < size + GAP * 2) { set(false); return; }
+    // where it should start (just past the page) against where it is now; the difference is what to move it by (its fixed box can be
+    // offset from the window by the page's own layout, so the distance is measured, not assumed)
+    set(true);
+    const want = rtl ? r.left - GAP - size : r.right + GAP, fr = f.getBoundingClientRect(), now = parseFloat(root.style.getPropertyValue("--fab-end")) || parseFloat(getComputedStyle(f).insetInlineEnd) || 0;
+    const shift = rtl ? fr.left - want : want - fr.left;
+    if (Math.abs(shift) >= 1) root.style.setProperty("--fab-end", Math.round(now - shift) + "px");
+  };
+  let raf = 0; const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
+  const start = () => {
+    place(); addEventListener("resize", soon);
+    const v = document.getElementById("view");
+    if (v && window.ResizeObserver) new ResizeObserver(soon).observe(v);
+    // the side menu folding away (99-rail-toggle.js) moves the page
+    new MutationObserver(soon).observe(root, {attributes: true, attributeFilter: ["class"]});
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
 /* ===== module: 99-concept-map-packs.js ===== */
 /* Concept map styles (Pro): a whole look for a map in one pick — the background, the main idea's box, the other ideas' boxes and the lines.
    - Match My Theme: 15 themes have a style made from their own artwork (Sakura's cherry branch, Reading Room's book spines...). Every other
@@ -135122,11 +135187,13 @@ ui._day = todayISO();
 /* ===== module: 99-feature-intros.js ===== */
 /* New for you: once a week, starting a week after someone starts using Studyboard, a short popup introduces one feature
    they haven't tried yet: the Focus Timer, then Whiteboards, then Concept Maps. One a week at most, never over another
-   sheet, one intro a visit (the Discord invite counts), never within two minutes of the daily quote, never before the welcome setup is done, and a feature they already use is skipped. Try It opens the feature. */
+   sheet, one intro a visit (the Discord invite counts), never within two minutes of the daily quote, never before the welcome setup is done, and a feature they already use is skipped. Try It opens the feature, with its New sheet open (New Whiteboard, New Concept Map; the Focus Timer itself). */
 (() => {
   const K_START = "studyboard:introAt", K_SEEN = "studyboard:introSeen", WEEK = 7 * 864e5;
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
   const seen = () => { try { return JSON.parse(ls(K_SEEN) || "{}") || {}; } catch (e) { return {}; } };
+  // presses one of the app's own buttons by its action
+  const press = (act, data) => { const b = document.createElement("button"); b.dataset.act = act; Object.assign(b.dataset, data || {}); b.hidden = true; document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
   const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const FEATURES = [
     {id: "focus", color: "#E5533D", title: "Meet the Focus Timer",
@@ -135142,14 +135209,16 @@ ui._day = todayISO();
       points: ["Draw out a problem, a diagram or a study plan", "Start blank or from a template, one board per course or topic", "Share with your study group"],
       // ever made a whiteboard and drawn on it
       used: () => { try { return Object.values(state.notes || {}).some(n => n && n.wb && ((n.wbInk || []).length || (n.wbItems || []).length)); } catch (e) { return false; } },
-      go: () => { ui.tab = "notes"; ui.notesView = "wb"; try { localStorage.setItem("studyboard:notesView", "wb"); } catch (e) {} render(); window.scrollTo(0, 0); }},
+      // the Whiteboards page, with New Whiteboard open over it
+      go: () => { ui.tab = "notes"; ui.notesView = "wb"; try { localStorage.setItem("studyboard:notesView", "wb"); } catch (e) {} render(); window.scrollTo(0, 0); setTimeout(() => press("wb-new"), 120); }},
     {id: "maps", need: "decks", color: "#7C3AED", title: "See It All With Concept Maps",
       icon: () => svg('<rect x="2.5" y="10" width="7" height="5" rx="2.5"/><rect x="14.5" y="4" width="7" height="5" rx="2.5"/><rect x="14.5" y="15" width="7" height="5" rx="2.5"/><path d="M9.5 12.5c2.5 0 2.5-6 5-6M9.5 12.5c2.5 0 2.5 5 5 5"/>'),
       lead: "Map how a course fits together, from the notes, decks and exam topics you've already linked.",
       points: ["Studyboard builds a first map for you, ready to rearrange", "Link ideas to cards, notes and lecture moments", "Quiz yourself by hiding labels and filling them back in"],
       // ever made a concept map or added an idea to one
       used: () => { try { const has = x => !!x && typeof x === "object" && ((x.add || []).length > 0); return Object.values(state.courses || {}).some(c => c && ((Array.isArray(c.maps) && c.maps.length) || has(c.cmap))) || Object.values(state.tasks || {}).some(t => t && has(t.cmap)); } catch (e) { return false; } },
-      go: () => { ui.tab = "flashcards"; ui.rvView = "maps"; render(); window.scrollTo(0, 0); }}
+      // the Concept Maps page, with New Concept Map open over it
+      go: () => { ui.tab = "flashcards"; ui.rvView = "maps"; render(); window.scrollTo(0, 0); setTimeout(() => press("cm-new"), 120); }}
   ];
   // The one due now: week n after the start brings the nth feature not seen yet (skipping ones already in use)
   function due(now){

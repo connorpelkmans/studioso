@@ -291,3 +291,5 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .sbh-stkpeek-c svg{width:100%;height:100%;display:block}
 .sbh-stkpeek > .mini{margin:0;color:var(--muted)}
 @media (min-width:640px){.sbh-stkpeek{left:auto;width:380px}}
+/* Build Your Look, See All: the whole list shows in place, no inner scroll box */
+.sbh-opts.all{max-height:none;overflow:visible}
