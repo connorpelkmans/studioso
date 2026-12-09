@@ -142,7 +142,7 @@ var SBPRO = null;
   function insightsBody(I, preview){
     const empty = `<p class="mini">Not enough to go on yet. Insights fill in as you use Focus sessions, finish tasks and get grades back.</p>`;
     const sec = (title, body) => `<section class="pro-card"><h3>${esc(title)}</h3>${body}</section>`;
-    const study = I.courses.length ? I.courses.slice(0, 8).map(x => `<div class="pro-cr"><span class="pro-cn"><i style="background:${esc(colorOf(x.c.id))}"></i>${esc(courseLabel(x.c))}</span><span class="pro-bar" aria-hidden="true"><i style="width:${x.min > 0 ? Math.max(2, Math.round(x.min / I.maxMin * 100)) : 0}%;background:${esc(colorOf(x.c.id))}"></i></span><span class="pro-cv">${esc(mins(x.min))}</span><span class="pro-cg${x.tr && x.tr.dir === "down" ? " down" : ""}">${esc(gradeTxt(x.tr))}</span></div>`).join("")
+    const study = I.courses.length ? `<div class="pro-crs">` + I.courses.slice(0, 8).map(x => `<div class="pro-cr"><span class="pro-cn"><i style="background:${esc(colorOf(x.c.id))}"></i>${esc(courseLabel(x.c))}</span><span class="pro-bar" aria-hidden="true"><i style="width:${x.min > 0 ? Math.max(2, Math.round(x.min / I.maxMin * 100)) : 0}%;background:${esc(colorOf(x.c.id))}"></i></span><span class="pro-cv">${esc(mins(x.min))}</span><span class="pro-cg${x.tr && x.tr.dir === "down" ? " down" : ""}">${esc(gradeTxt(x.tr))}</span></div>`).join("") + `</div>`
       + (I.studySay ? `<p class="pro-say">${esc(I.studySay)}</p>` : I.courses.every(x => !(x.min > 0)) ? `<p class="mini">No Focus time logged yet.</p>` : "") : empty;
     const heatTxt = I.logN >= 5 ? `<div class="pro-heat" role="img" aria-label="${esc(I.bestSay)}"><span></span>${["M", "T", "W", "T", "F", "S", "S"].map(d => `<span class="ph-d">${d}</span>`).join("")}${PARTS.map((p, i) => `<span class="ph-l">${p[1]}</span>${I.grid[i].map(v => `<span class="ph-c" style="--a:${v ? Math.round(20 + v / I.gridMax * 80) : 0}%"></span>`).join("")}`).join("")}</div><p class="pro-say">${esc(I.bestSay)}</p>`
       : `<p class="mini">After five Focus timer sessions, this shows when in the day your sessions last longest.</p>`;
@@ -392,7 +392,14 @@ var SBPRO = null;
 .pro-cr{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:.92rem}
 .pro-cn{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pro-cn i{width:9px;height:9px;border-radius:50%;flex:none}
-.pro-cv{color:var(--muted);font-size:.85rem}
+.pro-cv{color:var(--muted);font-size:.85rem;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:5.2em}
+/* the rows share one set of columns, so every bar is the same length: the time column is as wide as the longest time */
+.pro-crs{display:grid;gap:inherit;font-size:.92rem}
+@supports (grid-template-columns:subgrid){
+  .pro-crs{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto auto;column-gap:10px}
+  .pro-crs > .pro-cr{grid-column:1 / -1;grid-template-columns:subgrid}
+  .pro-crs .pro-cv{min-width:0}
+}
 .pro-cg{font-weight:700;min-width:3.4em;text-align:right}
 .pro-cg.down{color:var(--late)}
 .pro-bar{display:block;height:10px;border-radius:5px;background:var(--soft);overflow:hidden}
