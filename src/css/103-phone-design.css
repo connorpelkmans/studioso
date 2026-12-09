@@ -854,3 +854,17 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   #view .g2-band:has(> .g2-kick + .row-actions) > .g2-kick > span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #view .g2-band > .g2-kick + .row-actions{flex:0 1 auto!important;max-width:100%!important;margin-left:0!important}
 }
+/* A flashcard or quiz session on a wide screen: a round handle on the side menu's edge hides the menu (99-rail-toggle.js),
+   so the session has the whole screen; at the screen's left edge, pointing right, it brings the menu back */
+.rail-tog{display:none}
+@media (min-width:980px){
+  body:has(#view .sess-head) .rail-tog{display:grid;place-items:center;position:fixed;z-index:7;top:calc(50% + var(--tb,0px) / 2);transform:translateY(-50%);left:calc(var(--rail-edge,136px) - 14px);width:28px;height:28px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);box-shadow:0 1px 4px rgba(14,42,86,.16);cursor:pointer;transition:left .25s ease,color .15s,border-color .15s}
+  body:has(#view .sess-head) .rail-tog:is(:hover,:focus-visible){color:var(--accent);border-color:var(--accent)}
+  body:has(#view .sess-head) nav.tabs{transition:transform .25s ease,visibility .25s}
+  body:has(#view .sess-head){transition:padding-inline-start .25s ease}
+  html.rail-off body:has(#view .sess-head){padding-inline-start:0!important}
+  html.rail-off body:has(#view .sess-head) nav.tabs{transform:translateX(-100%);visibility:hidden}
+  html.rail-off body:has(#view .sess-head) .rail-tog{left:10px}
+  html.rail-off body:has(#view .sess-head) .rail-tog svg{transform:scaleX(-1)}
+}
+@media (prefers-reduced-motion:reduce){.rail-tog,nav.tabs,body{transition:none!important}}
