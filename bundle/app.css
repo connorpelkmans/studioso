@@ -11508,9 +11508,12 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .gi-dg-rows li{grid-template-columns:minmax(0,1fr) 4.2rem 5.2rem}
 /* Choices in any popup (a row with a name, usually a line under it, that opens or does something) end in the same arrow
    as Settings rows and Review's choices. Rows that hold their own control (a checkbox, a switch, a toggle, a button or
-   link) or their own arrow don't, nor does a disabled one. Settings has its own rule. */
-#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn):not(:disabled):not([aria-pressed],[aria-checked],[aria-current="true"]):not(:has(input,select,.segb,.seg,.sw,.btn,a,.link-btn,[class*="chev"],[class$="-go"],> svg:last-child))::after{content:"";flex:none;width:8px;height:8px;margin-inline:auto 6px;border:solid color-mix(in srgb,var(--muted) 80%,transparent);border-width:2px 2px 0 0;transform:rotate(45deg)}
-#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn):not(:disabled):not(:has(input,select,.segb,.seg,.sw,.btn,a,.link-btn,[class*="chev"],[class$="-go"],> svg:last-child)):is(:hover,:focus-visible)::after{border-color:var(--accent)}
+   link) or their own arrow don't, nor does a disabled one. Settings has its own rule.
+   The arrows a row can bring are named one by one (every class with "chev" in it or ending in "-go"): asking :has() for
+   [class*="chev"] made the browser restyle the whole page on every class change anywhere. A new arrow class is added to both
+   lists below; tests/css-has-scope.test.js says so when one is missing. */
+#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn):not(:disabled):not([aria-pressed],[aria-checked],[aria-current="true"]):not(:has(input,select,.segb,.seg,.sw,.btn,a,.link-btn,:is(.acc-say-go,.ai-tier-chev,.ann-go,.bd-row-go,.bs-go,.cards-go,.cbk-go,.ci-ai-go,.cls-go,.cp-ask-go,.cp-buy-go,.cr2-go,.dk-go,.dl-go,.ess-exam-go,.ess-go,.f-go,.fi-go,.fm-go,.focus-go,.fs-go,.g-go,.gr-chev,.gs-chev,.gs-go,.gx-find-go,.gx-lq-go,.gx-rb-go,.gx-split-go,.ia-go,.lc-go,.lec-bk-go,.lec-go,.lk-go,.lms-go,.lp-go,.lr-go,.lrn-go,.lt-go,.ml-go,.np-go,.ob-go,.offer-go,.pde-cmp-go,.pde-dl-go,.pde-hist-go,.pde-link-go,.pde-ocr-go,.pde-st-go,.pde-ti-go,.pde-toc-go,.pdr-go,.pdr-task-go,.pf-chev,.plan-go,.pm-go,.pomo-go,.pp-chev,.pr-card-go,.pr-go,.pr-reh-go,.prc-go,.prg-share-go,.pro-pr-go,.qc-go,.rm-chev,.room-go,.rv-go,.sb-welc-go,.sbc-go,.sbh-go,.scr-go,.snd-chev,.ss-chev,.ss-go,.tb-go,.tb-more-go,.tb-offer-go,.ui-chev,.us-chev,.wb-blank-go,.wb-chev,.wb-go,.wh-go,.ws-chip-go,.ws-is-go,.wu-chev),> svg:last-child))::after{content:"";flex:none;width:8px;height:8px;margin-inline:auto 6px;border:solid color-mix(in srgb,var(--muted) 80%,transparent);border-width:2px 2px 0 0;transform:rotate(45deg)}
+#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn):not(:disabled):not(:has(input,select,.segb,.seg,.sw,.btn,a,.link-btn,:is(.acc-say-go,.ai-tier-chev,.ann-go,.bd-row-go,.bs-go,.cards-go,.cbk-go,.ci-ai-go,.cls-go,.cp-ask-go,.cp-buy-go,.cr2-go,.dk-go,.dl-go,.ess-exam-go,.ess-go,.f-go,.fi-go,.fm-go,.focus-go,.fs-go,.g-go,.gr-chev,.gs-chev,.gs-go,.gx-find-go,.gx-lq-go,.gx-rb-go,.gx-split-go,.ia-go,.lc-go,.lec-bk-go,.lec-go,.lk-go,.lms-go,.lp-go,.lr-go,.lrn-go,.lt-go,.ml-go,.np-go,.ob-go,.offer-go,.pde-cmp-go,.pde-dl-go,.pde-hist-go,.pde-link-go,.pde-ocr-go,.pde-st-go,.pde-ti-go,.pde-toc-go,.pdr-go,.pdr-task-go,.pf-chev,.plan-go,.pm-go,.pomo-go,.pp-chev,.pr-card-go,.pr-go,.pr-reh-go,.prc-go,.prg-share-go,.pro-pr-go,.qc-go,.rm-chev,.room-go,.rv-go,.sb-welc-go,.sbc-go,.sbh-go,.scr-go,.snd-chev,.ss-chev,.ss-go,.tb-go,.tb-more-go,.tb-offer-go,.ui-chev,.us-chev,.wb-blank-go,.wb-chev,.wb-go,.wh-go,.ws-chip-go,.ws-is-go,.wu-chev),> svg:last-child)):is(:hover,:focus-visible)::after{border-color:var(--accent)}
 #dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn) > span:not(.dl-badge):not([class*="ic"]):only-of-type,#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn) > span.fm-t{flex:1 1 auto;min-width:0}
 /* Focus timer on phones: the routine picker looks as it does on a computer: a rounded track with a thin border, the chosen
    routine on a soft pill in the timer's colour (its name and times in that colour), the others' names in ink over lighter times */
@@ -13349,16 +13352,18 @@ button.ob-colpick:focus-visible{outline:2px solid var(--accent);outline-offset:4
 :root:not([data-theme="light"]) .sd-tile.gold span{color:color-mix(in srgb,#FFE7A8 55%,var(--muted))}
 }
 
+/* (.flip-cs is the study card itself. It is named outright: a :has() that asks for "any class containing cs-" made the
+   browser restyle the whole page on every class change anywhere, several times per redraw; tests/css-has-scope.test.js) */
 /* A study session reads as one column: the header, progress, card, its buttons and the companion all share the card's width,
    so the eye goes straight down the middle. On phones the card grows into the free space, keeping Show Answer and the
    rating buttons low on the screen, where the thumb is, and the card the same size on both sides so nothing jumps on a flip. */
-#view:has(> .flip[class*="cs-"]) > :is(.sess-head,.progress,.mini,.fc-chips,.fc-chip,.rate,.fc-buddy,.hint-line){max-width:680px;margin-inline:auto}
-#view:has(> .flip[class*="cs-"]) > .sess-head{width:100%}
-#view:has(> .flip[class*="cs-"]) > .hint-line{text-align:center}
+#view:has(> .flip-cs) > :is(.sess-head,.progress,.mini,.fc-chips,.fc-chip,.rate,.fc-buddy,.hint-line){max-width:680px;margin-inline:auto}
+#view:has(> .flip-cs) > .sess-head{width:100%}
+#view:has(> .flip-cs) > .hint-line{text-align:center}
 @media (max-width:639px){
   #view > .flip[class*="cs-"]:not(.has-img){aspect-ratio:auto;height:clamp(214px,calc(100dvh - 514px),460px)}
-  #view:has(> .flip[class*="cs-"]) > .rate{margin-top:14px}
-  #view:has(> .flip[class*="cs-"]) > .rate .rate-btn{min-height:62px}
+  #view:has(> .flip-cs) > .rate{margin-top:14px}
+  #view:has(> .flip-cs) > .rate .rate-btn{min-height:62px}
 }
 /* ===== module: 99-focus-sprout.css: Focus Sprout, the Focus Garden and Block Distracting Apps (01-focus-sprout.js) ===== */
 .sp-plant{--pot:#C8734A;--sp-leaf:var(--leaf,#2E9D5B);--sp-leaf-d:color-mix(in srgb,var(--sp-leaf) 68%,#0B2A1C);--sp-dry:#C2A675;--sp-dry-d:#9C8052;display:block;overflow:visible}

@@ -112,14 +112,16 @@
 :root:not([data-theme="light"]) .sd-tile.gold span{color:color-mix(in srgb,#FFE7A8 55%,var(--muted))}
 }
 
+/* (.flip-cs is the study card itself. It is named outright: a :has() that asks for "any class containing cs-" made the
+   browser restyle the whole page on every class change anywhere, several times per redraw; tests/css-has-scope.test.js) */
 /* A study session reads as one column: the header, progress, card, its buttons and the companion all share the card's width,
    so the eye goes straight down the middle. On phones the card grows into the free space, keeping Show Answer and the
    rating buttons low on the screen, where the thumb is, and the card the same size on both sides so nothing jumps on a flip. */
-#view:has(> .flip[class*="cs-"]) > :is(.sess-head,.progress,.mini,.fc-chips,.fc-chip,.rate,.fc-buddy,.hint-line){max-width:680px;margin-inline:auto}
-#view:has(> .flip[class*="cs-"]) > .sess-head{width:100%}
-#view:has(> .flip[class*="cs-"]) > .hint-line{text-align:center}
+#view:has(> .flip-cs) > :is(.sess-head,.progress,.mini,.fc-chips,.fc-chip,.rate,.fc-buddy,.hint-line){max-width:680px;margin-inline:auto}
+#view:has(> .flip-cs) > .sess-head{width:100%}
+#view:has(> .flip-cs) > .hint-line{text-align:center}
 @media (max-width:639px){
   #view > .flip[class*="cs-"]:not(.has-img){aspect-ratio:auto;height:clamp(214px,calc(100dvh - 514px),460px)}
-  #view:has(> .flip[class*="cs-"]) > .rate{margin-top:14px}
-  #view:has(> .flip[class*="cs-"]) > .rate .rate-btn{min-height:62px}
+  #view:has(> .flip-cs) > .rate{margin-top:14px}
+  #view:has(> .flip-cs) > .rate .rate-btn{min-height:62px}
 }

@@ -25334,7 +25334,7 @@ function viewStudy(){
     <div class="progress"><i style="width:${Math.round(f.i / f.q.length * 100)}%"></i></div>
     ${f.note ? `<p class="mini">${esc(f.note)}</p>` : ""}
     ${fcChipsHtml(c, f)}
-    ${c.img && window.SBPRO && SBPRO.studyCard ? SBPRO.studyCard(d, c, f) : `<button class="flip cs-${cardStyleOf(d)} ${f.flipped ? "is-flipped" : ""}${c.img ? " has-img" : ""}" data-act="fc-flip" style="--c:${esc(colorOf(d.courseId))}" aria-label="${f.flipped ? "Flip card back to the front" : "Flip card"}" aria-describedby="fcFaceNow">
+    ${c.img && window.SBPRO && SBPRO.studyCard ? SBPRO.studyCard(d, c, f) : `<button class="flip flip-cs cs-${cardStyleOf(d)} ${f.flipped ? "is-flipped" : ""}${c.img ? " has-img" : ""}" data-act="fc-flip" style="--c:${esc(colorOf(d.courseId))}" aria-label="${f.flipped ? "Flip card back to the front" : "Flip card"}" aria-describedby="fcFaceNow">
       <span class="flip-inner">
         <span class="face front"${f.flipped ? ` aria-hidden="true"` : ` id="fcFaceNow"`}><span class="face-label">Front${(f.deckIds || []).length > 1 && d ? `<span class="face-deck"> · ${esc(d.name)}${(ex => ex && ex.days <= EXAM_SOON ? ` (${esc(ex.title)})` : "")(fcExams()[d.courseId])}</span>` : ""}</span>${c.img && window.SBPRO && SBPRO.cardFace ? SBPRO.cardFace(c, false) : `<span class="face-text">${esc(c.front)}</span>`}<span class="face-hint" aria-hidden="true">Tap<span class="kbd-only"> or press Space</span> to flip</span></span>
         <span class="face back"${f.flipped ? ` id="fcFaceNow"` : ` aria-hidden="true"`}><span class="face-label">${esc(tr("fc.side.back", "Back"))}</span>${c.img && window.SBPRO && SBPRO.cardFace ? SBPRO.cardFace(c, true) : `<span class="face-text">${esc(c.back)}</span><span class="face-hint" aria-hidden="true">${esc(c.front)}</span>`}</span>
@@ -30705,9 +30705,14 @@ window.__sbPlanObj = () => PLAN;
   /* Loading from Supabase (tolerates missing tables) */
   const missing = err => { const m = String(err && (err.message || err.code) || ""); return err && (err.code === "42P01" || err.code === "PGRST205" || err.code === "PGRST202" || /does not exist|Could not find the (table|function)|schema cache/i.test(m)); };
   let lastFire = "";
-  function changed(){
+  const planKey = () => JSON.stringify([paywall(), isPro(), mode(), ent(), cfg.limits, cfg.prices, P.edBad, settled()]);
+  // quiet: told at start-up, right after the first draw; when that draw already used this very plan (drawnKey), the page
+  // isn't built a second time
+  let drawnKey = null;
+  function changed(quiet){
     const pro = isPro();
-    const key = JSON.stringify([paywall(), pro, mode(), ent(), cfg.limits, cfg.prices, P.edBad, settled()]);
+    const key = planKey();
+    if (quiet && key !== drawnKey) quiet = false;
     if (pro && !P.wasPro && P.awaiting && paywall()) {
       P.awaiting = 0;
       setTimeout(() => { try { toast("Pro is on. Thank you for supporting Studyboard!"); if (dlg.open && dlg.querySelector(".plan-sheet")) proSheet(P.reason); } catch (e) {} }, 50);
@@ -30722,7 +30727,7 @@ window.__sbPlanObj = () => PLAN;
     lastFire = key;
     try { applySkin(); } catch (e) {}
     fire("plan-changed", PLAN);
-    scheduleRender();
+    if (!quiet) scheduleRender();
   }
   async function loadConfig(){
     if (!sb) return;
@@ -32316,10 +32321,10 @@ window.__sbPlanObj = () => PLAN;
     }
     return false;
   });
-  hook("render", watchUser);
+  hook("render", () => { if (drawnKey === null) { try { drawnKey = planKey(); } catch (e) { drawnKey = ""; } } watchUser(); });
   hook("boot", () => {
     watchUser();
-    changed();
+    changed(true);
     setInterval(() => { if (sbUser && navigator.onLine !== false) refresh(); }, 6 * 3600000);
     const back = () => { if (document.hidden || !sbUser || !paywall() || navigator.onLine === false) return; if ((P.awaiting && Date.now() < P.awaiting) || Date.now() - P.lastLoad > 15 * 60000) refresh(); };
     document.addEventListener("visibilitychange", back);

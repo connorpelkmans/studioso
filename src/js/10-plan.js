@@ -245,9 +245,14 @@ window.__sbPlanObj = () => PLAN;
   /* Loading from Supabase (tolerates missing tables) */
   const missing = err => { const m = String(err && (err.message || err.code) || ""); return err && (err.code === "42P01" || err.code === "PGRST205" || err.code === "PGRST202" || /does not exist|Could not find the (table|function)|schema cache/i.test(m)); };
   let lastFire = "";
-  function changed(){
+  const planKey = () => JSON.stringify([paywall(), isPro(), mode(), ent(), cfg.limits, cfg.prices, P.edBad, settled()]);
+  // quiet: told at start-up, right after the first draw; when that draw already used this very plan (drawnKey), the page
+  // isn't built a second time
+  let drawnKey = null;
+  function changed(quiet){
     const pro = isPro();
-    const key = JSON.stringify([paywall(), pro, mode(), ent(), cfg.limits, cfg.prices, P.edBad, settled()]);
+    const key = planKey();
+    if (quiet && key !== drawnKey) quiet = false;
     if (pro && !P.wasPro && P.awaiting && paywall()) {
       P.awaiting = 0;
       setTimeout(() => { try { toast("Pro is on. Thank you for supporting Studyboard!"); if (dlg.open && dlg.querySelector(".plan-sheet")) proSheet(P.reason); } catch (e) {} }, 50);
@@ -262,7 +267,7 @@ window.__sbPlanObj = () => PLAN;
     lastFire = key;
     try { applySkin(); } catch (e) {}
     fire("plan-changed", PLAN);
-    scheduleRender();
+    if (!quiet) scheduleRender();
   }
   async function loadConfig(){
     if (!sb) return;
@@ -1856,10 +1861,10 @@ window.__sbPlanObj = () => PLAN;
     }
     return false;
   });
-  hook("render", watchUser);
+  hook("render", () => { if (drawnKey === null) { try { drawnKey = planKey(); } catch (e) { drawnKey = ""; } } watchUser(); });
   hook("boot", () => {
     watchUser();
-    changed();
+    changed(true);
     setInterval(() => { if (sbUser && navigator.onLine !== false) refresh(); }, 6 * 3600000);
     const back = () => { if (document.hidden || !sbUser || !paywall() || navigator.onLine === false) return; if ((P.awaiting && Date.now() < P.awaiting) || Date.now() - P.lastLoad > 15 * 60000) refresh(); };
     document.addEventListener("visibilitychange", back);
