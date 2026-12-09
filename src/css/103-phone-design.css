@@ -973,3 +973,5 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
 }}
 /* The band's buttons keep to the right, also when they wrap under the course code */
 #view .c2-head .g2-band > .row-actions{margin-left:auto!important;justify-content:flex-end}
+/* A one-line name sits centred between the band and the tabs (moved, not resized, so nothing around it shifts) */
+@media (min-width:720px){@container c2h (min-width:900px){.c2-head:not(.c2-sub):has(.c2-facts.ch-short) .g2-txt h2{position:relative;top:17px}}}
