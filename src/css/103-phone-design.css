@@ -844,3 +844,13 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   #pomoDlg .pomo-modes.segb > button::before{display:none!important}
   #pomoDlg .pomo-modes.segb > button[aria-pressed="true"]{font-weight:600!important;background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important}
 }
+/* Course, deck, quiz and group headers on wider screens: the buttons in the coloured band don't move when the text to
+   their left (code, days, times, room) is long. That text keeps at least 200px and shows as much as fits before the
+   buttons, 24px from them, ending in "…" (the full line is its tooltip). Only the screen's width decides the layout: where
+   200px and the buttons don't fit side by side, the text has its own line above the buttons, however short it is. */
+@media (min-width:601px){
+  #view .g2-band:has(> .g2-kick + .row-actions){flex-wrap:wrap!important;column-gap:24px!important}
+  #view .g2-band:has(> .g2-kick + .row-actions) > .g2-kick{flex:1 1 200px;min-width:200px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #view .g2-band:has(> .g2-kick + .row-actions) > .g2-kick > span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #view .g2-band > .g2-kick + .row-actions{flex:0 1 auto!important;max-width:100%!important;margin-left:0!important}
+}
