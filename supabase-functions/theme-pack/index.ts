@@ -38,7 +38,7 @@ const CORS: Record<string, string> = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Expose-Headers": "X-Server-Time, Date",
-  "Access-Control-Max-Age": "600",
+  "Access-Control-Max-Age": "7200",
 };
 const reply = (o: unknown, status: number, nowS: number, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Server-Time": String(nowS), ...CORS, ...extra } });
@@ -134,12 +134,6 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     if (!ID.test(id) || !SHA.test(sha)) return reply({ error: "bad request" }, 400, nowS);
 
     const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-    let uid: string | null = null;
-    if (token && claimsOf(token).role === "authenticated") {
-      uid = await whoIs(d, token);
-      // an expired sign-in: the app refreshes it and asks again (never treated as a guest)
-      if (!uid) return reply({ error: "sign in first", why: "signin" }, 401, nowS);
-    }
     const key = serviceKey(d);
     const h = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
     const rpc = async (fn: string, args: unknown) => {
@@ -147,14 +141,37 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
       if (!r.ok) throw new Error(`${fn} ${r.status}`);
       return r.json();
     };
+    const q = (path: string) => d.fetch(`${base(d)}/rest/v1/${path}`, { headers: h }).then(async r => { if (!r.ok) throw new Error(`read ${r.status}`); return r.json(); });
+    // Speed: the lookups below don't depend on each other, so they are sent together instead of one after another (each is a
+    // round trip to another service; in a row they added up to 2 to 4 seconds a pack). later() sends one now and hands back a
+    // function that waits for its answer: every answer is still read at the same point, in the same order, as when they were
+    // sent one by one, so who gets a pack, and which refusal wins, is unchanged. One that fails only matters if it is read.
+    const later = <T>(p: Promise<T>) => { const s = p.then(v => ({ v }), e => ({ e })); return async (): Promise<T> => { const r = await s as { v?: T; e?: unknown }; if ("e" in r) throw r.e; return r.v as T; }; };
+    const signedIn = !!token && claimsOf(token).role === "authenticated";
+    const who = later<string | null>(signedIn ? whoIs(d, token) : Promise.resolve(null));
+    const manifestL = later(manifest(d, h));
+    const paywallL = later(rpc("studyboard_paywall", {}));
+    // the link is made beside the checks and handed out only once they pass
+    const signL = later(d.fetch(`${base(d)}/storage/v1/object/sign/${BUCKET}/${id}/${sha}.json`, { method: "POST", headers: h, body: JSON.stringify({ expiresIn: URL_TTL }) }));
+    const uid = await who();
+    // an expired sign-in: the app refreshes it and asks again (never treated as a guest)
+    if (signedIn && !uid) return reply({ error: "sign in first", why: "signin" }, 401, nowS);
     const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || "";
     const netKey = `n:${await sha256("studyboard-net|" + ip)}`;
     const device = typeof body?.device === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(body.device) ? body.device : "";
 
-    if ((await rpc("studyboard_plan_rate_hit", { p_key: uid ? `pack:${uid}` : `pack:${netKey}`, p_max: RATE_MAX, p_window: RATE_WINDOW })) !== true)
+    const rateL = later(rpc("studyboard_plan_rate_hit", { p_key: uid ? `pack:${uid}` : `pack:${netKey}`, p_max: RATE_MAX, p_window: RATE_WINDOW }));
+    // the account's own rows (their answers are read only where the rules below ask for them)
+    const rowL = later<Row | null>(!uid ? Promise.resolve(null) : (async () => {
+      try { return ((await q(`studyboard_entitlements?user_id=eq.${uid}&select=plan,pro_until,trial_until,grant_until,grant_lifetime,grant_lite,promo_until,promo_lifetime`)) as Row[])[0] || null; }
+      catch (_e) { return ((await q(`studyboard_entitlements?user_id=eq.${uid}&select=plan,pro_until,trial_until,grant_until,grant_lifetime`)) as Row[])[0] || null; }
+    })());
+    const ownedL = later<boolean>(!uid || id === "sfx" ? Promise.resolve(false) : q(`studyboard_owned_items?user_id=eq.${uid}&kind=eq.skin&item_id=eq.${id}&select=item_id`).then(r => (r as unknown[]).length > 0));
+    const founderL = later<boolean>(!uid || id === "sfx" ? Promise.resolve(false) : q(`studyboard_founder_themes?user_id=eq.${uid}&status=eq.picked&theme_id=eq.${id}&select=theme_id`).then(r => (r as unknown[]).length > 0));
+    if ((await rateL()) !== true)
       return reply({ error: "too many requests, try again later", why: "busy" }, 429, nowS, { "Retry-After": "600" });
 
-    const m = await manifest(d, h);
+    const m = await manifestL();
     const entry = m.packs[id];
     if (!entry) return reply({ error: "no such pack", why: "missing" }, 404, nowS);
     // the app asks for the pack it was built with (its SHA-256 is in its start-up script); an older app gets its own version
@@ -162,18 +179,16 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
 
     // ---- may this caller have it? ----
     let kind = "", exp = 0, left: number | undefined;
-    const paywall = (await rpc("studyboard_paywall", {})) === true;
+    const accessL = later<boolean>(uid && entry.hidden ? q(`studyboard_theme_access?user_id=eq.${uid}&all_themes=is.true&select=user_id`).then(r => (r as unknown[]).length > 0) : Promise.resolve(true));
+    const paywall = (await paywallL()) === true;
     if (!paywall) { kind = uid ? "full" : "session"; exp = nowS + (uid ? PRO_TTL : GRACE_TTL); }
     else if (uid) {
-      const q = (path: string) => d.fetch(`${base(d)}/rest/v1/${path}`, { headers: h }).then(async r => { if (!r.ok) throw new Error(`read ${r.status}`); return r.json(); });
-      let row: Row | null;
-      try { row = ((await q(`studyboard_entitlements?user_id=eq.${uid}&select=plan,pro_until,trial_until,grant_until,grant_lifetime,grant_lite,promo_until,promo_lifetime`)) as Row[])[0] || null; }
-      catch (_e) { row = ((await q(`studyboard_entitlements?user_id=eq.${uid}&select=plan,pro_until,trial_until,grant_until,grant_lifetime`)) as Row[])[0] || null; }
+      const row = await rowL();
       const t = computeTier(row, nowS);
-      const owned = id === "sfx" ? false : ((await q(`studyboard_owned_items?user_id=eq.${uid}&kind=eq.skin&item_id=eq.${id}&select=item_id`)) as unknown[]).length > 0;
-      const founder = id === "sfx" || owned ? false : ((await q(`studyboard_founder_themes?user_id=eq.${uid}&status=eq.picked&theme_id=eq.${id}&select=theme_id`)) as unknown[]).length > 0;
+      const owned = await ownedL();
+      const founder = owned ? false : await founderL();
       let seeHidden = true;
-      if (entry.hidden && !owned && !founder) seeHidden = ((await q(`studyboard_theme_access?user_id=eq.${uid}&all_themes=is.true&select=user_id`)) as unknown[]).length > 0;
+      if (entry.hidden && !owned && !founder) seeHidden = await accessL();
       const le = lastEnd(row, nowS);
       if (!seeHidden) return reply({ error: "not available", why: "hidden" }, 403, nowS);
       if (owned || founder) { kind = "full"; exp = nowS + PRO_TTL; }
@@ -209,7 +224,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     if (!kind || !(exp > nowS)) return reply({ error: "this is part of Studyboard Pro", why: "pro" }, 403, nowS);
 
     // ---- the link (short-lived) and the signed grant ----
-    const s = await d.fetch(`${base(d)}/storage/v1/object/sign/${BUCKET}/${id}/${sha}.json`, { method: "POST", headers: h, body: JSON.stringify({ expiresIn: URL_TTL }) });
+    const s = await signL();
     if (s.status === 400 || s.status === 404) return reply({ error: "no such pack", why: "missing" }, 404, nowS);
     if (!s.ok) throw new Error(`sign ${s.status}`);
     const su = await s.json() as { signedURL?: string; signedUrl?: string };
