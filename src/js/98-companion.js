@@ -335,21 +335,43 @@
   /* Every accessory's icon is fitted to its circle or tile: what it draws is measured once (twinkles left out), then centred and
      scaled to fill about the same space, so a tall hat, a wide scarf and a small pin all sit in the middle at a matching size */
   const ICON_FIT = {}, ICON_W = 40, ICON_H = 36;
+  // the hidden drawing an icon is measured from: still (cp-still: a moving part would make the size depend on the moment), without
+  // twinkles, soft glows (cpa-aura) or the clipped strips that slide across a foil or lens: they reach past the thing itself
+  function iconProbe(inner){
+    const NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg");
+    sv.setAttribute("viewBox", "-26 -26 52 52"); sv.setAttribute("width", "52"); sv.setAttribute("height", "52");
+    sv.style.cssText = "position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none";
+    sv.setAttribute("class", "cp-still");
+    sv.innerHTML = `<g>${inner}</g>`; sv.querySelectorAll(".cp-tw,.cpa-flow,.cpa-sweep,.cpa-aura").forEach(t => t.remove());
+    return sv;
+  }
+  function iconFitSet(id, bb){
+    if (!(bb.width > 0 && bb.height > 0)) return null;
+    const k = Math.min(1.6, ICON_W / bb.width, ICON_H / bb.height);
+    return (ICON_FIT[id] = {k: f1(k), x: f1(-(bb.x + bb.width / 2) * k), y: f1(-(bb.y + bb.height / 2) * k)});
+  }
   function iconFit(id, inner){
     if (ICON_FIT[id]) return ICON_FIT[id];
     try {
-      const NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg");
-      sv.setAttribute("viewBox", "-26 -26 52 52"); sv.setAttribute("width", "52"); sv.setAttribute("height", "52");
-      sv.style.cssText = "position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none";
-      // measured still (cp-still: a moving part would make the size depend on the moment), without twinkles, soft glows (cpa-aura)
-      // or the clipped strips that slide across a foil or lens: they reach past the thing itself
-      sv.setAttribute("class", "cp-still");
-      sv.innerHTML = `<g>${inner}</g>`; sv.querySelectorAll(".cp-tw,.cpa-flow,.cpa-sweep,.cpa-aura").forEach(t => t.remove());
+      const sv = iconProbe(inner);
       document.body.appendChild(sv); const bb = sv.firstChild.getBBox(); sv.remove();
-      if (!(bb.width > 0 && bb.height > 0)) return null;
-      const k = Math.min(1.6, ICON_W / bb.width, ICON_H / bb.height);
-      return (ICON_FIT[id] = {k: f1(k), x: f1(-(bb.x + bb.width / 2) * k), y: f1(-(bb.y + bb.height / 2) * k)});
+      return iconFitSet(id, bb);
     } catch (e) { return null; }
+  }
+  /* Many icons at once (the wardrobe draws every accessory): all the hidden drawings go into the page together and are measured
+     in one pass. One at a time, each made the browser lay the whole page out again: 135 of them took over 3 seconds on a school
+     Chromebook the first time the wardrobe opened. Each measurement is the same as iconFit's. */
+  function iconFitMany(list, tints){
+    try {
+      const todo = list.filter(a => a && !ICON_FIT[a.id]); if (todo.length < 2) return;
+      const probes = [];
+      for (const a of todo) { const m = /^(<svg[^>]*>)([\s\S]*)<\/svg>$/.exec(propIconRaw(a, tints)); if (m) probes.push([a.id, iconProbe(m[2])]); }
+      if (!probes.length) return;
+      const box = document.createElement("div"); box.setAttribute("aria-hidden", "true");
+      probes.forEach(q => box.appendChild(q[1]));
+      document.body.appendChild(box);
+      try { for (const [id, sv] of probes) { try { iconFitSet(id, sv.firstChild.getBBox()); } catch (e) {} } } finally { box.remove(); }
+    } catch (e) {}
   }
   function propIcon(a, tints){
     const svg = propIconRaw(a, tints), m = /^(<svg[^>]*>)([\s\S]*)<\/svg>$/.exec(svg); if (!m) return svg;
@@ -3091,6 +3113,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const nGot = ACC.filter(isEarned).length, bal = credits();
     const wear = c ? wearOf(c) : [], tints = tintsNow();
     const colOf = id => hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {});
+    iconFitMany(ACC.filter(a => !a.gift || isEarned(a)), tints);
     const accTile = a => {
       const got = isEarned(a), on = wear.includes(a.id), sale = forSale(a), afford = sale && bal >= a.price;
       const icon = propIcon(a, tints);
