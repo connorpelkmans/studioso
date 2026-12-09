@@ -901,3 +901,9 @@ body:has(#dlg[open]) .mo-hold{display:none!important}
 html.sb-held :is(#sceneArt,#compLayer,#compFront),html.sb-held :is(#sceneArt,#compLayer,#compFront) *{animation-play-state:paused!important}
 /* All Files: no count line above the list any more, so the first file lines up with the course list beside it */
 .fpane > .flist:first-child{margin-top:0}
+/* The add button on every tab: a round "+" (its words stay for screen readers), a little bigger than before. On a computer it sits
+   in the margin just right of the page (99-fab-place.js measures where the page ends), so it never covers a list or a card */
+html .fab{width:60px;height:60px;padding:0!important;border-radius:50%!important;display:inline-flex;align-items:center;justify-content:center;gap:0}
+html .fab span{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+html .fab svg{width:28px;height:28px;margin:0;position:static}
+@media (min-width:980px){html.fab-gutter .fab{inset-inline-end:var(--fab-end,32px)}}
