@@ -1,4 +1,4 @@
-// Browser test: class pages. A course's Lectures tab lists every class of the term; each class has a page with its notes,
+// Browser test: class pages. A course's Classes tab lists every class of the term; each class has a page with its notes,
 // files and recording; the Schedule's class sheet opens it; and the course's Lecture Notes folder in Files shows the same, by class.
 // Run: node tests/class-pages.e2e.js [screenshot folder]
 const path = require("path"), assert = require("assert");
@@ -62,6 +62,10 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; await page.waitFor
   ok(/Lecture 8/.test(await wed.textContent()) && await wed.locator(".cls-b").count() === 3, "the class with notes and a summarized recording shows it in its row");
   ok(await page.locator(`.cls-row.is-today[data-key="${TODAYKEY}"]`).count() === 1 && await page.locator(".cls-week.is-now").count() === 1, "today's class and this week are marked");
   ok(!(await page.locator(".lec-tab").count()), "a recording that belongs to a class isn't listed again under Other Recordings");
+  ok(await page.locator('[data-act="course-tab"][data-id="lectures"]').textContent() === "Classes", "the tab is called Classes");
+  ok(await page.locator('.cls-cap .btn.primary:has-text("Record This Class")').count() === 1 && await page.locator('.cls-cap [data-act="lec-photos"]:has-text("Add Photos")').count() === 1 && await page.locator('.cls-cap [data-act="lec-slides"]:has-text("Add Slides or Notes")').count() === 1, "next to Record This Class: Add Photos and Add Slides or Notes");
+  ok(await page.evaluate(() => { const w = document.querySelector(".cls-week"); return !!w && w.classList.contains("is-now"); }), "this week comes first, then earlier weeks");
+  ok(await page.locator(".cls-fold").count() >= 1 && await page.locator(".cls-fold:not([open])").count() >= 1, "older weeks fold away");
   await page.click('.cls-kinds [data-k="Lab"]'); await page.waitForTimeout(150);
   ok(await page.locator(".cls-row").count() >= 13 && !(await page.locator('.cls-row:has-text("Lecture")').count()), "the kind chips filter the list");
   await page.click('.cls-kinds [data-k=""]'); await page.waitForTimeout(150);
@@ -75,8 +79,9 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; await page.waitFor
   ok(/Cell respiration/.test(pg) && /Week 4 slides\.pdf/.test(pg) && /Cell respiration lecture/.test(pg) && /Summary/.test(pg), "it holds the class's note, slides and recording with its summary");
   ok(!/Lab report|Loose idea|Syllabus/.test(pg), "and nothing from other classes or tasks");
   await shot(page, "2-class-page", "#dlg .sheet");
-  await page.click('#dlg [data-act="cls-sum"]'); await page.waitForSelector("#dlg .lec-docv");
-  ok(/Glycolysis/.test(await page.$eval("#dlg .lec-docv", el => el.textContent)), "Summary opens the recording's summary");
+  ok(await page.locator('#dlg .cls-it.k-rec .btn.primary:has-text("Review Notes")').count() === 1, "a summarized recording offers Review Notes");
+  await page.click('#dlg .cls-it.k-rec [data-act="lec-view"].btn'); await page.waitForSelector("#dlg .lec-sumv");
+  ok(/Glycolysis/.test(await page.$eval("#dlg .lec-sumv", el => el.textContent)), "Review Notes opens the class with its summary shown inline");
   await wed.click().catch(() => {}); await page.evaluate(() => document.querySelector("#dlg").close());
   await act(page, "cls-open", "", {cid: "c1", key: "2026-09-30|10:00|Lecture"}); await page.waitForSelector("#dlg .cls-sheet");
   // once the sheet has finished opening (its top stops moving)
@@ -189,7 +194,7 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; await page.waitFor
   ok(!/Add Lecture Notes|Class Notes/.test(await page.$eval("#dlg .occv-rows", el => el.textContent)), "and its Schedule sheet doesn't ask for lecture notes");
   await page.keyboard.press("Escape"); await page.waitForTimeout(300);
   await act(page, "sch-occ", "e3", {type: "event", key: "2026-10-09"}); await page.waitForSelector("#dlg .occv-rows");
-  ok(/Add Lecture Notes/.test(await page.$eval("#dlg .occv-rows", el => el.textContent)), "the Schedule's sheet for a calendar lecture links its class page");
+  ok(/Add Class Notes/.test(await page.$eval("#dlg .occv-rows", el => el.textContent)), "the Schedule's sheet for a calendar lecture links its class page");
   await page.click('#dlg [data-act="cls-open"]'); await page.waitForSelector("#dlg .cls-sheet");
   ok(/NK 1 Module 9, Class 1/.test(await page.$eval("#dlg .cls-sheet", el => el.textContent)), "and opens it, with the lecture's title");
   await shot(page, "5-calendar-lectures", "#dlg .sheet");

@@ -1,13 +1,14 @@
-// node tests/easy-cancel.e2e.js: Cancel Subscription sits next to Manage Plan for a plan that renews, and goes straight to
+// node tests/easy-cancel.e2e.js: Cancel Subscription sits inside Manage Plan (next to Change Plan or Billing) for a plan that renews, and goes straight to
 // Stripe's cancel step (or the App Store / Google Play subscriptions page)
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
+const ENT = require("./ent-token-fixture");   // the plan comes from a signed token (a test key in place of the real one)
 const root = path.join(__dirname, "..");
 const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2"};
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname); if (p === "/") p = "/index.html";
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; }
-  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(res);
+  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); if (p === "/bundle/app.js") { res.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; } fs.createReadStream(f).pipe(res);
 });
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -27,7 +28,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
       if (r.request().method() === "OPTIONS") return r.fulfill({status: 200, headers: H, body: "ok"});
       if (u.pathname === "/auth/v1/authorize") return r.fulfill({status: 302, headers: {location: u.searchParams.get("redirect_to") + "#access_token=" + jwt() + "&refresh_token=rt&expires_in=3600&token_type=bearer"}});
       if (u.pathname === "/auth/v1/user") return r.fulfill({status: 200, contentType: "application/json", body: JSON.stringify(USER)});
-      if (u.pathname.startsWith("/functions/v1/entitlement-token")) return r.fulfill({status: 404, contentType: "application/json", headers: H, body: '{"error":"not found"}'});
+      if (u.pathname.startsWith("/functions/v1/entitlement-token")) return r.fulfill({status: 200, contentType: "application/json", headers: Object.assign({"access-control-expose-headers": "X-Server-Time", "x-server-time": String(Math.floor(Date.now() / 1000))}, H), body: JSON.stringify(ENT.token(USER.id, ENT.tierOf(row)))});
       if (u.pathname.startsWith("/functions/v1/create-portal-session")) { calls.push(JSON.parse(r.request().postData() || "{}")); const p = portal || {status: 200, body: {ok: true, canceled: true, ends_at: "2026-12-26T00:00:00Z"}}; return r.fulfill({status: p.status, contentType: "application/json", headers: H, body: JSON.stringify(p.body)}); }
       if (u.pathname.startsWith("/rest/v1/studyboard_entitlements")) return r.fulfill({status: 200, contentType: "application/json", headers: H, body: JSON.stringify(row ? Object.assign({user_id: USER.id}, row) : null)});
       if (u.pathname.startsWith("/rest/") || u.pathname.startsWith("/functions/")) return r.fulfill({status: 200, contentType: "application/json", headers: H, body: "[]"});
@@ -45,7 +46,10 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
     await page.waitForFunction(() => window.__sbPlanObj && window.__sbPlanObj(), null, {timeout: 10000}); await page.waitForTimeout(3200);
     await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
     await page.evaluate(() => window.__sbPlanObj().openSheet()); await page.waitForSelector("dialog[open] .plan-sheet", {timeout: 5000}); await page.waitForTimeout(400);
-    const has = await page.locator('dialog[open] .plan-actions [data-act="plan-cancel"]').count();
+    // (E1: Cancel sits inside Manage Plan, which opens the plan's actions)
+    const mo = await page.locator('dialog[open] [data-act="plan-manage-open"]').count();
+    if (mo) { await page.click('dialog[open] [data-act="plan-manage-open"]'); await page.waitForTimeout(200); }
+    const has = await page.locator('dialog[open] .plan-actions [data-act="plan-cancel"]:visible').count();
     const next = has ? await page.evaluate(() => { const b = document.querySelector('dialog[open] [data-act="plan-cancel"]'); return b.previousElementSibling && b.previousElementSibling.dataset.act; }) : "";
     let toast = "", confirmText = "", after = -1;
     if (has) {

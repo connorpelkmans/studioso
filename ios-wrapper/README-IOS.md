@@ -216,14 +216,23 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
   * Checks on a device: ask about a note's content, a word only in a PDF's text, an event's location, a teacher's comment, the syllabus's
     late policy, "what's on Friday", "what did I get on the midterm"; turn Siri grades off and ask for a mark; turn Apple Intelligence off
     and ask about a note; ask right after installing (no vectors yet: keyword search still answers).
-* **How Siri says the name:** Siri's voice can read "Studyboard" as one unknown word ("stewdyboard"). Two fixes:
+* **Class times and events for Siri's own answers (`SBSpotlight` in `native/StudyboardEntities.swift`):** asked without "Studyboard"
+  ("when is BIOL 1200?"), Siri searches the phone's calendar, mail, notes, messages and what apps put in Spotlight. The course App
+  Entities only carry a name, so each new copy also puts into Spotlight: every course with its weekly times, room, teacher and office
+  hours, and every class and calendar event in the next two weeks with its start, end and place (no marks). Signing out removes them.
+  Subscribing to Studyboard's calendar feed in the Calendar app also puts classes where Siri looks. Checks on a device: search
+  Spotlight for a course code and a class's room; ask Siri "when is <course code>?" and "where's <event>?" without saying Studyboard.
+* **How Siri says the name:** Siri's voice can read "Studyboard" as one unknown word ("stewdyboard"):
   * Siri's own phrases ("Studyboard hasn't added support…"): Info.plist gets `CFBundleSpokenName` = "Study board" and an
     `INAlternativeAppNames` entry ("Study Board", hint "study board"), from `Info.plist.additions.plist` (Apple's Technical Q&A
     QA1950). Developers report these don't always change Siri's voice.
   * Studyboard's own replies, which name the app to confirm what was done ("Added bio lab report to Studyboard", "I marked it done
-    in Studyboard"): every one uses `SBSay.name` (`SBSiriData.swift`), "Study" + a zero-width space + "board". It looks the same on
-    screen, and the voice should hear two words. The server's "Added to Studyboard: …" and Ask Studyboard's answers go through
+    in Studyboard"): every one uses `SBSay.name` (`SBSiriData.swift`), "Study" + a hair space (U+200A) + "board". It looks almost the same
+    on screen (a gap about a pixel wide), and the voice should hear two words; a zero-width space was tried first and Siri still said
+    "stewdyboard". The server's "Added to Studyboard: …" and Ask Studyboard's answers go through
     `SBSay.spoken`, which does the same. If a device test shows Siri still says it wrong, change `SBSay.name` to "Study board".
+  * Siri's own answers (asked without saying Studyboard) name the app from the system, not from us: that's `CFBundleSpokenName`.
+    Check the built app's Info.plist has it (`npm run ios:stage` merges it in; it's skipped if the Xcode project wasn't staged).
 * **Test plan:** on a supported iPhone with no key, on iOS 26 and on iOS 27: make flashcards from a few pages of notes, from a photo
   of handwritten notes and from a scanned PDF, from a link to a Wikipedia article, a quiz, a Hint, and ask the companion something
   (the reply should appear as it's written; Stop should end it at once). On iOS 27, ask the companion about a photo of a diagram with
@@ -266,6 +275,16 @@ be worse than none).
 
 Test on a device with a development build: turn the setting on, pick two apps, start a 1-minute session, open a picked app (a shield
 appears), let it end with Studyboard closed (the app opens normally again), and Stop mid-session.
+
+### 3g. App check for Studyboard AI: App Attest (UNTESTED on a device)
+
+`native/StudyboardAttest.swift` (the Capacitor plugin `StudyboardAttest`, App target) proves to Studyboard's AI server that requests
+come from this app on a real iPhone or iPad, so modified apps and scripts can't use the free AI (`cloudflare/ai-pro/README.md`,
+"App check"). `npm run ios:stage` adds it to the App target and connects it; `MainViewController` registers it too.
+1. developer.apple.com > Identifiers > the App ID > tick **App Attest**, Save.
+2. Xcode > App target > Signing & Capabilities > **+ Capability > App Attest**; set `com.apple.developer.devicecheck.appattest-environment` to `production` (`App.entitlements.template.plist`).
+3. Test: run on a real device (the Simulator has no App Attest: the app simply sends no header). With the Worker's `ATTEST_MODE` = `log` and `ATTEST_IOS_ENV` = `development`, use the AI once, then `/v1/owner/attest` should show `session.ios.issued`.
+Nothing is shown to students unless the server is set to enforce, and then only for the free AI.
 
 ## 4. Build, test and submit
 

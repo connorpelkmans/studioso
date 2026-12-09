@@ -11,7 +11,7 @@ const NOW = new Date(2026, 9, 5, 14, 0).getTime();
 class FakeDate extends Date { constructor(...a){ if (a.length) super(...a); else super(NOW); } static now(){ return NOW; } }
 const mk = (o = {}) => {
   const ctx = Object.assign({todayISO: () => "2026-10-05", ui: {}, state: {updated: 7}, inFilter: () => true, pad: x => String(x).padStart(2, "0"), pomoCfg: () => ({focus: 25}), schOccurrences: () => [], tasksArr: () => [],
-    nufbLoad: () => [], diffOf: t => t.difficulty || "med", deadlineGuard: () => {}, autoPlanOn: () => false, AUTO: {}, fmtTime: x => x, enoughToday: () => false, canDoNow: () => true, accOf: () => null,
+    nufbLoad: () => [], diffOf: t => t.difficulty || "med", deadlineGuard: () => {}, autoPlanOn: () => false, nuAiFresh: () => false, AUTO: {}, fmtTime: x => x, enoughToday: () => false, canDoNow: () => true, accOf: () => null,
     MILESTONE: ty => ty === "Exam" || ty === "Quiz", planSessions: () => [], dueDate: t => t.due, tr: (k, d) => d, localStorage: {getItem: () => null, setItem: () => {}}, Date: FakeDate, Number, Math, JSON, Array, Set}, o);
   vm.createContext(ctx); vm.runInContext(CODE, ctx); return ctx;
 };

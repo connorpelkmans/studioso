@@ -48,3 +48,5 @@ build-resources/ios-listing/art/check-*.png
 /ios-wrapper/ios-safari-extension/
 # Recordings tools/make-sounds.py downloads to build sounds/
 /.sound-sources/
+# Pro content packs: made from the source by scripts/theme-packs.js, uploaded to the private bucket (THEME-PACKS.md)
+/theme-packs/

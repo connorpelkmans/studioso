@@ -21,6 +21,9 @@
   #view .rv-hero .goal-btn{grid-area:g;margin-top:10px;align-self:center;justify-self:start}
   #view .rv-hero .rv-cacts{grid-area:a;margin-top:10px;justify-content:flex-end}
   #view .rv-hero .rv-cacts .rv-go{flex:1 1 auto}
+  /* Listen (beside Start Review on a computer) takes its own line under it, so the goal ring keeps its room */
+  #view .rv-hero .rv-cacts{flex-wrap:wrap;row-gap:8px}
+  #view .rv-hero .rv-cacts .rv-listen{order:3;flex:1 1 100%;justify-content:center;min-height:44px}
 }
 
 /* Why the card is back, and a run of known cards */

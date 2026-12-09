@@ -31,14 +31,9 @@ copy("pdfjs-dist/LICENSE", "pdfjs/LICENSE");
 // WebLLM (Apache 2.0): the AI on the device where Chrome's built-in AI isn't there, which in the desktop app is always. Loaded only when used
 fs.cpSync(path.join(root, "vendor", "webllm-0.2.89"), path.join(vendor, "webllm-0.2.89"), { recursive: true });
 fs.cpSync(path.join(root, "vendor", "embed-4.3.2"), path.join(vendor, "embed-4.3.2"), { recursive: true });
-// Gemma 4 E4B's engine (LiteRT-LM, src/js/01-ai-device.js): its worker and library, and its WebAssembly (too big for the website,
-// which loads it from jsDelivr instead; here it ships with the app so the AI works offline). Only the two non-asyncify builds:
-// the app's Chromium has the features they need
+// Gemma 4 E4B's engine (LiteRT-LM, src/js/01-ai-device.js): its worker, library and WebAssembly (the two JSPI builds, kept in the
+// repository and served by the website too; see vendor/litertlm-0.19.0/README.txt), so the AI works offline
 fs.cpSync(path.join(root, "vendor", "litertlm-0.19.0"), path.join(vendor, "litertlm-0.19.0"), { recursive: true });
-fs.mkdirSync(path.join(vendor, "litertlm-0.19.0", "wasm"), { recursive: true });
-for (const f of ["litertlm_wasm_internal.js", "litertlm_wasm_internal.wasm", "litertlm_wasm_compat_internal.js", "litertlm_wasm_compat_internal.wasm"]) {
-  try { fs.copyFileSync(nm("@litert-lm/core/wasm/" + f), path.join(vendor, "litertlm-0.19.0", "wasm", f)); } catch (e) { console.warn("LiteRT-LM WebAssembly missing (npm install): " + f); }
-}
 // pdf-lib writes edited PDFs (the reader's Edit mode), loaded from vendor/pdflib/ the first time someone edits
 fs.mkdirSync(path.join(vendor, "pdflib"), { recursive: true });
 for (const f of ["pdf-lib.min.js", "fontkit.umd.min.js", "pdf-lib-crypt.min.js", "LICENSE.md", "LICENSE-pdf-lib-crypt.md", "NOTICE.txt"]) fs.copyFileSync(path.join(root, "vendor", "pdflib", f), path.join(vendor, "pdflib", f));
@@ -55,6 +50,9 @@ fs.writeFileSync(path.join(vendor, "fonts.css"), css);
 // Sound effects and timer alarms (sounds/*.mp3, public-domain recordings: sounds/CREDITS.md), fetched by the page
 if (fs.existsSync(path.join(root, "sounds"))) fs.cpSync(path.join(root, "sounds"), path.join(out, "sounds"), { recursive: true, filter: f => !/\.md$/.test(f) || fs.statSync(f).isDirectory() });
 else console.warn("prepare: sounds/ missing; sound effects fall back to the tones made in the page");
+// Still pictures of the Pro themes and companions (their packs come from the server, THEME-PACKS.md)
+if (fs.existsSync(path.join(root, "stills"))) fs.cpSync(path.join(root, "stills"), path.join(out, "stills"), { recursive: true });
+else console.warn("prepare: stills/ missing; run node scripts/theme-stills.js");
 
 // Language catalogs (locales/*.json) are fetched by the page on demand
 if (fs.existsSync(path.join(root, "locales"))) {
@@ -115,6 +113,8 @@ fs.writeFileSync(path.join(out, "index.html"), html);
 // Content-Security-Policy support for the desktop app
 const crypto = require("crypto");
 const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => "sha256-" + crypto.createHash("sha256").update(m[1].replace(/\r\n?/g, "\n"), "utf8").digest("base64"));
+// and the Pro theme packs' scripts, which the page runs only once it has checked them (scripts/theme-packs.js)
+{ const cspJs = [path.join(root, "scripts", "csp.js"), path.join(root, "..", "scripts", "csp.js")].find(f => fs.existsSync(f)); if (cspJs) inline.push(...require(cspJs).packHashes(html).map(h => h.slice(1, -1))); }
 const markup = html.replace(/<script[\s\S]*?<\/script>/gi, "");
 if (/<script\b[^>]*\ssrc=["']https?:/i.test(markup)) console.warn("prepare: a script is still loaded from the network; the app's CSP will block it");
 if (/<script\b(?![^>]*\ssrc=)[^>]+>/i.test(html.replace(/<script>[\s\S]*?<\/script>/gi, "<!--s-->"))) console.warn("prepare: a script tag with attributes is not covered by the CSP hashes");

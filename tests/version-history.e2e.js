@@ -1,6 +1,7 @@
 // node tests/version-history.e2e.js
 /* global applyChanges, clone, saveNoteText -- copied onto window from __sbProStudy in open() below */
-// Version History (Pro): note and deck versions over simulated time, preview, restore, Undo, online backups, reload; free path unchanged
+// Earlier Versions (Pro): note and deck versions over simulated time, preview, restore, Undo, online backups, reload; the free path;
+// one name everywhere, the deck's entry in its More menu, and "See Earlier Versions" in the notice after a big change
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const csp = require("../scripts/csp");
@@ -40,7 +41,7 @@ function SEED(){
       try {
         if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done"); }
         if (free) localStorage.setItem("studyboard:paywall-test", "1");
-        // a clock the test moves forward: Version History reads it for every snapshot
+        // a clock the test moves forward: Earlier Versions reads it for every snapshot
         const t0 = Number(localStorage.getItem("vh:t") || 0) || Date.now() - 3 * 864e5;
         localStorage.setItem("vh:t", String(t0)); window.__vhT = t0; window.__SB_VH_NOW = () => window.__vhT;
       } catch (e) {}
@@ -81,6 +82,16 @@ function SEED(){
   await setNote(page, "ENG 102 essay outline"); await settle(page);
   vs = await list(page, "note", "n1");
   ok(vs.length === 3 && vs[2].text === full && vs[2].label === "Before a big change", "cutting most of the note a minute later still keeps a version (risky change)");
+  // the cut was saved without a notice of its own, so one comes up with the way back
+  const toastNow = p => p.evaluate(() => { const t = document.getElementById("toast"), vis = id => { const b = document.getElementById(id); return b && !b.hidden ? b.textContent.trim() : ""; }; return {show: !!t && t.classList.contains("show"), msg: (document.getElementById("toastMsg") || {}).textContent || "", undo: vis("toastUndo"), x: vis("toastExtra"), x2: vis("toastExtra2")}; });
+  let tn = await toastNow(page);
+  ok(tn.show && /A lot of this note changed/.test(tn.msg) && tn.x === "See Earlier Versions", "after a big cut in a note the notice offers See Earlier Versions: " + JSON.stringify(tn));
+  await page.click("#toastExtra"); await page.waitForSelector("dialog[open] .vh-sheet .vh-list li");
+  ok(/Before a big change/.test(await page.textContent("dialog[open] .vh-list")) && await page.textContent("dialog[open] .sheet-head h2") === "Earlier Versions", "it opens the note's Earlier Versions, with the version from before the cut");
+  await page.evaluate(() => dlg.close());
+  await page.click('.note[data-note="n1"] .note-body'); await page.waitForSelector(".note.editing #noteText");
+  ok(await page.evaluate(() => { const b = document.querySelector('.note.editing [data-act="note-versions"]'); return !!b && b.textContent.trim() === "Earlier Versions"; }), "the open note's More menu calls it Earlier Versions (not Versions)");
+  await page.evaluate(() => saveNoteText()); await settle(page);
 
   /* Earlier Versions: device, Pro and online-backup versions together */
   await page.evaluate(([t]) => { window.__SB_VH_BACKUPS = async () => [{at: window.__vhT - 2 * 864e5, where: "cloud", notes: [{id: "n1", text: t + "\n(Backup copy from another laptop)"}], decks: []}]; }, [OUTLINE]);
@@ -112,7 +123,17 @@ function SEED(){
   await page.evaluate(() => { delete window.__SB_VH_BACKUPS; });
   await tab(page, "flashcards", {deckId: "d1"});
   await act(page, "fc-edit", "d1"); await page.waitForSelector("dialog[open] #dkDel");
-  ok(await page.locator('dialog[open] [data-act="vh-deck"]').count() === 0, "no Earlier Versions in Edit Deck before the deck has any");
+  ok(await page.locator('dialog[open] [data-act="vh-deck"]').count() === 0, "Edit Deck no longer holds Earlier Versions");
+  const foot = await page.evaluate(() => ({foot: [...document.querySelectorAll("dialog[open] .sheet-foot button")].map(b => b.textContent.trim()), del: (() => { const b = document.querySelector("dialog[open] #dkDel"); return {link: b.classList.contains("link-btn"), inBody: !!b.closest(".sheet-body"), text: b.textContent.trim()}; })()}));
+  ok(foot.foot.join("|") === "Cancel|Save Deck" && foot.del.link && foot.del.inBody && foot.del.text === "Delete Deck", "Edit Deck's footer is Cancel and Save Deck, with Delete Deck as a link in the sheet: " + JSON.stringify(foot));
+  await page.evaluate(() => dlg.close());
+  // the deck's own More menu has it from the start, before any version exists
+  const inMore = p => p.evaluate(() => { const b = document.querySelector('#view .deck-head [data-act="vh-deck"]'); return {there: !!b, more: !!(b && b.closest(".ra-menu")), text: b ? b.textContent.trim() : "", n: document.querySelectorAll('#view .deck-head [data-act="vh-deck"]').length}; });
+  let im = await inMore(page);
+  ok(im.there && im.more && im.n === 1 && im.text === "Earlier Versions", "the deck's More menu has Earlier Versions, once, before the deck has any: " + JSON.stringify(im));
+  await page.click("#view .deck-head .ra-more-btn"); await page.click('#view .deck-head .ra-menu [data-act="vh-deck"]');
+  await page.waitForSelector("dialog[open] .vh-sheet");
+  ok(/No earlier versions yet/.test(await page.textContent("dialog[open] .vh-sheet")), "with none yet it opens and says so");
   await page.evaluate(() => dlg.close());
   await tick(page, 20);
   await act(page, "fc-card", "k1"); await page.waitForSelector('dialog[open] textarea[name="front"]');
@@ -127,9 +148,9 @@ function SEED(){
   await settle(page);
   vs = await list(page, "deck", "d1");
   ok(vs.length === 2 && vs[1].label === "Before 3 cards were deleted" && vs[1].cards.length === 6, "deleting 3 cards a minute later keeps a version anyway; the review made none: " + vs.map(v => v.label).join(" | "));
-  await act(page, "fc-edit", "d1"); await page.waitForSelector('dialog[open] [data-act="vh-deck"]');
-  ok(true, "Edit Deck now has Earlier Versions");
-  await page.click('dialog[open] [data-act="vh-deck"]');
+  tn = await toastNow(page);
+  ok(tn.show && tn.msg === "3 cards deleted" && tn.undo === "Undo" && tn.x === "See Earlier Versions", "the notice for deleting 3 cards keeps its words and Undo, and offers See Earlier Versions: " + JSON.stringify(tn));
+  await page.click("#toastExtra");
   await page.waitForSelector("dialog[open] .vh-sheet .vh-list li");
   ok(await page.locator("dialog[open] .vh-list li").count() === 2 && /6 cards: /.test(await page.textContent("dialog[open] .vh-list li .nv-pre")), "two deck versions, newest first, with their cards");
   await page.click('dialog[open] [data-vh-prev="0"]'); await page.waitForSelector("dialog[open] .vh-cards");
@@ -141,8 +162,13 @@ function SEED(){
   ok(d1.cards[0].front === "Cellular respiration" && d1.cards[0].box === 1, "a card that is the same in both keeps today's wording and schedule");
   await page.click("#toastUndo"); await page.waitForTimeout(300);
   ok((await page.evaluate(() => state.decks.d1.cards.length)) === 3, "Undo removes them again");
+  // adding cards is not a loss: its notice is left alone
+  await page.evaluate(() => { const d = clone(state.decks.d1); for (let i = 0; i < 6; i++) d.cards.push({id: "new" + i, front: "Extra " + i, back: "Back " + i, box: 0, due: ""}); applyChanges([{kind: "deck", id: "d1", after: d}], "6 cards added"); });
+  await settle(page); tn = await toastNow(page);
+  ok(tn.msg === "6 cards added" && tn.x !== "See Earlier Versions" && tn.x2 !== "See Earlier Versions", "adding cards doesn't offer Earlier Versions (Undo covers it): " + JSON.stringify(tn));
+  await page.click("#toastUndo"); await page.waitForTimeout(300); await settle(page);
   // the oldest version: k1 was worded differently then (a meaningful change), so it also gets that version's schedule
-  await act(page, "fc-edit", "d1"); await page.waitForSelector('dialog[open] [data-act="vh-deck"]'); await page.click('dialog[open] [data-act="vh-deck"]');
+  await act(page, "vh-deck", "d1");
   await page.waitForSelector("dialog[open] .vh-sheet .vh-list li");
   const nOld = await page.locator("dialog[open] .vh-list li").count();
   await page.click(`dialog[open] [data-vh-prev="${nOld - 1}"]`); await page.waitForSelector("dialog[open] .vh-cards");
@@ -158,9 +184,8 @@ function SEED(){
   await page.waitForTimeout(1800);
   ok((await list(page, "deck", "d1")).length >= 3 && (await list(page, "note", "n1")).length >= 4, "versions are still there after a reload");
   await tab(page, "flashcards", {deckId: "d1"});
-  await act(page, "fc-edit", "d1"); await page.waitForSelector('dialog[open] [data-act="vh-deck"]');
-  ok(true, "Edit Deck shows Earlier Versions after a reload");
-  await page.evaluate(() => dlg.close());
+  im = await inMore(page);
+  ok(im.there && im.more && im.n === 1, "the deck's More menu shows Earlier Versions after a reload");
   // pruning: 31 days later everything older than 30 days goes
   await page.evaluate(() => { window.__vhT += 31 * 864e5; }); await page.evaluate(() => window.SBVH.trim());
   ok((await list(page, "deck", "d1")).length === 0 && (await page.evaluate(() => window.SBVH.keys())).length === 0, "versions older than 30 days are pruned");
@@ -173,6 +198,16 @@ function SEED(){
   await pp.evaluate(() => { const d = clone(state.decks.d1); d.cards = d.cards.slice(2); applyChanges([{kind: "deck", id: "d1", after: d}], "Deleted"); });
   await pp.evaluate(() => window.SBVH.settle());
   await pp.evaluate(() => { ui.tab = "flashcards"; ui.deckId = "d1"; render(); }); await pp.waitForTimeout(250);
+  // a phone: the deck's More menu holds it, and Edit Deck's footer is just Cancel and Save Deck, on one line
+  await pp.click("#view .deck-head .ra-more-btn");
+  ok(await pp.isVisible('#view .deck-head .ra-menu [data-act="vh-deck"]'), "390px: Earlier Versions is in the deck's More menu");
+  await pp.click("#view .deck-head .ra-more-btn");
+  await act(pp, "fc-edit", "d1"); await pp.waitForSelector("dialog[open] #dkDel");
+  const pf = await pp.evaluate(() => { const bs = [...document.querySelectorAll("dialog[open] .sheet-foot button")], r = bs.map(b => b.getBoundingClientRect()), d = document.querySelector("dialog[open] #dkDel");
+    return {names: bs.map(b => b.textContent.trim()), oneLine: r.length === 2 && Math.abs(r[0].top - r[1].top) < 2, inside: r.every(x => x.left >= 0 && x.right <= innerWidth), del: d.classList.contains("link-btn") && !!d.closest(".sheet-body")}; });
+  ok(pf.names.join("|") === "Cancel|Save Deck" && pf.oneLine && pf.inside && pf.del, "390px: Edit Deck's footer is Cancel and Save Deck on one line, and Delete Deck is a link: " + JSON.stringify(pf));
+  ok(await fits(pp), "Edit Deck fits at 390px");
+  await pp.evaluate(() => dlg.close());
   await act(pp, "vh-deck", "d1"); await pp.waitForSelector("dialog[open] .vh-sheet .vh-list li");
   ok(await fits(pp), "the deck versions list fits at 390px");
   await pp.click('dialog[open] [data-vh-prev="0"]'); await pp.waitForSelector("dialog[open] .vh-cards");
@@ -193,6 +228,11 @@ function SEED(){
   await fp.click('.note[data-note="n1"] .note-body'); await fp.waitForSelector(".note.editing #noteText");
   await fp.fill("#noteText", "Draft two of the outline");
   await fp.evaluate(() => saveNoteText()); await fp.waitForTimeout(300);
+  // a big cut in a note offers the way back on the free plan too (a note's last versions are free)
+  ok(await fp.evaluate(() => { const x = document.getElementById("toastExtra"); return document.getElementById("toast").classList.contains("show") && !x.hidden && x.textContent === "See Earlier Versions"; }), "free: a big cut in a note offers See Earlier Versions");
+  await fp.click("#toastExtra"); await fp.waitForSelector("dialog[open] .nv-list li");
+  ok(await fp.textContent("dialog[open] .sheet-head h2") === "Earlier Versions", "free: it opens the note's Earlier Versions");
+  await fp.evaluate(() => { dlg.close(); document.getElementById("toast").classList.remove("show"); });
   await act(fp, "note-versions", "n1"); await fp.waitForSelector("dialog[open] .nv-list li");
   ok(await fp.locator("dialog[open] .vh-sheet").count() === 0 && /Studyboard keeps the last few versions of each note on this device/.test(await fp.textContent("dialog[open]")), "free users get the free Earlier Versions sheet");
   ok(await fp.locator("dialog[open] .vh-hint").count() === 1 && /30 days of versions/.test(await fp.textContent("dialog[open] .vh-hint")), "with one small line about Pro");
@@ -200,14 +240,21 @@ function SEED(){
   ok((await fp.evaluate(() => state.notes.n1.text)) === OUTLINE, "free Restore works as before");
   await act(fp, "note-versions", "n1"); await fp.waitForSelector("dialog[open] .vh-hint");
   await fp.click('dialog[open] [data-act="vh-pro"]'); await fp.waitForTimeout(400);
-  ok(/Version History is part of Studyboard Pro/.test(await fp.textContent("dialog[open]")), "See Pro opens the Pro sheet");
+  ok(/Earlier Versions is part of Studyboard Pro/.test(await fp.textContent("dialog[open]")) && !/Version History/.test(await fp.textContent("dialog[open]")), "See Pro opens the Pro sheet, which calls it Earlier Versions");
   await fp.evaluate(() => dlg.close());
   await fp.evaluate(() => { const d = clone(state.decks.d1); d.cards = d.cards.slice(3); applyChanges([{kind: "deck", id: "d1", after: d}], "Deleted"); });
   await fp.waitForTimeout(300);
   ok((await fp.evaluate(() => window.SBVH.keys())).length === 0 && (await fp.evaluate(() => window.SBVH.list("deck", "d1"))).length === 0, "free edits don't make Pro versions");
+  ok(await fp.evaluate(() => { const x = document.getElementById("toastExtra"), x2 = document.getElementById("toastExtra2"); return !(x && !x.hidden && x.textContent === "See Earlier Versions") && !(x2 && !x2.hidden && x2.textContent === "See Earlier Versions"); }), "free: deleting cards doesn't offer deck versions that aren't kept");
   await fp.evaluate(() => { ui.tab = "flashcards"; ui.deckId = "d1"; render(); }); await fp.waitForTimeout(250);
+  // free users can see it where it lives: tagged PRO, and it opens to say what Pro keeps
+  const fb = await fp.evaluate(() => { const b = document.querySelector('#view .deck-head [data-act="vh-deck"]'); return {there: !!b, more: !!(b && b.closest(".ra-menu")), badge: !!(b && b.querySelector(".pro-badge")), text: b ? b.textContent.replace(/\s+/g, " ").trim() : ""}; });
+  ok(fb.there && fb.more && fb.badge && /^Earlier Versions/.test(fb.text), "free: the deck's More menu shows Earlier Versions with the PRO tag: " + JSON.stringify(fb));
+  await act(fp, "vh-deck", "d1"); await fp.waitForSelector("dialog[open] .vh-sheet");
+  ok(/With Pro, Studyboard keeps them as you edit/.test(await fp.textContent("dialog[open] .vh-sheet")) && await fp.locator('dialog[open] .vh-hint [data-act="vh-pro"]').count() === 1, "free: it opens to say what Pro keeps, with See Pro");
+  await fp.evaluate(() => dlg.close());
   await act(fp, "fc-edit", "d1"); await fp.waitForSelector("dialog[open] #dkDel");
-  ok(await fp.locator('dialog[open] [data-act="vh-deck"]').count() === 0, "free users have no Earlier Versions in Edit Deck");
+  ok(await fp.locator('dialog[open] [data-act="vh-deck"]').count() === 0, "free: nothing about versions in Edit Deck either");
   ok(fp.errs.length === 0, "no console errors (free): " + fp.errs.join(" | "));
   await fctx.close();
 

@@ -3,7 +3,7 @@
    - People who started using Studyboard before 18 Nov 2026 see it once, the next time the app is quiet.
    - Everyone who starts later sees it once, 7 days after they started.
    One intro a visit (it waits for the next visit after a feature intro or the other one-time popup), and never within two minutes of the daily quote.
-   "Once" is kept three ways, as in 99-ai-intro.js: the flag is written before the popup is drawn (and the popup is skipped if it
+   "Once" is kept three ways: the flag is written before the popup is drawn (and the popup is skipped if it
    can't be written), the flag follows the account to its other devices (UI_KEYS in 100-phone.js), and this page never draws it twice. */
 (() => {
   const KEY = "studyboard:discordInvite", FIRST_RUN = "studyboard:firstRun";
@@ -31,7 +31,7 @@
   const seen = () => rd(KEY) === undefined || !!rd(KEY) || uiSyncSeen();   // storage that can't be read counts as seen: never risk a second time
 
   // When this person started: their account's date, or for someone with no account, the first time this device ran the app
-  // (0 when the device already had a planner before the first-run date was kept). Shares the first-run date with 99-ai-intro.js.
+  // (0 when the device already had a planner before the first-run date was kept).
   function joined(){
     try {
       if (typeof sbUser !== "undefined" && sbUser && !sbUser.is_anonymous) { const t = Date.parse(sbUser.created_at || ""); if (t > 0) return t; }

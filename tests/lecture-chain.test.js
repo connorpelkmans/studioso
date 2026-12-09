@@ -41,7 +41,21 @@ t("origins: one per source, newest first, at most 20", () => {
   assert.deepStrictEqual(Object.keys(o[0]), ["k", "id", "at"]);
 });
 t("count label", () => {
-  assert.strictEqual(L.countLabel([{k: "lecture"}, {k: "lecture"}, {k: "lecture"}], 86), "3 lectures (86 cards)");
-  assert.strictEqual(L.countLabel([{k: "lecture"}, {k: "note"}], 1), "1 lecture and 1 note (1 card)");
+  assert.strictEqual(L.countLabel([{k: "lecture"}, {k: "lecture"}, {k: "lecture"}], 86), "3 classes (86 cards)");
+  assert.strictEqual(L.countLabel([{k: "lecture"}, {k: "note"}], 1), "1 class and 1 note (1 card)");
+});
+t("what a summary holds: its key points, not its terms or its closing lists", () => {
+  const sum = "Overview line about the class.\n\n## Membrane structure\n• The bilayer has two layers\n• Proteins sit in it\n\n## Transport\n• Diffusion needs no energy\n\n## Key Terms\n• Osmosis: water moving\n\n## Takeaways\n• Know the bilayer\n\n## Questions to Review\n• What is osmosis?";
+  const p = L.sumParts(sum);
+  assert.strictEqual(p.points, 3);
+  assert.deepStrictEqual(p.heads.slice(0, 2), ["Membrane structure", "Transport"]);
+  assert.strictEqual(L.sumParts("").points, 0); assert.deepStrictEqual(L.sumParts(null).heads, []);
+});
+t("the ready line counts what is there and never invents a number", () => {
+  assert.strictEqual(L.readyLine({points: 6, drafts: 8, cards: 8}), "6 key points, 8 card drafts");
+  assert.strictEqual(L.readyLine({points: 1, drafts: 1, cards: 1}), "1 key point, 1 card draft");
+  assert.strictEqual(L.readyLine({points: 4, drafts: 0, cards: 5}), "4 key points, 5 cards");
+  assert.strictEqual(L.readyLine({points: 3, drafts: 0, cards: 0}), "3 key points");
+  assert.strictEqual(L.readyLine({points: 0, drafts: 0, cards: 0}), "");
 });
 console.log(`lecture-chain: ${n} checks passed`);

@@ -152,6 +152,36 @@ const ACC = (() => {
     });
     return s;
   }
+  /* One study-time record (SBTIME.study): every minute of study between two dates (inclusive), counted once, by course and by day.
+     Sources: each task's work log (focus sessions and logged time; "" for a task with no course), focus timer sessions that were
+     for a course but no task (the focus log, rows with no task), and the day's focus total (settings.focusDays), whose part that
+     no task or course explains is "" (time not tied to a course). o: {tasks, focusLog, focusDays, from, to} */
+  function study(o){
+    const from = o.from, to = o.to, inR = d => !!d && d >= from && d <= to, byCourse = {}, byDay = {}, cells = {};
+    const add = (d, c, m) => { if (!inR(d) || !(m > 0)) return; c = c || ""; byCourse[c] = (byCourse[c] || 0) + m; byDay[d] = (byDay[d] || 0) + m; const k = d + "|" + c; cells[k] = (cells[k] || 0) + m; };
+    const ids = new Set();
+    (o.tasks || []).forEach(t => {
+      if (!t || typeof t !== "object") return; ids.add(t.id);
+      if (Array.isArray(t.workLog)) t.workLog.forEach(e => { if (e && Number(e.m) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(e.d || "")) add(e.d, t.courseId, Number(e.m)); });
+      else entries(t).forEach(e => add(dayOf(e.at), t.courseId, e.min));
+    });
+    (o.focusLog || []).forEach(x => { if (x && (!x.t || !ids.has(x.t)) && Number(x.m) > 0) add(x.d, x.c, Number(x.m)); });
+    const fd = o.focusDays || {};
+    Object.keys(fd).forEach(d => { const extra = (Number(fd[d]) || 0) - (byDay[d] || 0); if (extra >= 1) add(d, "", extra); });
+    let total = 0; Object.keys(byDay).forEach(d => { total += byDay[d]; });
+    return {from, to, total: Math.round(total), byCourse, byDay, cells};
+  }
+  // Study the student planned in those dates: Study tasks (exam prep sessions, Fix This Grade and Coach sessions) dated then, by course
+  function planned(tasks, from, to){
+    const out = {};
+    (tasks || []).forEach(t => {
+      if (!t || t.type !== "Study" || !t.due || t.due < from || t.due > to || !(Number(t.hours) > 0)) return;
+      const c = t.courseId || ""; out[c] = (out[c] || 0) + Math.round(Number(t.hours) * 60);
+    });
+    return out;
+  }
+  // Monday to Sunday, the week every study-time figure uses
+  const weekOf = d => { const x = pd(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); const a = ymd(x); x.setDate(x.getDate() + 6); return {from: a, to: ymd(x)}; };
   /* Work left, as a range */
   const wq = (a, q) => { const s = a.slice().sort((x, y) => x.r - y.r), tot = wsum(s); let c = 0; for (const x of s) { c += x.w; if (c >= tot * q) return x.r; } return s.length ? s[s.length - 1].r : 1; };
   const SPREAD = {lo: 0.8, hi: 1.35, n: 0};
@@ -217,7 +247,7 @@ const ACC = (() => {
     });
     return {mpp: Math.round(p * 10) / 10, n, skipped};
   }
-  return {pageSample, pageSamples, pace, entry, entries, parseDur, samples, wmed, shrink, global, ratio, velocity, lateness, bins, peakOf, minutesByDay, minutesByCourse, workedDays, FEEL, clamp, dayOf, spread, paced, over, left, saidLeft, SAID, SPREAD};
+  return {pageSample, pageSamples, pace, entry, entries, parseDur, samples, wmed, shrink, global, ratio, velocity, lateness, bins, peakOf, minutesByDay, minutesByCourse, workedDays, study, planned, weekOf, FEEL, clamp, dayOf, spread, paced, over, left, saidLeft, SAID, SPREAD};
 })();
 /*ACC-END*/
 
@@ -278,10 +308,22 @@ function paceFor(cid){
 /* SBTIME: read-only tracked time */
 const SBTIME = (() => {
   const T = () => allTasks();
+  let SM = {k: "", v: {}};
+  function studyMemo(a, b){
+    const st = state.settings || {}, fl = Array.isArray(st.focusLog) ? st.focusLog : [], k = [state.updated || 0, Object.keys(state.tasks || {}).length, JSON.stringify(st.focusDays || {}), fl.length, JSON.stringify(fl[fl.length - 1] || 0), todayISO()].join("|");
+    if (SM.k !== k) SM = {k, v: {}};
+    return SM.v[a + "|" + b] || (SM.v[a + "|" + b] = ACC.study({tasks: T(), focusLog: Array.isArray(st.focusLog) ? st.focusLog : [], focusDays: st.focusDays || {}, from: a, to: b}));
+  }
   return {
     minutesByDay: (a, b) => ACC.minutesByDay(T(), a, b),
     minutesByCourse: (a, b) => ACC.minutesByCourse(T(), a, b),
     workedDays: (a, b) => ACC.workedDays(T(), a, b),
+    // The one study-time record (Weekly Review, Coach, Focus History and Grades all read it): {from, to, total, byCourse, byDay, cells}
+    study: (a, b) => studyMemo(a, b),
+    // minutes by course id ("" is time not tied to a course)
+    byCourse: (a, b) => Object.assign({}, studyMemo(a, b).byCourse),
+    planned: (a, b) => ACC.planned(T(), a, b),
+    week: d => ACC.weekOf(d || todayISO()),
     ratioFor: t => ratioFor(t),
     ratioInfo: t => Object.assign({}, ratioInfo(t)),
     parse: h => ACC.entry(h)

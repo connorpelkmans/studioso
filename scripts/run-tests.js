@@ -19,6 +19,7 @@ const SPECIAL = {
   "tests/mascot-bounds.pw.js": {slow: true, timeout: 25 * MIN},
   "tests/sync-two-device.e2e.js": {timeout: 8 * MIN},
   "tests/examprep.e2e.js": {timeout: 8 * MIN},
+  "tests/theme-packs.e2e.js": {slow: true, timeout: 15 * MIN},
 };
 
 const ls = (dir, re) => { const d = path.join(root, dir); return fs.existsSync(d) ? fs.readdirSync(d).filter(f => re.test(f)).sort().map(f => path.posix.join(dir, f)) : []; };

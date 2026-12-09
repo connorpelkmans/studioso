@@ -44,6 +44,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     const school = {off: [{id: "t", name: "Thanksgiving", from: "2026-10-12", to: "2026-10-12"}], cycle: {n: 6, ref: "2026-10-05", k: 1, days: [1, 2, 3, 4, 5], names: "num"}};
     const courses = [{id: "c1", name: "Biology 11", code: "BIO 11", color: "#3B6FE0", meetings: [W([1, 3], "09:00", "10:00")]}, {id: "c2", name: "English 11", code: "ENG 11", color: "#D9822B", meetings: [R([1, 4], "11:00", "12:00")]}];
     const occ = (page, from, to) => page.evaluate(([a, b]) => [...document.querySelectorAll(".sch-col")].filter(c => c.dataset.date >= a && c.dataset.date <= b).map(c => c.dataset.date + ":" + [...c.querySelectorAll(".sch-b")].map(x => x.textContent.replace(/\s+/g, " ").trim().slice(0, 12)).join("|")), [from, to]);
+    // Schedule Settings, on its School Schedule tab (or School Days from the menu, where the Schedule's button isn't on screen)
+    const openSchool = async p => { if (await p.locator('#view [data-act="sch-settings"]').count()) { await p.click('#view [data-act="sch-settings"]'); await p.waitForSelector("dialog[open] .sst-tabs"); await p.click('dialog[open] [data-act="sst-tab"][data-id="school"]'); } else await p.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "school-open"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }); await p.waitForSelector("dialog[open] .sd-sheet"); };
     const toSchedule = async (page, week) => { await page.evaluate(w => { const S = window.__sbSync; S.ui.tab = "schedule"; S.ui.planView = "schedule"; S.ui.schWeek = w; S.render(); }, week); await page.waitForSelector(".sch-grid"); };
     { // 1. A rotating cycle, with Thanksgiving pausing it
       const {ctx, page} = await open({courses, settings: {capacity: 15, dailyHours: 3, school}, tasks: []});
@@ -71,8 +73,10 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     { // 3. The School Days sheet: a snow day and an A/B cycle
       const {ctx, page} = await open({courses: [courses[0]], settings: {capacity: 15, dailyHours: 3}, tasks: []});
       await toSchedule(page, "2026-10-05");
-      ok(await page.locator('[data-act="school-open"]').count() === 1, "School Days sits beside Availability on the Schedule");
-      await page.click('[data-act="school-open"]'); await page.waitForSelector("dialog[open] .sd-sheet");
+      ok(await page.locator('[data-act="sch-settings"]').count() === 1 && !(await page.locator('#view [data-act="school-open"]').count()), "one Schedule Settings button on the Schedule, for Availability and School Schedule");
+      await page.click('[data-act="sch-settings"]'); await page.waitForSelector("dialog[open] .av-form .sst-tabs");
+      ok((await page.$$eval('dialog[open] [data-act="sst-tab"]', b => b.map(x => x.textContent).join())) === "Availability,School Schedule", "its sheet has two tabs, Availability and School Schedule");
+      await page.click('dialog[open] [data-act="sst-tab"][data-id="school"]'); await page.waitForSelector("dialog[open] .sd-sheet");
       await page.click("#sdAddOpen"); await page.fill("#sdName", "Snow Day"); await page.fill("#sdFrom", "2026-10-07"); await page.click("#sdAdd");
       ok(/Snow Day/.test(await page.textContent("#sdList")), "a day off is added to the list");
       await page.check('input[name="sdMode"][value="cycle"]', {force: true});
@@ -137,7 +141,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok(JSON.stringify(await o.page.evaluate(() => window.__sbSync.state.settings.school.ans)) === '{"US:thanks2":"off"}', "the answer is saved for every year");
       ok(!/BIO/.test((await occ(o.page, "2026-11-27", "2026-11-27"))[0]) && await o.page.locator(".hol-ask").count() === 0, "Friday is off now, and the question is gone");
       await shot(o.page, "s6-after", "#view");
-      await o.page.click('[data-act="school-open"]'); await o.page.waitForSelector("dialog[open] .sd-sheet");
+      await openSchool(o.page);
       const pubT = await o.page.locator("dialog[open] .sd-sheet").innerText();
       ok(/Take Public Holidays Off/i.test(pubT) && /Every school in the United States closes: Thanksgiving Day, Christmas Day, New Year's Day, Independence Day/.test(pubT.replace(/\s+/g, " ")), "School Days lists the automatic ones: " + (pubT.match(/Every school in[^\n]*/) || [""])[0]);
       await o.page.click("dialog[open] .sd-more summary");
@@ -169,7 +173,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       s = await sch(); v = await vet();
       ok(s.ans && s.ans["US:vet"] === "off" && v.ask === 0 && !v.bio, "after a reload: still a day off, and not asked again: " + JSON.stringify(s));
       // School Days saves keep your school, so it isn't looked up (and replaced) again
-      await page.click('[data-act="school-open"]'); await page.waitForSelector("dialog[open] .sd-sheet"); await page.click("dialog[open] [data-submit]"); await page.waitForTimeout(300);
+      await openSchool(page); await page.click("dialog[open] [data-submit]"); await page.waitForTimeout(300);
       s = await sch();
       ok(s.ans["US:vet"] === "off" && s.v === 1 && s.key === mine.key, "saving School Days keeps your school and the answer: " + JSON.stringify(s));
       // settings from another device that only picked the school (made before the answer) merge, field by field

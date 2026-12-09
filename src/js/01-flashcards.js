@@ -77,6 +77,23 @@ function fcPulls(){
   FC_PULL = {k, m}; return m;
 }
 const cardDueOn = c => { const p = fcPulls()[c.id]; return p && (!c.due || p < c.due) ? p : c.due; };
+/* Exam-aware review: a deck an exam's Prep Plan topic links counts toward that exam, so each of its cards comes due at least once
+   before it. The next review is never later than the day before the exam (when that is still to come). */
+let FC_TOPIC_EX = {k: "", m: {}};
+// The nearest exam still to come whose topics link this deck: {id, title, due, days} or null
+function fcTopicExam(deckId){
+  const today = todayISO(), k = today + "|" + (state.updated || 0);
+  if (FC_TOPIC_EX.k !== k) {
+    const m = {};
+    Object.values(state.tasks || {}).forEach(t => {
+      if (!t || t.status === "done" || !t.due || t.due <= today || !t.prep || !Array.isArray(t.prep.topics)) return;
+      t.prep.topics.forEach(tp => (tp.links || []).forEach(l => { if (l && l.k === "deck" && l.id && (!m[l.id] || t.due < m[l.id].due)) m[l.id] = {id: t.id, title: t.title, due: t.due, days: dayDiff(today, t.due)}; }));
+    });
+    FC_TOPIC_EX = {k, m};
+  }
+  return FC_TOPIC_EX.m[deckId] || null;
+}
+const topicCap = (due, deckId) => { const ex = deckId && fcTopicExam(deckId), last = ex && addDays(ex.due, -1); return due && last && last > todayISO() && due > last ? last : due; };
 // For the rating buttons: the next review date after rating today, pulled in when the exam needs it
 function examDueCap(due, cid, cardId){
   const ex = cid && fcExams()[cid], today = todayISO(); if (!ex || !due) return due;
@@ -89,7 +106,7 @@ function examDueCap(due, cid, cardId){
 // pre-exam day, Easy on the last day of the pre-exam window), every one still before the exam. spread: the rating's day was moved this way.
 function rateDues(d, c){
   const today = todayISO(), out = {};
-  ["again", "hard", "good", "easy"].forEach(r => { const due0 = (window.SBPRO && SBPRO.cardPreview ? SBPRO.cardPreview(d, c, r) : "") || nextDue(boxAfter(c, r), r); out[r] = {due0, due: examDueCap(due0, d.courseId, c.id)}; });
+  ["again", "hard", "good", "easy"].forEach(r => { const due0 = (window.SBPRO && SBPRO.cardPreview ? SBPRO.cardPreview(d, c, r) : "") || nextDue(boxAfter(c, r), r); out[r] = {due0, due: topicCap(examDueCap(due0, d.courseId, c.id), d.id)}; });
   // the spread stays inside the pre-exam window the cap uses (the last slot is EXAM_LAST days before the exam)
   const ex = d.courseId && fcExams()[d.courseId], n = ex ? dayDiff(today, addDays(ex.due, -EXAM_LAST)) : 0;
   const off = r => dayDiff(today, out[r].due), cap = r => out[r].due < out[r].due0, H = off("hard"), G = off("good"), E = off("easy");
@@ -101,7 +118,8 @@ function rateDues(d, c){
 }
 const cardDue = c => c.seen > 0 && (!c.due || cardDueOn(c) <= todayISO());
 const cardNew = c => !c.seen;
-/* How prepared you are for a deck (0 to 100), from every card */
+/* % known: how much of a deck you know now (0 to 100), from every card that isn't a draft, with forgetting. The one mastery figure,
+   used on the deck tile, the deck page, its stats and a Prep Plan topic's basis line (97-examprep.js readyFor) */
 /*DR-START*/
 const DR = (() => {
   const BASE = [0.15, 0.4, 0.55, 0.7, 0.85, 0.95], GAP = [1, 1, 3, 7, 14, 30];
@@ -128,8 +146,8 @@ const deckStats = d => {
   // draft cards (not checked yet) are left out of a review, so the tile's due and new counts leave them out too, matching Study
   const cs = d.cards, live = cs.filter(c => !c.draft), due = live.filter(cardDue).length, fresh = live.filter(cardNew).length, mastered = cs.filter(c => c.box >= 4).length;
   const mastery = cs.length ? cs.reduce((s, c) => s + Math.min(5, c.box), 0) / (cs.length * 5) : 0;
-  const last = d.quizzes[d.quizzes.length - 1];
-  return {total: cs.length, due, fresh, mastered, mastery, last, ready: DR.deck(cs, todayISO())};
+  const last = d.quizzes[d.quizzes.length - 1], known = DR.deck(live, todayISO());
+  return {total: cs.length, due, fresh, mastered, mastery, last, ready: known, known};
 };
 const allDueCount = () => decksArr().reduce((s, d) => s + d.cards.filter(cardDue).length, 0);
 // What a review session of these decks holds: every due card (up to 60) and up to 20 new ones
@@ -311,6 +329,10 @@ function reviewHeroHtml(){
     // due and new cards are counted apart, so the number due matches the Review tab's badge (which counts due cards only)
     title = n.due && n.fresh ? `${n.due} card${n.due === 1 ? "" : "s"} due + ${n.fresh} new` : n.fresh ? `${n.fresh} new card${n.fresh === 1 ? "" : "s"} to learn` : `${ready} card${ready === 1 ? "" : "s"} ready to review`;
     sub = [`About ${mins} minute${mins === 1 ? "" : "s"}`, deckWords, exWords];
+    // exam-aware: how many of today's cards count toward the nearest exam whose Prep Plan links their deck
+    const forEx = {}; inC.forEach(d => { const e = fcTopicExam(d.id); if (e) { const k = d.cards.filter(c => !c.draft && cardDue(c)).length; if (k) forEx[e.id] = {e, n: ((forEx[e.id] || {}).n || 0) + k}; } });
+    const fx = Object.values(forEx).sort((a, b) => a.e.due < b.e.due ? -1 : 1)[0];
+    if (fx && n.due) { title = `${n.due} due today, ${Math.min(fx.n, n.due)} for ${fx.e.title}`; if (n.fresh) sub.splice(1, 0, `plus ${n.fresh} new`); }
   } else {
     const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && c.seen > 0 && c.due && c.due > todayISO() && (!mm || c.due < mm) ? c.due : mm, m), "");
     const nd = next ? dayDiff(todayISO(), next) : 0;
@@ -319,6 +341,8 @@ function reviewHeroHtml(){
   }
   // on a phone the button is a round icon (the words stay its name), so Start Review can share its line
   const more = n.due || w.n ? `<button class="btn rv-more" data-act="fc-review-menu" aria-label="Review Options" title="Review Options"><svg class="rv-more-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="rv-more-t">Review Options</span></button>` : "";
+  // Read or Listen: the same cards read aloud (99-pro.js SBLISTEN), on a walk or a commute
+  const listen = ready && window.SBLISTEN && SBLISTEN.can() ? `<button class="btn rv-listen" data-act="ls-review" data-course="${esc(course)}" aria-label="Listen to these cards">${SBLISTEN.icon}<span>Listen</span>${window.SBPRO && SBPRO.locked && SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button>` : "";
   // the time reads "About 7 minutes", or "~7 min" where a phone keeps it to one line
   // the exam opens itself (its date, a jump to the Calendar), so the countdown connects to the planner
   const subHtml = sub.filter(Boolean).map((x, i) => i === 0 && mins ? `<span class="rv-min-l">${esc(x)}</span><span class="rv-min-s">~${mins} min</span>` : ex && x === exWords ? `<button type="button" class="link-btn rv-exam" data-act="edit-task" data-id="${esc(ex.id)}" title="Open ${esc(ex.title)}">${esc(x)}</button>` : esc(x)).join(" · ");
@@ -327,7 +351,7 @@ function reviewHeroHtml(){
     <div class="rv-t"><h3>${esc(title)}</h3><p>${subHtml}</p></div>
     ${reviewWeekHtml()}
     ${goalRingHtml()}
-    <div class="rv-cacts">${ready ? `<button class="btn primary rv-go" data-act="fc-review-start" data-course="${esc(course)}">Start Review</button>` : ""}${more}</div>
+    <div class="rv-cacts">${ready ? `<button class="btn primary rv-go" data-act="fc-review-start" data-course="${esc(course)}">Start Review</button>` : ""}${listen}${more}</div>
   </section>`;
 }
 function viewFlashcards(){
@@ -352,7 +376,7 @@ function viewFlashcards(){
       </button>
       <div class="rv-foot rv-foot-bar">
         <div class="rv-row"><div class="rv-sub">${window.SBEXAM ? SBEXAM.deckTag(d) : ""}<span class="mini rv-due">${st.due || st.fresh ? `<b>${st.due} due</b> · ${st.fresh} new` : st.total ? "All caught up" : "No cards yet"}</span>
-        <span class="mastery ${tone}" role="img" aria-label="${st.ready}% prepared" title="${st.ready}% prepared. It rises as you review and rate cards well, and falls when you skip reviews or mark cards as not known."><i style="width:${st.ready}%"></i></span></div>
+        <span class="mastery ${tone}" role="img" aria-label="${st.known}% known" title="${st.known}% known. It rises as you review and rate cards well, and falls when you skip reviews or mark cards as not known."><i style="width:${st.known}%"></i></span></div>
       <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="fc-share" data-id="${esc(d.id)}" aria-label="Share ${nm}" title="Share" ${st.total ? "" : "disabled"}>${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="fc-archive" data-id="${esc(d.id)}" title="Put this deck away when you're done studying it" aria-label="Archive ${nm}">${ARCHIVE.replace('width="26" height="26"', 'width="18" height="18"')}</button><button class="btn small primary rv-go" data-act="fc-study" data-id="${esc(d.id)}" aria-description="${RV_HOW}" ${st.total ? "" : "disabled"}>Study</button></div></div></div>
     </article>`;
   }).join("");
@@ -562,20 +586,23 @@ function archivedDecksSheet(){
 }
 function viewDeck(d){
   const st = deckStats(d), c = courseOf(d.courseId);
+  // the progress panel's Study N Due is the page's one primary when cards are due; otherwise the header's Study is
+  const panelGo = !!(window.SBPRO && SBPRO.deckPanel) && st.due > 0;
   const q = ui.q.trim().toLowerCase();
   const cards = d.cards.filter(x => !q || (x.front + " " + x.back).toLowerCase().includes(q));
   const rows = cards.map(x => `<li class="fc-row${typeof aiFresh === "function" && aiFresh(x.id) ? " ai-new" : ""}">
-      <button class="fc-cell face fc-face" data-act="fc-card" data-id="${esc(x.id)}"><span class="fc-front">${esc(x.front)}</span><span class="fc-back">${esc(x.back)}</span>${x.check ? `<span class="pill ar-chk fc-chk" title="${esc(x.check)}">Check: ${esc(x.check)}</span>` : ""}</button>
+      <button class="fc-cell face fc-face${x.img ? " fc-pic" : ""}" data-act="fc-card" data-id="${esc(x.id)}">${x.img && window.SBPRO && SBPRO.cardThumb ? SBPRO.cardThumb(x) : ""}<span class="fc-front">${esc(x.front)}</span><span class="fc-back">${esc(x.back)}</span>${x.check ? `<span class="pill ar-chk fc-chk" title="${esc(x.check)}">Check: ${esc(x.check)}</span>` : ""}</button>
       ${masteryPips(x.box)}
     </li>`).join("");
   return `<button class="back" data-act="fc-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Decks</button>
     <div class="deck-head g2-head dk2" data-fc-deck="${esc(d.id)}" style="--c:${esc(colorOf(d.courseId))}">
       <div class="g2-band"><span class="g2-kick g2-kick2"><span class="g2-k1">${esc(c ? courseLabel(c) : "General")}</span><span class="g2-k2">Flashcards</span></span>
-        <div class="row-actions"><button class="btn primary" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>Study</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"}>Make a Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
+        <div class="row-actions"><button class="btn${panelGo ? "" : " primary"}" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>Study</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"}>Practice Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>
         <div class="g2-txt"><h2>${esc(d.name)}</h2>
-          <div class="deck-stats"><span><b>${st.total}</b> cards</span><span class="${st.due ? "due" : ""}"><b>${st.due}</b> due</span><span><b>${st.fresh}</b> new</span><span class="${st.mastered ? "ok" : ""}"><b>${st.mastered}</b> mastered</span>${st.last ? `<span>Last quiz <b>${st.last.score}/${st.last.total}</b></span>` : ""}</div></div></div>
+          <div class="deck-stats"><span><b>${st.total}</b> cards</span><span class="${st.due ? "due" : ""}"><b>${st.due}</b> due</span><span><b>${st.fresh}</b> new</span><span class="${st.known >= 70 ? "ok" : ""}" title="How much of this deck you know now. It rises as you review and rate cards well, and falls when you skip reviews."><b>${st.known}%</b> known</span>${st.last ? `<span>Last quiz <b>${st.last.score}/${st.last.total}</b></span>` : ""}</div></div></div>
     </div>
+    ${window.SBPRO && SBPRO.deckPanel ? SBPRO.deckPanel(d) : ""}
     ${typeof aiLiveBar === "function" ? aiLiveBar(d.id) : ""}${window.SBLINKED ? SBLINKED.deckHtml(d) : ""}${typeof aiLiveOn === "function" && aiLiveOn(d.id) ? "" : deckAiBar(d)}
     ${cards.length ? `<ul class="fc-list fc-styled cs-${esc(cardStyleOf(d))}" style="--c:${esc(colorOf(d.courseId))}">${rows}</ul>` : `<div class="empty" style="margin-top:12px"><strong>${d.cards.length ? "No Cards Match" : "No Cards Yet"}</strong>${d.cards.length ? "" : `${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} Add Card at the bottom right, or choose More, then Paste Cards to add a whole list at once.`}</div>`}`;
 }
@@ -585,11 +612,12 @@ function deckSheet(d){
   openSheet(`<form class="sheet">${bandHead(isNew ? "New Deck" : "Edit Deck", SH_IC.card, "var(--accent-band,var(--accent))", "", isNew ? "" : esc(d.name))}
     <div class="sheet-body">${REQ_NOTE}
       <label class="f"><span class="lh">Deck Name ${REQ}</span><input type="text" name="name" required maxlength="120" value="${esc(d.name)}" autofocus placeholder="e.g. Population ecology"></label>
-      <label class="f">Course<select name="courseId">${courseSelectHtml(d.courseId)}</select></label>
+      <label class="f"><span class="lh">Course <span class="hint" id="dkCHint">${d.courseId ? "" : "so it counts toward that course's exams"}</span></span><select name="courseId">${courseSelectHtml(d.courseId)}</select></label>
       ${!isNew && window.SBXR ? SBXR.countsHtml(d, "") : ""}
       <label class="f"><span class="lh">Card Style <span class="hint">how cards look while you study</span></span><select name="cardStyle"><option value="">${esc((CARD_STYLES.find(x => x.id === deckDefaultStyle(d)) || CARD_STYLES[0]).name)} (default)</option>${cardStyleGroups().map(([label, list]) => `<optgroup label="${esc(label)}">${list.map(x => `<option value="${x.id}" ${d.cardStyle === x.id ? "selected" : ""} ${owns("card", x.id) ? "" : "disabled"}>${esc(x.name)}${x.tier === "pro" ? " ✦" : ""}</option>`).join("")}</optgroup>`).join("")}</select></label>
+      ${isNew ? "" : `<p class="dk-del mini"><button type="button" class="link-btn danger" id="dkDel">Delete Deck</button></p>`}
     </div>
-    <div class="sheet-foot">${isNew ? "" : `<button type="button" class="btn danger" id="dkDel">Delete Deck</button>${window.SBVH ? SBVH.deckBtn(d) : ""}`}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>${isNew ? "Create Deck" : "Save Deck"}</button></div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>${isNew ? "Create Deck" : "Save Deck"}</button></div>
   </form>`, fd => {
     const name = String(fd.get("name") || "").trim(); if (!name) return false;
     const cs = String(fd.get("cardStyle") || "");
@@ -597,6 +625,12 @@ function deckSheet(d){
     else { const links = window.SBXR ? SBXR.countsChanges(dlg, d.id, "") : []; saveDeck(Object.assign(clone(state.decks[d.id]), {name, courseId: fd.get("courseId") || "", cardStyle: cs}), "Deck saved"); if (links.length) applyChanges(links, null); }
   });
   const del = $("#dkDel");
+  // a new deck with no course: guess one from its name ("Bio 110 cell parts", "Physics forces") as the student types
+  if (isNew) { const nm = dlg.querySelector('input[name="name"]'), sel = dlg.querySelector('select[name="courseId"]'), hint = dlg.querySelector("#dkCHint"); let touched = !!(sel && sel.value);
+    if (sel) sel.addEventListener("change", () => { touched = true; if (hint) hint.textContent = sel.value ? "" : "so it counts toward that course's exams"; });
+    if (nm && sel) nm.addEventListener("input", () => { if (touched) return; const v = " " + nm.value.toLowerCase().replace(/[^a-z0-9]+/g, " ") + " ";
+      const hit = coursesArr().find(c => [c.code, c.name].concat(String(c.name || "").split(/\s+/).filter(w => w.length >= 5)).filter(Boolean).some(w => { const k = String(w).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); return k.length >= 3 && v.includes(" " + k + " "); }));
+      sel.value = hit ? hit.id : ""; if (hint) hint.textContent = hit ? "guessed from the name" : "so it counts toward that course's exams"; }); }
   if (del) del.addEventListener("click", () => { dlg.close(); ui.deckId = null; applyChanges([{kind: "deck", id: d.id, after: null}], `Deleted ${d.name}`); });
 }
 function cardSheet(d, cardId){
@@ -658,6 +692,7 @@ function addCardSheet(d){
       <label class="f"><span class="lh">Front ${REQ}<span class="hint">term or question</span></span><textarea id="fcFront" rows="3" required data-noenter autofocus placeholder="e.g. Logistic growth"></textarea></label>
       <label class="f"><span class="lh">Back ${REQ}<span class="hint">definition or answer</span></span><textarea id="fcBack" rows="3" required data-noenter placeholder="e.g. Growth that slows as a population nears carrying capacity"></textarea></label>
       <span class="mini kbd-only">Ctrl + Enter adds the card and keeps this open for the next one</span>
+      ${window.SBPRO && SBPRO.openImageCards ? `<p class="fc-pic-add mini">Or cover the labels on a diagram: <button type="button" class="btn small" data-act="pro-cf-open" data-id="${esc(d.id)}">From Slides or a Photo${SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button></p>` : ""}
     </div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button><button type="submit" class="btn primary">Add Card</button></div>
   </form>`);
@@ -760,6 +795,7 @@ function rateCard(rating){
     c.due = nextDue(c.box, rating);
     if (sm) { c.box = sm.box; c.due = sm.due; }
     if (shown && shown.spread) c.due = shown.due;
+    c.due = topicCap(c.due, d.id);
     d.updated = Date.now();
     saveDeck(d, null);
     fire("fc-rated", {rating, deckId: it.deckId, cardId: it.cardId});
@@ -901,7 +937,7 @@ function quizSheet(deckIds){
   const dev = typeof aiOnDevice === "function" && aiOnDevice(), sel = new Set(deckIds && deckIds.length ? deckIds : [ds[0].id]), ai = aiReady() && !dev, last = quizOpts();
   // A deck smaller than the usual count starts on All (a 6-card deck can't make 10 questions)
   const have = [...sel].reduce((t, id) => t + (state.decks[id] ? state.decks[id].cards.length : 0), 0), qn = last.qn !== "all" && have < Number(last.qn) ? "all" : last.qn;
-  openSheet(`<form class="sheet">${head(ai ? `Make a Quiz with ${aiWho("AI")}` : "Make a Quiz")}
+  openSheet(`<form class="sheet">${head(ai ? `Practice Quiz with ${aiWho("AI")}` : "Practice Quiz")}
     <div class="sheet-body">
       <fieldset><legend>Decks</legend><div class="check-list">${ds.map(d => `<label class="mi-check"><input type="checkbox" name="deck" value="${esc(d.id)}" ${sel.has(d.id) ? "checked" : ""}> ${esc(d.name)} <span class="mini">${d.cards.length} cards</span></label>`).join("")}</div></fieldset>
       <label class="f"><span class="lh">Quiz Name</span><input type="text" name="qname" maxlength="120" value="${esc(uniqueQuizTitle((state.decks[[...sel][0]] || ds[0]).name + " Quiz"))}"></label>

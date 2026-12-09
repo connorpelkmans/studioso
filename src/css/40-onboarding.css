@@ -9,7 +9,7 @@ dialog:has(.sheet.ob){width:min(640px,calc(100% - 24px))}
 .ob-skip{min-height:44px;padding:0 4px;margin:-10px 0}
 .ob-bar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;padding:0 20px 4px}
 .ob-seg{position:relative;height:18px;border:0;background:none;padding:0;cursor:pointer}
-.ob-seg::before{content:"";position:absolute;left:0;right:0;top:6px;height:6px;border-radius:3px;background:var(--line);transition:background .25s}
+.ob-seg::before{content:"";position:absolute;left:0;right:0;top:6px;height:6px;border-radius:3px;background:var(--line);transition:background var(--mo-3) var(--mo-ease)}
 .ob-seg.past::before{background:color-mix(in srgb,var(--accent) 55%,var(--line))}
 .ob-seg.cur::before{background:var(--accent)}
 .ob-seg:hover::before{filter:brightness(1.08)}
@@ -64,6 +64,41 @@ dialog:has(.sheet.ob){width:min(640px,calc(100% - 24px))}
 .ob-queue .link-btn{padding:0;font-size:inherit}
 .ob-or{display:flex;align-items:center;gap:10px;margin:2px 0 0;font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .ob-or::before,.ob-or::after{content:"";flex:1;height:1px;background:var(--line)}
+/* Your school's site: Canvas and Brightspace first, a calendar link, and where to find it */
+.ob-lms{display:grid;gap:12px;padding:14px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.ob-lms-h{margin:0;font:700 1rem var(--display)}
+.ob-lms-pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ob-lmsb{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px;text-align:start;font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:14px;cursor:pointer}
+.ob-lmsb.main{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
+.ob-lmsb:hover,.ob-lmsb:focus-visible{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
+.ob-lmsb b{font-family:var(--display)}
+.ob-feed{display:grid;gap:6px}
+.ob-feed .lh{font-weight:700;font-size:.9rem}
+.ob-feedrow{display:flex;gap:8px}
+.ob-feedrow input{flex:1;min-width:0;min-height:44px}
+.ob-feedrow .btn{min-height:44px;flex:none}
+.ob-how{font-size:.9rem;line-height:1.5}
+.ob-how summary{cursor:pointer;font-weight:700;color:var(--accent);min-height:32px;display:flex;align-items:center}
+.ob-how p{margin:6px 0 0}
+.ob-lms .ob-more-src{margin:0}
+/* A deadline typed in */
+.ob-dfields{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.ob-dfields.no-course{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto}
+.ob-dfields>.btn{min-height:44px}
+.ob-dlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ob-dlist li{display:flex;gap:8px;align-items:baseline;border-left:3px solid var(--c);padding-left:9px;font-size:.92rem}
+.ob-dlist li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ob-dlist li em{font-style:normal;color:var(--muted);font-size:.84rem;flex:none}
+.ob-dlist li.ob-dmore{border-left-color:transparent;color:var(--muted)}
+/* The first run's end: the next 7 days */
+.ob-days{list-style:none;margin:0;padding:12px 14px;display:grid;gap:12px;border-radius:16px;background:var(--soft);text-align:start}
+.ob-dayh{margin:0 0 6px;font:700 .74rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ob-days ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ob-days ul li{display:flex;gap:8px;align-items:center;border-left:3px solid var(--c);padding-left:9px}
+.ob-dt{flex:1;min-width:0;display:grid}
+.ob-dt b{font-weight:600;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ob-days em{font-style:normal;color:var(--muted);font-size:.84rem;flex:none}
+.ob-start{margin:0;text-align:center;font-size:.95rem;line-height:1.5}
 .ob-more-src{margin:0;color:var(--muted);font-size:.9rem}
 .ob-more-src .link-btn{padding:0;font-size:inherit;font-weight:700;min-height:32px}
 /* Done: Mochi, Later rows, the coming week, the tour link */
@@ -167,6 +202,10 @@ canvas.ob-fx{position:fixed;inset:0;z-index:5}
   .ob-cfields>.btn{grid-column:1/-1}
   .ob-src{flex-wrap:wrap}
   .ob-src .btn{flex:1 1 100%}
+  .ob-lms-pick{grid-template-columns:minmax(0,1fr)}
+  .ob-dfields,.ob-dfields.no-course{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .ob-dfields .ob-dt{grid-column:1/-1}
+  .ob-dfields>.btn{grid-column:1/-1}
   .ob-crow .btn{margin-left:0;flex:1}
   .ob-alt{flex-wrap:wrap}
   .ob-alt .btn{flex:1 1 100%}

@@ -75,7 +75,7 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
   ok(/Added 2 cards to Heart/.test(a) && hc.includes("What starts each heartbeat?=SA node") && hc.includes("Name the chamber that pumps to the body=Left ventricle"), "cards from a quiz: each question with its answer: " + a);
   await p.evaluate(() => SBCOMPTAB.open()); await p.waitForSelector("#cptIn");
   a = await chat("make a quiz from my heart deck");
-  ok(/Make a Quiz with Heart/.test(a) || await p.evaluate(() => /Make a Quiz/.test((document.querySelector("dialog[open]") || {}).innerText || "")), "a quiz from a deck opens Make a Quiz with it: " + a);
+  ok(/Practice Quiz with Heart/.test(a) || await p.evaluate(() => /Practice Quiz/.test((document.querySelector("dialog[open]") || {}).innerText || "")), "a quiz from a deck opens Make a Quiz with it: " + a);
   await p.evaluate(() => { const d = document.querySelector("dialog[open]"); if (d) d.close(); SBCOMPTAB.open(); }); await p.waitForSelector("#cptIn");
   await p.waitForTimeout(600); await p.evaluate(() => { const d = document.querySelector("dialog[open]"); if (d) d.close(); SBCOMPTAB.open(); }); await p.waitForSelector("#cptIn");
   // "quiz me ...": asked right here in the chat, one question at a time, each answer marked
@@ -154,7 +154,7 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
   a = await chat("stop");
   // "make a quiz from ..." still opens Make a Quiz with that deck
   a = await chat("make a quiz from my Connor Pelkmans deck");
-  ok(/Make a Quiz with Connor Pelkmans/.test(a), "make a quiz from a deck opens Make a Quiz: " + a);
+  ok(/Practice Quiz with Connor Pelkmans/.test(a), "make a quiz from a deck opens Practice Quiz: " + a);
   // with the AI on this device, the quiz comes straight from the cards (a small model quizzed on "the deck" and "which flashcard")
   await p.waitForSelector("#mqGo", {timeout: 5000}).catch(() => {});
   const qs0 = await p.evaluate(() => ({dev: window.__sbAi.cfg().provider === "device", foot: (document.querySelector("#mqStatus") || {}).parentElement ? document.querySelector("#mqStatus").parentElement.innerText : ""}));

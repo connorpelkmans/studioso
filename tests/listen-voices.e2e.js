@@ -46,7 +46,9 @@ const SEED = {v: 2, updated: 1, notes: [], tasks: [], files: [], settings: {capa
     page.on("pageerror", e => page.errs.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) page.errs.push(m.text()); });
     await page.goto(base); await page.waitForFunction(() => window.__sbSync); await page.waitForTimeout(500);
     await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "ls-open"; b.dataset.id = "d1"; document.body.appendChild(b); b.click(); b.remove(); });
-    await page.waitForSelector(".ls-body select[data-ls=voice]");
+    // the voice picker is under Voice and Pace, folded away below the player
+    await page.waitForSelector(".ls-body .ls-opts summary"); await page.click(".ls-body .ls-opts summary");
+    await page.waitForSelector(".ls-body select[data-ls=voice]", {state: "visible"});
     return page;
   };
   const opts = page => page.evaluate(() => [...document.querySelectorAll(".ls-body select[data-ls=voice] option")].map(o => ({text: o.textContent, value: o.value, group: o.parentNode.tagName === "OPTGROUP" ? o.parentNode.label : ""})));

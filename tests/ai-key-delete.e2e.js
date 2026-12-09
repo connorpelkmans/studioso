@@ -20,7 +20,7 @@ const KEY = "AIzaTESTTESTTESTTESTTESTTEST12345";
   try {
     const ctx = await browser.newContext({viewport: {width: 1100, height: 900}, serviceWorkers: "block"});
     await ctx.addInitScript(k => {
-      window.__SB_TEST = true;
+      window.__SB_TEST = true; window.__SB_ADULT = true;   // an allowed adult: keys of their own need Studyboard's go-ahead
       if (localStorage.getItem("coursework:v2")) return;
       localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, tasks: [], files: [], notes: [], settings: {capacity: 15, ai: {provider: "gemini", model: "auto"}}, courses: [], decks: []}));
       localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
@@ -30,7 +30,7 @@ const KEY = "AIzaTESTTESTTESTTESTTESTTEST12345";
     const page = await ctx.newPage(), errs = [];
     page.on("pageerror", e => errs.push(e.message));
     await page.goto(base); await page.waitForFunction(() => window.__sbSync); await page.waitForTimeout(500);
-    const openAi = () => page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const b = document.createElement("button"); b.dataset.act = "ai-setup"; document.body.appendChild(b); b.click(); b.remove(); });
+    const openAi = () => page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const b = document.createElement("button"); b.dataset.act = "ai-settings"; document.body.appendChild(b); b.click(); b.remove(); });
     const noKey = () => page.evaluate(() => [...document.querySelectorAll("#dlg [data-key]")].every(i => !i.value));
     await openAi(); await page.waitForSelector('#dlg[open] [data-key="gemini"]');
     ok(await page.inputValue('#dlg [data-key="gemini"]') === KEY, "the saved Gemini key shows in AI settings");

@@ -72,10 +72,10 @@ ok(/^ default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'sel
 const embBlocks = hdr.split(/\n\s*\n/).filter(b => /^\/vendor\/embed-/m.test(b));
 const embPol = embBlocks.length === 1 ? (embBlocks[0].split("Content-Security-Policy:")[1] || "") : "";
 ok(/^ default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https:\/\/huggingface\.co https:\/\/\*\.huggingface\.co https:\/\/\*\.hf\.co; worker-src 'self'\s*$/m.test(embPol.split("\n")[0]), "the on-device search model's own policy is narrow: its scripts, WebAssembly and the model host only");
-// (the stronger on-device AI's folder, vendor/litertlm-*, holds worker scripts too: its own scripts, WebAssembly and LiteRT-LM's runtime host only)
+// (the stronger on-device AI's folder, vendor/litertlm-*, holds worker scripts too: its own scripts and WebAssembly, and no other site)
 const ltBlocks = hdr.split(/\n\s*\n/).filter(b => /^\/vendor\/litertlm-/m.test(b));
 const ltPol = ltBlocks.length === 1 ? (ltBlocks[0].split("Content-Security-Policy:")[1] || "").split("\n")[0] : "";
-ok(/^ default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https:\/\/cdn\.jsdelivr\.net; connect-src 'self' https:\/\/cdn\.jsdelivr\.net blob:; worker-src 'self' blob:\s*$/.test(ltPol), "the LiteRT-LM worker's own policy is narrow: its scripts, WebAssembly and the runtime host only");
+ok(/^ default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob:; worker-src 'self' blob:\s*$/.test(ltPol), "the LiteRT-LM worker's own policy is narrow: its own scripts and WebAssembly, from this site only");
 // (the free weeks' real-person check, human.html, frames only Cloudflare Turnstile and only Studyboard's apps and site may frame it)
 const huBlocks = hdr.split(/\n\s*\n/).filter(b => /^\/human/m.test(b));
 ok(huBlocks.length === 2 && huBlocks.every(b => /frame-src https:\/\/challenges\.cloudflare\.com;/.test(b) && /script-src 'self' https:\/\/challenges\.cloudflare\.com;/.test(b) && /frame-ancestors 'self' capacitor:\/\/localhost app:\/\/studioso https:\/\/localhost$/m.test(b) && /! X-Frame-Options/.test(b)), "human.html: only Cloudflare Turnstile inside it, and only Studyboard's apps and site may frame it");

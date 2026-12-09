@@ -7,7 +7,7 @@
 .cush-tight{--cc:var(--cush-tight)}
 .cush-short{--cc:var(--cush-short)}
 
-.cush-pill{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:30px;padding:3px 11px 3px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--cc) 40%,var(--line));background:color-mix(in srgb,var(--cc) 11%,var(--surface));color:var(--cc);font:650 .8rem/1.2 var(--display,inherit);white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s}
+.cush-pill{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:30px;padding:3px 11px 3px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--cc) 40%,var(--line));background:color-mix(in srgb,var(--cc) 11%,var(--surface));color:var(--cc);font:650 .8rem/1.2 var(--display,inherit);white-space:nowrap;cursor:pointer;transition:background var(--mo-2) var(--mo-ease),border-color var(--mo-2) var(--mo-ease)}
 .cush-pill:hover{background:color-mix(in srgb,var(--cc) 18%,var(--surface));border-color:color-mix(in srgb,var(--cc) 60%,var(--line))}
 .cush-dot{width:8px;height:8px;border-radius:50%;background:var(--cc);flex:none}
 /* desktop: its own pill just before Time Today */

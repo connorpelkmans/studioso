@@ -89,7 +89,7 @@ async function until(page, fn, ms){ const end = Date.now() + (ms || 10000); whil
       ok(await until(page, () => !!document.querySelector("dialog[open] .ob-tally")), "back in the welcome setup's courses step");
       const t2 = await text(page);
       ok(/3 items found/.test(t2), "with the Canvas due dates counted");
-      ok(/Canvas connected/.test(t2) && /Connect Another/.test(t2), "and the school site card says Canvas is connected");
+      ok(/Canvas Connected/.test(t2) && /Connect Another/.test(t2), "and the school site card says Canvas is connected");
       ok(!errs.length, "no page errors " + errs.join(" | "));
       await ctx.close();
     }

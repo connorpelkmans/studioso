@@ -235,6 +235,8 @@ function sbtimeMap(v){
 }
 function sbtimeRange(a, b){
   const T = window.SBTIME; if (!T) return null;
+  // the one study-time record: its per day and per course figures agree, so "Time studied" and Coach say the same thing
+  try { if (T.study) { const r = T.study(a, b); return {byDay: Object.assign({}, r.byDay), byCourse: Object.assign({}, r.byCourse)}; } } catch (e) {}
   try { return {byDay: (T.minutesByDay && sbtimeMap(T.minutesByDay(a, b))) || {}, byCourse: (T.minutesByCourse && sbtimeMap(T.minutesByCourse(a, b))) || undefined}; } catch (e) { return null; }
 }
 function sbtimeDays(a, b){
@@ -331,7 +333,7 @@ function sectionTime(st){
   const t = st.minutes;
   let h = `<section class="wkr-sec"><h3>${esc(tr("review.time.h", "Time studied"))}</h3>`;
   if (t.tracked) {
-    const rows = t.courses.map(x => ({id: x.id, label: courseName(x.id), min: x.min, color: x.id ? colorOf(x.id) : "var(--muted)"}));
+    const rows = t.courses.map(x => ({id: x.id, label: x.id ? courseName(x.id) : tr("review.time.other", "Not tied to a course"), min: x.min, color: x.id ? colorOf(x.id) : "var(--muted)"}));
     if (t.other) rows.push({id: "", label: tr("review.time.other", "Not tied to a course"), min: t.other, color: "var(--muted)"});
     const max = Math.max(1, ...rows.map(r => r.min));
     h += `<p class="wkr-big"><b>${esc(durText(t.total))}</b> ${esc(tr("review.time.total", "in all, about"))}</p>`;
@@ -417,13 +419,16 @@ function reviewBody(){
   const period = RV.period, st = reviewStats(period), plan = planOf(period), rows = examRows(st), today = todayISO();
   const range = tr("review.range", "{a} to {b}", {a: fmtD(period.weekStart), b: fmtD(period.weekEnd)});
   const idea = RS.suggestion({slipped: st.slipped, exams: rows, level: plan ? plan.level : 0, topTitle: plan ? plan.top : ""});
+  // Coach: up to 3 moves for next week from this same week's figures (it replaces the gentle idea when it has something to say)
+  let coach = "", coachPro = "";
+  try { if (window.SBCOACH) { coach = SBCOACH.reviewHtml(period); coachPro = SBCOACH.proWeekHtml(period); } } catch (e) { console.warn("coach", e); }
   let streakLine = "";
   try { if (SBSTREAK.on() && st.studyDays) streakLine = `<p class="mini">${esc(trn("review.streak", st.studyDays, "You had {n} study day this week.|You had {n} study days this week."))}</p>`; } catch (e) {}
   const ai = aiReady() ? `<section class="wkr-sec"><h3>${esc(tr("review.ai.h", "A short recap"))}</h3>${RV.ai.text ? `<p class="wkr-ai">${esc(RV.ai.text)}</p><p class="mini">${esc(tr("review.ai.note", "Written by {who} from the facts above. Check it against your own list.", {who: aiWord()}))}</p>` : ""}
       <button type="button" class="btn small ai-btn" data-act="wkr-ai" ${RV.ai.busy ? "disabled" : ""}>${RV.ai.busy ? `<span class="ai-spin" aria-hidden="true"></span> ${esc(tr("review.ai.busy", "Writing…"))}` : AI_ICON + " " + esc(RV.ai.text ? tr("review.ai.again", "Write It Again") : tr("review.ai.btn", "Write a Recap"))}</button></section>` : "";
   return `<p class="wkr-range">${esc(range)}${period.kind === "sofar" ? ` <span class="mini">${esc(tr("review.sofar", "(so far this week)"))}</span>` : ""}</p>
-    ${sectionDone(st)}${streakLine}${sectionTime(st)}${sectionSlipped(st)}${sectionPlan(period, plan)}${sectionExams(rows)}${window.SBPRO ? SBPRO.reviewHtml() : ""}
-    <section class="wkr-sec wkr-idea"><h3>${esc(tr("review.idea.h", "One gentle idea"))}</h3><p style="margin:0">${esc(ideaText(idea, plan))}</p></section>${ai}
+    ${sectionDone(st)}${streakLine}${sectionTime(st)}${coachPro}${sectionSlipped(st)}${sectionPlan(period, plan)}${sectionExams(rows)}${coach}
+    ${coach ? "" : `<section class="wkr-sec wkr-idea"><h3>${esc(tr("review.idea.h", "One gentle idea"))}</h3><p style="margin:0">${esc(ideaText(idea, plan))}</p></section>`}${ai}
     <p class="status-msg" id="wkrMsg" aria-live="polite">${esc(RV.ai.msg || "")}</p>`;
 }
 // A move can be taken back right in the sheet
@@ -722,7 +727,7 @@ hook("act", (a, el) => {
 });
 hook("boot", () => { try { if (gentleOn()) celebrateSoon(6000); } catch (e) {} });
 
-window.SBREVIEW = {open: openReview, period: periodNow, stats: () => { const p = periodNow() || RS.periodFor(todayISO(), nowHour(), true); return reviewStats(p); }, cardHtml: reviewCardHtml, RS};
+window.SBREVIEW = {open: openReview, redraw: () => { if (RV) drawReview(true); }, period: periodNow, stats: () => { const p = periodNow() || RS.periodFor(todayISO(), nowHour(), true); return reviewStats(p); }, cardHtml: reviewCardHtml, RS};
 // Every study day from one date to another (a task finished, focus or logged time, a checklist step, flashcards), never just opening the app
 let SDMEMO = {k: "", v: []};
 function studyDays(from, to){

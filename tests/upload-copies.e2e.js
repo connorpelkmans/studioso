@@ -1,6 +1,6 @@
 // Browser test: uploads kept in Studyboard also get a copy in the student's Google Drive or OneDrive, in a folder per course
 // (a class's files in <course>/Lectures/<date> <class>); none when the Studyboard folder on this computer is already inside that
-// drive; and a file uploaded into a class's folder in Files shows on that class's page in the Lectures tab.
+// drive; and a file uploaded into a class's folder in Files shows on that class's page in the Classes tab.
 // Run: node tests/upload-copies.e2e.js
 const path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
@@ -60,7 +60,7 @@ function stubs(provs){
     ok(f.kind === "file" && f.copy.p === "google" && /drive\.google\.com/.test(f.copy.url), "a Files upload stays in Studyboard, with a copy in Google Drive noted on it");
     ok((await page.evaluate(() => window.__cl.g)).includes("Studyboard/BIO 101/Problem set 3.txt"), "the copy is in Studyboard > BIO 101 in Google Drive");
 
-    // the reverse way: uploaded into a class's folder in Files, it's on the class's page in the Lectures tab
+    // the reverse way: uploaded into a class's folder in Files, it's on the class's page in the Classes tab
     await page.evaluate(k => { const P = window.__sbProStudy; Object.assign(P.ui, {fFolder: "notes", fCls: k}); P.render(); }, KEY);
     await upload(page, "Week 5 slides.txt");
     await page.waitForFunction(() => Object.values(window.__sbProStudy.state().files).some(f => f.name === "Week 5 slides.txt" && f.copy));
@@ -70,7 +70,7 @@ function stubs(provs){
     await page.evaluate(() => { const P = window.__sbProStudy; Object.assign(P.ui, {tab: "courses", courseId: "c1", fCls: ""}); P.render(); });
     ok(await page.evaluate(k => window.SBCLS.itemsOf("c1", k).files.some(f => f.name === "Week 5 slides.txt"), KEY), "the class's items include it");
     await page.evaluate(k => window.SBCLS.open("c1", k), KEY); await page.waitForSelector("#dlg .cls-sheet");
-    ok(/Week 5 slides\.txt/.test(await page.textContent("#dlg .cls-sheet")), "and it's on the class page, opened from the Lectures tab");
+    ok(/Week 5 slides\.txt/.test(await page.textContent("#dlg .cls-sheet")), "and it's on the class page, opened from the Classes tab");
 
     // turned off: no copy
     await page.evaluate(() => { window.SBCLOUD.setPrefs({copy: "off"}); const P = window.__sbProStudy; P.dlg().close(); Object.assign(P.ui, {tab: "files", fCourse: "c1", fFolder: "other", fCls: ""}); P.render(); });

@@ -34,14 +34,14 @@ const spinAway = async pg => { await pg.waitForSelector(".scr-wh .wh-go", {timeo
       if (s === "courses") { await page.fill("#obCode", "BIOL 101"); await page.fill("#obName", "Biology"); }
       await page.click('[data-ob="next"]'); await page.waitForTimeout(120);
     }
-    ok(first.join() === "area,courses,hours,done", "the first-run setup asks only the essentials: " + first.join(", "));
+    ok(first.join() === "area,courses,done", "the first-run setup is two steps and the plan, with no study hours, theme, reminders, AI, app, backups or Pro: " + first.join(", "));
     ok(await page.evaluate(() => Object.values(SBLMS.st().courses).some(c => c.code === "BIOL 101")), "a course typed but not added yet comes along on Next");
     await page.click('.sheet.ob .ob-go'); await page.waitForTimeout(300);
     // a new student's welcome spin on the prize wheel comes once the setup is done: spin it and collect the prize
     await page.waitForSelector(".scr-wh .wh-go", {timeout: 8000}); ok(/Welcome to Studyboard/.test(await page.textContent(".scr-wh .scr-head")), "the welcome setup ends with a free welcome spin on the prize wheel");
     await spinAway(page);
     ok(await page.locator(".ob-more-b").count() === 0 && await page.locator(".sem-card-b").count() === 0 && await page.locator(".ob-bk-b").count() === 0, "nothing more is pushed on the same day: no A Few More Things card, no backups card and no second setup card");
-    ok(await page.locator(".gs-card").count() === 1 && /1 of [56] done/.test(await page.textContent(".gs-card")) && (await page.evaluate(() => SBGS.items().find(i => i.id === "courses").done)), "the Getting Started checklist is on the Board, with the course already ticked");
+    ok(await page.locator(".gs-card").count() === 1 && /1 of [34] done/.test(await page.textContent(".gs-card")) && (await page.evaluate(() => SBGS.items().find(i => i.id === "courses").done)), "the Getting Started checklist is on the Board, with the course already ticked");
     const setAt = (pg, days) => pg.evaluate(d => { const k = "sb:onboarded:more", m = JSON.parse(localStorage.getItem(k) || "{}"); m.at = Date.now() - d * 864e5; localStorage.setItem(k, JSON.stringify(m)); }, days);
     const board = async pg => { await pg.click('nav.tabs [data-tab="courses"]'); await pg.waitForTimeout(150); await pg.click('nav.tabs [data-tab="board"]'); await pg.waitForTimeout(250); };
     const later = async (pg, keepList) => { await pg.waitForTimeout(1600); if (await pg.evaluate(() => window.SBTOUR && SBTOUR.active())) { await pg.keyboard.press("Escape"); await pg.waitForTimeout(300); }
@@ -51,7 +51,7 @@ const spinAway = async pg => { await pg.waitForSelector(".scr-wh .wh-go", {timeo
     await later(page, true);
     ok(await page.locator(".gs-card").count() === 1 && await page.locator(".ob-more-b").count() === 0, "a day later the checklist is still there, and A Few More Things waits for it (one card at a time)");
     await page.click('.gs-card [data-act="gs-hide"]'); await page.waitForTimeout(250);
-    ok(await page.locator('.ob-more-b [data-act="ob-more"]').count() === 1 && /Reminders, the app and a theme/.test(await page.textContent(".ob-more-b")), "once it's hidden, a small card offers the rest, without backups");
+    ok(await page.locator('.ob-more-b [data-act="ob-more"]').count() === 1 && /Your study hours, reminders, the app and a theme/.test(await page.textContent(".ob-more-b")), "once it's hidden, a small card offers the rest, without backups");
     await page.click('.ob-more-b [data-act="ob-more"]'); await page.waitForSelector(".sheet.ob");
     const extras = [];
     for (let i = 0; i < 12; i++) { const s = await page.getAttribute(".sheet.ob", "data-step"); extras.push(s); if (s === "done") break; await page.click('[data-ob="next"]'); await page.waitForTimeout(120); }
@@ -59,8 +59,10 @@ const spinAway = async pg => { await pg.waitForSelector(".scr-wh .wh-go", {timeo
     await page.click('.sheet.ob .ob-go'); await page.waitForTimeout(300);
     ok(await page.locator(".ob-bk-b").count() === 0, "two days in, backups still aren't asked about");
     for (const t of ["Essay draft due friday", "Bio quiz monday"]) { await page.fill("#qaIn", t); await page.press("#qaIn", "Enter"); await page.waitForTimeout(400); if (await page.evaluate(() => document.querySelector("#dlg").open)) { await page.keyboard.press("Escape"); await page.waitForTimeout(200); } }
-    await setAt(page, 4); await board(page);
-    ok(await page.locator('.ob-bk-b [data-act="ob-backup"]').count() === 1 && /Keep Your Work Safe/.test(await page.textContent(".ob-bk-b")), "a few days in, with work worth keeping, a card asks about backups on its own");
+    await setAt(page, 5); await board(page);
+    ok(await page.locator(".ob-bk-b").count() === 0, "five days in, backups still wait");
+    await setAt(page, 8); await board(page);
+    ok(await page.locator('.ob-bk-b [data-act="ob-backup"]').count() === 1 && /Keep Your Work Safe/.test(await page.textContent(".ob-bk-b")), "about a week in, with work worth keeping, a card asks about backups on its own");
     await page.click('.ob-bk-b [data-act="ob-backup"]'); await page.waitForSelector(".sheet.ob");
     ok(await page.getAttribute(".sheet.ob", "data-step") === "backups" && !/Step 1 of 1/.test(await page.textContent(".sheet.ob")), "it opens straight on the Backups step");
     const bk = await page.textContent(".sheet.ob");
@@ -78,7 +80,7 @@ const spinAway = async pg => { await pg.waitForSelector(".scr-wh .wh-go", {timeo
       const segs = document.querySelectorAll(".ob-seg"); segs[segs.length - 1].click(); });
     await b.page.waitForTimeout(250); await b.page.click(".sheet.ob .ob-go"); await b.page.waitForTimeout(250);
     const last = await b.page.textContent(".sheet.ob");
-    ok(/Welcome to Studyboard!/.test(last) && await b.page.locator(".ob-gift").count() === 1 && /until Oct 27, 2026/.test(last), "the last page welcomes them and mentions the free week: " + last.replace(/\s+/g, " ").slice(0, 300));
+    ok(/Your first two weeks of Pro are on us, until Oct 27, 2026\./.test(last) && await b.page.locator(".ob-gift, .ob-pro").count() === 0 && !/No card needed|Record a Lecture|Writing Studio/.test(last), "the last page mentions the free weeks in one line, with no Pro pitch: " + last.replace(/\s+/g, " ").slice(0, 300));
     ok(await b.page.evaluate(() => window.__said > 0), "and marks the welcome as said, so it doesn't also pop up");
     ok(await b.page.locator("#toast.show, .toast.show").count() === 0, "no bottom pop-up about it");
     await b.page.click('.sheet.ob .ob-go'); await b.page.waitForTimeout(300); await spinAway(b.page);
@@ -87,15 +89,16 @@ const spinAway = async pg => { await pg.waitForSelector(".scr-wh .wh-go", {timeo
     await b.page.click('.ob-more-b [data-act="ob-more"]'); await b.page.waitForSelector(".sheet.ob");
     const more = [];
     for (let i = 0; i < 12; i++) { const s = await b.page.getAttribute(".sheet.ob", "data-step"); more.push(s); if (s === "done") break; await b.page.click('[data-ob="next"]'); await b.page.waitForTimeout(120); }
-    ok(!more.includes("backups") && more[0] === "theme" && more.includes("reminders") && more.includes("app"), "the day-2 extras don't ask about backups here either: " + more.join(", "));
-    ok(!(await b.page.textContent(".sheet.ob")).includes("Backing up to"), "and the last page doesn't mention it");
-    if (more.includes("pro")) {
-      await b.page.evaluate(() => { SBOB.T.plan = {welcomeWeek: () => ({until: "2026-10-27T12:00:00Z", date: "Oct 27, 2026"}), welcomeSaid: () => {}};
-        const segs = document.querySelectorAll(".ob-seg"); segs[segs.length - 1].click(); });
-      await b.page.waitForTimeout(250);
-      const proPage = await b.page.textContent(".sheet.ob");
-      ok((await b.page.getAttribute(".sheet.ob", "data-step")) === "pro" && /Your First Two Weeks of Pro Are On Us/.test(proPage) && /No card needed/.test(proPage), "the free week has its own page in the later setup");
-    }
+    ok(more.join() === "theme,hours,reminders,ai,app,done", "the day-2 extras have the study hours that left the first run, and don't ask about backups or Pro: " + more.join(", "));
+    const moreEnd = await b.page.textContent(".sheet.ob");
+    ok(!moreEnd.includes("Backing up to") && /hours of study a day/.test(moreEnd), "and the last page lists the study hours, not backups");
+    await b.page.click('.sheet.ob .ob-go'); await b.page.waitForTimeout(300);
+    // the Pro page is still in Replay Welcome Setup (Settings)
+    await b.page.evaluate(() => { SBOB.T.plan = {paywall: () => true, welcomeWeek: () => ({until: "2026-10-27T12:00:00Z", date: "Oct 27, 2026"}), welcomeSaid: () => {}, isPro: () => false}; const x = document.createElement("button"); x.dataset.act = "ob-replay"; document.querySelector("#view").appendChild(x); x.click(); });
+    await b.page.waitForSelector(".sheet.ob");
+    const all = await b.page.$$eval(".ob-seg", s => s.map(x => x.getAttribute("aria-label")).join(" | "));
+    ok(/Study Hours/.test(all) && /Reminders/.test(all) && /Pick a Theme/.test(all), "Replay Welcome Setup still has every step: " + all);
+    await b.page.evaluate(() => { SBOB.T.plan = null; });
     await b.ctx.close();
     ok(!errs.length, "no page errors: " + errs.join(" | "));
   } finally { await browser.close(); server.close(); }

@@ -63,23 +63,20 @@ function SEED(){
     // Pro
     const page = await open(await mkCtx(SEED()));
     await act(page, "wkr-open"); await page.waitForTimeout(400);
-    ok(await page.locator(".wkr-sheet .pro-ins-card").count() === 1, "Weekly Review shows this week's insight");
-    const line = (await page.locator(".pro-ins-card p").textContent()).trim();
-    ok(line.length > 20 && !/Not much to go on/.test(line), "the insight says something real: " + line);
-    await page.click('.pro-ins-card [data-act="pro-ins-open"]'); await page.waitForTimeout(400);
-    ok(await page.locator(".pro-ins-body .pro-card:not(.hm-card)").count() === 4, "Insights has its four sections");
-    ok(await page.locator(".pro-ins-body .pro-card.hm-card").count() === 1, "plus the free Study Heatmap (this planner has focus and card history)");
-    ok(/CALC2/.test(await page.locator(".pro-ins-body").textContent()), "study time names the courses");
-    ok(await page.locator(".pro-heat .ph-c").count() === 28, "the focus heat grid has 4 parts of the day × 7 days");
-    ok(/longest sessions are in the afternoon/i.test(await page.locator(".pro-ins-body").textContent()), "best focus time is the afternoon");
-    await page.click('[data-act="pro-ins-kind"][data-id="term"]'); await page.waitForTimeout(300);
-    ok(await page.locator('[data-act="pro-ins-kind"][data-id="term"][aria-pressed="true"]').count() === 1, "This Term can be chosen");
-    await noOverflow(page, "in Insights");
+    // Coach (was Insights) lives in the Weekly Review: moves from the student's own week, each with one Apply
+    ok(await page.locator(".wkr-sheet #wkrCoach").count() === 1, "Weekly Review has Coach");
+    const line = (await page.locator("#wkrCoach").textContent()).replace(/\s+/g, " ");
+    ok(/PSYC110 got .*study time this week.*its grade has gone from/.test(line) && await page.locator('#wkrCoach [data-act="coach-apply"]').count() >= 1, "Coach's first move says something real, with Apply: " + line);
+    await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+    await act(page, "pro-ins-open"); await page.waitForTimeout(400);
+    ok(await page.locator(".pro-ins-body").count() === 0 && await page.locator("#dlg #wkrCoach").count() === 1, "the old Insights button opens Coach in the Weekly Review");
+    await noOverflow(page, "in Coach");
     await page.keyboard.press("Escape"); await page.waitForTimeout(200);
 
     await act(page, "plan-open"); await page.waitForTimeout(400);
     const sheet = await page.locator(".plan-sheet").textContent();
-    ok(/Show All/.test(sheet) && /Insights/.test(sheet) && /Term Recap/.test(sheet), "the Pro sheet lists what Pro adds (Term Recap among the free things)");
+    // (E1: one grouped list replaces the long feature list; on Pro the sheet opens on Your Pro This Term)
+    ok(/Your Pro This Term/.test(sheet) && /Autopilot/.test(sheet) && /Term Recap/.test(sheet), "the Pro sheet shows Your Pro This Term (Term Recap among the free things)");
     ok(/Try New Features First/.test(sheet) && /Show My Badge in Groups/.test(sheet), "early access and the supporter badge are offered");
     await page.click('[data-act="pro-early"]'); await page.waitForTimeout(250);
     ok(await page.evaluate(() => JSON.parse(localStorage.getItem("coursework:v2")).settings.early === true), "early access is saved in settings");
@@ -92,9 +89,11 @@ function SEED(){
     ok(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("coursework:v2")).settings; return s.pomo.focus === 50 && s.pomo.every === 3 && s.routine === "deep"; }), "Deep Work sets 50 minute sessions, a long break after 3");
     ok(await page.locator('#pomoDlg .rt-chip.on[data-id="deep"]').count() === 1 && /50:00/.test(await page.locator("#pomoDlg .pomo-time").textContent()), "the dial shows 50:00 and Deep Work is marked");
     await page.click('#pomoDlg [data-act="pro-rt-new"]'); await page.waitForTimeout(300);
-    await page.fill('#dlg input[name="name"]', "Reading"); await page.fill('#dlg input[name="focus"]', "35");
+    // "+" saves the timer's current settings (Deep Work's, here) as a routine of your own: a name, no second form of numbers
+    ok(await page.locator('#dlg input[type="number"]').count() === 0 && /Save Current Settings as a Routine/.test(await page.locator("#dlg .sheet").textContent()), "a new routine is the current settings, saved");
+    await page.fill('#dlg input[name="name"]', "Reading");
     await page.click('#dlg [data-submit]'); await page.waitForTimeout(300);
-    ok(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("coursework:v2")).settings; return s.routines.length === 1 && s.routines[0].name === "Reading" && s.pomo.focus === 35; }), "a routine of your own is saved and chosen");
+    ok(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("coursework:v2")).settings; return s.routines.length === 1 && s.routines[0].name === "Reading" && s.routines[0].focus === 50 && s.routines[0].every === 3 && s.routine === s.routines[0].id; }), "a routine of your own is saved and chosen");
     ok(await page.locator('#pomoDlg .pomo-today [data-act="pro-fh-open"]').count() === 1, "the Focus timer links to Focus History");
     await act(page, "pro-fh-open"); await page.waitForTimeout(400);
     ok(await page.locator("#dlg .fh-chart .fh-col").count() === 7, "Focus History shows the week day by day");
@@ -102,16 +101,20 @@ function SEED(){
     await page.click('#dlg [data-act="pro-fh-kind"][data-id="month"]'); await page.waitForTimeout(250);
     ok(await page.locator("#dlg .fh-chart .fh-col").count() === 30, "Month shows 30 days");
     await noOverflow(page, "in Focus History");
-    await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+    await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+    ok(await page.evaluate(() => document.querySelector("#pomoDlg").open), "closing Focus History goes back to the Focus timer it came from");
+    await page.evaluate(() => document.querySelector("#pomoDlg").close()); await page.waitForTimeout(200);
 
     // Flashcards: deck stats, Smart scheduling, image cards
     await page.click('nav.tabs [data-tab="flashcards"]').catch(() => {}); await page.waitForTimeout(300);
     await act(page, "fc-open", "d1"); await page.waitForTimeout(300);
-    ok(await page.locator('[data-act="pro-dk-stats"]').count() === 1 && await page.locator('[data-act="pro-cf-open"]').count() === 1, "the deck page has Stats and Image Cards");
+    ok(await page.locator('.dk-prog [data-act="pro-dk-stats"]').count() === 1, "the deck page's progress panel has More Stats");
+    await act(page, "fc-add", "d1"); await page.waitForTimeout(300);
+    ok(await page.locator('#dlg .fc-pic-add [data-act="pro-cf-open"]').count() === 1, "picture cards: From Slides or a Photo, beside Add Card");
+    await page.keyboard.press("Escape"); await page.waitForTimeout(200);
     await act(page, "pro-dk-stats", "d1"); await page.waitForTimeout(400);
-    ok(/remembered/.test(await page.locator(".pro-dk-body").textContent()) && await page.locator(".pro-dk-body .dk-heat span").count() === 84, "deck stats show what you remember and 12 weeks of reviews");
-    await page.click('[data-act="pro-dk-sched"][data-id="smart"]'); await page.waitForTimeout(300);
-    ok(await page.evaluate(() => JSON.parse(localStorage.getItem("coursework:v2")).decks.find ? true : true) && await page.locator('.pro-dk-body [data-dk-ret]').count() === 1, "Smart scheduling can be turned on, with a target to remember");
+    ok(/known/.test(await page.locator(".pro-dk-body").textContent()) && await page.locator(".pro-dk-body .dk-heat span").count() === 84, "More Stats shows % known and 12 weeks of reviews");
+    ok(await page.locator('.pro-dk-body [data-act="pro-dk-sched"], .pro-dk-body [data-dk-ret]').count() === 0 && await page.locator('.pro-dk-body [data-act="pro-dk-timing"]').count() === 1, "no per-deck Classic/Smart switch: Review Timing is one setting");
     await page.keyboard.press("Escape"); await page.waitForTimeout(200);
     await act(page, "fc-study", "d1"); await page.waitForTimeout(300);
     await page.click('[data-act="fc-flip"]'); await page.waitForTimeout(200);
@@ -142,7 +145,7 @@ function SEED(){
 
     // Print and PDF
     await act(page, "pro-pr-open"); await page.waitForTimeout(400);
-    ok(await page.locator("#dlg .pr-kind").count() === 4 && await page.locator("#dlg .pr-prev .pp-day").count() === 8, "Print offers four layouts (the Formula and Diagram Sheet is on hold); the week agenda preview has 7 days and a notes box");
+    ok(await page.locator("#dlg .pr-kind").count() === 5 && await page.locator('#dlg .pr-kind[data-id="sheet"]').textContent().then(t => /Last Look/.test(t)) && await page.locator("#dlg .pr-prev .pp-day").count() === 8, "Print offers five layouts (the fifth is Last Look); the week agenda preview has 7 days and a notes box");
     await page.click('#dlg [data-act="pro-pr-kind"][data-id="grades"]'); await page.waitForTimeout(250);
     ok(await page.locator("#dlg .pr-prev .pp-gc").count() === 2 && /CALC2|Calculus/.test(await page.locator("#dlg .pr-prev").textContent()), "the grade report has a section per graded course");
     await page.click('#dlg [data-act="pro-pr-kind"][data-id="term"]'); await page.waitForTimeout(250);
@@ -164,7 +167,7 @@ function SEED(){
     await p2.click('.pro-recap-card [data-act="pro-recap-open"]'); await p2.waitForTimeout(400);
     const n1 = await p2.locator(".prc-dots i").count();
     ok(n1 >= 3, "the recap has several cards (" + n1 + ")");
-    ok(/TIME FOCUSED|Time Focused/i.test(await p2.locator(".prc-k").textContent()), "the first card is time focused");
+    ok(/Your Term, Wrapped/i.test(await p2.locator(".prc-k").textContent()), "the first card opens the recap"); await p2.click("#proRcNext"); await p2.waitForTimeout(200); ok(/TIME FOCUSED|Time Focused/i.test(await p2.locator(".prc-k").textContent()), "then time focused"); await p2.click("#proRcBack"); await p2.waitForTimeout(200);
     await p2.click("#proRcNext"); await p2.waitForTimeout(200);
     ok(await p2.locator(".prc-dots i.on").count() === 2, "Next steps to the second card");
     await noOverflow(p2, "in the recap");
@@ -174,29 +177,30 @@ function SEED(){
 
     // Free plan (enforcement on, not Pro)
     const p3 = await open(await mkCtx(seed2, true));
-    // Term Recap is free on every plan: every card, Save as Image ("Made with Studyboard"), and a line to Insights (PRO on free)
+    // Term Recap is free on every plan: every card, Save as Image ("Made with Studyboard"), and a line to Coach (PRO on free)
     ok(await p3.locator(".pro-recap-card").count() === 1, "free: the term recap card shows on Today's Plan too");
     await p3.click('.pro-recap-card [data-act="pro-recap-open"]'); await p3.waitForTimeout(400);
     const nSlides = await p3.locator(".pro-recap .prc-dots i").count();
     for (let i = 1; i < nSlides; i++) { await p3.click('.pro-recap [data-act="pro-recap-step"][data-id="1"]'); await p3.waitForTimeout(150); }
-    ok(nSlides >= 2 && await p3.locator(".pro-recap .prc-slide").count() === 1 && await p3.locator(".pro-recap .pro-peek").count() === 0 && await p3.locator('.pro-recap [data-act="pro-recap-img"]:not([hidden])').count() === 1, "free: every recap card is clear, to the last, and can be saved as an image");
-    ok(await p3.locator('.pro-recap .prc-ins[data-act="pro-ins-open"] .pro-badge').count() === 1 && /See what drove your grades with Insights/.test(await p3.textContent(".pro-recap .prc-ins")), "free: the recap links to Insights, tagged PRO");
-    const madeWith = await p3.evaluate(() => new Promise(res => { const orig = CanvasRenderingContext2D.prototype.fillText, seen = []; CanvasRenderingContext2D.prototype.fillText = function (t) { seen.push(String(t)); return orig.apply(this, arguments); };
-      document.querySelector('.pro-recap [data-act="pro-recap-img"]').click(); setTimeout(() => { CanvasRenderingContext2D.prototype.fillText = orig; res(seen); }, 300); }));
-    ok(madeWith.includes("Made with Studyboard"), "free: the saved image says Made with Studyboard");
+    ok(nSlides >= 2 && await p3.locator(".pro-recap .prc-slide").count() === 1 && await p3.locator(".pro-recap .pro-peek").count() === 0 && await p3.locator('.pro-recap .sheet-foot [data-act="pro-recap-share"]').count() === 1, "free: every recap card is clear, to the last, and can be shared");
+    ok(await p3.locator('.pro-recap .prc-ins[data-act="pro-ins-open"] .pro-badge').count() === 1 && /See your moves for next week in Coach/.test(await p3.textContent(".pro-recap .prc-ins")), "free: the recap links to Coach, tagged PRO");
+    // no picture sharing in this browser: Share opens the menu (save, copy a caption, send or post it)
+    await p3.click('.pro-recap [data-act="pro-recap-share"]'); await p3.waitForTimeout(500);
+    const sh = await p3.evaluate(() => { const m = document.querySelector(".pro-recap .prc-share"); return m ? {t: m.innerText, hrefs: [...m.querySelectorAll("a")].map(a => a.href), img: !!m.querySelector("img.prc-sh-prev")} : null; });
+    ok(sh && /Save Image/.test(sh.t) && /Copy Caption/.test(sh.t) && /Messages/.test(sh.t) && /WhatsApp/.test(sh.t) && sh.img && sh.hrefs.some(h => /wa\.me/.test(h) && /studyboardapp\.com/.test(decodeURIComponent(h))), "free: Share offers save, copy, messages and social links, with a preview of the card: " + (sh ? sh.t.replace(/\s+/g, " ").slice(0, 160) : "no menu"));
+    const drawn = await p3.evaluate(() => new Promise(res => { const P = CanvasRenderingContext2D.prototype, of = P.fillText, od = P.drawImage, seen = {t: [], img: []};
+      P.fillText = function (t) { seen.t.push(String(t)); return of.apply(this, arguments); }; P.drawImage = function (im) { seen.img.push(String(im && im.src || "").slice(0, 22)); return od.apply(this, arguments); };
+      document.querySelector('.pro-recap [data-act="pro-recap-img"]').click(); setTimeout(() => { P.fillText = of; P.drawImage = od; res(seen); }, 400); }));
+    ok(drawn.img.some(s => s.startsWith("data:image/webp")) && !drawn.t.some(t => /Made with/.test(t)), "free: the saved image is signed with the Studyboard logo");
+    await p3.click('.pro-recap [data-act="pro-recap-share-x"]'); await p3.waitForTimeout(200);
+    ok(await p3.locator(".pro-recap .prc-share").count() === 0, "free: the share menu closes");
     await p3.click('.pro-recap .prc-ins'); await p3.waitForTimeout(400);
-    ok(await p3.locator(".pro-ins-body").count() === 1, "free: the Insights line opens Insights (its preview on free)");
-    await p3.keyboard.press("Escape"); await p3.waitForTimeout(300);
-    await act(p3, "wkr-open"); await p3.waitForTimeout(400);
-    ok(await p3.locator('.wkr-sheet [data-act="pro-ins-open"] .pro-badge').count() === 1, "free: Weekly Review has See All Insights with a PRO badge");
-    if (await p3.locator(".wkr-sheet .pro-ins-card").count()) ok(((await p3.textContent(".wkr-sheet .pro-ins-card p")) || "").trim().length > 10, "free: this week's one-line insight, from the student's own planner, is free");
-    await p3.click('.wkr-sheet [data-act="pro-ins-open"]'); await p3.waitForTimeout(400);
-    ok(await p3.locator(".pro-ins-body").count() === 1 && await p3.locator(".pro-ins-body .pro-card:not(.pro-lockcard):not(.hm-card)").count() === 1 && await p3.locator(".pro-ins-body .pro-lockcard").count() === 3, "free: Insights opens as a preview: the first card real, the other three say what Pro shows");
-    ok(await p3.evaluate(() => [...document.querySelectorAll(".pro-ins-body .pro-peekcard")].every(c => { const i = c.querySelector(".pro-peek-in"); return i && i.inert && i.getAttribute("aria-hidden") === "true" && /blur/.test(getComputedStyle(i).filter) && !c.querySelector(".pro-peek-cta button"); })), "free: the locked Insights with enough to show are the student's own, blurred and inert, with one button at the end");
-    ok(await p3.locator(".pro-ins-body .hm-card").count() === 1 && await p3.locator(".pro-ins-body .hm-card .pro-badge").count() === 0, "free: the Study Heatmap is free, with no PRO badge");
-    await noOverflow(p3, "in the Insights preview");
-    await p3.click('.pro-ins-body [data-act="pro-ins-pro"]'); await p3.waitForTimeout(400);
-    ok(await p3.locator(".plan-sheet").count() === 1 && /Insights are part of Studyboard Pro/.test(await p3.textContent(".plan-sheet")), "free: See Every Insight With Pro opens the Pro sheet with the reason");
+    ok(await p3.locator("#dlg .wkr-sheet #wkrCoach").count() === 1 && await p3.locator(".pro-ins-body").count() === 0, "free: the recap's Coach line opens Coach in the Weekly Review (the Insights sheet is retired)");
+    // free: the first move in full; any others are the student's own, blurred and inert, with one button
+    ok(await p3.locator('#wkrCoach .cch-list [data-act="coach-apply"]').count() >= 1, "free: Coach's first move is in full, with Apply");
+    ok(await p3.evaluate(() => [...document.querySelectorAll("#wkrCoach .pro-peek")].every(c => { const i = c.querySelector(".pro-peek-in"); return i && i.inert && i.getAttribute("aria-hidden") === "true" && /blur/.test(getComputedStyle(i).filter); })), "free: Coach's other moves, if any, are blurred and inert");
+    ok(await p3.locator(".wkr-sheet .cch-pro").count() === 0, "free: no Pro This Week line");
+    await noOverflow(p3, "in Coach (free)");
     await p3.keyboard.press("Escape"); await p3.waitForTimeout(200);
     await act(p3, "pomo-open"); await p3.waitForTimeout(400);
     const nOwn = await p3.evaluate(() => ((JSON.parse(localStorage.getItem("coursework:v2")).settings || {}).routines || []).length);
@@ -219,15 +223,16 @@ function SEED(){
     await p3.click('nav.tabs [data-tab="flashcards"]').catch(() => {}); await p3.waitForTimeout(300);
     await act(p3, "fc-open", "d1"); await p3.waitForTimeout(300);
     const reviewed = await p3.evaluate(() => ((ds => Array.isArray(ds) ? ds.find(d => d.id === "d1") : ds.d1)(JSON.parse(localStorage.getItem("coursework:v2")).decks) || {cards: []}).cards.some(c => c.seen > 0 && !c.draft));
-    ok(await p3.locator('[data-act="pro-cf-open"]').count() === 0 && (reviewed ? /^Stats and Scheduling\s*PRO$/ : /^Scheduling$/).test(((await p3.locator('[data-act="pro-dk-stats"]').allTextContents())[0] || "").trim()), "free: the deck page has Scheduling (free, with Stats marked PRO once a card's been reviewed) but no Image Cards (Pro)");
+    ok(await p3.locator('#view .row-actions [data-act="pro-cf-open"]').count() === 0 && await p3.locator('.dk-prog [data-act="pro-dk-stats"]').count() === 1, "free: the deck page has the progress panel with More Stats, and no Picture Cards button in its header");
     await act(p3, "pro-dk-stats", "d1"); await p3.waitForTimeout(300);
-    ok(await p3.locator('.pro-dk-body [data-act="pro-dk-sched"][data-id="classic"][aria-pressed="true"]').count() === 1 && await p3.locator('.pro-dk-body [data-act="pro-dk-sched"][data-id="smart"] .pro-badge').count() === 1, "free: Classic scheduling, Smart marked PRO (Smart Flashcards is Pro)");
+    ok(await p3.locator('.pro-dk-body [data-act="pro-dk-sched"]').count() === 0 && /1, 3, 7, 14 and 30 days/.test(await p3.textContent(".pro-dk-body .dk-timing")), "free: reviews on the Classic steps, said plainly, with no per-deck switch");
     ok(reviewed ? await p3.locator(".pro-dk-body .pro-peek .pro-peek-in[inert] .dk-heat").count() === 1 && await p3.locator(".pro-dk-body .dk-heat").count() === 1 : await p3.locator(".pro-dk-body .dk-heat").count() === 0, "free: deck stats are a peek of this deck's own stats (blurred and inert), and only once a card's been reviewed");
     if (reviewed) { await p3.click('.pro-dk-body [data-act="pro-peek"]'); await p3.waitForTimeout(400); ok(/Deck stats are part of Studyboard Pro/.test(await p3.textContent(".plan-sheet")), "free: See My Stats opens the Pro sheet with the reason"); await p3.keyboard.press("Escape"); await p3.waitForTimeout(200); await act(p3, "pro-dk-stats", "d1"); await p3.waitForTimeout(300); }
-    await p3.evaluate(() => document.querySelector('.pro-dk-body [data-act="pro-dk-sched"][data-id="classic"]').click()); await p3.waitForTimeout(300);
-    ok(await p3.evaluate(() => JSON.parse(localStorage.getItem("coursework:v2") || "{}")) && await p3.locator('.pro-dk-body [data-act="pro-dk-sched"][data-id="classic"][aria-pressed="true"]').count() === 1, "free: a deck can be switched to Classic");
     await p3.keyboard.press("Escape"); await p3.waitForTimeout(200);
-    for (const t of ["courses", "timeline", "schedule"]) { await p3.evaluate(t => { const b = document.querySelector(`nav.tabs [data-tab="${t}"]`); if (b) b.click(); }, t); await p3.waitForTimeout(300); ok(await p3.locator('.pro-tab-btn:not([data-act="pro-ins-open"]):not([data-act="pro-recap-open"])').count() === 0 && (t !== "courses" || await p3.locator('.pro-tab-btn[data-act="pro-ins-open"] .pro-badge').count() === 1), `free: ${t === "courses" ? "only Insights, tagged PRO," : "no Pro buttons"} on ${t}`); }
+    await p3.evaluate(() => { const b = document.querySelector('nav.tabs [data-tab="courses"]'); if (b) b.click(); }); await p3.waitForTimeout(300);
+    ok(await p3.locator('.pro-tab-btn:not([data-act="pro-ins-open"]):not([data-act="pro-recap-open"])').count() === 0 && await p3.locator('.pro-tab-btn[data-act="pro-ins-open"] .pro-badge').count() === 1, "free: only Coach, tagged PRO, on courses");
+    // Print lives on its tab for free users too, with what's left of the free plan (tests/print.e2e.js has the rest)
+    for (const t of ["timeline", "schedule"]) { await act(p3, "plan-view", t); await p3.waitForTimeout(300); const pb = await p3.locator('#view .pro-tab-btn:not([data-act="pro-ins-open"]):not([data-act="pro-recap-open"])').allTextContents(); ok(pb.length === 1 && /^Print\s*\d free this term$/.test(pb[0].trim()), `free: the only Pro button on ${t} is Print, with its free count: ` + JSON.stringify(pb)); }
     // Focus History on the free plan: with focus time logged, a link in the timer (PRO) to the student's own history as a peek
     {
       const has = await p3.evaluate(() => window.SBPRO.historyData("term").total > 0);

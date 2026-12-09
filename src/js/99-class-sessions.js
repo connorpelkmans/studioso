@@ -1,5 +1,5 @@
 /* ===== module: 99-class-sessions.js: every class of a course, each with its own page ===== */
-/* Class pages. A course's Lectures tab lists every class meeting across the term (lectures, labs, discussions, tutorials,
+/* Class pages. A course's Classes tab lists every class meeting across the term (lectures, labs, discussions, tutorials,
    office hours), week by week. Each one opens its class page: the notes, slides and files for that class (typed notes,
    uploads, Google Drive files), and its recording with the transcript and summary.
    The same class page opens from a class on the Schedule, and the course's Lecture Notes folder in Files shows the same
@@ -25,6 +25,7 @@ var SBCLS = null;
     plus: p => SV('<path d="M12 5v14M5 12h14"/>', p),
     prev: p => SV('<path d="M15 18l-6-6 6-6"/>', p),
     next: p => SV('<path d="M9 18l6-6-6-6"/>', p),
+    cam: p => SV('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', p),
     folder: p => SV('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', p)
   };
   const DRIVE = () => (window.SBCLOUD && SBCLOUD.icons && SBCLOUD.icons.google) || IC.file(16);
@@ -184,15 +185,62 @@ var SBCLS = null;
   }
   const hasLine = I => [I.notes.length ? plural(I.notes.length, "note") : "", I.files.length ? plural(I.files.length, "file") : "", I.recs.length ? "Recording" : "", I.recs.some(hasSum) ? "Summary" : ""].filter(Boolean).join(" · ");
 
-  /* The Lectures tab: every class, week by week */
+  /* The Classes tab: this week first, then the weeks before it (the latest open, older ones folded), and the weeks still to come
+     folded at the end. A captured class (recorded, or from photos, slides or notes) shows where it is in the chain to its exam
+     (SBLC.status): Notes, Card drafts N or N Cards, In <Exam> prep. At the top: Record This Class, Add Photos and Add Slides or
+     Notes for the class on now (or the latest one), and one line on what the next exam covers */
   const kindsOf = list => [...new Set(list.map(x => x.kind))];
+  // the class a capture from the tab is for: the one on now or today, else the latest one that has happened
+  function captureTarget(c){
+    const today = todayISO(), now = minOfDay(Date.now()), live = classesOf(c).filter(x => !x.skipped && x.date <= today);
+    const td = live.filter(x => x.date === today);
+    return td.find(x => now >= tMin(x.start) - 15 && now <= tMin(x.end || x.start) + 90) || td.filter(x => tMin(x.start) - 15 <= now).pop() || live.filter(x => x.date < today).pop() || td[0] || null;
+  }
+  // "Your Final (Dec 16) covers 9 classes. 2 have no notes yet."
+  function examLine(c){
+    try {
+      if (!window.SBLC) return "";
+      const today = todayISO(), id = window.SBPREP && SBPREP.examFor ? SBPREP.examFor(c.id, today) : "";
+      let ex = id && state.tasks[id];
+      if (!ex || ex.status === "done" || ex.due < today) ex = allTasks().filter(t => MILESTONE(t.type) && t.courseId === c.id && t.status !== "done" && isDate(t.due) && t.due >= today).sort((a, b) => a.due < b.due ? -1 : 1)[0];
+      if (!ex) return "";
+      const cov = SBLC.coverageOf(ex), xs = classesOf(c).filter(x => !x.skipped && x.kind !== "Office Hours" && x.date < cov.to && (!cov.from || x.date >= cov.from) && x.date < ex.due);
+      if (!xs.length) return "";
+      const bare = xs.filter(x => x.date <= today && !itemsOf(c.id, x.key).n).length;
+      return `Your ${ex.title} (${fmtShort(ex.due)}) covers ${xs.length} class${xs.length === 1 ? "" : "es"}.${bare ? ` ${bare} ${bare === 1 ? "has" : "have"} no notes yet.` : xs.some(x => x.date <= today) ? " Every one so far has notes." : ""}`;
+    } catch (e) { return ""; }
+  }
+  // where each captured class is in the chain, as chips
+  function chainChips(I){
+    if (!window.SBLC || !SBLC.status || !I.recs.length) return "";
+    const out = [];
+    I.recs.forEach(f => {
+      const st = SBLC.status(f.id); if (!st) return;
+      if (st.busy) { out.push(`<span class="cls-chip k-busy">${st.busy === "notes" ? "Writing notes" : st.busy === "cards" ? "Making cards" : "Adding to prep"}</span>`); return; }
+      if (st.note) out.push(`<span class="cls-chip">Notes</span>`);
+      if (st.drafts) out.push(`<span class="cls-chip k-todo">Card drafts ${st.drafts}</span>`);
+      else if (st.cards) out.push(`<span class="cls-chip">${plural(st.cards, "Card")}</span>`);
+      if (st.exam && st.linked) out.push(`<span class="cls-chip k-exam">In ${esc(st.exam.title)} prep</span>`);
+    });
+    return out.length ? `<span class="cls-chips">${[...new Set(out)].join("")}</span>` : "";
+  }
+  function captureRow(c){
+    if (!window.SBLEC || inPreview()) return "";
+    const x = captureTarget(c), today = todayISO(), key = x ? x.key : "", title = x ? `${c.code || c.name} ${x.title}, ${fmtShort(x.date)}` : "";
+    const for_ = x ? (x.date === today ? `${x.title}, today` : `${x.title}, ${day(x.date)}`) : "";
+    const free = window.SBPRO && SBPRO.locked && SBPRO.locked() && typeof PLAN !== "undefined" && PLAN && PLAN.freeLabel ? PLAN.freeLabel("lecture", {as: "line"}) : "";
+    const rec = SBLEC.canAdd && SBLEC.canAdd() ? `<button type="button" class="btn small primary" data-act="cls-cap-rec" data-cid="${esc(c.id)}" data-key="${esc(x && x.date === today ? key : "")}">${IC.mic(16)}Record This Class</button>` : "";
+    const at = `data-course="${esc(c.id)}" data-key="${esc(key)}" data-title="${esc(title)}"`;
+    return `<div class="cls-cap" role="group" aria-label="Capture this class"><div class="cls-cap-b">${rec}<button type="button" class="btn small" data-act="lec-photos" ${at}>${IC.cam(16)}Add Photos</button><button type="button" class="btn small" data-act="lec-slides" ${at}>${IC.file(16)}Add Slides or Notes</button></div>${for_ || free ? `<p class="mini cls-cap-t">${for_ ? `Photos, slides and notes go with ${esc(for_)}.` : ""}${free ? ` ${esc(free)}` : ""}</p>` : ""}</div>`;
+  }
   function listHtml(c){
     const all = classesOf(c), T = termOf(c), today = todayISO();
     const kinds = kindsOf(all), want = ui.clsKind && ui.clsKind[c.id], pick = want && kinds.includes(want) ? want : "";
     const list = all.filter(x => !pick || x.kind === pick);
     const termLine = `${day(T.from, {month: "short", day: "numeric"})} – ${day(T.until, {month: "short", day: "numeric", year: "numeric"})}`;
-    const hasNow = list.some(x => mondayOf(x.date) === mondayOf(today));
-    const top = `<div class="cls-top">${c2Head("classes", "Classes", all.filter(x => !x.skipped).length || "")}${hasNow && ui.clsPast && ui.clsPast[c.id] ? `<button type="button" class="btn small cls-now" data-act="cls-now">This Week</button>` : ""}</div>
+    const line = examLine(c);
+    const top = `<div class="cls-top">${c2Head("classes", "Classes", all.filter(x => !x.skipped).length || "")}</div>
+      ${line ? `<p class="cls-sum">${esc(line)}</p>` : ""}${all.length ? captureRow(c) : ""}
       <p class="mini cls-term">${T.set ? "" : "About "}${esc(termLine)} <button type="button" class="link-btn" data-act="cls-dates" data-cid="${esc(c.id)}">${T.set ? "Change" : "Set Term Dates"}</button></p>`;
     if (!all.length) return `<section class="c2-card2 c2-box cls-tab" style="--c:${esc(c.color)}">${top}<div class="empty"><strong>No Class Times Yet</strong>Add this course's class times (lectures, labs, discussions, office hours) and every class of the term shows here, each with a page for its notes and recording. <div class="row-actions" style="justify-content:center;margin-top:10px"><button type="button" class="btn small primary" data-act="edit-course" data-id="${esc(c.id)}">Add Class Times</button></div></div></section>`;
     const chips = kinds.length > 1 ? `<div class="cls-kinds ep-days" role="group" aria-label="Show">${[["", "All"]].concat(kinds.map(k => [k, k === "Office Hours" ? k : /(s|x|z|ch|sh)$/i.test(k) ? k + "es" : k + "s"])).map(([k, l]) => `<button type="button" data-act="cls-kind" data-cid="${esc(c.id)}" data-k="${esc(k)}" aria-pressed="${pick === k}">${esc(l)}</button>`).join("")}</div>` : "";
@@ -203,22 +251,20 @@ var SBCLS = null;
       const I = itemsOf(c.id, x.key), past = x.date < today, isToday = x.date === today, isNext = nextUp === x;
       return `<li><button type="button" class="cls-row${isToday ? " is-today" : ""}${past ? " is-past" : ""}${x.skipped ? " is-skip" : ""}${I.n ? " has" : ""}" data-act="cls-open" data-cid="${esc(c.id)}" data-key="${esc(x.key)}">
         <span class="cls-date"><b>${parse(x.date).getDate()}</b><span>${esc(day(x.date, {weekday: "short"}))}</span></span>
-        <span class="cls-main"><b>${esc(x.title)}${isToday ? ` <span class="cls-pill">Today</span>` : isNext ? ` <span class="cls-pill k-next">Next</span>` : ""}</b><span class="mini">${x.skipped ? "No class this week" : esc([x.name, `${fmtTime(x.start)}–${fmtTime(x.end)}`, x.where, x.moved ? "Moved" : ""].filter(Boolean).join(" · "))}</span></span>
+        <span class="cls-main"><b>${esc(x.title)}${isToday ? ` <span class="cls-pill">Today</span>` : isNext ? ` <span class="cls-pill k-next">Next</span>` : ""}</b><span class="mini">${x.skipped ? "No class this week" : esc([x.name, `${fmtTime(x.start)}–${fmtTime(x.end)}`, x.where, x.moved ? "Moved" : ""].filter(Boolean).join(" · "))}</span>${chainChips(I)}</span>
         <span class="cls-has">${badges(I)}</span></button></li>`;
     };
-    const wkNo = w => Math.floor(dayDiff(wk0, w) / 7) + 1;
-    const weekHtml = ([w, xs]) => `<div class="cls-week${w === nowW ? " is-now" : ""}"><h3 class="cls-wk"><span>Week ${wkNo(w)}</span><span class="mini">${esc(day(w, {month: "short", day: "numeric"}))} – ${esc(day(addDays(w, 6), {month: "short", day: "numeric"}))}</span>${w === nowW ? `<span class="cls-pill">This Week</span>` : ""}</h3><ul class="cls-list">${xs.map(row).join("")}</ul></div>`;
-    // Weeks already over fold into one row above this week, so the tab opens on what's happening now (and still opens at the top);
-    // a term that has ended, or hasn't started, shows every week
-    const W = [...weeks.entries()], past = W.some(([w]) => w >= nowW) ? W.filter(([w]) => w < nowW) : [];
-    const rest = W.slice(past.length);
-    let earlier = "";
-    if (past.length) {
-      const xs = past.flatMap(([, v]) => v).filter(x => !x.skipped), withN = xs.filter(x => itemsOf(c.id, x.key).n).length;
-      const open = !!(ui.clsPast && ui.clsPast[c.id]);
-      earlier = `<details class="cls-earlier" data-cid="${esc(c.id)}"${open ? " open" : ""}><summary><span class="cls-e-t"><b>Earlier Weeks</b><span class="mini">${past.length > 1 ? `Weeks ${wkNo(past[0][0])}–${wkNo(past[past.length - 1][0])}` : `Week ${wkNo(past[0][0])}`} · ${xs.length} ${xs.length === 1 ? "class" : "classes"}${withN ? ` · ${withN} with notes or recordings` : ""}</span></span></summary>${past.map(weekHtml).join("")}</details>`;
-    }
-    return `<section class="c2-card2 c2-box cls-tab" style="--c:${esc(c.color)}">${top}${chips}${earlier}${rest.map(weekHtml).join("")}</section>`;
+    const head = (w, xs) => { const wn = Math.floor(dayDiff(wk0, w) / 7) + 1, got = xs.filter(x => itemsOf(c.id, x.key).recs.length).length;
+      return `<h3 class="cls-wk"><span>${w === nowW ? "This Week" : `Week ${wn}`}</span><span class="mini">${esc(day(w, {month: "short", day: "numeric"}))} – ${esc(day(addDays(w, 6), {month: "short", day: "numeric"}))}</span>${w !== nowW && got ? `<span class="mini cls-got">${got} captured</span>` : ""}</h3>`; };
+    const block = (w, xs, how) => how === "open" ? `<div class="cls-week${w === nowW ? " is-now" : ""}">${head(w, xs)}<ul class="cls-list">${xs.map(row).join("")}</ul></div>`
+      : `<details class="cls-week cls-fold"${how === "shown" ? " open" : ""}><summary>${head(w, xs)}</summary><ul class="cls-list">${xs.map(row).join("")}</ul></details>`;
+    const ws = [...weeks.entries()], cur = ws.filter(([w]) => w === nowW), before = ws.filter(([w]) => w < nowW).reverse(), after = ws.filter(([w]) => w > nowW);
+    // with no class this week, the latest week before it shows open instead
+    const body = cur.map(([w, xs]) => block(w, xs, "open")).join("")
+      + (before.length ? `<h3 class="cls-sh">Earlier</h3>` + before.map(([w, xs], i) => block(w, xs, i === 0 ? "shown" : "fold")).join("") : "")
+      + (after.length && !cur.length && !before.length ? after.map(([w, xs]) => block(w, xs, "open")).join("") : "")
+      + (after.length && (cur.length || before.length) ? `<details class="cls-later"><summary><span>Coming Up</span><span class="n">${after.reduce((n, [, xs]) => n + xs.filter(x => !x.skipped).length, 0)}</span></summary>${after.map(([w, xs]) => block(w, xs, "open")).join("")}</details>` : "");
+    return `<section class="c2-card2 c2-box cls-tab" style="--c:${esc(c.color)}">${top}${chips}${body}</section>`;
   }
   // Recordings that don't belong to any class, kept under the class list
   const looseRecs = c => Object.values(state.files || {}).filter(f => f.courseId === c.id && isLec(f) && !recKeyOf(f)).map(f => f.id);
@@ -227,7 +273,7 @@ var SBCLS = null;
     const c = courseOf(cid); if (!c) return;
     const T = termOf(c);
     openSheet(`<form class="sheet">${head("Term Dates")}<div class="sheet-body">
-      <p class="mini" style="margin:0 0 10px">When ${esc(courseLabel(c))}'s classes run. Every class between these dates gets its own page in Lectures.</p>
+      <p class="mini" style="margin:0 0 10px">When ${esc(courseLabel(c))}'s classes run. Every class between these dates gets its own page in Classes.</p>
       <div class="two"><label class="f">First Class<input type="date" name="from" value="${esc(T.from)}" required></label><label class="f">Last Class<input type="date" name="until" value="${esc(T.until)}" required></label></div>
       ${coursesArr().length > 1 ? `<label class="mi-check" style="margin-top:6px"><input type="checkbox" name="all" checked> Use these dates for all my courses</label>` : ""}
       </div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button class="btn primary" data-submit>Save</button></div></form>`, fd => {
@@ -250,7 +296,9 @@ var SBCLS = null;
     const rm = (k, id) => `<button type="button" class="x-btn" data-act="cls-unlink" data-k="${k}" data-id="${esc(id)}" aria-label="Take it off this class (it isn't deleted)" title="Take it off this class (it isn't deleted)">${CLOSE}</button>`;
     const noteLi = n => `<li class="cls-it">${n.wb ? IC.board(16) : IC.note(16)}<button type="button" class="cls-it-main" data-act="cls-note" data-id="${esc(n.id)}"><b>${esc(n.wb ? (String(n.text || "").split("\n")[0] || "Whiteboard") : noteName(n))}</b>${!n.wb && notePeek(n) ? `<span class="mini">${esc(notePeek(n))}</span>` : `<span class="mini">${n.wb ? "Whiteboard" : "Note"}</span>`}${n.via ? `<span class="mini cls-via">${n.via === "rec" ? "With the recording" : "Written during class"}</span>` : ""}</button>${n.via ? "" : rm("note", n.id)}</li>`;
     const fileLi = f => `<li class="cls-it">${IC.file(16)}<button type="button" class="cls-it-main" data-act="cls-file" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="mini">${srcTag(f)}${esc(day(dOf(f.created), {month: "short", day: "numeric"}))}</span></button>${rm("file", f.id)}</li>`;
-    const recLi = f => `<li class="cls-it k-rec">${IC.mic(16)}<button type="button" class="cls-it-main" data-act="lec-view" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="mini">${esc([f.dur && window.SBLEC ? SBLEC.clock(f.dur * 1000) : "", f.tr && f.tr.text ? "Transcript" : "", hasSum(f) ? "Summary" : ""].filter(Boolean).join(" · ") || "Recording")}</span></button>${hasSum(f) ? `<button type="button" class="btn small" data-act="cls-sum" data-id="${esc(f.id)}">Summary</button>` : ""}</li>`;
+    // a captured class: recorded, or from photos, slides or notes (f.lec.src); it opens on its summary, with its chain chips
+    const srcOf = f => (f.lec && f.lec.src) || "";
+    const recLi = f => `<li class="cls-it k-rec">${srcOf(f) === "photo" ? IC.cam(16) : srcOf(f) ? IC.file(16) : IC.mic(16)}<button type="button" class="cls-it-main" data-act="lec-view" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="mini">${esc([f.dur && window.SBLEC ? SBLEC.clock(f.dur * 1000) : "", srcOf(f) === "photo" ? "From photos" : srcOf(f) ? "From slides or notes" : f.tr && f.tr.text ? "Transcript" : "", hasSum(f) ? "Summary" : ""].filter(Boolean).join(" · ") || "Recording")}</span>${chainChips({recs: [f]})}</button>${hasSum(f) ? `<button type="button" class="btn small primary" data-act="lec-view" data-id="${esc(f.id)}">Review Notes</button>` : ""}</li>`;
     const nowish = x.date === todayISO() && minOfDay(Date.now()) >= tMin(x.start) - 20 && minOfDay(Date.now()) <= tMin(x.end) + 10;
     const recOk = window.SBLEC && SBLEC.canAdd && SBLEC.canAdd();
     const nav = (y, dir) => y ? `<button type="button" class="btn small cls-nav is-${dir === "p" ? "prev" : "next"}" data-act="cls-go" data-key="${esc(y.key)}" aria-label="${dir === "p" ? "Previous" : "Next"} class: ${esc(y.title)}, ${esc(day(y.date))}">${dir === "p" ? IC.prev(16) : ""}<span>${esc(y.title)}</span>${dir === "n" ? IC.next(16) : ""}</button>` : `<span></span>`;
@@ -268,9 +316,9 @@ var SBCLS = null;
           <div class="cls-acts"><button type="button" class="btn small primary" data-act="cls-upload">${IC.up(16)}Upload</button><button type="button" class="btn small" data-act="cls-pick">${IC.link(16)}From Studyboard</button><button type="button" class="btn small cls-cloud" data-act="cls-drive">${DRIVE()}Google Drive</button><button type="button" class="btn small cls-cloud" data-act="cls-onedrive">${ONEDRIVE()}OneDrive</button></div>
         </section>
 
-        <section class="cls-sec"><h3><span>Recording</span></h3>
-          ${I.recs.length ? `<ul class="cls-items">${I.recs.map(recLi).join("")}</ul>${(r => r ? window.SBREPLAY.dockHtml(r.id, {compact: true}) : "")(window.SBREPLAY && I.recs.find(SBREPLAY.hasAudio))}` : `<p class="mini cls-empty">${recOk ? (nowish ? "This class is on now. Record it for a transcript and a summary." : "Record the class, or upload a recording, for a transcript and a summary.") : "No recording for this class."}</p>`}
-          ${recOk && !I.recs.length ? `<div class="cls-acts">${nowish || x.date === todayISO() ? `<button type="button" class="btn small primary" data-act="cls-rec">${IC.mic(16)}Record This Class</button>` : ""}<button type="button" class="btn small" data-act="cls-rec-up">${IC.up(16)}Upload a Recording</button></div>` : ""}
+        <section class="cls-sec"><h3><span>Capture This Class</span></h3>
+          ${I.recs.length ? `<ul class="cls-items">${I.recs.map(recLi).join("")}</ul>${(r => r ? window.SBREPLAY.dockHtml(r.id, {compact: true}) : "")(window.SBREPLAY && I.recs.find(SBREPLAY.hasAudio))}` : `<p class="mini cls-empty">${x.date > todayISO() ? "Record it when it's on, or add photos or slides after, for a summary, study notes and cards." : nowish ? "This class is on now. Record it, or add photos of the board or slides, for a summary, study notes and cards." : "Record it, upload a recording, or add photos or slides, for a summary, study notes and cards."}</p>`}
+          ${window.SBLEC && !I.recs.length && !inPreview() ? `<div class="cls-acts">${recOk && (nowish || x.date === todayISO()) ? `<button type="button" class="btn small primary" data-act="cls-rec">${IC.mic(16)}Record This Class</button>` : ""}${x.date <= todayISO() ? `<button type="button" class="btn small" data-act="lec-photos" data-course="${esc(x.cid)}" data-key="${esc(x.key)}" data-title="${esc(`${c ? c.code || c.name : ""} ${x.title}, ${fmtShort(x.date)}`.trim())}">${IC.cam(16)}Add Photos</button><button type="button" class="btn small" data-act="lec-slides" data-course="${esc(x.cid)}" data-key="${esc(x.key)}" data-title="${esc(`${c ? c.code || c.name : ""} ${x.title}, ${fmtShort(x.date)}`.trim())}">${IC.file(16)}Add Slides or Notes</button>` : ""}${recOk ? `<button type="button" class="btn small" data-act="cls-rec-up">${IC.up(16)}Upload a Recording</button>` : ""}</div>` : ""}
         </section>
 
       </div>
@@ -477,7 +525,7 @@ var SBCLS = null;
   }
   // Upload into a class's folder: the files go in Lecture Notes, linked to the class
   // Upload into a class (from its page, or its folder in Files): kept in Studyboard (or in the cloud when uploads are set to go
-  // there), linked to the class, so it shows on the class page in the Lectures tab and in Files > Lecture Notes. On the desktop app
+  // there), linked to the class, so it shows on the class page in the Classes tab and in Files > Lecture Notes. On the desktop app
   // it's written to Files/<course>/Lecture Notes/<date> <class>; with Google Drive or OneDrive connected a copy also goes to
   // <course>/Lectures/<date> <class> there (uploadFiles asks for it)
   async function uploadTo(cid, key, list, msg){
@@ -504,7 +552,7 @@ var SBCLS = null;
     if (!o || !(o.type === "meet" || (o.type === "event" && isClassEvent(o.ev)))) return [];
     const cid = courseIdOf(o), key = classKey(o), x = findClass(cid, key); if (!x) return [];
     const I = itemsOf(cid, key), rows = [];
-    rows.push([IC.note(18), `<button type="button" class="link-btn occv-link" data-act="cls-open" data-cid="${esc(cid)}" data-key="${esc(key)}">${I.n ? "Open Class Notes" : "Add Lecture Notes"}</button>`, esc(I.n ? `${x.title} · ${hasLine(I)}` : `${x.title} · notes, files and the recording in one place`)]);
+    rows.push([IC.note(18), `<button type="button" class="link-btn occv-link" data-act="cls-open" data-cid="${esc(cid)}" data-key="${esc(key)}">${I.n ? "Open Class Notes" : "Add Class Notes"}</button>`, esc(I.n ? `${x.title} · ${hasLine(I)}` : `${x.title} · notes, files and the recording in one place`)]);
     return rows;
   }
 
@@ -529,6 +577,8 @@ var SBCLS = null;
       case "cls-unlink": { const x = cur(); if (!x) return true; tag(el.dataset.k, [id], "", `Taken off ${x.title}`); return true; }
       case "cls-note": { const n = state.notes[id]; if (!n) return true; if (dlg.open) dlg.close(); if (window.SBPRO && SBPRO.openLink) SBPRO.openLink({kind: n.wb ? "board" : "note", id}, 0); else { ui.tab = "notes"; render(); } return true; }
       case "cls-file": { const f = state.files[id]; if (!f) return true; if (f.kind === "file" && window.SBPRO && SBPRO.canRead && SBPRO.canRead(f) && SBPRO.openReader) { if (dlg.open) dlg.close(); SBPRO.openReader(f.id, 0); } else if (f.kind === "link" || f.kind === "cloud") window.open(fileHref(f), "_blank", "noopener"); else fileSheet(f); return true; }
+      // Record This Class from the Classes tab: the recording belongs to today's class when there is one
+      case "cls-cap-rec": { const cid = el.dataset.cid, key = el.dataset.key || ""; const p = key ? PEND = {cid, key, at: Date.now()} : null; setTimeout(() => { if (p) p.arm = true; const b = document.createElement("button"); b.hidden = true; b.dataset.act = "lec-open"; b.dataset.course = cid; document.body.appendChild(b); b.click(); b.remove(); }, 0); return true; }
       case "cls-rec": { const x = cur(); if (!x) return true; const p = PEND = {cid: x.cid, key: x.key, at: Date.now()}; if (dlg.open) dlg.close(); setTimeout(() => { p.arm = true; const b = document.createElement("button"); b.hidden = true; b.dataset.act = "lec-open"; b.dataset.course = x.cid; document.body.appendChild(b); b.click(); b.remove(); }, 0); return true; }
       case "cls-rec-up": { const x = cur(); if (!x) return true; PEND = {cid: x.cid, key: x.key, at: Date.now(), arm: true}; const prev = ui.courseId; ui.courseId = x.cid; const b = document.createElement("button"); b.hidden = true; b.dataset.act = "lec-add-up"; document.body.appendChild(b); b.click(); b.remove(); ui.courseId = prev;
         const p = PEND, inp = [...document.querySelectorAll('input[type="file"]')].pop(); if (inp) inp.addEventListener("cancel", () => { if (PEND === p) PEND = null; }, {once: true}); return true; }
@@ -539,17 +589,7 @@ var SBCLS = null;
     return false;
   });
 
-  // This Week: glide down so the current week sits in the middle of the screen
-  hook("act", act => {
-    if (act !== "cls-now") return false;
-    const w = document.querySelector(".cls-week.is-now"); if (!w) return true;
-    const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    w.scrollIntoView({block: "center", behavior: still ? "auto" : "smooth"});
-    return true;
-  });
-
-  // The Lectures tab opens at the top, on this week (the weeks before it folded away); Earlier Weeks stays open across redraws
-  document.addEventListener("toggle", e => { const d = e.target; if (d && d.matches && d.matches(".cls-earlier") && d.dataset.cid && !!(ui.clsPast && ui.clsPast[d.dataset.cid]) !== d.open) { ui.clsPast = Object.assign({}, ui.clsPast, {[d.dataset.cid]: d.open}); scheduleRender(); } }, true);
+  // The Classes tab opens at the top, with this week first
 
   // Back to top: once the class list is scrolled well down, a round arrow sits just above the add button (or in its corner
   // when there is none); a tap glides back to the top of the page

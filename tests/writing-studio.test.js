@@ -108,6 +108,12 @@ ok(T.some(t => /^warn: Never cited: Heat and health/.test(t)), "a source never c
 ok(T.some(t => /^err: Not in your sources: \(Johnson, 2018\)/.test(t)), "a citation that matches no source");
 ok(T.some(t => /^err: Quote without a citation: “shade from street trees/.test(t)), "a quote without a citation");
 ok(T.some(t => /^err: Cited but not in your References list: Urban trees/.test(t)), "a cited source missing from the list");
+{ // a quote that ends its sentence inside the marks: the next sentence's citation doesn't cover it
+  const d2 = `Parks matter. As one study put it, "shade from street trees lowers the temperature of sidewalks for people waiting." Parks are cooler than the blocks around them (Smith, 2021).\nTrees help, "a canopy over the bus stop cuts the heat a rider feels by a lot" (Lee & Ng, 2019).`;
+  const T2 = CITE.check(d2, src, {style: "apa", kind: "author-date", label: "APA"}).issues.map(x => x.k + ": " + x.t);
+  ok(T2.some(t => /^err: Quote without a citation: “shade from street trees/.test(t)), "a quote ending its sentence isn't covered by the next sentence's citation");
+  ok(!T2.some(t => /Quote without a citation: “a canopy/.test(t)), "a quote cited right after it still counts as cited");
+}
 ok(T.some(t => /In APA, write \(Smith, 2021\)/.test(t)) && R.issues.some(x => /put a comma between the author and the year/i.test(x.d)), "an APA slip: (Smith 2021)");
 ok(T.some(t => /^err: The assignment asks for at least 4 scholarly sources: you cite 2/.test(t)), "the assignment's minimum");
 ok(!T.some(t => /asks for APA/.test(t)), "the right style isn't flagged");

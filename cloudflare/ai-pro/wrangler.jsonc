@@ -14,9 +14,11 @@
   // Whisper (lecture transcription) and bge-m3 (search by meaning) on Workers AI
   "ai": { "binding": "AI" },
   "durable_objects": {
-    "bindings": [{ "name": "STUDENT", "class_name": "StudentMeter" }, { "name": "TOTALS", "class_name": "DayTotals" }]
+    "bindings": [{ "name": "STUDENT", "class_name": "StudentMeter" }, { "name": "TOTALS", "class_name": "DayTotals" },
+      // The app check (src/attest.js): App Attest keys and one-time challenges per student, and each day's counts
+      { "name": "ATTEST", "class_name": "AttestKeys" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StudentMeter", "DayTotals"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StudentMeter", "DayTotals"] }, { "tag": "v2-attest", "new_sqlite_classes": ["AttestKeys"] }],
   "vars": {
     "SUPABASE_URL": "https://pivcmrqcjseycjkbocmc.supabase.co",
     "SUPABASE_KEY": "sb_publishable_hoKTO5FRblXqHs6MvO686Q_81c5_gvd",
@@ -48,13 +50,28 @@
     "FIRST_DECK_OFF": "",
     // YouTube videos each paid Pro student can turn into notes and cards a month (at most 100; "0" turns them off)
     "YOUTUBE_MONTHLY": "10",
-    // The free weeks' taste of Studyboard AI (README, "The free weeks' taste"): off until TRIAL_AI is "1"
+    // The free weeks' taste of Studyboard AI (README, "The free weeks' taste"): on while TRIAL_AI is "1" ("" turns it off)
     "TRIAL_AI": "",
     "TRIAL_EARLY_USD": "0.012",
     "TRIAL_MID_USD": "0.004",
     "TRIAL_LATE_USD": "0.008",
     "TRIAL_TOTAL_USD": "0.09",
     "TRIAL_MONTH_USD": "20",
-    "TRIAL_POOL_USD": ""
+    "TRIAL_POOL_USD": "",
+    // Starter AI (README, "Starter AI"): a new account's first 2 months of AI for the Pro tools; off unless STARTER_AI is "1".
+    // The amounts are starterConfig's defaults in src/pro.js; set STARTER_* here only to change them. Needs the secret
+    // SUPABASE_SERVICE_KEY for the stats page's figures and the free uses' server count.
+    "STARTER_AI": "1",
+    // The app check (README, "App check"): "off", "log", "enforce-starter" or "enforce-all". Off until set. Secrets, not here:
+    // ATTEST_SECRET (32+ random characters, signs the hour-long sessions), GOOGLE_SERVICE_ACCOUNT (the Play Integrity service account's JSON key)
+    "ATTEST_MODE": "",
+    // "<Apple Team ID>.com.studyboardapp.studyboard"; "development" in ATTEST_IOS_ENV also accepts Xcode builds' keys
+    "ATTEST_IOS_APP_ID": "",
+    "ATTEST_IOS_ENV": "",
+    "ATTEST_ANDROID_PACKAGE": "com.studyboardapp.studyboard",
+    // Play Console > Test and release > App integrity > App signing key certificate SHA-256 (comma-separated: old and new during a key change)
+    "ATTEST_ANDROID_CERT_SHA256": "",
+    "ATTEST_GCP_PROJECT_NUMBER": "",
+    "ATTEST_SESSION_MINUTES": "60"
   }
 }

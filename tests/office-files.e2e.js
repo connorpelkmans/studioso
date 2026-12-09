@@ -98,7 +98,6 @@ const cachePut = (page, list) => page.evaluate(list => new Promise((res, rej) =>
     ok(rd.pages >= 1 && /of \d/.test(rd.of) && /Slide 1/.test(rd.label), "the reader shows the slides: " + JSON.stringify(rd));
     ok(!rd.edit && !rd.dl, "PDF-only tools (Edit, Download PDF) aren't offered for slides");
     // Highlight a word on the slide
-    await pp.click('[data-act="pdr-mode"][data-id="mark"]'); await pp.waitForTimeout(150);
     const sel = await pp.evaluate(() => {
       const w = document.createTreeWalker(document.querySelector(".pdr-page .pdr-office"), NodeFilter.SHOW_TEXT); let t;
       while ((t = w.nextNode())) if (t.data.trim().length > 3) break;

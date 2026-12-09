@@ -425,9 +425,9 @@ const CMAP = (() => {
 const BETA = false; // out of beta
 const betaHead = html => BETA ? html.replace(/(<span class="sh-kick">[^<]*)(<\/span>)/, '$1<span class="sb-beta" title="Beta: still being improved">Beta</span>$2').replace(/(<span class="g2-ring sh-ring"[^>]*>)/, '$1<span class="sb-beta sb-beta-alt" aria-hidden="true">Beta</span>') : html;
 /* Concept maps are free for everyone. Pro: map styles, videos and embeds, pictures, any colour, links to a PDF page or lecture moment,
-   Scan a Drawing, and Colour by Knowledge (with the flashcards and quiz questions attached to ideas, and matching them) */
+   Scan a Drawing, and attaching or matching flashcards and quiz questions to ideas. Colour by Knowledge is free for everyone: it shows
+   the student's own flashcard and quiz results, as the exam's topic map does. */
 const isLocked = () => !!(window.SBPRO && SBPRO.locked());
-const PRO_KNOW = "Colour by Knowledge is part of Studyboard Pro: each idea takes the colour of how well you know it, from your flashcard and quiz results.";
 const ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.6"/><circle cx="4.5" cy="6" r="2"/><circle cx="19.5" cy="6" r="2"/><circle cx="5.5" cy="19" r="2"/><circle cx="18.5" cy="18.5" r="2"/><path d="M6.3 7l3.6 3.4M17.7 7l-3.6 3.4M7.2 17.8l2.9-3.9M16.9 17.2l-2.9-3.2"/></svg>';
 const KIND = {course: ["Course", "#2F6FE4"], exam: ["Exam", "#D64545"], topic: ["Topic", "#7C5CFF"], note: ["Note", "#C98A1B"], board: ["Whiteboard", "#E8590C"], deck: ["Deck", "#1C7ED6"], file: ["File", "#5F6B7A"], lecture: ["Lecture Recording", "#0C8599"], class: ["Class", "#0CA678"], idea: ["Your Idea", "#D6336C"]};
 const CONF = {weak: ["Shaky", "#E03131"], ok: ["OK", "#E8A317"], strong: ["Strong", "#2F9E44"]};
@@ -645,7 +645,7 @@ function atPanel(n, kind){
   kind = kind === "lec" ? "lec" : "pdf";
   if (window.SBPRO && SBPRO.locked()) { PLAN.openSheet("Linking a concept map to your PDFs and lectures is part of Studyboard Pro."); return; }
   const P = M.el.querySelector(".cm-panel"), all = atFiles(M.own), fs = all.filter(kind === "lec" ? isLec : isPdf), same = n.at && (kind === "lec" ? n.at.t != null : !!n.at.p), cur = same ? n.at : {}, pdfs = kind === "pdf" ? fs : [], lecs = kind === "lec" ? fs : [];
-  if (!fs.length) { P.innerHTML = `<p class="mini" style="margin:0">${kind === "lec" ? `Record a lecture in this course (Record Lecture on the course page) and you can link <b>${esc(n.label)}</b> to the moment it's taught.` : `Add a PDF to this course's Files and you can link <b>${esc(n.label)}</b> to the page it's on.`} <button type="button" class="link-btn" data-cm="err-x">OK</button></p>`; return; }
+  if (!fs.length) { P.innerHTML = `<p class="mini" style="margin:0">${kind === "lec" ? `Capture a class in this course (Record This Class on the course page) and you can link <b>${esc(n.label)}</b> to the moment it's taught.` : `Add a PDF to this course's Files and you can link <b>${esc(n.label)}</b> to the page it's on.`} <button type="button" class="link-btn" data-cm="err-x">OK</button></p>`; return; }
   const now = window.SBREPLAY && SBREPLAY.state ? SBREPLAY.state() : {}, pick = state.files[cur.f] ? cur.f : now.fid && lecs.some(f => f.id === now.fid) ? now.fid : fs[0].id;
   const opt = f => `<option value="${esc(f.id)}" ${f.id === pick ? "selected" : ""}>${esc(f.name || "Untitled")}</option>`;
   P.innerHTML = `<form class="cm-atf"><label class="lh" for="cmAtF">${kind === "lec" ? "Link" : "Link"} <b>${esc(trunc(n.label, 40))}</b> to ${kind === "lec" ? "a Lecture Moment" : "a PDF Page"}</label>
@@ -750,11 +750,12 @@ function rebuild(keepView){
   if (!keepView) fit();
   return true;
 }
-function fit(){
+// all: the Fit button, the student asking to see the whole map, which may go smaller on a phone (down to about 6px labels)
+function fit(all){
   const b = bounds(); if (!b) return;
   const cv = M.el && M.el.querySelector(".cm-canvas"), W = cv ? cv.clientWidth : 900, H = cv ? cv.clientHeight : 600;
   // on a small screen the whole map would be too small to read: keep labels legible (about 11px) and centre on the middle node; the rest is a drag away
-  const k0 = Math.min(W / (b.w + 120), H / (b.h + 120)), floor = W < 700 ? 0.85 : 0.3, k = Math.max(floor, Math.min(1.4, k0));
+  const k0 = Math.min(W / (b.w + 120), H / (b.h + 120)), floor = W < 700 && !all ? 0.85 : W < 700 ? 0.45 : 0.3, k = Math.max(floor, Math.min(1.4, k0));
   // centred on the middle of everything; when that can't all fit, as much as fits, with the course (or exam) in the centre still on screen
   const c = [b.x + b.w / 2, b.y + b.h / 2];
   if (k0 < floor) { const r = M.pos.root || [0, 0], mx = W * 0.32 / k, my = H * 0.32 / k; c[0] = Math.max(r[0] - mx, Math.min(r[0] + mx, c[0])); c[1] = Math.max(r[1] - my, Math.min(r[1] + my, c[1])); }
@@ -799,7 +800,7 @@ function open(kind, id, map){
   const same = M.own && M.own.kind === o.kind && M.own.id === o.id && M.own.map === o.map;
   // a map always opens with its menus and panels closed (Map Style, a box's Style, a toolbar menu, a colour picker...), even if they were open when it closed
   Object.assign(M, {own: o, sel: "", selE: "", connect: "", quiz: null, sug: null, err: "", busy: false, menu: "", looks: false, lookScrolled: false, styleOpen: false, cardsOpen: false, made: null, pick: "", lastTap: null});
-  if (!same) { M.loose = false; M.know = o.kind === "exam" && !isLocked(); M.undoS = []; M.redoS = []; }
+  if (!same) { M.loose = false; M.know = o.kind === "exam"; M.undoS = []; M.redoS = []; }
   const c = courseOf(o.kind === "course" ? o.id : ownerObj(o).courseId);
   const mp = mapOf(o); M.imgTry = {};
   // one slim bar (name, tools, close) so the map gets the room; on a phone the tools take a second line
@@ -1289,7 +1290,7 @@ function tools(){
       item("quiz", `${mi('<path d="M4 6h16M4 12h10M4 18h7"/>')} Fill In the Map`, M.g.nodes.filter(n => !n.root && n.deg).length >= 3 ? "" : "disabled") + item("cards", `${mi('<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>')} ${mapDeck(M.own) ? "Update Flashcards" : "Make Flashcards"}`)
       + item("matchall", `${AI_ICON} Match Cards to Ideas${pro}`)
       + (weak ? item("shaky", `${mi('<circle cx="12" cy="12" r="8"/><path d="M12 8v4M12 16h.01"/>')} Review ${weak} Shaky Idea${weak === 1 ? "" : "s"}`) : ""))
-    + `<label class="cm-chiptog${M.know ? " on" : ""}" title="Colour each idea by your flashcard and quiz results"><input type="checkbox" data-cm="know" aria-label="Colour by Knowledge" ${M.know ? "checked" : ""}><span class="cm-kdots" aria-hidden="true"><i></i><i></i><i></i></span><span class="cm-ml">Colour by Knowledge</span><span class="cm-ms">Knowledge</span>${pro}</label>`
+    + `<label class="cm-chiptog${M.know ? " on" : ""}" title="Colour each idea by your flashcard and quiz results"><input type="checkbox" data-cm="know" aria-label="Colour by Knowledge" ${M.know ? "checked" : ""}><span class="cm-kdots" aria-hidden="true"><i></i><i></i><i></i></span><span class="cm-ml">Colour by Knowledge</span><span class="cm-ms">Knowledge</span></label>`
     + (weak ? `<button type="button" class="btn small cm-shaky" data-cm="shaky" title="Review the cards for your shaky ideas">${weak} Shaky</button>` : "")
     + `<button type="button" class="btn small cm-mb${M.looks ? " on" : ""}" data-cm="looks" aria-expanded="${!!M.looks}" title="Map Style: a look for the whole map">${mi('<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 3-3.5 3H16a2 2 0 0 0-1.5 3.3A2 2 0 0 1 12 22z"/>')}<span class="cm-ml">Map Style</span></button>`
     + fire("cm-tools", M.own).filter(Boolean).join("") + `<span class="spacer"></span>`
@@ -1646,8 +1647,8 @@ async function onClick(e){
       const nm = !v ? "Plain" : v === "theme" ? "Match My Theme" : /^t-/.test(v) ? skinName(v.slice(2)) : (CMPACK.P[v] || {}).name || v;
       saveUser(userOf(M.own), `Changed the map style to ${nm}`, {pack: v || "plain"}); paint(); return;
     }
-    case "evp": if (isLocked()) { PLAN.openSheet("Attaching flashcards and quiz questions to ideas is part of Studyboard Pro, with Colour by Knowledge."); return; } if (n) evPanel(n); return;
-    case "matchall": if (isLocked()) { PLAN.openSheet("Matching your cards to ideas is part of Studyboard Pro, with Colour by Knowledge."); return; } matchAll(); return;
+    case "evp": if (isLocked()) { PLAN.openSheet("Attaching flashcards and quiz questions to ideas is part of Studyboard Pro."); return; } if (n) evPanel(n); return;
+    case "matchall": if (isLocked()) { PLAN.openSheet("Matching your cards to ideas is part of Studyboard Pro."); return; } matchAll(); return;
     case "made-x": M.made = null; panel(); return;
     case "study-deck": { const id = M.made && M.made.deck; M.made = null; if (id && state.decks[id]) { if (dlg.open) dlg.close(); setTimeout(() => startStudy([id]), 0); } return; }
     case "desel": M.sel = ""; M.selE = ""; M.pick = ""; lite(); return;
@@ -1655,8 +1656,8 @@ async function onClick(e){
     case "export": exportMap(b.dataset.v); return;
     case "in": zoomAt(1.25); break;
     case "out": zoomAt(0.8); break;
-    case "fit": fit(); paint(); break;
-    case "know": if (b.checked && isLocked()) { b.checked = false; PLAN.openSheet(PRO_KNOW); return; } M.know = b.checked; M.kc = null; paint(); break;
+    case "fit": fit(true); paint(); break;
+    case "know": M.know = b.checked; M.kc = null; paint(); break;
     case "cards": cardsPanel(); break;
     case "cards-x": M.cardsOpen = false; panel(); break;
     case "cards-go": makeCards(!!M.both); break;
@@ -2134,7 +2135,7 @@ function listHtml(){
     ${typeof chipsHtml === "function" ? chipsHtml() : ""}${q ? `<div class="search-note">Showing maps that match “${esc(String(ui.q).trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
     ${list.length ? `<div class="cm-grid${sort === "course" ? " by-course" : ""}" data-rv-kind="maps">${cards}</div>` : `<div class="empty${all.length ? "" : " sb-es"}" style="margin-top:14px">${all.length || typeof emptyArt !== "function" ? "" : emptyArt("maps")}<strong>${all.length ? "No Maps Match" : "No Concept Maps Yet"}</strong>${all.length ? "Try another course or search." : "Map how a course fits together: start from the notes, decks and exam topics you've linked, or from a blank page."}${all.length ? "" : `<div class="row-actions" style="justify-content:center;margin-top:12px"><button class="btn primary" data-act="cm-new">Create a Map${pro}</button></div>`}</div>`}`;
 }
-if (window.SBPRO) SBPRO.addFeature({id: "cmap", name: "Concept Maps", free: "Maps, 14 Plain Styles", pro: "Every Style and Extra", where: "Concept maps are free. Pro adds every theme and subject style, pictures, videos and embeds, any colour, links to PDF pages and lecture moments, Scan a Drawing and Colour by Knowledge", icon: '<circle cx="12" cy="12" r="2.6"/><circle cx="4.5" cy="6" r="2"/><circle cx="19.5" cy="6" r="2"/><circle cx="5.5" cy="19" r="2"/><circle cx="18.5" cy="18.5" r="2"/><path d="M6.3 7l3.6 3.4M17.7 7l-3.6 3.4M7.2 17.8l2.9-3.9M16.9 17.2l-2.9-3.2"/>'});
+if (window.SBPRO) SBPRO.addFeature({id: "cmap", name: "Concept Maps", free: "Maps, 14 Plain Styles", pro: "Every Style and Extra", where: "Concept maps are free. Pro adds every theme and subject style, pictures, videos and embeds, any colour, links to PDF pages and lecture moments, Scan a Drawing, and matching your cards to ideas. Colour by Knowledge is free", icon: '<circle cx="12" cy="12" r="2.6"/><circle cx="4.5" cy="6" r="2"/><circle cx="19.5" cy="6" r="2"/><circle cx="5.5" cy="19" r="2"/><circle cx="18.5" cy="18.5" r="2"/><path d="M6.3 7l3.6 3.4M17.7 7l-3.6 3.4M7.2 17.8l2.9-3.9M16.9 17.2l-2.9-3.2"/>'});
 
 /* Export (the ⋯ menu): the whole map as a picture (PNG or JPG), a PDF, or a Word file with the picture and an outline to study from.
    The picture is the map's own drawing: its SVG, copied with the styles it's drawn with (so its Map Style, colours and Colour by Knowledge

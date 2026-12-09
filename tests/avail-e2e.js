@@ -1,7 +1,8 @@
 // Browser checks for availability blocks (Playwright + Chromium)
 const {chromium, executablePath} = require("./pw");
 // On a phone the Schedule's Availability button sits in its Options menu
-const openAvail = async p => { await p.evaluate(() => { const d = document.querySelector("details.ph-more:not([open])"); if (d && d.querySelector('[data-act="avail-open"]')) d.open = true; }); await p.click('[data-act="avail-open"] >> visible=true >> nth=0'); };
+// (Schedule Settings opens on its Availability tab)
+const openAvail = async p => { await p.evaluate(() => { const d = document.querySelector("details.ph-more:not([open])"); if (d && d.querySelector('[data-act="sch-settings"],[data-act="avail-open"]')) d.open = true; }); await p.click(':is([data-act="sch-settings"],[data-act="avail-open"]) >> visible=true >> nth=0'); };
 const path = require("path"), fs = require("fs"), assert = require("assert");
 const OUT = process.argv[2] || "/tmp/avail-shots", FILE = "file://" + path.join(__dirname, "..", "index.html");
 fs.mkdirSync(OUT, {recursive: true});
@@ -62,7 +63,7 @@ const blocks = p => p.evaluate(() => window.__sbAvail.state().blocks);
 
     await p.evaluate(() => window.__sbAvail.view({tab: "schedule"}));
     await p.waitForSelector(".sch-nav");
-    ok(await p.locator('.sch-nav [data-act="avail-open"]').count() === 1, tag + " Availability button in the schedule");
+    ok(await p.locator('.sch-nav [data-act="sch-settings"]').count() === 1, tag + " Schedule Settings button (Availability and School Schedule) in the schedule");
     await addBlock(p, {type: "class", title: "Anatomy lab", days: [3], start: "13:00", end: "15:00"});
     await addBlock(p, {type: "work", title: "Cafe shift", days: [1, 4], start: "16:00", end: "21:00", bufB: 20, bufA: 10, shot: `02-form-${tag}.png`});
     await addBlock(p, {type: "shift", title: "Ward placement", days: [2, 5], every: 2, start: "07:00", end: "15:30"});
