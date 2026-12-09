@@ -128,6 +128,7 @@ If you run `supabase-groups.sql` or `supabase-calendar-feed.sql` later, run `sup
 | `supabase-functions/create-checkout/index.ts` | `create-checkout` | On | `supabase functions deploy create-checkout` |
 | `supabase-functions/create-portal-session/index.ts` | `create-portal-session` | On | `supabase functions deploy create-portal-session` |
 | `supabase-functions/entitlement-token/index.ts` | `entitlement-token` | On | `supabase functions deploy entitlement-token` |
+| `supabase-functions/theme-pack/index.ts` | `theme-pack` | **Off** (checks the sign-in itself; guests may preview) | `supabase functions deploy theme-pack --no-verify-jwt` (see THEME-PACKS.md) |
 | `supabase-functions/capture-task/index.ts` | `capture-task` | Off | `supabase functions deploy capture-task --no-verify-jwt` |
 | `supabase-functions/error-ingest/index.ts` | `error-ingest` | Off | `supabase functions deploy error-ingest --no-verify-jwt` |
 | `supabase-functions/capture-email/index.ts` | `capture-email` | Off | `supabase functions deploy capture-email --no-verify-jwt` |
