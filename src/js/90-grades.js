@@ -1174,11 +1174,11 @@
   viewCourseDetail = function(c){
     const html = origDetail.apply(this, arguments);
     const tab = (ui.courseTab === "grades" || (ui.courseTab === "lectures" && window.SBLEC)) && ui.courseTabFor === c.id ? ui.courseTab : "info";
-    // the tabs sit inside the course header (<!--cd-tabs-->); the page body starts at <!--cd-body-->
+    // the tabs sit inside the course header (<!--cd-tabs-->), the same header on every tab; the page body starts at <!--cd-body-->
     const mb = html.indexOf("<!--cd-body-->");
     if (mb >= 0) {
       const tabsM = courseTabs(tab, [["info", "Overview"], ["grades", "Grades"]].concat(window.SBLEC ? [["lectures", "Classes"]] : []));
-      const head = html.slice(0, mb).replace("<!--cd-tabs-->", tabsM).replace('class="detail-head c2-head"', tab === "info" ? 'class="detail-head c2-head"' : 'class="detail-head c2-head c2-sub"'), body = html.slice(mb);
+      const head = html.slice(0, mb).replace("<!--cd-tabs-->", tabsM), body = html.slice(mb);
       if (tab === "grades") { try { return head + (c.dropped ? `<p class="mini gr-drop-note" role="note" style="margin:0 0 10px"><b>Dropped (W).</b> This course is left out of your average and GPA. Its marks are kept here.</p>` : "") + gradeCard(c); } catch (err) { console.warn("grades: card", err); return html; } }
       if (tab === "lectures") return head + (window.SBCLS ? SBCLS.listHtml(c) + SBLEC.listHtml(c, {quiet: true, title: "Other Recordings", skip: new Set(lecturesSkip(c))}) : SBLEC.listHtml(c));
       return head + body;

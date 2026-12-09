@@ -51205,11 +51205,11 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   viewCourseDetail = function(c){
     const html = origDetail.apply(this, arguments);
     const tab = (ui.courseTab === "grades" || (ui.courseTab === "lectures" && window.SBLEC)) && ui.courseTabFor === c.id ? ui.courseTab : "info";
-    // the tabs sit inside the course header (<!--cd-tabs-->); the page body starts at <!--cd-body-->
+    // the tabs sit inside the course header (<!--cd-tabs-->), the same header on every tab; the page body starts at <!--cd-body-->
     const mb = html.indexOf("<!--cd-body-->");
     if (mb >= 0) {
       const tabsM = courseTabs(tab, [["info", "Overview"], ["grades", "Grades"]].concat(window.SBLEC ? [["lectures", "Classes"]] : []));
-      const head = html.slice(0, mb).replace("<!--cd-tabs-->", tabsM).replace('class="detail-head c2-head"', tab === "info" ? 'class="detail-head c2-head"' : 'class="detail-head c2-head c2-sub"'), body = html.slice(mb);
+      const head = html.slice(0, mb).replace("<!--cd-tabs-->", tabsM), body = html.slice(mb);
       if (tab === "grades") { try { return head + (c.dropped ? `<p class="mini gr-drop-note" role="note" style="margin:0 0 10px"><b>Dropped (W).</b> This course is left out of your average and GPA. Its marks are kept here.</p>` : "") + gradeCard(c); } catch (err) { console.warn("grades: card", err); return html; } }
       if (tab === "lectures") return head + (window.SBCLS ? SBCLS.listHtml(c) + SBLEC.listHtml(c, {quiet: true, title: "Other Recordings", skip: new Set(lecturesSkip(c))}) : SBLEC.listHtml(c));
       return head + body;
@@ -118891,7 +118891,7 @@ function classBtn(cid, start, s, e, now){
     // from 10 minutes before and during the class, the class card above the timeline has Record This Class
     if (ph !== "after") { const x = classNow(); if (x && x.c.id === cid && x.start === start && MOMENTS.lectureCard(S().lecture, x.key)) return ""; }
     const free = freeTag("lecture");
-    if (ph === "after") return `<button type="button" class="dtl-act" data-act="pm-up" data-id="${esc(cid)}" aria-label="Add a recording of today's ${esc(name)} class${esc(free)}">${MIC}Add Recording</button>`;
+    if (ph === "after") return `<button type="button" class="dtl-act" data-act="pm-up" data-id="${esc(cid)}" aria-label="Add a recording of today's ${esc(name)} class${esc(free)}">${MIC}<span>Add</span><span class="dtl-x">&nbsp;Recording</span></button>`;
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return "";
     return `<button type="button" class="dtl-act rec" data-act="pm-go" data-kind="lecture" data-id="${esc(cid)}" aria-label="Record ${esc(name)}${ph === "before" ? ", starting soon" : ", on now"}${esc(free)}"><i aria-hidden="true"></i>Record</button>`;
   } catch (e) { return ""; }
@@ -119022,6 +119022,10 @@ css.textContent = `.pmo-card{border-left:4px solid var(--c,var(--accent))}
 @media (prefers-reduced-motion:no-preference){.dtl-act.rec-live i{animation:pmo-pulse 1.4s ease-in-out infinite}}
 @keyframes pmo-pulse{50%{opacity:.25}}
 .dtl-act:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dtl-act svg{flex:none}
+/* a short class's tile is narrow: its button says just "Add" beside the mic and spans the tile (the full name stays its aria-label) */
+.dtl-c:has(> .dtl-act){container:dtlc / inline-size}
+@container dtlc (max-width:142px){.dtl-act{justify-self:stretch;justify-content:center;padding-inline:6px}.dtl-act .dtl-x{display:none}}
 .dtl-c:has(> .dtl-act){min-width:132px}.dtl-c.past:has(.dtl-act){opacity:1}.dtl-c.past:has(.dtl-act) > :not(.dtl-act){opacity:.5}`;
 document.head.appendChild(css);
 })();
