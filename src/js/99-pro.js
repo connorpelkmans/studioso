@@ -641,6 +641,8 @@ var SBPRO = null;
 .pro-peek{display:grid;position:relative;border-radius:10px;overflow:hidden;min-width:0}
 .pro-peek > *{grid-area:1/1;min-width:0}
 .pro-peek-in{filter:blur(9px);opacity:.7;user-select:none;-webkit-user-select:none;pointer-events:none;display:grid;gap:8px}
+/* the blur fades out toward the box's edges rather than being cut off square there (overflow:hidden clips the blurred spill) */
+.pro-peek-in{--pk-f:20px;-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent),linear-gradient(to bottom,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent),linear-gradient(to bottom,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent);mask-composite:intersect}
 .pro-peek-cta{align-self:center;justify-self:center;z-index:1;display:grid;justify-items:center;gap:8px;max-width:calc(100% - 24px);margin:10px 12px;padding:10px 14px;text-align:center;color:var(--ink);background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 .pro-peek-cta p{margin:0;font-size:.9rem;line-height:1.4}
 .sb-locked{min-height:120px}

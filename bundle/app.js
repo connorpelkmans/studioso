@@ -16475,16 +16475,18 @@ function ribbonHtml(week, pick, late){
 }
 /* Heads Up: everything Today's Plan wants you to know, in one block instead of a stack of cards.
    - Busy days ahead: they push more of the work into today than your usual pace, so it offers to add the difference.
-   - Short of time before a deadline, and which work gives the fewest marks for the time.
+   - Short of time before a deadline, and which work gives the fewest marks for the time (Not Today hides it for the day).
    - The gap between how ready you feel for your next exam and what your flashcards and quizzes say.
    - How an exam went: a short reflection once its mark is in (from any source: the mark sheet, school sync, Paste Grades).
    - Closed work (past due, late work not accepted): it gets no time, and is mentioned until you mark it done or tap Got It. */
-const CLOSED_LS = "studyboard:closedSeen", BUSY_LS = "studyboard:busyHide", GAPHIDE_LS = "studyboard:gapHide";
+const CLOSED_LS = "studyboard:closedSeen", BUSY_LS = "studyboard:busyHide", GAPHIDE_LS = "studyboard:gapHide", CRUNCH_LS = "studyboard:crunchHide";
 const lsObj = k => { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } };
 const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713", ws: "\u270E", owl: "\u263E", ftg: "\u2197", finals: "\u2605"})[k] || "i";
 function planNotes(F, inView, crunchMain){
   const rows = [], today = todayISO();
-  // Short of time comes first: it changes what to do today
+  // Short of time comes first: it changes what to do today. Not Today hides it until tomorrow, or until another deadline is the short one
+  const cid = F.crunch && F.crunch.t ? String(F.crunch.t.id) : "";
+  if (crunchMain && cid && (() => { try { return localStorage.getItem(CRUNCH_LS) === today + "|" + cid; } catch (e) { return false; } })()) crunchMain = null;
   const b = F.busyAhead;
   const busy = b && (() => { try { return localStorage.getItem(BUSY_LS) !== today; } catch (e) { return true; } })() ? (() => {
     const name = d => dayDiff(today, d.d) === 1 ? "Tomorrow" : parse(d.d).toLocaleDateString(undefined, {weekday: "long"});
@@ -16492,11 +16494,11 @@ function planNotes(F, inView, crunchMain){
     const and = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0];
     const same = b.days.length > 1 && b.days[0].what && b.days.every(d => d.what === b.days[0].what);
     const list = same ? and(b.days.map(name)) + ` (${b.days[0].what})` : and(b.days.map(d => name(d) + (d.what ? ` (${d.what})` : "")));
-    return {list: esc(list), many: b.days.length > 1, acts: `<button class="btn small primary" data-act="today-set" data-id="${b.to}">Make Today ${fmtHM(b.to)}</button><button class="btn small" data-act="busy-hide">Not Today</button>`};
+    return {list: esc(list), many: b.days.length > 1, acts: `<button class="btn small primary" data-act="today-set" data-id="${b.to}">Make Today ${fmtHM(b.to)}</button><button class="btn small" data-act="busy-hide"${crunchMain && cid ? ` data-id="${esc(cid)}"` : ""}>Not Today</button>`};
   })() : null;
   // Short of time and busy days ahead both ask for more time today: one row, one button
   if (crunchMain && busy) rows.push({k: "warn", main: `${crunchMain.head} ${busy.list} ${busy.many ? "are" : "is"} busy too, so add <b>${fmtHM(b.add)}</b> today.`, acts: busy.acts, cls: "pn-busy"});
-  else if (crunchMain) rows.push({k: "warn", main: crunchMain.head + " " + crunchMain.tip});
+  else if (crunchMain) rows.push({k: "warn", main: crunchMain.head + " " + crunchMain.tip, acts: cid ? `<button class="btn small" data-act="crunch-hide" data-id="${esc(cid)}">Not Today</button>` : ""});
   else if (busy) rows.push({k: "busy", main: `<b>Busy days ahead.</b> ${busy.list} ${busy.many ? "leave" : "leaves"} little study time, so add <b>${fmtHM(b.add)}</b> today.`, acts: busy.acts});
   // How ready you feel against your results, for the nearest exam with a clear gap (hidden for the day with Got It)
   const gh = lsObj(GAPHIDE_LS);
@@ -16910,7 +16912,7 @@ const COURSE_ICONS = {
   law: ["Law", '<path class="a" d="M2 14h6a3 3 0 0 1-6 0zM16 14h6a3 3 0 0 1-6 0z"/><path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7M5 7l3 7M19 7l-3 7M19 7l3 7"/><circle class="y" cx="12" cy="4.5" r="1.6"/>'],
   nurse: ["Nursing", '<path d="M6 3v6a5 5 0 0 0 10 0V3"/><path d="M11 14v2a4 4 0 0 0 8 0v-2"/><circle class="a" cx="19" cy="11.5" r="2.6"/><circle class="b" cx="6" cy="3" r="1.3"/><circle class="b" cx="16" cy="3" r="1.3"/>'],
   health: ["Health", '<path class="a" d="M20.5 8.5c0 5-8.5 11-8.5 11S3.5 13.5 3.5 8.5A4.5 4.5 0 0 1 12 6a4.5 4.5 0 0 1 8.5 2.5z"/><path class="ws" d="M6 12h3l1.5-2.5 2 5L14 12h4"/>'],
-  astro: ["Astronomy", '<circle class="a" cx="12" cy="12" r="5.2"/><path class="ws" d="M9 10.5c1-1 2.5-1.3 3.5-1"/><ellipse cx="12" cy="12" rx="10.5" ry="3.2" transform="rotate(-20 12 12)"/><circle class="y" cx="19.5" cy="5" r="1.2"/>'],
+  astro: ["Astronomy", '<path d="M1.5 12A10.5 3.2 0 0 1 22.5 12" transform="rotate(-20 12 12)"/><circle class="a" cx="12" cy="12" r="5.2"/><path class="ws" d="M9 10.5c1-1 2.5-1.3 3.5-1"/><path d="M22.5 12A10.5 3.2 0 0 1 1.5 12" transform="rotate(-20 12 12)"/><circle class="y" cx="19.5" cy="5" r="1.2"/>'],
   env: ["Environment", '<path class="a" d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path class="ws" d="M5 19c3-5 6-8 10-10"/>'],
   phil: ["Philosophy", '<path class="y" d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.6 1 2.5h6c0-.9.2-1.7 1-2.5A6 6 0 0 0 12 3z"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.6 1 2.5h6c0-.9.2-1.7 1-2.5A6 6 0 0 0 12 3z"/><rect class="a" x="8.5" y="16.5" width="7" height="2.5" rx="1"/><path d="M10 21h4"/>'],
   soc: ["Sociology", '<circle class="b" cx="17" cy="9" r="2.8"/><path class="b" d="M14.5 19.5c0-2.8 1.3-5.2 3.5-5.4 2.3.2 3.5 2.4 3.5 5.4z"/><circle class="a" cx="9" cy="8" r="3.4"/><path class="a" d="M3 19.5c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5z"/>'],
@@ -29802,7 +29804,8 @@ document.addEventListener("click", e => {
     case "nudge-later": try { localStorage.setItem("studioso:nudge", String(Date.now())); } catch(err) {} render(); break;
     case "today-h": { const v = Math.max(0, Math.min(16, todayHours() + Number(id))); setTodayHours(v); render(); break; }
     case "today-set": { const v = Math.max(0, Math.min(16, Number(id) || 0)); setTodayHours(v); toast(`Today's study time is now ${fmtHM(v)}`); render(); break; }
-    case "busy-hide": try { localStorage.setItem("studyboard:busyHide", todayISO()); } catch (err) {} render(); break;
+    case "busy-hide": try { localStorage.setItem("studyboard:busyHide", todayISO()); if (id) localStorage.setItem("studyboard:crunchHide", todayISO() + "|" + id); } catch (err) {} render(); break;
+    case "crunch-hide": try { localStorage.setItem("studyboard:crunchHide", todayISO() + "|" + id); } catch (err) {} render(); break;
     case "gap-hide": { try { const k = "studyboard:gapHide", o = JSON.parse(localStorage.getItem(k) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(k, JSON.stringify(o)); } catch (err) {} render(); break; }
     case "closed-ok": { try { const k = "studyboard:closedSeen", o = JSON.parse(localStorage.getItem(k) || "{}") || {}; o[id] = Date.now(); Object.keys(o).forEach(x => { if (!state.tasks[x]) delete o[x]; }); localStorage.setItem(k, JSON.stringify(o)); } catch (err) {} render(); break; }
     case "focus-toggle": ui.focusOpen = !ui.focusOpen; render(); break;
@@ -95945,6 +95948,8 @@ var SBPRO = null;
 .pro-peek{display:grid;position:relative;border-radius:10px;overflow:hidden;min-width:0}
 .pro-peek > *{grid-area:1/1;min-width:0}
 .pro-peek-in{filter:blur(9px);opacity:.7;user-select:none;-webkit-user-select:none;pointer-events:none;display:grid;gap:8px}
+/* the blur fades out toward the box's edges rather than being cut off square there (overflow:hidden clips the blurred spill) */
+.pro-peek-in{--pk-f:20px;-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent),linear-gradient(to bottom,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent),linear-gradient(to bottom,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent);mask-composite:intersect}
 .pro-peek-cta{align-self:center;justify-self:center;z-index:1;display:grid;justify-items:center;gap:8px;max-width:calc(100% - 24px);margin:10px 12px;padding:10px 14px;text-align:center;color:var(--ink);background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 .pro-peek-cta p{margin:0;font-size:.9rem;line-height:1.4}
 .sb-locked{min-height:120px}
