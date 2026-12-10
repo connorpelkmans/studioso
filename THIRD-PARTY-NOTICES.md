@@ -32,11 +32,14 @@ Studyboard itself is released under the MIT License (see `LICENSE`). It includes
 | KaTeX 0.18.11 (with its mhchem extension) | Drawing math and chemistry in notes, flashcards, quizzes, whiteboards and the reader; served from `vendor/katex-0.18.11/` (the unmodified `katex.min.js` and `contrib/mhchem.min.js`, the woff2 fonts, and `katex.min.css` with the woff and ttf font fallbacks removed) and loaded only when a formula is shown | Copyright (c) 2013-2020 Khan Academy and other contributors | MIT |
 | Electron | The desktop app (includes Chromium and Node.js, whose own notices ship inside the installer as `LICENSES.chromium.html`) | Copyright (c) Electron contributors; Copyright (c) 2013-2020 GitHub Inc. | MIT |
 | Lucide icons (lucide-static 1.49.0) | Course icons you make with Create: an icon's shapes are copied from Lucide and coloured; the library is loaded from the jsDelivr CDN only when you make one | Copyright (c) 2026 Lucide Icons and Contributors; icons derived from Feather Copyright (c) 2013-present Cole Bemis | ISC (Lucide); MIT (the Feather-derived icons) |
+| Tabler Icons (@tabler/icons 3.56.0) | Course icons you make with Create: searched together with Lucide; an icon's shapes are copied from Tabler and coloured; the library is loaded from the jsDelivr CDN only when you make one | Copyright (c) 2020-2026 Paweł Kuna | MIT |
 | electron-builder | Building the desktop installers (build tool, not shipped) | electron-userland contributors | MIT |
 
 On the website the fonts (Latin subsets from `@fontsource`, SIL OFL 1.1 or Apache 2.0, licenses in `vendor/fonts/`) supabase-js, fzstd and KaTeX (`vendor/`, MIT, licenses beside them) are served from the site itself; pdf.js (`vendor/pdfjs/`), pdf-lib and fontkit (`vendor/pdflib/`, MIT, licenses and the notices for what they bundle beside them) are served from the site itself too. No fonts are bundled for the PDF editor: fonts people add stay on their own device. The desktop app ships local copies of all of them (`npm run prep` copies them from `node_modules` and `vendor/`).
 
 ## MIT License (applies to the MIT-licensed components above)
+
+Tabler Icons: Copyright (c) 2020-2026 Paweł Kuna.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 

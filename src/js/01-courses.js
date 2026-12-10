@@ -315,13 +315,35 @@ const CI_CRAFT = `How to make it look good:
 const LU_BASE = "https://cdn.jsdelivr.net/npm/lucide-static@1.49.0/";
 // Lucide's licence (and Feather's, for the icons Lucide took from it), shown in full under Settings, About, Credits and licenses
 const LU_LICENSE = "ISC License\n\nCopyright (c) 2026 Lucide Icons and Contributors\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF\nOR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.\n\nSome Lucide icons are derived from the Feather project:\nairplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out\n\nThe MIT License (MIT) (for the Lucide icons derived from Feather)\n\nCopyright (c) 2013-present Cole Bemis\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.";
+// Tabler Icons (MIT licence, tabler.io): ~5,500 more icons drawn the same way (24x24, 2-unit round strokes), searched together with
+// Lucide. An icon both have under the same name comes from Lucide. Also loaded from jsDelivr only when you make an icon
+const TB_BASE = "https://cdn.jsdelivr.net/npm/@tabler/icons@3.56.0/";
+const TB_LICENSE = "MIT License\n\nCopyright (c) 2020-2026 Pawe\u0142 Kuna\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.";
+// Tabler's icons are kept under "tb:<name>", Lucide's under their own names
+const TB_PRE = "tb:";
+const luBare = name => name.startsWith(TB_PRE) ? name.slice(TB_PRE.length) : name;
+const luSrc = name => name.startsWith(TB_PRE) ? "tabler:" + luBare(name) : "lucide:" + name;
 let luLib = null;
 async function luLoad(){
   if (luLib) return luLib;
-  const get = async f => { const r = await fetch(LU_BASE + f, {credentials: "omit", referrerPolicy: "no-referrer"}); if (!r.ok) throw new Error("lucide " + r.status); return r.json(); };
-  const [tags, nodes] = await Promise.all([get("tags.json"), get("icon-nodes.json")]);
+  const get = async (base, f) => { const r = await fetch(base + f, {credentials: "omit", referrerPolicy: "no-referrer"}); if (!r.ok) throw new Error("icons " + r.status); return r.json(); };
+  // Tabler is extra: if it can't load, Lucide alone still works
+  const [lu, tb] = await Promise.all([Promise.all([get(LU_BASE, "tags.json"), get(LU_BASE, "icon-nodes.json")]),
+    Promise.all([get(TB_BASE, "icons.json"), get(TB_BASE, "tabler-nodes-outline.json")]).catch(e => { console.warn("tabler icons", e); return null; })]);
+  const [tags, nodes] = lu;
   if (!tags || !nodes || typeof nodes !== "object") throw new Error("lucide data");
-  luLib = {tags, nodes};
+  const all = {tags: Object.assign({}, tags), nodes: Object.assign({}, nodes)};
+  if (tb && tb[0] && tb[1] && typeof tb[1] === "object") {
+    const [info, tn] = tb;
+    for (const name of Object.keys(tn)) {
+      // (its "-off" icons, crossed out, are left out: no course is drawn crossed out)
+      if (nodes[name] || /-off$/.test(name) || !Array.isArray(tn[name])) continue;
+      const i = info[name] || {};
+      all.nodes[TB_PRE + name] = tn[name];
+      all.tags[TB_PRE + name] = (Array.isArray(i.tags) ? i.tags : []).map(String).concat(i.category ? [String(i.category)] : []);
+    }
+  }
+  luLib = all;
   return luLib;
 }
 const LU_STOP = new Set(["a", "an", "the", "and", "or", "with", "of", "for", "in", "on", "to", "icon", "my", "some", "its", "their"]);
@@ -332,7 +354,7 @@ function luSearch(lib, words, max){
   const ws = [...new Set(words.map(luStem).filter(w => w.length > 1))]; if (!ws.length) return [];
   const out = [];
   for (const name of Object.keys(lib.nodes)) {
-    const nw = name.split("-").map(luStem), tw = (lib.tags[name] || []).flatMap(t => luWords(t)).map(luStem);
+    const nw = luBare(name).split("-").map(luStem), tw = (lib.tags[name] || []).flatMap(t => luWords(t)).map(luStem);
     let sc = 0;
     ws.forEach(w => { if (nw.includes(w)) sc += 4; else if (nw.some(x => x.startsWith(w) && w.length > 3)) sc += 2; if (tw.includes(w)) sc += 2; else if (tw.some(x => x.startsWith(w) && w.length > 3)) sc += 1; });
     if (sc) out.push({name, sc});
@@ -358,7 +380,7 @@ function luMarkup(lib, name){
   return raw.map((m, k) => { const x = info[k] || {}; const cls = x.closed && big ? (x.area >= big * 0.3 ? "a" : inside(x, k, 0) ? "w" : "b") : big && inside(x, k, 1) ? "ws" : "";
     return cls ? m.replace(/^<(\w+) /, `<$1 class="${cls}" `) : m; }).join("");
 }
-const luTitle = name => name.split("-").map(w => w ? w[0].toUpperCase() + w.slice(1) : "").join(" ");
+const luTitle = name => luBare(name).split("-").map(w => w ? w[0].toUpperCase() + w.slice(1) : "").join(" ");
 async function ciFromLibrary(q, say){
   say("Finding icons…");
   const lib = await luLoad();
@@ -384,7 +406,7 @@ async function ciFromLibrary(q, say){
     let svg = luMarkup(lib, p.icon);
     if (p.badge && p.badge !== p.icon && lib.nodes[p.badge]) svg += `<circle class="w" cx="18.5" cy="18.5" r="6"/><g transform="translate(13.5 13.5) scale(0.42)">${luMarkup(lib, p.badge)}</g>`;
     svg = ciClean(svg);
-    return svg ? {id: uid(), name: String(p.name || luTitle(p.icon)).slice(0, 40), svg, vb: ciMeasure(svg), src: "lucide:" + p.icon + (p.badge && lib.nodes[p.badge] ? "+" + p.badge : ""), fits} : null;
+    return svg ? {id: uid(), name: String(p.name || luTitle(p.icon)).slice(0, 40), svg, vb: ciMeasure(svg), src: luSrc(p.icon) + (p.badge && p.badge !== p.icon && lib.nodes[p.badge] ? "+" + luSrc(p.badge) : ""), fits} : null;
   }).filter(Boolean);
 }
 // The icon library first. When nothing in it really fits, Studyboard AI Pro draws one of its own in the app's icon style; other
@@ -421,6 +443,14 @@ async function ciDrawFree(q, col, say){
     }
   } catch (e) { console.warn("icon polish", e); }
   return cands;
+}
+// Where library icons came from, under the choices
+function ciCredit(cands){
+  const src = cands.map(c => c.src || "").join(" "), lu = /lucide:/.test(src), tb = /tabler:/.test(src);
+  if (!lu && !tb) return "";
+  const a = (u, t) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+  const sets = [lu ? a("https://lucide.dev", "Lucide") + " (ISC License)" : "", tb ? a("https://tabler.io/icons", "Tabler") + " (MIT License)" : ""].filter(Boolean);
+  return `<span class="mini ci-src">From the ${sets.join(" and ")} icon set${sets.length > 1 ? "s" : ""}; see Settings, About</span>`;
 }
 // One icon as a PNG (base64), drawn as it appears in the app
 function ciPng(c, col){
@@ -465,7 +495,7 @@ hook("act", (act, el) => {
     ciDraw(q, col, say).then(cands => {
       if (!cands.length) { const sb = (() => { try { return aiSbMode(aiCfg()); } catch (e) { return false; } })(); if (out) out.textContent = sb ? "That didn't come out right. Try again, or describe it a little differently." : "No icon in the library matches that. Try other words. With Studyboard AI Pro, it can draw one for you."; return; }
       ciCands = cands; ciPending = cands[0];
-      if (out) out.innerHTML = cands.map((c, k) => `<button type="button" class="ci-cand${k ? "" : " on"}" data-act="ci-ai-pick" data-id="${k}" aria-pressed="${!k}" title="${esc(c.name)}"><span class="g2-ring ci-ai-ring" style="--c:${esc(col)}"><svg class="ci-svg" viewBox="${c.vb}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${c.svg}</svg></span><span>${esc(c.name)}</span></button>`).join("") + (cands.some(c => c.src) ? `<span class="mini ci-src">From the <a href="https://lucide.dev" target="_blank" rel="noopener noreferrer">Lucide</a> icon set (ISC License; see Settings, About)</span>` : "");
+      if (out) out.innerHTML = cands.map((c, k) => `<button type="button" class="ci-cand${k ? "" : " on"}" data-act="ci-ai-pick" data-id="${k}" aria-pressed="${!k}" title="${esc(c.name)}"><span class="g2-ring ci-ai-ring" style="--c:${esc(col)}"><svg class="ci-svg" viewBox="${c.vb}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${c.svg}</svg></span><span>${esc(c.name)}</span></button>`).join("") + (ciCredit(cands));
       if (use) use.hidden = false;
     }).catch(e => { if (out) out.textContent = "Couldn't reach the AI. Check your connection and try again."; console.warn(e); });
     return true;
