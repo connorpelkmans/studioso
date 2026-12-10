@@ -90466,8 +90466,9 @@ function raMore(onlyGx){
     // a deck's Study leads even when the progress panel below holds the page's primary (Study N Due)
     const primary = btns.find(b => b.classList.contains("primary")) || btns.find(b => b.dataset.act === "fc-study") || btns[btns.length - 1];
     const keep = gxp && !RA_MQ.matches ? btns.filter(b => !b.classList.contains("gx-assign")) : deck ? btns.filter(b => b === primary || RA_DECK_KEEP.includes(b.dataset.act))
-      // a deck on a phone keeps Learn and Practice Quiz beside Study (97-learn.js)
-      : ra.closest(".deck-head") ? btns.filter(b => b === primary || RA_DECK_KEEP.includes(b.dataset.act))
+      // a deck on a phone keeps two beside More: Study and Learn (97-learn.js), Practice Quiz going under More; a deck too small for
+      // Learn keeps Practice Quiz out instead
+      : ra.closest(".deck-head") ? (L => btns.filter(b => b === primary || (RA_DECK_KEEP.includes(b.dataset.act) && !(L && b.dataset.act === "fc-quiz"))))(btns.some(b => b.dataset.act === "lrn-start"))
       // a button marked data-ra-keep stays out on a phone too (a course's Record This Class, 99-pro.js)
       : [primary].concat(btns.filter(b => b !== primary && b.hasAttribute("data-ra-keep")));
     const box = document.createElement("div"); box.className = "ra-more";
