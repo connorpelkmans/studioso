@@ -17307,20 +17307,27 @@ function viewCourseDetail(c){
 const CH_IC = {
   when: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   where: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  one: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.7-3.8 3.4-6 7-6s6.3 2.2 7 6"/>',
   team: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16 14.6c2.4-.2 4.1 1.4 4.6 4.4"/>'};
-const CH_LBL = {when: "Meets", where: "Room", team: "Teaching Team"};
-const chRow = (k, text, title) => `<li class="ch-${k}"><i class="ch-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CH_IC[k]}</svg></i><span class="ch-t"><small>${CH_LBL[k]}</small><span title="${esc(title || text)}">${esc(text)}</span></span></li>`;
-// people: [{name, role}] -> "Dr. Raman" / "Dr. Raman, J. Lee" / "Dr. Raman +2", with everyone (and their roles) on hover
+const CH_LBL = {when: "Meets", where: "Room", team: "Instructors", one: "Instructor"};
+// ic: which icon and label to use when it differs from the row's class (one instructor keeps the ch-team row, with a single person)
+const chRow = (k, text, title, ic) => `<li class="ch-${k}"><i class="ch-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CH_IC[ic || k]}</svg></i><span class="ch-t"><small>${CH_LBL[ic || k]}</small><span title="${esc(title || text)}">${esc(text)}</span></span></li>`;
+// Not a main instructor: teaching assistants, lab and tutorial staff, graders (they stay in the Teaching Team box on the page)
+const CH_HELPER = /\b(?:t\.?a\.?s?|g\.?t\.?a|teaching assistants?|assistants?|lab\w*|tutor\w*|tutorial|demonstrators?|graders?|markers?|la|ia)\b/i;
+// people: [{name, role}] -> only the main instructors: "Dr. Raman" (Instructor) / "Dr. Raman, J. Lee" or "Dr. Raman +2" (Instructors), everyone on hover
 function courseTeamLine(people){
-  const ps = (people || []).filter(p => p && String(p.name || "").trim()); if (!ps.length) return "<!--team-head--><!--/team-head-->";
+  // a role or a note in the name ("J. Lee (TA)", "TA: J. Lee", "J. Lee - Lab") marks a helper
+  const helper = p => CH_HELPER.test(String(p.role || "")) || [...String(p.name).matchAll(/\(([^)]*)\)|^\s*([^:]{1,24}):|\s[-–—]\s*([^-–—]+)$/g)].some(m => CH_HELPER.test(m[1] || m[2] || m[3] || ""));
+  const ps = (people || []).filter(p => p && String(p.name || "").trim() && !helper(p));
+  if (!ps.length) return "<!--team-head--><!--/team-head-->";
   const names = ps.map(p => String(p.name).trim()), text = names.length <= 2 && names.join(", ").length <= 40 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
-  return `<!--team-head-->${chRow("team", text, ps.map(p => p.name + (p.role ? ` (${p.role})` : "")).join(", "))}<!--/team-head-->`;
+  return `<!--team-head-->${chRow("team", text, names.join(", "), names.length === 1 ? "one" : "")}<!--/team-head-->`;
 }
 function courseHeadFacts(c){
   const when = courseTimesText(c), team = String(c.instructor || "").split(/\s*(?:;|\/|&|\band\b)\s*/).filter(Boolean).map(n => ({name: n, role: "Instructor"}));
   const rows = courseTeamLine(team) + (when ? chRow("when", when) : "") + (c.room ? chRow("where", c.room) : "");
   // ch-short: a name that fits on one line (about 26 characters) leaves the card less height, so its facts pair up across (103-phone-design.css)
-  return `<ul class="c2-facts${String(c.name || "").length <= 26 ? " ch-short" : ""}" aria-label="Class times, room and teaching team">${rows}</ul>`;
+  return `<ul class="c2-facts${String(c.name || "").length <= 26 ? " ch-short" : ""}" aria-label="Class times, room and instructors">${rows}</ul>`;
 }
 // Teaching Team on a course page
 function courseTeamHtml(c, staff){

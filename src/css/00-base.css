@@ -1269,7 +1269,7 @@ dialog.alarm{width:min(420px,calc(100% - 32px));margin:auto;border-radius:22px}
   nav.tabs .in .nav-focus svg{color:var(--tomato)}
   nav.tabs .in .nav-focus:hover{background:rgba(255,255,255,.13)}
   nav.tabs .in .nav-focus.m-short svg,nav.tabs .in .nav-focus.m-long svg{color:var(--leaf)}
-  nav.tabs .in .nav-focus.active .nf-l{font:700 1.02rem/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+  nav.tabs .in .nav-focus.active .nf-l{font:700 .92rem/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.01em}
   nav.tabs .in .nav-focus .nf-m{font:500 .62rem/1.1 var(--display);color:var(--spine-ink);margin-top:-2px}
   nav.tabs .in .nav-focus.run{background:color-mix(in srgb,var(--tomato) 26%,transparent);border-color:color-mix(in srgb,var(--tomato) 55%,transparent)}
   nav.tabs .in .nav-focus.run.m-short,nav.tabs .in .nav-focus.run.m-long{background:color-mix(in srgb,var(--leaf) 26%,transparent);border-color:color-mix(in srgb,var(--leaf) 55%,transparent)}

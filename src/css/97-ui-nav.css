@@ -36,7 +36,7 @@
   nav.tabs:is([data-fit="4"],[data-fit="5"]) .in button[aria-current="page"]::before{top:7px;bottom:7px}
   nav.tabs:is([data-fit="4"],[data-fit="5"]) .in .nav-focus :is(.nf-m),nav.tabs:is([data-fit="4"],[data-fit="5"]) .in .nav-focus:not(.active) .nf-l{display:none}
   nav.tabs:is([data-fit="4"],[data-fit="5"]) .in .nav-focus.active{gap:3px;flex-direction:row}
-  nav.tabs:is([data-fit="4"],[data-fit="5"]) .in .nav-focus.active .nf-l{font:700 .8rem/1 var(--display)!important}
+  nav.tabs:is([data-fit="4"],[data-fit="5"]) .in .nav-focus.active .nf-l{font:700 .74rem/1 var(--display)!important}
   nav.tabs:is([data-fit="4"],[data-fit="5"]) .in .nav-focus.active svg{width:18px;height:18px}
   nav.tabs:is([data-fit="4"],[data-fit="5"]) .nav-groups .grp-dot{top:1px;right:22px}
 
