@@ -69727,7 +69727,11 @@ var COMP_ACC_MORE = K => {
   function react(){
     if (!act) return;
     noteInput();
-    if (spotKind === "dock") setTimeout(() => { const b = document.querySelector('nav.tabs .in [data-tab="companion"]'); if (b && spotKind === "dock") b.click(); }, 280);
+    // in the phone tab bar, a tap away from its tab opens the tab at once and says nothing (it talks when tapped on its tab)
+    if (spotKind === "dock" && !(typeof ui !== "undefined" && ui.tab === "companion")) {
+      const b = document.querySelector('nav.tabs .in [data-tab="companion"]');
+      if (b) { taps = []; b.click(); return; }
+    }
     const now = Date.now();
     taps = taps.filter(t => now - t < 5000); taps.push(now);
     if (taps.length >= 5) { taps = []; loved(); return; }
