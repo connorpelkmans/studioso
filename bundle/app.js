@@ -62379,13 +62379,19 @@ var TP_DATA = [];
   TP_DATA.push({
     theme: "savanna",
     pack: {name: "Golden Hour Herd", items: {
+      // a baby elephant facing you: an ear each side, the trunk hanging from the middle of its face and curling up at the tip, where
+      // the splash comes out, on a small round body with its feet
       savanna_elephant: `${rg("n1-se-b", "#D6D0DA", "#9A92A2", .4, .3)}
-        <g fill="#BFE8F8" ${S15}><circle cx="52" cy="8" r="2.4"/><circle cx="58" cy="14" r="2"/><circle cx="47" cy="5" r="1.6"/></g>
-        <ellipse cx="14" cy="34" rx="10" ry="13" fill="#B8B0C0" ${SO}/><ellipse cx="14" cy="34" rx="6" ry="8.6" fill="#F4B4BE"/>
-        <path d="M38 38C46 34 50 24 50 16" fill="none" stroke="${O}" stroke-width="10.6" stroke-linecap="round"/><path d="M38 38C46 34 50 24 50 16" fill="none" stroke="#B8B0C0" stroke-width="7" stroke-linecap="round"/>
-        <circle cx="30" cy="38" r="17" fill="url(#n1-se-b)" ${SO}/>
-        <path d="M20 54V60M40 54V60" stroke="${O}" stroke-width="8" stroke-linecap="round"/><path d="M20 54V60M40 54V60" stroke="#A8A0B0" stroke-width="4.6" stroke-linecap="round"/>
-        ${shut(24, 36, 2.2)}${shut(35, 36, 2.2)}${blush(20, 39, 41, 2.6, 1.6)}${smile(29.5, 43, 2.2, 1.7)}`,
+        <path d="M18 44C18 39 24 37 32 37C40 37 46 39 46 44V55C46 58.5 44 60 41 60H23C20 60 18 58.5 18 55Z" fill="url(#n1-se-b)" ${SO}/>
+        <path d="M28 51V60M36 51V60" stroke="${O}" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+        <g fill="#EEEAF2"><ellipse cx="22.5" cy="58.4" rx="2.2" ry="1.2"/><ellipse cx="41.5" cy="58.4" rx="2.2" ry="1.2"/></g>
+        <ellipse cx="13" cy="27" rx="9.5" ry="12" fill="#B8B0C0" ${SO} transform="rotate(-12 13 27)"/><ellipse cx="13.6" cy="27.4" rx="5.6" ry="8" fill="#F4B4BE" transform="rotate(-12 13.6 27.4)"/>
+        <ellipse cx="51" cy="27" rx="9.5" ry="12" fill="#B8B0C0" ${SO} transform="rotate(12 51 27)"/><ellipse cx="50.4" cy="27.4" rx="5.6" ry="8" fill="#F4B4BE" transform="rotate(12 50.4 27.4)"/>
+        <circle cx="32" cy="26" r="15" fill="url(#n1-se-b)" ${SO}/>
+        <path d="M32 30C32 39 32.5 45 37.5 46.5C41.5 47.5 44.5 45 45 40.5" fill="none" stroke="${O}" stroke-width="9.6" stroke-linecap="round"/><path d="M32 30C32 39 32.5 45 37.5 46.5C41.5 47.5 44.5 45 45 40.5" fill="none" stroke="#B8B0C0" stroke-width="6" stroke-linecap="round"/>
+        <path d="M30.6 37.5h2.8M30.8 41h3" stroke="${O}" stroke-width="1.1" stroke-linecap="round" opacity=".35"/>
+        <g fill="#BFE8F8" ${SOw(1.1)}><circle cx="48.5" cy="34" r="2.3"/><circle cx="53.5" cy="30.5" r="1.9"/><circle cx="50.5" cy="26.5" r="1.5"/></g>
+        ${shut(25.5, 23, 2.2)}${shut(38.5, 23, 2.2)}${blush(22.5, 41.5, 29, 2.5, 1.6)}`,
       savanna_giraffe: `${lg("n1-sg-b", "#FFD88A", "#E8A84A")}
         <path d="M22 62C22 50 26 40 26 30H38C38 40 42 50 42 62Z" fill="url(#n1-sg-b)" ${SO}/>
         <g fill="#C27A3A"><ellipse cx="30" cy="44" rx="3" ry="2.4"/><ellipse cx="36" cy="52" rx="2.6" ry="2.2"/><ellipse cx="28" cy="56" rx="2.4" ry="2"/><ellipse cx="34" cy="38" rx="2" ry="1.8"/></g>
