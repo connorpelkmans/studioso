@@ -1,4 +1,4 @@
-// Build Your Look's big preview (src/js/99-shop-home.js stageHtml): a scene theme shows a large, sharp still (stills/scene-big/)
+// Build Your Look's big preview (src/js/99-shop-home.js stageHtml; its companion: 98-companion.js stageHtml): a scene theme shows a large, sharp still (stills/scene-big/)
 // for everyone, and the theme's own animation (SBSCENE.live, src/js/20-scenes.js) once its pack is here; the animation rests
 // when the preview is gone
 "use strict";
@@ -54,6 +54,15 @@ const server = http.createServer((req, res) => {
     await act("sbh-slot", {id: "card"}); await page.waitForTimeout(400);
     ok(same && await page.evaluate(() => { const e = document.querySelector(".sbh-stage .sc-live"); return !e || e === window.__lv; }), "opening a slot doesn't build the scene again");
 
+    // its companion: drawn big and alive, sharp (its own drawing once the pack is here, else the large still)
+    await act("sbh-try", {kind: "comp", id: "ocean-otter"}); await page.waitForTimeout(800);
+    const cp = await page.evaluate(() => { const c = document.querySelector(".sbh-st-comp"); if (!c) return null; const b = c.querySelector(".cp-breathe"), im = c.querySelector("img");
+      return {svg: !!c.querySelector("svg.cp-stage-svg"), img: im ? im.getAttribute("src") : "", anim: getComputedStyle(b).animationName, blink: (getComputedStyle(c.querySelector(".cp-eye") || b).animationName || ""), w: c.getBoundingClientRect().width}; });
+    ok(cp && cp.w > 60 && (cp.svg || /^stills\/comp-big\//.test(cp.img)), "Build Your Look's companion is its drawing or the large still: " + JSON.stringify(cp));
+    ok(cp.anim === "cpBreathe" || cp.anim === "cpFloat", "and it breathes or floats: " + cp.anim);
+    ok(!cp.svg || cp.blink === "cpa-blink", "and a drawing blinks: " + cp.blink);
+    const smalls = fs.readdirSync(path.join(root, "stills/comp")), bigs = new Set(fs.readdirSync(path.join(root, "stills/comp-big")));
+    ok(smalls.length && smalls.every(f => bigs.has(f)), "every companion still has a large one (scripts/theme-stills.js)");
     // gone with the preview
     await act("sbh-go", {id: "home"}); await page.waitForTimeout(600);
     ok(await page.evaluate(() => !document.querySelector(".sc-live") && !SBSCENE.previewing()), "leaving Build Your Look stops the preview's scene, and the board's goes on");

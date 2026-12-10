@@ -501,3 +501,10 @@ html .cp-tint-any > .pro-badge{position:absolute;top:auto!important;left:auto!im
 }
 @keyframes cp-glit{0%,100%{opacity:.25;transform:scale(.55)}50%{opacity:1;transform:scale(1)}}
 @keyframes cp-snake{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+/* Build Your Look's companion (stageHtml): fills its box, the still's margin trimmed to match the drawing, and a drawing blinks */
+.cp-prev.cp-stage{--px:100%;background:none;border-radius:0}
+.cp-stage .cp-svg{position:absolute;inset:0;width:100%;height:100%}
+.cp-stage-img{position:absolute;inset:0;width:100%;height:100%;transform:scale(1.3);object-fit:contain}
+.cp-stage-svg .cp-e-happy,.cp-stage-svg .cp-e-sleepy,.cp-stage-svg .cp-mouth>g,.cp-stage-svg .cp-prop,.cp-stage-svg .cp-zs{display:none}
+.cp-stage-svg .cp-mouth>.cp-m-neutral{display:inline}
+@media (prefers-reduced-motion:no-preference){.cp-stage-svg .cp-eye{animation:cpa-blink 4.6s ease-in-out infinite}.cp-stage-svg .cp-eyeR{animation-delay:.02s}}

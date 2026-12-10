@@ -70814,7 +70814,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   // (for tests and scripts/theme-stills.js: a companion's drawing as a picture, and the theme each one lives in)
   if (window.__SB_TEST) window.__sbComp = {still: id => BYID[id] ? stillUrl(BYID[id]) : null, stub: id => !!(BYID[id] && BYID[id].stub), themes: () => Object.keys(REG).map(th => ({theme: th, ids: REG[th].list.map(c => c.id)})), current: () => { const c = current(); return c ? c.id : null; }, rig: (id, wear, tint) => BYID[id] ? rigSvg(BYID[id], {wear, tint: tint || {}}) : "", vip: () => MORE.filter(a => a.vip).map(a => a.id), bad: () => Object.keys(BYID).filter(id => !BYID[id].anchors || !BYID[id].neck).map(id => id + ":" + Object.keys(BYID[id]).join("+"))};
-  if (typeof SBPACKS !== "undefined") SBPACKS.onChange(() => { if (packComps()) { curSig = ""; try { build(); } catch (e) {} try { refreshPicker(); } catch (e) {} } });
+  if (typeof SBPACKS !== "undefined") SBPACKS.onChange(() => { if (packComps()) { curSig = ""; try { build(); } catch (e) {} try { refreshPicker(); } catch (e) {} try { restage(); } catch (e) {} } });
+  // Build Your Look's companion, drawn from its still while the pack was on its way: its drawing now (or the still again, the pack gone)
+  function restage(){ document.querySelectorAll(".cp-stage[data-cid]").forEach(el => { const c = BYID[el.dataset.cid]; if (c && !!el.querySelector("img.cp-stage-img") !== !!c.stub) el.outerHTML = stageHtml(c); }); }
   // The companion you have on asks for its theme's pack (a Pro companion is only yours while its theme's pack may be had)
   hook("render", () => { const c = current(); if (c && c.stub && typeof SBPACKS !== "undefined") SBPACKS.want(c.theme); });
   hook("boot", () => setTimeout(compGrandfather, 3000));
@@ -70997,7 +70999,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return blob;
   }
   // Saved between visits: each bitmap is kept with a fingerprint of its drawing, so a redrawn companion is made again
-  const STILL_KEY = "studyboard:compStills:v2", stillPx = () => Math.round(64 * (1 + 2 * STILL_M) * Math.min(3, Math.max(1, window.devicePixelRatio || 1)));
+  const STILL_KEY = "studyboard:compStills:v3", stillPx = () => Math.round(96 * (1 + 2 * STILL_M) * Math.min(3, Math.max(1, window.devicePixelRatio || 1)));
   let saved = null, savedLoad = null, saveT = 0;
   const loadSaved = () => savedLoad || (savedLoad = (async () => {
     let st = null; try { st = window.SBUI && SBUI.cacheGet ? await SBUI.cacheGet(STILL_KEY) : null; } catch (e) {}
@@ -71081,6 +71083,16 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (!on.length) return `<span class="mini cp-acc-prev-t">Nothing on</span>`;
     return `<ul class="cp-acc-worn">${on.map(a => { const r = rarityOf(a), rn = RARITY_NAME[r] || r; return `<li title="${esc(rn)}"><i class="cp-rdot cp-rd-${r}" aria-hidden="true"></i><span>${esc(a.name)}</span><span class="sr">, ${esc(rn)}</span></li>`; }).join("")}</ul>`;
   }
+  /* Build Your Look's companion (the Style Shop): drawn big and alive, so it shows what it's like. Its own drawing (sharp at any size)
+     when its theme's pack is here, else the large still (stills/comp-big, made by scripts/theme-stills.js); either way it breathes or
+     floats as it does on the page, and a drawing blinks now and then */
+  function stageHtml(c){
+    const art = c.stub ? `<img class="cp-still cp-stage-img" data-cbig="${esc(c.id)}" src="stills/comp-big/${encodeURIComponent(c.id)}.webp" alt="" decoding="async" draggable="false">`
+      : rigSvg(c, {}).replace(/<svg class="cp-svg/, '<svg class="cp-svg cp-stage-svg');
+    return `<span class="cp-prev cp-stage cp-${c.pose}" data-cid="${esc(c.id)}" style="--cp-wear:${wearColor(c)}"><span class="cp-shadow"></span><span class="cp-move"><span class="cp-breathe">${art}</span></span></span>`;
+  }
+  // a large still that isn't there (an older build): the small one
+  document.addEventListener("error", e => { const im = e.target; if (im && im.tagName === "IMG" && im.dataset && im.dataset.cbig && /comp-big/.test(im.getAttribute("src") || "")) im.src = `stills/comp/${encodeURIComponent(im.dataset.cbig)}.webp`; }, true);
   function previewHtml(c, wear, px, pat){
     return `<span class="cp-prev cp-${c.pose}" style="--px:${px}px;--cp-wear:${wearColor(c)}"><span class="cp-shadow"></span><span class="cp-move"><span class="cp-breathe">${rigSvg(c, pat ? {wear, pat} : {wear})}</span></span></span>`;
   }
@@ -71772,7 +71784,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // {id, name, price, have, left}; the kind of effort no longer matters, every kind earns credits
     nextFor: () => { try { const a = ACC.filter(x => !isEarned(x) && forSale(x)).sort((x, y) => x.price - y.price)[0]; if (!a) return null;
       const have = credits(); return {id: a.id, name: a.name, price: a.price, have: Math.min(have, a.price), left: Math.max(0, a.price - have)}; } catch (e) { return null; } },
-    check, gallery, rigSvg: (id, o) => BYID[id] ? rigSvg(BYID[id], o) : "", stillUrl: id => BYID[id] ? stillUrl(BYID[id]) : "", stillHtml: (id, px) => BYID[id] ? stillHtml(BYID[id], px || 64) : "", wearColorOf: id => BYID[id] ? wearColor(BYID[id]) : "",
+    check, gallery, rigSvg: (id, o) => BYID[id] ? rigSvg(BYID[id], o) : "", stillUrl: id => BYID[id] ? stillUrl(BYID[id]) : "", stillHtml: (id, px) => BYID[id] ? stillHtml(BYID[id], px || 64) : "", stageHtml: id => BYID[id] ? stageHtml(BYID[id]) : "", wearColorOf: id => BYID[id] ? wearColor(BYID[id]) : "",
     themes: () => Object.keys(REG), list: k => (REG[k] ? REG[k].list : []).map(c => ({id: c.id, name: c.name, kind: c.kind, pose: c.pose})),
     // Every companion, for the Your Photo theme editor's "Companions" picker
     all: () => Object.keys(REG).flatMap(k => REG[k].list.map(c => ({id: c.id, name: c.name, kind: c.kind || "", theme: k, owned: canComp(c)}))),
@@ -80969,8 +80981,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
   // first drawing carries its own styles, so the eyes and lids look right even before the bitmap is made
   const compPic = (id, face, big) => {
     try {
-      // big (the Build Your Look preview): the drawing itself, so it stays sharp at any size
-      if (big && window.SBCOMP && SBCOMP.stillUrl) { const u = SBCOMP.stillUrl(id); if (u) return `<span class="sbh-comp" aria-hidden="true"><img class="cp-still" src="${esc(u)}" alt="" decoding="async" draggable="false"></span>`; }
+      // big (the Build Your Look preview): drawn large and alive (98-companion.js stageHtml), so it's sharp and shows what it's like
+      if (big && window.SBCOMP && SBCOMP.stageHtml) { const h = SBCOMP.stageHtml(id); if (h) return `<span class="sbh-comp sbh-comp-live" aria-hidden="true">${h}</span>`; }
       if (window.SBCOMP && SBCOMP.stillHtml) { const h = SBCOMP.stillHtml(id, face ? 40 : 64); if (h) return `<span class="sbh-comp${face ? " face" : ""}" aria-hidden="true">${h}</span>`; }
     } catch (e) {}
     return `<span class="sbh-comp sbh-comp-none"></span>`;
