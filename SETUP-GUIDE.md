@@ -481,7 +481,7 @@ Open **Style** in the sidebar (or Settings → Style Shop on a phone).
   - Free plain colors: Classic, Plain Paper, Slate, Sand, Blush, Lavender, Sky, Sage, Peach, Butter, Teal, Mocha, Plum and Indigo.
   - Pro seasons: Winter, Spring, Summer and Fall.
   - Pro new scenes: Balloon Festival, Koi Pond, Rainy Window, Alpine Lake, Desert Dunes, Jellyfish Drift, Bamboo Grove, Lavender Fields and City Rooftops.
-  - Pro scenes: Ocean Waves, Sakura, Evergreen, Galaxy, Northern Lights, Lemonade, Christmas Lights, Cozy Café, Sunset Beach, Mint Chip, Colorful Bokeh, Neon Dusk, Candy Land and Synthwave.
+  - Pro scenes: Ocean Waves, Sakura, Evergreen, Galaxy, Northern Lights, Lemonade, Christmas, Cozy Café, Sunset Beach, Mint Chip, Colorful Bokeh, Neon Dusk, Candy Land and Synthwave.
   - Pro cozy and hobby themes: Cozy Cats, Music Room, Reading Nook, Knitting Nook, Art Studio, Bake Shop, Garden Plot, Game Night and Photo Walk.
   - Pro holiday themes: New Year's Eve, Lunar New Year, Valentine's Day, St. Patrick's Day, Easter, Fourth of July, Halloween, Thanksgiving, Hanukkah and Diwali.
   - Every theme except the plain colors is a full scene that fills the whole background, drawn for your screen's real shape, so it fills a tall phone as well as a wide monitor.
@@ -500,7 +500,7 @@ Open **Style** in the sidebar (or Settings → Style Shop on a phone).
   | Galaxy | Stardust Dreams | Moon Pin, Starry Night Tape | Stargazer |
   | Northern Lights | Aurora Nights | Aurora Ribbon, Frost Peg | Aurora Frost |
   | Lemonade | Sunny Squeeze | Lemon Wheel Magnet, Lemon Stripe Tape | Lemon Stand |
-  | Christmas Lights | Twinkle Lights | Glass Bauble, Twinkle String Tape | Twinkle Lights |
+  | Christmas | Twinkle Lights | Glass Bauble, Twinkle String Tape | Twinkle Lights |
   | Cozy Café | Café Corner | Coffee Bean Pin, Coffee Stamp Tape | Coffee Sleeve |
   | Sunset Beach | Golden Hour Shore | Sunset Bead, Starfish Washi | Beach Postcard |
   | Mint Chip | Mint Chip Parlor | Mint Chip Magnet, Mint Chip Washi | Chocolate Drizzle |
@@ -556,7 +556,7 @@ Open **Style** in the sidebar (or Settings → Style Shop on a phone).
   - **Galaxy:** Stars twinkle, the Big Dipper glimmers and shooting stars streak across the sky. Scene moment: The Big Dipper lights up star by star, then tips its bowl and pours out glittering stardust.
   - **Northern Lights:** The aurora ripples and shimmers, and the cabin's chimney smoke curls in the breeze. Scene moment: A bright wave of aurora sweeps across the sky and the cabin puffs three little smoke rings.
   - **Lemonade:** The lemon garland sways, the lemonade fizzes and bubbles float up. Scene moment: A ripe lemon drops, bounces off the awning and lands in the crate.
-  - **Christmas Lights:** Snow falls softly while the tree and string lights slowly brighten and dim. Scene moment: The tree lights race upward, the star blooms and the snowman tips his hat.
+  - **Christmas:** Snow falls softly while the tree and string lights slowly brighten and dim. Scene moment: The tree lights race upward, the star blooms and the snowman tips his hat.
   - **Cozy Café:** Soft ribbons of steam curl up from both cups and bend with a changing breeze. Scene moment: A curl of steam loops into a heart and floats away.
   - **Sunset Beach:** Waves slide up the sand, the sun path glitters, gulls glide and crabs scuttle on the sand. Scene moment: A bigger wave leaves a shiny pink shell, and the nearest crab hurries over and does two happy hops.
   - **Mint Chip:** The mint sprigs sway and loose leaves drift down over the hills. Scene moment: A big silver spoon swoops in and scoops a round scoop of mint chip.
@@ -587,7 +587,7 @@ Open **Style** in the sidebar (or Settings → Style Shop on a phone).
 - **Theme kits:** each artwork theme also brings its own default flashcard design in the theme's colors, sticky note colors, note shape and pin (scalloped notes with washi tape for Sakura, torn notes with tape for Evergreen, hearts for Candy Land and so on), plus button and add-button shapes to match. Your note shape and pin stay the same when you switch themes. To have them change with every theme, choose **Always Match Theme** in the shop's Note Shapes or Pins tab. The flashcard design follows the theme until you pick your own. A style you give one deck or one note always stays. Pins and tape are placed to sit on round, heart and cloud notes too.
 - **Plain color themes** have the same faint notebook grid as Classic, tinted to match.
 - **Light mode** is toned slightly softer than pure white on every theme except Plain Paper, and the sidebar's buttons have the same strong contrast in light and dark.
-- **Task pop-ups:** finishing a task plays a quick pop-up in front of the page. Classic and the plain colors keep the confetti (dragging a task to Complete) and fireworks (ticking a task off). Every other theme has its own: light bulbs for Christmas Lights, bubbles for Ocean Waves, petals for Sakura, snowflakes for Winter, butterflies for Spring, coffee beans and steam for Cozy Café, neon rings for Neon Dusk and so on. The new scenes have theirs too: balloons lifting off (Balloon Festival), koi and ripples (Koi Pond), rain and colorful umbrellas (Rainy Window), alpine flowers and snowflakes (Alpine Lake), a gust of sand under twinkling stars (Desert Dunes), glowing jellyfish and bubbles (Jellyfish Drift), tumbling bamboo leaves (Bamboo Grove), lavender sprigs and butterflies (Lavender Fields) and paper planes (City Rooftops).
+- **Task pop-ups:** finishing a task plays a quick pop-up in front of the page. Classic and the plain colors keep the confetti (dragging a task to Complete) and fireworks (ticking a task off). Every other theme has its own: light bulbs for Christmas, bubbles for Ocean Waves, petals for Sakura, snowflakes for Winter, butterflies for Spring, coffee beans and steam for Cozy Café, neon rings for Neon Dusk and so on. The new scenes have theirs too: balloons lifting off (Balloon Festival), koi and ripples (Koi Pond), rain and colorful umbrellas (Rainy Window), alpine flowers and snowflakes (Alpine Lake), a gust of sand under twinkling stars (Desert Dunes), glowing jellyfish and bubbles (Jellyfish Drift), tumbling bamboo leaves (Bamboo Grove), lavender sprigs and butterflies (Lavender Fields) and paper planes (City Rooftops).
 - **What the switches do:** **Completion Animations** turns off both the task pop-ups and the automatic scene moments. **Background Animations** stops the scene's movement and its automatic moments (Play Scene Moment still works when you ask for it). With reduced motion turned on in your computer's settings, pop-ups are lighter and scene moments are short and gentle.
 - **Flashcard styles:** Match Theme, Index Card, Clean and Graph Paper (free); Holographic, Neon, Chalkboard, Blueprint, Parchment, Polaroid, Ticket, Kraft Paper and Pastel Dream (Pro). Pick one for all decks, or give a deck its own under Edit Deck.
 - **Sticky note shapes:** Square and Rounded (free); Torn Edge, Dog-Eared, Lined Paper, Graph Paper, Speech Bubble, Circle, Heart, Cloud and Scalloped (Pro).
