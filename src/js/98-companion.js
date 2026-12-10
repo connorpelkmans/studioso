@@ -3091,9 +3091,15 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (!on.length) return `<span class="mini cp-acc-prev-t">Nothing on</span>`;
     return `<ul class="cp-acc-worn">${on.map(a => { const r = rarityOf(a), rn = RARITY_NAME[r] || r; return `<li title="${esc(rn)}"><i class="cp-rdot cp-rd-${r}" aria-hidden="true"></i><span>${esc(a.name)}</span><span class="sr">, ${esc(rn)}</span></li>`; }).join("")}</ul>`;
   }
-  function previewHtml(c, wear, px){
-    return `<span class="cp-prev cp-${c.pose}" style="--px:${px}px;--cp-wear:${wearColor(c)}"><span class="cp-shadow"></span><span class="cp-move"><span class="cp-breathe">${rigSvg(c, {wear})}</span></span></span>`;
+  function previewHtml(c, wear, px, pat){
+    return `<span class="cp-prev cp-${c.pose}" style="--px:${px}px;--cp-wear:${wearColor(c)}"><span class="cp-shadow"></span><span class="cp-move"><span class="cp-breathe">${rigSvg(c, pat ? {wear, pat} : {wear})}</span></span></span>`;
   }
+  /* Patterns without Pro: tapping one tries it on the wardrobe's preview only. It's kept here, never saved, so the companion
+     itself (on the page, in the tab bar, on the Companion tab's face) never wears it; it's dropped as soon as the wardrobe
+     isn't on screen (the sheet closes, or the Companion tab shows Chat or another page opens) */
+  let PAT_TRY = {};
+  const patTry = () => { if (pro()) { PAT_TRY = {}; return null; } const o = {}; Object.keys(PAT_TRY).forEach(k => { if (PAT_PROPS.includes(k) && PATS.some(x => x[0] === PAT_TRY[k])) o[k] = PAT_TRY[k]; }); return Object.keys(o).length ? o : null; };
+  const dropPatTry = () => { PAT_TRY = {}; };
   // the wardrobe's open tab (an index into ACC_GROUPS), kept across redraws
   let ACC_TAB = 0;
   /* The paragraph on how accessories are worn and priced shows the first 3 times the accessories are opened, then not again.
@@ -3113,6 +3119,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   hook("render", () => requestAnimationFrame(accSeen));
   dlg.addEventListener("close", () => requestAnimationFrame(accSeen));
+  // a pattern tried on without Pro goes as soon as no wardrobe is on screen
+  const patTryCheck = () => { if (Object.keys(PAT_TRY).length && !document.querySelector(".cpt3-ward, dialog[open] .cp-pickbody, dialog[open] .cp-shop")) dropPatTry(); };
+  dlg.addEventListener("close", () => requestAnimationFrame(patTryCheck));
+  hook("render", () => setTimeout(patTryCheck, 0));
   document.addEventListener("click", e => {
     const t = e.target.closest && e.target.closest("[data-acc-tab]"); if (!t) return;
     ACC_TAB = Number(t.dataset.accTab) || 0;
@@ -3152,8 +3162,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       return `<button type="button" class="cp-acc-tile cp-r-${rarityOf(a)}${on ? " on" : ""}${got ? "" : " off"}${!got && afford ? " can-buy" : ""}" data-act="comp-wear" data-acc="${a.id}" ${got ? `aria-pressed="${on}"` : `aria-label="${esc(a.name)}: ${sale ? `buy for ${creditsTxt(a.price)}` : "on sale again Dec 1"}"`}>
         ${rarityTag(a)}<span class="cp-acc-ic"${hexOk(tints[a.id]) || ACC_DEF[a.id] ? ` style="--cp-wear:${colOf(a.id)}"` : ""}>${icon}</span><span class="cp-acc-n">${esc(a.name)}</span><span class="mini cp-acc-p">${sub}</span></button>`;
     };
-    const patRow = (id, a, col) => { const curP = (cfg().pat || {})[id] || "", on = pro();
-      const sw = (k, label) => { const pid = `cpq-${id}-${k}`, sel = on ? curP === k : !k;
+    const patRow = (id, a, col) => { const curP = (cfg().pat || {})[id] || "", on = pro(), tryP = on ? "" : PAT_TRY[id] || "";
+      const sw = (k, label) => { const pid = `cpq-${id}-${k}`, sel = on ? curP === k : tryP === k;
         return `<button type="button" class="cp-pat${sel ? " on" : ""}" data-act="comp-pat" data-acc="${id}" data-pat="${k}" aria-pressed="${sel}" aria-label="${esc(label)}" title="${esc(label)}"><svg viewBox="0 0 20 20" aria-hidden="true">${k ? `<defs>${patDef(pid, k, col)}</defs><circle cx="10" cy="10" r="9" fill="url(#${pid})"/>` : `<circle cx="10" cy="10" r="9" fill="${col}"/>`}</svg></button>`; };
       return `<div class="cp-tint cp-pats" role="group" aria-label="${esc(a.name)} pattern"><span class="cp-tint-n">${esc(a.name)}</span><span class="cp-tint-sw">${sw("", "No Pattern")}${PATS.map(([k, n]) => sw(k, n)).join("")}</span></div>`; };
     const tintRow = id => { const a = ACC.find(x => x.id === id), cur = colOf(id);
@@ -3161,7 +3171,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return `<div class="cp-tiles">${tiles}</div>
       ${c ? `<label class="cp-name"><span>Name</span><span class="cp-name-row"><input type="text" id="cpName" maxlength="${NAME_MAX}" value="${esc(nameOf(c))}" aria-label="Companion name" data-noenter><button type="button" class="btn small" data-act="comp-rename">Save</button></span></label>` : ""}
       <h3 class="fsec cp-acc-h">Accessories ${SC() ? SC().pill() : ""}</h3>
-      ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110)}</span><div class="cp-acc-prev-r">${wornHtml(wear)}${wear.length ? `<button type="button" class="link-btn cp-acc-off" data-act="comp-wear" data-acc="" aria-pressed="false">Take Off All</button>` : ""}</div></div>` : ""}
+      ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110, patTry() ? Object.assign({}, patsNow(), patTry()) : null)}</span><div class="cp-acc-prev-r">${wornHtml(wear)}${wear.length ? `<button type="button" class="link-btn cp-acc-off" data-act="comp-wear" data-acc="" aria-pressed="false">Take Off All</button>` : ""}</div></div>` : ""}
       ${(() => {
         // one tab per place it's worn (Hats, Eyewear, Neckwear, Chest), so you don't scroll past every hat to reach the scarves;
         // each tab's items are all in the page (only the chosen one shows), so switching is instant
@@ -3171,7 +3181,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
           ${groups.map(g => {
             // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
             const w = g.list.filter(a => wear.includes(a.id)).map(a => a.id), pw = w.filter(id => PAT_PROPS.includes(id));
-            const cust = w.length ? `<div class="cp-acc-cust"><h3 class="fsec">Color</h3><div class="cp-tints">${w.map(tintRow).join("")}</div>${pw.length ? `<h3 class="fsec">Pattern${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>` : ""}</div>` : "";
+            const cust = w.length ? `<div class="cp-acc-cust"><h3 class="fsec">Color</h3><div class="cp-tints">${w.map(tintRow).join("")}</div>${pw.length ? `<h3 class="fsec">Pattern${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>${!pro() && patTry() ? `<p class="cp-pat-try" role="status"><span>Previewing a pattern. Keep it with Pro.</span><button type="button" class="btn small primary" data-act="comp-pat-pro">Get Pro</button></p>` : ""}` : ""}</div>` : "";
             return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}>${cust}<div class="cp-accs">${g.list.map(accTile).join("")}</div></div>`;
           }).join("")}`;
       })()}
@@ -3335,10 +3345,12 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (a === "comp-pat") {
       const id = el.dataset.acc, k = el.dataset.pat || "";
       if (!PAT_PROPS.includes(id) || (k && !PATS.some(x => x[0] === k))) return true;
-      if (!pro()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Patterns for your companion's clothes come with Studyboard Pro."); return true; }
+      // without Pro it's only tried on, in the wardrobe's preview (never saved, never on the companion itself)
+      if (!pro()) { if (k) PAT_TRY[id] = k; else delete PAT_TRY[id]; refreshPicker(); return true; }
       setCfg({pat: {[id]: k}}); curSig = ""; build(); refreshPicker();
       return true;
     }
+    if (a === "comp-pat-pro") { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Patterns for your companion's clothes come with Studyboard Pro."); return true; }
     if (a === "comp-tint-pro") { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Any color for your companion's clothes comes with Studyboard Pro. The colors above stay free."); return true; }
     if (a === "comp-tint") {
       const id = el.dataset.acc, col = el.dataset.color || "";
@@ -3810,7 +3822,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     openTask: () => { const t = Object.values(state.tasks).find(x => x.status !== "done"); return t ? t.id : ""; },
     // For the Companion tab
     tab: {
-      pickerBody, wirePreviews, stopPreviews,
+      pickerBody, wirePreviews, stopPreviews, patTry: () => patTry(), patsNow: () => patsNow(),
       faceHtml: px => { const c = current(); return c && isOn() ? `<div class="cpt-face cpt-face-slot" data-id="${esc(c.id)}" aria-hidden="true"></div>` : ""; },
       info: () => { const c = current(); return c && isOn() ? {id: c.id, name: nameOf(c), kind: c.kind || "", bio: c.bio || ""} : null; }
     }

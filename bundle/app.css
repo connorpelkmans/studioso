@@ -6147,6 +6147,9 @@ html .btn.primary.cp-ask-go{min-width:68px;padding:0 15px;font-size:1rem;font-we
 .cp-pat.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
 .cp-pat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .cp-pats .cp-tint-n .pro-badge{margin-left:6px;vertical-align:1px}
+/* a pattern tried on without Pro: says so, with the way to keep it */
+.cp-pat-try{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:8px 0 0;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--surface));font-size:.86rem}
+.cp-pat-try > span{flex:1 1 12rem}
 /* Side-by-side companions: the description takes the spare room, so Choose / Chosen sits at the bottom of every card, level
    across the row whatever the descriptions' lengths */
 @media (min-width:561px){
