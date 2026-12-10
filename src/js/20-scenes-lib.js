@@ -2251,6 +2251,8 @@ SCENES.newyear = function (W, H, dk, rnd) {
   add(far, 'f', ell(tx, base - H * 0.24, 50, 70), dk ? 'rgba(242,200,98,0.16)' : 'rgba(255,240,210,0.45)');
   add(near, 'a', haze, dk ? '#262A58' : '#B3B5DF');
   add(near, 'b', skF, dk ? '#1C1F44' : '#9A9ECC'); add(near, 'c', winF, dk ? 'rgba(242,200,98,0.55)' : 'rgba(255,240,200,0.8)');
+  // the skyline stands in front of the fireworks: the engine keeps sparks hidden behind it out of the river's reflection
+  if (ANIM) ANIM.town = haze + skF + skN;
   add(near, 'd', skN + spire, dk ? '#10122A' : '#6E73AE'); add(near, 'e', trim, dk ? 'rgba(170,160,255,0.2)' : 'rgba(255,255,255,0.28)');
   add(near, 'f', winN, dk ? '#F2C862' : '#FFE9B0'); add(near, 'g', winC, dk ? '#A8DCFF' : '#E6F1FF'); add(near, 'h', winP, dk ? '#FF9EC2' : '#FFD3E4');
   add(near, 'i', redL, dk ? '#FF5A6E' : '#F0506A'); add(near, 'j', crown, TIP[0]);
@@ -15416,8 +15418,22 @@ ENGINES.newyear = function (A, v, dk) {
   var COL = C.concat(A.C2 || (dk ? ['#F4F2FF', '#7CF0A0'] : ['#8A8FB8', '#2FA866'])), HEAD = TIP.concat(A.H2 || (dk ? ['#FFFFFF', '#DFFFE8'] : ['#FFFFFF', '#D8FFE6']));
   var spr = COL.map(function (c) { return b4_sprite(c, 0.3); }), sprW = b4_sprite(dk ? '#FFF4D6' : '#FFFFFF', 0.2), smokeS = b4_sprite(dk ? '#6E6890' : '#FFFFFF', 0.45), win = dk ? '#F2C862' : '#FFE9A0';
   var MAXP = ph ? 650 : 1200, NK = ph ? 0.65 : 1, parts = [], shells = [], smoke = [], flashes = [], clk = 0, warm = false;
+  // the skyline in front of the sky (A.town, a path): a spark or flash behind a building isn't seen, so the water doesn't show it either.
+  // Its top edge, one height per 2px column, read once from the path drawn on a small canvas
+  var sky = null;
+  if (A.town && typeof document !== 'undefined') { try {
+    var oc = document.createElement('canvas'), ow = Math.ceil(W / 2) + 2, oh = Math.ceil(base / 2) + 2; oc.width = ow; oc.height = oh;
+    var ox = oc.getContext('2d'); ox.scale(0.5, 0.5); ox.fill(typeof A.town === 'string' ? new Path2D(A.town) : A.town);
+    var od = ox.getImageData(0, 0, ow, oh).data; sky = new Float32Array(ow);
+    for (var cx = 0; cx < ow; cx++) { var top = Infinity; for (var cy = 0; cy < oh; cy++) if (od[(cy * ow + cx) * 4 + 3] > 100) { top = cy * 2; break; } sky[cx] = top; }
+  } catch (e) { sky = null; } }
+  function hid(x, y) { if (!sky) return false; var i = Math.round(x / 2); return i >= 0 && i < sky.length && y > sky[i] + 1; }
+  // how much of a burst of radius r around (x, y) is in front of the skyline, 0..1
+  function seen(x, y, r) { if (!sky) return 1; var n = 0; for (var k = -2; k <= 2; k++) if (!hid(x + k * r * 0.35, y)) n++; return n / 5; }
   var bursts = (A.bursts || []).map(function (b, i) { var calm = v.desk ? (b.x < W * 0.44 && b.y < H * 0.5) : b.y < H * 0.42;
     return {x: b.x, y: b.y, R: b.R, c: b.c, P: (4.6 + nye_rand(i + 1) * 2.4), next: 0.4 + nye_rand(i + 13) * 6, cyc: 0, dim: calm ? 0.5 : 1, i: i}; });
+  // a burst set low behind a tall building is raised to clear the rooftops, so it's seen rather than only mirrored
+  if (sky) bursts.forEach(function (b) { var top = Infinity; for (var k = -2; k <= 2; k++) { var i = Math.round((b.x + k * b.R * 0.3) / 2); if (i >= 0 && i < sky.length) top = Math.min(top, sky[i]); } if (top < Infinity) b.y = Math.min(b.y, top - b.R * 0.45); });
   function add(p) { if (parts.length < MAXP) parts.push(p); }
   function P(x, y, vx, vy, o) { return {x: x, y: y, vx: vx, vy: vy, age: 0, life: o.life, c: o.c, tr: o.tr, w: o.w, g: o.g, dr: o.dr, tw: o.tw, ck: o.ck, dim: o.dim, glow: o.glow, sh: o.sh, ph: Math.random() * 6.28}; }
   function puff(x, y, r, life, a) { if (smoke.length < 46) smoke.push({x: x, y: y, r: r, age: 0, life: life, a: a, vx: 5 + Math.random() * 6, vy: -2 - Math.random() * 3}); }
@@ -15488,7 +15504,7 @@ ENGINES.newyear = function (A, v, dk) {
       if (p.tw && k > 0.45) a *= Math.sin(t * 26 + p.ph) > -0.2 ? 1 : 0.25;
       if (p.ck === 3) a *= Math.sin(t * 60 + p.ph) > 0 ? 1 : 0.15;
       // on the water a spark is a short vertical smear that the ripples break into bands: it shows where a wave faces it, and fades between
-      if (refl) { var ry0 = base + (base - p.y) * 0.45; if (ry0 > H + 10) return; var sh = Math.sin(ry0 * 0.42 - t * 4.2 + (p.ph || 0)); a *= 0.42 * Math.max(0, sh * 0.8 + 0.35) * (1 - Math.min(0.6, (ry0 - base) / (H - base) * 0.8)); if (a < 0.02) return; }
+      if (refl) { if (hid(p.x, p.y)) return; var ry0 = base + (base - p.y) * 0.45; if (ry0 > H + 10) return; var sh = Math.sin(ry0 * 0.42 - t * 4.2 + (p.ph || 0)); a *= 0.42 * Math.max(0, sh * 0.8 + 0.35) * (1 - Math.min(0.6, (ry0 - base) / (H - base) * 0.8)); if (a < 0.02) return; }
       var L = Math.min(LV - 1, Math.floor(a * LV)); if (L < 0) return; bins[p.c * LV + L][p.age < 0.12 ? 'h' : 's'].push(p); });
     for (i = 0; i < 6; i++) for (j = 0; j < LV; j++) { b = bins[i * LV + j]; if (!b.s.length && !b.h.length) continue;
       c.globalAlpha = (j + 0.5) / LV;
@@ -15531,7 +15547,7 @@ ENGINES.newyear = function (A, v, dk) {
       // the river: glow and sparks mirrored below the skyline, rippling
       ca.beginPath(); ca.rect(-20, base + 3, W + 40, H); ca.clip();
       // each burst lays a column of light on the water: a soft glow stretched downward, crossed by bright ripple dashes
-      flashes.forEach(function (fl) { var g = Math.max(0, 1 - fl.age / fl.life), my = base + (base - fl.y) * 0.45; if (my > H + fl.R) return; var A0 = g * fl.dim * (dk ? 0.4 : 0.26);
+      flashes.forEach(function (fl) { var g = Math.max(0, 1 - fl.age / fl.life), my = base + (base - fl.y) * 0.45, sn = fl.sn == null ? (fl.sn = seen(fl.x, fl.y, fl.R)) : fl.sn; if (my > H + fl.R || !sn) return; var A0 = g * fl.dim * sn * (dk ? 0.4 : 0.26);
         ca.globalAlpha = A0; ca.drawImage(spr[fl.c], fl.x - fl.R * 0.3, base + 2, fl.R * 0.6, Math.max(fl.R, (my - base) * 2 + fl.R * 0.6));
         ca.strokeStyle = COL[fl.c % COL.length]; ca.lineCap = 'round';
         for (var ry = base + 5; ry < Math.min(H, my + fl.R * 1.2); ry += 5) { var wv = Math.sin(ry * 0.42 - t * 4.2), wd = fl.R * (0.12 + 0.22 * (1 - Math.abs(ry - my) / (fl.R * 1.6))) * (0.6 + 0.4 * wv); if (wd <= 1 || wv < -0.2) continue;
@@ -16324,7 +16340,7 @@ ENGINES.july4 = function (A, v, dk) {
   // the fireworks are New Year's (ENGINES.newyear): shells with trails, peonies, chrysanthemums, willows, rings, hearts, palms and
   // crackle, smoke and sky flashes mirrored in the water, but only in red, white and blue
   var fw = ENGINES.newyear({C: [C[1], C[0], C[2], C[3]], TIP: [TIP[1], TIP[0], TIP[2], TIP[3]], C2: [C[0], C[2]], H2: [TIP[0], TIP[2]], base: base,
-    skyClip: true, tower: {x: -500, top: H, cap: H, tip: H}, bursts: (A.bursts || []).map(function (b, i) { return {x: b.x, y: b.y, R: b.R, c: [1, 0, 2, 1, 3, 2, 0][i % 7]}; })}, v, dk);
+    skyClip: true, town: A.town, tower: {x: -500, top: H, cap: H, tip: H}, bursts: (A.bursts || []).map(function (b, i) { return {x: b.x, y: b.y, R: b.R, c: [1, 0, 2, 1, 3, 2, 0][i % 7]}; })}, v, dk);
   var LA = dk ? 1 : 0.85;
   var bursts = [], order = [0, 2, 1, 3, 0, 2, 3];
   (A.bursts || []).forEach(function (b, i) {
