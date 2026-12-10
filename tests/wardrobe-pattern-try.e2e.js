@@ -44,6 +44,8 @@ const SEED = pat => ({v: 2, updated: 1, tasks: [], files: [], notes: [], events:
       await toWardrobe(page);
       const k = await page.getAttribute('.cp-pats .cp-pat[data-acc="ballcap"]:not([data-pat=""])', "data-pat");
       ok((await look(page)).on.join() === "", "free: the Baseball Cap has No Pattern chosen");
+      const tag = await page.evaluate(() => { const a = document.querySelector(".cp-tint-any"), b = a && a.querySelector(".pro-badge"); if (!b) return null; const r = b.getBoundingClientRect(), q = a.getBoundingClientRect(); return {h: r.height, w: r.width, below: r.top > q.top + q.height / 2}; });
+      ok(tag && tag.h < 16 && tag.w > tag.h && tag.below, "free: the any-color swatch's PRO tag is a small one-line tag on its lower corner: " + JSON.stringify(tag));
       await page.click(`.cp-pats .cp-pat[data-acc="ballcap"][data-pat="${k}"]`); await page.waitForTimeout(300);
       let L = await look(page);
       ok(!L.plan, "free: tapping a pattern doesn't throw up the Pro sheet");
