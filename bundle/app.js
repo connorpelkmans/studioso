@@ -66102,15 +66102,17 @@ var SBSC = (() => {
   const quizPts = (right, total) => (total >= 3 && right / total >= 0.7 ? QUIZ_PASS + (right >= total ? QUIZ_PERFECT : 0) : 0) + Math.max(0, right);
   // quizzes taken before they were written down one by one (each deck keeps only its last 20 results, so they're counted once, at the start)
   const savedQuizPts = () => { let n = 0; tr(() => Object.values(state.decks || {}).forEach(d => (d.quizzes || []).forEach(r => { n += quizPts(Number(r && r.score) || 0, Number(r && r.total) || 0); }))); return n; };
+  // focus credits from a log of minutes by day ({day: minutes}), before any kept offset (sc.fkb, below)
+  function focusOf(map){
+    const days = Object.values(map || {}).map(m => Number(m) || 0), logged = days.reduce((n, m) => n + m, 0);
+    const capped = days.reduce((n, m) => n + Math.min(m, FOCUS_MIN_A_DAY), 0), extra = Math.max(0, fromTasks() - logged);
+    return (capped + extra) / 2;
+  }
+  const fromTasks = () => tr(() => allTasks().reduce((s, t) => s + (Number(t.focusMin) || 0), 0));
   function current(){
     const out = {focus: 0, task: 0, taskAll: 0};
     // focus: each day's minutes up to FOCUS_MIN_A_DAY (minutes only kept on tasks, from before days were logged, count as they are)
-    out.focus = tr(() => {
-      if (typeof SBSTATS === "undefined") return 0;
-      const days = Object.values(SBSTATS.focusDays()).map(m => Number(m) || 0), logged = days.reduce((n, m) => n + m, 0);
-      const capped = days.reduce((n, m) => n + Math.min(m, FOCUS_MIN_A_DAY), 0), extra = Math.max(0, SBSTATS.totalFocusMinutes() - logged);
-      return (capped + extra) / 2;
-    });
+    out.focus = tr(() => typeof SBSTATS === "undefined" ? 0 : focusOf(SBSTATS.focusDays()) + (Number(sc().fkb) || 0));
     tr(() => {
       // finished tasks, by the day they were finished: the biggest ones first, at most TASKS_A_DAY a day
       // (taskAll: with work from before Studyboard counted too, as it once was; only used to set sc.tb, below)
@@ -66784,6 +66786,20 @@ var SBSC = (() => {
         lines: [{t: `You focused for ${m} minute${m === 1 ? "" : "s"}`, n: 0, fill: Math.ceil(m / 2) + 1, s: today > FOCUS_MIN_A_DAY ? "Past 3 hours today, so not all of it counted" : ""}]});
     }, 60);
   });
+  // Minutes from the Focus timer always add their credits. Two things could swallow them: a kind's total is the most it has ever been
+  // (hw), so after old work is deleted new minutes would only refill that gap; and minutes kept on tasks but missing from the day
+  // log (the "extra" in focusOf) shrink as untasked minutes are logged. Either way the session earned nothing and showed nothing.
+  // sc.fkb is the offset that makes the total go up by exactly what this session's minutes earn (within the day's 3 hours). Only
+  // timer minutes: typed-in time can be undone and typed again, and mustn't add credits each time.
+  hook("stats-focus", e => tr(() => {
+    if (!e || e.source !== "timer" || !(e.minutes > 0) || typeof SBSTATS === "undefined") return;
+    const now = SBSTATS.focusDays(), d = e.day, before = Object.assign({}, now);
+    before[d] = Math.max(0, (Number(now[d]) || 0) - e.minutes);
+    const add = (Math.min(Number(now[d]) || 0, FOCUS_MIN_A_DAY) - Math.min(before[d], FOCUS_MIN_A_DAY)) / 2; if (!(add > 0)) return;
+    const kb = Number(sc().fkb) || 0, hw = Number((sc().hw || {}).focus) || 0;
+    const want = Math.max(hw, focusOf(before) + kb) + add, got = focusOf(now) + kb;
+    if (got < want - 0.001) { setSc({fkb: Math.round((kb + want - got) * 100) / 100}); invalidate(); }
+  }));
   // Flashcards: at the Session Done screen (01-flashcards.js)
   // good: most of the session's cards were known (01-flashcards.js), which gets a happier sound
   function cardsDone(n, good){
