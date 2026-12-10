@@ -1011,3 +1011,9 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
   html header.top .top-row button.sync:not([data-state="ok"]){width:20px;margin-inline:-4px 0!important}
   html header.top .top-row button.sync:not([data-state="ok"])::after{content:"";position:absolute;inset:0 -10px}
 }
+
+/* Every button with a PRO tag shows it the one way, as a small tag on the button's top-right corner (the Writing Studio's Library
+   and Zotero buttons first did this), instead of a pill inside the button beside its name ("Coach  PRO"). Rows in a menu keep
+   theirs inline, where a corner tag would sit on the row above */
+html :is(.btn, button, summary):has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *){position:relative;overflow:visible}
+html :is(.btn, button, summary):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *) > .pro-badge{position:absolute;top:-7px;right:-5px;margin:0!important;font-size:.5rem;line-height:1.25;padding:1px 4px;border-radius:5px;transform:none;z-index:1;pointer-events:none;vertical-align:baseline}
