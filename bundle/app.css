@@ -10044,6 +10044,14 @@ dialog:has(> .sheet > .g2-sheet-head){background:transparent}
   .next-up .nu-label .ai-ic{flex:none}
   .next-up .nu-alloc{flex:none;white-space:nowrap}
   .next-up .nu-label{overflow:visible}
+  /* "Asking Packy…" while the AI picks: it gives way (ending in "…") before it reaches the time on the right, at least 10px from it */
+  .next-up .nu-top:has(.nu-who[role=status]) > .nu-alloc{margin-left:10px}
+  .next-up .nu-label:has(> .nu-who[role=status]){overflow:hidden}
+  .next-up .nu-label > .nu-who[role=status]{min-width:0;flex:0 1 auto}
+  .next-up .nu-who-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* a phone says just "Asking…" (the spinner shows who), not "Asking P…" */
+  @media (max-width:440px){.next-up .nu-who-n{display:none}}
+  @media (max-width:380px){.next-up .nu-top:has(.nu-who[role=status]) .nu-td{display:none}}
   @media (max-width:350px){.next-up .nu-alloc .nu-td{display:none}}
 }
 
