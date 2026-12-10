@@ -54264,6 +54264,8 @@ function pillText(c){
 }
 const dayIn = (d, dl) => dl === 0 ? tr("cush.inToday", "the end of today") : dl === 1 ? tr("cush.inTomorrow", "tomorrow") : fmtDate(d);
 const dayName = (d, dl) => dl === 0 ? tr("cush.today", "Today") : dl === 1 ? tr("cush.tomorrow", "Tomorrow") : fmtDate(d);
+// the day in a row's figures ("Due by Sat", "Time until Dec 20"): every row counts everything up to its day, not that day alone
+const shortDay = (d, dl) => dl < 7 ? parse(d).toLocaleDateString(undefined, {weekday: "short"}) : fmtShort(d);
 const rowCush = m => m < 0 ? tr("cush.rowShort", "{time} short", {time: fm(m)}) : tr("cush.rowSpare", "{time} spare", {time: fm(m)});
 const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3c0 3.2 1.2 5.3 2.9 6.8.9.8 1.5 1.4 1.5 2.2s-.6 1.4-1.5 2.2C8.2 15.7 7 17.8 7 21M17 3c0 3.2-1.2 5.3-2.9 6.8-.9.8-1.5 1.4-1.5 2.2s.6 1.4 1.5 2.2c1.7 1.5 2.9 3.6 2.9 6.8"/></svg>';
 const COLOR = {spare: "#1E9E74", tight: "#D9A21B", short: "#D3352A"};
@@ -54304,7 +54306,7 @@ function body(c){
     const what = g.titles.length > 1 ? tr("cush.andMore", "{title} and {n} more", {title: g.titles[0], n: g.titles.length - 1}) : g.titles[0];
     const tight = i === c.tight;
     return `<li class="cush-row${tight ? " is-tight cush-" + c.state : ""}${g.mins < 0 ? " is-short" : ""}"><div class="cush-when"><b>${esc(dayName(g.due, g.dl))}${tight ? ` <span class="cush-tag">${esc(tr("cush.tightest", "Tightest"))}</span>` : ""}</b><span class="mini">${esc(what)}</span></div>
-      <dl class="cush-nums"><div><dt>${esc(tr("cush.work", "Work due"))}</dt><dd>${esc(fm(g.needM))}</dd></div><div><dt>${esc(tr("cush.time", "Study time"))}</dt><dd>${esc(fm(g.haveM))}</dd></div><div class="cush-c"><dt>${esc(tr("cush.cushion", "Cushion"))}</dt><dd>${esc(rowCush(g.mins))}</dd></div></dl></li>`;
+      <dl class="cush-nums"><div><dt>${esc(g.dl === 0 ? tr("cush.workToday", "Due by today") : tr("cush.workBy", "Due by {day}", {day: shortDay(g.due, g.dl)}))}</dt><dd>${esc(fm(g.needM))}</dd></div><div><dt>${esc(g.dl === 0 ? tr("cush.timeToday", "Time left today") : tr("cush.timeBy", "Time until {day}", {day: shortDay(g.due, g.dl)}))}</dt><dd>${esc(fm(g.haveM))}</dd></div><div class="cush-c"><dt>${esc(tr("cush.cushion", "Cushion"))}</dt><dd>${esc(rowCush(g.mins))}</dd></div></dl></li>`;
   }).join("");
   const fixes = c.fixes.map(f => {
     if (f.kind === "today") return `<li><span>${esc(f.all ? tr("cush.fixToday", "{time} more study time today covers it.", {time: fm(f.mins)}) : tr("cush.fixTodaySome", "Today has room for {time} more study time, which covers part of it.", {time: fm(f.mins)}))}</span><button type="button" class="btn small primary" data-act="cush-add" data-id="${f.mins}">${esc(tr("cush.add", "Add {time} Today", {time: fm(f.mins)}))}</button></li>`;
@@ -54319,7 +54321,7 @@ function body(c){
   const A = accOf(), on = !!(A && A.on && A.on()), g = on && A.global ? A.global() : null, learnt = on && (A.capScale() !== 1 || !!(g && g.level && g.level !== "none"));
   const acc = learnt ? tr("cush.acc", "Based on how long your work really takes.") : on ? tr("cush.accSoon", "It gets more exact as you time your work.") : "";
   return `<div class="cush-sum cush-${c.state}"><b>${esc(fm(c.mins))}</b><span>${esc(big)}</span></div>
-    <p class="mini cush-lede">${esc(tr("cush.lede", "Each deadline in the next 2 weeks, with all the work due by then and the study time you have until then."))}${acc ? " " + esc(acc) : ""}</p>
+    <p class="mini cush-lede">${esc(tr("cush.lede", "Each deadline in the next 2 weeks. The figures add up: all the work due by that day, including earlier deadlines, and all the study time you have until then."))}${acc ? " " + esc(acc) : ""}</p>
     ${fixes ? `<div class="cush-fix"><h3>${esc(tr("cush.fixH", "Ways to Make Room"))}</h3><ul>${fixes}</ul></div>` : ""}
     <ol class="cush-list" aria-label="${esc(tr("cush.listLbl", "Deadlines in the next 2 weeks"))}">${rows}</ol>
     ${notes.join("")}`;
@@ -69725,7 +69727,11 @@ var COMP_ACC_MORE = K => {
   function react(){
     if (!act) return;
     noteInput();
-    if (spotKind === "dock") setTimeout(() => { const b = document.querySelector('nav.tabs .in [data-tab="companion"]'); if (b && spotKind === "dock") b.click(); }, 280);
+    // in the phone tab bar, a tap away from its tab opens the tab at once and says nothing (it talks when tapped on its tab)
+    if (spotKind === "dock" && !(typeof ui !== "undefined" && ui.tab === "companion")) {
+      const b = document.querySelector('nav.tabs .in [data-tab="companion"]');
+      if (b) { taps = []; b.click(); return; }
+    }
     const now = Date.now();
     taps = taps.filter(t => now - t < 5000); taps.push(now);
     if (taps.length >= 5) { taps = []; loved(); return; }
@@ -70970,8 +70976,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         // each tab's items are all in the page (only the chosen one shows), so switching is instant
         const groups = ACC_GROUPS.map(([label, slots], gi) => ({label, gi, list: ACC.filter(a => slots.includes(slotOf(a.id)) && (!a.gift || isEarned(a))).sort((x, y) => RARITY.indexOf(rarityOf(x)) - RARITY.indexOf(rarityOf(y)))})).filter(g => g.list.length);
         if (!groups.some(g => g.gi === ACC_TAB)) ACC_TAB = groups.length ? groups[0].gi : 0;
-        const wornIn = g => g.list.some(a => wear.includes(a.id));
-        return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}${wornIn(g) ? '<i class="cp-acc-tab-dot" aria-hidden="true"></i>' : ""}</button>`).join("")}</div>
+        return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}</button>`).join("")}</div>
           ${groups.map(g => {
             // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
             const w = g.list.filter(a => wear.includes(a.id)).map(a => a.id), pw = w.filter(id => PAT_PROPS.includes(id));
@@ -78752,7 +78757,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (!msgs.length && !busy) {
       const me = info() || {};
       return `<div class="cpt-empty"><p><b>${esc(me.name ? "Hi, I'm " + me.name + "!" : "Hi!")}</b> I'm your AI study companion. Ask about your deadlines, courses, notes or anything you're studying.</p>
-        ${window.SBSOLVE && !inPreview() ? `<button type="button" class="btn cpt-solve" data-act="solve-open"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Stuck? Solve a Question From a Photo${SBSOLVE.tag() ? ` <span class="mini">${esc(SBSOLVE.tag())}</span>` : ""}</button>` : ""}
+        ${window.SBSOLVE && !inPreview() ? `<button type="button" class="btn cpt-solve" data-act="solve-open"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="cpt-solve-t">Stuck? Solve a Question From a Photo</span>${SBSOLVE.tag() ? ` <span class="mini">${esc(SBSOLVE.tag())}</span>` : ""}</button>` : ""}
         ${aiOk() ? `<div class="cpt-chips">${starters().map(s => `<button type="button" class="chip" data-act="cpt-ask" data-q="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}</div>`;
     }
     return msgs.map(msgHtml).join("") + (busy ? `<div class="cpt-q">${esc(busy.q)}</div><div class="cpt-a cpt-wait"><p><span class="ai-spin" aria-hidden="true"></span> <span id="cptStatus">${esc(T.status || "Thinking…")}</span></p></div>` : "")
@@ -79101,7 +79106,12 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-srcd[open]>summary::after{transform:translateY(1px) rotate(-135deg)}
 .cpt-srcd .cpt-src{margin-top:4px}
 .cpt-chips.fu{margin-top:2px}
-.cpt-solve{display:inline-flex;align-items:center;gap:8px;margin:2px auto 10px}
+/* icon on the left, the name over what's free (one line each where it fits), left-aligned in a rounded card: a long name
+   in a pill wrapped into a tall blob with the free count squeezed beside it */
+.cpt-solve{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:10px;row-gap:1px;justify-items:start;text-align:start;margin:2px auto 10px;max-width:100%;width:fit-content;height:auto!important;flex:none;min-height:48px;padding:8px 16px 8px 14px!important;border-radius:16px!important;white-space:normal;line-height:1.25}
+.cpt-solve > svg{grid-row:1 / span 2;margin:0}
+.cpt-solve > .cpt-solve-t{grid-column:2;font-weight:700}
+.cpt-solve > .mini{grid-column:2;font-weight:500;font-size:.78rem;color:var(--muted);margin:0}
 .cpt-acts{margin-top:4px;display:flex;gap:16px;flex-wrap:wrap}
 .cpt-empty{display:grid;gap:10px;align-content:center;min-height:220px;text-align:center;justify-items:center}
 .cpt-empty p{margin:0;max-width:44ch}
@@ -98893,7 +98903,24 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       if (k === "voice" || k === "rate") { const t = TTS(); if (t && L.playing) { stopSpeech(); L.side = "a"; loop(); } else if (t && k === "voice") say("Hello", L.run); }
       draw();
     }));
+    fitCard(); requestAnimationFrame(fitCard);
   }
+  // A long card must never run under the player: the card grows with its text, and the text shrinks (down to a
+  // readable floor) until the whole card fits above the controls in the sheet. Past that floor, the card scrolls on its own.
+  function fitCard(){
+    const b = dlg.querySelector(".ls-body"), c = b && b.querySelector(".ls-card"), ctl = b && b.querySelector(".ls-ctl");
+    if (!c || !ctl || !b.clientHeight) return;
+    c.style.removeProperty("--ls-k"); c.style.maxHeight = ""; c.classList.remove("ls-scroll", "ls-more");
+    const br = b.getBoundingClientRect(), cr = c.getBoundingClientRect(), under = b.querySelector(".ls-uw") || ctl;
+    const below = under.getBoundingClientRect().bottom - ctl.getBoundingClientRect().top + 14, pad = parseFloat(getComputedStyle(b).paddingBottom) || 0;
+    const avail = Math.max(96, Math.floor(b.clientHeight - (cr.top - br.top) - below - pad));
+    if (c.scrollHeight <= avail) return;
+    for (let k = 0.92; k >= 0.7; k -= 0.06) { c.style.setProperty("--ls-k", k.toFixed(2)); if (c.scrollHeight <= avail) return; }
+    c.style.maxHeight = avail + "px"; c.classList.add("ls-scroll");
+    const fade = () => c.classList.toggle("ls-more", c.scrollTop + c.clientHeight < c.scrollHeight - 4);
+    fade(); if (!c.dataset.fit) { c.dataset.fit = "1"; c.addEventListener("scroll", fade, {passive: true}); }
+  }
+  window.addEventListener("resize", () => { if (L && dlg.open) fitCard(); });
   dlg.addEventListener("close", () => { if (!dlg.open && L) release(); });
   document.addEventListener("keydown", e => {
     if (!L || !dlg.open || !dlg.querySelector(".ls-body") || e.target.closest("select,input,textarea,summary")) return;
@@ -98954,14 +98981,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 
   const css = document.createElement("style");
   css.textContent = `
-.ls-body{display:grid;gap:14px}
+.ls-body{display:grid;gap:14px;grid-auto-rows:max-content;align-content:start}
 .ls-deck{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin:0}
 .ls-pro{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px dashed var(--line);border-radius:12px;padding:8px 12px;font-size:.88rem}
 .ls-pro span{flex:1;min-width:12em}
 .ls-pro.on{border-style:solid;border-color:#FFB443;background:color-mix(in srgb,#FFB443 12%,var(--surface))}
 .ls-card{display:grid;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:4px 14px 14px 14px;box-shadow:var(--shadow);padding:16px 18px;min-height:150px;align-content:start}
 .ls-side{font:700 .72rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.ls-card p{margin:0;font:600 1.15rem/1.4 var(--display);white-space:pre-wrap;overflow-wrap:anywhere}
+.ls-card p{margin:0;font:600 calc(1.15rem * var(--ls-k,1))/1.4 var(--display);white-space:pre-wrap;overflow-wrap:anywhere}
 .ls-card .ls-b.on{color:var(--accent)}
 .ls-card .ls-hidden{font:400 .92rem var(--body,inherit);color:var(--muted)}
 .ls-ctl{display:flex;justify-content:center;align-items:center;gap:18px}
@@ -98978,7 +99005,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .ls-unsure{display:inline-flex;align-items:center;gap:6px;min-height:44px}
 .ls-unsure.on{border-color:#E0A030;background:color-mix(in srgb,#FFB443 16%,var(--surface));color:var(--ink)}
 .ls-card.marked{border-color:#E0A030;box-shadow:0 0 0 2px color-mix(in srgb,#FFB443 45%,transparent),var(--shadow)}
-.ls-card.ls-text p{font:500 1.08rem/1.55 var(--body,inherit)}
+.ls-card.ls-text p{font:500 calc(1.08rem * var(--ls-k,1))/1.55 var(--body,inherit)}
+.ls-card.ls-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.ls-card.ls-more{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
 .ls-set{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .ls-set .segb{flex:none}
 .ls-skip{color:var(--muted)}

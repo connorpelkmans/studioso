@@ -162,7 +162,6 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-acc-tab .mini{font-size:.72rem;opacity:.8;font-variant-numeric:tabular-nums}
 .cp-acc-tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.12)}
 .cp-acc-tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.cp-acc-tab-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
 /* in the preview box, beside the list of what's worn */
 .cp-acc-prev-r{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
 .cp-acc-off{margin-left:auto;align-self:center;flex:none;font-size:.82rem;padding:6px 8px}

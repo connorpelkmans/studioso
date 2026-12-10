@@ -1914,7 +1914,11 @@
   function react(){
     if (!act) return;
     noteInput();
-    if (spotKind === "dock") setTimeout(() => { const b = document.querySelector('nav.tabs .in [data-tab="companion"]'); if (b && spotKind === "dock") b.click(); }, 280);
+    // in the phone tab bar, a tap away from its tab opens the tab at once and says nothing (it talks when tapped on its tab)
+    if (spotKind === "dock" && !(typeof ui !== "undefined" && ui.tab === "companion")) {
+      const b = document.querySelector('nav.tabs .in [data-tab="companion"]');
+      if (b) { taps = []; b.click(); return; }
+    }
     const now = Date.now();
     taps = taps.filter(t => now - t < 5000); taps.push(now);
     if (taps.length >= 5) { taps = []; loved(); return; }
@@ -3159,8 +3163,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         // each tab's items are all in the page (only the chosen one shows), so switching is instant
         const groups = ACC_GROUPS.map(([label, slots], gi) => ({label, gi, list: ACC.filter(a => slots.includes(slotOf(a.id)) && (!a.gift || isEarned(a))).sort((x, y) => RARITY.indexOf(rarityOf(x)) - RARITY.indexOf(rarityOf(y)))})).filter(g => g.list.length);
         if (!groups.some(g => g.gi === ACC_TAB)) ACC_TAB = groups.length ? groups[0].gi : 0;
-        const wornIn = g => g.list.some(a => wear.includes(a.id));
-        return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}${wornIn(g) ? '<i class="cp-acc-tab-dot" aria-hidden="true"></i>' : ""}</button>`).join("")}</div>
+        return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}</button>`).join("")}</div>
           ${groups.map(g => {
             // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
             const w = g.list.filter(a => wear.includes(a.id)).map(a => a.id), pw = w.filter(id => PAT_PROPS.includes(id));

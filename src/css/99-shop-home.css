@@ -115,7 +115,7 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .sbh-look-l{display:flex;flex-direction:column;gap:10px;min-width:0;position:sticky;top:0}
 .sbh-look-l > .mini{margin:0}
 .sbh-look-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
-.sbh-look-h h3{margin:0;flex:1;font:800 1.3rem var(--display)}
+.sbh-look-h h3{margin:0;flex:1 1 auto;white-space:nowrap;font:800 1.3rem var(--display)}
 .sbh-dk button{min-height:36px}
 .sbh-stage{position:relative;aspect-ratio:16/10;border-radius:18px;overflow:hidden;box-shadow:0 10px 28px rgba(14,42,86,.16);background:var(--soft)}
 .sbh-stage-in{position:absolute;left:0;top:0;width:320px;height:200px;transform:scale(var(--k,2));transform-origin:0 0}
