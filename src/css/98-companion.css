@@ -491,3 +491,11 @@ html .btn.primary.cp-ask-go{min-width:68px;padding:0 15px;font-size:1rem;font-we
 @keyframes cpa-glint{0%,40%,100%{opacity:0}52%{opacity:.85}64%{opacity:0}}
 @keyframes cpa-lavadrip{0%{transform:scale(.3,.2);opacity:0}15%{opacity:1}55%{transform:scale(1,1);opacity:1}100%{transform:translateY(7px) scale(.7,1.2);opacity:0}}
 @keyframes cp-mythic{0%,100%{filter:drop-shadow(0 0 .6px rgba(255,80,80,.5))}50%{filter:drop-shadow(0 0 3.2px rgba(255,60,60,.9)) drop-shadow(0 0 1px rgba(255,255,255,.8))}}
+/* the Gifted Set (98-acc-vip.js): glitter that twinkles and Medusa's snakes that sway; both still when motion is reduced */
+@media (prefers-reduced-motion:no-preference){
+  .cp-glit{transform-box:fill-box;transform-origin:center;animation:cp-glit 2.4s ease-in-out infinite}
+  .cp-snake{animation:cp-snake 3.2s ease-in-out infinite}
+  .cp-still .cp-glit,.cp-still .cp-snake{animation:none}
+}
+@keyframes cp-glit{0%,100%{opacity:.25;transform:scale(.55)}50%{opacity:1;transform:scale(1)}}
+@keyframes cp-snake{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}

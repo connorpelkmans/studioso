@@ -166,6 +166,11 @@ select * from public.studyboard_bucks_of('friend@example.com');                 
 -- the app's roles (anon, authenticated) and the server's service role have no access, and any request through the API is
 -- refused, so a leaked service-role key can't give Bucks either. The note is saved in the ledger, which the person can read
 -- for their own account, so keep it to something you're happy for them to see.
+-- The Gifted Set (needs supabase-vip-accessories.sql): companion accessories only the people you give them to can see or wear.
+-- Pieces: earmuffs, headband, dupatta, bandanahead, durag, glitterlocks, medusa, mustache, beard (or 'all'). Same locks as Bucks.
+select public.studyboard_give_accessory('friend@example.com', 'glitterlocks');      -- give one piece ('all' gives the set)
+select public.studyboard_take_accessory('friend@example.com', 'medusa');            -- take one back ('all' takes the set)
+select * from public.studyboard_accessories_of('friend@example.com');               -- which pieces they have
 select public.studyboard_give_item('friend@example.com', 'skin', 'winter');          -- a free collection, kept for good
 select * from public.studyboard_credit_ledger order by created_at desc limit 50;     -- every change
 select * from public.studyboard_credit_orders order by created_at desc limit 50;     -- every paid pack
