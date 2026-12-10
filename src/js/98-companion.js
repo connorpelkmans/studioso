@@ -309,9 +309,13 @@
   const inPalette = h => TINTS.some(x => x.toLowerCase() === String(h || "").toLowerCase());
   // Clothing patterns (Pro): on the fabric props (the hat, beanie, scarf, bow tie, cape and the fabric ones of the 60 more), drawn in the prop's own colour and a lighter tone
   // of it, tiled across the fabric. Without Pro a chosen pattern stays saved but isn't drawn
-  const PATS = [["stripes", "Stripes"], ["dots", "Polka Dots"], ["plaid", "Plaid"], ["stars", "Stars"], ["checks", "Checks"], ["zigzag", "Zigzag"]];
+  const PATS = [["stripes", "Stripes"], ["dots", "Polka Dots"], ["plaid", "Plaid"], ["stars", "Stars"], ["checks", "Checks"], ["zigzag", "Zigzag"], ["hearts", "Hearts"], ["flowers", "Flowers"], ["waves", "Waves"], ["argyle", "Argyle"], ["confetti", "Confetti"]];
   const shade = (h, to, t) => { const n = parseInt(String(h).slice(1), 16); if (!(n >= 0)) return h; const a = [n >> 16, (n >> 8) & 255, n & 255], b = to === "w" ? [255, 255, 255] : [20, 16, 40]; return "#" + a.map((x, i) => Math.round(x + (b[i] - x) * t).toString(16).padStart(2, "0")).join(""); };
   const starPath = (x, y, r) => { let p = ""; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; p += (i ? "L" : "M") + (x + rr * Math.cos(a)).toFixed(2) + " " + (y + rr * Math.sin(a)).toFixed(2); } return p + "Z"; };
+  // a small heart with its point at the bottom, centred on (x, y), s across
+  const heartPath = (x, y, s) => { const r = s / 4, f = n => n.toFixed(2); return `M${f(x)} ${f(y + s * .42)}C${f(x - s * .08)} ${f(y + s * .3)} ${f(x - s / 2)} ${f(y + s * .05)} ${f(x - s / 2)} ${f(y - s * .14)}A${f(r)} ${f(r)} 0 0 1 ${f(x)} ${f(y - s * .2)}A${f(r)} ${f(r)} 0 0 1 ${f(x + s / 2)} ${f(y - s * .14)}C${f(x + s / 2)} ${f(y + s * .05)} ${f(x + s * .08)} ${f(y + s * .3)} ${f(x)} ${f(y + s * .42)}Z`; };
+  // five round petals around a centre
+  const flowerMarks = (x, y, r, petal, mid) => [0, 1, 2, 3, 4].map(i => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return `<circle cx="${(x + r * Math.cos(a)).toFixed(2)}" cy="${(y + r * Math.sin(a)).toFixed(2)}" r="${(r * .78).toFixed(2)}" fill="${petal}"/>`; }).join("") + `<circle cx="${x}" cy="${y}" r="${(r * .55).toFixed(2)}" fill="${mid}"/>`;
   function patDef(pid, kind, c){
     // the marks are a lighter tone of the fabric; on white or very light fabric (a chef's hat, a bib) a lighter tone is invisible,
     // so there they're a soft darker tone instead
@@ -325,6 +329,15 @@
       case "stars": return P(10, 10, `<path d="${starPath(2.6, 2.8, 1.9)}" fill="${l}"/><path d="${starPath(7.4, 7.3, 1.5)}" fill="${l}"/>`);
       case "checks": return P(6, 6, `<rect width="3" height="3" fill="${l}"/><rect x="3" y="3" width="3" height="3" fill="${l}"/>`);
       case "zigzag": return P(6, 5, `<path d="M0 3.4L1.5 1.6L3 3.4L4.5 1.6L6 3.4" fill="none" stroke="${l}" stroke-width="1.1" stroke-linejoin="round"/>`);
+      // hearts in offset rows, every other one a touch smaller
+      case "hearts": return P(10, 10, `<path d="${heartPath(2.6, 2.7, 4)}" fill="${l}"/><path d="${heartPath(7.6, 7.7, 3.3)}" fill="${l}"/>`);
+      // small five-petal flowers with a darker heart
+      case "flowers": return P(11, 11, flowerMarks(2.8, 2.8, 1.15, l, d) + flowerMarks(8.3, 8.3, .95, l, d));
+      case "waves": return P(8, 4, `<path d="M0 2.4Q2 .6 4 2.4T8 2.4" fill="none" stroke="${l}" stroke-width="1.1" stroke-linecap="round"/>`);
+      // diamonds with thin crossing lines, as on a sweater
+      case "argyle": return P(8, 10, `<path d="M4 0L8 5L4 10L0 5Z" fill="${l}" opacity=".7"/><path d="M0 0L8 10M8 0L0 10" stroke="${d}" stroke-width=".45" opacity=".6"/>`);
+      // little scattered bits in two tones
+      case "confetti": return P(10, 10, `<rect x="1" y="1.5" width="2.2" height=".9" rx=".45" fill="${l}" transform="rotate(-30 2.1 1.95)"/><rect x="6" y="3" width="2.2" height=".9" rx=".45" fill="${d}" opacity=".7" transform="rotate(25 7.1 3.45)"/><circle cx="3.6" cy="6.8" r=".7" fill="${l}"/><rect x="6.4" y="7.6" width="2.2" height=".9" rx=".45" fill="${l}" transform="rotate(60 7.5 8.05)"/><circle cx="8.6" cy="1" r=".55" fill="${l}"/>`);
     }
     return "";
   }
