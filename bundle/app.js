@@ -16912,7 +16912,7 @@ const COURSE_ICONS = {
   law: ["Law", '<path class="a" d="M2 14h6a3 3 0 0 1-6 0zM16 14h6a3 3 0 0 1-6 0z"/><path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7M5 7l3 7M19 7l-3 7M19 7l3 7"/><circle class="y" cx="12" cy="4.5" r="1.6"/>'],
   nurse: ["Nursing", '<path d="M6 3v6a5 5 0 0 0 10 0V3"/><path d="M11 14v2a4 4 0 0 0 8 0v-2"/><circle class="a" cx="19" cy="11.5" r="2.6"/><circle class="b" cx="6" cy="3" r="1.3"/><circle class="b" cx="16" cy="3" r="1.3"/>'],
   health: ["Health", '<path class="a" d="M20.5 8.5c0 5-8.5 11-8.5 11S3.5 13.5 3.5 8.5A4.5 4.5 0 0 1 12 6a4.5 4.5 0 0 1 8.5 2.5z"/><path class="ws" d="M6 12h3l1.5-2.5 2 5L14 12h4"/>'],
-  astro: ["Astronomy", '<path d="M1.5 12A10.5 3.2 0 0 1 22.5 12" transform="rotate(-20 12 12)"/><circle class="a" cx="12" cy="12" r="5.2"/><path class="ws" d="M9 10.5c1-1 2.5-1.3 3.5-1"/><path d="M22.5 12A10.5 3.2 0 0 1 1.5 12" transform="rotate(-20 12 12)"/><circle class="y" cx="19.5" cy="5" r="1.2"/>'],
+  astro: ["Astronomy", '<path d="M1 12A11 4.2 0 0 1 23 12" transform="rotate(-24 12 12)"/><circle class="a" cx="12" cy="12" r="6.8"/><path class="ws" d="M8.4 10.2c1.3-1.4 3.2-1.8 4.6-1.4"/><path d="M23 12A11 4.2 0 0 1 1 12" transform="rotate(-24 12 12)"/><circle class="y" cx="20.6" cy="3.6" r="1.3"/>'],
   env: ["Environment", '<path class="a" d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path class="ws" d="M5 19c3-5 6-8 10-10"/>'],
   phil: ["Philosophy", '<path class="y" d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.6 1 2.5h6c0-.9.2-1.7 1-2.5A6 6 0 0 0 12 3z"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.6 1 2.5h6c0-.9.2-1.7 1-2.5A6 6 0 0 0 12 3z"/><rect class="a" x="8.5" y="16.5" width="7" height="2.5" rx="1"/><path d="M10 21h4"/>'],
   soc: ["Sociology", '<circle class="b" cx="17" cy="9" r="2.8"/><path class="b" d="M14.5 19.5c0-2.8 1.3-5.2 3.5-5.4 2.3.2 3.5 2.4 3.5 5.4z"/><circle class="a" cx="9" cy="8" r="3.4"/><path class="a" d="M3 19.5c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5z"/>'],
@@ -17307,20 +17307,27 @@ function viewCourseDetail(c){
 const CH_IC = {
   when: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   where: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  one: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.7-3.8 3.4-6 7-6s6.3 2.2 7 6"/>',
   team: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16 14.6c2.4-.2 4.1 1.4 4.6 4.4"/>'};
-const CH_LBL = {when: "Meets", where: "Room", team: "Teaching Team"};
-const chRow = (k, text, title) => `<li class="ch-${k}"><i class="ch-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CH_IC[k]}</svg></i><span class="ch-t"><small>${CH_LBL[k]}</small><span title="${esc(title || text)}">${esc(text)}</span></span></li>`;
-// people: [{name, role}] -> "Dr. Raman" / "Dr. Raman, J. Lee" / "Dr. Raman +2", with everyone (and their roles) on hover
+const CH_LBL = {when: "Meets", where: "Room", team: "Instructors", one: "Instructor"};
+// ic: which icon and label to use when it differs from the row's class (one instructor keeps the ch-team row, with a single person)
+const chRow = (k, text, title, ic) => `<li class="ch-${k}"><i class="ch-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CH_IC[ic || k]}</svg></i><span class="ch-t"><small>${CH_LBL[ic || k]}</small><span title="${esc(title || text)}">${esc(text)}</span></span></li>`;
+// Not a main instructor: teaching assistants, lab and tutorial staff, graders (they stay in the Teaching Team box on the page)
+const CH_HELPER = /\b(?:t\.?a\.?s?|g\.?t\.?a|teaching assistants?|assistants?|lab\w*|tutor\w*|tutorial|demonstrators?|graders?|markers?|la|ia)\b/i;
+// people: [{name, role}] -> only the main instructors: "Dr. Raman" (Instructor) / "Dr. Raman, J. Lee" or "Dr. Raman +2" (Instructors), everyone on hover
 function courseTeamLine(people){
-  const ps = (people || []).filter(p => p && String(p.name || "").trim()); if (!ps.length) return "<!--team-head--><!--/team-head-->";
+  // a role or a note in the name ("J. Lee (TA)", "TA: J. Lee", "J. Lee - Lab") marks a helper
+  const helper = p => CH_HELPER.test(String(p.role || "")) || [...String(p.name).matchAll(/\(([^)]*)\)|^\s*([^:]{1,24}):|\s[-–—]\s*([^-–—]+)$/g)].some(m => CH_HELPER.test(m[1] || m[2] || m[3] || ""));
+  const ps = (people || []).filter(p => p && String(p.name || "").trim() && !helper(p));
+  if (!ps.length) return "<!--team-head--><!--/team-head-->";
   const names = ps.map(p => String(p.name).trim()), text = names.length <= 2 && names.join(", ").length <= 40 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
-  return `<!--team-head-->${chRow("team", text, ps.map(p => p.name + (p.role ? ` (${p.role})` : "")).join(", "))}<!--/team-head-->`;
+  return `<!--team-head-->${chRow("team", text, names.join(", "), names.length === 1 ? "one" : "")}<!--/team-head-->`;
 }
 function courseHeadFacts(c){
   const when = courseTimesText(c), team = String(c.instructor || "").split(/\s*(?:;|\/|&|\band\b)\s*/).filter(Boolean).map(n => ({name: n, role: "Instructor"}));
   const rows = courseTeamLine(team) + (when ? chRow("when", when) : "") + (c.room ? chRow("where", c.room) : "");
   // ch-short: a name that fits on one line (about 26 characters) leaves the card less height, so its facts pair up across (103-phone-design.css)
-  return `<ul class="c2-facts${String(c.name || "").length <= 26 ? " ch-short" : ""}" aria-label="Class times, room and teaching team">${rows}</ul>`;
+  return `<ul class="c2-facts${String(c.name || "").length <= 26 ? " ch-short" : ""}" aria-label="Class times, room and instructors">${rows}</ul>`;
 }
 // Teaching Team on a course page
 function courseTeamHtml(c, staff){
@@ -24913,7 +24920,8 @@ function viewFlashcards(){
   if (ui.fc && ui.fc.mode === "aiquiz") return viewAiQuiz();
   if (ui.deckId && state.decks[ui.deckId]) return viewDeck(state.decks[ui.deckId]);
   ui.deckId = null;
-  if (ui.rvView === "quizzes") return reviewSwitchHtml() + viewQuizzes();
+  // an open quiz is its own page, like an open deck: no Flashcards / Quizzes / Maps strip above it
+  if (ui.rvView === "quizzes") { const open = ui.qzOpen && (f => f && !f.qz.archived)(qzFind(ui.qzOpen)); return (open ? "" : reviewSwitchHtml()) + viewQuizzes(); }
   if (ui.rvView === "maps" && window.SBCMAP) return reviewSwitchHtml() + SBCMAP.listHtml();
   if (ui.rvView === "present" && window.SBPRESENT) return reviewSwitchHtml() + SBPRESENT.listHtml();
   const ds = decksShown().filter(d => ui.filter === "all" || d.courseId === ui.filter).filter(d => fcMatches(d, ui.q));
@@ -25893,6 +25901,36 @@ hook("act", (act, el) => {
   if (act === "qz-reveal") { if (!ui.qzHide) return true; const q = el.closest(".qzd-q"); if (q) q.classList.toggle("qzd-shown"); return true; }
   return false;
 });
+// A deck cover's name never sits under the course chip or the card count above it: a long name that reaches up under them slides
+// down on its card while there's room, then drops to fewer lines, then gets a little smaller. The chips stay where they are. Measured
+// at rest with room to spare for the hover lift (the front card rises 4px)
+function rvTitlesFit(){
+  const v = document.getElementById("view"); if (!v) return;
+  for (const card of v.querySelectorAll(".rv-deck")) {
+    const t = card.querySelector(".rv-f1 .rv-title"), face = card.querySelector(".rv-f1"); if (!t || !face) continue;
+    t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
+    const tops = [...card.querySelectorAll(".rv-chip, .rv-count")];
+    const limit = () => { const r = t.getBoundingClientRect(); let l = -Infinity; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
+    const fits = () => {
+      const r = t.getBoundingClientRect(), l = limit(); if (!r.height || r.top >= l) return true;
+      const room = face.getBoundingClientRect().bottom - 6 - r.bottom, shift = Math.ceil(l - r.top);
+      if (shift <= room) { t.style.translate = `0 ${shift}px`; return true; }
+      return false;
+    };
+    if (fits()) continue;
+    const lh = parseFloat(getComputedStyle(t).lineHeight) || 18;
+    let lines = Math.max(1, Math.round(t.getBoundingClientRect().height / lh)), size = parseFloat(getComputedStyle(t).fontSize) || 15.7;
+    for (let i = 0; i < 6; i++) {
+      if (lines > 1) { lines--; t.style.setProperty("-webkit-line-clamp", String(lines)); }
+      else { size = Math.max(11, size - 1.5); t.style.fontSize = size + "px"; }
+      t.style.removeProperty("translate");
+      if (fits()) break;
+    }
+  }
+}
+hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(rvTitlesFit); });
+addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(rvTitlesFit); });
+try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") rvTitlesFit(); }); } catch (e) {}
 /* ===== module: 01-study-rewards.js: studying that feels rewarding, without the annoying parts ===== */
 /* What the Gizmo study (reports/, LAUNCH-STATS.md's neighbour) found worth copying, done Studyboard's way:
    1. Mochi's Hint: a nudge about the idea before you answer or rate, never the answer itself, in two steps (Hint, Another Hint).
@@ -66064,15 +66102,17 @@ var SBSC = (() => {
   const quizPts = (right, total) => (total >= 3 && right / total >= 0.7 ? QUIZ_PASS + (right >= total ? QUIZ_PERFECT : 0) : 0) + Math.max(0, right);
   // quizzes taken before they were written down one by one (each deck keeps only its last 20 results, so they're counted once, at the start)
   const savedQuizPts = () => { let n = 0; tr(() => Object.values(state.decks || {}).forEach(d => (d.quizzes || []).forEach(r => { n += quizPts(Number(r && r.score) || 0, Number(r && r.total) || 0); }))); return n; };
+  // focus credits from a log of minutes by day ({day: minutes}), before any kept offset (sc.fkb, below)
+  function focusOf(map){
+    const days = Object.values(map || {}).map(m => Number(m) || 0), logged = days.reduce((n, m) => n + m, 0);
+    const capped = days.reduce((n, m) => n + Math.min(m, FOCUS_MIN_A_DAY), 0), extra = Math.max(0, fromTasks() - logged);
+    return (capped + extra) / 2;
+  }
+  const fromTasks = () => tr(() => allTasks().reduce((s, t) => s + (Number(t.focusMin) || 0), 0));
   function current(){
     const out = {focus: 0, task: 0, taskAll: 0};
     // focus: each day's minutes up to FOCUS_MIN_A_DAY (minutes only kept on tasks, from before days were logged, count as they are)
-    out.focus = tr(() => {
-      if (typeof SBSTATS === "undefined") return 0;
-      const days = Object.values(SBSTATS.focusDays()).map(m => Number(m) || 0), logged = days.reduce((n, m) => n + m, 0);
-      const capped = days.reduce((n, m) => n + Math.min(m, FOCUS_MIN_A_DAY), 0), extra = Math.max(0, SBSTATS.totalFocusMinutes() - logged);
-      return (capped + extra) / 2;
-    });
+    out.focus = tr(() => typeof SBSTATS === "undefined" ? 0 : focusOf(SBSTATS.focusDays()) + (Number(sc().fkb) || 0));
     tr(() => {
       // finished tasks, by the day they were finished: the biggest ones first, at most TASKS_A_DAY a day
       // (taskAll: with work from before Studyboard counted too, as it once was; only used to set sc.tb, below)
@@ -66746,6 +66786,20 @@ var SBSC = (() => {
         lines: [{t: `You focused for ${m} minute${m === 1 ? "" : "s"}`, n: 0, fill: Math.ceil(m / 2) + 1, s: today > FOCUS_MIN_A_DAY ? "Past 3 hours today, so not all of it counted" : ""}]});
     }, 60);
   });
+  // Minutes from the Focus timer always add their credits. Two things could swallow them: a kind's total is the most it has ever been
+  // (hw), so after old work is deleted new minutes would only refill that gap; and minutes kept on tasks but missing from the day
+  // log (the "extra" in focusOf) shrink as untasked minutes are logged. Either way the session earned nothing and showed nothing.
+  // sc.fkb is the offset that makes the total go up by exactly what this session's minutes earn (within the day's 3 hours). Only
+  // timer minutes: typed-in time can be undone and typed again, and mustn't add credits each time.
+  hook("stats-focus", e => tr(() => {
+    if (!e || e.source !== "timer" || !(e.minutes > 0) || typeof SBSTATS === "undefined") return;
+    const now = SBSTATS.focusDays(), d = e.day, before = Object.assign({}, now);
+    before[d] = Math.max(0, (Number(now[d]) || 0) - e.minutes);
+    const add = (Math.min(Number(now[d]) || 0, FOCUS_MIN_A_DAY) - Math.min(before[d], FOCUS_MIN_A_DAY)) / 2; if (!(add > 0)) return;
+    const kb = Number(sc().fkb) || 0, hw = Number((sc().hw || {}).focus) || 0;
+    const want = Math.max(hw, focusOf(before) + kb) + add, got = focusOf(now) + kb;
+    if (got < want - 0.001) { setSc({fkb: Math.round((kb + want - got) * 100) / 100}); invalidate(); }
+  }));
   // Flashcards: at the Session Done screen (01-flashcards.js)
   // good: most of the session's cards were known (01-flashcards.js), which gets a happier sound
   function cardsDone(n, good){
@@ -71179,11 +71233,19 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
 
   /* 1.11.1: your companion does the AI work With a companion out */
   const aiName = () => { try { return isOn() && cur ? nameOf(cur) : ""; } catch (e) { return ""; } };
-  let faceSig = "", faceHtml = "";
+  let faceSig = "", faceHtml = "", faceRetry = 0, faceTries = 0;
   function faceFor(){
     if (!aiName()) return "";
     const sig = cur.id + "|" + wearOf(cur) + "|" + JSON.stringify(tintsNow()) + "|" + JSON.stringify(patsNow()) + "|" + nameOf(cur);
-    if (sig !== faceSig) { faceSig = sig; faceHtml = faceSvg(cur, wearOf(cur)); }
+    if (sig !== faceSig) {
+      const f = faceSvg(cur, wearOf(cur));
+      // Measured while the page wasn't laid out (starting up, or the app in the background): the drawing is
+      // uncropped, so it looks tiny. It's used for now but not kept, so the next look measures again and every
+      // face already on the page is redrawn cropped.
+      faceSig = f.cropped ? sig : sig + "|uncropped"; faceHtml = f.html;
+      if (f.cropped) faceTries = 0;
+      else if (!faceRetry && faceTries++ < 20) faceRetry = setTimeout(() => { faceRetry = 0; faceSoon(); }, 1000);
+    }
     return faceHtml;
   }
   // The happy face for an AI button, cropped to a square around the drawing itself. Each companion sits somewhere
@@ -71196,11 +71258,11 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       m.style.cssText = "position:fixed;left:-1000px;top:0;width:120px;height:120px;visibility:hidden;pointer-events:none;contain:strict";
       m.innerHTML = html; document.body.appendChild(m);
       const b = m.querySelector(".cp-rig").getBBox(); m.remove();
-      if (!(b.width > 1 && b.height > 1)) return html;
+      if (!(b.width > 1 && b.height > 1)) return {html, cropped: false};
       // a little room for the outlines (getBBox leaves out strokes)
       const s = Math.max(b.width, b.height) + 6, x = b.x + b.width / 2 - s / 2, y = b.y + b.height / 2 - s / 2;
-      return html.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${f1(x)} ${f1(y)} ${f1(s)} ${f1(s)}"`);
-    } catch (e) { return html; }
+      return {html: html.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${f1(x)} ${f1(y)} ${f1(s)} ${f1(s)}"`), cropped: true};
+    } catch (e) { return {html, cropped: false}; }
   }
   // Each copy of the face gets its own gradient and clip ids
   let faceN = 0;
@@ -71225,6 +71287,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   const faceSoon = () => { if (faceQ) return; faceQ = 1; queueMicrotask(() => { faceQ = 0; try { swapFaces(document); } catch (e) {} }); };
   try { new MutationObserver(muts => { for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches("svg.ai-ic") || n.querySelector("svg.ai-ic"))) { faceSoon(); return; } }).observe(document.documentElement, {childList: true, subtree: true}); } catch (e) {}
   hook("render", () => faceSoon());
+  // back from the background: anything measured while hidden is measured again
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && faceSig.endsWith("|uncropped")) faceSoon(); });
   // Starting an AI task yourself
   const WORKING = ["On it! Give me a sec!", "Ooh, I can do that! Working on it!", "Leave it to me! Thinking hard!", "Yes! Let me work my magic!"];
   const READY = ["All done! Take a look!", "Ta-da! Here you go!", "Finished! I think you'll like it!", "Done and done! Check it out!"];
@@ -71306,7 +71370,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // every accessory with its rarity and whether it's owned (the prize wheel picks unowned ones), and putting one on by id
     accList: () => ACC.filter(a => !a.gift || a.wheel).map(a => ({id: a.id, name: a.name, rarity: rarityOf(a), price: a.price, owned: isEarned(a), festive: !!a.festive, wheel: !!a.wheel})),
     wearId: id => { try { const a = ACC.find(x => x.id === id), c = current(); if (!a || !c || !canWear(a)) return false; const now = wearOf(c); setCfg({wear: {[c.id]: now.filter(x => slotOf(x) !== slotOf(a.id)).concat(a.id)}}); curSig = ""; build(); try { refreshPicker(); } catch (e) {} return true; } catch (e) { return false; } },
-    aiName, face: () => faceFor(), faceOf: id => BYID[id] ? faceSvg(BYID[id]) : "",
+    aiName, face: () => faceFor(), faceOf: id => BYID[id] ? faceSvg(BYID[id]).html : "",
     // For the Companion tab's Wardrobe
     wardrobe: () => { try { const b = pickerBody(), i = b.indexOf('<h3 class="fsec cp-acc-h">'), j = b.indexOf('<h3 class="fsec">Options</h3>'); if (i < 0) return ""; let w = b.slice(i, j > i ? j : undefined); const k = w.indexOf('<h3 class="fsec">How to Earn Credits</h3>'); if (k >= 0) w = w.slice(0, k) + '<details class="cpt3-how"><summary>How to Earn Credits</summary>' + w.slice(k + '<h3 class="fsec">How to Earn Credits</h3>'.length) + '</details>'; return w; } catch (e) { return ""; } },
     wearColor: () => { try { const c = current(); return c ? wearColor(c) : ""; } catch (e) { return ""; } },
@@ -123299,12 +123363,20 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
 // The round add button (103-phone-design.css) sits just right of the page on a computer, in the margin beside it, rather than over
 // the page's own corner. Measured from where the page really ends, so it follows any width, the side menu and its collapse.
 (function fabPlace(){
-  const root = document.documentElement, GAP = 24, MIN_GAP = 20, BIG = 60, SMALL = 52;
+  const root = document.documentElement, GAP = 32, MIN_GAP = 24, BIG = 60, SMALL = 48;
   const set = on => { if (root.classList.contains("fab-gutter") !== on) root.classList.toggle("fab-gutter", on); };
+  // Where the page's content really ends: cards, glows and wide boards can reach past the page's own box, so its children and their
+  // children are measured too (anything fixed, like the companion, isn't part of the page)
+  const edges = v => {
+    const r = v.getBoundingClientRect(); let left = r.left, right = r.right;
+    const look = el => { const b = el.getBoundingClientRect(); if (!b.width || !b.height) return; const st = getComputedStyle(el); if (st.position === "fixed" || st.visibility === "hidden" || st.display === "none") return; left = Math.min(left, b.left); right = Math.max(right, b.right); };
+    for (const c of v.children) { look(c); for (const g of c.children) look(g); }
+    return {left: Math.max(0, left), right: Math.min(innerWidth, right)};
+  };
   const place = () => {
     const f = document.getElementById("fab"), v = document.getElementById("view");
     if (!f || !v || innerWidth < 980) { set(false); return; }
-    const r = v.getBoundingClientRect(), rtl = getComputedStyle(root).direction === "rtl";
+    const rtl = getComputedStyle(root).direction === "rtl", r = edges(v);
     const room = rtl ? r.left : innerWidth - r.right;
     // only when the margin can hold it with clear space on both sides; a narrow margin takes a slightly smaller button, centred in it,
     // so it never sits tight against the page's cards; otherwise it keeps its corner
@@ -135170,18 +135242,33 @@ ui._day = todayISO();
      The new page is drawn at once (nothing waits on the fade); only what's under the tab strip fades, so the strip a tap
      landed on never blinks. */
   let fadeAsk = null;
-  const fadeDue = () => { const f = fadeAsk; fadeAsk = null; return f && performance.now() - f.at < 400 && !still() ? f.kind : ""; };
-  function pageFade(v, kind){
+  const fadeDue = () => { const f = fadeAsk; fadeAsk = null; return f && performance.now() - f.at < 400 && !still() ? f : null; };
+  const STRIPS = ".pg-tabs, [role=tablist]";
+  // Which tab strip a tap landed on, found again in the new page by its place among the page's strips (and its label)
+  const stripKey = el => { const v = document.getElementById("view"), all = v ? [...v.querySelectorAll(STRIPS)] : []; return {i: all.indexOf(el), label: el.getAttribute("aria-label") || ""}; };
+  function pageFade(v, f){
     if (!v || !v.animate) return;
-    const kids = [...v.children].filter(c => kind === "tab" || !(c.matches(".pg-tabs, .pview-tabs, [role=tablist]") || c.querySelector(":scope > .pg-tabs, :scope > [role=tablist]")));
+    const kind = f.kind;
+    let kids;
+    if (kind === "sub") {
+      // only what comes after the tapped strip fades: the page's header, the Quick Add bar or a course's top bar above it (or
+      // around it) stays still
+      const all = [...v.querySelectorAll(STRIPS)], k = f.key || {};
+      let strip = all[k.i] && (all[k.i].getAttribute("aria-label") || "") === k.label ? all[k.i] : all.find(x => k.label && x.getAttribute("aria-label") === k.label);
+      if (strip) {
+        kids = [];
+        for (let el = strip; el && el !== v; el = el.parentElement) { let n = el.nextElementSibling; while (n) { kids.push(n); n = n.nextElementSibling; } }
+      }
+    }
+    if (!kids) kids = [...v.children].filter(c => kind === "tab" || !(c.matches(".pg-tabs, .pview-tabs, [role=tablist]") || c.querySelector(":scope > .pg-tabs, :scope > [role=tablist]")));
     for (const c of kids.slice(0, 24)) c.animate([{opacity: 0}, {opacity: 1}], {duration: MO.quick, easing: "ease-out"}).id = "feel-fade";
   }
   // asked for by the tab bar (01-events.js tabSwap) and by a tap on a page's own tabs
-  const askFade = kind => { fadeAsk = {kind, at: performance.now()}; };
+  const askFade = (kind, key) => { fadeAsk = {kind, key, at: performance.now()}; };
   document.addEventListener("click", e => {
     if (!e.isTrusted || !e.target.closest) return;
     const b = e.target.closest("#view .pg-tabs > button, #view [role=tablist] > [role=tab]");
-    if (b && b.getAttribute("aria-selected") !== "true" && !b.closest("dialog")) askFade("sub");
+    if (b && b.getAttribute("aria-selected") !== "true" && !b.closest("dialog")) askFade("sub", stripKey(b.closest(STRIPS)));
   }, true);
 
   /* ---------- Ticks: a light tap under the finger when a choice changes ---------- */

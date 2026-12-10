@@ -3553,11 +3553,19 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
 
   /* 1.11.1: your companion does the AI work With a companion out */
   const aiName = () => { try { return isOn() && cur ? nameOf(cur) : ""; } catch (e) { return ""; } };
-  let faceSig = "", faceHtml = "";
+  let faceSig = "", faceHtml = "", faceRetry = 0, faceTries = 0;
   function faceFor(){
     if (!aiName()) return "";
     const sig = cur.id + "|" + wearOf(cur) + "|" + JSON.stringify(tintsNow()) + "|" + JSON.stringify(patsNow()) + "|" + nameOf(cur);
-    if (sig !== faceSig) { faceSig = sig; faceHtml = faceSvg(cur, wearOf(cur)); }
+    if (sig !== faceSig) {
+      const f = faceSvg(cur, wearOf(cur));
+      // Measured while the page wasn't laid out (starting up, or the app in the background): the drawing is
+      // uncropped, so it looks tiny. It's used for now but not kept, so the next look measures again and every
+      // face already on the page is redrawn cropped.
+      faceSig = f.cropped ? sig : sig + "|uncropped"; faceHtml = f.html;
+      if (f.cropped) faceTries = 0;
+      else if (!faceRetry && faceTries++ < 20) faceRetry = setTimeout(() => { faceRetry = 0; faceSoon(); }, 1000);
+    }
     return faceHtml;
   }
   // The happy face for an AI button, cropped to a square around the drawing itself. Each companion sits somewhere
@@ -3570,11 +3578,11 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       m.style.cssText = "position:fixed;left:-1000px;top:0;width:120px;height:120px;visibility:hidden;pointer-events:none;contain:strict";
       m.innerHTML = html; document.body.appendChild(m);
       const b = m.querySelector(".cp-rig").getBBox(); m.remove();
-      if (!(b.width > 1 && b.height > 1)) return html;
+      if (!(b.width > 1 && b.height > 1)) return {html, cropped: false};
       // a little room for the outlines (getBBox leaves out strokes)
       const s = Math.max(b.width, b.height) + 6, x = b.x + b.width / 2 - s / 2, y = b.y + b.height / 2 - s / 2;
-      return html.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${f1(x)} ${f1(y)} ${f1(s)} ${f1(s)}"`);
-    } catch (e) { return html; }
+      return {html: html.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${f1(x)} ${f1(y)} ${f1(s)} ${f1(s)}"`), cropped: true};
+    } catch (e) { return {html, cropped: false}; }
   }
   // Each copy of the face gets its own gradient and clip ids
   let faceN = 0;
@@ -3599,6 +3607,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   const faceSoon = () => { if (faceQ) return; faceQ = 1; queueMicrotask(() => { faceQ = 0; try { swapFaces(document); } catch (e) {} }); };
   try { new MutationObserver(muts => { for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches("svg.ai-ic") || n.querySelector("svg.ai-ic"))) { faceSoon(); return; } }).observe(document.documentElement, {childList: true, subtree: true}); } catch (e) {}
   hook("render", () => faceSoon());
+  // back from the background: anything measured while hidden is measured again
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && faceSig.endsWith("|uncropped")) faceSoon(); });
   // Starting an AI task yourself
   const WORKING = ["On it! Give me a sec!", "Ooh, I can do that! Working on it!", "Leave it to me! Thinking hard!", "Yes! Let me work my magic!"];
   const READY = ["All done! Take a look!", "Ta-da! Here you go!", "Finished! I think you'll like it!", "Done and done! Check it out!"];
@@ -3680,7 +3690,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // every accessory with its rarity and whether it's owned (the prize wheel picks unowned ones), and putting one on by id
     accList: () => ACC.filter(a => !a.gift || a.wheel).map(a => ({id: a.id, name: a.name, rarity: rarityOf(a), price: a.price, owned: isEarned(a), festive: !!a.festive, wheel: !!a.wheel})),
     wearId: id => { try { const a = ACC.find(x => x.id === id), c = current(); if (!a || !c || !canWear(a)) return false; const now = wearOf(c); setCfg({wear: {[c.id]: now.filter(x => slotOf(x) !== slotOf(a.id)).concat(a.id)}}); curSig = ""; build(); try { refreshPicker(); } catch (e) {} return true; } catch (e) { return false; } },
-    aiName, face: () => faceFor(), faceOf: id => BYID[id] ? faceSvg(BYID[id]) : "",
+    aiName, face: () => faceFor(), faceOf: id => BYID[id] ? faceSvg(BYID[id]).html : "",
     // For the Companion tab's Wardrobe
     wardrobe: () => { try { const b = pickerBody(), i = b.indexOf('<h3 class="fsec cp-acc-h">'), j = b.indexOf('<h3 class="fsec">Options</h3>'); if (i < 0) return ""; let w = b.slice(i, j > i ? j : undefined); const k = w.indexOf('<h3 class="fsec">How to Earn Credits</h3>'); if (k >= 0) w = w.slice(0, k) + '<details class="cpt3-how"><summary>How to Earn Credits</summary>' + w.slice(k + '<h3 class="fsec">How to Earn Credits</h3>'.length) + '</details>'; return w; } catch (e) { return ""; } },
     wearColor: () => { try { const c = current(); return c ? wearColor(c) : ""; } catch (e) { return ""; } },
