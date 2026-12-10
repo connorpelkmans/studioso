@@ -26041,7 +26041,7 @@ function fcBuddyHtml(d, c, f, key){
   if (!f.flipped) {
     const h = (f.hints || {})[c.id];
     if (h) return `<div class="fc-buddy has-tip">${face}${hintBubbleHtml(h, "fc-hint")}</div>`;
-    return `<div class="fc-buddy">${face}<button type="button" class="btn small fc-hint-btn" data-act="fc-hint" title="${esc(name)} gives a nudge, not the answer (H)" aria-keyshortcuts="H">Hint</button></div>`;
+    return `<div class="fc-buddy">${face}<button type="button" class="btn small ai-btn fc-hint-btn" data-act="fc-hint" title="${esc(name)} gives a nudge, not the answer (H)" aria-keyshortcuts="H">Hint</button></div>`;
   }
   // after the answer: the explanation, before you rate (AI set up: Explain; not yet: a way to set it up)
   const ex = explainHtml(key);
@@ -26145,7 +26145,7 @@ async function aiQuizHint(){
 function aiQuizHintHtml(f, q){
   const h = (f.qhint || {})[q.id], name = buddyName(), face = `<span class="fc-buddy-face" aria-hidden="true">${buddyFace()}</span>`;
   if (h) return `<div class="fc-buddy has-tip">${face}${hintBubbleHtml(h, "qz-hint")}</div>`;
-  return `<div class="fc-buddy">${face}<button type="button" class="btn small fc-hint-btn" data-act="qz-hint" title="${esc(name)} gives a nudge about the idea, not the answer">Hint</button></div>`;
+  return `<div class="fc-buddy">${face}<button type="button" class="btn small ai-btn fc-hint-btn" data-act="qz-hint" title="${esc(name)} gives a nudge about the idea, not the answer">Hint</button></div>`;
 }
 
 /* ---------- 6. The first deck, before any account ---------- */

@@ -12235,6 +12235,12 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
 .rv-fan .rv-blank{font-size:.8rem;opacity:.6}
 /* the deck's name sits on the front card; the footer below is just the counts, the bar and the buttons */
 .rv-fan .rv-f1 .rv-title{font:800 .98rem/1.2 var(--display);-webkit-line-clamp:3;overflow-wrap:anywhere}
+/* the Theme Collection card styles (bundle/tp.css, loaded after this sheet) keep their deck name clear of the art with side padding
+   sized for a full study card (up to 56px a side); on this small cover that squeezed the name into a column a few letters wide.
+   Here the name uses the card's width like the plain styles do; each style's top and bottom offsets, and its art, stay */
+.rv-fan.rv-fan .rv-f .face-text{padding-left:0;padding-right:0}
+/* Italia's tiled lemon frame is 19px thick on a study card: thinner here, as in the Style Shop's preview */
+.rv-fan.cs-tp-italy .face{--itt:8px;--itc:30px}
 .rv-foot.rv-foot-bar{justify-content:flex-end;padding:10px 10px 10px 14px}
 .rv-foot.rv-foot-bar::before{content:none}
 /* on the index-card style the red header line is faint in the preview, so it doesn't strike through the deck's name */
