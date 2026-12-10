@@ -580,6 +580,10 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .g2-head .g2-band > .g2-kick:not(.g2-kick2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
 }
 
+/* a deck's band on a phone: "Practice Quiz" says just "Quiz" there, so the course code beside the buttons shows whole ("CHEM 2410",
+   not "CHEM 2…") */
+@media (max-width:480px){#view .g2-band .row-actions .ra-wide{display:none}}
+
 /* a study or quiz session's header (sessHead, 01-helpers.js): its kind over its name on the whole width, then progress and buttons */
 #view .view-head.sess-head{display:block}
 .sess-t{min-width:0}
