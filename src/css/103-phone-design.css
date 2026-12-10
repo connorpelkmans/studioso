@@ -673,7 +673,9 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 @media (max-width:480px){
   .dk2 .g2-low{flex-wrap:wrap;row-gap:10px}
   .dk2 .g2-low > .g2-txt{display:contents}
-  .dk2 .g2-low > .g2-txt > h2{flex:1 1 0;min-width:0;align-self:flex-end;margin-bottom:6px}
+  /* the name sits level with the bottom of the course ring, but a long one (two or three lines) can't climb into the colored band
+     above: the row starts 26px up inside the band, so 32px on top keeps the name 6px below it */
+  .dk2 .g2-low > .g2-txt > h2{flex:1 1 0;min-width:0;align-self:flex-end;margin-bottom:6px;margin-top:32px}
   .dk2 .g2-low > .g2-txt > .deck-stats{flex:1 1 100%;gap:6px;margin:3px 0 11px}
   .dk2 .g2-low > .g2-txt > :not(h2):not(.deck-stats){flex:1 1 100%}
 }
