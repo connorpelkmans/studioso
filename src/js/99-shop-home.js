@@ -68,8 +68,8 @@
   // first drawing carries its own styles, so the eyes and lids look right even before the bitmap is made
   const compPic = (id, face, big) => {
     try {
-      // big (the Build Your Look preview): the drawing itself, so it stays sharp at any size
-      if (big && window.SBCOMP && SBCOMP.stillUrl) { const u = SBCOMP.stillUrl(id); if (u) return `<span class="sbh-comp" aria-hidden="true"><img class="cp-still" src="${esc(u)}" alt="" decoding="async" draggable="false"></span>`; }
+      // big (the Build Your Look preview): drawn large and alive (98-companion.js stageHtml), so it's sharp and shows what it's like
+      if (big && window.SBCOMP && SBCOMP.stageHtml) { const h = SBCOMP.stageHtml(id); if (h) return `<span class="sbh-comp sbh-comp-live" aria-hidden="true">${h}</span>`; }
       if (window.SBCOMP && SBCOMP.stillHtml) { const h = SBCOMP.stillHtml(id, face ? 40 : 64); if (h) return `<span class="sbh-comp${face ? " face" : ""}" aria-hidden="true">${h}</span>`; }
     } catch (e) {}
     return `<span class="sbh-comp sbh-comp-none"></span>`;
