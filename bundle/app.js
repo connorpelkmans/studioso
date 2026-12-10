@@ -123198,7 +123198,12 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
   };
   // the handle sits on the menu's right edge, wherever the menu's width (text size, theme) puts it
   const place = () => { const n = document.querySelector("nav.tabs"); if (!n) return; root.style.setProperty("--rail-edge", Math.round(n.getBoundingClientRect().width) + "px"); };
-  b.addEventListener("click", () => { off = !off; try { localStorage.setItem(KEY, off ? "1" : "0"); } catch (e) {} sync(); });
+  // coming back, the menu slides in over a quarter second: the theme's mirror in its strip (103-phone-design.css) stays until
+  // the menu covers it, so the bare page behind never flashes
+  let back = 0;
+  b.addEventListener("click", () => { off = !off; try { localStorage.setItem(KEY, off ? "1" : "0"); } catch (e) {}
+    clearTimeout(back); root.classList.toggle("rail-back", !off); if (!off) back = setTimeout(() => root.classList.remove("rail-back"), 400);
+    sync(); });
   const start = () => {
     document.body.append(b); sync(); place();
     const n = document.querySelector("nav.tabs");
