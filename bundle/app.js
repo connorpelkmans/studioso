@@ -123443,7 +123443,8 @@ svg.ws-zic{display:block;flex:none}
 .ws-tsk-l{text-align:left;padding:0;font-weight:700}
 /* a paper's stage on its row in Today's Plan */
 .ws-chip-go{font-weight:700;color:var(--accent,#2F6FE4);margin-left:4px}
-.ws-chip-stage{max-width:100%;white-space:normal;text-align:left}
+.ws-chip-stage{max-width:100%;white-space:normal;text-align:left;flex-wrap:wrap;column-gap:6px;row-gap:1px;padding:3px 11px 3px 8px}
+.ws-chip-stage > .ws-chip-go{margin-left:0;white-space:nowrap}
 .pr-ws{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0}
 .pr-ws-l{color:var(--ink)}
 .pr-ws .link-btn{font-size:inherit;padding:0}
