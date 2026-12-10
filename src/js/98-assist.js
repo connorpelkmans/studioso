@@ -177,7 +177,9 @@ window.SBLOCALANS = (() => {
   const WANTS = /\b(find|where|show|open|locate|look(ing)? for|search|go to|take me|jump|bring up|pull up|which (note|file|board|whiteboard|deck|card|quiz|task|class)|change|move|rename|edit|update|set|make (it|my|the)|turn (on|off)|enable|disable|delete|remove|cancel|skip|reschedule|push|postpone|switch|fix|correct|replace|swap|mark (it|as)|due (date|time)|setting|settings|add|create|new task|remind me|put (in|on)|schedule)\b/i;
   const wants = q => WANTS.test(String(q || ""));
   const SCHEMA = {type: "OBJECT", properties: Object.assign({answer: {type: "STRING", description: "The reply, plain text, short"}}, SHOW_CHANGE), required: ["answer", "show", "changes"]};
-  const RULES = `FINDING THINGS: when the student asks where something is, to find, open or show something (a task, a note that says something, a whiteboard with a certain picture, drawing or writing on it, a file by its name or by what's in it, a card, a quiz question, a class), put its ref first in "show" and say in one short sentence what and where it is. The app opens it and highlights it. A whiteboard spot ref (W with a description) lands on that part of the board. Search matches show what's inside files and notes. If nothing fits, say so and leave "show" empty; never guess a ref.
+  const RULES = `LANGUAGE: write the answer in the language the student wrote in (Spanish for a request in Spanish), even when their tasks and notes are in another language.
+REFS: refs (T1, C2, N3 and so on) are only for "show" and "changes"; never write a ref in the answer. Name the thing by its title instead.
+FINDING THINGS: when the student asks where something is, to find, open or show something (a task, a note that says something, a whiteboard with a certain picture, drawing or writing on it, a file by its name or by what's in it, a card, a quiz question, a class), put its ref first in "show" and say in one short sentence what and where it is. The app opens it and highlights it. A whiteboard spot ref (W with a description) lands on that part of the board. Search matches show what's inside files and notes. If nothing fits, say so and leave "show" empty; never guess a ref.
 GRADES: for a question about a grade or mark ("what did I get on Exam 1?", "what's my grade in BIOS 230?"), answer from COURSE GRADES and GRADES: say the mark and percent (and letter if listed), and leave "show" empty, so the app stays where it is. Only when the student asks to find, show, open, see or go to a grade ("find my Exam 1 grade", "show me my grade for the lab") put its G ref first in "show". If an item isn't in GRADES, say it doesn't have a mark in Studyboard yet; never say grades aren't listed when GRADES or COURSE GRADES has them.
 CHANGING THINGS: when (and only when) the student asks to change something, add it to "changes". Never say it's already done: the app shows them the change and they confirm it. Use exactly one change per field per thing. Fields by kind:
 - task (T): title; due YYYY-MM-DD; time HH:MM (24h) or empty; startDate YYYY-MM-DD; status todo|doing|done; priority low|med|high|urgent; notes; hours (number); type Assignment|Exam|Quiz|Reading|Project|Lab|Study|Other; course (a C ref); weight (percent number); delete yes
@@ -753,20 +755,23 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
     if (!best || bs < 1) return null;
     const refs = new Map([["T1", {kind: "task", id: best.id}]]), one = (field, value) => { const c = check({ref: "T1", field, value}, refs); return c ? [c] : null; };
     if (/\b(delete|remove|cancel)\b/.test(s)) return one("delete", "yes");
-    let m;
+    let m, pri = null;
     if ((m = String(q).match(/\brename\b.*?\bto\s+["“']?(.+?)["”']?\s*$/i))) return one("title", m[1].trim().replace(/^\w/, ch => ch.toUpperCase()));
     if (/\b(not done|undo|reopen|unmark|back to (to ?do|not done))\b/.test(s)) return one("status", "todo");
     if (/\b(done|complete|completed|finished|finish|check off|turned in|submitted|handed in)\b/.test(s) && !/\b(by|due|to (monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow))\b/.test(s)) return one("status", "done");
     if (/\b(in progress|started|working on|doing)\b/.test(s)) return one("status", "doing");
-    if ((m = s.match(/\b(urgent|high|medium|med|low)\b(?:\s+priority)?/)) && /\bpriority|urgent|important\b/.test(s)) return one("priority", {medium: "med"}[m[1]] || m[1]);
+    if ((m = s.match(/\b(urgent|high|medium|med|low)\b(?:\s+priority)?/)) && /\bpriority|urgent|important\b/.test(s)) pri = one("priority", {medium: "med"}[m[1]] || m[1]);
+    // "move it to friday and make it high priority" asks for both: the priority goes with the new date
+    const both = out => out ? (pri || []).concat(out) : pri;
+    if (pri && !/\b(move|reschedule|push|postpone|delay|bump|shift|due)\b/.test(s)) return pri;
     // a new due date: "to next monday", "to friday", "to dec 3"; or "back 2 days", "by a week"
     if ((m = s.match(/\b(?:back|forward|out|by)\s+(?:by\s+)?(a|one|two|three|four|five|\d+)\s+(day|days|week|weeks)\b/)) && best.due) {
       const n = ({a: 1, one: 1, two: 2, three: 3, four: 4, five: 5}[m[1]] || Number(m[1])) * (/week/.test(m[2]) ? 7 : 1), sign = /\bforward|earlier|sooner\b/.test(s) ? -1 : 1;
-      return one("due", addDays(best.due, sign * n));
+      return both(one("due", addDays(best.due, sign * n)));
     }
-    const lt = localTask(" date " + s.replace(/^.*?\b(to|until|till|for|on)\b/, " ") + " ");
-    if (lt && lt.due) { const out = one("due", lt.due); if (out && lt.time) { const tc = check({ref: "T1", field: "time", value: lt.time}, refs); if (tc) out.push(tc); } return out; }
-    return null;
+    const lt = localTask(" date " + s.replace(/^.*?\b(to|until|till|for|on)\b/, " ").replace(/\b(and|,)\s*(make|set|mark)\b.*$/, " ") + " ");
+    if (lt && lt.due) { const out = one("due", lt.due); if (out && lt.time) { const tc = check({ref: "T1", field: "time", value: lt.time}, refs); if (tc) out.push(tc); } return both(out); }
+    return pri;
   }
   // A new task from the request alone (the words, a course it names), as a change to confirm: no model needed
   // A date counted from another task or event: {date, phrase} or null ("2 days before the history essay", "the day after the study group")

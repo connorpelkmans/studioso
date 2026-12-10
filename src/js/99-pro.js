@@ -4589,6 +4589,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const L = [line(d && d.title) || meta.title, [meta.when, meta.dur, meta.link].filter(Boolean).join(" · ")];
     if (d && line(d.summary)) L.push("", line(d.summary));
     const sec = (title, arr, fmt) => { const a = (Array.isArray(arr) ? arr : []).map(fmt).filter(Boolean); if (a.length) L.push("", title, ...a.map(x => "• " + x)); };
+    sec("Announcements", d && d.announcements, a => line(a && a.text));
     (Array.isArray(d && d.sections) ? d.sections : []).forEach(s => sec(line(s && s.heading) || "Key Points", s && s.points, line));
     sec("Terms", d && d.terms, t => t && line(t.term) && line(t.definition) ? `${line(t.term)}: ${line(t.definition)}` : "");
     sec("Questions to Review", d && d.questions, line);

@@ -182,6 +182,10 @@ ok(dates(mk(14))[0] === T0 && dates(mk(14)).length >= 6, "14 days starts today")
   const n2 = E.suggestTopics({examNotes: "Cumulative. Ch. 1-11. Bring model kit. Stereochemistry and chirality. Closed book. See Dr. Lindqvist's review sheet"}).map(x => x.name);
   eq(n2.filter(x => !/^Chapter \d+$/.test(x)), ["Stereochemistry and chirality", "See Dr. Lindqvist's review sheet"], "sentences split, non-topics dropped: " + n2);
   eq(n2.filter(x => /^Chapter \d+$/.test(x)).length, 11, "chapters 1 to 11 listed once");
+  // a title that names the exam, the course or a question to self is not a topic to study
+  const junk = E.suggestTopics({examTitle: "Exam 2", courseName: "Intro Psychology", courseCode: "PSY 101", examNotes: "Reconstruction 1863-1877. 30 MC + 2 SAQ",
+    notes: [{text: "Psych Exam 2\nstuff"}, {text: "memory!!\nencoding, storage"}, {text: "econ - elasticity ch 5?? ask TA whats on midterm\nx"}, {text: "Intro Psychology\nweek one"}], decks: [{name: "Midterm 2", cards: []}, {name: "Chi-square test", cards: []}], files: [{name: "Study Guide.pdf"}]}).map(x => x.name);
+  eq(junk, ["Reconstruction 1863-1877", "Chi-square test", "memory"], "exam names, course names, notes to self and question counts are not topics");
   eq(E.suggestTopics({examNotes: "Enzyme kinetics\nCovers Ch. 4 and 5\n90 minutes"}).map(x => x.name), ["Chapter 4", "Chapter 5", "Enzyme kinetics"], "one topic per line, chapter lines and lengths dropped");
 }
 
