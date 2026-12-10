@@ -12266,7 +12266,7 @@ const SKINS = [
     light: ["#FFFBE8", "rgba(220,180,20,.16)", "#FFFFFF", "#2E2A12", "#736B45", "#F1E7B8", "#FBF3CF", "#FFFDF3", "#9A6B00", "#F2B705", "#FFFFFF", "#2F6B4F", "#2F6B4F", "#D9F2C7", "#FFF08A"],
     dark: ["#1A1706", "rgba(255,220,80,.08)", "#26220C", "#FBF6DC", "#C2B98A", "#423B17", "#332D10", "#1F1B08", "#FFD23F", "#FFE070", "#2A2200", "#3D8A63", "#0F0D03", "#E4DDAF", "#6E5F10"],
     glow: ["radial-gradient(90% 70% at 100% 0%, rgba(242,183,5,.22), transparent 62%), radial-gradient(80% 60% at 0% 100%, rgba(217,242,199,.75), transparent 62%), #FFFBE8", "radial-gradient(90% 70% at 100% 0%, rgba(255,210,63,.13), transparent 62%), radial-gradient(80% 60% at 0% 100%, rgba(61,138,99,.18), transparent 62%), #1A1706"], spine: ["linear-gradient(180deg,#3E8A62,#2A5E44)", "linear-gradient(180deg,#1E4A34,#0F0D03)"], btn: ["linear-gradient(135deg,#B58000,#3E8A62)", "linear-gradient(135deg,#FFD23F,#8EE08A)"]},
-  {id: "xmas", name: "Christmas Lights", tier: "pro", group: "pro", desc: "Glowing holiday lights.",
+  {id: "xmas", name: "Christmas", tier: "pro", group: "pro", desc: "Glowing holiday lights.",
     light: ["#FBF6EF", "transparent", "#FFFFFF", "#2A1E16", "#7A6656", "#EADFD2", "#F6E8E2", "#FDFAF7", "#B8322F", "#CA6563", "#FFFFFF", "#5C251F", "#1F5A3A", "#C0D1C8", "#FFF3A3"],
     dark: ["#0F1512", "transparent", "#18211C", "#F5EEE4", "#B3A897", "#2B3A31", "#271E1A", "#141B17", "#FF6B5E", "#FF897E", "#2A0806", "#93443C", "#173F29", "#BEC9C3", "#5C5214"],
     glow: ["radial-gradient(80% 60% at 100% 0%, rgba(255,200,90,.26), transparent 62%), radial-gradient(80% 60% at 0% 100%, rgba(214,60,50,.10), transparent 62%), #FBF6EF", "radial-gradient(80% 60% at 100% 0%, rgba(255,180,70,.12), transparent 62%), radial-gradient(80% 60% at 0% 100%, rgba(40,140,80,.18), transparent 62%), #0F1512"], spine: ["linear-gradient(180deg,#1F5A3A,#123824)", "linear-gradient(180deg,#173F29,#070D0A)"], btn: ["linear-gradient(135deg,#B8322F,#D9542B)", "linear-gradient(135deg,#FF6B5E,#FFB347)"]},
@@ -32534,7 +32534,7 @@ const SBPACKS = (() => {
   const LIST = {};
   String((window.SB_LAZY || {}).sceneIds || "").split(" ").forEach(e => { const p = e.split("."); if (p[0] && /^[0-9a-f]{64}$/.test(p[1] || "")) LIST[p[0]] = {sha: p[1], js: p[2] || ""}; });
   const K_IDX = "studyboard:packs", DB = "studyboard-packs", STORE_N = "p";
-  const BOOT = Date.now(), HOLD_MS = 4000, TIMEOUT = 15000, RETRY_MS = 60000;
+  const BOOT = Date.now(), NOTE_MS = 4000, HOLD_MS = 4000, TIMEOUT = 15000, RETRY_MS = 60000;
   const mem = new Map(), wait = new Map(), failed = new Map(), subs = new Set();
   const uidNow = () => { try { return typeof sbUser !== "undefined" && sbUser ? sbUser.id : ""; } catch (e) { return ""; } };
   const has = id => !!LIST[id];
@@ -32647,7 +32647,8 @@ const SBPACKS = (() => {
     }
     if (!data || !data.ok || typeof data.url !== "string" || !data.grant) throw err("server");
     const g = data.grant;
-    if (g.id !== id || g.sha !== LIST[id].sha || (g.uid || "") !== (uidNow() || "guest")) throw err("server");
+    if (g.id !== id || g.sha !== LIST[id].sha) throw err("server");
+    if ((g.uid || "") !== (uidNow() || "guest")) throw err("server", {wrongUid: true});
     if (typeof PLAN !== "undefined" && PLAN && PLAN.verifyPack) { const v = await PLAN.verifyPack(g); if (v === "forged") throw err("server"); }
     const r = await timed(data.url, {credentials: "omit", cache: "no-store"}, 45000);
     if (!r.ok) throw err(r.status === 404 || r.status === 400 ? "missing" : "server");
@@ -32671,6 +32672,7 @@ const SBPACKS = (() => {
     // (a refusal is asked again only after 30 minutes, or at once when the plan changes; trouble with the network after a minute)
     const f = failed.get(id); if (f && Date.now() - f.at < (f.why === "denied" || f.why === "missing" ? 30 * 60000 : RETRY_MS) && f.uid === uidNow()) return Promise.resolve(false);
     const uid = uidNow(), su = standIn();
+    let again = false;
     const p = (async () => {
       if (!uid && su) {
         const c = kept(su, id) ? await cacheGet(su, id) : null;
@@ -32695,19 +32697,28 @@ const SBPACKS = (() => {
         changed(id);
         return true;
       } catch (e) {
+        // the account changed while this was asked (signing in finishing as the app opens: the request went before the session was
+        // back, and the server's answer was for the account that was there then): not a failure, it's asked again for this one
+        if ((uid !== uidNow() || (e.why === "server" && e.wrongUid)) && (tries.get(id) || 0) < 3) { tries.set(id, (tries.get(id) || 0) + 1); again = true; return false; }
         failed.set(id, {at: Date.now(), why: e.why || e.message, uid});
         quiet(id, e.why || e.message);
         changed(id);
         return false;
       }
-    })().finally(() => wait.delete(id));
+    })().finally(() => { wait.delete(id); if (again) { again = false; setTimeout(() => want(id), 400); } });
     wait.set(id, p);
     return p;
   }
   // A theme that couldn't load is shown as the free theme, with one quiet note (once a session for each kind of trouble)
-  const said = new Set();
+  // (the note waits a few seconds: a theme that comes a moment later, from another try, says nothing)
+  const said = new Set(), tries = new Map();
   function quiet(id, why){
-    const k = why === "offline" || why === "timeout" ? "net" : why === "denied" || why === "signin" ? "pro" : "other"; if (said.has(k)) return; said.add(k);
+    // (the sounds-only pack isn't a theme: the theme itself may well be showing)
+    if (!LIST[id] || !LIST[id].js) return;
+    const k = why === "offline" || why === "timeout" ? "net" : why === "denied" || why === "signin" ? "pro" : "other"; if (said.has(k)) return;
+    setTimeout(() => { if (said.has(k) || ready(id) || wait.has(id)) return; said.add(k); quiet1(k); }, NOTE_MS);
+  }
+  function quiet1(k){
     note(k === "net" ? "Your theme will be back when you're online again. The plain theme is showing for now." : k === "pro" ? "That theme is part of Studyboard Pro, so the plain theme is showing." : "Your theme couldn't load right now, so the plain theme is showing. It'll try again soon.");
   }
   // A counted 5-minute preview: the server decides (and counts), and its clock decides when it ends
@@ -70714,7 +70725,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return `<div class="cp-tiles">${tiles}</div>
       ${c ? `<label class="cp-name"><span>Name</span><span class="cp-name-row"><input type="text" id="cpName" maxlength="${NAME_MAX}" value="${esc(nameOf(c))}" aria-label="Companion name" data-noenter><button type="button" class="btn small" data-act="comp-rename">Save</button></span></label>` : ""}
       <h3 class="fsec cp-acc-h">Accessories ${SC() ? SC().pill() : ""}</h3>
-      ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110)}</span>${wornHtml(wear)}</div>` : ""}
+      ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110)}</span><div class="cp-acc-prev-r">${wornHtml(wear)}${wear.length ? `<button type="button" class="link-btn cp-acc-off" data-act="comp-wear" data-acc="" aria-pressed="false">Take Off All</button>` : ""}</div></div>` : ""}
       ${(() => {
         // one tab per place it's worn (Hats, Eyewear, Neckwear, Chest), so you don't scroll past every hat to reach the scarves;
         // each tab's items are all in the page (only the chosen one shows), so switching is instant
@@ -70722,7 +70733,6 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         if (!groups.some(g => g.gi === ACC_TAB)) ACC_TAB = groups.length ? groups[0].gi : 0;
         const wornIn = g => g.list.some(a => wear.includes(a.id));
         return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}${wornIn(g) ? '<i class="cp-acc-tab-dot" aria-hidden="true"></i>' : ""}</button>`).join("")}</div>
-          ${wear.length ? `<button type="button" class="link-btn cp-acc-off" data-act="comp-wear" data-acc="" aria-pressed="false">Take Off All</button>` : ""}
           ${groups.map(g => {
             // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
             const w = g.list.filter(a => wear.includes(a.id)).map(a => a.id), pw = w.filter(id => PAT_PROPS.includes(id));

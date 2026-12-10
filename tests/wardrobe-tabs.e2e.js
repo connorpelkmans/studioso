@@ -39,7 +39,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok(n2.length >= 1 && n2.every(t => /Scarf/.test(t)), `${w}px: the Neckwear tab shows only the scarf's colour and pattern: ` + n2.join(", "));
       await page.click('.cp-acc-tab[data-acc-tab="1"]'); await page.waitForTimeout(200);
       ok(await page.evaluate(() => !document.querySelector(".cp-acc-panel:not([hidden]) .cp-acc-cust")), `${w}px: a tab with nothing worn has no colour pickers`);
-      ok(await page.locator('.cp-acc-off[data-act="comp-wear"]').count() === 1, `${w}px: Take Off All shows while wearing something`);
+      if (process.env.SHOT) await (await page.$(".cp-acc-prev")).screenshot({path: process.env.SHOT + "-" + w + ".png"});
+      ok(await page.locator('.cp-acc-prev .cp-acc-off[data-act="comp-wear"]').count() === 1, `${w}px: Take Off All shows while wearing something, in the preview box beside what's worn`);
       if (w === 390) {
         // the paragraph on wearing and prices shows the first 3 times the accessories are opened (this was the 1st), then not again
         const intro = () => page.evaluate(() => !!document.querySelector(".cp-acc-intro"));
