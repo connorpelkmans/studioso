@@ -222,8 +222,10 @@
       <li><b>Supabase JS</b>, by Supabase, connects to your account. MIT License.</li>
       <li><b>Electron</b>, by the OpenJS Foundation, runs the desktop app. MIT License.</li>
       <li><b>Lucide</b> icons, by Lucide Icons and Contributors (some derived from Feather, by Cole Bemis), are the starting point for course icons you make with Create. ISC License (Feather: MIT License).</li>
+      <li><b>Tabler Icons</b>, by Paweł Kuna, are also a starting point for course icons you make with Create. MIT License.</li>
     </ul>
     <details class="about-lic"><summary>Lucide and Feather licenses</summary><pre>${esc(LU_LICENSE)}</pre></details>
+    <details class="about-lic"><summary>Tabler Icons license</summary><pre>${esc(TB_LICENSE)}</pre></details>
     <p class="mini">Full notices are in THIRD-PARTY-NOTICES.md in the project's files. Support: ${contact()}.</p>`;
 
   /* Sheets */

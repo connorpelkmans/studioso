@@ -34,7 +34,7 @@ const SC = {
 const seedFn = ([tasks, ai]) => {
   localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studioso:tour", "done"); localStorage.setItem("sb:onboarded", "1");
   if (!localStorage.getItem("coursework:v2")) localStorage.setItem("coursework:v2", JSON.stringify({v: 2, courses: [window.__COURSE], tasks, files: [], notes: [], decks: [], events: [], settings: {capacity: 15, dailyHours: 4}, updated: 1}));
-  if (ai) { localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); }
+  if (ai) { window.__SB_TEST = true; window.__SB_ADULT = true; localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); }
 };
 const REPLIES = {"Anatomy Exam 1": {takeHome: "no", confidence: 0.85, evidence: "supervised session using the school's laptops"},
   "Quiz 5": {takeHome: "yes", confidence: 0.9, evidence: "The quiz is held in Room 12 on campus"},

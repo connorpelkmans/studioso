@@ -2733,7 +2733,7 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 @media (prefers-reduced-motion:reduce){.qod-wrap,.qod{transition:none}}
 /* Heads Up (automatic AI) */
 .rx-chip{display:inline-block;font:700 .68rem/1 var(--body);letter-spacing:.03em;border-radius:6px;padding:4px 7px;border:1px solid var(--line);color:var(--muted);background:var(--surface);white-space:nowrap}
-.rx-chip.yes{color:var(--accent-ink,var(--ink));background:color-mix(in srgb,var(--accent) 14%,var(--surface));border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.rx-chip.yes{color:color-mix(in srgb,var(--accent) 55%,var(--ink));background:color-mix(in srgb,var(--accent) 14%,var(--surface));border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
 .rx-chip.no{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,var(--surface))}
 .rx-note{margin:6px 0 0;line-height:1.5}
 .rx-q{flex:none;min-width:22px;height:22px;padding:0 6px;border-radius:50%;border:1px dashed var(--muted);background:transparent;color:var(--muted);font:700 .72rem/1 var(--body);cursor:pointer}

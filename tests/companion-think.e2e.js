@@ -23,7 +23,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       let delay = 7000, fail = 0;
       await ctx.route(/generativelanguage\.googleapis\.com/, async route => { await new Promise(r => setTimeout(r, delay)); if (fail > 0) { fail--; try { await route.fulfill({status: 429, contentType: "application/json", body: JSON.stringify({error: {message: "Quota exceeded for grounding"}})}); } catch (e) {} return; } try { await route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: '{"ok":true}'}]}, finishReason: "STOP"}]})}); } catch (e) {} });
       await ctx.addInitScript(() => {
-        window.__SB_TEST = true;
+        window.__SB_TEST = true; window.__SB_ADULT = true;
         try { if (!localStorage.getItem("sb:onboarded")) { localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, courses: [], tasks: [], settings: {}})); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
           localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } catch (e) {}
       });

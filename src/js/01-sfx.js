@@ -1,7 +1,7 @@
 /* ===== module: 01-sfx.js ===== */
 /* Sound effects for rewarding moments: coins counting up, chests opening, the prize wheel, buying and unlocking accessories, holiday
-   presents, a quiz, Learn or Match answer right (and, softly, wrong), a daily goal reached, Bucks bought, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered and a streak milestone (finishing
-   a task is quiet). They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
+   presents, a quiz, Learn or Match answer right (and, softly, wrong), a daily goal reached, Bucks bought, a passed or perfect quiz, a good flashcard session, a presentation on time or mastered, a streak milestone and
+   the credits for a finished task. They are real recordings (coins, a lockbox and a creaking lid, wrapping paper, sleigh bells, a music box, a
    metallophone, a glockenspiel, a shop's counter bell), cut, tuned and mixed into short files in sounds/ (all public domain, CC0:
    sounds/CREDITS.md says where each came from, and tools/make-sounds.py rebuilds them). They load once, a few seconds after the app
    opens, and are kept for offline use. The prize wheel's whoosh and ticks are still made here with Web Audio, and the Web Audio

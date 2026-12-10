@@ -988,7 +988,7 @@ window.__sbPlanObj = () => PLAN;
     let tried = []; try { tried = (window.SBGS && SBGS.tried ? SBGS.tried() : []).filter(x => !(tasted && x === "Studyboard AI Pro")); } catch (e) {}
     const triedLine = tried.length ? `<p class="te-tried">In your free weeks you used ${esc(tried.length > 1 ? tried.slice(0, -1).join(", ") + " and " + tried[tried.length - 1] : tried[0])}. ${tried.length > 1 ? "They're" : "It's"} part of Pro.</p>` : "";
     qodPop(`<div class="qod-eyebrow">Your Free Weeks</div><h2 id="qodT">Your Free Weeks of Pro Have Ended</h2>
-      <p class="te-lead">${tasted ? `You've been using <b>Studyboard AI Pro</b>. With Pro, you get <b class="te-x">about ${x}× as much</b> every week.` : `Pro includes <b class="te-x">Studyboard AI Pro</b>, AI on any device with nothing to set up.`}</p>
+      <p class="te-lead">${tasted ? `You've been using <b>Studyboard AI Pro</b>. With Pro, you get <b class="te-x">about ${x}x as much</b> every week.` : `Pro includes <b class="te-x">Studyboard AI Pro</b>, AI on any device with nothing to set up.`}</p>
       ${bars}
       <ul class="te-perks" aria-label="With Pro">${perks.map(([t, ic]) => `<li>${ic}<span>${esc(t)}</span></li>`).join("")}</ul>
       ${yi ? `<div class="te-deal"><span class="te-deal-tag">${introName(yi)}</span><span><s>${esc(yi.regular)}</s> <b>${esc(yi.price)}</b> your first year, until ${esc(yi.until)}</span></div>` : ""}
@@ -1757,7 +1757,7 @@ window.__sbPlanObj = () => PLAN;
         ${paywall() && pro && !aiIncluded() && !plusNow() && !aiPending() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">${esc(trialing(ent()) && (ent() || {}).source === "welcome" ? (typeof aiProTrial === "function" && aiProTrial() ? "Your free weeks include a little Studyboard AI Pro each day. Subscribe to Pro for much more, every day." : "Studyboard AI Pro isn't part of the free weeks. Subscribe to Pro to get it now.") : "Your Pro was granted, so it doesn't include Studyboard AI Pro. Subscribe to Pro to add it. You keep everything you have now.")}</p></div>${priceButtons()}${webAltHtml()}` : ""}
         ${pro || !paywall() ? "" : `<h3 class="fsec plan-prod-h">What Pro Adds</h3>${SP && SP.productsHtml ? SP.productsHtml() : ""}`}
         ${free ? taste : ""}
-        ${free && typeof aiProStarter === "function" && aiProStarter() ? `<p class="plan-taste plan-starter mini">${IC.spark}<span><b>Studyboard AI Pro:</b> About ${typeof AI_PRO_X === "number" ? AI_PRO_X : 40} times as much AI as your first 2 months, and no limits on Pro tools.</span></p>` : ""}
+        ${free && typeof aiProStarter === "function" && aiProStarter() ? `<p class="plan-taste plan-starter mini">${IC.spark}<span><b>Studyboard AI Pro:</b> About <b>${typeof AI_PRO_X === "number" ? AI_PRO_X : 40}x</b> as much AI as your first 2 months, and no limits on Pro tools.</span></p>` : ""}
         <p class="plan-free mini">${IC.check}<span>Always free: Board, Due Dates, Schedule, Focus, notes (with photos), flashcards, grades, reminders, PDF reading and highlights, Term Recap, Brightspace, Canvas and Blackboard sync, and AI with your own key.</span></p>
         ${paywall() ? `<p class="plan-state mini" role="status"><b>Plan:</b> ${esc(planLabel())}</p>` : ""}
         ${pro || !paywall() ? (SP && SP.extrasHtml ? SP.extrasHtml(true) : "") : ""}

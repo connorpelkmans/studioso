@@ -641,6 +641,8 @@ var SBPRO = null;
 .pro-peek{display:grid;position:relative;border-radius:10px;overflow:hidden;min-width:0}
 .pro-peek > *{grid-area:1/1;min-width:0}
 .pro-peek-in{filter:blur(9px);opacity:.7;user-select:none;-webkit-user-select:none;pointer-events:none;display:grid;gap:8px}
+/* the blur fades out toward the box's edges rather than being cut off square there (overflow:hidden clips the blurred spill) */
+.pro-peek-in{--pk-f:20px;-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent),linear-gradient(to bottom,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent),linear-gradient(to bottom,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent);mask-composite:intersect}
 .pro-peek-cta{align-self:center;justify-self:center;z-index:1;display:grid;justify-items:center;gap:8px;max-width:calc(100% - 24px);margin:10px 12px;padding:10px 14px;text-align:center;color:var(--ink);background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 .pro-peek-cta p{margin:0;font-size:.9rem;line-height:1.4}
 .sb-locked{min-height:120px}
@@ -1142,13 +1144,16 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       return {s: BOXS[Math.max(0, Math.min(5, c.box | 0))], d: clampD(9 - acc * 6)};
     }
     // FSRS-5's short-term weights: a second look the same day nudges stability by the grade
-    const W17 = 0.5425, W18 = 0.0912;
+    const W17 = 0.5425, W18 = 0.0912, W19 = 0.1542;
     // elapsed: days since the last review (null when unknown: treated as on time)
     function next(fs, rating, elapsed){
       const g = G[rating] || 3;
       if (!fs) return {s: W[g - 1], d: clampD(W[4] - (g - 3) * W[5])};
       const d = clampD(W[7] * W[4] + (1 - W[7]) * (fs.d - W[6] * (g - 3)));
-      if (elapsed === 0) return {s: Math.max(0.1, Math.round(fs.s * Math.exp(W17 * (g - 3 + W18)) * 1000) / 1000), d: Math.round(d * 1000) / 1000};
+      // a second look the same day (FSRS-6's short-term rule): the gain shrinks as stability grows (S^-W19) and Good or Easy never
+      // lower it. Without the shrink, Easy again and again in one sitting multiplied stability by about 1.8 each time and a new card
+      // came back a year or more later; now same-day Easy levels off near 46 days
+      if (elapsed === 0) { const f = Math.exp(W17 * (g - 3 + W18)) * Math.pow(fs.s, -W19); return {s: Math.max(0.1, Math.round(fs.s * (g >= 3 ? Math.max(1, f) : f) * 1000) / 1000), d: Math.round(d * 1000) / 1000}; }
       const r = R(elapsed == null ? fs.s : Math.max(0, elapsed), fs.s);
       const s = g === 1 ? Math.min(fs.s, W[11] * Math.pow(fs.d, -W[12]) * (Math.pow(fs.s + 1, W[13]) - 1) * Math.exp(W[14] * (1 - r)))
         : fs.s * (1 + Math.exp(W[8]) * (11 - fs.d) * Math.pow(fs.s, -W[9]) * (Math.exp(W[10] * (1 - r)) - 1) * (g === 2 ? W[15] : 1) * (g === 4 ? W[16] : 1));
@@ -1176,19 +1181,27 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     if (c.due && isDate(c.due)) return Math.max(0, dayDiff(addDays(c.due, -(BOX_DAYS[Math.max(0, Math.min(5, c.box | 0))] || 0)), todayISO()));
     return null;
   };
+  // A card's stability, held to what its deck's age allows: spaced reviews grow it at most about 12x each, so it stays under
+  // about 15x the days since the deck was made (30 at least). This mends cards that same-day Easy ratings had pushed out a year.
+  function seedOf(d, c){
+    const fs = FSRS.seed(c), born = d && Number(d.created);
+    if (!fs || !(born > 0)) return fs;
+    const cap = Math.max(30, 15 * Math.max(1, Math.round((Date.now() - born) / 864e5)));
+    return fs.s > cap ? {s: cap, d: fs.d} : fs;
+  }
   function cardRated(d, c, rating){
     const day = todayISO(), rv = Object.assign({}, d.rv || {});
     rv[day] = (Number(rv[day]) || 0) + 1;
     Object.keys(rv).sort().slice(0, Math.max(0, Object.keys(rv).length - 120)).forEach(k => delete rv[k]);
     d.rv = rv;
     if (!smart(d)) return null;
-    const prev = FSRS.seed(c), el = elapsedOf(c), fs = FSRS.next(prev, rating, el), n = FSRS.spread(prev, el, target(d))[rating] || 0;
+    const prev = seedOf(d, c), el = elapsedOf(c), fs = FSRS.next(prev, rating, el), n = FSRS.spread(prev, el, target(d))[rating] || 0;
     c.fs = fs;
     return {due: addDays(day, n), box: FSRS.boxFor(n)};
   }
   function cardPreview(d, c, rating){
     if (!smart(d)) return "";
-    return addDays(todayISO(), FSRS.spread(FSRS.seed(c), elapsedOf(c), target(d))[rating] || 0);
+    return addDays(todayISO(), FSRS.spread(seedOf(d, c), elapsedOf(c), target(d))[rating] || 0);
   }
 
   /* Deck stats */
@@ -5094,7 +5107,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const MIC_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   const DOC_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h2"/></svg>';
   const LISTEN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg>';
-  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}" data-ra-keep>${MIC_SVG}<span>Record This Class</span></button>` : "";
+  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}" data-ra-keep>${MIC_SVG}<span>Record<span class="lec-x"> This Class</span></span></button>` : "";
   // o.skip: recordings shown under their class instead (99-class-sessions.js); o.quiet: nothing when there's nothing left
   function listHtml(c, o){
     o = o || {};

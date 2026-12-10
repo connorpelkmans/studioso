@@ -893,7 +893,7 @@ async function devLite({sys, parts, json, out, temperature, signal, onStatus, on
   const text = parts.filter(p => p.text != null).map(p => p.text).join("\n\n"), id = ++e4bSeq, t0 = Date.now();
   let last = Date.now(), dog = null, any = false;
   try {
-    const raw = await new Promise((ok, no) => {
+    const askOnce = (id, tool) => new Promise((ok, no) => {
       e4bWait.set(id, {ok, no, part(n, txt){ last = Date.now(); any = true;
         // the answer as it's written: the "answer" field of the JSON so far, shown live
         const live = onPartial && txt ? devLiveAnswer(txt) : "";
@@ -903,9 +903,18 @@ async function devLite({sys, parts, json, out, temperature, signal, onStatus, on
       // nothing new for 30 seconds once it's writing (90 before the first words: a slower graphics chip reads a long request first),
       // or 4 minutes in all: stopped, not waited on forever
       dog = setInterval(() => { if (Date.now() - last > (any ? 30000 : 90000) || Date.now() - t0 > DEV_MAX_MS + 60000) { try { e4bW.postMessage({t: "cancel", id}); } catch (e) {} e4bWait.delete(id); no(Object.assign(aiErr("device-stall", `${L} stopped answering.`), {wrote: any})); } }, 1000);
-      e4bW.postMessage({t: "ask", id, system: sys, text, schema: json, maxTokens: o2, temperature, tool: devLs.get(E4B_TOOL) === "1"});
+      e4bW.postMessage({t: "ask", id, system: sys, text, schema: json, maxTokens: o2, temperature, tool});
     });
-    const data = aiParseJson(raw);
+    const toolFirst = devLs.get(E4B_TOOL) === "1";
+    const raw1 = await askOnce(id, toolFirst);
+    let data = aiParseJson(raw1);
+    if (data == null || typeof data !== "object") console.warn("on-device answer not JSON:", String(raw1 || "").slice(0, 400));
+    // an answer it couldn't read: asked once more with its output held to the JSON shape (slower to start, but always readable)
+    if ((data == null || typeof data !== "object") && !toolFirst && !(signal && signal.aborted)) {
+      clearInterval(dog); last = Date.now(); any = false;
+      if (onStatus) onStatus(`${L} is trying again…`);
+      try { data = aiParseJson(await askOnce(++e4bSeq, true)); } catch (e) { if (e && e.code === "aborted") throw e; data = null; }
+    }
     if (data == null || typeof data !== "object") throw aiErr("bad", `${L} sent back something Studyboard couldn't read. Try again.`);
     try { devLs.set(E4B_USED, String(Date.now())); } catch (x) {}
     return {data, model: "gemma-4-e4b", provider: "device", truncated};

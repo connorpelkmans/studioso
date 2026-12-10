@@ -11,7 +11,8 @@
    Students see percentages and words, never cents. Everything they made with it stays theirs when it ends. */
 // The owner's decisions (the AI server holds the real amounts): 2 months; a share is "low" at 25% left
 const STARTER_MONTHS = 2, STARTER_LOW_PCT = 25;
-const AI_PRO_X_LINE = "about " + AI_PRO_X + " times as much AI";
+const AI_PRO_X_LINE = "about " + AI_PRO_X + "x as much AI";
+const AI_PRO_X_HTML = "about <b>" + AI_PRO_X + "x</b> as much AI";
 // Offers pace themselves: no offer popup within a day of another one or of a Pro sheet (studyboard:proShownAt, as 99-offers.js), and
 // within the app's own pacing for suggestions it makes by itself (window.SBPACE, 99-pro-pace.js: at most 1 a day, 3 a week)
 const STPACE = {
@@ -94,7 +95,7 @@ function aiStarterCard(){
     <div class="st-rows">${row("st-shared", `Shared: ${p(s.sharedUsed)}% used${weekLine}`, p(s.sharedUsed))}${showExam ? row("st-exam", `Saved for your exam: ${p(s.examUsed)}% used`, p(s.examUsed)) : ""}${showPaper ? row("st-paper", `Saved for your paper: ${p(s.paperUsed)}% used`, p(s.paperUsed)) : ""}</div>
     ${s.bonus ? "" : `<p class="sbai-note st-bonus">Add your courses or sync your school to get more AI for your first ${STARTER_MONTHS} months.</p>`}
     ${s.ended ? `<p class="sbai-note st-end">Your first ${STARTER_MONTHS} months of AI for Pro tools have ended. Everything you made stays yours.</p>` : ""}
-    <p class="sbai-note st-pro">Pro gives you ${AI_PRO_X_LINE}, and no limits on Pro tools.</p>
+    <p class="sbai-note st-pro">Pro gives you ${AI_PRO_X_HTML}, and no limits on Pro tools.</p>
     <p class="sbai-note st-pro-btn"><button type="button" class="link-btn" data-st-pro>See Pro</button></p></div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-st-pro]"); if (b) { e.preventDefault(); aiStarterSeePro(); } });
@@ -185,7 +186,7 @@ function aiStarterPop(o){
     <p class="te-lead">${o.lead}</p>
     ${made ? `<p class="te-lead st-made">${esc(made)}</p>` : ""}
     ${ex && o.kind !== "week" ? `<p class="te-lead st-next">For ${esc(ex.title)} on ${esc(fmtDate(ex.due))}, Pro gives you a Mock Exam and a Prep Plan with no limits.</p>` : ""}
-    <p class="te-lead st-x">With Pro you get ${AI_PRO_X_LINE} every week, and no limits on Pro tools.</p>
+    <p class="te-lead st-x">With Pro you get ${AI_PRO_X_HTML} every week, and no limits on Pro tools.</p>
     ${pm && o.kind !== "week" ? `<p class="te-lead st-price">Pro Yearly works out to ${esc(pm)} a month.</p>` : ""}
     <p class="te-lead"><button type="button" class="link-btn" data-qod-close data-st="ai">See Your AI</button></p>
     <div class="qod-foot"><button type="button" class="btn" data-qod-close data-st="no">Not Now</button><button type="button" class="btn primary" data-qod-close data-st="pro">See Pro</button></div>`, "reward te-pop to-pop qod-plain st-pop st-" + o.kind);
