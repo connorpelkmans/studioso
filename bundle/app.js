@@ -19651,7 +19651,8 @@ function qodPop(html, cls){
   document.body.appendChild(w);
   const close = () => { w.classList.add("out"); setTimeout(() => w.remove(), 260); document.removeEventListener("keydown", esc2); };
   const esc2 = e => { if (e.key === "Escape") close(); };
-  w.addEventListener("click", e => { if (e.target === w || e.target.closest("[data-qod-close]")) close(); });
+  // it showed up on its own, often mid-click somewhere else: only its own buttons (or Escape) put it away, never a tap beside it
+  w.addEventListener("click", e => { if (e.target.closest("[data-qod-close]")) close(); });
   document.addEventListener("keydown", esc2);
   requestAnimationFrame(() => w.classList.add("in"));
   const b = w.querySelector("[data-qod-close]"); if (b) b.focus();
@@ -20557,7 +20558,9 @@ function openSheet(html, onSubmit){
 const sheetFocus = el => { if (!el || !window.matchMedia("(min-width:601px)").matches) return; try { el.focus(); if (el.select) el.select(); } catch (e) {} };
 // A backdrop tap closes a sheet only when it both started and ended on the backdrop (not a text selection dragged out)
 const backdropClose = (d, close) => { let down = false; d.addEventListener("pointerdown", e => { down = e.target === d; }); d.addEventListener("click", e => { const was = down; down = false; if (e.target === d && was) close(); }); };
-backdropClose(dlg, () => { keepAway = true; dlgClose(); setTimeout(() => { if (dlg.open) keepAway = false; }, 0); }); backdropClose($("#pomoDlg"), () => $("#pomoDlg").close());
+// a sheet that opened by itself (a feature intro, data-unasked) isn't put away by a tap beside it: it can come up mid-click, and that
+// click closed it before it was read. Its own buttons, its close button and Escape do.
+backdropClose(dlg, () => { if (dlg.querySelector("[data-unasked]")) return; keepAway = true; dlgClose(); setTimeout(() => { if (dlg.open) keepAway = false; }, 0); }); backdropClose($("#pomoDlg"), () => $("#pomoDlg").close());
 dlg.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && dlgGuard && dlgGuard()) { e.preventDefault(); dlgClose(); } });
 dlg.addEventListener("cancel", e => { if (dlgGuard && dlgGuard()) { e.preventDefault(); dlgClose(); return; } keepAway = true; });
 dlg.addEventListener("close", () => { dlgGuard = null; });
@@ -62376,13 +62379,19 @@ var TP_DATA = [];
   TP_DATA.push({
     theme: "savanna",
     pack: {name: "Golden Hour Herd", items: {
+      // a baby elephant facing you: an ear each side, the trunk hanging from the middle of its face and curling up at the tip, where
+      // the splash comes out, on a small round body with its feet
       savanna_elephant: `${rg("n1-se-b", "#D6D0DA", "#9A92A2", .4, .3)}
-        <g fill="#BFE8F8" ${S15}><circle cx="52" cy="8" r="2.4"/><circle cx="58" cy="14" r="2"/><circle cx="47" cy="5" r="1.6"/></g>
-        <ellipse cx="14" cy="34" rx="10" ry="13" fill="#B8B0C0" ${SO}/><ellipse cx="14" cy="34" rx="6" ry="8.6" fill="#F4B4BE"/>
-        <path d="M38 38C46 34 50 24 50 16" fill="none" stroke="${O}" stroke-width="10.6" stroke-linecap="round"/><path d="M38 38C46 34 50 24 50 16" fill="none" stroke="#B8B0C0" stroke-width="7" stroke-linecap="round"/>
-        <circle cx="30" cy="38" r="17" fill="url(#n1-se-b)" ${SO}/>
-        <path d="M20 54V60M40 54V60" stroke="${O}" stroke-width="8" stroke-linecap="round"/><path d="M20 54V60M40 54V60" stroke="#A8A0B0" stroke-width="4.6" stroke-linecap="round"/>
-        ${shut(24, 36, 2.2)}${shut(35, 36, 2.2)}${blush(20, 39, 41, 2.6, 1.6)}${smile(29.5, 43, 2.2, 1.7)}`,
+        <path d="M18 44C18 39 24 37 32 37C40 37 46 39 46 44V55C46 58.5 44 60 41 60H23C20 60 18 58.5 18 55Z" fill="url(#n1-se-b)" ${SO}/>
+        <path d="M28 51V60M36 51V60" stroke="${O}" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+        <g fill="#EEEAF2"><ellipse cx="22.5" cy="58.4" rx="2.2" ry="1.2"/><ellipse cx="41.5" cy="58.4" rx="2.2" ry="1.2"/></g>
+        <ellipse cx="13" cy="27" rx="9.5" ry="12" fill="#B8B0C0" ${SO} transform="rotate(-12 13 27)"/><ellipse cx="13.6" cy="27.4" rx="5.6" ry="8" fill="#F4B4BE" transform="rotate(-12 13.6 27.4)"/>
+        <ellipse cx="51" cy="27" rx="9.5" ry="12" fill="#B8B0C0" ${SO} transform="rotate(12 51 27)"/><ellipse cx="50.4" cy="27.4" rx="5.6" ry="8" fill="#F4B4BE" transform="rotate(12 50.4 27.4)"/>
+        <circle cx="32" cy="26" r="15" fill="url(#n1-se-b)" ${SO}/>
+        <path d="M32 30C32 39 32.5 45 37.5 46.5C41.5 47.5 44.5 45 45 40.5" fill="none" stroke="${O}" stroke-width="9.6" stroke-linecap="round"/><path d="M32 30C32 39 32.5 45 37.5 46.5C41.5 47.5 44.5 45 45 40.5" fill="none" stroke="#B8B0C0" stroke-width="6" stroke-linecap="round"/>
+        <path d="M30.6 37.5h2.8M30.8 41h3" stroke="${O}" stroke-width="1.1" stroke-linecap="round" opacity=".35"/>
+        <g fill="#BFE8F8" ${SOw(1.1)}><circle cx="48.5" cy="34" r="2.3"/><circle cx="53.5" cy="30.5" r="1.9"/><circle cx="50.5" cy="26.5" r="1.5"/></g>
+        ${shut(25.5, 23, 2.2)}${shut(38.5, 23, 2.2)}${blush(22.5, 41.5, 29, 2.5, 1.6)}`,
       savanna_giraffe: `${lg("n1-sg-b", "#FFD88A", "#E8A84A")}
         <path d="M22 62C22 50 26 40 26 30H38C38 40 42 50 42 62Z" fill="url(#n1-sg-b)" ${SO}/>
         <g fill="#C27A3A"><ellipse cx="30" cy="44" rx="3" ry="2.4"/><ellipse cx="36" cy="52" rx="2.6" ry="2.2"/><ellipse cx="28" cy="56" rx="2.4" ry="2"/><ellipse cx="34" cy="38" rx="2" ry="1.8"/></g>
@@ -78971,8 +78980,23 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const mn = document.querySelector(".cpt-main"), fm = document.querySelector(".cpt-form"), pn = document.querySelector(".cpt-pane.cpt-chat");
     if (mn && fm && pn && window.ResizeObserver) { const foot = () => { pn.style.setProperty("--cpt-foot", Math.max(0, Math.round(mn.getBoundingClientRect().bottom - fm.getBoundingClientRect().bottom)) + "px"); };
       foot(); if (T.footRO) T.footRO.disconnect(); T.footRO = new ResizeObserver(foot); T.footRO.observe(mn); }
+    cptFit();
     const sd = $("#cptSide"); if (sd) { T.sideSig = null; sd.addEventListener("keydown", e => { if (e.key === "Escape" && T.side && getComputedStyle(sd).position === "fixed") { e.stopPropagation(); T.side = false; sd.classList.remove("open"); const b = document.querySelector('[data-act="cpt-side"]'); if (b) { b.setAttribute("aria-expanded", "false"); b.focus(); } } }); }
   });
+
+  // On a computer the chat (and the chats beside it, which stretch with it) reaches down to the bottom of the window, whatever sits
+  // above it (a bar asking to set up AI, a long name): measured, not a fixed height, which left a gap under it or ran past the window
+  function cptFit(){
+    const log = document.querySelector("#view .cpt-pane.cpt-chat .cpt-log"), pn = log && log.closest(".cpt-pane");
+    if (!log) return;
+    if (innerWidth < 980 || document.documentElement.classList.contains("ph-lock")) { log.style.removeProperty("height"); log.style.removeProperty("max-height"); return; }
+    const cur = log.getBoundingClientRect().height, bottom = pn.getBoundingClientRect().bottom + scrollY;
+    const h = Math.max(260, Math.round(cur + (innerHeight - 24 - bottom)));
+    if (Math.abs(h - cur) < 2) return;
+    log.style.setProperty("height", h + "px", "important"); log.style.setProperty("max-height", h + "px", "important");
+  }
+  let fitRaf = 0; addEventListener("resize", () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(cptFit); });
+  try { document.fonts && document.fonts.ready.then(() => cptFit()); } catch (e) {}
 
   /* Actions */
   hook("act", (act, el, id) => {
@@ -135805,7 +135829,7 @@ ui._day = todayISO();
     return null;
   }
   function html(f, i){
-    return `<div class="sheet fi-sheet" style="--fc:${f.color}">
+    return `<div class="sheet fi-sheet" data-unasked style="--fc:${f.color}">
       <div class="fi-hero"><button type="button" class="icon-btn fi-x" data-fi="later" aria-label="Close">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button><span class="fi-ic">${f.icon()}</span></div>
       <div class="sheet-body fi-body">
         <span class="fi-eyebrow">New for You</span>

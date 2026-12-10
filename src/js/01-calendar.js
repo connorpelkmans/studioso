@@ -996,7 +996,8 @@ function qodPop(html, cls){
   document.body.appendChild(w);
   const close = () => { w.classList.add("out"); setTimeout(() => w.remove(), 260); document.removeEventListener("keydown", esc2); };
   const esc2 = e => { if (e.key === "Escape") close(); };
-  w.addEventListener("click", e => { if (e.target === w || e.target.closest("[data-qod-close]")) close(); });
+  // it showed up on its own, often mid-click somewhere else: only its own buttons (or Escape) put it away, never a tap beside it
+  w.addEventListener("click", e => { if (e.target.closest("[data-qod-close]")) close(); });
   document.addEventListener("keydown", esc2);
   requestAnimationFrame(() => w.classList.add("in"));
   const b = w.querySelector("[data-qod-close]"); if (b) b.focus();
