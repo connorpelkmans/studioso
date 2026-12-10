@@ -9463,6 +9463,8 @@ body.sorting,body.sorting *{cursor:grabbing!important;user-select:none!important
 .shop-band .shop-sub{margin:3px 0 0;font-size:.84rem;opacity:.92;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .shop-band > .icon-btn{position:absolute;right:14px;top:0;bottom:0;margin:auto 0;transform:none;background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.5)!important;color:#fff!important}
 /* centred with margins, not a half-pixel transform: Safari on iPhone drew the X twice, a stale copy beside the real one */
+/* opened from Settings, the shop's way out is Back to Settings (97-ui.js adds it): it takes the X's place, and the X goes, so the two never sit on top of each other */
+.shop-band:has(> .us-ret) > .icon-btn[data-act="close"]{display:none}
 .shop-wrap{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:0;flex:1}
 .shop-wrap > .sheet-body{min-height:0;overflow:auto}
 .shop-rail{display:grid;gap:4px;align-content:start;padding:14px 12px;border-right:1px solid var(--line);background:color-mix(in srgb,var(--soft) 40%,var(--surface));overflow:auto}
