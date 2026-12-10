@@ -98893,7 +98893,24 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       if (k === "voice" || k === "rate") { const t = TTS(); if (t && L.playing) { stopSpeech(); L.side = "a"; loop(); } else if (t && k === "voice") say("Hello", L.run); }
       draw();
     }));
+    fitCard(); requestAnimationFrame(fitCard);
   }
+  // A long card must never run under the player: the card grows with its text, and the text shrinks (down to a
+  // readable floor) until the whole card fits above the controls in the sheet. Past that floor, the card scrolls on its own.
+  function fitCard(){
+    const b = dlg.querySelector(".ls-body"), c = b && b.querySelector(".ls-card"), ctl = b && b.querySelector(".ls-ctl");
+    if (!c || !ctl || !b.clientHeight) return;
+    c.style.removeProperty("--ls-k"); c.style.maxHeight = ""; c.classList.remove("ls-scroll", "ls-more");
+    const br = b.getBoundingClientRect(), cr = c.getBoundingClientRect(), under = b.querySelector(".ls-uw") || ctl;
+    const below = under.getBoundingClientRect().bottom - ctl.getBoundingClientRect().top + 14, pad = parseFloat(getComputedStyle(b).paddingBottom) || 0;
+    const avail = Math.max(96, Math.floor(b.clientHeight - (cr.top - br.top) - below - pad));
+    if (c.scrollHeight <= avail) return;
+    for (let k = 0.92; k >= 0.7; k -= 0.06) { c.style.setProperty("--ls-k", k.toFixed(2)); if (c.scrollHeight <= avail) return; }
+    c.style.maxHeight = avail + "px"; c.classList.add("ls-scroll");
+    const fade = () => c.classList.toggle("ls-more", c.scrollTop + c.clientHeight < c.scrollHeight - 4);
+    fade(); if (!c.dataset.fit) { c.dataset.fit = "1"; c.addEventListener("scroll", fade, {passive: true}); }
+  }
+  window.addEventListener("resize", () => { if (L && dlg.open) fitCard(); });
   dlg.addEventListener("close", () => { if (!dlg.open && L) release(); });
   document.addEventListener("keydown", e => {
     if (!L || !dlg.open || !dlg.querySelector(".ls-body") || e.target.closest("select,input,textarea,summary")) return;
@@ -98954,14 +98971,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 
   const css = document.createElement("style");
   css.textContent = `
-.ls-body{display:grid;gap:14px}
+.ls-body{display:grid;gap:14px;grid-auto-rows:max-content;align-content:start}
 .ls-deck{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin:0}
 .ls-pro{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px dashed var(--line);border-radius:12px;padding:8px 12px;font-size:.88rem}
 .ls-pro span{flex:1;min-width:12em}
 .ls-pro.on{border-style:solid;border-color:#FFB443;background:color-mix(in srgb,#FFB443 12%,var(--surface))}
 .ls-card{display:grid;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:4px 14px 14px 14px;box-shadow:var(--shadow);padding:16px 18px;min-height:150px;align-content:start}
 .ls-side{font:700 .72rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.ls-card p{margin:0;font:600 1.15rem/1.4 var(--display);white-space:pre-wrap;overflow-wrap:anywhere}
+.ls-card p{margin:0;font:600 calc(1.15rem * var(--ls-k,1))/1.4 var(--display);white-space:pre-wrap;overflow-wrap:anywhere}
 .ls-card .ls-b.on{color:var(--accent)}
 .ls-card .ls-hidden{font:400 .92rem var(--body,inherit);color:var(--muted)}
 .ls-ctl{display:flex;justify-content:center;align-items:center;gap:18px}
@@ -98978,7 +98995,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .ls-unsure{display:inline-flex;align-items:center;gap:6px;min-height:44px}
 .ls-unsure.on{border-color:#E0A030;background:color-mix(in srgb,#FFB443 16%,var(--surface));color:var(--ink)}
 .ls-card.marked{border-color:#E0A030;box-shadow:0 0 0 2px color-mix(in srgb,#FFB443 45%,transparent),var(--shadow)}
-.ls-card.ls-text p{font:500 1.08rem/1.55 var(--body,inherit)}
+.ls-card.ls-text p{font:500 calc(1.08rem * var(--ls-k,1))/1.55 var(--body,inherit)}
+.ls-card.ls-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.ls-card.ls-more{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
 .ls-set{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .ls-set .segb{flex:none}
 .ls-skip{color:var(--muted)}
