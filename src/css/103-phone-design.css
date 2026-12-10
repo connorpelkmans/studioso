@@ -580,6 +580,10 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .g2-head .g2-band > .g2-kick:not(.g2-kick2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
 }
 
+/* a deck's band on a phone: "Practice Quiz" says just "Quiz" there, so the course code beside the buttons shows whole ("CHEM 2410",
+   not "CHEM 2…") */
+@media (max-width:480px){#view .g2-band .row-actions .ra-wide{display:none}}
+
 /* a study or quiz session's header (sessHead, 01-helpers.js): its kind over its name on the whole width, then progress and buttons */
 #view .view-head.sess-head{display:block}
 .sess-t{min-width:0}
@@ -673,7 +677,9 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 @media (max-width:480px){
   .dk2 .g2-low{flex-wrap:wrap;row-gap:10px}
   .dk2 .g2-low > .g2-txt{display:contents}
-  .dk2 .g2-low > .g2-txt > h2{flex:1 1 0;min-width:0;align-self:flex-end;margin-bottom:6px}
+  /* the name sits level with the bottom of the course ring, but a long one (two or three lines) can't climb into the colored band
+     above: the row starts 26px up inside the band, so 32px on top keeps the name 6px below it */
+  .dk2 .g2-low > .g2-txt > h2{flex:1 1 0;min-width:0;align-self:flex-end;margin-bottom:6px;margin-top:32px}
   .dk2 .g2-low > .g2-txt > .deck-stats{flex:1 1 100%;gap:6px;margin:3px 0 11px}
   .dk2 .g2-low > .g2-txt > :not(h2):not(.deck-stats){flex:1 1 100%}
 }
@@ -997,3 +1003,29 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
 @media (min-width:720px){@container c2h (min-width:900px){.c2-head:not(.c2-sub):has(.c2-facts.ch-short) .g2-txt h2{position:relative;top:13px}}}
 /* Today's timeline: "Day ends …" under a free stretch's Free and its times, centred with them */
 .dtl-c.fr .dtl-eod{text-align:center;justify-self:center}
+
+/* phones: the sync dot takes little room in the top bar, so the logo keeps its size with every button showing. It was a 40px-wide
+   tap target with the bar's gaps on both sides (about 64px for a 12px dot); now its box is 20px with the gaps pulled in, and an
+   invisible strip over the gaps keeps it as easy to tap */
+@media (max-width:600px){
+  html header.top .top-row button.sync:not([data-state="ok"]){width:20px;margin-inline:-4px 0!important}
+  html header.top .top-row button.sync:not([data-state="ok"])::after{content:"";position:absolute;inset:0 -10px}
+}
+
+/* Every button with a PRO tag shows it the one way, as a small tag on the button's top-right corner (the Writing Studio's Library
+   and Zotero buttons first did this), instead of a pill inside the button beside its name ("Coach  PRO"). Rows in a menu keep
+   theirs inline, where a corner tag would sit on the row above */
+html :is(.btn, button, summary):has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *){position:relative;overflow:visible}
+html :is(.btn, button, summary):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *) > .pro-badge{position:absolute;top:-7px;right:-5px;margin:0!important;font-size:.5rem;line-height:1.25;padding:1px 4px;border-radius:5px;transform:none;z-index:1;pointer-events:none;vertical-align:baseline}
+
+/* Print's free note: "1 free this term" beside its name; on a phone, where the tab's buttons (Coach, Print, Options on Grades) share
+   one row, a small "1 free" tag on the corner like the PRO tag, so the three fit side by side */
+.pr-free-tag .pr-ft-s{display:none}
+@media (max-width:480px){
+  #view .view-head .pr-btn:has(> .pr-free-tag){position:relative;overflow:visible}
+  #view .view-head .pr-btn > .pr-free-tag{position:absolute;top:-7px;right:-5px;margin:0!important;font:800 .5rem/1.25 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:1px 4px;border-radius:5px;pointer-events:none;z-index:1;background:#DDF3E4;color:#1F6B3A}
+  #view .view-head .pr-btn > .pr-free-tag .pr-ft-l{display:none}
+  #view .view-head .pr-btn > .pr-free-tag .pr-ft-s{display:inline}
+  #view .gp > .view-head{flex-wrap:nowrap}
+  #view .gp > .view-head > .pro-tab-btn{flex:none}
+}

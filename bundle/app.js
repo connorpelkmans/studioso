@@ -10287,7 +10287,7 @@ function headsHtml(){
   return `<div class="plan-heads" role="note"><span class="ph-label">Heads Up</span><ul>${list.map(h => `<li><span>${esc(h.text)}</span>${h.id ? `<button class="link-btn" data-act="edit-task" data-id="${esc(h.id)}">Open</button>` : ""}<button class="icon-btn sm ph-x" data-act="heads-hide" data-id="${esc(headKey(h))}" aria-label="Dismiss">${CLOSE}</button></li>`).join("")}</ul></div>`;
 }
 // Ask AI: the only way the AI picks Do This Next (nuAskAi, 01-ai-auto.js); until then it's the app's own ranking
-const nuAiBtn = () => nuAiBusy ? ` <span class="nu-who" role="status"><span class="ai-spin" aria-hidden="true"></span> Asking${aiWho() ? " " + esc(aiWho()) : " the AI"}…</span>` : nuAiOffer() ? ` <button type="button" class="link-btn nu-who nu-ask" data-act="nu-ai" title="Ask the AI to pick what to do now. Uses one AI request.">${AI_ICON} Ask AI</button>` : "";
+const nuAiBtn = () => nuAiBusy ? ` <span class="nu-who" role="status"><span class="ai-spin" aria-hidden="true"></span><span class="nu-who-t">Asking<span class="nu-who-n">${aiWho() ? " " + esc(aiWho()) : " the AI"}</span>…</span></span>` : nuAiOffer() ? ` <button type="button" class="link-btn nu-who nu-ask" data-act="nu-ai" title="Ask the AI to pick what to do now. Uses one AI request.">${AI_ICON} Ask AI</button>` : "";
 const nuBackBtn = () => ui.skipNext && ui.skipNext.day === todayISO() && ui.skipNext.ids.length ? `<button class="btn small" data-act="nu-back" title="Back to the suggestion before this one">Go Back</button>` : "";
 // On phones the reasons and next step sit behind a Details toggle so the card stays short
 const NU_CHEV = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
@@ -25213,7 +25213,7 @@ function viewDeck(d){
   return `<button class="back" data-act="fc-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Decks</button>
     <div class="deck-head g2-head dk2" data-fc-deck="${esc(d.id)}" style="--c:${esc(colorOf(d.courseId))}">
       <div class="g2-band"><span class="g2-kick g2-kick2"><span class="g2-k1">${esc(c ? courseLabel(c) : "General")}</span><span class="g2-k2">Flashcards</span></span>
-        <div class="row-actions"><button class="btn${panelGo ? "" : " primary"}" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>Study</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"}>Practice Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
+        <div class="row-actions"><button class="btn${panelGo ? "" : " primary"}" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>Study</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"} aria-label="Practice Quiz"><span class="ra-wide">Practice </span>Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>
         <div class="g2-txt"><h2>${esc(d.name)}</h2>
           <div class="deck-stats"><span><b>${st.total}</b> cards</span><span class="${st.due ? "due" : ""}"><b>${st.due}</b> due</span><span><b>${st.fresh}</b> new</span><span class="${st.known >= 70 ? "ok" : ""}" title="How much of this deck you know now. It rises as you review and rate cards well, and falls when you skip reviews."><b>${st.known}%</b> known</span>${st.last ? `<span>Last quiz <b>${st.last.score}/${st.last.total}</b></span>` : ""}</div></div></div>
@@ -30233,12 +30233,13 @@ $("#searchInput").addEventListener("keydown", e => { if (e.key === "Escape") tog
 let drag = null;
 document.addEventListener("pointerdown", e => {
   // a drag left open (its finger's end never came through) is finished by the next tap, so the page never stays stuck
-  if (drag && e.pointerId !== drag.pid) { clearTimeout(drag.timer); if (drag.started) { endDrag(drag.kind === "card"); return; } drag = null; }
+  if (drag && e.pointerId !== drag.pid) { clearTimeout(drag.timer); if (drag.started) { endDrag(drag.kind === "card"); return; } dragLetGo(); }
   if (drag || (e.pointerType === "mouse" && e.button !== 0)) return;
   if (e.target.closest && e.target.closest(".lms-go, .card-check")) return;
   const rotEl = e.target.closest && e.target.closest(".note-rot");
   if (rotEl) {
     const nEl = rotEl.closest(".note");
+    if (nEl) nEl.style.willChange = "translate, transform";
     drag = {kind: "rot", id: rotEl.dataset.rot, el: nEl, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false, touch: e.pointerType !== "mouse", pid: e.pointerId};
     e.preventDefault(); return;
   }
@@ -30248,6 +30249,9 @@ document.addEventListener("pointerdown", e => {
   if (!cardEl && !barEl && !noteEl) return;
   const el = cardEl || barEl || noteEl;
   drag = {kind: noteEl ? "note" : cardEl ? "card" : "bar", id: noteEl ? noteEl.dataset.note : el.dataset.id, el, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false, touch: e.pointerType !== "mouse", pid: e.pointerId};
+  // a note gets its own layer the moment it's pressed, before it lifts: Safari on iPhone otherwise left the lifted note's shadow
+  // painted where it started, a dark box that stayed behind while it was dragged (endDrag takes the layer away again)
+  if (noteEl) noteEl.style.willChange = "translate, transform";
   if (barEl) {
     const r = barEl.getBoundingClientRect(), edge = Math.min(12, r.width / 3);
     drag.isMs = barEl.classList.contains("ms");
@@ -30272,9 +30276,11 @@ document.addEventListener("pointermove", e => {
   }
   e.preventDefault();
 }, {passive: false});
-document.addEventListener("pointerup", e => { if (!drag || e.pointerId !== drag.pid) return; clearTimeout(drag.timer); if (drag.started) endDrag(true); else drag = null; });
+// a press that never became a drag (a tap) lets go of the layer the note was given for it
+const dragLetGo = () => { if (drag && drag.el && (drag.kind === "note" || drag.kind === "rot")) drag.el.style.willChange = ""; drag = null; };
+document.addEventListener("pointerup", e => { if (!drag || e.pointerId !== drag.pid) return; clearTimeout(drag.timer); if (drag.started) endDrag(true); else dragLetGo(); });
 // On phones the browser can cancel a long-press drag part way
-document.addEventListener("pointercancel", e => { if (!drag || e.pointerId !== drag.pid) return; clearTimeout(drag.timer); if (drag.started) endDrag(drag.kind === "card" && drag.touch); else drag = null; });
+document.addEventListener("pointercancel", e => { if (!drag || e.pointerId !== drag.pid) return; clearTimeout(drag.timer); if (drag.started) endDrag(drag.kind === "card" && drag.touch); else dragLetGo(); });
 document.addEventListener("touchend", () => { if (drag && drag.started && drag.touch && drag.kind === "card") { clearTimeout(drag.timer); endDrag(true); } });
 // iOS can end a touch it took over with touchcancel instead of touchend: a drag still open then is finished, never left stuck
 document.addEventListener("touchcancel", e => { if (drag && drag.started && drag.touch && !(e.touches && e.touches.length)) { clearTimeout(drag.timer); endDrag(drag.kind === "card"); } });
@@ -30580,7 +30586,7 @@ function endDrag(ok){
   if (ok && d.started) sbHaptic(d.kind === "note" && d.target === "trash" ? "warning" : "drop", {force: true});
   suppressClick = true; setTimeout(() => { suppressClick = false; }, 400);
   if (d.kind === "rot") {
-    d.el.classList.remove("rotating");
+    d.el.classList.remove("rotating"); d.el.style.willChange = "";
     const n = state.notes[d.id];
     if (!ok || !n || d.rot === n.rot) { render(); return; }
     applyChanges([{kind:"note", id: n.id, after: Object.assign(clone(n), {rot: d.rot})}], "");
@@ -30589,7 +30595,7 @@ function endDrag(ok){
   if (d.kind === "note") {
     // where it was let go, from what is really under the pointer (the highlight above came from positions measured at the start)
     if (ok) { const u = document.elementFromPoint(d.x, d.y), t = u && u.closest("[data-drop-note]"); d.target = t ? t.dataset.dropNote : null; }
-    d.el.style.translate = ""; d.el.style.left = d.nx + "px"; d.el.style.top = d.ny + "px";
+    d.el.style.translate = ""; d.el.style.willChange = ""; d.el.style.left = d.nx + "px"; d.el.style.top = d.ny + "px";
     document.body.classList.remove("dragging-note");
     $$("[data-drop-note]").forEach(t => t.classList.remove("hot"));
     const n = state.notes[d.id];
@@ -98034,7 +98040,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function printBtn(kind, exam){
     if (inPreview()) return "";
     const left = P.locked() ? printLeft() : Infinity;
-    const tag = !P.locked() ? "" : left > 0 ? `<span class="mini free-tag pr-free-tag">${esc(PLAN.freeLabel("print", {n: left}))}</span>` : PRO_BADGE;
+    // the note in two lengths: "1 free this term" beside the name, and "1 free" as a corner tag where the row is short of room (phones)
+    const tag = !P.locked() ? "" : left > 0 ? `<span class="mini free-tag pr-free-tag"><span class="pr-ft-l">${esc(PLAN.freeLabel("print", {n: left}))}</span><span class="pr-ft-s">${esc(PLAN.freeLabel("print", {n: left, as: "short"}))}</span></span>` : PRO_BADGE;
     return `<button type="button" class="btn small pro-tab-btn pr-btn" data-act="pro-pr-open" data-id="${esc(kind)}"${exam ? ` data-exam="${esc(exam)}"` : ""} title="${esc(TIPS[kind] || "Print, or save as a PDF")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PRINT_ICON}</svg><span>Print</span>${tag ? " " + tag : ""}</button>`;
   }
   hook("act", (act, el, id) => {
@@ -123437,7 +123444,8 @@ svg.ws-zic{display:block;flex:none}
 .ws-tsk-l{text-align:left;padding:0;font-weight:700}
 /* a paper's stage on its row in Today's Plan */
 .ws-chip-go{font-weight:700;color:var(--accent,#2F6FE4);margin-left:4px}
-.ws-chip-stage{max-width:100%;white-space:normal;text-align:left}
+.ws-chip-stage{max-width:100%;white-space:normal;text-align:left;flex-wrap:wrap;column-gap:6px;row-gap:1px;padding:3px 11px 3px 8px}
+.ws-chip-stage > .ws-chip-go{margin-left:0;white-space:nowrap}
 .pr-ws{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0}
 .pr-ws-l{color:var(--ink)}
 .pr-ws .link-btn{font-size:inherit;padding:0}
