@@ -140,7 +140,8 @@ const KID = yearsAgo(11), ADULT = yearsAgo(25);
       S.user = {id: "bbbbbbbb-0000-0000-0000-000000000002", email: "kid2b@example.com", created_at: NEW()}; S.deleted = null;
       await oauth(page);
       await page.waitForFunction(() => /can't make a Studyboard account/.test((document.querySelector("dialog[open]") || {}).innerText || ""), null, {timeout: 15000}).catch(() => {});
-      ok(S.deleted && S.deleted.underage === true && !(await page.$("dialog[open] #ageAsk")), "a second new account from this device is closed without asking again");
+      // (the page reloads once that account is closed, so this is asked through safe(), which waits it out)
+      ok(S.deleted && S.deleted.underage === true && await safe(page, () => !document.querySelector("dialog[open] #ageAsk")), "a second new account from this device is closed without asking again");
       await ctx.close();
     }
     {

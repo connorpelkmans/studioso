@@ -63,7 +63,12 @@ const PRIMARY = () => {
   const box = document.querySelector("#compFront .cp"), hit = box && box.querySelector(".cp-hit"); if (!hit) return null;
   const h = hit.getBoundingClientRect(), off = hit.classList.contains("cp-hit-off") || box.classList.contains("cp-duck"); let worst = 0, who = "";
   document.querySelectorAll("button,a[href],input,select,textarea,[role=button],[data-tab],#fab").forEach(el => {
-    if (el.closest("#compFront,#toast")) return; const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || (el.checkVisibility && !el.checkVisibility({checkVisibilityCSS: true}))) return;
+    if (el.closest("#compFront,#toast")) return;
+    // docked in the phone's tab bar, the companion stands in for the Companion tab's own icon, and tapping it opens that tab
+    if (document.body.classList.contains("cp-docked") && el.matches('nav.tabs [data-tab="companion"]')) return;
+    // page content scrolled under the phone's tab bar can't be tapped there (the bar is on top): only what's above the bar counts
+    const nav = document.querySelector("nav.tabs"), nr = nav && !el.closest("nav.tabs") && getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect() : null;
+    const r0 = el.getBoundingClientRect(), r = nr && nr.height ? {left: r0.left, right: r0.right, top: r0.top, bottom: Math.min(r0.bottom, nr.top), width: r0.width, height: Math.min(r0.bottom, nr.top) - r0.top} : r0; if (r.width < 2 || r.height < 2 || (el.checkVisibility && !el.checkVisibility({checkVisibilityCSS: true}))) return;
     if (r.width * r.height > innerWidth * innerHeight * 0.3) return;
     const ox = Math.min(h.right, r.right) - Math.max(h.left, r.left), oy = Math.min(h.bottom, r.bottom) - Math.max(h.top, r.top);
     if (ox > 0 && oy > 0 && ox * oy > worst) { worst = ox * oy; who = (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 24); }
