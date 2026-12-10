@@ -315,7 +315,8 @@
         stop(); cur = null; last = 0; T = 0;
         let eng;
         try { eng = L.ENGINES[m.sc](m.A, m.v, m.dk); } catch (e) { postMessage({t: "broken", gen: m.gen, err: String(e && e.stack || e)}); return; }
-        const dpr = Math.min(m.base, eng.maxDpr || 9) * m.scale, [a, st, b] = m.cv;
+        // a light engine (a few vector shapes) can ask to be drawn as sharp as the screen allows, up to minDpr
+        const dpr = Math.min(Math.max(m.base, Math.min(m.dev || 1, eng.minDpr || 0)), eng.maxDpr || 9) * m.scale, [a, st, b] = m.cv;
         [a, b].forEach(c => { c.width = Math.round(m.W * dpr); c.height = Math.round(m.H * dpr); });
         if (eng.stat) { st.width = eng.stat.width; st.height = eng.stat.height; st.getContext("2d").drawImage(eng.stat, 0, 0); eng.hosted = true; } else { st.width = 1; st.height = 1; }
         cur = {gen: m.gen, eng, s: m.k * dpr, ctx: [a.getContext("2d"), b.getContext("2d")]};
@@ -373,7 +374,7 @@
   let wkRun = "";
   function wkSync(){
     const c = cur; if (!c || !c.wk) return;
-    const on = liveOK() && !popup && !document.hidden, gap = gapNow(), sig = [c.gen, on, document.hidden, gap].join("|");
+    const on = liveOK() && !popup && !pvHold && !document.hidden, gap = gapNow(), sig = [c.gen, on, document.hidden, gap].join("|");
     c.on = on;
     if (sig === wkRun) return; wkRun = sig;
     WK.post({t: "run", on, hidden: document.hidden, gap});
@@ -387,6 +388,8 @@
   const gapNow = () => (performance.now() < hold60 ? 14 : (MO() ? MO().frameMs() : FRAME_MS));
   const nextFrame = () => { const gap = gapNow(), wait = last ? gap - (performance.now() - last) + 1 : 0; if (gap > 45 && wait > 4) { rafT = setTimeout(() => { rafT = 0; if (raf === -1) raf = requestAnimationFrame(tick); }, wait); return -1; } return requestAnimationFrame(tick); };
   const broken = new Set();
+  // the Shop's live preview of a scene is running (live(), below): the board's own scene waits under it
+  let pvHold = false;
 
   // The screen's full height for this width: the keyboard shrinking the app (or a toolbar showing) never redraws or squashes
   // the scene; the keyboard just covers its lower part
@@ -399,7 +402,10 @@
   }
   function geometry(){
     const nav = document.querySelector("nav.tabs"), r = nav && nav.getBoundingClientRect(), IH = screenH();
-    const side = r && r.left < 4 && r.height > IH * 0.6 ? Math.round(r.right) : 0;
+    // with the menu tucked away in a session (99-rail-toggle.js) the scene keeps its place and size: the strip the menu
+    // leaves is filled by the scene's mirror (103-phone-design.css), so nothing is laid out again mid-session
+    const tucked = r && document.documentElement.classList.contains("rail-off") && r.right < 4 && r.width > 0;
+    const side = tucked ? Math.round(r.width) : r && r.left < 4 && r.height > IH * 0.6 ? Math.round(r.right) : 0;
     const floating = r && r.left >= 4 && r.right <= innerWidth - 4;
     const foot = r && !side && !floating && r.top > IH * 0.6 ? Math.max(0, Math.round(innerHeight - r.top - 4)) : 0;
     const W = Math.max(1, innerWidth - side), H = Math.max(1, IH - foot), desk = W / H >= 0.9;
@@ -463,13 +469,13 @@
       stopLoop(); last = 0; T = 0; wkRun = "";
       document.documentElement.classList.add("sc-on");
       cur = {id, sc, dk, sig: sigOf(id, dk, g), g, v, eng, s: k * base, el, dprK: scale, wk: true, gen, has: {}, ctx: []};
-      WK.post({t: "build", gen, sc, dk, A: made.A, v, cv: off, W: g.W, H: g.H, k, base, scale}, off);
+      WK.post({t: "build", gen, sc, dk, A: made.A, v, cv: off, W: g.W, H: g.H, k, base, dev: window.devicePixelRatio || 1, scale}, off);
       // never left blank if the first frame is slow to come
       const c = cur; c.showT = setTimeout(() => shown(c), 1500);
       syncRun();
       return true;
     }
-    const dpr = Math.min(base, eng && eng.maxDpr || 9) * scale, s = k * dpr;
+    const dpr = Math.min(Math.max(base, Math.min(window.devicePixelRatio || 1, eng && eng.minDpr || 0)), eng && eng.maxDpr || 9) * scale, s = k * dpr;
     const cvs = eng ? [el.querySelector(".sc-a"), el.querySelector(".sc-b")] : [];
     cvs.forEach(c => { c.width = Math.round(g.W * dpr); c.height = Math.round(g.H * dpr); c.style.width = g.W + "px"; c.style.height = g.H + "px"; });
     const sCv = eng && eng.stat ? el.querySelector(".sc-s") : null;
@@ -506,7 +512,7 @@
     raf = 0;
     const c = cur; if (!c || !c.eng || document.hidden) return;
     const finishing = performance.now() < finUntil;
-    if ((!liveOK() || popup) && !finishing) { last = 0; return; }
+    if ((!liveOK() || popup || pvHold) && !finishing) { last = 0; return; }
     if (last && ts - last < gapNow()) { raf = nextFrame(); return; }
     const dt = last ? Math.min(0.1, (ts - last) / 1000) : 1 / 30; last = ts; T += dt;
     const t0 = performance.now();
@@ -519,10 +525,11 @@
   function syncRun(){
     if (cur && cur.wk) { wkSync(); return; }
     if (!cur || !cur.eng || raf || document.hidden) return;
-    if ((liveOK() && !popup) || performance.now() < finUntil) { last = 0; raf = requestAnimationFrame(tick); }
+    if ((liveOK() && !popup && !pvHold) || performance.now() < finUntil) { last = 0; raf = requestAnimationFrame(tick); }
   }
   // While a task pop-up plays in front of the page, the scene's loop rests
   let popup = false;
+  const setPvHold = on => { on = !!on; if (on === pvHold) return; pvHold = on; syncRun(); };
   const origPause = ambientPause;
   ambientPause = function (on) { origPause.apply(this, arguments); popup = !!on; if (!on) syncRun(); };
   document.addEventListener("visibilitychange", () => { if (document.hidden) { stopLoop(); wkSync(); } else syncRun(); });
@@ -659,11 +666,97 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TH_W} ${TH_H}" preserveAspectRatio="xMidYMid slice"><defs>${defs}</defs>${body}</svg>`;
   }
   // A theme's scene as a picture of any size (the calculator's faceplate, 99-calculator.js); null until its pack is here
-  window.SBSCENE = {has: isScene, load: id => L.load(sceneOf(id || document.documentElement.dataset.skin || "")), svg: (id, dark, w, h) => isScene(id) && L.ready(sceneOf(id)) ? thumbSvg(id, !!dark, w, h) : null};
+  // A theme's scene alive in a small box (the Style Shop's Build Your Look preview): the same scene as the still picture (laid out at 960 by 600,
+  // the way the Shop frames it), its layers drawn as shapes so they stay sharp at any size, and its animation the one the app runs,
+  // on canvases at the box's real pixel size. Only with the theme's pack here (owned, or Pro): otherwise the still stays. It runs
+  // while the box is on screen and the Shop is open, at the app's frame rate, and stops by itself once the box is gone.
+  // laid out at a board-like size and scaled down to the box: laid out at 480 by 300, the pumpkins, turkey and other
+  // things drawn at their board size crowded and merged into each other
+  const LV_W = 960, LV_H = 600;
+  // (its own test, not the board's: a phone pauses the board's scene under any sheet, the Shop included)
+  const lvOK = () => styleCfg().motion !== false && (!MO() || MO().level() !== "static") && !document.hidden;
+  let lv = null;
+  function liveStop(){ setPvHold(false); if (!lv) return; cancelAnimationFrame(lv.raf); clearTimeout(lv.to); if (lv.io) lv.io.disconnect(); if (lv.el && lv.el.isConnected) lv.el.remove(); lv = null; }
+  // (opts.manual: no loop of its own, stepped by SBSCENE.liveStep: scripts/theme-loops.js records the preview videos with it)
+  function live(box, id, dark, opts){
+    opts = opts || {};
+    if (!box || !isScene(id)) { liveStop(); return false; }
+    const sc = sceneOf(id), sig = id + "|" + (dark ? 1 : 0);
+    // the preview redrawn (a pick, a slot opened) gives it a new box: the scene that's running moves into it
+    if (lv && lv.sig === sig && lv.el && !opts.manual) {
+      if (lv.box !== box) { box.appendChild(lv.el); box.classList.add("sc-lv-on"); lv.box = box; if (lv.io) { lv.io.disconnect(); lv.io.observe(box); } }
+      lv.fit(); return true;
+    }
+    liveStop();
+    if (!L.ready(sc)) {
+      // a pack this account may have (a theme it owns): it's fetched, and the preview comes alive once it's here
+      const mine = typeof owns === "function" && (owns("skin", id) || (typeof PLAN !== "undefined" && PLAN && PLAN.isPro && PLAN.isPro()));
+      if (mine) L.load(sc).then(ok => { if (ok && box.isConnected && !lv) live(box, id, dark); });
+      return false;
+    }
+    let A = null, v = null, eng = null;
+    const wantEng = !!L.ENGINES[sc] && !broken.has(sc) && (opts.manual || lvOK());
+    try { if (wantEng) { A = {}; L.setAnim(A); } v = L.buildSceneAt(sc, !!dark, LV_W, LV_H, true); L.setAnim(null); if (wantEng) eng = L.ENGINES[sc](A, v, !!dark); }
+    catch (e) { L.setAnim(null); eng = null; if (!v) return false; }
+    const el = document.createElement("span"); el.className = "sc-live"; el.setAttribute("aria-hidden", "true");
+    el.style.cssText = `position:absolute;left:50%;top:50%;width:${LV_W}px;height:${LV_H}px;transform-origin:0 0;background:${v.sky};overflow:hidden;pointer-events:none`;
+    const band = v.band.h ? `<div class="sc-band" style="position:absolute;left:0;right:0;top:${v.band.top}px;height:${v.band.h}px;background:${v.band.bg}"></div>` : "";
+    el.innerHTML = band + layerHtml(v.far, true, v, 1) + layerHtml(v.refl, true, v, 1) + layerHtml(v.mid, true, v, 1)
+      + (eng ? '<canvas class="sc-cv sc-a"></canvas>' : "") + layerHtml(v.near, false, v, 1) + (eng && eng.stat ? '<canvas class="sc-cv sc-s"></canvas>' : "") + (eng ? '<canvas class="sc-cv sc-b"></canvas>' : "");
+    el.querySelectorAll(".sc-l, .sc-cv").forEach(x => { x.style.position = "absolute"; });
+    el.querySelectorAll(".sc-cv").forEach(x => { x.style.cssText += `;left:0;top:0;width:${LV_W}px;height:${LV_H}px`; });
+    box.appendChild(el); box.classList.add("sc-lv-on");
+    // the recorded loop (shown while this couldn't be drawn) gives way to the real thing
+    box.querySelectorAll("video.sc-loop").forEach(v => v.remove());
+    const me = lv = {sig, box, el, eng, T: 0, last: 0, raf: 0, to: 0, s: 1, ctx: [], on: true, manual: !!opts.manual};
+    // covered like the still (its middle kept), at the box's size on screen: the canvases are made for that many pixels
+    me.fit = () => {
+      const r = box.getBoundingClientRect(), w = box.offsetWidth || r.width, h = box.offsetHeight || r.height; if (!w || !h) return;
+      const k = Math.max(w / LV_W, h / LV_H), shown = r.width / w || 1;
+      el.style.transform = `translate(${-LV_W * k / 2}px,${-LV_H * k / 2}px) scale(${k})`;
+      if (!eng) return;
+      const s = opts.manual ? k * (window.devicePixelRatio || 1) : Math.min(3, k * shown * Math.min(eng.maxDpr || 9, window.devicePixelRatio || 1));
+      if (Math.abs(s - me.s) < 0.01 && me.ctx.length) return;
+      me.s = s;
+      const cvs = [el.querySelector(".sc-a"), el.querySelector(".sc-b")];
+      cvs.forEach(c => { c.width = Math.round(LV_W * s); c.height = Math.round(LV_H * s); });
+      me.ctx = cvs.map(c => c.getContext("2d")); me.drawn = false;
+      const sCv = eng.stat && el.querySelector(".sc-s"); if (sCv && !me.stat) { sCv.width = eng.stat.width; sCv.height = eng.stat.height; sCv.getContext("2d").drawImage(eng.stat, 0, 0); eng.hosted = true; me.stat = true; }
+      draw1();
+    };
+    const draw1 = () => {
+      if (me.drawn && eng.idle && eng.idle(me.T)) return;
+      const uses = typeof eng.uses === "string" ? eng.uses : "ab";
+      me.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(me.s, 0, 0, me.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; });
+      eng.draw(me.ctx[0], me.ctx[1], me.T, F_BAL); me.drawn = true;
+    };
+    const step = ts => {
+      me.raf = 0; if (lv !== me) return;
+      if (!el.isConnected) { liveStop(); return; }
+      if (!me.on || !lvOK()) { me.last = 0; setPvHold(false); me.to = setTimeout(() => { me.raf = requestAnimationFrame(step); }, 500); return; }
+      const gap = MO() ? MO().frameMs() : FRAME_MS;
+      if (me.last && ts - me.last < gap - 1) { me.raf = requestAnimationFrame(step); return; }
+      setPvHold(true);
+      const dt = me.last ? Math.min(0.1, (ts - me.last) / 1000) : 1 / 30; me.last = ts; me.T += dt;
+      try { eng.step(dt, me.T, F_BAL); draw1(); } catch (e) { console.warn("scene preview " + sc, e); broken.add(sc); setPvHold(false); eng = null; me.eng = null; el.querySelectorAll(".sc-cv").forEach(c => c.remove()); return; }
+      me.raf = requestAnimationFrame(step);
+    };
+    me.fit();
+    if (eng) {
+      try { eng.step(1 / 30, 0, F_BAL); me.T = 1 / 30; draw1(); } catch (e) { broken.add(sc); }
+      if (opts.manual) { me.step = dt => { me.T += dt; eng.step(dt, me.T, F_BAL); draw1(); }; return true; }
+      // scrolled out of view: it rests
+      if (window.IntersectionObserver) { me.io = new IntersectionObserver(es => { me.on = es.some(x => x.isIntersecting); }); me.io.observe(box); }
+      me.raf = requestAnimationFrame(step);
+    }
+    return true;
+  }
+  window.SBSCENE = {live, liveStop, motionOK: lvOK, previewing: () => pvHold, liveStep: dt => { if (lv && lv.step) lv.step(dt); return !!(lv && lv.step); }, animated: id => isScene(id) && !!L.ENGINES[sceneOf(id)], has: isScene, load: id => L.load(sceneOf(id || document.documentElement.dataset.skin || "")), svg: (id, dark, w, h) => isScene(id) && L.ready(sceneOf(id)) ? thumbSvg(id, !!dark, w, h) : null};
   // a preview's picture that has loaded is marked, so the preview drops its own background under it (00-base.css)
   document.addEventListener("load", e => { const im = e.target; if (im && im.tagName === "IMG" && im.parentNode && im.parentNode.classList && im.parentNode.classList.contains("sc-thumb")) im.parentNode.classList.add("sp-in"); }, true);
-  // a preview picture that doesn't load is taken away, so the theme's own colours show rather than a broken image
-  document.addEventListener("error", e => { const im = e.target; if (!im || im.tagName !== "IMG" || !im.dataset || !im.dataset.scn) return; im.removeAttribute("src"); im.style.display = "none"; }, true);
+  // a preview picture that doesn't load is taken away, so the theme's own colours show rather than a broken image (a large one
+  // falls back to the small one first)
+  document.addEventListener("error", e => { const im = e.target; if (!im || im.tagName !== "IMG" || !im.dataset || !im.dataset.scn) return; const sm = (im.getAttribute("src") || "").replace("stills/scene-big/", "stills/scene/"); if (sm !== im.getAttribute("src")) { im.src = sm; return; } im.removeAttribute("src"); im.style.display = "none"; }, true);
   // Style Shop previews are still pictures made when the app is built (stills/scene/, scripts/theme-stills.js), for everyone: a
   // preview never needs the theme's pack
   hook("thumb", (id, dark) => {

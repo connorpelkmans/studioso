@@ -163,7 +163,11 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-acc-tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.12)}
 .cp-acc-tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .cp-acc-tab-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
-.cp-acc-off{justify-self:end;align-self:flex-end;margin:-2px 2px 0 auto;display:block;font-size:.82rem}
+/* in the preview box, beside the list of what's worn */
+.cp-acc-prev-r{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.cp-acc-off{margin-left:auto;align-self:center;flex:none;font-size:.82rem;padding:6px 8px}
+/* a phone: under the list, so the names keep their room */
+@media (max-width:639px){.cp-acc-prev-r{flex-direction:column;align-items:flex-start;gap:4px}.cp-acc-off{margin-left:0;align-self:flex-start;padding-left:0}}
 .cp-acc-panel{display:grid;gap:12px}
 .cp-acc-panel[hidden]{display:none}
 /* the colour (and pattern) of what's worn from this tab, above its items */

@@ -43,7 +43,9 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 
     // Stickers: a pack you have shows its stickers
     const st = await page.$(".sbh-tile.sbh-k-sticker"); await st.scrollIntoViewIfNeeded();
-    await watch(); await st.click(); await page.waitForSelector(".sbh-stkpeek"); await page.waitForTimeout(300);
+    await page.evaluate(() => { window.__smIn = 0; new MutationObserver(ms => ms.forEach(m => { if (m.target.classList.contains("sbh-stkpeek") && m.target.classList.contains("sm-in")) window.__smIn++; })).observe(document.querySelector("#dlg"), {attributes: true, attributeFilter: ["class"], subtree: true}); });
+    await watch(); await st.click(); await page.waitForSelector(".sbh-stkpeek"); await page.waitForTimeout(600);
+    ok(await page.evaluate(() => window.__smIn) === 0, "the sticker look fades in once, with its own entrance only (a second ease-in restarted it: it vanished and came back)");
     ok(await page.locator(".sbh-stkpeek-c").count() >= 4 && await removed() === 0, "a sticker pack you have opens a look at its stickers, without the page flickering");
     await page.keyboard.press("Escape"); await page.waitForTimeout(200);
     ok(await page.locator(".sbh-stkpeek").count() === 0 && await page.evaluate(() => document.querySelector("#dlg").open), "Escape closes the sticker look, not the shop");

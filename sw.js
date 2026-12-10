@@ -75,6 +75,8 @@ self.addEventListener("fetch", e => {
   const scope = new URL("./", location.href).pathname;
   const isApp = url.origin === location.origin && (url.pathname === scope || url.pathname === scope + "index.html");
   if (url.origin === location.origin && url.pathname.startsWith(scope + "website/")) return;
+  // the Shop's recorded theme loops (stills/loop/*.mp4) stream from the network: a player asks for parts of them, which a kept copy can't answer
+  if (url.origin === location.origin && url.pathname.startsWith(scope + "stills/loop/")) return;
   if (req.mode === "navigate" && url.origin === location.origin && !isApp) return;
   if (isApp || req.mode === "navigate") {
     e.respondWith((async () => {

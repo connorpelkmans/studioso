@@ -892,6 +892,8 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   html.rail-off body:has(#view .sess-head) nav.tabs{transform:translateX(-100%);visibility:hidden}
   html.rail-off body:has(#view .sess-head) .rail-tog{left:10px}
   html.rail-off body:has(#view .sess-head) .rail-tog svg{transform:scaleX(-1)}
+  /* the theme carries on into the strip the menu leaves: the scene mirrored at its left edge, live animation and all */
+  html.rail-off body:has(#view .sess-head) #sceneArt{-webkit-box-reflect:left;contain:size layout style}
 }
 @media (prefers-reduced-motion:reduce){.rail-tog,nav.tabs,body{transition:none!important}}
 /* Study session pause button: the school sync circle's look and row, just left of it (or in its spot when it isn't there) */
@@ -911,7 +913,7 @@ html.sb-held :is(#sceneArt,#compLayer,#compFront),html.sb-held :is(#sceneArt,#co
 html .fab{width:60px;height:60px;padding:0!important;border-radius:50%!important;display:inline-flex;align-items:center;justify-content:center;gap:0}
 html .fab span{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 html .fab svg{width:28px;height:28px;margin:0;position:static}
-@media (min-width:980px){html.fab-gutter .fab{inset-inline-end:var(--fab-end,32px)}}
+@media (min-width:980px){html.fab-gutter .fab{inset-inline-end:var(--fab-end,32px);width:var(--fab-size,60px);height:var(--fab-size,60px)}}
 /* Flashcards, after the answer: the companion's face already sits beside Explain This, so the button carries no small icon of its own
    (the one AI button without it; everywhere else the icon stays) */
 .fc-buddy .explain-row .ai-btn > :is(svg.ai-ic,.ai-ic,.cp-ai-face){display:none}

@@ -7,8 +7,10 @@
   // (the page is laid out again to restart the animation only when it is still running from last time; a fresh one just starts)
   // sm-in's fade-up animates transform, which stands in for the element's own while it runs: anything placed with a transform (a toast or
   // pill centred with translateX(-50%)) showed off to one side, then jumped back when it ended, so those are left alone,
-  // and so are notices (.toast), which have their own fade and only move between the page and a pop-up as the screen changes
-  const play = (el, cls) => { if (!el || !on()) return; if (cls === "sm-in" && !el.classList.contains(cls) && (el.matches(".toast") || getComputedStyle(el).transform !== "none")) return; if (el.classList.contains(cls)) { el.classList.remove(cls); void el.offsetWidth; } el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 420); };
+  // and so are notices (.toast), which have their own fade and only move between the page and a pop-up as the screen changes.
+  // Something with its own entrance (the Shop's sticker peek) is left alone too: taking this one off afterwards started its own
+  // over, so it faded in, vanished and faded in again.
+  const play = (el, cls) => { if (!el || !on()) return; if (cls === "sm-in" && !el.classList.contains(cls) && (el.matches(".toast") || (cs => cs.transform !== "none" || cs.animationName !== "none")(getComputedStyle(el)))) return; if (el.classList.contains(cls)) { el.classList.remove(cls); void el.offsetWidth; } el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 420); };
 
   // A pop-up opens with nothing highlighted: the browser would otherwise put focus (and its ring) on the first button, the close X
   const showModal0 = HTMLDialogElement.prototype.showModal;
@@ -81,6 +83,12 @@
       c.removeAttribute("open"); c.classList.add("sm-ghost-sheet");
       // a toast shown in the sheet stays behind on the page (a copy here would share its id)
       c.querySelectorAll("#toast").forEach(x => x.remove());
+      // its drawings get ids of their own: a copy sharing them points its gradients at the closed (hidden) sheet's, which don't paint,
+      // so a companion went black and white for the moment the sheet faded
+      const idm = new Map(); c.querySelectorAll("[id]").forEach(e => { const n = e.id + "-smg"; idm.set(e.id, n); e.id = n; });
+      if (idm.size) c.querySelectorAll("*").forEach(e => { for (const a of [...e.attributes]) { const v = a.value; if (v.indexOf("#") < 0) continue;
+        const w = v.replace(/url\(\s*['"]?#([^)'"\s]+)['"]?\s*\)/g, (m, id) => idm.has(id) ? `url(#${idm.get(id)})` : m).replace(/^#(.+)$/, (m, id) => (a.name === "href" || a.name === "xlink:href") && idm.has(id) ? "#" + idm.get(id) : m);
+        if (w !== v) e.setAttribute(a.name, w); } });
       const cs = getComputedStyle(d), box = {};
       ["display", "flexDirection", "background", "backgroundColor", "color", "border", "borderRadius", "padding", "boxShadow", "overflow", "fontFamily", "fontSize", "boxSizing"].forEach(k => { box[k] = cs[k]; });
       Object.assign(c.style, box, {position: "fixed", left: r.left + "px", top: r.top + "px", right: "auto", bottom: "auto", width: r.width + "px", height: r.height + "px", margin: "0", maxHeight: "none", maxWidth: "none", transform: "none", animation: "none"});

@@ -235,7 +235,7 @@ const packCalls = id => S.calls.filter(c => c.id === id).length;
     await step("a free student who sets PLAN.isPro to true is refused", async () => {
       const from = S.calls.length, mine = () => S.calls.slice(from).filter(c => c.id === "ocean");
       await f1.evaluate(() => { const P = __sbPlanObj(); P.isPro = () => true; });
-      await wear(f1, "ocean"); await f1.waitForTimeout(2500);
+      await wear(f1, "ocean"); await f1.waitForTimeout(2500 + 4500);   // (the note waits 4 s)
       ok(mine().length >= 1 && mine().every(c => c.uid === B && !c.preview), "the app asked the server, as this account: " + JSON.stringify(mine()));
       ok(!(await f1.evaluate(() => SBPACKS.ready("ocean"))) && !(await scene(f1)), "the server refused: no pack, no scene (the free theme shows)");
       ok(f1.toasts.some(t => /part of Studyboard Pro/.test(t)), "with a quiet note");
@@ -323,7 +323,7 @@ const packCalls = id => S.calls.filter(c => c.id === id).length;
     const E = "99999999-2222-3333-4444-555555555555"; S.rows[E] = {plan: "pro", pro_until: iso(30 * day)};
     const trouble = async (label, fail, why) => step(label, async () => {
       const pr = await profile(E); const pg = await openPage(pr, true);
-      S.fail = fail; await wear(pg, "egypt" === why ? "egypt" : "ocean"); await pg.waitForTimeout(fail === "timeout" ? 17000 : 2500);
+      S.fail = fail; await wear(pg, "egypt" === why ? "egypt" : "ocean"); await pg.waitForTimeout((fail === "timeout" ? 17000 : 2500) + 4500);   // (the note waits 4 s, in case the theme comes after all)
       ok(!(await scene(pg)) && !(await pg.evaluate(() => SBPACKS.ready("ocean"))), `${label}: the free theme shows`);
       ok(pg.toasts.some(t => /plain theme is showing/.test(t)), `${label}: with one quiet note`);
       ok(pg.errs.length === 0, `${label}: no page errors ` + pg.errs.join(" | "));
@@ -336,6 +336,16 @@ const packCalls = id => S.calls.filter(c => c.id === id).length;
     await trouble("a pack that fails verification", () => ({kind: "full", ttl: 3600, tamper: true}));
     await trouble("offline with nothing kept", "offline");
 
+    await step("a theme that fails once and comes a moment later says nothing", async () => {
+      const pr = await profile(E); const pg = await openPage(pr, true);
+      let n = 0; S.fail = c => { if (c.id !== "ocean") { const f = S.fail; S.fail = null; const r = policy(c); S.fail = f; return r; } if (!n++) return {status: 403, why: "pro"}; S.fail = null; return policy(c); };
+      await wear(pg, "ocean"); await pg.waitForTimeout(1000);
+      await pg.evaluate(() => __sbPlanObj().refresh());   // the plan check that follows (as when signing in finishes) asks again
+      await pg.waitForFunction(() => SBPACKS.ready("ocean") && document.documentElement.dataset.skin === "ocean", null, {timeout: 15000});
+      await pg.waitForTimeout(5000);
+      ok(n >= 2 && !pg.toasts.some(t => /plain theme is showing|couldn't load|part of Studyboard Pro/.test(t)), "the theme arrived a moment later, and no note said it couldn't load: " + JSON.stringify(pg.toasts));
+      S.fail = null; await pr.ctx.close();
+    });
     await step("a slow server: the free theme first, then the theme, with no layout jump", async () => {
       const pr = await profile(E); const pg = await openPage(pr, true);
       await pg.evaluate(() => { window.__skins = []; new MutationObserver(() => window.__skins.push(document.documentElement.dataset.skin)).observe(document.documentElement, {attributes: true, attributeFilter: ["data-skin"]}); });
