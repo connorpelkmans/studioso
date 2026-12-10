@@ -11686,6 +11686,14 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
 @media (min-width:720px){@container c2h (min-width:900px){.c2-head:not(.c2-sub):has(.c2-facts.ch-short) .g2-txt h2{position:relative;top:13px}}}
 /* Today's timeline: "Day ends …" under a free stretch's Free and its times, centred with them */
 .dtl-c.fr .dtl-eod{text-align:center;justify-self:center}
+
+/* phones: the sync dot takes little room in the top bar, so the logo keeps its size with every button showing. It was a 40px-wide
+   tap target with the bar's gaps on both sides (about 64px for a 12px dot); now its box is 20px with the gaps pulled in, and an
+   invisible strip over the gaps keeps it as easy to tap */
+@media (max-width:600px){
+  html header.top .top-row button.sync:not([data-state="ok"]){width:20px;margin-inline:-4px 0!important}
+  html header.top .top-row button.sync:not([data-state="ok"])::after{content:"";position:absolute;inset:0 -10px}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
