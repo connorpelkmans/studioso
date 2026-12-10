@@ -47438,13 +47438,17 @@ ${kindPreview("study")}${kindPreview("project")}`;
       sync();
     }
       const inp = dlg.querySelector('input[name="icon"]'), cur = $("#giCur"), panel = $("#giPanel"), packSel = $("#giPack"), grid = $("#giGrid"), open = $("#giOpen"), clear = $("#giClear");
-      const packs = STICKER_PACKS.filter(p => owns("sticker", p.id) && Object.keys(p.items).length);
-      packSel.innerHTML = packs.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
-      const show = () => { const p = packs.find(x => x.id === packSel.value) || packs[0]; grid.innerHTML = p ? Object.keys(p.items).filter(k => STICKERS[k]).map(k => `<button type="button" data-k="${esc(k)}" aria-pressed="${inp.value === k}" aria-label="${esc(k)}">${stickerSvg(k)}</button>`).join("") : ""; };
+      // Every pack shows; a Pro pack's stickers can be picked only with Pro (or the pack kept another way) or for a Pro group
+      let gPro = false; try { gPro = edit && gxOn(g); } catch(e) {}
+      const packs = STICKER_PACKS.filter(p => Object.keys(p.items).length), canUse = p => gPro || owns("sticker", p.id);
+      packs.sort((a, b) => canUse(b) - canUse(a));
+      const opt = p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`, mine = packs.filter(canUse), pro = packs.filter(p => !canUse(p));
+      packSel.innerHTML = pro.length ? `<optgroup label="Your Stickers">${mine.map(opt).join("")}</optgroup><optgroup label="Pro Stickers">${pro.map(opt).join("")}</optgroup>` : mine.map(opt).join("");
+      const show = () => { const p = packs.find(x => x.id === packSel.value) || packs[0], ok = p && canUse(p); grid.innerHTML = p ? Object.keys(p.items).filter(k => STICKERS[k]).map(k => `<button type="button" data-k="${esc(k)}" aria-pressed="${inp.value === k}"${ok ? "" : ` aria-disabled="true" data-lock="1"`} aria-label="${esc(k)}${ok ? "" : " (Pro)"}">${stickerSvg(k)}${ok ? "" : `<i class="gi-lock" aria-hidden="true">🔒</i>`}</button>`).join("") : ""; };
       const set = k => { inp.value = k || ""; cur.innerHTML = k && STICKERS[k] ? stickerSvg(k) : "None"; clear.hidden = !k; show(); };
       open.addEventListener("click", () => { panel.hidden = !panel.hidden; open.setAttribute("aria-expanded", String(!panel.hidden)); if (!panel.hidden) { const sp = STICKERS[inp.value]; if (sp && packs.some(x => x.id === sp.pack)) packSel.value = sp.pack; show(); } });
       packSel.addEventListener("change", show);
-      grid.addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (b) { set(b.dataset.k); panel.hidden = true; open.setAttribute("aria-expanded", "false"); } });
+      grid.addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (b && b.dataset.lock) { toast(edit ? "That's a Pro sticker. Get Pro, or make this a Pro group, to use it." : "That's a Pro sticker. Get Pro to use it."); return; } if (b) { set(b.dataset.k); panel.hidden = true; open.setAttribute("aria-expanded", "false"); } });
       clear.addEventListener("click", () => set(""));
     }
     if (!edit && TPL.length) {
