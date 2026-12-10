@@ -123238,19 +123238,23 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
 // The round add button (103-phone-design.css) sits just right of the page on a computer, in the margin beside it, rather than over
 // the page's own corner. Measured from where the page really ends, so it follows any width, the side menu and its collapse.
 (function fabPlace(){
-  const root = document.documentElement, GAP = 16;
+  const root = document.documentElement, GAP = 24, MIN_GAP = 20, BIG = 60, SMALL = 52;
   const set = on => { if (root.classList.contains("fab-gutter") !== on) root.classList.toggle("fab-gutter", on); };
   const place = () => {
     const f = document.getElementById("fab"), v = document.getElementById("view");
     if (!f || !v || innerWidth < 980) { set(false); return; }
-    const r = v.getBoundingClientRect(), size = f.offsetWidth || 60, rtl = getComputedStyle(root).direction === "rtl";
+    const r = v.getBoundingClientRect(), rtl = getComputedStyle(root).direction === "rtl";
     const room = rtl ? r.left : innerWidth - r.right;
-    // only when the margin can hold it with space on both sides; otherwise it keeps its corner
-    if (room < size + GAP * 2) { set(false); return; }
+    // only when the margin can hold it with clear space on both sides; a narrow margin takes a slightly smaller button, centred in it,
+    // so it never sits tight against the page's cards; otherwise it keeps its corner
+    const size = room >= BIG + GAP * 2 ? BIG : room >= SMALL + MIN_GAP * 2 ? SMALL : 0;
+    if (!size) { set(false); return; }
+    const gap = size === BIG ? GAP : Math.floor((room - size) / 2);
+    if (root.style.getPropertyValue("--fab-size") !== size + "px") root.style.setProperty("--fab-size", size + "px");
     // where it should start (just past the page) against where it is now; the difference is what to move it by (its fixed box can be
     // offset from the window by the page's own layout, so the distance is measured, not assumed)
     set(true);
-    const want = rtl ? r.left - GAP - size : r.right + GAP, fr = f.getBoundingClientRect(), now = parseFloat(root.style.getPropertyValue("--fab-end")) || parseFloat(getComputedStyle(f).insetInlineEnd) || 0;
+    const want = rtl ? r.left - gap - size : r.right + gap, fr = f.getBoundingClientRect(), now = parseFloat(root.style.getPropertyValue("--fab-end")) || parseFloat(getComputedStyle(f).insetInlineEnd) || 0;
     const shift = rtl ? fr.left - want : want - fr.left;
     if (Math.abs(shift) >= 1) root.style.setProperty("--fab-end", Math.round(now - shift) + "px");
   };
