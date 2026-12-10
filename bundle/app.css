@@ -8720,15 +8720,15 @@ h2.sec.c2-bh{align-items:center}
 .ci-grid svg{width:74%!important;height:74%!important}
 .nu-ic svg.ci-svg{transform:none!important}
 /* Companion R3: centred profile, the companion jumps into the ring */
-.cpt-head.cpt3{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:0 0 14px;overflow:hidden;border-radius:18px;box-shadow:0 2px 8px rgba(14,42,86,.08)}
-.cpt3-band{align-self:stretch;height:96px;padding:12px 14px;display:flex;justify-content:flex-end;align-items:flex-start;background:linear-gradient(120deg,color-mix(in srgb,var(--c) 90%,#000),color-mix(in srgb,var(--c) 58%,var(--surface)))}
+.cpt-head.cpt3{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:0 0 10px;overflow:hidden;border-radius:18px;box-shadow:0 2px 8px rgba(14,42,86,.08)}
+.cpt3-band{align-self:stretch;height:66px;padding:12px 14px;display:flex;justify-content:flex-end;align-items:flex-start;background:linear-gradient(120deg,color-mix(in srgb,var(--c) 90%,#000),color-mix(in srgb,var(--c) 58%,var(--surface)))}
 .cpt3-band .btn{min-height:38px;padding:7px 14px;font-size:.9rem;background:#fff;border-color:#fff;color:color-mix(in srgb,var(--c) 70%,#000);box-shadow:none}
 .cpt3-ring{margin-top:-66px;width:132px;height:132px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 14%,#fff);box-shadow:0 0 0 5px var(--surface),0 0 0 7px var(--c),0 6px 14px rgba(0,0,0,.18)}
 .cpt3-ring .cpt-face{width:104px;height:104px}
 .cpt.cpt .cpt3 .cpt-id{flex:none;justify-items:center;padding:0 16px}
-.cpt3 .cpt-id h2{font-size:1.7rem}
+.cpt3 .cpt-id h2{font-size:1.45rem}
 .cpt3 .cpt-bio{max-width:52ch}
-.cpt3-tabs{display:flex;justify-content:center;gap:6px;margin-top:6px}
+.cpt3-tabs{display:flex;justify-content:center;gap:6px;margin-top:4px}
 .cpt3-tabs button{border:0;background:none;border-radius:999px;padding:8px 16px;min-height:38px;font:700 .92rem var(--display);color:var(--muted);cursor:pointer}
 .cpt3-tabs button[aria-selected="true"]{background:color-mix(in srgb,var(--c) 15%,var(--surface));color:color-mix(in srgb,var(--c) 70%,var(--ink))}
 .cpt3-ward{display:grid;gap:10px;padding:14px 16px 16px;background:var(--surface);border:1px solid var(--line);border-radius:18px}
@@ -8789,8 +8789,8 @@ h2.sec.c2-bh{align-items:center}
 .cr3 .cr-items > li{border:1px solid var(--line);border-left:4px solid var(--c,var(--line));border-radius:12px;padding:10px 12px;background:var(--surface)}
 .cr3 .cr-items .ttl .link-btn{font-weight:700;color:var(--ink);text-align:start}
 /* Companion ring: big enough to show the companion off, with the companion filling it */
-.cpt3-ring{width:140px!important;height:140px!important;margin-top:-68px!important}
-.cpt3-ring .cpt-face{width:120px!important;height:120px!important}
+.cpt3-ring{width:112px!important;height:112px!important;margin-top:-50px!important}
+.cpt3-ring .cpt-face{width:96px!important;height:96px!important}
 /* Change Companion */
 .cp-oth-d{border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--surface)}
 .cp-oth-d > summary{cursor:pointer;min-height:46px;display:flex;align-items:center;font:700 .95rem var(--display)}
