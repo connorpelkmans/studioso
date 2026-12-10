@@ -1517,7 +1517,7 @@
   };
   const HOL_LINES = {
     newyear: ["Happy New Year, {n}!", "Happy New Year, {n}! Here's to a great one.", "Happy New Year, {n}! New year, fresh pages."],
-    nye: ["Happy New Year's Eve, {n}!", "Happy New Year's Eve, {n}! Almost a fresh start.", "Last day of the year, {n}! Happy New Year's Eve!"],
+    nye: ["Happy New Year's Eve, {n}!", "Happy New Year's Eve, {n}! Almost a fresh start.", "Happy New Year's Eve, {n}! Last day of the year."],
     lunar: ["Happy Lunar New Year, {n}!", "Happy Lunar New Year, {n}! Wishing you luck all year.", "Happy Lunar New Year, {n}! A lucky year to you."],
     valentines: ["Happy Valentine's Day, {n}!", "Happy Valentine's Day, {n}! You're my favorite study buddy.", "Happy Valentine's Day, {n}! Sending you a heart."],
     ramadan: ["Ramadan Mubarak, {n}!", "Ramadan Mubarak, {n}! Wishing you a peaceful month."],
@@ -1545,6 +1545,8 @@
     const on = k => MOVING[k][y] && days(y + "-" + MOVING[k][y], iso) === 0;
     const easter = (() => { try { return window.SBSCHOOL && SBSCHOOL.easter ? SBSCHOOL.easter(y) : ""; } catch (e) { return ""; } })();
     const nthDay = (mo, wd, n) => { const f = new Date(Date.UTC(y, mo - 1, 1)), d = 1 + (wd - f.getUTCDay() + 7) % 7 + (n - 1) * 7; return String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0"); };
+    // Hanukkah's first day can fall on Christmas Day (2027): then it's greeted the day after
+    const hanu = MOVING.hanukkah[y], hanuDay = hanu === "12-25" ? "12-26" : hanu;
     if (m === "12-25") return "xmas";
     if (m === "01-01") return "newyear";
     if (m === "12-31") return "nye";
@@ -1558,7 +1560,7 @@
     if ((cc === "US" && m === nthDay(11, 4, 4)) || (cc === "CA" && m === nthDay(10, 1, 2))) return "thanksgiving";
     if (easter === iso) return "easter";
     for (const k of ["lunar", "eid", "holi", "midautumn", "diwali", "ramadan"]) if (on(k)) return k;
-    if (on("hanukkah")) return "hanukkah";
+    if (hanuDay && m === hanuDay) return "hanukkah";
     return "";
   }
   // the lines for a date: the holiday's, else that day of the week's (its own ways and the ones every day has)
