@@ -135180,18 +135180,33 @@ ui._day = todayISO();
      The new page is drawn at once (nothing waits on the fade); only what's under the tab strip fades, so the strip a tap
      landed on never blinks. */
   let fadeAsk = null;
-  const fadeDue = () => { const f = fadeAsk; fadeAsk = null; return f && performance.now() - f.at < 400 && !still() ? f.kind : ""; };
-  function pageFade(v, kind){
+  const fadeDue = () => { const f = fadeAsk; fadeAsk = null; return f && performance.now() - f.at < 400 && !still() ? f : null; };
+  const STRIPS = ".pg-tabs, [role=tablist]";
+  // Which tab strip a tap landed on, found again in the new page by its place among the page's strips (and its label)
+  const stripKey = el => { const v = document.getElementById("view"), all = v ? [...v.querySelectorAll(STRIPS)] : []; return {i: all.indexOf(el), label: el.getAttribute("aria-label") || ""}; };
+  function pageFade(v, f){
     if (!v || !v.animate) return;
-    const kids = [...v.children].filter(c => kind === "tab" || !(c.matches(".pg-tabs, .pview-tabs, [role=tablist]") || c.querySelector(":scope > .pg-tabs, :scope > [role=tablist]")));
+    const kind = f.kind;
+    let kids;
+    if (kind === "sub") {
+      // only what comes after the tapped strip fades: the page's header, the Quick Add bar or a course's top bar above it (or
+      // around it) stays still
+      const all = [...v.querySelectorAll(STRIPS)], k = f.key || {};
+      let strip = all[k.i] && (all[k.i].getAttribute("aria-label") || "") === k.label ? all[k.i] : all.find(x => k.label && x.getAttribute("aria-label") === k.label);
+      if (strip) {
+        kids = [];
+        for (let el = strip; el && el !== v; el = el.parentElement) { let n = el.nextElementSibling; while (n) { kids.push(n); n = n.nextElementSibling; } }
+      }
+    }
+    if (!kids) kids = [...v.children].filter(c => kind === "tab" || !(c.matches(".pg-tabs, .pview-tabs, [role=tablist]") || c.querySelector(":scope > .pg-tabs, :scope > [role=tablist]")));
     for (const c of kids.slice(0, 24)) c.animate([{opacity: 0}, {opacity: 1}], {duration: MO.quick, easing: "ease-out"}).id = "feel-fade";
   }
   // asked for by the tab bar (01-events.js tabSwap) and by a tap on a page's own tabs
-  const askFade = kind => { fadeAsk = {kind, at: performance.now()}; };
+  const askFade = (kind, key) => { fadeAsk = {kind, key, at: performance.now()}; };
   document.addEventListener("click", e => {
     if (!e.isTrusted || !e.target.closest) return;
     const b = e.target.closest("#view .pg-tabs > button, #view [role=tablist] > [role=tab]");
-    if (b && b.getAttribute("aria-selected") !== "true" && !b.closest("dialog")) askFade("sub");
+    if (b && b.getAttribute("aria-selected") !== "true" && !b.closest("dialog")) askFade("sub", stripKey(b.closest(STRIPS)));
   }, true);
 
   /* ---------- Ticks: a light tap under the finger when a choice changes ---------- */
