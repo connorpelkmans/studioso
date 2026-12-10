@@ -65087,7 +65087,13 @@ var TP_DATA = [];
   // Background work waits while something is scrolling, so scrolling stays smooth
   let lastScroll = 0;
   document.addEventListener("scroll", () => { lastScroll = performance.now(); }, {capture: true, passive: true});
-  const calm = async () => { while (performance.now() - lastScroll < 350) await new Promise(r => setTimeout(r, 200)); };
+  // and while something is being dragged (a note on the board), so the drag and the theme's animation keep their frames
+  let held = false;
+  document.addEventListener("pointerdown", () => { held = true; lastScroll = performance.now(); }, {capture: true, passive: true});
+  document.addEventListener("pointermove", e => { if (e.buttons) { held = true; lastScroll = performance.now(); } }, {capture: true, passive: true});
+  ["pointerup", "pointercancel"].forEach(t => document.addEventListener(t, () => { held = false; lastScroll = performance.now(); }, {capture: true, passive: true}));
+  addEventListener("blur", () => { held = false; });
+  const calm = async () => { while (held || performance.now() - lastScroll < 350) await new Promise(r => setTimeout(r, 200)); };
   // Puts the stickers waiting in cells on screen at the front of the queue, and says how many there are
   function onScreenFirst(){
     const waiting = document.querySelectorAll("img.ui-wait[data-stk]"); if (!waiting.length) return 0;
