@@ -5619,6 +5619,8 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 .sbc-comps{display:flex;justify-content:center;gap:2px}
 .sbc-comps figure{margin:0}
 .sbc-comps img{width:31px;height:31px;object-fit:contain}
+/* a whole companion (its picture, before its theme pack has come) sits in a wide margin: shown larger so it reads like the heads */
+.sbc-comps img.sbc-still{width:48px;height:48px;margin:-7px -4px}
 .sbc-in .sbc-stk{display:grid;grid-template-columns:repeat(4,21px);gap:2px}
 .sbc-in .sbc-stk .stk-cell{width:21px;height:21px}
 /* drawn at a real card's size, then scaled down whole, so it looks just like the card */
@@ -11719,6 +11721,11 @@ html :is(.btn, button, summary):not(:is(.menu-list, .ra-menu, [role="menu"], [ro
   #view .view-head .pr-btn > .pr-free-tag .pr-ft-s{display:inline}
   #view .gp > .view-head{flex-wrap:nowrap}
   #view .gp > .view-head > .pro-tab-btn{flex:none}
+}
+/* the narrowest phones: a deck's band buttons a little tighter, so a course code like "CHEM 2410" still shows whole beside them */
+@media (max-width:380px){
+  #view .deck-head .g2-band .row-actions{gap:6px}
+  #view .deck-head .g2-band .row-actions > .btn,#view .deck-head .g2-band .ra-more-btn{padding-inline:9px}
 }
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}

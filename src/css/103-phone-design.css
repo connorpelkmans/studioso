@@ -1029,3 +1029,8 @@ html :is(.btn, button, summary):not(:is(.menu-list, .ra-menu, [role="menu"], [ro
   #view .gp > .view-head{flex-wrap:nowrap}
   #view .gp > .view-head > .pro-tab-btn{flex:none}
 }
+/* the narrowest phones: a deck's band buttons a little tighter, so a course code like "CHEM 2410" still shows whole beside them */
+@media (max-width:380px){
+  #view .deck-head .g2-band .row-actions{gap:6px}
+  #view .deck-head .g2-band .row-actions > .btn,#view .deck-head .g2-band .ra-more-btn{padding-inline:9px}
+}

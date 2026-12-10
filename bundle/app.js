@@ -80361,7 +80361,10 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const tile = (label, sub, body, cls) => `<button type="button" class="sbc-in ${cls || ""}" data-act="sbc-zoom" data-what="${what}" data-th="${esc(th)}" aria-label="${esc(label)}: see bigger"><span class="sbc-in-l">${esc(label)}</span><span class="sbc-in-b">${body}</span>${sub ? `<span class="sbc-in-s">${esc(sub)}</span>` : ""}</button>`;
     const comps = (STYLE_LISTS.comp || []).filter(c => c.theme === th);
     if (comps.length) {
-      const pic = c => { let u = ""; try { const h = window.SBCOMP && SBCOMP.head ? SBCOMP.head(c.id) : ""; u = h ? "data:image/svg+xml," + encodeURIComponent(h.replace("<svg ", h.includes("xmlns=") ? "<svg " : '<svg xmlns="http://www.w3.org/2000/svg" ')) : window.SBCOMP && SBCOMP.stillUrl ? SBCOMP.stillUrl(c.id) : ""; } catch (e) {} return `<figure title="${esc(c.name)}">${u ? `<img src="${esc(u)}" alt="${esc(c.name)}" width="40" height="40">` : ""}</figure>`; };
+      const pic = c => { let u = "", h = ""; try { const h0 = window.SBCOMP && SBCOMP.head ? SBCOMP.head(c.id) : "";
+        // a companion whose theme pack hasn't come yet is a stand-in that points at its picture (stills/comp/...): that address
+        // doesn't load from inside an inline picture, so the picture itself is used, as the companion picker does
+        h = /\bcp-stub\b/.test(h0) ? "" : h0; u = h ? "data:image/svg+xml," + encodeURIComponent(h.replace("<svg ", h.includes("xmlns=") ? "<svg " : '<svg xmlns="http://www.w3.org/2000/svg" ')) : window.SBCOMP && SBCOMP.stillUrl ? SBCOMP.stillUrl(c.id) : ""; } catch (e) {} return `<figure title="${esc(c.name)}">${u ? `<img${h ? "" : ' class="sbc-still"'} src="${esc(u)}" alt="${esc(c.name)}" width="40" height="40">` : ""}</figure>`; };
       what = "comps"; tiles.push(tile(comps.length === 1 ? "Companion" : `${comps.length} Companions`, comps.map(c => c.name).join(", "), `<div class="sbc-comps">${comps.map(pic).join("")}</div>`));
     }
     const p = r && r.pack && STICKER_PACKS.find(x => x.id === r.pack);
@@ -90466,8 +90469,9 @@ function raMore(onlyGx){
     // a deck's Study leads even when the progress panel below holds the page's primary (Study N Due)
     const primary = btns.find(b => b.classList.contains("primary")) || btns.find(b => b.dataset.act === "fc-study") || btns[btns.length - 1];
     const keep = gxp && !RA_MQ.matches ? btns.filter(b => !b.classList.contains("gx-assign")) : deck ? btns.filter(b => b === primary || RA_DECK_KEEP.includes(b.dataset.act))
-      // a deck on a phone keeps Learn and Practice Quiz beside Study (97-learn.js)
-      : ra.closest(".deck-head") ? btns.filter(b => b === primary || RA_DECK_KEEP.includes(b.dataset.act))
+      // a deck on a phone keeps two beside More: Study and Learn (97-learn.js), Practice Quiz going under More; a deck too small for
+      // Learn keeps Practice Quiz out instead
+      : ra.closest(".deck-head") ? (L => btns.filter(b => b === primary || (RA_DECK_KEEP.includes(b.dataset.act) && !(L && b.dataset.act === "fc-quiz"))))(btns.some(b => b.dataset.act === "lrn-start"))
       // a button marked data-ra-keep stays out on a phone too (a course's Record This Class, 99-pro.js)
       : [primary].concat(btns.filter(b => b !== primary && b.hasAttribute("data-ra-keep")));
     const box = document.createElement("div"); box.className = "ra-more";
@@ -119525,14 +119529,7 @@ hook("render", tab => {
     if (pend.mock) put("mock", MOMENTS.seen(M.mock, today));
   } catch (e) {}
   pend = {}; shownMock = false;
-  if (tab !== "board") return;
-  // where Today's Plan isn't showing (the Task Board view, or the plan folded), the card goes at the top of the Board
-  // (a card inside the folded or hidden plan doesn't count, and makes way so its ids aren't on the page twice)
-  const v = $("#view"); if (!v || dlg.open || [...v.querySelectorAll(".pmo-card, .gs-card, .sem-card-b")].some(e => e.getClientRects().length)) return;
-  const h = classCard(); if (!h) return;
-  v.querySelectorAll(".pmo-card").forEach(e => e.remove());
-  v.insertAdjacentHTML("afterbegin", h);
-  pend = {};
+  // the class card shows in Today's Plan only: never on the Task Board view (it used to sit at the top of the Board there)
 });
 // the class card follows its class through the chain (notes, cards, exam prep)
 let chainT = 0;
