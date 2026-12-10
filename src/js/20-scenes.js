@@ -315,7 +315,8 @@
         stop(); cur = null; last = 0; T = 0;
         let eng;
         try { eng = L.ENGINES[m.sc](m.A, m.v, m.dk); } catch (e) { postMessage({t: "broken", gen: m.gen, err: String(e && e.stack || e)}); return; }
-        const dpr = Math.min(m.base, eng.maxDpr || 9) * m.scale, [a, st, b] = m.cv;
+        // a light engine (a few vector shapes) can ask to be drawn as sharp as the screen allows, up to minDpr
+        const dpr = Math.min(Math.max(m.base, Math.min(m.dev || 1, eng.minDpr || 0)), eng.maxDpr || 9) * m.scale, [a, st, b] = m.cv;
         [a, b].forEach(c => { c.width = Math.round(m.W * dpr); c.height = Math.round(m.H * dpr); });
         if (eng.stat) { st.width = eng.stat.width; st.height = eng.stat.height; st.getContext("2d").drawImage(eng.stat, 0, 0); eng.hosted = true; } else { st.width = 1; st.height = 1; }
         cur = {gen: m.gen, eng, s: m.k * dpr, ctx: [a.getContext("2d"), b.getContext("2d")]};
@@ -465,13 +466,13 @@
       stopLoop(); last = 0; T = 0; wkRun = "";
       document.documentElement.classList.add("sc-on");
       cur = {id, sc, dk, sig: sigOf(id, dk, g), g, v, eng, s: k * base, el, dprK: scale, wk: true, gen, has: {}, ctx: []};
-      WK.post({t: "build", gen, sc, dk, A: made.A, v, cv: off, W: g.W, H: g.H, k, base, scale}, off);
+      WK.post({t: "build", gen, sc, dk, A: made.A, v, cv: off, W: g.W, H: g.H, k, base, dev: window.devicePixelRatio || 1, scale}, off);
       // never left blank if the first frame is slow to come
       const c = cur; c.showT = setTimeout(() => shown(c), 1500);
       syncRun();
       return true;
     }
-    const dpr = Math.min(base, eng && eng.maxDpr || 9) * scale, s = k * dpr;
+    const dpr = Math.min(Math.max(base, Math.min(window.devicePixelRatio || 1, eng && eng.minDpr || 0)), eng && eng.maxDpr || 9) * scale, s = k * dpr;
     const cvs = eng ? [el.querySelector(".sc-a"), el.querySelector(".sc-b")] : [];
     cvs.forEach(c => { c.width = Math.round(g.W * dpr); c.height = Math.round(g.H * dpr); c.style.width = g.W + "px"; c.style.height = g.H + "px"; });
     const sCv = eng && eng.stat ? el.querySelector(".sc-s") : null;
@@ -662,11 +663,13 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TH_W} ${TH_H}" preserveAspectRatio="xMidYMid slice"><defs>${defs}</defs>${body}</svg>`;
   }
   // A theme's scene as a picture of any size (the calculator's faceplate, 99-calculator.js); null until its pack is here
-  // A theme's scene alive in a small box (the Style Shop's Build Your Look preview): the same scene as the still picture (480 by 300,
+  // A theme's scene alive in a small box (the Style Shop's Build Your Look preview): the same scene as the still picture (laid out at 960 by 600,
   // the way the Shop frames it), its layers drawn as shapes so they stay sharp at any size, and its animation the one the app runs,
   // on canvases at the box's real pixel size. Only with the theme's pack here (owned, or Pro): otherwise the still stays. It runs
   // while the box is on screen and the Shop is open, at the app's frame rate, and stops by itself once the box is gone.
-  const LV_W = 480, LV_H = 300;
+  // laid out at a board-like size and scaled down to the box: laid out at 480 by 300, the pumpkins, turkey and other
+  // things drawn at their board size crowded and merged into each other
+  const LV_W = 960, LV_H = 600;
   // (its own test, not the board's: a phone pauses the board's scene under any sheet, the Shop included)
   const lvOK = () => styleCfg().motion !== false && (!MO() || MO().level() !== "static") && !document.hidden;
   let lv = null;

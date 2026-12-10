@@ -14,6 +14,8 @@ function pline(pts) { return 'M' + pts.map(function (p) { return PT(p[0], p[1]);
 function rotp(pts, cx, cy, ang) { var a = ang * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return pts.map(function (p) { return [cx + p[0] * c - p[1] * s, cy + p[0] * s + p[1] * c]; }); }
 function rotEll(x, y, rx, ry, ang) { var pts = []; for (var i = 0; i < 22; i++) { var t = i / 22 * Math.PI * 2; pts.push([rx * Math.cos(t), ry * Math.sin(t)]); } return poly(rotp(pts, x, y, ang)); }
 function leaf(x, y, len, w, ang) { var pts = [], i; for (i = 0; i <= 12; i++) { var t = i / 12; pts.push([t * len, w * Math.sin(Math.PI * t) * (1 - 0.35 * t)]); } for (i = 11; i > 0; i--) { var u = i / 12; pts.push([u * len, -w * 0.7 * Math.sin(Math.PI * u) * (1 - 0.35 * u)]); } return poly(rotp(pts, x, y, ang)); }
+// the same leaf, wound the same way as b7_blades' blades, so a leaf and grass in one path add up instead of cutting holes in each other
+function leafA(x, y, len, w, ang) { var pts = [], i; for (i = 0; i <= 12; i++) { var t = i / 12; pts.push([t * len, w * Math.sin(Math.PI * t) * (1 - 0.35 * t)]); } for (i = 11; i > 0; i--) { var u = i / 12; pts.push([u * len, -w * 0.7 * Math.sin(Math.PI * u) * (1 - 0.35 * u)]); } return b2_polyA(rotp(pts, x, y, ang)); }
 function rect(x, y, w, h) { return 'M' + PT(x, y) + ' h' + n1(w) + ' v' + n1(h) + ' h' + n1(-w) + ' Z '; }
 function rrect(x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); return 'M' + PT(x + r, y) + ' h' + n1(w - 2 * r) + ' a' + n1(r) + ' ' + n1(r) + ' 0 0 1 ' + n1(r) + ' ' + n1(r) + ' v' + n1(h - 2 * r) + ' a' + n1(r) + ' ' + n1(r) + ' 0 0 1 ' + n1(-r) + ' ' + n1(r) + ' h' + n1(-(w - 2 * r)) + ' a' + n1(r) + ' ' + n1(r) + ' 0 0 1 ' + n1(-r) + ' ' + n1(-r) + ' v' + n1(-(h - 2 * r)) + ' a' + n1(r) + ' ' + n1(r) + ' 0 0 1 ' + n1(r) + ' ' + n1(-r) + ' Z '; }
 function seg(x1, y1, x2, y2) { return 'M' + PT(x1, y1) + ' L' + PT(x2, y2) + ' '; }
@@ -1964,7 +1966,7 @@ SCENES.arcade = function (W, H, dk, rnd) {
 
 // Christmas Lights: a snowy village square with a decorated tree, presents, Victorian lamps, a snowman and strings of bulbs
 SCENES.xmas = function (W, H, dk, rnd) {
-  var ph = H > W, far = Lay(12), mid = Lay(0.8), near = Lay(0), u0 = ph ? 0.8 : 1;
+  var ph = H > W, far = Lay(12), mid = Lay(0), near = Lay(0), u0 = ph ? 0.8 : 1;
   'ABCDEFGHIJKLMNOP'.split('').forEach(function (k) { mid[k] = E(); near[k] = E(); });
   if (ANIM) { ANIM.bulbs = []; ANIM.tree = []; }
   var gy = H * (ph ? 0.8 : 0.74);
@@ -1994,7 +1996,7 @@ SCENES.xmas = function (W, H, dk, rnd) {
   var hillY = gy - H * (ph ? 0.1 : 0.14), hill = ridge(W, hillY, [[H * 0.03, 160, 0.5], [H * 0.015, 60, 2]], 8);
   add(mid, 'a', below(hill, gy + 2), dk ? '#2A3A3E' : '#E6E8EA');
   var pines = '', pcap = '';
-  for (var x = -10; x < W + 10; x += 12 + rnd() * 16) { var ph0 = 16 + rnd() * 22, pb = hillY + 14 + Math.sin(x / 60) * 6, pp = b2_pine(x, pb, ph0, ph0 * 0.62, 3); pines += pp.d; pcap += pp.snow; }
+  for (var x = -10; x < W + 10; x += 12 + rnd() * 16) { var ph0 = 16 + rnd() * 22, pb = hillY + H * 0.03 * Math.sin(x / 160 + 0.5) + H * 0.015 * Math.sin(x / 60 + 2) + 3 + rnd() * 3, pp = b2_pine(x, pb, ph0, ph0 * 0.62, 3); pines += pp.d; pcap += pp.snow; }
   add(mid, 'b', pines, dk ? '#1A2E2A' : '#9DB5A8'); add(mid, 'c', pcap, dk ? '#5E7272' : '#F7F9FA');
 
   // the houses: brick or clapboard walls, a roof under thick snow, a chimney with smoke, framed lit windows with curtains,
@@ -2018,8 +2020,10 @@ SCENES.xmas = function (W, H, dk, rnd) {
     snow += b2_polyA(sn);
     if (i % 2) { for (var ix = L0 + 6; ix < R0 - 6; ix += 7 + rnd() * 6) { var il = 4 + rnd() * 10; ice += b2_polyA([[ix - 2, ey + 4], [ix + 2, ey + 4], [ix + 0.3, ey + 4 + il]]); } }
     else { var nseg = Math.max(2, Math.round((R0 - L0) / 36)); for (var sg = 0; sg < nseg; sg++) { var xa = L0 + 4 + (R0 - L0 - 8) * sg / nseg, xb = L0 + 4 + (R0 - L0 - 8) * (sg + 1) / nseg, wp = b4_qpts(xa, ey + 6, (xa + xb) / 2, ey + 14, xb, ey + 6, 6); ewire += pline(wp); for (var bq = 1; bq < 6; bq += 2) eb[(sg + bq) % 3] += b2_ellA(wp[bq][0], wp[bq][1] + 3, 1.8, 2.6); } }
-    var nW = Math.max(1, Math.floor((w - 44) / 60));
-    for (var k = 0; k < nW; k++) { var wx = x0 + 14 + k * 60, wy = y0 + 20;
+    // the windows spread evenly over the wall left of the door, half way between the eaves (their lights or icicles) and the ground
+    var wL = x0 + 8, wR = x0 + w - 32 - 10, nW = Math.max(wR - wL >= 72 ? 2 : 1, Math.min(4, Math.floor((wR - wL + 18) / 62))), wg = (wR - wL - nW * 24) / (nW + 1);
+    var wy = Math.round(ey + 16 + Math.max(0, (gy - (ey + 16) - 34) * 0.42));
+    for (var k = 0; k < nW; k++) { var wx = wL + wg + k * (24 + wg);
       trim += R4(wx - 3, wy - 3, 30, 34); glass += R4(wx, wy, 24, 28); glow += circ(wx + 12, wy + 14, 26);
       curt += b2_polyA([[wx, wy], [wx + 7, wy], [wx + 4, wy + 16], [wx, wy + 28]]) + b2_polyA([[wx + 17, wy], [wx + 24, wy], [wx + 24, wy + 28], [wx + 20, wy + 16]]);
       mull += R4(wx + 11, wy, 2, 28) + R4(wx, wy + 13, 24, 2) + R4(wx - 5, wy + 29, 34, 4);
@@ -2184,22 +2188,89 @@ SCENES.newyear = function (W, H, dk, rnd) {
   if (ANIM) { ANIM.C = C; ANIM.TIP = TIP; ANIM.base = base; }
   ['a', 'b', 'c', 'd'].forEach(function (k, i) { add(far, k, glow[i], dk ? b4_hexA(C[i], 0.3) : b4_hexA(C[i], 0.18)); add(mid, k, rays[i], C[i]); add(mid, ['e', 'f', 'g', 'h'][i], tips[i], TIP[i]); add(refl, k, rr[i], b4_hexA(C[i], dk ? 0.35 : 0.3)); });
   add(mid, 'i', sparkW, dk ? '#FFFFFF' : 'rgba(255,255,255,0.95)');
-  var skF = '', skN = '', winF = '', winN = '', spire = '', occ = [];
-  for (var x = -10; x < W + 10;) { var w = 26 + rnd() * 40, h = H * (0.06 + rnd() * 0.12); skF += rect(x, base - h, w, h + 2); occ.push([x, base - h, w]); for (var wy = base - h + 8; wy < base - 6; wy += 10) for (var wx = x + 5; wx < x + w - 6; wx += 9) if (rnd() < 0.18) winF += rect(wx, wy, 3, 4); x += w + 2; }
-  for (x = -20; x < W + 20;) { var w2 = 40 + rnd() * 60, h2 = H * (0.04 + rnd() * 0.08) + (rnd() < 0.15 ? H * 0.08 : 0); skN += rect(x, base - h2, w2, h2 + 2); occ.push([x, base - h2, w2]); if (rnd() < 0.25 && occ.push([x + w2 / 2 - 5, base - h2 - 30, 10])) spire += poly([[x + w2 / 2 - 5, base - h2], [x + w2 / 2, base - h2 - 30], [x + w2 / 2 + 5, base - h2]]); for (var wy2 = base - h2 + 10; wy2 < base - 6; wy2 += 13) for (var wx2 = x + 6; wx2 < x + w2 - 8; wx2 += 12) if (rnd() < 0.3) winN += rect(wx2, wy2, 5, 6); x += w2 + 4; }
-  var tx = W * (ph ? 0.62 : 0.82); skN += rect(tx - 18, base - H * 0.24, 36, H * 0.24 + 2) + rect(tx - 10, base - H * 0.28, 20, H * 0.04); spire += poly([[tx - 3, base - H * 0.28], [tx, base - H * 0.28 - 44], [tx + 3, base - H * 0.28]]); if (ANIM) ANIM.tower = {x: tx, top: base - H * 0.24, cap: base - H * 0.28, tip: base - H * 0.28 - 44};
-  occ.push([tx - 18, base - H * 0.24, 36], [tx - 10, base - H * 0.28, 20], [tx - 3, base - H * 0.28 - 44, 6]);
-  stars.forEach(function (q) { if (b4_hid(q[0], q[1], occ)) return; if (ANIM) { (ANIM.stars = ANIM.stars || []).push({x: q[0], y: q[1], r: q[2]}); return; } if (bursts.some(function (b) { return Math.hypot(b[0] * W - q[0], b[1] * H - q[1]) < b[2] * 1.05; })) return; add(near, 'h', circ(q[0], q[1], q[2]), 'rgba(255,250,235,0.7)'); });
-  add(near, 'a', skF, dk ? '#1C1F44' : '#9A9ECC'); add(near, 'b', winF, dk ? 'rgba(242,200,98,0.55)' : 'rgba(255,240,200,0.8)');
-  add(near, 'c', skN + spire, dk ? '#10122A' : '#6E73AE'); add(near, 'd', winN, dk ? '#F2C862' : '#FFE9B0');
+  'ABCDEFGHIJKLMNOP'.split('').forEach(function (k2) { if (!near[k2]) near[k2] = E(); });
+  var skF = '', skN = '', winF = '', winN = '', winC = '', winP = '', spire = '', occ = [], haze = '', trim = '', redL = '', crown = '', rw = ['', '', ''];
+  // a far haze of slim towers, pale against the sky, so the city has depth behind it
+  for (var x = -10; x < W + 10;) { var hw = 14 + rnd() * 30, hh0 = H * (0.12 + rnd() * 0.14); haze += rect(x, base - hh0, hw, hh0 + 2); occ.push([x, base - hh0, hw]);
+    if (rnd() < 0.3) { var ht = 16 + rnd() * 18; haze += poly([[x + hw * 0.3, base - hh0], [x + hw / 2, base - hh0 - ht], [x + hw * 0.7, base - hh0]]); occ.push([x + hw * 0.3, base - hh0 - ht, hw * 0.4]); }
+    x += hw + rnd() * 30; }
+  for (x = -10; x < W + 10;) { var w = 26 + rnd() * 40, h = H * (0.06 + rnd() * 0.12); skF += rect(x, base - h, w, h + 2); occ.push([x, base - h, w]);
+    if (rnd() < 0.35) { skF += rect(x + w * 0.2, base - h - 8, w * 0.6, 9); occ.push([x + w * 0.2, base - h - 8, w * 0.6]); }
+    for (var wy = base - h + 8; wy < base - 6; wy += 10) for (var wx = x + 5; wx < x + w - 6; wx += 9) if (rnd() < 0.18) winF += rect(wx, wy, 3, 4); x += w + 2; }
+  // the near city: setbacks, antennas with red beacons, water tanks and domes on the roofs, a soft rim of light on each left edge,
+  // and windows lit in warm gold, cool white or party pink, some in whole lit rows
+  for (x = -20; x < W + 20;) { var w2 = 40 + rnd() * 60, h2 = H * (0.04 + rnd() * 0.08) + (rnd() < 0.15 ? H * 0.08 : 0), top = base - h2, ty0 = top, rt = rnd();
+    skN += rect(x, top, w2, h2 + 2); occ.push([x, top, w2]); trim += rect(x, top, 2.5, h2);
+    if (rt < 0.22) { skN += rect(x + w2 * 0.15, top - 12, w2 * 0.7, 13) + rect(x + w2 * 0.32, top - 22, w2 * 0.36, 11); trim += rect(x + w2 * 0.15, top - 12, 2, 12) + rect(x + w2 * 0.32, top - 22, 2, 10); occ.push([x + w2 * 0.15, top - 12, w2 * 0.7], [x + w2 * 0.32, top - 22, w2 * 0.36]); ty0 = top - 22; }
+    else if (rt < 0.4) { var ax = x + w2 * (0.3 + rnd() * 0.4), ah = 22 + rnd() * 16; skN += rect(ax - 1, top - ah, 2, ah + 1) + rect(ax - 3.5, top - ah * 0.45, 7, 2); redL += circ(ax, top - ah - 1.5, 2.2); occ.push([ax - 2, top - ah, 4]); }
+    else if (rt < 0.52) { var kx = x + w2 * (0.2 + rnd() * 0.4); skN += rect(kx, top - 6, 1.6, 6) + rect(kx + 12, top - 6, 1.6, 6) + rect(kx - 1, top - 20, 16, 14) + poly([[kx - 2, top - 20], [kx + 6.8, top - 27], [kx + 15.6, top - 20]]); occ.push([kx - 2, top - 27, 18]); }
+    else if (rt < 0.62) { var dmx = x + w2 / 2, dr0 = Math.min(18, w2 * 0.3); skN += b2_ellA(dmx, top, dr0, dr0 * 0.85) + rect(dmx - 1, top - dr0 * 0.85 - 10, 2, 10); occ.push([dmx - dr0, top - dr0 * 0.85, dr0 * 2]); }
+    else if (rt < 0.8) { spire += poly([[x + w2 / 2 - 5, top], [x + w2 / 2, top - 30], [x + w2 / 2 + 5, top]]); occ.push([x + w2 / 2 - 5, top - 30, 10]); }
+    var wt = rnd(), wsel = rnd() < 0.55 ? 0 : rnd() < 0.6 ? 1 : 2, rows = rnd() < 0.3;
+    for (var wy2 = top + 10; wy2 < base - 6; wy2 += 13) { var rowLit = rows && rnd() < 0.45;
+      for (var wx2 = x + 6; wx2 < x + w2 - 8; wx2 += 12) if (rowLit || rnd() < 0.3) { var wr = rect(wx2, wy2, 5, 6), cs = rnd() < 0.8 ? wsel : Math.floor(rnd() * 3); if (cs === 0) winN += wr; else if (cs === 1) winC += wr; else winP += wr; } }
+    // the building's lights stretched on the river
+    for (var q = 0; q < 2; q++) if (rnd() < 0.7) rw[wsel] += rect(x + 6 + rnd() * (w2 - 14), base + 6 + rnd() * 10, 2.2 + rnd() * 1.5, 14 + rnd() * 38);
+    x += w2 + 4; }
+  // the landmark: an art-deco tower with stepped shoulders, light stripes, a lit crown and the spire the finale launches from
+  var tx = W * (ph ? 0.62 : 0.82); skN += rect(tx - 18, base - H * 0.24, 36, H * 0.24 + 2) + rect(tx - 10, base - H * 0.28, 20, H * 0.04) + rect(tx - 27, base - H * 0.14, 54, H * 0.14 + 2) + rect(tx - 23, base - H * 0.19, 46, H * 0.05 + 1);
+  spire += poly([[tx - 3, base - H * 0.28], [tx, base - H * 0.28 - 44], [tx + 3, base - H * 0.28]]); if (ANIM) ANIM.tower = {x: tx, top: base - H * 0.24, cap: base - H * 0.28, tip: base - H * 0.28 - 44};
+  trim += rect(tx - 27, base - H * 0.14, 2.5, H * 0.14) + rect(tx - 23, base - H * 0.19, 2.5, H * 0.05) + rect(tx - 18, base - H * 0.24, 2.5, H * 0.05) + rect(tx - 10, base - H * 0.28, 2, H * 0.04);
+  for (var cq = 0; cq < 5; cq++) crown += circ(tx - 8 + cq * 4, base - H * 0.28 + 3, 1.3);
+  for (cq = 0; cq < 7; cq++) crown += circ(tx - 21 + cq * 7, base - H * 0.19 + 3, 1.4);
+  redL += circ(tx, base - H * 0.28 - 45, 2.4);
+  occ.push([tx - 18, base - H * 0.24, 36], [tx - 10, base - H * 0.28, 20], [tx - 3, base - H * 0.28 - 44, 6], [tx - 27, base - H * 0.14, 54], [tx - 23, base - H * 0.19, 46]);
+  // a lit billboard on the skyline that counts down to the next new year (the engine writes the time on it, in the device's time zone)
+  var sgW = ph ? 96 : 128, sgH = ph ? 36 : 44, sgX = W * (ph ? 0.3 : 0.69) - sgW / 2, sgY = base - H * (ph ? 0.16 : 0.2), sgL = base - H * 0.05, sgF = '', sgS = '', sgB = '';
+  sgF += rect(sgX + sgW * 0.2, sgY + sgH, 3, sgL - sgY - sgH) + rect(sgX + sgW * 0.8 - 3, sgY + sgH, 3, sgL - sgY - sgH) + rect(sgX + sgW * 0.2, sgY + sgH + 8, sgW * 0.6, 2.5) + rrect(sgX - 4, sgY - 4, sgW + 8, sgH + 8, 4);
+  sgS += rrect(sgX, sgY, sgW, sgH, 2);
+  for (var sbx = sgX + 2; sbx < sgX + sgW - 1; sbx += 8) sgB += circ(sbx, sgY - 6.5, 1.1);
+  occ.push([sgX - 4, sgY - 8, sgW + 8]);
+  if (ANIM) ANIM.sign = {x: sgX, y: sgY, w: sgW, h: sgH};
+  add(near, 'o', sgF, dk ? '#0B0C20' : '#4A4E8A'); add(near, 'A', sgS, dk ? '#130F2E' : '#241F4E'); add(near, 'B', sgB, TIP[0]);
+  // the promenade in front: a stone quay, a railing, festoons of party bulbs between lamp posts, and a bunch of balloons
+  var qy = H - H * (ph ? 0.075 : 0.09), wall = rect(-20, qy, W + 40, H - qy + 20), cope = rect(-20, qy - 4, W + 40, 5), wire = '', bulbs = ['', '', '', ''], bglow = '', globe = '', bal = ['', '', ''], balH = '';
+  var post = ph ? 54 : 72; for (var px = 10; px < W + post; px += post) cope += rect(px - 2, qy - 30, 4, 28);
+  cope += rect(-20, qy - 32, W + 40, 3) + rect(-20, qy - 17, W + 40, 1.6);
+  var lampGap = post * 3, lamps = []; for (px = 10 + post; px < W + lampGap; px += lampGap) { lamps.push(px); cope += rect(px - 2.5, qy - 70, 5, 70) + rect(px - 5, qy - 36, 10, 4); globe += circ(px, qy - 74, 5.5); bglow += circ(px, qy - 74, 16); }
+  for (var li = 0; li + 1 < lamps.length + 1; li++) { var x0 = li === 0 ? -20 - lampGap + lamps[0] : lamps[li - 1], x1 = li < lamps.length ? lamps[li] : lamps[li - 1] + lampGap, yT = qy - 66, sag = ph ? 14 : 20, Nb = Math.round((x1 - x0) / 13);
+    var wp = []; for (var bi2 = 0; bi2 <= 24; bi2++) { var u2 = bi2 / 24; wp.push([x0 + (x1 - x0) * u2, yT + Math.sin(Math.PI * u2) * sag]); }
+    wire += 'M' + wp.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L') + ' ';
+    for (var bk = 1; bk < Nb; bk++) { var u3 = bk / Nb, bx = x0 + (x1 - x0) * u3, by = yT + Math.sin(Math.PI * u3) * sag + 3.5; bulbs[bk % 4] += b2_ellA(bx, by, 2.2, 3); bglow += circ(bx, by, 6); } }
+  var bx2 = W * (ph ? 0.14 : 0.9), byq = qy - 32;
+  [[-12, -62, 0], [2, -74, 1], [14, -58, 2]].forEach(function (b) { var cx = bx2 + b[0], cy = byq + b[1]; bal[b[2]] += b2_ellA(cx, cy, 9, 11) + poly([[cx - 2, cy + 11], [cx + 2, cy + 11], [cx, cy + 14]]); balH += b2_ellA(cx - 3, cy - 4, 2, 3.2);
+    wire += 'M' + cx.toFixed(1) + ' ' + (cy + 14).toFixed(1) + ' Q' + (cx - b[0] * 0.3 + 4).toFixed(1) + ' ' + ((cy + byq) / 2).toFixed(1) + ' ' + bx2.toFixed(1) + ' ' + byq.toFixed(1) + ' '; });
+  // stone joints on the quay, and people at the railing watching, some waving sparklers
+  var joint = '', ppl = '', spk = '', spkG = ''; for (var jy = qy + 12, jr = 0; jy < H; jy += 14, jr++) { joint += rect(-20, jy, W + 40, 1.2); for (var jx = (jr % 2 ? 0 : 22) - 20; jx < W + 20; jx += 44) joint += rect(jx, jy - 13, 1.2, 13); }
+  (ph ? [0.3, 0.78] : [0.07, 0.24, 0.27, 0.52, 0.66, 0.69]).forEach(function (f, i) { var px2 = W * f + (rnd() - 0.5) * 10, ph2 = 30 + rnd() * 6, fy = qy, hy = fy - ph2;
+    ppl += rrect(px2 - 6, hy + 7, 12, ph2 - 7 + 4, 5) + circ(px2, hy + 2, 5);
+    if (i % 2 === 0) { var hx = px2 + (i % 4 ? -1 : 1) * 10, hy2 = hy - 4; ppl += b2_limb([px2 + (hx > px2 ? 4 : -4), hy + 11], [hx, hy + 6], [hx, hy2], 3.4, 2.6, 6); spkG += circ(hx, hy2 - 4, 9); for (var sk = 0; sk < 8; sk++) { var sa = sk / 8 * 6.28 + rnd() * 0.4, sl = 4 + rnd() * 4; spk += poly([[hx + Math.cos(sa) * 0.6, hy2 - 4 + Math.sin(sa) * 0.6], [hx + Math.cos(sa + 0.25) * sl, hy2 - 4 + Math.sin(sa + 0.25) * sl], [hx + Math.cos(sa) * (sl + 1), hy2 - 4 + Math.sin(sa) * (sl + 1)]]); } } });
+  stars.forEach(function (q) { if (b4_hid(q[0], q[1], occ)) return; if (ANIM) { (ANIM.stars = ANIM.stars || []).push({x: q[0], y: q[1], r: q[2]}); return; } if (bursts.some(function (b) { return Math.hypot(b[0] * W - q[0], b[1] * H - q[1]) < b[2] * 1.05; })) return; add(near, 'k', circ(q[0], q[1], q[2]), 'rgba(255,250,235,0.7)'); });
+  // a warm glow over the city on the horizon
+  add(far, 'e', ell(W * 0.5, base - H * 0.02, W * 0.62, H * 0.1), dk ? 'rgba(255,110,170,0.16)' : 'rgba(255,214,200,0.55)');
+  add(far, 'f', ell(tx, base - H * 0.24, 50, 70), dk ? 'rgba(242,200,98,0.16)' : 'rgba(255,240,210,0.45)');
+  add(near, 'a', haze, dk ? '#262A58' : '#B3B5DF');
+  add(near, 'b', skF, dk ? '#1C1F44' : '#9A9ECC'); add(near, 'c', winF, dk ? 'rgba(242,200,98,0.55)' : 'rgba(255,240,200,0.8)');
+  add(near, 'd', skN + spire, dk ? '#10122A' : '#6E73AE'); add(near, 'e', trim, dk ? 'rgba(170,160,255,0.2)' : 'rgba(255,255,255,0.28)');
+  add(near, 'f', winN, dk ? '#F2C862' : '#FFE9B0'); add(near, 'g', winC, dk ? '#A8DCFF' : '#E6F1FF'); add(near, 'h', winP, dk ? '#FF9EC2' : '#FFD3E4');
+  add(near, 'i', redL, dk ? '#FF5A6E' : '#F0506A'); add(near, 'j', crown, TIP[0]);
   var rs = ''; for (x = 0; x < W; x += 14 + rnd() * 20) if (rnd() < 0.6) rs += rect(x, base + 4 + rnd() * 20, 3, 20 + rnd() * 50);
-  add(refl, 'e', rs, dk ? 'rgba(242,200,98,0.35)' : 'rgba(255,245,215,0.6)');
+  add(refl, 'e', rs, dk ? 'rgba(242,200,98,0.3)' : 'rgba(255,245,215,0.55)');
   add(refl, 'f', rect(-40, base, W + 80, 8), dk ? 'rgba(120,120,200,0.35)' : 'rgba(255,255,255,0.4)');
+  add(refl, 'g', rw[0], dk ? 'rgba(242,200,98,0.4)' : 'rgba(255,236,180,0.7)'); add(refl, 'h', rw[1], dk ? 'rgba(168,220,255,0.35)' : 'rgba(235,245,255,0.7)'); add(refl, 'i', rw[2], dk ? 'rgba(255,158,194,0.38)' : 'rgba(255,214,230,0.7)');
   var sh = ''; spread(0, base + 14, W, H - base - 16, 100, 22, rnd, 1).forEach(function (c) { if (c.q < 0.6) sh += rect(c.x, c.y, 16 + c.r * 50, 1.4); });
-  add(near, 'e', sh, dk ? 'rgba(200,200,255,0.18)' : 'rgba(255,255,255,0.45)');
+  add(near, 'l', sh, dk ? 'rgba(200,200,255,0.18)' : 'rgba(255,255,255,0.45)');
+  add(near, 'C', wall, dk ? '#0A0B1C' : '#4A4E86'); add(near, 'D', cope, dk ? '#1E2046' : '#5F64A2');
+  add(near, 'I', bglow + spkG, dk ? 'rgba(255,220,150,0.14)' : 'rgba(255,255,255,0.3)');
+  add(near, 'E', bulbs[0], C[0]); add(near, 'F', bulbs[1], C[1]); add(near, 'G', bulbs[2], C[2]); add(near, 'H', bulbs[3], C[3]);
+  add(near, 'J', globe, dk ? '#FFE9B8' : '#FFF6DC');
+  add(near, 'O', joint, dk ? 'rgba(255,255,255,0.05)' : 'rgba(20,20,60,0.12)'); add(near, 'P', ppl, dk ? '#05060F' : '#353870');
+  add(near, 'p', spk, dk ? '#FFF1C0' : '#FFF8DA');
+  add(near, 'K', bal[0], C[1]); add(near, 'L', bal[1], C[3]); add(near, 'M', bal[2], C[0]); add(near, 'N', balH, 'rgba(255,255,255,0.5)');
+  stk(near, 't', wire, dk ? '#33365E' : '#3C4078', 0.8);
   var cf = ['', '', '', '']; spread(0, 0, W, H * (ph ? 0.9 : 0.66), ph ? 80 : 120, ph ? 90 : 110, rnd, 1).forEach(function (c) { if (c.q > 0.5) return; var a = c.r * 180;
     if (c.y > base - 6 || b4_hid(c.x, c.y + 4, occ) || bursts.some(function (b) { return Math.hypot(b[0] * W - c.x, b[1] * H - c.y) < b[2] + 6; })) return; cf[Math.floor(c.k * 4)] += poly(rotp([[-4, -1.6], [4, -1.6], [4, 1.6], [-4, 1.6]], c.x, c.y, a)); });
-  add(near, 'f', cf[0] + cf[2], dk ? '#F2C862' : '#E0A42A'); add(near, 'g', cf[1] + cf[3], dk ? '#FF7FA8' : '#E0508A');
+  add(near, 'm', cf[0] + cf[2], dk ? '#F2C862' : '#E0A42A'); add(near, 'n', cf[1] + cf[3], dk ? '#FF7FA8' : '#E0508A');
   return {sky: sky, far: far, refl: refl, mid: mid, near: near, band: {top: base, bg: water}};
 };
 function b4_hid(x, y, occ) { return occ.some(function (o) { return x > o[0] - 2 && x < o[0] + o[2] + 2 && y > o[1] - 2; }); }
@@ -3429,7 +3500,7 @@ SCENES.gaming = function (W, H, dk, rnd) {
 
 
 // scenes_b7.js
-function b7_heart(x, y, s, deg) { var p = [], N = s > 10 ? 26 : 18; for (var i = 0; i < N; i++) { var t = i / N * Math.PI * 2, a = Math.sin(t); p.push([s * a * a * a, -s * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16 - s * 0.15]); } return poly(rotp(p, x, y, deg || 0)); }
+function b7_heart(x, y, s, deg) { var p = [], N = s > 40 ? 96 : s > 10 ? 40 : 18; for (var i = 0; i < N; i++) { var t = i / N * Math.PI * 2, a = Math.sin(t); p.push([s * a * a * a, -s * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16 - s * 0.15]); } return poly(rotp(p, x, y, deg || 0)); }
 // Three heart leaves around (x,y), size s, turned by deg
 function b7_clover(x, y, s, deg) { var d = ''; for (var k = 0; k < 3; k++) { var a = deg - 90 + k * 120, r = a * Math.PI / 180; d += b7_heart(x + Math.cos(r) * s * 0.92, y + Math.sin(r) * s * 0.92, s, a + 90); } var r2 = (deg + 90) * Math.PI / 180, r3 = r2 + 0.5; return {leaves: d, stem: 'M' + PT(x, y) + ' Q' + PT(x + Math.cos(r2) * s * 1.5 + Math.cos(r3) * s * 0.35, y + Math.sin(r2) * s * 1.5 + Math.sin(r3) * s * 0.35) + ' ' + PT(x + Math.cos(r2 + 0.22) * s * 2.9, y + Math.sin(r2 + 0.22) * s * 2.9) + ' '}; }
 function b7_star(x, y, r, deg) { var p = []; for (var i = 0; i < 10; i++) { var a = (i * 36 - 90 + (deg || 0)) * Math.PI / 180, rr = i % 2 ? r * 0.45 : r; p.push([x + rr * Math.cos(a), y + rr * Math.sin(a)]); } return poly(p); }
@@ -3439,7 +3510,16 @@ function b7_eggBand(x, y, rx, ry, deg, y1, y2, zig) { var top = [], bot = [], n 
 // Tulip cup with its base at (x,y)
 function b7_tulip(x, y, w, h, deg) { var p = [[-w * 0.5, -h], [-w * 0.2, -h * 0.72], [0, -h * 1.02], [w * 0.2, -h * 0.72], [w * 0.5, -h]]; for (var i = 0; i <= 10; i++) { var a = i / 10 * Math.PI; p.push([w * 0.52 * Math.cos(a), -h * 0.45 + h * 0.45 * Math.sin(a)]); } return poly(rotp(p, x, y, deg || 0)); }
 // Butterfly, wings open; up = true means resting with wings raised
-function b7_fly(x, y, s, deg, up) { var a = up ? 28 : 0; return {up: leaf(x, y, s, s * 0.75, deg - 125 + a) + leaf(x, y, s, s * 0.75, deg - 55 - a), lo: leaf(x, y, s * 0.72, s * 0.55, deg + 150 + a * 0.5) + leaf(x, y, s * 0.68, s * 0.42, deg + 30 - a * 0.5), body: seg(x, y - s * 0.3, x, y + s * 0.35) + 'M' + PT(x, y - s * 0.3) + ' q' + n1(-s * 0.05) + ' ' + n1(-s * 0.2) + ' ' + n1(-s * 0.2) + ' ' + n1(-s * 0.3) + 'M' + PT(x, y - s * 0.3) + ' q' + n1(s * 0.05) + ' ' + n1(-s * 0.2) + ' ' + n1(s * 0.2) + ' ' + n1(-s * 0.3) + ' '}; }
+// A butterfly for the still picture, the same curved fore and hind wings the live one has; resting ones hold their wings half closed
+function b7_fly(x, y, s, deg, up) { var k = up ? 0.62 : 1;
+  function cub(p0, p1, p2, p3, out) { for (var i = 0; i < 10; i++) { var t = i / 10, u = 1 - t; out.push([u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]); } }
+  function wing(side, fore) { var pts = [], P = function (a, b) { return [side * a * s * k, b * s]; };
+    if (fore) { cub(P(0.04, -0.1), P(0.3, -0.78), P(1.05, -0.9), P(0.96, -0.36), pts); cub(P(0.96, -0.36), P(0.92, -0.06), P(0.45, 0.02), P(0.04, 0.02), pts); }
+    else { cub(P(0.04, 0.03), P(0.55, -0.02), P(0.86, 0.3), P(0.62, 0.56), pts); cub(P(0.62, 0.56), P(0.42, 0.78), P(0.12, 0.52), P(0.04, 0.22), pts); }
+    return b2_polyA(rotp(pts, x, y, deg)); }
+  var r = rotp([[0, -s * 0.34], [0, s * 0.34], [-s * 0.22, -s * 0.7], [s * 0.22, -s * 0.7], [-s * 0.06, -s * 0.6], [s * 0.06, -s * 0.6], [0, -s * 0.38]], x, y, deg);
+  return {up: wing(-1, 1) + wing(1, 1), lo: wing(-1, 0) + wing(1, 0),
+    body: seg(r[0][0], r[0][1], r[1][0], r[1][1]) + 'M' + PT(r[6][0], r[6][1]) + ' Q' + PT(r[4][0], r[4][1]) + ' ' + PT(r[2][0], r[2][1]) + 'M' + PT(r[6][0], r[6][1]) + ' Q' + PT(r[5][0], r[5][1]) + ' ' + PT(r[3][0], r[3][1]) + ' '}; }
 function b7_bat(x, y, s, deg, flap) { var f = flap || 0, P = [[-0.5, -0.05 - f], [-0.36, -0.16 - f * 0.6], [-0.2, -0.12 - f * 0.2], [-0.08, -0.04], [-0.055, -0.13], [-0.025, -0.06], [0.025, -0.06], [0.055, -0.13], [0.08, -0.04], [0.2, -0.12 - f * 0.2], [0.36, -0.16 - f * 0.6], [0.5, -0.05 - f], [0.41, 0.02 - f * 0.7], [0.33, 0.07 - f * 0.4], [0.26, 0.02 - f * 0.25], [0.18, 0.08 - f * 0.1], [0.11, 0.03], [0.05, 0.1], [0, 0.12], [-0.05, 0.1], [-0.11, 0.03], [-0.18, 0.08 - f * 0.1], [-0.26, 0.02 - f * 0.25], [-0.33, 0.07 - f * 0.4], [-0.41, 0.02 - f * 0.7]]; return poly(rotp(P.map(function (p) { return [p[0] * s, p[1] * s]; }), x, y, deg)); }
 function b7_ann(cx, cy, r1, r2, a0, a1) { var o = [], i, n = 60; for (i = 0; i <= n; i++) { var a = a0 + (a1 - a0) * i / n; o.push([cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)]); } for (i = n; i >= 0; i--) { var b = a0 + (a1 - a0) * i / n; o.push([cx + r2 * Math.cos(b), cy + r2 * Math.sin(b)]); } return poly(o); }
 // Turn simple stroke paths (M then q/l/Q segments) into filled tapered blades
@@ -3538,7 +3618,7 @@ SCENES.easter = function (W, H, dk, rnd) {
     return !(hit(bx - 48 * bs0, byy - 102 * bs0, bx + 48 * bs0, byy + 40 * bs0) || hit(bx - 14 * bs0, byy + 8 * bs0, W + 50, H + 50)); });
   tul.forEach(function (c) { var sc = 0.75 + (c.y - y3) / (H - y3) * 0.85, hh = (46 + c.r * 26) * sc, lean = (c.k - 0.5) * 14, tx = c.x + lean * 0.4, ty = c.y - hh;
     stems += 'M' + PT(c.x, c.y) + ' Q' + PT(c.x + lean * 0.1, c.y - hh * 0.5) + ' ' + PT(tx, ty) + ' ';
-    add(near, 'a', leaf(c.x, c.y, hh * 0.62, 6.5 * sc, -110 + lean) + (c.r < 0.6 ? leaf(c.x, c.y, hh * 0.5, 6 * sc, -70 + lean) : ''), dk ? '#3E6A45' : '#6FAE63');
+    add(near, 'a', leafA(c.x, c.y - 1, hh * 0.62, 6.5 * sc, -110 + lean) + (c.r < 0.6 ? leafA(c.x, c.y - 1, hh * 0.5, 6 * sc, -70 + lean) : ''), dk ? '#3E6A45' : '#6FAE63');
     var col = c.k < 0.36 ? 'b' : c.k < 0.7 ? 'c' : 'd'; if (ANIM) (ANIM.cups = ANIM.cups || []).push({y: c.y, d: b7_tulip(tx, ty + 2, 17 * sc, 21 * sc, lean * 0.6), col: col === 'b' ? cP : col === 'c' ? cV : cY}); else add(near, col, b7_tulip(tx, ty + 2, 17 * sc, 21 * sc, lean * 0.6), col === 'b' ? cP : col === 'c' ? cV : cY);
     c.tx = tx; c.ty = ty - 21 * sc; c.sc = sc; c.hh = hh; c.lean = lean; if (ANIM) (ANIM.tulips = ANIM.tulips || []).push({x: tx, y: ty - 21 * sc + 2, sc: sc});
     if (dk && c.r < 0.2) add(far, 'c', circ(tx, ty - 6, 14 * sc), 'rgba(200,170,255,0.35)'); });
@@ -3632,7 +3712,7 @@ SCENES.stpatricks = function (W, H, dk, rnd) {
 var J4ST = {peony: {kd: 1.7, g: 0.3, life: 2.6, tl: 0.16, n: 1, show: 0.85}, chrys: {kd: 1.5, g: 0.26, life: 2.8, tl: 0.42, n: 0.9, show: 0.95},
   willow: {kd: 2.3, g: 0.5, life: 3.6, tl: 0.85, n: 0.75, show: 1.5}, ring: {kd: 1.9, g: 0.28, life: 2.3, tl: 0.14, n: 0.6, show: 0.75}};
 var J4STY = ['peony', 'chrys', 'willow', 'ring'];
-function j4_cols(dk) { var C = dk ? ['#FF5A6E', '#F4F6FF', '#6F9BFF', '#FFD166'] : ['#D8364A', '#8C9CC8', '#2F55C8', '#DE9A1E'];
+function j4_cols(dk) { var C = dk ? ['#FF5A6E', '#F4F6FF', '#6F9BFF', '#DCE6FF'] : ['#D8364A', '#8C9CC8', '#2F55C8', '#A9B6DA'];
   return {C: C, TIP: C.map(function (c) { return mix(c, '#FFFFFF', dk ? 0.55 : 0.3); })}; }
 // particles: [x dir, y dir, speed share, colour]; a peony carries an inner core in a second colour
 function j4_parts(style, n, seed, ci, ci2) { var out = [];
@@ -3693,7 +3773,7 @@ function j4_boat(x, y, k, dir, lights) {
 
 // Fourth of July
 SCENES.july4 = function (W, H, dk, rnd) {
-  var ph = H > W, hz = H * (ph ? 0.6 : 0.56), far = Lay(12), refl = Lay(7), mid = Lay(0.8), near = Lay(0), P = Math.round(hz / H * 100);
+  var ph = H > W, hz = H * (ph ? 0.6 : 0.56), far = Lay(12), refl = Lay(7), mid = Lay(0), near = Lay(0), P = Math.round(hz / H * 100);
   'ABCDEFGHIJK'.split('').forEach(function (key) { near[key] = E(); });
   var sky = dk ? 'linear-gradient(180deg,#0A0E1A 0%,#18224A ' + (P - 15) + '%,#3E3668 ' + P + '%,#0A0E1A 100%)' : 'linear-gradient(180deg,#BFD3EE 0%,#E6ECF6 ' + (P - 25) + '%,#FBE9E2 ' + P + '%,#9DB4D0 100%)';
   var water = dk ? 'linear-gradient(180deg,#2A2A52 0%,#151C38 40%,#0C1226 100%)' : 'linear-gradient(180deg,#C6D3E6 0%,#A8BCD6 50%,#93AACA 100%)';
@@ -3713,9 +3793,24 @@ SCENES.july4 = function (W, H, dk, rnd) {
     else if (i < 3) add(far, 'c', circ(x, y, R * 0.8), 'rgba(255,255,255,0.35)'); });
   var shore = ridge(W, hz, [[5, 60, 0.3], [3, 23, 1.1]], 8);
   add(mid, 'b', below(shore.map(function (p) { return [p[0], p[1] - 6]; }), hz + 3), dk ? '#1B1F3C' : '#9FB0C8');
-  var town = '', win = '', townR = [];
-  for (var x = ph ? 20 : 40; x < W; x += 30 + rnd() * 50) { var bw = 18 + rnd() * 26, bh = 12 + rnd() * (ph ? 30 : 46); if (rnd() < 0.3) bh += 20; town += rect(x, hz - bh, bw, bh + 2); townR.push([x, hz - bh, bw]); if (rnd() < 0.15) town += poly([[x + bw * 0.4, hz - bh], [x + bw * 0.5, hz - bh - 22], [x + bw * 0.6, hz - bh]]);
-    for (var wy = hz - bh + 5; wy < hz - 5; wy += 8) for (var wx = x + 4; wx < x + bw - 4; wx += 7) if (rnd() < 0.3) win += rect(wx, wy, 2.4, 3); }
+  // the skyline: a hazy back row, then a front row of taller towers with setbacks, crowns, spires and gables, shaded sides and lit window grids
+  ['F', 'G', 'H', 'I', 'J'].forEach(function (k) { if (!mid[k]) mid[k] = E(); }); if (!refl.e) refl.e = E();
+  var town = '', win = '', townR = [], backT = '', sideT = '', capT = '', mirror = '', maxH = H * (ph ? 0.14 : 0.21), wsx = ph ? 5 : 6.5, wsy = ph ? 6 : 8;
+  for (var x = -10; x < W; x += 20 + rnd() * 34) { var bw = (ph ? 20 : 28) + rnd() * (ph ? 20 : 30), bh = maxH * (0.45 + rnd() * 0.5); backT += rect(x, hz - bh, bw, bh + 2); townR.push([x, hz - bh, bw]); mirror += rect(x, hz, bw, bh * 0.55);
+    if (rnd() < 0.35) { backT += rect(x + bw * 0.3, hz - bh * 1.16, bw * 0.4, bh * 0.16 + 1); townR.push([x + bw * 0.3, hz - bh * 1.16, bw * 0.4]); } }
+  for (x = ph ? 6 : 16; x < W; x += bw + 3 + rnd() * (ph ? 14 : 22)) { bw = (ph ? 22 : 32) + rnd() * (ph ? 20 : 34); bh = maxH * (0.3 + rnd() * 0.5); if (rnd() < 0.22) bh = maxH * (0.82 + rnd() * 0.18);
+    var ty = rnd() * 5 | 0, topY = hz - bh, cx = x + bw / 2;
+    town += rect(x, topY, bw, bh + 2); sideT += rect(x + bw * 0.76, topY, bw * 0.24, bh + 2); mirror += rect(x, hz, bw, bh * 0.6);
+    if (ty === 0) { capT += rect(x - 1.5, topY - 3, bw + 3, 3.5); }
+    else if (ty === 1) { var s1 = bh * 0.16, s2 = bh * 0.1; town += rect(x + bw * 0.15, topY - s1, bw * 0.7, s1 + 1) + rect(x + bw * 0.32, topY - s1 - s2, bw * 0.36, s2 + 1); sideT += rect(x + bw * 0.15 + bw * 0.7 * 0.76, topY - s1, bw * 0.7 * 0.24, s1 + 1); capT += rect(cx - 0.8, topY - s1 - s2 - (ph ? 12 : 18), 1.6, (ph ? 12 : 18) + 1); topY -= s1 + s2 + (ph ? 12 : 18); }
+    else if (ty === 2) { var c1 = bw * 0.12; town += poly([[x, topY + 1], [x + c1, topY - c1], [x + bw - c1, topY - c1], [x + bw, topY + 1]]) + poly([[x + c1 * 2, topY - c1 + 1], [x + c1 * 3, topY - c1 * 2.4], [x + bw - c1 * 3, topY - c1 * 2.4], [x + bw - c1 * 2, topY - c1 + 1]]); capT += rect(x + c1 * 3, topY - c1 * 2.4 - 2, bw - c1 * 6, 2.2); topY -= c1 * 2.4; }
+    else if (ty === 3) { var gh = bw * 0.38; town += poly([[x - 1, topY + 1], [cx, topY - gh], [x + bw + 1, topY + 1]]); sideT += poly([[cx, topY - gh], [x + bw + 1, topY + 1], [x + bw * 0.76, topY + 1]]); topY -= gh; }
+    else { var sp0 = bw * 0.22, spH = bh * 0.55; town += rect(cx - sp0, topY - bh * 0.12, sp0 * 2, bh * 0.12 + 1) + poly([[cx - sp0 * 0.8, topY - bh * 0.12 + 1], [cx, topY - bh * 0.12 - spH], [cx + sp0 * 0.8, topY - bh * 0.12 + 1]]); sideT += poly([[cx, topY - bh * 0.12 - spH], [cx + sp0 * 0.8, topY - bh * 0.12 + 1], [cx + sp0 * 0.25, topY - bh * 0.12 + 1]]); topY -= bh * 0.12 + spH; }
+    townR.push([x, topY, bw]);
+    var lit = 0.25 + rnd() * 0.35;
+    for (var wy = hz - bh + 5; wy < hz - 6; wy += wsy) { var floorOn = rnd() < 0.8; for (var wx = x + 3.5; wx < x + bw - 4; wx += wsx) if (floorOn && rnd() < lit) win += rect(wx, wy, ph ? 2.2 : 3, ph ? 3 : 4.2); } }
+  add(mid, 'c', backT, dk ? '#1C1F3E' : '#C6CFE2');
+  add(refl, 'e', mirror, dk ? 'rgba(40,44,90,0.55)' : 'rgba(150,165,200,0.35)');
   function hidden(p) { if (p[1] > hz - 4 - p[2]) return true; for (var q = 0; q < townR.length; q++) { var b = townR[q]; if (p[0] > b[0] - p[2] && p[0] < b[0] + b[2] + p[2] && p[1] > b[1] - p[2]) return true; } return false; }
   // the still bursts: tapered streaks behind bright heads, each particle where drag and gravity have carried it; hidden behind the town
   var JC = j4_cols(dk), streak = ['', '', '', ''], heads = ['', '', '', ''];
@@ -3723,12 +3818,38 @@ SCENES.july4 = function (W, H, dk, rnd) {
     parts.forEach(function (p) { var h = j4_pos(st, p, tS, b.R), m = j4_pos(st, p, tS - st.tl * 0.5, b.R), tl = j4_pos(st, p, Math.max(0.02, tS - st.tl), b.R), H0 = [b.x + h[0], b.y + h[1]], T0 = [b.x + tl[0], b.y + tl[1]];
       if (hidden([H0[0], H0[1], lw]) || hidden([T0[0], T0[1], lw])) return;
       streak[p[3]] += b2_limb(T0, [b.x + m[0], b.y + m[1]], H0, 0.2, lw, 5); heads[p[3]] += b2_ellA(H0[0], H0[1], hr, hr); }); });
-  for (var cI = 0; cI < 4; cI++) { add(mid, 'efgh'[cI], streak[cI], JC.C[cI]); add(mid, 'ijkl'[cI], heads[cI], JC.TIP[cI]); }
+  for (var cI = 0; cI < 4; cI++) { add(mid, 'hijk'[cI], streak[cI], JC.C[cI]); add(mid, 'FGHI'[cI], heads[cI], JC.TIP[cI]); }
   // two shells still on their way up
   if (!ANIM) (ph ? [[0.4, 0.58], [0.62, 0.56]] : [[0.44, 0.52], [0.8, 0.52]]).forEach(function (t) { var x = t[0] * W, y = t[1] * H, y0 = y + 4; while (y0 > y - 40 && hidden([x, y0, 2])) y0 -= 3; if (y0 <= y - 40) return;
-    add(mid, 'm', b2_limb([x, y0], [x + 2, (y0 + y - 56) / 2], [x - 1, y - 56], 0.2, 1.8, 8) + b2_ellA(x - 1, y - 57, 2.2, 2.2), dk ? 'rgba(255,230,180,0.85)' : 'rgba(200,120,90,0.6)'); });
-  if (ANIM) ANIM.town = town;
-  add(mid, 'c', town, dk ? '#232648' : '#B4C0D6'); add(mid, 'd', dk ? win : '', dk ? 'rgba(255,215,140,0.8)' : 'none');
+    add(mid, 'J', b2_limb([x, y0], [x + 2, (y0 + y - 56) / 2], [x - 1, y - 56], 0.2, 1.8, 8) + b2_ellA(x - 1, y - 57, 2.2, 2.2), dk ? 'rgba(255,230,180,0.85)' : 'rgba(200,120,90,0.6)'); });
+  // the waterfront fair: a Ferris wheel strung with red, white and blue lights, a striped tent, a lighthouse, and bunting along the shore
+  ['A', 'B', 'C', 'D', 'E', 'F', 'G'].forEach(function (k) { if (!mid[k]) mid[k] = E(); });
+  var fr = '', tW = '', tR = '', lhW = '', lhR = '', lc = ['', '', ''], glowF = '', bun = ['', '', ''], solid = '';
+  var fx = W * (ph ? 0.14 : 0.1), fR = H * (ph ? 0.085 : 0.13), fy = hz - fR - 10;
+  for (var sp = 0; sp < 16; sp++) { var an = sp / 16 * Math.PI * 2, ex = fx + Math.cos(an) * fR, ey = fy + Math.sin(an) * fR; fr += b2_limb([fx, fy], [(fx + ex) / 2, (fy + ey) / 2], [ex, ey], 1.2, 1.2, 2);
+    lc[sp % 3] += circ(ex, ey, ph ? 1.8 : 2.4); glowF += circ(ex, ey, 6); if (sp % 2 === 0) fr += rrect(ex - 3, ey + 1, 6, 5, 1.5); }
+  for (var rq = 0; rq < 48; rq++) { var a0 = rq / 48 * Math.PI * 2, a1 = (rq + 1) / 48 * Math.PI * 2; fr += b2_limb([fx + Math.cos(a0) * fR, fy + Math.sin(a0) * fR], [fx + Math.cos((a0 + a1) / 2) * fR, fy + Math.sin((a0 + a1) / 2) * fR], [fx + Math.cos(a1) * fR, fy + Math.sin(a1) * fR], 2, 2, 2); }
+  fr += circ(fx, fy, 4) + poly([[fx - 3, fy], [fx + 3, fy], [fx + fR * 0.55 + 3, hz + 2], [fx + fR * 0.55 - 3, hz + 2]]) + poly([[fx - 3, fy], [fx + 3, fy], [fx - fR * 0.55 + 3, hz + 2], [fx - fR * 0.55 - 3, hz + 2]]);
+  var tx0 = fx + fR + (ph ? 14 : 26), tw0 = ph ? 34 : 54, th0 = ph ? 22 : 34;
+  for (var ts = 0; ts < 6; ts++) { var u0 = ts / 6, u1 = (ts + 1) / 6, q = [[tx0 + tw0 / 2, hz - th0 - 8], [tx0 + tw0 * u0, hz - th0 * 0.45], [tx0 + tw0 * u1, hz - th0 * 0.45]]; var wall = [[tx0 + tw0 * u0, hz - th0 * 0.45], [tx0 + tw0 * u1, hz - th0 * 0.45], [tx0 + tw0 * u1, hz + 1], [tx0 + tw0 * u0, hz + 1]];
+    if (ts % 2) { tR += poly(q) + poly(wall); } else { tW += poly(q) + poly(wall); } }
+  tR += poly([[tx0 + tw0 / 2 - 0.8, hz - th0 - 8], [tx0 + tw0 / 2 + 0.8, hz - th0 - 8], [tx0 + tw0 / 2 + 0.8, hz - th0 - 18], [tx0 + tw0 / 2 - 0.8, hz - th0 - 18]]) + poly([[tx0 + tw0 / 2 + 0.8, hz - th0 - 18], [tx0 + tw0 / 2 + 9, hz - th0 - 15], [tx0 + tw0 / 2 + 0.8, hz - th0 - 12]]);
+  solid += poly([[tx0, hz - th0 * 0.45], [tx0 + tw0 / 2, hz - th0 - 8], [tx0 + tw0, hz - th0 * 0.45], [tx0 + tw0, hz + 1], [tx0, hz + 1]]);
+  var lx = W * (ph ? 0.9 : 0.94), lh = H * (ph ? 0.12 : 0.17), lb = ph ? 9 : 12, lt = ph ? 6 : 8;
+  for (var lq = 0; lq < 5; lq++) { var y0 = hz - lh * lq / 5, y1 = hz - lh * (lq + 1) / 5, w0 = lb - (lb - lt) * lq / 5, w1 = lb - (lb - lt) * (lq + 1) / 5, pq = poly([[lx - w0, y0 + 1], [lx + w0, y0 + 1], [lx + w1, y1], [lx - w1, y1]]); if (lq % 2) lhW += pq; else lhR += pq; }
+  lhR += rect(lx - lt - 3, hz - lh - 3, lt * 2 + 6, 3) + poly([[lx - lt, hz - lh - 13], [lx, hz - lh - 22], [lx + lt, hz - lh - 13]]); lhW += rect(lx - lt + 1.5, hz - lh - 12, lt * 2 - 3, 9);
+  glowF += circ(lx, hz - lh - 8, 14); solid += poly([[lx - lb, hz + 1], [lx + lb, hz + 1], [lx + lt, hz - lh - 22], [lx - lt, hz - lh - 22]]);
+  // bunting along the shore: little triangles on a sagging line between the buildings
+  var bx0 = tx0 + tw0 + 10, bx1 = lx - 20, seg0 = ph ? 50 : 80;
+  for (var bxs = bx0; bxs < bx1 - 10; bxs += seg0) { var bxe = Math.min(bx1, bxs + seg0), by0 = hz - (ph ? 10 : 14), nq = Math.max(3, Math.round((bxe - bxs) / 9));
+    for (var bk2 = 0; bk2 < nq; bk2++) { var bu = (bk2 + 0.5) / nq, px2 = bxs + (bxe - bxs) * bu, py2 = by0 + Math.sin(Math.PI * bu) * 5; bun[bk2 % 3] += poly([[px2 - 3, py2], [px2 + 3, py2], [px2, py2 + 6]]); } }
+  var cS = dk ? '#3A3F66' : '#8E9BBE', cR2 = dk ? '#D0485A' : '#D9727E', cW2 = dk ? '#E8E6F0' : '#F6F2F2', cB2 = dk ? '#4E6EC8' : '#7088C8';
+  add(mid, 'n', fr, cS); add(mid, 'o', tW, cW2); add(mid, 'p', tR, cR2); add(mid, 'A', lhW, cW2); add(mid, 'B', lhR, cR2);
+  add(mid, 'C', lc[0] + bun[0], dk ? '#FF6A7A' : cR2); add(mid, 'D', lc[1] + bun[1], dk ? '#FFF4DC' : '#FFFFFF'); add(mid, 'E', lc[2] + bun[2], dk ? '#7FA6FF' : cB2);
+  add(far, 'b', glowF, dk ? 'rgba(255,220,170,0.4)' : 'rgba(255,255,255,0.5)');
+  if (ANIM) ANIM.town = town + backT + solid;
+  add(mid, 'd', town + solid, dk ? '#262A50' : '#A9B6D0'); add(mid, 'e', sideT, dk ? '#1A1D3A' : '#97A5C4'); add(mid, 'f', capT, dk ? '#30355E' : '#8E9CBC');
+  add(mid, 'g', win, dk ? 'rgba(255,215,140,0.85)' : 'rgba(255,255,255,0.7)');
   // sailboats: red, navy and white hulls, two of them strung with lights at night
   var BC = j4_boatCols(dk), bq = {refl: '', wake: '', hull: ['', '', ''], shade: '', sW: '', cab: '', win: '', sail: '', sailSh: '', seam: '', rig: '', red: '', blue: '', lit: ''}, glowL = '';
   (ph ? [[0.3, 0.66, 1], [0.78, 0.7, 0.8]] : [[0.5, 0.64, 1], [0.82, 0.62, 0.8], [0.2, 0.7, 1.1]]).forEach(function (q, bi) { var x = q[0] * W, y = q[1] * H, k = q[2] * (ph ? 0.8 : 1); if (ANIM) { (ANIM.boats = ANIM.boats || []).push({x: x, y: y, k: k, i: bi}); return; }
@@ -3746,10 +3867,12 @@ SCENES.july4 = function (W, H, dk, rnd) {
   var sw = ph ? 19 : 26, rise = H * (ph ? 0.2 : 0.36), base0 = H + (ph ? -24 : 40);
   function by(x) { return base0 - rise * (x / W) - (ph ? 16 : 26) * Math.sin(x / (ph ? 120 : 210) + 0.8); }
   var red = '', wht = '', shade = '', hi = '';
-  if (ANIM) { ANIM.rib = {base0: base0, rise: rise, amp: ph ? 16 : 26, wl: ph ? 120 : 210, sw: sw, red: dk ? '#C8424F' : '#C8404D', wht: dk ? '#E6E2EA' : '#FBF8F6', shade: dk ? 'rgba(10,10,30,0.16)' : 'rgba(60,40,80,0.07)', edge: dk ? 'rgba(255,200,205,0.5)' : 'rgba(255,255,255,0.7)', glow: dk ? 'rgba(255,90,110,0.10)' : 'rgba(255,255,255,0.3)'}; ANIM.boatCol = BC; return {sky: sky, far: far, refl: refl, mid: mid, near: near, band: {top: hz, bg: water}}; }
-  for (var s = 0; s < 7; s++) { var top = [], bot = []; for (var xx = -20; xx <= W + 20; xx += 12) { top.push([xx, by(xx) + s * sw]); bot.unshift([xx, by(xx) + (s + 1) * sw + 0.6]); } var pp = poly(top.concat(bot)); if (s % 2 === 0) red += pp; else wht += pp; }
+  // enough stripes that the flag reaches the bottom edge everywhere, the right corner included, even as it waves
+  var NS = 7; for (var xq = 0; xq <= W; xq += 10) NS = Math.max(NS, Math.ceil((H + 30 - by(xq)) / sw) + 1);
+  if (ANIM) { ANIM.rib = {n: NS, base0: base0, rise: rise, amp: ph ? 16 : 26, wl: ph ? 120 : 210, sw: sw, red: dk ? '#C8424F' : '#C8404D', wht: dk ? '#E6E2EA' : '#FBF8F6', shade: dk ? 'rgba(10,10,30,0.16)' : 'rgba(60,40,80,0.07)', edge: dk ? 'rgba(255,200,205,0.5)' : 'rgba(255,255,255,0.7)', glow: dk ? 'rgba(255,90,110,0.10)' : 'rgba(255,255,255,0.3)'}; ANIM.boatCol = BC; return {sky: sky, far: far, refl: refl, mid: mid, near: near, band: {top: hz, bg: water}}; }
+  for (var s = 0; s < NS; s++) { var top = [], bot = []; for (var xx = -20; xx <= W + 20; xx += 12) { top.push([xx, by(xx) + s * sw]); bot.unshift([xx, by(xx) + (s + 1) * sw + 0.6]); } var pp = poly(top.concat(bot)); if (s % 2 === 0) red += pp; else wht += pp; }
   var wl = ph ? 120 : 210, sh2 = '';
-  for (var kk = -1; kk < 8; kk++) { var xc = (Math.PI * (2 * kk + 1) - 0.8) * wl; [[0.9, 'a'], [0.45, 'b']].forEach(function (z) { var half = wl * z[0], sl = sw * 2.2, pts = []; for (var xx2 = xc - half; xx2 <= xc + half + 0.1; xx2 += half / 6) pts.push([xx2, by(xx2) - 1]); for (xx2 = xc + half; xx2 >= xc - half - 0.1; xx2 -= half / 6) pts.push([xx2 - sl, by(xx2 - sl) + 7 * sw + 2]); if (z[1] === 'a') shade += poly(pts); else sh2 += poly(pts); }); }
+  for (var kk = -1; kk < 8; kk++) { var xc = (Math.PI * (2 * kk + 1) - 0.8) * wl; [[0.9, 'a'], [0.45, 'b']].forEach(function (z) { var half = wl * z[0], sl = sw * 2.2, pts = []; for (var xx2 = xc - half; xx2 <= xc + half + 0.1; xx2 += half / 6) pts.push([xx2, by(xx2) - 1]); for (xx2 = xc + half; xx2 >= xc - half - 0.1; xx2 -= half / 6) pts.push([xx2 - sl, by(xx2 - sl) + NS * sw + 2]); if (z[1] === 'a') shade += poly(pts); else sh2 += poly(pts); }); }
   add(near, 'J', red, dk ? '#C8424F' : '#C8404D'); add(near, 'K', wht, dk ? '#E6E2EA' : '#FBF8F6');
   var edge = []; for (var e2 = -20; e2 <= W + 20; e2 += 12) edge.push([e2, by(e2) + 1.5]);
   stk(near, 't', pline(edge), dk ? 'rgba(255,200,205,0.5)' : 'rgba(255,255,255,0.7)', 2);
@@ -3800,9 +3923,14 @@ SCENES.halloween = function (W, H, dk, rnd) {
   // ---- hills: a far ridge, the hill with the house and fence, a closer hill with graves, the ground ----
   var w1 = [[16, 190, 0.9], [6, 70, 2.2]], y2 = hz + H * (ph ? 0.1 : 0.13), w2 = [[14, 160, 2.8], [5, 55, 0.6]], y3 = y2 + (H - y2) * 0.5, w3 = [[10, 150, 1.4]];
   function h1y(x) { return b7_hAt(W, hz, w1, x); } function h2y(x) { return b7_hAt(W, y2, w2, x); }
-  add(refl, 'g', below(ridge(W, hz - H * 0.035, [[22, 260, 1.7], [8, 90, 0.4]], 10), H + 10), dk ? '#24172F' : '#C8B4CC');
+  // a line of bare, crooked trees along the far ridge, in its colour, so the hills read as a spooky wood in the distance
+  var wfar = [[22, 260, 1.7], [8, 90, 0.4]], woods = '';
+  for (var wx0 = -10; wx0 < W + 10; wx0 += (ph ? 10 : 14) + rnd() * (ph ? 18 : 26)) { var wb = b7_hAt(W, hz - H * 0.035, wfar, wx0) + 3, wh0 = (ph ? 14 : 20) + rnd() * (ph ? 14 : 24), lean0 = (rnd() - 0.5) * 6;
+    woods += b2_limb([wx0, wb], [wx0 + lean0 * 0.3, wb - wh0 * 0.5], [wx0 + lean0, wb - wh0], 2.6, 0.6, 6);
+    for (var wbk = 0; wbk < 4; wbk++) { var bt0 = 0.35 + wbk * 0.16, sd = wbk % 2 ? 1 : -1, bx0 = wx0 + lean0 * bt0, by0 = wb - wh0 * bt0, bl = wh0 * (0.42 - wbk * 0.07);
+      woods += b2_limb([bx0, by0], [bx0 + sd * bl * 0.5, by0 - bl * 0.25], [bx0 + sd * bl * 0.9, by0 - bl * 0.75 + rnd() * 3], 1.4, 0.4, 5); } }
+  add(refl, 'g', below(ridge(W, hz - H * 0.035, wfar, 10), H + 10) + woods, dk ? '#24172F' : '#C8B4CC');
   var h1 = ridge(W, hz, w1, 10); add(refl, 'h', below(h1, H + 10), dk ? '#2A1A36' : '#B9A2BF');
-  stk(refl, 't', pline(h1.map(function (p) { return [p[0], p[1] + 1]; })), dk ? 'rgba(230,190,230,0.22)' : 'rgba(255,255,255,0.55)', 1.6);
   // the haunted house: a crooked gable, a turret with a leaning spire, a crooked chimney, lit windows and an arched door
   var hx = W * (ph ? 0.42 : 0.62), hb = h1y(hx) + 4, hs = ph ? 0.85 : 1.2;
   function Hp(px, py) { return [hx + px * hs, hb + py * hs]; }
@@ -3814,12 +3942,13 @@ SCENES.halloween = function (W, H, dk, rnd) {
   add(refl, 'k', winL, dk ? '#FFC870' : '#F2C27A'); add(refl, 'l', winF, dk ? '#1C1026' : '#8E7598');
   if (dk) add(mid, 'c', b2_ellA(hx - 5 * hs, hb - 20 * hs, 40 * hs, 30 * hs), 'rgba(255,170,80,0.35)');
   // a wrought-iron fence along the hill: spear-topped bars, two rails, posts with ball finials and an arched gate below the house
-  var fs = ph ? 0.8 : 1, fence = '', gx = hx + 44 * hs; // the gate sits off to the side, so a full run of bars passes in front of the door
+  var fs = ph ? 0.8 : 1, fence = '', posts = [], gx = hx + 44 * hs; // the gate sits off to the side, so a full run of bars passes in front of the door
   function fy(x) { return h1y(x) + 24 * fs; }
   function vis(x, top) { return top < h2y(x) - 3; }
   for (var fx = -10, fi = 0; fx < W + 10; fx += 7 * fs, fi++) { var b0 = fy(fx); if (!vis(fx, b0 - 2)) continue; if (Math.abs(fx - gx) < 15 * fs) continue;
     var post = fi % 7 === 0, bh = (post ? 19 : 15) * fs, bw = (post ? 2.6 : 1.4) * fs;
     fence += hw_R(fx - bw / 2, b0 - bh, bw, bh);
+    if (post) posts.push([fx, b0 - bh - 3.6 * fs]);
     fence += post ? b2_ellA(fx, b0 - bh - 1.6 * fs, 2 * fs, 2 * fs) : b2_polyA([[fx - 1.8 * fs, b0 - bh + 0.5], [fx, b0 - bh - 4 * fs], [fx + 1.8 * fs, b0 - bh + 0.5]]); }
   var railA = [], railB = []; function flush() { if (railA.length > 1) fence += hw_taper(railA, 1.3 * fs, 1.3 * fs) + hw_taper(railB, 1.1 * fs, 1.1 * fs); railA = []; railB = []; }
   for (var rx = -10; rx < W + 12; rx += 6) { var ry = fy(rx); if (!vis(rx, ry - 2) || Math.abs(rx - gx) < 14 * fs) { flush(); continue; } railA.push([rx, ry - 4 * fs]); railB.push([rx, ry - 12 * fs]); } flush();
@@ -3827,6 +3956,28 @@ SCENES.halloween = function (W, H, dk, rnd) {
     fence += b2_limb([gx - 12 * fs, gb - 16 * fs], [gx, gb - 28 * fs], [gx + 12 * fs, gb - 16 * fs], 1.4 * fs, 1.4 * fs, 10) + hw_R(gx - 12 * fs, gb - 5 * fs, 24 * fs, 1.3 * fs);
     for (var gk = -2; gk <= 2; gk++) { var gxx = gx + gk * 4.4 * fs, gt = gb - 16 * fs - (1 - Math.pow(gk / 2.7, 2)) * 9 * fs; fence += hw_R(gxx - 0.6 * fs, gt, 1.2 * fs, gb - gt); } }
   add(refl, 'm', fence, dk ? '#120A18' : '#7E6888');
+  // orange string lights draped from post to post, little jack-o'-lanterns on some posts, a witch crossing the moon, a far-off flock of bats
+  var wire = '', bulb = '', bglow = '', bglow2 = '', jk = '', jkF = '', jkS = '', witch = '', flock = '';
+  posts.forEach(function (p0, i) { var p1 = posts[i + 1]; if (p1 && p1[0] - p0[0] < 70 * fs) { var pts = [], nb = Math.max(3, Math.round((p1[0] - p0[0]) / (7 * fs)));
+      for (var k = 0; k <= 12; k++) { var u = k / 12; pts.push([lerp(p0[0], p1[0], u), lerp(p0[1], p1[1], u) + Math.sin(Math.PI * u) * 6 * fs]); }
+      wire += hw_taper(pts, 0.7, 0.7);
+      for (k = 1; k < nb; k++) { var u2 = k / nb, bx = lerp(p0[0], p1[0], u2), by = lerp(p0[1], p1[1], u2) + Math.sin(Math.PI * u2) * 6 * fs + 2 * fs; bulb += b2_ellA(bx, by, 1.3 * fs, 1.8 * fs); bglow += b2_ellA(bx, by, 6 * fs, 6 * fs); bglow2 += b2_ellA(bx, by, 3.4 * fs, 3.4 * fs); } }
+    if (i % 4 === 2) { var jx = p0[0], jy = p0[1] + 1, jr = 4.2 * fs; jk += b2_ellA(jx, jy - jr * 0.8, jr * 1.15, jr * 0.85); jkS += b2_limb([jx, jy - jr * 1.6], [jx + 0.6, jy - jr * 1.9], [jx + 1.2, jy - jr * 2.1], 1.1 * fs, 0.7 * fs, 4);
+      jkF += b2_polyA([[jx - 2.4 * fs, jy - jr * 1.0], [jx - 1.0 * fs, jy - jr * 1.0], [jx - 1.7 * fs, jy - jr * 1.35]]) + b2_polyA([[jx + 1.0 * fs, jy - jr * 1.0], [jx + 2.4 * fs, jy - jr * 1.0], [jx + 1.7 * fs, jy - jr * 1.35]]) + b2_polyA([[jx - 2.6 * fs, jy - jr * 0.62], [jx + 2.6 * fs, jy - jr * 0.62], [jx, jy - jr * 0.25]]);
+      bglow += b2_ellA(jx, jy - jr * 0.8, jr * 2.4, jr * 2.2); bglow2 += b2_ellA(jx, jy - jr * 0.8, jr * 1.6, jr * 1.5); } });
+  // the witch is drawn at the moon in the still; in the live scene she only flies by now and then (the engine draws her)
+  var wk = mr / 70, wX = ANIM ? 0 : mx - mr * 0.15, wY = ANIM ? 0 : my + mr * 0.22; function WP(pp) { return b2_polyA(pp.map(function (q) { return [wX + q[0] * wk, wY + q[1] * wk]; })); }
+  function WL(a, b, c, w0, w1) { return b2_limb([wX + a[0] * wk, wY + a[1] * wk], [wX + b[0] * wk, wY + b[1] * wk], [wX + c[0] * wk, wY + c[1] * wk], w0 * wk, w1 * wk, 8); }
+  witch += WL([-42, 8], [-6, 3], [30, -1], 2.4, 2.6) + WP([[28, -4], [46, -12], [50, -4], [47, 4], [29, 2]]) + WP([[-8, 3], [6, 3], [3, -14], [-4, -13]]) + WP([[2, -13], [16, -9], [26, 1], [6, 2]])
+    + b2_ellA(wX - 1 * wk, wY - 18 * wk, 4.2 * wk, 4.4 * wk) + WP([[-10, -20], [7, -21], [7, -19], [-10, -18]]) + WP([[-5, -20.5], [4, -21], [10, -36], [6, -33]]) + WL([-2, 2], [-8, 7], [-13, 9], 2.4, 1.8) + WL([1, -10], [-6, -4], [-14, 4], 2, 1.6);
+  (ph ? [[0.2, 0.22], [0.26, 0.2], [0.23, 0.26], [0.3, 0.24]] : [[0.3, 0.1], [0.34, 0.08], [0.32, 0.13], [0.37, 0.11], [0.4, 0.07], [0.36, 0.15]]).forEach(function (q, i) { var x = q[0] * W, y = q[1] * H, b = (ph ? 3 : 4) * (0.8 + (i % 3) * 0.15);
+    flock += b2_polyA([[x - b * 2, y - b * 0.6], [x - b, y], [x, y - b * 0.3], [x + b, y], [x + b * 2, y - b * 0.6], [x + b, y + b * 0.45], [x, y + b * 0.2], [x - b, y + b * 0.45]]); });
+  if (ANIM) { ANIM.witch = {d: witch, x: mx, y: my + mr * 0.22, s: wk, c: dk ? '#120A18' : '#6A4A80'}; witch = ''; }
+  add(refl, 'D', witch + flock, dk ? '#120A18' : '#6A4A80');
+  add(refl, 'E', wire, dk ? '#120A18' : '#6E5880'); add(refl, 'F', jk, dk ? '#D9661F' : '#E87A2A'); add(refl, 'G', jkS, dk ? '#4A5A2A' : '#6E7A3A');
+  add(refl, 'H', jkF, dk ? '#FFD060' : '#5A2A10'); add(refl, 'L', bulb, dk ? '#FFB347' : '#FF9A3A');
+  // the glow sits on each bulb, on the same sharp layer, as two soft rings (a blurred layer smeared it into a band)
+  add(refl, 'I', bglow, dk ? 'rgba(255,160,60,0.16)' : 'rgba(255,180,100,0.14)'); add(refl, 'J', bglow2, dk ? 'rgba(255,180,80,0.22)' : 'rgba(255,190,110,0.18)');
   add(far, 'd', ell(W * 0.5, hz + 20, W * 0.8, 30) + ell(W * 0.3, y2 + 10, W * 0.5, 22), dk ? 'rgba(150,110,170,0.25)' : 'rgba(255,255,255,0.55)');
   add(refl, 'n', below(ridge(W, y2, w2, 10), H + 10), dk ? '#1C1226' : '#9A7FA2');
   // tombstones on the near hill: rounded slabs, a cross, a leaning one, with a shaded side, cracks, words and moss
@@ -10085,29 +10236,38 @@ SCENES.ramadan = function (W, H, dk, rnd) {
   var fb = pt - H * (ph ? 0.1 : 0.12), farD = '', farD2 = '';
   x = -20; while (x < W + 20) { var w = (ph ? 30 : 50) + rnd() * (ph ? 30 : 60), h = H * (0.03 + rnd() * 0.06); farD += rect(x, fb - h, w, h + H * 0.3); if (rnd() < 0.28) farD2 += n4_dome(x + w / 2, fb - h, w * 0.32, w * 0.4); else if (rnd() < 0.15) farD2 += n4_tower(x + w / 2, fb - h, ph ? 5 : 7, H * (0.06 + rnd() * 0.05)); x += w; }
   add(bg, 'a', farD, C.far); add(bg, 'b', farD2, C.far2);
+  // a pointed (Moorish) arch: straight sides up to the springing line, then two arcs meeting in a point
+  function arch(x, y, w, h) { var r = w / 2, sp = y + r * 1.1, p = [[x - r, y + h], [x - r, sp]]; for (var k = 1; k <= 8; k++) { var u = k / 8; p.push([x - r * Math.cos(u * Math.PI / 2) * (1 - 0.15 * u), sp - r * 1.1 * Math.sin(u * Math.PI / 2)]); } for (k = 7; k >= 0; k--) { var u2 = k / 8; p.push([x + r * Math.cos(u2 * Math.PI / 2) * (1 - 0.15 * u2), sp - r * 1.1 * Math.sin(u2 * Math.PI / 2)]); } p.push([x + r, y + h]); return n4_pg(p); }
+  function cres(x, y, r) { return n4_cres(x, y, r, r * 0.42, -r * 0.2, r * 0.82); }
+  var rim = '', domeHi = '', sill = '';
   var hwin = [], cb2 = pt + 4, bA = '', bB = '', dome = '', win = '', tower = '', shade = '', door = '', gold = '', wins = [], roofs = [];
   x = -30 + rnd() * 20; var bi = 0;
   while (x < W + 30) { w = (ph ? 60 : 90) + rnd() * (ph ? 50 : 80); h = H * ((ph ? 0.06 : 0.07) + rnd() * (ph ? 0.08 : 0.1)); var top = cb2 - h, body = rect(x, top, w, h + 6) + rect(x - 3, top - 4, w + 6, 5);
     for (var cr = x; cr < x + w - 4; cr += 9) body += rect(cr, top - 9, 5, 6);
     if (bi % 2) bB += body; else bA += body;
-    shade += rect(x + w - 7, top, 7, h) + rect(x, top, w, 4);
+    shade += rect(x + w - 7, top, 7, h) + rect(x, top, w, 4); rim += rect(x - 3, top - 4, w + 6, 1.6) + rect(x, top + h * 0.55, w - 7, 1.2);
+    if (rnd() < 0.7) { var dw0 = ph ? 9 : 13, dx0 = x + w * (0.25 + rnd() * 0.5); door += arch(dx0, cb2 - dw0 * 1.6, dw0, dw0 * 1.6 + 2); }
     var nw = Math.max(1, Math.floor(w / (ph ? 24 : 30))); for (var r = 0; r < 2; r++) for (j = 0; j < nw; j++) { var wx = x + (j + 0.5) * w / nw, wy = top + 12 + r * (ph ? 20 : 26); if (wy > cb2 - 10) continue; hwin.push([wx, wy, bi]); }
     roofs.push({x: x + w * (0.2 + rnd() * 0.6), y: top - 9, b: bi});
     bi++; x += w + (rnd() < 0.3 ? 8 + rnd() * 10 : 0); }
   var gdx = W * (ph ? 0.36 : 0.46), gdy = cb2 - H * (ph ? 0.15 : 0.19), gdr = ph ? 40 : 66;
   bA += rect(gdx - gdr * 1.15, gdy, gdr * 2.3, cb2 - gdy + 6) + rect(gdx - gdr * 0.95, gdy - gdr * 0.25, gdr * 1.9, gdr * 0.28);
   dome += n4_dome(gdx, gdy - gdr * 0.24, gdr * 0.88, gdr * 0.95) + n4_dome(gdx - gdr * 1.6, gdy + gdr * 0.5, gdr * 0.4, gdr * 0.42) + n4_dome(gdx + gdr * 1.6, gdy + gdr * 0.5, gdr * 0.4, gdr * 0.42);
+  // moonlit sheen on the left of each dome, shade on the right, and a band of little arches round the main drum
+  [[gdx, gdy - gdr * 0.24, gdr * 0.88, gdr * 0.95], [gdx - gdr * 1.6, gdy + gdr * 0.5, gdr * 0.4, gdr * 0.42], [gdx + gdr * 1.6, gdy + gdr * 0.5, gdr * 0.4, gdr * 0.42]].forEach(function (d) { domeHi += n4_dome(d[0] - d[2] * 0.42, d[1], d[2] * 0.38, d[3] * 0.8); shade += n4_dome(d[0] + d[2] * 0.5, d[1], d[2] * 0.42, d[3] * 0.78); });
+  for (j = -3; j <= 3; j++) door += arch(gdx + j * gdr * 0.24, gdy - gdr * 0.2, gdr * 0.1, gdr * 0.2);
   bB += rect(gdx - gdr * 2.05, gdy + gdr * 0.5, gdr * 0.9, cb2 - gdy) + rect(gdx + gdr * 1.15, gdy + gdr * 0.5, gdr * 0.9, cb2 - gdy);
   for (j = -2; j <= 2; j++) { door += rect(gdx + j * gdr * 0.38 - gdr * 0.09, gdy + gdr * 0.25, gdr * 0.18, gdr * 0.35) + n4_e(gdx + j * gdr * 0.38, gdy + gdr * 0.25, gdr * 0.09, gdr * 0.09); wins.push({x: gdx + j * gdr * 0.38, y: gdy + gdr * 0.4, b: 99}); }
-  gold += rect(gdx - 1.5, gdy - gdr * 1.32, 3, gdr * 0.2) + n4_c(gdx, gdy - gdr * 1.36, 3.5) + rect(gdx - gdr * 1.15, gdy - 2, gdr * 2.3, 3);
-  [[gdx - gdr * 2.6, 1], [gdx + gdr * 2.6, 0.9], [W * (ph ? 0.9 : 0.15), 0.8]].forEach(function (q) { var th = H * (ph ? 0.22 : 0.27) * q[1], tw = ph ? 9 : 13; tower += n4_tower(q[0], cb2, tw, th); gold += rect(q[0] - 1, cb2 - th - tw * 2.6 - 8, 2, 8) + n4_c(q[0], cb2 - th - tw * 2.6 - 9, 2.4); shade += rect(q[0] + tw * 0.15, cb2 - th, tw * 0.35, th); for (var k = 0; k < 3; k++) wins.push({x: q[0], y: cb2 - th * (0.25 + k * 0.22), b: 98}); door += rect(q[0] - 2, cb2 - th * 0.3, 4, 7) + rect(q[0] - 2, cb2 - th * 0.52, 4, 7); });
+  gold += rect(gdx - 1.5, gdy - gdr * 1.36, 3, gdr * 0.24) + n4_c(gdx, gdy - gdr * 1.3, 3) + cres(gdx, gdy - gdr * 1.36 - 6, ph ? 5 : 7) + rect(gdx - gdr * 1.15, gdy - 2, gdr * 2.3, 3) + rect(gdx - gdr * 1.15, gdy + gdr * 0.2, gdr * 2.3, 1.6);
+  [[gdx - gdr * 2.6, 1], [gdx + gdr * 2.6, 0.9], [W * (ph ? 0.9 : 0.15), 0.8]].forEach(function (q) { var th = H * (ph ? 0.22 : 0.27) * q[1], tw = ph ? 9 : 13; tower += n4_tower(q[0], cb2, tw, th); gold += rect(q[0] - 1, cb2 - th - tw * 2.6 - 8, 2, 8) + cres(q[0], cb2 - th - tw * 2.6 - 12, ph ? 3.4 : 4.6) + rect(q[0] - tw * 0.8, cb2 - th * 0.62 + tw * 0.35 - 1.6, tw * 1.6, 1.6); rim += rect(q[0] - tw * 0.5, cb2 - th, tw * 0.25, th); shade += rect(q[0] + tw * 0.15, cb2 - th, tw * 0.35, th); for (var k = 0; k < 3; k++) wins.push({x: q[0], y: cb2 - th * (0.25 + k * 0.22), b: 98}); door += rect(q[0] - 2, cb2 - th * 0.3, 4, 7) + rect(q[0] - 2, cb2 - th * 0.52, 4, 7); });
   var blk = [[gdx - gdr * 1.15, gdy, gdx + gdr * 1.15], [gdx - gdr * 2.05, gdy + gdr * 0.5, gdx - gdr * 1.15], [gdx + gdr * 1.15, gdy + gdr * 0.5, gdx + gdr * 2.05]], twr = [[gdx - gdr * 2.6, 1], [gdx + gdr * 2.6, 0.9], [W * (ph ? 0.9 : 0.15), 0.8]];
   var inBlk = function (x, y) { return blk.some(function (b) { return x >= b[0] && x <= b[2] && y >= b[1]; }); };
   hwin.forEach(function (h) { var wx = h[0], wy = h[1], cs = [[wx - 3.5, wy - 3.5], [wx + 3.5, wy - 3.5], [wx - 3.5, wy + 9], [wx + 3.5, wy + 9]], n = cs.filter(function (c) { return inBlk(c[0], c[1]); }).length, tw = ph ? 9 : 13;
     if (n > 0 && n < 4) return; if (twr.some(function (q) { return Math.abs(wx - q[0]) < 3.5 + tw * 0.85 && wy + 9 > cb2 - H * (ph ? 0.22 : 0.27) * q[1] - tw * 2.6; })) return;
-    win += rect(wx - 3.5, wy, 7, 9) + n4_e(wx, wy, 3.5, 3.5); wins.push({x: wx, y: wy + 3, b: h[2]}); });
+    win += arch(wx, wy - 4, 7.5, 13.5); sill += rect(wx - 5, wy + 9.4, 10, 1.8); wins.push({x: wx, y: wy + 3, b: h[2]}); });
   roofs = roofs.filter(function (r) { return !inBlk(r.x, r.y - 6) && !inBlk(r.x, r.y - 14) && !twr.some(function (q) { return Math.abs(r.x - q[0]) < 20 * (ph ? 0.7 : 1); }) && !(Math.abs(r.x - gdx) < gdr * 1.1 && r.y - 14 > gdy - gdr * 1.3); });
   add(mid, 'a', bA, C.bA); add(mid, 'b', bB, C.bB); add(mid, 'c', dome, C.dome); add(mid, 'd', win, C.win); add(mid, 'e', tower, C.tower); add(mid, 'f', shade, C.shade); add(mid, 'g', door, C.door); add(mid, 'h', gold, C.gold);
+  add(mid, 'i', rim, dk ? 'rgba(160,170,255,0.16)' : 'rgba(255,248,230,0.55)'); add(mid, 'j', domeHi, dk ? 'rgba(170,190,255,0.16)' : 'rgba(255,255,255,0.3)'); add(mid, 'k', sill, dk ? 'rgba(150,160,240,0.3)' : 'rgba(255,240,210,0.75)');
   var par = rect(-10, pt, W + 20, fl - pt + 2), parIn = '', floor = rect(-10, fl, W + 20, H - fl + 10), nsh = '', joint = '', line = '';
   par += rect(-10, pt - 6, W + 20, 7);
   var ps = ph ? 26 : 34; for (x = ps / 2 - 10; x < W + 10; x += ps) { parIn += n4_star8(x, (pt + fl) / 2 + 2, (fl - pt) * 0.3); line += seg(x + ps / 2, pt + 4, x + ps / 2, fl - 2); }
@@ -13747,10 +13907,12 @@ function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n 
     var leafP = [new Path2D(b2_polyA(B2_MAPLE.map(function (p) { return [p[0] - 0.5, p[1]]; }))), new Path2D(b2_polyA(b8_lfp(-0.5, 0, 1, 0.38, 0)))];
     for (var i = 0; i < (v.desk ? 8 : 5); i++) leaves.push({x: hash(i + 31) * W, y: hash(i + 37) * H, s: (v.desk ? 12 : 9) * (0.8 + hash(i + 41) * 0.5), vy: 16 + hash(i + 43) * 14, ph: hash(i + 47) * 6.28, a: hash(i + 53) * 6.28, va: (hash(i + 59) - 0.5) * 2.4, k: i % 2, c: A.leafC[i % 3]});
     if (dk) for (i = 0; i < (v.desk ? 12 : 7); i++) ff.push({x: hash(i + 71) * W, y: A.y2 + hash(i + 73) * (H - A.y2) * 0.85, ph: hash(i + 79) * 6.28, sp: 0.5 + hash(i + 83) * 0.6});
-    var ffG = null;
+    var ffG = null, WI = A.witch, wiP = WI ? new Path2D(WI.d) : null, wiT = 10 + Math.random() * 15, wiX = null;
     return {
       step: function (dt, t, f) {
         flare = Math.max(0, flare - dt * 0.45);
+        // now and then (every minute or so) the witch sweeps across the sky, past the moon, right to left
+        if (wiP) { if (wiX === null && t > wiT) wiX = W + 90 * WI.s; if (wiX !== null) { wiX -= (v.desk ? 110 : 75) * Math.max(0.5, f.s) * dt; if (wiX < -90 * WI.s) { wiX = null; wiT = t + 50 + Math.random() * 40; } } }
         bats.forEach(function (b) { b.x += b.dir * b.v * (0.8 + 0.3 * Math.sin(t * 0.31 + b.ph * 2.7) + 0.15 * Math.sin(t * 0.83 + b.ph)) * f.s * dt; b.y = b.y0 + (Math.sin(t * 0.7 * f.s + b.ph) * 22 + Math.sin(t * 1.9 * f.s + b.ph * 3.1) * 6) * f.a; if (b.fresh) b.y0 -= dt * 25; if (b.x > W + 60) b.x = b.fresh ? W + 999 : -60; if (b.x < -60) b.x = W + 60; });
         bats = bats.filter(function (b) { return !b.fresh || (b.x < W + 200 && b.y0 > -120); });
         leaves.forEach(function (l) { l.y += l.vy * f.s * dt; l.x += (Math.sin(t * 0.9 + l.ph) * 18 + 6) * f.s * dt; l.a += l.va * f.s * dt; if (l.y > H + 20) { l.y = -20; l.x = Math.random() * W; } if (l.x > W + 20) l.x = -20; });
@@ -13761,6 +13923,7 @@ function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n 
         lan.forEach(function (l, i) { var fk = flick(t * (0.55 + 0.45 * f.s), i * 2.1), k = (dk ? 0.85 : 0.45) * (0.6 + 0.5 * fk * f.a) + (i === flareIdx ? flare : 0);
           var rr = l.r * (1.5 + 0.12 * fk * f.a); ca.save(); ca.translate(l.x, l.y + l.r * 0.16); ca.scale(1, 0.24); var g = ca.createRadialGradient(0, 0, 0, 0, 0, rr); g.addColorStop(0, 'rgba(255,165,70,' + (0.6 * k) + ')'); g.addColorStop(0.5, 'rgba(255,145,60,' + (0.28 * k) + ')'); g.addColorStop(1, 'rgba(255,140,60,0)'); ca.fillStyle = g; ca.beginPath(); ca.arc(0, 0, rr, 0, 7); ca.fill(); ca.restore();
           ca.save(); ca.translate(l.x, l.y + l.r * 0.02); ca.scale(1, 0.14); var gs = ca.createRadialGradient(0, 0, 0, 0, 0, l.r * 1.12); gs.addColorStop(0, dk ? 'rgba(0,0,0,0.55)' : 'rgba(60,30,60,0.32)'); gs.addColorStop(0.75, dk ? 'rgba(0,0,0,0.4)' : 'rgba(60,30,60,0.22)'); gs.addColorStop(1, 'rgba(0,0,0,0)'); ca.fillStyle = gs; ca.beginPath(); ca.arc(0, 0, l.r * 1.12, 0, 7); ca.fill(); ca.restore(); });
+        if (wiX !== null) { var wy = WI.y + (wiX - WI.x) * 0.1 + Math.sin(t * 1.6) * 4 * WI.s; ca.save(); ca.translate(wiX, wy); ca.rotate(Math.sin(t * 1.6 + 0.8) * 0.04 - 0.05); ca.fillStyle = WI.c; ca.fill(wiP); ca.restore(); }
         bats.forEach(function (b) { var fl = Math.sin(t * b.fl * 1.7 * Math.max(0.6, f.s) + b.ph) * 0.17 * (0.6 + 0.4 * Math.sin(t * 0.9 + b.ph * 2.3)); ca.save(); ca.translate(b.x, b.y); ca.scale(b.dir, 1); var bt = hw_bat(0, 0, b.s, -6, fl);
           ca.fillStyle = A.batWing; ca.fill(new Path2D(bt.wing)); ca.fillStyle = A.batColor; ca.fill(new Path2D(bt.body)); ca.fillStyle = A.batEye; ca.fill(new Path2D(bt.eye)); ca.restore(); });
         cb.save(); cb.globalCompositeOperation = 'lighter';
@@ -15228,7 +15391,7 @@ ENGINES.newyear = function (A, v, dk) {
   var W = v.bw, H = v.bh, C = A.C, TIP = A.TIP, base = A.base, T = A.tower, ph = !v.desk, shows = [];
   var stars = new Path2D(); (A.stars || []).forEach(function (s) { stars.moveTo(s.x + s.r, s.y); stars.arc(s.x, s.y, s.r, 0, 6.29); });
   // six colours: the scene's gold, magenta, cyan and violet, plus white and green
-  var COL = C.concat(dk ? ['#F4F2FF', '#7CF0A0'] : ['#8A8FB8', '#2FA866']), HEAD = TIP.concat(dk ? ['#FFFFFF', '#DFFFE8'] : ['#FFFFFF', '#D8FFE6']);
+  var COL = C.concat(A.C2 || (dk ? ['#F4F2FF', '#7CF0A0'] : ['#8A8FB8', '#2FA866'])), HEAD = TIP.concat(A.H2 || (dk ? ['#FFFFFF', '#DFFFE8'] : ['#FFFFFF', '#D8FFE6']));
   var spr = COL.map(function (c) { return b4_sprite(c, 0.3); }), sprW = b4_sprite(dk ? '#FFF4D6' : '#FFFFFF', 0.2), smokeS = b4_sprite(dk ? '#6E6890' : '#FFFFFF', 0.45), win = dk ? '#F2C862' : '#FFE9A0';
   var MAXP = ph ? 650 : 1200, NK = ph ? 0.65 : 1, parts = [], shells = [], smoke = [], flashes = [], clk = 0, warm = false;
   var bursts = (A.bursts || []).map(function (b, i) { var calm = v.desk ? (b.x < W * 0.44 && b.y < H * 0.5) : b.y < H * 0.42;
@@ -15278,6 +15441,22 @@ ENGINES.newyear = function (A, v, dk) {
     flashes.forEach(function (fl) { fl.age += sd; }); flashes = flashes.filter(function (fl) { return fl.age < fl.life; });
   }
   var bx = W * (v.desk ? 0.7 : 0.48), by = H * (v.desk ? 0.26 : 0.5), BR = v.desk ? 150 : 100;
+  // the billboard's countdown to midnight on the next 1 January, in the device's own time zone; on New Year's Day it celebrates
+  var SG = A.sign, pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  function drawSign(c, t) {
+    var now = new Date(), nx = SG.x + SG.w / 2, ny = SG.y + SG.h / 2, fam = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+    if (now.getMonth() === 0 && now.getDate() === 1) {
+      c.font = '700 ' + (SG.h * 0.34).toFixed(1) + 'px ' + fam; c.fillStyle = HEAD[Math.floor(t * 2) % 4]; c.fillText('HAPPY', nx, ny - SG.h * 0.2); c.fillText('NEW YEAR!', nx, ny + SG.h * 0.2);
+    } else {
+      var ms = new Date(now.getFullYear() + 1, 0, 1) - now, sec = Math.floor(ms / 1000), d = Math.floor(sec / 86400), h = Math.floor(sec / 3600) % 24, m = Math.floor(sec / 60) % 60, s2 = sec % 60;
+      var txt = (d ? d + 'd ' : '') + pad2(h) + ':' + pad2(m) + ':' + pad2(s2);
+      c.font = '600 ' + (SG.h * 0.22).toFixed(1) + 'px ' + fam; c.fillStyle = COL[1]; c.globalAlpha = 0.95; c.fillText('NEW YEAR IN', nx, ny - SG.h * 0.22);
+      var fs = SG.h * 0.36; c.font = '700 ' + fs.toFixed(1) + 'px ' + fam; while (fs > 6 && c.measureText(txt).width > SG.w - 10) { fs -= 0.5; c.font = '700 ' + fs.toFixed(1) + 'px ' + fam; }
+      c.globalAlpha = 1; c.fillStyle = HEAD[0]; c.fillText(txt, nx, ny + SG.h * 0.16);
+    }
+    c.restore();
+  }
   var floors = []; for (var fy = base - 10; fy > T.top + 6; fy -= 12) for (var fx = -12; fx <= 8; fx += 10) floors.push([T.x + fx, fy]);
   // binned drawing: one path per colour and brightness step
   var LV = 5, bins = [];
@@ -15310,6 +15489,8 @@ ENGINES.newyear = function (A, v, dk) {
     },
     draw: function (ca, cb, t, f) {
       if (dk) { ca.fillStyle = 'rgba(255,250,235,0.7)'; ca.fill(stars); }
+      // where open water shows below the horizon (Fourth of July), the sky's sparks stop at the horizon; only their reflections go on
+      if (A.skyClip) { ca.save(); ca.beginPath(); ca.rect(-20, -H, W + 40, H + base + 2); ca.clip(); }
       ca.save(); if (dk) ca.globalCompositeOperation = 'lighter';
       // the sky lights up for a moment around each new burst
       flashes.forEach(function (fl) { var k = Math.max(0, 1 - fl.age / 0.6); if (k > 0) { b4_glow(ca, spr[fl.c], fl.x, fl.y, fl.R * 4.2, k * k * fl.dim * (dk ? 0.22 : 0.14)); b4_glow(ca, sprW, fl.x, fl.y, fl.R * 0.55, k * k * k * fl.dim * 0.35); }
@@ -15321,6 +15502,7 @@ ENGINES.newyear = function (A, v, dk) {
       // rockets: a bright head with a short glowing tail
       shells.forEach(function (s) { ca.globalAlpha = 0.8 * s.dim; ca.strokeStyle = HEAD[0]; ca.lineWidth = 2; ca.beginPath(); ca.moveTo(s.sx, s.sy + 10); ca.lineTo(s.sx, s.sy); ca.stroke(); b4_glow(ca, spr[s.c], s.sx, s.sy, 18, 0.8 * s.dim); b4_glow(ca, sprW, s.sx, s.sy, 7, s.dim); });
       drawParts(ca, t, false);
+      if (A.skyClip) { ca.restore(); ca.restore(); ca.save(); ca.lineCap = 'round'; if (dk) ca.globalCompositeOperation = 'lighter'; }
       // the river: glow and sparks mirrored below the skyline, rippling
       ca.beginPath(); ca.rect(-20, base + 3, W + 40, H); ca.clip();
       flashes.forEach(function (fl) { var g = Math.max(0, 1 - fl.age / fl.life), my = base + (base - fl.y) * 0.45; if (my > H + fl.R) return; ca.globalAlpha = g * fl.dim * (dk ? 0.35 : 0.22); ca.drawImage(spr[fl.c], fl.x - fl.R * 0.35, my - fl.R * 0.7, fl.R * 0.7, fl.R * 1.4); });
@@ -15331,6 +15513,7 @@ ENGINES.newyear = function (A, v, dk) {
         cb.fillStyle = win; floors.forEach(function (p) { var h = (base - p[1]) / (base - T.top); if (h > lit) return; cb.globalAlpha = fade * (0.6 + 0.4 * Math.sin(t * 3 + p[0])); cb.fillRect(p[0], p[1], 4, 6); });
         cb.globalAlpha = 1; if (u > 0.55 && u < 0.75) b4_glow(cb, sprW, T.x, T.tip, 40, 1 - Math.abs(u - 0.65) * 10); });
       cb.globalAlpha = 1;
+      if (SG) drawSign(cb, t);
     },
     finish: function (t) {
       if (shows.length && t - shows[shows.length - 1].t0 < 1.2) return;
@@ -15916,6 +16099,7 @@ ENGINES.valentines = function (A, v, dk) {
     c.moveTo(sx, sy); c.quadraticCurveTo(f[0], f[1], f[2], f[3]); c.quadraticCurveTo(f[4], f[5], f[6], f[7]);
   }
   return {
+    minDpr: 2,
     step: function (dt, t, f) {
       hs.forEach(function (b) {
         if (b.busy) return;
@@ -15965,13 +16149,23 @@ ENGINES.easter = function (A, v, dk) {
     eggs.push({x: e.x, y: e.y, rx: rx, ry: ry, deg: e.deg * Math.PI / 180, col: e.col, shell: new Path2D(b7_egg(0, 0, rx, ry, 0)), deco: new Path2D(deco), ph: hash(i + 3) * 6.28, w: 0.25 + hash(i + 5) * 0.2,
       lo: new Path2D(poly(zig.concat([[rx * 2, 6], [-rx * 2, 6]]))), hi: new Path2D(poly(zig.concat([[rx * 2, -ry * 3], [-rx * 2, -ry * 3]]))), crack: new Path2D(pline(zig.slice(1, n)))});
   });
-  function wings(s) { return {up: new Path2D(leaf(0, 0, s, s * 0.75, -125) + leaf(0, 0, s, s * 0.75, -55)), lo: new Path2D(leaf(0, 0, s * 0.72, s * 0.55, 150) + leaf(0, 0, s * 0.68, s * 0.42, 30)), body: new Path2D(seg(0, -s * 0.3, 0, s * 0.35) + 'M' + PT(0, -s * 0.3) + ' q' + n1(-s * 0.05) + ' ' + n1(-s * 0.2) + ' ' + n1(-s * 0.2) + ' ' + n1(-s * 0.3) + 'M' + PT(0, -s * 0.3) + ' q' + n1(s * 0.05) + ' ' + n1(-s * 0.2) + ' ' + n1(s * 0.2) + ' ' + n1(-s * 0.3))}; }
+  // a butterfly: curved fore and hind wings with a darker edge band and white spots near the tips, a rounded body, clubbed antennae
+  function wingD(s, k, side, fore) { var P = function (x, y) { return PT(side * x * s * k, y * s * k); };
+    return fore ? 'M' + P(0.04, -0.1) + ' C' + P(0.3, -0.78) + ' ' + P(1.05, -0.9) + ' ' + P(0.96, -0.36) + ' C' + P(0.92, -0.06) + ' ' + P(0.45, 0.02) + ' ' + P(0.04, 0.02) + ' Z '
+      : 'M' + P(0.04, 0.03) + ' C' + P(0.55, -0.02) + ' ' + P(0.86, 0.3) + ' ' + P(0.62, 0.56) + ' C' + P(0.42, 0.78) + ' ' + P(0.12, 0.52) + ' ' + P(0.04, 0.22) + ' Z '; }
+  function wings(s) { var f = '', h = '', fi = '', hi = '', sp = '', an = ''; [-1, 1].forEach(function (d) { f += wingD(s, 1, d, 1); h += wingD(s, 1, d, 0); fi += wingD(s, 0.8, d, 1); hi += wingD(s, 0.78, d, 0);
+      sp += circ(d * s * 0.74, -s * 0.6, s * 0.065) + circ(d * s * 0.86, -s * 0.44, s * 0.045) + circ(d * s * 0.5, s * 0.42, s * 0.05);
+      an += 'M' + PT(d * s * 0.02, -s * 0.38) + ' Q' + PT(d * s * 0.06, -s * 0.6) + ' ' + PT(d * s * 0.22, -s * 0.7); });
+    var cl = circ(-s * 0.22, -s * 0.7, s * 0.045) + circ(s * 0.22, -s * 0.7, s * 0.045);
+    return {fw: new Path2D(f), hw: new Path2D(h), fi: new Path2D(fi), hi: new Path2D(hi), sp: new Path2D(sp), body: new Path2D(b2_ellA(0, s * 0.02, s * 0.075, s * 0.34) + circ(0, -s * 0.34, s * 0.085) + cl), ant: new Path2D(an)}; }
+  var BFP = dk ? [['#C9772A', '#FFD66B', '#FFB0C8'], ['#5A44B0', '#C2AEFF', '#E2D8FF'], ['#2E6E9E', '#9ED8F0', '#D0EFFA'], ['#B83E6A', '#FFA8C4', '#FFE08A']]
+               : [['#E08A2B', '#FFD66B', '#FFB8CE'], ['#6E56C8', '#BFA8F6', '#DCD0FF'], ['#3E86B8', '#9ED8F0', '#CDEEFB'], ['#D0527E', '#FFADC6', '#FFE08A']];
   var items = [], bun = A.bun ? {body: new Path2D(A.bun.body), inner: new Path2D(A.bun.inner), ink: new Path2D(A.bun.ink)} : null;
   (A.cups || []).forEach(function (c) { items.push({y: c.y, cup: new Path2D(c.d), col: c.col}); });
   eggs.forEach(function (e) { items.push({y: e.y + 0.01, egg: e}); });
   items.sort(function (a, b) { return a.y - b.y; });
   var okT = tul.filter(function (p) { return openOK(p.x, p.y); });
-  A.flies.forEach(function (b, i) { var o = {x: b.x, y: b.y, s: b.s, w: wings(b.s), ph: hash(i + 20) * 6.28, state: b.rest ? 'rest' : 'fly', timer: b.rest ? 2 + i * 2.3 : 0, perch: null, rot: 0};
+  A.flies.forEach(function (b, i) { var o = {x: b.x, y: b.y, s: b.s, w: wings(b.s), pal: BFP[i % 4], ph: hash(i + 20) * 6.28, state: b.rest ? 'rest' : 'fly', timer: b.rest ? 2 + i * 2.3 : 0, perch: null, rot: 0};
     if (b.rest) { var best = null, bd = 1e9; tul.forEach(function (p) { var d = Math.hypot(p.x - b.x, p.y - b.y); if (d < bd) { bd = d; best = p; } }); o.perch = best; best.busy = o; }
     flies.push(o); });
   function pickTarget(o) {
@@ -16023,8 +16217,11 @@ ENGINES.easter = function (A, v, dk) {
         else { drawEgg(cb, e, rot, null); var ck = Math.min(b7_ease((T - 0.7) / 0.3), 1 - b7_ease((T - 4.6) / 0.4)); if (ck > 0) { cb.save(); cb.translate(e.x, e.y); var zc = 1 + 0.35 * b7_ease(T / 0.6) * (1 - b7_ease((T - 4.4) / 0.6)); cb.scale(zc, zc); cb.rotate(rot); cb.globalAlpha = ck; cb.strokeStyle = A.ink; cb.lineWidth = 1.2; cb.stroke(e.crack); cb.restore(); cb.globalAlpha = 1; } } }
       flies.forEach(function (o) {
         var k = o.state === 'rest' ? 0.62 + 0.38 * Math.sin(t * 1.4 * f.s + o.ph) : 0.18 + 0.82 * Math.abs(Math.sin(t * 5.5 * f.s + o.ph + 1.2 * Math.sin(t * 0.8 + o.ph * 2)));
-        cb.save(); cb.translate(o.x, o.y); cb.rotate(o.rot); cb.scale(k, 1); cb.fillStyle = A.wingLo; cb.fill(o.w.lo); cb.fillStyle = A.wingUp; cb.fill(o.w.up); cb.restore();
-        cb.save(); cb.translate(o.x, o.y); cb.rotate(o.rot); cb.strokeStyle = A.ink; cb.lineWidth = 1.6; cb.lineCap = 'round'; cb.stroke(o.w.body); cb.restore();
+        var w = o.w, pc = o.pal;
+        cb.save(); cb.translate(o.x, o.y); cb.rotate(o.rot); cb.scale(k, 1);
+        cb.fillStyle = pc[0]; cb.fill(w.hw); cb.fillStyle = pc[2]; cb.fill(w.hi); cb.fillStyle = pc[0]; cb.fill(w.fw); cb.fillStyle = pc[1]; cb.fill(w.fi);
+        cb.fillStyle = 'rgba(255,255,255,0.9)'; cb.fill(w.sp); cb.restore();
+        cb.save(); cb.translate(o.x, o.y); cb.rotate(o.rot); cb.fillStyle = A.ink; cb.fill(w.body); cb.strokeStyle = A.ink; cb.lineWidth = Math.max(0.9, o.s * 0.05); cb.lineCap = 'round'; cb.stroke(w.ant); cb.restore();
       });
     },
     finish: function (t) { if (mom) { queue = Math.min(queue + 1, 2); return; } startHatch(t); }
@@ -16094,6 +16291,10 @@ ENGINES.july4 = function (A, v, dk) {
     boats.push({x: b.x, y: b.y, k: b.k, kind: b.i % 3, ph: hash(i + 41) * 6.28, v: dir * (2 + hash(i + 42) * 2), P: P, lights: o.lights}); });
   boats.sort(function (a, b) { return a.y - b.y; });
   var JC = j4_cols(dk), C = JC.C, TIP = JC.TIP, spr = C.map(function (c) { return b7_col(c); }), smoke = b7_col(dk ? '#6A6A96' : '#FFFFFF');
+  // the fireworks are New Year's (ENGINES.newyear): shells with trails, peonies, chrysanthemums, willows, rings, hearts, palms and
+  // crackle, smoke and sky flashes mirrored in the water, but only in red, white and blue
+  var fw = ENGINES.newyear({C: [C[1], C[0], C[2], C[3]], TIP: [TIP[1], TIP[0], TIP[2], TIP[3]], C2: [C[0], C[2]], H2: [TIP[0], TIP[2]], base: base,
+    skyClip: true, tower: {x: -500, top: H, cap: H, tip: H}, bursts: (A.bursts || []).map(function (b, i) { return {x: b.x, y: b.y, R: b.R, c: [1, 0, 2, 1, 3, 2, 0][i % 7]}; })}, v, dk);
   var LA = dk ? 1 : 0.85;
   var bursts = [], order = [0, 2, 1, 3, 0, 2, 3];
   (A.bursts || []).forEach(function (b, i) {
@@ -16131,33 +16332,20 @@ ENGINES.july4 = function (A, v, dk) {
   for (i = 0; i < 10; i++) { var p0 = star5[i], p1 = star5[(i + 1) % 10]; for (j = 0; j < 6; j++) { var u = j / 6; burstPts.push([p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u, i % 2 === 0 && j === 0 ? 1 : 0, i % 3]); } }
   for (j = 0; j < 14; j++) { var a2 = j / 14 * Math.PI * 2; burstPts.push([Math.cos(a2) * 0.3, Math.sin(a2) * 0.3, 0, (j + 1) % 3, 0.1]); }
   var BP = v.desk ? {x: W * 0.47, y: H * 0.29, R: 96} : {x: W * 0.5, y: H * 0.49, R: 62}, UP = 1.2;
-  var townP = new Path2D(A.town || ''), cut = new Path2D(A.town || ''); cut.rect(-10, base - 3, W + 20, H);
+  var townP = new Path2D(A.town || ''), cut = new Path2D(A.town || '');
   var sparkGlow = b7_sprite(dk ? '255,220,200' : '255,240,220', dk ? 0.5 : 0.6), sprStar = b7_col(dk ? '#FFF1D0' : '#FFF6DE');
   function by(x, t, bump) { var y = R.base0 - R.rise * (x / W) - R.amp * Math.sin(x / R.wl + 0.8 - t * omega) - R.amp * 0.18 * Math.sin(x / (R.wl * 0.43) - t * omega * 1.7); if (bump) { var d = (x - bump.x) / (R.wl * 0.6); y -= bump.h * Math.exp(-d * d); } return y; }
   function start(t) { mom = {t0: t, x0: BP.x + (v.desk ? 30 : -20)}; }
   return {
     step: function (dt, t, f) {
+      fw.step(dt, t, f);
       boats.forEach(function (b) { b.x += b.v * f.s * dt; var mg = 30 * b.k + 10; if (b.x > W + mg) b.x = -mg; if (b.x < -mg) b.x = W + mg; });
       if (mom && t - mom.t0 > UP + 3.8) { mom = null; if (queue > 0) { queue--; start(t); } }
     },
     draw: function (ca, cb, t, f) {
       var tt = t * f.s, refl = [];
       ca.lineCap = 'round';
-      bursts.forEach(function (b) {
-        var uu = tt + b.off, u = uu % b.P, cyc = Math.floor(uu / b.P), st;
-        if (cyc !== b.cyc) { b.cyc = cyc; b.st = J4STY[(b.i + cyc) % 4]; b.R = b.R0 * (0.86 + 0.24 * hash(cyc * 1.7 + b.off * 5)); b.cc = b.st === 'willow' ? 3 : order[(b.i + cyc) % order.length]; st = J4ST[b.st];
-          b.parts = j4_parts(b.st, Math.round((b.R > 70 ? 40 : 30) * st.n * (v.desk ? 1 : 0.75)), cyc * 13.7 + b.i * 5.1, b.cc, (b.cc + 1 + (cyc % 2)) % 4); b.crackle = b.st === 'peony' && cyc % 2 === 1; }
-        if (u < 1.05) { shell(ca, b.x, base, b.x, b.y, u / 1.05, 1.05, TIP[b.cc], spr[b.cc], LA * 0.8 * b.dim * (1 - u / 1.05 * 0.3)); return; }
-        st = J4ST[b.st]; var w = u - 1.05; if (w > st.life) return;
-        var a = LA * b.dim * (w < 0.5 ? 1 : Math.pow(Math.max(0, 1 - (w - 0.5) / (st.life - 0.5)), 1.3));
-        // a drifting puff of smoke, then the flash and glow, then the particles (added light at night)
-        b7_glowAt(ca, smoke, b.x + w * 5, b.y + w * b.R * 0.1, b.R * (1.2 + w * 0.35), (dk ? 0.08 : 0.16) * b.dim * Math.min(1, w / 0.4) * (1 - w / st.life));
-        if (dk) ca.globalCompositeOperation = 'lighter';
-        b7_glowAt(ca, spr[b.cc], b.x, b.y, b.R * 2 * (0.4 + 0.6 * Math.min(1, w / 0.6)), a * (dk ? 0.32 : 0.18) + (w < 0.22 ? (0.22 - w) * 3 : 0));
-        drawFW(ca, b, w, a, tt);
-        ca.globalCompositeOperation = 'source-over'; ca.globalAlpha = 1;
-        refl.push([spr[b.cc], b.x, base + (base - b.y) * 0.45, b.R * 0.75, a * (dk ? 0.36 : 0.24), 2.2]);
-      });
+      fw.draw(ca, cb, t, f); ca.globalAlpha = 1; ca.globalCompositeOperation = 'source-over'; ca.lineCap = 'round';
       var mT = mom ? t - mom.t0 : -1;
       if (mom && mT < UP) shell(ca, mom.x0, base, BP.x, BP.y, mT / UP, UP, dk ? '#FFF0C8' : '#C8404D', sprStar, 1);
       if (mom && mT >= UP) {
@@ -16182,9 +16370,9 @@ ENGINES.july4 = function (A, v, dk) {
       var bump = null; if (mom) { var Tb = mT - UP; if (Tb > 0 && Tb < 3) bump = {x: -R.wl + (W + 2 * R.wl) * (Tb / 3), h: 16 * b7_bell(Tb / 3) * (v.desk ? 1 : 0.7)}; }
       for (i = 0; i < xs.length; i++) Y[i] = by(xs[i], tt, bump);
       var n = xs.length, s;
-      ca.fillStyle = R.wht; ca.beginPath(); for (i = 0; i < n; i++) ca.lineTo(xs[i], Y[i]); for (i = n - 1; i >= 0; i--) ca.lineTo(xs[i], Y[i] + 7 * R.sw + 0.6); ca.fill();
+      ca.fillStyle = R.wht; ca.beginPath(); for (i = 0; i < n; i++) ca.lineTo(xs[i], Y[i]); for (i = n - 1; i >= 0; i--) ca.lineTo(xs[i], Y[i] + (R.n || 7) * R.sw + 0.6); ca.fill();
       ca.fillStyle = R.red; ca.beginPath();
-      for (s = 0; s < 7; s += 2) { ca.moveTo(xs[0], Y[0] + s * R.sw); for (i = 1; i < n; i++) ca.lineTo(xs[i], Y[i] + s * R.sw); for (i = n - 1; i >= 0; i--) ca.lineTo(xs[i], Y[i] + (s + 1) * R.sw + 0.6); ca.closePath(); }
+      for (s = 0; s < (R.n || 7); s += 2) { ca.moveTo(xs[0], Y[0] + s * R.sw); for (i = 1; i < n; i++) ca.lineTo(xs[i], Y[i] + s * R.sw); for (i = n - 1; i >= 0; i--) ca.lineTo(xs[i], Y[i] + (s + 1) * R.sw + 0.6); ca.closePath(); }
       ca.fill();
       ca.strokeStyle = R.edge; ca.lineWidth = 2; ca.lineJoin = 'round'; ca.beginPath(); for (i = 0; i < n; i++) ca.lineTo(xs[i], Y[i] + 1.5); ca.stroke();
       ca.fillStyle = A.starCol;
@@ -16252,10 +16440,14 @@ ENGINES.thanksgiving = function (A, v, dk) {
     step: function (dt, t, f) {
       var w = wind(t * f.s);
       leaves.forEach(function (L) {
-        L.x += w * L.k * f.s * dt; L.y += (7 + 5 * L.k + Math.sin(t * 0.9 * f.s + L.ph) * 12 * f.a) * f.s * dt;
-        L.rot += L.sp * (0.4 + w / 30) * f.s * dt; L.fl += (0.8 + w / 40) * f.s * dt;
-        var edge = Math.min(1, (gy - L.y) / 60); L.a = Math.max(0, edge);
-        if (L.x > W + 40 || L.y > gy) { L.x = -40 - Math.random() * 60; L.y = Math.random() * gy * 0.85; }
+        // a leaf drifts down to its own spot on the ground, settles flat for a moment, then fades there, never in mid-air
+        if (L.land === undefined) L.land = gy + 6 + Math.random() * (H - gy - 16);
+        if (L.rest === undefined) {
+          L.x += w * L.k * f.s * dt; L.y += (7 + 5 * L.k + Math.sin(t * 0.9 * f.s + L.ph) * 12 * f.a) * f.s * dt;
+          L.rot += L.sp * (0.4 + w / 30) * f.s * dt; L.fl += (0.8 + w / 40) * f.s * dt;
+          if (L.y >= L.land) { L.y = L.land; L.rest = 0; }
+        } else { L.rest += dt; L.fl += (Math.round(L.fl / Math.PI) * Math.PI - L.fl) * Math.min(1, dt * 6); L.a = Math.max(0, 1 - Math.max(0, L.rest - 2.5) / 1.5); }
+        if (L.x > W + 40 || L.a <= 0) { L.x = -40 - Math.random() * 60; L.y = Math.random() * gy * 0.85; L.rest = undefined; L.land = undefined; L.a = 1; }
       });
       apples.forEach(function (a) {
         var u = t - a.t0;

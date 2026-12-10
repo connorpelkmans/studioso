@@ -44,9 +44,9 @@ const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "applicat
         const svgUrl = s => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
         const out = {scene: {}, big: {}, comp: {}};
         if (SBSCENE.has(id)) for (const dk of [0, 1]) {
-          const s = SBSCENE.svg(id, !!dk, 480, 300); if (!s) return {err: "no scene"}; out.scene[id + "-" + (dk ? "d" : "l")] = await pic(svgUrl(s), 480, 300);
+          const s = SBSCENE.svg(id, !!dk, 960, 600); if (!s) return {err: "no scene"}; out.scene[id + "-" + (dk ? "d" : "l")] = await pic(svgUrl(s), 480, 300);
           // and a large one for the preview drawn big (Build Your Look), sharp on a phone's or a laptop's screen
-          const b = SBSCENE.svg(id, !!dk, 480, 300); out.big[id + "-" + (dk ? "d" : "l")] = await pic(svgUrl(b), 1152, 720);
+          const b = SBSCENE.svg(id, !!dk, 960, 600); out.big[id + "-" + (dk ? "d" : "l")] = await pic(svgUrl(b), 1152, 720);
         }
         await new Promise(r => setTimeout(r, 50));   // the companions are drawn in full once their pack is here
         const t = __sbComp.themes().find(x => x.theme === id);

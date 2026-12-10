@@ -52,8 +52,12 @@ for i in range(n):
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.waitForFunction(() => window.SBPACKS && window.SBSCENE && SBSCENE.liveStep, null, {timeout: 30000});
     const ids = Object.keys(PS.manifest().packs).filter(id => id !== "sfx" && (!process.env.ONLY || process.env.ONLY.split(",").includes(id)));
+    // New Year's billboard counts down live from the device's clock; a video would freeze a time that's wrong the moment it's seen,
+    // so it's recorded on New Year's Day (the sign then celebrates), and last, since the page's clock stays fixed after
+    ids.sort((a, b) => (a === "newyear") - (b === "newyear"));
     fs.mkdirSync(OUT, {recursive: true});
     for (const id of ids) {
+      if (id === "newyear") await page.clock.setFixedTime(new Date(new Date().getFullYear() + 1, 0, 1, 12));
       const ok = await page.evaluate(async id => (await SBPACKS.want(id)) && SBSCENE.has(id) && SBSCENE.animated(id), id);
       if (!ok) { still++; continue; }
       for (const dk of [0, 1]) {
