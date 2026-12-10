@@ -83,6 +83,12 @@
       c.removeAttribute("open"); c.classList.add("sm-ghost-sheet");
       // a toast shown in the sheet stays behind on the page (a copy here would share its id)
       c.querySelectorAll("#toast").forEach(x => x.remove());
+      // its drawings get ids of their own: a copy sharing them points its gradients at the closed (hidden) sheet's, which don't paint,
+      // so a companion went black and white for the moment the sheet faded
+      const idm = new Map(); c.querySelectorAll("[id]").forEach(e => { const n = e.id + "-smg"; idm.set(e.id, n); e.id = n; });
+      if (idm.size) c.querySelectorAll("*").forEach(e => { for (const a of [...e.attributes]) { const v = a.value; if (v.indexOf("#") < 0) continue;
+        const w = v.replace(/url\(\s*['"]?#([^)'"\s]+)['"]?\s*\)/g, (m, id) => idm.has(id) ? `url(#${idm.get(id)})` : m).replace(/^#(.+)$/, (m, id) => (a.name === "href" || a.name === "xlink:href") && idm.has(id) ? "#" + idm.get(id) : m);
+        if (w !== v) e.setAttribute(a.name, w); } });
       const cs = getComputedStyle(d), box = {};
       ["display", "flexDirection", "background", "backgroundColor", "color", "border", "borderRadius", "padding", "boxShadow", "overflow", "fontFamily", "fontSize", "boxSizing"].forEach(k => { box[k] = cs[k]; });
       Object.assign(c.style, box, {position: "fixed", left: r.left + "px", top: r.top + "px", right: "auto", bottom: "auto", width: r.width + "px", height: r.height + "px", margin: "0", maxHeight: "none", maxWidth: "none", transform: "none", animation: "none"});
