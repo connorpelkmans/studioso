@@ -27,11 +27,12 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
         const col = document.querySelector(".cp-acc-panel:not([hidden]) .cp-tints"), allCust = [...document.querySelectorAll(".cp-acc-cust")].filter(x => x.offsetParent);
         const bar = document.querySelector(".cp-acc-tabs"), r = bar.getBoundingClientRect(), last = tabs[tabs.length - 1].getBoundingClientRect();
         return {tabs: tabs.length, vis: vis.length, sel: tabs.filter(t => t.getAttribute("aria-selected") === "true").length,
-          colorsBelow: !!col && !!(bar.compareDocumentPosition(col) & Node.DOCUMENT_POSITION_FOLLOWING), names: allCust.map(x => [...x.querySelectorAll(".cp-tint-n")].map(n => n.textContent).join("+")), fits: last.right <= r.right + 1};
+          colorsBelow: !!col && !!(bar.compareDocumentPosition(col) & Node.DOCUMENT_POSITION_FOLLOWING), names: allCust.map(x => [...x.querySelectorAll(".cp-tint-n")].map(n => n.textContent).join("+")), fits: last.right <= r.right + 1, dots: document.querySelectorAll(".cp-acc-tab i").length};
       });
       ok(s.tabs >= 4 && s.vis === 1 && s.sel === 1, `${w}px: ${s.tabs} category tabs, one panel shown at a time`);
       ok(s.colorsBelow && s.names.length === 1 && /Hat/.test(s.names[0]) && !/Scarf/.test(s.names[0]), `${w}px: under the tabs, the Hats tab shows only the hat's colour: ` + JSON.stringify(s.names));
       ok(s.fits, `${w}px: every tab fits without scrolling the tab row`);
+      ok(s.dots === 0, `${w}px: no dots on the tabs (a dot reads as "new", and wearing something there is not news)`);
       await page.click('.cp-acc-tab[data-acc-tab="2"]'); await page.waitForTimeout(200);
       const t2 = await page.evaluate(() => [document.querySelector('.cp-acc-tab[data-acc-tab="2"]').getAttribute("aria-selected"), document.querySelectorAll(".cp-acc-panel:not([hidden])").length, document.querySelector(".cp-acc-panel:not([hidden])").id]);
       ok(t2[0] === "true" && t2[1] === 1 && t2[2] === "cpap-2", `${w}px: tapping a tab switches to that group`);
