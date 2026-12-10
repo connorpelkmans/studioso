@@ -15,15 +15,15 @@
     theme: "stpatricks",
     companions: [
       {
-        id: "stpatricks-shamrock", name: "Clover", kind: "Shamrock Sprite", pose: "float",
-        bio: "A lucky little shamrock who floats along on three soft leaves.",
+        id: "stpatricks-shamrock", name: "Clover", kind: "Four-Leaf Clover", pose: "float",
+        bio: "A lucky little four-leaf clover who floats along to bring you luck.",
         idle: ["wingFlutter", "sparkle", "spin"], cheer: "spin",
         parts: {
           back: `${LG("stpatricks-shamrock-w", [[0, "#A6EDB5"], [0.5, "#55C77F"], [1, "#2E9A57"]])}
-            <g transform="translate(60 52) scale(1.36 1.22)"><path d="${LEAF}" fill="url(#stpatricks-shamrock-w)" ${OW(2.3)}/><path d="${VEIN}" fill="none" stroke="#DDF8E3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+            <g transform="translate(52.2 55.2) rotate(-45) scale(1.24 1.12)"><path d="${LEAF}" fill="url(#stpatricks-shamrock-w)" ${OW(2.3)}/><path d="${VEIN}" fill="none" stroke="#DDF8E3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(67.8 55.2) rotate(45) scale(1.24 1.12)"><path d="${LEAF}" fill="url(#stpatricks-shamrock-w)" ${OW(2.3)}/><path d="${VEIN}" fill="none" stroke="#DDF8E3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>`,
           tail: {svg: `${LINE("M60 78C60 90 62 99 69 106", "#3E9E5E", 3.2)}`, pivot: [60, 80]},
-          wingL: {svg: `<g transform="translate(50.5 68.5) rotate(-120) scale(1.36 1.22)"><path d="${LEAF}" fill="url(#stpatricks-shamrock-w)" ${OW(2.3)}/><path d="${VEIN}" fill="none" stroke="#DDF8E3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>`, pivot: [51, 68]},
-          wingR: {svg: `<g transform="translate(69.5 68.5) rotate(120) scale(1.36 1.22)"><path d="${LEAF}" fill="url(#stpatricks-shamrock-w)" ${OW(2.3)}/><path d="${VEIN}" fill="none" stroke="#DDF8E3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>`, pivot: [69, 68]},
+          wingL: {svg: `<g transform="translate(52.2 70.8) rotate(-135) scale(1.24 1.12)"><path d="${LEAF}" fill="url(#stpatricks-shamrock-w)" ${OW(2.3)}/><path d="${VEIN}" fill="none" stroke="#DDF8E3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>`, pivot: [52, 71]},
+          wingR: {svg: `<g transform="translate(67.8 70.8) rotate(135) scale(1.24 1.12)"><path d="${LEAF}" fill="url(#stpatricks-shamrock-w)" ${OW(2.3)}/><path d="${VEIN}" fill="none" stroke="#DDF8E3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>`, pivot: [68, 71]},
           body: `${RG("stpatricks-shamrock-g", [[0, "#DDF9E2"], [0.6, "#90DEA5"], [1, "#52B975"]], 0.42, 0.36, 0.7)}
             <circle cx="60" cy="63" r="19.5" fill="url(#stpatricks-shamrock-g)" ${O}/>
             <path d="M45.5 60Q46 51.5 52.5 48" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`
