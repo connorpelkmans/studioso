@@ -11566,6 +11566,8 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   html.rail-off body:has(#view .sess-head) nav.tabs{transform:translateX(-100%);visibility:hidden}
   html.rail-off body:has(#view .sess-head) .rail-tog{left:10px}
   html.rail-off body:has(#view .sess-head) .rail-tog svg{transform:scaleX(-1)}
+  /* the theme carries on into the strip the menu leaves: the scene mirrored at its left edge, live animation and all */
+  html.rail-off body:has(#view .sess-head) #sceneArt{-webkit-box-reflect:left;contain:size layout style}
 }
 @media (prefers-reduced-motion:reduce){.rail-tog,nav.tabs,body{transition:none!important}}
 /* Study session pause button: the school sync circle's look and row, just left of it (or in its spot when it isn't there) */

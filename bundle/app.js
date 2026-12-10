@@ -33233,7 +33233,10 @@ const SCN20 = (() => {
   }
   function geometry(){
     const nav = document.querySelector("nav.tabs"), r = nav && nav.getBoundingClientRect(), IH = screenH();
-    const side = r && r.left < 4 && r.height > IH * 0.6 ? Math.round(r.right) : 0;
+    // with the menu tucked away in a session (99-rail-toggle.js) the scene keeps its place and size: the strip the menu
+    // leaves is filled by the scene's mirror (103-phone-design.css), so nothing is laid out again mid-session
+    const tucked = r && document.documentElement.classList.contains("rail-off") && r.right < 4 && r.width > 0;
+    const side = tucked ? Math.round(r.width) : r && r.left < 4 && r.height > IH * 0.6 ? Math.round(r.right) : 0;
     const floating = r && r.left >= 4 && r.right <= innerWidth - 4;
     const foot = r && !side && !floating && r.top > IH * 0.6 ? Math.max(0, Math.round(innerHeight - r.top - 4)) : 0;
     const W = Math.max(1, innerWidth - side), H = Math.max(1, IH - foot), desk = W / H >= 0.9;
@@ -68144,6 +68147,10 @@ var COMP_ACC_MORE = K => {
     const sideNav = !!(r && r.width && (rl ? r.right > (document.documentElement.clientWidth || innerWidth) - 4 : r.left < 4) && r.height > innerHeight * 0.6);
     // (the page keeps a gap beside the side menu wide enough for the companion: 103-phone-design.css, body.cp-on .wrap)
     // side: where the menu ends on the left (0 without one); sideR: where it starts on the right (Infinity without one)
+    // with the menu tucked away in a session (99-rail-toggle.js) the companion keeps its usual spot, as if the menu were there,
+    // so it doesn't jump left and then sit under the menu when it comes back
+    const tucked = !rl && r && r.width && document.documentElement.classList.contains("rail-off") && r.right < 4 && r.height > innerHeight * 0.6;
+    if (tucked) return {nav, r, sideNav: true, side: Math.round(r.width), sideR: Infinity, rtl: rl};
     const side = sideNav && !rl ? Math.round(r.right) : 0, sideR = sideNav && rl ? Math.round(r.left) : Infinity;
     return {nav, r, sideNav, side, sideR, rtl: rl};
   }
