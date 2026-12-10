@@ -119529,14 +119529,7 @@ hook("render", tab => {
     if (pend.mock) put("mock", MOMENTS.seen(M.mock, today));
   } catch (e) {}
   pend = {}; shownMock = false;
-  if (tab !== "board") return;
-  // where Today's Plan isn't showing (the Task Board view, or the plan folded), the card goes at the top of the Board
-  // (a card inside the folded or hidden plan doesn't count, and makes way so its ids aren't on the page twice)
-  const v = $("#view"); if (!v || dlg.open || [...v.querySelectorAll(".pmo-card, .gs-card, .sem-card-b")].some(e => e.getClientRects().length)) return;
-  const h = classCard(); if (!h) return;
-  v.querySelectorAll(".pmo-card").forEach(e => e.remove());
-  v.insertAdjacentHTML("afterbegin", h);
-  pend = {};
+  // the class card shows in Today's Plan only: never on the Task Board view (it used to sit at the top of the Board there)
 });
 // the class card follows its class through the chain (notes, cards, exam prep)
 let chainT = 0;
