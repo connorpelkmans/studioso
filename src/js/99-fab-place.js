@@ -2,7 +2,7 @@
 // The round add button (103-phone-design.css) sits just right of the page on a computer, in the margin beside it, rather than over
 // the page's own corner. Measured from where the page really ends, so it follows any width, the side menu and its collapse.
 (function fabPlace(){
-  const root = document.documentElement, GAP = 32, MIN_GAP = 24, BIG = 60, SMALL = 48;
+  const root = document.documentElement, GAP = 36, MIN_GAP = 24, BIG = 60, SMALL = 48, MAX_ROOM = 64;
   const set = on => { if (root.classList.contains("fab-gutter") !== on) root.classList.toggle("fab-gutter", on); };
   // Where the page's content really ends: cards, glows and wide boards can reach past the page's own box, so its children and their
   // children are measured too (anything fixed, like the companion, isn't part of the page)
@@ -14,13 +14,20 @@
   };
   const place = () => {
     const f = document.getElementById("fab"), v = document.getElementById("view");
-    if (!f || !v || innerWidth < 980) { set(false); return; }
+    if (!f || !v || innerWidth < 980) { set(false); root.style.removeProperty("--fab-room"); return; }
     const rtl = getComputedStyle(root).direction === "rtl", r = edges(v);
-    const room = rtl ? r.left : innerWidth - r.right;
+    // the margin as it is without any room this already made (--fab-room narrows the page, 103-phone-design.css)
+    const had = parseFloat(root.style.getPropertyValue("--fab-room")) || 0;
+    let room = (rtl ? r.left : innerWidth - r.right) - had;
+    // a margin a little too narrow for the full button with clear space either side: the page gives up the difference (at most
+    // MAX_ROOM), so the button never squeezes in next to the cards
+    const need = BIG + GAP * 2, extra = room < need && room + MAX_ROOM >= need ? need - room : 0;
+    if (Math.abs(extra - had) >= 1) root.style.setProperty("--fab-room", extra + "px");
+    room += extra;
     // only when the margin can hold it with clear space on both sides; a narrow margin takes a slightly smaller button, centred in it,
     // so it never sits tight against the page's cards; otherwise it keeps its corner
     const size = room >= BIG + GAP * 2 ? BIG : room >= SMALL + MIN_GAP * 2 ? SMALL : 0;
-    if (!size) { set(false); return; }
+    if (!size) { set(false); root.style.removeProperty("--fab-room"); return; }
     const gap = size === BIG ? GAP : Math.floor((room - size) / 2);
     if (root.style.getPropertyValue("--fab-size") !== size + "px") root.style.setProperty("--fab-size", size + "px");
     // where it should start (just past the page) against where it is now; the difference is what to move it by (its fixed box can be

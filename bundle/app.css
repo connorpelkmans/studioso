@@ -11588,7 +11588,7 @@ html.sb-held :is(#sceneArt,#compLayer,#compFront),html.sb-held :is(#sceneArt,#co
 html .fab{width:60px;height:60px;padding:0!important;border-radius:50%!important;display:inline-flex;align-items:center;justify-content:center;gap:0}
 html .fab span{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 html .fab svg{width:28px;height:28px;margin:0;position:static}
-@media (min-width:980px){html.fab-gutter .fab{inset-inline-end:var(--fab-end,32px);width:var(--fab-size,60px);height:var(--fab-size,60px)}}
+@media (min-width:980px){html.fab-gutter #view{margin-inline-end:var(--fab-room,0px)}html.fab-gutter .fab{inset-inline-end:var(--fab-end,32px);width:var(--fab-size,60px);height:var(--fab-size,60px)}}
 /* Flashcards, after the answer: the companion's face already sits beside Explain This, so the button carries no small icon of its own
    (the one AI button without it; everywhere else the icon stays) */
 .fc-buddy .explain-row .ai-btn > :is(svg.ai-ic,.ai-ic,.cp-ai-face){display:none}

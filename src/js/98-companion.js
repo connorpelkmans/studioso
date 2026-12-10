@@ -3587,6 +3587,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   // Each copy of the face gets its own gradient and clip ids
   let faceN = 0;
   const faceIds = html => { const n = "f" + (++faceN); return html.replace(/\bid="([^"]+)"/g, (m, id) => `id="${id}-${n}"`).replace(/url\(#([^)]+)\)/g, (m, id) => `url(#${id}-${n})`).replace(/href="#([^"]+)"/g, (m, id) => `href="#${id}-${n}"`); };
+  // A face drawn again (a page or tab redrawn) would start its looping motions, like an accessory's bob, from the beginning, so they'd
+  // jump on every switch. Each loop is set on the page's own clock instead: a new copy carries on exactly where the last one was.
+  const faceClock = el => { try { el.getAnimations({subtree: true}).forEach(a => { const t = a.effect && a.effect.getTiming && a.effect.getTiming(); if (t && t.iterations === Infinity && a.startTime !== 0) a.startTime = 0; }); } catch (e) {} };
   function swapFaces(root){
     const html = faceFor();
     const icons = (root || document).querySelectorAll ? (root || document).querySelectorAll("svg.ai-ic:not(.cp-ai-keep)") : [];
@@ -3599,8 +3602,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       w.innerHTML = faceIds(html);
       ic.replaceWith(w);
       ic.classList.remove("ai-ic"); ic.classList.add("ai-ic-orig"); ic.style.display = "none"; w.appendChild(ic);
+      faceClock(w);
     });
-    document.querySelectorAll(".cp-ai-face").forEach(el => { if (el.dataset.sig !== faceSig) { const orig = el.querySelector(":scope > svg.ai-ic-orig"); el.innerHTML = faceIds(html); if (orig) el.appendChild(orig); el.dataset.sig = faceSig; el.title = aiName(); el.style.setProperty("--cp-wear", wearColor(cur)); } });
+    document.querySelectorAll(".cp-ai-face").forEach(el => { if (el.dataset.sig !== faceSig) { const orig = el.querySelector(":scope > svg.ai-ic-orig"); el.innerHTML = faceIds(html); if (orig) el.appendChild(orig); el.dataset.sig = faceSig; el.title = aiName(); el.style.setProperty("--cp-wear", wearColor(cur)); faceClock(el); } });
   }
   function faceSwapNow(){ try { swapFaces(document); } catch (e) {} faceSoon(); }
   let faceQ = 0;
