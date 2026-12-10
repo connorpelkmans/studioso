@@ -67661,10 +67661,12 @@ var COMP_ACC_MORE = K => {
   /* ---------------- More animated Legendaries: the ones students ask for ---------------- */
   FACE.push(
     // shades with a rainbow shimmer sweeping across the lenses
+    // the rainbow slides 48px a loop (cpa-flow) and repeats every 48px across, so it loops unseen as long as the strip covers the
+    // lens the whole way: it reaches the lens's width plus the 48px slide (a strip sized to the lens ran short on small glasses)
     {id: "holoshades", name: "Hologram Shades", rarity: "legendary", def: "#C0C6D4", anim: true, art: g => {
       const lens = R => `M${f(-R * 1.1)} ${f(-R * .7)}H${f(R * 1.05)}Q${f(R * 1.15)} ${f(R * .4)} ${f(R * .4)} ${f(R * .9)}Q${f(-R * .4)} ${f(R * 1.1)} ${f(-R * .95)} ${f(R * .5)}Q${f(-R * 1.2)} ${f(-R * .1)} ${f(-R * 1.1)} ${f(-R * .7)}Z`;
       return `<defs><linearGradient id="cpaHolo" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="21.6" y2="7.2" spreadMethod="reflect"><stop offset="0" stop-color="#FF7AC8"/><stop offset=".33" stop-color="#7CF5FF"/><stop offset=".66" stop-color="#B7FF7A"/><stop offset="1" stop-color="#B57BFF"/></linearGradient><clipPath id="cpaHoloC"><path d="${lens(g.R)}"/></clipPath></defs>
-        ${bridge(g, 2.4, 1.6, WS("#C0C6D4"))}${temples(g, 1.4, WS("#C0C6D4"))}${pair(g, R => `<path d="${lens(R)}" fill="#3A3450"/><g clip-path="url(#cpaHoloC)">${A("flow", `<rect x="${f(-R * 6)}" y="${f(-R * 2)}" width="${f(R * 12)}" height="${f(R * 4)}" fill="url(#cpaHolo)" opacity=".85"/>`, "animation-duration:4s")}${A("sweep", `<path d="M${f(-R * .5)} ${f(-R * 1.2)}L${f(R * .1)} ${f(-R * 1.2)}L${f(-R * .5)} ${f(R * 1.2)}L${f(-R * 1.1)} ${f(R * 1.2)}Z" fill="#fff" opacity=".85"/>`, `--sw:${f(R * 2.6)}px`)}</g><path d="${lens(R)}" fill="none" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="${lens(R)}" fill="none" ${WS("#C0C6D4")} stroke-width="1.8" stroke-linejoin="round"/>${shine(R)}`)}
+        ${bridge(g, 2.4, 1.6, WS("#C0C6D4"))}${temples(g, 1.4, WS("#C0C6D4"))}${pair(g, R => `<path d="${lens(R)}" fill="#3A3450"/><g clip-path="url(#cpaHoloC)">${A("flow", `<rect x="${f(-R * 1.4 - 50)}" y="${f(-R * 2)}" width="${f(R * 2.8 + 52)}" height="${f(R * 4)}" fill="url(#cpaHolo)" opacity=".85"/>`, "animation-duration:4s")}${A("sweep", `<path d="M${f(-R * .5)} ${f(-R * 1.2)}L${f(R * .1)} ${f(-R * 1.2)}L${f(-R * .5)} ${f(R * 1.2)}L${f(-R * 1.1)} ${f(R * 1.2)}Z" fill="#fff" opacity=".85"/>`, `--sw:${f(R * 2.6)}px`)}</g><path d="${lens(R)}" fill="none" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="${lens(R)}" fill="none" ${WS("#C0C6D4")} stroke-width="1.8" stroke-linejoin="round"/>${shine(R)}`)}
         ${tw(g.lx - g.R * 1.6, g.y - g.R * 1.3, 2.6, 0)}${tw(g.rx + g.R * 1.6, g.y + g.R, 2.2, 1)}`; }}
   );
   /* ---------------- Animated, round two: motion big enough to see at companion size ---------------- */
@@ -71368,6 +71370,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   // Each copy of the face gets its own gradient and clip ids
   let faceN = 0;
   const faceIds = html => { const n = "f" + (++faceN); return html.replace(/\bid="([^"]+)"/g, (m, id) => `id="${id}-${n}"`).replace(/url\(#([^)]+)\)/g, (m, id) => `url(#${id}-${n})`).replace(/href="#([^"]+)"/g, (m, id) => `href="#${id}-${n}"`); };
+  // A face drawn again (a page or tab redrawn) would start its looping motions, like an accessory's bob, from the beginning, so they'd
+  // jump on every switch. Each loop is set on the page's own clock instead: a new copy carries on exactly where the last one was.
+  const faceClock = el => { try { el.getAnimations({subtree: true}).forEach(a => { const t = a.effect && a.effect.getTiming && a.effect.getTiming(); if (t && t.iterations === Infinity && a.startTime !== 0) a.startTime = 0; }); } catch (e) {} };
   function swapFaces(root){
     const html = faceFor();
     const icons = (root || document).querySelectorAll ? (root || document).querySelectorAll("svg.ai-ic:not(.cp-ai-keep)") : [];
@@ -71380,8 +71385,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       w.innerHTML = faceIds(html);
       ic.replaceWith(w);
       ic.classList.remove("ai-ic"); ic.classList.add("ai-ic-orig"); ic.style.display = "none"; w.appendChild(ic);
+      faceClock(w);
     });
-    document.querySelectorAll(".cp-ai-face").forEach(el => { if (el.dataset.sig !== faceSig) { const orig = el.querySelector(":scope > svg.ai-ic-orig"); el.innerHTML = faceIds(html); if (orig) el.appendChild(orig); el.dataset.sig = faceSig; el.title = aiName(); el.style.setProperty("--cp-wear", wearColor(cur)); } });
+    document.querySelectorAll(".cp-ai-face").forEach(el => { if (el.dataset.sig !== faceSig) { const orig = el.querySelector(":scope > svg.ai-ic-orig"); el.innerHTML = faceIds(html); if (orig) el.appendChild(orig); el.dataset.sig = faceSig; el.title = aiName(); el.style.setProperty("--cp-wear", wearColor(cur)); faceClock(el); } });
   }
   function faceSwapNow(){ try { swapFaces(document); } catch (e) {} faceSoon(); }
   let faceQ = 0;
@@ -123557,7 +123563,7 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
 // The round add button (103-phone-design.css) sits just right of the page on a computer, in the margin beside it, rather than over
 // the page's own corner. Measured from where the page really ends, so it follows any width, the side menu and its collapse.
 (function fabPlace(){
-  const root = document.documentElement, GAP = 32, MIN_GAP = 24, BIG = 60, SMALL = 48;
+  const root = document.documentElement, GAP = 36, MIN_GAP = 24, BIG = 60, SMALL = 48, MAX_ROOM = 64;
   const set = on => { if (root.classList.contains("fab-gutter") !== on) root.classList.toggle("fab-gutter", on); };
   // Where the page's content really ends: cards, glows and wide boards can reach past the page's own box, so its children and their
   // children are measured too (anything fixed, like the companion, isn't part of the page)
@@ -123569,13 +123575,20 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
   };
   const place = () => {
     const f = document.getElementById("fab"), v = document.getElementById("view");
-    if (!f || !v || innerWidth < 980) { set(false); return; }
+    if (!f || !v || innerWidth < 980) { set(false); root.style.removeProperty("--fab-room"); return; }
     const rtl = getComputedStyle(root).direction === "rtl", r = edges(v);
-    const room = rtl ? r.left : innerWidth - r.right;
+    // the margin as it is without any room this already made (--fab-room narrows the page, 103-phone-design.css)
+    const had = parseFloat(root.style.getPropertyValue("--fab-room")) || 0;
+    let room = (rtl ? r.left : innerWidth - r.right) - had;
+    // a margin a little too narrow for the full button with clear space either side: the page gives up the difference (at most
+    // MAX_ROOM), so the button never squeezes in next to the cards
+    const need = BIG + GAP * 2, extra = room < need && room + MAX_ROOM >= need ? need - room : 0;
+    if (Math.abs(extra - had) >= 1) root.style.setProperty("--fab-room", extra + "px");
+    room += extra;
     // only when the margin can hold it with clear space on both sides; a narrow margin takes a slightly smaller button, centred in it,
     // so it never sits tight against the page's cards; otherwise it keeps its corner
     const size = room >= BIG + GAP * 2 ? BIG : room >= SMALL + MIN_GAP * 2 ? SMALL : 0;
-    if (!size) { set(false); return; }
+    if (!size) { set(false); root.style.removeProperty("--fab-room"); return; }
     const gap = size === BIG ? GAP : Math.floor((room - size) / 2);
     if (root.style.getPropertyValue("--fab-size") !== size + "px") root.style.setProperty("--fab-size", size + "px");
     // where it should start (just past the page) against where it is now; the difference is what to move it by (its fixed box can be
