@@ -24920,7 +24920,8 @@ function viewFlashcards(){
   if (ui.fc && ui.fc.mode === "aiquiz") return viewAiQuiz();
   if (ui.deckId && state.decks[ui.deckId]) return viewDeck(state.decks[ui.deckId]);
   ui.deckId = null;
-  if (ui.rvView === "quizzes") return reviewSwitchHtml() + viewQuizzes();
+  // an open quiz is its own page, like an open deck: no Flashcards / Quizzes / Maps strip above it
+  if (ui.rvView === "quizzes") { const open = ui.qzOpen && (f => f && !f.qz.archived)(qzFind(ui.qzOpen)); return (open ? "" : reviewSwitchHtml()) + viewQuizzes(); }
   if (ui.rvView === "maps" && window.SBCMAP) return reviewSwitchHtml() + SBCMAP.listHtml();
   if (ui.rvView === "present" && window.SBPRESENT) return reviewSwitchHtml() + SBPRESENT.listHtml();
   const ds = decksShown().filter(d => ui.filter === "all" || d.courseId === ui.filter).filter(d => fcMatches(d, ui.q));
@@ -25900,6 +25901,36 @@ hook("act", (act, el) => {
   if (act === "qz-reveal") { if (!ui.qzHide) return true; const q = el.closest(".qzd-q"); if (q) q.classList.toggle("qzd-shown"); return true; }
   return false;
 });
+// A deck cover's name never sits under the course chip or the card count above it: a long name that reaches up under them slides
+// down on its card while there's room, then drops to fewer lines, then gets a little smaller. The chips stay where they are. Measured
+// at rest with room to spare for the hover lift (the front card rises 4px)
+function rvTitlesFit(){
+  const v = document.getElementById("view"); if (!v) return;
+  for (const card of v.querySelectorAll(".rv-deck")) {
+    const t = card.querySelector(".rv-f1 .rv-title"), face = card.querySelector(".rv-f1"); if (!t || !face) continue;
+    t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
+    const tops = [...card.querySelectorAll(".rv-chip, .rv-count")];
+    const limit = () => { const r = t.getBoundingClientRect(); let l = -Infinity; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
+    const fits = () => {
+      const r = t.getBoundingClientRect(), l = limit(); if (!r.height || r.top >= l) return true;
+      const room = face.getBoundingClientRect().bottom - 6 - r.bottom, shift = Math.ceil(l - r.top);
+      if (shift <= room) { t.style.translate = `0 ${shift}px`; return true; }
+      return false;
+    };
+    if (fits()) continue;
+    const lh = parseFloat(getComputedStyle(t).lineHeight) || 18;
+    let lines = Math.max(1, Math.round(t.getBoundingClientRect().height / lh)), size = parseFloat(getComputedStyle(t).fontSize) || 15.7;
+    for (let i = 0; i < 6; i++) {
+      if (lines > 1) { lines--; t.style.setProperty("-webkit-line-clamp", String(lines)); }
+      else { size = Math.max(11, size - 1.5); t.style.fontSize = size + "px"; }
+      t.style.removeProperty("translate");
+      if (fits()) break;
+    }
+  }
+}
+hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(rvTitlesFit); });
+addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(rvTitlesFit); });
+try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") rvTitlesFit(); }); } catch (e) {}
 /* ===== module: 01-study-rewards.js: studying that feels rewarding, without the annoying parts ===== */
 /* What the Gizmo study (reports/, LAUNCH-STATS.md's neighbour) found worth copying, done Studyboard's way:
    1. Mochi's Hint: a nudge about the idea before you answer or rate, never the answer itself, in two steps (Hint, Another Hint).
