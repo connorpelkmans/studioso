@@ -11,7 +11,7 @@ const SBPACKS = (() => {
   const LIST = {};
   String((window.SB_LAZY || {}).sceneIds || "").split(" ").forEach(e => { const p = e.split("."); if (p[0] && /^[0-9a-f]{64}$/.test(p[1] || "")) LIST[p[0]] = {sha: p[1], js: p[2] || ""}; });
   const K_IDX = "studyboard:packs", DB = "studyboard-packs", STORE_N = "p";
-  const BOOT = Date.now(), HOLD_MS = 4000, TIMEOUT = 15000, RETRY_MS = 60000;
+  const BOOT = Date.now(), NOTE_MS = 4000, HOLD_MS = 4000, TIMEOUT = 15000, RETRY_MS = 60000;
   const mem = new Map(), wait = new Map(), failed = new Map(), subs = new Set();
   const uidNow = () => { try { return typeof sbUser !== "undefined" && sbUser ? sbUser.id : ""; } catch (e) { return ""; } };
   const has = id => !!LIST[id];
@@ -124,7 +124,8 @@ const SBPACKS = (() => {
     }
     if (!data || !data.ok || typeof data.url !== "string" || !data.grant) throw err("server");
     const g = data.grant;
-    if (g.id !== id || g.sha !== LIST[id].sha || (g.uid || "") !== (uidNow() || "guest")) throw err("server");
+    if (g.id !== id || g.sha !== LIST[id].sha) throw err("server");
+    if ((g.uid || "") !== (uidNow() || "guest")) throw err("server", {wrongUid: true});
     if (typeof PLAN !== "undefined" && PLAN && PLAN.verifyPack) { const v = await PLAN.verifyPack(g); if (v === "forged") throw err("server"); }
     const r = await timed(data.url, {credentials: "omit", cache: "no-store"}, 45000);
     if (!r.ok) throw err(r.status === 404 || r.status === 400 ? "missing" : "server");
@@ -148,6 +149,7 @@ const SBPACKS = (() => {
     // (a refusal is asked again only after 30 minutes, or at once when the plan changes; trouble with the network after a minute)
     const f = failed.get(id); if (f && Date.now() - f.at < (f.why === "denied" || f.why === "missing" ? 30 * 60000 : RETRY_MS) && f.uid === uidNow()) return Promise.resolve(false);
     const uid = uidNow(), su = standIn();
+    let again = false;
     const p = (async () => {
       if (!uid && su) {
         const c = kept(su, id) ? await cacheGet(su, id) : null;
@@ -172,19 +174,28 @@ const SBPACKS = (() => {
         changed(id);
         return true;
       } catch (e) {
+        // the account changed while this was asked (signing in finishing as the app opens: the request went before the session was
+        // back, and the server's answer was for the account that was there then): not a failure, it's asked again for this one
+        if ((uid !== uidNow() || (e.why === "server" && e.wrongUid)) && (tries.get(id) || 0) < 3) { tries.set(id, (tries.get(id) || 0) + 1); again = true; return false; }
         failed.set(id, {at: Date.now(), why: e.why || e.message, uid});
         quiet(id, e.why || e.message);
         changed(id);
         return false;
       }
-    })().finally(() => wait.delete(id));
+    })().finally(() => { wait.delete(id); if (again) { again = false; setTimeout(() => want(id), 400); } });
     wait.set(id, p);
     return p;
   }
   // A theme that couldn't load is shown as the free theme, with one quiet note (once a session for each kind of trouble)
-  const said = new Set();
+  // (the note waits a few seconds: a theme that comes a moment later, from another try, says nothing)
+  const said = new Set(), tries = new Map();
   function quiet(id, why){
-    const k = why === "offline" || why === "timeout" ? "net" : why === "denied" || why === "signin" ? "pro" : "other"; if (said.has(k)) return; said.add(k);
+    // (the sounds-only pack isn't a theme: the theme itself may well be showing)
+    if (!LIST[id] || !LIST[id].js) return;
+    const k = why === "offline" || why === "timeout" ? "net" : why === "denied" || why === "signin" ? "pro" : "other"; if (said.has(k)) return;
+    setTimeout(() => { if (said.has(k) || ready(id) || wait.has(id)) return; said.add(k); quiet1(k); }, NOTE_MS);
+  }
+  function quiet1(k){
     note(k === "net" ? "Your theme will be back when you're online again. The plain theme is showing for now." : k === "pro" ? "That theme is part of Studyboard Pro, so the plain theme is showing." : "Your theme couldn't load right now, so the plain theme is showing. It'll try again soon.");
   }
   // A counted 5-minute preview: the server decides (and counts), and its clock decides when it ends
