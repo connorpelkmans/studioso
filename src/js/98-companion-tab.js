@@ -3189,8 +3189,23 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const mn = document.querySelector(".cpt-main"), fm = document.querySelector(".cpt-form"), pn = document.querySelector(".cpt-pane.cpt-chat");
     if (mn && fm && pn && window.ResizeObserver) { const foot = () => { pn.style.setProperty("--cpt-foot", Math.max(0, Math.round(mn.getBoundingClientRect().bottom - fm.getBoundingClientRect().bottom)) + "px"); };
       foot(); if (T.footRO) T.footRO.disconnect(); T.footRO = new ResizeObserver(foot); T.footRO.observe(mn); }
+    cptFit();
     const sd = $("#cptSide"); if (sd) { T.sideSig = null; sd.addEventListener("keydown", e => { if (e.key === "Escape" && T.side && getComputedStyle(sd).position === "fixed") { e.stopPropagation(); T.side = false; sd.classList.remove("open"); const b = document.querySelector('[data-act="cpt-side"]'); if (b) { b.setAttribute("aria-expanded", "false"); b.focus(); } } }); }
   });
+
+  // On a computer the chat (and the chats beside it, which stretch with it) reaches down to the bottom of the window, whatever sits
+  // above it (a bar asking to set up AI, a long name): measured, not a fixed height, which left a gap under it or ran past the window
+  function cptFit(){
+    const log = document.querySelector("#view .cpt-pane.cpt-chat .cpt-log"), pn = log && log.closest(".cpt-pane");
+    if (!log) return;
+    if (innerWidth < 980 || document.documentElement.classList.contains("ph-lock")) { log.style.removeProperty("height"); log.style.removeProperty("max-height"); return; }
+    const cur = log.getBoundingClientRect().height, bottom = pn.getBoundingClientRect().bottom + scrollY;
+    const h = Math.max(260, Math.round(cur + (innerHeight - 24 - bottom)));
+    if (Math.abs(h - cur) < 2) return;
+    log.style.setProperty("height", h + "px", "important"); log.style.setProperty("max-height", h + "px", "important");
+  }
+  let fitRaf = 0; addEventListener("resize", () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(cptFit); });
+  try { document.fonts && document.fonts.ready.then(() => cptFit()); } catch (e) {}
 
   /* Actions */
   hook("act", (act, el, id) => {
