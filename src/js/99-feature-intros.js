@@ -51,7 +51,7 @@
     return null;
   }
   function html(f, i){
-    return `<div class="sheet fi-sheet" style="--fc:${f.color}">
+    return `<div class="sheet fi-sheet" data-unasked style="--fc:${f.color}">
       <div class="fi-hero"><button type="button" class="icon-btn fi-x" data-fi="later" aria-label="Close">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button><span class="fi-ic">${f.icon()}</span></div>
       <div class="sheet-body fi-body">
         <span class="fi-eyebrow">New for You</span>

@@ -304,18 +304,21 @@
   #view .nu-acts svg{margin-right:2px}
 }
 
-/* Desktop: a task's sheet footer like every other sheet: tools on the left, Mark Done and Edit on the right, one row */
+/* Desktop: a task's sheet footer in two even rows, the same for every task: its tools (Focus, Writing Studio, Stuck? ...) share the
+   first row, Mark Done and Edit split the second. (Fitting the tools beside Mark Done and Edit wrapped raggedly whenever they were
+   a little too wide, like Focus and Writing Studio with its "1 free this term") */
 @media (min-width:481px){
-  .sheet-foot.tv-foot{flex-direction:row;align-items:center;flex-wrap:wrap}
-  .tv-foot .tv-row{width:auto}
-  .tv-foot .tv-row > .btn{flex:none}
-  .tv-foot .tv-row:last-child{margin-left:auto}
-  /* three tools don't fit beside Mark Done and Edit: two full rows instead of a ragged wrap, each row's buttons sharing it evenly */
-  .sheet-foot.tv-foot:has(> .tv-tools > .btn:nth-child(3)){flex-direction:column;align-items:stretch;flex-wrap:nowrap}
-  .tv-foot:has(> .tv-tools > .btn:nth-child(3)) .tv-row{width:100%;margin-left:0}
-  .tv-foot:has(> .tv-tools > .btn:nth-child(3)) .tv-row > .btn{flex:1 1 0}
-  .tv-foot:has(> .tv-tools > .btn:nth-child(3)) .tv-tools > .btn{flex:1 1 auto;padding-left:12px;padding-right:12px}
+  .sheet-foot.tv-foot{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
+  .tv-foot .tv-row{width:100%;margin-left:0}
+  .tv-foot .tv-row > .btn{flex:1 1 0}
+  .tv-foot .tv-tools > .btn{flex:1 1 auto;padding-left:12px;padding-right:12px}
 }
+/* The tools always stay one row (two rows at most in all, with Mark Done and Edit): a button's note ("1 free this term", "2 free ·
+   next ones Mon", a Writing Studio step) goes on a small second line under its name, instead of making the button so wide the row
+   wrapped to a third line */
+.tv-foot .tv-tools{flex-wrap:nowrap}
+.tv-tools > .btn:has(> .free-tag, > .ws-step){display:grid;grid-template-columns:auto minmax(0, auto);justify-content:center;align-items:center;column-gap:6px;row-gap:1px;padding-block:5px;white-space:nowrap}
+.tv-tools > .btn > :is(.free-tag, .ws-step){grid-column:1 / -1;grid-row:2;justify-self:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.72rem;line-height:1.15;padding:0;background:none}
 
 /* ===== One dropdown arrow everywhere =====
    Every folding section (details > summary) gets the same thin chevron after its title: same size, line, colour and turn

@@ -19651,7 +19651,8 @@ function qodPop(html, cls){
   document.body.appendChild(w);
   const close = () => { w.classList.add("out"); setTimeout(() => w.remove(), 260); document.removeEventListener("keydown", esc2); };
   const esc2 = e => { if (e.key === "Escape") close(); };
-  w.addEventListener("click", e => { if (e.target === w || e.target.closest("[data-qod-close]")) close(); });
+  // it showed up on its own, often mid-click somewhere else: only its own buttons (or Escape) put it away, never a tap beside it
+  w.addEventListener("click", e => { if (e.target.closest("[data-qod-close]")) close(); });
   document.addEventListener("keydown", esc2);
   requestAnimationFrame(() => w.classList.add("in"));
   const b = w.querySelector("[data-qod-close]"); if (b) b.focus();
@@ -20557,7 +20558,9 @@ function openSheet(html, onSubmit){
 const sheetFocus = el => { if (!el || !window.matchMedia("(min-width:601px)").matches) return; try { el.focus(); if (el.select) el.select(); } catch (e) {} };
 // A backdrop tap closes a sheet only when it both started and ended on the backdrop (not a text selection dragged out)
 const backdropClose = (d, close) => { let down = false; d.addEventListener("pointerdown", e => { down = e.target === d; }); d.addEventListener("click", e => { const was = down; down = false; if (e.target === d && was) close(); }); };
-backdropClose(dlg, () => { keepAway = true; dlgClose(); setTimeout(() => { if (dlg.open) keepAway = false; }, 0); }); backdropClose($("#pomoDlg"), () => $("#pomoDlg").close());
+// a sheet that opened by itself (a feature intro, data-unasked) isn't put away by a tap beside it: it can come up mid-click, and that
+// click closed it before it was read. Its own buttons, its close button and Escape do.
+backdropClose(dlg, () => { if (dlg.querySelector("[data-unasked]")) return; keepAway = true; dlgClose(); setTimeout(() => { if (dlg.open) keepAway = false; }, 0); }); backdropClose($("#pomoDlg"), () => $("#pomoDlg").close());
 dlg.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && dlgGuard && dlgGuard()) { e.preventDefault(); dlgClose(); } });
 dlg.addEventListener("cancel", e => { if (dlgGuard && dlgGuard()) { e.preventDefault(); dlgClose(); return; } keepAway = true; });
 dlg.addEventListener("close", () => { dlgGuard = null; });
@@ -135805,7 +135808,7 @@ ui._day = todayISO();
     return null;
   }
   function html(f, i){
-    return `<div class="sheet fi-sheet" style="--fc:${f.color}">
+    return `<div class="sheet fi-sheet" data-unasked style="--fc:${f.color}">
       <div class="fi-hero"><button type="button" class="icon-btn fi-x" data-fi="later" aria-label="Close">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button><span class="fi-ic">${f.icon()}</span></div>
       <div class="sheet-body fi-body">
         <span class="fi-eyebrow">New for You</span>
