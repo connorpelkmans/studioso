@@ -98040,7 +98040,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function printBtn(kind, exam){
     if (inPreview()) return "";
     const left = P.locked() ? printLeft() : Infinity;
-    const tag = !P.locked() ? "" : left > 0 ? `<span class="mini free-tag pr-free-tag">${esc(PLAN.freeLabel("print", {n: left}))}</span>` : PRO_BADGE;
+    // the note in two lengths: "1 free this term" beside the name, and "1 free" as a corner tag where the row is short of room (phones)
+    const tag = !P.locked() ? "" : left > 0 ? `<span class="mini free-tag pr-free-tag"><span class="pr-ft-l">${esc(PLAN.freeLabel("print", {n: left}))}</span><span class="pr-ft-s">${esc(PLAN.freeLabel("print", {n: left, as: "short"}))}</span></span>` : PRO_BADGE;
     return `<button type="button" class="btn small pro-tab-btn pr-btn" data-act="pro-pr-open" data-id="${esc(kind)}"${exam ? ` data-exam="${esc(exam)}"` : ""} title="${esc(TIPS[kind] || "Print, or save as a PDF")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PRINT_ICON}</svg><span>Print</span>${tag ? " " + tag : ""}</button>`;
   }
   hook("act", (act, el, id) => {

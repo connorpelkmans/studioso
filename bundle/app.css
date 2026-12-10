@@ -11708,6 +11708,18 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
    theirs inline, where a corner tag would sit on the row above */
 html :is(.btn, button, summary):has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *){position:relative;overflow:visible}
 html :is(.btn, button, summary):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *) > .pro-badge{position:absolute;top:-7px;right:-5px;margin:0!important;font-size:.5rem;line-height:1.25;padding:1px 4px;border-radius:5px;transform:none;z-index:1;pointer-events:none;vertical-align:baseline}
+
+/* Print's free note: "1 free this term" beside its name; on a phone, where the tab's buttons (Coach, Print, Options on Grades) share
+   one row, a small "1 free" tag on the corner like the PRO tag, so the three fit side by side */
+.pr-free-tag .pr-ft-s{display:none}
+@media (max-width:480px){
+  #view .view-head .pr-btn:has(> .pr-free-tag){position:relative;overflow:visible}
+  #view .view-head .pr-btn > .pr-free-tag{position:absolute;top:-7px;right:-5px;margin:0!important;font:800 .5rem/1.25 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:1px 4px;border-radius:5px;pointer-events:none;z-index:1;background:#DDF3E4;color:#1F6B3A}
+  #view .view-head .pr-btn > .pr-free-tag .pr-ft-l{display:none}
+  #view .view-head .pr-btn > .pr-free-tag .pr-ft-s{display:inline}
+  #view .gp > .view-head{flex-wrap:nowrap}
+  #view .gp > .view-head > .pro-tab-btn{flex:none}
+}
 /* Math, chemistry and light formatting (module 01-math.js) */
 .mth{font:inherit;white-space:nowrap}
 .mth:not(.mth-ok):not(.mth-fb){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;color:var(--muted)}
