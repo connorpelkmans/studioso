@@ -1491,7 +1491,7 @@
   // The first time it's out each local day (or right after signing in), it says hello by name
   const HELLO_KEY = "studyboard:comp:helloDay";
   /* The daily hello: "Happy Monday, Sam!" (a few ways for each day of the week), and on a holiday its own greeting instead
-     ("Merry Christmas, Sam!"). Holidays: fixed dates, Easter and the moving ones by year (2026 to 2030); July 4th and Thanksgiving
+     ("Merry Christmas, Sam!"), said once: a holiday that lasts several days is greeted on its first day only. Holidays: fixed dates, Easter and the moving ones by year (2026 to 2030); July 4th and Thanksgiving
      by the home country (SBSCHOOL.country(): the United States or Canada), the rest for everyone. Without a name, the same
      lines without it. hello(iso) gives the lines for a date (for tests and previews). */
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -1536,11 +1536,13 @@
     xmaseve: ["Merry Christmas Eve, {n}!", "Merry Christmas Eve, {n}! Almost here!", "Merry Christmas Eve, {n}! Cozy night ahead."],
     xmas: ["Merry Christmas, {n}!", "Merry Christmas, {n}! I hope it's a cozy one.", "Merry Christmas, {n}! Rest is the best present today."]
   };
-  // the holiday on a date (YYYY-MM-DD), or "": one a day (Christmas before Hanukkah on the day they share)
+  // the holiday on a date (YYYY-MM-DD), or "": one a day (Christmas before Hanukkah on the day they share). Each is greeted on
+  // one day only: a holiday that runs for days (Hanukkah) on its first
   function holidayOn(iso){
     const y = +iso.slice(0, 4), m = iso.slice(5), cc = (() => { try { return window.SBSCHOOL ? SBSCHOOL.country() : ""; } catch (e) { return ""; } })();
     const days = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5);
-    const on = (k, len) => { const d = MOVING[k][y]; if (!d) return false; const n = days(y + "-" + d, iso); return n >= 0 && n < (len || 1); };
+    // a holiday that lasts several days (Hanukkah) is greeted once, on its first day
+    const on = k => MOVING[k][y] && days(y + "-" + MOVING[k][y], iso) === 0;
     const easter = (() => { try { return window.SBSCHOOL && SBSCHOOL.easter ? SBSCHOOL.easter(y) : ""; } catch (e) { return ""; } })();
     const nthDay = (mo, wd, n) => { const f = new Date(Date.UTC(y, mo - 1, 1)), d = 1 + (wd - f.getUTCDay() + 7) % 7 + (n - 1) * 7; return String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0"); };
     if (m === "12-25") return "xmas";
@@ -1556,7 +1558,7 @@
     if ((cc === "US" && m === nthDay(11, 4, 4)) || (cc === "CA" && m === nthDay(10, 1, 2))) return "thanksgiving";
     if (easter === iso) return "easter";
     for (const k of ["lunar", "eid", "holi", "midautumn", "diwali", "ramadan"]) if (on(k)) return k;
-    if (on("hanukkah", 8)) return "hanukkah";
+    if (on("hanukkah")) return "hanukkah";
     return "";
   }
   // the lines for a date: the holiday's, else that day of the week's (its own ways and the ones every day has)
