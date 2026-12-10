@@ -67666,7 +67666,7 @@ var COMP_ACC_MORE = K => {
     {id: "holoshades", name: "Hologram Shades", rarity: "legendary", def: "#C0C6D4", anim: true, art: g => {
       const lens = R => `M${f(-R * 1.1)} ${f(-R * .7)}H${f(R * 1.05)}Q${f(R * 1.15)} ${f(R * .4)} ${f(R * .4)} ${f(R * .9)}Q${f(-R * .4)} ${f(R * 1.1)} ${f(-R * .95)} ${f(R * .5)}Q${f(-R * 1.2)} ${f(-R * .1)} ${f(-R * 1.1)} ${f(-R * .7)}Z`;
       return `<defs><linearGradient id="cpaHolo" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="21.6" y2="7.2" spreadMethod="reflect"><stop offset="0" stop-color="#FF7AC8"/><stop offset=".33" stop-color="#7CF5FF"/><stop offset=".66" stop-color="#B7FF7A"/><stop offset="1" stop-color="#B57BFF"/></linearGradient><clipPath id="cpaHoloC"><path d="${lens(g.R)}"/></clipPath></defs>
-        ${bridge(g, 2.4, 1.6, WS("#C0C6D4"))}${temples(g, 1.4, WS("#C0C6D4"))}${pair(g, R => `<path d="${lens(R)}" fill="#3A3450"/><g clip-path="url(#cpaHoloC)">${A("flow", `<rect x="${f(-R * 1.4 - 50)}" y="${f(-R * 2)}" width="${f(R * 2.8 + 52)}" height="${f(R * 4)}" fill="url(#cpaHolo)" opacity=".85"/>`, "animation-duration:4s")}${A("sweep", `<path d="M${f(-R * .5)} ${f(-R * 1.2)}L${f(R * .1)} ${f(-R * 1.2)}L${f(-R * .5)} ${f(R * 1.2)}L${f(-R * 1.1)} ${f(R * 1.2)}Z" fill="#fff" opacity=".85"/>`, `--sw:${f(R * 2.6)}px`)}</g><path d="${lens(R)}" fill="none" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="${lens(R)}" fill="none" ${WS("#C0C6D4")} stroke-width="1.8" stroke-linejoin="round"/>${shine(R)}`)}
+        ${bridge(g, 2.4, 1.6, WS("#C0C6D4"))}${temples(g, 1.4, WS("#C0C6D4"))}${pair(g, R => `<path d="${lens(R)}" fill="#3A3450"/><g clip-path="url(#cpaHoloC)">${A("flow", `<rect x="${f(-R * 1.4 - 50)}" y="${f(-R * 2)}" width="${f(R * 2.8 + 52)}" height="${f(R * 4)}" fill="url(#cpaHolo)" opacity=".85"/>`, "animation-duration:4s")}</g><path d="${lens(R)}" fill="none" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="${lens(R)}" fill="none" ${WS("#C0C6D4")} stroke-width="1.8" stroke-linejoin="round"/>${shine(R)}`)}
         ${tw(g.lx - g.R * 1.6, g.y - g.R * 1.3, 2.6, 0)}${tw(g.rx + g.R * 1.6, g.y + g.R, 2.2, 1)}`; }}
   );
   /* ---------------- Animated, round two: motion big enough to see at companion size ---------------- */
@@ -68533,7 +68533,9 @@ var COMP_ACC_MORE = K => {
       });
       free.sort((a, b) => (b.r - b.l) * (b.b - b.t) - (a.r - a.l) * (a.b - a.t));
       const best = free[0], need = Math.max(22, px * 0.3);
-      if (!best || best.r - best.l < need || best.b - best.t < need) { hit.classList.add("cp-hit-off"); return; }
+      // no clear part big enough to take hold of (buttons on every side of it, like the Add button and a card's buttons): all of it
+      // stays grabbable, so it can always be picked up and moved off them (with no tap area at all it was stuck there)
+      if (!best || best.r - best.l < need || best.b - best.t < need) return;
       const left = (parseFloat(box.style.left) || 0) * z, top = (parseFloat(box.style.top) || 0) * z;
       hit.style.left = f1((best.l - left) / z) + "px"; hit.style.right = f1((px - (best.r - left)) / z) + "px";
       hit.style.top = f1((best.t - top) / z) + "px"; hit.style.bottom = f1((px - (best.b - top)) / z) + "px";
@@ -123569,8 +123571,12 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
   // children are measured too (anything fixed, like the companion, isn't part of the page)
   const edges = v => {
     const r = v.getBoundingClientRect(); let left = r.left, right = r.right;
-    const look = el => { const b = el.getBoundingClientRect(); if (!b.width || !b.height) return; const st = getComputedStyle(el); if (st.position === "fixed" || st.visibility === "hidden" || st.display === "none") return; left = Math.min(left, b.left); right = Math.max(right, b.right); };
-    for (const c of v.children) { look(c); for (const g of c.children) look(g); }
+    // clip: the box of a scrolling parent, whose overflow (a wide timeline scrolled sideways) is out of sight and isn't the page's edge
+    const look = (el, clip) => { const b = el.getBoundingClientRect(); if (!b.width || !b.height) return null; const st = getComputedStyle(el); if (st.position === "fixed" || st.visibility === "hidden" || st.display === "none") return null;
+      const l = clip ? Math.max(b.left, clip.left) : b.left, r = clip ? Math.min(b.right, clip.right) : b.right; if (r <= l) return null;
+      left = Math.min(left, l); right = Math.max(right, r);
+      return st.overflowX !== "visible" ? {left: l, right: r} : clip || null; };
+    for (const c of v.children) { const clip = look(c); for (const g of c.children) look(g, clip); }
     return {left: Math.max(0, left), right: Math.min(innerWidth, right)};
   };
   const place = () => {
@@ -123588,7 +123594,7 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
     // only when the margin can hold it with clear space on both sides; a narrow margin takes a slightly smaller button, centred in it,
     // so it never sits tight against the page's cards; otherwise it keeps its corner
     const size = room >= BIG + GAP * 2 ? BIG : room >= SMALL + MIN_GAP * 2 ? SMALL : 0;
-    if (!size) { set(false); root.style.removeProperty("--fab-room"); return; }
+    if (!size) { set(false); root.style.removeProperty("--fab-room"); moved(); return; }
     const gap = size === BIG ? GAP : Math.floor((room - size) / 2);
     if (root.style.getPropertyValue("--fab-size") !== size + "px") root.style.setProperty("--fab-size", size + "px");
     // where it should start (just past the page) against where it is now; the difference is what to move it by (its fixed box can be
@@ -123597,7 +123603,12 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
     const want = rtl ? r.left - gap - size : r.right + gap, fr = f.getBoundingClientRect(), now = parseFloat(root.style.getPropertyValue("--fab-end")) || parseFloat(getComputedStyle(f).insetInlineEnd) || 0;
     const shift = rtl ? fr.left - want : want - fr.left;
     if (Math.abs(shift) >= 1) root.style.setProperty("--fab-end", Math.round(now - shift) + "px");
+    moved();
   };
+  // the companion keeps clear of this button (98-companion.js): once it moves or changes size, it checks where it stands again
+  let last = "", movedT = 0;
+  const moved = () => { const f = document.getElementById("fab"), r = f && f.getBoundingClientRect(), k = r ? [r.left, r.top, r.width].map(Math.round).join() : "";
+    if (k === last) return; last = k; clearTimeout(movedT); movedT = setTimeout(() => { try { if (window.SBCOMP && SBCOMP.place) SBCOMP.place(false); } catch (e) {} }, 60); };
   let raf = 0; const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
   const start = () => {
     place(); addEventListener("resize", soon);
