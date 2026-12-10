@@ -8727,7 +8727,8 @@ h2.sec.c2-bh{align-items:center}
 .cpt3-ring .cpt-face{width:104px;height:104px}
 .cpt.cpt .cpt3 .cpt-id{flex:none;justify-items:center;padding:0 16px}
 .cpt3 .cpt-id h2{font-size:1.45rem}
-.cpt3 .cpt-bio{max-width:52ch}
+.cpt3 .cpt-bio{max-width:52ch;font-size:.9rem}
+.cpt3 .cpt-id{margin-top:6px}
 .cpt3-tabs{display:flex;justify-content:center;gap:6px;margin-top:4px}
 .cpt3-tabs button{border:0;background:none;border-radius:999px;padding:8px 16px;min-height:38px;font:700 .92rem var(--display);color:var(--muted);cursor:pointer}
 .cpt3-tabs button[aria-selected="true"]{background:color-mix(in srgb,var(--c) 15%,var(--surface));color:color-mix(in srgb,var(--c) 70%,var(--ink))}
