@@ -318,7 +318,17 @@
    wrapped to a third line */
 .tv-foot .tv-tools{flex-wrap:nowrap}
 .tv-tools > .btn:has(> .free-tag, > .ws-step){display:grid;grid-template-columns:auto minmax(0, auto);justify-content:center;align-items:center;column-gap:6px;row-gap:1px;padding-block:5px;white-space:nowrap}
-.tv-tools > .btn > :is(.free-tag, .ws-step){grid-column:1 / -1;grid-row:2;justify-self:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.72rem;line-height:1.15;padding:0;background:none}
+/* the note takes the width the name leaves, never sets it, so a long note can't squeeze the name to "Writi…" on a phone */
+.tv-tools .ft-s{display:none}
+@media (max-width:480px){.tv-tools .ft-l{display:none}.tv-tools .ft-s{display:inline}.tv-tools > .btn > .free-tag:has(> .ft-s){width:auto;min-width:0}}
+/* the icon and name stay a centered pair over a wider note: the note's extra width splits evenly between their two columns, so the
+   icon hugs the name from the left and the name hugs it from the right (on a phone the icon is hidden and the name takes both) */
+.tv-tools > .btn:has(> .free-tag, > .ws-step) > :is(svg, .ai-ic, .ws-ic, img):first-child{justify-self:end}
+.tv-tools > .btn:has(> .free-tag, > .ws-step) > :is(svg, .ai-ic, .ws-ic, img):first-child + span{justify-self:start}
+@media (max-width:480px){.tv-tools > .btn:not(.focus-btn):has(> .free-tag, > .ws-step) > :is(svg, .ai-ic, .ws-ic, img):first-child + span{grid-column:1 / -1;justify-self:center}}
+/* a note in two lengths is short enough to size its button like a name does */
+.tv-tools > .btn > .free-tag:has(> .ft-l){width:auto;min-width:0}
+.tv-tools > .btn > :is(.free-tag, .ws-step){width:0;min-width:100%;grid-column:1 / -1;grid-row:2;justify-self:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.72rem;line-height:1.15;padding:0;background:none}
 
 /* ===== One dropdown arrow everywhere =====
    Every folding section (details > summary) gets the same thin chevron after its title: same size, line, colour and turn
