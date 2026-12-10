@@ -82,6 +82,8 @@
 .pr-chips.segb > .rt-chip:not(.on){background:transparent!important}
 .pr-chips.segb > .rt-chip b{justify-content:center;font-size:.86rem}
 .pr-chips.segb > .rt-chip span{font-size:.72rem}
+/* the New Routine chip's + (a span too, so the line above would shrink it) */
+.pr-chips.segb > .rt-chip .pr-plus{font-size:1.45rem;line-height:1}
 .pr-chips.segb > .rt-chip.pr-new{border:0!important}
 .pr-chips.segb > .rt-chip.pr-new b{color:var(--accent)}
 /* Reordering board tabs: the drop outline is the tab's own size, so the tab row doesn't grow while dragging */

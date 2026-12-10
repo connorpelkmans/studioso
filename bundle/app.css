@@ -1269,7 +1269,7 @@ dialog.alarm{width:min(420px,calc(100% - 32px));margin:auto;border-radius:22px}
   nav.tabs .in .nav-focus svg{color:var(--tomato)}
   nav.tabs .in .nav-focus:hover{background:rgba(255,255,255,.13)}
   nav.tabs .in .nav-focus.m-short svg,nav.tabs .in .nav-focus.m-long svg{color:var(--leaf)}
-  nav.tabs .in .nav-focus.active .nf-l{font:700 .92rem/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+  nav.tabs .in .nav-focus.active .nf-l{font:700 1.02rem/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.01em}
   nav.tabs .in .nav-focus .nf-m{font:500 .62rem/1.1 var(--display);color:var(--spine-ink);margin-top:-2px}
   nav.tabs .in .nav-focus.run{background:color-mix(in srgb,var(--tomato) 26%,transparent);border-color:color-mix(in srgb,var(--tomato) 55%,transparent)}
   nav.tabs .in .nav-focus.run.m-short,nav.tabs .in .nav-focus.run.m-long{background:color-mix(in srgb,var(--leaf) 26%,transparent);border-color:color-mix(in srgb,var(--leaf) 55%,transparent)}
@@ -5380,7 +5380,7 @@ html.tpcss-loading [class*="cs-tp-"] .face *{visibility:hidden}
   nav.tabs:is([data-fit="4"],[data-fit="5"]) .in button[aria-current="page"]::before{top:7px;bottom:7px}
   nav.tabs:is([data-fit="4"],[data-fit="5"]) .in .nav-focus :is(.nf-m),nav.tabs:is([data-fit="4"],[data-fit="5"]) .in .nav-focus:not(.active) .nf-l{display:none}
   nav.tabs:is([data-fit="4"],[data-fit="5"]) .in .nav-focus.active{gap:3px;flex-direction:row}
-  nav.tabs:is([data-fit="4"],[data-fit="5"]) .in .nav-focus.active .nf-l{font:700 .74rem/1 var(--display)!important}
+  nav.tabs:is([data-fit="4"],[data-fit="5"]) .in .nav-focus.active .nf-l{font:700 .8rem/1 var(--display)!important}
   nav.tabs:is([data-fit="4"],[data-fit="5"]) .in .nav-focus.active svg{width:18px;height:18px}
   nav.tabs:is([data-fit="4"],[data-fit="5"]) .nav-groups .grp-dot{top:1px;right:22px}
 
@@ -13321,6 +13321,8 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .pr-chips.segb > .rt-chip:not(.on){background:transparent!important}
 .pr-chips.segb > .rt-chip b{justify-content:center;font-size:.86rem}
 .pr-chips.segb > .rt-chip span{font-size:.72rem}
+/* the New Routine chip's + (a span too, so the line above would shrink it) */
+.pr-chips.segb > .rt-chip .pr-plus{font-size:1.45rem;line-height:1}
 .pr-chips.segb > .rt-chip.pr-new{border:0!important}
 .pr-chips.segb > .rt-chip.pr-new b{color:var(--accent)}
 /* Reordering board tabs: the drop outline is the tab's own size, so the tab row doesn't grow while dragging */
