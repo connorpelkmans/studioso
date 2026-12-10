@@ -750,7 +750,9 @@
       });
       free.sort((a, b) => (b.r - b.l) * (b.b - b.t) - (a.r - a.l) * (a.b - a.t));
       const best = free[0], need = Math.max(22, px * 0.3);
-      if (!best || best.r - best.l < need || best.b - best.t < need) { hit.classList.add("cp-hit-off"); return; }
+      // no clear part big enough to take hold of (buttons on every side of it, like the Add button and a card's buttons): all of it
+      // stays grabbable, so it can always be picked up and moved off them (with no tap area at all it was stuck there)
+      if (!best || best.r - best.l < need || best.b - best.t < need) return;
       const left = (parseFloat(box.style.left) || 0) * z, top = (parseFloat(box.style.top) || 0) * z;
       hit.style.left = f1((best.l - left) / z) + "px"; hit.style.right = f1((px - (best.r - left)) / z) + "px";
       hit.style.top = f1((best.t - top) / z) + "px"; hit.style.bottom = f1((px - (best.b - top)) / z) + "px";

@@ -31,7 +31,7 @@
     // only when the margin can hold it with clear space on both sides; a narrow margin takes a slightly smaller button, centred in it,
     // so it never sits tight against the page's cards; otherwise it keeps its corner
     const size = room >= BIG + GAP * 2 ? BIG : room >= SMALL + MIN_GAP * 2 ? SMALL : 0;
-    if (!size) { set(false); root.style.removeProperty("--fab-room"); return; }
+    if (!size) { set(false); root.style.removeProperty("--fab-room"); moved(); return; }
     const gap = size === BIG ? GAP : Math.floor((room - size) / 2);
     if (root.style.getPropertyValue("--fab-size") !== size + "px") root.style.setProperty("--fab-size", size + "px");
     // where it should start (just past the page) against where it is now; the difference is what to move it by (its fixed box can be
@@ -40,7 +40,12 @@
     const want = rtl ? r.left - gap - size : r.right + gap, fr = f.getBoundingClientRect(), now = parseFloat(root.style.getPropertyValue("--fab-end")) || parseFloat(getComputedStyle(f).insetInlineEnd) || 0;
     const shift = rtl ? fr.left - want : want - fr.left;
     if (Math.abs(shift) >= 1) root.style.setProperty("--fab-end", Math.round(now - shift) + "px");
+    moved();
   };
+  // the companion keeps clear of this button (98-companion.js): once it moves or changes size, it checks where it stands again
+  let last = "", movedT = 0;
+  const moved = () => { const f = document.getElementById("fab"), r = f && f.getBoundingClientRect(), k = r ? [r.left, r.top, r.width].map(Math.round).join() : "";
+    if (k === last) return; last = k; clearTimeout(movedT); movedT = setTimeout(() => { try { if (window.SBCOMP && SBCOMP.place) SBCOMP.place(false); } catch (e) {} }, 60); };
   let raf = 0; const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
   const start = () => {
     place(); addEventListener("resize", soon);
