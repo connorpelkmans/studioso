@@ -361,7 +361,10 @@
       if (!b.hasAttribute("style") && a.hasAttribute("style")) a.removeAttribute("style");
       if (a.tagName === "INPUT" && a !== document.activeElement && a.value !== b.value) a.value = b.value;
     }
-    const ac = [...a.childNodes], bc = [...b.childNodes];
+    // a theme's running scene and its recorded loop are added to the preview as it plays (fit): a redraw leaves them where they
+    // are, so a pick doesn't send the animation back to its start
+    const alive = nd => nd.nodeType === 1 && nd.classList && (nd.classList.contains("sc-live") || nd.classList.contains("sc-loop"));
+    const ac = [...a.childNodes].filter(nd => !alive(nd)), bc = [...b.childNodes];
     for (let i = 0; i < bc.length; i++) {
       const x = ac[i], y = bc[i];
       if (!x) { a.appendChild(y); continue; }
@@ -369,6 +372,8 @@
       if (x.nodeType === 1 && y.nodeType === 1 && x.tagName === y.tagName && (x.dataset.id || "") === (y.dataset.id || "") && !(x.tagName === "IMG" && x.getAttribute("src") && !y.getAttribute("src"))) { if (!x.isEqualNode(y)) shopMorph(x, y); continue; }
       a.replaceChild(y, x);
     }
+    // (new pieces go before the live scene, which stays on top of the still)
+    const lv = [...a.childNodes].filter(alive); if (lv.length) lv.forEach(nd => a.appendChild(nd));
     for (let i = bc.length; i < ac.length; i++) if (ac[i].parentNode === a) a.removeChild(ac[i]);
   }
   function draw(){
@@ -411,7 +416,8 @@
   // The board preview is drawn small and scaled up to fill its box
   function fit(){
     const st = dlg.querySelector(".sbh-stage"); if (!st) return;
-    const w = st.clientWidth; if (w) st.style.setProperty("--k", (w / 320).toFixed(3));
+    // (the board inside is drawn 320 wide, or 240 for a phone's upright screen: 99-shop-home.css)
+    const w = st.clientWidth, inW = (st.querySelector(".sbh-stage-in") || {}).offsetWidth || 320; if (w) st.style.setProperty("--k", (w / inW).toFixed(3));
     // a scene theme's own animation, as it runs on the board (20-scenes.js), when its pack is here
     try { if (window.SBSCENE && SBSCENE.live && LOOK) { const box = st.querySelector(".sp-art"), dk = LDARK == null ? dark() : LDARK; if (!SBSCENE.live(box, LOOK.skin, dk)) loopFor(box, LOOK.skin, dk); } } catch (e) {}
   }

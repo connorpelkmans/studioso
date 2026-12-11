@@ -355,6 +355,18 @@
     let secret = p.share.secret;
     if (!secret) { const it = pres().find(i => i.id === p.share.iid); secret = it && it.data && it.data.secret; }
     if (!secret) { toast("This shared presentation is from an older version. Share it again to rehearse together."); return; }
+    // everyone in the group presents: members who aren't speakers yet are added (up to 6), and the slides split evenly between them
+    try {
+      await G().loadMembers(p.share.gid, true);
+      const add = nonSpeakers(p).slice(0, Math.max(0, 6 - ((X.grp(p) || {sp: []}).sp.length)));
+      if (add.length) {
+        p.group = p.group && p.group.sp ? p.group : {on: true, sp: [], by: null}; p.group.on = true;
+        if (!p.group.sp.length) p.group.sp.push({id: me(), name: str((G().myName && G().myName()) || "Me", 40), c: SP_COLORS[0]});
+        add.forEach(m => { const g = p.group; if (g.sp.length < 6 && !g.sp.some(s => s.id === m.id)) g.sp.push({id: m.id, name: str(m.name || "Member", 40), c: okColor(m.color) && !g.sp.some(s => s.c === m.color) ? m.color : freeColor(g)}); });
+        X.splitEvenly(p); X.save(); X.refreshPlan(); X.refreshReady();
+        toast(`${add.map(m => str(m.name || "Member", 40).split(" ")[0]).join(", ")} ${add.length === 1 ? "is" : "are"} presenting too: the slides were split evenly. Change them in the Plan.`);
+      }
+    } catch (e) {}
     let row = null;
     try { row = await q(cli().from("group_items").insert({group_id: p.share.gid, kind: "preslive", ref_id: p.share.iid, title: str(p.name, 300) || "Presentation", data: {v: 1, at: Date.now(), ended: false}}).select().single()); C.items.unshift(row); }
     catch (e) { toast(/check constraint|kind_check/i.test(String(e && e.message)) ? "Rehearsing together needs the newest supabase-groups.sql on the server." : "Couldn't start the rehearsal. Check your connection."); return; }
