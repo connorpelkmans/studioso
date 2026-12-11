@@ -24798,8 +24798,8 @@ var fd_atlantis = {"l":{"founder":"<svg x=\"0\" y=\"0\" viewBox=\"0 0 1280 800\"
 function fd_scene(id, art, dk) {
   var me = null; try { var E = typeof self !== 'undefined' ? self.SBEARLY : null; me = E && E.plaque ? E.plaque(id) : null; } catch (e) { me = null; }
   var set = art[dk ? 'd' : 'l'], kind = me && me.kind === 'early' && set.early ? 'early' : 'founder';
-  var no = me && me.no ? String(me.no) : ''; if (no && no.length < 2) no = '0' + no;
-  var near = Lay(0); near.raw = set[kind].split('%NO%').join(no.replace(/[^0-9]/g, '').slice(0, 3));
+  var no = me && me.no ? String(me.no).replace(/[^0-9-]/g, '').slice(0, 3) : ''; if (/^[0-9]$/.test(no)) no = '0' + no;
+  var near = Lay(0); near.raw = set[kind].split('%NO%').join(no);
   return {sky: art.sky[dk ? 1 : 0], far: Lay(0), mid: Lay(0), near: near};
 }
 SCENES.cityofgold = function (W, H, dk, rnd) { return fd_scene('cityofgold', fd_cityofgold, dk); };

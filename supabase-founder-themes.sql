@@ -18,6 +18,8 @@ language sql stable security definer set search_path = public, pg_temp as $$
     when 'founder' then coalesce(public.plans_early_kind(p_uid) = 'founder', false)
     when 'early' then public.plans_early_kind(p_uid) is not null
     else false end
+    -- or an honorary member (studyboard_early_honor in supabase-plans.sql): every one of them, without a place
+    or (public.studyboard_exclusive_kind(p_theme) is not null and exists (select 1 from public.studyboard_early_honorary h where h.user_id = p_uid))
 $$;
 
 -- Never bought or given: a Founder or Early Supporter theme, or one of their wardrobe pieces (cg-, dp-, at-), can't be put in

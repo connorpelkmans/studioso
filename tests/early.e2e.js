@@ -92,6 +92,14 @@ const FOUNDER = {on: true, founders: 10, supporters: 100, foundersLeft: 7, suppo
     ok(await page.evaluate(() => !["cityofgold", "dragonpeak", "atlantis"].some(id => SBUI.themeRank(id) < 1e6 || __sbOwns("skin", id))), "someone who isn't a Founder or Early Supporter doesn't have their themes, even on Pro");
     await ctx.close();
 
+    // Honorary (studyboard_early_honor): every theme, but no place, so no number, badge, card or welcome
+    ({ctx, page, errs} = await open(browser, {on: true, founders: 10, supporters: 100, foundersLeft: 7, supportersLeft: 80, member: false, honorary: true}));
+    ok(await page.evaluate(() => SBEARLY.kind() === null), "an honorary member doesn't take a place");
+    ok(await page.evaluate(() => ["cityofgold", "dragonpeak", "atlantis"].every(id => SBUI.themeRank(id) < 1e6 && __sbOwns("skin", id))), "an honorary member has City of Gold, Dragon's Peak and Atlantis");
+    ok(await page.evaluate(() => JSON.stringify([SBEARLY.plaque("cityofgold"), SBEARLY.plaque("atlantis")]) === JSON.stringify([{kind: "founder", no: "-"}, {kind: "early", no: "-"}])), "their plaques read - of 10 and - of 100");
+    ok(!(await page.locator("#qod .wp-f, #qod .wp-e").count()), "no Founder or Early Supporter welcome");
+    await ctx.close();
+
     // A Founder whose Pro has ended
     ({ctx, page, errs} = await open(browser, JSON.parse(JSON.stringify(FOUNDER))));
     ok(await page.evaluate(() => SBEARLY.kind()) === "founder", "the app knows this account is a Founder");

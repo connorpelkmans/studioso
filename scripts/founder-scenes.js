@@ -61,8 +61,8 @@ function build(){
     "  var me = null; try { var E = typeof self !== 'undefined' ? self.SBEARLY : null; me = E && E.plaque ? E.plaque(id) : null; } catch (e) { me = null; }",
     "  var set = art[dk ? 'd' : 'l'], kind = me && me.kind === 'early' && set.early ? 'early' : 'founder';",
     // (no member to show, as in the Style Shop's still pictures: the plaque is left blank, never someone else's number)
-    "  var no = me && me.no ? String(me.no) : ''; if (no && no.length < 2) no = '0' + no;",
-    "  var near = Lay(0); near.raw = set[kind].split('%NO%').join(no.replace(/[^0-9]/g, '').slice(0, 3));",
+    "  var no = me && me.no ? String(me.no).replace(/[^0-9-]/g, '').slice(0, 3) : ''; if (/^[0-9]$/.test(no)) no = '0' + no;",
+    "  var near = Lay(0); near.raw = set[kind].split('%NO%').join(no);",
     "  return {sky: art.sky[dk ? 1 : 0], far: Lay(0), mid: Lay(0), near: near};",
     "}");
   THEMES.forEach(t => out.push(`SCENES.${t.id} = function (W, H, dk, rnd) { return fd_scene('${t.id}', fd_${t.id}, dk); };`));
