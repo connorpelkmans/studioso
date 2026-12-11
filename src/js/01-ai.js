@@ -336,12 +336,14 @@ const aiProUsedUp = () => { const t = aiProGet(); return !!t && (t.usedPct >= 10
 const aiProBackup = keys => keys.gemini ? "gemini" : keys.anthropic ? "anthropic" : keys.openai ? "openai" : "";
 // The student turned it off to use their own key instead (Settings, AI Features)
 const aiProDeclined = () => { try { return !!((state.settings && state.settings.ai) || {}).ownKey; } catch(e) { return false; } };
-let aiProChecking = null, aiProTried = 0;
+let aiProChecking = null, aiProTried = 0, aiTasteEndAsked = 0;
 function aiProAvail(){
   if (!AI_PRO || !sbUser || sbUser.is_anonymous || inPreview()) return false;
   let t = aiProGet();
-  // the free weeks' taste ends with the free weeks (the app knows the moment; the server says so on its next check)
-  if (t && t.on && t.tier === "trial" && !aiTasteAhead()) { aiProSet({on: false}); t = aiProGet(); if (!aiProChecking) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} }); }
+  // the free weeks' taste ends with the free weeks (the app knows the moment; the server says so on its next check). If the server
+  // still says "trial" (its plan and this device's disagree, e.g. the plan hasn't loaded), its answer stands for 10 minutes: asking
+  // again on every render called it many times a second and redrew the page without end
+  if (t && t.on && t.tier === "trial" && !aiTasteAhead() && Date.now() - aiTasteEndAsked > 10 * 60000) { aiTasteEndAsked = Date.now(); aiProSet({on: false}); t = aiProGet(); if (!aiProChecking) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} }); }
   // Checked again in the background every half hour, so a new or ended plan shows up; when it doesn't answer, tried again after 10 minutes
   if ((!t || Date.now() - (t.at || 0) > 30 * 60000) && !aiProChecking && Date.now() - aiProTried > 10 * 60000) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} });
   // (Starter AI is only for the Pro tools' AI steps: aiCfg(tool))
