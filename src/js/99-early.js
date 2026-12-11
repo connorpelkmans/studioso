@@ -174,8 +174,8 @@ var SBEARLY = null;
     const of = +st.founders || 0, left = +st.foundersLeft || 0;
     if (!of || left <= 0) return supporterTicket(st);
     const n = Math.max(1, of - left + 1);
-    return `<button type="button" class="founder-claim" data-act="early-claim" aria-label="With Yearly, claim Founder number ${n}, and City of Gold, yours to keep. ${left} of ${of} left.">
-      <span class="fc-t" aria-hidden="true">${SUN}<span><span class="fc-eb">With Yearly</span><span class="fc-ti">Claim Founder #${n}</span><span class="fc-sub">and City of Gold, <span class="fc-br">yours to keep</span></span></span></span>
+    return `<button type="button" class="founder-claim" data-act="early-claim" aria-label="With Yearly, claim Founder number ${n}, and the exclusive City of Gold theme plus extras. ${left} of ${of} left.">
+      <span class="fc-t" aria-hidden="true">${SUN}<span><span class="fc-eb">With Yearly</span><span class="fc-ti">Claim Founder #${n}</span><span class="fc-sub">and the exclusive <span class="fc-br">City of Gold theme <span class="fc-br2">+ extras</span></span></span></span></span>
       <span class="fc-stub" aria-hidden="true"><b>${left}</b>of ${of}<br>left</span></button>`;
   }
   /* Once every Founder place is taken: the Early Supporter ticket, in jade, with a view of its two themes (Dragon's Peak and
@@ -184,8 +184,8 @@ var SBEARLY = null;
     const of = +st.supporters || 0, left = +st.supportersLeft || 0;
     if (!of || left <= 0) return "";
     const n = Math.max(1, of - left + 1);
-    return `<button type="button" class="founder-claim es" data-act="early-claim" data-id="any" aria-label="On any plan, claim Early Supporter number ${n}, and Dragon's Peak and Atlantis, yours to keep. ${left} of ${of} left.">
-      <span class="fc-t" aria-hidden="true">${SEEDLING(40).replace("<svg ", '<svg class="fc-sun" ')}<span><span class="fc-eb">On Any Plan</span><span class="fc-ti">Claim Early Supporter #${n}</span><span class="fc-sub">and Dragon's Peak and Atlantis, <span class="fc-br">yours to keep</span></span></span></span>
+    return `<button type="button" class="founder-claim es" data-act="early-claim" data-id="any" aria-label="On any plan, claim Early Supporter number ${n}, and the exclusive Dragon's Peak and Atlantis themes plus extras. ${left} of ${of} left.">
+      <span class="fc-t" aria-hidden="true">${SEEDLING(40).replace("<svg ", '<svg class="fc-sun" ')}<span><span class="fc-eb">On Any Plan</span><span class="fc-ti">Claim Early Supporter #${n}</span><span class="fc-sub">and the exclusive <span class="fc-br">Dragon's Peak &amp; Atlantis <span class="fc-br2">themes + extras</span></span></span></span></span>
       <span class="fc-pic" aria-hidden="true"><i></i><span class="fc-at"><i></i></span></span>
       <span class="fc-stub" aria-hidden="true"><b>${left}</b>of ${of}<br>left</span></button>`;
   }
@@ -250,6 +250,7 @@ var SBEARLY = null;
 .fc-eb{font:800 .66rem/1 system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#8E5A06}
 .fc-ti{font:800 1.35rem/1.1 Georgia,"Times New Roman",serif;color:#4A2E06}
 .fc-sub{font:600 .76rem/1.3 system-ui,sans-serif;color:#6E4E14}
+.fc-br{display:block}
 .fc-stub{position:relative;align-self:stretch;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;width:78px;box-sizing:border-box;padding:0 4px 0 0;border-left:2px dashed rgba(255,236,170,.9);
   background:linear-gradient(180deg,#9A6A10,#5E3F07);color:#FFE58A;text-align:center;font:700 .7rem/1.2 system-ui,sans-serif}
 .fc-stub b{display:block;font:800 1.5rem/1 Georgia,serif;color:#FFF2C4}
@@ -262,11 +263,11 @@ var SBEARLY = null;
 :root[data-theme="dark"] .fc-sub{color:#E8CF94}
 @media (max-width:480px){.founder-claim{min-height:100px;background-position:left 190px top 50%;background-size:auto 122%}
   .fc-sun{width:26px;height:26px}.fc-t{flex:0 0 auto;gap:7px;padding:12px 6px 12px 14px}.fc-t>span{gap:4px}
-  .fc-eb{font-size:.6rem}.fc-ti{font-size:.95rem}.fc-sub{font-size:.7rem;line-height:1.25}.fc-br{display:block}
+  .fc-eb{font-size:.6rem}.fc-ti{font-size:.95rem}.fc-sub{font-size:.7rem;line-height:1.25}.fc-br2{display:block}
   .fc-stub{width:58px;margin-left:auto;font-size:.66rem}.fc-stub b{font-size:1.35rem}
   .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0,#FFF6DE 198px,rgba(255,246,222,.6) 207px,rgba(255,246,222,0) 216px)}
   :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0,#2A1E0A 198px,rgba(42,30,10,.6) 207px,rgba(42,30,10,0) 216px)}}
-@media (max-width:370px){.founder-claim{background-position:left 176px top 50%}
+@media (max-width:370px){.es .fc-sub{font-size:.6rem}.es .fc-t{gap:6px;padding-left:12px}.founder-claim{background-position:left 176px top 50%}
   .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0,#FFF6DE 186px,rgba(255,246,222,.6) 194px,rgba(255,246,222,0) 202px)}
   :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0,#2A1E0A 186px,rgba(42,30,10,.6) 194px,rgba(42,30,10,0) 202px)}}
 .founder-claim.es{background:#EAF7F2;border-color:#5DBFA8;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(20,110,95,.16)}
@@ -286,7 +287,7 @@ var SBEARLY = null;
 :root[data-theme="dark"] .es .fc-pic::after{background:linear-gradient(90deg,#0F2A27,rgba(15,42,39,0))}
 :root[data-theme="dark"] .es .fc-eb{color:#5FD6BE}:root[data-theme="dark"] .es .fc-ti{color:#CFF5EC}:root[data-theme="dark"] .es .fc-sub{color:#9FD8CC}
 :root[data-theme="dark"] .es .fc-stub{background:linear-gradient(180deg,#167A6A,#0A2E29)}
-@media (max-width:480px){.es .fc-pic{min-width:70px}.es .fc-ti{font-size:.95rem;white-space:normal}.es .fc-t{max-width:min(196px,calc(100% - 136px))}.es .fc-pic{min-width:64px}.es .fc-sub{font-size:.66rem}.es .fc-br{display:inline}.es .fc-pic::after{width:24px}.es .fc-stub{width:66px;font-size:.62rem}}
+@media (max-width:480px){.es .fc-pic{min-width:70px}.es .fc-ti{font-size:.95rem;white-space:normal}.es .fc-t{max-width:min(196px,calc(100% - 136px))}.es .fc-pic{min-width:64px}.es .fc-sub{font-size:.66rem}.es .fc-br2{display:block}.es .fc-pic::after{width:24px}.es .fc-stub{width:66px;font-size:.62rem}}
 .plan-go.fc-nudge{animation:fcNudge .5s ease}
 @keyframes fcNudge{40%{transform:scale(1.03)}}
 @media (prefers-reduced-motion:reduce){.founder-claim::after{animation:none;display:none}.plan-go.fc-nudge{animation:none}}
