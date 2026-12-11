@@ -972,7 +972,7 @@
     // the wrapper detaches it, which would throw that place away
     const y = body.scrollTop;
     hd.classList.add("shop-band");
-    const h2 = hd.querySelector("h2"); if (h2 && !hd.querySelector(".shop-sub")) h2.insertAdjacentHTML("afterend", `<p class="shop-sub">${note ? `Everything is free while Studyboard is in early access · ${PRO_BADGE} items join Studyboard Pro later` : "Themes, flashcard styles, note shapes, pins, stickers and companions"}</p>`);
+    const h2 = hd.querySelector("h2"); if (h2 && !hd.querySelector(".shop-sub")) h2.insertAdjacentHTML("afterend", `<p class="shop-sub">Themes, flashcard styles, note shapes, pins, stickers and companions</p>`);
     if (note) note.remove();
     const rail = document.createElement("nav"); rail.className = "shop-rail"; rail.setAttribute("role", "tablist"); rail.setAttribute("aria-label", "Shop sections");
     tabs.querySelectorAll('[data-act="shop-tab"]').forEach(b => { const n = count(b.dataset.id), t = b.textContent.trim(); b.classList.add("sr-item"); b.innerHTML = `<i class="sr-ic">${IC[b.dataset.id] || IC.themes}</i><span class="sr-t">${esc(t)}</span>${n ? `<em class="sr-n">${esc(String(n))}</em>` : ""}`; rail.appendChild(b); });

@@ -21,6 +21,9 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     const act = (a, d) => page.evaluate(([a, d]) => { const b = document.createElement("button"); b.dataset.act = a; Object.assign(b.dataset, d || {}); b.hidden = true; document.body.appendChild(b); b.click(); b.hidden = true; }, [a, d]);
     await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
     await act("shop"); await page.waitForSelector("#dlg .sbh-row-h");
+    await page.waitForTimeout(600);
+    ok(await page.evaluate(() => { const ps = [...document.querySelectorAll(".sbh-tile .sbh-pic > .skin-prev")]; return ps.length > 0 && ps.every(p => { const a = p.getBoundingClientRect(), b = p.parentElement.getBoundingClientRect(); return getComputedStyle(p).position === "absolute" && a.width >= b.width - 1 && a.height >= b.height - 1; }); }),
+      "a theme's preview fills its tile by its edges (as a 100%-wide grid item Safari drew it as a thin strip on iPad)");
     const watch = () => page.evaluate(() => { window.__rm = 0; window.__mo = new MutationObserver(ms => ms.forEach(m => m.removedNodes.forEach(x => { if (x.nodeType === 1 && (x.matches(".skin-prev, img") || x.querySelector(".skin-prev, img"))) window.__rm++; }))); window.__mo.observe(document.querySelector("#dlg"), {childList: true, subtree: true}); });
     const removed = () => page.evaluate(() => { window.__mo.disconnect(); return window.__rm; });
     const body = () => page.evaluate(() => document.querySelector("#dlg .sheet-body").scrollTop);

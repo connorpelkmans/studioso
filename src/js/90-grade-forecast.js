@@ -67,7 +67,7 @@
     const m = M(), max = m.gpaMax(); if (!max) return null;
     const S = m.termStats(all), parts = [];
     all.forEach(gr => {
-      if (gr.current == null || gr.g.pf || gr.unw) return;
+      if (gr.current == null || gr.g.pf) return;
       const cr = isNum(gr.c.credits) ? Number(gr.c.credits) : S.def; if (!(cr > 0)) return;
       const f = fcOf(gr);
       parts.push({cr, gr, f, fixed: f ? null : m.GRULES.points(m.letterOf(m.finalOf(gr), gr.g.scale), max)});
@@ -87,12 +87,14 @@
   /* 4. Target GPA */
   function planInputs(all){
     const m = M(), max = m.gpaMax(), S = m.termStats(all);
-    return all.filter(gr => gr.current != null && !gr.g.pf && !gr.unw).map(gr => {
+    // an unweighted average has nothing left to plan (no weights, so no "needs"): it counts at its letter now, as it does in the
+    // projected GPA, or the most still possible would leave it out and land under the projection
+    return all.filter(gr => gr.current != null && !gr.g.pf).map(gr => {
       const cr = isNum(gr.c.credits) ? Number(gr.c.credits) : S.def;
-      const fin = gr.done ? m.letterOf(gr.minFinal, gr.g.scale) : null;
+      const fin = gr.done ? m.letterOf(gr.minFinal, gr.g.scale) : gr.unw ? m.letterOf(gr.current, gr.g.scale) : null;
       const opts = gr.g.scale.map(x => ({letter: x[0], th: Number(x[1]), pts: m.GRULES.points(x[0], max)})).filter(x => x.pts != null)
-        .map(x => Object.assign(x, {need: gr.done ? (x.letter === fin ? null : 999) : gr.need(x.th)})).filter(x => x.need == null || x.need <= 100);
-      return {id: gr.c.id, gr, cr, rem: gr.remaining, base: gr.current, opts};
+        .map(x => Object.assign(x, {need: fin != null ? (x.letter === fin ? null : 999) : gr.need(x.th)})).filter(x => x.need == null || x.need <= 100);
+      return {id: gr.c.id, gr, cr, rem: gr.remaining, base: gr.current, opts, unw: !!gr.unw};
     }).filter(x => x.cr > 0 && x.opts.length);
   }
   // the best letter already secured in a course (no lower one is worth picking)
@@ -108,13 +110,14 @@
     const inp = `<div class="gi-plan-row"><label for="giPlanT">${esc(tr("gp.plan.q", "What term GPA are you aiming for?"))}</label><input id="giPlanT" type="number" min="0" max="${max}" step="0.05" inputmode="decimal" value="${esc(String(tgt))}" data-noenter></div>`;
     let body;
     if (!res.ok) {
-      body = res.why === "reach" ? `<p class="gi-plan-out">${esc(tr("gp.plan.reach", "A {t} isn't reachable this term: the most still possible is {max}, with full marks on everything left. {low}", {t: m.fmtG(tgt), max: m.fmtG(res.max), low: res.max >= 0.1 ? tr("gp.plan.try", "Try a target at or under that.") : ""}))}</p>`
+      const unw = ins.filter(x => x.unw), unwNote = unw.length ? `<p class="mini">${esc(unw.length === 1 ? tr("gp.plan.unwNote1", "{c} counts at its {l} now: it has no grade weights yet, so there's nothing left to plan in it. Add its weights to plan it too.", {c: courseLabel(unw[0].gr.c), l: unw[0].opts[0].letter}) : tr("gp.plan.unwNote", "{c} count at their letters now: they have no grade weights yet. Add their weights to plan them too.", {c: unw.map(x => courseLabel(x.gr.c)).join(", ")}))}</p>` : "";
+      body = res.why === "reach" ? `<p class="gi-plan-out">${esc(tr("gp.plan.reach", "A {t} isn't reachable this term: the most still possible is {max}, with full marks on everything left. {low}", {t: m.fmtG(tgt), max: m.fmtG(res.max), low: res.max >= 0.1 ? tr("gp.plan.try", "Try a target at or under that.") : ""}))}</p>${unwNote}`
         : res.why === "lock" ? `<p class="gi-plan-out">${esc(tr("gp.plan.lock", "One of the letters you picked can't be reached any more."))} <button type="button" class="link-btn" data-act="gi-plan-unlock">${esc(tr("gp.plan.unlockAll", "Clear My Picks"))}</button></p>` : "";
     } else {
       const byId = new Map(res.picks.map(p => [p.id, p]));
       const rows = ins.map(x => {
         const p = byId.get(x.id); if (!p) return "";
-        const c = x.gr.c, need = p.need == null ? tr("gp.plan.final", "final grade") : p.need <= 0 ? tr("gp.plan.sec", "already secured") : tr("gp.plan.need", "needs {n} on the remaining {w}", {n: m.fmtN(p.need), w: m.fmtW(x.rem)});
+        const c = x.gr.c, need = p.need == null ? (x.unw ? tr("gp.plan.unw", "counted at its {l} now: add weights to plan it", {l: p.letter}) : tr("gp.plan.final", "final grade")) : p.need <= 0 ? tr("gp.plan.sec", "already secured") : tr("gp.plan.need", "needs {n} on the remaining {w}", {n: m.fmtN(p.need), w: m.fmtW(x.rem)});
         const sel = x.opts.length > 1 && p.need != null ? `<select data-plan-c="${esc(c.id)}" aria-label="${esc(tr("gp.plan.pick", "Letter for {c}", {c: courseLabel(c)}))}">${x.opts.filter(o => o.need > 0 || o === secOf(x)).sort((a, b) => b.pts - a.pts).map(o => `<option value="${esc(o.letter)}"${o.letter === p.letter ? " selected" : ""}>${esc(o.letter)}</option>`).join("")}</select>` : "";
         const locked = !!PLAN_UI.locks[c.id];
         return `<li class="${locked ? "lock" : ""}" style="--c:${esc(c.color)}"><span class="gi-plan-n"><b>${esc(courseLabel(c))}</b><span class="mini">${esc(need)}${isNum(c.credits) ? " · " + esc(x.cr === 1 ? tr("gp.plan.cr1", "1 credit") : tr("gp.plan.cr", "{n} credits", {n: m.fmtCr(x.cr)})) : ""}${locked ? " · " + esc(tr("gp.plan.locked", "your pick")) : ""}</span></span>${sel || `<span class="gi-plan-l">${esc(p.letter)}</span>`}</li>`;

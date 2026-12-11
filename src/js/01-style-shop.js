@@ -1776,7 +1776,6 @@ function styleShop(tab){
   const tabs = [["themes", "Themes"], ["cards", "Flashcards"], ["notes", "Note Shapes"], ["pins", "Pins"], ["stickers", "Stickers"]];
   openSheet(`<form class="sheet shop">${head("Style Shop")}
     <div class="sheet-body">
-      ${STORE.paywall ? "" : `<p class="shop-note">✦ Everything here is free while Studyboard is in early access. Items marked ${PRO_BADGE} will be part of Studyboard Pro later.</p>`}
       <div class="segb shop-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-act="shop-tab" data-id="${k}" aria-selected="${ui.shopTab === k}" aria-pressed="${ui.shopTab === k}">${l}</button>`).join("")}</div>
       ${body}
     </div>
@@ -1879,7 +1878,7 @@ function envelopeHtml(){
   const cur = STICKER_PACKS.find(p => p.id === ui.stkPack) || STICKER_PACKS[0], p = stkParts(), q = ui.stkQ || "";
   const open = ui.envOpen !== false;
   return `<aside class="env ${open ? "" : "closed"} ${q.trim() ? "searching" : ""}" aria-label="Sticker envelope">
-    <button type="button" class="env-head" data-act="env-toggle" aria-expanded="${open}"${open ? "" : ' title="Stickers"'}><span class="env-title">Stickers</span><span class="env-caret" aria-hidden="true">${open ? "▾" : "▸"}</span><svg class="env-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z" fill="#F6C343" stroke="#4A3014" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+    <button type="button" class="env-head" data-act="env-toggle" aria-expanded="${open}"${open ? "" : ' title="Stickers"'}><span class="env-title">Stickers</span><span class="env-caret" aria-hidden="true">${open ? "▾" : "▸"}</span><svg class="env-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.85l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 17.25l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z" fill="#F6C343" stroke="#4A3014" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
     <div class="env-body">
       <div class="env-search" role="search"><input type="search" class="env-q" placeholder="Search stickers" aria-label="Search all sticker packs" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="40" value="${esc(q)}"><button type="button" class="env-qx" data-act="stk-qclear" aria-label="Clear search" ${q ? "" : "hidden"}>×</button></div>
       <div class="env-packs" role="group" aria-label="Sticker packs">${STICKER_PACKS.map(p => `<button type="button" data-act="stk-pack" data-id="${p.id}" class="${p === cur ? "on" : ""}" title="${esc(p.name)}${p.tier === "pro" ? " (Pro)" : ""}" aria-label="${esc(p.name)}" aria-pressed="${p === cur}">${stickerSvg(Object.keys(p.items)[0])}${owns("sticker", p.id) ? "" : `<i class="lock">🔒</i>`}</button>`).join("")}</div>

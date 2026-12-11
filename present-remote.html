@@ -49,6 +49,9 @@ button.sm{min-height:44px;padding:0 14px;font-size:.9rem;border-radius:12px}
 .jerr{color:var(--over)!important;min-height:1.2em}
 body.friend .notes{max-height:22vh}
 .msg{flex:1;display:grid;place-items:center;text-align:center;color:var(--soft);padding:20px}
+.mic{display:flex;align-items:center;gap:10px;padding:10px 12px}.mic span{flex:1;font-size:.92rem}.mic b{display:block;font-size:1rem}
+.mic i{width:12px;height:12px;border-radius:50%;background:var(--soft);flex:none}.mic.on i{background:var(--over);animation:mic 1.4s ease-in-out infinite}.mic.paused i{background:var(--warn);animation:none}
+@keyframes mic{50%{opacity:.35}}
 [hidden]{display:none!important}
 </style></head>
 <body>
@@ -64,6 +67,7 @@ body.friend .notes{max-height:22vh}
   <div class="card pic" id="pic" hidden><img id="picImg" alt="The current slide"></div>
   <div class="card txt" id="txt" hidden></div>
   <div class="card"><div class="slide"><b id="title"></b><span id="st"></span></div><div class="bar"><i id="bar"></i></div></div>
+  <div class="card mic" id="mic" hidden role="status"><i aria-hidden="true"></i><span id="mict"></span><button id="micb" class="sm go" hidden>Turn On the Mic</button></div>
   <div class="card notes" id="notes" aria-label="Speaker notes"></div>
   <div class="vrow card" id="vrow" hidden><span id="vtxt"></span><button id="vplay" class="sm">Play</button><button id="vskip" class="sm go">Skip</button></div>
   <div class="next" id="next"></div>

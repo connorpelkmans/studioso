@@ -1179,6 +1179,18 @@ html .fhead.g2-head .g2-low{margin-top:0;padding:16px 18px;align-items:center;ga
 html .fhead.g2-head .g2-low > .g2-ring{margin-top:0}
 html .fhead.g2-head .g2-txt{padding-top:0;flex:1 1 12em}
 .fhead .fh-acts{margin:0 0 0 auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+/* The folder link in the path is a button: its words line up on the left like the rest of the title when it wraps (a button
+   centres them by default) */
+.fcrumb .fc-up{text-align:start}
+/* A narrow Files pane on a wide screen (an iPad, a small window, the folder list beside it): the buttons beside the title squeezed
+   it to a few words a line, so below 720px of header they go on their own row under the title, lined up with it, as on a phone */
+.fhead.g2-head{container:fhead / inline-size}
+@media (min-width:720px){
+  @container fhead (max-width:719px){
+    html .fhead.g2-head .g2-txt{flex-basis:calc(100% - 80px)}
+    .fhead .fh-acts{flex-basis:100%;justify-content:flex-start;margin:0 0 0 80px}
+  }
+}
 @media (max-width:719px){
   html .fhead.g2-head .g2-low{padding:12px 14px;gap:12px}
   .fhead .fh-acts{flex-basis:100%;justify-content:flex-start;margin-left:0}
@@ -1283,3 +1295,18 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
 .cr2-col{container-type:inline-size}
 .cr2-hs{display:none}
 @container (max-width:64px){.cr2-h .cr2-hl{display:none}.cr2-h .cr2-hs{display:inline}}
+/* A course's header on an iPad: its buttons in one row, with Edit Course and Import Syllabus in a More menu (elsewhere they sit in
+   the row, and the menu isn't there) */
+.c2-more{display:none}
+@media (min-width:701px) and (pointer:coarse){
+  .c2-head .g2-band > .row-actions{flex-wrap:nowrap}
+  .c2-head .row-actions > .c2-xtra{display:none}
+  .c2-head .c2-more{display:block;position:relative;flex:none;margin:0;align-self:center}
+  .c2-head .c2-more[open]{z-index:30}
+  .c2-more > summary{list-style:none;display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:40px;box-sizing:border-box}
+  .c2-more > summary::-webkit-details-marker{display:none}
+  .c2-more > summary svg{width:14px;height:14px;transition:transform var(--mo-2) var(--mo-ease)}
+  .c2-more[open] > summary svg{transform:rotate(180deg)}
+  .c2-more .ph-menu{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:8;display:grid;gap:4px;min-width:200px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+  .c2-more .ph-menu .btn{justify-content:flex-start;width:100%;min-height:44px;border:0;box-shadow:none;background:transparent;border-radius:10px;text-align:start;color:var(--ink)}
+}

@@ -26,6 +26,7 @@ var SBCLS = null;
     prev: p => SV('<path d="M15 18l-6-6 6-6"/>', p),
     next: p => SV('<path d="M9 18l6-6-6-6"/>', p),
     cam: p => SV('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', p),
+    pen: p => SV('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>', p),
     folder: p => SV('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', p)
   };
   const DRIVE = () => (window.SBCLOUD && SBCLOUD.icons && SBCLOUD.icons.google) || IC.file(16);
@@ -139,12 +140,14 @@ var SBCLS = null;
     const meetAt = new Set(occ.filter(o => o.type === "meet").map(o => o.date + "|" + o.start));
     occ = occ.filter(o => o.type === "meet" || !meetAt.has(o.date + "|" + o.start));
     occ.sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
-    const num = {}, total = {};
+    const num = {}, total = {}, names = c.clsNames || {};
     occ.forEach(o => { const k = o.label || "Class"; if (!o.skipped) total[k] = (total[k] || 0) + 1; });
     const list = occ.map(o => {
       const kind = o.label || "Class", n = o.skipped ? 0 : (num[kind] = (num[kind] || 0) + 1);
-      return {key: classKey(o), cid: c.id, date: o.date, orig: o.orig, start: o.start, end: o.end, where: o.where || "", kind, n, of: total[kind] || 0, skipped: !!o.skipped, moved: !!o.moved,
-        title: NUMBERED(kind) && n ? `${kind} ${n}` : kind, name: o.type === "event" && o.title && o.title !== kind ? o.title : ""};
+      // its name: the student's own (Rename in the class page, c.clsNames by class key; "" for none), else the calendar event's
+      const key = classKey(o), auto = o.type === "event" && o.title && o.title !== kind ? o.title : "", mine = Object.prototype.hasOwnProperty.call(names, key);
+      return {key, cid: c.id, date: o.date, orig: o.orig, start: o.start, end: o.end, where: o.where || "", kind, n, of: total[kind] || 0, skipped: !!o.skipped, moved: !!o.moved,
+        title: NUMBERED(kind) && n ? `${kind} ${n}` : kind, name: mine ? String(names[key] || "") : auto, auto, renamed: mine};
     });
     CACHE.by.set(c.id, list);
     return list;
@@ -307,7 +310,8 @@ var SBCLS = null;
       <div class="sheet-body occv-body">
         <p class="cls-kick">${esc(x.title)}${x.n && x.of ? ` <span class="mini">of ${x.of}</span>` : ""}</p>
         <h2 class="occv-title">${esc(day(x.date, {weekday: "long", month: "long", day: "numeric"}))}</h2>
-        ${x.name ? `<p class="cls-name">${esc(x.name)}</p>` : ""}
+        ${OPEN && OPEN.edit && !x.gone ? `<form class="cls-rename" data-cls-rename><label class="sr" for="clsNameIn">Name for ${esc(x.title)}</label><input id="clsNameIn" class="cls-name-in" maxlength="120" autocomplete="off" enterkeyhint="done" value="${esc(x.name)}" placeholder="${esc(x.auto || "Name it, like Module 10: Heart Failure")}"><div class="cls-rename-b"><button type="submit" class="btn small primary">Save</button><button type="button" class="btn small" data-act="cls-name-x">Cancel</button>${x.renamed && x.auto && x.name !== x.auto ? `<button type="button" class="link-btn" data-act="cls-name-auto">Use the Calendar's Name</button>` : ""}</div></form>`
+          : `<div class="cls-name-row">${x.name ? `<p class="cls-name">${esc(x.name)}</p>` : ""}${x.gone ? "" : x.name ? `<button type="button" class="icon-btn cls-name-ed" data-act="cls-name" aria-label="Rename ${esc(x.title)}" title="Rename">${IC.pen(16)}</button>` : `<button type="button" class="link-btn cls-name-add" data-act="cls-name">${IC.pen(14)}Add a Name</button>`}</div>`}
         <p class="mini cls-when">${esc([x.start ? (x.end ? `${fmtTime(x.start)}–${fmtTime(x.end)}` : fmtTime(x.start)) : "", x.where, x.skipped ? "No class this week" : x.moved ? "Moved this week" : "", x.gone ? "No longer on the schedule" : ""].filter(Boolean).join(" · "))}</p>
         <div class="cls-navs">${nav(prev, "p")}${nav(next, "n")}</div>
 
@@ -324,6 +328,19 @@ var SBCLS = null;
       </div>
       <div class="sheet-foot"><button type="button" class="btn" data-act="cls-files">${IC.folder(16)}Open in Files</button><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div>
     </div>`;
+  }
+  // A class's own name (Rename): saved on its course by class key, so it syncs with the course; null goes back to the calendar's name
+  function nameSave(cid, key, v){
+    const c = courseOf(cid), x = classOf(cid, key); if (!c || !x) return;
+    const nm = v == null ? null : String(v).replace(/\s+/g, " ").trim().slice(0, 120);
+    const names = Object.assign({}, c.clsNames || {});
+    if (nm == null || (nm === x.auto && x.auto)) delete names[key]; else names[key] = nm;
+    if (OPEN) OPEN.edit = false;
+    if (JSON.stringify(names) !== JSON.stringify(c.clsNames || {})) {
+      const after = clone(c); if (Object.keys(names).length) after.clsNames = names; else delete after.clsNames;
+      applyChanges([{kind: "course", id: c.id, after}], nm ? `Renamed ${x.title} to ${nm}` : `Took the name off ${x.title}`);
+    }
+    redraw(); const b = dlg.querySelector('[data-act="cls-name"]'); if (b) b.focus();
   }
   function openClass(cid, key){
     const x = classOf(cid, key); if (!x) { toast("That class isn't on the schedule any more."); return; }
@@ -513,7 +530,7 @@ var SBCLS = null;
     const count = x => fs.filter(f => f.cls === x.key).length + itemsOf(cid, x.key).notes.length + itemsOf(cid, x.key).recs.length;
     const shown = all.filter(x => !x.skipped || count(x));
     const tile = x => { const k = count(x), isNow = x.date === today;
-      return `<li><button type="button" class="lf-tile${isNow ? " is-today" : ""}${k ? " has" : ""}" data-act="f-cls" data-key="${esc(x.key)}" data-drop="${esc(cid)}|notes|${esc(x.key)}">${FOLDER}<span class="lf-t"><b>${esc(x.title)}</b><span class="mini">${esc(day(x.date, {weekday: "short", month: "short", day: "numeric"}))}${isNow ? " · Today" : ""}</span></span><span class="n">${k || ""}</span></button></li>`; };
+      return `<li><button type="button" class="lf-tile${isNow ? " is-today" : ""}${k ? " has" : ""}" data-act="f-cls" data-key="${esc(x.key)}" data-drop="${esc(cid)}|notes|${esc(x.key)}">${FOLDER}<span class="lf-t"><b>${esc(x.title)}</b><span class="mini">${esc(day(x.date, {weekday: "short", month: "short", day: "numeric"}))}${isNow ? " · Today" : ""}</span>${x.name ? `<span class="mini lf-nm">${esc(x.name)}</span>` : ""}</span><span class="n">${k || ""}</span></button></li>`; };
     const weeks = list => { const m = new Map(); list.forEach(x => { const w = mondayOf(x.date); if (!m.has(w)) m.set(w, []); m.get(w).push(x); }); return [...m.entries()]; };
     const wk = ([w, xs]) => `<div class="lf-week"><h4 class="cls-wk"><span>${w === nowW ? "This Week" : "Week of " + esc(day(w, {month: "short", day: "numeric"}))}</span></h4><ul class="lf-grid">${xs.map(tile).join("")}</ul></div>`;
     const past = shown.filter(x => mondayOf(x.date) <= nowW), later = shown.filter(x => mondayOf(x.date) > nowW);
@@ -561,6 +578,9 @@ var SBCLS = null;
     const cur = () => OPEN && classOf(OPEN.cid, OPEN.key);
     switch (act) {
       case "cls-open": { const cid = el.dataset.cid, key = el.dataset.key; setTimeout(() => openClass(cid, key), 0); return true; }
+      case "cls-name": { if (OPEN) { OPEN.edit = true; redraw(); setTimeout(() => { const i = dlg.querySelector("#clsNameIn"); if (i) { i.focus(); try { i.select(); } catch (e) {} } }, 30); } return true; }
+      case "cls-name-x": { if (OPEN) { OPEN.edit = false; redraw(); const b = dlg.querySelector('[data-act="cls-name"]'); if (b) b.focus(); } return true; }
+      case "cls-name-auto": { if (OPEN) nameSave(OPEN.cid, OPEN.key, null); return true; }
       case "cls-go": { if (OPEN) step(OPEN.cid, el.dataset.key, el.classList.contains("is-next") ? "n" : "p"); return true; }
       case "cls-back": { if (OPEN) { const o = OPEN; setTimeout(() => openClass(o.cid, o.key), 0); } return true; }
       case "cls-kind": { ui.clsKind = Object.assign({}, ui.clsKind, {[el.dataset.cid]: el.dataset.k}); render(); return true; }
@@ -627,5 +647,8 @@ var SBCLS = null;
     hook("render", soon);
   }
 
+  document.addEventListener("submit", e => { const f = e.target; if (!f || !f.matches || !f.matches("form[data-cls-rename]")) return; e.preventDefault(); if (OPEN) nameSave(OPEN.cid, OPEN.key, f.querySelector("input").value); });
+  // Escape in the name box cancels the rename, not the whole class page
+  document.addEventListener("keydown", e => { if (e.key !== "Escape" || !e.target || e.target.id !== "clsNameIn" || !OPEN) return; e.preventDefault(); e.stopPropagation(); OPEN.edit = false; redraw(); const b = dlg.querySelector('[data-act="cls-name"]'); if (b) b.focus(); }, true);
   SBCLS = window.SBCLS = {dirOf, classesOf, classOf, itemsOf, termOf, endOf, overOf, listHtml, looseRecs, folderHtml, lecFolders, uploadTo, occRows, open: openClass, recKeyOf};
 })();

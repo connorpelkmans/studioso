@@ -673,6 +673,8 @@
   }
   const secsToBudgets = s => s.map(x => x * 1000);
   const tone = (ms, b) => ms <= b * 1.17 || ms - b <= 3000 ? "ok" : ms <= b * 1.5 ? "warn" : "over";
+  // while a slide is being presented: yellow in the last fifth of its target time, red the moment it goes over
+  const liveTone = (ms, b) => !(b > 0) ? "ok" : ms > b ? "over" : ms >= b * 0.8 ? "warn" : "ok";
   const roundTo = (x, step) => Math.max(step, Math.round(x / step) * step);
   // a slide given more or less time: the plan becomes the student's own, and the target is the new total
   function setSlideSecs(p, d, i, secs){
@@ -1182,10 +1184,12 @@
     if (STG !== S) return;
     if (S.d.n !== p.slides) { p.slides = S.d.n; p.custom = null; save(); }
     if (S.sec) S.i = S.sec[0];
-    if (S.follow) { S.rec = false; S.qaOn = false; S.sec = null; }
+    if (S.follow) { S.qaOn = false; S.sec = null; }   // (Record Me stays as you set it: someone following records their own slides)
     if (p.vfit) { const v = Object.keys(p.vids || {}).filter(k => vidSecs(p, k) > 0).map(k => `slide ${Number(k) + 1}`); S.note = `The plan gives ${v.join(", ")} time for ${v.length === 1 ? "its video" : "their videos"}.`; delete p.vfit; save(); }
     plan(S); textsOf(S.d).then(() => { if (STG === S && !S.started) paintPlan(); }).catch(() => {});
     stageBuild();
+    // no microphone here (a desktop without one): Record Me offers the phone instead
+    try { navigator.mediaDevices.enumerateDevices().then(ds => { if (STG !== S || S.started) return; const no = !ds.some(d => d.kind === "audioinput"); if (no !== !!S.noMic) { S.noMic = no; if (no && S.rec && !locked()) S.phoneMic = true; paintReady(); } }).catch(() => {}); } catch (e) {}
   }
   const prDark = () => { try { return typeof isDark === "function" ? !!isDark() : document.documentElement.dataset.theme === "dark"; } catch (e) { return true; } };
   // (the theme changed while practicing: the stage follows)
@@ -1217,6 +1221,7 @@
       <div class="pr-cap" id="prCap" hidden></div>
       <div class="pr-strip" id="prStrip">${idx.map(i => { const sp = spOf(p, i); return `<button type="button" class="pr-th" data-act="pr-go" data-i="${i}" aria-label="Slide ${i + 1}${sp ? ", " + esc(sp.name) : ""}"${sp ? ` style="--sp:${esc(sp.c)}"` : ""}><span class="pr-th-pic" data-th="${i}"></span><span class="pr-th-bar"><i></i></span><span class="pr-th-t">${fmt(S.b[i])}</span></button>`; }).join("")}</div>
       <div class="pr-wrapup" id="prWrap" hidden role="status"></div>
+      <div class="pr-wrapup pr-nextup" id="prNext" hidden role="status"></div>
       <div class="pr-remote" id="prRemote" hidden></div>
       <p class="sr" id="prLive" aria-live="polite"></p>
       <div class="pr-ready" id="prReady"></div>`;
@@ -1231,8 +1236,13 @@
       box.hidden = false;
       box.innerHTML = `<button type="button" class="pr-ready-x" data-act="pr-close" aria-label="Leave" title="Leave"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="pr-ready-in"><div class="pr-card" role="group" aria-label="Rehearsing together"><b class="pr-card-h">Rehearsing Together</b>
         <p class="pr-card-sub">${esc(S.follow.host || "Someone in your group")} is leading. The slides and the clock follow them, and you can move the slides when it's your turn.</p>
+        ${(() => { const mine = meId(), g = grp(S.p), ks = mine && g ? Array.from({length: S.d.n}, (_, i) => i).filter(i => (spOf(S.p, i) || {}).id === mine) : [];
+          if (!ks.length) return "";
+          const canRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof window.MediaRecorder === "function") && !locked();
+          return `<p class="pr-card-note mini pr-fmine">You present ${ks.length === 1 ? "slide" : "slides"} <b>${esc(spans(ks))}</b>. You'll get a heads-up the slide before yours.</p>${canRec ? `<label class="pr-tog"><span><b>Record My Slides</b><em>Your microphone records only while your slides are on</em></span><input type="checkbox" id="prFRec" ${S.rec ? "checked" : ""}></label>` : ""}`; })()}
         <p class="pr-card-note mini" id="prFollowState">${S.fSeen ? "Waiting for the rehearsal to start…" : "Connecting…"}</p>
         <div class="pr-card-go"><button type="button" class="pr-play" data-act="pr-play" aria-label="Start the rehearsal for everyone">${IC.play}</button><span class="pr-card-sub">Anyone can start it.</span></div></div></div>`;
+      const fr = box.querySelector("#prFRec"); if (fr) fr.addEventListener("change", () => { S.rec = fr.checked; S.p.rec = fr.checked; save(); });
       return;
     }
     const p = S.p, lk = locked(), canRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof window.MediaRecorder === "function");
@@ -1248,6 +1258,7 @@
         <div class="pr-card-pair"><button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote</button><button type="button" class="btn small pr-plan-btn" data-act="pr-friend">${IC.users} Rehearse With a Friend</button></div>
         ${S.sec ? "" : bookHtml(p, "ready")}
         <label class="pr-tog"><span><b>Record Me${lk ? extrasTag() : ""}</b><em>Listen back, read what you said, and get feedback</em></span><input type="checkbox" id="prRecOn" ${S.rec ? "checked" : ""} ${canRec ? "" : "disabled"}></label>
+        ${S.rec && canRec && !S.follow ? micLine(S) : ""}
         <label class="pr-tog"><span><b>Speaker Notes</b><em>${hasNotes ? "Below each slide, only for you" : "These slides have none"}</em></span><input type="checkbox" id="prNotesOn" ${S.showNotes && hasNotes ? "checked" : ""} ${hasNotes ? "" : "disabled"}></label>
         <label class="pr-tog"><span><b>Pace Nudges</b><em>A glow when a slide runs long, and a wrap-up warning</em></span><input type="checkbox" id="prNudgeOn" ${S.nudge ? "checked" : ""}></label>
         ${S.sec ? "" : `<label class="pr-tog"><span><b>Q&amp;A After the Last Slide</b><em>Your companion asks 3 questions an audience might</em></span><input type="checkbox" id="prQaOn" ${S.qaOn ? "checked" : ""}></label>`}
@@ -1317,7 +1328,7 @@
     return `<div class="pr-plan-vids">${rows.length ? `<ul>${rows.map(({i, v}) => `<li>${IC.film}<span><b>Slide ${i + 1}</b> · ${esc(kindTxt(v))}</span>${v.kind === "file" && v.dur > 0 ? `<b class="pr-vlen-f">${fmt(v.dur * 1000)}</b>` : `<input class="pr-vlen" data-vid="${esc(v.id)}" value="${v.dur > 0 ? fmt(v.dur * 1000) : ""}" placeholder="m:ss" inputmode="numeric" aria-label="Length of the video on slide ${i + 1}">`}${v.kind === "manual" ? `<button type="button" class="pr-x" data-act="pr-vdel" data-id="${esc(v.id)}" aria-label="Remove the video on slide ${i + 1}">×</button>` : ""}</li>`).join("")}</ul>` : ""}
       <details class="pr-vadd"><summary>${rows.length ? "Add Another Video" : "Does Your Talk Play a Video? Add It"}</summary><div class="pr-vadd-in"><label><span class="mini">Slide</span><select id="prVSlide">${opt}</select></label><label><span class="mini">Length</span><input id="prVLen" placeholder="1:30" inputmode="numeric" maxlength="8"></label><button type="button" class="btn small" data-act="pr-vadd">Add</button></div><p class="mini">During practice you can play it or skip it, and its length still counts.</p></details></div>`;
   }
-  function refreshPlan(){ const S = STG; if (!S) return; fire("pr-plan-changed", S.p); plan(S); paintReady(); paint(); S.el.querySelectorAll(".pr-th").forEach(b => { const i = Number(b.dataset.i), sp = spOf(S.p, i); if (sp) b.style.setProperty("--sp", sp.c); else b.style.removeProperty("--sp"); }); const top = S.el.querySelector(".pr-clock span"); if (top) top.textContent = "of " + fmt(S.tgt); }
+  function refreshPlan(quiet){ const S = STG; if (!S) return; if (!quiet) fire("pr-plan-changed", S.p); if (!S.started) { plan(S); paintReady(); } paint(); S.el.querySelectorAll(".pr-th").forEach(b => { const i = Number(b.dataset.i), sp = spOf(S.p, i); if (sp) { b.style.setProperty("--sp", sp.c); b.setAttribute("aria-label", `Slide ${i + 1}, ${sp.name}`); } else b.style.removeProperty("--sp"); }); const top = S.el.querySelector(".pr-clock span"); if (top) top.textContent = "of " + fmt(S.tgt); }
 
   function slideBox(){ const S = STG, el = S && S.el.querySelector("#prSlide"); if (!el) return 0; const wrap = el.parentElement, mid = S.el.querySelector(".pr-mid"); const W = wrap.clientWidth, H = mid.clientHeight - (S.showNotes && S.d.notes[S.i] ? 92 : 0); return Math.max(120, Math.min(W, H * S.d.ratio)); }
   function drawCur(){
@@ -1344,7 +1355,9 @@
     const ck = S.el.querySelector("#prClock"); if (ck) ck.textContent = fmt(S.qa ? S.qaStart : el);
     S.el.querySelectorAll(".pr-th").forEach(b => {
       const k = Number(b.dataset.i), done = t[k] > 0, bar = b.querySelector(".pr-th-bar i"), lbl = b.querySelector(".pr-th-t");
-      bar.style.width = Math.min(100, t[k] / (S.b[k] || 1) * 100) + "%"; bar.className = "t-" + tone(t[k], S.b[k]);
+      const live = k === S.i && S.started && !S.qa;
+      bar.style.width = Math.min(100, t[k] / (S.b[k] || 1) * 100) + "%"; bar.className = "t-" + (live ? liveTone : tone)(t[k], S.b[k]);
+      lbl.className = "pr-th-t" + (live ? " t-" + liveTone(t[k], S.b[k]) : "");
       lbl.textContent = k === S.i && S.started && !S.qa ? `${fmt(t[k])} · target ${fmt(S.b[k])}` : done ? fmt(t[k]) : fmt(S.b[k]);
       b.classList.toggle("done", done && k !== S.i);
     });
@@ -1376,12 +1389,14 @@
       else {
         const ids = Array.from({length: S.d.n}, (_, i) => i).filter(i => inSec(S, i) && (spOf(S.p, i) || {}).id === sp.id);
         const st = ids.reduce((a, i) => a + t[i], 0), sb = ids.reduce((a, i) => a + S.b[i], 0);
-        spk.hidden = false; spk.style.setProperty("--sp", sp.c); spk.innerHTML = `<i></i><b>${esc(sp.name)}</b> ${fmt(st)} of ${fmt(sb)}`;
+        const lt = S.started ? liveTone(t[S.i], S.b[S.i]) : "ok";
+        spk.hidden = false; spk.style.setProperty("--sp", sp.c); spk.classList.toggle("t-warn", lt === "warn"); spk.classList.toggle("t-over", lt === "over"); spk.innerHTML = `<i></i><b>${esc(sp.name)}</b> ${fmt(st)} of ${fmt(sb)}`;
         if (S.started && S.lastSp && S.lastSp !== sp.id) { const live = S.el.querySelector("#prLive"); if (live) live.textContent = `Over to ${sp.name}`; spk.classList.remove("pop"); void spk.offsetWidth; spk.classList.add("pop"); }
         S.lastSp = sp.id;
       }
     }
-    const rec = S.el.querySelector("#prRec"); if (rec) { rec.hidden = !(S.started && S.recOn); rec.classList.toggle("paused", !S.running); rec.lastChild.textContent = S.running ? "Recording" : "Paused"; }
+    nextUp(S, sp); micGate(S, sp);
+    const rec = S.el.querySelector("#prRec"); if (rec) { rec.hidden = !(S.started && S.recOn); rec.classList.toggle("paused", !S.running || !!S.micOff); rec.lastChild.textContent = !S.running ? "Paused" : S.micOff ? `${sp ? sp.name.split(" ")[0] : "Their"}'s device is recording` : "Recording"; }
     const cap = S.el.querySelector("#prCap"); if (cap) { const line = S.interim || (S.tr.length ? S.tr[S.tr.length - 1].s : ""); cap.hidden = !(S.recOn && S.srOn && line); cap.textContent = line; }
     if (S.qa) paintQA();
     if (S.vp || S.started) vchipPaint(S);
@@ -1390,6 +1405,48 @@
     if (S.lv && !S.follow && ++S.lvTick % 2 === 0) liveSend(S);
   }
   const buzz = pat => { try { if (navigator.vibrate) navigator.vibrate(pat); } catch (e) {} };
+  // slide numbers as runs: [1,3,4,5] -> "2, 4 to 6"
+  const spans = ks => { const out = []; ks.forEach(i => { const L = out[out.length - 1]; if (L && L[1] === i - 1) L[1] = i; else out.push([i, i]); }); return out.map(([a, b]) => a === b ? String(a + 1) : `${a + 1} to ${b + 1}`).join(", "); };
+  // who you are in the group (a speaker's id is their account's), "" when signed out
+  const meId = () => { try { const G = window.SBGROUPS && SBGROUPS.share; return G && G.online && G.online() && G.myId ? String(G.myId() || "") : ""; } catch (e) { return ""; } };
+  // Rehearsing together: a speaker is told a slide before their slides come ("You're up next"), and again when they start
+  function nextUp(S, sp){
+    const box = S.el.querySelector("#prNext"); if (!box) return;
+    if (!S.started || S.qa || !sp) { if (!box.hidden && !S.started) box.hidden = true; return; }
+    const hi = S.sec ? S.sec[1] : S.d.n - 1, lo = S.sec ? S.sec[0] : 0;
+    const nsp = S.i < hi ? spOf(S.p, S.i + 1) : null, psp = S.i > lo ? spOf(S.p, S.i - 1) : null;
+    // on your own device in a live rehearsal it speaks to you; on a screen everyone shares, it names whoever is next
+    const mine = S.lv ? meId() : "";
+    let key = "", msg = "";
+    if (mine) {
+      if (sp.id !== mine && nsp && nsp.id === mine) { key = "next" + S.i; msg = `You're up next, ${nsp.name.split(" ")[0]}: your slides start after this one.`; }
+      else if (sp.id === mine && psp && psp.id !== mine) { key = "go" + S.i; msg = `Your turn, ${sp.name.split(" ")[0]}.`; }
+    }
+    if (!key && !S.follow) {
+      if (nsp && nsp.id !== sp.id) { key = "next" + S.i; msg = `${nsp.name.split(" ")[0]} is up next: their slides start after this one.`; }
+      else if (psp && psp.id !== sp.id) { key = "go" + S.i; msg = `Over to ${sp.name.split(" ")[0]}.`; }
+    }
+    if (!key || S.nxKey === key) return;
+    S.nxKey = key;
+    box.textContent = msg;
+    box.hidden = false; box.classList.remove("go"); box.classList.toggle("go", key[0] === "g");
+    buzz(key[0] === "n" ? [80, 60, 80] : [160]);
+    const live = S.el.querySelector("#prLive"); if (live) live.textContent = box.textContent;
+    clearTimeout(S.nxT); S.nxT = setTimeout(() => { if (box.isConnected) box.hidden = true; }, key[0] === "n" ? 7000 : 3000);
+  }
+  // Rehearsing together, each speaker's own device records their slides: on someone else's slide your microphone is muted (the
+  // recording keeps going silently, so it lines up with the run) and the transcript pauses. The leader keeps recording a slide
+  // whose speaker isn't following along on their own device; someone following records only their own slides.
+  function micGate(S, sp){
+    if (!S.recOn || !S.stream) return;
+    let off = false;
+    const mine = S.lv && grp(S.p) ? meId() : "";
+    if (mine && sp && sp.id !== mine && !S.qa) off = S.follow ? true : !!(S.lv.ids && Date.now() - (S.lv.ids.get(sp.id) || 0) < 15000);
+    if (off === !!S.micOff) return;
+    S.micOff = off;
+    try { S.stream.getAudioTracks().forEach(t => { t.enabled = !off; }); } catch (e) {}
+    if (off) srStop(S); else if (S.running) srRun(S);
+  }
   let tick = 0, remTick = 0;
   const loop = () => { clearInterval(tick); tick = setInterval(() => { if (!STG || !STG.el.isConnected) { clearInterval(tick); return; } paint(); srKeep(STG); if (++remTick % 4 === 0) remoteSend(); }, 250); };
   async function play(){
@@ -1406,7 +1463,7 @@
   }
   // the first press of play: the recording starts, the run is marked started (false: it was closed)
   async function begin(S){
-    if (S.rec && !locked()) await recStart(S);
+    if (S.rec && !locked()) { if (S.phoneMic) phoneRec(S); else await recStart(S); }
     if (STG !== S) return false;
     S.started = true; S.startedAt = Date.now(); paintReady();
     S.open = {i: S.i, a: 0};
@@ -1618,11 +1675,12 @@
       if (!SRC()) toast("Recording. This browser can't make a transcript, so you'll have the audio only.");
     } catch (e) {
       S.recOn = false;
+      if (e && (e.name === "NotFoundError" || e.name === "OverconstrainedError")) { S.noMic = true; toast("There's no microphone on this device, so this run isn't recorded yet.", null, {label: "Use My Phone", fn: () => phoneMicOn(S)}); return; }
       toast(e && e.name === "NotAllowedError" ? "Studyboard isn't allowed to use the microphone, so this run isn't recorded. Allow it in your browser or device settings." : "Couldn't start the microphone, so this run isn't recorded.");
     }
   }
   function srRun(S){
-    if (!S.recOn || !SRC() || S.sr) return;
+    if (!S.recOn || !SRC() || S.sr || S.micOff || S.pm) return;
     let sr; try { sr = new (SRC())(); } catch (e) { S.srOn = false; return; }
     sr.continuous = true; sr.interimResults = true; sr.lang = (navigator.language || "en-US");
     let at = null;
@@ -1650,15 +1708,65 @@
     try { sr.start(); } catch (e) { S.sr = null; }
   }
   // a watchdog (from the clock's tick): if the transcript isn't running when it should be, start it again
-  function srKeep(S){ if (S && S.running && S.recOn && S.srOn && !S.sr && Date.now() - (S.srAt || 0) > 2500) srRun(S); }
+  function srKeep(S){ if (S && S.running && S.recOn && S.srOn && !S.sr && !S.micOff && Date.now() - (S.srAt || 0) > 2500) srRun(S); }
   function srStop(S){ const sr = S.sr; S.sr = null; S.interim = ""; if (sr) try { sr.stop(); } catch (e) {} }
   function recStop(S){
+    if (S.pm) return phoneRecStop(S);
     return new Promise(res => {
       srStop(S);
       const mr = S.mr, done = () => { if (S.stream) S.stream.getTracks().forEach(t => t.stop()); res(S.chunks && S.chunks.length ? new Blob(S.chunks, {type: S.mime}) : null); };
       if (!mr || mr.state === "inactive") { done(); return; }
       mr.onstop = done; try { mr.stop(); } catch (e) { done(); }
     });
+  }
+
+  /* ---------- your phone as the microphone: it records through the phone remote's encrypted link (present-remote.js), a piece a
+     second, with its transcript; the pieces become this run's recording ---------- */
+  function phoneMicOn(S){
+    if (!S || STG !== S) return;
+    S.phoneMic = true;
+    if (!RM || RM.friend) remoteStart(); else { RM.hide = false; remotePanel(); remoteSend(); }
+    if (S.started && S.rec && !S.recOn && !locked()) phoneRec(S);
+    if (!S.started) paintReady();
+  }
+  function phoneMicOff(S){ if (!S || S.started) return; S.phoneMic = false; remoteSend(); remotePanel(); paintReady(); }
+  function phoneRec(S){ S.pm = {parts: [], n: -1, mime: "", at: null}; Object.assign(S, {recOn: true, srOn: false, chunks: []}); remoteSend(); }
+  const unb64 = d => { const s = atob(d); const u = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) u[k] = s.charCodeAt(k); return u; };
+  function micMsg(R, x){
+    R.mic = {on: !!x.on, sr: !!x.sr, err: String(x.err || "").slice(0, 200)};
+    if (!R.linked) { R.linked = true; toast("Your phone is connected"); }
+    const S = STG;
+    if (S && S.pm) { if (x.start && S.pm.at == null) S.pm.at = clockMs(S); if (x.sr) S.srOn = true; }
+    remotePanel(); if (S && !S.started) paintReady();
+  }
+  function micPart(x){
+    const S = STG, P = S && S.pm; if (!P || typeof x.q !== "number" || x.q < 0 || x.q > 20000) return;
+    if (x.mime) P.mime = String(x.mime).slice(0, 60);
+    if (x.d) { try { P.parts[x.q] = unb64(String(x.d)); } catch (e) {} }
+    if (x.last) P.n = x.d ? Math.max(P.n, x.q + 1) : x.q;
+    if (P.at == null) P.at = Math.max(0, clockMs(S) - 1000 * (x.q + 1));
+    if (P.wait) P.wait();
+  }
+  function micWords(x){
+    const S = STG, P = S && S.pm; if (!P) return;
+    const s = String(x.s || "").trim().slice(0, 600); if (!s) return;
+    if (x.i) { S.interim = s; return; }
+    const at = P.at || 0; S.tr.push({t: Math.round(at + (Number(x.t) || 0)), e: Math.round(at + (Number(x.e) || 0)), s}); S.interim = "";
+  }
+  // the run has ended: the phone sends its last piece; any that went missing on the way are asked for again
+  function phoneRecStop(S){
+    return new Promise(res => {
+      const P = S.pm; let asked = 0, over = false;
+      const fin = () => { if (over) return; over = true; clearTimeout(P.tt); P.wait = null; const n = P.n >= 0 ? P.n : P.parts.length, parts = []; for (let k = 0; k < n; k++) if (P.parts[k]) parts.push(P.parts[k]); res(parts.length ? new Blob(parts, {type: P.mime || "audio/webm"}) : null); };
+      const check = () => { if (P.n < 0) return; const miss = []; for (let k = 0; k < P.n; k++) if (!P.parts[k]) miss.push(k); if (!miss.length) fin(); else if (asked++ < 3) remoteSend({need: miss.slice(0, 200)}); };
+      P.wait = check; P.tt = setTimeout(fin, 9000); check();
+    });
+  }
+  function micLine(S){
+    const R = RM && !RM.friend ? RM : null, ph = R && R.mic;
+    if (S.phoneMic) return `<div class="pr-micline on"><span>${IC.phone} <b>Recording through your phone.</b> ${ph && ph.on ? "Its mic is on." : ph && ph.err ? esc(ph.err) : R && R.linked ? "Tap Turn On the Mic on your phone." : "Scan the code with your phone, then turn on its mic."}</span>${!R ? `<button type="button" class="btn small" data-act="pr-mic-phone">${IC.phone} Connect Your Phone</button>` : ""}${S.noMic ? "" : `<button type="button" class="link-btn" data-act="pr-mic-here">Use This Device's Mic</button>`}</div>`;
+    return S.noMic ? `<div class="pr-micline warn"><span>No microphone found on this device.</span><button type="button" class="btn small" data-act="pr-mic-phone">${IC.phone} Use Your Phone as the Mic</button></div>`
+      : `<div class="pr-micline"><span>Recording with this device's mic.</span><button type="button" class="link-btn" data-act="pr-mic-phone">Use Your Phone as the Mic</button></div>`;
   }
 
   /* ---------- finishing a run ---------- */
@@ -1690,6 +1798,8 @@
       sp: g ? {sp: g.sp.map(s => ({id: s.id, name: s.name, c: s.c})), by: (g.by || []).slice()} : null,
       qa: S.qa ? {qs: S.qa.qs.slice(), seg: S.qa.seg.map(x => [x.q, Math.round(x.a), Math.round(x.b == null ? S.acc : x.b)])} : null,
       vskip: S.vskip.length ? S.vskip.slice(0, 100) : null, early: early || undefined, short: short || undefined};
+    // recorded on the phone: its recording began a moment into the run
+    if (S.pm && blob) { run.aOff = Math.round(S.pm.at || 0); run.phoneMic = true; }
     if (early) {
       if (S.lv) run.live = true;
       liveEnd(S, run);
@@ -1701,7 +1811,8 @@
       return;
     }
     if (blob) { try { await put("audio:" + run.id, blob); run.audio = true; } catch (e) { toast("There wasn't room on this device for the recording. Your times are saved.", null, null, {error: true}); } }
-    if (S.lv) run.live = true;
+    // rehearsing together: the leader's recording starts with the run (each follower's starts when it reaches them: recOff)
+    if (S.lv) { run.live = true; run.recOff = 0; run.ledId = meId(); }
     liveEnd(S, run);
     const p = S.p; p.runs = [run].concat(p.runs || []);
     p.runs.slice(30).forEach(r => { if (r.audio) del("audio:" + r.id); }); p.runs = p.runs.slice(0, 30);
@@ -1753,12 +1864,13 @@
   // the host starts it (from the Ready card, with the secret its group item holds)
   async function liveHost(secret, meta){
     const S = STG; if (!S || S.follow || S.lv) return;
-    const L = S.lv = {people: new Map(), meta: meta || {}}; S.lvTick = 0;
+    const L = S.lv = {people: new Map(), ids: new Map(), meta: meta || {}}; S.lvTick = 0;
     try {
       L.C = await chanOpen("sb-live", secret, (ev, x) => {
         if (STG !== S || S.lv !== L) return;
         if (ev !== "c") return;
         if (x.who) L.people.set(String(x.who).slice(0, 60), Date.now());
+        if (x.id) L.ids.set(String(x.id).slice(0, 60), Date.now());
         if (x.cmd === "next") next(); else if (x.cmd === "prev") prev(); else if (x.cmd === "start") { if (!S.started) play(); else if (!S.running) play(); } else if (x.cmd === "pp") { if (S.running) pause(); else play(); }
         liveSend(S, true); paint();
       });
@@ -1768,18 +1880,20 @@
   }
   function liveSend(S, now2){
     const L = S && S.lv; if (!L || !L.C || S.follow) return;
-    L.C.send("s", {v: 1, host: myName(), i: S.i, k: S.k, n: S.d.n, el: Math.round(clockMs(S)), run: S.running, go: S.started, times: slideTimes(S).map(Math.round), tg: Math.round(S.tgt), qa: S.qa ? S.qa.qs[S.qa.i] : ""});
+    // the leader's speakers and who presents each slide (one digit a slide), so everyone following sees the same plan
+    const g = grp(S.p), spk = g ? {sp: g.sp.map(s => ({id: s.id, name: s.name, c: s.c})), by: Array.from({length: S.d.n}, (_, i) => Math.max(0, g.sp.indexOf(spOf(S.p, i)))).join("")} : null;
+    L.C.send("s", Object.assign({v: 1, host: myName(), i: S.i, k: S.k, n: S.d.n, el: Math.round(clockMs(S)), run: S.running, go: S.started, times: slideTimes(S).map(Math.round), tg: Math.round(S.tgt), qa: S.qa ? S.qa.qs[S.qa.i] : ""}, spk ? {sp: spk.sp, by: spk.by} : {}));
   }
   function liveEnd(S, run){
     const L = S && S.lv; if (!L || !L.C || S.follow) return;
-    const msg = run ? {v: 1, total: run.total, times: run.times, budgets: run.budgets, target: run.target, seg: run.seg, at: run.at, early: !!run.early} : {v: 1, cancelled: true};
+    const msg = run ? {v: 1, total: run.total, times: run.times, budgets: run.budgets, target: run.target, seg: run.seg, at: run.at, early: !!run.early, lid: meId()} : {v: 1, cancelled: true};
     // sent a few times, so a dropped message doesn't leave anyone without their summary (each follower uses the first)
     [0, 1200, 3000].forEach(ms => setTimeout(() => { try { L.C.send("d", msg); } catch (e) {} }, ms));
     setTimeout(() => { try { L.C.close(); } catch (e) {} }, 6000);
     fire("pr-live-end", S.p, L.meta);
   }
   function liveClose(S){ const L = S && S.lv; if (!L) return; S.lv = null; setTimeout(() => { if (L.C) L.C.close(); }, S.follow ? 600 : 3500); }
-  function liveCmd(S, cmd){ const L = S && S.lv; if (L && L.C) L.C.send("c", {cmd, who: myName()}); }
+  function liveCmd(S, cmd){ const L = S && S.lv; if (L && L.C) L.C.send("c", {cmd, who: myName(), id: meId()}); }
   // someone in the group follows along on their own copy of the slides
   async function follow(pid, secret, host){
     await stageOpen(pid, {follow: {secret, host}});
@@ -1792,8 +1906,10 @@
           const first = !S.fSeen; S.fSeen = true;
           S.fEl = Number(x.el) || 0; S.fRun = !!x.run; S.fAt = now(); S.fTimes = Array.isArray(x.times) ? x.times.slice(0, 500) : []; S.fGo = !!x.go; S.fTg = Number(x.tg) || S.tgt;
           if (x.host) S.follow.host = String(x.host).slice(0, 60);
+          followPlan(S, x);
           const i = clamp(Number(x.i) || 0, 0, S.d.n - 1), moved = i !== S.i, k = clamp(Number(x.k) || 0, 0, 60), kch = k !== S.k; S.i = i;
-          if (S.fGo && !S.started) { S.started = true; S.running = true; paintReady(); loop(); }
+          if (S.fGo && !S.started) { S.started = true; S.running = true; paintReady(); loop(); followRec(S); }
+          if (S.running !== S.fRun && S.mr) { try { if (S.fRun && S.mr.state === "paused") S.mr.resume(); else if (!S.fRun && S.mr.state === "recording") S.mr.pause(); } catch (e) {} if (S.fRun) srRun(S); else srStop(S); }
           S.running = S.fRun; setPlayBtn();
           if (moved || first) { S.k = k; drawCur(); } else if (kch) stepTo(S, k);
           const st = S.el.querySelector("#prFollowState"); if (st) st.textContent = S.fGo ? "" : "Waiting for the rehearsal to start…";
@@ -1804,21 +1920,47 @@
           followDone(S, x);
         }
       });
-      L.C.onUp = () => L.C.send("c", {cmd: "hi", who: myName()});
-      L.hb = setInterval(() => { if (STG !== S) { clearInterval(L.hb); return; } L.C.send("c", {cmd: "hi", who: myName()}); }, 5000);
+      L.C.onUp = () => L.C.send("c", {cmd: "hi", who: myName(), id: meId()});
+      L.hb = setInterval(() => { if (STG !== S) { clearInterval(L.hb); return; } L.C.send("c", {cmd: "hi", who: myName(), id: meId()}); }, 5000);
     } catch (e) { toast("Couldn't join the rehearsal. Check your connection."); }
   }
+  // the leader's speakers and who presents each slide, as they send it: your copy shows the same (and keeps it)
+  function followPlan(S, x){
+    if (!Array.isArray(x.sp) || !x.sp.length || typeof x.by !== "string") return;
+    const sp = x.sp.slice(0, 6).map((s, k) => ({id: String((s && s.id) || "").slice(0, 60), name: String((s && s.name) || "Speaker " + (k + 1)).slice(0, 40), c: /^#[0-9A-F]{6}$/i.test(String(s && s.c)) ? s.c : SP_COLORS[k % 6]})).filter(s => s.id);
+    if (!sp.length || x.by.length !== S.d.n || !/^[0-5]*$/.test(x.by)) return;
+    const by = Array.from(x.by, ch => (sp[Number(ch)] || sp[0]).id);
+    const g = S.p.group, same = g && g.on && JSON.stringify(g.sp) === JSON.stringify(sp) && JSON.stringify(g.by) === JSON.stringify(by);
+    if (same) return;
+    S.p.group = Object.assign({}, g || {}, {on: true, sp, by}); save(); refreshPlan(true);
+  }
+  // someone following who presents some of the slides records them on their own device (when Record Me is on)
+  async function followRec(S){
+    const mine = meId(), g = grp(S.p);
+    if (!S.rec || locked() || !mine || !g || !g.sp.some(s => s.id === mine) || S.recOn) return;
+    await recStart(S);
+    if (STG !== S || !S.recOn) return;
+    S.recAt = clockMs(S);
+    if (!S.running && S.mr && S.mr.state === "recording") try { S.mr.pause(); } catch (e) {}
+    paint();
+  }
   // the host finished: the run goes in your own history too (its times; the recording, if any, stays on the host's device)
-  function followDone(S, x){
+  async function followDone(S, x){
+    if (S.fDone) return; S.fDone = true;
+    const blob = S.recOn ? await recStop(S) : null, off = Math.round(S.recAt || 0);
     const p = S.p, n = S.d.n, num = a => Array.from({length: n}, (_, k) => Math.round(Number((a || [])[k]) || 0));
     const run = {id: uid(), at: Number(x.at) || Date.now(), total: Math.round(Number(x.total) || 0), times: num(x.times), budgets: num(x.budgets), target: Math.round(Number(x.target) || p.target),
       seg: (Array.isArray(x.seg) ? x.seg : []).slice(0, 2000).filter(g => Array.isArray(g) && g.length === 3).map(g => [clamp(Number(g[0]) || 0, 0, n - 1), Math.round(Number(g[1]) || 0), Math.round(Number(g[2]) || 0)]),
-      tr: [], audio: false, mime: "", sec: null, live: true, ledBy: S.follow.host || "",
+      tr: blob ? (S.tr || []).map(t => ({t: Math.max(0, t.t - off), e: Math.max(0, t.e - off), s: t.s})) : [], audio: false, mime: blob ? blob.type : "", sec: null, live: true, ledBy: S.follow.host || "",
+      recOff: blob ? off : 0, ledId: String(x.lid || "").slice(0, 60),
       sp: grp(p) ? {sp: grp(p).sp.map(s2 => ({id: s2.id, name: s2.name, c: s2.c})), by: (grp(p).by || []).slice()} : null, qa: null};
     if (S.lv && S.lv.hb) clearInterval(S.lv.hb);
     liveClose(S);
     // the leader ended early: everyone sees the summary, nobody keeps it
-    if (x.early) { run.early = true; STG = null; clearInterval(tick); wake(false); reviewOpen(p.id, run.id, S.el, {run, blob: null}); return; }
+    // your recording started when the rehearsal reached you: its times are moved to line up with it
+    if (blob && off) run.seg = run.seg.map(g => [g[0], Math.max(0, g[1] - off), Math.max(0, g[2] - off)]);
+    if (x.early) { run.early = true; STG = null; clearInterval(tick); wake(false); reviewOpen(p.id, run.id, S.el, {run, blob}); return; }
+    if (blob) { try { await put("audio:" + run.id, blob); run.audio = true; } catch (e) { toast("There wasn't room on this device for the recording. Your times are saved.", null, null, {error: true}); } }
     p.runs = [run].concat(p.runs || []).slice(0, 30); p.updated = Date.now(); save();
     fire("pr-finish", p, run);
     STG = null; clearInterval(tick); wake(false);
@@ -1853,6 +1995,11 @@
       R.client = await rtClient();
       const ch = R.ch = R.client.channel(R.topic, {config: {broadcast: {self: false, ack: false}}});
       ch.on("broadcast", {event: "c"}, async m => { if (RM !== R) return; const c = await unseal(R.key, (m && m.payload) || {}); if (!c) return; remoteCmd(c); });
+      if (!friend) {
+        ch.on("broadcast", {event: "m"}, async m => { if (RM !== R) return; const x = await unseal(R.key, (m && m.payload) || {}); if (x) micMsg(R, x); });
+        ch.on("broadcast", {event: "a"}, async m => { if (RM !== R) return; const x = await unseal(R.key, (m && m.payload) || {}); if (x) micPart(x); });
+        ch.on("broadcast", {event: "w"}, async m => { if (RM !== R) return; const x = await unseal(R.key, (m && m.payload) || {}); if (x) micWords(x); });
+      }
       ch.subscribe(st => { if (RM !== R) return; if (st === "SUBSCRIBED") { R.ready = true; remotePanel(); remoteSend(); } else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT") { R.err = "Couldn't open the link. Check your connection and try again."; remotePanel(); } });
     } catch (e) { if (RM === R) { R.err = String((e && e.message) || "Couldn't set up the remote.").slice(0, 160); remotePanel(); } }
   }
@@ -1869,14 +2016,17 @@
     else if (c.cmd === "vskip" || c.cmd === "vplay") { const j = vidsOf(S.p, S.i).findIndex(v => !S.vdone[v.id]); if (j >= 0) { if (c.cmd === "vskip") vSkip(S, j); else vPlay(S, j); } }
     remoteSend();
   }
-  let rmLast = 0;
+  let rmLast = 0, rmT = 0;
   async function remoteSend(extra){
     const R = RM, S = STG; if (!R || !R.ready || !R.ch) return;
-    const nowT = Date.now(); if (!extra && nowT - rmLast < 300) return; rmLast = nowT;
+    // too soon after the last one: it goes a moment later instead (a phone that has just said hello must hear back)
+    const nowT = Date.now(); if (!extra && nowT - rmLast < 300) { clearTimeout(rmT); rmT = setTimeout(() => remoteSend(), 320 - (nowT - rmLast)); return; } rmLast = nowT;
     const msg = {v: 1, done: !!(extra && extra.done), buzz: (extra && extra.buzz) || ""};
+    if (S && S.phoneMic && S.rec && !locked() && !R.friend) msg.mic = 1;
+    if (extra && Array.isArray(extra.need)) msg.need = extra.need;
     if (S && S.d) {
       const texts = S.d.texts || [], t = slideTimes(S), hi = S.sec ? S.sec[1] : S.d.n - 1, sp = spOf(S.p, S.i);
-      Object.assign(msg, {name: S.p.name, i: S.i, n: S.d.n, t: titleOf(texts[S.i]) || `Slide ${S.i + 1}`, nx: S.i < hi ? (titleOf(texts[S.i + 1]) || `Slide ${S.i + 2}`) : (S.qaOn && !S.sec ? "Q&A" : "The end"),
+      Object.assign(msg, {name: S.p.name, i: S.i, n: S.d.n, t: titleOf(texts[S.i]) || `Slide ${S.i + 1}`, nx: S.i < hi ? (titleOf(texts[S.i + 1]) || `Slide ${S.i + 2}`) + (() => { const n2 = spOf(S.p, S.i + 1); return n2 && sp && n2.id !== sp.id ? ` · ${n2.name.split(" ")[0]} is up` : ""; })() : (S.qaOn && !S.sec ? "Q&A" : "The end"),
         nt: String(S.d.notes[S.i] || "").slice(0, 1500), el: Math.round(S.qa ? S.qaStart : clockMs(S)), tg: Math.round(S.tgt), st: Math.round(t[S.i] || 0), sb: Math.round(S.b[S.i] || 0),
         run: S.running, go: S.started, pace: S.paceTxt || "", pc: S.paceCls || "", sp: sp ? sp.name : "", spc: sp ? sp.c : "", qa: S.qa ? S.qa.qs[S.qa.i] : "",
         k: S.k, kn: stepsOf(S.p, S.d, S.i)});
@@ -1916,15 +2066,15 @@
     }
     box.innerHTML = `<div class="pr-rm-card"><button type="button" class="pr-x pr-rm-x" data-act="pr-remote-hide" aria-label="Hide">×</button>
       <b>Phone Remote</b>
-      ${R.err ? `<p class="pr-err">${esc(R.err)}</p>` : R.linked ? `<p class="pr-rm-ok">${IC.check} Your phone is connected. Use it to move through your slides.</p><button type="button" class="btn small pr-rm-off" data-act="pr-remote-off">Disconnect</button>`
-        : R.url ? `<p class="mini">Scan this with your phone's camera. It shows the clock, your notes and the next slide.</p><div class="pr-rm-qr" data-link="${esc(R.url)}">${QR.svg(R.url, "QR code to use your phone as the remote")}</div><p class="mini">${R.ready ? "Waiting for your phone…" : "Setting up the link…"}</p>`
+      ${R.err ? `<p class="pr-err">${esc(R.err)}</p>` : R.linked ? `<p class="pr-rm-ok">${IC.check} Your phone is connected. ${S.phoneMic ? (R.mic && R.mic.on ? "It's your remote and your mic." : "Tap Turn On the Mic on it to record through it.") : "Use it to move through your slides."}</p><button type="button" class="btn small pr-rm-off" data-act="pr-remote-off">Disconnect</button>`
+        : R.url ? `<p class="mini">Scan this with your phone's camera. It shows the clock, your notes and the next slide${S.phoneMic ? ", and records you" : ""}.</p><div class="pr-rm-qr" data-link="${esc(R.url)}">${QR.svg(R.url, "QR code to use your phone as the remote")}</div><p class="mini">${R.ready ? "Waiting for your phone…" : "Setting up the link…"}</p>`
         : `<p class="pr-busy"><span class="ai-spin" aria-hidden="true"></span>Setting up…</p>`}</div>`;
   }
   function remoteEnd(){ const R = RM; RM = null; if (!R) return; try { if (R.ch) R.client.removeChannel(R.ch); } catch (e) {} }
 
   /* ---------- afterwards: time on each slide, playback, what you said, feedback ---------- */
   let RV = null;
-  function reviewStop(){ const R = RV; RV = null; if (R) { try { if (R.audio) { R.audio.pause(); R.audio.removeAttribute("src"); } } catch (e) {} if (R.url) URL.revokeObjectURL(R.url); } }
+  function reviewStop(){ const R = RV; RV = null; if (R) { try { if (R.audio) { R.audio.pause(); R.audio.removeAttribute("src"); } } catch (e) {} if (R.url) URL.revokeObjectURL(R.url); (R.clips || []).forEach(c => { try { c.audio.pause(); c.audio.removeAttribute("src"); } catch (e) {} URL.revokeObjectURL(c.url); }); } }
   function lightStage(reuse, label, cid){
     let el = reuse && reuse.isConnected ? reuse : document.getElementById("prStage");
     if (el) courseTint(el, cid);
@@ -1941,10 +2091,58 @@
     const R = RV = {p, run, idx, i: worst, el, d: null, qi: -1};
     try { R.d = await deckFor(p); textsOf(R.d).then(() => { if (RV === R) detailDraw(); }).catch(() => {}); } catch (e) {}
     if (RV !== R) return;
-    if (temp && temp.blob) { run.audio = true; R.url = URL.createObjectURL(temp.blob); R.audio = new Audio(); R.audio.preload = "auto"; R.audio.src = R.url; R.audio.addEventListener("timeupdate", audioTick); R.audio.addEventListener("ended", () => { R.playing = false; paintAudio(); }); }
+    if (temp && temp.blob) { run.audio = true; R.url = URL.createObjectURL(temp.blob); R.audio = mkAudio(R.url); }
     R.temp = !!temp;
-    if (!R.audio && run.audio) { const b = await get("audio:" + run.id); if (RV !== R) return; if (b) { R.url = URL.createObjectURL(b); R.audio = new Audio(); R.audio.preload = "auto"; R.audio.src = R.url; R.audio.addEventListener("timeupdate", audioTick); R.audio.addEventListener("ended", () => { R.playing = false; paintAudio(); }); } }
+    if (!R.audio && run.audio) { const b = await get("audio:" + run.id); if (RV !== R) return; if (b) { R.url = URL.createObjectURL(b); R.audio = mkAudio(R.url); } }
+    R.own = R.audio ? {id: "", audio: R.audio, off: Number(run.recOff) || 0} : null; R.clips = []; R.clip = R.own;
     reviewDraw();
+    if (run.live && run.sp && !temp) clipsLoad(R);
+    notesAI(R);
+  }
+  const mkAudio = url => {
+    const a = new Audio(); a.preload = "auto"; a.src = url;
+    a.addEventListener("timeupdate", audioTick); a.addEventListener("ended", () => { const R = RV; if (R && R.audio === a) { R.playing = false; paintAudio(); } });
+    return a;
+  };
+  // Rehearsing together, each speaker's device recorded their slides and shared it with the group (99-present-groups.js): every
+  // slide plays from its own speaker's recording, for everyone. They arrive as each device finishes uploading, so this asks again
+  // a few times while someone's is missing.
+  const clipWanted = R => { const sp = R.run.sp, mine = meId(); if (!sp || !sp.sp.length) return false; const ids = new Set(sp.by.filter(Boolean)); if (!ids.size) ids.add(sp.sp[0].id); return [...ids].some(id => id !== mine && !R.clips.some(c => c.id === id)); };
+  async function clipsLoad(R){
+    for (const wait of [0, 4000, 12000, 30000]) {
+      if (wait) await new Promise(r => setTimeout(r, wait));
+      if (RV !== R || !clipWanted(R)) return;
+      let got = []; try { got = (await Promise.all(fire("pr-clips", R.p, R.run))).flat().filter(Boolean); } catch (e) {}
+      if (RV !== R) return;
+      let added = 0;
+      got.forEach(c => { if (!c || !c.blob || R.clips.some(x => x.id === c.id)) return; const url = URL.createObjectURL(c.blob); R.clips.push({id: c.id, url, audio: mkAudio(url), off: Math.max(0, Number(c.off) || 0), tr: Array.isArray(c.tr) ? c.tr : []}); added++; });
+      if (added && !R.playing) { clipPick(R); detailDraw(); }
+      if (added) notesAI(R);
+    }
+  }
+  // the recording a slide plays from: its speaker's own, else the leader's (who recorded the slides of anyone not following on
+  // their own device), else this device's
+  function clipFor(R){
+    if (R.qi >= 0 || !R.clips || !R.clips.length) return R.own;
+    const sp = R.run.sp, id = sp && sp.sp.length ? (sp.by[R.i] || sp.sp[0].id) : "", mine = meId();
+    if (id && id === mine && R.own) return R.own;
+    return R.clips.find(c => c.id === id) || (id === mine ? null : R.clips.find(c => c.id === R.run.ledId)) || R.own || null;
+  }
+  function clipPick(R){
+    const c = clipFor(R), a = c ? c.audio : null;
+    if (R.audio && R.audio !== a) try { R.audio.pause(); } catch (e) {}
+    if (R.audio !== a) { R.playing = false; R.done = false; }
+    R.clip = c; R.audio = a;
+  }
+  // a shared recording counts time from the start of the rehearsal; this run's own times from when this device began recording
+  const clipWho = (R, id) => { const sp = R.run.sp && R.run.sp.sp.find(x => x.id === id); return sp ? sp.name.split(" ")[0] : id && id === R.run.ledId && R.run.ledBy ? R.run.ledBy.split(" ")[0] : "the leader"; };
+  const clipShift = R => !R.clip ? 0 : R.clip === R.own ? -(Number(R.run.aOff) || 0) : (Number(R.run.recOff) || 0) - R.clip.off;
+  // what was said on a slide: from its speaker's transcript when their recording is the one playing
+  function saidFor(R, i){
+    const own = wordsIn(R.run, segsOf(R.run, i)).map(x => x.s).join(" ");
+    const c = R.clip; if (!c || c === R.own || !c.tr.length) return own;
+    const r = Number(R.run.recOff) || 0, segs = segsOf(R.run, i).map(g => [g[0], g[1] + r, g[2] + r]);
+    return c.tr.filter(x => segs.some(g => Number(x.t) >= g[1] - 400 && Number(x.t) < g[2])).map(x => String(x.s || "")).join(" ") || own;
   }
   const segsOf = (run, i) => (run.seg || []).filter(g => g[0] === i);
   const wordsIn = (run, segs) => (run.tr || []).filter(x => segs.some(g => x.t >= g[1] - 400 && x.t < g[2]));
@@ -2040,7 +2238,7 @@
         <button type="button" class="btn primary pr-hero" data-act="pr-again">${run.sec ? "Rehearse This Section Again" : "Rehearse Again"}</button>
       </div>
       ${run.short ? `<p class="pr-since pr-short-note" role="note">This run was under a quarter of your ${fmt(run.target * 1000)} target, so it doesn't count as a run. Go through the whole talk to see how it went.</p>` : sinceHtml(p, run, lk)}
-      ${lk && !run.short ? peekHtml(R) : hasTr ? `<div class="pr-stats">${`<div class="pr-stat"><span>Pace</span><b>${st.wpm ? st.wpm + " wpm" : "—"}</b><em>${st.wpm > 175 ? "Quite fast. Try pausing between points." : st.wpm && st.wpm < 110 ? "On the slow side" : st.wpm ? "A comfortable speed" : ""}</em></div><div class="pr-stat"><span>Filler words</span><b>${fpm != null ? `${fpm} a minute` : fillN(st.fill)}</b><em>${esc(fillTxt(st.fill) || "None picked up")}</em></div><div class="pr-stat"><span>Words</span><b>${st.wc}</b><em>${run.qa ? "Before Q&amp;A" : "In the whole run"}</em></div>`}
+      ${lk && !run.short ? peekHtml(R) : hasTr ? `<div class="pr-stats">${`<div class="pr-stat"><span>Pace</span><b>${st.wpm ? st.wpm + " wpm" : "—"}</b><em>${st.wpm > 175 ? "Quite fast. Try pausing between points." : st.wpm && st.wpm < 110 ? "On the slow side" : st.wpm ? "A comfortable speed" : ""}</em></div><div class="pr-stat"><span>Filler words</span><b>${fpm != null ? `${fpm} a minute` : fillN(st.fill)}</b><em>${esc(fillTxt(st.fill) || "None picked up")}</em></div><div class="pr-stat"><span>Words</span><b>${st.wc}</b><em>${run.qa ? "Before Q&amp;A" : "In the whole run"}</em></div>${notesStat(R)}`}
         <button type="button" class="pr-stat pr-coach-btn" data-act="pr-coach">${IC.spark}<b>${run.coach ? "Coach Feedback" : "Get Coach Feedback"}</b><span>${run.coach ? "Clarity, rushed slides and what to cut" : `AI reads your run and suggests what to change${locked() && !run.trial ? " " + PRO_BADGE : ""}`}</span></button>
         ${rub ? `<button type="button" class="pr-stat pr-rub-btn" data-act="pr-rubric" data-id="${esc(run.id)}">${IC.check}<b>Check Against Rubric</b><span>What you said, against the rubric for ${esc(task.title)}</span></button>` : ""}</div>`
         : ""}
@@ -2060,26 +2258,261 @@
     detailDraw(); if (run.coach) coachDraw();
   }
   // a speaker-notes point was covered if most of its key words came up in what was said on that slide
-  const STOP = new Set("the a an and or but of to in on for with at by from is are was were be been this that these those it its as into about than then so we you they our your their i my me he she his her them us not no do does did can will would should could have has had more most less very also just there here what when where which who why how all any each other some such only own same too".split(" "));
-  const keyWords = s => (String(s).toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || []).filter(w => !STOP.has(w)).map(w => w.replace(/'s$/, "").slice(0, 6));
-  function notesCheck(notes, said){
-    const pts = String(notes || "").split(/(?<=[.!?;])\s+|\n+|\s*[•·]\s*/).map(x => x.trim()).filter(x => keyWords(x).length >= 2).slice(0, 8);
-    const heard = new Set(keyWords(said));
-    return pts.map(pt => { const kw = [...new Set(keyWords(pt))], hit = kw.filter(w => heard.has(w)).length; return {pt, ok: hit >= Math.max(1, Math.ceil(kw.length * 0.5))}; });
+  /*NOTES-START*/
+  // The notes check: which points of a slide's speaker notes the speaker made, from what speech recognition heard on the slide.
+  // A point said in other words still counts: word forms, common synonyms, numbers said as words ("seventeen eighty nine"), words
+  // speech recognition split or misheard ("photo synthesis", "keens" for Keynes). A point said the other way round ("sales fell" for
+  // "sales grew", "did not improve") doesn't. tests/notes-check.test.js measures it on real phrasings; Studyboard AI checks it
+  // properly when the student has it (notesAI below).
+  const NOTES = (() => {
+    const STOP = new Set("the a an and or but of to in on for with at by from is are was were be been being this that these those it its as into about than then so we you they our your their i my me he she his her them us not no do does did can will would should could have has had more most less very also just there here what when where which who why how all any each other some such only own same too um uh like yeah okay ok really actually basically around roughly approximately almost nearly over under get got going gonna let lets want wanna kind sort thing things".split(" "));
+    // A note's own instruction words ("Mention ...", "Explain why ...") are for the speaker, not things to say
+    const META = new Set("mention explain describe discuss talk cover note remember say tell make sure emphasise emphasize stress briefly quickly go through point out then also and that how why what the a an".split(" "));
+    const UNITS = {zero: 0, oh: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19};
+    const TENS = {twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90}, MULT = {hundred: 100, thousand: 1e3, million: 1e6, billion: 1e9};
+    const isN = w => w in UNITS || w in TENS || w in DECADES;
+    const DECADES = {twenties: 20, thirties: 30, forties: 40, fifties: 50, sixties: 60, seventies: 70, eighties: 80, nineties: 90};
+    // Phrases said for one word (after "n't" became " not")
+    const PHRASES = [
+      ["went up|go up|goes up|gone up|going up|shot up|gone higher", "increase"], ["went down|go down|goes down|gone down|going down", "decrease"],
+      ["cut in half|halved|in half", "half decrease"], ["twice as|two times", "double"], ["less expensive|lower cost|lower costs|more affordable", "cheap"], ["less than|fewer than|under|below|lower than", "underr"], ["is set in|are set in|set in", "happen in"],
+      ["more expensive|costs more|higher cost|higher costs", "expensive"],
+      ["not change|not really change|stayed the same|stay the same|stays the same|remained the same|unchanged|steady|constant|levelled off|leveled off", "flat"],
+      ["takes place|take place|took place|taking place", "happen"], ["pick up|picks up|picked up|picking up", "learn"], ["grown ups|grown up|grownups", "adult"],
+      ["due dates|due date", "deadline"], ["more than|greater than|upwards of", "over"], ["a lot of|lots of", "many"],
+      ["work from home|working from home|worked from home|works from home", "remote work"], ["world health organization|world health organisation", "whoorg"],
+      ["united nations", "unorg"], ["carbon dioxide", "co2"], ["electric vehicles|electric vehicle|evs|ev", "electric car"],
+      ["in conclusion|to conclude|to sum up|in summary|to summarise|to summarize", "conclude"], ["thank you|thanks", "thank"], ["per cent", "percent"], ["straight away|right away|at once|instantly|immediately", "immediately"], ["takes longer|take longer|took longer|taking longer", "slower"], ["each day|every day|per day|a day", "daily"], ["target market|target audience|target customers|target users", "market"],
+      ["first quarter|q1", "quarter1"], ["second quarter|q2", "quarter2"], ["third quarter|q3", "quarter3"], ["fourth quarter|q4", "quarter4"]];
+    const PHRASE_RE = PHRASES.map(([a, b]) => [new RegExp(`(^| )(?:${a})(?= |$)`, "g"), `$1${b}`]);
+    const ACRO = {WHO: "whoorg", UN: "unorg", EV: "electric car", EVS: "electric car", US: "america", USA: "america", UK: "britain", EU: "europe", CO2: "co2", AI: "ai"};
+    const IRREG = {wrote: "write", written: "write", began: "begin", begun: "begin", grew: "grow", grown: "grow", went: "go", gone: "go", made: "make", fell: "fall", fallen: "fall",
+      ran: "run", taught: "teach", bought: "buy", found: "find", led: "lead", thought: "think", saw: "see", seen: "see", gave: "give", given: "give", took: "take", taken: "take",
+      brought: "bring", spent: "spend", built: "build", kept: "keep", meant: "mean", rose: "rise", risen: "rise", chose: "choose", chosen: "choose", drew: "draw", drawn: "draw",
+      children: "child", respondent: "people", respondents: "people", men: "man", women: "woman", mice: "mouse", feet: "foot", teeth: "tooth", lives: "life", won: "win", lost: "lose", paid: "pay", sold: "sell", told: "tell",
+      held: "hold", stood: "stand", understood: "understand", fought: "fight", caught: "catch", sent: "send", felt: "feel", met: "meet", heard: "hear", became: "become",
+      came: "come", shown: "show", ate: "eat", eaten: "eat", drove: "drive", driven: "drive", flew: "fly", flown: "fly", used: "use", analyses: "analysis", data: "data",
+      better: "better", best: "best", worse: "worse", worst: "worst", biggest: "biggest", news: "news", species: "species", series: "series", bias: "bias", always: "always"};
+    function lemma(w){
+      if (IRREG[w]) return IRREG[w];
+      if (/^\d/.test(w)) return w;
+      let s = w;
+      if (/ies$/.test(s) && s.length > 4) s = s.slice(0, -3) + "y";
+      else if (/(?:ss|sh|ch|x)es$/.test(s)) s = s.slice(0, -2);
+      else if (/[^su]s$/.test(s) && s.length > 3) s = s.slice(0, -1);
+      if (/ing$/.test(s) && s.length > 5) s = s.slice(0, -3);
+      else if (/ed$/.test(s) && s.length > 5) s = s.slice(0, -2);
+      else if (/ly$/.test(s) && s.length > 5) s = s.slice(0, -2);
+      else if (/er$/.test(s) && s.length > 5) s = s.slice(0, -2);
+      else if (/(?:ment|ness)$/.test(s) && s.length > 7) s = s.replace(/(?:ment|ness)$/, "");
+      if (/([b-df-hj-np-tv-z])\1$/.test(s) && !/(?:ll|ss|zz|ff)$/.test(s)) s = s.slice(0, -1);
+      return s.replace(/e$/, "").replace(/y$/, "i");
+    }
+    const cut = w => /^\d/.test(w) ? w : w.slice(0, 6);
+    const SYN = ["increase grow rise climb jump gain soar higher", "decrease reduce fall drop decline shrink cut lower less fewer sink", "improve better enhance boost",
+      "worsen worse harm hurt damage", "big large huge massive", "small little tiny", "fast quick rapid speedy swift", "slow sluggish", "cheap inexpensive affordable",
+      "expensive pricey", "start begin commence launch", "end finish conclude conclusion", "student child kid pupil learner", "adult grownup", "teen teenager adolescent",
+      "novel book story", "fun pleasure enjoyment", "split divide separate", "east eastern", "west western", "north northern", "south southern", "people person participant individual", "show demonstrate reveal indicate display", "help assist aid",
+      "make produce create generate manufacture", "buy purchase", "link associate correlate connect relate", "cause trigger causation", "teach educate train", "question query",
+      "thank grateful appreciate", "audience listener", "customer client user consumer buyer", "delivery deliver shipping ship", "car vehicle automobile",
+      "satisfaction satisfied happy", "employee worker staff", "waste rubbish trash garbage", "landfill dump", "double twice", "half halve", "dollar buck",
+      "kilometre kilometer km", "main key primary biggest chief central core major", "finding result outcome", "problem issue challenge",
+      "important significant crucial essential vital", "goal aim objective target", "danger risk threat hazard", "benefit advantage",
+      "drawback disadvantage downside limitation weakness", "money fund funding cash", "cost price", "rule law regulation", "country nation", "world global globe",
+      "happen occur", "mistake error", "memory remember recall", "most majority", "over exceed above", "underr", "temperature temp", "doctor physician", "illness disease sickness", "food meal diet",
+      "france french", "germany german", "britain british", "america american", "china chinese", "japan japanese", "spain spanish", "italy italian", "russia russian",
+      "europe european", "africa african", "india indian", "australia australian", "canada canadian", "mexico mexican", "greece greek", "rome roman", "egypt egyptian"];
+    const GROUP = new Map();
+    const CLASH = [];
+    SYN.forEach(g => { const ws = g.split(" ").map(w => cut(lemma(w))); ws.forEach(c => { if (!GROUP.has(c)) GROUP.set(c, ws[0]); else if (GROUP.get(c) !== ws[0]) CLASH.push(c); }); });
+    // Each other's opposites: a point said only one way round wasn't made
+    const OPP = [["increa", "decrea"], ["improv", "worsen"], ["fast", "slow"], ["cheap", "expens"]].map(p => p.map(w => GROUP.get(w) || w));
+    // Words nearly every talk has: they count for less
+    const WEAK = new Set("year time peopl person way lot part make use good new day show one thing many work really".split(" ").map(w => cut(lemma(w))).map(c => GROUP.get(c) || c));
+    // The claim a point makes (grew, got cheaper, is faster): unless it was said too, in these words or loosely ("more", "worse"), the
+    // point wasn't made, however much of its topic was
+    const CLAIM = new Map([["increa", "more higher up"], ["decrea", "less fewer lower down worse"], ["improv", "more higher better"], ["worsen", "less lower worse down"],
+      ["fast", "faster quicker sooner"], ["slow", "slower"], ["cheap", "less lower"], ["expens", "more higher"], ["double", ""], ["half", ""], ["link", "between tend tends relationship"]].map(([g, w]) => [GROUP.get(g) || g, new Set(w.split(" ").filter(Boolean))]));
+    // Claims close enough to make each other ("your vocabulary grows" for "boosts vocabulary")
+    const KIN = {}; [["increa", "improv"], ["decrea", "worsen"]].forEach(([a, b]) => { a = GROUP.get(a) || a; b = GROUP.get(b) || b; KIN[a] = b; KIN[b] = a; });
+    const canon = w => { const c = cut(lemma(w)); return GROUP.get(c) || c; };
+    // Numbers said as words become digits: "a hundred and twenty" 120, "twenty five" 25, years in pairs ("seventeen eighty nine" 1789)
+    function numbers(toks){
+      const out = [];
+      for (let i = 0; i < toks.length; i++) {
+        const w = toks[i];
+        if (!(isN(w) || (w === "a" && toks[i + 1] in MULT))) { out.push(w); continue; }
+        const run = []; let j = i;
+        for (; j < toks.length; j++) {
+          const t = toks[j];
+          if (isN(t) || t in MULT) run.push(t);
+          else if (t === "a" && !run.length && toks[j + 1] in MULT) run.push("one");
+          else if (t === "and" && run.some(x => x in MULT) && isN(toks[j + 1] || "")) continue;
+          else break;
+        }
+        i = j - 1;
+        if (run.length === 1 && (run[0] === "one" || run[0] === "oh")) { out.push(run[0]); continue; }
+        if (run.length === 1 && run[0] === "zero") { out.push("zero"); continue; }
+        if (!run.some(x => x in MULT)) {
+          const parts = []; let oh = false;
+          for (let k = 0; k < run.length; k++) {
+            const t = run[k];
+            if (t in DECADES) { parts.push(DECADES[t]); continue; }
+            if (t === "oh" && k > 0 && run[k + 1] in UNITS) { parts.push(UNITS[run[k + 1]]); oh = true; k++; continue; }
+            if (t in TENS && run[k + 1] in UNITS && UNITS[run[k + 1]] > 0 && UNITS[run[k + 1]] < 10) { parts.push(TENS[t] + UNITS[run[k + 1]]); k++; }
+            else parts.push(t in TENS ? TENS[t] : UNITS[t]);
+          }
+          if (parts.length === 2 && parts[0] >= 10 && parts[0] <= 99 && (parts[1] >= 10 || oh)) out.push(String(parts[0] * 100 + parts[1]));
+          // "three ninety five": 395, or 3 and 95
+          else if (parts.length === 2 && parts[0] >= 1 && parts[0] <= 9 && parts[1] >= 10) { out.push(String(parts[0] * 100 + parts[1])); parts.forEach(p => out.push(String(p))); }
+          else parts.forEach(p => out.push(String(p)));
+          continue;
+        }
+        let total = 0, cur = 0;
+        run.forEach(t => { if (isN(t)) cur += t in TENS ? TENS[t] : t in DECADES ? DECADES[t] : UNITS[t]; else if (t === "hundred") cur = (cur || 1) * 100; else { total += (cur || 1) * MULT[t]; cur = 0; } });
+        out.push(String(total + cur));
+      }
+      return out;
+    }
+    // Text as a list of words: digits tidied, "n't" as "not", phrases as their one word, spelled-out letters joined ("w h o")
+    function words(s, note){
+      let t = String(s || "");
+      if (note) t = t.replace(/\b([A-Z]{2,4}\d?s?)\b/g, (m, a) => ACRO[a] || ACRO[a.replace(/s$/, "")] || a);
+      t = t.toLowerCase().replace(/[’‘`]/g, "'").replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/([$£€])\s?(\d+(?:\.\d+)?)/g, (m, c, n) => `${n} ${c === "$" ? "dollar" : c === "£" ? "pound" : "euro"}`)
+        .replace(/%/g, " percent").replace(/(\d)s\b/g, "$1").replace(/\b(\d+)(?:st|nd|rd|th)\b/g, "$1").replace(/n't\b/g, " not").replace(/'s\b|'re\b|'ve\b|'ll\b|'d\b|'m\b/g, "");
+      let toks = t.match(/[a-z]+|\d+(?:\.\d+)?/g) || [];
+      // single letters said one by one ("a t p") are one word
+      const j = []; for (let i = 0; i < toks.length; i++) { if (toks[i].length === 1 && /[a-z]/.test(toks[i]) && toks[i + 1] && toks[i + 1].length === 1 && /[a-z]/.test(toks[i + 1]) && toks[i] !== "a" && toks[i] !== "i") { let k = i, w = ""; while (k < toks.length && toks[k].length === 1 && /[a-z]/.test(toks[k])) w += toks[k++]; j.push(w === "who" ? "whoorg" : w); i = k - 1; } else j.push(toks[i]); }
+      toks = numbers(j);
+      let line = " " + toks.join(" ") + " ";
+      PHRASE_RE.forEach(([re, to]) => { line = line.replace(re, to); });
+      return line.trim().split(/\s+/).filter(Boolean);
+    }
+    const keyOf = w => /^\d/.test(w) || ((w.length >= 3 || w === "ai" || w === "uk") && !STOP.has(w));
+    const sound = w => { const s = w.replace(/ph/g, "f").replace(/ck|q/g, "k").replace(/c(?=[eiy])/g, "s").replace(/c/g, "k").replace(/z/g, "s"); return s[0] + s.slice(1).replace(/[aeiouyhw]/g, "").replace(/(.)\1+/g, "$1"); };
+    function near(a, b){
+      if (Math.abs(a.length - b.length) > 2) return false;
+      const m = a.length, n = b.length, d = Array.from({length: m + 1}, (_, i) => [i]);
+      for (let j = 1; j <= n; j++) d[0][j] = j;
+      for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      return d[m][n] <= (Math.min(m, n) >= 8 ? 2 : 1);
+    }
+    // What was heard on the slide, ready to look things up in
+    function hear(said){
+      const ws = words(said), at = new Map(), raw = new Set(), snd = new Set();
+      const add = (c, i) => { if (!at.has(c)) at.set(c, []); at.get(c).push(i); };
+      ws.forEach((w, i) => {
+        if (keyOf(w)) { add(canon(w), i); raw.add(lemma(w)); if (w.length >= 5 && !/^\d/.test(w)) snd.add(sound(w)); }
+        // words split in two ("photo synthesis", "chloro plasts")
+        const nx = ws[i + 1]; if (nx && /^[a-z]+$/.test(w + nx) && (w + nx).length >= 7) { const jw = w + nx; add(canon(jw), i); raw.add(lemma(jw)); snd.add(sound(jw)); }
+      });
+      // a word said right after "not" / "never" (with "really", "even" and the like between)
+      const neg = i => { let k = i - 1; while (k >= 0 && /^(?:really|actually|even|always|just|necessarily|significantly|much|that|very|be|been|have|get|got|do|does|did|any|anything|make|made|go|went)$/.test(ws[k])) k--; return k >= 0 && /^(?:not|never|no|neither|nor|without|hardly)$/.test(ws[k]); };
+      return {ws, at, raw, snd, neg, nums: ws.filter(w => /^\d/.test(w)).map(Number)};
+    }
+    // The points of a slide's notes, each with its key words (canon, the word as written, its weight)
+    function points(notes){
+      return String(notes || "").split(/\n+|\s*[•·▪●◦]\s*/).map(l => l.replace(/^\s*(?:[-*–]|\d+[.)])\s+/, "")).flatMap(l => l.split(/(?<=[.!?;])\s+/)).map(x => x.trim()).filter(Boolean).map(pt => {
+        let ws = words(pt, true);
+        let k = 0; while (k < ws.length - 2 && META.has(ws[k])) k++;
+        if (ws[k] === "point" && ws[k + 1] === "out") k += 2;
+        ws = ws.slice(k);
+        const seen = new Set(), kw = [];
+        ws.forEach(w => { if (!keyOf(w)) return; const c = canon(w); if (seen.has(c)) return; seen.add(c); kw.push({c, w, l: lemma(w), num: /^\d/.test(w), wt: /^\d/.test(w) ? 2 : WEAK.has(c) ? 0.5 : 1}); });
+        return {pt, kw, negPt: ws.some(w => /^(?:not|never|no|without|zero|none|nor|flat)$/.test(w))};
+      }).filter(p => p.kw.length >= 2).slice(0, 10);
+    }
+    function found(k, H){
+      if (k.num) return H.nums.some(n => n === Number(k.w) || (/\./.test(k.w) && Math.round(n) === Math.round(Number(k.w))));
+      if (H.at.has(k.c)) return true;
+      if (k.w.length < 5) return false;
+      for (const r of H.raw) { if (r.length >= 4 && k.l.length >= 4 && (r.endsWith(k.l) || r.startsWith(k.l)) && Math.abs(r.length - k.l.length) <= 6) return true; if (r.length >= 5 && near(r, k.l)) return true; }
+      const s = sound(k.w); return s.length >= 3 && H.snd.has(s);
+    }
+    // st: "ok" made, "part" partly (miss: the words not heard), "miss" not made, "flip" said the other way round
+    function check(notes, said){
+      const H = typeof said === "string" ? hear(said) : said;
+      return points(notes).map(({pt, kw, negPt}) => {
+        let got = 0, tot = 0, numsIn = 0, numsHit = 0, flip = false; const miss = [];
+        kw.forEach(k => {
+          tot += k.wt; if (k.num) numsIn++;
+          let hit = found(k, H);
+          // heard only after "not" / "never" ("did not improve") when the note says it plainly
+          if (hit && !negPt && !k.num && H.at.has(k.c) && H.at.get(k.c).every(H.neg)) { hit = false; if (k.wt >= 1) flip = true; }
+          if (hit) { got += k.wt; if (k.num) numsHit++; } else miss.push(k.w);
+        });
+        OPP.forEach(([a, b]) => { const pa = kw.some(k => k.c === a), pb = kw.some(k => k.c === b); if (pa !== pb && !H.at.has(pa ? a : b) && H.at.has(pa ? b : a)) flip = true; });
+        const claim = kw.filter(k => CLAIM.has(k.c)).every(k => H.at.has(k.c) || (KIN[k.c] && H.at.has(KIN[k.c])) || H.ws.some(w => CLAIM.get(k.c).has(w)));
+        const r = tot ? got / tot : 0, ok = r >= (kw.length >= 4 ? 0.6 : 0.5) && claim && (!numsIn || numsHit > 0) && kw.length - miss.length >= (kw.length >= 3 ? 2 : 1);
+        const st = ok && flip ? "flip" : ok ? "ok" : flip && r >= 0.4 ? "flip" : r >= 0.3 ? "part" : "miss";
+        return {pt, ok: st === "ok", st, miss: miss.slice(0, 3)};
+      });
+    }
+    return {check, hear, points, words, CLASH};
+  })();
+  const notesCheck = (notes, said) => NOTES.check(notes, said);
+  /*NOTES-END*/
+  // One slide's points: Studyboard AI's verdict when this run has one (notesAI), else the word check. A point missed on its own slide
+  // but made on the slide before or after (talks run on) shows where it was made.
+  function notesFor(R, i){
+    const notes = R.d ? R.d.notes[i] : "", said = saidFor(R, i); if (!notes || !said) return [];
+    const res = NOTES.check(notes, said), ai = R.run.notesAI && R.run.notesAI.s && R.run.notesAI.s[i];
+    if (ai && ai.length === res.length) return res.map((c, k) => ({pt: c.pt, st: ai[k].m === "yes" ? "ok" : ai[k].m === "partly" ? "part" : "miss", why: ai[k].m === "yes" ? "" : ai[k].w || "", miss: [], ai: true}));
+    return res.map(c => {
+      if (c.st === "ok") return c;
+      for (const j of [i + 1, i - 1]) {
+        if (j < 0 || j >= R.run.times.length || !R.idx.includes(j)) continue;
+        const r = NOTES.check(c.pt, saidFor(R, j))[0]; if (r && r.ok) return Object.assign({}, c, {st: "moved", on: j});
+      }
+      return c;
+    });
+  }
+  // The run's points made, for the summary: "7 of 9"
+  function notesStat(R){
+    let made = 0, all = 0; R.idx.forEach(i => notesFor(R, i).forEach(c => { all++; if (c.st === "ok" || c.st === "moved") made++; }));
+    if (!all) return "";
+    const ai = R.run.notesAI && R.idx.some(i => R.run.notesAI.s && R.run.notesAI.s[i]);
+    return `<div class="pr-stat" id="prNotesStat"><span>Your notes</span><b>${made} of ${all}</b><em>${made === all ? "Every point made" : `Points made${ai ? ", checked by AI" : ""}. Pick a slide to see which`}</em></div>`;
+  }
+  // Studyboard AI checks the points properly, for Pro and for the free talk while it's open (as Coach Feedback), with Studyboard AI
+  // (Pro's, or Starter AI in a new account's first 2 months) or the student's own key; not with the AI on this device (slow, and the
+  // word check is there). Once a run, for the slides with notes and words; again only for slides whose words arrived later (a
+  // groupmate's recording).
+  const NOTES_SYS = "You check a student's presentation rehearsal against their own speaker notes. For each slide you get its numbered note points and what the student said while that slide was up (an automatic transcript: expect misheard words, missing punctuation and filler, and ignore them). For each point decide whether the student made it: \"yes\" when the same idea came across, even in completely different words, in a different order, or spread over the slide; \"partly\" when only part came across (a number, name, reason or one of several items missing or wrong); \"no\" when it wasn't said, or the student said something different or the opposite. Be strict about numbers, names, dates and the direction of a claim (grew vs fell), lenient about wording. A point that is an instruction to the speaker (\"Thank the audience\", \"Ask for questions\") counts when they did it. For \"partly\" and \"no\", note says in at most 14 plain words what was missing or different, speaking to the student as \"you\"; for \"yes\", note is empty.";
+  const NOTES_SCHEMA = {type: "OBJECT", properties: {slides: {type: "ARRAY", items: {type: "OBJECT", properties: {slide: {type: "INTEGER"}, points: {type: "ARRAY", items: {type: "OBJECT", properties: {n: {type: "INTEGER"}, made: {type: "STRING", enum: ["yes", "partly", "no"]}, note: {type: "STRING"}}, required: ["n", "made", "note"]}}}, required: ["slide", "points"]}}}, required: ["slides"]};
+  const notesAIOk = run => { try { if (!runOpen(run) || (locked() && !run.trial) || typeof aiReady !== "function" || !aiReady("present")) return false; return aiCfg("present").provider !== "device"; } catch (e) { return false; } };
+  async function notesAI(R){
+    const run = R.run; if (!R.d || run.short || !notesAIOk(run)) return;
+    const N = run.notesAI = run.notesAI || {s: {}}; if (R.notesBusy) return;
+    const want = R.idx.filter(i => !N.s[i] && R.d.notes[i] && NOTES.points(R.d.notes[i]).length && saidFor(R, i).split(/\s+/).length >= 3).slice(0, 40);
+    if (!want.length) return;
+    const body = want.map(i => `Slide ${i + 1}\nPoints:\n${NOTES.points(R.d.notes[i]).map((p, k) => `${k + 1}. ${p.pt.slice(0, 300)}`).join("\n")}\nSaid: ${saidFor(R, i).slice(0, 2000)}`).join("\n\n");
+    R.notesBusy = true; if (RV === R) detailDraw();
+    try {
+      const r = await aiCall({task: "present-notes", tool: "present", fast: true, maxTokens: 2500, temperature: 0, timeout: 60000, schema: NOTES_SCHEMA, system: NOTES_SYS, parts: [{text: `<slides>\n${body}\n</slides>`}]});
+      ((r && r.data && r.data.slides) || []).forEach(x => {
+        const i = (Number(x.slide) || 0) - 1; if (!want.includes(i)) return;
+        const n = NOTES.points(R.d.notes[i]).length, got = Array.from({length: n}, () => null);
+        (x.points || []).forEach(p => { const k = (Number(p.n) || 0) - 1; if (k >= 0 && k < n && ["yes", "partly", "no"].includes(p.made)) got[k] = {m: p.made, w: String(p.note || "").replace(/\s+/g, " ").trim().slice(0, 160)}; });
+        if (got.every(Boolean)) N.s[i] = got;
+      });
+      N.at = Date.now(); if (!R.temp) save();
+    } catch (e) {} finally { R.notesBusy = false; }
+    if (RV === R) { const t = R.el.querySelector("#prNotesStat"); if (t) t.outerHTML = notesStat(R); detailDraw(); }
   }
   function detailDraw(){
     const R = RV; if (!R) return; const box = R.el.querySelector("#prDetail"); if (!box) return;
     if (R.qi >= 0) { qaDetail(box); return; }
     const {run} = R, i = R.i, t = run.times[i], b = run.budgets[i], diff = t - b, lk = !runOpen(run);
-    const segs = segsOf(run, i), said = wordsIn(run, segs).map(x => x.s).join(" ");
+    const said = saidFor(R, i);
     const wc = said.split(/\s+/).filter(Boolean).length, wpm = t > 5000 && wc ? Math.round(wc / (t / 60000)) : 0, fm = fillers(said);
-    const notes = R.d ? R.d.notes[i] : "", chk = notes && said ? notesCheck(notes, said) : [];
+    const chk = notesFor(R, i), chkAI = chk.some(c => c.ai);
     const sp = run.sp && run.sp.sp.length ? run.sp.sp.find(x => x.id === (run.sp.by[i] || run.sp.sp[0].id)) : null;
     box.innerHTML = `<div class="pr-dtop"><div class="pr-dpic" id="prDPic"></div>
         <div class="pr-dinfo"><span class="pr-eyebrow">Slide ${i + 1} of ${run.times.length}${sp ? ` · ${esc(sp.name)}` : ""}</span><b class="pr-dt t-${tone(t, b)}">${fmt(t)}${t ? `, ${Math.abs(diff) < 3000 ? "right on target" : diff > 0 ? `${fmt(diff)} over the target` : `${fmt(-diff)} under the target`}` : ", skipped"}</b><span class="mini">Target ${fmt(b)}${wc && !lk ? ` · ${wc} words${wpm ? ` · ${wpm} a minute` : ""}${fillN(fm) ? ` · ${fillTxt(fm)}` : ""}` : ""}</span></div></div>
-      ${run.audio && R.audio ? `<div class="pr-player"><button type="button" class="pr-pbtn" data-act="pr-aplay" aria-label="Play slide ${i + 1}">${IC.play}</button><div class="pr-pbar"><i id="prPBar"></i></div><span class="pr-ptime" id="prPTime">0:00 / ${fmt(t)}</span></div>` : run.audio ? `<p class="mini">The recording isn't on this device.</p>` : ""}
-      ${chk.length ? `<div class="pr-check"><b>Your Notes</b><ul>${chk.map(c => `<li class="${c.ok ? "ok" : "miss"}">${c.ok ? IC.check : IC.miss}<span>${esc(c.pt)}</span>${c.ok ? "" : `<em>Missed</em>`}</li>`).join("")}</ul></div>` : ""}
-      <div class="pr-trans"><b>What You Said</b>${said ? `<p>${esc(said)}</p>` : `<p class="mini">${run.audio ? "No words were picked up on this slide." : "Turn on Record Me before your next run to see what you said on each slide."}</p>`}</div>`;
+      ${R.audio ? `<div class="pr-player"><button type="button" class="pr-pbtn" data-act="pr-aplay" aria-label="Play slide ${i + 1}">${IC.play}</button><div class="pr-pbar"><i id="prPBar"></i></div><span class="pr-ptime" id="prPTime">0:00 / ${fmt(t)}</span></div>${R.clip && R.clip !== R.own ? `<p class="mini pr-from">From ${esc(clipWho(R, R.clip.id))}'s recording</p>` : ""}` : run.live && run.sp && clipWanted(R) && sp && sp.id !== meId() ? `<p class="mini pr-from">${esc(sp.name.split(" ")[0])}'s recording of this slide isn't here yet. It shows once their device has shared it.</p>` : run.audio ? `<p class="mini">The recording isn't on this device.</p>` : ""}
+      ${chk.length ? `<div class="pr-check"><div class="pr-check-h"><b>Your Notes</b><span class="mini">${chkAI ? `${IC.spark} Checked by AI` : R.notesBusy ? `<span class="ai-spin" aria-hidden="true"></span> AI is checking…` : "Matched to what you said"}</span></div><ul>${chk.map(c => `<li class="${c.st === "ok" ? "ok" : c.st === "moved" ? "moved" : c.st === "part" ? "part" : "miss"}">${c.st === "ok" || c.st === "moved" ? IC.check : IC.miss}<span>${esc(c.pt)}${c.why ? `<small>${esc(c.why)}</small>` : c.st === "part" && c.miss.length ? `<small>Didn't hear: ${esc(c.miss.join(", "))}</small>` : c.st === "flip" ? `<small>It sounded like you said the opposite.</small>` : ""}</span>${c.st === "ok" ? "" : c.st === "moved" ? `<button type="button" class="pr-chk-tag" data-act="pr-rsel" data-i="${c.on}">On slide ${c.on + 1}</button>` : `<em>${c.st === "part" ? "Partly" : c.st === "flip" ? "Check" : "Missed"}</em>`}</li>`).join("")}</ul></div>` : ""}
+      <div class="pr-trans"><b>${R.clip && R.clip !== R.own ? `What ${esc(clipWho(R, R.clip.id))} Said` : sp && run.live && sp.id !== meId() && meId() ? `What ${esc(sp.name.split(" ")[0])} Said` : "What You Said"}</b>${said ? `<p>${esc(said)}</p>` : `<p class="mini">${run.audio ? "No words were picked up on this slide." : "Turn on Record Me before your next run to see what you said on each slide."}</p>`}</div>`;
     const pic = box.querySelector("#prDPic"); if (pic && R.d) drawSlide(R.d, i, pic, pic.clientWidth || 260).catch(() => {});
     paintAudio();
   }
@@ -2092,7 +2525,7 @@
     paintAudio();
   }
   // what's playing: the selected slide's stretch of the run (every visit to it), or one Q&A answer
-  const playSegs = R => R.qi >= 0 ? R.run.qa.seg.filter(x => x[0] === R.qi).map(x => [0, x[1], x[2]]) : segsOf(R.run, R.i);
+  const playSegs = R => { const d = clipShift(R); if (R.qi >= 0) return R.run.qa.seg.filter(x => x[0] === R.qi).map(x => [0, Math.max(0, x[1] + d), Math.max(0, x[2] + d)]); return segsOf(R.run, R.i).map(g => [g[0], Math.max(0, g[1] + d), Math.max(0, g[2] + d)]); };
   const playLen = R => playSegs(R).reduce((a, g) => a + (g[2] - g[1]), 0) || 1;
   function slidePos(R){ const segs = playSegs(R); if (!R.audio) return 0; const ct = R.audio.currentTime * 1000; let pos = 0; for (const g of segs) { if (ct >= g[2]) pos += g[2] - g[1]; else { if (ct > g[1]) pos += ct - g[1]; break; } } return pos; }
   function audioTick(){
@@ -2122,6 +2555,7 @@
     const R = RV; if (!R) return;
     if (R.audio) R.audio.pause(); R.playing = false; R.done = false;
     if (qa) R.qi = i; else { R.qi = -1; R.i = i; }
+    clipPick(R);
     R.el.querySelectorAll(".pr-rrow").forEach(b => { const on = qa ? b.classList.contains("pr-rqa") : !b.classList.contains("pr-rqa") && Number(b.dataset.i) === i; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
     if (R.audio) { const segs = playSegs(R); if (segs.length) R.audio.currentTime = segs[0][1] / 1000; }
     detailDraw();
@@ -2175,7 +2609,7 @@
   function delRun(rid){
     const p = (RV && RV.p) || LIST.find(x => (x.runs || []).some(r => r.id === rid)); if (!p) return;
     const r = p.runs.find(x => x.id === rid); if (!r) return;
-    p.runs = p.runs.filter(x => x !== r); if (r.audio) del("audio:" + r.id); save();
+    p.runs = p.runs.filter(x => x !== r); if (r.audio) del("audio:" + r.id); save(); fire("pr-run-del", p, r);
     const el = document.getElementById("prStage");
     if (p.runs.length) historyOpen(p.id, el); else stageClose();
   }
@@ -2349,6 +2783,8 @@
       case "pr-coach": coach(); return true;
       case "pr-pro-stats": extrasLocked("Pace and filler words: words a minute and every um, like and so, slide by slide."); return true;
       case "pr-remote": remoteStart(); return true;
+      case "pr-mic-phone": phoneMicOn(STG); return true;
+      case "pr-mic-here": phoneMicOff(STG); return true;
       case "pr-friend": remoteStart("friend"); return true;
       case "pr-join-code": { const w = window.open(SITE() + "/present-remote.html", "_blank", "noopener"); if (!w) location.href = SITE() + "/present-remote.html"; return true; }
       case "pr-fr-copy": if (RM && RM.url) { try { navigator.clipboard.writeText(`Join my presentation rehearsal: ${RM.url} (code ${RM.code})`).then(() => toast("Link copied"), () => toast("Couldn't copy it. The code is " + RM.code)); } catch (e) { toast("The code is " + RM.code); } } return true;
@@ -2391,6 +2827,6 @@
     // the free plan's free talk (tests and PLAN): this term's claims, whether a talk is it, its window, the same-talk score
     free: {claims, isFree: id => isFree(byId(id)), canClaim: id => canClaim(byId(id)), open: id => pOpen(byId(id)), windowEnd, windowEndOf, sameTalkScore},
     // for 99-present-groups.js
-    px: {byId, all: () => LIST, save, refreshPlan: () => { if (STG) refreshPlan(); }, get, put, del, fmt, IC, tone, baseSecs, spOf, grp, splitEvenly, openDeck, createFrom, stageOpen, reviewOpen, historyOpen, newSheet, follow, liveHost, stage: () => STG, review: () => RV, refreshReady: () => { if (STG && !STG.started) { plan(STG); paintReady(); paint(); } }, rerenderList: () => { if (ui.tab === "flashcards" && ui.rvView === "present") render(); }, kindOfName, titleOf, textsOf, deckFor},
-    _: {notesCheck, fillers, baseSecs, setSlideSecs, talkLimit, bookDays, bookInfo}};
+    px: {byId, all: () => LIST, save, refreshPlan: quiet => { if (STG) refreshPlan(quiet); }, get, put, del, fmt, IC, tone, baseSecs, spOf, grp, splitEvenly, openDeck, createFrom, stageOpen, reviewOpen, historyOpen, newSheet, follow, liveHost, stage: () => STG, review: () => RV, refreshReady: () => { if (STG && !STG.started) { plan(STG); paintReady(); paint(); } }, rerenderList: () => { if (ui.tab === "flashcards" && ui.rvView === "present") render(); }, kindOfName, titleOf, textsOf, deckFor},
+    _: {notesCheck, NOTES, fillers, baseSecs, setSlideSecs, talkLimit, bookDays, bookInfo}};
 })();

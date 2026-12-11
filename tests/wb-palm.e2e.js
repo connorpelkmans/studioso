@@ -65,8 +65,36 @@ const SEED = {v: 2, courses: [], tasks: [], decks: [], files: [], events: [], se
     await P("pointerup", 4, "pen", 200, 300);
     ok(await page.evaluate(() => SBWB.tool()) === tool0, "a hand resting on the tools while writing doesn't switch tools");
 
+    // iPadOS cancels the pencil when a resting hand starts a gesture: the line isn't lost and carries on from the pencil's touches
+    const T = (type, kind, x, y) => page.evaluate(([type, kind, x, y]) => {
+      const f = document.querySelector(".wb-frame"), r = f.getBoundingClientRect(), el = kind === "stylus" ? f : document.body;
+      const t = new Touch({identifier: kind === "stylus" ? 7 : 8, target: el, clientX: r.left + x, clientY: r.top + y, touchType: kind === "stylus" ? "stylus" : "direct"}); if (!("touchType" in t)) Object.defineProperty(t, "touchType", {value: kind === "stylus" ? "stylus" : "direct"}); /* Safari reports it; Chromium has none */
+      const ev = new TouchEvent(type, {touches: type === "touchend" ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true}); el.dispatchEvent(ev); return ev.defaultPrevented; }, [type, kind, x, y]);
+    const dlen = () => page.evaluate(() => { const b = SBWB.board().strokes; return b[b.length - 1].d.length; });
+    await P("pointerdown", 5, "pen", 120, 330); for (let i = 1; i <= 4; i++) await P("pointermove", 5, "pen", 120 + i * 12, 330);
+    ok(await T("touchstart", "direct", 500, 400), "a hand landing while the pencil writes can't scroll or zoom the page (its touch is held back)");
+    await P("pointercancel", 5, "pen", 168, 330);
+    for (let i = 1; i <= 6; i++) await T("touchmove", "stylus", 168 + i * 12, 330 + i * 3);
+    ok(await strokes() === s0 + 4, "the line isn't thrown away when iPadOS cancels the pencil");
+    await T("touchend", "stylus", 240, 348); await page.waitForTimeout(50);
+    const n1 = await dlen();
+    ok(await strokes() === s0 + 5, "it carries on to where the pencil lifts, as one line");
+    // a cancelled pencil with no touches after it: what was drawn is kept
+    await P("pointerdown", 6, "pen", 120, 380); for (let i = 1; i <= 4; i++) await P("pointermove", 6, "pen", 120 + i * 12, 380);
+    await P("pointercancel", 6, "pen", 168, 380); await page.waitForTimeout(450);
+    const n2 = await dlen();
+    ok(await strokes() === s0 + 6, "a cancelled line with nothing after it is kept as drawn");
+    ok(n1 > n2 + 6, `and the line that carried on runs past the cancel, with no gap (${n1} vs ${n2})`);
+    // a resting hand's two contacts read as a pinch (Safari's gesture events): the board doesn't zoom while the pencil writes
+    const z0 = await page.evaluate(() => SBWB.cam().z);
+    await P("pointerdown", 9, "pen", 120, 420);
+    await page.evaluate(() => { const f = document.querySelector(".wb-frame"), g = (t, k) => { const e = new Event(t, {bubbles: true, cancelable: true}); e.scale = k; e.clientX = 400; e.clientY = 300; f.dispatchEvent(e); }; g("gesturestart", 1); g("gesturechange", 1.6); g("gestureend", 1.6); });
+    await P("pointermove", 9, "pen", 160, 420); await P("pointerup", 9, "pen", 160, 420);
+    ok(await page.evaluate(() => SBWB.cam().z) === z0, "a hand's pinch while writing doesn't zoom the board");
+
     // later, a finger on its own still moves the board, but only once it really moves
     await page.waitForTimeout(800);
+    ok(!(await T("touchstart", "direct", 500, 400)) && (await T("touchend", "direct", 500, 400), true), "with the pencil put down a while, a finger's touches go through as normal");
     // zoomed in, so there's room to move
     await page.evaluate(() => { const b = document.querySelector('.wb-zoom [data-wb="zoom-in"]'); for (let i = 0; i < 4; i++) b.click(); }); await page.waitForTimeout(200);
     const cz = await cam();
@@ -75,7 +103,7 @@ const SEED = {v: 2, courses: [], tasks: [], decks: [], files: [], events: [], se
     await P("pointermove", 60, "touch", 330, 320); await P("pointermove", 60, "touch", 380, 350); await P("pointerup", 60, "touch", 380, 350);
     const c1 = await cam();
     ok(c1[0] !== cz[0] || c1[1] !== cz[1], "a finger dragged across the board still moves it");
-    ok(await strokes() === s0 + 4, "and fingers never draw once a pencil has been used");
+    ok(await strokes() === s0 + 7, "and fingers never draw once a pencil has been used");
 
     const sel = await page.evaluate(() => [".wb-tray-head", ".wb-tray", "h2", ".wb-head"].map(s => { const e = document.querySelector(s); return e ? getComputedStyle(e).webkitUserSelect || getComputedStyle(e).userSelect : "none"; }));
     ok(sel.every(v => v === "none"), "nothing on the whiteboard page selects as text under a resting hand: " + sel.join(","));

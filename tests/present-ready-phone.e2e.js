@@ -37,6 +37,8 @@ const SEED = {v: 2, updated: 1, tasks: [], files: [], notes: [], events: [], dec
     ok(r.x && r.xOnTop, "there's a close button on the card, on top and tappable");
     ok(r.titleTop >= 20, `the card's title sits below the top of the screen (${Math.round(r.titleTop)}px), not under the status bar`);
     ok(r.safe, "the card's padding keeps clear of the Dynamic Island (safe area)");
+    ok(await p.evaluate(() => [document.querySelector("#prReady"), document.querySelector(".pr-card")].every(el => { const c = getComputedStyle(el); return c.overflowX === "hidden" && /pan-y/.test(c.touchAction) && !/pan-x|auto/.test(c.touchAction) && el.scrollWidth <= el.clientWidth + 1; })),
+      "the card scrolls up and down only: a sideways drag can't slide its content left and right, and nothing is cut off");
     // the X is drawn, centred in its circle (a "×" letter sat off to one side)
     const xc = await p.evaluate(() => { const b = document.querySelector("#prReady .pr-ready-x").getBoundingClientRect(), g = document.querySelector("#prReady .pr-ready-x svg"); if (!g) return null; const r = g.getBoundingClientRect(); return {dx: (r.left + r.width / 2) - (b.left + b.width / 2), dy: (r.top + r.height / 2) - (b.top + b.height / 2)}; });
     ok(xc && Math.abs(xc.dx) <= 1 && Math.abs(xc.dy) <= 1, "the X is centred in its button: " + JSON.stringify(xc));

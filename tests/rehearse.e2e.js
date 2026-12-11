@@ -159,7 +159,7 @@ const closeAll = page => page.evaluate(() => { document.querySelectorAll("dialog
       if (tag !== "phone") { ok(!page.errs.length, "no page errors (free, desk): " + page.errs.join(" | ")); await ctx.close(); continue; }
       // Stuck? from the homework's sheet, on its course; the solve goes to the Midterm's practice
       await F.act(page, "edit-task", "hw1"); await page.waitForSelector("dialog .slv-task");
-      ok(/Stuck\?/.test(await txt(page, "dialog .slv-task")) && /2 free/.test(await txt(page, "dialog .slv-task")), "free: the homework's sheet has Stuck?, with its 2 free: " + await txt(page, "dialog .slv-task"));
+      ok(/Stuck\?/.test(await txt(page, "dialog .slv-task")) && /2 free/i.test(await txt(page, "dialog .slv-task")), "free: the homework's sheet has Stuck?, with its 2 free: " + await txt(page, "dialog .slv-task"));
       await shot(page, "15-free-phone-homework-sheet");
       await page.click("dialog .slv-task"); await page.waitForSelector(".slv-sheet");
       ok(await page.inputValue("#slvCourse") === "c1", "Stuck? opens on the task's course");

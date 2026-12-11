@@ -317,6 +317,27 @@ create table if not exists public.studyboard_stats_setup (
 alter table public.studyboard_stats_setup enable row level security;
 revoke all on public.studyboard_stats_setup from public, anon, authenticated;
 
+-- ---------------------------------------------------------------------------------------------------------------------------
+-- 4. Usage totals (daily totals only: nothing per person or per device)
+-- ---------------------------------------------------------------------------------------------------------------------------
+-- kind 'version':  devices that checked in with that app version (from the check-in, counted once a day per device)
+-- kind 'feature':  devices that used that part of Studyboard that day (tab_flashcards, focus, ai, exam_prep...)
+-- kind 'lang':     devices by their browser's language (two letters), for which translation to do next
+-- kind 'sum':      reports (devices that sent a day's usage), focus_minutes, cards_reviewed
+-- kind 'load':     devices by how long the app took to open, the first time that day (under_1s, 1_2s, 2_4s, 4_8s, over_8s)
+-- kind 'deleted':  accounts deleted that day, by how old they were (same_day, first_week, first_month, older)
+create table if not exists public.studyboard_usage_daily (
+  day date not null,
+  kind text not null,
+  key text not null check (char_length(key) between 1 and 24),
+  n bigint not null default 0,
+  primary key (day, kind, key)
+);
+alter table public.studyboard_usage_daily drop constraint if exists studyboard_usage_daily_kind_check;
+alter table public.studyboard_usage_daily add constraint studyboard_usage_daily_kind_check check (kind in ('version', 'feature', 'lang', 'sum', 'load', 'deleted', 'event'));
+alter table public.studyboard_usage_daily enable row level security;
+revoke all on public.studyboard_usage_daily from public, anon, authenticated;
+
 -- The counts for one day (UTC). Active = the app checked in signed in, or the account saved something that day.
 create or replace function public.studyboard_stats_for(d date) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -329,7 +350,9 @@ language sql stable security definer set search_path = '' as $$
   decks as (
     select i.user_id, i.id from public.items i, lo
     where i.kind = 'deck' and i.updated_at >= lo.t0
-      and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(i.data -> 'cards') = 'array' then i.data -> 'cards' else '[]'::jsonb end) c where c ->> 'last' = d::text)
+      -- a card's "last" is the day in the student's own time zone, and evening study in the Americas is already the next UTC day:
+      -- a deck saved during d with a card studied on d or the day before (their date) counts for d
+      and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(i.data -> 'cards') = 'array' then i.data -> 'cards' else '[]'::jsonb end) c where c ->> 'last' in ((d - 1)::text, d::text))
   ),
   quiz as (
     select count(*) n from public.items i, lo,
@@ -346,8 +369,12 @@ language sql stable security definer set search_path = '' as $$
     'people_studied', (select count(distinct user_id) from decks),
     'decks_studied', (select count(*) from decks),
     'quizzes', (select n from quiz),
-    'group_joins', (select count(*) from public.group_members m, lo where m.role = 'member' and m.joined_at >= lo.t0 and m.joined_at < lo.t1),
-    'deck_adds', (select count(*) from public.share_saves s, lo where s.created_at >= lo.t0 and s.created_at < lo.t1),
+    -- joins and deck adds: counted as they happen (studyboard_count_event, below), so a group deleted or left the same day still counts;
+    -- the rows still there are the floor for days before that count began
+    'group_joins', greatest((select count(*) from public.group_members m, lo where m.role = 'member' and m.joined_at >= lo.t0 and m.joined_at < lo.t1),
+                            coalesce((select u.n from public.studyboard_usage_daily u where u.day = d and u.kind = 'event' and u.key = 'group_join'), 0)),
+    'deck_adds', greatest((select count(*) from public.share_saves s, lo where s.created_at >= lo.t0 and s.created_at < lo.t1),
+                          coalesce((select u.n from public.studyboard_usage_daily u where u.day = d and u.kind = 'event' and u.key = 'deck_add'), 0)),
     'invite_joins', (select count(*) from public.studyboard_referrals f, lo where f.created_at >= lo.t0 and f.created_at < lo.t1),
     -- of that day's new accounts, how many have a course, a task or a deck (counted the night after, so: on their first day)
     'new_with_course', (select count(*) from auth.users u, lo where u.created_at >= lo.t0 and u.created_at < lo.t1 and exists (select 1 from public.items i where i.user_id = u.id and i.kind = 'course')),
@@ -519,26 +546,6 @@ end $$;
 revoke all on function public.studyboard_launch_stats(int) from public, anon;
 grant execute on function public.studyboard_launch_stats(int) to authenticated;
 
--- ---------------------------------------------------------------------------------------------------------------------------
--- 4. Usage totals (daily totals only: nothing per person or per device)
--- ---------------------------------------------------------------------------------------------------------------------------
--- kind 'version':  devices that checked in with that app version (from the check-in, counted once a day per device)
--- kind 'feature':  devices that used that part of Studyboard that day (tab_flashcards, focus, ai, exam_prep...)
--- kind 'lang':     devices by their browser's language (two letters), for which translation to do next
--- kind 'sum':      reports (devices that sent a day's usage), focus_minutes, cards_reviewed
--- kind 'load':     devices by how long the app took to open, the first time that day (under_1s, 1_2s, 2_4s, 4_8s, over_8s)
--- kind 'deleted':  accounts deleted that day, by how old they were (same_day, first_week, first_month, older)
-create table if not exists public.studyboard_usage_daily (
-  day date not null,
-  kind text not null,
-  key text not null check (char_length(key) between 1 and 24),
-  n bigint not null default 0,
-  primary key (day, kind, key)
-);
-alter table public.studyboard_usage_daily drop constraint if exists studyboard_usage_daily_kind_check;
-alter table public.studyboard_usage_daily add constraint studyboard_usage_daily_kind_check check (kind in ('version', 'feature', 'lang', 'sum', 'load', 'deleted'));
-alter table public.studyboard_usage_daily enable row level security;
-revoke all on public.studyboard_usage_daily from public, anon, authenticated;
 
 -- Adds to one total. A day takes at most 150 different keys of a kind; past that they're counted as 'other', so made-up names
 -- sent on purpose can't fill the table.
@@ -588,6 +595,32 @@ end $$;
 revoke all on function public.studyboard_count_deletion() from public, anon, authenticated;
 drop trigger if exists studyboard_count_deletion on auth.users;
 create trigger studyboard_count_deletion after delete on auth.users for each row execute function public.studyboard_count_deletion();
+
+-- Group joins and shared decks added, counted the moment they happen (a count per day, nothing about who)
+-- kind 'event':    group_join, deck_add
+create or replace function public.studyboard_count_event() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_table_name = 'group_members' then
+    if new.role = 'member' then perform public.studyboard_usage_add(current_date, 'event', 'group_join', 1); end if;
+  elsif tg_table_name = 'share_saves' then
+    perform public.studyboard_usage_add(current_date, 'event', 'deck_add', 1);
+  end if;
+  return new;
+exception when others then return new;   -- a count must never stop a join or a save
+end $$;
+revoke all on function public.studyboard_count_event() from public, anon, authenticated;
+do $$
+begin
+  if to_regclass('public.group_members') is not null then
+    drop trigger if exists studyboard_count_event on public.group_members;
+    create trigger studyboard_count_event after insert on public.group_members for each row execute function public.studyboard_count_event();
+  end if;
+  if to_regclass('public.share_saves') is not null then
+    drop trigger if exists studyboard_count_event on public.share_saves;
+    create trigger studyboard_count_event after insert on public.share_saves for each row execute function public.studyboard_count_event();
+  end if;
+end $$;
 
 -- For the stats page (studyboard_launch_stats): the usage totals, the upgrade offers' counts (supabase-plans.sql) and crash reports
 -- per day and version (supabase-error-reports.sql), each only if that part is set up
