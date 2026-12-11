@@ -681,7 +681,15 @@
     try {
       // while typing the app itself can't scroll, so iOS has nothing to slide (the boxes have been moved into view already, and
       // lists inside sheets still scroll); it's always switched back on when the keyboard goes or the app comes back
-      KB.addListener("keyboardWillShow", function (info) { realOpen = true; clearTimeout(expectT); holdScroll(); kbOn(true, info && info.keyboardHeight); try { KB.setScroll({ isDisabled: true }); } catch (e) {} });
+      // An iPad's floating (or split) keyboard covers none of the bottom of the screen: iOS reports it with no height, or not at
+      // all. The page then makes no room for it, and stops guessing that a keyboard is coming when a box is tapped (that guess,
+      // undone a moment later, made a sheet such as Course Credits fold to half height and back at every tap)
+      KB.addListener("keyboardWillShow", function (info) {
+        var h = info && +info.keyboardHeight || 0;
+        realOpen = true; clearTimeout(expectT); holdScroll();
+        if (h > 0) { noKb = false; kbOn(true, h); } else { noKb = true; kbOn(false); }
+        try { KB.setScroll({ isDisabled: true }); } catch (e) {}
+      });
       KB.addListener("keyboardWillHide", function () { realOpen = false; kbOn(false); try { KB.setScroll({ isDisabled: false }); } catch (e) {} });
       document.addEventListener("visibilitychange", function () { if (!document.hidden) try { KB.setScroll({ isDisabled: false }); } catch (e) {} });
       // the lock goes on the moment a text box is tapped, before the keyboard starts to rise (iOS begins its slide as the
@@ -691,15 +699,17 @@
       // a box tapped while no keyboard is up: the keyboard is about to come, and its height is known from last time, so the
       // page makes room for it straight away (the editor heads to its final spot in one move); if no keyboard comes (a
       // hardware keyboard), that's undone
+      // Only on a phone: an iPad's keyboard is often floating or split (covering none of the bottom), and a docked one says so
+      // at once, so there the page waits to be told
       // Only a box that was just tapped (or the note editor, focused inside the tap that makes a note) brings the keyboard: a
       // box a sheet focuses by itself gets no keyboard from iOS, and making room for one moved the sheet up and back down
-      var expectT = 0, touchEl = null, touchAt = 0;
+      var expectT = 0, touchEl = null, touchAt = 0, noKb = false;
       document.addEventListener("touchend", function (e) { touchEl = e.target; touchAt = Date.now(); }, true);
       var tapped = function (t) { if (Date.now() - touchAt > 800 || !touchEl || !touchEl.nodeType) return false; if (t === touchEl || t.contains(touchEl)) return true; var l = touchEl.closest && touchEl.closest("label"); return !!l && l.contains(t); };
       document.addEventListener("focusin", function (e) {
         if (!isBox(e.target)) return;
         clearTimeout(unlockT); try { KB.setScroll({ isDisabled: true }); } catch (x) {}
-        if (!isOpen && kbH > 0 && (tapped(e.target) || e.target.id === "noteText")) { kbOn(true, kbH); clearTimeout(expectT); expectT = setTimeout(function () { if (!realOpen) kbOn(false); }, 900); }
+        if (!isOpen && !noKb && phoneDevice() && kbH > 0 && (tapped(e.target) || e.target.id === "noteText")) { kbOn(true, kbH); clearTimeout(expectT); expectT = setTimeout(function () { if (!realOpen) { noKb = true; kbOn(false); } }, 900); }
       }, true);
       document.addEventListener("focusout", function () { clearTimeout(unlockT); unlockT = setTimeout(function () { if (!isBox(document.activeElement) && !isOpen) try { KB.setScroll({ isDisabled: false }); } catch (x) {} }, 120); }, true);
     } catch (e) {}

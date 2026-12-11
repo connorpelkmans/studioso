@@ -14,7 +14,8 @@ function load(opts) {
   const o = opts || {}, calls = [], store = {};
   const stub = o.plugin === null ? null : { async connect(a) { calls.push(["connect", a]); seen.push(["who", a]); return o.connect ? o.connect(a) : { ok: true, name: "Sam" }; },
     async run(a) { calls.push(["run", a]); seen.push(["run", a]); return o.run ? o.run(a) : { ok: true, json: "{}" }; },
-    async signOut(a) { calls.push(["signOut", a]); return o.signOut ? o.signOut(a) : {}; } };
+    async signOut(a) { calls.push(["signOut", a]); return o.signOut ? o.signOut(a) : {}; },
+    async openPage(a) { calls.push(["openPage", a]); return o.openPage ? o.openPage(a) : { ok: true }; } };
   const win = { Capacitor: stub ? { Plugins: { StudyboardLms: stub } } : {} };
   if (o.desktop) win.studiosoDesktop = { lms: {} };
   const ctx = vm.createContext({ window: win, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } }, URL, JSON, Promise, Math, Number, String, Array, Object, RegExp, Date, setTimeout });
@@ -132,6 +133,18 @@ const SAFE = { pastDays: 60, aheadDays: 240, grades: true, news: true, internal:
     const dl = f.calls[1][1].script;
     assert.strictEqual(nativeCheck("canvas", "run", dl, o, list), dl);
     assert.strictEqual(nativeCheck("canvas", "run", dl, "https://other.example.edu", list), null, "a download must stay on the school's site");
+  });
+  await t("a course's school-site link opens with Sync's own sign-in, only for a site you sync", async () => {
+    const m = load(); m.store["studyboard:lmsOrigin:brightspace"] = "https://learn.example.edu";
+    assert.strictEqual(await m.win.studiosoLms.openPage("https://learn.example.edu/d2l/home/1236704"), true);
+    eq(m.calls.map(c => c[0]), ["openPage"], "the app's page view for that site");
+    eq(m.calls[0][1], { id: "brightspace", origin: "https://learn.example.edu", url: "https://learn.example.edu/d2l/home/1236704" }, "the right site's sign-in, and the course page itself");
+    assert.strictEqual(await m.win.studiosoLms.openPage("https://other.example.edu/d2l/home/1"), false, "a site you don't sync is left to the usual browser");
+    assert.strictEqual(await m.win.studiosoLms.openPage("http://learn.example.edu/d2l/home/1"), false, "https only");
+    assert.strictEqual(await m.win.studiosoLms.openPage("not a link"), false);
+    eq(m.calls.length, 1, "nothing else reaches the app");
+    const f = load({ openPage: () => { throw new Error("no-view"); } }); f.store["studyboard:lmsOrigin:canvas"] = "https://canvas.example.edu";
+    assert.strictEqual(await f.win.studiosoLms.openPage("https://canvas.example.edu/courses/5"), false, "if the app can't show it, the caller opens it the usual way");
   });
   console.log(`\n${n} checks ${process.exitCode ? "FAILED" : "passed"}`);
 })();

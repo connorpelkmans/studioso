@@ -581,6 +581,8 @@ var SBPRO = null;
     MORE_RUNS.forEach(k => { const c = cell(k), n = name(k); if (c && n && !rows.some(r => r[0] === n)) rows.push([n, c, "Unlimited"]); });
     return rows;
   };
+  // Term Recap's icon: a term (a calendar) with its highlight (a star)
+  const RECAP_ICON = '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M12 11.6l1.2 2.4 2.6.4-1.9 1.85.45 2.6L12 17.6l-2.35 1.25.45-2.6-1.9-1.85 2.6-.4z"/>';
   // The same features as buttons on the tabs they belong to
   function tabBtns(where){
     const b = (act, id, label, icon, tip, tag) => `<button type="button" class="btn small pro-tab-btn" data-act="${act}"${id ? ` data-id="${id}"` : ""} title="${esc(tip)}" aria-label="${esc(label)}">${ico(icon)}<span>${esc(label)}</span>${tag ? PRO_BADGE : ""}</button>`;
@@ -591,10 +593,10 @@ var SBPRO = null;
     // Coach (was Insights): from Courses it opens the Weekly Review's moves, from Grades the Your Patterns section. Free users see
     // it tagged PRO and get the first move in full; Term Recap is free (the rest of these stay Pro only)
     const coach = (where, tag) => where === "grades" ? b("pro-coach-grades", "", "Coach", f("insights"), "Your Patterns: what went with your better marks, with moves to apply", tag) : b("pro-ins-open", "", "Coach", f("insights"), "Moves for next week from your own study time, grades and focus", tag);
-    if (locked() || !isPro()) return where === "courses" || where === "grades" ? coach(where, true) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "")
+    if (locked() || !isPro()) return where === "courses" || where === "grades" ? coach(where, true) + (recap ? b("pro-recap-open", "", "Term Recap", RECAP_ICON, "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "")
       : where === "timeline" ? print("term") : where === "schedule" ? print("week") : "";
     switch (where) {
-      case "courses": case "grades": return coach(where) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "");
+      case "courses": case "grades": return coach(where) + (recap ? b("pro-recap-open", "", "Term Recap", RECAP_ICON, "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "");
       case "timeline": return print("term");
       case "schedule": return print("week");
     }
@@ -736,6 +738,8 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 @keyframes prcPop{from{opacity:0;transform:scale(.2) rotate(-30deg)}}
 .prc-hype{font:600 1.2rem var(--display);color:#fff;opacity:.92;padding-right:84px}
 .prc-sticker{position:absolute;right:2px;top:12%;font-size:4.4rem;line-height:1;transform:rotate(-10deg);filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}
+/* Safari draws the straight edge of a turned box as a staircase; a clear 1px outline and its own layer make it smooth the edge */
+:is(.prc-k,.prc-wrap,.prc-stamp,.prc-card,.prc-card-n,.prc-sh-prev){outline:1px solid transparent;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .prc-k{align-self:flex-start;font:800 .82rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--rc1);background:var(--rca);padding:5px 10px;border-radius:999px;transform:rotate(-2deg)}
 .prc-big{font:800 3.3rem/1.02 var(--display);letter-spacing:-.02em;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.12)}
 .prc-big.prc-l{font-size:2.5rem}
@@ -776,7 +780,9 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 .prc-chain{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
 .prc-chain i{width:18px;height:18px;border-radius:50%;background:var(--rca);display:grid;place-items:center;font-size:15px;font-style:normal;animation:prcPop .4s cubic-bezier(.2,1.6,.4,1) calc(.7s + var(--i) * .04s) both}
 /* stamp: the verdict, inked */
-.prc-stamp{align-self:flex-start;font:900 clamp(2.6rem,13vw,4.2rem)/1 var(--display);text-transform:uppercase;letter-spacing:.02em;color:var(--rca);border:6px solid var(--rca);border-radius:14px;padding:10px 18px;transform:rotate(-7deg);animation:prcStamp .5s cubic-bezier(.3,1.6,.5,1) .35s both !important;mix-blend-mode:screen}
+/* (turned 7deg, a wide stamp reaches past its box by half its width x sin 7deg, about 6% of its width, above and below: as much
+   room, in % of the card's width (its widest), keeps it off the line under it and the sticker over it) */
+.prc-stamp{align-self:flex-start;margin-block:6.5% !important;font:900 clamp(2.6rem,13vw,4.2rem)/1 var(--display);text-transform:uppercase;letter-spacing:.02em;color:var(--rca);border:6px solid var(--rca);border-radius:14px;padding:10px 18px;transform:rotate(-7deg);animation:prcStamp .5s cubic-bezier(.3,1.6,.5,1) .35s both !important;mix-blend-mode:screen}
 @keyframes prcStamp{from{opacity:0;transform:scale(2.2) rotate(-14deg)}}
 /* digital: a glowing bedside clock */
 .prc-digital{align-self:flex-start;display:flex;align-items:baseline;gap:10px;padding:14px 22px;border-radius:18px;background:rgba(0,0,0,.45);box-shadow:inset 0 0 0 2px rgba(255,255,255,.12);font:700 clamp(3.4rem,17vw,5rem)/1 ui-monospace,"SF Mono",Menlo,monospace;color:var(--rca);text-shadow:0 0 18px var(--rca)}

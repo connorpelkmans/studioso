@@ -84,6 +84,16 @@ try {
   ok(Array.isArray(stats.setup) && stats.setup.some(x => x.set_up === 1 && x.d7_set_up === 1) && stats.survey.very === 1, "the stats page gets the set-up rows and the survey results");
   psql(`delete from auth.users where id = '${A}'`);
   eq(psql(`select count(*) from public.studyboard_pmf_responses where user_id = '${A}'`), "0", "deleting the account deletes its answer");
+  // Studying in the evening (the student's date is a day behind UTC), and a group joined then left the same day
+  const E = "00000000-0000-0000-0000-0000000000ee";
+  psql(`insert into auth.users (id, email, created_at) values ('${E}', 'e@example.com', now() - interval '20 days')`);
+  psql(`insert into public.items (user_id, kind, id, data, updated_at) values ('${E}', 'deck', 'dk', jsonb_build_object('cards', jsonb_build_array(jsonb_build_object('last', (current_date - 2)::text))), (current_date - 1)::timestamptz + interval '1 hour')`);
+  psql(`insert into public.group_members (group_id, user_id, role) values (gen_random_uuid(), '${E}', 'member'); delete from public.group_members where user_id = '${E}'`);
+  psql(`insert into public.share_saves (user_id) values ('${E}'); delete from public.share_saves where user_id = '${E}'`);
+  const today = JSON.parse(psql(`select public.studyboard_stats_for(current_date)`));
+  ok(today.group_joins >= 1 && today.deck_adds >= 1, "a group joined and left, and a shared deck added and removed, the same day still count: " + JSON.stringify([today.group_joins, today.deck_adds]));
+  const y = JSON.parse(psql(`select public.studyboard_stats_for(current_date - 1)`));
+  ok(y.decks_studied >= 1 && y.people_studied >= 1, "evening study (the student's date a day behind UTC) counts as decks studied");
   console.log(`\nlaunch-setup: ${n} checks passed`);
 } finally {
   try { psql(`drop database if exists ${DB}`, "postgres"); } catch (e) {}

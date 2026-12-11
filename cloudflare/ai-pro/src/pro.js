@@ -268,7 +268,7 @@ export const STARTER_TERM_MAX_DAYS = 120, STARTER_MAX_DAYS = 180;
 const DAY_MS = 864e5, WEEK_MS = 7 * DAY_MS;
 // The Pro tools' AI steps Starter AI runs (raw job names, as the app sends them); anything else is refused (not_pro)
 export const STARTER_TASKS = new Set(["quiz", "quiz-light", "grade", "examplan", "topics", "rubric", "tutor", "explain", "summary", "cards", "cards-light",
-  "cases", "cases-light", "practice", "breakdown", "photo", "transcript", "linknotes", "rewrite", "present-coach", "present-qa"]);
+  "cases", "cases-light", "practice", "breakdown", "photo", "transcript", "linknotes", "rewrite", "present-coach", "present-qa", "present-notes"]);
 // Which reserve a job may spend (X-Studyboard-Tool, which the app can't prove: the budget caps any misuse), and only for the jobs
 // those tools really run; everything else spends the shared part
 export const STARTER_RESERVES = { exam: new Set(["quiz", "grade", "examplan", "topics"]), paper: new Set(["rubric"]) };

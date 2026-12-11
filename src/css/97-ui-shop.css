@@ -108,3 +108,4 @@
 }
 /* What you're using reads the same on every tab (and for companions): a soft "✓ In Use" badge, not a faded button */
 .btn.shop-inuse:disabled,.cp-chosen.shop-inuse{opacity:1;cursor:default;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:color-mix(in srgb,var(--accent) 78%,var(--ink));font-weight:700;box-shadow:none}
+.ui-shop .shop-tile:has(> .btn[data-act="shop-use"]),.ui-shop .shop-tile:has(> .btn[data-act="shop-unlock"]){cursor:pointer;-webkit-tap-highlight-color:transparent}

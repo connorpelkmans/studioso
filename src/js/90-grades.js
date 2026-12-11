@@ -1292,6 +1292,7 @@
     const cs = coursesArr(); if (!cs.length) return;
     openSheet(`<form class="sheet">${head("Course Credits")}<div class="sheet-body">
       <p class="mini" style="margin:0">Credits (or units) for each course, from your course calendar or transcript. They weight your average and GPA by course size. Leave one blank if you're not sure, or enter 0 to leave a course out, like one you're auditing.</p>
+      ${typeof SBCREDSHOT !== "undefined" && SBCREDSHOT.can() ? `<div class="gp-cr-shot"><button type="button" class="btn small" data-cr-shot>Fill From a Screenshot</button><span class="mini" id="gpCrShotMsg" role="status">A screenshot of your schedule, registration page or transcript${SBCREDSHOT.ai() ? "" : ", read on this device"}. You can also paste one here.</span><input type="file" id="gpCrShotFile" accept="image/*" hidden></div>` : ""}
       <div class="gp-cr-list">${cs.map(c => `<label class="gp-cr-row" style="--c:${esc(c.color)}"><span class="gp-cr-n"><b>${esc(courseLabel(c))}</b>${c.name && c.name !== courseLabel(c) ? ` <span class="mini">${esc(c.name)}</span>` : ""}</span><input type="number" name="cr-${esc(c.id)}" min="0" max="30" step="0.25" inputmode="decimal" value="${isNum(c.credits) ? esc(c.credits) : ""}" placeholder="—" aria-label="Credits for ${esc(c.name)}"></label>`).join("")}</div></div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, fd => {
       const ch = [];
@@ -1303,6 +1304,7 @@
       }
       if (ch.length) applyChanges(ch, "Credits saved");
     });
+    try { if (typeof SBCREDSHOT !== "undefined") SBCREDSHOT.bind(cs); } catch (e) {}
   }
   // Save this term's grades to Past Terms
   function termSaveSheet(){
