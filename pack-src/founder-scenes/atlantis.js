@@ -10,7 +10,7 @@ const C = {
     sand: "#F2DEB0", sandSh: "#E0C690", sandDk: "#CDB07A", kelp: "#4E9A6A", kelpHi: "#6CB87E", c1: "#FF7A8A", c2: "#FFA45A", c3: "#B88AE8", c4: "#FF6AA8", c5: "#FFD36A", c6: "#5AC8A8",
     fish1: "#FFB04A", fish2: "#FFE27A", fish3: "#7AD8FF", turtle: "#7CC08A", turtleSp: "#A8DCA8", shell: "#8A6A4A", shellHi: "#B08A5A", shellLn: "#6A4E36", belly: "#F2E2B0",
     manta: "#2E6A8E", mantaHi: "#4A8AAE", jelly: "#FFB8E0", bub: "#FFFFFF", glow: "rgba(0,0,0,0)", tab: "#B8CED0", tabDk: "#7E9AA0", octo: "#E8786A", octoHi: "#FF9A8A", crab: "#E8604E", urchin: "#4A3A6A", clown: "#FF8A3D", caust: "#FFFFFF"},
-  D: {sea: [["0", "#0E3A5A"], [".35", "#0A2A4A"], [".75", "#071E3A"], ["1", "#06162E"]], surf: "#3A7AA0", ray: "#8AD8FF", far: "#0E2E4E", far2: "#0C2846", farWin: "#5AE0F0", rock: "#123452", rockHi: "#1A4262", rockSh: "#0C2842",
+  D: {sea: [["0", "#0E3A5A"], [".35", "#0A2A4A"], [".75", "#071E3A"], ["1", "#06162E"]], surf: "#3A7AA0", ray: "#8AD8FF", far: "#0E2E4E", far2: "#0C2846", farWin: "#5AE0F0", rock: "#2C4C72", rockHi: "#46709A", rockSh: "#1C3658",
     marble: "#B8C8D8", marbleSh: "#8EA4BC", marbleDk: "#6E86A2", dome: "#2E8E9A", domeSh: "#1E6A7A", gold: "#E8B444", goldSh: "#A8782A", win: "#7AF6FF", orb: "#BFFAFF", crystal: "#7AF6FF", crystalSh: "#3AC8D8",
     sand: "#3A4A66", sandSh: "#2E3C56", sandDk: "#243046", kelp: "#1E4A4A", kelpHi: "#2A6058", c1: "#FF5AA8", c2: "#FF9A4A", c3: "#B87AFF", c4: "#5AF0E0", c5: "#FFE27A", c6: "#3AE0B0",
     fish1: "#5AE0FF", fish2: "#A8FFE8", fish3: "#FF8AD8", turtle: "#3A7A5A", turtleSp: "#4E946E", shell: "#4A3A2E", shellHi: "#5E4A38", shellLn: "#2E2218", belly: "#8A8A6A",
@@ -44,8 +44,28 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   const cx = 640, base = 556;
   b += P(smooth([[cx - 410, 680], [cx - 384, base + 44], [cx - 330, base + 2], [cx, base - 4], [cx + 330, base + 2], [cx + 384, base + 44], [cx + 410, 680]], false) + "Z", c.rock);
   b += P(smooth([[cx + 40, base - 2], [cx + 330, base + 2], [cx + 384, base + 44], [cx + 410, 680], [cx + 120, 680]], false) + "Z", c.rockSh);
-  let rl = ""; for (let i = 0; i < 9; i++) { const x = cx - 340 + R(0, 620), y = R(base + 30, 650); rl += `M${PT(x, y)}q${n1(R(20, 40))} ${n1(R(-6, 4))} ${n1(R(50, 90))} ${n1(R(-2, 6))}`; } b += Sk(rl, c.rockSh, 3, `opacity=".7"`);
+  const crystal0 = (x, y, h, w) => P(poly([[x - w, y], [x - w, y - h * .8], [x, y - h], [x + w, y - h * .8], [x + w, y]]), `url(#${id}cry)`) + P(poly([[x, y], [x, y - h], [x + w, y - h * .8], [x + w, y]]), c.crystalSh, `opacity=".6"`);
+  // boulders bulging along the rock's edge, each with a lit top and a shaded underside
+  [[cx - 372, 612, 46, 34], [cx - 300, 586, 40, 26], [cx + 300, 588, 44, 26], [cx + 370, 616, 48, 36], [cx - 200, 600, 34, 18], [cx + 210, 602, 36, 18]].forEach(([x, y, rx, ry]) => {
+    b += P(smooth([[x - rx, y + ry * .6], [x - rx * .9, y - ry * .3], [x - rx * .3, y - ry], [x + rx * .4, y - ry * .9], [x + rx, y - ry * .1], [x + rx * .9, y + ry * .6]], false) + "Z", x > cx ? c.rockSh : c.rock)
+      + P(smooth([[x - rx * .8, y - ry * .2], [x - rx * .3, y - ry * .9], [x + rx * .4, y - ry * .8], [x + rx * .1, y - ry * .55], [x - rx * .5, y - ry * .05]], false) + "Z", c.rockHi, `opacity="${x > cx ? .45 : .75}"`); });
+  // ledges and strata across the face, and dark cracks
+  let rl = "", ck = ""; for (let i = 0; i < 11; i++) { const x = cx - 340 + R(0, 620), y = R(base + 26, 660); rl += `M${PT(x, y)}q${n1(R(20, 40))} ${n1(R(-6, 4))} ${n1(R(50, 90))} ${n1(R(-2, 6))}`; }
+  for (let i = 0; i < 7; i++) { const x = cx - 320 + R(0, 640), y = R(base + 20, 640); ck += `M${PT(x, y)}l${n1(R(-6, 6))} ${n1(R(8, 14))}l${n1(R(-8, 8))} ${n1(R(6, 12))}`; }
+  b += Sk(rl, c.rockSh, 3, `opacity=".8"`) + Sk(rl, c.rockHi, 1.4, `opacity=".45" transform="translate(0 -2.5)"`) + Sk(ck, dk ? "#0A1A30" : c.rockSh, 2, `opacity=".7"`);
   b += P(smooth([[cx - 384, base + 44], [cx - 330, base + 2], [cx - 120, base], [cx - 220, base + 16], [cx - 350, base + 50]], false) + "Z", c.rockHi, `opacity=".6"`);
+  // a lit rim along the top of the rock, where the light falls
+  b += Sk(smooth([[cx - 352, base + 14], [cx - 320, base + 2], [cx, base - 4], [cx + 320, base + 2], [cx + 352, base + 14]], false), c.rockHi, 4, `opacity=".9"`);
+  // the cut-stone foundation the terrace stands on, with a shadow under it
+  { let fj = ""; for (let r = 0; r < 2; r++) for (let x = cx - 316 + (r ? 22 : 0); x < cx + 316; x += 44) fj += seg(x, base + 4 + r * 9, x, base + 13 + r * 9);
+    b += P(rect(cx - 318, base + 2, 636, 20), c.marbleDk) + P(rect(cx + 100, base + 2, 218, 20), c.rockSh, `opacity=".35"`) + Sk(fj + seg(cx - 318, base + 12.5, cx + 318, base + 12.5), c.rockSh, 1.4, `opacity=".7"`)
+      + P(rect(cx - 318, base + 2, 636, 2), "#FFFFFF", `opacity=".25"`) + P(smooth([[cx - 322, base + 22], [cx, base + 30], [cx + 322, base + 22]], false) + "Z", "#000", `opacity=".25"`); }
+  // sea grass tufts and coral clumps growing on the rock, and (at night) glowing crystal shards and specks in it
+  let tuft = ""; [[cx - 350, 600], [cx - 250, 592], [cx - 140, 600], [cx + 150, 598], [cx + 260, 594], [cx + 352, 604]].forEach(([x, y]) => { for (let k = -2; k <= 2; k++) tuft += `M${x + k * 3} ${y}q${k * 2 - 1} -8 ${k * 4} ${-R(10, 16)}`; });
+  b += AN("s-swayb", Sk(tuft, c.kelp, 2.4), "--a:4deg;animation-duration:4s");
+  b += [[cx - 300, 606, c.c4], [cx - 196, 618, c.c2], [cx + 196, 616, c.c3], [cx + 316, 612, c.c1]].map(([x, y, col]) => P(circ(x, y, 6) + circ(x + 7, y - 3, 5) + circ(x - 6, y - 4, 4.5), col, `opacity=".9"`) + P(circ(x - 1, y - 3, 1.6) + circ(x + 6, y - 5, 1.4), "#FFFFFF", `opacity=".5"`)).join("");
+  if (dk) { b += [[cx - 250, 626, 14, 5], [cx - 230, 630, 9, 3.5], [cx + 240, 628, 16, 5.5], [cx + 262, 632, 10, 4]].map(([x, y, h, w], i) => AN("s-glow", P(circ(x, y - h * .5, h * 1.4), `url(#${id}g)`, `opacity=".7"`), `--lo:.35;animation-delay:${-i * .9}s`) + crystal0(x, y, h, w)).join("");
+    let sp = ""; for (let i = 0; i < 16; i++) sp += AN("s-glow", P(circ(cx - 360 + R(0, 720), R(base + 30, 650), R(1, 1.8)), c.glow), `--lo:.15;animation-delay:${n1(-R(0, 3))}s;animation-duration:${n1(R(2.4, 4))}s`); b += sp; }
   // the lower terrace wall with arches and gold trim
   b += P(rect(cx - 300, base - 40, 600, 44), c.marbleSh) + P(rect(cx + 90, base - 40, 210, 44), c.marbleDk, `opacity=".5"`) + P(rect(cx - 306, base - 46, 612, 8), c.marble) + P(rect(cx - 306, base - 40, 612, 3), c.gold);
   let ta = ""; for (let x = cx - 284; x < cx + 290; x += 36) { if (Math.abs(x + 10 - cx) < 90) continue; ta += `M${x} ${base}V${base - 20}A10 10 0 0 1 ${x + 20} ${base - 20}V${base}Z`; } b += P(ta, dk ? c.win : c.win, `opacity="${dk ? .9 : .7}"`);
