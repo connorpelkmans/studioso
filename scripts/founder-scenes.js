@@ -60,7 +60,8 @@ function build(){
     "function fd_scene(id, art, dk) {",
     "  var me = null; try { var E = typeof self !== 'undefined' ? self.SBEARLY : null; me = E && E.plaque ? E.plaque(id) : null; } catch (e) { me = null; }",
     "  var set = art[dk ? 'd' : 'l'], kind = me && me.kind === 'early' && set.early ? 'early' : 'founder';",
-    "  var no = me && me.no ? String(me.no) : (kind === 'early' ? '42' : '3'); if (no.length < 2) no = '0' + no;",
+    // (no member to show, as in the Style Shop's still pictures: the plaque is left blank, never someone else's number)
+    "  var no = me && me.no ? String(me.no) : ''; if (no && no.length < 2) no = '0' + no;",
     "  var near = Lay(0); near.raw = set[kind].split('%NO%').join(no.replace(/[^0-9]/g, '').slice(0, 3));",
     "  return {sky: art.sky[dk ? 1 : 0], far: Lay(0), mid: Lay(0), near: near};",
     "}");

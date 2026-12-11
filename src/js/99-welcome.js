@@ -19,7 +19,8 @@ var SBWELCOME = null;
   const rv = (at, from = "translateY(14px)") => `style="--wd:${at}s;--wf:${from}"`;
 
   /* Pictures */
-  const scene = (id, cls) => `<div class="${cls}" data-wscene="${id}"><img alt="" decoding="async" data-scn="${id}|1" src="stills/scene-big/${id}-d.webp"></div>`;
+  const live = id => { try { const svg = window.SBSCENE && SBSCENE.svg ? SBSCENE.svg(id, true, 1280, 800) : null; return svg ? svg.replace(/\bfd(\w{3})-/g, "fw$1-") : ""; } catch (e) { return ""; } };
+  const scene = (id, cls) => { const svg = live(id); return svg ? `<div class="${cls}">${svg}</div>` : `<div class="${cls}" data-wscene="${id}"><img alt="" decoding="async" data-scn="${id}|1" src="stills/scene-big/${id}-d.webp"></div>`; };
   const pet = (id, cls, at) => `<img class="${cls} wp-in" alt="" decoding="async" draggable="false" data-cbig="${id}" src="stills/comp-big/${encodeURIComponent(id)}.webp" style="--wd:${at}s;--wf:translateY(70px)">`;
   const pyramid = (c1, c2) => `<svg viewBox="0 0 40 40" width="26" height="26" aria-hidden="true"><circle cx="20" cy="12" r="7" fill="${c2}" opacity=".9"/><path d="M6 34h28l-3-5H9zM9 29h22l-3-5H12zM12 24h16l-3-5h-10z" fill="${c1}"/><rect x="17.5" y="27" width="5" height="7" rx="1" fill="${c2}"/></svg>`;
   const star = c => `<svg viewBox="0 0 40 40" width="26" height="26" aria-hidden="true"><path d="M20 4l3.6 10.4L34 18l-10.4 3.6L20 32l-3.6-10.4L6 18l10.4-3.6z" fill="${c}"/><path d="M32 4l1.2 3.3L36.5 8.5l-3.3 1.2L32 13l-1.2-3.3L27.5 8.5l3.3-1.2z" fill="${c}" opacity=".7"/></svg>`;
@@ -37,7 +38,7 @@ var SBWELCOME = null;
         if (!ok || !box.isConnected) return;
         const svg = SBSCENE.svg(id, true, 1280, 800);
         // (its ids renamed: the board can be showing the same scene, and two of one id would share one gradient)
-        if (svg) box.innerHTML = svg.replace(/\bfd(\w{3})-/g, "fw$1-");
+        if (svg) box.innerHTML = live(id);
       }).catch(() => {});
     });
   }
@@ -86,7 +87,16 @@ var SBWELCOME = null;
       <div class="wp-foot wp-in" ${rv(2.7, "translateY(10px)")}><button type="button" class="wp-btn wp-btn-jade" data-qod-close data-act="early-wear" data-id="dragonpeak">Put On Dragon's Peak</button><button type="button" class="wp-later" data-qod-close>Later</button></div>
     </div>`, "wp-ew");
   }
-  const member = d => { if (d && d.founder) founder(d); else if (d) early(d); };
+  // The scenes with the member's own number in them come with the theme's pack: the popup waits a few seconds for them (they're
+  // the member's, so they come), and only then falls back to the still, whose plaque is blank
+  const member = d => {
+    if (!d) return;
+    const ids = d.founder ? ["cityofgold"] : ["dragonpeak", "atlantis"];
+    let done = false;
+    const go = () => { if (done) return; done = true; if (d.founder) founder(d); else early(d); };
+    setTimeout(go, 5000);
+    try { Promise.all(ids.map(id => window.SBSCENE && SBSCENE.load ? Promise.resolve(SBSCENE.load(id)).catch(() => false) : false)).then(go, go); } catch (e) { go(); }
+  };
 
   /* Pro, paid or given */
   const pic = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="url(#wpProG)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
